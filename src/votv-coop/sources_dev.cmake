@@ -343,6 +343,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/calib_drill.cpp
     src/coop/dev/drive_drill.cpp
     src/coop/dev/drive_drill_verbs.cpp
+    src/coop/dev/state_events_drill.cpp
     src/coop/dev/download_drill.cpp
     src/coop/dev/laptop_drill.cpp
     src/coop/dev/laptop_power_measure.cpp

@@ -191,6 +191,7 @@
 #include "coop/dev/vending_drill.h"   // [dev] a vending machine's coins, buys and stock are the host's
 #include "coop/dev/cremator_fuel_drill.h"   // [dev] the cremator's fuel, valve and nozzle are the host's
 #include "coop/dev/erie_drill.h"   // [dev] the living Erie is the host's
+#include "coop/dev/state_events_drill.h"   // [dev] the balance, alarm and drive slots told by the game's events
 #include "coop/dev/picture_drill.h"   // [dev] a custom picture's file name is the host's
 #include "coop/dev/picture_drill_line.h"   // [dev] the picture download's line
 #include "coop/dev/claims_drill.h"   // [dev] the claims base: a lane's claim, the host's end request and bound, the classes and the bucket
@@ -726,6 +727,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::vending_drill::Tick(&session);  // [dev] the vending machine drill (a latched enum read when off)
     coop::dev::cremator_fuel_drill::Tick(&session);  // [dev] the cremator fuel drill (a latched enum read when off)
     coop::dev::erie_drill::Tick(&session);  // [dev] the Erie drill (a latched enum read when off)
+    coop::dev::state_events_drill::Tick(&session);  // [dev] the state events drill (a latched enum read when off)
     coop::dev::picture_drill::Tick(&session);  // [dev] the custom picture drill (a latched enum read when off)
     coop::dev::claims_drill::Tick(&session);  // [dev] the claims drill (a latched enum read when off)
     coop::dev::holiday_drill::Tick(&session);  // [dev] the holidays drill (a latched enum read when off)

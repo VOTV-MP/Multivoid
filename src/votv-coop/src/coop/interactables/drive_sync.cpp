@@ -10,6 +10,7 @@
 
 #include "coop/interactables/drive_sync.h"
 
+#include "coop/dev/state_events_drill.h"  // [dev] the drill's red arm
 #include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/desk_snd_fx.h"   // ScopedWireApply (the shared desk wire guard)
@@ -179,14 +180,21 @@ using coop::element::LivePropActor;
 // --------------------------------------------------------------------------
 // the verb watches (capture-only: relaxed marks + one stashed eid read)
 
+// A slot's drive is changing: drained at Tick.
+void MarkSlot(int role) {
+    namespace Drill = coop::dev::state_events_drill;
+    if (Drill::Withholds(Drill::Lane::Drive)) return;
+    g_slotDirty[role].store(true, std::memory_order_relaxed);
+    g_cMarksSlot.fetch_add(1, std::memory_order_relaxed);
+}
+
 sg::Verdict OnVerbEntry(const sg::Call& b) {
     if (g_laneApplying) return sg::Verdict::Run;
     switch (b.tag) {
         case kVerbPutDriveIn: {
             const int role = DC::RoleOfSlotActor(b.object);
             if (role >= 0) {
-                g_slotDirty[role].store(true, std::memory_order_relaxed);
-                g_cMarksSlot.fetch_add(1, std::memory_order_relaxed);
+                MarkSlot(role);
             } else if (DC::IsRackClass(R::ClassOf(b.object))) {
                 coop::drive_rack_sync::MarkDirtyFromVerb();
             }
@@ -196,8 +204,7 @@ sg::Verdict OnVerbEntry(const sg::Call& b) {
             const int role = DC::RoleOfSlotActor(b.object);
             if (role >= 0) {
                 g_lastEjected[role].Set(DC::SlotDrive(b.object));  // still set at ENTRY (measured)
-                g_slotDirty[role].store(true, std::memory_order_relaxed);
-                g_cMarksSlot.fetch_add(1, std::memory_order_relaxed);
+                MarkSlot(role);
             }
             break;
         }

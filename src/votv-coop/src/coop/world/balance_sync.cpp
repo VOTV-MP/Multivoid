@@ -2,6 +2,7 @@
 
 #include "coop/world/balance_sync.h"
 
+#include "coop/dev/state_events_drill.h"  // [dev] the drill's red arm
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
@@ -31,7 +32,10 @@ bool g_listening = false;
 
 bool g_due = false;  // game thread: the host's balance may have moved and no peer has been told
 
-void OnPointsPost(const sg::Call&) { g_due = true; }
+void OnPointsPost(const sg::Call&) {
+    namespace Drill = coop::dev::state_events_drill;
+    if (!Drill::Withholds(Drill::Lane::Balance)) g_due = true;
+}
 
 // A world begun with a save brings the save's points, which no addPoints wrote.
 void OnGameplayWorld() noexcept { g_due = true; }

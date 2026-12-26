@@ -12,6 +12,7 @@
 
 #include "coop/world/alarm_sync.h"
 
+#include "coop/dev/state_events_drill.h"  // [dev] the drill's red arm
 #include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -180,7 +181,8 @@ void OnRunTriggerPost(const sg::Call& c) {
     g_openDepth = 0;
     bool now = false;
     if (!ReadActive(c.object, now) || now == g_before || g_laneApplying) return;
-    g_edge = now ? 1 : 0;
+    namespace Drill = coop::dev::state_events_drill;
+    if (!Drill::Withholds(Drill::Lane::Alarm)) g_edge = now ? 1 : 0;
 }
 
 void Watch() {

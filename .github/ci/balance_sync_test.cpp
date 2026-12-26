@@ -132,6 +132,11 @@ int main() {
     readable = true;
     B::Tick();
     if (!check(attempts == 7, "an unreadable connect seed leaves the balance owed")) return 1;
+    withheld = true;
+    body();
+    B::Tick();
+    if (!check(attempts == 7, "the drill's red keeps no mark")) return 1;
+    withheld = false;
     ue_wrap::world_identity::g_gameplay();
     B::Tick();
     B::Tick();

@@ -57,7 +57,8 @@ enum class Tag : uint16_t {
     kAway = 40,        // the away drill: the guest's states and the host's answers, each token a word in the top byte and a value
     kOpening = 41,     // the opening drill: the peers' step words and the element ids they name, the word in the top byte
     kErie = 42,          // the Erie drill: the Erie the host names, the verdict's end word
-    kCount = 43,
+    kStateEvents = 43,   // the state events drill: each step's word and its value, and both sides' answers
+    kCount = 44,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
