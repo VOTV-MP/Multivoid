@@ -65,6 +65,8 @@ constexpr float kBesideCm = 500.f;       // answer_off: the host this close to s
 constexpr uint64_t kEdgeMs = 500;        // the lane reads a life a little before this drill does
 constexpr uint64_t kBesideStoodMs = 1000;  // the least a wisp must have stood by that slot inside its protection
 constexpr uint64_t kBesideTryMs = 400;   // between two looks for a place by the slot that came back
+constexpr float kBesideDriftCm = 5.f;    // the kept wisp is put back once it is this far from its place
+constexpr int kBesideAsks = 30;          // the lane's chances to pick, one a tick, that decide the kept wisp's end
 
 enum class Arm : uint8_t { Off, Hunt, MoveOff, AnswerOff, HoldOff, Host, Alone, Two, ProtectOff };
 enum class Step : uint8_t { Await, Running, Over };
@@ -108,6 +110,9 @@ struct Run {
     uint32_t picksAtAlive = 0;          // the lane's picks when the hunted one came back
     uint64_t nextBeside = 0, besideMadeAt = 0;
     ue_wrap::FVector besideAt{};        // where slot 1 stood at the last look
+    ue_wrap::FVector besideStands{};    // the place that wisp is kept at
+    int besideSees = 0, besideBlind = 0;  // ticks in a row past the protection: slot 1 in its sight and not picked, or not
+    uint64_t nextBesideSay = 0;
     bool picked = false, comingJudged = false, died = false, killed = false;
 };
 Run g_run;
@@ -231,7 +236,37 @@ void StandOneBeside(void* host, void* prey, uint64_t now) {
     if (!E::TryGetActorLocation(prey, at)) return;
     const bool settled = std::hypot(at.X - g_run.besideAt.X, at.Y - g_run.besideAt.Y) < 100.f;
     g_run.besideAt = at;
-    if (settled && MakeWispSeeing(host, prey, at, {700.f, 500.f, 300.f}, &g_run.beside, 1)) g_run.besideMadeAt = NowMs();
+    if (!settled || !MakeWispSeeing(host, prey, at, {700.f, 500.f, 300.f}, &g_run.beside, 1)) return;
+    if (E::TryGetActorLocation(g_run.beside.actor, g_run.besideStands)) g_run.besideMadeAt = NowMs();
+}
+
+// The wisp by slot 1 stays where it sees it until it is picked for: with nobody to hunt the graph walks it to a random point
+// within 150 m, and out there no pick is owed.
+void KeepBeside(void* prey, uint64_t now) {
+    void* const wisp = g_run.beside.actor;
+    if (!g_run.besideMadeAt || !g_run.beside.Live() || WA::Read().picks != g_run.picksAtAlive) return;
+    ue_wrap::FVector at{};
+    const bool read = E::TryGetActorLocation(wisp, at);
+    const ue_wrap::FVector& place = g_run.besideStands;
+    const float drift = read ? std::hypot(std::hypot(at.X - place.X, at.Y - place.Y), at.Z - place.Z) : -1.f;
+    if (read && drift > kBesideDriftCm) E::SetActorLocation(wisp, place);
+
+    ue_wrap::trace::Hit wall{};
+    const bool sees = prey && W::CanReach(wisp, prey, wall);
+    if (now - g_run.aliveAt > coop::revive_protection::kReviveWindowMs + kEdgeMs) {
+        g_run.besideSees = sees ? g_run.besideSees + 1 : 0;
+        g_run.besideBlind = sees ? 0 : g_run.besideBlind + 1;
+    }
+    if (now < g_run.nextBesideSay) return;
+    g_run.nextBesideSay = now + 1000;
+    W::State st;
+    const bool known = W::ReadState(wisp, st);
+    UE_LOGI("[WHUNT] the wisp by slot 1: %.0f cm off, %.0f cm from its place, %s %ls, target %s, "
+            "try=%d grab=%d killed=%d harmless=%d",
+            prey ? W::DistanceTo(wisp, prey) : -1.f, drift, sees ? "sees it" : "does not see it, behind",
+            !sees && wall.actor ? R::ClassNameOf(wall.actor).c_str() : L"",
+            !known || !st.target ? "none" : st.target == prey ? "slot 1" : "other", known && st.tryGrab ? 1 : 0,
+            known && st.grab ? 1 : 0, known && st.killed ? 1 : 0, known && st.harmless ? 1 : 0);
 }
 
 const char* Aim(void* target, void* host) {
@@ -308,6 +343,12 @@ void Judge(const Seen& s, void* prey) {
             else Pass("two: one relay until slot 1 lived again, no pick inside its protection, and one after it");
         } else if (over && !stood) {
             Invalid("two: no wisp stood by slot 1 inside its protection");
+        } else if (over && !g_run.beside.Live()) {
+            Invalid("two: the wisp by slot 1 is gone before any pick");
+        } else if (g_run.besideSees >= kBesideAsks) {
+            Fail("two: slot 1's protection is over, the wisp by it sees it, and it is not picked");
+        } else if (g_run.besideBlind >= kBesideAsks) {
+            Invalid("two: slot 1's protection is over and the wisp kept by it does not see it");
         }
         return;
     }
@@ -387,7 +428,10 @@ void Running(void* host) {
                 s.st.tryGrab ? 1 : 0, s.st.grab ? 1 : 0, s.st.killed ? 1 : 0);
     }
 
-    if (AsksProtection() && g_run.aliveAt) StandOneBeside(host, prey, now);
+    if (AsksProtection() && g_run.aliveAt) {
+        StandOneBeside(host, prey, now);
+        KeepBeside(prey, now);
+    }
     Judge(s, prey);
     if (g_run.step == Step::Running && now - g_run.since > kBoundMs) {
         Invalid(g_run.aliveAt ? "the hunted one lives again and nothing more came in 90 s"
