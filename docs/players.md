@@ -21,9 +21,16 @@ the actor tick and the movement-component tick disabled, because a ticking playe
 run the whole single-player logic and clobber global camera state. The puppet's animation
 Blueprint reads its own movement component's velocity and mode, and every frame the mod writes
 those fields from the streamed pose, exactly what the possessed pawn does for the local player,
-so locomotion and leg IK come from the engine with real floor-trace context. Whether an actor
-has a controller is the local-versus-puppet test everywhere in the code
-(`coop/player/players_registry`).
+so locomotion and leg IK come from the engine with real floor-trace context. Which body is the
+local player and which a puppet is asked of the registry (`coop/player/players_registry`), never
+read off a controller: a seated local player has none either.
+
+A player's body does not stop a sight line that asks for static and dynamic things, the kind the
+killer wisp's reach, the nameplates and the hit check trace. `[V]` `coop/dev/body_trace_probe`: 38
+lines ran clear past a puppet standing, lying alive and lying dead and past the host's own standing
+body, and a map mesh stopped the other 26 first. A line that also asks for pawns or physics bodies
+is stopped by it. The host's own fallen body, a separate actor (`playerRagdoll_C`), was not
+measured `[?]`.
 
 ### The pose stream
 
