@@ -27,7 +27,7 @@ is recorded then, and a record whose printer has stopped printing is ended, neve
 
 The host gives a printed object a keyless prop element. The drive stream and the syncer skip a class that is not a
 `prop_C` (`prop_drive_host.cpp`, `prop_syncer_host.cpp`), so the host sends its key, model, hash, bounds, light, bites
-and rest when they change (`PrintedState`); whether the held-prop stream carries it while held is `[?]` (the table below). A client spawns it or adopts its save-loaded copy by key.
+and rest when they change (`PrintedState`); a hand's hold of it goes by the held-prop stream (the table below). A client spawns it or adopts its save-loaded copy by key.
 The game's own `load` never runs on a client for the session: a save's printed object stays still and invisible until its
 state arrives, and then it shows what the model stands as (`coop/props/printed_object_swap`): the client's own file when
 the folder hash is the host's (`coop/props/printer_models`: the model folder's files except its `icon.png`, which the game
@@ -103,9 +103,11 @@ The host enrols a printed object as a keyless prop element at the printer's own 
 |---|---|---|
 | the element and its end | yes: the death seam sends `PrintedState` with op gone | `printer_sync` subscribes `printedObject_C` to the death seam |
 | the drive stream and the syncer's claims | no | both refuse a class that is no `prop_C` descendant (`prop_drive_host.cpp` `Open`, `prop_syncer_host.cpp` `ResolveProp`) |
-| the held-prop stream | yes, for the physics-handle grab | `local_streams.cpp` streams `grabbing_actor` whatever its class `[?]` measured with a printed object: not yet |
+| the held-prop stream | yes, for the physics-handle grab | `local_streams.cpp` streams `grabbing_actor` whatever its class; the key reads `None`, so its element names it `[V]` (`late`) |
 | the connect snapshot | skipped while the object's key reads empty (no identity); expressed when it reads one | `prop_snapshot.cpp` keyless branch `[?]` whether a printed object's `key` reads non-empty there, which would send it twice |
-| a client's grab, throw and drop of it | not measured `[?]` | |
+| one holder at a time | yes | `prop_hold_claim`: of two grabs that cross on the way, the host refuses the second `[V]` (`late` at 100 ms each way; `prn_hold_share`: neither hand keeps it). A copy another hand moves does not simulate, and the game's own grab then takes nothing `[V]` |
+| a let-go, on every other peer | it falls there with the holder's velocity and keeps its collision, so any hand can take it next; the host's rest read then places every copy `[V]` (`late`; `prn_letgo_noquery`: no hand can) | `remote_prop.cpp` `OnRelease` |
+| a throw of it | not measured `[?]` | |
 
 ## The drill
 
@@ -122,6 +124,11 @@ ends on `rig: VERDICT printer-drill PASS|FAIL|INVALID`.
 | `client-print` | the press is cancelled into an ask, the answer is `printing`, the host runs the job | `client-print-revoked`: the node withheld, `node-refused` and its hint |
 | `stand-in`, `stand-in-differs` | the mirror and the product are boxes, and a trace from the client's player hits the product | `printer_standin_off` on the client: the trace passes through |
 | `join-mid` | five samples after a rejoin the mirror reads the host's reveal within 5 cm | `printer_job_join_off` on the host: the joiner's mirror is empty |
+
+`printer_model_drill` (`coop/dev/printer_model_drill`; its other arms are the row's help) has the arm `late`: a guest who
+joined a host with no model gets the download window for each model printed afterwards, not again for one left at Not now,
+and none after a No (red `content_late_row` on the guest: a hint row and a box); then the hold rules of the table above.
+Run it with `net.fakelag_ms=100` on both, or the two grabs do not cross and it says INVALID.
 
 "Exactly one product" has no red: the parked printer leaves no route to a job of the client's own.
 

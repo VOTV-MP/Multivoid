@@ -9,7 +9,6 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/printer_model_forge.h"
-#include "coop/dev/rig_asset_folder.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -17,7 +16,6 @@
 #include "coop/props/printer_models.h"
 #include "coop/props/printer_sync.h"
 #include "coop/session/host_world_settle.h"
-#include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/devices/asset_folder_scope.h"
@@ -73,17 +71,6 @@ void HGo(H h) {
 }
 
 const char* PressKey() { return ArmOf() == Arm::Join ? "c" : "a"; }
-
-bool RigRoot() {
-    std::string dir, why;
-    if (!coop::dev::rig_asset_folder::Check(&dir, &why)) {
-        Invalid("%s", why.c_str());
-        return false;
-    }
-    g_root = coop::text::FromUtf8Lossy(dir.data(), dir.size());
-    std::replace(g_root.begin(), g_root.end(), L'/', L'\\');  // the fixtures' writers take back slashes alone
-    return true;
-}
 
 // A printed object of the model of `key`, stood `ahead` and `aside` cm of the host's player and loaded with its own cfg,
 // with the fixture's two sections and a texture on each. Its element id, 0 with INVALID said.
@@ -222,7 +209,7 @@ void Start(coop::net::Session& s) {
         Late("the host's world never settled", kJoinBoundMs);
         return;
     }
-    if (!RigRoot()) return;
+    if (!RigFolder(g_root)) return;
     if (s.connected()) {
         Invalid("a guest was in before the host's fixtures stood");
         return;
@@ -439,6 +426,10 @@ void Progress() {
 }  // namespace
 
 void HostStep(coop::net::Session& s) {
+    if (ArmOf() == Arm::Late) {
+        HostLateStep(s);
+        return;
+    }
     Progress();
     if (ArmOf() == Arm::Bad && coop::dev::printer_model_forge::Failed()) {
         Invalid("a forged file could not be made on the host");
@@ -533,9 +524,14 @@ bool HostGuestLeft() {
     return true;
 }
 
-void HostCleanup() { RemoveFixtures(); }
+void HostCleanup() {
+    HandsCleanup();
+    RemoveFixtures();
+}
 
 void ResetHost() {
+    ResetHostLate();
+    ResetHands();
     g_h = H::Start;
     g_root.clear();
     g_printer = 0;

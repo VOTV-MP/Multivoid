@@ -107,6 +107,7 @@ Arm ArmOf() {
         if (v == "join") return Arm::Join;
         if (v == "off") return Arm::Off;
         if (v == "bad") return Arm::Bad;
+        if (v == "late") return Arm::Late;
         return Arm::None;
     }();
     return a;

@@ -1,5 +1,5 @@
 // coop/dev/printer_model_drill.h -- drill: the host's 3D printer models cross to a guest and are judged by what the engine
-// holds there (ini printer_model_drill=none|print|join|off|bad / env VOTVCOOP_PRINTER_MODEL_DRILL; BOTH peers, a fresh host,
+// holds there (ini printer_model_drill=none|print|join|off|bad|late / env VOTVCOOP_PRINTER_MODEL_DRILL; BOTH peers, a fresh host,
 // each peer its own rig_asset_folder with the guest's holding none of the host's models). Each arm ends on one
 // `rig: VERDICT printer-model-drill PASS|FAIL|INVALID` line (coop/session/rig_verdict.h): the host says PASS, a peer says
 // FAIL or INVALID where it is decided. Events and tick counts decide; a time bound only says INVALID. The peers pace each other

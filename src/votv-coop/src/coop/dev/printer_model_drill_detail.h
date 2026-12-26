@@ -29,7 +29,7 @@ constexpr int kModelSections = 2;             // a fixture model's: its obj hold
 constexpr float kPrintedHalfCm = 6.f;
 constexpr int kEditedLamp = 2000;             // off: model a's lamp as the host rewrites it before the guest's ask
 
-enum class Arm : uint8_t { None, Print, Join, Off, Bad };
+enum class Arm : uint8_t { None, Print, Join, Off, Bad, Late };
 Arm ArmOf();
 int Life();                                   // the guest's: 2 after its rejoin
 
@@ -78,6 +78,8 @@ bool DiffShape(char tag, const Shape& here, std::string* diff);
 
 // The model name of a key: pmd<this process id><key>, so no two runs' files are the same bytes.
 std::wstring ModelName(const char* key);
+// The rig's asset folder, checked, with back slashes alone (the writers take no others). False with INVALID said.
+bool RigFolder(std::wstring& root);
 // Removes what a killed run left in the rig's printer folder (the folders pmd<digit>...).
 void SweepModels(const std::wstring& rigRoot);
 // A two-material cube with its mtl, two pictures with a pHYs chunk and a lamp cfg of `lamp` candela. False with INVALID
@@ -96,6 +98,17 @@ void HostStep(coop::net::Session& s);
 bool HostGuestLeft();
 void HostCleanup();
 void ResetHost();
+// The late arm's host half, printer_model_drill_host_late.cpp.
+void HostLateStep(coop::net::Session& s);
+void ResetHostLate();
+
+// ---- printer_model_drill_hands.cpp ----------------------------------------------------------------------------------------------
+
+// The late arm's hands, both peers' (hands.cpp says the order): one printed object, `eid` here, taken in turn and then at
+// one instant. True once this peer's part is over with nothing wrong; false while it runs and with a verdict said.
+bool HandsStep(uint32_t eid);
+void HandsCleanup();
+void ResetHands();
 
 void ClientStep();
 void ClientCleanup();

@@ -34,6 +34,9 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/printer_model_drill_client.cpp
     src/coop/dev/printer_model_drill_client_print.cpp
     src/coop/dev/printer_model_drill_client_arms.cpp
+    src/coop/dev/printer_model_drill_client_late.cpp
+    src/coop/dev/printer_model_drill_host_late.cpp
+    src/coop/dev/printer_model_drill_hands.cpp
     src/coop/dev/printer_model_forge.cpp
     src/coop/dev/picture_drill.cpp
     src/coop/dev/picture_drill_clear.cpp

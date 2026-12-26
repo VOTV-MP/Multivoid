@@ -165,7 +165,7 @@ Grab and throw sounds the game plays only for the local player are synthesised o
 the prop's position (`coop/props/prop_sound`), and the pocket blip is relayed
 (`coop/items/inventory_pickup_sync`).
 
-A keyed prop has one holder at a time (`coop/props/prop_hold_claim`). A grab runs on the grabbing
+A keyed prop or a printed object has one holder at a time (`coop/props/prop_hold_claim`). A grab runs on the grabbing
 machine before any message leaves it, so the mod settles a second grab after the fact. A peer whose
 copy another hold already drives lets its own player's grab go at once: nothing streams, the deny
 click plays and the feed names the holder. Inside one round trip both grabs can still start, so the

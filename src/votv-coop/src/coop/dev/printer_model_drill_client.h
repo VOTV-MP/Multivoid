@@ -1,7 +1,7 @@
 // coop/dev/printer_model_drill_client.h (the src tree, private) -- what the guest's half of the printer model drill shares:
 // printer_model_drill_client (its steps' state, the offer window and what it reads of the host's objects),
 // printer_model_drill_client_print (the print arm: the job and its mirror, the held and the flying box, the rejoin) and
-// printer_model_drill_client_arms (join, off, bad). Nothing outside coop/dev includes it.
+// printer_model_drill_client_arms (join, off, bad) and printer_model_drill_client_late (late). Nothing outside coop/dev includes it.
 
 #pragma once
 
@@ -21,7 +21,8 @@ enum class C {
     Kept,                                                   // print: after the rejoin
     Window, Applied, JoinMirror, Models, Reopened, Nothing, // join
     OffA, OffBox, OffBack, OffB,                            // off
-    Six, Refused                                            // bad
+    Six, Refused,                                           // bad
+    Quiet, First, Shown, Second, NotNow, Third, Denied, Hands   // late
 };
 
 constexpr size_t kPictures = static_cast<size_t>(coop::content_policy::Kind::Pictures);
@@ -59,5 +60,7 @@ void PrintReset();
 bool ArmsStep(C c);
 void ArmsCleanup();
 void ArmsReset();
+bool LateStep(C c);
+void LateReset();
 
 }  // namespace coop::dev::printer_model_drill::detail::guest

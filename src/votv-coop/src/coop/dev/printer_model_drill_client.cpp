@@ -53,7 +53,7 @@ void Start() {
         return;
     }
     const Arm arm = ArmOf();
-    const bool asks = arm == Arm::Print || arm == Arm::Join;
+    const bool asks = arm == Arm::Print || arm == Arm::Join || arm == Arm::Late;
     if (CP::CurrentMode() != (asks ? CP::Mode::Ask : CP::Mode::All)) {
         Invalid("the arm needs content.custom=%s on the guest", asks ? "ask" : "all");
         return;
@@ -69,6 +69,7 @@ void Start() {
     case Arm::Join: CGo(C::Window); return;
     case Arm::Off: CGo(C::OffA); return;
     case Arm::Bad: CGo(C::Six); return;
+    case Arm::Late: CGo(C::Quiet); return;
     default: return;
     }
 }
@@ -146,12 +147,13 @@ void ClientStep() {
         Fact("a picture named meanwhile waited %llu ms after the yes", static_cast<unsigned long long>(NowMs() - g_answeredAt));
     }
     if (g_step == C::Start) Start();
-    else if (!PrintStep(g_step)) ArmsStep(g_step);
+    else if (!PrintStep(g_step) && !ArmsStep(g_step)) LateStep(g_step);
 }
 
 void ClientCleanup() {
     guest::PrintCleanup();
     guest::ArmsCleanup();
+    HandsCleanup();
     OP::Snapshot snap;
     if (OP::Read(snap)) ND::Close();
     ui::native_pointer::Release();
@@ -164,6 +166,7 @@ void ResetClient() {
     guest::g_pictureLogged = false;
     guest::PrintReset();
     guest::ArmsReset();
+    guest::LateReset();
 }
 
 }  // namespace coop::dev::printer_model_drill::detail
