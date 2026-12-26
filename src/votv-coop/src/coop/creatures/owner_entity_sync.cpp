@@ -7,6 +7,7 @@
 #include "coop/creatures/owner_entity_sync.h"
 
 #include "coop/creatures/npc_mirror_brain.h"  // PrepareBirth / UnmarkMirror: a copy's graph decides nothing
+#include "coop/dev/end_red.h"                 // [dev] end_drill's mute of the end handler
 #include "coop/element/death_seam.h"          // an owned entity's and a copy's end of play
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -221,6 +222,8 @@ bool DropOwned(coop::net::Session* s, size_t i) {
 // A member-class actor's end of play, handed out by the death seam's drain: a copy loses its mark and its row, this
 // peer's own entity is announced dead. A copy this lane destroys itself is out of the table by then.
 void OnEntityEnd(const coop::element::death_seam::ActorEnd& end) {
+    namespace ER = coop::dev::end_red;
+    if (ER::Armed() && ER::Is(ER::Red::Eyer, end.actor)) return;   // [dev] end_drill's control
     for (auto it = g_mirrors.begin(); it != g_mirrors.end(); ++it) {
         // By actor and slot: the serial in the row was read before the copy's own start could draw one.
         if (it->second.actor != end.actor || it->second.idx != end.actorIndex) continue;
@@ -569,6 +572,24 @@ int MirrorCount() {
     for (const auto& kv : g_mirrors)
         if (R::IsLiveByIndex(kv.second.actor, kv.second.idx)) ++n;
     return n;
+}
+bool OwnedHeld(uint16_t seq) {
+    for (const Owned& o : g_owned)
+        if (o.seq == seq) return true;
+    return false;
+}
+bool OwnedPending(uint16_t seq) {
+    for (const Owned& o : g_owned)
+        if (o.seq == seq) return o.ended;
+    return false;
+}
+bool MirrorHeld(int ownerSlot, uint16_t seq) { return g_mirrors.count(Key(ownerSlot, seq)) != 0; }
+void DropOwnedRow(uint16_t seq) {
+    for (size_t i = 0; i < g_owned.size(); ++i) {
+        if (g_owned[i].seq != seq) continue;
+        if (!DropOwned(g_session.load(std::memory_order_acquire), i)) g_owned[i].ended = true;
+        return;
+    }
 }
 }  // namespace dev
 

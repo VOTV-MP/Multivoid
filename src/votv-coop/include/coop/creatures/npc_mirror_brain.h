@@ -44,6 +44,10 @@ bool IsMarkedMirror(void* obj);
 // Remove the mark of the slot `index` that holds `serial`; a slot with another serial is left alone.
 void UnmarkMirror(int32_t index, int32_t serial);
 
+// [dev], for a drill: whether the slot `index` that holds `serial` is still marked. Reads the table alone, so it answers
+// for an actor that has ended. Game thread.
+bool MarkStands(int32_t index, int32_t serial);
+
 // Is `cls`, or a class above it, one of the parked families? Walks the class chain against the families' class
 // names, by FName index. Game thread.
 bool IsParkedClass(void* cls);

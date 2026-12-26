@@ -7,6 +7,7 @@
 
 #include "trash_channel_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/dev/end_red.h"   // [dev] end_drill's mute of the end handler
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/death_seam.h"  // a carried clump's end of play
@@ -210,11 +211,15 @@ void OpenCarry(coop::net::Session& s, coop::element::ElementId E, void* actor, c
     UE_LOGI("[TRASH-CH] HOST carry OPEN eid=%u -- churn re-pile/re-grab suppressed until the land", eid);
 }
 
+dev::EndCloseFn g_endCloseObserver = nullptr;   // [dev] end_drill's: told of each carry closed below
+
 // A Prop element's end of play, handed out by the death seam's drain: a carried clump that ended with no
 // land -- consumed, or destroyed with no re-pile rebind -- closes its carry here. A settle in flight owns
 // its own closure (the commit in TickCarry). The drain comes after the frame's spawns, so a re-pile or a
 // re-grab has already moved the element onto its new actor.
 void OnPropEnd(const coop::element::death_seam::Death& death) {
+    namespace ER = coop::dev::end_red;
+    if (ER::Armed() && ER::Is(ER::Red::Prop, death.actor)) return;   // [dev] end_drill's control
     const uint32_t eid = static_cast<uint32_t>(death.eid);
     const auto it = g_carry.find(eid);
     if (it == g_carry.end()) return;   // nearly every prop has none
@@ -229,6 +234,7 @@ void OnPropEnd(const coop::element::death_seam::Death& death) {
     const bool bornRow = it->second.bornRow;
     g_carry.erase(it);   // no settle to drop with it: this is ForgetEid's whole work here
     ClearHeldBy(eid);
+    if (g_endCloseObserver) g_endCloseObserver(eid);
     if (tell) {
         coop::net::PropDestroyPayload dp{};
         dp.key.len   = 0;
@@ -666,5 +672,9 @@ void OnDisconnect() {
     g_tick = 0;
     g_reopenBirthSeen = g_reopenCensusSeen = 0;
 }
+
+namespace dev {
+void SetEndCloseObserver(EndCloseFn fn) { g_endCloseObserver = fn; }
+}  // namespace dev
 
 }  // namespace coop::trash_channel

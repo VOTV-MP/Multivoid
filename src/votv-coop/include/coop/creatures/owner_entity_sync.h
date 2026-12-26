@@ -73,6 +73,13 @@ uint16_t OwnedSeq(const void* actor);
 void* MirrorActor(int ownerSlot, uint16_t seq);
 // How many live mirrors of other peers' entities stand here. Game thread.
 int MirrorCount();
+// Whether the owned list holds a row for `seq`, and whether that row waits only for a peer to take its destroy.
+bool OwnedHeld(uint16_t seq);
+bool OwnedPending(uint16_t seq);
+// Whether a mirror row for `ownerSlot`'s `seq` stands, live actor or not.
+bool MirrorHeld(int ownerSlot, uint16_t seq);
+// The end drill's cleanup after a control: the owned row of `seq` goes as at its end, its destroy told. Game thread.
+void DropOwnedRow(uint16_t seq);
 }  // namespace dev
 
 }  // namespace coop::owner_entity_sync

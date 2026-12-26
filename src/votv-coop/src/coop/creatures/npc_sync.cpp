@@ -9,6 +9,7 @@
 #include "npc_sync_internal.h"  // the callbacks the install registers (impl-private, src-local)
 #include "npc_mirror_families.h"  // MeshTurns: the word an element keeps from its bind
 
+#include "coop/dev/end_red.h"   // [dev] end_drill's mute of the end handler
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
@@ -116,11 +117,14 @@ void NpcDestroy_PRE(void* self, void* /*function*/, void* /*params*/) {
 // EntityDestroy twice.
 void OnNpcEnd(const coop::element::death_seam::Death& death) {
     UE_ASSERT_GAME_THREAD("npc_sync::OnNpcEnd");
+    namespace ER = coop::dev::end_red;
+    if (ER::Armed() && ER::Is(ER::Red::Npc, death.actor)) return;   // [dev] end_drill's control
     if (death.mirror) return;
     auto* s = LoadSession();
     if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
     coop::element::Npc* el = NpcMirrors().Get(death.eid);
-    if (!el || el->GetActor() != death.actor || el->GetInternalIdx() != death.actorIndex) return;
+    const bool untested = ER::Armed() && ER::Is(ER::Red::NpcStillOurs, death.actor);   // [dev] the test below off
+    if (!untested && (!el || el->GetActor() != death.actor || el->GetInternalIdx() != death.actorIndex)) return;
     SyncDestroyedNpcByEid(death.eid, death.actor);
 }
 

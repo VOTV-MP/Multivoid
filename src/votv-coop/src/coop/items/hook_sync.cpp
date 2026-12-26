@@ -3,6 +3,7 @@
 
 #include "coop/items/hook_sync.h"
 
+#include "coop/dev/end_red.h"                 // [dev] end_drill's mute of the end handler
 #include "coop/element/death_seam.h"          // an own hook's and a mirror's end of play
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_constraint.h"       // the tie lives on the host: bites, breaks
@@ -235,6 +236,8 @@ bool DropOwned(size_t i) {
 // table and the park's index, an own hook is announced dead. A mirror this lane destroys itself is out of the
 // table by then.
 void OnHookEnd(const coop::element::death_seam::ActorEnd& end) {
+    namespace ER = coop::dev::end_red;
+    if (ER::Armed() && ER::Is(ER::Red::Hook, end.actor)) return;   // [dev] end_drill's control
     for (auto it = Mirrors().begin(); it != Mirrors().end(); ++it) {
         if (it->second.ref.Raw() != end.actor || it->second.ref.Idx() != end.actorIndex) continue;
         NoteMirrorActor(end.actor, false);
@@ -641,5 +644,38 @@ void OnDisconnect() {
     coop::hook_constraint::OnDisconnect();
     detail::SetSession(nullptr);
 }
+
+namespace dev {
+uint16_t OwnedSeq(const void* actor) {
+    for (const auto& o : OwnedHooks())
+        if (actor && o.ref.Raw() == actor) return o.seq;
+    return 0;
+}
+bool OwnedPending(uint16_t seq) {
+    for (const auto& o : OwnedHooks())
+        if (o.seq == seq) return o.ended;
+    return false;
+}
+size_t OwnedCount() { return OwnedHooks().size(); }
+void DropOwnedRow(uint16_t seq) {
+    for (size_t i = 0; i < OwnedHooks().size(); ++i) {
+        if (OwnedHooks()[i].seq != seq) continue;
+        if (!DropOwned(i)) OwnedHooks()[i].ended = true;
+        return;
+    }
+}
+void* MirrorActor(int ownerSlot, uint16_t seq) {
+    const auto it = Mirrors().find(detail::MakeKey(static_cast<uint8_t>(ownerSlot), seq));
+    return it != Mirrors().end() ? it->second.ref.Get() : nullptr;
+}
+bool MirrorHeld(int ownerSlot, uint16_t seq) {
+    return Mirrors().count(detail::MakeKey(static_cast<uint8_t>(ownerSlot), seq)) != 0;
+}
+bool ParkHolds(const void* actor) {
+    for (const void* parked : detail::MirrorActors())
+        if (parked == actor) return true;
+    return false;
+}
+}  // namespace dev
 
 }  // namespace coop::hook_sync

@@ -390,6 +390,11 @@ void UnmarkMirror(int32_t index, int32_t serial) {
     if (m && m->serial == serial) EraseAt(static_cast<size_t>(m - g_marks));
 }
 
+bool MarkStands(int32_t index, int32_t serial) {
+    const Mark* m = Find(index);
+    return m && m->serial == serial;
+}
+
 bool IsParkedClass(void* cls) { return ParkedFamilyOf(cls) != nullptr; }
 
 void PrepareBirth(void* actor) {

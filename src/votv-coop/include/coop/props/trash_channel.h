@@ -194,4 +194,10 @@ bool IsInboundStreamCtxFresh(coop::element::ElementId E, uint8_t ctx, bool requi
 // Drop all per-eid state at disconnect.
 void OnDisconnect();
 
+namespace dev {   // the end drill's
+// Told of each carry the end-of-play handler closes, by its eid. One observer; null stops it. Game thread.
+using EndCloseFn = void (*)(uint32_t eid);
+void SetEndCloseObserver(EndCloseFn fn);
+}  // namespace dev
+
 }  // namespace coop::trash_channel

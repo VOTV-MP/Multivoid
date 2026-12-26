@@ -16,6 +16,7 @@
 
 #include "coop/player/slot_mask.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net {
@@ -97,5 +98,20 @@ coop::players::SlotMask PlayerHookHolders(void* actor);
 // tied to, whichever peer fired the hook, is then streamed by the driven-prop channel
 // (hook_prop_claim.cpp). Two peers hooking one prop is two host constraints on one host body.
 void OnDisconnect();
+
+namespace dev {   // the end drill reads the lane's rows; all game thread
+// The sequence number of this peer's own hook on `actor`, 0 when the lane owns none there. Compares the pointer only.
+uint16_t OwnedSeq(const void* actor);
+// Whether the own hook `seq` waits only for a peer to take its destroy.
+bool OwnedPending(uint16_t seq);
+size_t OwnedCount();
+// The end drill's cleanup after a control: the own row of `seq` goes as at its end, its destroy told.
+void DropOwnedRow(uint16_t seq);
+// The live owner-phase mirror of `ownerSlot`'s hook `seq`, or null; and whether a row stands for it at all.
+void* MirrorActor(int ownerSlot, uint16_t seq);
+bool MirrorHeld(int ownerSlot, uint16_t seq);
+// Whether the ReceiveTick park's index holds `actor`.
+bool ParkHolds(const void* actor);
+}  // namespace dev
 
 }  // namespace coop::hook_sync
