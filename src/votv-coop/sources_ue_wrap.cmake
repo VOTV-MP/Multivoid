@@ -290,4 +290,8 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/chat/emoji_brush.cpp
     src/ue_wrap/actors/main_gamemode_pictures.cpp
     src/ue_wrap/actors/picture_pieces.cpp
+    src/ue_wrap/cooked/package_bytes.cpp
+    src/ue_wrap/cooked/skeletal_mesh_export.cpp
+    src/ue_wrap/cooked/skeletal_mesh_package.cpp
+    src/ue_wrap/cooked/pak_file.cpp
 )
