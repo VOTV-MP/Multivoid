@@ -7,11 +7,12 @@ CFG_FLAG(kerfur_menu_drill, "kerfur_menu_drill", "dev", false, "VOTVCOOP_KERFUR_
     "Drill (HOST): once a client's join is over, spawn a kerfur, turn it off "
     "by its verb, then turn the prop back on through the menu event a press dispatches, where the "
     "verb runs nested inside a watched body. Prints the kerfur form assembler's order counters.")
-CFG_FLAG(kerfur_convert_drill, "kerfur_convert_drill", "dev", false, "VOTVCOOP_KERFUR_CONVERT_DRILL",
-    "Drill (BOTH peers): the host keeps every kerfur carrying a disc and spawns one more; the client "
-    "turns one off by its verb and back on by the prop's turn-on action while a disc of its own lies 2 m "
-    "away, then says whether both conversions applied, each form stood when its own call returned, the "
-    "carried disc arrived once and its own disc survived. '[KERFUR-DRILL] client DONE' ends it.")
+CFG_ENUM(kerfur_convert_drill, "kerfur_convert_drill", "dev", "off", "off|omega|gamer|col|alone",
+    "VOTVCOOP_KERFUR_CONVERT_DRILL",
+    "Drill of the kerfur's turn_off and turn-on. omega, gamer, col (every peer: host and one guest): the host spawns "
+    "that kind, the guest turns it off and presses its box, then the host does; each turn-on leaves one creature "
+    "under the same kerfur id. omega adds the carried disc and an Asmodena box that does not burn. alone (the host, "
+    "no guest): a gamer kerfur off and on. The host says 'rig: VERDICT kerfur-convert PASS|FAIL|INVALID'.")
 CFG_FLAG(kerfur_inline_off, "kerfur_inline_off", "dev", false, "VOTVCOOP_KERFUR_INLINE_OFF",
     "Developer red arm: never set. The turn-on that two kerfur boxes make inside their own actionOptionIndex is not "
     "watched. kerfur_convert_drill=gamer must then end FAIL.")

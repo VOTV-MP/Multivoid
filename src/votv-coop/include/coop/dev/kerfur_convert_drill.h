@@ -1,18 +1,11 @@
-// coop/dev/kerfur_convert_drill.h -- drill: a client turns a kerfur off and back on, the way its radial
-// menu and its E-press would, while one disc of the client's own lies beside it (ini
-// kerfur_convert_drill=1 / env VOTVCOOP_KERFUR_CONVERT_DRILL; BOTH peers).
-//
-// The host, from its arm on, keeps every kerfur NPC it has carrying a disc (type 0, red), and once a
-// client's join is over spawns one more, so whichever kerfur the client turns off carries one: element
-// ids are recycled, and the host's spawn can reach the client before its load tail is quiet, so no id
-// and no before-and-after count tells the client which kerfur is the new one. The client, once its load
-// tail has quiesced, takes the first kerfur NPC mirror it has, spawns a green disc of its own 2 m from
-// it (a local actor no lane expresses) and calls its dropKerfurProp, then, once the prop form is its
-// mirror, the prop's actionOptionIndex with the turn-on action. Each step waits on the object it needs;
-// a step that cannot run ends the drill INVALID. The client's DONE line gives the verdict: both
-// conversions applied; each form standing when the client's own call returned (a conversion run on the
-// client destroys it inside the call); the carried disc arrived once; the green disc alive 6 s after
-// the turn-off was applied.
+// coop/dev/kerfur_convert_drill.h -- [dev] drill of the kerfur's turn-off and turn-on (row kerfur_convert_drill,
+// off|omega|gamer|col|alone). omega, gamer and col (both peers) take that kind of kerfur the host spawns once the
+// join is over: the guest turns it off and presses its box, then the host does, and each turn-on must leave one
+// creature under the same kerfur id, the guest's box standing when its own call returns. omega also carries a disc
+// beside one of the guest's own, and ends with an Asmodena box that does not burn: the host runs its press, the box
+// stands and the guest gets the game's hint. alone (the host, no guest) turns a gamer kerfur off and on. While
+// armed, the box's achievement is cancelled on each peer. One line ends it:
+// 'rig: VERDICT kerfur-convert PASS|FAIL|INVALID'.
 
 #pragma once
 
@@ -20,14 +13,14 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::kerfur_convert_drill {
 
-// Cache the session, for the role. Called from the subsystems Install fanout every pump tick; idempotent.
+// Cache the session and register the watches. Called from the dev lanes' install every pump tick; idempotent.
 // No-op when off.
 void Install(coop::net::Session* session);
 
-// Advance this peer's phase. Every pump tick in a world. Game thread.
+// Advance this peer's step. Every pump tick in a world. Game thread.
 void Tick();
 
-// The session ended: back to the first phase.
+// The session ended: back to the first step.
 void OnDisconnect();
 
 }  // namespace coop::dev::kerfur_convert_drill

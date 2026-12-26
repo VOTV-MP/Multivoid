@@ -11,6 +11,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/octa_probe.cpp
     src/coop/dev/kerfur_menu_drill.cpp
     src/coop/dev/kerfur_convert_drill.cpp
+    src/coop/dev/kerfur_convert_drill_guest.cpp
+    src/coop/dev/kerfur_convert_drill_host.cpp
     src/coop/dev/kerfur_serve_drill.cpp
     src/coop/dev/kerfur_serve_drill_disc.cpp
     src/coop/dev/kerfur_serve_drill_disc_judge.cpp

@@ -60,7 +60,8 @@ enum class Tag : uint16_t {
     kStateEvents = 43,   // the state events drill: each step's word and its value, and both sides' answers
     kDeadBody = 44,      // the dead body drill: the step words, the word in the low byte and the sender's slot above it
     kEnds = 45,          // the end drill: each step's word in the low byte, its value (an id, a number or flags) above it
-    kCount = 46,
+    kKerfurConvert = 46,  // the kerfur conversion drill: a step's word in the low byte, its id or reason above it
+    kCount = 47,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
