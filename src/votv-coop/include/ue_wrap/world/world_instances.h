@@ -24,6 +24,10 @@ bool IsActorClass(void* cls);
 // level load can be missing for a few batches after the world appears, as for world_singleton::Find.
 int32_t Find(const wchar_t* className, void** out, int32_t cap);
 
+// Find, with the instances of the class's subclasses too: for an actor another mod replaces with a child of its own. A walk of the
+// listed classes per call, so for a press and not for a tick. Zero while the base class is not loaded.
+int32_t FindOfKind(const wchar_t* className, void** out, int32_t cap);
+
 // The same instances with no cap: `fn` is called with each takeable instance of exactly the loaded class named `className`, in no
 // particular order; returns the count visited. Zero while the class is not loaded. Game thread; `fn` must not create or destroy
 // objects.

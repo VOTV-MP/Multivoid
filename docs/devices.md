@@ -428,20 +428,20 @@ needs, so late or bunched poses do not lurch, and the cargo it drops rides the o
 it shows or hides its copy's sack mesh on the host's `hasSack` `[RD]` (the fork's log probe; judged on this build by arm 5 of `coop/dev/dronesack_drill`, once run). The drone's sale runs on
 the host only, which is what makes selling into it the one economy path that credits the group correctly.
 
-The garage console calls and sends it. Its one action option dispatches on what the presser is
-looking at -- the keyboard runs the drone's own call-or-send verb, the other face toggles the
-drone's leave timer and clicks -- and the console holds its drone as a level reference, so every peer's
-console points at that peer's own drone. A client's press therefore reached a mirror whose flight
-tick is suppressed: nothing moved and nobody heard about it, which is why only the host could work
-the button. The client now refuses its own body at the script-body gate and sends the press. The
-console carries no identity to name, so the host takes the console of its own world that the sender
-stands at, re-tests its own copy of the lid, then runs the same verb, so the flight starts on the
-machine that owns it and arrives on the stream that already carries it
-(`coop/interactables/drone_call_intent`). A press that reaches the host before it holds the sender's
-body, from a joiner who presses at once, waits for the body rather than being refused, as the
-door-verb, keypad and container lanes wait. The leave-timer face rides the same lane: the host flips
-its own drone's setting, which every peer's copy takes from the drone's state stream, and the console's
-click plays on the presser's machine and on the host.
+The garage console calls and sends it. Its one action option dispatches on what the presser is looking
+at -- the keyboard runs the drone's own call-or-send verb, the other face toggles the drone's leave
+timer and clicks -- and the console holds its drone as a level reference, so every peer's console
+points at that peer's own drone. A client's press would reach a mirror whose flight tick is suppressed,
+so the client refuses its own body at the script-body gate and sends the press. The host takes the
+console of its own world that the sender stands at (a mod's own console in the level's place, a child
+of the class as Photography Plus puts there, counts, and its lid is synced by where it stands),
+re-tests its own copy of the lid, then runs the same verb, so the flight starts on the machine that
+owns it and arrives on the stream that already carries it (`coop/interactables/drone_call_intent`). A
+press that reaches the host before it holds the sender's body, from a joiner who presses at once, waits
+for the body rather than being refused, as the door-verb, keypad and container lanes wait. The
+leave-timer face rides the same lane: the host flips its own drone's setting, which every peer's copy
+takes from the drone's state stream, and the console's click plays on the presser's machine and on the
+host.
 
 ### The woodchipper
 

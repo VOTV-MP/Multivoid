@@ -37,7 +37,7 @@ bool ConsoleBool(void* console, int32_t& off, const wchar_t* name, bool& out) {
 
 }  // namespace
 
-int32_t LiveConsoles(void** out, int32_t cap) { return world_instances::Find(kConsoleClass, out, cap); }
+int32_t LiveConsoles(void** out, int32_t cap) { return world_instances::FindOfKind(kConsoleClass, out, cap); }
 
 bool IsConsole(void* obj) {
     void* cls = object_index::ClassByName(kConsoleClass);

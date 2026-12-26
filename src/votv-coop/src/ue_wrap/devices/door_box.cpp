@@ -7,8 +7,10 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <vector>
 
@@ -184,6 +186,14 @@ bool CallAction(void* actor, void* player, uint8_t action) {
 
 std::wstring GetNameKey(void* actor) {
     if (!actor) return std::wstring();
+    // A console of a subclass is one another mod put in the level's console's place while the world began, under a name each
+    // game counts up for itself. It stands where the level's stood, on every peer.
+    if (IsDroneConsole(actor) && R::ClassOf(actor) != ClassFor(g_console)) {
+        FVector at{};
+        if (!engine::TryGetActorLocation(actor, at)) return std::wstring();
+        return L"droneConsole@" + std::to_wstring(std::lround(at.X)) + L"," + std::to_wstring(std::lround(at.Y)) + L"," +
+               std::to_wstring(std::lround(at.Z));
+    }
     return R::ToString(R::NameOf(actor));
 }
 
