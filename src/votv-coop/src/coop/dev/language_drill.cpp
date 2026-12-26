@@ -195,7 +195,7 @@ void Picked() {
     UE_LOGI("%s: after the pick: %s", kTag, values.c_str());
     std::string ini;
     if (!ReadIni(ini)) {
-        detail::Finish(RV::Outcome::Invalid, "GameUserSettings.ini could not be read after the pick");
+        detail::Finish(RV::Outcome::Invalid, "the game's settings file could not be read after the pick");
         return;
     }
     detail::Finish(RV::Outcome::Pass, "picked %s (language before: %s); %s; ini %s", g_tag.c_str(), g_before.c_str(),
@@ -223,7 +223,7 @@ void Begin(const std::string& arm) {
     if (g_tag.empty()) {
         std::string ini;
         if (!ReadIni(ini))
-            detail::Finish(RV::Outcome::Invalid, "GameUserSettings.ini could not be read");
+            detail::Finish(RV::Outcome::Invalid, "the game's settings file could not be read");
         else
             detail::Finish(RV::Outcome::Pass, "%s; ini %s", values.c_str(), ini.c_str());
         return;

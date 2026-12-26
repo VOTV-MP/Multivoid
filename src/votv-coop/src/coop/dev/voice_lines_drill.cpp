@@ -258,6 +258,7 @@ const char* PlateMissing(int slot) {
         if (snap.plates[i].slot == slot) onScreen = snap.plates[i].onScreen;
     NW::Parts parts;
     const bool drawn = onScreen && NW::PartsOf(slot, parts) && parts.voice;
+    if (onScreen && !drawn) return "the plate, on the screen and not built yet";
     if (drawn && U::ImageBrushTexture(parts.voice) != VI::Texture(VI::Icon::Radio)) return "the walkie-talkie on the plate";
     UE_LOGI("[VOICE-LINES-DRILL] %s: the plate says radio, %s", RoleName(), drawn ? "drawn with the walkie-talkie" : "not on the screen");
     return nullptr;

@@ -357,8 +357,9 @@ void UpdateVoice(Composed& c, const PlateData& d, bool& resized) {
     const int draw = static_cast<int>(d.voice);
     if (draw == c.voiceDraw) return;
     c.voiceDraw = draw;
-    if (d.voice != Voice::Idle) U::SetImageTexture(c.voice, VI::Texture(VoiceIcon(d.voice)));
-    Visible(c.voiceBox, c.voiceVis, d.voice == Voice::Idle ? kCollapsed : kShown, resized);
+    void* const picture = d.voice == Voice::Idle ? nullptr : VI::Texture(VoiceIcon(d.voice));
+    if (picture) U::SetImageTexture(c.voice, picture);
+    Visible(c.voiceBox, c.voiceVis, picture ? kShown : kCollapsed, resized);   // an image with no texture draws a white square
 }
 
 bool g_devNeverCollapse = false;   // [dev] the away drill's seam (DevNeverCollapse)

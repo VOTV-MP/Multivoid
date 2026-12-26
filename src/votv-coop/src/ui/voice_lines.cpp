@@ -46,7 +46,7 @@ constexpr float kIconUnits = 20.f;
 constexpr float kIconGapUnits = 6.f;    // between the icon and its text
 constexpr float kMarginUnits = 10.f;    // from the left edge, Slate units
 constexpr float kBottomUnits = 150.f;   // from the bottom: the game's lower left box (ui_UI's HorizontalBox_105) is 140 high
-constexpr uint8_t kCollapsed = 1, kHitTestInvisible = 3;   // ESlateVisibility
+constexpr uint8_t kCollapsed = 1, kHidden = 2, kHitTestInvisible = 3;   // ESlateVisibility
 constexpr int kMaxRows = coop::players::kMaxPeers;         // every other player on the radio, and the own line
 static_assert(kMaxRows <= 32, "Key::radio holds a bit per slot");
 
@@ -144,6 +144,7 @@ bool BuildRow(Row& row) {
     void* const textSlot = NS::AddHFill(box, text, 0.f, NS::kFill, NS::kCenter);
     if (!textSlot) return false;
     NS::SetSlotPadding(textSlot, P::off::UHorizontalBoxSlot_Padding, kIconGapUnits, 0.f, 0.f, 0.f);
+    E::SetWidgetVisibility(image, kHidden);
     E::SetWidgetVisibility(box, kCollapsed);
     if (!U::AddChild(g_box, box)) return false;
     row = Row{box, image, text};
@@ -163,8 +164,9 @@ bool Put(int i, const char* utf8, VI::Icon icon) {
         row.words = std::move(words);
     }
     void* const texture = VI::Texture(icon);
-    if (texture && texture != row.texture) {
-        U::SetImageTexture(row.image, texture);
+    if (texture != row.texture) {   // a row is built with its image hidden: one with no texture draws a white square
+        if (texture) U::SetImageTexture(row.image, texture);
+        E::SetWidgetVisibility(row.image, texture ? kHitTestInvisible : kHidden);
         row.texture = texture;
     }
     if (!row.up) {
