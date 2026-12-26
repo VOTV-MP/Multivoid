@@ -65,6 +65,9 @@ set(VOTVCOOP_SOURCES
     src/coop/skin_file/skin_maker.cpp
     src/coop/skin_file/skin_source.cpp
     src/coop/skin_file/skin_worker.cpp
+    src/coop/skin_import/file_stem.cpp
+    src/coop/skin_import/skin_import.cpp
+    src/coop/skin_import/skin_import_selftest.cpp
     src/coop/requester_feedback/requester_feedback.cpp
     src/coop/save/save_block.cpp
     src/coop/save/save_button_disable.cpp

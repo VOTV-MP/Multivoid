@@ -3,8 +3,7 @@
 
 #include "coop/skin_convert/skin_convert.h"
 
-#include "formula_model.h"
-
+#include "coop/skin_convert/formula_model.h"
 #include "coop/object_content/formats/png_decode.h"
 #include "coop/skin_file/skin_file.h"
 #include "ue_wrap/core/log.h"
@@ -124,6 +123,20 @@ bool RunSelftest() {
         const Refusal whyApart = Convert(split.model.data(), split.model.size(), split.textures.data(),
                                          split.textures.size(), options, apart);
         expect(whyApart == Refusal::None && apart.file == made.file, "the split model does not make the same file");
+
+        // Whose bytes a refusal is of: the model's beside good pictures, or the pictures' file's.
+        std::vector<uint8_t> badModel = split.model;
+        badModel[split.firstCornerPoint + 1] = 0x7F;
+        Result ofModel;
+        const Refusal whyModel = Convert(badModel.data(), badModel.size(), split.textures.data(), split.textures.size(),
+                                         options, ofModel);
+        expect(whyModel == Refusal::Broken && !ofModel.ofTextures, "a broken model is laid on its pictures' file");
+        std::vector<uint8_t> badPictures = split.textures;
+        badPictures[0] = 'X';
+        Result ofPictures;
+        const Refusal whyPictures = Convert(split.model.data(), split.model.size(), badPictures.data(),
+                                            badPictures.size(), options, ofPictures);
+        expect(whyPictures == Refusal::Head && ofPictures.ofTextures, "a broken pictures' file is not named");
 
         // Left and right named the other way round: the sides are told by where the joints lie.
         std::vector<uint8_t> mirrored = good.model;

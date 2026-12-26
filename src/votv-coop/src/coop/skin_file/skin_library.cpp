@@ -364,6 +364,26 @@ std::string WalkedFor() {
     return s.walked;
 }
 
+std::vector<fs::path> FilesOf(const std::string& name) {
+    Store& s = Shared();
+    std::lock_guard<std::mutex> lk(s.mu);
+    std::vector<fs::path> out;
+    for (const Record& r : s.files)
+        if (!name.empty() && r.name == name) out.push_back(r.path);
+    return out;
+}
+
+bool RefusedFile(const std::string& leaf, FileMark& out) {
+    Store& s = Shared();
+    std::lock_guard<std::mutex> lk(s.mu);
+    for (const Record& r : s.files) {
+        if (r.state != State::Refused || coop::text::ToUtf8(r.leaf) != leaf) continue;
+        out = {r.path, r.size, r.time};
+        return true;
+    }
+    return false;
+}
+
 void Distrust(const std::string& name) {
     Store& s = Shared();
     std::lock_guard<std::mutex> lk(s.mu);

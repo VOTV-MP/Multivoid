@@ -74,6 +74,19 @@ void Subscribe(NewsFn fn);
 // The pick the last walk looked for past the cap: a walk says nothing of a pick it was not asked for. Any thread.
 std::string WalkedFor();
 
+// The files of the folder that hold the skin `name`, as the last walk read them; empty when it knows none. A copy past
+// the bound may not be read. Any thread.
+std::vector<std::filesystem::path> FilesOf(const std::string& name);
+
+// A refused file by its own name in the folder, as the walk saw it. False when the folder holds no refused file of that
+// name. Any thread.
+struct FileMark {
+    std::filesystem::path path;
+    uintmax_t size = 0;
+    std::filesystem::file_time_type time{};
+};
+bool RefusedFile(const std::string& leaf, FileMark& out);
+
 // The file under `name` is no longer trusted to be what was judged: the next walk reads it again. Any thread.
 void Distrust(const std::string& name);
 

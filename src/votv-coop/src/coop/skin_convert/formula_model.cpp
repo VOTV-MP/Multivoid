@@ -1,7 +1,7 @@
-// coop/skin_convert/formula_model.cpp -- see formula_model.h. The model stands about 72 units high, faces -y with z up,
+// coop/skin_convert/formula_model.cpp -- see coop/skin_convert/formula_model.h. The model stands about 72 units high, faces -y with z up,
 // its arms out to the sides; no bone is turned, so a point's place in its bone is its place less the bone's.
 
-#include "formula_model.h"
+#include "coop/skin_convert/formula_model.h"
 
 #include <array>
 #include <cstring>

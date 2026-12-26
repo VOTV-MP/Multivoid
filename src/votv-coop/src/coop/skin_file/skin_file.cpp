@@ -182,6 +182,21 @@ Refusal Judge(const uint8_t* data, size_t size, Skin& out) {
 
 }  // namespace
 
+bool Retitle(std::vector<uint8_t>& file, const std::string& title) {
+    if (file.size() < 8 || std::memcmp(file.data(), "MVSK", 4) != 0 || title.empty() || title.size() > kTitleMax)
+        return false;
+    const size_t old = file[7];
+    if (file.size() < 8 + old) return false;
+    std::vector<uint8_t> out;
+    out.reserve(file.size() - old + title.size());
+    out.insert(out.end(), file.begin(), file.begin() + 8);
+    out[7] = static_cast<uint8_t>(title.size());
+    out.insert(out.end(), title.begin(), title.end());
+    out.insert(out.end(), file.begin() + static_cast<std::ptrdiff_t>(8 + old), file.end());
+    file = std::move(out);
+    return true;
+}
+
 const char* RefusalName(Refusal why) {
     static const char* const kNames[] = {"None",  "Size",    "Head",  "Title", "Counts", "Index", "Weight",
                                          "Normal", "Place",  "Reach", "Surface", "Lean", "Work",  "Wall",

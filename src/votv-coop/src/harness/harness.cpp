@@ -14,6 +14,7 @@
 #include "harness/world_boot.h"
 #include "coop/session/rig_ready.h"
 #include "coop/skin_file/skin_source.h"
+#include "coop/skin_import/skin_import.h"
 
 #include "harness/autotest.h"
 #include "harness/autotest_dispatch.h"
@@ -675,6 +676,7 @@ void Start() {
     coop::dev::mods_drill::Install();  // [dev] mods_drill: subscribes before the notice, which its row reset must precede
     coop::mods_notice::Install();  // the other mods beside ours, told in the game's hint feed once per set
     coop::skin_file::InstallSkinSource();  // the player's own skin files, asked through coop/player/file_skin_source
+    coop::skin_import::Install();          // the orders on those files wait for a walk of the folder
     GT::Post([] { harness::hint_feed_wiring::Install(); });   // the hint feed's chat sink, world context and switches: game-thread state, wired before its first line
     coop::server_settings_sync::BindSession(session_runtime::Session());
     coop::server_settings_sync::SubscribeRows();

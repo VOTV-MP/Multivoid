@@ -10,7 +10,7 @@ namespace coop::skin_convert {
 
 namespace {
 
-constexpr size_t kFileMin = 244, kFileMax = 32u << 20;
+constexpr size_t kFileMin = 244, kFileMax = kModelBytesMax;
 constexpr int kBonesMax = 256, kBodypartsMax = 64, kTexturesMax = 256, kSubmodelsMax = 512, kSkinsMax = 512;
 constexpr int kMeshesMax = 1024, kPointsMax = 100000, kFacesMax = 100000;
 constexpr uint32_t kSideMax = 2048;
@@ -211,7 +211,8 @@ Refusal ReadCorners(const View& file, int64_t bones, int64_t values, int32_t cou
     return Refusal::None;
 }
 
-Refusal ReadBody(const View& file, const SkinTable& skins, const std::atomic<bool>* cancel, Model& out) {
+// `beside`: the pictures and `skins` were read from the `<name>T.mdl`.
+Refusal ReadBody(const View& file, const SkinTable& skins, bool beside, const std::atomic<bool>* cancel, Model& out) {
     int32_t count = 0, first = 0;
     MDL_TRY(Count(file, 204, 1, kBodypartsMax, count));
     MDL_TRY(Int(file, 208, first));
@@ -246,8 +247,12 @@ Refusal ReadBody(const View& file, const SkinTable& skins, const std::atomic<boo
             int32_t commands = 0, ref = 0;
             MDL_TRY(Int(file, mesh + 4, commands));
             MDL_TRY(Int(file, mesh + 8, ref));
-            const int texture = ref >= 0 && static_cast<size_t>(ref) < skins.first.size() ? skins.first[ref] : ref;
-            if (texture < 0 || static_cast<size_t>(texture) >= out.textures.size()) return Refusal::Broken;
+            const bool listed = ref >= 0 && static_cast<size_t>(ref) < skins.first.size();
+            const int texture = listed ? skins.first[ref] : ref;
+            if (texture < 0 || static_cast<size_t>(texture) >= out.textures.size()) {
+                out.ofSide = beside && listed;   // the table's own entry
+                return Refusal::Broken;
+            }
             MDL_TRY(ReadMesh(file, commands, pointBase, points, normalBase, normals,
                              static_cast<uint16_t>(texture), skins.additive[texture], walked, out));
         }
@@ -261,16 +266,20 @@ Refusal ReadModel(const View& main, const View& side, const std::atomic<bool>* c
     MDL_TRY(Opened(main));
     MDL_TRY(ReadBones(main, out));
     MDL_TRY(ReadTextures(main, out));
-    View skinFile = main;
-    if (out.textures.empty() && side.Size()) {
+    const bool beside = out.textures.empty() && side.Size();
+    if (beside) {
+        out.ofSide = true;   // until its table is read, what refuses is the side's
         MDL_TRY(Opened(side));
         MDL_TRY(ReadTextures(side, out));
-        skinFile = side;
     }
-    if (out.textures.empty()) return Refusal::NoTextures;
+    if (out.textures.empty()) {
+        out.ofSide = false;   // neither holds a picture
+        return Refusal::NoTextures;
+    }
     SkinTable skins;
-    MDL_TRY(ReadSkins(skinFile, out, skins));
-    return ReadBody(main, skins, cancel, out);
+    MDL_TRY(ReadSkins(beside ? side : main, out, skins));
+    out.ofSide = false;
+    return ReadBody(main, skins, beside, cancel, out);
 }
 
 #undef MDL_TRY

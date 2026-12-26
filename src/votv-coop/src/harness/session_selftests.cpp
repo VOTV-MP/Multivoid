@@ -70,6 +70,7 @@
 #include "coop/server_skins/server_skins.h"
 #include "coop/skin_convert/skin_convert.h"
 #include "coop/skin_file/skin_file.h"
+#include "coop/skin_import/skin_import.h"
 #include "coop/world/explosion_recipe.h"
 
 namespace harness::session_selftests {
@@ -261,8 +262,11 @@ void RunAll() {
     // And the host's skin row: no honest host sends one out of its bounds.
     coop::server_skins::RunSelftest();
     // And the model converter: a joint laid in the wrong place or a byte read past a stranger's file shows only on the
-    // one model that meets it, and nothing calls it yet but this.
+    // one model that meets it.
     coop::skin_convert::RunSelftest();
+    // And skin import: a title that names a path or a device, or a title written over the wrong bytes, shows only on the
+    // one file that meets it.
+    coop::skin_import::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

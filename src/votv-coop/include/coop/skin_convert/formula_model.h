@@ -1,5 +1,5 @@
 // coop/skin_convert/formula_model.h -- a `.mdl` made by a formula in memory: sixteen bones of the usual biped names, a
-// box for each part, one masked picture. The selftest's model; no byte of any real one. Private to coop/skin_convert.
+// box for each part, one masked picture. The model of the selftests and of the skin import drill; no byte of any real one.
 
 #pragma once
 

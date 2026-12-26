@@ -77,6 +77,7 @@ struct Model {
     std::vector<Texture> textures;
     View pictures;                                   // the input that holds the pictures
     uint32_t additive = 0, otherSubmodels = 0, otherSkins = 0;
+    bool ofSide = false;                             // the refusal is of `side`'s bytes
 };
 
 // None and `out` filled, or the first thing wrong. `side` is the `<name>T.mdl`, empty when the caller has none.

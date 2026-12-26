@@ -79,4 +79,6 @@ void Stop() {
 
 bool Stopping() { return Shared().stop.load(); }
 
+const std::atomic<bool>& StopFlag() { return Shared().stop; }
+
 }  // namespace coop::skin_file::worker

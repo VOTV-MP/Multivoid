@@ -20,6 +20,13 @@
 
 namespace coop::skin_convert {
 
+// The largest model, or `<name>T.mdl`, that is taken.
+inline constexpr size_t kModelBytesMax = 32u << 20;
+
+// What a skin file's title may be: the name filter's own answer, no space at either end, at most 48 bytes of UTF-8;
+// `model` when nothing is left.
+std::string CleanTitle(const std::string& raw);
+
 struct Options {
     std::string title;    // UTF-8, the file's name as the caller cleaned it; passed through the name filter here
     bool adult = false;
@@ -67,6 +74,7 @@ struct Notes {
 
 struct Result {
     coop::skin_file::Refusal check = coop::skin_file::Refusal::None;   // with Refusal::Check
+    bool ofTextures = false;     // the refusal is of the bytes of `textures`
     std::vector<uint8_t> file;   // the .mvskin, empty when refused
     Notes notes;
 };
@@ -81,7 +89,7 @@ const char* RefusalWord(Refusal why, coop::skin_file::Refusal check);
 // The boot selftest, on a model made by a formula in memory: it converts, passes the check, has its elbows on the
 // player's, its faces outward and its picture's hole filled; with left and right names exchanged or its pictures apart it
 // gives the same file, without feet it stands on the floor, cancelled it says so, and with one byte broken it is refused
-// by that break's word. No file is read. Once per process.
+// by that break's word, of its pictures' file or of the model. No file is read. Once per process.
 bool RunSelftest();
 
 }  // namespace coop::skin_convert

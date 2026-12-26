@@ -38,6 +38,10 @@ struct Skin {
 // None and `out` filled; otherwise the first rule broken, with `out` empty but for the measures.
 Refusal Check(const uint8_t* data, size_t size, Skin& out);
 
+// The title of a skin file's bytes replaced: the title and its length byte, nothing else. False, with `file` as it was,
+// when it holds no whole title or the new one is empty or over 48 bytes. What the title may hold is Check's to judge.
+bool Retitle(std::vector<uint8_t>& file, const std::string& title);
+
 // The boot selftest, on a body made by a formula: it passes, the body with one thing wrong meets that rule's word, and
 // the package and pak built of it on a made-up skeleton are byte for byte the reference ones. `Work` is left to the
 // offline program: refusing by it walks millions of cells. Once per process.

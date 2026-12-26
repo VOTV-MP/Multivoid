@@ -27,7 +27,8 @@ constexpr size_t kTitleBytes = 48;
 constexpr size_t kTitleRead = 1024;   // of the caller's title; the rest is cut before the cleaning
 constexpr const char* kNoTitle = "model";
 
-// What a skin file's title may be: the name filter's own answer, no space at either end, at most 48 bytes of UTF-8.
+}  // namespace
+
 std::string CleanTitle(const std::string& raw) {
     size_t read = std::min(raw.size(), kTitleRead);
     while (read > 0 && read < raw.size() && (static_cast<uint8_t>(raw[read]) & 0xC0) == 0x80) --read;   // a codepoint whole
@@ -49,9 +50,13 @@ std::string CleanTitle(const std::string& raw) {
     return wide.empty() ? std::string(kNoTitle) : coop::text::ToUtf8(wide);
 }
 
+namespace {
+
 Refusal Run(const View& main, const View& side, const Options& options, Result& out) {
     Model model;
-    if (const Refusal why = ReadModel(main, side, options.cancel, model); why != Refusal::None) return why;
+    const Refusal read = ReadModel(main, side, options.cancel, model);
+    out.ofTextures = model.ofSide;
+    if (read != Refusal::None) return read;
     Notes& notes = out.notes;
     notes.additiveTriangles = model.additive;
     notes.otherSubmodels = model.otherSubmodels;

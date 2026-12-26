@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <atomic>
 #include <cstdint>
 #include <functional>
 
@@ -20,5 +21,8 @@ void Stop();
 
 // Whether Stop was called: a job that reads many files asks between them. Any thread.
 bool Stopping();
+
+// The flag Stop sets, for work that looks at it itself. Any thread.
+const std::atomic<bool>& StopFlag();
 
 }  // namespace coop::skin_file::worker

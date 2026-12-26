@@ -235,8 +235,9 @@ unsigned ([versioning.md](versioning.md)). Your own card reads both skin lines f
 #### A GoldSrc model as a skin file
 
 `coop/skin_convert` makes a `.mvskin` from a `.mdl` of version 10, with the `<name>T.mdl` beside it
-when the model holds no pictures of its own. Nothing in the game offers it yet; only its boot selftest
-runs it. [?] The model is the player's own file on their own PC and is read as a stranger's: every
+when the model holds no pictures of its own. `coop/skin_import` writes the result into the player's
+`skins/` folder under a name made of its title, never over another file, and renames and removes such a
+skin; a worn one is moved to the new file, or to the backup, first. Nothing in the game offers it yet. [?] The model is the player's own file on their own PC and is read as a stranger's: every
 read is bounded, and the same input gives the same bytes on every PC. [?]
 
 Each bone gets a part of the body by its name ("Bip01 L UpperArm", "Bip01 Pelvis"). Each part is
