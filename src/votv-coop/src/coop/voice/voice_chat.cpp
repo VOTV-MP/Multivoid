@@ -493,6 +493,7 @@ VoiceIcon IconForSlot(int slot) {
     // MicMuted extension is our deliberate divergence (VoiceState carries it).
     const PeerVoiceState st = PeerVoiceStateFor(slot);
     if (st.whispering) return VoiceIcon::Whispering;
+    if (HeardOnRadio(slot)) return VoiceIcon::Radio;
     if (st.talking) return VoiceIcon::Talking;
     if (st.voiceDisabled) return VoiceIcon::Disabled;
     if (st.micMuted) return VoiceIcon::MicMuted;

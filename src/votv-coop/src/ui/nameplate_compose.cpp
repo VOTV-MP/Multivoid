@@ -7,6 +7,7 @@
 #include "ui/link_format.h"
 #include "ui/nameplate_heart.h"
 #include "ui/native_screen.h"
+#include "ui/voice_icons.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -30,6 +31,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace GI = ui::game_icons;
+namespace VI = ui::voice_icons;
 namespace PS = coop::plate_style;
 using ue_wrap::FLinearColor;
 
@@ -240,9 +242,8 @@ bool Build(Composed& c, void* tree, void* parent, const PS::PlateSpec& spec, flo
     c.name = AddText(tree, nameRow, face, scale, true, NS::kJustCenter);
     if (spec.ping) c.ping = AddText(tree, nameRow, face, scale, true, NS::kJustCenter);
     if (spec.voice) {
-        // Both icons are loaded now, with the build, so no load lands in the frame a peer first speaks.
-        GI::Texture(GI::Icon::Speaking);
-        GI::Texture(GI::Icon::Muted);
+        // The pictures are made now, with the build, so none is made in the frame a peer first speaks.
+        for (int i = 0; i < static_cast<int>(VI::Icon::Count); ++i) VI::Texture(static_cast<VI::Icon>(i));
         c.voice = AddIcon(tree, nameRow, kVoicePx * scale, NS::Text(), &c.voiceBox);
         if (c.voiceBox) NS::SetSlotPadding(NS::SlotOf(c.voiceBox), P::off::UHorizontalBoxSlot_Padding, 3.f * scale, 0.f, 0.f, 0.f);
     }
@@ -347,12 +348,16 @@ void UpdateHealth(Composed& c, const PlateData& d, bool& resized) {
     }
 }
 
+VI::Icon VoiceIcon(Voice voice) {
+    return voice == Voice::Radio ? VI::Icon::Radio : voice == Voice::Muted ? VI::Icon::Muted : VI::Icon::Talking;
+}
+
 void UpdateVoice(Composed& c, const PlateData& d, bool& resized) {
     if (!c.voice) return;
     const int draw = static_cast<int>(d.voice);
     if (draw == c.voiceDraw) return;
     c.voiceDraw = draw;
-    if (d.voice != Voice::Idle) U::SetImageTexture(c.voice, GI::Texture(d.voice == Voice::Speaking ? GI::Icon::Speaking : GI::Icon::Muted));
+    if (d.voice != Voice::Idle) U::SetImageTexture(c.voice, VI::Texture(VoiceIcon(d.voice)));
     Visible(c.voiceBox, c.voiceVis, d.voice == Voice::Idle ? kCollapsed : kShown, resized);
 }
 

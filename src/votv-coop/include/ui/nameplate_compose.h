@@ -26,7 +26,7 @@ inline constexpr float kAwayU0 = 61.f / 121.f, kAwayV0 = 101.f / 121.f, kAwayU1 
 
 // What one plate shows of a player. Plain values: the caller fills it from its own source (the snapshot, or the preview's
 // sample).
-enum class Voice : uint8_t { Idle, Speaking, Muted };   // Idle draws nothing; Muted is muted or voice off
+enum class Voice : uint8_t { Idle, Speaking, Radio, Muted };   // Idle draws nothing; Muted is muted or voice off
 
 struct PlateData {
     const char* nick = "";           // UTF-8

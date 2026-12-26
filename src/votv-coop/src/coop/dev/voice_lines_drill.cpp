@@ -7,6 +7,7 @@
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/game_window.h"
 #include "coop/net/session.h"
+#include "coop/player/nameplate.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/session/rig_verdict.h"
@@ -21,9 +22,10 @@
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_pixels.h"   // ViewportScale
-#include "ui/game_icons.h"
 #include "ui/mod_settings/mod_settings_calls.h"
+#include "ui/nameplate_widget.h"
 #include "ui/pause_menu_state.h"
+#include "ui/voice_icons.h"
 #include "ui/voice_lines.h"
 
 #include <windows.h>
@@ -43,7 +45,8 @@ namespace {
 namespace RV = coop::rig_verdict;
 namespace VC = coop::voice_chat;
 namespace VL = ui::voice_lines;
-namespace GI = ui::game_icons;
+namespace VI = ui::voice_icons;
+namespace NW = ui::nameplate_widget;
 namespace PM = ui::pause_menu_state;
 namespace CR = ::coop::config_registry;
 namespace R  = ue_wrap::reflection;
@@ -75,7 +78,7 @@ constexpr float kEdgeSlackPx = 1.f;
 
 struct Line {
     std::wstring text;
-    GI::Icon icon;
+    VI::Icon icon;
 };
 
 struct Rc {
@@ -86,8 +89,11 @@ struct Rc {
 struct Spoken {
     Key key;
     const char* english;
+    VI::Icon icon;
 };
-constexpr Spoken kSpoken[] = {{Key::Talk, "You"}, {Key::Whisper, "You (whisper)"}, {Key::Radio, "You (radio)"}};
+constexpr Spoken kSpoken[] = {{Key::Talk, "You", VI::Icon::Talking},
+                                {Key::Whisper, "You (whisper)", VI::Icon::Talking},
+                                {Key::Radio, "You (radio)", VI::Icon::Radio}};
 constexpr int kSpokenCount = static_cast<int>(sizeof(kSpoken) / sizeof(kSpoken[0]));
 
 enum class Step {
@@ -218,7 +224,7 @@ const char* Missing(const std::vector<Line>& want, std::wstring& seen) {
     if (static_cast<size_t>(v.rows) != want.size()) return "another number of lines";
     for (int i = 0; i < v.rows; ++i) {
         if (texts[i] != want[i].text) return "a line saying something else";
-        void* const picture = GI::Texture(want[i].icon);
+        void* const picture = VI::Texture(want[i].icon);
         if (!picture || U::ImageBrushTexture(v.icon[i]) != picture) return "a line with another picture";
     }
     Rc window;
@@ -239,6 +245,21 @@ const char* Missing(const std::vector<Line>& want, std::wstring& seen) {
     }
     if (std::fabs(rows.back().b - (window.b - kBottomUnits * scale)) > kPlaceSlackPx)
         return "the last line's bottom not 150 units over the window's bottom";
+    return nullptr;
+}
+
+// Null when the plate of `slot`, on the radio now, shows the walkie-talkie; a plate off the screen is only asked what it would show.
+const char* PlateMissing(int slot) {
+    if (VC::IconForSlot(slot) != VC::VoiceIcon::Radio) return "the plate's word for the radio";
+    coop::nameplate::Snapshot snap;
+    coop::nameplate::GetSnapshot(snap);
+    bool onScreen = false;
+    for (int i = 0; i < snap.count; ++i)
+        if (snap.plates[i].slot == slot) onScreen = snap.plates[i].onScreen;
+    NW::Parts parts;
+    const bool drawn = onScreen && NW::PartsOf(slot, parts) && parts.voice;
+    if (drawn && U::ImageBrushTexture(parts.voice) != VI::Texture(VI::Icon::Radio)) return "the walkie-talkie on the plate";
+    UE_LOGI("[VOICE-LINES-DRILL] %s: the plate says radio, %s", RoleName(), drawn ? "drawn with the walkie-talkie" : "not on the screen");
     return nullptr;
 }
 
@@ -316,7 +337,7 @@ void Start(bool host) {
 }
 
 void TickHost(const coop::net::Session& session) {
-    const std::vector<Line> muted{{Words("Your microphone is muted"), GI::Icon::Muted}};
+    const std::vector<Line> muted{{Words("Your microphone is muted"), VI::Icon::Muted}};
     switch (g_step) {
     case Step::Alone:
         if (session.connectedPeerCount() > 0) {
@@ -351,7 +372,7 @@ void TickHost(const coop::net::Session& session) {
         std::wstring seen;
         const char* missing = nullptr;
         if (!g_stood) {
-            missing = Missing({{Words(kSpoken[g_burst].english), GI::Icon::Speaking}}, seen);
+            missing = Missing({{Words(kSpoken[g_burst].english), kSpoken[g_burst].icon}}, seen);
             g_stood = !missing;
             if (g_stood) SayStands(seen);
         }
@@ -435,7 +456,8 @@ void TickClient(const coop::net::Session& session) {
         const coop::voice::SlotCounts c = VC::DrillCountsOf(0);
         const bool radio = c.radioFrames != g_radioBase;
         std::wstring seen;
-        const char* const missing = Missing({{RadioWords(0), GI::Icon::Speaking}}, seen);
+        const char* missing = Missing({{RadioWords(0), VI::Icon::Radio}}, seen);
+        if (!missing) missing = PlateMissing(0);
         if (!radio && !Gone()) {
             FailSeen("a line stood with no radio frame from the host", "a line for a voice that is not the radio's", seen);
         } else if (!missing) {
@@ -472,7 +494,7 @@ void TickClient(const coop::net::Session& session) {
         }
         return;
     case Step::NoMicLine:
-        if (!Stood({{Words("No microphone"), GI::Icon::Muted}}, "the no microphone line did not stand")) return;
+        if (!Stood({{Words("No microphone"), VI::Icon::Muted}}, "the no microphone line did not stand")) return;
         VC::DrillBurst(0, Key::Talk);
         Go(Step::NoMicGone);
         return;
@@ -514,7 +536,7 @@ void TickBoth(bool host) {
         if (!VC::DrillBurstIdle()) {
             g_ticks = 0;
             Within(kStepBoundMs, "the burst did not end");
-        } else if (Stood({{RadioWords(other), GI::Icon::Speaking}}, "the other player's line alone did not stand after the own one")) {
+        } else if (Stood({{RadioWords(other), VI::Icon::Radio}}, "the other player's line alone did not stand after the own one")) {
             coop::dev::drill_chat::Say(kClientDone);
             UE_LOGI("[VOICE-LINES-DRILL] client: steps done, all held");
             Go(Step::Done);
@@ -522,7 +544,7 @@ void TickBoth(bool host) {
         return;
     }
     const char* const missing =
-        Missing({{RadioWords(other), GI::Icon::Speaking}, {Words("You (radio)"), GI::Icon::Speaking}}, seen);
+        Missing({{RadioWords(other), VI::Icon::Radio}, {Words("You (radio)"), VI::Icon::Radio}}, seen);
     if (!missing) {
         SayStands(seen);
         Shoot();

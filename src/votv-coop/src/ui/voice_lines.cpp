@@ -11,10 +11,10 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/voice/voice_chat.h"
-#include "ui/game_icons.h"
 #include "ui/native_screen.h"
 #include "ui/native_surface.h"
 #include "ui/pause_menu_state.h"
+#include "ui/voice_icons.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -36,7 +36,7 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace NS = ui::native_screen;
 namespace SF = ui::native_surface;
-namespace GI = ui::game_icons;
+namespace VI = ui::voice_icons;
 
 // One above the network lines (201), under every screen and dialog of ours (1000 and up).
 constexpr int kViewportZ = 202;
@@ -151,7 +151,7 @@ bool BuildRow(Row& row) {
 }
 
 // Line `i` from the top says `utf8` beside `icon`. A block and an image are written only when what they show changed.
-bool Put(int i, const char* utf8, GI::Icon icon) {
+bool Put(int i, const char* utf8, VI::Icon icon) {
     if (i >= g_built) {
         if (!BuildRow(g_rows[i])) return false;
         g_built = i + 1;
@@ -162,7 +162,7 @@ bool Put(int i, const char* utf8, GI::Icon icon) {
         E::SetWidgetText(row.text, words.c_str());
         row.words = std::move(words);
     }
-    void* const texture = GI::Texture(icon);
+    void* const texture = VI::Texture(icon);
     if (texture && texture != row.texture) {
         U::SetImageTexture(row.image, texture);
         row.texture = texture;
@@ -187,6 +187,16 @@ const char* OwnText(Own own) {
     return "";
 }
 
+VI::Icon OwnIcon(Own own) {
+    switch (own) {
+        case Own::Muted:
+        case Own::NoMic:
+        case Own::ServerMuted: return VI::Icon::Muted;
+        case Own::Radio:       return VI::Icon::Radio;
+        default:               return VI::Icon::Talking;
+    }
+}
+
 // The lines `key` wants, top to bottom. The names are looked up here, on a changed key only, so a nick changed in the
 // middle of a radio burst shows at the next one.
 bool Write(const Key& key) {
@@ -206,11 +216,10 @@ bool Write(const Key& key) {
             }
             char line[256];
             l10n::Fmt(line, sizeof(line), l10n::T("%s (radio)"), nick);
-            if (!Put(n++, line, GI::Icon::Speaking)) return false;
+            if (!Put(n++, line, VI::Icon::Radio)) return false;
         }
     }
-    const bool silent = key.own == Own::Muted || key.own == Own::NoMic || key.own == Own::ServerMuted;
-    if (key.own != Own::None && !Put(n++, OwnText(key.own), silent ? GI::Icon::Muted : GI::Icon::Speaking)) return false;
+    if (key.own != Own::None && !Put(n++, OwnText(key.own), OwnIcon(key.own))) return false;
     for (int i = n; i < g_built; ++i) {
         if (!g_rows[i].up) continue;
         E::SetWidgetVisibility(g_rows[i].box, kCollapsed);

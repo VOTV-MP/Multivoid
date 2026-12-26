@@ -196,14 +196,14 @@ bool Ensure(Plate& p, int s, int& builds) {
     return true;
 }
 
-// The voice icon of the snapshot as what the composer draws: a voice that is heard (or the radio's) draws the speaking icon,
-// one that is muted, off or down the crossed-out one, and none draws nothing.
+// The voice icon of the snapshot as what the composer draws: a voice heard near draws the microphone, one over the
+// radio the walkie-talkie, one that is muted or off the crossed-out microphone, and none draws nothing.
 NC::Voice VoiceOf(uint8_t icon) {
     using VI = coop::voice_chat::VoiceIcon;
     switch (static_cast<VI>(icon)) {
         case VI::Talking:
-        case VI::Whispering:
-        case VI::Radio:        return NC::Voice::Speaking;
+        case VI::Whispering:   return NC::Voice::Speaking;
+        case VI::Radio:        return NC::Voice::Radio;
         case VI::MicMuted:
         case VI::Disabled:     return NC::Voice::Muted;
         default:               return NC::Voice::Idle;

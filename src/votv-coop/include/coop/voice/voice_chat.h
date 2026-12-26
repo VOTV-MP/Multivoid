@@ -34,7 +34,7 @@ enum class VoiceIcon : uint8_t {
     Whispering,
     Disabled,      // peer turned the module off
     MicMuted,
-    Radio,         // on the radio: this player's own transmission
+    Radio,         // on the radio
 };
 
 struct PeerVoiceState {

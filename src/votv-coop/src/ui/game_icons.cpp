@@ -24,8 +24,6 @@ void* Texture(Icon icon) {
     static IconSlot sSlots[static_cast<int>(Icon::Count)] = {
         {L"/Game/textures/ui/icon_hunger.icon_hunger"},
         {L"/Game/textures/ui/icon_stamina.icon_stamina"},
-        {L"/Game/textures/ui/camSound.camSound"},
-        {L"/Game/textures/ui/camSoundNo.camSoundNo"},
         {L"/Game/textures/ui/emojiSheet.emojiSheet"},
     };
     IconSlot& s = sSlots[static_cast<int>(icon)];
