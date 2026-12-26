@@ -665,6 +665,7 @@ void Start() {
     coop::ping::SubscribeRows();  // before the window filter, which asks for the ping's key on every press
     ui::mod_keys::SubscribeRows();  // and for the chat, menu and screenshot keys
     ui::mod_settings::InstallCheatKeys();  // what says, in the main menu, whether the cheats' keys hold
+    ui::mod_settings::InstallProfile();    // the skin rows follow the skin folder
     ui::mod_keys::SetBindProbe(&ui::event_binds::SavedBindOnKey);  // a bind on a key takes its press: no sentence names it
     coop::net::player_limit::Init();
     coop::net::announce_facts::Install();  // the lobby's facts: the roster's events and the rows the host tells the master

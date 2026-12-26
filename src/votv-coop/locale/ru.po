@@ -4237,6 +4237,10 @@ msgstr "Список серверов не принял эту игру (%s)."
 msgid "The server list refused to list this game."
 msgstr "Список серверов не принял эту игру."
 
+#: src/coop/player/local_body.cpp
+msgid "The skin file you chose is gone or damaged: you wear your backup skin."
+msgstr "Файл вашего скина пропал или повреждён. Сейчас надет ваш запасной скин."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "Небо становится непроглядно чёрным, а потом возвращается уже с чёрной дырой."

@@ -72,6 +72,8 @@ bool ScreenUp();
 
 // Once per frame tail (ui::mod_settings::TickProfile): see its comment in mod_settings.h.
 void Tick();
+// Subscribes the skin rows to the skin library's news (ui::mod_settings::InstallProfile).
+void SubscribeSkins();
 
 // The screen started again: what the writer remembered of the last write is let go.
 void OnOpened();

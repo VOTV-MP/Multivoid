@@ -36,6 +36,9 @@ void OnFrameTail();
 // thread. (mod_settings_watch.cpp, which holds the stub's name once.)
 bool PressSettings(void* menu);
 
+// Once, at boot: the skin rows follow the player's skin folder.
+void InstallProfile();
+
 // Once per pump frame tail: what the Profile section needs each frame. The settings screen is up from the Settings press to its
 // Back, to a key that left it (the game's Escape, read from the menu's key event) or to the pause menu closing, and the Profile
 // area is open from its own OnExpansionChanged. While the screen is up with our page shown and the area open, the skin pictures

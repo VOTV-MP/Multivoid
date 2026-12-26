@@ -22,6 +22,7 @@
 #include <atomic>
 #include <chrono>
 #include <mutex>
+#include <set>
 
 namespace coop::local_body {
 
@@ -51,6 +52,7 @@ std::string g_lastUnwearable;
 std::string g_pickedHere;       // the skin file picked in this process: a failure of it is told
 bool        g_filesRead = false;   // the skin folder was asked for, for a pick of an earlier run
 bool        g_toldOnlyYou = false; // told this session that others see the backup of a skin file
+std::set<std::string> g_saidGone;  // the skin files said to be gone, each once a process
 
 std::mutex  g_uiMutex;          // guards g_skinUi and g_backupUi
 std::string g_skinUi, g_backupUi;
@@ -90,6 +92,16 @@ void TellOnlyYou() {
 }  // namespace
 
 uint32_t SaidOnlyYou() { return g_saidOnlyYou; }
+
+void SayPickGone() {
+    UE_ASSERT_GAME_THREAD("local_body::SayPickGone");
+    if (!coop::skins::IsFileSkin(g_skin) || !g_saidGone.insert(g_skin).second) return;
+    UE_LOGW("local_body: the skin folder holds no good file of the pick -- the backup is worn; the choice is kept");
+    coop::hint_feed::Say(l10n::T("The skin file you chose is gone or damaged: you wear your backup skin."),
+                         coop::hint_feed::Kind::Refusal);
+}
+
+uint32_t SaidPickGone() { return static_cast<uint32_t>(g_saidGone.size()); }
 
 void SetInitialSkin(const std::string& pick, const std::string& backup) {
     // A MALFORMED ini value falls back to the STOCK BODY. The retired `kDefaultSkinName`
@@ -282,7 +294,8 @@ void Tick() {
             UE_LOGW("local_body: the skin file %s cannot be worn -- wearing '%s'; the choice is kept",
                     g_skin.c_str(), worn.c_str());
             char line[256];
-            if (g_pickedHere == g_skin &&
+            // A file the folder no longer holds is said by SayPickGone instead.
+            if (g_pickedHere == g_skin && coop::file_skins::Held(g_skin) &&
                 l10n::Fmt(line, sizeof(line), l10n::T("Your skin '%s' could not be loaded. You wear your backup skin."),
                           coop::skin_label::Of(g_skin).c_str()) >= 0)
                 coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Refusal);

@@ -212,7 +212,9 @@ from another peer. Each machine decides it for itself: for the other players' bo
 A player's own skin file (`.mvskin` in `skins/` of the mod's data folder; `coop/skin_file`) is worn by that player;
 its name, `file-` and 40 hex digits of the file's id, never crosses the wire. The folder is read and checked on its
 own thread when the profile or a skin list is opened; a picked file is built into a pak, mounted, loaded and removed
-(`coop/skin_file/skin_maker`), and the body wears the backup until it is made. [?]
+(`coop/skin_file/skin_maker`), and the body wears the backup until it is made. [?] A worn file that a later read
+of the folder finds gone or refused leaves the body on the backup, said once per file; the pick stays, so a file put back
+is worn again. [?]
 The one file that crosses is the host's (`coop/server_skins`). While the host wears a skin file that does not say it is
 an adult one, it names that file's id and title, and a guest whose "Custom content from servers" choice allows it
 downloads it, checks it as its own files are checked and sees the host in it, under the title the host sent. The

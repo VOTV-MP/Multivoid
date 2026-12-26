@@ -4196,6 +4196,10 @@ msgstr ""
 msgid "The server list refused to list this game."
 msgstr ""
 
+#: src/coop/player/local_body.cpp
+msgid "The skin file you chose is gone or damaged: you wear your backup skin."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr ""

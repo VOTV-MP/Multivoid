@@ -39,6 +39,14 @@ std::string LocalBackupSkinCopy();
 // How often "Only you see this skin" has been said in this process, for a drill. Game thread.
 uint32_t SaidOnlyYou();
 
+// The skin folder holds no good file of the pick, a skin file (coop/skin_file says so after a walk of the folder): the
+// player is told they wear their backup, once a process per such name. The pick is kept, so a file put back is worn
+// again. Game thread.
+void SayPickGone();
+
+// How often that has been said in this process, for a drill. Game thread.
+uint32_t SaidPickGone();
+
 // A session ended: what was said once a session may be said again. Game thread.
 void OnSessionEnd();
 

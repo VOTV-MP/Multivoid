@@ -66,6 +66,11 @@ void LaneRow(coop::net::ReliableKind, int senderSlot, bool isClient, const void*
     detail::guest::OnRow(row);
 }
 
+// The host's offer is judged again when the folder has been walked.
+void OnSkinNews(coop::skin_file::library::News news) {
+    if (news == coop::skin_file::library::News::WalkEnd) detail::host::OnWalkEnd();
+}
+
 }  // namespace
 
 void Install() {
@@ -94,7 +99,7 @@ void Install() {
     FS::InstallServer({&detail::host::SharedId, &detail::host::OnlyMine, &detail::guest::RowTitle,
                        &detail::guest::RowStands, &detail::guest::Ask});
     coop::local_body::SetPickListener({&detail::host::OnPicked, &detail::host::OnAnnounced});
-    coop::skin_file::library::OnWalkEnd(&detail::host::OnWalkEnd);
+    coop::skin_file::library::Subscribe(&OnSkinNews);
 }
 
 namespace dev {

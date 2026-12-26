@@ -37,17 +37,23 @@ struct Record {
     std::array<uint8_t, 32> id{};  // Ready only
     uint32_t bytes = 0;            // Ready only
     bool listed = false;
-    bool unread = false;  // its refusal judges nothing (the read or the check failed): the next walk reads it again
+    bool unjudged = false;  // its refusal judges nothing (the read or the check failed): the next walk reads it again
+    Refusal why = Refusal::None;
+    Unread unread = Unread::No;
 };
+
+constexpr size_t kSubscribers = 8;
 
 struct Store {
     std::mutex mu;
     std::vector<Record> files;    // every skin file of the folder, by name
     std::string pick;
+    std::string walked;           // the pick of the walk whose files stand above
     size_t checking = 0;          // the running walk's check jobs not done
     bool walking = false, again = false;
-    std::atomic<uint32_t> serial{1};
-    std::atomic<WalkEndFn> walkEnd{nullptr};
+    std::array<NewsFn, kSubscribers> subscribers{};
+    size_t subscribed = 0;
+    std::atomic<bool> viewPosted{false};  // a View is on its way to the game thread
 };
 
 // Never destroyed: the worker's thread may still be in a job when the process's statics go.
@@ -56,12 +62,38 @@ Store& Shared() {
     return *store;
 }
 
+// Game thread.
+void Tell(News news) {
+    Store& s = Shared();
+    std::array<NewsFn, kSubscribers> subscribers{};
+    size_t n = 0;
+    {
+        std::lock_guard<std::mutex> lk(s.mu);
+        subscribers = s.subscribers;
+        n = s.subscribed;
+    }
+    for (size_t i = 0; i < n; ++i) subscribers[i](news);
+}
+
+// What Entries or More answers has changed: one View is posted until it has run.
+void PostView(Store& s) {
+    if (s.viewPosted.exchange(true)) return;
+    ue_wrap::game_thread::Post([] {
+        Shared().viewPosted.store(false);  // a change from here on posts the next
+        Tell(News::View);
+    });
+}
+
+Entry EntryOf(const Record& r) {
+    return {r.name, coop::text::ToUtf8(r.leaf), r.title, r.adult, r.state, r.id, r.bytes, r.why, r.unread};
+}
+
 std::vector<Entry> ViewOf(const std::vector<Record>& files) {
     std::vector<Entry> out;
     std::set<std::string> seen;
     for (const Record& r : files) {
         if (!r.listed || (!r.name.empty() && !seen.insert(r.name).second)) continue;
-        out.push_back({r.name, coop::text::ToUtf8(r.leaf), r.title, r.adult, r.state, r.id, r.bytes});
+        out.push_back(EntryOf(r));
     }
     return out;
 }
@@ -72,7 +104,8 @@ bool Beyond(const std::vector<Record>& files) {
 
 bool SameView(const std::vector<Entry>& a, const std::vector<Entry>& b) {
     return std::equal(a.begin(), a.end(), b.begin(), b.end(), [](const Entry& x, const Entry& y) {
-        return x.name == y.name && x.file == y.file && x.title == y.title && x.adult == y.adult && x.state == y.state;
+        return x.name == y.name && x.file == y.file && x.title == y.title && x.adult == y.adult && x.state == y.state &&
+               x.why == y.why && x.unread == y.unread;
     });
 }
 
@@ -90,7 +123,10 @@ std::vector<Record> ListFolder() {
         r.path = it->path();
         r.leaf = r.path.filename().wstring();
         r.size = it->file_size(e);
-        if (e) r.size = 0;
+        if (e) {
+            r.size = 0;
+            r.unread = Unread::Unreadable;
+        }
         r.time = it->last_write_time(e);
         out.push_back(std::move(r));
     }
@@ -113,7 +149,7 @@ void Finish(Store& s) {
         worker::Post(worker::Queue::Library, &Walk);
     } else {
         s.walking = false;
-        if (const WalkEndFn fn = s.walkEnd.load()) ue_wrap::game_thread::Post([fn] { fn(); });
+        ue_wrap::game_thread::Post([] { Tell(News::WalkEnd); });
     }
 }
 
@@ -136,10 +172,16 @@ void CheckFile(const fs::path& path) {
     uint32_t bytes = 0;
     State state = State::Refused;
     bool judged = read != Read::Unreadable;
+    Refusal why = Refusal::None;
+    Unread unread = read == Read::TooLarge     ? Unread::TooLarge
+                    : read == Read::Unreadable ? Unread::Unreadable
+                    : data.empty()             ? Unread::Empty
+                                               : Unread::No;
     if (read == Read::Ok) {
         Skin skin;
         const Refusal refused = Check(data.data(), data.size(), skin);
         judged = refused != Refusal::NoJudgement;
+        if (unread == Unread::No) why = refused;
         if (refused == Refusal::None) {
             state = State::Ready;
             name = coop::skins::FileSkinName(skin.id);
@@ -167,10 +209,12 @@ void CheckFile(const fs::path& path) {
         r.state = state;
         r.id = id;
         r.bytes = bytes;
-        r.unread = !judged;
+        r.unjudged = !judged;
+        r.why = why;
+        r.unread = unread;
         break;
     }
-    if (!SameView(before, ViewOf(s.files))) s.serial.fetch_add(1);
+    if (!SameView(before, ViewOf(s.files))) PostView(s);
 }
 
 void Walk() {
@@ -194,15 +238,18 @@ void Walk() {
     for (const Record& r : old) known.emplace(r.leaf, &r);
     for (Record& r : fresh) {
         const auto it = known.find(r.leaf);
-        if (it != known.end() && it->second->size == r.size && it->second->time == r.time && !it->second->unread) {
+        if (it != known.end() && it->second->size == r.size && it->second->time == r.time && !it->second->unjudged) {
             r.name = it->second->name;
             r.title = it->second->title;
             r.adult = it->second->adult;
             r.state = it->second->state;
             r.id = it->second->id;
             r.bytes = it->second->bytes;
+            r.why = it->second->why;
+            r.unread = it->second->unread;
         } else if (r.size == 0 || r.size > kMaxBytes) {
             r.state = State::Refused;  // unread: its size says it
+            if (r.unread == Unread::No) r.unread = r.size == 0 ? Unread::Empty : Unread::TooLarge;
         }
     }
     // The pick's file, when no record has its name yet: the files are hashed until it is found.
@@ -230,9 +277,10 @@ void Walk() {
     const std::vector<Entry> before = ViewOf(s.files);
     const bool beyondBefore = Beyond(s.files);
     s.files = std::move(fresh);
+    s.walked = pick;
     const std::vector<Entry> after = ViewOf(s.files);
     if (!SameView(before, after) || beyondBefore != Beyond(s.files)) {
-        s.serial.fetch_add(1);
+        PostView(s);
         UE_LOGI("skin_library: %zu skin file(s), %zu listed, %zu to check", s.files.size(), after.size(), todo.size());
     }
     for (const fs::path& path : todo) {
@@ -254,8 +302,6 @@ void Refresh(const std::string& pick) {
     s.walking = true;
     worker::Post(worker::Queue::Library, &Walk);
 }
-
-uint32_t Serial() { return Shared().serial.load(); }
 
 bool Walking() {
     Store& s = Shared();
@@ -292,20 +338,37 @@ bool Find(const std::string& name, Entry& out, fs::path* path) {
     std::lock_guard<std::mutex> lk(s.mu);
     for (const Record& r : s.files) {
         if (!r.listed || r.name != name) continue;
-        out = {r.name, coop::text::ToUtf8(r.leaf), r.title, r.adult, r.state, r.id, r.bytes};
+        out = EntryOf(r);
         if (path) *path = r.path;
         return true;
     }
     return false;
 }
 
-void OnWalkEnd(WalkEndFn fn) { Shared().walkEnd.store(fn); }
+void Subscribe(NewsFn fn) {
+    if (!fn) return;
+    Store& s = Shared();
+    std::lock_guard<std::mutex> lk(s.mu);
+    for (size_t i = 0; i < s.subscribed; ++i)
+        if (s.subscribers[i] == fn) return;
+    if (s.subscribed == s.subscribers.size()) {
+        UE_LOGE("skin_library: more than %zu subscribers -- one is told nothing", s.subscribers.size());
+        return;
+    }
+    s.subscribers[s.subscribed++] = fn;
+}
+
+std::string WalkedFor() {
+    Store& s = Shared();
+    std::lock_guard<std::mutex> lk(s.mu);
+    return s.walked;
+}
 
 void Distrust(const std::string& name) {
     Store& s = Shared();
     std::lock_guard<std::mutex> lk(s.mu);
     for (Record& r : s.files)
-        if (r.name == name) r.unread = true;
+        if (r.name == name) r.unjudged = true;
 }
 
 std::string TitleOf(const std::string& name) {

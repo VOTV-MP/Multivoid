@@ -4209,6 +4209,10 @@ msgstr "服务器列表拒绝收录这局游戏（%s）。"
 msgid "The server list refused to list this game."
 msgstr "服务器列表拒绝收录这局游戏。"
 
+#: src/coop/player/local_body.cpp
+msgid "The skin file you chose is gone or damaged: you wear your backup skin."
+msgstr "你选择的皮肤文件已丢失或损坏，当前使用备用皮肤。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "天空变得一片漆黑，恢复后天上多了一个黑洞。"

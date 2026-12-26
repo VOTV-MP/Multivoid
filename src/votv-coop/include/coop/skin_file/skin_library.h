@@ -4,10 +4,12 @@
 // name is coop/player/skin_registry's file name form, from the file's id, so two files of the same bytes are one skin.
 // Nothing is read by time: a Refresh asks for a walk of the folder, and a file of the same name, size and write time is
 // not read again. A file that cannot be read, is empty, is too large or fails the check is listed as refused. The
-// reading and checking run on coop/skin_file/skin_worker; the calls here copy what was found. A file name and a title are
-// logged through log::Text.
+// reading and checking run on coop/skin_file/skin_worker; the calls here copy what was found, and a subscriber is told
+// on the game thread when that changed and when a walk ended. A file name and a title are logged through log::Text.
 
 #pragma once
+
+#include "coop/skin_file/skin_shape.h"
 
 #include <array>
 #include <cstddef>
@@ -22,6 +24,9 @@ inline constexpr size_t kMaxListed = 200;  // files by name; the picked skin's f
 
 enum class State : uint8_t { Checking, Ready, Refused };
 
+// Why a Refused file was refused without the check: it was not had to be judged.
+enum class Unread : uint8_t { No, TooLarge, Unreadable, Empty };
+
 struct Entry {
     std::string name;    // the skin's name; empty when the file could not be read or is too large
     std::string file;    // the file's name, UTF-8
@@ -30,14 +35,13 @@ struct Entry {
     State state = State::Checking;
     std::array<uint8_t, 32> id{};  // Ready only: the SHA-256 of the file's bytes
     uint32_t bytes = 0;            // Ready only: their number
+    skin_file::Refusal why = skin_file::Refusal::None;  // Refused by the check: the first rule it broke
+    Unread unread = Unread::No;                         // Refused without it
 };
 
 // Walks the folder again. `pick` is the player's pick: when it is a skin file's name, that file is listed past the cap
 // and checked first. A Refresh during a walk runs once more after it. Game thread.
 void Refresh(const std::string& pick);
-
-// Moves with every change of what Entries answers. Any thread.
-uint32_t Serial();
 
 // Whether a walk is under way. Any thread.
 bool Walking();
@@ -58,9 +62,17 @@ bool Find(const std::string& name, State& state, std::filesystem::path* path = n
 // The listed entry of `name`, whole, and with `path` where its file lies. Any thread.
 bool Find(const std::string& name, Entry& out, std::filesystem::path* path = nullptr);
 
-// `fn` is called on the game thread after each walk has ended, however it ended. One function, set at boot.
-using WalkEndFn = void (*)();
-void OnWalkEnd(WalkEndFn fn);
+// What a subscriber is told. View: what Entries() or More() answers has changed; the changes of a moment are told as
+// one. WalkEnd: a walk has ended, however it ended.
+enum class News : uint8_t { View, WalkEnd };
+using NewsFn = void (*)(News);
+
+// `fn` is told on the game thread, in the order the subscribers were added. Once per function, at boot, at most eight of
+// them: a ninth is an error line and is not told. Any thread.
+void Subscribe(NewsFn fn);
+
+// The pick the last walk looked for past the cap: a walk says nothing of a pick it was not asked for. Any thread.
+std::string WalkedFor();
 
 // The file under `name` is no longer trusted to be what was judged: the next walk reads it again. Any thread.
 void Distrust(const std::string& name);

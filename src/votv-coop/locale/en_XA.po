@@ -3229,6 +3229,9 @@ msgstr "[[The server list refused to list this game (%s).]]"
 msgid "The server list refused to list this game."
 msgstr "[[The server list refused to list this game.]]"
 
+msgid "The skin file you chose is gone or damaged: you wear your backup skin."
+msgstr "[[The skin file you chose is gone or damaged: you wear your backup skin.]]"
+
 msgid "The sky goes pitch black, then comes back with a black hole in it."
 msgstr "[[The sky goes pitch black, then comes back with a black hole in it.]]"
 
