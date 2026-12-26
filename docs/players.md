@@ -167,6 +167,13 @@ a number) and every peer, the named one included, adopts what it is handed
 (`coop/player/nickname_arbiter`). Arbitration keys on the roster's occupied rows, so a
 reconnecting peer is never renamed for colliding with its own not-yet-reaped ghost.
 
+A name changed in Settings during a session is changed for everyone at once. A client asks the host
+(`NickChange`); the host checks the ask, gives the name out as it does at a join, no more often than a
+skin change, and sends the player's roster row to every client, the asker among them. The asker shows
+its new name when that row arrives, so an older row still on the way cannot put the old name back. A
+refused ask is answered with the asker's own row. The host changes its own name the same way, and a
+number it takes because a guest holds the name is not kept in its ini.
+
 A name may be written in any script. One place owns the encoding (`coop/text/utf8_codec`), and
 two different caps are stated separately: the display policy counts codepoints, the wire and the
 buffers count bytes at four times that, so a name that satisfies the policy fits whatever script
@@ -506,6 +513,7 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | `RagdollPose` (stream) | each peer, while ragdolled | pelvis transform and velocity; a velocity over its cap is scaled down to it and the pose kept |
 | `Join`, `RosterRow` | each peer; the host | identity, nickname, skin, preferences; who occupies each slot |
 | `SkinChange`, `NameplateChange`, `NickColorChange` | each peer, relayed | the three preferences |
+| `NickChange` | a client to the host | a new name asked for during the session; the answer is the `RosterRow` |
 | `HandRecord` | each peer to the host; the host to all | a held item's own save record, chunked, for its hand mirrors |
 | `HandItem`, `ItemActivate` | each peer, relayed | the held item's class, its actor's name and its hold slot's item name (the key of the game's item tables); the flashlight state |
 | `FireExtState`, `FireExtIntent` | the host to all; a client to the host | a world extinguisher's thrust and charge, a player's spray; a client's spray on or off, and its damage to a copy asked of the host |

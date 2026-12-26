@@ -111,10 +111,10 @@ std::vector<uint8_t> BuildRowForSlot(int slot) {
                                  coop::nick_color::PackedForSlot(slot));
 }
 
-void SendRowTo(net::Session& session, int toSlot, int describedSlot) {
+bool SendRowTo(net::Session& session, int toSlot, int describedSlot) {
     const std::vector<uint8_t> p = BuildRowForSlot(describedSlot);
-    session.SendReliableToSlot(toSlot, net::ReliableKind::RosterRow,
-                               p.data(), static_cast<int>(p.size()));
+    return session.SendReliableToSlot(toSlot, net::ReliableKind::RosterRow,
+                                      p.data(), static_cast<int>(p.size()));
 }
 
 // The repair pulse. A reliable row can be lost at enqueue, silently, and the window where that
@@ -154,6 +154,16 @@ void ParkRow(const uint8_t* payload, size_t payloadLen) {
 }
 
 }  // namespace
+
+bool AssertRosterRowTo(net::Session& session, int toSlot, int describedSlot) {
+    if (session.role() != net::Role::Host || !session.IsSlotReady(toSlot)) return false;
+    return SendRowTo(session, toSlot, describedSlot);
+}
+
+void AssertRosterRow(net::Session& session, int describedSlot) {
+    for (int to = 1; to < net::kMaxPeers; ++to) AssertRosterRowTo(session, to, describedSlot);
+    MarkRosterChanged();  // the fast pulse heals a row that was not taken
+}
 
 void OnLocalPeerIdStamped(net::Session& session) {
     // Called the moment AssignPeerSlot stamps our slot: everything parked is now unambiguous. The
@@ -335,6 +345,9 @@ bool ApplyRosterRow(net::Session& session, const uint8_t* payload, size_t payloa
     // string.
     if (!nick.empty()) nick = SanitizeNickname(nick);
     if (nick != coop::roster_ledger::Get(describedSlot).nick) {
+        // A known name that changed: the occupant took a new one. A new occupant's row starts with no name (InstallRow).
+        const std::wstring was = coop::roster_ledger::Get(describedSlot).nick;
+        if (!was.empty() && !nick.empty()) SayRenamed(was, nick);
         coop::roster_ledger::SetNick(describedSlot, nick);
         if (RemotePlayer* p = coop::players::Registry::Get().Puppet(describedSlot))
             p->SetNickname(nick);

@@ -240,6 +240,11 @@ msgstr "%1$s 睡着了——所有人都睡着后，时间才会加速"
 msgid "%1$s is connecting to the game..."
 msgstr "%1$s 正在连接游戏……"
 
+#: src/coop/session/player_handshake_prefs.cpp
+#, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "%1$s 现在叫 %2$s"
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
@@ -4059,8 +4064,8 @@ msgid "The more players, the slower everyone gets hungry: 0.74 of the usual spee
 msgstr "玩家越多，每个人饿得越慢：两人时为正常速度的 0.74 倍，四人时 0.54 倍，八人时 0.40 倍。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "其他玩家看到的名字。最多 20 个字符。下次加入或创建游戏时生效。"
+msgid "The name other players see. Up to 20 characters."
+msgstr "其他玩家看到的名字。最多 20 个字符。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."

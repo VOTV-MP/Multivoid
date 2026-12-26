@@ -1874,6 +1874,11 @@ enum class ReliableKind : uint16_t {
     // coop/player/hit_judge as any swing, and run through the prop's own addDamage. Never relayed; not pre-world.
     // ChildPropHitAskPayload.
     ChildPropHitAsk = 544,
+    // CLIENT->HOST: this player changed its name during the session: [u8 slot][u8 len][UTF-8 name]. The host checks it, gives
+    // the name out as at the Join (coop/player/nickname_arbiter) at the pace of a skin change, and answers on the RosterRow,
+    // which every client reads. A refused one is answered with the sender's own row. Never relayed; pre-world sendable. Late
+    // join: none, the joiner's roster carries the name.
+    NickChange = 556,
     // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
     // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
     // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a

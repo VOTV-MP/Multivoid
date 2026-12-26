@@ -195,6 +195,10 @@ msgid "%1$s is connecting to the game..."
 msgstr "[[%1$s is connecting to the game...]]"
 
 #, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "[[%1$s is now known as %2$s]]"
+
+#, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
 msgstr "[[%1$s is set to '%2$s', which it does not accept. The default is in use.]]"
 
@@ -3115,8 +3119,8 @@ msgstr[1] "[[The mod was updated: %u of your bags came back empty. The host keep
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight.]]"
 
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "[[The name other players see. Up to 20 characters. Applies when you next join or host.]]"
+msgid "The name other players see. Up to 20 characters."
+msgstr "[[The name other players see. Up to 20 characters.]]"
 
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
 msgstr "[[The next signal is a view behind you; it downloads itself, then an email arrives.]]"

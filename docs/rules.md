@@ -83,7 +83,7 @@ These are yours, because they are about you. They reach other people, so some ar
 
 | Setting (as in Settings) | ini key | What it does | Limit today |
 |---|---|---|---|
-| Your name | `net.nick` | The name other players see. | The host checks it and gives each player a unique name. |
+| Your name | `net.nick` | The name other players see. A change shows for everyone at once. | The host checks it and gives each player a unique name. |
 | Skin | `player_skin` | How other players see you. | The host checks the skin name. |
 | Name colour | `nick_color` | Colours your name for every other player. | None. Removing a player is the host's tool. |
 | Show my name above my head | `nameplate` | Off, other players do not see your floating name and health bar. | The host can deny one player (`multivoid.plate.hide`, allowed by default): their name then shows, and they are told. |

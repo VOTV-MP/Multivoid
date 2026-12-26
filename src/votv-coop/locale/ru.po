@@ -242,6 +242,11 @@ msgstr "%1$s спит -- время ускорится, когда уснут в
 msgid "%1$s is connecting to the game..."
 msgstr "%1$s подключается к игре..."
 
+#: src/coop/session/player_handshake_prefs.cpp
+#, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "Игрок %1$s теперь носит имя %2$s"
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
@@ -4087,8 +4092,8 @@ msgid "The more players, the slower everyone gets hungry: 0.74 of the usual spee
 msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём 0,74 от обычной скорости, вчетвером 0,54, ввосьмером 0,40."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "Имя, которое видят другие игроки. До 20 символов. Изменится, когда вы в следующий раз зайдёте в игру или создадите свою."
+msgid "The name other players see. Up to 20 characters."
+msgstr "Имя, которое видят другие игроки. До 20 символов."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The next signal is a view behind you; it downloads itself, then an email arrives."
