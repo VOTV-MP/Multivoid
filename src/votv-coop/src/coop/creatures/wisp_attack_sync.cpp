@@ -23,6 +23,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -374,18 +375,27 @@ void Tick() {
                 struct Cand { uint8_t slot; void* a; };
                 Cand cands[coop::players::kMaxPeers + 1];
                 int n = 0;
+                ue_wrap::trace::Hit wall{};
+                struct Passed { const char* why; void* by; } passed[coop::players::kMaxPeers] = {};
                 void* hostPawn = reg.Local();
                 if (hostPawn && R::IsLive(hostPawn) && Huntable(coop::players::kPeerIdHost) &&
                     ue_wrap::wisp::DistanceTo(actor, hostPawn) <= kAcquireRadius &&
-                    ue_wrap::wisp::CanReach(actor, hostPawn))
+                    ue_wrap::wisp::CanReach(actor, hostPawn, wall))
                     cands[n++] = {coop::players::kPeerIdHost, hostPawn};
                 for (uint8_t s2 = 0; s2 < coop::players::kMaxPeers; ++s2) {
                     coop::RemotePlayer* rp = reg.Puppet(s2);
-                    if (!rp || !rp->valid() || !Huntable(s2)) continue;
+                    if (!rp || !rp->valid()) continue;
+                    if (!Huntable(s2)) {
+                        passed[s2] = {"dead, held, protected or not in its world", nullptr};
+                        continue;
+                    }
                     void* pa = rp->GetActor();
                     if (!pa || !R::IsLive(pa)) continue;
                     if (ue_wrap::wisp::DistanceTo(actor, pa) > kAcquireRadius) continue;
-                    if (!ue_wrap::wisp::CanReach(actor, pa)) continue;
+                    if (!ue_wrap::wisp::CanReach(actor, pa, wall)) {
+                        passed[s2] = {"out of the wisp's sight, behind", wall.actor};
+                        continue;
+                    }
                     cands[n++] = {s2, pa};
                 }
                 if (n > 0) {
@@ -398,6 +408,10 @@ void Tick() {
                     haveValid = true;
                     UE_LOGI("wisp_aggro: wisp eid=%u picked victim slot=%u (%d eligible; "
                             "uniform random + sticky)", eid, c.slot, n);
+                    for (int s2 = 0; s2 < coop::players::kMaxPeers; ++s2)
+                        if (passed[s2].why)
+                            UE_LOGI("wisp_aggro: slot %d passed over: %s %ls", s2, passed[s2].why,
+                                    passed[s2].by ? R::ClassNameOf(passed[s2].by).c_str() : L"");
                 }
             }
             if (haveValid) {
@@ -439,11 +453,12 @@ void Tick() {
         // at contact).
         if (pickedPuppet) {
             const bool relayed = g_relayed.count(eid) != 0;
+            ue_wrap::trace::Hit wall{};
             auto cit = g_closing.find(eid);
             if (cit == g_closing.end()) {
                 // The arm edge: in the blueprint's grab radius and visible, the native grab arm's
                 // own line-of-sight gate; distance alone was a wall-through divergence.
-                if (!relayed && inRange && ue_wrap::wisp::CanReach(actor, victim)) {
+                if (!relayed && inRange && ue_wrap::wisp::CanReach(actor, victim, wall)) {
                     g_closing[eid] = Closing{victim, R::InternalIndexOf(victim), NowMs()};
                     UE_LOGI("wisp_attack: CLOSING -- wispEid=%u armed (550u + LOS), swooping to "
                             "%.0fu (timeout %llu ms)",
@@ -457,7 +472,7 @@ void Tick() {
                     const float d = ue_wrap::wisp::DistanceTo(actor, victim);
                     const bool timeout = (NowMs() - c.armedAtMs) >= kCloseTimeoutMs;
                     if (d <= kContactRadius || timeout) {
-                        if (ue_wrap::wisp::CanReach(actor, victim)) {
+                        if (ue_wrap::wisp::CanReach(actor, victim, wall)) {
                             // Relay once a window; the victim is held from here.
                             if (!relayed) { RelayGrab(s, actor, eid, victim); g_relayed.insert(eid); }
                             UE_LOGI("wisp_attack: CONTACT%s -- wispEid=%u d=%.0f -> grab fired",

@@ -16,6 +16,7 @@
 #pragma once
 
 namespace ue_wrap { struct FVector; }
+namespace ue_wrap::trace { struct Hit; }
 
 namespace ue_wrap::wisp {
 
@@ -63,12 +64,12 @@ float DistanceTo(void* wisp, void* target);
 bool WriteTarget(void* wisp, void* pawnOrNull);
 
 // A line-of-sight test with the graph's canReach shape: a line trace from the wisp to `target`
-// against the static-and-dynamic object set; reachable means the trace did not hit. Pawns are
-// not in the set, so neither body self-blocks. The native test hard-codes player 0 as the
+// against the static-and-dynamic object set, past the target's own body as the native skips it;
+// reachable means the trace did not hit. The native test hard-codes player 0 as the
 // trace end, so it cannot answer for a puppet; this can. False (blocked) on any resolution
 // failure or an unreadable position, since the caller treats unreachable as not attackable, the
-// native default. Game thread.
-bool CanReach(void* wisp, void* target);
+// native default. `hit` is what the line met. Game thread.
+bool CanReach(void* wisp, void* target, ue_wrap::trace::Hit& hit);
 
 // The world location of the wisp body mesh's grab socket, the native victim hold point. The
 // cross-peer hold drives the victim puppet to it each tick. False if the mesh or socket is

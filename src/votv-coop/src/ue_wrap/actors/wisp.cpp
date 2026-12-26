@@ -184,15 +184,16 @@ bool WriteTarget(void* wisp, void* pawnOrNull) {
     return true;
 }
 
-bool CanReach(void* wisp, void* target) {
+bool CanReach(void* wisp, void* target, ue_wrap::trace::Hit& hit) {
+    hit = {};
     if (!wisp || !target) return false;
-    // canReach parity: the native gate traces lib_obj.obj_statDyn = {WorldStatic, WorldDynamic} --
-    // exactly trace::LineBlockedStatDyn's set, the primitive this shares with nameplate occlusion.
-    // Unresolvable (-1) -> blocked, the native default.
+    // canReach parity: the native gate traces lib_obj.obj_statDyn = {WorldStatic, WorldDynamic} with the target
+    // itself ignored. Unresolvable -> blocked, the native default.
     ue_wrap::FVector start{}, end{};   // unread: blocked, as unresolvable is
     if (!ue_wrap::engine::TryGetActorLocation(wisp, start) || !ue_wrap::engine::TryGetActorLocation(target, end))
         return false;
-    return ue_wrap::trace::LineBlockedStatDyn(wisp, start, end) == 0;
+    const uint8_t types[2] = {0, 1};
+    return ue_wrap::trace::LineHitForObjects(wisp, start, end, types, 2, &target, 1, &hit) && !hit.blocked;
 }
 
 bool GrabSocketWorldLocation(void* wisp, ue_wrap::FVector& out) {
