@@ -1842,6 +1842,9 @@ msgstr "[[Nobody hears a muted player. They cannot lift your own mutes.]]"
 msgid "Nobody hears them or reads their chat."
 msgstr "[[Nobody hears them or reads their chat.]]"
 
+msgid "Noise suppression"
+msgstr "[[Noise suppression]]"
+
 msgid "None"
 msgstr "[[None]]"
 
@@ -2228,6 +2231,9 @@ msgstr "[[Remove]]"
 
 msgid "Remove with tool gun"
 msgstr "[[Remove with tool gun]]"
+
+msgid "Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice."
+msgstr "[[Removes fans, keyboard clicks and hum from your microphone. The others hear only your voice.]]"
 
 msgid "Replace your own channels?"
 msgstr "[[Replace your own channels?]]"

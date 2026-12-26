@@ -141,6 +141,37 @@ add_subdirectory(third_party/opus EXCLUDE_FROM_ALL)
 add_library(miniaudio STATIC third_party/miniaudio/miniaudio.c)
 target_include_directories(miniaudio PUBLIC third_party/miniaudio)
 
+# RNNoise (BSD-3, vendored at 70f1d25, after 0.2) -- the microphone's noise suppression (coop/voice/noise_suppressor).
+# Its weights are data (third_party/rnnoise/weights.bin, embedded by resources/noise_model.rc) and not the 78 MB of C the
+# project ships them as. The SSE4.1 and AVX2 kernels are picked at run time, so each of the two units has its own flags.
+set(RNNOISE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/third_party/rnnoise)
+add_library(rnnoise STATIC
+    ${RNNOISE_DIR}/src/celt_lpc.c
+    ${RNNOISE_DIR}/src/denoise.c
+    ${RNNOISE_DIR}/src/kiss_fft.c
+    ${RNNOISE_DIR}/src/nnet.c
+    ${RNNOISE_DIR}/src/nnet_default.c
+    ${RNNOISE_DIR}/src/parse_lpcnet_weights.c
+    ${RNNOISE_DIR}/src/pitch.c
+    ${RNNOISE_DIR}/src/rnn.c
+    ${RNNOISE_DIR}/src/rnnoise_data.c
+    ${RNNOISE_DIR}/src/rnnoise_tables.c
+    ${RNNOISE_DIR}/src/x86/nnet_avx2.c
+    ${RNNOISE_DIR}/src/x86/nnet_sse4_1.c
+    ${RNNOISE_DIR}/src/x86/x86_dnn_map.c
+    ${RNNOISE_DIR}/src/x86/x86cpu.c)
+target_include_directories(rnnoise PUBLIC ${RNNOISE_DIR}/include PRIVATE ${RNNOISE_DIR}/src)
+target_compile_definitions(rnnoise PRIVATE USE_WEIGHTS_FILE DISABLE_DEBUG_FLOAT RNN_ENABLE_X86_RTCD
+    OPUS_X86_MAY_HAVE_SSE OPUS_X86_MAY_HAVE_SSE2 _USE_MATH_DEFINES)
+set_source_files_properties(${RNNOISE_DIR}/src/x86/nnet_sse4_1.c PROPERTIES COMPILE_DEFINITIONS OPUS_X86_MAY_HAVE_SSE4_1)
+if(MSVC)
+    target_compile_options(rnnoise PRIVATE /W0)
+    set_source_files_properties(${RNNOISE_DIR}/src/x86/nnet_avx2.c PROPERTIES COMPILE_OPTIONS /arch:AVX2)
+    if(CMAKE_C_COMPILER_ID STREQUAL "Clang")   # clang-cl: its intrinsics want the target feature, cl's do not
+        set_source_files_properties(${RNNOISE_DIR}/src/x86/nnet_sse4_1.c PROPERTIES COMPILE_OPTIONS -msse4.1)
+    endif()
+endif()
+
 # miniz (MIT, vendored, pinned 3.0.2) -- deflate + zip writer for the bug-report bundle
 # (coop/bug_report) and the bulk stream's deflate and inflate (coop/net/bulk, linked by coop-net). One C TU,
 # miniaudio's pattern. MINIZ_NO_ZLIB_COMPATIBLE_NAMES: else miniz.h
@@ -219,6 +250,9 @@ target_sources(votv-coop PRIVATE ${CMAKE_CURRENT_BINARY_DIR}/generated/version.r
 # scan follows #include and not a data file, so the edge is stated: editing a name rebuilds the embed.
 set_source_files_properties(resources/thanks.rc PROPERTIES
     OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/assets/thanks/thanks.txt)
+# The noise suppressor's weights, the same way.
+set_source_files_properties(resources/noise_model.rc PROPERTIES
+    OBJECT_DEPENDS ${CMAKE_CURRENT_SOURCE_DIR}/third_party/rnnoise/weights.bin)
 # The language packs: every locale/<ll_CC>.po embedded as the RCDATA resource L10N_<LL_CC>, which
 # l10n::Choose finds by name. The .rc is written here from the folder's files and rewritten only when the
 # list changes; each .po is a stated dependency edge, since the resource compiler scans no data file.
@@ -256,6 +290,7 @@ target_link_libraries(votv-coop PRIVATE
     crypt32
     opus       # v66 voice codec (third_party/opus, static)
     miniaudio  # v66 capture/playback devices (third_party/miniaudio, static)
+    rnnoise    # the microphone's noise suppression (third_party/rnnoise, static)
     shell32    # SHGetKnownFolderPath, ShellExecuteW (the bug report's folders and Show in folder)
     ole32      # CoTaskMemFree for SHGetKnownFolderPath's answer
     uuid       # the FOLDERID_* GUIDs
