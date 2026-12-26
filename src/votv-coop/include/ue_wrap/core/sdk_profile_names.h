@@ -70,6 +70,9 @@ inline constexpr const wchar_t* NpcClass_AriralShooter   = L"npc_ariral_shooter_
 inline constexpr const wchar_t* NpcClass_AriralPigBeater = L"npc_ariral_pigBeater_C";
 // The slapper, a child of npc_arirFollower_C: mirrored through its parent's row of kNpcAllowlist.
 inline constexpr const wchar_t* NpcClass_ArirSlapper     = L"arirSlapper_C";
+// The Ariral that steals the Ariral gun: event_arirStealsGun_C, placed in the level, rolls it on every peer, so the
+// host's alone is born and a guest's refused (coop/creatures/gun_thief_host).
+inline constexpr const wchar_t* NpcClass_ArirGunStealer  = L"npc_arirGunStealer_C";
 // Event and late-game creatures in the same layer (verified against the CXX header dump):
 // killerwisp_C (Akillerwisp_C : ACharacter, the lethal yellow Killer Wisp, not the base wisp_C
 // swarm nor the coloured per-player wisps; AIPerception plus a Target APawn; spawned by
@@ -123,6 +126,7 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_ArirFollower,
     NpcClass_AriralShooter,
     NpcClass_AriralPigBeater,
+    NpcClass_ArirGunStealer,
     NpcClass_KillerWisp,   // yellow Killer Wisp (late-game; AIPerception like the 12)
     NpcClass_VentCrawler,  // the ventCrawler event (its wall crawl is a yaw-only gap)
     NpcClass_GrayTest,
@@ -447,9 +451,9 @@ inline constexpr const wchar_t* GetBoneNameFn = L"GetBoneName";              // 
 // Physics-prop pickup: the hook surface is the engine-native UPhysicsHandleComponent UFunctions.
 // The BP-side verbs on mainPlayer_C (smoothGrab, pickupObject, dropGrabObject, ...) are called by
 // other script and then never appear as ProcessEvent's function; our own let-go calls
-// dropGrabObject (engine_mainplayer). What does dispatch during a player's grab: InpActEvt_use (the E press), grab__UpdateFunc / grab__FinishedFunc (the
-// `grab` timeline), GrabComponentAtLocation* (pickup), SetTargetLocation* (every tick),
-// ReleaseComponent (drop).
+// dropGrabObject (engine_mainplayer). What does dispatch during a player's grab: InpActEvt_use (the E press),
+// grab__UpdateFunc / grab__FinishedFunc (the `grab` timeline), GrabComponentAtLocation* (pickup),
+// SetTargetLocation* (every tick), ReleaseComponent (drop).
 
 // The UPhysicsHandleComponent UFunctions (the light-grab path): ProcessEvent-dispatched, matched
 // by the UFunction* resolved through reflection::FindFunction on the class.

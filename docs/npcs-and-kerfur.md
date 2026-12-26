@@ -55,7 +55,12 @@ asks the guest to let go, and the thing that then drops is the one the Ariral ta
 (`coop/creatures/follower_host`) `[V]`. It punches a guest whose hand is empty and passes by one lying down `[V]`.
 What it carries moves on every guest `[V]`; what it shoves does too `[?]`. A guest who lets the request pass for 3 s is
 punched, and that hold is not asked about again `[?]`. A slapper the host's game makes for the host alone stays off a
-joiner's screen and passes a guest by `[V]`. The host
+joiner's screen and passes a guest by `[V]`. The Ariral that steals the Ariral gun is the host's too: a guest's game
+makes none, and a guest's copy runs only its footsteps, so one thief comes and every guest sees the gun go with it
+(`coop/creatures/gun_thief_host`) `[V]`. A gun in a guest's hand it asks them to let go of, one they carry by E it
+waits for, it walks after whoever carries one off, and its one punch on a guest is delivered to them `[V]`. A thief that
+goes without the gun leaves it in a guest's hand `[V]`; the host's own hand loses it, as in a game alone. The mod
+differs on purpose: a gun that vanished from a guest's hand after the thief had gone would read as a fault. The host
 streams a pose batch every tick, rotated fair-share when more characters are tracked than a batch
 holds, and the mirror interpolates it in the same window a remote player uses
 (`coop/creatures/npc_pose_drive`); a landing edge that depends on movement-component state is

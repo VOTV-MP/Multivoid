@@ -25,6 +25,11 @@ CFG_ENUM(follower_red, "follower_red", "dev", "off", "off|request|claim|slapper|
     "stream, so it does not move on the guest. slapper: the note of a creature born for the host alone is ignored, so a "
     "joining guest gets the host's own slapper. own: the host's own slapper spends its punch on a guest beside it. "
     "meow: no sound a creature spawns on a component is sent, so a guest hears no meow over a stolen kerfur.")
+CFG_ENUM(gun_thief_red, "gun_thief_red", "dev", "off", "off|own|carry|hand|hush|end", "VOTVCOOP_GUN_THIEF_RED",
+    "Developer red arm of the rows drill's gun-thief step: never set. own (BOTH peers): the gun stealer is no "
+    "creature, so a guest's game bears its own. The rest are the HOST's. carry: the gun it takes is not claimed for "
+    "the stream, so it does not move on the guest. hand: it gives a gun in a guest's hand up without asking. hush: the "
+    "host hears a guest's slap. end: the thief's end destroys the gun in a guest's hand too.")
 CFG_STRING(mirror_brain_red, "mirror_brain_red", "dev", "", "VOTVCOOP_MIRROR_BRAIN_RED", false,
     "Developer red arm: never set. A creature class whose graph watch is left unregistered (on the CLIENT, or BOTH), so a "
     "client's copy of it keeps every decision and that creature's drill must see it act: geomOcta_C, the Octa's measure "

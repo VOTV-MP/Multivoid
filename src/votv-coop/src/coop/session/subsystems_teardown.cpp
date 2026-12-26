@@ -129,6 +129,7 @@
 #include "coop/creatures/creature_carry.h"  // what a host's creature carries
 #include "coop/creatures/creature_shove.h"  // the props a creature's shove moved
 #include "coop/creatures/let_go_request.h"  // the guests asked to let go
+#include "coop/creatures/gun_thief_host.h"  // the gun-stealing Ariral's states
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
 #include "coop/interactables/atv_spawn_ask.h"  // a client's spawn-menu ATV: the asks end with the session
@@ -297,6 +298,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::wisp_field::OnDisconnect();  // the gravity a blue wisp's copy still holds goes back
     coop::follower_host::OnDisconnect();  // the shove run's mark
     coop::let_go_request::OnDisconnect();  // the open requests end, the holds let pass are forgotten
+    coop::gun_thief_host::OnDisconnect(edge);  // after the line above, so an ended request finds its thief's state
     coop::creature_shove::OnDisconnect();  // the noted props
     coop::creature_carry::OnDisconnect(edge);  // the carried records go with the session alone
     coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks

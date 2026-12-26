@@ -76,10 +76,12 @@ bool LiesDown(uint8_t slot) {
     return guest && guest->IsRagdollDisplayed();
 }
 
-// The slot's request ends: its asker hears it while the request still counts as open, then the slot is free.
+// The slot's request ends. It is taken out before its asker hears of it, so a request ends once whatever the game runs
+// inside the answer.
 void Close(uint8_t slot, void* creature, End end, void* prop) {
-    g_requests[slot].onEnd(creature, slot, end, prop);
+    const Request ended = g_requests[slot];
     g_requests[slot] = Request{};
+    ended.onEnd(creature, slot, end, prop);
 }
 
 // A guest's answer: the thing it held, born at the host from its drop, beside its puppet. Another birth is a plain

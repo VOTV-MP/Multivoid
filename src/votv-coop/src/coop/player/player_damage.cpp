@@ -392,8 +392,8 @@ void InstallSound() {
 }
 
 // The creatures whose punch comes with a 2D sound of their own, and the cue the victim plays for it. Matched up the
-// class chain, as a child punches by its parent's graph. The following Ariral's plays BEFORE the punch, not after it,
-// so its lane hushes it itself (HushNextSound) as it lets the pass run.
+// class chain, as a child punches by its parent's graph. The following Ariral's and the gun stealer's play BEFORE the
+// punch, not after it, so their lanes hush it themselves (HushNextSound) as they let the pass run.
 struct CueClass {
     const wchar_t* name;
     uint8_t cue;
@@ -403,6 +403,7 @@ CueClass g_cueClasses[] = {
     {ue_wrap::profile::name::NpcClass_Krampus, coop::net::kPlayerHitCueStab, {}},
     {ue_wrap::profile::name::NpcClass_Antibreather, coop::net::kPlayerHitCueSlap, {}},
     {ue_wrap::profile::name::NpcClass_ArirFollower, coop::net::kPlayerHitCueSlapPlain, {}},
+    {ue_wrap::profile::name::NpcClass_ArirGunStealer, coop::net::kPlayerHitCueSlapPlain, {}},
 };
 bool g_cueNamesResolved = false;
 

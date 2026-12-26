@@ -26,8 +26,9 @@ enum class State : uint8_t { Free, Open, Passed, Lying, NotReady };
 // creature is gone; the session, or its last guest, is gone.
 enum class End : uint8_t { Fell, RanOut, Lay, Left, CreatureGone, SessionEnded };
 
-// Called once for each request Ask opened, while that request still counts as open. `creature` is null where it is
-// gone, and always on CreatureGone. `prop` is what fell, on Fell alone, and null if it was destroyed since its birth.
+// Called once for each request Ask opened, after the slot is free again: an Ask from inside is allowed. `creature` is
+// null where it is gone, and always on CreatureGone. `prop` is what fell, on Fell alone, and null if it was destroyed
+// since its birth.
 using OnEnd = void (*)(void* creature, uint8_t slot, End end, void* prop);
 
 // The subscriptions to the drops' births and the creatures' ends, once per process; called every pump tick.

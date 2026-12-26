@@ -2,6 +2,9 @@
 
 #include "coop/creatures/creature_class.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -25,7 +28,10 @@ std::atomic<bool> g_allowNamed{false};
 
 void MakeNames() {
     if (g_allowNamed.load(std::memory_order_relaxed)) return;
+    // [dev] gun_thief_red=own: the gun stealer is no creature, its slot left empty, so a guest's game bears its own.
+    const bool ownThief = coop::config::ResolveEnum(::coop::config_registry::rows::gun_thief_red) == "own";
     for (size_t i = 0; i < P::name::kNpcAllowlistSize; ++i) {
+        if (ownThief && P::name::kNpcAllowlist[i] == P::name::NpcClass_ArirGunStealer) continue;
         g_allowNames[i] = ue_wrap::fname_utils::StringToFName(P::name::kNpcAllowlist[i]);
         if (g_allowNames[i].ComparisonIndex == 0 && g_allowNames[i].Number == 0) {
             static bool said = false;

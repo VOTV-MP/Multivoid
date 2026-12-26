@@ -458,6 +458,13 @@ void* MirrorActorForSlot(uint8_t slot) {
     return (m.actor && R::IsLiveByIndex(m.actor, m.idx)) ? m.actor : nullptr;
 }
 
+int SlotOfHandActor(void* actor) {
+    if (!actor) return -1;
+    for (uint8_t slot = 0; slot < coop::players::kMaxPeers; ++slot)
+        if (MirrorActorForSlot(slot) == actor) return slot;
+    return -1;
+}
+
 size_t CollectHandAxisActors(void* out[], size_t cap) {
     size_t n = 0;
     if (void* lh = LocalHandActor(); lh && n < cap) out[n++] = lh;

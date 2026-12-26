@@ -268,6 +268,7 @@
 #include "coop/creatures/creature_carry.h"  // what a host's creature carries moves on the guests
 #include "coop/creatures/creature_shove.h"  // and what its shove moved
 #include "coop/creatures/let_go_request.h"  // a guest asked to let go of what they hold
+#include "coop/creatures/gun_thief_host.h"  // the Ariral that steals the gun
 #include "coop/creatures/walker_lanes.h"  // the walking mannequin: its brain refused on a client, its claim, state and gaze
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_sync.h"  // the hook lane: owner-phase stream, mirrors, the tick park
@@ -344,6 +345,7 @@ void Install(coop::net::Session& session) {
     coop::creature_carry::Install(&session);  // what a host's creature carries: its end
     coop::creature_shove::Install(&session);  // the props a creature's shove moved
     coop::let_go_request::Install(&session);  // a guest asked to let go: the drop that answers, the creature's end
+    coop::gun_thief_host::Install(&session);  // the gun-stealing Ariral beside a guest's gun, decided on the host
     coop::alarm_sync::Install(&session);  // base radar alarm shared-world toggle (a 1 Hz active poll on both roles)
     coop::serverbox_sync::Install(&session);  // the server boxes' break state: the verbs run on the host, a client's repair sent there
     coop::server_upgrade_sync::Install(&session);  // the servers' upgrades: ops at the box's two verbs + host canonical
@@ -695,7 +697,8 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     // In this order: a thing an answered request hands over is recorded and claimed in the same tick.
     { PP::Scope _s{PP::Bucket::Interactable};
       ue_wrap::ScopedWalkTimer _w{"sync:follower"};
-      coop::let_go_request::Tick(); coop::creature_carry::Tick(); coop::creature_shove::Tick(); }
+      coop::let_go_request::Tick(); coop::gun_thief_host::Tick();
+      coop::creature_carry::Tick(); coop::creature_shove::Tick(); }
     if (isHost) { PP::Scope _s{PP::Bucket::Interactable}; coop::broom_push::Tick(); }  // HOST: stream the props and clumps a broom stroke pushed (AFTER the drain above, which names the trash that same stroke dispensed)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_throw::Tick(); }  // the records of throws that waited out their grant (before the drain that reads them)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_drop_intent::Tick(&session); }  // CLIENT: author a PropDropIntent for a detected place whose Key is parked (cheap no-op when empty / on host)
