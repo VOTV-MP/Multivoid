@@ -8,10 +8,11 @@
 // hold; they may move only where the plate's scale stepped or a number of it changed. Bubble: the head stands 40 px under the
 // top edge, 40 px from the left edge, then small (scale 0.6) 12 px under the top edge, where the body's top must stand at the
 // margin; at each the host says a cue, client 1 a long line, and the body's rect before, under and after the bubble is one and
-// the same, the bubble inside the viewport (nameplate_hold_bubble.png, at the first). The first failing check ends the run:
-// `rig: VERDICT nameplate-hold FAIL`, INVALID when a read or a bound failed, PASS at the end. Reds, row nameplate_hold_red:
-// `fraction` places the plate at the fraction of a pixel (FAILs lockstep), `bubble` holds the plate by its root, bubble included
-// (FAILs the bubble leg). Every outcome puts the style row and the seams back. Game thread.
+// the same, the bubble inside the viewport (nameplate_hold_bubble.png, at the first). Then the skins leg
+// (nameplate_drill_skins.h). The first failing check ends the run: `rig: VERDICT nameplate-hold FAIL`, INVALID when a read or a
+// bound failed, PASS at the end. Reds, row nameplate_hold_red: `fraction` places the plate at the fraction of a pixel (FAILs
+// lockstep), `bubble` holds it by its root, bubble included (FAILs the bubble leg), `lift` (the skins leg). Every outcome puts
+// the style row and the seams back. Game thread.
 
 #pragma once
 

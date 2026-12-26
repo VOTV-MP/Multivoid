@@ -34,11 +34,14 @@ CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble
     "between scale steps; then, with that head 40 px from the top, from the left edge, and small (scale 0.6) 12 px from the top, "
     "where the body's top must stand at the screen's margin, client 1 says a long line and the plate's lines must stand still "
     "before, under and after the bubble, which stays on the screen "
-    "(nameplate_hold_bubble.png); 'rig: VERDICT nameplate-hold PASS', FAIL at the first failed check.")
-CFG_ENUM(nameplate_hold_red, "nameplate_hold_red", "dev", "off", "off|fraction|bubble", "VOTVCOOP_NAMEPLATE_HOLD_RED",
+    "(nameplate_hold_bubble.png); then client 1 turns to the host and its puppet wears Dr. Kel, the Omega and Krampus kerfurs "
+    "and the scientists in turn, each plate above the top of its mesh at the lift the formula gives (nameplate_hold_<skin>.png; "
+    "the converted scientists carry Dr. Kel's bounds, so their pictures judge them); "
+    "'rig: VERDICT nameplate-hold PASS', FAIL at the first failed check.")
+CFG_ENUM(nameplate_hold_red, "nameplate_hold_red", "dev", "off", "off|fraction|bubble|lift", "VOTVCOOP_NAMEPLATE_HOLD_RED",
     "Developer red arm of nameplate_drill=hold, never set: fraction places the plate at the fraction of a pixel it is asked at "
     "(expects FAIL in the slide), bubble holds the plate on the screen by its root, chat bubble included (expects FAIL under the "
-    "bubble).")
+    "bubble), lift stands every skin's plate 33 cm over its head (expects FAIL in the skins leg).")
 CFG_FLAG(selftest_break_plate_style, "selftest_break_plate_style", "dev", false, "VOTVCOOP_SELFTEST_BREAK_PLATE_STYLE",
     "Red arm of the plate spec selftest: the Terminal preset's health token is changed before the round trip, so the check "
     "that compares the parse with the table must fail.")

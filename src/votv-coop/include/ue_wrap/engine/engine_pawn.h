@@ -31,6 +31,10 @@ bool AddYawInput(void* playerController, float val);
 // seconds. Game thread.
 bool SetViewTargetWithBlend(void* playerController, void* newViewTarget, float blendTime);
 
+// APlayerController::FOV: the view's field of view locked at `fovDeg` over whatever the camera asks; 0 unlocks it. False on a
+// null controller or a call that did not dispatch. Game thread.
+bool SetLockedFov(void* playerController, float fovDeg);
+
 // The view camera's world location and rotation (APlayerCameraManager); zero on failure. Game
 // thread.
 FVector GetCameraLocation();

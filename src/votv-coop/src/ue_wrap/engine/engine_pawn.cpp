@@ -6,7 +6,7 @@
 // Covers:
 //   - APawn: GetController, MakePawnInert
 //   - AController: GetControlRotation, SetControlRotation (direct field write)
-//   - APlayerController: AddYawInput, SetViewTargetWithBlend
+//   - APlayerController: AddYawInput, SetViewTargetWithBlend, SetLockedFov
 //   - APlayerCameraManager: GetCameraLocation, GetCameraRotation
 //
 // The actor/component/widget functions live in their respective TUs.
@@ -141,6 +141,17 @@ bool SetViewTargetWithBlend(void* playerController, void* newViewTarget, float b
     f.Set<float>(L"BlendTime", blendTime);
     f.Set<float>(L"BlendExp", 0.f);
     f.Set<bool>(L"bLockOutgoing", false);
+    return Call(playerController, f);
+}
+
+bool SetLockedFov(void* playerController, float fovDeg) {
+    if (!playerController) return false;
+    if (!g_pcClass) g_pcClass = R::FindClass(P::name::PlayerControllerClassName);
+    static void* s_fovFn = nullptr;
+    if (g_pcClass && !s_fovFn) s_fovFn = R::FindFunction(g_pcClass, L"FOV");
+    if (!s_fovFn) { UE_LOGE("engine: PlayerController::FOV unresolved"); return false; }
+    ParamFrame f(s_fovFn);
+    f.Set<float>(L"NewFOV", fovDeg);
     return Call(playerController, f);
 }
 

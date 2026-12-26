@@ -7,6 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/command_drill.h"
+#include "coop/dev/nameplate_drill_skins.h"
 #include "nameplate_drill_detail.h"
 #include "coop/net/session.h"
 #include "coop/player/nameplate.h"
@@ -59,7 +60,7 @@ constexpr long kInsideSlack = 1;                 // px of rounding allowed at th
 constexpr uint8_t kCollapsed = 1;
 constexpr uint64_t kBoundMs = 60000;             // no phase waits longer: past it the run is INVALID
 
-enum class Ph { Start, Settle, Slide, Scale, Before, During, Gone };
+enum class Ph { Start, Settle, Slide, Scale, Before, During, Gone, Skins };
 
 struct Pt {
     long x = 0, y = 0;
@@ -375,10 +376,8 @@ Run GoneTick(uint64_t now, std::string& why) {
         return Run::Fail;
     }
     if (++g_spot >= std::size(kSpots)) {
-        why = "the away picture and the food number kept their place from the nick through the slide and between scale steps, the "
-              "small plate was held with its body at the margin, and the body stood still under a bubble at every spot, the "
-              "bubble on the screen";
-        return Run::Pass;
+        Go(Ph::Skins, now);
+        return Run::Going;
     }
     StandAt(g_spot);
     Go(Ph::Before, now);
@@ -399,6 +398,13 @@ Run HoldTick(uint64_t now, std::string& why) {
     case Ph::Before: return BeforeTick(now, why);
     case Ph::During: return DuringTick(now, why);
     case Ph::Gone: return GoneTick(now, why);
+    case Ph::Skins: {
+        const Run r = coop::dev::nameplate_drill_skins::SkinsTick(now, why);
+        if (r == Run::Pass)
+            why = "the away picture and the food number kept their place from the nick through the slide and between scale steps, "
+                  "the small plate was held at the margin, the body stood still under every bubble, and " + why;
+        return r;
+    }
     }
     return Run::Going;
 }
@@ -406,6 +412,7 @@ Run HoldTick(uint64_t now, std::string& why) {
 void HoldEnd() {
     if (!g_began) return;
     g_began = false;
+    coop::dev::nameplate_drill_skins::SkinsEnd();
     W::DevSetHead(nullptr);
     ui::nameplate_compose::DevNeverCollapse(false);
     ui::nameplate_bubble::DisarmProbes();
@@ -416,6 +423,7 @@ void HoldEnd() {
 }
 
 void TickClient(coop::net::Session& session) {
+    coop::dev::nameplate_drill_skins::TickClient(session);
     if (std::all_of(std::begin(g_said), std::end(g_said), [](bool said) { return said; })) return;
     const uint64_t now = ::GetTickCount64();
     if (now - g_clientPollMs < 100) return;

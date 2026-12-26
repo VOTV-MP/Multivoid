@@ -373,6 +373,12 @@ bool RedHoldRoot() {
     return red;
 }
 
+bool RedLiftConstant() {
+    static const bool red = WhichArm() == Arm::Hold &&
+                            coop::config::ResolveEnum(::coop::config_registry::rows::nameplate_hold_red) == "lift";
+    return red;
+}
+
 void Tick(coop::net::Session& session) {
     if (WhichArm() == Arm::Off || g_step == Step::Done) return;
     if (session.role() != coop::net::Role::Host) {   // the client plays no part but its lines in bubble and hold and the styles' cue

@@ -35,6 +35,9 @@ bool RedPlaceFraction();
 // included. Latched.
 bool RedHoldRoot();
 
+// True in the hold arm with nameplate_hold_red=lift: coop::plate_lift stands every plate 33 cm over the head. Latched.
+bool RedLiftConstant();
+
 // Once per session drill tick. A no-op with the row off and after the verdict, and on a client except in the bubble, styles and
 // hold arms.
 // Game thread.

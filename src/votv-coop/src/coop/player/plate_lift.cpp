@@ -2,6 +2,7 @@
 
 #include "coop/player/plate_lift.h"
 
+#include "coop/dev/nameplate_drill.h"   // [dev] the drill's red arm
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/types.h"
@@ -59,7 +60,7 @@ Worn Measure(void* bodyComponent, const std::string& skin) {
 }
 
 float LiftCm(const Worn& worn) {
-    if (!g_nativeRead || worn.scale <= 0.f) return kBaseCm;
+    if (!g_nativeRead || worn.scale <= 0.f || coop::dev::nameplate_drill::RedLiftConstant()) return kBaseCm;
     const float lift = kBaseCm + (worn.above - g_nativeAbove) * worn.scale;
     return std::clamp(lift, kBaseCm, kMaxCm);
 }
