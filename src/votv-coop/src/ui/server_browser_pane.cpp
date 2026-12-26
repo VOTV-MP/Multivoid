@@ -13,6 +13,7 @@
 #include "coop/session/session_manager.h"
 #include "coop/text/utf8_codec.h"
 #include "ui/native_screen.h"
+#include "ui/profile_hint.h"
 #include "ui/server_browser_rows.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -45,12 +46,13 @@ using NS::kJustLeft;
 using NS::kJustRight;
 
 // Slate units (1080p). About is the name block (3 lines of 16), the facts line, the day line, the version line and the
-// description (3 lines of 14), inside an 8 px inset; the sections' headers are 28 high; a player's row is 28 and More info's
-// rows are 22 at least, a label cell and a value that wraps. The open section's body takes what About and the headers leave.
+// description (3 lines of 14, 22 high each in Russian), inside an 8 px inset; the sections' headers are 28 high; a player's row
+// is 28 and More info's rows are 22 at least, a label cell and a value that wraps. The open section's body takes what About and
+// the headers leave.
 constexpr float kInsetPx   = 8.f;
 constexpr float kNameH     = 66.f;
 constexpr float kLineH     = 22.f;
-constexpr float kDescBoxH  = 54.f;
+constexpr float kDescBoxH  = 66.f;
 constexpr float kDescPadPx = 6.f;
 constexpr float kDescH     = kDescPadPx + kDescBoxH;
 constexpr float kAboutH    = kInsetPx + kNameH + kLineH + kLineH + kLineH + kDescH + kInsetPx;
@@ -60,12 +62,14 @@ constexpr float kPlayerRowH = 28.f;
 constexpr float kTimeW     = 52.f;
 constexpr float kMarkW     = 48.f;   // "host" at 14 px
 constexpr int32_t kNamePx  = 16, kLinePx = 15, kRowPx = 14, kHeaderPx = 14;
-// A name longer than this is cut by About's three lines, so More info gives it whole (about 24 characters a line at 16).
-constexpr size_t kNameCutBytes = 60;
-// The description at 14 (about 28 characters a line): past this About shows the start and an ellipsis. There is no engine
-// call that measures a wrapped text, so the cut is a character budget and the clipped box is the backstop for wide glyphs
-// that wrap further. More info gives the whole description whenever there is one, so a clipped line is never the only copy.
-constexpr size_t kDescCutBytes = 84;
+// The budgets below are in columns: a letter is one, a Chinese, Japanese or Korean character is two (Columns). A name longer
+// than this is cut by About's three lines, so More info gives it whole (about 24 columns a line at 16).
+constexpr size_t kNameCutCols = 60;
+// The description at 14 (about 28 columns a line): past this About shows the start and an ellipsis. There is no engine
+// call that measures a wrapped text, so the cut is a budget and the clipped box is the backstop for wide letters that wrap
+// further. More info gives the whole description from two lines' worth on, so a clipped line is never the only copy.
+constexpr size_t kDescCutCols   = 84;
+constexpr size_t kDescWholeCols = 56;
 
 const FLinearColor kHeaderFill{0.6f, 0.6f, 0.6f, 1.f};
 
@@ -130,6 +134,7 @@ void*   g_playersBody = nullptr;
 void*   g_moreBody    = nullptr;
 Txt     g_name, g_facts, g_day, g_version, g_desc, g_playersNote, g_playersFoot;
 Txt     g_buildNote;   // More info, under "Multivoid": what "unsigned build" means, for an unsigned server alone
+int     g_profileDue = -1;   // whether it stands: -1 until the screen first asks
 Fact    g_fDesc, g_fName, g_fConnection, g_fIn, g_fGame, g_fMultivoid, g_fWorld, g_fMode, g_fCheats, g_fCustom, g_fKey,
         g_fListed;
 PlayerRow g_players[LD::kMaxPlayers];
@@ -286,11 +291,27 @@ void PaintListed(const coop::net::lobby::LobbyRow& r) {
     g_fListed.Set(seen);
 }
 
-// The text up to `maxBytes`, cut at a character boundary and given an ellipsis; whole when it fits.
-std::string CutWithEllipsis(const std::string& s, size_t maxBytes) {
-    if (s.size() <= maxBytes) return s;
-    size_t cut = maxBytes;
-    while (cut > 0 && (static_cast<unsigned char>(s[cut]) & 0xC0) == 0x80) --cut;   // never inside a UTF-8 sequence
+// How wide a UTF-8 text is drawn, in columns, and through `fits` how many of its bytes fit in `maxCols` (whole characters
+// only). Bytes would give a Russian text half the room of an English one. A lead byte of E1 or more starts U+1000 and above,
+// where the wide scripts are; the punctuation of U+2000 to U+2FFF (E2) is as narrow as a letter.
+size_t Columns(const std::string& s, size_t maxCols = 0, size_t* fits = nullptr) {
+    size_t cols = 0, fit = 0;
+    for (size_t i = 0; i < s.size();) {
+        const unsigned char lead = static_cast<unsigned char>(s[i]);
+        size_t next = i + 1;
+        while (next < s.size() && (static_cast<unsigned char>(s[next]) & 0xC0) == 0x80) ++next;
+        cols += lead >= 0xE1 && lead != 0xE2 ? 2 : 1;
+        if (cols <= maxCols) fit = next;
+        i = next;
+    }
+    if (fits) *fits = fit;
+    return cols;
+}
+
+// The text up to `maxCols`, given an ellipsis; whole when it fits.
+std::string CutWithEllipsis(const std::string& s, size_t maxCols) {
+    size_t cut = 0;
+    if (Columns(s, maxCols, &cut) <= maxCols) return s;
     while (cut > 0 && s[cut - 1] == ' ') --cut;
     return s.substr(0, cut) + "...";
 }
@@ -406,6 +427,7 @@ bool Build(void* parent, void* barDonor, float heightPx, WC::Handler onHeaderCli
 }
 
 void Forget() {
+    g_profileDue = -1;
     if (g_headersBound) {
         WC::Unbind(g_playersH.btn);
         WC::Unbind(g_moreH.btn);
@@ -472,6 +494,14 @@ bool PlayerAt(int index, PlayerWidgets& out) {
     return true;
 }
 
+// Where the player's own name and skin are set. With no server picked it stands in the description's box, which is empty then
+// and holds its three lines: a line of its own would push the two headers out of the pane. Whether it is due is read from the
+// settings file once per screen: a list repaints this pane every few seconds.
+std::string ProfileHint() {
+    if (g_profileDue < 0) g_profileDue = ui::profile_hint::Due() ? 1 : 0;
+    return g_profileDue ? std::string(l10n::T(ui::profile_hint::Text())) : std::string();
+}
+
 void* PlayersNoteLine() { return g_playersNote.w; }
 void* PlayersFootnote() { return g_playersFoot.w; }
 
@@ -484,7 +514,7 @@ void Sync() {
         g_facts.Set(std::string());
         g_day.Set(std::string());
         g_version.Set(std::string());
-        g_desc.Set(std::string());
+        g_desc.Set(ProfileHint());
         g_playersH.label.Set(l10n::Tc("server_browser", "Players"));
         ClearPlayers();
         for (Fact* f : {&g_fDesc, &g_fName, &g_fConnection, &g_fIn, &g_fGame, &g_fMultivoid, &g_fWorld, &g_fMode, &g_fCheats,
@@ -518,20 +548,20 @@ void Sync() {
     LD::RequestDetail(master, r.lobbyId);
     const LD::Detail detail = LD::CopyDetail(master, r.lobbyId);
     ShowPlayers(detail, r.name);
-    // About shows the start in its three-line clipped box; when that is a cut, More info gives the whole text as its last
-    // row (a copy of a description About already shows whole only pushes the facts below the fold).
-    g_desc.Set(CutWithEllipsis(detail.desc, kDescCutBytes));
-    g_fDesc.Show(detail.desc.size() > kDescCutBytes);
+    // About shows the start in its three-line clipped box; when that is or may be a cut, More info gives the whole text as
+    // its last row (a copy of a short description About shows whole only pushes the facts below the fold).
+    g_desc.Set(CutWithEllipsis(detail.desc, kDescCutCols));
+    g_fDesc.Show(Columns(detail.desc) > kDescWholeCols);
     g_fDesc.Set(detail.desc);
 
     // The full name, when About cut it.
-    g_fName.Show(r.name.size() > kNameCutBytes);
+    g_fName.Show(Columns(r.name) > kNameCutCols);
     g_fName.Set(r.name);
-    // The connection drill's red arm takes the word from the counts, the contradiction this line once had (an open-port game
-    // with nobody in read Automatic).
+    // The connection drill's red arm takes the word from the counts, the contradiction this line once had (a port forwarding game
+    // with nobody in read NAT traversal / relay).
     const bool openPort = coop::dev::connwords_drill::RedPane() ? r.links.direct > 0 : r.direct;
     g_fConnection.Show(true);
-    g_fConnection.Set(openPort ? l10n::T("Open port") : l10n::T("Automatic"));
+    g_fConnection.Set(openPort ? l10n::T("Port forwarding (UDP)") : l10n::T("NAT traversal / relay"));
     const std::string in = PlayersInList(r);
     g_fIn.Show(!in.empty());
     g_fIn.Set(in);
@@ -583,5 +613,6 @@ void*   ConnectionLine() { return g_fConnection.ValueWidget(); }
 void*   AlreadyInLine() { return g_fIn.ValueWidget(); }
 void*   MultivoidLine() { return g_fMultivoid.ValueWidget(); }
 void*   BuildNoteLine() { return g_buildNote.w; }
+void*   ProfileLine() { return g_desc.w; }
 
 }  // namespace ui::server_browser_pane

@@ -57,9 +57,10 @@ void*   PlayersHeader();
 void*   MoreInfoHeader();
 void*   PlayersBody();
 void*   MoreInfoBody();
-void*   ConnectionLine();   // More info's Connection value: "Automatic" or "Open port"
+void*   ConnectionLine();   // More info's Connection value: the host's Connection type
 void*   AlreadyInLine();    // More info's count of the players already in, by link; empty when the host reports none
 void*   MultivoidLine();    // More info's Multivoid value: the server's build
 void*   BuildNoteLine();    // the line under it that says what "unsigned build" means; collapsed unless it is shown
+void*   ProfileLine();      // About's description; with no server picked, where the name, colour and skin are set, or nothing
 
 }  // namespace ui::server_browser_pane
