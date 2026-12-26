@@ -471,8 +471,9 @@ void ViewerTick() {
             End(RV::Outcome::Fail, kStoodDead, "the body STOOD while dead");
             return;
         }
-        // A viewer that never saw it stand measures against the body's middle as it is now.
-        if (!read || !puppet.IsRagdollDisplayed() || !HeadOf(puppet, head) || head.Z >= (g_stood ? g_stoodZ : body.Z))
+        // A viewer that never saw it stand has only the middle as it is now, a lying body's own: its head is level with it.
+        if (!read || !puppet.IsRagdollDisplayed() || !HeadOf(puppet, head) ||
+            head.Z >= (g_stood ? g_stoodZ : body.Z + kStandHeadCm))
             return;
         UE_LOGI("[DEAD-BODY] slot %d lies here: the head is %.0f cm from the middle", kVictim,
                 static_cast<double>(head.Z - (g_stood ? g_stoodZ : body.Z)));
