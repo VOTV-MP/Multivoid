@@ -189,6 +189,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SpawnerRollIntent:
     case ReliableKind::GroundHoseIntent:
     case ReliableKind::AlbumAsk:
+    case ReliableKind::PhotoProgressAsk:
     case ReliableKind::CameraToggleIntent:
     case ReliableKind::LaptopTabReport:
     case ReliableKind::PropDriveEnd:
@@ -346,6 +347,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::BuildingState:
     case ReliableKind::GroundHoseState:
     case ReliableKind::AlbumState:
+    case ReliableKind::PhotoProgressState:
     case ReliableKind::ItemContentState:
     case ReliableKind::ShotCue:
     case ReliableKind::DecalBind:

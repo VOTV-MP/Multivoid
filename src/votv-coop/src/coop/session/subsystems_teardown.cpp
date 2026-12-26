@@ -4,6 +4,7 @@
 
 #include "coop/session/subsystems.h"
 #include "coop/photo/album_sync.h"
+#include "coop/photo/photography_plus_sync.h"
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
 #include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
 #include "coop/creatures/erie_sync.h"  // the living Erie is the host's
@@ -391,6 +392,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
     coop::album_sync::OnDisconnect();
+    coop::photography_plus_sync::OnDisconnect();
     coop::door_dent_sync::OnDisconnect();
     coop::craft_sync::OnDisconnect();
     coop::detector_sync::OnDisconnect();

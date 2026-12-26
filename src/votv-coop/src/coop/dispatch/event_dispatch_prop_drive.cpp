@@ -10,6 +10,7 @@
 
 #include "coop/element/registry.h"
 #include "coop/photo/album_sync.h"
+#include "coop/photo/photography_plus_sync.h"
 #include "coop/props/photo_flash_sync.h"  // a camera's shutter and flash, every player's
 #include "coop/items/item_contents.h"      // the host's count of a held item, set on its holder
 #include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle, the host's
@@ -275,9 +276,12 @@ bool HandlePropDriveEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::AlbumState:
-    case net::ReliableKind::AlbumAsk: {
-        // The State HOST->ALL, the Ask CLIENT->HOST; both chunked blobs (coop/photo/album_sync).
-        const bool ask = msg.kind == net::ReliableKind::AlbumAsk;
+    case net::ReliableKind::AlbumAsk:
+    case net::ReliableKind::PhotoProgressState:
+    case net::ReliableKind::PhotoProgressAsk: {
+        // The States HOST->ALL, the Asks CLIENT->HOST; all chunked blobs (coop/photo).
+        const bool ask = msg.kind == net::ReliableKind::AlbumAsk || msg.kind == net::ReliableKind::PhotoProgressAsk;
+        const bool album = msg.kind == net::ReliableKind::AlbumState || msg.kind == net::ReliableKind::AlbumAsk;
         if (ask != (session.role() == net::Role::Host) || msg.payloadLen < sizeof(net::BlobChunkPayload)) {
             UE_LOGW("event_feed: a photo album message the wrong way or of %zu bytes from slot %d -- dropping",
                     static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
@@ -285,7 +289,8 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         net::BlobChunkPayload c{};
         std::memcpy(&c, msg.payload, sizeof(c));
-        ask ? ::coop::album_sync::OnAsk(c, msg.senderPeerSlot) : ::coop::album_sync::OnState(c, msg.senderPeerSlot);
+        if (album) ask ? ::coop::album_sync::OnAsk(c, msg.senderPeerSlot) : ::coop::album_sync::OnState(c, msg.senderPeerSlot);
+        else ask ? ::coop::photography_plus_sync::OnAsk(c, msg.senderPeerSlot) : ::coop::photography_plus_sync::OnState(c, msg.senderPeerSlot);
         break;
     }
     case net::ReliableKind::CraftRecipe: {

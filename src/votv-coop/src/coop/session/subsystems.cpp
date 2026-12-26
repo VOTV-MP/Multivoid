@@ -3,6 +3,7 @@
 
 #include "coop/props/trash_mirror.h"
 #include "coop/photo/album_sync.h"
+#include "coop/photo/photography_plus_sync.h"
 #include "coop/session/subsystems.h"
 #include "coop/session/desk_subsystems.h"
 #include "coop/session/devices_subsystems.h"
@@ -495,6 +496,7 @@ void Install(coop::net::Session& session) {
     coop::woodchipper_chip_sync::Install(&session);  // a woodchipper's chipping on every peer
     coop::photo_flash_sync::Install(&session);  // a camera's shutter and flash on every peer
     coop::album_sync::Install(&session);  // the laptop's photo album, one for every player
+    coop::photography_plus_sync::Install(&session);  // the Photography Plus mod's progress is the host's
     coop::door_dent_sync::Install(&session);  // a hit door's leaves stand where the host's do
     coop::craft_sync::Install(&session);  // a workbench's crafting is the host's
     coop::detector_sync::Install(&session);  // a metal detector's beep and pulse, every player's
@@ -540,6 +542,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::signal_sync::OnDisconnectSlot(slot);
     coop::email_sync::OnDisconnectSlot(slot);
     coop::album_sync::OnDisconnectSlot(slot);
+    coop::photography_plus_sync::OnDisconnectSlot(slot);
     // Shut the chat lane's per-slot seed gate: the next occupant has none of the history, so it
     // must get its seed before it hears a live line.
     coop::chat_sync::OnSlotDisconnected(slot);
