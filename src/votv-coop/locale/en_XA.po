@@ -3714,6 +3714,9 @@ msgstr "[[You can play anyway. This message will not show again for this game ve
 msgid "You can talk again."
 msgstr "[[You can talk again.]]"
 
+msgid "You can't carry the Erie."
+msgstr "[[You can't carry the Erie.]]"
+
 msgid "You can't do that while you are down."
 msgstr "[[You can't do that while you are down.]]"
 

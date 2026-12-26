@@ -4,6 +4,7 @@
 # appends VOTVCOOP_PROPS_SOURCES to VOTVCOOP_SOURCES.
 
 set(VOTVCOOP_PROPS_SOURCES
+    src/coop/creatures/erie_sync.cpp
     src/coop/props/prop_act_decide.cpp
     src/coop/props/prop_act_destroyed.cpp
     src/coop/props/prop_act_host.cpp
@@ -41,6 +42,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_self.cpp
     src/coop/props/prop_act_curio.cpp
     src/coop/props/prop_act_critter.cpp
+    src/coop/props/prop_act_erie.cpp
     src/coop/props/prop_act_hive.cpp
     src/coop/props/prop_act_switch.cpp
     src/coop/props/prop_act_lines.cpp

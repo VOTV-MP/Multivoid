@@ -4847,6 +4847,10 @@ msgstr "你仍然可以继续玩。在这个游戏版本上不会再显示此消
 msgid "You can talk again."
 msgstr "你可以重新说话和聊天了。"
 
+#: src/coop/props/prop_act_erie.cpp
+msgid "You can't carry the Erie."
+msgstr "你不能抱起 Erie。"
+
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
 msgstr "你倒下的时候不能这样做。"

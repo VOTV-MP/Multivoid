@@ -4873,6 +4873,10 @@ msgstr "Играть всё равно можно. Это сообщение б�
 msgid "You can talk again."
 msgstr "Вы снова можете говорить и писать в чат."
 
+#: src/coop/props/prop_act_erie.cpp
+msgid "You can't carry the Erie."
+msgstr "Унести Erie нельзя."
+
 #: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
 msgstr "Пока вы лежите, это сделать нельзя."

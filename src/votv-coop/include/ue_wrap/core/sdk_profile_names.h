@@ -179,6 +179,14 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // the asmodena's fireball and the dev pawn's fire spawn it too, from brains a
                                    // mirror does not run (npc_mirror.cpp), so on the host alone
     L"erieDrag_C",                 // the Erie hold's drag-off: the evil one's at its 100th hit (coop/shots/shot_hosted)
+    L"eriePlushLive_C",            // the living Erie, born of an Erie hold (coop/creatures/erie_sync); its evil and good
+    L"eriePlushLive_evil_C",       // forms, the dragged Erie's, the chop, a dug Erie's rise and the white fire of its
+    L"eriePlushLive_good_C",       // descent: each loads only with its family, so each is matched here by its name
+    L"erieDrag_evil_C",
+    L"erieDrag_good_C",
+    L"erieChop_C",
+    L"erieRise_C",
+    L"fire_white_C",
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =

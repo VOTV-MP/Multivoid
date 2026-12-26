@@ -5,6 +5,7 @@
 #include "coop/session/subsystems.h"
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
 #include "coop/props/chip_scrap_sync.h"  // a shovel's or rake's scoop of a trash pile is the host's
+#include "coop/creatures/erie_sync.h"  // the living Erie is the host's
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "ue_wrap/core/gc_pin.h"
 #include "coop/element/death_seam.h"  // Drain and DropRecorded around a host's last-peer teardown
@@ -304,6 +305,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::ufo_sync::OnDisconnect();  // the paths sent and pending
     coop::puppet_identity::OnDisconnect();  // the resolved classes and stubs, the grunt window
     coop::chip_scrap_sync::OnDisconnect();
+    coop::erie_sync::OnDisconnect();
     coop::roach_sync::OnDisconnect();  // drop snapshot assembly + tracked set + baselines
     coop::hook_sync::OnDisconnect();  // same, for every hook mirror, anchored included
     coop::skin_preview::OnDisconnect();  // despawn the skin-picture mannequin

@@ -262,3 +262,5 @@
 #include "coop/config/config_registry_rows_dev_access.inc"
 // The skin list drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_skin_list_drill.inc"
+// The living Erie's drill and red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_erie.inc"

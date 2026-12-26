@@ -7,8 +7,8 @@
 // has no mirror yet runs on every peer, as the bp7 spawner does (measured), and the sus hole's, whose holes are the host's.
 // The shared birth rule (coop/world/shared_births) stands behind: a body with no row bears nothing shared.
 
-// ONE table: each row is a body a client must not run, a spawner's entry function or its tick,
-// refused at the script gate by a watch keyed on the row's class and function names. So a row holds
+// ONE table: each row is a body a client must not run, a spawner's entry function, its tick or one entry of its
+// ubergraph, refused at the script gate by a watch keyed on the row's class and function names. So a row holds
 // for every instance, a late one included, on every dispatch route of the game thread (the gate fires
 // there, and every spawner body runs there), and for a class the game re-creates with each world; the
 // refusal is gated on an active client session, so the host and solo play run every body and a
@@ -38,8 +38,8 @@ namespace coop::spawn_authority {
 // is refused by a row on the delegate's handler, as the cockroach master's timers and the beehive
 // ticker's spawn are. One that waits in a Delay is refused at its tick when its graph has no other root,
 // since every resume is then scheduled from the tick: the mannequin spawner's reap and its spawn are
-// exclusive branches of that one entry. A spawner with a second root would need a finer row than a class
-// and a function, a (class, latent-UUID) grain.
+// exclusive branches of that one entry. A body whose wait must be kept and whose resume alone mints is refused
+// by a row naming the resume's entry in the ubergraph, as the Erie hold's is.
 // Discovery of new classes stays with the ini-gated rng_roll_census, not this module.
 void Install(coop::net::Session* session);
 

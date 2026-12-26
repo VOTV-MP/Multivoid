@@ -33,7 +33,7 @@ inline constexpr uint32_t kMagic = 0x564D5450u;
 // This file is past the 1500-line hard cap and stays there: it is the single-feature exception the
 // rule names. One wire format, whose enum, payload structs and static_asserts are read together;
 // splitting it would put a kind's number in one file and its bytes in another.
-inline constexpr uint16_t kProtocolVersion = 406;
+inline constexpr uint16_t kProtocolVersion = 407;
 
 // Default LAN port (overridable via multivoid.ini "net.port=").
 inline constexpr uint16_t kDefaultPort = 47621;
@@ -3979,7 +3979,11 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // its own prop, coop/props/prop_act_opening) carries its kind in verb[0], 1 order box, 2
                                      // burger; no state kind. Its answer's detail is 1 for the burger that completed the host's
                                      // "burger" advancement, which stays.
-                                     Opening = 40 };
+                                     Opening = 40,
+                                     // Erie (a client's feed, hit or cut of the living Erie, coop/props/prop_act_erie) names the
+                                     // Erie by `eid` and carries its op in verb[0]; a feed also a press number (4 bytes) and the
+                                     // hash of the held item's class and name (8). No state kind.
+                                     Erie = 41 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -3997,7 +4001,7 @@ struct PropActReplyPayload {
     uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..6
     uint8_t  reason;   // 1 -- PropActReason
     // The two bytes a HostRun family may put in its own answer (Family::replyBytes): the tape's outcome (0 repaired, 1 the object is
-    // fine, 2 no prop, 3 out of uses) and the uses it has left. Zero for every other answer.
+    // fine, 2 no prop, 3 out of uses) and the uses it has left; 1 when the Erie ate a feed's item. Zero for every other answer.
     uint8_t  detail;   // 1 -- the family's own word
     uint8_t  count;    // 1 -- the family's own count
 };
