@@ -178,8 +178,10 @@ bool Ready(coop::net::Session& session, void* host) {
            std::hypot(a.X - b.X, a.Y - b.Y) <= kBesideCm;
 }
 
-// A wisp made on a ring about `at` where it sees that place; the first ring with one wins.
-bool MakeWispSeeing(void* host, const ue_wrap::FVector& at, std::initializer_list<float> rings, Wisp* out, int wanted) {
+// A wisp made on a ring about `hunted`, who stands at `at`, where it sees them by its own test from where it came to stand (it
+// settles lower than it is made): one that does not goes at once. The first ring with one wins.
+bool MakeWispSeeing(void* host, void* hunted, const ue_wrap::FVector& at, std::initializer_list<float> rings, Wisp* out,
+                    int wanted) {
     int made = 0;
     for (const float ring : rings) {
         for (const ue_wrap::FVector& p : coop::director::ReachableStandpoints(host, at, ring, 12, 100.f, &at.Z)) {
@@ -188,6 +190,12 @@ bool MakeWispSeeing(void* host, const ue_wrap::FVector& at, std::initializer_lis
             Wisp& w = out[made];
             w.actor = coop::dev::spawn_npc::SpawnAt(L"killerwisp_C", born);
             if (!w.actor) return false;
+            ue_wrap::trace::Hit wall{};
+            if (!ue_wrap::wisp::CanReach(w.actor, hunted, wall)) {
+                E::DestroyActor(w.actor);
+                w = Wisp{};
+                continue;
+            }
             w.idx = R::InternalIndexOf(w.actor);
             UE_LOGI("[WHUNT] a killer wisp %.0f cm from the hunted one (health of the host %.1f)",
                     std::hypot(born.X - at.X, born.Y - at.Y), g_run.hostHp);
@@ -209,7 +217,7 @@ bool Stage(void* host, void* hunted) {
     const int wanted = TwoWisps() ? 2 : 1;
     g_run.base = WA::Read();
     g_run.awardsBase = g_awards;
-    return MakeWispSeeing(host, at, {900.f, 700.f}, g_run.wisps, wanted);
+    return MakeWispSeeing(host, hunted, at, {900.f, 700.f}, g_run.wisps, wanted);
 }
 
 // Slot 1 is back, at its bed, far from the arm's wisps: one more is made by it, once its shown body has settled there.
@@ -220,7 +228,7 @@ void StandOneBeside(void* host, void* prey, uint64_t now) {
     if (!E::TryGetActorLocation(prey, at)) return;
     const bool settled = std::hypot(at.X - g_run.besideAt.X, at.Y - g_run.besideAt.Y) < 100.f;
     g_run.besideAt = at;
-    if (settled) MakeWispSeeing(host, at, {700.f, 500.f, 300.f}, &g_run.beside, 1);
+    if (settled) MakeWispSeeing(host, prey, at, {700.f, 500.f, 300.f}, &g_run.beside, 1);
 }
 
 const char* Aim(void* target, void* host) {

@@ -30,9 +30,9 @@ namespace coop::wisp_attack_sync {
 void Install(coop::net::Session* session);
 
 // Host per-tick pick, close and relay. A no-op off the host; with no peer connected it only lifts and
-// despawns the wisps whose grab window still runs. On the host it walks the tracked Npc set -- small, never GUObjectArray -- and runs the victim selector for every killer
-// wisp in it, which is a range and line-of-sight test per candidate plus one Target write,
-// whether or not one is closing. Game thread.
+// despawns the wisps whose grab window still runs. On the host it walks the tracked Npc set -- small,
+// never GUObjectArray -- and runs the victim selector for every killer wisp in it, which is a range
+// and line-of-sight test per candidate plus one Target write, whether or not one is closing. Game thread.
 void Tick();
 
 // Clear per-session state: the victim picks, the closing and grab windows, the holds. When the
