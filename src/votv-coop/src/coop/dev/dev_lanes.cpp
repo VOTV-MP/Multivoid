@@ -28,6 +28,7 @@
 #include "coop/dev/rack_birth_drill.h"  // [dev] a rack born holding rows reaches the client, which sends no op
 #include "coop/dev/burn_revive_drill.h"  // [dev] a client who dies burning is revived with no fire
 #include "coop/dev/gameover_drill.h"  // [dev] a revive after a Bad Sun's death leaves no game-over sequence
+#include "coop/dev/skin_muffle_drill.h"  // [dev] a skin's body muffles no sound
 #include "coop/dev/dead_body_drill.h"  // [dev] a dead player's body lies on the other screens
 #include "coop/dev/end_drill.h"  // [dev] the ends the engine tells four lanes
 #include "coop/dev/self_end_drill.h"  // [dev] the drill of the props that end themselves
@@ -526,6 +527,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::rack_birth_drill::Tick();  // [dev] the rack birth drill (a latched read when off)
     coop::dev::burn_revive_drill::Tick();  // [dev] the burn revive drill (a latched read when off)
     coop::dev::gameover_drill::Tick();  // [dev] the game-over drill (a latched enum read when off)
+    coop::dev::skin_muffle_drill::Tick(&session);  // [dev] a skin's body muffles no sound (a latched read when off)
     coop::dev::dead_body_drill::Tick(&session);  // [dev] the dead body drill (a latched read when off)
     coop::dev::end_drill::Tick(&session);  // [dev] the end drill (a latched read when off)
     coop::dev::self_end_drill::Tick();  // [dev] the self-ending props drill's steps (a latched read when off)

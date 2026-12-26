@@ -200,7 +200,8 @@ surface (plate, chat, the Players page) reads from one store (`coop/player/nick_
 
 Every player carries a body-skin name and a backup, one of the shipped skins, kept in the ini,
 announced as one record in the Join and on change (`coop/net/skin_record`), and
-applied through one path to both body slots of a pawn (`coop/player/client_model`). A skin is a
+applied through one path to both body slots of a pawn (`coop/player/client_model`), which also makes both ignore the
+game's sound occlusion channel: no body muffles a sound, the wearer's own or another's. A skin is a
 cooked skeletal mesh on the game's own anthro skeleton, so the animation Blueprint drives any
 skin unchanged; only the mesh and one texture parameter swap. Three sources
 (`coop/player/skin_registry`): the stock body; the game's own kerfur-robot bodies, loaded by
@@ -595,4 +596,4 @@ dead peer from its next pose, the fall from the ragdoll bit and the death from i
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |
 | another map (the backrooms) | `coop/player/level_visit`, `ue_wrap/world/level_instance`, `harness/autotest/autotest_level_visit.cpp` (the drill) |
 | inventory | `coop/items/player_inventory_sync` |
-| tests | `harness/autotest/autotest_death.cpp` (the drill) + `death_state_probe.cpp` (the reads it and `autotest_runend.cpp` share), `death_fade_arm.cpp` (the picture after a revive), `autotest_damage.cpp`, `autotest_playerdmg.cpp`, `autotest_ragdoll.cpp`, `autotest_puppetframe.cpp`; the hurt tint drill (`coop/dev/hurt_tint_drill`, two players, red arm); the revive after a Bad Sun's death (`coop/dev/gameover_drill`, arms `guest` and `alone`, red `death_gameover_off`) |
+| tests | `harness/autotest/autotest_death.cpp` (the drill) + `death_state_probe.cpp` (the reads it and `autotest_runend.cpp` share), `death_fade_arm.cpp` (the picture after a revive), `autotest_damage.cpp`, `autotest_playerdmg.cpp`, `autotest_ragdoll.cpp`, `autotest_puppetframe.cpp`; the hurt tint drill (`coop/dev/hurt_tint_drill`, two players, red arm); the revive after a Bad Sun's death (`coop/dev/gameover_drill`, arms `guest` and `alone`, red `death_gameover_off`); a skin's body and the sounds behind it (`coop/dev/skin_muffle_drill`, red `skin_muffle_red`) |
