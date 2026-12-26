@@ -2,7 +2,7 @@
 // (on the radio) and a microphone struck through in red (muted, voice off, no microphone). The nameplates and the voice
 // lines draw them.
 //
-// They are ours, 16x16 with a black edge, kept as rows of text in voice_icons.cpp: the game has no microphone or walkie-talkie
+// They are ours, 16x16 cells with a black edge, kept as rows of text in voice_icons.cpp: the game has no microphone or walkie-talkie
 // picture. No file, no game asset. The colours are in the pixels, so a surface draws them untinted (white).
 
 #pragma once

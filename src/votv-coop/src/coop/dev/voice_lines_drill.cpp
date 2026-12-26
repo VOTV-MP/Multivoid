@@ -2,6 +2,7 @@
 
 #include "coop/dev/voice_lines_drill.h"
 
+#include "away_drill_detail.h"   // LookAtPlate (src-local)
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
@@ -248,10 +249,13 @@ const char* Missing(const std::vector<Line>& want, std::wstring& seen) {
     return nullptr;
 }
 
-// Null when the plate of `slot`, on the radio now, shows the walkie-talkie; a plate off the screen is only asked what it would show.
+constexpr const char* kPlateUnseen = "the other player's plate on the screen";
+const char* g_plate = nullptr;   // the last thing the plate lacked while both lines stood
+
+// Null when the plate of `slot`, on the radio now, is on the screen and shows the walkie-talkie.
 const char* PlateMissing(int slot) {
     if (VC::IconForSlot(slot) != VC::VoiceIcon::Radio) return "the plate's word for the radio";
-    coop::nameplate::Snapshot snap;
+    static coop::nameplate::Snapshot snap;   // too large for the stack every tick
     coop::nameplate::GetSnapshot(snap);
     bool onScreen = false;
     for (int i = 0; i < snap.count; ++i)
@@ -260,7 +264,8 @@ const char* PlateMissing(int slot) {
     const bool drawn = onScreen && NW::PartsOf(slot, parts) && parts.voice;
     if (onScreen && !drawn) return "the plate, on the screen and not built yet";
     if (drawn && U::ImageBrushTexture(parts.voice) != VI::Texture(VI::Icon::Radio)) return "the walkie-talkie on the plate";
-    UE_LOGI("[VOICE-LINES-DRILL] %s: the plate says radio, %s", RoleName(), drawn ? "drawn with the walkie-talkie" : "not on the screen");
+    if (!drawn) return kPlateUnseen;
+    UE_LOGI("[VOICE-LINES-DRILL] %s: the plate on the screen shows the walkie-talkie", RoleName());
     return nullptr;
 }
 
@@ -457,8 +462,7 @@ void TickClient(const coop::net::Session& session) {
         const coop::voice::SlotCounts c = VC::DrillCountsOf(0);
         const bool radio = c.radioFrames != g_radioBase;
         std::wstring seen;
-        const char* missing = Missing({{RadioWords(0), VI::Icon::Radio}}, seen);
-        if (!missing) missing = PlateMissing(0);
+        const char* const missing = Missing({{RadioWords(0), VI::Icon::Radio}}, seen);
         if (!radio && !Gone()) {
             FailSeen("a line stood with no radio frame from the host", "a line for a voice that is not the radio's", seen);
         } else if (!missing) {
@@ -544,14 +548,19 @@ void TickBoth(bool host) {
         }
         return;
     }
-    const char* const missing =
-        Missing({{RadioWords(other), VI::Icon::Radio}, {Words("You (radio)"), VI::Icon::Radio}}, seen);
+    coop::dev::away_drill::detail::LookAtPlate(other);
+    const char* missing = Missing({{RadioWords(other), VI::Icon::Radio}, {Words("You (radio)"), VI::Icon::Radio}}, seen);
+    if (!missing) g_plate = missing = PlateMissing(other);   // what the plate lacked is kept: at the burst's end the own line is gone
     if (!missing) {
         SayStands(seen);
         Shoot();
         Go(host ? Step::WaitClientDone : Step::OwnGone);
     } else if (VC::DrillBurstIdle()) {
-        if (VC::DrillCountsOf(other).radioFrames != g_radioBase)
+        if (g_plate == kPlateUnseen)
+            Finish(RV::Outcome::Invalid, "the lines stood, and the other player's plate never came on the screen");
+        else if (g_plate)
+            FailSeen("the lines stood, the other player's plate did not", g_plate, seen);
+        else if (VC::DrillCountsOf(other).radioFrames != g_radioBase)
             FailSeen("two lines did not stand with both on the radio", missing, seen);
         else
             Finish(RV::Outcome::Invalid, "the other player's radio burst never arrived");

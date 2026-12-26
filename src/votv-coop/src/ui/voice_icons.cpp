@@ -2,7 +2,6 @@
 
 #include "ui/voice_icons.h"
 
-#include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -17,9 +16,12 @@ namespace ui::voice_icons {
 namespace {
 
 namespace R = ue_wrap::reflection;
-namespace WB = ue_wrap::whiteboard_draw;
 
 constexpr int kSide = 16;
+// Texels a cell. The surfaces draw at any size (the DPI scale, the plate size row), mostly between one and two pixels a cell, with
+// the engine's smoothing: two texels a cell keep every cell when drawn small and the edges sharp when drawn large.
+constexpr int kCell = 2;
+constexpr int kTexels = kSide * kCell;
 
 // '#' takes the picture's colour, 'r' is the red stroke; a clear cell beside either is the black edge.
 // A microphone and two waves.
@@ -107,10 +109,11 @@ bool Edge(const char* const* map, int x, int y) {
 }
 
 std::vector<uint8_t> Bgra(const Picture& p) {
-    std::vector<uint8_t> px(static_cast<size_t>(kSide) * kSide * 4, 0);
-    for (int y = 0; y < kSide; ++y) {
-        for (int x = 0; x < kSide; ++x) {
-            uint8_t* const at = &px[(static_cast<size_t>(y) * kSide + x) * 4];
+    std::vector<uint8_t> px(static_cast<size_t>(kTexels) * kTexels * 4, 0);
+    for (int row = 0; row < kTexels; ++row) {
+        for (int col = 0; col < kTexels; ++col) {
+            const int x = col / kCell, y = row / kCell;
+            uint8_t* const at = &px[(static_cast<size_t>(row) * kTexels + col) * 4];
             if (Filled(p.map, x, y)) {
                 const Rgb c = p.map[y][x] == 'r' ? kRed : p.colour;
                 at[0] = c.b;
@@ -137,7 +140,7 @@ void* Texture(Icon icon) {
     if (p.pin.Held() && R::IsLive(p.pin.Raw())) return p.pin.Raw();
     if (p.failed) return nullptr;
     std::vector<uint8_t> png;
-    void* const tex = ue_wrap::png_codec::EncodePng(Bgra(p).data(), kSide, kSide, png)
+    void* const tex = ue_wrap::png_codec::EncodePng(Bgra(p).data(), kTexels, kTexels, png)
                           ? ue_wrap::umg::CreateTextureFromImageBytes(png.data(), png.size())
                           : nullptr;
     if (!tex || !p.pin.Pin(tex)) {
@@ -145,9 +148,6 @@ void* Texture(Icon icon) {
         UE_LOGW("voice_icons: the %s picture could not be made -- it stays blank", p.name);
         return nullptr;
     }
-    // Drawn texel by texel, as the game's pixel icons are; the filter takes effect when the render resource is made again.
-    if (!WB::TextureSetFilterNearest(tex) || !WB::TextureUpdateResource(tex))
-        UE_LOGW("voice_icons: the %s picture kept the engine's smoothing filter", p.name);
     return tex;
 }
 

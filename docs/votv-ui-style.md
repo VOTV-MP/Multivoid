@@ -392,7 +392,7 @@ borrows the HUD's own pieces: its terminal face, its stat icons and its text sha
   shadow. The name keeps a 1 px black outline.
 - **Icons.** Hunger and sleep draw `icon_hunger` and `icon_stamina` at 12 units, tinted as above; they are HUD
   assets, loaded by path where the HUD is not resident (the main menu, for the settings preview). The voice icon is ours
-  (`ui/voice_icons`), 16 units: a green microphone while the player is heard near, an amber walkie-talkie on the radio, and
+  (`ui/voice_icons`), 22 units: a green microphone while the player is heard near, an amber walkie-talkie on the radio, and
   a struck-through white microphone when they are muted or have voice off. The voice lines draw the same three.
 - **Box.** The optional backdrop pads the plate 6 units across and 2 down, in black at 25%.
 - **Health position.** The health element has its own line over the name (`above`), under it (`below`, every preset), or

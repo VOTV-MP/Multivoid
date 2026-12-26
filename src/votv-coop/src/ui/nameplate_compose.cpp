@@ -42,7 +42,7 @@ constexpr uint8_t kCollapsed = 1, kShown = 3;
 // resolution). The text is the game's 16 in both faces: FSEX300 is drawn at its native size.
 constexpr float kFontPx = 16.f;
 constexpr float kIconPx = 12.f;      // the hunger and sleep icons
-constexpr float kVoicePx = 16.f;     // the voice icon's own size
+constexpr float kVoicePx = 22.f;     // the voice icon, a little over the text's height, so its waves are seen
 constexpr float kAwayPx = 16.f;      // the away mark, as high as the text
 constexpr float kBarW = 80.f, kBarH = 8.f, kBarFramePx = 1.f;
 constexpr float kBoxPadX = 6.f, kBoxPadY = 2.f;
