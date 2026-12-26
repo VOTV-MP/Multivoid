@@ -121,6 +121,14 @@ bool DropSack(void* drone);
 // container (Aprop_inventoryContainer_drone_C) so openPropInv opens it. Idempotent. Game thread.
 void RepointContainer(void* drone);
 
+// HOST: the drone stands at its far end with nothing under way: flyingType is -1, which its sale and its empty order queue
+// both leave. Game thread.
+bool IsIdle(void* drone);
+
+// HOST: the drone's own checkOrders: it flies out with the first order waiting, or stays idle. False when the call did not
+// dispatch. Game thread.
+bool CheckOrders(void* drone);
+
 // The container (Aprop_inventoryContainer_drone_C) the drone's `container` field names, or null when the field
 // is null or dead. Game thread.
 void* ContainerOf(void* drone);

@@ -17,6 +17,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/world/world_singleton.h"
 #include "ue_wrap/core/sdk_profile.h"
 
@@ -351,6 +352,18 @@ bool SetSackVisible(void* drone, bool visible) {
 
 bool DropSack(void* drone) {
     void* const fn = drone ? R::FindDispatchFunctionCached(R::ClassOf(drone), L"dropSack") : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && ue_wrap::Call(drone, f);
+}
+
+bool IsIdle(void* drone) {
+    static R::InstanceOffset s_off{L"flyingType"};
+    const int32_t off = drone ? s_off.Of(drone) : -1;
+    return off >= 0 && *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(drone) + off) == -1;
+}
+
+bool CheckOrders(void* drone) {
+    void* const fn = drone ? R::FindDispatchFunctionCached(R::ClassOf(drone), L"checkOrders") : nullptr;
     ue_wrap::ParamFrame f(fn);
     return fn && f.valid() && ue_wrap::Call(drone, f);
 }

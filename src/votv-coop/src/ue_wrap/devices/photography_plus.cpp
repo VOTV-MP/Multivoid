@@ -34,6 +34,7 @@ Clock::time_point g_nextLook{};
 R::InstanceOffset g_offValues{L"SaveVariables"};
 R::InstanceOffset g_offLast{L"lastLargestPhotoIndex"};
 R::InstanceOffset g_offCurrent{L"currentLargestPhotoIndex"};
+R::InstanceOffset g_offInDrone{L"mundaneClassesInDrone"};
 
 // Where each member of the mod's customSaveVariable lies. The members carry a tail the editor mints, so they are found by
 // the start of their names.
@@ -243,6 +244,40 @@ void NoteAlbumEnd(int32_t last) {
         const int32_t off = o->Of(mod);
         if (off >= 0) std::memcpy(static_cast<uint8_t*>(mod) + off, &last, sizeof(last));
     }
+}
+
+bool NotePaused() {
+    void* const mod = Present() ? Mod() : nullptr;
+    void* const fn = mod ? R::FindFunction(R::ClassOf(mod), L"OnGamePaused") : nullptr;
+    ParamFrame f(fn);
+    return fn && f.valid() && Call(mod, f);
+}
+
+bool NoteSpecialPhoto(const wchar_t* name) {
+    void* const mod = Present() ? Mod() : nullptr;
+    void* const fn = mod ? R::FindFunction(R::ClassOf(mod), L"Entity Photo Taken") : nullptr;
+    ParamFrame f(fn);
+    return fn && f.valid() && f.Set<bool>(L"entityIsSpecial", true) &&
+           f.Set<R::FName>(L"nameOfSpecialEntity", fname_utils::StringToFName(name)) && Call(mod, f);
+}
+
+bool SaveOwnFile() {
+    void* const h = Present() ? Handler() : nullptr;
+    void* const fn = h ? R::FindFunction(R::ClassOf(h), L"SaveModdedData_HELL") : nullptr;
+    ParamFrame f(fn);
+    return fn && f.valid() && Call(h, f);
+}
+
+bool DeliveryWaiting() {
+    void* const mod = Present() ? Mod() : nullptr;
+    if (!mod) return false;
+    for (const wchar_t* const field : {L"photoDeliveryOngoing", L"entityPhotoDeliveryOngoing"}) {
+        int32_t off = -1;
+        uint8_t mask = 0;
+        if (R::FindBoolProperty(R::ClassOf(mod), field, off, mask) && (static_cast<const uint8_t*>(mod)[off] & mask)) return true;
+    }
+    const int32_t off = g_offInDrone.Of(mod);
+    return off >= 0 && At<field_io::TArrayView>(static_cast<const uint8_t*>(mod), off).num > 0;
 }
 
 bool UpgradePrice(const std::wstring& id, int32_t& price) {

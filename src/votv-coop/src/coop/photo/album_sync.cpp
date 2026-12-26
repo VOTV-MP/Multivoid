@@ -482,6 +482,15 @@ Counts Read() {
     return c;
 }
 
+int32_t AddOwn(const std::vector<uint8_t>& jpeg) {
+    if (!Known() || !PA::Ready()) return -1;
+    PadToOwnNumber();
+    const int32_t index = PA::Count();
+    if (!PA::Put(index, jpeg.data(), jpeg.size())) return -1;
+    g_pageStale = true;
+    return index;
+}
+
 void DevCameraIsAsked() { PadToOwnNumber(); }
 void DevSetNoOwnNumbers(bool on) { g_noOwnNumbers = on; }
 void DevHoldArrivals(bool on) { g_holdArrivals = on; }

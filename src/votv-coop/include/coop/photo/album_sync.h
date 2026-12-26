@@ -13,6 +13,7 @@
 #include "coop/net/protocol.h"
 
 #include <cstdint>
+#include <vector>
 
 namespace coop::net { class Session; }
 
@@ -44,6 +45,10 @@ struct Counts {
     int      step = 0;
 };
 Counts Read();
+
+// Appends `jpeg` as a photograph this player took: under the next number of this peer's own, and sent like one. The number, or
+// -1 when it did not go in.
+int32_t AddOwn(const std::vector<uint8_t>& jpeg);
 
 // [dev] A drill's own append: what the camera's watch does just before the game appends. And the drill's red: no padding, so
 // two peers give one number to two pictures. Held, an arrived picture waits, so each peer can append before it sees the other's.

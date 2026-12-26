@@ -53,6 +53,19 @@ void ReloadPhotoNumbers();
 // take a picture that arrived for one its player made. Nothing when the mod is absent.
 void NoteAlbumEnd(int32_t last);
 
+// Runs what the ModActor does when it sees the game pause (OnGamePaused). False when the mod is absent.
+bool NotePaused();
+
+// Runs the ModActor's own note of a photograph of the special thing `name`, made of the album's last picture.
+bool NoteSpecialPhoto(const wchar_t* name);
+
+// Writes the file the mod keeps for the player across their saves (SaveModdedData_HELL).
+bool SaveOwnFile();
+
+// The mod waits for the drone to stand idle before it pays: a photograph it counted went off with the drone (its ModActor's
+// photoDeliveryOngoing, entityPhotoDeliveryOngoing, or a name in mundaneClassesInDrone). False when the mod is absent.
+bool DeliveryWaiting();
+
 // The price the mod's own shop page asks for the upgrade named `id`; false when the page or the row is not there.
 bool UpgradePrice(const std::wstring& id, int32_t& price);
 

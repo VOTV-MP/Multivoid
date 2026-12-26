@@ -2,6 +2,7 @@
 
 #include "coop/session/pause_guard.h"
 
+#include "coop/photo/photo_trip.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
 
@@ -21,6 +22,7 @@ void Tick(bool connected) {
         g_inEpisode = true;
         UE_LOGI("pause_guard: world pause detected in a coop session -- un-pausing (pause is "
                 "single-player-only; the ESC menu stays usable, the world keeps ticking)");
+        coop::photo_trip::OnPauseUndone();   // a mod that watches for the pause is told, once an episode
     }
     ue_wrap::engine::SetGamePaused(false);
 }

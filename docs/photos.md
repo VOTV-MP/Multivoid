@@ -53,6 +53,20 @@ Which value is whose is a table in `coop/photo/photo_progress_wire`. A player's 
 camera's settings and what the mod keeps in a file of its own for them. What the host's drone is carrying is the host's
 alone. A value the table does not name is the host's on every peer.
 
+### A photograph sold while an order waits
+
+The mod notes a counted photograph aboard at take-off and pays when its loop, four times a second, finds the drone idle.
+The drone's sale is idle only until its own `checkOrders`, in the same call, takes the next order, so with one waiting the
+mod missed the sale and paid flights later. `coop/photo/photo_delivery_hold` refuses the host's `checkOrders` while the mod
+waits, and asks it again once the mod is done or after three seconds.
+
+### Photographs from a dream and from another level
+
+A dream is a place in the same world: its photograph takes the album's and the lists' way like any other. The one taken on
+another level is the mod's own business across two saves, and `coop/photo/photo_trip` keeps it whole in a session: the mod
+is told of the pause that `pause_guard` undoes, a client's trip is noted under the host's key, and back with that host the
+client adds the photograph as its own. The travel itself still ends the session, so a host who goes takes the lobby down.
+
 ## Known limits
 
 - The mod's events (its booth visitors, its cursed pictures, the kerfur's steps) start on the host only, and what they
@@ -66,4 +80,6 @@ alone. A value the table does not name is the host's on every peer.
 `photo_progress selftest` runs at every session start. `photo_drill=on` on both peers (`coop/dev/photo_drill`) adds a
 picture and a list entry on both at once, writes a value the client may not, buys a page and deletes a picture, and the
 host judges what its world holds. `photo_drill=red` takes the numbers away: both pictures take one number, and it must
-fail.
+fail. `photo_delivery_drill` sells a counted photograph with an order waiting, and its red holds nothing.
+`photo_trip_drill` stages a trip's start and return and a dream's photograph on a client, and its red leaves the mod
+untold of the pause.

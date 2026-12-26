@@ -90,7 +90,7 @@ bool Value(const wchar_t* id, PP::Value& out) {
 
 bool WriteAsPlayer(const PP::Value& v) {
     if (!PP::Write(v)) return false;
-    coop::photography_plus_sync::DevNoteWrite();
+    coop::photography_plus_sync::NoteOwnWrite();
     return true;
 }
 
