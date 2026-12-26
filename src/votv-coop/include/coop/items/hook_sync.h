@@ -30,7 +30,7 @@ namespace coop::hook_sync {
 // hook would reel the HOST rather than the client it belongs to; and an anchored hook must persist
 // in the one save in the session, authors motion on host-owned props, and mints an item on release,
 // so it cannot stay with a client.
-//
+
 // Install caches the session and registers the mirror brain-park: a PRE-interceptor on hook_C's
 // ReceiveTick that cancels the Blueprint body for any actor in this lane's mirror table. The park
 // has to be a cancel rather than a tick disable -- the class can ever tick and nothing on the
@@ -39,6 +39,8 @@ namespace coop::hook_sync {
 // PEER'S OWN PLAYER toward someone else's hook. The gate is per-ACTOR, not per-role: every peer
 // holds its own real hooks and other peers' mirrors in the same class at the same time.
 //
+// It also hears hook_C's end of play, subclasses included (coop/element/death_seam): an own hook's
+// end sends HookDestroy, a mirror's end drops it from the tables.
 // Idempotent; retries while the class has not loaded. Net-pump ensure.
 void Install(coop::net::Session* session);
 
@@ -51,10 +53,11 @@ void Install(coop::net::Session* session);
 // is `owner_entity_sync`'s own mechanism and the reason this lane needs no host replay table for
 // it. Anchored phase: the host's save, plus a replay for the window a save capture missed.
 //
-// The driver serves both sides. OWNER: read `activeHook` (one load), track the actor through a
-// liveness-checked reference, send HookState on a phase change or a moved head, keepalive, and act
-// on the two ways the field goes null -- the actor died, or it anchored. RECEIVER: prune mirrors
-// whose actor died under them. Costs one pointer read while the local player has no hook.
+// The driver serves the OWNER side and the host's prop claims. OWNER: read `activeHook` (one load),
+// track the actor through a liveness-checked reference, send HookState on a phase change or a moved
+// head, keepalive, hand an anchored hook to the host, and send again a HookDestroy no peer took. A
+// hook's death, own or mirrored, comes through its end of play. Costs one pointer read while the
+// local player has no hook.
 void Tick();
 
 // Receivers, game thread, `senderPeerSlot` keys the mirror.

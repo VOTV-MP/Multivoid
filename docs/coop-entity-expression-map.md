@@ -394,7 +394,7 @@ registry recycled that id. `[V]`
   the receiver's own world and re-attaches, so every copy is parented to that peer's own copy of
   whatever the hook is tied to and derives its pose from it. A hook tied to the ATV rides that
   peer's ATV. `[V]`
-- **Destroy.** While the thrower holds it, the owner's death-watch announces it. After the
+- **Destroy.** While the thrower holds it, its end of play has the owner announce it `[?]`. After the
   handover the host hears its copy's end at the engine's end of play and names it gone by its
   save key (`HookRetrieve`) `[?]`. An anchor actor dying needs no word of its own: the game
   binds both anchors' destroy on every peer, so each copy retires itself on the same event. `[V]`

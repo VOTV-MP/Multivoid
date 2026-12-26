@@ -3,6 +3,7 @@
 
 #include "coop/items/hook_sync.h"
 
+#include "coop/element/death_seam.h"          // an own hook's and a mirror's end of play
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_constraint.h"       // the tie lives on the host: bites, breaks
 #include "coop/items/hook_retrieve.h"        // an anchored hook taken back with the use key
@@ -155,7 +156,7 @@ bool OnHookReceiveTickPre(void* self, void* /*params*/) {
 // nothing but this player. Built once per bitten actor: the key, the component name and the
 // element id hold for as long as the head does, so a later send is a pointer compare and a
 // liveness read. The actor is answered by its own reference once seen; a pointer seen for the
-// first time is probed bare, once, the owner poll's rule for a field the game can leave dangling.
+// first time is probed bare, once.
 void RefreshBite(Owned& o, void* hookActor, const H::State& st, coop::net::Session& s) {
     H::Bite b{};
     if (!st.attachedA || !H::ReadBite(hookActor, b) || !b.actor || !b.component) {
@@ -215,12 +216,38 @@ void SendState(Owned& o, const H::State& st, void* hookActor) {
     s->SendReliable(coop::net::ReliableKind::HookState, &p, sizeof(p));
 }
 
-void SendDestroy(uint16_t seq) {
+// Row `i` of an own hook that has ended: its death is announced to the peers whose world is up, if there are any,
+// and the row goes. A guest still loading holds no copy. False when none of them got the send: the row stays.
+bool DropOwned(size_t i) {
     auto* s = Session();
-    if (!s) return;
+    const bool told = s && s->connected() && s->AnyWorldReadyPeer();
     coop::net::HookDestroyPayload d{};
-    d.seq = seq;
-    s->SendReliable(coop::net::ReliableKind::HookDestroy, &d, sizeof(d));
+    d.seq = OwnedHooks()[i].seq;
+    if (told && !s->SendReliable(coop::net::ReliableKind::HookDestroy, &d, sizeof(d))) return false;
+    UE_LOGI("hook_sync: OWN seq=%u died -- %s", (unsigned)d.seq,
+            told ? "destroy announced" : "forgotten, no peer holds it");
+    OwnedHooks().erase(OwnedHooks().begin() + static_cast<ptrdiff_t>(i));
+    g_saidOwnedFull = false;
+    return true;
+}
+
+// The end of play of a hook_C or a class beneath it, handed out by the death seam's drain: a mirror leaves the
+// table and the park's index, an own hook is announced dead. A mirror this lane destroys itself is out of the
+// table by then.
+void OnHookEnd(const coop::element::death_seam::ActorEnd& end) {
+    for (auto it = Mirrors().begin(); it != Mirrors().end(); ++it) {
+        if (it->second.ref.Raw() != end.actor || it->second.ref.Idx() != end.actorIndex) continue;
+        NoteMirrorActor(end.actor, false);
+        Mirrors().erase(it);
+        return;
+    }
+    for (size_t i = 0; i < OwnedHooks().size(); ++i) {
+        Owned& o = OwnedHooks()[i];
+        if (o.ended || o.ref.Raw() != end.actor || o.ref.Idx() != end.actorIndex) continue;
+        // A lost destroy is a permanent ghost, so a refused one stays and the driver sends it again.
+        if (!DropOwned(i)) o.ended = true;
+        return;
+    }
 }
 
 // The phase never leaves this machine: it decides WHEN the owner sends, and a display mirror
@@ -287,14 +314,12 @@ void TickOwner(uint64_t now) {
 
     for (size_t i = 0; i < OwnedHooks().size();) {
         Owned& o = OwnedHooks()[i];
-        void* a = o.ref.Get();
-        if (!a) {
-            SendDestroy(o.seq);
-            UE_LOGI("hook_sync: OWN seq=%u died -- destroy announced", o.seq);
-            OwnedHooks().erase(OwnedHooks().begin() + static_cast<ptrdiff_t>(i));
-            g_saidOwnedFull = false;
+        if (o.ended) {   // no state is left to send: only its death
+            if (!DropOwned(i)) ++i;
             continue;
         }
+        void* a = o.ref.Get();
+        if (!a) { ++i; continue; }          // nothing is read off a dead actor; its end of play drops the row
         if (o.committed) { ++i; continue; }  // handed to the host; it answers with HookAnchored
 
         const uint64_t period = o.last.thrown ? kPollFlyingMs : kPollRestMs;
@@ -305,7 +330,7 @@ void TickOwner(uint64_t now) {
         if (!H::ReadState(a, st)) { ++i; continue; }
 
         // The game let go of it. Anchored (both ends bitten) is the handoff; anything else is a
-        // hook that is about to die and the liveness check above will catch it.
+        // hook that is about to die, which its end of play will tell.
         if (a != ah && st.attachedA && st.attachedB) {
             const coop::hook_anchor::CommitResult r =
                 coop::hook_anchor::SendCommit(o.seq, o.kind, a);
@@ -331,14 +356,6 @@ void TickOwner(uint64_t now) {
             o.lastSendMs = now;
         }
         ++i;
-    }
-}
-
-void PruneMirrors() {
-    for (auto it = Mirrors().begin(); it != Mirrors().end();) {
-        if (it->second.ref.Alive()) { ++it; continue; }
-        NoteMirrorActor(it->second.ref.Raw(), false);
-        it = Mirrors().erase(it);
     }
 }
 
@@ -402,6 +419,10 @@ void Install(coop::net::Session* session) {
     coop::hook_retrieve::Install(session);
     coop::hook_constraint::Install(session);
     detail::RegisterWorldHooksScan();
+    // hook_C's end of play covers its subclasses, hook_flesh_C and rope_C. Asked again until it is taken.
+    namespace DS = coop::element::death_seam;
+    static bool s_endsHeard = false;
+    if (!s_endsHeard) s_endsHeard = DS::Install() && DS::SubscribeClass(L"hook_C", &OnHookEnd);
     if (g_parkInstalled || g_parkRefused) return;
     if (!H::EnsureResolved()) return;  // retried from Tick while the class loads
     const ue_wrap::facts::Resolved tickFn = ue_wrap::facts::Resolve(kRowReceiveTick);
@@ -433,7 +454,6 @@ void Tick() {
     if (!H::EnsureResolved()) return;
 
     TickOwner(now);
-    PruneMirrors();
     coop::hook_anchor::SweepAssemblies(now);
     if (s->role() == coop::net::Role::Host) detail::TickPropClaims();
 }
