@@ -37,6 +37,7 @@
 #include "coop/props/prop_drive_stream.h"  // IsParked: the host's channel owns a parked copy
 #include "coop/props/prop_syncer_host.h"   // ElectSyncer: a thrown prop is its thrower's to sync
 #include "coop/props/prop_child_release.h"  // Defer: a jointed door waits for its parent
+#include "coop/props/printer_sync.h"  // IsPrintedObject: its let-go keeps the collision
 #include "coop/props/prop_park.h"  // Park / Unpark: a held prop, and a Character welded on it
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/props/prop_element_tracker.h"
@@ -466,18 +467,26 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
                     localPlayer, static_cast<unsigned>(payload.throwSeq), linSpeed);
         }
     } else if (propActor) {  // validated-or-null since assignment (LiveActor / fresh resolve)
+        // A printed object, no prop_C, comes through here too: it keeps its collision, so the next hand can take it,
+        // and the host's rest read places every copy (printer_sync).
+        static const bool s_noQuery = coop::config::ResolveFlag(coop::config_registry::rows::prn_letgo_noquery);
+        const bool printed = coop::printer_sync::IsPrintedObject(propActor) && !s_noQuery;
         // The clump mirror flies through the generic root physics with PhysicsOnly collision: it
         // falls, lands and rests, but the query facet is off so the host's grab trace cannot pick
         // up the resting mirror in the seconds before the owner's authoritative pile arrives (that
         // grab minted a real clump on top of the pile). The landed pile is a separate spawn with
         // the default collision.
-        ue_wrap::engine::SetActorRootCollisionEnabled(propActor, 2 /*PhysicsOnly -- lands but ungrabbable*/);
+        if (!printed)
+            ue_wrap::engine::SetActorRootCollisionEnabled(propActor, 2 /*PhysicsOnly -- lands but ungrabbable*/);
         coop::prop_park::Unpark(propActor, nullptr, /*rootSimulates=*/true);
         ue_wrap::engine::SetActorRootPhysicsVelocity(
             propActor,
             ue_wrap::FVector{payload.linVelX, payload.linVelY, payload.linVelZ},
             ue_wrap::FVector{payload.angVelX, payload.angVelY, payload.angVelZ});
-        UE_LOGI("[PILE] CLIENT applied THROW eid=%u -> clump mirror physics on + velocity |v|=%.1f cm/s (actor=%p) "
+        if (printed)
+            UE_LOGI("remote_prop: slot %d let go of printed object eid=%u, |v|=%.1f cm/s -- it falls here and can be taken",
+                    senderSlot, payload.elementId, linSpeed);
+        else UE_LOGI("[PILE] CLIENT applied THROW eid=%u -> clump mirror physics on + velocity |v|=%.1f cm/s (actor=%p) "
                 "-- it now flies + lands; the host's LAND convert will re-skin it to a pile",
                 payload.elementId, linSpeed, propActor);
         // The swing for the clump too (every throw plays it, whatever the prop), above the same

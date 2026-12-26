@@ -8,7 +8,7 @@
 //   answered by PrintReply). The host's printer runs the job; each peer's copy of the printer is parked and draws the
 //   job from the host's PrinterJob (its mesh the model as it stands here, else a box), its PrinterProgress samples and
 //   its PrinterJobEnd.
-//   OBJECT. The host gives it a keyless prop element (whether the held-prop stream carries it is not measured), and sends its model, hash,
+//   OBJECT. The host gives it a keyless prop element, which names it in the held-prop stream, and sends its model, hash,
 //   light, bites and rest pose (PrintedState). A client spawns it, or adopts its save-loaded copy by key, and shows its
 //   own model when its folder's hash matches, else the host's file (coop/printer_model) once written, else a box. A
 //   client's light toggle is asked of the host; its bite is told to the host.
@@ -31,6 +31,9 @@ struct PrintedIntentPayload;
 }  // namespace coop::net
 
 namespace coop::printer_sync {
+
+// A printed object. It is no prop_C and its key is no name for it across peers: the element names it.
+bool IsPrintedObject(void* actor);
 
 // The session and the gate's rows, from the load window's install (a joiner's world load is watched from its start).
 void Install(coop::net::Session* session);

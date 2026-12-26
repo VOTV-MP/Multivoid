@@ -8,6 +8,7 @@
 #include "model_import_fixtures.h"
 #include "picture_drill_detail.h"
 
+#include "coop/dev/rig_asset_folder.h"
 #include "coop/net/crc32.h"
 #include "coop/player/players_registry.h"
 #include "coop/text/utf8_codec.h"
@@ -18,6 +19,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstring>
 #include <filesystem>
 #include <system_error>
@@ -73,6 +75,17 @@ bool Put(const std::wstring& path, const std::string& bytes) {
 
 std::wstring ModelName(const char* key) {
     return L"pmd" + std::to_wstring(::GetCurrentProcessId()) + coop::text::FromUtf8Lossy(key, std::strlen(key));
+}
+
+bool RigFolder(std::wstring& root) {
+    std::string dir, why;
+    if (!coop::dev::rig_asset_folder::Check(&dir, &why)) {
+        Invalid("%s", why.c_str());
+        return false;
+    }
+    root = coop::text::FromUtf8Lossy(dir.data(), dir.size());
+    std::replace(root.begin(), root.end(), L'/', L'\\');
+    return true;
 }
 
 void SweepModels(const std::wstring& rigRoot) {

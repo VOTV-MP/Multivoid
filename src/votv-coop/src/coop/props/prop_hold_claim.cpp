@@ -7,12 +7,16 @@
 #include "coop/net/session.h"
 #include "coop/player/local_streams.h"    // CurrentHoldGen, LastHeldActor: this peer's own hold
 #include "coop/player/players_registry.h"
+#include "coop/props/printer_sync.h"      // IsPrintedObject
 #include "coop/props/glowstick_sync.h"    // OnHoldRefused: the host's record of a glowstick goes to the refused slot
 #include "coop/props/prop_hold.h"         // HostHolds: the host player's own hand
 #include "coop/props/prop_sound.h"        // PlayDenyClick
 #include "coop/props/remote_prop.h"       // DrivingSlotOf, RefuseHold
 #include "coop/props/trash_mirror.h"      // WeMade
 #include "remote_prop_drive.h"            // impl-private (src-local): g_holds, HoldDroveProp
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/swinger.h"
@@ -70,7 +74,14 @@ void Notice(int holderSlot, void* localPlayer) {
 void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
 
 bool IsArbitrated(void* actor) {
-    if (!actor || !R::IsLive(actor) || !ue_wrap::prop::IsDescendantOfProp(actor)) return false;
+    if (!actor || !R::IsLive(actor)) return false;
+    // A printed object is no prop_C and streams the key "None"; a refusal names its hold by slot and generation, and the
+    // key check then says only that a keyless body is held. The drill's red arm leaves it to both hands.
+    if (coop::printer_sync::IsPrintedObject(actor)) {
+        static const bool s_shared = coop::config::ResolveFlag(coop::config_registry::rows::prn_hold_share);
+        return !s_shared;
+    }
+    if (!ue_wrap::prop::IsDescendantOfProp(actor)) return false;
     if (ue_wrap::prop::IsGarbageClump(actor) || coop::trash_mirror::WeMade(actor)) return false;
     if (ue_wrap::swinger::EnsureResolved() && ue_wrap::swinger::IsSwinger(actor)) return false;
     const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);

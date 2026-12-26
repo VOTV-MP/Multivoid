@@ -1,4 +1,4 @@
-// coop/props/prop_hold_claim.h -- one hold per keyed prop: the host keeps the first hold it sees and refuses
+// coop/props/prop_hold_claim.h -- one hold per keyed prop or printed object: the host keeps the first hold it sees and refuses
 // a second. Overview: docs/props.md.
 //
 // A grab is the game's own and runs on the grabbing machine before any message leaves it, so two players
@@ -7,8 +7,8 @@
 // the holder. And the host judges every remote hold before its drive starts: a hold of a prop its own
 // player holds, or that another client's hold drives, is refused to every client (PropHoldRefused). The
 // refused holder lets go and sends no release, and every peer drops that hold's drive; a client that meets
-// a second hold waits for the host's word instead of judging. Keyed Aprop_C props only: a dragged swinger
-// and a trash clump keep their own rules, and a hook's pull yields to a hand.
+// a second hold waits for the host's word instead of judging. Keyed Aprop_C props and printed objects only: a
+// dragged swinger and a trash clump keep their own rules, and a hook's pull yields to a hand.
 //
 // Game thread.
 
@@ -34,7 +34,8 @@ namespace coop::prop_hold_claim {
 // Cache the session. Game thread.
 void Install(coop::net::Session* session);
 
-// True for a prop whose holds the host arbitrates: a live keyed Aprop_C that is no swinger and no trash body.
+// True for a prop whose holds the host arbitrates: a live keyed Aprop_C that is no swinger and no trash body, or a
+// printed object.
 bool IsArbitrated(void* actor);
 
 // HOLDER, at the new-held edge of `actor`: false when another peer's hold drives this copy. The local grab is
