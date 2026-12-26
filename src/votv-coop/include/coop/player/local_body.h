@@ -12,6 +12,7 @@
 #pragma once
 
 #include "coop/net/skin_record.h"
+#include "coop/subscription/subscriber_list.h"
 
 #include <cstdint>
 #include <string>
@@ -65,6 +66,11 @@ void RemakeRecord();
 // What peers are told about this player's skin, made of the pick and the backup (game thread).
 // Composed when either changes, so a per-tick reader costs no allocation.
 const coop::net::SkinRecord& LocalSkinRecord();
+
+// The player's pick moved (a pick of the Settings page or of the skins screen, a worn file renamed or removed), or this
+// body fell back to a stand-in for the pick or came back to it: LocalSkinName and BodySkin are to be read again. Called
+// on the game thread.
+extern coop::subscription::SubscriberList<> skinMoved;
 
 // The pristine kel USkeletalMesh of the CURRENT pawn generation (captured
 // before any swap). Null until the local pawn is dressed. Game thread.

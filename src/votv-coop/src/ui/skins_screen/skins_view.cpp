@@ -52,6 +52,8 @@ void AddRows(std::vector<Row>& rows, Group group, const std::vector<Tile>& tiles
 
 }  // namespace
 
+std::string KeyOf(const Tile& tile) { return tile.name.empty() ? "file:" + tile.file : tile.name; }
+
 std::vector<Row> Make(const std::vector<Listed>& skins, const std::vector<LB::Entry>& files, const std::string& worn,
                       bool moreFiles) {
     std::vector<Tile> own, scientists, game;
@@ -80,19 +82,19 @@ std::vector<Row> Make(const std::vector<Listed>& skins, const std::vector<LB::En
     return rows;
 }
 
-int RankOf(const std::vector<Row>& rows, const std::string& name) {
-    if (name.empty()) return -1;
+int RankOf(const std::vector<Row>& rows, const std::string& key) {
+    if (key.empty()) return -1;
     for (size_t rank = 0; rank < rows.size(); ++rank)
         for (const Tile& t : rows[rank].tiles)
-            if (SameName(t.name, name)) return static_cast<int>(rank);
+            if (SameName(KeyOf(t), key)) return static_cast<int>(rank);
     return -1;
 }
 
-const Tile* TileOf(const std::vector<Row>& rows, const std::string& name) {
-    const int rank = RankOf(rows, name);
+const Tile* TileOf(const std::vector<Row>& rows, const std::string& key) {
+    const int rank = RankOf(rows, key);
     if (rank < 0) return nullptr;
     for (const Tile& t : rows[static_cast<size_t>(rank)].tiles)
-        if (SameName(t.name, name)) return &t;
+        if (SameName(KeyOf(t), key)) return &t;
     return nullptr;
 }
 
@@ -184,6 +186,10 @@ bool RunSelftest() {
                    states[0].tiles[3].why == coop::skin_file::Refusal::Picture &&
                    states[0].tiles[4].unread == LB::Unread::TooLarge && states[0].tiles[4].name.empty(),
                "a refused file keeps its reason");
+        const Tile* const nameless = TileOf(states, "file:c.mvskin");
+        expect(shape && KeyOf(states[0].tiles[1]) == "file-7" && KeyOf(states[0].tiles[2]) == "file:a.mvskin" &&
+                   nameless && nameless->unread == LB::Unread::TooLarge && RankOf(states, "file:c.mvskin") == 0,
+               "a tile with no name is found by its file's name");
 
         const std::vector<Row> over = Make(shipped, readyFiles(201), "", true);
         int flagged = 0;

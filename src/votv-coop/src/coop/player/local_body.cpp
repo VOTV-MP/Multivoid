@@ -26,6 +26,8 @@
 
 namespace coop::local_body {
 
+coop::subscription::SubscriberList<> skinMoved{"local_body::skinMoved"};
+
 namespace {
 
 namespace Pup = ue_wrap::puppet;
@@ -52,6 +54,7 @@ std::string g_lastUnwearable;
 std::string g_pickedHere;       // the skin file picked in this process: a failure of it is told
 bool        g_filesRead = false;   // the skin folder was asked for, for a pick of an earlier run
 bool        g_toldOnlyYou = false; // told this session that others see the backup of a skin file
+bool        g_onStandIn = false;   // this body wears another than the pick, as last told to skinMoved
 std::set<std::string> g_saidGone;  // the skin files said to be gone, each once a process
 
 std::mutex  g_uiMutex;          // guards g_skinUi and g_backupUi
@@ -195,12 +198,14 @@ void RequestSkin(const std::string& name) {
         }
         if (!kept) SayNotKept();
         if (g_pickListener.picked) g_pickListener.picked(name);  // what the server gives out, before the record
+        const bool moved = g_skin != name;
         SetSkinInternal(name);
         g_applied = false;  // Tick re-applies to the local pawn (also un-latches a pak-missing skip)
         UE_LOGI("local_body: skin -> '%s' (%s; applying to local body + announcing)", name.c_str(),
                 kept ? "persisted" : "NOT persisted");
         AnnounceIfChanged(before);
         if (g_pickListener.announced) g_pickListener.announced();
+        if (moved) skinMoved.Call();
         g_lastUnwearable.clear();  // a new pick's failure is said anew
         if (file) {
             g_pickedHere = name;
@@ -287,6 +292,10 @@ void Tick() {
     // Asked each tick (BodySkin): the body moves to the pick once a probe finds it.
     const std::string& worn = BodySkin();
     const bool cannotWear = worn != g_skin;
+    if (cannotWear != g_onStandIn) {
+        g_onStandIn = cannotWear;
+        skinMoved.Call();
+    }
     if (cannotWear && coop::skins::IsFileSkin(g_skin)) {
         // Nothing while it is being made; once per choice when it cannot be.
         if (g_lastUnwearable != g_skin && coop::client_model::CanWear(g_skin) == coop::client_model::Wearable::No) {

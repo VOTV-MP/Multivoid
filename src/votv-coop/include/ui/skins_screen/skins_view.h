@@ -45,10 +45,14 @@ struct Row {
 std::vector<Row> Make(const std::vector<Listed>& skins, const std::vector<coop::skin_file::library::Entry>& files,
                       const std::string& worn, bool moreFiles);
 
-// The row that holds the skin `name`, and its tile: -1 and null when no tile has that name, and for an empty one. The
+// What a tile is found by over a new view: the skin's name, or "file:" and the file's name for a file that has none (one
+// still being hashed, or refused before it was read). Never empty.
+std::string KeyOf(const Tile& tile);
+
+// The row that holds the tile of `key`, and the tile: -1 and null when no tile has that key, and for an empty one. The
 // tile lies in `rows`.
-int RankOf(const std::vector<Row>& rows, const std::string& name);
-const Tile* TileOf(const std::vector<Row>& rows, const std::string& name);
+int RankOf(const std::vector<Row>& rows, const std::string& key);
+const Tile* TileOf(const std::vector<Row>& rows, const std::string& key);
 
 // The boot selftest (once per process). Logs `skins_view selftest: N/N PASS` or the first failing case.
 bool RunSelftest();
