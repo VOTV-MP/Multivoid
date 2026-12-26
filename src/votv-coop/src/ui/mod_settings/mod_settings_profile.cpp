@@ -159,7 +159,7 @@ Picker* PickerAt(size_t index) {
 void ShowPicture(Picker& p) {
     void* const image = p.image.Get();
     if (!image) return;
-    void* const texture = ST::TextureFor(p.token);
+    void* const texture = ST::TextureFor(p.token, ST::Framing::Head);
     if (p.drawnValid && p.drawnToken == p.token && p.drawnTexture == texture) return;
     p.drawnValid = true;
     p.drawnToken = p.token;
@@ -258,7 +258,7 @@ void OpenList(Picker& p) {
         for (const Option& o : offered) {
             if (!in(o)) continue;
             if (o.token == p.token) selected = static_cast<int>(rows.size());
-            add({o.label, ST::TextureFor(o.token)}, o.token);
+            add({o.label, ST::TextureFor(o.token, ST::Framing::Head)}, o.token);
         }
         for (NS::PictureList::Row& note : notes) add(std::move(note), {});
     }
@@ -281,7 +281,7 @@ void OnButton(void* widget, void*) {
 void FeedList(Picker& p) {
     for (size_t i = 0; i < p.names.size(); ++i) {
         if (p.rowHasPicture[i]) continue;
-        if (void* const t = ST::TextureFor(p.names[i])) {
+        if (void* const t = ST::TextureFor(p.names[i], ST::Framing::Head)) {
             p.list.SetTexture(static_cast<int>(i), t);
             p.rowHasPicture[i] = true;
         }
@@ -315,7 +315,7 @@ void AskPictures() {
     std::vector<std::string> names;
     for (const coop::skins::SkinEntry& e : coop::skins::Entries()) names.push_back(e.name);
     for (const LB::Entry& e : ReadyFiles()) names.push_back(e.name);
-    ST::Request(names);
+    ST::Request(names, ST::Framing::Head);
 }
 
 // What the folder's reading changed: new pictures are asked for and the rows' labels and pictures filled again. An open

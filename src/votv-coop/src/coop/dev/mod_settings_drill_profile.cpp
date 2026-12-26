@@ -275,7 +275,7 @@ namespace {
 void SayBakeCause(const char* what, size_t pending) {
     size_t asked = 0;
     for (const coop::skins::SkinEntry& e : coop::skins::Entries())
-        if (ST::StateOf(e.name) != ST::State::Unknown) ++asked;
+        if (ST::StateOf(e.name, ST::Framing::Head) != ST::State::Unknown) ++asked;
     FinishF(RV::Outcome::Invalid,
             "%s: the section reads %s on screen; the baker was %s (%zu names asked, %zu pictures pending)", what,
             MS::ProfileShown() ? "as" : "as NOT", asked ? "asked with a non-empty list" : "NEVER asked", asked, pending);
@@ -284,7 +284,7 @@ void SayBakeCause(const char* what, size_t pending) {
 // Every listed skin's picture is Ready or Failed and nothing is queued. False while it is not.
 bool BakeSettled() {
     for (const std::string& n : ListedSkins()) {
-        const ST::State st = ST::StateOf(n);
+        const ST::State st = ST::StateOf(n, ST::Framing::Head);
         if (st != ST::State::Ready && st != ST::State::Failed) return false;
     }
     return ST::Pending() == 0;
@@ -547,8 +547,9 @@ void Tick() {
         const size_t pending = ST::Pending();
         // A picture that failed is no picture the section will ever show: the verdict is known at the first.
         for (const std::string& n : ListedSkins()) {
-            if (ST::StateOf(n) != ST::State::Failed) continue;
-            FinishF(RV::Outcome::Fail, "the picture of the listed skin %s failed to bake: %s", n.c_str(), ST::WhyOf(n));
+            if (ST::StateOf(n, ST::Framing::Head) != ST::State::Failed) continue;
+            FinishF(RV::Outcome::Fail, "the picture of the listed skin %s failed to bake: %s", n.c_str(),
+                    ST::WhyOf(n, ST::Framing::Head));
             return;
         }
         if (pending != g_lastPending) {

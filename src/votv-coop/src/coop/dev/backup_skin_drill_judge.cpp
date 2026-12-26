@@ -86,11 +86,12 @@ std::string CardSays(int slot, const Card& want, const wchar_t* shot) {
                         "'%ls', %d, '%s'", slot, line.c_str(), notHere ? 1 : 0, shown.c_str(), worn.c_str(),
                         want.notHere ? 1 : 0, want.shown.c_str());
     // The pictures are baked while the page is shown.
-    if (!TU::Poll("the shown skin's picture", 120, [&] { return ui::skin_thumbs::TextureFor(want.shown) != nullptr; }))
+    constexpr auto kHead = ui::skin_thumbs::Framing::Head;
+    if (!TU::Poll("the shown skin's picture", 120, [&] { return ui::skin_thumbs::TextureFor(want.shown, kHead) != nullptr; }))
         return TU::Text("INVALID no picture of '%s' was baked", want.shown.c_str());
     if (!ST::Frames(10)) return "INVALID no frames were presented with the picture baked";
     bool same = false;
-    TU::OnGT([&] { same = Dev::CardPicture(rank) == ui::skin_thumbs::TextureFor(want.shown); });
+    TU::OnGT([&] { same = Dev::CardPicture(rank) == ui::skin_thumbs::TextureFor(want.shown, kHead); });
     if (!same) return TU::Text("FAIL the card of slot %d does not show the picture of '%s'", slot, want.shown.c_str());
     UE_LOGI("%hs: the card of slot %d says '%ls', not here %d, with the picture of '%hs'", TU::Tag(), slot, line.c_str(),
             notHere ? 1 : 0, want.shown.c_str());

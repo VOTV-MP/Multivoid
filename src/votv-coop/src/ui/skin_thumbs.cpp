@@ -35,16 +35,19 @@ namespace SP = coop::skin_preview;
 namespace R  = ue_wrap::reflection;
 namespace fs = std::filesystem;
 
-constexpr int kPixels = 128;            // a picture's width and height
-constexpr float kViewCm = 86.f;         // how much of the body, around its head, the picture holds at least
+constexpr int kPixels = 128;            // a head picture's width and height
+constexpr float kViewCm = 86.f;         // how much of the body, around its head, that picture holds at least
+constexpr int kFigureWidth = 320, kFigureHeight = 400;
 constexpr uint8_t kBackground[3] = {72, 62, 58};   // B, G, R: lighter than the darkest skins and darker than the light ones
-constexpr int kBakeVersion = 2;         // part of a file's name: a change of the look above is a new version
+constexpr int kHeadVersion = 2;         // part of a file's name: a change of that framing's look is a new version
+constexpr int kFigureVersion = 1;
 constexpr float kHeadThereDeg = 3.f;    // the head looks into the picture
 constexpr uint64_t kHeadWaitTicks = 120;   // the most a picture waits for it
 
 struct Entry {
     std::string name;
-    std::wstring path;                  // the file this skin's picture has now, whether or not it exists
+    Framing framing = Framing::Head;
+    std::wstring path;                  // the file this picture has now, whether or not it exists
     State state = State::Queued;
     ue_wrap::GcPin texture;             // the picture's texture, once built
     int32_t textureIdx = -1;
@@ -79,21 +82,25 @@ void Listen() {
     (void)listening;
 }
 
-Entry* Find(const std::string& name) {
+Entry* Find(const std::string& name, Framing framing) {
     for (Entry& e : g_entries)
-        if (e.name == name) return &e;
+        if (e.framing == framing && e.name == name) return &e;
     return nullptr;
 }
+
+// The letter a framing's files carry before their version.
+wchar_t KindOf(Framing framing) { return framing == Framing::Head ? L'v' : L'f'; }
 
 std::wstring CacheDir() {
     const std::wstring data = ue_wrap::paths::ModDataDir();
     return data.empty() ? std::wstring() : (fs::path(data) / L"skin_thumbs").wstring();
 }
 
-// <dir>/<skin>.v<version>.<pak stamp>.png
-std::wstring PathFor(const std::wstring& dir, const std::string& name) {
+// <dir>/<skin>.v<version>.<pak stamp>.png for the head, <skin>.f<version>.<pak stamp>.png for the figure.
+std::wstring PathFor(const std::wstring& dir, const std::string& name, Framing framing) {
     wchar_t tail[48];
-    std::swprintf(tail, sizeof(tail) / sizeof(tail[0]), L".v%d.%016llx.png", kBakeVersion,
+    std::swprintf(tail, sizeof(tail) / sizeof(tail[0]), L".%lc%d.%016llx.png", KindOf(framing),
+                  framing == Framing::Head ? kHeadVersion : kFigureVersion,
                   static_cast<unsigned long long>(coop::skins::PakStamp(name)));
     return (fs::path(dir) / (std::wstring(name.begin(), name.end()) + tail)).wstring();   // a skin name is [A-Za-z0-9_-]
 }
@@ -145,10 +152,14 @@ bool Bake(Entry& e, double applyMs) {
     }
     std::vector<uint8_t> pixels, png;
     const double t0 = QpcMs();
-    const char* const failed = SC::ShootPortrait(mannequin, ue_wrap::puppet::GetMeshPlayerVisibleComponent(mannequin), kPixels,
-                                                 kViewCm, kBackground, pixels);
+    const bool head = e.framing == Framing::Head;
+    const SC::Framing shot = head ? SC::Framing(SC::Head{kPixels, kViewCm})
+                                  : SC::Framing(SC::Figure{kFigureWidth, kFigureHeight});
+    const char* const failed = SC::ShootPortrait(mannequin, ue_wrap::puppet::GetMeshPlayerVisibleComponent(mannequin), shot,
+                                                 kBackground, pixels);
     const double t1 = QpcMs();
-    if (failed || !ue_wrap::png_codec::EncodePng(pixels.data(), kPixels, kPixels, png)) {
+    if (failed || !ue_wrap::png_codec::EncodePng(pixels.data(), head ? kPixels : kFigureWidth,
+                                                 head ? kPixels : kFigureHeight, png)) {
         e.why = failed ? failed : "the picture could not be encoded";
         UE_LOGW("skin_thumbs: the picture of '%s' could not be made (%s)", e.name.c_str(), e.why);
         return false;
@@ -170,8 +181,8 @@ bool Bake(Entry& e, double applyMs) {
         UE_LOGW("skin_thumbs: the picture of '%s' could not be put in place (%s)", e.name.c_str(), ec.message().c_str());
         return false;
     }
-    // The skin's earlier files, of another pak stamp or another version, are no use now.
-    const std::wstring prefix = std::wstring(e.name.begin(), e.name.end()) + L".v";
+    // The skin's earlier files of this framing, of another pak stamp or another version, are no use now.
+    const std::wstring prefix = std::wstring(e.name.begin(), e.name.end()) + L'.' + KindOf(e.framing);
     for (fs::directory_iterator it(fs::path(e.path).parent_path(), ec), end; !ec && it != end; it.increment(ec)) {
         const fs::directory_entry& de = *it;
         std::error_code entryEc;
@@ -179,14 +190,14 @@ bool Bake(Entry& e, double applyMs) {
         if (file.compare(0, prefix.size(), prefix) == 0 && de.path() != fs::path(e.path)) fs::remove(de.path(), entryEc);
     }
     const double t2 = QpcMs();
-    UE_LOGI("skin_thumbs: baked '%s' apply=%.1f shot=%.1f encode=%.1f bytes=%zu", e.name.c_str(), applyMs, t1 - t0, t2 - t1,
-            png.size());
+    UE_LOGI("skin_thumbs: baked '%s' apply=%.1f shot=%.1f encode=%.1f bytes=%zu%hs", e.name.c_str(), applyMs, t1 - t0, t2 - t1,
+            png.size(), head ? "" : " (figure)");
     return true;
 }
 
 }  // namespace
 
-void Request(const std::vector<std::string>& names) {
+void Request(const std::vector<std::string>& names, Framing framing) {
     Listen();
     TakeWorldChange();
     const std::wstring dir = CacheDir();
@@ -194,8 +205,8 @@ void Request(const std::vector<std::string>& names) {
     bool dirMade = false;
     for (const std::string& name : names) {
         if (!coop::skins::IsValidSkinName(name)) continue;
-        const std::wstring path = PathFor(dir, name);
-        Entry* e = Find(name);
+        const std::wstring path = PathFor(dir, name, framing);
+        Entry* e = Find(name, framing);
         // A skin already known under this stamp: no file is touched. A file skin's path never changes, so its failed
         // picture is asked again here, once its skin may have been made.
         if (e && e->path == path && !(e->state == State::Failed && coop::skins::IsBuiltSkin(name))) continue;
@@ -208,6 +219,7 @@ void Request(const std::vector<std::string>& names) {
             g_entries.emplace_back();
             e = &g_entries.back();
             e->name = name;
+            e->framing = framing;
         }
         // A file stamp that changed under a skin already known: its picture, its texture and a failure are all the old one's.
         if (g_active >= 0 && &g_entries[static_cast<size_t>(g_active)] == e) g_active = -1;
@@ -275,9 +287,9 @@ void Hidden() {
     g_wornTick = 0;   // a shot half-timed when the surface hid is timed again from the next sighting of the worn skin
 }
 
-void* TextureFor(const std::string& name) {
+void* TextureFor(const std::string& name, Framing framing) {
     TakeWorldChange();
-    Entry* const e = Find(name);
+    Entry* const e = Find(name, framing);
     if (!e || e->state != State::Ready) return nullptr;
     if (e->texture.Held() && R::IsLiveByIndex(e->texture.Raw(), e->textureIdx)) return e->texture.Raw();
     if (e->textureTried && !e->texture.Held()) return nullptr;
@@ -294,13 +306,13 @@ void* TextureFor(const std::string& name) {
     return tex;
 }
 
-State StateOf(const std::string& name) {
-    const Entry* const e = Find(name);
+State StateOf(const std::string& name, Framing framing) {
+    const Entry* const e = Find(name, framing);
     return e ? e->state : State::Unknown;
 }
 
-bool LooksOut(const std::string& name) {
-    const Entry* const e = Find(name);
+bool LooksOut(const std::string& name, Framing framing) {
+    const Entry* const e = Find(name, framing);
     return !e || e->looksOut;
 }
 
@@ -311,13 +323,13 @@ size_t Pending() {
     return n;
 }
 
-const char* WhyOf(const std::string& name) {
-    const Entry* const e = Find(name);
+const char* WhyOf(const std::string& name, Framing framing) {
+    const Entry* const e = Find(name, framing);
     return e ? e->why : "";
 }
 
-std::wstring PathOf(const std::string& name) {
-    const Entry* const e = Find(name);
+std::wstring PathOf(const std::string& name, Framing framing) {
+    const Entry* const e = Find(name, framing);
     return e ? e->path : std::wstring();
 }
 

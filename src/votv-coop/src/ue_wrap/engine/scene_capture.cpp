@@ -323,15 +323,35 @@ void ReachAbove(const std::vector<uint8_t>& depth, int pixels, int& up, int& sid
         }
 }
 
+// The box of what is drawn in a depth picture, in pixels from its top left, its last column and row included; false when
+// nothing is.
+bool DrawnBox(const std::vector<uint8_t>& depth, int width, int height, int& left, int& top, int& right, int& bottom) {
+    left = width;
+    top = height;
+    right = bottom = -1;
+    for (int y = 0; y < height; ++y)
+        for (int x = 0; x < width; ++x) {
+            if (!Drawn(depth, static_cast<size_t>(y) * static_cast<size_t>(width) + static_cast<size_t>(x))) continue;
+            left = (std::min)(left, x);
+            top = (std::min)(top, y);
+            right = (std::max)(right, x);
+            bottom = (std::max)(bottom, y);
+        }
+    return right >= 0;
+}
+
 }  // namespace
 
-const char* ShootPortrait(void* subject, void* mesh, int pixels, float viewCm, const uint8_t (&background)[3],
+const char* ShootPortrait(void* subject, void* mesh, const Framing& framing, const uint8_t (&background)[3],
                           std::vector<uint8_t>& out) {
     constexpr float kFovDeg = 30.f, kHalfFovRad = 0.261799388f, kRad = 0.01745329252f;
     FVector head{};
     FRotator facing{};
     if (!subject || !mesh || !E::TryGetActorRotation(subject, facing) || !E::GetBoneWorldLocationByName(mesh, L"head", head))
         return "the body's facing or its head bone could not be read";
+    const Head* const bust = std::get_if<Head>(&framing);
+    const Figure* const figure = std::get_if<Figure>(&framing);
+    const int width = bust ? bust->pixels : figure->width, height = bust ? bust->pixels : figure->height;
     const FRotator back{0.f, facing.Yaw + 180.f, 0.f};
 
     // The albedo is linear, as the scene's buffer holds it: its target encodes it, or every picture is far too dark.
@@ -347,26 +367,48 @@ const char* ShootPortrait(void* subject, void* mesh, int pixels, float viewCm, c
     std::vector<uint8_t> read[3];
     const char* why = nullptr;
     for (int i = 0; i < 3 && !why; ++i)
-        if (!rigs[i].Create(pixels, pixels, kFovDeg, FLinearColor{0.f, 0.f, 0.f, 1.f}, *configs[i])) why = "a capture rig could not be made";
-    // One drawing of `view` cm, its middle `above` the head bone.
-    const auto shoot = [&](int i, float view, float above) {
+        if (!rigs[i].Create(width, height, kFovDeg, FLinearColor{0.f, 0.f, 0.f, 1.f}, *configs[i])) why = "a capture rig could not be made";
+    // One drawing `view` cm wide (the field of view is the horizontal one), its middle `above` the head bone and `aside`
+    // of it to the picture's right.
+    const auto shoot = [&](int i, float view, float above, float aside) {
         const float dist = view * 0.5f / std::tan(kHalfFovRad), yaw = facing.Yaw * kRad;
-        const FVector from{head.X + std::cos(yaw) * dist, head.Y + std::sin(yaw) * dist, head.Z + above};
+        const float ahead = std::cos(yaw), across = std::sin(yaw);
+        const FVector from{head.X + ahead * dist + across * aside, head.Y + across * dist - ahead * aside, head.Z + above};
         if (!rigs[i].Aim(subject, from, back)) why = "a capture rig could not be aimed";
         else if (!rigs[i].Shoot() || !rigs[i].ReadBgra(read[i])) why = "a drawing or its readback failed";
     };
-    // The frame: `viewCm` around the head bone, unless the body reaches out of it. Its reach is read off a wide depth picture.
-    constexpr float kWideCm = 256.f, kMarginCm = 4.f;
-    float top = viewCm * 0.5f, view = viewCm;
-    if (!why) shoot(2, kWideCm, 0.f);
-    if (!why) {
-        int up = 0, side = 0;
-        ReachAbove(read[2], pixels, up, side);
-        const float cm = kWideCm / static_cast<float>(pixels);
-        top = (std::max)(top, static_cast<float>(up) * cm + kMarginCm);
-        view = (std::max)(viewCm * 0.5f + top, 2.f * (static_cast<float>(side) * cm + kMarginCm));
+    float view = 0.f, above = 0.f, aside = 0.f;
+    if (bust) {
+        // The frame: `viewCm` around the head bone, unless the body reaches out of it. Its reach is read off a wide depth
+        // picture.
+        constexpr float kWideCm = 256.f, kMarginCm = 4.f;
+        float top = bust->viewCm * 0.5f;
+        view = bust->viewCm;
+        if (!why) shoot(2, kWideCm, 0.f, 0.f);
+        if (!why) {
+            int up = 0, side = 0;
+            ReachAbove(read[2], width, up, side);
+            const float cm = kWideCm / static_cast<float>(width);
+            top = (std::max)(top, static_cast<float>(up) * cm + kMarginCm);
+            view = (std::max)(bust->viewCm * 0.5f + top, 2.f * (static_cast<float>(side) * cm + kMarginCm));
+        }
+        above = top - view * 0.5f;
+    } else {
+        // The whole body: its box read off a wide depth picture whose middle lies under the head bone, so that the feet of
+        // a tall body are inside it.
+        constexpr float kWideCm = 384.f, kBelowHeadCm = 60.f, kMargin = 0.06f;
+        if (!why) shoot(2, kWideCm, -kBelowHeadCm, 0.f);
+        int left = 0, top = 0, right = 0, bottom = 0;
+        if (!why && !DrawnBox(read[2], width, height, left, top, right, bottom)) why = "nothing of the body was drawn";
+        if (!why) {
+            const float cm = kWideCm / static_cast<float>(width);   // of a pixel, across and down alike
+            const float across = static_cast<float>(right - left + 1) * cm, down = static_cast<float>(bottom - top + 1) * cm;
+            view = (std::max)(across, down * static_cast<float>(width) / static_cast<float>(height)) / (1.f - 2.f * kMargin);
+            aside = static_cast<float>(left + right + 1 - width) * 0.5f * cm;
+            above = static_cast<float>(height - top - bottom - 1) * 0.5f * cm - kBelowHeadCm;
+        }
     }
-    for (int i = 0; i < 3 && !why; ++i) shoot(i, view, top - view * 0.5f);
+    for (int i = 0; i < 3 && !why; ++i) shoot(i, view, above, aside);
     for (Rig& rig : rigs) rig.Destroy();
     if (why) return why;
 

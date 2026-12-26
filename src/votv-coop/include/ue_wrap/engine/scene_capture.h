@@ -6,8 +6,8 @@
 // actor is spawned, so a picture exists only when Shoot is called. The primitives drawn are the ones the rig is aimed at
 // (PRM_UseShowOnlyList), so nothing of the world stands behind the subject.
 //
-// ShootPortrait is the picture the mod keeps: the head and shoulders of a body in its own colours, unlit, on one background.
-// The readback is LowEntry's TextureRenderTarget2DToBytes, which returns PNG bytes that png_codec decodes.
+// ShootPortrait is the picture the mod keeps: a body in its own colours, unlit, on one background, framed as its head and
+// shoulders or as its whole figure. The readback is LowEntry's TextureRenderTarget2DToBytes, which returns PNG bytes that png_codec decodes.
 //
 // Every engine member is found by reflection and refused on a mismatch (a class, a function parameter or a property the
 // build does not declare, or of another type), said once. Game thread only.
@@ -20,6 +20,7 @@
 #include <cstdint>
 #include <string>
 #include <utility>
+#include <variant>
 #include <vector>
 
 namespace ue_wrap::scene_capture {
@@ -69,13 +70,24 @@ private:
     int height_ = 0;
 };
 
-// A square picture, `pixels` on a side, of the head and shoulders of `subject`, whose body is the skeletal `mesh`: a view
-// `viewCm` high around its head bone, taken from straight in front of the actor, and higher when what stands above that bone
-// (antlers, a large head) would be cut off. Three drawings, made and destroyed here: the albedo, the unlit final colour (what
-// glows), of which each pixel keeps the larger of each channel, and the depth, which tells the body from the background, painted
-// `background` (B, G, R). `out` is BGRA, alpha 255. Null when it was taken, else a
-// literal saying which step failed.
-const char* ShootPortrait(void* subject, void* mesh, int pixels, float viewCm, const uint8_t (&background)[3],
+// What a portrait holds. Head: a square, `pixels` on a side, of the head and shoulders, a view `viewCm` high around the
+// head bone, and higher when what stands above that bone (antlers, a large head) would be cut off. Figure: `width` by
+// `height` pixels of the whole body by its own box, with a margin of 6% of the picture on each side.
+struct Head {
+    int pixels;
+    float viewCm;
+};
+struct Figure {
+    int width;
+    int height;
+};
+using Framing = std::variant<Head, Figure>;
+
+// A picture of `subject`, whose body is the skeletal `mesh`, taken from straight in front of the actor. Three drawings, made
+// and destroyed here: the albedo, the unlit final colour (what glows), of which each pixel keeps the larger of each channel,
+// and the depth, which tells the body from the background, painted `background` (B, G, R). `out` is BGRA, alpha 255. Null
+// when it was taken, else a literal saying which step failed.
+const char* ShootPortrait(void* subject, void* mesh, const Framing& framing, const uint8_t (&background)[3],
                           std::vector<uint8_t>& out);
 
 }  // namespace ue_wrap::scene_capture

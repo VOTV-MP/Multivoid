@@ -314,9 +314,10 @@ bool Baked(const std::string& held, const std::string& other) {
     for (;;) {
         bool ready = false, blocked = false;
         if (!TU::Poll("the other skin's picture", 300, [&] {
-                ready = TH::StateOf(other) == TH::State::Ready;
-                blocked = !ready && TH::StateOf(held) == TH::State::Baking && FS::Ask(other).state == FS::Wearable::Yes &&
-                          TH::StateOf(other) == TH::State::Queued;
+                ready = TH::StateOf(other, TH::Framing::Head) == TH::State::Ready;
+                blocked = !ready && TH::StateOf(held, TH::Framing::Head) == TH::State::Baking &&
+                          FS::Ask(other).state == FS::Wearable::Yes &&
+                          TH::StateOf(other, TH::Framing::Head) == TH::State::Queued;
                 return ready || blocked;
             })) {
             TU::Invalid("the other skin's picture was never taken");
@@ -325,7 +326,7 @@ bool Baked(const std::string& held, const std::string& other) {
         if (ready) return true;
         // A baker that passes over takes a made skin at its next tick, one a frame while the screen is up.
         if (!Frames(60)) return false;
-        TU::OnGT([&] { blocked = TH::StateOf(other) == TH::State::Queued; });
+        TU::OnGT([&] { blocked = TH::StateOf(other, TH::Framing::Head) == TH::State::Queued; });
         if (blocked) {
             TU::Fail("the baker waits on the skin being made: the next one's picture is not taken");
             return false;
@@ -382,7 +383,7 @@ bool MenuList(const std::string& held, const std::string& other) {
     bool picture = false, headed = false;
     TU::OnGT([&] {
         title = LIB::TitleOf(other);
-        picture = TH::TextureFor(other) != nullptr;
+        picture = TH::TextureFor(other, TH::Framing::Head) != nullptr;
     });
     int headings = 0;
     bool titled = false;
@@ -493,7 +494,7 @@ bool Menu() {
     TU::StepIs("pictures");
     if (!Baked(held, other)) return false;
     TH::State state = TH::State::Unknown;
-    TU::OnGT([&] { state = TH::StateOf(held); });
+    TU::OnGT([&] { state = TH::StateOf(held, TH::Framing::Head); });
     if (state == TH::State::Ready) {
         TU::Invalid("the held skin has a picture: the knob did not hold");
         return false;

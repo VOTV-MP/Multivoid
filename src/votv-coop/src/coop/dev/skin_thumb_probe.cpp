@@ -144,7 +144,7 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
         for (const char* s : kOneSkins)
             if (g_queue[0] != s) g_queue.push_back(s);
         if (InPausedGame()) { Go(Step::Pausing); return; }
-        ST::Request(g_queue);
+        ST::Request(g_queue, ST::Framing::Head);
         g_pending = ST::Pending();
         Go(Step::Baking);
         return;
@@ -152,7 +152,7 @@ void StepWorld(coop::net::Session& session, uint64_t now) {
     // The catalog is read on the game thread, as the Profile section does.
     for (const coop::skins::SkinEntry& e : coop::skins::Entries()) g_queue.push_back(e.name);
     UE_LOGW("[SKIN-THUMB] catalog: %zu skins listed", g_queue.size());
-    ST::Request(g_queue);
+    ST::Request(g_queue, ST::Framing::Head);
     g_pending = ST::Pending();
     Go(Step::Baking);
 }
@@ -167,7 +167,7 @@ void StepPausing(uint64_t now) {
         return;
     }
     if (++held < kPauseHeldTicks) return;
-    ST::Request(g_queue);
+    ST::Request(g_queue, ST::Framing::Head);
     g_pending = ST::Pending();
     Go(Step::Baking);
 }
@@ -191,13 +191,13 @@ void StepBaking(uint64_t now) {
     if (InPausedGame() && !ue_wrap::engine::IsGamePaused()) { Say(RV::Outcome::Invalid, "the game did not stay paused"); return; }
     ST::Tick(true);
     for (const std::string& n : g_queue) {
-        if (ST::StateOf(n) == ST::State::Failed) {
-            Say(RV::Outcome::Fail, "the picture of '%s' could not be made: %s", n.c_str(), ST::WhyOf(n));
+        if (ST::StateOf(n, ST::Framing::Head) == ST::State::Failed) {
+            Say(RV::Outcome::Fail, "the picture of '%s' could not be made: %s", n.c_str(), ST::WhyOf(n, ST::Framing::Head));
             return;
         }
     }
     for (const std::string& n : g_queue) {
-        if (ST::StateOf(n) == ST::State::Ready && !ST::LooksOut(n)) {
+        if (ST::StateOf(n, ST::Framing::Head) == ST::State::Ready && !ST::LooksOut(n, ST::Framing::Head)) {
             Say(RV::Outcome::Fail, "the head of '%s' does not look out of its picture", n.c_str());
             return;
         }
@@ -213,7 +213,7 @@ void StepBaking(uint64_t now) {
     }
     int pictures = 0;
     for (const std::string& n : g_queue) {
-        std::ifstream in(ST::PathOf(n), std::ios::binary);
+        std::ifstream in(ST::PathOf(n, ST::Framing::Head), std::ios::binary);
         const std::vector<uint8_t> png((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
         int w = 0, h = 0;
         std::vector<uint8_t> pixels;
@@ -240,7 +240,7 @@ void StepList(uint64_t now) {
         tried = true;
         std::vector<ui::native_screen::PictureList::Row> rows;
         for (const std::string& n : g_queue) {
-            void* const texture = ST::TextureFor(n);
+            void* const texture = ST::TextureFor(n, ST::Framing::Head);
             if (!texture) { Say(RV::Outcome::Fail, "'%s' has a picture file and no texture", n.c_str()); return; }
             rows.push_back({std::wstring(n.begin(), n.end()), texture});   // a skin name is [A-Za-z0-9_-]
         }
@@ -296,7 +296,7 @@ void TickMenu() {
     UE_LOGW("[SKIN-THUMB] menu: world=%p localPawn=%p camera=(%.0f,%.0f,%.0f); asking for %zu skins", ue_wrap::engine::GetWorldContext(),
             coop::players::Registry::Get().Local(), static_cast<double>(cam.X), static_cast<double>(cam.Y), static_cast<double>(cam.Z),
             g_queue.size());
-    ST::Request(g_queue);
+    ST::Request(g_queue, ST::Framing::Head);
     g_pending = ST::Pending();
     Go(Step::Baking);
 }

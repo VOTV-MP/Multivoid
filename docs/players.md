@@ -222,7 +222,7 @@ window at the join lists it as the host's own skin. Until the guest has it the h
 file is not given out, the host is told so once, and a guest refuses one, neither keeping nor showing it. A guest's
 skin file reaches nobody: the others see that guest's backup. [?]
 The Settings > Multiplayer: Profile section lists the skins with a picture of each, shot from a live mannequin
-(`coop/player/skin_preview`, `ui/skin_thumbs`), in three groups, the game's bodies, the scientists and the
+(`coop/player/skin_preview`, `ui/skin_thumbs`, which can also make a whole-figure picture that no screen shows yet [?]), in three groups, the game's bodies, the scientists and the
 player's own (pak skins and skin files; a file still being read, or refused, stands greyed). While the skin picked is one another install may not have, a
 second row under it, "Backup skin", picks the shipped skin seen by players who lack the picked one; a shipped pick
 becomes the backup, and a hidden row keeps its value (`ui/mod_settings/mod_settings_profile`). On the Players

@@ -39,7 +39,8 @@ void JudgeBake() {
     g_listed = ListedSkins();
     for (const std::string& n : g_listed) {
         std::error_code ec;
-        if (ST::StateOf(n) != ST::State::Ready || !std::filesystem::exists(ST::PathOf(n), ec)) {
+        if (ST::StateOf(n, ST::Framing::Head) != ST::State::Ready ||
+            !std::filesystem::exists(ST::PathOf(n, ST::Framing::Head), ec)) {
             FinishF(RV::Outcome::Fail, "the picture of the listed skin %s was not baked: its file is missing", n.c_str());
             return;
         }
