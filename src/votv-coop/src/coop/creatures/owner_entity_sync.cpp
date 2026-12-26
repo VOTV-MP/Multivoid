@@ -7,6 +7,7 @@
 #include "coop/creatures/owner_entity_sync.h"
 
 #include "coop/creatures/npc_mirror_brain.h"  // PrepareBirth / UnmarkMirror: a copy's graph decides nothing
+#include "coop/element/death_seam.h"          // an owned entity's and a copy's end of play
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"    // kMaxPeers
@@ -102,6 +103,7 @@ struct Owned {
     int32_t  idx;
     float    x, y, z, yaw;   // last sent
     long long lastAnnounceMs;
+    bool      ended;         // its actor ended and the peers have not been told yet: the send was refused
 };
 std::vector<Owned> g_owned;
 uint16_t g_nextSeq = 1;
@@ -203,6 +205,38 @@ void AnnounceOwned(coop::net::Session* s, Owned& o, long long now) {
         o.lastAnnounceMs = now;
 }
 
+// Row `i` of an owned entity that has ended: its death is announced to the peers whose world is up, if there are any,
+// and the row goes. A guest still loading holds no copy. False when none of them got the send: the row stays.
+bool DropOwned(coop::net::Session* s, size_t i) {
+    const bool told = s && s->connected() && s->AnyWorldReadyPeer();
+    coop::net::OwnerEntityDestroyPayload d{};
+    d.seq = g_owned[i].seq;
+    if (told && !s->SendReliable(coop::net::ReliableKind::OwnerEntityDestroy, &d, sizeof(d))) return false;
+    UE_LOGI("owner_entity: OWN seq=%u died locally -- %s", d.seq,
+            told ? "destroy announced" : "forgotten, no peer holds it");
+    g_owned.erase(g_owned.begin() + i);
+    return true;
+}
+
+// A member-class actor's end of play, handed out by the death seam's drain: a copy loses its mark and its row, this
+// peer's own entity is announced dead. A copy this lane destroys itself is out of the table by then.
+void OnEntityEnd(const coop::element::death_seam::ActorEnd& end) {
+    for (auto it = g_mirrors.begin(); it != g_mirrors.end(); ++it) {
+        // By actor and slot: the serial in the row was read before the copy's own start could draw one.
+        if (it->second.actor != end.actor || it->second.idx != end.actorIndex) continue;
+        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
+        g_mirrors.erase(it);
+        return;
+    }
+    for (size_t i = 0; i < g_owned.size(); ++i) {
+        Owned& o = g_owned[i];
+        if (o.ended || o.actor != end.actor || o.idx != end.actorIndex) continue;
+        // A lost death is a permanent ghost, so a refused one stays and the tick sends it again.
+        if (!DropOwned(g_session.load(std::memory_order_acquire), i)) o.ended = true;
+        return;
+    }
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
@@ -210,6 +244,11 @@ void Install(coop::net::Session* session) {
     // A session's end disarms the catch, and the next session's first call here arms it again.
     if (g_catchHooked && !g_catchArmed)
         g_catchArmed = ue_wrap::ufunction_hook::SetArmed(g_finishSpawnFn.Fn(), &OnSpawnFinished, true);
+    // The member classes' ends of play, asked again until the seam and the name have answered.
+    namespace DS = coop::element::death_seam;
+    static bool s_endsHeard[kOwnerEntityClassCount] = {};
+    for (size_t i = 0; i < kOwnerEntityClassCount; ++i)
+        if (!s_endsHeard[i] && DS::Install()) s_endsHeard[i] = DS::SubscribeClass(kOwnerEntityClasses[i], &OnEntityEnd);
     if (g_installDone) return;
 
     // Native classes, in the index from boot: the catch is hooked on the first call.
@@ -264,23 +303,17 @@ void Tick() {
     if (now - sLastMs < kTickPeriodMs) return;
     sLastMs = now;
 
-    // OWNER: death-watch + keepalive re-announce + pose stream. A host alone death-watches only. MTA sends a joiner
-    // every element at join (CGame.cpp:1431); here the next keepalive announces these, up to 10 s later.
+    // OWNER: keepalive re-announce + pose stream, and the deaths no peer has taken yet. A host alone sends nothing.
+    // MTA sends a joiner every element at join (CGame.cpp:1431); here the next keepalive announces these, up to 10 s
+    // later.
     for (size_t i = 0; i < g_owned.size();) {
         Owned& o = g_owned[i];
-        if (!R::IsLiveByIndex(o.actor, o.idx)) {
-            coop::net::OwnerEntityDestroyPayload d{};
-            d.seq = o.seq;
-            if (connected && !s->SendReliable(coop::net::ReliableKind::OwnerEntityDestroy, &d, sizeof(d))) {
-                ++i;  // send failed (channel exhaustion): keep the entry, retry
-                continue;  // next tick -- a lost death is a permanent ghost
-            }
-            UE_LOGI("owner_entity: OWN seq=%u died locally -- %s", o.seq,
-                    connected ? "destroy announced" : "forgotten, no peer holds it");
-            g_owned.erase(g_owned.begin() + i);
+        if (o.ended) {   // no pose and no keepalive: only its death is left to tell
+            if (!DropOwned(s, i)) ++i;
             continue;
         }
-        if (!connected) { ++i; continue; }
+        // Nothing is read off an actor that is not live; its end of play drops the row.
+        if (!connected || !R::IsLiveByIndex(o.actor, o.idx)) { ++i; continue; }
         ue_wrap::FVector loc{};
         const bool locRead = E::TryGetActorLocation(o.actor, loc);
         ue_wrap::FRotator rot{};   // unread: the stored yaw, the last real one
@@ -308,13 +341,6 @@ void Tick() {
             s->SendReliable(coop::net::ReliableKind::OwnerEntityPose, &p, sizeof(p));
         }
         ++i;
-    }
-
-    // RECEIVER: prune mirrors whose actor the engine reclaimed (world change).
-    for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
-        if (R::IsLiveByIndex(it->second.actor, it->second.idx)) { ++it; continue; }
-        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
-        it = g_mirrors.erase(it);
     }
 }
 

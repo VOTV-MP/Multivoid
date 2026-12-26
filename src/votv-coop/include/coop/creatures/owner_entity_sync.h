@@ -33,14 +33,16 @@ namespace coop::owner_entity_sync {
 // so it is hooked before a member class loads), and hook the native finish of a spawn, which every
 // spawn a Blueprint or our own code makes passes: a member class born here is recorded and, with a
 // peer, broadcast as OwnerEntitySpawn. ScopedMirrorSpawn keeps our own mirror spawns out of it. The
-// catch is armed from its hook to a session's end. Net-pump ensure.
+// catch is armed from its hook to a session's end. Also subscribes to the member classes' ends of play
+// (coop/element/death_seam): an owned entity's end sends OwnerEntityDestroy, a mirror's drops its mark
+// and row. Net-pump ensure.
 void Install(coop::net::Session* session);
 
 // 4 Hz driver (TickGameplay), the OWNER side of the lane: stream OwnerEntityPose while the entity
-// moves, re-announce Spawn about every 10 s, and death-watch the actor through IsLiveByIndex to
-// send OwnerEntityDestroy. The keepalive re-announce IS the late-joiner delivery, since a receiver
-// treats a known key as a pose refresh. A host alone records and death-watches its entities and
-// sends nothing, so a later joiner hears of them. Also prunes dead mirrors on the receiver side.
+// moves, re-announce Spawn about every 10 s, and send again an OwnerEntityDestroy the channel
+// refused. The keepalive re-announce IS the late-joiner delivery, since a receiver treats a known key
+// as a pose refresh. A host alone records its entities and sends nothing, so a later joiner hears of
+// them.
 void Tick();
 
 // Receivers (event_feed drain, game thread); senderPeerSlot keys the mirror. A spawn materializes
