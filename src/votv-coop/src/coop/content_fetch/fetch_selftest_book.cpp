@@ -116,12 +116,18 @@ void TestLater(Checker& check) {
     for (uint16_t n = 1; n <= 3; ++n) b.Announced(kA, Mk(n), 10);
     b.List(kA, pc.Fn());
     b.Allow(kA, b.Mark());
+    check(b.Unlisted(kA, pc.Fn()) == 0, "listed and allowed: nothing a window has yet to show");
     for (uint16_t n = 4; n <= 5; ++n) b.Announced(kA, Mk(n), 10);
+    check(b.Unlisted(kA, pc.Fn()) == 2, "two named since the list: a window has yet to show them");
+    b.List(kA, pc.Fn());
+    b.WorldChange();
+    for (uint16_t n = 1; n <= 5; ++n) b.Announced(kA, Mk(n), 10);
+    check(b.Unlisted(kA, pc.Fn()) == 0 && b.Pending(kA, pc.Fn()) == 2, "named again in a new world: shown before, still waiting");
     b.List(kA, pc.Fn());
     const AR::Applied notNow = AR::Apply({AR::Answer::Yes, false, AR::Answer::Unasked}, {AR::Answer::No, false},
                                          AR::Button::NotNow, false, false);
     apply(notNow);
-    check(b.Mark() == 5 && covered(1, 3) == 3 && covered(4, 5) == 0 && b.Pending(kA, pc.Fn()) == 2,
+    check(b.Mark() == 7 && covered(1, 3) == 3 && covered(4, 5) == 0 && b.Pending(kA, pc.Fn()) == 2,
           "Not now over later files: what was covered stays covered, the later ones still wait");
     b.List(kA, pc.Fn());   // the window reopened by hand
     apply(AR::Apply(notNow.next, {AR::Answer::Yes, false}, AR::Button::Download, false, false));

@@ -104,6 +104,13 @@ uint32_t OfferBook::Pending(uint8_t kind, const StandingFn& standing) const {
     return n;
 }
 
+uint32_t OfferBook::Unlisted(uint8_t kind, const StandingFn& standing) const {
+    uint32_t n = 0;
+    for (const auto& [key, r] : records_)
+        n += key.kind == kind && r.named && !r.allowed && r.listed == 0 && standing(key, r.bytes) == Standing::Absent;
+    return n;
+}
+
 void OfferBook::WorldChange() {
     for (auto& [key, r] : records_) {
         if (!r.named) continue;

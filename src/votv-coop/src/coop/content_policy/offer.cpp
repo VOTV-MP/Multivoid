@@ -41,8 +41,9 @@ struct Machine {
 
     // `asking`: the policy is `ask` for a client. `scanned`: the kept files are known. `open`: a window stands. `fresh`:
     // the kinds this host has no answer for that have a file named. `pending`: the kinds, unanswered or answered yes to the
-    // listed, with a file not downloaded for want of a yes.
-    Step Evaluate(bool asking, bool scanned, bool open, uint32_t fresh, uint32_t pending) {
+    // listed, with a file not downloaded for want of a yes. `late`: of those, the kinds that ask again (AsksAgain) with a
+    // file no window has listed.
+    Step Evaluate(bool asking, bool scanned, bool open, uint32_t fresh, uint32_t pending, uint32_t late = 0) {
         if (!asking) return {};
         if (!chanceSpent) {
             // A click on its way is applied first: a window armed now would discard it as one of a replaced window.
@@ -50,7 +51,10 @@ struct Machine {
             chanceSpent = true;
             if (fresh && !open) return {Act::Arm, fresh};
         }
-        if (open || answering || lineSaid || !pending) return {};
+        if (open || answering) return {};
+        // Under a world change the host names its files again: the window waits for the list's end, so it opens once.
+        if (late) return worldReady && joined && listEnd ? Step{Act::Arm, late} : Step{};
+        if (lineSaid || !pending) return {};
         lineSaid = true;
         return {Act::Line, pending};
     }
@@ -59,6 +63,9 @@ struct Machine {
 // Reopen()'s one condition and what counts as waiting for a yes, pure so that the selftest can walk them.
 constexpr bool Reopens(bool asking, uint32_t named) { return asking && named != 0; }
 constexpr bool Waits(bool unasked, Downloads downloads) { return unasked || downloads == Downloads::Listed; }
+// A kind whose file, named after the join's window, opens the window again. A model is one print the host makes, and its
+// copy is a box without the file; pictures come in numbers, and theirs is the hint row.
+constexpr bool AsksAgain(Kind kind) { return kind == Kind::Models; }
 
 Machine           g_machine;
 std::vector<ReopenableFn> g_listeners;
@@ -70,6 +77,7 @@ uint64_t          g_token = 0;       // bumped at each Arm: a click carries the 
 uint32_t          g_armed = 0;       // windows armed and hint rows said, for the drill's read
 uint32_t          g_lines = 0;
 bool              g_noWait = false;  // [dev] the drill's red: the first named file counts as the end of the host's list
+bool              g_lateRow = false; // [dev] the drill's red: a model named later gets the hint row, as a picture does
 
 uint32_t UnaskedMask() {
     uint32_t mask = 0;
@@ -99,6 +107,16 @@ uint32_t WaitingMask(uint32_t& files) {
     return mask;
 }
 
+// The kinds of `waiting` that open the window again: one that asks again, with a file no window has listed.
+uint32_t LateMask(uint32_t waiting) {
+    uint32_t mask = 0;
+    for (size_t i = 0; i < kKindCount; ++i) {
+        const Kind kind = static_cast<Kind>(i);
+        if ((waiting & (1u << i)) && AsksAgain(kind) && g_book.unlisted && g_book.unlisted(kind) != 0) mask |= 1u << i;
+    }
+    return g_lateRow ? 0 : mask;
+}
+
 std::vector<Entry> EntriesOf(uint32_t mask) {
     std::vector<Entry> entries;
     for (size_t i = 0; i < kKindCount; ++i) {
@@ -126,14 +144,14 @@ void Run() {
     uint32_t files = 0;
     const uint32_t waiting = WaitingMask(files);
     const Machine::Step step = g_machine.Evaluate(Asking(), g_book.scanned && g_book.scanned(), offer_prompt::IsOpen(),
-                                                  NamedMask() & UnaskedMask(), waiting);
+                                                  NamedMask() & UnaskedMask(), waiting, LateMask(waiting));
     switch (step.act) {
         case Machine::Act::Arm:
             Arm(step.kinds, /*reopened=*/false);
             break;
         case Machine::Act::Line: {
             ++g_lines;
-            // No second window: one hint row that names the way back.
+            // No window: one hint row that names the way back.
             coop::hint_feed::Style style;
             style.keep = coop::hint_feed::Keep::Transient;  // this peer's own notice
             coop::hint_feed::Say(l10n::T("More custom content is offered: pause menu > Players > Custom content"),
@@ -172,6 +190,7 @@ std::string BytesText(uint64_t bytes) {
 void RegisterBook(const Book& book) {
     g_book = book;
     g_noWait = coop::config::ResolveFlag(coop::config_registry::rows::content_no_wait);
+    g_lateRow = coop::config::ResolveFlag(coop::config_registry::rows::content_late_row);
 }
 
 Counts ReadCounts() { return Counts{g_machine.chanceSpent, g_armed, g_lines}; }
@@ -338,6 +357,26 @@ bool RunSelftest() {
             check(m.Evaluate(true, true, false, 0, k0).act == Act::Line && m.Evaluate(true, true, false, 0, k0).act == Act::None,
                   "files still waiting after Not now open no window and get one row");
         }
+        // A kind that asks again: a file no window has listed opens the window again, for that kind alone, after a window
+        // or none; a listed one does not. It waits for a standing window, a click on its way and the end of the list.
+        {
+            Machine m = ready();
+            check(m.Evaluate(true, true, false, 0, 0).act == Act::None && m.chanceSpent, "nothing named as the player joins");
+            const Machine::Step s = m.Evaluate(true, true, false, k0 | k1, k0 | k1, k1);
+            check(s.act == Act::Arm && s.kinds == k1, "a later file of a kind that asks again opens the window for it alone");
+            check(m.Evaluate(true, true, true, k1, k1, k1).act == Act::None, "one named under a standing window waits");
+            m.answering = true;
+            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::None, "and for the click on its way");
+            m.answering = false;
+            m.listEnd = false;
+            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::None && !m.lineSaid, "and for the list's end, unsaid");
+            m.listEnd = true;
+            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::Arm, "then the window");
+            check(m.Evaluate(true, true, false, 0, k1, 0).act == Act::Line, "listed and left waiting: the row, no window");
+            check(m.Evaluate(true, true, false, 0, k1, k1).act == Act::Arm, "a row said before holds no window back");
+            check(m.Evaluate(false, true, false, 0, k1, k1).act == Act::None, "not asking, no window");
+        }
+        check(AsksAgain(Kind::Models) && !AsksAgain(Kind::Pictures), "models ask again, pictures do not");
         // A policy that does not ask leaves the chance unused: switching to `ask` later shows the window.
         {
             Machine m = ready();
