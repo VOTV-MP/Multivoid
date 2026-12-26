@@ -1793,7 +1793,7 @@ msgstr ""
 msgid "Friends outside your network cannot reach your game: forward UDP port %u in your router"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "From the game"
 msgstr ""
 
@@ -3095,7 +3095,7 @@ msgstr ""
 msgid "Scare"
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "Scientists"
 msgstr ""
 
@@ -5231,7 +5231,7 @@ msgstr ""
 msgid "Your skin '%s' could not be loaded. You wear your backup skin."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "Your skins"
 msgstr ""
 

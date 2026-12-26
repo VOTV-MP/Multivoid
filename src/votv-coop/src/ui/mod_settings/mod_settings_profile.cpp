@@ -197,20 +197,8 @@ std::vector<LB::Entry> ReadyFiles() {
 }
 
 // The groups of a skin list, in the order they stand in.
-enum class Group : uint8_t { Game, Scientists, Yours };
+using coop::skins::Group;
 constexpr Group kGroups[] = {Group::Game, Group::Scientists, Group::Yours};
-
-Group GroupOf(const std::string& skin) {
-    const uint8_t number = coop::skins::ShippedNumber(skin);
-    if (!number) return Group::Yours;   // a pak's skin, or a skin file
-    const bool game = coop::skins::BuiltinSkinPath(skin) || number == coop::skins::ShippedNumber(coop::skins::kNativeSkinName);
-    return game ? Group::Game : Group::Scientists;
-}
-
-const char* HeadingOf(Group group) {
-    if (group == Group::Game) return l10n::T("From the game");
-    return group == Group::Scientists ? l10n::T("Scientists") : l10n::T("Your skins");
-}
 
 NS::PictureList::Row Line(const char* utf8, NS::PictureList::Row::Kind kind) {
     return {coop::text::FromUtf8Lossy(utf8), nullptr, kind};
@@ -252,9 +240,9 @@ void OpenList(Picker& p) {
     for (const Group group : kGroups) {
         std::vector<NS::PictureList::Row> notes;
         if (group == Group::Yours && &p == &g_skinPicker) notes = FileNotes();
-        const auto in = [group](const Option& o) { return GroupOf(o.token) == group; };
+        const auto in = [group](const Option& o) { return coop::skins::GroupOf(o.token) == group; };
         if (notes.empty() && std::none_of(offered.begin(), offered.end(), in)) continue;
-        add(Line(HeadingOf(group), NS::PictureList::Row::Kind::Heading), {});
+        add(Line(coop::skin_label::HeadingOf(group), NS::PictureList::Row::Kind::Heading), {});
         for (const Option& o : offered) {
             if (!in(o)) continue;
             if (o.token == p.token) selected = static_cast<int>(rows.size());

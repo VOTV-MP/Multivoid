@@ -1819,7 +1819,7 @@ msgstr "Друзья из других сетей смогут подключи�
 msgid "Friends outside your network cannot reach your game: forward UDP port %u in your router"
 msgstr "Друзья из других сетей не могут подключиться к вашей игре: пробросьте UDP-порт %u на роутере"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "From the game"
 msgstr "Из игры"
 
@@ -3133,7 +3133,7 @@ msgstr "Сохранение отчёта..."
 msgid "Scare"
 msgstr "Испуг"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "Scientists"
 msgstr "Учёные"
 
@@ -5281,7 +5281,7 @@ msgstr "Для игрока %s снова действует ваша общая
 msgid "Your skin '%s' could not be loaded. You wear your backup skin."
 msgstr "Не удалось загрузить ваш скин «%s». Вместо него включён ваш запасной скин."
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "Your skins"
 msgstr "Ваши скины"
 

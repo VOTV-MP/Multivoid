@@ -63,6 +63,11 @@ bool IsBuiltSkin(const std::string& name);
 // skin file, a name the shipped table does not hold. Any thread.
 bool OthersMayLack(const std::string& pick);
 
+// The group a skin is listed under: the game's own bodies (the stock one among them), the scientists the mod ships, and
+// the player's own (a pak's skin that is not shipped, or a skin file). Pure table lookup; any thread.
+enum class Group : uint8_t { Game, Scientists, Yours };
+Group GroupOf(const std::string& name);
+
 // The name a record's backup number stands for: the shipped one, and dr_kel for a number this build does not know (a
 // record from another mod version).
 const char* BackupName(uint8_t number);

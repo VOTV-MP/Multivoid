@@ -50,6 +50,9 @@ bool RunSelftest() {
         expect(ShippedName(0) == nullptr, "number 0");
         expect(ShippedName(static_cast<uint8_t>(std::size(kPins) + 1)) == nullptr, "the next number not yet given");
         expect(ShippedName(255) == nullptr, "number 255");
+        expect(GroupOf(kNativeSkinName) == Group::Game && GroupOf("kerfur_maid") == Group::Game &&
+                   GroupOf("walter_v1sc") == Group::Scientists && GroupOf("hl_einstein_v1sc") == Group::Yours,
+               "the group a skin is listed under");
         expect(std::string(BackupName(27)) == "walter_v1sc" && std::string(BackupName(255)) == kNativeSkinName,
                "a backup number, known and not");
         const auto record = [](uint8_t backup, uint8_t tag, const char* value) {

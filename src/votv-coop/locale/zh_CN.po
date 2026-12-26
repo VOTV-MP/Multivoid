@@ -1795,7 +1795,7 @@ msgstr "只有在路由器中将此 UDP 端口转发到这台电脑后，你网�
 msgid "Friends outside your network cannot reach your game: forward UDP port %u in your router"
 msgstr "你网络之外的好友无法连接到你的游戏：请在路由器上转发 UDP 端口 %u"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "From the game"
 msgstr "游戏自带"
 
@@ -3109,7 +3109,7 @@ msgstr "正在保存报告……"
 msgid "Scare"
 msgstr "惊吓"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "Scientists"
 msgstr "科学家"
 
@@ -5253,7 +5253,7 @@ msgstr "%s 现在沿用你对玩家的作弊设置。"
 msgid "Your skin '%s' could not be loaded. You wear your backup skin."
 msgstr "无法加载你的皮肤“%s”。当前使用的是你的备用皮肤。"
 
-#: src/ui/mod_settings/mod_settings_profile.cpp
+#: src/coop/player/skin_label.cpp
 msgid "Your skins"
 msgstr "你的皮肤"
 

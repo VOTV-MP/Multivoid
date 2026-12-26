@@ -74,6 +74,7 @@
 #include "coop/skin_import/skin_import.h"
 #include "coop/world/explosion_recipe.h"
 #include "ui/native_row_heights.h"
+#include "ui/skins_screen/skins_view.h"
 
 namespace harness::session_selftests {
 
@@ -273,6 +274,9 @@ void RunAll() {
     coop::skin_import::RunSelftest();
     // And the places of a windowed list's rows: a row with a head is met only by the screen that has one.
     ui::native_row_heights::RunSelftest();
+    // And what the skins screen lists: a sixth file, a refused one and a folder past its bound are states a player's folder
+    // has and a rig's seldom does.
+    ui::skins_view::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }

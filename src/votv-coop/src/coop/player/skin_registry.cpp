@@ -280,6 +280,13 @@ bool IsBuiltSkin(const std::string& name) { return IsFileSkin(name) || IsHostSki
 
 bool OthersMayLack(const std::string& pick) { return !pick.empty() && ShippedNumber(pick) == 0; }
 
+Group GroupOf(const std::string& name) {
+    const uint8_t number = ShippedNumber(name);
+    if (!number) return Group::Yours;   // a pak's skin, or a skin file
+    const bool game = BuiltinSkinPath(name) || number == ShippedNumber(kNativeSkinName);
+    return game ? Group::Game : Group::Scientists;
+}
+
 const char* BackupName(uint8_t number) {
     const char* name = ShippedName(number);
     return name ? name : kNativeSkinName;
