@@ -1,6 +1,6 @@
 // coop/dev/building_state_drill.cpp -- the building state drill's setting, arming and shared reads; see
 // coop/dev/building_state_drill.h. The host's legs are in building_state_drill_host.cpp, the clients' in
-// building_state_drill_client.cpp.
+// building_state_drill_client.cpp, the rug arm's in building_state_drill_rug_host.cpp and _client.cpp.
 
 #include "coop/dev/building_state_drill.h"
 
@@ -53,6 +53,11 @@ Arm CurrentArm() {
         if (v == "build_hint_off") return Arm::BuildHintOff;
         if (v == "poster") return Arm::Poster;
         if (v == "poster_case_off") return Arm::PosterCaseOff;
+        if (v == "rug") return Arm::Rug;
+        if (v == "rug_birth_off") return Arm::RugBirthOff;
+        if (v == "rug_inert_off") return Arm::RugInertOff;
+        if (v == "rug_replay_off") return Arm::RugReplayOff;
+        if (v == "rug_alone") return Arm::RugAlone;
         if (v == "hit_off") return Arm::HitOff;
         if (v == "wall_hit") return Arm::WallHit;
         if (v == "wall_hit_end") return Arm::WallHitEnd;
@@ -109,8 +114,10 @@ bool IsForgeArm() { return IsForgeFarArm() || CurrentArm() == Arm::WallHitAir ||
 bool IsGreenArm() {
     const Arm a = CurrentArm();
     return a == Arm::Green || a == Arm::Nail || a == Arm::ClientBuildOff || a == Arm::BuildHintOff ||
-           a == Arm::Poster || IsHitArm() || IsNailHitArm();
+           a == Arm::Poster || a == Arm::Rug || a == Arm::RugAlone || IsHitArm() || IsNailHitArm();
 }
+
+bool IsRugArm() { return CurrentArm() >= Arm::Rug && CurrentArm() <= Arm::RugAlone; }
 
 bool IsPosterArm() {
     const Arm a = CurrentArm();
@@ -229,7 +236,8 @@ void Init() {
 
 void NoteCaptured(int slot) {
     if (CurrentArm() == Arm::Off || !g_tried || g_done) return;
-    if (IsNailArm()) detail::nail::HostNoteCaptured(slot);
+    if (detail::IsRugArm()) detail::rug::HostNoteCaptured(slot);
+    else if (IsNailArm()) detail::nail::HostNoteCaptured(slot);
     else if (!IsHitArm()) detail::HostNoteCaptured(slot);
 }
 
@@ -245,7 +253,8 @@ void Tick(coop::net::Session& session) {
                 detail::IsRejoined() ? 1 : 0);
     }
     if (session.role() == coop::net::Role::Host) {
-        if (IsNailArm()) detail::nail::HostTick(session);
+        if (detail::IsRugArm()) detail::rug::HostTick(session);
+        else if (IsNailArm()) detail::nail::HostTick(session);
         else if (IsHitArm()) detail::hit::HostTick(session);
         else detail::HostTick(session);
     } else {

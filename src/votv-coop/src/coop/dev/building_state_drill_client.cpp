@@ -97,6 +97,8 @@ void Ok(const char* leg, uint8_t step) {
     UE_LOGI("building-state: %s ok at the mark of step %u", leg, static_cast<unsigned>(step));
 }
 
+}  // namespace
+
 // A mark for a piece that must stand.
 bool JudgeStands(const BS::Decoded& op, const char* leg) {
     void* const copy = CopyOf(op.eid);
@@ -114,6 +116,8 @@ bool JudgeStands(const BS::Decoded& op, const char* leg) {
     Ok(leg, op.mark.step);
     return true;
 }
+
+namespace {
 
 // h4: the client's own damage call on the host's wall must change nothing; decided when the call returns.
 bool JudgeOwnDamage() {
@@ -135,7 +139,9 @@ bool JudgeOwnDamage() {
     return true;
 }
 
-// h5 and the hit arms' replaced wall (`leg`): the destroyed wall's copy is gone.
+}  // namespace
+
+// h5, the hit arms' replaced wall and the rug arm's take-up (`leg`): the destroyed piece's copy is gone.
 bool JudgeGone(const BS::Decoded& op, const char* leg) {
     void* const copy = CopyOf(op.eid);
     int standing = 0;
@@ -143,13 +149,15 @@ bool JudgeGone(const BS::Decoded& op, const char* leg) {
     coop::building_enrol::WalkLivePieces(&CountKey, &c);
     standing = c.second;
     if (copy || standing > 0) {
-        End(Outcome::Fail, "%s: the host destroyed the wall and its copy still stands at the mark (bound=%d, carrying the key=%d)",
+        End(Outcome::Fail, "%s: the host destroyed the piece and its copy still stands at the mark (bound=%d, carrying the key=%d)",
             leg, copy ? 1 : 0, standing);
         return false;
     }
     Ok(leg, op.mark.step);
     return true;
 }
+
+namespace {
 
 // How many live pieces carry `key`; -1 when the world could not be walked.
 int CountPieces(const std::wstring& key) {
@@ -194,14 +202,18 @@ bool JudgeSwapped(const BS::Decoded& op) {
     return JudgeStands(op, "h7");  // a missing wall, or one that differs
 }
 
-// Whether the op the mark follows has still to be applied: a piece waiting in the table or, on the rejoined client, a
-// replay that has not settled.
+// Whether the op the mark follows has still to be applied: a piece waiting in the table, a mirror a rug step waits for or, on
+// the rejoined client, a replay that has not settled.
 bool Waits(const BS::Decoded& op) {
     if (IsRejoined() && !BA::ReplaySettled()) return true;
-    return coop::building_apply::IsPending(op.eid);
+    return coop::building_apply::IsPending(op.eid) || (IsRugArm() && rug::ClientWaits(op));
 }
 
 void Judge(const BS::Decoded& op) {
+    if (IsRugArm()) {
+        rug::ClientJudge(op);
+        return;
+    }
     switch (op.mark.step) {
     case kStepUnfinished:
         JudgeStands(op, "h1");
@@ -283,9 +295,9 @@ void ClientOnMark(const BS::Decoded& op) {
     if (op.op != coop::net::kBuildingStateMark || IsNailArm()) return;
     const uint8_t step = op.mark.step;
     // The first life's marks went to the first life; the rejoin's are the join-window wall's and the survivors'.
-    const bool rejoinStep = step == kStepJoinWall ||
-                            (step >= kStepJoinUnfinished && step != kStepLife1Done && step != kStepWallHit &&
-                             step != kStepReplacedGone);
+    const bool wallStep = step == kStepJoinWall || (step >= kStepJoinUnfinished && step != kStepLife1Done &&
+                                                    step != kStepWallHit && step != kStepReplacedGone);
+    const bool rejoinStep = IsRugArm() ? step >= rug::kStepJoinFirst : wallStep;
     const bool mine = IsRejoined() ? rejoinStep : !rejoinStep;
     if (mine) g_held.push_back(Held{op, coop::net::NowMs()});
 }
@@ -298,6 +310,7 @@ void ClientTick(coop::net::Session&) {
         g_readySaid = true;
         PS::Mark(Named("bsd-ready").c_str());
         UE_LOGI("building-state: client slot %u settled its first replay", static_cast<unsigned>(coop::players::Registry::Get().LocalPeerId()));
+        if (IsRugArm() && !rug::ShowsCustomPictures()) return;
     }
     if (IsNailArm()) {
         nail::ClientTick();

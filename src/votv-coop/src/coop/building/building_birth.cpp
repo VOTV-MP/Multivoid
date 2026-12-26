@@ -227,6 +227,7 @@ bool EndKeysSendable(const Piece& p, uint32_t eid) {
 
 void SendBirth(N::Session& s, void* actor, uint32_t eid, coop::element::Building& row) {
     if (DevOff(BSD::Arm::BirthOff, "birth_off", N::kBuildingStateBirth, eid) ||
+        DevOff(BSD::Arm::RugBirthOff, "rug_birth_off", N::kBuildingStateBirth, eid) ||
         DevOff(BSD::Arm::NailBirthOff, "nail_birth_off", N::kBuildingStateBirth, eid))
         return;
     Piece p;
@@ -360,7 +361,8 @@ void OnPieceEnd(const coop::element::death_seam::Death& death) {
 
 bool SendReplayState(N::Session& session, int slot, void* actor, const coop::element::Building& row) {
     if (DevOff(BSD::Arm::ReplayStateOff, "replay_state_off", 0, 0) ||
-        DevOff(BSD::Arm::NailReplayStateOff, "nail_replay_state_off", 0, 0))
+        DevOff(BSD::Arm::NailReplayStateOff, "nail_replay_state_off", 0, 0) ||
+        (BS::IsRugName(Widen(row.GetTypeName())) && DevOff(BSD::Arm::RugReplayOff, "rug_replay_off", 0, 0)))
         return true;
     Piece p;
     std::vector<uint8_t> blob;

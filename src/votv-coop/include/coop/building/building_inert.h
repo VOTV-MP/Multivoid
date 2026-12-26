@@ -53,6 +53,7 @@ namespace dev {
 enum class Act : uint8_t { BuilderUse, BuilderAdd, PosterPut, NailUse, TryGetNail, FixerFixing, Count };
 uint32_t Cancelled(Act a);
 uint32_t HintRequested(Act a);
+uint32_t HintsAsked();  // by every row, the rug's among them
 }  // namespace dev
 
 }  // namespace coop::building_inert

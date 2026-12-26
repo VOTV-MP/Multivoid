@@ -1,18 +1,17 @@
-// coop/dev/building_state_drill.h -- [dev] the building state drill: the host's walls and posters are born, changed and
-// removed on every client, and a client cannot change one. Ini building_state_drill / env VOTVCOOP_BUILDING_STATE_DRILL on
-// all three peers (a host and two clients; one client in the poster arms), VOTVCOOP_CAN_DIR absolute, a fresh host world,
-// the second client rejoining (its second life sets VOTVCOOP_BUILDING_STATE_REJOIN=1). Events only; a FAIL ends the drill,
-// a bound says INVALID. Each host act is followed by a `mark` op on the wire kind, on the lane of the op before it.
-//   h1 an unfinished wall and a wall as addWall builds them: each copy has the host's key and transform and health.
-//   h2 the host damages the wall: the copy's health and crack are the mark's. h3 a poster: its transform is the mark's.
-//   h4 a client's own damage call on its copy returns with the health unchanged. h5 the host destroys the wall: it is gone.
-//   h7 the host builds a wall from an unfinished wall the clients hold: that copy is gone and the wall stands once. h8 the
-//   first client calls each building tool a client has by reflection (building_inert's six rows): each cancels and asks for
-//   the hint. h6 the second client rejoins: a wall built and damaged at its cut and every first-life piece stand once, as the host's.
+// coop/dev/building_state_drill.h -- [dev] the building state drill: the host's walls, posters and rugs are born, changed
+// and removed on every client, and a client cannot change one. Ini building_state_drill / env VOTVCOOP_BUILDING_STATE_DRILL
+// on every peer (a host and two clients; one client in the poster and rug arms), VOTVCOOP_CAN_DIR absolute, a fresh host
+// world, the rejoining client's second life with VOTVCOOP_BUILDING_STATE_REJOIN=1. Events only; a FAIL ends the drill, a
+// bound says INVALID. Each host act is followed by a `mark` op on the wire kind, on the lane of the op before it.
+//   h1 a wall and an unfinished wall as addWall builds them; h2 damaged; h3 a poster: each copy is as the mark says.
+//   h4 a client's own damage changes nothing; h5 destroyed: gone; h7 a wall from an unfinished one: once; h8 each build tool
+//   of a client cancels and asks for the hint; h6 the second client rejoins: every piece stands once, as the host's.
 // Values: off | green | birth_off (h1) | xform_off (h1) | record_off (h2) | crack_off (h2) | inert_off (h4) | destroy_off
 // (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6) | client_build_off (h8) | build_hint_off (h8),
 // each skipping one step so its leg FAILs; poster (h3 alone, one client, the level's poster class) and its red poster_case_off
-// (names compared letter for letter: no birth written, h3 FAILs). PASS after h6, or after h3 in the poster arm. Hit arms: below.
+// (names compared letter for letter: no birth written, h3 FAILs). rug (r1..r5: lay, paint, the client's own calls, take up,
+// rejoin) and its reds rug_birth_off (r1), rug_inert_off (r3), rug_replay_off (r5); rug_alone, a host with no guest.
+// PASS after h6, after h3 in the poster arm, after r5 in the rug arm. Hit and nail arms: below.
 
 #pragma once
 
@@ -39,6 +38,7 @@ namespace coop::dev::building_state_drill {
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
                            SwapDestroyOff, DupeOnRejoin, ClientBuildOff, BuildHintOff, Poster, PosterCaseOff,
+                           Rug, RugBirthOff, RugInertOff, RugReplayOff, RugAlone,
                            HitOff, WallHit, WallHitEnd, WallHitFar, WallHitAir,
                            Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
                            NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,

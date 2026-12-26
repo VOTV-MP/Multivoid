@@ -297,7 +297,7 @@ CFG_FLAG(event_begin_needs_peer, "event_begin_needs_peer", "dev", false, "VOTVCO
     "it once did, so an event that begins while the host is alone has no begin time at the next join. The host_keep_drill "
     "arm event_alone's red; it changes only that early return, so it is armed per run.")
 CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
-    "off|green|poster|poster_case_off|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
+    "off|green|poster|poster_case_off|rug|rug_birth_off|rug_inert_off|rug_replay_off|rug_alone|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
     "wall_hit|wall_hit_end|wall_hit_far|wall_hit_air|hit_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"
     "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_hit|nail_hit_wall|nail_hit_off|nail_hit_single|nail_hit_far|nail_hit_air",
@@ -314,6 +314,7 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "h5 FAILs. swap_destroy_off: the host sends no destroy for the replaced unfinished wall, h7 FAILs. replay_state_off: "
     "the join replay sends no state, h6 FAILs. dupe_on_rejoin: the rejoined client binds no piece of the replay, so a "
     "state spawns a second copy, h6 FAILs. After h7 the first client calls each build tool of a client by reflection (h8: the wallbuilder press and addWall, a poster put, a held nail press, tryGetNail, a cheat wallfixer loop) and every one must cancel and ask for the hint. client_build_off: those rows run, h8 FAILs listing them. build_hint_off: no hint is asked for, h8 FAILs on the requests. poster: ONE client and the host's poster alone, of the class the level's posters have (the engine reads it back as poster_c): it must reach the client; INVALID when the level holds no poster_C or the engine spells it poster_C (the arm cannot tell). poster_case_off: the family check compares names letter for letter, as it once did, so the host does not write the poster's birth and h3 FAILs. "
+    "rug (the host and ONE client, which rejoins; new_game_rules=customContent=1): the rugs the host lays from rolls, paints and takes up are the client's and the rejoined client's, and each of the client's own lay, take-up and picker calls is cancelled (r1..r5). rug_birth_off: the host sends no birth, r1 FAILs. rug_inert_off: the client's rug and roll calls run, r3 FAILs. rug_replay_off: the join sends no state for a rug, r5 FAILs. rug_alone: the host and no guest lays, takes up, saves, reloads and finds its rugs as they were. "
     "The hit arms run in place of the wall's steps, "
     "with ONE client: the host builds a long wall (scale X 6; X 10 in wall_hit_end) and the client walks to 80 cm in front of it, "
     "takes a crowbar and swings through the player's own attack until the host serves the hit; the host's health must fall and the "

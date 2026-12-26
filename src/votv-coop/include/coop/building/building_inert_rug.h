@@ -12,9 +12,15 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::building_inert_rug {
 
 // Registers the rows, once. Idempotent. Called where the subsystems are wired.
 void InstallWatches();
+
+// How many cancels each row answered, for the building state drill.
+enum class RugRow : uint8_t { TakeUp, Picker, RollAct, PlaceHand, PlaceGround, Count };
+uint32_t Cancelled(RugRow row);
 
 }  // namespace coop::building_inert_rug

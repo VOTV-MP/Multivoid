@@ -64,6 +64,7 @@ float    g_lastHintAt = 0.f;
 bool     g_haveHint = false;
 uint32_t g_cancelled[kActCount];
 uint32_t g_requested[kActCount];
+uint32_t g_hintsAsked = 0;  // every row's requests, counted or not
 
 // The display gate: one hint per kHintGapS of the world's own clock, read where the cancel runs.
 void SayHint(const char* row) {
@@ -84,6 +85,7 @@ void SayHint(const char* row) {
 void RequestHint(const char* row, uint32_t* counter) {
     if (BSD::CurrentArm() == BSD::Arm::BuildHintOff) return;
     if (counter) ++*counter;
+    ++g_hintsAsked;
     SayHint(row);
 }
 
@@ -231,6 +233,7 @@ void InstallWatches() { BW::Register(g_set); }
 namespace dev {
 uint32_t Cancelled(Act a) { return g_cancelled[static_cast<size_t>(a)]; }
 uint32_t HintRequested(Act a) { return g_requested[static_cast<size_t>(a)]; }
+uint32_t HintsAsked() { return g_hintsAsked; }
 }  // namespace dev
 
 uint8_t TakeOrPickerAction(const SG::Call& c) {

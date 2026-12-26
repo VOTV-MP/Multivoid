@@ -9,6 +9,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace coop::net { class Session; }
 
@@ -127,6 +128,12 @@ void H8Tick();
 void ClientTick(coop::net::Session& session);
 // A mark came off the wire (building_state::SetMarkReceiver), judged here, at the mark.
 void ClientOnMark(const coop::building_state::Decoded& op);
+// The copy of the mark's piece stands as the mark says (`leg` names a verdict); the copy of a gone piece is not there.
+bool JudgeStands(const coop::building_state::Decoded& op, const char* leg);
+bool JudgeGone(const coop::building_state::Decoded& op, const char* leg);
+
+// The rug arm (rug and its reds, one client; the wall steps do not run), and rug_alone, a host with no guest.
+bool IsRugArm();
 
 // ---- building_state_drill_hit_host.cpp and _hit_client.cpp: the hit arms run in place of the wall's steps ----
 
@@ -184,5 +191,55 @@ bool SlotReady(coop::net::Session& s, int slot);
 void ClientOnMark(const coop::building_state::Decoded& op);
 void ClientTick();
 }  // namespace nail
+
+// ---- building_state_drill_rug_host.cpp, _rug_client.cpp and _rug_alone.cpp: the rug steps run in place of the wall's ----
+
+namespace rug {
+// What each rug mark (op 4) judges. The first client judges up to kStepTaken, the rejoined one the three kStepJoin.
+constexpr uint8_t kStepLaid = 20;       // r1: a rug the host laid stands as the host's, and its roll is gone
+constexpr uint8_t kStepLaidLast = 21;   // r1: the same for the last of the three; the client answers
+constexpr uint8_t kStepPicked = 22;     // r2: the picture the host picked is the copy's
+constexpr uint8_t kStepRefuse = 23;     // r3: the client makes each of its own lay, take-up and picker calls
+constexpr uint8_t kStepTaken = 24;      // r4: the rug the host took up is gone and its roll stands
+constexpr uint8_t kStepLife1Done = 25;  // the first life is over: the host lets the rejoin go
+constexpr uint8_t kStepJoinFirst = 26;  // r5: the first rug stands once in the rejoined world
+constexpr uint8_t kStepJoinGone = 27;   // r5: the rug taken up after the join's cut is gone and its roll stands
+constexpr uint8_t kStepJoinNew = 28;    // r5: the rug laid after the cut stands once, and the counts are the host's
+
+void HostTick(coop::net::Session& session);
+// The slot's world was captured just now: the rejoin's capture is the one the host takes up and lays after.
+void HostNoteCaptured(int slot);
+// rug_alone, on a thread of its own: lay, take up, lay again, save, reload, and the rugs are as they were.
+void RunAlone();
+void ClientJudge(const coop::building_state::Decoded& op);
+// Whether a rug mark waits for a mirror that no op before it on the lane brings (a roll, a rug's copy).
+bool ClientWaits(const coop::building_state::Decoded& op);
+
+// Shared reads of the current world, game thread: the standing rugs (false when the world cannot be walked), how many rugs
+// and how many rug rolls (-1 then), and the live prop of an element id (null while none is bound).
+bool Rugs(std::vector<void*>& out);
+int CountRugs();
+int CountRolls();
+void* PropOf(uint32_t eid);
+bool CallAction(void* piece, uint8_t action);  // the piece's actionOptionIndex, as the player's E menu calls it
+// A rug's class, type and picture file name (in hex) as one line, and what differs from the host's (empty when none).
+std::string FactsOf(void* rug);
+std::string FactsDiff(void* rug, const std::string& facts);
+std::string HexOf(const std::wstring& name);
+// The peer signal the host writes beside a mark: what the mark's op does not carry.
+std::string SignalName(uint8_t step, uint32_t eid);
+// Whether the world's rule lets custom pictures show; INVALID said when it does not.
+bool ShowsCustomPictures();
+
+// The host's own staging and acts, game thread.
+// A file name no list holds, in Cyrillic: the record must carry it whole.
+constexpr const wchar_t* kPickedName = L"\u043a\u043e\u0432\u0451\u0440-\u043a\u043e\u0442.png";
+// A rug roll lying on the floor. A plain one gets the name `rug_<type>`, the one its type is read from; a custom one keeps
+// its own name, and takes `picture` as its file name when one is given.
+void* SpawnRoll(bool custom, int lane, int type, const wchar_t* picture);
+// The rug its lay of `roll` made, the roll its take-up of `rug` made; null, and `why` said, when it did not do its whole work.
+void* LayOwn(void* roll, bool custom, std::string& why);
+void* TakeOwn(void* rug, std::string& why);
+}  // namespace rug
 
 }  // namespace coop::dev::building_state_drill::detail

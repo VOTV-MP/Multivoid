@@ -14,4 +14,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/building_state_drill_nail_client.cpp
     src/coop/dev/building_state_drill_nail_host.cpp
     src/coop/dev/building_state_drill_nail_hit_host.cpp
+    src/coop/dev/building_state_drill_rug_host.cpp
+    src/coop/dev/building_state_drill_rug_client.cpp
+    src/coop/dev/building_state_drill_rug_alone.cpp
 )
