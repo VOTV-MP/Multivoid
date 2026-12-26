@@ -50,7 +50,8 @@ cl::Style StyleFor(const Data& d) {
     s.wrapPx = g_boxes.width - kWrapReservePx;
     s.maxRows = kRowsPerLine;
     s.rowAlign = NS::kLeft;
-    s.body = d.action ? NS::Srgb(255, 214, 80, 245.f / 255.f) : NS::Srgb(236, 236, 236, 245.f / 255.f);
+    const int body = static_cast<int>(d.bodyRgb ? d.bodyRgb : 0xECECECu);
+    s.body = NS::Srgb((body >> 16) & 255, (body >> 8) & 255, body & 255, 245.f / 255.f);
     s.nick = d.nickLen ? NS::Srgb(static_cast<int>((d.nickArgb >> 16) & 255), static_cast<int>((d.nickArgb >> 8) & 255),
                                   static_cast<int>(d.nickArgb & 255))
                        : s.body;
@@ -133,7 +134,7 @@ void CollectLines(bool barOpen) {
         d.nickBegin = v.nickBegin;
         d.nickLen = v.nickLen;
         d.nickArgb = v.nickArgb;
-        d.action = v.action;
+        d.bodyRgb = v.bodyRgb;
         d.live = v.live;
         d.tag.assign(untagged ? std::string_view{} : v.tag);
     });

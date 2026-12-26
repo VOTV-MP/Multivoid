@@ -21,7 +21,8 @@ struct Data {
     std::string text;
     uint8_t     nickBegin = 0, nickLen = 0;
     uint32_t    nickArgb = 0;
-    bool        action = false, live = false;
+    uint32_t    bodyRgb = 0;    // 0 = the ordinary colour
+    bool        live = false;
     std::string tag;            // its channel's name, empty for the main one and in the channel's own tab
 };
 

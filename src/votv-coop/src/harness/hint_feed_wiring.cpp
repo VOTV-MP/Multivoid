@@ -44,13 +44,16 @@ coop::chat_feed::Keep KeepOf(const hf::Style& style, hf::Kind kind) {
     }
 }
 
+bool g_ignoreColours = false;   // the drill's red, read once at Install
+
 void Chat(const std::string& utf8, hf::Kind kind, const hf::Style& style) {
+    const uint32_t rgb = g_ignoreColours ? 0 : hf::ChatColourOf(kind);
     if (style.peerAction) {
-        coop::chat_feed::PushAction(utf8, style.nickBegin, style.nickLen, style.nickArgb);
+        coop::chat_feed::PushAction(utf8, style.nickBegin, style.nickLen, style.nickArgb, rgb);
         return;
     }
-    if (style.delayMs > 0) coop::chat_feed::PushDelayed(utf8, style.delayMs, KeepOf(style, kind));
-    else coop::chat_feed::Push(utf8, KeepOf(style, kind));
+    if (style.delayMs > 0) coop::chat_feed::PushDelayed(utf8, style.delayMs, KeepOf(style, kind), rgb);
+    else coop::chat_feed::Push(utf8, KeepOf(style, kind), rgb);
 }
 
 bool CanRaise() { return Context() != nullptr; }
@@ -167,6 +170,7 @@ void Install() {
     g_ignoreChoice = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_choice);
     g_ignorePopups = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_popups);
     g_noCoalesce = coop::config::ResolveFlag(CR::rows::hint_feed_no_coalesce);
+    g_ignoreColours = coop::config::ResolveFlag(CR::rows::hint_feed_ignore_colours);
     ue_wrap::hint_rows::SetLayOutOff(coop::config::ResolveFlag(CR::rows::hint_row_layout_off));
     // Before the first read, so a set in between is delivered; a repeat is a no-op.
     for (const CR::EnumRow* const player : kKinds) {

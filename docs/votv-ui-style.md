@@ -346,6 +346,21 @@ Two native pieces the game already has, recorded so a coop surface reuses them a
   calls `addHint`; it does not build a row.
 - **HINTFEED.** This feed is the candidate base for the HINTFEED board row (player event popups).
 
+## The chat's lines
+
+What players write is `#ECECEC`; the nick keeps its own colour. A line of the mod's has the colour of what it is about
+(`kKindColours`, `coop/notice/hint_queue.h`). The shades are ours, soft and light over the game's dark ground; no pure red
+and no pure yellow.
+
+| Colour | Hex | What it is about |
+|---|---|---|
+| Orange | `#EDA263` | something the player did was refused |
+| Green | `#93D18C` | something the player did is confirmed |
+| Light blue | `#8FBFE8` | what the player has to know: a notice, a changed rule |
+| Yellow | `#E6D27A` | who connects, joins and leaves |
+| Purple | `#C09AE6` | a cheat somebody used |
+| Grey | `#A8ADB5` | what else others do: a skin, an email, a signal, the host sleeping or saving |
+
 ## World HUD (nameplates)
 
 The floating plate over another player is drawn by the viewer's own style (a preset, or the Custom rows). Every colour

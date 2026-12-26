@@ -55,8 +55,9 @@ enum class Keep : uint8_t {
 void Push(const std::wstring& line, Keep keep);
 
 // The same line already in UTF-8: a composed, translated sentence arrives this way, its arguments
-// converted by the composer. Identical behaviour to the wide overload, which forwards here.
-void Push(const std::string& utf8Line, Keep keep);
+// converted by the composer. Identical behaviour to the wide overload, which forwards here. `bodyRgb` (0xRRGGBB) is the
+// colour the line is drawn in, 0 the chat's ordinary one; it is the same argument in every local push below.
+void Push(const std::string& utf8Line, Keep keep, uint32_t bodyRgb = 0);
 
 // Append a wire-authored chat line the host committed at `lineSeq`, the total order every peer
 // sorts by; 0 is a line with no number (a nearby one), which sorts behind the newest numbered
@@ -69,11 +70,12 @@ void Push(const std::string& utf8Line, Keep keep);
 void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nickArgb,
                   uint32_t lineSeq, bool seeded, uint16_t channel, const std::string& tag);
 
-// Append a peer-action line, the chat shape with the action flag set, so the HUD draws the
-// predicate in the action colour. The nick is the span [nickBegin, nickBegin + nickByteLen) of the
+// Append a peer-action line: the chat shape, the nick in its own colour and the rest in
+// `bodyRgb`. The nick is the span [nickBegin, nickBegin + nickByteLen) of the
 // line, wherever its sentence puts it; a span the 255-byte cut does not keep whole is dropped and the
 // line is drawn in one colour. Always History. Game thread.
-void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByteLen, uint32_t nickArgb);
+void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByteLen, uint32_t nickArgb,
+                uint32_t bodyRgb = 0);
 
 // Append an event line after `delayMs`, promoted to the live feed by Tick once due; for the
 // join announces, since a client reports world-ready before its join cover clears and an
@@ -81,7 +83,7 @@ void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByte
 // long it lives. Game thread.
 
 // The UTF-8 form of the delayed push; the wide overload forwards here.
-void PushDelayed(const std::string& utf8Line, uint64_t delayMs, Keep keep);
+void PushDelayed(const std::string& utf8Line, uint64_t delayMs, Keep keep, uint32_t bodyRgb = 0);
 
 // Promote the delayed lines that are due and retire the expired ones; a cheap no-op when empty. From the
 // periodic game-thread tick. Also advances the suspension accumulator (see SetChatOpen).
@@ -116,8 +118,8 @@ void ForEachRow(const std::function<void(const RowView&)>& fn);
 // birth time is not identity, since lines promoted in one tick share it. `nickArgb` is the nick's colour (0xAARRGGBB),
 // frozen at birth and resolved once by the receiver when the line is composed (coop/comms/chat_nick_color.h);
 // `nickBegin` and `nickLen` mark the nick's bytes -- at the start of a chat row, anywhere in a peer-action line, whose
-// translated sentence may put the actor mid-line -- and nickLen 0 is an event line in one colour. `action` is a
-// peer-action line, whose predicate is drawn in the action colour; `live` says which tier the line is in. `channel` and
+// translated sentence may put the actor mid-line -- and nickLen 0 is an event line in one colour. `bodyRgb` is the
+// colour of everything but the nick (0xRRGGBB), 0 the chat's ordinary one; `live` says which tier the line is in. `channel` and
 // `tag` are a chat line's channel and that channel's name, empty for the main one; the tag borrows the store's string too.
 // `passing` is a line to this player alone (Keep::Transient), which is never in the retained tier.
 struct LineView {
@@ -126,7 +128,7 @@ struct LineView {
     uint8_t          nickBegin;
     uint8_t          nickLen;
     uint32_t         nickArgb;
-    bool             action;
+    uint32_t         bodyRgb;
     bool             live;
     uint16_t         channel;
     std::string_view tag;

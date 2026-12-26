@@ -38,7 +38,7 @@ struct Entry {
     uint32_t    nickArgb = 0;
     uint8_t     nickBegin = 0;
     uint8_t     nickLen = 0;
-    uint8_t     action = 0;
+    uint32_t    bodyRgb = 0;           // 0 = the ordinary colour
     Keep        keep = Keep::Transient;
     uint16_t    channel = 0;           // a chat line's channel, and its name below
     std::string tag;
@@ -51,6 +51,7 @@ struct Pending {
     std::string text;
     uint64_t    dueMs = 0;
     Keep        keep = Keep::Transient;
+    uint32_t    bodyRgb = 0;
 };
 std::deque<Pending> g_pending;
 
@@ -365,7 +366,7 @@ namespace {
 
 // The body of a local push. Every public variant that carries interface text passes the l10n sink
 // log first, with its own caller; PushWireChat (the players' chat) never does.
-void PushLine(const std::string& utf8Line, Keep keep) {
+void PushLine(const std::string& utf8Line, Keep keep, uint32_t bodyRgb) {
     const uint64_t now = NowMs();
     AdvanceSuspension(now);
     // A composed line may hold a translator's text: control bytes are dropped (tab kept), as the wide
@@ -380,6 +381,7 @@ void PushLine(const std::string& utf8Line, Keep keep) {
     e.bornMs = now;
     e.bornSuspendedMs = g_suspendedMs;
     e.keep = keep;
+    e.bodyRgb = bodyRgb;
     g_store.Birth(std::move(e), "event");
 }
 
@@ -388,12 +390,12 @@ void PushLine(const std::string& utf8Line, Keep keep) {
 void Push(const std::wstring& line, Keep keep) {
     const std::string utf8 = ToUtf8(line);
     l10n::sink_log::ObserveFeed(utf8.c_str(), _ReturnAddress());
-    PushLine(utf8, keep);
+    PushLine(utf8, keep, 0);
 }
 
-void Push(const std::string& utf8Line, Keep keep) {
+void Push(const std::string& utf8Line, Keep keep, uint32_t bodyRgb) {
     l10n::sink_log::ObserveFeed(utf8Line.c_str(), _ReturnAddress());
-    PushLine(utf8Line, keep);
+    PushLine(utf8Line, keep, bodyRgb);
 }
 
 void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nickArgb,
@@ -426,7 +428,7 @@ void PushWireChat(const std::string& utf8Line, uint8_t nickByteLen, uint32_t nic
     }
 }
 
-void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByteLen, uint32_t nickArgb) {
+void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByteLen, uint32_t nickArgb, uint32_t bodyRgb) {
     l10n::sink_log::ObserveFeed(utf8Line.c_str(), _ReturnAddress());
     const uint64_t now = NowMs();
     AdvanceSuspension(now);
@@ -442,17 +444,18 @@ void PushAction(const std::string& utf8Line, uint8_t nickBegin, uint8_t nickByte
         e.nickLen   = nickByteLen;
     }
     e.nickArgb = nickArgb;
-    e.action   = 1;
+    e.bodyRgb  = bodyRgb;
     e.keep     = Keep::History;
     g_store.Birth(std::move(e), "action");
 }
 
-void PushDelayed(const std::string& utf8Line, uint64_t delayMs, Keep keep) {
+void PushDelayed(const std::string& utf8Line, uint64_t delayMs, Keep keep, uint32_t bodyRgb) {
     l10n::sink_log::ObserveFeed(utf8Line.c_str(), _ReturnAddress());
     Pending p;
     p.text  = utf8Line;
     p.dueMs = NowMs() + delayMs;
     p.keep  = keep;
+    p.bodyRgb = bodyRgb;
     g_pending.push_back(std::move(p));
 }
 
@@ -470,6 +473,7 @@ void Tick() {
             e.bornMs = now;
             e.bornSuspendedMs = g_suspendedMs;
             e.keep = it->keep;
+            e.bodyRgb = it->bodyRgb;
             g_store.Birth(std::move(e), "delayed");
             it = g_pending.erase(it);
         } else {
@@ -550,7 +554,7 @@ void ForEachLine(const std::function<void(const LineView&)>& fn) {
     UE_ASSERT_GAME_THREAD("g_store (chat_feed::ForEachLine)");
     auto walk = [&fn](const std::deque<Entry>& tier, bool live) {
         for (const Entry& e : tier)
-            fn(LineView{e.key, e.text, e.nickBegin, e.nickLen, e.nickArgb, e.action != 0, live, e.channel, e.tag,
+            fn(LineView{e.key, e.text, e.nickBegin, e.nickLen, e.nickArgb, e.bodyRgb, live, e.channel, e.tag,
                         e.keep == Keep::Transient});
     };
     walk(g_store.retained(), false);

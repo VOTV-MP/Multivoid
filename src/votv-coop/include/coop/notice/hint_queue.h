@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include <array>
+#include <cstddef>
 #include <cstdint>
 #include <deque>
 #include <optional>
@@ -34,6 +36,37 @@ enum class Kind : uint8_t {
     kCount
 };
 
+// The colour of a line of each kind in the chat, 0xRRGGBB, so what a line is about is read before its words: orange refuses,
+// green confirms, light blue is what this player has to know, yellow is who comes and goes, purple is a cheat, and grey is the
+// rest of what others do. Soft shades, lighter than the game's dark ground; a player's own words have no colour here.
+inline constexpr uint32_t kChatOrange = 0xEDA263, kChatGreen = 0x93D18C, kChatBlue = 0x8FBFE8, kChatYellow = 0xE6D27A,
+                          kChatPurple = 0xC09AE6, kChatGrey = 0xA8ADB5;
+
+struct KindColour {
+    Kind     kind;
+    uint32_t rgb;
+};
+inline constexpr std::array kKindColours{
+    KindColour{Kind::Join, kChatYellow},        KindColour{Kind::Leave, kChatYellow},
+    KindColour{Kind::Connecting, kChatYellow},  KindColour{Kind::Skin, kChatGrey},
+    KindColour{Kind::SharedWork, kChatGrey},    KindColour{Kind::HostRest, kChatGrey},
+    KindColour{Kind::RuleChange, kChatBlue},    KindColour{Kind::PlayerCheat, kChatPurple},
+    KindColour{Kind::Refusal, kChatOrange},     KindColour{Kind::HostNotice, kChatBlue},
+    KindColour{Kind::Confirm, kChatGreen},      KindColour{Kind::Notice, kChatBlue},
+};
+
+constexpr bool EveryKindHasAColour() {
+    if (kKindColours.size() != static_cast<size_t>(Kind::kCount)) return false;
+    for (size_t i = 0; i < kKindColours.size(); ++i)
+        if (static_cast<size_t>(kKindColours[i].kind) != i || kKindColours[i].rgb == 0) return false;
+    return true;
+}
+static_assert(EveryKindHasAColour(), "one colour per Kind, in its order");
+
+constexpr uint32_t ChatColourOf(Kind kind) {
+    return kind < Kind::kCount ? kKindColours[static_cast<size_t>(kind)].rgb : 0;
+}
+
 // The chat feed's tier for a line that goes there: a Transient line is this peer's own notice and never enters the history.
 enum class Keep : uint8_t { Transient, History };
 
@@ -44,7 +77,7 @@ struct Style {
     uint64_t delayMs = 0;       // the line is told this much later (the own-join line waits behind the join's cover)
     std::optional<Keep> keep;   // the chat feed's tier when the line goes there; by kind when unset
     bool     chatIfHidden = false;  // a line this peer has to read: it goes to the chat where its setting hides the kind
-    // A peer-action line in the chat feed: the nick's span and colour, drawn in the action colour. Unused for a hint row.
+    // A peer-action line in the chat feed: the nick's span and its own colour inside the line's. Unused for a hint row.
     bool     peerAction = false;
     uint8_t  nickBegin = 0;
     uint8_t  nickLen = 0;

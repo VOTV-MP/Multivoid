@@ -222,7 +222,7 @@ struct LookKeys {
     uint64_t emoji = 0, action = 0;
 };
 
-// A line with an emoji among words, a player's line of an emoji alone, one with a coloured nick in the action colour.
+// A line with an emoji among words, a player's line of an emoji alone, one with a coloured nick in a coloured line.
 bool PushLookLines(LookKeys& keys) {
     keys = LookKeys{};
     return Q([&] {
@@ -233,7 +233,7 @@ bool PushLookLines(LookKeys& keys) {
         const std::string action = nick + " opened the drill's door";
         CF::Push(emoji, CF::Keep::History);
         CF::PushAction(alone, 0, static_cast<uint8_t>(nick.size()), 0xFF66CCFFu);
-        CF::PushAction(action, 0, static_cast<uint8_t>(nick.size()), 0xFF66CCFFu);
+        CF::PushAction(action, 0, static_cast<uint8_t>(nick.size()), 0xFF66CCFFu, 0xE6D27Au);
         CF::ForEachLine([&](const CF::LineView& v) {
             if (v.text == emoji) keys.emoji = v.key;
             if (v.text == action) keys.action = v.key;
