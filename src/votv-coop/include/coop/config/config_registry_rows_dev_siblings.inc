@@ -270,6 +270,8 @@
 #include "coop/config/config_registry_rows_dev_skin_load.inc"
 // A player's own skin files: the drill and its reds, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_own_skin.inc"
+// The skin file a server gives out: the drill and its reds, their own file, one concept.
+#include "coop/config/config_registry_rows_dev_server_skin.inc"
 // The dead player's body drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_dead_body.inc"
 // The vacuum drill and its red arms: their own file, one concept.

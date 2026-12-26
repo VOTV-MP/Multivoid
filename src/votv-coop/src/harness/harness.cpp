@@ -29,6 +29,7 @@
 #include "coop/dev/show_drill.h"   // [dev] OnBoot: the same
 #include "coop/dev/backup_skin_drill.h"  // [dev] stages its pick before the skin is read
 #include "coop/dev/own_skin_drill.h"     // [dev] and so does the own skin drill
+#include "coop/dev/server_skin_drill.h"  // [dev] and the server skin drill
 #include "coop/dev/input_focus_probe.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/join_cover_drill.h"
@@ -248,6 +249,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The persisted body skin; local_body owns it and the Join reads it from there.
     coop::dev::backup_skin_drill::StageAtBoot();  // [dev] writes the drill's pick before it is read
     coop::dev::own_skin_drill::StageAtBoot();     // [dev] puts the drill's files and pick there before they are read
+    coop::dev::server_skin_drill::StageAtBoot();  // [dev] the same for the server skin drill's
     const std::string skin = cfg::ReadPlayerSkin();
     coop::local_body::SetInitialSkin(skin, cfg::ReadBackupSkin(skin));
     // The boot file-versus-schema sweep, after the mints above so the post-mint file is what is

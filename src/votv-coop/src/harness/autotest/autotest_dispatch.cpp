@@ -29,6 +29,7 @@
 #include "coop/dev/show_drill.h"
 #include "coop/dev/backup_skin_drill.h"
 #include "coop/dev/own_skin_drill.h"
+#include "coop/dev/server_skin_drill.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/dish_server_drill.h"
 #include "coop/dev/lobby_facts_drill.h"
@@ -383,6 +384,9 @@ void SpawnEnvGatedTests(coop::net::Role role) {
                 &coop::dev::backup_skin_drill::Thread, role);
     // A player's own skin file: worn, seen by nobody else, and its list.
     SpawnIfEnum(coop::config_registry::rows::own_skin_drill, "own skin drill", &coop::dev::own_skin_drill::Thread, role);
+    // The skin file the host wears, given to its guests.
+    SpawnIfEnum(coop::config_registry::rows::server_skin_drill, "server skin drill",
+                &coop::dev::server_skin_drill::Thread, role);
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);
     // The robot cleaner: the host runs it, a client's press is asked of the host, its copies follow the drive.
