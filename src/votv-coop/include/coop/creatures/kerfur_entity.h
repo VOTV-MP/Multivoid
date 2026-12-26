@@ -130,7 +130,7 @@ coop::element::ElementId BindFormActor(coop::element::ElementId oldEid, void* ne
 // what keeps a conversion safe: the form bind moves the record to the successor's eid, so a late
 // call naming the old one finds nothing to drop. The callers are the conversion converge, on the
 // branches where no successor appeared, the kerfur prop destroy seam outside a conversion verb,
-// the NPC destroy PRE for a visible destroy, and the pose walk's retire for an invisible one.
+// the NPC destroy PRE for a visible destroy, and the NPC's end of play for an invisible one.
 void ReleaseKerfurForEid(coop::element::ElementId currentEid);
 
 // Clear all per-session state (the host table and the client maps). The net disconnect. Game

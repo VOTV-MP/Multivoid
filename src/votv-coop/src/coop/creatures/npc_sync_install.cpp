@@ -1,11 +1,11 @@
 // coop/creatures/npc_sync_install.cpp -- the staged reflection resolve and the registration of the
-// NPC seam: the destroy observer and the spawn catch, plus the readiness and refs surface. Owns the
-// install-side state: the installed latch, the disabled flag and the resolve caches. The destroy
-// callback is defined in npc_sync.cpp. Game thread only: Install runs from the pump tick at
-// world-up.
+// NPC seam: the end-of-play subscription, the destroy observer and the spawn catch, plus the readiness
+// and refs surface. Owns the install-side state: the installed latch, the disabled flag and the resolve
+// caches. The destroy and end-of-play callbacks are defined in npc_sync.cpp. Game thread only: Install
+// runs from the pump tick at world-up.
 
 #include "coop/creatures/npc_sync.h"
-#include "npc_sync_internal.h"  // the destroy callback's declaration
+#include "npc_sync_internal.h"  // the callbacks' declarations
 
 #include "coop/creatures/npc_mirror.h"      // ClientRefs / SetClientRefs (receiver-side cache push)
 #include "coop/creatures/npc_world_enum.h"  // InstallExSpawnCatch (the spawn catch)
@@ -55,6 +55,12 @@ bool IsInstalled() {
 
 void Install(coop::net::Session* session) {
     SetSession(session);  // cache (caller guarantees outlives us)
+    // Subscribed at the first call, before every other lane's Npc handler: the seam hands an end to its
+    // handlers in the order they subscribed, and the relay's host handler sends its zero after the
+    // creature's EntityDestroy (coop/world/creature_event_relay_host.cpp, HostOnNpcEnd).
+    static bool s_endsHeard = false;
+    if (!s_endsHeard)
+        s_endsHeard = coop::element::death_seam::Subscribe(coop::element::ElementType::Npc, &OnNpcEnd);
     if (g_installed.load(std::memory_order_acquire)) return;
     // The throttle guard: retries are bounded to about one per half second during the unresolved window.
     static int s_installRetryCountdown = 0;

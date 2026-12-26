@@ -207,7 +207,7 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIf("VOTVCOOP_RUN_ALARMFORCE_TEST", "alarm lane e2e driver", &AlarmForceTestThread, role);
 
     // The wisp mirror-lane test: the host forces the swarm, then midday, so the self-despawns
-    // invisible to ProcessEvent exercise the dead-retire broadcast.
+    // invisible to ProcessEvent exercise the broadcast from the creature's end of play.
     SpawnIf("VOTVCOOP_RUN_WISPLANE_TEST", "wisp mirror-lane e2e", &WispLaneTestThread, role);
 
     // The killerwisp acquisition probe: read-only FSM sampling with the host teleported away, to

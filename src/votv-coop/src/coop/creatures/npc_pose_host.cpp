@@ -153,18 +153,11 @@ void TickPoseStream() {
         coop::element::Npc* el = elems[(start + k) % total];
         if (!el) continue;
         void* actor = el->GetActor();
-        if (!actor) continue;  // never-bound (POST pending) -- not a death
-        if (!R::IsLiveByIndex(actor, el->GetInternalIdx())) {
-            // A BOUND actor that is no longer live died through a path the
-            // K2_DestroyActor PRE cannot see (the wisp's EX_VirtualFunction self-destroy at
-            // dawn/proximity). Without this the Element leaks and the client mirror ghosts
-            // forever. Eid-keyed retire + EntityDestroy broadcast; deferred teardown. A kerfur
-            // converted by its verb never reaches here: the converge at the verb's return released
-            // its element in the same tick.
-            coop::npc_sync::SyncDestroyedNpcByEid(el->GetId(), actor);
-            continue;
-        }
-        if (!connected) continue;  // no peers: lifecycle-only pass, no batch to build
+        if (!actor) continue;  // never bound (POST pending): nothing to read
+        // Nothing is read off a bound actor that is no longer live; its element is retired by its end of
+        // play (npc_sync's handler), not here.
+        if (!R::IsLiveByIndex(actor, el->GetInternalIdx())) continue;
+        if (!connected) continue;  // no peers: no batch to build
         if (static_cast<int>(batch.size()) >= coop::net::kMaxNpcBatchEntries) { ++truncated; continue; }
         coop::net::EntityPoseSnapshot snap{};
         snap.elementId = static_cast<uint32_t>(el->GetId());

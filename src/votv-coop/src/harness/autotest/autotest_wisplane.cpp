@@ -8,10 +8,10 @@
 //             as they descend; the fade-in fires on the landing edge (DriveWispLanding).
 //   2. T+130s SetTimeFraction(0.5) -- midday sun. A LANDED wisp's next tick fails the
 //             night-band check -> 3 s fade -> EX_VirtualFunction self-destroy, which the K2
-//             PRE cannot see, so the pose-walk dead-retire broadcasts it (host log
-//             "npc-sync[pose dead-retire]: Npc eid=N"; client OnDestroy lines).
+//             PRE cannot see, so the retire at its end of play broadcasts it (host log
+//             "npc-sync[retire by eid]: Npc eid=N"; client OnDestroy lines).
 //   3. T+165s DONE marker. The assert is the LOG DIFF: enrolled == materialized > 0,
-//             dead-retire == client destroy, zero errors.
+//             retire by eid == client destroy, zero errors.
 // Gated by env VOTVCOOP_RUN_WISPLANE_TEST=1 (the autonomous harness only; not an ini flag).
 
 #include "harness/autotest.h"
@@ -44,12 +44,12 @@ void RunAutonomousWispLaneTest() {
     ::Sleep(75000);  // 32 spawns x <=1 s + enroll drains + landing margin
 
     UE_LOGI("wisplane_test: spawn window over -- forcing MIDDAY sun (despawn leg: landed wisps "
-            "fail the night-band check -> fade-out -> PE-invisible self-destroy -> pose-walk "
-            "dead-retire must broadcast EntityDestroy)");
+            "fail the night-band check -> fade-out -> PE-invisible self-destroy -> the retire at "
+            "its end of play must broadcast EntityDestroy)");
     coop::dev::set_clock::SetTimeFraction(0.5f);
     ::Sleep(35000);  // fade (~3 s) + destroy + retire + client teardown margin
 
-    // NOTE: keep this marker free of the grep tokens the assert counts (enrolled / dead-retire /
+    // NOTE: keep this marker free of the grep tokens the assert counts (enrolled / retire by eid /
     // error) -- a self-matching marker inflated the first run's counts by one.
     UE_LOGI("wisplane_test: DONE -- assert via log diff (see autotest_wisplane.cpp header)");
 }

@@ -61,18 +61,19 @@ void MapActorToNpcId(void* actor, coop::element::ElementId eid);
 // only, never dereferenced, so a purged pointer is fine; a no-op when untracked.
 void SyncDestroyedNpcActor(void* actor);
 
-// The eid-keyed variant for the pose-walk dead-actor retire (a self-destroy the PRE never
-// sees). Keying by eid rather than through the actor map means a same-address slot rebind can
-// never retire a different NPC: the map entry is erased only if it still maps to this eid. The
-// same teardown and broadcast as the PRE; the actor is a map key only. Double-call safe. Game
-// thread.
+// The eid-keyed variant, for a creature whose element the caller names: its actor's end of play (a
+// self-destroy the PRE never sees), or a conversion that made no successor. Keying by eid rather than
+// through the actor map means a same-address slot rebind can never retire a different NPC: the map
+// entry is erased only if it still maps to this eid. The same teardown and broadcast as the PRE; the
+// actor is a map key only. A second call sends EntityDestroy again, so a caller that may be late asks
+// the element first. Game thread.
 void SyncDestroyedNpcByEid(coop::element::ElementId eid, void* actorKey);
 
-// Registers a function told the eid of every NPC element the host retires: the destroy PRE, the pose walk's dead-actor
-// retire and the turn-off converge's silent release (not the prop-form paths that release a kerfur's id). Called right
-// after the element is drained, before any session check, so a host with no client is told too. Capacity 2; the same
-// function twice is ignored (true); a full list returns false and says so once. A listener runs on the game thread and
-// only posts; registration may come from any thread.
+// Registers a function told the eid of every NPC element the host retires: the destroy PRE, the retire by eid (an
+// actor's end of play, a failed converge) and the turn-off converge's silent release (not the prop-form paths that
+// release a kerfur's id). Called right after the element is drained, before any session check, so a host with no client
+// is told too. Capacity 2; the same function twice is ignored (true); a full list returns false and says so once. A
+// listener runs on the game thread and only posts; registration may come from any thread.
 bool OnHostNpcRetired(void (*fn)(uint32_t eid));
 
 // Told after each NPC EntitySpawn send attempt, by the two senders (npc_world_enum's enrol, and npc_pose_host's join

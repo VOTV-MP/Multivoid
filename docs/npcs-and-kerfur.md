@@ -66,7 +66,7 @@ streams a pose batch every tick, rotated fair-share when more characters are tra
 holds, and the mirror interpolates it in the same window a remote player uses
 (`coop/creatures/npc_pose_drive`); a landing edge that depends on movement-component state is
 replayed from the stream. A destroy on the host is broadcast; a character that destroys itself
-inside its Blueprint is found dead by the host's pose walk and retired the same way.
+inside its Blueprint is told by the engine's end of play (`coop/element/death_seam`) and retired the same way `[?]`.
 
 ### Creatures each peer owns
 

@@ -254,7 +254,7 @@ The wisp swarm's spawns are `EX_CallMath` from the swarm trigger's graph and are
 native seam as every creature's; the ambient sky wisps are host-authored, their spawner
 cancelled on clients and their colour variants allowlisted. A wisp mirror's landing edge is replayed from the stream;
 the swarm, white and fire wisps' mirrors keep their actor tick, whose work is per-viewer cosmetic; its self-destroy is
-retired by the pose walk. `[V]` for the swarm wisp and for the coloured ones.
+retired at its end of play `[?]`. `[V]` for the swarm wisp and for the coloured ones.
 
 **A creature's event count.** A creature that calls `lib_C::setEvent` (the krampus, the orb, the ariral, the
 kerfur Omega among them) moves the gamemode's event count, which drives a peer's threat music, its sleep refusal and its
@@ -364,7 +364,7 @@ actors at every surface for the same reason. `[V]`
 The id is RELEASED when the kerfur dies for good rather than converts, at the seams that can
 decide that: the conversion converge, on each branch where the verb destroyed the old form and no
 successor appeared; the prop destroy chokepoint, for a kerfur prop that dies outside a conversion
-verb; the character destroy PRE, for a destroy that is visible to it; and the pose walk's retire,
+verb; the character destroy PRE, for a destroy that is visible to it; and the retire at its end of play,
 for one that is not. A conversion reaches none of them. The release went unwired for a long time,
 and while it was, a dead kerfur kept its record and its element id kept answering "kerfur" once the
 registry recycled that id. `[V]`
