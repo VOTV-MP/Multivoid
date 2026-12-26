@@ -284,3 +284,5 @@
 #include "coop/config/config_registry_rows_dev_ends.inc"
 // The drill of the game-over sequence a revive ends: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_gameover_drill.inc"
+// The drill of a skin's body and the sounds behind it, and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_skin_muffle.inc"
