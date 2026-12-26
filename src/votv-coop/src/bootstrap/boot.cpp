@@ -19,6 +19,7 @@
 #include "ui/game_build_dialog.h"    // the popup naming a game this Multivoid was not made for
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/sound_device_drill.h"  // [dev] what the sound device drill arms at boot
 #include "coop/build_trust/build_trust.h"  // ComputeSelf -- this DLL's hash and type
 #include "coop/game_build/game_build.h"    // which game build runs, and what it means for us
 #include "coop/net/build_number.h"  // kProtocolVersion -- the b<N> build rev in the banner
@@ -44,6 +45,7 @@
 #include "ue_wrap/engine/actor_end_play.h"
 #include "ue_wrap/engine/particle_collision.h"
 #include "ue_wrap/engine/save_to_slot_hook.h"
+#include "ue_wrap/engine/sound_device_ids.h"
 
 #include <windows.h>
 
@@ -321,6 +323,8 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
         UE_LOGW("boot: RED ARM particle_workers_red -- the colliding particles stay on the engine's workers");
     else
         ue_wrap::particle_collision::KeepOnGameThread();  // logs its own failure
+    // Before a world begins and asks for the microphones. A failure is logged there and leaves the game as it ships.
+    ue_wrap::sound_device_ids::Install(coop::dev::sound_device_drill::Armed());
     // The boot passed: the world checks are owed, and the report says so until they write. The popup that names
     // a game this Multivoid was not made for is armed now, so it shows with the first native screen.
     harness::compat_boot::WritePassed();

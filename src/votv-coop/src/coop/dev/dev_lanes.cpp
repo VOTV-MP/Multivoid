@@ -31,6 +31,7 @@
 #include "coop/dev/clump_probe.h"  // [dev] a garbage clump's birth and launch
 #include "coop/dev/clump_drill.h"  // [dev] the clump birth drill
 #include "coop/dev/cremator_probe.h"  // [dev] the cremator's own burn on the local player
+#include "coop/dev/sound_device_drill.h"  // [dev] the sound device ids kept for the game
 #include "coop/dev/drone_call_drill.h"  // [dev] a client's console press flies the host's drone
 #include "coop/dev/dronesack_drill.h"  // [dev] a crate dropped onto the drone sack, both peers told
 #include "coop/dev/atv_health_drill.h"  // [dev] the ATV lane's table judged on the ATV the host spawns (trap: the world's)
@@ -487,6 +488,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::burn_revive_drill::Tick();  // [dev] the burn revive drill (a latched read when off)
     coop::dev::dead_body_drill::Tick(&session);  // [dev] the dead body drill (a latched read when off)
     coop::dev::cremator_probe::Tick();  // [dev] the cremator probe (a latched read when off)
+    coop::dev::sound_device_drill::Tick();  // [dev] the sound device drill (a latched read when off)
     coop::dev::floppy_selftest::Tick();  // [dev] disc/server episodes (single bool read when off; 6 s census period)
     coop::dev::hookdrag_selftest::Tick();  // [dev] the hook drag and its 4 Hz position log (single bool read when off)
     coop::dev::hand_drop_selftest::Tick();  // [dev] hand pickup+drop episodes (single bool read when off)

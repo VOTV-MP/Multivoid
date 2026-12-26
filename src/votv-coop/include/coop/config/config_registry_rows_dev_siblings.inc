@@ -276,3 +276,5 @@
 #include "coop/config/config_registry_rows_dev_dead_body.inc"
 // The vacuum drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_vacuum.inc"
+// The drill of the sound device ids kept for the game: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_sound_devices.inc"
