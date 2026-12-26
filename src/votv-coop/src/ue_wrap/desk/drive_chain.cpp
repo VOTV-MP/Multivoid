@@ -144,7 +144,7 @@ void* SlotActor(int role) {
 int RoleOfSlotActor(void* slotActor) {
     if (!slotActor) return -1;
     for (int r = 0; r < kRoleCount; ++r) {
-        if (g_slots[r].Raw() == slotActor) return r;  // pure cached compare (bracket-safe)
+        if (SlotActor(r) == slotActor) return r;
     }
     return -1;
 }

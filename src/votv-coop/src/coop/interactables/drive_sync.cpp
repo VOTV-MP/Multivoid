@@ -3,7 +3,7 @@
 // The slot lane (the rack lane lives in drive_rack_sync, a drive's row in drive_payload_sync):
 //   DriveSlotState -- idempotent any-peer slot FSM lines, host canonical.
 // Detection = verb dirty-marks at the script-body gate (capture-only, barrier
-// emission) + a 1 Hz diff-gated sweep. Apply+prime is GT-atomic.
+// emission); the slot's `drive` is written by putDriveIn and drivePulledOut alone. Apply+prime is GT-atomic.
 // This module OWNS the verb watches for the slot and rack chain (putDriveIn is
 // a shared slot/rack context) and forwards rack marks to
 // drive_rack_sync::MarkDirtyFromVerb().
@@ -24,6 +24,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/desk/drive_chain.h"
+#include "ue_wrap/engine/world_identity.h"  // AddWorldChangeListener: the bases belong to one world's slots
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -49,6 +50,7 @@ constexpr int kVerbPulledOut  = 2;
 constexpr int kVerbRackTake   = 4;   // getDrive
 
 bool g_verbsRegistered = false;
+bool g_listening = false;
 
 // ---- dirty marks (set in the VM bracket -- relaxed atomics, drained at Tick) ----
 std::atomic<bool> g_slotDirty[DC::kRoleCount] = {};
@@ -98,15 +100,15 @@ struct HeldSlotLine {
 };
 uint32_t g_roleGen[DC::kRoleCount] = {};
 
-// SetBase for a move that is not a re-key, voiding the role's held lines when the base changes.
+// SetBase for a move, voiding the role's held lines when the base changes.
 void MoveBase(int role, bool occupied, uint32_t eid, void* drive) {
     const SlotBase& b = g_slotBase[role];
-    if (!b.known || b.occupied != occupied || b.eid != eid) ++g_roleGen[role];   // a stale base moved: held lines are older
+    // The same drive under a new eid is its re-key, not a move; otherwise a stale base moved and held lines are older.
+    if (!b.known || b.occupied != occupied || (b.eid != eid && !(occupied && b.drive.Is(drive)))) ++g_roleGen[role];
     SetBase(role, occupied, eid, drive);
 }
 
 // ---- cadence ----
-Clock::time_point g_nextSweep{};
 Clock::time_point g_nextStats{};
 
 // ---- counters (60 s line -- dead matchers visible) ----
@@ -432,12 +434,23 @@ void PrimeAll() {
     }
 }
 
+// The world changed: the bases, the ejected drives and the marks name the old world's slots. The roles' generations
+// stay: a held line is still older than what came after it.
+void OnWorldChange() noexcept {
+    for (int r = 0; r < DC::kRoleCount; ++r) {
+        g_slotDirty[r].store(false, std::memory_order_relaxed);
+        g_lastEjected[r].Reset();
+        g_slotBase[r] = {};
+    }
+}
+
 }  // namespace
 
 // --------------------------------------------------------------------------
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    if (!g_listening) g_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     if (g_verbsRegistered) return;
     if (!DC::EnsureResolved()) return;
     // One cb serves all three verb names; the tags discriminate. putDriveIn
@@ -477,11 +490,6 @@ void Tick() {
             ProcessSlot(r, /*announce*/true);
 
     const auto now = Clock::now();
-    if (now >= g_nextSweep) {  // the 1 Hz slot sweep
-        g_nextSweep = now + std::chrono::seconds(1);
-        for (int r = 0; r < DC::kRoleCount; ++r) ProcessSlot(r, /*announce*/true);
-    }
-
     if (now >= g_nextStats) {
         g_nextStats = now + std::chrono::seconds(60);
         UE_LOGI("drive_sync: 60s marks slot=%llu | sent slot=%llu | applied slot=%llu | latchFix=%llu "

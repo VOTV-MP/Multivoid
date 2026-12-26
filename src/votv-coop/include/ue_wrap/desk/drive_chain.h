@@ -43,9 +43,9 @@ void* DriveClass();
 // Null while unresolved.
 void* SlotActor(int role);
 
-// Reverse: the role of a slot actor caught as a watched verb's instance (-1 unknown --
-// e.g. a rack-internal or not-yet-resolved slot). Pure cached-pointer compare
-// (safe in the VM bracket).
+// Reverse: the role of a slot actor caught as a watched verb's instance (-1 = no role's slot, e.g. a
+// rack-internal one). Asks SlotActor of each role, so a slot nobody has read yet in this world is found
+// here; reads alone, safe inside a watched body.
 int RoleOfSlotActor(void* slotActor);
 
 // slot.drive (null = empty). Also isRecentlyDetached for diagnostics.

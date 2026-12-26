@@ -19,8 +19,8 @@ namespace coop::drive_sync {
 // Install once per session (latched; safe per net-pump tick).
 void Install(coop::net::Session* session);
 
-// Per net-pump tick: verb-name resolution, the dirty-mark barrier drain,
-// the 1 Hz slot sweep. An insert line for a drive not bound here waits in bind_wait.
+// Per net-pump tick: verb-name resolution and the dirty-mark barrier drain.
+// An insert line for a drive not bound here waits in bind_wait.
 void Tick();
 
 // Router entries (event_dispatch_signal.cpp).
