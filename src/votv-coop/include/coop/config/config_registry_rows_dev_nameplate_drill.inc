@@ -31,8 +31,9 @@ CFG_ENUM(nameplate_drill, "nameplate_drill", "dev", "off", "off|green|red|bubble
     "nameplate-styles PASS' or FAIL naming every failed style; a style whose plate never stands is INVALID. The rows go back "
     "to their defaults on every outcome. 'hold' (instead of the green one): the host hands client 1's HUD plate a head of its own "
     "and slides it and then its distance scale, where the away picture and the food number must keep their place from the nick "
-    "between scale steps; then, with that head 40 px from the top and then from the left edge, client 1 says a long line and the "
-    "plate's lines must stand still before, under and after the bubble, which stays on the screen "
+    "between scale steps; then, with that head 40 px from the top, from the left edge, and small (scale 0.6) 12 px from the top, "
+    "where the body's top must stand at the screen's margin, client 1 says a long line and the plate's lines must stand still "
+    "before, under and after the bubble, which stays on the screen "
     "(nameplate_hold_bubble.png); 'rig: VERDICT nameplate-hold PASS', FAIL at the first failed check.")
 CFG_ENUM(nameplate_hold_red, "nameplate_hold_red", "dev", "off", "off|fraction|bubble", "VOTVCOOP_NAMEPLATE_HOLD_RED",
     "Developer red arm of nameplate_drill=hold, never set: fraction places the plate at the fraction of a pixel it is asked at "

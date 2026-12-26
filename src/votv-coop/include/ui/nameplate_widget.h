@@ -19,6 +19,9 @@
 
 namespace ui::nameplate_widget {
 
+// The room a plate and its bubble keep from the viewport's edges, in window pixels, like the positions it holds.
+inline constexpr float kMarginPx = 6.f;
+
 // Brings every plate to the snapshot coop::nameplate::Update just published. Called from the frame tail right after Update.
 void Tick();
 

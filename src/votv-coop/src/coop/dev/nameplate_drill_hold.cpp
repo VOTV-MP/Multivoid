@@ -53,6 +53,8 @@ constexpr long kMovedX = 20, kMovedY = 12;       // px the nick must have crosse
 constexpr int kMinSteps = 5;                     // scale steps the plate must take while the scale slides
 constexpr int kMinCompared = 60;                 // ticks of the slide, and of the scale part, that must have been compared
 constexpr float kEdgePx = 40.f;                  // the head's distance from the edge in the bubble leg
+constexpr float kFarPx = 12.f;                   // the same for the small plate, less than its body stands high
+constexpr float kHeldSlackPx = 1.5f;             // how far a held body's edge may stand from the margin
 constexpr long kInsideSlack = 1;                 // px of rounding allowed at the viewport's edge
 constexpr uint8_t kCollapsed = 1;
 constexpr uint64_t kBoundMs = 60000;             // no phase waits longer: past it the run is INVALID
@@ -84,7 +86,8 @@ struct Spot {
     const char* name;
     std::string_view cue;
 };
-constexpr Spot kSpots[2] = {{"top", kTopCue}, {"left", kLeftCue}};
+constexpr size_t kTopSpot = 0, kLeftSpot = 1, kFarSpot = 2;   // the spots of the bubble leg, in their order
+constexpr Spot kSpots[] = {{"top", kTopCue}, {"left", kLeftCue}, {"far top", kFarCue}};
 
 bool g_began = false;          // the style row and the seams were written (HoldEnd puts them back)
 std::string g_presetWas;       // the style row's value before the drill wrote it
@@ -104,7 +107,7 @@ size_t g_spot = 0;
 Box g_before, g_body, g_bubble;
 
 uint64_t g_clientPollMs = 0;
-bool g_said[2] = {};           // the client has said the line for this cue
+bool g_said[std::size(kSpots)] = {};   // the client has said the line for this cue
 
 void Go(Ph ph, uint64_t now) {
     g_ph = ph;
@@ -177,9 +180,9 @@ Run Step(const char* part, std::string& why) {
 
 // The head at the bubble leg's spot.
 void StandAt(size_t spot) {
-    g_head.x = spot == 0 ? g_viewport.X * 0.5f : kEdgePx;
-    g_head.y = spot == 0 ? kEdgePx : g_viewport.Y * 0.5f;
-    g_head.scale = 1.f;
+    g_head.x = spot == kLeftSpot ? kEdgePx : g_viewport.X * 0.5f;
+    g_head.y = spot == kTopSpot ? kEdgePx : spot == kFarSpot ? kFarPx : g_viewport.Y * 0.5f;
+    g_head.scale = spot == kFarSpot ? kScaleTo : kScaleFrom;
 }
 
 bool Begin(std::string& why) {
@@ -308,9 +311,30 @@ Run Bound(uint64_t now, const std::string& what, std::string& why) {
     return Run::Invalid;
 }
 
+// The small plate's head is above where its body can stand, so the body is held: its top stands at the margin.
+Run JudgeHeld(std::string& why) {
+    W::Parts parts;
+    FVector2D tl{}, size{};
+    if (!W::PartsOf(kSlot, parts) || !U::PixelRect(parts.body, E::GetWorldContext(), tl, size)) {
+        why = "the small plate's body could not be read";
+        return Run::Invalid;
+    }
+    UE_LOGI("[NAMEPLATE-DRILL] small plate at the top edge: body top %.2f px, the margin %.0f", tl.Y, W::kMarginPx);
+    if (std::fabs(tl.Y - W::kMarginPx) <= kHeldSlackPx) return Run::Going;
+    char buf[160];
+    std::snprintf(buf, sizeof(buf), "the small plate held at the top edge stands with its body's top at %.2f px, the margin %.0f",
+                  tl.Y, W::kMarginPx);
+    why = buf;
+    return Run::Fail;
+}
+
 Run BeforeTick(uint64_t now, std::string& why) {
     const coop::nameplate::Plate* const pl = D::SlotPlate();
     if (!pl || pl->bubbleAlpha > 0.f || !Stood(false)) return Bound(now, "the plate did not stand with no bubble", why);
+    if (g_spot == kFarSpot) {
+        const Run held = JudgeHeld(why);
+        if (held != Run::Going) return held;
+    }
     g_before = g_body;
     ui::nameplate_bubble::ArmProbe(kSlot, kLongLine);
     coop::chat_sync::QueueSend(std::string(kSpots[g_spot].cue));
@@ -323,7 +347,7 @@ Run DuringTick(uint64_t now, std::string& why) {
     if (probe.seen && probe.failed) { why = "the bubble of the long line did not build"; return Run::Fail; }
     if (!probe.seen || !Stood(true)) return Bound(now, "client 1's long line was not drawn and still", why);
     const char* const spot = kSpots[g_spot].name;
-    if (g_spot == 0) D::ShootNamed("nameplate_hold_bubble");
+    if (g_spot == kTopSpot) D::ShootNamed("nameplate_hold_bubble");
     UE_LOGI("[NAMEPLATE-DRILL] bubble at the %s edge: body %s before, %s under the bubble %s, rows=%u", spot, Say(g_before).c_str(),
             Say(g_body).c_str(), Say(g_bubble).c_str(), probe.rows);
     ui::nameplate_bubble::DisarmProbes();
@@ -351,8 +375,9 @@ Run GoneTick(uint64_t now, std::string& why) {
         return Run::Fail;
     }
     if (++g_spot >= std::size(kSpots)) {
-        why = "the away picture and the food number kept their place from the nick through the slide and between scale steps, and "
-              "the body stood still under a bubble at the top and left edges, the bubble on the screen";
+        why = "the away picture and the food number kept their place from the nick through the slide and between scale steps, the "
+              "small plate was held with its body at the margin, and the body stood still under a bubble at every spot, the "
+              "bubble on the screen";
         return Run::Pass;
     }
     StandAt(g_spot);
@@ -391,13 +416,16 @@ void HoldEnd() {
 }
 
 void TickClient(coop::net::Session& session) {
-    if (g_said[0] && g_said[1]) return;
+    if (std::all_of(std::begin(g_said), std::end(g_said), [](bool said) { return said; })) return;
     const uint64_t now = ::GetTickCount64();
     if (now - g_clientPollMs < 100) return;
     g_clientPollMs = now;
     if (!coop::dev::command_drill::ClientReady(&session)) return;
-    if (static_cast<int>(coop::players::Registry::Get().LocalPeerId()) != kSlot) { g_said[0] = g_said[1] = true; return; }
-    bool seen[2] = {};
+    if (static_cast<int>(coop::players::Registry::Get().LocalPeerId()) != kSlot) {
+        std::fill(std::begin(g_said), std::end(g_said), true);
+        return;
+    }
+    bool seen[std::size(kSpots)] = {};
     const std::function<void(const coop::chat_feed::RowView&)> scan = [&seen](const coop::chat_feed::RowView& r) {
         for (size_t i = 0; i < std::size(kSpots); ++i)
             if (r.line.starts_with(kSpots[i].cue)) seen[i] = true;

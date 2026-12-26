@@ -50,9 +50,8 @@ constexpr int kViewportZ = 200;
 // ESlateVisibility: Collapsed takes no room and draws nothing; HitTestInvisible draws and never takes a click.
 constexpr uint8_t kCollapsed = 1, kVisible = 3;
 
-// The margin is in window pixels, like the positions it clamps. The sizes of the plate's own parts are the composer's, in Slate
-// units times 1.25 (`kPlayerPlateScale`) times the row (ui.plate.size): the viewport's DPI scale turns them into pixels once.
-constexpr float kMarginPx = 6.f;
+// The sizes of the plate's own parts are the composer's, in Slate units times 1.25 (`kPlayerPlateScale`) times the row
+// (ui.plate.size): the viewport's DPI scale turns them into pixels once.
 // A head this close to a viewport edge may push the plate past it, so the plate is held there; elsewhere it is not.
 constexpr float kEdgeBandPx = 300.f;
 // A bubble changes side (over or under the body) when the other side has this much room more.

@@ -6,12 +6,12 @@
 // Lockstep: the head slides a fraction of a pixel a tick for 240 ticks, then holds while the distance scale slides from 1.0 to
 // 0.6 over 240 more. Each tick the rounded left and top of the away picture and of the food number, taken from the nick's, must
 // hold; they may move only where the plate's scale stepped or a number of it changed. Bubble: the head stands 40 px under the
-// top edge, then 40 px from the left edge; at each, the host says a cue, client 1 says a long line, and the body's rounded rect
-// before, under and after the bubble must be one and the same, the bubble's rect inside the viewport
-// (nameplate_hold_bubble.png, at the first). The first failing check ends the run: `rig: VERDICT nameplate-hold FAIL`, INVALID
-// when a read or a bound failed, PASS at the end. Reds, row nameplate_hold_red: `fraction` places the plate at the fraction of a
-// pixel (FAILs lockstep), `bubble` holds the plate by its root, bubble included (FAILs the bubble leg). Every outcome puts the
-// style row and the seams back. Game thread.
+// top edge, 40 px from the left edge, then small (scale 0.6) 12 px under the top edge, where the body's top must stand at the
+// margin; at each the host says a cue, client 1 a long line, and the body's rect before, under and after the bubble is one and
+// the same, the bubble inside the viewport (nameplate_hold_bubble.png, at the first). The first failing check ends the run:
+// `rig: VERDICT nameplate-hold FAIL`, INVALID when a read or a bound failed, PASS at the end. Reds, row nameplate_hold_red:
+// `fraction` places the plate at the fraction of a pixel (FAILs lockstep), `bubble` holds the plate by its root, bubble included
+// (FAILs the bubble leg). Every outcome puts the style row and the seams back. Game thread.
 
 #pragma once
 
@@ -25,9 +25,10 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::nameplate_drill_hold {
 
-// The host's cues to client 1, one an edge, and the line client 1 says on each.
+// The host's cues to client 1, one a spot, and the line client 1 says on each.
 inline constexpr std::string_view kTopCue = "[nameplate-drill] host hold top";
 inline constexpr std::string_view kLeftCue = "[nameplate-drill] host hold left";
+inline constexpr std::string_view kFarCue = "[nameplate-drill] host hold far";
 inline constexpr std::string_view kLongLine =
     "a long line for the nameplate drill, with words enough to wrap the bubble into several rows, so that it stands wide and tall "
     "over the nick when the head is near an edge of the screen";
