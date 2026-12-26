@@ -20,8 +20,8 @@ namespace coop::net { class Session; }
 // one cut and no intent (swingboth); feed-again, feed-wrong-hash, cut-bare are refused (nospend, nohash, notool); feed-full
 // spends nothing while it eats, then the cheese is taken; pickup, collect are refused (collect).
 // What a guest sees: born-parked, five mirrors born parked (latemark); eat-seen, the host's meal with the food in its hand
-// and the happy effect (noattached); feed-turn, the Erie facing the guest who fed it, on both (noserve); carry, the stolen
-// thing's mesh in the hand and none after the throw (nopropmesh); evil, the laugh once as the evil one stands (noflat);
+// and the happy effect (nopropmesh, noattached); feed-turn, the Erie facing the guest who fed it, on both (noserve); carry,
+// the arms up while the host's carries and down after its throw (nocarry); evil, the laugh once as the evil one stands (noflat);
 // join-eating, a joiner sees a meal from its middle (show_drill_red=states); join-own-save, a joiner's own save bears none
 // of its two Eries (births_red=brings); many, fifty Eries with MEASURE lines of frame time, pose bytes and copies bound.
 // A word in brackets with no row of its own is the erie_red value.

@@ -8,6 +8,7 @@
 
 #include "coop/creatures/npc_mirror_brain.h"  // AdoptedKickSkips, defined here beside its count
 #include "coop/element/mirror_managers.h"     // NpcMirrors
+#include "coop/dev/erie_red.h"
 #include "coop/element/npc.h"
 #include "coop/net/protocol.h"              // kCreatureShowLooks
 
@@ -328,8 +329,9 @@ constexpr Look kAntibreatherLooks[] = {
     {Look::Where::Actor, L"mouthshroomType", Look::Kind::Int, -1, 7, L"updShroom"},
 };
 
-// The Erie's stolen thing is carried on the copy's own timeline, which `isCarrying` starts forwards or back.
+// The Erie's arms go up around what it stole on the copy's own timeline, which `isCarrying` starts forwards or back.
 void ShownCarrying(void* actor, int32_t carrying) {
+    if (coop::dev::erie_red::Is(coop::dev::erie_red::Red::NoCarry)) return;  // [dev] red nocarry
     void* const timeline = ue_wrap::creature_body::ComponentOf(actor, L"stealTimeline");
     if (carrying)
         ue_wrap::engine_timeline::Play(timeline);
@@ -338,13 +340,13 @@ void ShownCarrying(void* actor, int32_t carrying) {
 }
 
 // What a viewer of the living Erie sees that its graph would have written, in the order of writing: whether it is solid;
-// how far it lies splatted (the animation's `splatFall`); the food it holds up while it eats and the thing it stole,
-// each as the list_props row whose mesh the component shows; and whether it carries, which its own timeline follows.
+// how far it lies splatted (the animation's `splatFall`); the food it holds up while it eats, as the list_props row whose
+// mesh the component shows; and whether it carries, which its own timeline follows. What it stole is seen on no peer: the
+// game looks for its row name in the record's strings, and a prop keeps it in the names.
 constexpr Look kErieLooks[] = {
     {Look::Where::Actor, nullptr, Look::Kind::ActorSolid, 0, 1, nullptr},
     {Look::Where::Anim, L"splatFall", Look::Kind::Float, 0, 1, nullptr},
     {Look::Where::Actor, L"cheesecube", Look::Kind::PropMesh, INT32_MIN, INT32_MAX, nullptr},
-    {Look::Where::Actor, L"stealMesh", Look::Kind::PropMesh, INT32_MIN, INT32_MAX, nullptr},
     {Look::Where::Actor, L"isCarrying", Look::Kind::Bool, 0, 1, nullptr,
      coop::creature_show_table::AssetKind::None, &ShownCarrying},
 };

@@ -26,6 +26,7 @@ Red Read() {
            : v == "noattached" ? Red::NoAttached
            : v == "noserve"    ? Red::NoServe
            : v == "nopropmesh" ? Red::NoPropMesh
+           : v == "nocarry"    ? Red::NoCarry
            : v == "noflat"     ? Red::NoFlat
            : v == "nomeshturn" ? Red::NoMeshTurn
                                : Red::Off;

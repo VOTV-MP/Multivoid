@@ -20,6 +20,7 @@ enum class Red : uint8_t {
     NoAttached,  // the host: an effect on a component is not sent
     NoServe,     // the host: the feeder is not served to the Erie's turn
     NoPropMesh,  // the host: no PropMesh look is sent
+    NoCarry,     // the client: the copy's carrying timeline is not started
     NoFlat,      // the host: a sound with no place is not sent
     NoMeshTurn,  // the host: the mesh's own yaw is not streamed
 };

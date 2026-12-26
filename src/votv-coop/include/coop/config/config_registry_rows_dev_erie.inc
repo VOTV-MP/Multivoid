@@ -14,7 +14,7 @@ CFG_FLAG(erie_walk_off, "erie_walk_off", "dev", false, "VOTVCOOP_ERIE_WALK_OFF",
     "Developer red arm of the Erie drill's saved arm (the HOST): never set. The walk that enrols the standing creatures "
     "leaves the living Eries out, so the joiner gets none and the drill must say FAIL.")
 CFG_ENUM(erie_red, "erie_red", "dev", "off",
-    "off|noask|noclaim|swingboth|nospend|nohash|notool|collect|latemark|noattached|noserve|nopropmesh|noflat|nomeshturn",
+    "off|noask|noclaim|swingboth|nospend|nohash|notool|collect|latemark|noattached|noserve|nopropmesh|nocarry|noflat|nomeshturn",
     "VOTVCOOP_ERIE_RED",
     "Developer red arms of the Erie drill: never set; each removes one half, and its arm must say FAIL. "
     "'noask' (the CLIENT, feed, cut): a feed or a cut on the Erie mirror is cancelled and asks nothing. "
@@ -27,7 +27,8 @@ CFG_ENUM(erie_red, "erie_red", "dev", "off",
     "'latemark' (the CLIENT, born-parked): a mirrored Erie is marked after its finish, so its begin play runs; FAIL on rep. "
     "'noattached' (the HOST, eat-seen): an attached effect is not sent; FAIL, no happy effect on spawnEmote. "
     "'noserve' (the HOST, feed-turn): a feed turns the Erie to the host's own player; FAIL on the yaw off the guest. "
-    "'nopropmesh' (the HOST, carry): a mesh said by a row name is not sent; FAIL, nothing in the hand. "
+    "'nopropmesh' (the HOST, eat-seen): a mesh said by a row name is not sent; FAIL, no food in the hand. "
+    "'nocarry' (the CLIENT, carry): the copy's carrying timeline is not started; FAIL, the arms hang. "
     "'noflat' (the HOST, evil): a sound with no place is not sent; FAIL, the laugh played 0 times. "
     "'nomeshturn' (the HOST, walk): the mesh's yaw is not streamed; FAIL, the copy's mesh faces off the host's.")
 CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
@@ -57,8 +58,9 @@ CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "through one cut and no intent. cut-bare: an empty hand cuts nothing. "
     "pickup, collect: the pick-up of the Erie and the collect of its drag are refused on the client's mirror. "
     "born-parked: five of the host's Eries stand as mirrors born parked. eat-seen: the client sees the host's meal. "
-    "feed-turn: after the client's feed from a side, the Erie faces the client. carry: the thing the host's Erie steals "
-    "shows in the copy's hand and goes at the throw. evil: the client hears the laugh once as the evil one stands. "
+    "feed-turn: after the client's feed from a side, the Erie faces the client. carry: the copy's arms go up "
+    "once the host's Erie carries what it stole, and down after its throw. evil: the client hears the laugh "
+    "once as the evil one stands. "
     "join-eating: the joiner sees the host's meal from its middle. join-own-save: the joiner's own save bears neither of "
     "its two Eries. many: fifty Eries, a MEASURE line a second on each side for thirty seconds, then PASS. "
     "Reds: mirror_brain_red=eriePlushLive_C (mirror: the client), erie_rows_off (guest-hold: with births_red guest), "
