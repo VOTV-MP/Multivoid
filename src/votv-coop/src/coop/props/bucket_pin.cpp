@@ -22,6 +22,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <cmath>
 #include <iterator>
 
 namespace coop::bucket_sync::detail {
@@ -118,4 +119,21 @@ void RegisterPinWatches() {
     if (!refused) UE_LOGI("bucket_pin: %zu watches registered (the plain tick, the concrete tick, deleteAlc)", kWatchCount);
 }
 
+// The host's last row of a dipped copy, and whether the copy stands off it.
+void PinDipped(void* copy) {
+    if (!copy || !IsClient()) return;
+    if (dev::RedOf() != dev::Red::Dip) PinWrite(copy);
+    const N::BucketRow* const row = HostRow(EidOf(copy));
+    B::Plain now;
+    if (row && row->type == N::kBucketPlain && B::ReadPlain(copy, now) &&
+        (std::fabs(now.height - row->level) > 0.5f || now.soap != row->count))
+        Note(Count::DipOffRow);
+}
+
 }  // namespace coop::bucket_sync::detail
+
+namespace coop::bucket_sync {
+
+void PinToHostRow(void* copy) { detail::PinDipped(copy); }
+
+}  // namespace coop::bucket_sync
