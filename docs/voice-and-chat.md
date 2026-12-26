@@ -123,7 +123,9 @@ engine, with our distance gain as the component's volume. The game's video camer
 master mix, so with this on it records other players' voices `[?]`. Off, a playback callback of
 ours mixes the slots to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
-(`coop/voice/voice_gain`): linear distance attenuation and a vertical fade. Whispering halves the radius. The voice range is the host's
+(`coop/voice/voice_gain`): full loudness within 1.5 metres, then a fall that is steep near and slow far, down to nothing at the range.
+Within the same 1.5 metres the side a voice comes from fades out. Whispering halves the radius. The listener is the camera, where the engine
+hears the game's sounds from, and the speaker is the puppet's head; both are read at every tick a voice is heard. The voice range is the host's
 setting (`voice.distance_cm`, in centimetres: `/set` or Settings > Multiplayer: Voice chat,
 or the host's multivoid.ini); 0 is unlimited,
 and a whisper stays local `[?]`. A peer is drawn as talking when a
@@ -143,6 +145,14 @@ speaker's puppet, or 60 seconds of sound. The first five frames of a spurt are h
 together (the hundred-millisecond prime). The engine never plays a sound again once it has culled
 it at exactly zero volume, so the volume is never below 0.001 `[?]`. A speaker with no puppet is
 heard in 2D at full gain, as before. The Players page's details set each other player's volume for you alone (`ui/pause_players/pause_players_details`), through the same setting as the rest.
+
+Walls, floors and closed doors muffle a voice (`coop/voice/voice_walls`), by the host's rule `voice.walls`, on by default. Ten times a
+second for each speaker heard, the straight line between the two heads is traced from both ends on the Visibility channel. A clear line is
+an open voice whichever way either player faces. A blocked one costs about 8 decibels and everything over some 900 Hz for one wall or floor,
+up to 20 decibels and 350 Hz for several, and less when there is a way around: points up to 2.5 metres beside, above and below the
+obstacle are tried, and the shorter the detour through an open one the less is lost, so a doorway or a stairwell lets a voice through and a
+small thing on the line hardly matters (`coop/voice/wall_paths`). The answer is eased over some 120 milliseconds. A radio voice, and every
+voice at an unlimited range but a whisper, passes through walls untouched `[?]`.
 
 ### The radio
 
@@ -265,7 +275,8 @@ frame and told when their world is up; everyone else who joins reads the mute in
 
 | Limit | Evidence |
 |---|---|
-| Walls do not muffle voice; attenuation is distance and height only | `[V]` `coop/voice/voice_gain` |
+| What a wall is made of does not matter: glass and concrete muffle alike | `[V]` `coop/voice/wall_paths` |
+| A detour longer than one bend is not looked for: a voice two corners away is heard through the walls | `[V]` `coop/voice/wall_paths` |
 | The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `coop/voice/voice_playback` |
 | No noise suppression or automatic gain; the level threshold and the manual gain are what ships | `[V]` `coop/voice/voice_capture` |
 | A peer's own notices in the feed are that peer's alone; only the chat subsequence is identical across peers | `[V]` `coop/comms/chat_feed` |
@@ -281,7 +292,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |

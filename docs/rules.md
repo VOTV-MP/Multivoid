@@ -25,6 +25,7 @@ player.
 | Setting | ini key | What it does |
 |---|---|---|
 | Voice range | `voice.distance_cm` | How far a voice carries, in centimetres (4800 is 48 m). 0 means no limit. |
+| Walls muffle voices | `voice.walls` | On, the default, a voice behind a wall, a floor or a closed door is quieter and duller, and an open doorway lets it through. The radio is not affected. `[?]` |
 | Radio reaches everyone | `voice.radio_reach_all` | On, the default, the radio key is heard by every player at any distance, over static. Off, it carries only as far as Voice range, like a normal voice, with no static. `[?]` |
 | Tell everyone when someone joins or leaves | `chat.joins` | Whether players see the lines of others connecting, joining and leaving. Off, nobody sees them, the host included. |
 | Tell everyone about skin changes | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |

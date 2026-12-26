@@ -736,6 +736,14 @@ bool RemotePlayer::TryGetEyePosition(ue_wrap::FVector& out) const {
     return true;
 }
 
+bool RemotePlayer::TryGetHeadPosition(ue_wrap::FVector& out) const {
+    const auto finite = [](const ue_wrap::FVector& v) { return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z); };
+    if (TryReadHeadBone(out) && finite(out)) return true;
+    if (!TryGetLocation(out) || !finite(out)) return false;
+    out.Z += 65.f;   // the capsule's centre to a standing head
+    return true;
+}
+
 bool RemotePlayer::TryGetPlateAnchor(ue_wrap::FVector& out) const {
     out = {};
     if (!valid()) return false;

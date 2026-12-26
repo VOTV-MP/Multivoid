@@ -202,6 +202,7 @@ bool SetAudioComponentAttenuationOverride(void* component, const AttenuationOver
         note("AttenuationShapeExtents", at);
     } else ok = false;
     if (member(L"FalloffDistance", at)) { *reinterpret_cast<float*>(base + at) = cfg.falloffCm; note("FalloffDistance", at); } else ok = false;
+    if (member(L"OmniRadius", at)) { *reinterpret_cast<float*>(base + at) = cfg.omniRadiusCm; note("OmniRadius", at); } else ok = false;
     ok = flag(L"bAttenuate", cfg.attenuate, "bAttenuate") && ok;
     ok = flag(L"bSpatialize", cfg.spatialize, "bSpatialize") && ok;
     int32_t overrideAt = -1;

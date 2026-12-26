@@ -143,6 +143,7 @@ MS_PICK(voice_output_device, kVoice, L10N_MARK("Speakers"),
                   "off."),
         OptionsSpeakers)
 MS_SERVER_METRES(voice_distance_cm, kVoice, OptionsRange)
+MS_SERVER_CHECK(voice_walls, kVoice)
 MS_SERVER_CHECK(voice_radio_reach_all, kVoice)
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Interface"))

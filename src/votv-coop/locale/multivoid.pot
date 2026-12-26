@@ -2494,6 +2494,10 @@ msgstr ""
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "On: a voice behind a wall, a floor or a closed door is quieter and duller. An open doorway lets it through. The radio is not affected."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "On: a voice comes from where the player stands, and the in-game video camera records it. Off: voices can play on a separate device."
 msgstr ""
@@ -4550,6 +4554,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Walls muffle voices"
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp

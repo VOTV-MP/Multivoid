@@ -8,6 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/remote_player.h"
 #include "coop/voice/radio_fx.h"
+#include "coop/voice/voice_gain.h"
 #include "coop/voice/voice_playback.h"
 
 #include "ue_wrap/actors/puppet.h"
@@ -56,6 +57,7 @@ struct Voice {
     bool open = false, attached = false, primed = false, lostLogged = false;
     bool radio = false;   // the spurt's mode, fixed at its open: radio (2D, through fx) or positional
     RadioFx fx;           // the radio's sound for this speaker, started at each radio spurt's open
+    WallFilter wall;      // the low-pass of what stands between, over a positional spurt's samples
     ue_wrap::GcPin wave;
     ue_wrap::CachedObjRef comp, actor;
     std::vector<float> prime;
@@ -177,6 +179,7 @@ bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
             ES::AttenuationOverride cfg;
             cfg.attenuate = false;
             cfg.spatialize = true;
+            cfg.omniRadiusCm = kNearFieldCm;   // no side to a voice this near: it would jump between the ears
             cfg.falloffCm = playback.DistanceCm() > 0.f ? playback.DistanceCm() : DefaultRangeCm();
             const bool set = ES::SetAudioComponentAttenuationOverride(comp, cfg, nullptr);
             ES::AudioComponentStop(comp);
@@ -199,6 +202,7 @@ bool OpenSpurt(const Playback& playback, int slot, double now, bool radio) {
     v.open = true;
     v.lostLogged = false;
     v.radio = radio;
+    v.wall.Reset();
     if (radio) v.fx.Start(static_cast<uint32_t>(now) * 2654435761u + static_cast<uint32_t>(slot));
     v.attached = mesh != nullptr;
     v.primed = false;
@@ -236,6 +240,7 @@ void Feed(const Playback& playback, int slot, const int16_t* samples, int count,
     v.silentSamples = silent ? v.silentSamples + count : 0;
     v.spurtSamples += count;
 
+    const float cutoffHz = v.attached ? playback.SlotCutoffHz(slot) : 0.f;
     float chunk[kFrameSamples];
     for (int at = 0; at < count; at += kFrameSamples) {
         const int n = count - at < kFrameSamples ? count - at : kFrameSamples;
@@ -247,6 +252,7 @@ void Feed(const Playback& playback, int slot, const int16_t* samples, int count,
             }
             chunk[i] = s;
         }
+        if (cutoffHz > 0.f) v.wall.Process(chunk, n, cutoffHz);
         if (v.primed) {
             AppendFloats(v, chunk, n);
         } else {
