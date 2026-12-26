@@ -3,7 +3,7 @@
 # run arms by a [dev] row or a drill name, not the mod's own lanes, and they grow with every
 # drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The drills of the mod's own
 # screens are in sources_dev_ui.cmake, those of custom content in sources_dev_content.cmake, the creatures' in
-# sources_dev_creatures.cmake.
+# sources_dev_creatures.cmake, the building pieces' in sources_dev_building.cmake.
 
 set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/force_overdestroy_test.cpp
@@ -11,7 +11,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/store_table_probe.cpp
     src/coop/dev/order_selftest.cpp
     src/coop/dev/bind_wait_selftest.cpp
-    src/coop/dev/building_nail_selftest.cpp
     src/coop/dev/prop_tool_park_selftest.cpp
     src/coop/dev/meadow_selftest.cpp
     src/coop/dev/meadow_selftest_rows.cpp
@@ -49,17 +48,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/build_state_probe_watch.cpp
     src/coop/dev/build_identity_census.cpp
     src/coop/dev/build_identity_drill.cpp
-    src/coop/dev/building_join_drill.cpp
-    src/coop/dev/building_state_drill.cpp
-    src/coop/dev/building_state_drill_host.cpp
-    src/coop/dev/building_state_drill_client.cpp
-    src/coop/dev/building_state_drill_hit_host.cpp
-    src/coop/dev/building_state_drill_hit_client.cpp
-    src/coop/dev/building_state_drill_h8.cpp
-    src/coop/dev/building_state_drill_nail_acts.cpp
-    src/coop/dev/building_state_drill_nail_client.cpp
-    src/coop/dev/building_state_drill_nail_host.cpp
-    src/coop/dev/building_state_drill_nail_hit_host.cpp
     src/coop/dev/feedback_probe.cpp
     src/coop/dev/requester_feedback_exercise.cpp
     src/coop/dev/host_settle_drill.cpp
@@ -792,6 +780,7 @@ set(VOTVCOOP_DEV_SOURCES
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_ui.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_content.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_creatures.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_building.cmake)
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../ignore_folder/local_dev/local/sources.local.cmake OPTIONAL)
