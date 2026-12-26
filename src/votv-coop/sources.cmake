@@ -265,6 +265,9 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/piramid_sync.cpp
     src/coop/creatures/geom_octa_sync.cpp
     src/coop/creatures/krampus_stab.cpp
+    src/coop/creatures/creature_carry.cpp
+    src/coop/creatures/creature_shove.cpp
+    src/coop/creatures/let_go_request.cpp
     src/coop/creatures/follower_host.cpp
     src/coop/creatures/orb_authority.cpp
     src/coop/creatures/geom_octa_relay.cpp

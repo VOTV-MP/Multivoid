@@ -125,7 +125,10 @@
 #include "coop/creatures/kerfur_dress_sync.h"   // an Omega's outfit and its pat
 #include "coop/creatures/creature_show_copy.h"  // the states held for unbound mirrors
 #include "coop/creatures/creature_show_host.h"  // the hooks and the marks of the shows
-#include "coop/creatures/follower_host.h"  // the following Ariral's requests and carried things
+#include "coop/creatures/follower_host.h"  // the following Ariral's shove mark
+#include "coop/creatures/creature_carry.h"  // what a host's creature carries
+#include "coop/creatures/creature_shove.h"  // the props a creature's shove moved
+#include "coop/creatures/let_go_request.h"  // the guests asked to let go
 #include "coop/world/sound_relay.h"   // a player's own sounds at a place
 #include "coop/interactables/generator_sync.h"   // a portable generator's fuel and on/off, the host's
 #include "coop/interactables/atv_spawn_ask.h"  // a client's spawn-menu ATV: the asks end with the session
@@ -292,7 +295,10 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::creature_show_copy::OnDisconnect();  // the states held for unbound mirrors, the host's words about them
     coop::creature_show_host::OnDisconnect();  // the last guest left or the session ended: hooks and marks off
     coop::wisp_field::OnDisconnect();  // the gravity a blue wisp's copy still holds goes back
-    coop::follower_host::OnDisconnect(edge);  // the requests end; the carried records go with the session
+    coop::follower_host::OnDisconnect();  // the shove run's mark
+    coop::let_go_request::OnDisconnect();  // the open requests end, the holds let pass are forgotten
+    coop::creature_shove::OnDisconnect();  // the noted props
+    coop::creature_carry::OnDisconnect(edge);  // the carried records go with the session alone
     coop::walker_lanes::OnDisconnect();  // the walker lanes' records, queue and hooks
     coop::alarm_sync::OnDisconnect();  // drop the cached trigger + poll baseline
     coop::serverbox_sync::OnDisconnect();  // the poll baseline and the session
