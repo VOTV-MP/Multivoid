@@ -128,7 +128,7 @@ CFG_ENUM(mod_settings_drill, "mod_settings_drill", "dev", "off", "off|menu|pause
     "INVALID naming a section it could not picture or that passed the page cap. "
     "nameplates (solo, at the main menu): opens Settings and judges the Multiplayer: Nameplates section: under "
     "each style but Custom its Custom rows are closed and show that style's values, nothing they do is staged, Custom opens them "
-    "on their stored values, Copy to Custom stages the shown style's rows and switches to Custom, Back drops it and writes "
+    "on their stored values, Customize stages the shown style's rows and switches to Custom, Back drops it and writes "
     "nothing, the preview plate's health element follows each pick (also on the screen opened again), a second Copy then Apply stores "
     "the copy, and the game's Reset puts the style at minimal and keeps the Custom rows; under Off the preview holds no plate "
     "and says so, and a picked size builds the preview again at that size; the style, the size and the Custom rows end at "

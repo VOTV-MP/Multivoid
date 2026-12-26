@@ -518,7 +518,7 @@ struct Query {
     const char* what;
 };
 const Query kQueries[] = {{L"volume of other", "the other players' volume"}, {L"FOV", "FOV"}, {L"backrooms", "a word of a hidden row"},
-                          {L"copy to custom", "the Copy to Custom row"}, {L"", "cleared"}};
+                          {L"customize", "the Customize row"}, {L"", "cleared"}};
 
 void ClientSearch() {
     if (g_sub >= std::size(kQueries)) {

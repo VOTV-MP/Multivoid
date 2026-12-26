@@ -58,7 +58,7 @@ bool JudgeOff(std::string& why) {
         return false;
     }
     if (Enabled(MS::NameplateCopyButton())) {
-        why = "off: the Copy to Custom button answers, and there is no style to copy";
+        why = "off: the Customize button answers, and there is no style to copy";
         return false;
     }
     if (Enabled(MS::Control(CR::rows::ui_plate_size.row))) {

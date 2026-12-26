@@ -1,4 +1,4 @@
-// coop/dev/mod_settings_drill_copy.cpp -- the nameplates arm's judges of the legs from Copy to Custom on: the button's words, the
+// coop/dev/mod_settings_drill_copy.cpp -- the nameplates arm's judges of the legs from Customize on: the button's words, the
 // values the copy stages, what Back leaves, the screen opened again, and what Apply and the game's Reset store. The presses and the
 // steps between them are in mod_settings_drill_nameplates.cpp. See mod_settings_drill_detail.h.
 
@@ -27,7 +27,7 @@ namespace PS = coop::plate_style;
 namespace U  = ue_wrap::umg;
 namespace NP = coop::dev::mod_settings_drill::detail::nameplates;
 
-constexpr const char* kCopyWords = "Copy";   // the msgid the section gives its button
+constexpr const char* kCopyWords = "Customize";   // the msgid the section gives its button
 
 // What the config holds of `row` in a snapshot, or "<none>".
 std::string StoredOf(const std::vector<MS::SavedValue>& now, const CR::Row* row) {
@@ -68,11 +68,11 @@ RV::Outcome JudgeButton(std::string& why) {
     void* const button = MS::NameplateCopyButton();
     void* const text = button ? U::ChildAt(button, 0) : nullptr;
     if (!text || !MS::calls::GetText(text, L"TextBlock", L"GetText", words)) {
-        why = "the Copy to Custom button's words could not be read";
+        why = "the Customize button's words could not be read";
         return RV::Outcome::Invalid;
     }
     if (words != coop::text::FromUtf8Lossy(l10n::T(kCopyWords))) {
-        why = "the Copy to Custom button reads '" + coop::text::ToUtf8(words) + "'";
+        why = "the Customize button reads '" + coop::text::ToUtf8(words) + "'";
         return RV::Outcome::Fail;
     }
     return RV::Outcome::Pass;

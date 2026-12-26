@@ -93,8 +93,8 @@ inline constexpr const char* kVerdictTag = "mod-settings-closed";
 // What a closed row says under the pointer: the msgids the product marks.
 inline constexpr const char* kWhyGuest = "These messages are off for everyone in this game.";
 inline constexpr const char* kWhyHost = "These messages are off for everyone: the switch is further down this page.";
-inline constexpr const char* kWhySpeakers = "To choose a device here, turn off Play voices through the game's sound.";
-inline constexpr const char* kWhyCopy = "To change it, press Copy to Custom.";
+inline constexpr const char* kWhySpeakers = "To choose a device here, turn off 3D voice through the game's audio.";
+inline constexpr const char* kWhyCopy = "To change it, press Customize.";
 inline constexpr const char* kWhyNoPlates = "No nameplates are shown.";
 inline constexpr const char* kWhyCustom = "The style is already Custom.";
 inline constexpr const char* kWhySize = "The style is Off, so there is no plate to size.";
@@ -197,7 +197,7 @@ void End();
 }
 
 // The nameplates arm: the drill that opens Settings at the main menu and judges the Nameplates section's gate (the Custom rows are
-// closed under every style but Custom and show that style's values), the Copy to Custom staging, Back, and the preview's tree. Once
+// closed under every style but Custom and show that style's values), the Customize staging, Back, and the preview's tree. Once
 // per frame tail while the arm is on. Game thread.
 namespace nameplates {
 void OnFrameTail();
@@ -215,7 +215,7 @@ bool JudgeRows(const coop::plate_style::PlateSpec& spec, bool open, const char* 
 bool PreviewIs(int want, const char* what, char* why, size_t len);
 }
 
-// The nameplates arm's judges of the legs from Copy to Custom on (mod_settings_drill_copy.cpp): the copy, Back, the screen
+// The nameplates arm's judges of the legs from Customize on (mod_settings_drill_copy.cpp): the copy, Back, the screen
 // opened again, Apply and Reset. False with `why`. Game thread.
 namespace copy {
 // Before the press: the button reads its words. Pass: press it; else the leg ends with this outcome and `why`.

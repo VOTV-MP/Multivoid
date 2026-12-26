@@ -1,11 +1,11 @@
 // coop/dev/mod_settings_drill_closed.cpp -- the mod-settings drill's closed arm (mod_settings_drill=closed): at the main menu's
-// Settings it picks what closes or hides another row and reads that row as a player meets it: the game's sound against
-// Speakers, voice chat and the talk mode against the activation level, the nameplate style against its own rows and the size,
-// and each of the host's Messages rules against the rows under it, where a closed row keeps what is staged and takes no pick.
-// Every step is judged right after the pick, which must have run a state pass, and the first wrong one ends it FAIL. Then the
-// two sections are shown for `rig: SHOT settings-closed-voice` and `rig: SHOT settings-closed-messages`; nothing is applied.
-// The red (mod_settings_drill_red=messages_rule_off): the Messages rows stay open. Run line (mp.py):
-// `menudrill --config mod_settings_drill=closed --verdict-tag mod-settings-closed`.
+// Settings it picks what closes or hides another row and reads that row as a player meets it: the game-audio voice switch against
+// the output device, voice chat and the talk mode against the activation threshold, the nameplate style against its own rows
+// and the size, and each of the host's Messages rules against the rows under it, where a closed row keeps what is staged and takes
+// no pick. Every step is judged right after the pick, which must have run a state pass, and the first wrong one ends it FAIL. Then
+// the two sections are shown for `rig: SHOT settings-closed-voice` and `rig: SHOT settings-closed-messages`; nothing is applied.
+// The red (mod_settings_drill_red=messages_rule_off): the Messages rows stay open. Run line (mp.py): `menudrill --config
+// mod_settings_drill=closed --verdict-tag mod-settings-closed`.
 
 #include "mod_settings_drill_detail.h"
 
@@ -121,7 +121,7 @@ bool Voice() {
            Check(WrongOpen(level, own), "voice chat on again");
 }
 
-// The Copy to Custom row, which is no row of the table: `why` null while its button answers, whose words `own` then takes.
+// The Customize row, which is no row of the table: `why` null while its button answers, whose words `own` then takes.
 bool Copies(const char* why, std::wstring& own, const char* when) {
     Look look;
     const char* wrong = nullptr;
@@ -130,7 +130,7 @@ bool Copies(const char* why, std::wstring& own, const char* when) {
     else if (!why) own = look.words;
     else if (look.words != coop::text::FromUtf8Lossy(l10n::T(why)) + L"\n\n" + own) wrong = "says other words under the pointer";
     if (!wrong) return true;
-    Finish(RV::Outcome::Fail, "%s: the Copy to Custom row %s: '%s'", when, wrong, coop::text::ToUtf8Exact(look.words).c_str());
+    Finish(RV::Outcome::Fail, "%s: the Customize row %s: '%s'", when, wrong, coop::text::ToUtf8Exact(look.words).c_str());
     return false;
 }
 

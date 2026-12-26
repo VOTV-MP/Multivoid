@@ -165,7 +165,7 @@ MS::Counts                  g_before;
 ue_wrap::CachedObjRef       g_menu;
 std::vector<MS::SavedValue> g_saved;
 std::vector<MS::SavedValue> g_seeded;          // every row's value once the Custom rows were seeded
-bool                        g_second = false;  // the second pass of Copy to Custom, which Apply and Reset follow
+bool                        g_second = false;  // the second pass of Customize, which Apply and Reset follow
 const char*                 g_shotName = "";   // the picture under way (`rig: SHOT <name>`), and where the drill goes after it
 Step                        g_shotNext = Step::Done;
 
@@ -265,7 +265,7 @@ void* Target() {
 const char* PressName() {
     switch (g_press) {
     case Press::Style: return "the Style combo";
-    case Press::Copy:  return "the Copy to Custom button";
+    case Press::Copy:  return "the Customize button";
     case Press::Back:  return "the screen's Back button";
     case Press::Apply: return "the screen's Apply button";
     case Press::Reset: return "the screen's Reset button";
@@ -587,7 +587,7 @@ void Tick() {
         Go(g_shotNext);
         return;
     }
-    // Copy to Custom from Terminal: the style is picked first (closed, Terminal's values), then the button is pressed.
+    // Customize from Terminal: the style is picked first (closed, Terminal's values), then the button is pressed.
     case Step::CopyBase: {
         std::string bad;
         const RV::Outcome button = copy::JudgeButton(bad);
@@ -603,7 +603,7 @@ void Tick() {
         // The press's own effect is the stage: wait for it.
         if (!Took()) {
             if (::GetTickCount64() - g_stepMs > kBoundMs / 4)
-                Finish(RV::Outcome::Invalid, "Copy to Custom needs the drill cursor (Slate hover): the press was posted on the "
+                Finish(RV::Outcome::Invalid, "Customize needs the drill cursor (Slate hover): the press was posted on the "
                                              "button's centre and its handler did not fire");
             return;
         }
@@ -698,7 +698,7 @@ void Tick() {
         }
         Finish(RV::Outcome::Pass,
                "the style list picks Off, which draws no preview plate; closed rows show each style and stage nothing, Custom opens "
-               "the stored rows, a picked size builds it again, Copy to Custom stages the style, Back drops it, the screen opened again keeps a following preview, Apply stores the "
+               "the stored rows, a picked size builds it again, Customize stages the style, Back drops it, the screen opened again keeps a following preview, Apply stores the "
                "copy and Reset puts the style back at its default and keeps the Custom rows");
         return;
     }

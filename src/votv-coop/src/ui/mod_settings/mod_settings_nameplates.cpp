@@ -1,5 +1,5 @@
 // ui/mod_settings/mod_settings_nameplates.cpp -- the Nameplates section's own parts: the state that opens the Custom rows only while
-// the style is Custom (a closed row shows the shown style's own value and, not being enabled, stages nothing), the Copy to Custom
+// the style is Custom (a closed row shows the shown style's own value and, not being enabled, stages nothing), the Customize
 // row, and the preview plate, built by the same composer as the plates over a player (with the style Off, a line that says no
 // plate is shown). See mod_settings_nameplates.h.
 
@@ -104,7 +104,7 @@ bool IsElement(size_t index) {
 bool g_gateOff = false;     // the dev red arm: a closed row stays enabled, so it stages as an open one does
 
 ue_wrap::CachedObjRef g_copyRow, g_copyButton, g_previewBox, g_caption, g_holder, g_outer;
-const char* g_copyWhy = nullptr;   // the reason the Copy to Custom row's words begin with, null for none
+const char* g_copyWhy = nullptr;   // the reason the Customize row's words begin with, null for none
 bool                  g_captionNone = false;   // the caption says that no plate is shown
 bool                  g_offDraws = false;      // the dev red arm: the preview draws under Off too
 NC::Composed          g_plate;          // the preview plate's widgets
@@ -131,7 +131,7 @@ constexpr uint8_t kCollapsedVis = 1, kSelfHitTestInvisibleVis = 4;
 // The style a state pass read once: its Custom rows are judged against it, so the ini is read once and not once a row.
 bool          g_inPass = false;
 PS::PresetId  g_passId{};   // read inside a pass only, which sets it first
-// The Copy to Custom row and the preview follow the search too: what each was last given (visibility + 1), and the game's answer
+// The Customize row and the preview follow the search too: what each was last given (visibility + 1), and the game's answer
 // for the Copy row's own label under the text it was asked with.
 uint8_t       g_copyVis = 0, g_previewVis = 0;
 std::wstring  g_copyQuery;
@@ -212,7 +212,7 @@ bool ReadyStyle(PS::PresetId id) { return id != PS::PresetId::Custom && id != PS
 
 void OnCopyClick(void* /*widget*/, void*) { Copy(); }
 
-std::wstring CopyLabel() { return coop::text::FromUtf8Lossy(l10n::T("Copy to Custom")); }
+std::wstring CopyLabel() { return coop::text::FromUtf8Lossy(l10n::T("Customize")); }
 
 // Why the Copy button does not answer under the style shown; null while it does.
 const char* CopyClosed() {
@@ -221,14 +221,13 @@ const char* CopyClosed() {
     return id == PS::PresetId::Off ? L10N_MARK("No nameplates are shown.") : L10N_MARK("The style is already Custom.");
 }
 
-// The Copy to Custom row's words under the pointer: why its button is closed, then what the button does.
+// The Customize row's words under the pointer: why its button is closed, then what the button does.
 bool DescribeCopy(void* row) {
     g_copyWhy = CopyClosed();
     std::wstring text;
     if (g_copyWhy) text = coop::text::FromUtf8Lossy(l10n::T(g_copyWhy)) + L"\n\n";
     text += coop::text::FromUtf8Lossy(
-        l10n::T("Fills the Custom rows with the style shown above and switches the style to Custom. Nothing is saved until you "
-                "press Apply."));
+        l10n::T("Starts your own style from the one chosen now. It replaces your earlier Custom once you press Apply."));
     return FIO::WriteTextProperty(row, L"description", text.c_str());
 }
 
@@ -237,20 +236,20 @@ void EnableCopy() {
     if (void* const button = g_copyButton.Get()) U::SetWidgetEnabled(button, ReadyStyle(ShownPreset()));
     void* const row = g_copyRow.Get();
     if (row && CopyClosed() != g_copyWhy && !DescribeCopy(row))
-        UE_LOGW("%s: the Copy to Custom row's description could not be written", kTag);
+        UE_LOGW("%s: the Customize row's description could not be written", kTag);
 }
 
-// The Copy to Custom row's three texts. The row's beginCalc writes the name and the button's into its widgets, now and at every
+// The Customize row's three texts. The row's beginCalc writes the name and the button's into its widgets, now and at every
 // later call of the game's.
 bool WriteCopyWords(void* row) {
     return FIO::WriteTextProperty(row, L"name", CopyLabel().c_str()) && DescribeCopy(row) &&
-           FIO::WriteTextProperty(row, L"buttonText", coop::text::FromUtf8Lossy(l10n::T("Copy")).c_str());
+           FIO::WriteTextProperty(row, L"buttonText", coop::text::FromUtf8Lossy(l10n::T("Customize")).c_str());
 }
 
 void OnRelabel() {
     if (void* const row = g_copyRow.Get()) {
         if (!WriteCopyWords(row) || !calls::Void(row, nullptr, L"beginCalc"))
-            UE_LOGW("%s: the Copy to Custom row could not be relabelled", kTag);
+            UE_LOGW("%s: the Customize row could not be relabelled", kTag);
     }
     if (void* const caption = g_caption.Get())
         E::SetWidgetText(caption, coop::text::FromUtf8Lossy(CaptionText(g_captionNone)).c_str());
@@ -263,18 +262,18 @@ bool AfterRow(size_t index, void* settings, void* body, const char** why) {
     const Places& w = Where();
     if (!w.found || index != w.preset) return true;
     void* const row = CreateWidget(settings, L"uicomp_settingsSlot_C");
-    if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"the Copy to Custom row", why)) return false;
+    if (!ExpectClass(row, L"uicomp_settingsSlot_C", L"the Customize row", why)) return false;
     void* const button = NS::DonorField(row, L"Button_button");
     if (!ExpectClass(button, L"Button", L"Button_button", why)) return false;
     const bool ok = FIO::WriteIntProperty(row, L"variableIndex", kFreeIndex) && FIO::WriteIntProperty(row, L"variableType", kButtonPage) &&
                     FIO::WriteNameProperty(row, L"specialCase", kSpecialCase) && FIO::WriteObjectProperty(row, L"parent", settings) &&
                     WriteCopyWords(row);
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") || !U::AddChild(body, row)) {
-        *why = "the Copy to Custom row's fields could not be set or the row could not be attached";
+        *why = "the Customize row's fields could not be set or the row could not be attached";
         return false;
     }
     if (!WC::BindClicked(button, &OnCopyClick)) {
-        *why = "the Copy to Custom button's click could not be bound";
+        *why = "the Customize button's click could not be bound";
         return false;
     }
     g_copyRow.Set(row);
@@ -332,7 +331,7 @@ bool ElementState(const Entry& e, RowState& out) {
     if (id == PS::PresetId::Custom) return true;
     // Under Off the Copy button is closed too, so there is no style to copy from: the preview's own words say why.
     const char* const reason = id == PS::PresetId::Off ? L10N_MARK("No nameplates are shown.")
-                                                       : L10N_MARK("To change it, press Copy to Custom.");
+                                                       : L10N_MARK("To change it, press Customize.");
     for (int k = 0; k < PS::kElementCount; ++k)
         if (w.element[k] == index) {
             const char* const shown = PS::ElementToken(PS::Preset(id), static_cast<PS::Element>(k));
@@ -355,7 +354,7 @@ void OnFilled() {
     Preview();
 }
 
-// The Copy to Custom row answers the game's search by its own label; the preview shows while one of the section's rows does.
+// The Customize row answers the game's search by its own label; the preview shows while one of the section's rows does.
 static void ApplyAlong(bool* shows) {
     const Places& w = Where();
     Section& sec = Sec();
