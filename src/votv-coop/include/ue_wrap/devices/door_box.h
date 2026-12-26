@@ -34,7 +34,8 @@ uint64_t ResolvedFamilyCount();
 bool IsDoorBox(void* obj);
 
 // The cross-peer identity: the level-export actor FName ("locker22",
-// "droneConsole_2", ...). Deterministic for placed actors. Empty on failure.
+// "droneConsole_2", ...). Deterministic for placed actors; a console another mod made in its
+// place at run time is named by where it stands. Empty on failure.
 std::wstring GetNameKey(void* actor);
 
 // Read `actor`'s opened bool into `out`. False if unresolved / wrong class.

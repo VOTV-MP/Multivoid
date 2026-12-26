@@ -23,8 +23,9 @@ bool IsConsole(void* obj);
 
 // Every console of the running world. The console is baked into the level and no lane keys it, so a
 // peer cannot name one over the wire; the host finds the one a sender stands at by asking its own
-// world and then its own reach. Found through the object index (world_instances), with no walk of the
-// object array. Fills up to `cap`, returns the count. Game thread.
+// world and then its own reach. A child of the class counts: a mod can put its own in the level in place
+// of the game's, as Photography Plus does. Found through the object index (world_instances), with no walk
+// of the object array. Fills up to `cap`, returns the count. Game thread.
 int32_t LiveConsoles(void** out, int32_t cap);
 
 // The console's lid: the keyboard is only pressable while it is open, which is the console's own
