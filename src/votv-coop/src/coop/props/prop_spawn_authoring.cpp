@@ -7,6 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/atv_spawn_ask.h"  // a spawn-menu ATV is asked of the host and cancelled here
+#include "coop/photo/photo_story.h"        // IsPlayersAct -- a thing made by hand with a Photography Plus tool
 #include "coop/props/prop_lifecycle.h"     // DestroyLocalProp -- a ghost the unscrew left, destroyed with no broadcast
 #include "coop/shots/shot_rows.h"   // IsShotActorClass -- a gun's shot actor is the shots lane's
 
@@ -42,6 +43,7 @@ void* g_unscrewFn       = nullptr;   // ATV_C::unscrewPanel -- the battery an un
 bool  g_unscrewBattery  = false;     // the unscrew now starting is the battery's branch
 ue_wrap::CachedObjRef g_unscrewBorn;  // the battery prop that branch's body spawned on this client, until its POST takes it
 ue_wrap::CachedObjRef g_batteryCls;   // prop_atvcarbattery_C, found again when a world reload has re-created it
+void* g_modActFn        = nullptr;   // a mod tool's own function that called the verb (photo_story::IsPlayersAct)
 void* g_pryEndFn        = nullptr;   // pryingCrowbar_C::End -- the crowbar a pry hands back
 bool  g_watchInstalled  = false;
 
@@ -111,6 +113,7 @@ sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
         static void* s_said[4] = {};
         static int   s_next = 0;
         void* c = call.callerFunction;
+        if (coop::photo_story::IsPlayersAct(c)) g_modActFn = c;
         if (c) {
             bool seen = false;
             for (void* p : s_said) if (p == c) { seen = true; break; }
@@ -181,6 +184,7 @@ bool BirthIsPlayerAuthored(void* born) {
     // consumer cannot hide it.
     void* const menuSpawn = coop::cheats::menu_click::SpawnFn();
     if (menuSpawn && sg::IsBodyActive(g_gamemodeSpawnFn, menuSpawn)) return true;
+    if (g_modActFn && sg::IsBodyActive(g_gamemodeSpawnFn, g_modActFn)) return true;
     // The toolgun, via the calling frame the native seam already holds: its ubergraph finishes the
     // actor itself. The pointer is cached on first sight -- the class is loaded by definition,
     // since its bytecode is what is running.
@@ -195,6 +199,7 @@ bool BirthIsPlayerAuthored(void* born) {
         return false;
     }
     if (caller == g_toolUberFn) return true;
+    if (coop::photo_story::IsPlayersAct(const_cast<void*>(caller))) return true;
     if (GunShotFrame(const_cast<void*>(caller))) {
         // A rocket, sticky bomb or bolt is the shots lane's shot actor (coop/shots): its flight stays the shooter's,
         // watchers see a show copy and its blast is the host's on request. Crossed as a player's birth, the host flew a

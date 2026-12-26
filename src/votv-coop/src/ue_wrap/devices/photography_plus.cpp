@@ -171,6 +171,8 @@ bool Present() {
 
 bool IsModActor(void* obj) { return obj && IsModClass(R::ClassOf(obj)); }
 
+void* Actor() { return Mod(); }
+
 uintptr_t World() { return reinterpret_cast<uintptr_t>(Handler()); }
 
 bool ReadAll(std::vector<Value>& out) {

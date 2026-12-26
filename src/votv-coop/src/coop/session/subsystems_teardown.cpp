@@ -5,6 +5,7 @@
 #include "coop/session/subsystems.h"
 #include "coop/photo/album_sync.h"
 #include "coop/photo/photo_delivery_hold.h"
+#include "coop/photo/photo_story.h"
 #include "coop/photo/photo_trip.h"
 #include "coop/photo/photography_plus_sync.h"
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
@@ -412,6 +413,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
     coop::album_sync::OnDisconnect();
+    coop::photo_story::OnDisconnect();
     coop::photo_trip::OnDisconnect();
     coop::photo_delivery_hold::OnDisconnect();
     coop::photography_plus_sync::OnDisconnect();

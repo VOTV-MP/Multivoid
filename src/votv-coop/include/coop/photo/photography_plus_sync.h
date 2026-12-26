@@ -14,6 +14,8 @@
 
 #include "coop/net/protocol.h"
 
+#include <string>
+
 namespace coop::net { class Session; }
 
 namespace coop::photography_plus_sync {
@@ -44,5 +46,8 @@ Counts Read();
 // A value was written from here as this player's own mod would (coop/photo/photo_trip, a drill): the call is ours, which the
 // watch passes over.
 void NoteOwnWrite();
+
+// CLIENT: asks the host to run a step of the mod's (coop/photo/photo_story names them) about the prop of key `key`, if any.
+void AskStep(const std::wstring& id, const std::wstring& key);
 
 }  // namespace coop::photography_plus_sync

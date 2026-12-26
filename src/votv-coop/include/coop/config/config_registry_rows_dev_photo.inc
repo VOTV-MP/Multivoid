@@ -15,3 +15,8 @@ CFG_ENUM(photo_trip_drill, "photo_trip_drill", "dev", "off", "off|on|red", "VOTV
     "level, and the client brings a photograph back from one and takes one in a dream [dev writes]. The host says `rig: VERDICT "
     "photo_trip PASS` when the mod noted both trips and its own album and progress hold both photographs. red: the mod is not told of "
     "the pause and the drill must FAIL.")
+CFG_ENUM(photo_story_drill, "photo_story_drill", "dev", "off", "off|on|red", "VOTVCOOP_PHOTO_STORY_DRILL",
+    "Drill (BOTH peers with Photography Plus, coop/dev/photo_story_drill.h): the host sets another place for the photo task and "
+    "stages a still delivery and a broken fax [dev writes]; the client must hold the place, keep its story switches down, and set "
+    "the delivery loose and mend the fax for everybody. The host says `rig: VERDICT photo_story PASS` when its world holds both. "
+    "red: coop/photo/photo_story does nothing and the client must say FAIL.")

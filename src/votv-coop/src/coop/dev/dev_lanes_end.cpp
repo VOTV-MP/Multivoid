@@ -175,6 +175,7 @@
 #include "coop/dev/photo_drill.h"  // [dev] the shared album and the Photography Plus progress
 #include "coop/dev/photo_delivery_drill.h"  // [dev] a photograph sold while an order waits
 #include "coop/dev/photo_trip_drill.h"  // [dev] photographs from a dream and another level
+#include "coop/dev/photo_story_drill.h"  // [dev] the mod's steps a client sets off
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
@@ -347,6 +348,7 @@ void EndSession() {
     coop::dev::photo_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::photo_delivery_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::photo_trip_drill::OnDisconnect();  // [dev] the drill's steps start over
+    coop::dev::photo_story_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::craft_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that made the craft keeps it for the joiner
     coop::dev::vending_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that finished its legs keeps the machine for the joiner
     coop::dev::window_drill::OnDisconnect();  // [dev] the bay window drill is judged afresh in the next life

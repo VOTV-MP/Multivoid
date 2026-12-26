@@ -7,6 +7,7 @@
 #pragma once
 
 #include "ue_wrap/devices/photography_plus.h"
+#include "ue_wrap/devices/photography_plus_story.h"
 
 #include <cstdint>
 #include <string>
@@ -57,12 +58,13 @@ bool DecodeState(const std::vector<uint8_t>& blob, State& out);
 
 // ---- a client to the host ----
 
+// A Step names no value: it asks the host to run a step of the mod's on its own copy (coop/photo/photo_story), by `id`.
 struct Change {
-    enum class Op : uint8_t { Flag = 1, Number = 2, Add = 3, Remove = 4 };
+    enum class Op : uint8_t { Flag = 1, Number = 2, Add = 3, Remove = 4, Step = 5 };
     Op           op = Op::Flag;
     std::wstring id;
     int32_t      number = 0;  // Flag: 0 or 1
-    std::wstring entry;       // Add, Remove
+    std::wstring entry;       // Add, Remove; Step: the key of the prop it is about, or nothing
 };
 inline constexpr size_t kMaxChanges = 256;
 
@@ -73,6 +75,14 @@ bool DecodeAsk(const std::vector<uint8_t>& blob, std::vector<Change>& out);
 
 // The changes applied to a value, on the host. False when the value's kind does not take this change, or the entry is not one.
 bool ApplyTo(Value& v, const Change& c);
+
+// The task's view (photography_plus_story) as two values of names the mod does not use, so it crosses with the rest.
+using TaskView = ue_wrap::photography_plus::TaskView;
+bool IsView(const std::wstring& id);
+std::vector<Value> FromView(const TaskView& v);
+bool ToView(const Value& object, const Value& land, TaskView& out);
+inline constexpr const wchar_t* kViewObject = L"multivoid task object";
+inline constexpr const wchar_t* kViewLand = L"multivoid task land";
 
 // The un-gated check of the parts above, once per process: "photo_progress selftest: PASS|FAIL".
 bool RunSelftest();

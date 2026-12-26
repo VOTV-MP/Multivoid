@@ -4,6 +4,7 @@
 #include "coop/props/trash_mirror.h"
 #include "coop/photo/album_sync.h"
 #include "coop/photo/photo_delivery_hold.h"
+#include "coop/photo/photo_story.h"
 #include "coop/photo/photo_trip.h"
 #include "coop/photo/photography_plus_sync.h"
 #include "coop/session/subsystems.h"
@@ -522,6 +523,7 @@ void Install(coop::net::Session& session) {
     coop::photo_flash_sync::Install(&session);  // a camera's shutter and flash on every peer
     coop::album_sync::Install(&session);  // the laptop's photo album, one for every player
     coop::photography_plus_sync::Install(&session);  // the Photography Plus mod's progress is the host's
+    coop::photo_story::Install(&session);  // the mod's steps a client sets off, run by the host
     coop::photo_trip::Install(&session);  // the mod's photograph taken on another level
     coop::photo_delivery_hold::Install(&session);  // HOST: the drone waits for the mod to see a photograph's delivery
     coop::door_dent_sync::Install(&session);  // a hit door's leaves stand where the host's do

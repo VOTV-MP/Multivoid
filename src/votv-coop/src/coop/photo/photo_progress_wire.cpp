@@ -70,6 +70,10 @@ constexpr Row kRows[] = {
     {L"hellQuestStage", Share::Number},
     {L"oddCameraFixes", Share::Number},
     {L"secBoothNotepadCheckedStage", Share::Number},
+    // Each player's copy shows its own hints, and all of them count toward the week's.
+    {L"THSpawnedThisWeek", Share::Number},
+    {L"daysSinceLastTHSpawn", Share::Number},
+    {L"totalTHSpawned", Share::Number},
 
     {L"purchasedAriralChatCopyButton", Share::Purchase},
     {L"purchasedBestiary", Share::Purchase},
@@ -311,7 +315,7 @@ bool DecodeAsk(const std::vector<uint8_t>& blob, std::vector<Change>& out) {
         if (out.size() >= kMaxChanges) return false;
         Change c;
         const uint8_t op = r.Get<uint8_t>();
-        if (op < static_cast<uint8_t>(Change::Op::Flag) || op > static_cast<uint8_t>(Change::Op::Remove)) return false;
+        if (op < static_cast<uint8_t>(Change::Op::Flag) || op > static_cast<uint8_t>(Change::Op::Step)) return false;
         c.op = static_cast<Change::Op>(op);
         c.id = GetId(r);
         c.number = r.Get<int32_t>();
@@ -351,8 +355,48 @@ bool ApplyTo(Value& v, const Change& c) {
         v.text = Join(s, have);
         return true;
     }
+    case Change::Op::Step:
+        return false;   // no value's change
     }
     return false;
+}
+
+bool IsView(const std::wstring& id) { return id == kViewObject || id == kViewLand; }
+
+std::vector<Value> FromView(const TaskView& v) {
+    Value o, l;
+    o.id = kViewObject;
+    o.number = v.kind;
+    o.flag = v.turbine;
+    o.real = v.maxDistance;
+    std::memcpy(o.vec, v.object, sizeof(v.object));
+    std::memcpy(o.xform, v.aim, sizeof(v.aim));
+    std::memcpy(o.xform + 3, v.axis, sizeof(v.axis));
+    o.xform[6] = v.minDistance;
+    o.xform[7] = v.minAccuracy;
+    l.id = kViewLand;
+    std::memcpy(l.xform, v.corner1, sizeof(v.corner1));
+    std::memcpy(l.xform + 3, v.corner2, sizeof(v.corner2));
+    std::memcpy(l.xform + 6, v.land, sizeof(v.land));
+    std::memcpy(l.xform + 9, v.landAim, sizeof(v.landAim));
+    return {o, l};
+}
+
+bool ToView(const Value& o, const Value& l, TaskView& out) {
+    if (o.id != kViewObject || l.id != kViewLand || o.number < 0 || o.number > 2) return false;
+    out.kind = static_cast<uint8_t>(o.number);
+    out.turbine = o.flag;
+    out.maxDistance = o.real;
+    std::memcpy(out.object, o.vec, sizeof(out.object));
+    std::memcpy(out.aim, o.xform, sizeof(out.aim));
+    std::memcpy(out.axis, o.xform + 3, sizeof(out.axis));
+    out.minDistance = o.xform[6];
+    out.minAccuracy = o.xform[7];
+    std::memcpy(out.corner1, l.xform, sizeof(out.corner1));
+    std::memcpy(out.corner2, l.xform + 3, sizeof(out.corner2));
+    std::memcpy(out.land, l.xform + 6, sizeof(out.land));
+    std::memcpy(out.landAim, l.xform + 9, sizeof(out.landAim));
+    return true;
 }
 
 bool RunSelftest() {
@@ -403,6 +447,20 @@ bool RunSelftest() {
         State none;
         check(!DecodeState(cut, none), "a cut state");
     }
+    TaskView view, seen;
+    view.kind = 1;
+    view.turbine = true;
+    view.minAccuracy = 0.9f;
+    view.axis[2] = 7.f;
+    view.landAim[1] = -3.f;
+    const std::vector<Value> rows = FromView(view);
+    check(ToView(rows[0], rows[1], seen) && seen.kind == 1 && seen.turbine && seen.minAccuracy == 0.9f && seen.axis[2] == 7.f &&
+              seen.landAim[1] == -3.f && !ToView(rows[1], rows[0], seen),
+          "a task's view");
+    std::vector<Change> steps;
+    check(DecodeAsk(EncodeAsk({Change{Change::Op::Step, L"a step", 0, L"key"}}, 0, 1), steps) && steps.size() == 1 &&
+              steps[0].entry == L"key" && !ApplyTo(kept, steps[0]),
+          "a step's ask");
     if (bad == 0) UE_LOGI("photo_progress selftest: PASS");
     return bad == 0;
 }

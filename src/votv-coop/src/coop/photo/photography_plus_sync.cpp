@@ -7,6 +7,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/photo/photo_progress_wire.h"
+#include "coop/photo/photo_story.h"
 #include "coop/world/balance_sync.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -152,7 +153,10 @@ bool SendTo(int slot, const std::vector<Value>& values, bool whole) {
 void HostLook() {
     g_dirty = false;
     std::vector<Value> changed;
-    for (auto& [id, v] : ReadMine()) {
+    std::map<std::wstring, Value> mine = ReadMine();
+    if (!mine.empty())
+        for (Value& v : coop::photo_story::HostView()) mine.insert_or_assign(v.id, std::move(v));
+    for (auto& [id, v] : mine) {
         if (!W::Crosses(W::ShareOf(id))) continue;
         const auto it = g_known.find(id);
         if (it != g_known.end() && it->second == v) continue;
@@ -164,6 +168,16 @@ void HostLook() {
     for (const Value& v : changed)
         UE_LOGI("photography_plus_sync: HOST '%ls' changed -- sent (flag %d, number %d, text %zu chars)", v.id.c_str(), v.flag ? 1 : 0,
                 v.number, v.text.size());
+}
+
+// The task's place is in no value the mod writes, so nothing marks its change.
+bool ViewMoved() {
+    if (!coop::photo_story::HostViewDue()) return false;
+    for (const Value& v : coop::photo_story::HostView()) {
+        const auto it = g_known.find(v.id);
+        if (it == g_known.end() || it->second != v) return true;
+    }
+    return false;
 }
 
 std::vector<Value> SharedNow() {
@@ -217,6 +231,10 @@ void ClientPut(const std::vector<Value>& values) {
     const std::map<std::wstring, Value> mine = ReadMine();
     bool numbers = false;
     for (const Value& v : values) {
+        if (W::IsView(v.id)) {
+            coop::photo_story::TakeView(v);
+            continue;
+        }
         const W::Share share = W::ShareOf(v.id);
         if (!W::Crosses(share)) continue;
         const auto it = mine.find(v.id);
@@ -267,6 +285,7 @@ void Install(N::Session* session) {
 
 void Tick() {
     if (!Sharing()) return;
+    if (IsHost() && g_world != 0 && !g_known.empty() && g_world == PP::World() && ViewMoved()) g_dirty = true;
     if (!g_dirty && !g_reload && g_owed.empty() && g_world != 0 && g_world == PP::World()) return;
     if (!PP::Present()) return;
     const bool newWorld = g_world != PP::World();
@@ -331,7 +350,8 @@ void OnAsk(const N::BlobChunkPayload& p, int senderSlot) {
     bool numbers = false;
     std::set<std::wstring> refused;
     for (const W::Change& c : asks) {
-        if (paced && RunChange(mine, c, numbers)) {
+        const bool step = c.op == W::Change::Op::Step;
+        if (paced && (step ? coop::photo_story::HostRun(c.id, c.entry) : RunChange(mine, c, numbers))) {
             UE_LOGI("photography_plus_sync: HOST slot %d: '%ls' op %u number %d entry '%ls'", senderSlot, c.id.c_str(),
                     static_cast<unsigned>(c.op), c.number, c.entry.c_str());
             continue;
@@ -380,5 +400,13 @@ Counts Read() {
 }
 
 void NoteOwnWrite() { g_dirty = true; }
+
+void AskStep(const std::wstring& id, const std::wstring& key) {
+    if (!Sharing() || IsHost()) return;
+    const std::vector<uint8_t> b = W::EncodeAsk({W::Change{W::Change::Op::Step, id, 0, key}}, 0, 1);
+    if (b.empty() || !coop::blob_chunks::SendBlob(g_session, N::ReliableKind::PhotoProgressAsk, g_seq++, b))
+        UE_LOGW("photography_plus_sync: CLIENT the step '%ls' could not be asked for", id.c_str());
+    else ++g_counts.asksSent;
+}
 
 }  // namespace coop::photography_plus_sync

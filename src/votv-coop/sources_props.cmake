@@ -16,6 +16,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/photo_flash_sync.cpp
     src/coop/photo/album_sync.cpp
     src/coop/photo/photo_delivery_hold.cpp
+    src/coop/photo/photo_story.cpp
     src/coop/photo/photo_trip.cpp
     src/coop/photo/photo_progress_wire.cpp
     src/coop/photo/photography_plus_sync.cpp

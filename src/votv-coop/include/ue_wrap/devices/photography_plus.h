@@ -37,6 +37,9 @@ bool Present();
 // Whether `obj` is this mod's ModActor_C (or its class), for a watch that fires for every mod's.
 bool IsModActor(void* obj);
 
+// The mod's ModActor_C, null when absent; Present() finds it.
+void* Actor();
+
 // An opaque mark of the value array's holder: another value is another world's. 0 when absent.
 uintptr_t World();
 

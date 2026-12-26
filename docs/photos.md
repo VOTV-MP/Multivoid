@@ -53,6 +53,20 @@ Which value is whose is a table in `coop/photo/photo_progress_wire`. A player's 
 camera's settings and what the mod keeps in a file of its own for them. What the host's drone is carrying is the host's
 alone. A value the table does not name is the host's on every peer.
 
+### What a client's player sets off
+
+Some of the mod's steps start where a player looks or presses and make or remove things of the world: a still delivery
+comes loose, a paper unfolds, a camera cuts the power. A client's copy ran them for itself, its new props were dropped as
+no player's births, and the mark that the step was done was shared, so the real things never came. `coop/photo/photo_story`
+refuses those steps on a client and asks the host for them by name; the host runs them on its own copy, and the props, the
+letter and the power reach everybody by their own lanes. A thing a player makes by hand with one of the mod's tools (a
+mended fax, a camera put in a false one's place, an opened bottle, a certificate off its board) is that player's birth and
+crosses as one.
+
+The `ModActor_C` also starts story events from its own tick, where there is no function to refuse: a client keeps down the
+four switches that tick reads. And what the laptop's camera page measures the day's task against is in no saved value, so
+the host sends it beside them, and a client holds it in place.
+
 ### A photograph sold while an order waits
 
 The mod notes a counted photograph aboard at take-off and pays when its loop, four times a second, finds the drone idle.
@@ -71,6 +85,11 @@ client adds the photograph as its own. The travel itself still ends the session,
 
 - The mod's events (its booth visitors, its cursed pictures, the kerfur's steps) start on the host only, and what they
   show stays on the host's screen: their actors are not mirrored.
+- Those events look for the host's player alone, so a client's coming near starts none of them.
+- A paper a client unfolds counts as the host's for the achievement and for what the mod keeps across a player's saves.
+- The mod's terminal commands are cheats of its author's: what a client's makes stays on that client.
+- A photograph a client prints on the fax is not shared; the game's own print is no player's birth yet.
+- How full the mod's self-filling fuel can is stays each copy's own count: `item_contents` keeps the game's own cans.
 - A host without Photography Plus keeps no progress, and a client that has the mod then sees its own copy's steps
   refused.
 - Values are matched by the names of version 1.0.3; a renamed one is the host's until the table learns it.
@@ -83,3 +102,5 @@ host judges what its world holds. `photo_drill=red` takes the numbers away: both
 fail. `photo_delivery_drill` sells a counted photograph with an order waiting, and its red holds nothing.
 `photo_trip_drill` stages a trip's start and return and a dream's photograph on a client, and its red leaves the mod
 untold of the pause.
+`photo_story_drill` gives the task another place on the host, stages a still delivery and a broken fax there, and has the
+client set one loose and mend the other; its red leaves all of it to the client's own copy.

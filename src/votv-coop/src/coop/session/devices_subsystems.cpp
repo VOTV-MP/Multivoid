@@ -19,6 +19,7 @@
 #include "coop/interactables/signal_sync.h"
 #include "coop/photo/album_sync.h"
 #include "coop/photo/photo_delivery_hold.h"
+#include "coop/photo/photo_story.h"
 #include "coop/photo/photo_trip.h"
 #include "coop/photo/photography_plus_sync.h"
 #include "coop/props/container_contents_sync.h"  // the world-container GObjStack slice
@@ -51,6 +52,7 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:email"}; coop::email_sync::Tick(); }  // email shadow poll (1 Hz; appends -> chunked broadcast, shrinks -> content-keyed deletes)
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:album"}; coop::album_sync::Tick(); }  // the photo album against what was last seen (4 Hz), one arrived picture a tick
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:photo_plus"}; coop::photography_plus_sync::Tick(); }  // the Photography Plus mod's written values
+    coop::photo_story::Tick();  // CLIENT: the mod starts no story event of its own, and its task is judged by the host's place
     coop::photo_trip::Tick();  // CLIENT: a photograph brought back from another level (a bool read once looked)
     coop::photo_delivery_hold::Tick();  // HOST: a drone held for the mod is let go (a bool read while none is)
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:signal"}; coop::signal_sync::Tick(); }  // saved-signals shadow poll (same shape on gamemode.savedSignals_0)

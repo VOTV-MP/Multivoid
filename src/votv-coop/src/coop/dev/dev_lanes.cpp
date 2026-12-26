@@ -37,6 +37,7 @@
 #include "coop/dev/sound_device_drill.h"  // [dev] the sound device ids kept for the game
 #include "coop/dev/photo_delivery_drill.h"  // [dev] a photograph sold while an order waits
 #include "coop/dev/photo_drill.h"  // [dev] the shared album and the Photography Plus progress
+#include "coop/dev/photo_story_drill.h"  // [dev] the mod's steps a client sets off
 #include "coop/dev/photo_trip_drill.h"  // [dev] photographs from a dream and another level
 #include "coop/dev/drone_call_drill.h"  // [dev] a client's console press flies the host's drone
 #include "coop/dev/dronesack_drill.h"  // [dev] a crate dropped onto the drone sack, both peers told
@@ -439,6 +440,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::nametag_drill::Tick(&session);  // [dev] the nametag drill (a latched read when off)
     coop::dev::drone_call_drill::Tick(&session);  // [dev] the drone console drill (a single bool read when off)
     coop::dev::photo_delivery_drill::Tick(&session);  // [dev] the photo delivery drill (a latched enum read when off)
+    coop::dev::photo_story_drill::Tick(&session);  // [dev] the photo story drill (a latched enum read when off)
     coop::dev::photo_trip_drill::Tick(&session);  // [dev] the photo trip drill (a latched enum read when off)
     coop::dev::photo_drill::Tick(&session);  // [dev] the photo drill (a latched enum read when off)
     coop::dev::dronesack_drill::Tick(&session);  // [dev] the drone sack drill (a single bool read when off)
