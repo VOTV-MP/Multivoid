@@ -13,6 +13,7 @@
 #include "coop/voice/voice_engine_play.h"
 #include "coop/voice/voice_keys.h"
 #include "coop/voice/voice_playback.h"
+#include "coop/voice/walkie.h"
 
 #include "coop/config/config.h"
 
@@ -241,18 +242,36 @@ void OnVoiceRangeRowChanged() {
                 coop::voice::DefaultRangeCm() * 0.5f);
 }
 
-// The server rule voice.radio_reach_all, applied at both ends this process has: its capture stops marking, and a host's relay
-// (coop/net/radio_relay) clears the mark a frame still carries. The row's subscriber is the one writer: a host's session
-// layer tells every server row as it begins (config_session.cpp, SessionLayerBegin), which may run before the transport
-// does, so the relay takes the value whatever the session's state. A client's relay is never asked.
-void OnVoiceRadioReachRowChanged() {
+// Who the radio reaches, applied at both ends this process has: its capture stops marking, its playback hears a marked voice as a
+// plain one, and a host's relay (coop/net/radio_relay) clears the mark a frame still carries. The server rules voice.radio_reach_all
+// and voice.radio_walkie decide it with the world (coop/voice/walkie). The rows' subscribers and the walkie's edge are its writers: a
+// host's session layer tells every server row as it begins (config_session.cpp, SessionLayerBegin), which may run before the
+// transport does, so the relay takes the value whatever the session's state. A client's relay is never asked.
+void ApplyRadioReach() {
+    namespace WK = coop::voice::walkie;
     const bool all = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_reach_all);
-    g_capture.SetRadioReaches(all);
+    g_capture.SetRadioReaches(all && WK::Works());
+    g_capture.SetOnAir(all && WK::OnAir());
+    static const bool sHearsAll = CFG::ResolveEnum(coop::config_registry::rows::walkie_pair_drill) == "red";  // [dev] the red
+    g_playback.SetRadioHeard(WK::Works() || sHearsAll, WK::Needed() && !sHearsAll);
     const std::string red = CFG::ResolveEnum(coop::config_registry::rows::radio_rule_red);
     auto& relay = g_session.load(std::memory_order_acquire)->RadioRelayState();
     relay.SetKeepsFlag(red == "keep");
-    if (red != "relay") relay.SetReachAll(all);  // [dev] the red: the relay is never told
-    UE_LOGI("voice_chat: the radio key reaches %s", all ? "everyone" : "as far as the voice range");
+    relay.SetJamClears(WK::Needed());
+    if (red != "relay") relay.SetReachAll(all && WK::TowerWorks());  // [dev] the red: the relay is never told
+}
+
+void OnVoiceRadioReachRowChanged() {
+    ApplyRadioReach();
+    UE_LOGI("voice_chat: the radio key reaches %s",
+            CFG::ResolveFlag(coop::config_registry::rows::voice_radio_reach_all) ? "everyone" : "as far as the voice range");
+}
+
+void OnVoiceWalkieRowChanged() {
+    const bool needed = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_walkie);
+    coop::voice::walkie::SetRule(needed);
+    ApplyRadioReach();
+    UE_LOGI("voice_chat: the radio needs %s", needed ? "a walkie-talkie and the radio tower" : "nothing");
 }
 
 }  // namespace
@@ -282,11 +301,15 @@ void SubscribeRows(coop::net::Session& session) {
     CFG::Subscribe(::coop::config_registry::rows::voice_volume, &OnVoiceVolumeRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_distance_cm, &OnVoiceRangeRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_radio_reach_all, &OnVoiceRadioReachRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_radio_walkie, &OnVoiceWalkieRowChanged);
+    coop::voice::walkie::SetRule(CFG::ResolveFlag(coop::config_registry::rows::voice_radio_walkie));
 }
 
 void Install(coop::net::Session* session) {
     // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
     coop::voice::jam::Install(session);
+    // So is the tower's state on a host, for the same reason.
+    if (coop::voice::walkie::Tick()) ApplyRadioReach();
     // Everything below is session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
     g_installed = true;
@@ -459,6 +482,7 @@ void OnDisconnectSlot(int slot) {
 
 void OnDisconnect() {
     coop::voice::jam::OnDisconnect();
+    coop::voice::walkie::OnDisconnect();
     coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
     g_capture.Stop();
     g_playback.Stop();

@@ -404,6 +404,11 @@ void RadioInit() {
 
 // The host's tick of a radio arm.
 void RadioHostTick(coop::net::Session& session) {
+    static bool sRuleOff = false;   // nobody in a drill carries a walkie-talkie
+    if (!sRuleOff) {
+        sRuleOff = true;
+        coop::config::SetForSession(coop::config_registry::rows::voice_radio_walkie, "0");
+    }
     if (HostArm()) HostSpeakTick(session);
     else ListenHostTick(session);
 }

@@ -2,7 +2,8 @@
 // each frame). With the server rule voice.radio_reach_all off it clears the radio flag, so the frame is a normal voice and carries
 // as far as the voice range. Then, while the host's game runs an event, a frame still on the radio is dropped: one a client sent,
 // before it is stored or relayed, and the host's own, before it is sent. The burst's stop marker (no voice in it) passes untouched,
-// so a receiver still ends the burst. `count` is the game's own activeEvents as of its last writer's edge (coop/voice/jam stores it
+// so a receiver still ends the burst. While the radio is a walkie-talkie, always on the air
+// (coop/voice/walkie), such a frame loses its flag instead: the voice is still heard beside the speaker. `count` is the game's own activeEvents as of its last writer's edge (coop/voice/jam stores it
 // on the game thread); the drops and the cleared flags are counted on whichever thread asked. A client never asks: the caller asks
 // only on a host, since the rule and the event count are the host's. Any thread.
 
@@ -28,6 +29,8 @@ public:
     void SetReachAll(bool all) { reachAll_.store(all, std::memory_order_relaxed); }
     uint32_t Unflagged() const { return unflagged_.load(std::memory_order_relaxed); }  // radio flags cleared
     void SetCount(int32_t n) { count_.store(n, std::memory_order_relaxed); }
+    // The radio is a walkie-talkie (server rule voice.radio_walkie): a jam clears the flag, and drops nothing.
+    void SetJamClears(bool clears) { jamClears_.store(clears, std::memory_order_relaxed); }
     int32_t Count() const { return count_.load(std::memory_order_relaxed); }
     uint32_t Dropped() const { return dropped_.load(std::memory_order_relaxed); }
     // The developer red voice_jam_drops_all: a jam drops every voice frame, not only radio.
@@ -41,8 +44,9 @@ public:
     Pass Take(VoiceFramePayload& frame) {
         if (frame.opusLen == 0) return Pass::AsSent;  // the stop marker: the flag alone, with audio, is no marker
         bool cleared = false;
-        if (!reachAll_.load(std::memory_order_relaxed) && !keepsFlag_.load(std::memory_order_relaxed) &&
-            (frame.flags & kVoiceFlagRadio) != 0) {
+        const bool refused = !reachAll_.load(std::memory_order_relaxed) && !keepsFlag_.load(std::memory_order_relaxed);
+        const bool jammed = jamClears_.load(std::memory_order_relaxed) && count_.load(std::memory_order_relaxed) > 0;
+        if ((refused || jammed) && (frame.flags & kVoiceFlagRadio) != 0) {
             frame.flags = static_cast<uint8_t>(frame.flags & ~kVoiceFlagRadio);
             unflagged_.fetch_add(1, std::memory_order_relaxed);
             cleared = true;
@@ -63,6 +67,7 @@ private:
 
     std::atomic<bool> reachAll_{true};
     std::atomic<bool> keepsFlag_{false};
+    std::atomic<bool> jamClears_{false};
     std::atomic<uint32_t> unflagged_{0};
     std::atomic<int32_t> count_{0};
     std::atomic<uint32_t> dropped_{0};

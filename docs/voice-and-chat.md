@@ -176,6 +176,24 @@ the SAT console's `scrape`, which zeroes it without `setEvent` (`coop/interactab
 change and when hosting starts (`coop/voice/jam`); the net thread reads the session's copy, and the log has one line at each end
 of a jam. A client's own event count is not the host's, so a client has no jam hint `[?]`.
 
+While the server rule `voice.radio_walkie` is on, as it is by default, the radio needs two things in the world
+(`coop/voice/walkie`): a walkie-talkie switched on, in the hand or the inventory, and a radio tower that is neither broken nor
+stolen. With both the player is on the air: the microphone opens by its level with no key, whatever `voice.mode` says, and all of it
+goes over the radio until the walkie-talkie is switched off or the microphone muted. Without either, the radio key carries as a
+normal voice, and another's radio is heard only as the voice it also is, near by. A speaker within 10 m is heard as that voice even
+with both, so two who stand together do not talk through static (`voice_playback`, `HeardFlags`); and a jam takes the radio mark off
+a frame and drops none, so an event silences the air and not the people beside you. A press of the key says which is missing, and a tower that breaks or is repaired is told to whoever has a walkie-talkie on.
+Each game judges its own player's walkie-talkie, so a changed client can talk without one `[RD]`; the tower is the host's, and its
+relay clears the radio mark of every frame while it is down. `coop/dev/walkie_drill` (`walkie_drill=1`, a host alone) judges the item, the switch and the tower;
+`coop/dev/walkie_pair_drill` how a client hears a host who speaks through one.
+
+The walkie-talkie is an item of ours (`coop/items/walkie_item`): two rows of the game's `list_props`, `walkie` switched on and
+`walkie_off` switched off, and the shop's row in `list_store`, written into the live tables at boot on every peer
+(`ue_wrap/engine/data_table::AddRow`, which proves the table's hash layout first and writes nothing when it does not hold).
+Both rows are the plain `prop_C`, so the switch is the item's name, and saves, drops, containers and the hand carry it as they
+carry any item. The right button in the hand swaps the two, in a session only. The meshes are `assets/paks/walkie.pak`; a game
+without that pak shows a cup.
+
 ### The mute
 
 A mute silences one player for everyone. From that moment their chat lines and their voice reach nobody, the host

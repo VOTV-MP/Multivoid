@@ -501,6 +501,8 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/voice_playback.cpp
     src/coop/voice/radio_fx.cpp
     src/coop/voice/jam.cpp
+    src/coop/voice/walkie.cpp
+    src/coop/items/walkie_item.cpp
   src/coop/dev/floppy_selftest.cpp
     src/coop/input/clipboard.cpp
     src/coop/input/game_window_proc.cpp

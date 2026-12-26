@@ -280,6 +280,7 @@ void HostArm() {
         return;
     }
     coop::config::SetForSession(CR::rows::voice_distance_cm, "1500");
+    coop::config::SetForSession(CR::rows::voice_radio_walkie, "0");   // nobody here carries a walkie-talkie
     Next(Step::Range);
 }
 

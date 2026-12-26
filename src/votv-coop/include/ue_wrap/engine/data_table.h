@@ -29,6 +29,18 @@ void* RowStruct(void* table);
 // False, with `out` empty and a line naming `who`, when the head is not plausible or a row is null.
 bool Rows(void* table, std::vector<RowRef>& out, const char* who);
 
+// The live row under `key`, or nullptr. Walks the storage; for a caller that asks once.
+uint8_t* FindRow(void* table, const reflection::FName& key);
+
+// Adds a row under `key`, a byte copy of `source` (a live row of the same table), and answers the new
+// row's bytes for the caller to change; the existing row when the key is taken already. A copied FText,
+// FString or array member shares its buffer with `source`, so the caller replaces each it means to own,
+// and neither row may be freed: the caller keeps the table rooted. The RowMap is the engine's TMap, whose
+// layout is proven on the live table first (the counts, and every row's hash bucket and chain); nullptr,
+// and nothing written, when it does not hold. A pointer into the RowMap's storage, such as a Rows()
+// walk's keys, is stale after it; the rows themselves do not move.
+uint8_t* AddRow(void* table, const reflection::FName& key, const uint8_t* source, const char* who);
+
 // A column read by the engine, one string per row in the same order. `member` may be the member's
 // Blueprint-mangled name or its plain one; the engine accepts either. False on any failure.
 bool ColumnAsStrings(void* table, const std::wstring& member, std::vector<std::wstring>& out);

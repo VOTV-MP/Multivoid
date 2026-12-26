@@ -1956,6 +1956,9 @@ msgstr ""
 "\n"
 "Off: only friends with your join code can find it. For the code to work, your game still registers your address, the game's name and version, and how many are playing (not who) with the server list. With Online services off nothing registers, and there is no code.]]"
 
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "[[On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone.]]"
+
 msgid "One for everyone"
 msgstr "[[One for everyone]]"
 
@@ -2180,6 +2183,9 @@ msgstr "[[Push to talk]]"
 
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds.]]"
+
+msgid "Radio needs a walkie-talkie"
+msgstr "[[Radio needs a walkie-talkie]]"
 
 msgid "Radio push to talk"
 msgstr "[[Radio push to talk]]"
@@ -2553,6 +2559,26 @@ msgstr "[[Strange alien cries are heard from three directions far away.]]"
 
 msgid "Style"
 msgstr "[[Style]]"
+
+msgid ""
+"Switched off: it neither sends nor hears.\n"
+"\n"
+"RMB in the hand to switch it on."
+msgstr ""
+"[[Switched off: it neither sends nor hears.\n"
+"\n"
+"RMB in the hand to switch it on.]]"
+
+msgid ""
+"Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"It works while the radio tower does.\n"
+"\n"
+"RMB in the hand to switch it off."
+msgstr ""
+"[[Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"It works while the radio tower does.\n"
+"\n"
+"RMB in the hand to switch it off.]]"
 
 msgid "Switches the red sky on; run it again to switch it off."
 msgstr "[[Switches the red sky on; run it again to switch it off.]]"
@@ -3057,6 +3083,12 @@ msgstr "[[The printer is already printing.]]"
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "[[The properties tool cannot change that in multiplayer]]"
 
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr "[[The radio tower is down: walkie-talkies don't work.]]"
+
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr "[[The radio tower works again: so do walkie-talkies.]]"
+
 msgid "The rain stops."
 msgstr "[[The rain stops.]]"
 
@@ -3514,6 +3546,18 @@ msgstr "[[Walk to a certain spot: knocks on a metal door, then an alien egg appe
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "[[Walk to a spot upstairs: a vent cover bursts off and crashes down.]]"
 
+msgid "Walkie-talkie"
+msgstr "[[Walkie-talkie]]"
+
+msgid "Walkie-talkie (off)"
+msgstr "[[Walkie-talkie (off)]]"
+
+msgid "Walkie-talkie switched off"
+msgstr "[[Walkie-talkie switched off]]"
+
+msgid "Walkie-talkie switched on"
+msgstr "[[Walkie-talkie switched on]]"
+
 msgid "Weather"
 msgstr "[[Weather]]"
 
@@ -3772,6 +3816,9 @@ msgstr "[[You may use cheats in this game. Press %s.]]"
 msgid "You may: %s."
 msgstr "[[You may: %s.]]"
 
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
+msgstr "[[You need a walkie-talkie to talk on the radio. The shop sells one.]]"
+
 #, c-format
 msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
 msgstr "[[You see nobody within %1$d m. To reach everyone, start with %2$s]]"
@@ -3899,6 +3946,9 @@ msgstr "[[Your turn on this board has ended.]]"
 
 msgid "Your voice"
 msgstr "[[Your voice]]"
+
+msgid "Your walkie-talkie is switched off."
+msgstr "[[Your walkie-talkie is switched off.]]"
 
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."

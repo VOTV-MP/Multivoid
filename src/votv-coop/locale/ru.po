@@ -2552,6 +2552,10 @@ msgstr ""
 "\n"
 "Выкл.: найти её смогут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш адрес, название и версия игры и число играющих (но не то, кто именно играет). Если онлайн-сервисы выключены, в список серверов не передаётся ничего, но и кода нет."
 
+#: include/coop/config/config_registry_rows.inc
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "Включено: радио работает только с включённой рацией и только пока работает радиовышка. Ваш голос тогда идёт в эфир сам, без клавиши. Рации продаются в магазине. Выключено: клавиша радио работает у всех."
+
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
 msgstr "Один общий"
@@ -2848,6 +2852,10 @@ msgstr "Нажми и говори"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
 msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. Клавиша рации доносит голос до всех на любом расстоянии, но во время события рация заглушена. Если хост отключил «Рация слышна всем», голос слышен как обычная речь. «Открытый микрофон»: вас слышно, когда вы говорите громче порога активации. Клавиши назначаются в настройках, кнопка «Binds»."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio needs a walkie-talkie"
+msgstr "Для радио нужна рация"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
@@ -3342,6 +3350,28 @@ msgstr "Издалека с трёх сторон доносятся стран�
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
 msgstr "Стиль"
+
+#: src/coop/items/walkie_item.cpp
+msgid ""
+"Switched off: it neither sends nor hears.\n"
+"\n"
+"RMB in the hand to switch it on."
+msgstr ""
+"Выключена: не передаёт и не принимает.\n"
+"\n"
+"ПКМ в руке, чтобы включить."
+
+#: src/coop/items/walkie_item.cpp
+msgid ""
+"Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"It works while the radio tower does.\n"
+"\n"
+"RMB in the hand to switch it off."
+msgstr ""
+"Включена: вас слышат все, у кого рация включена, никакую клавишу держать не нужно.\n"
+"Работает, пока работает радиовышка.\n"
+"\n"
+"ПКМ в руке, чтобы выключить."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Switches the red sky on; run it again to switch it off."
@@ -4011,6 +4041,14 @@ msgstr "Принтер уже печатает."
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "Инструмент свойств не может изменить это в мультиплеере"
 
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr "Радиовышка не работает: рации молчат."
+
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr "Радиовышка снова работает, рации тоже."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The rain stops."
 msgstr "Дождь прекращается."
@@ -4613,6 +4651,22 @@ msgstr "Дойдите до определённого места: стук в �
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "Подойдите к определённому месту наверху: крышка вентиляции срывается и с грохотом падает."
 
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie"
+msgstr "Рация"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie (off)"
+msgstr "Рация (выключена)"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched off"
+msgstr "Рация выключена"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched on"
+msgstr "Рация включена"
+
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"
 msgstr "Погода"
@@ -4948,6 +5002,10 @@ msgstr "В этой игре вам можно пользоваться чита
 msgid "You may: %s."
 msgstr "Вам можно: %s."
 
+#: src/coop/voice/walkie.cpp
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
+msgstr "Чтобы говорить по радио, нужна рация. Она продаётся в магазине."
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
@@ -5116,6 +5174,10 @@ msgstr "Ваша очередь на этой доске закончилась.
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Your voice"
 msgstr "Ваш голос"
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie is switched off."
+msgstr "Ваша рация выключена."
 
 #: src/coop/save/save_transfer.cpp
 #, c-format

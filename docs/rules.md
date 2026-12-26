@@ -26,6 +26,7 @@ player.
 |---|---|---|
 | Voice range | `voice.distance_cm` | How far a voice carries, in centimetres (4800 is 48 m). 0 means no limit. |
 | Radio reaches everyone | `voice.radio_reach_all` | On, the default, the radio key is heard by every player at any distance, over static. Off, it carries only as far as Voice range, like a normal voice, with no static. `[?]` |
+| Radio needs a walkie-talkie | `voice.radio_walkie` | On, the default, the radio works only for a player with a walkie-talkie switched on (the shop sells it, 50 points), whose voice then goes on the air with no key, and for nobody while the radio tower is broken. Off, the radio key works for everyone. `[?]` |
 | Tell everyone when someone joins or leaves | `chat.joins` | Whether players see the lines of others connecting, joining and leaving. Off, nobody sees them, the host included. |
 | Tell everyone about skin changes | `chat.skin_changes` | Whether the game announces when a player changes their skin. Off, nobody sees those lines. |
 | Tell everyone about emails and signals | `chat.shared_work` | Whether players see the lines of a deleted email or a caught signal. Off, nobody sees them, the host included. |

@@ -48,6 +48,10 @@ bool RunBody() {
     check(relay.Take(f) == Pass::Drop && relay.Dropped() == 1, "a jam drops a radio frame");
     f = Frame(kVoiceFlagWhisper, 10);
     check(relay.Take(f) == Pass::AsSent && relay.Dropped() == 1, "a jam passes a whisper");
+    relay.SetJamClears(true);
+    f = Frame(kVoiceFlagRadio, 10);
+    check(relay.Take(f) == Pass::Cleared && f.flags == 0 && relay.Dropped() == 1, "a jam leaves a walkie-talkie's voice, off the radio");
+    relay.SetJamClears(false);
     relay.SetDropsAll(true);
     f = Frame(0, 10);
     check(relay.Take(f) == Pass::Drop && relay.Dropped() == 2, "the drops-all red drops a normal voice");

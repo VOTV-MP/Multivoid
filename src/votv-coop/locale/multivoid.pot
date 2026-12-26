@@ -2516,6 +2516,10 @@ msgid ""
 "Off: only friends with your join code can find it. For the code to work, your game still registers your address, the game's name and version, and how many are playing (not who) with the server list. With Online services off nothing registers, and there is no code."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. Your voice then goes on the air with no key to hold. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr ""
+
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
 msgstr ""
@@ -2809,6 +2813,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation level. Keys: Settings, Binds."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio needs a walkie-talkie"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
@@ -3302,6 +3310,21 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid ""
+"Switched off: it neither sends nor hears.\n"
+"\n"
+"RMB in the hand to switch it on."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid ""
+"Switched on: everyone who has one switched on hears you, with no key to hold.\n"
+"It works while the radio tower does.\n"
+"\n"
+"RMB in the hand to switch it off."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -3971,6 +3994,14 @@ msgstr ""
 msgid "The properties tool cannot change that in multiplayer"
 msgstr ""
 
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The rain stops."
 msgstr ""
@@ -4571,6 +4602,22 @@ msgstr ""
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie (off)"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched off"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched on"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Weather"
 msgstr ""
@@ -4899,6 +4946,10 @@ msgstr ""
 msgid "You may: %s."
 msgstr ""
 
+#: src/coop/voice/walkie.cpp
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
+msgstr ""
+
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
@@ -5066,6 +5117,10 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Your voice"
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie is switched off."
 msgstr ""
 
 #: src/coop/save/save_transfer.cpp
