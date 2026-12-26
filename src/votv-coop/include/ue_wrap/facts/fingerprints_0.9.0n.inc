@@ -714,6 +714,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_igp_c", L"microwave", L"prop_igp_c.microwave", 0xcfef0b5cd644a379ull, 0xbae304169f6ef2ceull},
     {L"prop_inator_c", L"playerhanduse_lmb", L"prop_inator_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0x351d8ec903d488d4ull},
     {L"prop_inventorycontainer_drone_c", L"receivebeginplay", L"prop_inventorycontainer_drone_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xe9032bc7f165cf08ull},
+    {L"prop_kerfuromega_col_c", L"actionoptionindex", L"prop_kerfuromega_col_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xc3a1faf2afc01267ull},
+    {L"prop_kerfuromega_col_gamer_c", L"actionoptionindex", L"prop_kerfuromega_col_gamer_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xfae8c519e95c98dbull},
     {L"prop_lambert_c", L"healing", L"prop_lambert_c.healing", 0x6a2d5d90ab51fa2dull, 0xc027dcda34054ddbull},
     {L"prop_lemonade_c", L"executeubergraph_prop_lemonade", L"prop_lemonade_c.executeubergraph_prop_lemonade", 0xd3c93c9d2749b427ull, 0xc00c85cec3696ebdull},
     {L"prop_librarian_c", L"attemptignite", L"prop_librarian_c.attemptignite", 0x6a2d5d90ab51fa2dull, 0x0536eed23ba18e48ull},
