@@ -113,7 +113,9 @@ default or by a level threshold, with a gain and a rolling-peak limiter
 (`coop/voice/voice_capture`). Before the gain the noise suppressor takes the room out of the microphone
 (`coop/voice/noise_suppressor`: RNNoise, a small recurrent network, and a gate on its voice probability; its weights are embedded in
 the DLL), by the setting `voice.noise_suppression`, on by default. It adds 20 milliseconds, and the level threshold opens only on a frame
-the network takes for a voice, so a key press does not open the microphone `[?]`. A voice key (talk, whisper, radio or mute) is taken at its press, and only when that press
+the network takes for a voice, so a key press does not open the microphone: `[V]` for made-up
+clicks over pink noise (`noise_drill`, red `noise_drill_red=suppress`), `[?]` for a real keyboard. The network is not believed for its first 120
+milliseconds, in which it takes any room for a voice. A voice key (talk, whisper, radio or mute) is taken at its press, and only when that press
 is not typed into a text field, the game's or ours: an open screen with no focused field leaves the key to the voice
 (`coop/voice/voice_keys`) `[V]`. Frames stream unreliable through the host, sequence-stamped
 (`coop/voice/voice_chat`). On receive, a per-slot jitter buffer delivers in-order frames at once
@@ -127,7 +129,7 @@ master mix, so with this on it records other players' voices `[?]`. Off, a playb
 ours mixes the slots to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
 (`coop/voice/voice_gain`): linear distance attenuation and a vertical fade; with the walls rule on the fade by height is left out.
-Within 1.5 metres the side a voice comes from fades out. Whispering halves the radius. The listener is the camera, where the engine
+Within 1.5 metres the side a voice comes from fades out, its loudness does not. Whispering halves the radius. The listener is the camera, where the engine
 hears the game's sounds from, and the speaker is the puppet's head; both are read at every tick a voice is heard. The voice range is the host's
 setting (`voice.distance_cm`, in centimetres: `/set` or Settings > Multiplayer: Voice chat,
 or the host's multivoid.ini); 0 is unlimited,
@@ -154,7 +156,8 @@ times a second for each speaker heard, and for one speaker a tick at most, the s
 ends on the Visibility channel. A clear line is an open voice whichever way either player faces. A blocked one costs about 8 decibels and everything over some 900 Hz for one wall or floor,
 up to 20 decibels and 350 Hz for several, and less when there is a way around: points up to 2.5 metres beside, above and below the
 obstacle are tried, and the shorter the detour through an open one the less is lost, so a doorway or a stairwell lets a voice through and a
-small thing on the line hardly matters (`coop/voice/wall_paths`). The answer is eased over some 120 milliseconds. A radio voice, and every
+small thing on the line hardly matters (`coop/voice/wall_paths`). The two bodies, what either player holds and what they drive are
+no wall. The answer is eased over some 120 milliseconds. A radio voice, and every
 voice at an unlimited range but a whisper, passes through walls untouched `[?]`.
 
 ### The radio
@@ -287,6 +290,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Limit | Evidence |
 |---|---|
 | What a wall is made of does not matter: glass and concrete muffle alike | `[V]` `coop/voice/wall_paths` |
+| A trash clump another client carries may count as a small thing in the way: only the host knows whose hand it is in | `[?]` `coop/voice/voice_chat` |
 | A detour longer than one bend is not looked for: a voice two corners away is heard through the walls | `[V]` `coop/voice/wall_paths` |
 | The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `coop/voice/voice_playback` |
 | No automatic gain: the manual gain is what ships | `[V]` `coop/voice/voice_capture` |
