@@ -483,7 +483,7 @@ void Install(coop::net::Session& session) {
     coop::props::container_act_request::Install(&session);  // the take watch (CLIENT asks the host first); CLIENT: takes its answer and replays a grant
     coop::props::pack_handover::Install(&session);  // CLIENT: takes the news of a hand-over
     coop::prop_act_request::Install(&session);  // the six take-or-use watches (CLIENT asks the host, HOST honours a reservation); CLIENT: the host's answer, and the replay of a grant
-    coop::kerfur_form_assembler::Install(&session);  // script-body gate consumer: watch the two conversion verbs
+    coop::kerfur_form_assembler::Install(&session);  // script-body gate consumer: watch the conversion verbs
     coop::prop_hold_claim::Install(&session);  // one hold per keyed prop or printed object: the host keeps the first and refuses a second
     coop::prop_tool_flags::Install(&session);  // the toolgun's prop-properties tool: tool_propProps_C's init watched
     coop::prop_stick_sync::Install(&session);  // wall-attachable stick mirror (camera-on-wall -- commit observer -> PropStickState; receiver replays forceStick)
@@ -717,7 +717,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     if (isHost) { PP::Scope _s{PP::Bucket::Interactable}; coop::broom_push::Tick(); }  // HOST: stream the props and clumps a broom stroke pushed (AFTER the drain above, which names the trash that same stroke dispensed)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_throw::Tick(); }  // the records of throws that waited out their grant (before the drain that reads them)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_drop_intent::Tick(&session); }  // CLIENT: author a PropDropIntent for a detected place whose Key is parked (cheap no-op when empty / on host)
-    { PP::Scope _s{PP::Bucket::TrashWatch};    coop::kerfur_form_assembler::Tick(); }  // GT FName-resolve the 2 verbs + bind the containment seams (latches once; no-op after)
+    { PP::Scope _s{PP::Bucket::TrashWatch};    coop::kerfur_form_assembler::Tick(); }  // GT FName-resolve the verbs + bind the containment seams (latches once; no-op after)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::kerfur_command::Tick(); }  // menu commands; HOST: each sender's queued request, paced
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::remover_request::Tick(); }  // the init watch's settle; HOST: each sender's queued remover press, judged and paced
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::hit_intent::Tick(); }  // HOST: each sender's queued hit, judged and paced

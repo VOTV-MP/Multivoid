@@ -1,6 +1,6 @@
 // coop/creatures/kerfur_convert_host.h -- the HOST executor half of the kerfur conversion: the
-// KerfurConvertRequest execution (the real verb, run on the host's copy) and the CONVERGE at the verb's
-// return (the captured successor registered, BindFormActor into a KerfurConvert broadcast). The verb's
+// KerfurConvertRequest execution (the game's own turn_off or press, run on the host's copy) and the
+// CONVERGE at the verb's return (the captured successor registered, BindFormActor into a KerfurConvert). The verb's
 // gate watches live in kerfur_convert.{h,cpp}, the CLIENT half in kerfur_convert_client.h. Feature
 // narrative: kerfur_convert.h.
 //
@@ -27,11 +27,11 @@ void SetSession(coop::net::Session* session);
 // both resolve. A collar variant's dropKerfurProp is looked up where used.
 void SetClasses(void* npcClass, void* propClass);
 
-// Resolved verb refs and the request latch. Pushed ONLY at the Install SUCCESS site, so
+// The kill flag's offset and the request latch. Pushed ONLY at the Install SUCCESS site, so
 // OnConvertRequest's gate flips exactly when the feature is live. Fail-closed: the DISABLED install
 // state, where a verb's signature changed, never reaches here, so a request in that state is DROPPED
 // rather than CallFunction-ing a signature-changed verb over a zeroed 16-byte frame.
-void SetVerbs(void* spawnKerfuroFn, int32_t killOff);
+void SetVerbs(int32_t killOff);
 
 // HOST-only receiver for KerfurConvertRequest (wired in event_dispatch_intent). Refuses an unknown sender, a
 // request before install resolved and an eid outside the host range into the lane's refusal tally, and queues the
@@ -43,10 +43,11 @@ void OnConvertRequest(const coop::net::KerfurConvertPayload& payload, uint8_t se
 // lane's tally. The slot is the router's, 0xFF for an unknown sender. Game thread.
 void NoteRefused(uint8_t senderPeerSlot, const char* why);
 
-// HOST per pump tick: serves one queued request per sender at a bounded rate, in arrival order. It checks the
-// kerfur as it is now (a live one of the right form, not in kill mode), runs the real verb on the host's copy, and
-// the verb's return converges it through ConvergeAtReturn, inside the call. Then says the refusals' summed line.
-// Game thread.
+// HOST per pump tick: serves one queued request per sender at a bounded rate, in arrival order, once the
+// requester_feedback seams are ready. It checks the kerfur as it is now (a live one of the right form, not in kill
+// mode), then runs dropKerfurProp, or for a turn-on the box's own press, on the host's copy inside the asker's
+// feedback scope; the verb's return converges it through ConvergeAtReturn, inside the call. Then says the
+// refusals' summed line. Game thread.
 void Tick();
 
 // Instruments (the kerfur_flood drill, coop/dev/hostile_drill_kerfur), game thread, per client slot (0 for any

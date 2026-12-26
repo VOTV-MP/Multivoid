@@ -166,6 +166,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/kerfur_disc_carry.cpp
     src/coop/creatures/kerfur_entity.cpp
     src/coop/creatures/kerfur_form_assembler.cpp
+    src/coop/creatures/kerfur_inline_turn_on.cpp
     src/coop/creatures/kerfur_prop_adoption.cpp
     src/coop/creatures/kerfur_reconcile.cpp
     src/coop/creatures/kerfus_brain.cpp

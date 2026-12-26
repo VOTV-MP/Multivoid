@@ -12,6 +12,9 @@ CFG_FLAG(kerfur_convert_drill, "kerfur_convert_drill", "dev", false, "VOTVCOOP_K
     "turns one off by its verb and back on by the prop's turn-on action while a disc of its own lies 2 m "
     "away, then says whether both conversions applied, each form stood when its own call returned, the "
     "carried disc arrived once and its own disc survived. '[KERFUR-DRILL] client DONE' ends it.")
+CFG_FLAG(kerfur_inline_off, "kerfur_inline_off", "dev", false, "VOTVCOOP_KERFUR_INLINE_OFF",
+    "Developer red arm: never set. The turn-on that two kerfur boxes make inside their own actionOptionIndex is not "
+    "watched. kerfur_convert_drill=gamer must then end FAIL.")
 CFG_FLAG(kerfus_drill, "kerfus_drill", "dev", false, "VOTVCOOP_KERFUS_DRILL",
     "Drill (BOTH peers): the host stays put; the client presses the plain kerfur (the Kerfus) on, walks to "
     "a pile the director keeps 10 m from the host, and the Kerfus must settle by the client, not the host; "

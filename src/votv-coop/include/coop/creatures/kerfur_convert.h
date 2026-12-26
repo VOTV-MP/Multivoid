@@ -2,7 +2,8 @@
 // decided at its verb. The game's verbs: turn off runs dropKerfurProp, which spawns the prop (and a
 // floppy if carried) at the NPC's transform, or at (0,0,20000) in the flesh room, and destroys the
 // NPC, refused for a sentient kerfur; turn on runs spawnKerfuro, which spawns the NPC upright 50 cm
-// above the prop's spawn point, keeping only its yaw, and destroys the prop. Both are Blueprint calls
+// above the prop's spawn point, keeping only its yaw, and destroys the prop. Two boxes turn on inside
+// their own actionOptionIndex instead (kerfur_inline_turn_on). The verbs are Blueprint calls
 // ProcessEvent never sees, and the script-body gate sees on every route. So a client's gate refuses
 // the verb and asks the host, and no form of its own is ever made; the host's verb, its own or a
 // request's, converges at its return on the successor its bracket captured (kerfur_form_assembler) --
@@ -23,9 +24,9 @@ class Session;
 
 namespace coop::kerfur_convert {
 
-// Idempotent install, retried from the pump tick until the kerfur classes load: resolves the two verbs and the
-// kill flag offset for the host's request path and registers this lane's gate watches on the two verbs. Refuses
-// to install if a verb grew parameters.
+// Idempotent install, retried from the pump tick until the kerfur classes load: resolves dropKerfurProp and the
+// kill flag offset for the host's request path and registers this lane's gate watches on the verbs. Refuses
+// to install if dropKerfurProp grew parameters.
 void Install(coop::net::Session* session);
 
 // The host executor half lives in kerfur_convert_host.h, the client half in kerfur_convert_client.h.

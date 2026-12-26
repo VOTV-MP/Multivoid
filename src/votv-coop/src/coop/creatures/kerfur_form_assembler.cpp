@@ -1,20 +1,19 @@
-// coop/creatures/kerfur_form_assembler.cpp -- see kerfur_form_assembler.h. Registers the two
-// conversion verbs (dropKerfurProp, spawnKerfuro) with the EX_Local dispatch substrate and,
-// with its own post-hooks on FinishSpawningActor and K2_DestroyActor, measures whether a
-// kerfur-form spawn or self-destroy lands inside the verb's bracket. The counters accrue
-// whenever the session is active and both summary lines are dumped at disconnect, so a run
-// never ends having measured nothing; the per-catch verbose lines sit behind the
-// script_gate_log row with a cap, and every line carries the role. Attribution is
-// deterministic: a spawn is the successor when its class is a kerfur form (the floppy is told
-// apart by class), and a destroy is the verb's own victim when the dying actor is the
-// bracket's context. On top of the counters, an in-bracket or in-request-scope successor
-// spawn stores the finished actor in a one-shot thread-local slot that kerfur_convert consumes
-// at the paired destroy edge, so it no longer guesses the successor by proximity. This module
-// suppresses and converges nothing; the verb bodies run unchanged.
+// coop/creatures/kerfur_form_assembler.cpp -- see kerfur_form_assembler.h. Registers the conversion verbs
+// (dropKerfurProp, spawnKerfuro, the inline turn-on of kerfur_inline_turn_on) with the script-body gate and,
+// with its own post-hooks on FinishSpawningActor and K2_DestroyActor, measures whether a kerfur-form spawn
+// or self-destroy lands inside the verb's bracket. The counters accrue whenever the session is active and
+// both summary lines are dumped at disconnect, so a run never ends having measured nothing; the per-catch
+// verbose lines sit behind the script_gate_log row with a cap, and every line carries the role. Attribution
+// is deterministic: a spawn is the successor when its class is a kerfur form (the floppy is told apart by
+// class), and a destroy is the verb's own victim when the dying actor is the bracket's context. On top of
+// the counters, an in-bracket or in-request-scope successor spawn stores the finished actor in a one-shot
+// thread-local slot that kerfur_convert consumes at the paired destroy edge, so it no longer guesses the
+// successor by proximity. This module suppresses and converges nothing; the verb bodies run unchanged.
 
 #include "coop/creatures/kerfur_form_assembler.h"
 
 #include "coop/config/config.h"
+#include "coop/creatures/kerfur_inline_turn_on.h"  // the boxes whose own actionOptionIndex is the turn-on
 #include "coop/element/element.h"    // ElementId, kInvalidId (gate 1 per-eid read)
 #include "coop/element/registry.h"   // Registry::EidForActor (gate 1 per-eid read)
 #include "coop/net/session.h"
@@ -46,23 +45,31 @@ namespace E  = coop::element;
 // The watch tags echoed back in the gate's call.
 constexpr int kVerbTurnOff = 1;  // dropKerfurProp -- NPC -> prop (destroys the NPC self)
 constexpr int kVerbTurnOn  = 2;  // spawnKerfuro   -- prop -> NPC (destroys the prop self)
+constexpr int kVerbInlineOn = 3;  // a box's actionOptionIndex at the turn-on action -- prop -> NPC, the same
 
-// The two blueprint functions watched, and the two native seams. The rows' names are the identity the
-// ambient window publishes (gate on the name, never on the tag), so the same pointers are what
-// InKerfurVerb compares.
+// The two verbs watched by name here (the inline turn-on's rows are kerfur_inline_turn_on's), and the two
+// native seams. The rows' names are the identity the ambient window publishes (gate on the name, never on the
+// tag), so the same pointers are what InKerfurVerb compares.
 UE_FACT_FN(kRowDropKerfurProp, "kerfur_form_assembler", nullptr, L"dropKerfurProp", AnyClass);
 UE_FACT_FN(kRowSpawnKerfuro, "kerfur_form_assembler", nullptr, L"spawnKerfuro", AnyClass);
 UE_FACT_FN(kRowFinishSpawningActor, "kerfur_form_assembler", L"GameplayStatics", L"FinishSpawningActor", Declared);
 UE_FACT_FN(kRowK2DestroyActor, "kerfur_form_assembler", L"Actor", L"K2_DestroyActor", Declared);
 
-// Is the calling thread inside one of our own two verbs? The gates below must not test the
+// The inline bracket: the body and the box it opened with. Its name says nothing, many classes'
+// actionOptionIndex being watched, so it is known by the two.
+thread_local void* tls_inlineFn  = nullptr;
+thread_local void* tls_inlineBox = nullptr;
+
+// Is the calling thread inside one of our own verbs? The gates below must not test the
 // active flag alone: it is true for any registered verb on this thread, and other modules
 // publish verb ids 1 and 2 for their own verbs (the container's addObject, the drive's put-in and
 // pulled-out, the broom's stroke), so the id would not help either. Under a foreign verb's
 // bracket an unrelated spawn would count as ours and the request-scope test would go false.
 // Reachable: the coin gun destroying a kerfur prop nests our destroy inside its bracket.
 bool InKerfurVerb(const sg::Active& av) {
-    if (!av.active || !av.name) return false;
+    if (!av.active) return false;
+    if (tls_inlineFn && av.function == tls_inlineFn && av.object == tls_inlineBox) return true;
+    if (!av.name) return false;
     return av.name == kRowDropKerfurProp.Name() || av.name == kRowSpawnKerfuro.Name() ||
            std::wcscmp(av.name, kRowDropKerfurProp.Name()) == 0 ||
            std::wcscmp(av.name, kRowSpawnKerfuro.Name()) == 0;
@@ -90,7 +97,7 @@ std::atomic<std::uint64_t> g_destroySelfInWindow{0}; // dying actor == bracket C
 std::atomic<std::uint64_t> g_destroyOtherInWindow{0};// a kerfur-class actor != Context destroyed inside a bracket (anomaly)
 std::atomic<std::uint64_t> g_destroyKerfurOutWindow{0}; // a kerfur-class actor destroyed OUTSIDE any bracket
 std::atomic<std::uint64_t> g_catchTurnOff{0};        // dropKerfurProp bodies caught at the gate
-std::atomic<std::uint64_t> g_catchTurnOn{0};         // spawnKerfuro bodies caught at the gate
+std::atomic<std::uint64_t> g_catchTurnOn{0};         // turn-on bodies caught at the gate
 
 // The observe gates, measuring what the repoint-at-birth design rests on. Gate 1: does the
 // verb's context actor carry an eid at entry? The repoint has no source otherwise. Also the
@@ -201,6 +208,9 @@ bool OwnVerbRunning() {
 
 // The gate's pre callback, observe-only: every verb runs.
 sg::Verdict OnVerbEntry(const sg::Call& b) {
+    if (b.tag == kVerbInlineOn &&
+        coop::kerfur_inline_turn_on::Read(b).kind != coop::kerfur_inline_turn_on::Kind::TurnOn)
+        return sg::Verdict::Run;  // the body's other actions open no bracket
     if (b.tag == kVerbTurnOff) g_catchTurnOff.fetch_add(1, std::memory_order_relaxed);
     else                       g_catchTurnOn.fetch_add(1, std::memory_order_relaxed);
 
@@ -220,18 +230,34 @@ sg::Verdict OnVerbEntry(const sg::Call& b) {
         tls_bracketEntryEid = entryEid;
         tls_capturedForm = nullptr;      // a fresh capture slot per outermost verb
         tls_capturedFormIdx = -1;
+        tls_inlineFn = nullptr;
+        tls_inlineBox = nullptr;
     } else if (bound && entryEid == tls_bracketEntryEid) {
         g_entrySameEidReentry.fetch_add(1, std::memory_order_relaxed);
+    }
+    if (b.tag == kVerbInlineOn) {
+        tls_inlineFn = b.function;
+        tls_inlineBox = b.object;
     }
 
     if (!LogVerbose()) return sg::Verdict::Run;
     if (g_logged.fetch_add(1, std::memory_order_relaxed) >= kLogCap) return sg::Verdict::Run;
-    const wchar_t* verb = (b.tag == kVerbTurnOff) ? kRowDropKerfurProp.Name() : kRowSpawnKerfuro.Name();
+    const wchar_t* verb = (b.tag == kVerbTurnOff)  ? kRowDropKerfurProp.Name()
+                          : (b.tag == kVerbTurnOn) ? kRowSpawnKerfuro.Name()
+                                                   : L"actionOptionIndex";
     std::wstring cls = R::ClassNameOf(b.object);
     UE_LOGI("[kerfur_asm][%s] VERB %ls tag=%d Context=%p class=%ls depth=%d outermost=%d eid=%s%u (observe-only)",
             RoleTag(), verb, b.tag, b.object, cls.c_str(), b.depth, outermost ? 1 : 0,
             bound ? "" : "UNBOUND:", bound ? entryEid : 0u);
     return sg::Verdict::Run;
+}
+
+// The inline body is over: its bracket goes with it, or a box that stood through it would still read as in a verb
+// at its next other action.
+void OnInlineEnd(const sg::Call& b) {
+    if (b.function != tls_inlineFn || b.object != tls_inlineBox) return;
+    tls_inlineFn = nullptr;
+    tls_inlineBox = nullptr;
 }
 
 // The spawn seam, a FinishSpawningActor post-hook; the result is the finished actor.
@@ -453,8 +479,10 @@ void Install(coop::net::Session* session) {
     s_tried = true;
     const bool off = sg::WatchName(kRowDropKerfurProp, kVerbTurnOff, &OnVerbEntry, nullptr);
     const bool on  = sg::WatchName(kRowSpawnKerfuro,   kVerbTurnOn,  &OnVerbEntry, nullptr);
-    if (off && on) UE_LOGI("kerfur_form_assembler: the two conversion verbs are registered");
-    else UE_LOGE("kerfur_form_assembler: a conversion verb watch was refused (turn_off=%d turn_on=%d)", off ? 1 : 0, on ? 1 : 0);
+    const bool inl = coop::kerfur_inline_turn_on::Watch(kVerbInlineOn, &OnVerbEntry, &OnInlineEnd);
+    if (off && on && inl) UE_LOGI("kerfur_form_assembler: the conversion verbs are registered");
+    else UE_LOGE("kerfur_form_assembler: a conversion verb watch was refused (turn_off=%d turn_on=%d inline=%d)",
+                 off ? 1 : 0, on ? 1 : 0, inl ? 1 : 0);
 }
 
 void Tick() {

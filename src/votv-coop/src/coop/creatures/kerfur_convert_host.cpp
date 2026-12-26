@@ -7,6 +7,7 @@
 
 #include "coop/creatures/kerfur_entity.h"
 #include "coop/creatures/kerfur_form_assembler.h"
+#include "coop/creatures/kerfur_inline_turn_on.h"  // kAction, the box's turn-on action
 #include "coop/creatures/npc_sync.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/npc.h"
@@ -20,6 +21,8 @@
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_lifecycle.h"
+#include "coop/requester_feedback/requester_feedback.h"  // the scope of a verb the host runs for a client
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -43,7 +46,6 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // SetVerbs at the success site; read-only on the game thread here).
 void* g_kerfurNpcClass  = nullptr;
 void* g_kerfurPropClass = nullptr;
-void* g_spawnKerfuroFn  = nullptr;
 int32_t g_killOff       = -1;
 std::atomic<bool> g_ready{false};  // the request latch
 
@@ -86,6 +88,16 @@ bool NewFormPose(void* newForm, const char* what, EL::ElementId oldEid, ue_wrap:
 // own by-name call would have done. The base declares it, so a kerfur always has one.
 void* PickDropPropFn(void* cls) {
     return R::FindDispatchFunctionCached(cls, L"dropKerfurProp");
+}
+
+// The turn-on is the box's own press, actionOptionIndex at the turn-on action: each box decides in its own
+// graph, which calls spawnKerfuro or spawns the creature itself, and Asmodena's first asks that the box
+// burns. The graphs read the action alone, so the player and the hit stay zero.
+bool PressTurnOn(void* box, void* cls) {
+    void* fn = R::FindDispatchFunctionCached(cls, L"actionOptionIndex");
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && f.Set<uint8_t>(L"action", coop::kerfur_inline_turn_on::kAction) && ue_wrap::Call(box, f);
 }
 
 // The dead prop form's element, released without a broadcast (the actor is a map key only, never
@@ -229,11 +241,21 @@ void RunRequest(const coop::net::KerfurConvertPayload& payload, uint8_t senderPe
         RefuseAtServe(senderPeerSlot, "kill mode (SP parity)");
         return;
     }
+    if (coop::requester_feedback::Refused()) {  // no scope can stand: the verb would show its feedback on the host
+        RefuseAtServe(senderPeerSlot, "requester_feedback's seams are refused");
+        return;
+    }
     UE_LOGI("kerfur_convert: HOST running %s eid=%u for slot %u's request", what, payload.elementId, senderPeerSlot);
-    uint8_t frame[16] = {};  // the verbs take no params (install-guarded); a zeroed frame for safety
+    // The verb's hints and sounds are the asker's.
+    const coop::requester_feedback::Scope feedback(senderPeerSlot, 0);
     g_runningObject = actor;
     g_runningSlot = senderPeerSlot;
-    R::CallFunction(actor, payload.toProp ? PickDropPropFn(cls) : g_spawnKerfuroFn, frame);
+    if (payload.toProp) {
+        uint8_t frame[16] = {};  // dropKerfurProp takes no params (install-guarded); a zeroed frame for safety
+        R::CallFunction(actor, PickDropPropFn(cls), frame);
+    } else if (!PressTurnOn(actor, cls)) {
+        UE_LOGW("kerfur_convert: turn-on eid=%u -- the box's press could not be called", payload.elementId);
+    }
     g_runningObject = nullptr;
     g_runningSlot = -1;
 }
@@ -275,6 +297,10 @@ void Tick() {
     if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
     for (uint8_t slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         g_slots[slot].queue.Serve(kBudget, coop::net::NowMs, [&](const coop::net::KerfurConvertPayload& p) {
+            // A run's feedback goes to the asker: the head waits for those seams, or runs into the refusal when
+            // they never will stand.
+            if (!coop::requester_feedback::Ready() && !coop::requester_feedback::Refused())
+                return coop::net::Served::Wait;
             RunRequest(p, slot);
             return coop::net::Served::Done;
         });
@@ -294,9 +320,8 @@ void SetClasses(void* npcClass, void* propClass) {
     g_kerfurPropClass = propClass;
 }
 
-void SetVerbs(void* spawnKerfuroFn, int32_t killOff) {
-    g_spawnKerfuroFn = spawnKerfuroFn;
-    g_killOff        = killOff;
+void SetVerbs(int32_t killOff) {
+    g_killOff = killOff;
     g_ready.store(true, std::memory_order_release);
 }
 

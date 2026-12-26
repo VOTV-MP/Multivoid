@@ -1,18 +1,15 @@
-// coop/creatures/kerfur_form_assembler.h -- the kerfur FORM-FLIP assembler, a consumer of
-// the script-body gate (ue_wrap/core/script_gate) on the two conversion verbs.
+// coop/creatures/kerfur_form_assembler.h -- the kerfur FORM-FLIP assembler, a consumer of the script-body gate
+// (ue_wrap/core/script_gate) on the conversion verbs.
 //
-// The turn-on and turn-off verbs (spawnKerfuro / dropKerfurProp) are BP-internal
-// EX_LocalVirtualFunction self-calls, invisible to both ProcessEvent and Func
-// patches (docs/coop-dispatch-visibility.md), so which successor a conversion
-// produced could only be guessed at, by proximity and timing. The substrate gives
-// a DETERMINISTIC bracket at the verb itself.
+// The verbs spawnKerfuro / dropKerfurProp are BP-internal EX_LocalVirtualFunction self-calls, invisible to both
+// ProcessEvent and Func patches (docs/coop-dispatch-visibility.md), so which successor a conversion produced
+// could only be guessed at, by proximity and timing. The gate gives a DETERMINISTIC bracket at the verb itself;
+// two boxes' turn-on, the body of their own actionOptionIndex (kerfur_inline_turn_on), is bracketed the same.
 //
-// On each in-window kerfur-form
-// successor spawn, this module STORES the finished actor B -- pointer, live index
-// and form -- in a one-shot thread-local slot, and does nothing else with it:
-// kerfur_convert CONSUMES it at the verb's return, where the host converges the
-// conversion on exactly the successor the verb made. The routing stays there;
-// this file only publishes B.
+// On each in-window kerfur-form successor spawn, this module STORES the finished actor B (pointer, live index,
+// form) in a one-shot thread-local slot, and does nothing else with it: kerfur_convert CONSUMES it at the verb's
+// return, where the host converges the conversion on exactly the successor the verb made. The routing stays
+// there; this file only publishes B.
 
 #pragma once
 
@@ -48,7 +45,7 @@ bool IsCapturedForm(void* actor);
 // death is the conversion's, and KerfurConvert carries it. GT-only, thread-local.
 bool HasCapturedForm(bool wantNpc);
 
-// Watch the two conversion verbs by name at ue_wrap::script_gate -- both roles: a client's
+// Watch the conversion verbs by name at ue_wrap::script_gate -- both roles: a client's
 // verb is refused (kerfur_convert) and never opens a window, and its catches still count; the
 // session's hold keeps the gate running. Called from subsystems::Install (world-up, session
 // active); registers once per process. The capture store and the observe counters accrue for as

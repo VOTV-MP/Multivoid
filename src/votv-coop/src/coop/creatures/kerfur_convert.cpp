@@ -9,6 +9,7 @@
 #include "coop/creatures/kerfur_convert_host.h"    // the converge and the request execution
 #include "coop/creatures/kerfur_entity.h"          // the resolved classes, ReleaseKerfurForEid
 #include "coop/creatures/kerfur_form_assembler.h"  // HasCapturedForm
+#include "coop/creatures/kerfur_inline_turn_on.h"  // the boxes whose own actionOptionIndex is the turn-on
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -47,32 +48,33 @@ int32_t g_killOff          = -1;  // kerfurOmega_C::kill bool (the BP's own turn
 // The base verb declarers, whose signatures the install checks. dropKerfurProp is overridden by the
 // collar variants; the host runs the most-derived declarer, looked up on the target's own class.
 void* g_dropPropFnBase     = nullptr;  // kerfurOmega_C::dropKerfurProp
-void* g_spawnKerfuroFn     = nullptr;  // prop_kerfurOmega_C::spawnKerfuro (sole declarer)
 
-// This lane's gate watches on the two verbs; the form assembler keeps its own on the same names.
+// This lane's gate watches on the verbs; the form assembler keeps its own on the same ones.
 constexpr const wchar_t* kTurnOffVerb = L"dropKerfurProp";
 constexpr const wchar_t* kTurnOnVerb  = L"spawnKerfuro";
 UE_FACT_FN(kRowDropKerfurProp, "kerfur_convert", nullptr, L"dropKerfurProp", AnyClass);
 UE_FACT_FN(kRowSpawnKerfuro, "kerfur_convert", nullptr, L"spawnKerfuro", AnyClass);
 constexpr int kWatchTurnOff = 0x4B430001;  // 'KC' 1
 constexpr int kWatchTurnOn  = 0x4B430002;
+constexpr int kWatchInlineOn = 0x4B430003;  // the turn-on a box makes in its own actionOptionIndex
 
 // ---- the verb, on a client: refused, and asked of the host ----------------------------------
 
-// A client never converts: the host owns which form a kerfur has. The player's own press reaches
-// the verb from the kerfur's own graph (the radial menu's turn_off, the prop's E-press), and a drill
-// standing in for it through ProcessEvent with no calling frame; both are asked of the host. Another
-// actor's graph -- the gray event, the UFO dropper -- is refused without a request: the host's copy of
-// that event converts the host's kerfur. Game thread.
+// A client never converts: the host owns which form a kerfur has. The player's own press is asked of the
+// host; any other call -- the gray event, the UFO dropper -- is refused without a request, the host's copy
+// of that event converting the host's kerfur. `press` says which the call is: for dropKerfurProp and
+// spawnKerfuro the player's press reaches them from the kerfur's own graph, or from a drill through
+// ProcessEvent with no calling frame; an inline turn-on is entered by the player's graph or a remote's, so
+// there the `player` it is handed tells. Game thread.
 bool g_saidEventRefusal = false;
+bool g_saidUnreadable = false;
 
-void RefuseOnClient(coop::net::Session* s, const sg::Call& c, bool toProp) {
+void RefuseOnClient(coop::net::Session* s, const sg::Call& c, bool toProp, bool press) {
     const char* what = toProp ? "turn_off" : "turn-on";
-    const bool press = !c.callerObject || c.callerObject == c.object;
     if (!press) {
         if (!g_saidEventRefusal) {
             g_saidEventRefusal = true;
-            const std::wstring caller = R::ClassNameOf(c.callerObject);
+            const std::wstring caller = c.callerObject ? R::ClassNameOf(c.callerObject) : std::wstring(L"no caller");
             UE_LOGI("kerfur_convert[client]: %s from %ls's graph refused -- the host's own copy of it converts "
                     "the host's kerfur (said once per session)", what, caller.c_str());
         }
@@ -110,12 +112,36 @@ struct OpenVerb {
 };
 std::vector<OpenVerb> g_open;
 
+// An inline body whose `action` does not read: a client cannot tell it from a turn-on, so it is refused and
+// not asked; the host runs it. Said once a session.
+sg::Verdict Unreadable(bool client) {
+    if (!g_saidUnreadable) {
+        g_saidUnreadable = true;
+        if (client) {
+            UE_LOGW("kerfur_convert[client]: a kerfur box's actionOptionIndex has no readable action -- refused and "
+                    "not asked (said once per session)");
+        } else {
+            UE_LOGE("kerfur_convert: a kerfur box's actionOptionIndex has no readable action -- run unwatched, a "
+                    "turn-on by it would not converge (said once per session)");
+        }
+    }
+    return client ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
 sg::Verdict OnVerbPre(const sg::Call& c) {
     auto* s = LoadSession();
     if (!s || !s->running()) return sg::Verdict::Run;
     const bool toProp = (c.tag == kWatchTurnOff);
-    if (s->role() == coop::net::Role::Client) {
-        RefuseOnClient(s, c, toProp);
+    const bool client = s->role() == coop::net::Role::Client;
+    bool press = !c.callerObject || c.callerObject == c.object;
+    if (c.tag == kWatchInlineOn) {
+        const auto call = coop::kerfur_inline_turn_on::Read(c);
+        if (call.kind == coop::kerfur_inline_turn_on::Kind::OtherAction) return sg::Verdict::Run;
+        if (call.kind == coop::kerfur_inline_turn_on::Kind::Unreadable) return Unreadable(client);
+        press = call.ownPress;
+    }
+    if (client) {
+        RefuseOnClient(s, c, toProp, press);
         return sg::Verdict::Cancel;
     }
     const OpenVerb entry{c.object, R::InternalIndexOf(c.object), c.function,
@@ -131,6 +157,10 @@ sg::Verdict OnVerbPre(const sg::Call& c) {
 void OnVerbPost(const sg::Call& c) {
     auto* s = LoadSession();
     if (!s || s->role() != coop::net::Role::Host) return;
+    // An inline body's other actions opened nothing.
+    if (c.tag == kWatchInlineOn &&
+        coop::kerfur_inline_turn_on::Read(c).kind != coop::kerfur_inline_turn_on::Kind::TurnOn)
+        return;
     for (auto it = g_open.begin(); it != g_open.end(); ++it) {
         if (it->object != c.object) continue;
         const OpenVerb o = *it;
@@ -168,14 +198,12 @@ void Install(coop::net::Session* session) {
     coop::kerfur_entity::SetKerfurClasses(g_kerfurNpcClass, g_kerfurPropClass);
 
     if (!g_dropPropFnBase) g_dropPropFnBase = R::FindFunction(g_kerfurNpcClass, kTurnOffVerb);
-    if (!g_spawnKerfuroFn) g_spawnKerfuroFn = R::FindFunction(g_kerfurPropClass, kTurnOnVerb);
     if (g_killOff < 0)     g_killOff = R::FindPropertyOffset(g_kerfurNpcClass, L"kill");
 
     coop::kerfur_convert_host::SetClasses(g_kerfurNpcClass, g_kerfurPropClass);
 
-    if (!g_dropPropFnBase || !g_spawnKerfuroFn) {
-        UE_LOGE("kerfur_convert: partial resolve (drop=%p spawn=%p) -- module DISABLED (a recooked kerfur Blueprint)",
-                g_dropPropFnBase, g_spawnKerfuroFn);
+    if (!g_dropPropFnBase) {
+        UE_LOGE("kerfur_convert: dropKerfurProp did not resolve -- module DISABLED (a recooked kerfur Blueprint)");
         return;
     }
     if (g_killOff < 0) {
@@ -183,11 +211,10 @@ void Install(coop::net::Session* session) {
         // by a request; single-player denies it).
         UE_LOGW("kerfur_convert: kerfurOmega_C 'kill' offset unresolved -- BP murder-guard not replicated");
     }
-    // The host hands the verbs a zeroed 16-byte frame because they take no params; should a game
+    // The host hands dropKerfurProp a zeroed 16-byte frame because it takes no params; should a game
     // update add one, the module refuses to install rather than over-read the frame.
-    if (!R::FunctionParams(g_dropPropFnBase).empty() ||
-        !R::FunctionParams(g_spawnKerfuroFn).empty()) {
-        UE_LOGE("kerfur_convert: verb signature changed (dropKerfurProp/spawnKerfuro now take params) -- module DISABLED (re-RE the conversion BPs)");
+    if (!R::FunctionParams(g_dropPropFnBase).empty()) {
+        UE_LOGE("kerfur_convert: verb signature changed (dropKerfurProp now takes params) -- module DISABLED (re-RE the conversion BPs)");
         return;
     }
 
@@ -195,14 +222,15 @@ void Install(coop::net::Session* session) {
     // the base's. The watch settles at the call; a refused registration is a full table, logged by the gate.
     const bool off = sg::WatchName(kRowDropKerfurProp, kWatchTurnOff, &OnVerbPre, &OnVerbPost);
     const bool on  = sg::WatchName(kRowSpawnKerfuro, kWatchTurnOn, &OnVerbPre, &OnVerbPost);
-    if (!off || !on) {
-        UE_LOGE("kerfur_convert: the gate refused a verb watch (turn_off=%d turn-on=%d) -- module DISABLED",
-                off ? 1 : 0, on ? 1 : 0);
+    const bool inl = coop::kerfur_inline_turn_on::Watch(kWatchInlineOn, &OnVerbPre, &OnVerbPost);
+    if (!off || !on || !inl) {
+        UE_LOGE("kerfur_convert: the gate refused a verb watch (turn_off=%d turn-on=%d inline turn-on=%d) -- "
+                "module DISABLED", off ? 1 : 0, on ? 1 : 0, inl ? 1 : 0);
         return;
     }
-    // The verb refs and the request latch flip only at this success site; the disabled paths above
+    // The kill offset and the request latch flip only at this success site; the disabled paths above
     // never reach it, so requests drop there (fail closed; see kerfur_convert_host.h).
-    coop::kerfur_convert_host::SetVerbs(g_spawnKerfuroFn, g_killOff);
+    coop::kerfur_convert_host::SetVerbs(g_killOff);
     UE_LOGI("kerfur_convert: installed (killOff=%d; the conversion is decided at the verb's gate)", g_killOff);
 }
 
@@ -233,6 +261,7 @@ bool TryCaptureKerfurPropDestroy(void* actor, coop::element::ElementId dyingEid)
 void OnDisconnect() {
     g_open.clear();  // game thread, as the gate callbacks and the destroy seam that read it
     g_saidEventRefusal = false;
+    g_saidUnreadable = false;
     coop::kerfur_convert_host::OnDisconnect();
 }
 
