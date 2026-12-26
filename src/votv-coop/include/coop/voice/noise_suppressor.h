@@ -31,6 +31,7 @@ public:
 private:
     ::DenoiseState* state_ = nullptr;
     ::RNNModel* model_ = nullptr;
+    int   settleFrames_ = 0; // 10 ms frames left until the network is believed
     int   holdFrames_ = 0;   // 10 ms frames the gate stays open after the last voice
     float gate_ = 0.0f;
 };
