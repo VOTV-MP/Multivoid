@@ -61,6 +61,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/own_skin_drill_lists.cpp
     src/coop/dev/skin_import_drill.cpp
     src/coop/dev/skin_import_red.cpp
+    src/coop/dev/skins_screen_drill.cpp
+    src/coop/dev/skins_screen_drill_press.cpp
     src/coop/dev/skins_screen_red.cpp
     src/coop/dev/server_skin_drill.cpp
     src/coop/dev/server_skin_drill_host.cpp

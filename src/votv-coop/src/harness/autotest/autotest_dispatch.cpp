@@ -30,6 +30,7 @@
 #include "coop/dev/backup_skin_drill.h"
 #include "coop/dev/own_skin_drill.h"
 #include "coop/dev/skin_import_drill.h"
+#include "coop/dev/skins_screen_drill.h"
 #include "coop/dev/server_skin_drill.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/dish_server_drill.h"
@@ -293,6 +294,9 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // on every dispatch route, with state observables and a negative arm.
     SpawnIfEnum(coop::config_registry::rows::script_gate_drill, "script-body gate drill",
                &ScriptGateDrillThread, role);
+    // The Skins screen's drill in a hosted world: its pause arm (the menu arms are SpawnMenuDrills').
+    SpawnIfEnum(coop::config_registry::rows::skins_screen_drill, "skins screen drill", &coop::dev::skins_screen_drill::Thread,
+                role);
     // The spawn-menu cross-peer drill: the client drives the menu's own spawn, both peers diff
     // their own world for the catalog row.
     SpawnIf("VOTVCOOP_RUN_MENUSPAWN_DRILL", "spawn-menu cross-peer drill", &MenuSpawnDrillThread, role);
@@ -433,6 +437,9 @@ void SpawnMenuDrills() {
                 coop::net::Role::Client);
     // A model file made into a skin of the player's folder, renamed and removed.
     SpawnIfEnum(coop::config_registry::rows::skin_import_drill, "skin import drill", &coop::dev::skin_import_drill::Thread,
+                coop::net::Role::Client);
+    // The Skins screen's drill: its arms at the main menu.
+    SpawnIfEnum(coop::config_registry::rows::skins_screen_drill, "skins screen drill", &coop::dev::skins_screen_drill::Thread,
                 coop::net::Role::Client);
 }
 
