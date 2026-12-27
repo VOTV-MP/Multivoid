@@ -5,7 +5,7 @@
 // holds a row on the driven-prop channel (coop/props/prop_drive_host) for every prop it gathered: one that is not up yet
 // is lifted by those under it, and one that is down is hit by those that fall after it. At the end the rows are let go,
 // and each ends where its prop comes to rest. A client holds no rows: the event's ship, light and hum there are
-// coop/world/zero_gravity_show's.
+// coop/world/zero_gravity_show's. Which player the event gathers round is coop/world/zero_gravity_circle's.
 //
 // Game thread.
 
@@ -17,8 +17,8 @@ namespace coop::net { class Session; }
 
 namespace coop::zero_gravity {
 
-// Called from the subsystems' install pass, any number of times: keeps the session and watches the
-// event's cloak.
+// Called from the subsystems' install pass, any number of times: keeps the session, watches the
+// event's cloak and installs its lanes' seams.
 void Install(coop::net::Session* session);
 
 // Per gameplay tick. HOST: holds the gathered props' rows while the event runs, and lets them go after it.
