@@ -211,7 +211,7 @@ CFG_ENUM_FAILCLOSED(net_ice, "net.ice", "net", "all", "all|relay", nullptr, "VOT
 CFG_SCOPE(net_ice, Machine)
 CFG_PLACE(net_ice, Settings)
 
-// The receive-boundary novelty cap (coop/text/novelty_ledger.h). A letter the process has not drawn before is
+// The receive-boundary novelty cap (coop/comms/novelty_ledger.h). A letter the process has not drawn before is
 // rasterised when it is first drawn, and chat text is the one attacker-controlled string in the process. These
 // bound how fast new letters may enter, not the total (the ledger is monotone by design). Filed under [net]
 // because what they police is an inbound peer field: the refusal happens beside the strict UTF-8 decode, not at

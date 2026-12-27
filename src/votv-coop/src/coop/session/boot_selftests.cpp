@@ -2,6 +2,7 @@
 
 #include "coop/session/boot_selftests.h"
 
+#include "coop/comms/novelty_ledger.h"
 #include "coop/dev/building_nail_selftest.h"
 #include "coop/dev/join_code_handoff.h"
 #include "coop/interactables/atv_seat_table.h"
@@ -23,7 +24,6 @@
 #include "coop/session/player_handshake.h"
 #include "coop/session/player_handshake_signature.h"
 #include "coop/session/player_prefs_wire.h"
-#include "coop/text/novelty_ledger.h"
 
 namespace coop::boot_selftests {
 
@@ -38,7 +38,7 @@ void RunOnce() {
     static const bool kJoinDrainingOk = coop::join_beacon::RunDrainingSelftest();
     static const bool kNickArbiterOk = coop::nickname_arbiter::RunNicknameArbiterSelftest();
     static const bool kNickSanitizerOk = coop::player_handshake::RunNicknameSanitizerSelftest();
-    static const bool kNoveltyOk = coop::text::RunNoveltyLedgerSelftest();
+    static const bool kNoveltyOk = coop::novelty_ledger::RunNoveltyLedgerSelftest();
     static const bool kTurnOk = coop::prop_drive_rules::RunTurnSelftest();
     static const bool kKeepOk = coop::prop_record_claims::RunKeepSelftest();
     static const bool kSlideOk = coop::active_drive::RunSlideSelftest();

@@ -1,4 +1,4 @@
-// coop/text/novelty_ledger.h -- how much NEW alphabet a remote peer may introduce.
+// coop/comms/novelty_ledger.h -- how much NEW alphabet a remote peer may introduce.
 //
 // Chat text is the one attacker-controlled string in this process, and a letter the process has not drawn before is
 // rasterised when it is first drawn, on the game's side too. This caps how fast new codepoints of the repertoire may
@@ -11,7 +11,7 @@
 #include <cstdint>
 #include <string>
 
-namespace coop::text {
+namespace coop::novelty_ledger {
 
 // Admit a decoded remote string. Returns true if the peer stays within its novelty budget;
 // false means the caller must REFUSE THE WHOLE FIELD, exactly as it already refuses ill-formed
@@ -45,4 +45,4 @@ void ResetForTests();
 // peer, and never counts a codepoint outside the repertoire.
 bool RunNoveltyLedgerSelftest();
 
-}  // namespace coop::text
+}  // namespace coop::novelty_ledger

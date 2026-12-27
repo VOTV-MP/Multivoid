@@ -139,6 +139,7 @@ set(VOTVCOOP_SOURCES
     src/coop/comms/mute_notice.cpp
     src/coop/comms/ping.cpp
     src/coop/comms/chat_rate.cpp
+    src/coop/comms/novelty_ledger.cpp
     src/coop/interactables/turbine_sync.cpp
     src/coop/interactables/woodchipper_sync.cpp
     src/coop/creatures/kerfur_dress_sync.cpp
@@ -551,7 +552,6 @@ set(VOTVCOOP_SOURCES
     src/coop/input/key_message.cpp
     src/coop/input/key_token.cpp
     src/coop/session/teleport_client.cpp
-    src/coop/text/novelty_ledger.cpp
     src/coop/thanks/thanks_list.cpp
     src/ui/thanks_roll.cpp
     resources/thanks.rc

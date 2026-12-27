@@ -1,6 +1,6 @@
-// coop/text/novelty_ledger.cpp -- see coop/text/novelty_ledger.h.
+// coop/comms/novelty_ledger.cpp -- see coop/comms/novelty_ledger.h.
 
-#include "coop/text/novelty_ledger.h"
+#include "coop/comms/novelty_ledger.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -14,7 +14,7 @@
 
 #include <vector>
 
-namespace coop::text {
+namespace coop::novelty_ledger {
 namespace {
 
 // The seen-set is indexed by CODEPOINT, flat. The repertoire's largest member is
@@ -84,9 +84,9 @@ bool AdmitRemoteText(uint8_t peerSlot, const std::wstring& text) {
     int novel = 0;
     for (size_t i = 0; i < text.size();) {
         uint32_t cp = 0;
-        i += DecodeCodepoint(text, i, &cp);
+        i += coop::text::DecodeCodepoint(text, i, &cp);
         // Only codepoints of the repertoire count as new letters.
-        if (!InRepertoire(cp)) continue;
+        if (!coop::text::InRepertoire(cp)) continue;
         if (!WouldBeSeen(cp)) ++novel;
     }
     if (novel == 0) return true;                             // the common case: free
@@ -102,8 +102,8 @@ bool AdmitRemoteText(uint8_t peerSlot, const std::wstring& text) {
 
     for (size_t i = 0; i < text.size();) {
         uint32_t cp = 0;
-        i += DecodeCodepoint(text, i, &cp);
-        if (!InRepertoire(cp)) continue;
+        i += coop::text::DecodeCodepoint(text, i, &cp);
+        if (!coop::text::InRepertoire(cp)) continue;
         SeenAndMark(cp);
     }
     w.spent += novel;
@@ -141,7 +141,7 @@ bool RunNoveltyLedgerSelftest() {
     std::wstring burst;
     int distinct = 0;
     for (uint32_t cp = 0x0020; cp < kMaxTracked && distinct <= budget; ++cp) {
-        if (!InRepertoire(cp) || cp > 0xFFFF) continue;   // BMP keeps the string simple
+        if (!coop::text::InRepertoire(cp) || cp > 0xFFFF) continue;   // BMP keeps the string simple
         burst.push_back(static_cast<wchar_t>(cp));
         ++distinct;
     }
@@ -181,4 +181,4 @@ bool RunNoveltyLedgerSelftest() {
     return pass == total;
 }
 
-}  // namespace coop::text
+}  // namespace coop::novelty_ledger

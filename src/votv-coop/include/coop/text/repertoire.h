@@ -1,6 +1,6 @@
 // coop/text/repertoire.h -- the codepoints the novelty ledger counts as letters, with the ignorable and mark sets.
 //
-// The repertoire is what coop/text/novelty_ledger counts; the ignorable and mark tables serve the name filter too.
+// The repertoire is what coop/comms/novelty_ledger counts; the ignorable and mark tables serve the name filter too.
 // Whether two NAMES look alike is coop/text/drawn_set.h. The tables are build constants, generated data.
 #pragma once
 

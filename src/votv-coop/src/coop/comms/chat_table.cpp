@@ -2,9 +2,9 @@
 
 #include "coop/comms/chat_table.h"
 
+#include "coop/comms/novelty_ledger.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/subscription/subscriber_list.h"
-#include "coop/text/novelty_ledger.h"
 #include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/game_thread.h"
@@ -123,7 +123,7 @@ bool OnWire(const uint8_t* bytes, size_t len) {
     for (const Channel& c : table.rows) {
         std::wstring wide;
         if (c.name.empty()) continue;
-        if (!coop::text::FromUtf8Strict(c.name.data(), c.name.size(), &wide) || !coop::text::AdmitRemoteText(0, wide))
+        if (!coop::text::FromUtf8Strict(c.name.data(), c.name.size(), &wide) || !coop::novelty_ledger::AdmitRemoteText(0, wide))
             return Refuse("a name past the novelty budget");
     }
     // Said only for a change, so a host that sends one table again and again does not fill the log.

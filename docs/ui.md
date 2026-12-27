@@ -153,7 +153,7 @@ returns at a later start only when the findings differ from the ones the player 
 
 A letter the process has not drawn before is rasterised when it is first drawn, so how much new alphabet a peer may
 introduce is capped where text arrives rather than where it is drawn: three surfaces draw remote text, and a cap in one
-would miss the other two (`coop/text/novelty_ledger`). The cap bounds a rate, not what anyone may eventually write: the
+would miss the other two (`coop/comms/novelty_ledger`). The cap bounds a rate, not what anyone may eventually write: the
 budget keeps refilling. `[?]`
 
 ### The keys

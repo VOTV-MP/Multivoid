@@ -3,7 +3,6 @@
 #include "coop/comms/chat_sync.h"
 
 #include "coop/text/name_filter.h"
-#include "coop/text/novelty_ledger.h"
 #include "coop/text/utf8_codec.h"
 
 #include "coop/comms/chat_bubbles.h"
@@ -16,6 +15,7 @@
 #include "coop/comms/chat_table.h"
 #include "coop/comms/chat_tabs.h"
 #include "coop/comms/chat_words.h"
+#include "coop/comms/novelty_ledger.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/moderation/mute.h"
@@ -131,7 +131,7 @@ std::string TrimAndCap(const std::string& in) {
 bool Admissible(uint8_t authorSlot, const char* p, size_t n) {
     std::wstring decoded;
     if (!coop::text::FromUtf8Strict(p, n, &decoded)) return false;
-    return coop::text::AdmitRemoteText(authorSlot, decoded);
+    return coop::novelty_ledger::AdmitRemoteText(authorSlot, decoded);
 }
 
 bool IsHost() {
