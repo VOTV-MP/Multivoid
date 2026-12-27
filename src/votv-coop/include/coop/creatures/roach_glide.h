@@ -23,7 +23,7 @@ struct Pose {
 
 struct Target {
     void* comp = nullptr;   // the roach's static mesh component
-    ue_wrap::reflection::SlotId idx;       // its internal index, the liveness check
+    ue_wrap::reflection::SlotId idx;       // its slot and serial, the liveness check
     Pose to;                // where the host's snapshot has it
 };
 

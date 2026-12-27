@@ -192,7 +192,7 @@ bool IsBornTemplate(void* tmpl, int cueId) {
 void OnBornCreated(void*, void* obj, void* cls, int32_t) {
     if (cls != g_pscClass) return;
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || s->role() != coop::net::Role::Host) return;
+    if (!s || s->role() != coop::net::Role::Host || !s->connected()) return;
     g_born.push_back({ obj, R::SlotOf(obj) });
 }
 

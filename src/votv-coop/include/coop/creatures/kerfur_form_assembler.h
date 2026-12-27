@@ -22,13 +22,13 @@ namespace coop::net { class Session; }
 namespace coop::kerfur_form_assembler {
 
 // A DETERMINISTIC conversion successor B, captured in-bracket at its FinishSpawningActor
-// {nullptr, -1} = nothing captured / stale / class-mismatch / index-dead.
+// {nullptr, {}} = nothing captured / stale / class-mismatch / index-dead.
 struct CapturedForm { void* actor; ue_wrap::reflection::SlotId idx; };
 
 // One-shot: return the last in-bracket kerfur-form successor B whose class matches wantNpc
 // (true = kerfurOmega_C NPC successor of a turn-ON; false = prop_kerfurOmega_C successor of a
 // turn-OFF), if it is fresh (captured within the verb window) and still live, then CLEAR the
-// slot. Returns {nullptr, -1} otherwise: the verb made no successor. GT-only: the store is
+// slot. Returns {nullptr, {}} otherwise: the verb made no successor. GT-only: the store is
 // thread-local to the game thread the verb runs on, so it is race-free and needs no lock. The
 // consumer is the converge at the verb's return (kerfur_convert_host::ConvergeAtReturn).
 CapturedForm ConsumeCapturedForm(bool wantNpc);

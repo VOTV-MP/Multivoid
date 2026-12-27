@@ -21,7 +21,7 @@ namespace coop::roach_consume {
 // A client's roach and the host entry it mirrors.
 struct Mirrored {
     void* comp;        // the roach's static mesh component
-    ue_wrap::reflection::SlotId idx;       // its internal index, the liveness check
+    ue_wrap::reflection::SlotId idx;       // its slot and serial, the liveness check
     int ordinal;       // the entry's place in the host's snapshot
     float x, y, z;     // where that snapshot has it
 };

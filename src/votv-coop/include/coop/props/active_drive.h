@@ -83,7 +83,7 @@ struct PoseRing {
 // PropPose skips the GUObjectArray walk); the per-eid carry stream uses lastEid only.
 struct ActiveDrive {
     void*        actor = nullptr;
-    R::SlotId      actorIdx;  // GUObjectArray index at grab time. IsLiveAt guard for
+    R::SlotId      actorIdx;  // its slot and serial at grab time. IsLiveAt guard for
                                  // the teardown release paths: a recycled slot passes plain
                                  // IsLive and the release UFunction call then lands on the
                                  // foreign occupant, which is fatal in setRainProperties.

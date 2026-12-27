@@ -52,7 +52,7 @@ namespace E = ue_wrap::engine;
 // is a spawn.
 struct Mirror {
     void*        actor = nullptr;
-    R::SlotId      idx;  // GUObjectArray index (IsLiveAt validation)
+    R::SlotId      idx;  // slot and serial (IsLiveAt validation)
     std::wstring cls;
     std::wstring name;
     R::SlotId      puppet;       // the puppet we attached to (re-attach on respawn); a successor in its slot is a new puppet

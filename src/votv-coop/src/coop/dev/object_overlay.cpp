@@ -88,7 +88,7 @@ constexpr int kRefreshEveryNTicks = 120;
 
 struct Entry {
     void*   actor = nullptr;
-    R::SlotId idx;     // object-array index for the per-tick by-index revalidation (a purge frees actors without notice)
+    R::SlotId idx;     // slot and serial for the per-tick revalidation (a purge frees actors without notice)
     uint8_t kind  = 2;
     char    line1[56] = {};
     char    line2[56] = {};

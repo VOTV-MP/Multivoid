@@ -130,7 +130,7 @@ thread_local E::ElementId tls_bracketEntryEid = E::kInvalidId; // A's eid captur
 // Two seconds of play in session ticks, however long a script body runs before the consumer looks.
 constexpr uint64_t kCaptureFreshTicks = 120;
 thread_local void*   tls_capturedForm    = nullptr;   // B's actor pointer (nullptr = slot empty)
-thread_local R::SlotId tls_capturedFormIdx;        // B's GUObjectArray internal index (for liveness)
+thread_local R::SlotId tls_capturedFormIdx;        // B's slot and serial (for liveness)
 thread_local bool    tls_capturedIsNpc   = false;     // true = kerfurOmega_C (turn-ON B); false = prop (turn-OFF B)
 thread_local uint64_t tls_capturedLastTick = 0;      // the last session tick the capture is fresh on
 

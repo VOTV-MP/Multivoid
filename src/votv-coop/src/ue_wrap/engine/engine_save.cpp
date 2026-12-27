@@ -44,7 +44,7 @@ void* g_setSaveSlotFn = nullptr;
 // guards the reuse within one. Caching across campaigns instead planted a dangling pointer into the
 // GameInstance and the world was rebuilt from freed memory.
 void* g_storySave = nullptr;          // cached USaveGame* (one disk load per campaign)
-ue_wrap::reflection::SlotId g_storySaveIdx;          // its GUObjectArray index (IsLiveAt guard)
+ue_wrap::reflection::SlotId g_storySaveIdx;          // its slot and serial (IsLiveAt guard)
 std::wstring g_storySaveSlot;         // campaign identity axis 1: the target slot
 // The second axis: the non-gameplay world the campaign polls in. Every return to the menu
 // creates a new menu world, so a changed polling world means a world round-trip happened since
@@ -78,7 +78,7 @@ void FireSaveObjectReadyHook(void* saveObj) {
 // mainGameInstance.GameMode from this on load; the load bypass here has to do the same, or a
 // story save loads in the default sandbox mode.
 void* g_saveSlotsUiCdo  = nullptr;  // the ui_saveSlots_C CDO; getSavePrefix is a pure mode-to-prefix map
-ue_wrap::reflection::SlotId g_saveSlotsUiCdoIdx;   // its GUObjectArray index; a BP CDO can be collected with its class
+ue_wrap::reflection::SlotId g_saveSlotsUiCdoIdx;   // its slot and serial; a BP CDO can be collected with its class
 void* g_getSavePrefixFn = nullptr;  // ui_saveSlots_C::getSavePrefix(mode) -> FString prefix
 bool  g_gameModeApplied = false;    // the GameMode is derived and written once per campaign
 // SetFreshGameRules' pending list; read only on the game thread, in StartFreshGame.

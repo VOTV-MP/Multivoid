@@ -50,7 +50,7 @@ struct PuppetHeld {
     uint32_t eid   = 0;        // the trash entity
     uint8_t  slot  = 0;        // the peer whose puppet holds it
     void*    clump = nullptr;  // the held garbageClump actor (cross-tick: validate via clumpIdx)
-    R::SlotId  clumpIdx;    // GUObjectArray index captured at NotePuppetHeld (IsLiveAt)
+    R::SlotId  clumpIdx;    // slot and serial captured at NotePuppetHeld (IsLiveAt)
     // FLIGHT (set by NoteLetGo: a throw, a holder gone): the puppet's handle let go, so the host
     // STOPS feeding it and the clump is a free body. We keep streaming its pose each tick so every
     // client renders the ARC, until the carry latch closes (the land's commit, the clump at rest) ->

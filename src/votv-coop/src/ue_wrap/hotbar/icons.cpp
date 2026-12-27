@@ -49,6 +49,7 @@ R::SlotId g_refreshSlot;           // g_refreshFn's: a function dies with its cl
 
 bool Resolve() {
     if (g_off.ok && R::IsSlotStill(g_refreshFn, g_refreshSlot)) return true;
+    g_off.ok = false;  // no answer from a gone class's offsets while the new one is looked up
     // Throttled here rather than at each call site: until the world's classes are loaded the lookups
     // below fail, and the readers would ask again at their 8 Hz for as long as the main menu is up.
     static std::chrono::steady_clock::time_point s_lastTry{};

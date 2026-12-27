@@ -219,7 +219,7 @@ void OnLowerPost(const sg::Call& call) {
     if (!g_lowering || call.object != g_lowering) return;
     g_lowering = nullptr;
     const bool held = coop::grime_judge::TakeHeld(call.object);
-    if (!R::IsLiveAt(call.object, R::SlotOf(call.object))) {
+    if (!R::IsLive(call.object)) {
         // The destroy ran inside the verb. On the host its end of play is the funnel's. On a client whose hold did not go on the
         // decal is already dead: zero is asked after the fact, so the host still ends it.
         if (!IsHost() && coop::grime_judge::HoldIsOff()) coop::grime_decal_client::OnLocalFall(call.object, 0.f);
