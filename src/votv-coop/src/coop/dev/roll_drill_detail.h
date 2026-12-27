@@ -14,6 +14,7 @@
 #include "ue_wrap/engine/engine_mainplayer.h"  // MainPlayerGrabState
 
 #include <cstdint>
+#include <functional>
 #include <istream>
 #include <string>
 #include <vector>
@@ -87,7 +88,8 @@ void Settle(int polls = kSettlePolls);
 
 ue_wrap::engine::MainPlayerGrabState Hands();  // the local player's hand and grip
 bool  IsPosterRoll(const std::wstring& cls);
-void* HeldRoll();                              // the roll in the local player's hand, or null
+bool  IsCandleItem(const std::wstring& cls);
+void* HeldRoll();                              // the roll or candle in the local player's hand, or null
 
 // ---- roll_drill_guest.cpp, roll_drill_guest_aim.cpp ----
 
@@ -141,7 +143,9 @@ struct Staged {
     std::wstring          key;
     ue_wrap::CachedObjRef actor;
 };
+bool StageItem(const std::function<void*(const ue_wrap::FVector& at)>& spawn, float angle, float dist, Staged& out);
 bool SpawnHostRoll(bool rug, bool custom, float angle, float dist, Staged& out);
+bool HandOver(Staged& out);  // the staged item goes into the guest's hand, the host's copy gone
 bool IntoGuestHand(bool rug, bool custom, Staged& out);  // the guest holds the roll, the host's copy gone
 
 coop::roll_act::dev::Counts Snapshot();
@@ -179,6 +183,7 @@ bool EnsurePictures();         // the host's picture offered once, on a roll of 
 // The guest looks at `thing` (its camera's yaw in `guestYaw`), the host sees that look, and its own camera is turned 90
 // degrees from it.
 bool HostLooksAway(const ue_wrap::CachedObjRef& thing, float& guestYaw);
+bool GuestTakes(uint32_t eid);  // the guest's take-up call on a piece, asked, run on the host and the piece gone there
 bool GuestJoined();  // the guest stands in the host's world and its join's bracket and window are closed
 void OnBirth(uint8_t slot, coop::prop_drop_intent::BirthSource source, const std::wstring& key, const std::wstring& cls,
              void* actor);     // the host's subscriber: the roll a guest's drop made
@@ -213,5 +218,16 @@ bool LegNan(std::string& facts);
 bool LegTilted(std::string& facts);
 bool LegJunk(std::string& facts);
 bool LegRecord(std::string& facts);
+
+// ---- roll_drill_candle.cpp: a candle laid, lit, met by a rejoin and taken up ----
+
+bool LegCandle(std::string& facts);
+bool LegCandleLight(std::string& facts);
+bool LegCandleLeave(std::string& facts);
+bool LegCandleJoin(std::string& facts);
+bool LegCandleTake(std::string& facts);
+void*       SpawnCandleItemAt(const ue_wrap::FVector& at);
+bool        CandleItems(std::vector<void*>& out);  // the prop_candle items; false when not walked
+std::string GuestCandle(std::istream& in);         // the guest's `candle <word> ...` commands
 
 }  // namespace coop::dev::roll_drill::detail

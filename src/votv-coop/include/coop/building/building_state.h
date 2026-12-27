@@ -72,8 +72,8 @@ struct Decoded {
     NailMark                        nailMark;         // nailmark
 };
 
-// Whether `name` is one of the sixteen wall, poster, rug and nail classes: customWall_C, customWall_unfinished_C,
-// customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C, rug_C, rug_c_C, nail_C,
+// Whether `name` is one of the seventeen wall, poster, rug, candle and nail classes: customWall_C, customWall_unfinished_C,
+// customWall_wetConcrete_C, customWall_rad_C, poster_C, poster_c_C, poster_treehouse_C, rug_C, rug_c_C, candle_C, nail_C,
 // nail_ax_C, nail_ax_super_C, nail_ball_C, nail_long_C, nail_super_C, nail_pin_C.
 bool IsFamilyName(const std::wstring& name);
 // Whether two class names are one: the engine keeps one spelling per name whatever the case it was asked in, so poster_C reads
@@ -81,12 +81,13 @@ bool IsFamilyName(const std::wstring& name);
 // the whole length (a name with a NUL inside is not the name before it). The drill's red poster_case_off compares letter for
 // letter.
 bool SameClassName(const std::wstring& a, const wchar_t* b);
-inline constexpr size_t kFamilyCount = 16;
+inline constexpr size_t kFamilyCount = 17;
 const wchar_t* FamilyName(size_t index);  // the names above, in order; null past kFamilyCount
 
 // The laid rug's classes: rug_C and the custom picture's rug_c_C. The plain one may read back as rug_c (SameClassName).
 inline constexpr const wchar_t* kRugClasses[2] = {L"rug_C", L"rug_c_C"};
 bool IsRugName(const std::wstring& name);
+bool IsCandleName(const std::wstring& name);  // the laid candle, candle_C (coop/building/laid_candle)
 
 // Whether `name` is one of the seven nail classes (kNailClasses, the family's last seven names): a record of one carries the
 // nail's suffix.
@@ -121,7 +122,7 @@ bool EncodeMark(uint32_t eid, const Mark& mark, std::vector<uint8_t>& out);
 bool EncodeNailMark(const NailMark& mark, std::vector<uint8_t>& out);
 
 // The receive edge's judge on a whole op, before any field is used: the op is one of the five, the eid is in the host's
-// element range, a class is exactly one of the sixteen, a key is one a piece can carry, a birth's header key and class
+// element range, a class is exactly one of the seventeen, a key is one a piece can carry, a birth's header key and class
 // equal its record's, the record's transform is finite with its location within kMaxCoord and its scale components in
 // (0, 100] (a sanity bound: the measured walls are 2/0.2/1, the posters and the nails 1), every float of the record is
 // finite and a wall's health is not negative, the record has no signal rows, and no byte is left over. A nail's record
@@ -129,7 +130,8 @@ bool EncodeNailMark(const NailMark& mark, std::vector<uint8_t>& out);
 // is followed by a suffix whose element ids are 0 or in the host's range and whose numbers are finite and in the world; a
 // suffix after any other class, or a nail without one, is refused. A rug's record holds exactly the ints {type, skin} and
 // the strings {an empty group, {name, file name}}, each text at most 255 units with no control character, and no other
-// group. The sender, and the marks only while the drill is on,
+// group. A candle's holds one float (its burn time), one int (its model) and one name (what the save says carries it).
+// The sender, and the marks only while the drill is on,
 // are judged by OnChunk. False, and `why` naming the first bound missed; otherwise `out` is the op.
 bool Decode(const std::vector<uint8_t>& blob, Decoded& out, const char*& why);
 

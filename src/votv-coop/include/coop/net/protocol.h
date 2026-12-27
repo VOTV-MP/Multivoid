@@ -4173,9 +4173,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      Erie = 41,
                                      // Roll (a guest lays a rug or poster roll, coop/building/roll_act) names the roll by
                                      // `eid`: op 1 in verb[0] lays it on the floor under it; op 2 lays it at a place, six
-                                     // floats after the op (location, then pitch, yaw, roll). No state kind.
+                                     // floats after the op (location, then pitch, yaw, roll). A held candle is
+                                     // laid by op 2 with its model (0 to 5) in the byte after them. No state kind.
                                      Roll = 42,
-                                     // Piece (a guest takes up a laid rug or poster, coop/building/roll_act) names the
+                                     // Piece (a guest takes up a laid rug, poster or candle, coop/building/roll_act) names the
                                      // building piece by `eid` and carries op 1 in verb[0]. No state kind.
                                      Piece = 43,
                                      // KerfurColour (a guest's pick on a coloured kerfur box or Kerfus,
