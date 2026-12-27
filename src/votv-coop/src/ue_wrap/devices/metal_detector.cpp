@@ -41,6 +41,7 @@ R::InstanceOffset g_powr{L"powr"};
 R::InstanceOffset g_maxt{L"maxt"};
 R::BoolOffset g_active{L"active"};
 R::InstanceOffset g_playerComp{L"comp_metalDetector"};
+R::InstanceOffset g_audioFalloff{L"AttenuationSettings"};
 
 template <class T>
 const T* Field(void* obj, R::InstanceOffset& offset) {
@@ -202,7 +203,12 @@ void Preload() {
     Resolve(g_beep, kBeepPath);
 }
 
-bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found) {
+void* FalloffOf(void* audio) {
+    void* const* const slot = audio ? Field<void*>(audio, g_audioFalloff) : nullptr;
+    return slot ? *slot : nullptr;
+}
+
+bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found, void* falloff) {
     if (!body) return false;
     void* const sound = Resolve(g_beep, kBeepPath);
     if (!sound) return false;
@@ -217,13 +223,14 @@ bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found) {
         }
         beeper.Reset();
     }
-    // The game's SpawnSoundAttached takes no attenuation asset (the wave's own) and no concurrency, and does not stop the sound
+    // The game's SpawnSoundAttached takes no attenuation asset and no concurrency, and does not stop the sound
     // with its owner (as init's call passes); the component stays after the sound ends, so the next beep
     // restarts it, and it goes with the body.
     void* const root = engine::RootComponentOf(body);
     if (!root) return BeepStopped(kBeepNoRoot, "the body has no root component to attach the beep to", 0);
     engine::SpawnSoundStage stage = engine::SpawnSoundStage::Spawned;
-    void* const comp = engine::SpawnSoundAttached(sound, root, nullptr, kBeepVolume, pitch, false, false, &stage);
+    void* const comp = engine::SpawnSoundAttached(sound, root, nullptr, kBeepVolume, pitch, false, false, &stage, falloff);
+    if (!comp && falloff && stage == engine::SpawnSoundStage::ReturnedNull) return false;   // out of hearing
     if (!comp) return BeepStopped(kBeepSpawnFailed, "SpawnSoundAttached returned no component (detail: its spawn stage)", static_cast<int>(stage));
     beeper.Set(comp);
     return true;
