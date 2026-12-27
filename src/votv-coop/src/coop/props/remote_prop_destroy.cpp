@@ -184,7 +184,7 @@ void DestroyResolvedLocalActor_(void* actor, const std::wstring& keyW,
 // actor answers NotFound and a key the index cannot answer yet NotYet, both staying queued.
 // Applied iff a local actor was destroyed or a mirror retired. Game thread.
 DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* localPlayer, int senderSlot,
-                            bool allowDefer) {
+                            bool allowDefer, coop::element::ElementId* endedByKey = nullptr) {
     // Dispatched from the event drain on the game thread.
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::OnDestroy)");
     // A spawn still waiting on its class's load (class_load_wait::ParkSpawn, marked in bind_wait) for this eid ends here:
@@ -296,6 +296,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
         }
         return DestroyApply::NotFound;
     }
+    if (endedByKey && payload.elementId == 0) *endedByKey = coop::element::Registry::Get().EidForActor(actor);
     if (senderSlot >= 0)
         for (DestroyHeardFn fn : g_destroyHeard) fn(senderSlot, actor);
     DestroyResolvedLocalActor_(actor, keyW, payload, localPlayer);
@@ -304,7 +305,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
 
 }  // namespace
 
-void OnDestroy(const coop::net::PropDestroyPayload& payload, void* localPlayer, int senderSlot) {
+coop::element::ElementId OnDestroy(const coop::net::PropDestroyPayload& payload, void* localPlayer, int senderSlot) {
     // Counts PropDestroy messages from the watched slot only: the kerfur synthetic OnDestroy(..., 0)
     // on a client is slot 0, never the watched client slot, so it cannot reach the count. A message that
     // names no eid counts for the eid whose recorded key it carries: the host resolves it by key too.
@@ -317,7 +318,9 @@ void OnDestroy(const coop::net::PropDestroyPayload& payload, void* localPlayer, 
             else if (WireKeyIs(g_wireWatch.keyB, payload.key)) ++g_wireWatch.countB;
         }
     }
-    OnDestroyImpl_(payload, localPlayer, senderSlot, /*allowDefer=*/true);
+    coop::element::ElementId ended = coop::element::kInvalidId;
+    OnDestroyImpl_(payload, localPlayer, senderSlot, /*allowDefer=*/true, &ended);
+    return ended;
 }
 
 void ResetWireDestroys() { g_wireWatch = WireWatch{}; }

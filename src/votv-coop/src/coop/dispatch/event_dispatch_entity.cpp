@@ -267,7 +267,18 @@ bool HandleEntityEvent(net::Session& session,
         coop::dev::end_drill::NoteWirePropDestroy(p.elementId);   // [dev] the end drill's count, a latched read when off
         // A spawn waiting for the snapshot bracket's end is dropped by its own eid, or by its key for a key-only destroy.
         coop::props::bracket_position_wait::OnDestroy(p.elementId, p.key);
-        remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);
+        const coop::element::ElementId ended = remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);
+        // A client that places a prop and at once spends it (a reel or a drive into its slot) destroys it before the host's spawn
+        // of it is there, so its destroy names no element. The spawn then makes the client a copy nobody else has, and another
+        // client one too when the relayed destroy overtook the spawn. End it on every client by its element, behind the spawn on
+        // the same lane; a client with no such copy drops it. No key: a prop placed anew under it is another incarnation.
+        if (session.role() == net::Role::Host && msg.senderPeerSlot > 0 && ended != 0 && ended != coop::element::kInvalidId) {
+            net::PropDestroyPayload back{};
+            back.elementId = ended;
+            session.SendReliable(net::ReliableKind::PropDestroy, &back, sizeof(back));
+            UE_LOGI("event_feed: slot %d spent a placed prop before its element reached them -- told all eid=%u ended",
+                    static_cast<int>(msg.senderPeerSlot), static_cast<unsigned>(ended));
+        }
         break;
     }
     case net::ReliableKind::PropConvert: {
