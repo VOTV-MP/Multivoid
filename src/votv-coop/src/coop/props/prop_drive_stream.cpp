@@ -55,6 +55,8 @@ struct Drive {
     bool locked = false;          // held by copy_lock with its simulation on, not parked
     ue_wrap::FVector lockedLoc{};   // the written pose its lock was last made at
     ue_wrap::FRotator lockedRot{};
+    uint64_t behindMs = 0;        // the longest its shown pose ran behind the stream, for the end's log line
+    uint64_t fastBehindMs = 0;    // and the longest while its author's copy moved at 30 cm/s or more
     uint32_t relatches = 0;       // the game switched the parked copy's simulation back on, this park
 };
 
@@ -87,6 +89,27 @@ std::vector<coop::net::PropDriveRow> g_batch;
 
 // Newer-than on the wrapping byte the stream carries.
 bool GenAfter(uint8_t a, uint8_t b) { return static_cast<int8_t>(a - b) > 0; }
+
+// [dev] slow_rate_off: the red arm. No slow rate is taken and the write gate never widens (active_drive).
+bool SlowRateOff() {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::slow_rate_off);
+    return s_off;
+}
+
+// Whether the author's copy was moving when this row was read, at `cmS` or more.
+bool Moved(const coop::net::PropDriveRow& e, float cmS = 1.f) {
+    return e.vel[0] * e.vel[0] + e.vel[1] * e.vel[1] + e.vel[2] * e.vel[2] >= cmS * cmS;
+}
+
+// Past this many drives in flight the write gate widens, so that a few hundred slow copies are written as often as they
+// visibly move and not on every frame. Counted only when there are that many drives at all.
+constexpr size_t kCrowdDrives = 64;
+bool Crowded() {
+    if (g_drives.size() <= kCrowdDrives || SlowRateOff()) return false;
+    size_t inFlight = 0;
+    for (const auto& kv : g_drives) inFlight += AD::LerpInFlight(kv.second.d) ? 1 : 0;
+    return inFlight > kCrowdDrives;
+}
 
 // A frozen or static prop keeps its physics off whatever the stream did: it is moved kinematically
 // and left so, the stuck wall-attachable rule the held-prop receiver applies.
@@ -316,7 +339,11 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
                         v->lastRowLoc = ue_wrap::FVector{e.x, e.y, e.z};
                     }
                     AD::BeginLerpToPose(it->second.d, ue_wrap::FVector{e.x, e.y, e.z},
-                                        ue_wrap::FRotator{e.pitch, e.yaw, e.roll}, nowMs);
+                                        ue_wrap::FRotator{e.pitch, e.yaw, e.roll}, nowMs, Moved(e));
+                    const uint64_t behind = AD::SlideDelayMs(it->second.d);
+                    if (behind > it->second.behindMs) it->second.behindMs = behind;
+                    const uint64_t shownAgo = nowMs - AD::MomentAt(it->second.d, nowMs);
+                    if (Moved(e, 30.f) && shownAgo > it->second.fastBehindMs) it->second.fastBehindMs = shownAgo;
                 }
                 return;
             }
@@ -365,6 +392,8 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
     Drive& dr = g_drives[eid];
     if (dr.d.actor && dr.d.actor != actor) GiveBackPhysics(dr, dr.d.LiveActor());
     AD::ResetDriveState(dr.d);
+    dr.d.slowRate = !SlowRateOff();
+    dr.behindMs   = dr.fastBehindMs = 0;
     dr.d.actor    = actor;
     dr.d.actorIdx = R::SlotOf(actor);
     dr.d.mesh     = PR::GetStaticMesh(actor);
@@ -390,7 +419,7 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
     // A pose of a closed generation never reaches here, so an end held for this prop (bind_wait) is of
     // an OLDER generation than the one parking now: its replay finds the drive parked and drops it as stale.
     AD::BeginLerpToPose(dr.d, ue_wrap::FVector{e.x, e.y, e.z},
-                        ue_wrap::FRotator{e.pitch, e.yaw, e.roll}, nowMs);
+                        ue_wrap::FRotator{e.pitch, e.yaw, e.roll}, nowMs, Moved(e));
     if (lockable) {   // after the first write, so the lock is made where the row put the copy
         dr.locked = coop::copy_lock::Lock(actor, dr.d.mesh);
         dr.lockedLoc = dr.d.renderedLoc;
@@ -454,6 +483,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
             ApplyPose(e, nowMs, "CLIENT", /*client=*/true);
         }
     }
+    const bool crowded = Crowded();
     for (auto it = g_drives.begin(); it != g_drives.end();) {
         Drive& dr = it->second;
         void* actor = dr.d.LiveActor();
@@ -492,7 +522,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
         }
         if (dr.locked) coop::copy_lock::MeasureSlip(actor);   // ahead of the write: what the physics did since the lock
         // A joint brings its copy back by itself, and a write each tick would fight what presses on it.
-        AD::AdvanceLerp(dr.d, nowMs, dr.locked ? AD::Astray::Leave : AD::Astray::PutBack);
+        AD::AdvanceLerp(dr.d, nowMs, dr.locked ? AD::Astray::Leave : AD::Astray::PutBack, crowded);
         LockAfterWrite(dr, actor);
         ++it;
     }
@@ -506,6 +536,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
 void StepDrives() {
     UE_ASSERT_GAME_THREAD("prop_drive_stream::StepDrives");
     const uint64_t nowMs = AD::NowMs();
+    const bool crowded = Crowded();
     for (auto& [eid, dr] : g_drives) {
         if (!AD::LerpInFlight(dr.d)) continue;   // at rest: nothing is asked here; putting a copy back is the tick's
         void* actor = dr.d.LiveActor();
@@ -513,7 +544,7 @@ void StepDrives() {
         if (!actor || coop::prop_drive_host::InAHand(actor)) continue;
         if (!dr.locked && dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) continue;
         if (dr.locked) coop::copy_lock::MeasureSlip(actor);
-        AD::AdvanceLerp(dr.d, nowMs, AD::Astray::Leave);   // a pose is ahead: the write comes anyway
+        AD::AdvanceLerp(dr.d, nowMs, AD::Astray::Leave, crowded);   // a pose is ahead: the write comes anyway
         LockAfterWrite(dr, actor);
     }
 }
@@ -584,9 +615,10 @@ void OnEnd(const coop::net::PropDriveEndPayload& p) {
         } else {
             ApplyEnd(actor, p, dr.physicsParked, /*client=*/true);
             dr.physicsParked = false;
-            UE_LOGI("[PROP-DRIVE] CLIENT END eid=%u gen=%u -> (%.1f,%.1f,%.1f) flags=0x%02x",
-                    p.eid, static_cast<unsigned>(p.gen), p.x, p.y, p.z,
-                    static_cast<unsigned>(p.physFlags));
+            UE_LOGI("[PROP-DRIVE] CLIENT END eid=%u gen=%u -> (%.1f,%.1f,%.1f) flags=0x%02x, shown up to %llu ms behind, "
+                    "%llu at 30 cm/s or more",
+                    p.eid, static_cast<unsigned>(p.gen), p.x, p.y, p.z, static_cast<unsigned>(p.physFlags),
+                    static_cast<unsigned long long>(dr.behindMs), static_cast<unsigned long long>(dr.fastBehindMs));
         }
     }
     g_drives.erase(it);

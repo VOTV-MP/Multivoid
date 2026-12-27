@@ -70,6 +70,10 @@ CFG_FLAG(still_again_off, "still_again_off", "dev", false, "VOTVCOOP_STILL_AGAIN
 CFG_FLAG(prop_drive_lose_first, "prop_drive_lose_first", "dev", false, "VOTVCOOP_PROP_DRIVE_LOSE_FIRST",
     "Developer knob (a client): never set. The first pose of each driven prop's generation is thrown away on arrival, as the "
     "network can lose it, so a drill shows that a prop which stands still is still taken over.")
+CFG_FLAG(slow_rate_off, "slow_rate_off", "dev", false, "VOTVCOOP_SLOW_RATE_OFF",
+    "Developer red arm of the streamed props' slide (the peer that shows the copies): never set. A gap over 250 ms between "
+    "two rows is a stop whatever the prop was doing, the delay stays at most 200 ms and the write gate at 0.05 cm, so a "
+    "prop that gets a few poses a second moves in steps and stands between them.")
 CFG_INT(letgo_release_delay_ms, "letgo_release_delay_ms", "dev", 0, 0, 400, "VOTVCOOP_LETGO_RELEASE_DELAY_MS",
     "Developer knob of the coast drill's letgo arm (a client; 0 = off): the client holds each reliable prop release it "
     "receives for this many milliseconds before applying it, so the host's let-go row reaches the copy while the hand "

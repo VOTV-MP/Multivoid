@@ -15,14 +15,15 @@ bool SameAxes(const Rot& a, const Rot& b) { return a.Pitch == b.Pitch && a.Yaw =
 // A prop carried along X, `stepCm` a pose, its poses arriving `gapAfter(n)` ms after pose n, shown on every 4 ms frame
 // for `forMs`. `judge(poses sent, now, shown, shown the frame before)` reads each frame.
 template <class Gap, class Judge>
-void Carry(uint64_t forMs, float stepCm, Gap gapAfter, Judge judge) {
+void Carry(uint64_t forMs, float stepCm, Gap gapAfter, Judge judge, bool slowRate = false) {
     ActiveDrive d;
+    d.slowRate = slowRate;
     uint64_t arrival = 1000;
     int sent = 0;
     float last = 0.f;
     for (uint64_t now = 1000; now < 1000 + forMs; now += 4) {
         while (arrival <= now) {
-            AddPose(d, arrival, {stepCm * static_cast<float>(sent), 0.f, 0.f}, {});
+            AddPose(d, arrival, {stepCm * static_cast<float>(sent), 0.f, 0.f}, {}, /*moved=*/true);
             arrival += gapAfter(sent);
             ++sent;
         }
@@ -38,6 +39,83 @@ bool SlowStreamSettles(uint64_t gap, int poses) {
     Carry(gap * 60, 0.2f * static_cast<float>(gap), [gap](int) { return gap; },
           [&](int sent, uint64_t, float x, float last) { if (sent > poses) moves = moves && x > last; });
     return moves;
+}
+
+// A carry whose poses are about 330 ms apart: whether a frame stepped back and the longest the copy stood, both over the
+// frames after `from` poses were sent.
+struct Motion {
+    bool back = false;
+    uint64_t stood = 0;
+};
+template <class Gap>
+Motion Watch(bool slowRate, uint64_t forMs, Gap gapAfter, int from) {
+    Motion m;
+    uint64_t movedAt = 1000;
+    Carry(forMs, 66.f, gapAfter, [&](int sent, uint64_t now, float x, float last) {
+        if (x > last) movedAt = now;
+        if (sent <= from) return;
+        m.back = m.back || x < last;
+        m.stood = std::max(m.stood, now - movedAt);
+    }, slowRate);
+    return m;
+}
+
+// The drive stream's slow rate: each of a few hundred streamed props gets about three poses a second.
+template <class Ok>
+void SlowRateCases(Ok ok) {
+    const auto steady = [](int) { return uint64_t{330}; };
+    // The delay rises to 660 ms at the second pose; the clock goes at half speed until it has it, and the copy never stands.
+    const Motion slow = Watch(true, 330 * 20, steady, 2);
+    ok(!slow.back && slow.stood <= 20, "a pose every 330 ms on a slow-rate drive stood or stepped back");
+    const Motion plain = Watch(false, 330 * 20, steady, 3);
+    ok(!plain.back && plain.stood > 200, "a pose every 330 ms on another drive did not stop between its poses");
+    // The pose after the seventh is lost: a gap of 660 ms, which the delay covers; it then grows, and the clock slows for it.
+    const auto lost = [](int i) { return uint64_t{i == 6 ? 660u : 330u}; };
+    const Motion across = Watch(true, 330 * 20, lost, 3), after = Watch(true, 330 * 20, lost, 9);
+    ok(!across.back && across.stood <= 20 && after.stood <= 20, "one lost pose in a 330 ms stream was not ridden out");
+    // A pose with no velocity and then 900 ms: a stop, so the interval stays, and the copy goes on from where it rests.
+    ActiveDrive stop;
+    stop.slowRate = true;
+    AddPose(stop, 1000, {0.f, 0.f, 0.f}, {}, true);
+    AddPose(stop, 1330, {10.f, 0.f, 0.f}, {}, true);
+    AddPose(stop, 1660, {20.f, 0.f, 0.f}, {}, false);
+    AddPose(stop, 2560, {30.f, 0.f, 0.f}, {}, true);
+    const bool sameRate = stop.intervalMs == 330.f && SlideDelayMs(stop) == 660u;
+    const float atArrival = ShowAt(stop, 2560).loc.X, halfway = ShowAt(stop, 2890).loc.X;
+    ok(sameRate && atArrival == 20.f && halfway > 24.f && halfway < 26.f && ShowAt(stop, 3220).loc.X == 30.f,
+       "a stop on a slow-rate drive was taken for its rate, or the pose after it was not slid to");
+    // A thrown prop's 50 ms stream with one pose 170 ms late: its delay hardly moves. Slowed for good, it is the rate.
+    ActiveDrive quick;
+    quick.slowRate = true;
+    uint64_t at = 1000;
+    for (int i = 0; i < 60; ++i, at += 50) AddPose(quick, at, {static_cast<float>(i), 0.f, 0.f}, {}, true);
+    const uint64_t before = SlideDelayMs(quick);
+    AddPose(quick, at + 170, {61.f, 0.f, 0.f}, {}, true);
+    const uint64_t afterOne = SlideDelayMs(quick);
+    AddPose(quick, at + 500, {62.f, 0.f, 0.f}, {}, true);
+    ok(before <= 100 && afterOne <= before + 20 && quick.intervalMs == 330.f,
+       "one late pose of a quick stream was taken for its rate, or a second slow gap was not");
+    // A prop that creeps for 40 s, a pose every 330 ms, and then falls, a pose every 17 ms: a second into the fall the
+    // copy is within 60 ms of the stream.
+    ActiveDrive fall;
+    fall.slowRate = true;
+    at = 1000;
+    for (int i = 0; i < 120; ++i, at += 330) {
+        AddPose(fall, at, {static_cast<float>(i), 0.f, 0.f}, {}, true);
+        ShowAt(fall, at);
+    }
+    const uint64_t crept = SlideDelayMs(fall);
+    for (int i = 0; i < 60; ++i, at += 17) {
+        AddPose(fall, at, {120.f + static_cast<float>(i), 0.f, 0.f}, {}, true);
+        ShowAt(fall, at);
+    }
+    ok(crept == 660u && fall.shownAtMs - fall.shownMs <= 60, "a prop that crept and then fell was shown falling late");
+    const ue_wrap::FVector here{1.f, 2.f, 3.f}, by3mm{1.3f, 2.f, 3.f}, by5mm{1.5f, 2.f, 3.f};
+    ok(!WithinLerpEps(here, Rot{}, by3mm, Rot{}) && WithinLerpEps(here, Rot{}, by3mm, Rot{}, true) &&
+           !WithinLerpEps(here, Rot{}, by5mm, Rot{}, true) &&
+           WithinLerpEps(here, Rot{0.f, 0.3f, 0.f}, here, Rot{}, true) &&
+           !WithinLerpEps(here, Rot{0.f, 0.5f, 0.f}, here, Rot{}, true),
+       "the crowded write gate is not 0.4 cm and 0.4 degrees");
 }
 
 }  // namespace
@@ -120,6 +198,7 @@ bool RunSlideSelftest() {
     using ue_wrap::NormalizeAxis;
     ok(NormalizeAxis(-180.f) == 180.f && NormalizeAxis(180.f) == 180.f && NormalizeAxis(350.f) == -10.f &&
            NormalizeAxis(-725.f) == -5.f, "an axis did not wrap into its range");
+    SlowRateCases(ok);
     if (pass == total) UE_LOGI("active_drive selftest: %d of %d passed", pass, total);
     return pass == total;
 }
