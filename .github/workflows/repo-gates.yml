@@ -191,6 +191,12 @@ jobs:
       - name: No static of a class type is built from a conditional
         run: python3 .github/ci/static_init_gate.py
 
+      - name: Bare IsLive gate drill
+        run: python3 .github/ci/bare_islive_gate.py --drill
+
+      - name: Bare IsLive gate (a kept pointer is asked by its slot, not by its address; the baseline only shrinks)
+        run: python3 .github/ci/bare_islive_gate.py
+
       - name: Plural vectors gate (the l10n selftest's expected forms are the independent evaluator's)
         run: python3 .github/ci/l10n_vectors.py --check
 

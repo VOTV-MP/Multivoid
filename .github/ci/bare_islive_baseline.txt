@@ -1,0 +1,9 @@
+# The calls bare_islive_gate.py lets stay: a kept pointer asked by `IsLive(ptr)`. One line each:
+# <path> | <argument> | <one word: why>. `pinned` is a GcPin's object, which the collector cannot free while it is held;
+# `fresh` was read from the engine just above the call. The list only shrinks (BASELINE_CEILING in the gate).
+
+src/votv-coop/src/coop/custom_picture/custom_picture_host.cpp | g_target.Raw() | pinned
+src/votv-coop/src/ue_wrap/devices/printed_model.cpp | was_ | fresh
+src/votv-coop/src/ue_wrap/devices/window_canvas.cpp | g_brush.Raw() | pinned
+src/votv-coop/src/ui/nameplate_heart.cpp | g_pin.Raw() | pinned
+src/votv-coop/src/ui/ping_marks.cpp | g_texture[which].Raw() | pinned
