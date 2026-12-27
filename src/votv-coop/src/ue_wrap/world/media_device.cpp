@@ -24,7 +24,8 @@ constexpr int64_t kSeekSlackTicks = 20000000;  // 2 s: a peer's own decoder drif
 constexpr int32_t kMaxCatalog = 10000;
 constexpr float   kPictureSlack = 0.001f;
 
-std::unordered_map<void*, Kind> g_kinds;
+struct Verdict { R::SlotId slot; Kind kind; };  // the class's SlotId: one loaded at a freed address is judged anew
+std::unordered_map<void*, Verdict> g_kinds;
 
 // Two families, and each field read off the class that declares it, so a mixed poll asks nothing twice.
 class Field {
@@ -211,13 +212,13 @@ bool CustomContentOn(void* actor) { return ue_wrap::votv_lib::CustomContent(acto
 bool IsDeviceClass(void* cls) {
     if (!cls) return false;
     auto it = g_kinds.find(cls);
-    if (it != g_kinds.end()) return it->second != Kind::None;
+    if (it != g_kinds.end() && R::IsSlotStill(cls, it->second.slot)) return it->second.kind != Kind::None;
     Kind kind = Kind::None;
     for (void* c = cls; c; c = R::SuperStructOf(c)) {
         if (R::NameEquals(R::NameOf(c), L"prop_radio_internet_C")) kind = Kind::Radio;
         else if (R::NameEquals(R::NameOf(c), L"prop_tv2_C")) kind = Kind::Tv;
     }
-    g_kinds.emplace(cls, kind);
+    g_kinds[cls] = {R::SlotOf(cls), kind};
     return kind != Kind::None;
 }
 
@@ -225,7 +226,7 @@ Kind KindOf(void* actor) {
     if (!actor || !R::IsLive(actor)) return Kind::None;
     void* const cls = R::ClassOf(actor);
     if (!IsDeviceClass(cls)) return Kind::None;
-    return g_kinds[cls];
+    return g_kinds[cls].kind;
 }
 
 uint64_t TrackId(std::wstring link) {

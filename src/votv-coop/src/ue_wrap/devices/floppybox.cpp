@@ -17,14 +17,17 @@ namespace F = field_io;
 
 // ClassOf verdict cache, keyed by the class pointer: NameOf once per distinct
 // UClass; no FindClass polling (the box spawns from save/shop).
-std::unordered_map<void*, bool> g_verdict;
-void* g_cls = nullptr;
+struct Verdict { R::SlotId slot; bool is; };  // the class's SlotId: one loaded at a freed address is judged anew
+std::unordered_map<void*, Verdict> g_verdict;
+void* g_cls = nullptr;      // the box class whose members stand below
+R::SlotId g_clsSlot;
 int32_t g_offTypes = -1;
 int32_t g_offData = -1;
 void* g_fnGen = nullptr;
 
 void ResolveMembers(void* cls) {
     g_cls = cls;
+    g_clsSlot = R::SlotOf(cls);
     g_offTypes = R::FindPropertyOffset(cls, L"floppyTypes");
     g_offData  = R::FindPropertyOffset(cls, L"floppyData");
     if (g_offTypes < 0) { UE_LOGW("floppybox: floppyTypes offset -- fallback 0x3A8"); g_offTypes = 0x3A8; }
@@ -39,12 +42,12 @@ void ResolveMembers(void* cls) {
 
 bool IsFloppyBoxClass(void* cls) {
     if (!cls) return false;
-    if (cls == g_cls) return true;
+    if (cls == g_cls && R::IsSlotStill(cls, g_clsSlot)) return true;
     auto it = g_verdict.find(cls);
-    if (it != g_verdict.end()) return it->second;
+    if (it != g_verdict.end() && R::IsSlotStill(cls, it->second.slot)) return it->second.is;
     const bool is = R::NameEquals(R::NameOf(cls), L"prop_floppyBox_C");
-    g_verdict.emplace(cls, is);
-    if (is && !g_cls) ResolveMembers(cls);
+    g_verdict[cls] = {R::SlotOf(cls), is};
+    if (is && !R::IsSlotStill(g_cls, g_clsSlot)) ResolveMembers(cls);
     return is;
 }
 
@@ -95,6 +98,7 @@ bool WriteArraysAndGen(void* actor, const BoxArrays& in) {
 void ResetCache() {
     g_verdict.clear();
     g_cls = nullptr;
+    g_clsSlot = {};
     g_offTypes = -1;
     g_offData = -1;
     g_fnGen = nullptr;

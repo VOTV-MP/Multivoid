@@ -343,16 +343,19 @@ std::wstring GetShownMeshName(void* prop) {
 // under a mutex, as the GetKey cache is.
 namespace {
 std::mutex g_chipTypeMutex;
-std::unordered_map<void*, int32_t> g_chipTypeOffByClass;  // UClass* -> offset (-1 = none)
-std::unordered_map<void*, void*>   g_setTexFnByClass;      // UClass* -> setTex UFunction*
+// Each answer holds its class's SlotId: a class loaded at a freed one's address is asked anew.
+struct ClassOffset { R::SlotId slot; int32_t off; };
+struct ClassFn { R::SlotId slot; void* fn; };
+std::unordered_map<void*, ClassOffset> g_chipTypeOffByClass;  // UClass* -> offset (-1 = none)
+std::unordered_map<void*, ClassFn>     g_setTexFnByClass;     // UClass* -> setTex UFunction*
 
 int32_t ResolveChipTypeOffset(void* cls) {
     if (!cls) return -1;
     std::lock_guard<std::mutex> lk(g_chipTypeMutex);
     auto it = g_chipTypeOffByClass.find(cls);
-    if (it != g_chipTypeOffByClass.end()) return it->second;
+    if (it != g_chipTypeOffByClass.end() && R::IsSlotStill(cls, it->second.slot)) return it->second.off;
     const int32_t off = R::FindPropertyOffset(cls, L"chipType");
-    g_chipTypeOffByClass[cls] = off;  // cache even -1 so we don't re-walk
+    g_chipTypeOffByClass[cls] = {R::SlotOf(cls), off};  // cache even -1 so we don't re-walk
     return off;
 }
 
@@ -360,20 +363,20 @@ void* ResolveSetTexFn(void* cls) {
     if (!cls) return nullptr;
     std::lock_guard<std::mutex> lk(g_chipTypeMutex);
     auto it = g_setTexFnByClass.find(cls);
-    if (it != g_setTexFnByClass.end()) return it->second;
+    if (it != g_setTexFnByClass.end() && R::IsSlotStill(cls, it->second.slot)) return it->second.fn;
     void* fn = R::FindFunction(cls, L"setTex");  // garbageClump has it; chipPile may not
-    g_setTexFnByClass[cls] = fn;
+    g_setTexFnByClass[cls] = {R::SlotOf(cls), fn};
     return fn;
 }
 
-std::unordered_map<void*, void*> g_initFnByClass;  // UClass* -> pile init() UFunction (nullptr = none)
+std::unordered_map<void*, ClassFn> g_initFnByClass;  // UClass* -> pile init() UFunction (nullptr = none)
 void* ResolveInitFn(void* cls) {
     if (!cls) return nullptr;
     std::lock_guard<std::mutex> lk(g_chipTypeMutex);
     auto it = g_initFnByClass.find(cls);
-    if (it != g_initFnByClass.end()) return it->second;
+    if (it != g_initFnByClass.end() && R::IsSlotStill(cls, it->second.slot)) return it->second.fn;
     void* fn = R::FindFunction(cls, L"init");  // actorChipPile 'init' skins the mesh from chipType
-    g_initFnByClass[cls] = fn;                 // cache even nullptr (a clump has no init())
+    g_initFnByClass[cls] = {R::SlotOf(cls), fn};  // cache even nullptr (a clump has no init())
     return fn;
 }
 

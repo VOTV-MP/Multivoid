@@ -45,9 +45,10 @@ struct Offsets {
 Offsets g_off;
 void*   g_matInstClass = nullptr;
 void*   g_refreshFn    = nullptr;
+R::SlotId g_refreshSlot;           // g_refreshFn's: a function dies with its class, and then all is looked up again
 
 bool Resolve() {
-    if (g_off.ok) return true;
+    if (g_off.ok && R::IsSlotStill(g_refreshFn, g_refreshSlot)) return true;
     // Throttled here rather than at each call site: until the world's classes are loaded the lookups
     // below fail, and the readers would ask again at their 8 Hz for as long as the main menu is up.
     static std::chrono::steady_clock::time_point s_lastTry{};
@@ -82,6 +83,7 @@ bool Resolve() {
         o.texParamValue  = R::FindPropertyOffset(elem, L"ParameterValue");
     }
     g_refreshFn = R::FindFunction(uiCls, kRefreshFn);
+    g_refreshSlot = R::SlotOf(g_refreshFn);
 
     if (o.playerInterface < 0 || o.propRenderer < 0 || o.slotInv < 0 || o.slotTexts < 0 ||
         o.iconNames < 0 || o.texsGameInst < 0 || o.texParams < 0 || o.texParamStride <= 0 ||
@@ -174,7 +176,7 @@ std::wstring SlotTexture(const State& s, int i) {
 }
 
 bool Rebuild(const State& s) {
-    if (!g_off.ok || !g_refreshFn || !s.ui || !R::IsLive(s.ui)) return false;
+    if (!g_off.ok || !R::IsSlotStill(g_refreshFn, g_refreshSlot) || !s.ui || !R::IsLive(s.ui)) return false;
     ue_wrap::ParamFrame f(g_refreshFn);
     return f.valid() && ue_wrap::Call(s.ui, f);
 }

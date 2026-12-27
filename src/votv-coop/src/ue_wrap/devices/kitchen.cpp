@@ -16,7 +16,8 @@ namespace R = reflection;
 
 constexpr float kMicrowaveSeconds[kModes] = {5.f, 10.f, 15.f, 30.f, 60.f};  // its press's own table
 
-std::unordered_map<void*, Kind> g_kinds;
+struct Verdict { R::SlotId slot; Kind kind; };  // the class's SlotId: one loaded at a freed address is judged anew
+std::unordered_map<void*, Verdict> g_kinds;
 
 R::InstanceOffset g_timeMode{L"timeMode"};
 R::InstanceOffset g_timer{L"timer"};
@@ -57,14 +58,14 @@ Kind KindOf(void* actor) {
     void* const cls = R::ClassOf(actor);
     if (!cls) return Kind::None;
     auto it = g_kinds.find(cls);
-    if (it != g_kinds.end()) return it->second;
+    if (it != g_kinds.end() && R::IsSlotStill(cls, it->second.slot)) return it->second.kind;
     Kind kind = Kind::None;
     for (void* c = cls; c && kind == Kind::None; c = R::SuperStructOf(c)) {
         if (R::NameEquals(R::NameOf(c), kMicrowaveClass)) kind = Kind::Microwave;
         else if (R::NameEquals(R::NameOf(c), kMiniOvenClass)) kind = Kind::MiniOven;
         else if (R::NameEquals(R::NameOf(c), kGrillClass)) kind = Kind::Grill;
     }
-    g_kinds.emplace(cls, kind);
+    g_kinds[cls] = {R::SlotOf(cls), kind};
     return kind;
 }
 

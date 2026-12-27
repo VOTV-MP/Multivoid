@@ -81,15 +81,16 @@ void WatchPieceRoots() {
 // The per-class GetKey cache, under a mutex: any thread may ask for a key, and lookups are per spawn
 // or destroy.
 std::mutex g_getKeyFnMutex;
-std::unordered_map<void*, void*> g_getKeyFnByClass;  // UClass* -> UFunction*
+struct ClassFn { R::SlotId slot; void* fn; };  // the class's SlotId: one loaded at a freed address is asked anew
+std::unordered_map<void*, ClassFn> g_getKeyFnByClass;  // UClass* -> UFunction*
 
 void* ResolveGetKeyFn(void* cls) {
     if (!cls) return nullptr;
     std::lock_guard<std::mutex> lk(g_getKeyFnMutex);
     auto it = g_getKeyFnByClass.find(cls);
-    if (it != g_getKeyFnByClass.end()) return it->second;
+    if (it != g_getKeyFnByClass.end() && R::IsSlotStill(cls, it->second.slot)) return it->second.fn;
     void* fn = R::FindFunction(cls, L"GetKey");
-    g_getKeyFnByClass[cls] = fn;  // cache even null so we don't re-walk
+    g_getKeyFnByClass[cls] = {R::SlotOf(cls), fn};  // cache even null so we don't re-walk
     return fn;
 }
 
