@@ -552,3 +552,6 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   the host's player alone, so a guest who slept never lived one. Kept: that the host runs a wake event for the guest who woke, that every guest
   is told the waiting dream, and that a nightmare's claim of it is judged. Done otherwise: which bed moves, that every screen sees it
   move, that a death or a leave is no wake, and that a guest's game bears no copy.
+- **A picked kerfur colour everyone sees** ([#189](https://github.com/VOTV-MP/Multivoid/pull/189)): a gamer or coloured kerfur would not turn on for a guest, and a colour one
+  player picked stayed on that screen. Kept: the finding for all three, the Omega, its box and the older coloured robot. Done otherwise: a guest's
+  pick is asked of the host, whose colour is told to everyone and to a joiner.
