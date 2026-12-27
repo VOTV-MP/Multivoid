@@ -81,6 +81,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/gameover_drill.cpp
     src/coop/dev/kerfur_colour_drill.cpp
     src/coop/dev/kerfur_colour_drill_guest.cpp
+    src/coop/dev/kerfur_colour_drill_held_guest.cpp
+    src/coop/dev/kerfur_colour_drill_held_host.cpp
     src/coop/dev/kerfur_colour_drill_host.cpp
     src/coop/dev/kerfur_colour_drill_read.cpp
     src/coop/dev/kerfur_colour_drill_steps.cpp
@@ -93,4 +95,6 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/self_end_drill_impostor.cpp
     src/coop/dev/self_end_drill_judge.cpp
     src/coop/dev/self_end_drill_watch.cpp
+    src/coop/dev/kerfur_colour_drill_strike.cpp
+    src/coop/dev/kerfur_colour_drill_alone.cpp
 )

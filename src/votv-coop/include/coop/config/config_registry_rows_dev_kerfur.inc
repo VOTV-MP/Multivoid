@@ -47,9 +47,16 @@ CFG_ENUM(omega_red, "omega_red", "dev", "off", "off|row|looks|ask|held|order|giv
     "colour. ask: a guest's pick of a box's colour paints its own copy, unasked. held: the copy is not shown what "
     "its kerfur holds. order: a held prop's bind reaches the copy after the look, so the wait runs. give: a guest's "
     "take-back drops the kerfur's item on the host and gives it to nobody. box: a guest may pocket a container before its contents were sent to it.")
-CFG_ENUM(kerfur_colour_drill, "kerfur_colour_drill", "dev", "off", "off|on|show", "VOTVCOOP_KERFUR_COLOUR_DRILL",
+CFG_ENUM(kerfur_colour_drill, "kerfur_colour_drill", "dev", "off", "off|on|show|held|strike|alone",
+    "VOTVCOOP_KERFUR_COLOUR_DRILL",
     "Drill (BOTH peers, the same value): a guest sees the host's kerfur. An Omega's copy is refused its "
-    "BeginPlay; the colour of a box and of its creature is the same after the host's pick, the guest's pick, a turn-off "
-    "and a rejoin; refused picks change nothing; the looks cross; a copy's end gives its item back. It ends on "
+    "BeginPlay; the colour of a box and of its creature is the same after the host's pick, the guest's pick, a "
+    "turn-off and a rejoin; refused picks change nothing; the looks cross; a copy's end takes its face. It ends on "
     "'rig: VERDICT kerfur-colour PASS', FAIL with the leg and both values, or INVALID for a step that did not come. "
-    "show: at the live looks both players look at the coloured kerfur and stay, for a picture; no verdict.")
+    "show: at the live looks both players look at the coloured kerfur and stay, for a picture; no verdict. "
+    "held: what a kerfur holds, on both peers, with the same rejoin: the host takes, moves and takes back a disc; a "
+    "guest gives its marked disc and takes it back; the host's own press takes; the kerfur's end leaves one disc; a "
+    "filled box and a cheese go through a kerfur into the guest's inventory. The same verdict lines. "
+    "alone: a host with no guest gives its kerfur a disc and takes it back. "
+    "strike: a guest strikes its copy of an Omega once with an axe; PASS when the host's kerfur ends and every "
+    "piece it drops stands on both peers, FAIL when the host answers the hit and the kerfur is as before.")

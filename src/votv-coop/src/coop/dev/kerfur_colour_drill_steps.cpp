@@ -11,6 +11,11 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/save/join_window_baseline.h"
+#include "coop/session/host_world_settle.h"
 
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
@@ -96,8 +101,9 @@ void ReadWords() {
         case Word::kRefused: g_refused = static_cast<int>(v); break;
         case Word::kStop:    Stop(); break;
         case Word::kInvalid:
-            Invalid("guest: %s", v == static_cast<uint32_t>(Why::NoDisc)   ? "its disc did not come into the hand"
-                                 : v == static_cast<uint32_t>(Why::NoTake) ? "its copy took nothing"
+            Invalid("guest: %s", v == static_cast<uint32_t>(Why::NoHand)   ? "its item did not come into the hand"
+                                 : v == static_cast<uint32_t>(Why::NoFace) ? "its copy had no face to lose"
+                                 : v == static_cast<uint32_t>(Why::NoHit)  ? "no hit was sent"
                                                                            : "a call did not dispatch");
             break;
         default: break;
@@ -116,6 +122,7 @@ void Until(const char* what, Done done, Then then, uint64_t bound) {
 }
 
 void AwaitOk(Leg leg, Then then) {
+    g_oks &= ~(1u << static_cast<unsigned>(leg));  // the answer to an earlier ask of that leg
     g_leg = leg;
     Until(LegName(leg), &OkCame, then);
 }
@@ -203,6 +210,23 @@ void Act(Word word, void* actor, Leg leg, Then then) {
     if (!EidOf(actor, eid)) return Invalid("%s: the object has no element id", LegName(leg));
     Send(word, eid);
     AwaitOk(leg, then);
+}
+
+void* GuestBody() {
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(kGuest);
+    return rp && rp->valid() ? rp->GetActor() : nullptr;
+}
+
+bool PutBesideGuest(void* actor) {
+    void* const body = GuestBody();
+    ue_wrap::FVector at{};
+    return body && E::TryGetActorLocation(body, at) && E::SetActorLocation(actor, {at.X + 100.f, at.Y, at.Z});
+}
+
+bool GuestIn() {
+    coop::net::Session* const s = Sess();
+    return s->connected() && s->IsSlotWorldReady(kGuest) && coop::prop_snapshot::IsBracketClosed(kGuest) &&
+           !coop::join_window_baseline::IsLateWindowOpen(kGuest) && coop::host_world_settle::Settled();
 }
 
 bool Ready() { return g_ready; }

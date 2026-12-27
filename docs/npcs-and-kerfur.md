@@ -30,7 +30,7 @@ viewer sees and the guest's own pat and equipment; its face, its murder mode and
 coloured one's colour are the host's, sent as looks (`coop/creatures/npc_mirror_omega`, `ue_wrap/actors/kerfur`)
 `[V]` (`kerfur_colour_drill`). What it holds is the host's prop, sent as a look that names it: each copy attaches
 its mirror of that prop to its hand as the game's own take leaves it, waiting for the mirror's bind when the look
-comes first (`coop/creatures/kerfur_held`) `[?]`. A coloured box's colour is the host's too, and a guest's pick on it is asked of the host
+comes first and for its arms to be posed when nobody looks at it (`coop/creatures/kerfur_held`) `[V]` (`kerfur_colour_drill` held). A coloured box's colour is the host's too, and a guest's pick on it is asked of the host
 (`coop/props/prop_act_kerfur_colour`) `[V]`. The zombie family, the fossilhound
 and the eight coloured wisps go further: a mirror's event graph is refused but for what a viewer sees (the footstep, the
 zombie's climb, the hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
@@ -295,10 +295,12 @@ drill's reflected call, are caught at one seat, the script gate's watch on the O
 verb there and asks the host, the host hands the kerfur back to its own player there.
 
 Take the object is one action for giving and taking back, and the host does both (`coop/creatures/kerfur_command_take`)
-`[?]`. A guest's press on an Omega whose copy holds nothing drops the item in its hand by the game's own drop, and once
+`[V]` (`kerfur_colour_drill` held). A guest's press on an Omega whose copy holds nothing drops the item in its hand by the game's own drop, and once
 that item has its element id the guest asks the host, whose kerfur takes it by the game's own take. On a copy that holds
 something the press asks for it back: the host's kerfur drops it and the object goes into the asker's hand
 (`coop/props/hand_give`). Neither changes whom the kerfur serves, and the host's own press runs as the game runs it.
+From a guest the host's kerfur takes only what a hand could have carried: a fixed piece, a part of another actor and a trash pile are
+refused, since the game's take destroys the original.
 
 At a join a save-loaded kerfur prop is adopted by class and
 nearest pose once the load tail settles (`coop/creatures/kerfur_prop_adoption`), and a kerfur
@@ -427,4 +429,4 @@ are bound `[?]`.
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
-| tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/wisp_drill` (the coloured wisps' copies and touches, both peers, `wisp_drill`), `coop/dev/kerfur_convert_drill` (an Omega, gamer or coloured kerfur turned off and on by a client and by the host, or by a host alone), `coop/dev/kerfur_colour_drill` (a guest sees the host's coloured kerfur and Omega: brain off, colour, looks, rejoin and end, `kerfur_colour_drill`, red arms `omega_red`) `[V]`, `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join), `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) and `coop/dev/births_drill` (who bears a creature, on the host and on a guest, both peers, `births_drill`) |
+| tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/wisp_drill` (the coloured wisps' copies and touches, both peers, `wisp_drill`), `coop/dev/kerfur_convert_drill` (an Omega, gamer or coloured kerfur turned off and on by a client and by the host, or by a host alone), `coop/dev/kerfur_colour_drill` (a guest sees the host's coloured kerfur and Omega: brain off, colour, looks, rejoin and end, `kerfur_colour_drill`, red arms `omega_red`) `[V]` and, as `=held`, what a kerfur holds on both peers, and as `=strike` a guest's blow at an Omega `[?]`, `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join), `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) and `coop/dev/births_drill` (who bears a creature, on the host and on a guest, both peers, `births_drill`) |

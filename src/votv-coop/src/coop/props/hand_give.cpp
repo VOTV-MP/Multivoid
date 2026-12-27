@@ -208,6 +208,7 @@ void OnDisconnect() {
 
 namespace dev {
 uint32_t LastGiveEid() { return g_lastGiveEid; }
+size_t Waiting() { return g_owed.size(); }
 Found LastFound() { return g_lastFound; }
 }  // namespace dev
 

@@ -5,6 +5,7 @@
 
 #pragma once
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net { class Session; }
@@ -36,6 +37,8 @@ void OnDisconnect();
 namespace dev {   // the cover and pile take drills read these
 // The element id of the last give this guest received; 0 before the first.
 uint32_t LastGiveEid();
+// HOST: the gives whose prop has no element id yet, so none of them is told.
+size_t Waiting();
 // The copy as the last take found it, before it was unparked: held by a drive of the host's flight, and its speed. Read
 // only while the pile take drill runs; all zero otherwise.
 struct Found {

@@ -15,6 +15,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
 
+#include "ue_wrap/actors/floppy_disc.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
@@ -50,14 +51,19 @@ constexpr int kTagAward = 0x4B434F4C;  // 'KCOL'
 constexpr const wchar_t* kBoxAchievement = L"kerfuro";  // what a kerfur box's BeginPlay progresses
 constexpr const wchar_t* kNoSuchAchievement = L"kerfur_colour_drill_none";  // the game has no row of this name
 constexpr uint8_t kActionTurnOn = 8;  // the box's event graph turns on by this action alone
-constexpr float kDiscAsideCm = 60.f;
+constexpr float kAsideCm = 60.f;  // where an item for a hand is spawned
 constexpr const char* kTag = "kerfur-colour";
 constexpr const char* kLegNames[] = {
-    "brain off",                  "the box the host picked", "the creature from the box",
-    "the gamer's paint",          "the guest's pick",        "the looks",
-    "the creature after a rejoin", "the box after a rejoin", "the looks after a rejoin",
-    "the take",                   "the box after the turn-off", "the end of the copy",
-    "the end of the murder kerfur"};
+    "brain off",                   "the box the host picked",      "the creature from the box",
+    "the gamer's paint",           "the guest's pick",             "the looks",
+    "the creature after a rejoin", "the box after a rejoin",       "the looks after a rejoin",
+    "the box after the turn-off",  "the end of the copy",          "the end of the murder kerfur",
+    "the copy holding the host's disc",             "the copy moved with the disc",
+    "the copy holding the disc after the rejoin",   "the copy empty after the host's take back",
+    "the item in the guest's hand",                 "the copy holding what the guest gave",
+    "the given item back in the guest's hand",      "the guest's note of the discs",
+    "the disc the kerfur's end left",               "the item in the guest's inventory",
+    "the guest's blow at the kerfur"};
 static_assert(sizeof(kLegNames) / sizeof(kLegNames[0]) == static_cast<size_t>(Leg::Count), "one name a leg");
 
 coop::net::Session* g_session = nullptr;
@@ -164,6 +170,9 @@ void* Me() {
 }
 
 bool ShowArm() { return Arm() == "show"; }
+bool HeldArm() { return Arm() == "held"; }
+bool StrikeArm() { return Arm() == "strike"; }
+bool AloneArm() { return Arm() == "alone"; }
 
 void StandForPicture(void* kerfur) {
     void* const me = Me();
@@ -191,15 +200,25 @@ bool PickColour(void* box, const ue_wrap::FLinearColor& colour) {
     return fn && f.valid() && f.Set<ue_wrap::FLinearColor>(L"color", colour) && ue_wrap::Call(box, f);
 }
 
+namespace {
+void KeepLive(void* out, void* obj, int32_t index) {
+    if (!obj || (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable))) return;
+    if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
+    static_cast<std::vector<void*>*>(out)->push_back(obj);
+}
+}  // namespace
+
 std::vector<void*> Live(const wchar_t* className) {
     std::vector<void*> out;
-    void* cls = OI::ClassByName(className);
-    if (!cls) return out;  // not loaded: no instance
-    OI::ForEachInstance(cls, [](void* p, void* obj, int32_t index) {
-        if (!obj || (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable))) return;
-        if (!R::IsLive(obj) || R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
-        static_cast<std::vector<void*>*>(p)->push_back(obj);
-    }, &out);
+    void* const cls = OI::ClassByName(className);
+    if (cls) OI::ForEachInstance(cls, &KeepLive, &out);  // not loaded: no instance
+    return out;
+}
+
+std::vector<void*> LiveOfKind(const wchar_t* base) {
+    std::vector<void*> out;
+    void* const cls = OI::ClassByName(base);
+    if (cls) OI::ForEachInstanceOfKind(cls, &KeepLive, &out);
     return out;
 }
 
@@ -216,15 +235,23 @@ void* ObjectField(void* object, const wchar_t* name) {
     return value && R::IsLive(value) ? value : nullptr;
 }
 
-bool HoldDisc(void* me) {
+bool HoldNew(void* me, const wchar_t* className, bool marked) {
     namespace CR = ue_wrap::class_resolve;
-    if (CR::ResolveClass(kDisc, CR::AnyFamily(), CR::Load::Immediate).state != CR::ClassState::Found) return false;
-    void* const cls = R::FindClass(kDisc);
+    if (CR::ResolveClass(className, CR::AnyFamily(), CR::Load::Immediate).state != CR::ClassState::Found) return false;
+    void* const cls = R::FindClass(className);
     ue_wrap::FVector at{};
     if (!cls || !E::TryGetActorLocation(me, at)) return false;
-    void* const disc = E::SpawnActor(cls, ue_wrap::FVector{at.X + kDiscAsideCm, at.Y, at.Z});
+    void* const item = E::SpawnActor(cls, ue_wrap::FVector{at.X + kAsideCm, at.Y, at.Z});
+    if (!item) return false;
+    if (marked) {
+        namespace FD = ue_wrap::floppy_disc;
+        FD::DiscContent content;
+        if (!FD::EnsureResolved() || !FD::ReadDiscContent(item, content)) return false;
+        content.data = {kMark};
+        if (!FD::WriteDiscContent(item, content)) return false;
+    }
     bool collected = false;
-    return disc && E::CallMainPlayerHoldObject(me, disc, collected) && collected;
+    return E::CallMainPlayerHoldObject(me, item, collected) && collected;
 }
 
 }  // namespace detail

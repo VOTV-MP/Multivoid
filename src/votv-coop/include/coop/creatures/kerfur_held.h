@@ -32,4 +32,9 @@ void Forget();
 // Per frame: a prop on its way into a hand is put there, and the hands of the copies that hold something are moved.
 void Tick();
 
+namespace dev {   // the held drill reads this
+// The element id of the newest prop put into a copy's hand; 0 before the first.
+uint32_t LastPutEid();
+}  // namespace dev
+
 }  // namespace coop::kerfur_held

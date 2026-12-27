@@ -5,13 +5,19 @@
 
 #include "../creatures/creature_look.h"  // HueValue, the colour's packing
 
+#include "ue_wrap/actors/floppy_disc.h"
 #include "ue_wrap/actors/kerfur.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_anim.h"    // CharacterMesh
+#include "ue_wrap/engine/engine_attach.h"  // GetAttachParentActor
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_pawn.h"
 
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
@@ -125,6 +131,43 @@ std::string ColourText(uint32_t hsv, uint32_t paint) {
                   static_cast<double>(s), static_cast<double>(v), ((paint >> 16) & 255) / 255.0,
                   ((paint >> 8) & 255) / 255.0, (paint & 255) / 255.0);
     return buf;
+}
+
+bool IsMarked(void* disc) {
+    namespace FD = ue_wrap::floppy_disc;
+    FD::DiscContent content;
+    return disc && FD::EnsureResolved() && FD::ReadDiscContent(disc, content) &&
+           std::find(content.data.begin(), content.data.end(), kMark) != content.data.end();
+}
+
+bool OnPlayer(void* actor) {
+    void* parent = nullptr;
+    return E::GetAttachParentActor(actor, parent) && parent && R::ClassNameOf(parent).rfind(L"mainPlayer", 0) == 0;
+}
+
+std::vector<void*> NewLoose(const wchar_t* className, const std::vector<void*>& before) {
+    std::vector<void*> out;
+    for (void* obj : Live(className))
+        if (std::find(before.begin(), before.end(), obj) == before.end() && !OnPlayer(obj)) out.push_back(obj);
+    return out;
+}
+
+float Apart(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
+    const float x = a.X - b.X, y = a.Y - b.Y, z = a.Z - b.Z;
+    return std::sqrt(x * x + y * y + z * z);
+}
+
+bool OffsetInKerfur(void* kerfur, void* prop, ue_wrap::FVector& off) {
+    void* const mesh = ue_wrap::anim::CharacterMesh(kerfur);
+    ue_wrap::FVector from{}, at{};
+    ue_wrap::FRotator turn{};
+    if (!mesh || !E::TryGetActorLocation(kerfur, from) || !E::TryGetActorLocation(prop, at) ||
+        !E::TryGetComponentWorldRotation(mesh, turn))
+        return false;
+    const float yaw = turn.Yaw * 0.01745329252f, c = std::cos(yaw), s = std::sin(yaw);
+    const float x = at.X - from.X, y = at.Y - from.Y;
+    off = {x * c + y * s, y * c - x * s, at.Z - from.Z};
+    return true;
 }
 
 std::string LooksText(uint32_t looks) {

@@ -8,14 +8,9 @@
 #include "coop/dev/set_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_kerfur_colour.h"
 #include "coop/props/prop_act_state.h"
-#include "coop/props/prop_snapshot.h"
-#include "coop/save/join_window_baseline.h"
-#include "coop/session/host_world_settle.h"
 
 #include "ue_wrap/actors/kerfur.h"
 #include "ue_wrap/actors/puppet.h"
@@ -38,7 +33,6 @@ using coop::net::PropActReason;
 using S::kGuest;
 using ue_wrap::CachedObjRef;
 
-constexpr uint64_t kRejoinBoundMs = 270000;  // the guest's second process boots and joins
 constexpr uint8_t  kKind = coop::prop_act_kerfur_colour::kStateKind;
 constexpr int32_t  kFaceType = 1;            // a face the class default is not
 
@@ -46,17 +40,12 @@ CachedObjRef g_omega, g_boxA, g_boxB, g_boxFar, g_creature, g_gamerBox, g_gamer,
 uint32_t g_toldMark = 0, g_snapMark = 0, g_grants = 0, g_answers = 0, g_born = 0;
 uint32_t g_keptHsv = 0, g_keptPaint = 0, g_offEid = 0;
 
-void* GuestBody() {
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(kGuest);
-    return rp && rp->valid() ? rp->GetActor() : nullptr;
-}
-
 // ---- the end ----
 
 void Finish() {
     Pass("brain off; colour after the host's pick, on the creature, after a turn-off, after the guest's pick and after a "
          "rejoin; the gamer's paint moves; a pick out of bounds and one from too far refused; looks live and after a "
-         "rejoin; a copy's end gives its object back");
+         "rejoin; a copy's end takes its face");
 }
 
 void EndMurder() {
@@ -94,8 +83,7 @@ void TurnOff() {
 
 // ---- after the rejoin ----
 
-void AskTake() { S::Act(Word::kTake, g_creature.Get(), Leg::Take, &TurnOff); }
-void JudgeJoinedLooks() { S::JudgeLooks(Leg::JoinedLooks, g_dressed.Get(), &AskTake); }
+void JudgeJoinedLooks() { S::JudgeLooks(Leg::JoinedLooks, g_dressed.Get(), &TurnOff); }
 void JudgeJoinedBox() { S::JudgeColour(Leg::JoinedBox, g_boxB.Get(), &JudgeJoinedLooks); }
 void JudgeJoinedCreature() { S::JudgeColour(Leg::JoinedCreature, g_creature.Get(), &JudgeJoinedBox); }
 
@@ -105,12 +93,7 @@ bool JoinedSent() {
 
 void AwaitJoined() { S::Until("the joiner's looks and colour states sent", &JoinedSent, &JudgeJoinedCreature); }
 
-bool GuestReturned() {
-    coop::net::Session* const s = Sess();
-    return s->connected() && S::Back() && s->IsSlotWorldReady(kGuest) &&
-           coop::prop_snapshot::IsBracketClosed(kGuest) && !coop::join_window_baseline::IsLateWindowOpen(kGuest) &&
-           coop::host_world_settle::Settled();
-}
+bool GuestReturned() { return S::Back() && S::GuestIn(); }
 
 bool GuestGone() {
     if (Sess()->connected()) return false;
@@ -119,7 +102,9 @@ bool GuestGone() {
     return true;
 }
 
-void AwaitReturn() { S::Until("the second life and the end of its join", &GuestReturned, &AwaitJoined, kRejoinBoundMs); }
+void AwaitReturn() {
+    S::Until("the second life and the end of its join", &GuestReturned, &AwaitJoined, S::kRejoinBoundMs);
+}
 
 void SendAway() {
     Send(Word::kLeave);
@@ -128,13 +113,17 @@ void SendAway() {
 
 // ---- the looks ----
 
-// The show arm: noon, the kerfurs kept where they stand, and both players look at the coloured one.
+// The show arm: noon, the kerfurs kept where they stand, and both players look at the coloured one, which holds a disc.
 void Show() {
     for (CachedObjRef* ref : {&g_omega, &g_creature, &g_gamer})
         if (void* const kerfur = ref->Get()) ue_wrap::puppet::DisableMovementTick(kerfur);
     uint32_t eid = 0;
     if (!S::EidOf(g_creature.Get(), eid) || !coop::dev::set_clock::ApplyTimeFraction(0.5f))
         return Invalid("the picture could not be set");
+    void* const me = Me();
+    if (!me || !HoldNew(me, kDisc) || !K::RunActionName(g_creature.Get(), me, L"take_object") ||
+        !K::HeldObject(g_creature.Get()))
+        return Invalid("the coloured kerfur took no disc for the picture");
     Send(Word::kShow, eid);
     StandForPicture(g_creature.Get());
 }
@@ -306,7 +295,7 @@ bool BoxIds() {
 
 // Box A before the host, box B within the guest's reach.
 void SpawnBoxes() {
-    void* const body = GuestBody();
+    void* const body = S::GuestBody();
     void* const a = S::Spawn(kColBox, 400.f, 150.f);
     void* const b = a && body ? S::Spawn(kColBox, 150.f, 0.f, body) : nullptr;
     if (!b) return Invalid("a free-colour box did not spawn");
@@ -317,17 +306,16 @@ void SpawnBoxes() {
 
 // ---- brain off ----
 
-void AskBrain() { S::Act(Word::kBrain, g_omega.Get(), Leg::Brain, &SpawnBoxes); }
+void AskBrain() {
+    if (HeldArm()) return HeldBegin(g_omega.Get());
+    if (StrikeArm()) return StrikeBegin(g_omega.Get());
+    S::Act(Word::kBrain, g_omega.Get(), Leg::Brain, &SpawnBoxes);
+}
 
 // Before the first act: the guest's world is up and its join is over, and this host's world has settled.
 void Begin() {
-    coop::net::Session* const s = Sess();
-    if (!s->connected() || !s->IsSlotWorldReady(kGuest)) return;
     coop::npc_sync::DevSpawnRefs refs;
-    if (!S::Ready() || !coop::prop_snapshot::IsBracketClosed(kGuest) ||
-        coop::join_window_baseline::IsLateWindowOpen(kGuest) || !coop::host_world_settle::Settled() || !Me() ||
-        !coop::npc_sync::GetDevSpawnRefs(refs) || !AwardWatchLive())
-        return;
+    if (!S::Ready() || !S::GuestIn() || !Me() || !coop::npc_sync::GetDevSpawnRefs(refs) || !AwardWatchLive()) return;
     void* const omega = S::Spawn(kOmega, 400.f, 0.f);
     if (!omega) return Invalid("the brain-off Omega did not spawn");
     g_omega.Set(omega);
@@ -338,7 +326,7 @@ void Begin() {
 
 void InstallHost() { steps::Listen(); }
 
-void HostTick() { steps::Run(&Begin); }
+void HostTick() { return AloneArm() ? AloneBegin() : steps::Run(&Begin); }
 
 void ResetHost() {
     steps::Reset();

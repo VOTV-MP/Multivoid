@@ -14,6 +14,7 @@ namespace coop::dev::kerfur_colour_drill::detail::steps {
 
 inline constexpr int      kGuest = 1;        // the guest's slot
 inline constexpr uint64_t kBoundMs = 90000;  // a step whose event never comes says INVALID after this
+inline constexpr uint64_t kRejoinBoundMs = 270000;  // the guest's second process boots and joins
 
 using Done = bool (*)();
 using Then = void (*)();
@@ -40,6 +41,13 @@ void* Spawn(const wchar_t* className, float ahead, float right, void* beside = n
 void JudgeColour(Leg leg, void* actor, Then then);
 void JudgeLooks(Leg leg, void* creature, Then then);
 void Act(Word word, void* actor, Leg leg, Then then);  // the guest's act on that object
+
+// The guest's puppet on this host, or null.
+void* GuestBody();
+// Puts the actor beside the guest, within its hand's reach. False when either did not read or it was not moved.
+bool PutBesideGuest(void* actor);
+// The guest is in, its join over, and this host's world settled.
+bool GuestIn();
 
 // What the guest said. Expect* forgets the last one.
 bool Ready();

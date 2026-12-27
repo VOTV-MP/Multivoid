@@ -44,6 +44,7 @@ std::vector<Held> g_held;
 
 // [dev] omega_red=order: the binds held back until a copy wants them.
 std::unordered_map<uint32_t, ue_wrap::CachedObjRef> g_heldBack;
+uint32_t g_lastPutEid = 0;  // [dev]
 
 size_t IndexOf(void* copy) {
     for (size_t i = 0; i < g_held.size(); ++i)
@@ -85,6 +86,7 @@ void PutInHand(const Held& h, void* copy, void* prop) {
     const bool display = coop::hand_item::MakeDisplay(prop);
     K::PoseHands(copy);  // the object keeps its place from the pivot, which the host's tick had set before the take
     const bool shown = K::HoldShown(copy, prop);
+    g_lastPutEid = eid;
     if (display && shown)
         UE_LOGI("kerfur_held: copy eid=%u holds prop eid=%u", kerfurEid, eid);
     else
@@ -156,6 +158,7 @@ void End(void* copy) {
 void Forget() {
     g_held.clear();
     g_heldBack.clear();
+    g_lastPutEid = 0;
     coop::kerfur_command_take::Forget();  // the world's end ends a pending give
 }
 
@@ -176,5 +179,9 @@ void Tick() {
         ++i;
     }
 }
+
+namespace dev {
+uint32_t LastPutEid() { return g_lastPutEid; }
+}  // namespace dev
 
 }  // namespace coop::kerfur_held
