@@ -94,6 +94,7 @@ using coop::element::PropMirrors;   // canonical accessor (coop/element/mirror_m
 // The known set, shared with the census walk (prop_element_tracker_detail.h).
 std::mutex g_knownKeyedPropsMutex;
 std::unordered_map<void*, R::SlotId> g_knownKeyedProps;
+bool g_marksAlone = false;
 
 namespace {
 
@@ -171,7 +172,7 @@ bool HasProcessedInit(void* actor) {
         if (it == g_processedInitActors.end()) return false;
         slot = it->second;
     }
-    return R::IsSlotStill(actor, slot);  // a mark of the object that was here before reads unmarked
+    return g_marksAlone || R::IsSlotStill(actor, slot);  // a mark of the object that was here before reads unmarked
 }
 
 void UnmarkProcessedInit(void* actor) {

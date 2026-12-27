@@ -28,13 +28,15 @@ extern std::mutex g_knownKeyedPropsMutex;
 // Each known actor with the SlotId it was marked under: the address alone is the next prop's too.
 extern std::unordered_map<void*, ue_wrap::reflection::SlotId> g_knownKeyedProps;
 inline constexpr size_t kKnownKeyedPropsCap = 16384;
+// [dev] slot_reuse_drill's red: the marks are read by the address alone. Game thread; false outside the drill's own call.
+extern bool g_marksAlone;
 
 // Marks `actor` known under `slot`, with g_knownKeyedPropsMutex held. True when it is new: the address was absent, or held
 // another object's SlotId. The cap refuses only a new address.
 inline bool NoteKnownKeyed(void* actor, ue_wrap::reflection::SlotId slot) {
     const auto it = g_knownKeyedProps.find(actor);
     if (it != g_knownKeyedProps.end()) {
-        if (it->second == slot) return false;
+        if (g_marksAlone || it->second == slot) return false;
         it->second = slot;
         return true;
     }

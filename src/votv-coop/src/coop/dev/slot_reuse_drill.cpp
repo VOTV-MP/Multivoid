@@ -2,6 +2,8 @@
 
 #include "coop/dev/slot_reuse_drill.h"
 
+#include "../props/prop_element_tracker_detail.h"  // the known set's own ask, and the marks red
+
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
@@ -9,6 +11,7 @@
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_element_tracker.h"
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -21,13 +24,17 @@
 
 #include <cstdint>
 #include <memory>
+#include <mutex>
+#include <string>
 #include <unordered_map>
+#include <vector>
 
 namespace coop::dev::slot_reuse_drill {
 namespace {
 
 namespace R = ue_wrap::reflection;
 namespace P = ue_wrap::profile;
+namespace PT = coop::prop_element_tracker;
 using coop::rig_verdict::Outcome;
 
 constexpr const char* kTag = "slot-reuse";
@@ -47,10 +54,37 @@ uint64_t g_made = 0, g_sameAddress = 0;
 uint32_t g_random = 0x9E3779B9u;
 std::unordered_map<void*, Kept> g_kept;  // the last object made at each address, dead or not yet
 
+// The tracker's three marks of `obj` under `slot`, and their retire: each erases only the mark of that SlotId.
+void MarkAll(void* obj, const std::wstring& key) {
+    PT::MarkProcessedInit(obj);
+    PT::MarkKnownKeyedProp(obj);
+    PT::TrackActorKey(obj, key);
+}
+
+void Retire(void* obj, R::SlotId slot) {
+    PT::UnmarkProcessedInit(obj, slot);
+    PT::UnmarkKnownKeyedProp(obj, slot);
+}
+
+// Marks `obj` known under `slot`, and says whether it was new to the known set.
+bool NoteKnown(void* obj, R::SlotId slot) {
+    std::lock_guard<std::mutex> lk(PT::g_knownKeyedPropsMutex);
+    return PT::NoteKnownKeyed(obj, slot);
+}
+
+bool KeyTracked(void* obj, R::SlotId slot) {
+    std::vector<PT::TrackedKeyEntry> entries;
+    PT::CollectTrackedKeyEntries(entries);
+    for (const auto& e : entries)
+        if (e.actor == obj && e.slot == slot) return true;
+    return false;
+}
+
 void Finish(Outcome o, const char* what) {
     UE_LOGI("slot_reuse_drill: %llu objects made in %d ticks, %llu of them at the address of a dead one",
             static_cast<unsigned long long>(g_made), g_round, static_cast<unsigned long long>(g_sameAddress));
     coop::rig_verdict::Say(kTag, o, "%s", what);
+    for (const auto& [obj, k] : g_kept) Retire(obj, k.index);  // no mark or key of the drill's stays
     g_kept.clear();
     g_done = true;
 }
@@ -78,8 +112,40 @@ bool Keep(void* obj, R::SlotId index) {
         Finish(Outcome::Fail, "a reference to an object just made, or an element's, says dead");
         return false;
     }
+    MarkAll(obj, L"slot_reuse_drill_" + std::to_wstring(g_made));
     g_kept[obj] = std::move(k);
     return true;
+}
+
+// The tracker's marks of the dead object at the new one's address. Read by the address alone (the red) they are the new
+// one's; with the cure it reads unmarked and new, and the dead one's retire leaves the marks the new one then makes.
+// False when the drill has ended.
+bool CheckMarks(void* obj, R::SlotId dead, R::SlotId born) {
+    PT::g_marksAlone = true;
+    const bool saidMarked = PT::HasProcessedInit(obj);
+    const bool saidKnown = !NoteKnown(obj, born);
+    PT::g_marksAlone = false;
+    UE_LOGI("slot_reuse_drill: red, marks_alone: the new object reads %s and %s", saidMarked ? "marked" : "unmarked",
+            saidKnown ? "known" : "new");
+    Outcome outcome = Outcome::Fail;
+    const char* fail = nullptr;
+    if (!saidMarked || !saidKnown) {
+        outcome = Outcome::Invalid;
+        fail = "the marks red did not show the loss: the dead one's marks do not stand";
+    } else if (PT::HasProcessedInit(obj)) {
+        fail = "a new object at a dead one's address reads as processed";
+    } else if (!NoteKnown(obj, born)) {
+        fail = "the known set takes a new object for the dead one";
+    } else {
+        MarkAll(obj, L"slot_reuse_drill_born");
+        Retire(obj, dead);
+        if (!PT::HasProcessedInit(obj) || NoteKnown(obj, born) || !KeyTracked(obj, born))
+            fail = "the dead one's retire took a mark of the new object's";
+    }
+    Retire(obj, born);
+    if (!fail) return true;
+    Finish(outcome, fail);
+    return false;
 }
 
 // A tick's objects, each against the one kept at its address: that one is dead, since two objects cannot stand at one address. The
@@ -116,6 +182,7 @@ void MakeAndCompare() {
         auto& registry = coop::element::Registry::Get();
         if (registry.EidForActor(obj) != coop::element::kInvalidId)
             return Finish(Outcome::Fail, "the registry gives the new object the dead one's id");
+        if (!CheckMarks(obj, k.index, index)) return;
         // The red, in the same launch: the ask that compares the address alone says "bound", and a message to the id finds
         // nobody.
         coop::element::DebugSetAddressAlone(true);
@@ -129,7 +196,8 @@ void MakeAndCompare() {
             coop::element::LiveActorOfType(id, coop::element::ElementType::Unknown) != obj || registry.EidForActor(obj) != id)
             return Finish(Outcome::Fail, "the row was asked to take the new object and does not hold it live under its id");
         return Finish(Outcome::Pass,
-                      "another object at the kept address in the kept slot reads as dead, and the row takes it when asked");
+                      "another object at the kept address in the kept slot reads as dead and unmarked, and the row takes it "
+                      "when asked");
     }
 }
 
