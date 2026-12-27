@@ -167,6 +167,7 @@ void Download(const std::string& name, bool wear) {
         record.job.trouble = !FolderThere() ? Trouble::NoFolder : Trouble::NotThere;
         return parts::NotifyChanged();
     }
+    fetch::LiftHolds();
     const bool adult = entry->adult && !coop::dev::catalog_red::Is(coop::dev::catalog_red::Arm::NoAdult);
     Try t{name, entry->date, adult, record.stop, {}, {}, false};
     fetch::Post(fetch::Line::Main, [t = std::move(t)] { BringModel(t); });

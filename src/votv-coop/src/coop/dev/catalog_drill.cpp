@@ -58,8 +58,10 @@ std::vector<std::string> LogLines() {
 // The model files the server gives out, and the catalog's own folder of downloaded files emptied, so every list, picture
 // and model of the run is asked anew.
 bool Prepare() {
-    if (CF::ResolveString(CR::rows::catalog_base).empty()) {
-        TU::Invalid("catalog_base is empty, and a drill never asks the real site");
+    // The catalog itself turns to the real site for any other address.
+    const std::string base = CF::ResolveString(CR::rows::catalog_base);
+    if (base.rfind("http://127.0.0.1:", 0) != 0 && base.rfind("http://[::1]:", 0) != 0) {
+        TU::Invalid("catalog_base is no address of this PC, and a drill never asks the real site");
         return false;
     }
     const fs::path dir = ServeDir();

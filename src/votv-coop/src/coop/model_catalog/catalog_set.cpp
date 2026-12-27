@@ -17,6 +17,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <exception>
 #include <utility>
 
 namespace coop::model_catalog {
@@ -155,7 +156,14 @@ void parts::AskList(bool stale) {
     if (g_asking || (!stale && g_state == ListState::Ready && g_day == Today())) return;
     g_asking = true;
     g_state = ListState::Loading;
-    fetch::Post(fetch::Line::Main, [shown = g_list != nullptr, day = stale ? std::string() : g_day] { Ask(shown, day); });
+    fetch::Post(fetch::Line::Main, [shown = g_list != nullptr, day = stale ? std::string() : g_day] {
+        try {
+            Ask(shown, day);
+        } catch (const std::exception& e) {   // short of memory: the wait ends, and the lists can be asked again
+            UE_LOGE("model_catalog: the lists were not read (%s)", e.what());
+            Show(nullptr, std::string(), shown ? ListState::Kept : ListState::Failed, true);
+        }
+    });
 }
 
 const Entry* parts::FindEntry(const std::string& name) {

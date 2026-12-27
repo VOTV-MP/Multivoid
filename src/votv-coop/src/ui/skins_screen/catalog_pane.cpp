@@ -202,11 +202,15 @@ void Show(const MC::Entry* entry, const MC::Job& job) {
 
     const MC::Stage stage = has ? job.stage : MC::Stage::None;
     const bool running = stage == MC::Stage::Downloading || stage == MC::Stage::Converting;
+    // A skin deleted or renamed since is not made any more: the model is offered again.
+    LB::State held{};
+    const bool listed = stage == MC::Stage::Done && !job.outcome.skin.empty() && LB::Find(job.outcome.skin, held);
     const bool made = stage == MC::Stage::Done &&
-                      (job.outcome.end == SI::End::Made || job.outcome.end == SI::End::Held);
+                      (job.outcome.end == SI::End::Made || job.outcome.end == SI::End::Held) &&
+                      (listed || job.outcome.pastList);
     const bool idle = has && !running && !made;
     const bool folder = !idle || MC::FolderThere();
-    Say(g_w.note, idle && folder && (stage == MC::Stage::None || stage == MC::Stage::Cancelled)
+    Say(g_w.note, idle && folder && stage != MC::Stage::Failed
                       ? l10n::T("The model is added to \"My skins\".")
                       : "");
 
@@ -219,7 +223,8 @@ void Show(const MC::Entry* entry, const MC::Job& job) {
     else if (idle) {
         bad = true;
         if (!folder) state = l10n::T("There is no folder for downloaded files.");
-        else if (stage == MC::Stage::Done) state = CW::Refused(job.outcome, entry->name);
+        else if (stage == MC::Stage::Done && job.outcome.end != SI::End::Made && job.outcome.end != SI::End::Held)
+            state = CW::Refused(job.outcome, entry->name);
         else if (stage == MC::Stage::Failed) state = Why(job.trouble);
     }
     E::SetTextBlockColorDispatch(g_w.state, bad ? NS::Bad() : NS::Text());
@@ -230,10 +235,9 @@ void Show(const MC::Entry* entry, const MC::Job& job) {
     NS::SetFooterButtonEnabled(g_w.only, folder);
     Vis(g_w.cancelRow, stage == MC::Stage::Downloading);
 
-    const bool listed = made && !job.outcome.pastList && !job.outcome.skin.empty();
-    g_skin = listed ? job.outcome.skin : std::string();
-    const bool worn = listed && ::_stricmp(coop::local_body::LocalSkinName().c_str(), g_skin.c_str()) == 0;
-    Vis(g_w.wearRow, listed && !worn);
+    g_skin = made && listed ? job.outcome.skin : std::string();
+    const bool worn = !g_skin.empty() && ::_stricmp(coop::local_body::LocalSkinName().c_str(), g_skin.c_str()) == 0;
+    Vis(g_w.wearRow, !g_skin.empty() && !worn);
     Vis(g_w.wornBox, worn);
 
     std::string notes;
@@ -241,7 +245,7 @@ void Show(const MC::Entry* entry, const MC::Job& job) {
         for (const std::string& each : CW::Notes(job.outcome)) notes += (notes.empty() ? "" : "\n") + each;
     Say(g_w.notes, notes.c_str());
     char past[320] = "";
-    if (made && job.outcome.pastList &&
+    if (made && !listed &&
         l10n::Fmt(past, sizeof(past), l10n::T("It is not on the list: the folder holds more than %d skins."),
                   static_cast<int>(LB::kMaxListed)) < 0)
         past[0] = '\0';

@@ -37,7 +37,7 @@ struct Reply {
 // One GET. `etag` empty: none is sent, and a 304 is then a failure. `stop` may be null. A catalog thread only.
 Reply Get(const address::Url& url, const Limits& limits, const std::string& etag, const Flag& stop);
 
-// The tab is opened: a hold of transport failures ends, a refusal's ends once it is ten minutes old.
+// The tab is opened, or a download is pressed: a hold of transport failures ends, a refusal's ends once it is ten minutes old.
 void LiftHolds();
 bool Refusing();   // a 403 or 429 holds
 

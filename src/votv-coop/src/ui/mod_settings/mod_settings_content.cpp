@@ -1,6 +1,7 @@
 // ui/mod_settings/mod_settings_content.cpp -- see mod_settings_content.h.
 
 #include "mod_settings_content.h"
+#include "mod_settings_profile.h"
 
 #include "coop/catalog_cache/catalog_cache.h"
 #include "coop/content_policy/offer.h"   // the words of a size
@@ -120,7 +121,7 @@ void AskClear() {
     g_counting = true;
     coop::catalog_cache::AskTotals([](coop::catalog_cache::Totals catalog) {
         g_counting = false;
-        ShowClear(catalog);
+        if (profile::ScreenUp()) ShowClear(catalog);   // the player may have left Settings meanwhile
     });
 }
 
