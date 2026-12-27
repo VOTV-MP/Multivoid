@@ -45,6 +45,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/picture_drill_consent.cpp
     src/coop/dev/picture_drill_client.cpp
     src/coop/dev/picture_drill_fixtures.cpp
+    src/coop/dev/picture_drill_pixels.cpp
     src/coop/dev/picture_drill_host.cpp
     src/coop/dev/picture_drill_hostile.cpp
     src/coop/dev/picture_drill_shown.cpp
