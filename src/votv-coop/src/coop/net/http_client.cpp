@@ -10,6 +10,7 @@
 #include <winhttp.h>
 
 #include <cstdint>
+#include <cwchar>
 #include <string>
 
 #pragma comment(lib, "winhttp.lib")
@@ -36,6 +37,40 @@ std::wstring Widen(const std::string& s) {
     std::wstring w(static_cast<size_t>(n), L'\0');
     ::MultiByteToWideChar(CP_UTF8, 0, s.c_str(), static_cast<int>(s.size()), &w[0], n);
     return w;
+}
+
+// Whether `value` may stand in a header line as it is: printable ASCII, at most 128 bytes, not empty.
+bool IsHeaderValue(const std::string& value) {
+    if (value.empty() || value.size() > 128) return false;
+    for (char c : value)
+        if (c < 0x20 || c > 0x7E) return false;
+    return true;
+}
+
+// The answer's ETag as IsHeaderValue allows it, else empty.
+std::string ReadEtag(HINTERNET req) {
+    wchar_t text[129] = {};
+    DWORD bytes = sizeof(text);
+    if (!::WinHttpQueryHeaders(req, WINHTTP_QUERY_ETAG, WINHTTP_HEADER_NAME_BY_INDEX, text, &bytes, WINHTTP_NO_HEADER_INDEX))
+        return std::string();
+    std::string value;
+    for (size_t i = 0; i < bytes / sizeof(wchar_t) && text[i] != 0; ++i) {
+        if (text[i] > 0x7E) return std::string();
+        value.push_back(static_cast<char>(text[i]));
+    }
+    return IsHeaderValue(value) ? value : std::string();
+}
+
+// The answer's Content-Length, when it gives a number.
+bool ReadLength(HINTERNET req, uint64_t& out) {
+    wchar_t text[32] = {};
+    DWORD bytes = sizeof(text);
+    if (!::WinHttpQueryHeaders(req, WINHTTP_QUERY_CONTENT_LENGTH, WINHTTP_HEADER_NAME_BY_INDEX, text, &bytes,
+                               WINHTTP_NO_HEADER_INDEX))
+        return false;
+    wchar_t* end = nullptr;
+    out = std::wcstoull(text, &end, 10);
+    return end != text && *end == 0;
 }
 
 // Split "host:port" into host + numeric port, and decide TLS.
@@ -107,9 +142,16 @@ std::string HostName(const std::string& hostPort) {
 }
 
 Response Request(const online_services::Contact& contact, const std::string& hostPort,
-                 const std::string& path, const char* method, const std::string& body, int timeoutMs, size_t bodyCap,
-                 bool followRedirects) {
+                 const std::string& path, const char* method, const std::string& body, const Options& options) {
     Response out;
+    const int timeoutMs = options.timeoutMs;
+    const size_t bodyCap = options.bodyCap;
+    const ULONGLONG started = ::GetTickCount64();
+    // The caller's stop or the total bound: asked before the send and between the reads.
+    const auto over = [&options, started] {
+        return (options.stop && options.stop->load()) ||
+               (options.totalMs > 0 && ::GetTickCount64() - started > static_cast<ULONGLONG>(options.totalMs));
+    };
 
     std::string host;
     uint16_t port = 0;
@@ -149,17 +191,22 @@ Response Request(const online_services::Contact& contact, const std::string& hos
                                            secure ? WINHTTP_FLAG_SECURE : 0));
     if (!req) return out;
 
-    if (!followRedirects) {
+    if (!options.followRedirects) {
         DWORD policy = WINHTTP_OPTION_REDIRECT_POLICY_NEVER;
         if (!::WinHttpSetOption(req.h, WINHTTP_OPTION_REDIRECT_POLICY, &policy, sizeof(policy))) return out;
     }
+    if (options.unpack) {
+        DWORD kinds = WINHTTP_DECOMPRESSION_FLAG_GZIP | WINHTTP_DECOMPRESSION_FLAG_DEFLATE;
+        if (!::WinHttpSetOption(req.h, WINHTTP_OPTION_DECOMPRESSION, &kinds, sizeof(kinds))) return out;
+    }
 
-    LPCWSTR headers = WINHTTP_NO_ADDITIONAL_HEADERS;
-    DWORD headersLen = 0;
-    static const wchar_t kJsonHdr[] = L"Content-Type: application/json\r\n";
-    if (body.size()) { headers = kJsonHdr; headersLen = static_cast<DWORD>(-1L); }
+    std::wstring headers;
+    if (body.size()) headers += L"Content-Type: application/json\r\n";
+    if (IsHeaderValue(options.etag)) headers += L"If-None-Match: " + Widen(options.etag) + L"\r\n";
 
-    if (!::WinHttpSendRequest(req.h, headers, headersLen,
+    if (over()) return out;
+    if (!::WinHttpSendRequest(req.h, headers.empty() ? WINHTTP_NO_ADDITIONAL_HEADERS : headers.c_str(),
+                              headers.empty() ? 0 : static_cast<DWORD>(-1L),
                               body.size() ? const_cast<char*>(body.data()) : WINHTTP_NO_REQUEST_DATA,
                               static_cast<DWORD>(body.size()),
                               static_cast<DWORD>(body.size()), 0)) {
@@ -189,10 +236,13 @@ Response Request(const online_services::Contact& contact, const std::string& hos
         return out;
     }
     out.status = static_cast<int>(status);
+    out.etag = ReadEtag(req.h);
 
     // Body (bounded read loop), capped at the caller's `bodyCap` so a rogue endpoint can't grow
     // our buffer without bound.
+    bool cut = false;
     for (;;) {
+        if (over()) return out;  // partial -> !ok
         DWORD avail = 0;
         if (!::WinHttpQueryDataAvailable(req.h, &avail)) return out;  // partial -> !ok
         if (avail == 0) break;
@@ -200,6 +250,7 @@ Response Request(const online_services::Contact& contact, const std::string& hos
         if (out.body.size() + chunk > bodyCap) chunk = bodyCap - out.body.size();
         if (chunk == 0) {
             UE_LOGW("http: response body exceeded the %zu-byte cap", bodyCap);
+            cut = true;
             break;
         }
         const size_t base = out.body.size();
@@ -212,6 +263,11 @@ Response Request(const online_services::Contact& contact, const std::string& hos
         if (read == 0) break;
     }
 
+    // A 204, a 304 and the answer to a HEAD carry no body, whatever length they name; an unpacked body is not the length sent.
+    uint64_t length = 0;
+    const bool hasBody = out.status != 204 && out.status != 304 && wmethod != L"HEAD";
+    const bool shortOf = hasBody && !options.unpack && ReadLength(req.h, length) && out.body.size() < length;
+    out.complete = !cut && !shortOf;
     out.ok = true;
     return out;
 }

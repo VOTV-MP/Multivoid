@@ -18,6 +18,7 @@
 
 #include "coop/net/online_services.h"
 
+#include <atomic>
 #include <cstddef>
 #include <string>
 
@@ -28,23 +29,34 @@ namespace coop::net::http {
 inline constexpr size_t kDefaultBodyCap = 1u << 20;
 
 struct Response {
-    bool ok = false;     // transport-level success (got a complete HTTP response)
+    bool ok = false;     // transport-level success (got an HTTP response and read it to its end or to the cap)
     int status = 0;      // HTTP status code (200, 404, 429, ...); 0 if !ok
-    std::string body;    // response body (the JSON)
+    std::string body;    // response body
+    std::string etag;    // the answer's ETag; empty when none, or not printable ASCII of at most 128 bytes
+    bool complete = false;  // false for a body cut at the cap, or shorter than a Content-Length given and not unpacked
+};
+
+// How one request is made.
+struct Options {
+    int timeoutMs = 0;                   // bounds resolve, connect, send and receive each; 0 leaves WinHTTP's own
+    size_t bodyCap = kDefaultBodyCap;    // the response body read at most; bytes past it are dropped and it is not complete
+    bool followRedirects = true;         // false answers a 3xx as the status it is, never re-sending the body to the
+                                         // place it names (a request that carries a secret)
+    std::string etag;                    // sent as If-None-Match; nothing when empty or not printable ASCII of at most 128 bytes
+    bool unpack = false;                 // gzip and deflate are asked for and undone; the cap counts unpacked bytes
+    int totalMs = 0;                     // a bound on the whole request, asked between reads; 0: none
+    const std::atomic<bool>* stop = nullptr;  // raised: the request ends as a failure, asked between reads
 };
 
 // One request. `contact` names the caller and says whether a running session owns the request: the
 // backstop refuses a contact whose address is the Public slot's while the online-services switch is
 // off (coop/net/online_services.h). `hostPort` is "host:port" (an optional "http://" prefix is stripped);
 // `path` begins with '/'. `method` is "GET" or "POST". For POST, `body` is the JSON
-// payload (Content-Type: application/json); for GET pass an empty body. `timeoutMs`
-// bounds resolve+connect+send+receive each. `bodyCap` bounds the response body read (bytes past it
-// are dropped and the answer is still ok); a caller whose answer can be larger than a master's
-// usual one names its own. `followRedirects` false answers a 3xx as the status it is, never re-sending the body to the place it
-// names (a request that carries a secret). Never throws; on any failure returns {ok=false}.
+// payload (Content-Type: application/json); for GET pass an empty body. `options` bounds the
+// request; a caller whose answer can be larger than a master's usual one names its own cap.
+// Never throws; on any failure returns {ok=false}.
 Response Request(const online_services::Contact& contact, const std::string& hostPort,
-                 const std::string& path, const char* method, const std::string& body, int timeoutMs,
-                 size_t bodyCap = kDefaultBodyCap, bool followRedirects = true);
+                 const std::string& path, const char* method, const std::string& body, const Options& options);
 
 // Whether `host` (as Request splits it from a host:port) is a loopback IP literal: 127.0.0.1, ::1 or [::1]. A name is not
 // one, not even localhost, since a name resolves where the machine's resolver says.
@@ -63,15 +75,15 @@ std::string HostName(const std::string& hostPort);
 // Convenience wrappers.
 inline Response Get(const online_services::Contact& contact, const std::string& hostPort,
                     const std::string& path, int timeoutMs, size_t bodyCap = kDefaultBodyCap) {
-    return Request(contact, hostPort, path, "GET", std::string(), timeoutMs, bodyCap);
+    return Request(contact, hostPort, path, "GET", std::string(), {timeoutMs, bodyCap});
 }
 inline Response Post(const online_services::Contact& contact, const std::string& hostPort,
                      const std::string& path, const std::string& body, int timeoutMs) {
-    return Request(contact, hostPort, path, "POST", body, timeoutMs);
+    return Request(contact, hostPort, path, "POST", body, {timeoutMs});
 }
 inline Response PostNoRedirect(const online_services::Contact& contact, const std::string& hostPort,
                                const std::string& path, const std::string& body, int timeoutMs) {
-    return Request(contact, hostPort, path, "POST", body, timeoutMs, kDefaultBodyCap, /*followRedirects=*/false);
+    return Request(contact, hostPort, path, "POST", body, {timeoutMs, kDefaultBodyCap, /*followRedirects=*/false});
 }
 
 }  // namespace coop::net::http

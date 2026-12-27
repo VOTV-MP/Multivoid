@@ -129,7 +129,7 @@ void Work(std::string master, std::string id, uint64_t epoch) {
             J::Json b;
             b["id"] = id;
             return J::Dump(b);
-        }(), kTimeoutMs, kBodyCap);
+        }(), {kTimeoutMs, kBodyCap});
         const State st = Interpret(resp, d);
         Land(master, id, epoch, st, &d);
         UE_LOGI("lobby: detail answer %s", StateName(st));
