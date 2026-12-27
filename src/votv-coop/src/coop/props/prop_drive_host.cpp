@@ -104,7 +104,7 @@ void SendEnd(coop::net::Session& s, const Driven& d, void* actor, const ue_wrap:
 
 // A client row's turn: the last pose admitted from its syncer goes out at the row's generation when it is new
 // (or a joiner needs it again), as a host-authored row's would; the host's copy is never read. 1 when the pose
-// joined the queue (the tick's rotation counts those), else 0.
+// joined the queue (the next tick's pass starts behind the last of those), else 0.
 size_t PublishAdmitted(coop::net::Session& s, Driven& d) {
     if (!d.admittedEver || !(d.freshAdmit || d.resend)) return 0;
     // The developer red arm of the prop syncer drill: an admitted row is applied to the host's copy (at admission)
@@ -556,10 +556,10 @@ static void Tick(coop::net::Session& s) {
     if (g_driven.empty()) return;
     const uint64_t now = coop::active_drive::NowMs();
     static uint32_t sPublished = 0;
-    // Publishing starts where the last tick's joins left off, so with more driven props than one send
-    // carries, none waits forever for its turn.
+    // Publishing starts behind the last row that joined the queue, wherever it stood: with more driven props than one send
+    // carries, every row that has something to say is asked once before any is asked again.
     const size_t n = g_driven.size();
-    size_t joined = 0;
+    size_t next = 0;   // from g_turn, past the last row that joined
     for (size_t k = 0; k < n; ++k) {
         Driven& d = g_driven[(g_turn + k) % n];
         if (d.dead) continue;   // closed since the last sweep by a client row's ending
@@ -599,7 +599,7 @@ static void Tick(coop::net::Session& s) {
                 coop::prop_syncer_host::EndClientRow(d, coop::prop_syncer_host::Ending::Silence);
                 continue;
             }
-            joined += PublishAdmitted(s, d);
+            if (PublishAdmitted(s, d)) next = k + 1;
             continue;
         }
         coop::dev::end_trace::NoteOpenRow("HOST", d.eid, d.gen, actor);   // a latched bool read when off
@@ -634,7 +634,7 @@ static void Tick(coop::net::Session& s) {
             if (E::GetActorRootLinearVelocity(d.rootComp, actor, lin)) { pp.vel[0] = lin.X; pp.vel[1] = lin.Y; pp.vel[2] = lin.Z; }
             pp.sendTimeMs = static_cast<uint32_t>(now - d.openMs);
             s.PublishPropDrivePose(pp);   // queued: it goes out in its turn, refreshed until then
-            if (turn == coop::net::PoseTurn::Join) ++joined;
+            if (turn == coop::net::PoseTurn::Join) next = k + 1;
             d.sentMs      = now;
         }
         if (moved) {   // a pose said again moves neither the rest clock nor the pose a creep is measured from
@@ -680,7 +680,7 @@ static void Tick(coop::net::Session& s) {
             d.nextProbeMs = now + kRestProbeMs;   // claimed and resting: the slow cadence
         }
     }
-    g_turn = n ? (g_turn + joined) % n : 0;
+    g_turn = n ? (g_turn + next) % n : 0;
     g_driven.erase(std::remove_if(g_driven.begin(), g_driven.end(),
                                   [](const Driven& d) { return d.dead; }),
                    g_driven.end());
