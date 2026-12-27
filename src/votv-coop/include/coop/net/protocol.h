@@ -206,6 +206,11 @@ enum class ReliableKind : uint16_t {
     // LightningStrikePayload.
     LightningStrike = 14,
 
+    // Client to host: the sender's own lightning rod struck here, a show only on its machine. The host judges the hand, the
+    // place and the pace (coop/world/rod_strike) and bears the strike, which goes out as LightningStrike to every client but
+    // the sender. Never relayed; not pre-world. Late join: none, a request is an act. RodStrikeAskPayload.
+    RodStrikeAsk = 560,
+
     // Any peer: an equipment item's world effect changed, the flashlight first. Names the item
     // class, the sender's element id, the state and the light cone; the receiver applies it to that
     // peer's puppet. ItemActivatePayload.
@@ -6373,6 +6378,12 @@ struct LightningStrikePayload {
 static_assert(sizeof(LightningStrikePayload) == 16, "LightningStrikePayload must be 16 bytes");
 static_assert(sizeof(LightningStrikePayload) <= 256 - 20 - 8,
               "LightningStrikePayload must fit in one reliable datagram");
+
+// Where a guest's lightning rod struck (RodStrikeAsk), as its own strike's begin play left it.
+struct RodStrikeAskPayload {
+    float loc[3];  // world cm
+};
+static_assert(sizeof(RodStrikeAskPayload) == 12, "RodStrikeAskPayload must be 12 bytes");
 
 // An explosion (ExplosionSpawn): where it went off and the parameters its blast reads; the receiver spawns
 // its own copy of the class there. Not sent: debris, impact, shake, tag and the event flags.

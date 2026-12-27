@@ -735,6 +735,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_librarian_c", L"attemptignite", L"prop_librarian_c.attemptignite", 0x6a2d5d90ab51fa2dull, 0x0536eed23ba18e48ull},
     {L"prop_lighter_c", L"playerhanduse_lmb", L"prop_lighter_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0xca8166caab2c1130ull},
     {L"prop_lightintwall1_c", L"upd", L"prop_lightintwall1_c.upd", 0x6a2d5d90ab51fa2dull, 0x25cb18fd45db84f3ull},
+    {L"prop_lightningrod_c", L"playerhanduse_lmb", L"prop_lightningrod_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0xaa99033c289ece06ull},
     {L"prop_lithium_c", L"executeubergraph_prop_lithium", L"prop_lithium_c.executeubergraph_prop_lithium", 0xd3c93c9d2749b427ull, 0x23399fe426f6daffull},
     {L"prop_llama_c", L"checkjump", L"prop_llama_c.checkjump", 0x6a2d5d90ab51fa2dull, 0x47c6f4b53af5e818ull},
     {L"prop_llama_c", L"executeubergraph_prop_llama", L"prop_llama_c.executeubergraph_prop_llama", 0xd3c93c9d2749b427ull, 0x79464a45dd07ef6full},

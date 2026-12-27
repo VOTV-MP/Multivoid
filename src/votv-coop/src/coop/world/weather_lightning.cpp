@@ -16,6 +16,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/lightning_strike.h"
 
@@ -43,6 +44,7 @@ constexpr int kStrikeTag = 0x5354524b;  // 'STRK'
 bool g_gateAsked = false;       // the watch was registered (or refused, said)
 bool g_saidNoSwitches = false;  // a client refused a strike whose switches did not resolve
 bool g_saidVisiting = false;    // a copy was left unshown because this player is on another map
+int g_ownerSlot = -1;           // HOST: the client whose rod's strike begins now, which has shown its own; -1 for any other
 
 // The spawn path Apply bears a copy through, resolved once per process: the GameplayStatics parts are native, and
 // lightningStrike_C is an import of mainPlayer_C, which is one class object in every world.
@@ -73,11 +75,12 @@ sg::Verdict OnStrikePre(const sg::Call& /*call*/) {
     return sg::Verdict::Cancel;
 }
 
-// HOST, after the strike's begin play: where it came down, to every client. The begin play has by then put the actor on
+// HOST, after the strike's begin play: where it came down, to every client but the one it is of. The begin play has by then put the actor on
 // the ground its trace hit, and its blast has already been captured, so ExplosionSpawn leaves ahead of the strike.
 void OnStrikePost(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host || Red("no_send")) return;
+    if (g_ownerSlot >= 0 && !s->AnyWorldReadyPeer(g_ownerSlot)) return;  // no one else to show it to
     ue_wrap::FVector at{};
     if (!LS::ReadLocation(call.object, at)) {
         UE_LOGW("weather: a lightning strike's location did not read -- nothing sent");
@@ -89,7 +92,7 @@ void OnStrikePost(const sg::Call& call) {
     p.locX = at.X;
     p.locY = at.Y;
     p.locZ = at.Z;
-    if (!s->SendReliable(coop::net::ReliableKind::LightningStrike, &p, sizeof(p))) {
+    if (!s->SendReliable(coop::net::ReliableKind::LightningStrike, &p, sizeof(p), g_ownerSlot)) {
         UE_LOGW("weather: lightning SendReliable failed -- strike at (%.0f, %.0f, %.0f) NOT broadcast", p.locX,
                 p.locY, p.locZ);
         return;
@@ -128,6 +131,14 @@ void Install(coop::net::Session* session) {
     if (!sg::WatchName(kRowStrikeBeginPlay, kStrikeTag, &OnStrikePre, &OnStrikePost))
         UE_LOGE("weather: the script gate refused the watch on lightningStrike_C.ReceiveBeginPlay -- the host's "
                 "strikes do not cross, and a client's own strikes act on its world");
+}
+
+bool StrikeFor(const ue_wrap::FVector& at, int ownerSlot) {
+    if (!TryResolve()) return false;
+    g_ownerSlot = ownerSlot;
+    const bool made = ue_wrap::engine::SpawnActor(g_lightningStrikeClass, at) != nullptr;
+    g_ownerSlot = -1;
+    return made;
 }
 
 void OnDisconnect() {

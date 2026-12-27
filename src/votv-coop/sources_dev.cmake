@@ -143,7 +143,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hostile_drill_world.cpp
     src/coop/dev/hostile_drill_walk.cpp
     src/coop/dev/world_roll_drill.cpp
-    src/coop/dev/strike_drill.cpp
     src/coop/dev/church_roll.cpp
     src/coop/dev/wa_keep_drill.cpp
     src/coop/dev/host_keep_drill.cpp
@@ -794,6 +793,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_content.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_creatures.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_building.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_sleep.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_lightning.cmake)
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../ignore_folder/local_dev/local/sources.local.cmake OPTIONAL)

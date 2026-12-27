@@ -156,6 +156,7 @@
 #include "coop/interactables/verb_lanes.h"  // the interactable lanes on a device's own verbs, at the script gate
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
+#include "coop/world/rod_strike.h"         // a guest's lightning rod
 #include "coop/world/storm_target.h"       // one lightning roll, one player
 #include "coop/items/broom_push.h"
 #include "coop/save/save_notice.h"
@@ -378,6 +379,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
     coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten
     coop::storm_target::OnDisconnect();
+    coop::rod_strike::OnDisconnect();
     coop::broom_push::OnDisconnect();  // forget pushes not yet handed on
     coop::puppet_carry_drive::OnDisconnect();  // drop all puppet-held clump drives
     coop::element::bind_wait::Clear("disconnect");  // the messages waiting for a bind go with the session
