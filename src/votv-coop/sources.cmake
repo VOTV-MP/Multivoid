@@ -376,6 +376,14 @@ set(VOTVCOOP_SOURCES
     src/coop/catalog_cache/cache_files.cpp
     src/coop/catalog_cache/catalog_cache.cpp
     src/coop/catalog_cache/catalog_cache_selftest.cpp
+    src/coop/model_catalog/catalog_address.cpp
+    src/coop/model_catalog/catalog_fetch.cpp
+    src/coop/model_catalog/catalog_job.cpp
+    src/coop/model_catalog/catalog_list.cpp
+    src/coop/model_catalog/catalog_pictures.cpp
+    src/coop/model_catalog/catalog_selftest.cpp
+    src/coop/model_catalog/catalog_set.cpp
+    src/coop/model_catalog/model_catalog.cpp
     src/coop/content_fetch/content_fetch.cpp
     src/coop/content_fetch/fetch_selftest.cpp
     src/coop/content_fetch/fetch_selftest_book.cpp

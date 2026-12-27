@@ -6,6 +6,7 @@
 #include "coop/content_store/content_store.h"
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "coop/input/game_window_proc.h"
+#include "coop/model_catalog/model_catalog.h"
 #include "coop/net/session.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/printer_model/model_worker.h"
@@ -142,6 +143,7 @@ void DoShutdown() {
     coop::content_store::Stop();  // its thread is detached: told to end, never joined
     coop::printer_model::worker::Stop();  // likewise
     coop::file_skins::Stop();             // likewise
+    coop::model_catalog::Stop();          // likewise
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // quitting skips the teardown, so DisconnectAll never says it
     ::Sleep(100);  // let detached pollers observe g_shuttingDown
     ue_wrap::game_thread::Uninstall();

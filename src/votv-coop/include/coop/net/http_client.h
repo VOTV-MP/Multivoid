@@ -1,9 +1,10 @@
 // coop/net/http_client.h -- a tiny synchronous HTTP/1.1 client (WinHTTP).
 //
 // Used by the master-server lobby plane (lobby_client GET /v1/lobbies + POST
-// /v1/join, lobby_announcer POST /v1/host + /v1/heartbeat + /v1/leave). WinHTTP
-// ships with Windows -- no new dependency (RULE 3 standalone). The design's
-// eventual WinHTTP-WebSocket signaling transport will reuse the same substrate.
+// /v1/join, lobby_announcer POST /v1/host + /v1/heartbeat + /v1/leave) and by the
+// model catalog's GETs (coop/model_catalog). WinHTTP ships with Windows -- no new
+// dependency (RULE 3 standalone). The design's eventual WinHTTP-WebSocket signaling
+// transport will reuse the same substrate.
 //
 // SYNCHRONOUS + BLOCKING: every call self-contains a WinHttpOpen..close (no shared
 // handle -> thread-safe by construction). Callers MUST run requests on a worker

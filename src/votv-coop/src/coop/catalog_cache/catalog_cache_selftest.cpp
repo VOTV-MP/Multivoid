@@ -214,7 +214,6 @@ void TestLinks(Checker& check, const std::wstring& root) {
     check(!files::DeleteOwnAt(part) && Stands(inTarget), "DeleteOwn refuses a linked folder");
     if (MakeJunction(links[1], target)) {
         Cache over(whole, kBound);
-        over.Clear();
         check(!over.Keep(kept, "y") && over.MakeWorkFolder().empty() && !files::DeleteOwnAt(whole) && Stands(inTarget),
               "nor a linked cache folder");
     }
