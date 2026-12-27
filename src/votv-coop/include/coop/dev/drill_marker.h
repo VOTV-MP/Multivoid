@@ -63,7 +63,8 @@ enum class Tag : uint16_t {
     kKerfurConvert = 46,  // the kerfur conversion drill: a step's word in the low byte, its id or reason above it
     kKerfurColour = 47,  // the kerfur colour drill: each step's word in the low byte, its value (a look, an element id) above it
     kSleepEvents = 48,   // the sleep events drill: the host's ready and rest words, slot 1's sleep, wake, dream and forged words
-    kCount = 49,
+    kSelfEnd = 49,       // the self-ending props' drill: a step's word, the sender's slot and a value
+    kCount = 50,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

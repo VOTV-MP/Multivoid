@@ -1,5 +1,5 @@
 # votv-coop/sources_dev_creatures.cmake -- the drills and probes of the creatures (src/coop/dev/): the Octa, the kerfurs, the
-# wisps, the roach, a creature's hits and what its copies show. One per line. Split from sources_dev.cmake when that
+# wisps, the roach, a creature's hits and what its copies show, and the ends of things. One per line. Split from sources_dev.cmake when that
 # list passed the 800-line cap; it includes this one.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
@@ -84,4 +84,13 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/kerfur_colour_drill_host.cpp
     src/coop/dev/kerfur_colour_drill_read.cpp
     src/coop/dev/kerfur_colour_drill_steps.cpp
+    src/coop/dev/self_end_drill.cpp
+    src/coop/dev/self_end_drill_alone.cpp
+    src/coop/dev/self_end_drill_armed.cpp
+    src/coop/dev/self_end_drill_acts.cpp
+    src/coop/dev/self_end_drill_guest.cpp
+    src/coop/dev/self_end_drill_host.cpp
+    src/coop/dev/self_end_drill_impostor.cpp
+    src/coop/dev/self_end_drill_judge.cpp
+    src/coop/dev/self_end_drill_watch.cpp
 )

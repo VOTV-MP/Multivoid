@@ -30,6 +30,7 @@
 #include "coop/dev/gameover_drill.h"  // [dev] a revive after a Bad Sun's death leaves no game-over sequence
 #include "coop/dev/dead_body_drill.h"  // [dev] a dead player's body lies on the other screens
 #include "coop/dev/end_drill.h"  // [dev] the ends the engine tells four lanes
+#include "coop/dev/self_end_drill.h"  // [dev] the drill of the props that end themselves
 #include "coop/dev/clump_probe.h"  // [dev] a garbage clump's birth and launch
 #include "coop/dev/clump_drill.h"  // [dev] the clump birth drill
 #include "coop/dev/cremator_probe.h"  // [dev] the cremator's own burn on the local player
@@ -318,6 +319,7 @@ void Install(coop::net::Session& session) {
     coop::dev::clump_probe::Install(&session);  // [dev] the clump birth probe (no-op unless clump_probe=1; its hook installs once)
     coop::dev::clump_drill::Install(session);  // [dev] the clump birth drill (no-op unless clump_drill is set)
     coop::dev::end_drill::Install(&session);  // [dev] the end drill hears the ends after the lanes (no-op unless end_drill is set)
+    coop::dev::self_end_drill::Install(&session);  // [dev] the self-ending props drill (no-op when self_end_drill=off)
     coop::dev::native_spawn_probe::Install(&session);  // [dev] the native-spawn record (no-op unless native_spawn_probe is set; installed once)
     coop::dev::impact_damage_probe::Install();  // [dev] the impactDamage watch (a latched read unless impact_damage_probe=1)
     coop::dev::opening_drill::Install();  // [dev] the opening drill's watches (a latched read unless opening_drill=1)
@@ -500,6 +502,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::gameover_drill::Tick();  // [dev] the game-over drill (a latched enum read when off)
     coop::dev::dead_body_drill::Tick(&session);  // [dev] the dead body drill (a latched read when off)
     coop::dev::end_drill::Tick(&session);  // [dev] the end drill (a latched read when off)
+    coop::dev::self_end_drill::Tick();  // [dev] the self-ending props drill's steps (a latched read when off)
     coop::dev::cremator_probe::Tick();  // [dev] the cremator probe (a latched read when off)
     coop::dev::sound_device_drill::Tick();  // [dev] the sound device drill (a latched read when off)
     coop::dev::floppy_selftest::Tick();  // [dev] disc/server episodes (single bool read when off; 6 s census period)
