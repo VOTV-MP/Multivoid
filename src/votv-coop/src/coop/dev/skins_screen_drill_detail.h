@@ -1,6 +1,7 @@
 // coop/dev/skins_screen_drill_detail.h -- what the drills of the Skins screen (skins_screen_drill, skins_convert_drill)
 // share: presses of the screen and reads of what it shows (skins_screen_drill_press.cpp), and the files and settings a
 // run stands on (skins_screen_drill_setup.cpp). A wait or a press that cannot go on says the verdict and answers false.
+// data_place_drill shares the waits, the press of any widget and of a dialog's button, FileWindow and Shot.
 // Called on the drill's own thread unless marked game thread.
 
 #pragma once
@@ -35,6 +36,7 @@ bool Press(ui::skins_screen::dev::Part part, const char* what);
 bool PressTile(const std::string& key);
 bool PressWidget(const char* what, const std::function<void*()>& widgetOf);   // any widget, asked for on the game thread
 bool Answer(ui::native_dialog::Role role, const char* what);   // a button of the dialog up; ends when it is gone
+HWND FileWindow();   // Windows' own window for files or a folder, owned by the game's; null when none stands. Any thread.
 
 // What the screen shows. Game thread.
 bool PartShown(ui::skins_screen::dev::Part part);

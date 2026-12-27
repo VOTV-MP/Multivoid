@@ -75,6 +75,9 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/chat_drill_tabs.cpp
     src/coop/dev/report_window_drill.cpp
     src/coop/dev/report_window_drill_steps.cpp
+    src/coop/dev/data_place_drill.cpp
+    src/coop/dev/data_place_drill_launch.cpp
+    src/coop/dev/data_place_drill_press.cpp
     src/coop/dev/data_place_red.cpp
     src/coop/dev/mod_settings_drill.cpp
     src/coop/dev/mod_settings_drill_pause.cpp
