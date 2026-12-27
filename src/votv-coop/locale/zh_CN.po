@@ -1389,6 +1389,10 @@ msgstr "已复制"
 msgid "Copy"
 msgstr "复制"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Copy the file to this PC first."
+msgstr "请先把文件复制到这台电脑。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Cosmetic"
 msgstr "装饰"
@@ -1837,6 +1841,10 @@ msgstr "请先下车：没有把任何人传送到载具里。"
 msgid "Getting a code..."
 msgstr "正在获取加入码……"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Give it a name."
+msgstr "请给它起个名字。"
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
 msgstr "将授予：踢出、封禁、禁言、送去焚化炉、把玩家传送过来。对方无法对你使用这些权限。再按一次即可授予。"
@@ -1937,6 +1945,10 @@ msgstr "在主菜单中隐藏“加入游戏”"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Hide the thanks list in the main menu"
 msgstr "在主菜单中隐藏鸣谢名单"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Holes in the texture were filled."
+msgstr "贴图上的破洞已填补。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Holidays"
@@ -2514,6 +2526,10 @@ msgstr "降噪"
 msgid "None"
 msgstr "无"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Not a Half-Life model (.mdl, version 10)."
+msgstr "这不是 Half-Life 模型（.mdl，版本 10）。"
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Not allowed"
 msgstr "不允许"
@@ -2535,7 +2551,7 @@ msgstr "目前无法更改"
 msgid "Not connected to the host."
 msgstr "未连接到房主。"
 
-#: src/ui/skins_screen/skins_screen.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_screen.cpp
 msgid "Not enough memory. Try again."
 msgstr "内存不足，请重试。"
 
@@ -3196,6 +3212,10 @@ msgstr "搜索物品……"
 msgid "Searching players..."
 msgstr "正在搜索玩家……"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "See-through parts were left out."
+msgstr "透明部分已去掉。"
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Seen before"
 msgstr "来过"
@@ -3266,6 +3286,10 @@ msgstr "设置 > 多人游戏：连接 > 自定义主服务器"
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 msgid "Settings file"
 msgstr "设置文件"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Shiny parts look flat."
+msgstr "反光部分看起来没有光泽。"
 
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
@@ -3697,6 +3721,10 @@ msgstr "封禁文件里有这个版本读不了的条目，所以现在添加的
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "基地停电，随后有荧光灯管从上方掉落。"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The body is not shaped like a player's."
+msgstr "身体的形状和玩家的身体不一样。"
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "设置文件无法写入，因此此更改只保留到你关闭游戏为止。"
@@ -3750,7 +3778,7 @@ msgstr "采集你声音的设备。"
 msgid "The download of the host's world stopped part way through."
 msgstr "房主世界的下载中途停止了。"
 
-#: src/ui/skins_screen/skins_tiles.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file cannot be opened."
 msgstr "无法打开该文件。"
 
@@ -3758,11 +3786,15 @@ msgstr "无法打开该文件。"
 msgid "The file is damaged or not allowed."
 msgstr "文件已损坏或未通过检查。"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The file is damaged or too complex."
+msgstr "文件已损坏或过于复杂。"
+
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The file is deleted for good."
 msgstr "文件将被永久删除。"
 
-#: src/ui/skins_screen/skins_tiles.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file is empty or cut short."
 msgstr "文件为空或不完整。"
 
@@ -3773,6 +3805,10 @@ msgstr "文件已不存在或已被修改。"
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The file is in use. Try again."
 msgstr "文件正在使用中，请重试。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The file is larger than 32 MB."
+msgstr "文件超过 32 MB。"
 
 #: src/ui/skins_screen/skins_tiles.cpp
 msgid "The file is larger than 4 MB."
@@ -4129,11 +4165,28 @@ msgstr "加入还没开始就失败了。错误信息见日志。"
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生效。"
 
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "The list holds at most %d models."
+msgstr "列表最多容纳 %d 个模型。"
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] "模组已更新：你有 %u 个背包恢复后是空的。房主保留着你的旧玩家数据。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has nothing to show."
+msgstr "模型没有可显示的内容。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has other looks; the first was taken."
+msgstr "模型还有其他外观，这里用的是第一个。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has too many polygons or too large a picture."
+msgstr "模型的多边形过多或图片过大。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
@@ -4294,6 +4347,38 @@ msgstr "服务器列表拒绝收录这局游戏（%s）。"
 msgid "The server list refused to list this game."
 msgstr "服务器列表拒绝收录这局游戏。"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the calf."
+msgstr "骨架不匹配：缺少小腿骨骼。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the forearm."
+msgstr "骨架不匹配：缺少前臂骨骼。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the head."
+msgstr "骨架不匹配：缺少头部骨骼。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the pelvis."
+msgstr "骨架不匹配：缺少骨盆骨骼。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the spine."
+msgstr "骨架不匹配：缺少脊柱骨骼。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the thigh."
+msgstr "骨架不匹配：缺少大腿骨骼。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the upper arm."
+msgstr "骨架不匹配：缺少上臂骨骼。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skin cannot be saved in the folder \"skins\"."
+msgstr "无法把皮肤保存到“skins”文件夹。"
+
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The skin cannot be saved in the folder."
 msgstr "无法把皮肤保存到文件夹。"
@@ -4333,6 +4418,15 @@ msgstr "“%1$s”标签页的消息和以 %2$s 开头的消息，所有人都�
 #, c-format
 msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m."
 msgstr "“%1$s”标签页的消息和以 %2$s 开头的消息，%3$d 米内的玩家能看到。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The texture was made smaller."
+msgstr "贴图已缩小。"
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "The textures are missing: %sT.mdl must lie beside the model."
+msgstr "缺少贴图：%sT.mdl 必须和模型放在一起。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
@@ -4387,6 +4481,10 @@ msgstr "对方的音量（仅对你）"
 #: src/coop/cheats/cheat_request.cpp
 msgid "There are too many creatures here already."
 msgstr "这里的生物已经太多了。"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "There is no .mdl file there."
+msgstr "那里没有 .mdl 文件。"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -5036,6 +5134,10 @@ msgstr "你（电台）"
 #: src/ui/voice_lines.cpp
 msgid "You (whisper)"
 msgstr "你（耳语）"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "You already have this skin."
+msgstr "你已经有这个皮肤了。"
 
 #: src/coop/net/end_reason.cpp
 msgid "You are banned from this server."
@@ -5795,6 +5897,12 @@ msgstr "你已被该列表封禁"
 #: src/coop/commands/command_complete.cpp
 msgid "yourself"
 msgstr "你自己"
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgctxt "a file and why it is refused"
+msgid "%1$s: %2$s"
+msgstr "%1$s：%2$s"
 
 #: src/ui/chat/chat_editor.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"

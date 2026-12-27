@@ -1392,6 +1392,10 @@ msgstr ""
 msgid "Copy"
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Copy the file to this PC first."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Cosmetic"
 msgstr ""
@@ -1835,6 +1839,10 @@ msgstr ""
 msgid "Getting a code..."
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Give it a name."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
 msgstr ""
@@ -1934,6 +1942,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Hide the thanks list in the main menu"
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Holes in the texture were filled."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -2508,6 +2520,10 @@ msgstr ""
 msgid "None"
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Not a Half-Life model (.mdl, version 10)."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Not allowed"
 msgstr ""
@@ -2529,7 +2545,7 @@ msgstr ""
 msgid "Not connected to the host."
 msgstr ""
 
-#: src/ui/skins_screen/skins_screen.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_screen.cpp
 msgid "Not enough memory. Try again."
 msgstr ""
 
@@ -3182,6 +3198,10 @@ msgstr ""
 msgid "Searching players..."
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "See-through parts were left out."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Seen before"
 msgstr ""
@@ -3250,6 +3270,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 msgid "Settings file"
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Shiny parts look flat."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
@@ -3682,6 +3706,10 @@ msgstr ""
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The body is not shaped like a player's."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr ""
@@ -3735,7 +3763,7 @@ msgstr ""
 msgid "The download of the host's world stopped part way through."
 msgstr ""
 
-#: src/ui/skins_screen/skins_tiles.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file cannot be opened."
 msgstr ""
 
@@ -3743,11 +3771,15 @@ msgstr ""
 msgid "The file is damaged or not allowed."
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The file is damaged or too complex."
+msgstr ""
+
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The file is deleted for good."
 msgstr ""
 
-#: src/ui/skins_screen/skins_tiles.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file is empty or cut short."
 msgstr ""
 
@@ -3757,6 +3789,10 @@ msgstr ""
 
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The file is in use. Try again."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The file is larger than 32 MB."
 msgstr ""
 
 #: src/ui/skins_screen/skins_tiles.cpp
@@ -4115,12 +4151,29 @@ msgstr ""
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "The list holds at most %d models."
+msgstr ""
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] ""
 msgstr[1] ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has nothing to show."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has other looks; the first was taken."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has too many polygons or too large a picture."
+msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
@@ -4281,6 +4334,38 @@ msgstr ""
 msgid "The server list refused to list this game."
 msgstr ""
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the calf."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the forearm."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the head."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the pelvis."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the spine."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the thigh."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the upper arm."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skin cannot be saved in the folder \"skins\"."
+msgstr ""
+
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The skin cannot be saved in the folder."
 msgstr ""
@@ -4319,6 +4404,15 @@ msgstr ""
 #: src/coop/comms/chat_words.cpp
 #, c-format
 msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The texture was made smaller."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "The textures are missing: %sT.mdl must lie beside the model."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -4373,6 +4467,10 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "There are too many creatures here already."
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "There is no .mdl file there."
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -5013,6 +5111,10 @@ msgstr ""
 
 #: src/ui/voice_lines.cpp
 msgid "You (whisper)"
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "You already have this skin."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -5773,6 +5875,12 @@ msgstr ""
 
 #: src/coop/commands/command_complete.cpp
 msgid "yourself"
+msgstr ""
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgctxt "a file and why it is refused"
+msgid "%1$s: %2$s"
 msgstr ""
 
 #: src/ui/chat/chat_editor.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp

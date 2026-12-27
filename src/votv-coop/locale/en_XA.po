@@ -1092,6 +1092,9 @@ msgstr "[[Copied]]"
 msgid "Copy"
 msgstr "[[Copy]]"
 
+msgid "Copy the file to this PC first."
+msgstr "[[Copy the file to this PC first.]]"
+
 msgid "Cosmetic"
 msgstr "[[Cosmetic]]"
 
@@ -1433,6 +1436,9 @@ msgstr "[[Get out first: nobody was brought into a vehicle.]]"
 msgid "Getting a code..."
 msgstr "[[Getting a code...]]"
 
+msgid "Give it a name."
+msgstr "[[Give it a name.]]"
+
 msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
 msgstr "[[Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give.]]"
 
@@ -1508,6 +1514,9 @@ msgstr "[[Hide Join a game in the main menu]]"
 
 msgid "Hide the thanks list in the main menu"
 msgstr "[[Hide the thanks list in the main menu]]"
+
+msgid "Holes in the texture were filled."
+msgstr "[[Holes in the texture were filled.]]"
 
 msgid "Holidays"
 msgstr "[[Holidays]]"
@@ -1943,6 +1952,9 @@ msgstr "[[Noise suppression]]"
 
 msgid "None"
 msgstr "[[None]]"
+
+msgid "Not a Half-Life model (.mdl, version 10)."
+msgstr "[[Not a Half-Life model (.mdl, version 10).]]"
 
 msgid "Not allowed"
 msgstr "[[Not allowed]]"
@@ -2463,6 +2475,9 @@ msgstr "[[Search items...]]"
 msgid "Searching players..."
 msgstr "[[Searching players...]]"
 
+msgid "See-through parts were left out."
+msgstr "[[See-through parts were left out.]]"
+
 msgid "Seen before"
 msgstr "[[Seen before]]"
 
@@ -2515,6 +2530,9 @@ msgstr "[[Settings > Multiplayer: Connection > Custom master server]]"
 
 msgid "Settings file"
 msgstr "[[Settings file]]"
+
+msgid "Shiny parts look flat."
+msgstr "[[Shiny parts look flat.]]"
 
 msgid "Show"
 msgstr "[[Show]]"
@@ -2840,6 +2858,9 @@ msgstr "[[The ban file has entries this version cannot read, so bans made now la
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "[[The base power cuts out, then fluorescent tubes fall from above.]]"
 
+msgid "The body is not shaped like a player's."
+msgstr "[[The body is not shaped like a player's.]]"
+
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "[[The change holds until you close the game: the settings file could not be written.]]"
 
@@ -2886,6 +2907,9 @@ msgstr "[[The file cannot be opened.]]"
 msgid "The file is damaged or not allowed."
 msgstr "[[The file is damaged or not allowed.]]"
 
+msgid "The file is damaged or too complex."
+msgstr "[[The file is damaged or too complex.]]"
+
 msgid "The file is deleted for good."
 msgstr "[[The file is deleted for good.]]"
 
@@ -2897,6 +2921,9 @@ msgstr "[[The file is gone or was changed.]]"
 
 msgid "The file is in use. Try again."
 msgstr "[[The file is in use. Try again.]]"
+
+msgid "The file is larger than 32 MB."
+msgstr "[[The file is larger than 32 MB.]]"
 
 msgid "The file is larger than 4 MB."
 msgstr "[[The file is larger than 4 MB.]]"
@@ -3169,10 +3196,23 @@ msgid "The language of the mod's texts. Automatic follows the game's language. A
 msgstr "[[The language of the mod's texts. Automatic follows the game's language. A change applies at once.]]"
 
 #, c-format
+msgid "The list holds at most %d models."
+msgstr "[[The list holds at most %d models.]]"
+
+#, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
 msgstr[1] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
+
+msgid "The model has nothing to show."
+msgstr "[[The model has nothing to show.]]"
+
+msgid "The model has other looks; the first was taken."
+msgstr "[[The model has other looks; the first was taken.]]"
+
+msgid "The model has too many polygons or too large a picture."
+msgstr "[[The model has too many polygons or too large a picture.]]"
 
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight.]]"
@@ -3294,6 +3334,30 @@ msgstr "[[The server list refused to list this game (%s).]]"
 msgid "The server list refused to list this game."
 msgstr "[[The server list refused to list this game.]]"
 
+msgid "The skeleton does not fit: no bone for the calf."
+msgstr "[[The skeleton does not fit: no bone for the calf.]]"
+
+msgid "The skeleton does not fit: no bone for the forearm."
+msgstr "[[The skeleton does not fit: no bone for the forearm.]]"
+
+msgid "The skeleton does not fit: no bone for the head."
+msgstr "[[The skeleton does not fit: no bone for the head.]]"
+
+msgid "The skeleton does not fit: no bone for the pelvis."
+msgstr "[[The skeleton does not fit: no bone for the pelvis.]]"
+
+msgid "The skeleton does not fit: no bone for the spine."
+msgstr "[[The skeleton does not fit: no bone for the spine.]]"
+
+msgid "The skeleton does not fit: no bone for the thigh."
+msgstr "[[The skeleton does not fit: no bone for the thigh.]]"
+
+msgid "The skeleton does not fit: no bone for the upper arm."
+msgstr "[[The skeleton does not fit: no bone for the upper arm.]]"
+
+msgid "The skin cannot be saved in the folder \"skins\"."
+msgstr "[[The skin cannot be saved in the folder \"skins\".]]"
+
 msgid "The skin cannot be saved in the folder."
 msgstr "[[The skin cannot be saved in the folder.]]"
 
@@ -3324,6 +3388,13 @@ msgstr "[[The tab \"%1$s\", and a line that starts with %2$s, is heard by everyo
 #, c-format
 msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m."
 msgstr "[[The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m.]]"
+
+msgid "The texture was made smaller."
+msgstr "[[The texture was made smaller.]]"
+
+#, c-format
+msgid "The textures are missing: %sT.mdl must lie beside the model."
+msgstr "[[The textures are missing: %sT.mdl must lie beside the model.]]"
 
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
 msgstr "[[The treehouse in the far forest jumps to building stage 1 of 6.]]"
@@ -3365,6 +3436,9 @@ msgstr "[[Their volume, for you alone]]"
 
 msgid "There are too many creatures here already."
 msgstr "[[There are too many creatures here already.]]"
+
+msgid "There is no .mdl file there."
+msgstr "[[There is no .mdl file there.]]"
 
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
@@ -3859,6 +3933,9 @@ msgstr "[[You (radio)]]"
 
 msgid "You (whisper)"
 msgstr "[[You (whisper)]]"
+
+msgid "You already have this skin."
+msgstr "[[You already have this skin.]]"
 
 msgid "You are banned from this server."
 msgstr "[[You are banned from this server.]]"
@@ -4438,6 +4515,11 @@ msgstr "[[you are blocked there]]"
 
 msgid "yourself"
 msgstr "[[yourself]]"
+
+#, c-format
+msgctxt "a file and why it is refused"
+msgid "%1$s: %2$s"
+msgstr "[[%1$s: %2$s]]"
 
 msgctxt "button"
 msgid "Cancel"

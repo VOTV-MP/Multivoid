@@ -38,7 +38,8 @@ struct Outcome {
     End end = End::NoMemory;
     skin_convert::Refusal why = skin_convert::Refusal::None;  // with Refused
     skin_file::Refusal check = skin_file::Refusal::None;      // with why == Check
-    bool ofTextures = false;    // the refusal is of `<name>T.mdl`
+    bool ofTextures = false;    // the refusal, or the file that could not be read, is `<name>T.mdl`
+    bool tooLarge = false;      // with why == Size: the file is over skin_convert::kModelBytesMax, not too short
     skin_convert::Notes notes;  // of a conversion
     std::string skin;           // the skin's name (coop::skins::FileSkinName): an import or a rename, Made, Held or OldStays
     std::string file;           // its file's name, UTF-8

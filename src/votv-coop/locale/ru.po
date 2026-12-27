@@ -1411,6 +1411,10 @@ msgstr "Скопировано"
 msgid "Copy"
 msgstr "Копировать"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Copy the file to this PC first."
+msgstr "Сначала скопируйте файл на этот ПК."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Cosmetic"
 msgstr "Косметическое"
@@ -1861,6 +1865,10 @@ msgstr "Сначала выйдите из транспорта: в него н�
 msgid "Getting a code..."
 msgstr "Получение кода..."
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Give it a name."
+msgstr "Введите имя."
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
 msgstr "Выдаёт: исключать, банить, заглушать, отправлять в крематорий, переносить к себе. До вас этому игроку не добраться. Нажмите ещё раз, чтобы выдать."
@@ -1961,6 +1969,10 @@ msgstr "Скрыть «Присоединиться к игре» в главн�
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Hide the thanks list in the main menu"
 msgstr "Скрыть список благодарностей в главном меню"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Holes in the texture were filled."
+msgstr "Дыры в текстуре закрашены."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Holidays"
@@ -2538,6 +2550,10 @@ msgstr "Шумоподавление"
 msgid "None"
 msgstr "Нет"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Not a Half-Life model (.mdl, version 10)."
+msgstr "Это не модель Half-Life (.mdl, версия 10)."
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Not allowed"
 msgstr "Запрещено"
@@ -2559,7 +2575,7 @@ msgstr "Сейчас нельзя изменить"
 msgid "Not connected to the host."
 msgstr "Нет подключения к хосту."
 
-#: src/ui/skins_screen/skins_screen.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_screen.cpp
 msgid "Not enough memory. Try again."
 msgstr "Не хватило памяти. Попробуйте ещё раз."
 
@@ -3220,6 +3236,10 @@ msgstr "Поиск предметов..."
 msgid "Searching players..."
 msgstr "Поиск игроков..."
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "See-through parts were left out."
+msgstr "Прозрачные части не перенесены."
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Seen before"
 msgstr "Были раньше"
@@ -3290,6 +3310,10 @@ msgstr "Настройки > Мультиплеер: Подключение > С
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/settings_check_dialog.cpp
 msgid "Settings file"
 msgstr "Файл настроек"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "Shiny parts look flat."
+msgstr "Блестящие части будут без блеска."
 
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
@@ -3721,6 +3745,10 @@ msgstr "В файле банов есть записи, которые эта в
 msgid "The base power cuts out, then fluorescent tubes fall from above."
 msgstr "На базе пропадает электричество, затем сверху падают люминесцентные лампы."
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The body is not shaped like a player's."
+msgstr "По форме тело не похоже на тело игрока."
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "Не удалось записать файл настроек, поэтому изменение будет действовать только до закрытия игры."
@@ -3774,7 +3802,7 @@ msgstr "Устройство, которое записывает ваш гол�
 msgid "The download of the host's world stopped part way through."
 msgstr "Загрузка мира хоста оборвалась на полпути."
 
-#: src/ui/skins_screen/skins_tiles.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file cannot be opened."
 msgstr "Файл не открывается."
 
@@ -3782,11 +3810,15 @@ msgstr "Файл не открывается."
 msgid "The file is damaged or not allowed."
 msgstr "Файл повреждён или не прошёл проверку."
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The file is damaged or too complex."
+msgstr "Файл повреждён или слишком сложен."
+
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The file is deleted for good."
 msgstr "Файл будет удалён навсегда."
 
-#: src/ui/skins_screen/skins_tiles.cpp
+#: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file is empty or cut short."
 msgstr "Файл пуст или неполный."
 
@@ -3797,6 +3829,10 @@ msgstr "Файл удалён или изменён."
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The file is in use. Try again."
 msgstr "Файл занят. Попробуйте ещё раз."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The file is larger than 32 MB."
+msgstr "Файл больше 32 МБ."
 
 #: src/ui/skins_screen/skins_tiles.cpp
 msgid "The file is larger than 4 MB."
@@ -4155,6 +4191,11 @@ msgstr "Подключиться не удалось ещё на старте. �
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "Язык текстов мода. «Автоматически» — как в игре. Изменение применяется сразу."
 
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "The list holds at most %d models."
+msgstr "В списке помещается не больше %d моделей."
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -4162,6 +4203,18 @@ msgid_plural "The mod was updated: %u of your bags came back empty. The host kee
 msgstr[0] "Мод обновился: %u ваша сумка вернулась пустой. Хост хранит ваш прежний профиль."
 msgstr[1] "Мод обновился: %u ваши сумки вернулись пустыми. Хост хранит ваш прежний профиль."
 msgstr[2] "Мод обновился: %u ваших сумок вернулись пустыми. Хост хранит ваш прежний профиль."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has nothing to show."
+msgstr "В модели нечего показывать."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has other looks; the first was taken."
+msgstr "У модели есть и другие варианты внешности, взят первый."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The model has too many polygons or too large a picture."
+msgstr "В модели слишком много полигонов или слишком большая картинка."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
@@ -4322,6 +4375,38 @@ msgstr "Список серверов не принял эту игру (%s)."
 msgid "The server list refused to list this game."
 msgstr "Список серверов не принял эту игру."
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the calf."
+msgstr "Скелет не подходит: нет кости голени."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the forearm."
+msgstr "Скелет не подходит: нет кости предплечья."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the head."
+msgstr "Скелет не подходит: нет кости головы."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the pelvis."
+msgstr "Скелет не подходит: нет кости таза."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the spine."
+msgstr "Скелет не подходит: нет кости позвоночника."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the thigh."
+msgstr "Скелет не подходит: нет кости бедра."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skeleton does not fit: no bone for the upper arm."
+msgstr "Скелет не подходит: нет кости плеча."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The skin cannot be saved in the folder \"skins\"."
+msgstr "Не удаётся сохранить скин в папку «skins»."
+
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The skin cannot be saved in the folder."
 msgstr "Не удаётся сохранить скин в папку."
@@ -4361,6 +4446,15 @@ msgstr "Вкладка «%1$s» и сообщения с %2$s в начале: �
 #, c-format
 msgid "The tab \"%1$s\", and a line that starts with %2$s, is heard by players within %3$d m."
 msgstr "Вкладка «%1$s» и сообщения с %2$s в начале: слышат игроки не дальше %3$d м."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "The texture was made smaller."
+msgstr "Текстура уменьшена."
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "The textures are missing: %sT.mdl must lie beside the model."
+msgstr "Нет текстур: рядом с моделью должен лежать файл %sT.mdl."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
@@ -4415,6 +4509,10 @@ msgstr "Громкость игрока — только у вас"
 #: src/coop/cheats/cheat_request.cpp
 msgid "There are too many creatures here already."
 msgstr "Здесь уже слишком много существ."
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "There is no .mdl file there."
+msgstr "Там нет файла .mdl."
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -5064,6 +5162,10 @@ msgstr "Вы (по рации)"
 #: src/ui/voice_lines.cpp
 msgid "You (whisper)"
 msgstr "Вы (шёпотом)"
+
+#: src/ui/skins_screen/convert_words.cpp
+msgid "You already have this skin."
+msgstr "Такой скин у вас уже есть."
 
 #: src/coop/net/end_reason.cpp
 msgid "You are banned from this server."
@@ -5825,6 +5927,12 @@ msgstr "вы там заблокированы"
 #: src/coop/commands/command_complete.cpp
 msgid "yourself"
 msgstr "вы сами"
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgctxt "a file and why it is refused"
+msgid "%1$s: %2$s"
+msgstr "%1$s: %2$s"
 
 #: src/ui/chat/chat_editor.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"

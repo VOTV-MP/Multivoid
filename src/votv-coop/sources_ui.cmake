@@ -22,6 +22,8 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/skins_screen/skins_screen.cpp
     src/ui/skins_screen/skins_tiles.cpp
     src/ui/skins_screen/skins_view.cpp
+    src/ui/skins_screen/convert_list.cpp
+    src/ui/skins_screen/convert_words.cpp
     src/ui/native_tabs.cpp
     src/ui/skin_thumbs.cpp
     src/ui/native_screen_picture_list.cpp

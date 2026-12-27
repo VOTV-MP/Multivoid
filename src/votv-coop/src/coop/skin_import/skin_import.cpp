@@ -290,6 +290,7 @@ void RunImport(const Order& order, Outcome& out, bool& moved) {
         const Got got = ReadBounded(beside, CV::kModelBytesMax, textures);
         if (got == Got::Not) {
             out.end = End::CannotRead;
+            out.ofTextures = true;
             return;
         }
         if (got == Got::Ok) {
@@ -300,6 +301,7 @@ void RunImport(const Order& order, Outcome& out, bool& moved) {
     out.check = result.check;
     out.notes = result.notes;
     out.ofTextures = result.ofTextures;
+    out.tooLarge = why == CV::Refusal::Size && (out.ofTextures ? textures : model).size() > CV::kModelBytesMax;
     if (why == CV::Refusal::Cancelled) out.end = End::Stopped;
     else if (why == CV::Refusal::NoMemory) out.end = End::NoMemory;
     else if (why != CV::Refusal::None) out.end = End::Refused;

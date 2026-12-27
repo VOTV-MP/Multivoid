@@ -202,6 +202,7 @@ ALLOWLIST = [
     "src/ui/server_browser_actions.cpp",
     "src/ui/server_browser_filter.cpp",
     "src/ui/server_browser_native.cpp",
+    "src/ui/skins_screen/convert_words.cpp",
     "src/ui/skins_screen/skins_entry.cpp",
     "src/ui/skins_screen/skins_pane.cpp",
     "src/ui/skins_screen/skins_screen.cpp",

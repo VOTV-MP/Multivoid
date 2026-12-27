@@ -74,6 +74,8 @@
 #include "coop/skin_import/skin_import.h"
 #include "coop/world/explosion_recipe.h"
 #include "ui/native_row_heights.h"
+#include "ui/skins_screen/convert_list.h"
+#include "ui/skins_screen/convert_words.h"
 #include "ui/skins_screen/skins_view.h"
 
 namespace harness::session_selftests {
@@ -277,6 +279,10 @@ void RunAll() {
     // And what the skins screen lists: a sixth file, a refused one and a folder past its bound are states a player's folder
     // has and a rig's seldom does.
     ui::skins_view::RunSelftest();
+    // And the list of models to convert and its words: a path on another computer, a hundred and first model and most
+    // refusals are met by no rig's folder.
+    ui::convert_list::RunSelftest();
+    ui::convert_words::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }
