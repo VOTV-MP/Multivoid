@@ -231,4 +231,8 @@ void InstallFamilies();
 // client's verb on it is the host's to grant. A copy the host does not own (the client's own) is left to the game.
 bool SharedTarget(void* actor, coop::element::ElementType type, coop::element::ElementId& eid);
 
+// CLIENT, for a PRE whose target may be no mirror: whether it may still be the host's, not bound yet: a keyed actor with no
+// element before the world of `inWorld` (the call's object) is announced. A verb on it would run on this copy alone.
+bool NotBoundYet(void* actor, void* inWorld);
+
 }  // namespace coop::prop_act_families

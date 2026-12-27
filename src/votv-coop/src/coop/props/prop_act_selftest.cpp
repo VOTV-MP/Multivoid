@@ -55,6 +55,7 @@ constexpr uint8_t kPictureFamily = static_cast<uint8_t>(coop::net::PropActFamily
 constexpr uint8_t kRollFamily = static_cast<uint8_t>(coop::net::PropActFamily::Roll);
 constexpr uint8_t kPieceFamily = static_cast<uint8_t>(coop::net::PropActFamily::Piece);
 constexpr uint8_t kColourFamily = static_cast<uint8_t>(coop::net::PropActFamily::KerfurColour);
+constexpr uint8_t kChargerFamily = static_cast<uint8_t>(coop::net::PropActFamily::Charger);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -350,6 +351,31 @@ void RunSelftest() {
           "family: the roll and the laid piece are registered, and their asks are verbs");
     check(coop::prop_act_families::Find(kColourFamily) != nullptr && H::KnownFamily(kColourFamily),
           "family: the kerfur colour is registered, and a pick is a verb");
+    check(coop::prop_act_families::Find(kChargerFamily) != nullptr && H::KnownFamily(kChargerFamily),
+          "family: the battery charger is registered, and a put or take is a verb");
+    // The charger's state bytes: four slot energies (-1 empty), then the plugged count. What the receive check takes and refuses,
+    // and what the change test tells apart.
+    if (const coop::prop_act_families::Family* const c = coop::prop_act_families::Find(kChargerFamily)) {
+        const auto pack = [](float a, float b, int32_t plugged, uint8_t (&buf)[20]) {
+            const float slots[4] = {a, b, -1.f, -1.f};
+            std::memcpy(buf, slots, sizeof(slots));
+            std::memcpy(buf + sizeof(slots), &plugged, sizeof(plugged));
+        };
+        uint8_t good[20], charged[20], emptied[20], bad[20];
+        pack(55.f, -1.f, 1, good);
+        pack(56.f, -1.f, 1, charged);
+        pack(-1.f, -1.f, 0, emptied);
+        check(c->valid(good, 20) && c->valid(emptied, 20), "charger: a slot with an energy, or all empty, is taken");
+        check(!c->valid(good, 19), "charger: a state of another length is refused");
+        pack(101.f, -1.f, 1, bad);
+        check(!c->valid(bad, 20), "charger: an energy over 100 is refused");
+        pack(-2.f, -1.f, 1, bad);
+        check(!c->valid(bad, 20), "charger: a negative energy other than -1 is refused");
+        pack(55.f, -1.f, 5, bad);
+        check(!c->valid(bad, 20), "charger: a plugged count over 4 is refused");
+        check(c->signature(good, 20) == c->signature(charged, 20), "charger: a charging slot is no change");
+        check(c->signature(good, 20) != c->signature(emptied, 20), "charger: an emptied slot is a change");
+    }
     // A judged family's place of reach and its word of a refusal: a family with a judge takes them, a state with no verb neither.
     {
         namespace PF = coop::prop_act_families;

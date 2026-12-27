@@ -15,7 +15,6 @@
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_lines.h"
 #include "coop/props/snack_act.h"
-#include "coop/session/net_pump.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_use.h"
@@ -101,11 +100,6 @@ constexpr uint8_t kEatAction = 4;
 // The trash lanes own the trash actors; a take or use of one is theirs.
 bool InTrashLane(void* actor) { return ue_wrap::prop::IsTrashActor(actor) || ue_wrap::prop::IsTrashBitsPile(actor); }
 
-bool HasKey(void* actor) {
-    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
-    return !key.empty() && key != L"None";
-}
-
 template <class T>
 bool ReadParam(R::ParamOffset& offset, const sg::Call& c, T& out) {
     const int32_t o = offset.Of(c.function);
@@ -190,9 +184,8 @@ Gate ClientGate(const sg::Call& c, void* target, bool (*destroys)(const sg::Call
     const EL::Element* el = eid != EL::kInvalidId ? EL::Registry::Get().Get(eid) : nullptr;
     // The row decides, never the key: a client-born spawn is keyed and rowless and is the client's own.
     if (el && el->IsMirror() && el->GetType() == EL::ElementType::Prop) return Gate::Ask;
-    // Before its world is announced a keyed prop with no row may be a shared one not bound yet, and a native take of
-    // it would duplicate it.
-    if (!el && !coop::net_pump::IsInAnnouncedWorld(c.object) && HasKey(target)) {
+    // A native take of a shared prop not bound yet would duplicate it.
+    if (coop::prop_act_families::NotBoundYet(target, c.object)) {
         ShowNotReady();
         return Gate::Cancel;
     }
