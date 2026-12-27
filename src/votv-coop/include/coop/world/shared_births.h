@@ -10,7 +10,9 @@
 // Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle, nest and toilet). Every birth by a murder kerfur's
 // grave (murderKerfuroDig_C) is cancelled there too, shared class or not: a client's copy of it plays the host's climb
 // to its end (coop/world/murderfur_grave). Single player and a host pay the hook's step over the parameters and one
-// session flag. The host's enrolment reads the same table (OwnOf).
+// session flag. The host's enrolment reads the same table (OwnOf). The sleep events' actors (a bed event, a treehouse
+// sleep, a dreamer) are the host's alone and no shared birth: a client refuses them from any source, the save load
+// included (coop/world/sleep_events).
 
 #pragma once
 
