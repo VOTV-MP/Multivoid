@@ -189,16 +189,15 @@ change: slot 1 counted one event more from the knocker's spawn to the host's end
 
 ### The sleep events
 
-Three of the eventer's events wait for a sleeper, and stand on the host alone: the bed event (`bedEvent_C`) moves the
-slept-in bed and its sleeper on the next wake, the treehouse sleep (`event_arirTreehouseSleep_C`) sends the next waker
-to the treehouse's pillow, and a dreamer (`dreamer_C` and its kin, the dreambase's among them) waits in the gamemode's
-`dreamers` until a nightmare dreams it. Each took the host's player only. Now the first player to take one has it
-(`coop/world/sleep_events`). The host takes a client's wake from its rest (the sleep lane's state change) and runs a waiting
-wake event for it: the bed nearest that client's body moved, the client ordered to the event's place, the event ended.
-After each dreamer's BeginPlay or Destroyed the host tells every client its first dreamer (`DreamerState`: the dream's
-class and day). A client's nightmare then dreams it and claims it (`DreamerClaim`); the host checks that the sender is
-alive and resting, that the dream still waits and that its day has come, and ends its dreamer. A refused claimer is
-answered with the host's dreamer. `[V]` `coop/dev/sleep_events_drill`.
+Three of the eventer's events wait for a sleeper: the bed event (`bedEvent_C`) moves the slept-in bed and its sleeper on the
+next wake, the treehouse sleep (`event_arirTreehouseSleep_C`) sends the next waker to the treehouse's pillow, and a dreamer
+(`dreamer_C` and its child) waits in the gamemode's `dreamers` until a nightmare dreams it. Each stands on the host alone: a
+client's game bears none of them, its save's own included (`coop/world/shared_births`). The first player to take one has it
+(`coop/world/sleep_events`): a client that wakes from its rest alive is ordered to the event's place, the bed of its rest's
+class within 4 m of it moves there and is streamed until it rests, and the event ends. A death or a leave asleep is no wake,
+and a client seated or in a visited map is passed over; the event waits on. The bed the host's own wake moved is streamed too.
+Every client is told the host's first dreamer (`DreamerState`) after each one's begin or end. A client's nightmare dreams
+it and claims it (`DreamerClaim`); the host judges the sender's life and rest, the dream and its day, and ends its dreamer.
 
 ### The actors an event flies in
 

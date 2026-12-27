@@ -2,10 +2,12 @@
 
 ## Purpose
 
-The ATV, the game's one vehicle: a five-body physics rig with a seat that takes the player's
+The ATV, the vehicle that stands in the game's world: a five-body physics rig with a seat that takes the player's
 pawn, a parts economy of modules, tyres and a spare, and accumulators for fuel, dirt and health.
 How the peer driving it and the peers watching it share one rig, why a watching peer runs the
-rig natively instead of freezing it, what condition travels, and what is still open.
+rig natively instead of freezing it, what condition travels, and what is still open. The game has a second one,
+the witch's broom, a child class of the ATV sold in the shop: it goes, and its price comes back, in Story mode and outside
+Halloween.
 
 ## How it works
 

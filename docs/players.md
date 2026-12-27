@@ -357,8 +357,8 @@ world at the normal rate: a watch on the game's sleep call takes the world's dil
 the frame of the call and, while the rest lasts, runs the player's body and the world's effects at
 the game's own factor, with food and coffee settled to the rate they would have had
 (`coop/player/sleep_rest`). What crosses the wire is who rests. Each peer's state (awake, resting
-in a bed or fainted, dreaming in a nightmare) with the bed's class name goes from a client to the
-host, which relays it to every other client; the host's own sleeping flag goes to the clients, which show
+in a bed or fainted, dreaming in a nightmare) with the bed's class name, and whether its player has
+lived through the rest, goes from a client to the host, which relays it to every other client; the host's own sleeping flag goes to the clients, which show
 one chat line naming the host when it rises. A joiner is sent the host's flag and every peer's
 state that is not awake, and a leaver is told to every client as awake.
 
@@ -538,7 +538,7 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | `HandItem`, `ItemActivate` | each peer, relayed | the held item's class, its actor's name and its hold slot's item name (the key of the game's item tables); the flashlight state |
 | `FireExtState`, `FireExtIntent` | the host to all; a client to the host | a world extinguisher's thrust and charge, a player's spray; a client's spray on or off, and its damage to a copy asked of the host |
 | `PlayerHit` | host to the hit peer | a parked creature's hit on the peer's puppet: the verb (addDamage, punch or `Add Player Damage`) to run on its own player |
-| `SleepState` | a client to the host; the host to all | a rest state with its bed (awake, resting, dreaming); the host's sleeping flag; one peer's rest state relayed |
+| `SleepState` | a client to the host; the host to all | a rest state with its bed (awake, resting, dreaming) and the sleeper's life; the host's sleeping flag; one peer's rest state relayed |
 | `BulkBegin`, `BulkChunk`, `BulkEnd` (the Profile type) | both | the per-player profile (items, what its containers hold, vitals, standing spot), pre-world |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare, which the host judges and runs on its copy ([vehicles.md](vehicles.md)) |
 

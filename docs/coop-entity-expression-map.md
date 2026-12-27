@@ -31,6 +31,7 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
 | keyed props | the save; a spawner; the spawn menu; a container extract | the object scan at world start; the initialisation post observer; the finish-spawning seam | the save key, plus a host id |
 | chip piles | the save; a re-pile | the object scan's keyless lane; the native seam on the re-pile spawn | a host id only, keyless |
 | the unrolled sleeping bag (`sleepingbagWrap_C`) | the packed bag's unroll, inside its Blueprint (host-run for a client's press, `sleepingbag_sync`) | the finish-spawning seam on the host | a portable random key minted at its host birth (the game never keys it: its construction runs `gen(false)`, never `init()`), plus a host id; a wrap already in the host's world before a client connects: unmeasured |
+| a bed event, a treehouse sleep and a dreamer (`bedEvent_C`, `event_arirTreehouseSleep_C`, `dreamer_C`, `dreamer_dreambase_C`) | the eventer; the save's replay (`actor_save_C`) | the host's only: a client's birth of one is refused at `BeginDeferredActorSpawnFromClass` from any source, the replay included (`shared_births`) `[?]` | none crosses: no copy stands on a client; the first dreamer is told as a state (`DreamerState`), the wake events run on the host for the one who woke (`sleep_events`) |
 | a notebook's page text | the editor's commit and close (`ui_notebook`), a torn page added (`playerUsedOn`) | the prop record lane (`prop_save_data`): the editing peer publishes the notebook's own record | the notebook's save key; one editor at a time through a `device_occupancy` claim keyed by that key (`note_<hash>`); the host takes a record from the claim's holder or, while free, from anyone |
 | a drawable paper's drawing (`prop_paper_drawable_C`: the pixels of its render target `rt`) | the close of its screen, `ui_paperDraw_C::quit`, and the forced exits of that screen (the host's end request, a fall) | the object-content lane, kind 2: the watch reads `rt` at the close, a client sends it, the host judges and applies it and fans out its own re-encode | the paper's prop key (the wire key is its hash, `draw_<hash>`); one drawer at a time through the claim, which the paper lane keeps past the screen until the picture's end; the host numbers the revision; mid-join: a joiner's world holds the drawings as the host saved them, later drawings reach it as owed pictures `[?]` |
 | the bay window's grime (`d_window_C`, one in the world: the pixels of its render target `rt_w`) | the window's own 120 s timer (`dirtify` to `dirty`, a splotch) and a sponge's dab (`cleanPhys`, `cleanAtPoint`), all one `UCanvas::K2_DrawMaterial` | a pre hook on that native, gated first on the calling frame's class: on the host it numbers each draw (`window_draw_stream`, `WindowDraw`); on a client it cancels every draw but the dab of a sponge that client's physics owns, and a script-gate watch cancels `dirtify`; the picture is the object-content lane's kind 3 | no key of the game's: the hash of the window's portable identity; the host numbers the draws (`seq`); a client's own dab goes to the host as `WindowStroke` and returns as a `WindowDraw` carrying its origin slot and count; mid-join: a joiner is sent the picture at its world-ready edge, holds the stream's draws until it lands and draws those after its seq; a gap asks for it again (`WindowWant`) `[?]` |
@@ -256,13 +257,12 @@ cancelled on clients and their colour variants allowlisted. A wisp mirror's land
 the swarm, white and fire wisps' mirrors keep their actor tick, whose work is per-viewer cosmetic; its self-destroy is
 retired at its end of play `[?]`. `[V]` for the swarm wisp and for the coloured ones.
 
-**A creature's event count.** A creature that calls `lib_C::setEvent` (the krampus, the orb, the ariral, the
-kerfur Omega among them) moves the gamemode's event count, which drives a peer's threat music, its sleep refusal and its
-save gate. Its mirror's own calls are refused once the relay binds it; the host's count for that creature crosses whole
-by its element id and is applied to the mirror's registration, after the mirror's own registrations from before its
-install are taken back, and taken back again at its end (`coop/world/creature_event_relay`). The killer wisp, the
-fossilhound, the antibreather and the egg compute their event from the local camera, render state or player 0 and keep
-their own per peer. `[RD]`
+**A creature's event count.** A creature that calls `lib_C::setEvent` (the krampus, the orb, the ariral, the kerfur Omega among
+them) moves the gamemode's event count, which drives a peer's threat music, its sleep refusal and its save gate. Its mirror's
+own calls are refused once the relay binds it; the host's count for that creature crosses whole by its element id and is applied
+to the mirror's registration, after the mirror's own registrations from before its install are taken back, and taken back again
+at its end (`coop/world/creature_event_relay`). The killer wisp, the fossilhound, the antibreather and the egg compute their
+event from the local camera, render state or player 0 and keep their own per peer. `[RD]`
 
 **A parked creature's brain.** A mirror of the zombie family, the fossilhound or a coloured wisp runs none of its
 Blueprint's event graph but what a table names, what a viewer sees: the footstep notify, the zombie's climb step, the fossilhound's per-viewer

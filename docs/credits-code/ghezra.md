@@ -548,3 +548,7 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **A death nobody else was told of** ([#398](https://github.com/VOTV-MP/Multivoid/pull/398)): some of the game's ways to die leave the health as it was, so the other players'
   games took the dead for living. Kept: the finding. Done otherwise: no new sign crosses, a dead player's health is sent as 0. The
   same request found that a Bad Sun's death left its black game-over screen standing after the revive. Kept: that the revive takes it down.
+- **What waits for a sleeper** ([#410](https://github.com/VOTV-MP/Multivoid/pull/410)): the bed event, the treehouse sleep and a dreamer stand on the host and answered
+  the host's player alone, so a guest who slept never lived one. Kept: that the host runs a wake event for the guest who woke, that every guest
+  is told the waiting dream, and that a nightmare's claim of it is judged. Done otherwise: which bed moves, that every screen sees it
+  move, that a death or a leave is no wake, and that a guest's game bears no copy.
