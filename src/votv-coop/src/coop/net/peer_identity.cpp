@@ -3,6 +3,7 @@
 #include "coop/net/peer_identity.h"
 
 #include "identity_crypto.h"     // co-located: Sha256, hex, the key file's access list
+#include "coop/atomic_file/private_acl.h"
 #include "identity_key_file.h"   // co-located: where the key is found, read and written
 #include "identity_seal.h"       // co-located: the seal's boot checks
 
@@ -58,8 +59,8 @@ std::string g_identityString;
 KeyHealth   g_health;                     // written before g_loaded is set
 std::atomic<bool> g_loaded{false};
 
+using coop::private_acl::KeyFileAcl;
 using identity_crypto::FromHex;
-using identity_crypto::KeyFileAcl;
 using identity_crypto::kScratchKeyPrefix;
 using identity_crypto::ReadKeyDacl;
 using identity_crypto::Sha256;

@@ -66,6 +66,8 @@ SCRATCH = "a scratch folder of a selftest"
 MOD_DIR_FILES = {
     "ue_wrap/core/paths.cpp": "ModDataDir itself, and ExistsBesideExe",
     "coop/mod_data/data_place.cpp": "where the personal and the downloaded folders are decided",
+    "coop/mod_data/data_place_selftest.cpp": SCRATCH,
+    "coop/mod_data/place_rules.cpp": "an install fact: the package folder a player may not choose",
     "coop/mod_data/legacy_note.cpp": "made again: the notice for the ini example and the thanks cache",
     "coop/config/config_example.cpp": "made again: multivoid.ini.example",
     "coop/skin_file/skin_maker.cpp": "made again: skins\\built",

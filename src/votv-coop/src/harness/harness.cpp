@@ -71,6 +71,7 @@
 #include "coop/config/config.h"
 #include "coop/build_trust/build_trust.h"   // PublishClaim
 #include "coop/config/config_review.h"      // RunBootSweep, the settings check
+#include "coop/mod_data/data_place.h"       // the selftest of where a player's files lie
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
 #include "coop/net/peer_identity.h"        // the durable Ed25519 identity
@@ -230,6 +231,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The binding that decides whether a key file is this machine's, checked on pinned vectors before
     // the key is read (coop/net/peer_identity.h): pure, microseconds, impossible to switch off.
     coop::net::peer_identity::RunBindingSelftest();
+    coop::data_place::RunSelftest();  // what a folder for the player's files must be, on scratch folders
     // The store of downloaded files, on a store of its own in a scratch folder.
     coop::content_store::RunSelftest(&coop::net::Sha256);
     coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders

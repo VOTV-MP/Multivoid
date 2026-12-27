@@ -3,11 +3,12 @@
 #include "identity_key_file.h"
 
 #include "identity_crypto.h"
+#include "coop/atomic_file/private_acl.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/data_place.h"
 #include "coop/mod_data/legacy_note.h"
-#include "coop/net/machine_id.h"
+#include "coop/mod_data/this_pc.h"
 #include "ue_wrap/core/log.h"
 
 #define WIN32_LEAN_AND_MEAN
@@ -23,9 +24,8 @@ namespace coop::net::identity_key_file {
 namespace {
 
 using identity_crypto::ApplyKeyFileAcl;
+using coop::private_acl::KeyFileAcl;
 using identity_crypto::FromHex;
-using identity_crypto::KeyFileAcl;
-using identity_crypto::PrivateAcl;
 using identity_crypto::Sha256;
 using identity_crypto::ToHex;
 using peer_identity::KeyPlace;
@@ -78,10 +78,10 @@ std::wstring LeafOf(const std::wstring& path) {
     return sep == std::wstring::npos ? path : path.substr(sep + 1);
 }
 
-// This machine's id (coop/net/machine_id.h); none under [dev] keepid_noid.
+// This machine's id (coop/mod_data/this_pc.h); none under [dev] keepid_noid.
 std::string ReadMachineGuid() {
     if (coop::config::ResolveFlag(::coop::config_registry::rows::keepid_noid)) return {};
-    return machine_id::Read();
+    return coop::this_pc::MachineId();
 }
 
 // Renames `path` to `<path>.foreign-<UTC yyyymmddThhmmssmmmZ>`, `-<n>` appended while that name is
@@ -342,14 +342,12 @@ std::wstring AccountKeyFilePath() {
 
 ReadResult DeniedResult(const std::vector<uint8_t>& owner, unsigned long ownerError,
                         const std::vector<uint8_t>& user) {
-    if (user.empty()) return ReadResult::Denied;
-    // A file's owner may always read who its owner is, so a refusal of that too says the file is another account's.
-    if (owner.empty()) return ownerError == ERROR_ACCESS_DENIED ? ReadResult::Others : ReadResult::OwnerUnread;
-    const PSID ownerSid = const_cast<uint8_t*>(owner.data());
-    const PSID userSid = const_cast<uint8_t*>(user.data());
-    if (::EqualSid(ownerSid, userSid) || ::IsWellKnownSid(ownerSid, WinBuiltinAdministratorsSid))
-        return ReadResult::Denied;
-    return ReadResult::Others;
+    switch (coop::private_acl::JudgeRefused(owner, ownerError, user)) {
+    case coop::private_acl::Owner::Ours:    break;
+    case coop::private_acl::Owner::Unread:  return ReadResult::OwnerUnread;
+    case coop::private_acl::Owner::Another: return ReadResult::Others;
+    }
+    return ReadResult::Denied;
 }
 
 std::wstring LockName(const std::wstring& folder) {
@@ -432,7 +430,7 @@ KeyRead ReadKeyFile(const std::wstring& path, const std::string& machineGuid, ui
         if (r.error == ERROR_FILE_NOT_FOUND || r.error == ERROR_PATH_NOT_FOUND) r.result = ReadResult::Missing;
         else if (r.error == ERROR_ACCESS_DENIED) {
             unsigned long ownerError = ERROR_SUCCESS;
-            const std::vector<uint8_t> owner = identity_crypto::ReadOwnerSid(path, ownerError);
+            const std::vector<uint8_t> owner = coop::private_acl::ReadOwnerSid(path, ownerError);
             r.result = DeniedResult(owner, ownerError, KeyFileAcl().userSid);
         } else r.result = ReadResult::Unreadable;
         return r;
@@ -469,18 +467,8 @@ bool WriteKeyFile(const std::wstring& path, const uint8_t priv[kPrivKeyBytes], c
         if (errorOut) *errorOut = ERROR_ENCRYPTION_FAILED;
         return false;
     }
-    SECURITY_DESCRIPTOR sd{};
-    SECURITY_ATTRIBUTES sa{};
-    sa.nLength = sizeof(sa);
-    const PrivateAcl& acl = KeyFileAcl();
-    if (acl.ok && ::InitializeSecurityDescriptor(&sd, SECURITY_DESCRIPTOR_REVISION) &&
-        ::SetSecurityDescriptorDacl(&sd, TRUE, acl.dacl, FALSE)) {
-        ::SetSecurityDescriptorControl(&sd, SE_DACL_PROTECTED, SE_DACL_PROTECTED);
-        sa.lpSecurityDescriptor = &sd;
-    }
     const coop::atomic_file::Result r = coop::atomic_file::Write(
-        path, text, mode, coop::atomic_file::Sync::ToDisk,
-        sa.lpSecurityDescriptor ? &sa : nullptr);
+        path, text, mode, coop::atomic_file::Sync::ToDisk, coop::private_acl::KeySecurity());
     Wipe(text);
     if (errorOut) *errorOut = r.error;
     return r.ok();

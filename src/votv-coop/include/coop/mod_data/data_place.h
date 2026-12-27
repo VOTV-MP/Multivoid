@@ -17,4 +17,8 @@ const std::wstring& PersonalDir();
 // The files that can be fetched again. The same terms as PersonalDir().
 const std::wstring& DownloadedDir();
 
+// The boot checks of this folder's decisions, on scratch folders in the mod's folder, once per process:
+// `data_place selftest: N/N PASS`, or one `data_place selftest FAIL: <case>` per failing check.
+bool RunSelftest();
+
 }  // namespace coop::data_place

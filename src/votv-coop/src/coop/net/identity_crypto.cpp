@@ -3,41 +3,14 @@
 #include "identity_crypto.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/atomic_file/private_acl.h"
 #include "ue_wrap/core/log.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
-#include <aclapi.h>   // SetEntriesInAclW, GetNamedSecurityInfoW
-#include <bcrypt.h>
+#include <aclapi.h>  // SetNamedSecurityInfoW, GetNamedSecurityInfoW
 
 namespace coop::net::identity_crypto {
-
-// bcrypt is already linked (GNS's USE_CRYPTO=BCrypt backend), so this costs no new dependency and
-// -- unlike GNS's own CCrypto -- needs no header from the vendored tree's internal `src/`.
-bool Sha256(const void* data, size_t len, uint8_t out[32]) {
-    BCRYPT_ALG_HANDLE alg = nullptr;
-    if (::BCryptOpenAlgorithmProvider(&alg, BCRYPT_SHA256_ALGORITHM, nullptr, 0) != 0)
-        return false;
-    BCRYPT_HASH_HANDLE hash = nullptr;
-    bool ok = ::BCryptCreateHash(alg, &hash, nullptr, 0, nullptr, 0, 0) == 0;
-    if (ok) ok = ::BCryptHashData(hash, static_cast<PUCHAR>(const_cast<void*>(data)),
-                                  static_cast<ULONG>(len), 0) == 0;
-    if (ok) ok = ::BCryptFinishHash(hash, out, 32, 0) == 0;
-    if (hash) ::BCryptDestroyHash(hash);
-    ::BCryptCloseAlgorithmProvider(alg, 0);
-    return ok;
-}
-
-std::string ToHex(const uint8_t* p, size_t n) {
-    static const char kHex[] = "0123456789abcdef";
-    std::string s;
-    s.reserve(n * 2);
-    for (size_t i = 0; i < n; ++i) {
-        s.push_back(kHex[p[i] >> 4]);
-        s.push_back(kHex[p[i] & 0xF]);
-    }
-    return s;
-}
 
 bool FromHex(const std::string& hex, uint8_t* out, size_t n) {
     if (hex.size() != n * 2) return false;
@@ -55,72 +28,12 @@ bool FromHex(const std::string& hex, uint8_t* out, size_t n) {
     return true;
 }
 
-std::string LowerMachineId(const std::string& machineGuid) {
-    std::string out;
-    out.reserve(machineGuid.size());
-    for (const char c : machineGuid)
-        out.push_back(c >= 'A' && c <= 'Z' ? static_cast<char>(c - 'A' + 'a') : c);
-    return out;
-}
-
 std::string BindingValue(const std::string& machineGuid) {
-    if (machineGuid.empty()) return "none";
-    static constexpr char kTag[] = "multivoid-identity-binding-v1\n";
-    std::string lowered = LowerMachineId(machineGuid);
-    std::string bytes;
-    bytes.reserve(sizeof(kTag) - 1 + lowered.size());  // no reallocation leaves a copy of the id behind
-    bytes = kTag;
-    bytes += lowered;
-    uint8_t digest[32];
-    const bool hashed = Sha256(bytes.data(), bytes.size(), digest);
-    ::SecureZeroMemory(&bytes[0], bytes.size());
-    ::SecureZeroMemory(&lowered[0], lowered.size());
-    return hashed ? ToHex(digest, sizeof(digest)) : std::string("none");
-}
-
-// A key file under a restrictive access list is on the list of edge protections Relay, Moddy's
-// VOTV mod, publishes in its README (docs/credits.md).
-const PrivateAcl& KeyFileAcl() {
-    static const PrivateAcl acl = [] {
-        PrivateAcl a;
-        HANDLE tok = nullptr;
-        if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &tok)) return a;
-        DWORD need = 0;
-        ::GetTokenInformation(tok, TokenUser, nullptr, 0, &need);
-        std::vector<uint8_t> buf(need ? need : 1);
-        const bool gotUser =
-            need != 0 && ::GetTokenInformation(tok, TokenUser, buf.data(), need, &need);
-        ::CloseHandle(tok);
-        if (!gotUser) return a;
-        PSID user = reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid;
-        const auto* userBytes = static_cast<const uint8_t*>(user);
-        a.userSid.assign(userBytes, userBytes + ::GetLengthSid(user));
-        uint8_t systemSid[SECURITY_MAX_SID_SIZE]{};
-        DWORD cb = sizeof(systemSid);
-        if (!::CreateWellKnownSid(WinLocalSystemSid, nullptr, systemSid, &cb)) return a;
-        EXPLICIT_ACCESS_W ea[2] = {};
-        for (auto& e : ea) {
-            e.grfAccessPermissions = FILE_ALL_ACCESS;
-            e.grfAccessMode = SET_ACCESS;
-            e.grfInheritance = NO_INHERITANCE;
-            e.Trustee.TrusteeForm = TRUSTEE_IS_SID;
-        }
-        ea[0].Trustee.TrusteeType = TRUSTEE_IS_USER;
-        ea[0].Trustee.ptstrName = reinterpret_cast<LPWSTR>(a.userSid.data());
-        ea[1].Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
-        ea[1].Trustee.ptstrName = reinterpret_cast<LPWSTR>(systemSid);
-        if (::SetEntriesInAclW(2, ea, nullptr, &a.dacl) != ERROR_SUCCESS) {
-            a.dacl = nullptr;
-            return a;
-        }
-        a.ok = true;
-        return a;
-    }();
-    return acl;
+    return coop::this_pc::Binding("multivoid-identity-binding-v1", machineGuid);
 }
 
 bool ApplyKeyFileAcl(const std::wstring& path) {
-    const PrivateAcl& acl = KeyFileAcl();
+    const coop::private_acl::PrivateAcl& acl = coop::private_acl::KeyFileAcl();
     if (!acl.ok) {
         UE_LOGW("peer_identity: could not build the key file's access list (this account's SID "
                 "or the system's was unavailable) -- %ls keeps its folder's inherited list",
@@ -160,21 +73,6 @@ bool ReadKeyDacl(const std::wstring& path, bool& isProtected, unsigned long& ace
     }
     ::LocalFree(psd);
     return ok;
-}
-
-std::vector<uint8_t> ReadOwnerSid(const std::wstring& path, unsigned long& error) {
-    PSID owner = nullptr;
-    PSECURITY_DESCRIPTOR psd = nullptr;
-    error = ::GetNamedSecurityInfoW(path.c_str(), SE_FILE_OBJECT, OWNER_SECURITY_INFORMATION, &owner,
-                                    nullptr, nullptr, nullptr, &psd);
-    if (error != ERROR_SUCCESS) return {};
-    std::vector<uint8_t> sid;
-    if (owner != nullptr && ::IsValidSid(owner)) {
-        const auto* bytes = static_cast<const uint8_t*>(owner);
-        sid.assign(bytes, bytes + ::GetLengthSid(owner));
-    }
-    ::LocalFree(psd);
-    return sid;
 }
 
 void SweepDeadScratchKeys(const std::wstring& exeDir) {

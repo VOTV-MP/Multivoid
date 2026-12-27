@@ -7,6 +7,7 @@
 // the run must fail.
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/atomic_file/private_acl.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -106,59 +107,6 @@ void SweepDeadScratch(const std::wstring& dir) {
         fs::remove_all(fs::path(dir) / name, ec);
     } while (::FindNextFileW(h, &fd));
     ::FindClose(h);
-}
-
-// The key file's access list shape (coop/net/identity_crypto KeyFileAcl): this account and the
-// system, full control, nothing inherited, protected. Built here because this module may not
-// include coop/net.
-struct ProtectedDacl {
-    std::vector<uint8_t> user;
-    uint8_t system[SECURITY_MAX_SID_SIZE]{};
-    PACL acl = nullptr;
-    SECURITY_DESCRIPTOR sd{};
-    SECURITY_ATTRIBUTES sa{};
-    ~ProtectedDacl() {
-        if (acl) ::LocalFree(acl);
-    }
-};
-
-bool BuildProtectedDacl(ProtectedDacl& d) {
-    HANDLE tok = nullptr;
-    if (!::OpenProcessToken(::GetCurrentProcess(), TOKEN_QUERY, &tok)) return false;
-    DWORD need = 0;
-    ::GetTokenInformation(tok, TokenUser, nullptr, 0, &need);
-    std::vector<uint8_t> buf(need ? need : 1);
-    const bool got = need != 0 && ::GetTokenInformation(tok, TokenUser, buf.data(), need, &need);
-    ::CloseHandle(tok);
-    if (!got) return false;
-    PSID user = reinterpret_cast<TOKEN_USER*>(buf.data())->User.Sid;
-    const auto* bytes = static_cast<const uint8_t*>(user);
-    d.user.assign(bytes, bytes + ::GetLengthSid(user));
-    DWORD cb = sizeof(d.system);
-    if (!::CreateWellKnownSid(WinLocalSystemSid, nullptr, d.system, &cb)) return false;
-    EXPLICIT_ACCESS_W ea[2] = {};
-    for (auto& e : ea) {
-        e.grfAccessPermissions = FILE_ALL_ACCESS;
-        e.grfAccessMode = SET_ACCESS;
-        e.grfInheritance = NO_INHERITANCE;
-        e.Trustee.TrusteeForm = TRUSTEE_IS_SID;
-    }
-    ea[0].Trustee.TrusteeType = TRUSTEE_IS_USER;
-    ea[0].Trustee.ptstrName = reinterpret_cast<LPWSTR>(d.user.data());
-    ea[1].Trustee.TrusteeType = TRUSTEE_IS_WELL_KNOWN_GROUP;
-    ea[1].Trustee.ptstrName = reinterpret_cast<LPWSTR>(d.system);
-    if (::SetEntriesInAclW(2, ea, nullptr, &d.acl) != ERROR_SUCCESS) {
-        d.acl = nullptr;
-        return false;
-    }
-    if (!::InitializeSecurityDescriptor(&d.sd, SECURITY_DESCRIPTOR_REVISION) ||
-        !::SetSecurityDescriptorDacl(&d.sd, TRUE, d.acl, FALSE) ||
-        !::SetSecurityDescriptorControl(&d.sd, SE_DACL_PROTECTED, SE_DACL_PROTECTED))
-        return false;
-    d.sa.nLength = sizeof(d.sa);
-    d.sa.lpSecurityDescriptor = &d.sd;
-    d.sa.bInheritHandle = FALSE;
-    return true;
 }
 
 // The DACL of `path` as read back: whether it is protected, and how many entries it holds.
@@ -320,12 +268,12 @@ static bool RunSelftestBody() {
     }
     // 10. The access list rides the write, and survives the move over an inherited-list file.
     if (VolumeKeepsAcls(scratch)) {
-        ProtectedDacl d;
+        const _SECURITY_ATTRIBUTES* const sa = coop::private_acl::KeySecurity();
         bool isProtected = false;
         DWORD aces = 0;
-        bool ok = BuildProtectedDacl(d);
+        bool ok = sa != nullptr;
         if (ok) {
-            const Result r = Write(y, "key", Mode::Replace, Sync::ToDisk, &d.sa);
+            const Result r = Write(y, "key", Mode::Replace, Sync::ToDisk, sa);
             ok = r.ok() && ReadDacl(y, isProtected, aces);
         }
         check(ok && isProtected && aces == 2,

@@ -20,6 +20,15 @@ std::wstring ExeDir() {
     return sep == std::wstring::npos ? std::wstring{} : p.substr(0, sep);
 }
 
+std::wstring GameDir() {
+    constexpr wchar_t kTail[] = L"\\votv\\binaries\\win64";
+    constexpr size_t kTailLen = sizeof(kTail) / sizeof(kTail[0]) - 1;
+    const std::wstring exe = ExeDir();
+    if (exe.size() > kTailLen + 3 && _wcsicmp(exe.c_str() + exe.size() - kTailLen, kTail) == 0)
+        return exe.substr(0, exe.size() - kTailLen);
+    return exe;
+}
+
 bool ExistsBesideExe(const wchar_t* name, std::wstring* pathOut) {
     if (!name || !*name) return false;
     const std::wstring exe = ExeDir();

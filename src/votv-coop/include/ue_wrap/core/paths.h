@@ -24,6 +24,11 @@ namespace ue_wrap::paths {
 // a GetModuleFileNameW failure (callers treat empty as "skip the write").
 std::wstring ExeDir();
 
+// The install the game runs from: the folder above `VotV\Binaries\Win64`, which holds the game's files (and
+// the mods, where no manager keeps them elsewhere); ExeDir() itself when it is not laid out so. No trailing
+// slash, empty when ExeDir() is. Any thread.
+std::wstring GameDir();
+
 // Whether a file or folder named `name` (one path component) exists directly in ExeDir(): a pure
 // test that logs nothing. False when the exe folder is unknown, and when it is the data folder (a
 // file there is the mod's own, not a leftover). When it exists and `pathOut` is set, the full path
