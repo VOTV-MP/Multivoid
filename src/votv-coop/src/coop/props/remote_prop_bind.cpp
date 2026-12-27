@@ -57,13 +57,13 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
         coop::family_prop::Bound(eid, actor);  // the brain-off copy's set-up; no-op for every other prop
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
+        coop::dingus_sync::OnBound(actor, key);  // a dingus copy under a found key goes quiet at its bind, on every role
         coop::prop_act_state::Retry(actor, static_cast<uint32_t>(eid));  // a state family copy takes the state held for it
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy takes its held state
         coop::miner_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a mining rig copy takes the state sent before it
         coop::chair_seat::OnBound(static_cast<uint32_t>(eid));  // a chair copy takes the players the host said sit on it
         coop::physmods_ask::OnBound(static_cast<uint32_t>(eid), actor);  // a module let go at a module slot is asked now
         coop::bucket_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a bucket or bag copy takes the row sent before it
-        coop::dingus_sync::OnBound(actor, key);  // a dingus copy under a found key goes quiet at its bind, on every role
         coop::bury_client::OnPropBound(static_cast<uint32_t>(eid), actor);  // a grab mound parked for this prop buries it, once
         coop::kerfur_held::OnPropBound(static_cast<uint32_t>(eid), actor);  // a kerfur copy that waits for it holds it
         coop::element::bind_wait::OnBound(static_cast<uint32_t>(eid));  // messages held for this eid replay at the next Pump
