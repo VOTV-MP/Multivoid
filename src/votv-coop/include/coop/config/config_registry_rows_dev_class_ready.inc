@@ -7,10 +7,10 @@ CFG_ENUM(class_ready_drill, "class_ready_drill", "dev", "off", "off|load|travel|
     "this process has not loaded, then loads it through the engine (the class resolver, on demand). 'load' says 'rig: VERDICT "
     "classready PASS|FAIL|INVALID': PASS when the ready call came after the load with the loaded class, decided on the call; FAIL "
     "when the load returned a loaded class and the call never came by the next drain; INVALID when the world never readies, the "
-    "registry holds no unloaded prop class, or no candidate loads. Loads one class. 'travel' is a measure, host only, with no "
-    "pass or fail: at the host's world-ready it records what every class_ready group holds, travels to the menu and loads the "
+    "registry holds no unloaded prop class, or no candidate loads. Loads one class. 'travel' is a measure, host only: "
+    "at the host's world-ready it records what every class_ready group holds, travels to the menu and loads the "
     "save again, then logs per group whether a class of it was unlisted, made ready again or left stale, and says 'rig: VERDICT "
-    "classready-travel DONE stale=<n> unlisted=<n> recalled=<n>' (INVALID when the trip does not complete). 'unload' loads one "
+    "classready-travel PASS|FAIL stale=<n> unlisted=<n> recalled=<n>' (FAIL when a group is stale, INVALID when the trip does not complete). 'unload' loads one "
     "such class, watches it as a group and asks the engine's purge until the index unlists it, then says 'rig: VERDICT "
     "classready-unload PASS|FAIL|INVALID': PASS when the group's gone ran once for that unlisting, FAIL when the class was "
     "unlisted and gone never ran, INVALID when the engine never unloads the class or it does not load.")

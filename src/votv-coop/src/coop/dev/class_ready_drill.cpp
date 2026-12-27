@@ -21,6 +21,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/class_trip_census.h"
 #include "coop/dev/drill_class_pick.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -242,8 +243,9 @@ void UnloadWait() {
 }
 
 // ---- the travel arm ----------------------------------------------------------------------------------------------------------
-// A measure that judges nothing: its end is `rig: VERDICT classready-travel DONE`, or INVALID when the world never readied, the
-// trip to the menu never arrived, or the save never loaded again.
+// A measure that judges one thing: FAIL when a group is stale after the trip (it still holds a listing that ended), else PASS;
+// INVALID when no group held a class that left the index, the world never readied, the trip to the menu never arrived, or the
+// save never loaded again. No arm makes a stale group.
 
 constexpr const char* kTravelTag = "classready-travel";
 
@@ -328,6 +330,7 @@ void Snapshot() {
         UE_LOGI("class-ready-travel: before: class %ls ptr %p listing %llu", kWatched[i], g_classes1[i].cls,
                 U(g_classes1[i].listing));
     }
+    class_trip_census::Before();
 }
 
 // The second world-ready: one line per group the first snapshot held, the ten classes, the totals, the verdict. A group is
@@ -356,8 +359,10 @@ void Compare() {
     }
     UE_LOGI("class-ready-travel: totals: %zu groups before, %zu now; unlisted %zu, recalled %zu, stale %zu", g_groups1.size(),
             now.size(), unlisted, recalled, stale);
+    class_trip_census::After();
     g_phase = Phase::Done;
-    UE_LOGI("rig: VERDICT %s DONE stale=%zu unlisted=%zu recalled=%zu", kTravelTag, stale, unlisted, recalled);
+    coop::rig_verdict::Say(kTravelTag, stale ? Outcome::Fail : unlisted ? Outcome::Pass : Outcome::Invalid,
+                           "stale=%zu unlisted=%zu recalled=%zu", stale, unlisted, recalled);
 }
 
 // In the session, at the host's world-ready: record, end the session and travel to the menu through the game mode's own
