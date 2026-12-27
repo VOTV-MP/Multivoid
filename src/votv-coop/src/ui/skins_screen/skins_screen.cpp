@@ -1,7 +1,8 @@
 // ui/skins_screen/skins_screen.cpp -- the Skins screen's page: built into the menu's switcher at the first press in a
-// menu instance, its view made anew at the skin library's news and at the body's skinMoved, the orders on the player's
-// files sent to coop/skin_import. Frame work runs only for a built page that is up, or that a sibling stands over: from
-// the main menu's tick and the pause menu's. See ui/skins_screen/skins_screen.h.
+// menu instance, its two tabs and their footer. My skins' view is made anew at the skin library's news and at the body's
+// skinMoved, the orders on the player's files sent to coop/skin_import; the tab "Convert a model" is convert_page's.
+// Frame work runs only for a built page that is up, or that a sibling stands over: from the main menu's tick and the
+// pause menu's. See ui/skins_screen/skins_screen.h.
 
 #include "ui/skins_screen/skins_screen.h"
 #include "ui/skins_screen/skins_parts.h"
@@ -56,6 +57,9 @@ namespace P    = ue_wrap::profile;
 namespace WC   = ue_wrap::widget_click;
 namespace pane = detail::pane;
 namespace tiles = detail::tiles;
+namespace tabs = detail::tabs;
+namespace convert_page = detail::convert_page;
+using detail::Tab;
 
 constexpr const char* kTag = "skins_screen";
 constexpr const char* kDeleteTag = "skins_delete";
@@ -72,7 +76,10 @@ bool g_displaced = false;   // a sibling screen stands over the page and may han
 uint32_t g_generation = 0;  // moves when a page is dropped: an answer asked for before that is not taken
 void* g_backBtn = nullptr;
 void* g_openBtn = nullptr;
+void* g_convertBtn = nullptr;
+void* g_status = nullptr;   // the footer's line
 void* g_frame = nullptr;
+Tab g_tab = Tab::Mine;
 
 std::vector<V::Row> g_rows;
 std::string g_want;         // the tile the player chose, by key, and its file's name: kept over every new view
@@ -108,11 +115,11 @@ void ShowPane() { pane::Show(Chosen(), MakeContext()); }
 // The pictures of the chosen skin are asked before the rows'.
 void AskChosenPicture() {
     const V::Tile* const tile = Chosen();
-    if (tile && tile->state == LB::State::Ready && !tile->name.empty())
+    if (tile && tile->kind == V::Kind::Skin && tile->state == LB::State::Ready && !tile->name.empty())
         ui::skin_thumbs::Request({tile->name}, ui::skin_thumbs::Framing::Figure);
 }
 
-// The wanted tile, else the file it was, else the worn skin, else the first tile there is.
+// The wanted tile, else the file it was, else the worn skin, else the first skin there is.
 const V::Tile* Pick() {
     if (const V::Tile* const t = V::TileOf(g_rows, g_want)) return t;
     if (!g_wantFile.empty())
@@ -120,9 +127,7 @@ const V::Tile* Pick() {
             for (const V::Tile& t : row.tiles)
                 if (t.file == g_wantFile) return &t;
     if (const V::Tile* const t = V::TileOf(g_rows, coop::local_body::LocalSkinName())) return t;
-    for (const V::Row& row : g_rows)
-        if (!row.tiles.empty()) return &row.tiles.front();
-    return nullptr;
+    return V::FirstSkin(g_rows);
 }
 
 void Remake() {
@@ -139,10 +144,63 @@ void Remake() {
     ShowPane();
 }
 
+// ---- the tabs and the footer ---------------------------------------------------------------------------------------
+
+// The footer's line and its primary button, of the tab shown.
+void ShowFooter() {
+    const bool convert = g_tab == Tab::Convert;
+    const std::string line =
+        convert ? convert_page::FooterLine()
+                : std::string(l10n::T("You can also pick a skin in Settings > Multiplayer: Profile."));
+    detail::Say(g_status, line.c_str());
+    NS::SetFooterButtonShown(g_openBtn, !convert);
+    NS::SetFooterButtonShown(g_convertBtn, convert);
+    if (convert)
+        NS::SetFooterButtonEnabled(g_convertBtn,
+                                   ui::convert_list::CountsOf(ui::convert_list::Rows()).toConvert > 0);
+}
+
+void ShowTab(Tab tab) {
+    if (pane::Renaming()) {
+        pane::EndRename();
+        ShowPane();
+    }
+    convert_page::Blur();
+    g_tab = tab;
+    tabs::Show(tab);
+    if (tab == Tab::Convert) {
+        convert_page::OnShown();
+        convert_page::Show();
+    }
+    ShowFooter();
+    g_fit.MarkDirty();
+}
+
+void OnTabPicked(Tab tab) {
+    if (Shown()) ShowTab(tab);
+}
+
+// The rows of models, the chosen one and the worn mark are written anew.
+void ShowConvert() {
+    if (!Shown() || g_tab != Tab::Convert) return;
+    convert_page::Show();
+    ShowFooter();
+}
+
+void OnConvertNews() {
+    convert_page::ListChanged();
+    ShowConvert();
+}
+
 // ---- the page's own events -----------------------------------------------------------------------------------------
 
 void Choose(const std::string& key) {
     if (!Shown()) return;
+    const V::Tile* const pressed = V::TileOf(g_rows, key);
+    if (pressed && pressed->kind == V::Kind::Add) {
+        ShowTab(Tab::Convert);
+        return;
+    }
     pane::EndRename();
     g_want = g_chosen = key;
     const V::Tile* const tile = Chosen();
@@ -161,14 +219,19 @@ void MarkAtPress() {
     ShowPane();
 }
 
-// The mark moves when the body says its pick has (local_body::skinMoved), not at the press.
-void Wear() {
-    const V::Tile* const tile = Chosen();
-    if (!Shown() || !tile || tile->state != LB::State::Ready || tile->name.empty()) return;
+// The one way either tab wears a skin. The mark moves when the body says its pick has (local_body::skinMoved), not at
+// the press.
+void WearSkin(const std::string& skin) {
     pane::Answer({}, false);
-    const std::string name = Red::TakeRefusedWear() ? std::string("mvdrill_no_such_skin") : tile->name;   // [dev] drill
+    const std::string name = Red::TakeRefusedWear() ? std::string("mvdrill_no_such_skin") : skin;   // [dev] drill
     if (Red::Is(Red::Arm::EagerMark)) MarkAtPress();
     coop::local_body::RequestSkin(name);
+}
+
+void Wear() {
+    const V::Tile* const tile = Chosen();
+    if (!Shown() || !tile || tile->kind != V::Kind::Skin || tile->state != LB::State::Ready || tile->name.empty()) return;
+    WearSkin(tile->name);
 }
 
 void Rename() {
@@ -277,6 +340,7 @@ void OpenFolder() {
 void CloseWork() {
     ui::skin_thumbs::Hidden();
     pane::EndRename();
+    convert_page::Blur();
     ui::native_dialog::Close(kDeleteTag);
 }
 
@@ -299,6 +363,7 @@ void Present(bool fresh) {
     coop::file_skins::Refresh();
     tiles::OnShown();
     Remake();
+    ShowTab(g_tab);
     g_fit.Rearm();
 }
 
@@ -308,6 +373,8 @@ void OnFooterClicked(void* button, void*) {
         Hide("back");
     else if (button == g_openBtn)
         OpenFolder();
+    else if (button == g_convertBtn)
+        ui::convert_list::Convert();
 }
 
 // ---- building and dropping -----------------------------------------------------------------------------------------
@@ -317,9 +384,11 @@ void DropPage() {
     ui::native_dialog::Close(kDeleteTag);
     tiles::Forget();
     pane::Forget();
-    for (void* const button : {g_backBtn, g_openBtn})
+    convert_page::Forget();
+    tabs::Forget();
+    for (void* const button : {g_backBtn, g_openBtn, g_convertBtn})
         if (button) WC::Unbind(button);
-    g_backBtn = g_openBtn = g_frame = nullptr;
+    g_backBtn = g_openBtn = g_convertBtn = g_status = g_frame = nullptr;
     g_root.Reset();
     g_switcher.Reset();
     g_built = g_displaced = g_busy = false;
@@ -330,20 +399,9 @@ void DropPage() {
     g_owner.ForgetMenu();
 }
 
-// A band of the window: a SizeBox of `height` holding a HorizontalBox, inset from the sides.
-void* Band(void* column, float height) {
-    void* const box = NS::Spawn(L"SizeBox", column);
-    void* const row = box ? NS::Spawn(L"HorizontalBox", box) : nullptr;
-    if (!row) return nullptr;
-    U::SetSizeBoxHeight(box, height);
-    U::SetContent(box, row);
-    if (void* const slot = NS::AddVFill(column, box, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, detail::kInsetPx, 0.f, detail::kInsetPx, 0.f);
-    return row;
-}
-
 bool BuildContent(void* column, void* barDonor, void* backDonor) {
-    void* const body = Band(column, detail::kBodyH);
+    if (!tabs::Build(column, backDonor, &OnTabPicked)) return false;
+    void* const body = tabs::Body(Tab::Mine);
     void* const list = body ? NS::Spawn(L"VerticalBox", body) : nullptr;
     void* const side = list ? NS::Spawn(L"SizeBox", body) : nullptr;
     if (!side) return false;
@@ -354,20 +412,22 @@ bool BuildContent(void* column, void* barDonor, void* backDonor) {
     if (!tiles::Build(list, barDonor, backDonor, &Choose)) return false;
     const pane::Handlers handlers{&Wear, &Rename, &Save, &Cancel, &Delete};
     if (!pane::Build(side, backDonor, handlers)) return false;
+    if (!convert_page::Build(tabs::Body(Tab::Convert), barDonor, backDonor, &WearSkin)) return false;
 
-    void* const footer = Band(column, NS::kFooterBandH);
+    void* const footer = detail::BuildBand(column, NS::kFooterBandH, nullptr);
     if (!footer) return false;
     g_backBtn = NS::BuildFooterBack(footer, backDonor, detail::Wide(l10n::T("Back")).c_str());
     void* const status = g_backBtn ? NS::BuildFooterStatus(footer) : nullptr;
-    void* const hint = status ? NS::AddText(status,
-                                            detail::Wide(l10n::T("You can also pick a skin in Settings > Multiplayer: "
-                                                                 "Profile.")).c_str(),
-                                            12, NS::Dim(), NS::kJustCenter, 0.f)
-                              : nullptr;
-    if (!hint) return false;
-    U::SetAutoWrapText(hint, true);
+    g_status = status ? NS::AddText(status, L"", 12, NS::Dim(), NS::kJustCenter, 0.f) : nullptr;
+    if (!g_status) return false;
+    U::SetAutoWrapText(g_status, true);
     g_openBtn = NS::BuildFooterPrimary(footer, backDonor, detail::Wide(l10n::T("Open the folder")).c_str());
-    return g_openBtn && WC::BindClicked(g_backBtn, &OnFooterClicked) && WC::BindClicked(g_openBtn, &OnFooterClicked);
+    g_convertBtn = g_openBtn ? NS::BuildFooterPrimary(footer, backDonor,
+                                                      detail::Wide(l10n::Tc("button", "Convert")).c_str())
+                             : nullptr;
+    for (void* const button : {g_backBtn, g_openBtn, g_convertBtn})
+        if (!button || !WC::BindClicked(button, &OnFooterClicked)) return false;
+    return true;
 }
 
 bool Build(void* menu) {
@@ -452,6 +512,7 @@ void Frame() {
         ui::skin_thumbs::Tick(true);
         tiles::TakePictures();
         pane::TakePicture();
+        detail::convert_pane::TakePicture();
     }
     g_fit.Tick(g_frame, g_backBtn, "list, pane, footer");
 }
@@ -470,7 +531,9 @@ void OpenFrom(void* menu) {
     if (g_built && (!g_menu.Is(menu) || !g_root.Alive())) DropPage();
     g_menu.Set(menu);
     if (!g_built && !Build(menu)) return;
-    if (g_owner.Show(g_switcher.Get(), true) == NS::PageOwner::ShowResult::Shown) Present(true);
+    if (g_owner.Show(g_switcher.Get(), true) != NS::PageOwner::ShowResult::Shown) return;
+    g_tab = Tab::Mine;
+    Present(true);
 }
 
 // The main menu's tick: its line is put in, tried once a second until it stands, and a built page takes its step.
@@ -516,7 +579,9 @@ void OnNews(LB::News news) {
 }
 
 void OnSkinMoved() {
-    if (Shown()) Remake();
+    if (!Shown()) return;
+    Remake();
+    ShowConvert();
 }
 
 void OnFront() {
@@ -531,6 +596,8 @@ void Install() {
     if (installed) return;
     installed = true;
     LB::Subscribe(&OnNews);
+    ui::convert_list::Install();
+    ui::convert_list::Subscribe(&OnConvertNews);
     coop::local_body::skinMoved.Add(&OnSkinMoved);
     ui::window_filter::cameToFront.Add(&OnFront);
     coop::multiplayer_menu::mainFrame.Add(&OnMainFrame);

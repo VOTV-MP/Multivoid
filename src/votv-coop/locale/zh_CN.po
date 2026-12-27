@@ -33,6 +33,11 @@ msgstr[0] "%1$d 个文件，%2$s。服务器再次显示它们时会重新下载
 msgid "%1$d of %2$d"
 msgstr "%1$d / %2$d"
 
+#: src/ui/skins_screen/convert_page.cpp
+#, c-format
+msgid "%1$d ready, %2$d not made"
+msgstr "可用 %1$d 个，未生成 %2$d 个"
+
 #: src/ui/server_browser_table.cpp
 #, c-format
 msgid "%1$d/%2$d"
@@ -889,7 +894,7 @@ msgstr "增加或扣除"
 msgid "Address"
 msgstr "地址"
 
-#: src/ui/skins_screen/skins_pane.cpp
+#: src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
 msgid "Adults only"
 msgstr "仅限成人"
 
@@ -1274,6 +1279,10 @@ msgstr "检查更新"
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "正在把你保存的按键绑定与游戏的按键核对……"
 
+#: src/ui/skins_screen/convert_page.cpp
+msgid "Choose files..."
+msgstr "选择文件..."
+
 #: src/coop/config/setting_words.cpp
 msgid "Christmas"
 msgstr "圣诞节"
@@ -1380,6 +1389,10 @@ msgstr "内容缓存"
 #: src/ui/game_build_dialog.cpp
 msgid "Continue anyway"
 msgstr "仍然继续"
+
+#: src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
+msgid "Convert a model"
+msgstr "转换模型"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Copied"
@@ -1906,6 +1919,10 @@ msgstr "允许显示玩家皮肤的访客能看到它。其他人看到的是你
 msgid "HUD stats"
 msgstr "状态数值"
 
+#: src/ui/skins_screen/convert_page.cpp
+msgid "Half-Life player models: .mdl files. If <name>T.mdl lies beside one, it is read too."
+msgstr "Half-Life 玩家模型：.mdl 文件。如果旁边有 <名称>T.mdl，也会一并读取。"
+
 #: src/coop/config/setting_words.cpp
 msgid "Halloween"
 msgstr "万圣节"
@@ -2025,6 +2042,11 @@ msgstr "输入电平"
 #: src/coop/building/roll_ask.cpp
 msgid "It could not be laid."
 msgstr "放置失败。"
+
+#: src/ui/skins_screen/convert_pane.cpp
+#, c-format
+msgid "It is not on the list: the folder holds more than %d skins."
+msgstr "它不在列表中：文件夹里的皮肤超过 %d 个。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "It stalks you; the other players see a harmless copy."
@@ -2341,6 +2363,10 @@ msgstr "禁言玩家"
 msgid "Mute this player?"
 msgstr "禁言这名玩家？"
 
+#: src/ui/skins_screen/skins_tabs.cpp
+msgid "My skins"
+msgstr "我的皮肤"
+
 #: src/ui/host_tools/host_tools_myself.cpp
 msgid "Myself"
 msgstr "我自己"
@@ -2349,7 +2375,7 @@ msgstr "我自己"
 msgid "NAT traversal / relay"
 msgstr "NAT 穿透 / 中继"
 
-#: src/ui/server_browser_pane.cpp
+#: src/ui/server_browser_pane.cpp src/ui/skins_screen/convert_pane.cpp
 msgid "Name"
 msgstr "名称"
 
@@ -2957,10 +2983,6 @@ msgstr "按键说话"
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
 msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让所有人不论远近都听到你，但在事件进行期间或身处后室时，电台信号会被完全干扰。如果房主关闭了“电台能让所有人听到”，电台的传播距离就和普通语音一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置 > 绑定”中更改。"
 
-#: src/ui/skins_screen/skins_tiles.cpp
-msgid "Put .mvskin files into the folder."
-msgstr "把 .mvskin 文件放进这个文件夹。"
-
 #: src/ui/voice_lines.cpp
 msgid "Radio interference"
 msgstr "无线电干扰"
@@ -2972,6 +2994,10 @@ msgstr "电台按键说话"
 #: include/coop/config/config_registry_rows.inc
 msgid "Radio reaches everyone"
 msgstr "电台能让所有人听到"
+
+#: src/ui/skins_screen/convert_pane.cpp
+msgid "Ready"
+msgstr "可用"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Reason"
@@ -3038,6 +3064,10 @@ msgstr "远程玩家"
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Remove"
 msgstr "移除"
+
+#: src/ui/skins_screen/convert_pane.cpp
+msgid "Remove from the list"
+msgstr "从列表中移除"
 
 #: include/coop/permissions/rights_lines.h
 msgid "Remove with tool gun"
@@ -4192,6 +4222,10 @@ msgstr "模型的多边形过多或图片过大。"
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "玩家越多，每个人饿得越慢：两人时为正常速度的 0.74 倍，四人时 0.54 倍，八人时 0.40 倍。"
 
+#: src/ui/skins_screen/convert_pane.cpp
+msgid "The name and this mark are written into the file."
+msgstr "名称和此标记会写入文件。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr "其他玩家看到的名字。最多 20 个字符。下次加入或创建游戏时生效。"
@@ -5103,7 +5137,7 @@ msgstr "世界"
 msgid "World rules"
 msgstr "世界规则"
 
-#: src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_tiles.cpp
+#: src/ui/skins_screen/skins_pieces.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Worn"
 msgstr "使用中"
 
@@ -5543,6 +5577,10 @@ msgstr "正在检查..."
 msgid "come here, look at this"
 msgstr "过来，看看这个"
 
+#: src/ui/skins_screen/convert_pane.cpp
+msgid "converting..."
+msgstr "转换中..."
+
 #: src/coop/bug_report/report_files.cpp
 msgid "could not be read"
 msgstr "无法读取"
@@ -5730,6 +5768,10 @@ msgstr "未设置"
 msgid "on my way"
 msgstr "我这就来"
 
+#: src/ui/skins_screen/convert_page.cpp
+msgid "or a path to a .mdl file or a folder"
+msgstr "或输入 .mdl 文件或文件夹的路径"
+
 #: src/ui/server_browser_table.cpp
 msgid "other version"
 msgstr "其他版本"
@@ -5909,6 +5951,11 @@ msgctxt "button"
 msgid "Cancel"
 msgstr "取消"
 
+#: src/ui/skins_screen/skins_screen.cpp
+msgctxt "button"
+msgid "Convert"
+msgstr "转换"
+
 #: src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"
 msgid "Delete"
@@ -5969,7 +6016,7 @@ msgctxt "button"
 msgid "Turn on"
 msgstr "开启"
 
-#: src/ui/skins_screen/skins_pane.cpp
+#: src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
 msgctxt "button"
 msgid "Wear"
 msgstr "使用"

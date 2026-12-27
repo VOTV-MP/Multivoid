@@ -1,10 +1,11 @@
 // ui/skins_screen/skins_screen.h -- the Skins screen: a page of the menu's switcher, in the main menu and in the pause
 // menu, behind a yellow "Skins" line right above Help & Info.
 //
-// The page lists the skins of skins_view (the registry's and the files of the player's skins folder) as tiles, with the
-// chosen one large at the right: Wear, and Rename and Delete for a file of the player's own. It writes the same value the
-// Settings row writes (coop/player/local_body), and it changes the files through coop/skin_import. It runs nothing on a
-// session: a host alone, a host with guests, a guest and a player in the main menu have the whole screen.
+// Two tabs. "My skins" lists the skins of skins_view (the registry's and the files of the player's skins folder) as
+// tiles, with the chosen one large at the right: Wear, and Rename and Delete for a file of the player's own. "Convert a
+// model" lists the models the player chose and makes skins of them (convert_list, coop/skin_import). Wear writes the same
+// value the Settings row writes (coop/player/local_body). Nothing here asks for a session: a host alone, a host with
+// guests, a guest and a player in the main menu have the whole screen.
 //
 // Game thread only.
 

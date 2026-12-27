@@ -1,14 +1,17 @@
-// ui/skins_screen/skins_parts.h -- what the Skins screen's own files say to each other: the sizes, the tiles
-// (skins_tiles), the pane at the right (skins_pane) and the press of the menu line (skins_entry). Not for other folders.
-// Game thread only.
+// ui/skins_screen/skins_parts.h -- what the Skins screen's own files say to each other: the sizes, the two tabs
+// (skins_tabs) and the pieces both are built of (skins_pieces), My skins' tiles (skins_tiles) and pane (skins_pane), the
+// converter's page (convert_page) and pane (convert_pane), and the press of the menu line (skins_entry). Not for other
+// folders. Game thread only.
 
 #pragma once
 
 #include "ui/native_screen.h"
 #include "ui/native_screen_footer.h"
+#include "ui/skins_screen/convert_list.h"
 #include "ui/skins_screen/skins_dev.h"
 #include "ui/skins_screen/skins_view.h"
 
+#include <cstdint>
 #include <string>
 #include <vector>
 
@@ -31,10 +34,50 @@ inline constexpr float kHeadH = 36.f * kScale;
 inline constexpr float kPaneW = 340.f * kScale;
 inline constexpr float kFigureW = 320.f * kScale;
 inline constexpr float kFigureH = 400.f * kScale;
-inline constexpr float kBodyH = kWindowH - 2.f * ui::native_screen::kNativeRingPx - kTitleH - ui::native_screen::kFooterBandH;
+inline constexpr float kTabsBandH = 40.f;   // the strip of tabs, 32 high, and the gap under it
+inline constexpr float kBodyH =
+    kWindowH - 2.f * ui::native_screen::kNativeRingPx - kTitleH - kTabsBandH - ui::native_screen::kFooterBandH;
+inline constexpr float kPanePadPx = 3.f;   // inside a pane's frame
+inline constexpr float kPaneInnerW = kPaneW - 2.f * (ui::native_screen::kNativeRingPx + kPanePadPx);
+inline constexpr float kWearH = 34.f;
+inline constexpr float kRowH = 32.f;       // a row of buttons, and a field
 
 // UTF-8 as the engine's text.
 std::wstring Wide(const char* utf8);
+
+// ---- the pieces (skins_pieces) ----
+
+// A band of the window: a SizeBox of `height` (into `outBox`) holding a HorizontalBox, inset from the sides, which is
+// returned; `column` is a VerticalBox. Null when a widget did not spawn, as for each builder below.
+void* BuildBand(void* column, float height, void** outBox);
+// The framed column of a pane into `holder`, a SizeBox.
+void* BuildPaneColumn(void* holder);
+// One line of text under the last, `top` under it, wrapping at the column's width; Say writes it, and collapses it when
+// there is nothing to say.
+void* Line(void* column, int size, const ue_wrap::FLinearColor& colour, float top);
+void Say(void* line, const char* utf8);
+// The box of a figure's picture, `picture` its image, over a flat face.
+void* BuildFigure(void* column, void** picture);
+// The box that says Worn where Wear stood.
+void* BuildWornBox(void* column);
+
+// ---- the two tabs (skins_tabs) ----
+
+enum class Tab : uint8_t { Mine, Convert };
+
+namespace tabs {
+
+using PickedFn = void (*)(Tab);
+
+// The strip of tabs into `column`, a VerticalBox, and under it the two bodies, each a HorizontalBox kBodyH high.
+bool Build(void* column, void* donorBtn, PickedFn picked);
+void* Body(Tab tab);
+void* Button(Tab tab);
+// `tab`'s body is shown, the other takes no room, and the strip marks it.
+void Show(Tab tab);
+void Forget();
+
+}  // namespace tabs
 
 // Why a file of the folder is refused, in the player's words. UTF-8.
 const char* RefusalWords(const ui::skins_view::Tile& tile);
@@ -100,6 +143,47 @@ std::wstring LineNow(dev::Line line);
 void TypeRename(const std::string& utf8);
 
 }  // namespace pane
+
+namespace convert_pane {
+
+using WearFn = void (*)(const std::string& skin);
+
+// What a row says of its order: in the list at its right, and in the pane under a model that has no skin.
+struct StateWords {
+    std::string text;   // UTF-8, empty for a row that waits
+    ue_wrap::FLinearColor colour;
+};
+StateWords StateOf(const ui::convert_list::Row& row);
+
+// The pane into `holder`, a SizeBox kPaneW wide; `wear` takes the made skin. False when a widget did not spawn or a bind
+// was refused; Forget then.
+bool Build(void* holder, void* soundDonor, WearFn wear);
+void Forget();
+// The pane shows `row`; null: nothing.
+void Show(const ui::convert_list::Row* row);
+// The name's field leaves the keyboard.
+void Blur();
+// The picture, when it has been taken since.
+void TakePicture();
+
+}  // namespace convert_pane
+
+namespace convert_page {
+
+// The tab's list and its pane into `body`, a HorizontalBox kBodyH high. False when a widget did not spawn or a bind was
+// refused; Forget then.
+bool Build(void* body, void* barDonor, void* soundDonor, convert_pane::WearFn wear);
+void Forget();
+// convert_list's news: the choice and the footer's line follow it, with a page or with none.
+void ListChanged();
+// The rows and the pane are written anew; OnShown forgets where the pointer was, as the tab comes up.
+void Show();
+void OnShown();
+void Blur();
+// The tab's line of the footer, UTF-8: empty with nothing to say.
+std::string FooterLine();
+
+}  // namespace convert_page
 
 // The menu line (skins_entry). Whether it stands bound in `menu`, the ui_menu_C instance, and putting it there; a press
 // calls `pressed` with that menu.

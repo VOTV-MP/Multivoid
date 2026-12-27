@@ -9,6 +9,7 @@
 #include "coop/player/skin_registry.h"
 #include "coop/skin_file/skin_library.h"
 #include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_pointer.h"
 #include "ui/native_screen.h"
@@ -197,7 +198,8 @@ bool Drawn(const std::string& key, bool* worn) {
     if (!tile || !SD::TileButton(key)) return false;
     std::wstring name;
     bool marked = false;
-    if (!SD::TileDrawn(key, name, marked) || name != Wide(tile->label)) return false;
+    const std::string label = tile->kind == V::Kind::Add ? std::string(l10n::T("Convert a model")) : tile->label;
+    if (!SD::TileDrawn(key, name, marked) || name != Wide(label)) return false;
     if (worn) *worn = marked;
     return true;
 }

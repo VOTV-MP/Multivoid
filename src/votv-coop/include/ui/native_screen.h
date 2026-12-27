@@ -52,6 +52,7 @@ FLinearColor Hover();    // #FFFF00 hover: the whole hover treatment (Text)
 FLinearColor Amber();    // #FFAA00 a sub-section's text (Metrics, Settings)
 FLinearColor Dim();      // #FFFFFF at alpha 0.5, a save slot's date line (Metrics, pick list)
 FLinearColor Bad();      // #FF0000 a destructive action (Text)
+FLinearColor Good();     // #5CD06A what has been done: a worn skin's word, a made one's state
 FLinearColor Black();    // #000000 text input fill (Surfaces)
 FLinearColor Value();    // #FFBC00 a value: a fact's figure, a name box (Text)
 FLinearColor Plain();    // #FFFFFF the tint that leaves a button's own brushes as authored (Metrics, Everywhere)

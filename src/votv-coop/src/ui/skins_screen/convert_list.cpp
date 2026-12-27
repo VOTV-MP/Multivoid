@@ -3,6 +3,7 @@
 #include "ui/skins_screen/convert_list.h"
 
 #include "coop/skin_convert/skin_convert.h"
+#include "coop/skin_file/skin_library.h"
 #include "coop/skin_file/skin_worker.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
@@ -25,6 +26,7 @@ namespace fs = std::filesystem;
 namespace CV = coop::skin_convert;
 namespace SI = coop::skin_import;
 namespace GT = ue_wrap::game_thread;
+namespace LB = coop::skin_file::library;
 namespace W  = coop::skin_file::worker;
 
 constexpr int kMostLooked = 2000;   // entries of folders looked at by one Add
@@ -160,6 +162,21 @@ void Take(const std::vector<fs::path>& found, bool network) {
     Changed();
 }
 
+// The library has read the folder to its end: a made row whose skin it does not hold waits again. A skin past the
+// library's bound was never among those it holds. A running order waits for this walk itself before it answers.
+void OnLibraryNews(LB::News news) {
+    if (news != LB::News::WalkEnd || LB::Walking()) return;
+    bool moved = false;
+    for (Row& row : g_rows) {
+        LB::State state{};
+        if (!Made(row) || row.outcome.pastList || row.outcome.skin.empty() || LB::Find(row.outcome.skin, state)) continue;
+        row.state = State::Waiting;
+        row.outcome = {};
+        moved = true;
+    }
+    if (moved) Changed();
+}
+
 void Answered(uint32_t id, const SI::Outcome& outcome) {
     Row* const row = Find(id);
     if (!row) return;
@@ -245,6 +262,13 @@ void Convert() {
     Changed();
     for (auto& [id, order] : orders)
         SI::Import(std::move(order), [id = id](const SI::Outcome& outcome) { Answered(id, outcome); });
+}
+
+void Install() {
+    static bool installed = false;
+    if (installed) return;
+    installed = true;
+    LB::Subscribe(&OnLibraryNews);
 }
 
 void Subscribe(ListenFn changed) {

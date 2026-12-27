@@ -27,6 +27,10 @@ msgid "%1$d of %2$d"
 msgstr "[[%1$d of %2$d]]"
 
 #, c-format
+msgid "%1$d ready, %2$d not made"
+msgstr "[[%1$d ready, %2$d not made]]"
+
+#, c-format
 msgid "%1$d/%2$d"
 msgstr "[[%1$d/%2$d]]"
 
@@ -1005,6 +1009,9 @@ msgstr "[[Check for an update]]"
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "[[Checking your saved keybinds against the game's keys...]]"
 
+msgid "Choose files..."
+msgstr "[[Choose files...]]"
+
 msgid "Christmas"
 msgstr "[[Christmas]]"
 
@@ -1085,6 +1092,9 @@ msgstr "[[Content cache]]"
 
 msgid "Continue anyway"
 msgstr "[[Continue anyway]]"
+
+msgid "Convert a model"
+msgstr "[[Convert a model]]"
 
 msgid "Copied"
 msgstr "[[Copied]]"
@@ -1485,6 +1495,9 @@ msgstr "[[Guests who allow player skins see it. Others see your backup skin: %s.
 msgid "HUD stats"
 msgstr "[[HUD stats]]"
 
+msgid "Half-Life player models: .mdl files. If <name>T.mdl lies beside one, it is read too."
+msgstr "[[Half-Life player models: .mdl files. If <name>T.mdl lies beside one, it is read too.]]"
+
 msgid "Halloween"
 msgstr "[[Halloween]]"
 
@@ -1574,6 +1587,10 @@ msgstr "[[Input level]]"
 
 msgid "It could not be laid."
 msgstr "[[It could not be laid.]]"
+
+#, c-format
+msgid "It is not on the list: the folder holds more than %d skins."
+msgstr "[[It is not on the list: the folder holds more than %d skins.]]"
 
 msgid "It stalks you; the other players see a harmless copy."
 msgstr "[[It stalks you; the other players see a harmless copy.]]"
@@ -1813,6 +1830,9 @@ msgstr "[[Mute players]]"
 
 msgid "Mute this player?"
 msgstr "[[Mute this player?]]"
+
+msgid "My skins"
+msgstr "[[My skins]]"
 
 msgid "Myself"
 msgstr "[[Myself]]"
@@ -2282,9 +2302,6 @@ msgstr "[[Push to talk]]"
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
 msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds.]]"
 
-msgid "Put .mvskin files into the folder."
-msgstr "[[Put .mvskin files into the folder.]]"
-
 msgid "Radio interference"
 msgstr "[[Radio interference]]"
 
@@ -2293,6 +2310,9 @@ msgstr "[[Radio push to talk]]"
 
 msgid "Radio reaches everyone"
 msgstr "[[Radio reaches everyone]]"
+
+msgid "Ready"
+msgstr "[[Ready]]"
 
 msgid "Reason"
 msgstr "[[Reason]]"
@@ -2343,6 +2363,9 @@ msgstr "[[Remote player]]"
 
 msgid "Remove"
 msgstr "[[Remove]]"
+
+msgid "Remove from the list"
+msgstr "[[Remove from the list]]"
 
 msgid "Remove with tool gun"
 msgstr "[[Remove with tool gun]]"
@@ -3216,6 +3239,9 @@ msgstr "[[The model has too many polygons or too large a picture.]]"
 
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight.]]"
+
+msgid "The name and this mark are written into the file."
+msgstr "[[The name and this mark are written into the file.]]"
 
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr "[[The name other players see. Up to 20 characters. Applies when you next join or host.]]"
@@ -4246,6 +4272,9 @@ msgstr "[[checking...]]"
 msgid "come here, look at this"
 msgstr "[[come here, look at this]]"
 
+msgid "converting..."
+msgstr "[[converting...]]"
+
 msgid "could not be read"
 msgstr "[[could not be read]]"
 
@@ -4389,6 +4418,9 @@ msgstr "[[not set]]"
 msgid "on my way"
 msgstr "[[on my way]]"
 
+msgid "or a path to a .mdl file or a folder"
+msgstr "[[or a path to a .mdl file or a folder]]"
+
 msgid "other version"
 msgstr "[[other version]]"
 
@@ -4524,6 +4556,10 @@ msgstr "[[%1$s: %2$s]]"
 msgctxt "button"
 msgid "Cancel"
 msgstr "[[Cancel]]"
+
+msgctxt "button"
+msgid "Convert"
+msgstr "[[Convert]]"
 
 msgctxt "button"
 msgid "Delete"

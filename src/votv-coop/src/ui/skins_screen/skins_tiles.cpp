@@ -64,8 +64,12 @@ struct Tile {
     void* picture = nullptr;
     void* checking = nullptr;
     void* reason = nullptr;
+    void* strip = nullptr;     // the name's box at a skin's foot
     void* name = nullptr;
     void* plate = nullptr;
+    void* plus = nullptr;      // the Add tile's sign, where a figure stands
+    void* addName = nullptr;   // ... and its name, which wraps
+    bool add = false;
     std::string key;       // skins_view::KeyOf of what it shows
     std::string skin;      // the skin whose picture it asks for, empty for none
     bool shown = false;
@@ -118,7 +122,11 @@ void* Label(void* outer, const wchar_t* text, int size, const FLinearColor& colo
 void PaintTile(Tile& t) {
     const bool chosen = !g_chosen.empty() && ::_stricmp(t.key.c_str(), g_chosen.c_str()) == 0;
     NS::ApplySelectableSkin(t.face, t.edge, t.hovered, chosen);
-    E::SetTextBlockColorDispatch(t.name, NS::PointerLit(t.hovered, chosen) ? NS::Hover() : chosen ? NS::Value() : NS::Text());
+    const FLinearColor colour = NS::PointerLit(t.hovered, chosen) ? NS::Hover() : chosen ? NS::Value() : NS::Text();
+    E::SetTextBlockColorDispatch(t.name, colour);
+    if (!t.add) return;
+    E::SetTextBlockColorDispatch(t.plus, colour);
+    E::SetTextBlockColorDispatch(t.addName, colour);
 }
 
 Tile* TileAt(void* button) {
@@ -163,7 +171,10 @@ bool BuildTile(void* row, Tile& t) {
     t.picture = pictureBox ? Image(pictureBox, NS::Plain()) : nullptr;
     t.checking = Label(layers, Wide(l10n::T("checking...")).c_str(), 10, NS::Dim(), NS::kJustCenter);
     t.reason = Label(layers, L"", 9, NS::Bad(), NS::kJustCenter);
+    t.plus = Label(layers, L"+", 40, NS::Text(), NS::kJustCenter);
+    t.addName = Label(layers, Wide(l10n::T("Convert a model")).c_str(), 11, NS::Text(), NS::kJustCenter);
     void* const stripBox = NS::Spawn(L"SizeBox", layers);
+    t.strip = stripBox;
     void* const strip = stripBox ? NS::Spawn(L"Overlay", stripBox) : nullptr;
     void* const stripFill = strip ? Image(strip, FLinearColor{0.f, 0.f, 0.f, 0.8f}) : nullptr;
     t.name = strip ? Label(strip, L"", 11, NS::Text(), NS::kJustCenter) : nullptr;
@@ -171,7 +182,8 @@ bool BuildTile(void* row, Tile& t) {
     void* const plate = t.plate ? NS::Spawn(L"Overlay", t.plate) : nullptr;
     void* const plateFill = plate ? Image(plate, NS::Srgb(0x2E, 0x7D, 0x32)) : nullptr;
     void* const plateText = plate ? Label(plate, Wide(l10n::T("Worn")).c_str(), 10, NS::Text(), NS::kJustCenter) : nullptr;
-    if (!t.edge || !t.face || !t.picture || !t.checking || !t.reason || !stripFill || !t.name || !plateFill || !plateText)
+    if (!t.edge || !t.face || !t.picture || !t.checking || !t.reason || !t.plus || !t.addName || !stripFill || !t.name ||
+        !plateFill || !plateText)
         return false;
     Layer(layers, t.edge, NS::kFill, NS::kFill, 0.f, 0.f, 0.f, 0.f);
     Layer(layers, t.face, NS::kFill, NS::kFill, kEdgePx, kEdgePx, kEdgePx, kEdgePx);
@@ -183,6 +195,9 @@ bool BuildTile(void* row, Tile& t) {
     Layer(layers, t.checking, NS::kFill, NS::kCenter, kEdgePx, 0.f, kEdgePx, 0.f);
     U::SetAutoWrapText(t.reason, true);
     Layer(layers, t.reason, NS::kFill, NS::kBottom, kEdgePx + 2.f, 0.f, kEdgePx + 2.f, kStripH + kEdgePx + 2.f);
+    Layer(layers, t.plus, NS::kFill, NS::kCenter, kEdgePx, 0.f, kEdgePx, kStripH);
+    U::SetAutoWrapText(t.addName, true);
+    Layer(layers, t.addName, NS::kFill, NS::kBottom, kEdgePx + 2.f, 0.f, kEdgePx + 2.f, kEdgePx + 4.f);
     U::SetSizeBoxHeight(stripBox, kStripH);
     Layer(strip, stripFill, NS::kFill, NS::kFill, 0.f, 0.f, 0.f, 0.f);
     U::SetClipping(t.name, 1);   // ClipToBounds: a long name is cut at the tile's edge (Fill keeps its start)
@@ -211,7 +226,8 @@ void Picture(Tile& t) {
 
 void Fill(Tile& t, const V::Tile& from) {
     t.key = V::KeyOf(from);
-    t.skin = from.state == LB::State::Ready ? from.name : std::string();
+    t.add = from.kind == V::Kind::Add;
+    t.skin = !t.add && from.state == LB::State::Ready ? from.name : std::string();
     t.shown = true;
     E::SetWidgetVisibility(t.box, 4);   // SelfHitTestInvisible: its button takes the pointer
     const std::wstring label = Wide(from.label.c_str());
@@ -223,6 +239,9 @@ void Fill(Tile& t, const V::Tile& from) {
     if (refused) E::SetWidgetText(t.reason, Wide(RefusalWords(from)).c_str());
     Vis(t.reason, refused);
     Vis(t.plate, from.worn);
+    Vis(t.strip, !t.add);
+    Vis(t.plus, t.add);
+    Vis(t.addName, t.add);
     Picture(t);
 }
 
@@ -267,7 +286,7 @@ public:
         if (row.head) E::SetWidgetText(e.headText, Wide(coop::skin_label::HeadingOf(row.group)).c_str());
         std::vector<std::string> wanted;
         for (const V::Tile& t : row.tiles)
-            if (t.state == LB::State::Ready && !t.name.empty()) wanted.push_back(t.name);
+            if (t.kind == V::Kind::Skin && t.state == LB::State::Ready && !t.name.empty()) wanted.push_back(t.name);
         ST::Request(wanted, ST::Framing::Figure);
         for (int c = 0; c < V::kTilesPerRow; ++c) {
             Tile& t = e.tile[c];
@@ -280,12 +299,8 @@ public:
             t.skin.clear();
             E::SetWidgetVisibility(t.box, 1);
         }
-        E::SetWidgetVisibility(e.row, row.tiles.empty() ? 1 : 4);
-        const char* note = row.more ? l10n::T("Only the first 200 skin files are shown.")
-                           : row.tiles.empty() ? l10n::T("Put .mvskin files into the folder.")
-                                               : nullptr;
-        if (note) E::SetWidgetText(e.note, Wide(note).c_str());
-        Vis(e.note, note != nullptr);
+        if (row.more) E::SetWidgetText(e.note, Wide(l10n::T("Only the first 200 skin files are shown.")).c_str());
+        Vis(e.note, row.more);
     }
 
     void Paint(int, int, bool) override {}   // the row's own button is flat; the tiles paint themselves
@@ -375,7 +390,7 @@ bool Drawn(const std::string& key, std::wstring& name, bool& worn) {
     const Tile* const t = Find(key);
     if (!t) return false;
     name.clear();
-    ui::mod_settings::calls::GetText(t->name, L"TextBlock", L"GetText", name);
+    ui::mod_settings::calls::GetText(t->add ? t->addName : t->name, L"TextBlock", L"GetText", name);
     worn = ue_wrap::umg::WidgetVisibility(t->plate) == std::optional<uint8_t>(3);   // HitTestInvisible: shown
     return true;
 }

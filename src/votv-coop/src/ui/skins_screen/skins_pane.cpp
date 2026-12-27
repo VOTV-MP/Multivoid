@@ -33,13 +33,6 @@ namespace U   = ue_wrap::umg;
 namespace P   = ue_wrap::profile;
 namespace WC  = ue_wrap::widget_click;
 
-using ue_wrap::FLinearColor;
-
-constexpr float kPadPx = 3.f;                                          // inside the pane's frame
-constexpr float kInnerW = kPaneW - 2.f * (NS::kNativeRingPx + kPadPx);
-constexpr float kWearH = 34.f;
-constexpr float kRowH = 32.f;                                          // a row of two buttons, and the field
-
 struct Widgets {
     void* figure = nullptr;
     void* picture = nullptr;
@@ -72,21 +65,6 @@ std::string g_renameKey;            // the tile being renamed
 
 void Vis(void* widget, bool shown) { E::SetWidgetVisibility(widget, shown ? 4 : 1); }   // SelfHitTestInvisible / Collapsed
 
-// One line of text under the last, `top` under it; wraps at the pane's width.
-void* Line(void* column, int size, const FLinearColor& colour, float top) {
-    void* const text = NS::AddText(column, L"", size, colour, NS::kJustLeft, 0.f);
-    if (!text) return nullptr;
-    U::SetAutoWrapText(text, true);
-    NS::SetSlotPadding(NS::SlotOf(text), P::off::UVerticalBoxSlot_Padding, 0.f, top, 0.f, 0.f);
-    return text;
-}
-
-void Say(void* line, const char* utf8) {
-    const bool any = utf8 && *utf8;
-    if (any) E::SetWidgetText(line, Wide(utf8).c_str());
-    E::SetWidgetVisibility(line, any ? 3 : 1);
-}
-
 // Two buttons side by side under what stands above.
 void* Row(void* column) {
     void* const row = NS::Spawn(L"HorizontalBox", column);
@@ -98,7 +76,7 @@ void* Row(void* column) {
 
 // The two buttons of a row share the pane's width, so that no word pushes the second one out of it.
 constexpr float kPairGap = 6.f;
-constexpr float kPairW = kInnerW - kPairGap;
+constexpr float kPairW = kPaneInnerW - kPairGap;
 
 void* PairButton(void* row, void* donor, const char* label, float share, bool first) {
     void* box = nullptr;
@@ -148,49 +126,12 @@ std::string WhoSees(const V::Tile& tile, const Context& context) {
     return line;
 }
 
-bool BuildFigure(void* column) {
-    g_w.figure = NS::Spawn(L"SizeBox", column);
-    void* const layers = g_w.figure ? NS::Spawn(L"Overlay", g_w.figure) : nullptr;
-    void* const face = layers ? NS::Spawn(L"Image", layers) : nullptr;
-    g_w.picture = face ? NS::Spawn(L"Image", layers) : nullptr;
-    if (!g_w.picture) return false;
-    U::SetImageTintRaw(face, NS::RowBg());
-    for (void* const image : {face, g_w.picture}) {
-        E::SetWidgetVisibility(image, 3);
-        if (void* const slot = U::AddChild(layers, image))
-            U::SetSlotAlign(slot, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
-    }
-    U::SetSizeBoxWidth(g_w.figure, kFigureW);
-    U::SetSizeBoxHeight(g_w.figure, kFigureH);
-    U::SetContent(g_w.figure, layers);
-    NS::AddVFill(column, g_w.figure, 0.f, NS::kCenter, NS::kTop);
-    return true;
-}
-
-// The plain word that stands where Wear stood, for the skin that is worn.
-bool BuildWorn(void* column) {
-    g_w.wornBox = NS::Spawn(L"SizeBox", column);
-    void* const frame = g_w.wornBox ? NS::AddFramedBox(g_w.wornBox, NS::RowBg(), 2.f) : nullptr;
-    void* const word = frame ? NS::Spawn(L"TextBlock", frame) : nullptr;
-    if (!word) return false;
-    U::StyleTextBlock(word, NS::kPickListBtnPx, NS::Srgb(0x5C, 0xD0, 0x6A), NS::kJustCenter);
-    E::SetWidgetText(word, Wide(l10n::T("Worn")).c_str());
-    E::SetWidgetVisibility(word, 3);
-    if (void* const slot = U::AddChild(frame, word))
-        U::SetSlotAlign(slot, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kCenter);
-    U::SetSizeBoxHeight(g_w.wornBox, kWearH);
-    U::SetContent(g_w.wornBox, frame);
-    if (void* const slot = NS::AddVFill(column, g_w.wornBox, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, 0.f, 6.f, 0.f, 0.f);
-    return true;
-}
-
 bool BuildRename(void* column, void* soundDonor) {
     g_w.renameBox = NS::Spawn(L"VerticalBox", column);
     if (!g_w.renameBox) return false;
     if (void* const slot = NS::AddVFill(column, g_w.renameBox, 0.f, NS::kFill, NS::kTop))
         NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, 0.f, 4.f, 0.f, 0.f);
-    g_field = NTF::Create(g_w.renameBox, L"", static_cast<int32_t>(coop::skin_convert::kTitleBytes), kInnerW);
+    g_field = NTF::Create(g_w.renameBox, L"", static_cast<int32_t>(coop::skin_convert::kTitleBytes), kPaneInnerW);
     if (!g_field) return false;
     U::SetSizeBoxHeight(NTF::Box(g_field), kRowH);
     NTF::SetOnChange(g_field, &OnTyped, nullptr);
@@ -208,17 +149,11 @@ bool BuildRename(void* column, void* soundDonor) {
 bool Build(void* holder, void* soundDonor, const Handlers& handlers) {
     Forget();
     g_handlers = handlers;
-    void* const frame = NS::AddFramedBox(holder, NS::Panel(), 2.f);
-    void* const column = frame ? NS::Spawn(L"VerticalBox", frame) : nullptr;
+    void* const column = BuildPaneColumn(holder);
     if (!column) return false;
-    if (void* const slot = U::AddChild(frame, column)) {
-        constexpr float kIn = NS::kNativeRingPx + kPadPx;
-        U::SetSlotAlign(slot, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kFill);
-        NS::SetSlotPadding(slot, P::off::UOverlaySlot_Padding, kIn, kIn, kIn, kIn);
-    }
-    U::SetContent(holder, frame);
 
-    if (!BuildFigure(column)) return false;
+    g_w.figure = BuildFigure(column, &g_w.picture);
+    if (!g_w.figure) return false;
     g_w.name = Line(column, 17, NS::Value(), 4.f);
     if (!g_w.name || !BuildRename(column, soundDonor)) return false;   // the field stands where the name does
     g_w.file = Line(column, 11, NS::Dim(), 2.f);
@@ -229,9 +164,10 @@ bool Build(void* holder, void* soundDonor, const Handlers& handlers) {
 
     g_w.wearRow = Row(column);
     g_w.wear = g_w.wearRow ? NS::BuildSizedButton(g_w.wearRow, soundDonor, Wide(l10n::Tc("button", "Wear")).c_str(),
-                                                  NS::kPickListBtnPx, kInnerW, kWearH)
+                                                  NS::kPickListBtnPx, kPaneInnerW, kWearH)
                            : nullptr;
-    if (!g_w.wear || !BuildWorn(column)) return false;
+    g_w.wornBox = g_w.wear ? BuildWornBox(column) : nullptr;
+    if (!g_w.wornBox) return false;
     g_w.later = Line(column, 11, NS::Dim(), 3.f);
     if (!g_w.later) return false;
 
@@ -270,8 +206,8 @@ void Forget() {
 void Show(const V::Tile* tile, const Context& context) {
     if (!g_w.figure) return;
     if (g_renaming && (!tile || V::KeyOf(*tile) != g_renameKey)) EndRename();
-    g_tile = tile ? std::optional<V::Tile>(*tile) : std::nullopt;
-    const bool has = tile != nullptr;
+    const bool has = tile != nullptr && tile->kind == V::Kind::Skin;
+    g_tile = has ? std::optional<V::Tile>(*tile) : std::nullopt;
     const bool ready = has && tile->state == LB::State::Ready;
     const bool refused = has && tile->state == LB::State::Refused;
     const bool own = has && !tile->file.empty();

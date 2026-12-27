@@ -55,6 +55,7 @@ FLinearColor Hover()    { return Srgb(0xFF, 0xFF, 0x00); }
 FLinearColor Amber()    { return Srgb(0xFF, 0xAA, 0x00); }
 FLinearColor Dim()      { return Srgb(0xFF, 0xFF, 0xFF, 0.5f); }
 FLinearColor Bad()      { return Srgb(0xFF, 0x00, 0x00); }
+FLinearColor Good()     { return Srgb(0x5C, 0xD0, 0x6A); }
 FLinearColor Black()    { return Srgb(0x00, 0x00, 0x00); }
 FLinearColor Value()    { return Srgb(0xFF, 0xBC, 0x00); }
 FLinearColor Plain()    { return Srgb(0xFF, 0xFF, 0xFF); }

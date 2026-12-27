@@ -1,6 +1,6 @@
 // ui/skins_screen/convert_list.h -- the models the player has chosen to make skins of: one row a model, with its name,
-// its mark and what came of it. The rows live as long as the process, so a page that goes down loses nothing. Game
-// thread.
+// its mark and what came of it. The rows live as long as the process, so a page that goes down loses nothing. A link or
+// a subst drive of this PC that leads to another computer is followed, since the player made it. Game thread.
 
 #pragma once
 
@@ -60,6 +60,10 @@ void Remove(uint32_t id);
 
 // Every row with a name that is neither made nor being made is given to skin_import, in the list's order.
 void Convert();
+
+// Boot, once: the list hears the skin library. A made row whose skin is gone from it waits again, so that it can be
+// made anew; a file copied into the folder turns no row Ready.
+void Install();
 
 // `changed` is called after every change of the rows or of LastSaid, on the game thread. One entry each.
 using ListenFn = void (*)();

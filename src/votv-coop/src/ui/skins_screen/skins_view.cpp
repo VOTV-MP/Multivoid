@@ -36,23 +36,23 @@ Tile OfFile(const LB::Entry& e) {
     return t;
 }
 
-// A group's tiles cut into rows, the first with its head. No tiles is one row with none.
+// A group's tiles, at least one, cut into rows, the first with its head.
 void AddRows(std::vector<Row>& rows, Group group, const std::vector<Tile>& tiles) {
-    size_t at = 0;
-    do {
-        const size_t end = std::min(tiles.size(), at + kTilesPerRow);
+    for (size_t at = 0; at < tiles.size(); at += kTilesPerRow) {
         Row row;
         row.group = group;
         row.head = at == 0;
-        row.tiles.assign(tiles.begin() + at, tiles.begin() + end);
+        row.tiles.assign(tiles.begin() + at, tiles.begin() + std::min(tiles.size(), at + kTilesPerRow));
         rows.push_back(std::move(row));
-        at = end;
-    } while (at < tiles.size());
+    }
 }
 
 }  // namespace
 
-std::string KeyOf(const Tile& tile) { return tile.name.empty() ? "file:" + tile.file : tile.name; }
+std::string KeyOf(const Tile& tile) {
+    if (tile.kind == Kind::Add) return kAddKey;
+    return tile.name.empty() ? "file:" + tile.file : tile.name;
+}
 
 std::vector<Row> Make(const std::vector<Listed>& skins, const std::vector<LB::Entry>& files, const std::string& worn,
                       bool moreFiles) {
@@ -70,9 +70,13 @@ std::vector<Row> Make(const std::vector<Listed>& skins, const std::vector<LB::En
     for (const LB::Entry* e : ready) own.push_back(OfFile(*e));
     for (const LB::Entry& e : files)
         if (e.state != LB::State::Ready) own.push_back(OfFile(e));
+    Tile add;
+    add.kind = Kind::Add;
+    own.push_back(std::move(add));
     if (!worn.empty())
         for (std::vector<Tile>* const group : {&own, &scientists, &game})
-            for (Tile& t : *group) t.worn = t.state == LB::State::Ready && SameName(t.name, worn);
+            for (Tile& t : *group)
+                t.worn = t.kind == Kind::Skin && t.state == LB::State::Ready && SameName(t.name, worn);
 
     std::vector<Row> rows;
     AddRows(rows, Group::Yours, own);
@@ -95,6 +99,13 @@ const Tile* TileOf(const std::vector<Row>& rows, const std::string& key) {
     if (rank < 0) return nullptr;
     for (const Tile& t : rows[static_cast<size_t>(rank)].tiles)
         if (SameName(KeyOf(t), key)) return &t;
+    return nullptr;
+}
+
+const Tile* FirstSkin(const std::vector<Row>& rows) {
+    for (const Row& row : rows)
+        for (const Tile& t : row.tiles)
+            if (t.kind == Kind::Skin) return &t;
     return nullptr;
 }
 
@@ -132,23 +143,36 @@ bool RunSelftest() {
             return marks;
         };
 
+        const auto isAdd = [](const Row& row, size_t at) {
+            return row.tiles.size() > at && row.tiles[at].kind == Kind::Add && KeyOf(row.tiles[at]) == kAddKey &&
+                   !row.tiles[at].worn;
+        };
+
         const std::vector<Row> none = Make(shipped, {}, "dr_kel", false);
-        expect(none.size() == 3 && none[0].group == Group::Yours && none[0].head && none[0].tiles.empty() && !none[0].more,
-               "an empty own group is one row with no tiles");
+        expect(none.size() == 3 && none[0].group == Group::Yours && none[0].head && none[0].tiles.size() == 1 &&
+                   isAdd(none[0], 0) && !none[0].more,
+               "with no own skin the own group is the Add tile alone");
+        expect(FirstSkin(none) && FirstSkin(none)->name == "walter_v1sc" && !FirstSkin({}),
+               "the Add tile is not the first skin");
         expect(none.size() == 3 && none[1].group == Group::Scientists && none[1].head && none[1].tiles.size() == 1 &&
                    none[2].group == Group::Game && none[2].head && none[2].tiles.size() == 2,
                "scientists then the game's own, each under its head");
 
         const std::vector<Row> one = Make(shipped, readyFiles(1), "", false);
-        expect(one.size() == 3 && one[0].tiles.size() == 1 && one[0].tiles[0].name == "file-0" &&
-                   one[0].tiles[0].file == "0.mvskin" && one[0].tiles[0].label == "t1000",
-               "one own file");
+        expect(one.size() == 3 && one[0].tiles.size() == 2 && one[0].tiles[0].name == "file-0" &&
+                   one[0].tiles[0].file == "0.mvskin" && one[0].tiles[0].label == "t1000" && isAdd(one[0], 1) &&
+                   FirstSkin(one)->name == "file-0",
+               "one own file, the Add tile after it");
         expect(wornMarks(one) == 0, "nothing worn, no mark");
+        const std::vector<Row> four = Make(shipped, readyFiles(4), "", false);
+        expect(four.size() == 3 && four[0].tiles.size() == 5 && isAdd(four[0], 4), "the Add tile ends a row of four");
         const std::vector<Row> five = Make(shipped, readyFiles(5), "", false);
-        expect(five.size() == 3 && five[0].tiles.size() == 5, "five own files fill one row");
+        expect(five.size() == 4 && five[0].tiles.size() == 5 && five[1].tiles.size() == 1 && isAdd(five[1], 0) &&
+                   !five[1].head && five[1].group == Group::Yours,
+               "after five own files the Add tile has a row of its own");
         const std::vector<Row> six = Make(shipped, readyFiles(6), "FILE-5", false);
-        expect(six.size() == 4 && six[0].tiles.size() == 5 && six[0].head && six[1].tiles.size() == 1 && !six[1].head &&
-                   six[1].group == Group::Yours,
+        expect(six.size() == 4 && six[0].tiles.size() == 5 && six[0].head && six[1].tiles.size() == 2 && !six[1].head &&
+                   six[1].group == Group::Yours && isAdd(six[1], 1),
                "a sixth own file starts a row without a head");
         const Tile* const worn = TileOf(six, "file-5");
         expect(wornMarks(six) == 1 && worn && worn->worn && RankOf(six, "file-5") == 1,
@@ -176,7 +200,8 @@ bool RunSelftest() {
         adult.adult = true;
         mixed.push_back(adult);
         const std::vector<Row> states = Make({{"pak_skin", "pak_skin", Group::Yours}}, mixed, "", false);
-        const bool shape = states.size() == 1 && states[0].tiles.size() == 5;
+        const bool shape = states.size() == 2 && states[0].tiles.size() == 5 && states[1].tiles.size() == 1 &&
+                           isAdd(states[1], 0);
         expect(shape && states[0].tiles[0].name == "pak_skin" && states[0].tiles[0].file.empty() &&
                    states[0].tiles[1].name == "file-7" && states[0].tiles[1].adult,
                "the pak skins, then the ready files, then the others");
@@ -196,10 +221,10 @@ bool RunSelftest() {
         const std::vector<Row> over = Make(shipped, readyFiles(201), "", true);
         int flagged = 0;
         for (const Row& row : over) flagged += row.more ? 1 : 0;
-        expect(over.size() == 43 && flagged == 1 && over[40].more && over[40].tiles.size() == 1,
+        expect(over.size() == 43 && flagged == 1 && over[40].more && over[40].tiles.size() == 2 && isAdd(over[40], 1),
                "more files than are listed is said on the own group's last row");
         const std::vector<Row> emptyOver = Make(shipped, {}, "", true);
-        expect(!emptyOver.empty() && emptyOver[0].more, "... also when that row has no tile");
+        expect(!emptyOver.empty() && emptyOver[0].more, "... also when that row has no skin");
 
         verdict = firstFail.empty();
         if (verdict) UE_LOGI("skins_view selftest: %d/%d PASS", pass, total);
