@@ -70,9 +70,10 @@ void RefreshClass() {
     g_cls = OI::ClassByName(L"prop_paper_drawable_C");
 }
 
+// The paper listed as this very object: an entry of a dead one at its address is a miss, as for a paper not listed yet.
 Paper* ByRaw(void* prop) {
     for (Paper& p : g_papers)
-        if (p.rawProp == prop) return &p;
+        if (p.rawProp == prop && R::IsSlotStill(prop, p.slot)) return &p;
     return nullptr;
 }
 
@@ -84,11 +85,14 @@ void Remove(size_t i) {
 void AddProp(void* prop) {
     if (!prop) return;
     const R::SlotId slot = R::SlotOf(prop);
-    if (Paper* const old = ByRaw(prop)) {
+    for (size_t i = 0; i < g_papers.size(); ++i) {
+        const Paper& old = g_papers[i];
+        if (old.rawProp != prop) continue;
         // The same address and SlotId: the same object. Another SlotId, or a held object that is gone, is a successor the engine
         // put at the address of a death the drain has not reported yet: the old entry is that death's.
-        if (old->slot == slot && !(old->held && !old->prop.Get())) return;
-        Remove(static_cast<size_t>(old - g_papers.data()));
+        if (old.slot == slot && !(old.held && !old.prop.Get())) return;
+        Remove(i);
+        break;
     }
     Paper p;
     p.rawProp = prop;

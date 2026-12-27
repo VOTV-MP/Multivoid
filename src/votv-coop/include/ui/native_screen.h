@@ -138,8 +138,8 @@ void SetBorderDonor(void* donorImage);
 // carried across a rebuild CloneStyle would read a destroyed widget.
 void ForgetBorderDonor();
 
-// Whether SetBorderDonor ran for this menu instance, whatever the outcome, so a builder resolves
-// the donor once rather than walking the array on every retry tick.
+// Whether SetBorderDonor ran for this menu instance, whatever the outcome, and the donor it published, if any,
+// still lives: a builder resolves the donor once rather than walking the array on every retry tick.
 bool BorderDonorResolved();
 
 void* AddFramedBox(void* parent, const FLinearColor& fill, float borderPx);

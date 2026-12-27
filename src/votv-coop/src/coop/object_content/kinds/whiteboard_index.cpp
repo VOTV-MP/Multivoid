@@ -69,9 +69,11 @@ void RefreshClasses() {
     g_surfaceCls = OI::ClassByName(L"whiteboard_C");
 }
 
+// The board listed as this very object: an entry of a dead one at its address is a miss, as for a board not listed yet.
+// Its death report takes the older entry, which stands first.
 Board* ByRaw(void* prop) {
     for (Board& b : g_boards)
-        if (b.rawProp == prop) return &b;
+        if (b.rawProp == prop && R::IsSlotStill(prop, b.slot)) return &b;
     return nullptr;
 }
 

@@ -342,7 +342,8 @@ void ForgetBorderDonor() {
     g_borderDonorTried = false;
 }
 
-bool BorderDonorResolved() { return g_borderDonorTried; }
+// A refused or absent donor stays tried; a published one that died is resolved again.
+bool BorderDonorResolved() { return g_borderDonorTried && (!g_borderDonor.Raw() || g_borderDonor.Alive()); }
 
 bool PointerLit(bool hovered, bool selected) { return hovered && !selected; }
 
