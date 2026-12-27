@@ -425,7 +425,7 @@ a player's melee hit (`mainPlayer_C::attack`, the struck material's impact sound
 that call sends the sound when the calling function is on the lane's list: a player's own, from the machine whose
 player ran it, or the host's world, from the host (`SoundAt`). A sound crosses as an index into a table every peer
 builds the same way, never as a path: the distinct impact sounds of the game's `list_physSound` table (34 on this build),
-the knocker's knock, the church's bell, the analyzer's spark and the cleaning sounds, sorted by path (`coop/world/sound_catalog`), read through
+the knocker's knock, the church's bell, the analyzer's spark, the cleaning sounds and the devices', sorted by path (`coop/world/sound_catalog`), read through
 a verified walk of the table (`ue_wrap/world/physsound_table`). Each entry carries the callers that may play it, its attenuation and the
 volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
 range) and the sender's table digest; a receiver whose own digest differs drops the sound `[?]`. A table that cannot be
@@ -438,12 +438,13 @@ dip, the bucket's scoop, its water thrown out and its fuel poured (`wade_Cue`, `
 the last found among the loaded sounds by its name). A second pre hook sends one the item in this player's hand played,
 placed at the player with the game's `att_default`. `[V]` on the fork's build of the same change: the host's five strokes
 of a decal played on slot 1 five times; before, none. The dip is `[?]`: the fork's drill's sponge never dipped.
+A mined coal vein or crystal and a safe's dial play to the player at them in 2D too (`kDeviceSounds`): that hook sends theirs
+placed at the thing. A safe door's swing is not sent.
 
 A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
-entry must be a player's own sound, its melee hit, its scrub or its cleaning item's use (a knock, a bell or a spark is refused
-whatever the client names), the sender needs a body
-on the host within a melee swing's reach of the place named (500 cm and the authority's allowance for the puppet's
-lag), and each client holds a budget of eight asks refilled at four a second. Each refusal is counted by reason. The
+entry must be a player's own sound, its melee hit, its scrub, its hand item's use or a device's (a knock, a bell or a spark is
+refused whatever the client names), the sender needs a body on the host within a melee swing's reach of the place named (500
+cm and the authority's allowance for the puppet's lag), and each client holds a budget of eight asks refilled at four a second. Each refusal is counted by reason. The
 host then plays the sound and sends it to every client but the asker; its own sounds go to every client. A client's own
 copy of the knocker or the church plays nothing, so the host's sound is the only one it hears, and its relayed play has no
 Blueprint caller, so nothing echoes `[?]`. The sparks a lightning analyzer throws over its point before it strikes are one
@@ -452,8 +453,7 @@ at most once in ten seconds, the rest counted `[?]`. The wandering church (`chur
 moves it, unseen, to a random place on the navigation mesh and rings its bell there. Whether a client's puppet in the
 vent trips the host's knocker is not measured `[?]`. A sound is a one-shot, so a joining peer has nothing to be given: a
 sound it missed is gone, as it is for a player who was not near. The drill is `coop/dev/sound_drill` (`sound_drill`: a
-crowbar hit, the knock, a scrubbed decal's squelch, and a far, a church-bell and a past-the-table sound the host must refuse); its rig proof is owed
-`[?]`.
+crowbar hit, the knock, a scrubbed decal's squelch, a struck crystal, and a far, a church-bell and a past-the-table sound the host must refuse); the hit and the crystal have run on the rig, the rest is owed `[?]`.
 
 ### Emails and the daily task
 
