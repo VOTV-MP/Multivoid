@@ -13,6 +13,8 @@
 // apply and advanced only when a verb runs. Against the last packet, slow drift starves
 // updDirt forever; from a zero seed, updTires fires its unconditional BreakConstraint x8 on a
 // settled rig. updTires and updSpareTire both chain updDirt, so the dirt group rides along.
+// Presence is held against the actor as well: a wheel damage took off a syncer's own copy never moved the baseline,
+// and comes back with the host's first block once that client syncs the ATV no more.
 
 #pragma once
 

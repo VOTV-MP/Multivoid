@@ -242,11 +242,22 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
     // Change groups vs the EXPRESSED baseline, over the WRITTEN set only (presence
     // terms leave the groups entirely when presence is not applied, else updTires would refire
     // at 20 Hz through the whole deliberately-divergent client-eject window).
-    const bool presenceDiffers = in.mask != ex.mask || in.hasSpare != ex.hasSpare;
+    // A syncer's own copy loses a wheel to damage without the baseline: the host's block, unchanged, would never give it
+    // back. So presence that is applied is held against the copy itself too, and either difference is an edge.
+    uint8_t haveMask = ex.mask;
+    bool haveSpare = ex.hasSpare;
+    AC::Snapshot have;
+    if (applyPresence && AC::Read(actor, have)) {
+        haveMask = have.mask;
+        haveSpare = have.hasSpare;
+    }
+    const bool maskDiffers = in.mask != ex.mask || in.mask != haveMask;
+    const bool spareDiffers = in.hasSpare != ex.hasSpare || in.hasSpare != haveSpare;
+    const bool presenceDiffers = maskDiffers || spareDiffers;
     const bool typesDiffer = std::memcmp(in.types, ex.types, sizeof(in.types)) != 0;
-    const bool groupTires = applyPresence && (in.mask != ex.mask || typesDiffer);
+    const bool groupTires = applyPresence && (maskDiffers || typesDiffer);
     const bool groupDirt = DirtGroupChanged(in, ex);
-    const bool groupSpare = (applyPresence && in.hasSpare != ex.hasSpare) ||
+    const bool groupSpare = (applyPresence && spareDiffers) ||
                             in.spareFixes != ex.spareFixes ||
                             std::fabs(in.spareDirt - ex.spareDirt) > kDirtEps;
     const bool groupHealth = std::fabs(in.health - ex.health) > kHealthEps;
@@ -306,7 +317,7 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
     if (groupTires) {
         // Capture the FROM value before advancing: `ex` references e.condExpressed, so
         // logging after the advance printed "0B -> 0B" (caught in run B-solo, 19:26:59).
-        const uint8_t maskWas = ex.mask;
+        const uint8_t maskWas = haveMask;
         if (AC::CallVerb(actor, AC::Verb::UpdTires)) {
             g_updTires.fetch_add(1, std::memory_order_relaxed);
             e.condExpressed.mask = in.mask;
