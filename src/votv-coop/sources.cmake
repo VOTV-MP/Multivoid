@@ -372,6 +372,10 @@ set(VOTVCOOP_SOURCES
     src/coop/save/slot_file_read.cpp
     src/coop/save/save_indicator_suppress.cpp
     src/coop/content_budget/content_budget.cpp
+    src/coop/catalog_cache/cache.cpp
+    src/coop/catalog_cache/cache_files.cpp
+    src/coop/catalog_cache/catalog_cache.cpp
+    src/coop/catalog_cache/catalog_cache_selftest.cpp
     src/coop/content_fetch/content_fetch.cpp
     src/coop/content_fetch/fetch_selftest.cpp
     src/coop/content_fetch/fetch_selftest_book.cpp

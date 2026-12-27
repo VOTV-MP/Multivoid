@@ -2,6 +2,7 @@
 
 #include "harness/boot_selftests.h"
 
+#include "coop/catalog_cache/catalog_cache.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/content_store/content_store.h"
@@ -21,6 +22,8 @@ void Run() {
     // The store of downloaded files, on a store of its own in a scratch folder.
     coop::content_store::RunSelftest(&coop::net::Sha256);
     coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
+    int passed = 0, total = 0;
+    coop::catalog_cache::RunSelftest(passed, total);  // the model catalog's cache, on scratch folders
 }
 
 }  // namespace harness::boot_selftests

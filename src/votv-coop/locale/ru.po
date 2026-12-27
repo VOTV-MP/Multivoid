@@ -20,11 +20,11 @@ msgstr "%1$.1f из %2$.1f МБ"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 #, c-format
-msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
-msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
-msgstr[0] "%1$d файл, %2$s. Когда сервер покажет это снова, всё скачается заново."
-msgstr[1] "%1$d файла, %2$s. Когда сервер покажет это снова, всё скачается заново."
-msgstr[2] "%1$d файлов, %2$s. Когда сервер покажет это снова, всё скачается заново."
+msgid "%1$d file, %2$s. It is downloaded again when needed."
+msgid_plural "%1$d files, %2$s. They are downloaded again when needed."
+msgstr[0] "%1$d файл, %2$s. Когда понадобится, он скачается заново."
+msgstr[1] "%1$d файла, %2$s. Когда понадобятся, они скачаются заново."
+msgstr[2] "%1$d файлов, %2$s. Когда понадобятся, они скачаются заново."
 
 #: src/ui/chat/chat_editor_rows.cpp
 #, c-format
@@ -1698,8 +1698,8 @@ msgid "Delete %s?"
 msgstr "Удалить %s?"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
-msgstr "Удаляет всё, что прислали серверы. Сервер может узнать, есть ли уже на этом ПК названный им файл, даже полученный с другого сервера; после очистки узнавать будет нечего."
+msgid "Deletes what servers sent and the model catalog's files. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
+msgstr "Удаляет всё, что прислали серверы, и файлы каталога моделей. Сервер может узнать, есть ли уже на этом ПК названный им файл, даже полученный с другого сервера; после очистки узнавать будет нечего."
 
 #: src/ui/server_browser_pane.cpp
 msgid "Description"
@@ -3011,8 +3011,8 @@ msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "Картинки (плакаты, ковры, флаги, картины)"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
-msgstr "Картинки, модели и скины игроков с серверов остаются на этом ПК, чтобы не скачивать их снова. Когда лимит превышен, первыми удаляются самые старые. «Ничего»: удаляется всё, и при каждом подключении файлы скачиваются заново."
+msgid "Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again. The model catalog keeps its own files, whatever is chosen here."
+msgstr "Картинки, модели и скины игроков с серверов остаются на этом ПК, чтобы не скачивать их снова. Когда лимит превышен, первыми удаляются самые старые. «Ничего»: удаляется всё, и при каждом подключении файлы скачиваются заново. Файлы каталога моделей хранятся отдельно, что бы здесь ни было выбрано."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Pictures, printed models and player skins of a host. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."

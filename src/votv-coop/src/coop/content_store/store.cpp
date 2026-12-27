@@ -61,6 +61,7 @@ public:
     void Keep(const Id& id, std::vector<uint8_t> bytes);
     void Clear();
     void Empty(const std::filesystem::path& modData, void (*emptied)());
+    void AlsoEmpty(bool (*also)(const std::wstring&));
     Now Current() const;
     uint32_t Revision() const;
     void Stop();
@@ -89,6 +90,7 @@ private:
     uint32_t                dropped = 0;
     uint32_t                hashMisses = 0;
     uint32_t                revision = 0;
+    bool (*alsoEmpty)(const std::wstring&) = nullptr;
 
     std::wstring      root;   // the content folder, set before the thread runs
     std::atomic<bool> stop{false}, blind{false}, skipHash{false};
@@ -440,7 +442,15 @@ void Store::Shared::EmptyOther(const Job& job) {
     files::Result first;
     std::wstring firstPath;
     const files::Swept swept = files::DeleteOwn(job.folder + L"\\content", stop, standing, first, firstPath);
-    if (swept == files::Swept::All) return job.emptied();
+    if (swept == files::Swept::All) {
+        bool (*also)(const std::wstring&) = nullptr;
+        {
+            std::lock_guard<std::mutex> lk(mu);
+            also = alsoEmpty;
+        }
+        if (!also || also(job.folder)) job.emptied();
+        return;
+    }
     if (swept == files::Swept::Left && says)
         UE_LOGW("content_store: '%s' was not deleted (%s)", ue_wrap::log::Text(firstPath).c_str(),
                 files::Describe(first).c_str());
@@ -574,6 +584,11 @@ void Store::Shared::Empty(const std::filesystem::path& modData, void (*emptied)(
     wake.notify_one();
 }
 
+void Store::Shared::AlsoEmpty(bool (*also)(const std::wstring&)) {
+    std::lock_guard<std::mutex> lk(mu);
+    alsoEmpty = also;
+}
+
 Now Store::Shared::Current() const {
     std::lock_guard<std::mutex> lk(mu);
     Now now;
@@ -641,6 +656,7 @@ bool Store::TakeDone(Done& out) { return s_->TakeDone(out); }
 void Store::Keep(const Id& id, std::vector<uint8_t> bytes) { s_->Keep(id, std::move(bytes)); }
 void Store::Clear() { s_->Clear(); }
 void Store::Empty(const std::filesystem::path& modData, void (*emptied)()) { s_->Empty(modData, emptied); }
+void Store::AlsoEmpty(bool (*also)(const std::wstring& modData)) { s_->AlsoEmpty(also); }
 Now Store::Current() const { return s_->Current(); }
 uint32_t Store::Revision() const { return s_->Revision(); }
 void Store::Stop() { s_->Stop(); }

@@ -2,6 +2,7 @@
 
 #include "mod_settings_content.h"
 
+#include "coop/catalog_cache/catalog_cache.h"
 #include "coop/content_policy/offer.h"   // the words of a size
 #include "coop/content_policy/policy.h"
 #include "coop/content_policy/server_memory.h"
@@ -64,29 +65,35 @@ void AskForget() {
     ND::Open(std::move(spec));
 }
 
-void AskClear() {
+namespace {
+
+bool g_counting = false;   // game thread: the question waits for the catalog's count
+
+// The question itself: what the content store keeps and what the model catalog keeps, counted as one.
+void ShowClear(const coop::catalog_cache::Totals& catalog) {
     namespace ND = ui::native_dialog;
     namespace Store = coop::content_store;
     ND::Spec spec;
     spec.tag = "content_clear";
     spec.title = l10n::T("Downloaded files");
     const Store::Now now = Store::Current();
+    const bool storeOn = now.state == Store::State::On;
+    const size_t files = (storeOn ? now.files : 0) + catalog.files;
     if (now.state == Store::State::Scanning) {
         spec.body.push_back({l10n::T("The files are still being counted. Try again in a moment."), ND::Tone::Body, {}});
         AddOk(spec);
-    } else if (now.state != Store::State::On) {
-        spec.body.push_back({l10n::T("Files cannot be kept on this PC now. The log says why."), ND::Tone::Body, {}});
-        AddOk(spec);
-    } else if (now.files == 0) {
-        spec.body.push_back({l10n::T("Nothing is kept."), ND::Tone::Body, {}});
+    } else if (files == 0) {
+        spec.body.push_back({storeOn ? l10n::T("Nothing is kept.")
+                                     : l10n::T("Files cannot be kept on this PC now. The log says why."),
+                             ND::Tone::Body, {}});
         AddOk(spec);
     } else {
         char line[300];
-        const std::string size = coop::content_policy::offer::BytesText(now.bytes);
+        const std::string size = coop::content_policy::offer::BytesText((storeOn ? now.bytes : 0) + catalog.bytes);
         l10n::Fmt(line, sizeof(line),
-                  l10n::Tn("%1$d file, %2$s. It is downloaded again when a server shows it.",
-                           "%1$d files, %2$s. They are downloaded again when a server shows them.", now.files),
-                  static_cast<int>(now.files), size.c_str());
+                  l10n::Tn("%1$d file, %2$s. It is downloaded again when needed.",
+                           "%1$d files, %2$s. They are downloaded again when needed.", files),
+                  static_cast<int>(files), size.c_str());
         spec.body.push_back({line, ND::Tone::Body, {}});
         // Deleting cannot be undone: a stray Enter must not do it. Escape keeps them.
         spec.enterAnswers = false;
@@ -96,11 +103,25 @@ void AskClear() {
         ND::Button clear;
         clear.label = l10n::Tc("downloaded files", "Clear");
         clear.role = ND::Role::Confirm;
-        clear.onClick = [] { coop::content_store::Clear(); };
+        clear.onClick = [] {
+            coop::content_store::Clear();
+            coop::catalog_cache::Clear();
+        };
         spec.buttons.push_back(std::move(keep));
         spec.buttons.push_back(std::move(clear));
     }
     ND::Open(std::move(spec));
+}
+
+}  // namespace
+
+void AskClear() {
+    if (g_counting) return;   // a second press before the count has come asks nothing more
+    g_counting = true;
+    coop::catalog_cache::AskTotals([](coop::catalog_cache::Totals catalog) {
+        g_counting = false;
+        ShowClear(catalog);
+    });
 }
 
 }  // namespace ui::mod_settings::detail::content

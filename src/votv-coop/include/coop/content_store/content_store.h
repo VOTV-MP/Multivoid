@@ -15,6 +15,7 @@
 #include "coop/content_store/store_types.h"
 
 #include <filesystem>
+#include <string>
 #include <vector>
 
 namespace coop::content_store {
@@ -39,6 +40,10 @@ void Clear();
 // The download folder the player left: deletes the kept files under `modData` on the store's thread and calls
 // `emptied` there when none is left. Nothing when the store is off: it is asked again at the next start.
 void Empty(const std::filesystem::path& modData, void (*emptied)());
+// What else of the mod lies in such a folder: `also` empties its own of it, given the folder, and answers whether all of
+// it went. Asked on the store's thread once the kept files are gone; false keeps the record, so `emptied` is not called.
+// Before Empty.
+void AlsoEmpty(bool (*also)(const std::wstring& modData));
 
 Now Current();
 

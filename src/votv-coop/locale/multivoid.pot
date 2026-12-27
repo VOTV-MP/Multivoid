@@ -19,8 +19,8 @@ msgstr ""
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 #, c-format
-msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
-msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
+msgid "%1$d file, %2$s. It is downloaded again when needed."
+msgid_plural "%1$d files, %2$s. They are downloaded again when needed."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -1676,7 +1676,7 @@ msgid "Delete %s?"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
+msgid "Deletes what servers sent and the model catalog's files. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -2970,7 +2970,7 @@ msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
+msgid "Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again. The model catalog keeps its own files, whatever is chosen here."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

@@ -8,8 +8,8 @@ namespace ui::mod_settings::detail::content {
 // A dialog over the screen that asks before the remembered servers are forgotten; with none remembered it says so.
 void AskForget();
 
-// A dialog that says how much is kept of what servers sent and asks before it is deleted; with nothing kept, or with no
-// file able to be kept, it says so.
+// A dialog that says how much is kept of what servers sent and of the model catalog, and asks before it is deleted; with
+// nothing kept, or with no file able to be kept, it says so. It opens once the catalog's files are counted.
 void AskClear();
 
 }  // namespace ui::mod_settings::detail::content

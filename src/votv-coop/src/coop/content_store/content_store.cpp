@@ -29,6 +29,7 @@ bool TakeDone(Done& out) { return Game().TakeDone(out); }
 void Keep(const Id& id, std::vector<uint8_t> bytes) { Game().Keep(id, std::move(bytes)); }
 void Clear() { Game().Clear(); }
 void Empty(const std::filesystem::path& modData, void (*emptied)()) { Game().Empty(modData, emptied); }
+void AlsoEmpty(bool (*also)(const std::wstring& modData)) { Game().AlsoEmpty(also); }
 Now Current() { return Game().Current(); }
 uint32_t Revision() { return Game().Revision(); }
 void Stop() { Game().Stop(); }

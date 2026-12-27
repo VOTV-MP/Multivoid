@@ -17,10 +17,10 @@ msgid "%1$.1f of %2$.1f MB"
 msgstr "[[%1$.1f of %2$.1f MB]]"
 
 #, c-format
-msgid "%1$d file, %2$s. It is downloaded again when a server shows it."
-msgid_plural "%1$d files, %2$s. They are downloaded again when a server shows them."
-msgstr[0] "[[%1$d file, %2$s. It is downloaded again when a server shows it.]]"
-msgstr[1] "[[%1$d files, %2$s. They are downloaded again when a server shows them.]]"
+msgid "%1$d file, %2$s. It is downloaded again when needed."
+msgid_plural "%1$d files, %2$s. They are downloaded again when needed."
+msgstr[0] "[[%1$d file, %2$s. It is downloaded again when needed.]]"
+msgstr[1] "[[%1$d files, %2$s. They are downloaded again when needed.]]"
 
 #, c-format
 msgid "%1$d of %2$d"
@@ -1308,8 +1308,8 @@ msgstr "[[Default]]"
 msgid "Delete %s?"
 msgstr "[[Delete %s?]]"
 
-msgid "Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
-msgstr "[[Deletes what servers sent. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away.]]"
+msgid "Deletes what servers sent and the model catalog's files. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away."
+msgstr "[[Deletes what servers sent and the model catalog's files. A server can tell whether this PC already has a file it names, also one from another server; clearing takes that away.]]"
 
 msgid "Description"
 msgstr "[[Description]]"
@@ -2305,8 +2305,8 @@ msgstr "[[Pick an item from the list; a double-click spawns it.]]"
 msgid "Pictures (posters, rugs, flags, paintings)"
 msgstr "[[Pictures (posters, rugs, flags, paintings)]]"
 
-msgid "Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."
-msgstr "[[Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again.]]"
+msgid "Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again. The model catalog keeps its own files, whatever is chosen here."
+msgstr "[[Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again. The model catalog keeps its own files, whatever is chosen here.]]"
 
 msgid "Pictures, printed models and player skins of a host. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing."
 msgstr "[[Pictures, printed models and player skins of a host. Ask me when I join a server: you choose then, for the files listed. An answer the mod remembers for a server covers later files too and is used without asking. Download and show: downloads everything. Show only what I already have: shows what is already on this PC. Don't show custom content: nothing.]]"

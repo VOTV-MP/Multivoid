@@ -362,6 +362,8 @@ void TestClear(Checker& check, const std::wstring& root) {
 
 std::atomic<int> g_emptied{0};
 void Emptied() { ++g_emptied; }
+std::atomic<bool> g_alsoGone{false};   // what else the folder left behind holds: gone, or not
+bool AlsoGone(const std::wstring&) { return g_alsoGone; }
 
 // The download folder the player left: the store's own files under it go, and it says so only when none is left.
 void TestEmptyOther(Checker& check, const std::wstring& root) {
@@ -380,6 +382,12 @@ void TestEmptyOther(Checker& check, const std::wstring& root) {
     check(!Stands(KeptAt(left, a.id)) && Stands(KeptAt(left, b.id)) && g_emptied == 0,
           "while one file does not go, the folder is not said to be empty");
     check(::SetFileAttributesW(KeptAt(left, b.id).c_str(), FILE_ATTRIBUTE_NORMAL) != 0, "the file is freed");
+    s.AlsoEmpty(&AlsoGone);
+    g_alsoGone = false;
+    s.Empty(left, &Emptied);
+    s.Settle();
+    check(!Stands(KeptAt(left, b.id)) && g_emptied == 0, "while something else of the mod stays there, it is not said either");
+    g_alsoGone = true;
     s.Empty(left, &Emptied);
     s.Settle();
     check(!Stands(KeptAt(left, b.id)) && Stands(foreign) && g_emptied == 1,

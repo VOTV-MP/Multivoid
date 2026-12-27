@@ -110,11 +110,12 @@ MS_ACTION(content_forget, kContent, L10N_MARK("Remembered servers"),
           L10N_MARK("Forgets your answers, so every server asks you again."), L10N_MARK("Forget"), content::AskForget)
 MS_FAILCLOSED_KEPT(content_keep, kContent, L10N_MARK("Content cache"),
               L10N_MARK("Pictures, models and player skins from servers stay on this PC, so they are not downloaded again. "
-                        "Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again."),
+                        "Over the limit the oldest go first. Nothing: deletes them all, and every join downloads again. "
+                        "The model catalog keeps its own files, whatever is chosen here."),
               OptionsContentKeep)
 MS_ACTION(content_clear, kContent, L10N_MARK("Clear the content cache"),
-          L10N_MARK("Deletes what servers sent. A server can tell whether this PC already has a file it names, also one "
-                    "from another server; clearing takes that away."),
+          L10N_MARK("Deletes what servers sent and the model catalog's files. A server can tell whether this PC already has "
+                    "a file it names, also one from another server; clearing takes that away."),
           L10N_MARK("Clear..."), content::AskClear)
 
 MS_SECTION(kVoice, L10N_MARK_C("settings section", "Voice chat"))
