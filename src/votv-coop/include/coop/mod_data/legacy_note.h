@@ -39,7 +39,8 @@ enum class LegacyFile : uint8_t {
 void Once(LegacyFile file, const wchar_t* name);
 
 // Logs, WARN, when a `multivoid` folder stands in the game's SaveGames: it is not read, and the player
-// copies what he wants into the data folder. `savesDir` ends with a separator; empty logs nothing.
+// copies what he wants into the data folder. Silent when it is a folder he chose. `savesDir` ends with a
+// separator; empty logs nothing.
 // Called once per start. Any thread.
 void NoteSavesFolder(const std::wstring& savesDir);
 

@@ -3,9 +3,9 @@
 //   1. the marks (ue_wrap::log::Addr, Name, Text) -> addr#N(<class>), name#N (name#self for the reporter's own),
 //      text#N, N in order of first appearance; an unclosed mark -> addr#?(open) and so on, the rest of the line dropped
 //   2. GNS's own render of an IP identity, `ip:` + the address, which no site can mark
-//   3. this machine's folders, the longest form that matches: local app data -> %LOCALAPPDATA%,
-//      the profile -> %USERPROFILE%, the game's -> %GAME%, each only at a name's end; then any other
-//      `<sep>Users<sep>SEGMENT` -> user#N (Public, Default, Default User, All Users stay)
+//   3. this machine's folders, the longest form that matches: local app data -> %LOCALAPPDATA%, the profile ->
+//      %USERPROFILE%, the game's -> %GAME%, the player's chosen -> <your files>, <downloaded files>, each only at
+//      a name's end; then any other `<sep>Users<sep>SEGMENT` -> user#N (Public, Default, Default User, All Users stay)
 //   4. `gen:` + lowercase hex of 8 or more -> key#N, keyed by its first 8
 //   5. a lowercase hex run of 32 (a player id), of 8 followed by `...` (a ShortId), or of 8 that
 //      is the first 8 of an id the bundle holds -> player#N, keyed by the first 8
@@ -280,6 +280,8 @@ Redactor::Redactor(RedactContext ctx) {
         add(ctx.localAppDataForms, "%LOCALAPPDATA%");
         add(ctx.profileForms, "%USERPROFILE%");
         add(ctx.gameForms, "%GAME%");
+        add(ctx.yourForms, "<your files>");
+        add(ctx.downloadedForms, "<downloaded files>");
         startsRule_[static_cast<unsigned char>('\\')] = true;  // the \Users\ rule's first byte
         startsRule_[static_cast<unsigned char>('/')] = true;
     }

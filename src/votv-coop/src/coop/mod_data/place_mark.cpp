@@ -2,6 +2,7 @@
 
 #include "coop/mod_data/place_mark.h"
 
+#include "coop/mod_data/place_rules.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
 
@@ -31,6 +32,21 @@ bool ReadAll(HANDLE h, std::string& out) {
     }
     out.resize(got);
     return true;
+}
+
+// Whether the handle leads to another file by a link or a second name. `otherReparse`: a reparse point of
+// another kind, a cloud file's placeholder. `judged` false: it could not be asked.
+bool IsLinkReparse(HANDLE h, bool& otherReparse, bool& judged) {
+    BY_HANDLE_FILE_INFORMATION info{};
+    FILE_ATTRIBUTE_TAG_INFO tag{};
+    judged = ::GetFileInformationByHandle(h, &info) != 0;
+    if (!judged) return false;
+    // The tag is asked only of a reparse point: FAT and exFAT do not answer that question at all.
+    const bool reparse = (info.dwFileAttributes & FILE_ATTRIBUTE_REPARSE_POINT) != 0;
+    if (reparse) judged = ::GetFileInformationByHandleEx(h, FileAttributeTagInfo, &tag, sizeof(tag)) != 0;
+    if (!judged) return false;
+    otherReparse = reparse && !IsReparseTagNameSurrogate(tag.ReparseTag);
+    return (reparse && !otherReparse) || info.nNumberOfLinks > 1;
 }
 
 }  // namespace
@@ -96,8 +112,27 @@ Got Lock::Take(const std::wstring& folder, Hold how, bool create) {
     const DWORD share = how == Hold::Own ? FILE_SHARE_READ
                         : how == Hold::Beside ? FILE_SHARE_READ | FILE_SHARE_WRITE
                                               : 0;
-    const HANDLE h = ::CreateFileW(path_.c_str(), access, share, nullptr, create ? OPEN_ALWAYS : OPEN_EXISTING,
-                                   FILE_ATTRIBUTE_NORMAL, nullptr);
+    const DWORD open = create ? OPEN_ALWAYS : OPEN_EXISTING;
+    // A hold that may write looks at the mark itself first: one that is a link, symbolic or hard, leads to
+    // another file, which a write would overwrite. Beside only reads.
+    const DWORD itself = how == Hold::Beside ? 0 : FILE_FLAG_OPEN_REPARSE_POINT;
+    HANDLE h = ::CreateFileW(path_.c_str(), access, share, nullptr, open, FILE_ATTRIBUTE_NORMAL | itself, nullptr);
+    if (h != INVALID_HANDLE_VALUE && itself) {
+        bool cloud = false, judged = false;
+        const bool link = IsLinkReparse(h, cloud, judged);
+        if (!judged || link) {  // a file that cannot be judged is not written
+            if (link)
+                UE_LOGW("data_place: the mark %s is a link or has a second name, so it is not written",
+                        place_rules::ForLog(path_).c_str());
+            ::CloseHandle(h);
+            error_ = ERROR_ACCESS_DENIED;
+            return Got::Refused;
+        }
+        if (cloud) {  // a cloud file's placeholder: its content is read through the ordinary open
+            ::CloseHandle(h);
+            h = ::CreateFileW(path_.c_str(), access, share, nullptr, open, FILE_ATTRIBUTE_NORMAL, nullptr);
+        }
+    }
     if (h != INVALID_HANDLE_VALUE) {
         handle_ = h;
         error_ = 0;
@@ -114,15 +149,18 @@ Got Lock::Take(const std::wstring& folder, Hold how, bool create) {
     }
 }
 
+bool Lock::ReadBytes(std::string& out) const { return handle_ && ReadAll(handle_, out); }
+
 bool Lock::Read(Mark& out) const {
     std::string text;
-    if (!handle_ || !ReadAll(handle_, text)) return false;
+    if (!ReadBytes(text)) return false;
     out = Parse(text);
     return true;
 }
 
-bool Lock::Write(const Mark& mark) {
-    const std::string text = Text(mark);
+bool Lock::Write(const Mark& mark, bool flush) { return WriteBytes(Text(mark), flush); }
+
+bool Lock::WriteBytes(std::string_view text, bool flush) {
     error_ = ERROR_INVALID_HANDLE;
     bool ok = handle_ != nullptr;
     if (ok) {
@@ -130,10 +168,10 @@ bool Lock::Write(const Mark& mark) {
         DWORD wrote = 0;
         ok = ::SetFilePointerEx(handle_, start, nullptr, FILE_BEGIN) &&
              ::WriteFile(handle_, text.data(), static_cast<DWORD>(text.size()), &wrote, nullptr) &&
-             wrote == text.size() && ::SetEndOfFile(handle_) && ::FlushFileBuffers(handle_);
+             wrote == text.size() && ::SetEndOfFile(handle_) && (!flush || ::FlushFileBuffers(handle_));
         error_ = ok ? 0 : ::GetLastError();
     }
-    if (!ok) UE_LOGW("data_place: the mark %ls was not written (error %lu)", path_.c_str(), error_);
+    if (!ok) UE_LOGW("data_place: the mark %s was not written (error %lu)", place_rules::ForLog(path_).c_str(), error_);
     return ok;
 }
 

@@ -2,6 +2,7 @@
 
 #include "coop/save/save_guard.h"
 
+#include "coop/mod_data/place_mark.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/save_browser.h"
 
@@ -83,8 +84,20 @@ bool IsKeyFile(const fs::path& file) {
     return ::_wcsnicmp(file.filename().c_str(), kStem, sizeof(kStem) / sizeof(kStem[0]) - 1) == 0;
 }
 
-// The tree under `from`, made under `to`, without the key's files. A file that fails is
-// counted as lost and the rest goes on. A folder that is a link is copied as what it leads to.
+// The record of the chosen folders, its asides and temporaries.
+bool IsRecordFile(const fs::path& file) {
+    static constexpr wchar_t kStem[] = L"multivoid-places";
+    return ::_wcsnicmp(file.filename().c_str(), kStem, sizeof(kStem) / sizeof(kStem[0]) - 1) == 0;
+}
+
+// A folder that keeps, or kept, a player's own files: it holds the mark.
+bool HasMark(const fs::path& folder) {
+    std::error_code ec;
+    return fs::exists(folder / coop::place_mark::kFileName, ec);
+}
+
+// The tree under `from`, made under `to`, without the key's files, the record and the player's own folders.
+// A file that fails is counted as lost and the rest goes on. A folder that is a link is copied as what it leads to.
 void CopyTree(const fs::path& from, const fs::path& to, Copy& copy, std::error_code& ec) {
     fs::create_directories(to, ec);
     if (ec) return;
@@ -92,9 +105,12 @@ void CopyTree(const fs::path& from, const fs::path& to, Copy& copy, std::error_c
          !ec && it != fs::recursive_directory_iterator(); it.increment(ec)) {
         const fs::path target = to / it->path().lexically_relative(from);
         std::error_code cec;
-        if (it->is_directory(cec))
-            fs::create_directories(target, cec);
-        else if (it->is_regular_file(cec) && !IsKeyFile(it->path()))
+        if (it->is_directory(cec)) {
+            if (HasMark(it->path()))
+                it.disable_recursion_pending();
+            else
+                fs::create_directories(target, cec);
+        } else if (it->is_regular_file(cec) && !IsKeyFile(it->path()) && !IsRecordFile(it->path()))
             fs::copy_file(it->path(), target, fs::copy_options::overwrite_existing, cec);
         if (cec) copy.Lost(it->path(), cec);
     }
@@ -117,7 +133,8 @@ std::vector<std::wstring> ToPrune(std::vector<std::wstring> names) {
 
 bool CopySaves(const fs::path& saves, const fs::path& into, size_t& files, uintmax_t& bytes, bool quiet) {
     // Every top-level entry EXCEPT coop_backup itself (never recurse into our own backups) and a
-    // `multivoid` folder, which build 397 left in SaveGames and which holds the password and the bans.
+    // `multivoid` folder, which build 397 left in SaveGames and which holds the password and the bans; so
+    // does a folder the player chose for his files, and the record that names it.
     // Covers <slot>.sav, data.sav, b_*.sav, and the _bin\ asset dir. Best-effort per entry: a single
     // failed copy warns but does not abort the rest -- a partial backup still beats none.
     Copy copy{quiet};
@@ -129,8 +146,8 @@ bool CopySaves(const fs::path& saves, const fs::path& into, size_t& files, uintm
         std::error_code cec;
         if (::_wcsicmp(p.filename().c_str(), L"multivoid") == 0) continue;
         if (it->is_directory(cec)) {
-            CopyTree(p, into / p.filename(), copy, cec);
-        } else if (it->is_regular_file(cec) && !IsKeyFile(p)) {
+            if (!HasMark(p)) CopyTree(p, into / p.filename(), copy, cec);
+        } else if (it->is_regular_file(cec) && !IsKeyFile(p) && !IsRecordFile(p)) {
             const uintmax_t sz = fs::file_size(p, cec);
             fs::copy_file(p, into / p.filename(), fs::copy_options::overwrite_existing, cec);
             if (!cec) { ++files; bytes += sz; }

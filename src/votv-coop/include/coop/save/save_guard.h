@@ -30,11 +30,11 @@ namespace coop::save_guard {
 void BackupSaveOnSessionStart();
 
 // The copy itself, from `saves` into the existing folder `into`: every top-level entry but the
-// backups and a folder named `multivoid` (build 397 left the password and the bans in one). No file
-// whose name begins `multivoid_identity` is copied, at any depth and from any folder, so no form of a
-// player key gets into a backup. Best effort per file; `files` and `bytes` count the top-level files
-// copied. False when a file but the key's is missing from the copy; each one is said in the log,
-// unless `quiet`.
+// backups and a folder named `multivoid` (build 397 left the password and the bans in one). At any
+// depth, no file whose name begins `multivoid_identity` or `multivoid-places` is copied, nor a folder
+// that holds the mark of a player's folder, so no player key, chosen folder or record of one gets into a
+// backup. Best effort per file; `files` and `bytes` count the top-level files copied. False when a file
+// that belongs in the copy is missing from it; each one is said in the log, unless `quiet`.
 bool CopySaves(const std::filesystem::path& saves, const std::filesystem::path& into, size_t& files,
                uintmax_t& bytes, bool quiet = false);
 

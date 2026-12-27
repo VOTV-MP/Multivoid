@@ -20,6 +20,7 @@ namespace coop::bug_report {
 struct RedactContext {
     std::vector<std::string> localAppDataForms, profileForms;
     std::vector<std::string> gameForms;  // the game's own folder, which may sit in one named after a person
+    std::vector<std::string> yourForms, downloadedForms;  // the folders the player chose for his files
     std::string selfPlayerId;  // 32 lowercase hex, or empty
     std::string selfKey;       // "gen:" + 64 lowercase hex, or empty
     // The reporter's own name in every form this process used (requested, assigned, host-renamed),
@@ -67,7 +68,7 @@ private:
     // segment; false when it is no such path or the segment is one every machine has.
     bool ApplyUsersPath(std::string_view line, size_t& at, std::string& out);
 
-    std::vector<Folder> folders_;               // local app data first, then the profile, then the game; each list longest first
+    std::vector<Folder> folders_;               // local app data, the profile, the game, the chosen folders; each list longest first
     std::array<bool, 256> startsRule_{};        // a byte some rule can begin with
     std::string selfPlayer8_, selfKey8_;        // the first 8 of the reporter's own id and key
     std::unordered_set<std::string> selfNames_; // the reporter's own names, as a mark holds them

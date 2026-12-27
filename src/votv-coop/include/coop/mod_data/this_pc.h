@@ -28,4 +28,9 @@ std::string LowerMachineId(const std::string& machineGuid);
 // empty (unreadable) or the hash fails. Pure.
 std::string Binding(std::string_view tag, const std::string& machineGuid);
 
+// The file name of an account's own identity key, `multivoid_identity_<hash>.key`: a hash of the account's SID
+// bytes and nothing else, so two accounts on one install stay two players. "" when the SID is empty or the
+// hash fails.
+std::wstring AccountKeyFileName(const uint8_t* sid, size_t n);
+
 }  // namespace coop::this_pc

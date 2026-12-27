@@ -36,6 +36,9 @@ bool TakeDone(Done& out);
 void Keep(const Id& id, std::vector<uint8_t> bytes);
 // Deletes every kept file; waiting writes are dropped.
 void Clear();
+// The download folder the player left: deletes the kept files under `modData` on the store's thread and calls
+// `emptied` there when none is left. Nothing when the store is off: it is asked again at the next start.
+void Empty(const std::filesystem::path& modData, void (*emptied)());
 
 Now Current();
 

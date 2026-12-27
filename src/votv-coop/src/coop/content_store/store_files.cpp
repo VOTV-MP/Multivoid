@@ -203,6 +203,41 @@ Result FreeBytes(const std::wstring& folder, uint64_t& out) {
     return {};
 }
 
+Swept DeleteOwn(const std::wstring& root, const std::atomic<bool>& stop, std::vector<Id>& standing, Result& first,
+                std::wstring& firstPath) {
+    standing.clear();
+    first = {};
+    if (IsLink(root)) return Swept::Link;
+    std::vector<Listed> folders, entries;
+    List(root, folders);
+    for (const Listed& folder : folders) {
+        if (!IsFolderName(folder.name)) continue;
+        if (folder.link) return Swept::Link;
+        if (!folder.folder) continue;
+        const std::wstring path = root + L"\\" + folder.name;
+        List(path, entries);
+        for (const Listed& entry : entries) {
+            if (!entry.plain) continue;
+            Id id{};
+            unsigned long pid = 0;
+            const bool kept = ParseName(entry.name, id);
+            if (!kept && !ParseTempName(entry.name, pid)) continue;
+            if (stop.load()) return Swept::Stopped;
+            // Asked again before each delete: a link put there meanwhile would carry it out of the folder.
+            if (IsLink(root) || IsLink(path)) return Swept::Link;
+            const std::wstring file = path + L"\\" + entry.name;
+            const Result r = Delete(file);
+            if (r.ok()) continue;
+            if (first.ok()) {
+                first = r;
+                firstPath = file;
+            }
+            if (kept) standing.push_back(id);
+        }
+    }
+    return first.ok() ? Swept::All : Swept::Left;
+}
+
 uint64_t NowDate() {
     FILETIME time{};
     ::GetSystemTimePreciseAsFileTime(&time);

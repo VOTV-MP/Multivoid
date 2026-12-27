@@ -60,8 +60,10 @@ public:
     unsigned long Error() const { return error_; }  // of the last Take or Write that failed
 
     bool Read(Mark& out) const;  // through the handle; false when nothing is held or the read fails
+    bool ReadBytes(std::string& out) const;
     // Through the handle: from the start, cut to the new length, flushed. False (logged) when it fails.
-    bool Write(const Mark& mark);
+    bool Write(const Mark& mark, bool flush = true);
+    bool WriteBytes(std::string_view bytes, bool flush = true);
 
 private:
     void*         handle_ = nullptr;

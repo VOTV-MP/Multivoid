@@ -95,8 +95,11 @@ Result Write(const std::filesystem::path& target, std::string_view bytes, Mode m
     if (target.empty()) return Fail(Step::Open, ERROR_PATH_NOT_FOUND);
     RemoveLeftovers(target.parent_path(), target.filename().native());
     const std::filesystem::path temp = TempPathFor(target);
+    // With a list to give, the temporary must be new: a file already there keeps its own list, and whoever
+    // made it would read what is written.
+    if (security) ::DeleteFileW(temp.c_str());
     HANDLE h = ::CreateFileW(temp.c_str(), GENERIC_WRITE, 0,
-                             const_cast<LPSECURITY_ATTRIBUTES>(security), CREATE_ALWAYS,
+                             const_cast<LPSECURITY_ATTRIBUTES>(security), security ? CREATE_NEW : CREATE_ALWAYS,
                              FILE_ATTRIBUTE_NORMAL, nullptr);
     if (h == INVALID_HANDLE_VALUE) return Fail(Step::Open, ::GetLastError());
 

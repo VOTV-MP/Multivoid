@@ -86,4 +86,12 @@ std::string Binding(std::string_view tag, const std::string& machineGuid) {
     return hashed ? ToHex(digest, sizeof(digest)) : std::string("none");
 }
 
+std::wstring AccountKeyFileName(const uint8_t* sid, size_t n) {
+    uint8_t digest[32];
+    if (sid == nullptr || n == 0 || !Sha256(sid, n, digest)) return {};
+    std::wstring name = L"multivoid_identity_";
+    for (const char c : ToHex(digest, 8)) name.push_back(static_cast<wchar_t>(c));
+    return name + L".key";
+}
+
 }  // namespace coop::this_pc

@@ -24,6 +24,7 @@ namespace {
 
 using Json = nlohmann::ordered_json;
 constexpr int kVersion = 1;
+constexpr int kDeepest = 16;  // a record nests four deep; copying or writing a deeper value recurses
 
 std::wstring Env(const wchar_t* name) {
     std::wstring out(32768, L'\0');
@@ -87,6 +88,13 @@ Row RowOf(const Json& object, std::string& bad) {
         if (it->is_object() && it->contains("to") && Folder((*it)["to"], to)) row.downloadedChange = std::move(to);
         else bad = "downloadedChange";
     }
+    if (const auto it = object.find("undone"); it != object.end()) {
+        Undone u;
+        if (it->is_object() && it->contains("folder") && it->contains("to") && Folder((*it)["folder"], u.folder) &&
+            Folder((*it)["to"], u.to))
+            row.undone = std::move(u);
+        else bad = "undone";
+    }
     return row;
 }
 
@@ -109,6 +117,9 @@ Json JsonOf(const std::wstring& mod, const Row& row) {
         o["personalChange"] = std::move(change);
     }
     if (row.downloadedChange) o["downloadedChange"] = Json{{"to", coop::text::ToUtf8Exact(*row.downloadedChange)}};
+    if (row.undone)
+        o["undone"] = Json{{"folder", coop::text::ToUtf8Exact(row.undone->folder)},
+                           {"to", coop::text::ToUtf8Exact(row.undone->to)}};
     return o;
 }
 
@@ -127,7 +138,7 @@ Document Load(const Place& at) {
     const auto bad = [&d](std::string why) {
         d.status = Status::BadRecord;
         d.why = std::move(why);
-        return d;
+        return std::move(d);
     };
     const HANDLE h = ::CreateFileW(at.file.c_str(), GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE | FILE_SHARE_DELETE,
                                    nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
@@ -149,7 +160,15 @@ Document Load(const Place& at) {
     if (!read) return bad("it does not read");
     if (got > kMaxBytes) return bad("over 64 KB");
     text.resize(got);
-    d.json = Json::parse(text, nullptr, /*allow_exceptions=*/false);
+    bool tooDeep = false;
+    d.json = Json::parse(
+        text,
+        [&tooDeep](int depth, Json::parse_event_t, Json&) {
+            tooDeep = tooDeep || depth > kDeepest;
+            return depth <= kDeepest;
+        },
+        /*allow_exceptions=*/false);
+    if (tooDeep) return bad("nested too deep");
     if (d.json.is_discarded() || !d.json.is_object()) return bad("no JSON object");
     const auto version = d.json.find("version");
     if (version == d.json.end() || !version->is_number_integer() || *version != kVersion) return bad("another version");
@@ -157,7 +176,9 @@ Document Load(const Place& at) {
     if (rows == d.json.end() || !rows->is_array()) return bad("no list of installs");
     const std::string pc = TextOf(d.json, "pc");
     if (pc.empty()) return bad("no PC");
-    if (pc != at.pc && pc != "none" && at.pc != "none") {
+    // A file that names no machine counts only on a PC with no id of its own: brought from elsewhere, it
+    // would order this install's files about.
+    if (pc != at.pc && at.pc != "none") {
         d.status = Status::OtherPc;
         return d;
     }
@@ -194,13 +215,15 @@ bool Aside(const std::wstring& file) {
     for (unsigned n = 1; n < 100; ++n) {
         const std::wstring to = n == 1 ? base + L".json" : base + L"-" + std::to_wstring(n) + L".json";
         if (::MoveFileExW(file.c_str(), to.c_str(), 0)) {
-            UE_LOGW("data_place: the record %ls was not read -- kept as %ls", file.c_str(), to.c_str());
+            UE_LOGW("data_place: the record %s was not read -- kept as %s", place_rules::ForLog(file).c_str(),
+                    place_rules::ForLog(to).c_str());
             return true;
         }
         error = ::GetLastError();
         if (error != ERROR_ALREADY_EXISTS && error != ERROR_FILE_EXISTS) break;
     }
-    UE_LOGW("data_place: the record %ls could not be renamed aside (error %lu)", file.c_str(), error);
+    UE_LOGW("data_place: the record %s could not be renamed aside (error %lu)", place_rules::ForLog(file).c_str(),
+            error);
     return false;
 }
 
@@ -208,13 +231,15 @@ bool Aside(const std::wstring& file) {
 
 bool Row::Empty() const {
     return personal.empty() && downloaded.empty() && leaving.empty() && leavingDownloaded.empty() && !personalChange &&
-           !downloadedChange;
+           !downloadedChange && !undone;
 }
 
 std::wstring FileFor(const std::wstring& rigMark, const std::wstring& named, const std::wstring& localAppData) {
     if (!rigMark.empty() && !named.empty()) return named;
     return localAppData.empty() ? std::wstring() : localAppData + L"\\VotV\\Saved\\SaveGames\\multivoid-places.json";
 }
+
+bool RigStarted() { return !Env(L"VOTVCOOP_CAN_EPOCH").empty(); }
 
 std::wstring FilePath() {
     PWSTR known = nullptr;
@@ -257,7 +282,7 @@ Reading Read(const Place& at) {
     return r;
 }
 
-Written Write(const Place& at, const Row* row, bool byOrder) {
+Written Write(const Place& at, const Row* row, bool byOrder, bool flush) {
     if (at.file.empty() || at.mod.empty()) return Written::Failed;
     Document d = Load(at);
     if (d.status == Status::BadRecord || d.status == Status::OtherPc) {
@@ -280,7 +305,8 @@ Written Write(const Place& at, const Row* row, bool byOrder) {
         if (::DeleteFileW(at.file.c_str())) return Written::Done;
         const DWORD e = ::GetLastError();
         if (e == ERROR_FILE_NOT_FOUND || e == ERROR_PATH_NOT_FOUND) return Written::Done;
-        UE_LOGW("data_place: the empty record %ls could not be removed (error %lu)", at.file.c_str(), e);
+        UE_LOGW("data_place: the empty record %s could not be removed (error %lu)",
+                place_rules::ForLog(at.file).c_str(), e);
         return Written::Failed;
     }
     if (rows.size() > kMaxRows) return Written::Full;
@@ -289,13 +315,15 @@ Written Write(const Place& at, const Row* row, bool byOrder) {
     if (text.size() > kMaxBytes) return Written::Full;
     const std::wstring folder = FolderOf(at.file);
     if (!folder.empty() && !MakeFolders(folder)) {
-        UE_LOGW("data_place: the folder %ls could not be made (error %lu)", folder.c_str(), ::GetLastError());
+        const DWORD e = ::GetLastError();
+        UE_LOGW("data_place: the folder %s could not be made (error %lu)", place_rules::ForLog(folder).c_str(), e);
         return Written::Failed;
     }
-    const atomic_file::Result r =
-        atomic_file::Write(at.file, text, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
+    const atomic_file::Result r = atomic_file::Write(
+        at.file, text, atomic_file::Mode::Replace, flush ? atomic_file::Sync::ToDisk : atomic_file::Sync::Cached);
     if (r.ok()) return Written::Done;
-    UE_LOGW("data_place: the record %ls was not written: %s", at.file.c_str(), atomic_file::Describe(r).c_str());
+    UE_LOGW("data_place: the record %s was not written: %s", place_rules::ForLog(at.file).c_str(),
+            atomic_file::Describe(r).c_str());
     return Written::Failed;
 }
 

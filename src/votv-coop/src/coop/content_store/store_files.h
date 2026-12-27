@@ -6,6 +6,7 @@
 
 #include "coop/content_store/store_types.h"  // Id
 
+#include <atomic>
 #include <filesystem>
 #include <string>
 #include <string_view>
@@ -80,6 +81,20 @@ Result Delete(const std::wstring& path);
 // One level; a folder that stands is done.
 Result MakeFolder(const std::wstring& path);
 Result FreeBytes(const std::wstring& folder, uint64_t& out);
+
+// ---- every file of a store ----
+
+enum class Swept : uint8_t {
+    All,       // none is left
+    Left,      // one did not go: `standing` has the kept ones, `first` and `firstPath` the first failure
+    Link,      // the folder, or one inside it, is a link: nothing more is deleted
+    Stopped,   // `stop` was set
+};
+
+// Deletes every kept file and every temporary of one under the content folder `root`, in its two-hex folders and
+// nowhere else. A folder that is not there holds none.
+Swept DeleteOwn(const std::wstring& root, const std::atomic<bool>& stop, std::vector<Id>& standing, Result& first,
+                std::wstring& firstPath);
 
 uint64_t NowDate();   // FILETIME ticks
 inline constexpr uint64_t kDay = 864000000000ull;

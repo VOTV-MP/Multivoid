@@ -339,6 +339,8 @@ void Init() {
     g_allowAll = coop::config::ResolveFlag(coop::config_registry::rows::content_allow_all);
     coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
     Store::Start(coop::data_place::DownloadedDir(), KeepBound(), &coop::net::Sha256);
+    if (const std::wstring left = coop::data_place::LeavingDownloaded(); !left.empty())
+        Store::Empty(left, &coop::data_place::LeftDownloaded);
     CP::offer::RegisterBook(
         CP::offer::Book{&BookRevision, &Store::Ready, &NamedOf, &ListNow, &MarkNow, &PendingOf, &UntoldOf, &TellOf, &Answered});
 }

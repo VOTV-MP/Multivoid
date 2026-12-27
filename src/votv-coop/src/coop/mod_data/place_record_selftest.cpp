@@ -56,6 +56,7 @@ void RoundTrip(Checks& check, const rec::Place& at) {
     row.leaving = L"mod";
     row.personalChange = rec::Change{L"F:\\next", rec::How::Use, true};
     row.downloadedChange = L"mod";
+    row.undone = rec::Undone{L"D:\\left", L"mod"};
     const bool wrote = rec::Write(at, &row, false) == rec::Written::Done;
     const rec::Reading back = rec::Read(at);
     check(wrote && back.status == rec::Status::Ok && back.row && back.row->personal == row.personal &&
@@ -63,6 +64,8 @@ void RoundTrip(Checks& check, const rec::Place& at) {
               back.row->personalChange->to == L"F:\\next" && back.row->personalChange->how == rec::How::Use &&
               back.row->personalChange->key && back.row->downloadedChange == std::optional<std::wstring>(L"mod"),
           "a row does not read back as it was written");
+    check(back.row && back.row->undone && back.row->undone->folder == L"D:\\left" && back.row->undone->to == L"mod",
+          "a void mark does not read back as it was written");
     rec::Row empty;
     std::error_code ec;
     check(rec::Write(at, &empty, false) == rec::Written::Done && !fs::exists(at.file, ec),
@@ -97,6 +100,13 @@ void BadRows(Checks& check, const rec::Place& at, const std::string& mod) {
     Put(at.file, Doc(Json::array({Json{{"mod", mod}, {"personal", "relative"}}})));
     check(how.status == rec::Status::BadRow && !how.row->personalChange && rec::Read(at).status == rec::Status::BadRow,
           "an unknown way of a change, or a relative path, is not a bad row");
+    bool refused = true;
+    for (const Json& value : {Json{{"folder", "\\\\server\\x"}, {"to", "mod"}}, Json{{"folder", "mod"}, {"to", "relative"}}}) {
+        Put(at.file, Doc(Json::array({Json{{"mod", mod}, {"undone", value}}})));
+        const rec::Reading read = rec::Read(at);
+        refused = refused && read.status == rec::Status::BadRow && read.row && !read.row->undone;
+    }
+    check(refused, "a bad path in a void mark is not a bad row");
     Put(at.file, Doc(Json::array({Json{{"mod", mod}, {"personal", "Q:\\unplugged"}, {"leaving", "mod"}}})));
     check(rec::Read(at).status == rec::Status::Ok, "a folder that is not there is judged by the record");
 }
@@ -116,8 +126,9 @@ void Trouble(Checks& check, const rec::Place& at, const std::string& mod) {
     noId.pc = "none";
     Put(at.file, Doc(mine, "pc-b"));
     const bool mineNone = rec::Read(noId).row.has_value();
-    check(mineNone && status(Doc(mine, "none")) == rec::Status::Ok && rec::Read(at).row.has_value(),
-          "with no machine id on either side the rows do not count");
+    check(mineNone, "on a PC with no machine id the rows do not count");
+    check(status(Doc(mine, "none")) == rec::Status::OtherPc && !rec::Read(at).row,
+          "a record that names no machine counts on a PC that has an id");
     Json others = Installs(2, "c:\\same");
     others[1]["mod"] = others[0]["mod"];
     others.push_back(mine[0]);
@@ -125,6 +136,33 @@ void Trouble(Checks& check, const rec::Place& at, const std::string& mod) {
           "two rows of this install are not a bad record, or two of another are one");
     check(status(Doc(Installs(33, "c:\\m"))) == rec::Status::BadRecord && status(Doc(Installs(32, "c:\\m"))) == rec::Status::Ok,
           "33 rows are not a bad record, or 32 are one");
+}
+
+// A record a hostile hand nested deep is bad before anything copies or writes its values.
+void Deep(Checks& check, const rec::Place& at, const std::string& mod) {
+    const auto status = [&](const std::string& text) {
+        Put(at.file, text);
+        return rec::Read(at).status;
+    };
+    check(status(std::string(30000, '[') + std::string(30000, ']')) == rec::Status::BadRecord,
+          "a 60 KB nest is not a bad record");
+    Json rows = Json::array({Json{{"mod", mod}, {"personal", "D:\\p"}}});
+    Json inner = Json::array();
+    for (int i = 0; i < 20; ++i) inner = Json::array({inner});
+    rows[0]["later"] = inner;
+    check(status(Doc(rows)) == rec::Status::BadRecord, "a record with a deep member it does not know is read");
+    rows[0]["later"] = Json::array({Json::array({Json::array()})});
+    check(status(Doc(rows)) == rec::Status::Ok, "a member it does not know, nested a little, makes a record bad");
+}
+
+// Another install's folders are only texts to a read: one that names a server or a device opens nothing. A
+// device's path stands for them, so that a failing run asks no network.
+void Strangers(Checks& check, const rec::Place& at) {
+    Put(at.file, Doc(Json::array({Json{{"mod", "\\\\?\\multivoid-selftest\\a"}, {"downloaded", "//./multivoid-selftest/b"}}})));
+    const uint64_t before = coop::place_rules::LongNameAsks();
+    const rec::Reading read = rec::Read(at);
+    check(read.status == rec::Status::Ok && coop::place_rules::LongNameAsks() == before,
+          "a read asks the disk for another install's folders");
 }
 
 void Bounds(Checks& check, const rec::Place& at) {
@@ -185,6 +223,8 @@ void RunRecordCases(Checks& check, const fs::path& scratch) {
     BadRows(check, at, mod);
     Trouble(check, at, mod);
     Bounds(check, at);
+    Deep(check, at, mod);
+    Strangers(check, at);
     Named(check);
 }
 

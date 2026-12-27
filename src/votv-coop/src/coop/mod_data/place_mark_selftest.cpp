@@ -83,11 +83,28 @@ void Locks(Checks& check, const fs::path& scratch) {
           "a mark that cannot be written or opened does not go on without a change's claim");
 }
 
+// A mark that is a second name of another file leads there: a write would overwrite that file.
+void Linked(Checks& check, const fs::path& scratch) {
+    const fs::path folder = scratch / L"linked", victim = scratch / L"victim";
+    std::error_code ec;
+    fs::create_directories(folder, ec);
+    coop::atomic_file::scratch::Put(victim, "another file of this account");
+    const std::wstring mark = pm::PathIn(folder.native());
+    const bool made = ::CreateHardLinkW(mark.c_str(), victim.c_str(), nullptr) != 0;
+    pm::Lock own, alone;
+    const bool refused = own.Take(folder.native(), pm::Hold::Own, true) == pm::Got::Refused &&
+                         alone.Take(folder.native(), pm::Hold::Alone, true) == pm::Got::Refused;
+    own.Write(pm::Mark{pm::Says::Here, {}}, false);
+    check(!made || (refused && Bytes(victim) == "another file of this account"),
+          "a mark that is a hard link is held, and written through");
+}
+
 }  // namespace
 
 void RunMarkCases(Checks& check, const fs::path& scratch) {
     Words(check);
     Locks(check, scratch);
+    Linked(check, scratch);
 }
 
 }  // namespace coop::data_place::selftest

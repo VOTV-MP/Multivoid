@@ -16,13 +16,13 @@
 
 #include "coop/content_policy/content_kind.h"
 
+#include "coop/content_policy/server_answer.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <string>
 
 namespace coop::content_policy::server_memory {
-
-enum class Answer : uint8_t { Unasked, Yes, No };
 
 inline constexpr size_t kMaxLines = 256;       // the oldest date is dropped past it
 inline constexpr size_t kMaxLineBytes = 512;

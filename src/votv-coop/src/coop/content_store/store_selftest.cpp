@@ -1,6 +1,7 @@
 // coop/content_store/store_selftest.cpp -- the boot selftest of the store, on stores of its own in a scratch folder of this
-// process: the bound, what deletes a file and what does not, a link, Clear, leftovers, the line of waiting writes, a long
-// path, and one Done for every ticket. What this PC does not let be set up is skipped with a line, never a FAIL.
+// process: the bound, what deletes a file and what does not, a link, Clear, leftovers, a folder left behind, the
+// line of waiting writes, a long path, and one Done for every ticket. What this PC does not let be set up is
+// skipped with a line, never a FAIL.
 
 #include "store.h"
 
@@ -14,6 +15,7 @@
 #include <windows.h>
 #include <winioctl.h>
 
+#include <atomic>
 #include <cstddef>
 #include <cstring>
 #include <cwchar>
@@ -358,6 +360,33 @@ void TestClear(Checker& check, const std::wstring& root) {
     check(Stands(foreign) && Stands(shortTemp) && Stands(above), "Clear leaves foreign files, and what is in no two-hex folder");
 }
 
+std::atomic<int> g_emptied{0};
+void Emptied() { ++g_emptied; }
+
+// The download folder the player left: the store's own files under it go, and it says so only when none is left.
+void TestEmptyOther(Checker& check, const std::wstring& root) {
+    const std::wstring dir = root + L"\\now", left = root + L"\\left";
+    const File a = Make(24), b = Make(25);
+    check(Place(dir, a.id, a.bytes) && Place(left, a.id, a.bytes) && Place(left, b.id, b.bytes) &&
+              ::SetFileAttributesW(KeptAt(left, b.id).c_str(), FILE_ATTRIBUTE_READONLY),
+          "the two stores are written");
+    const std::wstring foreign = left + L"\\content\\" + files::FolderOf(a.id) + L"\\note.txt";
+    check(Put(foreign, a.bytes), "a file that is not the store's is written");
+    g_emptied = 0;
+    Store s(false);
+    s.Start(dir, kWide, g_hash);
+    s.Empty(left, &Emptied);
+    s.Settle();
+    check(!Stands(KeptAt(left, a.id)) && Stands(KeptAt(left, b.id)) && g_emptied == 0,
+          "while one file does not go, the folder is not said to be empty");
+    check(::SetFileAttributesW(KeptAt(left, b.id).c_str(), FILE_ATTRIBUTE_NORMAL) != 0, "the file is freed");
+    s.Empty(left, &Emptied);
+    s.Settle();
+    check(!Stands(KeptAt(left, b.id)) && Stands(foreign) && g_emptied == 1,
+          "the folder left behind loses the store's files alone, and says so once");
+    check(Stands(KeptAt(dir, a.id)) && s.Has(a.id, 10), "the store's own folder keeps its files");
+}
+
 void TestLinks(Checker& check, const std::wstring& root) {
     const File a = Make(30), b = Make(31);
     const std::wstring target = root + L"\\linked";
@@ -516,6 +545,7 @@ bool Body() {
             TestUndeletable(check, root);
             TestWhatDeletes(check, root);
             TestClear(check, root);
+            TestEmptyOther(check, root);
             TestLinks(check, root);
             TestLongPath(check, root);
             TestQueueAndTickets(check, root);

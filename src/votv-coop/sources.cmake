@@ -403,6 +403,7 @@ set(VOTVCOOP_SOURCES
     src/coop/content_policy/offer_prompt.cpp
     src/coop/content_policy/policy.cpp
     src/coop/content_policy/server_memory.cpp
+    src/coop/content_policy/server_memory_selftest.cpp
     src/coop/content_policy/transfer_hud.cpp
     src/coop/session/session_join.cpp
     src/coop/session/code_join_end.cpp

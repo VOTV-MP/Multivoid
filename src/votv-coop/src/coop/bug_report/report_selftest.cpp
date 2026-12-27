@@ -92,6 +92,13 @@ void FolderCases(Checker& check, bool breakIt) {
     forms.profileForms = {"C:\\\\Users\\\\Pat Example", "C:\\Users\\PATEXA~1"};
     Case(check, "doubled backslashes", "\"C:\\\\Users\\\\Pat Example\\\\x\"", "\"%USERPROFILE%\\\\x\"", forms);
     Case(check, "8.3 short form", "C:\\Users\\PATEXA~1\\Temp", "%USERPROFILE%\\Temp", forms);
+
+    RedactContext chosen = fx;
+    chosen.yourForms = {"C:\\Users\\Pat Example\\Documents\\Mine"};
+    chosen.downloadedForms = {"D:\\Pat Cache"};
+    Case(check, "a folder the player chose, inside the profile", "C:\\Users\\Pat Example\\Documents\\Mine\\x",
+         "<your files>\\x", chosen);
+    Case(check, "the download folder the player chose", "'D:/Pat Cache/content'", "'<downloaded files>/content'", chosen);
 }
 
 void AddressCases(Checker& check) {
@@ -289,9 +296,9 @@ void FormCases(Checker& check) {
     check(ReportText(g, "no world") == "What happened:\na\n\nWhat you expected:\nb\n\nContact: c\nPosition: no world\n",
           "the report's text");
 
-    check(IsReadableLogFormat("log format 2") && IsReadableLogFormat("log format 2\r"),
+    check(IsReadableLogFormat("log format 3") && IsReadableLogFormat("log format 3\r"),
           "this build's log format");
-    check(!IsReadableLogFormat("log format 1") && !IsReadableLogFormat("log format 3") &&
+    check(!IsReadableLogFormat("log format 2") && !IsReadableLogFormat("log format 4") &&
               !IsReadableLogFormat("[12:00:00] [INFO ] x"),
           "another log format, an older one left out");
 }

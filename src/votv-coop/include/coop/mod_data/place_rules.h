@@ -21,6 +21,8 @@ enum class Refusal : uint8_t {
     InsideManager,  // a mod manager's profile, or the mod's package folder
     TooLong,        // over kLongestPath characters
     NotWritable,    // a test file could not be written
+    SavesFolder,    // the game's saves folder itself; a folder inside it is allowed
+    InsideFiles,    // inside the trees of the folder that holds the player's files now, or around it
 };
 
 // The longest folder that may be chosen: under it the longest personal path stays below 260.
@@ -31,6 +33,7 @@ struct Surroundings {
     std::wstring game;     // the game's folder
     std::wstring profile;  // a mod manager's profile, "" when the game runs under none
     std::wstring package;  // the mod's package folder, "" when unknown
+    std::wstring saves;    // the game's saves folder, "" when unknown
     size_t       longest = kLongestPath;
 };
 Surroundings Here();
@@ -48,12 +51,16 @@ Verdict Check(const std::wstring& path, const Surroundings& at);
 Refusal CheckForm(const std::wstring& path);
 
 // The one form of a path for compares: full, long names (as far as the path exists), lower case, no
-// trailing slash. "" for a path with no full form.
+// trailing slash. "" for a path with no full form. Only a path on a drive letter is asked of the disk, so a
+// text from a file that names a server opens nothing.
 std::wstring Canonical(const std::wstring& path);
+uint64_t LongNameAsks();  // how often Canonical asked the disk; the selftest's
+
+// A path as a log line writes it: bare when it lies in the game's, a mod manager's or the mod's own folder;
+// any other is marked as text the player wrote, so a report replaces it. "(none)" for "".
+std::string ForLog(const std::wstring& path);
 
 // Whether `path` is `folder` or lies in it, both as Canonical gives them. False when either is "".
 bool Within(const std::wstring& path, const std::wstring& folder);
-
-const char* Name(Refusal r);
 
 }  // namespace coop::place_rules

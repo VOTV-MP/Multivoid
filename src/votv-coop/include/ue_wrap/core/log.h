@@ -107,7 +107,7 @@ inline constexpr char kAddrOpen[] = "\xE2\x9F\xA8" "addr:";  // U+27E8 + "addr:"
 inline constexpr char kNameOpen[] = "\xE2\x9F\xA8" "name:";  // U+27E8 + "name:"
 inline constexpr char kTextOpen[] = "\xE2\x9F\xA8" "text:";  // U+27E8 + "text:"
 inline constexpr char kAddrClose[] = "\xE2\x9F\xA9";          // U+27E9, the close of all three
-inline constexpr char kLogFormatLine[] = "log format 2";
+inline constexpr char kLogFormatLine[] = "log format 3";
 // MTA and Source print a peer's address raw in the server's own log (CGame.cpp:1411,
 // EventLog.cpp:73), and MTA's client log, uploaded with a crash (CCrashDumpWriter.cpp:2450), holds
 // the server it dialled (CConnectManager.cpp:157). Ours holds every peer's address and name and

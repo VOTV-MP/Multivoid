@@ -111,7 +111,11 @@ bool RunSelftest() {
                                 L"_bin/deep/Multivoid_Identity_0123.key.1.tmp", L"a.sav", L"_bin/b.sav",
                                 L"coop_backup/old/c.sav", L"multivoid/multivoid.ini",
                                 L"multivoid/content_servers.txt", L"multivoid/multivoid-players.txt",
-                                L"multivoid/multivoid_servers/s/bans.json"})
+                                L"multivoid/multivoid_servers/s/bans.json",
+                                L"multivoid-places.json", L"multivoid-places.json.1.tmp",
+                                L"multivoid-places.unread-1.json", L"_bin/multivoid-places.json",
+                                L"mine/multivoid-place.txt", L"mine/multivoid.ini",
+                                L"_bin/deep/mine/multivoid-place.txt", L"_bin/deep/mine/coop_players/s/g.json"})
         planted = Put(saves / file) && planted;
     fs::create_directories(into, ec);
 
@@ -128,7 +132,8 @@ bool RunSelftest() {
     const std::vector<std::wstring> got = FilesUnder(into);
     fs::remove_all(scratch, ec);
     if (planted && got == want && whole && partSaid) {
-        UE_LOGI("save_guard selftest: PASS -- a backup holds the game's saves, no key and no multivoid folder");
+        UE_LOGI("save_guard selftest: PASS -- a backup holds the game's saves, no key, no multivoid folder, no record "
+                "and no folder of the player's files");
         return true;
     }
     UE_LOGE("save_guard selftest FAIL: the scratch tree was %s, the backup holds %zu file(s) instead of %zu, "

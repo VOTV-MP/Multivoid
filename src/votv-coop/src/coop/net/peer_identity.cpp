@@ -12,6 +12,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/data_place.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/paths.h"
 
 #pragma warning(push)
 #pragma warning(disable: 4100 4127 4191 4244 4245 4267 4310 4324 4458)
@@ -336,7 +337,7 @@ static bool RunSelftestBody() {
     {
         const bool breakIt =
             coop::config::ResolveFlag(coop::config_registry::rows::selftest_break_identity);
-        const std::wstring& dir = coop::data_place::PersonalDir();
+        const std::wstring dir = ue_wrap::paths::ModDataDir();
         if (dir.empty()) {
             UE_LOGI("peer_identity selftest: the mod has no data folder this session -- the key-write cases are skipped");
         } else {

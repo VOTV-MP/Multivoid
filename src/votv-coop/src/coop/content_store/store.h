@@ -32,6 +32,7 @@ public:
     bool TakeDone(Done& out);
     void Keep(const Id& id, std::vector<uint8_t> bytes);
     void Clear();
+    void Empty(const std::filesystem::path& modData, void (*emptied)());
     Now Current() const;
     uint32_t Revision() const;
     void Stop();

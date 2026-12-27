@@ -18,5 +18,9 @@ struct Checks {
 void RunRuleCases(Checks& check, const std::filesystem::path& scratch);    // place_rules_selftest.cpp
 void RunRecordCases(Checks& check, const std::filesystem::path& scratch);  // place_record_selftest.cpp
 void RunMarkCases(Checks& check, const std::filesystem::path& scratch);    // place_mark_selftest.cpp
+void RunMoveCases(Checks& check, const std::filesystem::path& scratch);    // place_move_selftest.cpp
+void RunStartCases(Checks& check, const std::filesystem::path& scratch);   // place_start_selftest.cpp
+void RunUndoneCases(Checks& check, const std::filesystem::path& scratch);  // place_undone_selftest.cpp
+void RunWalkCases(Checks& check, const std::filesystem::path& scratch);    // place_walk_selftest.cpp
 
 }  // namespace coop::data_place::selftest

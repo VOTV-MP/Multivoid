@@ -4,7 +4,7 @@
 //
 //   {"version":1,"pc":"<binding>","installs":[{"mod":"<mod folder>","personal":"...","downloaded":"...",
 //    "leaving":"...","leavingDownloaded":"...","personalChange":{"to":"...","how":"bring|use|start","key":true},
-//    "downloadedChange":{"to":"..."}}]}
+//    "downloadedChange":{"to":"..."},"undone":{"folder":"...","to":"..."}}]}
 //
 // The value "mod" of a folder field means this install's own mod folder; any other value is asked its form
 // (place_rules::CheckForm). An absent field means the default. Every write is under the record's mutex.
@@ -34,11 +34,18 @@ struct Change {
     bool         key = false;  // `use`: there was a key at the target when it was ordered
 };
 
+// A change out of `folder` to `to` that did not happen while `folder` could not be asked: a `moved` mark there
+// that names `to` is this install's own and is void.
+struct Undone {
+    std::wstring folder, to;
+};
+
 // One install's row. "" = the field is absent.
 struct Row {
     std::wstring personal, downloaded, leaving, leavingDownloaded;
     std::optional<Change> personalChange;
     std::optional<std::wstring> downloadedChange;  // where to
+    std::optional<Undone> undone;                  // the newest only
     bool Empty() const;  // nothing left but the install's own name: such a row is not kept
 };
 
@@ -52,6 +59,9 @@ struct Place {
 // The record's file: `named` when the rig started this process (`rigMark` set) and names one, else
 // `<localAppData>\VotV\Saved\SaveGames\multivoid-places.json`; "" with no local app data. Pure.
 std::wstring FileFor(const std::wstring& rigMark, const std::wstring& named, const std::wstring& localAppData);
+
+// Whether the rig started this process (VOTVCOOP_CAN_EPOCH set).
+bool RigStarted();
 
 // FileFor over this process: VOTVCOOP_CAN_EPOCH, VOTVCOOP_PLACES_FILE and Windows' own local app data.
 std::wstring FilePath();
@@ -86,8 +96,9 @@ enum class Written : uint8_t {
 
 // The caller holds the record's mutex. Reads the file again, makes this install's row `row` (nullptr or an
 // empty one: none) and keeps every other row's JSON as it stands; with no row left the file goes. `byOrder`:
-// a bad record or another PC's file is renamed aside first (multivoid-places.unread-<date>.json).
-Written Write(const Place& at, const Row* row, bool byOrder);
+// a bad record or another PC's file is renamed aside first (multivoid-places.unread-<date>.json). `flush`:
+// false only for a selftest's scratch record.
+Written Write(const Place& at, const Row* row, bool byOrder, bool flush = true);
 
 // The named mutex over the record for its scope. A holder that died counts as got.
 class Mutex {

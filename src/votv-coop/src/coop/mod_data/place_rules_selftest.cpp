@@ -6,6 +6,7 @@
 #include "coop/atomic_file/scratch_tree.h"
 #include "coop/mod_data/place_rules.h"
 #include "coop/mod_data/this_pc.h"
+#include "ue_wrap/core/log.h"
 
 #include <string>
 
@@ -38,9 +39,11 @@ void Disk(Checks& check, const fs::path& scratch) {
     at.game = (scratch / L"game").native();
     at.profile = (scratch / L"profile").native();
     at.package = (scratch / L"package").native();
+    at.saves = (scratch / L"saves").native();
     at.longest = 32000;  // the scratch folder itself may be long; the bound has its own case
     std::error_code ec;
-    for (const wchar_t* d : {L"game", L"profile", L"package", L"ok", L"Two Words"}) fs::create_directories(scratch / d, ec);
+    for (const wchar_t* d : {L"game", L"profile", L"package", L"saves", L"ok", L"Two Words"})
+        fs::create_directories(scratch / d, ec);
     scratch_tree::Put(scratch / L"a-file", "x");
 
     const auto refused = [&](const fs::path& p) { return pr::Check(p.native(), at).refusal; };
@@ -63,6 +66,9 @@ void Disk(Checks& check, const fs::path& scratch) {
     check(refused(scratch / L"profile" / L"x") == pr::Refusal::InsideManager &&
               refused(scratch / L"package") == pr::Refusal::InsideManager,
           "a manager's profile and the package folder are refused");
+    check(refused(scratch / L"saves") == pr::Refusal::SavesFolder &&
+              refused(scratch / L"SAVES") == pr::Refusal::SavesFolder && refused(scratch / L"saves" / L"mine") == pr::Refusal::None,
+          "the game's saves folder itself is taken, or a folder inside it is not");
     pr::Surroundings tight = at;
     const fs::path ok = scratch / L"ok";
     tight.longest = ok.native().size();
@@ -91,6 +97,24 @@ void Disk(Checks& check, const fs::path& scratch) {
           "a folder lies within another only at a name's end");
 }
 
+// A text from a file may name a server or a device: it must not be asked of the disk, whoever reads it. A
+// device's path stands for them here, so that a failing run asks no network either.
+void NoDisk(Checks& check) {
+    const uint64_t before = pr::LongNameAsks();
+    const std::wstring a = pr::Canonical(L"\\\\?\\multivoid-selftest\\x"), b = pr::Canonical(L"//./multivoid-selftest/x");
+    check(!a.empty() && !b.empty() && pr::LongNameAsks() == before,
+          "a path that is not on a drive letter is asked of the disk");
+}
+
+// A report replaces what a line marks: a folder of the player's choosing is marked, the mod's own is not.
+void Marked(Checks& check) {
+    const auto marked = [](const std::wstring& path) {
+        return pr::ForLog(path).rfind(ue_wrap::log::kTextOpen, 0) == 0;
+    };
+    check(marked(L"Q:\\someone's own") && !marked(pr::Here().package + L"\\x") && pr::ForLog(L"") == "(none)",
+          "a chosen folder goes into the log unmarked, or the mod's own is marked");
+}
+
 void Hash(Checks& check) {
     // The known answer of coop/net's identity binding: sha256 of the tag, a newline and "abc".
     const std::string abc = "65007aa6fa75a9b6d93789c5c7a6c16c7bc1dc5aa0c87538083aa6435c515b0d";
@@ -106,6 +130,8 @@ void Hash(Checks& check) {
 void RunRuleCases(Checks& check, const fs::path& scratch) {
     Hash(check);
     Forms(check);
+    NoDisk(check);
+    Marked(check);
     Disk(check, scratch);
 }
 

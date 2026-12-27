@@ -296,3 +296,7 @@
 #include "coop/config/config_registry_rows_dev_murderfur.inc"
 // The drill of the props that end themselves: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_self_end.inc"
+// The long half of the selftest of where a player's files lie.
+CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
+    "Developer check of the player's chosen folders: the boot selftest also stops a change of place at every write and "
+    "starts a second game beside each one, on scratch folders. Tens of seconds at boot, in a rig's game only.")

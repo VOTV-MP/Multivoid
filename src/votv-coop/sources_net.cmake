@@ -100,12 +100,22 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/mod_data/data_place.cpp
     src/coop/mod_data/data_place_selftest.cpp
     src/coop/mod_data/legacy_note.cpp
+    src/coop/mod_data/place_change.cpp
     src/coop/mod_data/place_mark.cpp
     src/coop/mod_data/place_mark_selftest.cpp
+    src/coop/mod_data/place_move.cpp
+    src/coop/mod_data/place_move_selftest.cpp
+    src/coop/mod_data/place_orders.cpp
     src/coop/mod_data/place_record.cpp
     src/coop/mod_data/place_record_selftest.cpp
+    src/coop/mod_data/place_release.cpp
     src/coop/mod_data/place_rules.cpp
     src/coop/mod_data/place_rules_selftest.cpp
+    src/coop/mod_data/place_start.cpp
+    src/coop/mod_data/place_start_selftest.cpp
+    src/coop/mod_data/place_undone_selftest.cpp
+    src/coop/mod_data/place_walk_selftest.cpp
+    src/coop/mod_data/selftest_world.cpp
     src/coop/mod_data/this_pc.cpp
     src/coop/text/utf8_codec.cpp
     src/coop/text/case_fold.cpp

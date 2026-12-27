@@ -3,18 +3,35 @@
 #include "coop/mod_data/place_rules.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/text/utf8_codec.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
 #define WIN32_LEAN_AND_MEAN
 #define NOMINMAX
 #include <windows.h>
+#include <knownfolders.h>
+#include <objbase.h>
+#include <shlobj.h>
 
+#include <atomic>
 #include <cwchar>
 
 namespace coop::place_rules {
 namespace {
 
 constexpr DWORD kPathCap = 32768;
+std::atomic<uint64_t> g_longNameAsks{0};
+
+// The game's saves folder, where Windows keeps this account's local app data.
+std::wstring SavesFolder() {
+    PWSTR known = nullptr;
+    std::wstring out;
+    if (SUCCEEDED(::SHGetKnownFolderPath(FOLDERID_LocalAppData, 0, nullptr, &known)) && known)
+        out = std::wstring(known) + L"\\VotV\\Saved\\SaveGames";
+    if (known) ::CoTaskMemFree(known);
+    return out;
+}
 
 std::wstring Backslashed(std::wstring p) {
     for (wchar_t& c : p)
@@ -41,6 +58,7 @@ std::wstring Above(const std::wstring& full) {
 
 // The long form of the part of `full` that exists, the rest as it stands.
 std::wstring LongNames(const std::wstring& full) {
+    ++g_longNameAsks;
     std::wstring head = full;
     std::wstring tail;
     for (;;) {
@@ -127,6 +145,7 @@ Surroundings Here() {
     at.game = ue_wrap::paths::GameDir();
     at.package = ue_wrap::paths::ModDataDir();
     at.profile = ManagerProfile();
+    at.saves = SavesFolder();
     return at;
 }
 
@@ -144,10 +163,21 @@ std::wstring Canonical(const std::wstring& path) {
     if (path.empty()) return {};
     std::wstring full = Full(Backslashed(path));
     if (full.empty()) return {};
-    full = LongNames(full);
+    if (CheckForm(full) == Refusal::None) full = LongNames(full);
     while (!full.empty() && full.back() == L'\\') full.pop_back();
     ::CharLowerBuffW(full.data(), static_cast<DWORD>(full.size()));
     return full;
+}
+
+uint64_t LongNameAsks() { return g_longNameAsks.load(); }
+
+std::string ForLog(const std::wstring& path) {
+    if (path.empty()) return "(none)";
+    static const Surroundings at = Here();
+    const std::wstring form = Canonical(path);
+    for (const std::wstring* own : {&at.game, &at.profile, &at.package})
+        if (Within(form, Canonical(*own))) return coop::text::ToUtf8Exact(path);
+    return ue_wrap::log::Text(path);
 }
 
 bool Within(const std::wstring& path, const std::wstring& folder) {
@@ -174,6 +204,7 @@ Verdict Check(const std::wstring& path, const Surroundings& at) {
     const std::wstring form = Canonical(full);
     if (Within(form, Canonical(at.game))) v.refusal = Refusal::InsideGame;
     else if (Within(form, Canonical(at.profile)) || Within(form, Canonical(at.package))) v.refusal = Refusal::InsideManager;
+    else if (!at.saves.empty() && form == Canonical(at.saves)) v.refusal = Refusal::SavesFolder;
     else if (full.size() > at.longest) v.refusal = Refusal::TooLong;
     else if (!CanWrite(full)) v.refusal = Refusal::NotWritable;
     if (v.refusal != Refusal::None) return v;
@@ -181,20 +212,6 @@ Verdict Check(const std::wstring& path, const Surroundings& at) {
     const std::wstring there = Nearest(full, directory);
     v.noAccessLists = !there.empty() && !atomic_file::VolumeKeepsAcls(there);
     return v;
-}
-
-const char* Name(Refusal r) {
-    switch (r) {
-    case Refusal::None:          return "none";
-    case Refusal::NotAPath:      return "not a path";
-    case Refusal::Network:       return "network";
-    case Refusal::NoDrive:       return "no drive";
-    case Refusal::InsideGame:    return "inside the game";
-    case Refusal::InsideManager: return "inside the mod manager";
-    case Refusal::TooLong:       return "too long";
-    case Refusal::NotWritable:   return "not writable";
-    }
-    return "?";
 }
 
 }  // namespace coop::place_rules

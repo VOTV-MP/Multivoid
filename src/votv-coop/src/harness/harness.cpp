@@ -231,7 +231,8 @@ DWORD WINAPI TimelineThread(LPVOID param) {
     // The binding that decides whether a key file is this machine's, checked on pinned vectors before
     // the key is read (coop/net/peer_identity.h): pure, microseconds, impossible to switch off.
     coop::net::peer_identity::RunBindingSelftest();
-    coop::data_place::RunSelftest();  // what a folder for the player's files must be, on scratch folders
+    // What a folder for the player's files must be, on scratch folders.
+    coop::data_place::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::place_walks));
     // The store of downloaded files, on a store of its own in a scratch folder.
     coop::content_store::RunSelftest(&coop::net::Sha256);
     coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
