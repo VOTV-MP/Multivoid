@@ -3,7 +3,7 @@
 
 #pragma once
 
-#include "coop/catalog_cache/catalog_cache.h"
+#include "coop/catalog_cache/catalog_types.h"
 
 #include <string>
 #include <string_view>

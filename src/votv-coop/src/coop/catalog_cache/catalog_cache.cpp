@@ -30,12 +30,6 @@ Cache& Game() {
 
 }  // namespace
 
-uint32_t SiteHash(std::string_view name) {
-    uint32_t h = 0;
-    for (const char c : name) h = (31u * h + static_cast<uint8_t>(c)) % 15485863u;
-    return h;
-}
-
 bool Read(const Key& key, size_t most, std::string& bytes) { return Game().Read(files::RelOf(key), most, bytes); }
 bool Keep(const Key& key, std::string_view bytes) { return Game().Keep(files::RelOf(key), bytes); }
 void Drop(const Key& key) { Game().Drop(files::RelOf(key)); }

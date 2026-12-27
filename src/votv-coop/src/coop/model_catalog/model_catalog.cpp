@@ -1,9 +1,8 @@
-// coop/model_catalog/model_catalog.cpp -- the tab's opening and closing, the change notice and the process end. The list
-// is catalog_set, the pictures catalog_pictures, the model jobs catalog_job.
+// coop/model_catalog/model_catalog.cpp -- what every part shares: the change notice, the folder and the process end.
+// The tab's opening is catalog_tab, the list catalog_set, the pictures catalog_pictures, the model jobs catalog_job.
 
 #include "coop/model_catalog/model_catalog.h"
 
-#include "catalog_address.h"
 #include "catalog_fetch.h"
 #include "parts.h"
 
@@ -27,16 +26,6 @@ void parts::NotifyChanged() {
         changed.Call();
     });
 }
-
-void Open() {
-    address::ReadBase();
-    fetch::LiftHolds();
-    parts::ForgetUnansweredPictures();
-    parts::AskList();
-    parts::NotifyChanged();
-}
-
-void Close() { WantPictures({}, std::string()); }
 
 bool FolderThere() { return !coop::data_place::DownloadedDir().empty(); }
 

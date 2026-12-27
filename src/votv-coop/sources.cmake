@@ -383,6 +383,7 @@ set(VOTVCOOP_SOURCES
     src/coop/model_catalog/catalog_pictures.cpp
     src/coop/model_catalog/catalog_selftest.cpp
     src/coop/model_catalog/catalog_set.cpp
+    src/coop/model_catalog/catalog_tab.cpp
     src/coop/model_catalog/model_catalog.cpp
     src/coop/content_fetch/content_fetch.cpp
     src/coop/content_fetch/fetch_selftest.cpp

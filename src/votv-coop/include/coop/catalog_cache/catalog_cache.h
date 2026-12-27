@@ -8,6 +8,8 @@
 
 #pragma once
 
+#include "coop/catalog_cache/catalog_types.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <functional>
@@ -17,21 +19,6 @@
 namespace coop::catalog_cache {
 
 inline constexpr uint64_t kBound = 256ull << 20;
-
-// The site's hash of a name: h = (31 h + byte) % 15485863, from 0. Its remainder by 32 is the name's folder, here and on
-// the site.
-uint32_t SiteHash(std::string_view name);
-
-enum class Kind : uint8_t { Small, Large, Model, Textures };
-
-// `name`: 1..32 bytes, the site's own. `date`: the list's, so that a newer model is another file.
-struct Key {
-    std::string name;
-    uint64_t date = 0;
-    Kind kind = Kind::Small;
-};
-
-enum class ListFile : uint8_t { Models, Tags, Versions, State };
 
 // Blocking disk steps, not for the game thread. Each does nothing, and a read finds nothing, when there is no download
 // folder or a link stands in the way. A file longer than `most` is deleted and not read.
@@ -46,11 +33,6 @@ void DropList(ListFile which);
 std::wstring MakeWorkFolder();
 // model.mdl and modelT.mdl of such a folder, then the folder. Two files at most, so any thread.
 void RemoveWorkFolder(const std::wstring& folder);
-
-struct Totals {
-    size_t files = 0;
-    uint64_t bytes = 0;
-};
 
 // Game thread. `done` comes on the game thread with what is kept, after the scan.
 void AskTotals(std::function<void(Totals)> done);
