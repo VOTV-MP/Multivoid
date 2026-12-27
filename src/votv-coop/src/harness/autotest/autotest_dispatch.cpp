@@ -20,6 +20,7 @@
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
+#include "coop/dev/quit_drill.h"
 #include "coop/dev/roll_drill.h"
 #include "coop/dev/rows_drill.h"
 #include "coop/dev/access_drill.h"
@@ -340,6 +341,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The lobby-facts drill's host: the env host lists its lobby and turns its names off when the client asks (its client is a
     // menu peer, SpawnMenuDrills).
     SpawnIfEnum(coop::config_registry::rows::lobby_facts_drill, "lobby facts drill", &coop::dev::lobby_facts_drill::Thread, role);
+    // The quit drill: the endings that close the game are refused, and the game's own checks and the player's Exit are not.
+    SpawnIfEnum(coop::config_registry::rows::quit_drill, "quit drill", &coop::dev::quit_drill::Thread, role);
     // The class-resolve drill: the host spawns prop classes the client has not loaded, and the client must load and
     // mirror each.
     SpawnIfRow(coop::config_registry::rows::class_resolve_drill, "class-resolve drill", &ClassResolveDrillThread, role);

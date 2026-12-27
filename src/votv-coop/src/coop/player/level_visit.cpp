@@ -11,6 +11,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/level_visit_sky.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/run_end_quit.h"
 #include "coop/player/puppet_events.h"
 #include "coop/player/puppet_hide.h"
 
@@ -419,8 +420,9 @@ sg::Verdict OnEndPre(const sg::Call& call) {
 
 QuitListener g_quitListener = nullptr;
 
-// A quit that goes on, its caller offered to the listener first.
+// A quit no visited map asked for: a run's ending is refused (run_end_quit), any other goes on, its caller offered to the listener first.
 sg::Verdict LetQuit(void* sourceObject) {
+    if (coop::player::run_end_quit::Refuse(sourceObject, L"QuitGame")) return sg::Verdict::Cancel;
     if (g_quitListener) g_quitListener(sourceObject);
     return sg::Verdict::Run;
 }
