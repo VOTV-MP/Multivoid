@@ -447,6 +447,7 @@ const char* CauseName(PD::CoastCause c) {
     case PD::CoastCause::Joined:   return "the join";
     case PD::CoastCause::Pried:    return "a pry";
     case PD::CoastCause::Woken:    return "a woken part";
+    case PD::CoastCause::Event:    return "an event";
     }
     return "an unknown cause";
 }

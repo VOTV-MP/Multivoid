@@ -76,7 +76,8 @@ bool Moved(const Driven& d, const ue_wrap::FVector& loc, const ue_wrap::FRotator
 EndListener g_endListener = nullptr;   // [dev] a drill's, told at each close that sends the clients a final pose
 
 // [dev] The last cause each prop's row was opened with, kept after the row closes: a ring of the newest props, the oldest
-// overwritten, so its size is the coasting rows' own count. A prop that opens again takes its entry over.
+// overwritten, kMaxCoasting of them. A prop that opens again takes its entry over. A world event's rows, which that bound
+// does not count, can push the older entries out.
 struct OpenedBy {
     uint32_t   eid   = 0;   // 0 is no prop (Open refuses element id 0)
     CoastCause cause = CoastCause::Verb;
@@ -155,7 +156,7 @@ bool KeptOnSleep(CoastCause cause) {
 // can stay awake for minutes. [dev] still_end_off: never.
 bool EndsBesidePlayer(const Driven& d, void* actor, const ue_wrap::FVector& at) {
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::still_end_off);   // the red arm
-    if (s_off || KeptOnSleep(d.cause)) return false;
+    if (s_off || d.toSleep) return false;
     void* tied[kTiesAsked];
     return coop::constraint_ties::TiesOf(actor, tied, kTiesAsked) == 0 && coop::props::body_push::PlayerBeside(actor, at);
 }
@@ -177,6 +178,7 @@ const char* CauseSuffix(CoastCause cause) {
     case CoastCause::Joined:   return "";
     case CoastCause::Pried:    return ", pried";
     case CoastCause::Woken:    return ", woken";
+    case CoastCause::Event:    return ", event";
     case CoastCause::Verb:     break;
     }
     return ", verb";
@@ -204,6 +206,7 @@ Driven* Open(void* actor, bool claimed, const char* why, uint8_t syncer = 0, Coa
     d.claimed = claimed;
     d.syncer = syncer;
     d.cause = cause;
+    d.toSleep = KeptOnSleep(cause);
     const std::wstring keyW = PR::GetInteractableKeyString(actor);
     d.key.len = 0;
     for (size_t i = 0; i < keyW.size() && i < sizeof(d.key.data); ++i)
@@ -329,11 +332,14 @@ bool InAHand(void* actor) {
            coop::hand_item::IsHandAxisActor(actor);
 }
 
-void Claim(void* actor, const char* reason) {
+void Claim(void* actor, const char* reason, CoastCause cause) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::Claim");
     if (!actor) return;
     const char* why = reason ? reason : "";
     if (Driven* d = Find(actor)) {
+        // An event takes over a row that coasts or that a client syncs, and its cause goes with it; a row another verb
+        // holds stays that verb's, and one a verb claims in the event becomes the verb's: the event's end leaves it held.
+        if (cause == CoastCause::Event ? d->syncer != 0 || !d->claimed : d->cause == CoastCause::Event) d->cause = cause;
         // A host verb on a prop a client syncs: the verb wins and the row becomes the host's (MTA's persistent
         // OverrideSyncer, CUnoccupiedVehicleSync.cpp:59-82, .h:37-38).
         if (d->syncer != 0) coop::prop_syncer_host::EndClientRow(*d, coop::prop_syncer_host::Ending::HostVerb);
@@ -344,7 +350,7 @@ void Claim(void* actor, const char* reason) {
         }
         return;
     }
-    Open(actor, /*claimed=*/true, why);
+    Open(actor, /*claimed=*/true, why, /*syncer=*/0, cause);
 }
 
 bool Coast(void* actor, const char* reason, CoastCause cause) {
@@ -360,7 +366,11 @@ bool Coast(void* actor, const char* reason, CoastCause cause) {
             coop::prop_syncer_host::EndClientRow(*d, coop::prop_syncer_host::Ending::HostVerb);
             d->claimed = false;
         }
-        if (KeptOnSleep(cause)) d->cause = cause;   // a pry's break on a standing row keeps it on the sleep rule
+        if (KeptOnSleep(cause)) {
+            d->toSleep = true;   // a pry's break on a standing row keeps it on the sleep rule
+            // The event holds the row and lets go only its own: the row stays the event's until then.
+            if (!d->claimed || d->cause != CoastCause::Event) d->cause = cause;
+        }
         // A claimed prop stays its verb's; either way the push starts its rest clock again and it is
         // read every tick.
         d->nextProbeMs = 0;
@@ -508,8 +518,15 @@ bool ClientRowElected(uint32_t eid) {
 size_t CoastingCount() {
     size_t n = 0;
     for (const Driven& d : g_driven)
-        if (!d.claimed && !d.dead) ++n;
+        if (!d.claimed && !d.dead && d.cause != CoastCause::Event) ++n;
     return n;
+}
+
+void RowsOfCause(CoastCause cause, size_t& claimed, size_t& coasting) {
+    UE_ASSERT_GAME_THREAD("prop_drive_host::RowsOfCause");
+    claimed = coasting = 0;
+    for (const Driven& d : g_driven)
+        if (!d.dead && d.syncer == 0 && d.cause == cause) ++(d.claimed ? claimed : coasting);
 }
 
 DriveContext ContextOf(void* actor, uint32_t eid) {
@@ -521,10 +538,11 @@ DriveContext ContextOf(void* actor, uint32_t eid) {
     return c;
 }
 
-void Release(void* actor) {
+void Release(void* actor, CoastCause cause) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::Release");
     Driven* d = Find(actor);
     if (!d || !d->claimed || d->syncer != 0) return;   // a client's row is not this verb's to let go
+    if (cause == CoastCause::Event && d->cause != cause) return;   // nor is a verb's row the event's
     d->claimed     = false;
     d->lastMoveMs  = coop::active_drive::NowMs();   // the rest clock starts now
     d->nextProbeMs = 0;                              // and the probe goes back to per tick
@@ -620,7 +638,9 @@ static void Tick(coop::net::Session& s) {
                     "rests", d.eid);
         }
         const bool moved = poseRead && Moved(d, loc, rot);
-        if (moved || (poseRead && now - d.sentMs >= coop::prop_drive_rules::kStillAgainMs && !StillAgainOff())) {
+        const uint64_t stillMs = d.cause == CoastCause::Event ? coop::prop_drive_rules::kEventStillAgainMs
+                                                              : coop::prop_drive_rules::kStillAgainMs;
+        if (moved || (poseRead && now - d.sentMs >= stillMs && !StillAgainOff())) {
             coop::net::PropDriveRow pp{};
             pp.key       = d.key;
             pp.elementId = d.eid;
