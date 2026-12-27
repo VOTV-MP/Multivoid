@@ -9,11 +9,13 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/player/level_visit.h"    // SlotBelow
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/player/sleep_sync.h"
 #include "coop/props/active_drive.h"    // NowMs
+#include "coop/props/prop_drive_host.h"  // Coast
 #include "coop/session/teleport_client.h"
 
 #include "ue_wrap/actors/sleep.h"
@@ -42,6 +44,13 @@ namespace sg  = ue_wrap::script_gate;
 UE_FACT_FN(kRowDreamerBegin, "sleep_events", L"dreamer_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowDreamerGone, "sleep_events", L"dreamer_C", L"ReceiveDestroyed", Declared);
 constexpr int kTagDreamer = 0x534C4556;  // 'SLEV'
+// The host's own wake runs the event's woken, which moves gamemode.bed inside the game: nothing streams that move.
+UE_FACT_FN(kRowBedWoken, "sleep_events", L"bedEvent_C", L"woken", Declared);
+constexpr int kTagBedWoken = 0x534C5742;  // 'SLWB'
+
+// How near the sleeper's body the bed its rest named must stand to be moved. A sleeper lies on its bed; a bed further off
+// is another of the same class, and the game moves only the one slept in.
+constexpr float kBedReachCm = 400.f;
 
 // A claim is one nightmare's, a few a night at the most.
 constexpr N::IntentBudget kClaimBudget{2.0f, 0.5f};
@@ -71,17 +80,39 @@ N::Session* HostSession() {
 
 // ---- the wake events (HOST) ----
 N::SleepPeerState g_last[N::kMaxPeers] = {};
-bool g_wakeOwed[N::kMaxPeers] = {};
+bool g_woke[N::kMaxPeers] = {};      // a Resting to Awake not yet decided on
+bool g_wakeOwed[N::kMaxPeers] = {};  // and its sleeper had lived through the rest
 
 void* BodyOf(int slot) {
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
     return rp && rp->valid() ? rp->GetActor() : nullptr;
 }
 
-// bedEvent_C's woken for `slot`: the bed nearest its body moved to the event, the client sent 100 cm before the event's
-// place and 80 up (the game's own offset), and the event ended. The event's own woken cannot be run for the client: it
-// moves the gamemode's `bed` and teleports getMainPlayer, both the host's own, and takes no subject. So its three steps
-// (setPropProps on the bed, the teleport, the destroy) are made here with the client's bed and the client's order.
+// Nothing streams a prop that was only set to a place, so the host sends a moved bed until it rests; the End carries its
+// place and flags.
+void CoastBed(void* bed) {
+    if (coop::prop_drive_host::Coast(bed, "bed event", coop::prop_drive_host::CoastCause::Verb)) ++g_dev.bedsCoasted;
+}
+
+// The bed the sleeper's rest named, within reach of its body; null when it rested in none, or none of its class is that
+// near.
+void* SleptBed(int slot, const ue_wrap::FVector& body) {
+    const std::wstring name = coop::sleep_sync::PeerLastBed(slot);
+    if (name.empty()) {
+        UE_LOGI("sleep_events: slot %d rested in no bed, so no bed moves", slot);
+        return nullptr;
+    }
+    void* const bed = ue_wrap::sleep::NearestBedOfClass(name, body, kBedReachCm);
+    if (!bed)
+        UE_LOGI("sleep_events: slot %d rested in a %ls, and none stands within %.0f cm of its body, so no bed moves", slot,
+                name.c_str(), kBedReachCm);
+    return bed;
+}
+
+// bedEvent_C's woken for `slot`: the client sent 100 cm before the event's place and 80 up (the game's own offset), the
+// bed it slept in moved to the event, and the event ended. The event's own woken cannot be run for the client: it moves
+// the gamemode's `bed` and teleports getMainPlayer, both the host's own, and takes no subject. The order goes first:
+// with none sent, nothing of the event is used up.
 bool RunBedEvent(N::Session& s, int slot, void* ev) {
     ue_wrap::FVector at{}, body{};
     ue_wrap::FRotator rot{};
@@ -92,14 +123,18 @@ bool RunBedEvent(N::Session& s, int slot, void* ev) {
                 slot);
         return false;
     }
-    void* const bed = ue_wrap::sleep::NearestBed(body);
-    const bool moved = bed && SEA::MoveBed(bed, at, rot);
     const ue_wrap::FVector to{at.X, at.Y - 100.f, at.Z + 80.f};
-    const bool sent = coop::teleport_client::OrderToPose(s, slot, to, ue_wrap::FRotator{});
+    if (!coop::teleport_client::OrderToPose(s, slot, to, ue_wrap::FRotator{})) {
+        UE_LOGW("sleep_events: slot %d woke first, but its order was not sent -- the bed event is kept", slot);
+        return false;
+    }
+    void* const bed = SleptBed(slot, body);
+    const bool moved = bed && SEA::MoveBed(bed, at, rot);
+    if (moved) CoastBed(bed);
     ue_wrap::engine::DestroyActor(ev);
-    UE_LOGI("sleep_events: slot %d woke first: the bed event ran for it (bed moved %d, sent to %.0f %.0f %.0f %d)", slot,
-            moved ? 1 : 0, to.X, to.Y, to.Z, sent ? 1 : 0);
-    return sent;
+    UE_LOGI("sleep_events: slot %d woke first: the bed event ran for it (bed moved %d, sent to %.0f %.0f %.0f)", slot,
+            moved ? 1 : 0, to.X, to.Y, to.Z);
+    return true;
 }
 
 // event_arirTreehouseSleep_C's wokeup for `slot`: the client sent to the treehouse's pillow, and the event ended. As with
@@ -110,41 +145,67 @@ bool RunTreehouse(N::Session& s, int slot, void* ev) {
         UE_LOGW("sleep_events: slot %d woke first, but the treehouse's pillow does not read -- the event is kept", slot);
         return false;
     }
-    const bool sent = coop::teleport_client::OrderToPose(s, slot, to, ue_wrap::FRotator{});
+    if (!coop::teleport_client::OrderToPose(s, slot, to, ue_wrap::FRotator{})) {
+        UE_LOGW("sleep_events: slot %d woke first, but its order was not sent -- the treehouse event is kept", slot);
+        return false;
+    }
     ue_wrap::engine::DestroyActor(ev);
-    UE_LOGI("sleep_events: slot %d woke first: the treehouse event ran for it (sent to %.0f %.0f %.0f %d)", slot, to.X,
-            to.Y, to.Z, sent ? 1 : 0);
-    return sent;
+    UE_LOGI("sleep_events: slot %d woke first: the treehouse event ran for it (sent to %.0f %.0f %.0f)", slot, to.X, to.Y,
+            to.Z);
+    return true;
 }
 
-// The sleep lane's state change, inside its receive: the wake is recorded and run at the next tick. The host's own wake
-// is the game's own handler, which every event binds.
+// Every waiting wake event for a living sleeper's wake, the bed event first.
+void RunWake(N::Session& s, int slot) {
+    if (coop::players::Registry::Get().LifeOf(static_cast<uint8_t>(slot)) != coop::players::PuppetLife::Alive) {
+        UE_LOGI("sleep_events: slot %d woke with no living body here -- any wake event stays", slot);
+        return;
+    }
+    if (coop::level_visit::SlotBelow(slot) || coop::teleport_client::SubjectSeated(slot)) {
+        UE_LOGI("sleep_events: slot %d woke in a visited map or a seat -- passed over, any wake event stays", slot);
+        return;
+    }
+    if (void* const ev = SEA::FirstBedEvent())
+        if (RunBedEvent(s, slot, ev)) ++g_dev.wakeEventsRun;
+    if (void* const tv = SEA::FirstTreehouseSleep())
+        if (RunTreehouse(s, slot, tv)) ++g_dev.wakeEventsRun;
+}
+
+// The sleep lane's state change, inside its receive: the wake is recorded and decided on at the next tick. The host's own
+// wake is the game's own handler, which every event binds. Resting to Dreaming is no wake: the game's wakeup() before a
+// nightmare would pull the sleeper out of the dream's start.
 void OnPeerRest(int slot, N::SleepPeerState state) {
     if (slot < 1 || slot >= static_cast<int>(N::kMaxPeers)) return;
     const N::SleepPeerState was = g_last[slot];
     g_last[slot] = state;
-    if (was == N::SleepPeerState::Resting && state == N::SleepPeerState::Awake && HostSession()) g_wakeOwed[slot] = true;
+    if (was != N::SleepPeerState::Resting || state != N::SleepPeerState::Awake || !HostSession()) return;
+    g_woke[slot] = true;
+    g_wakeOwed[slot] = coop::sleep_sync::PeerAlive(slot);
+}
+
+// gamemode.bed is still set here (it is nulled after the broadcast) and is null after a faint.
+void OnBedWokenPost(const sg::Call&) {
+    if (!HostSession()) return;
+    if (void* const bed = ue_wrap::sleep::Bed()) CoastBed(bed);
 }
 
 void RunOwedWakes(N::Session& s) {
     for (int slot = 1; slot < static_cast<int>(N::kMaxPeers); ++slot) {
-        if (!g_wakeOwed[slot]) continue;
-        g_wakeOwed[slot] = false;
+        if (!g_woke[slot]) continue;
+        g_woke[slot] = false;
         ++g_dev.wakesJudged;
+        if (!g_wakeOwed[slot]) continue;  // a death or a leave
+        g_wakeOwed[slot] = false;
+        ++g_dev.wakesOwed;
         if (Off()) {
             UE_LOGI("sleep_events: slot %d woke; no wake event runs for it [dev red sleep_events_off]", slot);
             continue;
         }
-        if (void* const ev = SEA::FirstBedEvent()) {
-            if (RunBedEvent(s, slot, ev)) ++g_dev.wakeEventsRun;
-        } else if (void* const tv = SEA::FirstTreehouseSleep()) {
-            if (RunTreehouse(s, slot, tv)) ++g_dev.wakeEventsRun;
-        }
+        RunWake(s, slot);
     }
 }
 
 // ---- the dreamer (HOST sends and judges, CLIENT holds) ----
-N::DreamerPayload g_sent{};   // HOST: what the clients were last told
 bool g_dirty = false;         // HOST: a dreamer's BeginPlay or Destroyed ran since the last send
 N::DreamerPayload g_held{};   // CLIENT: the host's dreamer
 
@@ -170,13 +231,13 @@ void OnDreamerPost(const sg::Call&) {
     if (HostSession()) g_dirty = true;
 }
 
-void SendIfChanged(N::Session& s) {
+// Every begin or end is sent, unchanged state or not: what a joiner was told at its world-ready is not remembered here,
+// and a dreamer born with no guest connected was never told. A game holds a few such edges in all.
+void SendDreamer(N::Session& s) {
     g_dirty = false;
     ++g_dev.dreamerEdges;
     if (Off()) return;
     const N::DreamerPayload now = ReadState();
-    if (std::memcmp(&now, &g_sent, sizeof(now)) == 0) return;
-    g_sent = now;
     SendState(s, now, -1);
     UE_LOGI("sleep_events: the host's dreamer %s -- every client told", now.waiting ? "waits" : "is gone");
 }
@@ -259,19 +320,21 @@ void Install(N::Session* session) {
     }
     if (!g_watched)
         g_watched = sg::WatchName(kRowDreamerBegin, kTagDreamer, nullptr, &OnDreamerPost) &&
-                    sg::WatchName(kRowDreamerGone, kTagDreamer, nullptr, &OnDreamerPost);
+                    sg::WatchName(kRowDreamerGone, kTagDreamer, nullptr, &OnDreamerPost) &&
+                    sg::WatchName(kRowBedWoken, kTagBedWoken, nullptr, &OnBedWokenPost);
 }
 
 void Tick(N::Session& session) {
     if (!g_watched) Install(&session);
-    if (!g_liveSaid && sg::NameWatchLive(kRowDreamerBegin, kTagDreamer) && sg::NameWatchLive(kRowDreamerGone, kTagDreamer)) {
+    if (!g_liveSaid && sg::NameWatchLive(kRowDreamerBegin, kTagDreamer) && sg::NameWatchLive(kRowDreamerGone, kTagDreamer) &&
+        sg::NameWatchLive(kRowBedWoken, kTagBedWoken)) {
         g_liveSaid = true;
-        UE_LOGI("sleep_events: the dreamer gate is live: a dreamer's BeginPlay and Destroyed");
+        UE_LOGI("sleep_events: the gate is live: a dreamer's BeginPlay and Destroyed, a bed event's wake");
     }
     N::Session* const s = HostSession();
     if (!s) return;
     RunOwedWakes(*s);
-    if (g_dirty) SendIfChanged(*s);
+    if (g_dirty) SendDreamer(*s);
     ServeClaims(*s);
 }
 
@@ -316,6 +379,11 @@ void* TakeWaitingDream() {
         UE_LOGW("sleep_events: a dreamer waits, but its dream %ls is not loaded here -- the game picks the dream", name.c_str());
         return nullptr;
     }
+    void* const dreams = ue_wrap::reflection::FindClass(L"dreamBase_C");
+    if (!dreams || !ue_wrap::reflection::IsDescendantOfAny(cls, &dreams, 1)) {
+        UE_LOGW("sleep_events: the host's dreamer names %ls, which is no dream -- the game picks the dream", name.c_str());
+        return nullptr;
+    }
     N::DreamerPayload claim = g_held;
     s->SendReliable(N::ReliableKind::DreamerClaim, &claim, sizeof(claim));
     g_held = N::DreamerPayload{};
@@ -332,8 +400,8 @@ DevCounts DevRead() {
 
 void OnDisconnect() {
     for (auto& st : g_last) st = N::SleepPeerState::Awake;
+    for (bool& w : g_woke) w = false;
     for (bool& w : g_wakeOwed) w = false;
-    g_sent = N::DreamerPayload{};
     g_held = N::DreamerPayload{};
     g_dirty = false;
     g_refusals.Clear();

@@ -101,6 +101,13 @@ std::wstring BedClassName() {
     return R::ClassNameOf(bed);
 }
 
+void* Bed() {
+    void* gm = world_singleton::Gamemode();
+    if (!gm || g_offBed < 0) return nullptr;
+    void* bed = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(gm) + g_offBed);
+    return (bed && R::IsLive(bed)) ? bed : nullptr;
+}
+
 void* OrigPawn() {
     void* gm = world_singleton::Gamemode();
     if (!gm || g_offOrigPawn < 0) return nullptr;
@@ -226,6 +233,16 @@ void* NearestBed(const FVector& from) {
     object_index::ForEachClass(&OnBedClass, &pick);
     for (void* cls : pick.classes) object_index::ForEachInstance(cls, &OnBedInstance, &pick);
     return pick.best;
+}
+
+void* NearestBedOfClass(const std::wstring& className, const FVector& from, float withinCm) {
+    void* const cls = object_index::ClassByName(className.c_str());
+    BedPick pick;
+    pick.base = BedBase();
+    pick.from = from;
+    if (!IsBedClass(cls, pick.base)) return nullptr;
+    object_index::ForEachInstance(cls, &OnBedInstance, &pick);
+    return pick.best && pick.bestD2 <= withinCm * withinCm ? pick.best : nullptr;
 }
 
 bool CallSleep(void* bed) {

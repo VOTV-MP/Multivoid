@@ -61,9 +61,9 @@ const NoReplayRow kNoReplayRows[] = {
     // host's append feed and its two 2D sounds EventCue ids 100 and 101 (coop/world/world_sound_sync):
     { "earthTp", "newsky_C.tp: the flip rides SkyState, the emails the append feed, the sounds EventCue 100 and 101" },
     { "vehtp", "atv lane" },
-    // bedEvent runs trigger_bedEvent -> bedEvent_C, which moves the bed and teleports
-    // getMainPlayer on wake; the sleep lane only gates client dreams, it does not carry this:
-    { "bedEvent", "bedEvent_C bed/player transform + wake teleport (no lane)" },
+    // bedEvent runs trigger_bedEvent -> bedEvent_C, which moves the bed and teleports getMainPlayer on wake; the host's
+    // actor is the one event, which sleep_events runs for whoever wakes first:
+    { "bedEvent", "sleep_events carries bedEvent_C: the host's actor, run for the first waker" },
     { "picnic", "prop lane" }, { "destroyPicnic", "prop lane" },
     { "enasus", "prop lane" }, { "enacros", "prop lane" },
     { "cookier", "the Cookier's walk rides the world-actor lane (cookier_sync); its cookies the prop lane" },
@@ -76,7 +76,7 @@ const NoReplayRow kNoReplayRows[] = {
     { "atvExplode", "car.trap rides the ATV lane's stamp (zapped has no lane)" },
     // Host-local by design:
     { "agrav", "physics divergence (by-design host-local)" },
-    { "treehouseSleep", "per-player teleport" },
+    { "treehouseSleep", "sleep_events: the host's actor, run for the first waker" },
     // Creature and save-actor spawns, host-only until mirrored. The crawler, the egger's eggs, the
     // grays and the tentacle balls are mirrored; the eventer's other outputs are not (its catch
     // enrols only what a client's copy is kept inert for, npc_world_enum), so they stay host-only:
@@ -92,7 +92,7 @@ const NoReplayRow kNoReplayRows[] = {
     { "soltoClean", "soltomiaCleaning_C's show, throw and end ride soltomia_sync (EventCue 110-112 and 131) on a copy; "
                     "a joiner is answered by its SendJoin" },
     { "salt", "save-actor spawn (no lane)" }, { "rozitalHole", "save-actor spawn (no lane)" },
-    { "dreambase", "save-actor spawn (no lane)" },
+    { "dreambase", "sleep_events: the host's dreamer is told to every client, a nightmare claims it" },
     { "fallbody_0", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
     { "fallbody_1", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
     { "fallcar_0", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },

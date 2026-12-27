@@ -3696,7 +3696,8 @@ static_assert(sizeof(DeskLogLinePayload) == 124, "DeskLogLinePayload must be 124
 
 // SleepState: op-multiplexed, one fixed size. Every peer sleeps
 // natively on its own machine; the wire carries who rests, and the host's sleeping flag.
-//   ClientRest (client -> host)   state and bed: the sender's own rest state, sent on a change.
+//   ClientRest (client -> host)   state and bed: the sender's own rest state, sent on a change; alive 1 while its
+//                                 player has not been dead since this rest began.
 //   HostAsleep (host -> clients)  state 0/1: the host's own isSleep, on a change and at the join.
 //   PeerRest   (host -> clients)  slot, state and bed: one peer's rest state (slot 0 = the host),
 //                                 on a change, at the join for every peer not awake, and with
@@ -3708,7 +3709,7 @@ struct SleepStatePayload {
     uint8_t op;     // 1 -- SleepOp
     uint8_t state;  // 1 -- SleepPeerState; HostAsleep uses 0/1 only
     uint8_t slot;   // 1 -- PeerRest: the peer it describes (0 = the host); 0 for the other ops
-    uint8_t _pad;   // 1
+    uint8_t alive;  // 1 -- ClientRest: 1 while the sender's player has not been dead since this rest began; else 0
     WireKey bed;    // 32 -- ClientRest / PeerRest: the bed's class name (empty: bedless or awake); empty for HostAsleep
 };
 static_assert(sizeof(SleepStatePayload) == 36, "SleepStatePayload must be 36 bytes");

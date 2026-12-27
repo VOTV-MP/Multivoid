@@ -34,6 +34,10 @@ bool IsSleeping();
 // only while asleep and keep it across a dream); empty with no bed or unresolved. Game thread.
 std::wstring BedClassName();
 
+// The gamemode's `bed`, the one slept in: set by sleep() and nulled after the wake's broadcast, so a POST on a wake
+// handler still reads it. Null with no bed (a faint), no gamemode or unresolved. Game thread.
+void* Bed();
+
 // mainGamemode.origPawn: the pawn `sleep` took from the controller before it possessed the sleeping
 // pawn, which is the player's body for the length of the rest. Null with no gamemode, unresolved or
 // unset; the pointer is as live as the game keeps it, so a caller holding it across ticks wraps it in a
@@ -69,6 +73,9 @@ void* FindBed();
 // The bed actor (bed_C or a descendant) nearest `from`, or null; one pass over the object index per
 // call, one-shot use only. Same descent test as FindBed.
 void* NearestBed(const FVector& from);
+// The bed of exactly class `className` (a bed_C or a descendant) nearest `from` and within `withinCm` of it; null when
+// no such class is loaded or none stands that near. One pass over that class's instances; one-shot use only.
+void* NearestBedOfClass(const std::wstring& className, const FVector& from, float withinCm);
 // Reflected gamemode.sleep(bed, dropItem=false, ignoreRagdoll=true) -- the
 // native entry incl. its validation gates (event/hunger/ragdoll aborts).
 bool CallSleep(void* bed);

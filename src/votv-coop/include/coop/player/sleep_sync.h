@@ -1,18 +1,17 @@
 // coop/player/sleep_sync.h -- who rests: each peer's sleep state, known to the host and to the other clients.
 // Game thread throughout.
 //
-// Every peer sleeps NATIVELY on its own machine: the game's own sleep entry, view, restore and wake
-// (a client's world is held at the normal rate by coop/player/sleep_rest). Nothing here holds a peer's
-// dilation, camera or wake, and nothing waits for anyone. What crosses the wire is the fact of rest:
-//   - each peer's state (awake, resting in a bed or fainted, dreaming in a nightmare) with the bed's
-//     class name, sent by a client to the host on a change and relayed by the host to every other client;
-//   - the host's own sleeping flag, which a client shows as one chat line when it rises (the world is
-//     about to run faster: the host's machine runs the game's native speed-up, and a client sees it
-//     through the host's clock and streams).
-// Late join: a joiner gets the host's flag and every non-awake state; a client repeats a non-awake state on each flag it gets.
-//
+// Every peer sleeps NATIVELY on its own machine: the game's own sleep entry, view, restore and wake (a client's world is
+// held at the normal rate by coop/player/sleep_rest). Nothing here holds a peer's dilation, camera or wake, and nothing
+// waits for anyone. The wire carries the fact of rest:
+//   - each peer's state (awake, resting in a bed or fainted, dreaming in a nightmare) with the bed's class name, from a
+//     client to the host on a change and relayed to the other clients; a client's report also says whether its player
+//     has been dead since the rest began (a death ends a rest through wakeup() too, and would read as a wake);
+//   - the host's own sleeping flag, which a client shows as one chat line when it rises.
+// Late join: a joiner gets the host's flag and every non-awake state; a client repeats a non-awake state on each flag.
 // A client holds dreamProbability at 0 for the session, so the game's own roll (a Delay(500) of world time held at 1)
-// never makes a second one; coop/player/nightmare_roll makes the rest's one roll at the host's pace. The host's own roll is never written (the game's native -1).
+// never makes a second one; coop/player/nightmare_roll makes the rest's one roll at the host's pace. The host's own roll
+// is never written (the game's native -1).
 
 #pragma once
 
@@ -20,6 +19,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <string>
 
 namespace coop::net { class Session; }
 
@@ -52,6 +52,12 @@ void OnDisconnectForSlot(int slot);
 // The rest state of `slot` as this peer knows it: on the host, from the clients' reports and its own
 // polls; on a client, from the host's relays (slot 0 the host). Awake for a slot out of range.
 coop::net::SleepPeerState PeerState(int slot);
+
+// HOST: what the sleeper's reports said besides the state (coop/world/sleep_events). The bed class its last rest that
+// was not Awake named, empty when it rested in none (a faint) or has not rested; and whether its player has lived
+// through the whole of that rest, false once it has left. Game thread.
+std::wstring PeerLastBed(int slot);
+bool PeerAlive(int slot);
 
 // A slot's rest state changed as this peer knows it: the host's own polled state (slot 0), a client's report the host
 // applied, the host's relay a client took, and a leaver set back to awake. The state itself changed, not only its bed.

@@ -4,8 +4,10 @@
 // the slept-in bed to the event and the player beside it on the next wake; treehouseSleep (event_arirTreehouseSleep_C)
 // sends the player to the treehouse pillow on the next wake; a dreamer (dreamer_C and its kin, the dreambase's among
 // them) waits in the gamemode's `dreamers` so the next nightmare is its dream.
-//   - The wake events, HOST: a client's wake from its rest (the sleep lane's state change) takes a waiting wake event:
-//     the bed nearest its body moved, a teleport order to the event's place, and the event ended.
+//   - The wake events, HOST: a living client's wake (its report going Resting to Awake) takes a waiting wake event,
+//     bed event first: the order to the event's place, then the bed it slept in moved and streamed until it rests, and
+//     the event ended. A death or a leave is no wake, nor is Resting to Dreaming; a client in a visited map or a seat is
+//     passed over and the event stays. The host's own wake is the game's; the bed it moved is streamed after it.
 //   - The dreamer, HOST to every client (DreamerState): the first dreamer's dream and day, sent when a dreamer's
 //     BeginPlay or Destroyed runs and at each join cut. A client's nightmare (nightmare_roll) dreams it and claims it
 //     (DreamerClaim); the host judges the claim (the sender alive and resting, the dream still waiting) and ends its
@@ -43,8 +45,10 @@ void* TakeWaitingDream();
 // [dev] the drill's reads: what this host took up, ran, received, took and refused, the dreams this client claimed,
 // and whether this client holds a waiting dreamer.
 struct DevCounts {
-    uint32_t wakesJudged = 0;     // HOST: client wakes the lane took up, a wake event run or not
+    uint32_t wakesJudged = 0;     // HOST: a client's Resting to Awake the lane has decided on, its player alive or not
+    uint32_t wakesOwed = 0;       // HOST: those of a sleeper that lived through its rest
     uint32_t wakeEventsRun = 0;
+    uint32_t bedsCoasted = 0;     // HOST: moved beds put on the driven-prop stream
     uint32_t dreamerEdges = 0;    // HOST: dreamer BeginPlays and Destroyeds the lane read after
     uint32_t claimsReceived = 0;
     uint32_t claimsTaken = 0;

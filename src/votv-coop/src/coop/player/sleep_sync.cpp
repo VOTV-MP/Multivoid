@@ -9,6 +9,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
+#include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState, DisplayName
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -16,6 +17,7 @@
 #include "ue_wrap/actors/sleep.h"
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerRagdollState
 #include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
@@ -39,6 +41,7 @@ SleepPeerState g_localState = SleepPeerState::Awake;
 WireKey        g_localBed{};              // the bed's class name while not awake, else empty
 bool           g_localSleeping = false;   // isSleep
 bool           g_dreamProbSuppressed = false;  // a client holds gamemode.dreamProbability at 0
+bool           g_diedInRest = false;      // this player has been dead since its rest began; held until the next rest
 void*          g_gmInst = nullptr;        // the gamemode the polled state belongs to
 
 // ---- what is known of every peer ------------------------------------------------------------------
@@ -46,6 +49,8 @@ void*          g_gmInst = nullptr;        // the gamemode the polled state belon
 // relayed it.
 SleepPeerState g_state[coop::net::kMaxPeers] = {};
 WireKey        g_bed[coop::net::kMaxPeers] = {};
+bool           g_alive[coop::net::kMaxPeers] = {};    // what the slot's report said of its player's life
+WireKey        g_lastBed[coop::net::kMaxPeers] = {};  // the bed its last rest that was not Awake named
 bool           g_hostSleeping = false;    // the host: its isSleep as last published. A client: the host's last flag.
 // A client: the state last sent to the host.
 SleepPeerState g_sentState = SleepPeerState::Awake;
@@ -60,9 +65,11 @@ std::vector<PeerRestFn>& PeerRestSubscribers() {
 }
 
 // Every write of a slot's state goes through here: the table, and the subscribers when the state itself changed (a
-// bed that changed under the same state is not an edge).
-void SetPeerState(int slot, SleepPeerState state, const WireKey& bed) {
+// bed that changed under the same state is not an edge). The life is stored first, so a subscriber reads it.
+void SetPeerState(int slot, SleepPeerState state, const WireKey& bed, bool alive) {
     const bool edge = g_state[slot] != state;
+    g_alive[slot] = alive;
+    if (state != SleepPeerState::Awake) g_lastBed[slot] = bed;
     g_state[slot] = state;
     g_bed[slot] = bed;
     if (!edge) return;
@@ -189,23 +196,24 @@ constexpr coop::net::IntentBudget kRestBudget{4.0f, 1.0f};
 struct PendingRest {
     SleepPeerState state = SleepPeerState::Awake;
     WireKey bed{};
+    bool alive = false;
     coop::net::LatestWins pace;
 };
 coop::roster_ledger::PerSlotState<PendingRest> g_pending;
 
-bool HoldsRest(int slot, SleepPeerState state, const WireKey& bed) {
-    return g_state[slot] == state && SameBed(g_bed[slot], bed);
+bool HoldsRest(int slot, SleepPeerState state, const WireKey& bed, bool alive) {
+    return g_state[slot] == state && g_alive[slot] == alive && SameBed(g_bed[slot], bed);
 }
 
 // HOST: a client's changed rest state, stored and relayed to every client but the reporter, as MTA's element-data
 // relay skips its source (CGame.cpp:2761, the skip at :2768). MTA relays to joined players only; ours is the same
 // through SendReliableToSlot's pre-world gate (coop/net/session.cpp:99).
-void ApplyRest(coop::net::Session* s, int slot, SleepPeerState state, const WireKey& bed) {
-    SetPeerState(slot, state, bed);
+void ApplyRest(coop::net::Session* s, int slot, SleepPeerState state, const WireKey& bed, bool alive) {
+    SetPeerState(slot, state, bed, alive);
     ++g_reportsApplied[slot];
     SendPeerRest(s, -1, slot, slot);
-    UE_LOGI("sleep_sync: slot %d is now %d (bed '%.*s')", slot, static_cast<int>(state),
-            static_cast<int>(bed.len), bed.data);
+    UE_LOGI("sleep_sync: slot %d is now %d (bed '%.*s', alive %d)", slot, static_cast<int>(state),
+            static_cast<int>(bed.len), bed.data, alive ? 1 : 0);
 }
 
 // ---- this peer's own state ------------------------------------------------------------------------
@@ -225,6 +233,7 @@ void SendClientRest(coop::net::Session* s) {
     SleepStatePayload p{};
     p.op = static_cast<uint8_t>(SleepOp::ClientRest);
     p.state = static_cast<uint8_t>(g_localState);
+    p.alive = g_diedInRest ? 0 : 1;
     p.bed = g_localBed;
     if (s->SendReliableToSlot(0, coop::net::ReliableKind::SleepState, &p, sizeof(p))) {
         g_sentState = g_localState;
@@ -254,11 +263,21 @@ void Tick() {
         std::memset(&g_localBed, 0, sizeof(g_localBed));
         g_localSleeping = false;
         g_dreamProbSuppressed = false;
+        g_diedInRest = false;
     }
 
     SleepPeerState state = SleepPeerState::Awake;
     bool sleeping = false;
     if (!ReadLocal(&state, &sleeping)) return;
+    // Has this player been dead since its rest began? A death ends the rest through the game's wakeup(), which reads
+    // as a wake; one killed while fainted gets no wakeup() and reads Awake only after the revive. So the flag is latched
+    // while the rest lasts and until the next one. Read only while a rest lasts or ends.
+    if (state != SleepPeerState::Awake && g_localState == SleepPeerState::Awake) g_diedInRest = false;
+    if (state != SleepPeerState::Awake || g_localState != SleepPeerState::Awake) {
+        bool ragdoll = false, dead = false;
+        void* const me = coop::players::Registry::Get().Local();
+        if (me && ue_wrap::engine::ReadMainPlayerRagdollState(me, ragdoll, dead) && dead) g_diedInRest = true;
+    }
     if (state != g_localState || sleeping != g_localSleeping) {
         // The bed is read at the edge only: the gamemode sets it before isSleep rises, and a read per tick
         // would allocate. Into a dream the bed is kept as published: the non-ariral wakeup() clears
@@ -280,8 +299,8 @@ void Tick() {
             g_hostSleeping = sleeping;
             if (s->connected()) SendHostAsleep(s, -1);
         }
-        if (!HoldsRest(0, g_localState, g_localBed)) {
-            SetPeerState(0, g_localState, g_localBed);
+        if (!HoldsRest(0, g_localState, g_localBed, !g_diedInRest)) {
+            SetPeerState(0, g_localState, g_localBed, !g_diedInRest);
             if (s->connected()) SendPeerRest(s, -1, 0);
         }
         return;
@@ -307,6 +326,7 @@ void OnReliable(const uint8_t* payload, size_t len, uint8_t senderSlot) {
                                            ? SleepPeerState::Resting
                                            : SleepPeerState::Dreaming))
         return Refuse("state", senderSlot);
+    if (p.alive > 1) return Refuse("alive", senderSlot);
     BedRefusal fault{};
     if (BedFaulty(p.bed, &fault)) return RefuseBed(fault, senderSlot);
     if (p.op == static_cast<uint8_t>(SleepOp::HostAsleep)) {
@@ -323,14 +343,16 @@ void OnReliable(const uint8_t* payload, size_t len, uint8_t senderSlot) {
         if (!s->IsSlotWorldReady(senderSlot)) return Refuse("slot", senderSlot);
         const SleepPeerState state = static_cast<SleepPeerState>(p.state);
         if (state == SleepPeerState::Awake && p.bed.len != 0) return RefuseBed(BedRefusal::AwakeWithBed, senderSlot);
+        const bool alive = p.alive != 0;
         PendingRest& pend = g_pending[senderSlot];
-        if (HoldsRest(senderSlot, state, p.bed)) {
+        if (HoldsRest(senderSlot, state, p.bed, alive)) {
             pend.pace.Withdraw();
             return;
         }
         pend.state = state;
         pend.bed = p.bed;
-        if (pend.pace.Offer(kRestBudget, coop::net::NowMs())) ApplyRest(s, senderSlot, state, p.bed);
+        pend.alive = alive;
+        if (pend.pace.Offer(kRestBudget, coop::net::NowMs())) ApplyRest(s, senderSlot, state, p.bed, alive);
         return;
     }
 
@@ -351,8 +373,8 @@ void OnReliable(const uint8_t* payload, size_t len, uint8_t senderSlot) {
     case SleepOp::PeerRest: {
         if (p.slot >= coop::net::kMaxPeers) return Refuse("slot", senderSlot);
         const SleepPeerState state = static_cast<SleepPeerState>(p.state);
-        if (!HoldsRest(p.slot, state, p.bed)) {
-            SetPeerState(p.slot, state, p.bed);
+        if (!HoldsRest(p.slot, state, p.bed, p.alive != 0)) {
+            SetPeerState(p.slot, state, p.bed, p.alive != 0);
             UE_LOGI("sleep_sync: peer %u is now %d (bed '%.*s')", static_cast<unsigned>(p.slot),
                     static_cast<int>(state), static_cast<int>(p.bed.len), p.bed.data);
         }
@@ -378,9 +400,20 @@ void OnDisconnectForSlot(int slot) {
     if (!s || !IsHost(s)) return;
     if (slot <= 0 || slot >= static_cast<int>(coop::net::kMaxPeers)) return;
     g_pending[slot].pace.Withdraw();
+    g_alive[slot] = false;  // a leave is no wake
+    g_lastBed[slot] = WireKey{};
     if (g_state[slot] == SleepPeerState::Awake) return;  // every client already holds it awake
-    SetPeerState(slot, SleepPeerState::Awake, WireKey{});
+    SetPeerState(slot, SleepPeerState::Awake, WireKey{}, false);
     SendPeerRest(s, -1, slot);
+}
+
+std::wstring PeerLastBed(int slot) {
+    if (slot < 0 || slot >= static_cast<int>(coop::net::kMaxPeers)) return std::wstring();
+    return coop::net::StringFromWireKey(g_lastBed[slot]);
+}
+
+bool PeerAlive(int slot) {
+    return slot >= 0 && slot < static_cast<int>(coop::net::kMaxPeers) && g_alive[slot];
 }
 
 void SubscribePeerRest(PeerRestFn fn) {
@@ -407,12 +440,12 @@ void PayOwed(coop::net::Session& session) {
     for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers); ++slot) {
         PendingRest& pend = g_pending[slot];
         if (!pend.pace.Owed()) continue;
-        if (HoldsRest(slot, pend.state, pend.bed)) {  // the slot's own arrival or leaving got there first
+        if (HoldsRest(slot, pend.state, pend.bed, pend.alive)) {  // the slot's own arrival or leaving got there first
             pend.pace.Withdraw();
             continue;
         }
         if (now == 0) now = coop::net::NowMs();
-        if (pend.pace.Due(kRestBudget, now)) ApplyRest(&session, slot, pend.state, pend.bed);
+        if (pend.pace.Due(kRestBudget, now)) ApplyRest(&session, slot, pend.state, pend.bed, pend.alive);
     }
 }
 
@@ -435,8 +468,11 @@ void OnDisconnect() {
     std::memset(&g_localBed, 0, sizeof(g_localBed));
     g_localSleeping = false;
     g_gmInst = nullptr;
+    g_diedInRest = false;
     for (auto& st : g_state) st = SleepPeerState::Awake;
     std::memset(g_bed, 0, sizeof(g_bed));
+    for (bool& a : g_alive) a = false;
+    std::memset(g_lastBed, 0, sizeof(g_lastBed));
     g_hostSleeping = false;
     g_saidMode = -1;
     g_sentState = SleepPeerState::Awake;
