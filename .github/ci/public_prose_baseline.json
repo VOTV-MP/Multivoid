@@ -1,9 +1,9 @@
 {
-  "as_of": "915ba18573",
+  "as_of": "c71df54873",
   "note": "measured on the working tree; as_of is HEAD at that moment",
   "counters": {
-    "md.files": 93,
-    "md.lines": 15298,
+    "md.files": 94,
+    "md.lines": 15638,
     "md.over_600": 0,
     "md.cyrillic": 74,
     "md.user": 1,
@@ -19,7 +19,7 @@
     "md.dead_paths": 0,
     "md.name_case": 0,
     "other.over_800": 0,
-    "other.files": 114,
+    "other.files": 119,
     "other.cyrillic": 1,
     "other.user": 7,
     "other.verbatim": 9,
@@ -31,7 +31,7 @@
     "other.ptr_claude": 1,
     "other.ptr_security": 1,
     "other.dead_docpath": 0,
-    "src.comment_lines": 128134,
+    "src.comment_lines": 131616,
     "src.comment_cyrillic": 0,
     "src.comment_user": 0,
     "src.comment_verbatim": 0,
@@ -59,8 +59,8 @@
     "src.comment_dead_ini_key": 0,
     "src.comment_dead_member": 0,
     "src.dead_declarations": 0,
-    "src.comment_permille": 156,
-    "src.files": 4979,
+    "src.comment_permille": 152,
+    "src.files": 5292,
     "src.files_not_swept": 0
   }
 }
