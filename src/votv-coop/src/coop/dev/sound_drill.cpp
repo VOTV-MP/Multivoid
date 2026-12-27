@@ -17,13 +17,16 @@
 #include "coop/world/sound_catalog.h"
 #include "coop/world/sound_relay.h"
 #include "harness/autotest/peer_signal.h"
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/devices/grime.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_path.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/hit_result.h"
 
 #include <windows.h>
 
@@ -51,13 +54,13 @@ constexpr int kMaxTries = 6;
 constexpr float kFarCm = 8000.f;        // the far arm's place, from the sender's body: far past any swing's reach
 constexpr int kPeers = 3;
 
-enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index, Grime };
+enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index, Grime, Tool };
 
 Arm TheArm() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::sound_drill);
         return v == "hit" ? Arm::Hit : v == "knock" ? Arm::Knock : v == "far" ? Arm::Far
-             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : v == "grime" ? Arm::Grime : Arm::Off;
+             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : v == "grime" ? Arm::Grime : v == "tool" ? Arm::Tool : Arm::Off;
     }();
     return a;
 }
@@ -70,6 +73,7 @@ const char* Tag() {
     case Arm::HostWorld: return "sound-hostworld";
     case Arm::Index: return "sound-index";
     case Arm::Grime: return "sound-grime";
+    case Arm::Tool: return "sound-tool";
     default: return "sound-off";
     }
 }
@@ -371,6 +375,99 @@ void GrimeHost() {
         Decide(RV::Outcome::Pass, "the scrubbed decal's squelch played on client 1 (%s) and on client 2 (%s)", a.c_str(), b.c_str());
 }
 
+// ---- tool ------------------------------------------------------------------------------------
+
+constexpr const wchar_t* kSawPath = L"/Game/audio/effects/sawSaw_Cue.sawSaw_Cue";
+R::InstanceOffset g_sawPlayer{L"player"}, g_sawTarget{L"sawingprop"};
+
+// Client 1: every held item's sound of the table loads, and the path its object has here leads back to its own entry.
+// False once it has decided.
+bool ToolPathsHold() {
+    int checked = 0, respelt = 0;
+    for (uint16_t i = 1; i <= SC::Size(); ++i) {
+        const SC::Entry* const e = SC::Find(i);
+        if (!e || !(e->callers & SC::kHand)) continue;
+        ++checked;
+        void* const sound = ue_wrap::asset_load::LoadObjectByPath(e->path.c_str());
+        const std::wstring path = ue_wrap::object_path::Of(sound);
+        if (path != e->path) ++respelt;
+        if (sound && SC::IndexOf(path) == i) continue;
+        Decide(RV::Outcome::Fail, "the table's '%ls' %s '%ls'", e->path.c_str(), sound ? "is not found by its object's path" : "did not load",
+               path.c_str());
+        return false;
+    }
+    UE_LOGI("%sclient 1: %d held items' sounds load and are found (%d spelt in another case)", kHead, checked, respelt);
+    return true;
+}
+
+// Client 1: a hacksaw in the hand, a look at the floor, then the saw's own sound for a cut of what the look strikes.
+void ToolActor() {
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me) return;
+    if (g_stage == 0) {
+        if (!ue_wrap::asset_load::Available()) {
+            Decide(RV::Outcome::Invalid, "client 1 has no asset loader: the table's sounds cannot be checked");
+            return;
+        }
+        if (!SC::Ready() || !ToolPathsHold()) return;   // the table is tried again on the next tick
+        const bool held = coop::dev::drill_hand::TakeIntoHandNow(L"hacksaw", L"prop_hacksaw_C");
+        void* const pc = E::GetController(me);
+        ue_wrap::FRotator r = pc ? E::GetControlRotation(pc) : ue_wrap::FRotator{};
+        r.Pitch = -70.f;
+        if (pc) E::SetControlRotation(pc, r);
+        UE_LOGI("%sclient 1: a hacksaw in the hand (%d), looking at the floor", kHead, held ? 1 : 0);
+        g_stage = 1;
+        g_nextTryAt = Now() + kTryEveryMs;
+        return;
+    }
+    if (g_stage != 1 || Now() < g_nextTryAt) return;
+    g_nextTryAt = Now() + kTryEveryMs;
+    ++g_tries;
+    E::MainPlayerGrabState gs{};
+    void* const saw = E::ReadMainPlayerGrabState(me, gs) ? gs.holdingActor : nullptr;
+    const int32_t playerOff = g_sawPlayer.Of(saw), targetOff = g_sawTarget.Of(saw);
+    ue_wrap::hit_result::Hit hit;
+    const bool ready = playerOff >= 0 && targetOff >= 0 && ue_wrap::hit_result::ReadField(me, L"hitresult", &hit) &&
+                       hit.blocking && hit.actor;
+    const SR::Counts before = SR::GetCounts();
+    bool ran = false;
+    if (ready) {   // the saw sounds only while its player still looks at what it cuts
+        void** const target = reinterpret_cast<void**>(static_cast<uint8_t*>(saw) + targetOff);
+        *reinterpret_cast<void**>(static_cast<uint8_t*>(saw) + playerOff) = me;
+        *target = hit.actor;
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(saw), L"sawSound"));
+        ran = f.valid() && ue_wrap::Call(saw, f);
+        *target = nullptr;
+    }
+    const SR::Counts after = SR::GetCounts();
+    UE_LOGI("%sclient 1: saw %d (in hand=%d, looks at something=%d, ran=%d)", kHead, g_tries, saw ? 1 : 0, ready ? 1 : 0, ran ? 1 : 0);
+    if (after.notCatalogued > before.notCatalogued)
+        Decide(RV::Outcome::Fail, "client 1's saw played a sound the table does not hold for a held item");
+    else if (after.playedHere > before.playedHere && after.sent == before.sent)
+        Decide(RV::Outcome::Fail, "client 1's saw played index %u here and sent nothing for it", static_cast<unsigned>(after.lastPlayedHere));
+    else if (after.playedHere > before.playedHere) {
+        g_stage = 2;
+        Enter("the other peers playing the saw");
+    } else if (g_tries >= kMaxTries)
+        Decide(RV::Outcome::Invalid, "client 1 sawed %d times and the game played no sound for it", g_tries);
+}
+
+void ToolHost() {
+    const SR::Counts c = SR::GetCounts();
+    SR::Refusal why{};
+    if (const char* const refused = RefusalOtherThan(SR::Refusal::kCount, why)) {
+        const bool blind = why == SR::Refusal::NotReady || why == SR::Refusal::NoBody;
+        Decide(blind ? RV::Outcome::Invalid : RV::Outcome::Fail, "the host refused client 1's saw as '%s'", refused);
+        return;
+    }
+    std::string heard;
+    if (c.played < 1 || !PeekOf("heard", 2, heard)) return;
+    const unsigned saw = SC::IndexOf(kSawPath);
+    const bool same = saw && c.lastPlayed == saw && heard == "index " + std::to_string(saw);
+    Decide(same ? RV::Outcome::Pass : RV::Outcome::Fail, "client 1's saw is index %u; the host played index %u and client 2 %s", saw,
+           static_cast<unsigned>(c.lastPlayed), heard.c_str());
+}
+
 // ---- far, hostworld, index -------------------------------------------------------------------
 
 // Client 1 sends the host the arm's sound once: a raw SoundAt as an honest client would not.
@@ -454,6 +551,11 @@ void Tick(coop::net::Session* session) {
         break;
     case Arm::Knock:
         if (host) KnockHost();
+        else SayHeard();
+        break;
+    case Arm::Tool:
+        if (host) ToolHost();
+        else if (slot == 1) ToolActor();
         else SayHeard();
         break;
     case Arm::Grime:

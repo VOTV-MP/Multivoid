@@ -11,6 +11,7 @@
 #include <algorithm>
 #include <chrono>
 #include <cmath>
+#include <iterator>
 #include <string>
 #include <unordered_map>
 #include <vector>
@@ -37,6 +38,51 @@ constexpr const wchar_t* kFuelPath = L"/Game/audio/effects/fuel1.fuel1";
 // The effect items' fire sound (prop_zerogun_C: volume 1, pitch 1; prop_arirDisint_C: 1, 2; prop_inator_C, the cookinator's left use:
 // 0.25, 2): one sound, three PlaySound2D calls, so one entry holding all three ranges.
 constexpr const wchar_t* kArirFirePath = L"/Game/audio/effects/arirGunFire1.arirGunFire1";
+
+// What every other tool or item plays to the player holding it, with the volume and pitch ranges its PlaySound2D calls pass:
+// the welder, the hacksaw, the toolbox and the tape, the toolgun, the soft gravity gun, the comet rifle, the sonic gun, the
+// garbage gun's eight, a grenade's pin, the yeeter, the Erie gun, the crank flashlight, batteries, a vaccine, coal, the car
+// keys, the metal detector's two, a drink, a pour, a tin. The coin gun's coin is not here: a client's sale is the host's.
+struct ToolSound {
+    const wchar_t* path;
+    float volumeMin, volumeMax;
+    float pitchMin, pitchMax;
+};
+constexpr ToolSound kToolSounds[] = {
+    {L"/Game/audio/effects/weld_A.weld_A", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/weld_B.weld_B", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/sawSaw_Cue.sawSaw_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/toolboxFix_Cue.toolboxFix_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/newsounds/effects/ductTapeTear_Cue.ductTapeTear_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/atvgunshoot-01.atvgunshoot-01", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/atvgunshoot-02.atvgunshoot-02", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/gravigun_object_grab.gravigun_object_grab", 1.f, 1.f, 1.25f, 1.25f},
+    {L"/Game/audio/effects/gravigun_object_release.gravigun_object_release", 1.f, 1.f, 1.25f, 1.25f},
+    {L"/Game/audio/effects/gravigun_object_throw_Cue.gravigun_object_throw_Cue", 1.f, 1.f, 1.9f, 2.f},
+    {L"/Game/audio/effects/sonicGun.sonicGun", 10.f, 10.f, 0.1f, 4.f},
+    {L"/Game/audio/effects/physics/break/break_metal_cue.break_metal_cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/physics/break/break_paper_cue.break_paper_cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/physics/break/break_plastic_Cue.break_plastic_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/physics/break/break_wood_Cue.break_wood_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/physics/break/break_drive_cue.break_drive_cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/break_flesh_Cue.break_flesh_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/physics/impact/impact_bodyH_slap_Cue.impact_bodyH_slap_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/physics/impact/impact_rubber_Cue.impact_rubber_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/tick1.tick1", 0.5f, 1.f, 0.5f, 2.f},
+    {L"/Game/audio/effects/SUPERBOOM.SUPERBOOM", 1.f, 1.f, 0.95f, 2.f},
+    {L"/Game/audio/effects/qwak.qwak", 1.f, 1.f, 2.f, 2.f},
+    {L"/Game/audio/ui/crankFlashlight.crankFlashlight", 0.5f, 0.5f, 1.f, 1.5f},
+    {L"/Game/audio/effects/fleshlightReload.fleshlightReload", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/physics/impact/flesh_impact_Cue.flesh_impact_Cue", 0.5f, 0.5f, 2.f, 2.f},
+    {L"/Game/audio/effects/physics/impact/impact_concrete_Cue.impact_concrete_Cue", 0.5f, 0.5f, 1.25f, 1.25f},
+    {L"/Game/audio/sort/buttonshort12.buttonshort12", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/sort/buttonlong6.buttonlong6", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/sort/buttonlong7.buttonlong7", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/ui/eat_drink_Cue.eat_drink_Cue", 1.f, 1.f, 1.f, 1.f},
+    {L"/Game/audio/effects/fuel1.fuel1", 0.5f, 1.f, 0.5f, 1.f},
+    {L"/Game/audio/effects/eat.eat", 0.5f, 1.f, 1.f, 1.1f},
+    {L"/Game/audio/effects/physics/damage/damage_metal_0.damage_metal_0", 0.2f, 0.2f, 2.f, 2.f},
+};
 
 constexpr uint64_t kRetryMs = 3000;
 
@@ -78,6 +124,20 @@ void Add(std::vector<Entry>& entries, const Entry& e) {
     entries.push_back(e);
 }
 
+// An object's name keeps the spelling the engine met first, whatever case the asset's own path is written in, so a sound
+// is looked up without case.
+std::wstring Folded(std::wstring path) {
+    for (wchar_t& c : path)
+        if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c + (L'a' - L'A'));
+    return path;
+}
+
+// The drill's red arm: the tools' sounds are left out of the table.
+bool ToolsOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_tools_off);
+    return s;
+}
+
 bool IndexCheckOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_index_check_off);
     return s;
@@ -109,7 +169,7 @@ bool Ready() {
         return false;
     }
     std::vector<Entry> entries;
-    entries.reserve(cues.size() + 8);
+    entries.reserve(cues.size() + 8 + std::size(kToolSounds));
     for (const std::wstring& c : cues) entries.push_back({c, kAttack, kAttDefault, 1.f, 1.f, 1.f, 1.f});
     entries.push_back({kKnockPath, kKnock, kAttDefaultNoAo, 1.f, 1.f, 0.5f, 0.5f});
     entries.push_back({kBellPath, kBell, nullptr, 1.f, 1.f, 0.8f, 1.f});
@@ -120,6 +180,9 @@ bool Ready() {
     Add(entries, {kSplashPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
     Add(entries, {kFuelPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
     Add(entries, {kArirFirePath, kHand, kAttDefault, 0.25f, 1.f, 1.f, 2.f});
+    if (!ToolsOff())
+        for (const ToolSound& t : kToolSounds)
+            Add(entries, {t.path, kHand, kAttDefault, t.volumeMin, t.volumeMax, t.pitchMin, t.pitchMax});
     std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path < b.path; });
     // A path named twice would give one sound two indexes: not a table to speak by.
     if (std::adjacent_find(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path == b.path; }) !=
@@ -130,10 +193,10 @@ bool Ready() {
     }
     g_entries = std::move(entries);
     g_index.clear();
-    for (size_t i = 0; i < g_entries.size(); ++i) g_index.emplace(g_entries[i].path, static_cast<uint16_t>(i + 1));
+    for (size_t i = 0; i < g_entries.size(); ++i) g_index.emplace(Folded(g_entries[i].path), static_cast<uint16_t>(i + 1));
     g_digest = DigestOf(g_entries);
     g_built = true;
-    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark, the cleaning sounds and the effect items' fire sound)",
+    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark and the held items' sounds)",
             g_entries.size(), g_digest, cues.size());
     return true;
 }
@@ -143,7 +206,7 @@ size_t Size() { return g_built ? g_entries.size() : 0; }
 
 uint16_t IndexOf(const std::wstring& path) {
     if (!g_built) return 0;
-    const auto it = g_index.find(path);
+    const auto it = g_index.find(Folded(path));
     return it == g_index.end() ? 0 : it->second;
 }
 
