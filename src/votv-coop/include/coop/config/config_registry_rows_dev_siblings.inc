@@ -312,3 +312,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_break_blast.inc"
 // The model catalog's stand-in address: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_catalog.inc"
+// The poo drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_poo.inc"

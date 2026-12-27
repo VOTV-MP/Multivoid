@@ -11,4 +11,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/disc_take_drill.cpp
     src/coop/dev/deck_row_drill.cpp
     src/coop/dev/placed_end_drill.cpp
+    src/coop/dev/poo_drill.cpp
 )
