@@ -1,6 +1,7 @@
 //! The commands the bot has, and what each gets back. Pure: it is told who asked for what and
 //! answers with what to do, with no connection to anything.
 
+use crate::bug_pointer::{BugPointer, Tapped};
 use crate::code_answer::lines;
 use crate::code_finder::find;
 use crate::code_table::CodeTable;
@@ -17,9 +18,17 @@ use twilight_model::http::interaction::{
 
 pub struct Command {
     pub name: &'static str,
-    pub description: &'static Pair,
-    /// The one text the command requires.
-    pub input: Option<Input>,
+    pub shape: Shape,
+}
+
+pub enum Shape {
+    /// `/name`: what it says of itself, and the one text it requires.
+    Slash {
+        description: &'static Pair,
+        input: Option<Input>,
+    },
+    /// An entry in a message's Apps menu: its name is all a person sees, so it has two.
+    Apps { name: &'static Pair },
 }
 
 pub struct Input {
@@ -32,21 +41,32 @@ const GAMES: &str = "games";
 const CODE: &str = "code";
 /// Also the name of what `/code` takes.
 const TYPED: &str = "code";
+const BUGS: &str = texts::BUGS_COMMAND.en;
 
 pub const COMMANDS: &[Command] = &[
     Command {
         name: GAMES,
-        description: &texts::GAMES_COMMAND,
-        input: None,
+        shape: Shape::Slash {
+            description: &texts::GAMES_COMMAND,
+            input: None,
+        },
     },
     Command {
         name: CODE,
-        description: &texts::CODE_COMMAND,
-        input: Some(Input {
-            name: TYPED,
+        shape: Shape::Slash {
             description: &texts::CODE_COMMAND,
-            longest: 12,
-        }),
+            input: Some(Input {
+                name: TYPED,
+                description: &texts::CODE_COMMAND,
+                longest: 12,
+            }),
+        },
+    },
+    Command {
+        name: BUGS,
+        shape: Shape::Apps {
+            name: &texts::BUGS_COMMAND,
+        },
     },
 ];
 
@@ -58,6 +78,8 @@ pub struct Ask<'a> {
     pub locale: Option<&'a str>,
     /// What was typed for the command.
     pub typed: Option<&'a str>,
+    /// The message whose Apps menu was used.
+    pub tapped: Option<Tapped<'a>>,
 }
 
 impl<'a> Ask<'a> {
@@ -72,12 +94,17 @@ impl<'a> Ask<'a> {
                 _ => None,
             })
         });
+        let tapped = data.and_then(|data| {
+            let messages = &data.resolved.as_ref()?.messages;
+            messages.get(&data.target_id?.cast()).map(Tapped::of)
+        });
         Ask {
             guild: interaction.guild_id.map(|id| id.get()),
             person: interaction.author_id().map(|id| id.get()),
             command: data.map(|data| data.name.as_str()),
             locale: interaction.locale.as_deref(),
             typed,
+            tapped,
         }
     }
 }
@@ -87,20 +114,36 @@ pub enum Action {
     Ignore,
     Say(String),
     NeedList(Lang),
+    /// Post `text` under the tapped message, then tell the one who tapped how it went.
+    Point {
+        room: u64,
+        message: u64,
+        text: &'static str,
+        lang: Lang,
+    },
+}
+
+/// Who asked, in which language and when.
+struct Turn {
+    person: u64,
+    lang: Lang,
+    now: Instant,
 }
 
 pub struct Commands {
     guilds: Vec<u64>,
     table: Arc<CodeTable>,
+    pointer: BugPointer,
     limits: Limits,
     asked: u64,
 }
 
 impl Commands {
-    pub fn new(guilds: Vec<u64>, table: Arc<CodeTable>) -> Self {
+    pub fn new(guilds: Vec<u64>, table: Arc<CodeTable>, pointer: BugPointer) -> Self {
         Commands {
             guilds,
             table,
+            pointer,
             limits: Limits::default(),
             asked: 0,
         }
@@ -112,27 +155,32 @@ impl Commands {
         let (Some(guild), Some(person), Some(name)) = (ask.guild, ask.person, ask.command) else {
             return Action::Ignore;
         };
-        let run: fn(&Self, &Ask, Lang) -> Action = match name {
+        let run: fn(&mut Self, &Ask, &Turn) -> Action = match name {
             GAMES => Self::games,
             CODE => Self::code,
+            BUGS => Self::point,
             _ => return Action::Ignore,
         };
         if !self.guilds.contains(&guild) {
             return Action::Ignore;
         }
         self.asked += 1;
-        let lang = Lang::from_locale(ask.locale);
+        let turn = Turn {
+            person,
+            lang: Lang::from_locale(ask.locale),
+            now,
+        };
         if !self.limits.allow(person, now) {
-            return Action::Say(texts::SLOW.get(lang).to_string());
+            return Action::Say(texts::SLOW.get(turn.lang).to_string());
         }
-        run(self, ask, lang)
+        run(self, ask, &turn)
     }
 
-    fn games(&self, _: &Ask, lang: Lang) -> Action {
-        Action::NeedList(lang)
+    fn games(&mut self, _: &Ask, turn: &Turn) -> Action {
+        Action::NeedList(turn.lang)
     }
 
-    fn code(&self, ask: &Ask, lang: Lang) -> Action {
+    fn code(&mut self, ask: &Ask, turn: &Turn) -> Action {
         let typed = ask.typed.unwrap_or_default().trim();
         let mut codes = find(typed, &self.table).codes;
         if codes.is_empty() {
@@ -140,10 +188,25 @@ impl Commands {
             codes = find(&format!("MV-{typed}"), &self.table).codes;
         }
         Action::Say(if codes.is_empty() {
-            texts::NO_CODE.get(lang).to_string()
+            texts::NO_CODE.get(turn.lang).to_string()
         } else {
-            lines(&codes, lang)
+            lines(&codes, turn.lang)
         })
+    }
+
+    fn point(&mut self, ask: &Ask, turn: &Turn) -> Action {
+        let Some(tapped) = &ask.tapped else {
+            return Action::Ignore;
+        };
+        match self.pointer.on_tap(turn.person, tapped, turn.now) {
+            Ok(text) => Action::Point {
+                room: tapped.room,
+                message: tapped.id,
+                text,
+                lang: turn.lang,
+            },
+            Err(refusal) => Action::Say(refusal.get(turn.lang).to_string()),
+        }
     }
 
     /// The commands asked for since the last call.
@@ -189,16 +252,28 @@ pub fn later() -> InteractionResponse {
 #[cfg(test)]
 mod tests {
     use super::{later, say, Action, Ask, Commands};
+    use crate::bug_pointer::{BugPointer, Tapped};
+    use crate::code_answer::Rooms;
     use crate::code_table::CodeTable;
     use crate::texts::{self, Lang};
     use std::sync::Arc;
     use std::time::Instant;
     use twilight_model::application::interaction::Interaction;
+    use twilight_model::util::Timestamp;
 
     const HOME: u64 = 11;
 
     fn commands() -> Commands {
-        Commands::new(vec![HOME], Arc::new(CodeTable::built_in().unwrap()))
+        let rooms = Rooms {
+            guilds: vec![HOME],
+            trial_webhook: None,
+            quiet: Vec::new(),
+            quiet_roles: Vec::new(),
+            russian: Vec::new(),
+        };
+        let table = Arc::new(CodeTable::built_in().unwrap());
+        let pointer = BugPointer::new(&rooms, table.clone());
+        Commands::new(rooms.guilds, table, pointer)
     }
 
     fn ask<'a>(guild: Option<u64>, locale: Option<&'a str>) -> Ask<'a> {
@@ -208,6 +283,7 @@ mod tests {
             command: Some("games"),
             locale,
             typed: None,
+            tapped: None,
         }
     }
 
@@ -292,6 +368,56 @@ mod tests {
         assert_eq!((ask.guild, ask.person), (Some(11), Some(5)));
         assert_eq!((ask.command, ask.locale), (Some("code"), Some("ru")));
         assert_eq!(ask.typed, Some("T01"));
+        assert!(ask.tapped.is_none());
+    }
+
+    #[test]
+    fn what_is_read_of_a_tapped_message() {
+        let epoch = Timestamp::from_secs(0).unwrap().iso_8601().to_string();
+        let json = r#"{"id":"1","application_id":"2","type":2,"token":"t","version":1,
+            "attachment_size_limit":1,"authorizing_integration_owners":{},"entitlements":[],
+            "guild_id":"11","locale":"en-US",
+            "member":{"roles":[],"joined_at":null,"deaf":false,"mute":false,"flags":0,
+                      "user":{"id":"5","username":"u","discriminator":"0","avatar":null}},
+            "data":{"id":"3","name":"Where bugs go","type":3,"target_id":"30","resolved":
+              {"messages":{"30":{"id":"30","channel_id":"20","type":0,"content":"it crashed",
+                "author":{"id":"6","username":"v","discriminator":"0","avatar":null},
+                "attachments":[],"embeds":[],"mentions":[],"mention_roles":[],
+                "mention_everyone":false,"pinned":false,"tts":false,
+                "timestamp":"SENT","edited_timestamp":null}}}}}"#
+            .replace("SENT", &epoch);
+        let interaction: Interaction = serde_json::from_str(&json).unwrap();
+        let ask = Ask::of(&interaction);
+        assert_eq!(ask.command, Some("Where bugs go"));
+        let tapped = ask.tapped.unwrap();
+        assert_eq!((tapped.room, tapped.id, tapped.machine), (20, 30, false));
+        assert_eq!(tapped.text, "it crashed");
+    }
+
+    #[test]
+    fn a_tap_posts_the_pointer_once_and_answers_the_one_who_tapped() {
+        let mut commands = commands();
+        let now = Instant::now();
+        let tap = |person| Ask {
+            person: Some(person),
+            command: Some("Where bugs go"),
+            tapped: Some(Tapped {
+                room: 20,
+                id: 30,
+                machine: false,
+                text: "it crashed",
+            }),
+            ..ask(Some(HOME), Some("ru"))
+        };
+        let posted = Action::Point {
+            room: 20,
+            message: 30,
+            text: texts::BUGS.en,
+            lang: Lang::Ru,
+        };
+        assert_eq!(commands.answer(&tap(5), now), posted);
+        let again = Action::Say(texts::ALREADY.ru.to_string());
+        assert_eq!(commands.answer(&tap(6), now), again);
     }
 
     #[test]

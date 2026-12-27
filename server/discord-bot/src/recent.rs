@@ -26,8 +26,12 @@ impl<K: PartialEq> Recent<K> {
             .any(|(held, at)| held == key && now.saturating_duration_since(*at) < self.keep)
     }
 
+    pub fn forget(&mut self, key: &K) {
+        self.noted.retain(|(held, _)| held != key);
+    }
+
     pub fn note(&mut self, key: K, now: Instant) {
-        self.noted.retain(|(held, _)| *held != key);
+        self.forget(&key);
         if self.noted.len() >= self.most {
             self.noted.pop_front();
         }

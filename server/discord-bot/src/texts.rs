@@ -74,6 +74,19 @@ texts! {
     SLOW: "Too many commands, wait a minute.", "Слишком много команд, подождите минуту.";
     NO_NAME: "(no name)", "(без названия)";
     CODE_COMMAND: "What an error code means", "Что значит код ошибки";
+    // The entry of a message's Apps menu, and what it says under that message and to whoever
+    // tapped it. The menu words are the game's own.
+    BUGS_COMMAND: "Where bugs go", "Куда писать о багах";
+    BUGS: "Did you try it without other mods? If it still happens, please report it on GitHub, \
+           in chat it gets lost: <https://github.com/VOTV-MP/Multivoid/issues/new/choose>\n\
+           In the game, `Settings > Multiplayer: Help > Report a bug` makes a zip to attach.",
+          "Пробовали без других модов? Если без них тоже ломается, напишите на GitHub, в чате это \
+           потеряется: <https://github.com/VOTV-MP/Multivoid/issues/new/choose>\n\
+           В игре `Настройки > Мультиплеер: Справка > Сообщить об ошибке` делает zip, приложите его.";
+    DONE: "Done.", "Готово.";
+    ALREADY: "Somebody already answered that one.", "На это уже ответили.";
+    NOT_HERE: "Not here.", "Здесь не нужно.";
+    CANNOT_WRITE: "I can't write in this channel.", "Я не могу писать в этом канале.";
     NO_CODE: "There is no code like that. They look like `MV-T01`.",
              "Такого кода нет. Коды выглядят так: `MV-T01`.";
 }

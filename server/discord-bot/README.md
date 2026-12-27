@@ -8,6 +8,8 @@ The Discord bot of the project. It answers in Russian or in English.
 - A code written in a message gets a reply with its line, at most three codes, with no ping. A
   code explained in a room is not explained there again for ten minutes. The reply is Russian if
   the message has Russian letters; with no letters at all, the room decides.
+- "Where bugs go" (right click a message, Apps): a reply under that message asks to try without
+  other mods and sends its author to GitHub. Once for a message; never under a bot or a webhook.
 
 The texts of the codes are in `codes.tsv`; a test holds them to the codes the mod can show.
 
@@ -18,7 +20,7 @@ The texts of the codes are in `codes.tsv`; a test holds them to the codes the mo
 - It reads messages only to find codes: nothing of a message is kept or logged. Nothing is read
   from a link or a quoted line. Bots and webhooks get no reply.
 - Five commands a minute for one person, sixty in all; three replies to one person, thirty in
-  all. It connects out only and opens no port.
+  all; two bug replies a minute for one person. It connects out only and opens no port.
 - At the start it writes its commands where Discord holds different ones, and says one line in
   the moderators' room, at most once in ten minutes.
 
@@ -36,7 +38,7 @@ without it Discord closes the connection and the bot stops.
 | `BOT_GUILDS` | ids of the servers it answers, comma separated; required |
 | `BOT_LIST_URL` | the list's address, https only; default the official master's `/v1/lobbies` |
 | `BOT_NOTICE_ROOM` | id of the room for the start line; optional |
-| `BOT_QUIET_ROOMS` | ids of rooms where no message is replied to; comma separated |
+| `BOT_QUIET_ROOMS` | ids of rooms where it posts no reply; comma separated |
 | `BOT_QUIET_ROLES` | ids of roles whose holders' messages are not replied to |
 | `BOT_RU_ROOMS` | ids of rooms answered in Russian when a message has no words |
 | `BOT_TRIAL_WEBHOOK` | one webhook id replied to like a person; for a demo server only |
