@@ -308,3 +308,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
     "starts a second game beside each one, on scratch folders. Tens of seconds at boot, in a rig's game only.")
 // The model catalog's stand-in address: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_catalog.inc"
+// The join pose drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_join_pose.inc"
