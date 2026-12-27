@@ -28,7 +28,9 @@ actor tick kept where the class's tick is per-viewer cosmetic, such as the wisp'
 (`ue_wrap/actors/wisp`). The kerfur Omega's mirror has its event graph refused too, but for what a
 viewer sees and the guest's own pat, equipment and take-the-object; its face, its murder mode and a
 coloured one's colour are the host's, sent as looks (`coop/creatures/npc_mirror_omega`, `ue_wrap/actors/kerfur`)
-`[V]` (`kerfur_colour_drill`). A coloured box's colour is the host's too, and a guest's pick on it is asked of the host
+`[V]` (`kerfur_colour_drill`). What it holds is the host's prop, sent as a look that names it: each copy attaches
+its mirror of that prop to its hand as the game's own take leaves it, waiting for the mirror's bind when the look
+comes first (`coop/creatures/kerfur_held`) `[?]`. A coloured box's colour is the host's too, and a guest's pick on it is asked of the host
 (`coop/props/prop_act_kerfur_colour`) `[V]`. The zombie family, the fossilhound
 and the eight coloured wisps go further: a mirror's event graph is refused but for what a viewer sees (the footstep, the
 zombie's climb, the hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
@@ -383,14 +385,15 @@ that another peer owns keeps announcing itself, so a joiner picks it up on its n
 wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge.
 A creature's running montage, looping sound and look are read from it and sent to the joiner behind its
 spawn; on his side they wait for the mirror's bind, and a montage goes on from where the host's has come
-to `[V]` (`show_drill`).
+to `[V]` (`show_drill`). What an Omega holds is one of its looks, shown once both the copy and the prop's mirror
+are bound `[?]`.
 
 ## Known limits
 
 | Limit | Evidence |
 |---|---|
 | The Omega's take-object, kill and sit-on-the-ATV verbs are not synced; its outfit and pat are (`kerfur_dress_sync`) | `[V]` `coop/creatures/kerfur_command`, the verb table |
-| The Omega's floppy state is not synced, so a relayed get-reports diverges on its result; its accessories and carried object likewise | `[V]` no lane under `coop/creatures` carries them |
+| The Omega's floppy state is not synced, so a relayed get-reports diverges on its result; its accessories likewise | `[V]` no lane under `coop/creatures` carries them |
 | The Anomalous entities still each machine's own or the host's alone: the basalt pillars (`hexpillar_C`, minted in each pillar's tick), the Killer Birch (`birch_C`, each machine's `birchSpawner_C` rolls on its own player's overlap), Wolfgang (`centipedeHead_C`, the cave spawner's `cencipede`) and the Nisse (`tomtenisse_C`, the Christmas tree's `woken`). The Puddle, Shadow Figura and Skerfuro are one player's own (they come for, or show to, the player who set them off) | `[V]` the fork's entity probe: a host spawn of each of the first four reached no client |
 | Only one stalker class is owned per peer so far | `[V]` `coop/creatures/owner_entity_sync`, the member table |
 | The conversion is detected by a poll, five times a second, not at the verb | `[V]` `coop/creatures/kerfur_convert`; the lane reads the result rather than the call, because a peer's own conversion has already happened by the time any watch of ours runs |
@@ -412,7 +415,7 @@ to `[V]` (`show_drill`).
 | the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror` |
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill` `1`), `harness/autotest/autotest_orb_leave.cpp` (`orb_drill` `leave`) |
 | roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
-| the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/props/prop_act_kerfur_colour` |
+| the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_held` (what an Omega copy holds), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/props/prop_act_kerfur_colour` |
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |

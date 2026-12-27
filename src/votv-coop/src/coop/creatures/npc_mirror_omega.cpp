@@ -2,7 +2,8 @@
 
 #include "npc_mirror_omega.h"
 
-#include "coop/dev/omega_red.h"  // [dev] the red arms of the Omega's copy
+#include "coop/creatures/kerfur_held.h"  // End: what a copy holds
+#include "coop/dev/omega_red.h"          // [dev] the red arms of the Omega's copy
 
 #include "ue_wrap/actors/kerfur.h"
 #include "ue_wrap/core/log.h"
@@ -28,12 +29,8 @@ bool SetUp(void* actor, bool adopted) {
 
 void OnEnd(void* actor) {
     if (coop::dev::omega_red::RowOff()) return;  // [dev] its own ReceiveDestroyed runs
-    // The object first: the guest's own "take the object" runs on the copy alone, and its item comes back here.
-    const bool dropped = K::DropHeld(actor);
-    const bool faceGone = K::DestroyFace(actor);
-    if (!dropped || !faceGone)
-        UE_LOGW("npc_mirror_omega: a copy's end did not run whole (held object dropped=%d, face destroyed=%d)",
-                dropped ? 1 : 0, faceGone ? 1 : 0);
+    coop::kerfur_held::End(actor);  // what it holds is let go, not dropped as the game drops it
+    if (!K::DestroyFace(actor)) UE_LOGW("npc_mirror_omega: a copy's end did not destroy its face");
 }
 
 void ShownSentient(void* actor, int32_t value) {

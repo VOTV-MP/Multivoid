@@ -2,8 +2,10 @@
 
 #include "creature_look.h"
 
-#include "coop/dev/show_red.h"          // [dev] the drill's red arm
-#include "coop/element/mirror_defer.h"  // the host's words about a copy
+#include "coop/creatures/kerfur_held.h"  // Want: what a copy holds
+#include "coop/dev/show_red.h"           // [dev] the drill's red arm
+#include "coop/element/mirror_defer.h"   // the host's words about a copy
+#include "coop/element/registry.h"       // EidForActor: a held object's id
 
 #include "ue_wrap/actors/prop_gather.h"
 #include "ue_wrap/core/component_calls.h"
@@ -220,6 +222,23 @@ bool WriteHue(void* mirror, const B::Look& look, int32_t value) {
     return target && ue_wrap::field_io::WriteVectorProperty(target, look.property, hsv);
 }
 
+// The element id of what the property holds, 0 for nothing; false for a held object that has no id yet, which is read
+// again at the next run.
+bool ReadHeld(void* creature, const B::Look& look, int32_t& out) {
+    void* const target = HolderOf(creature, look);
+    const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
+    if (!at) return false;
+    void* const held = ObjectAt(target, at->offset);
+    if (!held || !R::IsLive(held)) {
+        out = 0;
+        return true;
+    }
+    const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(held);
+    if (eid == coop::element::kInvalidId) return false;
+    out = static_cast<int32_t>(eid);
+    return true;
+}
+
 }  // namespace
 
 bool HueValue(float hue, float saturation, float value, int32_t& out) {
@@ -254,6 +273,7 @@ bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& o
     if (look.kind == B::Look::Kind::Fade) return ReadFade(creature, look, out);
     if (look.kind == B::Look::Kind::Pitch) return ReadPitch(creature, look, out);
     if (look.kind == B::Look::Kind::Hue) return ReadHue(creature, look, out);
+    if (look.kind == B::Look::Kind::Held) return ReadHeld(creature, look, out);
     void* const target = ActorFlag(look) ? creature : HolderOf(creature, look);
     const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
     if (!at) return false;
@@ -302,6 +322,8 @@ bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& l
         if (!WriteFade(mirror, look, value != 0)) return false;
     } else if (look.kind == B::Look::Kind::Hue) {
         if (!WriteHue(mirror, look, value)) return false;
+    } else if (look.kind == B::Look::Kind::Held) {
+        coop::kerfur_held::Want(mirror, eid, static_cast<uint32_t>(value));  // shown now, or at the prop's bind
     } else if (look.kind == B::Look::Kind::Pitch) {
         if (!ue_wrap::component_calls::SetPitchMultiplier(ComponentOf(mirror, look),
                                                           static_cast<float>(value) / 10.f))

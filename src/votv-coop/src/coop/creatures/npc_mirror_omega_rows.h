@@ -10,7 +10,7 @@ namespace coop::npc_mirror_brain {
 
 // kerfurOmega_C, and every skin that owns no graph. Refused with the rest: BeginPlay (the set-up makes what of it a
 // copy shows), the tick, the overlaps, the murder mode, every move and every timer's body, and ReceiveDestroyed (the
-// row's onEnd does what of it a copy needs).
+// row's onEnd does what of it a copy needs). The tick's pose of the hands is coop/creatures/kerfur_held's per frame.
 inline constexpr int32_t kOmega[] = {
     // A footfall and the footfall after it.
     34864, 33768,
@@ -27,8 +27,8 @@ inline constexpr int32_t kOmega[] = {
     35214,
     // The hand's timeline.
     31528, 36371, 36376,
-    // Bind, end and drop of the object held: "take the object" runs on the guest's copy alone, and the item comes back
-    // at the kerfur's end.
+    // Bind, end and drop of the object held: coop/creatures/kerfur_held runs the first two for what the host's kerfur
+    // holds, and the guest's own "take the object", on its copy alone, all three.
     35025, 33582, 33180,
 };
 

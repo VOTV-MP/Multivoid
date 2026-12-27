@@ -2,6 +2,7 @@
 
 #include "coop/props/printer_sync.h"
 
+#include "coop/creatures/kerfur_held.h"  // OnPropBound: a kerfur copy waits for the prop it holds
 #include "coop/element/identity_create.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -82,6 +83,7 @@ void ApplyState(const N::PrintedStatePayload& p) {
         actor = ShowCopy(actor, p, name);
         NoteProductSettled(p.eid, true);
         if (!actor) return;
+        coop::kerfur_held::OnPropBound(p.eid, actor);  // this bind does not pass the mirror funnel
     } else {
         KeepCopyState(p, name);
     }

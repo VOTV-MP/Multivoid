@@ -69,6 +69,27 @@ bool DestroyFace(void* actor);
 // The kerfur's own dropObject, when `holdObject` is live; true when it holds nothing. Game thread.
 bool DropHeld(void* actor);
 
+// ---- what a copy holds ----
+// The take branch of holdObject_kerf is not run for a copy (it spawns and destroys); these show a held object that
+// exists already, and take it out of the hand again.
+
+// The Omega's `holdObject`; null when it holds nothing live or is not an Omega. Game thread.
+void* HeldObject(void* actor);
+
+// `copy` holds `object` as the take branch leaves a kerfur: the object at `grabPivot1` with `grabPivot`'s turn and its
+// own scale, attached to `grabPivot` where it is and welded, `holdObject` written, the object's end watched
+// (bindedHoldObject), the arms up (grabAnimation) and the anim instance's `objectSize`. Nothing is spawned, saved or
+// destroyed. Every step runs; false when one did not. Game thread.
+bool HoldShown(void* copy, void* object);
+
+// The held object leaves the copy's hand as the Blueprint's `dest` leaves it (the field cleared, the arms down), and the
+// object is detached where it is. True when the copy holds nothing after. Game thread.
+bool LetGoShown(void* copy);
+
+// Per frame for a copy that holds: `grabPivot` midway between `grabPivot1` and `grabPivot2`, and the anim instance's
+// `grabLoc` and `rVec`, as the graph's tick writes them. A pose has no announcement, hence per frame. Game thread.
+void PoseHands(void* copy);
+
 // The glow, voice and hand effect of a sentient kerfur: setStyle(false) for a fresh material, then makeSentient onto
 // it. The base setStyle makes a material without the glow, so nothing may run it after that; on kerfurOmega_col_C and
 // below setStyle(false) runs once more, whose override writes the glow itself while `sentient` is set. Game thread.

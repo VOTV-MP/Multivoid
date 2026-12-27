@@ -10,6 +10,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/kerfur_held.h"  // OnPropBound: a kerfur copy waits for the prop it holds
 #include "coop/element/identity_create.h"
 #include "coop/player/players_registry.h"
 #include "coop/printer_model/printer_model.h"
@@ -237,7 +238,8 @@ void Change(uint32_t eid, Copy& c, void* actor, const Want& w) {
         static const bool keep = coop::config::ResolveFlag(coop::config_registry::rows::prn_hull_keep);
         if (!keep) ue_wrap::engine::procmesh::Clear(PD::Mesh(actor));  // the box and its hull
     }
-    Raise(eid, c, actor, w, pose);
+    // Another actor, or the model's physics on: a kerfur copy that holds this prop takes it again.
+    if ((actor = Raise(eid, c, actor, w, pose))) coop::kerfur_held::OnPropBound(eid, actor);
 }
 
 }  // namespace

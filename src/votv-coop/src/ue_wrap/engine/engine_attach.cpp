@@ -275,27 +275,42 @@ void* GetActorRootPhysicalMaterial(void* actor) {
     return (physmat && R::IsLive(physmat)) ? physmat : nullptr;
 }
 
+namespace {
+
+// AActor::K2_AttachToComponent with these EAttachmentRule values; a null `socket` is NAME_None.
+bool AttachToComponent(void* actor, void* component, const wchar_t* socket, uint8_t location, uint8_t rotation,
+                       uint8_t scale, bool weld) {
+    if (!actor || !R::IsLive(actor) || !component || !R::IsLive(component)) return false;
+    void* fn = ActorFn(&g_attachCompFn, L"K2_AttachToComponent");
+    if (!fn) { UE_LOGW("engine: K2_AttachToComponent unresolved -- cannot attach to a component"); return false; }
+    R::FName sock = socket ? ue_wrap::fname_utils::StringToFName(socket) : R::FName{};
+    ParamFrame f(fn);
+    f.Set<void*>(L"Parent", component);
+    f.SetRaw(L"SocketName", &sock, sizeof(sock));
+    f.Set<uint8_t>(L"LocationRule", location);
+    f.Set<uint8_t>(L"RotationRule", rotation);
+    f.Set<uint8_t>(L"ScaleRule", scale);
+    f.Set<bool>(L"bWeldSimulatedBodies", weld);
+    if (!Call(actor, f)) return false;
+    // The attach answers nothing and the engine may refuse it: the parent read back is the answer.
+    void* root = RootComponentOf(actor);
+    return root && ReadPtrAt(root, P::off::USceneComponent_AttachParent) == component;
+}
+
+}  // namespace
+
 bool AttachActorToComponentSocket(void* actor, void* component, const wchar_t* socket) {
     // Generic socket-attach (distinct from AttachActorToRagdollBody, which resolves a body
     // skeletal mesh + pelvis bone): attach `actor` directly to `component` at the named
     // SOCKET, SNAPPED to the socket transform so it follows the socket each frame. Used for
     // the Killer Wisp grab-hold (victim puppet -> wisp mesh 'playerGrab' socket). KeepWorld
     // scale so the attached actor does not inherit the wisp's scale. Game thread.
-    if (!actor || !R::IsLive(actor) || !component || !R::IsLive(component)) return false;
-    void* fn = ActorFn(&g_attachCompFn, L"K2_AttachToComponent");
-    if (!fn) { UE_LOGW("engine: K2_AttachToComponent unresolved -- cannot socket-attach"); return false; }
-    R::FName sock = socket ? ue_wrap::fname_utils::StringToFName(socket) : R::FName{};
-    ParamFrame f(fn);
-    f.Set<void*>(L"Parent", component);
-    f.SetRaw(L"SocketName", &sock, sizeof(sock));
-    f.Set<uint8_t>(L"LocationRule", uint8_t{2});       // EAttachmentRule::SnapToTarget (sit at the socket)
-    f.Set<uint8_t>(L"RotationRule", uint8_t{2});       // SnapToTarget (follow the socket orientation)
-    f.Set<uint8_t>(L"ScaleRule",    uint8_t{1});       // KeepWorld (do NOT inherit the wisp scale)
-    f.Set<bool>(L"bWeldSimulatedBodies", false);
-    if (!Call(actor, f)) return false;
-    // The attach answers nothing and the engine may refuse it: the parent read back is the answer.
-    void* root = RootComponentOf(actor);
-    return root && ReadPtrAt(root, P::off::USceneComponent_AttachParent) == component;
+    return AttachToComponent(actor, component, socket, /*SnapToTarget=*/2, /*SnapToTarget=*/2, /*KeepWorld=*/1,
+                             false);
+}
+
+bool AttachActorToComponentKeepWorld(void* actor, void* component, bool weld) {
+    return AttachToComponent(actor, component, nullptr, /*KeepWorld=*/1, /*KeepWorld=*/1, /*KeepWorld=*/1, weld);
 }
 
 bool AttachActorToActorKeepWorld(void* actor, void* parent, bool weld) {

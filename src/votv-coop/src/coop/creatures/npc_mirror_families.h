@@ -34,8 +34,10 @@ struct Look {
     // when it is reversed or never started; the copy plays or reverses its own. Pitch is the pitch multiplier of the
     // audio component the property names, in tenths, held inside min and max. Hue is the property's HSV vector in one
     // number (creature_look's HueValue); it takes every int32, so its min and max are INT32_MIN and INT32_MAX.
+    // Held is the object the property holds, as its element id, 0 for none; the copy shows its mirror of that prop in the
+    // hand (coop/creatures/kerfur_held).
     enum class Kind : uint8_t {
-        Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline, PropMesh, Aim, Fade, Pitch, Hue
+        Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline, PropMesh, Aim, Fade, Pitch, Hue, Held
     };
     Where where;
     const wchar_t* property;  // unused for ActorHidden and ActorSolid

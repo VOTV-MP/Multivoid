@@ -426,6 +426,9 @@ constexpr Look kOmegaLooks[] = {
     // The murder mode.
     {Look::Where::Actor, L"kill", Look::Kind::Bool, 0, 1, nullptr, coop::creature_show_table::AssetKind::None,
      &coop::npc_mirror_omega::ShownKill},
+    // What it holds, the element id of a prop the host owns.
+    {Look::Where::Actor, L"holdObject", Look::Kind::Held, 0, static_cast<int32_t>(coop::element::kHostRangeSize) - 1,
+     nullptr},
     // The colour of a coloured kerfur; setStyle paints it, and may be run again and again.
     {Look::Where::Actor, L"hsv", Look::Kind::Hue, INT32_MIN, INT32_MAX, L"setStyle"},
 };

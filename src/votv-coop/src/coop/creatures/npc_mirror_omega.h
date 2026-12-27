@@ -12,8 +12,8 @@ namespace coop::npc_mirror_omega {
 // step did not run.
 bool SetUp(void* actor, bool adopted);
 
-// The Omega rows' onEnd, before the copy is destroyed: what its refused ReceiveDestroyed did for the copy's own, the
-// held object dropped and the face actor destroyed.
+// The Omega rows' onEnd, before the copy is destroyed: what it holds let go (coop/creatures/kerfur_held), and the face
+// actor destroyed, as its refused ReceiveDestroyed did for the copy's own.
 void OnEnd(void* actor);
 
 // The `shown` steps of the Omega's looks, each after a write that changed the copy. The glow only ever comes on, for

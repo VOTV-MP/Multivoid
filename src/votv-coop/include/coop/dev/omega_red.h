@@ -9,5 +9,7 @@ namespace coop::dev::omega_red {
 bool RowOff();    // red row: a guest's copy of the Omega runs its graph as a plain copy did, its row not applied
 bool LooksOff();  // red looks, and red row: the copy is written no look of the Omega's but the colour
 bool AskOff();    // red ask: a guest's pick of a kerfur box's colour paints its own copy, unasked
+bool HeldOff();   // red held: a guest's copy is not shown what its kerfur holds
+bool BindHeldBack();  // red order: a held prop's bind reaches the copy after the look, so the wait runs
 
 }  // namespace coop::dev::omega_red

@@ -15,8 +15,9 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/engine/engine_attach.h"
-#include "ue_wrap/engine/engine_component.h"  // SetComponentVisible
+#include "ue_wrap/engine/engine_component.h"  // SetComponentVisible, ReadStaticMesh, TryGetComponentLocation
 #include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
+#include "ue_wrap/engine/engine_skel_physics.h"  // SetComponentWorldLocation
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cstring>
@@ -166,6 +167,129 @@ bool DropHeld(void* actor) {
     if (!IsKerfurActor(actor)) return false;
     if (!creature_body::ComponentOf(actor, L"holdObject")) return true;
     return component_calls::CallParamlessNamed(actor, L"dropObject");
+}
+
+namespace {
+
+// The Omega's own fields a held object is shown by, resolved once against its class.
+struct HandFields {
+    int32_t pivot = -2, spot = -2, spot2 = -2, held = -2, anim = -2, forward = -2;
+};
+
+const HandFields& Hands() {
+    static HandFields f;
+    void* const kc = f.held == -2 ? ResolveKerfurClass() : nullptr;
+    if (kc) {
+        f.pivot = R::FindPropertyOffset(kc, L"grabPivot");
+        f.spot = R::FindPropertyOffset(kc, L"grabPivot1");
+        f.spot2 = R::FindPropertyOffset(kc, L"grabPivot2");
+        f.held = R::FindPropertyOffset(kc, L"holdObject");
+        f.anim = R::FindPropertyOffset(kc, L"anim");
+        f.forward = R::FindPropertyOffset(kc, L"meshForw");
+    }
+    return f;
+}
+
+void* ObjectField(void* actor, int32_t off) {
+    if (off < 0) return nullptr;
+    void* const o = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(actor) + off);
+    return (o && R::IsLive(o)) ? o : nullptr;
+}
+
+// The half-width along X of the static mesh `component` draws, as UStaticMesh::GetBounds gives it.
+bool MeshHalfWidth(void* component, float& half) {
+    void* mesh = nullptr;
+    if (!engine::ReadStaticMesh(component, mesh) || !mesh) return false;
+    static void* sFn = nullptr;
+    if (!sFn) {
+        if (void* cls = R::FindClass(L"StaticMesh")) sFn = R::FindFunction(cls, L"GetBounds");
+    }
+    if (!sFn) return false;
+    ParamFrame f(sFn);
+    if (!f.valid() || !Call(mesh, f)) return false;
+    struct { FVector origin, extent; float radius; } bounds{};  // FBoxSphereBounds
+    static_assert(sizeof(bounds) == 28);
+    if (!f.GetRaw(L"ReturnValue", &bounds, sizeof(bounds))) return false;
+    half = bounds.extent.X;
+    return true;
+}
+
+bool PlayGrab(void* actor, bool forward) {
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"grabAnimation");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && f.Set<bool>(L"forward", forward) && Call(actor, f);
+}
+
+bool RightVectorOf(void* component, FVector& out) {
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(component), L"GetRightVector");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    if (!f.valid() || !Call(component, f)) return false;
+    out = f.Get<FVector>(L"ReturnValue");
+    return true;
+}
+
+}  // namespace
+
+void* HeldObject(void* actor) {
+    if (!IsKerfurActor(actor)) return nullptr;
+    return ObjectField(actor, Hands().held);
+}
+
+bool HoldShown(void* copy, void* object) {
+    if (!IsKerfurActor(copy) || !object || !R::IsLive(object)) return false;
+    const HandFields& at = Hands();
+    void* const pivot = ObjectField(copy, at.pivot);
+    void* const spot = ObjectField(copy, at.spot);
+    FVector loc{};
+    FRotator turn{};
+    if (!pivot || !spot || !engine::TryGetComponentLocation(spot, loc) ||
+        !engine::TryGetComponentWorldRotation(pivot, turn))
+        return false;
+    bool ran = engine::SetActorRootMovable(object);  // a static root neither moves nor attaches under a movable parent
+    ran = engine::SetActorLocationAndRotation(object, loc, turn) && ran;
+    ran = engine::AttachActorToComponentKeepWorld(object, pivot, /*weld=*/true) && ran;
+    ran = field_io::WriteObjectProperty(copy, L"holdObject", object) && ran;
+    ran = component_calls::CallParamlessNamed(copy, L"bindedHoldObject") && ran;
+    ran = PlayGrab(copy, true) && ran;
+    void* const anim = ObjectField(copy, at.anim);
+    float half = 0.f;
+    if (anim && MeshHalfWidth(engine::RootComponentOf(object), half))
+        ran = field_io::WriteFloatProperty(anim, L"objectSize", half) && ran;
+    return ran;
+}
+
+bool LetGoShown(void* copy) {
+    void* const held = HeldObject(copy);
+    if (!held) return IsKerfurActor(copy);
+    bool ran = component_calls::CallParamlessNamed(copy, L"dest");  // its DestroyedActor is read by nothing
+    ran = engine::DetachActorFromParent(held) && ran;
+    return ran && !HeldObject(copy);
+}
+
+void PoseHands(void* copy) {
+    if (!IsKerfurActor(copy)) return;
+    const HandFields& at = Hands();
+    void* const pivot = ObjectField(copy, at.pivot);
+    void* const spot = ObjectField(copy, at.spot);
+    void* const spot2 = ObjectField(copy, at.spot2);
+    FVector a{}, b{};
+    if (!pivot || !spot || !spot2 || !engine::TryGetComponentLocation(spot, a) ||
+        !engine::TryGetComponentLocation(spot2, b))
+        return;
+    const FVector mid{(a.X + b.X) * 0.5f, (a.Y + b.Y) * 0.5f, (a.Z + b.Z) * 0.5f};
+    engine::SetComponentWorldLocation(pivot, mid);
+    void* const anim = ObjectField(copy, at.anim);
+    if (!anim) return;
+    static R::InstanceOffset sGrab{L"grabLoc"};
+    static R::InstanceOffset sRight{L"rVec"};
+    uint8_t* const base = static_cast<uint8_t*>(anim);
+    if (const int32_t off = sGrab.Of(anim); off >= 0) std::memcpy(base + off, &mid, sizeof(mid));
+    FVector right{};
+    void* const forward = ObjectField(copy, at.forward);
+    if (const int32_t off = sRight.Of(anim); off >= 0 && forward && RightVectorOf(forward, right))
+        std::memcpy(base + off, &right, sizeof(right));
 }
 
 bool ShowSentient(void* actor) {

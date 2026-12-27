@@ -21,6 +21,7 @@
 #include "coop/dev/show_red.h"                  // [dev] the drill's red arm
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_dress_sync.h"  // OnMirrorBound / OnMirrorEnded: an Omega's outfit the host said before the bind
+#include "coop/creatures/kerfur_held.h"        // Tick: the hands of the kerfur copies
 #include "coop/creatures/npc_ride.h"  // a stored ride is applied to the new mirror
 #include "coop/creatures/kerfur_prop_adoption.h"  // the deferred prop-form kerfur adoption
 #include "coop/creatures/kerfur_reconcile.h"  // ArmPendingRetireByEid
@@ -581,6 +582,7 @@ void StepMirrors() {
     ue_wrap::ScopedWalkTimer _w{"npc_client:mirrors"};
     for (coop::element::Npc* el : elems)
         if (el && el->IsMirror()) el->Tick();
+    coop::kerfur_held::Tick();  // after the drive: the hands of the kerfur copies that hold something
 }
 
 void TickClientNpcs() {

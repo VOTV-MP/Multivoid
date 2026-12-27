@@ -12,6 +12,7 @@
 #include "coop/creatures/creature_show_table.h"
 #include "coop/creatures/creature_show_wire.h"
 #include "coop/creatures/family_prop.h"  // SetSpawnSentListener
+#include "coop/creatures/kerfur_held.h"  // Forget, with the looks'
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/creatures/npc_sync.h"  // OnHostNpcSpawnSent
 #include "coop/creatures/npc_world_enum.h"  // BirthWaits
@@ -669,6 +670,7 @@ void Clear() {
     g_unlisted.clear();
     g_unlistedSaid = 0;
     coop::creature_look::Forget();
+    coop::kerfur_held::Forget();
     g_allActs.Reset();
     g_anyMarked = false;
 }

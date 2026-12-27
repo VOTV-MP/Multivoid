@@ -19,6 +19,10 @@ bool AttachActorToComponentSocket(void* actor, void* component, const wchar_t* s
 
 bool DetachActorFromParent(void* actor);
 
+// Attach `actor`'s root to `component` through AActor::K2_AttachToComponent, every rule KeepWorld, no socket; `weld`
+// is the call's bWeldSimulatedBodies. True when `actor`'s root reads `component` back as its parent. Game thread.
+bool AttachActorToComponentKeepWorld(void* actor, void* component, bool weld);
+
 // Attach `actor`'s root to `parent`'s root through AActor::K2_AttachToActor, every rule KeepWorld (the actor stays
 // where it is and follows `parent` from there), no socket; `weld` is the call's bWeldSimulatedBodies. True when `actor`
 // reads `parent` back as the actor it is attached to; false for a dead actor or parent, an unresolved function, a call
