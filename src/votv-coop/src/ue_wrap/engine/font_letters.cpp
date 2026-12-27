@@ -291,12 +291,12 @@ void ResetFontCache() {
 
 // ---- the pending fonts ---------------------------------------------------------------------------------------------------------
 
-void OnBorn(void*, void* obj, void* cls, int32_t index) {
+void OnBorn(void*, void* obj, void* cls, int32_t) {
     if (cls != g_fontClass) return;
     g_pending.push_back({obj, R::SlotOf(obj)});
 }
 
-void OnListed(void*, void* obj, int32_t index) { g_pending.push_back({obj, R::SlotOf(obj)}); }
+void OnListed(void*, void* obj, int32_t) { g_pending.push_back({obj, R::SlotOf(obj)}); }
 
 // True when the entry is done with, false to look again next tick.
 bool Settle(const Pending& p, bool& wrote) {
