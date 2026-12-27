@@ -343,6 +343,7 @@ set(VOTVCOOP_SOURCES
     src/coop/building/building_watch.cpp
     src/coop/building/building_apply.cpp
     src/coop/building/building_inert.cpp
+    src/coop/building/laid_candle.cpp
     src/coop/building/roll_act.cpp
     src/coop/building/roll_ask.cpp
     src/coop/building/roll_bound.cpp

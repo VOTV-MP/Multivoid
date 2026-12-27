@@ -1,7 +1,7 @@
 // coop/building/roll_ask.cpp -- the guest's half of coop/building/roll_act: its own calls on a roll or a laid piece are
 // cancelled and asked of the host, and a roll in the hand is first dropped by the game's own drop.
 //
-// The lay from the hand: the preview's place is read, the body cancelled, and a tick later (the caller is the hand item's own
+// The lay from the hand: the preview's place, or for a candle the look's, is read, the body cancelled, and a tick later (the caller is the hand item's own
 // graph, which the drop destroys) mainPlayer_C::simulateDrop drops what the hand holds at the place the player points at. The
 // drop lane brings the roll to the host; the ask goes once the host's answer has bound it to an element. One lay is under way
 // at a time: a press meanwhile says so. Before the ask the lay ends on a drop that did not happen, a roll gone before it
@@ -11,6 +11,7 @@
 #include "roll_act_detail.h"
 
 #include "coop/building/building_inert.h"
+#include "coop/building/laid_candle.h"
 #include "coop/building/roll_ask.h"
 #include "coop/building/roll_bound.h"
 #include "coop/config/config.h"
@@ -64,6 +65,7 @@ struct Lay {
     ue_wrap::CachedObjRef roll;      // the hand item the press was made with
     ue_wrap::CachedObjRef dropped;   // what the drop left in the world
     float place[6] = {};             // where the preview showed the piece: location, then pitch, yaw, roll
+    uint8_t model = 0;               // a candle's, which its record does not hold
     uint32_t eid = 0;
     void* world = nullptr;
     uint64_t startedMs = 0;
@@ -103,7 +105,7 @@ sg::Verdict Cancel() {
     return sg::Verdict::Cancel;
 }
 
-bool Send(void* target, uint32_t eid, PropActFamily family, uint8_t op, const float* place) {
+bool Send(void* target, uint32_t eid, PropActFamily family, uint8_t op, const float* place, uint8_t model = 0) {
     RQ::Pending p;
     p.eid = eid;
     p.row = RQ::kFamily;
@@ -111,7 +113,11 @@ bool Send(void* target, uint32_t eid, PropActFamily family, uint8_t op, const fl
     p.family = static_cast<uint8_t>(family);
     p.verb[0] = static_cast<char>(op);
     static_assert(kLayAtBytes <= coop::net::kPropActVerbBytes, "the lay's place fits the verb");
-    if (place) std::memcpy(p.verb + 1, place, 6 * sizeof(float));
+    static_assert(kLayCandleBytes <= coop::net::kPropActVerbBytes, "a candle's lay fits the verb");
+    if (place) {
+        std::memcpy(p.verb + 1, place, 6 * sizeof(float));
+        p.verb[kLayAtBytes] = static_cast<char>(model);
+    }
     if (!RQ::Ask(p, family)) return false;
     ++g_counts.asks;
     UE_LOGI("roll_act: CLIENT asked the host: family %u op %u eid %u", static_cast<unsigned>(family), static_cast<unsigned>(op), eid);
@@ -183,7 +189,7 @@ void TickReady() {
     }
     if (dev::Holding(dev::Hold::Ask)) return;
     // A send that failed has said its own line (prop_act_request::Ask).
-    if (!Send(dropped, g_lay.eid, PropActFamily::Roll, kOpLayAt, g_lay.place)) {
+    if (!Send(dropped, g_lay.eid, PropActFamily::Roll, kOpLayAt, g_lay.place, g_lay.model)) {
         End();
         return;
     }
@@ -306,8 +312,10 @@ sg::Verdict OnHandUsePre(const sg::Call& c) {
         return Cancel();
     }
     Lay lay;
-    if (!ReadPreview(c.object, poster, lay.place)) {
-        Fail("the preview's place could not be read");
+    const bool candle = IsA(c.object, coop::laid_candle::kItemClass);
+    if (candle ? !coop::laid_candle::PlaceOf(player, hit, lay.place) || !coop::laid_candle::ModelOf(c.object, lay.model)
+               : !ReadPreview(c.object, poster, lay.place)) {
+        Fail("the place of the lay could not be read");
         return Cancel();
     }
     lay.stage = Stage::Drop;
@@ -323,7 +331,8 @@ sg::Verdict OnPlaceGroundPre(const sg::Call&) { return MustCancel() ? Cancel() :
 
 sg::Verdict OnPieceActionPre(const sg::Call& c) {
     static R::ParamOffset sAction{L"action"};
-    const int action = ActionParam(c, sAction);
+    // A laid candle's body takes it up whatever the action; its menu offers the take alone.
+    const int action = c.object && IsA(c.object, coop::laid_candle::kPieceClass) ? kActionTake : ActionParam(c, sAction);
     if ((action != kActionTake && action != kActionLay) || !c.object || !MustCancel()) return sg::Verdict::Run;
     if (action == kActionLay) {   // the picker: the host alone changes a laid piece's picture
         ++g_counts.hints;

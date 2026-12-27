@@ -14,6 +14,9 @@ CFG_FLAG(fire_ask_off, "fire_ask_off", "dev", false, "VOTVCOOP_FIRE_ASK_OFF",
     "Developer red arm of the fire drill's fireask arm (the CLIENT): never set. A client's light on a prop is taken as the player's "
     "and cancelled on its copy, then dropped instead of sent, so the host never lights its own copy and the drill must say FAIL "
     "(the light was dropped before it was sent).")
+CFG_FLAG(candle_ask_off, "candle_ask_off", "dev", false, "VOTVCOOP_CANDLE_ASK_OFF",
+    "Developer red arm of the roll drill's candle arm (the CLIENT): never set. A laid candle is not taken as the host's, so a "
+    "flame lights the client's copy alone and the drill must say FAIL.")
 CFG_FLAG(fire_birth_off, "fire_birth_off", "dev", false, "VOTVCOOP_FIRE_BIRTH_OFF",
     "Developer red arm of the fire drill's firec arm (the HOST): never set. A ground fire's spawn is sent with no birth content, so "
     "the client's fire_C mirror is born with the class's size and rate and not the host's, and the drill must say FAIL (the "

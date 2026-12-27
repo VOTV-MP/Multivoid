@@ -25,4 +25,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/roll_drill_legs.cpp
     src/coop/dev/roll_drill_legs_more.cpp
     src/coop/dev/roll_drill_forged.cpp
+    src/coop/dev/roll_drill_candle.cpp
 )
