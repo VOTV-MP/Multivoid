@@ -106,7 +106,7 @@ bool FindCoveredPropKey(std::wstring& outKey) {
     coop::prop_element_tracker::CollectTrackedKeyEntries(entries);
     for (const auto& e : entries) {
         if (!e.actor || e.key.empty()) continue;
-        if (!R::IsLiveAt(e.actor, e.internalIdx)) continue;
+        if (!R::IsLiveAt(e.actor, e.slot)) continue;
         if (coop::prop_save_data::Covers(e.actor)) { outKey = e.key; return true; }
     }
     return false;

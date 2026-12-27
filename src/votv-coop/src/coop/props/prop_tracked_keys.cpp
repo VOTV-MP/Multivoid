@@ -28,41 +28,45 @@ namespace R = ue_wrap::reflection;
 
 // The tracked keyed props, kept beside the actor-to-element map: every keyed prop that commits a
 // Prop element, a client's census-tracked prop and a bound wire mirror are filed key to {actor,
-// internal index}, and evicted on unmark and on the dead-element reap. The enumerations below read
+// SlotId}, and evicted on unmark and on the dead-element reap. The enumerations below read
 // it: the join sweep's keyed universe, the save-transfer key diff, the save-time positions. A key on
 // the wire is resolved by coop/props/prop_key_index, not here. Bidirectional: the forward map is what
 // the enumerations count, one actor per key (insert overwrites, the newest wins), and the reverse
-// serves actor-keyed removal (unmark and reap have the actor, not the key). The forward entry caches
-// the object-array index so a reader validates liveness without dereferencing a possibly freed
-// pointer; removal goes by the actor's current key, so it never clobbers a newer prop at the same
-// address. The mutex is a leaf: acquired alone, released before any engine or registry call, so it
-// cannot invert against a sibling mutex.
+// serves actor-keyed removal (unmark and reap have the actor, not the key). Both entries hold the
+// actor's SlotId: a reader validates liveness without dereferencing a possibly freed pointer, and a
+// retire erases only its own object's entry, never that of a newer prop at the same address. The mutex
+// is a leaf: acquired alone, released before any engine or registry call, so it cannot invert against a
+// sibling mutex.
 struct KeyActorEntry {
-    void*   actor       = nullptr;
-    R::SlotId internalIdx;
+    void*     actor = nullptr;
+    R::SlotId slot;
+};
+struct ActorKeyEntry {
+    std::wstring key;
+    R::SlotId    slot;
 };
 std::mutex g_trackedKeysMutex;
 std::unordered_map<std::wstring, KeyActorEntry> g_keyToActor;
-std::unordered_map<void*, std::wstring> g_actorToKey;
+std::unordered_map<void*, ActorKeyEntry> g_actorToKey;
 
 }  // namespace
 
 // Insert or refresh the index for `actor`, both directions. No-op for empty or None keys
 // (non-syncable props are never looked up by key). A rekey drops the old forward entry first,
-// so it cannot linger pointing at the live actor under a dead key. The caller holds no other
-// mutex.
-void TrackKeyForActor_(void* actor, const std::wstring& key, R::SlotId internalIdx) {
+// so it cannot linger pointing at the live actor under a dead key; so does an entry a dead actor
+// left at this address. The caller holds no other mutex.
+void TrackKeyForActor_(void* actor, const std::wstring& key, R::SlotId slot) {
     if (!actor || key.empty() || key == L"None") return;
     std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
     auto ait = g_actorToKey.find(actor);
-    if (ait != g_actorToKey.end() && ait->second != key) {
-        auto oldit = g_keyToActor.find(ait->second);
+    if (ait != g_actorToKey.end() && ait->second.key != key) {
+        auto oldit = g_keyToActor.find(ait->second.key);
         if (oldit != g_keyToActor.end() && oldit->second.actor == actor) {
             g_keyToActor.erase(oldit);
         }
     }
-    g_keyToActor[key] = KeyActorEntry{actor, internalIdx};
-    g_actorToKey[actor] = key;
+    g_keyToActor[key] = KeyActorEntry{actor, slot};
+    g_actorToKey[actor] = ActorKeyEntry{key, slot};
 }
 
 // Remove the entries for `actor`, both directions. The forward entry goes only if it still
@@ -73,10 +77,21 @@ void EraseTrackedKeyForActor_(void* actor) {
     std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
     auto ait = g_actorToKey.find(actor);
     if (ait == g_actorToKey.end()) return;
-    auto kit = g_keyToActor.find(ait->second);
+    auto kit = g_keyToActor.find(ait->second.key);
     if (kit != g_keyToActor.end() && kit->second.actor == actor) {
         g_keyToActor.erase(kit);
     }
+    g_actorToKey.erase(ait);
+}
+
+// The same, only for the object `slot` names: a newer prop's entries at its address stay.
+void EraseTrackedKeyForActor_(void* actor, R::SlotId slot) {
+    if (!actor) return;
+    std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
+    auto ait = g_actorToKey.find(actor);
+    if (ait == g_actorToKey.end() || ait->second.slot != slot) return;
+    auto kit = g_keyToActor.find(ait->second.key);
+    if (kit != g_keyToActor.end() && kit->second.actor == actor && kit->second.slot == slot) g_keyToActor.erase(kit);
     g_actorToKey.erase(ait);
 }
 
@@ -89,12 +104,12 @@ void TrackActorKey(void* actor, const std::wstring& key) {
 
 void CollectTrackedKeyEntries(std::vector<TrackedKeyEntry>& out) {
     // The sweep's keyed universe. A leaf-mutex copy; liveness and ownership validation is the
-    // caller's (by-index liveness, current-key re-validation before any doom). No engine calls
+    // caller's (liveness by SlotId, current-key re-validation before any doom). No engine calls
     // under the lock.
     std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
     out.reserve(out.size() + g_keyToActor.size());
     for (const auto& kv : g_keyToActor)
-        out.push_back(TrackedKeyEntry{kv.second.actor, kv.second.internalIdx, kv.first});
+        out.push_back(TrackedKeyEntry{kv.second.actor, kv.second.slot, kv.first});
 }
 
 void EvictTrackedKeyIfStale(void* actor, const std::wstring& key) {
@@ -106,7 +121,7 @@ void EvictTrackedKeyIfStale(void* actor, const std::wstring& key) {
     auto kit = g_keyToActor.find(key);
     if (kit != g_keyToActor.end() && kit->second.actor == actor) g_keyToActor.erase(kit);
     auto ait = g_actorToKey.find(actor);
-    if (ait != g_actorToKey.end() && ait->second == key) g_actorToKey.erase(ait);
+    if (ait != g_actorToKey.end() && ait->second.key == key) g_actorToKey.erase(ait);
 }
 
 size_t DrainDeadTrackedKeys() {
@@ -120,16 +135,16 @@ size_t DrainDeadTrackedKeys() {
     size_t drained = 0;
     for (const auto& ke : snap) {
         if (!ke.actor) continue;
-        if (R::IsLiveAt(ke.actor, ke.internalIdx)) continue;
+        if (R::IsLiveAt(ke.actor, ke.slot)) continue;
         std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
         auto kit = g_keyToActor.find(ke.key);
         if (kit != g_keyToActor.end() && kit->second.actor == ke.actor &&
-            kit->second.internalIdx == ke.internalIdx) {
+            kit->second.slot == ke.slot) {
             g_keyToActor.erase(kit);
             ++drained;
         }
         auto ait = g_actorToKey.find(ke.actor);
-        if (ait != g_actorToKey.end() && ait->second == ke.key) g_actorToKey.erase(ait);
+        if (ait != g_actorToKey.end() && ait->second.key == ke.key && ait->second.slot == ke.slot) g_actorToKey.erase(ait);
     }
     return drained;
 }
@@ -149,18 +164,18 @@ void CollectTrackedKeyedPropTransforms(
     // under the leaf mutex, then read the eid and position outside it. No self-seed needed: keyed
     // props are tracked by the connect seed; an untracked one is skipped, since only a
     // host-moved prop needs this correction and a moved prop is tracked.
-    struct KeyedActor { void* actor; R::SlotId idx; };
+    struct KeyedActor { void* actor; R::SlotId slot; };
     std::vector<KeyedActor> actors;
     {
         std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
         actors.reserve(g_keyToActor.size());
         for (const auto& kv : g_keyToActor)
-            actors.push_back({kv.second.actor, kv.second.internalIdx});
+            actors.push_back({kv.second.actor, kv.second.slot});
     }
     for (const KeyedActor& ka : actors) {
-        // By index, not the raw liveness check: the map may hold a recycled slot, which the by-index
-        // check rejects.
-        if (!ka.actor || !R::IsLiveAt(ka.actor, ka.idx)) continue;
+        // By SlotId, not the raw liveness check: the map may hold a dead actor whose slot and address a
+        // new object took, which the SlotId check rejects.
+        if (!ka.actor || !R::IsLiveAt(ka.actor, ka.slot)) continue;
         const coop::element::ElementId eid = GetPropElementIdForActor(ka.actor);
         if (eid == coop::element::kInvalidId || eid == 0u) continue;
         ue_wrap::FVector at{};

@@ -1,5 +1,6 @@
 // coop/props/prop_element_tracker.h -- per-actor lifecycle bookkeeping for keyed interactables (the
-// Aprop_C, chipPile, clump and trashBitsPile families): three maintained sets keyed by actor. The
+// Aprop_C, chipPile, clump and trashBitsPile families): three maintained sets keyed by actor, each entry holding
+// the actor's SlotId so that a dead actor's mark is never the one of a new prop born at its address. The
 // ProcessedInit set dedupes an Init POST that fires twice through a BP Super call (cap 16384). The
 // KnownKeyedProps set is the live-actor set, seeded once by a GUObjectArray walk and maintained by
 // the Init POST (insert) and the K2_DestroyActor PRE (evict). The Prop element shadow gives each
@@ -35,21 +36,28 @@ void SetSession(coop::net::Session* session);
 bool SessionIsHost();
 bool SessionIsClient();
 
-// The ProcessedInit dedupe.
+// The ProcessedInit dedupe. A mark reads as set only for the object it was made for.
 void MarkProcessedInit(void* actor);
+// With a SlotId the caller holds; `actor` is not read (the reaper's self-test marks an address that is no object).
+void MarkProcessedInit(void* actor, ue_wrap::reflection::SlotId slot);
 bool HasProcessedInit(void* actor);
 void UnmarkProcessedInit(void* actor);
+// Only the mark holding `slot`, for a caller with a dead actor's address: a successor there keeps its own.
+void UnmarkProcessedInit(void* actor, ue_wrap::reflection::SlotId slot);
 
 // Clears the set and resets the overflow-logged latch; returns the count dropped.
 size_t ClearProcessedInit();
 
 // The KnownKeyedProps set.
 void MarkKnownKeyedProp(void* actor);
+void MarkKnownKeyedProp(void* actor, ue_wrap::reflection::SlotId slot);  // `actor` is not read
 
 // Drains the known set and the Prop element shadow together: the element is extracted under the
 // lock and its destructor runs after the release, so the Registry mutex is never taken inside this
 // one.
 void UnmarkKnownKeyedProp(void* actor);
+// The same for a dead actor's address: the marks, the tracked key and the element of the object `slot` names, no other's.
+void UnmarkKnownKeyedProp(void* actor, ue_wrap::reflection::SlotId slot);
 
 // The Prop element shadow: a Prop element for `actor`, idempotent, allocated in the host or peer
 // range by the role read inside the lock; name and class optional. Returns the key the actor is
@@ -112,11 +120,11 @@ void TrackActorKey(void* actor, const std::wstring& key);
 
 // The join sweep's keyed universe: a client's save-loaded keyed props have no element row, the
 // index is their tracked membership, so the sweep adjudicates them from these entries (the row
-// walk owns the element-bound ones). A snapshot copy under the leaf mutex; validate each by index
+// walk owns the element-bound ones). A snapshot copy under the leaf mutex; validate each by its SlotId
 // before use.
 struct TrackedKeyEntry {
     void*        actor       = nullptr;
-    ue_wrap::reflection::SlotId      internalIdx;
+    ue_wrap::reflection::SlotId      slot;
     std::wstring key;
 };
 void CollectTrackedKeyEntries(std::vector<TrackedKeyEntry>& out);
@@ -185,8 +193,8 @@ size_t ReSeedKnownKeyedProps(std::vector<void*>* outNewActors = nullptr);
 
 
 // The steady re-seed as a scan-hub consumer: the shared sliced pass collects keyed-interactable
-// candidates ({obj, InternalIndex, SlotSerial}), and a budgeted drain (about 1 ms per tick)
-// adjudicates them with the seed's own semantics (the set insert under the leaf mutex is the sole
+// candidates ({obj, SlotId}), and a budgeted drain (about 1 ms per tick)
+// adjudicates them with the seed's own semantics (the known-set mark under the leaf mutex is the sole
 // newness authority; the mint and the late delivery run outside it). Game thread; Install latches,
 // Drain returns early on an empty queue.
 void InstallReseedScanConsumer();

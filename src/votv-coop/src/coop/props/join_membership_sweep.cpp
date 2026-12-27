@@ -286,7 +286,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
         int idxUniverse = 0, idxClaimed = 0, idxEvicted = 0;
         for (const auto& ke : keyedIdx) {
             if (!ke.actor) continue;
-            if (!R::IsLiveAt(ke.actor, ke.internalIdx)) {
+            if (!R::IsLiveAt(ke.actor, ke.slot)) {
                 // A dead entry is evicted now: an element-less keyed entry has no registry row, so
                 // the reaper never sees it; this sweep and DrainDeadTrackedKeys are its only
                 // collectors.

@@ -103,16 +103,16 @@ bool PressTurnOn(void* box, void* cls) {
 // The dead prop form's element, released without a broadcast (the actor is a map key only, never
 // dereferenced). Its destroy seam, which fired inside the verb, drained it already; the converge owns
 // the old form's release all the same, and a second drain is a no-op.
-void ReleaseHostPropSilent(void* deadActor) {
+void ReleaseHostPropSilent(void* deadActor, R::SlotId slot) {
     if (!deadActor) return;
-    PT::UnmarkProcessedInit(deadActor);
-    PT::UnmarkKnownKeyedProp(deadActor);
+    PT::UnmarkProcessedInit(deadActor, slot);
+    PT::UnmarkKnownKeyedProp(deadActor, slot);
 }
 
 // A turn-on whose converge fails after the prop's destroy seam held its death back, the successor
 // being captured: the death reaches the peers here instead, by eid, and the kerfur's record goes.
-void RetirePropFormAsDeath(void* deadActor, EL::ElementId eid) {
-    ReleaseHostPropSilent(deadActor);
+void RetirePropFormAsDeath(void* deadActor, R::SlotId slot, EL::ElementId eid) {
+    ReleaseHostPropSilent(deadActor, slot);
     if (eid != EL::kInvalidId) {
         auto* s = g_session.load(std::memory_order_acquire);
         if (s && s->connected()) {
@@ -149,13 +149,13 @@ void ConvergeTurnOff(void* oldActor, EL::ElementId oldEid, void* newProp, const 
 }
 
 // The turn-on's converge: the prop is gone, and `newNpc` is the NPC the verb made, or null.
-void ConvergeTurnOn(void* oldActor, EL::ElementId oldEid, void* newNpc, const char* who) {
+void ConvergeTurnOn(void* oldActor, R::SlotId oldSlot, EL::ElementId oldEid, void* newNpc, const char* who) {
     if (!newNpc) {
         // No successor: the prop's death rode the generic relay (its seam holds back only for a
         // captured successor), and its record goes with it.
         UE_LOGW("kerfur_convert: turn-on eid=%u (%s) -- the verb captured no successor; the prop's death "
                 "was relayed as a plain one", static_cast<unsigned>(oldEid), who);
-        ReleaseHostPropSilent(oldActor);
+        ReleaseHostPropSilent(oldActor, oldSlot);
         KE::ReleaseKerfurForEid(oldEid);
         return;
     }
@@ -168,10 +168,10 @@ void ConvergeTurnOn(void* oldActor, EL::ElementId oldEid, void* newNpc, const ch
     if (newEid == EL::kInvalidId) {
         UE_LOGW("kerfur_convert: turn-on eid=%u (%s) -- the new NPC %p could not be bound; the prop's death is "
                 "relayed on its own", static_cast<unsigned>(oldEid), who, newNpc);
-        RetirePropFormAsDeath(oldActor, oldEid);
+        RetirePropFormAsDeath(oldActor, oldSlot, oldEid);
         return;
     }
-    ReleaseHostPropSilent(oldActor);
+    ReleaseHostPropSilent(oldActor, oldSlot);
     KE::BindFormActor(oldEid, newNpc, R::SlotIndexOf(newNpc), newEid, KE::Form::Npc, cls,
                       loc.X, loc.Y, loc.Z, rot.Pitch, rot.Yaw, rot.Roll);
     UE_LOGI("kerfur_convert: turn-on eid=%u (%s) converged at the verb's return -> NPC %p eid=%u",
@@ -203,7 +203,7 @@ void ConvergeAtReturn(void* oldActor, R::SlotId oldIdx, EL::ElementId oldEid, bo
     // id, and the successor, whose generic spawn its capture held back, reaches the peers by it.
     const auto cap = coop::kerfur_form_assembler::ConsumeCapturedForm(/*wantNpc=*/!toProp);
     if (toProp) ConvergeTurnOff(oldActor, oldEid, cap.actor, who);
-    else ConvergeTurnOn(oldActor, oldEid, cap.actor, who);
+    else ConvergeTurnOn(oldActor, oldIdx, oldEid, cap.actor, who);
 }
 
 namespace {

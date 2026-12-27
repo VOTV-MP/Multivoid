@@ -29,7 +29,6 @@
 #include <cstdint>
 #include <mutex>
 #include <string>
-#include <unordered_set>
 #include <vector>
 
 namespace coop::prop_element_tracker {
@@ -39,8 +38,8 @@ namespace P = ue_wrap::profile;
 
 // The shared walk body for the boot seed and an explicit re-seed (a level or world change). Two
 // phases, so the mutex is not held for the whole walk: phase 1 collects live keyed interactables
-// with no lock, phase 2 takes the mutex once and bulk-inserts. Both phases are idempotent (a set
-// insert, and MarkPropElement no-ops on a tracked actor), so a re-seed only adds props the world
+// with no lock, phase 2 takes the mutex once and bulk-marks. Both phases are idempotent (a known-set
+// mark, and MarkPropElement no-ops on a tracked actor), so a re-seed only adds props the world
 // gained. `newlyTracked` is how many this walk added: the whole set on the boot seed, the delta
 // on a re-seed.
 namespace {
@@ -77,7 +76,9 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
         return false;
     };
     std::vector<void*> live;
+    std::vector<R::SlotId> slots;  // live's, taken before the lock
     live.reserve(4096);
+    slots.reserve(4096);
     for (int32_t i = 0; i < n; ++i) {
         void* obj = R::ObjectAt(i);
         if (!obj) continue;
@@ -95,17 +96,18 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
         if (nm.rfind(L"Default__", 0) == 0) { ++c.cdo; continue; }
         if (!R::IsLive(obj)) { ++c.dying; continue; }
         live.push_back(obj);
+        slots.push_back(R::SlotOf(obj));
     }
     c.liveFound = static_cast<int>(live.size());
     {
         std::lock_guard<std::mutex> lk(g_knownKeyedPropsMutex);
-        for (void* obj : live) {
-            if (g_knownKeyedProps.size() >= kKnownKeyedPropsCap) break;
-            if (g_knownKeyedProps.insert(obj).second) {
+        for (size_t i = 0; i < live.size(); ++i) {
+            void* const obj = live[i];
+            if (NoteKnownKeyed(obj, slots[i])) {
                 // The churn guard: an actor already bound to a live owned element is not new, it is
                 // the churned actor of a tracked element (a host re-pile re-creates the pile actor
                 // in place and the pile layer rebinds the element the same tick). The known set is
-                // a pointer set, blind to churn, and without this every re-pile re-entered the new
+                // blind to churn (a re-made actor is new to it), and without this every re-pile re-entered the new
                 // list and was re-broadcast at each re-seed. The binding is trusted only if this
                 // actor is still the live occupant of the element's slot; a recycled address
                 // pointing at a dead element's row must still express as new.
@@ -388,8 +390,8 @@ void DrainReseedQueue() {
     }
     // The interleave drill: a synchronous census forced between drain ticks with the queue still
     // charged. The assert is duplicate-side only, zero duplicate-eid expresses across the run: the
-    // set insert is the sole newness authority, and the sync walk inserting first makes the drain's
-    // insert fail. A prop adopted by the bare sync walk legitimately expresses zero times. Once per
+    // known-set mark is the sole newness authority, and the sync walk marking first makes the drain's
+    // mark answer no. A prop adopted by the bare sync walk legitimately expresses zero times. Once per
     // process.
     {
         static const bool sDrill = !coop::config::ReadEnv("VOTVCOOP_RESEED_INTERLEAVE_DRILL").empty();
@@ -445,13 +447,12 @@ void DrainReseedQueue() {
             const std::wstring nm = R::ToString(R::NameOf(it.obj));
             if (nm.rfind(L"Default__", 0) == 0) continue;
         }
-        // Newness, the walk's phase-1 rule: the set insert is the sole authority, and the churn
+        // Newness, the walk's phase-1 rule: the known-set mark is the sole authority, and the churn
         // guard plus the freshness check keep a rebound or recycled actor out of the express.
         bool isNew = false;
         {
             std::lock_guard<std::mutex> lk(g_knownKeyedPropsMutex);
-            if (g_knownKeyedProps.size() < kKnownKeyedPropsCap &&
-                g_knownKeyedProps.insert(it.obj).second) {
+            if (NoteKnownKeyed(it.obj, it.slot)) {
                 if (const coop::element::ElementId beid = GetPropElementIdForActor(it.obj);
                     beid != coop::element::kInvalidId) {
                     coop::element::Element* el = coop::element::Registry::Get().Get(beid);

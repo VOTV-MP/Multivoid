@@ -201,7 +201,7 @@ Counts Sample() {
     std::unordered_map<void*, std::wstring> liveByActor;
     liveByActor.reserve(live.size());
     for (const auto& e : live)
-        if (R::IsLiveAt(e.actor, e.internalIdx)) liveByActor[e.actor] = e.key;
+        if (R::IsLiveAt(e.actor, e.slot)) liveByActor[e.actor] = e.key;
 
     std::unordered_map<std::wstring, int> holders;
     holders.reserve(truth.size());
