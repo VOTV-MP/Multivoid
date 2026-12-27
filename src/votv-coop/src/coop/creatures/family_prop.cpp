@@ -146,7 +146,7 @@ void AnnounceToSlot(int slot) {
     std::vector<EL::Registry::ActorIdPair> props;
     EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Prop, props);
     for (const auto& p : props) {
-        if (p.mirror || !p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx)) continue;
+        if (p.mirror || !p.actor || !p.Live()) continue;
         Announced(p.id, p.actor, /*sent=*/true, slot);
     }
 }

@@ -307,7 +307,7 @@ void Tick(coop::net::Session* s) {
     // are read only when it lies inside some blast's radius.
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, g_props);
     for (const auto& prop : g_props) {
-        if (!prop.actor || !R::IsLiveByIndex(prop.actor, prop.internalIdx)) continue;
+        if (!prop.actor || !prop.Live()) continue;
         ue_wrap::FVector pos{};
         // A simulating prop is unattached, so its root's location is read from memory; an attached root (rare)
         // is read through the engine.

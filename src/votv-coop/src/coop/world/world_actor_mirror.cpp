@@ -119,7 +119,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     // allocation makes an unrelated actor read as a mirror and its pickup gets cancelled.
     if (coop::element::WorldActor* existing = WaMirrors().Get(payload.elementId)) {
         void* prevActor = existing->GetActor();
-        if (prevActor && R::IsLiveByIndex(prevActor, existing->GetInternalIdx())) {
+        if (prevActor && existing->HoldsLive(prevActor)) {
             UE_LOGW("world-actor[client OnSpawn]: eid=%u already mirrored by a LIVE actor=%p -- "
                     "dropping duplicate", payload.elementId, prevActor);
             return;
@@ -333,13 +333,13 @@ void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
     // Index-validated liveness, not the plain check: a cached mirror actor drained from the table
     // plus a destroy call. If its slot was recycled (this can race a world teardown), the plain
     // check passes the foreign occupant and the call runs on the wrong object.
-    if (actor && sp.k2DestroyFn && R::IsLiveByIndex(actor, drained->GetInternalIdx())) {
+    if (actor && sp.k2DestroyFn && drained->HoldsLive(actor)) {
         coop::ufo_sync::OnMirrorEnding(actor);
         coop::flyover_sync::OnMirrorEnding(actor);
         R::CallFunction(actor, sp.k2DestroyFn, nullptr);
         if (WaLineSaid()) UE_LOGI("world-actor[client OnDestroy]: K2_DestroyActor on mirror eid=%u actor=%p",
                 payload.elementId, actor);
-    } else if (actor && !R::IsLiveByIndex(actor, drained->GetInternalIdx())) {
+    } else if (actor && !drained->HoldsLive(actor)) {
         if (WaLineSaid()) UE_LOGI("world-actor[client OnDestroy]: mirror eid=%u actor already not-live -- skipping K2",
                 payload.elementId);
     }
@@ -409,7 +409,7 @@ void StepMirrors() {
         // interpolated or latest values to the lane.
         if (el->HasPose() && el->GetTypeName() == "piramid2_C") {
             void* actor = el->GetActor();
-            if (actor && R::IsLiveByIndex(actor, el->GetInternalIdx())) {
+            if (actor && el->HoldsLive(actor)) {
                 coop::piramid_sync::ApplyMirrorHeadingYaw(actor, el->CurrentAuxYaw());
                 float ax = 0.f, ay = 0.f, az = 0.f;
                 el->CurrentAuxVec(ax, ay, az);

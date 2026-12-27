@@ -59,7 +59,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
         // IsLiveByIndex, not plain IsLive: a teardown drain of a cached mirror actor followed by a
         // K2_DestroyActor call is exactly the recycled-slot shape, where a foreign live occupant
         // passes IsLive and the call runs on the wrong object. The WorldActor stores its index.
-        if (actor && k2DestroyFn && R::IsLiveByIndex(actor, el->GetInternalIdx())) {
+        if (actor && k2DestroyFn && el->HoldsLive(actor)) {
             R::CallFunction(actor, k2DestroyFn, nullptr);  // K2_DestroyActor (game thread)
             ++nK2;
         }
@@ -86,7 +86,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     for (coop::element::WorldActor* el : elems) {
         if (!el) continue;
         void* actor = el->GetActor();
-        if (!actor || !R::IsLiveByIndex(actor, el->GetInternalIdx())) { ++unbound; continue; }
+        if (!actor || !el->HoldsLive(actor)) { ++unbound; continue; }
         // A row at the origin or at a zero facing would misplace the joiner's mirror: an actor whose
         // location or rotation cannot be read is left out, named and counted.
         ue_wrap::FVector loc{};

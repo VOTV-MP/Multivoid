@@ -187,7 +187,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
             if (!p || !p->IsMirror()) continue;
             if (p->GetName().empty()) continue;  // keyless (chip) rows: the position lane owns them
             void* ra = p->GetActor();
-            if (ra && R::IsLiveByIndex(ra, p->GetInternalIdx())) continue;  // live row -> not orphaned
+            if (ra && p->HoldsLive(ra)) continue;  // live row -> not orphaned
             deadKeyedRows.emplace(p->GetName(), p->GetId());
         }
     }
@@ -233,7 +233,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
             continue;
         }
         if (!pr.actor) continue;
-        if (!R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;  // dead (no deref) -- the reaper owns it
+        if (!pr.Live()) continue;  // dead (no deref) -- the reaper owns it
         if (ue_wrap::prop::IsTrashActor(pr.actor)) continue;        // the fresh trash walk below owns every pile and clump, row or none
         ++inClass;
         void* a = pr.actor;
@@ -444,7 +444,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
                 for (coop::element::Prop* p : rows) {
                     if (!p || !p->IsMirror() || !p->GetName().empty()) continue;
                     void* ra = p->GetActor();
-                    if (ra && R::IsLiveByIndex(ra, p->GetInternalIdx())) continue;
+                    if (ra && p->HoldsLive(ra)) continue;
                     if (++unbound <= 6 && used + 12 < sizeof(firstEids))
                         used += static_cast<size_t>(std::snprintf(firstEids + used, sizeof(firstEids) - used, " %u",
                                                                   static_cast<unsigned>(p->GetId())));

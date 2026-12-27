@@ -60,7 +60,7 @@ bool AppendGhost(bool publish, bool viaVerb, size_t& from) {
     std::vector<std::pair<float, void*>> cand;
     for (const auto& a : pairs) {
         FVector pos{};
-        if (!a.actor || a.actor == g_actor || !R::IsLiveByIndex(a.actor, a.internalIdx) ||
+        if (!a.actor || a.actor == g_actor || !a.Live() ||
             !E::TryGetActorLocation(a.actor, pos))
             continue;
         const float dx = pos.X - at.X, dy = pos.Y - at.Y, dz = pos.Z - at.Z;

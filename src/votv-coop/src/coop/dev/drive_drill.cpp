@@ -147,7 +147,7 @@ std::vector<coop::element::Registry::ActorIdPair> DrivesNamed(const wchar_t* nam
     std::vector<coop::element::Registry::ActorIdPair> pairs, out;
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     for (const auto& p : pairs) {
-        if (!p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx) || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
+        if (!p.actor || !p.Live() || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
         if (NameOf(p.actor) == name) out.push_back(p);
     }
     return out;
@@ -167,7 +167,7 @@ void* UnseatedDrive() {
     std::vector<coop::element::Registry::ActorIdPair> pairs;
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     for (const auto& p : pairs) {
-        if (!p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx) || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
+        if (!p.actor || !p.Live() || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
         if (!IsSeated(p.actor)) return p.actor;
     }
     return nullptr;

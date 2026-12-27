@@ -63,7 +63,7 @@ void RingWisps(void* pyramid) {
     for (auto* el : wisps) {
         if (!el || el->GetTypeName() != "killerwisp_C") continue;
         void* w = el->GetActor();
-        if (!w || !R::IsLiveByIndex(w, el->GetInternalIdx())) continue;
+        if (!w || !el->HoldsLive(w)) continue;
         const float az = static_cast<float>(ringed % 4) * 1.5707963f;
         E::TeleportTo(w, ue_wrap::FVector{pl.X + kRingRadius * std::cos(az), pl.Y + kRingRadius * std::sin(az), pl.Z},
                       ue_wrap::FRotator{0.f, 0.f, 0.f});

@@ -305,7 +305,7 @@ void OnSpawn(const coop::net::PropSpawnPayload& payload, int senderSlot,
             void* bn = be->GetActor();
             // IsLiveByIndex, not IsLive: the cached actor is engine-owned, so only its
             // GUObjectArray slot is read, never a possibly freed pointer.
-            if (bn && R::IsLiveByIndex(bn, be->GetInternalIdx()) &&
+            if (bn && be->HoldsLive(bn) &&
                 coop::prop_element_tracker::IsBoundMirrorNative(bn)) {
                 if (outSpawned) *outSpawned = bn;
                 return;
@@ -395,7 +395,7 @@ void OnSpawn(const coop::net::PropSpawnPayload& payload, int senderSlot,
         // read true.
         if (auto* e = coop::element::Registry::Get().Get(payload.elementId)) {
             void* a = e->GetActor();
-            if (a && R::IsLiveByIndex(a, e->GetInternalIdx())) existing = a;
+            if (a && e->HoldsLive(a)) existing = a;
         }
     } else {
         existing = coop::prop_key_index::Find(keyW);

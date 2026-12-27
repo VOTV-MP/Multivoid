@@ -344,7 +344,7 @@ void WalkWorldContainers(Fn&& fn) {
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     for (const auto& pr : pairs) {
         // IsLiveByIndex: the snapshot does not protect the actor pointer.
-        if (!pr.actor || !R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;
+        if (!pr.actor || !pr.Live()) continue;
         if (!ci::IsContainer(pr.actor)) continue;
         void* inv = ci::InventoryOf(pr.actor);
         if (!inv || !ci::IsWorldInventory(inv)) continue;   // BOUNDARY 1 (fail-closed)
@@ -519,7 +519,7 @@ size_t SnapshotWorldContainers(WorldContainer* out, size_t want) {
     for (const auto& pr : pairs) {
         if (n >= want) break;
         // IsLiveByIndex: the snapshot does not protect the actor pointer.
-        if (!pr.actor || !R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;
+        if (!pr.actor || !pr.Live()) continue;
         if (!ci::IsContainer(pr.actor)) continue;
         void* inv = ci::InventoryOf(pr.actor);
         if (!inv || !ci::IsWorldInventory(inv)) continue;   // BOUNDARY 1, the shipped one

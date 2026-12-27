@@ -64,7 +64,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
         void* actor = el->GetActor();
         // Skip elements with no bound actor / a GC-purged actor; a real game-spawned NPC binds in
         // POST.
-        if (!actor || !R::IsLiveByIndex(actor, el->GetInternalIdx())) { ++unbound; continue; }
+        if (!actor || !el->HoldsLive(actor)) { ++unbound; continue; }
         // A row at the origin or at a zero facing would misplace the joiner's mirror: an NPC whose
         // location or rotation cannot be read is left out, named and counted. The read failing is a
         // dispatch that faulted, which the pose stream repeats every tick, so no later row could
@@ -156,7 +156,7 @@ void TickPoseStream() {
         if (!actor) continue;  // never bound (POST pending): nothing to read
         // Nothing is read off a bound actor that is no longer live; its element is retired by its end of
         // play (npc_sync's handler), not here.
-        if (!R::IsLiveByIndex(actor, el->GetInternalIdx())) continue;
+        if (!el->HoldsLive(actor)) continue;
         if (!connected) continue;  // no peers: no batch to build
         if (static_cast<int>(batch.size()) >= coop::net::kMaxNpcBatchEntries) { ++truncated; continue; }
         coop::net::EntityPoseSnapshot snap{};

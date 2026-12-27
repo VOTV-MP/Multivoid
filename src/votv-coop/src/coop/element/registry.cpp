@@ -17,23 +17,13 @@ namespace coop::element {
 
 namespace {
 
-// An actor's identity in the object array, taken outside the registry's lock when it is bound: the
-// slot the element recorded for it (Element::SetActor) and that slot's serial, allocated as the
-// engine's weak pointer allocates it, so a same-address successor never matches. Reads the object
-// array only, never the actor: an element may hold a sentinel address (the reaper's selftest).
+// An actor's identity in the object array, as its element took it when it was bound: the slot and
+// the slot's serial (Element::SetActor), so a same-address successor never matches.
 struct ActorIdent {
     void*   actor = nullptr;
     int32_t idx = -1;
     int32_t serial = 0;
 };
-ActorIdent IdentOf(void* actor, int32_t idx) {
-    ActorIdent ai;
-    if (!actor) return ai;
-    ai.actor = actor;
-    ai.idx = idx;
-    ai.serial = idx >= 0 ? ue_wrap::reflection::AllocateSlotSerial(idx) : 0;
-    return ai;
-}
 // The peer range is split into one equal band per peer slot. Band 0 is the pre-slot band
 // used during the boot and seed window before a client knows its slot; bands 1 and up are
 // the per-client-slot exclusive bands. Slot 0 (the host) reuses band 0 as the pre-slot
@@ -139,7 +129,7 @@ void Registry::SetLocalPeerBand(uint8_t slot) {
 
 ElementId Registry::AllocHostId(Element* e) {
     if (!e) return kInvalidId;
-    const ActorIdent ai = IdentOf(e->GetActor(), e->GetInternalIdx());
+    const ActorIdent ai{e->GetActor(), e->GetInternalIdx(), e->GetSlotSerial()};
     std::lock_guard<std::mutex> lk(m_mutex);
     if (m_hostFree.empty()) {
         UE_LOGW("element::Registry: host range exhausted (32768 active elements); "
@@ -168,7 +158,7 @@ ElementId Registry::AllocHostId(Element* e) {
 
 ElementId Registry::AllocLocalId(Element* e) {
     if (!e) return kInvalidId;
-    const ActorIdent ai = IdentOf(e->GetActor(), e->GetInternalIdx());
+    const ActorIdent ai{e->GetActor(), e->GetInternalIdx(), e->GetSlotSerial()};
     std::lock_guard<std::mutex> lk(m_mutex);
     if (m_localFree.empty()) {
         UE_LOGW("element::Registry: active peer band exhausted (every id of the band is live); "
@@ -225,7 +215,7 @@ bool Registry::RegisterMirror(ElementId id, Element* e) {
         UE_LOGW("element::Registry: RegisterMirror(id=%u, nullptr) -- rejecting", id);
         return false;
     }
-    const ActorIdent ai = IdentOf(e->GetActor(), e->GetInternalIdx());
+    const ActorIdent ai{e->GetActor(), e->GetInternalIdx(), e->GetSlotSerial()};
     std::lock_guard<std::mutex> lk(m_mutex);
     if (m_byId[id]) {
         UE_LOGW("element::Registry: RegisterMirror(id=%u) -- slot already populated by existing element (duplicate spawn? wire id collision?)",
@@ -279,9 +269,7 @@ ElementId Registry::EidForActor(void* actor) const {
     return b.id;
 }
 
-void Registry::NoteActorRebind(ElementId id, void* oldActor, void* newActor, int32_t newIdx) {
-    if (oldActor == newActor) return;
-    const ActorIdent ai = IdentOf(newActor, newIdx);
+void Registry::NoteActorRebind(ElementId id, void* oldActor, void* newActor, int32_t newIdx, int32_t newSerial) {
     std::lock_guard<std::mutex> lk(m_mutex);
     if (oldActor) {
         auto it = m_byActor.find(oldActor);
@@ -289,7 +277,7 @@ void Registry::NoteActorRebind(ElementId id, void* oldActor, void* newActor, int
         // element must not be clobbered by our teardown.
         if (it != m_byActor.end() && it->second.id == id) m_byActor.erase(it);
     }
-    if (ai.actor) m_byActor[ai.actor] = {id, ai.idx, ai.serial};  // newest live binding wins
+    if (newActor) m_byActor[newActor] = {id, newIdx, newSerial};  // newest live binding wins
 }
 
 size_t Registry::HostCount() const {
@@ -371,6 +359,11 @@ void Registry::ReportBandPeaksAtSessionEnd() {
     m_bandDueMs.store(0, std::memory_order_relaxed);  // the next session's first line is armed afresh
 }
 
+bool Registry::ActorIdPair::Live() const {
+    namespace R = ue_wrap::reflection;
+    return R::IsLiveByIndex(actor, internalIdx) && R::SlotSerial(internalIdx) == slotSerial;
+}
+
 size_t Registry::SnapshotActorsByType(ElementType t,
                                       std::vector<ActorIdPair>& out) const {
     out.clear();
@@ -378,7 +371,7 @@ size_t Registry::SnapshotActorsByType(ElementType t,
     for (ElementId id = 0; id < kMaxElements; ++id) {
         Element* e = m_byId[id];
         if (e && e->GetType() == t) {
-            out.push_back({e->GetActor(), id, e->GetInternalIdx(), e->IsMirror()});
+            out.push_back({e->GetActor(), id, e->GetInternalIdx(), e->GetSlotSerial(), e->IsMirror()});
         }
     }
     return out.size();
@@ -388,9 +381,7 @@ void* LiveActorOfType(ElementId eid, ElementType type) {
     if (!eid) return nullptr;
     Element* e = Registry::Get().Get(eid);
     if (!e || e->GetType() != type) return nullptr;
-    void* a = e->GetActor();
-    if (!a || !ue_wrap::reflection::IsLiveByIndex(a, e->GetInternalIdx())) return nullptr;
-    return a;
+    return e->LiveActor();
 }
 
 }  // namespace coop::element

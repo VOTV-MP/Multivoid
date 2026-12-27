@@ -224,7 +224,7 @@ void RunRequest(const coop::net::KerfurConvertPayload& payload, uint8_t senderPe
         ? static_cast<EL::Element*>(EL::MirrorManager<EL::Npc>::Instance().Get(eid))
         : static_cast<EL::Element*>(EL::MirrorManager<EL::Prop>::Instance().Get(eid));
     void* actor = el ? el->GetActor() : nullptr;
-    if (!actor || !R::IsLiveByIndex(actor, el->GetInternalIdx())) {
+    if (!actor || !el->HoldsLive(actor)) {
         RefuseAtServe(senderPeerSlot, "no live kerfur of that form (converted or stale)");
         return;
     }

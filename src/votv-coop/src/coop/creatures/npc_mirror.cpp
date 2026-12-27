@@ -468,7 +468,7 @@ void DrainClientMirrors() {
         // IsLiveByIndex, not IsLive: this drain also runs on the quit-to-menu teardown, where the
         // world is already dying and a recycled slot passes IsLive; destroying the foreign occupant
         // is fatal.
-        if (actor && g_k2DestroyFn && R::IsLiveByIndex(actor, mirror->GetInternalIdx())) {
+        if (actor && g_k2DestroyFn && mirror->HoldsLive(actor)) {
             R::CallFunction(actor, g_k2DestroyFn, nullptr);
             ++nMirrorsDestroyed;
         }
@@ -505,7 +505,7 @@ void PruneDeadClientMirrors() {
     for (coop::element::Npc* m : snap) {
         if (!m || !m->IsMirror()) continue;
         void* actor = m->GetActor();
-        if (actor && R::IsLiveByIndex(actor, m->GetInternalIdx())) continue;  // still live -> keep
+        if (actor && m->HoldsLive(actor)) continue;  // still live -> keep
         deadIds.push_back(static_cast<coop::element::ElementId>(m->GetId()));
     }
     for (coop::element::ElementId eid : deadIds) {
@@ -538,8 +538,8 @@ int DestroyUntrackedClientNpcs() {
     tracked.reserve(mirrors.size() * 2 + 1);
     for (coop::element::Npc* m : mirrors) {
         // A mirror whose actor was freed holds a dangling pointer, which could match a recycled
-        // address; IsLiveByIndex rejects it.
-        if (m && m->GetActor() && R::IsLiveByIndex(m->GetActor(), m->GetInternalIdx()))
+        // address; the element's own check rejects it.
+        if (m && m->GetActor() && m->HoldsLive(m->GetActor()))
             tracked.insert(m->GetActor());
     }
 

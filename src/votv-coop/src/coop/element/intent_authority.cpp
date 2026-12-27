@@ -128,7 +128,7 @@ IntentSubject IntentTarget::Resolve(ElementId eid, ElementType type) const {
     if (!e) return s;                            // NoRow
 
     void* actor = e->GetActor();
-    if (!actor || !R::IsLiveByIndex(actor, e->GetInternalIdx())) {
+    if (!actor || !e->HoldsLive(actor)) {
         s.outcome = IntentOutcome::StaleDead;
         return s;
     }

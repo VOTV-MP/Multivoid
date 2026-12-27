@@ -72,7 +72,7 @@ void LogVisitedMapCopies() {
         std::vector<EL::Registry::ActorIdPair> pairs;
         EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Npc, pairs);
         for (const auto& p : pairs)
-            if (p.mirror && R::IsLiveByIndex(p.actor, p.internalIdx)) npcs.Count(p.actor);
+            if (p.mirror && p.Live()) npcs.Count(p.actor);
         OI::ForEachClass([](void* ctx, void* cls, void*) {
             OI::ForEachInstance(cls, [](void* ctx2, void* o, int32_t) {
                 if (!R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__") ||

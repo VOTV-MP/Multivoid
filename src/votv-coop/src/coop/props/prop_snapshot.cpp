@@ -181,7 +181,7 @@ void StartEnumerationFor(int peerSlot) {
         if (!pr.actor) { ++skippedDead; continue; }
         // IsLiveByIndex: a mass purge does not fire K2_DestroyActor, so dying props linger in the
         // registry, and IsLive on the freed pointer faults. Only the GUObjectArray slot is read.
-        if (!R::IsLiveByIndex(pr.actor, pr.internalIdx)) { ++skippedDying; continue; }
+        if (!pr.Live()) { ++skippedDying; continue; }
         g_snapshotCandidates.push_back(pr.id);
     }
     // A registry whose dying elements outnumber its live ones is mid-purge, not a live world: this

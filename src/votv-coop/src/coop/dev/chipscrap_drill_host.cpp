@@ -86,7 +86,7 @@ bool DestroyOtherPile(void* keep) {
     float bestD = 1e30f;
     for (const auto& a : pairs) {
         ue_wrap::FVector at{};
-        if (!a.actor || a.actor == keep || !R::IsLiveByIndex(a.actor, a.internalIdx) || !ue_wrap::prop::IsChipPile(a.actor) ||
+        if (!a.actor || a.actor == keep || !a.Live() || !ue_wrap::prop::IsChipPile(a.actor) ||
             !E::TryGetActorLocation(a.actor, at))
             continue;
         const float d = (at.X - g.spot.X) * (at.X - g.spot.X) + (at.Y - g.spot.Y) * (at.Y - g.spot.Y);

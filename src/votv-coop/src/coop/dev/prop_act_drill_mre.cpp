@@ -28,7 +28,7 @@ size_t PropMirrorsNotIn(const std::unordered_set<EL::ElementId>& had, std::unord
     EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Prop, pairs);
     size_t fresh = 0;
     for (const auto& p : pairs) {
-        if (!p.mirror || !p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx)) continue;
+        if (!p.mirror || !p.actor || !p.Live()) continue;
         if (all) all->insert(p.id);
         if (!had.count(p.id)) ++fresh;
     }
@@ -45,7 +45,7 @@ size_t FoodMirrorsNotIn(const std::unordered_set<EL::ElementId>& had, std::unord
     EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Prop, pairs);
     size_t fresh = 0;
     for (const auto& p : pairs) {
-        if (!p.mirror || !p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx) || !ue_wrap::food::IsFood(p.actor))
+        if (!p.mirror || !p.actor || !p.Live() || !ue_wrap::food::IsFood(p.actor))
             continue;
         if (all) all->insert(p.id);
         if (had.count(p.id)) continue;

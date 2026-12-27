@@ -31,7 +31,7 @@ void OnPropEnd(const coop::element::death_seam::Death& death) {
     namespace ER = coop::dev::end_red;
     if (ER::Armed() && ER::Is(ER::Red::Prop, death.actor)) return;   // [dev] end_drill's control
     if (ER::Props()) return;                                         // [dev] end_red=props: this handler alone
-    const auto retired = coop::prop_element_tracker::RetireDeadLocal(death.eid, death.actor, death.actorIndex);
+    const auto retired = coop::prop_element_tracker::RetireDeadLocal(death.eid, death.actor, death.actorIndex, death.actorSerial);
     // Not taken: the destroy seam had it and has told it, or a rebind moved the element onto a successor.
     if (!retired.taken || !retired.tellable) return;
     auto* s = g_session.load(std::memory_order_acquire);

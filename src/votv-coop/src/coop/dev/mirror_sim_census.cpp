@@ -283,7 +283,7 @@ void Count() {
     bool found[2] = {false, false};
     Reads staged[2] = {};
     for (const auto& a : pairs) {
-        if (!a.actor || !R::IsLiveByIndex(a.actor, a.internalIdx) || !P::IsDescendantOfProp(a.actor)) continue;
+        if (!a.actor || !a.Live() || !P::IsDescendantOfProp(a.actor)) continue;
         ++props;
         const Reads r = ReadProp(a.actor);
         void* const cls = R::ClassOf(a.actor);

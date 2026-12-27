@@ -161,7 +161,7 @@ int OmegaEid(void* omega) {
 void* OmegaOf(int eid) {
     auto* const el = eid > 0 ? NpcMirrors::Instance().Get(static_cast<EL::ElementId>(eid)) : nullptr;
     void* const actor = el ? el->GetActor() : nullptr;
-    return actor && R::IsLiveByIndex(actor, el->GetInternalIdx()) && K::IsKerfurActor(actor) ? actor : nullptr;
+    return actor && el->HoldsLive(actor) && K::IsKerfurActor(actor) ? actor : nullptr;
 }
 
 std::string DripText(void* omega) {

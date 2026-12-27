@@ -122,7 +122,7 @@ bool IsStroke(const sg::Call& call) {
 void* ClumpOf(uint32_t eid) {
     coop::element::Element* e = coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(eid));
     void* a = e ? e->GetActor() : nullptr;
-    return (a && R::IsLiveByIndex(a, e->GetInternalIdx()) && UP::IsGarbageClump(a)) ? a : nullptr;
+    return (a && e->HoldsLive(a) && UP::IsGarbageClump(a)) ? a : nullptr;
 }
 
 // The stroke's push has set each clump's velocity and no physics step has run since, so zeroing it
@@ -496,7 +496,7 @@ void TrackStep(std::vector<TrackState>& states, const ue_wrap::FVector& center, 
             coop::element::Element* e = coop::element::Registry::Get().Get(
                 static_cast<coop::element::ElementId>(s.eid));
             void* a = e ? e->GetActor() : nullptr;
-            const bool live = a && R::IsLiveByIndex(a, e->GetInternalIdx());
+            const bool live = a && e->HoldsLive(a);
             if (live && s.unreadable.Is(a)) continue;   // its one unread row is out; this actor is not read again
             const int form = !live ? 0 : (UP::IsGarbageClump(a) ? 2 : 1);
             ue_wrap::FVector got{};
@@ -553,7 +553,7 @@ void TrackFinal(const std::vector<TrackState>& states, const char* who, const ch
             coop::element::Element* e = coop::element::Registry::Get().Get(
                 static_cast<coop::element::ElementId>(s.eid));
             void* a = e ? e->GetActor() : nullptr;
-            const bool live = a && R::IsLiveByIndex(a, e->GetInternalIdx());
+            const bool live = a && e->HoldsLive(a);
             ue_wrap::FVector got{};
             const bool read = live && !s.unreadable.Is(a) && E::TryGetActorLocation(a, got);
             const char* formName = !live ? "gone" : (UP::IsGarbageClump(a) ? "clump" : "pile");

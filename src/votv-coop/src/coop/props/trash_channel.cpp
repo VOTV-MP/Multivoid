@@ -141,7 +141,7 @@ coop::net::PropConvertPayload BuildConvert(coop::element::ElementId E, uint8_t k
     if (kind == coop::net::propconvert_kind::kToPile) {
         coop::element::Element* el = coop::element::Registry::Get().Get(E);
         void* pile = el ? el->GetActor() : nullptr;
-        if (pile && R::IsLiveByIndex(pile, el->GetInternalIdx())) {
+        if (pile && el->HoldsLive(pile)) {
             // Absent when E is a clump again by the commit (the fallback land below): that land
             // names no pile, and the next one carries the look.
             p.look = coop::pile_look::Capture(pile);
@@ -229,7 +229,7 @@ void OnPropEnd(const coop::element::death_seam::Death& death) {
     if (g_settle.find(eid) != g_settle.end()) return;
     coop::element::Element* e = coop::element::Registry::Get().Get(death.eid);
     void* const now = LiveActorOf(death.eid);
-    if (now && (now != death.actor || e->GetInternalIdx() != death.actorIndex)) return;   // the entity lives on
+    if (now && !e->Names(death.actor, death.actorIndex, death.actorSerial)) return;   // the entity lives on
     // An element already gone was told by whoever took it.
     const bool tell = death.mirror && s->connected() && coop::element::PropMirrors().Get(death.eid) != nullptr;
     const bool bornRow = it->second.bornRow;
@@ -349,7 +349,7 @@ void ExpressClumpGeneration(coop::net::Session& s, coop::element::ElementId E, v
 void* LiveActorOf(coop::element::ElementId E) {
     coop::element::Element* e = coop::element::Registry::Get().Get(E);
     void* a = e ? e->GetActor() : nullptr;
-    return (a && R::IsLiveByIndex(a, e->GetInternalIdx())) ? a : nullptr;
+    return (a && e->HoldsLive(a)) ? a : nullptr;
 }
 
 bool IsCarrying(coop::element::ElementId E) {
@@ -590,7 +590,7 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
             static_cast<coop::element::ElementId>(eid));
         void* a = e ? e->GetActor() : nullptr;
         // Nothing is read off an actor that is not live; its end of play closes the lane.
-        if (!a || !R::IsLiveByIndex(a, e->GetInternalIdx())) { lane.restTicks = 0; ++it; continue; }
+        if (!a || !e->HoldsLive(a)) { lane.restTicks = 0; ++it; continue; }
         // Rest detection: only a clump lying free counts, not the local player's held clump (a
         // still hold has no velocity) and not a puppet-held one. A hold ends at the let-go, so a
         // thrown clump is free here from the throw on.

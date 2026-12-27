@@ -141,7 +141,7 @@ void ResolvePending() {
     for (coop::element::Npc* m : mirrors)
         // Liveness-guard (serial check): a mirror whose actor was freed (world-swap with no
         // EntityDestroy) holds a dangling pointer that could falsely match a recycled address.
-        if (m && m->GetActor() && R::IsLiveByIndex(m->GetActor(), m->GetInternalIdx()))
+        if (m && m->GetActor() && m->HoldsLive(m->GetActor()))
             tracked.insert(m->GetActor());
 
     // ONE GUObjectArray walk -> candidates (the allowlist prefilter eliminates >99% before any

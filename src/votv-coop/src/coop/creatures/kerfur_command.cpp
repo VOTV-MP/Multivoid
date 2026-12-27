@@ -316,8 +316,7 @@ void RunRequest(const Queued& q, uint8_t senderPeerSlot) {
     const auto eid = static_cast<ElementId>(payload.elementId);
     auto* el = coop::element::MirrorManager<coop::element::Npc>::Instance().Get(eid);
     void* actor = el ? el->GetActor() : nullptr;
-    const int32_t idx = el ? el->GetInternalIdx() : -1;
-    if (!actor || !R::IsLiveByIndex(actor, idx)) {
+    if (!actor || !el->HoldsLive(actor)) {
         RefuseAtServe(senderPeerSlot, "no live kerfur (stale)");
         Answer(senderPeerSlot, payload.requestId, KR::Stale);
         return;

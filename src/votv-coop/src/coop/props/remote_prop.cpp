@@ -555,7 +555,7 @@ void RegisterPropMirror(coop::element::ElementId eid,
     // bind took: the create path can refuse one (a steal across rows, a 1:1 conflict, the host
     // authority wall), and then `actor` is not this eid's and must not wear its look.
     auto* row = coop::element::Registry::Get().Get(eid);
-    if (row && row->GetActor() == actor) {
+    if (row && row->HoldsLive(actor)) {
         coop::pile_look::OnBound(static_cast<uint32_t>(eid), actor);
         coop::roll_bound::OnBound(static_cast<uint32_t>(eid), actor);  // a guest's lay under way learns its dropped roll's id
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
@@ -629,7 +629,7 @@ void* ResolveLiveActorByEid(uint32_t eid) {
     void* actor = e->GetActor();
     // IsLiveByIndex, not IsLive: the actor is engine-owned and unrooted, so a GC pass since the
     // pose was queued may have freed it; only the cached GUObjectArray slot is read.
-    return (actor && R::IsLiveByIndex(actor, e->GetInternalIdx())) ? actor : nullptr;
+    return (actor && e->HoldsLive(actor)) ? actor : nullptr;
 }
 
 void EndAnyHoldOn(void* actor) {

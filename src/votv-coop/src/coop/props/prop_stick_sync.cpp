@@ -484,7 +484,7 @@ void OnStickState(const coop::net::PropStickStatePayload& payload, uint8_t sende
             static_cast<coop::element::ElementId>(payload.elementId));
         if (el) {
             void* a = el->GetActor();
-            if (a && R::IsLiveByIndex(a, el->GetInternalIdx())) prop = a;
+            if (a && el->HoldsLive(a)) prop = a;
         }
     }
     // The prop's spawn waits for the snapshot bracket's end: the newest stick state is kept for the bind. The relay

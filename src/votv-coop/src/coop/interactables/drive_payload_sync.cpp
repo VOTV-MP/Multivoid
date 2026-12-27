@@ -492,7 +492,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     int sent = 0, drives = 0;
     for (const auto& p : pairs) {
-        if (!p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx) || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
+        if (!p.actor || !p.Live() || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
         ++drives;
         SD::Row row;
         if (!DC::ReadDriveRow(p.actor, row)) continue;

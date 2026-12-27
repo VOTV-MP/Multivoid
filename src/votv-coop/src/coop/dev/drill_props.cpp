@@ -67,7 +67,7 @@ int PropsNearPlayer() {
     int n = 0;
     for (const auto& a : pairs) {
         ue_wrap::FVector pos{};
-        if (!a.actor || !R::IsLiveByIndex(a.actor, a.internalIdx) || !E::TryGetActorLocation(a.actor, pos)) continue;
+        if (!a.actor || !a.Live() || !E::TryGetActorLocation(a.actor, pos)) continue;
         const float dx = pos.X - at.X, dy = pos.Y - at.Y, dz = pos.Z - at.Z;
         if (dx * dx + dy * dy + dz * dz <= kNearCm * kNearCm) ++n;
     }

@@ -52,7 +52,7 @@ bool ResolveRack() {
     coop::element::Registry::Get().SnapshotActorsByType(
         coop::element::ElementType::Prop, pairs);
     for (const auto& p : pairs) {
-        if (!p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx)) continue;
+        if (!p.actor || !p.Live()) continue;
         if (!DC::IsRackClass(R::ClassOf(p.actor))) continue;
         g_rack = p.actor;
         g_rackEid = static_cast<uint32_t>(p.id);

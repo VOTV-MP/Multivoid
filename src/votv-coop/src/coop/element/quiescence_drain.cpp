@@ -225,7 +225,7 @@ int SweepReconcileSaveTimeTwins() {
         bool  boundRead = true;
         if (coop::element::Element* el =
                 coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(eid))) {
-            if (void* a = el->GetActor(); a && R::IsLiveByIndex(a, el->GetInternalIdx())) {
+            if (void* a = el->GetActor(); a && el->HoldsLive(a)) {
                 bound = a;
                 ue_wrap::FVector bl{};
                 boundRead = ue_wrap::engine::TryGetActorLocation(a, bl);
@@ -423,7 +423,7 @@ void ApplyPendingPosCorrections() {
         void* actor = el ? el->GetActor() : nullptr;
         // IsLiveByIndex, never raw IsLive: a purge frees the bound actor's memory while the row
         // lingers, and raw IsLive on the freed pointer can read true and snap freed memory.
-        if (!actor || !el || !R::IsLiveByIndex(actor, el->GetInternalIdx())) {
+        if (!actor || !el || !el->HoldsLive(actor)) {
             // Not bound yet: retry next drain, bounded. An eid that never becomes bindable must not
             // pin HasPendingWork; the identity re-bind is the primary fix, this the backstop,
             // dropped with a warning so a recurrence is visible.

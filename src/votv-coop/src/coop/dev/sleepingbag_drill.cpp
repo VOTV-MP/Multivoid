@@ -456,7 +456,7 @@ void ClientTick() {
             const EL::ElementId eid = static_cast<EL::ElementId>(std::strtoul(rest.c_str(), nullptr, 10));
             EL::Element* el = EL::Registry::Get().Get(eid);
             void* a = el ? el->GetActor() : nullptr;
-            if (a && R::IsLiveByIndex(a, el->GetInternalIdx()) && (g_awaitBunk ? SB::IsBunkMattress(a) : SB::IsPacked(a)))
+            if (a && el->HoldsLive(a) && (g_awaitBunk ? SB::IsBunkMattress(a) : SB::IsPacked(a)))
                 bag = a;
         }
         if (!bag) {

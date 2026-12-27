@@ -118,7 +118,7 @@ std::set<uint32_t> g_wrongClassSaid;  // eids a state named that are no Kerfus h
 bool Apply(const coop::net::KerfusStatePayload& p) {
     EL::Prop* el = EL::MirrorManager<EL::Prop>::Instance().Get(static_cast<EL::ElementId>(p.elementId));
     void* k = el ? el->GetActor() : nullptr;
-    if (!k || !R::IsLiveByIndex(k, el->GetInternalIdx())) return false;
+    if (!k || !el->HoldsLive(k)) return false;
     bool wasActive = false;
     if (!UK::IsKerfus(k) || !UK::ReadActive(k, wasActive)) {
         if (g_wrongClassSaid.insert(p.elementId).second)

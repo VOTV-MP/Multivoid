@@ -109,7 +109,7 @@ void EmitVerdictAtQuiescence() {
         // lingers; raw IsLive on a freed ptr can misread TRUE).
         coop::element::Element* el = r.eid ? reg.Get(r.eid) : nullptr;
         void* finalActor = el ? el->GetActor() : nullptr;
-        const bool finalLive = finalActor && el && R::IsLiveByIndex(finalActor, el->GetInternalIdx());
+        const bool finalLive = finalActor && el && el->HoldsLive(finalActor);
         ue_wrap::FVector finalPos{};
         const bool finalRead = finalLive && ue_wrap::engine::TryGetActorLocation(finalActor, finalPos);
 

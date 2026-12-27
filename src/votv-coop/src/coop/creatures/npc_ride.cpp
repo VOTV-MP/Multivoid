@@ -55,7 +55,7 @@ void Notify(uint32_t eid, int outcome, const Row& row, void* actor, void* atv, b
 void* LiveMirrorActor(uint32_t eid) {
     coop::element::Npc* const npc = coop::element::NpcMirrors().Get(eid);
     void* const actor = npc ? npc->GetActor() : nullptr;
-    return (actor && R::IsLiveByIndex(actor, npc->GetInternalIdx())) ? actor : nullptr;
+    return (actor && npc->HoldsLive(actor)) ? actor : nullptr;
 }
 
 // A mirror is unseated by its own state and never by its getOffCar: the client cancels that call, and its teleport and

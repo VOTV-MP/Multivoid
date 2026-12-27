@@ -320,7 +320,7 @@ void Refresh_(const ue_wrap::FVector& eye, void* lp) {
     for (const auto type : {element::ElementType::Prop, element::ElementType::Npc}) {
         reg.SnapshotActorsByType(type, pairs);
         for (const auto& p : pairs) {
-            if (!p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx)) continue;
+            if (!p.actor || !p.Live()) continue;
             if (!seen.insert(p.actor).second) continue;
             ue_wrap::FVector at{};
             if (!E::TryGetActorLocation(p.actor, at)) continue;   // unreadable: no label

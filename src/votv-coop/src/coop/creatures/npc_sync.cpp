@@ -124,7 +124,7 @@ void OnNpcEnd(const coop::element::death_seam::Death& death) {
     if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
     coop::element::Npc* el = NpcMirrors().Get(death.eid);
     const bool untested = ER::Armed() && ER::Is(ER::Red::NpcStillOurs, death.actor);   // [dev] the test below off
-    if (!untested && (!el || el->GetActor() != death.actor || el->GetInternalIdx() != death.actorIndex)) return;
+    if (!untested && (!el || !el->Names(death.actor, death.actorIndex, death.actorSerial))) return;
     SyncDestroyedNpcByEid(death.eid, death.actor);
 }
 

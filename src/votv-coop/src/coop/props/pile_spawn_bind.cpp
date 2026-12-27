@@ -197,7 +197,7 @@ void* BindOwnSavePile(const coop::net::PropSpawnPayload& payload,
             // Messages for the eid wait for the sweep's bind only while it owns no actor: the same twin is
             // also armed for a bound eid (a dup retire), which has nothing to wait for.
             coop::element::Element* row = coop::element::Registry::Get().Get(payload.elementId);
-            if (!row || !row->GetActor() || !R::IsLiveByIndex(row->GetActor(), row->GetInternalIdx())) {
+            if (!row || !row->GetActor() || !row->HoldsLive(row->GetActor())) {
                 coop::element::bind_wait::MarkDeferred(payload.elementId, why);
                 coop::dev::pile_defer_drill::NoteDeferred(payload.elementId);   // [dev] the pile deferral drill's count
                 coop::dev::pile_late_load::NoteDeferred(payload.elementId, matchPos, wantClump);   // [dev] the late-load seam

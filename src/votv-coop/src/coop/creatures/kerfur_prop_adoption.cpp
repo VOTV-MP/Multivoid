@@ -115,7 +115,7 @@ void ResolvePending() {
     tracked.reserve(mirrors.size() * 2 + 1);
     for (coop::element::Prop* m : mirrors)
         if (m && m->IsMirror() && m->GetActor() &&
-            R::IsLiveByIndex(m->GetActor(), m->GetInternalIdx()))
+            m->HoldsLive(m->GetActor()))
             tracked.insert(m->GetActor());
 
     // ONE GUObjectArray walk -> untracked kerfur PROP candidates (IsKerfurPropClass is a bounded

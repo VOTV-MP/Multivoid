@@ -695,7 +695,7 @@ int PutStrayCount(const wchar_t* cls, void* target, void* skip) {
     int n = 0;
     for (const auto& a : pairs) {
         FVector pos{};
-        if (!a.actor || a.actor == target || a.actor == skip || !R::IsLiveByIndex(a.actor, a.internalIdx) ||
+        if (!a.actor || a.actor == target || a.actor == skip || !a.Live() ||
             R::ClassNameOf(a.actor) != cls || !E::TryGetActorLocation(a.actor, pos))
             continue;
         const float dx = pos.X - at.X, dy = pos.Y - at.Y, dz = pos.Z - at.Z;

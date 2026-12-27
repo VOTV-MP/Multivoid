@@ -105,7 +105,7 @@ void BindLocalNativeToHostEid_(void* native, coop::element::ElementId E, MAP::Fa
     // IsLiveByIndex, never IsLive: a purge frees the row-held actor's memory while the row lingers,
     // and IsLive on freed memory can read true.
     const bool caseII = (preE && oldActor && !sameActor &&
-                         R::IsLiveByIndex(oldActor, preE->GetInternalIdx()));  // host PropSpawn beat the bind
+                         preE->HoldsLive(oldActor));  // host PropSpawn beat the bind
 
     // Convert wins when a convert already touched E: the host grabbed and moved this pile in the
     // join window, so E's current rendering is the authoritative form at the moved position and
@@ -326,7 +326,7 @@ int BindUnboundReCreates(bool* ghostRetireDrained) {
     auto eidFree = [](uint32_t eid) {
         coop::element::Element* el = coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(eid));
         void* boundActor = el ? el->GetActor() : nullptr;
-        return !(el && boundActor && R::IsLiveByIndex(boundActor, el->GetInternalIdx()));
+        return !(el && boundActor && el->HoldsLive(boundActor));
     };
 
     // The chipPile arm, by position. Each entry carries an immutable save position (where the game
@@ -361,7 +361,7 @@ int BindUnboundReCreates(bool* ghostRetireDrained) {
             coop::element::Element* el =
                 coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(e.eid));
             void* bound = el ? el->GetActor() : nullptr;
-            const bool boundLive = el && bound && R::IsLiveByIndex(bound, el->GetInternalIdx());
+            const bool boundLive = el && bound && el->HoldsLive(bound);
             if (!boundLive) {
                 // (a) E free: phase 1, the host position (a churn survivor).
                 if (e.hasHostPos) {

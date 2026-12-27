@@ -150,7 +150,7 @@ int FindPapers(const std::vector<ue_wrap::CachedObjRef>& pre, void* out[kPapers]
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, g_snap);
     int n = 0;
     for (const auto& p : g_snap) {
-        if (!p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx) ||
+        if (!p.actor || !p.Live() ||
             !R::NameEquals(R::NameOf(R::ClassOf(p.actor)), L"prop_paper_C") ||
             IsPre(pre, p))
             continue;

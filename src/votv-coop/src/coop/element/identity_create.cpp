@@ -55,6 +55,21 @@ std::string NarrowAscii(const std::wstring& w) {
     return s;
 }
 
+// A row asked to take the actor at the address it already has: its own actor, or another object born there after that one
+// died, which only the slot's serial tells apart. The other object becomes the row's actor unless another row has it.
+bool TakeAtSameAddress(coop::element::Element& row, void* actor, coop::element::ElementId eid) {
+    if (row.HoldsLive(actor)) return true;
+    const coop::element::ElementId prior = coop::element::Registry::Get().EidForActor(actor);
+    const coop::element::Element*  other = prior != eid ? coop::element::Registry::Get().Get(prior) : nullptr;
+    if (other && !other->IsBeingDeleted()) {
+        UE_LOGW("sync::TakeAtSameAddress: eid=%u names actor=%p, another object at its old actor's address, and eid=%u has it "
+                "-- refused", static_cast<unsigned>(eid), actor, static_cast<unsigned>(prior));
+        return false;
+    }
+    row.SetActor(actor, R::InternalIndexOf(actor));
+    return true;
+}
+
 // The single-owner bind decision for a "simple" wire mirror (NPC / WorldActor / Building) --
 // no morph re-skin, no kerfur held-pose notify (those are prop-only). A non-empty `key`
 // is stored as the Element's name, as a Prop stores its key.
@@ -67,7 +82,7 @@ bool CreateOrAdoptSimpleMirror(coop::element::MirrorManager<T>& mgr,
                                const std::wstring& key = std::wstring()) {
     if (!actor) return false;
     if (auto* existing = coop::element::Registry::Get().Get(eid)) {
-        return existing->GetActor() == actor;  // ADOPT idempotent (true) / REJECT divergent (false)
+        return existing->GetActor() == actor && TakeAtSameAddress(*existing, actor, eid);  // ADOPT (true) / REJECT (false)
     }
     const int ownerSlot =
         (senderSlot >= 0 && senderSlot < static_cast<int>(coop::players::kMaxPeers))
@@ -91,7 +106,10 @@ void CreateOrAdoptPropMirror(coop::element::ElementId eid, void* actor,
     // (eid, actor). Short-circuit before Install so the manager's duplicate path does not warn
     // once per entity.
     if (auto* existing = coop::element::Registry::Get().Get(eid)) {
-        if (existing->GetActor() == actor) return;  // ADOPT: idempotent no-op
+        if (existing->GetActor() == actor) {
+            TakeAtSameAddress(*existing, actor, eid);
+            return;
+        }
         // THE SINGLE REBIND ENTRY POINT. Re-skin eid onto the new rendering (pile-A -> clump ->
         // pile-B). HEAD keeps the existing live actor, a different live actor for the same eid
         // being a conflict to reject; the morph LEGITIMATELY swaps the actor, the old one being
@@ -134,7 +152,7 @@ void CreateOrAdoptPropMirror(coop::element::ElementId eid, void* actor,
                 return;
             }
             void* old = existing->GetActor();
-            const bool oldLive = old && R::IsLiveByIndex(old, existing->GetInternalIdx());
+            const bool oldLive = old && existing->HoldsLive(old);
             existing->SetActor(actor, R::InternalIndexOf(actor));
             coop::kerfur_entity::NotifyKerfurPropMirrorBound(actor, eid);
             UE_LOGW("sync::CreateOrAdoptPropMirror: eid=%u HOST RE-ASSERT rebound row -> actor=%p key='%ls' "
@@ -171,7 +189,7 @@ void CreateOrAdoptPropMirror(coop::element::ElementId eid, void* actor,
         if (prior != coop::element::kInvalidId && prior != eid) {
             Element* pe = Registry::Get().Get(prior);
             if (pe && !pe->IsBeingDeleted() && pe->GetActor() == actor &&
-                R::IsLiveByIndex(actor, pe->GetInternalIdx())) {
+                pe->HoldsLive(actor)) {
                 if (pe->IsMirror()) {
                     UE_LOGW("sync::CreateOrAdoptPropMirror: eid=%u names actor=%p already MIRRORED under "
                             "eid=%u key='%ls' cls='%ls' -- 1:1 invariant REFUSES the second row",

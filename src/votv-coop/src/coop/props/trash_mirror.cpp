@@ -181,7 +181,7 @@ void Retire(coop::element::ElementId eid, bool authoritative) {
     void* actor = nullptr;
     if (auto* el = coop::element::Registry::Get().Get(eid)) {
         void* a = el->GetActor();
-        if (a && R::IsLiveByIndex(a, el->GetInternalIdx())) actor = a;
+        if (a && el->HoldsLive(a)) actor = a;
     }
     bool destroyed = false;
     if (actor) {

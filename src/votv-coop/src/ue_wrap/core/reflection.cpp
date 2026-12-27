@@ -263,9 +263,9 @@ bool IsLive(void* obj) {
     // is caught and reported as not live, so the caller's clear-and-rescan path runs instead of
     // crashing and the per-tick re-fault loop ends (a bare read aborted the whole tick task before
     // the caller could clear its cache, and the same dead pointer re-faulted every tick). Faults
-    // are surfaced, throttled, never hidden. If the address was reused by a new object the read
-    // does not fault, but the slot compare in IsLiveByIndex still rejects the impostor; callers
-    // holding many pointers capture the index up front and use IsLiveByIndex directly.
+    // are surfaced, throttled, never hidden. An address a new object was born at reads as that
+    // object, live: this says only that SOME live object stands at `obj`. A holder that must know
+    // it is the one it kept keeps the slot's serial too (CachedObjRef).
     int32_t idx;
     __try {
         idx = *reinterpret_cast<int32_t*>(

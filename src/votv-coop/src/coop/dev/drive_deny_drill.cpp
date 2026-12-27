@@ -126,7 +126,7 @@ void* DriveOfTheTake() {
     std::vector<EL::Registry::ActorIdPair> pairs;
     EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Prop, pairs);
     for (const auto& p : pairs) {
-        if (!p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx) || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
+        if (!p.actor || !p.Live() || !DC::IsDriveClass(R::ClassOf(p.actor))) continue;
         ue_wrap::signal_dynamic::Row row;
         if (DC::ReadDriveRow(p.actor, row) && row.name == TakenRow().name) return p.actor;
     }

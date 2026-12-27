@@ -277,7 +277,7 @@ void TickPoseStream() {
         if (!el) continue;
         void* actor = el->GetActor();
         if (!actor) continue;
-        if (!R::IsLiveByIndex(actor, el->GetInternalIdx())) {    // gone: it destroyed itself
+        if (!el->HoldsLive(actor)) {    // gone: it destroyed itself
             dead.push_back({actor, el->GetId()});
             continue;
         }

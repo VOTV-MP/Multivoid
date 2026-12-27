@@ -407,7 +407,8 @@ bool CarriesFamily(const EL::Element& el) {
     if (el.GetType() == EL::ElementType::Npc) return true;
     if (el.GetType() != EL::ElementType::Prop) return false;
     void* const actor = el.GetActor();
-    return actor && R::ObjectAt(el.GetInternalIdx()) == actor && IsParkedClass(R::ClassOf(actor));
+    return actor && R::ObjectAt(el.GetInternalIdx()) == actor && R::SlotSerial(el.GetInternalIdx()) == el.GetSlotSerial() &&
+           IsParkedClass(R::ClassOf(actor));
 }
 
 void PrepareBirth(void* actor) {

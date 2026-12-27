@@ -129,7 +129,7 @@ uint32_t GenOf(uint32_t eid) {
 bool AwaitsRebind(uint32_t eid) {
     const coop::element::Element* e = coop::element::Registry::Get().Get(eid);
     if (!e || !e->GetActor()) return false;
-    return !ue_wrap::reflection::IsLiveByIndex(e->GetActor(), e->GetInternalIdx());
+    return !e->HoldsLive(e->GetActor());
 }
 
 }  // namespace

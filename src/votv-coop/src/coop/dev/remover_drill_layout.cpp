@@ -194,7 +194,7 @@ const char* SpawnLayout(coop::RemotePlayer& rp, const FVector& at, bool granted,
         int said = 0;
         for (const auto& r : rows) {
             FVector p{};
-            if (said >= kNearSaid || !r.actor || !R::IsLiveByIndex(r.actor, r.internalIdx) ||
+            if (said >= kNearSaid || !r.actor || !r.Live() ||
                 !E::TryGetActorLocation(r.actor, p) || Dist(p, eye) > kNearCm)
                 continue;
             ++said;

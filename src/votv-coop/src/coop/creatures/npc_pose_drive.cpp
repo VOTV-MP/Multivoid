@@ -138,7 +138,7 @@ void Npc::AdvanceInterp() {
 
 void Npc::Tick() {
     void* actor = GetActor();
-    if (!actor || !R::IsLiveByIndex(actor, GetInternalIdx())) return;  // unbound / GC'd mirror
+    if (!actor || !HoldsLive(actor)) return;  // unbound / GC'd mirror
     if (!hasPose_) return;  // no pose yet -- leave the mirror at its spawn transform
     AdvanceInterp();
     if (dirty_) {

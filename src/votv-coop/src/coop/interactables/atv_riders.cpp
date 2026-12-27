@@ -89,7 +89,7 @@ void NoteRideCleared(uint32_t eid, const std::wstring& key) {
     coop::element::Npc* const npc = coop::element::NpcMirrors().Get(eid);
     void* const actor = npc ? npc->GetActor() : nullptr;
     void* parent = nullptr;
-    if (actor && R::IsLiveByIndex(actor, npc->GetInternalIdx()) && ue_wrap::engine::GetAttachParentActor(actor, parent) && parent)
+    if (actor && npc->HoldsLive(actor) && ue_wrap::engine::GetAttachParentActor(actor, parent) && parent)
         held |= 4;
     DE::Note(DE::kRideCleared, static_cast<int32_t>(eid), DE::KeyTag(key), held);
 }

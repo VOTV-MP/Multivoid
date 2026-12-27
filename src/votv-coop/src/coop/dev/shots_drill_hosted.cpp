@@ -250,7 +250,7 @@ bool CookedProp(uint32_t& eid) {
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, props);
     for (const auto& p : props) {
         Vec at{};
-        if (p.mirror || !p.actor || !R::IsLiveByIndex(p.actor, p.internalIdx)) continue;
+        if (p.mirror || !p.actor || !p.Live()) continue;
         if (std::find(g_propsBefore.begin(), g_propsBefore.end(), p.id) != g_propsBefore.end()) continue;
         if (R::ClassNameOf(p.actor) != g_cookedClass || !E::TryGetActorLocation(p.actor, at)) continue;
         const float dx = at.X - g_stagedAt.X, dy = at.Y - g_stagedAt.Y, dz = at.Z - g_stagedAt.Z;

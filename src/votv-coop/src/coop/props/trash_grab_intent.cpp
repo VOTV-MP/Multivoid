@@ -422,7 +422,7 @@ void OnHolderGone(coop::net::Session& s, coop::element::ElementId E) {
     void* puppet = (rp && rp->valid()) ? rp->GetActor() : nullptr;
     coop::element::Element* ce = coop::element::Registry::Get().Get(E);
     void* ca = ce ? ce->GetActor() : nullptr;
-    if (ca && R::IsLiveByIndex(ca, ce->GetInternalIdx()) && ue_wrap::prop::IsGarbageClump(ca)) {
+    if (ca && ce->HoldsLive(ca) && ue_wrap::prop::IsGarbageClump(ca)) {
         UE_LOGI("[GRAB-INTENT] eid=%u slot=%u -- the holder cannot hold (left, fell, no puppet): the clump "
                 "is let go where it is (it falls and lands like a release)", eid, held->second);
         LetGo(eid, puppet, ca);
@@ -463,7 +463,7 @@ void OnThrowIntent(coop::net::Session& s, uint32_t eid, uint8_t mode,
     void* puppet = (rp && rp->valid()) ? rp->GetActor() : nullptr;
     coop::element::Element* ce = coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(eid));
     void* ca    = ce ? ce->GetActor() : nullptr;
-    void* clump = (ca && R::IsLiveByIndex(ca, ce->GetInternalIdx()) && ue_wrap::prop::IsGarbageClump(ca))
+    void* clump = (ca && ce->HoldsLive(ca) && ue_wrap::prop::IsGarbageClump(ca))
                       ? ca : nullptr;
     if (!clump) {
         UE_LOGW("[THROW-INTENT] eid=%u slot=%u -- clump not live -- releasing hold", eid, senderSlot);

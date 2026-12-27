@@ -83,7 +83,7 @@ coop::element::ElementId EidOf(void* actor) {
 void* ActorOf(uint32_t eid) {
     coop::element::Element* el = coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(eid));
     void* const a = el ? el->GetActor() : nullptr;
-    return (a && R::IsLiveByIndex(a, el->GetInternalIdx())) ? a : nullptr;
+    return (a && el->HoldsLive(a)) ? a : nullptr;
 }
 
 bool SelectMesh(void* printer, const std::wstring& name) {

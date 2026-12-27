@@ -88,7 +88,7 @@ std::vector<Candidate> HostProps(const FVector& from) {
     std::vector<Candidate> out;
     for (const auto& r : rows) {
         FVector at{};
-        if (!EL::Registry::IsAllowedHostAllocatedEid(r.id) || !r.actor || !R::IsLiveByIndex(r.actor, r.internalIdx) ||
+        if (!EL::Registry::IsAllowedHostAllocatedEid(r.id) || !r.actor || !r.Live() ||
             !E::TryGetActorLocation(r.actor, at))
             continue;
         if (ue_wrap::prop::IsTrashActor(r.actor) || ue_wrap::prop::IsTrashBitsPile(r.actor) ||

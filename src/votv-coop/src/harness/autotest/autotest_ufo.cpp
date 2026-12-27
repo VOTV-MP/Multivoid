@@ -191,7 +191,7 @@ bool CopyLive(uint32_t eid) {
         EL::Element* row = EL::Registry::Get().Get(static_cast<EL::ElementId>(eid));
         void* act = row ? row->GetActor() : nullptr;
         UE_LOGI("ufo-drill: copy eid %u is not live any more: registry row=%d, actor=%p, its slot live=%d", eid, row ? 1 : 0, act,
-                row && act && R::IsLiveByIndex(act, row->GetInternalIdx()) ? 1 : 0);
+                row && act && row->HoldsLive(act) ? 1 : 0);
     }
     return live;
 }

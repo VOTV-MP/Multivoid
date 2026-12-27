@@ -171,7 +171,7 @@ bool Late(const char* why, uint64_t boundMs) {
 void* ActorOfEid(uint32_t eid) {
     coop::element::Element* const el = coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(eid));
     void* const a = el ? el->GetActor() : nullptr;
-    return (a && R::IsLiveByIndex(a, el->GetInternalIdx())) ? a : nullptr;
+    return (a && el->HoldsLive(a)) ? a : nullptr;
 }
 
 bool ReadShape(void* actor, Shape& out) {

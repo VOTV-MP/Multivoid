@@ -691,7 +691,7 @@ bool IsCorrectionStale(uint32_t eid, uint8_t gen, bool open) {
     // still the one it was written onto: the same pointer, its slot still carrying the serial taken then.
     coop::element::Element* el = coop::element::Registry::Get().Get(eid);
     void* actor = el ? el->GetActor() : nullptr;
-    if (!actor || !R::IsLiveByIndex(actor, el->GetInternalIdx()) || !e->second.actor.Is(actor))
+    if (!actor || !el->HoldsLive(actor) || !e->second.actor.Is(actor))
         return false;
     return GenAfter(e->second.gen, gen) || (e->second.gen == gen && open);
 }

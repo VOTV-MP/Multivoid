@@ -56,7 +56,7 @@ void CollectTrash(std::vector<coop::net::DevParityEntry>& out, bool mirrorsOnly)
     for (const auto& pr : pairs) {
         if (!pr.actor || !EL::Registry::IsAllowedHostAllocatedEid(pr.id)) continue;
         if (mirrorsOnly && !pr.mirror) continue;
-        if (!R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;
+        if (!pr.Live()) continue;
         if (!ue_wrap::prop::IsTrashActor(pr.actor)) continue;
         ue_wrap::FVector at{};
         ue_wrap::FRotator rot{};

@@ -112,7 +112,7 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
                 if (const coop::element::ElementId beid = GetPropElementIdForActor(obj);
                     beid != coop::element::kInvalidId) {
                     coop::element::Element* el = coop::element::Registry::Get().Get(beid);
-                    if (el && R::IsLiveByIndex(obj, el->GetInternalIdx())) continue;
+                    if (el && el->HoldsLive(obj)) continue;
                 }
                 ++c.newlyTracked;
                 // The newly adopted actor is yielded so the steady re-seed can broadcast one
@@ -458,7 +458,7 @@ void DrainReseedQueue() {
                 if (const coop::element::ElementId beid = GetPropElementIdForActor(it.obj);
                     beid != coop::element::kInvalidId) {
                     coop::element::Element* el = coop::element::Registry::Get().Get(beid);
-                    if (!(el && R::IsLiveByIndex(it.obj, el->GetInternalIdx()))) isNew = true;
+                    if (!(el && el->HoldsLive(it.obj))) isNew = true;
                 } else {
                     // A mirror reads no local eid but is bound: a client-born prop whose birth every peer
                     // already has. Expressed again it went out with eid 0, which every client drops

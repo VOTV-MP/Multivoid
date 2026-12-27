@@ -73,7 +73,7 @@ int SweepReconcileSaveTimeKerfurs() {
         void* actor = el ? el->GetActor() : nullptr;
         // IsLiveByIndex, never raw IsLive: a purge frees the row-held actor while the row lingers; raw IsLive
         // on the freed pointer misreads. Not bound yet -> retry next sweep, BOUNDED (see g_pendingRetire).
-        if (!actor || !el || !R::IsLiveByIndex(actor, el->GetInternalIdx())) {
+        if (!actor || !el || !el->HoldsLive(actor)) {
             if (++it->second >= kMaxRetirePasses) {
                 UE_LOGW("kerfur_reconcile: dropping pending off-prop retire eid=%u after %d post-quiescence "
                         "passes -- the off-prop never bound here (host-only kerfur / no local twin); a retire "

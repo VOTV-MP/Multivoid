@@ -219,7 +219,7 @@ struct Retired {
     bool taken    = false;
     bool tellable = false;
 };
-Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx);
+Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx, int32_t slotSerial);
 
 // The dead-element reaper: every local Prop element whose actor the engine purged (dead by index)
 // is retired (RetireDeadLocal), minus the wire PropDestroy (a mass purge is engine teardown, not a

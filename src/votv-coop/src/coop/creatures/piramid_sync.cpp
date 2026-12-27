@@ -250,12 +250,12 @@ void* LivePyramid(uint32_t eid) {
     coop::element::WorldActor* el = coop::element::WaMirrors().Get(eid);
     if (!el || !el->IsMirror()) return nullptr;
     void* actor = el->GetActor();
-    return actor && R::IsLiveByIndex(actor, el->GetInternalIdx()) ? actor : nullptr;
+    return actor && el->HoldsLive(actor) ? actor : nullptr;
 }
 void* LiveWisp(uint32_t eid) {
     coop::element::Npc* el = coop::element::NpcMirrors().Get(eid);
     void* actor = el ? el->GetActor() : nullptr;
-    return actor && R::IsLiveByIndex(actor, el->GetInternalIdx()) ? actor : nullptr;
+    return actor && el->HoldsLive(actor) ? actor : nullptr;
 }
 
 // The commit's entry stands in `graphFn` when its bytes are `let this.isWalking : bool = false`. No fallback: a miss applies
@@ -485,7 +485,7 @@ void ApplyMirrorWispTarget(void* actor, uint32_t wispEid) {
     coop::element::Npc* wel = coop::element::NpcMirrors().Get(wispEid);
     if (!wel) return;  // wisp mirror not materialized yet -- the next batch retries naturally
     void* wisp = wel->GetActor();
-    if (!wisp || !R::IsLiveByIndex(wisp, wel->GetInternalIdx())) return;
+    if (!wisp || !wel->HoldsLive(wisp)) return;
     if (ReadWispTarget(actor) != wisp) {
         WriteWispTarget(actor, wisp);
         UE_LOGI("piramid-brain[client]: mirror wispTarget -> npc eid=%u (native chase branch "
@@ -506,7 +506,7 @@ void QueueConnectBroadcastForSlot(int slot) {
     for (auto* el : snap) {
         if (!el || el->GetTypeName() != kPyramidTypeName) continue;
         void* pyr = el->GetActor();
-        if (!pyr || !R::IsLiveByIndex(pyr, el->GetInternalIdx())) continue;
+        if (!pyr || !el->HoldsLive(pyr)) continue;
         if (!ReadFlag(g_gathering, pyr)) continue;
         void* wisp = ReadWispTarget(pyr);
         const uint32_t wispEid = wisp ? FindNpcEidForActor(wisp) : 0;  // ptr compare only -- no deref

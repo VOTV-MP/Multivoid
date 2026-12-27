@@ -229,7 +229,7 @@ void Sweep(coop::net::Session* s, uint64_t now) {
     std::vector<coop::element::Registry::ActorIdPair> pairs;
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     for (const auto& pr : pairs) {
-        if (!pr.actor || !R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;
+        if (!pr.actor || !pr.Live()) continue;
         if (!FB::IsFloppyBoxClass(R::ClassOf(pr.actor))) continue;
         const uint32_t eid = static_cast<uint32_t>(pr.id);
         // Alloc-free digest pre-filter: full ReadArrays only when the raw-buffer digest moved vs
@@ -482,7 +482,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     int shipped = 0;
     for (const auto& pr : pairs) {
-        if (!pr.actor || !R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;
+        if (!pr.actor || !pr.Live()) continue;
         if (!FB::IsFloppyBoxClass(R::ClassOf(pr.actor))) continue;
         FB::BoxArrays a;
         if (!FB::ReadArrays(pr.actor, a)) continue;

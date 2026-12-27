@@ -193,7 +193,7 @@ bool IsBoundMirrorNative(void* actor) {
     if (eid == coop::element::kInvalidId) return false;
     coop::element::Element* el = coop::element::Registry::Get().Get(eid);
     if (!el || !el->IsSaveNative()) return false;
-    return R::IsLiveByIndex(actor, el->GetInternalIdx());  // recycled/dead -> false
+    return el->HoldsLive(actor);  // recycled/dead -> false
 }
 
 // ---- EnsureUniqueKey ----
@@ -408,7 +408,7 @@ void RebindLocalElementActor(coop::element::ElementId eid, void* newActor) {
         return;
     }
     void* oldActor = el->GetActor();
-    if (oldActor == newActor) return;  // idempotent
+    if (el->HoldsLive(newActor)) return;  // idempotent; another object at the old address is not
     // Re-point the Element and its cached liveness index so ResolveLiveActorByEid resolves the new
     // rendering; SetActor maintains the Registry reverse.
     el->SetActor(newActor, R::InternalIndexOf(newActor));
@@ -526,11 +526,11 @@ void CollectTrackedKerfurTransforms(
 // ---- the dead-Element retire and reaper ----
 // Both go by eid, not by actor pointer, so a recycled actor address cannot fool them.
 
-Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx) {
+Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx, int32_t slotSerial) {
     // Only the element that still names this actor: the destroy seam may have taken it first, and a rebind
     // moves it onto a successor.
     coop::element::Prop* const el = PropMirrors().Get(eid);
-    if (!el || el->GetActor() != actor || el->GetInternalIdx() != internalIdx) return {};
+    if (!el || !el->Names(actor, internalIdx, slotSerial)) return {};
     // The actor-keyed bookkeeping is cleared only where the Registry reverse still maps this actor to this
     // eid: a recycled address now naming a newer eid must not be disturbed. The reverse entry itself clears
     // in ~Element at the flush.
@@ -571,8 +571,8 @@ size_t ReapDeadLocalPropElements(size_t maxEvictions,
     for (const auto& pr : pairs) {
         if (evicted >= maxEvictions) break;
         if (pr.mirror) continue;                                   // wire mirror -> host's PropDestroy owns it
-        if (R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;  // actor alive -> keep
-        const Retired retired = RetireDeadLocal(pr.id, pr.actor, pr.internalIdx);
+        if (pr.Live()) continue;  // actor alive -> keep
+        const Retired retired = RetireDeadLocal(pr.id, pr.actor, pr.internalIdx, pr.slotSerial);
         if (!retired.taken) continue;  // already taken, its end told by whoever took it
         if (outReapedEids && retired.tellable) outReapedEids->push_back(pr.id);
         ++evicted;

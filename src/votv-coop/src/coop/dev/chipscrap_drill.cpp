@@ -75,7 +75,7 @@ Hood TakeHood(const ue_wrap::FVector& spot) {
     EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Prop, pairs);
     for (const auto& a : pairs) {
         ue_wrap::FVector at{};
-        if (!a.actor || !R::IsLiveByIndex(a.actor, a.internalIdx) || !E::TryGetActorLocation(a.actor, at) ||
+        if (!a.actor || !a.Live() || !E::TryGetActorLocation(a.actor, at) ||
             Dist2(at, spot) > r2)
             continue;
         if (PR::IsChipPile(a.actor)) {

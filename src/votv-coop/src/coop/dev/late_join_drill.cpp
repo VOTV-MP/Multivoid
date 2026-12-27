@@ -137,7 +137,7 @@ Effects ReadEffects() {
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     const std::wstring prefix = detail::kRackRowPrefix;
     for (const auto& pr : pairs) {
-        if (!pr.actor || !R::IsLiveByIndex(pr.actor, pr.internalIdx)) continue;
+        if (!pr.actor || !pr.Live()) continue;
         void* cls = R::ClassOf(pr.actor);
         bool opened = false;
         if (PPC::IsPortablePc(pr.actor)) {
