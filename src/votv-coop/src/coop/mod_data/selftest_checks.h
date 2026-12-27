@@ -15,6 +15,8 @@ struct Checks {
     void operator()(bool ok, const char* what);
 };
 
-void RunRuleCases(Checks& check, const std::filesystem::path& scratch);  // place_rules_selftest.cpp
+void RunRuleCases(Checks& check, const std::filesystem::path& scratch);    // place_rules_selftest.cpp
+void RunRecordCases(Checks& check, const std::filesystem::path& scratch);  // place_record_selftest.cpp
+void RunMarkCases(Checks& check, const std::filesystem::path& scratch);    // place_mark_selftest.cpp
 
 }  // namespace coop::data_place::selftest

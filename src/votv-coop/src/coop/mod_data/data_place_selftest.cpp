@@ -19,7 +19,7 @@ namespace selftest {
 void Checks::operator()(bool ok, const char* what) {
     ++total;
     if (ok) { ++pass; return; }
-    UE_LOGE("data_place selftest FAIL: %s", what);
+    ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "data_place selftest FAIL: %s", what);
 }
 
 }  // namespace selftest
@@ -37,14 +37,25 @@ bool RunSelftest() {
             return;
         }
         std::error_code ec;
+        const ue_wrap::log::Capture held;  // the refusals the cases provoke are no finding of the run
         const fs::path scratch = coop::atomic_file::scratch::Make(dataDir, L"multivoid.selftest-place.");
         fs::create_directories(scratch, ec);
         check(!ec, "the scratch folder is made");
-        if (!ec) selftest::RunRuleCases(check, scratch);
+        if (!ec) {
+            selftest::RunRuleCases(check, scratch);
+            selftest::RunRecordCases(check, scratch);
+            selftest::RunMarkCases(check, scratch);
+        }
         fs::remove_all(scratch, ec);
         verdict = check.pass == check.total;
-        if (verdict) UE_LOGI("data_place selftest: %d/%d PASS", check.pass, check.total);
-        else UE_LOGE("data_place selftest: %d/%d checks passed", check.pass, check.total);
+        if (verdict) {
+            ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Info, "data_place selftest: %d/%d PASS", check.pass,
+                                          check.total);
+        } else {
+            held.PrintHeld("data_place selftest: the last lines it held");
+            ue_wrap::log::WriteUncaptured(ue_wrap::log::Level::Error, "data_place selftest: %d/%d checks passed",
+                                          check.pass, check.total);
+        }
     });
     return verdict;
 }

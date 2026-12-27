@@ -198,7 +198,8 @@ target_include_directories(coop-net PUBLIC ${CMAKE_CURRENT_SOURCE_DIR}/include
 target_compile_definitions(coop-net PRIVATE
     "VOTVCOOP_FINGERPRINT_TABLE=\"ue_wrap/facts/fingerprints_${VOTVCOOP_GAME_TARGET}.inc\"")
 target_link_libraries(coop-net PUBLIC nlohmann_json::nlohmann_json GameNetworkingSockets::static miniz
-    ws2_32 bcrypt crypt32 winhttp)
+    ws2_32 bcrypt crypt32 winhttp
+    shell32 ole32 uuid)  # coop/mod_data: SHGetKnownFolderPath, where the record of chosen folders lies
 
 # multivoid-loadpeer: a client that holds a seat on a host with no game behind it, linked against coop-net
 # and nothing else (dev only, never shipped; its source is loadpeer/).

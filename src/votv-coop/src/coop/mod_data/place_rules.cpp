@@ -108,7 +108,7 @@ std::wstring Env(const wchar_t* name) {
 }
 
 // The profile of the manager whose shimloader started the game. Its mod folder is
-// `<profile>\shimloader\mod` (reference/unreal-shimloader src/lib.rs); any other layout answers the folder
+// `<profile>\shimloader\mod` (the layout unreal-shimloader makes); any other layout answers the folder
 // above the mod folder.
 std::wstring ManagerProfile() {
     const std::wstring mods = Canonical(Env(L"SHIMLOADER_MOD_DIR"));

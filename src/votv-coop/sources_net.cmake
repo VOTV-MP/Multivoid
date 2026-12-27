@@ -100,6 +100,10 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/mod_data/data_place.cpp
     src/coop/mod_data/data_place_selftest.cpp
     src/coop/mod_data/legacy_note.cpp
+    src/coop/mod_data/place_mark.cpp
+    src/coop/mod_data/place_mark_selftest.cpp
+    src/coop/mod_data/place_record.cpp
+    src/coop/mod_data/place_record_selftest.cpp
     src/coop/mod_data/place_rules.cpp
     src/coop/mod_data/place_rules_selftest.cpp
     src/coop/mod_data/this_pc.cpp
