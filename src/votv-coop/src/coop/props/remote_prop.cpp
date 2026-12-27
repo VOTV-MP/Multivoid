@@ -227,9 +227,11 @@ void Tick(coop::net::Session& session) {
         // The interpolation advances every tick, pose or no pose: a smooth follow between sends,
         // and a stream gap freezes at the last target. Asked at rest too: a prop's copy the game moved goes back to the hand.
         // Not a trash mirror's: a clump that comes to rest unpiled sends no release, so this drive outlives the hand and
-        // would pin the clump against the next roll.
+        // would pin the clump against the next roll. Nor a copy another drive writes too: a door two players pull shows the
+        // hand that moves, where the hand at rest, putting it back each tick, would hold it still.
         if (CopyMayBeWritten(drive))
-            AdvanceLerp(drive, nowMs, drive.isTrashMirror ? Astray::Leave : Astray::PutBack);
+            AdvanceLerp(drive, nowMs, drive.isTrashMirror || IsActorDrivenByOtherThan(drive.actor, slot)
+                                          ? Astray::Leave : Astray::PutBack);
         // The stream-stop release, for a held item that is not a trash mirror: 500 ms of silence is a release.
         // A trash mirror freezes through a gap and releases only on the reliable edge (a throw, a
         // ToPile convert, a disconnect), so a hitch mid-walk no longer drops the carried pile.
@@ -237,7 +239,8 @@ void Tick(coop::net::Session& session) {
             UE_LOGI("remote_prop: slot %d implicit release (%llu ms since last PropPose)",
                     slot, static_cast<unsigned long long>(nowMs - drive.lastApplyMs));
             void* liveA = drive.LiveActor();
-            coop::prop_park::Unpark(liveA, drive.mesh, !StickHoldsPhysicsOff(liveA));
+            // As at a release: a copy another drive has stays parked for it.
+            if (!DrivenElsewhere(liveA, slot)) coop::prop_park::Unpark(liveA, drive.mesh, !StickHoldsPhysicsOff(liveA));
             EndSlotDrive(slot, /*released=*/true);
         }
         // The physics receiver's re-latch (docs/coop-sync-doctrine.md, parking): a driven copy stays
