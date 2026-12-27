@@ -11,6 +11,8 @@
 // (AtCommit) and the host judges, reserves, counts the battery through the hand lane and writes the slot at the commit, as
 // the butter churn's pour and take do.
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -75,6 +77,12 @@ R::InstanceOffset s_slot[kSlots] = {R::InstanceOffset(L"b1"), R::InstanceOffset(
 R::InstanceOffset s_plugged(L"plugged");
 R::InstanceOffset s_looking(L"lookingAt");
 R::InstanceOffset s_energy(L"energy");
+
+// The drill's red arms (off).
+bool RedIs(const char* arm) {
+    static const std::string red = coop::config::ResolveEnum(::coop::config_registry::rows::charger_red);
+    return red == arm;
+}
 
 bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
 
@@ -166,7 +174,8 @@ sg::Verdict PreAction(const sg::Call& c) {
     N::Session* const s = RQ::internal::LinkedSession();
     if (!s || !c.object || ActionOf(c) != kActPutIn) return sg::Verdict::Run;
     if (RQ::internal::ReplayingTarget(c.object)) return sg::Verdict::Run;
-    if (s->role() == N::Role::Host) return RQ::internal::HostPre(c.object);
+    if (s->role() == N::Role::Host) return RedIs("nohostpre") ? sg::Verdict::Run : RQ::internal::HostPre(c.object);
+    if (RedIs("noask")) return sg::Verdict::Run;
     EL::ElementId eid = EL::kInvalidId;
     if (!PF::SharedTarget(c.object, EL::ElementType::Prop, eid)) {
         if (!PF::NotBoundYet(c.object, c.object)) return sg::Verdict::Run;
