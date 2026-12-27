@@ -1,13 +1,16 @@
 #!/usr/bin/env python3
-"""data_paths_gate -- the mod's own data is never built from the exe's folder.
+"""data_paths_gate -- the mod's data is never built from the exe's folder, and a player's files are asked of
+one module.
 
-What the mod keeps for itself is built from `ue_wrap::paths::ModDataDir()`, the mod's folder, so a copied
-game folder carries none of it: the settings, bans, rights, seen players, download answers, the player key
-(sealed to the PC), the players' stored inventories, downloaded content, skin pictures and the thanks cache.
+What the mod keeps for itself stays out of the game's folder, so a copied game folder carries none of it. A
+player's own files (the settings, bans, rights, seen players, download answers, the player key sealed to the
+PC, the players' stored inventories, his own skins) are built from `coop::data_place::PersonalDir()`, the
+downloaded content from `DownloadedDir()`, and what the mod can make again (built skins, skin pictures,
+printer models, the ini example, the thanks cache) from `ue_wrap::paths::ModDataDir()`, the package's folder.
 `ue_wrap::paths::ExeDir()` is the game exe's folder: it stays the home of the logs, the reports, the
-dumps and what a player authors (a translator's `.po` files). A data builder written against `ExeDir()` again would put a file back
-beside the exe, where a copy of the game folder carries it and a reinstall misses it. This gate holds,
-over `src/votv-coop/src` (comments and string literals set aside):
+dumps and what a player authors (a translator's `.po` files). A data builder written against `ExeDir()` again
+would put a file back beside the exe, where a copy of the game folder carries it and a reinstall misses it.
+This gate holds, over `src/votv-coop/src` (comments and string literals set aside):
 
   1. a call of `ExeDir(` stands only in the files of EXE_DIR_FILES, each of which builds a file that
      belongs beside the exe (a log, a report, a diagnostic, a rig signal, a translator's input, the
@@ -15,7 +18,9 @@ over `src/votv-coop/src` (comments and string literals set aside):
   2. a `GetModuleFileName`, `W` or `A`, whose module argument is null (`nullptr`, `NULL`, `0`, or a
      `GetModuleHandle` of null) -- the exe's PATH asked of Windows directly, the same folder by
      another road -- stands only in the files of EXE_PATH_FILES, all four of which read only.
-     A `GetModuleHandle(nullptr)` used for the module's base is not a path and is not matched.
+     A `GetModuleHandle(nullptr)` used for the module's base is not a path and is not matched;
+  3. a call of `ModDataDir(` stands only in the files of MOD_DIR_FILES, each with its reason: a new
+     builder of a player's file asks coop/mod_data/data_place.
 
 The lists are keyed by file, not by line: a line moves with every edit. A file added to a list is a
 reviewed decision.
@@ -56,7 +61,43 @@ EXE_PATH_FILES = {
     "ue_wrap/core/reflection_health.cpp": "LogGameVersion, the exe's file version",
 }
 
+# The files that may call ModDataDir(), the package's folder, and what each does there.
+SCRATCH = "a scratch folder of a selftest"
+MOD_DIR_FILES = {
+    "ue_wrap/core/paths.cpp": "ModDataDir itself, and ExistsBesideExe",
+    "coop/mod_data/data_place.cpp": "where the personal and the downloaded folders are decided",
+    "coop/mod_data/legacy_note.cpp": "made again: the notice for the ini example and the thanks cache",
+    "coop/config/config_example.cpp": "made again: multivoid.ini.example",
+    "coop/skin_file/skin_maker.cpp": "made again: skins\\built",
+    "ui/skin_thumbs.cpp": "made again: skin_thumbs",
+    "coop/thanks/thanks_list.cpp": "made again: the thanks cache",
+    "coop/printer_model/model_work.cpp": "made again: printer_models",
+    "harness/harness.cpp": "an install fact: the boot line that names the folder",
+    "coop/mod_environment/mod_environment.cpp": "an install fact: the mods folder is the package's parent",
+    "coop/dev/mods_drill.cpp": "an install fact: names a drill's temp folder by the package's path",
+    "coop/atomic_file/atomic_file_selftest.cpp": SCRATCH,
+    "coop/comms/chat_channels_file_selftest.cpp": SCRATCH,
+    "coop/config/config_selftest.cpp": SCRATCH,
+    "coop/content_policy/server_memory.cpp": SCRATCH,
+    "coop/moderation/mute_list_selftest.cpp": SCRATCH,
+    "coop/net/identity_key_file_selftest.cpp": SCRATCH,
+    "coop/permissions/permissions_selftest.cpp": SCRATCH,
+    "coop/player/player_profile_store_selftest.cpp": SCRATCH,
+    "coop/printer_model/model_selftest_rows.cpp": SCRATCH,
+    "coop/save/save_guard_selftest.cpp": SCRATCH,
+    "harness/autotest/autotest_config.cpp": SCRATCH,
+    "coop/dev/own_skin_drill_peers.cpp": "a drill's look at skins\\built",
+    "coop/dev/skin_load_drill.cpp": "a drill's paks in skins\\built",
+    "coop/dev/own_skin_drill.cpp": "a drill's clear of skin_thumbs",
+    "coop/dev/skin_import_drill.cpp": "a drill's clear of skin_thumbs",
+    "coop/dev/skin_thumb_probe.cpp": "a drill's clear of skin_thumbs",
+    "coop/dev/container_intent_drill_depart_room.cpp": "a drill's scratch file: its mark",
+    "coop/dev/model_import_fixtures.cpp": "a drill's scratch files: its made models",
+    "coop/dev/voice_engine_drill_camcorder.cpp": "a drill's scratch file: its copy of a recording",
+}
+
 EXE_DIR_CALL = re.compile(r"\bExeDir\s*\(")
+MOD_DIR_CALL = re.compile(r"\bModDataDir\s*\(")
 NULL_ARG = r"(?:nullptr|NULL|0)"
 EXE_PATH_CALL = re.compile(
     r"\bGetModuleFileName[WA]?\s*\(\s*(?:" + NULL_ARG +
@@ -119,8 +160,13 @@ def check(files):
         code = strip(text)
         for m in EXE_DIR_CALL.finditer(code):
             if path not in EXE_DIR_FILES:
-                faults.append("%s:%d: ExeDir( builds a path from the exe's folder; the mod's own data goes "
-                              "through ModDataDir (allowed files: data_paths_gate.EXE_DIR_FILES)"
+                faults.append("%s:%d: ExeDir( builds a path from the exe's folder; a player's file goes "
+                              "through coop/mod_data/data_place (allowed files: data_paths_gate.EXE_DIR_FILES)"
+                              % (path, code.count("\n", 0, m.start()) + 1))
+        for m in MOD_DIR_CALL.finditer(code):
+            if path not in MOD_DIR_FILES:
+                faults.append("%s:%d: ModDataDir( is the package's folder; a player's file goes through "
+                              "coop/mod_data/data_place (allowed files: data_paths_gate.MOD_DIR_FILES)"
                               % (path, code.count("\n", 0, m.start()) + 1))
         for m in EXE_PATH_CALL.finditer(code):
             if path not in EXE_PATH_FILES:
@@ -141,7 +187,9 @@ def tree_files(src):
 def drill():
     allowed_dir = next(iter(EXE_DIR_FILES))
     allowed_path = next(iter(EXE_PATH_FILES))
-    call = "std::wstring p = ue_wrap::paths::ExeDir() + L\"\\\\multivoid.ini\";\n"
+    allowed_mod = next(iter(MOD_DIR_FILES))
+    mod_call = "auto d = ue_wrap::paths::ModDataDir();\n"
+    call ="std::wstring p = ue_wrap::paths::ExeDir() + L\"\\\\multivoid.ini\";\n"
     cases = {
         "ExeDir call in a data builder": {"coop/config/config.cpp": call},
         "ExeDir call over two lines": {"coop/x/a.cpp": "auto d =\n    paths::ExeDir\n    ();\n"},
@@ -161,6 +209,8 @@ def drill():
         "ExeDir after u8'a'": {"coop/x/a.cpp": "auto s = u8'a'; auto d = paths::ExeDir();\n"},
         "GetModuleFileName(NULL, over two lines": {
             "coop/x/a.cpp": "GetModuleFileNameW(\n    NULL,\n    buf, n);\n"},
+        "a personal file built on ModDataDir": {"coop/config/config.cpp": mod_call},
+        "ModDataDir in a new header": {"coop/x/a.h": "inline auto D() { return paths::ModDataDir(); }\n"},
     }
     clean = {
         "an allowed file calls ExeDir": {allowed_dir: call},
@@ -173,7 +223,9 @@ def drill():
             "coop/x/a.cpp": "K32GetModuleFileNameExW(proc, nullptr, path, MAX_PATH);\n"},
         "a character literal beside a digit separator": {
             "coop/x/a.cpp": "char c = 'a'; // ExeDir(\nint n = 0xFF'FF; char d = '\\'';\n"},
-        "ModDataDir": {"coop/config/config.cpp": "auto d = ue_wrap::paths::ModDataDir();\n"},
+        "an allowed file calls ModDataDir": {allowed_mod: mod_call},
+        "ModDataDir in a comment": {"coop/x/a.cpp": "// ModDataDir()/skins/built\n"},
+        "the personal folder": {"coop/config/config.cpp": "auto d = coop::data_place::PersonalDir();\n"},
     }
     bad = 0
     for name, files in cases.items():
