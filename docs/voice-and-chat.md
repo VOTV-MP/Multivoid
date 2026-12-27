@@ -259,6 +259,15 @@ which writes the charge a percent at a time. The player is told at 20 percent, a
 display shows a gauge, and looking at it shows the number. The meshes are `assets/paks/walkie.pak`; a game without that pak shows a scuba tank.
 `coop/dev/walkie_battery_drill` (a host alone) counts the batteries through a change, with room for them and without, and runs one flat.
 
+A player who is not in the world has no radio. In a map visited from it ([players.md](players.md), Another map) both ways carry nothing
+but static: such a map lies under `level_visit::kVisitFloorZ`, where all of the signal is lost, a tower or a module read or not. A
+nightmare lies above that floor, so there the item itself is kept out (`coop/items/walkie_behind`): the game puts down what the hand
+holds as a dream begins, and the walkie-talkies in the inventory are taken out for its length and put back in their places with the same
+charge and switch. Nothing else a player carries is touched. No save is written in a dream, and the profile a client sends its host counts
+them in, so whoever leaves in the middle has them the next time. `[V]` `coop/dev/walkie_away_drill`: `on` a nightmare on a host alone,
+`pair` a trip to another map ended by a death and a nightmare on a client, judged at both ends, with a red arm for each.
+
+
 ### The mute
 
 A mute silences one player for everyone. From that moment their chat lines and their voice reach nobody, the host

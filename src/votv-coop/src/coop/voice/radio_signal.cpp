@@ -43,8 +43,8 @@ float ToneOverStaticDb(float loss) {
 }  // namespace
 
 float RadioLossAt(const RadioField& f, float x, float y, float z) {
-    if (!f.known) return 0.f;
     if (z < f.floorZ) return 1.f;
+    if (!f.known) return 0.f;
     float loss = std::max(Covered(x, f.towerX, f.minX, f.maxX), Covered(y, f.towerY, f.minY, f.maxY));
     for (int i = 0; i < f.modules && i < RadioField::kMaxModules; ++i) loss = std::min(loss, ModuleLoss(f, f.module[i], x, y));
     return loss;
@@ -71,6 +71,9 @@ bool RunRadioSignalSelftest() {
     check(rises, "a step away from the tower always costs");
     check(near(RadioLossAt(f, 100.f, -200.f, -600.f), 1.f), "under the world everything is lost, right under the tower too");
     check(near(RadioLossAt(RadioField{}, 5e5f, 5e5f, -5e5f), 0.f), "with no fence read distance costs nothing");
+    RadioField noTower;
+    noTower.floorZ = -500.f;
+    check(near(RadioLossAt(noTower, 0.f, 0.f, -600.f), 1.f), "another map is out of reach with no fence read too");
 
     // The game's own map: the radio tower, the fence and the three coordinate towers.
     RadioField g{true, 1975.f, -3150.f, -70000.f, 70000.f, -70000.f, 70000.f, -500.f};

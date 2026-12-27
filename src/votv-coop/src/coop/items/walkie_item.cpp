@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/items/walkie_behind.h"
 #include "coop/items/walkie_rows.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/hand_item.h"
@@ -14,6 +15,7 @@
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/sleep.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/game_thread.h"
@@ -322,8 +324,9 @@ void MendOld(const INV::NamedItem& item) {
     UE_LOGI("walkie_item: a walkie-talkie of an older save %s a full battery", ok ? "gets" : "did NOT get");
 }
 
+// In a nightmare there is none, even one that would not stay behind.
 void LookOver() {
-    g_carried = WR::Added() ? INV::ItemsNamed(WR::Names(), WR::kCount) : std::vector<INV::NamedItem>{};
+    g_carried = WR::Added() && !ue_wrap::sleep::IsDreaming() ? INV::ItemsNamed(WR::Names(), WR::kCount) : std::vector<INV::NamedItem>{};
 }
 
 INV::NamedItem* InUse() {
@@ -412,6 +415,7 @@ Carried LocalCarries() {
 }
 
 void Tick(bool needed, bool heard) {
+    coop::walkie_behind::Tick(ue_wrap::sleep::IsDreaming());
     FinishChange();
     LookOver();
     for (const INV::NamedItem& i : g_carried) {
@@ -425,6 +429,7 @@ void Tick(bool needed, bool heard) {
 }
 
 void OnDisconnect() {
+    coop::walkie_behind::OnDisconnect();
     g_change = {};
     g_carried.clear();
     g_clockWas = -1.f;

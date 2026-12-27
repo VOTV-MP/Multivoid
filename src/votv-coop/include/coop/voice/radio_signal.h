@@ -13,7 +13,7 @@ struct RadioField {
     bool  known = false;   // off: no tower or no fence was read in this world, and distance costs nothing
     float towerX = 0, towerY = 0;
     float minX = 0, maxX = 0, minY = 0, maxY = 0;   // the fence
-    float floorZ = 0;      // under it a player is out of this world
+    float floorZ = -1e9f;  // under it a player is out of this world, and out of reach whether or not a tower was read
     struct Place { float x = 0, y = 0; };
     static constexpr int kMaxModules = 3;
     int   modules = 0;     // the towers whose module works

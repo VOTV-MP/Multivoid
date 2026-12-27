@@ -325,11 +325,12 @@ int32_t FindByKey(const SR::Arr& contents, const std::wstring& key) {
 
 }  // namespace
 
-bool ReadByKey(const std::wstring& key, SR::SaveRecord& out) {
+bool ReadByKey(const std::wstring& key, SR::SaveRecord& out, size_t* place) {
     SR::Arr contents{};
     if (ValidatedPersonalSlot(contents) < 0) return false;
     const int32_t at = FindByKey(contents, key);
     if (at < 0) return false;
+    if (place) *place = static_cast<size_t>(at);
     SR::ReadSaveRecord(contents.data + static_cast<size_t>(at) * SR::kSaveStride, out, /*withImage=*/false);
     return true;
 }
@@ -451,6 +452,24 @@ bool TakeOutByKey(const std::wstring& key) {
     if (!f.valid() || !f.Set<int32_t>(L"Index", at) || !f.Set<bool>(L"removeVol", false) || !Call(p.inventory, f) ||
         !f.Get<bool>(L"return"))
         return false;
+    container_inventory::RederiveShownState(p.container, p.inventory);
+    return true;
+}
+
+bool PutIn(const SR::SaveRecord& rec, size_t at) {
+    SR::Arr contents{};
+    const int32_t idx = ValidatedPersonalSlot(contents);
+    if (idx < 0) return false;
+    constexpr size_t kStride = static_cast<size_t>(SR::kSaveStride);
+    const size_t n = static_cast<size_t>(contents.num), place = (std::min)(at, n);
+    std::vector<uint8_t> grown((n + 1) * kStride, 0);
+    if (place > 0) std::memcpy(grown.data(), contents.data, place * kStride);
+    if (place < n) std::memcpy(grown.data() + (place + 1) * kStride, contents.data + place * kStride, (n - place) * kStride);
+    SR::WriteSaveRecord(grown.data() + place * kStride, rec, SR::ClassLoad::Immediate);   // this peer's own item
+    void* const save = ResolveSaveSlot();
+    auto* const slot = const_cast<uint8_t*>(SR::ReadArr(save, g_offGObjStack).data) + static_cast<size_t>(idx) * SR::kMxStride;
+    if (!SR::ReplaceArray(slot, 0, grown.data(), static_cast<int32_t>(n + 1), SR::kSaveStride)) return false;
+    const Personal p = PersonalOf();
     container_inventory::RederiveShownState(p.container, p.inventory);
     return true;
 }

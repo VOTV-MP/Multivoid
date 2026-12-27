@@ -92,8 +92,9 @@ bool ReadLivePersonalStore(LivePersonalStore& out);
 // field reads. Game thread.
 int32_t LivePersonalStoreCount();
 
-// The record of the live personal store whose key is `key`, copied into `out`. False when none holds it. Game thread.
-bool ReadByKey(const std::wstring& key, ue_wrap::save_record::SaveRecord& out);
+// The record of the live personal store whose key is `key`, copied into `out`, and its place among them into `at`
+// when given. False when none holds it. Game thread.
+bool ReadByKey(const std::wstring& key, ue_wrap::save_record::SaveRecord& out, size_t* at = nullptr);
 
 // WRITES BY KEY, to the live personal store (the same address assertions as the reader above): the record whose key is `key`
 // gets one float or int written in place at floats[outer][first] or ints[outer][first]. A key the store does not hold is no
@@ -171,5 +172,9 @@ bool ReplaceByKey(const std::wstring& key, const ue_wrap::save_record::SaveRecor
 // The personal store's item of `key` taken out and gone, through the game's own takeObj (the names, the volume and the mass
 // follow). False, nothing taken, when no record has it or the game refused. Game thread.
 bool TakeOutByKey(const std::wstring& key);
+
+// One record into the personal store at place `at`, or last when there are fewer, whatever room is left: it gives back what
+// TakeOutByKey took. False, nothing written, before the world is up. Game thread.
+bool PutIn(const ue_wrap::save_record::SaveRecord& rec, size_t at);
 
 }  // namespace ue_wrap::inventory

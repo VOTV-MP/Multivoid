@@ -25,6 +25,7 @@
 #include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
 #include "coop/dev/signal_module_drill.h"
+#include "coop/dev/walkie_away_drill.h"
 #include "coop/dev/walkie_battery_drill.h"
 #include "coop/dev/walkie_drill.h"
 #include "coop/dev/walkie_pair_drill.h"
@@ -297,6 +298,7 @@ void TickFrameTail() {
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)
     coop::dev::signal_module_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::walkie_pair_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
+    coop::dev::walkie_away_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::walkie_battery_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::walkie_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off
     coop::dev::voice_key_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a no-op when off

@@ -18,6 +18,12 @@ CFG_ENUM(walkie_battery_drill, "walkie_battery_drill", "dev", "off", "off|on|red
     "red: a battery put in stays in the inventory too, so that step must FAIL. red_spend: the charge never runs, so its step must FAIL. "
     "pair (BOTH peers): the client puts an accumulator of 37 percent in, switches the walkie-talkie on and throws it down, and the host "
     "reads the charge in the client's hand and in the one on the ground. pair_red: the client's hand always has 100, so the host must FAIL.")
+CFG_ENUM(walkie_away_drill, "walkie_away_drill", "dev", "off", "off|on|red|pair|pair_red|red_profile", "VOTVCOOP_WALKIE_AWAY_DRILL",
+    "Drill (`rig: VERDICT walkie-away PASS|FAIL|INVALID`, coop/dev/walkie_away_drill). on (a host alone): walkie-talkies stay out of a "
+    "nightmare and come back as they were. red: they are not taken out, so the dream's step must FAIL. pair (BOTH peers; voice.test_tone=1 "
+    "and voice.mode=ptt): the client goes to another map, dies there, and has a nightmare; both judge what the radio carries. pair_red: "
+    "another map costs nothing, so its steps must FAIL. red_profile (BOTH peers): the client's profile leaves out what stayed behind, so "
+    "the host must FAIL (`walkie-away-host`).")
 CFG_ENUM(signal_module_drill, "signal_module_drill", "dev", "off", "off|on|red|pair|pair_red|join", "VOTVCOOP_SIGNAL_MODULE_DRILL",
     "Drill (`rig: VERDICT signal-module PASS|FAIL`, coop/dev/signal_module_drill). on (a host alone): a signal module hung on a tower's "
     "platform works, and does not with the tower broken, under the platform or taken off. red: a broken tower does not stop it, so that step "

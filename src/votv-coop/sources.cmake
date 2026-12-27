@@ -561,6 +561,7 @@ set(VOTVCOOP_SOURCES
     src/coop/voice/walkie.cpp
     src/coop/items/item_tables.cpp
     src/coop/items/signal_module.cpp
+    src/coop/items/walkie_behind.cpp
     src/coop/items/walkie_item.cpp
     src/coop/items/walkie_rows.cpp
   src/coop/dev/floppy_selftest.cpp

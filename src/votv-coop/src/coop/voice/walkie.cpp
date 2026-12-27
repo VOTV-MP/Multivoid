@@ -53,8 +53,9 @@ constexpr float kReachBack = 0.95f;   // the loss at which a player told so coun
 
 void ReadField() {
     void* const tower = RT::Instance();
-    if (tower == g_fieldTower && (g_field.known || !tower)) return;
+    if (tower == g_fieldTower && (g_field.known || (!tower && g_field.floorZ == coop::level_visit::kVisitFloorZ))) return;
     g_field = RadioField{};
+    g_field.floorZ = coop::level_visit::kVisitFloorZ;   // another map is out of reach, tower or no tower
     g_nextModules = 0;
     g_fieldTower = tower;
     ue_wrap::FVector at{};
@@ -127,6 +128,8 @@ bool OnAir() { return Needed() && Works(); }
 
 RadioField Field() {
     static const bool sNoField = coop::config::ResolveEnum(::coop::config_registry::rows::walkie_pair_drill) == "red_range";
+    static const bool sNoFloor = coop::config::ResolveEnum(::coop::config_registry::rows::walkie_away_drill) == "pair_red";
+    if (sNoFloor) g_field.floorZ = RadioField{}.floorZ;   // [dev] the red
     return Needed() && !sNoField ? g_field : RadioField{};
 }
 

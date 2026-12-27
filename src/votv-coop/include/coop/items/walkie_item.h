@@ -9,7 +9,7 @@
 //
 // A walkie-talkie saved before it had batteries, a plain prop_C, gets a full one the first time its player carries it. A save
 // that holds one, opened without the mod, shows the game's error mesh in its place. What the item is for is coop/voice/walkie.
-// Game thread throughout.
+// Into a nightmare it does not follow its player (coop/items/walkie_behind). Game thread throughout.
 
 #pragma once
 

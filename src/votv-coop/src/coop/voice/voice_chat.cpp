@@ -187,7 +187,10 @@ uint64_t g_refusedApart[coop::net::kMaxPeers] = {};  // [dev] radio frames dropp
 // machine's own visit and the speaker's last pose (coop/player/level_visit). The developer red voice_radio_away_off: never.
 bool RadioApart(int slot) {
     static const bool off = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_away_off);
-    return !off && (coop::level_visit::CurrentLevel() != nullptr || coop::level_visit::SlotBelow(slot));
+    // A walkie-talkie sends every word as radio, and two players side by side on another map hear each other: there the way's
+    // loss takes the radio away (RadioLoss), not the frame.
+    if (off || coop::voice::walkie::Needed()) return false;
+    return coop::level_visit::CurrentLevel() != nullptr || coop::level_visit::SlotBelow(slot);
 }
 
 // The radio key held while nobody hears it: static on this player's own voice channel, which is free for it but under the
@@ -200,7 +203,8 @@ std::chrono::steady_clock::time_point g_staticAt{};   // the clock time the samp
 uint32_t g_noise = 0x9E3779B9u;
 
 void TickJamStatic(uint8_t localSlot) {
-    const bool on = localSlot < coop::net::kMaxPeers && !g_loopback && RadioJammed();
+    const bool on = localSlot < coop::net::kMaxPeers && !g_loopback && RadioJammed() &&
+                    !coop::voice::walkie::Needed();   // it is on the air at every word, and who stands near hears it
     if (!on && !g_staticOn) return;
     const auto now = std::chrono::steady_clock::now();
     if (on != g_staticOn) {
