@@ -230,7 +230,7 @@ replacement for the position key.
 
 | Kind | Direction | Carries |
 |---|---|---|
-| `GrabIntent`, `ThrowIntent` | a client to the host | the pile id; the release or a hard throw with its direction |
+| `GrabIntent`, `ThrowIntent` | a client to the host | the pile id; the release or a hard throw with its direction (of a carried Erie too, `coop/creatures/erie_carry`) |
 | `PackTrashIntent` | a client to the host | the id of the pile or clump a client bagged, and whether the tool was a folded bag or a roll |
 | `GarbageBinState` | the host to all | a garbage container's listed props (the key of every keyed one, a chunked message) and its canHold and canCollect, when its `checkPickup` runs or a listed prop dies, and every container to a joiner, once the scan index is current |
 | `ScoopAsk` | a client to the host | the id and place of a pile a client's shovel or rake scooped, or the number and place of a grave it dug |

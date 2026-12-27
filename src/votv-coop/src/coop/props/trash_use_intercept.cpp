@@ -12,6 +12,7 @@
 #include "coop/dev/spawn_order_probe.h"
 #include "coop/element/element.h"
 #include "coop/element/quiescence_drain.h"   // ArmGhostSweep
+#include "coop/creatures/erie_carry.h"        // a carried Erie's let-go and throw
 #include "coop/creatures/kerfur_entity.h"    // IsKerfurActor / IsKerfurPropClass
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -95,7 +96,7 @@ static bool OnPileUseDenySuppress(void* self, void* /*params*/) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() == coop::net::Role::Host) return false;  // client-only; host runs native
     bool cancel = false;
-    if (coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) {
+    if (coop::erie_carry::CarriedEid() || coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) {
         cancel = true;  // carrying a clump -> this press is the throw toggle -> the native press would deny
     } else {
         // Any pile aim, bound or unbound, mirrors the grab interceptor, which cancels the unbound
@@ -127,6 +128,11 @@ static bool OnPileUseIntercept(void* self, void* /*params*/) {
     // look-at trace -- occlusion-correct, wall-stopped and honouring the per-prop interaction
     // flags -- and the host re-validates the eid and enforces one hold per peer.
     if (s->role() != coop::net::Role::Host) {
+        // Carrying an Erie, a press lets it go, whatever the aim.
+        if (coop::erie_carry::OnUsePress(*s)) {
+            g_cancelPairedUseRelease = true;
+            return true;
+        }
         // Toggle: carrying a clump already, a press is a throw regardless of aim; else, aimed at a
         // mirrored pile, a press is a grab request. A player holds at most one clump.
         const coop::element::ElementId carry = coop::trash_channel::ClientCarryEid();
@@ -241,6 +247,16 @@ static bool OnPileUseIntercept(void* self, void* /*params*/) {
 // hard throw with the client's instantaneous camera forward, and the host applies the native
 // velocity formula with the real clump mass. The native fire is left to run, since it no-ops.
 // Client only; the host throws natively.
+// The client's instantaneous camera-forward unit vector, the same derivation as the grab cone;
+// the native throw is camera-directed, so this is the authoritative aim.
+static ue_wrap::FVector CameraForward() {
+    const ue_wrap::FRotator camRot = ue_wrap::engine::GetCameraRotation();
+    const float d2r = 3.14159265f / 180.f;
+    const float yaw = camRot.Yaw * d2r, pitch = camRot.Pitch * d2r;
+    const float cp = std::cos(pitch);
+    return ue_wrap::FVector{ cp * std::cos(yaw), cp * std::sin(yaw), std::sin(pitch) };
+}
+
 static void OnFirePre(void* self, void* /*function*/, void* /*params*/) {
     if (!self) return;
     auto* s = g_session.load(std::memory_order_acquire);
@@ -252,17 +268,20 @@ static void OnFirePre(void* self, void* /*function*/, void* /*params*/) {
         coop::trash_channel::ClearClientCarry(static_cast<uint32_t>(carry));
         return;
     }
-    // The client's instantaneous camera-forward unit vector, the same derivation as the grab cone;
-    // the native throw is camera-directed, so this is the authoritative aim.
-    const ue_wrap::FRotator camRot = ue_wrap::engine::GetCameraRotation();
-    const float d2r = 3.14159265f / 180.f;
-    const float yaw = camRot.Yaw * d2r, pitch = camRot.Pitch * d2r;
-    const float cp = std::cos(pitch);
-    const ue_wrap::FVector camFwd{ cp * std::cos(yaw), cp * std::sin(yaw), std::sin(pitch) };
+    const ue_wrap::FVector camFwd = CameraForward();
     UE_LOGI("[THROW-INTENT] CLIENT LMB(fire) while carrying eid=%u -> requesting NATIVE hard-throw from host "
             "(camFwd=%.2f,%.2f,%.2f)", static_cast<unsigned>(carry), camFwd.X, camFwd.Y, camFwd.Z);
     coop::trash_channel::SendThrowIntent(*s, static_cast<uint32_t>(carry),
                                          coop::net::throw_mode::kHardThrow, camFwd);
+}
+
+// A carried Erie is thrown on the press alone: the pick-up is chosen in the use menu, and the release of a click that chose
+// it may come once the carry has begun.
+static void OnFirePressPre(void* self, void* function, void* params) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (self && s && s->connected() && s->role() != coop::net::Role::Host && coop::erie_carry::CarriedEid())
+        return coop::erie_carry::OnFirePress(*s, CameraForward());
+    OnFirePre(self, function, params);
 }
 
 }  // namespace
@@ -307,7 +326,7 @@ void Install(coop::net::Session* session) {
     int fireObs = 0;
     for (const ue_wrap::facts::Function* fireRow : { &kRowFireEvt58, &kRowFireEvt59 }) {
         const ue_wrap::facts::Resolved ff = ue_wrap::facts::Resolve(*fireRow);
-        if (ff && GT::RegisterPreObserver(ff, &OnFirePre)) ++fireObs;
+        if (ff && GT::RegisterPreObserver(ff, fireRow == &kRowFireEvt58 ? &OnFirePressPre : &OnFirePre)) ++fireObs;
     }
     UE_LOGI("trash_use_intercept: LMB hard-throw observer installed on %d/2 InpActEvt_fire handler(s) "
             "(client routes LMB-while-carrying -> native camera-driven ThrowIntent)", fireObs);

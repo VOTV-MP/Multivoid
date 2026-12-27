@@ -18,8 +18,9 @@ namespace coop::net { class Session; }
 
 // A guest's acts on its mirror: feed and cut run on the host's Erie (noask); hit is one hit intent (noclaim); cut's press is
 // one cut and no intent (swingboth); feed-again, feed-wrong-hash, cut-bare are refused (nospend, nohash, notool); feed-full
-// asks nothing while the copy eats, then the cheese is taken; pickup, collect are refused (collect); feed-kept and
-// feed-kept-full: the food leaves the hand at the press and is back, or lies at the feet, when not eaten (letgo).
+// asks nothing while the copy eats, then the cheese is taken; collect is refused (collect); feed-kept and feed-kept-full: the
+// food leaves the hand at the press and is back, or lies at the feet, when not eaten (letgo). pickup, pickup-throw,
+// pickup-fall: the guest carries the host's Erie, and lets it go, throws it, or falls (collect, nohold; nothrow; noletgo).
 // What a guest sees: born-parked, five mirrors born parked (latemark); eat-seen, the host's meal with the food in its hand
 // and the happy effect (nopropmesh, noattached); feed-turn, the Erie facing the guest who fed it, on both (noserve); carry,
 // the arms up while the host's carries and down after its throw (nocarry); evil, the laugh once as the evil one stands (noflat);

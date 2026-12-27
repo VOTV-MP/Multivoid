@@ -10,6 +10,7 @@
 #include "coop/interactables/atv_passenger.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/player/sleep_sync.h"
+#include "coop/creatures/erie_carry.h"
 #include "coop/props/hand_give.h"  // HOST->CLIENT a prop the host made for this player's hand
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
@@ -722,6 +723,21 @@ bool HandleStateEvent(net::Session& session,
             break;
         }
         coop::hand_give::OnGive(give.eid, static_cast<coop::hand_give::Into>(give.into));
+        break;
+    }
+    case net::ReliableKind::ErieCarry: {
+        // The host's word on the Erie this player carries; a client's copy is refused at the host's receive edge.
+        net::ErieCarryPayload p{};
+        if (msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: ErieCarry payload %zu bytes, wanted %zu -- dropping", static_cast<size_t>(msg.payloadLen), sizeof(p));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (!p.eid || p.on > 1 || p.pad[0] || p.pad[1] || p.pad[2]) {
+            UE_LOGW("event_feed: ErieCarry of eid %u with on %u or a set pad byte -- dropping", p.eid, static_cast<unsigned>(p.on));
+            break;
+        }
+        coop::erie_carry::OnCarry(p);
         break;
     }
     default:

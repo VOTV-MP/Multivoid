@@ -30,34 +30,49 @@ struct PlayerFlag {
 };
 PlayerFlag g_lookingAt{L"isLookingAt"};
 PlayerFlag g_justDropped{L"justDropped"};
+
+bool IsSet(const uint8_t* base, const PlayerFlag& f) { return (base[f.off] & f.mask) != 0; }
+void Put(uint8_t* base, const PlayerFlag& f, bool on) {
+    base[f.off] = static_cast<uint8_t>(on ? base[f.off] | f.mask : base[f.off] & ~f.mask);
+}
 }  // namespace
+
+LookScope::LookScope(void* player) {
+    if (!player || !R::IsLive(player)) return;
+    void* const cls = R::ClassOf(player);
+    if (!g_lookingAt.Resolve(cls) || !g_justDropped.Resolve(cls)) return;
+    base_ = static_cast<uint8_t*>(player);
+    looked_ = IsSet(base_, g_lookingAt);
+    justDropped_ = IsSet(base_, g_justDropped);
+    Put(base_, g_lookingAt, true);
+}
+
+LookScope::~LookScope() {
+    if (!base_) return;
+    Put(base_, g_lookingAt, looked_);
+    Put(base_, g_justDropped, justDropped_);
+}
+
+bool Grips(void* player, void* actor) {
+    if (!player || !actor || !R::IsLive(player) || !R::IsLive(actor)) return false;
+    const int32_t compOff = ue_wrap::reflected_offset::MainPlayer_grabbing_component();
+    void* const root = ue_wrap::engine::RootComponentOf(actor);
+    return compOff >= 0 && root && *reinterpret_cast<void**>(static_cast<uint8_t*>(player) + compOff) == root;
+}
 
 bool PickUpIntoHand(void* player, void* actor) {
     if (!player || !actor || !R::IsLive(player) || !R::IsLive(actor)) return false;
     void* const cls = R::ClassOf(player);
-    if (!g_lookingAt.Resolve(cls) || !g_justDropped.Resolve(cls)) return false;
-    const int32_t lookOff = g_lookingAt.off, justOff = g_justDropped.off;
-    const uint8_t lookMask = g_lookingAt.mask, justMask = g_justDropped.mask;
-    const int32_t compOff = ue_wrap::reflected_offset::MainPlayer_grabbing_component();
-    void* const root = ue_wrap::engine::RootComponentOf(actor);
-    if (compOff < 0 || !root) return false;
     ParamFrame pick(R::FindDispatchFunctionCached(cls, L"pickupObjectDirect"));
     if (!pick.valid() || !pick.Set<void*>(L"actor", actor) || !pick.Set<void*>(L"component", nullptr)) return false;
 
-    uint8_t* const base = static_cast<uint8_t*>(player);
-    const bool looked = (base[lookOff] & lookMask) != 0;
-    const bool justDropped = (base[justOff] & justMask) != 0;
-    // The game's pickupObject returns before its grip unless the player looks at something; the asker did when it pressed.
-    base[lookOff] |= lookMask;
-    // grabbing_actor is written before the grip and proves nothing; the held component does.
-    const bool held = Call(player, pick) && *reinterpret_cast<void**>(base + compOff) == root;
+    const LookScope look(player);
+    if (!look.ok()) return false;
+    const bool held = Call(player, pick) && Grips(player, actor);
     if (!held) {
         ParamFrame drop(R::FindDispatchFunctionCached(cls, L"dropGrabObject"));
         if (drop.valid()) Call(player, drop);
     }
-    // Both flags as they were: a justDropped left set would make the next tap of the use key drop nothing.
-    base[lookOff] = static_cast<uint8_t>(looked ? base[lookOff] | lookMask : base[lookOff] & ~lookMask);
-    base[justOff] = static_cast<uint8_t>(justDropped ? base[justOff] | justMask : base[justOff] & ~justMask);
     return held;
 }
 

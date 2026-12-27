@@ -14,6 +14,7 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/player/hit_intent.h"  // CLIENT->HOST a swing that hit a creature's mirror
+#include "coop/creatures/erie_carry.h"  // CLIENT->HOST let-go or throw of a carried Erie
 #include "coop/creatures/kerfur_convert_host.h"
 #include "coop/creatures/roach_sync.h"    // CLIENT->HOST local roach consumption intent
 #include "coop/interactables/atv_authority.h"  // CLIENT->HOST an ATV seat or takeover request, judged by the host
@@ -459,7 +460,7 @@ bool HandleIntentEvent(net::Session& session,
         coop::broom_stroke::OnBroomStroke(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
-    case net::ReliableKind::ThrowIntent: {       // CLIENT->HOST throw of a puppet-held clump
+    case net::ReliableKind::ThrowIntent: {       // CLIENT->HOST throw of a puppet-held clump or Erie
         if (session.role() != net::Role::Host) {
             UE_LOGW("event_feed: ThrowIntent received on a client -- dropping");
             break;
@@ -480,9 +481,10 @@ bool HandleIntentEvent(net::Session& session,
             break;
         }
         UE_LOGI("[THROW-INTENT] RECEIVED eid=%u slot=%d mode=%u", p.eid, msg.senderPeerSlot, p.mode);
-        coop::trash_channel::OnThrowIntent(session, p.eid, p.mode,
-                                           ue_wrap::FVector{p.dirX, p.dirY, p.dirZ},
-                                           static_cast<uint8_t>(msg.senderPeerSlot));
+        const ue_wrap::FVector dir{p.dirX, p.dirY, p.dirZ};
+        const uint8_t slot = static_cast<uint8_t>(msg.senderPeerSlot);
+        if (!coop::erie_carry::OnThrowIntent(slot, p.eid, p.mode, dir))
+            coop::trash_channel::OnThrowIntent(session, p.eid, p.mode, dir, slot);
         break;
     }
     case net::ReliableKind::PileResyncRequest:  // STAGED -- ID reserved, no sender or handler yet; the

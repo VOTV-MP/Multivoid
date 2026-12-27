@@ -3,7 +3,7 @@
 // and lay into it; erie_drill_host.cpp and erie_drill_client.cpp the two halves of mirror, join, join-drag and saved;
 // both roles of the other arms stand in erie_drill_birth.cpp (guest-hold, plush-birth), erie_drill_stay.cpp (leave,
 // alone), erie_drill_measure.cpp (measure), erie_drill_walk.cpp (walk), erie_drill_acts.cpp (a guest's acts: feed to
-// collect, feed-kept), erie_drill_born.cpp (born-parked), erie_drill_meal.cpp (eat-seen, join-eating), erie_drill_turn.cpp
+// collect, feed-kept), erie_drill_lift.cpp (pickup, pickup-throw, pickup-fall), erie_drill_born.cpp (born-parked), erie_drill_meal.cpp (eat-seen, join-eating), erie_drill_turn.cpp
 // (feed-turn), erie_drill_carry.cpp (carry), erie_drill_evil.cpp (evil), erie_drill_save.cpp (join-own-save) and
 // erie_drill_many.cpp (many). Game thread only.
 
@@ -23,7 +23,8 @@ inline constexpr const char* kTag = "erie";
 
 enum class Arm : uint8_t { Off, Mirror, Join, JoinDrag, Saved, GuestHold, PlushBirth, Leave, Alone, Measure, Walk,
                            Feed, FeedAgain, FeedWrongHash, FeedFull, Hit, Cut, CutBare, Pickup, Collect, BornParked, EatSeen,
-                           FeedTurn, Carry, Evil, JoinEating, JoinOwnSave, Many, FeedKept, FeedKeptFull };
+                           FeedTurn, Carry, Evil, JoinEating, JoinOwnSave, Many, FeedKept, FeedKeptFull, PickupThrow,
+                           PickupFall };
 // The words of the DevDrillMarker lane (tag kErie). The host's word to the client names an Erie by its element id
 // (kData set). Control words are below kData.
 inline constexpr uint32_t kEnded = 1;   // either peer: it said its verdict, the other stops
@@ -117,6 +118,9 @@ void WalkClientTick(coop::net::Session& s);
 void ActsHostTick(coop::net::Session& s);
 void ActsClientTick(coop::net::Session& s);
 void ActsOnDisconnect();
+void LiftHostTick(coop::net::Session& s);
+void LiftClientTick(coop::net::Session& s);
+void LiftOnDisconnect();
 void BornHostTick(coop::net::Session& s);
 void BornClientTick(coop::net::Session& s);
 void MealHostTick(coop::net::Session& s);

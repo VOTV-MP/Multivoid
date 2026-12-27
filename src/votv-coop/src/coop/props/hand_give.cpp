@@ -13,6 +13,7 @@
 #include "coop/props/prop_drive_stream.h"
 #include "coop/props/remote_prop.h"
 #include "remote_prop_drive.h"   // RemoteHandHolderOf (src-private, not under include/)
+#include "coop/creatures/erie_carry.h"
 #include "coop/props/trash_channel.h"
 
 #include "ue_wrap/actors/player_grab.h"
@@ -91,6 +92,7 @@ const char* Refusal(void* local, void* actor) {
     if (!E::ReadMainPlayerGrabState(local, hands)) return "the player's hands cannot be read";
     if (hands.grabbingActor && R::IsLive(hands.grabbingActor)) return "the player holds something";
     if (coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) return "the player carries a clump";
+    if (coop::erie_carry::CarriedEid()) return "the player carries an Erie";
     uint8_t holder = 0;
     uint16_t holdGen = 0;
     if (coop::remote_prop::RemoteHandHolderOf(actor, holder, holdGen)) return "another player holds it";

@@ -198,8 +198,16 @@ hand's record until the answer: "eaten" ends it, and any other end (a refusal, a
 10 s, the link's end) gives it back, at once into an empty hand and otherwise once the hand is empty `[V]`. An item still owed
 when the link ends is lost. While the host's Erie runs that feed it reads the guest as the player, so after eating it
 turns to whoever fed it `[V]`. A cut needs a knife in the guest's hand. One press with a knife both cuts and swings: the
-cut is asked and that hit is not sent `[V]`. Any other damage on a copy is dropped. The use menu's pick-up and a mirrored
-drag's collect are refused with a line, "You can't carry the Erie.": carrying it off is not built `[V]`.
+cut is asked and that hit is not sent `[V]`. Any other damage on a copy is dropped.
+
+The use menu's pick-up is asked of the host too, by a guest whose grip is empty (`coop/creatures/erie_carry`). The host runs
+it on the guest's puppet: the Erie becomes its drag, gripped by the puppet's own physics handle, whose target the host
+gives each tick from the guest's view, as for a carried trash clump (`coop/player/puppet_hold`). The drag is the host's, so
+its poses reach everyone, the carrier too, and it lands and becomes an Erie again by its own body `[V]`. `ErieCarry` tells
+the carrier which drag it holds and that the hold ended. Until then its use press asks the host to let go and its fire press
+to throw (`ThrowIntent`, the clump's message) `[V]`. A carrier that falls lets go `[V]`, one that leaves too `[?]`, and the
+host's own hand takes the drag from a guest's `[?]`. A mirrored drag's collect, which would put the Erie into the hand as an
+item, is refused with a line, "You can't carry the Erie." `[V]`.
 A host's own acts run as in the game, with or without guests. The last guest's leave ends the asks and keeps the Erie.
 
 One gap stays `[?]`. An Erie plush a guest holds is shown on the host by a copy, which
@@ -383,6 +391,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
+| `ErieCarry` | the host to the carrier | the element id of the Erie's drag in its puppet's hand, and whether the hold began or ended |
 | `CreatureShow` | the host to all and to a joiner | a parked creature's id and one show of it: a sound or an effect at a place, a montage, an audio component's play or stop, a particle burst, a look `[V]`; an effect on a component, a sound heard everywhere, a particle's stop `[?]` |
 
 ## Late join
@@ -426,7 +435,7 @@ are bound `[?]`.
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill` `1`), `harness/autotest/autotest_orb_leave.cpp` (`orb_drill` `leave`) |
 | roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_held` (what an Omega copy holds), `coop/creatures/kerfur_command_take` (the give and the take-back), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/props/prop_act_kerfur_colour` |
-| the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
+| the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; a guest's carry in `coop/creatures/erie_carry`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/wisp_drill` (the coloured wisps' copies and touches, both peers, `wisp_drill`), `coop/dev/kerfur_convert_drill` (an Omega, gamer or coloured kerfur turned off and on by a client and by the host, or by a host alone), `coop/dev/kerfur_colour_drill` (a guest sees the host's coloured kerfur and Omega: brain off, colour, looks, rejoin and end, `kerfur_colour_drill`, red arms `omega_red`) `[V]` and, as `=held`, what a kerfur holds on both peers, and as `=strike` a guest's blow at an Omega `[?]`, `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join), `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) and `coop/dev/births_drill` (who bears a creature, on the host and on a guest, both peers, `births_drill`) |

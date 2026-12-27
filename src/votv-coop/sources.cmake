@@ -322,6 +322,7 @@ set(VOTVCOOP_SOURCES
     src/coop/session/save_replay_watch.cpp
     src/coop/interactables/garbage_sync.cpp
     src/coop/player/puppet_carry_drive.cpp
+    src/coop/player/puppet_hold.cpp
     src/coop/config/config_player.cpp
     src/coop/config/config_selftest.cpp
     src/coop/config/config_review.cpp

@@ -1,0 +1,65 @@
+// coop/creatures/erie_carry.h -- a guest carries the living Erie: the host's own, in the guest's puppet's hand.
+//
+// Picking the Erie up (eriePlushLive_C's actionOptionIndex 7) turns it into its drag, a physics thing in the player's hand,
+// and the drag turns back into an Erie where it lands. For a guest the host runs that pick-up on the guest's puppet, so
+// the drag is the host's, born, gripped and landed by the game's own bodies, and its poses reach everyone, the carrier too,
+// on the world-actor lane. The guest asks for the pick-up (coop/props/prop_act_erie) and for the let-go or the throw
+// (ThrowIntent, the clump's own message, told apart by the element id). ErieCarry tells the carrier alone which drag it
+// holds, and that the hold ended, whoever ended it. Until that word its use and fire presses stay the carry's.
+// A hold ends when the carrier lets go or throws, falls, dies or leaves, when the host's own hand takes the drag, and when
+// the drag is gone: it landed (against a floor or a wall it was pushed into, as in a game alone), or the host collected it.
+// Game thread.
+
+#pragma once
+
+#include <cstdint>
+
+namespace coop::net { class Session; struct ErieCarryPayload; }
+namespace ue_wrap { struct FVector; }
+
+namespace coop::erie_carry {
+
+// ---- the host ----
+
+// Why slot `slot` cannot take an Erie up now, or null: no puppet that stands, or something in the puppet's hand.
+const char* Refusal(uint8_t slot);
+
+// Runs `erie`'s own pick-up on `slot`'s puppet. True when the body ran, which ends the Erie; the hold then stands unless
+// the grip did not take, and the drag falls and lands where it was born.
+bool TakeUp(coop::net::Session& s, uint8_t slot, void* erie);
+
+// A guest's ThrowIntent. True when `eid` is the drag `slot` carries, which is let go and, for a hard throw, thrown.
+bool OnThrowIntent(uint8_t slot, uint32_t eid, uint8_t mode, const ue_wrap::FVector& camFwd);
+
+// HOST, per frame: each hold's target from the puppet's view, and the ends no message brings. Nothing with no hold.
+void Tick(coop::net::Session& s);
+
+void OnPeerLeft(uint8_t slot);
+
+// ---- the guest ----
+
+// The drag this player carries, 0 for none.
+uint32_t CarriedEid();
+
+// The host's word on this player's hold.
+void OnCarry(const coop::net::ErieCarryPayload& p);
+
+// The use key's press, and the fire key's with the camera's forward (coop/props/trash_use_intercept). True when the press was
+// the carry's: the native one is cancelled. The fire press runs on, as with a clump: the hand is empty for the game.
+bool OnUsePress(coop::net::Session& s);
+void OnFirePress(coop::net::Session& s, const ue_wrap::FVector& camFwd);
+
+void OnDisconnect();
+
+namespace dev {   // called only from src/coop/dev/ (the Erie drill); counted always
+struct Counts {
+    uint32_t taken = 0;      // HOST: holds begun
+    uint32_t dropped = 0;    // HOST: let go by the carrier's word
+    uint32_t thrown = 0;     // HOST: thrown by it
+    uint32_t holderGone = 0; // HOST: let go because the carrier fell, died or left
+    uint32_t gone = 0;       // HOST: ended with the drag, still in the hand
+};
+const Counts& Read();
+}  // namespace dev
+
+}  // namespace coop::erie_carry

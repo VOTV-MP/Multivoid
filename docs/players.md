@@ -573,7 +573,7 @@ dead peer from its next pose, the fall from the ragdoll bit and the death from i
 | Concept | Files |
 |---|---|
 | the remote player and its engine actor | `coop/player/remote_player`, `coop/player/peer_ragdoll`, `ue_wrap/actors/puppet` |
-| the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive` |
+| the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive`, `coop/player/puppet_hold` |
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
 | name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget` |
