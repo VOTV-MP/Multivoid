@@ -9,14 +9,12 @@
 #include "coop/skin_convert/skin_convert.h"
 #include "coop/skin_file/skin_library.h"
 #include "l10n/l10n.h"
-#include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_text_field.h"
 #include "ui/skin_thumbs.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
-#include "ue_wrap/engine/widget_state.h"
 
 #include <optional>
 
@@ -284,21 +282,16 @@ void* PartNow(dev::Part part) {
     case dev::Part::Delete:  return g_w.remove;
     case dev::Part::Save:    return g_w.save;
     case dev::Part::Cancel:  return g_w.cancel;
-    case dev::Part::Entry:
-    case dev::Part::Back:    break;   // not the pane's
+    default:                 break;   // not the pane's
     }
     return nullptr;
 }
 
 std::wstring LineNow(dev::Line line) {
-    void* const widget = line == dev::Line::Name    ? g_w.name
-                         : line == dev::Line::File  ? g_w.file
-                         : line == dev::Line::State ? g_w.state
-                                                    : g_w.later;
-    std::wstring out;
-    if (widget && ue_wrap::umg::WidgetVisibility(widget) != std::optional<uint8_t>(1))
-        ui::mod_settings::calls::GetText(widget, L"TextBlock", L"GetText", out);
-    return out;
+    return Said(line == dev::Line::Name    ? g_w.name
+                : line == dev::Line::File  ? g_w.file
+                : line == dev::Line::State ? g_w.state
+                                           : g_w.later);
 }
 
 void TakePicture() {

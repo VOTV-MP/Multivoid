@@ -16,6 +16,7 @@
 #include "mod_settings_profile.h"
 #include "mod_settings_row_rules.h"
 
+#include "coop/dev/skins_convert_red.h"
 #include "coop/player/local_body.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
@@ -165,9 +166,11 @@ void OnHideAllPost(void* self, void* /*function*/, void* /*params*/) {
 
 // The body holds another skin, by whatever surface: the Skin row shows it, and a pick staged over an older one is dropped.
 void OnSkinMoved() {
+    namespace RedC = coop::dev::skins_convert_red;
     const size_t row = profile::TakeSkinMoved();
     if (row == SIZE_MAX || !Sec().built || !Sec().settings.Get()) return;
-    if (HasStaged(row) && profile::StagedPickIsStale(StagedOver(row), profile::SkinRead()))
+    if (HasStaged(row) && profile::StagedPickIsStale(StagedOver(row), profile::SkinRead()) &&
+        !RedC::Is(RedC::Arm::StaleApply))
         DropStaged(row);
     if (!HasStaged(row)) FillShown(row);
     ApplyStates();

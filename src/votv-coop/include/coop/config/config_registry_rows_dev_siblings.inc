@@ -276,6 +276,8 @@
 #include "coop/config/config_registry_rows_dev_skin_import.inc"
 // The Skins screen: its drill and reds, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_skins_screen.inc"
+// The Skins screen's tab "Convert a model": its drill and reds, their own file, one concept.
+#include "coop/config/config_registry_rows_dev_skins_convert.inc"
 // The skin file a server gives out: the drill and its reds, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_server_skin.inc"
 // The dead player's body drill: its own file, one concept.

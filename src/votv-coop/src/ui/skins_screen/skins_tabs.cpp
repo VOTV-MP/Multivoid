@@ -1,5 +1,5 @@
-// ui/skins_screen/skins_tabs.cpp -- the Skins screen's two tabs: the strip over the body and the two bodies, both built
-// once with the page, one of them shown. See ui/skins_screen/skins_parts.h.
+// ui/skins_screen/skins_tabs.cpp -- what stands around the Skins screen's two tabs: the strip over the body, the two
+// bodies, one of them shown, and the footer under them. All built once with the page. See ui/skins_screen/skins_parts.h.
 
 #include "ui/skins_screen/skins_parts.h"
 
@@ -8,7 +8,6 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
-#include "ue_wrap/engine/widget_click.h"
 
 namespace ui::skins_screen::detail::tabs {
 namespace {
@@ -23,6 +22,10 @@ ui::native_tabs::Tabs g_strip;
 void* g_box[2] = {};   // of each body: the sized box, which takes no room while it is collapsed
 void* g_body[2] = {};
 PickedFn g_picked = nullptr;
+void* g_back = nullptr;
+void* g_open = nullptr;      // My skins' primary button
+void* g_convert = nullptr;   // ... and the converter's
+void* g_line = nullptr;
 
 void OnClicked(void* widget, void*) {
     const int at = g_strip.IndexOf(widget);
@@ -56,7 +59,39 @@ void Show(Tab tab) {
         E::SetWidgetVisibility(g_box[i], i == static_cast<int>(tab) ? 4 : 1);   // SelfHitTestInvisible / Collapsed
 }
 
+bool BuildFooter(void* column, void* donorBtn, WC::Handler clicked) {
+    void* const footer = BuildBand(column, NS::kFooterBandH, nullptr);
+    if (!footer) return false;
+    g_back = NS::BuildFooterBack(footer, donorBtn, Wide(l10n::T("Back")).c_str());
+    void* const status = g_back ? NS::BuildFooterStatus(footer) : nullptr;
+    g_line = status ? NS::AddText(status, L"", 12, NS::Dim(), NS::kJustCenter, 0.f) : nullptr;
+    if (!g_line) return false;
+    U::SetAutoWrapText(g_line, true);
+    g_open = NS::BuildFooterPrimary(footer, donorBtn, Wide(l10n::T("Open the folder")).c_str());
+    g_convert = g_open ? NS::BuildFooterPrimary(footer, donorBtn, Wide(l10n::Tc("button", "Convert")).c_str()) : nullptr;
+    for (void* const button : {g_back, g_open, g_convert})
+        if (!button || !WC::BindClicked(button, clicked)) return false;
+    return true;
+}
+
+void ShowFooter(Tab tab, const char* line, bool canConvert) {
+    const bool convert = tab == Tab::Convert;
+    Say(g_line, line);
+    NS::SetFooterButtonShown(g_open, !convert);
+    NS::SetFooterButtonShown(g_convert, convert);
+    if (convert) NS::SetFooterButtonEnabled(g_convert, canConvert);
+}
+
+void* BackButton() { return g_back; }
+
+void* ConvertButton() { return g_convert; }
+
+std::wstring FooterText() { return Said(g_line); }
+
 void Forget() {
+    for (void* const button : {g_back, g_open, g_convert})
+        if (button) WC::Unbind(button);
+    g_back = g_open = g_convert = g_line = nullptr;
     g_strip.Forget();
     g_box[0] = g_box[1] = g_body[0] = g_body[1] = nullptr;
     g_picked = nullptr;

@@ -10,6 +10,7 @@
 #include "ui/skins_screen/convert_list.h"
 #include "ui/skins_screen/skins_dev.h"
 #include "ui/skins_screen/skins_view.h"
+#include "ue_wrap/engine/widget_click.h"
 
 #include <cstdint>
 #include <string>
@@ -56,6 +57,7 @@ void* BuildPaneColumn(void* holder);
 // there is nothing to say.
 void* Line(void* column, int size, const ue_wrap::FLinearColor& colour, float top);
 void Say(void* line, const char* utf8);
+std::wstring Said(void* line);   // what it says, empty while it is collapsed
 // The box of a figure's picture, `picture` its image, over a flat face.
 void* BuildFigure(void* column, void** picture);
 // The box that says Worn where Wear stood.
@@ -75,6 +77,15 @@ void* Body(Tab tab);
 void* Button(Tab tab);
 // `tab`'s body is shown, the other takes no room, and the strip marks it.
 void Show(Tab tab);
+
+// The footer under the bodies: Back, the line of the tab shown, and its primary button. `clicked` hears the three.
+bool BuildFooter(void* column, void* donorBtn, ue_wrap::widget_click::Handler clicked);
+// `tab`'s line (UTF-8, empty for none) and primary button; `canConvert` is the converter's button.
+void ShowFooter(Tab tab, const char* line, bool canConvert);
+void* BackButton();
+void* ConvertButton();
+std::wstring FooterText();   // what the line says, empty while it says nothing
+
 void Forget();
 
 }  // namespace tabs
@@ -166,6 +177,11 @@ void Blur();
 // The picture, when it has been taken since.
 void TakePicture();
 
+// [dev] The drill's reads and its typing.
+void* PartNow(dev::Part part);
+std::wstring StateNow();   // why the model shown has no skin, empty while nothing is said
+void TypeName(const std::string& utf8);
+
 }  // namespace convert_pane
 
 namespace convert_page {
@@ -182,6 +198,10 @@ void OnShown();
 void Blur();
 // The tab's line of the footer, UTF-8: empty with nothing to say.
 std::string FooterLine();
+
+// [dev] The drill's widgets of the tab, and its red that empties the list as the screen is left.
+void* PartNow(dev::Part part);
+void DevLoseRows();
 
 }  // namespace convert_page
 

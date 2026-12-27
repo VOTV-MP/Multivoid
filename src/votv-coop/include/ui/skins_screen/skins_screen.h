@@ -33,11 +33,11 @@ bool IsOpen();
 // in the new language at the next press.
 void OnLanguageChanged();
 
-// [dev] What the drill of the screen (coop/dev/skins_screen_drill) reads and presses. Game thread only.
+// [dev] What the drills of the screen (coop/dev/skins_screen_drill, skins_convert_drill) read and press. Game thread only.
 namespace dev {
 
 void* PartNow(Part part);                     // the widget, null when there is none
-std::wstring LineNow(Line line);              // what a line of the pane says, empty while it is not shown
+std::wstring LineNow(Line line);              // what a line of a pane or of the footer says, empty while it is not shown
 bool RenameShown();                           // the name is a field
 std::string RenameTyped();
 void TypeRename(const std::string& utf8);     // into the field
@@ -49,6 +49,11 @@ void* TileButton(const std::string& key);     // its row is brought into view fi
 bool TileDrawn(const std::string& key, std::wstring& name, bool& worn);
 std::optional<int32_t> SwitcherNow();         // the menu's page index, of the menu the page was built in
 int32_t PageIndex();                          // the screen's own page in that switcher
+bool ConvertShown();                          // the screen is up on the tab "Convert a model"
+void* ModelRow(uint32_t id);                  // the model's row, brought into view first; null when there is none
+std::wstring ModelRowState(uint32_t id);      // what that row says at its right
+uint32_t ModelChosen();                       // the id of the chosen model, 0 for none
+void TypeModelName(const std::string& utf8);  // into the chosen model's field
 
 }  // namespace dev
 

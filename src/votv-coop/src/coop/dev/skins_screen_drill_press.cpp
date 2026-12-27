@@ -160,6 +160,8 @@ bool PressTile(const std::string& key) {
     return Click("tile", [key] { return SD::TileButton(key); });
 }
 
+bool PressWidget(const char* what, const std::function<void*()>& widgetOf) { return Click(what, widgetOf); }
+
 // A button of the dialog up, pressed once it takes clicks; ends when the dialog is gone.
 bool Answer(ND::Role role, const char* what) {
     if (!WaitFor("the dialog to take clicks", 60, [] { return ND::IsShown() && ND::TakesClicks(); })) return false;

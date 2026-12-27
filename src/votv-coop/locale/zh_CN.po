@@ -33,7 +33,7 @@ msgstr[0] "%1$d 个文件，%2$s。服务器再次显示它们时会重新下载
 msgid "%1$d of %2$d"
 msgstr "%1$d / %2$d"
 
-#: src/ui/skins_screen/convert_page.cpp
+#: src/coop/dev/skins_convert_drill.cpp src/ui/skins_screen/convert_page.cpp
 #, c-format
 msgid "%1$d ready, %2$d not made"
 msgstr "可用 %1$d 个，未生成 %2$d 个"
@@ -1030,7 +1030,7 @@ msgstr "自动"
 msgid "Away mark"
 msgstr "暂离图标"
 
-#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/skins_screen/skins_screen.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "返回"
 
@@ -2758,7 +2758,7 @@ msgstr "打开文件夹"
 msgid "Open mic"
 msgstr "开放麦克风"
 
-#: src/ui/skins_screen/skins_screen.cpp
+#: src/ui/skins_screen/skins_tabs.cpp
 msgid "Open the folder"
 msgstr "打开文件夹"
 
@@ -3003,7 +3003,7 @@ msgstr "电台按键说话"
 msgid "Radio reaches everyone"
 msgstr "电台能让所有人听到"
 
-#: src/ui/skins_screen/convert_pane.cpp
+#: src/coop/dev/skins_convert_drill.cpp src/ui/skins_screen/convert_pane.cpp
 msgid "Ready"
 msgstr "可用"
 
@@ -5959,7 +5959,7 @@ msgctxt "button"
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/skins_screen/skins_screen.cpp
+#: src/ui/skins_screen/skins_tabs.cpp
 msgctxt "button"
 msgid "Convert"
 msgstr "转换"

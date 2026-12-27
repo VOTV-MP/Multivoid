@@ -3,6 +3,7 @@
 // outlive the page, and so does the choice. See ui/skins_screen/skins_parts.h.
 
 #include "ui/skins_screen/skins_parts.h"
+#include "ui/skins_screen/skins_screen.h"
 
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
@@ -46,6 +47,7 @@ struct Entry {
     void* face = nullptr;
     void* name = nullptr;
     void* state = nullptr;
+    int rank = -1;   // the row the entry shows
 };
 
 // A row as it was at the last change: what tells an Add that left something out from any other change.
@@ -102,6 +104,7 @@ public:
         const CL::Row* const row = RowAt(rank);
         if (!row) return;
         Entry& e = g_entries[static_cast<size_t>(entry)];
+        e.rank = rank;
         const std::wstring name = row->title.empty() ? row->mdl.filename().wstring() : Wide(row->title.c_str());
         E::SetWidgetText(e.name, ui::CutColumns(name, kNameColumns).c_str());
         const convert_pane::StateWords state = convert_pane::StateOf(*row);
@@ -252,4 +255,55 @@ std::string FooterLine() {
     return line;
 }
 
+// ---- [dev] the drill's ---------------------------------------------------------------------------------------------
+
+void* PartNow(dev::Part part) {
+    switch (part) {
+    case dev::Part::MineTab:    return tabs::Button(Tab::Mine);
+    case dev::Part::ConvertTab: return tabs::Button(Tab::Convert);
+    case dev::Part::Choose:     return g_choose;
+    case dev::Part::Convert:    return tabs::ConvertButton();
+    default:                    return convert_pane::PartNow(part);
+    }
+}
+
+void DevLoseRows() {
+    std::vector<uint32_t> ids;
+    for (const CL::Row& row : CL::Rows()) ids.push_back(row.id);
+    for (const uint32_t id : ids) CL::Remove(id);
+}
+
+namespace {
+
+int RankOf(uint32_t id) {
+    const std::vector<CL::Row>& rows = CL::Rows();
+    for (size_t i = 0; i < rows.size(); ++i)
+        if (rows[i].id == id) return static_cast<int>(i);
+    return -1;
+}
+
+}  // namespace
 }  // namespace ui::skins_screen::detail::convert_page
+
+namespace ui::skins_screen::dev {
+
+namespace page = ui::skins_screen::detail::convert_page;
+
+void* ModelRow(uint32_t id) {
+    const int rank = page::RankOf(id);
+    if (rank < 0 || !page::g_list.ScrollToRank(rank)) return nullptr;
+    return page::g_list.ButtonOfRank(rank);
+}
+
+std::wstring ModelRowState(uint32_t id) {
+    const int rank = page::RankOf(id);
+    for (const page::Entry& e : page::g_entries)
+        if (rank >= 0 && e.rank == rank) return detail::Said(e.state);
+    return {};
+}
+
+uint32_t ModelChosen() { return page::g_chosen; }
+
+void TypeModelName(const std::string& utf8) { detail::convert_pane::TypeName(utf8); }
+
+}  // namespace ui::skins_screen::dev

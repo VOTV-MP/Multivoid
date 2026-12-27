@@ -30,6 +30,7 @@
 #include "coop/dev/backup_skin_drill.h"
 #include "coop/dev/own_skin_drill.h"
 #include "coop/dev/skin_import_drill.h"
+#include "coop/dev/skins_convert_drill.h"
 #include "coop/dev/skins_screen_drill.h"
 #include "coop/dev/server_skin_drill.h"
 #include "coop/dev/wisp_drill.h"
@@ -440,6 +441,9 @@ void SpawnMenuDrills() {
                 coop::net::Role::Client);
     // The Skins screen's drill: its arms at the main menu.
     SpawnIfEnum(coop::config_registry::rows::skins_screen_drill, "skins screen drill", &coop::dev::skins_screen_drill::Thread,
+                coop::net::Role::Client);
+    // The drill of that screen's tab "Convert a model", and of the Settings row that opens it.
+    SpawnIfEnum(coop::config_registry::rows::skins_convert_drill, "skins convert drill", &coop::dev::skins_convert_drill::Thread,
                 coop::net::Role::Client);
 }
 

@@ -2,6 +2,7 @@
 
 #include "ui/skins_screen/convert_list.h"
 
+#include "coop/dev/skins_convert_red.h"
 #include "coop/skin_convert/skin_convert.h"
 #include "coop/skin_file/skin_library.h"
 #include "coop/skin_file/skin_worker.h"
@@ -28,6 +29,7 @@ namespace SI = coop::skin_import;
 namespace GT = ue_wrap::game_thread;
 namespace LB = coop::skin_file::library;
 namespace W  = coop::skin_file::worker;
+namespace RedC = coop::dev::skins_convert_red;
 
 constexpr int kMostLooked = 2000;   // entries of folders looked at by one Add
 
@@ -105,15 +107,15 @@ struct Sifted {
     bool full = false;
 };
 
-// Which of the models `found` get a row beside those `listed`.
-Sifted Sift(const std::vector<fs::path>& listed, const std::vector<fs::path>& found) {
+// Which of the models `found` get a row beside those `listed`; a model's own files get one only with `companions`.
+Sifted Sift(const std::vector<fs::path>& listed, const std::vector<fs::path>& found, bool companions = false) {
     std::unordered_set<std::wstring> models, taken;
     for (const fs::path& p : listed) taken.insert(Key(p));
     models = taken;
     for (const fs::path& p : found) models.insert(Key(p));
     Sifted out;
     for (const fs::path& p : found) {
-        if (taken.count(Key(p)) || IsCompanion(p, models)) continue;
+        if (taken.count(Key(p)) || (!companions && IsCompanion(p, models))) continue;
         if (listed.size() + out.add.size() >= static_cast<size_t>(kMostRows)) {
             out.full = true;
             break;
@@ -151,7 +153,7 @@ void Take(const std::vector<fs::path>& found, bool network) {
     std::vector<fs::path> listed;
     listed.reserve(g_rows.size());
     for (const Row& row : g_rows) listed.push_back(row.mdl);
-    const Sifted sifted = Sift(listed, found);
+    const Sifted sifted = Sift(listed, found, RedC::Is(RedC::Arm::TListed));   // [dev] drill
     for (const fs::path& p : sifted.add) g_rows.push_back(Row{++g_lastId, p, SI::TitleOfModel(p)});
     g_said = network          ? Said::Network
              : sifted.full    ? Said::Full

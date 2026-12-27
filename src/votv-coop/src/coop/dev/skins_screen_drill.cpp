@@ -15,18 +15,14 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster.h"
 #include "coop/player/skin_registry.h"
-#include "coop/skin_convert/formula_model.h"
 #include "coop/skin_file/skin_library.h"
 #include "coop/skin_import/skin_import.h"
 #include "l10n/l10n.h"
 #include "ui/join_cover.h"
-#include "ui/multiplayer_menu.h"
 #include "ui/native_dialog.h"
-#include "ui/native_surface.h"
 #include "ui/skin_thumbs.h"
 #include "ui/skins_screen/skins_screen.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/ui_menu.h"
@@ -65,49 +61,15 @@ namespace R   = ue_wrap::reflection;
 namespace V   = ui::skins_view;
 
 constexpr const char* kTag = "skins-screen";
-constexpr const char* kBackup = "kerfur_maid";   // a shipped skin that is not the pick the drill starts with
-constexpr const wchar_t* kPrefix = L"mvdrill_";  // the drill's file names in the skins folder
 constexpr DWORD kShotHoldMs = 2500;              // the rig's capture of a `rig: SHOT` line
-
-std::string g_pick, g_backup, g_language;   // the settings at the start, set back at the end
 
 std::string Arm() { return CF::ResolveEnum(CR::rows::skins_screen_drill); }
 
 // ---- files ----------------------------------------------------------------------------------------------------------
 
-fs::path SkinsDir() {
-    const std::wstring data = ue_wrap::paths::ModDataDir();
-    return data.empty() ? fs::path() : fs::path(data) / L"skins";
-}
-
 std::string Bytes(const fs::path& p) {
     std::ifstream in(p, std::ios::binary);
     return std::string(std::istreambuf_iterator<char>(in), std::istreambuf_iterator<char>());
-}
-
-bool Write(const fs::path& p, const void* data, size_t size) {
-    std::ofstream out(p, std::ios::binary | std::ios::trunc);
-    out.write(static_cast<const char*>(data), static_cast<std::streamsize>(size));
-    out.flush();
-    return out.good();
-}
-
-// Whether `name` is a skin of the drill's: a file of it lies in the folder under the drill's prefix. Game thread.
-bool DrillsOwn(const std::string& name) {
-    for (const fs::path& p : LIB::FilesOf(name))
-        if (p.filename().wstring().rfind(kPrefix, 0) == 0) return true;
-    return false;
-}
-
-void TakeOut() {
-    std::vector<fs::path> mine;
-    std::error_code ec;
-    const fs::path dir = SkinsDir();
-    if (dir.empty()) return;
-    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
-        if (it->path().filename().wstring().rfind(kPrefix, 0) == 0) mine.push_back(it->path());
-    for (const fs::path& p : mine) fs::remove(p, ec);
-    if (!mine.empty()) UE_LOGI("skins_screen_drill: %zu file(s) of the drill's taken out of the skins folder", mine.size());
 }
 
 // ---- the steps the arms share ---------------------------------------------------------------------------------------
@@ -197,8 +159,6 @@ void PostActivation(WPARAM state) {
 }
 
 // ---- the arm `on` ---------------------------------------------------------------------------------------------------
-
-void* MainMenu() { return ue_wrap::ui_menu::GamemodeMenu(); }
 
 bool OnSteps(const fs::path& model) {
     const std::string native = coop::skins::kNativeSkinName;
@@ -349,8 +309,8 @@ bool OnSteps(const fs::path& model) {
             for (const LIB::Entry& e : LIB::Entries())
                 if (e.name == renamed) ++files;
             if (files != 0 || Listed(renamed)) return std::string("the deleted skin is still there");
-            if (LB::LocalSkinName() != kBackup) return std::string("the worn skin was deleted and the backup is not picked");
-            if (!MarkedOnly(kBackup)) return std::string("the worn mark is not on the backup");
+            if (LB::LocalSkinName() != kBackupSkin) return std::string("the worn skin was deleted and the backup is not picked");
+            if (!MarkedOnly(kBackupSkin)) return std::string("the worn mark is not on the backup");
             return std::string();
         }))
         return false;
@@ -457,11 +417,6 @@ bool PauseSteps(const fs::path& model) {
 
 // ---- the arm `pictures` ---------------------------------------------------------------------------------------------
 
-void Shot(const std::string& name) {
-    UE_LOGI("rig: SHOT %hs", name.c_str());
-    ::Sleep(kShotHoldMs);  // the rig captures the window; nothing is judged on the wait
-}
-
 bool Baked() {
     Drain();
     return WaitFor("the pictures", 300, [] { return ui::skin_thumbs::Pending() == 0; });
@@ -485,20 +440,20 @@ bool PictureSteps(const fs::path& model) {
         if (!WaitFor("the language", 60, [&] { return std::strcmp(l10n::ActiveLocale(), english ? "" : lang) == 0; }) ||
             !MenuTicked())
             return false;
-        Shot(tag + "menu");
+        Shot(tag + "menu", kShotHoldMs);
         if (!Open(&MainMenu) || !Baked()) return false;
-        Shot(tag + "list");
+        Shot(tag + "list", kShotHoldMs);
         if (!PressTile(own.skin) || !Baked()) return false;
-        Shot(tag + "own");
-        if (!PressTile(kBackup) || !Baked()) return false;
-        Shot(tag + "game");
+        Shot(tag + "own", kShotHoldMs);
+        if (!PressTile(kBackupSkin) || !Baked()) return false;
+        Shot(tag + "game", kShotHoldMs);
         if (!PressTile(own.skin) || !Press(SD::Part::Rename, "Rename")) return false;
         if (!Check([] { return SD::RenameShown() ? std::string() : std::string("Rename did not show a field"); }))
             return false;
-        Shot(tag + "rename");
+        Shot(tag + "rename", kShotHoldMs);
         if (!Press(SD::Part::Cancel, "Cancel") || !Press(SD::Part::Delete, "Delete")) return false;
         if (!WaitFor("the delete window", 60, [] { return ND::IsShown() && ND::TakesClicks(); })) return false;
-        Shot(tag + "delete");
+        Shot(tag + "delete", kShotHoldMs);
         if (!Answer(ND::Role::Back, "Cancel in the window")) return false;
         OnGame([] { coop::dev::game_window::PostKeyPress(VK_ESCAPE); });
         if (!MenuTicked()) return false;
@@ -511,63 +466,12 @@ bool PictureSteps(const fs::path& model) {
 
 // ---- the run --------------------------------------------------------------------------------------------------------
 
-bool MainMenuUp() {
-    void* const menu = MainMenu();
-    return WI::CurrentWorldKind() == WI::WorldKind::Other && ui::native_surface::ViewportReady() && menu &&
-           !ue_wrap::ui_menu::IsPauseInstance(menu) && !ue_wrap::ui_menu::MainPageBlocker(menu) &&
-           coop::multiplayer_menu::IsInjectedInto(menu);
-}
-
 bool HostedWorldUp() {
     coop::roster::Refresh();
     coop::roster::Snapshot snap;
     coop::roster::GetSnapshot(snap);
     return snap.inSession && snap.localIsHost && WI::CurrentWorldKind() == WI::WorldKind::Gameplay &&
            !ui::join_cover::Up() && coop::players::Registry::Get().Local();
-}
-
-// The formula model in two files, as a model with its pictures beside it, in a folder of this run's own.
-bool WriteModel(fs::path& dir, fs::path& model) {
-    std::error_code ec;
-    dir = fs::temp_directory_path(ec) / (L"mv_skins_screen_drill_" + std::to_wstring(::GetCurrentProcessId()));
-    if (ec) return false;
-    fs::create_directories(dir, ec);
-    const coop::skin_convert::FormulaModel formula = coop::skin_convert::MakeFormulaModel(true);
-    model = dir / L"mvdrill.mdl";
-    return !ec && Write(model, formula.model.data(), formula.model.size()) &&
-           Write(dir / L"mvdrillT.mdl", formula.textures.data(), formula.textures.size());
-}
-
-// A shipped pick and backup for the run, the player's own kept, and the files a cut run left taken out. A saved pick
-// that is one of those is kept as the stock body. A backup is a shipped skin, never one of the drill's. False when the
-// settings could not be read, with nothing changed; true from there on, so that they are set back.
-bool Stage() {
-    if (!Walk()) return false;   // the library says which files hold the saved pick
-    if (!OnGame([] {
-            g_pick = LB::LocalSkinName();
-            if (DrillsOwn(g_pick)) g_pick = coop::skins::kNativeSkinName;
-            g_backup = LB::LocalBackupSkinCopy();
-            g_language = CF::ResolveString(CR::rows::ui_language);
-            LB::RequestSkin(coop::skins::kNativeSkinName);
-        }))
-        return false;
-    Drain();
-    OnGame([] { LB::RequestBackupSkin(kBackup); });
-    TakeOut();
-    return true;
-}
-
-void Restore(bool pictures) {
-    OnGame([] {
-        ND::Close();
-        LB::RequestSkin(g_pick);
-    });
-    Drain();
-    OnGame([&] {
-        if (!g_backup.empty()) LB::RequestBackupSkin(g_backup);
-        if (pictures) CF::SetValue(CR::rows::ui_language, g_language.c_str());
-    });
-    TakeOut();
 }
 
 }  // namespace
@@ -591,11 +495,7 @@ DWORD WINAPI Thread(LPVOID) {
         Restore(arm == "pictures");  // however the run ended
     }
     if (passed) TU::PassAll();
-    if (!dir.empty()) {
-        std::error_code ec;
-        for (const wchar_t* const name : {L"mvdrill.mdl", L"mvdrillT.mdl"}) fs::remove(dir / name, ec);
-        fs::remove(dir, ec);
-    }
+    RemoveModels(dir);
     return 0;
 }
 

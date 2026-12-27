@@ -7,6 +7,7 @@
 #include "ui/skins_screen/skins_screen.h"
 #include "ui/skins_screen/skins_parts.h"
 
+#include "coop/dev/skins_convert_red.h"
 #include "coop/dev/skins_screen_red.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/player/local_body.h"
@@ -50,6 +51,7 @@ namespace {
 
 namespace V    = ui::skins_view;
 namespace Red  = coop::dev::skins_screen_red;
+namespace RedC = coop::dev::skins_convert_red;
 namespace LB   = coop::skin_file::library;
 namespace SI   = coop::skin_import;
 namespace NS   = ui::native_screen;
@@ -75,10 +77,6 @@ ui::native_keys::EscapeEdge g_esc;
 bool g_built = false;
 bool g_displaced = false;   // a sibling screen stands over the page and may hand the switcher back to it
 uint32_t g_generation = 0;  // moves when a page is dropped: an answer asked for before that is not taken
-void* g_backBtn = nullptr;
-void* g_openBtn = nullptr;
-void* g_convertBtn = nullptr;
-void* g_status = nullptr;   // the footer's line
 void* g_frame = nullptr;
 Tab g_tab = Tab::Mine;
 
@@ -149,14 +147,10 @@ void Remake() {
 
 // The footer's line and its primary button, of the tab shown.
 void ShowFooter() {
-    const bool convert = g_tab == Tab::Convert;
-    detail::Say(g_status, convert ? convert_page::FooterLine().c_str()
-                                  : l10n::T("You can also pick a skin in Settings > Multiplayer: Profile."));
-    NS::SetFooterButtonShown(g_openBtn, !convert);
-    NS::SetFooterButtonShown(g_convertBtn, convert);
-    if (convert)
-        NS::SetFooterButtonEnabled(g_convertBtn,
-                                   ui::convert_list::CountsOf(ui::convert_list::Rows()).toConvert > 0);
+    tabs::ShowFooter(g_tab,
+                     g_tab == Tab::Convert ? convert_page::FooterLine().c_str()
+                                           : l10n::T("You can also pick a skin in Settings > Multiplayer: Profile."),
+                     ui::convert_list::CountsOf(ui::convert_list::Rows()).toConvert > 0);
 }
 
 void ShowTab(Tab tab) {
@@ -337,6 +331,7 @@ void CloseWork() {
     ui::skin_thumbs::Hidden();
     pane::EndRename();
     convert_page::Blur();
+    if (RedC::Is(RedC::Arm::LostRows)) convert_page::DevLoseRows();   // [dev] drill
     ui::native_dialog::Close(kDeleteTag);
 }
 
@@ -366,12 +361,12 @@ void Present(bool fresh) {
 
 void OnFooterClicked(void* button, void*) {
     if (!Shown()) return;
-    if (button == g_backBtn)
+    if (button == tabs::BackButton())
         Hide("back");
-    else if (button == g_openBtn)
-        OpenFolder();
-    else if (button == g_convertBtn)
+    else if (button == tabs::ConvertButton())
         ui::convert_list::Convert();
+    else
+        OpenFolder();
 }
 
 // ---- building and dropping -----------------------------------------------------------------------------------------
@@ -383,9 +378,7 @@ void DropPage() {
     pane::Forget();
     convert_page::Forget();
     tabs::Forget();
-    for (void* const button : {g_backBtn, g_openBtn, g_convertBtn})
-        if (button) WC::Unbind(button);
-    g_backBtn = g_openBtn = g_convertBtn = g_status = g_frame = nullptr;
+    g_frame = nullptr;
     g_root.Reset();
     g_switcher.Reset();
     g_built = g_displaced = g_busy = false;
@@ -412,20 +405,7 @@ bool BuildContent(void* column, void* barDonor, void* backDonor) {
     if (!pane::Build(side, backDonor, handlers)) return false;
     if (!convert_page::Build(tabs::Body(Tab::Convert), barDonor, backDonor, &WearSkin)) return false;
 
-    void* const footer = detail::BuildBand(column, NS::kFooterBandH, nullptr);
-    if (!footer) return false;
-    g_backBtn = NS::BuildFooterBack(footer, backDonor, detail::Wide(l10n::T("Back")).c_str());
-    void* const status = g_backBtn ? NS::BuildFooterStatus(footer) : nullptr;
-    g_status = status ? NS::AddText(status, L"", 12, NS::Dim(), NS::kJustCenter, 0.f) : nullptr;
-    if (!g_status) return false;
-    U::SetAutoWrapText(g_status, true);
-    g_openBtn = NS::BuildFooterPrimary(footer, backDonor, detail::Wide(l10n::T("Open the folder")).c_str());
-    g_convertBtn = g_openBtn ? NS::BuildFooterPrimary(footer, backDonor,
-                                                      detail::Wide(l10n::Tc("button", "Convert")).c_str())
-                             : nullptr;
-    for (void* const button : {g_backBtn, g_openBtn, g_convertBtn})
-        if (!button || !WC::BindClicked(button, &OnFooterClicked)) return false;
-    return true;
+    return tabs::BuildFooter(column, backDonor, &OnFooterClicked);
 }
 
 bool Build(void* menu) {
@@ -513,7 +493,7 @@ void Frame() {
         pane::TakePicture();
         detail::convert_pane::TakePicture();
     }
-    g_fit.Tick(g_frame, g_backBtn, "list, pane, footer");
+    g_fit.Tick(g_frame, tabs::BackButton(), "list, pane, footer");
 }
 
 // One menu tick of a built page: nothing, not even a read of the switcher, while it is down by its own hide.
@@ -617,12 +597,17 @@ bool IsOpen() { return Shown(); }
 namespace dev {
 
 void* PartNow(Part part) {
-    if (part == Part::Back) return g_backBtn;
+    if (part == Part::Back) return tabs::BackButton();
     if (part == Part::Entry) return detail::EntryButton();
-    return pane::PartNow(part);
+    void* const own = pane::PartNow(part);
+    return own ? own : convert_page::PartNow(part);
 }
 
-std::wstring LineNow(Line line) { return pane::LineNow(line); }
+std::wstring LineNow(Line line) {
+    if (line == Line::Footer) return tabs::FooterText();
+    return line == Line::ModelState ? detail::convert_pane::StateNow() : pane::LineNow(line);
+}
+bool ConvertShown() { return Shown() && g_tab == Tab::Convert; }
 bool RenameShown() { return pane::Renaming(); }
 std::string RenameTyped() { return pane::RenameText(); }
 void TypeRename(const std::string& utf8) { pane::TypeRename(utf8); }

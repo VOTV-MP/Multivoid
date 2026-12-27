@@ -5,6 +5,7 @@
 
 #include "ui/skins_screen/skins_parts.h"
 
+#include "coop/dev/skins_convert_red.h"
 #include "coop/player/local_body.h"
 #include "coop/skin_convert/skin_convert.h"
 #include "coop/skin_file/skin_library.h"
@@ -27,6 +28,7 @@ namespace {
 namespace CL  = ui::convert_list;
 namespace CW  = ui::convert_words;
 namespace CV  = coop::skin_convert;
+namespace RedC = coop::dev::skins_convert_red;
 namespace LB  = coop::skin_file::library;
 namespace NS  = ui::native_screen;
 namespace NSR = ui::native_screen_rows;
@@ -175,6 +177,7 @@ StateWords StateOf(const CL::Row& row) {
     if (row.state == CL::State::Converting) return {l10n::T("converting..."), NS::Dim()};
     if (!CV::HasTitle(row.title)) return {CW::NoName(), NS::Bad()};
     if (row.state != CL::State::Answered) return {{}, NS::Dim()};
+    if (RedC::Is(RedC::Arm::SilentRefusal)) return {{}, NS::Bad()};   // [dev] drill
     return {CW::Refused(row.outcome, coop::text::ToUtf8(row.mdl.stem().wstring())), NS::Bad()};
 }
 
@@ -231,6 +234,25 @@ void TakePicture() {
     g_pictured = true;
     U::SetImageTexture(g_w.picture, texture);
     E::SetWidgetVisibility(g_w.picture, 3);
+}
+
+// ---- [dev] the drill's ---------------------------------------------------------------------------------------------
+
+void* PartNow(dev::Part part) {
+    switch (part) {
+    case dev::Part::Mark:         return g_w.tick;
+    case dev::Part::Remove:       return g_w.remove;
+    case dev::Part::ModelWear:    return g_w.wear;
+    case dev::Part::ModelWearRow: return g_w.wearRow;
+    case dev::Part::ModelWorn:    return g_w.wornBox;
+    default:                      return nullptr;
+    }
+}
+
+std::wstring StateNow() { return Said(g_w.state); }
+
+void TypeName(const std::string& utf8) {
+    if (g_id) NTF::SetText(g_field, utf8);
 }
 
 }  // namespace ui::skins_screen::detail::convert_pane

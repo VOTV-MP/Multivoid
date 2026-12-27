@@ -5,9 +5,13 @@
 #include "ui/skins_screen/skins_parts.h"
 
 #include "l10n/l10n.h"
+#include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
+#include "ue_wrap/engine/widget_state.h"
+
+#include <optional>
 
 namespace ui::skins_screen::detail {
 namespace {
@@ -56,6 +60,13 @@ void Say(void* line, const char* utf8) {
     const bool any = utf8 && *utf8;
     if (any) E::SetWidgetText(line, Wide(utf8).c_str());
     E::SetWidgetVisibility(line, any ? 3 : 1);
+}
+
+std::wstring Said(void* line) {
+    std::wstring out;
+    if (line && ue_wrap::umg::WidgetVisibility(line) != std::optional<uint8_t>(1))
+        ui::mod_settings::calls::GetText(line, L"TextBlock", L"GetText", out);
+    return out;
 }
 
 void* BuildFigure(void* column, void** picture) {

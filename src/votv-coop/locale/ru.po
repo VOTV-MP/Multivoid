@@ -31,7 +31,7 @@ msgstr[2] "%1$d файлов, %2$s. Когда сервер покажет эт�
 msgid "%1$d of %2$d"
 msgstr "%1$d из %2$d"
 
-#: src/ui/skins_screen/convert_page.cpp
+#: src/coop/dev/skins_convert_drill.cpp src/ui/skins_screen/convert_page.cpp
 #, c-format
 msgid "%1$d ready, %2$d not made"
 msgstr "Готово: %1$d, не сделано: %2$d"
@@ -1052,7 +1052,7 @@ msgstr "Автоматически"
 msgid "Away mark"
 msgstr "Значок «отвлёкся»"
 
-#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/skins_screen/skins_screen.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/chat/chat_editor.cpp src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/host_session_settings_build.cpp src/ui/host_tools/host_tools_event_pane.cpp src/ui/moderation_window.cpp src/ui/pause_players/pause_players_page.cpp src/ui/settings_check_dialog.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/world_rules_window.cpp
 msgid "Back"
 msgstr "Назад"
 
@@ -2782,7 +2782,7 @@ msgstr "Открыть папку"
 msgid "Open mic"
 msgstr "Открытый микрофон"
 
-#: src/ui/skins_screen/skins_screen.cpp
+#: src/ui/skins_screen/skins_tabs.cpp
 msgid "Open the folder"
 msgstr "Открыть папку"
 
@@ -3027,7 +3027,7 @@ msgstr "Рация (нажми и говори)"
 msgid "Radio reaches everyone"
 msgstr "Рация слышна всем"
 
-#: src/ui/skins_screen/convert_pane.cpp
+#: src/coop/dev/skins_convert_drill.cpp src/ui/skins_screen/convert_pane.cpp
 msgid "Ready"
 msgstr "Готово"
 
@@ -5989,7 +5989,7 @@ msgctxt "button"
 msgid "Cancel"
 msgstr "Отмена"
 
-#: src/ui/skins_screen/skins_screen.cpp
+#: src/ui/skins_screen/skins_tabs.cpp
 msgctxt "button"
 msgid "Convert"
 msgstr "Конвертировать"
