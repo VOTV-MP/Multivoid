@@ -2,6 +2,7 @@
 # sources_dev.cmake, whose VOTVCOOP_DEV_SOURCES they join.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
+    src/coop/dev/break_blast_drill.cpp
     src/coop/dev/charger_drill.cpp
     src/coop/dev/charger_drill_guest.cpp
     src/coop/dev/charger_drill_host.cpp
