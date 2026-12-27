@@ -1,5 +1,6 @@
 // ui/mod_settings/mod_settings_watch.cpp -- the process-event observers that follow the game's Settings button, the mod's rows and
-// the game's Apply, Back and Reset buttons, and the frame-tail hook that registers them and reads the meter rows. See
+// the game's Apply, Back and Reset buttons, the skin worn by another surface, and the frame-tail hook that registers the
+// observers and reads the meter rows. See
 // ui/mod_settings/mod_settings.h.
 //
 // Every handler below is the target of a widget delegate, which the engine dispatches through ProcessEvent: the always-on detour
@@ -15,6 +16,7 @@
 #include "mod_settings_profile.h"
 #include "mod_settings_row_rules.h"
 
+#include "coop/player/local_body.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/field_io.h"
@@ -159,6 +161,16 @@ void OnSearchPost(void* self, void* /*function*/, void* /*params*/) {
 }
 void OnHideAllPost(void* self, void* /*function*/, void* /*params*/) {
     if (Sec().settings.Is(self)) OnHideAll();
+}
+
+// The body holds another skin, by whatever surface: the Skin row shows it, and a pick staged over an older one is dropped.
+void OnSkinMoved() {
+    const size_t row = profile::TakeSkinMoved();
+    if (row == SIZE_MAX || !Sec().built || !Sec().settings.Get()) return;
+    if (HasStaged(row) && profile::StagedPickIsStale(StagedOver(row), profile::SkinRead()))
+        DropStaged(row);
+    if (!HasStaged(row)) FillShown(row);
+    ApplyStates();
 }
 
 // One observer: Pending until its class is loaded and the registration is made, then Live, or Dead for good.
@@ -335,6 +347,11 @@ bool DevPressLucky() {
     const ue_wrap::engine::BoundEventStub stub =
         ue_wrap::engine::FindBoundEventStub(screen, L"BndEvt__ui_settings_button_lucky", L"OnButtonClickedEvent");
     return stub.matches == 1 && ue_wrap::engine::CallBoundEvent(screen, stub.name.c_str());
+}
+
+void InstallProfile() {
+    detail::profile::SubscribeSkins();
+    coop::local_body::skinMoved.Add(&detail::OnSkinMoved);
 }
 
 bool DevPressApply() {

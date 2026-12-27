@@ -18,6 +18,7 @@
 #include "coop/skin_file/skin_library.h"
 #include "coop/skin_import/skin_import.h"
 #include "l10n/l10n.h"
+#include "ui/mod_settings/mod_settings.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/native_dialog.h"
 #include "ui/native_keys.h"
@@ -149,10 +150,8 @@ void Remake() {
 // The footer's line and its primary button, of the tab shown.
 void ShowFooter() {
     const bool convert = g_tab == Tab::Convert;
-    const std::string line =
-        convert ? convert_page::FooterLine()
-                : std::string(l10n::T("You can also pick a skin in Settings > Multiplayer: Profile."));
-    detail::Say(g_status, line.c_str());
+    detail::Say(g_status, convert ? convert_page::FooterLine().c_str()
+                                  : l10n::T("You can also pick a skin in Settings > Multiplayer: Profile."));
     NS::SetFooterButtonShown(g_openBtn, !convert);
     NS::SetFooterButtonShown(g_convertBtn, convert);
     if (convert)
@@ -161,6 +160,7 @@ void ShowFooter() {
 }
 
 void ShowTab(Tab tab) {
+    if (!Shown()) return;
     if (pane::Renaming()) {
         pane::EndRename();
         ShowPane();
@@ -174,10 +174,6 @@ void ShowTab(Tab tab) {
     }
     ShowFooter();
     g_fit.MarkDirty();
-}
-
-void OnTabPicked(Tab tab) {
-    if (Shown()) ShowTab(tab);
 }
 
 // The rows of models, the chosen one and the worn mark are written anew.
@@ -348,12 +344,13 @@ void Hide(const char* why) {
     if (!Shown()) return;
     CloseWork();
     g_displaced = false;
-    g_owner.Hide(g_switcher.Get(), why);
+    if (g_owner.Hide(g_switcher.Get(), why) == NS::PageOwner::HideResult::Closed) ui::mod_settings::SetCovered(false);
 }
 
 // The page came up, at a press or because the switcher came back to it: the folder is walked and the view made anew.
 void Present(bool fresh) {
     g_displaced = false;
+    ui::mod_settings::SetCovered(true);   // the page under this one may be Settings
     g_esc.Reset();   // an Escape held across the show closes nothing
     if (fresh) {
         g_want = coop::local_body::LocalSkinName();
@@ -397,10 +394,11 @@ void DropPage() {
     g_wantFile.clear();
     g_chosen.clear();
     g_owner.ForgetMenu();
+    ui::mod_settings::SetCovered(false);
 }
 
 bool BuildContent(void* column, void* barDonor, void* backDonor) {
-    if (!tabs::Build(column, backDonor, &OnTabPicked)) return false;
+    if (!tabs::Build(column, backDonor, &ShowTab)) return false;
     void* const body = tabs::Body(Tab::Mine);
     void* const list = body ? NS::Spawn(L"VerticalBox", body) : nullptr;
     void* const side = list ? NS::Spawn(L"SizeBox", body) : nullptr;
@@ -477,6 +475,7 @@ void Frame() {
     switch (g_owner.Tick(g_switcher.Get(), true)) {
     case NS::PageOwner::Step::Closed:
         CloseWork();
+        ui::mod_settings::SetCovered(false);
         g_displaced = !held;   // moved off by another screen, not by our own hide
         return;
     case NS::PageOwner::Step::Idle:
@@ -534,6 +533,12 @@ void OpenFrom(void* menu) {
     if (g_owner.Show(g_switcher.Get(), true) != NS::PageOwner::ShowResult::Shown) return;
     g_tab = Tab::Mine;
     Present(true);
+}
+
+// Settings' "Add a skin": the page opens over that menu's Settings on the converter's tab, and Back returns there.
+void OnAddSkin(void* menu) {
+    OpenFrom(menu);
+    ShowTab(Tab::Convert);
 }
 
 // The main menu's tick: its line is put in, tried once a second until it stands, and a built page takes its step.
@@ -598,6 +603,7 @@ void Install() {
     LB::Subscribe(&OnNews);
     ui::convert_list::Install();
     ui::convert_list::Subscribe(&OnConvertNews);
+    ui::mod_settings::addSkinPressed.Add(&OnAddSkin);
     coop::local_body::skinMoved.Add(&OnSkinMoved);
     ui::window_filter::cameToFront.Add(&OnFront);
     coop::multiplayer_menu::mainFrame.Add(&OnMainFrame);

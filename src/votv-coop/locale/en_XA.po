@@ -710,6 +710,9 @@ msgstr "[[Add]]"
 msgid "Add a channel"
 msgstr "[[Add a channel]]"
 
+msgid "Add a skin"
+msgstr "[[Add a skin]]"
+
 msgid "Add or remove"
 msgstr "[[Add or remove]]"
 
@@ -2130,6 +2133,9 @@ msgstr "[[Open mic]]"
 
 msgid "Open the folder"
 msgstr "[[Open the folder]]"
+
+msgid "Opens the Skins screen: a Half-Life model (.mdl) becomes a skin."
+msgstr "[[Opens the Skins screen: a Half-Life model (.mdl) becomes a skin.]]"
 
 msgid "Opens the list of what this game offers, so you can choose again."
 msgstr "[[Opens the list of what this game offers, so you can choose again.]]"

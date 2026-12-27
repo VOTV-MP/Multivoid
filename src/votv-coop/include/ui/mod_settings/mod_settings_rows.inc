@@ -21,6 +21,9 @@ MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
 MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
         L10N_MARK("How you look. Players who don't have a skin mod see your backup skin."),
         profile::SkinRead, profile::SkinWrite, profile::OptionsSkin)
+MS_ACTION(profile_add_skin, kProfile, L10N_MARK("Add a skin"),
+          L10N_MARK("Opens the Skins screen: a Half-Life model (.mdl) becomes a skin."), L10N_MARK("Convert a model"),
+          profile::AddSkin)
 // Stands only while others may lack the skin picked above (profile::Shows).
 MS_SKIN(player_backup_skin, kProfile, L10N_MARK("Backup skin"),
         L10N_MARK("Players who don't have your skin see this one."),

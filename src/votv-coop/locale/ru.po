@@ -908,6 +908,10 @@ msgstr "Добавить"
 msgid "Add a channel"
 msgstr "Добавить канал"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Add a skin"
+msgstr "Добавить скин"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add or remove"
 msgstr "Добавить или удалить"
@@ -1412,7 +1416,7 @@ msgstr "Кэш контента"
 msgid "Continue anyway"
 msgstr "Всё равно продолжить"
 
-#: src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Convert a model"
 msgstr "Конвертировать модель"
 
@@ -2781,6 +2785,10 @@ msgstr "Открытый микрофон"
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "Open the folder"
 msgstr "Открыть папку"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Opens the Skins screen: a Half-Life model (.mdl) becomes a skin."
+msgstr "Открывает экран «Скины»: модель Half-Life (.mdl) становится скином."
 
 #: src/ui/pause_players/pause_players_page.cpp
 msgid "Opens the list of what this game offers, so you can choose again."

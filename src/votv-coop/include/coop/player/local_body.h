@@ -69,7 +69,7 @@ const coop::net::SkinRecord& LocalSkinRecord();
 
 // The player's pick moved (a pick of the Settings page or of the skins screen, a worn file renamed or removed), or this
 // body fell back to a stand-in for the pick or came back to it: LocalSkinName and BodySkin are to be read again. Called
-// on the game thread. Add site: ui::skins_screen::Install (harness boot).
+// on the game thread. Add sites (harness boot): ui::mod_settings::InstallProfile, ui::skins_screen::Install.
 extern coop::subscription::SubscriberList<> skinMoved;
 
 // The pristine kel USkeletalMesh of the CURRENT pawn generation (captured

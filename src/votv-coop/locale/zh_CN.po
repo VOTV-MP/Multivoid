@@ -886,6 +886,10 @@ msgstr "添加"
 msgid "Add a channel"
 msgstr "添加频道"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Add a skin"
+msgstr "添加皮肤"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add or remove"
 msgstr "增加或扣除"
@@ -1390,7 +1394,7 @@ msgstr "内容缓存"
 msgid "Continue anyway"
 msgstr "仍然继续"
 
-#: src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Convert a model"
 msgstr "转换模型"
 
@@ -2757,6 +2761,10 @@ msgstr "开放麦克风"
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "Open the folder"
 msgstr "打开文件夹"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Opens the Skins screen: a Half-Life model (.mdl) becomes a skin."
+msgstr "打开“皮肤”界面：把 Half-Life 模型（.mdl）转换为皮肤。"
 
 #: src/ui/pause_players/pause_players_page.cpp
 msgid "Opens the list of what this game offers, so you can choose again."

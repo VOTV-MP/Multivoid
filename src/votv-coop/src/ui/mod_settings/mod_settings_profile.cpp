@@ -40,6 +40,9 @@
 #include <vector>
 
 namespace ui::mod_settings {
+
+coop::subscription::SubscriberList<void*> addSkinPressed{"mod_settings::addSkinPressed"};
+
 namespace detail::profile {
 namespace {
 
@@ -287,6 +290,8 @@ bool g_screenUp = false;                  // the settings screen is the page of 
 bool g_pauseScreen = false;               // ... and that menu is the pause menu
 bool g_expanded = false;                  // the Profile area is open
 bool g_expansionBound = false;            // the area's OnExpansionChanged is bound for this screen (the drill reads it)
+bool g_covered = false;                   // another page stands over the screen and hands it back (SetCovered)
+ue_wrap::CachedObjRef g_menu;             // the menu whose Settings holds the screen
 
 // Where OnExpansionChanged carries the area's new state (the area is at +0): the layout widget_click checks before it binds.
 constexpr size_t kExpansionStateAt = 8;
@@ -296,7 +301,7 @@ void OnExpansion(void* area, void* params) {
 }
 
 // The surface that shows the pictures is on screen: the settings screen is up on our page and the Profile area is open.
-bool EvaluateShown() { return ScreenUp() && PageShown() == Page::Ours && g_expanded; }
+bool EvaluateShown() { return !g_covered && ScreenUp() && PageShown() == Page::Ours && g_expanded; }
 
 // The baker is asked for the pictures of the catalog's skins and of the skin files; it knows which it has.
 void AskPictures() {
@@ -530,6 +535,8 @@ void OnOpened() { g_wrote.clear(); }
 
 void OnScreenUp(void* menu) {
     g_screenUp = true;
+    g_covered = false;
+    g_menu.Set(menu);
     g_pauseScreen = ue_wrap::ui_menu::IsPauseInstance(menu);
     void* const area = Sec().area[kProfile].Get();
     // The expansion arrives as the area's own event from here on; what it was built as is read once.
@@ -546,7 +553,7 @@ void OnScreenGone(void* screen) {
 }
 
 void OnMenuKey(void* menu) {
-    if (!g_screenUp) return;
+    if (!g_screenUp || g_covered) return;
     void* const settings = Sec().settings.Get();
     if (!settings || NS::DonorField(menu, L"umg_settings") != settings) return;
     void* const switcher = NS::DonorField(menu, kMenuSwitcher);
@@ -556,6 +563,16 @@ void OnMenuKey(void* menu) {
     if (*page == U::IndexOfChild(switcher, settings) || *page == U::IndexOfChild(switcher, NS::DonorField(menu, L"umg_keybinds")))
         return;
     OnScreenGone(settings);
+}
+
+void AddSkin() {
+    if (void* const menu = g_menu.Get(); menu && ScreenUp()) addSkinPressed.Call(menu);
+}
+
+// Uncovered, the switcher is read once as for a key: a page that did not hand the screen back left it.
+void SetCovered(bool covered) {
+    g_covered = covered;
+    if (void* const menu = covered ? nullptr : g_menu.Get()) OnMenuKey(menu);
 }
 
 void OnUnmade() {
@@ -599,6 +616,11 @@ void Tick() {
     }
 }
 
+size_t TakeSkinMoved() {
+    g_wrote.clear();
+    return g_skinPicker.row;
+}
+
 void SubscribeSkins() { LB::Subscribe(&OnSkinNews); }
 
 }  // namespace detail::profile
@@ -623,7 +645,7 @@ size_t SkinRow(const detail::profile::Picker& p, size_t i) {
 
 void TickProfile() { detail::profile::Tick(); }
 
-void InstallProfile() { detail::profile::SubscribeSkins(); }
+void SetCovered(bool covered) { detail::profile::SetCovered(covered); }
 
 void DevSkipSkinWrite(bool on) { detail::profile::g_skipSkinWrite = on; }
 

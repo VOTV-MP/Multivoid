@@ -892,6 +892,10 @@ msgstr ""
 msgid "Add a channel"
 msgstr ""
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Add a skin"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Add or remove"
 msgstr ""
@@ -1393,7 +1397,7 @@ msgstr ""
 msgid "Continue anyway"
 msgstr ""
 
-#: src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Convert a model"
 msgstr ""
 
@@ -2744,6 +2748,10 @@ msgstr ""
 
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "Open the folder"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Opens the Skins screen: a Half-Life model (.mdl) becomes a skin."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_page.cpp

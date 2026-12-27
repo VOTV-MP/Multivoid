@@ -10,9 +10,21 @@
 #include <cstddef>
 #include <cstdint>
 #include <string>
+#include <string_view>
 #include <vector>
 
 namespace ui::mod_settings::detail::profile {
+
+// Whether a pick staged over `was` is older than the move that left the body holding `held`: the later deed wins, so it
+// is dropped and Apply writes nothing of it. A move that leaves the pick as it was (the body's stand-in) keeps it.
+constexpr bool StagedPickIsStale(std::string_view was, std::string_view held) { return was != held; }
+static_assert(StagedPickIsStale("kerfur_maid", "my_own_skin"), "a pick staged over the older skin is dropped");
+static_assert(!StagedPickIsStale("kerfur_maid", "kerfur_maid"), "a staged pick stands while the skin does");
+
+// The "Add a skin" row's act.
+void AddSkin();
+// See ui::mod_settings::SetCovered.
+void SetCovered(bool covered);
 
 // The skin row's value: the skin the local player wears, or the one just written until the local body has taken it.
 std::string SkinRead();
@@ -72,6 +84,9 @@ bool ScreenUp();
 
 // Once per frame tail (ui::mod_settings::TickProfile): see its comment in mod_settings.h.
 void Tick();
+// The pick was moved by another surface, or taken as Apply asked: the body's own word outranks what the writer remembered,
+// which is let go. The skin row's table index, SIZE_MAX while it is not built.
+size_t TakeSkinMoved();
 // Subscribes the skin rows to the skin library's news (ui::mod_settings::InstallProfile).
 void SubscribeSkins();
 
