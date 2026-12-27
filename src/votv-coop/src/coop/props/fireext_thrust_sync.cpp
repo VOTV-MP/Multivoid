@@ -45,7 +45,7 @@ uint64_t g_overflow = 0;   // the runaways past kMaxHeld this session: left unst
 
 struct Held {
     void*    actor;
-    int32_t  idx;
+    R::SlotId  idx;
     uint32_t eid;       // kept, so the end of a thrust is said for an actor that is gone
     uint64_t saidMs;
 };
@@ -136,7 +136,7 @@ bool Hold(void* actor) {
                     actor, static_cast<unsigned long long>(n));
         return false;
     }
-    g_held.push_back({actor, R::InternalIndexOf(actor), EidOf(actor), coop::net::NowMs()});
+    g_held.push_back({actor, R::SlotOf(actor), EidOf(actor), coop::net::NowMs()});
     return true;
 }
 
@@ -175,7 +175,7 @@ void Tick(coop::net::Session* s) {
         Held& h = g_held[i];
         bool thrusting = false;
         float charge = 0.f;
-        const bool live = R::IsLiveByIndex(h.actor, h.idx);
+        const bool live = R::IsLiveAt(h.actor, h.idx);
         if (live && !h.eid) h.eid = EidOf(h.actor);
         if (live && FX::ReadThrusting(h.actor, thrusting) && thrusting && FX::ReadCharge(h.actor, charge) && charge > 0.f) {
             // A hand that took it owns it (the held-prop lane streams it); the claim is asked again when it is let go.

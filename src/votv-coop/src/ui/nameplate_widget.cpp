@@ -60,7 +60,7 @@ constexpr float kSideSparePx = 8.f;
 struct Plate {
     ue_wrap::GcPin pin;                     // roots the widget while it is alive; dropped with it
     void* root = nullptr;
-    int32_t idx = -1;                       // the root's slot in the object array, for the liveness read
+    R::SlotId idx;                       // the root's slot in the object array, for the liveness read
     bool inViewport = false;
     uint8_t vis = 0xFF;                     // the visibility last written; 0xFF = none yet
     float scale = -1.f, opacity = -1.f;     // the render scale and opacity last written
@@ -128,7 +128,7 @@ void ForgetAll() {
     for (int& n : g_buildFails) n = 0;
 }
 
-bool Alive(const Plate& p) { return p.root && R::IsLiveByIndex(p.root, p.idx); }
+bool Alive(const Plate& p) { return p.root && R::IsLiveAt(p.root, p.idx); }
 
 // The scale a plate is drawn at: `want` snapped to a step, and `held` (the scale on the plate, below 0 for none) kept while
 // `want` is near it.
@@ -197,7 +197,7 @@ bool Build(Plate& p, bool say) {
         return false;
     }
     p.root = root;
-    p.idx = R::InternalIndexOf(root);
+    p.idx = R::SlotOf(root);
     p.inViewport = true;
     p.vis = kCollapsed;
     return true;

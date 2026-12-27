@@ -5,6 +5,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -62,7 +64,7 @@ bool ArrayElementType(void* owningStruct, const wchar_t* propName, std::wstring&
 
 // A property's offset on the class of the instance it is asked with, for a wrapper that holds an
 // instance rather than a class by name: the instance's class is loaded by construction, so nothing
-// waits on a class to load. Kept per class object, held by its slot and serial as a weak pointer
+// waits on a class to load. Kept per class object, held by its SlotId as a weak pointer
 // is, and asked again when an instance of another class object comes (a subclass, a class a new
 // world reloaded, or a new class at a dead one's address). -1 when that class does not declare it,
 // said once per class object. Game thread.
@@ -74,8 +76,7 @@ public:
 private:
     const wchar_t* prop_;
     void* cls_ = nullptr;
-    int32_t clsIdx_ = -1;
-    int32_t clsSerial_ = 0;
+    ue_wrap::reflection::SlotId clsSlot_;
     int32_t off_ = -1;
 };
 
@@ -90,14 +91,13 @@ public:
 private:
     const wchar_t* prop_;
     void* cls_ = nullptr;
-    int32_t clsIdx_ = -1;
-    int32_t clsSerial_ = 0;
+    ue_wrap::reflection::SlotId clsSlot_;
     int32_t off_ = -1;
     uint8_t mask_ = 0;
 };
 
 // A parameter's offset in the frame of the function it is asked with (FindParamOffset), for a watch handed its
-// UFunction with each call: kept per function object, held by its slot and serial as InstanceOffset holds a class,
+// UFunction with each call: kept per function object, held by its SlotId as InstanceOffset holds a class,
 // and asked again when another function comes. -1 when that function has no such parameter. Game thread.
 class ParamOffset {
 public:
@@ -107,8 +107,7 @@ public:
 private:
     const wchar_t* param_;
     void* fn_ = nullptr;
-    int32_t fnIdx_ = -1;
-    int32_t fnSerial_ = 0;
+    ue_wrap::reflection::SlotId fnSlot_;
     int32_t off_ = -1;
 };
 
@@ -124,8 +123,7 @@ public:
 private:
     const wchar_t* name_;
     void* fn_ = nullptr;
-    int32_t fnIdx_ = -1;
-    int32_t fnSerial_ = 0;
+    ue_wrap::reflection::SlotId fnSlot_;
     int32_t off_ = -1;
 };
 

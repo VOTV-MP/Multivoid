@@ -270,7 +270,7 @@ void OnPaint(void* piece, bool front) {
         Release(piece);
         return;
     }
-    Observe(piece, R::InternalIndexOf(piece), list, name, fname, front);
+    Observe(piece, R::SlotIndexOf(piece), list, name, fname, front);
 }
 
 // The host's paint of a piece: its picture is queued, and its name is told to every client (the picture name family's state, kind 18).

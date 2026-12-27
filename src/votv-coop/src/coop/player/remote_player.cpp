@@ -75,10 +75,10 @@ float Dist3(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 
 void RemotePlayer::OnBeforeFinish(void* ctx, void* actor) {
     auto* const self = static_cast<RemotePlayer*>(ctx);
-    // The slot is captured while the puppet is known live; valid() uses IsLiveByIndex, plain IsLive is
+    // The slot is captured while the puppet is known live; valid() uses IsLiveAt, plain IsLive is
     // defeated by a recycled address.
     self->actor_ = actor;
-    self->internalIdx_ = R::InternalIndexOf(actor);
+    self->internalIdx_ = R::SlotOf(actor);
     if (self->pendingSlot_ != players::kPeerIdUnknown)
         players::Registry::Get().RegisterPuppet(self->pendingSlot_, self);
 }
@@ -97,7 +97,7 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
     }
     // A pointer left by an earlier world never reads as this call's.
     actor_ = nullptr;
-    internalIdx_ = -1;
+    internalIdx_ = {};
     ResetBurning();   // a new body owes no flame state to the one before it
     ForgetBase();     // nor a base: a world change leaves the old body invalid with no Destroy
     // Nor a fall: the display's latches reset, so a peer whose bit is still set is a rising edge at its next pose and rises
@@ -179,7 +179,7 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
         if (actor_ && pendingSlot_ != players::kPeerIdUnknown)
             players::Registry::Get().ClearPuppet(pendingSlot_);
         actor_ = nullptr;
-        internalIdx_ = -1;
+        internalIdx_ = {};
         pendingSlot_ = players::kPeerIdUnknown;
         UE_LOGE("RemotePlayer::Spawn: SpawnPuppet failed");
         return false;
@@ -248,10 +248,10 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
 }
 
 bool RemotePlayer::valid() const {
-    // IsLiveByIndex, not IsLive: the slot captured at Spawn rejects a GC-freed and recycled address
+    // IsLiveAt, not IsLive: the slot captured at Spawn rejects a GC-freed and recycled address
     // that IsLive's self-read would pass (a per-tick access violation and an RSS balloon once). The
     // null check short-circuits, so a stale index after Destroy is harmless.
-    return actor_ != nullptr && R::IsLiveByIndex(actor_, internalIdx_);
+    return actor_ != nullptr && R::IsLiveAt(actor_, internalIdx_);
 }
 
 void RemotePlayer::SetVitals(float health01, float food01, float sleep01) {
@@ -463,7 +463,7 @@ void RemotePlayer::ShowBurning(bool burning) {
     if (!change && !(burning && now >= burningNextTry_)) return;
     if (change && burningTried_ && now < burningNextTry_) return;
     burningNextTry_ = now + std::chrono::seconds(1);
-    if (!actor_ || !R::IsLiveByIndex(actor_, internalIdx_)) return;
+    if (!actor_ || !R::IsLiveAt(actor_, internalIdx_)) return;
     if (!ue_wrap::puppet::SetBurningFlame(actor_, burning)) {
         burningTried_ = true;
         if (!burningFailSaid_) {
@@ -496,11 +496,11 @@ void RemotePlayer::Destroy() {
     // The AnimInstance dies with the actor, so no field cleanup.
     // The skin effect rig's face actor is a separate world actor too.
     coop::skin_effects::OnBodyDestroyed(actor_);
-    // IsLiveByIndex: if the puppet was GC-freed and its address recycled, plain IsLive would pass
+    // IsLiveAt: if the puppet was GC-freed and its address recycled, plain IsLive would pass
     // and DestroyActor would destroy the foreign object at that address.
-    if (R::IsLiveByIndex(actor_, internalIdx_)) E::DestroyActor(actor_);
+    if (R::IsLiveAt(actor_, internalIdx_)) E::DestroyActor(actor_);
     actor_ = nullptr;
-    internalIdx_ = -1;
+    internalIdx_ = {};
     hasPose_ = false;
     ForgetBase();
     window_.Close();

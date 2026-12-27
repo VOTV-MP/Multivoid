@@ -33,7 +33,7 @@ const char* TypeName(ElementType t) {
 // the purge, so the class is read only while the slot holds it.
 void OnDeath(const DS::Death& d) {
     const std::wstring cls =
-        R::ObjectAt(d.actorIndex) == d.actor ? R::ClassNameOf(d.actor) : std::wstring(L"(purged)");
+        R::ObjectAt(d.slot.index) == d.actor ? R::ClassNameOf(d.actor) : std::wstring(L"(purged)");
     UE_LOGI("[DEATH] %s eid=%u %s %s class=%ls", TypeName(d.type), static_cast<unsigned>(d.eid),
             d.mirror ? "mirror" : "local", d.streamedOut ? "streamed-out" : "destroyed", cls.c_str());
 }

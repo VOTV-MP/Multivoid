@@ -40,7 +40,7 @@ const wchar_t* const kClasses[] = {
 void* WalkUnderTheRule(const wchar_t* name) {
     void* const world = WI::CurrentWorld();
     for (void* obj : R::FindObjectsByClass(name)) {
-        const int32_t idx = R::InternalIndexOf(obj);
+        const int32_t idx = R::SlotIndexOf(obj);
         if (R::SlotFlags(idx) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) continue;
         void* const w = WI::WorldOf(obj);
         if (w && world && w != world) continue;

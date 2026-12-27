@@ -208,7 +208,7 @@ void Tick() {
     for (int32_t i = 0; i < count; ++i) {
         void* const widget = U::ChildAt(panel, i);
         if (!H::IsRow(widget)) continue;
-        const int32_t idx = R::InternalIndexOf(widget);
+        const int32_t idx = R::SlotIndexOf(widget);
         Row* row = nullptr;
         for (Row& r : g_rows)
             if (r.ptr == widget && r.idx == idx) row = &r;

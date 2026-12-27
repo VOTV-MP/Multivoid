@@ -59,7 +59,7 @@ struct ClassRec {
 
 struct ObjRec {
     void*        obj;
-    int32_t      internalIdx;  // for IsLiveByIndex -- see the diff's liveness pass
+    R::SlotId      internalIdx;  // for IsLiveAt -- see the diff's liveness pass
     std::wstring name;
     std::wstring outerName;    // qualifies the noise key -- see NoiseKey()
 };
@@ -152,7 +152,7 @@ bool BuildIndex(WorldIndex& out, bool countOnly = false) {
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* o = R::ObjectAt(i);
-        if (!o || !R::IsLiveByIndex(o, i)) continue;
+        if (!o || (R::SlotFlags(i) & R::slot_flags::Dying)) continue;
         void* cls = R::ClassOf(o);
         if (!cls) continue;
         ++out.classCount[cls];
@@ -212,7 +212,7 @@ void CaptureObject(void* obj) {
 
     const uint32_t objId = static_cast<uint32_t>(g_snap.objects.size());
     void* outer = R::OuterOf(obj);
-    g_snap.objects.push_back(ObjRec{obj, R::InternalIndexOf(obj),
+    g_snap.objects.push_back(ObjRec{obj, R::SlotOf(obj),
                                     R::ToString(R::NameOf(obj)),
                                     outer ? R::ToString(R::NameOf(outer)) : std::wstring()});
 
@@ -343,7 +343,7 @@ int DiffAndLog(const char* label, bool learnNoise) {
     int died = 0;
     for (size_t i = 0; i < g_snap.objects.size(); ++i) {
         const ObjRec& o = g_snap.objects[i];
-        live[i] = R::IsLiveByIndex(o.obj, o.internalIdx) ? 1 : 0;
+        live[i] = R::IsLiveAt(o.obj, o.internalIdx) ? 1 : 0;
         if (!live[i]) ++died;
     }
 

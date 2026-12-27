@@ -112,7 +112,7 @@ coop::element::ElementId EnrolPiece(void* actor) {
     row->SetName(Narrow(enrolKey));
     row->SetTypeName(Narrow(cls));
     if (enrolKey != key) row->SetOrigKey(Narrow(key));
-    row->SetActor(actor, R::InternalIndexOf(actor));
+    row->SetActor(actor, R::SlotOf(actor));
     const coop::element::ElementId eid = coop::element::BuildingMirrors().AllocAndInstall(std::move(row), /*isHost=*/true);
     if (eid == coop::element::kInvalidId)
         UE_LOGW("building_enrol: no element id for '%ls' key='%ls' (the registry's host range is full?)", cls.c_str(),

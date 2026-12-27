@@ -179,7 +179,7 @@ void StartEnumerationFor(int peerSlot) {
     g_snapshotCandidates.reserve(trackedCount);
     for (const auto& pr : pairs) {
         if (!pr.actor) { ++skippedDead; continue; }
-        // IsLiveByIndex: a mass purge does not fire K2_DestroyActor, so dying props linger in the
+        // IsLiveAt: a mass purge does not fire K2_DestroyActor, so dying props linger in the
         // registry, and IsLive on the freed pointer faults. Only the GUObjectArray slot is read.
         if (!pr.Live()) { ++skippedDying; continue; }
         g_snapshotCandidates.push_back(pr.id);
@@ -321,7 +321,7 @@ void CompleteDrainForCurrentSlot(coop::net::Session* s) {
 // or keyless and not a chipPile; `why`, when given, names which (Skip). internalIdx >= 0 re-checks
 // liveness by index; < 0 means the caller confirmed it. A keyless chipPile keeps key.len 0, so the
 // receiver takes the eid-only lane.
-bool BuildPropSpawnPayload_(void* obj, coop::element::ElementId eid, int32_t internalIdx,
+bool BuildPropSpawnPayload_(void* obj, coop::element::ElementId eid, R::SlotId internalIdx,
                             coop::net::PropSpawnPayload& p, int matchSlot, Skip* why = nullptr) {
     const auto skip = [why](Skip reason) {
         if (why) *why = reason;
@@ -339,7 +339,7 @@ bool BuildPropSpawnPayload_(void* obj, coop::element::ElementId eid, int32_t int
         return skip(Skip::kDevSkipChipPile);
     }
     // By index: a candidate purged since enumeration is rejected without touching freed memory.
-    if (internalIdx >= 0 && !R::IsLiveByIndex(obj, internalIdx)) return skip(Skip::kNotLive);
+    if (internalIdx.Valid() && !R::IsLiveAt(obj, internalIdx)) return skip(Skip::kNotLive);
     const std::wstring cls = R::ClassNameOf(obj);
     // The same per-player skip as the Init observer: a per-player prop never crosses the wire.
     if (coop::prop_lifecycle::IsPerPlayerPropClass(cls)) return skip(Skip::kPerPlayer);
@@ -437,7 +437,7 @@ bool SendPropBirthToSlot(void* actor, int slot) {
     // re-send to a peer already in the world, whose twin the row has no use to match.
     coop::net::PropSpawnPayload p{};
     Skip why = Skip::kNone;
-    if (!BuildPropSpawnPayload_(actor, eid, -1, p, slot == g_currentTargetSlot ? slot : -1, &why)) {
+    if (!BuildPropSpawnPayload_(actor, eid, {}, p, slot == g_currentTargetSlot ? slot : -1, &why)) {
         // Counted in the completion line of the drain that is running for this slot, and only there.
         if (slot == g_currentTargetSlot) ++g_snapshotSkipped[static_cast<size_t>(why)];
         // A failed read is a dispatch that faulted, which a retry repeats: the row is left out, named here.
@@ -630,7 +630,7 @@ static bool BroadcastIncrementalPropSpawn_(coop::net::Session* s, void* actor, c
     // -1 and -1: liveness confirmed by the caller, and a mid-game express has no save-loaded twin
     // to stamp a match key for.
     Skip why = Skip::kNone;
-    if (!BuildPropSpawnPayload_(actor, eid, -1, p, -1, &why)) {   // not expressible
+    if (!BuildPropSpawnPayload_(actor, eid, {}, p, -1, &why)) {   // not expressible
         if (why == Skip::kUnread)
             UE_LOGW("snapshot: incremental PropSpawn for %sprop %p (eid=%u) not sent -- its location or rotation "
                     "could not be read",

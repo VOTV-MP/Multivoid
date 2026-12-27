@@ -101,7 +101,7 @@ struct Owned {
     uint16_t seq;
     uint8_t  classId;
     void*    actor;
-    int32_t  idx;
+    R::SlotId  idx;
     float    x, y, z, yaw;   // last sent
     long long lastAnnounceMs;
     bool      ended;         // its actor ended and the peers have not been told yet: the send was refused
@@ -114,8 +114,7 @@ constexpr size_t kMaxOwned = 16;
 // ---- RECEIVER side: mirrors of other peers' entities ----
 struct Mirror {
     void*   actor;
-    int32_t idx;
-    int32_t serial;  // the slot's serial when the copy was marked, for the mark's removal
+    R::SlotId idx;  // for the mark's removal too
 };
 std::unordered_map<uint32_t, Mirror> g_mirrors;  // key = (slot << 16) | seq
 
@@ -127,9 +126,9 @@ uint32_t Key(int slot, uint16_t seq) {
 int SlotOfKey(uint32_t key) { return static_cast<int>(key >> 16); }
 
 // The copy's end: destroyed while its mark stands, so its ReceiveDestroyed is refused, then unmarked. Game thread.
-void DestroyMirrorActor(void* actor, int32_t idx, int32_t serial) {
-    if (actor && g_k2DestroyFn && R::IsLiveByIndex(actor, idx)) R::CallFunction(actor, g_k2DestroyFn, nullptr);
-    coop::npc_mirror_brain::UnmarkMirror(idx, serial);
+void DestroyMirrorActor(void* actor, R::SlotId idx) {
+    if (actor && g_k2DestroyFn && R::IsLiveAt(actor, idx)) R::CallFunction(actor, g_k2DestroyFn, nullptr);
+    coop::npc_mirror_brain::UnmarkMirror(idx);
 }
 
 // A copy's radiation is a component with a tick of its own, which the actor's park leaves running: near it, it
@@ -176,7 +175,7 @@ void OnSpawnFinished(void* /*context*/, void* /*source*/, void* spawned) {
     if (g_nextSeq == 0) g_nextSeq = 1;
     o.classId = static_cast<uint8_t>(classId);
     o.actor = spawned;
-    o.idx = R::InternalIndexOf(spawned);
+    o.idx = R::SlotOf(spawned);
     o.x = loc.X; o.y = loc.Y; o.z = loc.Z;
     o.yaw = rot.Yaw;
     o.lastAnnounceMs = NowMs();
@@ -225,15 +224,14 @@ void OnEntityEnd(const coop::element::death_seam::ActorEnd& end) {
     namespace ER = coop::dev::end_red;
     if (ER::Armed() && ER::Is(ER::Red::Eyer, end.actor)) return;   // [dev] end_drill's control
     for (auto it = g_mirrors.begin(); it != g_mirrors.end(); ++it) {
-        // By actor and slot: the serial in the row was read before the copy's own start could draw one.
-        if (it->second.actor != end.actor || it->second.idx != end.actorIndex) continue;
-        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
+        if (it->second.actor != end.actor || it->second.idx != end.slot) continue;
+        coop::npc_mirror_brain::UnmarkMirror(it->second.idx);
         g_mirrors.erase(it);
         return;
     }
     for (size_t i = 0; i < g_owned.size(); ++i) {
         Owned& o = g_owned[i];
-        if (o.ended || o.actor != end.actor || o.idx != end.actorIndex) continue;
+        if (o.ended || o.actor != end.actor || o.idx != end.slot) continue;
         // A lost death is a permanent ghost, so a refused one stays and the tick sends it again.
         if (!DropOwned(g_session.load(std::memory_order_acquire), i)) o.ended = true;
         return;
@@ -316,7 +314,7 @@ void Tick() {
             continue;
         }
         // Nothing is read off an actor that is not live; its end of play drops the row.
-        if (!connected || !R::IsLiveByIndex(o.actor, o.idx)) { ++i; continue; }
+        if (!connected || !R::IsLiveAt(o.actor, o.idx)) { ++i; continue; }
         ue_wrap::FVector loc{};
         const bool locRead = E::TryGetActorLocation(o.actor, loc);
         ue_wrap::FRotator rot{};   // unread: the stored yaw, the last real one
@@ -365,11 +363,11 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
     auto it = g_mirrors.find(key);
     if (it != g_mirrors.end()) {
         // Keepalive re-announce of a known entity: refresh the pose.
-        if (R::IsLiveByIndex(it->second.actor, it->second.idx)) {
+        if (R::IsLiveAt(it->second.actor, it->second.idx)) {
             E::SetActorLocationAndRotation(it->second.actor, {p.x, p.y, p.z}, {0.f, p.yaw, 0.f});
             return;
         }
-        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
+        coop::npc_mirror_brain::UnmarkMirror(it->second.idx);
         g_mirrors.erase(it);   // dead mirror (engine reclaim) -- respawn below
     }
     // SECURITY: kMaxOwned bounds the SEND side (g_owned above) --
@@ -414,8 +412,7 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
     xform.SX = xform.SY = xform.SZ = 1.f;
     constexpr uint8_t kAlwaysSpawn = 1;
     void* spawned = nullptr;
-    int32_t idx = -1;
-    int32_t serial = 0;
+    R::SlotId idx;
     {
         // The scope keeps this spawn out of every spawn catch that asks, ours among
         // them: the receiver's own spawn is never recorded or announced.
@@ -440,17 +437,16 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
         E::SetActorEnableCollision(spawned, false);
         // Marked before the Finish too: BeginPlay runs inside it, and the graph watches refuse by the mark.
         coop::npc_mirror_brain::PrepareBirth(spawned);
-        idx = R::InternalIndexOf(spawned);
-        serial = R::SlotSerial(idx);
+        idx = R::SlotOf(spawned);
         ue_wrap::ParamFrame finish(g_finishSpawnFn.Fn());
         if (!finish.valid()) {
-            DestroyMirrorActor(spawned, idx, serial);
+            DestroyMirrorActor(spawned, idx);
             return;
         }
         finish.Set<void*>(L"Actor", spawned);
         finish.SetRaw(L"SpawnTransform", &xform, sizeof(xform));
         if (!ue_wrap::Call(gsCdo, finish)) {
-            DestroyMirrorActor(spawned, idx, serial);
+            DestroyMirrorActor(spawned, idx);
             return;
         }
     }
@@ -461,10 +457,10 @@ void OnSpawnMsg(const coop::net::OwnerEntitySpawnPayload& p, int senderPeerSlot)
         g_uncopyable[p.classId] = true;
         UE_LOGE("owner_entity: the radiation of a '%ls' copy could not be stopped -- it is destroyed, and no other copy "
                 "of the class is made", kOwnerEntityClasses[p.classId]);
-        DestroyMirrorActor(spawned, idx, serial);
+        DestroyMirrorActor(spawned, idx);
         return;
     }
-    g_mirrors[key] = Mirror{spawned, idx, serial};
+    g_mirrors[key] = Mirror{spawned, idx};
     UE_LOGI("owner_entity: mirror '%ls' materialized for slot=%d seq=%u at (%.0f,%.0f,%.0f) "
             "(brain-parked, collision-off)",
             kOwnerEntityClasses[p.classId], senderPeerSlot, p.seq, p.x, p.y, p.z);
@@ -475,8 +471,8 @@ void OnPoseMsg(const coop::net::OwnerEntityPosePayload& p, int senderPeerSlot) {
     if (!FiniteVec(p.x, p.y, p.z, p.yaw)) return;  // wire NaN/Inf guard
     auto it = g_mirrors.find(Key(senderPeerSlot, p.seq));
     if (it == g_mirrors.end()) return;  // unknown: the keepalive Spawn re-delivers
-    if (!R::IsLiveByIndex(it->second.actor, it->second.idx)) {
-        coop::npc_mirror_brain::UnmarkMirror(it->second.idx, it->second.serial);
+    if (!R::IsLiveAt(it->second.actor, it->second.idx)) {
+        coop::npc_mirror_brain::UnmarkMirror(it->second.idx);
         g_mirrors.erase(it);
         return;
     }
@@ -503,7 +499,7 @@ void OnDestroyMsg(const coop::net::OwnerEntityDestroyPayload& p, int senderPeerS
     }
     auto it = g_mirrors.find(Key(slot, p.seq));
     if (it == g_mirrors.end()) return;
-    DestroyMirrorActor(it->second.actor, it->second.idx, it->second.serial);
+    DestroyMirrorActor(it->second.actor, it->second.idx);
     g_mirrors.erase(it);
     UE_LOGI("owner_entity: mirror slot=%d seq=%u destroyed (owner announced death)",
             slot, p.seq);
@@ -515,7 +511,7 @@ void OnPeerLeftSlot(int slot) {
     int destroyed = 0;
     for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
         if (static_cast<int>(it->first >> 16) == slot) {
-            DestroyMirrorActor(it->second.actor, it->second.idx, it->second.serial);
+            DestroyMirrorActor(it->second.actor, it->second.idx);
             it = g_mirrors.erase(it);
             ++destroyed;
         } else {
@@ -545,7 +541,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // Mirrors are OUR spawned actors -- they must not linger into SP. The
     // fanout runs on the game thread (net_pump teardown).
     if (GT::IsGameThread()) {
-        for (auto& kv : g_mirrors) DestroyMirrorActor(kv.second.actor, kv.second.idx, kv.second.serial);
+        for (auto& kv : g_mirrors) DestroyMirrorActor(kv.second.actor, kv.second.idx);
     }
     g_mirrors.clear();
     if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;  // the host's own entities stay recorded
@@ -565,12 +561,12 @@ uint16_t OwnedSeq(const void* actor) {
 }
 void* MirrorActor(int ownerSlot, uint16_t seq) {
     const auto it = g_mirrors.find(Key(ownerSlot, seq));
-    return it != g_mirrors.end() && R::IsLiveByIndex(it->second.actor, it->second.idx) ? it->second.actor : nullptr;
+    return it != g_mirrors.end() && R::IsLiveAt(it->second.actor, it->second.idx) ? it->second.actor : nullptr;
 }
 int MirrorCount() {
     int n = 0;
     for (const auto& kv : g_mirrors)
-        if (R::IsLiveByIndex(kv.second.actor, kv.second.idx)) ++n;
+        if (R::IsLiveAt(kv.second.actor, kv.second.idx)) ++n;
     return n;
 }
 bool OwnedHeld(uint16_t seq) {

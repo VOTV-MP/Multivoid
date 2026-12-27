@@ -102,7 +102,7 @@ void Count(uint8_t slot, AtvRefusal r) {
 AtvEntry* FindLive(const std::wstring& key) {
     if (!A::EnsureResolved() || !coop::atv_sync::IndexCurrent()) return nullptr;
     auto it = g_atvs.find(key);
-    if (it == g_atvs.end() || !R::IsLiveByIndex(it->second.actor, it->second.idx)) return nullptr;
+    if (it == g_atvs.end() || !R::IsLiveAt(it->second.actor, it->second.idx)) return nullptr;
     return &it->second;
 }
 
@@ -201,7 +201,7 @@ AtvRefusal ReachTest(coop::net::Session& s, uint8_t slot, void* actor) {
 bool SeatedAnywhere(uint8_t slot) {
     for (const auto& kv : g_atvs) {
         const AtvEntry& e = kv.second;
-        if (R::IsLiveByIndex(e.actor, e.idx) && e.seatOccupant == slot) return true;
+        if (R::IsLiveAt(e.actor, e.idx) && e.seatOccupant == slot) return true;
     }
     return coop::atv_seat_table::PassengerAnywhere(slot);
 }
@@ -412,7 +412,7 @@ void RunPass(uint64_t nowMs) {
         coop::config::ResolveEnum(coop::config_registry::rows::atv_health_red) == "silence";
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
-        if (e.seatSyncer == 0 || !R::IsLiveByIndex(e.actor, e.idx)) continue;
+        if (e.seatSyncer == 0 || !R::IsLiveAt(e.actor, e.idx)) continue;
         const uint8_t syncer = e.seatSyncer;
         // 1. silent: the host takes the ATV, and the seat with it when that client held it. MTA's syncer sends only
         // on change (CUnoccupiedVehicleSync.cpp:459), so silence is normal there; here a syncer streams.

@@ -3,6 +3,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -18,8 +20,7 @@ inline constexpr int kButtons = 4;
 // recycled address would not share.
 struct Ident {
     void*   p      = nullptr;
-    int32_t idx    = -1;
-    int32_t serial = 0;
+    ue_wrap::reflection::SlotId slot;
 };
 Ident IdentOf(void* widget);
 

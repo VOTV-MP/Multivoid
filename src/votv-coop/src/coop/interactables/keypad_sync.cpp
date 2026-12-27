@@ -37,7 +37,7 @@ constexpr auto kPendingTTL = std::chrono::seconds(25);
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 // The index, game thread only: every keyed keypad of the current world, found by the scan hub.
-struct Entry { std::wstring key; void* actor; int32_t idx; };
+struct Entry { std::wstring key; void* actor; R::SlotId idx; };
 std::vector<Entry> g_index;
 uint32_t g_indexGen = 0;   // the world generation of the last completed pass
 size_t   g_lastLogCount = SIZE_MAX;
@@ -154,7 +154,7 @@ void HubMatch(void*, void* obj) {
     if (!R::IsLive(obj)) return;
     std::wstring key = PL::GetKeyString(obj);
     if (key.empty() || key == L"None") return;  // an unkeyed template is no placed keypad
-    g_scanFound.push_back(Entry{std::move(key), obj, R::InternalIndexOf(obj)});
+    g_scanFound.push_back(Entry{std::move(key), obj, R::SlotOf(obj)});
 }
 
 size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
@@ -170,7 +170,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
             if (!known) g_index.push_back(std::move(e));
         }
         for (size_t i = 0; i < g_index.size();) {
-            if (R::IsLiveByIndex(g_index[i].actor, g_index[i].idx)) { ++i; continue; }
+            if (R::IsLiveAt(g_index[i].actor, g_index[i].idx)) { ++i; continue; }
             g_index[i] = std::move(g_index.back());
             g_index.pop_back();
         }
@@ -351,7 +351,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     }
     int sent = 0;
     for (const Entry& e : g_index) {
-        if (!R::IsLiveByIndex(e.actor, e.idx)) continue;
+        if (!R::IsLiveAt(e.actor, e.idx)) continue;
         PL::State st;
         if (!PL::ReadState(e.actor, st)) continue;
         coop::net::KeypadSyncPayload p{};
@@ -380,14 +380,14 @@ void OnDisconnect() {
 std::wstring KeypadKey(void* lock) {
     if (!lock || !IndexCurrent()) return std::wstring();
     for (const Entry& e : g_index)
-        if (e.actor == lock && R::IsLiveByIndex(e.actor, e.idx)) return e.key;
+        if (e.actor == lock && R::IsLiveAt(e.actor, e.idx)) return e.key;
     return std::wstring();
 }
 
 void* ResolveKeypad(const std::wstring& key) {
     if (key.empty() || !IndexCurrent()) return nullptr;
     for (const Entry& e : g_index)
-        if (e.key == key && R::IsLiveByIndex(e.actor, e.idx)) return e.actor;
+        if (e.key == key && R::IsLiveAt(e.actor, e.idx)) return e.actor;
     return nullptr;
 }
 

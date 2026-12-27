@@ -175,7 +175,7 @@ void Refund(uint8_t slot, const Payload& p, const ue_wrap::FVector& at) {
 
 // [dev] The drill's record of a battery prop the host spawned (kind 0 the unscrew's, 1 a refund), at the charge it was given.
 void NoteBatterySpawned(int32_t kind, void* actor, float charge) {
-    DE::Note(DE::kBatterySpawned, kind, ue_wrap::reflection::InternalIndexOf(actor), 0, A::ClampCharge(charge));
+    DE::Note(DE::kBatterySpawned, kind, ue_wrap::reflection::SlotIndexOf(actor), 0, A::ClampCharge(charge));
 }
 
 // A battery fit the host would not make is given back: a battery prop at the request's charge (the client's copy consumed

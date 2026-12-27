@@ -42,7 +42,7 @@ using ue_wrap::FVector;
 // The entry under `key`, when the index is this world's and its actor lives; null otherwise.
 AtvEntry* LiveEntry(const std::wstring& key) {
     AtvEntry* e = coop::atv_sync::FindEntryMutable(key);
-    if (!e || !coop::atv_sync::IndexCurrent() || !R::IsLiveByIndex(e->actor, e->idx)) return nullptr;
+    if (!e || !coop::atv_sync::IndexCurrent() || !R::IsLiveAt(e->actor, e->idx)) return nullptr;
     return e;
 }
 

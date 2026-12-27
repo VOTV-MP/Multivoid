@@ -100,7 +100,7 @@ Walked WalkOnce() {
 // The class a finder by name means: the first of the name, in slot order, that has finished loading.
 void* ReadableClass(const std::vector<void*>& named) {
     for (void* cls : named)
-        if (!(R::SlotFlags(R::InternalIndexOf(cls)) & R::slot_flags::NotYetReadable)) return cls;
+        if (!(R::SlotFlags(R::SlotIndexOf(cls)) & R::slot_flags::NotYetReadable)) return cls;
     return nullptr;
 }
 
@@ -131,7 +131,7 @@ const std::vector<void*>& InstancesOf(const Pass& pass, void* cls) {
 // classes of a name two or more share: there the index takes the newest and a walk the lowest slot.
 bool OfNamesake(const std::vector<void*>& named, void* cls, void* walked) {
     return named.size() >= 2 && cls && cls != walked && std::find(named.begin(), named.end(), cls) != named.end() &&
-           !(R::SlotFlags(R::InternalIndexOf(cls)) & R::slot_flags::NotYetReadable);
+           !(R::SlotFlags(R::SlotIndexOf(cls)) & R::slot_flags::NotYetReadable);
 }
 
 void Differs(Pass& pass, const wchar_t* finder, const std::wstring& name, size_t walk, size_t index, bool namesake) {

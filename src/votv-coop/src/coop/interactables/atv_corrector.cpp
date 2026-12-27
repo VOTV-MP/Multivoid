@@ -152,7 +152,7 @@ bool Cut(void* actor, const FVector& pos, const FRotator& rot, const FVector& li
         if (!sSaid) UE_LOGW("atv: a body of the rig took no velocity at a cut -- it keeps the motion it had");
         sSaid = true;
     }
-    if (DE::On()) DE::Note(DE::kCut, ue_wrap::reflection::InternalIndexOf(actor), axleBefore, static_cast<int32_t>(Rig::AxleOffBrake(actor)), Rig::FastestBody(actor), Len(lin), before);
+    if (DE::On()) DE::Note(DE::kCut, ue_wrap::reflection::SlotIndexOf(actor), axleBefore, static_cast<int32_t>(Rig::AxleOffBrake(actor)), Rig::FastestBody(actor), Len(lin), before);
     return true;
 }
 
@@ -172,7 +172,7 @@ void SetAxle(AtvEntry& e, const FVector& at, const FRotator& rot, bool leave) {
     e.axleSet = leave || Rig::TeleportRig(e.actor, at, rot, true);
     if (!e.axleSet) return;
     if (!leave) Rig::SetRigVelocity(e.actor, FVector{}, FVector{});
-    if (DE::On()) DE::Note(DE::kAxle, ue_wrap::reflection::InternalIndexOf(e.actor), 1, before, 0.f, 0.f, 0.f, static_cast<int32_t>(Rig::AxleOffBrake(e.actor)));
+    if (DE::On()) DE::Note(DE::kAxle, ue_wrap::reflection::SlotIndexOf(e.actor), 1, before, 0.f, 0.f, 0.f, static_cast<int32_t>(Rig::AxleOffBrake(e.actor)));
 }
 
 }  // namespace
@@ -233,7 +233,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     const bool braked = (p.stateBits & coop::net::kAtvBrake) != 0 && !axleLoose;
     if (e.axleSet && (!linAtRest || !braked)) {
         e.axleSet = false;
-        coop::atv_drill_events::Note(coop::atv_drill_events::kAxle, ue_wrap::reflection::InternalIndexOf(e.actor), 0, 0);
+        coop::atv_drill_events::Note(coop::atv_drill_events::kAxle, ue_wrap::reflection::SlotIndexOf(e.actor), 0, 0);
     }
 
     // Every test is inverted on purpose, MTA's own idiom: a comparison against NaN is false, so

@@ -11,7 +11,7 @@
 #include "ue_wrap/engine/engine_component.h"   // SetComponentTickEnabled (the handle's own tick)
 #include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerGrabHandle / SetPhysicsHandleTarget / camera
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"      // IsLiveByIndex / InternalIndexOf
+#include "ue_wrap/core/reflection.h"      // IsLiveAt / SlotOf
 #include "ue_wrap/core/types.h"           // FVector / FRotator / NormalizeAxis
 
 #include <cmath>
@@ -50,7 +50,7 @@ struct PuppetHeld {
     uint32_t eid   = 0;        // the trash entity
     uint8_t  slot  = 0;        // the peer whose puppet holds it
     void*    clump = nullptr;  // the held garbageClump actor (cross-tick: validate via clumpIdx)
-    int32_t  clumpIdx = -1;    // GUObjectArray index captured at NotePuppetHeld (IsLiveByIndex)
+    R::SlotId  clumpIdx;    // GUObjectArray index captured at NotePuppetHeld (IsLiveAt)
     // FLIGHT (set by NoteLetGo: a throw, a holder gone): the puppet's handle let go, so the host
     // STOPS feeding it and the clump is a free body. We keep streaming its pose each tick so every
     // client renders the ARC, until the carry latch closes (the land's commit, the clump at rest) ->
@@ -87,13 +87,13 @@ void NotePuppetHeld(coop::element::ElementId eid, uint8_t slot, void* clump, con
     const uint32_t e = static_cast<uint32_t>(eid);
     for (auto& h : g_held) {                       // idempotent: a re-register updates in place
         if (h.eid == e) {
-            h.slot = slot; h.clump = clump; h.clumpIdx = R::InternalIndexOf(clump); h.flying = false;
+            h.slot = slot; h.clump = clump; h.clumpIdx = R::SlotOf(clump); h.flying = false;
             h.inView = GrabOrientationInView(slot, clumpRot);
             UE_LOGI("[PUPPET-DRIVE] re-note eid=%u slot=%u clump=%p", e, slot, clump);
             return;
         }
     }
-    PuppetHeld held{e, slot, clump, R::InternalIndexOf(clump), false};
+    PuppetHeld held{e, slot, clump, R::SlotOf(clump), false};
     held.inView = GrabOrientationInView(slot, clumpRot);
     g_held.push_back(held);
     // The handle moves its hold toward the target in its own component tick; a puppet's actor tick
@@ -132,12 +132,12 @@ void Tick(coop::net::Session& s) {
             it = g_held.erase(it);
             continue;
         }
-        // Guard 2: the clump still live? (cross-tick cached pointer -> IsLiveByIndex, never bare IsLive.) The
+        // Guard 2: the clump still live? (cross-tick cached pointer -> IsLiveAt, never bare IsLive.) The
         // re-pile DESTROYS the clump (K2_DestroyActor(self)) while a land-settle is pending (g_carry still
         // open for kLandSettleTicks) -- that is a LANDING, NOT a lost clump: erase WITHOUT releasing so the
         // settle can COMMIT the ToPile. Only a clump gone with NO pending settle is a genuine loss: release
         // the hold there so the eid is re-grabbable, or g_heldBy strands it un-grabbable.
-        if (!R::IsLiveByIndex(it->clump, it->clumpIdx)) {
+        if (!R::IsLiveAt(it->clump, it->clumpIdx)) {
             // This row's clump is gone; the ENTITY may not be. A broom or a hand that took the pile
             // a throw landed as, in the very tick its land committed, re-opens E's carry on a new
             // clump (the latch reads open again, so guard 1 passes): a release here would retire a

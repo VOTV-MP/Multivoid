@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 #include <vector>
 
@@ -19,7 +21,7 @@ namespace coop::roach_consume {
 // A client's roach and the host entry it mirrors.
 struct Mirrored {
     void* comp;        // the roach's static mesh component
-    int32_t idx;       // its internal index, the liveness check
+    ue_wrap::reflection::SlotId idx;       // its internal index, the liveness check
     int ordinal;       // the entry's place in the host's snapshot
     float x, y, z;     // where that snapshot has it
 };

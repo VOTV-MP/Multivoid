@@ -105,20 +105,20 @@ const Profile* FindProfile(const std::string& skin) {
 // resolves, on every retry).
 struct Cached {
     void* ptr = nullptr;
-    int32_t idx = -1;
+    R::SlotId idx;
     bool tried = false;
 };
 std::map<std::wstring, Cached> g_loadCache;
 
 void* LoadCached(const std::wstring& path) {
     Cached& c = g_loadCache[path];
-    if (c.ptr && R::IsLiveByIndex(c.ptr, c.idx)) return c.ptr;
+    if (c.ptr && R::IsLiveAt(c.ptr, c.idx)) return c.ptr;
     if (c.ptr) c.tried = false;  // existed before, GC'd (level change) -- re-probe
     c.ptr = nullptr;
     if (c.tried) return nullptr;  // known-missing: stay silent + cheap
     c.tried = true;
     c.ptr = ue_wrap::asset_load::LoadObjectByPath(path.c_str());
-    c.idx = c.ptr ? R::InternalIndexOf(c.ptr) : -1;
+    c.idx = c.ptr ? R::SlotOf(c.ptr) : R::SlotId{};
     if (!c.ptr) UE_LOGW("skin_effects: load MISS '%ls' (latched -- game-version drift?)", path.c_str());
     return c.ptr;
 }
@@ -157,14 +157,14 @@ T ReadAt(void* obj, int32_t off, T fallback) {
 // The per-body rig.
 struct Rig {
     std::string skin;
-    int32_t actorIdx = -1;
+    R::SlotId actorIdx;
     void* faceActor = nullptr;
-    int32_t faceIdx = -1;
-    std::vector<std::pair<void*, int32_t>> comps;  // spawned cosmetic components
+    R::SlotId faceIdx;
+    std::vector<std::pair<void*, R::SlotId>> comps;  // spawned cosmetic components
     void* stepSound = nullptr;    // kept alive by the variant class's CDO ref
-    int32_t stepSoundIdx = -1;
+    R::SlotId stepSoundIdx;
     void* stepEmitter = nullptr;  // eff_mynetEmitterStep (mynet only)
-    int32_t stepEmitterIdx = -1;
+    R::SlotId stepEmitterIdx;
     bool stepReplace = false;     // Profile::stepReplace (mynet mutes the default)
     std::array<ue_wrap::CachedObjRef, 2> outfits;  // on the body's two meshes, in MeshesOf's order
     bool hasOutfit = false;       // the skin wears one
@@ -189,11 +189,11 @@ std::array<void*, 2> MeshesOf(void* bodyActor) {
 // count; the walk is trivial and runs only on Apply.
 void SweepDeadRigs() {
     for (auto it = g_rigs.begin(); it != g_rigs.end();) {
-        if (!R::IsLiveByIndex(it->first, it->second.actorIdx)) {
+        if (!R::IsLiveAt(it->first, it->second.actorIdx)) {
             // The body actor is already gone and its components died with it. The face actor is a
             // separate world actor: reap it if still live.
             Rig& r = it->second;
-            if (r.faceActor && R::IsLiveByIndex(r.faceActor, r.faceIdx))
+            if (r.faceActor && R::IsLiveAt(r.faceActor, r.faceIdx))
                 E::DestroyActor(r.faceActor);
             it = g_rigs.erase(it);
         } else {
@@ -203,12 +203,12 @@ void SweepDeadRigs() {
 }
 
 void TeardownRig(void* bodyActor, Rig& r, bool actorDying) {
-    if (r.faceActor && R::IsLiveByIndex(r.faceActor, r.faceIdx))
+    if (r.faceActor && R::IsLiveAt(r.faceActor, r.faceIdx))
         E::DestroyActor(r.faceActor);
     r.faceActor = nullptr;
     if (!actorDying) {
         for (auto& [comp, idx] : r.comps)
-            if (R::IsLiveByIndex(comp, idx)) E::DestroyComponent(comp, bodyActor);
+            if (R::IsLiveAt(comp, idx)) E::DestroyComponent(comp, bodyActor);
         for (const auto& outfit : r.outfits)
             if (void* comp = outfit.Get()) E::DestroyComponent(comp, bodyActor);
         // Clear the face-slot override, or the dead face actor's render-target material stays
@@ -344,8 +344,8 @@ void StepFx(void* bodyActor, const ue_wrap::FVector& pos, bool localBody) {
     auto it = g_rigs.find(bodyActor);
     if (it == g_rigs.end()) return;
     Rig& r = it->second;
-    const bool hasSound = r.stepSound && R::IsLiveByIndex(r.stepSound, r.stepSoundIdx);
-    const bool hasBurst = r.stepEmitter && R::IsLiveByIndex(r.stepEmitter, r.stepEmitterIdx);
+    const bool hasSound = r.stepSound && R::IsLiveAt(r.stepSound, r.stepSoundIdx);
+    const bool hasBurst = r.stepEmitter && R::IsLiveAt(r.stepEmitter, r.stepEmitterIdx);
     if (!hasSound && !hasBurst) return;
     if (hasBurst) {
         // The burst at the skeleton root (the root bone sits between the feet, the closest stand-in
@@ -400,7 +400,7 @@ void Apply(void* bodyActor, const std::string& skinName) {
         // component list may legitimately be empty (a plain omega's base cosmetics are all dormant
         // sentient nodes), so emptiness is not a rebuild signal; components die only with the
         // actor, whose liveness the sweep above proved.
-        const bool faceOk = !r.faceActor || R::IsLiveByIndex(r.faceActor, r.faceIdx);
+        const bool faceOk = !r.faceActor || R::IsLiveAt(r.faceActor, r.faceIdx);
         if (r.skin == skinName && faceOk && (!r.hasOutfit || (r.outfits[0].Alive() && r.outfits[1].Alive()))) return;
         TeardownRig(bodyActor, r, /*actorDying=*/false);
         g_rigs.erase(it);
@@ -438,7 +438,7 @@ void Apply(void* bodyActor, const std::string& skinName) {
 
     Rig rig;
     rig.skin = skinName;
-    rig.actorIdx = R::InternalIndexOf(bodyActor);
+    rig.actorIdx = R::SlotOf(bodyActor);
 
     // A census breadcrumb: the variant default object's own skin mesh should be a form of the
     // mesh this skin wears; a mismatch in the log means the profile table drifted from the game
@@ -457,14 +457,14 @@ void Apply(void* bodyActor, const std::string& skinName) {
         made += ue_wrap::scs_rig::InstantiateCosmetics(bodyActor, meshComp, meshComp,
                                                        variantClass, comps);
     rig.comps.reserve(comps.size());
-    for (void* c : comps) rig.comps.emplace_back(c, R::InternalIndexOf(c));
+    for (void* c : comps) rig.comps.emplace_back(c, R::SlotOf(c));
 
     // The render-target face: the game's own face actor, its dynamic material slotted into the
     // mesh's screen slot (the make-face and set-face bytecode).
     if (prof->allowFace && fmi >= 0) {
         if (void* face = SpawnFaceActor(faceType)) {
             rig.faceActor = face;
-            rig.faceIdx = R::InternalIndexOf(face);
+            rig.faceIdx = R::SlotOf(face);
             const int32_t offDyn = R::FindPropertyOffset(R::ClassOf(face), L"dynmat");
             if (void* dynmat = ReadAt<void*>(face, offDyn, nullptr)) {
                 for (void* comp : {meshComp, visComp})
@@ -492,14 +492,14 @@ void Apply(void* bodyActor, const std::string& skinName) {
     // the mynet bolt), the variant's step routing mode, and the mynet burst.
     if (footstepSound) {
         rig.stepSound = footstepSound;
-        rig.stepSoundIdx = R::InternalIndexOf(footstepSound);
+        rig.stepSoundIdx = R::SlotOf(footstepSound);
     }
     rig.stepReplace = prof->stepReplace;
     if (prof->stepEmitter) {
         if (void* em = LoadCached(L"/Game/particles/eff_mynetEmitterStep."
                                   L"eff_mynetEmitterStep")) {
             rig.stepEmitter = em;
-            rig.stepEmitterIdx = R::InternalIndexOf(em);
+            rig.stepEmitterIdx = R::SlotOf(em);
         }
     }
 
@@ -515,7 +515,7 @@ void Apply(void* bodyActor, const std::string& skinName) {
 void Tick() {
     if (OutfitRed("stay")) return;
     for (auto& [body, rig] : g_rigs) {
-        if (!rig.hasOutfit || !R::IsLiveByIndex(body, rig.actorIdx)) continue;
+        if (!rig.hasOutfit || !R::IsLiveAt(body, rig.actorIdx)) continue;
         const auto meshes = MeshesOf(body);
         for (size_t i = 0; i < meshes.size(); ++i)
             if (void* outfit = rig.outfits[i].Get()) E::FollowLeader(outfit, meshes[i]);
@@ -524,7 +524,7 @@ void Tick() {
 
 void FaceRunsInPause(void* bodyActor) {
     const auto it = g_rigs.find(bodyActor);
-    if (it == g_rigs.end() || !it->second.faceActor || !R::IsLiveByIndex(it->second.faceActor, it->second.faceIdx)) return;
+    if (it == g_rigs.end() || !it->second.faceActor || !R::IsLiveAt(it->second.faceActor, it->second.faceIdx)) return;
     void* const face = it->second.faceActor;
     for (const wchar_t* name : {L"SceneCaptureComponent2D", L"face"}) {
         const int32_t off = R::FindPropertyOffset(R::ClassOf(face), name);
@@ -551,7 +551,7 @@ void SetRigVisible(void* bodyActor, bool visible) {
     if (it == g_rigs.end() || it->second.visible == visible) return;
     it->second.visible = visible;
     for (auto& [comp, idx] : it->second.comps)
-        if (R::IsLiveByIndex(comp, idx))
+        if (R::IsLiveAt(comp, idx))
             E::SetSceneComponentVisibility(comp, visible, /*propagate=*/true);
 }
 

@@ -139,10 +139,10 @@ void DescribeRoot(void* actor, char* out, size_t cap) {
 // A client's own shot of a hosted row (the Erie hold's drag-off) is dissolved as a client's explosion is: the result
 // nulled, the unfinished actor destroyed by a posted task. Its report asks the host, which makes it (coop/shots).
 void DissolveShot(void* result) {
-    const int32_t index = R::InternalIndexOf(result);
+    const R::SlotId index = R::SlotOf(result);
     if (void** r = static_cast<void**>(UH::CurrentResult())) *r = nullptr;
     GT::Post([result, index] {
-        if (R::IsLiveByIndex(result, index)) E::DestroyActor(result);
+        if (R::IsLiveAt(result, index)) E::DestroyActor(result);
     });
 }
 
@@ -186,10 +186,10 @@ void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     if (classId < 0) return;
     if (InLaneSpawnScope()) return;
     if (classId == static_cast<int>(X::Cls::Explosion)) coop::explosion_request::OnClientBirth(sourceObject, result);
-    const int32_t index = R::InternalIndexOf(result);
+    const R::SlotId index = R::SlotOf(result);
     if (void** r = static_cast<void**>(UH::CurrentResult())) *r = nullptr;
     GT::Post([result, index] {
-        if (!R::IsLiveByIndex(result, index)) return;
+        if (!R::IsLiveAt(result, index)) return;
         if (E::DestroyActor(result)) ++g_counters.destroyedByTask;
     });
     ++g_counters.dissolved;

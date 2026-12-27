@@ -29,22 +29,22 @@ struct Asset {
     const wchar_t* path;
     const char*    what;
     void*          obj;
-    int32_t        idx;
+    ue_wrap::reflection::SlotId        idx;
     bool           said;
 };
 
 Asset g_assets[5] = {
-    {L"/Game/textures/ui/inst_uiBackground.inst_uiBackground", "inst_uiBackground", nullptr, -1, false},
-    {L"/Game/textures/ui/inst_uiBorder.inst_uiBorder",         "inst_uiBorder",     nullptr, -1, false},
-    {L"/Game/textures/ui/inst_uiButton.inst_uiButton",         "inst_uiButton",     nullptr, -1, false},
-    {L"/Game/audio/ui/buttonclick.buttonclick",                "buttonclick",       nullptr, -1, false},
-    {L"/Game/audio/ui/buttonrollover.buttonrollover",          "buttonrollover",    nullptr, -1, false},
+    {L"/Game/textures/ui/inst_uiBackground.inst_uiBackground", "inst_uiBackground", nullptr, {}, false},
+    {L"/Game/textures/ui/inst_uiBorder.inst_uiBorder",         "inst_uiBorder",     nullptr, {}, false},
+    {L"/Game/textures/ui/inst_uiButton.inst_uiButton",         "inst_uiButton",     nullptr, {}, false},
+    {L"/Game/audio/ui/buttonclick.buttonclick",                "buttonclick",       nullptr, {}, false},
+    {L"/Game/audio/ui/buttonrollover.buttonrollover",          "buttonrollover",    nullptr, {}, false},
 };
 
 void* Load(Asset& a) {
-    if (a.obj && R::IsLiveByIndex(a.obj, a.idx)) return a.obj;
+    if (a.obj && R::IsLiveAt(a.obj, a.idx)) return a.obj;
     a.obj = ue_wrap::asset_load::LoadObjectByPath(a.path);
-    a.idx = a.obj ? R::InternalIndexOf(a.obj) : -1;
+    a.idx = a.obj ? R::SlotOf(a.obj) : ue_wrap::reflection::SlotId{};
     if (!a.obj && !a.said) {
         a.said = true;
         UE_LOGE("native_brush: %s did not load from %ls (RyRuntime loader %s)", a.what, a.path,

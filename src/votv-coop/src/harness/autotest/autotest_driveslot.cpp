@@ -120,7 +120,7 @@ bool CallWithPlayer(void* obj, const wchar_t* verb, void* player) {
 struct Subject {
     void* slot = nullptr;
     void* drive = nullptr;
-    int32_t driveIdx = 0;
+    R::SlotId driveIdx;
     uint32_t eid = 0;
     ue_wrap::FVector port{};
 };
@@ -162,7 +162,7 @@ void RunHost() {
                 UE_LOGW("driveslot: the drive did not spawn"); d.store(2); return;
             }
             sb->drive = drive;
-            sb->driveIdx = R::InternalIndexOf(drive);
+            sb->driveIdx = R::SlotOf(drive);
             d.store(1);
         }) != 1) {
         UE_LOGW("driveslot: VERDICT host FAIL -- could not set up the drive");
@@ -205,13 +205,13 @@ void RunHost() {
     // the readout below reports whatever is true when the wait returns, pass or timeout.
     UE_LOGI("driveslot: HOST's slot is empty -- watching for the carry to move this copy");
     WaitFor(30000, [sb] {
-        if (!R::IsLiveByIndex(sb->drive, sb->driveIdx)) return false;
+        if (!R::IsLiveAt(sb->drive, sb->driveIdx)) return false;
         if (ue_wrap::prop::IsFrozen(sb->drive)) return false;
         ue_wrap::FVector at{};
         return E::TryGetActorLocation(sb->drive, at) && Distance(at, sb->port) >= kOffPortCm;
     });
     RunGT([sb](std::atomic<int>& d) {
-        const bool live = R::IsLiveByIndex(sb->drive, sb->driveIdx);
+        const bool live = R::IsLiveAt(sb->drive, sb->driveIdx);
         const bool empty = DC::SlotDrive(sb->slot) == nullptr;
         const bool frozen = live && ue_wrap::prop::IsFrozen(sb->drive);
         ue_wrap::FVector at{};

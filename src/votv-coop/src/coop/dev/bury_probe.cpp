@@ -176,7 +176,7 @@ void SayMounds() {
     for (int32_t i = 0; i < arr.num; ++i) {
         void* p = arr.data[i];
         if (!p || !R::IsLive(p)) continue;
-        now.emplace_back(reinterpret_cast<uintptr_t>(p), R::AllocateSlotSerial(R::InternalIndexOf(p)));
+        now.emplace_back(reinterpret_cast<uintptr_t>(p), R::SlotOf(p).serial);
         ++classes[R::ClassNameOf(p)];
     }
     std::sort(now.begin(), now.end());

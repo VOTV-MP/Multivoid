@@ -33,7 +33,7 @@ bool g_seamRefused   = false;
 
 // The actors pushed since the last tick, each once, by pointer and the index it had when pushed.
 // The seam fires inside the stroke, on the game thread; the streams open on the tick, outside it.
-struct Pushed { void* actor; int32_t idx; };
+struct Pushed { void* actor; R::SlotId idx; };
 std::vector<Pushed> g_pushed;
 int g_seen = 0;
 
@@ -57,7 +57,7 @@ void OnSetLinearVelocityPost(void* component, void* sourceObject, void* /*result
     if (!owner) return;
     for (const Pushed& p : g_pushed)
         if (p.actor == owner) return;
-    g_pushed.push_back(Pushed{owner, R::InternalIndexOf(owner)});
+    g_pushed.push_back(Pushed{owner, R::SlotOf(owner)});
     ++g_seen;
 }
 
@@ -69,7 +69,7 @@ void OnDispensedPost(void* /*context*/, void* source, void* spawned) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
     if (!ue_wrap::prop::IsDescendantOfProp(spawned)) return;
-    g_dispensed.push_back(Pushed{spawned, R::InternalIndexOf(spawned)});
+    g_dispensed.push_back(Pushed{spawned, R::SlotOf(spawned)});
     ++g_dispenseSeen;
 }
 
@@ -132,7 +132,7 @@ void Tick() {
     SetDispenseArmed(nullptr);
     if (g_pushed.empty() && g_dispensed.empty()) return;
     for (const Pushed& p : g_pushed) {
-        if (!R::IsLiveByIndex(p.actor, p.idx)) continue;
+        if (!R::IsLiveAt(p.actor, p.idx)) continue;
         // A clump is trash, not a prop: its roll rides the clump stream. A prop coasts on the
         // driven-prop channel until it rests; one a verb holds stays that verb's.
         if (ue_wrap::prop::IsGarbageClump(p.actor))
@@ -144,7 +144,7 @@ void Tick() {
     // What the same stroke both dispensed and pushed is coasting already; this starts its rest clock
     // again, and opens the fall of the rest.
     for (const Pushed& p : g_dispensed) {
-        if (R::IsLiveByIndex(p.actor, p.idx)) coop::prop_drive_host::Coast(p.actor, "broom dispense");
+        if (R::IsLiveAt(p.actor, p.idx)) coop::prop_drive_host::Coast(p.actor, "broom dispense");
     }
     g_dispensed.clear();
 }

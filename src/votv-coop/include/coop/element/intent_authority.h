@@ -59,7 +59,7 @@ enum class IntentOutcome : uint8_t {
 //
 // `StaleDead` deliberately does NOT carry the actor, even though a pointer exists: it is a pointer
 // to an object the engine has already reclaimed, and handing it out invites exactly the deref this
-// module's `IsLiveByIndex` check exists to prevent. Callers that used to read that pointer were
+// module's `IsLiveAt` check exists to prevent. Callers that used to read that pointer were
 // reading it to tell 'no row' from 'row with a dead actor', and `outcome` now answers that directly.
 struct IntentSubject {
     IntentOutcome outcome = IntentOutcome::NoRow;

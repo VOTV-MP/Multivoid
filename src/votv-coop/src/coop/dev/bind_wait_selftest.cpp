@@ -110,7 +110,7 @@ const char* CheckPurgeWindow() {
     while (eid > 1 && CE::Registry::Get().Get(eid)) --eid;
     if (CE::Registry::Get().Get(eid)) return "no free host eid for the purge-window row";
     CE::Element row(CE::ElementType::Prop);
-    row.SetActor(reinterpret_cast<void*>(static_cast<uintptr_t>(0x10)), -1);
+    row.SetActor(reinterpret_cast<void*>(static_cast<uintptr_t>(0x10)), {});
     if (!CE::Registry::Get().RegisterMirror(eid, &row)) return "the purge-window row was not registered";
     g_calls.clear();
     const char* failed = nullptr;

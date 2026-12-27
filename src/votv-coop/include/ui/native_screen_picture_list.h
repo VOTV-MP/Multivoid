@@ -14,6 +14,7 @@
 #pragma once
 
 #include "ue_wrap/core/gc_pin.h"
+#include "ue_wrap/core/slot_id.h"
 #include "ue_wrap/core/types.h"
 #include "ui/native_keys.h"
 
@@ -88,7 +89,7 @@ private:
 
     bool open_ = false;
     ue_wrap::GcPin root_;
-    int32_t rootIdx_ = -1;
+    ue_wrap::reflection::SlotId rootIdx_;
     void* catcher_ = nullptr;
     void* scroll_ = nullptr;   // the rows' scroll box when there are more rows than fit, else null
     std::vector<Part> parts_;

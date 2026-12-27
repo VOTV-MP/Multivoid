@@ -57,11 +57,11 @@ bool SameName(const R::FName& a, const R::FName& b) {
     return a.ComparisonIndex == b.ComparisonIndex && a.Number == b.Number;
 }
 
-// The shadow index, by slot: the tenant it saw (pointer and serial) and the key it read after the body.
+// The shadow index, by slot: the tenant it saw (pointer and SlotId) and the key it read after the body.
 struct Shadow {
-    void*   obj    = nullptr;
-    int32_t serial = 0;
-    R::FName key{0, 0};
+    void*     obj = nullptr;
+    R::SlotId slot;
+    R::FName  key{0, 0};
 };
 std::unordered_map<int32_t, Shadow> g_shadow;
 std::uint64_t g_posts[kBodies] = {};
@@ -74,21 +74,19 @@ void Post(const SG::Call& call) {
     const int body = call.tag - kTagBase;
     if (body < 0 || body >= kBodies) return;
     ++g_posts[body];
-    const int32_t idx = R::InternalIndexOf(obj);
-    if (idx < 0) return;
+    const R::SlotId idx = R::SlotOf(obj);
     const R::FName key = ue_wrap::prop::GetInteractableKey(obj);  // a field read on this domain
-    const int32_t serial = R::AllocateSlotSerial(idx);
-    Shadow& s = g_shadow[idx];
-    if (s.obj != obj || s.serial != serial || !SameName(s.key, key)) ++g_changed[body];
+    Shadow& s = g_shadow[idx.index];
+    if (s.obj != obj || s.slot != idx || !SameName(s.key, key)) ++g_changed[body];
     s.obj = obj;
-    s.serial = serial;
+    s.slot = idx;
     s.key = key;
 }
 
 // One live keyed prop, as the walk finds it.
 struct Truth {
     void*    obj;
-    int32_t  idx;
+    R::SlotId  idx;
     R::FName key;
 };
 
@@ -125,9 +123,9 @@ int g_indexNamed = 0;  // the key index's misses and stale entries named, per wo
 bool g_anotherChecked = false;  // the AnotherHolder check ran in this world
 
 void NoteMiss(std::unordered_map<int32_t, Run>& runs, std::unordered_map<int32_t, Run>& next, int& named,
-              const char* which, void* obj, int32_t idx, const std::wstring& keyStr) {
+              const char* which, void* obj, R::SlotId idx, const std::wstring& keyStr) {
     Run r{};
-    const auto it = runs.find(idx);
+    const auto it = runs.find(idx.index);
     if (it != runs.end() && it->second.obj == obj) r = it->second;
     r.obj = obj;
     ++r.samples;
@@ -136,10 +134,10 @@ void NoteMiss(std::unordered_map<int32_t, Run>& runs, std::unordered_map<int32_t
         ++named;
         const auto anyEid = coop::element::Registry::Get().EidForActor(obj);
         UE_LOGI("key_parity: %s PERSISTENT MISS (%d samples) %ls key='%ls' slot=%d eid=%u local-eid=%u", which,
-                r.samples, R::ClassNameOf(obj).c_str(), keyStr.c_str(), idx, static_cast<unsigned>(anyEid),
+                r.samples, R::ClassNameOf(obj).c_str(), keyStr.c_str(), idx.index, static_cast<unsigned>(anyEid),
                 static_cast<unsigned>(PT::GetPropElementIdForActor(obj)));
     }
-    next[idx] = r;
+    next[idx.index] = r;
 }
 
 // The shadow's starting point: every live keyed prop as it stands, the seed a real index takes when its
@@ -156,7 +154,7 @@ void SeedShadow() {
         if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;
         Shadow& s = g_shadow[i];
         s.obj = obj;
-        s.serial = R::AllocateSlotSerial(i);
+        s.slot = R::SlotOf(obj);
         s.key = ue_wrap::prop::GetInteractableKey(obj);
         ++seeded;
     }
@@ -193,7 +191,7 @@ Counts Sample() {
         if (isHand) continue;
         const R::FName key = ue_wrap::prop::GetInteractableKey(obj);
         if (key.ComparisonIndex == 0) continue;  // None: never indexed
-        truth.push_back(Truth{obj, i, key});
+        truth.push_back(Truth{obj, R::SlotOf(obj), key});
     }
     c.truth = truth.size();
 
@@ -203,7 +201,7 @@ Counts Sample() {
     std::unordered_map<void*, std::wstring> liveByActor;
     liveByActor.reserve(live.size());
     for (const auto& e : live)
-        if (R::IsLiveByIndex(e.actor, e.internalIdx)) liveByActor[e.actor] = e.key;
+        if (R::IsLiveAt(e.actor, e.internalIdx)) liveByActor[e.actor] = e.key;
 
     std::unordered_map<std::wstring, int> holders;
     holders.reserve(truth.size());
@@ -220,19 +218,18 @@ Counts Sample() {
             if (g_liveExamples < kExamples) {
                 ++g_liveExamples;
                 UE_LOGI("key_parity: live MISS #%d %ls key='%ls' slot=%d world=%ls", g_liveExamples,
-                        R::ClassNameOf(t.obj).c_str(), keyStr.c_str(), t.idx, LevelOf(t.obj).c_str());
+                        R::ClassNameOf(t.obj).c_str(), keyStr.c_str(), t.idx.index, LevelOf(t.obj).c_str());
             }
         } else if (li->second != keyStr) {
             ++c.liveStale;
             if (g_liveExamples < kExamples) {
                 ++g_liveExamples;
                 UE_LOGI("key_parity: live STALE #%d %ls key='%ls' indexed as '%ls' slot=%d", g_liveExamples,
-                        R::ClassNameOf(t.obj).c_str(), keyStr.c_str(), li->second.c_str(), t.idx);
+                        R::ClassNameOf(t.obj).c_str(), keyStr.c_str(), li->second.c_str(), t.idx.index);
             }
         }
-        const auto si = g_shadow.find(t.idx);
-        const bool seen = si != g_shadow.end() && si->second.obj == t.obj &&
-                          si->second.serial == R::SlotSerial(t.idx);
+        const auto si = g_shadow.find(t.idx.index);
+        const bool seen = si != g_shadow.end() && si->second.obj == t.obj && si->second.slot == t.idx;
         if (!seen || !SameName(si->second.key, t.key))
             NoteMiss(g_shadowRun, shadowNext, g_shadowPersistNamed, "shadow", t.obj, t.idx, keyStr);
         if (!seen) {
@@ -241,7 +238,7 @@ Counts Sample() {
             if (g_shadowExamples < kExamples) {
                 ++g_shadowExamples;
                 UE_LOGI("key_parity: shadow MISS #%d %ls key='%ls' slot=%d world=%ls", g_shadowExamples,
-                        R::ClassNameOf(t.obj).c_str(), keyStr.c_str(), t.idx, LevelOf(t.obj).c_str());
+                        R::ClassNameOf(t.obj).c_str(), keyStr.c_str(), t.idx.index, LevelOf(t.obj).c_str());
             }
         } else if (!SameName(si->second.key, t.key)) {
             ++c.shadowStale;
@@ -249,7 +246,7 @@ Counts Sample() {
                 ++g_shadowExamples;
                 UE_LOGI("key_parity: shadow STALE #%d %ls key='%ls' shadow='%ls' slot=%d", g_shadowExamples,
                         R::ClassNameOf(t.obj).c_str(), keyStr.c_str(), R::ToString(si->second.key).c_str(),
-                        t.idx);
+                        t.idx.index);
             }
         }
     }
@@ -324,7 +321,7 @@ Counts Sample() {
     coop::prop_key_index::DebugCollect(entries);
     c.indexEntries = entries.size();
     for (const auto& e : entries) {
-        if (!R::IsLiveByIndex(e.actor, e.idx)) {
+        if (!R::IsLiveAt(e.actor, e.idx)) {
             ++c.indexDead;  // its death not drained yet: a read drops it, and so does the summary's pass
             continue;
         }
@@ -332,8 +329,8 @@ Counts Sample() {
             ++c.indexStale;
             if (g_indexNamed < kExamples) {
                 ++g_indexNamed;
-                UE_LOGI("key_parity: index STALE entry key='%ls' slot=%d live=%d", e.key.c_str(), e.idx,
-                        R::IsLiveByIndex(e.actor, e.idx) ? 1 : 0);
+                UE_LOGI("key_parity: index STALE entry key='%ls' slot=%d live=%d", e.key.c_str(), e.idx.index,
+                        R::IsLiveAt(e.actor, e.idx) ? 1 : 0);
             }
         }
     }

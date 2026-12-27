@@ -209,9 +209,9 @@ void RefuseSubLevelTravel(const R::FName& level, void* author) {
         UE_LOGW("run_end_travel: REFUSED lib_C::loadLevel(\"%ls\") authored by %ls (#%llu) -- a session holds "
                 "one world, so the player stays in it", R::ToString(level).c_str(), R::ClassNameOf(author).c_str(), n);
     void* const trip = IsTripAuthor(author) ? author : nullptr;
-    const int32_t tripIdx = trip ? R::InternalIndexOf(trip) : -1;
+    const R::SlotId tripIdx = trip ? R::SlotOf(trip) : R::SlotId{};
     ue_wrap::game_thread::Post([tell, trip, tripIdx] {
-        if (trip && R::IsLiveByIndex(trip, tripIdx) && IsTripAuthor(trip)) {
+        if (trip && R::IsLiveAt(trip, tripIdx) && IsTripAuthor(trip)) {
             const bool ended = ue_wrap::component_calls::CallParamlessNamed(trip, L"K2_DestroyActor");
             UE_LOGI("run_end_travel: the %ls that came for the player ended with its trip ok=%d", R::ClassNameOf(trip).c_str(),
                     ended ? 1 : 0);

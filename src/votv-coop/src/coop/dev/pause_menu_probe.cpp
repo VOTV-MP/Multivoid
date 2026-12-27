@@ -77,7 +77,7 @@ bool  g_peerRun = false;     // a client runs the arms with M2: its host is its 
 bool  g_hostWatch = false;   // arm 4, the host only: it watches the client's M2 window
 int   g_cycle = 0;           // enterPause calls so far
 void* g_menu = nullptr;
-int32_t g_menuIdx = -1;
+R::SlotId g_menuIdx;
 void* g_screen = nullptr;
 void* g_enterFn = nullptr;
 void* g_resumeFn = nullptr;
@@ -152,8 +152,8 @@ Named Collect(void* menu) {
 }
 
 void LogNamed(const char* tag, const char* what, const Ident& a, const Ident& b) {
-    UE_LOGI("pmprobe m1 %s %s first=%p/%d %s=%p/%d same_ptr=%d same_serial=%d", tag, what, a.p, a.serial, tag,
-            b.p, b.serial, a.p == b.p ? 1 : 0, a.serial == b.serial ? 1 : 0);
+    UE_LOGI("pmprobe m1 %s %s first=%p/%d %s=%p/%d same_ptr=%d same_serial=%d", tag, what, a.p, a.slot.serial, tag,
+            b.p, b.slot.serial, a.p == b.p ? 1 : 0, a.slot.serial == b.slot.serial ? 1 : 0);
 }
 
 void DumpMenu(int cycle) {
@@ -165,8 +165,8 @@ void DumpMenu(int cycle) {
     DumpTree(tag, root, 4, &ids);
     const Named now = Collect(g_menu);
     UE_LOGI("pmprobe m1 c%d identity menu=%p/%d screen=%p/%d switcher_widgets=%p/%d VerticalBox_114=%p/%d", cycle,
-            now.menu.p, now.menu.serial, now.screen.p, now.screen.serial, now.switcher.p, now.switcher.serial,
-            now.vbox.p, now.vbox.serial);
+            now.menu.p, now.menu.slot.serial, now.screen.p, now.screen.slot.serial, now.switcher.p, now.switcher.slot.serial,
+            now.vbox.p, now.vbox.slot.serial);
     if (cycle == 1) {
         g_first = now;
         g_firstIds = std::move(ids);
@@ -179,7 +179,7 @@ void DumpMenu(int cycle) {
     size_t same = 0;
     for (const Ident& b : ids)
         for (const Ident& a : g_firstIds)
-            if (a.p == b.p && a.serial == b.serial) { ++same; break; }
+            if (a.p == b.p && a.slot.serial == b.slot.serial) { ++same; break; }
     UE_LOGI("pmprobe m1 tree first=%zu third=%zu same_objects=%zu -> the widgets are %s", g_firstIds.size(),
             ids.size(), same, same == ids.size() && same == g_firstIds.size() ? "KEPT across opens" : "REBUILT or changed");
 }
@@ -201,7 +201,7 @@ void Finish() {
     bind::Release();  // the delegates it bound are written back before the widgets they sit on can be freed
     rows::Teardown();
     // The game's own state, not our flag: a Fail between enterPause and the open edge leaves the menu opening.
-    if (ui::pause_menu_state::IsPauseMenuOpen() && g_menu && g_resumeFn && R::IsLiveByIndex(g_menu, g_menuIdx))
+    if (ui::pause_menu_state::IsPauseMenuOpen() && g_menu && g_resumeFn && R::IsLiveAt(g_menu, g_menuIdx))
         Call0(g_resumeFn);
     g_menuOpen = false;
     Release();
@@ -242,7 +242,7 @@ bool Prepare(coop::net::Session& s) {
     // The game's own reference to the menu: a field read on each pump tick until the gamemode has made it.
     g_menu = ue_wrap::ui_menu::PauseMenu();
     if (!g_menu) return false;
-    g_menuIdx = R::InternalIndexOf(g_menu);
+    g_menuIdx = R::SlotOf(g_menu);
     g_enterFn = R::FindFunction(R::ClassOf(g_menu), L"enterPause");
     g_resumeFn = R::FindFunction(R::ClassOf(g_menu), L"resume");
     g_screen = NS::DonorChild(g_menu, L"screen");
@@ -441,7 +441,7 @@ void Tick(coop::net::Session* s) {
         return Stage(Ph::Closed);
     }
     if (g_ph == Ph::HostWatch) return HostWatch();
-    if (g_menu && !R::IsLiveByIndex(g_menu, g_menuIdx)) return Fail("the pause menu was destroyed");
+    if (g_menu && !R::IsLiveAt(g_menu, g_menuIdx)) return Fail("the pause menu was destroyed");
     Run();
 }
 

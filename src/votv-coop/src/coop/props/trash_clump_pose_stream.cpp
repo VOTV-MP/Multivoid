@@ -58,7 +58,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
             if (d.actor != mirror || d.lastEid != snap.eid) {   // first pose for this eid, or the mirror actor changed
                 AD::ResetDriveState(d);
                 d.actor    = mirror;
-                d.actorIdx = R::InternalIndexOf(mirror);  // rooted + live here; cache for IsLiveByIndex
+                d.actorIdx = R::SlotOf(mirror);  // rooted + live here; cache for IsLiveAt
                 d.lastEid  = snap.eid;
             }
             AD::BeginLerpToPose(d, ue_wrap::FVector{snap.x, snap.y, snap.z},

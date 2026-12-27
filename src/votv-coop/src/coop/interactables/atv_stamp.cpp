@@ -96,7 +96,7 @@ void ReadHostTraps() {
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
         bool trap = false;
-        if (!R::IsLiveByIndex(e.actor, e.idx) || !A::ReadTrap(e.actor, trap) || trap == e.hostTrap) continue;
+        if (!R::IsLiveAt(e.actor, e.idx) || !A::ReadTrap(e.actor, trap) || trap == e.hostTrap) continue;
         e.hostTrap = trap;
         e.stampDue = true;
     }
@@ -116,7 +116,7 @@ void SendToReadyClients(coop::net::Session& s, const coop::net::AtvStatePayload&
 void SendStamps(coop::net::Session& s, uint64_t nowMs) {
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
-        if (!e.stampDue || nowMs < e.stampRetryMs || !R::IsLiveByIndex(e.actor, e.idx)) continue;
+        if (!e.stampDue || nowMs < e.stampRetryMs || !R::IsLiveAt(e.actor, e.idx)) continue;
         coop::net::AtvStatePayload p{};
         if (!ReadPayload(e, kv.first, e.seatOccupant, e.seatSyncer, /*adopt*/false, p)) {
             e.stampRetryMs = nowMs + kRetryMs;

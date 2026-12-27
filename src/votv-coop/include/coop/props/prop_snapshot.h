@@ -25,7 +25,7 @@ void SetSession(coop::net::Session* session);
 // (1..kMaxPeers-1 for clients on the host). With no drain in progress it copies the element
 // Registry's Prop rows -- actor, eid and internal index -- under the registry mutex, skipping
 // the dead and the dying, and sets the drain target; with a drain to a DIFFERENT slot in
-// progress it queues `peerSlot` for afterwards. The dying test is IsLiveByIndex on the
+// progress it queues `peerSlot` for afterwards. The dying test is IsLiveAt on the
 // GUObjectArray slot rather than IsLive on the pointer, because a mass purge fires no
 // K2_DestroyActor and reading a freed pointer faults. So the per-reconnect cost is a bounded
 // copy out of a tracked structure, not a GUObjectArray walk, and no ProcessEvent dispatch.

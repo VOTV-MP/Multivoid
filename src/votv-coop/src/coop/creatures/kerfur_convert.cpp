@@ -104,7 +104,7 @@ void RefuseOnClient(coop::net::Session* s, const sg::Call& c, bool toProp, bool 
 // skips its return, and the entry it leaves is replaced by the next verb on that object. Game thread.
 struct OpenVerb {
     void*         object;
-    int32_t       idx;
+    R::SlotId       idx;
     void*         function;
     EL::ElementId eid;
     bool          toProp;
@@ -144,7 +144,7 @@ sg::Verdict OnVerbPre(const sg::Call& c) {
         RefuseOnClient(s, c, toProp, press);
         return sg::Verdict::Cancel;
     }
-    const OpenVerb entry{c.object, R::InternalIndexOf(c.object), c.function,
+    const OpenVerb entry{c.object, R::SlotOf(c.object), c.function,
                          EL::Registry::Get().EidForActor(c.object), toProp,
                          coop::kerfur_convert_host::RequestSlotFor(c.object)};
     for (OpenVerb& o : g_open) {

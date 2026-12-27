@@ -53,7 +53,7 @@ struct SeedCounts { int liveFound = 0; int newlyTracked = 0; int cdo = 0; int dy
 // read.
 std::atomic<bool>     g_seededOnce{false};
 std::atomic<void*>    g_seedWorld{nullptr};
-std::atomic<int32_t>  g_seedWorldIdx{-1};
+std::atomic<R::SlotId> g_seedWorldSlot{R::SlotId{}};
 std::atomic<uint64_t> g_seedGeneration{0};
 // The purge-episode flag: the reaper detected a mass purge and the registry is draining dead
 // elements until the episode-end re-seed. The world stamp alone is not enough: the boot and
@@ -178,7 +178,7 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
         }
         if (w) {
             g_seedWorld.store(w, std::memory_order_release);
-            g_seedWorldIdx.store(R::InternalIndexOf(w), std::memory_order_release);
+            g_seedWorldSlot.store(R::SlotOf(w), std::memory_order_release);
         }
         // Bumped on every walk, even with no gameplay world resolved: every coherence-restoring
         // event is a generation bump, and the deferred-slot flush in prop_snapshot keys on it.
@@ -215,11 +215,11 @@ bool HasSeededOnce() {
 }
 
 bool IsRegistrySeededForCurrentWorld() {
-    // O(1): IsLiveByIndex reads only the slot metadata at the captured index, never the possibly
+    // O(1): IsLiveAt reads only the slot metadata of the captured SlotId, never the possibly
     // freed world's memory. The instant a world swap's purge kills the stamped world this reads
     // false, and the next walk re-stamps the new one.
     void* w = g_seedWorld.load(std::memory_order_acquire);
-    return w && R::IsLiveByIndex(w, g_seedWorldIdx.load(std::memory_order_acquire));
+    return w && R::IsLiveAt(w, g_seedWorldSlot.load(std::memory_order_acquire));
 }
 
 uint64_t SeedGeneration() {
@@ -246,8 +246,7 @@ std::atomic<bool> g_reaperInGameplay{false};
 
 struct ReseedItem {
     void*   obj;
-    int32_t idx;     // InternalIndex captured at match time
-    int32_t serial;  // SlotSerial captured at match time (D1 re-verify pair)
+    R::SlotId slot;  // captured at match time (D1 re-verify)
 };
 
 // All game thread: the hub passes, the drain and the synchronous walks share it.
@@ -293,8 +292,7 @@ void BumpSeedGeneration_() {
 void ReseedPassBegin_(void*, bool) { g_reseedScratch.clear(); }
 
 void ReseedMatch_(void*, void* obj) {
-    const int32_t idx = R::InternalIndexOf(obj);
-    g_reseedScratch.push_back(ReseedItem{obj, idx, R::SlotSerial(idx)});
+    g_reseedScratch.push_back(ReseedItem{obj, R::SlotOf(obj)});
 }
 
 size_t ReseedPassComplete_(void*, bool isFull, uint32_t worldGen) {
@@ -431,8 +429,7 @@ void DrainReseedQueue() {
         ++processed;
         // The cross-frame re-verify: slot reads first (index and serial), the world term only on a
         // slot-and-serial-live object; never a bare IsLive on a pointer that aged across ticks.
-        if (!R::IsLiveByIndex(it.obj, it.idx)) continue;
-        if (R::SlotSerial(it.idx) != it.serial) continue;
+        if (!R::IsLiveAt(it.obj, it.slot)) continue;
         if (ue_wrap::world_identity::WorldOf(it.obj) != ue_wrap::world_identity::CurrentWorld()) {
             ++g_reseedDrainedRejects;  // a dying-world actor
             continue;                  

@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstddef>
 #include <cstdint>
 #include <mutex>
@@ -31,7 +33,7 @@ inline constexpr size_t kKnownKeyedPropsCap = 16384;
 // MarkPropElement / UnmarkKnownKeyedProp / ReapDeadLocalPropElements call these
 // two; every other index access goes through the public header's lookups.
 // Caller must hold NO other mutex (the tracked-keys mutex is a LEAF).
-void TrackKeyForActor_(void* actor, const std::wstring& key, int32_t internalIdx);
+void TrackKeyForActor_(void* actor, const std::wstring& key, ue_wrap::reflection::SlotId internalIdx);
 void EraseTrackedKeyForActor_(void* actor);
 
 }  // namespace coop::prop_element_tracker

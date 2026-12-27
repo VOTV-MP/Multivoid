@@ -259,10 +259,10 @@ struct VelocityState {
 VelocityState GetPhysicsVelocity(void* prop, bool linearOnly = false);
 
 // One actor the nearby-same-class scan accepted: right class, right list_props row, inside the
-// radius. `objIndex` is its GUObjectArray slot, which is the order the scan walks in.
+// radius. `objIndex` is its SlotId, whose index is the order the scan walks in.
 struct NearbyCandidate {
     void*   actor    = nullptr;
-    int32_t objIndex = -1;
+    ue_wrap::reflection::SlotId objIndex;
     float   distCm   = 0.f;
 };
 

@@ -112,9 +112,9 @@ std::vector<uint64_t> GpusNear(void* body) {
         Walk* walk = static_cast<Walk*>(ctx);
         ue_wrap::FVector at{};
         if (!obj || !E::TryGetActorLocation(obj, at) || DG::Dist(walk->at, at) > kNearCm) return;
-        const int32_t idx = R::InternalIndexOf(obj);
-        walk->out->push_back((static_cast<uint64_t>(static_cast<uint32_t>(idx)) << 32) |
-                             static_cast<uint32_t>(R::AllocateSlotSerial(idx)));
+        const R::SlotId idx = R::SlotOf(obj);
+        walk->out->push_back((static_cast<uint64_t>(static_cast<uint32_t>(idx.index)) << 32) |
+                             static_cast<uint32_t>(idx.serial));
     }, &w);
     return out;
 }

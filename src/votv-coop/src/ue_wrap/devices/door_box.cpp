@@ -46,7 +46,7 @@ bool  g_timelineFailed = false;         // the engine class held no Play or Reve
 // swing and carries the same note). Entries clear on completion or snap.
 struct Verify {
     void* actor;
-    int32_t idx;
+    ue_wrap::reflection::SlotId idx;
     bool want;
     bool isLocker;
     std::chrono::steady_clock::time_point deadline;
@@ -241,7 +241,7 @@ bool ApplyOpened(void* actor, bool want) {
     }
     // Verify + force-snap for the far-frozen-timeline case, where the swing can be read.
     if (SwingReadable(*d))
-        g_verify.push_back(Verify{ actor, R::InternalIndexOf(actor), want, isLocker,
+        g_verify.push_back(Verify{ actor, R::SlotOf(actor), want, isLocker,
                                    std::chrono::steady_clock::now() + std::chrono::milliseconds(1500) });
     return true;
 }
@@ -257,7 +257,7 @@ void TickVerify() {
     if (g_verify.empty()) return;
     const auto now = std::chrono::steady_clock::now();
     for (auto it = g_verify.begin(); it != g_verify.end();) {
-        if (!R::IsLiveByIndex(it->actor, it->idx)) { it = g_verify.erase(it); continue; }
+        if (!R::IsLiveAt(it->actor, it->idx)) { it = g_verify.erase(it); continue; }
         const ClassDesc& d = it->isLocker ? g_locker : g_console;
         const float alpha = *reinterpret_cast<const float*>(
             reinterpret_cast<const char*>(it->actor) + d.offAlpha);

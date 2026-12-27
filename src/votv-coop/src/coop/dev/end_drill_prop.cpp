@@ -61,7 +61,7 @@ bool PropReady(Leg& leg) {
 
 void TellEnd(uint32_t eid) {
     if (coop::element::Prop* const el = coop::element::PropMirrors().Get(eid))
-        PT::RetireDeadLocal(eid, el->GetActor(), el->GetInternalIdx(), el->GetSlotSerial());
+        PT::RetireDeadLocal(eid, el->GetActor(), el->Slot());
     coop::net::PropDestroyPayload gone{};
     gone.elementId = eid;
     Sess()->SendPropDestroy(gone);

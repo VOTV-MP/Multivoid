@@ -19,7 +19,7 @@
 #include "coop/props/prop_echo_suppress.h"    // MarkIncomingDestroy (the silencer)
 #include "coop/props/prop_element_tracker.h"  // UnmarkKnownKeyedProp
 #include "ue_wrap/engine/engine.h"             // DestroyActor
-#include "ue_wrap/core/reflection.h"         // IsLiveByIndex
+#include "ue_wrap/core/reflection.h"         // IsLiveAt
 #include "ue_wrap/core/types.h"             // FVector
 
 #include <vector>
@@ -54,10 +54,10 @@ inline void UnmarkAndDestroy(void* actor) {
 
 // Find the SINGLE unconsumed candidate within kExactMatchR2Cm of `key`.
 //
-// `Cand` must expose float `.x .y .z`, `void* .actor`, int32_t `.idx`
-// (the InternalIndex captured at collect time, for the GC-robust
-// IsLiveByIndex liveness check -- the candidate raw ptr lives across the
-// multi-second bracket and must not be deref'd before the index check).
+// `Cand` must expose float `.x .y .z`, `void* .actor`, reflection::SlotId `.idx`
+// (the SlotId captured at collect time, for the GC-robust
+// IsLiveAt liveness check -- the candidate raw ptr lives across the
+// multi-second bracket and must not be deref'd before the slot check).
 // `secondaryOk(const Cand&)` applies any per-class tie-break (e.g. chipType
 // equality for pile; always-true for kerfur). `consumed` is parallel to
 // `cands` (same size); the CALLER marks the returned index consumed.
@@ -84,7 +84,7 @@ int FindExactMatch(const std::vector<Cand>& cands,
         const float dz = cands[i].z - key.Z;
         if (dx * dx + dy * dy + dz * dz > kExactMatchR2Cm) continue;
         if (!secondaryOk(cands[i])) continue;
-        if (!ue_wrap::reflection::IsLiveByIndex(cands[i].actor, cands[i].idx)) continue;
+        if (!ue_wrap::reflection::IsLiveAt(cands[i].actor, cands[i].idx)) continue;
         ++matchCount;
         matchIdx = i;
     }

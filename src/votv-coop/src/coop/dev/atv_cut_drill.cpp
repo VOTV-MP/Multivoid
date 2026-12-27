@@ -316,7 +316,7 @@ bool MoveCopy(float aside, float up, float turn, float speed, float axle = 0.f) 
 // The corrector's next cut of the copy after `cursor` that found it at `minSpeed` or faster.
 bool AwaitCut(uint32_t cursor, float minSpeed, DE::Rec& cut) {
     int32_t copy = -1;
-    OnGt([&] { copy = ue_wrap::reflection::InternalIndexOf(AD::Atv(g_key)); });
+    OnGt([&] { copy = ue_wrap::reflection::SlotIndexOf(AD::Atv(g_key)); });
     return Await("the corrector's cut of the copy", kSignalS, [&] {
         while (DE::Next(DE::kCut, cursor, cut))
             if (cut.i0 == copy && cut.f2 >= minSpeed) return true;
@@ -439,7 +439,7 @@ bool FollowsCrawl() {
             to = coop::atv_corrector::ReadCounters();
             void* const atv = AD::Atv(g_key);
             if (!atv) return;
-            const int32_t copy = ue_wrap::reflection::InternalIndexOf(atv);
+            const int32_t copy = ue_wrap::reflection::SlotIndexOf(atv);
             while (DE::Next(DE::kAxle, axleCursor, r)) {
                 if (r.i0 != copy) continue;
                 moves = r.i1 == 0;

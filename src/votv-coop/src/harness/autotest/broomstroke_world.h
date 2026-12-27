@@ -125,7 +125,7 @@ bool StrikerBody(bool striking, uint8_t strikerSlot, ue_wrap::FVector& at);
 // so both peers name the same one; its trash count read at the pick.
 struct Dispenser {
     void*            pile = nullptr;
-    int32_t          idx = 0;
+    ue_wrap::reflection::SlotId          idx;
     std::wstring     key;
     ue_wrap::FVector pos{};
 };

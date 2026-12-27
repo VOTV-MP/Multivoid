@@ -68,12 +68,12 @@ const char* TagOf(Arm a) {
 // ---- the door ----
 
 void*    g_door = nullptr;
-int32_t  g_doorIdx = 0;
+R::SlotId  g_doorIdx;
 Clock::time_point g_findNext{};
 
 // The one door door_drill_door names, found by one walk of the object array each 250 ms until it is.
 void* FindDoor() {
-    if (g_door && R::IsLiveByIndex(g_door, g_doorIdx)) return g_door;
+    if (g_door && R::IsLiveAt(g_door, g_doorIdx)) return g_door;
     g_door = nullptr;
     const auto now = Clock::now();
     if (now < g_findNext) return nullptr;
@@ -87,7 +87,7 @@ void* FindDoor() {
         if (!o || !R::IsLive(o) || !D::IsDoor(o) || R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
         if (R::ToString(R::NameOf(o)) != want) continue;
         g_door = o;
-        g_doorIdx = R::InternalIndexOf(o);
+        g_doorIdx = R::SlotOf(o);
         return g_door;
     }
     return nullptr;

@@ -66,7 +66,7 @@ constexpr float kSnapPx = 4000.f;  // a jump beyond a window's plausible screen
 // 25..80 ms). Both terms earn their place: a sender frame with no new position still sends (same
 // pos, new seq) and must not reopen the ease window, and the adaptive width kills the 60/60
 // aliasing beat as well as the staircase when the sender's frame rate dips. Its own tiny buffer,
-// NOT the actor-eid interpolator -- a keyless screen coord has no actor and no IsLiveByIndex.
+// NOT the actor-eid interpolator -- a keyless screen coord has no actor and no IsLiveAt.
 struct CursorInterp {
     float curX = 0, curY = 0;
     float targetX = 0, targetY = 0;

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
@@ -57,7 +58,7 @@ extern uint64_t g_nextPickMs;
 // The target, picked alike on both peers.
 extern uint32_t        g_eid;
 extern void*           g_actor;
-extern int32_t         g_actorIdx;
+extern ue_wrap::reflection::SlotId         g_actorIdx;
 extern ue_wrap::FVector g_pos;
 extern int             g_records0;
 extern uint64_t        g_r0;         // race and two: the hash of the target's record 0 at the pick

@@ -75,8 +75,8 @@ void SendAtvDestroy(const std::wstring& key) {
 // "Live", for the index: live by index, an ATV, and in the world this peer is in now. IsAtv comes
 // before any key read, since GetKeyString reads a fixed offset, and the world test is what the old
 // "found is authoritative" prune carried through the hub's world filter.
-bool LiveInThisWorld(void* actor, int32_t idx) {
-    return R::IsLiveByIndex(actor, idx) && A::IsAtv(actor) && W::WorldOf(actor) == W::CurrentWorld();
+bool LiveInThisWorld(void* actor, R::SlotId idx) {
+    return R::IsLiveAt(actor, idx) && A::IsAtv(actor) && W::WorldOf(actor) == W::CurrentWorld();
 }
 
 // Past the cap a saying is counted and not stored: a client's keys come off the wire, and an unbounded
@@ -142,7 +142,7 @@ uint32_t g_indexGen = 0;  // world gen of the last completed pass (stale-gen ind
 namespace {
 size_t   g_lastLogCount = SIZE_MAX;
 uint64_t g_lastLogHash  = 0;
-struct ScanFound { std::wstring key; void* obj; int32_t idx; };
+struct ScanFound { std::wstring key; void* obj; R::SlotId idx; };
 std::vector<ScanFound> g_scanFound;   // pass scratch (GT-only)
 
 void HubPassBegin(void*, bool) {
@@ -155,7 +155,7 @@ void HubMatch(void*, void* obj) {
     if (!R::IsLive(obj)) return;
     std::wstring key = A::GetKeyString(obj);
     if (key.empty() || key == L"None") return;   // not yet keyed -- the next pass picks it up
-    g_scanFound.push_back({ std::move(key), obj, R::InternalIndexOf(obj) });
+    g_scanFound.push_back({ std::move(key), obj, R::SlotOf(obj) });
 }
 
 // Host: a key the index just gained goes to every connected client. The liveness is read again first
@@ -188,7 +188,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
         const AtvEntry& row = it->second;
         const bool live = LiveInThisWorld(row.actor, row.idx);
         const bool keep = isFull ? live && A::GetKeyString(row.actor) == it->first
-                                 : R::IsLiveByIndex(row.actor, row.idx);
+                                 : R::IsLiveAt(row.actor, row.idx);
         if (keep) { ++it; continue; }
         // Residual: in the <= 100 ms before CurrentWorld()'s memo moves at a host world swap, the old
         // world's rows still compare equal, so a destroy can reach a client still in its own world. The
@@ -264,7 +264,7 @@ void RegisterWithScanHub() {
 void AdoptNative(const std::wstring& key, void* actor) {
     AtvEntry e{};
     e.actor = actor;
-    e.idx   = R::InternalIndexOf(actor);
+    e.idx   = R::SlotOf(actor);
     e.world = W::WorldOf(actor);
     e.key = key;
     g_atvs[key] = std::move(e);
@@ -279,9 +279,9 @@ bool AnnounceableAtvKey(const std::wstring& key) {
 
 size_t ForEachAnnounceableAtv(void (*fn)(void* ctx, void* actor, const std::wstring& key), void* ctx) {
     struct Walk { void (*fn)(void*, void*, const std::wstring&); void* ctx; } walk{fn, ctx};
-    return A::ForEachAtv([](void* p, void* actor, int32_t idx) {
+    return A::ForEachAtv([](void* p, void* actor, int32_t) {
         const Walk* w = static_cast<const Walk*>(p);
-        if (!detail::LiveInThisWorld(actor, idx)) return;
+        if (!detail::LiveInThisWorld(actor, R::SlotOf(actor))) return;
         const std::wstring key = A::GetKeyString(actor);
         if (AnnounceableAtvKey(key)) w->fn(w->ctx, actor, key);
     }, &walk);

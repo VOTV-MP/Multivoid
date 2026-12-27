@@ -143,7 +143,7 @@ void* WallAttachCompOf(void* actor) {
 // then a stick after a flight) is benign.
 struct Pending {
     void*   prop = nullptr;
-    int32_t internalIdx = -1;
+    R::SlotId internalIdx;
     bool    unstick = false;
 };
 constexpr int kMaxPending = 8;
@@ -154,7 +154,7 @@ int g_pendingCount = 0;
 void Record(void* prop, bool unstick) {
     Pending p{};
     p.prop = prop;
-    p.internalIdx = R::InternalIndexOf(prop);  // live: it is the comp's owner mid-dispatch
+    p.internalIdx = R::SlotOf(prop);  // live: it is the comp's owner mid-dispatch
     p.unstick = unstick;
     std::lock_guard<std::mutex> lk(g_pendingMutex);
     // Dedupe a re-fired record for the same prop and edge still settling (the trace can re-enter
@@ -451,7 +451,7 @@ void Tick() {
     if (!s || !s->connected()) return;
     for (int i = 0; i < nReady; ++i) {
         void* prop = ready[i].prop;
-        if (!prop || !R::IsLiveByIndex(prop, ready[i].internalIdx)) continue;  // died since the record
+        if (!prop || !R::IsLiveAt(prop, ready[i].internalIdx)) continue;  // died since the record
         const bool frozen = ue_wrap::prop::IsFrozen(prop);
         const bool statiq = ue_wrap::prop::IsStatic(prop);
         if (ready[i].unstick) {

@@ -56,7 +56,7 @@ unsigned TransparentBypassesArmed();
 // Queue `task` to run on the game thread in the mod's frame (RunFrame). A task posted inside the
 // game world's tick runs at that tick's end; one posted later waits for the next, and across a level
 // load, which ticks no world, it waits the load out. So a task holding a raw object pointer tests it by
-// its slot before it reads it (reflection::IsLiveByIndex): a collection may have run since. Thread-safe,
+// its slot before it reads it (reflection::IsLiveAt): a collection may have run since. Thread-safe,
 // returns at once, FIFO; a task may post further tasks, which run in the same frame.
 void Post(Task task);
 

@@ -466,7 +466,7 @@ void DrainClientMirrors() {
         if (!mirror->IsMirror()) { ++nHostElems; continue; }
         ++nMirrorElems;
         void* actor = mirror->GetActor();
-        // IsLiveByIndex, not IsLive: this drain also runs on the quit-to-menu teardown, where the
+        // IsLiveAt, not IsLive: this drain also runs on the quit-to-menu teardown, where the
         // world is already dying and a recycled slot passes IsLive; destroying the foreign occupant
         // is fatal.
         if (actor && g_k2DestroyFn && mirror->HoldsLive(actor)) {

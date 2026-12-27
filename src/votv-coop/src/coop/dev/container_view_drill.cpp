@@ -56,12 +56,12 @@ struct WalkOutcome {
     uint32_t gen = 0;
     int result = 0;              // 0 walking, 1 arrived, 2 no ATV or no arrival
     void* arrivedAt = nullptr;
-    int32_t pickedIdx = -1;      // the ATV's slot, read at the pick, while it was surely live
+    R::SlotId pickedIdx;      // the ATV's slot, read at the pick, while it was surely live
 };
 std::mutex g_walkMu;
 WalkOutcome g_walk;  // guarded by g_walkMu
 
-void Publish(uint32_t gen, int result, void* arrivedAt, int32_t pickedIdx) {
+void Publish(uint32_t gen, int result, void* arrivedAt, R::SlotId pickedIdx) {
     std::lock_guard<std::mutex> lk(g_walkMu);
     if (g_walk.gen != gen) return;
     g_walk.result = result;
@@ -77,7 +77,7 @@ WalkOutcome ReadWalk() {
 Phase   g_phase = Phase::Unpicked;
 FVector g_start{};
 void*   g_atv = nullptr;
-int32_t g_atvIdx = -1;
+R::SlotId g_atvIdx;
 void*   g_container = nullptr;
 int     g_openWithin = 0;  // ticks the view was open with the ATV within reach
 int     g_openBeyond = 0;  // ticks the view was open with the ATV past it
@@ -104,7 +104,7 @@ float HorizDist(const FVector& a, const FVector& b) {
 bool Margin(float& out) {
     FVector eye{}, c{};
     float r = 0.f, arm = 0.f;
-    if (!R::IsLiveByIndex(g_atv, g_atvIdx)) return false;
+    if (!R::IsLiveAt(g_atv, g_atvIdx)) return false;
     void* const player = coop::players::Registry::Get().Local();
     if (!E::ReadMainPlayerCameraLocation(player, eye) || !E::ReadMainPlayerArmLength(player, arm)) return false;
     if (!E::ActorReachSphere(g_atv, c, r)) return false;
@@ -119,7 +119,7 @@ void Done(const char* verdict) {
 }
 
 // The ATV this peer's navmesh reaches by the shortest walk, as the keypad drill picks its keypad.
-bool PickAtv(void* player, const FVector& at, DR::DirectorGoal& goal, float& lenOut, int32_t& idxOut) {
+bool PickAtv(void* player, const FVector& at, DR::DirectorGoal& goal, float& lenOut, R::SlotId& slotOut) {
     void* const cls = OI::ClassByName(L"ATV_C");
     if (!cls) return false;
     struct Cand { void* atv; FVector pos; float dist; };
@@ -142,7 +142,7 @@ bool PickAtv(void* player, const FVector& at, DR::DirectorGoal& goal, float& len
         goal.targetActor = c.atv;
         goal.targetPos = c.pos;
         lenOut = len;
-        idxOut = R::InternalIndexOf(c.atv);
+        slotOut = R::SlotOf(c.atv);
     }
     if (!goal.targetActor)
         UE_LOGW("[CVIEW-DRILL] client at (%.0f,%.0f,%.0f): %zu ATV(s), none with a route that ends beside it", at.X,
@@ -169,7 +169,7 @@ DWORD WINAPI WalkerThread(LPVOID arg) {
     goal->reachCm = kStandCm;
     goal->epoch = a.epoch;
     auto len = std::make_shared<float>(0.f);
-    auto idx = std::make_shared<int32_t>(-1);
+    auto idx = std::make_shared<R::SlotId>();
     if (walk == Walk::ToAtv) {
         const int picked = GT::RunAndWait([goal, len, idx](std::atomic<int>& done) {
             void* p = coop::players::Registry::Get().Local();
@@ -181,7 +181,7 @@ DWORD WINAPI WalkerThread(LPVOID arg) {
             done.store(PickAtv(p, at, *goal, *len, *idx) ? 1 : 2);
         });
         if (picked != 1) {
-            Publish(gen, 2, nullptr, -1);
+            Publish(gen, 2, nullptr, {});
             return 0;
         }
     } else {
@@ -211,7 +211,7 @@ void StartWalk(Walk walk) {
         // No walker, no walk: the outcome says so at once, rather than the drill waiting on a result
         // nothing will publish.
         UE_LOGW("[CVIEW-DRILL] client: the walker thread did not start (error %lu)", ::GetLastError());
-        Publish(gen, 2, nullptr, -1);
+        Publish(gen, 2, nullptr, {});
         return;
     }
     ::CloseHandle(h);
@@ -236,7 +236,7 @@ void ClientTick() {
         }
         g_atv = w.arrivedAt;
         g_atvIdx = w.pickedIdx;
-        if (!R::IsLiveByIndex(g_atv, g_atvIdx)) {
+        if (!R::IsLiveAt(g_atv, g_atvIdx)) {
             Done("the ATV is gone after the walk -- INCONCLUSIVE");
             return;
         }
@@ -321,11 +321,11 @@ void OnDisconnect() {
         ++g_walk.gen;
         g_walk.result = 0;
         g_walk.arrivedAt = nullptr;
-        g_walk.pickedIdx = -1;
+        g_walk.pickedIdx = {};
     }
     g_phase = Phase::Unpicked;
     g_atv = nullptr;
-    g_atvIdx = -1;
+    g_atvIdx = {};
     g_container = nullptr;
     g_openWithin = g_openBeyond = 0;
     g_lastMargin = 0.f;

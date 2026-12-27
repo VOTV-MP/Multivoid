@@ -50,7 +50,7 @@ struct Entry {
     std::wstring path;                  // the file this picture has now, whether or not it exists
     State state = State::Queued;
     ue_wrap::GcPin texture;             // the picture's texture, once built
-    int32_t textureIdx = -1;
+    R::SlotId textureIdx;
     bool textureTried = false;          // a texture build that failed is not asked again for this file
     bool looksOut = true;               // the head was turned to the picture when it was taken
     const char* why = "";               // a literal: what made the picture fail, for WhyOf
@@ -134,7 +134,7 @@ void TakeWorldChange() {
     if (!g_worldChanged.exchange(false, std::memory_order_acq_rel)) return;
     for (Entry& e : g_entries) {
         e.texture.Release();
-        e.textureIdx = -1;
+        e.textureIdx = {};
         e.textureTried = false;
         if (e.state == State::Baking) e.state = State::Queued;
     }
@@ -225,7 +225,7 @@ void Request(const std::vector<std::string>& names, Framing framing) {
         if (g_active >= 0 && &g_entries[static_cast<size_t>(g_active)] == e) g_active = -1;
         e->path = path;
         e->texture.Release();
-        e->textureIdx = -1;
+        e->textureIdx = {};
         e->textureTried = false;
         e->why = "";
         e->state = FileHasBytes(path) ? State::Ready : State::Queued;
@@ -291,7 +291,7 @@ void* TextureFor(const std::string& name, Framing framing) {
     TakeWorldChange();
     Entry* const e = Find(name, framing);
     if (!e || e->state != State::Ready) return nullptr;
-    if (e->texture.Held() && R::IsLiveByIndex(e->texture.Raw(), e->textureIdx)) return e->texture.Raw();
+    if (e->texture.Held() && R::IsLiveAt(e->texture.Raw(), e->textureIdx)) return e->texture.Raw();
     if (e->textureTried && !e->texture.Held()) return nullptr;
     e->texture.Release();
     e->textureTried = true;
@@ -302,7 +302,7 @@ void* TextureFor(const std::string& name, Framing framing) {
         UE_LOGW("skin_thumbs: the picture of '%s' did not become a texture", name.c_str());
         return nullptr;
     }
-    e->textureIdx = R::InternalIndexOf(tex);
+    e->textureIdx = R::SlotOf(tex);
     return tex;
 }
 

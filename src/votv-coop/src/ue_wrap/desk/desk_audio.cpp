@@ -58,7 +58,7 @@ Clock::time_point g_nextResolveTry{};
 // ---- instance-level cache (refreshed ONLY here / on EnsureResolved -- the
 // Func-patch hot path never triggers a walk; see IndexOfComp) ----
 void*   g_desk = nullptr;
-int32_t g_deskIdx = -1;
+R::SlotId g_deskIdx;
 void*   g_comps[kCompCount] = {};
 void*   g_sigComp = nullptr;      // the desk signalSound (same lifecycle as g_comps)
 bool    g_compsValid = false;
@@ -66,7 +66,7 @@ bool    g_compsValid = false;
 // Mirror-side cue cache: short name -> USoundBase* (validated live on use).
 // A null entry = NEGATIVE cache (the name failed to resolve once; never
 // re-walk per packet -- the install-loop-bomb class).
-struct CueEntry { void* obj; int32_t idx; };
+struct CueEntry { void* obj; R::SlotId idx; };
 std::unordered_map<std::string, CueEntry> g_cueCache;
 
 void RefreshInstanceCache() {
@@ -93,7 +93,7 @@ void RefreshInstanceCache() {
     }
     g_sigComp = sig;
     g_desk = d;
-    g_deskIdx = R::InternalIndexOf(d);
+    g_deskIdx = R::SlotOf(d);
     g_compsValid = true;
 }
 
@@ -133,7 +133,7 @@ void OnGone(void*) {
     g_compsValid = false;
     g_desk = nullptr;
     g_sigComp = nullptr;
-    g_deskIdx = -1;
+    g_deskIdx = {};
     for (void*& c : g_comps) c = nullptr;
 }
 
@@ -145,7 +145,7 @@ bool EnsureResolved() {
         g_group = class_ready::Watch(kNames, 2, &OnReady, &OnGone, nullptr);
     }
     if (!class_ready::IsReady(g_group)) return false;
-    if (g_compsValid && g_desk && R::IsLiveByIndex(g_desk, g_deskIdx)) return true;
+    if (g_compsValid && g_desk && R::IsLiveAt(g_desk, g_deskIdx)) return true;
 
     // The desk's components are an instance, which keeps its own pace: one read a second until they are built.
     const auto now = Clock::now();
@@ -163,13 +163,13 @@ bool IsSignalSound(void* comp) {
     // pointer compare on the miss path; liveness only on a match (the
     // IndexOfComp discipline -- a recycled address must never spoof-route).
     if (!g_compsValid || !comp || comp != g_sigComp) return false;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     return true;
 }
 
 bool SelfTestSignalSound(bool on) {
     if (!g_compsValid || !g_sigComp) return false;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     if (on) return component_calls::Activate(g_sigComp, true);   // bReset=true: the measured playSignal operand shape
     return component_calls::CallParamlessNamed(g_sigComp, L"Deactivate");
 }
@@ -184,7 +184,7 @@ int IndexOfComp(void* comp) {
         if (g_comps[i] == comp) {
             // Match (rare: a desk sound) -- validate the desk is still the
             // live instance so a recycled address can never spoof-forward.
-            if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return -1; }
+            if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return -1; }
             return i;
         }
     }
@@ -208,14 +208,14 @@ bool ReadCueName(void* comp, char* out, int cap) {
 
 bool ReadLoopActive(int compIdx, bool& outActive) {
     if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return false;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     return component_calls::IsActive(g_comps[compIdx], outActive);
 }
 
 bool ReplayPlay(int compIdx, const char* cueName) {
     if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid || !cueName || !cueName[0])
         return false;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     void* comp = g_comps[compIdx];
 
     // Resolve the cue (cached; looked up by name only on first sight).
@@ -223,13 +223,13 @@ bool ReplayPlay(int compIdx, const char* cueName) {
     auto it = g_cueCache.find(cueName);
     if (it != g_cueCache.end()) {
         if (!it->second.obj) return false;  // negative-cached: known-unresolvable name
-        if (R::IsLiveByIndex(it->second.obj, it->second.idx)) cue = it->second.obj;
+        if (R::IsLiveAt(it->second.obj, it->second.idx)) cue = it->second.obj;
     }
     if (!cue) {
         std::wstring w(cueName, cueName + std::strlen(cueName));
         cue = R::FindObject(w.c_str(), L"SoundCue");
         if (!cue) cue = R::FindObject(w.c_str(), L"SoundWave");
-        g_cueCache[cueName] = {cue, cue ? R::InternalIndexOf(cue) : -1};
+        g_cueCache[cueName] = {cue, cue ? R::SlotOf(cue) : R::SlotId{}};
         if (!cue) return false;  // caller WARNs once; negative-cached above
     }
 
@@ -249,7 +249,7 @@ bool ReplayPlay(int compIdx, const char* cueName) {
 
 bool ReplaySetActive(int compIdx, bool on) {
     if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return false;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     // ALL measured native ON sites use reset semantics (corrds_loop SetActive(x, true);
     // pingLoop Activate(true)), and the engine ignores bReset on a deactivate, so the mapping is
     // static and costs no wire bit.
@@ -259,7 +259,7 @@ bool ReplaySetActive(int compIdx, bool on) {
 bool SwapAttenuation(int compIdx, void* att, void*& prev) {
     prev = nullptr;
     if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return false;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     static int32_t s_attOff = -2;
     if (s_attOff == -2) {
         void* const audioCls = R::FindClass(L"AudioComponent");
@@ -274,20 +274,20 @@ bool SwapAttenuation(int compIdx, void* att, void*& prev) {
 
 void* Component(int compIdx) {
     if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return nullptr;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return nullptr; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return nullptr; }
     return g_comps[compIdx];
 }
 
 bool ReplayActivate(int compIdx) {
     if (compIdx < 0 || compIdx >= kCompCount || !g_compsValid) return false;
-    if (!R::IsLiveByIndex(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
+    if (!R::IsLiveAt(g_desk, g_deskIdx)) { g_compsValid = false; return false; }
     return component_calls::Activate(g_comps[compIdx], true);
 }
 
 void ResetCache() {
     g_compsValid = false;
     g_desk = nullptr;
-    g_deskIdx = -1;
+    g_deskIdx = {};
     for (auto& c : g_comps) c = nullptr;
     g_sigComp = nullptr;
     g_cueCache.clear();

@@ -14,6 +14,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 
 namespace coop::dev::object_overlay {
@@ -33,7 +35,7 @@ struct Label {
     char    line4[24] = {}; // health layer ("hp 42/100"; live, rebuilt per projection)
     float   healthFrac = -1.f;  // cur/max 0..1 for the color ramp; -1 = no max known
     void*   actor = nullptr;    // the object it stands for
-    int32_t actorIdx = -1;      // and that object's slot in the object array
+    ue_wrap::reflection::SlotId actorIdx;      // and that object's slot in the object array
 };
 
 struct Snapshot {

@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
@@ -85,7 +86,7 @@ public:
 
 private:
     void* was_ = nullptr;
-    int32_t wasIdx_ = -1;
+    ue_wrap::reflection::SlotId wasIdx_;
     std::wstring name_;
     std::wstring texts_[4];   // the screen's name and three counts as the scope found them
     bool set_ = false;

@@ -35,8 +35,7 @@ struct Watched {
     bool               used = false;
     coop::net::WireKey key{};
     void*              actor = nullptr;
-    int32_t            index = -1;
-    int32_t            serial = 0;
+    R::SlotId          slot;
     int8_t             told = -1;
     uint64_t           unseenSinceMs = 0;  // when the copy left the view while the host holds "seen"; 0 while it is in it
 };
@@ -63,7 +62,7 @@ Watched* Find(const coop::net::WireKey& key) {
 }
 
 bool StillThere(const Watched& r) {
-    return R::SlotSerial(r.index) == r.serial && R::InternalIndexOf(r.actor) == r.index && R::IsLive(r.actor);
+    return R::IsLiveAt(r.actor, r.slot);
 }
 
 void LogSent(const coop::net::WireKey& key, bool seen) {
@@ -132,8 +131,7 @@ void OnCopy(const coop::net::WireKey& key, void* copy, bool ended) {
     }
     if (r->actor != copy) {
         r->actor = copy;
-        r->index = R::InternalIndexOf(copy);
-        r->serial = R::SlotSerial(r->index);
+        r->slot = R::SlotOf(copy);
         r->told = -1;
         r->unseenSinceMs = 0;
     }

@@ -82,7 +82,7 @@ struct Walk {
 std::shared_ptr<Walk> g_walk;  // game thread only
 
 void*        g_lock = nullptr;
-int32_t      g_lockIdx = -1;
+R::SlotId      g_lockIdx;
 std::wstring g_key;
 std::wstring g_password;
 PL::State    g_last;
@@ -102,7 +102,7 @@ int          g_hostPower = 0;     // the host's blackout: 0 to break, 1 to resto
 void*        g_darkGen = nullptr;
 
 // The host watches every keypad that gates a door, since the client picks by its own walk.
-struct Watched { void* lock; int32_t idx; std::wstring key; PL::State last; };
+struct Watched { void* lock; R::SlotId idx; std::wstring key; PL::State last; };
 std::vector<Watched> g_watched;
 
 const char* Side() { return coop::roster::LocalIsHost() ? "host" : "client"; }
@@ -513,7 +513,7 @@ void HostPower(coop::net::Session& s) {
     bool atKeypad = false;
     for (const Watched& w : g_watched) {
         ue_wrap::FVector p{};
-        if (R::IsLiveByIndex(w.lock, w.idx) && E::TryGetActorLocation(w.lock, p) && HorizDist(p, at) <= kAtKeypadCm)
+        if (R::IsLiveAt(w.lock, w.idx) && E::TryGetActorLocation(w.lock, p) && HorizDist(p, at) <= kAtKeypadCm)
             atKeypad = true;
     }
     if (!atKeypad) return;
@@ -540,7 +540,7 @@ void HostTick(coop::net::Session& s) {
             if (key.empty()) continue;
             PL::State st;
             PL::ReadState(o, st);
-            g_watched.push_back({o, R::InternalIndexOf(o), std::move(key), st});
+            g_watched.push_back({o, R::SlotOf(o), std::move(key), st});
         }
         if (g_watched.empty()) return;  // the lane names them on a later pass
         UE_LOGI("[KEYPAD-DRILL] host watches %zu keypad(s) that gate a door", g_watched.size());
@@ -548,7 +548,7 @@ void HostTick(coop::net::Session& s) {
         return;
     }
     for (Watched& w : g_watched) {
-        if (!R::IsLiveByIndex(w.lock, w.idx)) continue;
+        if (!R::IsLiveAt(w.lock, w.idx)) continue;
         PL::State cur;
         if (!PL::ReadState(w.lock, cur)) continue;
         if (cur.buffer == w.last.buffer && cur.active == w.last.active && cur.isReset == w.last.isReset) continue;
@@ -615,7 +615,7 @@ void Tick(coop::net::Session* session) {
             return;
         }
         g_lock = g_walk->arrivedAt.load();
-        g_lockIdx = R::InternalIndexOf(g_lock);
+        g_lockIdx = R::SlotOf(g_lock);
         g_key = coop::keypad_sync::KeypadKey(g_lock);
         PL::ReadState(g_lock, g_last);
         g_password = g_last.password;
@@ -658,7 +658,7 @@ void Tick(coop::net::Session* session) {
         g_phase = Phase::Typing;
         return;
     }
-    if (!R::IsLiveByIndex(g_lock, g_lockIdx)) {
+    if (!R::IsLiveAt(g_lock, g_lockIdx)) {
         UE_LOGW("[KEYPAD-DRILL] client: keypad='%ls' is gone -- INCONCLUSIVE", g_key.c_str());
         Done("gone");
         return;
@@ -678,7 +678,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     if (!IsEnabled()) return;
     g_lock = nullptr;
-    g_lockIdx = -1;
+    g_lockIdx = {};
     g_key.clear();
     g_password.clear();
     g_last = PL::State{};

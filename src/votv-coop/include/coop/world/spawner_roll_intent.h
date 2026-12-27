@@ -17,6 +17,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -57,7 +59,7 @@ void OnIntent(coop::net::Session& session, int senderSlot, const uint8_t* payloa
 
 // HOST: a dirt hole ended (its end of play, from the death seam): it no longer counts against the player it was made
 // for. Game thread.
-void OnHoleEnded(void* obj, int32_t index);
+void OnHoleEnded(void* obj, ue_wrap::reflection::SlotId index);
 
 // The session ended: the summary line, the counters, every queue and the waiting rolls, and the spawn hook disarmed.
 // Game thread.

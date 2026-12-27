@@ -22,7 +22,7 @@ namespace R = ue_wrap::reflection;
 // the REAL dish-aim state + its repaint verb.
 void* g_uiCoordsCls = nullptr;
 void* g_uiCoordsInst = nullptr;
-int32_t g_uiCoordsIdx = -1;
+R::SlotId g_uiCoordsIdx;
 int32_t g_offViewCoordinate = -1;  // FVector2D
 int32_t g_offCoordinate0 = -1;     // FVector2D
 int32_t g_offCoordinate1 = -1;     // FVector2D
@@ -66,7 +66,7 @@ bool OnReady(void*, void* const* classes) {
 void OnGone(void*) {
     g_uiCoordsCls = nullptr;
     g_uiCoordsInst = nullptr;
-    g_uiCoordsIdx = -1;
+    g_uiCoordsIdx = {};
     g_offViewCoordinate = g_offCoordinate0 = g_offCoordinate1 = g_offCoordinate2 = -1;
     g_offSelected = g_offDirection = g_offCanPing = -1;
     g_maskCanPing = 0;
@@ -85,7 +85,7 @@ bool Ready() {
 }  // namespace
 
 void* Instance() {
-    if (g_uiCoordsInst && R::IsLiveByIndex(g_uiCoordsInst, g_uiCoordsIdx)) return g_uiCoordsInst;
+    if (g_uiCoordsInst && R::IsLiveAt(g_uiCoordsInst, g_uiCoordsIdx)) return g_uiCoordsInst;
     g_uiCoordsInst = nullptr;
     Ready();
     if (!g_uiCoordsCls) return nullptr;
@@ -105,7 +105,7 @@ void* Instance() {
         return nullptr;
     }
     g_uiCoordsInst = coords;
-    g_uiCoordsIdx = R::InternalIndexOf(coords);
+    g_uiCoordsIdx = R::SlotOf(coords);
     UE_LOGI("coords_panel: ui_coordinates LIVE instance resolved via desk.Widget chain (%p)", coords);
     return g_uiCoordsInst;
 }

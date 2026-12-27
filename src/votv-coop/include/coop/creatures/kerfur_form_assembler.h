@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 
 namespace coop::net { class Session; }
@@ -21,7 +23,7 @@ namespace coop::kerfur_form_assembler {
 
 // A DETERMINISTIC conversion successor B, captured in-bracket at its FinishSpawningActor
 // {nullptr, -1} = nothing captured / stale / class-mismatch / index-dead.
-struct CapturedForm { void* actor; int32_t idx; };
+struct CapturedForm { void* actor; ue_wrap::reflection::SlotId idx; };
 
 // One-shot: return the last in-bracket kerfur-form successor B whose class matches wantNpc
 // (true = kerfurOmega_C NPC successor of a turn-ON; false = prop_kerfurOmega_C successor of a

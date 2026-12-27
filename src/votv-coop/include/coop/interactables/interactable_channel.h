@@ -144,7 +144,7 @@ public:
         }
         for (size_t i = 0; i < count; ++i) {
             auto& r = refs[i];
-            if (!R::IsLiveByIndex(r.second.actor, r.second.idx)) continue;
+            if (!R::IsLiveAt(r.second.actor, r.second.slot)) continue;
             bool cur = false;
             if (!a_.ReadState(r.second.actor, cur)) continue;
             if (worldTold < 0) worldTold = coop::net_pump::IsInAnnouncedWorld(r.second.actor) ? 1 : 0;
@@ -167,7 +167,7 @@ public:
             if (!accounted) {
                 UE_LOGW("%s: SHADOW MISS key='%ls' %s -> %s with no watched verb reporting it%s%s", a_.name,
                         r.first.c_str(), cur ? "OFF" : "ON", cur ? "ON" : "OFF", desc[0] ? " -- " : "", desc);
-                probeTrace_[r.first] = {r.second.actor, r.second.idx,
+                probeTrace_[r.first] = {r.second.actor, r.second.slot,
                                         std::chrono::steady_clock::now() + kProbeTrace};
             } else {
                 UE_LOGI("%s: SHADOW TRACE key='%ls' %s -> %s, what the lane sent%s%s", a_.name, r.first.c_str(),
@@ -185,7 +185,7 @@ public:
             if (now < it->second.until) { ++it; continue; }
             bool cur = false;
             char desc[160] = "";
-            const bool live = R::IsLiveByIndex(it->second.actor, it->second.idx);
+            const bool live = R::IsLiveAt(it->second.actor, it->second.slot);
             if (live && a_.Describe) a_.Describe(it->second.actor, desc, sizeof desc);
             if (live && a_.ReadState(it->second.actor, cur))
                 UE_LOGI("%s: SHADOW TRACE key='%ls' ends reading %s%s%s", a_.name, it->first.c_str(),
@@ -253,7 +253,7 @@ public:
         // matching, so an agreeing OFF costs one small packet.
         int sent = 0;
         for (auto& d : items) {
-            if (!R::IsLiveByIndex(d.second.actor, d.second.idx)) continue;
+            if (!R::IsLiveAt(d.second.actor, d.second.slot)) continue;
             bool on = false;
             if (!a_.ReadState(d.second.actor, on)) continue;
             coop::net::KeyedTogglePayload p{};
@@ -401,7 +401,7 @@ public:
         if (!IndexCurrent()) return;
         std::lock_guard<std::mutex> lk(indexMutex_);
         for (const auto& kv : byKey_)
-            if (R::IsLiveByIndex(kv.second.actor, kv.second.idx)) out.emplace_back(kv.first, kv.second.actor);
+            if (R::IsLiveAt(kv.second.actor, kv.second.slot)) out.emplace_back(kv.first, kv.second.actor);
     }
 
     // The hub passes this index has completed. Game thread.
@@ -422,7 +422,7 @@ public:
         if (!R::IsLive(obj)) return;
         std::wstring key = KeyOf(obj);
         if (key.empty()) return;
-        scanFound_.emplace_back(std::move(key), Ref{ obj, R::InternalIndexOf(obj) });
+        scanFound_.emplace_back(std::move(key), Ref{ obj, R::SlotOf(obj) });
     }
 
     size_t HubPassComplete(bool isFull, uint32_t worldGen) {
@@ -434,7 +434,7 @@ public:
             for (auto& f : scanFound_) byKey_[f.first] = f.second;
             if (!isFull) {                                     // tail pass: prune entries whose actor died
                 for (auto it = byKey_.begin(); it != byKey_.end();) {
-                    if (!R::IsLiveByIndex(it->second.actor, it->second.idx)) it = byKey_.erase(it);
+                    if (!R::IsLiveAt(it->second.actor, it->second.slot)) it = byKey_.erase(it);
                     else ++it;
                 }
             }
@@ -479,7 +479,7 @@ public:
             { std::lock_guard<std::mutex> lk(indexMutex_); snap.assign(byKey_.begin(), byKey_.end()); }
             for (auto& kv : snap) {
                 void* const obj = kv.second.actor;
-                if (!R::IsLiveByIndex(obj, kv.second.idx)) continue;
+                if (!R::IsLiveAt(obj, kv.second.slot)) continue;
                 void* const outer = R::OuterOf(obj);
                 const uint32_t objFlags = *reinterpret_cast<const uint32_t*>(
                     reinterpret_cast<const char*>(obj) + ue_wrap::profile::off::UObject_ObjectFlags);
@@ -508,7 +508,7 @@ public:
                         "class='%ls' flags=0x%08X loc=%.1f,%.1f,%.1f comp='%ls' parent='%ls' pclass='%ls' "
                         "pflags=0x%08X pkey='%ls'%s",
                         a_.name, kv.first.c_str(), game.c_str(), ident.empty() ? L"<none>" : ident.c_str(),
-                        kv.second.idx, obj,
+                        kv.second.slot.index, obj,
                         R::ToString(R::NameOf(obj)).c_str(),
                         outer ? R::ToString(R::NameOf(outer)).c_str() : L"<none>",
                         R::ClassNameOf(obj).c_str(), objFlags,
@@ -522,7 +522,7 @@ public:
     }
 
 private:
-    struct Ref { void* actor; int32_t idx; };
+    struct Ref { void* actor; R::SlotId slot; };
     // A state whose device this peer's index does not hold yet. It may expire only once the hub has
     // passed over the world twice since it came: a device that spawned just before stays until then.
     struct Pending { bool want; std::chrono::steady_clock::time_point deadline; uint64_t queuedAt; };
@@ -531,7 +531,7 @@ private:
         if (!IndexCurrent()) return nullptr;  // stale-gen index = another world's actors
         std::lock_guard<std::mutex> lk(indexMutex_);
         auto it = byKey_.find(key);
-        if (it != byKey_.end() && R::IsLiveByIndex(it->second.actor, it->second.idx))
+        if (it != byKey_.end() && R::IsLiveAt(it->second.actor, it->second.slot))
             return it->second.actor;
         return nullptr;
     }
@@ -635,7 +635,7 @@ private:
     std::vector<std::pair<std::wstring, Ref>> pollScratch_;       // GT-only: the dev probe's snapshot buffer
     std::unordered_map<std::wstring, bool> probeLast_;           // GT-only: the dev probe's own baseline
     // GT-only: the keys a SHADOW MISS put under trace, with the instance and the trace's end.
-    struct ProbeTrace { void* actor; int32_t idx; std::chrono::steady_clock::time_point until; };
+    struct ProbeTrace { void* actor; R::SlotId slot; std::chrono::steady_clock::time_point until; };
     static constexpr auto kProbeTrace = std::chrono::seconds(3);
     std::unordered_map<std::wstring, ProbeTrace> probeTrace_;
     std::chrono::steady_clock::time_point lastRetry_{};           // GT-only

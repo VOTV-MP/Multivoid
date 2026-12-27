@@ -6,6 +6,8 @@
 // A host or single player is untouched unless the dev birth line (ini explosion_birth_log) is on.
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstddef>
 #include <cstdint>
 
@@ -46,14 +48,14 @@ enum class DropReason : uint8_t { Length, Class, IgnoreKind, NonFinite, Coord, S
 
 // Game-thread counters. `dissolved` counts the births the seam matched on a client; `dissolvedByName` those
 // matched by class name before the table held the class. `lastDissolved` is the latest such actor and
-// `lastDissolvedIndex` its object index: the pointer is only ever passed to reflection::IsLiveByIndex with
+// `lastDissolvedIndex` its object index: the pointer is only ever passed to reflection::IsLiveAt with
 // that index. `destroyedByTask` counts the posted destroys that ran.
 struct Counters {
     uint32_t dissolved, dissolvedByName, destroyedByTask, captured, sendFailed;
     uint32_t applied[3];
     uint32_t dropped[static_cast<int>(DropReason::Count)];
     void*    lastDissolved;
-    int32_t  lastDissolvedIndex;
+    ue_wrap::reflection::SlotId  lastDissolvedIndex;
     uint64_t lastApplyMs;   // coop::net::NowMs() at the last applied blast (0 before the first); the log line's `t=`
 };
 Counters GetCounters();

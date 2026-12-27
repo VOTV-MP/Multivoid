@@ -72,17 +72,14 @@ Counters g_counters{};
 char     g_lastTarget[40] = {};
 uint32_t g_windowWanted = 0;    // OpenVerdictWindow: the verdict to mark, 0 for no window
 uint32_t g_windowCounted = 0;   // the verdicts of the window's Octa counted since it opened
-int32_t  g_windowIndex = -1;    // the window's Octa, by object slot and the slot's serial
-int32_t  g_windowSerial = 0;
+R::SlotId g_windowSlot;      // the window's Octa
 
-// The host's count of "fire" finish verdicts per Octa, for its life, keyed by the Octa's object slot and the slot's
-// serial (the shape of npc_mirror_brain's mark): an element id or an address recycled for another Octa never inherits a
-// count. A fixed table; a new Octa takes an entry whose slot no longer holds its serial, else the next entry in
-// round-robin order.
+// The host's count of "fire" finish verdicts per Octa, for its life, keyed by the Octa's SlotId (the shape of
+// npc_mirror_brain's mark): an element id or an address recycled for another Octa never inherits a count. A fixed table; a
+// new Octa takes an entry whose slot no longer holds its serial, else the next entry in round-robin order.
 struct VerdictCount {
-    int32_t  index = -1;
-    int32_t  serial = 0;
-    uint32_t n = 0;
+    R::SlotId slot;
+    uint32_t  n = 0;
 };
 constexpr size_t kMaxOctas = 16;
 VerdictCount g_verdicts[kMaxOctas];
@@ -90,32 +87,29 @@ size_t       g_verdictNext = 0;
 
 // `octa`'s verdict count, counted up by one; 0 when its slot gives no serial.
 uint32_t CountVerdict(void* octa) {
-    const int32_t index = R::InternalIndexOf(octa);
-    if (index < 0) return 0;
     for (VerdictCount& v : g_verdicts)
-        if (v.index == index && R::SlotSerial(index) == v.serial) return ++v.n;
-    const int32_t serial = R::AllocateSlotSerial(index);
-    if (serial == 0) return 0;
-    VerdictCount* slot = nullptr;
+        if (R::IsSlotStill(octa, v.slot)) return ++v.n;
+    const R::SlotId at = R::SlotOf(octa);
+    if (at.serial == 0) return 0;
+    VerdictCount* entry = nullptr;
     for (VerdictCount& v : g_verdicts) {
-        if (v.index < 0 || R::SlotSerial(v.index) != v.serial) {
-            slot = &v;
+        if (!v.slot.Valid() || !R::IsSlotStill(R::ObjectAt(v.slot.index), v.slot)) {
+            entry = &v;
             break;
         }
     }
-    if (!slot) {
-        slot = &g_verdicts[g_verdictNext];
+    if (!entry) {
+        entry = &g_verdicts[g_verdictNext];
         g_verdictNext = (g_verdictNext + 1) % kMaxOctas;
     }
-    *slot = VerdictCount{index, serial, 1};
+    *entry = VerdictCount{at, 1};
     return 1;
 }
 
 // `octa`'s verdict count so far, without counting; 0 for an Octa with none.
 uint32_t PeekVerdicts(void* octa) {
-    const int32_t index = R::InternalIndexOf(octa);
     for (const VerdictCount& v : g_verdicts)
-        if (index >= 0 && v.index == index && R::SlotSerial(index) == v.serial) return v.n;
+        if (R::IsSlotStill(octa, v.slot)) return v.n;
     return 0;
 }
 
@@ -213,30 +207,28 @@ void NoteSent(uint32_t eid) {
 }
 
 struct KeptAggro {
-    int32_t    index = -1;   // the Octa, by object slot and the slot's serial
-    int32_t    serial = 0;
+    R::SlotId  slot;      // the Octa
     WireTarget target;
     uint32_t   base = 0;
 };
 constexpr size_t kMaxKept = 8;
 KeptAggro g_kept[kMaxKept];
 
-bool KeptLive(const KeptAggro& k) { return k.index >= 0 && R::SlotSerial(k.index) == k.serial; }
+bool KeptLive(const KeptAggro& k) { return k.slot.Valid() && R::IsSlotStill(R::ObjectAt(k.slot.index), k.slot); }
 
 KeptAggro* FindKept(void* octa) {
-    const int32_t index = R::InternalIndexOf(octa);
+    const int32_t index = R::SlotIndexOf(octa);
     for (KeptAggro& k : g_kept)
-        if (k.index == index && KeptLive(k)) return &k;
+        if (k.slot.index == index && KeptLive(k)) return &k;
     return nullptr;
 }
 
 // A newer aggro of the same Octa replaces its kept one; an entry whose Octa has ended is the first to be reused.
 void Keep(void* octa, const WireTarget& target, uint32_t base) {
-    const int32_t index = R::InternalIndexOf(octa);
-    const int32_t serial = index >= 0 ? R::AllocateSlotSerial(index) : 0;
+    const R::SlotId at = R::SlotOf(octa);
     // A failure is counted always and said once per reason.
     static bool noSerialSaid = false, fullSaid = false;
-    if (serial == 0) {
+    if (at.serial == 0) {
         ++g_counters.keepFailed;
         if (!noSerialSaid) {
             noSerialSaid = true;
@@ -247,7 +239,7 @@ void Keep(void* octa, const WireTarget& target, uint32_t base) {
     KeptAggro* slot = FindKept(octa);
     for (KeptAggro& k : g_kept) {
         if (slot) break;
-        if (k.index < 0 || !KeptLive(k)) slot = &k;
+        if (!k.slot.Valid() || !KeptLive(k)) slot = &k;
     }
     if (!slot) {
         ++g_counters.keepFailed;
@@ -258,7 +250,7 @@ void Keep(void* octa, const WireTarget& target, uint32_t base) {
         }
         return;
     }
-    *slot = KeptAggro{index, serial, target, base};
+    *slot = KeptAggro{at, target, base};
 }
 
 unsigned long long Now() { return static_cast<unsigned long long>(coop::net::NowMs()); }
@@ -356,8 +348,7 @@ void OnFireFinishPost(const sg::Call& call) {
     const uint32_t n = CountVerdict(call.object);
     const int refire = GO::TargetActor(call.object) ? 1 : 0;
     ++g_counters.hostVerdict;
-    const int32_t slot = R::InternalIndexOf(call.object);
-    const bool windowOcta = slot >= 0 && slot == g_windowIndex && R::SlotSerial(slot) == g_windowSerial;
+    const bool windowOcta = R::IsSlotStill(call.object, g_windowSlot);
     if (windowOcta && g_windowWanted > 0 && !g_counters.windowReached && ++g_windowCounted == g_windowWanted) {
         g_counters.windowReached = true;
         g_counters.idleAtWindow = g_counters.idle;
@@ -538,11 +529,9 @@ void Install(coop::net::Session* session) {
 Counters GetCounters() { return g_counters; }
 
 void OpenVerdictWindow(uint32_t n, void* octa) {
-    const int32_t index = octa ? R::InternalIndexOf(octa) : -1;
-    const int32_t serial = index >= 0 ? R::AllocateSlotSerial(index) : 0;
-    g_windowWanted = serial != 0 ? n : 0;   // an Octa that cannot be told apart opens no window
-    g_windowIndex = index;
-    g_windowSerial = serial;
+    const R::SlotId at = R::SlotOf(octa);
+    g_windowWanted = at.serial != 0 ? n : 0;   // an Octa that cannot be told apart opens no window
+    g_windowSlot = at;
     g_windowCounted = 0;
     g_counters.windowReached = false;
     g_counters.idleAtWindow = 0;
@@ -557,8 +546,7 @@ void OnDisconnect() {
     g_sentCount = 0;
     g_counters = Counters{};
     g_windowWanted = g_windowCounted = 0;
-    g_windowIndex = -1;
-    g_windowSerial = 0;
+    g_windowSlot = {};
     g_seenCount = 0;
     g_lastTarget[0] = '\0';
     g_aggroEntry = AggroEntry{};

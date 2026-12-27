@@ -97,13 +97,13 @@ struct Box {
     int     health = -2;      // the health line's colour step
     char    line[4][56] = {};
     void*   actor = nullptr;  // the object it stands for
-    int32_t actorIdx = -1;
+    R::SlotId actorIdx;
     float   dist = 0.f;
 };
 
 ue_wrap::GcPin g_pin;  // roots the widget while it lives
 void*    g_root = nullptr;
-int32_t  g_rootIdx = -1;
+R::SlotId  g_rootIdx;
 void*    g_overlay = nullptr;
 void*    g_totals = nullptr;
 char     g_status[sizeof(OO::Snapshot::status)] = {};
@@ -126,13 +126,13 @@ void OnWorldChange() noexcept {
 void Forget() {
     g_pin.Release();
     g_root = g_overlay = g_totals = nullptr;
-    g_rootIdx = -1;
+    g_rootIdx = {};
     g_status[0] = '\0';
     g_rootShown = false;
     for (Box& b : g_boxes) b = Box{};
 }
 
-bool Alive() { return g_root && R::IsLiveByIndex(g_root, g_rootIdx); }
+bool Alive() { return g_root && R::IsLiveAt(g_root, g_rootIdx); }
 
 void TakeDown() {
     if (Alive()) E::RemoveWidgetFromViewport(g_root);
@@ -174,7 +174,7 @@ bool Build() {
         return false;
     }
     g_root = root;
-    g_rootIdx = R::InternalIndexOf(root);
+    g_rootIdx = R::SlotOf(root);
     g_overlay = overlay;
     g_totals = totals;
     g_rootShown = true;

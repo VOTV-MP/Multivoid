@@ -457,7 +457,7 @@ unsigned int HostEnroll(void* actor) {
         UE_LOGW("world-actor[host enroll]: eid=%u vanished post-alloc (disconnect race?)", eid);
         return 0;
     }
-    el->SetActor(actor, R::InternalIndexOf(actor));
+    el->SetActor(actor, R::SlotOf(actor));
     {
         std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
         g_actorToWaId[actor] = eid;

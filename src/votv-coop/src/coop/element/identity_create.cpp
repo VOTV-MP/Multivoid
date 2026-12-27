@@ -68,7 +68,7 @@ bool TakeAtSameAddress(coop::element::Element& row, void* actor, coop::element::
                 "-- refused", static_cast<unsigned>(eid), actor, static_cast<unsigned>(prior));
         return false;
     }
-    row.SetActor(actor, R::InternalIndexOf(actor));
+    row.SetActor(actor, R::SlotOf(actor));
     return true;
 }
 
@@ -92,7 +92,7 @@ bool CreateOrAdoptSimpleMirror(coop::element::MirrorManager<T>& mgr,
     auto mirror = std::make_unique<T>();
     if (!key.empty()) mirror->SetName(NarrowAscii(key));
     if (!cls.empty()) mirror->SetTypeName(NarrowAscii(cls));
-    mirror->SetActor(actor, R::InternalIndexOf(actor));
+    mirror->SetActor(actor, R::SlotOf(actor));
     return coop::element::MirrorInstallAccess::Install(mgr, eid, std::move(mirror), ownerSlot);
 }
 }  // namespace
@@ -124,7 +124,7 @@ void CreateOrAdoptPropMirror(coop::element::ElementId eid, void* actor,
         // maintained by NoteActorRebind) stays consistent. Only the morph callers pass true.
         if (morph) {
             if (existing->IsMirror()) {
-                existing->SetActor(actor, R::InternalIndexOf(actor));
+                existing->SetActor(actor, R::SlotOf(actor));
                 // Keep the client kerfur held-pose map consistent if this is a kerfur mirror
                 // (self-filters on class -- a no-op for chipPile and clump).
                 coop::kerfur_entity::NotifyKerfurPropMirrorBound(actor, eid);
@@ -157,7 +157,7 @@ void CreateOrAdoptPropMirror(coop::element::ElementId eid, void* actor,
             }
             void* old = existing->GetActor();
             const bool oldLive = old && existing->HoldsLive(old);
-            existing->SetActor(actor, R::InternalIndexOf(actor));
+            existing->SetActor(actor, R::SlotOf(actor));
             coop::kerfur_entity::NotifyKerfurPropMirrorBound(actor, eid);
             UE_LOGW("sync::CreateOrAdoptPropMirror: eid=%u HOST RE-ASSERT rebound row -> actor=%p key='%ls' "
                     "cls='%ls' (prior actor=%p was %s -- churn/recycle smear healed; displaced actor not "
@@ -238,7 +238,7 @@ void CreateOrAdoptPropMirror(coop::element::ElementId eid, void* actor,
     auto mirror = std::make_unique<coop::element::Prop>();
     if (!key.empty()) mirror->SetName(NarrowAscii(key));
     if (!cls.empty()) mirror->SetTypeName(NarrowAscii(cls));
-    mirror->SetActor(actor, R::InternalIndexOf(actor));
+    mirror->SetActor(actor, R::SlotOf(actor));
     if (MirrorInstallAccess::Install(PropMirrors(), eid, std::move(mirror), ownerSlot)) {
         UE_LOGI("sync::CreateOrAdoptPropMirror: eid=%u bound to actor=%p "
                 "key='%ls' cls='%ls' ownerSlot=%d",

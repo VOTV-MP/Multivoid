@@ -49,7 +49,7 @@ struct TArrayView { uint8_t* data; int32_t num; int32_t max; };
 
 void* g_cls = nullptr;
 void* g_instance = nullptr;
-int32_t g_instanceIdx = -1;
+R::SlotId g_instanceIdx;
 
 int32_t g_offSignals = -1;    // TArray<Fstruct_signal_spawn>
 int32_t g_offSignalsA = -1;   // TArray<ui_signal_C*>
@@ -109,7 +109,7 @@ bool OnReady(void*, void* const* classes) {
 void OnGone(void*) {
     g_cls = nullptr;
     g_instance = nullptr;
-    g_instanceIdx = -1;
+    g_instanceIdx = {};
     g_offSignals = g_offSignalsA = g_offMovement = -1;
     g_offWidgetLifeTime = g_offWidgetMaxLifetime = g_offWidgetAlpha = g_offWidgetDirection = g_offWidgetDynmat = -1;
     g_addSignalFn = g_deleteSignalFn = g_spawnSignalFn = nullptr;
@@ -219,13 +219,13 @@ bool EnsureResolved() {
 }
 
 void* Instance() {
-    if (g_instance && R::IsLiveByIndex(g_instance, g_instanceIdx)) return g_instance;
+    if (g_instance && R::IsLiveAt(g_instance, g_instanceIdx)) return g_instance;
     g_instance = nullptr;
     if (!g_cls) return nullptr;
     for (void* obj : R::FindObjectsByClass(L"spaceRenderer_C")) {
         if (obj && R::IsLive(obj)) {
             g_instance = obj;
-            g_instanceIdx = R::InternalIndexOf(obj);
+            g_instanceIdx = R::SlotOf(obj);
             break;
         }
     }

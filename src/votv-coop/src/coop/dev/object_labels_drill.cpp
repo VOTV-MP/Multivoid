@@ -195,11 +195,11 @@ void NoLabel() {
 }
 
 // Where the object is on the screen now, in the viewport's pixels. False while it cannot be said.
-bool Projected(void* actor, int32_t idx, ue_wrap::FVector2D& out) {
+bool Projected(void* actor, R::SlotId idx, ue_wrap::FVector2D& out) {
     void* const local = coop::players::Registry::Get().Local();
     void* const pc = local ? E::GetController(local) : nullptr;
     ue_wrap::FVector at{};
-    return pc && R::IsLiveByIndex(actor, idx) && E::TryGetActorLocation(actor, at) &&
+    return pc && R::IsLiveAt(actor, idx) && E::TryGetActorLocation(actor, at) &&
            E::ProjectWorldToScreen(pc, at, out, false);
 }
 

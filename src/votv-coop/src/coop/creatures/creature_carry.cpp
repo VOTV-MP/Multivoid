@@ -54,7 +54,7 @@ void OnNpcEnd(const EL::death_seam::Death& death) {
     UE_ASSERT_GAME_THREAD("creature_carry::OnNpcEnd");
     if (death.mirror) return;
     for (size_t i = g_carried.size(); i-- > 0;)
-        if (g_carried[i].creature.Raw() == death.actor && g_carried[i].creature.Idx() == death.actorIndex) Forget(i);
+        if (g_carried[i].creature.Raw() == death.actor && g_carried[i].creature.Slot() == death.slot) Forget(i);
 }
 
 }  // namespace

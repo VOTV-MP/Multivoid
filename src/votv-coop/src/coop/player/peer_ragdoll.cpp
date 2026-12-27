@@ -124,7 +124,7 @@ uint64_t PeerRagdoll::NowMs() {
 
 // --- the edge, the pose stream, the owner's drive -----------------------------------------------------------------
 
-bool PeerRagdoll::OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetIdx, uint8_t slot) {
+bool PeerRagdoll::OnWireBit(bool ragdollBit, void* puppetActor, R::SlotId puppetIdx, uint8_t slot) {
     const bool gaveUp = CheckPendingTimeout();
     if (!ragdollBit) seenStanding_ = true;
     if (ragdollBit == wireState_) return gaveUp;
@@ -150,7 +150,7 @@ bool PeerRagdoll::OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetId
     return true;
 }
 
-PeerRagdoll::PoseResult PeerRagdoll::SetPose(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, int32_t puppetIdx,
+PeerRagdoll::PoseResult PeerRagdoll::SetPose(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, R::SlotId puppetIdx,
                                              uint8_t slot) {
     if (CheckPendingTimeout()) return PoseResult::GaveUp;
     if (phase_ == Phase::Pending || phase_ == Phase::Shown) {
@@ -160,7 +160,7 @@ PeerRagdoll::PoseResult PeerRagdoll::SetPose(const coop::net::RagdollPoseSnapsho
     }
     if (phase_ == Phase::Pending) {
         // A puppet that is not live here is not read; the rise waits for the next packet (and the 2 s above).
-        if (!puppetActor || !R::IsLiveByIndex(puppetActor, puppetIdx)) return PoseResult::NotShown;
+        if (!puppetActor || !R::IsLiveAt(puppetActor, puppetIdx)) return PoseResult::NotShown;
         if (style_ == Style::Plush) {
             RisePlush(snap, puppetActor, puppetIdx);
             if (phase_ == Phase::Failed) return PoseResult::GaveUp;
@@ -183,7 +183,7 @@ PeerRagdoll::PoseResult PeerRagdoll::SetPose(const coop::net::RagdollPoseSnapsho
     return PoseResult::Shown;
 }
 
-PeerRagdoll::Drive PeerRagdoll::DriveAttached(void* puppetActor, int32_t puppetIdx) {
+PeerRagdoll::Drive PeerRagdoll::DriveAttached(void* puppetActor, R::SlotId puppetIdx) {
     if (CheckPendingTimeout()) return Drive::StoppedNow;
     if (phase_ != Phase::Shown) return Drive::Inactive;
     if (style_ == Style::Plush) {
@@ -255,7 +255,7 @@ bool PeerRagdoll::OwnsBody(void* actor) const {
 
 // --- the plush ----------------------------------------------------------------------------------------------------
 
-void PeerRagdoll::RisePlush(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, int32_t) {
+void PeerRagdoll::RisePlush(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, R::SlotId) {
     // Spawn VOTV's own playerRagdoll_C VISIBLE at the STREAMED pelvis (a joiner's first rise has the puppet at its
     // placeholder): the game's plushie ragdoll, the full six-bone chain physics and the exact body single-player shows in
     // mirrors. Its Player field points at this puppet, and the spawn is DEATH-FREE: no ragdollMode.
@@ -293,8 +293,8 @@ void PeerRagdoll::OnSkinChanged(void* puppetActor) {
     if (phase_ == Phase::Shown && style_ == Style::Plush) coop::skin_effects::SetRigVisible(puppetActor, false);
 }
 
-void PeerRagdoll::EndPlush(void* puppetActor, int32_t puppetIdx) {
-    if (puppetActor && R::IsLiveByIndex(puppetActor, puppetIdx)) {
+void PeerRagdoll::EndPlush(void* puppetActor, R::SlotId puppetIdx) {
+    if (puppetActor && R::IsLiveAt(puppetActor, puppetIdx)) {
         // Un-hide the kel meshes FIRST (their normal state), then detach (KeepWorld -- the puppet stays where the flop left
         // it; the next pose drives it back to the streamed pose) BEFORE destroying the body it's attached to.
         SetPuppetKelMeshesVisible(puppetActor, true);

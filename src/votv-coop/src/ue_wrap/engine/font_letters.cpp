@@ -60,7 +60,7 @@ constexpr int32_t kRfNotLoaded = 0x200 | 0x400 | 0x1000 | 0x2000;
 // A font born or listed and not yet looked at.
 struct Pending {
     void* obj;
-    int32_t index;
+    R::SlotId index;
 };
 
 void* g_fontClass = nullptr;
@@ -293,16 +293,16 @@ void ResetFontCache() {
 
 void OnBorn(void*, void* obj, void* cls, int32_t index) {
     if (cls != g_fontClass) return;
-    g_pending.push_back({obj, index});
+    g_pending.push_back({obj, R::SlotOf(obj)});
 }
 
-void OnListed(void*, void* obj, int32_t index) { g_pending.push_back({obj, index}); }
+void OnListed(void*, void* obj, int32_t index) { g_pending.push_back({obj, R::SlotOf(obj)}); }
 
 // True when the entry is done with, false to look again next tick.
 bool Settle(const Pending& p, bool& wrote) {
     // Gone, or its slot and address given to another object since it was listed.
-    if (!R::IsLiveByIndex(p.obj, p.index) || R::ClassOf(p.obj) != g_fontClass) return true;
-    if (R::SlotFlags(p.index) & R::slot_flags::NotYetReadable) return false;
+    if (!R::IsLiveAt(p.obj, p.index) || R::ClassOf(p.obj) != g_fontClass) return true;
+    if (R::SlotFlags(p.index.index) & R::slot_flags::NotYetReadable) return false;
     const int32_t flags =
         *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(p.obj) + P::off::UObject_ObjectFlags);
     if (flags & kRfNotLoaded) return false;

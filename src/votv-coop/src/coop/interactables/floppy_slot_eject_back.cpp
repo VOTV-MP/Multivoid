@@ -167,7 +167,7 @@ Take Begin(DeviceKey key, void* device, const Slot& holds, const Slot& in, uint3
     }
     Pending p;
     p.device = device;
-    p.objIndex = R::InternalIndexOf(device);
+    p.objIndex = R::SlotIndexOf(device);
     p.canonical = in;
     p.gen = gen;
     // A device with no slot in the object array is invisible to OnDeleted; RetryHeld's liveness test drops it instead.

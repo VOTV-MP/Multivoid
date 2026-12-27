@@ -252,11 +252,11 @@ private:
     uint32_t stepsPlayed_ = 0, stepMisses_ = 0;   // the stride's lib_C::step calls; those that found no ground (counted under step_ground_log)
 
     // The GUObjectArray InternalIndex of actor_, captured in Spawn's before-finish callback while the
-    // puppet was known live; valid() checks IsLiveByIndex, never plain IsLive. A mass GC purge can free the puppet without
+    // puppet was known live; valid() checks IsLiveAt, never plain IsLive. A mass GC purge can free the puppet without
     // our Destroy path running and recycle its slot to a smaller object; plain IsLive reads the
     // index from the object's own memory and passes on that impostor, and ApplyToEngine then
     // dereferences it at mainPlayer_C offsets. -1 means no puppet.
-    int32_t internalIdx_ = -1;
+    ue_wrap::reflection::SlotId internalIdx_;
 
     // The puppet actor sits at the wire pose with no offset, both ends being mainPlayer_C with identical settled
     // component chains; Spawn logs the live chain as a drift diagnostic only.

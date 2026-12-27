@@ -51,7 +51,7 @@ BoundEventStub FindBoundEventStub(void* owner, const wchar_t* prefix, const wcha
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* const o = R::ObjectAt(i);
-        if (!o || R::OuterOf(o) != cls || !R::IsLiveByIndex(o, i)) continue;
+        if (!o || R::OuterOf(o) != cls || (R::SlotFlags(i) & R::slot_flags::Dying)) continue;
         const std::wstring name = R::ToString(R::NameOf(o));
         if (name.rfind(L"BndEvt__", 0) != 0) continue;
         ++out.declared;

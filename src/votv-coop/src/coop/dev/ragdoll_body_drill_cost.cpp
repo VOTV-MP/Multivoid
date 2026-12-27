@@ -270,7 +270,7 @@ void CostTick() {
             snap.x = pelvis.X;
             snap.y = pelvis.Y;
             snap.z = pelvis.Z;
-            const int32_t idx = R::InternalIndexOf(actor);
+            const R::SlotId idx = R::SlotOf(actor);
             g_rag[i].OnWireBit(true, actor, idx, kNoSlot);
             if (g_rag[i].SetPose(snap, actor, idx, kNoSlot) == coop::PeerRagdoll::PoseResult::Shown && g_rag[i].OwnMesh()) ++risen;
         }

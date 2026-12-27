@@ -129,7 +129,7 @@ float Dist(float ax, float ay, float az, float bx, float by, float bz) {
 // HOST, clump_birth's finish seam: a pileless clump was born. Its time is kept until the express notes it.
 void OnHostBirth(void* actor) {
     if (!g_rainSpawned || g_lagMarked || !actor || g_births.size() >= kMaxRecs) return;
-    g_births.insert_or_assign(actor, BirthAt{ue_wrap::reflection::InternalIndexOf(actor), QpcMs()});
+    g_births.insert_or_assign(actor, BirthAt{ue_wrap::reflection::SlotIndexOf(actor), QpcMs()});
 }
 
 // HOST, trash_roll::NoteBorn: the clump was expressed, by the family in its birth tick or by the census at its pass. The lag
@@ -137,7 +137,7 @@ void OnHostBirth(void* actor) {
 void OnHostExpress(void* clump, const char* /*why*/) {
     const auto it = g_births.find(clump);
     if (it == g_births.end()) return;
-    const bool same = it->second.idx == ue_wrap::reflection::InternalIndexOf(clump);
+    const bool same = it->second.idx == ue_wrap::reflection::SlotIndexOf(clump);
     const double lag = QpcMs() - it->second.ms;
     g_births.erase(it);
     if (!same || g_lagMarked) return;

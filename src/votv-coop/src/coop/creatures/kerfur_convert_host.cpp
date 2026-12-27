@@ -142,7 +142,7 @@ void ConvergeTurnOff(void* oldActor, EL::ElementId oldEid, void* newProp, const 
         return;
     }
     coop::npc_sync::ReleaseNpcElementSilent(oldEid);
-    KE::BindFormActor(oldEid, newProp, R::InternalIndexOf(newProp), newEid, KE::Form::Prop,
+    KE::BindFormActor(oldEid, newProp, R::SlotIndexOf(newProp), newEid, KE::Form::Prop,
                       R::ClassNameOf(newProp), loc.X, loc.Y, loc.Z, rot.Pitch, rot.Yaw, rot.Roll);
     UE_LOGI("kerfur_convert: turn_off eid=%u (%s) converged at the verb's return -> prop %p eid=%u",
             static_cast<unsigned>(oldEid), who, newProp, static_cast<unsigned>(newEid));
@@ -172,7 +172,7 @@ void ConvergeTurnOn(void* oldActor, EL::ElementId oldEid, void* newNpc, const ch
         return;
     }
     ReleaseHostPropSilent(oldActor);
-    KE::BindFormActor(oldEid, newNpc, R::InternalIndexOf(newNpc), newEid, KE::Form::Npc, cls,
+    KE::BindFormActor(oldEid, newNpc, R::SlotIndexOf(newNpc), newEid, KE::Form::Npc, cls,
                       loc.X, loc.Y, loc.Z, rot.Pitch, rot.Yaw, rot.Roll);
     UE_LOGI("kerfur_convert: turn-on eid=%u (%s) converged at the verb's return -> NPC %p eid=%u",
             static_cast<unsigned>(oldEid), who, newNpc, static_cast<unsigned>(newEid));
@@ -184,11 +184,11 @@ int RequestSlotFor(void* object) {
     return (object && object == g_runningObject) ? g_runningSlot : -1;
 }
 
-void ConvergeAtReturn(void* oldActor, int32_t oldIdx, EL::ElementId oldEid, bool toProp, int requestSlot) {
+void ConvergeAtReturn(void* oldActor, R::SlotId oldIdx, EL::ElementId oldEid, bool toProp, int requestSlot) {
     char who[32];
     if (requestSlot >= 0) std::snprintf(who, sizeof(who), "slot %d's request", requestSlot);
     else std::snprintf(who, sizeof(who), "the host's own");
-    if (oldActor && R::IsLiveByIndex(oldActor, oldIdx)) {
+    if (oldActor && R::IsLiveAt(oldActor, oldIdx)) {
         // The verb returned with its kerfur standing: the game refused (a sentient kerfur) or failed to
         // spawn. Nothing converted, and no peer converted either: a client never runs the verb. MTA
         // answers a refused vehicle request (Server CGame.cpp:3042, VEHICLE_ATTEMPT_FAILED) because its

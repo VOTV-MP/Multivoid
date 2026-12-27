@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 #include <string>
 #include <vector>
@@ -110,7 +112,7 @@ uint64_t Version();
 // treats the actor as a prop skips the other lanes'.
 struct DebugEntry {
     void*        actor;
-    int32_t      idx;
+    ue_wrap::reflection::SlotId      idx;
     std::wstring key;
     Lane         lane;
 };

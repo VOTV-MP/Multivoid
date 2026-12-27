@@ -69,7 +69,7 @@ void PushNext(const ue_wrap::CachedObjRef& r, coop::players::SlotMask holders) {
 // ties itself at begin-play. Their constraints are as real as an adopted hook's, and a prop they
 // hold needs the same stream. Found by the shared scan pass, stamped with the world it walked,
 // and read only while that stamp is current; liveness by the index the pass captured.
-struct WorldHook { void* actor; int32_t idx; };
+struct WorldHook { void* actor; R::SlotId idx; };
 std::vector<WorldHook> g_world;         // the last completed pass
 std::vector<WorldHook> g_worldScratch;  // the pass in progress
 uint32_t               g_worldGen = 0;
@@ -79,14 +79,14 @@ void HubPassBegin(void*, bool) { g_worldScratch.clear(); }
 void HubMatch(void*, void* obj) {
     if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
     if (!R::IsLive(obj)) return;
-    g_worldScratch.push_back(WorldHook{obj, R::InternalIndexOf(obj)});
+    g_worldScratch.push_back(WorldHook{obj, R::SlotOf(obj)});
 }
 size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
     if (isFull) {
         g_world.swap(g_worldScratch);
     } else {
         for (auto it = g_world.begin(); it != g_world.end();)   // a tail pass: prune, then add
-            it = R::IsLiveByIndex(it->actor, it->idx) ? it + 1 : g_world.erase(it);
+            it = R::IsLiveAt(it->actor, it->idx) ? it + 1 : g_world.erase(it);
         for (const WorldHook& w : g_worldScratch) {
             bool seen = false;
             for (const WorldHook& k : g_world) if (k.actor == w.actor) { seen = true; break; }
@@ -142,7 +142,7 @@ void TickPropClaims() {
             if (void* h = kv.second.ref.Get()) CollectTied(h, kv.second.anchored ? coop::players::SlotMask{} : PlayerSlots(SlotOf(kv.first)));
     if (g_worldGen == ue_wrap::world_identity::Generation())
         for (const WorldHook& w : g_world)
-            if (R::IsLiveByIndex(w.actor, w.idx)) CollectTied(w.actor, {});
+            if (R::IsLiveAt(w.actor, w.idx)) CollectTied(w.actor, {});
     // Every tied prop is claimed every pass: the claim is idempotent, and the channel ends a claim
     // on its own when a hand takes the prop, so a tie that outlives the hand is re-claimed here
     // the pass after the hand lets go.
@@ -174,7 +174,7 @@ void* FindHookByKey(const std::wstring& key) {
             if (void* h = kv.second.ref.Get(); keyed(h)) return h;
     if (g_worldGen == ue_wrap::world_identity::Generation())
         for (const WorldHook& w : g_world)
-            if (R::IsLiveByIndex(w.actor, w.idx) && keyed(w.actor)) return w.actor;
+            if (R::IsLiveAt(w.actor, w.idx) && keyed(w.actor)) return w.actor;
     // A hook a save loaded is in the game's own key map from the load, before the scan's first pass has seen it.
     if (ue_wrap::keyed_objects::Available()) {
         void* h = ue_wrap::keyed_objects::Resolve(key.c_str());

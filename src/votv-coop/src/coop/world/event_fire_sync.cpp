@@ -80,7 +80,7 @@ unsigned g_hostFireSeq = 0;  // committed host fires across both verbs (game thr
 // Client suppression and replay state, game thread.
 int g_zeroedAllEventsNum = 0;         // what we zeroed (restore on disconnect); 0 = nothing zeroed
 void* g_zeroedSaveSlot = nullptr;
-int32_t g_zeroedSaveSlotIdx = -1;
+R::SlotId g_zeroedSaveSlotIdx;
 struct PendingFire {
     FireKind kind;
     std::string name;
@@ -488,7 +488,7 @@ void OnCycleTickPre(void* self, void* /*function*/, void* /*params*/) {
     // world load, so this re-asserts after any reload and can never poison a save.
     g_zeroedAllEventsNum = all->Num;
     g_zeroedSaveSlot = ss;
-    g_zeroedSaveSlotIdx = R::InternalIndexOf(ss);
+    g_zeroedSaveSlotIdx = R::SlotOf(ss);
     all->Num = 0;
     UE_LOGI("event_fire: client scheduler SUPPRESSED at the cycle's tick (allEvents %d -> 0; host is the only "
             "firer; restored on disconnect)", g_zeroedAllEventsNum);
@@ -699,7 +699,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // repopulated it since (a boot rebuild leaves the count positive, and then the restore must
     // not run).
     if (g_zeroedAllEventsNum > 0 && g_zeroedSaveSlot &&
-        R::IsLiveByIndex(g_zeroedSaveSlot, g_zeroedSaveSlotIdx)) {
+        R::IsLiveAt(g_zeroedSaveSlot, g_zeroedSaveSlotIdx)) {
         RawArray* all = ArrayAt(g_zeroedSaveSlot, g_offAllEvents);
         if (all && all->Num == 0 && all->Max >= g_zeroedAllEventsNum) {
             all->Num = g_zeroedAllEventsNum;
@@ -709,7 +709,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     }
     g_zeroedAllEventsNum = 0;
     g_zeroedSaveSlot = nullptr;
-    g_zeroedSaveSlotIdx = -1;
+    g_zeroedSaveSlotIdx = {};
     g_pending.clear();
     g_replayed.clear();
     g_boundGen = 0;

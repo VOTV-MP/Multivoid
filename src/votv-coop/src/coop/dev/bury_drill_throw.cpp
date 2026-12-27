@@ -315,7 +315,7 @@ void OnGrant(uint8_t slot, uint32_t requestId, void* ball, const ue_wrap::FVecto
 
 // The engine's end of the ball (death_seam: the actor's EndPlay, destroyed or streamed out). The pile its conversion spawned stands by now.
 void OnBallEnd(const DS::ActorEnd& end) {
-    if (g_ballEnded || !g_ball.Raw() || end.actor != g_ball.Raw() || end.actorIndex != g_ball.Idx()) return;
+    if (g_ballEnded || !g_ball.Raw() || end.actor != g_ball.Raw() || end.slot != g_ball.Slot()) return;
     g_ballEnded = true;
     g_ballStreamed = end.streamedOut;
     g_endTick = g_ticks;

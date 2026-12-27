@@ -26,7 +26,7 @@ namespace E = ue_wrap::engine;
 // dead actor's address can be recycled.
 struct Swept {
     void*    clump = nullptr;
-    int32_t  idx   = -1;
+    R::SlotId  idx;
     uint32_t eid   = 0;
     bool     born  = false;   // opened by NoteBorn: counted against kMaxBirthRows, closed at kBirthRowMaxMs
     int64_t  openedMs = 0;    // steady-clock ms at the open, read for a birth row only
@@ -52,7 +52,7 @@ int64_t NowMs() {
 // An id already rolling moves onto the new clump: a rolling clump that re-piled and was swept again
 // within one tick is one roll whose actor changed, and the old actor is gone. True when the id had
 // no row and a new one was added.
-bool Roll(void* clump, int32_t idx, bool born = false, int64_t nowMs = 0) {
+bool Roll(void* clump, R::SlotId idx, bool born = false, int64_t nowMs = 0) {
     const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(clump);
     if (eid == coop::element::kInvalidId) return false;
     for (Swept& r : g_rolling) {
@@ -72,19 +72,19 @@ size_t BirthRows() {
 
 void NoteSwept(void* clump) {
     if (!clump) return;
-    g_pending.push_back(Swept{clump, R::InternalIndexOf(clump), 0});
+    g_pending.push_back(Swept{clump, R::SlotOf(clump), 0});
     ++g_noted;
 }
 
 void NotePushed(void* clump) {
     if (!clump) return;
-    g_pushed.push_back(Swept{clump, R::InternalIndexOf(clump), 0});
+    g_pushed.push_back(Swept{clump, R::SlotOf(clump), 0});
 }
 
 void NoteBorn(void* clump, const char* why) {
     if (!clump) return;
     if (g_bornObserver) g_bornObserver(clump, why);
-    g_born.push_back(Swept{clump, R::InternalIndexOf(clump), 0, false, 0, why});
+    g_born.push_back(Swept{clump, R::SlotOf(clump), 0, false, 0, why});
     ++g_bornNoted;
 }
 
@@ -92,7 +92,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
     if (g_pending.empty() && g_pushed.empty() && g_born.empty() && g_rolling.empty()) return;
     const int64_t nowMs = NowMs();
     for (const Swept& p : g_pending) {
-        if (!R::IsLiveByIndex(p.clump, p.idx)) continue;   // gone before it was placed; its own destroy spoke
+        if (!R::IsLiveAt(p.clump, p.idx)) continue;   // gone before it was placed; its own destroy spoke
         if (coop::trash_channel::OpenBornCarry(s, p.clump, "SWEEP OPEN") != coop::trash_channel::BornCarry::Opened)
             continue;
         Roll(p.clump, p.idx);
@@ -105,7 +105,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
     // one still holding its birth certificate -- its grab never reached the hand -- was never a clump
     // anywhere else and opens with its convert, and a tracked one reopens with none.
     for (const Swept& p : g_pushed) {
-        if (!R::IsLiveByIndex(p.clump, p.idx)) continue;
+        if (!R::IsLiveAt(p.clump, p.idx)) continue;
         // An unplaceable certificate clump opens neither way: a pushed carry would stream a clump no
         // peer was ever told of.
         const coop::trash_channel::BornCarry born = coop::trash_channel::OpenBornCarry(s, p.clump, "PUSH OPEN");
@@ -124,7 +124,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
         size_t rows = BirthRows();
         if (rows < static_cast<size_t>(kMaxBirthRows)) g_birthCapSaid = false;
         for (const Swept& p : g_born) {
-            if (!R::IsLiveByIndex(p.clump, p.idx)) continue;   // gone before its turn; its own destroy spoke
+            if (!R::IsLiveAt(p.clump, p.idx)) continue;   // gone before its turn; its own destroy spoke
             if (rows >= static_cast<size_t>(kMaxBirthRows)) {
                 ++g_bornCapped;
                 if (!g_birthCapSaid) {
@@ -152,7 +152,7 @@ void Tick(coop::net::Session& s, void* localPlayer) {
         // The latch closing is the land (or the rest, or the death, which trash_channel reports);
         // a clump that died with a settle pending has re-piled and the commit will say so.
         const bool latchClosed = !coop::trash_channel::IsCarrying(static_cast<coop::element::ElementId>(it->eid));
-        const bool alive = R::IsLiveByIndex(it->clump, it->idx);
+        const bool alive = R::IsLiveAt(it->clump, it->idx);
         const bool inHand = it->clump == hand.grabbingActor || it->clump == hand.holdingActor;
         if (latchClosed || !alive || inHand) {
             ++g_ended;

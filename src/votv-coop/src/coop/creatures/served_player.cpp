@@ -38,7 +38,7 @@ constexpr int kTagMainPlayer = 0x53505001;  // 'SPP' 1
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 struct Rec {
-    int32_t idx;
+    R::SlotId idx;
     uint8_t slot;
     uint8_t seams;
 };
@@ -80,7 +80,7 @@ bool Served(void* robot, uint8_t seam, void*& pawn) {
     pawn = nullptr;
     auto it = g_records.find(robot);
     if (it == g_records.end() || !(it->second.seams & seam)) return false;
-    if (!R::IsLiveByIndex(robot, it->second.idx)) {
+    if (!R::IsLiveAt(robot, it->second.idx)) {
         g_records.erase(it);
         return false;
     }
@@ -259,7 +259,7 @@ bool Serve(void* robot, uint8_t slot, uint8_t seams) {
         Unserve(robot);
         return false;
     }
-    g_records[robot] = Rec{R::InternalIndexOf(robot), slot, seams};
+    g_records[robot] = Rec{R::SlotOf(robot), slot, seams};
     UpdateArm();
     return g_records.count(robot) != 0;  // a watch refused here drops the record it was for
 }
@@ -272,14 +272,14 @@ unsigned long long Answered() { return g_answered; }
 
 uint8_t ServedSlot(void* robot) {
     auto it = g_records.find(robot);
-    if (it == g_records.end() || !R::IsLiveByIndex(robot, it->second.idx)) return coop::players::kPeerIdHost;
+    if (it == g_records.end() || !R::IsLiveAt(robot, it->second.idx)) return coop::players::kPeerIdHost;
     return it->second.slot;
 }
 
 void Tick() {
     if (g_records.empty() && !g_mainWatched && !g_gpc.armed && !g_gpp.armed && !g_gpcm.armed) return;
     for (auto it = g_records.begin(); it != g_records.end();) {
-        if (!R::IsLiveByIndex(it->first, it->second.idx)) it = g_records.erase(it);
+        if (!R::IsLiveAt(it->first, it->second.idx)) it = g_records.erase(it);
         else ++it;
     }
     UpdateArm();

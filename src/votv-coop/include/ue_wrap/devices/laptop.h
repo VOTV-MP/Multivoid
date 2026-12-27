@@ -25,7 +25,7 @@ namespace ue_wrap::laptop {
 // is). True once ready.
 bool EnsureResolved();
 
-// The single placed stationary laptop (cached ptr + IsLiveByIndex re-check).
+// The single placed stationary laptop (cached ptr + IsLiveAt re-check).
 void* Instance();
 
 // The five loose parts of a laptop: the child actors of its pcpart_* components, in the game's own order (the case,

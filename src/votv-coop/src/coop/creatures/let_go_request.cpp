@@ -115,7 +115,7 @@ void OnNpcEnd(const EL::death_seam::Death& death) {
     if (death.mirror) return;
     for (uint8_t slot = 1; slot < coop::players::kMaxPeers; ++slot) {
         const Request& r = g_requests[slot];
-        if (!r.open || r.creature.Raw() != death.actor || r.creature.Idx() != death.actorIndex) continue;
+        if (!r.open || r.creature.Raw() != death.actor || r.creature.Slot() != death.slot) continue;
         UE_LOGI("let_go_request: the request to slot %u ends unanswered -- the creature is gone",
                 static_cast<unsigned>(slot));
         Close(slot, nullptr, End::CreatureGone, nullptr);

@@ -7,6 +7,7 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
@@ -29,7 +30,7 @@ inline constexpr int kPassengerSeats = 3;
 struct Change {
     const std::wstring* key;
     void* actor;
-    int32_t actorIdx;
+    ue_wrap::reflection::SlotId actorIdx;
     uint8_t occupantBefore, occupantAfter, syncerBefore, syncerAfter;
     uint32_t riderBefore, riderAfter;
     void* riderActorBefore;
@@ -93,10 +94,10 @@ bool HasRider(const coop::atv_sync::AtvEntry& e);
 bool PassengerAnywhere(uint8_t slot);
 
 // The live actor filed under `key` (null when there is none) and its index; looked up at each call.
-void* ResolveAtv(const std::wstring& key, int32_t& atvIdx);
+void* ResolveAtv(const std::wstring& key, ue_wrap::reflection::SlotId& atvIdx);
 
 // The seat transform of seat `seatIndex` of the ATV under `key`: index 0 is the driver's, 1..3 a passenger's place, any other index is false.
-bool ResolveSeat(const std::wstring& key, uint8_t seatIndex, void*& atv, int32_t& atvIdx, ue_wrap::FVector& loc,
+bool ResolveSeat(const std::wstring& key, uint8_t seatIndex, void*& atv, ue_wrap::reflection::SlotId& atvIdx, ue_wrap::FVector& loc,
                  ue_wrap::FRotator& rot);
 
 }  // namespace coop::atv_seat_table

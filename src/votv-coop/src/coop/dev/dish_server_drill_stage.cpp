@@ -106,7 +106,7 @@ std::vector<Ident> DishBoxes() {
     D::Farm farm;
     if (!D::ReadFarm(farm)) return out;
     for (const D::BoxRow& b : farm.boxes)
-        if (b.live && b.dish >= 0) out.push_back({D::Narrow(b.key), b.box, R::InternalIndexOf(b.box)});
+        if (b.live && b.dish >= 0) out.push_back({D::Narrow(b.key), b.box, R::SlotIndexOf(b.box)});
     return out;
 }
 
@@ -116,7 +116,7 @@ int Changed(const std::vector<Ident>& was) {
     int changed = 0;
     for (const Ident& w : was) {
         void* const now = D::BoxByKey(farm, w.key);
-        if (now != w.box || R::InternalIndexOf(now) != w.index) ++changed;
+        if (now != w.box || R::SlotIndexOf(now) != w.index) ++changed;
     }
     return changed;
 }

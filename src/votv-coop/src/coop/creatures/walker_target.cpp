@@ -82,12 +82,11 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // The subscription is asked for once for the process: a table that was full stays full, so the failure is said once and not retried.
 bool g_installAsked = false;
 
-// A held walker: its slot index and serial name the actor, so an entry that outlived its actor is never taken for a walker
-// born at the same address. Game thread only.
+// A held walker: its SlotId names the actor, so an entry that outlived its actor is never taken for a walker born at the same
+// address. Game thread only.
 struct Walker {
     void*   actor;
-    int32_t index;
-    int32_t serial;
+    R::SlotId slot;
     uint8_t target;
 };
 Walker            g_walkers[kMaxWalkers];
@@ -210,7 +209,7 @@ void OnCameraManagerPost(void* /*context*/, void* source, void* /*result*/) {
     Walker* w = Find(source);
     void*   slotResult = UH::CurrentResult();
     if (!w || !slotResult) return;
-    if (R::SlotSerial(w->index) != w->serial || R::InternalIndexOf(source) != w->index) {
+    if (!R::IsSlotStill(source, w->slot)) {
         Forget(w);  // an entry that outlived its actor: its served record and its subscribers go with it
         return;
     }
@@ -272,12 +271,11 @@ void OnWalkerEnd(const DS::ActorEnd& end) {
 
 // Hold `actor`: its target is chosen at its next read. A walker held already keeps its target.
 void Hold(void* actor) {
-    const int32_t index = R::InternalIndexOf(actor);
-    const int32_t serial = R::SlotSerial(index);
+    const R::SlotId slot = R::SlotOf(actor);
     if (Walker* w = Find(actor)) {
-        if (w->index == index && w->serial == serial) return;
+        if (w->slot == slot) return;
         const uint8_t was = w->target;
-        *w = Walker{actor, index, serial, kNoTarget};  // a new walker at a dead one's address: the dead one's record goes
+        *w = Walker{actor, slot, kNoTarget};  // a new walker at a dead one's address: the dead one's record goes
         NotifyHeld(actor, false);
         if (was != kNoTarget) Notify(actor, kNoTarget);
         NotifyHeld(actor, true);
@@ -290,7 +288,7 @@ void Hold(void* actor) {
         }
         return;
     }
-    g_walkers[g_walkerCount++] = Walker{actor, index, serial, kNoTarget};
+    g_walkers[g_walkerCount++] = Walker{actor, slot, kNoTarget};
     Rearm();
     NotifyHeld(actor, true);
 }
@@ -441,7 +439,7 @@ bool SubscribeGraph(GraphFn fn) {
 void ForEachHeld(HeldFn fn, void* ctx) {
     for (size_t i = 0; i < g_walkerCount; ++i) {
         const Walker& w = g_walkers[i];
-        if (R::SlotSerial(w.index) != w.serial || R::InternalIndexOf(w.actor) != w.index) continue;
+        if (!R::IsSlotStill(w.actor, w.slot)) continue;
         fn(ctx, w.actor, w.target);
     }
 }

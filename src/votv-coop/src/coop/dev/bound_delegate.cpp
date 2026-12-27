@@ -20,8 +20,8 @@ int g_slotsLost = 0;
 }  // namespace
 
 ScriptDelegate EntryFor(void* widget, const R::FName& fnName) {
-    const int32_t idx = R::InternalIndexOf(widget);
-    return ScriptDelegate{idx, R::AllocateSlotSerial(idx), fnName};
+    const R::SlotId idx = R::SlotOf(widget);
+    return ScriptDelegate{idx.index, idx.serial, fnName};
 }
 
 void Reserve(size_t entries) {

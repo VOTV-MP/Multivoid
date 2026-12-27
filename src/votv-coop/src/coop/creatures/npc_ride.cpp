@@ -29,7 +29,7 @@ namespace R = ue_wrap::reflection;
 struct Row {
     std::wstring key;            // the ATV the kerfur rides
     void* atvAttached = nullptr; // the ATV the sit used, set only once the kerfur's attach parent read as it: compared, index-checked
-    int32_t atvIdx = -1;
+    R::SlotId atvIdx;
     void* kerfur = nullptr;      // the actor the latch was taken on: compared, never dereferenced
     bool refusedSaid = false;    // "not a kerfur" was said for this eid
     bool noAtvSaid = false;      // a sit that did not attach was said for this key
@@ -62,7 +62,7 @@ void* LiveMirrorActor(uint32_t eid) {
 // move(false) belong to the host's kerfur, not to a parked copy.
 // The latched ATV when it is still live, else null.
 void* LiveLatch(const Row& row) {
-    return (row.atvAttached && R::IsLiveByIndex(row.atvAttached, row.atvIdx)) ? row.atvAttached : nullptr;
+    return (row.atvAttached && R::IsLiveAt(row.atvAttached, row.atvIdx)) ? row.atvAttached : nullptr;
 }
 
 // What the latch says: seated on a live ATV, seated on an ATV that is gone, or never seated. `actor` is the live mirror, or
@@ -83,7 +83,7 @@ void Unseat(uint32_t eid, Row& row, const wchar_t* keyText, void* actor) {
         UE_LOGI("npc_ride: eid %u off %ls (already off)", eid, keyText);
     }
     row.atvAttached = nullptr;
-    row.atvIdx = -1;
+    row.atvIdx = {};
     row.kerfur = nullptr;
     Notify(eid, kOff, row, nullptr, nullptr, wasAttached);
 }
@@ -114,7 +114,7 @@ void Reconcile(uint32_t eid, Row& row) {
         Notify(eid, kHeldHidden, row, nullptr, nullptr, false);
         return;
     }
-    int32_t atvIdx = -1;
+    R::SlotId atvIdx;
     void* const atv = g_resolve ? g_resolve(row.key, atvIdx) : nullptr;
     if (!atv) {
         UE_LOGI("npc_ride: eid %u held (no atv)", eid);
@@ -134,7 +134,7 @@ void Reconcile(uint32_t eid, Row& row) {
     if (read && parent && ue_wrap::atv::IsAtv(parent)) {
         // Attached to another ATV: that seat ends first.
         row.atvAttached = parent;
-        row.atvIdx = R::InternalIndexOf(parent);
+        row.atvIdx = R::SlotOf(parent);
         row.kerfur = actor;
         Unseat(eid, row, L"the previous ATV", actor);
     }

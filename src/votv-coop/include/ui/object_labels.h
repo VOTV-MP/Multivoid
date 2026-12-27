@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 
 namespace ui::object_labels {
@@ -23,7 +25,7 @@ struct View {
     void*    box = nullptr;      // the label asked for; null when none stands
     void*    text[4] = {};       // its four text blocks
     void*    actor = nullptr;    // the object it stands for
-    int32_t  actorIdx = -1;      // and that object's slot in the object array
+    ue_wrap::reflection::SlotId  actorIdx;      // and that object's slot in the object array
     uint32_t serial = 0;         // the snapshot the widgets were last brought to
 };
 View Look(const void* actor = nullptr);

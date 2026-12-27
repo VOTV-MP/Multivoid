@@ -40,7 +40,7 @@ struct Asked {
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 void*    g_master = nullptr;     // the master the tracked roaches belong to
-int32_t  g_masterIdx = -1;
+R::SlotId  g_masterIdx;
 int32_t  g_offRoaches = -1;
 int      g_hostTotal = 0;
 std::vector<Mirrored> g_mirrored;
@@ -50,7 +50,7 @@ int      g_ownDeletes = 0;
 uint32_t g_dAsksSent = 0;
 ue_wrap::reflection::ParamOffset g_indexParam{L"IndexToRemove"};
 
-bool MasterStands() { return g_master && R::IsLiveByIndex(g_master, g_masterIdx); }
+bool MasterStands() { return g_master && R::IsLiveAt(g_master, g_masterIdx); }
 
 bool Send(coop::net::Session& s, const coop::net::RoachConsumedPayload& p) {
     if (!s.SendReliable(coop::net::ReliableKind::RoachConsumed, &p, sizeof(p))) return false;
@@ -81,7 +81,7 @@ SG::Verdict OnDeleteRoachPre(const SG::Call& call) {
     if (!arr->Data || index < 0 || index >= arr->Num) return SG::Verdict::Run;
     void* const comp = static_cast<void* const*>(arr->Data)[index];
     const auto it = std::find_if(g_mirrored.begin(), g_mirrored.end(), [comp](const Mirrored& m) {
-        return m.comp == comp && R::IsLiveByIndex(m.comp, m.idx);
+        return m.comp == comp && R::IsLiveAt(m.comp, m.idx);
     });
     if (it == g_mirrored.end()) return SG::Verdict::Run;
     const coop::net::RoachConsumedPayload p{it->x, it->y, it->z};
@@ -110,7 +110,7 @@ void Track(void* master, int32_t roachesOffset, std::vector<Mirrored>&& roaches,
         g_unsent.clear();
     }
     g_master = master;
-    g_masterIdx = R::InternalIndexOf(master);
+    g_masterIdx = R::SlotOf(master);
     g_offRoaches = roachesOffset;
     g_hostTotal = hostTotal;
     g_mirrored = std::move(roaches);
@@ -157,7 +157,7 @@ OwnDelete::~OwnDelete() { --g_ownDeletes; }
 void Reset() {
     g_session.store(nullptr, std::memory_order_release);
     g_master = nullptr;
-    g_masterIdx = -1;
+    g_masterIdx = {};
     g_hostTotal = 0;
     g_mirrored.clear();
     g_asked.clear();
@@ -171,7 +171,7 @@ bool DevStomp(void* player) {
     void* const fn = R::FindFunction(R::ClassOf(g_master), L"steppedOn");
     if (!fn) return false;
     for (const Mirrored& m : g_mirrored) {
-        if (!R::IsLiveByIndex(m.comp, m.idx)) continue;
+        if (!R::IsLiveAt(m.comp, m.idx)) continue;
         ue_wrap::FVector at{};
         if (!ue_wrap::engine::TryGetComponentLocation(m.comp, at)) return false;
         ue_wrap::ParamFrame step(fn);

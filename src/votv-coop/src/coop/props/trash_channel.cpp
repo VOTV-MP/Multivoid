@@ -19,7 +19,7 @@
 #include "ue_wrap/engine/engine.h"      // the per-form scale and the transform and velocity reads
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/prop.h"        // IsGarbageClump (rest detection)
-#include "ue_wrap/core/reflection.h"  // ClassNameOf / InternalIndexOf / IsLiveByIndex
+#include "ue_wrap/core/reflection.h"  // ClassNameOf / SlotOf / IsLiveAt
 #include "ue_wrap/core/types.h"       // FVector / FRotator / NormalizeAxis
 
 #include <atomic>
@@ -72,7 +72,7 @@ void RebindE(coop::element::ElementId E, void* actor) {
 // a denied grab still converted the world. The index is the clump's object-array index at
 // birth, for the liveness check across the multi-tick TTL; never a raw check on a possibly
 // freed pointer.
-struct ClumpBirth { uint32_t eid = 0; uint8_t chipType = 0; uint32_t bornTick = 0; int32_t idx = -1; };
+struct ClumpBirth { uint32_t eid = 0; uint8_t chipType = 0; uint32_t bornTick = 0; R::SlotId idx; };
 std::unordered_map<void*, ClumpBirth> g_clumpBirths;
 constexpr uint32_t kClumpBirthTtlTicks = 60;  // ~1s; the grab's clump enters the hand within a few frames
 
@@ -97,7 +97,7 @@ struct LandSettle {
     // settle. A committing settle always has a live, settled pile, so the re-read is the
     // authoritative source and the fallback covers a pile that somehow died.
     void*             pileActor = nullptr;
-    int32_t           pileIdx   = -1;
+    R::SlotId           pileIdx;
     ue_wrap::FVector  scale{1.f, 1.f, 1.f};  // FALLBACK scale (clump/default at the thunk; re-read at COMMIT)
     ue_wrap::FVector  loc;                    // FALLBACK loc  (the clump's -- ~radius high; re-read at COMMIT)
     ue_wrap::FRotator rot;                    // FALLBACK rot  (the clump's tumble; re-read at COMMIT)
@@ -188,7 +188,7 @@ void StartSettle(uint32_t eid, void* pile, const ue_wrap::FVector& loc, const ue
     LandSettle ls{};
     ls.countdown = kLandSettleTicks; ls.sincePile = 0;
     ls.chipType  = chipType; ls.loc = loc; ls.rot = rot; ls.cls = cls; ls.scale = scale;
-    ls.pileActor = pile; ls.pileIdx = R::InternalIndexOf(pile);
+    ls.pileActor = pile; ls.pileIdx = R::SlotOf(pile);
     ls.carried = carried;
     ls.fallbackKnown = fallbackKnown;
     g_settle[eid] = ls;
@@ -229,7 +229,7 @@ void OnPropEnd(const coop::element::death_seam::Death& death) {
     if (g_settle.find(eid) != g_settle.end()) return;
     coop::element::Element* e = coop::element::Registry::Get().Get(death.eid);
     void* const now = LiveActorOf(death.eid);
-    if (now && !e->Names(death.actor, death.actorIndex, death.actorSerial)) return;   // the entity lives on
+    if (now && !e->Names(death.actor, death.slot)) return;   // the entity lives on
     // An element already gone was told by whoever took it.
     const bool tell = death.mirror && s->connected() && coop::element::PropMirrors().Get(death.eid) != nullptr;
     const bool bornRow = it->second.bornRow;
@@ -363,7 +363,7 @@ bool HasPendingSettle(coop::element::ElementId E) {
 void NoteClumpBorn(void* clump, coop::element::ElementId E, uint8_t chipType) {
     if (!clump || E == 0u || E == coop::element::kInvalidId) return;
     g_clumpBirths[clump] = ClumpBirth{static_cast<uint32_t>(E), chipType, g_tick,
-                                      R::InternalIndexOf(clump)};
+                                      R::SlotOf(clump)};
     // Migration first: identity moves to the successor at birth, before the pile husk's destroy
     // fires microseconds later in the same grab call. Without it the husk died still owning E,
     // the destroy seam treated the morph-husk death as element death (the keyed-prop unmark took
@@ -384,9 +384,9 @@ bool TakeClumpBorn(void* clump, coop::element::ElementId* outE, uint8_t* outChip
     // can match a different actor recycled into the same address. The reaper validates by the
     // stored birth index, and the consume path must too, or a recycled stranger walks off with a
     // dead clump's identity.
-    if (!R::IsLiveByIndex(clump, it->second.idx)) {
+    if (!R::IsLiveAt(clump, it->second.idx)) {
         UE_LOGW("[PILE] TakeClumpBorn: certificate for %p is STALE (actor recycled; "
-                "birth idx=%d dead) -- dropping it unconsumed", clump, it->second.idx);
+                "birth idx=%d dead) -- dropping it unconsumed", clump, it->second.idx.index);
         g_clumpBirths.erase(it);
         return false;
     }
@@ -470,7 +470,7 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
         if (g_tick - it->second.bornTick > kClumpBirthTtlTicks) {
             const uint32_t beid = it->second.eid;
             void* clump = it->first;
-            const bool live = R::IsLiveByIndex(clump, it->second.idx);
+            const bool live = R::IsLiveAt(clump, it->second.idx);
             const bool stillOwns =
                 live && coop::element::Registry::Get().EidForActor(clump) ==
                             static_cast<coop::element::ElementId>(beid);
@@ -527,7 +527,7 @@ void TickCarry(coop::net::Session& s, void* localHeldActor) {
             ue_wrap::FVector  cloc   = ls.loc;
             ue_wrap::FRotator crot   = ls.rot;
             ue_wrap::FVector  cscale = ls.scale;
-            const bool reread = (ls.pileActor && R::IsLiveByIndex(ls.pileActor, ls.pileIdx));
+            const bool reread = (ls.pileActor && R::IsLiveAt(ls.pileActor, ls.pileIdx));
             if (!reread && !ls.carried) {
                 // An uncarried re-pile whose pile went within the window -- grabbed, or morphed by a
                 // grab the host denied -- has no land to report; whatever took it reports itself.

@@ -73,7 +73,7 @@ bool AimedAt(void* mirror) {
            E::MainPlayerHasSelectedAction(me);
 }
 
-bool AimFan(void* mirror, int32_t mirrorIdx) {
+bool AimFan(void* mirror, R::SlotId mirrorIdx) {
     static constexpr float kYaw[] = {0.f, -5.f, 5.f, -10.f, 10.f, -16.f, 16.f};
     static constexpr float kPitch[] = {0.f, 8.f, -8.f, 16.f, -16.f};
     for (float dp : kPitch) {
@@ -82,7 +82,7 @@ bool AimFan(void* mirror, int32_t mirrorIdx) {
                     void* p = coop::players::Registry::Get().Local();
                     void* c = p ? E::GetController(p) : nullptr;
                     ue_wrap::FVector at{};
-                    if (!c || !R::IsLiveByIndex(mirror, mirrorIdx) || !E::TryGetActorLocation(mirror, at)) return false;
+                    if (!c || !R::IsLiveAt(mirror, mirrorIdx) || !E::TryGetActorLocation(mirror, at)) return false;
                     ue_wrap::FRotator r = coop::director::LookAt(E::GetCameraLocation(), at);
                     r.Pitch += dp;
                     r.Yaw += dy;

@@ -130,7 +130,7 @@ thread_local E::ElementId tls_bracketEntryEid = E::kInvalidId; // A's eid captur
 // Two seconds of play in session ticks, however long a script body runs before the consumer looks.
 constexpr uint64_t kCaptureFreshTicks = 120;
 thread_local void*   tls_capturedForm    = nullptr;   // B's actor pointer (nullptr = slot empty)
-thread_local int32_t tls_capturedFormIdx = -1;        // B's GUObjectArray internal index (for liveness)
+thread_local R::SlotId tls_capturedFormIdx;        // B's GUObjectArray internal index (for liveness)
 thread_local bool    tls_capturedIsNpc   = false;     // true = kerfurOmega_C (turn-ON B); false = prop (turn-OFF B)
 thread_local uint64_t tls_capturedLastTick = 0;      // the last session tick the capture is fresh on
 
@@ -171,7 +171,7 @@ bool IsKerfurNpcClass(void* cls) {
 }
 // Record the freshly finished successor in the one-shot slot, only when it has a live index.
 // Overwrites any prior slot.
-void StoreCapturedForm(void* b, int32_t idx, void* cls) {
+void StoreCapturedForm(void* b, R::SlotId idx, void* cls) {
     tls_capturedForm    = b;
     tls_capturedFormIdx = idx;
     tls_capturedIsNpc   = IsKerfurNpcClass(cls);
@@ -229,7 +229,7 @@ sg::Verdict OnVerbEntry(const sg::Call& b) {
         tls_bracketCtx = b.object;
         tls_bracketEntryEid = entryEid;
         tls_capturedForm = nullptr;      // a fresh capture slot per outermost verb
-        tls_capturedFormIdx = -1;
+        tls_capturedFormIdx = {};
         tls_inlineFn = nullptr;
         tls_inlineBox = nullptr;
     } else if (bound && entryEid == tls_bracketEntryEid) {
@@ -291,7 +291,7 @@ void OnFinishSpawn(void* /*context*/, void* /*sourceObject*/, void* spawnedResul
     const sg::Active av = sg::CurrentThreadCall();
     const bool inVerb  = InKerfurVerb(av);
     bool bIndexLive = false;
-    int32_t bIdx = -1;
+    R::SlotId bIdx;
     if (isForm) {
         if (inVerb) {
             g_spawnFormInWindow.fetch_add(1, std::memory_order_relaxed);
@@ -299,8 +299,8 @@ void OnFinishSpawn(void* /*context*/, void* /*sourceObject*/, void* spawnedResul
             // the order.
             tls_spawnFormFiredThisBracket = true;
             // Gate 3c: a live index at FinishSpawningActor?
-            bIdx = R::InternalIndexOf(spawnedResult);
-            bIndexLive = R::IsLiveByIndex(spawnedResult, bIdx);
+            bIdx = R::SlotOf(spawnedResult);
+            bIndexLive = R::IsLiveAt(spawnedResult, bIdx);
             if (bIndexLive) { g_spawnBIndexLive.fetch_add(1, std::memory_order_relaxed);
                               StoreCapturedForm(spawnedResult, bIdx, cls); }  // captured inside the verb
             else            g_spawnBIndexDead.fetch_add(1, std::memory_order_relaxed);
@@ -315,7 +315,7 @@ void OnFinishSpawn(void* /*context*/, void* /*sourceObject*/, void* spawnedResul
         const char* scope = inVerb ? "IN-WINDOW" : "out-of-window";
         UE_LOGI("[kerfur_asm][%s] SPAWN %ls actor=%p class=%ls %s verb=%ls depth=%d bIdx=%d bLive=%d",
                 RoleTag(), isForm ? L"FORM" : L"floppy", spawnedResult, cn.c_str(),
-                scope, av.name ? av.name : L"<none>", av.depth, bIdx, bIndexLive ? 1 : 0);
+                scope, av.name ? av.name : L"<none>", av.depth, bIdx.index, bIndexLive ? 1 : 0);
     }
 }
 
@@ -433,23 +433,23 @@ void LogSummary(const char* when) { DumpSummary(when); }
 
 // The capture accessors, consumed by kerfur_convert.
 CapturedForm ConsumeCapturedForm(bool wantNpc) {
-    CapturedForm out{nullptr, -1};
+    CapturedForm out{nullptr, {}};
     if (!tls_capturedForm) return out;                       // slot empty
     // The freshness backstop: the store is one-shot and cleared at each bracket entry, but a
     // conversion that spawned no matching successor and then consumes could otherwise pull a
     // prior bracket's; a capture is valid only within its own verb window.
     if (coop::net_pump::TickSerial() > tls_capturedLastTick) {
-        tls_capturedForm = nullptr; tls_capturedFormIdx = -1;
+        tls_capturedForm = nullptr; tls_capturedFormIdx = {};
         return out;
     }
     if (tls_capturedIsNpc != wantNpc) return out;            // wrong direction: leave for the right consumer
-    if (!R::IsLiveByIndex(tls_capturedForm, tls_capturedFormIdx)) {  // died since capture
-        tls_capturedForm = nullptr; tls_capturedFormIdx = -1;
+    if (!R::IsLiveAt(tls_capturedForm, tls_capturedFormIdx)) {  // died since capture
+        tls_capturedForm = nullptr; tls_capturedFormIdx = {};
         return out;
     }
     out.actor = tls_capturedForm;
     out.idx   = tls_capturedFormIdx;
-    tls_capturedForm = nullptr; tls_capturedFormIdx = -1;    // one-shot
+    tls_capturedForm = nullptr; tls_capturedFormIdx = {};    // one-shot
     return out;
 }
 
@@ -460,14 +460,14 @@ bool IsCapturedForm(void* actor) {
     // consume: the converge at the verb's return still needs the slot.
     if (!actor || actor != tls_capturedForm) return false;
     if (coop::net_pump::TickSerial() > tls_capturedLastTick) return false;
-    return R::IsLiveByIndex(tls_capturedForm, tls_capturedFormIdx);
+    return R::IsLiveAt(tls_capturedForm, tls_capturedFormIdx);
 }
 
 bool HasCapturedForm(bool wantNpc) {
     // The same tests as the consume, without clearing the slot.
     if (!tls_capturedForm || tls_capturedIsNpc != wantNpc) return false;
     if (coop::net_pump::TickSerial() > tls_capturedLastTick) return false;
-    return R::IsLiveByIndex(tls_capturedForm, tls_capturedFormIdx);
+    return R::IsLiveAt(tls_capturedForm, tls_capturedFormIdx);
 }
 
 void Install(coop::net::Session* session) {

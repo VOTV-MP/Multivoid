@@ -56,7 +56,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
         if (!el->IsMirror()) { ++nHost; continue; }
         ++nMirrors;
         void* actor = el->GetActor();
-        // IsLiveByIndex, not plain IsLive: a teardown drain of a cached mirror actor followed by a
+        // IsLiveAt, not plain IsLive: a teardown drain of a cached mirror actor followed by a
         // K2_DestroyActor call is exactly the recycled-slot shape, where a foreign live occupant
         // passes IsLive and the call runs on the wrong object. The WorldActor stores its index.
         if (actor && k2DestroyFn && el->HoldsLive(actor)) {

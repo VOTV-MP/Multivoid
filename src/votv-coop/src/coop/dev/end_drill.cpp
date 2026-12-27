@@ -53,7 +53,7 @@ uint32_t g_markBase = 0, g_read = 0;
 
 // The watched end.
 void*   g_watch = nullptr;
-int32_t g_watchIdx = -1;
+R::SlotId g_watchIdx;
 bool    g_endSeen = false;
 void  (*g_atEnd)() = nullptr;
 
@@ -69,15 +69,15 @@ Leg      g_run;
 bool     g_ready = false;          // the guest's READY word
 uint64_t g_readySince = 0;         // from the guest's slot being world-ready
 
-void Heard(void* actor, int32_t index) {
+void Heard(void* actor, R::SlotId index) {
     detail::BurstHeard(actor, index);
     if (!g_watch || actor != g_watch || index != g_watchIdx) return;
     g_watch = nullptr;
     g_endSeen = true;
     if (g_atEnd) g_atEnd();
 }
-void OnElementEnd(const DS::Death& death) { Heard(death.actor, death.actorIndex); }
-void OnClassEnd(const DS::ActorEnd& end) { Heard(end.actor, end.actorIndex); }
+void OnElementEnd(const DS::Death& death) { Heard(death.actor, death.slot); }
+void OnClassEnd(const DS::ActorEnd& end) { Heard(end.actor, end.slot); }
 
 void Say(RV::Outcome outcome, const char* fmt, va_list ap) {
     if (g_ended) return;
@@ -211,7 +211,7 @@ bool RunArm() { return CurrentArm() == Arm::Run; }
 
 void Watch(void* actor, void (*atEnd)()) {
     g_watch = actor;
-    g_watchIdx = actor ? R::InternalIndexOf(actor) : -1;
+    g_watchIdx = actor ? R::SlotOf(actor) : R::SlotId{};
     g_atEnd = atEnd;
     g_endSeen = false;
 }

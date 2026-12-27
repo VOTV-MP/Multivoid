@@ -66,8 +66,7 @@ void DumpNode(const char* tag, void* w, int depth, int maxDepth, TreeCtx& c) {
 Ident IdentOf(void* w) {
     Ident id;
     id.p = w;
-    id.idx = w ? R::InternalIndexOf(w) : -1;
-    id.serial = id.idx >= 0 ? R::AllocateSlotSerial(id.idx) : 0;
+    id.slot = R::SlotOf(w);
     return id;
 }
 

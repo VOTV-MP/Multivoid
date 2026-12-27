@@ -27,7 +27,7 @@ enum class St { Idle, Settle, Sampling, Done };
 St      g_st    = St::Idle;
 clock::time_point g_t0{};      // settle start (Settle) / spawn time (Sampling)
 void*   g_actor = nullptr;
-int32_t g_idx   = -1;
+R::SlotId g_idx;
 int     g_lastSec = -1;
 
 constexpr int kSettleSec  = 8;
@@ -117,7 +117,7 @@ void Tick(bool connected, bool isHost) {
         E::SetActorTickEnabled(a, false);             // no per-frame ubergraph
         if (void* comp = E::GetStaticMeshComponent(a)) E::SetComponentMobility(comp, 2);  // Movable (host-positionable)
         g_actor   = a;
-        g_idx     = R::InternalIndexOf(a);
+        g_idx     = R::SlotOf(a);
         g_t0      = now;
         g_lastSec = -1;
         g_st      = St::Sampling;
@@ -125,7 +125,7 @@ void Tick(bool connected, bool isHost) {
                 "-- COLLISION-ON recipe (native collision + AddToRoot + tick-off + Movable), ~2.5m ahead. "
                 "Watching %ds for self-destruct/self-morph from the contact path. ALSO: aim at it (native "
                 "hover GUI?) + walk into it (movement-block?).",
-                a, g_idx, loc.X, loc.Y, loc.Z, kWatchSec);
+                a, g_idx.index, loc.X, loc.Y, loc.Z, kWatchSec);
         break;
     }
 
@@ -135,7 +135,7 @@ void Tick(bool connected, bool isHost) {
         if (sec == g_lastSec) break;  // one sample/second
         g_lastSec = sec;
 
-        if (!R::IsLiveByIndex(g_actor, g_idx)) {
+        if (!R::IsLiveAt(g_actor, g_idx)) {
             UE_LOGW("[INERT-PROBE] VERDICT NO-GO @t=%ds: the actor went NOT-LIVE despite AddToRoot -- a "
                     "rooted runtime chipPile SELF-DESTRUCTS via its own ubergraph (autonomy, NOT GC). "
                     "A runtime pile does NOT stay live, so the trash mirror's recipe is wrong. (Nothing to clean up -- already gone.)",

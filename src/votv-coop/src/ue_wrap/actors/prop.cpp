@@ -592,7 +592,7 @@ void* FindNearbySameClass(const std::wstring& className,
         // Cheapest first: the slot's flags, the child-actor read, the CDO's name. No string is built per
         // instance (the name compares render into the engine's scratch); the location read below is a
         // reflected call, made only for an instance of the right row.
-        if (!R::IsLiveByIndex(obj, idx) || (R::SlotFlags(idx) & R::slot_flags::NotYetReadable)) continue;
+        if (R::ObjectAt(idx) != obj || (R::SlotFlags(idx) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable))) continue;
         // A child-actor component's child (a kerfur's eye camera) never has independent cross-peer
         // identity, so a wire spawn of a standalone same-class prop near a kerfur must not
         // fuzzy-steal its eye.
@@ -633,7 +633,7 @@ void* FindNearbySameClass(const std::wstring& className,
             continue;
         }
         if (!outTrace) return obj;  // untraced: the first accepted is the answer
-        outTrace->candidates.push_back(NearbyCandidate{obj, idx, std::sqrt(d2)});
+        outTrace->candidates.push_back(NearbyCandidate{obj, R::SlotOf(obj), std::sqrt(d2)});
     }
     return (outTrace && !outTrace->candidates.empty()) ? outTrace->candidates[0].actor : nullptr;
 }

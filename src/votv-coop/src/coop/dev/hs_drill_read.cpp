@@ -348,7 +348,7 @@ void LogCover(const char* what, void* target) {
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; widgetBase && i < n; ++i) {
         void* const o = R::ObjectAt(i);
-        if (!o || o == target || !R::IsLiveByIndex(o, i)) continue;
+        if (!o || o == target || (R::SlotFlags(i) & R::slot_flags::Dying)) continue;
         void* const cls = R::ClassOf(o);
         if (!cls) continue;
         auto it = isWidgetClass.find(cls);
@@ -413,7 +413,7 @@ ModeLock LogModeLock(void* menu) {
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; tbClass && mode && !label && i < n; ++i) {
         void* const o = R::ObjectAt(i);
-        if (!o || R::ClassOf(o) != tbClass || !R::IsLiveByIndex(o, i)) continue;
+        if (!o || R::ClassOf(o) != tbClass || (R::SlotFlags(i) & R::slot_flags::Dying)) continue;
         if (NameOfObj(o) != L"TextBlock_2") continue;
         void* const tree = R::OuterOf(o);
         if (tree && R::OuterOf(tree) == mode) label = o;

@@ -75,7 +75,6 @@ struct Slot {
 struct Entry {
     ue_wrap::CachedObjRef ref;
     uint32_t id = 0;
-    int32_t serial = 0;   // the actor's object-slot serial at the meeting: an end of another life at that address does not match it
 };
 
 coop::net::Session* g_session = nullptr;
@@ -155,7 +154,6 @@ uint32_t Meet(void* actor) {
     if (D::ClassIndexOf(actor) < 0) return 0;
     Entry e;
     e.ref.Set(actor);
-    e.serial = ue_wrap::reflection::SlotSerial(e.ref.Idx());
     e.id = g_nextId++;
     g_byId[e.id] = e;
     g_byActor[actor] = e.id;
@@ -340,9 +338,9 @@ void OnMoundEnd(const DS::ActorEnd& end) {
     const uint32_t id = at->second;
     const auto e = g_byId.find(id);
     const bool sameActor = e != g_byId.end() && e->second.ref.Raw() == end.actor;
-    // An end carries the slot's serial: one of another life at this address (a destroyed mound's, with a new mound standing here
-    // before the drain) is not this mound's. A serial that was never drawn (0) on either side matches.
-    if (sameActor && end.actorSerial != 0 && e->second.serial != 0 && end.actorSerial != e->second.serial) return;
+    // An end carries the actor's SlotId: one of another life at this address (a destroyed mound's, with a new mound standing
+    // here before the drain) is not this mound's.
+    if (sameActor && end.slot != e->second.ref.Slot()) return;
     g_byActor.erase(at);
     if (!sameActor) return;
     if (end.streamedOut) {

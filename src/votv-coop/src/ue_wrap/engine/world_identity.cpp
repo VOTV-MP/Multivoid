@@ -69,7 +69,7 @@ int32_t g_playerCtrlOff    = -1;   // UPlayer::PlayerController
 // The GameInstance, cached as a raw pointer and index rather than a CachedObjRef, whose Alive
 // consults this module and would recurse.
 void*   g_gameInstance     = nullptr;
-int32_t g_gameInstanceIdx  = -1;
+R::SlotId g_gameInstanceIdx;
 
 // The UE4.27 TArray header: data, num, max.
 struct ArrayHeader {
@@ -106,7 +106,7 @@ void OnGone(void*) {
     g_levelCls = g_worldCls = nullptr;
     g_owningWorldOff = g_authorityOff = g_localPlayersOff = g_playerCtrlOff = -1;
     g_gameInstance = nullptr;
-    g_gameInstanceIdx = -1;
+    g_gameInstanceIdx = {};
 }
 
 // Watches the four classes once. A class_ready refusal (a call from inside the index's drain) leaves the watch to the next
@@ -130,14 +130,14 @@ void EnsureResolved() {
 // The GameInstance, revalidated by slot, never by dereferencing a possibly freed pointer;
 // process-immortal in practice.
 void* GameInstance() {
-    if (g_gameInstance && !R::IsLiveByIndex(g_gameInstance, g_gameInstanceIdx)) {
+    if (g_gameInstance && !R::IsLiveAt(g_gameInstance, g_gameInstanceIdx)) {
         g_gameInstance = nullptr;
-        g_gameInstanceIdx = -1;
+        g_gameInstanceIdx = {};
     }
     if (!g_gameInstance) {
         // One object-array walk, cached for the process; the only walk in this module.
         g_gameInstance = R::FindObjectByClass(P::name::GameInstanceClass);
-        g_gameInstanceIdx = g_gameInstance ? R::InternalIndexOf(g_gameInstance) : -1;
+        g_gameInstanceIdx = g_gameInstance ? R::SlotOf(g_gameInstance) : R::SlotId{};
     }
     return g_gameInstance;
 }
@@ -438,7 +438,7 @@ void TickProbe(void* localPawnForCompare) {
         sLatch.Set(localPawnForCompare);
         sLatchPtr = localPawnForCompare;
     }
-    const int slotLive = (sLatch.Raw() && R::IsLiveByIndex(sLatch.Raw(), sLatch.Idx())) ? 1 : 0;
+    const int slotLive = (sLatch.Raw() && R::IsLiveAt(sLatch.Raw(), sLatch.Slot())) ? 1 : 0;
     const int latchAlive = sLatch.Alive() ? 1 : 0;
 
     UE_LOGI("world_id_probe: pc=%p A(chain)=%p B(findfirst)=%p liveWorlds=%d gen=%u "

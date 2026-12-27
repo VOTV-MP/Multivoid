@@ -9,7 +9,7 @@
 #include "coop/player/players_registry.h" // kMaxPeers: the pool's size
 #include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"      // IsLiveByIndex
+#include "ue_wrap/core/reflection.h"      // IsLiveAt
 
 #include <algorithm>
 #include <unordered_map>

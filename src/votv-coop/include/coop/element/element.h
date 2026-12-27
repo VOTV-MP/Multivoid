@@ -13,6 +13,8 @@
 
 #pragma once
 
+#include "ue_wrap/core/reflection.h"  // SlotId
+
 #include <cstdint>
 #include <string>
 
@@ -86,25 +88,24 @@ public:
     // subsystem then destroys the Element.
     void* GetActor() const  { return m_actor; }
 
-    // `internalIdx` must be the actor's object-array index captured while the actor is known
-    // live, at this publishing moment, so a consumer holding the pointer across ticks can
-    // validate it without dereferencing possibly freed memory. The slot's serial is taken here
-    // too, so another object born later at the actor's address in its slot is not it. Part of
-    // SetActor rather than a separate setter, so it can never be silently omitted (a stale index
-    // would drop the actor from snapshots); -1 only for an element with no actor. Non-inline:
-    // besides the two fields it maintains the registry's actor-to-eid reverse, so EidForActor is
-    // always consistent with the live binding, for every element type.
-    void  SetActor(void* a, int32_t internalIdx);
+    // `slot` must be the actor's SlotId (reflection::SlotOf), taken while the actor is known live,
+    // at this publishing moment, so a consumer holding the pointer across ticks can validate it
+    // without dereferencing possibly freed memory, and another object born later at the actor's
+    // address in its slot is not it. Part of SetActor rather than a separate setter, so it can
+    // never be silently omitted (a stale slot would drop the actor from snapshots); {} only for an
+    // element with no actor. Non-inline: besides the two fields it maintains the registry's
+    // actor-to-eid reverse, so EidForActor is always consistent with the live binding, for every
+    // element type.
+    void  SetActor(void* a, ue_wrap::reflection::SlotId slot);
 
-    // The cached object-array index of the actor, or -1, and that slot's serial at SetActor, or 0.
-    int32_t GetInternalIdx() const { return m_internalIdx; }
-    int32_t GetSlotSerial() const { return m_slotSerial; }
+    // The actor's SlotId as taken at SetActor, {} with no actor.
+    ue_wrap::reflection::SlotId Slot() const { return m_slot; }
 
     // The actor pointer, slot-validated: the actor if its slot still holds it at the serial taken
     // at SetActor, else null. This, never bare IsLive on the actor, is how a consumer probes an
     // element's actor across ticks: bare IsLive dereferences the possibly freed actor, takes
     // whatever stands at its address for it, and a co-resident crash reporter surfaces the
-    // first-chance fault as a crash. Non-inline, since this header cannot include reflection.
+    // first-chance fault as a crash.
     void* LiveActor() const;
 
     // Whether `a` is this element's actor and still live, by the same check.
@@ -112,9 +113,7 @@ public:
 
     // Whether this element still names the actor a past reading or a death named, live or not: a row that took another
     // object born at the same address in the same slot no longer does.
-    bool Names(const void* a, int32_t index, int32_t serial) const {
-        return m_actor == a && m_internalIdx == index && m_slotSerial == serial;
-    }
+    bool Names(const void* a, ue_wrap::reflection::SlotId slot) const { return m_actor == a && m_slot == slot; }
 
     // Lifecycle and sync state.
 
@@ -157,8 +156,7 @@ private:
     std::string m_name;
     std::string m_typeName;
     void*       m_actor        = nullptr;
-    int32_t     m_internalIdx  = -1;     // cached GUObjectArray slot of m_actor
-    int32_t     m_slotSerial   = 0;      // that slot's serial at SetActor
+    ue_wrap::reflection::SlotId m_slot;  // m_actor's slot and serial at SetActor
     bool        m_beingDeleted = false;
     bool        m_mirror       = false;
     bool        m_saveNative   = false;  // a bound save-loaded native; see IsSaveNative

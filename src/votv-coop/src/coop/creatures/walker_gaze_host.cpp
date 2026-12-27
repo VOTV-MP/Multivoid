@@ -49,8 +49,7 @@ constexpr size_t kMaxWalkers = 8;
 // One held walker: its key (a message names it so) and the slots whose latest word is "seen".
 struct Entry {
     void*              actor;
-    int32_t            index;
-    int32_t            serial;
+    R::SlotId          slot;
     coop::net::WireKey key;
     PL::SlotMask       seen;
 };
@@ -119,7 +118,7 @@ bool SameKey(const coop::net::WireKey& a, const coop::net::WireKey& b) {
 // The entry's walker is still the actor it was made for. A level change is not announced by the death seam, so an entry can
 // outlive its actor; the test reads the object array only, never the actor.
 bool Alive(const Entry& e) {
-    return R::SlotSerial(e.index) == e.serial && R::IsLiveByIndex(e.actor, e.index);
+    return R::IsLiveAt(e.actor, e.slot);
 }
 
 Entry* Find(void* walker) {
@@ -287,8 +286,7 @@ void Make(void* walker) {
         return;
     }
     Entry& e = g_entries[g_count++];
-    e = Entry{walker, R::InternalIndexOf(walker), 0, {}, {}};
-    e.serial = R::SlotSerial(e.index);
+    e = Entry{walker, R::SlotOf(walker), {}, {}};
     coop::net::WireKeyFromString(key, e.key);
 }
 

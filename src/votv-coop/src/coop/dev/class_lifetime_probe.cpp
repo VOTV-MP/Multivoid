@@ -28,8 +28,7 @@ using Clock = std::chrono::steady_clock;
 
 struct Ident {
     void*   ptr = nullptr;
-    int32_t idx = -1;
-    int32_t serial = 0;
+    R::SlotId slot;
 };
 
 struct Seen {
@@ -96,20 +95,19 @@ Clock::time_point g_lastCensus{};
 Ident Capture(void* obj) {
     Ident id;
     id.ptr = obj;
-    id.idx = R::InternalIndexOf(obj);
-    id.serial = R::AllocateSlotSerial(id.idx);
+    id.slot = R::SlotOf(obj);
     return id;
 }
 
 bool StillLive(const Ident& id) {
-    return R::IsLiveByIndex(id.ptr, id.idx) && R::SlotSerial(id.idx) == id.serial;
+    return R::IsLiveAt(id.ptr, id.slot);
 }
 
 enum class Verdict : uint8_t { First, Same, SameAddressNewObject, NewAddress };
 
 Verdict Judge(const Ident& now, const Seen* before) {
     if (!before) return Verdict::First;
-    if (now.ptr == before->id.ptr && now.idx == before->id.idx && now.serial == before->id.serial)
+    if (now.ptr == before->id.ptr && now.slot == before->id.slot)
         return Verdict::Same;
     if (now.ptr == before->id.ptr) return Verdict::SameAddressNewObject;
     return Verdict::NewAddress;
@@ -199,8 +197,8 @@ void Absorb(const NameMap& cur, bool native, uint32_t gen, Tally& t, Verdicts& v
             if (Judge(id, &it->second) != Verdict::Same) {
                 ++t.changedWithin;
                 UE_LOGW("class_life: %ls changed identity within world gen=%u: %p/%d/%d -> %p/%d/%d",
-                        name.c_str(), gen, it->second.id.ptr, it->second.id.idx, it->second.id.serial,
-                        id.ptr, id.idx, id.serial);
+                        name.c_str(), gen, it->second.id.ptr, it->second.id.slot.index, it->second.id.slot.serial,
+                        id.ptr, id.slot.index, id.slot.serial);
                 it->second.id = id;
             }
             it->second.present = true;
@@ -243,7 +241,7 @@ void LogWatched(const Watched& w, uint32_t gen, const Verdicts& verdicts, const 
         } else {
             UE_LOGI("class_life: watched %ls: not loaded in gen %u; last seen in gen %u as %p/%d/%d, "
                     "that object %s", w.cls, gen, seen->second.gen, seen->second.id.ptr,
-                    seen->second.id.idx, seen->second.id.serial,
+                    seen->second.id.slot.index, seen->second.id.slot.serial,
                     StillLive(seen->second.id) ? "STILL LIVE" : "dead");
         }
     } else {
@@ -252,12 +250,12 @@ void LogWatched(const Watched& w, uint32_t gen, const Verdicts& verdicts, const 
         if (j != verdicts.end() && j->second.v != Verdict::First) {
             const Seen& b = j->second.before;
             UE_LOGI("class_life: watched %ls: %p/%d/%d, was %p/%d/%d in gen %u -> %s; the old object "
-                    "%s; ClassByName %s", w.cls, now->ptr, now->idx, now->serial, b.id.ptr, b.id.idx,
-                    b.id.serial, b.gen, Text(j->second.v), StillLive(b.id) ? "still live" : "dead",
+                    "%s; ClassByName %s", w.cls, now->ptr, now->slot.index, now->slot.serial, b.id.ptr, b.id.slot.index,
+                    b.id.slot.serial, b.gen, Text(j->second.v), StillLive(b.id) ? "still live" : "dead",
                     byName);
         } else {
-            UE_LOGI("class_life: watched %ls: %p/%d/%d, %s; ClassByName %s", w.cls, now->ptr, now->idx,
-                    now->serial, j != verdicts.end() ? "first sight" : "unchanged in this world",
+            UE_LOGI("class_life: watched %ls: %p/%d/%d, %s; ClassByName %s", w.cls, now->ptr, now->slot.index,
+                    now->slot.serial, j != verdicts.end() ? "first sight" : "unchanged in this world",
                     byName);
         }
     }
@@ -271,18 +269,18 @@ void LogWatched(const Watched& w, uint32_t gen, const Verdicts& verdicts, const 
         } else {
             UE_LOGI("class_life: watched fn %ls: not found in gen %u; last seen in gen %u as %p/%d/%d, "
                     "that object %s", key.c_str(), gen, fs->second.gen, fs->second.id.ptr,
-                    fs->second.id.idx, fs->second.id.serial,
+                    fs->second.id.slot.index, fs->second.id.slot.serial,
                     StillLive(fs->second.id) ? "STILL LIVE" : "dead");
         }
         return;
     }
     const Ident id = Capture(fn);
     if (fs == g_functions.end()) {
-        UE_LOGI("class_life: watched fn %ls: %p/%d/%d, first sight", key.c_str(), id.ptr, id.idx, id.serial);
+        UE_LOGI("class_life: watched fn %ls: %p/%d/%d, first sight", key.c_str(), id.ptr, id.slot.index, id.slot.serial);
     } else {
         UE_LOGI("class_life: watched fn %ls: %p/%d/%d, was %p/%d/%d in gen %u -> %s; the old object %s",
-                key.c_str(), id.ptr, id.idx, id.serial, fs->second.id.ptr, fs->second.id.idx,
-                fs->second.id.serial, fs->second.gen, Text(Judge(id, &fs->second)),
+                key.c_str(), id.ptr, id.slot.index, id.slot.serial, fs->second.id.ptr, fs->second.id.slot.index,
+                fs->second.id.slot.serial, fs->second.gen, Text(Judge(id, &fs->second)),
                 StillLive(fs->second.id) ? "still live" : "dead");
     }
     g_functions[key] = Seen{id, gen, false, true};

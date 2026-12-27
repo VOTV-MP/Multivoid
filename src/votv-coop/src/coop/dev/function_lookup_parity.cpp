@@ -36,7 +36,7 @@ void Tick() {
     }
     int functions = 0, same = 0, shown = 0;
     for (void* fn : R::FindObjectsByClass(L"Function")) {
-        const int32_t idx = R::InternalIndexOf(fn);
+        const int32_t idx = R::SlotIndexOf(fn);
         if (R::SlotFlags(idx) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) continue;
         // A function a class owns: its outer is the class, whose own class descends from Class (a Blueprint's
         // generated class included).

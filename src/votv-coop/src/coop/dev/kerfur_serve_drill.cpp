@@ -117,9 +117,9 @@ HostStep g_host = HostStep::WaitJoin;
 int g_joined = -1;
 bool g_watched = false;
 void* g_omega = nullptr;
-int32_t g_omegaIdx = -1;
+R::SlotId g_omegaIdx;
 void* g_hand = nullptr;
-int32_t g_handIdx = -1;
+R::SlotId g_handIdx;
 bool g_legB = false;
 uint64_t g_hostStepMs = 0;
 
@@ -149,7 +149,7 @@ bool TakeDisc() {
         HostInvalid("the host's hand did not come to hold the red disc");
         return false;
     }
-    g_handIdx = R::InternalIndexOf(g_hand);
+    g_handIdx = R::SlotOf(g_hand);
     return true;
 }
 
@@ -159,7 +159,7 @@ void JudgeReports() {
     bool has = true;
     const bool hasRead = K::ReadHasFloppy(g_omega, has);
     void* hand = HoldingActor(coop::players::Registry::Get().Local());
-    const bool kept = R::IsLiveByIndex(g_hand, g_handIdx) && hand == g_hand;
+    const bool kept = R::IsLiveAt(g_hand, g_handIdx) && hand == g_hand;
     uint8_t state = 0xFF, face = 0;
     K::ReadKerfurState(g_omega, state, face);
     g_legB = kept && hasRead && !has && state == kStateFollow;
@@ -178,7 +178,7 @@ void RunKill() {
     void* me = coop::players::Registry::Get().Local();
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(g_joined));
     void* client = (rp && rp->valid()) ? rp->GetActor() : nullptr;
-    if (!R::IsLiveByIndex(g_omega, g_omegaIdx) || !me) { HostInvalid("the Omega or my body is gone"); return; }
+    if (!R::IsLiveAt(g_omega, g_omegaIdx) || !me) { HostInvalid("the Omega or my body is gone"); return; }
     K::RunActionName(g_omega, me, L"kill");
     const bool killed = K::ReadKill(g_omega);
     void* target = K::ReadTargetActor(g_omega);
@@ -202,7 +202,7 @@ void OnVerbPost(const sg::Call& c) {
     if (!detail::VerbNameOf(c, name)) return;
     if (g_host == HostStep::WaitReports && _wcsicmp(name.c_str(), L"get_reports") == 0) {
         g_omega = c.object;
-        g_omegaIdx = R::InternalIndexOf(c.object);
+        g_omegaIdx = R::SlotOf(c.object);
         JudgeReports();
     } else if (g_host == HostStep::WaitIdle && _wcsicmp(name.c_str(), L"idle") == 0 && c.object == g_omega) {
         g_host = HostStep::Kill;
@@ -272,7 +272,7 @@ void* FindMirrorByHost() {
 // One command, as a player gives it: up to the mirror, the camera on it, then the radial dispatch itself
 // (setActionIndex, useSelectedAction), which the seat on the Omega's actionName cancels here and sends to the host.
 // No reflected call stands in for it: the drill measures what the host does for a command, not that route.
-bool Command(void* mirror, int32_t mirrorIdx, int32_t actionIndex, const char* verb) {
+bool Command(void* mirror, R::SlotId mirrorIdx, int32_t actionIndex, const char* verb) {
     if (const char* bad = steps::WalkUpTo(mirror, kReachCm, kWalkDeadlineS)) {
         Invalid(bad);
         return false;
@@ -284,7 +284,7 @@ bool Command(void* mirror, int32_t mirrorIdx, int32_t actionIndex, const char* v
     bool aimed = false, pressed = false;
     steps::Run([&] {
         void* me = coop::players::Registry::Get().Local();
-        aimed = steps::AimedAt(mirror) && R::IsLiveByIndex(mirror, mirrorIdx);
+        aimed = steps::AimedAt(mirror) && R::IsLiveAt(mirror, mirrorIdx);
         if (aimed)
             pressed = E::CallMainPlayerSetActionIndex(me, actionIndex) && E::CallMainPlayerUseSelectedAction(me);
         return true;
@@ -331,8 +331,8 @@ struct Watch {
 
 // Leg A, judged here from this client's own follow, which is the same moment on every build: where its mirror
 // settles on the host's pose stream, and the state the host's stream gives it there. Game thread.
-Judged JudgeFollow(void* mirror, int32_t mirrorIdx, Watch& w, uint64_t ms) {
-    if (!R::IsLiveByIndex(mirror, mirrorIdx)) return Judged::MirrorGone;
+Judged JudgeFollow(void* mirror, R::SlotId mirrorIdx, Watch& w, uint64_t ms) {
+    if (!R::IsLiveAt(mirror, mirrorIdx)) return Judged::MirrorGone;
     ue_wrap::FVector k{}, m{}, h{};
     const int me = coop::players::Registry::Get().LocalPeerId();
     if (!E::TryGetActorLocation(mirror, k) || !BodyAt(me, m) || !BodyAt(0, h)) return Judged::Unread;
@@ -384,10 +384,10 @@ DWORD WINAPI ClientThread(LPVOID) {
         return 0;
     }
     void* mirror = nullptr;
-    int32_t mirrorIdx = -1;
+    R::SlotId mirrorIdx;
     if (!WaitGame([&] {
             mirror = FindMirrorByHost();
-            if (mirror) mirrorIdx = R::InternalIndexOf(mirror);
+            if (mirror) mirrorIdx = R::SlotOf(mirror);
             return mirror != nullptr;
         }, kMirrorWindowMs)) {
         Invalid("no Omega mirror came by the host");
@@ -485,7 +485,7 @@ void OnDisconnect() {
     g_host = HostStep::WaitJoin;
     g_joined = -1;
     g_omega = g_hand = nullptr;
-    g_omegaIdx = g_handIdx = -1;
+    g_omegaIdx = g_handIdx = {};
     g_legB = false;
     g_hostStepMs = 0;
     g_clientStarted.store(false);

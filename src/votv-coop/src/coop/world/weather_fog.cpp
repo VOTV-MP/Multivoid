@@ -105,10 +105,10 @@ bool     g_dFirstMirrored = false;               // [dev] CLIENT: that first sta
 // itself, its post-process, whispers and thumps all round the local camera, so a client runs its own copy from the host's
 // start edge and runs it out at the host's end edge. Its bit is not polled: the births record announces the actor's birth
 // and end (DrainBlackFog), on either role.
-// A black fog lives on this peer, by the births record: the actor named by (g_blackObj, g_blackIdx).
+// A black fog lives on this peer, by the births record: the actor named by (g_blackObj, g_blackSlot).
 bool      g_blackLive = false;
 void*     g_blackObj  = nullptr;
-int32_t   g_blackIdx  = -1;
+R::SlotId g_blackSlot;
 std::vector<coop::ambient_births::Event> g_blackEvents;   // reused by every drain
 // CLIENT: the host's black fog as last applied, for its edges.
 bool      g_lastHostBlack = false;
@@ -142,11 +142,11 @@ bool DrainBlackFog() {
     for (const AB::Event& e : g_blackEvents) {
         if (e.kind == AB::Kind::Birth) {
             g_blackObj = e.obj;
-            g_blackIdx = e.index;
+            g_blackSlot = e.index;
             g_blackLive = true;
-        } else if (e.obj == g_blackObj && e.index == g_blackIdx) {
+        } else if (e.obj == g_blackObj && e.index == g_blackSlot) {
             g_blackObj = nullptr;
-            g_blackIdx = -1;
+            g_blackSlot = {};
             g_blackLive = false;
         }
     }
@@ -571,7 +571,7 @@ void OnDisconnect() {
     g_lastHostSuper   = false;
     g_blackLive       = false;
     g_blackObj        = nullptr;
-    g_blackIdx        = -1;
+    g_blackSlot       = {};
     g_blackEnding     = false;
     g_seedChecked = false;        // the next session looks again for a fog already standing
     g_hostRolled.Reset();

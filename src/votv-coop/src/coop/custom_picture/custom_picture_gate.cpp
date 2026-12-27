@@ -244,7 +244,7 @@ SG::Verdict OnPre(const SG::Call& c) {
         s.unnamed = name.empty();
         s.mayShow = CP::MayShow(CP::Kind::Pictures);
         if (!s.nestedMv) {
-            entry = &Enter(c.object, f.piece, list, name, R::InternalIndexOf(c.object));
+            entry = &Enter(c.object, f.piece, list, name, R::SlotIndexOf(c.object));
             if (!name.empty() && names::Find(list, name, row)) {
                 s.held = store::Has(row.id);
                 // Named and not held (a join, an eviction): wanted. Free to repeat at every paint.

@@ -117,7 +117,7 @@ float HorizDist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 // The reading: every door of this world and what its sensor held when last logged.
 struct Door {
     void*        actor;
-    int32_t      idx;
+    R::SlotId      idx;
     std::wstring name;
     int          overlaps = -2;   // -2: not read yet
     int          puppets = 0;
@@ -149,7 +149,7 @@ void ListDoors() {
         void* o = R::ObjectAt(i);
         if (!o || !R::IsLive(o) || !D::IsDoor(o)) continue;
         if (R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
-        g_doors.push_back(Door{o, R::InternalIndexOf(o), R::ToString(R::NameOf(o))});
+        g_doors.push_back(Door{o, R::SlotOf(o), R::ToString(R::NameOf(o))});
     }
     g_listed = true;
     UE_LOGI("[DOOR-DRILL] %s reads the sensors of %zu doors", Side(), g_doors.size());
@@ -160,7 +160,7 @@ void Sample() {
     int firstNonEmpty = 0, firstUnread = 0;
     bool first = false;
     for (Door& d : g_doors) {
-        if (!R::IsLiveByIndex(d.actor, d.idx)) continue;
+        if (!R::IsLiveAt(d.actor, d.idx)) continue;
         void* held[kReadMax];
         const int n = D::ReadSensorOverlaps(d.actor, held, kReadMax);
         int puppets = 0, locals = 0;
@@ -204,7 +204,7 @@ bool PickReachableDoor(void* player, const ue_wrap::FVector& at, DR::DirectorGoa
     std::vector<Cand> cands;
     const std::wstring only(OnlyDoor().begin(), OnlyDoor().end());
     for (const Door& d : g_doors) {
-        if (!R::IsLiveByIndex(d.actor, d.idx)) continue;
+        if (!R::IsLiveAt(d.actor, d.idx)) continue;
         if (!only.empty() && d.name != only) continue;
         ue_wrap::FVector p{};
         if (!E::TryGetActorLocation(d.actor, p)) continue;
@@ -725,7 +725,7 @@ bool PeerIsReady(coop::net::Session& s) { return door_drill::RoleIsReady(s); }
 
 bool DoorLive(void* door) {
     for (const Door& d : g_doors)
-        if (d.actor == door) return R::IsLiveByIndex(d.actor, d.idx);
+        if (d.actor == door) return R::IsLiveAt(d.actor, d.idx);
     return false;
 }
 

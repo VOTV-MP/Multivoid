@@ -93,7 +93,7 @@ void ResolvePass() {
 // the trigger up by. Binding nothing is the right answer when no instance carries that key:
 // driving the wrong trigger is worse than driving none.
 void* g_trigger = nullptr;
-int32_t g_triggerIdx = -1;
+R::SlotId g_triggerIdx;
 // A search that bound nothing is not repeated for a second: a client's requests while the trigger is unbound, and a
 // queued state waiting for it, cost a clock read each, not a search each.
 std::chrono::steady_clock::time_point g_nextTriggerSearch{};
@@ -102,9 +102,9 @@ std::chrono::steady_clock::time_point g_nextTriggerSearch{};
 struct TriggerSearch { int32_t offKey; void* found; };
 
 void* Trigger() {
-    if (!g_trigger || !R::IsLiveByIndex(g_trigger, g_triggerIdx)) {
+    if (!g_trigger || !R::IsLiveAt(g_trigger, g_triggerIdx)) {
         g_trigger = nullptr;
-        g_triggerIdx = -1;
+        g_triggerIdx = {};
         if (g_offKey < 0) return nullptr;  // unresolved layout -- cannot tell the two apart
         const auto now = std::chrono::steady_clock::now();
         if (now < g_nextTriggerSearch) return nullptr;
@@ -131,7 +131,7 @@ void* Trigger() {
         }, &srch);
         if (srch.found) {
             g_trigger = srch.found;
-            g_triggerIdx = R::InternalIndexOf(srch.found);
+            g_triggerIdx = R::SlotOf(srch.found);
         } else {
             g_nextTriggerSearch = now + std::chrono::seconds(1);
         }
@@ -399,7 +399,7 @@ bool ReadLocalActive(bool& out) {
 
 void OnDisconnect() {
     g_trigger = nullptr;
-    g_triggerIdx = -1;
+    g_triggerIdx = {};
     g_nextTriggerSearch = {};
     g_openDepth = 0;
     g_owed = false;

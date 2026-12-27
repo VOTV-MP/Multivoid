@@ -148,7 +148,7 @@ void OnBrokenPost(const SG::Call& c) {
 struct Burning {
     void* comp = nullptr;
     void* owner = nullptr;
-    int32_t ownerIdx = -1;
+    R::SlotId ownerIdx;
     std::wstring cls, key;
 };
 constexpr size_t kMaxBurning = 4;
@@ -159,7 +159,7 @@ SG::Verdict OnFirePre(const SG::Call& c) {
     b.comp = c.object;
     b.owner = c.object && Keeps() ? R::OuterOf(c.object) : nullptr;
     if (!Named(b.owner, b.cls, b.key)) return SG::Verdict::Run;
-    b.ownerIdx = R::InternalIndexOf(b.owner);
+    b.ownerIdx = R::SlotOf(b.owner);
     if (g_burning.size() >= kMaxBurning) g_burning.erase(g_burning.begin());
     g_burning.push_back(std::move(b));
     return SG::Verdict::Run;
@@ -169,7 +169,7 @@ void OnFirePost(const SG::Call& c) {
         if (g_burning[i].comp != c.object) continue;
         const Burning b = std::move(g_burning[i]);
         g_burning.resize(i);
-        if (!R::IsLiveByIndex(b.owner, b.ownerIdx)) Broke(b.cls, b.key);
+        if (!R::IsLiveAt(b.owner, b.ownerIdx)) Broke(b.cls, b.key);
         return;
     }
 }

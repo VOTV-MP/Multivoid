@@ -93,7 +93,7 @@ void* SpawnActor(void* actorClass, const FVector& location, bool inertPawn, Befo
         return nullptr;
     }
     // Read while the actor is known live, so the failed-finish branch below can tell it from a recycled address.
-    const int32_t actorIdx = R::InternalIndexOf(actor);
+    const ue_wrap::reflection::SlotId actorIdx = R::SlotOf(actor);
 
     // Before FinishSpawningActor runs BeginPlay the pawn is made inert: BeginPlay's native auto-possess reads the
     // fields MakePawnInert clears.
@@ -118,7 +118,7 @@ void* SpawnActor(void* actorClass, const FVector& location, bool inertPawn, Befo
         // The begun actor is not left in the world, half made: no caller holds it (the result is null), and the
         // engine would keep it. A failed finish call may have faulted past begin-play; if it began play, its
         // destroy is an ordinary end of play to every observer, and if it did not there is none.
-        if (R::IsLiveByIndex(actor, actorIdx)) {
+        if (R::IsLiveAt(actor, actorIdx)) {
             UE_LOGW("engine: SpawnActor: the finish of a '%ls' failed -- the begun actor is destroyed",
                     R::ClassNameOf(actor).c_str());
             DestroyActor(actor);

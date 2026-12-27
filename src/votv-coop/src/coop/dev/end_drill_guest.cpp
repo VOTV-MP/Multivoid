@@ -50,7 +50,7 @@ size_t   g_mark = 0;                    // the destroys' count when the judged t
 std::vector<uint32_t> g_piles, g_burst;
 ue_wrap::CachedObjRef g_mine;           // my own eye or hook
 void*    g_raw = nullptr;
-int32_t  g_copyIdx = -1, g_copySerial = 0;
+R::SlotId g_copySlot;
 uint32_t g_copyFlags = 0;
 
 void Unmeasured(const char* why) {
@@ -71,15 +71,14 @@ void Result(bool stands, uint32_t told, uint32_t flags = 0) {
 // Inside the drain that ended my copy of the host's eye, after the lane's handler.
 void JudgeCopy() {
     g_copyFlags = (OD::MirrorHeld(kHost, g_seq) ? 0u : kRowGoneBit) |
-                  (NMB::MarkStands(g_copyIdx, g_copySerial) ? 0u : kMarkGoneBit);
+                  (NMB::MarkStands(g_copySlot) ? 0u : kMarkGoneBit);
 }
 
 void EndMyCopy(uint16_t seq) {
     void* const copy = OD::MirrorActor(kHost, seq);
     if (!copy) return Gone();
-    g_copyIdx = R::InternalIndexOf(copy);
-    g_copySerial = R::SlotSerial(g_copyIdx);
-    if (!NMB::MarkStands(g_copyIdx, g_copySerial)) return Unmeasured("the copy of the eye was never marked");
+    g_copySlot = R::SlotOf(copy);
+    if (!NMB::MarkStands(g_copySlot)) return Unmeasured("the copy of the eye was never marked");
     g_seq = seq;
     Watch(copy, &JudgeCopy);
     if (!E::SetActorLifeSpan(copy, kLifeS)) return Unmeasured("the copy of the eye could not be ended");

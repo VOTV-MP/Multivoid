@@ -93,14 +93,14 @@ void NoteFuzzyScan(uint32_t wireEid, const std::wstring& wireKey, const std::wst
             const auto anyEid = coop::remote_prop::ResolveMirrorEidByActor(c.actor, /*wireMirrorOnly=*/false);
             UE_LOGW("spawn_match_probe:   cand[0] <== TAKEN actor=%p slot=%d d=%.1fcm key='%ls' "
                     "key-matches-wire=%d wire-mirror-eid=%u any-eid=%u",
-                    c.actor, c.objIndex, c.distCm, localKey.c_str(),
+                    c.actor, c.objIndex.index, c.distCm, localKey.c_str(),
                     (localKey == wireKey) ? 1 : 0,
                     static_cast<unsigned>(mirrorEid), static_cast<unsigned>(anyEid));
             continue;
         }
         UE_LOGW("spawn_match_probe:   cand[%zu] actor=%p slot=%d d=%.1fcm key='%ls' key-matches-wire=%d "
                 "wire-mirror-eid=%u",
-                i, c.actor, c.objIndex, c.distCm, localKey.c_str(),
+                i, c.actor, c.objIndex.index, c.distCm, localKey.c_str(),
                 (localKey == wireKey) ? 1 : 0, static_cast<unsigned>(mirrorEid));
     }
     if (n > static_cast<size_t>(kMaxCandLines)) {

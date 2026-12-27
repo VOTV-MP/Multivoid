@@ -36,7 +36,7 @@ namespace CM  = coop::client_model;
 
 // Game-thread mannequin state.
 void*       g_mannequin    = nullptr;
-int32_t     g_mannequinIdx = -1;
+R::SlotId     g_mannequinIdx;
 std::string g_appliedSkin;   // the skin the last apply ran for
 bool        g_appliedOk = false;  // whether that apply put it on
 void*       g_nativeMesh = nullptr;  // the mannequin's own stock body mesh, read at its spawn
@@ -77,7 +77,7 @@ void SpawnMannequin() {
         for (void* mesh : {Pup::GetMeshPlayerVisibleComponent(m), Pup::GetNativeBodyMeshComponent(m)})
             if (!E::SetTickableWhenPaused(mesh, true)) UE_LOGW("skin_preview: the mannequin takes no pose while the game is paused");
     g_mannequin    = m;
-    g_mannequinIdx = R::InternalIndexOf(m);
+    g_mannequinIdx = R::SlotOf(m);
     g_appliedSkin.clear();  // force a fresh apply on the next Tick
     // The stock body, read before any skin goes on: what the stock skin puts back.
     g_nativeMesh = Pup::GetComponentSkeletalMeshAsset(Pup::GetNativeBodyMeshComponent(m));
@@ -89,9 +89,9 @@ void SpawnMannequin() {
 void HideMannequin() {
     if (!g_mannequin) return;
     coop::skin_effects::OnBodyDestroyed(g_mannequin);   // the face is an actor of its own
-    if (R::IsLiveByIndex(g_mannequin, g_mannequinIdx)) E::DestroyActor(g_mannequin);
+    if (R::IsLiveAt(g_mannequin, g_mannequinIdx)) E::DestroyActor(g_mannequin);
     g_mannequin    = nullptr;
-    g_mannequinIdx = -1;
+    g_mannequinIdx = {};
     g_nativeMesh   = nullptr;
     g_looks        = false;
     g_appliedSkin.clear();
@@ -122,7 +122,7 @@ void Tick() {
         return;
     }
     // A mannequin the world took with it (a level load) is forgotten here and stood up again on the next tick.
-    if (g_mannequin && !R::IsLiveByIndex(g_mannequin, g_mannequinIdx)) { HideMannequin(); return; }
+    if (g_mannequin && !R::IsLiveAt(g_mannequin, g_mannequinIdx)) { HideMannequin(); return; }
     if (!g_mannequin && !g_spawnRefused) SpawnMannequin();
     if (!g_mannequin) return;
 
@@ -181,7 +181,7 @@ void Tick() {
 
 Wear WearOf(const std::string& name) {
     if (!g_mannequin && g_spawnRefused && name == g_requestedSkin) return Wear::Refused;
-    if (!g_mannequin || !R::IsLiveByIndex(g_mannequin, g_mannequinIdx) || name != g_appliedSkin) return Wear::Waiting;
+    if (!g_mannequin || !R::IsLiveAt(g_mannequin, g_mannequinIdx) || name != g_appliedSkin) return Wear::Waiting;
     return g_appliedOk ? Wear::Worn : Wear::Refused;
 }
 
@@ -190,7 +190,7 @@ const char* WhyNot() { return g_why; }
 bool HeadOffDeg(float& outDeg) { return g_looks && Mannequin() && Pup::HeadLookOffDeg(g_mannequin, g_lookAt, outDeg); }
 
 void* Mannequin() {
-    return g_mannequin && R::IsLiveByIndex(g_mannequin, g_mannequinIdx) ? g_mannequin : nullptr;
+    return g_mannequin && R::IsLiveAt(g_mannequin, g_mannequinIdx) ? g_mannequin : nullptr;
 }
 
 void* StockMesh() { return Mannequin() ? g_nativeMesh : nullptr; }

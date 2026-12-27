@@ -366,7 +366,7 @@ void ApplyPose(const coop::net::PropDriveRow& e, uint64_t nowMs, const char* who
     if (dr.d.actor && dr.d.actor != actor) GiveBackPhysics(dr, dr.d.LiveActor());
     AD::ResetDriveState(dr.d);
     dr.d.actor    = actor;
-    dr.d.actorIdx = R::InternalIndexOf(actor);
+    dr.d.actorIdx = R::SlotOf(actor);
     dr.d.mesh     = PR::GetStaticMesh(actor);
     dr.d.lastEid  = eid;
     dr.gen        = e.ctx;

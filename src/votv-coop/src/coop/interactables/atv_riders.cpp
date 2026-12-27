@@ -50,7 +50,7 @@ bool IsClientSlot(uint8_t slot) { return slot != coop::players::kPeerIdUnknown &
 // and never dereferenced; the seated rider (the entry's riderActorBefore) also carries it, and failCar would half-reset it.
 void HostKerfurSteps(const coop::atv_seat_table::Change& c) {
     if (c.occupantBefore == c.occupantAfter) return;
-    const bool live = R::IsLiveByIndex(c.actor, c.actorIdx);
+    const bool live = R::IsLiveAt(c.actor, c.actorIdx);
     if (IsClientSlot(c.occupantBefore)) {
         if (live) {
             if (ue_wrap::atv::ReleaseKerfurs(c.actor)) {

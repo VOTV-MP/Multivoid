@@ -100,7 +100,7 @@ void* DonorChild(void* userWidget, const wchar_t* name) {
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* o = R::ObjectAt(i);
-        if (!o || !R::IsLiveByIndex(o, i)) continue;
+        if (!o || (R::SlotFlags(i) & R::slot_flags::Dying)) continue;
         if (R::OuterOf(o) != tree) continue;
         if (R::NameEquals(R::NameOf(o), name)) return o;
     }

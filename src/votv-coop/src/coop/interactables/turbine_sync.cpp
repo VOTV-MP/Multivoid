@@ -47,7 +47,7 @@ constexpr double kPosGrid = 10.0;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-struct Ref { void* actor; int32_t idx; };
+struct Ref { void* actor; R::SlotId idx; };
 std::mutex g_mutex;  // guards the maps (game-thread-serial; defensive)
 std::unordered_map<std::wstring, Ref>        g_index;      // posKey -> live turbine
 std::unordered_map<std::wstring, WT::State>  g_lastKnown;  // posKey -> last sent/applied
@@ -127,7 +127,7 @@ void HubMatch(void*, void* obj) {
     if (!R::IsLive(obj)) return;
     std::wstring key = PosKey(obj);
     if (key.empty()) return;   // no location read, so no identity to index it under
-    g_scanFound.emplace_back(std::move(key), Ref{ obj, R::InternalIndexOf(obj) });
+    g_scanFound.emplace_back(std::move(key), Ref{ obj, R::SlotOf(obj) });
 }
 
 size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
@@ -138,7 +138,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
         for (auto& f : g_scanFound) g_index[f.first] = f.second;
         if (!isFull) {                                         // tail pass: prune dead entries (cheap, O(index))
             for (auto it = g_index.begin(); it != g_index.end(); ) {
-                if (R::IsLiveByIndex(it->second.actor, it->second.idx)) ++it;
+                if (R::IsLiveAt(it->second.actor, it->second.idx)) ++it;
                 else it = g_index.erase(it);
             }
         }
@@ -166,7 +166,7 @@ void* ResolveFast(const std::wstring& key) {
     if (!IndexCurrent()) return nullptr;  // stale-gen index = another world's actors (R-1 class)
     std::lock_guard<std::mutex> lk(g_mutex);
     auto it = g_index.find(key);
-    if (it != g_index.end() && R::IsLiveByIndex(it->second.actor, it->second.idx))
+    if (it != g_index.end() && R::IsLiveAt(it->second.actor, it->second.idx))
         return it->second.actor;
     return nullptr;
 }
@@ -199,7 +199,7 @@ void Tick() {
             for (auto it = g_pending.begin(); it != g_pending.end();) {
                 auto idxIt = g_index.find(it->first);
                 if (idxIt != g_index.end() &&
-                    R::IsLiveByIndex(idxIt->second.actor, idxIt->second.idx)) {
+                    R::IsLiveAt(idxIt->second.actor, idxIt->second.idx)) {
                     ready.emplace_back(it->first, it->second.want);
                     it = g_pending.erase(it);
                 } else if (now >= it->second.deadline) {
@@ -228,7 +228,7 @@ void Tick() {
         for (auto& kv : g_index) refs.emplace_back(kv.first, kv.second);
     }
     for (auto& r : refs) {
-        if (!R::IsLiveByIndex(r.second.actor, r.second.idx)) continue;
+        if (!R::IsLiveAt(r.second.actor, r.second.idx)) continue;
         WT::State cur;
         if (!WT::ReadState(r.second.actor, cur)) continue;
         {
@@ -274,7 +274,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     }
     int sent = 0;
     for (auto& d : items) {
-        if (!R::IsLiveByIndex(d.second.actor, d.second.idx)) continue;
+        if (!R::IsLiveAt(d.second.actor, d.second.idx)) continue;
         WT::State cur;
         if (!WT::ReadState(d.second.actor, cur)) continue;
         coop::net::TurbineStatePayload p{};

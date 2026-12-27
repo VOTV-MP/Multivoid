@@ -46,16 +46,16 @@ void* ObjectField(void* obj, R::InstanceOffset& member) {
 bool ScrollLists(void* player, ListHeader*& down, ListHeader*& up) {
     struct Known {
         void*   cls = nullptr;
-        int32_t idx = -1, serial = 0, down = -1, up = -1;
+        ue_wrap::reflection::SlotId slot;
+        int32_t down = -1, up = -1;
     };
     static Known k;
     void* cls = R::ClassOf(player);
     if (!cls) return false;
-    if (cls != k.cls || !R::IsLiveByIndex(k.cls, k.idx) || R::SlotSerial(k.idx) != k.serial) {
+    if (cls != k.cls || !R::IsLiveAt(k.cls, k.slot)) {
         k = Known{};
         k.cls = cls;
-        k.idx = R::InternalIndexOf(cls);
-        k.serial = R::AllocateSlotSerial(k.idx);
+        k.slot = R::SlotOf(cls);
         for (const R::StructFieldInfo& f : R::EnumerateStructFields(cls)) {
             if (f.size != static_cast<int32_t>(sizeof(ListHeader))) continue;
             if (f.name == L"input_scrollDown") k.down = f.offset;

@@ -343,7 +343,7 @@ void WalkWorldContainers(Fn&& fn) {
     std::vector<coop::element::Registry::ActorIdPair> pairs;
     coop::element::Registry::Get().SnapshotActorsByType(coop::element::ElementType::Prop, pairs);
     for (const auto& pr : pairs) {
-        // IsLiveByIndex: the snapshot does not protect the actor pointer.
+        // IsLiveAt: the snapshot does not protect the actor pointer.
         if (!pr.actor || !pr.Live()) continue;
         if (!ci::IsContainer(pr.actor)) continue;
         void* inv = ci::InventoryOf(pr.actor);
@@ -518,7 +518,7 @@ size_t SnapshotWorldContainers(WorldContainer* out, size_t want) {
     size_t n = 0;
     for (const auto& pr : pairs) {
         if (n >= want) break;
-        // IsLiveByIndex: the snapshot does not protect the actor pointer.
+        // IsLiveAt: the snapshot does not protect the actor pointer.
         if (!pr.actor || !pr.Live()) continue;
         if (!ci::IsContainer(pr.actor)) continue;
         void* inv = ci::InventoryOf(pr.actor);

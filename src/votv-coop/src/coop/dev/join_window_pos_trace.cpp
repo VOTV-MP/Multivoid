@@ -3,11 +3,11 @@
 #include "coop/dev/join_window_pos_trace.h"
 
 #include "coop/element/registry.h"     // Registry::Get (resolve the final bound actor by eid)
-#include "coop/element/element.h"      // Element::GetActor / GetInternalIdx
+#include "coop/element/element.h"      // Element::GetActor / Slot
 #include "coop/config/config.h"
 #include "ue_wrap/engine/engine.h"            // TryGetActorLocation, FVector
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"        // IsLiveByIndex
+#include "ue_wrap/core/reflection.h"        // IsLiveAt
 
 #include <cmath>
 #include <unordered_map>
@@ -105,7 +105,7 @@ void EmitVerdictAtQuiescence() {
 
     for (auto& [key, r] : g_rec) {
         // Resolve the FINAL bound actor by eid (authoritative -- the mirror row's current actor), guarded
-        // by IsLiveByIndex exactly like ApplyPendingPosCorrections (a purge frees the actor while the row
+        // by IsLiveAt exactly like ApplyPendingPosCorrections (a purge frees the actor while the row
         // lingers; raw IsLive on a freed ptr can misread TRUE).
         coop::element::Element* el = r.eid ? reg.Get(r.eid) : nullptr;
         void* finalActor = el ? el->GetActor() : nullptr;

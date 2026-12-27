@@ -195,7 +195,7 @@ bool PictureList::Build(const std::vector<Row>& rows, float widthSlate, float xS
         root_.Release();
         return false;
     }
-    rootIdx_ = R::InternalIndexOf(root);
+    rootIdx_ = R::SlotOf(root);
     catcher_ = catcher;
     scroll_ = scrolls ? list : nullptr;
     parts_ = std::move(parts);
@@ -283,9 +283,9 @@ void PictureList::Close() {
     if (catcher_) WC::Unbind(catcher_);
     for (const Part& p : parts_)
         if (p.btn) WC::Unbind(p.btn);
-    if (root_.Held() && R::IsLiveByIndex(root_.Raw(), rootIdx_)) E::RemoveWidgetFromViewport(root_.Raw());
+    if (root_.Held() && R::IsLiveAt(root_.Raw(), rootIdx_)) E::RemoveWidgetFromViewport(root_.Raw());
     root_.Release();
-    rootIdx_ = -1;
+    rootIdx_ = {};
     catcher_ = nullptr;
     scroll_ = nullptr;
     parts_.clear();
@@ -297,7 +297,7 @@ void PictureList::Close() {
 
 void PictureList::Tick() {
     if (!open_) return;
-    if (g_worldChanged.exchange(false, std::memory_order_acq_rel) || !R::IsLiveByIndex(root_.Raw(), rootIdx_)) {
+    if (g_worldChanged.exchange(false, std::memory_order_acq_rel) || !R::IsLiveAt(root_.Raw(), rootIdx_)) {
         Close();
         return;
     }

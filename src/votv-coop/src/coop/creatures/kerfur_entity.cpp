@@ -123,7 +123,7 @@ coop::element::ElementId AllocKerfurId(void* actor, coop::element::ElementId cur
     rec.form       = form;
     rec.currentEid = currentEid;
     rec.actor      = actor;
-    rec.idx        = R::InternalIndexOf(actor);
+    rec.idx        = R::SlotIndexOf(actor);
     const std::string cn = NarrowAscii(className);
     if (form == Form::Npc) rec.npcClassName = cn; else rec.propClassName = cn;
 

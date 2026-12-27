@@ -34,8 +34,7 @@ struct Entry {
     int      target = 0;
     int      applied = 0;
     void*    actor = nullptr;
-    int32_t  actorIndex = -1;
-    int32_t  actorSerial = 0;
+    R::SlotId actorSlot;
     bool     silencesTrack = false;  // its class passes deactivateAmbientTrack, so each registration of it does
     uint32_t generation = 0;     // WI::Generation() when the entry was made
     void*    world = nullptr;    // WI::WorldOf(actor) at the bind: an address to compare, never dereferenced
@@ -63,7 +62,7 @@ void CountViewerCall(void* ctx, bool active) {
 bool Bound(const Entry& e) { return e.actor != nullptr; }
 
 bool ActorLive(const Entry& e) {
-    return R::IsLiveByIndex(e.actor, e.actorIndex) && R::SlotSerial(e.actorIndex) == e.actorSerial;
+    return R::IsLiveAt(e.actor, e.actorSlot);
 }
 
 // A world change took the gamemode and its count with it: every entry of another world goes without a `false`.
@@ -187,11 +186,9 @@ void ClientOnReliable(const coop::net::CreatureEventActivePayload& payload) {
 bool ClientOnMirrorBound(EL::ElementId eid, void* actor) {
     if (!actor || !ActiveSession(coop::net::Role::Client) || IsPerViewer(actor)) return false;
     SweepOtherWorlds();
-    const int32_t index = R::InternalIndexOf(actor);
-    const int32_t serial = R::AllocateSlotSerial(index);
+    const R::SlotId slot = R::SlotOf(actor);
     auto it = g_entries.find(eid);
-    if (it != g_entries.end() && it->second.actor == actor && it->second.actorIndex == index &&
-        it->second.actorSerial == serial)
+    if (it != g_entries.end() && it->second.actor == actor && it->second.actorSlot == slot)
         return true;
     // No entry is made when the bind cannot apply (each WARN says so): the PRE then leaves this mirror native, so its
     // own true keeps its own false, the mirror's count stays paired by its Blueprint, and the host's count for it is
@@ -231,8 +228,7 @@ bool ClientOnMirrorBound(EL::ElementId eid, void* actor) {
     e.applied = 0;
     e.actor = actor;
     e.silencesTrack = silencesTrack;
-    e.actorIndex = index;
-    e.actorSerial = serial;
+    e.actorSlot = slot;
     e.generation = WI::Generation();
     e.world = WI::WorldOf(actor);
     Reconcile(eid);
@@ -244,7 +240,7 @@ void ClientOnNpcEnd(const EL::death_seam::Death& death) {
     const auto it = g_entries.find(death.eid);
     if (it == g_entries.end()) return;
     const Entry& e = it->second;
-    if (e.actor == death.actor && e.actorIndex == death.actorIndex && e.actorSerial == death.actorSerial)
+    if (e.actor == death.actor && e.actorSlot == death.slot)
         EndEntry(death.eid);
 }
 

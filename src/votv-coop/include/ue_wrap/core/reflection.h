@@ -6,6 +6,7 @@
 #pragma once
 
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/slot_id.h"
 
 #include <cstdint>
 #include <string>
@@ -25,6 +26,7 @@ struct FString {
     int32_t Num;
     int32_t Max;
 };
+
 
 // AOB-resolve GUObjectArray and FName::ToString in the main module. Idempotent; true once both
 // are found.
@@ -76,29 +78,30 @@ void* ObjectAt(int32_t index);
 // True if `obj` is still a live UObject: its GUObjectArray slot points back to it and it is not
 // PendingKill or Unreachable. O(1). It reads obj->InternalIndex from the object's own memory, so
 // it is safe only on a pointer still mapped: one the GC has purged faults here. For a raw UObject*
-// cached past the current game-thread slice, use IsLiveByIndex with an index InternalIndexOf
-// captured while the object was known live.
+// cached past the current game-thread slice, keep the SlotId SlotOf gave while the object was
+// known live and ask IsLiveAt.
 bool IsLive(void* obj);
 
-// The purge-safe liveness check. `internalIdx` must have been captured while `obj` was known
-// live. It validates only through the GUObjectArray slot at that index, never the object's own
-// memory, so a freed or recycled slot no longer equals `obj` and returns false without faulting.
-bool IsLiveByIndex(void* obj, int32_t internalIdx);
+// The purge-safe liveness check: `id` was taken by SlotOf while `obj` was known live. It reads only
+// the GUObjectArray slot, never the object's own memory, and is true when the slot still holds `obj`
+// at the same serial with no kill flag, so a freed or recycled slot returns false without faulting.
+bool IsLiveAt(void* obj, SlotId id);
 
-// The FUObjectItem.SerialNumber at a slot: an array read only, safe on any thread and after a
-// purge. The engine assigns serials on demand (0 until a weak reference asks for one) and resets
-// the slot's serial to 0 when the object finishes destroying, so a captured nonzero serial that
-// no longer matches means the slot was recycled; 0 for an out-of-range index.
-int32_t SlotSerial(int32_t internalIdx);
+// The same without the kill flags: an actor being destroyed is still itself.
+bool IsSlotStill(void* obj, SlotId id);
 
-// The slot's serial, allocated if it has none: the engine's own weak-pointer rule, a fresh number
-// from the array's master counter compare-and-swapped into the slot. Nonzero for any mapped slot,
-// so a reference that captures it can never be fooled by a same-address successor in the same
-// slot. 0 for an out-of-range index. Any thread.
-int32_t AllocateSlotSerial(int32_t internalIdx);
+// The SlotId of `obj`: its InternalIndex and the slot's serial, allocated if the slot has none (the
+// engine's own weak-pointer rule, a fresh number from the array's master counter compare-and-swapped
+// in). The engine resets a slot's serial once its object finishes destroying. Dereferences `obj`, so
+// only for an object known live; {} for null, a serial of 0 for an unmapped index. Any thread.
+SlotId SlotOf(void* obj);
+
+// The InternalIndex alone, allocating nothing: for a log line, a table of ours indexed by slot,
+// SlotFlags, ObjectAt, a row asked per call that keeps no answer. -1 for null. Dereferences `obj`.
+int32_t SlotIndexOf(void* obj);
 
 // The EInternalObjectFlags bits of a slot's flags word (UE4.27). The kill pair is what
-// IsLiveByIndex tests; the three loading-phase bits say the object is not yet the game thread's
+// IsLiveAt tests; the three loading-phase bits say the object is not yet the game thread's
 // to read: built off the game thread and not handed over, still being loaded, or allocated
 // with its class constructor not yet run.
 namespace slot_flags {
@@ -116,16 +119,12 @@ inline constexpr int32_t NotYetReadable      = Async | AsyncLoading | PendingCon
 // index.
 int32_t SlotFlags(int32_t internalIdx);
 
-// A UObject's InternalIndex, its stable slot in GUObjectArray. Dereferences `obj`, so only for
-// an object known live; -1 for null. Cache it for a later IsLiveByIndex.
-int32_t InternalIndexOf(void* obj);
-
 // Resolve a TWeakObjectPtr {ObjectIndex, ObjectSerialNumber} to a live UObject*, or null. A slot
 // read only: a stale pointer whose slot was recycled resolves to null, not to the new tenant
 // (the serial compare does that). A PendingKill or Unreachable object is not live here either.
 void* ResolveWeakObject(int32_t internalIdx, int32_t serial);
 
-// The raw EInternalObjectFlags word at a UObject's slot, the field IsLiveByIndex tests, exposed
+// The raw EInternalObjectFlags word at a UObject's slot, the field IsLiveAt tests, exposed
 // whole so a diagnosis can tell PendingKill (marked, GC not yet there) from Unreachable
 // (mid-purge); the bit names are in slot_flags. Reads obj's InternalIndex, so `obj` must be
 // mapped. 0 for null or out of range, indistinguishable from "no flags": a diagnostic

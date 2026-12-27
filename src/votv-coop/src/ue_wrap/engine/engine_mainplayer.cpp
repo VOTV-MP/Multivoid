@@ -724,7 +724,7 @@ bool BroadcastMainPlayerMouseXY(void* mainPlayer, float x, float y, int* deliver
     for (int32_t i = 0; i < list->num; ++i) {
         const Entry e = list->data[i];
         void* obj = R::ObjectAt(e.objectIndex);
-        if (!obj || R::SlotSerial(e.objectIndex) != e.objectSerial || !R::IsLive(obj)) continue;
+        if (!R::IsLiveAt(obj, {e.objectIndex, e.objectSerial})) continue;
         void* fn = R::FindDispatchFunctionCached(R::ClassOf(obj), R::ToString(e.functionName).c_str());
         if (!fn || R::FindParamOffset(fn, L"mouseXY") < 0) continue;
         ParamFrame f(fn);

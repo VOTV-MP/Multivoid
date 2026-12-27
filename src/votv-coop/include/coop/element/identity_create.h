@@ -8,7 +8,7 @@
 // dedup ladder / the OnConvert morph hand-off. That smear is the mirror-identity-
 // race class (D1/D2); CreateOrAdopt is where it converges.
 //
-// Game-thread: touches engine reflection (InternalIndexOf) + the kerfur held-pose
+// Game-thread: touches engine reflection (SlotOf) + the kerfur held-pose
 // notify. The registry / manager ops are mutex-guarded internally.
 
 #pragma once

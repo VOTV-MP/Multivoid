@@ -123,7 +123,7 @@ void* KeyMapActor(const std::wstring& key) {
     void* actor = ue_wrap::keyed_objects::Resolve(key.c_str());
     if (!actor || !A::IsAtv(actor) || R::NameStartsWith(R::NameOf(actor), L"Default__")) return nullptr;
     if (A::GetKeyString(actor) != key) return nullptr;
-    return detail::LiveInThisWorld(actor, R::InternalIndexOf(actor)) ? actor : nullptr;
+    return detail::LiveInThisWorld(actor, R::SlotOf(actor)) ? actor : nullptr;
 }
 
 void Adopted(const std::wstring& key, void* actor, const char* via) {

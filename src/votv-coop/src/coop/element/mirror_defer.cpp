@@ -10,7 +10,7 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/reflection.h"      // InternalIndexOf + IsLiveByIndex
+#include "ue_wrap/core/reflection.h"      // SlotOf + IsLiveAt
 
 #include <cstdint>
 #include <string>
@@ -25,7 +25,7 @@ namespace {
 namespace R = ue_wrap::reflection;
 
 // One hidden host mirror. `idx` is the captured InternalIndex so reveal-time liveness is the
-// GC-robust IsLiveByIndex (the raw actor ptr can be freed by a sweep that destroys a ghost
+// GC-robust IsLiveAt (the raw actor ptr can be freed by a sweep that destroys a ghost
 // between hide and reveal -- never deref it first). `collision` records what the hide did to
 // collision (so reveal restores exactly that); for PhysicsOnly `comps` holds each primitive the hide
 // changed, with the GetCollisionEnabled it found, and `primitives` counts the actor's own primitives the
@@ -33,7 +33,7 @@ namespace R = ue_wrap::reflection;
 // to quiescence.
 struct CompRec { ue_wrap::CachedObjRef comp; int prev; };
 struct HiddenRec {
-    void* actor; int32_t idx; HideCollision collision; std::vector<CompRec> comps; int primitives;
+    void* actor; R::SlotId idx; HideCollision collision; std::vector<CompRec> comps; int primitives;
     const char* fallbackWhy; bool hold;
 };
 
@@ -72,7 +72,7 @@ void NotifyRevealed(const std::vector<uint32_t>& eids) {
 // PhysicsOnly: each primitive's value the hide found, for those still live). Liveness-gated -- a record
 // whose actor was destroyed by the quiescence sweep (a ghost) is simply dropped, never touched.
 void RevealRec(uint32_t eid, const HiddenRec& r) {
-    if (!R::IsLiveByIndex(r.actor, r.idx)) return;  // swept ghost / GC'd -> nothing to reveal
+    if (!R::IsLiveAt(r.actor, r.idx)) return;  // swept ghost / GC'd -> nothing to reveal
     if (!g_hostHidden.count(eid) || coop::dev::show_red::RevealsHidden())  // [dev] red reveal
         ue_wrap::engine::SetActorHiddenInGame(r.actor, false);
     switch (r.collision) {
@@ -214,7 +214,7 @@ void OnMirrorSpawned(uint32_t eid, void* actor, HideCollision collision, bool ho
     UE_ASSERT_GAME_THREAD("mirror_defer::OnMirrorSpawned");
     if (!g_armed || !actor || eid == 0u) return;
     if (g_revealed.count(eid)) return;  // already shown this join -> never re-hide (idempotent re-spawn)
-    const int32_t idx = R::InternalIndexOf(actor);
+    const R::SlotId idx = R::SlotOf(actor);
     const auto prior = g_hidden.find(eid);
     if (prior != g_hidden.end()) {
         // The same actor again: the first record stands (it holds what the mirror had before any hide). A

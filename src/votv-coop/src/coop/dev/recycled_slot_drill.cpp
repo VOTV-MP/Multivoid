@@ -102,7 +102,7 @@ void Tick() {
         ? *reinterpret_cast<void**>(static_cast<uint8_t*>(pawn) + rootOff) : nullptr;
     if (!comp || !R::IsLive(comp)) return;
     void* const compCls = R::ClassOf(comp);
-    const int32_t idx = R::InternalIndexOf(comp);
+    const int32_t idx = R::SlotIndexOf(comp);
     // Ready once the index lists the component under its own class and nowhere else: the drill
     // stages from that state and restores to it.
     if (!SlotLists(idx, comp, compCls) || Lists(pawnCls, comp)) {

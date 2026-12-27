@@ -52,8 +52,8 @@ namespace R = ue_wrap::reflection;
 // event_feed drain), like the claim set.
 struct PileBindCandidate {
     void*   actor;
-    int32_t idx;  // InternalIndex captured at build time -- bind-time liveness is
-                  // IsLiveByIndex (no deref of a possibly-GC-freed pointer; the
+    R::SlotId idx;  // InternalIndex captured at build time -- bind-time liveness is
+                  // IsLiveAt (no deref of a possibly-GC-freed pointer; the
                   // index lives for the whole multi-second bracket)
     float   x, y, z;
     uint8_t chipType;
@@ -66,7 +66,7 @@ int  g_pileBindCount = 0;  // per-bracket bind counter (throttles the log)
 // This client's own clumps that a bind parked (tick and physics off). They are the CLIENT's actors
 // and outlive the session in its world, so the disconnect gives both back. Session-scoped, not
 // bracket-scoped: Reset leaves it alone.
-struct ParkedClump { void* actor; int32_t idx; };
+struct ParkedClump { void* actor; R::SlotId idx; };
 std::vector<ParkedClump> g_parkedClumps;
 int  g_pileIndexBuiltCount = 0;  // size of g_pileBindIndex at build (the L1 orphan-census valve denominator:
                                  // leftovers / built = the host-drift fraction; a huge fraction = wire loss,
@@ -111,7 +111,7 @@ void EnsureIndex(const std::unordered_set<void*>& claimed) {
         // class ever set it lazily post-load, the equality gate would miss --
         // a harmless fallback to fresh-spawn+sweep, never a wrong bind.
         g_pileBindIndex.push_back(
-            {obj, R::InternalIndexOf(obj), loc.X, loc.Y, loc.Z,
+            {obj, R::SlotOf(obj), loc.X, loc.Y, loc.Z,
              ue_wrap::prop::GetChipType(obj), isClump});
     }
     g_pileIndexBuiltCount = static_cast<int>(g_pileBindIndex.size());  // census valve denominator (pre-consume size)
@@ -132,7 +132,7 @@ void LogNearestDelta(const coop::net::PropSpawnPayload& payload, const ue_wrap::
     float bestD2 = 3.4e38f; int bestI = -1;
     for (int i = 0; i < static_cast<int>(g_pileBindIndex.size()); ++i) {
         const auto& c = g_pileBindIndex[i];
-        if (!R::IsLiveByIndex(c.actor, c.idx)) continue;       // no deref of a GC'd ptr
+        if (!R::IsLiveAt(c.actor, c.idx)) continue;       // no deref of a GC'd ptr
         const float dx = c.x - matchPos.X, dy = c.y - matchPos.Y, dz = c.z - matchPos.Z;
         const float d2 = dx * dx + dy * dy + dz * dz;
         if (d2 < bestD2) { bestD2 = d2; bestI = i; }
@@ -182,7 +182,7 @@ void* BindOwnSavePile(const coop::net::PropSpawnPayload& payload,
         const float dx = c.x - matchPos.X, dy = c.y - matchPos.Y, dz = c.z - matchPos.Z;
         if (dx * dx + dy * dy + dz * dz > kBindR2Cm) continue;
         if (c.chipType != payload.chipType) continue;          // same trash variant only
-        if (!R::IsLiveByIndex(c.actor, c.idx)) continue;       // bracket-long raw ptr: no deref first
+        if (!R::IsLiveAt(c.actor, c.idx)) continue;       // bracket-long raw ptr: no deref first
         ++matchCount;
         matchIdx = i;
     }
@@ -283,7 +283,7 @@ void AdoptOwnNative(void* native, uint32_t eid, int senderSlot, const char* why)
     // like the host's.
     if (ue_wrap::prop::IsGarbageClump(native)) {
         coop::trash_native_hold::Hold(native);   // the join's load hold, kept: the host drives it from here
-        g_parkedClumps.push_back({native, R::InternalIndexOf(native)});
+        g_parkedClumps.push_back({native, R::SlotOf(native)});
     }
     // The claim: this actor was expressed on the wire this bracket, so the membership sweep must
     // not destroy it. Without it an entire host-expressed class claims zero and the sweep's
@@ -311,7 +311,7 @@ void OnDisconnect() {
     // a simulating body. One that turned back into a pile in the meantime is dead by index.
     int restored = 0;
     for (const ParkedClump& c : g_parkedClumps) {
-        if (!R::IsLiveByIndex(c.actor, c.idx)) continue;
+        if (!R::IsLiveAt(c.actor, c.idx)) continue;
         coop::remote_prop::ClearAnyDriveFor(c.actor);   // before ForceRelease, which destroys a driven clump
         coop::trash_native_hold::Release(c.actor);
         ++restored;
@@ -342,7 +342,7 @@ void LogCensus() {
     //
     // A FRESH walk, not the build-time index: a mass purge runs right at the sweep (the tracker
     // reaps dead Prop Elements in batches, draining the join-tail backlog every few seconds),
-    // churning the GUObjectArray so every stored internal index goes stale and IsLiveByIndex
+    // churning the GUObjectArray so every stored internal index goes stale and IsLiveAt
     // false-negatives on every survivor. One walk, once per join, with the class filter first.
     if (!g_pileBindIndexBuilt) return;
     struct Seen { float x, y, z; bool bound; };

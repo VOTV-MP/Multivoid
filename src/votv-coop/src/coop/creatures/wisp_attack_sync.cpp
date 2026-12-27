@@ -90,7 +90,7 @@ constexpr uint64_t kUntakenMs = 5000;
 // preserved. A documented divergence: natively a kerfur closer than any player would win the
 // nearest pick; the selector prefers players whenever one is eligible, since the killer wisp
 // is the player-hunting event creature and fairness among players is the point.
-struct Aggro { uint8_t slot; void* actor; int32_t idx; void* wisp; };
+struct Aggro { uint8_t slot; void* actor; R::SlotId idx; void* wisp; };
 std::unordered_map<uint32_t, Aggro> g_aggro;
 
 // The two-stage close: the native capture fires at contact, not at the arm radius. Relaying at
@@ -99,7 +99,7 @@ std::unordered_map<uint32_t, Aggro> g_aggro;
 // the grab fires at contact, or at the hover timeout with the line of sight re-verified, so a
 // blocked hover never kills through a wall; it re-arms when the victim is visible again. The
 // closing entry doubles as the arm-edge memory.
-struct Closing { void* victim; int32_t victimIdx; uint64_t armedAtMs; };
+struct Closing { void* victim; R::SlotId victimIdx; uint64_t armedAtMs; };
 std::unordered_map<uint32_t, Closing> g_closing;
 
 constexpr float    kAcquireRadius  = 5000.f;  // native scanForActors radius
@@ -358,7 +358,7 @@ void Tick() {
             bool haveValid = false;
             if (ait != g_aggro.end()) {
                 Aggro& a = ait->second;
-                const bool live = a.actor && R::IsLiveByIndex(a.actor, a.idx);
+                const bool live = a.actor && R::IsLiveAt(a.actor, a.idx);
                 const bool identity = live && (a.slot == coop::players::kPeerIdHost
                                                    ? reg.IsLocal(a.actor)
                                                    : reg.PeerIdOfActor(a.actor) == a.slot);
@@ -397,7 +397,7 @@ void Tick() {
                     for (int i = 0; g_firstPick >= 0 && i < n; ++i)
                         if (cands[i].slot == g_firstPick) { at = i; g_firstPick = -1; }
                     const Cand& c = cands[at];
-                    g_aggro[eid] = Aggro{c.slot, c.a, R::InternalIndexOf(c.a), actor};
+                    g_aggro[eid] = Aggro{c.slot, c.a, R::SlotOf(c.a), actor};
                     ++g_counts.picks;
                     haveValid = true;
                     UE_LOGI("wisp_aggro: wisp eid=%u picked victim slot=%u (%d eligible; "
@@ -453,14 +453,14 @@ void Tick() {
                 // The arm edge: in the blueprint's grab radius and visible, the native grab arm's
                 // own line-of-sight gate; distance alone was a wall-through divergence.
                 if (!relayed && inRange && ue_wrap::wisp::CanReach(actor, victim, wall)) {
-                    g_closing[eid] = Closing{victim, R::InternalIndexOf(victim), NowMs()};
+                    g_closing[eid] = Closing{victim, R::SlotOf(victim), NowMs()};
                     UE_LOGI("wisp_attack: CLOSING -- wispEid=%u armed (550u + LOS), swooping to "
                             "%.0fu (timeout %llu ms)",
                             eid, kContactRadius, static_cast<unsigned long long>(kCloseTimeoutMs));
                 }
             } else {
                 Closing& c = cit->second;
-                if (victim != c.victim || !R::IsLiveByIndex(c.victim, c.victimIdx)) {
+                if (victim != c.victim || !R::IsLiveAt(c.victim, c.victimIdx)) {
                     g_closing.erase(cit);  // victim changed/died mid-close -> re-arm fresh
                 } else {
                     const float d = ue_wrap::wisp::DistanceTo(actor, victim);

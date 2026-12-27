@@ -303,7 +303,7 @@ void OnSpawn(const coop::net::PropSpawnPayload& payload, int senderSlot,
         // nothing to spawn and nothing to register.
         if (auto* be = coop::element::Registry::Get().Get(payload.elementId)) {
             void* bn = be->GetActor();
-            // IsLiveByIndex, not IsLive: the cached actor is engine-owned, so only its
+            // IsLiveAt, not IsLive: the cached actor is engine-owned, so only its
             // GUObjectArray slot is read, never a possibly freed pointer.
             if (bn && be->HoldsLive(bn) &&
                 coop::prop_element_tracker::IsBoundMirrorNative(bn)) {
@@ -390,7 +390,7 @@ void OnSpawn(const coop::net::PropSpawnPayload& payload, int senderSlot,
         // letting the dedupe resolve it would converge the morph onto the actor being replaced.
         // OnConvert captures and destroys the old rendering itself, so the dedupe is skipped whole.
     } else if (eidOnly) {
-        // A clump dedupes by eid (the mirror binding), not key. IsLiveByIndex, never IsLive: a
+        // A clump dedupes by eid (the mirror binding), not key. IsLiveAt, never IsLive: a
         // purge frees the row's actor while the row lingers, and IsLive on the freed pointer can
         // read true.
         if (auto* e = coop::element::Registry::Get().Get(payload.elementId)) {

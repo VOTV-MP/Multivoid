@@ -88,7 +88,7 @@ constexpr int kRefreshEveryNTicks = 120;
 
 struct Entry {
     void*   actor = nullptr;
-    int32_t idx   = -1;     // object-array index for the per-tick by-index revalidation (a purge frees actors without notice)
+    R::SlotId idx;     // object-array index for the per-tick by-index revalidation (a purge frees actors without notice)
     uint8_t kind  = 2;
     char    line1[56] = {};
     char    line2[56] = {};
@@ -302,7 +302,7 @@ void Refresh_(const ue_wrap::FVector& eye, void* lp) {
 
     struct Cand {
         void*    actor;
-        int32_t  idx;
+        R::SlotId  idx;
         float    dist;
         uint32_t eid;
         bool     mirror;
@@ -326,7 +326,7 @@ void Refresh_(const ue_wrap::FVector& eye, void* lp) {
             if (!E::TryGetActorLocation(p.actor, at)) continue;   // unreadable: no label
             const float d = DistCm_(at, eye);
             if (d > radiusCm) continue;
-            cands.push_back({p.actor, p.internalIdx, d, p.id, p.mirror, true});
+            cands.push_back({p.actor, p.slot, d, p.id, p.mirror, true});
         }
     }
     g_trackedInRange = static_cast<int>(cands.size());
@@ -358,7 +358,7 @@ void Refresh_(const ue_wrap::FVector& eye, void* lp) {
         if (!E::TryGetActorLocation(obj, at)) continue;   // unreadable: no label
         const float d = DistCm_(at, eye);
         if (d > radiusCm) continue;
-        cands.push_back({obj, R::InternalIndexOf(obj), d, 0, false, false});
+        cands.push_back({obj, R::SlotOf(obj), d, 0, false, false});
     }
     g_untrackedInRange = static_cast<int>(cands.size()) - g_trackedInRange;
     g_regHost  = reg.HostCount();
@@ -396,7 +396,7 @@ void Project_(void* pc, const ue_wrap::FVector& eye) {
     snap.count = 0;
     for (const Entry& e : g_entries) {
         if (snap.count >= kMaxLabels) break;
-        if (!R::IsLiveByIndex(e.actor, e.idx)) continue;  // GC'd since refresh
+        if (!R::IsLiveAt(e.actor, e.idx)) continue;  // GC'd since refresh
         ue_wrap::FVector loc{};
         if (!E::TryGetActorLocation(e.actor, loc)) continue;   // unreadable: no label this frame
         const float d = DistCm_(loc, eye);

@@ -53,7 +53,7 @@ uint32_t g_judges = 0;
 uint32_t g_creatureEid = 0, g_boxEid = 0, g_asmoEid = 0;
 std::vector<uint32_t> g_creaturesBefore, g_boxesBefore, g_carriedBefore;  // mirror eids present before a step
 void*    g_localDisc = nullptr;
-int32_t  g_localDiscIdx = -1;
+R::SlotId  g_localDiscIdx;
 Clock::time_point g_offAppliedAt{};
 int      g_carriedArrived = 0;
 uint64_t g_hintsBase = 0;
@@ -108,14 +108,14 @@ void TurnOff(void* creature) {
         void* discCls = R::FindClass(kLocalDisc);
         g_localDisc = discCls ? E::SpawnActor(discCls, ue_wrap::FVector{loc.X + 200.f, loc.Y, loc.Z}) : nullptr;
         if (!g_localDisc) return Unmeasured(Why::NoGreenDisc);
-        g_localDiscIdx = R::InternalIndexOf(g_localDisc);
+        g_localDiscIdx = R::SlotOf(g_localDisc);
         g_carriedBefore = Eids(kCarriedDisc);
     }
     g_boxesBefore = Eids(CurrentKind().box);
-    const int32_t idx = R::InternalIndexOf(creature);
+    const R::SlotId idx = R::SlotOf(creature);
     UE_LOGI("[KERFUR-DRILL] client: turning the kerfur mirror eid=%u off (dropKerfurProp)", g_creatureEid);
     if (!DP::TurnOffKerfur(creature)) return Unmeasured(Why::NoDispatch);
-    if (!R::IsLiveByIndex(creature, idx)) return Failed(Why::CreatureRanHere);
+    if (!R::IsLiveAt(creature, idx)) return Failed(Why::CreatureRanHere);
     g_step = Step::Off;
 }
 
@@ -126,11 +126,11 @@ void Press() {
     void* const box = MirrorActor(CurrentKind().box, g_boxEid);
     if (!box) return Unmeasured(Why::BoxGone);
     g_creaturesBefore = Eids(CurrentKind().creature);
-    const int32_t idx = R::InternalIndexOf(box);
+    const R::SlotId idx = R::SlotOf(box);
     UE_LOGI("[KERFUR-DRILL] client: pressing the box mirror eid=%u (actionOptionIndex)", g_boxEid);
     WatchBox(box);
     if (!PressTurnOn(box)) return Unmeasured(Why::NoDispatch);
-    if ((CurrentArm() != Arm::Omega && BoxRuns()) || !R::IsLiveByIndex(box, idx)) return Failed(Why::BoxRanHere);
+    if ((CurrentArm() != Arm::Omega && BoxRuns()) || !R::IsLiveAt(box, idx)) return Failed(Why::BoxRanHere);
     g_step = Step::On;
 }
 
@@ -156,7 +156,7 @@ bool Applied() {
 }
 
 bool DiscsHeld() {
-    const bool discAlive = g_localDisc && R::IsLiveByIndex(g_localDisc, g_localDiscIdx);
+    const bool discAlive = g_localDisc && R::IsLiveAt(g_localDisc, g_localDiscIdx);
     UE_LOGI("[KERFUR-DRILL] client: the green disc is %s; the carried red disc arrived %d time(s) (want 1)",
             discAlive ? "ALIVE" : "GONE", g_carriedArrived);
     if (!discAlive) {
@@ -254,7 +254,7 @@ void ResetGuest() {
     g_boxesBefore.clear();
     g_carriedBefore.clear();
     g_localDisc = nullptr;
-    g_localDiscIdx = -1;
+    g_localDiscIdx = {};
     g_carriedArrived = 0;
     g_hintsBase = 0;
 }

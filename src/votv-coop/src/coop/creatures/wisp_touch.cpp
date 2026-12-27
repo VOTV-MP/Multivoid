@@ -115,8 +115,7 @@ struct Scene {
     bool                  on = false;
     bool                  leaving = false;  // the leave is posted
     ue_wrap::CachedObjRef copy;
-    int32_t               index = -1;  // the copy's slot and serial, what its end is told by
-    int32_t               serial = 0;
+    R::SlotId             slot;  // the copy's SlotId, what its end is told by
     int32_t               endEntry = 0;
     uint32_t              eid = 0;  // the wisp's, for the word that takes "began" back
 };
@@ -311,7 +310,7 @@ void OnRefused(void* copy, int32_t entry) {
 
 // The scene's copy ended before its own end was reached.
 void OnNpcEnd(const EL::death_seam::Death& death) {
-    if (g_scene.on && death.actorIndex == g_scene.index && death.actorSerial == g_scene.serial) PostLeave();
+    if (g_scene.on && death.slot == g_scene.slot) PostLeave();
 }
 
 sg::Verdict OnRewindPre(const sg::Call&) {
@@ -360,8 +359,7 @@ void BeginScene(const TouchRow& row, void* copy, uint32_t eid) {
     g_scene = Scene{};
     g_scene.on = true;
     g_scene.copy.Set(copy);
-    g_scene.index = R::InternalIndexOf(copy);
-    g_scene.serial = R::AllocateSlotSerial(g_scene.index);
+    g_scene.slot = R::SlotOf(copy);
     g_scene.endEntry = row.sceneEndEntry;
     g_scene.eid = eid;
     ++g_counts.scenesBegun;

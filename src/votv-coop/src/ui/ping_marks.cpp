@@ -162,7 +162,7 @@ struct Written {
 struct View {
     ue_wrap::GcPin pin;  // roots the widget while it lives
     void*   root = nullptr;
-    int32_t idx = -1;    // the root's slot in the object array, for the liveness read
+    R::SlotId idx;    // the root's slot in the object array, for the liveness read
     bool    failed = false;  // the build failed in this world
     uint8_t vis = kCollapsed;
     void*   ripple[kRipples] = {};
@@ -182,7 +182,7 @@ bool g_worldChanged = false;    // set on the game thread by the world identity'
 
 void OnWorldChange() noexcept { g_worldChanged = true; }
 
-bool Alive(const View& v) { return v.root && R::IsLiveByIndex(v.root, v.idx); }
+bool Alive(const View& v) { return v.root && R::IsLiveAt(v.root, v.idx); }
 
 // A widget gone with its world, or taken off the viewport: forgotten, with no call on it.
 void Forget(View& v) { v = View{}; }
@@ -239,7 +239,7 @@ bool Build(View& v) {
         return false;
     }
     v.root = root;
-    v.idx = R::InternalIndexOf(root);
+    v.idx = R::SlotOf(root);
     return true;
 }
 

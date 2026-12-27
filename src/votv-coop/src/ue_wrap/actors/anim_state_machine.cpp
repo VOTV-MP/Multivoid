@@ -27,8 +27,7 @@ struct Machine {
 // when a class a new world reloaded, or a new class at a dead one's address, comes.
 struct ClassEntry {
     void* cls = nullptr;
-    int32_t clsIdx = -1;
-    int32_t clsSerial = 0;
+    R::SlotId clsSlot;
     std::vector<Machine> machines;
     int32_t chosen = -1;
     bool loggedNone = false;
@@ -78,14 +77,13 @@ void DeriveMachines(ClassEntry& e) {
 
 ClassEntry* EntryFor(void* cls) {
     for (ClassEntry& e : g_entries) {
-        if (e.cls == cls && R::IsLiveByIndex(e.cls, e.clsIdx) && R::SlotSerial(e.clsIdx) == e.clsSerial) return &e;
+        if (e.cls == cls && R::IsLiveAt(e.cls, e.clsSlot)) return &e;
     }
     for (ClassEntry& e : g_entries) {
-        if (e.cls == cls || !R::IsLiveByIndex(e.cls, e.clsIdx) || R::SlotSerial(e.clsIdx) != e.clsSerial) {
+        if (e.cls == cls || !R::IsLiveAt(e.cls, e.clsSlot)) {
             e = ClassEntry{};  // a dead class's slot, or this class's stale record
             e.cls = cls;
-            e.clsIdx = R::InternalIndexOf(cls);
-            e.clsSerial = R::AllocateSlotSerial(e.clsIdx);
+            e.clsSlot = R::SlotOf(cls);
             DeriveMachines(e);
             return &e;
         }
@@ -93,8 +91,7 @@ ClassEntry* EntryFor(void* cls) {
     g_entries.emplace_back();
     ClassEntry& e = g_entries.back();
     e.cls = cls;
-    e.clsIdx = R::InternalIndexOf(cls);
-    e.clsSerial = R::AllocateSlotSerial(e.clsIdx);
+    e.clsSlot = R::SlotOf(cls);
     DeriveMachines(e);
     return &e;
 }

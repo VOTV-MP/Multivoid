@@ -24,16 +24,15 @@
 namespace coop::element::death_seam {
 
 // `actor` is the actor's identity: by the drain it has ended its play and may be marked for death, so
-// it is read only while its slot still names it, `actorIndex` and `actorSerial` (the slot's serial at
-// the end, 0 when none was ever drawn) being what a handler checks that by.
+// it is read only while its slot still names it, `slot` (reflection::SlotOf, taken at the end) being
+// what a handler checks that by.
 struct Death {
     ElementId   eid;
     ElementType type;
     bool        mirror;       // the element mirrors an entity another peer owns
     bool        streamedOut;  // its level was streamed out: the entity itself may come back
     void*       actor;
-    int32_t     actorIndex;
-    int32_t     actorSerial;
+    ue_wrap::reflection::SlotId slot;
 };
 
 // Called from the drain, game thread, once per element end, in the order the engine ended them; a
@@ -49,8 +48,7 @@ bool Subscribe(ElementType type, Handler handler);
 // compared by name, so a class a world change reloads at a new address still matches.
 struct ActorEnd {
     void*   actor;        // as in Death
-    int32_t actorIndex;
-    int32_t actorSerial;
+    ue_wrap::reflection::SlotId slot;
     bool    streamedOut;  // its level was streamed out: the actor itself may come back
     uint64_t note;        // what the subscription's reader read of the actor at its end; 0 with no reader
 };

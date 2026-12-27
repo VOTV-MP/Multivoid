@@ -81,7 +81,7 @@ std::chrono::steady_clock::time_point g_nextPeek{};
 // The fixture arm's two arrows, and the numbers the lane gave them.
 void*    g_arrowA = nullptr;
 void*    g_arrowB = nullptr;
-int32_t  g_arrowBIndex = -1;
+R::SlotId  g_arrowBIndex;
 uint32_t g_idA = 0;
 uint32_t g_idB = 0;
 std::vector<uint32_t> g_copyIds;  // CLIENT: the numbers of the host's warp arrows held here (copied or bound)
@@ -147,7 +147,7 @@ long long SecondsSince(std::chrono::steady_clock::time_point t) {
     return std::chrono::duration_cast<std::chrono::seconds>(std::chrono::steady_clock::now() - t).count();
 }
 
-bool ArrowBLive() { return g_arrowB && R::IsLiveByIndex(g_arrowB, g_arrowBIndex); }
+bool ArrowBLive() { return g_arrowB && R::IsLiveAt(g_arrowB, g_arrowBIndex); }
 
 // The first client's join is over: the host makes two arrows, as the field drill makes the picnic's.
 void SpawnArrows(int slot) {
@@ -160,7 +160,7 @@ void SpawnArrows(int slot) {
         HostSays(Outcome::Invalid, "the warp arrows did not spawn");
         return;
     }
-    g_arrowBIndex = R::InternalIndexOf(g_arrowB);
+    g_arrowBIndex = R::SlotOf(g_arrowB);
     UE_LOGI("host-keep: [H] arm %s -- slot %d's join is over; two warp arrows made, their numbers are awaited", ArmName().c_str(),
             slot);
     g_host = HostPhase::Spawned;

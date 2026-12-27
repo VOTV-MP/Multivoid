@@ -158,11 +158,54 @@ bool MarkPendingKill(void* obj) {
     return true;
 }
 
-int32_t InternalIndexOf(void* obj) {
+int32_t SlotIndexOf(void* obj) {
     if (!obj) return -1;
     // Dereferences obj; the caller guarantees it is mapped (see the header).
     return *reinterpret_cast<int32_t*>(
         reinterpret_cast<uint8_t*>(obj) + O::UObject_InternalIndex);
+}
+
+namespace {
+// The item of the slot at `index` when it holds `obj`, else null. It reads only the array, never the object's possibly freed
+// memory: a purged or recycled slot no longer points back at obj, so the compare fails cleanly.
+uint8_t* ItemHolding(void* obj, int32_t index) {
+    if (!obj || index < 0) return nullptr;
+    uint8_t* item = ItemAt(index);
+    return item && *reinterpret_cast<void**>(item) == obj ? item : nullptr;
+}
+
+// The slot check alone is not enough across a level transition: an actor being torn down is flagged PendingKill, then
+// Unreachable, yet occupies its slot until the purge completes, and calling a UFunction on it is a use-after-free. Those
+// flags read as not live (the UE4.27 internal flag values, the same guard UE4SS uses).
+bool Unflagged(const uint8_t* item) {
+    return (*reinterpret_cast<const int32_t*>(item + O::FUObjectItem_Flags) & slot_flags::Dying) == 0;
+}
+
+int32_t SerialIn(const uint8_t* item) {
+    return *reinterpret_cast<const int32_t*>(item + O::FUObjectItem_SerialNumber);
+}
+
+// The slot's serial, allocated if it has none; 0 for an unmapped index.
+int32_t AllocateSerial(int32_t index) {
+    if (index < 0) return 0;
+    uint8_t* item = ItemAt(index);
+    if (!item) return 0;
+    // The engine's FUObjectArray::AllocateSerialNumber, step for step: keep an existing serial, else
+    // draw the next from the master counter and install it unless another thread got there first.
+    auto* slot = reinterpret_cast<volatile long*>(item + O::FUObjectItem_SerialNumber);
+    const long have = *slot;
+    if (have != 0) return have;
+    const long fresh = ::InterlockedIncrement(
+        reinterpret_cast<volatile long*>(g_objArray + O::FUObjectArray_MasterSerialNumber));
+    const long was = ::InterlockedCompareExchange(slot, fresh, 0);
+    return was != 0 ? was : fresh;
+}
+}  // namespace
+
+SlotId SlotOf(void* obj) {
+    if (!obj) return {};
+    const int32_t index = SlotIndexOf(obj);
+    return {index, AllocateSerial(index)};
 }
 
 int32_t InternalFlagsOf(void* obj) {
@@ -174,18 +217,14 @@ int32_t InternalFlagsOf(void* obj) {
     return *reinterpret_cast<int32_t*>(item + O::FUObjectItem_Flags);
 }
 
-bool IsLiveByIndex(void* obj, int32_t internalIdx) {
-    if (!obj || internalIdx < 0) return false;
-    // Reads only the array slot at the cached index, never the object's possibly freed memory; a
-    // purged or recycled slot no longer points back at obj, so the compare fails cleanly.
-    uint8_t* item = ItemAt(internalIdx);
-    if (!item || *reinterpret_cast<void**>(item) != obj) return false;  // slot empty/recycled
-    // The slot check alone is not enough across a level transition: an actor being torn down is
-    // flagged PendingKill, then Unreachable, yet occupies its slot until the purge completes, and
-    // calling a UFunction on it is a use-after-free. Those flags read as not live (the UE4.27
-    // internal flag values, the same guard UE4SS uses).
-    const int32_t flags = *reinterpret_cast<int32_t*>(item + O::FUObjectItem_Flags);
-    return (flags & slot_flags::Dying) == 0;
+bool IsLiveAt(void* obj, SlotId id) {
+    const uint8_t* item = ItemHolding(obj, id.index);
+    return item && SerialIn(item) == id.serial && Unflagged(item);
+}
+
+bool IsSlotStill(void* obj, SlotId id) {
+    const uint8_t* item = ItemHolding(obj, id.index);
+    return item && SerialIn(item) == id.serial;
 }
 
 void* ResolveWeakObject(int32_t internalIdx, int32_t serial) {
@@ -197,28 +236,6 @@ void* ResolveWeakObject(int32_t internalIdx, int32_t serial) {
     const int32_t flags = *reinterpret_cast<int32_t*>(item + O::FUObjectItem_Flags);
     if ((flags & slot_flags::Dying) != 0) return nullptr;
     return *reinterpret_cast<void**>(item);
-}
-
-int32_t SlotSerial(int32_t internalIdx) {
-    if (internalIdx < 0) return 0;
-    uint8_t* item = ItemAt(internalIdx);
-    if (!item) return 0;
-    return *reinterpret_cast<int32_t*>(item + O::FUObjectItem_SerialNumber);
-}
-
-int32_t AllocateSlotSerial(int32_t internalIdx) {
-    if (internalIdx < 0) return 0;
-    uint8_t* item = ItemAt(internalIdx);
-    if (!item) return 0;
-    // The engine's FUObjectArray::AllocateSerialNumber, step for step: keep an existing serial, else
-    // draw the next from the master counter and install it unless another thread got there first.
-    auto* slot = reinterpret_cast<volatile long*>(item + O::FUObjectItem_SerialNumber);
-    const long have = *slot;
-    if (have != 0) return have;
-    const long fresh = ::InterlockedIncrement(
-        reinterpret_cast<volatile long*>(g_objArray + O::FUObjectArray_MasterSerialNumber));
-    const long was = ::InterlockedCompareExchange(slot, fresh, 0);
-    return was != 0 ? was : fresh;
 }
 
 int32_t SlotFlags(int32_t internalIdx) {
@@ -274,7 +291,8 @@ bool IsLive(void* obj) {
         ReportIsLiveFault(obj, caller);
         return false;
     }
-    return IsLiveByIndex(obj, idx);
+    const uint8_t* item = ItemHolding(obj, idx);
+    return item && Unflagged(item);
 }
 
 const FName& NameOf(void* uobject) {

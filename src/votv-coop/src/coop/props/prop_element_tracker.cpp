@@ -321,7 +321,7 @@ std::wstring MarkPropElement(void* actor, const std::wstring& key, const std::ws
         return key;
     if (src == EnrollSource::kPassiveCensus && s != nullptr &&
         s->role() == coop::net::Role::Client && !key.empty() && key != L"None") {
-        TrackKeyForActor_(actor, key, R::InternalIndexOf(actor));
+        TrackKeyForActor_(actor, key, R::SlotOf(actor));
         return key;
     }
     // A client never re-keys: the host is the key-uniqueness authority (EnsureUniqueKey).
@@ -335,10 +335,9 @@ std::wstring MarkPropElement(void* actor, const std::wstring& key, const std::ws
     };
     if (!enrollKey.empty()) el->SetName(toStr(enrollKey));
     if (!cls.empty()) el->SetTypeName(toStr(cls));
-    // Capture the GUObjectArray index while the actor is live, so the late-joiner snapshot can
-    // validate the pointer with IsLiveByIndex without dereferencing it after a purge; reused for
-    // the tracked keys.
-    const int32_t internalIdx = R::InternalIndexOf(actor);
+    // Capture the SlotId while the actor is live, so the late-joiner snapshot can validate the
+    // pointer with IsLiveAt without dereferencing it after a purge; reused for the tracked keys.
+    const R::SlotId internalIdx = R::SlotOf(actor);
     el->SetActor(actor, internalIdx);
     // AllocAndInstall into the one manager (the host range when host, the peer range when client;
     // not a mirror). On failure the Element is dropped inside.
@@ -411,7 +410,7 @@ void RebindLocalElementActor(coop::element::ElementId eid, void* newActor) {
     if (el->HoldsLive(newActor)) return;  // idempotent; another object at the old address is not
     // Re-point the Element and its cached liveness index so ResolveLiveActorByEid resolves the new
     // rendering; SetActor maintains the Registry reverse.
-    el->SetActor(newActor, R::InternalIndexOf(newActor));
+    el->SetActor(newActor, R::SlotOf(newActor));
     UE_LOGI("prop_element_tracker::RebindLocalElementActor: eid=%u re-pointed %p -> %p (morph re-skin)",
             eid, oldActor, newActor);
 }
@@ -526,11 +525,11 @@ void CollectTrackedKerfurTransforms(
 // ---- the dead-Element retire and reaper ----
 // Both go by eid, not by actor pointer, so a recycled actor address cannot fool them.
 
-Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx, int32_t slotSerial) {
+Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, R::SlotId slot) {
     // Only the element that still names this actor: the destroy seam may have taken it first, and a rebind
     // moves it onto a successor.
     coop::element::Prop* const el = PropMirrors().Get(eid);
-    if (!el || !el->Names(actor, internalIdx, slotSerial)) return {};
+    if (!el || !el->Names(actor, slot)) return {};
     // The actor-keyed bookkeeping is cleared only where the Registry reverse still maps this actor to this
     // eid: a recycled address now naming a newer eid must not be disturbed. The reverse entry itself clears
     // in ~Element at the flush.
@@ -561,7 +560,7 @@ Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t inter
 size_t ReapDeadLocalPropElements(size_t maxEvictions,
                                  std::vector<coop::element::ElementId>* outReapedEids) {
     if (maxEvictions == 0) return 0;
-    // One mutex-guarded copy of (actor, eid, internalIdx, mirror) per Prop Element; no Element*
+    // One mutex-guarded copy of (actor, eid, SlotId, mirror) per Prop Element; no Element*
     // deref after the Registry mutex releases, and the cached index validates each actor without
     // dereferencing a possibly purged pointer.
     std::vector<coop::element::Registry::ActorIdPair> pairs;
@@ -572,7 +571,7 @@ size_t ReapDeadLocalPropElements(size_t maxEvictions,
         if (evicted >= maxEvictions) break;
         if (pr.mirror) continue;                                   // wire mirror -> host's PropDestroy owns it
         if (pr.Live()) continue;  // actor alive -> keep
-        const Retired retired = RetireDeadLocal(pr.id, pr.actor, pr.internalIdx, pr.slotSerial);
+        const Retired retired = RetireDeadLocal(pr.id, pr.actor, pr.slot);
         if (!retired.taken) continue;  // already taken, its end told by whoever took it
         if (outReapedEids && retired.tellable) outReapedEids->push_back(pr.id);
         ++evicted;
@@ -588,7 +587,7 @@ size_t ReapDeadLocalPropElements(size_t maxEvictions,
 // ---- the reaper self-test ----
 
 bool DebugCheckPropElementReap() {
-    // A sentinel actor address never dereferenced: IsLiveByIndex rejects it on the negative-index
+    // A sentinel actor address never dereferenced: IsLiveAt rejects it on the negative-index
     // fast path, the processed-Init set keys on the pointer value, and ~Prop does not own the actor.
     // The registry's actor reverse holds a slot and serial, so it never resolves this address: a
     // purged actor's address is unbound by definition, and registration is asked of the element.
@@ -597,11 +596,11 @@ bool DebugCheckPropElementReap() {
     const bool isHost = (s != nullptr && s->role() == coop::net::Role::Host);
 
     // A synthetic dead local Element wired as a real one (the manager and the actor-keyed sets),
-    // with internalIdx -1 so the reaper classifies it dead: an actor the engine mass-purged without
+    // with no slot so the reaper classifies it dead: an actor the engine mass-purged without
     // a K2_DestroyActor.
     auto deadEl = std::make_unique<coop::element::Prop>();
     deadEl->SetName("synth-reap-dead");
-    deadEl->SetActor(deadActor, -1);
+    deadEl->SetActor(deadActor, {});
     const coop::element::ElementId deadEid =
         PropMirrors().AllocAndInstall(std::move(deadEl), isHost);
     if (deadEid == coop::element::kInvalidId) {
@@ -614,9 +613,9 @@ bool DebugCheckPropElementReap() {
 
     // The live control: a second synthetic local Element bound to a real live UObject (the first
     // live object that is not already a tracked prop), which the reaper must preserve; it is only
-    // IsLiveByIndex-checked, never dereferenced, and cleaned up below.
+    // IsLiveAt-checked, never dereferenced, and cleaned up below.
     void* liveActor = nullptr;
-    int32_t liveIdx = -1;
+    R::SlotId liveIdx;
     {
         const int32_t n = R::NumObjects();
         for (int32_t i = 0; i < n; ++i) {
@@ -624,7 +623,7 @@ bool DebugCheckPropElementReap() {
             if (o && R::IsLive(o) &&
                 GetPropElementIdForActor(o) == coop::element::kInvalidId) {
                 liveActor = o;
-                liveIdx = R::InternalIndexOf(o);
+                liveIdx = R::SlotOf(o);
                 break;
             }
         }

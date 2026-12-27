@@ -44,7 +44,7 @@ bool g_watchTried = false;
 
 // HOST: each tree this lane knows, by the actor; its element, what it last sent, and whether it must send.
 struct Tree {
-    int32_t                  index = -1;
+    R::SlotId                  index;
     coop::element::ElementId eid = coop::element::kInvalidId;
     float                    sentScale = 0.f;
     bool                     sent = false;
@@ -66,7 +66,7 @@ struct Want {
     float   scale = 0.f;
     bool    landed = false;
     void*   applied = nullptr;
-    int32_t appliedIndex = -1;
+    R::SlotId appliedIndex;
     bool    ended = false;  // the actor it was written to is gone
 };
 std::unordered_map<coop::element::ElementId, Want> g_want;
@@ -78,8 +78,8 @@ Counters g_counters;              // the drill's read
 void OnLandedPost(const SG::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host || !call.object) return;
-    const int32_t index = R::InternalIndexOf(call.object);
-    if (index < 0) return;
+    const R::SlotId index = R::SlotOf(call.object);
+    if (!index.Valid()) return;
     Tree& t = g_trees[call.object];
     t.index = index;
     t.landed = true;
@@ -93,7 +93,7 @@ void DrainHost() {
             g_trees.erase(e.obj);
             continue;
         }
-        if (!R::IsLiveByIndex(e.obj, e.index)) continue;
+        if (!R::IsLiveAt(e.obj, e.index)) continue;
         Tree& t = g_trees[e.obj];
         t.index = e.index;
         t.dirty = true;
@@ -206,7 +206,7 @@ void ApplyWants() {
         if (tree != w.applied) {
             AC::WriteTree(tree, w.scale, w.landed);
             w.applied = tree;
-            w.appliedIndex = R::InternalIndexOf(tree);
+            w.appliedIndex = R::SlotOf(tree);
             w.ended = false;
             ++g_counters.applied;
             UE_LOGI("ambient_creature_sync: tree %u here scale=%.2f landed=%d", it->first, w.scale, w.landed ? 1 : 0);

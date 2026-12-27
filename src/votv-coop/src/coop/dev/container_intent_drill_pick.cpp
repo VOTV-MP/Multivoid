@@ -90,7 +90,7 @@ bool TryPick(int& seen, int& qualified) {
     if (pick.fallback) UE_LOGI("[CI-DRILL] %s target far", Role());
     g_eid = pick.eid;
     g_actor = pick.actor;
-    g_actorIdx = R::InternalIndexOf(pick.actor);
+    g_actorIdx = R::SlotOf(pick.actor);
     g_pos = pick.pos;
     g_records0 = pick.records;
     UE_LOGI("[CI-DRILL] %s target eid=%u records=%d class=%ls at (%.0f,%.0f,%.0f)", Role(), pick.eid, g_records0,

@@ -627,7 +627,7 @@ void* ResolveLiveActorByEid(uint32_t eid) {
     coop::element::Element* e = coop::element::Registry::Get().Get(eid);
     if (!e) return nullptr;
     void* actor = e->GetActor();
-    // IsLiveByIndex, not IsLive: the actor is engine-owned and unrooted, so a GC pass since the
+    // IsLiveAt, not IsLive: the actor is engine-owned and unrooted, so a GC pass since the
     // pose was queued may have freed it; only the cached GUObjectArray slot is read.
     return (actor && e->HoldsLive(actor)) ? actor : nullptr;
 }
@@ -692,9 +692,9 @@ void ForceRelease() {
             continue;
         }
         // A prop or a printed object goes back to physics and persists; a clump mirror is destroyed (transient, and its
-        // holder's death-watch is gone). IsLiveByIndex: on the quit-to-menu path the world is dying
+        // holder's death-watch is gone). IsLiveAt: on the quit-to-menu path the world is dying
         // and a recycled slot passes plain IsLive, landing the physics call on a foreign occupant.
-        if (R::IsLiveByIndex(d.actor, d.actorIdx)) {
+        if (R::IsLiveAt(d.actor, d.actorIdx)) {
             if (StaysWhenHolderLeaves(d)) {
                 GiveBackAtEnd(d, d.actor, s, /*simulate=*/true);
             } else {
@@ -728,7 +728,7 @@ void EndLeaversDrive(int peerSlot) {
         UE_LOGI("remote_prop: peer slot %d disconnected -- retired the held trash mirror eid=%u", peerSlot, d.lastEid);
         return;
     }
-    const bool live = R::IsLiveByIndex(d.actor, d.actorIdx);
+    const bool live = R::IsLiveAt(d.actor, d.actorIdx);
     if (live && StaysWhenHolderLeaves(d)) {
         // A world prop goes back to physics and persists; by-index, for the recycled-slot hazard
         // above.

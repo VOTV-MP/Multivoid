@@ -38,7 +38,7 @@ struct Entry {
     uint32_t id = 0;
     ue_wrap::GcPin pin;
     void* root = nullptr;     // null for a Cover whose builder gave no tree for this world
-    int32_t idx = -1;
+    R::SlotId idx;
     int z = 0;
     Input input = Input::None;
     Callbacks cb;
@@ -229,7 +229,7 @@ bool ShowNow(Entry& e) {
 // Off the viewport if it is still live (the engine drops a dead world's viewport widgets itself); the input given back only
 // when asked: after a level travel the controller is the next world's, which sets its own mode.
 void TakeOff(Entry& e, bool restoreInput) {
-    if (e.onViewport && R::IsLiveByIndex(e.root, e.idx)) E::RemoveWidgetFromViewport(e.root);
+    if (e.onViewport && R::IsLiveAt(e.root, e.idx)) E::RemoveWidgetFromViewport(e.root);
     e.onViewport = false;
     e.stands = false;
     if (restoreInput && (e.setMode || e.setCursor)) {
@@ -290,13 +290,13 @@ void RebuildCovers() {
         ue_wrap::GcPin pin;
         const bool built = root && pin.Pin(root);
         void* const oldRoot = e.root;
-        const int32_t oldIdx = e.idx;
+        const R::SlotId oldIdx = e.idx;
         const bool oldOn = e.onViewport;
         e.onViewport = false;
         e.root = built ? root : nullptr;
-        e.idx = built ? R::InternalIndexOf(root) : -1;
+        e.idx = built ? R::SlotOf(root) : R::SlotId{};
         if (built) ShowNow(e);
-        if (oldOn && oldRoot && R::IsLiveByIndex(oldRoot, oldIdx)) E::RemoveWidgetFromViewport(oldRoot);
+        if (oldOn && oldRoot && R::IsLiveAt(oldRoot, oldIdx)) E::RemoveWidgetFromViewport(oldRoot);
         e.pin = std::move(pin);   // the old root's pin goes here, after the new one stands
         if (e.stands) {
             UE_LOGI("native_surface: the cover %u stands over the new world", e.id);
@@ -428,7 +428,7 @@ Handle Show(void* rootWidget, int zOrder, Input input, Callbacks callbacks) {
     }
     e.id = ++g_nextId;
     e.root = rootWidget;
-    e.idx = R::InternalIndexOf(rootWidget);
+    e.idx = R::SlotOf(rootWidget);
     e.z = zOrder;
     e.input = input;
     e.cb = callbacks;

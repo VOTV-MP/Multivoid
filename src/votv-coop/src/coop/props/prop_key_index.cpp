@@ -46,26 +46,25 @@ bool SameName(const R::FName& a, const R::FName& b) {
     return a.ComparisonIndex == b.ComparisonIndex && a.Number == b.Number;
 }
 
-// One holder of a key: the object, its slot, the slot's serial when it was indexed (a successor in the same
-// slot at the same address reads as another object) and the key it held then.
+// One holder of a key: the object, its SlotId when it was indexed (a successor in the same slot at the same
+// address reads as another object) and the key it held then.
 struct Holder {
     void*    obj;
-    int32_t  idx;
-    int32_t  serial;
-    R::FName key;
-    Lane     lane;
+    R::SlotId idx;
+    R::FName  key;
+    Lane      lane;
 };
 // What a slot is indexed under, so a write that leaves the key as it was costs one probe and no string.
 struct SlotEntry {
     void*        obj;
-    int32_t      serial;
+    R::SlotId    idx;
     R::FName     key;
     std::wstring keyStr;
     Lane         lane;
 };
 struct Parked {
     void*             obj;
-    int32_t           idx;
+    R::SlotId           idx;
     Clock::time_point since;
 };
 // A birth still loading after this long stops holding a miss at Pending: loading is seconds, and one
@@ -185,13 +184,13 @@ bool IsHand(void* obj) {
 }
 
 // Remove one holder from one key, and the slot's entry if it still names that holder.
-void DropHolder(const std::wstring& key, int32_t idx, void* obj) {
+void DropHolder(const std::wstring& key, R::SlotId idx, void* obj) {
     ++g_version;
     const auto kt = g_byKey.find(key);
     if (kt != g_byKey.end()) {
         auto& v = kt->second;
         for (size_t i = 0; i < v.size(); ++i) {
-            if (v[i].idx == idx && v[i].obj == obj) {
+            if (v[i].idx.index == idx.index && v[i].obj == obj) {
                 v[i] = v.back();
                 v.pop_back();
                 break;
@@ -199,45 +198,43 @@ void DropHolder(const std::wstring& key, int32_t idx, void* obj) {
         }
         if (v.empty()) g_byKey.erase(kt);
     }
-    const auto st = g_bySlot.find(idx);
+    const auto st = g_bySlot.find(idx.index);
     if (st != g_bySlot.end() && st->second.obj == obj && st->second.keyStr == key) g_bySlot.erase(st);
 }
 
-void Unindex(int32_t idx) {
-    const auto st = g_bySlot.find(idx);
+void Unindex(int32_t index) {
+    const auto st = g_bySlot.find(index);
     if (st == g_bySlot.end()) return;
     const std::wstring key = st->second.keyStr;
-    DropHolder(key, idx, st->second.obj);
+    DropHolder(key, st->second.idx, st->second.obj);
 }
 
 // Index `obj` (live, readable, of a class with a key field) under the key its field holds now.
-void Index(void* obj, int32_t idx, Field fl) {
+void Index(void* obj, R::SlotId idx, Field fl) {
     const R::FName key = ue_wrap::prop::ReadKeyField(obj, fl.f);
-    const auto st = g_bySlot.find(idx);
-    if (st != g_bySlot.end() && st->second.obj == obj && st->second.serial == R::SlotSerial(idx) &&
-        SameName(st->second.key, key))
+    const auto st = g_bySlot.find(idx.index);
+    if (st != g_bySlot.end() && st->second.obj == obj && st->second.idx == idx && SameName(st->second.key, key))
         return;  // as it was
-    Unindex(idx);
+    Unindex(idx.index);
     if (key.ComparisonIndex == 0) return;  // None: no key to be found by
     std::wstring keyStr = R::ToString(key);
-    const int32_t serial = R::AllocateSlotSerial(idx);
     ++g_version;
-    g_byKey[keyStr].push_back(Holder{obj, idx, serial, key, fl.lane});
-    g_bySlot[idx] = SlotEntry{obj, serial, key, std::move(keyStr), fl.lane};
+    g_byKey[keyStr].push_back(Holder{obj, idx, key, fl.lane});
+    g_bySlot[idx.index] = SlotEntry{obj, idx, key, std::move(keyStr), fl.lane};
     ++g_sum.reindexed;
 }
 
 // A domain object the index meets: indexed if readable, parked while it still loads. One the slot already
 // files is re-read straight away (a write after its birth); otherwise an object marked for death is left
 // out, and a class default object, which holds the class's default key, is never an instance.
-void Admit(void* obj, int32_t idx, Field fl) {
-    const auto st = g_bySlot.find(idx);
-    if (st != g_bySlot.end() && st->second.obj == obj && st->second.serial == R::SlotSerial(idx)) {
+void Admit(void* obj, R::SlotId idx, Field fl) {
+    const auto st = g_bySlot.find(idx.index);
+    if (st != g_bySlot.end() && st->second.obj == obj && st->second.idx == idx) {
         Index(obj, idx, fl);
         return;
     }
-    if (!R::IsLiveByIndex(obj, idx)) return;
-    if (R::SlotFlags(idx) & R::slot_flags::NotYetReadable) {
+    if (!R::IsLiveAt(obj, idx)) return;
+    if (R::SlotFlags(idx.index) & R::slot_flags::NotYetReadable) {
         for (const Parked& p : g_parked)
             if (p.idx == idx && p.obj == obj) return;  // parked already
         g_parked.push_back(Parked{obj, idx, Clock::now()});
@@ -253,12 +250,12 @@ void ReadParked() {
     size_t keep = 0;
     for (size_t i = 0; i < g_parked.size(); ++i) {
         const Parked p = g_parked[i];
-        if (R::ObjectAt(p.idx) != p.obj || (R::SlotFlags(p.idx) & R::slot_flags::Unreachable)) continue;
-        if (R::SlotFlags(p.idx) & R::slot_flags::NotYetReadable) {
+        if (R::ObjectAt(p.idx.index) != p.obj || (R::SlotFlags(p.idx.index) & R::slot_flags::Unreachable)) continue;
+        if (R::SlotFlags(p.idx.index) & R::slot_flags::NotYetReadable) {
             g_parked[keep++] = p;
             continue;
         }
-        if (!R::IsLiveByIndex(p.obj, p.idx)) continue;  // marked for death while it loaded
+        if (!R::IsLiveAt(p.obj, p.idx)) continue;  // marked for death while it loaded
         const Field fl = FieldOf(R::ClassOf(p.obj));
         if (fl.f != KeyField::None && !R::NameStartsWith(R::NameOf(p.obj), L"Default__")) Index(p.obj, p.idx, fl);
     }
@@ -277,7 +274,7 @@ bool ParkedHoldsPending() {
             g_staleParkSaid = true;
             UE_LOGW("prop_key_index: a %ls has been loading for more than 5 s (slot %d) -- it no longer holds a "
                     "miss at Pending; it is indexed when it finishes (the first of this run)",
-                    R::ClassNameOf(p.obj).c_str(), p.idx);
+                    R::ClassNameOf(p.obj).c_str(), p.idx.index);
         }
     }
     return young;
@@ -286,11 +283,11 @@ bool ParkedHoldsPending() {
 // A filing the feeds missed, found by a read (a key that moved through a body no watch saw) or by the parity
 // pass (a prop never filed, or filed under a key it no longer holds): one count for the run, the first named
 // with what found it, counted before it is filed again so the repair can never be what makes the count zero.
-void NoteUnobserved(void* obj, int32_t idx, const wchar_t* was, const char* foundBy) {
+void NoteUnobserved(void* obj, R::SlotId idx, const wchar_t* was, const char* foundBy) {
     if (++g_sum.unobserved == 1)
         UE_LOGW("prop_key_index: a filing the feeds missed -- %ls slot=%d filed under '%ls' (found by %s; filed "
                 "again; the first of this run)",
-                R::ClassNameOf(obj).c_str(), idx, was, foundBy);
+                R::ClassNameOf(obj).c_str(), idx.index, was, foundBy);
 }
 
 // Holders whose object is gone, dropped in one pass: a death the object index reports for a slot it
@@ -299,28 +296,28 @@ void PruneDead() {
     std::vector<std::pair<std::wstring, Holder>> dead;
     for (const auto& [key, holders] : g_byKey)
         for (const Holder& h : holders)
-            if (!R::IsLiveByIndex(h.obj, h.idx) || R::SlotSerial(h.idx) != h.serial) dead.push_back({key, h});
+            if (!R::IsLiveAt(h.obj, h.idx)) dead.push_back({key, h});
     for (const auto& [key, h] : dead) DropHolder(key, h.idx, h.obj);
     g_sum.pruned += dead.size();
 }
 
 // ---- the feeds ----
 
-void OnCreated(void*, void* obj, void* cls, int32_t idx) {
+void OnCreated(void*, void* obj, void* cls, int32_t) {
     if (!g_live) return;
     const Field fl = FieldOf(cls);
     if (fl.f == KeyField::None) return;
     ++g_sum.births;
-    Admit(obj, idx, fl);
+    Admit(obj, R::SlotOf(obj), fl);
 }
 
 // The object may be freed by now: only its pointer is compared.
-void OnDeleted(void*, void* obj, void*, int32_t idx) {
+void OnDeleted(void*, void* obj, void*, int32_t index) {
     if (!g_live) return;
-    const auto st = g_bySlot.find(idx);
+    const auto st = g_bySlot.find(index);
     if (st == g_bySlot.end() || st->second.obj != obj) return;
     ++g_sum.deaths;
-    Unindex(idx);
+    Unindex(index);
 }
 
 void OnPost(const SG::Call& call) {
@@ -331,8 +328,7 @@ void OnPost(const SG::Call& call) {
         return;
     }
     ++g_sum.postsIn;
-    const int32_t idx = R::InternalIndexOf(call.object);
-    if (idx >= 0) Admit(call.object, idx, fl);
+    Admit(call.object, R::SlotOf(call.object), fl);
 }
 
 // ---- the reads ----
@@ -347,8 +343,8 @@ constexpr int kEveryLane = -1;
 // neither a hand nor a child actor the prop lanes leave out (coop/props/named_child), and it belongs to the world
 // the game is running (the scan hub's rule, object_scan_hub.cpp).
 Verdict Judge(const Holder& h, void* world, int lane) {
-    if (!R::IsLiveByIndex(h.obj, h.idx) || R::SlotSerial(h.idx) != h.serial) return Verdict::Dead;
-    if (R::SlotFlags(h.idx) & R::slot_flags::NotYetReadable) return Verdict::Excluded;
+    if (!R::IsLiveAt(h.obj, h.idx)) return Verdict::Dead;
+    if (R::SlotFlags(h.idx.index) & R::slot_flags::NotYetReadable) return Verdict::Excluded;
     const Field fl = FieldOf(R::ClassOf(h.obj));
     if (fl.f == KeyField::None) return Verdict::Dead;
     if (!SameName(ue_wrap::prop::ReadKeyField(h.obj, fl.f), h.key)) return Verdict::Moved;
@@ -365,14 +361,14 @@ void* Best(const std::wstring& key, void* world, void* skip, int lane) {
     const auto kt = g_byKey.find(key);
     if (kt == g_byKey.end()) return nullptr;
     void* best = nullptr;
-    int32_t bestIdx = INT32_MAX;
+    int32_t bestIndex = INT32_MAX;
     std::vector<Holder> dead, moved;  // no allocation unless one is met
     for (const Holder& h : kt->second) {
         switch (Judge(h, world, lane)) {
             case Verdict::Counts:
-                if (h.obj != skip && h.idx < bestIdx) {
+                if (h.obj != skip && h.idx.index < bestIndex) {
                     best = h.obj;
-                    bestIdx = h.idx;
+                    bestIndex = h.idx.index;
                 }
                 break;
             case Verdict::Dead:  dead.push_back(h); break;
@@ -467,11 +463,12 @@ void ParityMatch(void*, void* obj) {
     if (!g_live) return;
     ++g_sum.visited;
     const Field fl = FieldOf(R::ClassOf(obj));
-    const int32_t idx = R::InternalIndexOf(obj);
-    if (fl.f == KeyField::None || idx < 0 || !R::IsLiveByIndex(obj, idx)) return;
+    if (fl.f == KeyField::None) return;
+    const R::SlotId idx = R::SlotOf(obj);
+    if (!R::IsLiveAt(obj, idx)) return;
     const R::FName key = ue_wrap::prop::ReadKeyField(obj, fl.f);
-    const auto st = g_bySlot.find(idx);
-    const bool slotIsIt = st != g_bySlot.end() && st->second.obj == obj && st->second.serial == R::SlotSerial(idx);
+    const auto st = g_bySlot.find(idx.index);
+    const bool slotIsIt = st != g_bySlot.end() && st->second.obj == obj && st->second.idx == idx;
     // A prop without a key is filed nowhere; one with a key is filed under it.
     if (key.ComparisonIndex == 0 ? !slotIsIt : (slotIsIt && SameName(st->second.key, key))) return;
     if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;  // never filed: it holds the class's default
@@ -495,7 +492,7 @@ void ForgetOneIfAsked() {
     void* const world = WI::CurrentWorld();
     if (!world) return;
     for (const auto& [idx, e] : g_bySlot) {
-        if (!R::IsLiveByIndex(e.obj, idx) || WI::WorldOf(e.obj) != world) continue;
+        if (!R::IsLiveAt(e.obj, e.idx) || WI::WorldOf(e.obj) != world) continue;
         UE_LOGI("prop_key_index: [dev] key_index_forget_one dropped %ls slot=%d key '%ls' from the store",
                 R::ClassNameOf(e.obj).c_str(), idx, e.keyStr.c_str());
         g_forgotOne = true;
@@ -550,7 +547,7 @@ void TrySeed() {
     for (void* cls : classes) {
         Field fl = FieldOf(cls);
         OI::ForEachInstance(
-            cls, [](void* ctx, void* obj, int32_t idx) { Admit(obj, idx, *static_cast<Field*>(ctx)); }, &fl);
+            cls, [](void* ctx, void* obj, int32_t) { Admit(obj, R::SlotOf(obj), *static_cast<Field*>(ctx)); }, &fl);
     }
     g_live = true;
     ++g_version;

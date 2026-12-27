@@ -75,7 +75,7 @@ void* g_rollCls = nullptr;
 // frame is a hazard the next tick does not have.
 struct SpentTool {
     void*   actor = nullptr;
-    int32_t idx = -1;
+    R::SlotId idx;
     bool    roll = false;
 };
 std::vector<SpentTool> g_spent;
@@ -280,7 +280,7 @@ sg::Verdict OnHandUsePre(const sg::Call& call) {
     ++g_sent;
     // The tool is this peer's own state with no lane, so this peer spends it -- next tick, out of
     // the body's frame.
-    g_spent.push_back(SpentTool{call.object, R::InternalIndexOf(call.object), isRoll});
+    g_spent.push_back(SpentTool{call.object, R::SlotOf(call.object), isRoll});
     if (g_sent <= 3 || g_sent % 50 == 0)
         UE_LOGI("[PACK-TRASH] CLIENT SENT eid=%u kind=%u tool=%s (#%llu)", eid,
                 static_cast<unsigned>(p.targetKind), isRoll ? "roll" : "fold",
@@ -290,7 +290,7 @@ sg::Verdict OnHandUsePre(const sg::Call& call) {
 
 void ConsumeSpentTools() {
     for (const SpentTool& t : g_spent) {
-        if (!R::IsLiveByIndex(t.actor, t.idx)) continue;
+        if (!R::IsLiveAt(t.actor, t.idx)) continue;
         if (!t.roll) {
             E::DestroyActor(t.actor);
             continue;

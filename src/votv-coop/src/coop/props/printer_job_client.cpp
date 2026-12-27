@@ -112,7 +112,7 @@ bool SameSample(const Sample& a, const Sample& b) {
 
 struct Mirror {
     void* printer = nullptr;
-    int32_t idx = -1;
+    R::SlotId idx;
     uint32_t eid = 0;
     uint16_t job = 0;
     N::PrinterJobPayload state{};  // the host's message: what the printing mesh is built from, again if the standing moves
@@ -198,7 +198,7 @@ void SetPitch(Mirror& m, float speedCmPerSec) {
 
 // The sound stopped, the printer's own state left as an idle printer's, the printing mesh cleared.
 void ClearMirror(Mirror& m) {
-    if (!R::IsLiveByIndex(m.printer, m.idx)) return;
+    if (!R::IsLiveAt(m.printer, m.idx)) return;
     if (m.loop) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
     Put<uint8_t>(m.printer, L"active", 0);
     Put<uint8_t>(m.printer, L"canPrint", 0);
@@ -402,13 +402,13 @@ void ClientJobTick() {
         for (const N::PrinterProgressRow& r : rows) {
             const auto it = g_mirrors.find(r.printerEid);
             // A printer destroyed this frame is pruned below; its components are not written first.
-            if (it != g_mirrors.end() && it->second.job == r.job && R::IsLiveByIndex(it->second.printer, it->second.idx))
+            if (it != g_mirrors.end() && it->second.job == r.job && R::IsLiveAt(it->second.printer, it->second.idx))
                 Take(it->second, r, now);
         }
     }
     for (auto it = g_mirrors.begin(); it != g_mirrors.end();) {
         Mirror& m = it->second;
-        if (!R::IsLiveByIndex(m.printer, m.idx)) {
+        if (!R::IsLiveAt(m.printer, m.idx)) {
             it = g_mirrors.erase(it);
             continue;
         }
@@ -433,7 +433,7 @@ bool RebuildDueMirror() {
     for (auto& [eid, m] : g_mirrors) {
         if (!m.due) continue;
         m.due = false;
-        if (!R::IsLiveByIndex(m.printer, m.idx)) continue;
+        if (!R::IsLiveAt(m.printer, m.idx)) continue;
         const Want w = WantOf(m.state.hash, m.name);
         if (w.shown == m.shown && w.root == m.root) continue;
         BuildMirror(m, w);
@@ -491,7 +491,7 @@ void OnJob(const coop::net::PrinterJobPayload& p) {
     if (g_askPrinter == p.printerEid) g_askPrinter = 0;  // the ask this client had out for this printer has its job
     Mirror m;
     m.printer = printer;
-    m.idx = R::InternalIndexOf(printer);
+    m.idx = R::SlotOf(printer);
     m.eid = p.printerEid;
     m.job = p.job;
     m.state = p;
@@ -525,7 +525,7 @@ void OnJobEnd(const coop::net::PrinterJobEndPayload& p) {
         return;
     }
     // The job is over, so its sound is: only the printing model is held until the object's PrintedState settles here.
-    if (m.loop && R::IsLiveByIndex(m.printer, m.idx)) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
+    if (m.loop && R::IsLiveAt(m.printer, m.idx)) ue_wrap::component_calls::CallParamlessNamed(m.loop, L"Deactivate");
     m.ending = true;
     m.product = p.productEid;
 }

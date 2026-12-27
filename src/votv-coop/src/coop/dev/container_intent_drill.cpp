@@ -108,7 +108,7 @@ uint64_t g_nextPickMs = 0;
 // The target, picked alike on both peers.
 uint32_t g_eid = 0;
 void*    g_actor = nullptr;
-int32_t  g_actorIdx = -1;
+R::SlotId  g_actorIdx;
 FVector  g_pos{};
 int      g_records0 = 0;
 uint64_t g_r0 = 0;
@@ -434,7 +434,7 @@ void ClientTick() {
                         : "the walk to the container did not arrive");
             return;
         }
-        if (!R::IsLiveByIndex(g_actor, g_actorIdx)) {
+        if (!R::IsLiveAt(g_actor, g_actorIdx)) {
             Fail("the container is gone after the walk");
             return;
         }
@@ -652,7 +652,7 @@ void OnDisconnect() {
     g_pickStartMs = g_nextPickMs = 0;
     g_eid = 0;
     g_actor = nullptr;
-    g_actorIdx = -1;
+    g_actorIdx = {};
     g_pos = FVector{};
     g_records0 = 0;
     g_phaseStartMs = g_takePressMs = g_commitMs = g_parkedMs = g_waitFromMs = 0;

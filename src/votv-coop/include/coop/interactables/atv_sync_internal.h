@@ -11,6 +11,7 @@
 
 #include "coop/interactables/atv_authority.h"  // AtvRequest
 #include "coop/net/intent_bucket.h"
+#include "ue_wrap/core/slot_id.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv_condition.h"
 
@@ -27,7 +28,7 @@ namespace coop::atv_sync {
 
 struct AtvEntry {
     void*   actor = nullptr;
-    int32_t idx   = -1;
+    ue_wrap::reflection::SlotId idx;
     uint64_t lastSentMs   = 0;
     uint64_t lastPktMs    = 0;     // arrival of the last correcting packet -- the corrector's dt
     ue_wrap::FVector restPos{};    // where the author stood when it last moved: whether it crawls at a speed that reads as rest

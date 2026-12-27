@@ -9,6 +9,7 @@
 #pragma once
 
 #include "coop/interactables/atv_sync_internal.h"  // AtvEntry
+#include "ue_wrap/core/slot_id.h"
 
 #include <atomic>
 #include <cstdint>
@@ -28,7 +29,7 @@ extern uint32_t                                g_indexGen;
 
 // An actor the index may announce or keep: live by index, an ATV, and in the world this peer is in
 // now. IsAtv comes first, since the key is read at a fixed offset.
-bool LiveInThisWorld(void* actor, int32_t idx);
+bool LiveInThisWorld(void* actor, ue_wrap::reflection::SlotId idx);
 
 // True the first time `topic` + `key` is asked in a session, for a log line said once per key. The set is
 // capped (the park's cap): past it a saying is counted and not stored, and false is returned.

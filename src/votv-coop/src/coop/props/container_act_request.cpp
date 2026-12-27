@@ -480,7 +480,7 @@ void ReplayTake() {
         ++g_takeDoneUnread;
         UE_LOGW("container_act: take id=%u eid=%u widget=%u index=%u done UNREAD (%ls): the press ran and the count did "
                 "not read back", static_cast<unsigned>(g_rec.id), static_cast<unsigned>(g_rec.eid),
-                static_cast<unsigned>(g_rec.slot.Idx()), static_cast<unsigned>(g_rec.index),
+                static_cast<unsigned>(g_rec.slot.Slot().index), static_cast<unsigned>(g_rec.index),
                 recs[g_rec.index].className.c_str());
     }
     SendTakeCommit(g_rec.id, g_rec.eid, done);

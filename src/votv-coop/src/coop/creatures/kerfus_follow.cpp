@@ -26,7 +26,7 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 // the press turn it on: a record whose Kerfus is off afterwards -- pressed off, out of energy, a
 // possess arrived -- goes, and with it the served-player record its reads are answered from.
 struct Rec {
-    int32_t idx;
+    R::SlotId idx;
     uint8_t slot;
     bool    on = false;
 };
@@ -50,7 +50,7 @@ void Tick() {
     for (auto it = g_activator.begin(); it != g_activator.end();) {
         void* k = it->first;
         bool on = false;
-        if (!R::IsLiveByIndex(k, it->second.idx) || !UK::ReadActive(k, on)) {
+        if (!R::IsLiveAt(k, it->second.idx) || !UK::ReadActive(k, on)) {
             SP::Unserve(k);
             it = g_activator.erase(it);
             continue;
@@ -82,7 +82,7 @@ void OnToggle(void* kerfus, uint8_t slot) {
     }
     // Its approach, stop and jump read GetPlayerCharacter, its path goal GetPlayerPawn.
     if (!SP::Serve(kerfus, slot, SP::kPlayerCharacter | SP::kPlayerPawn)) return;
-    g_activator[kerfus] = Rec{R::InternalIndexOf(kerfus), slot};
+    g_activator[kerfus] = Rec{R::SlotOf(kerfus), slot};
 }
 
 void OnPeerLeft(uint8_t slot) {

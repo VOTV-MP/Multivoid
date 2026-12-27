@@ -197,7 +197,7 @@ void ClientTick(coop::net::Session& s) {
 
 struct Standing {
     void*   obj = nullptr;
-    int32_t index = -1;
+    R::SlotId index;
 };
 
 // One client: its queued intents of each family with their buckets, the holes made for it that still stand, and what
@@ -251,7 +251,7 @@ void MakeHole(const Payload& p, int slot, float distUU) {
         Refuse(kNotMade, slot, p, nullptr);
         return;
     }
-    sl.standing.push_back(Standing{hole, R::InternalIndexOf(hole)});
+    sl.standing.push_back(Standing{hole, R::SlotOf(hole)});
     ++g_counters.made[kHole];
     UE_LOGI("[SPAWNER-ROLL] slot %d's hole made at (%.0f %.0f %.0f), %.0f m from its player (%zu stand for it)", slot,
             at.X, at.Y, at.Z, distUU / 100.f, sl.standing.size());
@@ -412,7 +412,7 @@ void OnIntent(coop::net::Session& session, int senderSlot, const uint8_t* payloa
         Refuse(kQueueFull, senderSlot, p, nullptr);
 }
 
-void OnHoleEnded(void* obj, int32_t index) {
+void OnHoleEnded(void* obj, R::SlotId index) {
     for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
         std::vector<Standing>& v = g_slots[slot].standing;
         for (auto it = v.begin(); it != v.end(); ++it) {

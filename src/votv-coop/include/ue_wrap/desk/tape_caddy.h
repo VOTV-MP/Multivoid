@@ -31,8 +31,8 @@ inline constexpr float kSlotEmpty = -1.0f;
 // just asks again later. Game thread.
 bool EnsureResolved();
 
-// The single placed wallunit instance (cached ptr + InternalIndexOf;
-// IsLiveByIndex fast path; GUObjectArray walk only on a cache miss). May
+// The single placed wallunit instance (cached ptr + SlotOf;
+// IsLiveAt fast path; GUObjectArray walk only on a cache miss). May
 // return nullptr (pre-world / unit not yet spawned). Game thread.
 void* Instance();
 

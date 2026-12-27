@@ -31,7 +31,7 @@ struct SlotState {
     void* seatedBody = nullptr;  // the body this owner seated: compared, never dereferenced
     uint8_t seatedIndex = 0;     // the seat the body was placed at, meaningful while seatedBody is set
     void* atvAttached = nullptr; // the ATV the attach used, set only while the body is attached: compared, index-checked
-    int32_t atvIdx = -1;
+    R::SlotId atvIdx;
     std::wstring seatedKey;      // the ATV the body was seated under, for the release's record
     bool warned = false;         // a failed read was said for warnedKey
     std::wstring warnedKey;
@@ -84,7 +84,7 @@ void Release(int slot, SlotState& s, RemotePlayer& p, void* body) {
 
 void Seat(int slot, SlotState& s, RemotePlayer& p, void* body) {
     void* atv = nullptr;
-    int32_t atvIdx = -1;
+    R::SlotId atvIdx;
     ue_wrap::FVector loc{};
     ue_wrap::FRotator rot{};
     if (!g_resolve || !g_resolve(s.key, s.seatIndex, atv, atvIdx, loc, rot)) {
@@ -144,7 +144,7 @@ void DropSlot(SlotState& s) {
     s.hasTarget = false;
     s.key.clear();
     s.seatedBody = s.atvAttached = nullptr;
-    s.atvIdx = -1;
+    s.atvIdx = {};
     s.seatedKey.clear();
     s.warned = false;
     s.warnedKey.clear();
@@ -219,7 +219,7 @@ void ReleaseForFall(uint8_t slot) {
 bool HoldsBody(uint8_t slot) {
     if (slot >= kSlots) return false;
     const SlotState& s = g_slots[slot];
-    return s.hasTarget && s.atvAttached && R::IsLiveByIndex(s.atvAttached, s.atvIdx);
+    return s.hasTarget && s.atvAttached && R::IsLiveAt(s.atvAttached, s.atvIdx);
 }
 
 bool HasTarget(uint8_t slot) { return slot < kSlots && g_slots[slot].hasTarget; }

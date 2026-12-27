@@ -171,7 +171,7 @@ std::string Hex(uint64_t v) {
 // read: one function can be the subject of several rows.
 struct Subject {
     void*    fn;
-    int32_t  index;  // its slot when met: liveness is tested by slot, never by a read through the pointer
+    R::SlotId  index;  // its slot when met: liveness is tested by slot, never by a read through the pointer
     int32_t  name;
     bool     read = false;
     uint64_t sig = 0;
@@ -204,7 +204,7 @@ void MeetFunctionsOf(void* cls) {
             it = g_anyNames.emplace(nm.ComparisonIndex, g_anyWanted.count(s) != 0).first;
         }
         if (it->second)
-            g_anySubjects[Lower(Narrow(R::ToString(nm).c_str()))].push_back(Subject{f, R::InternalIndexOf(f), nm.ComparisonIndex});
+            g_anySubjects[Lower(Narrow(R::ToString(nm).c_str()))].push_back(Subject{f, R::SlotOf(f), nm.ComparisonIndex});
     }
     // A class declares a few hundred functions at most; one that reaches the guard is read short, and says so once.
     static bool s_saidLong = false;
@@ -288,7 +288,7 @@ void CheckAny(RowState& s) {
         for (; s.anyNext < it->second.size(); ++s.anyNext) {
             Subject& sub = it->second[s.anyNext];
             if (!sub.read) {
-                if (!R::IsLiveByIndex(sub.fn, sub.index) || R::NameOf(sub.fn).ComparisonIndex != sub.name) continue;  // gone, unread
+                if (!R::IsLiveAt(sub.fn, sub.index) || R::NameOf(sub.fn).ComparisonIndex != sub.name) continue;  // gone, unread
                 const FP::Result r = FP::SignatureOf(sub.fn);
                 sub.sig = r.ok ? r.sigHash : 0;  // a signature that does not read is not a known one
                 sub.read = true;
@@ -669,7 +669,7 @@ std::wstring WitnessName(const F::Function& row) {
 void ForEachLiveSubject(const std::function<void(void*)>& fn) {
     for (const auto& [name, subjects] : g_anySubjects)
         for (const Subject& sub : subjects)
-            if (R::IsLiveByIndex(sub.fn, sub.index)) fn(sub.fn);
+            if (R::IsLiveAt(sub.fn, sub.index)) fn(sub.fn);
 }
 
 }  // namespace detail

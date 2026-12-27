@@ -43,7 +43,7 @@ Lv g_lv = Lv::Arrive;
 
 struct Own {
     void* actor;
-    int32_t idx;
+    R::SlotId idx;
     FVector at;
 };
 std::vector<Own> g_own;     // the leaves this peer's own calls made
@@ -66,7 +66,7 @@ void CollectNew(const std::unordered_set<void*>& before) {
     g_own.clear();
     for (void* d : All(kLeaf)) {
         FVector at{};
-        if (before.count(d) == 0 && E::TryGetActorLocation(d, at)) g_own.push_back(Own{d, R::InternalIndexOf(d), at});
+        if (before.count(d) == 0 && E::TryGetActorLocation(d, at)) g_own.push_back(Own{d, R::SlotOf(d), at});
     }
 }
 
@@ -160,7 +160,7 @@ void TickLeaves(coop::net::Session& s) {
         std::string standing;
         int stood = 0;
         for (const Own& o : g_own) {
-            if (!R::IsLiveByIndex(o.actor, o.idx)) continue;
+            if (!R::IsLiveAt(o.actor, o.idx)) continue;
             char buf[96];
             std::snprintf(buf, sizeof(buf), "(%.0f,%.0f,%.0f) ", o.at.X, o.at.Y, o.at.Z);
             standing += buf;

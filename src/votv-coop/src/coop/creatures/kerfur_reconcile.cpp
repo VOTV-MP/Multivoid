@@ -71,7 +71,7 @@ int SweepReconcileSaveTimeKerfurs() {
         const coop::element::ElementId offEid = it->first;
         coop::element::Prop* el = mgr.Get(offEid);
         void* actor = el ? el->GetActor() : nullptr;
-        // IsLiveByIndex, never raw IsLive: a purge frees the row-held actor while the row lingers; raw IsLive
+        // IsLiveAt, never raw IsLive: a purge frees the row-held actor while the row lingers; raw IsLive
         // on the freed pointer misreads. Not bound yet -> retry next sweep, BOUNDED (see g_pendingRetire).
         if (!actor || !el || !el->HoldsLive(actor)) {
             if (++it->second >= kMaxRetirePasses) {

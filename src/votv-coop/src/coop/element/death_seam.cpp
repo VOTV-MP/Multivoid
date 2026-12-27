@@ -63,7 +63,7 @@ bool SameName(const R::FName& a, const R::FName& b) {
 
 // The class subscriptions `actor` answers to: its class chain's names against each subscription, one
 // record per subscription however many classes of the chain it names.
-void RecordByClass(void* actor, int32_t index, int32_t serial, bool streamedOut, uint32_t gen) {
+void RecordByClass(void* actor, R::SlotId slot, bool streamedOut, uint32_t gen) {
     R::FName chain[16];
     int depth = 0;
     for (void* cls = R::ClassOf(actor); cls && depth < 16; cls = R::SuperStructOf(cls)) chain[depth++] = R::NameOf(cls);
@@ -76,7 +76,7 @@ void RecordByClass(void* actor, int32_t index, int32_t serial, bool streamedOut,
             }
             const uint64_t note = g_classSubs[i].reader ? g_classSubs[i].reader(actor) : 0;
             g_classQueue.push_back(
-                ClassRec{ActorEnd{actor, index, serial, streamedOut, note}, g_classSubs[i].handler, gen});
+                ClassRec{ActorEnd{actor, slot, streamedOut, note}, g_classSubs[i].handler, gen});
             break;
         }
     }
@@ -89,10 +89,9 @@ void OnEndPlay(void* actor, EP::Reason reason) {
     if (reason != EP::Reason::Destroyed && reason != EP::Reason::RemovedFromWorld) return;
     if (g_classSubs.empty() && !g_anyElementHandler) return;
     const bool streamedOut = reason == EP::Reason::RemovedFromWorld;
-    const int32_t index = R::InternalIndexOf(actor);
-    const int32_t serial = R::SlotSerial(index);
+    const R::SlotId slot = R::SlotOf(actor);
     const uint32_t gen = ue_wrap::world_identity::Generation();
-    if (!g_classSubs.empty()) RecordByClass(actor, index, serial, streamedOut, gen);
+    if (!g_classSubs.empty()) RecordByClass(actor, slot, streamedOut, gen);
     if (!g_anyElementHandler) return;
     Registry& reg = Registry::Get();
     const ElementId eid = reg.EidForActor(actor);
@@ -103,7 +102,7 @@ void OnEndPlay(void* actor, EP::Reason reason) {
         ++g_droppedInBatch;
         return;
     }
-    g_queue.push_back(ElementRec{Death{eid, e->GetType(), e->IsMirror(), streamedOut, actor, index, serial}, gen});
+    g_queue.push_back(ElementRec{Death{eid, e->GetType(), e->IsMirror(), streamedOut, actor, slot}, gen});
 }
 
 void ClearQueues() {

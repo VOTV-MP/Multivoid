@@ -40,17 +40,17 @@ void* g_setSaveSlotFn = nullptr;
 // The cached save object is campaign-scoped, not process-scoped: a campaign is one continuous poll
 // sequence targeting one slot. Within it the gameInstance.saveSlotObject property we register into
 // keeps the object alive; once the campaign ends the game may replace that reference and the object
-// can be purged at any world transition. So a new campaign forces a disk reload, and IsLiveByIndex
+// can be purged at any world transition. So a new campaign forces a disk reload, and IsLiveAt
 // guards the reuse within one. Caching across campaigns instead planted a dangling pointer into the
 // GameInstance and the world was rebuilt from freed memory.
 void* g_storySave = nullptr;          // cached USaveGame* (one disk load per campaign)
-int32_t g_storySaveIdx = -1;          // its GUObjectArray index (IsLiveByIndex guard)
+ue_wrap::reflection::SlotId g_storySaveIdx;          // its GUObjectArray index (IsLiveAt guard)
 std::wstring g_storySaveSlot;         // campaign identity axis 1: the target slot
 // The second axis: the non-gameplay world the campaign polls in. Every return to the menu
 // creates a new menu world, so a changed polling world means a world round-trip happened since
 // the cache was built, whether or not any poll saw the gameplay in between.
 void* g_campaignWorld = nullptr;
-int32_t g_campaignWorldIdx = -1;
+ue_wrap::reflection::SlotId g_campaignWorldIdx;
 
 // The level the cached save opens on, resolved once per campaign: the answer is the save's, which cannot change while the
 // save is cached. The boots' poll asks again every second or so and must not re-walk the registry or re-log.
@@ -78,7 +78,7 @@ void FireSaveObjectReadyHook(void* saveObj) {
 // mainGameInstance.GameMode from this on load; the load bypass here has to do the same, or a
 // story save loads in the default sandbox mode.
 void* g_saveSlotsUiCdo  = nullptr;  // the ui_saveSlots_C CDO; getSavePrefix is a pure mode-to-prefix map
-int32_t g_saveSlotsUiCdoIdx = -1;   // its GUObjectArray index; a BP CDO can be collected with its class
+ue_wrap::reflection::SlotId g_saveSlotsUiCdoIdx;   // its GUObjectArray index; a BP CDO can be collected with its class
 void* g_getSavePrefixFn = nullptr;  // ui_saveSlots_C::getSavePrefix(mode) -> FString prefix
 bool  g_gameModeApplied = false;    // the GameMode is derived and written once per campaign
 // SetFreshGameRules' pending list; read only on the game thread, in StartFreshGame.
@@ -90,15 +90,15 @@ std::vector<std::pair<std::string, std::string>> g_freshGameRules;
 bool ResolveSavePrefixFn() {
     // A BP class, its CDO and its UFunctions can be collected with the menu world; a later campaign
     // re-resolves the reloaded class instead of calling into freed memory.
-    if (g_saveSlotsUiCdo && !R::IsLiveByIndex(g_saveSlotsUiCdo, g_saveSlotsUiCdoIdx)) {
+    if (g_saveSlotsUiCdo && !R::IsLiveAt(g_saveSlotsUiCdo, g_saveSlotsUiCdoIdx)) {
         UE_LOGI("engine: ResolveSavePrefixFn -- ui_saveSlots_C CDO was GC'd; re-resolving");
         g_saveSlotsUiCdo = nullptr;
-        g_saveSlotsUiCdoIdx = -1;
+        g_saveSlotsUiCdoIdx = {};
         g_getSavePrefixFn = nullptr;
     }
     if (!g_saveSlotsUiCdo) {
         g_saveSlotsUiCdo = R::FindClassDefaultObject(L"ui_saveSlots_C");
-        g_saveSlotsUiCdoIdx = g_saveSlotsUiCdo ? R::InternalIndexOf(g_saveSlotsUiCdo) : -1;
+        g_saveSlotsUiCdoIdx = g_saveSlotsUiCdo ? R::SlotOf(g_saveSlotsUiCdo) : ue_wrap::reflection::SlotId{};
         g_getSavePrefixFn = nullptr;  // belongs to the (possibly reloaded) class
     }
     if (g_saveSlotsUiCdo && !g_getSavePrefixFn) {
@@ -152,7 +152,7 @@ void ApplyGameModeFromSlot(void* gi, const wchar_t* slot, int forceGameMode = -1
 void ValidateCachedSaveForCampaign(const wchar_t* slot, void* curWorld) {
     const bool worldChanged =
         g_campaignWorld &&
-        (g_campaignWorld != curWorld || !R::IsLiveByIndex(g_campaignWorld, g_campaignWorldIdx));
+        (g_campaignWorld != curWorld || !R::IsLiveAt(g_campaignWorld, g_campaignWorldIdx));
     const bool slotChanged = !g_storySaveSlot.empty() && g_storySaveSlot != slot;
     if (worldChanged || slotChanged) {
         UE_LOGI("engine: save cache -- NEW load campaign (target '%s', cached '%s'%s%s) -> "
@@ -164,13 +164,13 @@ void ValidateCachedSaveForCampaign(const wchar_t* slot, void* curWorld) {
     }
     if (!g_campaignWorld && curWorld) {
         g_campaignWorld = curWorld;
-        g_campaignWorldIdx = R::InternalIndexOf(curWorld);
+        g_campaignWorldIdx = R::SlotOf(curWorld);
     }
-    if (g_storySave && !R::IsLiveByIndex(g_storySave, g_storySaveIdx)) {
+    if (g_storySave && !R::IsLiveAt(g_storySave, g_storySaveIdx)) {
         UE_LOGW("engine: save cache -- cached save %p ('%s') was GC-purged mid-campaign; "
                 "reloading from disk", g_storySave, ue_wrap::log::Text(g_storySaveSlot).c_str());
         g_storySave = nullptr;
-        g_storySaveIdx = -1;
+        g_storySaveIdx = {};
     }
 }
 
@@ -425,10 +425,10 @@ bool LoadStorySave(const wchar_t* slot, int forceGameMode) {
         if (!Call(g_storyGsCdo, f)) { UE_LOGE("engine: LoadStorySave -- LoadGameFromSlot call failed"); return false; }
         g_storySave = f.Get<void*>(L"ReturnValue");
         if (!g_storySave) { UE_LOGW("engine: LoadStorySave -- slot '%s' missing/empty", log::Text(slot).c_str()); return false; }
-        g_storySaveIdx = R::InternalIndexOf(g_storySave);  // IsLiveByIndex guard for reuse
+        g_storySaveIdx = R::SlotOf(g_storySave);  // IsLiveAt guard for reuse
         g_storySaveSlot = slot;                            // campaign identity
         UE_LOGI("engine: LoadStorySave -- loaded save '%s' = %p (idx %d)", log::Text(slot).c_str(), g_storySave,
-                g_storySaveIdx);
+                g_storySaveIdx.index);
         // The save's inventory arrays are present and the world is not yet built from them: the one
         // moment a coop client can substitute its per-player inventory. Fires once.
         FireSaveObjectReadyHook(g_storySave);
@@ -469,10 +469,10 @@ void ResetCachedSave() {
     if (g_storySave) UE_LOGI("engine: ResetCachedSave -- dropping cached save %p ('%s')",
                              g_storySave, ue_wrap::log::Text(g_storySaveSlot).c_str());
     g_storySave = nullptr;
-    g_storySaveIdx = -1;
+    g_storySaveIdx = {};
     g_storySaveSlot.clear();
     g_campaignWorld = nullptr;
-    g_campaignWorldIdx = -1;
+    g_campaignWorldIdx = {};
     g_gameModeApplied = false;
     g_openResolved = false;
     g_openLevel.clear();
@@ -534,10 +534,10 @@ bool StartFreshGame(int gameMode) {
         if (!Call(g_storyGsCdo, f)) { UE_LOGE("engine: StartFreshGame -- CreateSaveGameObject call failed"); return false; }
         g_storySave = f.Get<void*>(L"ReturnValue");
         if (!g_storySave) { UE_LOGW("engine: StartFreshGame -- CreateSaveGameObject returned null"); return false; }
-        g_storySaveIdx = R::InternalIndexOf(g_storySave);  // IsLiveByIndex guard for reuse
+        g_storySaveIdx = R::SlotOf(g_storySave);  // IsLiveAt guard for reuse
         g_storySaveSlot = kFreshSlotName;                  // campaign identity
         UE_LOGI("engine: StartFreshGame -- created BLANK saveSlot_C = %p (idx %d, fresh New Game baseline)",
-                g_storySave, g_storySaveIdx);
+                g_storySave, g_storySaveIdx.index);
         WriteFreshGameRules(g_storySave);
         // A fresh client join still gets its per-player inventory applied onto the blank save
         // before loadObjects materialises it.

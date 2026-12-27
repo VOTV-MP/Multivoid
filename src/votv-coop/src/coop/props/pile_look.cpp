@@ -81,7 +81,7 @@ void OnHostLook(uint32_t eid, const coop::net::WirePileLook& look, int senderSlo
     g_looks[eid] = look;
     coop::element::Element* el = coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(eid));
     void* actor = el ? el->GetActor() : nullptr;
-    // IsLiveByIndex: the cached actor is engine-owned, so only its GUObjectArray slot is read.
+    // IsLiveAt: the cached actor is engine-owned, so only its GUObjectArray slot is read.
     if (actor && el->HoldsLive(actor) && CP::VisibleMesh(actor))
         Apply(eid, actor, look);   // a clump holding E has no such mesh: the look waits for the pile
 }

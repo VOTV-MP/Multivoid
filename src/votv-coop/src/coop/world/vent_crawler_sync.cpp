@@ -63,7 +63,7 @@ constexpr float kShowLimit = 60.f;   // a crawl whose mirror never goes ends her
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watchTried = false;
-std::vector<std::pair<int32_t, int32_t>> g_started;   // the host's crawlers whose crawl was sent, by index and serial
+std::vector<R::SlotId> g_started;   // the host's crawlers whose crawl was sent
 uint32_t g_sent = 0;
 
 // HOST: the crawl a joiner is told of. Stamped with the world it began in, so a crawl of an earlier world is no state.
@@ -71,7 +71,7 @@ struct HostCrawl {
     bool began = false;
     uint32_t world = 0;
     Clock::time_point t0{};                 // when its cue was sent
-    std::pair<int32_t, int32_t> crawler{-1, 0};   // the host's crawler: gone, the crawl is over
+    R::SlotId crawler;   // the host's crawler: gone, the crawl is over
     bool haveVentStart = false;             // the hanging vent's pose was read when the crawl began
     ue_wrap::FVector ventLoc{};             // where the vent hung at the crawl's start: the swing's A
     ue_wrap::FRotator ventRot{};
@@ -88,14 +88,9 @@ std::wstring Lower(std::wstring s) {
 // A weak id: the slot and its serial, ALLOCATED when the slot has none (the engine's own weak-pointer rule). The
 // engine hands out serials on demand, so an object no weak reference has asked for reads serial 0, and a {slot, 0} id
 // never resolves: the show would lose its vent and its crawler at once.
-std::pair<int32_t, int32_t> IdOf(void* obj) {
-    const int32_t idx = R::InternalIndexOf(obj);
-    return {idx, idx >= 0 ? R::AllocateSlotSerial(idx) : 0};
-}
+R::SlotId IdOf(void* obj) { return R::SlotOf(obj); }
 
-void* Resolve(const std::pair<int32_t, int32_t>& id) {
-    return id.first >= 0 ? R::ResolveWeakObject(id.first, id.second) : nullptr;
-}
+void* Resolve(R::SlotId id) { return id.Valid() ? R::ResolveWeakObject(id.index, id.serial) : nullptr; }
 
 // ---- HOST ----------------------------------------------------------------------------------------------------------
 
@@ -395,7 +390,7 @@ struct Show {
     bool on = false;
     uint32_t world = 0;   // the world generation the show began in: its doors and vent are that world's
     Clock::time_point t0{};
-    std::pair<int32_t, int32_t> crawler{-1, 0};   // the mirror; index -1 until one is found
+    R::SlotId crawler;   // the mirror; index -1 until one is found
     ue_wrap::FVector near{};                      // where the mirror is looked for
     Clock::time_point lastLook{};
     float catchUp = 0.f;   // the timeline's seconds already gone when the show began: its events are state, not sound
@@ -403,7 +398,7 @@ struct Show {
     float last = -1.f;   // the timeline's time already played
     std::vector<Event> events;
     std::vector<Track> tracks;
-    std::pair<int32_t, int32_t> vent{-1, 0};   // the hanging vent, found once when the show began; index -1 if not there
+    R::SlotId vent;   // the hanging vent, found once when the show began; index -1 if not there
     bool haveVent = false, swinging = false;
     ue_wrap::FTransform ventA{}, ventB{};   // where the vent hung, and where the swing ends
     float swingAt = 0.f, swingLen = 0.f;    // the swing's start, show time, and its length
@@ -462,11 +457,11 @@ bool OnCue(const coop::net::EventCuePayload& p) {
     g_show.world = ue_wrap::world_identity::Generation();
     g_show.t0 = Clock::now();
     g_show.near = {p.x, p.y, p.z};
-    g_show.crawler = crawler ? IdOf(crawler) : std::pair<int32_t, int32_t>{-1, 0};
+    g_show.crawler = crawler ? IdOf(crawler) : R::SlotId{};
     DoorPower(false);
     g_show.powerOff = true;
     void* vent = ue_wrap::keyed_objects::Resolve(L"ventHanging");
-    g_show.vent = vent ? IdOf(vent) : std::pair<int32_t, int32_t>{-1, 0};
+    g_show.vent = vent ? IdOf(vent) : R::SlotId{};
     g_show.haveVent = vent && ActorTransform(vent, g_show.ventA) && VentB(g_show.ventA, g_show.ventB);
     UE_LOGI("vent_crawler: the host's crawl started at (%.0f, %.0f, %.0f) -- mirror %p", p.x, p.y, p.z, crawler);
     return true;
@@ -594,12 +589,12 @@ void OnState(const coop::net::VentCrawlStatePayload& p) {
     g_show.step2 = p.elapsed >= kStep2;
     DoorPower(p.doorActive != 0);
     g_show.powerOff = p.doorActive == 0;
-    g_show.vent = vent ? IdOf(vent) : std::pair<int32_t, int32_t>{-1, 0};
+    g_show.vent = vent ? IdOf(vent) : R::SlotId{};
     // The swing's A is where the host's vent hung when the crawl began, B follows from it (as OnCue's own pair does).
     g_show.haveVent = vent && p.hasVent && HostVentPose(vent, p, g_show.ventA) && VentB(g_show.ventA, g_show.ventB);
     if (!p.hasVent) UE_LOGW("vent_crawler: the host could not read its vent at the crawl's start -- no swing here");
     void* crawler = MirrorNear(g_show.near);
-    g_show.crawler = crawler ? IdOf(crawler) : std::pair<int32_t, int32_t>{-1, 0};
+    g_show.crawler = crawler ? IdOf(crawler) : R::SlotId{};
     UE_LOGI("vent_crawler: joined %.1f s into the host's crawl, door power %u -- mirror %p", p.elapsed,
             static_cast<unsigned>(p.doorActive), crawler);
 }
@@ -615,11 +610,11 @@ void Tick() {
     const Clock::time_point tickAt = Clock::now();
     const float t = std::chrono::duration<float>(tickAt - g_show.t0).count();
     // A mirror or a vent not there when the show began (a joiner's, still spawning) is asked for once a second.
-    if ((g_show.crawler.first < 0 || g_show.vent.first < 0) && tickAt - g_show.lastLook >= std::chrono::seconds(1)) {
+    if ((!g_show.crawler.Valid() || !g_show.vent.Valid()) && tickAt - g_show.lastLook >= std::chrono::seconds(1)) {
         g_show.lastLook = tickAt;
-        if (g_show.crawler.first < 0)
+        if (!g_show.crawler.Valid())
             if (void* found = MirrorNear(g_show.near)) g_show.crawler = IdOf(found);
-        if (g_show.vent.first < 0)
+        if (!g_show.vent.Valid())
             if (void* v = ue_wrap::keyed_objects::Resolve(L"ventHanging")) g_show.vent = IdOf(v);
     }
     void* crawler = Resolve(g_show.crawler);
@@ -639,7 +634,7 @@ void Tick() {
     if (g_show.swinging) return;   // the swing outlives the mirror
     // The mirror's end is a weak-id check each frame, not the object listener's destroy event: the schedule it ends is
     // a clock poll anyway (the mirror's BeginPlay is refused, so nothing announces the times), and one resolve is the cost.
-    if ((g_show.crawler.first >= 0 && !crawler && t > kTimeline) || t > kShowLimit) {
+    if ((g_show.crawler.Valid() && !crawler && t > kTimeline) || t > kShowLimit) {
         EndShow(crawler ? "out of time" : "the mirror went");
         return;
     }

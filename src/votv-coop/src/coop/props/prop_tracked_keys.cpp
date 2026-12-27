@@ -39,7 +39,7 @@ namespace R = ue_wrap::reflection;
 // cannot invert against a sibling mutex.
 struct KeyActorEntry {
     void*   actor       = nullptr;
-    int32_t internalIdx = -1;
+    R::SlotId internalIdx;
 };
 std::mutex g_trackedKeysMutex;
 std::unordered_map<std::wstring, KeyActorEntry> g_keyToActor;
@@ -51,7 +51,7 @@ std::unordered_map<void*, std::wstring> g_actorToKey;
 // (non-syncable props are never looked up by key). A rekey drops the old forward entry first,
 // so it cannot linger pointing at the live actor under a dead key. The caller holds no other
 // mutex.
-void TrackKeyForActor_(void* actor, const std::wstring& key, int32_t internalIdx) {
+void TrackKeyForActor_(void* actor, const std::wstring& key, R::SlotId internalIdx) {
     if (!actor || key.empty() || key == L"None") return;
     std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
     auto ait = g_actorToKey.find(actor);
@@ -84,7 +84,7 @@ void EraseTrackedKeyForActor_(void* actor) {
 
 void TrackActorKey(void* actor, const std::wstring& key) {
     if (!actor || key.empty() || key == L"None") return;
-    TrackKeyForActor_(actor, key, R::InternalIndexOf(actor));
+    TrackKeyForActor_(actor, key, R::SlotOf(actor));
 }
 
 void CollectTrackedKeyEntries(std::vector<TrackedKeyEntry>& out) {
@@ -120,7 +120,7 @@ size_t DrainDeadTrackedKeys() {
     size_t drained = 0;
     for (const auto& ke : snap) {
         if (!ke.actor) continue;
-        if (R::IsLiveByIndex(ke.actor, ke.internalIdx)) continue;
+        if (R::IsLiveAt(ke.actor, ke.internalIdx)) continue;
         std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
         auto kit = g_keyToActor.find(ke.key);
         if (kit != g_keyToActor.end() && kit->second.actor == ke.actor &&
@@ -149,7 +149,7 @@ void CollectTrackedKeyedPropTransforms(
     // under the leaf mutex, then read the eid and position outside it. No self-seed needed: keyed
     // props are tracked by the connect seed; an untracked one is skipped, since only a
     // host-moved prop needs this correction and a moved prop is tracked.
-    struct KeyedActor { void* actor; int32_t idx; };
+    struct KeyedActor { void* actor; R::SlotId idx; };
     std::vector<KeyedActor> actors;
     {
         std::lock_guard<std::mutex> lk(g_trackedKeysMutex);
@@ -160,7 +160,7 @@ void CollectTrackedKeyedPropTransforms(
     for (const KeyedActor& ka : actors) {
         // By index, not the raw liveness check: the map may hold a recycled slot, which the by-index
         // check rejects.
-        if (!ka.actor || !R::IsLiveByIndex(ka.actor, ka.idx)) continue;
+        if (!ka.actor || !R::IsLiveAt(ka.actor, ka.idx)) continue;
         const coop::element::ElementId eid = GetPropElementIdForActor(ka.actor);
         if (eid == coop::element::kInvalidId || eid == 0u) continue;
         ue_wrap::FVector at{};

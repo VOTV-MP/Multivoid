@@ -15,39 +15,37 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 
-// A slot's serial at the mark, by slot. A later mark of the same slot, its successor's, replaces the
+// A marked actor's SlotId, by slot index. A later mark of the same slot, its successor's, replaces the
 // entry; the entries whose slot no longer holds that serial are dead and are pruned whenever the set
 // has doubled since the last prune, so a set of N live marks costs O(1) per mark over time.
 constexpr size_t kPruneFloor = 256;
 struct MarkSet {
-    std::unordered_map<int32_t, int32_t> serialBySlot;
+    std::unordered_map<int32_t, R::SlotId> byIndex;
     size_t pruneAt = kPruneFloor;
 };
 MarkSet g_mirrorSpawns;
 MarkSet g_incomingDestroys;
 
 void Prune(MarkSet& m) {
-    for (auto it = m.serialBySlot.begin(); it != m.serialBySlot.end();)
-        it = R::SlotSerial(it->first) == it->second ? std::next(it) : m.serialBySlot.erase(it);
-    m.pruneAt = std::max(kPruneFloor, 2 * m.serialBySlot.size());
+    for (auto it = m.byIndex.begin(); it != m.byIndex.end();)
+        it = R::IsSlotStill(R::ObjectAt(it->first), it->second) ? std::next(it) : m.byIndex.erase(it);
+    m.pruneAt = std::max(kPruneFloor, 2 * m.byIndex.size());
 }
 
 void Mark(MarkSet& m, void* actor) {
     if (!actor) return;
-    const int32_t slot = R::InternalIndexOf(actor);
-    const int32_t serial = R::AllocateSlotSerial(slot);
-    if (serial == 0) return;  // not an object the array maps
-    if (m.serialBySlot.size() >= m.pruneAt) Prune(m);
-    m.serialBySlot[slot] = serial;
+    const R::SlotId slot = R::SlotOf(actor);
+    if (slot.serial == 0) return;  // not an object the array maps
+    if (m.byIndex.size() >= m.pruneAt) Prune(m);
+    m.byIndex[slot.index] = slot;
 }
 
 // Deliberately no kill-flag test: the destroy seam asks while the actor it destroys is already
 // marked for death, and it is still the same object until the purge resets its slot's serial.
 bool Has(const MarkSet& m, void* actor) {
     if (!actor) return false;
-    const int32_t slot = R::InternalIndexOf(actor);
-    const auto it = m.serialBySlot.find(slot);
-    return it != m.serialBySlot.end() && R::ObjectAt(slot) == actor && R::SlotSerial(slot) == it->second;
+    const auto it = m.byIndex.find(R::SlotIndexOf(actor));
+    return it != m.byIndex.end() && R::IsSlotStill(actor, it->second);
 }
 
 // Mirror-spawn re-entrancy depth (see header). Game-thread-only; a plain int because the wrapped

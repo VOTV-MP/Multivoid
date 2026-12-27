@@ -90,7 +90,7 @@ enum class Phase { Unpicked, Waiting, Toggled, Done };
 
 const Kind*  g_kind = nullptr;
 void*        g_dev = nullptr;
-int32_t      g_devIdx = -1;
+R::SlotId      g_devIdx;
 std::wstring g_key;
 int          g_start = -1;      // the device's state when this peer picked it
 int          g_last = -1;       // its state at the last reading
@@ -121,7 +121,7 @@ bool RoleIsReady() {
 // walk of the object array a try, for the drill only.
 bool Pick(int& seen) {
     void* best = nullptr;
-    int32_t bestIdx = -1;
+    R::SlotId bestIdx;
     std::wstring bestKey;
     seen = 0;
     const int32_t n = R::NumObjects();
@@ -136,7 +136,7 @@ bool Pick(int& seen) {
         if (key.empty() || key == L"None") continue;
         if (!best || key < bestKey) {
             best = o;
-            bestIdx = R::InternalIndexOf(o);
+            bestIdx = R::SlotOf(o);
             bestKey = std::move(key);
         }
     }
@@ -288,7 +288,7 @@ void Tick(coop::net::Session* session) {
         if (g_kind->oneWay && g_start != 0) Done("it starts at 1, a one-way change cannot show -- INCONCLUSIVE");
         return;
     }
-    if (!R::IsLiveByIndex(g_dev, g_devIdx)) {
+    if (!R::IsLiveAt(g_dev, g_devIdx)) {
         UE_LOGW("[TOGGLE-DRILL] %s: %s key='%ls' is gone -- INCONCLUSIVE", Side(), g_kind->name, g_key.c_str());
         Done("gone");
         return;
@@ -360,7 +360,7 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     if (!IsEnabled()) return;
     g_dev = nullptr;
-    g_devIdx = -1;
+    g_devIdx = {};
     g_key.clear();
     g_start = g_last = -1;
     g_owed = false;

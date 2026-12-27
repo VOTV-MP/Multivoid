@@ -58,7 +58,7 @@ bool g_bodiesRunHere = true;
 // the index each had; game thread.
 std::vector<uint32_t> g_freezeIds;
 bool g_freezeArmed = false;
-struct Silenced { void* clump; int32_t idx; uint32_t eid; };
+struct Silenced { void* clump; R::SlotId idx; uint32_t eid; };
 std::vector<Silenced> g_silenced;
 
 void* LocalPlayer() {
@@ -138,7 +138,7 @@ void FreezeStruck() {
         if (std::sqrt(v.X * v.X + v.Y * v.Y + v.Z * v.Z) < kMovingCmS) continue;   // lying there before the stroke
         E::SetActorRootPhysicsVelocity(clump, ue_wrap::FVector{}, ue_wrap::FVector{});
         const bool silenced = E::SetActorRootNotifyRigidBodyCollision(clump, false);
-        if (silenced) g_silenced.push_back(Silenced{clump, R::InternalIndexOf(clump), eid});
+        if (silenced) g_silenced.push_back(Silenced{clump, R::SlotOf(clump), eid});
         UE_LOGI("broom_drill: FREEZE role=%s tick=%lu eid=%u was=(%.0f,%.0f,%.0f) silenced=%d", g_who, tick, eid,
                 v.X, v.Y, v.Z, silenced ? 1 : 0);
     }
@@ -337,7 +337,7 @@ void FreezeNextStroke(const std::vector<uint32_t>& ids) {
 void ThawWhere(const char* who, uint32_t onlyEid) {
     for (auto it = g_silenced.begin(); it != g_silenced.end();) {
         if (onlyEid != 0 && it->eid != onlyEid) { ++it; continue; }
-        const bool live = R::IsLiveByIndex(it->clump, it->idx);
+        const bool live = R::IsLiveAt(it->clump, it->idx);
         const bool restored = live && E::SetActorRootNotifyRigidBodyCollision(it->clump, true);
         UE_LOGI("broom_drill: %s THAW eid=%u live=%d restored=%d", who, it->eid, live ? 1 : 0, restored ? 1 : 0);
         it = g_silenced.erase(it);
@@ -625,7 +625,7 @@ bool PickDispenser(const std::shared_ptr<Dispenser>& out, const char* who, int& 
         }
         out->key = piles[0].key;
         out->pile = piles[0].obj;
-        out->idx = R::InternalIndexOf(out->pile);
+        out->idx = R::SlotOf(out->pile);
         out->pos = piles[0].loc;   // read in the census above
         int trashUnread = 0;
         trash->first = CountTrashNear(out->pos, 300.f, trashUnread);
@@ -642,7 +642,7 @@ bool PickDispenser(const std::shared_ptr<Dispenser>& out, const char* who, int& 
 bool DispenserAlive(const std::shared_ptr<Dispenser>& d) {
     auto alive = std::make_shared<std::atomic<int>>(0);
     GT::RunAndWait([d, alive](std::atomic<int>& done) {
-        alive->store(R::IsLiveByIndex(d->pile, d->idx) ? 1 : 0);
+        alive->store(R::IsLiveAt(d->pile, d->idx) ? 1 : 0);
         done.store(1);
     });
     return alive->load() == 1;

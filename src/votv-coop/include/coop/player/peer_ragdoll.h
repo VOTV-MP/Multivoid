@@ -34,7 +34,7 @@ public:
     // this call: the owner re-bases its presentation yaw on the wire truth and tells the seat owner (a seat change swallowed
     // while the display was pending is applied then). The rising edge is announced for the peer's `slot`
     // (puppet_events::AnnounceFall); a display of no peer passes a slot of none.
-    bool OnWireBit(bool ragdollBit, void* puppetActor, int32_t puppetIdx, uint8_t slot);
+    bool OnWireBit(bool ragdollBit, void* puppetActor, ue_wrap::reflection::SlotId puppetIdx, uint8_t slot);
 
     // The ragdoll pose stream (RemotePlayer::SetRagdollPose), once per fresh packet. The first one after the edge completes
     // the rise; later ones drive the display (plush: the pelvis velocity; body: the follow). `slot` is the peer's slot, for
@@ -45,7 +45,8 @@ public:
         GaveUp     // the rise failed or timed out this call, at any step (the puppet stands): the owner tells the seat owner
                    // (OnBodyChanged), which seats the puppet again after a body's release and applies a swallowed seat change
     };
-    PoseResult SetPose(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, int32_t puppetIdx, uint8_t slot);
+    PoseResult SetPose(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, ue_wrap::reflection::SlotId puppetIdx,
+                       uint8_t slot);
 
     // ApplyToEngine head. While a display is shown the owner pose-drives nothing: the plush's attachment owns the puppet's
     // transform, and under a body the follow places the puppet's actor.
@@ -55,7 +56,7 @@ public:
         StoppedNow  // the display died under us (a level transition's GC) or the pending rise timed out: undone, the owner re-bases,
                     // tells the seat owner and pose-drives now
     };
-    Drive DriveAttached(void* puppetActor, int32_t puppetIdx);
+    Drive DriveAttached(void* puppetActor, ue_wrap::reflection::SlotId puppetIdx);
 
     // RemotePlayer::Destroy and Spawn teardown (a world change leaves a puppet with no Destroy): the plush actor dies (it would orphan otherwise); a body's `Mesh` dies with the puppet
     // actor, so nothing is restored. Every latch resets so a recycled puppet re-converges.
@@ -170,11 +171,11 @@ private:
     static uint64_t NowMs();
 
     // peer_ragdoll.cpp: the plush display, the rise and end dispatch, the body's steps.
-    void RisePlush(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, int32_t puppetIdx);
+    void RisePlush(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, ue_wrap::reflection::SlotId puppetIdx);
     void RiseBody(const coop::net::RagdollPoseSnapshot& snap, void* puppetActor, uint8_t slot);
     bool RunBodySteps(void* mesh, void* puppetActor);
     void UndoBody(const char* why);
-    void EndPlush(void* puppetActor, int32_t puppetIdx);
+    void EndPlush(void* puppetActor, ue_wrap::reflection::SlotId puppetIdx);
     void EndBody();
     // The give-up is said at Info when a world change took the Mesh (expected), at Error otherwise.
     void GiveUp(const char* why);

@@ -52,11 +52,10 @@ namespace E = ue_wrap::engine;
 // is a spawn.
 struct Mirror {
     void*        actor = nullptr;
-    int32_t      idx   = -1;  // GUObjectArray index (IsLiveByIndex validation)
+    R::SlotId      idx;  // GUObjectArray index (IsLiveAt validation)
     std::wstring cls;
     std::wstring name;
-    int32_t      puppetIdx = -1;     // the puppet we attached to (re-attach on respawn)...
-    int32_t      puppetSerial = 0;   // ...and its slot's serial: a successor in the slot is a new puppet
+    R::SlotId      puppet;       // the puppet we attached to (re-attach on respawn); a successor in its slot is a new puppet
     bool         failed = false;     // cls/name on this puppet is not built again (its spawn failed, or it destroyed itself); actor is null
     bool         holdSaid = false;   // a step of HoldCopy that failed for this copy was said
 };
@@ -90,7 +89,7 @@ std::wstring g_ownItem;
 // While unchanged, TickOwner skips the class and name renders, which allocate engine-side per
 // call.
 void*        g_ownHeldPtr = nullptr;
-int32_t      g_ownHeldIdx = -1;
+R::SlotId      g_ownHeldIdx;
 
 // The hand-edge world release. A drop or quick-slot place is not a spawn: the game releases
 // the ex-hand actor into the world (the same actor, with physics and collision re-enabled),
@@ -98,8 +97,8 @@ int32_t      g_ownHeldIdx = -1;
 // is held here, so at the hand edge an ex-hand actor that survived the edge (a stow or switch
 // destroys it) is expressed immediately through the canonical untracked-prop broadcast, on
 // both roles.
-void ExpressReleasedHandActor(coop::net::Session& session, void* prev, int32_t prevIdx) {
-    if (!prev || !R::IsLiveByIndex(prev, prevIdx)) {
+void ExpressReleasedHandActor(coop::net::Session& session, void* prev, R::SlotId prevIdx) {
+    if (!prev || !R::IsLiveAt(prev, prevIdx)) {
         // Diagnostic: the previous actor dead at the hand edge means it was destroyed in hand (a
         // stow or switch, or a drop path that destroys the hand actor and spawns a separate world
         // actor), so the same-actor release does not run. The pointer is logged, never
@@ -185,7 +184,7 @@ std::wstring ReadItemName(void* actor) {
 
 void DestroyMirror(uint8_t slot, const char* why) {
     Mirror& m = g_mirrors[slot];
-    if (m.actor && R::IsLiveByIndex(m.actor, m.idx)) {
+    if (m.actor && R::IsLiveAt(m.actor, m.idx)) {
         // Suppress the destroy observer's echo; the host would otherwise broadcast a destroy for a
         // display-only actor.
         coop::prop_echo_suppress::MarkIncomingDestroy(m.actor);
@@ -200,8 +199,7 @@ void NoteSpawnFailed(uint8_t slot, const SlotHand& want, void* puppetActor) {
     m = Mirror{};
     m.cls = want.cls;
     m.name = want.name;
-    m.puppetIdx = R::InternalIndexOf(puppetActor);
-    m.puppetSerial = R::AllocateSlotSerial(m.puppetIdx);
+    m.puppet = R::SlotOf(puppetActor);
     m.failed = true;
 }
 
@@ -279,11 +277,10 @@ void SpawnMirror(uint8_t slot, void* puppetActor) {
     Mirror& m = g_mirrors[slot];
     m = Mirror{};
     m.actor = actor;
-    m.idx = R::InternalIndexOf(actor);
+    m.idx = R::SlotOf(actor);
     m.cls = want.cls;
     m.name = want.name;
-    m.puppetIdx = R::InternalIndexOf(puppetActor);
-    m.puppetSerial = R::AllocateSlotSerial(m.puppetIdx);
+    m.puppet = R::SlotOf(puppetActor);
     ++g_copies[slot].built;
     // In this call: a class that looks for its attach parent does so a frame after its begin play, inside the finish.
     HoldCopy(actor, puppetActor);
@@ -348,7 +345,7 @@ static void AnnounceOwn(coop::net::Session& session, void* local, void* holdingP
         // every 30 ticks, since the game renames a held prop in place (arming a grenade), which a
         // pointer latch would never see.
         static uint32_t sSameStreak = 0;
-        const int32_t idx = R::InternalIndexOf(holdingProp);
+        const R::SlotId idx = R::SlotOf(holdingProp);
         if (holdingProp == g_ownHeldPtr && idx == g_ownHeldIdx &&
             (++sSameStreak % 30) != 0) {
             return;
@@ -399,7 +396,7 @@ static void AnnounceOwn(coop::net::Session& session, void* local, void* holdingP
         // and re-compares.
         ExpressReleasedHandActor(session, g_ownHeldPtr, g_ownHeldIdx);
         g_ownHeldPtr = nullptr;
-        g_ownHeldIdx = -1;
+        g_ownHeldIdx = {};
         // The stow announce is edge-instant: a quick-slot switch is one synchronous updateHold call
         // (destroy, spawn, then the holding name), so a poll never observes a mid-switch null and
         // no debounce is needed.
@@ -455,7 +452,7 @@ bool IsLocalHandViewActor(void* actor) {
 void* MirrorActorForSlot(uint8_t slot) {
     if (slot >= coop::players::kMaxPeers) return nullptr;
     const Mirror& m = g_mirrors[slot];
-    return (m.actor && R::IsLiveByIndex(m.actor, m.idx)) ? m.actor : nullptr;
+    return (m.actor && R::IsLiveAt(m.actor, m.idx)) ? m.actor : nullptr;
 }
 
 int SlotOfHandActor(void* actor) {
@@ -470,9 +467,9 @@ size_t CollectHandAxisActors(void* out[], size_t cap) {
     if (void* lh = LocalHandActor(); lh && n < cap) out[n++] = lh;
     for (uint8_t slot = 0; slot < coop::players::kMaxPeers && n < cap; ++slot) {
         const Mirror& m = g_mirrors[slot];
-        // IsLiveByIndex, not a bare pointer match: a dead mirror's recycled address belongs to a
+        // IsLiveAt, not a bare pointer match: a dead mirror's recycled address belongs to a
         // different actor that must stay adoptable.
-        if (m.actor && R::IsLiveByIndex(m.actor, m.idx)) out[n++] = m.actor;
+        if (m.actor && R::IsLiveAt(m.actor, m.idx)) out[n++] = m.actor;
     }
     return n;
 }
@@ -488,11 +485,10 @@ bool IsHandAxisActor(void* actor) {
 
 namespace {
 
-// The mirror `m` stands for what `want` holds, on the puppet body at `pupIdx`.
-bool SameWant(const Mirror& m, const SlotHand& want, int32_t pupIdx) {
+// The mirror `m` stands for what `want` holds, on the puppet body `puppetActor`.
+bool SameWant(const Mirror& m, const SlotHand& want, void* puppetActor) {
     return ::_wcsicmp(m.cls.c_str(), want.cls.c_str()) == 0 && m.name == want.name &&
-           m.puppetIdx == pupIdx &&
-           R::SlotSerial(pupIdx) == m.puppetSerial;
+           R::IsSlotStill(puppetActor, m.puppet);
 }
 
 // One slot's mirror, live and wanted, put on its puppet's view hold. Nothing is built, taken down or read off the wire.
@@ -501,10 +497,10 @@ void PlaceMirror(uint8_t slot) {
     if (slot == reg.LocalPeerId()) return;
     const SlotHand& want = g_hands[slot];
     const Mirror& m = g_mirrors[slot];
-    if (!want.has || !m.actor || !R::IsLiveByIndex(m.actor, m.idx)) return;
+    if (!want.has || !m.actor || !R::IsLiveAt(m.actor, m.idx)) return;
     coop::RemotePlayer* pup = reg.Puppet(slot);
     void* puppetActor = (pup && pup->valid()) ? pup->GetActor() : nullptr;
-    if (!puppetActor || !SameWant(m, want, R::InternalIndexOf(puppetActor))) return;
+    if (!puppetActor || !SameWant(m, want, puppetActor)) return;
     coop::hand_item_pose::DriveMirror(m.actor, pup, want.relPos, want.relRot);
 }
 
@@ -515,7 +511,7 @@ void TickMirror(uint8_t slot) {
     if (slot == reg.LocalPeerId()) return;  // never mirror our own hand
     const SlotHand& want = g_hands[slot];
     Mirror& m = g_mirrors[slot];
-    const bool mirrorLive = m.actor && R::IsLiveByIndex(m.actor, m.idx);
+    const bool mirrorLive = m.actor && R::IsLiveAt(m.actor, m.idx);
 
     if (!want.has) {
         if (mirrorLive || m.actor) DestroyMirror(slot, "hand now empty");
@@ -523,7 +519,7 @@ void TickMirror(uint8_t slot) {
         return;
     }
     coop::RemotePlayer* pup = reg.Puppet(slot);
-    // valid() is IsLiveByIndex on the puppet's captured index, never bare IsLive on the cached
+    // valid() is IsLiveAt on the puppet's captured SlotId, never bare IsLive on the cached
     // actor.
     void* puppetActor = (pup && pup->valid()) ? pup->GetActor() : nullptr;
     if (!puppetActor) {
@@ -544,7 +540,7 @@ void TickMirror(uint8_t slot) {
             wh.haveRel = true;
         }
     }
-    const bool sameWant = SameWant(m, want, R::InternalIndexOf(puppetActor));
+    const bool sameWant = SameWant(m, want, puppetActor);
     // A copy that is dead here destroyed itself, or a verb the host ran for its holder consumed it (a torch put into
     // a holder), and the hand's own announce follows; a puppet gone or a new world was taken above. Built again it
     // could do the same each tick, with whatever it does on the way out.
@@ -554,7 +550,7 @@ void TickMirror(uint8_t slot) {
             UE_LOGW("hand_item: slot %u's copy of '%ls' is gone by itself or a verb -- not built again until the item or the "
                     "puppet changes", static_cast<unsigned>(slot), m.cls.c_str());
             m.actor = nullptr;
-            m.idx = -1;
+            m.idx = {};
             m.failed = true;
         }
     }
@@ -743,7 +739,7 @@ void Reset() {
     g_ownName.clear();
     g_ownItem.clear();
     g_ownHeldPtr = nullptr;
-    g_ownHeldIdx = -1;
+    g_ownHeldIdx = {};
     g_session        = nullptr;
 }
 

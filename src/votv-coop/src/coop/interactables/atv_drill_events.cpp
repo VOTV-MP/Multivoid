@@ -57,13 +57,13 @@ void NotePoseApplied(const std::wstring& key, void* actor, bool host, uint32_t r
     ue_wrap::FRotator rot{};
     const bool read = ue_wrap::atv::GetRootTransform(actor, at, rot);
     const float x = at.X - place.X, y = at.Y - place.Y, z = at.Z - place.Z;
-    Note(kPoseApplied, KeyTag(key), host ? 0 : 1, ue_wrap::reflection::InternalIndexOf(actor), static_cast<float>(riderEid),
+    Note(kPoseApplied, KeyTag(key), host ? 0 : 1, ue_wrap::reflection::SlotIndexOf(actor), static_cast<float>(riderEid),
          fromSyncer ? 1.f : 0.f, read ? std::sqrt(x * x + y * y + z * z) : -1.f);
 }
 
 void NoteMirrorBound(const std::wstring& cls, void* actor) {
     if (!On() || cls != kBatteryClass) return;
-    Note(kBatteryBound, ue_wrap::reflection::InternalIndexOf(actor));
+    Note(kBatteryBound, ue_wrap::reflection::SlotIndexOf(actor));
 }
 
 void NoteRecordLanded(void* actor) {
@@ -72,7 +72,7 @@ void NoteRecordLanded(void* actor) {
     const int32_t off = R::FindPropertyOffset(R::ClassOf(actor), L"battery");
     float charge = -1.f;
     if (off >= 0) std::memcpy(&charge, static_cast<const uint8_t*>(actor) + off, sizeof(charge));
-    Note(kBatteryCharged, R::InternalIndexOf(actor), 0, 0, charge);
+    Note(kBatteryCharged, R::SlotIndexOf(actor), 0, 0, charge);
 }
 
 uint32_t Count(Event e) {

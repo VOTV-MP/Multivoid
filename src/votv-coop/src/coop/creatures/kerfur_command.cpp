@@ -101,7 +101,7 @@ thread_local bool t_inHostExec = false;
 // ---- recorded actions (the seat -> Tick) ---------------------------------------------------------
 struct PendingCmd {
     void*   actor = nullptr;
-    int32_t internalIdx = -1;
+    R::SlotId internalIdx;
     Command command = Command::Invalid;
     bool    isClient = false;
     std::optional<coop::hand_carry::Capture> disc;  // a client's get_reports: the held disc, captured at the press
@@ -400,7 +400,7 @@ bool TryRecordMenuCommand(void* self, const std::wstring& name, bool isClient) {
     if (!s || !s->running() || !s->connected()) return false;  // SP / not connected -> leave it
     PendingCmd pc;
     pc.actor = self;
-    pc.internalIdx = R::InternalIndexOf(self);
+    pc.internalIdx = R::SlotOf(self);
     pc.command = CommandFromActionName(name);
     pc.isClient = isClient;
     // A client's get_reports reads the hand the host cannot see: the held disc's record goes with it. An engine call,
@@ -481,7 +481,7 @@ void Tick() {
     std::vector<PendingCmd> ready;
     if (!g_queue.empty()) ready.swap(g_queue);
     for (const PendingCmd& pc : ready) {
-        if (!pc.actor || !R::IsLiveByIndex(pc.actor, pc.internalIdx)) continue;  // died before drain
+        if (!pc.actor || !R::IsLiveAt(pc.actor, pc.internalIdx)) continue;  // died before drain
         if (pc.isClient) {
             const ElementId eid = FindWireEidForNpcActor(pc.actor);
             if (eid == kInvalidId) {

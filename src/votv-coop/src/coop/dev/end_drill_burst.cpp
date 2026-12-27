@@ -35,7 +35,7 @@ constexpr float kSpacing = 30.f;    // between two props of a burst
 struct Member {
     ue_wrap::CachedObjRef ref;
     void*    raw = nullptr;
-    int32_t  idx = -1;
+    R::SlotId  idx;
     uint32_t eid = 0;
     bool     ended = false;
 };
@@ -78,7 +78,7 @@ bool MakeBurst(void* me, int count) {
         Member m;
         m.ref.Set(prop);
         m.raw = prop;
-        m.idx = R::InternalIndexOf(prop);
+        m.idx = R::SlotOf(prop);
         g_at[prop] = g_burst.size();
         g_burst.push_back(m);
     }
@@ -109,7 +109,7 @@ bool EndBurst() {
     return true;
 }
 
-void BurstHeard(void* actor, int32_t index) {
+void BurstHeard(void* actor, R::SlotId index) {
     if (g_burst.empty()) return;
     const auto it = g_at.find(actor);
     if (it == g_at.end()) return;

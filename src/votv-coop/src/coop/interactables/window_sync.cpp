@@ -63,7 +63,7 @@ bool ProbeLog() {
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-struct Ref { void* actor; int32_t idx; };
+struct Ref { void* actor; R::SlotId idx; };
 std::mutex g_indexMutex;
 std::unordered_map<std::wstring, Ref> g_byKey;
 
@@ -83,7 +83,7 @@ void* ResolveFast(const std::wstring& key) {
     if (!IndexCurrent()) return nullptr;  // stale-gen index = another world's actors (R-1 class)
     std::lock_guard<std::mutex> lk(g_indexMutex);
     auto it = g_byKey.find(key);
-    if (it != g_byKey.end() && R::IsLiveByIndex(it->second.actor, it->second.idx))
+    if (it != g_byKey.end() && R::IsLiveAt(it->second.actor, it->second.idx))
         return it->second.actor;
     return nullptr;
 }
@@ -103,7 +103,7 @@ void HubMatch(void*, void* obj) {
     if (!R::IsLive(obj)) return;
     std::wstring key = BW::GetKeyString(obj);
     if (key.empty() || key == L"None") return;
-    g_scanFound.emplace_back(std::move(key), Ref{ obj, R::InternalIndexOf(obj) });
+    g_scanFound.emplace_back(std::move(key), Ref{ obj, R::SlotOf(obj) });
 }
 
 size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
@@ -116,7 +116,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
         for (auto& f : g_scanFound) g_byKey[f.first] = f.second;
         if (!isFull) {                                         // tail pass: prune dead entries (cheap, O(index))
             for (auto it = g_byKey.begin(); it != g_byKey.end(); ) {
-                if (R::IsLiveByIndex(it->second.actor, it->second.idx)) ++it;
+                if (R::IsLiveAt(it->second.actor, it->second.idx)) ++it;
                 else it = g_byKey.erase(it);
             }
         }
@@ -133,7 +133,7 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
     }
     if (ProbeLog())
         for (auto& f : g_scanFound)
-            UE_LOGI("window[probe]: key='%ls' idx=%d actor=%p", f.first.c_str(), f.second.idx, f.second.actor);
+            UE_LOGI("window[probe]: key='%ls' idx=%d actor=%p", f.first.c_str(), f.second.idx.index, f.second.actor);
     g_scanFound.clear();
     return total;
 }
@@ -246,7 +246,7 @@ void MaybeSyntheticWipe() {
         std::lock_guard<std::mutex> lk(g_indexMutex);
         for (const auto& kv : g_byKey) {
             float clean = 0.f;
-            if (!R::IsLiveByIndex(kv.second.actor, kv.second.idx) || !BW::ReadClean(kv.second.actor, clean) ||
+            if (!R::IsLiveAt(kv.second.actor, kv.second.idx) || !BW::ReadClean(kv.second.actor, clean) ||
                 clean <= 0.f)
                 continue;
             key = kv.first;
@@ -328,7 +328,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     }
     int sent = 0;
     for (auto& d : items) {
-        if (!R::IsLiveByIndex(d.second.actor, d.second.idx)) continue;
+        if (!R::IsLiveAt(d.second.actor, d.second.idx)) continue;
         float clean = 0.f;
         if (!BW::ReadClean(d.second.actor, clean)) continue;
         coop::net::KeyedScalarPayload p{};

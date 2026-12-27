@@ -27,7 +27,7 @@ bool IsNativeSkin(const std::string& name);
 
 // The cooked USkeletalMesh for `name`, lazily loaded from the auto-mounted pak. Per-name cache with
 // GUObjectArray-slot liveness revalidation: a level-change GC can collect a pak asset, so a cached
-// hit is IsLiveByIndex-checked and re-loaded when stale -- a plain IsLive would miss the
+// hit is IsLiveAt-checked and re-loaded when stale -- a plain IsLive would miss the
 // recycled-address case, since it dereferences the maybe-freed object itself. Null for a name the
 // installed list does not hold, which costs no load, and when the asset does not load. Such a miss is
 // kept for a few seconds, so it is not asked of the disk per puppet or per tick, and every caller

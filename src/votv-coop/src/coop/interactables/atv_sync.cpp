@@ -262,7 +262,7 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
     auto it = g_atvs.find(key);
     if (it == g_atvs.end()) return;  // not indexed yet -- the throttled rebuild will pick it up
     AtvEntry& e = it->second;
-    if (!R::IsLiveByIndex(e.actor, e.idx)) return;
+    if (!R::IsLiveAt(e.actor, e.idx)) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s) return;
 
@@ -378,7 +378,7 @@ AtvEntry* FindEntryByRider(uint32_t eid) {
 void AdoptClientMirror(const std::wstring& key, void* actor) {
     AtvEntry e{};
     e.actor = actor;
-    e.idx = R::InternalIndexOf(actor);
+    e.idx = R::SlotOf(actor);
     e.world = ue_wrap::world_identity::WorldOf(actor);
     e.isClientSpawnedMirror = true;
     e.key = key;
@@ -573,7 +573,7 @@ void Tick() {
 
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
-        if (!R::IsLiveByIndex(e.actor, e.idx)) continue;
+        if (!R::IsLiveAt(e.actor, e.idx)) continue;
         if (!isHost) {
             TickClientBody(*s, e, kv.first, localPlayer, localSlot, gateOpen);
             A::ReadTrap(e.actor, e.copyTrapSeen);   // this copy's own trap, kept for the explosion request
@@ -664,7 +664,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // Every row ends first, so the subscribers find live actors to restore.
     for (auto& kv : g_atvs) coop::atv_seat_table::Exit(kv.second, "session end");
     for (auto& kv : g_atvs) {
-        const bool live = R::IsLiveByIndex(kv.second.actor, kv.second.idx);
+        const bool live = R::IsLiveAt(kv.second.actor, kv.second.idx);
         if (kv.second.isClientSpawnedMirror) {
             if (live) A::DestroyMirror(kv.second.actor);   // a mirror this lane spawned is a coop artifact
         }
@@ -712,7 +712,7 @@ bool OwnsTick(void* actor) {
 bool IsIndexed(void* actor) {
     if (!actor || !IndexCurrent()) return false;   // a stale-generation index holds another world's ATVs
     for (const auto& kv : g_atvs)
-        if (kv.second.actor == actor) return R::IsLiveByIndex(kv.second.actor, kv.second.idx);
+        if (kv.second.actor == actor) return R::IsLiveAt(kv.second.actor, kv.second.idx);
     return false;
 }
 
@@ -742,14 +742,14 @@ void* ActorSeatedBy(uint8_t slot) {
     if (slot == 0xFF) return nullptr;       // 0xFF is the empty seat, never a slot
     if (!IndexCurrent()) return nullptr;    // a stale-generation index holds another world's ATVs
     for (const auto& kv : g_atvs)
-        if (kv.second.seatOccupant == slot && R::IsLiveByIndex(kv.second.actor, kv.second.idx)) return kv.second.actor;
+        if (kv.second.seatOccupant == slot && R::IsLiveAt(kv.second.actor, kv.second.idx)) return kv.second.actor;
     return nullptr;
 }
 
 bool ReadTable(const std::wstring& key, TableView& out) {
     if (!IndexCurrent()) return false;
     const auto it = g_atvs.find(key);
-    if (it == g_atvs.end() || !R::IsLiveByIndex(it->second.actor, it->second.idx)) return false;
+    if (it == g_atvs.end() || !R::IsLiveAt(it->second.actor, it->second.idx)) return false;
     out.occupantSlot = it->second.seatOccupant;
     out.syncerSlot = it->second.seatSyncer;
     out.lastBlockSpeed = it->second.lastBlockSpeed;
@@ -768,7 +768,7 @@ void SetDrillMute(bool on) { g_drillMute = on; }
 void ForEachIndexed(void (*fn)(void* ctx, const std::wstring& key, void* actor), void* ctx) {
     if (!fn || !IndexCurrent()) return;
     for (const auto& kv : g_atvs)
-        if (R::IsLiveByIndex(kv.second.actor, kv.second.idx)) fn(ctx, kv.first, kv.second.actor);
+        if (R::IsLiveAt(kv.second.actor, kv.second.idx)) fn(ctx, kv.first, kv.second.actor);
 }
 
 }  // namespace coop::atv_sync

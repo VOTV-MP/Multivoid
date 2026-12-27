@@ -124,7 +124,7 @@ void OnNpcEnd(const coop::element::death_seam::Death& death) {
     if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
     coop::element::Npc* el = NpcMirrors().Get(death.eid);
     const bool untested = ER::Armed() && ER::Is(ER::Red::NpcStillOurs, death.actor);   // [dev] the test below off
-    if (!untested && (!el || !el->Names(death.actor, death.actorIndex, death.actorSerial))) return;
+    if (!untested && (!el || !el->Names(death.actor, death.slot))) return;
     SyncDestroyedNpcByEid(death.eid, death.actor);
 }
 
@@ -253,7 +253,7 @@ coop::element::ElementId RegisterHostNpcSilent(void* actor, const std::wstring& 
                 static_cast<uint32_t>(eid));
         return coop::element::kInvalidId;
     }
-    el->SetActor(actor, R::InternalIndexOf(actor));
+    el->SetActor(actor, R::SlotOf(actor));
     if (coop::npc_mirror_brain::MeshTurns(R::ClassOf(actor))) el->MarkMeshTurns();
     MapActorToNpcId(actor, eid);
     UE_LOGI("npc-sync[silent register]: host NPC %p class '%ls' -> eid=%u (no EntitySpawn broadcast)",

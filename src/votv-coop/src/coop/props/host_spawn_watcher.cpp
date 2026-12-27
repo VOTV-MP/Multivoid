@@ -67,7 +67,7 @@ bool g_installDone = false;  // the one install attempt is spent
 // the safety census.
 struct PendingFinishedSpawn {
     void*   actor = nullptr;
-    int32_t idx   = -1;
+    R::SlotId idx;
 };
 std::vector<PendingFinishedSpawn> g_pendingFinished;  // GT-only
 // A runaway backstop: the host's start-up burst no longer reaches the queue (the settle gate above),
@@ -159,7 +159,7 @@ void OnFinishSpawnFunc(void* /*context*/, void* /*srcObj*/, void* result) {
                                : "the safety census expresses it");
         return;
     }
-    g_pendingFinished.push_back(PendingFinishedSpawn{actor, R::InternalIndexOf(actor)});
+    g_pendingFinished.push_back(PendingFinishedSpawn{actor, R::SlotOf(actor)});
 }
 
 }  // namespace
@@ -246,7 +246,7 @@ void DrainPropQueue(coop::net::Session* s) {
     const size_t take = g_pendingFinished.size() < kDrainPerTick ? g_pendingFinished.size() : kDrainPerTick;
     for (size_t i = 0; i < take; ++i) {
         const PendingFinishedSpawn& e = g_pendingFinished[i];
-        if (!e.actor || !R::IsLiveByIndex(e.actor, e.idx)) continue;   // died before adopt
+        if (!e.actor || !R::IsLiveAt(e.actor, e.idx)) continue;   // died before adopt
         // Marked as a mirror after our enqueue check: not ours.
         if (coop::prop_echo_suppress::IsMirrorSpawn(e.actor)) continue;
         // The local hotbar hand actor, the hold update's view spawn: display-only while held, and

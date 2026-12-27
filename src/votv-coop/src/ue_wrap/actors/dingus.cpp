@@ -37,7 +37,7 @@ constexpr const wchar_t* kAttenuationPath = L"/Game/audio/misc/att_small.att_sma
 
 // The attenuation asset, loaded by RefreshClasses once the four classes are known and held by slot and serial.
 void* g_attenuation = nullptr;
-int32_t g_attenuationIndex = -1;
+ue_wrap::reflection::SlotId g_attenuationIndex;
 uint64_t g_attenuationTriedAt = ~0ull;
 
 // The index of `actor`'s class among the four, or -1.
@@ -60,21 +60,21 @@ void* Music(void* actor, int ci) {
 // not repeated until a class loads. Called from RefreshClasses only, never from a walk or a mark.
 void ResolveAttenuation(uint64_t classSet) {
     if (g_attenuation) {
-        if (R::IsLiveByIndex(g_attenuation, g_attenuationIndex)) return;
+        if (R::IsLiveAt(g_attenuation, g_attenuationIndex)) return;
         g_attenuation = nullptr;
         g_attenuationTriedAt = ~0ull;
     }
     if (g_attenuationTriedAt == classSet) return;
     g_attenuationTriedAt = classSet;
     g_attenuation = asset_load::LoadObjectByPath(kAttenuationPath);
-    g_attenuationIndex = g_attenuation ? R::InternalIndexOf(g_attenuation) : -1;
+    g_attenuationIndex = g_attenuation ? R::SlotOf(g_attenuation) : ue_wrap::reflection::SlotId{};
 }
 
 // `ws1`'s attenuation settings property set to the held asset, as the graph's own assignment does. False when no live asset is held.
 bool WriteAttenuation(void* ws1) {
     static R::InstanceOffset sAtt{L"AttenuationSettings"};
     const int32_t off = sAtt.Of(ws1);
-    if (!g_attenuation || !R::IsLiveByIndex(g_attenuation, g_attenuationIndex) || off < 0) return false;
+    if (!g_attenuation || !R::IsLiveAt(g_attenuation, g_attenuationIndex) || off < 0) return false;
     *reinterpret_cast<void**>(static_cast<char*>(ws1) + off) = g_attenuation;
     return true;
 }

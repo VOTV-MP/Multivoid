@@ -278,8 +278,7 @@ void JudgeCross(const std::string& text) {
 
 // ---- sweep (the client decides) --------------------------------------------------------------------------------------------------
 
-ue_wrap::CachedObjRef g_stage;   // kept for the probe line only: its world stamp can read a live mound as dead
-int32_t g_stageSerial = 0;       // the staged actor's slot serial; the verdict reads the slot by index and this serial, no world stamp
+ue_wrap::CachedObjRef g_stage;   // the verdict reads its SlotId, no world stamp: that can read a live mound as dead
 bool g_staged = false;
 uint32_t g_stageWorld = 0;   // the world the mound was staged in: a menu world's is discarded by the load, and the stage is made again
 bool g_stageQueued = false;  // at the drain-done the staged mound stood and the lane's sweep queue held it
@@ -287,8 +286,8 @@ bool g_stageQueued = false;  // at the drain-done the staged mound stood and the
 // A place no host mound stands at: a float triple of its own.
 constexpr float kStageAt[3] = {1234.5f, -4321.25f, 90000.f};
 
-// Whether the staged mound's object slot still holds it: by the pointer, the index and the serial taken at the stage.
-bool StageStands() { return R::IsLiveByIndex(g_stage.Raw(), g_stage.Idx()) && R::SlotSerial(g_stage.Idx()) == g_stageSerial; }
+// Whether the staged mound's object slot still holds it: by the pointer and the SlotId taken at the stage.
+bool StageStands() { return R::IsLiveAt(g_stage.Raw(), g_stage.Slot()); }
 
 uint32_t g_appliedCount = 0;     // the rows the client applied up to the host's drain-done message, the set the host's drain owes
 uint64_t g_appliedDigest = 0;
@@ -376,13 +375,12 @@ void StageSweep() {
     }
     if (!actor) return Verdict(RV::Outcome::Invalid, "the staged mound could not be spawned");
     g_stage.Set(actor);
-    g_stageSerial = R::SlotSerial(g_stage.Idx());
     g_stageQueued = false;
     g_staged = true;
     g_stageWorld = ue_wrap::world_identity::Generation();
     if (!StageStands())
-        return Verdict(RV::Outcome::Invalid, "the staged mound %p does not stand at the index build (slot %d, serial %d, was %d)", actor,
-                       static_cast<int>(g_stage.Idx()), static_cast<int>(R::SlotSerial(g_stage.Idx())), static_cast<int>(g_stageSerial));
+        return Verdict(RV::Outcome::Invalid, "the staged mound %p does not stand at the index build (slot %d, serial %d)", actor,
+                       static_cast<int>(g_stage.Slot().index), static_cast<int>(g_stage.Slot().serial));
     UE_LOGI("bury-drill: sweep: the client staged a mound %p at %.1f %.1f %.1f at its index build (the stage ref is stamped to world %p, "
             "the current world is %p)", actor, static_cast<double>(kStageAt[0]), static_cast<double>(kStageAt[1]), static_cast<double>(kStageAt[2]),
             g_stage.StampedWorld(), ue_wrap::world_identity::CurrentWorld());
@@ -756,7 +754,6 @@ void OnDisconnect() {
     for (Expect& e : g_expect) e = Expect{};
     g_reported = false;
     g_stage.Reset();
-    g_stageSerial = 0;
     g_staged = false;
     g_stageWorld = 0;
     g_nearStaged = false;

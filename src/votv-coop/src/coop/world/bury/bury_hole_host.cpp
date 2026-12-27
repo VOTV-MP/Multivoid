@@ -63,7 +63,6 @@ struct Slot {
 
 struct Entry {
     ue_wrap::CachedObjRef ref;
-    int32_t serial = 0;   // the actor's object-slot serial at the meeting: an end of another life at that address does not match it
     H::Hole hole;
     uint64_t bornMs = 0;
 };
@@ -187,7 +186,6 @@ void Meet(void* hole) {
         return;
     }
     e.ref.Set(hole);
-    e.serial = ue_wrap::reflection::SlotSerial(e.ref.Idx());
     e.bornMs = N::NowMs();
     const uint32_t id = g_nextId++;
     g_byId[id] = e;
@@ -244,8 +242,8 @@ void OnHoleEnd(const DS::ActorEnd& end) {
     const uint32_t id = at->second;
     const auto e = g_byId.find(id);
     const bool sameActor = e != g_byId.end() && e->second.ref.Raw() == end.actor;
-    // An end carries the slot's serial: one of another life at this address is not this hole's. A serial never drawn (0) matches.
-    if (sameActor && end.actorSerial != 0 && e->second.serial != 0 && end.actorSerial != e->second.serial) return;
+    // An end carries the actor's SlotId: one of another life at this address is not this hole's.
+    if (sameActor && end.slot != e->second.ref.Slot()) return;
     g_byActor.erase(at);
     if (!sameActor) return;
     g_byId.erase(e);

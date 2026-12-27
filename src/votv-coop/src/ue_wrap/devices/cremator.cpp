@@ -215,15 +215,15 @@ bool LoopActor(void* callerFunction, const uint8_t* callerLocals, void*& actor) 
     // that reloads the class brings a new function, possibly at the old class's address.
     static void*   sCls = nullptr;
     static void*   sUber = nullptr;
-    static int32_t sUberIdx = -1;
+    static ue_wrap::reflection::SlotId sUberIdx;
     static int32_t sOff = -1;
     actor = nullptr;
     void* cls = ClassFor();
     if (!cls || !callerFunction || !callerLocals) return false;
-    if (cls != sCls || (sUber && (!R::IsLiveByIndex(sUber, sUberIdx) || R::OuterOf(sUber) != cls))) {
+    if (cls != sCls || (sUber && (!R::IsLiveAt(sUber, sUberIdx) || R::OuterOf(sUber) != cls))) {
         sCls = cls;
         sUber = R::FindFunction(cls, L"ExecuteUbergraph_cremator");
-        sUberIdx = sUber ? R::InternalIndexOf(sUber) : -1;
+        sUberIdx = sUber ? R::SlotOf(sUber) : ue_wrap::reflection::SlotId{};
         sOff = sUber && facts::ResolveOn(kRowIgniteInside, cls) ? R::FindPropertyOffset(sUber, L"CallFunc_Array_Get_Item") : -1;
         if (sOff < 0)
             UE_LOGW("cremator: the burn loop's actor variable did not resolve (ubergraph %p) -- the loop's actor cannot be "

@@ -164,7 +164,7 @@ std::string Num(int v) { return v < 0 ? std::string("?") : std::to_string(v); }
 // live one without touching its memory.
 struct Pending {
     void*       omega;
-    int32_t     idx;
+    R::SlotId     idx;
     std::string name;
 };
 std::vector<Pending> g_pending;
@@ -179,7 +179,7 @@ void LogGetReports(Watch& w, const sg::Call& c) {
             g.server < 0 ? "?" : (g.server ? "valid" : "null"), Num(g.remoteControl).c_str(), Caller(c).c_str(),
             c.fromOurCode ? 1 : 0);
     if (g_pending.size() < kMaxPending && c.object && R::IsLive(c.object))
-        g_pending.push_back({c.object, R::InternalIndexOf(c.object), ObjectName(c.object)});
+        g_pending.push_back({c.object, R::SlotOf(c.object), ObjectName(c.object)});
 }
 
 // The next tick after each get_reports: the same Omega, if it is still the object it was.
@@ -189,7 +189,7 @@ void FlushPending() {
     now.swap(g_pending);
     for (const Pending& p : now) {
         if (!MayPrintExtra(g_actionName)) return;
-        if (!R::IsLiveByIndex(p.omega, p.idx)) {
+        if (!R::IsLiveAt(p.omega, p.idx)) {
             UE_LOGI("[KERFUR-SEAT] role=%s get_reports after obj=%s gone", Role(), p.name.c_str());
             continue;
         }

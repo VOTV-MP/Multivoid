@@ -207,7 +207,7 @@ void WorldJudge(Run& r) {
     if (c.dissolvedByName != r.base.dissolvedByName)
         return Fail(r, "world", "the dissolve came by name, where a loaded world has the class table");
     const bool destroyed = dissolved == 1 && c.destroyedByTask > r.base.destroyedByTask;
-    if (destroyed && !R::IsLiveByIndex(c.lastDissolved, c.lastDissolvedIndex)) {
+    if (destroyed && !R::IsLiveAt(c.lastDissolved, c.lastDissolvedIndex)) {
         UE_LOGI("[EXPLOSION-DRILL] client: dissolved actor gone live=0");
         UE_LOGI("[EXPLOSION-DRILL] client DONE PASS arm=dissolve");
         Finish(r);

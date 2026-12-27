@@ -132,7 +132,7 @@ enum class HostStep { WaitJoin, WaitSettled, Possessed, Idle };
 HostStep g_host = HostStep::WaitJoin;
 int g_joined = -1;
 void* g_hostKerfus = nullptr;
-int32_t g_hostKerfusIdx = -1;
+R::SlotId g_hostKerfusIdx;
 ue_wrap::FVector g_possessAt{};
 ue_wrap::FVector g_clientAt{};  // where the client stood when the host's settle began
 uint64_t g_hostSampleMs = 0, g_hostSince = 0, g_hostStepMs = 0;
@@ -154,7 +154,7 @@ void PossessAway(void* k, const ue_wrap::FVector& client, uint64_t ms) {
         return;
     }
     g_hostKerfus = k;
-    g_hostKerfusIdx = R::InternalIndexOf(k);
+    g_hostKerfusIdx = R::SlotOf(k);
     g_possessAt = goal.targetPos;
     if (!UK::RunPossess(k, g_possessAt)) { HostInvalid("the possess call did not run"); return; }
     UE_LOGI("[KERFUS-DRILL] host: the Kerfus settled by slot %d -- possessing it to (%.0f,%.0f,%.0f), %.0f cm from "
@@ -198,7 +198,7 @@ void TickHost(coop::net::Session* s, uint64_t ms) {
         return;
     }
     // Possessed: it arrives and goes off, or the window ends.
-    if (!R::IsLiveByIndex(g_hostKerfus, g_hostKerfusIdx)) { HostInvalid("the possessed Kerfus is gone"); return; }
+    if (!R::IsLiveAt(g_hostKerfus, g_hostKerfusIdx)) { HostInvalid("the possessed Kerfus is gone"); return; }
     ue_wrap::FVector kp{};
     const float fromPoint = E::TryGetActorLocation(g_hostKerfus, kp) ? Dist(kp, g_possessAt) : -1.f;
     if (!IsOn(g_hostKerfus)) {
@@ -218,7 +218,7 @@ enum class ClientStep {
 };
 ClientStep g_client = ClientStep::WaitQuiet;
 void* g_kerfus = nullptr;
-int32_t g_kerfusIdx = -1;
+R::SlotId g_kerfusIdx;
 uint32_t g_eid = 0;
 bool g_stood = false;
 bool g_moved = false;  // the client's copy moved kMovedCm while the host's drive stream held it
@@ -236,7 +236,7 @@ void ClientDone(bool pass, const char* why) {
     UE_LOGI("[KERFUS-DRILL] client DONE %s -- %s", pass ? "PASS" : "FAIL", why);
 }
 
-bool KerfusLive() { return g_kerfus && R::IsLiveByIndex(g_kerfus, g_kerfusIdx); }
+bool KerfusLive() { return g_kerfus && R::IsLiveAt(g_kerfus, g_kerfusIdx); }
 
 // Walk to the Kerfus: the host measures a press from the sender's body.
 bool WalkToKerfus() {
@@ -399,7 +399,7 @@ void TickClient() {
         void* k = UK::FindLive(&IsWireMirror, nullptr);
         if (!k) { ClientInvalid("no Kerfus mirror once the join's load tail quiesced"); return; }
         g_kerfus = k;
-        g_kerfusIdx = R::InternalIndexOf(k);
+        g_kerfusIdx = R::SlotOf(k);
         g_eid = static_cast<uint32_t>(EL::Registry::Get().EidForActor(k));
         if (!UK::ReadActive(k, on)) { ClientInvalid("the Kerfus's `active` did not resolve"); return; }
         if (on) { ClientInvalid("the save's Kerfus is already on -- the drill starts from off"); return; }
@@ -483,13 +483,13 @@ void OnDisconnect() {
     g_host = HostStep::WaitJoin;
     g_joined = -1;
     g_hostKerfus = nullptr;
-    g_hostKerfusIdx = -1;
+    g_hostKerfusIdx = {};
     g_possessAt = ue_wrap::FVector{};
     g_clientAt = ue_wrap::FVector{};
     g_hostSampleMs = g_hostSince = g_hostStepMs = 0;
     g_client = ClientStep::WaitQuiet;
     g_kerfus = nullptr;
-    g_kerfusIdx = -1;
+    g_kerfusIdx = {};
     g_eid = 0;
     g_stood = false;
     g_moved = false;

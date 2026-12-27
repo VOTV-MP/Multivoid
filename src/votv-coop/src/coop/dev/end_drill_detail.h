@@ -134,7 +134,7 @@ bool MakeBurst(void* me, int count);    // `count` props beside the player; fals
 bool BurstEnrolled();                   // every one has its element id
 bool BurstStands();                     // every one is still live
 bool EndBurst();                        // all given their lifespan in this tick; false when one could not be
-void BurstHeard(void* actor, int32_t index);  // one actor's end of play
+void BurstHeard(void* actor, ue_wrap::reflection::SlotId index);  // one actor's end of play
 bool BurstEnded();                      // every one's end has been heard
 int  BurstHeld();                       // how many the element table still holds
 double BurstMs();                       // from the first end heard to the last: the drain's time

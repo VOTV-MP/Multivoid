@@ -58,7 +58,7 @@ uint32_t g_markBase = 0, g_read = 0;
 
 // The watched box.
 void*    g_box = nullptr;
-int32_t  g_boxIdx = -1;
+R::SlotId  g_boxIdx;
 uint32_t g_boxRuns = 0;
 bool     g_boxStood = false;
 
@@ -75,7 +75,7 @@ sg::Verdict OnAward(const sg::Call& c) {
 void OnActionPost(const sg::Call& c) {
     if (!g_box || c.object != g_box) return;
     ++g_boxRuns;
-    g_boxStood = R::IsLiveByIndex(g_box, g_boxIdx);
+    g_boxStood = R::IsLiveAt(g_box, g_boxIdx);
 }
 
 void Say(RV::Outcome outcome, const char* fmt, va_list ap) {
@@ -218,7 +218,7 @@ std::vector<EL::Element*> Mirrors(const wchar_t* className) {
 
 void WatchBox(void* box) {
     g_box = box;
-    g_boxIdx = box ? R::InternalIndexOf(box) : -1;
+    g_boxIdx = box ? R::SlotOf(box) : R::SlotId{};
     g_boxRuns = 0;
     g_boxStood = false;
 }

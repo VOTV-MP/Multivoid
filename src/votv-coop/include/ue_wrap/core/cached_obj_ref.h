@@ -3,9 +3,9 @@
 // check: that dereferences the possibly freed object, and while its exception guard absorbs
 // the fault, a co-resident crash reporter sees the first-chance access violation first and
 // pops a user-visible crash report. This type carries the invariant: Set reads the object
-// once (its internal index, the slot serial and its world) and Alive reads only the object
-// array's slot afterwards, so it never touches the object's memory and is valid off-thread
-// (the chunk table is never freed; a torn read yields a benign false). Liveness alone is not
+// once (its SlotId and its world) and Alive reads only the object array's slot afterwards, so it
+// never touches the object's memory and is valid off-thread (the chunk table is never freed; a
+// torn read yields a benign false). Liveness alone is not
 // enough for a world-scoped object: a dying world's actors are not kill-flagged until the
 // eventual purge, tens of seconds after a quit to menu, so a slot-validated cache kept
 // handing out actors of a world that no longer existed and the engine faulted on them. Set
@@ -27,15 +27,14 @@ class CachedObjRef {
 public:
     CachedObjRef() = default;
 
-    // Capture `p` (fresh in this game-thread task), its slot index, the slot's serial and the
-    // world it belongs to. Set(nullptr) is Reset(). The serial is allocated if the slot has none,
-    // as the engine's weak pointer does, so a successor in the same slot at the same address
-    // (the engine resets the serial when the object finishes destroying) reads as dead.
+    // Capture `p` (fresh in this game-thread task), its SlotId and the world it belongs to.
+    // Set(nullptr) is Reset(). SlotOf allocates the slot's serial if it has none, as the engine's
+    // weak pointer does, so a successor in the same slot at the same address (the engine resets
+    // the serial when the object finishes destroying) reads as dead.
     void Set(void* p) {
         if (!p) { Reset(); return; }
         ptr_ = p;
-        idx_ = reflection::InternalIndexOf(p);
-        serial_ = reflection::AllocateSlotSerial(idx_);
+        slot_ = reflection::SlotOf(p);
         // Stamped here, while `p` is healthy by the Set contract, and never read from the object
         // again, so a teardown that scribbles the dead object's outer chain cannot defeat it.
         world_ = world_provider::WorldOf(p);
@@ -43,8 +42,7 @@ public:
 
     void Reset() {
         ptr_ = nullptr;
-        idx_ = -1;
-        serial_ = 0;
+        slot_ = {};
         world_ = nullptr;
     }
 
@@ -52,8 +50,7 @@ public:
     // flags, the serial captured at Set is still the slot's, and, for a world-scoped object, its
     // world is still the one the game is running. Never touches the object's memory.
     bool Alive() const {
-        if (!reflection::IsLiveByIndex(ptr_, idx_)) return false;
-        if (reflection::SlotSerial(idx_) != serial_) return false;
+        if (!reflection::IsLiveAt(ptr_, slot_)) return false;
         // Two nulls are two different skips, both deliberate: a null stamp means the object is not
         // world-scoped and outliving a world is correct for it; a null current world means we
         // cannot tell right now (boot, mid-travel, or the degraded state after a recook renamed a
@@ -80,8 +77,7 @@ public:
     // change Alive answers no for the new world's actors, while an object held fresh needs only its
     // identity.
     bool Is(void* p) const {
-        return p && p == ptr_ && reflection::IsLiveByIndex(ptr_, idx_) &&
-               reflection::SlotSerial(idx_) == serial_;
+        return p && p == ptr_ && reflection::IsLiveAt(ptr_, slot_);
     }
     // The world stamped at Set, or null for a non-world-scoped object. A comparison token, never
     // dereferenced; exposed for the world-currency drill.
@@ -95,12 +91,12 @@ public:
     // checks only; never dereference the result.
     void* Raw() const { return ptr_; }
 
-    int32_t Idx() const { return idx_; }
+    // The SlotId taken at Set, {} when nothing is cached.
+    reflection::SlotId Slot() const { return slot_; }
 
 private:
     void* ptr_ = nullptr;
-    int32_t idx_ = -1;
-    int32_t serial_ = 0;
+    reflection::SlotId slot_;
     void* world_ = nullptr;  // the UWorld stamped at Set(); nullptr = not world-scoped
 };
 

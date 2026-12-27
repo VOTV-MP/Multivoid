@@ -235,14 +235,14 @@ bool IsInsertPlayerRead(void* callerFunction, const uint8_t* callerLocals, const
     // one: a world that reloads the class brings a new function, possibly at the old class's address.
     static void*   sCls = nullptr;
     static void*   sUber = nullptr;
-    static int32_t sUberIdx = -1;
+    static R::SlotId sUberIdx;
     static int32_t sOff = -1;
     void* kc = ue_wrap::object_index::ClassByName(P::name::NpcClass_KerfurOmega);
     if (!kc) return false;
-    if (kc != sCls || (sUber && (!R::IsLiveByIndex(sUber, sUberIdx) || R::OuterOf(sUber) != kc))) {
+    if (kc != sCls || (sUber && (!R::IsLiveAt(sUber, sUberIdx) || R::OuterOf(sUber) != kc))) {
         sCls = kc;
         sUber = R::FindFunction(kc, L"ExecuteUbergraph_kerfurOmega");
-        sUberIdx = sUber ? R::InternalIndexOf(sUber) : -1;
+        sUberIdx = sUber ? R::SlotOf(sUber) : R::SlotId{};
         sOff = sUber ? R::FindPropertyOffset(sUber, L"CallFunc_getMainPlayer_AsMain_Player_1") : -1;
         if (sOff < 0)
             UE_LOGW("kerfur: the disc insert's player variable did not resolve (ubergraph %p) -- a served "

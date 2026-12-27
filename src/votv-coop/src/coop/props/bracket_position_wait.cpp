@@ -99,7 +99,7 @@ bool IsFree(void* actor, const coop::net::PropSpawnPayload& payload, const std::
 struct Pair {
     float    distCm;
     uint32_t eid;
-    int32_t  objIndex;
+    R::SlotId  objIndex;
     size_t   waiter;
     void*    actor;
 };
@@ -107,7 +107,7 @@ struct Pair {
 bool PairBefore(const Pair& a, const Pair& b) {
     if (a.distCm != b.distCm) return a.distCm < b.distCm;
     if (a.eid != b.eid) return a.eid < b.eid;
-    return a.objIndex < b.objIndex;
+    return a.objIndex.index < b.objIndex.index;
 }
 
 void ReplayPoseOf(int slot, const coop::net::PropPoseSnapshot& pose, const std::wstring& keyW) {
@@ -309,7 +309,7 @@ void DrainAtComplete(void* localPlayer) {
     for (const Pair& pr : pairs) {
         if (bound[pr.waiter] || std::find(taken.begin(), taken.end(), pr.actor) != taken.end()) continue;
         // An earlier adopt ran engine calls: a candidate that died meanwhile is skipped, its waiter takes the next.
-        if (!R::IsLiveByIndex(pr.actor, pr.objIndex)) continue;
+        if (!R::IsLiveAt(pr.actor, pr.objIndex)) continue;
         bound[pr.waiter] = 1;
         taken.push_back(pr.actor);
         ++adopted;

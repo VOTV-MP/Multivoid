@@ -405,12 +405,12 @@ void* SpawnBattery(const FVector& loc, const FRotator& rot, const FVector& scale
     }
     void* const actor = engine::BeginDeferredSpawn(cls, loc, rot, collision, &scale);
     if (!actor) return nullptr;
-    const int32_t idx = R::InternalIndexOf(actor);
+    const ue_wrap::reflection::SlotId idx = R::SlotOf(actor);
     const float clamped = ClampCharge(charge);
     std::memcpy(static_cast<uint8_t*>(actor) + off, &clamped, sizeof(clamped));
     if (!engine::FinishDeferredSpawn(actor, loc, rot, &scale)) {
         // No caller holds the begun actor (the result is null) and the engine would keep it.
-        if (R::IsLiveByIndex(actor, idx)) engine::DestroyActor(actor);
+        if (R::IsLiveAt(actor, idx)) engine::DestroyActor(actor);
         return nullptr;
     }
     return actor;

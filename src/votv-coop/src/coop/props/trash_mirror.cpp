@@ -68,7 +68,7 @@ struct MadeMirror {
     int ownerSlot = -1;
     // The actor's object-array slot at the spawn. A pinned actor's address cannot be recycled, but
     // an entry whose pin failed has no such guarantee, so the address alone does not name it.
-    int32_t idx = -1;
+    R::SlotId idx;
 };
 std::unordered_map<void*, MadeMirror> g_made;
 
@@ -80,9 +80,9 @@ bool DestroyIfOurs(void* actor) {
     auto it = g_made.find(actor);
     if (it == g_made.end()) return false;
     ue_wrap::GcPin pin = std::move(it->second.pin);  // out of the map, released at scope exit
-    const int32_t idx = it->second.idx;
+    const R::SlotId idx = it->second.idx;
     g_made.erase(it);
-    if (R::IsLiveByIndex(actor, idx)) E::DestroyActor(actor);
+    if (R::IsLiveAt(actor, idx)) E::DestroyActor(actor);
     return true;
 }
 
@@ -114,7 +114,7 @@ void* Materialize(coop::element::ElementId eid, const std::wstring& className, u
     MadeMirror& made = g_made[native];
     made.eid = eid;
     made.ownerSlot = senderSlot;
-    made.idx = R::InternalIndexOf(native);
+    made.idx = R::SlotOf(native);
     if (!made.pin.Pin(native)) {                    // GC-pin -- a runtime spawn has no save/world ref
         // A failed pin voids the mirror's whole rules-of-existence argument (rooted -> never
         // GC'd -> never a stale index), so it must never fail silently. The entry STAYS, with an
@@ -173,7 +173,7 @@ bool WeMade(void* actor) {
     UE_ASSERT_GAME_THREAD("trash_mirror::WeMade");
     if (!actor) return false;
     auto it = g_made.find(actor);
-    return it != g_made.end() && R::IsLiveByIndex(actor, it->second.idx);
+    return it != g_made.end() && R::IsLiveAt(actor, it->second.idx);
 }
 
 void Retire(coop::element::ElementId eid, bool authoritative) {

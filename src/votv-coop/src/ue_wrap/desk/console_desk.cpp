@@ -25,7 +25,7 @@ namespace R = ue_wrap::reflection;
 
 void* g_cls = nullptr;
 void* g_instance = nullptr;
-int32_t g_instanceIdx = -1;
+R::SlotId g_instanceIdx;
 
 // Field offsets, resolved by property name (recook-robust). Named variables, each bound to
 // its wire name by the resolve rows below: a positional table with magic indices would let a
@@ -166,7 +166,7 @@ class_ready::Group* g_deskGroup = nullptr;
 void OnDeskGone(void*) {
     g_cls = nullptr;
     g_instance = nullptr;
-    g_instanceIdx = -1;
+    g_instanceIdx = {};
     for (auto& f : g_fields) *f.off = -1;
     for (auto& r : g_refresh) r.fn = nullptr;
     g_intComsUnfocusedFn = g_writeToCoordLogFn = g_formDownloadFn = g_playPingSoundFn = nullptr;
@@ -284,21 +284,21 @@ bool EnsureResolved() {
 }
 
 void* Instance() {
-    if (g_instance && R::IsLiveByIndex(g_instance, g_instanceIdx)) return g_instance;
+    if (g_instance && R::IsLiveAt(g_instance, g_instanceIdx)) return g_instance;
     g_instance = nullptr;
     if (!g_cls) return nullptr;
     // A singleton placed actor, found in the object index's list of its exact class, which the
     // engine's create and delete notifications keep current: a miss costs that list, never a walk of
     // the object array, and every tick's callers miss for as long as no desk exists. Cached and
     // liveness-revalidated.
-    struct Found { void* obj; int32_t idx; } found{nullptr, -1};
+    struct Found { void* obj; R::SlotId idx; } found{nullptr, {}};
     ue_wrap::object_index::ForEachInstance(g_cls, [](void* ctx, void* obj, int32_t index) {
         auto* f = static_cast<Found*>(ctx);
         if (f->obj || !obj) return;
         if (R::SlotFlags(index) & (R::slot_flags::Dying | R::slot_flags::NotYetReadable)) return;
         if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return;
         f->obj = obj;
-        f->idx = index;
+        f->idx = R::SlotOf(obj);
     }, &found);
     g_instance = found.obj;
     g_instanceIdx = found.idx;

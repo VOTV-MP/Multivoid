@@ -81,14 +81,14 @@ Counters g_counters{};
 
 constexpr const char* kVerbNames[kVerbs] = {"addDamage", "exploded", "reachedByExplosion", "ignite"};
 
-// One explosion instance, named by its address and its slot's serial so a new explosion at an old one's address is
+// One explosion instance, named by its address and its SlotId so a new explosion at an old one's address is
 // another instance. Called only for a live object.
 struct Instance {
-    void*   obj = nullptr;
-    int32_t serial = 0;
+    void*     obj = nullptr;
+    R::SlotId slot;
 };
-Instance InstanceOf(void* obj) { return {obj, R::AllocateSlotSerial(R::InternalIndexOf(obj))}; }
-bool     Same(const Instance& a, const Instance& b) { return a.obj == b.obj && a.serial == b.serial; }
+Instance InstanceOf(void* obj) { return {obj, R::SlotOf(obj)}; }
+bool     Same(const Instance& a, const Instance& b) { return a.obj == b.obj && a.slot == b.slot; }
 
 // The refusals already logged for the current explosion: (verb, target class) pairs, 16 deep, forgotten when the
 // calling explosion is another instance. True when the pair is new, so the refusal logs once and not per call.
@@ -173,9 +173,9 @@ void OnNarrowPost(const SG::Call& c) {
         ++g_counters.narrowFailed;
         UE_LOGE("[EXPLOSION] the force of an explosion copy could not be narrowed to pawns; the copy is destroyed");
         void* copy = c.object;
-        const int32_t index = R::InternalIndexOf(copy);
+        const R::SlotId index = R::SlotOf(copy);
         GT::Post([copy, index] {
-            if (R::IsLiveByIndex(copy, index)) E::DestroyActor(copy);
+            if (R::IsLiveAt(copy, index)) E::DestroyActor(copy);
         });
     }
 }
@@ -184,12 +184,12 @@ void OnNarrowPost(const SG::Call& c) {
 
 UE_FACT_FN(kRowFireImpulse, "explosion", L"RadialForceComponent", L"FireImpulse", Declared);
 
-// An explosion whose radial force fired, by pointer and the object index it had. The hook fires inside the
+// An explosion whose radial force fired, by pointer and the SlotId it had. The hook fires inside the
 // explosion's own body; the props are read and handed on in Tick, outside it. No cap: every flung prop coasts, and a
 // chain blast queues each of its explosions.
 struct Fired {
     void*   explosion;
-    int32_t index;
+    R::SlotId index;
 };
 std::vector<Fired> g_fired;
 std::vector<coop::element::Registry::ActorIdPair> g_props;  // reused by every Tick's walk
@@ -215,7 +215,7 @@ void OnFireImpulsePost(void* component, void* /*sourceObject*/, void* /*result*/
     void* owner = R::OuterOf(component);
     bool byName = false;
     if (!owner || ue_wrap::explosion::ClassIdOf(R::ClassOf(owner), byName) < 0) return;
-    g_fired.push_back(Fired{owner, R::InternalIndexOf(owner)});
+    g_fired.push_back(Fired{owner, R::SlotOf(owner)});
 }
 
 // What a dead parking watch costs, said only where it applies: a client in a session drops the host's copies.
@@ -293,7 +293,7 @@ void Tick(coop::net::Session* s) {
     const bool hosting = s && s->connected() && s->role() == coop::net::Role::Host;
     g_blasts.clear();
     for (const Fired& f : g_fired) {
-        if (!hosting || !R::IsLiveByIndex(f.explosion, f.index)) continue;
+        if (!hosting || !R::IsLiveAt(f.explosion, f.index)) continue;
         Blast b{};
         float radius = 0.f;
         if (!E::TryGetActorLocation(f.explosion, b.at) || !ue_wrap::explosion::ReadForceRadius(f.explosion, radius))

@@ -29,16 +29,15 @@ namespace R = ue_wrap::reflection;
 constexpr wchar_t kClassName[] = L"prop_wMannequin_C";
 constexpr size_t  kRows = 8;
 
-// One walker's row. `actor` is the copy it was applied to (null while the state is held), named by its slot index and serial so a
-// copy that ended is never taken for another born at its address.
+// One walker's row. `actor` is the copy it was applied to (null while the state is held), named by its SlotId so a copy that
+// ended is never taken for another born at its address.
 struct Row {
     bool                used = false;
     coop::net::WireKey  key{};
     uint8_t             looking = 1;
     uint8_t             target = 0xFF;
     void*               actor = nullptr;
-    int32_t             index = -1;
-    int32_t             serial = 0;
+    R::SlotId           slot;
     uint32_t            born = 0;  // the order rows were made in
 };
 Row      g_rows[kRows];
@@ -114,12 +113,11 @@ void Apply(Row& r) {
 
 void Attach(Row& r, void* actor) {
     r.actor = actor;
-    r.index = R::InternalIndexOf(actor);
-    r.serial = R::SlotSerial(r.index);
+    r.slot = R::SlotOf(actor);
 }
 
 bool StillThere(const Row& r) {
-    return r.actor && R::SlotSerial(r.index) == r.serial && R::InternalIndexOf(r.actor) == r.index && R::IsLive(r.actor);
+    return R::IsLiveAt(r.actor, r.slot);
 }
 
 // The live copy that wears `key`, or null.

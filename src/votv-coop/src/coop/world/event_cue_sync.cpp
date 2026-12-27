@@ -114,7 +114,7 @@ int32_t g_offEventParam = -1;
 
 // The born mode: the host's one object-index listener keeps each ParticleSystemComponent birth until the
 // next tick, when its template (set after the birth) says whether it is a born cue's emitter.
-struct Born { void* psc; int32_t index; };
+struct Born { void* psc; R::SlotId index; };
 std::vector<Born> g_born;                 // game thread: filled by the listener, emptied by DrainBorn
 void* g_pscClass = nullptr;
 bool g_listening = false;
@@ -188,12 +188,12 @@ bool IsBornTemplate(void* tmpl, int cueId) {
     return n.ComparisonIndex == g_cueNames[cueId].ComparisonIndex && n.Number == g_cueNames[cueId].Number;
 }
 
-// The listener: a pointer compare of the class, and the birth kept. The object is not read here.
-void OnBornCreated(void*, void* obj, void* cls, int32_t index) {
+// The listener: a pointer compare of the class, and the birth kept by its SlotId.
+void OnBornCreated(void*, void* obj, void* cls, int32_t) {
     if (cls != g_pscClass) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != coop::net::Role::Host) return;
-    g_born.push_back({ obj, index });
+    g_born.push_back({ obj, R::SlotOf(obj) });
 }
 
 void EnsureBornListener() {
@@ -215,7 +215,7 @@ void DrainBorn(coop::net::Session& s) {
     if (!s.connected()) { g_born.clear(); return; }
     MintBornNames();
     for (const Born& b : g_born) {
-        if (!R::IsLiveByIndex(b.psc, b.index)) continue;
+        if (!R::IsLiveAt(b.psc, b.index)) continue;
         void* tmpl = ue_wrap::engine::GetParticleSystemTemplate(b.psc);
         for (int i = 0; i < kCueCount; ++i) {
             if (!IsBornTemplate(tmpl, i)) continue;
@@ -364,7 +364,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!pscCls) return;
     ue_wrap::object_index::ForEachInstance(pscCls, [](void* c, void* psc, int32_t index) {
         auto& ctx = *static_cast<Ctx*>(c);
-        if (!R::IsLiveByIndex(psc, index)) return;
+        if (R::SlotFlags(index) & R::slot_flags::Dying) return;
         void* tmpl = ue_wrap::engine::GetParticleSystemTemplate(psc);
         for (int i = 0; i < kCueCount; ++i) {
             if (!tmpl || (kCues[i].born ? !IsBornTemplate(tmpl, i) : tmpl != ctx.tmpls[i])) continue;

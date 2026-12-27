@@ -95,8 +95,8 @@ bool TwoWisps() { return AsksProtection() || CurrentArm() == Arm::HoldOff; }
 
 struct Wisp {
     void* actor = nullptr;
-    int32_t idx = -1;
-    bool Live() const { return actor && R::IsLiveByIndex(actor, idx); }
+    R::SlotId idx;
+    bool Live() const { return actor && R::IsLiveAt(actor, idx); }
 };
 
 struct Run {
@@ -202,7 +202,7 @@ bool MakeWispSeeing(void* host, void* hunted, const ue_wrap::FVector& at, std::i
                 w = Wisp{};
                 continue;
             }
-            w.idx = R::InternalIndexOf(w.actor);
+            w.idx = R::SlotOf(w.actor);
             ue_wrap::FVector stands{};
             const bool read = E::TryGetActorLocation(w.actor, stands);
             UE_LOGI("[WHUNT] a killer wisp %.0f cm from the hunted one, %.0f cm under the point asked for (health of the host %.1f)",

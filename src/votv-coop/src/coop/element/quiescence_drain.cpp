@@ -167,7 +167,7 @@ int SweepReconcileSaveTimeTwins() {
     // A fresh walk of the live unbound native trash actors, piles and clumps, the candidate twins: the world-ready
     // index predates these async loads, and stored internal indices go stale across a purge. A
     // bound native is the mirror, never a twin.
-    struct LiveNative { void* actor; int32_t idx; float x, y, z; uint8_t chipType; bool isClump; };
+    struct LiveNative { void* actor; R::SlotId idx; float x, y, z; uint8_t chipType; bool isClump; };
     std::vector<LiveNative> natives;
     // The probe's parallel census of bound chipPile natives and their eids: a native at the old
     // position bound to another eid is the wrong-eid residual, excluded from the candidates, and
@@ -194,7 +194,7 @@ int SweepReconcileSaveTimeTwins() {
         }
         ue_wrap::FVector loc{};
         if (!ue_wrap::engine::TryGetActorLocation(o, loc)) continue;   // no read, no twin candidate
-        natives.push_back({o, R::InternalIndexOf(o), loc.X, loc.Y, loc.Z, ue_wrap::prop::GetChipType(o), isClump});
+        natives.push_back({o, R::SlotOf(o), loc.X, loc.Y, loc.Z, ue_wrap::prop::GetChipType(o), isClump});
     }
 
     // The per-eid decision. Matched and confirmed: retire, no cap (positive evidence: the element
@@ -217,7 +217,7 @@ int SweepReconcileSaveTimeTwins() {
                 if (!p.hostVacate && nv.isClump != p.wantClump) return false;
                 return p.chipType == kAnyChipType || nv.chipType == p.chipType;
             });
-        // The element's current binding, checked with IsLiveByIndex, never raw IsLive: an
+        // The element's current binding, checked with IsLiveAt, never raw IsLive: an
         // element-held pointer may be freed memory after a purge, and IsLive on freed memory
         // misreads.
         void* bound     = nullptr;
@@ -302,7 +302,7 @@ int SweepReconcileSaveTimeTwins() {
                     else { ++bWrong; if (wrongEid == 0) { wrongEid = bn.eid; wrongD = d; } }
                 }
                 const float eDist = (bound && boundD2 >= 0.f) ? std::sqrt(boundD2) : -1.f;
-                void* const eActor = bound;  // IsLiveByIndex-validated above (raw IsLive misread freed memory)
+                void* const eActor = bound;  // IsLiveAt-validated above (raw IsLive misread freed memory)
                 UE_LOGI("[DUP-PROBE] eid=%u %s @old=(%.1f,%.1f,%.1f) FindExactMatch=MISS pass=%d | UNBOUND@old: "
                         "%d<1cm %d<30cm | BOUND@old<30cm: %d wrong-eid (first eid=%u d=%.1fcm) + %d same-eid | "
                         "E.bound=%p d_from_old=%.1fcm  --> %s",
@@ -421,7 +421,7 @@ void ApplyPendingPosCorrections() {
         PendingPosCorrection& c = it->second;
         coop::element::Element* el = coop::element::Registry::Get().Get(eid);
         void* actor = el ? el->GetActor() : nullptr;
-        // IsLiveByIndex, never raw IsLive: a purge frees the bound actor's memory while the row
+        // IsLiveAt, never raw IsLive: a purge frees the bound actor's memory while the row
         // lingers, and raw IsLive on the freed pointer can read true and snap freed memory.
         if (!actor || !el || !el->HoldsLive(actor)) {
             // Not bound yet: retry next drain, bounded. An eid that never becomes bindable must not

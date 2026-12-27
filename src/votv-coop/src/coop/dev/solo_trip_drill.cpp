@@ -109,7 +109,7 @@ uint64_t g_chatBefore = 0;
 unsigned g_sleepsBefore = 0;
 uint32_t g_worldBefore = 0;   // the world's generation
 void* g_puddle = nullptr;
-int32_t g_puddleIndex = -1;
+R::SlotId g_puddleIndex;
 
 // What stood when the session stopped.
 bool g_stopped = false;
@@ -400,7 +400,7 @@ void Ready(coop::net::Session& s, Arm arm) {
         void* const puddle = E::SpawnActor(cls, at, /*inertPawn=*/true);
         if (!puddle) return Say(RV::Outcome::Invalid, "a puddle_C did not spawn");
         g_puddle = puddle;
-        g_puddleIndex = R::InternalIndexOf(puddle);
+        g_puddleIndex = R::SlotOf(puddle);
         MarkTripAsked();
         UE_LOGI("solo-trip: alone, a puddle_C asks for sl_goop");
         if (!CallLoadLevel(kGoop, puddle)) return Say(RV::Outcome::Invalid, "lib_C::loadLevel could not be called");
@@ -621,7 +621,7 @@ void OnSessionStop() {
     g_stopped = true;
     g_stopWorld = World();
     g_stopGeneration = WI::Generation();
-    g_puddleAtStop = g_puddle && R::IsLiveByIndex(g_puddle, g_puddleIndex);
+    g_puddleAtStop = g_puddle && R::IsLiveAt(g_puddle, g_puddleIndex);
     UE_LOGI("solo-trip: the session stopped with '%ls' standing", g_stopWorld.c_str());
 }
 

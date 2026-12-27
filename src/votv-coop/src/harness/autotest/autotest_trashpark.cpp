@@ -58,7 +58,7 @@ coop::element::ElementId EidOf(void* pile) {
 
 struct Subject {
     void* pile = nullptr;
-    int32_t pileIdx = 0;
+    R::SlotId pileIdx;
     coop::element::ElementId eid = coop::element::kInvalidId;
     ue_wrap::FVector pilePos{};
     void* toClumpFn = nullptr;
@@ -83,7 +83,7 @@ void RunTrashParkProbe() {
                 UE_LOGW("trash_park: the player's location could not be read"); d.store(2); return; }
             sb->pile = ue_wrap::prop::FindNearestChipPile(at, kAnywhereCm, nullptr);
             if (!sb->pile) { UE_LOGW("trash_park: no chip pile in the level"); d.store(2); return; }
-            sb->pileIdx = R::InternalIndexOf(sb->pile);
+            sb->pileIdx = R::SlotOf(sb->pile);
             sb->eid = EidOf(sb->pile);
             if (!E::TryGetActorLocation(sb->pile, sb->pilePos)) {
                 UE_LOGW("trash_park: the pile's location could not be read"); d.store(2); return; }
@@ -110,9 +110,9 @@ void RunTrashParkProbe() {
     ::Sleep(2000);   // the body spawns the clump and destroys the pile in one call
 
     RunGT([sb](std::atomic<int>& d) {
-        // IsLiveByIndex, never IsLive: a destroyed actor's slot can be recycled, and a raw
+        // IsLiveAt, never IsLive: a destroyed actor's slot can be recycled, and a raw
         // liveness read of freed memory misreads.
-        const bool alive = R::IsLiveByIndex(sb->pile, sb->pileIdx);
+        const bool alive = R::IsLiveAt(sb->pile, sb->pileIdx);
         const bool stillPile = alive && ue_wrap::prop::IsChipPile(sb->pile);
         const coop::element::ElementId nowEid = alive ? EidOf(sb->pile) : coop::element::kInvalidId;
         const bool keptEid = (nowEid == sb->eid);

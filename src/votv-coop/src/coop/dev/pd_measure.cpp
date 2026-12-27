@@ -130,7 +130,7 @@ struct Rec {
     Kind kind = Kind::Birth;
     uint32_t stamp = 0;          // CLIENT: the words arrived when the engine announced it
     void* obj = nullptr;
-    int32_t index = -1;
+    R::SlotId index;
     bool hook = false, listed = false, located = false, skip = false;
     std::wstring cls, source;
     ue_wrap::FVector at{};
@@ -166,7 +166,7 @@ bool Wanted(void* cls) {
     return it->second;
 }
 
-Rec* RecFor(void* obj, int32_t index) {
+Rec* RecFor(void* obj, R::SlotId index) {
     for (Rec& r : g_recs)
         if (r.kind == Kind::Birth && r.obj == obj && r.index == index) return &r;
     if (g_recs.size() >= kMaxRecs) return nullptr;
@@ -177,9 +177,9 @@ Rec* RecFor(void* obj, int32_t index) {
 }
 
 // The engine's own report of a birth: the host keeps it inside a window, a client from the copy's naming on.
-void OnCreated(void*, void* obj, void* cls, int32_t index) {
+void OnCreated(void*, void* obj, void* cls, int32_t) {
     if (!obj || (IsHost() ? !g_window : !g_listening) || !Wanted(cls)) return;
-    Rec* r = RecFor(obj, index);
+    Rec* r = RecFor(obj, R::SlotOf(obj));
     if (!r) return;
     r->listed = true;
     r->stamp = Stamp();
@@ -191,7 +191,7 @@ void OnFinishPost(void*, void* source, void* result) {
     void* const cls = R::ClassOf(result);
     const bool fromTarget = source && source == g_target.Raw();
     if (!fromTarget && !Wanted(cls)) return;
-    Rec* r = RecFor(result, R::InternalIndexOf(result));
+    Rec* r = RecFor(result, R::SlotOf(result));
     if (!r) return;
     r->hook = true;
     r->cls = R::ToString(R::NameOf(cls));
@@ -223,7 +223,7 @@ void ArmHook(bool on) {
 
 // Where a birth stands now, once; a default object is no birth.
 void Locate(Rec& r) {
-    if (r.kind != Kind::Birth || r.located || r.skip || !R::IsLiveByIndex(r.obj, r.index)) return;
+    if (r.kind != Kind::Birth || r.located || r.skip || !R::IsLiveAt(r.obj, r.index)) return;
     const std::wstring name = R::ToString(R::NameOf(r.obj));
     if (name.compare(0, 9, L"Default__") == 0 || name.find(L"SKEL_") != std::wstring::npos ||
         name.find(L"REINST_") != std::wstring::npos) {

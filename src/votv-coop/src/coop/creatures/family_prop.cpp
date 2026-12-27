@@ -36,8 +36,7 @@ SpawnSentFn g_spawnSent = nullptr;
 // actor when the host's destroy arrives, so the end is heard by the class.
 struct Record {
     EL::ElementId eid;
-    int32_t index;
-    int32_t serial;
+    R::SlotId slot;
 };
 std::vector<Record> g_records;
 bool g_endSubscribed = false;
@@ -49,9 +48,9 @@ bool ParkedClass(void* actor) { return actor && B::IsParkedClass(R::ClassOf(acto
 // The copy's end, after the engine's own: the mark goes, of a body that was never bound or was replaced too, and what
 // was held for it.
 void OnEnd(const EL::death_seam::ActorEnd& end) {
-    B::UnmarkMirror(end.actorIndex, end.actorSerial);
+    B::UnmarkMirror(end.slot);
     for (auto it = g_records.begin(); it != g_records.end(); ++it) {
-        if (it->index != end.actorIndex || it->serial != end.actorSerial) continue;
+        if (it->slot != end.slot) continue;
         const EL::ElementId eid = it->eid;
         g_records.erase(it);
         if (g_copyEnded) g_copyEnded(eid);
@@ -80,22 +79,21 @@ void BeforeFinish(void* actor) {
 void Bound(EL::ElementId eid, void* actor) {
     if (!HasRole(coop::net::Role::Client) || !actor || !R::IsLive(actor) || !ParkedClass(actor)) return;
     if (RED::Is(RED::Red::Bind)) return;
-    const int32_t index = R::InternalIndexOf(actor);
-    const int32_t serial = R::AllocateSlotSerial(index);
+    const R::SlotId slot = R::SlotOf(actor);
     Record* held = nullptr;
     bool known = false;  // this body was set up under another id: only what is told by the id follows
     for (Record& r : g_records) {
         if (r.eid == eid) held = &r;
-        else if (r.index == index && r.serial == serial) known = true;
+        else if (r.slot == slot) known = true;
     }
-    if (held && held->index == index && held->serial == serial) return;
+    if (held && held->slot == slot) return;
     if (!g_endSubscribed) {
         // The class is loaded now that a body of it stands.
         g_endSubscribed = EL::death_seam::SubscribeClass(P::name::PropClass_MurderKerfur, &OnEnd);
         if (!g_endSubscribed) UE_LOGW("family_prop: a copy's end will not be heard -- the class did not resolve");
     }
-    if (held) *held = Record{eid, index, serial};
-    else g_records.push_back(Record{eid, index, serial});
+    if (held) *held = Record{eid, slot};
+    else g_records.push_back(Record{eid, slot});
     // Marked already means it was spawned here and its BeginPlay refused; a twin the client's own save loaded ran whole.
     const bool adopted = !B::IsMarkedMirror(actor);
     if (adopted) B::PrepareBirth(actor);

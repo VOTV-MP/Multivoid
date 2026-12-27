@@ -1,7 +1,7 @@
 // coop/creatures/roach_sync.cpp -- see coop/creatures/roach_sync.h for the
 // design + the bytecode ground truth. Shapes reused: serverbox_sync (lazy
 // resolve + the host's timed read + client apply of the host's row + connect
-// replay), prop lanes (IsLiveByIndex liveness on a tracked set). The host reads
+// replay), prop lanes (IsLiveAt liveness on a tracked set). The host reads
 // its roaches at the snapshot pace (SendEveryMs), a client walks its copies
 // between snapshots (roach_glide) and asks for the one it removes (roach_consume).
 
@@ -296,7 +296,7 @@ SnapEntry g_asmEntries[coop::net::kRoachSnapshotCap];
 
 // The tracked mirror set: component + internal index, the roaches the look roll passes over.
 // `burger` is the look this peer gave the copy (the burger look, below): the mesh is set only when the roll differs.
-struct TrackedRoach { void* comp; int32_t idx; bool burger = false; };
+struct TrackedRoach { void* comp; R::SlotId idx; bool burger = false; };
 std::vector<TrackedRoach> g_tracked;
 bool  g_haveApplied = false;
 // [dev] what the roach drill reads (DevRead): the snapshots applied, the rebuilds they made, and the roaches the last look
@@ -320,7 +320,7 @@ void RebuildTracked(void* master, bool carryLooks, const SnapEntry* entries, int
     std::vector<coop::roach_consume::Mirrored> mirrored;
     for (int k = 0; k < static_cast<int>(slots.size()); ++k) {
         void* const comp = slots[k].comp;
-        const int32_t idx = R::InternalIndexOf(comp);
+        const R::SlotId idx = R::SlotOf(comp);
         bool burger = false;
         for (const TrackedRoach& b : before)
             if (b.comp == comp && b.idx == idx) { burger = b.burger; break; }
@@ -436,7 +436,7 @@ void RollLooks() {
     std::uniform_real_distribution<float> roll(0.f, 1.f);
     int burgers = 0;
     for (TrackedRoach& t : g_tracked) {
-        if (!R::IsLiveByIndex(t.comp, t.idx)) continue;
+        if (!R::IsLiveAt(t.comp, t.idx)) continue;
         const bool burger = !(roll(rng) < roachWeight);   // roachWeight 1 (food 15 or more): never
         if (burger != t.burger && ue_wrap::engine::SetStaticMesh(t.comp, burger ? g_burgerMesh : g_roachMesh))
             t.burger = burger;
@@ -461,7 +461,7 @@ void DriveRoaches(const std::vector<RoachSlot>& slots, const SnapEntry* entries,
     targets.reserve(n);
     for (int i = 0; i < n; ++i) {
         const SnapEntry& e = entries[i];
-        targets.push_back({slots[i].comp, R::InternalIndexOf(slots[i].comp),
+        targets.push_back({slots[i].comp, R::SlotOf(slots[i].comp),
                            {e.loc.x, e.loc.y, e.loc.z, e.rot.Pitch, e.rot.Yaw, e.rot.Roll}});
     }
     const long long now = NowMs();
@@ -737,7 +737,7 @@ DevReading DevRead() {
     r.local = static_cast<int>(slots.size());
     // The meshes the engine holds, not the look this lane kept: a component's own StaticMesh against the burger asset.
     for (const TrackedRoach& t : g_tracked) {
-        if (!R::IsLiveByIndex(t.comp, t.idx)) continue;
+        if (!R::IsLiveAt(t.comp, t.idx)) continue;
         ++r.tracked;
         const int32_t off = g_burgerMesh ? R::FindPropertyOffset(R::ClassOf(t.comp), L"StaticMesh") : -1;
         if (off >= 0 && *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(t.comp) + off) == g_burgerMesh) ++r.burgers;

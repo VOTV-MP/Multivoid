@@ -36,14 +36,14 @@ constexpr float kAimAheadCm = 120.f;
 
 struct Raw {
     void* obj;
-    int32_t idx;
+    R::SlotId idx;
 };
 std::vector<Raw> g_born;
 void* g_actorClass = nullptr;
 bool g_listening = false;
 
-void OnCreated(void*, void* obj, void* cls, int32_t index) {
-    if (g_actorClass && UP::WalksToBase(cls, g_actorClass)) g_born.push_back({obj, index});
+void OnCreated(void*, void* obj, void* cls, int32_t) {
+    if (g_actorClass && UP::WalksToBase(cls, g_actorClass)) g_born.push_back({obj, R::SlotOf(obj)});
 }
 void OnDeleted(void*, void*, void*, int32_t) {}
 
@@ -158,7 +158,7 @@ void EndBirths(std::vector<ue_wrap::CachedObjRef>& out) {
     OI::RemoveListener(kBirths);
     g_listening = false;
     for (const Raw& b : g_born) {
-        if (!R::IsLiveByIndex(b.obj, b.idx) || R::NameStartsWith(R::NameOf(b.obj), L"Default__")) continue;
+        if (!R::IsLiveAt(b.obj, b.idx) || R::NameStartsWith(R::NameOf(b.obj), L"Default__")) continue;
         ue_wrap::CachedObjRef ref;
         ref.Set(b.obj);
         out.push_back(ref);

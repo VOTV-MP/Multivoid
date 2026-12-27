@@ -83,7 +83,7 @@ struct PoseRing {
 // PropPose skips the GUObjectArray walk); the per-eid carry stream uses lastEid only.
 struct ActiveDrive {
     void*        actor = nullptr;
-    int32_t      actorIdx = -1;  // GUObjectArray index at grab time. IsLiveByIndex guard for
+    R::SlotId      actorIdx;  // GUObjectArray index at grab time. IsLiveAt guard for
                                  // the teardown release paths: a recycled slot passes plain
                                  // IsLive and the release UFunction call then lands on the
                                  // foreign occupant, which is fatal in setRainProperties.
@@ -92,7 +92,7 @@ struct ActiveDrive {
     // The drive's actor SLOT-VALIDATED through actorIdx; a bare IsLive on the cached `actor`
     // accepts a recycled slot. nullptr when unset or dead/recycled.
     void* LiveActor() const {
-        return ue_wrap::reflection::IsLiveByIndex(actor, actorIdx) ? actor : nullptr;
+        return ue_wrap::reflection::IsLiveAt(actor, actorIdx) ? actor : nullptr;
     }
 
     std::string  lastKey;        // ASCII (the Aprop_C save UUID format); empty for a clump
@@ -188,7 +188,7 @@ inline PoseSample ShowAt(ActiveDrive& d, uint64_t nowMs) {
 // whether to re-enable simulation (a release) or leave it off (a stick / a freeze).
 inline void ResetDriveState(ActiveDrive& d) {
     d.actor      = nullptr;
-    d.actorIdx   = -1;
+    d.actorIdx   = {};
     d.mesh       = nullptr;
     d.lastKey.clear();
     d.lastEid    = 0;

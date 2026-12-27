@@ -26,7 +26,7 @@ namespace coop::puppet_carry_drive {
 
 // HOST: puppet at peer `slot` just grabbed `clump` (the garbageClump in its grabbing_actor) for trash
 // entity `eid`, via trash_channel::OnGrabIntent. Register it for the per-tick hand-follow drive. The
-// clump's GUObjectArray index is captured here for cross-tick liveness (IsLiveByIndex). `clumpRot` is
+// clump's GUObjectArray index is captured here for cross-tick liveness (IsLiveAt). `clumpRot` is
 // the rotation the grab's convert placed the clump at for every peer; the hold keeps it, turned with the
 // puppet's view. Idempotent: a re-register for the same eid updates the clump/slot in place. Game thread.
 void NotePuppetHeld(coop::element::ElementId eid, uint8_t slot, void* clump, const ue_wrap::FRotator& clumpRot);

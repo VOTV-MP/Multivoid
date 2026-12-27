@@ -24,7 +24,7 @@ constexpr float kStillDeg = 0.5f;
 
 struct Glide {
     void* comp;
-    int32_t idx;
+    R::SlotId idx;
     float from[3], to[3];
     float qa[4], qb[4];
     float last[3];   // where the glide last set it (the dev step count)
@@ -39,7 +39,7 @@ DevSteps g_dev;
 // [dev] each roach's last three snapshot rotations, newest first.
 struct Turn {
     void* comp;
-    int32_t idx;
+    R::SlotId idx;
     ue_wrap::FRotator to[3];
     int n;
 };
@@ -97,7 +97,7 @@ void Start(const std::vector<Target>& targets, long long nowMs, long long durMs)
     g_t0 = nowMs;
     g_dur = std::max(1LL, durMs);
     for (const Target& t : targets) {
-        if (!t.comp || !R::IsLiveByIndex(t.comp, t.idx)) continue;
+        if (!t.comp || !R::IsLiveAt(t.comp, t.idx)) continue;
         ue_wrap::FVector cur{};
         ue_wrap::FRotator rot{};
         if (!E::TryGetComponentLocation(t.comp, cur) || !E::TryGetComponentWorldRotation(t.comp, rot)) {
@@ -123,14 +123,14 @@ void Set(const std::vector<Target>& targets) {
     NoteTurns(targets);
     g_glides.clear();
     for (const Target& t : targets)
-        if (t.comp && R::IsLiveByIndex(t.comp, t.idx)) SetOne(t);
+        if (t.comp && R::IsLiveAt(t.comp, t.idx)) SetOne(t);
 }
 
 void Frame(long long nowMs) {
     if (g_glides.empty()) return;
     const float a = std::clamp(static_cast<float>(nowMs - g_t0) / static_cast<float>(g_dur), 0.f, 1.f);
     for (Glide& g : g_glides) {
-        if (!R::IsLiveByIndex(g.comp, g.idx)) continue;
+        if (!R::IsLiveAt(g.comp, g.idx)) continue;
         float at[3];
         for (int i = 0; i < 3; ++i) at[i] = g.from[i] + (g.to[i] - g.from[i]) * a;
         float q[4];
@@ -154,7 +154,7 @@ void DevBegin(float bigCm) {
 void DevSampleTurns(float tolDeg) {
     for (const Turn& t : g_turns) {
         ue_wrap::FRotator at{};
-        if (t.n < 3 || !R::IsLiveByIndex(t.comp, t.idx) || !E::TryGetComponentWorldRotation(t.comp, at)) continue;
+        if (t.n < 3 || !R::IsLiveAt(t.comp, t.idx) || !E::TryGetComponentWorldRotation(t.comp, at)) continue;
         const float span = std::max(E::RotatorAngleDeg(t.to[1], t.to[0]), E::RotatorAngleDeg(t.to[2], t.to[0]));
         const float past = E::RotatorAngleDeg(at, t.to[0]) - span;
         ++g_dev.turnsSampled;

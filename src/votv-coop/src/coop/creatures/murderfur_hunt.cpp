@@ -57,13 +57,12 @@ R::InstanceOffset g_arrow{L"Arrow"};
 R::InstanceOffset g_overlapped{L"overlapped"};
 R::ParamOffset    g_newRotation{L"NewRotation"};
 
-// One kerfur's hunt, its actor named by its slot index and serial, so a hunt that outlived its actor is never taken for
+// One kerfur's hunt, its actor named by its SlotId, so a hunt that outlived its actor is never taken for
 // a kerfur born at the same address. Game thread only.
 struct Hunter {
     void*   kerfur;
-    int32_t index;
-    int32_t serial;
-    T::Hunt hunt;
+    R::SlotId slot;
+    T::Hunt   hunt;
 };
 std::vector<Hunter> g_hunters;
 
@@ -78,18 +77,17 @@ coop::net::Session* HostWithGuest() {
 }
 
 bool Alive(const Hunter& h) {
-    return R::IsLiveByIndex(h.kerfur, h.index) && R::SlotSerial(h.index) == h.serial;
+    return R::IsLiveAt(h.kerfur, h.slot);
 }
 
 Hunter& HunterOf(void* kerfur) {
-    const int32_t index = R::InternalIndexOf(kerfur);
-    const int32_t serial = R::AllocateSlotSerial(index);
+    const R::SlotId slot = R::SlotOf(kerfur);
     for (Hunter& h : g_hunters) {
         if (h.kerfur != kerfur) continue;
-        if (h.index != index || h.serial != serial) h = Hunter{kerfur, index, serial, T::Hunt{}};
+        if (h.slot != slot) h = Hunter{kerfur, slot, T::Hunt{}};
         return h;
     }
-    g_hunters.push_back(Hunter{kerfur, index, serial, T::Hunt{}});
+    g_hunters.push_back(Hunter{kerfur, slot, T::Hunt{}});
     return g_hunters.back();
 }
 

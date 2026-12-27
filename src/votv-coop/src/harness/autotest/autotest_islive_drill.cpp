@@ -11,7 +11,7 @@
 // The drill's VEH is registered for the drill body alone and removed before it returns, never
 // during a normal boot, and counts only faults inside the drill's own page, so an unrelated fault
 // cannot contaminate the verdict. It touches no engine object -- the fake never enters
-// GUObjectArray and its planted index is out of range, which IsLiveByIndex rejects -- and it
+// GUObjectArray and its planted index is out of range, which IsLiveAt rejects -- and it
 // structurally cannot exercise the ABA impostor.
 
 #include "harness/autotest.h"
@@ -63,7 +63,7 @@ void RunDrill() {
     // contract, satisfied here by construction).
     ue_wrap::CachedObjRef ref;
     ref.Set(page);
-    const bool capturedIdxOk = (ref.Idx() == kFakeIdx);
+    const bool capturedIdxOk = (ref.Slot().index == kFakeIdx);
 
     // Sanity leg on the COMMITTED page: both forms answer without faulting.
     const bool legacyCommitted = R::IsLive(page);       // false (idx out of range)

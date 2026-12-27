@@ -172,7 +172,7 @@ void* WalkClass(const wchar_t* className, void* site) {
     uint64_t hash = 0;
     // A class still being loaded is not handed out yet, nor walked for: its entry holds for when it is.
     if (void* cached = BeginClassWalk(className, hash))
-        return (SlotFlags(InternalIndexOf(cached)) & slot_flags::NotYetReadable) ? nullptr : cached;
+        return (SlotFlags(SlotIndexOf(cached)) & slot_flags::NotYetReadable) ? nullptr : cached;
     const walk_census::ArrayWalk walk(site);
     const int32_t n = NumObjects();
     for (int32_t i = 0; i < n; ++i) {

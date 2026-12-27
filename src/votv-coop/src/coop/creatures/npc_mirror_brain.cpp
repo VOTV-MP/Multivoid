@@ -39,14 +39,11 @@ namespace EL = coop::element;
 
 // ---- The mark ----
 
-// A fixed open-addressed table, linear probing, no tombstones (a removal shifts the chain back). A slot's `index` is
-// the actor's object index (-1 empty) and `serial` the slot's serial when it was marked. A mark of a dead world matches
-// nothing, its slot holding another serial, so no world change empties the table: a live mirror stays marked.
+// A fixed open-addressed table, linear probing, no tombstones (a removal shifts the chain back). A mark is the actor's
+// SlotId (index -1 empty). A mark of a dead world matches nothing, its slot holding another serial, so no world change
+// empties the table: a live mirror stays marked.
 constexpr size_t kMarkSlots = 512;  // a power of two: Home takes the hash's top nine bits
-struct Mark {
-    int32_t index  = -1;
-    int32_t serial = 0;
-};
+using Mark = R::SlotId;
 Mark g_marks[kMarkSlots];
 
 size_t Home(int32_t index) { return (static_cast<uint32_t>(index) * 2654435761u) >> 23; }
@@ -60,22 +57,22 @@ Mark* Find(int32_t index) {
     size_t i = Home(index);
     for (size_t n = 0; n < kMarkSlots; ++n, i = (i + 1) & (kMarkSlots - 1)) {
         if (g_marks[i].index == index) return &g_marks[i];
-        if (g_marks[i].index < 0) return nullptr;
+        if (!g_marks[i].Valid()) return nullptr;
     }
     return nullptr;
 }
 
 // False when every slot holds another actor.
-bool Insert(int32_t index, int32_t serial) {
-    size_t i = Home(index);
+bool Insert(R::SlotId slot) {
+    size_t i = Home(slot.index);
     for (size_t n = 0; n < kMarkSlots; ++n, i = (i + 1) & (kMarkSlots - 1)) {
         Mark& m = g_marks[i];
-        if (m.index == index) {  // a recycled slot's old mark
-            m.serial = serial;
+        if (m.index == slot.index) {  // a recycled slot's old mark
+            m = slot;
             return true;
         }
-        if (m.index < 0) {
-            m = Mark{index, serial};
+        if (!m.Valid()) {
+            m = slot;
             return true;
         }
     }
@@ -88,7 +85,7 @@ void EraseAt(size_t hole) {
     size_t j = hole;
     for (size_t n = 1; n < kMarkSlots; ++n) {
         j = (j + 1) & kMask;
-        if (g_marks[j].index < 0) break;
+        if (!g_marks[j].Valid()) break;
         const size_t home = Home(g_marks[j].index);
         if (((j - home) & kMask) >= ((j - hole) & kMask)) {
             g_marks[hole] = g_marks[j];
@@ -103,9 +100,9 @@ void DropStale() {
     Mark live[kMarkSlots];
     size_t kept = 0;
     for (const Mark& m : g_marks)
-        if (m.index >= 0 && R::SlotSerial(m.index) == m.serial) live[kept++] = m;
+        if (m.Valid() && R::IsSlotStill(R::ObjectAt(m.index), m)) live[kept++] = m;
     ClearMarks();
-    for (size_t i = 0; i < kept; ++i) Insert(live[i].index, live[i].serial);
+    for (size_t i = 0; i < kept; ++i) Insert(live[i]);
 }
 
 // ---- The watches ----
@@ -287,7 +284,7 @@ bool g_notLiveSaid = false;                         // a mirror that was not liv
 // An Npc mirror's end, after the engine's own: its mark goes by the record's own slot and serial.
 void OnNpcEnd(const EL::death_seam::Death& death) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::OnNpcEnd");
-    if (death.mirror) UnmarkMirror(death.actorIndex, death.actorSerial);
+    if (death.mirror) UnmarkMirror(death.slot);
 }
 
 // The watches of the families `cls` is or derives from must be live by the time a mirror is born: a Declared watch is
@@ -374,36 +371,34 @@ void MarkMirror(void* actor) {
         }
         return;
     }
-    const int32_t index = R::InternalIndexOf(actor);
-    const int32_t serial = index >= 0 ? R::AllocateSlotSerial(index) : 0;
-    if (serial == 0) {
+    const R::SlotId slot = R::SlotOf(actor);
+    if (slot.serial == 0) {
         UE_LOGW("npc_mirror_brain: %ls mirror not marked -- its slot gave no serial; its Blueprint runs",
                 R::ClassNameOf(actor).c_str());
         return;
     }
-    if (Insert(index, serial)) return;
+    if (Insert(slot)) return;
     DropStale();
-    if (Insert(index, serial)) return;
+    if (Insert(slot)) return;
     UE_LOGW("npc_mirror_brain: %ls mirror not marked -- the table is full; its Blueprint runs",
             R::ClassNameOf(actor).c_str());
 }
 
 bool IsMarkedMirror(void* obj) {
     if (!obj) return false;
-    const int32_t index = R::InternalIndexOf(obj);
-    const Mark* m = Find(index);
-    return m && R::SlotSerial(index) == m->serial;
+    const Mark* m = Find(R::SlotIndexOf(obj));
+    return m && R::IsSlotStill(obj, *m);
 }
 
-void UnmarkMirror(int32_t index, int32_t serial) {
+void UnmarkMirror(R::SlotId slot) {
     UE_ASSERT_GAME_THREAD("npc_mirror_brain::UnmarkMirror");
-    Mark* m = Find(index);
-    if (m && m->serial == serial) EraseAt(static_cast<size_t>(m - g_marks));
+    Mark* m = Find(slot.index);
+    if (m && *m == slot) EraseAt(static_cast<size_t>(m - g_marks));
 }
 
-bool MarkStands(int32_t index, int32_t serial) {
-    const Mark* m = Find(index);
-    return m && m->serial == serial;
+bool MarkStands(R::SlotId slot) {
+    const Mark* m = Find(slot.index);
+    return m && *m == slot;
 }
 
 bool IsParkedClass(void* cls) { return ParkedFamilyOf(cls) != nullptr; }
@@ -412,8 +407,7 @@ bool CarriesFamily(const EL::Element& el) {
     if (el.GetType() == EL::ElementType::Npc) return true;
     if (el.GetType() != EL::ElementType::Prop) return false;
     void* const actor = el.GetActor();
-    return actor && R::ObjectAt(el.GetInternalIdx()) == actor && R::SlotSerial(el.GetInternalIdx()) == el.GetSlotSerial() &&
-           IsParkedClass(R::ClassOf(actor));
+    return actor && R::IsSlotStill(actor, el.Slot()) && IsParkedClass(R::ClassOf(actor));
 }
 
 void PrepareBirth(void* actor) {

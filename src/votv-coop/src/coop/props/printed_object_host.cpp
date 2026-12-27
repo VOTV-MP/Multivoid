@@ -42,7 +42,7 @@ uint64_t Now() { return ::GetTickCount64(); }
 
 struct Tracked {
     void* actor = nullptr;
-    int32_t idx = -1;
+    R::SlotId idx;
     std::wstring key, name;
     TakenHash hash;
     FVector loc{};
@@ -118,7 +118,7 @@ ElementId Track(void* actor, const TakenHash* job) {
     }
     Tracked t;
     t.actor = actor;
-    t.idx = R::InternalIndexOf(actor);
+    t.idx = R::SlotOf(actor);
     t.key = key;
     t.name = name;
     if (job) t.hash = *job;
@@ -181,7 +181,7 @@ void NoteChanged(void* actor) {
 void OnPrintedEnd(const coop::element::death_seam::ActorEnd& end) {
     if (!IsHost()) return;
     for (auto it = g_tracked.begin(); it != g_tracked.end(); ++it) {
-        if (it->second.actor != end.actor || it->second.idx != end.actorIndex) continue;
+        if (it->second.actor != end.actor || it->second.idx != end.slot) continue;
         EndTracked(it);
         return;
     }
@@ -201,7 +201,7 @@ void HostObjectsTick() {
     if (now < t.nextAt) return;
     g_cursor = it->first;
     t.nextAt = now + kRestReadMs;
-    if (!R::IsLiveByIndex(t.actor, t.idx)) {
+    if (!R::IsLiveAt(t.actor, t.idx)) {
         EndTracked(it);
         return;
     }
@@ -234,7 +234,7 @@ void SendObjects(int slot) {
     }
     int sent = 0;
     for (auto& [eid, t] : g_tracked) {
-        if (!R::IsLiveByIndex(t.actor, t.idx)) continue;
+        if (!R::IsLiveAt(t.actor, t.idx)) continue;
         SendState(slot, eid, t);
         ++sent;
     }
@@ -253,7 +253,7 @@ void ResetHostObjects() {
 void OnIntent(int senderSlot, const coop::net::PrintedIntentPayload& p) {
     if (!IsHost()) return;
     auto it = g_tracked.find(p.eid);
-    if (it == g_tracked.end() || !R::IsLiveByIndex(it->second.actor, it->second.idx)) return;
+    if (it == g_tracked.end() || !R::IsLiveAt(it->second.actor, it->second.idx)) return;
     Tracked& t = it->second;
     if (!InReach(senderSlot, t.actor)) return;
     if (p.op == N::kPrintedLight) {

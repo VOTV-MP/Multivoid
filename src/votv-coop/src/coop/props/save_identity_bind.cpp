@@ -102,7 +102,7 @@ void BindLocalNativeToHostEid_(void* native, coop::element::ElementId E, MAP::Fa
     }
     void* oldActor = preE ? preE->GetActor() : nullptr;
     const bool sameActor = (oldActor == native);
-    // IsLiveByIndex, never IsLive: a purge frees the row-held actor's memory while the row lingers,
+    // IsLiveAt, never IsLive: a purge frees the row-held actor's memory while the row lingers,
     // and IsLive on freed memory can read true.
     const bool caseII = (preE && oldActor && !sameActor &&
                          preE->HoldsLive(oldActor));  // host PropSpawn beat the bind
@@ -297,7 +297,7 @@ int BindUnboundReCreates(bool* ghostRetireDrained) {
 
     // A fresh walk of the live unbound natives of both families, excluding bound mirrors, with the
     // internal index captured for the match's liveness check.
-    struct LiveNative { void* actor; int32_t idx; float x, y, z; };
+    struct LiveNative { void* actor; R::SlotId idx; float x, y, z; };
     std::vector<LiveNative> chipN, kerfurN;
     size_t chipBound = 0;  // live BOUND chip natives (the GHOST-RETIRE >50% valve's denominator)
     const int32_t n = R::NumObjects();
@@ -315,12 +315,12 @@ int BindUnboundReCreates(bool* ghostRetireDrained) {
         if (PT::IsBoundMirrorNative(o)) { if (isChip) ++chipBound; continue; }  // bound: the ghost valve's denominator
         ue_wrap::FVector loc{};
         if (!ue_wrap::engine::TryGetActorLocation(o, loc)) continue;   // no read, no rebind candidate
-        (isChip ? chipN : kerfurN).push_back({o, R::InternalIndexOf(o), loc.X, loc.Y, loc.Z});
+        (isChip ? chipN : kerfurN).push_back({o, R::SlotOf(o), loc.X, loc.Y, loc.Z});
     }
     if (chipN.empty() && kerfurN.empty()) return 0;  // no unbound natives -> nothing to do (the common case)
 
     int rebound = 0;
-    // An eid is free to re-bind iff no live actor occupies it. IsLiveByIndex, never IsLive: after a
+    // An eid is free to re-bind iff no live actor occupies it. IsLiveAt, never IsLive: after a
     // purge the row holds a freed pointer, and IsLive on it can read true, so the eid would read
     // occupied for good and the re-bind would never happen.
     auto eidFree = [](uint32_t eid) {
@@ -435,7 +435,7 @@ int BindUnboundReCreates(bool* ghostRetireDrained) {
             for (size_t i = 0; i < chipN.size(); ++i) {
                 if (used[i]) continue;
                 const LiveNative& nv = chipN[i];
-                if (!R::IsLiveByIndex(nv.actor, nv.idx)) continue;
+                if (!R::IsLiveAt(nv.actor, nv.idx)) continue;
                 if (PT::IsBoundMirrorNative(nv.actor))
                     continue;  // a bind above claimed it after all -> not a ghost
                 bool nearKey = false;
@@ -503,7 +503,7 @@ int BindUnboundReCreates(bool* ghostRetireDrained) {
         if (!eidFree(e->eid)) {
             coop::element::Element* el =
                 coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(e->eid));
-            void* occ = el ? el->GetActor() : nullptr;  // live by eidFree's IsLiveByIndex check
+            void* occ = el ? el->GetActor() : nullptr;  // live by eidFree's IsLiveAt check
             const std::wstring occKey = occ ? ue_wrap::prop::GetInteractableKeyString(occ) : std::wstring();
             if (occKey == nkey) { ++kerfurDupSkip; continue; }  // true same-key duplicate -> seam dedup owns it
             BindLocalNativeToHostEid_(kn.actor, static_cast<coop::element::ElementId>(e->eid),
@@ -619,7 +619,7 @@ bool RunReseedOrphanSelfTest() {
         if (!ue_wrap::prop::IsChipPile(o)) continue;
         if (PT::IsBoundMirrorNative(o)) continue;  // never disturb an already-bound native
         if (!ue_wrap::engine::TryGetActorLocation(o, pos)) continue;   // no read, not the subject
-        native = o; nativeIdx = R::InternalIndexOf(o);
+        native = o; nativeIdx = R::SlotIndexOf(o);
         break;
     }
     if (!native) return false;  // piles not loaded yet -> retry next tick

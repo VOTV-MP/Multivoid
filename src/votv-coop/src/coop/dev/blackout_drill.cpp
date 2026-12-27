@@ -54,7 +54,7 @@ constexpr auto kControlWindow = std::chrono::seconds(5);
 constexpr float kLegReachCm = 60.f;  // at the door's approach point, not merely near it
 
 void*   g_panel = nullptr;
-int32_t g_panelIdx = -1;
+R::SlotId g_panelIdx;
 bool    g_prepared = false;  // host: the panel's groups lit and its blackout doors shut
 bool    g_fired = false;     // host: the solar fire went out
 bool    g_done = false;
@@ -75,7 +75,7 @@ struct Leg {
     std::atomic<bool> cancel{false};
     std::atomic<int>  verdict{kLegRunning};
     void*    door = nullptr;
-    int32_t  doorIdx = -1;
+    R::SlotId  doorIdx;
     uint32_t walks = 0;        // the director's walk epoch when the leg started
     bool     powerOn = false;  // the control: the press must leave the door shut
 };
@@ -104,7 +104,7 @@ void Distinct(std::vector<void*>& v) {
 // it, and its slot and serial keep it.
 void* Panel() {
     if (!PC::EnsureResolved()) return nullptr;
-    if (!g_panel || !R::IsLiveByIndex(g_panel, g_panelIdx)) {
+    if (!g_panel || !R::IsLiveAt(g_panel, g_panelIdx)) {
         g_panel = nullptr;
         const int32_t n = R::NumObjects();
         for (int32_t i = 0; i < n && !g_panel; ++i) {
@@ -112,7 +112,7 @@ void* Panel() {
             if (!o || !R::IsLive(o) || !PC::IsPowerControl(o)) continue;
             if (R::NameStartsWith(R::NameOf(o), L"Default__")) continue;
             g_panel = o;
-            g_panelIdx = R::InternalIndexOf(o);
+            g_panelIdx = R::SlotOf(o);
         }
     }
     return g_panel;
@@ -269,7 +269,7 @@ void Done(const char* line) {
     UE_LOGI("[BLACKOUT-DRILL] %s", line);
 }
 
-bool LegDoorLive(void* door, int32_t idx) { return door && R::IsLiveByIndex(door, idx); }
+bool LegDoorLive(void* door, R::SlotId idx) { return door && R::IsLiveAt(door, idx); }
 
 // A walk's budget from its own route at a slow walk, so a far door is not a timeout and a hang is.
 int WalkSeconds(float routeCm) { return std::clamp(static_cast<int>(routeCm / 100.f) + 60, 90, 900); }
@@ -280,7 +280,7 @@ int WalkSeconds(float routeCm) { return std::clamp(static_cast<int>(routeCm / 10
 DWORD WINAPI LegThread(LPVOID arg) {
     const std::shared_ptr<Leg> leg = *std::unique_ptr<std::shared_ptr<Leg>>(static_cast<std::shared_ptr<Leg>*>(arg));
     void* const door = leg->door;
-    const int32_t idx = leg->doorIdx;
+    const R::SlotId idx = leg->doorIdx;
     // The session the leg ran in has ended: its drill let go of it, or the director's walks moved past it.
     auto cancelled = [&leg] {
         return leg->cancel.load(std::memory_order_acquire) || DIR::WalkEpoch() != leg->walks;
@@ -360,7 +360,7 @@ bool DoorLeg(void* door) {
         }
         auto leg = std::make_shared<Leg>();
         leg->door = door;
-        leg->doorIdx = R::InternalIndexOf(door);
+        leg->doorIdx = R::SlotOf(door);
         leg->walks = DIR::WalkEpoch();
         leg->powerOn = Control();
         auto* arg = new std::shared_ptr<Leg>(leg);
@@ -473,7 +473,7 @@ void OnDisconnect() {
     if (g_leg) g_leg->cancel.store(true, std::memory_order_release);  // its walk ends with the session
     g_leg.reset();
     g_panel = nullptr;
-    g_panelIdx = -1;
+    g_panelIdx = {};
     g_prepared = false;
     g_fired = false;
     g_done = false;

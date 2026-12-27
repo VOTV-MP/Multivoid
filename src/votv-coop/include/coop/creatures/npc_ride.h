@@ -11,13 +11,15 @@
 
 #pragma once
 
+#include "ue_wrap/core/slot_id.h"
+
 #include <cstdint>
 #include <string>
 
 namespace coop::npc_ride {
 
-// The live ATV filed under `key` (null when there is none) and its object index.
-using Resolver = void* (*)(const std::wstring& key, int32_t& atvIdx);
+// The live ATV filed under `key` (null when there is none) and its SlotId.
+using Resolver = void* (*)(const std::wstring& key, ue_wrap::reflection::SlotId& atvIdx);
 void SetResolver(Resolver fn);
 
 // What the owner did for an eid, told to the observer after each outcome: the mirror taken off its ride, riding, or held

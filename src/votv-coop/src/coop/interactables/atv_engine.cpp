@@ -72,7 +72,7 @@ bool RedAdoptCue() {
 // A seat change and the game's dismount are two events: a sit, its yield and the leave inside one frame lets the sit's delayed
 // start (:761) run after the dismount's POST, so the loop may sound with nothing shown until the table's next change (accepted).
 void SettleEngine(AtvEntry& e, bool withCue, bool gameSwitchedOff) {
-    if (!R::IsLiveByIndex(e.actor, e.idx)) return;   // an entry ending with its actor
+    if (!R::IsLiveAt(e.actor, e.idx)) return;   // an entry ending with its actor
     if (gameSwitchedOff) {
         e.engineShown = false;
         e.driveSounding = false;

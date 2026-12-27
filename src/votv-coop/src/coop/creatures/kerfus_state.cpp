@@ -65,7 +65,7 @@ bool Snapshot(void* k, EL::ElementId eid, coop::net::KerfusStatePayload& p) {
 // What the host last sent for a Kerfus, and whether it holds it under the drive. Keyed on the actor,
 // its slot index re-checked, since a world change can hand a new Kerfus the same address.
 struct HostRec {
-    int32_t  idx = -1;
+    R::SlotId  idx;
     EL::ElementId eid = EL::kInvalidId;  // its prop eid, fixed for the actor's life once enrolled
     bool     sent = false;
     uint8_t  flags = 0;
@@ -80,7 +80,7 @@ void OnTickPost(const sg::Call& c) {
     if (!s || !s->running() || s->role() != coop::net::Role::Host || !c.object) return;
     void* k = c.object;
     coop::net::KerfusStatePayload now{};
-    const int32_t idx = R::InternalIndexOf(k);
+    const R::SlotId idx = R::SlotOf(k);
     HostRec& r = g_host[k];
     if (r.idx != idx) r = HostRec{idx};
     if (r.eid == EL::kInvalidId) r.eid = EL::Registry::Get().EidForActor(k);  // once, then per record
@@ -161,7 +161,7 @@ void OnPeerWorldReady(int slot) {
     int sent = 0;
     for (auto it = g_host.begin(); it != g_host.end();) {
         void* k = it->first;
-        if (!R::IsLiveByIndex(k, it->second.idx)) { it = g_host.erase(it); continue; }
+        if (!R::IsLiveAt(k, it->second.idx)) { it = g_host.erase(it); continue; }
         coop::net::KerfusStatePayload p{};
         if (Snapshot(k, it->second.eid, p) && p.elementId != 0 &&
             p.elementId != static_cast<uint32_t>(EL::kInvalidId) &&

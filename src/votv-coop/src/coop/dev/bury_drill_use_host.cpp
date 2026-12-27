@@ -138,7 +138,7 @@ bool ItemSpot(const Stand& st, ue_wrap::FVector& out, float& ringCm, float& hole
 
 // The item that was spawned is gone before it was named: its slot, its world and its age, so the cause reads from the log.
 void SayItemLost(const wchar_t* cls) {
-    const bool slotLive = R::IsLiveByIndex(g_offeredItem.Raw(), g_offeredItem.Idx());
+    const bool slotLive = R::IsLiveAt(g_offeredItem.Raw(), g_offeredItem.Slot());
     void* const stamped = g_offeredItem.StampedWorld();
     const bool sameWorld = !stamped || stamped == ue_wrap::world_identity::CurrentWorld();
     UE_LOGW("bury-drill: the host's %ls, spawned %llu ms ago, is gone before it was named: its object slot is %s, its world is %s", cls,

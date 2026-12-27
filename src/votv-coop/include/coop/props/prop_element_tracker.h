@@ -116,7 +116,7 @@ void TrackActorKey(void* actor, const std::wstring& key);
 // before use.
 struct TrackedKeyEntry {
     void*        actor       = nullptr;
-    int32_t      internalIdx = -1;
+    ue_wrap::reflection::SlotId      internalIdx;
     std::wstring key;
 };
 void CollectTrackedKeyEntries(std::vector<TrackedKeyEntry>& out);
@@ -211,7 +211,7 @@ void SetInPurgeEpisode(bool active);
 bool InPurgeEpisode();
 
 // The retire of one dead local Prop element, the scan's and the end handler's (coop/props/prop_end): the
-// element is taken only while the one under `eid` still names `actor` at `internalIdx`, so a destroy seam
+// element is taken only while the one under `eid` still names `actor` at `slot`, so a destroy seam
 // or a rebind that had it first leaves nothing here. It is drained from the manager through the deleter,
 // with the actor-keyed bookkeeping, and nothing is sent. `tellable` says its end is a PropDestroy's to
 // tell: a kerfur's is KerfurConvert's. Game thread.
@@ -219,7 +219,7 @@ struct Retired {
     bool taken    = false;
     bool tellable = false;
 };
-Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, int32_t internalIdx, int32_t slotSerial);
+Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, ue_wrap::reflection::SlotId slot);
 
 // The dead-element reaper: every local Prop element whose actor the engine purged (dead by index)
 // is retired (RetireDeadLocal), minus the wire PropDestroy (a mass purge is engine teardown, not a

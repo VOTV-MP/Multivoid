@@ -32,12 +32,11 @@ namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
 namespace RQ = coop::prop_act_request;
 
-// What a (class, name) or (class, class list) asked once is kept as: its offset or index, and the slot and serial of the class object
+// What a (class, name) or (class, class list) asked once is kept as: its offset or index, and the SlotId of the class object
 // it was asked of, so a class that died and whose slot another took is asked anew (R::InstanceOffset keeps them the same way). A
 // name the class lacks is kept too. Names are string literals, so a pointer stands for its text; a class list is a static array.
 struct Memo {
-    int32_t clsIdx = -1;
-    int32_t serial = 0;
+    R::SlotId clsSlot;
     int32_t off = -1;    // a property's byte offset, or a class list's index (-1 for none)
     uint8_t mask = 0;    // a bool property's bit
 };
@@ -57,11 +56,10 @@ MemoMap g_fields, g_bools, g_kinds, g_params;
 // The entry for (cls, what), `fresh` when it must be asked anew (new, or its class object is not the one it was asked of).
 Memo& Entry(MemoMap& map, void* cls, const void* what, bool& fresh) {
     Memo& m = map[MemoKey{cls, what}];
-    fresh = m.clsIdx < 0 || !R::IsLiveByIndex(cls, m.clsIdx) || R::SlotSerial(m.clsIdx) != m.serial;
+    fresh = !R::IsLiveAt(cls, m.clsSlot);
     if (fresh) {
         m = Memo{};
-        m.clsIdx = R::InternalIndexOf(cls);
-        m.serial = R::AllocateSlotSerial(m.clsIdx);
+        m.clsSlot = R::SlotOf(cls);
     }
     return m;
 }

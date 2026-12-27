@@ -203,9 +203,9 @@ std::atomic<void*> g_offThreadSeen[64]{};
 std::atomic<bool>  g_offThreadTestOff{false};
 alignas(16) uint8_t g_selftestFn[0x200]{};
 
-void SayOffThread(void* function, int32_t index, const char* kind, bool mayCancel) {
+void SayOffThread(void* function, ue_wrap::reflection::SlotId index, const char* kind, bool mayCancel) {
     const std::wstring name =
-        reflection::IsLiveByIndex(function, index) ? reflection::ToString(reflection::NameOf(function)) : L"<gone>";
+        reflection::IsLiveAt(function, index) ? reflection::ToString(reflection::NameOf(function)) : L"<gone>";
     if (mayCancel)
         UE_LOGE("game_thread: '%ls' was called off the game thread; its %s was not asked and the game's function ran", name.c_str(), kind);
     else
@@ -402,7 +402,7 @@ bool SkipOffThread(void* function, const char* kind, bool mayCancel) {
         if (seen == nullptr && slot.compare_exchange_strong(seen, function, std::memory_order_relaxed)) {
             if (function != g_selftestFn) {
                 // The line is said a frame later: the function's slot is read now, while it is being dispatched.
-                const int32_t index = reflection::InternalIndexOf(function);
+                const ue_wrap::reflection::SlotId index = reflection::SlotOf(function);
                 Post([function, index, kind, mayCancel] { SayOffThread(function, index, kind, mayCancel); });
             }
             break;

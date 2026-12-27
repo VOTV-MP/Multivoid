@@ -124,30 +124,30 @@ void ResetRequestSeq() { g_lastSeq = 0; }
 // frame's drain meets the host's verdict.
 void JudgeHostBody(void* localPlayer) {
     for (auto& kv : g_atvs)                                  // (1) the body's seat and carry
-        if (R::IsLiveByIndex(kv.second.actor, kv.second.idx)) ReadLocalBody(kv.second, localPlayer);
+        if (R::IsLiveAt(kv.second.actor, kv.second.idx)) ReadLocalBody(kv.second, localPlayer);
     for (auto& kv : g_atvs) {                                // (2) falling seat, rising seat, rising carry
         AtvEntry& e = kv.second;
-        if (R::IsLiveByIndex(e.actor, e.idx) && !e.localSeated && e.sentSeated) {
+        if (R::IsLiveAt(e.actor, e.idx) && !e.localSeated && e.sentSeated) {
             AU::JudgeLocal(e, AU::AtvRequest::Leave);
             e.sentSeated = false;
         }
     }
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
-        if (R::IsLiveByIndex(e.actor, e.idx) && e.localSeated && !e.sentSeated) {
+        if (R::IsLiveAt(e.actor, e.idx) && e.localSeated && !e.sentSeated) {
             AU::JudgeLocal(e, AU::AtvRequest::Sit);
             e.sentSeated = true;
         }
     }
     for (auto& kv : g_atvs) {
         AtvEntry& e = kv.second;
-        if (!R::IsLiveByIndex(e.actor, e.idx) || !e.takeoverDue) continue;
+        if (!R::IsLiveAt(e.actor, e.idx) || !e.takeoverDue) continue;
         e.takeoverDue = false;
         if (e.localCarrying) AU::JudgeLocal(e, AU::AtvRequest::Takeover);
     }
     for (auto& kv : g_atvs) {                                // (3) the host's yield on its own table
         AtvEntry& e = kv.second;
-        if (!R::IsLiveByIndex(e.actor, e.idx)) continue;
+        if (!R::IsLiveAt(e.actor, e.idx)) continue;
         if (e.localSeated && e.seatOccupant != 0) YieldSeat(e, kv.first, "the seat is another's");
         // A carry is dropped for another syncer and for a rider: a refused takeover ends only the carry of a non-syncer.
         const bool ridden = coop::atv_seat_table::HasRider(e);
@@ -194,7 +194,7 @@ void OnAnswer(const coop::net::AtvAnswerPayload& a) {
     e.pendingSeq = 0;
     // No engine call before the actor is known live: on a dead entry the window only closes, and the
     // successor reset finishes the rest.
-    if (!R::IsLiveByIndex(e.actor, e.idx)) return;
+    if (!R::IsLiveAt(e.actor, e.idx)) return;
     const uint8_t localSlot = coop::players::Registry::Get().LocalPeerId();
     coop::atv_seat_table::SetSeat(e, a.occupantSlot, a.syncerSlot, "answer", /*forgetHorn*/false);
     UE_LOGI("atv: host %s '%ls' seq %u (reason %u) -- seat %u, syncer %u", a.admitted ? "granted" : "refused",

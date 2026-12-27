@@ -239,14 +239,14 @@ void OnHookEnd(const coop::element::death_seam::ActorEnd& end) {
     namespace ER = coop::dev::end_red;
     if (ER::Armed() && ER::Is(ER::Red::Hook, end.actor)) return;   // [dev] end_drill's control
     for (auto it = Mirrors().begin(); it != Mirrors().end(); ++it) {
-        if (it->second.ref.Raw() != end.actor || it->second.ref.Idx() != end.actorIndex) continue;
+        if (it->second.ref.Raw() != end.actor || it->second.ref.Slot() != end.slot) continue;
         NoteMirrorActor(end.actor, false);
         Mirrors().erase(it);
         return;
     }
     for (size_t i = 0; i < OwnedHooks().size(); ++i) {
         Owned& o = OwnedHooks()[i];
-        if (o.ended || o.ref.Raw() != end.actor || o.ref.Idx() != end.actorIndex) continue;
+        if (o.ended || o.ref.Raw() != end.actor || o.ref.Slot() != end.slot) continue;
         // A lost destroy is a permanent ghost, so a refused one stays and the driver sends it again.
         if (!DropOwned(i)) o.ended = true;
         return;

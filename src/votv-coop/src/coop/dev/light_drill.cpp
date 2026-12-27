@@ -34,9 +34,9 @@ constexpr auto kPickBound  = std::chrono::seconds(60);
 enum class Phase { Unpicked, Waiting, Pressed, Done };
 
 void*        g_switch = nullptr;
-int32_t      g_switchIdx = -1;
+R::SlotId      g_switchIdx;
 void*        g_group = nullptr;
-int32_t      g_groupIdx = -1;
+R::SlotId      g_groupIdx;
 std::wstring g_key;          // the switch lane's key for the switch
 int          g_start = -1;   // the group's state when this peer picked it
 int          g_last = -1;    // its state at the last reading
@@ -78,7 +78,7 @@ bool RoleIsReady() {
 
 int ReadGroup() {
     bool on = false;
-    if (!g_group || !R::IsLiveByIndex(g_group, g_groupIdx)) return -1;
+    if (!g_group || !R::IsLiveAt(g_group, g_groupIdx)) return -1;
     return LS::TryReadActive(g_group, on) ? (on ? 1 : 0) : -1;
 }
 
@@ -115,9 +115,9 @@ bool PickSwitch(int& switches) {
     }
     if (!best) return false;
     g_switch = best;
-    g_switchIdx = R::InternalIndexOf(best);
+    g_switchIdx = R::SlotOf(best);
     g_group = bestGroup;
-    g_groupIdx = R::InternalIndexOf(bestGroup);
+    g_groupIdx = R::SlotOf(bestGroup);
     g_key = bestKey;
     return true;
 }
@@ -175,7 +175,7 @@ void Tick(coop::net::Session* session) {
         UE_LOGI("[LIGHT-DRILL] %s picked switch='%ls', its group reads %d", Side(), g_key.c_str(), g_start);
         return;
     }
-    if (!R::IsLiveByIndex(g_switch, g_switchIdx) || !R::IsLiveByIndex(g_group, g_groupIdx)) {
+    if (!R::IsLiveAt(g_switch, g_switchIdx) || !R::IsLiveAt(g_group, g_groupIdx)) {
         UE_LOGW("[LIGHT-DRILL] %s: switch='%ls' or its group is gone -- INCONCLUSIVE", Side(), g_key.c_str());
         Done("gone");
         return;
@@ -249,9 +249,9 @@ void Tick(coop::net::Session* session) {
 void OnDisconnect() {
     if (!IsEnabled()) return;
     g_switch = nullptr;
-    g_switchIdx = -1;
+    g_switchIdx = {};
     g_group = nullptr;
-    g_groupIdx = -1;
+    g_groupIdx = {};
     g_key.clear();
     g_start = g_last = -1;
     g_firstTry = g_nextTry = g_nextSay = {};

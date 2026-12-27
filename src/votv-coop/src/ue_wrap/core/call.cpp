@@ -33,8 +33,7 @@ namespace {
 // retired, never freed, since a frame built from it may still be in use.
 struct MetaEntry {
     std::unique_ptr<ParamFrame::Metadata> meta;
-    int32_t idx = -1;     // the function's object-array slot as the entry was built
-    int32_t serial = 0;   // and that slot's serial then
+    ue_wrap::reflection::SlotId slot;    // the function's SlotId as the entry was built
 };
 std::mutex g_metaMutex;
 std::unordered_map<void*, MetaEntry> g_meta;
@@ -42,7 +41,7 @@ std::vector<std::unique_ptr<ParamFrame::Metadata>> g_retired;
 
 // Whether the entry still describes the function object at `fn`: two array reads.
 bool Current(const MetaEntry& e, void* fn) {
-    return e.idx >= 0 && reflection::ObjectAt(e.idx) == fn && reflection::SlotSerial(e.idx) == e.serial;
+    return reflection::IsSlotStill(fn, e.slot);
 }
 
 const ParamFrame::Metadata* GetOrBuildMetadata(void* fn) {
@@ -85,18 +84,17 @@ const ParamFrame::Metadata* GetOrBuildMetadata(void* fn) {
             built.offsets.emplace_back(p.name, p.offset);
         }
     }
-    const int32_t idx = reflection::InternalIndexOf(fn);
-    const int32_t serial = reflection::AllocateSlotSerial(idx);
+    const ue_wrap::reflection::SlotId slot = reflection::SlotOf(fn);
     std::lock_guard<std::mutex> lk(g_metaMutex);
     auto it = g_meta.find(fn);
     if (it == g_meta.end()) {
-        auto [ins, ok] = g_meta.emplace(fn, MetaEntry{std::move(owned), idx, serial});
+        auto [ins, ok] = g_meta.emplace(fn, MetaEntry{std::move(owned), slot});
         return ins->second.meta.get();
     }
     // Another thread may have built the same fn in the window above; a stale entry is replaced.
     if (Current(it->second, fn)) return it->second.meta.get();
     g_retired.push_back(std::move(it->second.meta));
-    it->second = MetaEntry{std::move(owned), idx, serial};
+    it->second = MetaEntry{std::move(owned), slot};
     return it->second.meta.get();
 }
 

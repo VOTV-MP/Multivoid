@@ -70,9 +70,9 @@ N::Session* g_session = nullptr;
 // An object by its slot and serial (the engine's weak pointer, ue_wrap::CachedObjRef's identity): a destroyed object's entry is
 // never read as a new object's that took its address. 0 for an object with no slot.
 uint64_t KeyOf(void* obj) {
-    const int32_t idx = obj ? R::InternalIndexOf(obj) : -1;
-    if (idx < 0) return 0;
-    return (static_cast<uint64_t>(static_cast<uint32_t>(idx)) << 32) | static_cast<uint32_t>(R::AllocateSlotSerial(idx));
+    const R::SlotId at = R::SlotOf(obj);
+    if (!at.Valid()) return 0;
+    return (static_cast<uint64_t>(static_cast<uint32_t>(at.index)) << 32) | static_cast<uint32_t>(at.serial);
 }
 
 // HOST: what was last told of each cremator. Written only after a successful send; one world's, cleared when the world changes

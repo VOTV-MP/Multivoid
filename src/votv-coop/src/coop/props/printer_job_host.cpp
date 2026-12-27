@@ -59,7 +59,7 @@ double NowMs() {
 
 struct HostJob {
     void* printer = nullptr;
-    int32_t idx = -1;
+    R::SlotId idx;
     uint32_t eid = 0;
     uint16_t job = 0;
     int asker = -1;  // the slot whose ask started it, -1 for any other press
@@ -71,7 +71,7 @@ struct HostJob {
 std::unordered_map<void*, HostJob> g_jobs;  // by printer actor
 // The model each printer's selectMesh last loaded, by printer actor: the job a print of it starts takes its hash.
 struct Selection {
-    int32_t idx = -1;
+    R::SlotId idx;
     std::wstring name;
     TakenHash hash;
 };
@@ -229,7 +229,7 @@ HostJob* BeginJob(void* printer, int asker) {
     if (eid == coop::element::kInvalidId) return nullptr;
     HostJob j;
     j.printer = printer;
-    j.idx = R::InternalIndexOf(printer);
+    j.idx = R::SlotOf(printer);
     j.eid = static_cast<uint32_t>(eid);
     j.job = g_nextJob++;
     if (!g_nextJob) g_nextJob = 1;
@@ -253,7 +253,7 @@ namespace detail {
 // the one the mesh was made from. A running printer's selectMesh returns early and changes nothing.
 void OnSelectPost(const sg::Call& c) {
     if (!IsHost() || !c.object || Get<uint8_t>(c.object, L"active", 0)) return;
-    Selection sel{R::InternalIndexOf(c.object), Str(c.object, L"meshName"), {}};
+    Selection sel{R::SlotOf(c.object), Str(c.object, L"meshName"), {}};
     sel.hash.With(sel.name);
     g_selected[c.object] = std::move(sel);
 }
@@ -354,10 +354,10 @@ void OnFromPrinterPost(const sg::Call& c) {
 
 void OnPrinterEnd(const coop::element::death_seam::ActorEnd& end) {
     if (!IsHost()) return;
-    if (const auto sel = g_selected.find(end.actor); sel != g_selected.end() && sel->second.idx == end.actorIndex)
+    if (const auto sel = g_selected.find(end.actor); sel != g_selected.end() && sel->second.idx == end.slot)
         g_selected.erase(sel);
     const auto it = g_jobs.find(end.actor);
-    if (it != g_jobs.end() && it->second.idx == end.actorIndex) EndJob(it, N::kPrinterJobGone, 0);
+    if (it != g_jobs.end() && it->second.idx == end.slot) EndJob(it, N::kPrinterJobGone, 0);
 }
 
 // A job the host's session never saw begin (a printer printing as the session started) has no record: every printer found
@@ -376,14 +376,14 @@ void SendJobs(int slot) {
     // A record whose printer has stopped printing or is gone is over: it is ended (every peer is told), never handed on.
     std::vector<void*> over;
     for (const auto& [printer, j] : g_jobs)
-        if (!R::IsLiveByIndex(j.printer, j.idx) || !Get<uint8_t>(j.printer, L"active", 0)) over.push_back(printer);
+        if (!R::IsLiveAt(j.printer, j.idx) || !Get<uint8_t>(j.printer, L"active", 0)) over.push_back(printer);
     for (void* const printer : over)
         if (const auto it = g_jobs.find(printer); it != g_jobs.end()) EndJob(it, N::kPrinterJobGone, 0);
     // Developer red arm of the printer drill: the joiner is handed no job.
     static const bool joinOff = coop::config::ResolveFlag(coop::config_registry::rows::printer_job_join_off);
     int sent = 0;
     for (auto& [printer, j] : g_jobs) {
-        if (joinOff || !R::IsLiveByIndex(j.printer, j.idx)) continue;
+        if (joinOff || !R::IsLiveAt(j.printer, j.idx)) continue;
         N::PrinterJobPayload p{};
         MakeJob(j, true, p);
         s->SendReliableToSlot(slot, N::ReliableKind::PrinterJob, &p, sizeof(p));
@@ -477,7 +477,7 @@ namespace dev {
 
 bool HostJob(HostJobView& out) {
     for (const auto& [printer, j] : g_jobs) {
-        if (!R::IsLiveByIndex(j.printer, j.idx)) continue;
+        if (!R::IsLiveAt(j.printer, j.idx)) continue;
         out = HostJobView{j.eid, j.job, j.row.seq, j.row.s, j.asker};
         return true;
     }

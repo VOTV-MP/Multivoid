@@ -35,7 +35,7 @@ constexpr int         kLeast = 64, kMost = 1024;  // objects made in one tick: a
 constexpr uint64_t    kBoundMs = 180000;          // a world never ready, or no reuse at all, says INVALID after this; never a fail
 
 struct Kept {
-    int32_t                                 index = -1;
+    R::SlotId                                 index;
     ue_wrap::CachedObjRef                   ref;
     std::unique_ptr<coop::element::Element> element;  // a host id of its own while it is kept, of no type a lane walks
 };
@@ -64,7 +64,7 @@ void* MakeOne() {
 }
 
 // False when the drill has ended.
-bool Keep(void* obj, int32_t index) {
+bool Keep(void* obj, R::SlotId index) {
     Kept k;
     k.index = index;
     k.ref.Set(obj);
@@ -93,21 +93,23 @@ void MakeAndCompare() {
         void* const obj = MakeOne();
         if (!obj) return Finish(Outcome::Invalid, "the engine made no object");
         ++g_made;
-        const int32_t index = R::InternalIndexOf(obj);
+        const R::SlotId index = R::SlotOf(obj);
         const auto    it = g_kept.find(obj);
         if (it != g_kept.end()) ++g_sameAddress;
-        if (it == g_kept.end() || it->second.index != index) {
+        if (it == g_kept.end() || it->second.index.index != index.index) {
             if (!Keep(obj, index)) return;
             continue;
         }
         Kept& k = it->second;
-        const bool byIndex = R::IsLiveByIndex(obj, k.index);
+        const bool byIndex = R::ObjectAt(k.index.index) == obj && !(R::SlotFlags(k.index.index) & R::slot_flags::Dying);
+        const bool bySlotId = R::IsLiveAt(obj, k.index);
         const bool byRef = k.ref.Alive() || k.ref.Get() != nullptr;
         const bool byElement = k.element->LiveActor() != nullptr;
         UE_LOGI("slot_reuse_drill: tick %d: object %d is born at the kept address %p in the kept slot %d: pointer and index "
-                "say %s, the reference %s, the element %s", g_round, i, obj, k.index, byIndex ? "live" : "dead",
-                byRef ? "live" : "dead", byElement ? "live" : "dead");
+                "say %s, the SlotId %s, the reference %s, the element %s", g_round, i, obj, k.index.index,
+                byIndex ? "live" : "dead", bySlotId ? "live" : "dead", byRef ? "live" : "dead", byElement ? "live" : "dead");
         if (!byIndex) return Finish(Outcome::Invalid, "the pointer and index were not fooled: the case was not made");
+        if (bySlotId) return Finish(Outcome::Fail, "the SlotId takes another object for the kept one");
         if (byRef) return Finish(Outcome::Fail, "the reference takes another object for the kept one");
         if (byElement) return Finish(Outcome::Fail, "the element takes another object for its actor");
         const coop::element::ElementId id = k.element->GetId();

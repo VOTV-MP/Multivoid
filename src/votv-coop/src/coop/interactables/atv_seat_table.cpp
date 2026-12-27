@@ -174,21 +174,21 @@ bool PassengerAnywhere(uint8_t slot) {
     if (slot == 0xFF) return false;   // 0xFF is the free row, never a slot
     for (const auto& kv : coop::atv_sync::detail::g_atvs) {
         const AtvEntry& e = kv.second;
-        if (!R::IsLiveByIndex(e.actor, e.idx)) continue;
+        if (!R::IsLiveAt(e.actor, e.idx)) continue;
         for (int i = 0; i < kPassengerSeats; ++i)
             if (e.seatPassenger[i] == slot) return true;
     }
     return false;
 }
 
-void* ResolveAtv(const std::wstring& key, int32_t& atvIdx) {
+void* ResolveAtv(const std::wstring& key, R::SlotId& atvIdx) {
     const AtvEntry* e = coop::atv_sync::FindEntry(key);
-    if (!e || !R::IsLiveByIndex(e->actor, e->idx)) return nullptr;
+    if (!e || !R::IsLiveAt(e->actor, e->idx)) return nullptr;
     atvIdx = e->idx;
     return e->actor;
 }
 
-bool ResolveSeat(const std::wstring& key, uint8_t seatIndex, void*& atv, int32_t& atvIdx, ue_wrap::FVector& loc,
+bool ResolveSeat(const std::wstring& key, uint8_t seatIndex, void*& atv, R::SlotId& atvIdx, ue_wrap::FVector& loc,
                  ue_wrap::FRotator& rot) {
     if (seatIndex > kPassengerSeats) return false;
     void* actor = ResolveAtv(key, atvIdx);

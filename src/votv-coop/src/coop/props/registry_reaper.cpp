@@ -89,7 +89,7 @@ bool Tick(coop::net::Session& session, bool worldUp) {
         // to OOM within a minute; at a non-gameplay world the shadows sit inert and the reaper
         // cleans them on the next gameplay entry. The reader is world_identity's classification,
         // resolved through the immortal GameInstance chain, which the dying world cannot hold
-        // alive: a cache revalidated by IsLiveByIndex kept answering with the dying world (not yet
+        // alive: a cache revalidated by IsLiveAt kept answering with the dying world (not yet
         // flagged) and left the quit-to-menu flee unreachable, the body standing on the host. No
         // walk: a memo refreshed at 10 Hz.
         const auto  kind  = ue_wrap::world_identity::CurrentWorldKind();

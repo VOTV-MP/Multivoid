@@ -150,7 +150,7 @@ DecalElement* Mint(void* decal, const coop::grime_sync::FoundDecal* found = null
     const ElementId eid = Registry::Get().AllocHostId(el.get());
     if (eid == kInvalidId) return nullptr;
     el->ref.Set(decal);
-    el->SetActor(decal, R::InternalIndexOf(decal));
+    el->SetActor(decal, R::SlotOf(decal));
     el->cls = found->key.cls;
     el->bits[0] = found->key.x;
     el->bits[1] = found->key.y;
@@ -179,7 +179,7 @@ void OnDecalEnd(const DS::Death& d) {
     if (!el) return;
     coop::grime_sync::CountEnd(d.streamedOut);
     // The actor ended before this drain; it is read only while its slot still holds it under the serial it ended with.
-    const bool held = R::ObjectAt(d.actorIndex) == d.actor && R::SlotSerial(d.actorIndex) == d.actorSerial;
+    const bool held = R::IsSlotStill(d.actor, d.slot);
     if (d.streamedOut) {
         if (!g_streamSaid) {
             g_streamSaid = true;

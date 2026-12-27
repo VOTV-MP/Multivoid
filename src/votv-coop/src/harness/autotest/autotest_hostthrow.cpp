@@ -98,7 +98,7 @@ void RunClient() {
     const ULONGLONG tEnd = t0 + 360000;
     // Kept across ticks, so each pointer travels with its object-array slot: a clump dies at its
     // land, and IsLive on a freed pointer can read true.
-    struct Seen { void* actor; int32_t idx; };
+    struct Seen { void* actor; R::SlotId idx; };
     auto clumps = std::make_shared<std::vector<Seen>>();
     // A clump whose read failed: its unread sample is logged once, and since a failed read of a live
     // actor faults again it is not read again. Serial-checked, so a new clump in the same slot is read;
@@ -111,14 +111,14 @@ void RunClient() {
             if (refresh) {
                 clumps->clear();
                 for (void* o : R::FindObjectsByClass(L"prop_garbageClump_C"))
-                    if (o) clumps->push_back(Seen{o, R::InternalIndexOf(o)});
+                    if (o) clumps->push_back(Seen{o, R::SlotOf(o)});
                 unreadable->erase(std::remove_if(unreadable->begin(), unreadable->end(),
                                                  [](const ue_wrap::CachedObjRef& u) { return !u.Get(); }),
                                   unreadable->end());
             }
             for (const Seen& c : *clumps) {
                 void* o = c.actor;
-                if (!R::IsLiveByIndex(o, c.idx) || !ue_wrap::prop::IsGarbageClump(o)) continue;
+                if (!R::IsLiveAt(o, c.idx) || !ue_wrap::prop::IsGarbageClump(o)) continue;
                 bool skip = false;
                 for (const ue_wrap::CachedObjRef& u : *unreadable) if (u.Is(o)) { skip = true; break; }
                 if (skip) continue;

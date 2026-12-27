@@ -44,9 +44,9 @@ coop::net::SkinRecord g_record; // what peers are told: RecordOf(g_skin, g_backu
 std::string g_appliedSkin;      // what's applied to the current pawn generation
 bool        g_applied = false;
 void*       g_pawn = nullptr;   // current pawn generation
-int32_t     g_pawnIdx = -1;
+R::SlotId     g_pawnIdx;
 void*       g_native = nullptr; // pristine kel mesh of this generation (pre-swap)
-int32_t     g_nativeIdx = -1;
+R::SlotId     g_nativeIdx;
 clock::time_point g_lastConverge{};
 // The choice we have already warned about, so the warning is one per CHOICE and not
 // one per tick for as long as a pak stays missing.
@@ -142,7 +142,7 @@ std::string LocalBackupSkinCopy() {
 }
 
 void* NativeBodyMesh() {
-    if (g_native && R::IsLiveByIndex(g_native, g_nativeIdx)) return g_native;
+    if (g_native && R::IsLiveAt(g_native, g_nativeIdx)) return g_native;
     return nullptr;
 }
 
@@ -268,13 +268,13 @@ void Tick() {
         g_pawn = nullptr;  // level transition/menu: next pawn is a fresh generation
         return;
     }
-    if (local != g_pawn || !R::IsLiveByIndex(g_pawn, g_pawnIdx)) {
+    if (local != g_pawn || !R::IsLiveAt(g_pawn, g_pawnIdx)) {
         // New pawn generation (first world, level change, respawn): re-capture the
         // pristine kel mesh BEFORE any swap and re-apply the desired skin.
         g_pawn = local;
-        g_pawnIdx = R::InternalIndexOf(local);
+        g_pawnIdx = R::SlotOf(local);
         g_native = nullptr;
-        g_nativeIdx = -1;
+        g_nativeIdx = {};
         g_applied = false;
         // A miss kept from the load of this world says nothing of the world that stands now.
         coop::client_model::ForgetMisses();
@@ -283,7 +283,7 @@ void Tick() {
         void* mesh = Pup::GetMeshPlayerVisibleAsset(local);
         if (!mesh) return;  // save-load hasn't dressed the player yet -- wait
         g_native = mesh;
-        g_nativeIdx = R::InternalIndexOf(mesh);
+        g_nativeIdx = R::SlotOf(mesh);
         UE_LOGI("local_body: native kel mesh captured (%p) for pawn %p", g_native, g_pawn);
         // The one moment a body surely wears it: a nameplate's lift over another skin's head is counted from this one's.
         coop::plate_lift::NoteNativeBody(Pup::GetMeshPlayerVisibleComponent(local));

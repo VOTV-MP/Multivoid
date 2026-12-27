@@ -60,8 +60,8 @@ std::unordered_set<void*> g_claimedActors;
 // it owes nothing to a bracket and survives BeginClaimTracking. Emptied wherever a sweep has
 // adjudicated the world, and at teardown, so it holds at most what one player made between two
 // joins. See RecordSelfAuthored.
-// Keyed by the actor with its slot's serial at the record, so a successor at the same address is not spared.
-std::unordered_map<void*, int32_t> g_selfAuthored;
+// Keyed by the actor with its SlotId at the record, so a successor at the same address is not spared.
+std::unordered_map<void*, R::SlotId> g_selfAuthored;
 bool g_claimTrackingActive = false;
 
 // The deferred sweep: SnapshotComplete arms it, TickClientReconcile fires it once the load tail
@@ -92,7 +92,7 @@ bool Spared(void* actor, const std::wstring& cls, bool onHandAxis) {
     // A shot's show copy (coop/shots/shot_show) is display no snapshot names, and is never divergence.
     if (coop::shots::show::IsCopy(actor)) return true;
     const auto it = g_selfAuthored.find(actor);
-    if (it != g_selfAuthored.end() && R::SlotSerial(R::InternalIndexOf(actor)) == it->second) return true;
+    if (it != g_selfAuthored.end() && R::IsSlotStill(actor, it->second)) return true;
     return coop::prop_lifecycle::IsPerPlayerPropClass(cls);
 }
 }  // namespace (file-local claim/sweep state)
@@ -118,7 +118,7 @@ void RecordSelfAuthored(void* actor) {
     // its seam was a no-op and BeginClaimTracking would have cleared it anyway. What saved it that
     // run was the host's echo landing first; a slower round trip would not have.
     if (!actor) return;
-    g_selfAuthored[actor] = R::AllocateSlotSerial(R::InternalIndexOf(actor));
+    g_selfAuthored[actor] = R::SlotOf(actor);
 }
 
 void BeginClaimTracking() {
@@ -286,7 +286,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
         int idxUniverse = 0, idxClaimed = 0, idxEvicted = 0;
         for (const auto& ke : keyedIdx) {
             if (!ke.actor) continue;
-            if (!R::IsLiveByIndex(ke.actor, ke.internalIdx)) {
+            if (!R::IsLiveAt(ke.actor, ke.internalIdx)) {
                 // A dead entry is evicted now: an element-less keyed entry has no registry row, so
                 // the reaper never sees it; this sweep and DrainDeadTrackedKeys are its only
                 // collectors.

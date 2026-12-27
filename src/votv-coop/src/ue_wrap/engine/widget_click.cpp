@@ -183,13 +183,13 @@ bool AppendEntry(void* widget, int32_t off, const R::FName& fnName) {
     const auto* hdr = reinterpret_cast<const Header*>(static_cast<const uint8_t*>(widget) + off);
     std::vector<ScriptDelegate> next;
     if (hdr->data && hdr->num > 0 && hdr->num <= hdr->max) next.assign(hdr->data, hdr->data + hdr->num);
-    const int32_t idx = R::InternalIndexOf(widget);
+    const R::SlotId idx = R::SlotOf(widget);
     // An unbind leaves the engine's entry, so a re-bind finds it and adds nothing: one entry is one callback.
     for (const ScriptDelegate& d : next)
-        if (d.objectIndex == idx && d.functionName.ComparisonIndex == fnName.ComparisonIndex &&
+        if (d.objectIndex == idx.index && d.functionName.ComparisonIndex == fnName.ComparisonIndex &&
             d.functionName.Number == fnName.Number)
             return true;
-    next.push_back(ScriptDelegate{idx, R::AllocateSlotSerial(idx), fnName});
+    next.push_back(ScriptDelegate{idx.index, idx.serial, fnName});
     return save_record::ReplaceArray(widget, off, next.data(), static_cast<int32_t>(next.size()),
                                      static_cast<int32_t>(sizeof(ScriptDelegate)));
 }

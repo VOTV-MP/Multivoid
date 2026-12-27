@@ -450,7 +450,7 @@ void Tick() {
     // its slot index here is safe; the pointer and the index are kept as identity and never read.
     void* cyc = DNC::Cycle();
     if (!cyc) return;
-    const int32_t idx = R::InternalIndexOf(cyc);
+    const int32_t idx = R::SlotIndexOf(cyc);
     if (cyc != g_armedCycle || idx != g_armedCycleIdx) {
         g_armedCycle = cyc;
         g_armedCycleIdx = idx;

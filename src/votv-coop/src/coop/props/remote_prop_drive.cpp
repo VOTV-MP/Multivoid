@@ -370,7 +370,7 @@ void ResolveAndStartDrive(int slot, const coop::net::PropPoseSnapshot& pose) {
     coop::prop_park::Park(prop, mesh);
     coop::swinger_join_pose::Forget(keyW);   // the stream is newer than a connect pose parked for this lid
     g_drives[slot].actor = prop;
-    g_drives[slot].actorIdx = R::InternalIndexOf(prop);  // live here; cache for LiveActor()
+    g_drives[slot].actorIdx = R::SlotOf(prop);  // live here; cache for LiveActor()
     g_drives[slot].mesh  = mesh;
     g_drives[slot].lastKey.assign(pose.key.data, pose.key.len);
     g_drives[slot].lastEid = pose.elementId;

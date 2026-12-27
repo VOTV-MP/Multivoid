@@ -119,19 +119,19 @@ bool Newer(uint32_t a, uint32_t b) { return static_cast<int32_t>(a - b) > 0; }
 
 // ---- the window singleton, found by the shared scan ----
 void*    g_window = nullptr;
-int32_t  g_windowIdx = -1;
+R::SlotId  g_windowIdx;
 uint32_t g_windowGen = 0;
 uint64_t g_windowKey = 0;
 uint64_t g_keyTriedMs = 0;   // the last time an empty identity was read: one read a second until the window has one
 void*    g_scanFound = nullptr;
-int32_t  g_scanIdx = -1;
+R::SlotId  g_scanIdx;
 
-void HubPassBegin(void*, bool) { g_scanFound = nullptr; g_scanIdx = -1; }
+void HubPassBegin(void*, bool) { g_scanFound = nullptr; g_scanIdx = {}; }
 
 void HubMatch(void*, void* obj) {
     if (R::NameStartsWith(R::NameOf(obj), L"Default__") || !R::IsLive(obj)) return;
     g_scanFound = obj;
-    g_scanIdx = R::InternalIndexOf(obj);
+    g_scanIdx = R::SlotOf(obj);
 }
 
 size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
@@ -139,9 +139,9 @@ size_t HubPassComplete(void*, bool isFull, uint32_t worldGen) {
     if (g_scanFound) {
         g_window = g_scanFound;
         g_windowIdx = g_scanIdx;
-    } else if (isFull || !R::IsLiveByIndex(g_window, g_windowIdx)) {
+    } else if (isFull || !R::IsLiveAt(g_window, g_windowIdx)) {
         g_window = nullptr;
-        g_windowIdx = -1;
+        g_windowIdx = {};
     }
     g_windowGen = worldGen;
     if (g_window != before) {
@@ -163,7 +163,7 @@ void RegisterWithScanHub() {
 
 void* ResolveWindow() {
     if (g_windowGen != ue_wrap::world_identity::Generation()) return nullptr;
-    return R::IsLiveByIndex(g_window, g_windowIdx) ? g_window : nullptr;
+    return R::IsLiveAt(g_window, g_windowIdx) ? g_window : nullptr;
 }
 
 // The window's key: the hash of its portable identity, the same on every peer of one world. Cached for the window's life; a window whose
