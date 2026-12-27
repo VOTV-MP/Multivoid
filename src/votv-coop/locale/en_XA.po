@@ -574,6 +574,9 @@ msgstr "[[1 to %d]]"
 msgid "10 minutes"
 msgstr "[[10 minutes]]"
 
+msgid "18+: the others see your backup skin."
+msgstr "[[18+: the others see your backup skin.]]"
+
 msgid "3D printer models"
 msgstr "[[3D printer models]]"
 
@@ -1064,6 +1067,9 @@ msgstr "[[Check for an update]]"
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "[[Checking your saved keybinds against the game's keys...]]"
 
+msgid "Choose a model on the left."
+msgstr "[[Choose a model on the left.]]"
+
 msgid "Choose files..."
 msgstr "[[Choose files...]]"
 
@@ -1156,6 +1162,9 @@ msgstr "[[Continue anyway]]"
 
 msgid "Convert a model"
 msgstr "[[Convert a model]]"
+
+msgid "Converting..."
+msgstr "[[Converting...]]"
 
 msgid "Copied"
 msgstr "[[Copied]]"
@@ -1338,6 +1347,12 @@ msgstr "[[Download]]"
 msgid "Download and show"
 msgstr "[[Download and show]]"
 
+msgid "Download and wear"
+msgstr "[[Download and wear]]"
+
+msgid "Download only"
+msgstr "[[Download only]]"
+
 msgid "Downloaded files"
 msgstr "[[Downloaded files]]"
 
@@ -1346,6 +1361,9 @@ msgstr "[[Downloaded files are not copied: they are downloaded again when needed
 
 msgid "Downloading the world..."
 msgstr "[[Downloading the world...]]"
+
+msgid "Downloading..."
+msgstr "[[Downloading...]]"
 
 msgid "Dream"
 msgstr "[[Dream]]"
@@ -1474,6 +1492,10 @@ msgstr "[[Forgets your answers, so every server asks you again.]]"
 msgid "Forward UDP port %u in your router for friends outside your network."
 msgstr "[[Forward UDP port %u in your router for friends outside your network.]]"
 
+#, c-format
+msgid "Found: %d"
+msgstr "[[Found: %d]]"
+
 msgid "Free camera"
 msgstr "[[Free camera]]"
 
@@ -1513,6 +1535,13 @@ msgstr "[[Get out first: nobody was brought into a vehicle.]]"
 
 msgid "Getting a code..."
 msgstr "[[Getting a code...]]"
+
+#, c-format
+msgid "GitHub did not answer. This list is from %s."
+msgstr "[[GitHub did not answer. This list is from %s.]]"
+
+msgid "GitHub limits downloads for now. Try again later."
+msgstr "[[GitHub limits downloads for now. Try again later.]]"
 
 msgid "Give it a name."
 msgstr "[[Give it a name.]]"
@@ -1773,6 +1802,9 @@ msgstr "[[Listed: friends find you in Join a game.]]"
 msgid "Loading players..."
 msgstr "[[Loading players...]]"
 
+msgid "Loading the list..."
+msgstr "[[Loading the list...]]"
+
 msgid "Loading the world..."
 msgstr "[[Loading the world...]]"
 
@@ -1849,6 +1881,9 @@ msgstr "[[Mode: %s. The host changes these in Start game, before the world is lo
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "[[Mode: %s. You change these in Start game, before the world is loaded.]]"
+
+msgid "Model catalog"
+msgstr "[[Model catalog]]"
 
 msgid "Models the host prints on the 3D printer. Without them you see a grey box."
 msgstr "[[Models the host prints on the 3D printer. Without them you see a grey box.]]"
@@ -2114,6 +2149,9 @@ msgstr "[[Not sent: the host changed the chat. Up arrow brings your line back.]]
 msgid "Nothing"
 msgstr "[[Nothing]]"
 
+msgid "Nothing found."
+msgstr "[[Nothing found.]]"
+
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "[[Nothing is downloaded until you choose. These are the server's own files.]]"
 
@@ -2370,6 +2408,10 @@ msgstr "[[Point at a rule to read what it does.]]"
 msgid "Points"
 msgstr "[[Points]]"
 
+#, c-format
+msgid "Polygons: %1$d. File size: %2$s MB."
+msgstr "[[Polygons: %1$d. File size: %2$s MB.]]"
+
 msgid "Popup"
 msgstr "[[Popup]]"
 
@@ -2597,6 +2639,9 @@ msgstr "[[Scripted hacker text appears on the computer console.]]"
 msgid "Search %d items"
 msgstr "[[Search %d items]]"
 
+msgid "Search by name"
+msgstr "[[Search by name]]"
+
 msgid "Search events: name, category, time"
 msgstr "[[Search events: name, category, time]]"
 
@@ -2667,6 +2712,9 @@ msgstr "[[Shiny parts look flat.]]"
 
 msgid "Show"
 msgstr "[[Show]]"
+
+msgid "Show 18+"
+msgstr "[[Show 18+]]"
 
 msgid "Show hunger"
 msgstr "[[Show hunger]]"
@@ -2992,6 +3040,10 @@ msgstr "[[The base power cuts out, then fluorescent tubes fall from above.]]"
 msgid "The body is not shaped like a player's."
 msgstr "[[The body is not shaped like a player's.]]"
 
+#, c-format
+msgid "The catalog is kept by wootguy (%s). Each model has its own author. Files come from GitHub, which sees your IP address."
+msgstr "[[The catalog is kept by wootguy (%s). Each model has its own author. Files come from GitHub, which sees your IP address.]]"
+
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "[[The change holds until you close the game: the settings file could not be written.]]"
 
@@ -3040,6 +3092,10 @@ msgstr "[[The download of the host's world stopped part way through.]]"
 
 msgid "The file cannot be opened."
 msgstr "[[The file cannot be opened.]]"
+
+#, c-format
+msgid "The file could not be saved. Folder: %s"
+msgstr "[[The file could not be saved. Folder: %s]]"
 
 msgid "The file is damaged or not allowed."
 msgstr "[[The file is damaged or not allowed.]]"
@@ -3359,6 +3415,9 @@ msgstr "[[The join failed before it started. The log has the error.]]"
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "[[The language of the mod's texts. Automatic follows the game's language. A change applies at once.]]"
 
+msgid "The list could not be loaded. Open the tab again to retry."
+msgstr "[[The list could not be loaded. Open the tab again to retry.]]"
+
 #, c-format
 msgid "The list holds at most %d models."
 msgstr "[[The list holds at most %d models.]]"
@@ -3372,6 +3431,9 @@ msgid_plural "The mod was updated: %u of your bags came back empty. The host kee
 msgstr[0] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
 msgstr[1] "[[The mod was updated: %u of your bags came back empty. The host keeps your old profile.]]"
 
+msgid "The model could not be downloaded. Try again."
+msgstr "[[The model could not be downloaded. Try again.]]"
+
 msgid "The model has nothing to show."
 msgstr "[[The model has nothing to show.]]"
 
@@ -3380,6 +3442,9 @@ msgstr "[[The model has other looks; the first was taken.]]"
 
 msgid "The model has too many polygons or too large a picture."
 msgstr "[[The model has too many polygons or too large a picture.]]"
+
+msgid "The model is added to \"My skins\"."
+msgstr "[[The model is added to \"My skins\".]]"
 
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight.]]"
@@ -3507,6 +3572,9 @@ msgstr "[[The server list refused to list this game (%s).]]"
 msgid "The server list refused to list this game."
 msgstr "[[The server list refused to list this game.]]"
 
+msgid "The site does not have this model any more."
+msgstr "[[The site does not have this model any more.]]"
+
 msgid "The skeleton does not fit: no bone for the calf."
 msgstr "[[The skeleton does not fit: no bone for the calf.]]"
 
@@ -3615,6 +3683,9 @@ msgstr "[[There are too many creatures here already.]]"
 
 msgid "There is no .mdl file there."
 msgstr "[[There is no .mdl file there.]]"
+
+msgid "There is no folder for downloaded files."
+msgstr "[[There is no folder for downloaded files.]]"
 
 msgid "There is no player key here: hosts will see you as a new player."
 msgstr "[[There is no player key here: hosts will see you as a new player.]]"
@@ -4658,6 +4729,9 @@ msgstr "[[new messages below]]"
 
 msgid "no microphone"
 msgstr "[[no microphone]]"
+
+msgid "no picture"
+msgstr "[[no picture]]"
 
 msgid "not available"
 msgstr "[[not available]]"

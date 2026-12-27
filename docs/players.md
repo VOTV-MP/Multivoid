@@ -248,6 +248,12 @@ body says the pick has. A file of the player's own can be renamed and, after a q
 (`coop/skin_import`). "Open the folder" shows the `skins/` folder, and coming back to the game window
 reads it again. The line stands there whether or not the "Join a game" line is hidden. [?]
 
+The tab "Model catalog" (`ui/skins_screen/catalog_page`, `coop/model_catalog`) lists wootguy's catalog of
+Half-Life player models, which GitHub serves: a search by name, adult entries hidden until "Show 18+" is
+ticked, a picture of each. "Download and wear" and "Download only" fetch the model and make it a skin of the
+player's own `skins/` folder as the converter does; nothing is sent to a session, and the tab works in the
+menu and in any world. [?]
+
 #### A GoldSrc model as a skin file
 
 `coop/skin_convert` makes a `.mvskin` from a `.mdl` of version 10, with the `<name>T.mdl` beside it

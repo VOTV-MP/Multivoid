@@ -1,8 +1,8 @@
 // ui/skins_screen/skins_screen.cpp -- the Skins screen's page: built into the menu's switcher at the first press in a
-// menu instance, its two tabs and their footer. My skins' view is made anew at the skin library's news and at the body's
-// skinMoved, the orders on the player's files sent to coop/skin_import; the tab "Convert a model" is convert_page's.
-// Frame work runs only for a built page that is up, or that a sibling stands over: from the main menu's tick and the
-// pause menu's. See ui/skins_screen/skins_screen.h.
+// menu instance, its three tabs and their footer. My skins' view is made anew at the skin library's news and at the
+// body's skinMoved, the orders on the player's files sent to coop/skin_import; the tabs "Model catalog" and "Convert a
+// model" are catalog_page's and convert_page's. Frame work runs only for a built page that is up, or that a sibling
+// stands over: from the main menu's tick and the pause menu's. See ui/skins_screen/skins_screen.h.
 
 #include "ui/skins_screen/skins_screen.h"
 #include "ui/skins_screen/skins_parts.h"
@@ -10,6 +10,7 @@
 #include "coop/dev/skins_convert_red.h"
 #include "coop/dev/skins_screen_red.h"
 #include "coop/mod_data/data_place.h"
+#include "coop/model_catalog/model_catalog.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/player/local_body.h"
 #include "coop/player/roster.h"
@@ -61,6 +62,7 @@ namespace WC   = ue_wrap::widget_click;
 namespace pane = detail::pane;
 namespace tiles = detail::tiles;
 namespace tabs = detail::tabs;
+namespace catalog_page = detail::catalog_page;
 namespace convert_page = detail::convert_page;
 using detail::Tab;
 
@@ -160,8 +162,10 @@ void ShowTab(Tab tab) {
         ShowPane();
     }
     convert_page::Blur();
+    if (tab != Tab::Catalog) catalog_page::Left();
     g_tab = tab;
     tabs::Show(tab);
+    if (tab == Tab::Catalog) catalog_page::Shown();
     if (tab == Tab::Convert) {
         convert_page::OnShown();
         convert_page::Show();
@@ -180,6 +184,10 @@ void ShowConvert() {
 void OnConvertNews() {
     convert_page::ListChanged();
     ShowConvert();
+}
+
+void OnCatalogNews() {
+    if (g_built && g_root.Alive()) catalog_page::Changed(Shown(), Shown() && g_tab == Tab::Catalog);
 }
 
 // ---- the page's own events -----------------------------------------------------------------------------------------
@@ -209,7 +217,7 @@ void MarkAtPress() {
     ShowPane();
 }
 
-// The one way either tab wears a skin. The mark moves when the body says its pick has (local_body::skinMoved), not at
+// The one way any tab wears a skin. The mark moves when the body says its pick has (local_body::skinMoved), not at
 // the press.
 void WearSkin(const std::string& skin) {
     pane::Answer({}, false);
@@ -331,6 +339,7 @@ void CloseWork() {
     ui::skin_thumbs::Hidden();
     pane::EndRename();
     convert_page::Blur();
+    catalog_page::Closed();
     if (RedC::Is(RedC::Arm::LostRows)) convert_page::DevLoseRows();   // [dev] drill
     ui::native_dialog::Close(kDeleteTag);
 }
@@ -376,6 +385,7 @@ void DropPage() {
     ui::native_dialog::Close(kDeleteTag);
     tiles::Forget();
     pane::Forget();
+    catalog_page::Forget();
     convert_page::Forget();
     tabs::Forget();
     g_frame = nullptr;
@@ -403,6 +413,7 @@ bool BuildContent(void* column, void* barDonor, void* backDonor) {
     if (!tiles::Build(list, barDonor, backDonor, &Choose)) return false;
     const pane::Handlers handlers{&Wear, &Rename, &Save, &Cancel, &Delete};
     if (!pane::Build(side, backDonor, handlers)) return false;
+    if (!catalog_page::Build(tabs::Body(Tab::Catalog), barDonor, backDonor, &WearSkin)) return false;
     if (!convert_page::Build(tabs::Body(Tab::Convert), barDonor, backDonor, &WearSkin)) return false;
 
     return tabs::BuildFooter(column, backDonor, &OnFooterClicked);
@@ -493,6 +504,7 @@ void Frame() {
         pane::TakePicture();
         detail::convert_pane::TakePicture();
     }
+    if (g_tab == Tab::Catalog) catalog_page::Frame();
     g_fit.Tick(g_frame, tabs::BackButton(), "list, pane, footer");
 }
 
@@ -567,6 +579,7 @@ void OnSkinMoved() {
     if (!Shown()) return;
     Remake();
     ShowConvert();
+    catalog_page::Refresh();
 }
 
 void OnFront() {
@@ -583,6 +596,7 @@ void Install() {
     LB::Subscribe(&OnNews);
     ui::convert_list::Install();
     ui::convert_list::Subscribe(&OnConvertNews);
+    coop::model_catalog::changed.Add(&OnCatalogNews);
     ui::mod_settings::addSkinPressed.Add(&OnAddSkin);
     coop::local_body::skinMoved.Add(&OnSkinMoved);
     ui::window_filter::cameToFront.Add(&OnFront);
@@ -599,7 +613,8 @@ namespace dev {
 void* PartNow(Part part) {
     if (part == Part::Back) return tabs::BackButton();
     if (part == Part::Entry) return detail::EntryButton();
-    void* const own = pane::PartNow(part);
+    void* own = pane::PartNow(part);
+    if (!own) own = catalog_page::PartNow(part);
     return own ? own : convert_page::PartNow(part);
 }
 

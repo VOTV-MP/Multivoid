@@ -1,4 +1,4 @@
-// ui/skins_screen/skins_tabs.cpp -- what stands around the Skins screen's two tabs: the strip over the body, the two
+// ui/skins_screen/skins_tabs.cpp -- what stands around the Skins screen's three tabs: the strip over the body, the three
 // bodies, one of them shown, and the footer under them. All built once with the page. See ui/skins_screen/skins_parts.h.
 
 #include "ui/skins_screen/skins_parts.h"
@@ -18,12 +18,14 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 namespace WC = ue_wrap::widget_click;
 
+constexpr int kTabs = 3;
+
 ui::native_tabs::Tabs g_strip;
-void* g_box[2] = {};   // of each body: the sized box, which takes no room while it is collapsed
-void* g_body[2] = {};
+void* g_box[kTabs] = {};   // of each body: the sized box, which takes no room while it is collapsed
+void* g_body[kTabs] = {};
 PickedFn g_picked = nullptr;
 void* g_back = nullptr;
-void* g_open = nullptr;      // My skins' primary button
+void* g_open = nullptr;      // the primary button of My skins and of the model catalog
 void* g_convert = nullptr;   // ... and the converter's
 void* g_line = nullptr;
 
@@ -38,11 +40,12 @@ bool Build(void* column, void* donorBtn, PickedFn picked) {
     Forget();
     g_picked = picked;
     void* const strip = BuildBand(column, kTabsBandH, nullptr);
-    if (!strip || !g_strip.Build(strip, donorBtn, {Wide(l10n::T("My skins")), Wide(l10n::T("Convert a model"))}))
+    if (!strip || !g_strip.Build(strip, donorBtn,
+                                 {Wide(l10n::T("My skins")), Wide(l10n::T("Model catalog")), Wide(l10n::T("Convert a model"))}))
         return false;
     for (int i = 0; i < g_strip.Count(); ++i)
         if (!WC::BindClicked(g_strip.Button(i), &OnClicked)) return false;
-    for (int i = 0; i < 2; ++i) {
+    for (int i = 0; i < kTabs; ++i) {
         g_body[i] = BuildBand(column, kBodyH, &g_box[i]);
         if (!g_body[i]) return false;
     }
@@ -55,7 +58,7 @@ void* Button(Tab tab) { return g_strip.Button(static_cast<int>(tab)); }
 
 void Show(Tab tab) {
     g_strip.Paint(static_cast<int>(tab));
-    for (int i = 0; i < 2; ++i)
+    for (int i = 0; i < kTabs; ++i)
         E::SetWidgetVisibility(g_box[i], i == static_cast<int>(tab) ? 4 : 1);   // SelfHitTestInvisible / Collapsed
 }
 
@@ -93,7 +96,7 @@ void Forget() {
         if (button) WC::Unbind(button);
     g_back = g_open = g_convert = g_line = nullptr;
     g_strip.Forget();
-    g_box[0] = g_box[1] = g_body[0] = g_body[1] = nullptr;
+    for (int i = 0; i < kTabs; ++i) g_box[i] = g_body[i] = nullptr;
     g_picked = nullptr;
 }
 

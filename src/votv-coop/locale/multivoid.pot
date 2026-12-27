@@ -709,6 +709,10 @@ msgstr ""
 msgid "10 minutes"
 msgstr ""
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "18+: the others see your backup skin."
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 msgid "3D printer models"
 msgstr ""
@@ -1352,6 +1356,10 @@ msgstr ""
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr ""
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Choose a model on the left."
+msgstr ""
+
 #: src/ui/skins_screen/convert_page.cpp
 msgid "Choose files..."
 msgstr ""
@@ -1473,6 +1481,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/skins_screen/skins_tabs.cpp
 msgid "Convert a model"
+msgstr ""
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Converting..."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1715,6 +1727,14 @@ msgstr ""
 msgid "Download and show"
 msgstr ""
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Download and wear"
+msgstr ""
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Download only"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 msgid "Downloaded files"
 msgstr ""
@@ -1725,6 +1745,10 @@ msgstr ""
 
 #: src/ui/join_cover.cpp
 msgid "Downloading the world..."
+msgstr ""
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Downloading..."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -1886,6 +1910,11 @@ msgstr ""
 msgid "Forward UDP port %u in your router for friends outside your network."
 msgstr ""
 
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "Found: %d"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr ""
@@ -1937,6 +1966,15 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
+msgstr ""
+
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "GitHub did not answer. This list is from %s."
+msgstr ""
+
+#: src/ui/skins_screen/catalog_page.cpp src/ui/skins_screen/catalog_pane.cpp
+msgid "GitHub limits downloads for now. Try again later."
 msgstr ""
 
 #: src/ui/skins_screen/convert_words.cpp
@@ -2132,7 +2170,7 @@ msgstr ""
 msgid "It could not be laid."
 msgstr ""
 
-#: src/ui/skins_screen/convert_pane.cpp
+#: src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/convert_pane.cpp
 #, c-format
 msgid "It is not on the list: the folder holds more than %d skins."
 msgstr ""
@@ -2277,6 +2315,10 @@ msgstr ""
 msgid "Loading players..."
 msgstr ""
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Loading the list..."
+msgstr ""
+
 #: src/ui/join_cover.cpp
 msgid "Loading the world..."
 msgstr ""
@@ -2377,6 +2419,10 @@ msgstr ""
 #: src/ui/world_rules_window.cpp
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
+msgstr ""
+
+#: src/ui/skins_screen/skins_tabs.cpp
+msgid "Model catalog"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -2729,6 +2775,10 @@ msgstr ""
 msgid "Nothing"
 msgstr ""
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Nothing found."
+msgstr ""
+
 #: src/ui/content_offer_dialog.cpp
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr ""
@@ -3055,6 +3105,11 @@ msgstr ""
 msgid "Points"
 msgstr ""
 
+#: src/ui/skins_screen/catalog_pane.cpp
+#, c-format
+msgid "Polygons: %1$d. File size: %2$s MB."
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Popup"
 msgstr ""
@@ -3355,6 +3410,10 @@ msgstr ""
 msgid "Search %d items"
 msgstr ""
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Search by name"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_event_list.cpp
 msgid "Search events: name, category, time"
 msgstr ""
@@ -3447,6 +3506,10 @@ msgstr ""
 
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
+msgstr ""
+
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Show 18+"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -3879,6 +3942,11 @@ msgstr ""
 msgid "The body is not shaped like a player's."
 msgstr ""
 
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "The catalog is kept by wootguy (%s). Each model has its own author. Files come from GitHub, which sees your IP address."
+msgstr ""
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr ""
@@ -3942,6 +4010,11 @@ msgstr ""
 
 #: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file cannot be opened."
+msgstr ""
+
+#: src/ui/skins_screen/catalog_pane.cpp
+#, c-format
+msgid "The file could not be saved. Folder: %s"
 msgstr ""
 
 #: src/ui/skins_screen/skins_screen.cpp src/ui/skins_screen/skins_tiles.cpp
@@ -4363,6 +4436,10 @@ msgstr ""
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr ""
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "The list could not be loaded. Open the tab again to retry."
+msgstr ""
+
 #: src/ui/skins_screen/convert_words.cpp
 #, c-format
 msgid "The list holds at most %d models."
@@ -4379,6 +4456,10 @@ msgid_plural "The mod was updated: %u of your bags came back empty. The host kee
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The model could not be downloaded. Try again."
+msgstr ""
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has nothing to show."
 msgstr ""
@@ -4389,6 +4470,10 @@ msgstr ""
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has too many polygons or too large a picture."
+msgstr ""
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The model is added to \"My skins\"."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -4558,6 +4643,10 @@ msgstr ""
 msgid "The server list refused to list this game."
 msgstr ""
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The site does not have this model any more."
+msgstr ""
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The skeleton does not fit: no bone for the calf."
 msgstr ""
@@ -4699,6 +4788,10 @@ msgstr ""
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
+msgstr ""
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "There is no folder for downloaded files."
 msgstr ""
 
 #: src/ui/data_place_found.cpp
@@ -6060,6 +6153,10 @@ msgstr ""
 msgid "no microphone"
 msgstr ""
 
+#: src/ui/skins_screen/catalog_tiles.cpp
+msgid "no picture"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_place.cpp
 msgid "not available"
 msgstr ""
@@ -6274,7 +6371,7 @@ msgctxt "a file and why it is refused"
 msgid "%1$s: %2$s"
 msgstr ""
 
-#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
+#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"
 msgid "Cancel"
 msgstr ""
@@ -6349,7 +6446,7 @@ msgctxt "button"
 msgid "Turn on"
 msgstr ""
 
-#: src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
+#: src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
 msgctxt "button"
 msgid "Wear"
 msgstr ""

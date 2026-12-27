@@ -21,7 +21,8 @@ The server list is asked only with Master server and relay on (Settings > Multip
 it off the Public tab says so, offers a Turn on button (so does the Join by code window) and asks nothing, a join that needs our relay is refused (`MV-J34`), and
 Join by IP still dials the address typed, and a host with Port forwarding (UDP) still starts with Show in the server browser
 unticked (`coop/net/online_services`, `coop/session/host_start`). Join by code also uses the server list, so it needs Master
-server and relay.
+server and relay. The Skins screen's tab "Model catalog" is not governed by that switch: opening it asks
+GitHub for the list, and the tab says who sees your address `[?]`.
 
 The browser or a typed address produces a session config (`coop/session/session_manager`) and the
 transport connects. Before a seat is spent, the two ends run the admission exchange: the client

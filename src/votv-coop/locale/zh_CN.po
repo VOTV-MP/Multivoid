@@ -700,6 +700,10 @@ msgstr "1 到 %d"
 msgid "10 minutes"
 msgstr "10 分钟"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "18+: the others see your backup skin."
+msgstr "18+：其他人看到的是你的备用皮肤。"
+
 #: src/ui/content_offer_dialog.cpp
 msgid "3D printer models"
 msgstr "3D 打印机模型"
@@ -1346,6 +1350,10 @@ msgstr "检查更新"
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "正在把你保存的按键绑定与游戏的按键核对……"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Choose a model on the left."
+msgstr "请在左侧选择模型。"
+
 #: src/ui/skins_screen/convert_page.cpp
 msgid "Choose files..."
 msgstr "选择文件..."
@@ -1468,6 +1476,10 @@ msgstr "仍然继续"
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/skins_screen/skins_tabs.cpp
 msgid "Convert a model"
 msgstr "转换模型"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Converting..."
+msgstr "正在转换……"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Copied"
@@ -1709,6 +1721,14 @@ msgstr "下载"
 msgid "Download and show"
 msgstr "下载并显示"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Download and wear"
+msgstr "下载并使用"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Download only"
+msgstr "仅下载"
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 msgid "Downloaded files"
 msgstr "已下载的文件"
@@ -1720,6 +1740,10 @@ msgstr "已下载的文件不会复制：需要时会重新下载。"
 #: src/ui/join_cover.cpp
 msgid "Downloading the world..."
 msgstr "正在下载世界……"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Downloading..."
+msgstr "正在下载……"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Dream"
@@ -1884,6 +1908,11 @@ msgstr "清除已记住的选择，之后每个服务器都会重新询问你。
 msgid "Forward UDP port %u in your router for friends outside your network."
 msgstr "要让你网络之外的好友加入，请在路由器上转发 UDP 端口 %u。"
 
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "Found: %d"
+msgstr "找到：%d"
+
 #: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr "自由相机"
@@ -1937,6 +1966,15 @@ msgstr "请先下车：没有把任何人传送到载具里。"
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
 msgstr "正在获取加入码……"
+
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "GitHub did not answer. This list is from %s."
+msgstr "GitHub 没有响应。当前显示的是 %s 的列表。"
+
+#: src/ui/skins_screen/catalog_page.cpp src/ui/skins_screen/catalog_pane.cpp
+msgid "GitHub limits downloads for now. Try again later."
+msgstr "GitHub 暂时限制了下载。请稍后再试。"
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "Give it a name."
@@ -2131,7 +2169,7 @@ msgstr "输入电平"
 msgid "It could not be laid."
 msgstr "放置失败。"
 
-#: src/ui/skins_screen/convert_pane.cpp
+#: src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/convert_pane.cpp
 #, c-format
 msgid "It is not on the list: the folder holds more than %d skins."
 msgstr "该皮肤未显示在列表中：文件夹里的皮肤超过 %d 个。"
@@ -2280,6 +2318,10 @@ msgstr "已列入服务器列表：好友可在“加入游戏”中找到你。
 msgid "Loading players..."
 msgstr "正在加载玩家……"
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Loading the list..."
+msgstr "正在加载列表……"
+
 #: src/ui/join_cover.cpp
 msgid "Loading the world..."
 msgstr "正在加载世界……"
@@ -2381,6 +2423,10 @@ msgstr "模式：%s。房主需在世界加载前到“开始游戏”中更改�
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "模式：%s。你需在世界加载前到“开始游戏”中更改这些规则。"
+
+#: src/ui/skins_screen/skins_tabs.cpp
+msgid "Model catalog"
+msgstr "模型目录"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Models the host prints on the 3D printer. Without them you see a grey box."
@@ -2732,6 +2778,10 @@ msgstr "未发送：房主更改了聊天频道。按上方向键可找回刚才
 msgid "Nothing"
 msgstr "不保留"
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Nothing found."
+msgstr "没有找到模型。"
+
 #: src/ui/content_offer_dialog.cpp
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "在你选择之前不会下载任何内容。这些是服务器自己的文件。"
@@ -3066,6 +3116,11 @@ msgstr "将鼠标移到规则上可查看说明。"
 msgid "Points"
 msgstr "点数"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+#, c-format
+msgid "Polygons: %1$d. File size: %2$s MB."
+msgstr "多边形：%1$d。文件大小：%2$s MB。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Popup"
 msgstr "弹出提示"
@@ -3366,6 +3421,10 @@ msgstr "电脑控制台上出现预先编好的黑客文字。"
 msgid "Search %d items"
 msgstr "搜索 %d 个物品"
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Search by name"
+msgstr "按名称搜索"
+
 #: src/ui/host_tools/host_tools_event_list.cpp
 msgid "Search events: name, category, time"
 msgstr "搜索事件：名称、类别、时间"
@@ -3460,6 +3519,10 @@ msgstr "反光效果不会保留。"
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr "显示"
+
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Show 18+"
+msgstr "显示 18+ 内容"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show hunger"
@@ -3891,6 +3954,11 @@ msgstr "基地停电，随后有荧光灯管从上方掉落。"
 msgid "The body is not shaped like a player's."
 msgstr "模型的体形与玩家角色不符。"
 
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "The catalog is kept by wootguy (%s). Each model has its own author. Files come from GitHub, which sees your IP address."
+msgstr "目录由 wootguy 维护（%s）。每个模型都有各自的作者。文件从 GitHub 下载，GitHub 会看到你的 IP 地址。"
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "设置文件无法写入，因此此更改只保留到你关闭游戏为止。"
@@ -3955,6 +4023,11 @@ msgstr "房主世界的下载中途停止了。"
 #: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file cannot be opened."
 msgstr "无法打开该文件。"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+#, c-format
+msgid "The file could not be saved. Folder: %s"
+msgstr "无法保存文件。文件夹：%s"
 
 #: src/ui/skins_screen/skins_screen.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file is damaged or not allowed."
@@ -4374,6 +4447,10 @@ msgstr "加入还没开始就失败了。错误信息见日志。"
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生效。"
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "The list could not be loaded. Open the tab again to retry."
+msgstr "列表加载失败。请重新打开此标签页。"
+
 #: src/ui/skins_screen/convert_words.cpp
 #, c-format
 msgid "The list holds at most %d models."
@@ -4389,6 +4466,10 @@ msgid "The mod was updated: %u of your bags came back empty. The host keeps your
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgstr[0] "模组已更新：你有 %u 个背包恢复后是空的。房主保留着你的旧玩家数据。"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The model could not be downloaded. Try again."
+msgstr "模型下载失败。请重试。"
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has nothing to show."
 msgstr "模型没有可显示的内容。"
@@ -4400,6 +4481,10 @@ msgstr "模型还有其他外观，这里用的是第一个。"
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has too many polygons or too large a picture."
 msgstr "模型的多边形过多或贴图过大。"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The model is added to \"My skins\"."
+msgstr "模型会添加到“我的皮肤”。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
@@ -4568,6 +4653,10 @@ msgstr "服务器列表拒绝收录这局游戏（%s）。"
 msgid "The server list refused to list this game."
 msgstr "服务器列表拒绝收录这局游戏。"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The site does not have this model any more."
+msgstr "网站上已经没有这个模型了。"
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The skeleton does not fit: no bone for the calf."
 msgstr "骨架不匹配：缺少小腿骨骼。"
@@ -4710,6 +4799,10 @@ msgstr "这里的生物已经太多了。"
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
 msgstr "那里没有 .mdl 文件。"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "There is no folder for downloaded files."
+msgstr "没有用于保存下载文件的文件夹。"
 
 #: src/ui/data_place_found.cpp
 msgid "There is no player key here: hosts will see you as a new player."
@@ -6078,6 +6171,10 @@ msgstr "下方有新消息"
 msgid "no microphone"
 msgstr "没有麦克风"
 
+#: src/ui/skins_screen/catalog_tiles.cpp
+msgid "no picture"
+msgstr "无图片"
+
 #: src/ui/mod_settings/mod_settings_place.cpp
 msgid "not available"
 msgstr "无法访问"
@@ -6292,7 +6389,7 @@ msgctxt "a file and why it is refused"
 msgid "%1$s: %2$s"
 msgstr "%1$s：%2$s"
 
-#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
+#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"
 msgid "Cancel"
 msgstr "取消"
@@ -6367,7 +6464,7 @@ msgctxt "button"
 msgid "Turn on"
 msgstr "开启"
 
-#: src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
+#: src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
 msgctxt "button"
 msgid "Wear"
 msgstr "使用"

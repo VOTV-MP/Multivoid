@@ -190,7 +190,7 @@ uint32_t ChoiceAfter(const std::vector<CL::Row>& rows) {
 
 }  // namespace
 
-bool Build(void* body, void* barDonor, void* soundDonor, convert_pane::WearFn wear) {
+bool Build(void* body, void* barDonor, void* soundDonor, WearFn wear) {
     Forget();
     void* const column = NS::Spawn(L"VerticalBox", body);
     void* const side = column ? NS::Spawn(L"SizeBox", body) : nullptr;

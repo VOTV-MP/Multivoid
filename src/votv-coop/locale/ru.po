@@ -728,6 +728,10 @@ msgstr "от 1 до %d"
 msgid "10 minutes"
 msgstr "10 минут"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "18+: the others see your backup skin."
+msgstr "18+: остальные видят ваш запасной скин."
+
 #: src/ui/content_offer_dialog.cpp
 msgid "3D printer models"
 msgstr "Модели для 3D-принтера"
@@ -1374,6 +1378,10 @@ msgstr "Проверить обновления"
 msgid "Checking your saved keybinds against the game's keys..."
 msgstr "Сверяем сохранённые назначения клавиш с клавишами игры..."
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Choose a model on the left."
+msgstr "Выберите модель слева."
+
 #: src/ui/skins_screen/convert_page.cpp
 msgid "Choose files..."
 msgstr "Выбрать файлы..."
@@ -1496,6 +1504,10 @@ msgstr "Всё равно продолжить"
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/skins_screen/skins_tabs.cpp
 msgid "Convert a model"
 msgstr "Конвертировать модель"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Converting..."
+msgstr "Конвертируется..."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Copied"
@@ -1737,6 +1749,14 @@ msgstr "Скачать"
 msgid "Download and show"
 msgstr "Загружать и показывать"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Download and wear"
+msgstr "Скачать и надеть"
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Download only"
+msgstr "Только скачать"
+
 #: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 msgid "Downloaded files"
 msgstr "Скачанные файлы"
@@ -1748,6 +1768,10 @@ msgstr "Скачанные файлы не копируются: когда по
 #: src/ui/join_cover.cpp
 msgid "Downloading the world..."
 msgstr "Скачивание мира..."
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "Downloading..."
+msgstr "Скачивается..."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Dream"
@@ -1914,6 +1938,11 @@ msgstr "Забывает ваши ответы, и каждый сервер с�
 msgid "Forward UDP port %u in your router for friends outside your network."
 msgstr "Пробросьте на роутере UDP-порт %u для друзей вне вашей сети."
 
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "Found: %d"
+msgstr "Найдено: %d"
+
 #: src/ui/host_tools/host_tools_myself.cpp src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Free camera"
 msgstr "Свободная камера"
@@ -1967,6 +1996,15 @@ msgstr "Сначала выйдите из транспорта: в него н�
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Getting a code..."
 msgstr "Получение кода..."
+
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "GitHub did not answer. This list is from %s."
+msgstr "GitHub не ответил. Показан список от %s."
+
+#: src/ui/skins_screen/catalog_page.cpp src/ui/skins_screen/catalog_pane.cpp
+msgid "GitHub limits downloads for now. Try again later."
+msgstr "GitHub временно ограничил скачивание. Попробуйте позже."
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "Give it a name."
@@ -2161,7 +2199,7 @@ msgstr "Уровень сигнала микрофона"
 msgid "It could not be laid."
 msgstr "Не получилось расстелить или повесить рулон."
 
-#: src/ui/skins_screen/convert_pane.cpp
+#: src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/convert_pane.cpp
 #, c-format
 msgid "It is not on the list: the folder holds more than %d skins."
 msgstr "Скина нет в списке: в папке больше %d скинов."
@@ -2310,6 +2348,10 @@ msgstr "Игра в списке: друзья найдут вас в «Прис
 msgid "Loading players..."
 msgstr "Загрузка игроков..."
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Loading the list..."
+msgstr "Список загружается..."
+
 #: src/ui/join_cover.cpp
 msgid "Loading the world..."
 msgstr "Загрузка мира..."
@@ -2411,6 +2453,10 @@ msgstr "Режим: %s. Хост меняет эти правила на экр�
 #, c-format
 msgid "Mode: %s. You change these in Start game, before the world is loaded."
 msgstr "Режим: %s. Вы меняете эти правила на экране «Start game», до загрузки мира."
+
+#: src/ui/skins_screen/skins_tabs.cpp
+msgid "Model catalog"
+msgstr "Каталог моделей"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Models the host prints on the 3D printer. Without them you see a grey box."
@@ -2762,6 +2808,10 @@ msgstr "Не отправлено: хост сменил каналы чата. 
 msgid "Nothing"
 msgstr "Ничего"
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Nothing found."
+msgstr "Ничего не найдено."
+
 #: src/ui/content_offer_dialog.cpp
 msgid "Nothing is downloaded until you choose. These are the server's own files."
 msgstr "Ничего не скачивается, пока вы не выберете. Это собственные файлы сервера."
@@ -3096,6 +3146,11 @@ msgstr "Наведите на правило, чтобы прочитать, ч�
 msgid "Points"
 msgstr "Очки"
 
+#: src/ui/skins_screen/catalog_pane.cpp
+#, c-format
+msgid "Polygons: %1$d. File size: %2$s MB."
+msgstr "Полигонов: %1$d. Размер файла: %2$s МБ."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Popup"
 msgstr "Всплывающее"
@@ -3396,6 +3451,10 @@ msgstr "В консоли компьютера появляется загото
 msgid "Search %d items"
 msgstr "Поиск предметов (всего %d)"
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Search by name"
+msgstr "Поиск по названию"
+
 #: src/ui/host_tools/host_tools_event_list.cpp
 msgid "Search events: name, category, time"
 msgstr "Поиск событий: название, раздел, время"
@@ -3490,6 +3549,10 @@ msgstr "Блеск не переносится."
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
 msgstr "Показать"
+
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "Show 18+"
+msgstr "Показывать 18+"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Show hunger"
@@ -3921,6 +3984,11 @@ msgstr "На базе пропадает электричество, затем 
 msgid "The body is not shaped like a player's."
 msgstr "Тело модели не похоже по форме на тело игрока."
 
+#: src/ui/skins_screen/catalog_page.cpp
+#, c-format
+msgid "The catalog is kept by wootguy (%s). Each model has its own author. Files come from GitHub, which sees your IP address."
+msgstr "Каталог ведёт wootguy (%s). У каждой модели свой автор. Файлы скачиваются с GitHub, он видит ваш IP-адрес."
+
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "Не удалось записать файл настроек, поэтому изменение будет действовать только до закрытия игры."
@@ -3985,6 +4053,11 @@ msgstr "Загрузка мира хоста оборвалась на полп�
 #: src/ui/skins_screen/convert_words.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file cannot be opened."
 msgstr "Файл не открывается."
+
+#: src/ui/skins_screen/catalog_pane.cpp
+#, c-format
+msgid "The file could not be saved. Folder: %s"
+msgstr "Не удалось сохранить файл. Папка: %s"
 
 #: src/ui/skins_screen/skins_screen.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "The file is damaged or not allowed."
@@ -4406,6 +4479,10 @@ msgstr "Подключиться не удалось ещё на старте. �
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "Язык текстов мода. «Автоматически» — как в игре. Изменение применяется сразу."
 
+#: src/ui/skins_screen/catalog_page.cpp
+msgid "The list could not be loaded. Open the tab again to retry."
+msgstr "Не удалось загрузить список. Откройте вкладку ещё раз."
+
 #: src/ui/skins_screen/convert_words.cpp
 #, c-format
 msgid "The list holds at most %d models."
@@ -4423,6 +4500,10 @@ msgstr[0] "Мод обновился: %u ваша сумка вернулась 
 msgstr[1] "Мод обновился: %u ваши сумки вернулись пустыми. Хост хранит ваш прежний профиль."
 msgstr[2] "Мод обновился: %u ваших сумок вернулись пустыми. Хост хранит ваш прежний профиль."
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The model could not be downloaded. Try again."
+msgstr "Не удалось скачать модель. Попробуйте ещё раз."
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has nothing to show."
 msgstr "В модели нечего показывать."
@@ -4434,6 +4515,10 @@ msgstr "У модели есть и другие варианты внешнос
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has too many polygons or too large a picture."
 msgstr "В модели слишком много полигонов или слишком большая текстура."
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The model is added to \"My skins\"."
+msgstr "Модель появится на вкладке «Мои скины»."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
@@ -4602,6 +4687,10 @@ msgstr "Список серверов не принял эту игру (%s)."
 msgid "The server list refused to list this game."
 msgstr "Список серверов не принял эту игру."
 
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "The site does not have this model any more."
+msgstr "Этой модели на сайте больше нет."
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The skeleton does not fit: no bone for the calf."
 msgstr "Скелет не подходит: нет кости голени."
@@ -4744,6 +4833,10 @@ msgstr "Здесь уже слишком много существ."
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
 msgstr "Там нет файла .mdl."
+
+#: src/ui/skins_screen/catalog_pane.cpp
+msgid "There is no folder for downloaded files."
+msgstr "Нет папки для скачанных файлов."
 
 #: src/ui/data_place_found.cpp
 msgid "There is no player key here: hosts will see you as a new player."
@@ -6114,6 +6207,10 @@ msgstr "новые сообщения ниже"
 msgid "no microphone"
 msgstr "нет микрофона"
 
+#: src/ui/skins_screen/catalog_tiles.cpp
+msgid "no picture"
+msgstr "нет картинки"
+
 #: src/ui/mod_settings/mod_settings_place.cpp
 msgid "not available"
 msgstr "недоступна"
@@ -6328,7 +6425,7 @@ msgctxt "a file and why it is refused"
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
 
-#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
+#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"
 msgid "Cancel"
 msgstr "Отмена"
@@ -6403,7 +6500,7 @@ msgctxt "button"
 msgid "Turn on"
 msgstr "Включить"
 
-#: src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
+#: src/ui/skins_screen/catalog_pane.cpp src/ui/skins_screen/convert_pane.cpp src/ui/skins_screen/skins_pane.cpp
 msgctxt "button"
 msgid "Wear"
 msgstr "Надеть"

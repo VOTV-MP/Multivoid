@@ -5,7 +5,6 @@
 #include "ui/skins_screen/skins_parts.h"
 
 #include "coop/player/skin_label.h"
-#include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/native_row_list.h"
 #include "ui/mod_settings/mod_settings_calls.h"
@@ -22,8 +21,6 @@
 #include <utility>
 
 namespace ui::skins_screen::detail {
-
-std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
 static_assert(coop::skin_file::kMaxBytes == 4u << 20);   // the size the text below names
 
@@ -51,7 +48,6 @@ namespace WC = ue_wrap::widget_click;
 
 using ue_wrap::FLinearColor;
 
-constexpr float kEdgePx = 2.f;
 constexpr float kStripH = 18.f;
 constexpr float kPlateH = 16.f;
 constexpr size_t kNameColumns = 13;   // a name of more columns than this is taken not to fit its tile
@@ -93,31 +89,6 @@ ChooseFn g_choose = nullptr;
 void* g_soundDonor = nullptr;
 
 void Vis(void* widget, bool shown) { E::SetWidgetVisibility(widget, shown ? 3 : 1); }   // HitTestInvisible / Collapsed
-
-// A child of an Overlay, placed and padded before the tree is live.
-void Layer(void* overlay, void* child, uint8_t h, uint8_t v, float left, float top, float right, float bottom) {
-    void* const slot = U::AddChild(overlay, child);
-    if (!slot) return;
-    U::SetSlotAlign(slot, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, h, v);
-    NS::SetSlotPadding(slot, P::off::UOverlaySlot_Padding, left, top, right, bottom);
-}
-
-void* Image(void* outer, const FLinearColor& tint) {
-    void* const image = NS::Spawn(L"Image", outer);
-    if (!image) return nullptr;
-    U::SetImageTintRaw(image, tint);
-    E::SetWidgetVisibility(image, 3);
-    return image;
-}
-
-void* Label(void* outer, const wchar_t* text, int size, const FLinearColor& colour, uint8_t justify) {
-    void* const block = NS::Spawn(L"TextBlock", outer);
-    if (!block) return nullptr;
-    U::StyleTextBlock(block, size, colour, justify);
-    E::SetWidgetText(block, text);
-    E::SetWidgetVisibility(block, 3);
-    return block;
-}
 
 void PaintTile(Tile& t) {
     const bool chosen = !g_chosen.empty() && ::_stricmp(t.key.c_str(), g_chosen.c_str()) == 0;

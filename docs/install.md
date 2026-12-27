@@ -204,6 +204,9 @@ same folder inside the manager's profile), unless you [chose another](#choosing-
 `multivoid.ini.example`, skin pictures (`skin_thumbs`) and `multivoid_thanks.txt`, which the mod makes
 again by itself, stay in the mod's folder whatever you choose `[?]`.
 
+The Skins screen's tab "Model catalog" reads its list, pictures and models from GitHub, which sees your IP
+address when you open the tab; what it downloads is kept in `catalog` beside `content` `[?]`.
+
 Outside it are the logs and reports beside the game's executable and, among the game's saves, the
 backups a host takes (`coop_backup`) and the transfer saves whose names begin with `zcoop_`.
 

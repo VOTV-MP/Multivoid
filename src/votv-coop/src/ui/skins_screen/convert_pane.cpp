@@ -66,15 +66,6 @@ bool g_pictured = false;
 
 void Vis(void* widget, bool shown) { E::SetWidgetVisibility(widget, shown ? 4 : 1); }   // SelfHitTestInvisible / Collapsed
 
-// A box of the pane's column, shown or collapsed whole.
-void* Box(void* column, const wchar_t* cls, float top) {
-    void* const box = NS::Spawn(cls, column);
-    if (!box) return nullptr;
-    if (void* const slot = NS::AddVFill(column, box, 0.f, NS::kFill, NS::kTop))
-        NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, 0.f, top, 0.f, 0.f);
-    return box;
-}
-
 void OnClicked(void* widget, void*) {
     if (!g_id) return;
     if (widget == g_w.tick)
@@ -96,7 +87,7 @@ void OnTyped(void*) {
 }
 
 bool BuildEdit(void* column, void* soundDonor) {
-    g_w.edit = Box(column, L"VerticalBox", 0.f);
+    g_w.edit = BuildBox(column, L"VerticalBox", 0.f);
     void* const label = g_w.edit ? Line(g_w.edit, 11, NS::Dim(), 0.f) : nullptr;
     if (!label) return false;
     Say(label, l10n::T("Name"));
@@ -105,7 +96,7 @@ bool BuildEdit(void* column, void* soundDonor) {
     U::SetSizeBoxHeight(NTF::Box(g_field), kRowH);
     NTF::SetOnChange(g_field, &OnTyped, nullptr);
 
-    void* const mark = Box(g_w.edit, L"HorizontalBox", 6.f);
+    void* const mark = BuildBox(g_w.edit, L"HorizontalBox", 6.f);
     if (!mark || !NS::AddText(mark, Wide(l10n::T("Adults only")).c_str(), 12, NS::Text(), NS::kJustLeft, 1.f)) return false;
     g_w.tick = NSR::BuildCheckButton(NSR::Row{nullptr, mark}, &g_w.tickImage);
     void* const written = Line(g_w.edit, 11, NS::Dim(), 2.f);
@@ -113,7 +104,7 @@ bool BuildEdit(void* column, void* soundDonor) {
     if (!g_w.tick || !written || !g_w.state) return false;
     Say(written, l10n::T("The name and this mark are written into the file."));
 
-    void* const row = Box(g_w.edit, L"HorizontalBox", 8.f);
+    void* const row = BuildBox(g_w.edit, L"HorizontalBox", 8.f);
     g_w.remove = row ? NS::BuildSizedButton(row, soundDonor, Wide(l10n::T("Remove from the list")).c_str(),
                                             NS::kFooterBtnPx, kPaneInnerW, kRowH)
                      : nullptr;
@@ -121,11 +112,11 @@ bool BuildEdit(void* column, void* soundDonor) {
 }
 
 bool BuildMade(void* column, void* soundDonor) {
-    g_w.made = Box(column, L"VerticalBox", 0.f);
+    g_w.made = BuildBox(column, L"VerticalBox", 0.f);
     if (!g_w.made) return false;
     g_w.figure = BuildFigure(g_w.made, &g_w.picture);
     g_w.name = g_w.figure ? Line(g_w.made, 17, NS::Value(), 4.f) : nullptr;
-    g_w.wearRow = g_w.name ? Box(g_w.made, L"HorizontalBox", 6.f) : nullptr;
+    g_w.wearRow = g_w.name ? BuildBox(g_w.made, L"HorizontalBox", 6.f) : nullptr;
     g_w.wear = g_w.wearRow ? NS::BuildSizedButton(g_w.wearRow, soundDonor, Wide(l10n::Tc("button", "Wear")).c_str(),
                                                   NS::kPickListBtnPx, kPaneInnerW, kWearH)
                            : nullptr;

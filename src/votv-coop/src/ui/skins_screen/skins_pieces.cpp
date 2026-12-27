@@ -1,9 +1,10 @@
-// ui/skins_screen/skins_pieces.cpp -- the pieces the Skins screen's two tabs are built of: a band of the window, a
-// pane's framed column, its lines of text, the figure's picture and the box that says Worn. See
+// ui/skins_screen/skins_pieces.cpp -- the pieces the Skins screen's tabs are built of: a band of the window, a pane's
+// framed column, its lines of text and boxes, the figure's picture, the box that says Worn and a tile's layers. See
 // ui/skins_screen/skins_parts.h.
 
 #include "ui/skins_screen/skins_parts.h"
 
+#include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -22,6 +23,8 @@ namespace U  = ue_wrap::umg;
 namespace P  = ue_wrap::profile;
 
 }  // namespace
+
+std::wstring Wide(const char* utf8) { return coop::text::FromUtf8Lossy(utf8); }
 
 void* BuildBand(void* column, float height, void** outBox) {
     void* const box = NS::Spawn(L"SizeBox", column);
@@ -86,6 +89,38 @@ void* BuildFigure(void* column, void** picture) {
     U::SetContent(box, layers);
     NS::AddVFill(column, box, 0.f, NS::kCenter, NS::kTop);
     return box;
+}
+
+void* BuildBox(void* column, const wchar_t* cls, float top) {
+    void* const box = NS::Spawn(cls, column);
+    if (!box) return nullptr;
+    if (void* const slot = NS::AddVFill(column, box, 0.f, NS::kFill, NS::kTop))
+        NS::SetSlotPadding(slot, P::off::UVerticalBoxSlot_Padding, 0.f, top, 0.f, 0.f);
+    return box;
+}
+
+void Layer(void* overlay, void* child, uint8_t h, uint8_t v, float left, float top, float right, float bottom) {
+    void* const slot = U::AddChild(overlay, child);
+    if (!slot) return;
+    U::SetSlotAlign(slot, P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, h, v);
+    NS::SetSlotPadding(slot, P::off::UOverlaySlot_Padding, left, top, right, bottom);
+}
+
+void* Image(void* outer, const ue_wrap::FLinearColor& tint) {
+    void* const image = NS::Spawn(L"Image", outer);
+    if (!image) return nullptr;
+    U::SetImageTintRaw(image, tint);
+    E::SetWidgetVisibility(image, 3);
+    return image;
+}
+
+void* Label(void* outer, const wchar_t* text, int size, const ue_wrap::FLinearColor& colour, uint8_t justify) {
+    void* const block = NS::Spawn(L"TextBlock", outer);
+    if (!block) return nullptr;
+    U::StyleTextBlock(block, size, colour, justify);
+    E::SetWidgetText(block, text);
+    E::SetWidgetVisibility(block, 3);
+    return block;
 }
 
 void* BuildWornBox(void* column) {
