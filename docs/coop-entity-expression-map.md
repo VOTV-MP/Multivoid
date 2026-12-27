@@ -450,9 +450,9 @@ registry recycled that id. `[V]`
   (`coop/world/explosion_request_atv`), which the capture above carries. The ATV is blown until its syncer's
   health is back at 0 or above, the game's own re-arm. A host-synced ATV's death runs natively and needs no
   request. `[?]`
-- **Not requested here.** Every other source (a prop broken, a device run, a prop lit) is its trigger's lane,
-  whose host copy explodes natively and so
-  reaches the capture. A projectile of the client's with no shot sent is not requested and is counted.
+- **Not requested here.** Every other source (a prop broken, a device run, a prop lit) is its trigger's lane, whose
+  host copy explodes natively and so reaches the capture; a break by its author is asked of the host
+  (`coop/props/container_break`). A projectile of the client's with no shot sent is not requested and is counted.
   `[V]`
 - **A cord a player plugs.** A cord's link (its prop's `socket`, the cord's `socket`, the socket's `cord`) is
   the host's: a client's own press and release run the game's verbs, and their outcome goes to the host as a

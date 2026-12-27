@@ -1512,7 +1512,8 @@ enum class ReliableKind : uint16_t {
     // blob on the Default lane (a body past the blob ceiling is logged on the host and not sent). Host-authored: refused
     // at a client from any slot but 0 and dropped on the host; never relayed; not pre-world. See kGarbageBinVersion.
     GarbageBinState = 262,
-    // CLIENT->HOST: a container this client authors (it holds it, threw it or syncs it) took a lethal impact or fire
+    // CLIENT->HOST: a container, or a prop whose break is a blast, that this client authors (it holds it, threw it or
+    // syncs it) took a lethal impact or fire
     // here, which the client cancelled: op 1, the request; the host breaks its own copy by the same lethal call, so
     // the spill is the host's. Or the client's hacksaw is about to complete a cut (sawn): op 1 asks the host to make it,
     // and the host does the whole completion on its own prop. HOST->the requester alone: op 2, the host's refusal with
@@ -3250,7 +3251,7 @@ static_assert(sizeof(DeskShortPayload) == 4, "DeskShortPayload must be 4 bytes")
 inline constexpr uint8_t kGarbageBinVersion = 1;
 inline constexpr uint8_t kGarbageBinCanHold = 0x01, kGarbageBinCanCollect = 0x02;
 
-// A client's break of a container it authors, or its saw's cut of a prop (ContainerBreakRequest, op 1), and the host's
+// A client's break of a container or a blasting prop it authors, or its saw's cut of a prop (ContainerBreakRequest, op 1), and the host's
 // refusal of it (op 2) or its word that the cut is made (op 3).
 inline constexpr uint8_t kContainerBreakAsk      = 1;   // CLIENT->HOST: break this container, or make this cut
 inline constexpr uint8_t kContainerBreakRefused  = 2;   // HOST->the requester: not broken or not cut, with a reason

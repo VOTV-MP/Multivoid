@@ -29,6 +29,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/world/explosion_source.h"  // BlastsWhenBroken
 
 #include <algorithm>
 #include <atomic>
@@ -117,6 +118,11 @@ void* ImpactOf(void* prop) {
     if (s_off < 0) return nullptr;
     void* comp = *reinterpret_cast<void**>(static_cast<uint8_t*>(prop) + s_off);
     return comp && R::IsLive(comp) ? comp : nullptr;
+}
+
+// What a hit or a fire of its author breaks on the host: a container, for its spill, and a prop whose break is a blast.
+bool BreaksOnHost(void* prop) {
+    return ci::IsContainer(prop) || ue_wrap::explosion_source::BlastsWhenBroken(prop);
 }
 
 // The host's own copy breaks by the same lethal call: its `broken` spills, its component destroys it.
@@ -277,7 +283,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
         return;
     }
     void* c = NamedProp(p, key);
-    if (!c || !R::IsLive(c) || (!p.sawn && !ci::IsContainer(c))) {
+    if (!c || !R::IsLive(c) || (!p.sawn && !BreaksOnHost(c))) {
         Refuse(s, slot, key, p, coop::net::kContainerBreakNotFound);
         return;
     }
@@ -326,7 +332,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
     if (!Break(c, p.fire != 0)) { Refuse(s, slot, key, p, coop::net::kContainerBreakNotTaken); return; }
     {
         ++g_broken;
-        UE_LOGI("container_break: slot %d broke '%ls' -- the host's copy breaks and spills (%s, #%u)", slot, key.c_str(),
+        UE_LOGI("container_break: slot %d broke '%ls' -- the host's copy breaks (%s, #%u)", slot, key.c_str(),
                 p.fire ? "fire" : "impact", g_broken);
     }
 }
@@ -378,7 +384,7 @@ void Install(coop::net::Session* session, CutFn cut) {
     g_session.store(session, std::memory_order_release);
 }
 
-// An unkeyed container is not shared state (no peer holds a copy to agree with), so its local break stays. A keyed one
+// An unkeyed one is not shared state (no peer holds a copy to agree with), so its local break stays. A keyed one
 // never breaks on this copy: with the queue full the hit is dropped and logged, not run (a client-first break would put
 // its spill on this client alone while its destroy took the host's copy). MTA's vehicle damage takes no client verdict
 // either (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2430-2431: applied only for the element's syncer).
@@ -386,7 +392,7 @@ bool RequestFromClient(void* owner, bool fire) {
     // The drill's red: the hit runs on this copy and asks the host nothing.
     static const bool s_breakOff = coop::config::ResolveFlag(coop::config_registry::rows::break_request_off);
     if (s_breakOff) return false;
-    if (!owner || !R::IsLive(owner) || !ci::IsContainer(owner)) return false;
+    if (!owner || !R::IsLive(owner) || !BreaksOnHost(owner)) return false;
     const std::wstring key = KeyOf(owner);
     if (key.empty()) return false;
     Payload p{};
