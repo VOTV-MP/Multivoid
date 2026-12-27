@@ -5,6 +5,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/sleep_events_red.h"  // [dev] reds: a death says alive; a leave keeps it
 #include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
@@ -233,7 +234,7 @@ void SendClientRest(coop::net::Session* s) {
     SleepStatePayload p{};
     p.op = static_cast<uint8_t>(SleepOp::ClientRest);
     p.state = static_cast<uint8_t>(g_localState);
-    p.alive = g_diedInRest ? 0 : 1;
+    p.alive = g_diedInRest && !coop::dev::sleep_events_red::Is(coop::dev::sleep_events_red::Red::LifeOff) ? 0 : 1;
     p.bed = g_localBed;
     if (s->SendReliableToSlot(0, coop::net::ReliableKind::SleepState, &p, sizeof(p))) {
         g_sentState = g_localState;
@@ -400,10 +401,12 @@ void OnDisconnectForSlot(int slot) {
     if (!s || !IsHost(s)) return;
     if (slot <= 0 || slot >= static_cast<int>(coop::net::kMaxPeers)) return;
     g_pending[slot].pace.Withdraw();
-    g_alive[slot] = false;  // a leave is no wake
+    // A leave is no wake.
+    const bool alive = coop::dev::sleep_events_red::Is(coop::dev::sleep_events_red::Red::LeaveOff) && g_alive[slot];
+    g_alive[slot] = alive;
     g_lastBed[slot] = WireKey{};
     if (g_state[slot] == SleepPeerState::Awake) return;  // every client already holds it awake
-    SetPeerState(slot, SleepPeerState::Awake, WireKey{}, false);
+    SetPeerState(slot, SleepPeerState::Awake, WireKey{}, alive);
     SendPeerRest(s, -1, slot);
 }
 

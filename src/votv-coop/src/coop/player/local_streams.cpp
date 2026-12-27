@@ -6,6 +6,7 @@
 #include "coop/player/local_streams_ragdoll.h"
 
 #include "coop/dev/dead_body_drill.h"  // [dev] the drill's red arm
+#include "coop/dev/sleep_events_red.h"  // [dev] red: a dead player's pose keeps its health
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/pose_forge.h"    // [dev] a client claiming a place it is not at
 #include "coop/dev/swinger_drill.h"  // NoteReleased
@@ -181,7 +182,9 @@ bool ReadLocalPose(void* local, void* controller, coop::net::PoseSnapshot& out) 
     coop::pose_bases::FillBase(local, out);
     // A dead player's pose says health 0, whatever the save holds and before it resolves: a death that leaves the health (a
     // killer wisp's kill, the game's own kill) is read from this byte alone. A fall that is not a death never does.
-    if (dead && !coop::dev::dead_body_drill::PoseKeepsTheHealth()) out.healthFrac = 0;
+    if (dead && !coop::dev::dead_body_drill::PoseKeepsTheHealth() &&
+        !coop::dev::sleep_events_red::Is(coop::dev::sleep_events_red::Red::LifeOff))
+        out.healthFrac = 0;
     return true;
 }
 

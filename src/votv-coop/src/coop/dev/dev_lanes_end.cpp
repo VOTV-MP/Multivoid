@@ -214,7 +214,7 @@ void EndSession() {
     coop::dev::midnight_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::away_drill::OnDisconnect();  // [dev] INVALID if the session ended under it, its seams and window back
     coop::dev::sleep_drill::OnDisconnect();  // [dev] back to the first phase, the host's nightmare chance restored
-    coop::dev::sleep_events_drill::OnDisconnect();  // [dev] a host whose slot 1 left before the verdict says so
+    coop::dev::sleep_events_drill::OnDisconnect();  // [dev] a host whose last guest left before the verdict says so
     coop::dev::sleep_speedup_drill::OnDisconnect();  // [dev] back to the first phase, the host's nightmare chance restored
     coop::dev::badsun_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::event_relay_drill::OnDisconnect();  // [dev] the client's steps back to the first; the host keeps its krampus

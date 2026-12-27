@@ -17,6 +17,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ue_wrap { struct FVector; }
 
@@ -70,6 +71,8 @@ float GetGlobalTimeDilation();
 // First live bed actor (bed_C or a descendant) in slot order, or null. It asks every class --
 // one-shot use only.
 void* FindBed();
+// Every live bed actor. It asks every class -- one-shot use only.
+std::vector<void*> Beds();
 // The bed actor (bed_C or a descendant) nearest `from`, or null; one pass over the object index per
 // call, one-shot use only. Same descent test as FindBed.
 void* NearestBed(const FVector& from);
@@ -79,5 +82,7 @@ void* NearestBedOfClass(const std::wstring& className, const FVector& from, floa
 // Reflected gamemode.sleep(bed, dropItem=false, ignoreRagdoll=true) -- the
 // native entry incl. its validation gates (event/hunger/ragdoll aborts).
 bool CallSleep(void* bed);
+// Reflected gamemode.sleep with no bed, the same arguments: a rest in no bed, as a faint's.
+bool CallSleepBedless();
 
 }  // namespace ue_wrap::sleep

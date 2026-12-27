@@ -6,6 +6,7 @@
 #include "coop/creatures/creature_class.h"  // IsCreature
 #include "coop/dev/births_red.h"            // [dev] the drill's red arms
 #include "coop/dev/murderfur_red.h"         // [dev] red: a grave copy bears
+#include "coop/dev/sleep_events_red.h"      // [dev] red: a guest bears the sleep events' actors
 #include "coop/dev/rng_roll_census.h"       // channel (a): the guest's deferred spawns the rule leaves alone
 #include "coop/player/level_visit.h"        // InVisitedMap
 #include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope
@@ -156,7 +157,8 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
         CountRefusal(cls, source);
         return SG::Verdict::Cancel;
     }
-    if (NamedIn(cls, kHostsAlone)) {  // before IsShared, which is false for them
+    if (NamedIn(cls, kHostsAlone) &&  // before IsShared, which is false for them
+        !coop::dev::sleep_events_red::Is(coop::dev::sleep_events_red::Red::CopyOn)) {
         if (mirror || SourceIsVisited(source)) return SG::Verdict::Run;
         return RefuseBirth(cls, source, parms, UH::CurrentCallerFrame());
     }

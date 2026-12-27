@@ -2,8 +2,7 @@
 
 #include "coop/world/sleep_events.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
+#include "coop/dev/sleep_events_red.h"  // [dev] the drill's red arms
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/protocol.h"
@@ -36,6 +35,7 @@ namespace coop::sleep_events {
 namespace {
 
 namespace N   = coop::net;
+namespace RED = coop::dev::sleep_events_red;
 namespace SEA = ue_wrap::sleep_event_actors;
 namespace sg  = ue_wrap::script_gate;
 
@@ -60,18 +60,7 @@ std::atomic<N::Session*> g_session{nullptr};
 DevCounts g_dev;
 bool g_watched = false, g_liveSaid = false;
 
-bool Off() {
-    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::sleep_events_off);
-    return off;
-}
-bool JoinOff() {
-    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::sleep_events_join_off);
-    return off;
-}
-bool JudgeOff() {
-    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::sleep_events_judge_off);
-    return off;
-}
+bool Off() { return RED::Is(RED::Red::NoWake); }
 
 N::Session* HostSession() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -97,6 +86,7 @@ void CoastBed(void* bed) {
 // The bed the sleeper's rest named, within reach of its body; null when it rested in none, or none of its class is that
 // near.
 void* SleptBed(int slot, const ue_wrap::FVector& body) {
+    if (RED::Is(RED::Red::NearOff)) return ue_wrap::sleep::NearestBed(body);
     const std::wstring name = coop::sleep_sync::PeerLastBed(slot);
     if (name.empty()) {
         UE_LOGI("sleep_events: slot %d rested in no bed, so no bed moves", slot);
@@ -130,7 +120,7 @@ bool RunBedEvent(N::Session& s, int slot, void* ev) {
     }
     void* const bed = SleptBed(slot, body);
     const bool moved = bed && SEA::MoveBed(bed, at, rot);
-    if (moved) CoastBed(bed);
+    if (moved && !RED::Is(RED::Red::PublishOff)) CoastBed(bed);
     ue_wrap::engine::DestroyActor(ev);
     UE_LOGI("sleep_events: slot %d woke first: the bed event ran for it (bed moved %d, sent to %.0f %.0f %.0f)", slot,
             moved ? 1 : 0, to.X, to.Y, to.Z);
@@ -185,7 +175,7 @@ void OnPeerRest(int slot, N::SleepPeerState state) {
 
 // gamemode.bed is still set here (it is nulled after the broadcast) and is null after a faint.
 void OnBedWokenPost(const sg::Call&) {
-    if (!HostSession()) return;
+    if (!HostSession() || RED::Is(RED::Red::WokenOff)) return;
     if (void* const bed = ue_wrap::sleep::Bed()) CoastBed(bed);
 }
 
@@ -207,6 +197,7 @@ void RunOwedWakes(N::Session& s) {
 
 // ---- the dreamer (HOST sends and judges, CLIENT holds) ----
 bool g_dirty = false;         // HOST: a dreamer's BeginPlay or Destroyed ran since the last send
+N::DreamerPayload g_sent{};   // HOST: [dev red gone_off] the last state broadcast, which that arm compares with
 N::DreamerPayload g_held{};   // CLIENT: the host's dreamer
 
 N::DreamerPayload ReadState() {
@@ -238,6 +229,10 @@ void SendDreamer(N::Session& s) {
     ++g_dev.dreamerEdges;
     if (Off()) return;
     const N::DreamerPayload now = ReadState();
+    if (RED::Is(RED::Red::GoneOff)) {
+        if (std::memcmp(&now, &g_sent, sizeof(now)) == 0) return;
+        g_sent = now;
+    }
     SendState(s, now, -1);
     UE_LOGI("sleep_events: the host's dreamer %s -- every client told", now.waiting ? "waits" : "is gone");
 }
@@ -281,7 +276,8 @@ bool Execute(N::Session& s, const N::DreamerPayload& p, uint8_t slot) {
     SEA::Dreamer d;
     const bool waits = SEA::FirstDreamer(d);
     const std::wstring asked(p.dream.data, p.dream.data + p.dream.len);
-    if (!JudgeOff()) {
+    const bool judged = !RED::Is(RED::Red::JudgeOff);
+    if (judged) {
         if (life == coop::players::PuppetLife::Dead) return Refuse(s, slot, Why::Dead), true;
         if (coop::sleep_sync::PeerState(slot) == N::SleepPeerState::Awake) return Refuse(s, slot, Why::Awake), true;
         if (!waits || d.dream != asked) return Refuse(s, slot, Why::Gone), true;
@@ -293,7 +289,7 @@ bool Execute(N::Session& s, const N::DreamerPayload& p, uint8_t slot) {
     ++g_dev.claimsTaken;
     UE_LOGI("sleep_events: slot %u's nightmare took the dream %ls -- the host's dreamer ends (ended=%d)%s",
             static_cast<unsigned>(slot), d.dream.c_str(), ue_wrap::engine::DestroyActor(d.actor) ? 1 : 0,
-            JudgeOff() ? " [dev red sleep_events_judge_off]" : "");
+            judged ? "" : " [dev red sleep_events_judge_off]");
     return true;
 }
 
@@ -355,7 +351,7 @@ void OnDreamerClaim(const N::DreamerPayload& p, uint8_t senderSlot) {
 void QueueConnectBroadcastForSlot(int slot) {
     N::Session* const s = HostSession();
     if (!s || slot < 1 || slot >= static_cast<int>(N::kMaxPeers) || Off()) return;
-    if (JoinOff()) {
+    if (RED::Is(RED::Red::JoinOff)) {
         UE_LOGI("sleep_events: slot %d's join cut sends no dreamer [dev red sleep_events_join_off]", slot);
         return;
     }
@@ -403,6 +399,7 @@ void OnDisconnect() {
     for (bool& w : g_woke) w = false;
     for (bool& w : g_wakeOwed) w = false;
     g_held = N::DreamerPayload{};
+    g_sent = N::DreamerPayload{};
     g_dirty = false;
     g_refusals.Clear();
 }
