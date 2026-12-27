@@ -214,3 +214,6 @@ jobs:
 
       - name: Server tests (the master and the relay)
         run: cargo test --locked --manifest-path server/Cargo.toml
+
+      - name: Discord bot tests
+        run: cargo test --locked --manifest-path server/discord-bot/Cargo.toml

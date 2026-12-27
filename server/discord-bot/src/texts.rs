@@ -1,0 +1,99 @@
+//! Every word the bot says to a person, English and Russian side by side, so that neither half
+//! can be written without the other. `{n}`, `{games}` and `{people}` are filled in where the
+//! text is used.
+
+/// The language of one answer.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum Lang {
+    En,
+    Ru,
+}
+
+impl Lang {
+    /// Discord sends the asker's own language with a command: `ru` is Russian, anything else,
+    /// or nothing, is English.
+    pub fn from_locale(locale: Option<&str>) -> Lang {
+        match locale {
+            Some("ru") => Lang::Ru,
+            _ => Lang::En,
+        }
+    }
+}
+
+/// One text in both languages.
+pub struct Pair {
+    pub en: &'static str,
+    pub ru: &'static str,
+}
+
+impl Pair {
+    pub fn get(&self, lang: Lang) -> &'static str {
+        match lang {
+            Lang::En => self.en,
+            Lang::Ru => self.ru,
+        }
+    }
+}
+
+macro_rules! texts {
+    ($($name:ident: $en:literal, $ru:literal;)+) => {
+        $(pub const $name: Pair = Pair { en: $en, ru: $ru };)+
+        /// Every pair above, for the test that refuses an empty half.
+        #[cfg(test)]
+        const ALL: &[(&str, &Pair)] = &[$((stringify!($name), &$name)),+];
+    };
+}
+
+texts! {
+    GAMES_COMMAND: "Which games are open right now", "Какие игры сейчас открыты";
+    HEAD: "**{games} open, {people} playing.**", "**Открыто игр: {games}. Играют: {people}.**";
+    // The counted words of HEAD. Russian is worded so that no word changes with the number.
+    ONE_GAME: "{n} game", "{n}";
+    MANY_GAMES: "{n} games", "{n}";
+    ONE_PERSON: "{n} person", "{n}";
+    MANY_PEOPLE: "{n} people", "{n}";
+    ROW_FULL: ", full", ", мест нет";
+    ROW_LOCKED: ", password", ", пароль";
+    REST: "...and {n} more. The whole list is in the game: main menu, Join a game.",
+          "...и ещё {n}. Весь список в игре: главное меню, Присоединиться к игре.";
+    NONE: "Nobody has a game open right now.", "Сейчас нет ни одной открытой игры.";
+    SILENT: "The game list isn't answering. Try again in a minute.",
+            "Список игр не отвечает. Попробуйте через минуту.";
+    SLOW: "Too many commands, wait a minute.", "Слишком много команд, подождите минуту.";
+    NO_NAME: "(no name)", "(без названия)";
+}
+
+#[cfg(test)]
+mod tests {
+    use super::{Lang, ALL};
+
+    #[test]
+    fn no_text_has_an_empty_half() {
+        for (name, pair) in ALL {
+            assert!(!pair.en.trim().is_empty(), "{name} has no English");
+            assert!(!pair.ru.trim().is_empty(), "{name} has no Russian");
+        }
+    }
+
+    // A placeholder present in one language only would print as braces in the other.
+    #[test]
+    fn both_halves_fill_the_same_places() {
+        for (name, pair) in ALL {
+            for place in ["{n}", "{games}", "{people}"] {
+                assert_eq!(
+                    pair.en.contains(place),
+                    pair.ru.contains(place),
+                    "{name}: {place}"
+                );
+            }
+        }
+    }
+
+    #[test]
+    fn only_ru_is_russian() {
+        assert_eq!(Lang::from_locale(Some("ru")), Lang::Ru);
+        for other in [Some("en-US"), Some("uk"), Some("tlh"), Some(""), None] {
+            assert_eq!(Lang::from_locale(other), Lang::En);
+        }
+    }
+}
