@@ -18,9 +18,9 @@ CFG_FLAG(kerfur_inline_off, "kerfur_inline_off", "dev", false, "VOTVCOOP_KERFUR_
     "watched. kerfur_convert_drill=gamer must then end FAIL.")
 CFG_FLAG(kerfus_drill, "kerfus_drill", "dev", false, "VOTVCOOP_KERFUS_DRILL",
     "Drill (BOTH peers): the host stays put; the client presses the plain kerfur (the Kerfus) on, walks to "
-    "a pile the director keeps 10 m from the host, and the Kerfus must settle by the client, not the host; "
+    "a point 15 m off and 10 m from the host, and the Kerfus must settle by the client, not the host; "
     "then the host possesses it, the client walks back once the haunting's energy pin shows, and the Kerfus "
-    "must go off away from where it settled. The rig client joins at the base. '[KERFUS-DRILL] client DONE "
+    "must go off away from where it settled. A world with no Kerfus is given one. '[KERFUS-DRILL] client DONE "
     "PASS|FAIL' ends it; '[KERFUS-DRILL] INVALID' is a step that could not run.")
 CFG_FLAG(kerfus_throw_drill, "kerfus_throw_drill", "dev", false, "VOTVCOOP_KERFUS_THROW_DRILL",
     "Drill (BOTH peers): the host grabs the plain kerfur (the Kerfus) and lets it go or throws it, three times "
