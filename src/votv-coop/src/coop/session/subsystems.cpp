@@ -295,6 +295,7 @@
 #include "coop/items/hotbar_icon_edge.h"
 #include "coop/world/fridge_knock_sync.h"  // the basement fridge's knocks are the host's
 #include "coop/world/screen_visit_sync.h"  // the main desk's TARDIS and toilet Duende
+#include "coop/world/flesh_rain_sync.h"    // the host's flesh rain on every player
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
@@ -525,6 +526,7 @@ void Install(coop::net::Session& session) {
     coop::save_notice::Install(&session);  // the host's world saves: a chat line on every peer, the save animation on a client
     coop::fridge_knock_sync::Install(&session);  // the basement fridge's knocks are the host's
     coop::screen_visit_sync::Install(&session);  // the main desk's visitors: the TARDIS's appear and the Duende's birth
+    coop::flesh_rain_sync::Install(&session);   // the flesh rain is the host's roll, and rains on every player
     coop::skele_chair_sync::Install(&session);  // the skeleton in the centre chair for every player
     coop::woodchipper_chip_sync::Install(&session);  // a woodchipper's chipping on every peer
     coop::photo_flash_sync::Install(&session);  // a camera's shutter and flash on every peer
@@ -610,6 +612,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::desk_snd_fx::OnPeerLeft(slot);  // host-owned teardown of the leaver's loop sounds (broadcast OFF)
     coop::deck_play_sync::OnPeerLeft(slot);
     coop::comp_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and the refiner's decode it began is the host's
+    coop::flesh_rain_sync::OnPeerLeft(slot);  // the rain begun for the leaver ends, found by its served record: before that goes
     coop::served_player::OnPeerLeft(static_cast<uint8_t>(slot));  // robots serving the leaver read the host
     coop::murderfur_hunt::OnPeerLeft(static_cast<uint8_t>(slot));  // a murder kerfur that hunted the leaver chooses again
     coop::walker_lanes::OnPeerLeft(static_cast<uint8_t>(slot));  // a walker that hunted the leaver chooses again, and the level the leaver sent is dropped

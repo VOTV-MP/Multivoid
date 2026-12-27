@@ -342,3 +342,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_soap.inc"
 // The join pose drill and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_join_pose.inc"
+// The flesh rain drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_flesh_rain.inc"

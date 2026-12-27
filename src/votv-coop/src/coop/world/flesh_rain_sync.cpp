@@ -1,0 +1,169 @@
+// coop/world/flesh_rain_sync.cpp -- see coop/world/flesh_rain_sync.h.
+
+#include "coop/world/flesh_rain_sync.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/creatures/served_player.h"
+#include "coop/net/protocol.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/world/sound_relay.h"
+#include "coop/world/spawn_authority.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/flesh_rain.h"
+
+#include <algorithm>
+#include <atomic>
+#include <cstdint>
+#include <vector>
+
+namespace coop::flesh_rain_sync {
+namespace {
+
+namespace N  = coop::net;
+namespace SP = coop::served_player;
+namespace sg = ue_wrap::script_gate;
+namespace E  = ue_wrap::engine;
+namespace FR = ue_wrap::flesh_rain;
+using ue_wrap::FVector;
+
+UE_FACT_FN(kRowBeginPlay, "flesh_rain_sync", L"event_fleshRain_C", L"ReceiveBeginPlay", Declared);
+constexpr int kTagBeginPlay = 0x464C5348;   // 'FLSH'
+constexpr float kReach = 15000.f;           // a rain's clumps fall within 150 m of the camera it reads
+
+std::atomic<N::Session*> g_session{nullptr};
+bool g_watched = false;
+// The rain this module is beginning, for the length of its Finish: its begin play runs as it is.
+void* g_ours = nullptr;
+uint32_t g_played = 0;
+
+bool Off() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::flesh_rain_off);   // [dev] red
+    return s;
+}
+
+N::Session* HostSession() {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    return s && s->connected() && s->role() == N::Role::Host ? s : nullptr;
+}
+
+// Where a player stands on this host: slot 0 its own body, a client its puppet once that took a pose.
+bool PlaceOf(int slot, FVector& at) {
+    auto& reg = coop::players::Registry::Get();
+    if (slot == 0) return reg.Local() && E::TryGetActorLocation(reg.Local(), at);
+    coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
+    return rp && rp->valid() && rp->HasPose() && E::TryGetActorLocation(rp->GetActor(), at);
+}
+
+bool Under(const FVector& at, const std::vector<FVector>& rainedOn) {
+    return std::any_of(rainedOn.begin(), rainedOn.end(), [&](const FVector& r) {
+        return (at.X - r.X) * (at.X - r.X) + (at.Y - r.Y) * (at.Y - r.Y) < kReach * kReach;
+    });
+}
+
+// Begins a rain of `clumps` (below 0: the game's own count) past this module's own gate. Null when it did not begin.
+void* BeginOurs(int32_t clumps) {
+    void* const rain = FR::Begin();
+    if (!rain) return nullptr;
+    if (clumps >= 0 && !FR::SetLeft(rain, clumps)) {
+        ue_wrap::engine::DestroyActor(rain);   // never begun: it would drop the game's own count
+        return nullptr;
+    }
+    g_ours = rain;
+    const bool ok = FR::Finish(rain);
+    g_ours = nullptr;
+    return ok ? rain : nullptr;
+}
+
+void SendCue(N::Session& s, int slot) {
+    N::EventCuePayload p{};
+    p.cueId = kCueFleshRain;
+    const bool sent = s.SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
+    UE_LOGI("flesh_rain_sync: slot %d told of the rain (ok=%d)", slot, sent ? 1 : 0);
+}
+
+// HOST: a rain for `slot`, standing at `at`, unless it stands under one of `rainedOn`, which then gains its place.
+void RainAbout(int slot, const FVector& at, std::vector<FVector>& rainedOn) {
+    if (Under(at, rainedOn)) {
+        UE_LOGI("flesh_rain_sync: slot %d stands under a rain already", slot);
+        return;
+    }
+    void* const rain = SP::SeamsReady(SP::kPlayerCamera) ? BeginOurs(/*clumps=*/-1) : nullptr;
+    const bool served = rain && SP::Serve(rain, static_cast<uint8_t>(slot), SP::kPlayerCamera);
+    if (served) {
+        coop::sound_relay::Mute2DFrom(rain);
+        rainedOn.push_back(at);
+    } else if (rain) {
+        FR::SetLeft(rain, 0);   // unserved, it would rain about the host a second time
+    }
+    UE_LOGI("flesh_rain_sync: a rain for slot %d (begun %d)", slot, served ? 1 : 0);
+}
+
+sg::Verdict OnBeginPlayPre(const sg::Call& c) {
+    if (!c.object || c.object == g_ours) return sg::Verdict::Run;
+    if (coop::spawn_authority::IsActiveClientSession()) {
+        ue_wrap::engine::DestroyActor(c.object);
+        UE_LOGI("flesh_rain_sync: this client's own flesh rain is refused -- the roll is the host's");
+        return sg::Verdict::Cancel;
+    }
+    N::Session* const s = HostSession();
+    if (!s) return sg::Verdict::Run;
+    std::vector<FVector> rainedOn;
+    if (FVector me{}; PlaceOf(0, me)) rainedOn.push_back(me);
+    for (int slot = 1; slot < N::kMaxPeers; ++slot)
+        if (s->IsSlotWorldReady(slot)) {
+            SendCue(*s, slot);
+            if (FVector at{}; PlaceOf(slot, at)) RainAbout(slot, at, rainedOn);
+        }
+    return sg::Verdict::Run;
+}
+
+}  // namespace
+
+void Install(N::Session* session) {
+    g_session.store(session, std::memory_order_release);
+    if (g_watched || Off()) return;
+    g_watched = sg::WatchName(kRowBeginPlay, kTagBeginPlay, &OnBeginPlayPre, nullptr);
+    static bool s_said = false;
+    if (!g_watched && !s_said) {
+        s_said = true;
+        UE_LOGE("flesh_rain_sync: the script gate took no watch on the rain's begin play -- each machine rolls its own rain");
+    }
+}
+
+bool OnCue(const N::EventCuePayload& p) {
+    if (p.cueId != kCueFleshRain) return false;
+    if (Off() || !coop::spawn_authority::IsActiveClientSession()) return true;   // the host's word alone
+    const bool played = BeginOurs(0) != nullptr;
+    if (played) ++g_played;
+    UE_LOGI("flesh_rain_sync: the host's flesh rain plays its intro here (ok=%d)", played ? 1 : 0);
+    return true;
+}
+
+void SendJoin(int slot) {
+    N::Session* const s = HostSession();
+    if (Off() || !s || slot < 1 || slot >= N::kMaxPeers) return;
+    const std::vector<void*> rains = FR::Live();
+    if (std::any_of(rains.begin(), rains.end(), [](void* r) { return FR::Left(r) > 0; })) SendCue(*s, slot);
+}
+
+void OnPeerLeft(int slot) {
+    if (Off() || slot < 1 || !HostSession()) return;
+    for (void* r : FR::Live())
+        if (SP::ServedSlot(r) == slot && FR::SetLeft(r, 0))
+            UE_LOGI("flesh_rain_sync: slot %d left -- the rain begun for it ends", slot);
+}
+
+void OnDisconnect() {
+    g_session.store(nullptr, std::memory_order_release);
+}
+
+uint32_t DevPlayed() { return g_played; }
+
+}  // namespace coop::flesh_rain_sync
