@@ -100,7 +100,7 @@ int CopiesOf(void* actor) {
     return c;
 }
 
-// The krampus's four BeginPlay timers (npc_krampus.cpp:389-404), cleared as kerfur::NeutralizeAiTimers clears kerfur's.
+// The krampus's four BeginPlay timers (npc_krampus.cpp:389-404), cleared as kerfur::ClearOwnTimers clears kerfur's.
 void ClearKrampusTimers(void* actor) {
     bool allRan = true;
     for (const wchar_t* fn : {L"timerButter", L"playerOverlap", L"tryToDespawn", L"safeTp"})

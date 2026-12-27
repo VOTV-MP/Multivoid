@@ -8,6 +8,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/types.h"  // FVector
 
 #include <cstring>
 #include <cwchar>
@@ -270,6 +271,17 @@ bool WriteNameProperty(void* obj, const wchar_t* prop, const wchar_t* name) {
         return false;
     }
     std::memcpy(static_cast<uint8_t*>(obj) + off, &n, sizeof(n));
+    return true;
+}
+
+bool WriteVectorProperty(void* obj, const wchar_t* prop, const FVector& v) {
+    Place at;
+    if (!FindPlace(obj, prop, nullptr, at)) return false;
+    if (at.size != static_cast<int32_t>(sizeof(v)) || !R::NameEquals(R::NameOf(at.type), L"Vector")) {
+        UE_LOGW("field_io: %ls is not a Vector: not written", prop);
+        return false;
+    }
+    std::memcpy(static_cast<uint8_t*>(obj) + at.off, &v, sizeof(v));
     return true;
 }
 

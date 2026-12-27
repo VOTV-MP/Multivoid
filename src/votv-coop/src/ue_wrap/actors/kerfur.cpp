@@ -2,15 +2,22 @@
 
 #include "ue_wrap/actors/kerfur.h"
 
+#include "ue_wrap/actors/creature_body.h"  // ComponentOf
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/kismet_timer.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_component.h"  // SetComponentVisible
+#include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
+#include "ue_wrap/world/world_singleton.h"
 
 #include <cstring>
 #include <cwchar>
@@ -34,7 +41,6 @@ void* ResolveKerfurClass() {
 // FindPropertyOffset returns -1 when absent (>= 0 is a valid offset). The hot reads
 // (ReadKerfurState per tick) never re-walk once these settle.
 int32_t g_offState     = -2;  // TEnumAsByte<enum_kerfurCommand> "State"
-int32_t g_offSpooky    = -2;  // bool "isSpooky"
 int32_t g_offFace      = -2;  // int32 "faceMaterialIndex"
 int32_t g_offKill      = -2;  // bool "kill" (murderfur-mode guard)
 
@@ -42,7 +48,6 @@ void ResolveKerfurOffsets() {
     void* kc = ResolveKerfurClass();
     if (!kc) return;
     if (g_offState  == -2) g_offState  = R::FindPropertyOffset(kc, L"State");
-    if (g_offSpooky == -2) g_offSpooky = R::FindPropertyOffset(kc, L"isSpooky");
     if (g_offFace   == -2) g_offFace   = R::FindPropertyOffset(kc, L"faceMaterialIndex");
     if (g_offKill   == -2) g_offKill   = R::FindPropertyOffset(kc, L"kill");
 }
@@ -91,13 +96,11 @@ bool HasSaveKey(void* actor) {
     return !(w.empty() || w == L"None");  // a non-None key -> this NPC is a save object
 }
 
-bool ReadKerfurState(void* actor, uint8_t& state, bool& spooky, uint8_t& face) {
+bool ReadKerfurState(void* actor, uint8_t& state, uint8_t& face) {
     if (!IsKerfurActor(actor)) return false;
     ResolveKerfurOffsets();
     if (g_offState < 0) return false;
     state  = *reinterpret_cast<const uint8_t*>(reinterpret_cast<const uint8_t*>(actor) + g_offState);
-    spooky = (g_offSpooky >= 0) &&
-             *reinterpret_cast<const bool*>(reinterpret_cast<const uint8_t*>(actor) + g_offSpooky);
     face   = (g_offFace >= 0)
                  ? static_cast<uint8_t>(*reinterpret_cast<const int32_t*>(
                        reinterpret_cast<const uint8_t*>(actor) + g_offFace))
@@ -105,28 +108,96 @@ bool ReadKerfurState(void* actor, uint8_t& state, bool& spooky, uint8_t& face) {
     return true;
 }
 
-void DriveKerfurState(void* actor, uint8_t state, bool spooky) {
+void DriveKerfurState(void* actor, uint8_t state) {
     if (!IsKerfurActor(actor)) return;
     ResolveKerfurOffsets();
     if (g_offState >= 0)
         *reinterpret_cast<uint8_t*>(reinterpret_cast<uint8_t*>(actor) + g_offState) = state;
-    if (g_offSpooky >= 0)
-        *reinterpret_cast<bool*>(reinterpret_cast<uint8_t*>(actor) + g_offSpooky) = spooky;
 }
 
-void NeutralizeAiTimers(void* actor) {
-    if (!IsKerfurActor(actor)) return;
+bool ClearOwnTimers(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
     if (!kismet_timer::Resolved()) {
         static bool sWarned = false;
         if (!sWarned) { sWarned = true;
-            UE_LOGW("kerfur: K2_ClearTimer unresolved -- mirror AI timers NOT neutralized "
-                    "(timer_face/timer_kerf/checkDoor may run local AI on the parked mirror)"); }
-        return;
+            UE_LOGW("kerfur: K2_ClearTimer unresolved -- a copy's timers are NOT cleared (its local AI may run)"); }
+        return false;
     }
-    // K2_ClearTimer(Object, FunctionName) -- the exact inverse of the BP's K2_SetTimerDelegate
-    // ({self, name}) arm (kerfur BeginPlay @8184/@8714/@24444).
-    static const wchar_t* kTimers[3] = {L"timer_face", L"timer_kerf", L"checkDoor"};
-    for (const wchar_t* fn : kTimers) kismet_timer::Clear(actor, fn);
+    // K2_ClearTimer(Object, FunctionName), the inverse of the Blueprint's K2_SetTimerDelegate on {self, name}. Only the
+    // Asmodena arms timerFireball; a class without the function has no such timer.
+    bool ran = true;
+    for (const wchar_t* fn : {L"timer_face", L"timer_kerf", L"checkDoor", L"timerFireball"})
+        ran = kismet_timer::Clear(actor, fn) && ran;
+    return ran;
+}
+
+bool WriteGamemode(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
+    void* const gamemode = world_singleton::Gamemode();
+    return gamemode && field_io::WriteObjectProperty(actor, L"gamemode", gamemode);
+}
+
+bool SetUpHeadCamera(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
+    void* const holder = creature_body::ComponentOf(actor, L"cam");
+    void* const camera = holder ? creature_body::ComponentOf(holder, L"ChildActor") : nullptr;
+    void* base = object_index::ClassByName(L"prop_camera_good_C");
+    if (!camera || !base || !R::IsDescendantOfAny(R::ClassOf(camera), &base, 1)) return false;
+    bool ran = field_io::WriteObjectProperty(actor, L"camera", camera);
+    std::vector<void*> parts;
+    engine::OwnWalkStop stop;
+    ran = engine::OwnPrimitiveComponents(camera, parts, stop) > 0 && ran;
+    for (void* part : parts) ran = engine::SetComponentCollisionEnabled(part, 0) && ran;  // 0: none
+    ran = field_io::WriteBoolProperty(camera, L"active", true) && ran;
+    return component_calls::CallParamlessNamed(camera, L"upd") && ran;
+}
+
+bool MakeFace(void* actor) { return IsKerfurActor(actor) && component_calls::CallParamlessNamed(actor, L"makeFace"); }
+
+bool DestroyFace(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
+    void* const face = creature_body::ComponentOf(actor, L"face");
+    if (!face) return true;
+    const bool destroyed = engine::DestroyActor(face);
+    return field_io::WriteObjectProperty(actor, L"face", nullptr) && destroyed;
+}
+
+bool DropHeld(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
+    if (!creature_body::ComponentOf(actor, L"holdObject")) return true;
+    return component_calls::CallParamlessNamed(actor, L"dropObject");
+}
+
+bool ShowSentient(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
+    // A zeroed frame: setStyle's `contrcut` is false.
+    bool ran = component_calls::CallParamlessNamed(actor, L"setStyle");
+    ran = component_calls::CallParamlessNamed(actor, L"makeSentient") && ran;
+    void* coloured = object_index::ClassByName(L"kerfurOmega_col_C");
+    if (coloured && R::IsDescendantOfAny(R::ClassOf(actor), &coloured, 1))
+        ran = component_calls::CallParamlessNamed(actor, L"setStyle") && ran;
+    return ran;
+}
+
+bool SetFaceAngry(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
+    void* const face = creature_body::ComponentOf(actor, L"face");
+    void* const mesh = face ? creature_body::ComponentOf(face, L"face") : nullptr;
+    void* const instance = mesh ? anim::RunningAnimInstance(mesh) : nullptr;
+    return instance && field_io::WriteFloatProperty(instance, L"angy", 1.f);
+}
+
+bool ShowKillMesh(void* actor) {
+    if (!IsKerfurActor(actor)) return false;
+    void* const mesh = creature_body::ComponentOf(actor, L"StaticMesh1");
+    return mesh && engine::SetComponentVisible(mesh, true, false);
+}
+
+bool ReadSentient(void* actor) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    return IsKerfurActor(actor) && R::FindBoolProperty(R::ClassOf(actor), L"sentient", off, mask) && off >= 0 &&
+           (static_cast<const uint8_t*>(actor)[off] & mask) != 0;
 }
 
 bool ReadKill(void* actor) {

@@ -161,8 +161,7 @@ void JudgeReports() {
     void* hand = HoldingActor(coop::players::Registry::Get().Local());
     const bool kept = R::IsLiveByIndex(g_hand, g_handIdx) && hand == g_hand;
     uint8_t state = 0xFF, face = 0;
-    bool spooky = false;
-    K::ReadKerfurState(g_omega, state, spooky, face);
+    K::ReadKerfurState(g_omega, state, face);
     g_legB = kept && hasRead && !has && state == kStateFollow;
     UE_LOGI("[KERFUR-SERVE] host: leg B %s -- as the client's get_reports returned my red disc is %s, the Omega "
             "%s, in state %u", g_legB ? "PASS" : "FAIL", kept ? "still in my hand" : "GONE FROM MY HAND",
@@ -345,8 +344,7 @@ Judged JudgeFollow(void* mirror, int32_t mirrorIdx, Watch& w, uint64_t ms) {
     const double after = static_cast<double>(ms - w.startMs) / 1000.0;
     if (w.byMeSince && ms - w.byMeSince >= kSettleMs) {
         uint8_t state = 0xFF, face = 0;
-        bool spooky = false;
-        K::ReadKerfurState(mirror, state, spooky, face);
+        K::ReadKerfurState(mirror, state, face);
         const bool pass = state == kStateFollow;
         UE_LOGI("[KERFUR-SERVE] client: leg A %s -- the Omega settled %.0f cm from me, %.1f s after I reached my pile "
                 "(%.0f cm from the host), in state %u%s", pass ? "PASS" : "FAIL", toMe, after, toHost,

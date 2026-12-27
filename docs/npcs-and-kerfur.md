@@ -23,9 +23,12 @@ save-persisted character, the kerfur above all, is materialised on a joiner by t
 load at an unpredictable moment, so the joiner adopts its own local twin by class after a deferred
 poll instead of spawning a second one (`coop/creatures/npc_adoption`).
 
-On a client the mirror is the game's actor with its brain parked: the AI timers neutralised and
-the movement tick off, with the actor tick kept where the class's tick is per-viewer cosmetic,
-such as the wisp's fade and bob (`ue_wrap/actors/kerfur`, `ue_wrap/actors/wisp`). The zombie family, the fossilhound
+On a client the mirror is the game's actor with its brain parked: the movement tick off, with the
+actor tick kept where the class's tick is per-viewer cosmetic, such as the wisp's fade and bob
+(`ue_wrap/actors/wisp`). The kerfur Omega's mirror has its event graph refused too, but for what a
+viewer sees and the guest's own pat, equipment and take-the-object; its face, its murder mode and a
+coloured one's colour are the host's, sent as looks (`coop/creatures/npc_mirror_omega`, `ue_wrap/actors/kerfur`)
+`[?]`. The zombie family, the fossilhound
 and the eight coloured wisps go further: a mirror's event graph is refused but for what a viewer sees (the footstep, the
 zombie's climb, the hound's per-viewer loop, a wisp's fade and look; `coop/creatures/npc_mirror_brain`; the wisps' effects on a guest, `wisp_field` and `wisp_touch` `[V]`). What a parked
 creature shows on the host from inside a run its mirror refuses (a sound, an effect, a montage, an audio

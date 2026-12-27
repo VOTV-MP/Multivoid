@@ -41,3 +41,7 @@ CFG_FLAG(kerfur_command_gate_off, "kerfur_command_gate_off", "dev", false, "VOTV
     "own copy and is not asked of the host: no 'taken at the seat' line, no command sent, and the client's disc is "
     "destroyed by its own get_reports. The host's side is unchanged. The serve drill's leg D must then end FAIL, "
     "its own copy having run the verb.")
+CFG_ENUM(omega_red, "omega_red", "dev", "off", "off|row|looks|ask", "VOTVCOOP_OMEGA_RED",
+    "Developer red arms of a kerfur Omega's copy: never set. row: a guest's copy of the Omega runs its graph as a "
+    "plain copy did, its row not applied. looks: the copy is written none of the Omega's looks but its "
+    "colour. ask: a guest's pick of a box's colour paints its own copy, unasked.")

@@ -197,7 +197,44 @@ bool ReadPitch(void* creature, const B::Look& look, int32_t& out) {
     return true;
 }
 
+// The steps of a Hue look's three parts.
+constexpr uint32_t kHueSteps = 4095, kShadeSteps = 1023;
+
+uint32_t HueStep(float part, float top, uint32_t steps) {
+    return static_cast<uint32_t>(std::lround(std::clamp(part, 0.f, top) / top * static_cast<float>(steps)));
+}
+
+bool ReadHue(void* creature, const B::Look& look, int32_t& out) {
+    void* const target = HolderOf(creature, look);
+    const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
+    if (!at) return false;
+    ue_wrap::FVector hsv;
+    std::memcpy(&hsv, static_cast<const uint8_t*>(target) + at->offset, sizeof(hsv));
+    return HueValue(hsv.X, hsv.Y, hsv.Z, out);
+}
+
+bool WriteHue(void* mirror, const B::Look& look, int32_t value) {
+    ue_wrap::FVector hsv;
+    HueParts(value, hsv.X, hsv.Y, hsv.Z);
+    void* const target = HolderOf(mirror, look);
+    return target && ue_wrap::field_io::WriteVectorProperty(target, look.property, hsv);
+}
+
 }  // namespace
+
+bool HueValue(float hue, float saturation, float value, int32_t& out) {
+    if (!std::isfinite(hue) || !std::isfinite(saturation) || !std::isfinite(value)) return false;
+    out = static_cast<int32_t>((HueStep(hue, 360.f, kHueSteps) << 20) | (HueStep(saturation, 1.f, kShadeSteps) << 10) |
+                               HueStep(value, 1.f, kShadeSteps));
+    return true;
+}
+
+void HueParts(int32_t packed, float& hue, float& saturation, float& value) {
+    const uint32_t bits = static_cast<uint32_t>(packed);
+    hue = static_cast<float>(bits >> 20) * 360.f / static_cast<float>(kHueSteps);
+    saturation = static_cast<float>((bits >> 10) & kShadeSteps) / static_cast<float>(kShadeSteps);
+    value = static_cast<float>(bits & kShadeSteps) / static_cast<float>(kShadeSteps);
+}
 
 int32_t AimValue(float pitch, float yaw) {
     const int32_t turns = static_cast<int32_t>(std::lround(yaw / kAimStep)) % kAimYaws;
@@ -216,6 +253,7 @@ bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& o
     if (look.kind == B::Look::Kind::Aim) return ReadAim(creature, look, out);
     if (look.kind == B::Look::Kind::Fade) return ReadFade(creature, look, out);
     if (look.kind == B::Look::Kind::Pitch) return ReadPitch(creature, look, out);
+    if (look.kind == B::Look::Kind::Hue) return ReadHue(creature, look, out);
     void* const target = ActorFlag(look) ? creature : HolderOf(creature, look);
     const LookAt* const at = target ? PlaceOf(target, look) : nullptr;
     if (!at) return false;
@@ -262,6 +300,8 @@ bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& l
         if (!WriteAim(mirror, look, value)) return false;
     } else if (look.kind == B::Look::Kind::Fade) {
         if (!WriteFade(mirror, look, value != 0)) return false;
+    } else if (look.kind == B::Look::Kind::Hue) {
+        if (!WriteHue(mirror, look, value)) return false;
     } else if (look.kind == B::Look::Kind::Pitch) {
         if (!ue_wrap::component_calls::SetPitchMultiplier(ComponentOf(mirror, look),
                                                           static_cast<float>(value) / 10.f))

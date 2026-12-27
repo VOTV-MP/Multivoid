@@ -43,6 +43,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/erie_drill_world.cpp
     src/coop/dev/erie_red.cpp
     src/coop/dev/murderfur_red.cpp
+    src/coop/dev/omega_red.cpp
     src/coop/dev/drill_creature_stage.cpp
     src/coop/dev/show_drill_judge.cpp
     src/coop/dev/show_drill_host.cpp

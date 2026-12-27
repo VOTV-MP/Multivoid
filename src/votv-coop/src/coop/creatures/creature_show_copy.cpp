@@ -5,6 +5,7 @@
 #include "coop/creatures/creature_show_table.h"
 #include "coop/creatures/family_prop.h"  // CopyOf, and the prop copies' bind and end
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/dev/omega_red.h"  // [dev] the red arms of the kerfur Omega's copy
 #include "coop/dev/show_red.h"  // [dev] the drill: its counter and a red arm
 #include "coop/element/element.h"  // ElementId
 #include "coop/element/mirror_defer.h"
@@ -12,6 +13,7 @@
 #include "coop/net/session.h"
 #include "creature_look.h"
 #include "npc_mirror_families.h"  // ParkedFamilyOf, the row's look
+#include "npc_mirror_omega.h"     // SetUp, which names the kerfur Omega's rows
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -23,6 +25,7 @@
 
 #include <cmath>
 #include <cstring>
+#include <limits>
 #include <unordered_map>
 #include <unordered_set>
 #include <utility>
@@ -191,6 +194,11 @@ const T::Lists* ListsFor(void* mirror, const N::CreatureShowPayload& p) {
 void ApplyLook(void* mirror, const coop::npc_mirror_brain::Family& family, const N::CreatureShowPayload& p) {
     if (p.section >= family.lookCount) return Refuse(Miss::Look, p);
     const coop::npc_mirror_brain::Look& look = family.looks[p.section];
+    // [dev] omega_red=looks or row: the kerfur Omega's copy is written none of its looks but the colour, which has a
+    // check of its own before the others'.
+    if (coop::dev::omega_red::LooksOff() && family.setUp == &coop::npc_mirror_omega::SetUp &&
+        look.kind != coop::npc_mirror_brain::Look::Kind::Hue)
+        return;
     if (p.value < look.min || p.value > look.max) return Refuse(Miss::Look, p);
     void* asset = nullptr;
     if (look.kind == coop::npc_mirror_brain::Look::Kind::Asset) {
@@ -387,6 +395,19 @@ bool RunSelftest() {
     float pitch = 0.f, yaw = 0.f;
     L::AimTurn(L::AimValue(-31.f, -171.f), pitch, yaw);  // a turn comes back within two degrees, yaw by its 360
     holds("an aim comes back within two degrees", std::abs(pitch + 31.f) <= 2.f && std::abs(yaw - 189.f) <= 2.f);
+    int32_t colour = 0, held = 0;
+    float hue = 0.f, shade = 0.f, value = 0.f;
+    const bool packed = L::HueValue(213.f, 0.62f, 0.87f, colour);
+    L::HueParts(colour, hue, shade, value);
+    holds("a colour comes back within its steps", packed && std::abs(hue - 213.f) <= 0.05f &&
+                                                      std::abs(shade - 0.62f) <= 0.001f &&
+                                                      std::abs(value - 0.87f) <= 0.001f);
+    holds("a colour's parts are held in their ranges",
+          L::HueValue(400.f, 2.f, -1.f, colour) && L::HueValue(360.f, 1.f, 0.f, held) && colour == held);
+    holds("the top of every part is a number below zero", L::HueValue(360.f, 1.f, 1.f, colour) && colour == -1);
+    holds("a colour with a part not finite is not read",
+          !L::HueValue(std::numeric_limits<float>::quiet_NaN(), 0.f, 0.f, colour) &&
+              !L::HueValue(0.f, std::numeric_limits<float>::infinity(), 0.f, colour));
     if (failed == 0) UE_LOGI("creature_show_copy selftest: ALL PASS (%d checks)", checks);
     return failed == 0;
 }

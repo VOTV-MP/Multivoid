@@ -7,12 +7,14 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/murderfur_red.h"  // [dev] the murder kerfur drill's red arm
+#include "coop/dev/omega_red.h"      // [dev] the red arms of the kerfur Omega's copy
 #include "coop/dev/show_red.h"       // [dev] the drill's red arm
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "npc_mirror_families.h"  // src-local: the families' rows and the lookups over them
+#include "npc_mirror_omega.h"     // src-local: SetUp, which names the kerfur Omega's rows
 
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -261,6 +263,9 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
     if (coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Brain) &&
         std::wcscmp(kFamilies[row].cls, ue_wrap::profile::name::PropClass_MurderKerfur) == 0)
         return sg::Verdict::Run;
+    // [dev] omega_red=row: the kerfur Omega's copy runs its graph.
+    if (coop::dev::omega_red::RowOff() && kFamilies[row].setUp == &coop::npc_mirror_omega::SetUp)
+        return sg::Verdict::Run;
     NoteRefused(row, entry);
     if (g_refusedListener) g_refusedListener(call.object, entry);
     return sg::Verdict::Cancel;
@@ -430,6 +435,13 @@ void SetUpPresentation(void* actor, Origin origin) {
         if (all) ++g_setUps[family - kFamilies];
     }
     UE_LOGI("npc_mirror_brain: %ls mirror brain off, presentation %s", R::ClassNameOf(actor).c_str(), presentation);
+}
+
+void EndPresentation(void* actor) {
+    UE_ASSERT_GAME_THREAD("npc_mirror_brain::EndPresentation");
+    if (!actor || !R::IsLive(actor) || !IsMarkedMirror(actor)) return;
+    const Family* const family = ParkedFamilyOf(R::ClassOf(actor));
+    if (family && family->onEnd) family->onEnd(actor);
 }
 
 uint32_t RefusedRuns(const wchar_t* className) {

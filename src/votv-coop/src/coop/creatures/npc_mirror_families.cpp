@@ -5,6 +5,8 @@
 // entries do and why this machine may run them: they show the creature, or act on this machine's own player.
 
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
+#include "npc_mirror_omega.h"       // the Omega rows' set-up and end
+#include "npc_mirror_omega_rows.h"  // and their entries
 
 #include "coop/creatures/npc_mirror_brain.h"  // AdoptedKickSkips, defined here beside its count
 #include "coop/element/mirror_managers.h"     // NpcMirrors
@@ -18,7 +20,6 @@
 #include "ue_wrap/actors/fossilhound.h"
 #include "ue_wrap/actors/funguy.h"
 #include "ue_wrap/actors/gore_slither.h"
-#include "ue_wrap/actors/kerfur.h"
 #include "ue_wrap/actors/krampus.h"
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/actors/wisp.h"
@@ -81,6 +82,15 @@ UE_FACT_FN(kRowSlapper, "npc_mirror_brain", L"arirSlapper_C", L"ExecuteUbergraph
 UE_FACT_FN(kRowGunStealer, "npc_mirror_brain", L"npc_arirGunStealer_C", L"ExecuteUbergraph_npc_arirGunStealer",
            Declared);
 UE_FACT_FN(kRowMurderfur, "npc_mirror_brain", L"murderKerfur_C", L"ExecuteUbergraph_murderKerfur", Declared);
+// The kerfur Omega's graphs; their entries are npc_mirror_omega_rows.h.
+UE_FACT_FN(kRowOmega, "npc_mirror_brain", L"kerfurOmega_C", L"ExecuteUbergraph_kerfurOmega", Declared);
+UE_FACT_FN(kRowOmegaMynet, "npc_mirror_brain", L"kerfurOmega_mynet_C", L"ExecuteUbergraph_kerfurOmega_mynet",
+           Declared);
+UE_FACT_FN(kRowOmegaAsmodena, "npc_mirror_brain", L"kerfurOmega_asmodena_C",
+           L"ExecuteUbergraph_kerfurOmega_asmodena", Declared);
+UE_FACT_FN(kRowOmegaCol, "npc_mirror_brain", L"kerfurOmega_col_C", L"ExecuteUbergraph_kerfurOmega_col", Declared);
+UE_FACT_FN(kRowOmegaColGamer, "npc_mirror_brain", L"kerfurOmega_col_gamer_C",
+           L"ExecuteUbergraph_kerfurOmega_col_gamer", Declared);
 
 // murderKerfur_C, the murder kerfur, a prop. Refused with the rest: BeginPlay (its pawn, timers and pathfinding), the
 // tick, the climb out, the attack, the stun, the overlaps and every timer's body.
@@ -402,6 +412,25 @@ constexpr Look kMurderfurLooks[] = {
     {Look::Where::Actor, L"roll", Look::Kind::Pitch, 5, 15, nullptr},
 };
 
+// The Omega's looks, in the order a copy bound late is written them. The first kOmegaBaseLooks are every Omega's; the
+// two coloured classes' rows take all of them, the colour last, so its setStyle paints over the earlier ones.
+constexpr Look kOmegaLooks[] = {
+    // The glow and the sentient voice: only the material a copy makes anew takes them.
+    {Look::Where::Actor, L"sentient", Look::Kind::Bool, 0, 1, nullptr, coop::creature_show_table::AssetKind::None,
+     &coop::npc_mirror_omega::ShownSentient},
+    // Which face: the face actor is made again for it.
+    {Look::Where::Actor, L"type", Look::Kind::Int, 0, 255, nullptr, coop::creature_show_table::AssetKind::None,
+     &coop::npc_mirror_omega::ShownFaceType},
+    // The spooky face.
+    {Look::Where::Actor, L"isSpooky", Look::Kind::Bool, 0, 1, L"setFace"},
+    // The murder mode.
+    {Look::Where::Actor, L"kill", Look::Kind::Bool, 0, 1, nullptr, coop::creature_show_table::AssetKind::None,
+     &coop::npc_mirror_omega::ShownKill},
+    // The colour of a coloured kerfur; setStyle paints it, and may be run again and again.
+    {Look::Where::Actor, L"hsv", Look::Kind::Hue, INT32_MIN, INT32_MAX, L"setStyle"},
+};
+constexpr size_t kOmegaBaseLooks = std::size(kOmegaLooks) - 1;
+
 // Where each BeginPlay hangs its mesh; the rules are KeepRelative but for the antibreather's location and scale,
 // which are KeepWorld.
 constexpr MeshParent kHoundMesh{L"SpringArm"};
@@ -576,6 +605,22 @@ constexpr Family kFamilies[] = {
      &SetUpGunStealer, true, nullptr},
     {P::name::PropClass_MurderKerfur, &kRowMurderfur, kMurderfur, std::size(kMurderfur), nullptr, 0, &SetUpMurderfur,
      false, nullptr, false, kMurderfurLooks, std::size(kMurderfurLooks)},
+    // The kerfur Omega, one row per graph of its family. The gamer keeps its actor tick: its own entry runs on it.
+    {P::name::NpcClass_KerfurOmega, &kRowOmega, kOmega, std::size(kOmega), nullptr, 0, &coop::npc_mirror_omega::SetUp,
+     false, nullptr, false, kOmegaLooks, kOmegaBaseLooks, {}, P::name::AnimBPKerfurRegularClass, false, false,
+     &coop::npc_mirror_omega::OnEnd},
+    {L"kerfurOmega_mynet_C", &kRowOmegaMynet, kOmegaMynet, std::size(kOmegaMynet), nullptr, 0,
+     &coop::npc_mirror_omega::SetUp, false, nullptr, false, kOmegaLooks, kOmegaBaseLooks, {},
+     P::name::AnimBPKerfurRegularClass, false, false, &coop::npc_mirror_omega::OnEnd},
+    {L"kerfurOmega_asmodena_C", &kRowOmegaAsmodena, kOmegaAsmodena, std::size(kOmegaAsmodena), nullptr, 0,
+     &coop::npc_mirror_omega::SetUp, false, nullptr, false, kOmegaLooks, kOmegaBaseLooks, {},
+     P::name::AnimBPKerfurRegularClass, false, false, &coop::npc_mirror_omega::OnEnd},
+    {L"kerfurOmega_col_C", &kRowOmegaCol, nullptr, 0, nullptr, 0, &coop::npc_mirror_omega::SetUp, false, nullptr, false,
+     kOmegaLooks, std::size(kOmegaLooks), {}, P::name::AnimBPKerfurRegularClass, false, false,
+     &coop::npc_mirror_omega::OnEnd},
+    {L"kerfurOmega_col_gamer_C", &kRowOmegaColGamer, kOmegaColGamer, std::size(kOmegaColGamer), nullptr, 0,
+     &coop::npc_mirror_omega::SetUp, true, nullptr, false, kOmegaLooks, std::size(kOmegaLooks), {},
+     P::name::AnimBPKerfurRegularClass, false, false, &coop::npc_mirror_omega::OnEnd},
 };
 static_assert(std::size(kFamilies) == kFamilyCount);
 
@@ -694,9 +739,6 @@ void ParkMirror(void* actor, coop::element::ElementId eid) {
     if (family && family->onMirror) family->onMirror(eid);
     if (family && family->meshTurns)
         if (coop::element::Npc* const el = NpcMirrors().Get(eid)) el->MarkMeshTurns();
-    // Disabling the ticks does not stop timers: a kerfur arms three looping ones that keep running local AI on a parked
-    // mirror. A no-op on other classes.
-    ue_wrap::kerfur::NeutralizeAiTimers(actor);
 }
 
 uint32_t AdoptedKickSkips() { return g_adoptedKickSkips; }

@@ -4,10 +4,10 @@
 // the pose stream moves the mirror. So a mirror of a parked class has its event graph refused entry by entry but the few
 // its family's row lists; the row's presentation (mesh parent, animation instance, setUp) shows what BeginPlay would.
 //   - FAMILIES (by class name, IsParkedClass; rows in npc_mirror_families.cpp): the zombie, the fossilhound, the eight
-//     coloured wisps (only what a viewer sees runs), the Geom Octa (only its twelve decisions refused, relayed by
+//     coloured wisps (only what a viewer sees runs), the Geom Octa (its twelve decisions refused, relayed by
 //     coop/creatures/geom_octa_sync), the Krampus, the Duende, the goreSlither, the antibreather, the following Ariral,
-//     each with every class below it, the night eyes' copies (coop/creatures/owner_entity_sync) and the murder kerfur,
-//     a prop that keeps its Prop element (coop/creatures/family_prop); others keep hits.
+//     the kerfur Omega (coop/creatures/npc_mirror_omega), each with the classes below it, the night eyes' copies
+//     (coop/creatures/owner_entity_sync) and the murder kerfur, a prop (coop/creatures/family_prop); others keep hits.
 //   - THE MARK: set when a mirror is born, or when a client's own save-loaded twin is bound; a client's own creature
 //     is never marked and runs whole. It is the actor's slot and serial, so a recycled address is never a mirror.
 //   - THE WATCHES: a script-gate name watch per class that owns an event graph, before the body and after it.
@@ -76,6 +76,10 @@ enum class Origin : uint8_t { Spawned, Adopted };
 // marked mirror. A family with nothing to set up (the Octa, whose BeginPlay ran, and every coloured wisp but the fire
 // one) is said as `presentation none`. Game thread.
 void SetUpPresentation(void* actor, Origin origin);
+
+// Before the client destroys a mirror: its row's end, for what the refused ReceiveDestroyed would have ended. A no-op
+// for an actor that is not a marked mirror and for a row with none. Game thread.
+void EndPresentation(void* actor);
 
 // [dev], for the drill alone: how many times SetUpPresentation left the hound's per-viewer kick out for an adopted
 // twin, whose own BeginPlay ran it (counted each time).

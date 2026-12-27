@@ -191,8 +191,7 @@ void AnswerOnceAStreak(uint8_t slot, uint32_t requestId, KR reason) {
 // guard is, so that a refused command hands the kerfur to nobody.
 bool OnAJob(void* actor) {
     uint8_t state = 0, face = 0;
-    bool spooky = false;
-    return K::ReadKerfurState(actor, state, spooky, face) && state >= 3 && state <= 5;
+    return K::ReadKerfurState(actor, state, face) && state >= 3 && state <= 5;
 }
 
 // Apply a command to the host's real kerfur (eid already resolved + validated): the game's own verb, with

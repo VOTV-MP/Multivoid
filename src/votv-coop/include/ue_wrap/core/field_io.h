@@ -16,6 +16,10 @@
 #include <string>
 #include <vector>
 
+namespace ue_wrap {
+struct FVector;  // ue_wrap/core/types.h
+}  // namespace ue_wrap
+
 namespace ue_wrap::field_io {
 
 struct FStringView { wchar_t* data; int32_t num; int32_t max; };
@@ -53,6 +57,7 @@ bool WriteFloatProperty(void* obj, const wchar_t* prop, float v);
 bool WriteBoolProperty(void* obj, const wchar_t* prop, bool v);   // a bit of a packed flag byte: its mask alone
 bool WriteObjectProperty(void* obj, const wchar_t* prop, void* v);
 bool WriteNameProperty(void* obj, const wchar_t* prop, const wchar_t* name);
+bool WriteVectorProperty(void* obj, const wchar_t* prop, const FVector& v);  // a struct property of type Vector
 // The text is minted fresh and left to the engine (the fstring_utils pin rule): for a property written once on a new object.
 bool WriteTextProperty(void* obj, const wchar_t* prop, const wchar_t* s);
 // The element count of a TArray property by name; -1 when the object has no such property.

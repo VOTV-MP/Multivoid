@@ -88,7 +88,7 @@ private:
     bool             hasBodyYaw_     = false; // bodyYaw valid (a kerfur, or a mesh that turns) -> drive the mesh world yaw
     bool             meshTurns_      = false; // the class's graph turns its mesh apart from the actor
     uint8_t          kerfState_      = 0;     // streamed kerfur command (enum_kerfurCommand) -- snapped, drives the
-    bool             kerfSpooky_     = false; //   AnimBP state machine on the parked mirror; spooky = the kill/spooky flag
+                                              //   AnimBP state machine on the parked mirror
     bool             hasKerfState_   = false; //   valid iff the host sent it (kerfur-family only)
     bool             hasPose_        = false;  // first packet snaps
     bool             dirty_          = true;   // unapplied change to push to the engine
@@ -108,7 +108,7 @@ private:
         ue_wrap::FVector pos{}, lookAt{};
         float            yaw = 0.f, speed = 0.f, bodyYaw = 0.f;
         uint8_t          stateBits = 0, kerfState = 0;
-        bool             hasLookAt = false, hasBodyYaw = false, hasKerfState = false, spooky = false;
+        bool             hasLookAt = false, hasBodyYaw = false, hasKerfState = false;
     } applied_;
     bool SameAsApplied(void* actor) const;
     void RememberApplied(void* actor);

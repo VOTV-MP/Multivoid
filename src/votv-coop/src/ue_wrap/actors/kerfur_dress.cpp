@@ -239,8 +239,7 @@ bool IsPatPlaying(void* kerfur) {
 
 bool CanPat(void* kerfur) {
     uint8_t state = 0, face = 0;
-    bool spooky = false;
-    if (!ue_wrap::kerfur::ReadKerfurState(kerfur, state, spooky, face)) return false;
+    if (!ue_wrap::kerfur::ReadKerfurState(kerfur, state, face)) return false;
     return state != 3 && state != 4 && state != 5;
 }
 

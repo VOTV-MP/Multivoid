@@ -199,16 +199,14 @@ void TickPoseStream() {
                 UE_LOGI("npc-bodyfacing: host streaming bodyYaw=%.1f eid=%u (first)",
                         snap.bodyYaw, snap.elementId); }
         }
-        // Host-authoritative kerfur cosmetic/command state: the parked mirror runs no AI (actor
-        // tick off + timers neutralized) so it cannot pick its own command/face. Stream the host
-        // kerfur's State (enum_kerfurCommand -> AnimBP state machine) + isSpooky + face index so
-        // the mirror's body animation matches. Class-gated (non-kerfur NPCs skip).
-        uint8_t kState = 0, kFace = 0; bool kSpooky = false;
-        if (ue_wrap::kerfur::ReadKerfurState(actor, kState, kSpooky, kFace)) {
+        // Host-authoritative kerfur command state: the parked mirror runs no AI (its graph is refused) so it cannot
+        // pick its own command. Stream the host kerfur's State (enum_kerfurCommand -> AnimBP state machine) + face
+        // index so the mirror's body animation matches. Class-gated (non-kerfur NPCs skip).
+        uint8_t kState = 0, kFace = 0;
+        if (ue_wrap::kerfur::ReadKerfurState(actor, kState, kFace)) {
             snap.kerfState = kState;
             snap.kerfFace  = kFace;
             snap.stateBits |= coop::net::kEntityPoseBitHasKerfurState;
-            if (kSpooky) snap.stateBits |= coop::net::kEntityPoseBitKerfurSpooky;
         }
         batch.push_back(snap);
     }

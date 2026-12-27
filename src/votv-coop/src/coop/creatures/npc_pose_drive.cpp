@@ -18,7 +18,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/actors/character_floor.h"  // Refresh -- the floor a floor mirror's own tick reads
 #include "ue_wrap/actors/creature_body.h"   // DriveMeshYaw -- a mesh that turns apart from the actor
-#include "ue_wrap/actors/kerfur.h"   // DriveKerfurState -- host-authoritative command and spooky flag
+#include "ue_wrap/actors/kerfur.h"   // DriveKerfurState -- host-authoritative command state
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/actors/wisp.h"     // DriveWispLanding -- the fade-in edge on a wisp mirror
@@ -73,14 +73,11 @@ void Npc::SetTargetNpcPose(const coop::net::EntityPoseSnapshot& snap) {
     hasBodyYaw_ = (snap.stateBits & coop::net::kEntityPoseBitHasBodyYaw) != 0;
     if (!hasBodyYaw_) errorBodyYaw_ = 0.f;
 
-    // Host-authoritative kerfur command and spooky (snapped, not interpolated -- they select the
-    // AnimBP state, not a pose). Applied in ApplyToEngine onto the parked mirror (which runs no AI
-    // so nothing fights the write). Non-kerfur NPCs never set the bit -> hasKerfState_ stays false.
+    // Host-authoritative kerfur command (snapped, not interpolated -- it selects the AnimBP state,
+    // not a pose). Applied in ApplyToEngine onto the parked mirror (which runs no AI so nothing
+    // fights the write). Non-kerfur NPCs never set the bit -> hasKerfState_ stays false.
     hasKerfState_ = (snap.stateBits & coop::net::kEntityPoseBitHasKerfurState) != 0;
-    if (hasKerfState_) {
-        kerfState_  = snap.kerfState;
-        kerfSpooky_ = (snap.stateBits & coop::net::kEntityPoseBitKerfurSpooky) != 0;
-    }
+    if (hasKerfState_) kerfState_ = snap.kerfState;
 
     // First packet OR a teleport (error beyond the snap threshold) -> SNAP, no LERP across.
     const float dx = tgtPos.X - curPos_.X, dy = tgtPos.Y - curPos_.Y, dz = tgtPos.Z - curPos_.Z;
@@ -165,13 +162,13 @@ bool Npc::SameAsApplied(void* actor) const {
     if (hasLookAt_ && (a.lookAt.X != curLookAt_.X || a.lookAt.Y != curLookAt_.Y || a.lookAt.Z != curLookAt_.Z))
         return false;
     if (hasBodyYaw_ && a.bodyYaw != curBodyYaw_) return false;
-    if (hasKerfState_ && (a.kerfState != kerfState_ || a.spooky != kerfSpooky_)) return false;
+    if (hasKerfState_ && a.kerfState != kerfState_) return false;
     return true;
 }
 
 void Npc::RememberApplied(void* actor) {
     applied_ = Applied{actor, curPos_, curLookAt_, curYaw_, curSpeed_, curBodyYaw_, curStateBits_,
-                       kerfState_, hasLookAt_, hasBodyYaw_, hasKerfState_, kerfSpooky_};
+                       kerfState_, hasLookAt_, hasBodyYaw_, hasKerfState_};
 }
 
 void Npc::RefreshFloor(void* actor) {
@@ -196,7 +193,7 @@ bool Npc::ApplyToEngine() {
     // waits (no location, rotation, floor, CMC or Mesh yaw write) and only the head and the command state are driven.
     if (coop::npc_ride::HoldsPose(GetId())) {
         if (hasLookAt_) Pup::DriveKerfurLookAt(actor, curLookAt_);
-        if (hasKerfState_) ue_wrap::kerfur::DriveKerfurState(actor, kerfState_, kerfSpooky_);
+        if (hasKerfState_) ue_wrap::kerfur::DriveKerfurState(actor, kerfState_);
         return true;
     }
     // NPC capsule centre IS the actor pivot (the host streams the actor's location, the mirror is the
@@ -229,10 +226,10 @@ bool Npc::ApplyToEngine() {
         Pup::DriveKerfurBodyYaw(actor, curBodyYaw_);
         if (meshTurns_) ue_wrap::creature_body::DriveMeshYaw(actor, curBodyYaw_);
     }
-    // Write the host-authoritative kerfur command and spooky flag so the parked mirror's AnimBP
-    // state machine matches the host (the mirror runs no AI -> it can't pick its own). Class-gated
-    // inside -> safe no-op on non-kerfur NPCs.
-    if (hasKerfState_) ue_wrap::kerfur::DriveKerfurState(actor, kerfState_, kerfSpooky_);
+    // Write the host-authoritative kerfur command so the parked mirror's AnimBP state machine matches
+    // the host (the mirror runs no AI -> it can't pick its own). Class-gated inside -> safe no-op on
+    // non-kerfur NPCs.
+    if (hasKerfState_) ue_wrap::kerfur::DriveKerfurState(actor, kerfState_);
     return moved;
 }
 

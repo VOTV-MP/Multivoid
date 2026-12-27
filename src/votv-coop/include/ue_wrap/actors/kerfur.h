@@ -1,7 +1,7 @@
 // ue_wrap/actors/kerfur.h -- engine substrate for the kerfurOmega NPC: the save-key read,
-// host-authoritative cosmetic state (command, spooky, face), thorough mirror parking (timer
-// neutralise) and deterministic owned-child teardown. Pure reflection and UFunction access;
-// no net or gameplay logic (principle 7).
+// host-authoritative cosmetic state (command, face), the steps a client's copy needs of its
+// BeginPlay, looks and end, and deterministic owned-child teardown. Pure reflection and
+// UFunction access; no net or gameplay logic (principle 7).
 //
 // The pet is kerfurOmega_C plus about twenty skin subclasses. The base and upgraded tiers are
 // the same class's sentient, Type and upgrade flags rather than separate classes, so the
@@ -32,25 +32,56 @@ bool IsKerfurActor(void* actor);
 // kerfur is the only save-persisted pet NPC, but the check is class-agnostic.
 bool HasSaveKey(void* actor);
 
-// Host read of the kerfur's authoritative cosmetic/command state for the pose stream.
-// Returns false (outs untouched) for non-kerfur actors. state = enum_kerfurCommand byte
-// ("State"); spooky = the kill/spooky flag ("isSpooky"); face = faceMaterialIndex (clamped
-// to a byte). Hot path (per-tick per-NPC) -> offsets are resolved ONCE + cached.
-bool ReadKerfurState(void* actor, uint8_t& state, bool& spooky, uint8_t& face);
+// Host read of the kerfur's authoritative command state for the pose stream. Returns false
+// (outs untouched) for non-kerfur actors. state = enum_kerfurCommand byte ("State"); face =
+// faceMaterialIndex (clamped to a byte). Hot path (per-tick per-NPC) -> offsets are resolved
+// ONCE + cached.
+bool ReadKerfurState(void* actor, uint8_t& state, uint8_t& face);
 
-// Drive the host-authoritative command and spooky flag onto a PARKED mirror kerfur, by plain
-// field write: the mirror runs no AI, so nothing fights them and the AnimBP state machine
-// picks the body animation. No-op on a non-kerfur. The face material is deliberately not
-// applied here, since it needs the kerfur's own setFace UFunction.
-void DriveKerfurState(void* actor, uint8_t state, bool spooky);
+// Drive the host-authoritative command onto a PARKED mirror kerfur, by plain field write: the
+// mirror runs no AI, so nothing fights it and the AnimBP state machine picks the body
+// animation. No-op on a non-kerfur. The face material is deliberately not applied here, since
+// it needs the kerfur's own setFace UFunction.
+void DriveKerfurState(void* actor, uint8_t state);
 
-// THOROUGH-PARK companion to puppet::DisableCharacterTicks. DisableCharacterTicks stops the
-// actor + CMC ticks, but NOT FTimerManager timers. A kerfur arms three looping timers in
-// BeginPlay (timer_face 0.15s, timer_kerf 200s -> spooky-kill roller, checkDoor 0.5s) that
-// keep running LOCAL AI on a parked mirror (the 200s roller can flip the mirror into a local
-// kill state + re-point lookAt at the client camera). Clear all three via K2_ClearTimer (the
-// exact inverse of the BP's K2_SetTimerDelegate arm). No-op on non-kerfur.
-void NeutralizeAiTimers(void* actor);
+// ---- a client's copy of a kerfur ------------------------------------------------------------
+//
+// A copy's event graph is refused, so its BeginPlay and ReceiveDestroyed do not run; these make their steps.
+
+// Clears the timers a kerfur's own BeginPlay arms, which stopping its ticks leaves running: timer_face, timer_kerf (the
+// murder roll), checkDoor and the Asmodena's timerFireball, by K2_ClearTimer, the inverse of the arm. For a twin the
+// client's save loaded, which ran its own. False when not a kerfur or a clear did not run. Game thread.
+bool ClearOwnTimers(void* actor);
+
+// BeginPlay's `gamemode`. False when not a kerfur, there is no gamemode or the field did not write. Game thread.
+bool WriteGamemode(void* actor);
+
+// BeginPlay's head camera: `camera` is the `cam` component's child actor, a prop_camera_good_C, with collision off on
+// each of its primitives, `active` and its upd(). False when a step did not run. Game thread.
+bool SetUpHeadCamera(void* actor);
+
+// The kerfur's own makeFace: the face actor of its `type`, held in `face`. Game thread.
+bool MakeFace(void* actor);
+
+// Destroys the face actor and clears `face`; true when it held none. Game thread.
+bool DestroyFace(void* actor);
+
+// The kerfur's own dropObject, when `holdObject` is live; true when it holds nothing. Game thread.
+bool DropHeld(void* actor);
+
+// The glow, voice and hand effect of a sentient kerfur: setStyle(false) for a fresh material, then makeSentient onto
+// it. The base setStyle makes a material without the glow, so nothing may run it after that; on kerfurOmega_col_C and
+// below setStyle(false) runs once more, whose override writes the glow itself while `sentient` is set. Game thread.
+bool ShowSentient(void* actor);
+
+// Whether the kerfur is `sentient`, glowing or not; false when it does not read. Game thread.
+bool ReadSentient(void* actor);
+
+// The face's `angy`, which the murder mode sets to 1 on the face's animation instance. Game thread.
+bool SetFaceAngry(void* actor);
+
+// The murder mode's StaticMesh1 made visible, as startKill shows it. Game thread.
+bool ShowKillMesh(void* actor);
 
 // ---- host-authoritative menu command relay ---------------------------------------------------
 

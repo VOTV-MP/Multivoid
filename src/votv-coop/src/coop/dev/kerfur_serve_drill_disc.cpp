@@ -174,9 +174,8 @@ void OnVerbPost(const sg::Call& c) {
     if (g_host == HostStep::WaitAfter && c.object == g_omega) {
         g_verbRan = true;
         g_verbHasRead = K::ReadHasFloppy(g_omega, g_verbHas);
-        bool spooky = false;
         uint8_t face = 0;
-        K::ReadKerfurState(g_omega, g_verbState, spooky, face);
+        K::ReadKerfurState(g_omega, g_verbState, face);
     }
 }
 
@@ -528,9 +527,8 @@ DWORD WINAPI ClientThread(LPVOID) {
         const Discs d = CountDiscs();
         b.discs = d.total;
         b.per = d.per;
-        bool spooky = false;
         uint8_t face = 0;
-        K::ReadKerfurState(mirror, b.state, spooky, face);
+        K::ReadKerfurState(mirror, b.state, face);
         UE_LOGI("[KERFUR-SERVE] client: before the press -- hand holds %s key '%s' item '%s'; discs standing here=%d (%s); "
                 "the Omega mirror %p in state %u, aimed at", b.cls.c_str(), b.key.c_str(), b.item.c_str(), b.discs,
                 b.per.c_str(), mirror, static_cast<unsigned>(b.state));
@@ -567,9 +565,8 @@ DWORD WINAPI ClientThread(LPVOID) {
             bool collected = false;
             swapped = next && E::CallMainPlayerHoldObject(me, next, collected) && collected;
         }
-        bool spooky = false;
         uint8_t face = 0;
-        K::ReadKerfurState(mirror, stateAfter, spooky, face);
+        K::ReadKerfurState(mirror, stateAfter, face);
         return true;
     });
     if (!aimed) {

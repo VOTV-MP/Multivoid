@@ -422,10 +422,11 @@ void OnEntityDestroy(const coop::net::EntityDestroyPayload& payload) {
     }
     void* actor = drained->GetActor();          // raw: only for the null-vs-dead log split
     void* liveActor = drained->LiveActor();     // slot-validated
-    // An adopted mirror is the client's own save kerfur, so K2_DestroyActor runs its real
-    // ReceiveDestroyed and the engine's child-actor cascade as on the host, which does not orphan
-    // the camera child.
+    // K2_DestroyActor ends the camera child with it, by the engine's own child-actor cascade. A parked class's
+    // ReceiveDestroyed is refused on an adopted mirror as on a made one, unless its row lets it run; a row's end does
+    // what of a refused one a copy needs.
     if (liveActor && g_k2DestroyFn) {
+        coop::npc_mirror_brain::EndPresentation(liveActor);  // a row's end, while the copy stands
         R::CallFunction(liveActor, g_k2DestroyFn, nullptr);
         UE_LOGI("npc-sync[client OnDestroy]: K2_DestroyActor on mirror eid=%u actor=%p",
                 payload.elementId, liveActor);
@@ -469,6 +470,7 @@ void DrainClientMirrors() {
         // world is already dying and a recycled slot passes IsLive; destroying the foreign occupant
         // is fatal.
         if (actor && g_k2DestroyFn && mirror->HoldsLive(actor)) {
+            coop::npc_mirror_brain::EndPresentation(actor);  // the marks still stand here
             R::CallFunction(actor, g_k2DestroyFn, nullptr);
             ++nMirrorsDestroyed;
         }

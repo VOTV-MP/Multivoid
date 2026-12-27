@@ -75,13 +75,12 @@ void ReadKerfurDrive(KerfurDrive& k) {
         void* actor = KerfurActor();
         if (!actor) return;
         uint8_t mode = 0, state = 0, face = 0, status = 0;
-        bool spooky = false;
         FVector vel{};
         if (ue_wrap::puppet::ReadCharacterMovement(actor, mode, vel)) {
             k.mode = mode;
             k.speed = std::sqrt(vel.X * vel.X + vel.Y * vel.Y + vel.Z * vel.Z);
         }
-        if (K::ReadKerfurState(actor, state, spooky, face)) k.state = state;
+        if (K::ReadKerfurState(actor, state, face)) k.state = state;
         void* target = K::ReadTargetActor(actor);
         k.target = !target ? Target::None : target == AD::Me() ? Target::Host : Target::Other;
         if (E::ReadMoveStatus(actor, &status)) k.path = status;
