@@ -33,6 +33,9 @@ void Open();                                           // the tab is shown: the 
 void Close();                                          // no picture is asked any more; a model job goes on
 std::shared_ptr<const List> Current();                 // null while there is none
 Status Now();
+
+// Whether a developer's address on this PC stands in for the site, as a drill needs. Any thread.
+bool OnThisPc();
 void WantPictures(std::vector<std::string> smalls, std::string large);   // the whole wish: what is not in it and not begun is dropped, begun ones are stopped
 enum class Picture : uint8_t { Waiting, There, Missing };
 Picture PictureOf(const std::string& name, Size size, std::shared_ptr<const std::string>& bytes);  // PNG bytes, judged

@@ -205,12 +205,11 @@ void Show(const MC::Entry* entry, const MC::Job& job) {
     // A skin deleted or renamed since is not made any more: the model is offered again.
     LB::State held{};
     const bool listed = stage == MC::Stage::Done && !job.outcome.skin.empty() && LB::Find(job.outcome.skin, held);
-    const bool made = stage == MC::Stage::Done &&
-                      (job.outcome.end == SI::End::Made || job.outcome.end == SI::End::Held) &&
-                      (listed || job.outcome.pastList);
+    const bool ended = stage == MC::Stage::Done && (job.outcome.end == SI::End::Made || job.outcome.end == SI::End::Held);
+    const bool made = ended && (listed || job.outcome.pastList);
     const bool idle = has && !running && !made;
     const bool folder = !idle || MC::FolderThere();
-    Say(g_w.note, idle && folder && stage != MC::Stage::Failed
+    Say(g_w.note, idle && folder && (ended || stage == MC::Stage::None || stage == MC::Stage::Cancelled)
                       ? l10n::T("The model is added to \"My skins\".")
                       : "");
 
@@ -223,12 +222,12 @@ void Show(const MC::Entry* entry, const MC::Job& job) {
     else if (idle) {
         bad = true;
         if (!folder) state = l10n::T("There is no folder for downloaded files.");
-        else if (stage == MC::Stage::Done && job.outcome.end != SI::End::Made && job.outcome.end != SI::End::Held)
-            state = CW::Refused(job.outcome, entry->name);
+        else if (stage == MC::Stage::Done && !ended) state = CW::Refused(job.outcome, entry->name);
         else if (stage == MC::Stage::Failed) state = Why(job.trouble);
     }
     E::SetTextBlockColorDispatch(g_w.state, bad ? NS::Bad() : NS::Text());
     Say(g_w.state, state.c_str());
+    if (bad && !state.empty()) Say(g_w.stats, "");   // a long reason takes its room, so the buttons stay on the pane
 
     Vis(g_w.offer, idle);
     NS::SetFooterButtonEnabled(g_w.wearIt, folder);

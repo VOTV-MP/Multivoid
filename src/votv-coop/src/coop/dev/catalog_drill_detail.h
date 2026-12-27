@@ -33,5 +33,6 @@ bool Pick(const std::string& name);              // the model's tile pressed, an
 
 bool HostileSteps();
 bool PictureSteps();
+bool SiteSteps();
 
 }  // namespace coop::dev::catalog_drill::detail

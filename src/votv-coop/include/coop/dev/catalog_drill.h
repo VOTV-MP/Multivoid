@@ -8,8 +8,9 @@
 // hostile: pictures that are no picture or too big; then, over a list already taken, a set with a failing part, a list
 // too big, a redirect and a refusal, each of which leaves the old set.
 // pictures: the tab in English, Russian and Chinese, each said as `rig: SHOT <name>`.
+// site: no server and no catalog_base; the real site's list, one search and one small model worn. By hand, before a release.
 // The reds are coop/dev/catalog_red.h's: no_adult and lost_job run `page`, split_set runs `hostile`.
-// The models are named mvdrill_..., so the run's skins are taken out of the skins folder with the drills' other files.
+// The server's models are named mvdrill_..., so the run's skins are taken out of the skins folder with the drills' other files.
 // Verdict 'rig: VERDICT catalog PASS|FAIL|INVALID'.
 
 #pragma once

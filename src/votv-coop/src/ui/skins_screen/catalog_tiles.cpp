@@ -16,6 +16,7 @@
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
 #include "ue_wrap/engine/widget_click.h"
+#include "ue_wrap/engine/widget_state.h"
 
 #include <algorithm>
 #include <climits>
@@ -231,6 +232,7 @@ void Fill(Tile& t, const std::string& name, int row) {
     t.model = name;
     t.shown = true;
     t.missing = g_unread.count(name) != 0;
+    if (!U::WidgetIsHovered(t.button, t.hovered)) t.hovered = false;
     E::SetWidgetVisibility(t.box, 4);   // SelfHitTestInvisible: its button takes the pointer
     const std::wstring label = Wide(name.c_str());
     E::SetWidgetText(t.name, label.c_str());

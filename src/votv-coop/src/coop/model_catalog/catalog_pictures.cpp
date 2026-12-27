@@ -12,6 +12,7 @@
 #include "ue_wrap/engine/image_header.h"
 
 #include <map>
+#include <new>
 #include <mutex>
 #include <set>
 #include <utility>
@@ -68,7 +69,7 @@ void Deliver(const Which& which, const fetch::Flag& stop, State state, std::stri
 }
 
 // A picture thread.
-void Bring(const Which& which, uint64_t date, const fetch::Flag& stop) {
+void BringWhole(const Which& which, uint64_t date, const fetch::Flag& stop) {
     if (stop->load()) return;
     const Size size = which.second;
     const Rule& rule = RuleOf(size);
@@ -96,6 +97,15 @@ void Bring(const Which& which, uint64_t date, const fetch::Flag& stop) {
     }
 }
 
+// A picture thread. Short of memory a picture is unanswered, to be asked again: it is not the picture that was bad.
+void Bring(const Which& which, uint64_t date, const fetch::Flag& stop) {
+    try {
+        BringWhole(which, date, stop);
+    } catch (const std::bad_alloc&) {
+        Deliver(which, stop, State::Unanswered, {});
+    }
+}
+
 }  // namespace
 
 bool parts::Redraw(std::string& bytes, Size size) {
@@ -106,9 +116,10 @@ bool parts::Redraw(std::string& bytes, Size size) {
         return false;
     printer_model::Picture picture;
     std::vector<uint8_t> png;
-    if (printer_model::DecodePicture(data, bytes.size(), picture) != printer_model::Refusal::None ||
-        !printer_model::EncodePicture(picture, png))
-        return false;
+    const printer_model::Refusal why = printer_model::DecodePicture(data, bytes.size(), picture);
+    if (why == printer_model::Refusal::Memory) throw std::bad_alloc();
+    if (why != printer_model::Refusal::None) return false;
+    if (!printer_model::EncodePicture(picture, png)) throw std::bad_alloc();
     bytes.assign(reinterpret_cast<const char*>(png.data()), png.size());
     return true;
 }

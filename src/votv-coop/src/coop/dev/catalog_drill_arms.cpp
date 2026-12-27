@@ -137,4 +137,45 @@ bool PictureSteps() {
     return true;
 }
 
+bool SiteSteps() {
+    constexpr const char* kReal = "alpha_barney";   // a small one of the site's list
+    TU::StepIs("site-list");
+    if (!OpenTab() || !ListUp() || !PicturesSettled()) return false;
+    sd::Shot("site-list", kShotHoldMs);
+    if (!Check([] {
+            std::wstring text;
+            bool pictured = false;
+            const std::vector<std::string> shown = SD::CatalogShown();
+            UE_LOGI("catalog-drill: the site lists %zu models", shown.size());
+            return SD::CatalogDrawn(shown.front(), text, pictured) && pictured
+                       ? std::string()
+                       : "the first tile has no picture: " + shown.front();
+        }))
+        return false;
+    TU::StepPassed();
+    TU::StepIs("site-model");
+    if (!sd::OnGame([&] { SD::TypeSearch(kReal); }) ||
+        !sd::WaitFor("the search's answer", 60, [&] {
+            const std::vector<std::string> shown = SD::CatalogShown();
+            return !shown.empty() && shown.size() < 10 && shown.front() == kReal;
+        }) ||
+        !PicturesSettled() || !Pick(kReal) || !sd::WaitFor("the large picture", 60, [] { return SD::CatalogLargeShown(); }) ||
+        !sd::Press(SD::Part::DownloadWear, "Download and wear") ||
+        !sd::WaitFor("the download to end", 240, [&] {
+            const MC::Stage stage = MC::JobOf(kReal).stage;
+            return stage == MC::Stage::Done || stage == MC::Stage::Failed;
+        }))
+        return false;
+    sd::Drain();
+    sd::Shot("site-model", kShotHoldMs);
+    if (!Check([&] {
+            return sd::PartShown(SD::Part::CatalogWorn) ? std::string()
+                                                        : "the model is not worn: stage " +
+                                                              std::to_string(static_cast<int>(MC::JobOf(kReal).stage));
+        }))
+        return false;
+    TU::StepPassed();
+    return true;
+}
+
 }  // namespace coop::dev::catalog_drill::detail

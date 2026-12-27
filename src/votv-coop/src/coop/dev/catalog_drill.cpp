@@ -11,6 +11,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/data_place.h"
+#include "coop/model_catalog/model_catalog.h"
 #include "coop/player/local_body.h"
 #include "coop/skin_convert/formula_model.h"
 #include "coop/skin_file/skin_library.h"
@@ -55,15 +56,27 @@ std::vector<std::string> LogLines() {
     return lines;
 }
 
-// The model files the server gives out, and the catalog's own folder of downloaded files emptied, so every list, picture
-// and model of the run is asked anew.
-bool Prepare() {
-    // The catalog itself turns to the real site for any other address.
-    const std::string base = CF::ResolveString(CR::rows::catalog_base);
-    if (base.rfind("http://127.0.0.1:", 0) != 0 && base.rfind("http://[::1]:", 0) != 0) {
-        TU::Invalid("catalog_base is no address of this PC, and a drill never asks the real site");
+// The catalog's own folder of downloaded files emptied, so every list, picture and model of the run is asked anew.
+bool EmptyFolder() {
+    std::wstring downloaded;
+    if (!sd::OnGame([&] { downloaded = coop::data_place::DownloadedDir(); })) return false;
+    if (downloaded.empty()) {
+        TU::Invalid("there is no folder of downloaded files");
         return false;
     }
+    std::error_code ec;
+    fs::remove_all(fs::path(downloaded) / L"catalog", ec);
+    return true;
+}
+
+// The model files the server gives out, and the folder emptied. The arm `site` has no server.
+bool Prepare(bool site) {
+    if (MC::OnThisPc() == site) {
+        TU::Invalid("%hs", site ? "catalog_base is set, and the arm site is for the real one"
+                               : "catalog_base is no address of this PC, and only the arm site asks the real one");
+        return false;
+    }
+    if (site) return EmptyFolder();
     const fs::path dir = ServeDir();
     std::error_code ec;
     if (dir.empty() || !fs::exists(dir / L"requests.log", ec)) {
@@ -79,14 +92,7 @@ bool Prepare() {
         TU::Invalid("the model files could not be written for the server");
         return false;
     }
-    std::wstring downloaded;
-    if (!sd::OnGame([&] { downloaded = coop::data_place::DownloadedDir(); })) return false;
-    if (downloaded.empty()) {
-        TU::Invalid("there is no folder of downloaded files");
-        return false;
-    }
-    fs::remove_all(fs::path(downloaded) / L"catalog", ec);
-    return true;
+    return EmptyFolder();
 }
 
 // The job of `name` over, whatever its end.
@@ -301,7 +307,7 @@ bool ListUp() {
             return state == MC::ListState::Ready || state == MC::ListState::Kept || state == MC::ListState::Failed;
         }))
         return false;
-    if (Requests("", "models.json") == 0) {
+    if (MC::OnThisPc() && Requests("", "models.json") == 0) {
         TU::Invalid("serve.py saw no request for the list: is catalog_base set to its port?");
         return false;
     }
@@ -339,11 +345,12 @@ DWORD WINAPI Thread(LPVOID) {
     bool passed = false;
     if (!TU::Poll("the main menu", 300, &sd::MainMenuUp)) {
         TU::Invalid("the main menu never stood");
-    } else if (Prepare() && sd::Stage()) {
+    } else if (Prepare(arm == "site") && sd::Stage()) {
         passed = !TU::Over() && (arm == "hostile" || arm == "split_set" ? detail::HostileSteps()
                                  : arm == "pictures"                   ? detail::PictureSteps()
+                                 : arm == "site"                       ? detail::SiteSteps()
                                                                        : PageSteps());
-        detail::SetMode("ok");
+        if (arm != "site") detail::SetMode("ok");
         sd::Restore(arm == "pictures");  // however the run ended
     }
     if (passed) TU::PassAll();

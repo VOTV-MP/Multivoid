@@ -175,6 +175,11 @@ const Entry* parts::FindEntry(const std::string& name) {
 
 std::shared_ptr<const List> Current() { return g_list; }
 
+bool OnThisPc() {
+    address::ReadBase();
+    return !address::Base().empty();
+}
+
 Status Now() { return Status{g_state, g_day, fetch::Refusing()}; }
 
 }  // namespace coop::model_catalog

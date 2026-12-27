@@ -8,6 +8,7 @@
 
 #include "mod_settings_drill_detail.h"
 
+#include "coop/catalog_cache/catalog_cache.h"
 #include "coop/content_policy/content_kind.h"
 #include "coop/content_policy/server_memory.h"
 #include "coop/dev/game_window.h"
@@ -55,6 +56,7 @@ std::string g_before;
 uint32_t    g_keysBefore = 0;  // the posted Enter: the window's count before it, then the drain it was seen at
 bool        g_keySeen = false;
 uint64_t    g_seenSerial = 0;
+int         g_counts = 0;      // the leg's own counts after the press of [Clear]: 1 asked, 2 answered
 
 void PutBack() {
     if (!g_taken) return;
@@ -127,6 +129,7 @@ void Begin() {
     const bool written = SM::Store("gen:" + std::string(64, 'd'), "Drill server", answers, true);
     g_held = SM::Count();
     g_at = At::Open;
+    g_counts = 0;
     if (RedNow() == RedArm::ForgetNothing) MS::DevForgetNothing(true);
     UE_LOGI("%s: headers: content: %zu servers were remembered, %zu with the drill's one%s", kTag, was, g_held,
             written ? "" : " (not written to the file)");
@@ -182,7 +185,17 @@ Leg Judge(bool handled, std::string& why) {
         g_at = At::Clear;
         return Leg::Press;
     case At::Clear:
-        if (!ND::IsOpen(kClear) || !ND::IsShown()) return Leg::Wait;
+        if (!ND::IsOpen(kClear)) {
+            // The question comes with the answer to a count of its own: one asked after the press, and one after that, are later.
+            if (handled && g_counts == 0) {
+                g_counts = 1;
+                coop::catalog_cache::AskTotals([](coop::catalog_cache::Totals) {
+                    coop::catalog_cache::AskTotals([](coop::catalog_cache::Totals) { g_counts = 2; });
+                });
+            }
+            return g_counts == 2 ? Missing("the press of [Clear] asked nothing once the files were counted", why) : Leg::Wait;
+        }
+        if (!ND::IsShown()) return Leg::Wait;
         UE_LOGI("%s: headers: content: [Clear] asked its question after the count", kTag);
         ND::Close(kClear);
         return Leg::Holds;
