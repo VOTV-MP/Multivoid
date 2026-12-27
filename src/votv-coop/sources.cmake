@@ -232,6 +232,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/shelter_spot.cpp
     src/coop/player/firm_ground.cpp
     src/coop/player/revive_protection.cpp
+    src/coop/player/run_end_quit.cpp
     src/coop/player/run_end_travel.cpp
     src/coop/player/leave_in_event.cpp
     src/coop/player/vidcam_hint.cpp
