@@ -11,6 +11,7 @@
 #include "coop/config/config_registry.h"  // the hostile drill row
 #include "coop/building/roll_bound.h"   // OnBound: a guest's dropped roll waits for its id before the lay is asked
 #include "coop/dev/swinger_drill.h"     // NotePropPose, NotePropUnresolved
+#include "coop/dev/two_hands_drill.h"   // NotePropPose
 #include "coop/interactables/atv_drill_events.h"    // NoteMirrorBound: the ATV drill's arrival event
 #include "coop/interactables/physmods_ask.h"        // OnBound: a module let go at a slot is asked at its bind
 #include "coop/interactables/swinger_join_pose.h"   // Forget: a release supersedes a parked connect pose
@@ -98,6 +99,14 @@ bool HeldStepOff_() {
         return off;
     }();
     return s_off;
+}
+
+// [dev] two_hands_red=put_back, the two-hands drill's red: a door two drives write is put back, by the hand at rest too.
+bool TwoHandsRed_() {
+    static const bool s_red = coop::config::ResolveEnum(::coop::config_registry::rows::two_hands_red) == "put_back";
+    static bool s_said = false;
+    if (s_red && !s_said) { s_said = true; UE_LOGW("remote_prop: RED ARM two_hands_red=put_back"); }
+    return s_red;
 }
 
 // What the tick asks before it shows a copy: a pose is held, the copy lives and the game is not moving it by physics. A
@@ -209,6 +218,7 @@ void Tick(coop::net::Session& session) {
                                 ue_wrap::FRotator{pose.pitch, pose.yaw, pose.roll}, nowMs);
                 drive.lastApplyMs = nowMs;
                 coop::dev::swinger_drill::NotePropPose(slot, pose, drive.actor, drive.mesh);
+                coop::dev::two_hands_drill::NotePropPose(slot, pose, drive.actor);
                 // The first 3 and every 60th target per slot.
                 static std::array<uint64_t, coop::players::kMaxPeers> sApplyCount{};
                 const uint64_t n = ++sApplyCount[slot];
@@ -230,7 +240,7 @@ void Tick(coop::net::Session& session) {
         // would pin the clump against the next roll. Nor a copy another drive writes too: a door two players pull shows the
         // hand that moves, where the hand at rest, putting it back each tick, would hold it still.
         if (CopyMayBeWritten(drive))
-            AdvanceLerp(drive, nowMs, drive.isTrashMirror || IsActorDrivenByOtherThan(drive.actor, slot)
+            AdvanceLerp(drive, nowMs, drive.isTrashMirror || (IsActorDrivenByOtherThan(drive.actor, slot) && !TwoHandsRed_())
                                           ? Astray::Leave : Astray::PutBack);
         // The stream-stop release, for a held item that is not a trash mirror: 500 ms of silence is a release.
         // A trash mirror freezes through a gap and releases only on the reliable edge (a throw, a

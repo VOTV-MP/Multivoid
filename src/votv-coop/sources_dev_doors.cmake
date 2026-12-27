@@ -6,4 +6,6 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/swinger_drill_join.cpp
     src/coop/dev/swinger_drill_pose.cpp
     src/coop/dev/swinger_feed.cpp
+    src/coop/dev/two_hands_drill.cpp
+    src/coop/dev/two_hands_drill_host.cpp
 )

@@ -1,7 +1,7 @@
-// coop/config/config_registry_rows_dev_swinger.inc -- the [dev] rows of the swinger drill (what a dragged hinge door
-// shows on the other peers) and of the child release drill. Included by config_registry_rows_dev.inc at the place the
-// first row stood, as _dev_nb.inc is, so the rows keep their place in every expansion of the list. The entry forms are
-// config_registry_rows.inc's.
+// coop/config/config_registry_rows_dev_swinger.inc -- the [dev] rows of the swinger and two-hands drills (what a dragged
+// hinge door shows on the other peers) and of the child release drill. Included by config_registry_rows_dev.inc at the
+// place the first row stood, as _dev_nb.inc is, so the rows keep their place in every expansion of the list. The entry
+// forms are config_registry_rows.inc's.
 
 CFG_ENUM(swinger_drill, "swinger_drill", "dev", "off", "off|measure|observe|rejoin", "VOTVCOOP_SWINGER_DRILL",
     "Drill (host and clients): what a dragged hinge door shows on the other peers. measure: the host and "
@@ -29,3 +29,13 @@ CFG_FLAG(child_release_drill, "child_release_drill", "dev", false, "VOTVCOOP_CHI
 CFG_FLAG(child_still_off, "child_still_off", "dev", false, "VOTVCOOP_CHILD_STILL_OFF",
     "Developer red arm of the child release drill (the CLIENT): never set. A let-go door does not go when the prop it hangs on "
     "stands still, only with that prop's stream or at the bound: the drill must say FAIL.")
+CFG_ENUM(two_hands_drill, "two_hands_drill", "dev", "off", "off|run", "VOTVCOOP_TWO_HANDS_DRILL",
+    "Drill (host and two clients): what a door two players pull shows on the host. The client of slot 2 walks to a "
+    "non-lockable lid its NavMesh reaches, takes it through the player's own grab chain and drags nothing; the client "
+    "of slot 1 takes the same lid and drags it until it has turned 15 degrees. The host then samples its copy 60 times "
+    "while both drive it and their poses are 15 degrees or more apart: PASS when every sample is nearer the moving "
+    "hand, FAIL at the fifth that is not. After the verdict slot 1 lets go, then slot 2, and the host logs where the "
+    "copy stands and whether it simulates. Lines tagged [TWO-HANDS]; the host's \"host DONE\" ends it.")
+CFG_ENUM(two_hands_red, "two_hands_red", "dev", "off", "off|put_back", "VOTVCOOP_TWO_HANDS_RED",
+    "Developer red arm: never set. put_back (the host): a door two drives write is put back by the hand at rest as "
+    "before, so the two-hands drill must FAIL.")

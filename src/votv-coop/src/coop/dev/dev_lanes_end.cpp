@@ -212,6 +212,7 @@
 #include "coop/dev/rollover_watch.h"  // [dev] the day rollover: its verbs, the pulses' consumers, the day numbers and the hash digest
 #include "coop/dev/spawn_match_probe.h"  // the fuzzy-match candidate set and adoption watch
 #include "coop/dev/swinger_drill.h"  // [dev] what a dragged hinge door shows on the other peers
+#include "coop/dev/two_hands_drill.h"  // [dev] what a door two players pull shows
 #include "coop/dev/toggle_drill.h"  // [dev] whether a toggle device's state crosses both ways
 #include "coop/dev/strike_drill.h"  // [dev] a lightning strike is one for every player
 #include "coop/dev/world_roll_drill.h"  // [dev] the day's world rolls: the host's crosses, a client's own is refused
@@ -255,6 +256,7 @@ void EndSession() {
     coop::dev::door_drill_dent::OnDisconnect();  // [dev] the dent arms' door and judging belong to one world
     coop::dev::toggle_drill::OnDisconnect();  // [dev] the device and its phase belong to one world
     coop::dev::swinger_drill::OnDisconnect();  // [dev] the lids, the walk and the counters belong to one world
+    coop::dev::two_hands_drill::OnDisconnect();  // [dev] the lid, the walk and the counters belong to one world
     coop::dev::blackout_drill::OnDisconnect();  // [dev] the panel and the phase belong to one world
     coop::dev::light_drill::OnDisconnect();  // [dev] the switch, its group and the phase belong to one world
     coop::dev::keypad_drill::OnDisconnect();  // [dev] the keypad and the legs belong to one world
