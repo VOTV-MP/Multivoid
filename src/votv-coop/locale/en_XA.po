@@ -3521,6 +3521,9 @@ msgstr "[[This copy of the mod carries no signature of a Multivoid release. A bu
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
 
+msgid "This folder could not be read to its end."
+msgstr "[[This folder could not be read to its end.]]"
+
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
 msgstr "[[This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone.]]"
 
@@ -3635,6 +3638,10 @@ msgstr "[[Too many actions at once, try again.]]"
 
 msgid "Too many connections from you in a short time. Try again shortly."
 msgstr "[[Too many connections from you in a short time. Try again shortly.]]"
+
+#, c-format
+msgid "Too many files there: only the first %d were looked at."
+msgstr "[[Too many files there: only the first %d were looked at.]]"
 
 msgid "Too many kerfur commands at once, try again."
 msgstr "[[Too many kerfur commands at once, try again.]]"
@@ -4424,8 +4431,8 @@ msgstr "[[not set]]"
 msgid "on my way"
 msgstr "[[on my way]]"
 
-msgid "or a path to a .mdl file or a folder"
-msgstr "[[or a path to a .mdl file or a folder]]"
+msgid "or type a path: .mdl or a folder"
+msgstr "[[or type a path: .mdl or a folder]]"
 
 msgid "other version"
 msgstr "[[other version]]"

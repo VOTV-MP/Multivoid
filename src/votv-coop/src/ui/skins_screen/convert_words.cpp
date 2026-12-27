@@ -126,6 +126,14 @@ std::string Told(CL::Said said) {
     case CL::Said::Nothing: return {};
     case CL::Said::NoModel: return l10n::T("There is no .mdl file there.");
     case CL::Said::Network: return l10n::T("Copy the file to this PC first.");
+    case CL::Said::Unread: return l10n::T("This folder could not be read to its end.");
+    case CL::Said::Large: {
+        char line[256];
+        if (l10n::Fmt(line, sizeof(line), l10n::T("Too many files there: only the first %d were looked at."),
+                      CL::kMostLooked) < 0)
+            return {};
+        return line;
+    }
     case CL::Said::Full: {
         char line[256];
         if (l10n::Fmt(line, sizeof(line), l10n::T("The list holds at most %d models."), CL::kMostRows) < 0) return {};
@@ -203,7 +211,7 @@ bool RunSelftest() {
         made.end = SI::End::Refused;
         expect(Notes(made).empty(), "no lines under a refused one", 0);
 
-        for (int i = 0; i <= static_cast<int>(CL::Said::Full); ++i)
+        for (int i = 0; i <= static_cast<int>(CL::Said::Large); ++i)
             expect(Told(static_cast<CL::Said>(i)).empty() == (static_cast<CL::Said>(i) == CL::Said::Nothing),
                    "what an Add left out", i);
 

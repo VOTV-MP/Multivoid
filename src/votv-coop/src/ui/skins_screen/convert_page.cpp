@@ -156,7 +156,7 @@ bool BuildList(void* column, void* barDonor, void* soundDonor) {
                                     kTopH, &box);
     if (!g_choose) return false;
     NS::SetSlotPadding(NS::SlotOf(box), P::off::UHorizontalBoxSlot_Padding, 0.f, 0.f, kTopGapPx, 0.f);
-    g_path = NTF::Create(top, Wide(l10n::T("or a path to a .mdl file or a folder")).c_str(), kPathChars,
+    g_path = NTF::Create(top, Wide(l10n::T("or type a path: .mdl or a folder")).c_str(), kPathChars,
                          kListW - kChooseW - kTopGapPx);
     if (!g_path) return false;
     U::SetSizeBoxHeight(NTF::Box(g_path), kTopH);
@@ -174,6 +174,7 @@ bool BuildList(void* column, void* barDonor, void* soundDonor) {
     if (!g_note) return false;
     U::SetAutoWrapText(g_note, true);
     U::SetSlotAlign(NS::SlotOf(g_note), P::off::UOverlaySlot_HAlign, P::off::UOverlaySlot_VAlign, NS::kFill, NS::kCenter);
+    NS::SetSlotPadding(NS::SlotOf(g_note), P::off::UOverlaySlot_Padding, kInsetPx, 0.f, 3.f * kInsetPx, 0.f);
     return WC::BindClicked(g_choose, &OnClicked);
 }
 

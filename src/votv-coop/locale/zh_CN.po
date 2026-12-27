@@ -36,7 +36,7 @@ msgstr "%1$d / %2$d"
 #: src/coop/dev/skins_convert_drill.cpp src/ui/skins_screen/convert_page.cpp
 #, c-format
 msgid "%1$d ready, %2$d not made"
-msgstr "可用 %1$d 个，未生成 %2$d 个"
+msgstr "可用 %1$d 个，未完成 %2$d 个"
 
 #: src/ui/server_browser_table.cpp
 #, c-format
@@ -886,7 +886,7 @@ msgstr "添加"
 msgid "Add a channel"
 msgstr "添加频道"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Add a skin"
 msgstr "添加皮肤"
 
@@ -1394,7 +1394,7 @@ msgstr "内容缓存"
 msgid "Continue anyway"
 msgstr "仍然继续"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/skins_screen/skins_tabs.cpp
 msgid "Convert a model"
 msgstr "转换模型"
 
@@ -1860,7 +1860,7 @@ msgstr "正在获取加入码……"
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "Give it a name."
-msgstr "请给它起个名字。"
+msgstr "请输入名称。"
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
@@ -2050,7 +2050,7 @@ msgstr "放置失败。"
 #: src/ui/skins_screen/convert_pane.cpp
 #, c-format
 msgid "It is not on the list: the folder holds more than %d skins."
-msgstr "它不在列表中：文件夹里的皮肤超过 %d 个。"
+msgstr "该皮肤未显示在列表中：文件夹里的皮肤超过 %d 个。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "It stalks you; the other players see a harmless copy."
@@ -3327,7 +3327,7 @@ msgstr "设置文件"
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "Shiny parts look flat."
-msgstr "反光部分看起来没有光泽。"
+msgstr "反光效果不会保留。"
 
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
@@ -3761,7 +3761,7 @@ msgstr "基地停电，随后有荧光灯管从上方掉落。"
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The body is not shaped like a player's."
-msgstr "身体的形状和玩家的身体不一样。"
+msgstr "模型的体形与玩家角色不符。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
@@ -4224,7 +4224,7 @@ msgstr "模型还有其他外观，这里用的是第一个。"
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has too many polygons or too large a picture."
-msgstr "模型的多边形过多或图片过大。"
+msgstr "模型的多边形过多或贴图过大。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
@@ -4592,6 +4592,10 @@ msgstr "该玩家的模组没有 Multivoid 正式版的签名，自行编译的�
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "This folder could not be read to its end."
+msgstr "无法完整读取此文件夹。"
+
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
 msgstr "未能创建多人游戏：加载的世界与 Multivoid 预期的不一致。你现在处于单人模式。"
@@ -4744,6 +4748,11 @@ msgstr "同时操作太多，请重试。"
 #: src/coop/net/end_reason.cpp
 msgid "Too many connections from you in a short time. Try again shortly."
 msgstr "你在短时间内连接次数过多。请稍后再试。"
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "Too many files there: only the first %d were looked at."
+msgstr "文件过多：只查看了前 %d 个。"
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Too many kerfur commands at once, try again."
@@ -5777,7 +5786,7 @@ msgid "on my way"
 msgstr "我这就来"
 
 #: src/ui/skins_screen/convert_page.cpp
-msgid "or a path to a .mdl file or a folder"
+msgid "or type a path: .mdl or a folder"
 msgstr "或输入 .mdl 文件或文件夹的路径"
 
 #: src/ui/server_browser_table.cpp

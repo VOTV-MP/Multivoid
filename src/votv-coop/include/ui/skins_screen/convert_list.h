@@ -14,6 +14,7 @@
 namespace ui::convert_list {
 
 inline constexpr int kMostRows = 100;
+inline constexpr int kMostLooked = 2000;   // entries of folders looked at by one Add
 
 enum class State : uint8_t { Waiting, Converting, Answered };
 
@@ -35,6 +36,8 @@ enum class Said : uint8_t {
     NoModel,   // it brought no model
     Network,   // a path on another computer was left out
     Full,      // a model was left out at kMostRows rows
+    Unread,    // a folder could not be read, or not to its end
+    Large,     // a folder was read up to kMostLooked entries, and there is more
 };
 
 struct Counts {

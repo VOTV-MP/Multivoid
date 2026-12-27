@@ -31,8 +31,6 @@ namespace LB = coop::skin_file::library;
 namespace W  = coop::skin_file::worker;
 namespace RedC = coop::dev::skins_convert_red;
 
-constexpr int kMostLooked = 2000;   // entries of folders looked at by one Add
-
 std::vector<Row> g_rows;            // game thread, as is all below
 Said g_said = Said::Nothing;
 uint32_t g_lastId = 0;
@@ -126,9 +124,16 @@ Sifted Sift(const std::vector<fs::path>& listed, const std::vector<fs::path>& fo
     return out;
 }
 
+struct Found {
+    std::vector<fs::path> models;
+    bool unread = false;
+    bool large = false;
+};
+
 // `given` with every folder replaced by its `.mdl` files, by name. A link in a folder is not followed. The skin worker.
-std::vector<fs::path> Expanded(const std::vector<fs::path>& given) {
-    std::vector<fs::path> out;
+Found Expanded(const std::vector<fs::path>& given) {
+    Found found;
+    std::vector<fs::path>& out = found.models;
     int looked = 0;
     for (const fs::path& path : given) {
         if (IsMdl(path)) {
@@ -137,19 +142,25 @@ std::vector<fs::path> Expanded(const std::vector<fs::path>& given) {
         }
         std::vector<fs::path> models;
         std::error_code ec;
-        for (fs::directory_iterator it(path, ec), end; !ec && it != end && looked < kMostLooked; it.increment(ec), ++looked) {
+        for (fs::directory_iterator it(path, ec), end; !ec && it != end; it.increment(ec), ++looked) {
+            if (looked >= kMostLooked) {
+                found.large = true;
+                break;
+            }
             std::error_code type;
             if (IsMdl(it->path()) && it->symlink_status(type).type() == fs::file_type::regular)
                 models.push_back(it->path());
         }
+        found.unread = found.unread || (ec && ec != std::errc::no_such_file_or_directory);
         std::sort(models.begin(), models.end(), [](const fs::path& a, const fs::path& b) { return Key(a) < Key(b); });
         out.insert(out.end(), models.begin(), models.end());
     }
-    return out;
+    return found;
 }
 
 // The models an Add found become rows. Game thread.
-void Take(const std::vector<fs::path>& found, bool network) {
+void Take(const Found& got, bool network) {
+    const std::vector<fs::path>& found = got.models;
     std::vector<fs::path> listed;
     listed.reserve(g_rows.size());
     for (const Row& row : g_rows) listed.push_back(row.mdl);
@@ -157,6 +168,8 @@ void Take(const std::vector<fs::path>& found, bool network) {
     for (const fs::path& p : sifted.add) g_rows.push_back(Row{++g_lastId, p, SI::TitleOfModel(p)});
     g_said = network          ? Said::Network
              : sifted.full    ? Said::Full
+             : got.unread     ? Said::Unread
+             : got.large      ? Said::Large
              : found.empty()  ? Said::NoModel
                               : Said::Nothing;
     UE_LOGI("convert_list: %zu model(s) found, %zu row(s) added, %zu listed", found.size(), sifted.add.size(),
@@ -184,6 +197,7 @@ void Answered(uint32_t id, const SI::Outcome& outcome) {
     if (!row) return;
     row->state = State::Answered;
     row->outcome = outcome;
+    if (Made(*row)) row->title = CV::CleanTitle(row->title);   // as the file has it
     Changed();
 }
 
@@ -222,7 +236,7 @@ void Add(const std::vector<std::wstring>& paths) {
     }
     if (!any) return;   // a window closed without a choice, or an empty field
     if (!folders) {
-        Take(given, network);
+        Take({given}, network);
         return;
     }
     W::Post(W::Queue::Make, [given = std::move(given), network] {

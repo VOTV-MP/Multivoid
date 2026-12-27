@@ -34,7 +34,7 @@ msgstr "%1$d из %2$d"
 #: src/coop/dev/skins_convert_drill.cpp src/ui/skins_screen/convert_page.cpp
 #, c-format
 msgid "%1$d ready, %2$d not made"
-msgstr "Готово: %1$d, не сделано: %2$d"
+msgstr "Готово: %1$d, не готово: %2$d"
 
 #: src/ui/server_browser_table.cpp
 #, c-format
@@ -908,7 +908,7 @@ msgstr "Добавить"
 msgid "Add a channel"
 msgstr "Добавить канал"
 
-#: include/ui/mod_settings/mod_settings_rows.inc
+#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Add a skin"
 msgstr "Добавить скин"
 
@@ -1416,7 +1416,7 @@ msgstr "Кэш контента"
 msgid "Continue anyway"
 msgstr "Всё равно продолжить"
 
-#: include/ui/mod_settings/mod_settings_rows.inc src/coop/dev/skins_screen_drill_press.cpp src/ui/skins_screen/skins_tabs.cpp src/ui/skins_screen/skins_tiles.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/skins_screen/skins_tabs.cpp
 msgid "Convert a model"
 msgstr "Конвертировать модель"
 
@@ -1884,7 +1884,7 @@ msgstr "Получение кода..."
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "Give it a name."
-msgstr "Введите имя."
+msgstr "Введите название."
 
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "Gives: kick, ban, mute, send to the crematorium, bring. You stay out of their reach. Press again to give."
@@ -1949,7 +1949,7 @@ msgstr "Статы HUD"
 
 #: src/ui/skins_screen/convert_page.cpp
 msgid "Half-Life player models: .mdl files. If <name>T.mdl lies beside one, it is read too."
-msgstr "Модели игроков Half-Life: файлы .mdl. Если рядом лежит <имя>T.mdl, он тоже читается."
+msgstr "Модели игроков Half-Life: файлы .mdl. Если рядом лежит <имя>T.mdl, мод возьмёт и его."
 
 #: src/coop/config/setting_words.cpp
 msgid "Halloween"
@@ -2788,7 +2788,7 @@ msgstr "Открыть папку"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Opens the Skins screen: a Half-Life model (.mdl) becomes a skin."
-msgstr "Открывает экран «Скины»: модель Half-Life (.mdl) становится скином."
+msgstr "Открывает экран «Скины», где из модели Half-Life (.mdl) можно сделать скин."
 
 #: src/ui/pause_players/pause_players_page.cpp
 msgid "Opens the list of what this game offers, so you can choose again."
@@ -3351,7 +3351,7 @@ msgstr "Файл настроек"
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "Shiny parts look flat."
-msgstr "Блестящие части будут без блеска."
+msgstr "Блеск не переносится."
 
 #: src/ui/content_offer_dialog.cpp src/ui/host_access_window.cpp src/ui/pause_players/pause_players_status.cpp
 msgid "Show"
@@ -3785,7 +3785,7 @@ msgstr "На базе пропадает электричество, затем 
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The body is not shaped like a player's."
-msgstr "По форме тело не похоже на тело игрока."
+msgstr "Тело модели не похоже по форме на тело игрока."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "The change holds until you close the game: the settings file could not be written."
@@ -4232,7 +4232,7 @@ msgstr "Язык текстов мода. «Автоматически» — к�
 #: src/ui/skins_screen/convert_words.cpp
 #, c-format
 msgid "The list holds at most %d models."
-msgstr "В списке помещается не больше %d моделей."
+msgstr "В список помещается не больше %d моделей."
 
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
@@ -4252,7 +4252,7 @@ msgstr "У модели есть и другие варианты внешнос
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "The model has too many polygons or too large a picture."
-msgstr "В модели слишком много полигонов или слишком большая картинка."
+msgstr "В модели слишком много полигонов или слишком большая текстура."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
@@ -4620,6 +4620,10 @@ msgstr "У этой сборки нет подписи релиза Multivoid. �
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "Это событие может испортить сохранение, поэтому ему можно назначить только сочетание с Ctrl."
 
+#: src/ui/skins_screen/convert_words.cpp
+msgid "This folder could not be read to its end."
+msgstr "Эту папку не удалось прочитать до конца."
+
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
 msgstr "Эта игра не открыта для других: загрузился не тот мир, которого ждал Multivoid. Вы играете в одиночку."
@@ -4772,6 +4776,11 @@ msgstr "Слишком много действий сразу, повторит�
 #: src/coop/net/end_reason.cpp
 msgid "Too many connections from you in a short time. Try again shortly."
 msgstr "Слишком много подключений от вас за короткое время. Повторите попытку чуть позже."
+
+#: src/ui/skins_screen/convert_words.cpp
+#, c-format
+msgid "Too many files there: only the first %d were looked at."
+msgstr "Там слишком много файлов: просмотрены только первые %d."
 
 #: src/coop/creatures/kerfur_command_answer.cpp
 msgid "Too many kerfur commands at once, try again."
@@ -5807,8 +5816,8 @@ msgid "on my way"
 msgstr "уже иду"
 
 #: src/ui/skins_screen/convert_page.cpp
-msgid "or a path to a .mdl file or a folder"
-msgstr "или путь к файлу .mdl или к папке"
+msgid "or type a path: .mdl or a folder"
+msgstr "или впишите путь к .mdl или папке"
 
 #: src/ui/server_browser_table.cpp
 msgid "other version"

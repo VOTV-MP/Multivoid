@@ -253,9 +253,13 @@ reads it again. The line stands there whether or not the "Join a game" line is h
 `coop/skin_convert` makes a `.mvskin` from a `.mdl` of version 10, with the `<name>T.mdl` beside it
 when the model holds no pictures of its own. `coop/skin_import` writes the result into the player's
 `skins/` folder under a name made of its title, never over another file, and renames and removes such a
-skin; a worn one is moved to the new file, or to the backup, first. The Skins screen offers the renaming and
-the removing; making a skin from a model is offered nowhere in the game yet. [?] The model is the player's own file on their own PC and is read as a stranger's: every
-read is bounded, and the same input gives the same bytes on every PC. [?]
+skin; a worn one is moved to the new file, or to the backup, first. The Skins screen offers the renaming,
+the removing and, on its tab "Convert a model", the making: files by Windows' own window or a typed path
+(a folder gives its `.mdl` files, one level deep), a name and the adults-only mark for each, at most 100 in
+the list (`ui/skins_screen/convert_list`). The last tile of "Your skins" and the row "Add a skin" of the
+game's Settings open the tab. [?] A path on another computer is not opened. The model is the player's own
+file on their own PC and is read as a stranger's: every read is bounded, and the same input gives the same
+bytes on every PC. [?]
 
 Each bone gets a part of the body by its name ("Bip01 L UpperArm", "Bip01 Pelvis"). Each part is
 turned and stretched so that the model's joints lie on the player's, the model taken to face -y with z

@@ -172,7 +172,7 @@ bool BuildTile(void* row, Tile& t) {
     t.checking = Label(layers, Wide(l10n::T("checking...")).c_str(), 10, NS::Dim(), NS::kJustCenter);
     t.reason = Label(layers, L"", 9, NS::Bad(), NS::kJustCenter);
     t.plus = Label(layers, L"+", 40, NS::Text(), NS::kJustCenter);
-    t.addName = Label(layers, Wide(l10n::T("Convert a model")).c_str(), 11, NS::Text(), NS::kJustCenter);
+    t.addName = Label(layers, Wide(l10n::T("Add a skin")).c_str(), 11, NS::Text(), NS::kJustCenter);
     void* const stripBox = NS::Spawn(L"SizeBox", layers);
     t.strip = stripBox;
     void* const strip = stripBox ? NS::Spawn(L"Overlay", stripBox) : nullptr;

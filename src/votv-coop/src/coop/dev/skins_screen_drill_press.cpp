@@ -200,7 +200,7 @@ bool Drawn(const std::string& key, bool* worn) {
     if (!tile || !SD::TileButton(key)) return false;
     std::wstring name;
     bool marked = false;
-    const std::string label = tile->kind == V::Kind::Add ? std::string(l10n::T("Convert a model")) : tile->label;
+    const std::string label = tile->kind == V::Kind::Add ? std::string(l10n::T("Add a skin")) : tile->label;
     if (!SD::TileDrawn(key, name, marked) || name != Wide(label)) return false;
     if (worn) *worn = marked;
     return true;
