@@ -16,6 +16,9 @@ enum class Red : uint8_t {
     NoHash,      // the host: the held item is not compared with the ask's hash
     NoTool,      // the host: a cut needs no knife
     Collect,     // the client: the pick-up and the collect run on the mirror
+    NoHold,      // the host: a carried drag's handle gets no target
+    NoThrow,     // the host: a throw of the carried drag only lets it go
+    NoLetGo,     // the host: a carrier that fell keeps its drag
     LateMark,    // the client: an Erie mirror is marked after its begin play
     NoAttached,  // the host: an effect on a component is not sent
     NoServe,     // the host: the feeder is not served to the Erie's turn

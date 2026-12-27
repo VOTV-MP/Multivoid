@@ -5,6 +5,7 @@
 #include "coop/session/subsystems.h"
 #include "coop/session/world_event_subsystems.h"  // the world-event lanes' teardown
 #include "coop/props/scoop.h"  // a shovel's or rake's dig at a trash pile or a grave is the host's
+#include "coop/creatures/erie_carry.h"
 #include "coop/creatures/erie_sync.h"  // the Erie family's world actors
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "coop/net/session.h"
@@ -281,6 +282,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     // are handled by DisconnectAll.
     coop::trash_mirror::OnDisconnectForSlot(slot);  // phase 1: retire the leaver's trash mirrors BEFORE the generic mirror drain (else the rooted actor leaks)
     coop::trash_channel::OnGrabHolderLeft(session, static_cast<uint8_t>(slot));  // the leaver's carried clump is let go: it falls, streams, lands
+    coop::erie_carry::OnPeerLeft(static_cast<uint8_t>(slot));  // and its carried Erie
     coop::broom_stroke::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's stroke rate goes with it
     coop::ping::OnPeerLeft(slot);                                  // and its mark
     coop::hand_record_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's hand record goes
@@ -515,6 +517,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten
     coop::storm_target::OnDisconnect();
     coop::broom_push::OnDisconnect();  // forget pushes not yet handed on
+    coop::erie_carry::OnDisconnect();  // a carried Erie falls out of its puppet's hand
     coop::puppet_carry_drive::OnDisconnect();  // drop all puppet-held clump drives
     coop::element::bind_wait::Clear("disconnect");  // the messages waiting for a bind go with the session
     coop::copy_lock::OnDisconnect();

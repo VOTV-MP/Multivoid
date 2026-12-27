@@ -17,6 +17,7 @@
 #include "coop/element/intent_authority.h"   // may this sender name this pile
 #include "coop/element/registry.h"    // resolve the pile to grab
 #include "coop/player/players_registry.h"    // the client-grab direction's puppet
+#include "coop/player/puppet_hold.h"         // the game's hard throw of a let-go body
 #include "coop/player/puppet_carry_drive.h"  // NotePuppetHeld -- host drives the puppet-held clump pose
 #include "coop/player/remote_player.h"       // RemotePlayer::GetActor / valid
 #include "coop/props/prop_snapshot.h"  // ExpressIncrementalSpawn (wrong-class deny -> re-assert the row)
@@ -28,7 +29,6 @@
 #include "ue_wrap/core/types.h"       // FVector / FRotator
 
 #include <chrono>     // wrong-class deny heal debounce (per-eid, 5 s)
-#include <cmath>      // clamp the inherited throw velocity
 #include <cstdint>
 #include <unordered_map>
 #include <vector>
@@ -478,25 +478,8 @@ void OnThrowIntent(coop::net::Session& s, uint32_t eid, uint8_t mode,
     LetGo(eid, puppet, clump);
     ue_wrap::FVector lin = ue_wrap::engine::GetActorVelocity(clump);   // what the hold gave it: the release keeps it
     if (mode == coop::net::throw_mode::kHardThrow) {
-        // The native hard throw: the launch is the engine's projectile-toss suggestion, which
-        // reduces to camera-forward times 15000 over the clump's mass floored at 10, plus the
-        // thrower's velocity, with no cap, a deliberate throw. The host holds the real clump, so it
-        // reads the true mass; the camera forward is the client's at the press, so the clump flies
-        // exactly where it looked; the puppet's velocity stands in for the thrower's locomotion.
-        // That forward is a client's word and becomes a velocity on a host body: one that is not
-        // finite, or not a direction, falls back to where the host sees the puppet aim.
-        ue_wrap::FVector dir = camFwd;
-        const float dirLen = std::sqrt(dir.X * dir.X + dir.Y * dir.Y + dir.Z * dir.Z);
-        if (std::isfinite(dirLen) && dirLen > 1.0e-3f)
-            dir = ue_wrap::FVector{dir.X / dirLen, dir.Y / dirLen, dir.Z / dirLen};
-        else
-            dir = rp->GetSyncedAimDirection();
-        const float mass  = ue_wrap::engine::GetActorRootMass(clump);
-        const float denom = (mass > 10.f) ? mass : 10.f;   // FMax(objMass, 10) -- a 0/unresolved mass floors to 10
-        const float speed = 15000.f / denom;
-        const ue_wrap::FVector pv = ue_wrap::engine::GetActorVelocity(puppet);
-        lin = ue_wrap::FVector{ dir.X * speed + pv.X, dir.Y * speed + pv.Y, dir.Z * speed + pv.Z };
-        ue_wrap::engine::SetActorRootPhysicsVelocity(clump, lin, ue_wrap::FVector{0.f, 0.f, 0.f});
+        // The camera forward is the client's at the press, so the clump flies exactly where it looked.
+        lin = coop::puppet_hold::Throw(*rp, clump, camFwd);
     }
     UE_LOGI("[THROW-INTENT] SUCCESS eid=%u slot=%u mode=%s clump=%p -- puppet released + physics thrown vel=(%.0f,%.0f,%.0f); "
             "clump flies + self-re-piles (thunk -> ToPile)", eid, senderSlot,

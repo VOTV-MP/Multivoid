@@ -5,11 +5,11 @@
 #include "coop/net/protocol.h"       // TrashClumpPoseSnapshot (the carry pose batch entry)
 #include "coop/net/session.h"        // PublishTrashCarryPose (host publish)
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_hold.h"      // the handle's target, from the puppet's view
 #include "coop/player/remote_player.h"
 #include "coop/props/trash_channel.h"     // IsCarrying / HasPendingSettle / CtxForEid / OnHolderGone
 #include "ue_wrap/engine/engine.h"          // TryGetActorLocation / TryGetActorRotation
-#include "ue_wrap/engine/engine_component.h"   // SetComponentTickEnabled (the handle's own tick)
-#include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerGrabHandle / SetPhysicsHandleTarget / camera
+#include "ue_wrap/engine/engine_mainplayer.h"  // ReleaseMainPlayerGrabIfHolding
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"      // IsLiveAt / SlotOf
 #include "ue_wrap/core/types.h"           // FVector / FRotator / NormalizeAxis
@@ -23,28 +23,6 @@ namespace {
 
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
-
-// grabLen reads frozen at 150 on the puppet -- the BP-authored hold distance. We use it directly,
-// because the puppet's grabLen Timeline never advances and there is no live value to read. (The
-// remote player's scroll-wheel change of its own grabLen, 50..150, is not on the wire.)
-constexpr float kGrabLenCm = 150.f;
-
-struct Quat { float x = 0.f, y = 0.f, z = 0.f, w = 1.f; };
-
-Quat FromRotator(const ue_wrap::FRotator& r) {
-    Quat q;
-    E::RotatorToQuat(r.Pitch, r.Yaw, r.Roll, q.x, q.y, q.z, q.w);
-    return q;
-}
-
-// a * b: the rotation b, then the rotation a.
-Quat Mul(const Quat& a, const Quat& b) {
-    return Quat{ a.w * b.x + a.x * b.w + a.y * b.z - a.z * b.y,
-                 a.w * b.y - a.x * b.z + a.y * b.w + a.z * b.x,
-                 a.w * b.z + a.x * b.y - a.y * b.x + a.z * b.w,
-                 a.w * b.w - a.x * b.x - a.y * b.y - a.z * b.z };
-}
-
 
 struct PuppetHeld {
     uint32_t eid   = 0;        // the trash entity
@@ -65,18 +43,8 @@ struct PuppetHeld {
     // keeps the thing as it was picked up and carries it round with the look. A puppet's grabrot
     // is inert (it reads zero whatever the puppet does: measured), so the same composition is
     // done here: target rotation = the view now * this.
-    Quat     inView;
+    coop::puppet_hold::InView inView;
 };
-
-// The clump's rotation at the grab, the one its convert placed it at, in the frame of the puppet's
-// view as it is now. With no puppet, the identity: the clump is carried at the view's orientation.
-Quat GrabOrientationInView(uint8_t slot, const ue_wrap::FRotator& clumpRot) {
-    coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot);
-    if (!rp || !rp->valid()) return Quat{};
-    Quat view = FromRotator(rp->GetSyncedAimRotation());
-    view.x = -view.x; view.y = -view.y; view.z = -view.z;   // the inverse of a unit quaternion
-    return Mul(view, FromRotator(clumpRot));
-}
 
 std::vector<PuppetHeld> g_held;  // GT-only; per peer at most one carry, and any flights it let go before
 
@@ -88,22 +56,18 @@ void NotePuppetHeld(coop::element::ElementId eid, uint8_t slot, void* clump, con
     for (auto& h : g_held) {                       // idempotent: a re-register updates in place
         if (h.eid == e) {
             h.slot = slot; h.clump = clump; h.clumpIdx = R::SlotOf(clump); h.flying = false;
-            h.inView = GrabOrientationInView(slot, clumpRot);
+            h.inView = coop::puppet_hold::TurnInView(slot, clumpRot);
             UE_LOGI("[PUPPET-DRIVE] re-note eid=%u slot=%u clump=%p", e, slot, clump);
             return;
         }
     }
     PuppetHeld held{e, slot, clump, R::SlotOf(clump), false};
-    held.inView = GrabOrientationInView(slot, clumpRot);
+    held.inView = coop::puppet_hold::TurnInView(slot, clumpRot);
     g_held.push_back(held);
-    // The handle moves its hold toward the target in its own component tick; a puppet's actor tick
-    // is off, and nothing says its components' are on.
-    coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot);
-    void* phc = (rp && rp->valid()) ? E::ReadMainPlayerGrabHandle(rp->GetActor()) : nullptr;
-    const bool ticking = phc && E::SetComponentTickEnabled(phc, true);
-    UE_LOGI("[PUPPET-DRIVE] NOTE eid=%u slot=%u clump=%p handle=%p ticking=%d -- the host advances the "
+    const bool ticking = coop::puppet_hold::StartHandle(slot);
+    UE_LOGI("[PUPPET-DRIVE] NOTE eid=%u slot=%u clump=%p ticking=%d -- the host advances the "
             "puppet's handle target each tick (the puppet's own tick, which does it natively, is off)",
-            e, slot, clump, phc, ticking ? 1 : 0);
+            e, slot, clump, ticking ? 1 : 0);
 }
 
 void NoteLetGo(coop::element::ElementId eid) {
@@ -173,30 +137,11 @@ void Tick(coop::net::Session& s) {
         ue_wrap::FVector loc{};
         const bool locRead = E::TryGetActorLocation(it->clump, loc);
         if (!it->flying) {
-            // The hold point: the puppet's camera + synced aim * grabLen, where the remote player
-            // looks, with the grab's orientation carried round by the view. It goes to the puppet's
-            // OWN physics handle as its target, the call the player's tick makes natively (mainPlayer:
-            // grabHandle->SetTargetLocationAndRotation(Camera + forward * grabLen, grabrot)). The
-            // clump stays in the solver, held by the handle's force-limited spring, so what it pushes
-            // against pushes back: a light clump is stopped by a heavy box. Writing the clump's location
-            // instead made it a kinematic collider, which shoves any dynamic body with no force limit.
-            // The camera and not the nameplate anchor, which floats above the skull and low-passes
-            // its height: measured 19 cm higher than the camera the game holds from.
-            ue_wrap::FVector eye;
-            // With neither the camera nor the head readable the handle keeps its last target.
-            if (rp->TryGetEyePosition(eye)) {
-                const ue_wrap::FVector fwd = rp->GetSyncedAimDirection();
-                const ue_wrap::FVector hold{ eye.X + fwd.X * kGrabLenCm,
-                                             eye.Y + fwd.Y * kGrabLenCm,
-                                             eye.Z + fwd.Z * kGrabLenCm };
-                const Quat q = Mul(FromRotator(rp->GetSyncedAimRotation()), it->inView);
-                E::SetPhysicsHandleTarget(E::ReadMainPlayerGrabHandle(rp->GetActor()), hold,
-                                          E::QuatToRotator(q.x, q.y, q.z, q.w));
-                if (locRead) {
-                    const float lx = loc.X - hold.X, ly = loc.Y - hold.Y, lz = loc.Z - hold.Z;
-                    const float lag = std::sqrt(lx * lx + ly * ly + lz * lz);
-                    if (lag > it->maxLagCm) it->maxLagCm = lag;
-                }
+            ue_wrap::FVector hold{};
+            if (coop::puppet_hold::Steer(*rp, it->inView, hold) && locRead) {
+                const float lx = loc.X - hold.X, ly = loc.Y - hold.Y, lz = loc.Z - hold.Z;
+                const float lag = std::sqrt(lx * lx + ly * ly + lz * lz);
+                if (lag > it->maxLagCm) it->maxLagCm = lag;
             }
         }
         // STREAM the clump's CURRENT pose (hand pos when carrying, physics pos when flying) to ALL peers so

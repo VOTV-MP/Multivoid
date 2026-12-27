@@ -6,6 +6,8 @@
 // it always runs native. The re-pile / drop observers + the held-item broadcast stay in
 // trash_collect_sync.
 //
+// The same presses let go and throw a carried Erie (coop/creatures/erie_carry).
+//
 // Wiring: trash_collect_sync::Install/OnDisconnect delegate to these (the top-level harness
 // Install call reaches both). Game thread only.
 

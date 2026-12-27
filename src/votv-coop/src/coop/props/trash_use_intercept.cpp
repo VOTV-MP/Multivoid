@@ -12,6 +12,7 @@
 #include "coop/dev/spawn_order_probe.h"
 #include "coop/element/element.h"
 #include "coop/element/quiescence_drain.h"   // ArmGhostSweep
+#include "coop/creatures/erie_carry.h"        // a carried Erie's let-go and throw
 #include "coop/creatures/kerfur_entity.h"    // IsKerfurActor / IsKerfurPropClass
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -96,7 +97,7 @@ static bool OnPileUseDenySuppress(void* self, void* /*params*/) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() == coop::net::Role::Host) return false;  // client-only; host runs native
     bool cancel = false;
-    if (coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) {
+    if (coop::erie_carry::CarriedEid() || coop::trash_channel::ClientCarryEid() != coop::element::kInvalidId) {
         cancel = true;  // carrying a clump -> this press is the throw toggle -> the native press would deny
     } else {
         // Any pile aim, bound or unbound, mirrors the grab interceptor, which cancels the unbound
@@ -128,6 +129,11 @@ static bool OnPileUseIntercept(void* self, void* /*params*/) {
     // look-at trace -- occlusion-correct, wall-stopped and honouring the per-prop interaction
     // flags -- and the host re-validates the eid and enforces one hold per peer.
     if (s->role() != coop::net::Role::Host) {
+        // Carrying an Erie, a press lets it go, whatever the aim.
+        if (coop::erie_carry::OnUsePress(*s)) {
+            g_cancelPairedUseRelease = true;
+            return true;
+        }
         // Toggle: carrying a clump already, a press is a throw regardless of aim; else, aimed at a
         // mirrored pile, a press is a grab request. A player holds at most one clump.
         const coop::element::ElementId carry = coop::trash_channel::ClientCarryEid();
@@ -265,11 +271,16 @@ static bool ThrowCarriedClump(coop::net::Session& s) {
     return true;
 }
 
+// A carried Erie is thrown on the press alone: the pick-up is chosen in the use menu, and the release of a click that chose
+// it may come once the carry has begun.
 static bool OnFirePressIntercept(void* self, void* /*params*/) {
     auto* s = g_session.load(std::memory_order_acquire);
     bool cancel = false;
     if (self && s && s->connected() && s->role() != coop::net::Role::Host)
-        cancel = ThrowCarriedClump(*s);
+        if (coop::erie_carry::CarriedEid())
+            coop::erie_carry::OnFirePress(*s, CameraForward());
+        else
+            cancel = ThrowCarriedClump(*s);
     g_cancelPairedFireRelease = cancel;
     return cancel;
 }

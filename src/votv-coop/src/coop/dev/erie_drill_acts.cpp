@@ -1,8 +1,8 @@
 // coop/dev/erie_drill_acts.cpp -- the Erie drill's arms that judge a guest's acts on the host's Erie: feed, feed-again,
-// feed-wrong-hash, feed-full, feed-kept, feed-kept-full, hit, cut, cut-bare, pickup and collect. See coop/dev/erie_drill.h.
+// feed-wrong-hash, feed-full, feed-kept, feed-kept-full, hit, cut, cut-bare and collect. See coop/dev/erie_drill.h.
 //
 // The host lays an Erie hold (collect: an Erie's drag) and names what stands to the client. The client walks to its mirror
-// by the director (pickup and collect are refused where the guest stands, so they walk nowhere) and calls the mirror's own
+// by the director (collect is refused where the guest stands, so it walks nowhere) and calls the mirror's own
 // verb, the call a player's act makes; hit and cut first turn its view until its trace is on the copy. A press that sends
 // nothing to the host is judged at the call. Else the client waits for the host's answer, checks what its own hand holds
 // and tells the host, which judges by the family's own counters: an arm passes on the refusal it names and on no other.
@@ -51,7 +51,6 @@ constexpr float kWalkReachCm = 150.f;
 constexpr float kActDistCm = 250.f;   // a press from no farther than this is well inside the family's reach
 constexpr int kWalkDeadlineS = 120;
 constexpr int kWalks = 5;             // the Erie wanders: walked after again when it has moved off
-constexpr uint8_t kActionPickUp = 7;
 constexpr const wchar_t* kCheeseClass = L"prop_food_cheese_C";
 constexpr const wchar_t* kCheeseKey = L"erieDrillCheese1";     // the guest's cheese and crowbar are told apart by key
 constexpr const wchar_t* kCrowbarClass = L"prop_crowbar_C";
@@ -64,7 +63,7 @@ bool Feeds() {
     return a == Arm::Feed || a == Arm::FeedAgain || a == Arm::FeedWrongHash || a == Arm::FeedFull || Keeps();
 }
 bool Twice() { return CurrentArm() == Arm::FeedAgain || CurrentArm() == Arm::FeedFull; }
-bool Carries() { return CurrentArm() == Arm::Pickup || CurrentArm() == Arm::Collect; }
+bool Collects() { return CurrentArm() == Arm::Collect; }
 PE::Op OpOf() { return Feeds() ? PE::Op::Feed : PE::Op::Cut; }
 int OpIndex() { return static_cast<int>(OpOf()); }
 
@@ -164,10 +163,6 @@ void JudgeFirst() {
         if (c.refusedHand == 1 && PH::TallyOf(PH::Tally::FitFamilyHand) == g_handBase + 1 && stands)
             return Pass("the cut with no knife was refused by the hand, and the Erie stands");
         return Fail("the cut with no knife was not refused by the hand alone (%s)", counts.c_str());
-    case Arm::Pickup:
-        if (stands && CountDrags().all == 0) return Pass("the guest's pick-up was cancelled, and the Erie stands on both");
-        return Fail("the host's Erie %s and %d drag(s) stand after the guest's pick-up", stands ? "stands" : "ended",
-                    CountDrags().all);
     case Arm::Collect:
         if (stands) return Pass("the guest's collect was cancelled, and the drag stands on both");
         // A drag that turned itself into a live Erie ended by its own tick, not by the guest's collect.
@@ -253,10 +248,9 @@ void TakeItem() {
 }
 
 // The mirror's own verb, with the parameters its body or the family's watch reads.
-enum class Verb : uint8_t { UsedOn, Damage, Slice, Action, Collect };
+enum class Verb : uint8_t { UsedOn, Damage, Slice, Collect };
 bool CallVerb(void* copy, Verb verb, void* me, void* held) {
-    static const wchar_t* const kNames[] = {L"playerUsedOn", L"addDamage", L"slice", L"actionOptionIndex",
-                                            L"playerTryToCollect"};
+    static const wchar_t* const kNames[] = {L"playerUsedOn", L"addDamage", L"slice", L"playerTryToCollect"};
     ue_wrap::ParamFrame pf(
         R::FindDispatchFunctionCached(R::ClassOf(copy), kNames[static_cast<int>(verb)]));
     if (!pf.valid()) return false;
@@ -269,10 +263,6 @@ bool CallVerb(void* copy, Verb verb, void* me, void* held) {
         pf.Set<void*>(L"actor", me);
         pf.Set<float>(L"damage", 10.f);
         break;
-    case Verb::Action:
-        pf.Set<void*>(L"player", me);
-        pf.Set<uint8_t>(L"action", kActionPickUp);
-        break;
     case Verb::Collect:
         pf.Set<void*>(L"player", me);
         break;
@@ -281,18 +271,16 @@ bool CallVerb(void* copy, Verb verb, void* me, void* held) {
     return ue_wrap::Call(copy, pf);
 }
 
-// The pick-up and the collect: refused on this machine, judged here at the call, then by the host on its own actor.
-void PressCarry(coop::net::Session& s, void* copy, void* me) {
-    const bool drag = CurrentArm() == Arm::Collect;
+// The collect: refused on this machine, judged here at the call, then by the host on its own actor.
+void PressCollect(coop::net::Session& s, void* copy, void* me) {
     const uint32_t refused = PE::dev::Read().refusedCarry;
-    if (!CallVerb(copy, drag ? Verb::Collect : Verb::Action, me, nullptr))
-        return Invalid("the pick-up on the mirror did not dispatch");
+    if (!CallVerb(copy, Verb::Collect, me, nullptr)) return Invalid("the collect on the mirror did not dispatch");
     if (MirrorOf(g_eid, Laid()) != copy)
-        return Fail("this client's own %s ran on its mirror: the copy ended here", drag ? "collect" : "pick-up");
+        return Fail("this client's own collect ran on its mirror: the copy ended here");
     if (coop::hand_carry::LocalHeld()) return Fail("this client holds an item made from its mirror");
-    if (PE::dev::Read().refusedCarry != refused + 1) return Fail("the pick-up of the mirror was not refused");
+    if (PE::dev::Read().refusedCarry != refused + 1) return Fail("the collect of the mirror was not refused");
     Say(s, kActed);
-    Fact("the pick-up was refused here and the mirror stands; told the host");
+    Fact("the collect was refused here and the mirror stands; told the host");
     g_c = CSt::Done;
 }
 
@@ -367,7 +355,7 @@ void JudgeKept() {
 }
 
 void Press(coop::net::Session& s, void* copy, void* me) {
-    if (Carries()) return PressCarry(s, copy, me);
+    if (Collects()) return PressCollect(s, copy, me);
     if (CurrentArm() == Arm::Hit) return PressHit(s, copy, me);
     if (CurrentArm() == Arm::Cut) return PressCut(copy, me);
     if (Keeps()) return PressKept(copy, me);
@@ -514,7 +502,7 @@ void ActsClientTick(coop::net::Session& s) {
             return;
         }
         if (CurrentArm() == Arm::FeedAgain) PE::dev::HoldConsume(true);
-        if (Carries()) return ClientGo(CSt::Press);
+        if (Collects()) return ClientGo(CSt::Press);
         return StartWalk(copy);
     }
     case CSt::Walk: {

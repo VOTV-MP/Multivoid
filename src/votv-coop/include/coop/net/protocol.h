@@ -462,8 +462,8 @@ enum class ReliableKind : uint16_t {
     // and broadcasts the PropConvert. GrabIntentPayload.
     GrabIntent = 78,
 
-    // Client to host: release or hard-throw the clump my puppet holds; a hard throw carries my
-    // camera direction and the host applies the native launch with the real mass.
+    // Client to host: release or hard-throw what my puppet holds, a clump or an Erie's drag; a hard throw carries
+    // my camera direction and the host applies the native launch with the real mass.
     // ThrowIntentPayload.
     ThrowIntent = 79,
 
@@ -1963,6 +1963,10 @@ enum class ReliableKind : uint16_t {
     // A wire cut. CLIENT->HOST: the ask, judged as WireAsk is. HOST->CLIENTS: the wire under the key is gone. Never
     // relayed; not pre-world. Late join: every key cut this session, so a wire its save still held goes. WireCutPayload.
     WireCut = 572,
+    // HOST->ONE CLIENT: the receiver carries the Erie's drag of this element id, or that hold ended (ErieCarryPayload,
+    // coop/creatures/erie_carry). On the Default lane behind the drag's WorldActorSpawn. Host authored: a client's copy is
+    // refused at the host's receive edge; never relayed; not pre-world. Late join: none, a joiner carries nothing.
+    ErieCarry = 557,
     // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
     // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
     // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a
@@ -4439,8 +4443,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // burger; no state kind. Its answer's detail is 1 for the burger that completed the host's
                                      // "burger" advancement, which stays.
                                      Opening = 40,
-                                     // Erie (a client's feed or cut of the living Erie, coop/props/prop_act_erie) names the
-                                     // Erie by `eid` and carries its op in verb[0]; a feed also a press number (4 bytes) and the
+                                     // Erie (a client's feed, cut or pick-up of the living Erie, coop/props/prop_act_erie) names
+                                     // the Erie by `eid`, its op in verb[0]; a feed also a press number (4 bytes) and the
                                      // hash of the held item's class and name (8). No state kind.
                                      Erie = 41,
                                      // Roll (a guest lays a rug or poster roll, coop/building/roll_act) names the roll by
@@ -5029,6 +5033,14 @@ static_assert(sizeof(KeyedScalarPayload) == 40, "KeyedScalarPayload must be 40 b
 inline constexpr float kGrimeDirtMax = 300.f;
 static_assert(sizeof(KeyedScalarPayload) <= 256 - 20 - 8,
               "KeyedScalarPayload must fit in one reliable datagram");
+
+// The Erie's drag in the receiver's puppet's hand (ErieCarry).
+struct ErieCarryPayload {
+    uint32_t eid;     // the drag's element id
+    uint8_t  on;      // 1 the receiver carries it, 0 that hold ended
+    uint8_t  pad[3];  // zero
+};
+static_assert(sizeof(ErieCarryPayload) == 8, "ErieCarryPayload must be 8 bytes");
 
 // The prop the host made for the receiver's hand (HandGive).
 struct HandGivePayload {
@@ -6380,7 +6392,7 @@ static_assert(sizeof(EraserPressIntentPayload) == 8, "EraserPressIntentPayload m
 // and the puppet's velocity. The clump re-piles itself on landing either way.
 namespace throw_mode { constexpr uint8_t kRelease = 0; constexpr uint8_t kHardThrow = 1; }
 struct ThrowIntentPayload {
-    uint32_t eid;        // the trash entity eid the client requests to throw (must be the one it holds)
+    uint32_t eid;        // what the client requests to throw, a trash entity or an Erie's drag (must be the one it holds)
     uint8_t  mode;       // throw_mode::kRelease (E) | kHardThrow (LMB)
     uint8_t  _pad[3];    // align dir to 4; bytes zero
     float    dirX, dirY, dirZ;  // kHardThrow ONLY: client camera-forward unit vector at the press (zero for kRelease)
