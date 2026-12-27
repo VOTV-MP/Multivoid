@@ -710,7 +710,7 @@ bool IsParked(void* actor) {
     // The live actor, not the cached pointer: a row whose actor died is erased only on the next tick,
     // and a new actor at the freed address is not parked.
     for (const auto& kv : g_drives)
-        if (kv.second.d.LiveActor() == actor) return true;
+        if (kv.second.d.actor == actor && kv.second.d.LiveActor() == actor) return true;
     return false;
 }
 
