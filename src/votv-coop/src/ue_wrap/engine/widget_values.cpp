@@ -141,8 +141,14 @@ bool SetTextWrapAt(void* textBlock, float width) {
         void* const k = R::FindClass(P::name::TextBlockClass);
         return k ? R::FindPropertyOffset(k, L"WrapTextAt") : -1;
     }();
+    // ETextWrappingPolicy 1: a word longer than the line breaks inside itself.
+    static const int32_t policyAt = [] {
+        void* const k = R::FindClass(P::name::TextBlockClass);
+        return k ? R::FindPropertyOffset(k, L"WrappingPolicy") : -1;
+    }();
     if (!textBlock || at < 0) return false;
     *reinterpret_cast<float*>(static_cast<uint8_t*>(textBlock) + at) = width;
+    if (policyAt >= 0) *(static_cast<uint8_t*>(textBlock) + policyAt) = 1;
     return true;
 }
 

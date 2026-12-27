@@ -183,7 +183,8 @@ void* AddWrappedText(void* hbox, const std::string& text, int32_t px, const ue_w
     U::StyleTextBlock(t, px, tone, justify);
     Face(t);
     E::SetWidgetText(t, W(text).c_str());
-    U::SetAutoWrapText(t, true);
+    // Automatic wrapping would wrap at the width this very text got before, and a narrow first layout then stays.
+    U::SetTextWrapAt(t, maxW);
     U::SetSizeBoxMaxWidth(box, maxW);
     U::SetContent(box, t);
     void* slot = NS::AddHFill(hbox, box, 0.f, NS::kLeft, NS::kCenter);

@@ -47,7 +47,7 @@ bool SetTextOutline(void* textBlock, int32_t sizePx, const FLinearColor& rgba);
 bool SetTextTypeface(void* textBlock, const wchar_t* faceName);
 
 // A text block wraps its line at `width` Slate units (its WrapTextAt), for a block whose slot is as wide as its text and
-// so gives automatic wrapping no width to wrap at. A raw write, so call it before the block's window is shown. False when
+// so gives automatic wrapping no width to wrap at; a word longer than that breaks. A raw write, so call it before the block's window is shown. False when
 // the block is null or the member does not resolve.
 bool SetTextWrapAt(void* textBlock, float width);
 
