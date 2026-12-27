@@ -38,6 +38,23 @@ constexpr const wchar_t* kFuelPath = L"/Game/audio/effects/fuel1.fuel1";
 // 0.25, 2): one sound, three PlaySound2D calls, so one entry holding all three ranges.
 constexpr const wchar_t* kArirFirePath = L"/Game/audio/effects/arirGunFire1.arirGunFire1";
 
+// What mainPlayer_C plays of its own body, to its player alone, with the volume and pitch its PlaySound2D calls pass: a fall
+// that hurts, one that kills, a knock-down, a drowning breath, a burn, a blow the armour took. Its other 2D sounds are the
+// player's own controls and its steps, which every puppet makes itself (coop/player/puppet_footsteps); the snowball's is
+// left out, being the snow's step sound.
+struct BodySound {
+    const wchar_t* path;
+    float pitch;
+};
+constexpr BodySound kBodySounds[] = {
+    {L"/Game/audio/falldamage.falldamage", 1.f},
+    {L"/Game/audio/effects/pl_fallDeath.pl_fallDeath", 1.f},
+    {L"/Game/audio/effects/player_hurt_Cue.player_hurt_Cue", 1.f},
+    {L"/Game/audio/effects/player_drowning_Cue.player_drowning_Cue", 1.f},
+    {L"/Game/audio/ui/pain_fire_Cue.pain_fire_Cue", 1.f},
+    {L"/Game/audio/effects/physics/impact/impact_plastic_Cue.impact_plastic_Cue", 1.25f},
+};
+
 constexpr uint64_t kRetryMs = 3000;
 
 std::vector<Entry> g_entries;
@@ -76,6 +93,12 @@ void Add(std::vector<Entry>& entries, const Entry& e) {
         return;
     }
     entries.push_back(e);
+}
+
+// The drill's red arm: the body's sounds are left out of the table.
+bool BodyOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_body_off);
+    return s;
 }
 
 bool IndexCheckOff() {
@@ -120,6 +143,8 @@ bool Ready() {
     Add(entries, {kSplashPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
     Add(entries, {kFuelPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
     Add(entries, {kArirFirePath, kHand, kAttDefault, 0.25f, 1.f, 1.f, 2.f});
+    if (!BodyOff())
+        for (const BodySound& b : kBodySounds) Add(entries, {b.path, kBody, kAttDefault, 1.f, 1.f, b.pitch, b.pitch});
     std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path < b.path; });
     // A path named twice would give one sound two indexes: not a table to speak by.
     if (std::adjacent_find(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path == b.path; }) !=
@@ -133,7 +158,7 @@ bool Ready() {
     for (size_t i = 0; i < g_entries.size(); ++i) g_index.emplace(g_entries[i].path, static_cast<uint16_t>(i + 1));
     g_digest = DigestOf(g_entries);
     g_built = true;
-    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark, the cleaning sounds and the effect items' fire sound)",
+    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark, the cleaning sounds, the effect items' fire sound and the body's sounds)",
             g_entries.size(), g_digest, cues.size());
     return true;
 }
