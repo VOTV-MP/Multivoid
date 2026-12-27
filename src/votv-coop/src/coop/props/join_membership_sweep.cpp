@@ -43,7 +43,6 @@
 #include <cstdio>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace coop::join_membership_sweep {
@@ -55,7 +54,8 @@ namespace E = ue_wrap::engine;
 namespace {
 // Claim tracking state, game thread only: armed, recorded and swept from the event_feed drain and
 // the net_pump disconnect edge.
-std::unordered_set<void*> g_claimedActors;
+// Each with its SlotId at the claim: a successor at a claimed one's address is not claimed.
+std::unordered_map<void*, R::SlotId> g_claimedActors;
 // Actors THIS peer's own player deliberately created (the spawn menu, the toolgun). Not a claim:
 // it owes nothing to a bracket and survives BeginClaimTracking. Emptied wherever a sweep has
 // adjudicated the world, and at teardown, so it holds at most what one player made between two
@@ -79,7 +79,16 @@ constexpr int kBracketFlakeMs = 30000;
 // bool read when tracking is disarmed.
 void RecordClaim(void* actor) {
     if (!g_claimTrackingActive || !actor) return;
-    g_claimedActors.insert(actor);
+    g_claimedActors[actor] = R::SlotOf(actor);
+}
+
+// Whether the open bracket claimed this very object; an entry of another object at its address is dropped here.
+bool Claimed(void* actor) {
+    const auto it = g_claimedActors.find(actor);
+    if (it == g_claimedActors.end()) return false;
+    if (R::IsSlotStill(actor, it->second)) return true;
+    g_claimedActors.erase(it);
+    return false;
 }
 
 // What the sweep spares however the bracket went, the one definition its two walks and the grab guard share. A
@@ -240,7 +249,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
         // The class is read before the claimed check: the completeness floor counts claims per
         // class.
         const std::wstring acls = R::ClassNameOf(a);
-        if (g_claimedActors.count(a)) { ++claimedCount; ++claimedByClass[acls]; continue; }  // host-expressed / self-claimed -> converged, keep
+        if (Claimed(a)) { ++claimedCount; ++claimedByClass[acls]; continue; }  // host-expressed / self-claimed -> converged, keep
         if (Spared(a, acls, onHandAxis(a))) { ++sparedCount; continue; }
         const std::wstring key = ue_wrap::prop::GetInteractableKeyString(a);
         if (key.empty() || key == L"None") {
@@ -297,7 +306,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
                 coop::element::kInvalidId) continue;                    // element-bound -> row walk's half
             ++inClass; ++idxUniverse;
             const std::wstring acls = R::ClassNameOf(ke.actor);
-            if (g_claimedActors.count(ke.actor)) {
+            if (Claimed(ke.actor)) {
                 ++claimedCount; ++claimedByClass[acls]; ++idxClaimed;   // floor numerator keeps its semantics
                 continue;
             }
@@ -360,7 +369,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
             }
             ++inClass;
             const std::wstring acls = R::ClassNameOf(a);
-            if (g_claimedActors.count(a)) { ++claimedCount; ++claimedByClass[acls]; continue; }
+            if (Claimed(a)) { ++claimedCount; ++claimedByClass[acls]; continue; }
             if (Spared(a, acls, onHandAxis(a))) { ++sparedCount; continue; }
             if (coop::trash_native_hold::IsHeld(a)) { heldUnbound.push_back(a); continue; }
             if (ue_wrap::prop::IsGarbageClump(a)) ++unheldClumps;
@@ -652,7 +661,7 @@ bool IsInDivergenceUniverseUnclaimed(void* actor) {
     // Aprop the host has not expressed. Shared by IsPendingSweepCandidate and the pre-quiescence
     // grab guard in trash_collect_sync, so there is one definition of the lineage.
     if (!actor) return false;
-    if (g_claimedActors.count(actor)) return false;  // host-expressed / self-claimed legit drop -> not a ghost
+    if (Claimed(actor)) return false;  // host-expressed / self-claimed legit drop -> not a ghost
     void* cls = R::ClassOf(actor);
     if (!ue_wrap::prop::IsClassKeyedInteractable(cls)) return false;  // out of the divergence universe
     if (!R::IsLive(actor)) return false;
@@ -705,6 +714,6 @@ bool IsClaimTrackingActive() { return g_claimTrackingActive; }
 
 // OnSpawn hands the claim set to pile_spawn_bind's twin destroy and adopt, so a claimed native is
 // skipped.
-const std::unordered_set<void*>& ClaimedActors() { return g_claimedActors; }
+const std::unordered_map<void*, ue_wrap::reflection::SlotId>& ClaimedActors() { return g_claimedActors; }
 
 }  // namespace coop::join_membership_sweep

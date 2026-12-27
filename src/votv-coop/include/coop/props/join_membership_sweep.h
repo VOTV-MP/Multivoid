@@ -16,13 +16,15 @@
 
 #pragma once
 
-#include <unordered_set>
+#include "ue_wrap/core/slot_id.h"
+
+#include <unordered_map>
 
 namespace coop::join_membership_sweep {
 
-// The claim set (read-only). remote_prop_spawn::OnSpawn passes it to pile_spawn_bind::TryDestroyTwin /
-// FindAndConsumeAdoptCandidate so an already-claimed native is skipped. Game thread.
-const std::unordered_set<void*>& ClaimedActors();
+// The claim set (read-only), each actor with its SlotId at the claim. remote_prop_spawn::OnSpawn passes it to
+// pile_spawn_bind::BindOwnSavePile so an already-claimed native is skipped. Game thread.
+const std::unordered_map<void*, ue_wrap::reflection::SlotId>& ClaimedActors();
 
 // SnapshotBegin: arm a fresh claim bracket (clears the prior claim set + cancels a stale pending sweep +
 // resets the pile spawn-bind index + the completeness census + the spawn-order probe). Game thread.

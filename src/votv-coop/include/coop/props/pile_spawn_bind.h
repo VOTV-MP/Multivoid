@@ -17,10 +17,11 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "ue_wrap/core/slot_id.h"
 #include "ue_wrap/core/types.h"  // ue_wrap::FVector
 
 #include <string>
-#include <unordered_set>
+#include <unordered_map>
 #include <vector>
 
 namespace coop::pile_spawn_bind {
@@ -51,7 +52,7 @@ void* BindOwnSavePile(const coop::net::PropSpawnPayload& payload,
                       const ue_wrap::FVector& matchPos,
                       bool isSaveTimeKey,
                       int senderSlot,
-                      const std::unordered_set<void*>& claimed);
+                      const std::unordered_map<void*, ue_wrap::reflection::SlotId>& claimed);
 
 // The session is over: every clump of this client's own that a bind parked gets its tick and its
 // physics back, and its drive cleared. Called BEFORE remote_prop::ForceRelease, which destroys a

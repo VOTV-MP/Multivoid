@@ -88,7 +88,7 @@ bool DeltaProbeOn() {
 
 // Build the bracket index lazily (idempotent). `claimed` = remote_prop_spawn's
 // g_claimedActors (skip a native already bound earlier this bracket).
-void EnsureIndex(const std::unordered_set<void*>& claimed) {
+void EnsureIndex(const std::unordered_map<void*, ue_wrap::reflection::SlotId>& claimed) {
     if (g_pileBindIndexBuilt) return;
     g_pileBindIndexBuilt = true;
     const int32_t n = R::NumObjects();
@@ -99,7 +99,8 @@ void EnsureIndex(const std::unordered_set<void*>& claimed) {
         if (!isClump && !ue_wrap::prop::IsChipPile(obj)) continue;
         if (!R::IsLive(obj)) continue;
         if (R::NameStartsWith(R::NameOf(obj), L"Default__")) continue;  // CDO
-        if (claimed.count(obj)) continue;  // already bound earlier this bracket
+        const auto claim = claimed.find(obj);
+        if (claim != claimed.end() && R::IsSlotStill(obj, claim->second)) continue;  // already bound earlier this bracket
         // Native-authoritative guard: a native already bound as a host-range mirror must never be
         // a candidate for a second eid, so a co-located UNBOUND pile's expression can never bind
         // over it.
@@ -167,7 +168,7 @@ void* BindOwnSavePile(const coop::net::PropSpawnPayload& payload,
                       const ue_wrap::FVector& matchPos,
                       bool isSaveTimeKey,
                       int senderSlot,
-                      const std::unordered_set<void*>& claimed) {
+                      const std::unordered_map<void*, ue_wrap::reflection::SlotId>& claimed) {
     EnsureIndex(claimed);
     // Inline match (NOT save_time_retire_util::FindExactMatch): this path does an O(1) swap-pop CONSUME
     // from g_pileBindIndex on a match (lines below), which the non-mutating index-return kernel cannot
