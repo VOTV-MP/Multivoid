@@ -28,6 +28,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/skins_screen/convert_page.cpp
     src/ui/skins_screen/convert_pane.cpp
     src/ui/skins_screen/convert_words.cpp
+    src/ui/skins_screen/catalog_filter.cpp
     src/ui/native_tabs.cpp
     src/ui/skin_thumbs.cpp
     src/ui/native_screen_picture_list.cpp

@@ -74,6 +74,7 @@
 #include "coop/skin_import/skin_import.h"
 #include "coop/world/explosion_recipe.h"
 #include "ui/native_row_heights.h"
+#include "ui/skins_screen/catalog_filter.h"
 #include "ui/skins_screen/convert_list.h"
 #include "ui/skins_screen/convert_words.h"
 #include "ui/skins_screen/skins_view.h"
@@ -283,6 +284,9 @@ void RunAll() {
     // refusals are met by no rig's folder.
     ui::convert_list::RunSelftest();
     ui::convert_words::RunSelftest();
+    // And the model catalog's search: an adult entry that slips through it shows on the screen of a player who never
+    // asked for one, and only a list of sixteen thousand names says what a keystroke costs.
+    ui::catalog_filter::RunSelftest();
     // And the module selftests no LAN drill stages (join beacon, nickname arbiter and trims, novelty cap, the prop turn).
     coop::boot_selftests::RunOnce();
 }
