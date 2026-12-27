@@ -57,7 +57,9 @@ std::string NarrowAscii(const std::wstring& w) {
 
 // A row asked to take the actor at the address it already has: its own actor, or another object born there after that one
 // died, which only the slot's serial tells apart. The other object becomes the row's actor unless another row has it.
+bool g_addressAlone = false;  // [dev] DebugSetAddressAlone
 bool TakeAtSameAddress(coop::element::Element& row, void* actor, coop::element::ElementId eid) {
+    if (g_addressAlone) return true;
     if (row.HoldsLive(actor)) return true;
     const coop::element::ElementId prior = coop::element::Registry::Get().EidForActor(actor);
     const coop::element::Element*  other = prior != eid ? coop::element::Registry::Get().Get(prior) : nullptr;
@@ -96,6 +98,8 @@ bool CreateOrAdoptSimpleMirror(coop::element::MirrorManager<T>& mgr,
 }  // namespace
 
 namespace coop::element {
+
+void DebugSetAddressAlone(bool on) { g_addressAlone = on; }
 
 void CreateOrAdoptPropMirror(coop::element::ElementId eid, void* actor,
                              const std::wstring& key, const std::wstring& cls,

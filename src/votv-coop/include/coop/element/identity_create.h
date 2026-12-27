@@ -59,4 +59,8 @@ bool CreateOrAdoptWorldActorMirror(coop::element::ElementId eid, void* actor,
 bool CreateOrAdoptBuildingMirror(coop::element::ElementId eid, void* actor, const std::wstring& key,
                                  const std::wstring& cls, int senderSlot);
 
+// The red of coop/dev/slot_reuse_drill: while on, a row asked to take the actor at its old address compares the address
+// alone and leaves the row as it is. Off by default. Game thread.
+void DebugSetAddressAlone(bool on);
+
 }  // namespace coop::element

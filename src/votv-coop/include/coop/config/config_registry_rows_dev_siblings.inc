@@ -153,6 +153,8 @@
 #include "coop/config/config_registry_rows_dev_class_load.inc"
 // The class-ready drill's rows: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_class_ready.inc"
+// The slot reuse drill's row: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_slot_reuse.inc"
 // The server browser filter drill's red row: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_browser_filter.inc"
 // The Join a game button's click drill and its red arms: their own file, one concept.
