@@ -113,6 +113,7 @@
 #include "coop/dev/food_clock_probe.h"  // the food record's arrival catch-up and the two clocks behind it
 #include "coop/dev/hand_drop_selftest.h"  // [dev] a prop through a hand and back out, driven
 #include "coop/dev/hookdrag_selftest.h"  // [dev] a prop dragged by a hook, driven
+#include "coop/dev/kerfur_colour_drill.h"  // [dev] a guest sees the host's coloured kerfur and Omega
 #include "coop/dev/kerfur_convert_drill.h"  // [dev] a kerfur turned off and on, by a client and by the host
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
@@ -221,6 +222,7 @@ void EndSession() {
     coop::dev::strike_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::kerfur_menu_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfur_convert_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::kerfur_colour_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
     coop::dev::kerfus_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfus_throw_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfur_serve_drill::OnDisconnect();  // [dev] back to the first phase

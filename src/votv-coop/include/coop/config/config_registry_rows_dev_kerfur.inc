@@ -45,3 +45,9 @@ CFG_ENUM(omega_red, "omega_red", "dev", "off", "off|row|looks|ask", "VOTVCOOP_OM
     "Developer red arms of a kerfur Omega's copy: never set. row: a guest's copy of the Omega runs its graph as a "
     "plain copy did, its row not applied. looks: the copy is written none of the Omega's looks but its "
     "colour. ask: a guest's pick of a box's colour paints its own copy, unasked.")
+CFG_ENUM(kerfur_colour_drill, "kerfur_colour_drill", "dev", "off", "off|on|show", "VOTVCOOP_KERFUR_COLOUR_DRILL",
+    "Drill (BOTH peers, the same value): a guest sees the host's kerfur. An Omega's copy is refused its "
+    "BeginPlay; the colour of a box and of its creature is the same after the host's pick, the guest's pick, a turn-off "
+    "and a rejoin; refused picks change nothing; the looks cross; a copy's end gives its item back. It ends on "
+    "'rig: VERDICT kerfur-colour PASS', FAIL with the leg and both values, or INVALID for a step that did not come. "
+    "show: at the live looks both players look at the coloured kerfur and stay, for a picture; no verdict.")
