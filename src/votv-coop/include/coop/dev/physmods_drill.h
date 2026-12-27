@@ -11,8 +11,8 @@
 // A plug is a module spawned at the desk and handed to plugInModule; an unplug is the desk's lookAt and
 // actionOptionIndex on a hit at the slot, a player's E. A console active with coldswap on would explode
 // either, so coldswap is lifted around the drill's own call and put back. "[PHYSMODS-DRILL] ABANDONED"
-// is a leg that cannot go on (--dead-marker), "[PHYSMODS-DRILL] FAIL" a lane that measured wrong
-// (--fail-marker). Run with physmods_drill=1.
+// is a leg that cannot go on, "[PHYSMODS-DRILL] FAIL" a lane that measured wrong. physmods_drill=1, or
+// physmods_drill_radar=1 for the radar panel's slots, where the client also checks its radar's colours.
 
 #pragma once
 

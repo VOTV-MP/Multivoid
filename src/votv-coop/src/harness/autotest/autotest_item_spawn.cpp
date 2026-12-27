@@ -111,7 +111,7 @@ void MeasureModules(Result& out) {
     }
     for (int b = 1; b < kModuleBytes; ++b) {
         void* const cls = ue_wrap::phys_mods::ClassForByte(static_cast<uint8_t>(b));
-        const bool allowed = ue_wrap::phys_mods::IsModuleAllowed(static_cast<uint8_t>(b));
+        const bool allowed = ue_wrap::phys_mods::IsModuleAllowed(0, static_cast<uint8_t>(b));
         if (!cls) {
             if (allowed && out.moduleLostByte < 0) out.moduleLostByte = b;
             continue;

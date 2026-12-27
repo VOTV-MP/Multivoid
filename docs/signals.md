@@ -276,7 +276,8 @@ cannot pull the drive back out; a drive a conflicting line ejects is unfrozen wi
 no hold follows it. The desk's physical modules sit in slots, and a type
 may sit in more than one, so a plug and an unplug each name their slot; the host applies them and
 re-broadcasts the whole array, and a refused one goes back to its author with it
-(`coop/interactables/physmods_sync`). The four back plates over those slots are the host's: a
+(`coop/interactables/physmods_sync`). The radar panel's four slots ride the same array behind the
+desk's twelve, so its colours, alarm, drawing, radius and sweep modules are every player's. The four back plates over those slots are the host's: a
 client's unbolt or bolt, its take-off and its plate set back on its lid are refused and asked of the
 host (`CoverIntent`), which judges the reach and its own desk and runs the change there. A take-off's
 plate is the host's prop, spawned where the plate was and given to the asker's hand

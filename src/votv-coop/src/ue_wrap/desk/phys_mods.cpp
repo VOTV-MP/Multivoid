@@ -8,6 +8,8 @@
 #include "ue_wrap/desk/desk_press.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"  // GetComponentLocation
+#include "ue_wrap/engine/hit_result.h"
 
 #include <cstring>
 
@@ -30,16 +32,29 @@ void*   g_physModToActorFn = nullptr;
 constexpr int kProbeMax = 64;
 void* g_classForByte[kProbeMax] = {};
 bool  g_probed[kProbeMax] = {};
-bool  g_allowed[kProbeMax] = {};        // the desk's isModuleAllowed, per byte
-bool  g_allowedAsked[kProbeMax] = {};
+bool  g_allowed[2][kProbeMax] = {};        // the desk's isModuleAllowed and the radar's allowedModules, per byte
+bool  g_allowedAsked[2][kProbeMax] = {};
 
-R::InstanceOffset g_slotsOff{L"physModSlots"};  // TArray<UPrimitiveComponent*>
+R::InstanceOffset g_slotsOff{L"physModSlots"};  // the desk's TArray<UPrimitiveComponent*>
+R::InstanceOffset g_radarOff{L"radar"};           // the desk's radar panel
+R::InstanceOffset g_radarModsOff{L"upgrades"};    // the radar's TArray<enum_physicalModules>
+R::InstanceOffset g_radarSlotsOff{L"moduleMeshes"};
+bool g_radarSaid = false;                         // a radar that cannot take its modules is said once per listing
 
 // UE TArray layout: data ptr @0, Num @8, Max @12.
 uint8_t* ArrayData(void* desk, int32_t& num) {
     auto* base = reinterpret_cast<uint8_t*>(desk) + g_offPhysMods;
     num = *reinterpret_cast<int32_t*>(base + 8);
     return *reinterpret_cast<uint8_t**>(base);
+}
+
+// The radar panel's module bytes, or null when it has no place for all four.
+uint8_t* RadarData(void* desk) {
+    void* const radar = PanelOf(desk, kDeskSlots);
+    const int32_t off = radar ? g_radarModsOff.Of(radar) : -1;
+    if (off < 0) return nullptr;
+    auto* base = reinterpret_cast<uint8_t*>(radar) + off;
+    return *reinterpret_cast<int32_t*>(base + 8) >= kRadarSlots ? *reinterpret_cast<uint8_t**>(base) : nullptr;
 }
 
 class_ready::Group* g_group = nullptr;
@@ -75,9 +90,18 @@ void OnGone(void*) {
     std::memset(g_probed, 0, sizeof(g_probed));
     std::memset(g_allowed, 0, sizeof(g_allowed));
     std::memset(g_allowedAsked, 0, sizeof(g_allowedAsked));
+    g_radarSaid = false;
 }
 
 }  // namespace
+
+void* PanelOf(void* desk, int slot) {
+    if (!desk || slot < 0 || slot >= kSlots) return nullptr;
+    if (slot < kDeskSlots) return desk;
+    const int32_t off = g_radarOff.Of(desk);
+    void* const radar = off >= 0 ? *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(desk) + off) : nullptr;
+    return radar && R::IsLive(radar) ? radar : nullptr;
+}
 
 bool EnsureResolved() {
     if (!g_group) {
@@ -95,8 +119,9 @@ bool ReadArray(uint8_t out[kSlots]) {
     uint8_t* data = ArrayData(d, num);
     if (!data || num < 0) return false;
     std::memset(out, 0, kSlots);
-    const int n = num < kSlots ? num : kSlots;
+    const int n = num < kDeskSlots ? num : kDeskSlots;
     std::memcpy(out, data, static_cast<size_t>(n));
+    if (const uint8_t* radar = RadarData(d)) std::memcpy(out + kDeskSlots, radar, kRadarSlots);
     return true;
 }
 
@@ -105,19 +130,31 @@ bool WriteArray(const uint8_t in[kSlots]) {
     if (!d || !class_ready::IsReady(g_group)) return false;
     int32_t num = 0;
     uint8_t* data = ArrayData(d, num);
-    if (!data || num < kSlots) {
+    if (!data || num < kDeskSlots) {
         // The CDO array is fixed-12; a smaller live Num means the desk isn't
         // the shape we measured -- refuse rather than realloc engine memory.
-        UE_LOGW("phys_mods: WriteArray refused (Num=%d < %d)", num, kSlots);
+        UE_LOGW("phys_mods: WriteArray refused (Num=%d < %d)", num, kDeskSlots);
         return false;
     }
-    std::memcpy(data, in, kSlots);
+    std::memcpy(data, in, kDeskSlots);
+    if (uint8_t* radar = RadarData(d)) {
+        std::memcpy(radar, in + kDeskSlots, kRadarSlots);
+    } else if (!g_radarSaid) {
+        g_radarSaid = true;
+        UE_LOGW("phys_mods: the desk has no radar panel with %d module slots -- the radar's modules are not written", kRadarSlots);
+    }
     return true;
 }
 
 bool CallUpdPhysMods() {
     void* d = ue_wrap::console_desk::Instance();
     if (!d || !g_updPhysModsFn) return false;
+    if (void* const radar = PanelOf(d, kDeskSlots)) {
+        if (void* const fn = R::FindDispatchFunctionCached(R::ClassOf(radar), L"updModules")) {
+            ue_wrap::ParamFrame r(fn);
+            if (r.valid()) ue_wrap::Call(radar, r);
+        }
+    }
     ue_wrap::ParamFrame f(g_updPhysModsFn);
     return f.valid() && ue_wrap::Call(d, f);
 }
@@ -130,19 +167,26 @@ bool IsModuleClass(void* cls) {
 }
 
 void* SlotComponent(void* desk, int slot) {
-    const int32_t off = desk ? g_slotsOff.Of(desk) : -1;
+    void* const panel = PanelOf(desk, slot);
+    const bool onRadar = slot >= kDeskSlots;
+    const int32_t off = panel ? (onRadar ? g_radarSlotsOff : g_slotsOff).Of(panel) : -1;
     if (off < 0) return nullptr;
-    const uint8_t* base = reinterpret_cast<const uint8_t*>(desk) + off;
+    if (onRadar) slot -= kDeskSlots;
+    const uint8_t* base = reinterpret_cast<const uint8_t*>(panel) + off;
     void* const* data = *reinterpret_cast<void* const* const*>(base);
     const int32_t num = *reinterpret_cast<const int32_t*>(base + 8);
     return (data && slot >= 0 && slot < num) ? data[slot] : nullptr;
 }
 
 bool CallPlugInModule(void* desk, void* module, int slot, void* player) {
-    void* fn = desk ? R::FindDispatchFunctionCached(R::ClassOf(desk), L"plugInModule") : nullptr;
+    void* const panel = PanelOf(desk, slot);
+    const bool onRadar = slot >= kDeskSlots;
+    void* fn = panel ? R::FindDispatchFunctionCached(R::ClassOf(panel), onRadar ? L"setUpgSlot" : L"plugInModule") : nullptr;
     void* comp = SlotComponent(desk, slot);
     if (!fn || !comp || !module) return false;
     ue_wrap::ParamFrame f(fn);
+    if (onRadar)
+        return f.valid() && f.Set<void*>(L"upgrade", module) && f.Set<void*>(L"slotComponent", comp) && ue_wrap::Call(panel, f);
     return f.valid() && f.Set<void*>(L"holdActor", module) && f.Set<void*>(L"slot", comp) &&
            f.Set<void*>(L"player", player) && ue_wrap::Call(desk, f);
 }
@@ -153,7 +197,23 @@ bool CallPressSlot(void* desk, void* player, int slot) {
         UE_LOGW("phys_mods: press on slot %d not made: the slot's component does not read", slot);
         return false;
     }
-    return ue_wrap::desk_press::Press(desk, player, comp);
+    if (slot < kDeskSlots) return ue_wrap::desk_press::Press(desk, player, comp);
+    void* const radar = PanelOf(desk, slot);
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(radar), L"getActionOptions");
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    // Its body takes the slot from the player's own hit, which the player's next trace writes over.
+    if (!f.valid() || !ue_wrap::hit_result::WriteField(player, L"hitResult", radar, comp, ue_wrap::engine::GetComponentLocation(comp)) ||
+        !f.Set<void*>(L"player", player) || !ue_wrap::Call(radar, f)) {
+        UE_LOGW("phys_mods: press on slot %d not made: the radar's options with a hit on the slot did not run", slot);
+        return false;
+    }
+    for (const wchar_t* out : {L"options", L"options_enum", L"optionsNamesOverlay"}) {   // the engine wrote them
+        struct { void* data; int32_t num; int32_t max; } list{};
+        if (f.GetRaw(out, &list, sizeof(list)) && list.data) R::EngineFree(list.data);
+    }
+    constexpr uint8_t kUse = 4;   // the one action the radar offers and answers
+    return ue_wrap::desk_press::Press(radar, player, comp, kUse);
 }
 
 void* ClassForByte(uint8_t byte) {
@@ -178,17 +238,18 @@ void* ClassForByte(uint8_t byte) {
     return cls;
 }
 
-bool IsModuleAllowed(uint8_t byte) {
+bool IsModuleAllowed(int slot, uint8_t byte) {
     if (!class_ready::IsReady(g_group) || byte == 0 || byte >= kProbeMax) return false;
-    if (g_allowedAsked[byte]) return g_allowed[byte];
-    void* desk = ue_wrap::console_desk::Instance();
-    void* fn = desk ? R::FindDispatchFunctionCached(R::ClassOf(desk), L"isModuleAllowed") : nullptr;
+    const int on = slot >= kDeskSlots ? 1 : 0;
+    if (g_allowedAsked[on][byte]) return g_allowed[on][byte];
+    void* panel = PanelOf(ue_wrap::console_desk::Instance(), slot);
+    void* fn = panel ? R::FindDispatchFunctionCached(R::ClassOf(panel), on ? L"allowedModules" : L"isModuleAllowed") : nullptr;
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
-    if (!f.valid() || !f.Set<uint8_t>(L"ItemToFind", byte) || !ue_wrap::Call(desk, f)) return false;  // asked again
-    g_allowed[byte] = f.Get<bool>(L"allowed");
-    g_allowedAsked[byte] = true;  // a pure function of the byte: the answer holds
-    return g_allowed[byte];
+    if (!f.valid() || !f.Set<uint8_t>(on ? L"module" : L"ItemToFind", byte) || !ue_wrap::Call(panel, f)) return false;  // asked again
+    g_allowed[on][byte] = f.Get<bool>(on ? L"isAllowed" : L"allowed");
+    g_allowedAsked[on][byte] = true;  // a pure function of the byte: the answer holds
+    return g_allowed[on][byte];
 }
 
 uint8_t ByteForClass(void* cls) {

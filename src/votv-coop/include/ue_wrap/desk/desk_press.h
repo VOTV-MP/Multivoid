@@ -16,8 +16,9 @@ namespace ue_wrap::desk_press {
 void* Member(void* desk, const wchar_t* member);
 
 // `player` presses `component` on `desk`: lookAt, then actionOptionIndex, each with a hit on the component. A look
-// comes first because a press with a panel under the player's eye goes to that panel. True when both dispatched.
-bool Press(void* desk, void* player, void* component);
+// comes first because a press with a panel under the player's eye goes to that panel. `action` is the option picked, which the desk
+// does not read and its radar panel does. True when both dispatched.
+bool Press(void* desk, void* player, void* component, uint8_t action = 0);
 
 // Press, made for a player other than this machine's own, which leaves that one and the desk's use as they were.
 // A press writes the desk's player_using and lookingAtPanel (:2347, lookAt's first line), and every press that

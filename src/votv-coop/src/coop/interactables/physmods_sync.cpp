@@ -32,6 +32,8 @@ namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 using Clock = std::chrono::steady_clock;
 
+static_assert(sizeof(coop::net::PhysModsStatePayload::bytes) == PM::kSlots);
+
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 // The parked canonical's wait for the desk instance: nothing announces its placing, so it is read once a second.
@@ -155,8 +157,13 @@ bool AdoptCanonical(const uint8_t bytes[PM::kSlots]) {
 // sent once.
 UE_FACT_FN(kRowPlugInModule, "physmods_sync", L"analogDScreenTest_C", L"plugInModule", Declared);
 UE_FACT_FN(kRowActionOptionIndex, "physmods_sync", L"analogDScreenTest_C", L"actionOptionIndex", Declared);
+// The radar panel's two are the same pair: setUpgSlot, which its in-hand use and its slots' overlaps run, and the E press.
+UE_FACT_FN(kRowRadarSetUpgSlot, "physmods_sync", L"panel_radar_C", L"setUpgSlot", Declared);
+UE_FACT_FN(kRowRadarActionOptionIndex, "physmods_sync", L"panel_radar_C", L"actionOptionIndex", Declared);
 constexpr int kTagPlug  = 0x504C5547;  // 'PLUG'
 constexpr int kTagPress = 0x50505253;  // 'PPRS'
+constexpr int kTagRadarPlug  = 0x52504C47;  // 'RPLG'
+constexpr int kTagRadarPress = 0x52505253;  // 'RPRS'
 bool g_watchTried = false;
 
 struct InFlight {
@@ -238,11 +245,13 @@ void Install(coop::net::Session* session) {
     g_watchTried = true;
     const bool plug = sg::WatchName(kRowPlugInModule, kTagPlug, &OnEditPre, &OnEditPost);
     const bool press = sg::WatchName(kRowActionOptionIndex, kTagPress, &OnEditPre, &OnEditPost);
-    if (plug && press)
-        UE_LOGI("physmods_sync: the plug-in and press watches are registered");
+    const bool radarPlug = sg::WatchName(kRowRadarSetUpgSlot, kTagRadarPlug, &OnEditPre, &OnEditPost);
+    const bool radarPress = sg::WatchName(kRowRadarActionOptionIndex, kTagRadarPress, &OnEditPre, &OnEditPost);
+    if (plug && press && radarPlug && radarPress)
+        UE_LOGI("physmods_sync: the plug-in and press watches of the desk and its radar are registered");
     else
-        UE_LOGE("physmods_sync: a watch was refused (plug=%d press=%d) -- a client's module edit runs on the client", plug ? 1 : 0,
-                press ? 1 : 0);
+        UE_LOGE("physmods_sync: a watch was refused (desk plug=%d press=%d, radar plug=%d press=%d) -- a client's module edit runs "
+                "on the client", plug ? 1 : 0, press ? 1 : 0, radarPlug ? 1 : 0, radarPress ? 1 : 0);
 }
 
 void Tick() {
@@ -300,11 +309,11 @@ void OnPhysMods(const coop::net::PhysModsStatePayload& p, uint8_t senderSlot) {
         UE_LOGW("physmods: host op=%u slot=%u byte=%u declined (desk unresolved)", p.op, p.slot, p.byte);
         return;
     }
-    // A client op names a desk slot and a module the desk itself takes (its isModuleAllowed), or it is
+    // A client op names a slot and a module that slot's panel itself takes (phys_mods::IsModuleAllowed), or it is
     // refused: the host writes nothing else into its array, its save or its updPhysMods, and the author
     // gets the canonical back, as for any refusal.
-    if (p.slot >= PM::kSlots || !PM::IsModuleAllowed(p.byte)) {
-        UE_LOGW("physmods: host op=%u slot=%u byte=%u from slot %u -- not a desk slot and module it takes, "
+    if (p.slot >= PM::kSlots || !PM::IsModuleAllowed(p.slot, p.byte)) {
+        UE_LOGW("physmods: host op=%u slot=%u byte=%u from slot %u -- not a slot and a module it takes, "
                 "refused", p.op, p.slot, p.byte, senderSlot);
         if (senderSlot != 0 && senderSlot < coop::net::kMaxPeers) HostBroadcastCanonical(s, senderSlot);
         return;
@@ -317,10 +326,10 @@ void OnPhysMods(const coop::net::PhysModsStatePayload& p, uint8_t senderSlot) {
     if (p.op == kOpPlug) {
         if (arr[p.slot] != 0) {
             // Two peers plugged into one slot and this op came second: deny + REFUND (spawn the module
-            // back at the desk; the host's spawn watcher expresses + fans it).
+            // back at the slot's panel; the host's spawn watcher expresses + fans it).
             SendDeny(s, senderSlot, p);
             void* cls = PM::ClassForByte(p.byte);
-            void* desk = CD::Instance();
+            void* desk = PM::PanelOf(CD::Instance(), p.slot);
             ue_wrap::FVector deskLoc{};
             if (cls && desk && ue_wrap::engine::TryGetActorLocation(desk, deskLoc)) {
                 void* refunded = ue_wrap::engine::SpawnActor(

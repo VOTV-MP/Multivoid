@@ -46,27 +46,35 @@ uint8_t  g_afterLeg4[PM::kSlots] = {};  // this peer's array once its leg-4 ops 
 // between the two would skip it, and the next tick puts back the coldswap it left lifted.
 bool g_liftOut = false;
 
+// The panel the drill runs on: the desk, or its radar (physmods_drill_radar).
+bool OnRadar() {
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::physmods_drill_radar);
+    return s;
+}
+int First() { return OnRadar() ? PM::kDeskSlots : 0; }
+int Last() { return OnRadar() ? PM::kSlots : PM::kDeskSlots; }
+
 int CountModules(const uint8_t arr[PM::kSlots]) {
     int n = 0;
-    for (int i = 0; i < PM::kSlots; ++i) n += arr[i] ? 1 : 0;
+    for (int i = First(); i < Last(); ++i) n += arr[i] ? 1 : 0;
     return n;
 }
 
 int FirstEmpty(const uint8_t arr[PM::kSlots]) {
-    for (int i = 0; i < PM::kSlots; ++i)
+    for (int i = First(); i < Last(); ++i)
         if (!arr[i]) return i;
     return -1;
 }
 
 int FirstFilled(const uint8_t arr[PM::kSlots]) {
-    for (int i = 0; i < PM::kSlots; ++i)
+    for (int i = First(); i < Last(); ++i)
         if (arr[i]) return i;
     return -1;
 }
 
 // The slot holding `byte`, other than `skip`, or -1.
 int SlotOf(const uint8_t arr[PM::kSlots], uint8_t byte, int skip) {
-    for (int i = 0; i < PM::kSlots; ++i)
+    for (int i = First(); i < Last(); ++i)
         if (i != skip && arr[i] == byte) return i;
     return -1;
 }
@@ -75,7 +83,7 @@ int SlotOf(const uint8_t arr[PM::kSlots], uint8_t byte, int skip) {
 std::string Describe(const uint8_t arr[PM::kSlots]) {
     std::string out = "{";
     char buf[16];
-    for (int i = 0; i < PM::kSlots; ++i) {
+    for (int i = First(); i < Last(); ++i) {
         if (!arr[i]) continue;
         std::snprintf(buf, sizeof(buf), out.size() > 1 ? " %d:%u" : "%d:%u", i, arr[i]);
         out += buf;
@@ -187,10 +195,10 @@ void HostTick(void* desk, void* pawn, const uint8_t arr[PM::kSlots]) {
                     "desk, since its rejoin leg reads a module at the joiner's world-ready as the joiner's own load");
             return;
         }
-        g_hostSlot = 0;
+        g_hostSlot = First();
         g_hostType = PlugAnyType(desk, pawn, g_hostSlot, 0);
         if (!g_hostType) {
-            Abandon("host", "leg 1 landed no module in slot 0");
+            Abandon("host", "leg 1 landed no module in the first slot");
             return;
         }
         UE_LOGI("[PHYSMODS-DRILL] host leg 1 plugged byte=%u into slot=%d through plugInModule", g_hostType, g_hostSlot);
@@ -203,7 +211,7 @@ void HostTick(void* desk, void* pawn, const uint8_t arr[PM::kSlots]) {
         g_host = Host::Done;
         const Out out = Unplug(desk, pawn, g_hostSlot);
         if (out != Out::Emptied) {
-            Abandon("host", std::string("leg 3, its own slot 0 through the E press: ") + Say(out));
+            Abandon("host", std::string("leg 3, its own first slot through the E press: ") + Say(out));
             return;
         }
         UE_LOGI("[PHYSMODS-DRILL] host leg 3 saw the client's second byte=%u in slot=%d and unplugged its own "
@@ -245,6 +253,12 @@ void ClientTick(void* desk, void* pawn, const uint8_t arr[PM::kSlots]) {
         g_theirSlot = FirstFilled(arr);
         if (g_theirSlot < 0) return;  // the host's module arrives through its canonical
         g_myType = arr[g_theirSlot];
+        constexpr uint8_t kRadarColors = 22;
+        if (OnRadar() && g_myType == kRadarColors && !ReadDeskBool(desk, L"radar_hasColors")) {
+            g_client = Client::Done;
+            Fail("client", "the host's radar colours module arrived and this radar has no colours");
+            return;
+        }
         g_mySlot = FirstEmpty(arr);
         g_client = Client::Done;
         if (g_mySlot < 0 || !Plug(desk, pawn, g_mySlot, g_myType)) {
@@ -301,7 +315,7 @@ void ClientTick(void* desk, void* pawn, const uint8_t arr[PM::kSlots]) {
 }  // namespace
 
 bool IsEnabled() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::physmods_drill);
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::physmods_drill) || OnRadar();
     return s;
 }
 

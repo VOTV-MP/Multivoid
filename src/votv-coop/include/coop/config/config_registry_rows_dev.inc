@@ -492,6 +492,9 @@ CFG_FLAG(physmods_drill, "physmods_drill", "dev", false, "VOTVCOOP_PHYSMODS_DRIL
     "line says whether its array holds that one module alone. A joiner whose desk already holds modules at "
     "its world-ready (a rejoin into the drill's world) plugs nothing and says what it loaded. Lines tagged "
     "[PHYSMODS-DRILL].")
+CFG_FLAG(physmods_drill_radar, "physmods_drill_radar", "dev", false, "VOTVCOOP_PHYSMODS_DRILL_RADAR",
+    "physmods_drill's legs on the four module slots of the desk's radar panel instead, on an empty radar; the client also checks "
+    "that the host's colours module gave its own radar colours. Lines tagged [PHYSMODS-DRILL].")
 CFG_FLAG(log_drill, "log_drill", "dev", false, "VOTVCOOP_LOG_DRILL",
     "Drill (one install, two processes): at boot each process says whose log it writes; one that found the usual "
     "log held passes when that log names another process. Run with mp.py twolog.")

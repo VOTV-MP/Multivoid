@@ -26,7 +26,7 @@ namespace sg = ue_wrap::script_gate;
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 // The devices whose overlap takes a prop, and whose take reaches the other peers through a lane or the relayed
-// destroy: a receiver port's insert (coop/interactables/drive_sync's slot line), a desk slot's module
+// destroy: a receiver port's insert (coop/interactables/drive_sync's slot line), a desk or radar slot's module
 // (coop/interactables/physmods_sync), the rack's (coop/interactables/drive_rack_sync), the tape wall's reel boxes
 // (coop/interactables/tape_caddy_sync), and the takes that consume the prop -- a reel case's lid or reel and a drive
 // box's drive -- whose record crosses by coop/props/prop_record_refresh, the prop's destroy relayed. A device whose
@@ -81,6 +81,18 @@ UE_FACT_FN(kRowDeskMod11Overlap, "mirror_slot_entry", L"analogDScreenTest_C",
 UE_FACT_FN(kRowDeskMod12Overlap, "mirror_slot_entry", L"analogDScreenTest_C",
            L"BndEvt__analogDScreenTest_mod12_K2Node_ComponentBoundEvent_20_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
+UE_FACT_FN(kRowRadarMod1Overlap, "mirror_slot_entry", L"panel_radar_C",
+           L"BndEvt__panel_radar_meshmodule1_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowRadarMod2Overlap, "mirror_slot_entry", L"panel_radar_C",
+           L"BndEvt__panel_radar_meshmodule2_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowRadarMod3Overlap, "mirror_slot_entry", L"panel_radar_C",
+           L"BndEvt__panel_radar_meshmodule3_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowRadarMod4Overlap, "mirror_slot_entry", L"panel_radar_C",
+           L"BndEvt__panel_radar_meshmodule4_K2Node_ComponentBoundEvent_3_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
 
 struct Entry {
     const ue_wrap::facts::Function* row;
@@ -104,6 +116,10 @@ const Entry kEntries[] = {
     {&kRowDeskMod10Overlap},
     {&kRowDeskMod11Overlap},
     {&kRowDeskMod12Overlap},
+    {&kRowRadarMod1Overlap},
+    {&kRowRadarMod2Overlap},
+    {&kRowRadarMod3Overlap},
+    {&kRowRadarMod4Overlap},
 };
 constexpr int kEntryCount = static_cast<int>(sizeof(kEntries) / sizeof(kEntries[0]));
 constexpr int kTagBase = 0x4D534C00;  // 'MSL' and the entry's index
@@ -175,7 +191,7 @@ void Install(coop::net::Session* session) {
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kEntries[i].row, kTagBase + i)) ++live;
     if (live == kEntryCount) {
         UE_LOGI("mirror_slot_entry: the %d device entries are watched (a receiver port, the rack, a drive box, a reel "
-                "case, the tape wall's two reel boxes, the desk's twelve module slots)", kEntryCount);
+                "case, the tape wall's two reel boxes, the desk's twelve module slots, the radar's four)", kEntryCount);
         return;
     }
     for (int i = 0; i < kEntryCount; ++i)

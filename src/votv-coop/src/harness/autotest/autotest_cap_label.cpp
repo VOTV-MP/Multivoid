@@ -194,7 +194,7 @@ bool PlugModule() {
         ue_wrap::FVector at{};
         uint8_t arr[PM::kSlots];
         if (!desk || !pawn || !cls || !E::TryGetActorLocation(desk, at) || !PM::ReadArray(arr)) return;
-        for (int slot = 0; slot < PM::kSlots && !took; ++slot) {
+        for (int slot = 0; slot < PM::kDeskSlots && !took; ++slot) {
             if (arr[slot]) continue;
             void* module = E::SpawnActor(cls, {at.X, at.Y, at.Z + 120.f});
             if (!module) return;
@@ -215,7 +215,7 @@ bool UnplugModule() {
         void* pawn = coop::players::Registry::Get().Local();
         uint8_t arr[PM::kSlots];
         if (!desk || !pawn || !PM::ReadArray(arr)) return;
-        for (int slot = 0; slot < PM::kSlots; ++slot)
+        for (int slot = 0; slot < PM::kDeskSlots; ++slot)
             if (arr[slot] == PM::kAutoProcessing)
                 any |= Cold(desk, [&] { return PM::CallPressSlot(desk, pawn, slot); });
     });

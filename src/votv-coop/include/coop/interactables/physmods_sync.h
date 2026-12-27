@@ -1,18 +1,16 @@
-// coop/interactables/physmods_sync.h -- the desk PHYSICAL-MODULES array sync (PhysModsState).
+// coop/interactables/physmods_sync.h -- the PHYSICAL-MODULES sync of the desk and its radar panel (PhysModsState).
 //
-// Slot ops over a host-canonical array of 12 slots. The desk takes two modules of one type
-// (isModuleAllowed is a list of types, not a duplicate check), so an op names its slot as well as its
-// module. DETECT is at the verbs: the desk's two bodies that edit the array from play, plugInModule and
-// actionOptionIndex (the E press, whose unplug empties a slot), are watched at the script gate, and each
-// sends what its body changed; the save load's setData is not an edit, so a joiner's own load sends
-// nothing. The OPS are plug{slot, byte} and unplug{slot, byte}, peer to host and host-terminal: the HOST
-// applies to ITS array, runs updPhysMods, then broadcasts the FULL canonical array, and every peer -- the
-// presser included -- adopts wholesale and re-runs updPhysMods, idempotent as a pure function of the
-// array. A DENY goes back to the author of an op that lost a race, with the canonical array after it: a
-// PLUG into a slot taken first is refunded by a host respawn at the desk, and an UNPLUG of a slot emptied
-// first destroys the author's hand ghost, or sweeps its untracked actors of that byte when the module was
-// already dropped. The module props ride the destroy seam and the birth watchers. JOIN: the save transfer
-// seeds the array; the host ships the canonical array in connect-replay, which parks a pre-desk joiner.
+// Slot ops over a host-canonical array of 16 slots, the desk's 12 and the radar panel's 4 (ue_wrap/desk/phys_mods). A panel takes
+// two modules of one type (its list is of types, not a duplicate check), so an op names its slot as well as its module. DETECT is
+// at the verbs: each panel's two bodies that edit the array from play, the plug (plugInModule, the radar's setUpgSlot) and
+// actionOptionIndex (the E press, whose unplug empties a slot), are watched at the script gate, and each sends what its body
+// changed; the save load's setData is not an edit, so a joiner's own load sends nothing. The OPS are plug{slot, byte} and
+// unplug{slot, byte}, host-terminal: the HOST applies to ITS array, runs the consumers, then broadcasts the FULL canonical array,
+// and every peer -- the presser included -- adopts it wholesale and re-runs them, idempotent as a pure function of the array.
+// A DENY goes back to the author of an op that lost a race, with the canonical array after it: a PLUG into a slot taken first is
+// refunded by a host respawn at the panel, and an UNPLUG of a slot emptied first destroys the author's hand ghost, or sweeps its
+// untracked actors of that byte when the module was already dropped. The module props ride the destroy seam and the birth
+// watchers. JOIN: the save seeds the array; the host ships the canonical one in connect-replay, which parks a pre-desk joiner.
 
 #pragma once
 

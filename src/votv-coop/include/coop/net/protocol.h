@@ -566,7 +566,7 @@ enum class ReliableKind : uint16_t {
     // From the presser, relayed: deck playback play or stop, generation-guarded. PlayDeckEventPayload.
     PlayDeckEvent = 107,
 
-    // Peer to host: plug or unplug a desk module in a named slot; host to all: the canonical array;
+    // Peer to host: plug or unplug a module of the desk or its radar in a named slot; host to all: the canonical array;
     // host to one peer: a denial, followed by the canonical array. PhysModsStatePayload.
     PhysModsState = 108,
 
@@ -6052,10 +6052,10 @@ struct PhysModsStatePayload {
     uint8_t op;         // 1 -- 0=plug 1=unplug (peer->host) 2=canonical 3=deny
     uint8_t byte;       // 1 -- ops 0/1: the module byte; op 3: the ORIGINAL op
     uint8_t byte2;      // 1 -- op 3: the denied module byte; else 0
-    uint8_t slot;       // 1 -- ops 0/1 and 3: the desk slot, 0..11; op 2: 0
-    uint8_t bytes[12];  // 12 -- op 2: the canonical array; else zero
+    uint8_t slot;       // 1 -- ops 0/1 and 3: the slot: the desk's 0..11, its radar's 12..15; op 2: 0
+    uint8_t bytes[16];  // 16 -- op 2: the canonical array; else zero
 };
-static_assert(sizeof(PhysModsStatePayload) == 16, "PhysModsStatePayload must be 16 bytes");
+static_assert(sizeof(PhysModsStatePayload) == 20, "PhysModsStatePayload must be 20 bytes");
 
 // The steps of an oven's repair before its wiring (OvenProgressState): the oven by key, and a mask with
 // bits 0..3 for the top-left, top-right, bottom-left and bottom-right screws out and bit 4 for the lid off.
