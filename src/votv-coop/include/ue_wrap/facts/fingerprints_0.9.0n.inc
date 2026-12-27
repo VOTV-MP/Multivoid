@@ -531,6 +531,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"p_kerfus_c", L"receivetick", L"p_kerfus_c.receivetick", 0x6082ffdfa2cda429ull, 0xcf92bd76fecd0632ull},
     {L"p_kerfus_c", L"task", L"p_kerfus_c.task", 0x6a2d5d90ab51fa2dull, 0x9e139a36ff609fa8ull},
     {L"p_kerfus_c", L"updatepath", L"p_kerfus_c.updatepath", 0x6a2d5d90ab51fa2dull, 0x2cd29b6d4a8b96a7ull},
+    {L"p_kerfus_col_c", L"intcoms_applycolor", L"p_kerfus_col_c.intcoms_applycolor", 0xad83a6c162564892ull, 0x0e1e9b206418602bull},
     {L"panel_satconsole_c", L"server alert", L"panel_satconsole_c.server alert", 0xa53496c8659a35aaull, 0x41eaa8148aa357f6ull},
     {L"passwordlock_c", L"falseenterevent", L"passwordlock_c.falseenterevent", 0x6a2d5d90ab51fa2dull, 0x1c11b2481eee4d35ull},
     {L"passwordlock_c", L"inputnumber", L"passwordlock_c.inputnumber", 0x4299c739df98e071ull, 0xd5fe8e484487f2a8ull},

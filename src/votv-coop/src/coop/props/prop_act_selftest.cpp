@@ -349,7 +349,7 @@ void RunSelftest() {
               H::KnownFamily(kRollFamily) && H::KnownFamily(kPieceFamily),
           "family: the roll and the laid piece are registered, and their asks are verbs");
     check(coop::prop_act_families::Find(kColourFamily) != nullptr && H::KnownFamily(kColourFamily),
-          "family: the kerfur box colour is registered, and a pick is a verb");
+          "family: the kerfur colour is registered, and a pick is a verb");
     // A judged family's place of reach and its word of a refusal: a family with a judge takes them, a state with no verb neither.
     {
         namespace PF = coop::prop_act_families;

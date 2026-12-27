@@ -247,7 +247,10 @@ host's `[V]` (`coop/creatures/roach_sync`).
 
 There are two robots. The regular one, the kerfus, is a corded prop with three radial actions: its
 brain runs on the host alone, a client shows the host's state and drive, its verbs are asked of the
-host, and one a client turns on follows that client (`coop/creatures/kerfus_lanes`). The Kerfus haunting is the
+host, and one a client turns on follows that client (`coop/creatures/kerfus_lanes`). The colour picked for a coloured one
+is the host's, as a coloured kerfur box's is (`coop/props/prop_act_kerfur_colour`)
+`[V]` (`kerfur_colour_drill`); the game itself forgets it in a
+pocket and in a save. The Kerfus haunting is the
 host's too: a client's `kerfusPossessor_C` runs neither `possssss` (its timer's roll, which possesses every Kerfus and
 may dig a murderfur) nor `manualSpawnMurderfur` (`coop/world/spawn_authority`; drill `coop/dev/possessor_drill`, red
 `possessor_rows_off`). The host's walking murderfur crosses as a prop whose copy has its brain off
@@ -365,7 +368,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | the roach infestation | the host | a paged snapshot; a client's stomp is an intent |
 | the kerfur's identity across forms | the host | one id, rebound in place, one transition signal |
 | the kerfur's conversions and commands | the host | a client's verb is a request the host performs |
-| a coloured kerfur box's colour | the host | a client's pick is a request the host performs; the box's state tells it |
+| the colour of a coloured kerfur box and of the coloured Kerfus | the host | a client's pick is a request the host performs; the prop's state tells it |
 
 ## Wire messages
 
