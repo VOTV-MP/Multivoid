@@ -94,7 +94,7 @@ arm with `letgo_release_delay_ms` 250: the yield was kept and lifted at the rele
 
 A world event that lifts props feeds the set too. The zero gravity event's script runs on the host alone: it gathers the
 loose props around the base, switches their gravity off one by one and later back on. It takes them round one player: the
-host's if it stands in the event's box, else the guest of the lowest slot that does (`coop/world/zero_gravity_circle`)
+host's if it stands in the event's box, else the guest of the lowest slot that does (`coop/world/zero_gravity_camera`)
 `[?]`. The host reads the gathered list at
 the event's begin (`coop/world/zero_gravity`, at most 1024) and holds a claimed row for each prop until the event ends
 (`CoastCause::Event`): a prop not up yet is lifted by those under it, one already down is hit by those that fall after

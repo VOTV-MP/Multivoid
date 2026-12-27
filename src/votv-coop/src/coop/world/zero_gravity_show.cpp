@@ -3,7 +3,8 @@
 // What the event's script does on its own trigger, 0.9.0n. Begin: cloak(true), which plays the ship's fade; the
 // PointLight attached to player 0's camera manager's root (every rule KeepRelative, welded) and made visible; the hum
 // (arirHover_Cue) activated. End: the hum deactivated, the PointLight destroyed, cloak(false), which reverses the fade.
-// The rest of the script (the props, their gravity) is the host's alone.
+// The rest of the script (the props, their gravity) is the host's alone. A photo of the ship is judged by the trigger's
+// photoTaken, which the game binds to the local player's photos; a guest's reaches it through OnGuestPhoto.
 
 #include "coop/world/zero_gravity_show.h"
 
@@ -11,6 +12,10 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
+#include "coop/props/photo_flash_sync.h"
+#include "coop/world/zero_gravity_camera.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
@@ -19,6 +24,8 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -28,6 +35,8 @@
 #include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
+#include <cmath>
+#include <cstdint>
 
 namespace coop::zero_gravity_show {
 namespace {
@@ -117,12 +126,43 @@ bool Send(N::Session& s, bool begins, int slot) {
                     : s.SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
 }
 
+// HOST: a guest's photo the host accepted. The game's photoTaken asks whether the camera faces the ship and then gives
+// 15 reputation, once per loaded world, shared with the host's own photo. The puppet that answers for the camera stands
+// level, so the guest's aim, pitch included, is judged here first.
+void OnGuestPhoto(int slot) {
+    if (!g_running) return;
+    void* const trigger = Trigger();
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+    ue_wrap::FVector eye{}, ship{};
+    if (!trigger || !rp || !rp->TryGetEyePosition(eye) || !E::TryGetActorLocation(trigger, ship)) {
+        UE_LOGW("zero_gravity_show: slot %d's photo not judged -- refused: the trigger, its place or the guest's eye "
+                "did not read", slot);
+        return;
+    }
+    const ue_wrap::FVector aim = rp->GetLatestAimDirection();
+    const float dx = ship.X - eye.X, dy = ship.Y - eye.Y, dz = ship.Z - eye.Z;
+    const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
+    const float dot = d > 0.f ? (aim.X * dx + aim.Y * dy + aim.Z * dz) / d : 0.f;
+    static const bool s_aimOff = coop::config::ResolveFlag(coop::config_registry::rows::zero_gravity_aim_off);
+    if (!s_aimOff && dot <= 0.f) {
+        UE_LOGI("zero_gravity_show: slot %d's photo, dot %.2f to the ship -- refused: it faces away", slot, dot);
+        return;
+    }
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(trigger), L"photoTaken"));
+    const bool called = f.valid() && coop::zero_gravity_camera::ArmForPhoto(trigger, rp->GetActor()) &&
+                        ue_wrap::Call(trigger, f);
+    coop::zero_gravity_camera::Disarm();
+    UE_LOGI("zero_gravity_show: slot %d's photo, dot %.2f to the ship -- %s", slot, dot,
+            called ? "the trigger's photoTaken called" : "refused: its photoTaken could not be called for this guest");
+}
+
 }  // namespace
 
 void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
     static const bool s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChanged);
     (void)s_listening;
+    coop::photo_flash_sync::SetAcceptedListener(&OnGuestPhoto);
 }
 
 void OnHostCloak(bool begins) {

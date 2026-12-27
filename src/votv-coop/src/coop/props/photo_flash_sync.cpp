@@ -40,6 +40,7 @@ constexpr float kReachCm = 600.f;
 constexpr uint64_t kAskGapMs = 500;
 
 N::Session* g_session = nullptr;
+AcceptedListener g_accepted = nullptr;
 bool g_watched = false;
 uint64_t g_lastAsk[N::kMaxPeers] = {};
 uint32_t g_sent = 0, g_shown = 0, g_refused = 0, g_shutters = 0, g_flashes = 0, g_asked = 0;
@@ -123,7 +124,10 @@ void OnAsk(int senderSlot, const N::PhotoFlashAskPayload& p) {
     SendCue(p.loc, p.flash != 0, senderSlot);
     if (g_shown <= 4) UE_LOGI("photo_flash_sync: HOST slot %d took a photo%s -- shown here and sent on", senderSlot,
                               p.flash ? " with the flash" : "");
+    if (g_accepted) g_accepted(senderSlot);
 }
+
+void SetAcceptedListener(AcceptedListener fn) { g_accepted = fn; }
 
 bool OnCue(const N::EventCuePayload& p) {
     if (p.cueId != kCueShutter && p.cueId != kCueShutterFlash) return false;

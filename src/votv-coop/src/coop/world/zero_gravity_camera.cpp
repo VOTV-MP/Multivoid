@@ -1,6 +1,6 @@
-// coop/world/zero_gravity_circle.cpp -- see coop/world/zero_gravity_circle.h.
+// coop/world/zero_gravity_camera.cpp -- see coop/world/zero_gravity_camera.h.
 
-#include "coop/world/zero_gravity_circle.h"
+#include "coop/world/zero_gravity_camera.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -17,7 +17,7 @@
 
 #include <cstdint>
 
-namespace coop::zero_gravity_circle {
+namespace coop::zero_gravity_camera {
 namespace {
 
 namespace E  = ue_wrap::engine;
@@ -35,6 +35,8 @@ void* g_cameraFn  = nullptr;
 // What the answer is matched on: the function whose frame reads the camera and the trigger that runs it.
 void* g_caller  = nullptr;
 void* g_trigger = nullptr;
+// Who answers: a photo's taker, or null for the gather, whose circle is chosen at the read.
+void* g_body = nullptr;
 
 R::InstanceOffset g_bounds(L"bounds");
 
@@ -64,19 +66,37 @@ void* GuestInTheBox(void* trigger, int& slot, const char*& why) {
 }
 
 // The post hook on the native, game thread, called back only while armed. The puppet's actor stands in the camera's
-// place: gaher asks it for its location and nothing else.
+// place: gaher asks it for its location, the photo's test for its location and its forward vector.
 void OnCameraManagerPost(void* /*context*/, void* source, void* /*result*/) {
     if (UH::CurrentCallerFrame().function != g_caller || source != g_trigger) return;
     void* const result = UH::CurrentResult();
     if (!result) return;
     Disarm();
+    if (g_body) {
+        *static_cast<void**>(result) = g_body;
+        return;
+    }
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::zero_gravity_circle_off);
     int slot = PL::kPeerIdHost;
     const char* why = "";
     void* const body = GuestInTheBox(g_trigger, slot, why);
     if (body && !s_off) *static_cast<void**>(result) = body;
-    UE_LOGI("zero_gravity_circle: the event gathers round slot %d's player (%s)%s", body && !s_off ? slot : 0, why,
+    UE_LOGI("zero_gravity_camera: the event gathers round slot %d's player (%s)%s", body && !s_off ? slot : 0, why,
             body && s_off ? " -- zero_gravity_circle_off: the guest in the box is passed over" : "");
+}
+
+bool Arm(void* trigger, const wchar_t* caller, void* body) {
+    if (!g_installed) return false;
+    g_caller = R::FindDispatchFunctionCached(R::ClassOf(trigger), caller);
+    if (!g_caller) {
+        UE_LOGE("zero_gravity_camera: the event has no %ls in this build -- its camera read there is the host's",
+                caller);
+        return false;
+    }
+    g_trigger = trigger;
+    g_body = body;
+    g_armed = UH::SetArmed(g_cameraFn, &OnCameraManagerPost, true);
+    return g_armed;
 }
 
 }  // namespace
@@ -88,23 +108,18 @@ void Install() {
     g_cameraFn = native.Fn();
     if (!native || !UH::InstallPostHook(native, &OnCameraManagerPost, /*armed=*/false)) {
         g_refused = true;
-        UE_LOGE("zero_gravity_circle: the camera manager seam did NOT install (%s) -- the event gathers round the host's "
-                "camera for the rest of this process",
+        UE_LOGE("zero_gravity_camera: the camera manager seam did NOT install (%s) -- the event gathers round the "
+                "host's camera and judges no guest's photo for the rest of this process",
                 g_cameraFn ? "native hook table full" : "the function is not on the class in this build");
         return;
     }
     g_installed = true;
 }
 
-void ArmForGather(void* trigger) {
-    if (!g_installed) return;
-    g_caller = R::FindDispatchFunctionCached(R::ClassOf(trigger), L"gaher");
-    if (!g_caller) {
-        UE_LOGE("zero_gravity_circle: the event has no gaher in this build -- it gathers round the host's camera");
-        return;
-    }
-    g_trigger = trigger;
-    g_armed = UH::SetArmed(g_cameraFn, &OnCameraManagerPost, true);
+void ArmForGather(void* trigger) { Arm(trigger, L"gaher", nullptr); }
+
+bool ArmForPhoto(void* trigger, void* body) {
+    return body && Arm(trigger, L"ExecuteUbergraph_trigger_agrav", body);
 }
 
 void Disarm() {
@@ -113,4 +128,4 @@ void Disarm() {
     g_armed = false;
 }
 
-}  // namespace coop::zero_gravity_circle
+}  // namespace coop::zero_gravity_camera

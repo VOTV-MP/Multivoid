@@ -8,7 +8,7 @@
 #include "coop/props/active_drive.h"          // NowMs
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_element_tracker.h"
-#include "coop/world/zero_gravity_circle.h"
+#include "coop/world/zero_gravity_camera.h"
 #include "coop/world/zero_gravity_show.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -115,7 +115,7 @@ sg::Verdict OnCloakPre(const sg::Call& call) {
         g_trigger.Set(call.object);
         g_taken = false;
         g_saidMs = coop::active_drive::NowMs();
-        coop::zero_gravity_circle::ArmForGather(call.object);   // the script gathers right after this cloak
+        coop::zero_gravity_camera::ArmForGather(call.object);   // the script gathers right after this cloak
     }
     g_phase = begins ? Phase::Running : Phase::Ended;
     UE_LOGI("zero_gravity: the event %s (%zu prop(s) listed)", begins ? "began" : "ended", g_list.size());
@@ -170,7 +170,7 @@ void Say(uint64_t now) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     coop::zero_gravity_show::Install(session);
-    coop::zero_gravity_circle::Install();
+    coop::zero_gravity_camera::Install();
     static const bool s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChanged);
     (void)s_listening;
     static bool s_tried = false;
@@ -183,7 +183,7 @@ void Install(coop::net::Session* session) {
 }
 
 void Tick() {
-    coop::zero_gravity_circle::Disarm();   // the gather it was armed for is over by now, whatever came
+    coop::zero_gravity_camera::Disarm();   // the gather it was armed for is over by now, whatever came
     if (g_phase == Phase::Quiet || !HostSession()) return;
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::zero_gravity_off);   // the red arm
     if (s_off) return;
