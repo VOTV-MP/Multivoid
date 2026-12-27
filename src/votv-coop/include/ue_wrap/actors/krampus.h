@@ -10,6 +10,10 @@ namespace ue_wrap::krampus {
 // game's library did not take it. Game thread.
 bool ShowArrivalHint(void* krampus);
 
+// Makes `player` its owner, as the class's BeginPlay does with this machine's player: its mesh is shown to its owner alone
+// (bOnlyOwnerSee), so one with no owner is seen by nobody. False when the call did not go. Game thread.
+bool ShowTo(void* krampus, void* player);
+
 // `stabPlayer`, the player the class's stabs punch: null before its first hunt. Read puts it in `player`. False when
 // the class has no such property. Game thread.
 bool ReadStabPlayer(void* krampus, void*& player);

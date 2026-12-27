@@ -30,3 +30,6 @@ CFG_ENUM(rows_drill_gunthief, "rows_drill_gunthief", "dev", "all", "own|take|han
 CFG_FLAG(krampus_stab_off, "krampus_stab_off", "dev", false, "VOTVCOOP_KRAMPUS_STAB_OFF",
     "Developer red arm of the rows drill: never set. On the HOST the Krampus's stab is left as the game makes it, on "
     "the player he last hunted, whoever walked into him.")
+CFG_FLAG(krampus_owner_off, "krampus_owner_off", "dev", false, "VOTVCOOP_KRAMPUS_OWNER_OFF",
+    "Developer red arm of the rows drill: never set. On a GUEST its copy of the Krampus gets no owner, so that guest never "
+    "sees him: the krampus step must FAIL.")
