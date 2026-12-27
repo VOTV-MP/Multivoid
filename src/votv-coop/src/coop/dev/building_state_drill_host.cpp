@@ -281,43 +281,33 @@ void StageH7Build() {
     Enter(Phase::H7Sent);
 }
 
-// h8: one of each tool a client builds with, standing for the first client to call (building_state_drill_h8.cpp), in the
-// order its stage line names them.
-constexpr const wchar_t* kToolPaths[] = {
-    L"/Game/objects/prop_wallfixer.prop_wallfixer_C", L"/Game/objects/prop_wallbuilder.prop_wallbuilder_C",
-    L"/Game/objects/prop_nail.prop_nail_C"};
-constexpr int kToolCount = 3;
-ue_wrap::CachedObjRef g_tools[kToolCount];
+// h8: the wallfixer the first client calls as a cheat one (building_state_drill_h8.cpp).
+constexpr const wchar_t* kToolPath = L"/Game/objects/prop_wallfixer.prop_wallfixer_C";
+ue_wrap::CachedObjRef g_tool;
 
 void StageH8() {
-    for (int i = 0; i < kToolCount; ++i) {
-        ue_wrap::FVector at;
-        void* const cls = ue_wrap::asset_load::LoadObjectByPath(kToolPaths[i]);
-        void* const tool = cls && Spot(4 + i, at) ? E::SpawnActor(cls, at) : nullptr;
-        if (!tool) {
-            End(Outcome::Invalid, "h8: the host could not stand the tool %s", Narrow(kToolPaths[i]).c_str());
-            return;
-        }
-        g_tools[i].Set(tool);
+    ue_wrap::FVector at;
+    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kToolPath);
+    void* const tool = cls && Spot(4, at) ? E::SpawnActor(cls, at) : nullptr;
+    if (!tool) {
+        End(Outcome::Invalid, "h8: the host could not stand the wallfixer");
+        return;
     }
-    UE_LOGI("building-state: h8 staged the build tools");
+    g_tool.Set(tool);
+    UE_LOGI("building-state: h8 staged the wallfixer");
     Enter(Phase::H8Staged);
 }
 
-// The tools' keys, once every one has registered, told to the first client.
+// The tool's key, once it has registered, told to the first client.
 bool SayH8Stage() {
-    std::string line;
-    for (int i = 0; i < kToolCount; ++i) {
-        void* const tool = g_tools[i].Get();
-        const std::wstring key = tool ? ue_wrap::prop::GetInteractableKeyString(tool) : std::wstring();
-        if (!tool) {
-            End(Outcome::Invalid, "h8: a staged tool is gone before the first client could call it");
-            return false;
-        }
-        if (key.empty() || key == L"None" || key.find(L' ') != std::wstring::npos) return false;
-        line += (line.empty() ? "" : " ") + Narrow(key);
+    void* const tool = g_tool.Get();
+    if (!tool) {
+        End(Outcome::Invalid, "h8: the staged wallfixer is gone before the first client could call it");
+        return false;
     }
-    PS::Mark("bsd-h8-stage", line);
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(tool);
+    if (key.empty() || key == L"None" || key.find(L' ') != std::wstring::npos) return false;
+    PS::Mark("bsd-h8-stage", Narrow(key));
     return true;
 }
 
