@@ -2892,7 +2892,7 @@ struct PhotoFlashAskPayload {
 static_assert(sizeof(PhotoFlashAskPayload) == 16, "PhotoFlashAskPayload must be 16 bytes");
 
 // A state family's prop (PropActState): its element id, the family's state kind (1 a treasure chest, 2 a bee box, 3 a switch, 4 a
-// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six), 18 a custom picture's name (0 to 60 bytes), 19 a prop's health (a float and the sync-time context byte, five bytes), 22 a kerfur's colour (twelve bytes)) and the
+// butter churn's crank, 5 its level, 6 a vending machine, 7 a wasp nest, 8 a dodecahedron, 9 a rune, 10 fire, 11 an arir crate's alarm, 12 a stock prop (six bytes, coop/props/prop_act_kit), 13 a kitchen machine (ten), 14 a gadget (six), 15 a safe's lock and code (six), 16 a curio (six), 17 a critter (six), 18 a custom picture's name (0 to 60 bytes), 19 a prop's health (a float and the sync-time context byte, five bytes), 22 a kerfur's colour (twelve bytes), 23 a battery charger's slots (four floats)) and the
 // family's own bytes of
 // state, `len` of them (a chest's one byte of flags; a hive's flags byte and its honey; a switch's on byte and its level byte; a
 // churn's crank one byte, its level the milk as a float and a butter byte; a vending machine's balance as an int32, a count byte and
@@ -4064,7 +4064,12 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/props/prop_act_kerfur_colour)
                                      // carries the colour's red, green and blue in `verb`, three floats; its state kind is 22,
                                      // its hsv.
-                                     KerfurColour = 44 };
+                                     KerfurColour = 44,
+                                     // Charger (a client's put into or take from a battery charger's slot, replayed on its
+                                     // copy and committed, coop/props/prop_act_charger) carries op 1 (put) or 2 (take) in
+                                     // verb[0], the slot (0..3) in verb[1] and a put's charge, a float of 0 to 100, in
+                                     // verb[2..5]; its state kind is 23, the four slots' charges, -1 an empty one.
+                                     Charger = 45 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

@@ -73,12 +73,23 @@ churn's level (its milk and whether it holds butter) is the pour and take family
 butter edge of the host's own tick; a client's copy keeps the host's milk and butter across its own tick. A joiner gets every
 churn's level at its ready edge. A reservation ends with its holder's commit or its leaving.
 
+## The battery charger
+
+The battery charger (`prop_batteryCharger_C`) holds up to four accumulators as charges, not props: its action 4 on a slot
+destroys the held accumulator and keeps its charge, or gives the slot's back to the presser's inventory. Each peer ran that
+alone, so nobody else saw a battery go in. The slots are the host's, as a family of prop_act (`coop/props/prop_act_charger`,
+family 45, state kind 23) in the churn pour's two phases: the host judges the slot and, for a put, the accumulator in the
+asker's hand, and reserves; the asker's copy replays the game's own body; the host's slots change at the commit. So a battery
+is given to one asker, and one that did not fit its inventory stays in the charger. The slots are told at each change, in
+steps of five percent as they charge, and to a joiner. The mains cord is the cord lane's.
+
 ## Who owns what
 
 | State | Owner | How it crosses |
 |---|---|---|
 | a lamp's, wall light's, spotlight's, beacon's, hot plate's or smoke alarm's switch, and the plate's heat level | the host | each change sent; a client's press is a request the host judges |
 | a butter churn's milk and butter | the host | a client's crank, pour and take are asked; a take is granted to one asker, and the level is told |
+| a battery charger's four slots and their charge | the host | a client's put and take are asked; the slots are told at each change and as they charge |
 | the cord's power under it | the cord lane | each peer's `upd` reads its own cord's plug, which the cord lane carries |
 | the food cooked on a hot plate | the host | its own food lane; the host's plate is on when any peer switched it on |
 

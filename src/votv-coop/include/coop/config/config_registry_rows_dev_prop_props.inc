@@ -266,6 +266,14 @@ CFG_ENUM(bucket_red, "bucket_red", "dev", "off", "off|apply|pin|tick|ctick|gate|
     "record for a bucket is taken without the gate (arm drop). snapshot: the host sends a joiner no bucket row (arm join). exact: "
     "the host sends rows for the plain bucket class alone, not the mop bucket under it (arm mop). alc: a client copy's deleteAlc "
     "is not refused (arm alc). judge: a family's own check on the host is skipped (the hostile arm bucket_ask).")
+CFG_FLAG(charger_drill, "charger_drill", "dev", false, "VOTVCOOP_CHARGER_DRILL",
+    "Drill (BOTH peers; one client): a battery charger's slots are the host's. The host stands a charger and puts an accumulator "
+    "in; the client sees it, puts one of its own in and takes the host's; the host powers its copy and the client sees the "
+    "battery full. rig: VERDICT charger PASS when each step showed on the other peer, FAIL when one did not, INVALID when the "
+    "scene could not be made. Red: charger_gate_off (client).")
+CFG_FLAG(charger_gate_off, "charger_gate_off", "dev", false, "VOTVCOOP_CHARGER_GATE_OFF",
+    "Developer red arm of the charger drill (the CLIENT): never set. A client's press on a battery charger runs on its own copy, "
+    "not asked of the host: the drill must say FAIL.")
 CFG_FLAG(craft_ask_off, "craft_ask_off", "dev", false, "VOTVCOOP_CRAFT_ASK_OFF",
     "Developer red arm of the craft drill (the CLIENT): never set. A client's craft at a workbench is not cancelled and "
     "not asked of the host, so it runs on the client's copy alone and the host runs no craft for it: the drill must say FAIL "
