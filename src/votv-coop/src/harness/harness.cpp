@@ -7,6 +7,7 @@
 #include "harness/hint_feed_wiring.h"
 #include "harness/language_wiring.h"
 #include "harness/browser_click_arm.h"
+#include "harness/boot_selftests.h"
 
 #include "harness/play_tick.h"
 #include "harness/pump.h"
@@ -71,11 +72,9 @@
 #include "coop/config/config.h"
 #include "coop/build_trust/build_trust.h"   // PublishClaim
 #include "coop/config/config_review.h"      // RunBootSweep, the settings check
-#include "coop/mod_data/data_place.h"       // the selftest of where a player's files lie
 #include "coop/mod_data/legacy_note.h"      // the old-place notices, the empty-folder warning
 #include "coop/net/master_slots.h"         // the master list and the chosen slot
 #include "coop/net/peer_identity.h"        // the durable Ed25519 identity
-#include "coop/player/player_profile_store.h"  // RunSetSelftest: the stored inventories
 #include "coop/net/announce_facts.h"       // the facts the host tells the master, wired at boot
 #include "coop/net/player_limit.h"         // the host's player-limit row, mirrored for the net thread
 #include "coop/player/local_body.h"         // SetInitialSkin
@@ -89,11 +88,9 @@
 #include "coop/comms/ping.h"
 #include "coop/content_fetch/content_fetch.h"
 #include "coop/content_policy/policy.h"
-#include "coop/content_store/content_store.h"
 #include "coop/player/roster.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/net/session.h"
-#include "coop/net/sha256.h"      // the hash handed to the store of kept files
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/host_code.h"  // Install: the host's join code state follows the announcer's list
@@ -229,14 +226,7 @@ DWORD WINAPI TimelineThread(LPVOID param) {
         // had not worked.
         coop::session_manager::SetNickname(coop::text::ToUtf8(cfg::ReadNickname()));
     }
-    // The binding that decides whether a key file is this machine's, checked on pinned vectors before
-    // the key is read (coop/net/peer_identity.h): pure, microseconds, impossible to switch off.
-    coop::net::peer_identity::RunBindingSelftest();
-    // What a folder for the player's files must be, on scratch folders.
-    coop::data_place::RunSelftest(cfg::ResolveFlag(coop::config_registry::rows::place_walks));
-    // The store of downloaded files, on a store of its own in a scratch folder.
-    coop::content_store::RunSelftest(&coop::net::Sha256);
-    coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
+    boot_selftests::Run();  // before the key is read
     // Which data layout these bytes keep and where the mod's data folder is: the line a rig run reads
     // to know the bytes it is measuring (dl2: everything the mod keeps for itself is in the mod folder;
     // beside the exe stay the logs, the reports and what a player authors).

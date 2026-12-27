@@ -566,6 +566,7 @@ set(VOTVCOOP_SOURCES
     src/coop/server_profile/server_profile_selftest.cpp
     src/coop/language/language_choice.cpp
     src/harness/harness.cpp
+    src/harness/boot_selftests.cpp
     src/harness/session_runtime.cpp
     src/harness/session_selftests.cpp
     src/harness/join_leave.cpp
