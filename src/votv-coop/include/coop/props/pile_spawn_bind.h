@@ -12,7 +12,7 @@
 // drains them -- belongs to coop/element/quiescence_drain.h, the order owner.
 //
 // Game-thread ONLY (the event_feed drain), no mutex: the same contract as the
-// claim set it reads. `claimed` (remote_prop_spawn's g_claimedActors) is read-only.
+// claim set it reads. `claimed` (coop/props/join_membership_sweep's claim set) is read-only.
 
 #pragma once
 

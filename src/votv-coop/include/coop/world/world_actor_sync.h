@@ -100,9 +100,7 @@ bool IsMirroredActor(void* actor);
 // Register or unregister a materialised mirror. Called by the mirror path only. Any thread.
 void NoteMirrorActor(void* actor, bool add);
 
-// Drop every entry. Called from the teardown drain: the set is keyed on a raw pointer, so it
-// must not outlive the mirrors (a recycled address would otherwise make a genuine local actor
-// read as a mirror). Any thread.
+// Drop every entry. Called from the teardown drain, so no mirror's entry outlives it. Any thread.
 void ClearMirrorActors();
 
 // The element id of the mirror this thread is materialising right now, or 0 outside the
