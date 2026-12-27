@@ -389,7 +389,7 @@ public:
         if (!actor || !IndexCurrent()) return std::wstring();
         std::lock_guard<std::mutex> lk(indexMutex_);
         auto it = keyByActor_.find(actor);
-        return it != keyByActor_.end() ? it->second : std::wstring();
+        return it != keyByActor_.end() && R::IsSlotStill(actor, it->second.slot) ? it->second.key : std::wstring();
     }
 
     // The live actor this channel indexes under `key` in the current world, or null. Game thread.
@@ -441,7 +441,7 @@ public:
             keyByActor_.clear();
             for (auto& kv : byKey_) {
                 keysHash ^= FnvKey(kv.first);  // over the full current set
-                keyByActor_[kv.second.actor] = kv.first;
+                keyByActor_[kv.second.actor] = Keyed{kv.first, kv.second.slot};
             }
             liveCount = byKey_.size();
             ++passes_;
@@ -523,6 +523,7 @@ public:
 
 private:
     struct Ref { void* actor; R::SlotId slot; };
+    struct Keyed { std::wstring key; R::SlotId slot; };   // the reverse of byKey_, with the actor's SlotId
     // A state whose device this peer's index does not hold yet. It may expire only once the hub has
     // passed over the world twice since it came: a device that spawned just before stays until then.
     struct Pending { bool want; std::chrono::steady_clock::time_point deadline; uint64_t queuedAt; };
@@ -619,7 +620,7 @@ private:
     size_t   lastCount_    = static_cast<size_t>(-1);  // never equal to a real first count
     int      stablePasses_ = 0;                        // consecutive passes with an unchanged count
     std::unordered_map<std::wstring, Ref> byKey_;
-    std::unordered_map<void*, std::wstring> keyByActor_;   // byKey_ the other way round, rebuilt with it
+    std::unordered_map<void*, Keyed> keyByActor_;   // byKey_ the other way round, rebuilt with it
     uint64_t passes_ = 0;                                  // hub passes completed (GT-only)
     uint64_t unindexedEdges_ = 0;                          // edges on a device the index did not hold (GT-only)
     std::vector<std::pair<std::wstring, Ref>> scanFound_;  // hub-pass scratch (GT-only)
