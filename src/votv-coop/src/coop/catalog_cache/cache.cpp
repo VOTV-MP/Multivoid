@@ -29,6 +29,7 @@ uint8_t RankOf(const std::wstring& rel) {
 std::vector<std::wstring> PlanEviction(std::vector<Kept> kept, uint64_t bound, const std::wstring& keep) {
     uint64_t total = 0;
     for (const Kept& file : kept) total += file.size;
+    if (total <= bound) return {};
     std::sort(kept.begin(), kept.end(), [](const Kept& a, const Kept& b) {
         return std::tie(a.rank, a.day, a.rel) < std::tie(b.rank, b.day, b.rel);
     });

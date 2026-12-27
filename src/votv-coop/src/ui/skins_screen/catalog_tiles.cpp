@@ -322,6 +322,12 @@ void Show(std::shared_ptr<const MC::List> list, std::vector<uint32_t> shown, boo
     g_shown = std::move(shown);
     ++g_listNo;
     if (!g_view.Built()) return;
+    // A row past the new end is folded away unbound: its tiles show nothing and wish for no picture.
+    for (Entry& e : g_entries)
+        for (Tile& t : e.tile) {
+            t.shown = t.hovered = t.pictured = t.missing = false;
+            t.model.clear();
+        }
     g_view.Refresh();
     if (toTop) g_view.ScrollToRank(0);
 }
@@ -364,7 +370,7 @@ bool TakePicture(const std::string& chosen) {
             t->missing = !made;
             Picture(*t);
         }
-        if (made) return true;
+        return true;
     }
     for (Entry& e : g_entries)
         for (Tile& t : e.tile) {
@@ -374,7 +380,7 @@ bool TakePicture(const std::string& chosen) {
             const bool made = state == MC::Picture::There && bytes && Make(t.model, *bytes, e.rank);
             t.missing = !made;
             Picture(t);
-            if (made) return true;
+            if (state == MC::Picture::There) return true;
         }
     return false;
 }

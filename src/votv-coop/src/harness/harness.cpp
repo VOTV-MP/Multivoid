@@ -134,6 +134,7 @@
 #include "coop/dev/menu_proceed.h"
 #include "coop/dev/save_probe.h"
 #include "coop/dev/native_ui_probe.h"
+#include "coop/model_catalog/model_catalog.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
@@ -659,6 +660,7 @@ void Start() {
     coop::nameplate::SubscribeRow();
     coop::nick_color::SubscribeRow();
     coop::content_policy::Init();  // the servers this client answered for, and the row that decides what it takes of their content
+    coop::shutdown::AtShutdown(&coop::model_catalog::Stop);
     coop::content_store::AlsoEmpty(&coop::catalog_cache::DeleteOwn);  // before the Init that empties a folder left behind
     coop::content_fetch::Init();   // the files kept of what servers sent: the scan begins
     ui::net_stats_panel::SubscribeRow();

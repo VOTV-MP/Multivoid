@@ -225,6 +225,11 @@ Response Request(const online_services::Contact& contact, const std::string& hos
         }
         return out;
     }
+    // The wait for the headers has a bound of its own, 90 s unless told: a site that trickles them would hold the thread.
+    if (options.totalMs > 0) {
+        DWORD waitMs = static_cast<DWORD>(options.totalMs);
+        ::WinHttpSetOption(req.h, WINHTTP_OPTION_RECEIVE_RESPONSE_TIMEOUT, &waitMs, sizeof(waitMs));
+    }
     if (!::WinHttpReceiveResponse(req.h, nullptr)) return out;
 
     // Status code.

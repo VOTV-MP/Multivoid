@@ -1,5 +1,5 @@
 // coop/model_catalog/catalog_pictures.cpp -- the pictures wished for: taken from the kept files or from the site on the
-// picture threads, judged by their own header, and held until the caller has made its texture.
+// picture threads, read whole and written anew by us, and held until the caller has made its texture.
 
 #include "coop/model_catalog/model_catalog.h"
 
@@ -8,13 +8,14 @@
 #include "parts.h"
 
 #include "coop/catalog_cache/catalog_cache.h"
+#include "coop/printer_model/model_png.h"
 #include "ue_wrap/engine/image_header.h"
 
-#include <cstring>
 #include <map>
 #include <mutex>
 #include <set>
 #include <utility>
+#include <vector>
 
 namespace coop::model_catalog {
 namespace {
@@ -74,16 +75,17 @@ void Bring(const Which& which, uint64_t date, const fetch::Flag& stop) {
     const cache::Key key{which.first, date, size == Size::Small ? cache::Kind::Small : cache::Kind::Large};
     std::string bytes;
     if (cache::Read(key, rule.bytes, bytes)) {
-        if (parts::JudgePicture(bytes, size)) return Deliver(which, stop, State::There, std::move(bytes));
+        if (parts::Redraw(bytes, size)) return Deliver(which, stop, State::There, std::move(bytes));
         cache::Drop(key);
     }
     fetch::Reply reply = fetch::Get(address::FileUrl(address::Base(), which.first, key.kind),
                                     {rule.totalMs, rule.bytes, false}, std::string(), stop);
     switch (reply.got) {
     case fetch::Got::Ok:
-        if (!parts::JudgePicture(reply.body, size)) return Deliver(which, stop, State::Gone, {});
+        bytes = reply.body;
+        if (!parts::Redraw(bytes, size)) return Deliver(which, stop, State::Gone, {});
         cache::Keep(key, reply.body);
-        return Deliver(which, stop, State::There, std::move(reply.body));
+        return Deliver(which, stop, State::There, std::move(bytes));
     case fetch::Got::NotThere:
     case fetch::Got::TooBig:
         return Deliver(which, stop, State::Gone, {});
@@ -96,13 +98,19 @@ void Bring(const Which& which, uint64_t date, const fetch::Flag& stop) {
 
 }  // namespace
 
-bool parts::JudgePicture(const std::string& bytes, Size size) {
-    static constexpr char kPng[8] = {'\x89', 'P', 'N', 'G', '\r', '\n', '\x1a', '\n'};
-    if (bytes.size() < sizeof(kPng) || std::memcmp(bytes.data(), kPng, sizeof(kPng)) != 0) return false;
-    int32_t width = 0, height = 0;
+bool parts::Redraw(std::string& bytes, Size size) {
+    const auto* const data = reinterpret_cast<const uint8_t*>(bytes.data());
     const Rule& rule = RuleOf(size);
-    return ue_wrap::image_header::PixelSize(reinterpret_cast<const uint8_t*>(bytes.data()), bytes.size(), width, height) &&
-           width <= rule.width && height <= rule.height;
+    int32_t width = 0, height = 0;   // asked first, so an outsized picture costs no memory
+    if (!ue_wrap::image_header::PixelSize(data, bytes.size(), width, height) || width > rule.width || height > rule.height)
+        return false;
+    printer_model::Picture picture;
+    std::vector<uint8_t> png;
+    if (printer_model::DecodePicture(data, bytes.size(), picture) != printer_model::Refusal::None ||
+        !printer_model::EncodePicture(picture, png))
+        return false;
+    bytes.assign(reinterpret_cast<const char*>(png.data()), png.size());
+    return true;
 }
 
 void parts::ForgetUnansweredPictures() {

@@ -19,7 +19,9 @@ void CancelJobs();                              // [dev] what the red arm LostJo
 const Entry* FindEntry(const std::string& name);   // in the shown set; null when not there
 void ForgetUnansweredPictures();                // a picture the net did not bring may be asked again
 
-// Whether `bytes` are a PNG no larger than the site makes a picture of this size. Any thread.
-bool JudgePicture(const std::string& bytes, Size size);
+// The site's PNG read whole by our own reader and written anew: the engine's decoder ends the process on a bad picture, so
+// it is only ever given a file we made. False, for no whole picture or one larger than the site makes it, leaves `bytes`
+// as they were. A catalog thread.
+bool Redraw(std::string& bytes, Size size);
 
 }  // namespace coop::model_catalog::parts

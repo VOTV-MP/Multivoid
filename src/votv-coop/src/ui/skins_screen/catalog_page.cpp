@@ -20,6 +20,7 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cstdio>
 #include <set>
 
@@ -73,9 +74,9 @@ WearFn g_wear = nullptr;
 
 const MC::Entry* Chosen() {
     if (!g_list || g_chosen.empty()) return nullptr;
-    for (const MC::Entry& e : *g_list)
-        if (e.name == g_chosen) return &e;
-    return nullptr;
+    const auto it = std::lower_bound(g_list->begin(), g_list->end(), g_chosen,
+                                     [](const MC::Entry& e, const std::string& name) { return e.name < name; });
+    return it != g_list->end() && it->name == g_chosen ? &*it : nullptr;
 }
 
 // A choice the list no longer holds, or an adult one while they are hidden, is dropped.

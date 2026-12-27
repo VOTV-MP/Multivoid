@@ -6,10 +6,10 @@
 #include "coop/content_store/content_store.h"
 #include "coop/element/registry.h"  // ReportBandPeaksAtSessionEnd
 #include "coop/input/game_window_proc.h"
-#include "coop/model_catalog/model_catalog.h"
 #include "coop/net/session.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/printer_model/model_worker.h"
+#include "coop/subscription/subscriber_list.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/hook.h"
 #include "ue_wrap/core/log.h"
@@ -33,6 +33,8 @@ UE_FACT_FN(kRowQuitGame, "shutdown", L"KismetSystemLibrary", L"QuitGame", Declar
 static std::atomic<bool> g_shuttingDown{false};
 
 namespace {
+
+coop::subscription::SubscriberList<> g_stops{"shutdown::AtShutdown"};
 
 // Slower-path state (SetSession / DoShutdown / UpdateWindowTitle). These run at most once per
 // frame tail on the game thread + once from the close message, so mutex contention here is benign.
@@ -122,6 +124,8 @@ void UpdateWindowTitle() {
     UE_LOGI("shutdown: window title set to '%ls' on HWND=%p", title, h);
 }
 
+void AtShutdown(void (*stop)()) { g_stops.Add(stop); }
+
 bool IsShuttingDown() {
     return g_shuttingDown.load(std::memory_order_acquire);
 }
@@ -143,7 +147,7 @@ void DoShutdown() {
     coop::content_store::Stop();  // its thread is detached: told to end, never joined
     coop::printer_model::worker::Stop();  // likewise
     coop::file_skins::Stop();             // likewise
-    coop::model_catalog::Stop();          // likewise
+    g_stops.Call();                       // likewise, those told by AtShutdown
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // quitting skips the teardown, so DisconnectAll never says it
     ::Sleep(100);  // let detached pollers observe g_shuttingDown
     ue_wrap::game_thread::Uninstall();

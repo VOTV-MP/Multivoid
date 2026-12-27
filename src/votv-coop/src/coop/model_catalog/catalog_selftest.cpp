@@ -9,6 +9,7 @@
 #include "parts.h"
 
 #include "coop/catalog_cache/catalog_cache.h"
+#include "coop/printer_model/model_png.h"
 #include "ue_wrap/core/log.h"
 
 #include <mutex>
@@ -159,25 +160,37 @@ void TestOneSet(Checker& check) {
     check(none && !lists::Take(all, &good, taken, out), "one failure, or one bad body, takes nothing");
 }
 
-// The signature and the header chunk of a PNG of this size.
+// A whole picture of this size.
 std::string Png(uint32_t width, uint32_t height) {
-    std::string out("\x89PNG\r\n\x1a\n\x00\x00\x00\x0DIHDR", 16);
-    for (const uint32_t v : {width, height})
-        for (int shift = 24; shift >= 0; shift -= 8) out += static_cast<char>((v >> shift) & 0xFF);
-    out.append("\x08\x06\x00\x00\x00\x00\x00\x00\x00", 9);
-    return out;
+    coop::printer_model::Picture picture;
+    picture.width = width;
+    picture.height = height;
+    picture.rgba.assign(static_cast<size_t>(width) * height * 4, 0x80);
+    std::vector<uint8_t> png;
+    coop::printer_model::EncodePicture(picture, png);
+    return std::string(png.begin(), png.end());
 }
 
+bool Taken(std::string bytes, Size size) { return parts::Redraw(bytes, size); }
+
 void TestPictures(Checker& check) {
-    check(parts::JudgePicture(Png(256, 320), Size::Small) && parts::JudgePicture(Png(1024, 1280), Size::Large) &&
-              !parts::JudgePicture(Png(257, 320), Size::Small) && !parts::JudgePicture(Png(256, 321), Size::Small) &&
-              !parts::JudgePicture(Png(1025, 1280), Size::Large),
+    check(Taken(Png(256, 320), Size::Small) && Taken(Png(1024, 1280), Size::Large) && !Taken(Png(257, 320), Size::Small) &&
+              !Taken(Png(256, 321), Size::Small) && !Taken(Png(1025, 1280), Size::Large),
           "a picture is no larger than the site makes its size");
-    std::string other = Png(16, 16);
+    const std::string whole = Png(16, 16);
+    std::string other = whole;
     other[1] = 'X';
-    check(!parts::JudgePicture(other, Size::Small) && !parts::JudgePicture(Png(16, 16).substr(0, 12), Size::Small) &&
-              !parts::JudgePicture("BM", Size::Small) && !parts::JudgePicture({}, Size::Large),
-          "and is a whole PNG");
+    check(!Taken(other, Size::Small) && !Taken("BM", Size::Small) && !Taken({}, Size::Large), "and is a PNG");
+    // What ends the engine's decoder: a header alone, a bit depth no PNG has, picture data cut or broken.
+    std::string depth = whole, broken = whole;
+    depth[24] = 3;
+    broken[whole.size() / 2] = static_cast<char>(broken[whole.size() / 2] ^ 0x55);
+    check(!Taken(whole.substr(0, 33), Size::Small) && !Taken(whole.substr(0, whole.size() - 12), Size::Small) &&
+              !Taken(whole + "x", Size::Small) && !Taken(depth, Size::Small) && !Taken(broken, Size::Small),
+          "a PNG that is cut, broken or run on is refused before the engine sees it");
+    std::string kept = broken;
+    parts::Redraw(kept, Size::Small);
+    check(kept == broken, "a refused picture's bytes stay as they were");
 }
 
 bool Body() {

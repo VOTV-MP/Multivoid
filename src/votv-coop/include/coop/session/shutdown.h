@@ -27,6 +27,10 @@ namespace coop::shutdown {
 // flag is private to shutdown.cpp; this is its only public accessor.
 bool IsShuttingDown();
 
+// `stop` ends a module's detached threads in DoShutdown, after the session. For a module that stands on the session's own
+// modules, which therefore must not name it. Boot, one thread.
+void AtShutdown(void (*stop)());
+
 // The session the close handler and a game quit stop. Idempotent: the first non-null session is
 // kept. Called at boot, before any window message can reach OnWindowMessage.
 void SetSession(coop::net::Session* session);
