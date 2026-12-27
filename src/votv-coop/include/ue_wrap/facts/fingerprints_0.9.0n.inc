@@ -644,6 +644,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_crematorfireball_c", L"receivebeginplay", L"prop_crematorfireball_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xd57628cf825413fdull},
     {L"prop_desklamp_c", L"playerhanduse_rmb", L"prop_desklamp_c.playerhanduse_rmb", 0x5de5f12d89a97b5eull, 0x0693283de1cc7b3cull},
     {L"prop_desklamp_c", L"upd", L"prop_desklamp_c.upd", 0x6a2d5d90ab51fa2dull, 0x1b45d90418443dc4ull},
+    {L"prop_dingus_c", L"actionoptionindex", L"prop_dingus_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x8c695a4ef32bbcedull},
     {L"prop_dingus_c", L"firedamage", L"prop_dingus_c.firedamage", 0xfcad1e55b2577cefull, 0x39d119308f7ee20bull},
     {L"prop_dingus_c", L"receivetick", L"prop_dingus_c.receivetick", 0x6082ffdfa2cda429ull, 0xa93acfb0de953f1aull},
     {L"prop_dingus_c", L"touch", L"prop_dingus_c.touch", 0x6a2d5d90ab51fa2dull, 0x5b1df84134d153eeull},
