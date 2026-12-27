@@ -198,6 +198,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::DevDrillMarker:
     case ReliableKind::PropPropsIntent:
     case ReliableKind::WalkerSeen:
+    case ReliableKind::PropSelfEnd:   // a client's contact and answer; the client checks the host's question itself
     case ReliableKind::CheatRequest:
     case ReliableKind::AtvPartIntent:
     case ReliableKind::AtvSpawnAsk:

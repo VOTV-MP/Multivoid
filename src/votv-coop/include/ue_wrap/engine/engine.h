@@ -81,6 +81,10 @@ bool  FinishDeferredSpawn(void* actor, const FVector& location, const FRotator& 
 // every caller decides what an unread location means. Game thread.
 bool TryGetActorLocation(void* actor, FVector& out);
 
+// AActor::WasRecentlyRendered(toleranceSeconds): whether any of its components was rendered on this screen that recently.
+// False, with `out` false, on a resolution miss or a failed call. Game thread.
+bool TryWasRecentlyRendered(void* actor, float toleranceSeconds, bool& out);
+
 // AActor::GetActorScale3D (root world scale); unit scale on failure, since callers stamp it into
 // spawn transforms. Game thread.
 FVector GetActorScale3D(void* actor);

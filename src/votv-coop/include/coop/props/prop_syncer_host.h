@@ -29,6 +29,10 @@ namespace coop::prop_syncer_host {
 // A client's PropSyncClaim from peer slot `slot` (1..kMaxPeers-1): judged, then answered. Game thread.
 void OnClaim(coop::net::Session& s, const coop::net::PropSyncClaimPayload& p, uint8_t slot);
 
+// Whether peer slot `slot` authors the prop of element id `eid`: its client row, or the row just handed back, inside
+// the late-syncer window. Game thread.
+bool AuthorsOrJustDid(uint32_t eid, uint8_t slot);
+
 // A thrown prop: the host elects its thrower (peer slot `slot`) the prop's syncer, MTA's server electing an unoccupied
 // vehicle's syncer (CUnoccupiedVehicleSync.cpp OverrideSyncer). A driven row names the slot under a new generation
 // (converting the host row an earlier write left, or opening one) and the grant goes to it unasked, echoing `throwSeq`.

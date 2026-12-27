@@ -464,6 +464,11 @@ bool ElectFromMark(void* actor) {
     return ElectSyncer(actor, m.slot, m.seq, m.loc, m.ms, /*reachJudged=*/false);
 }
 
+bool AuthorsOrJustDid(uint32_t eid, uint8_t slot) {
+    const Driven* const row = coop::prop_drive_host::FindByEid(eid);
+    return (row && row->syncer == slot) || IsLateSyncer(eid, slot, coop::active_drive::NowMs());
+}
+
 void OnClientEnd(coop::net::Session& s, const coop::net::PropDriveEndPayload& sent, uint8_t slot) {
     coop::net::PropDriveEndPayload p = sent;   // clamped below before it reaches the host's body or any relay
     UE_ASSERT_GAME_THREAD("prop_syncer_host::OnClientEnd");

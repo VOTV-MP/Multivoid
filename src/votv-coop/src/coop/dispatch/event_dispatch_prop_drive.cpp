@@ -1,9 +1,10 @@
 // coop/dispatch/event_dispatch_prop_drive.cpp -- the reliable kinds of world props and world state that no family file
-// of its own carries: a driven prop's stream and its syncer, a second hold refused, containers and pries, hand records,
-// covers, dingus finds, plants, floods, sounds, the ATV, spills, buckets and spawner rolls. The machines a player runs
-// are event_dispatch_prop_device.cpp's, a world food's event_dispatch_food.cpp's, the ambient creatures' and fixtures'
-// event_dispatch_ambient.cpp's and the developer reports' event_dispatch_dev.cpp's. Each case validates at the trust
-// boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
+// of its own carries: a driven prop's stream and its syncer, a prop that ends by its own act, a second hold refused,
+// containers and pries, hand records, covers, dingus finds, plants, floods, sounds, the ATV, spills, buckets and spawner
+// rolls. The machines a player runs are event_dispatch_prop_device.cpp's, a world food's event_dispatch_food.cpp's, the
+// ambient creatures' and fixtures' event_dispatch_ambient.cpp's and the developer reports' event_dispatch_dev.cpp's.
+// Each case validates at the trust boundary and hands off to its module. The switch below is the family's membership
+// declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
@@ -21,6 +22,7 @@
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/props/prop_drive_stream.h"  // the driven-prop end edge
 #include "coop/props/prop_hold_claim.h"    // the client's receiver of a refused hold
+#include "coop/props/self_end.h"           // a prop that ends by its own act: both sides' receivers
 #include "coop/props/dingus_sync.h"  // a found dingus: a client's report, the host's word
 #include "coop/props/prop_pry_host.h"      // a client's pry ask, judged by the host
 #include "coop/props/prop_pry_sync.h"      // the host's pried-prop state, applied by a client
@@ -157,6 +159,38 @@ bool HandlePropDriveEvent(net::Session& session,
             break;
         }
         ::coop::prop_syncer::OnAnswer(p);
+        break;
+    }
+    case net::ReliableKind::PropSelfEnd: {
+        // A prop that ends by its own act (coop/props/self_end): the host takes a client's contact and answer, a client
+        // the host's question. Never relayed. The world-ready and authorship checks are the module's.
+        using Refusal = ::coop::self_end::Refusal;
+        const bool host = session.role() == net::Role::Host;
+        if (msg.payloadLen != sizeof(net::PropSelfEndPayload)) {
+            ::coop::self_end::NoteRefused(Refusal::Malformed, msg.senderPeerSlot);
+            break;
+        }
+        net::PropSelfEndPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const auto word = static_cast<net::PropSelfEndWord>(p.word);
+        const bool rightWay =
+            host ? (msg.senderPeerSlot >= 1 && msg.senderPeerSlot < net::kMaxPeers &&
+                    (word == net::PropSelfEndWord::Contact || word == net::PropSelfEndWord::Seen ||
+                     word == net::PropSelfEndWord::Unseen))
+                 : (msg.senderPeerSlot == 0 && word == net::PropSelfEndWord::Look);
+        if (!rightWay) {
+            ::coop::self_end::NoteRefused(Refusal::WrongWay, msg.senderPeerSlot);
+            break;
+        }
+        bool sane = p.eid != 0 && coop::element::Registry::IsAllowedHostAllocatedEid(p.eid) && !p._pad[0] &&
+                    !p._pad[1] && !p._pad[2];
+        for (const float v : p.place) sane = sane && std::isfinite(v) && std::fabs(v) <= net::kMaxCoord;
+        if (!sane) {
+            ::coop::self_end::NoteRefused(Refusal::Malformed, msg.senderPeerSlot);
+            break;
+        }
+        if (host) ::coop::self_end::OnHostMessage(session, p, msg.senderPeerSlot);
+        else      ::coop::self_end::OnClientMessage(p);
         break;
     }
     case net::ReliableKind::PropHoldRefused: {

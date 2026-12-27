@@ -56,6 +56,7 @@
 #include "coop/element/bind_wait.h"  // OnSlotLeft / Clear: the messages held for a deferred bind
 #include "coop/props/host_spawn_watcher.h"  // the host's queued births
 #include "coop/props/prop_drop_intent.h"  // client-place -> host-auth keyed-prop DROP INTENT
+#include "coop/props/self_end.h"  // a prop that ends by its own act ends on the host
 #include "coop/cheats/cheat_request.h"  // the host's cheat tools, and a player's request for one
 #include "coop/cheats/cheat_run.h"      // the creatures guests asked for
 #include "coop/cheats/cheat_told.h"     // the open runs of told cheats
@@ -240,6 +241,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::dev::dev_lanes::EndSession();  // [dev] the probes' verdicts, before the prop seams reset below, then each drill back to its first step
     coop::rig_verdict::Rearm();  // a drill that restarts after this says its own verdict, after the probes said theirs
     coop::prop_drop_intent::Reset();  // clear the client park set + pending places
+    coop::self_end::OnDisconnect();  // the waiting contacts and the open impostor questions
     coop::prop_spawn_authoring::Reset();  // drop the menu bracket + the resolved spawn verbs
     coop::host_spawn_watcher::OnDisconnect();  // drop the queued births and the session pointer
     coop::kerfur_convert::OnDisconnect();  // clear the open conversion verbs

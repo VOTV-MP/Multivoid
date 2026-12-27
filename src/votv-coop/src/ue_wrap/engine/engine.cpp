@@ -219,6 +219,15 @@ bool TryGetActorLocation(void* actor, FVector& out) {
     return true;
 }
 
+bool TryWasRecentlyRendered(void* actor, float toleranceSeconds, bool& out) {
+    out = false;
+    void* const fn = actor ? R::FindDispatchFunctionCached(R::ClassOf(actor), L"WasRecentlyRendered") : nullptr;
+    ParamFrame f(fn);
+    if (!fn || !f.valid() || !f.Set<float>(L"Tolerance", toleranceSeconds) || !Call(actor, f)) return false;
+    out = f.Get<bool>(L"ReturnValue");
+    return true;
+}
+
 FVector GetActorScale3D(void* actor) {
     // Unit scale on failure: callers stamp it straight into a spawn transform, where a zero scale
     // would collapse the mirror invisibly.

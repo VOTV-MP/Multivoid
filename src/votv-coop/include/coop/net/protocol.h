@@ -1865,6 +1865,12 @@ enum class ReliableKind : uint16_t {
     // coop/server_skins). To all when the file is picked, to a joiner at its world-ready. The file is asked for by
     // FileWant. Never relayed; not pre-world.
     SkinRow = 460,
+    // A prop that ends by its own act (coop/props/self_end). CLIENT->HOST: its copy's contact, the blast the host is to
+    // run, or its answer to the host's question. HOST->CLIENT: the question, whether this player sees an impostor. A
+    // client takes the question alone, the host the rest. Never relayed; not pre-world; the Default lane, so its
+    // sender's row End or destroy never overtakes it. Late join: none, an ended prop is not in the snapshot and an
+    // unbound copy ends nothing. PropSelfEndPayload.
+    PropSelfEnd = 461,
     // HOST->ALL: the gamemode's first dreamer (the eventer's dreambase among them), whose dream the next nightmare of any
     // player is (coop/world/sleep_events): its dream's class name and day, or waiting 0 when none waits. Sent when a
     // dreamer's BeginPlay or Destroyed has run, to a joiner at its world-ready replay, and to a refused claimer. Never
@@ -3204,6 +3210,17 @@ struct WalkerSeenPayload {
 };
 static_assert(sizeof(WalkerSeenPayload) == 36, "WalkerSeenPayload must be 36 bytes");
 static_assert(sizeof(WalkerSeenPayload) <= 256 - 20 - 8, "WalkerSeenPayload must fit in one reliable datagram");
+
+// What a prop that ends by its own act says between a guest and the host (PropSelfEnd).
+enum class PropSelfEndWord : uint8_t { Contact = 1, Look = 2, Seen = 3, Unseen = 4 };
+struct PropSelfEndPayload {
+    uint32_t eid;       // 4  -- the prop's Element id on the host
+    uint8_t  word;      // 1  -- PropSelfEndWord
+    uint8_t  _pad[3];   // 3  -- zero
+    float    place[3];  // 12 -- Contact: where the sender's copy touched, finite, within kMaxCoord; zero for the rest
+};
+static_assert(sizeof(PropSelfEndPayload) == 20, "PropSelfEndPayload must be 20 bytes");
+static_assert(sizeof(PropSelfEndPayload) <= 256 - 20 - 8, "PropSelfEndPayload must fit in one reliable datagram");
 
 // A walking mannequin of the host's (WalkerState): the walker's own `looking` (it holds still while it is true, the pose its
 // copy takes) and the slot it hunts (0 the host, 0xFF none). The walker's anger does not cross: a copy's own fire is the fire
