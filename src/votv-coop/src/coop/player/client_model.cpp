@@ -6,7 +6,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/actors/puppet.h"
-#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 
 #include <chrono>
 #include <cstdint>
@@ -23,12 +23,11 @@ namespace {
 // skin applied EARLY on a joining machine (world still loading, pak mounting)
 // could miss ONE load, latch `tried`, and render the mesh with no atlas for the
 // whole session while the wearer's own machine (warm world) looked fine. A HIT
-// is revalidated by GUObjectArray slot (IsLiveByIndex) because a level-change
-// GC can collect a pak asset and recycle its address -- a stale hit re-loads
-// instead of dereferencing an impostor.
+// is a CachedObjRef because the GC collects a pak asset nobody wears, and another
+// object can then be born at its address in its slot: only the slot's serial tells
+// the two apart. A stale hit re-loads instead of handing out the impostor.
 struct CachedAsset {
-    void*    ptr = nullptr;
-    int32_t  idx = -1;
+    ue_wrap::CachedObjRef ref;
     bool     tried = false;
     uint64_t lastTryMs = 0;
     bool     missSaid = false;  // the miss was logged since the last hit or ForgetMisses
@@ -68,28 +67,27 @@ std::wstring TexturePathOf(const std::string& name) {
 // The path is built for a real probe alone: local_body asks each tick, and a hit or a kept miss builds no string.
 void* ResolveCached(std::map<std::string, CachedAsset>& cache, const std::string& name,
                     std::wstring (*pathOf)(const std::string&), const char* what) {
-    namespace R = ue_wrap::reflection;
     CachedAsset& c = cache[name];
-    if (c.ptr && R::IsLiveByIndex(c.ptr, c.idx)) return c.ptr;
-    if (c.ptr) {
+    if (void* const held = c.ref.Get()) return held;
+    if (c.ref.Raw()) {
         UE_LOGI("client_model: cached %s for skin '%s' was GC'd -- re-loading", what, name.c_str());
-        c.ptr = nullptr;
+        c.ref.Reset();
         c.tried = false;  // the asset existed before; re-probe
     }
     const uint64_t now = NowMs();
     if (c.tried && (now - c.lastTryMs) < kMissRetryMs) return nullptr;  // known-missing: throttled
     c.tried = true;
     c.lastTryMs = now;
-    c.ptr = ue_wrap::asset_load::LoadObjectByPath(pathOf(name).c_str());
-    if (c.ptr) {
-        c.idx = R::InternalIndexOf(c.ptr);
+    void* const loaded = ue_wrap::asset_load::LoadObjectByPath(pathOf(name).c_str());
+    c.ref.Set(loaded);
+    if (loaded) {
         c.missSaid = false;
-        UE_LOGI("client_model: skin '%s' %s ready (%p)", name.c_str(), what, c.ptr);
+        UE_LOGI("client_model: skin '%s' %s ready (%p)", name.c_str(), what, loaded);
     } else if (!c.missSaid) {
         UE_LOGW("client_model: skin '%s' %s NOT loadable (listed, but its asset does not load)", name.c_str(), what);
         c.missSaid = true;
     }
-    return c.ptr;
+    return loaded;
 }
 
 // A skin made of a skin file: this player's own, or the one the server gives out.
@@ -134,7 +132,7 @@ bool CanWearSkin(const std::string& name) { return CanWear(name) == Wearable::Ye
 void ForgetMisses() {
     for (std::map<std::string, CachedAsset>* cache : {&g_meshCache, &g_texCache})
         for (auto& [name, asset] : *cache)
-            if (!asset.ptr) asset.tried = false, asset.missSaid = false;
+            if (!asset.ref.Raw()) asset.tried = false, asset.missSaid = false;
 }
 
 bool ApplySkinToBody(void* mainPlayerActor, const std::string& name, void* nativeMesh) {
