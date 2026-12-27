@@ -1,5 +1,6 @@
-// coop/building/roll_act.h -- a guest lays and takes up rugs and posters: two families of prop_act, both run on the host's
-// copy. Roll (42) is a rug or poster roll laid on the floor under it, or at the place the guest's preview showed; Piece
+// coop/building/roll_act.h -- a guest lays and takes up rugs, posters and candles: two families of prop_act, both run on the host's
+// copy. Roll (42) is a rug or poster roll laid on the floor under it, or at the place the guest's preview showed, and a
+// candle stood where the guest looks (coop/building/laid_candle); Piece
 // (43) is a laid one taken up. The host never judges an item in a guest's hand: a click with a roll in the hand runs the
 // game's own drop on the guest, the drop lane brings the roll to the host with its key and record, and the guest then asks
 // the host to lay that roll, a prop of the host's world. A refusal leaves the roll on the floor for everyone.

@@ -562,9 +562,10 @@ CFG_ENUM(roll_act_hold, "roll_act_hold", "dev", "off", "off|drop|ask", "VOTVCOOP
 CFG_FLAG(drop_record_withheld, "drop_record_withheld", "dev", false, "VOTVCOOP_DROP_RECORD_WITHHELD",
     "Developer red of the host's wait for a dropped item's save record: never set. A client's drop sends its intent and "
     "not the record behind it.")
-CFG_ENUM(roll_drill, "roll_drill", "dev", "off", "off|green|forged|record", "VOTVCOOP_ROLL_DRILL",
+CFG_ENUM(roll_drill, "roll_drill", "dev", "off", "off|green|forged|record|candle", "VOTVCOOP_ROLL_DRILL",
     "Drill (BOTH peers, a host and one guest, VOTVCOOP_CAN_DIR absolute, a fresh host world with the custom content rule "
     "on): a guest's lay and take-up of rugs and posters. green: every way of laying and taking up, then a rejoin. forged: "
-    "requests the guest sends past its own checks, each refused. record: a lay whose record never lands.")
+    "requests the guest sends past its own checks, each refused. record: a lay whose record never lands. candle: a candle "
+    "laid, lit, met by a rejoin and taken up; reds roll_act_red=ask_off and candle_ask_off.")
 CFG_STRING(roll_drill_legs, "roll_drill_legs", "dev", "", "VOTVCOOP_ROLL_DRILL_LEGS", false,
     "Drill, the host: the legs of the roll_drill arm to run, a comma list; empty runs all of them.")
