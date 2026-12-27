@@ -1,9 +1,9 @@
 // coop/creatures/kerfur_command_wire_selftest.cpp -- the un-gated selftest of a kerfur command's bytes, run once per
 // process (shape: coop/player/hand_history_selftest.cpp). Pure: no engine call, no session. The hostile contract of
 // kerfur_command_wire.h is asserted line by line, since no honest run sends a forged blob: a head alone, a valid tail,
-// and each way a blob is Malformed -- a short head, an unknown flag bit, a nonzero pad, a record on a command that takes
-// none, a stray byte after the head and after the record, a record past the byte cap, a chunk header declaring more chunks
-// than a command needs -- and the disc record's leaf bound.
+// and each way a blob is Malformed -- a short head, an unknown flag bit, a nonzero pad, a record or an item id on a
+// command that takes none, a take without its item, a stray byte after the head, the record and the item id, a record
+// past the byte cap, a chunk header declaring more chunks than a command needs -- and the disc record's leaf bound.
 
 #include "coop/creatures/kerfur_command_wire.h"
 
@@ -110,8 +110,33 @@ bool RunSelftest() {
         const std::vector<uint8_t> tail = Tail(Disc(5));
         check(Malformed({}), "malformed: an empty blob");
         check(Malformed(std::vector<uint8_t>(kHeadBytes - 1, 0)), "malformed: a short head");
-        check(Malformed(Blob(kGetReports, 0x02, 0, {})), "malformed: an unknown flag bit");
+        check(Malformed(Blob(kGetReports, 0x04, 0, {})), "malformed: an unknown flag bit");
         check(Malformed(Blob(kGetReports, kFlagRecord | 0x04, 0, tail)), "malformed: an unknown flag bit beside the record flag");
+        {
+            Request in;
+            in.head.command = static_cast<uint8_t>(Command::TakeObject);
+            in.head.requestId = 3;
+            in.propEid = 0x1234;
+            Request out;
+            const std::vector<uint8_t> b = Pack(in);
+            check(b.size() == kHeadBytes + 4 && ParseBlob(b, out, nullptr) == Parse::Ok && out.propEid == 0x1234 &&
+                      out.head.flags == kFlagProp,
+                  "take: a take_object's item id parses back with its flag set");
+            in.propEid = 0;
+            check(Pack(in).empty(), "take: the packer builds no take without an item");
+            in.head.command = static_cast<uint8_t>(Command::ReturnObject);
+            in.propEid = 0x1234;
+            check(Pack(in).empty(), "take: the packer builds no item id on another command");
+        }
+        const std::vector<uint8_t> item = {0x34, 0x12, 0, 0};
+        constexpr uint8_t kTake = static_cast<uint8_t>(Command::TakeObject);
+        check(Malformed(Blob(static_cast<uint8_t>(Command::ReturnObject), kFlagProp, 0, item)),
+              "malformed: an item id on a command that takes none");
+        check(Malformed(Blob(kTake, 0, 0, {})), "malformed: a take without an item id");
+        check(Malformed(Blob(kTake, kFlagProp, 0, {0x34, 0x12})), "malformed: a short item id");
+        check(Malformed(Blob(kTake, kFlagProp, 0, {0x34, 0x12, 0, 0, 0})), "malformed: a stray byte after the item id");
+        check(Malformed(Blob(kTake, kFlagProp, 0, {0, 0, 0, 0})), "malformed: a take of item 0");
+        check(Malformed(Blob(kTake, kFlagProp | kFlagRecord, 0, item)), "malformed: a take with the record flag");
         check(Malformed(Blob(kGetReports, 0, 1, {})), "malformed: a nonzero pad byte");
         check(Malformed(Blob(static_cast<uint8_t>(Command::Follow), kFlagRecord, 0, tail)),
               "malformed: a record on a command that takes none");

@@ -716,7 +716,12 @@ bool HandleStateEvent(net::Session& session,
         }
         net::HandGivePayload give{};
         std::memcpy(&give, msg.payload, sizeof(give));
-        coop::hand_give::OnGive(give.eid);
+        const uint8_t into = give.into;
+        if (into > static_cast<uint8_t>(coop::hand_give::Into::Hand) || give.pad[0] || give.pad[1] || give.pad[2]) {
+            UE_LOGW("event_feed: HandGive with into %u or a set pad byte -- dropping", static_cast<unsigned>(into));
+            break;
+        }
+        coop::hand_give::OnGive(give.eid, static_cast<coop::hand_give::Into>(give.into));
         break;
     }
     default:

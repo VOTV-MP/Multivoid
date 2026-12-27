@@ -10,8 +10,8 @@
 // its requester_feedback scope, so its hint, gloss or sound goes to that client, and a command refused before it runs,
 // or waiting, is answered to it (kerfur_command_answer). A get_reports reads the hand, which the host cannot see for a
 // client: the press carries the held disc's record (kerfur_command_wire) and the host runs the verb with a copy of it in
-// the puppet's hand (coop/player/hand_carry). turn_off stays in kerfur_convert. Page: docs/npcs-and-kerfur.md.
-//
+// the puppet's hand (coop/player/hand_carry). A client's take_object moves an item and serves nobody
+// (kerfur_command_take); the host's own runs untouched. turn_off is kerfur_convert's. Page: docs/npcs-and-kerfur.md.
 // Principle 7: gameplay/network module; engine access through ue_wrap/kerfur and game_thread only.
 
 #pragma once
@@ -34,7 +34,9 @@ namespace coop::kerfur_command {
 inline constexpr size_t kMaxPending = 8;
 inline constexpr coop::net::IntentBudget kBudget{4.0f, 2.0f};
 
-// The relayed State-changing radial verbs (values are the WIRE command id, NOT enum_kerfurCommand).
+// The relayed radial commands (values are the WIRE command id, NOT enum_kerfurCommand). TakeObject hands the kerfur
+// an item of the sender's; ReturnObject takes what it holds back to the sender's hand (coop/creatures/
+// kerfur_command_take).
 enum class Command : uint8_t {
     Follow = 0,
     Idle = 1,
@@ -42,20 +44,23 @@ enum class Command : uint8_t {
     FixServers = 3,
     GetReports = 4,
     FixTransformers = 5,
+    TakeObject = 6,
+    ReturnObject = 7,
     Invalid = 0xFF,
 };
 
 // Map a radial actionName verb string, without regard to case (the radial and a reflected call differ), to a relayed
 // Command (Invalid if it is not one we relay -- the seat then lets that dispatch run). turn_off maps to Invalid here
-// (handled by kerfur_convert); take_object/equipment/pat are Invalid (per-player / UI / montage, out of scope).
+// (handled by kerfur_convert); equipment and pat are Invalid (UI / montage, not relayed here). take_object is one name
+// for both directions: a client's press is turned into TakeObject or ReturnObject from what its copy holds.
 Command CommandFromActionName(const std::wstring& name);
 
 // Record a menu verb and cancel its local dispatch. One seam calls it: the actionName watch in
 // kerfur_command_seat, on every route of the call. If `name` is a relayed verb AND a session is connected, records
 // the request (Tick sends it from a client, runs it from the host) and returns true, so the seat cancels the
 // dispatch and the host runs the verb. Returns false, leaving the dispatch alone, for an unrelayed verb, outside a
-// connected session, and when re-entered from our own host-side actionName replay, which a guard catches. Game
-// thread.
+// connected session, for the host's own take_object (it runs as the game runs it), and when re-entered from our own
+// host-side actionName replay, which a guard catches. Game thread.
 bool TryRecordMenuCommand(void* self, const std::wstring& name, bool isClient);
 
 // Store the session pointer, re-cached on every call so a reconnect lands, and on a host register the
@@ -70,7 +75,8 @@ void Install(coop::net::Session* session);
 // body for the sender or the Omega's seams are still settling, then resolves the eid to a kerfur and drops the request
 // unless the actor is live, it is a kerfur, and the kerfur is not in kill mode or on a job -- the last two matching the
 // game's own guards. Then the kerfur serves the sending slot and the real actionName runs; a verb that did not run
-// restores whom it served. Game thread.
+// restores whom it served. TakeObject and ReturnObject change nobody's service and go to kerfur_command_take after the
+// same checks; a TakeObject's head also waits while its item's data is awaited. Game thread.
 void OnCommandChunk(const coop::net::BlobChunkPayload& chunk, uint8_t senderPeerSlot);
 
 // Game thread (net-pump tick): drain the recorded actions (client -> send request; host -> execute

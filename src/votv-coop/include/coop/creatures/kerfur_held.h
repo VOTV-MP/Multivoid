@@ -16,7 +16,11 @@ namespace coop::kerfur_held {
 // here, else at its bind; two frames later in either case, once the hands are posed.
 void Want(void* copy, uint32_t kerfurEid, uint32_t propEid);
 
-// A prop mirror bound at `eid`: a copy that waits for it shows it now.
+// Whether `copy` holds something, or was told of a prop it does not show yet.
+bool HoldsOrAwaits(void* copy);
+
+// A prop mirror bound at `eid`: a copy that waits for it shows it now. The pending give is told too
+// (coop/creatures/kerfur_command_take).
 void OnPropBound(uint32_t eid, void* actor);
 
 // `copy` ends: what it holds is let go.

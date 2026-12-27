@@ -4,8 +4,10 @@
 #include "coop/creatures/kerfur_command.h"
 
 #include "coop/creatures/kerfur_command_answer.h"  // the host's answer to a refused or waiting command
+#include "coop/creatures/kerfur_command_take.h"    // take_object's two commands, on both ends
 #include "coop/creatures/kerfur_command_wire.h"    // a command's bytes, and the chunks that bring them to the host
 #include "coop/creatures/kerfur_disc_carry.h"      // the disc rule of the hand carry, and the Omega's gates
+#include "coop/creatures/kerfur_held.h"            // whether a copy holds something
 #include "coop/creatures/npc_sync.h"          // GetNpcIdForActor (host eid for the host's own menu use)
 #include "coop/creatures/served_player.h"
 #include "coop/element/intent_authority.h"  // the reach judge a client intent is held to
@@ -196,11 +198,11 @@ bool OnAJob(void* actor) {
 
 // Apply a command to the host's real kerfur (eid already resolved + validated): the game's own verb, with
 // the kerfur serving its requester -- its player-0 reads answered with that player's puppet by
-// served_player, the host's own command handing it back to player 0. The verbs read no Player parameter
-// (only take_object and equipment do, which are not relayed), so the host's player stands in. A client's command is
-// never run for the host's player: when the host cannot serve the Omega as that client (the startKill watch or a
-// seam refused) the command is refused, and the requester is told (Busy). A job refuses any sender's command,
-// whichever player the Omega was serving, since the state is the Omega's own.
+// served_player, the host's own command handing it back to player 0. The verbs run here read no Player
+// parameter (only take_object and equipment do, and neither runs here), so the host's player stands in. A client's
+// command is never run for the host's player: when the host cannot serve the Omega as that client (the startKill
+// watch or a seam refused) the command is refused, and the requester is told (Busy). A job refuses any sender's
+// command, whichever player the Omega was serving, since the state is the Omega's own.
 //
 // `disc` is the record a client's get_reports carried, judged at its arrival: the verb then reads the hand of the
 // puppet of the sender, which holds a copy of that disc for the verb's span (coop/player/hand_carry). The Omega's own
@@ -347,13 +349,26 @@ void RunRequest(const Queued& q, uint8_t senderPeerSlot) {
         Answer(senderPeerSlot, payload.requestId, KR::Unavailable);
         return;
     }
+    // Take-the-object's two commands move an item and change nobody's service.
+    const auto command = static_cast<Command>(payload.command);
+    if (command == Command::TakeObject || command == Command::ReturnObject) {
+        if (OnAJob(actor)) {
+            UE_LOGI("kerfur_command: an item of eid=%u from slot %u refused -- the kerfur is on a job (SP parity)", eid,
+                    static_cast<unsigned>(senderPeerSlot));
+            Answer(senderPeerSlot, payload.requestId, KR::Busy);
+        } else if (const auto refused =
+                       coop::kerfur_command_take::HostRun(*LoadSession(), actor, senderPeerSlot, req.propEid)) {
+            Answer(senderPeerSlot, payload.requestId, *refused);
+        }
+        return;
+    }
     // The hand lane did not show that disc, or its class is not loaded here: nothing is run.
     if (req.hasRecord && !q.tailOk) {
         RefuseAtServe(senderPeerSlot, "disc tail not judged ok at arrival");
         Answer(senderPeerSlot, payload.requestId, KR::Unavailable);
         return;
     }
-    ExecuteHostCommand(eid, actor, static_cast<Command>(payload.command), senderPeerSlot, payload.requestId,
+    ExecuteHostCommand(eid, actor, command, senderPeerSlot, payload.requestId,
                        req.hasRecord ? &req.record : nullptr);
 }
 
@@ -372,11 +387,70 @@ void ServeQueues() {
                 }
                 return coop::net::Served::Wait;
             }
+            // A take waits for its item's data, which ends by its arrival or its author's leaving.
+            if (q.req.propEid && coop::kerfur_command_take::StillAwaited(q.req.propEid))
+                return coop::net::Served::Wait;
             sl.waitSaid = false;
             sl.preSaid = false;
             RunRequest(q, slot);
             return coop::net::Served::Done;
         });
+    }
+}
+
+// A client's command to the host about the Omega its own copy `actor` shows: the held disc of a get_reports or the
+// item of a take_object rides with it. The player is told when it does not go.
+void SendToHost(coop::net::Session* s, void* actor, Command command,
+                const std::optional<coop::hand_carry::Capture>& disc, uint32_t propEid) {
+    const ElementId eid = FindWireEidForNpcActor(actor);
+    if (eid == kInvalidId) {
+        // The seat cancelled this machine's own copy, so the player is told here, with no send.
+        UE_LOGW("kerfur_command[client]: command %u on an UNTRACKED kerfur -- no request "
+                "(not adopted yet / rogue local)", static_cast<unsigned>(command));
+        coop::kerfur_command_answer::ShowLocal(static_cast<uint8_t>(KR::Unavailable));
+        return;
+    }
+    kcw::Request req;
+    req.head.elementId = static_cast<uint32_t>(eid);
+    req.head.command   = static_cast<uint8_t>(command);
+    req.head.requestId = coop::kerfur_command_answer::NextRequestId();
+    req.propEid = propEid;
+    if (disc) {
+        req.hasRecord = true;
+        req.record = disc->record;
+    }
+    if (!s->connected() || !kcw::Send(s, req)) {
+        if (!g_saidSendFailed) {
+            g_saidSendFailed = true;
+            UE_LOGW("kerfur_command[client]: command %u eid=%u did not go to the host (said once)",
+                    static_cast<unsigned>(command), eid);
+        }
+        coop::kerfur_command_answer::ShowLocal(static_cast<uint8_t>(KR::Unavailable));
+        return;
+    }
+    // A pledge is made at the send, with the id its answer will name; one that did not go is never made.
+    coop::kerfur_command_answer::HoldSent(req.head.requestId,
+                                          disc ? std::optional<coop::hand_carry::Pledge>(disc->pledge) : std::nullopt);
+    UE_LOGI("kerfur_command[client]: sent command=%u eid=%u request=%u%s", static_cast<unsigned>(command), eid,
+            req.head.requestId, disc ? " with the held disc" : propEid ? " with the dropped item" : "");
+}
+
+// A client's press of take_object, one action in the game: what its copy holds decides which command it is. A refusal
+// this machine can foresee is said before the item leaves the hand.
+void ClientTakeObject(coop::net::Session* s, void* actor) {
+    using Press = coop::kerfur_command_take::Press;
+    const std::optional<KR> refused = FindWireEidForNpcActor(actor) == kInvalidId ? std::optional<KR>(KR::Unavailable)
+                                      : K::ReadKill(actor)                        ? std::optional<KR>(KR::KillMode)
+                                      : OnAJob(actor)                             ? std::optional<KR>(KR::Busy)
+                                                                                  : std::nullopt;
+    if (refused) {
+        coop::kerfur_command_answer::ShowLocal(static_cast<uint8_t>(*refused));
+        return;
+    }
+    switch (coop::kerfur_command_take::ClientPress(actor, coop::kerfur_held::HoldsOrAwaits(actor))) {
+        case Press::Return:      SendToHost(s, actor, Command::ReturnObject, std::nullopt, 0); break;
+        case Press::Unavailable: coop::kerfur_command_answer::ShowLocal(static_cast<uint8_t>(KR::Unavailable)); break;
+        case Press::Nothing:     break;
     }
 }
 
@@ -390,18 +464,21 @@ Command CommandFromActionName(const std::wstring& name) {
     if (is(L"fix_servers"))      return Command::FixServers;
     if (is(L"get_reports"))      return Command::GetReports;
     if (is(L"fix_transformers")) return Command::FixTransformers;
-    return Command::Invalid;  // turn_off (kerfur_convert) / take_object / equipment / pat
+    if (is(L"take_object"))      return Command::TakeObject;
+    return Command::Invalid;  // turn_off (kerfur_convert) / equipment / pat
 }
 
 bool TryRecordMenuCommand(void* self, const std::wstring& name, bool isClient) {
     if (t_inHostExec) return false;  // our own host actionName replay -- pass through
-    if (CommandFromActionName(name) == Command::Invalid) return false;  // not a relayed verb
+    const Command command = CommandFromActionName(name);
+    if (command == Command::Invalid) return false;  // not a relayed verb
+    if (!isClient && command == Command::TakeObject) return false;  // the host's own take runs as the game runs it
     auto* s = LoadSession();
     if (!s || !s->running() || !s->connected()) return false;  // SP / not connected -> leave it
     PendingCmd pc;
     pc.actor = self;
     pc.internalIdx = R::SlotOf(self);
-    pc.command = CommandFromActionName(name);
+    pc.command = command;
     pc.isClient = isClient;
     // A client's get_reports reads the hand the host cannot see: the held disc's record goes with it. An engine call,
     // which a script-gate PRE on the game thread may make.
@@ -441,7 +518,7 @@ void OnCommandChunk(const coop::net::BlobChunkPayload& chunk, uint8_t senderPeer
         case kcw::Feed::Ok:         break;
     }
     const coop::net::KerfurCommandPayload& payload = req.head;
-    if (payload.command > static_cast<uint8_t>(Command::FixTransformers)) {
+    if (payload.command > static_cast<uint8_t>(Command::ReturnObject)) {
         Refuse(senderPeerSlot, "unknown command");
         return;
     }
@@ -483,37 +560,8 @@ void Tick() {
     for (const PendingCmd& pc : ready) {
         if (!pc.actor || !R::IsLiveAt(pc.actor, pc.internalIdx)) continue;  // died before drain
         if (pc.isClient) {
-            const ElementId eid = FindWireEidForNpcActor(pc.actor);
-            if (eid == kInvalidId) {
-                // The seat cancelled this machine's own copy, so the player is told here, with no send.
-                UE_LOGW("kerfur_command[client]: command %u on an UNTRACKED kerfur -- no request "
-                        "(not adopted yet / rogue local)", static_cast<unsigned>(pc.command));
-                coop::kerfur_command_answer::ShowLocal(static_cast<uint8_t>(KR::Unavailable));
-                continue;
-            }
-            kcw::Request req;
-            req.head.elementId = static_cast<uint32_t>(eid);
-            req.head.command   = static_cast<uint8_t>(pc.command);
-            req.head.requestId = coop::kerfur_command_answer::NextRequestId();
-            if (pc.disc) {
-                req.hasRecord = true;
-                req.record = pc.disc->record;
-            }
-            if (!s->connected() || !kcw::Send(s, req)) {
-                if (!g_saidSendFailed) {
-                    g_saidSendFailed = true;
-                    UE_LOGW("kerfur_command[client]: command %u eid=%u did not go to the host (said once)",
-                            static_cast<unsigned>(pc.command), eid);
-                }
-                coop::kerfur_command_answer::ShowLocal(static_cast<uint8_t>(KR::Unavailable));
-                continue;
-            }
-            // A pledge is made at the send, with the id its answer will name; one that did not go is never made.
-            coop::kerfur_command_answer::HoldSent(req.head.requestId,
-                                                  pc.disc ? std::optional<coop::hand_carry::Pledge>(pc.disc->pledge)
-                                                          : std::nullopt);
-            UE_LOGI("kerfur_command[client]: sent command=%u eid=%u request=%u%s",
-                    static_cast<unsigned>(pc.command), eid, req.head.requestId, pc.disc ? " with the held disc" : "");
+            if (pc.command == Command::TakeObject) ClientTakeObject(s, pc.actor);
+            else SendToHost(s, pc.actor, pc.command, pc.disc, 0);
         } else {
             // The host's own menu use, of an Omega serving a client: requester = host; hand it back and run it. The
             // eid is for the log only, so an untracked Omega still runs.
@@ -521,6 +569,9 @@ void Tick() {
             ExecuteHostCommand(eid, pc.actor, pc.command, coop::players::kPeerIdHost);
         }
     }
+    // A client's give goes once the item it dropped has its element id.
+    if (const auto give = coop::kerfur_command_take::TakeReady())
+        SendToHost(s, give->kerfur, Command::TakeObject, std::nullopt, give->propEid);
 
     // 2) each sender's queued request, once its pace and its body allow; 3) the refusals' summed line once its
     // window has passed, both only on a running host: the queues are the host's, and the roster's bringup resets them
@@ -540,6 +591,7 @@ void OnDisconnect() {
     g_queue.clear();
     g_tally.Clear();
     g_saidSendFailed = false;
+    coop::kerfur_command_take::Forget();
     kcw::OnDisconnect();
     coop::kerfur_command_answer::OnDisconnect();
 }

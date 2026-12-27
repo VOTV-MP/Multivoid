@@ -16,7 +16,7 @@ inline constexpr int32_t kOmega[] = {
     34864, 33768,
     // The meow.
     34747,
-    // actionName: the guest's own pat, equipment and take-the-object. The six orders are taken before it
+    // actionName: the guest's own pat and equipment. The six orders and take-the-object are taken before it
     // (coop/creatures/kerfur_command_seat).
     20350,
     // The pat's notify and end. The end calls `move`, which is refused, and clears `animation`.
@@ -27,9 +27,8 @@ inline constexpr int32_t kOmega[] = {
     35214,
     // The hand's timeline.
     31528, 36371, 36376,
-    // Bind, end and drop of the object held: coop/creatures/kerfur_held runs the first two for what the host's kerfur
-    // holds, and the guest's own "take the object", on its copy alone, all three.
-    35025, 33582, 33180,
+    // Bind and end of the object held: coop/creatures/kerfur_held runs them for what the host's kerfur holds.
+    35025, 33582,
 };
 
 // kerfurOmega_mynet_C: its step.

@@ -37,15 +37,16 @@ CFG_FLAG(kerfur_serve_drill, "kerfur_serve_drill", "dev", false, "VOTVCOOP_KERFU
     "on 'rig: VERDICT kerfur-serve PASS|FAIL|INVALID' (INVALID is a step that could not run).")
 CFG_FLAG(kerfur_command_gate_off, "kerfur_command_gate_off", "dev", false, "VOTVCOOP_KERFUR_COMMAND_GATE_OFF",
     "Developer red arm: never set. On a client the seat on the Omega's actionName runs every action, so a "
-    "relayed radial command (follow, idle, patrol, fix servers, get reports, fix transformers) runs on the client's "
-    "own copy and is not asked of the host: no 'taken at the seat' line, no command sent, and the client's disc is "
-    "destroyed by its own get_reports. The host's side is unchanged. The serve drill's leg D must then end FAIL, "
-    "its own copy having run the verb.")
-CFG_ENUM(omega_red, "omega_red", "dev", "off", "off|row|looks|ask|held|order", "VOTVCOOP_OMEGA_RED",
+    "relayed radial command (follow, idle, patrol, fix servers, get reports, fix transformers, take the object) "
+    "runs on the client's own copy and is not asked of the host: no 'taken at the seat' line, no command sent, "
+    "and the client's disc is destroyed by its own get_reports. The host's side is unchanged. The serve drill's leg D "
+    "must then end FAIL, its own copy having run the verb.")
+CFG_ENUM(omega_red, "omega_red", "dev", "off", "off|row|looks|ask|held|order|give", "VOTVCOOP_OMEGA_RED",
     "Developer red arms of a kerfur Omega's copy: never set. row: a guest's copy of the Omega runs its graph as a "
     "plain copy did, its row not applied. looks: the copy is written none of the Omega's looks but its "
     "colour. ask: a guest's pick of a box's colour paints its own copy, unasked. held: the copy is not shown what "
-    "its kerfur holds. order: a held prop's bind reaches the copy after the look, so the wait runs.")
+    "its kerfur holds. order: a held prop's bind reaches the copy after the look, so the wait runs. give: a guest's "
+    "take-back drops the kerfur's item on the host and gives it to nobody.")
 CFG_ENUM(kerfur_colour_drill, "kerfur_colour_drill", "dev", "off", "off|on|show", "VOTVCOOP_KERFUR_COLOUR_DRILL",
     "Drill (BOTH peers, the same value): a guest sees the host's kerfur. An Omega's copy is refused its "
     "BeginPlay; the colour of a box and of its creature is the same after the host's pick, the guest's pick, a turn-off "

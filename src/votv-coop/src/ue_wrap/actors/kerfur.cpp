@@ -260,6 +260,16 @@ bool HoldShown(void* copy, void* object) {
     return ran;
 }
 
+bool TakeObject(void* kerfur, void* player, void* object) {
+    if (!IsKerfurActor(kerfur) || !player || !object || !R::IsLive(object)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(kerfur), L"holdObject_kerf");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    if (!f.valid() || !f.Set<void*>(L"player", player) || !f.Set<void*>(L"actor", object) || !Call(kerfur, f))
+        return false;
+    return HeldObject(kerfur) != nullptr;
+}
+
 bool LetGoShown(void* copy) {
     void* const held = HeldObject(copy);
     if (!held) return IsKerfurActor(copy);

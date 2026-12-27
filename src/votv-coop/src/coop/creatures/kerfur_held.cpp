@@ -2,6 +2,7 @@
 
 #include "coop/creatures/kerfur_held.h"
 
+#include "coop/creatures/kerfur_command_take.h"  // OnPropBound, Forget
 #include "coop/dev/omega_red.h"             // [dev] the red arms of the Omega's copy
 #include "coop/element/element.h"
 #include "coop/element/quiescence_drain.h"  // SupersedePosCorrection: the hand is the newest place
@@ -128,7 +129,10 @@ void Want(void* copy, uint32_t kerfurEid, uint32_t propEid) {
     OnPropBound(propEid, late);
 }
 
+bool HoldsOrAwaits(void* copy) { return K::HeldObject(copy) || IndexOf(copy) < g_held.size(); }
+
 void OnPropBound(uint32_t eid, void* actor) {
+    coop::kerfur_command_take::OnPropBound(eid, actor);
     const bool order = coop::dev::omega_red::BindHeldBack();  // [dev]
     if (g_held.empty() && !order) return;
     bool wanted = false;
@@ -152,6 +156,7 @@ void End(void* copy) {
 void Forget() {
     g_held.clear();
     g_heldBack.clear();
+    coop::kerfur_command_take::Forget();  // the world's end ends a pending give
 }
 
 void Tick() {

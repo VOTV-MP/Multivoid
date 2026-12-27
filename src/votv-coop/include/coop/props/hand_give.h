@@ -11,14 +11,19 @@ namespace coop::net { class Session; }
 
 namespace coop::hand_give {
 
+// Where the guest puts a given prop. Grip: the game's grip, as a pickup holds a prop. Hand: gripped, then taken into
+// the empty hand by the game's Hold Object, or into the inventory by putObjectInventory2 when the hand is full, each
+// asked of the host as the guest's own take is; refused, it stays in the grip.
+enum class Into : uint8_t { Grip = 0, Hand = 1 };
+
 // HOST: `actor`, a prop made by a call of this tick, is for `slot`'s hand. Game thread.
-void Give(uint8_t slot, void* actor);
+void Give(uint8_t slot, void* actor, Into into = Into::Grip);
 
 // HOST, per frame, right after the spawn watcher's drain: a prop named by then is told to its guest.
 void HostTick(coop::net::Session& session);
 
 // CLIENT: the host's HandGive names a prop by its element id.
-void OnGive(uint32_t eid);
+void OnGive(uint32_t eid, Into into);
 
 // CLIENT, per frame, right before the local streams read the hand: the props given are taken into it. One empty test
 // when none waits.

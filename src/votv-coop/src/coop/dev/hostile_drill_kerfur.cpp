@@ -52,7 +52,7 @@ struct KindSpec {
 constexpr KindSpec kSpecs[2] = {{"kerfur_command", 8, 4.f, 2.f}, {"kerfur_convert", 4, 2.f, 1.f}};
 constexpr auto     kFailBound = std::chrono::seconds(180);  // a failure bound, never a wait
 
-// A command value the lane relays: follow, idle, patrol, fix_servers, get_reports, fix_transformers.
+// The command values it sends, each a head alone: follow, idle, patrol, fix_servers, get_reports, fix_transformers.
 constexpr uint32_t kCommandValues = 6;
 
 // ---- client (sender) ----

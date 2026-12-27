@@ -69,6 +69,11 @@ bool DestroyFace(void* actor);
 // The kerfur's own dropObject, when `holdObject` is live; true when it holds nothing. Game thread.
 bool DropHeld(void* actor);
 
+// The take branch of the kerfur's own holdObject_kerf(player, object), for an Omega that holds nothing: it makes a copy
+// of the object's data in its hand and destroys the object, and reads nothing of the player. True when it holds
+// something after. Game thread.
+bool TakeObject(void* kerfur, void* player, void* object);
+
 // ---- what a copy holds ----
 // The take branch of holdObject_kerf is not run for a copy (it spawns and destroys); these show a held object that
 // exists already, and take it out of the hand again.

@@ -37,10 +37,11 @@ constexpr float kReachCm = 400.f;   // a piece farther from the camera than this
 
 struct Owed {
     uint8_t slot = 0;
+    Into into = Into::Grip;
     ue_wrap::CachedObjRef actor;
 };
-std::vector<Owed> g_owed;       // HOST: gives waiting for their prop's element id
-std::vector<uint32_t> g_ready;  // CLIENT: given props bound here, not yet taken
+std::vector<Owed> g_owed;                    // HOST: gives waiting for their prop's element id
+std::vector<N::HandGivePayload> g_ready;     // CLIENT: given props bound here, not yet taken
 uint32_t g_lastGiveEid = 0;
 dev::Found g_lastFound;
 
@@ -56,10 +57,28 @@ bool TakeOff() {
 }
 
 void ReplayGive(const uint8_t* bytes, size_t n, int /*senderSlot*/) {
-    uint32_t eid = 0;
-    if (n != sizeof(eid)) return;
-    std::memcpy(&eid, bytes, sizeof(eid));
-    g_ready.push_back(eid);
+    N::HandGivePayload give{};
+    if (n != sizeof(give)) return;
+    std::memcpy(&give, bytes, sizeof(give));
+    g_ready.push_back(give);
+}
+
+// The gripped prop goes on into the hand slot, or into the inventory when the hand is full: the game's own verbs, which
+// ask the host for the prop as a player's own press does.
+void IntoHand(void* local, void* actor, uint32_t eid) {
+    E::MainPlayerGrabState hands{};
+    if (!E::ReadMainPlayerGrabState(local, hands)) {
+        UE_LOGW("hand_give: eid=%u stays in the grip, the player's hands cannot be read", eid);
+        return;
+    }
+    const bool empty = !hands.holdingActor;
+    bool took = false;   // false when the verb was cancelled and asked of the host
+    const bool ran = empty ? E::CallMainPlayerHoldObject(local, actor, took)
+                           : E::CallPutObjectInventory2(local, actor, /*noNotify=*/false, took);
+    if (ran)
+        UE_LOGI("hand_give: eid=%u asked into the %s", eid, empty ? "hand" : "inventory");
+    else
+        UE_LOGW("hand_give: eid=%u stays in the grip, the %s verb did not run", eid, empty ? "hold" : "inventory");
 }
 
 // Why the player does not take the piece now, or null.
@@ -82,7 +101,7 @@ const char* Refusal(void* local, void* actor) {
     return dx * dx + dy * dy + dz * dz > kReachCm * kReachCm ? "it is too far from the player" : nullptr;
 }
 
-void Take(void* local, uint32_t eid) {
+void Take(void* local, uint32_t eid, Into into) {
     void* const actor = coop::remote_prop::ResolveLiveActorByEid(eid);
     if (!actor) {
         UE_LOGI("hand_give: eid=%u not taken, the prop is gone", eid);
@@ -102,18 +121,21 @@ void Take(void* local, uint32_t eid) {
     }
     // A birth still falling is parked here, and the game grips only a simulating body.
     coop::prop_drive_stream::UnparkForGrab(actor);
-    if (ue_wrap::player_grab::PickUpIntoHand(local, actor))
-        UE_LOGI("hand_give: eid=%u taken into the hand", eid);
-    else
+    if (!ue_wrap::player_grab::PickUpIntoHand(local, actor)) {
         UE_LOGI("hand_give: eid=%u lies where it is: the game's grip did not hold it", eid);
+        return;
+    }
+    UE_LOGI("hand_give: eid=%u taken into the hand", eid);
+    if (into == Into::Hand) IntoHand(local, actor, eid);
 }
 
 }  // namespace
 
-void Give(uint8_t slot, void* actor) {
+void Give(uint8_t slot, void* actor, Into into) {
     if (!actor) return;
     Owed o;
     o.slot = slot;
+    o.into = into;
     o.actor.Set(actor);
     g_owed.push_back(o);
 }
@@ -132,6 +154,7 @@ void HostTick(N::Session& session) {
         if (eid != coop::element::kInvalidId) {
             N::HandGivePayload p{};
             p.eid = static_cast<uint32_t>(eid);
+            p.into = static_cast<uint8_t>(o.into);
             if (!session.SendReliableToSlot(o.slot, N::ReliableKind::HandGive, &p, sizeof(p)))
                 UE_LOGW("hand_give: eid=%u for slot %u was not sent", p.eid, static_cast<unsigned>(o.slot));
             continue;
@@ -146,20 +169,24 @@ void HostTick(N::Session& session) {
     g_owed.resize(kept);
 }
 
-void OnGive(uint32_t eid) {
+void OnGive(uint32_t eid, Into into) {
     g_lastGiveEid = eid;
+    N::HandGivePayload give{};
+    give.eid = eid;
+    give.into = static_cast<uint8_t>(into);
     if (coop::remote_prop::ResolveLiveActorByEid(eid)) {
-        g_ready.push_back(eid);
+        g_ready.push_back(give);
         return;
     }
     const uint16_t kind = static_cast<uint16_t>(N::ReliableKind::HandGive);
-    if (!coop::element::bind_wait::Hold(eid, kind, /*senderSlot=*/0, &ReplayGive, &eid, sizeof(eid), /*coalesce=*/true))
+    if (!coop::element::bind_wait::Hold(eid, kind, /*senderSlot=*/0, &ReplayGive, &give, sizeof(give),
+                                        /*coalesce=*/true))
         coop::element::bind_wait::NoteNeverBound(kind, eid);
 }
 
 void TakeReady(void* local) {
     if (g_ready.empty() || !local) return;
-    for (size_t i = 0; i < g_ready.size(); ++i) Take(local, g_ready[i]);
+    for (size_t i = 0; i < g_ready.size(); ++i) Take(local, g_ready[i].eid, static_cast<Into>(g_ready[i].into));
     g_ready.clear();
 }
 

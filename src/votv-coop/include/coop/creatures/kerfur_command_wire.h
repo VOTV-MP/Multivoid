@@ -5,12 +5,14 @@
 // KerfurCommandPayload head, then iff head.flags bit 0 is set
 //   `[u16 n][n bytes]`   one prop record in coop/props/prop_record_wire's form: the floppy disc the client holds, for a
 //                        get_reports and for no other command
+// or, for a take_object and for no other command, with head.flags bit 1 set
+//   `[u32 eid]`          the element id of the item handed over, a prop of the host's
 // A bare command is a blob of the head alone: every command takes one path.
-//
 // HOSTILE-INPUT CONTRACT: the peer is not trusted. A blob past kMaxBlobBytes is refused when it completes, before any
 // parse; the head's pad bytes and the flag bits no build sets must be zero; a record on any command but get_reports,
-// a record that does not fill the blob exactly, and any byte after the head of a command that carries none are
-// Malformed. The record's own bounds are prop_record_wire's.
+// an item id on any command but take_object, a take_object with none or with id 0, a tail that does not fill the blob
+// exactly, and any byte after the head of a command that carries none are Malformed. The record's own bounds are
+// prop_record_wire's.
 
 #pragma once
 
@@ -27,6 +29,7 @@ namespace coop::net { class Session; }
 namespace coop::kerfur_command_wire {
 
 inline constexpr uint8_t kFlagRecord = 0x01;  // head.flags: a record follows the head
+inline constexpr uint8_t kFlagProp = 0x02;    // head.flags: an item's element id follows the head
 
 inline constexpr size_t kHeadBytes = sizeof(coop::net::KerfurCommandPayload);
 // The most a blob completes to: the head, a record's length and the record at its cap.
@@ -39,10 +42,12 @@ struct Request {
     coop::net::KerfurCommandPayload head{};
     bool hasRecord = false;                      // head.flags bit 0, parsed
     ue_wrap::save_record::SaveRecord record{};   // the held disc, when hasRecord
+    uint32_t propEid = 0;                        // a take_object's item; 0 for every other command
 };
 
-// The blob of `r`: the head with its flag set from `hasRecord`, then the record. Empty when the record is past its cap
-// or a record rides a command that is not get_reports: a blob the parser would refuse is never built.
+// The blob of `r`: the head with its flag set from `hasRecord` or the command, then the tail. Empty when the record is
+// past its cap, a record rides a command that is not get_reports, or an item id does not go with take_object: a blob
+// the parser would refuse is never built.
 std::vector<uint8_t> Pack(const Request& r);
 
 // Ok, or Malformed with `why` naming the first check that failed. `out` is overwritten.

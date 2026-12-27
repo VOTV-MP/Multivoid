@@ -2454,12 +2454,13 @@ static_assert(sizeof(KerfurConvertBroadcastPayload) <= 256 - 20 - 8,
 // host takes the requester from the sender slot; a self-declared slot would be spoofable. `requestId` is the client's
 // own count of its commands, from 1, which the host echoes in its answer (KerfurCommandAnswer) so the client knows
 // which command it answers; it is also the blob's sequence. `flags` bit 0 says a record follows the head, `[u16 n][n
-// bytes]` in coop/props/prop_record_wire's form: the held disc of a get_reports, and of no other command.
+// bytes]` in coop/props/prop_record_wire's form: the held disc of a get_reports, and of no other command. Bit 1 says a
+// prop's element id follows, a u32: the item of a take_object, and of no other command.
 struct KerfurCommandPayload {
     uint32_t elementId;  // host Npc eid of the target kerfur
     uint32_t requestId;  // the sender's request number, from 1; 0 names no request
-    uint8_t  command;    // KerfurMenuCommand (follow/idle/patrol/fix_servers/get_reports/fix_transformers)
-    uint8_t  flags;      // bit 0: a record follows
+    uint8_t  command;    // coop::kerfur_command::Command
+    uint8_t  flags;      // bit 0: a record follows; bit 1: an item's element id follows
     uint8_t  _pad[2];    // zeroed
 };
 static_assert(sizeof(KerfurCommandPayload) == 12, "KerfurCommandPayload must be 12 bytes");
@@ -4605,9 +4606,11 @@ static_assert(sizeof(KeyedScalarPayload) <= 256 - 20 - 8,
 
 // The prop the host made for the receiver's hand (HandGive).
 struct HandGivePayload {
-    uint32_t eid;   // its element id
+    uint32_t eid;     // its element id
+    uint8_t  into;    // coop::hand_give::Into: the grip, or on from it into the hand slot
+    uint8_t  pad[3];  // zero
 };
-static_assert(sizeof(HandGivePayload) == 4, "HandGivePayload must be 4 bytes");
+static_assert(sizeof(HandGivePayload) == 8, "HandGivePayload must be 8 bytes");
 
 // A broom stroke (BroomStroke): the three things a stroke reads of its holder, as the client's
 // stroke read them, in world units. The segment is what the trace runs along; the push adds the

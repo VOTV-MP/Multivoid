@@ -29,12 +29,18 @@ bool Fail(const char** why, const char* text) {
 
 std::vector<uint8_t> Pack(const Request& r) {
     if (r.hasRecord && r.head.command != static_cast<uint8_t>(coop::kerfur_command::Command::GetReports)) return {};
+    const bool take = r.head.command == static_cast<uint8_t>(coop::kerfur_command::Command::TakeObject);
+    if (take != (r.propEid != 0)) return {};
     coop::net::KerfurCommandPayload head = r.head;
-    head.flags = r.hasRecord ? kFlagRecord : 0;
+    head.flags = static_cast<uint8_t>((r.hasRecord ? kFlagRecord : 0) | (take ? kFlagProp : 0));
     head._pad[0] = head._pad[1] = 0;
     std::vector<uint8_t> b(kHeadBytes);
     std::memcpy(b.data(), &head, kHeadBytes);
     if (r.hasRecord && !prw::AppRecord(b, r.record)) return {};
+    if (take) {
+        b.resize(kHeadBytes + sizeof(r.propEid));
+        std::memcpy(b.data() + kHeadBytes, &r.propEid, sizeof(r.propEid));
+    }
     return b;
 }
 
@@ -46,13 +52,30 @@ Parse ParseBlob(const std::vector<uint8_t>& blob, Request& out, const char** why
         return Parse::Malformed;
     }
     std::memcpy(&out.head, blob.data(), kHeadBytes);
-    if (out.head.flags & ~kFlagRecord) {
+    if (out.head.flags & ~(kFlagRecord | kFlagProp)) {
         Fail(why, "unknown flag bits");
         return Parse::Malformed;
     }
     if (out.head._pad[0] != 0 || out.head._pad[1] != 0) {
         Fail(why, "pad not zero");
         return Parse::Malformed;
+    }
+    const bool take = out.head.command == static_cast<uint8_t>(coop::kerfur_command::Command::TakeObject);
+    if (take != ((out.head.flags & kFlagProp) != 0) || (take && (out.head.flags & kFlagRecord))) {
+        Fail(why, "an item id that does not go with a take, or a take without one");
+        return Parse::Malformed;
+    }
+    if (take) {
+        if (blob.size() != kHeadBytes + sizeof(out.propEid)) {
+            Fail(why, "a take's item id does not fill the blob");
+            return Parse::Malformed;
+        }
+        std::memcpy(&out.propEid, blob.data() + kHeadBytes, sizeof(out.propEid));
+        if (out.propEid == 0) {
+            Fail(why, "a take of no item");
+            return Parse::Malformed;
+        }
+        return Parse::Ok;
     }
     out.hasRecord = (out.head.flags & kFlagRecord) != 0;
     if (!out.hasRecord) {

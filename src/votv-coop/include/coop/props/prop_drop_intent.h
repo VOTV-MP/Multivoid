@@ -31,6 +31,10 @@ namespace coop::prop_drop_intent {
 // Game thread. Safe to call every subsystem-install tick.
 void Install(coop::net::Session* session);
 
+// CLIENT: whether a drop made now would not cross: this lane sends nothing while the world loads or is reconciled after
+// a load. A caller that would let an item go asks first. Game thread.
+bool DropWouldBeSuppressed();
+
 // Per-net-pump-tick drain (CLIENT): for each pending place spawn whose Key is now restored AND
 // parked, author a PropDropIntent{className,key,propName,transform,scale,physFlags} to the host and
 // unpark. The Key only becomes readable a tick after the spawn, once loadData has restored it. Game

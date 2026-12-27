@@ -615,6 +615,11 @@ void Tick(coop::net::Session* session) {
     g_pending.swap(keep);
 }
 
+bool DropWouldBeSuppressed() {
+    namespace WLE = coop::world_load_episode;
+    return WLE::InEpisode() || (WLE::InReconcileWindow() && WLE::ReconcileWindowIsLoadKind());
+}
+
 void NoteClientKeyedDestroy(const std::wstring& key) {
     UE_ASSERT_GAME_THREAD("prop_drop_intent::NoteClientKeyedDestroy");
     if (key.empty() || key == L"None") return;

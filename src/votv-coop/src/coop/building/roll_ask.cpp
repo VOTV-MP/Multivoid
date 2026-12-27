@@ -22,7 +22,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_lines.h"
 #include "coop/props/prop_act_request.h"
-#include "coop/session/world_load_episode.h"
+#include "coop/props/prop_drop_intent.h"  // DropWouldBeSuppressed
 #include "l10n/l10n.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -52,7 +52,6 @@ namespace sg  = ue_wrap::script_gate;
 namespace RQ  = coop::prop_act_request;
 namespace PF  = coop::prop_act_families;
 namespace BSD = coop::dev::building_state_drill;
-namespace WLE = coop::world_load_episode;
 using coop::net::PropActFamily;
 
 constexpr uint8_t kActionLay = 4;    // a roll's action that lays it, and a laid piece's that opens its picker
@@ -151,11 +150,6 @@ bool ReadPreview(void* roll, bool poster, float (&place)[6]) {
     const float read[6] = {at.X, at.Y, at.Z, rot.Pitch, rot.Yaw, rot.Roll};
     std::memcpy(place, read, sizeof(read));
     return true;
-}
-
-// The drop lane sends nothing while the world loads or is reconciled (coop/props/prop_drop_intent).
-bool DropWouldBeSuppressed() {
-    return WLE::InEpisode() || (WLE::InReconcileWindow() && WLE::ReconcileWindowIsLoadKind());
 }
 
 void TickDrop() {
@@ -297,7 +291,7 @@ sg::Verdict OnHandUsePre(const sg::Call& c) {
     void* const player = coop::players::Registry::Get().Local();
     E::MainPlayerGrabState grab{};
     if (!player || !E::ReadMainPlayerGrabState(player, grab) || grab.holdingActor != c.object) return Cancel();
-    if (DropWouldBeSuppressed()) {
+    if (coop::prop_drop_intent::DropWouldBeSuppressed()) {
         coop::prop_act_lines::ShowNotReady();
         return Cancel();
     }
