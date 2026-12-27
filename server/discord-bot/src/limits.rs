@@ -25,7 +25,7 @@ impl Default for Limits {
 }
 
 impl Limits {
-    fn new(per_person: usize, in_all: usize, people_max: usize) -> Self {
+    pub fn new(per_person: usize, in_all: usize, people_max: usize) -> Self {
         Limits {
             per_person,
             in_all,
@@ -35,7 +35,7 @@ impl Limits {
         }
     }
 
-    /// Whether this person's command at `now` is let through; counted only if it is.
+    /// Whether an answer to this person at `now` is let through; counted only if it is.
     pub fn allow(&mut self, person: u64, now: Instant) -> bool {
         self.forget(now);
         let theirs = self.people.get(&person).map_or(0, VecDeque::len);

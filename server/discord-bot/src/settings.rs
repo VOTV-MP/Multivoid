@@ -16,6 +16,13 @@ pub struct Settings {
     pub guilds: Vec<Id<GuildMarker>>,
     pub list_url: Uri,
     pub notice_room: Option<Id<ChannelMarker>>,
+    /// A webhook whose messages are answered as a person's, for a demo server.
+    pub trial_webhook: Option<u64>,
+    /// Rooms and roles the bot says nothing to unasked.
+    pub quiet_rooms: Vec<u64>,
+    pub quiet_roles: Vec<u64>,
+    /// Rooms where a message with no words is answered in Russian.
+    pub ru_rooms: Vec<u64>,
     /// Where the time of the last start line is kept; the unit's `StateDirectory`.
     pub state_dir: Option<PathBuf>,
 }
@@ -77,11 +84,21 @@ pub fn load(env: impl Fn(&str) -> Option<String>) -> Result<Settings, Fault> {
         },
     };
 
+    let trial_webhook = match ids(set, "BOT_TRIAL_WEBHOOK")?[..] {
+        [] => None,
+        [webhook] => Some(webhook),
+        _ => return fault("BOT_TRIAL_WEBHOOK", "is not one webhook id"),
+    };
+
     Ok(Settings {
         token,
         guilds,
         list_url: list_url(&env)?,
         notice_room,
+        trial_webhook,
+        quiet_rooms: ids(set, "BOT_QUIET_ROOMS")?,
+        quiet_roles: ids(set, "BOT_QUIET_ROLES")?,
+        ru_rooms: ids(set, "BOT_RU_ROOMS")?,
         state_dir: set("STATE_DIRECTORY").map(PathBuf::from),
     })
 }
@@ -94,6 +111,17 @@ pub fn list_url(env: impl Fn(&str) -> Option<String>) -> Result<Uri, Fault> {
     match text.trim().parse::<Uri>() {
         Ok(url) if url.scheme_str() == Some("https") && url.host().is_some() => Ok(url),
         _ => fault("BOT_LIST_URL", "is not an https address"),
+    }
+}
+
+/// A comma list of ids; none when the variable is not set.
+fn ids(set: impl Fn(&str) -> Option<String>, name: &'static str) -> Result<Vec<u64>, Fault> {
+    let list = set(name).unwrap_or_default();
+    let items = list.split(',').map(str::trim).filter(|i| !i.is_empty());
+    let parsed = items.map(|i| i.parse::<u64>().ok().filter(|id| *id != 0));
+    match parsed.collect() {
+        Some(ids) => Ok(ids),
+        None => fault(name, "is not a comma list of ids"),
     }
 }
 
@@ -131,6 +159,10 @@ mod tests {
             ("BOT_TOKEN_FILE", path),
             ("BOT_GUILDS", "11, 12,"),
             ("BOT_NOTICE_ROOM", "13"),
+            ("BOT_TRIAL_WEBHOOK", "14"),
+            ("BOT_QUIET_ROOMS", "15,16"),
+            ("BOT_QUIET_ROLES", "17"),
+            ("BOT_RU_ROOMS", " 18 , 19,"),
             ("STATE_DIRECTORY", "/var/lib/x"),
         ]))
         .unwrap();
@@ -140,6 +172,10 @@ mod tests {
             [11, 12]
         );
         assert_eq!(settings.notice_room.map(|r| r.get()), Some(13));
+        assert_eq!(settings.trial_webhook, Some(14));
+        assert_eq!(settings.quiet_rooms, [15, 16]);
+        assert_eq!(settings.quiet_roles, [17]);
+        assert_eq!(settings.ru_rooms, [18, 19]);
         assert_eq!(settings.list_url.to_string(), DEFAULT_LIST_URL);
         let printed = format!("{settings:?}");
         assert!(
@@ -161,6 +197,7 @@ mod tests {
         .unwrap();
         assert_eq!(settings.token.expose(), TOKEN);
         assert!(settings.notice_room.is_none() && settings.state_dir.is_none());
+        assert!(settings.trial_webhook.is_none() && settings.ru_rooms.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -214,6 +251,38 @@ mod tests {
                     ("BOT_NOTICE_ROOM", "x"),
                 ],
                 "BOT_NOTICE_ROOM",
+            ),
+            (
+                &[
+                    ("BOT_TOKEN_FILE", good),
+                    ("BOT_GUILDS", "11"),
+                    ("BOT_TRIAL_WEBHOOK", "14,15"),
+                ],
+                "BOT_TRIAL_WEBHOOK",
+            ),
+            (
+                &[
+                    ("BOT_TOKEN_FILE", good),
+                    ("BOT_GUILDS", "11"),
+                    ("BOT_QUIET_ROOMS", "#general"),
+                ],
+                "BOT_QUIET_ROOMS",
+            ),
+            (
+                &[
+                    ("BOT_TOKEN_FILE", good),
+                    ("BOT_GUILDS", "11"),
+                    ("BOT_QUIET_ROLES", "0"),
+                ],
+                "BOT_QUIET_ROLES",
+            ),
+            (
+                &[
+                    ("BOT_TOKEN_FILE", good),
+                    ("BOT_GUILDS", "11"),
+                    ("BOT_RU_ROOMS", "1;2"),
+                ],
+                "BOT_RU_ROOMS",
             ),
             (
                 &[

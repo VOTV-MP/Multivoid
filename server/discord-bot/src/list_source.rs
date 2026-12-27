@@ -16,8 +16,9 @@ use std::sync::Arc;
 use std::time::{Duration, Instant};
 use tokio::sync::Mutex;
 
-/// The whole request: connecting, the head and the body.
-const TIMEOUT: Duration = Duration::from_secs(4);
+/// The whole request: connecting, the head and the body. Long, since the asker has been told
+/// "thinking" already and the list server can take several seconds.
+const TIMEOUT: Duration = Duration::from_secs(8);
 /// A longer answer is not read to its end.
 const BODY_MAX: usize = 1024 * 1024;
 const KEEP: Duration = Duration::from_secs(10);

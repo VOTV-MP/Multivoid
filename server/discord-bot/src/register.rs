@@ -1,13 +1,40 @@
 //! The commands as Discord holds them for each server, written only when they differ from the
 //! bot's table. A command of a server is used in that server only.
 
-use crate::commands::COMMANDS;
+use crate::commands::{Input, COMMANDS};
 use crate::rest_error::{persist, Failure};
+use crate::texts::Pair;
 use std::collections::{BTreeMap, HashMap};
 use twilight_http::Client;
-use twilight_model::application::command::{Command, CommandType};
+use twilight_model::application::command::{
+    Command, CommandOption, CommandOptionType, CommandType,
+};
 use twilight_model::id::marker::GuildMarker;
 use twilight_model::id::Id;
+
+fn russian(text: &Pair) -> HashMap<String, String> {
+    HashMap::from([("ru".to_string(), text.ru.to_string())])
+}
+
+fn option_of(input: &Input) -> CommandOption {
+    CommandOption {
+        autocomplete: None,
+        channel_types: None,
+        choices: None,
+        description: input.description.en.to_string(),
+        description_localizations: Some(russian(input.description)),
+        kind: CommandOptionType::String,
+        max_length: Some(input.longest),
+        max_value: None,
+        min_length: None,
+        min_value: None,
+        name: input.name.to_string(),
+        name_localizations: None,
+        options: None,
+        file_types: None,
+        required: Some(true),
+    }
+}
 
 /// The table as Discord's records.
 fn ours() -> Vec<Command> {
@@ -20,10 +47,7 @@ fn ours() -> Vec<Command> {
                 contexts: None,
                 default_member_permissions: None,
                 description: command.description.en.to_string(),
-                description_localizations: Some(HashMap::from([(
-                    "ru".to_string(),
-                    command.description.ru.to_string(),
-                )])),
+                description_localizations: Some(russian(command.description)),
                 dm_permission: None,
                 guild_id: None,
                 id: None,
@@ -32,7 +56,7 @@ fn ours() -> Vec<Command> {
                 name: command.name.to_string(),
                 name_localizations: None,
                 nsfw: None,
-                options: Vec::new(),
+                options: command.input.iter().map(option_of).collect(),
                 version: Id::new(1),
             }
         })
@@ -40,33 +64,56 @@ fn ours() -> Vec<Command> {
 }
 
 /// What of a command the bot sets. Discord's ids and versions are its own.
-type Set<'a> = (
-    &'a str,
-    u8,
-    &'a str,
-    BTreeMap<&'a str, &'a str>,
-    BTreeMap<&'a str, &'a str>,
-    usize,
-);
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct Set<'a> {
+    name: &'a str,
+    kind: u8,
+    description: &'a str,
+    name_words: Words<'a>,
+    description_words: Words<'a>,
+    options: Vec<OptionSet<'a>>,
+}
+
+#[derive(Debug, PartialEq, Eq, PartialOrd, Ord)]
+struct OptionSet<'a> {
+    name: &'a str,
+    kind: &'static str,
+    description: &'a str,
+    description_words: Words<'a>,
+    required: bool,
+    longest: Option<u16>,
+}
+
+type Words<'a> = BTreeMap<&'a str, &'a str>;
+
+fn words(map: &Option<HashMap<String, String>>) -> Words<'_> {
+    map.iter()
+        .flatten()
+        .map(|(k, v)| (k.as_str(), v.as_str()))
+        .collect()
+}
+
+fn option_set(option: &CommandOption) -> OptionSet<'_> {
+    OptionSet {
+        name: &option.name,
+        kind: option.kind.kind(),
+        description: &option.description,
+        description_words: words(&option.description_localizations),
+        required: option.required == Some(true),
+        longest: option.max_length,
+    }
+}
 
 fn set_of(commands: &[Command]) -> Vec<Set<'_>> {
-    fn words(map: &Option<HashMap<String, String>>) -> BTreeMap<&str, &str> {
-        map.iter()
-            .flatten()
-            .map(|(k, v)| (k.as_str(), v.as_str()))
-            .collect()
-    }
     let mut set: Vec<Set> = commands
         .iter()
-        .map(|c| {
-            (
-                c.name.as_str(),
-                u8::from(c.kind),
-                c.description.as_str(),
-                words(&c.name_localizations),
-                words(&c.description_localizations),
-                c.options.len(),
-            )
+        .map(|c| Set {
+            name: &c.name,
+            kind: u8::from(c.kind),
+            description: &c.description,
+            name_words: words(&c.name_localizations),
+            description_words: words(&c.description_localizations),
+            options: c.options.iter().map(option_set).collect(),
         })
         .collect();
     set.sort();
@@ -127,13 +174,22 @@ pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) {
 #[cfg(test)]
 mod tests {
     use super::{ours, set_of};
+    use crate::texts::{CODE_COMMAND, GAMES_COMMAND};
 
     #[test]
     fn what_discord_sends_back_for_our_table_is_no_difference() {
         let held = r#"[{"id":"9","application_id":"2","guild_id":"11","version":"42","type":1,
+            "name":"code","name_localizations":null,"description":"What an error code means",
+            "description_localizations":{"ru":"CODE"},"default_member_permissions":null,
+            "nsfw":false,"options":[{"type":3,"name":"code","name_localizations":null,
+            "description":"What an error code means","description_localizations":{"ru":"CODE"},
+            "required":true,"max_length":12}]},
+           {"id":"8","application_id":"2","guild_id":"11","version":"42","type":1,
             "name":"games","name_localizations":null,"description":"Which games are open right now",
-            "description_localizations":{"ru":"RU"},"default_member_permissions":null,"nsfw":false}]"#
-            .replace("RU", crate::texts::GAMES_COMMAND.ru);
+            "description_localizations":{"ru":"GAMES"},"default_member_permissions":null,
+            "nsfw":false}]"#
+            .replace("CODE", CODE_COMMAND.ru)
+            .replace("GAMES", GAMES_COMMAND.ru);
         let held: Vec<twilight_model::application::command::Command> =
             serde_json::from_str(&held).unwrap();
         assert_eq!(set_of(&held), set_of(&ours()));
@@ -148,8 +204,23 @@ mod tests {
         untranslated[0].description_localizations = None;
         let mut extra = ours();
         extra.extend(ours());
-        extra[1].name = "old".into();
-        for held in [described, untranslated, extra, Vec::new()] {
+        extra[2].name = "old".into();
+        let mut optional = ours();
+        optional[1].options[0].required = None;
+        let mut longer = ours();
+        longer[1].options[0].max_length = Some(13);
+        let mut bare = ours();
+        bare[1].options.clear();
+        let held = [
+            described,
+            untranslated,
+            extra,
+            optional,
+            longer,
+            bare,
+            Vec::new(),
+        ];
+        for held in held {
             assert_ne!(set_of(&held), set_of(&same));
         }
     }

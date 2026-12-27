@@ -18,6 +18,18 @@ impl Lang {
             _ => Lang::En,
         }
     }
+
+    /// The language of a message, which comes with no locale: any Russian letter makes it
+    /// Russian; with no letter at all the room's own language stands.
+    pub fn of_words(words: &str, russian_room: bool) -> Lang {
+        let cyrillic = |c| ('\u{400}'..='\u{4ff}').contains(&c);
+        let wordless = !words.chars().any(char::is_alphabetic);
+        if words.chars().any(cyrillic) || (wordless && russian_room) {
+            Lang::Ru
+        } else {
+            Lang::En
+        }
+    }
 }
 
 /// One text in both languages.
@@ -61,6 +73,9 @@ texts! {
             "Список игр не отвечает. Попробуйте через минуту.";
     SLOW: "Too many commands, wait a minute.", "Слишком много команд, подождите минуту.";
     NO_NAME: "(no name)", "(без названия)";
+    CODE_COMMAND: "What an error code means", "Что значит код ошибки";
+    NO_CODE: "There is no code like that. They look like `MV-T01`.",
+             "Такого кода нет. Коды выглядят так: `MV-T01`.";
 }
 
 #[cfg(test)]

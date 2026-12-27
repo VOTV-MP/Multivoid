@@ -1,12 +1,16 @@
 //! PelBot's program: the settings, the start, and the gateway's loop, in which an event comes
-//! in, `commands` says what to do and one answer goes out. What it does and how it is run is in
-//! the README beside this crate.
+//! in, `commands` or `code_answer` says what to do and one answer goes out. What it does and
+//! how it is run is in the README beside this crate.
 
+mod code_answer;
+mod code_finder;
+mod code_table;
 mod commands;
 mod foreign_text;
 mod games;
 mod limits;
 mod list_source;
+mod recent;
 mod register;
 mod rest_error;
 mod secret;
@@ -14,6 +18,8 @@ mod settings;
 mod start_notice;
 mod texts;
 
+use crate::code_answer::{CodeAnswers, Heard, Rooms};
+use crate::code_table::CodeTable;
 use crate::commands::{Action, Ask, Commands};
 use crate::list_source::ListSource;
 use crate::rest_error::Failure;
@@ -29,7 +35,7 @@ use twilight_gateway::{
 };
 use twilight_http::Client;
 use twilight_model::application::interaction::Interaction;
-use twilight_model::channel::message::{AllowedMentions, MessageFlags};
+use twilight_model::channel::message::{AllowedMentions, Message, MessageFlags};
 use twilight_model::gateway::CloseCode;
 
 /// Answers being worked on at once; the next one is told the bot is busy.
@@ -50,8 +56,10 @@ struct Desk {
     list: ListSource,
     /// Answers that wait for the list.
     work: Arc<Semaphore>,
-    /// "Slow down" answers on their way out.
-    refusals: Arc<Semaphore>,
+    /// Answers given at once, on their way out: a code, "slow down".
+    at_once: Arc<Semaphore>,
+    /// Replies to messages on their way out.
+    replies: Arc<Semaphore>,
 }
 
 fn main() {
@@ -96,6 +104,11 @@ fn list_of(url: Uri) -> ListSource {
 
 async fn serve(settings: Settings) {
     eprintln!("PelBot: starting, version {}", env!("CARGO_PKG_VERSION"));
+    if let Some(webhook) = settings.trial_webhook {
+        eprintln!(
+            "PelBot: TRIAL: webhook {webhook} is answered as a person. For a demo server only."
+        );
+    }
     let http = Client::builder()
         .token(settings.token.expose().to_string())
         .default_allowed_mentions(AllowedMentions::default())
@@ -107,7 +120,8 @@ async fn serve(settings: Settings) {
         http,
         list: list_of(settings.list_url),
         work: Arc::new(Semaphore::new(AT_ONCE)),
-        refusals: Arc::new(Semaphore::new(AT_ONCE)),
+        at_once: Arc::new(Semaphore::new(AT_ONCE)),
+        replies: Arc::new(Semaphore::new(AT_ONCE)),
     });
 
     // Beside the gateway: no network at the start holds nothing else up.
@@ -120,13 +134,26 @@ async fn serve(settings: Settings) {
         }
     });
 
-    let config = ConfigBuilder::new(settings.token.expose().to_string(), Intents::empty()).build();
+    let intents = Intents::GUILD_MESSAGES | Intents::MESSAGE_CONTENT;
+    let config = ConfigBuilder::new(settings.token.expose().to_string(), intents).build();
     let mut shard = Shard::with_config(ShardId::ONE, config);
-    let mut commands = Commands::new(settings.guilds.iter().map(|g| g.get()).collect());
+    let table = CodeTable::built_in().unwrap_or_else(|| stop("the code table is broken"));
+    let table = Arc::new(table);
+    let guilds: Vec<u64> = settings.guilds.iter().map(|g| g.get()).collect();
+    let mut commands = Commands::new(guilds.clone(), table.clone());
+    let rooms = Rooms {
+        guilds,
+        trial_webhook: settings.trial_webhook,
+        quiet: settings.quiet_rooms,
+        quiet_roles: settings.quiet_roles,
+        russian: settings.ru_rooms,
+    };
+    let mut codes = CodeAnswers::new(rooms, table);
+    let wanted = EventTypeFlags::INTERACTION_CREATE | EventTypeFlags::MESSAGE_CREATE;
     let mut hour = tokio::time::interval_at(tokio::time::Instant::now() + HOUR, HOUR);
     loop {
         tokio::select! {
-            item = shard.next_event(EventTypeFlags::INTERACTION_CREATE) => match item {
+            item = shard.next_event(wanted) => match item {
                 // The library resumes and waits longer after each failure by itself.
                 None => stop("the gateway closed the connection for good"),
                 Some(Err(error)) => eprintln!("PelBot: gateway: {}", match error.kind() {
@@ -142,6 +169,7 @@ async fn serve(settings: Settings) {
                 Some(Ok(Event::InteractionCreate(event))) => {
                     take(&desk, &mut commands, event.0);
                 }
+                Some(Ok(Event::MessageCreate(event))) => hear(&desk, &mut codes, &event),
                 Some(Ok(_)) => {}
             },
             _ = hour.tick() => eprintln!("PelBot: {} commands in the last hour", commands.take_asked()),
@@ -153,7 +181,7 @@ async fn serve(settings: Settings) {
 /// loop waits for nothing.
 fn take(desk: &Arc<Desk>, commands: &mut Commands, interaction: Interaction) {
     let ask = Ask::of(&interaction);
-    let refusal = match commands.answer(&ask, Instant::now()) {
+    let said = match commands.answer(&ask, Instant::now()) {
         Action::Ignore => return,
         Action::Say(text) => text,
         Action::NeedList(lang) => match desk.work.clone().try_acquire_owned() {
@@ -165,23 +193,51 @@ fn take(desk: &Arc<Desk>, commands: &mut Commands, interaction: Interaction) {
                 });
                 return;
             }
-            Err(_) => texts::SLOW.get(lang),
+            Err(_) => texts::SLOW.get(lang).to_string(),
         },
     };
     // Past this many on their way out, the asker hears nothing: a flood costs no more than that.
-    let Ok(permit) = desk.refusals.clone().try_acquire_owned() else {
+    let Ok(permit) = desk.at_once.clone().try_acquire_owned() else {
         return;
     };
     let desk = desk.clone();
     tokio::spawn(async move {
         let _permit = permit;
         let request = desk.http.interaction(interaction.application_id);
-        let response = commands::say(refusal);
+        let response = commands::say(&said);
         if let Err(error) = request
             .create_response(interaction.id, &interaction.token, &response)
             .await
         {
-            eprintln!("PelBot: refusing a command: {}", Failure::of(&error));
+            eprintln!("PelBot: answering a command: {}", Failure::of(&error));
+        }
+    });
+}
+
+/// One message: an answer only where `code_answer` finds one is due.
+fn hear(desk: &Arc<Desk>, codes: &mut CodeAnswers, message: &Message) {
+    let Some(reply) = codes.on_message(&Heard::of(message), Instant::now()) else {
+        return;
+    };
+    let Ok(permit) = desk.replies.clone().try_acquire_owned() else {
+        return;
+    };
+    let (desk, room, to) = (desk.clone(), message.channel_id, message.id);
+    tokio::spawn(async move {
+        let _permit = permit;
+        // A reply that pings nobody, and no error if the message is gone by now.
+        let mentions = AllowedMentions::default();
+        let sent = desk
+            .http
+            .create_message(room)
+            .content(&reply.0)
+            .reply(to)
+            .fail_if_not_exists(false)
+            .flags(MessageFlags::SUPPRESS_EMBEDS)
+            .allowed_mentions(Some(&mentions))
+            .await;
+        if let Err(error) = sent {
+            eprintln!("PelBot: answering a message: {}", Failure::of(&error));
         }
     });
 }

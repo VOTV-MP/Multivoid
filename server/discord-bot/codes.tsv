@@ -1,0 +1,88 @@
+MV-J01	Couldn't reach the server list. Check your internet and firewall.	Не удалось связаться со списком серверов. Проверьте интернет и брандмауэр.
+MV-J02	The server list gave a wrong address for this host. The host should host again.	Список серверов дал неверный адрес хоста. Хосту нужно создать игру заново.
+MV-J03	The join failed before it started. The reason is in your log.	Подключение сорвалось, не начавшись. Причина записана в вашем логе.
+MV-J04	Couldn't start the connection. Restart the game.	Не удалось начать подключение. Перезапустите игру.
+MV-J05	The join took too long. Only old builds of the mod show this code, update the mod.	Вход занял слишком много времени. Этот код показывают только старые сборки мода, обновите мод.
+MV-J06	The join stopped because the game was closing.	Вход прервался, потому что игра закрывалась.
+MV-J07	The host has another version of the game. You need the same one.	У хоста другая версия игры. Нужна одинаковая.
+MV-J08	The host has a newer build of the mod. Update yours.	У хоста сборка мода новее. Обновите свою.
+MV-J09	The host has an older build of the mod. The host needs to update.	У хоста сборка мода старее. Обновиться нужно хосту.
+MV-J10	Couldn't start the key exchange with the host. Try again.	Не удалось начать обмен ключами с хостом. Попробуйте ещё раз.
+MV-J11	The host sent a key request your build can't read. Install the same build.	Хост прислал запрос ключа, который ваша сборка не понимает. Поставьте одинаковые сборки.
+MV-J12	The host's key didn't pass the check. Try again. If it repeats, report it with logs.	Ключ хоста не прошёл проверку. Попробуйте ещё раз. Если повторяется, отправьте репорт с логами.
+MV-J13	The server needs a password, but the game doesn't know which host it is connecting to. Join from the server list or by code.	На сервере стоит пароль, но игра не знает, к какому хосту подключается. Зайдите через список серверов или по коду.
+MV-J14	The server has a password. Ask the host for it.	На сервере стоит пароль. Спросите его у хоста.
+MV-J15	Your PC couldn't compute the password proof. Restart the game.	Ваш ПК не смог вычислить подтверждение пароля. Перезапустите игру.
+MV-J16	Couldn't send your key proof to the host. Try again.	Не удалось отправить хосту подтверждение ключа. Попробуйте ещё раз.
+MV-J17	Your internet can't send data fast enough. Usually it's weak or busy with something else.	Ваш интернет не успевает отправлять данные. Обычно он слабый или занят чем-то ещё.
+MV-J18	You left the game yourself.	Вы вышли сами.
+MV-J19	Your PC has no connection to the signaling server. The problem is on your side: internet or firewall.	У вашего ПК нет связи с signaling-сервером. Проблема у вас: интернет или брандмауэр.
+MV-J20	The host didn't answer through the server list. It's offline or reconnecting, try again in a minute.	Список серверов не дождался ответа от хоста. Хост не в сети или переподключается, попробуйте через минуту.
+MV-J21	The host never finished preparing its world. The host should load the world and host again. If it repeats, report it with the host's logs.	Хост так и не подготовил мир. Хосту нужно загрузить мир и создать игру заново. Если повторяется, отправьте репорт с логами хоста.
+MV-J22	The world download stopped: nothing came for 20 seconds. Try again.	Загрузка мира остановилась: 20 секунд ничего не приходило. Попробуйте ещё раз.
+MV-J23	The host stopped sending the world or the connection stopped delivering it. Try again.	Мир перестал приходить: хост перестал его отправлять или пропала связь. Попробуйте ещё раз.
+MV-J24	The host's world didn't load on your PC. Report it with logs from both.	Мир хоста не загрузился на вашем ПК. Отправьте репорт с логами с обоих ПК.
+MV-J25	The world arrived damaged or couldn't be written to your disk. Check free space and try again.	Мир пришёл повреждённым или не записался на диск. Проверьте свободное место и попробуйте ещё раз.
+MV-J26	The host didn't send your inventory. Try again.	Хост не отправил ваш инвентарь. Попробуйте ещё раз.
+MV-J27	The world loaded, but your game never finished settling into it. Try again. If it repeats, report it.	Мир загрузился, но войти в него до конца не получилось. Попробуйте ещё раз. Если повторяется, отправьте репорт.
+MV-J28	`net.ice` in `multivoid.ini` is not `all` or `relay`, or the file can't be read. Set Route (ICE) again in `Settings > Multiplayer: Connection`. If you edited the file, save it as UTF-8. Hosting is blocked by this too.	`net.ice` в `multivoid.ini` не `all` и не `relay`, или файл не читается. Выберите «Маршрут (ICE)» заново в `Настройки > Мультиплеер: Подключение`. Если правили файл, сохраните его в UTF-8. Создать свою игру с этой ошибкой тоже не получится.
+MV-J29	Route (ICE) is set to Relay only, but this session has no relay server. Change it in `Settings > Multiplayer: Connection`.	«Маршрут (ICE)» стоит на «Только relay», а у этой сессии нет relay-сервера. Измените его в `Настройки > Мультиплеер: Подключение`.
+MV-J30	This is a Port forwarding (UDP) game, joining it shows the host your IP, and your Route (ICE) is Relay only. Join another game or change Route (ICE) in `Settings > Multiplayer: Connection`.	Это игра с пробросом порта, при входе хост увидит ваш IP, а у вас стоит «Только relay». Зайдите в другую игру или измените «Маршрут (ICE)» в `Настройки > Мультиплеер: Подключение`.
+MV-J31	The game couldn't leave the world for the main menu. Restart it.	Игра не смогла выйти из мира в главное меню. Перезапустите её.
+MV-J32	The mod can't work with this version of the game. You need 0.9.0n, or an update of the mod.	Мод не работает с этой версией игры. Нужна 0.9.0n или обновление мода.
+MV-J33	The host sent data your build can't read. Install the same build of the mod.	Хост прислал данные, которые ваша сборка не понимает. Поставьте одинаковые сборки мода.
+MV-J34	`Master server and relay` is off. Turn it on in `Settings > Multiplayer: Connection`. Join by IP works without it.	Выключен `Мастер-сервер и relay`. Включите его в `Настройки > Мультиплеер: Подключение`. По IP можно зайти и без него.
+MV-J35	There is no game with this code. Check the code, it stops working when the host closes the game.	Игры с таким кодом нет. Проверьте код, он перестаёт работать, когда хост закрывает игру.
+MV-J36	The server list is busy. Try again a bit later.	Список серверов занят. Попробуйте чуть позже.
+MV-J37	Too many tries with a code. Wait a minute.	Слишком много попыток ввести код. Подождите минуту.
+MV-J38	This server list doesn't support join codes.	Этот список серверов не поддерживает вход по коду.
+MV-J39	Another program uses the UDP port, often a second copy of the game. Close it or change the port in `Settings > Multiplayer: Hosting`.	UDP-порт занят другой программой, часто второй копией игры. Закройте её или смените порт в `Настройки > Мультиплеер: Создание игры`.
+MV-H01	Wrong password.	Неверный пароль.
+MV-H02	The server has a password. Ask the host for it.	На сервере стоит пароль. Спросите его у хоста.
+MV-H03	Too many password tries. Wait ten minutes.	Слишком много попыток ввести пароль. Подождите десять минут.
+MV-H04	The host couldn't check the password. Try again.	Хост не смог проверить пароль. Попробуйте ещё раз.
+MV-H05	Your player key didn't pass the check. Join again. If it repeats, report it with logs.	Ваш ключ игрока не прошёл проверку. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H06	The host didn't get your player key. Join again. If it repeats, report it with logs.	Хост не получил ваш ключ игрока. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H07	Your player key changed during the connection. Join again. If it repeats, report it with logs.	Ваш ключ игрока изменился во время подключения. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H08	The host couldn't read the first packet of your game. Join again. If it repeats, report it with logs.	Хост не смог прочитать первый пакет от вашей игры. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H09	Your game greeted the host twice on one connection. Join again. If it repeats, report it with logs.	Ваша игра дважды поздоровалась с хостом в одном соединении. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H10	Your game sent its key too early. Join again. If it repeats, report it with logs.	Ваша игра прислала ключ слишком рано. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H11	The host couldn't read your player key. Join again. If it repeats, report it with logs.	Хост не смог прочитать ваш ключ игрока. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H12	Your game sent data before its key was checked. Join again. If it repeats, report it with logs.	Ваша игра прислала данные до проверки ключа. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H13	The host got a broken packet. Join again. If it repeats, report it with logs.	Хосту пришёл повреждённый пакет. Зайдите снова. Если повторяется, отправьте репорт с логами.
+MV-H14	The host's PC couldn't make a random number for the key check. The host should restart the game.	ПК хоста не смог получить случайное число для проверки ключа. Хосту нужно перезапустить игру.
+MV-H15	The host couldn't send its key request. Try again.	Хост не смог отправить запрос ключа. Попробуйте ещё раз.
+MV-H16	The host waited too long for your player key. Try again.	Хост не дождался вашего ключа игрока. Попробуйте ещё раз.
+MV-H17	Too many players were joining and your connection was the slowest. Try again.	Подключалось слишком много игроков, а ваше соединение было самым медленным. Попробуйте ещё раз.
+MV-H18	You are banned on this server.	Вы забанены на этом сервере.
+MV-H19	You were just banned. The message says who did it.	Вас только что забанили. Кто именно, написано в сообщении.
+MV-H20	You were kicked. The message says who did it.	Вас кикнули. Кто именно, написано в сообщении.
+MV-H21	The server is full.	Сервер заполнен.
+MV-H22	The host has another version of the game. You need the same one.	У хоста другая версия игры. Нужна одинаковая.
+MV-H23	The host has another build of the mod. You need the same one.	У хоста другая сборка мода. Нужна одинаковая.
+MV-H24	Somebody joined again with your player key, so this connection was closed.	С вашим ключом игрока зашли ещё раз, поэтому это подключение закрыто.
+MV-H25	The host closed the game.	Хост закрыл игру.
+MV-H26	The host couldn't send data fast enough. Usually it's the host's internet.	Хост не успевал отправлять данные. Обычно дело в интернете хоста.
+MV-H27	The host couldn't accept the connection. Try again.	Хост не смог принять подключение. Попробуйте ещё раз.
+MV-H28	The host closed the connection. The reason is in the message on the screen.	Хост закрыл соединение. Причина написана в сообщении на экране.
+MV-H29	Too many connections from your address in a short time. Wait a bit.	Слишком много подключений с вашего адреса за короткое время. Подождите немного.
+MV-H30	The host has the build from Thunderstore or GitHub and yours is another one. Update through the mod manager or install the whole zip from GitHub.	У хоста сборка с Thunderstore или GitHub, а у вас другая. Обновитесь через менеджер модов или скачайте zip с GitHub и распакуйте его целиком.
+MV-H31	The host has a build somebody made themselves (unsigned), and you have the one from Thunderstore or GitHub. Install the same build, or the host turns on `Allow other mod builds`.	У хоста самодельная сборка (без подписи), а у вас с Thunderstore или GitHub. Поставьте одинаковые сборки, или пусть хост включит `Разрешить другие сборки мода`.
+MV-H32	Your game sent the host too much data, a normal game never sends that much. Wait ten minutes. If it repeats, report it with logs.	Ваша игра отправила хосту слишком много данных, обычная игра столько не шлёт. Подождите десять минут. Если повторяется, отправьте репорт с логами.
+MV-H33	Your game asked for the world twice. It's a bug, report it with logs.	Ваша игра дважды запросила мир. Это баг, отправьте репорт с логами.
+MV-H34	Your game said it was ready too many times. It's a bug, report it with logs.	Ваша игра слишком много раз сообщила, что готова. Это баг, отправьте репорт с логами.
+MV-H35	The host sent you to the crematorium, it's one of the host's ways to remove a player.	Хост отправил вас в крематорий, это один из способов хоста убрать игрока.
+MV-H36	The host's world is over 128 MB and can't be downloaded. The host can remove some objects or start a new world.	Мир хоста больше 128 МБ, скачать его нельзя. Хост может убрать часть предметов или начать новый мир.
+MV-H37	Your game sent a broken file. It's a bug, report it with logs.	Ваша игра прислала повреждённый файл. Это баг, отправьте репорт с логами.
+MV-H38	The host couldn't send its world. The host should host again. If it repeats, report it with the host's log.	Хост не смог отправить свой мир. Хосту нужно создать игру заново. Если повторяется, отправьте репорт с логом хоста.
+MV-H39	Your game sent broken pictures three times. It's a bug, report it with logs.	Ваша игра три раза прислала повреждённые картинки. Это баг, отправьте репорт с логами.
+MV-H40	The host can't read your game's data. Install the same build of the mod.	Хост не понимает данные вашей игры. Поставьте одинаковые сборки мода.
+MV-H41	You have the same player key as the host, usually two games on one PC. Give the second game its own mod folder, for example another profile in the mod manager.	У вас тот же ключ игрока, что у хоста, обычно это две игры на одном ПК. Дайте второй игре свою папку мода, например другой профиль в менеджере модов.
+MV-H42	A wisp threw you out, as in single player. You can join again.	Огонёк (wisp) выбросил вас из игры, как в одиночной. Можно зайти снова.
+MV-H43	A wisp closed the host's game. It's not a bug.	Огонёк (wisp) закрыл игру хоста. Это не баг.
+MV-H44	The mod can't find its folder with your files. Connect the drive again or choose the folder in `Settings > Multiplayer: Mod files`.	Мод не нашёл папку с вашими файлами. Подключите диск обратно или выберите папку в `Настройки > Мультиплеер: Файлы мода`.
+MV-T01	The host didn't answer. The host is offline, froze or has just restarted the game, wait a minute. If the host is fine: check that you both have the same build, allow `VotV-Win64-Shipping.exe` in the firewall (UDP) on both PCs, and turn off VPN and DPI bypass tools (zapret, GoodbyeDPI).	Хост не ответил. Он не в сети, завис или только что перезапустил игру, подождите минуту. Если у хоста всё в порядке: проверьте, что сборки одинаковые, разрешите `VotV-Win64-Shipping.exe` в брандмауэре (UDP) на обоих ПК, выключите VPN и обход DPI (zapret, GoodbyeDPI).
+MV-T02	No route to the host through its firewall or router. In Port forwarding (UDP) mode the host has to forward the UDP port and allow the game in the firewall. NAT traversal / relay needs no open port.	До хоста не достучаться: мешает его брандмауэр или роутер. В режиме «Проброс порта (UDP)» хосту нужно пробросить UDP-порт и разрешить игру в брандмауэре. В режиме NAT traversal / relay порт открывать не нужно.
+MV-T03	The server list couldn't reach the host. The host should check that `Master server and relay` is on and host again.	Список серверов не смог связаться с хостом. Хосту нужно проверить, что включён `Мастер-сервер и relay`, и создать игру заново.
+MV-T04	The connection to the host couldn't be set up. Try again.	Не удалось установить соединение с хостом. Попробуйте ещё раз.
+MV-T05	The connection was lost. Join again.	Связь прервалась. Зайдите снова.

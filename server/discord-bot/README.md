@@ -1,20 +1,32 @@
 # coop-discord-bot
 
-The Discord bot of the project. It has one command, `/games`: how many games are open, how
-many people play, and up to 15 of the games, answered to the asker alone in Russian for a
-Russian Discord and in English for every other.
+The Discord bot of the project. It answers in Russian or in English.
+
+- `/games`: how many games are open, how many people play, and up to 15 of the games, to the
+  asker alone, in the language of the asker's Discord.
+- `/code`: what an error code of the mod means (`MV-T01`, or `T01` alone), to the asker alone.
+- A code written in a message gets a reply with its line, at most three codes, with no ping. A
+  code explained in a room is not explained there again for ten minutes. The reply is Russian if
+  the message has Russian letters; with no letters at all, the room decides.
+
+The texts of the codes are in `codes.tsv`; a test holds them to the codes the mod can show.
 
 - It reads the public list the game's own browser reads, when somebody asks, and keeps one
   answer for ten seconds. Of each game it reads the name, the seats and the lock, nothing else.
 - A lobby's name is a stranger's text: it is cut to one short plain line with no markup, no
   link and no mention, and every answer has mentions switched off.
-- Five commands a minute for one person, sixty in all. Nothing is stored about anybody.
-- It asks for no intent: it reads no message. It connects out only and opens no port.
+- It reads messages only to find codes: nothing of a message is kept or logged. Nothing is read
+  from a link or a quoted line. Bots and webhooks get no reply.
+- Five commands a minute for one person, sixty in all; three replies to one person, thirty in
+  all. It connects out only and opens no port.
 - At the start it writes its commands where Discord holds different ones, and says one line in
   the moderators' room, at most once in ten minutes.
 
 A server that is not listed in `BOT_GUILDS`, and a direct message, get no answer. The bot
 being down changes nothing for a player: neither the mod nor the list server knows of it.
+
+The application needs the Message Content intent switched on (Developer Portal, its Bot page);
+without it Discord closes the connection and the bot stops.
 
 ## Environment
 
@@ -24,6 +36,10 @@ being down changes nothing for a player: neither the mod nor the list server kno
 | `BOT_GUILDS` | ids of the servers it answers, comma separated; required |
 | `BOT_LIST_URL` | the list's address, https only; default the official master's `/v1/lobbies` |
 | `BOT_NOTICE_ROOM` | id of the room for the start line; optional |
+| `BOT_QUIET_ROOMS` | ids of rooms where no message is replied to; comma separated |
+| `BOT_QUIET_ROLES` | ids of roles whose holders' messages are not replied to |
+| `BOT_RU_ROOMS` | ids of rooms answered in Russian when a message has no words |
+| `BOT_TRIAL_WEBHOOK` | one webhook id replied to like a person; for a demo server only |
 | `STATE_DIRECTORY` | where the time of the last start line is kept |
 
 A missing or malformed value, a refused token and a fatal close of the gateway end the program
