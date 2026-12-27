@@ -2965,6 +2965,9 @@ msgstr "[[That is not a model the host can print.]]"
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
 
+msgid "That is too far away to build."
+msgstr "[[That is too far away to build.]]"
+
 msgid "That is your own game."
 msgstr "[[That is your own game.]]"
 
@@ -3248,6 +3251,9 @@ msgstr "[[The host could not accept the connection.]]"
 
 msgid "The host could not be asked; try again."
 msgstr "[[The host could not be asked; try again.]]"
+
+msgid "The host could not build that."
+msgstr "[[The host could not build that.]]"
 
 msgid "The host could not check the password."
 msgstr "[[The host could not check the password.]]"
@@ -4321,6 +4327,9 @@ msgstr "[[You can't do that while you are down.]]"
 
 msgid "You can't do that with this item."
 msgstr "[[You can't do that with this item.]]"
+
+msgid "You can't nail something that is being held."
+msgstr "[[You can't nail something that is being held.]]"
 
 msgid "You can't see that from there"
 msgstr "[[You can't see that from there]]"

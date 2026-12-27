@@ -28,34 +28,23 @@ namespace BW  = coop::building_watch;
 namespace BSD = coop::dev::building_state_drill;
 
 UE_FACT_FN(kRowDamage, "building_inert", L"customWall_C", L"damage", Declared);
-UE_FACT_FN(kRowFix, "building_inert", L"customWall_C", L"fix", Declared);
 UE_FACT_FN(kRowWetTick, "building_inert", L"customWall_wetConcrete_C", L"ReceiveTick", Declared);
 // One literal on one line: the fact-row tools read a row's function name from a single string.
 UE_FACT_FN(kRowOverlap, "building_inert", L"customWall_unfinished_C", L"BndEvt__customWall_unfinished_overlap_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowBuildWall, "building_inert", L"customWall_unfinished_C", L"buildWall", Declared);
-UE_FACT_FN(kRowBuilderUse, "building_inert", L"prop_wallbuilder_C", L"playerHandUse_LMB", Declared);
-UE_FACT_FN(kRowBuilderAdd, "building_inert", L"prop_wallbuilder_C", L"addWall", Declared);
-UE_FACT_FN(kRowNailUse, "building_inert", L"prop_nail_C", L"playerHandUse_LMB", Declared);
-UE_FACT_FN(kRowTryGetNail, "building_inert", L"mainPlayer_C", L"tryGetNail", Declared);
 UE_FACT_FN(kRowFixing, "building_inert", L"prop_wallfixer_C", L"fixing", Declared);
 
 constexpr int kTagDamage = 0x42494E30;  // 'BIN0'
-constexpr int kTagFix = 0x42494E31;
 constexpr int kTagWetTick = 0x42494E32;
 constexpr int kTagOverlap = 0x42494E33;
 constexpr int kTagBuildWall = 0x42494E34;
-constexpr int kTagBuilderUse = 0x42494E36;
-constexpr int kTagBuilderAdd = 0x42494E37;
-constexpr int kTagNailUse = 0x42494E39;
-constexpr int kTagTryGetNail = 0x42494E3A;
 constexpr int kTagFixing = 0x42494E3B;
 // The hint a player's own act is answered with, and the counters the drill reads.
 constexpr float kHintGapS = 10.f;   // world seconds between two hints said
-constexpr size_t kActCount = static_cast<size_t>(dev::Act::Count);
 float    g_lastHintAt = 0.f;
 bool     g_haveHint = false;
-uint32_t g_cancelled[kActCount];
-uint32_t g_requested[kActCount];
+uint32_t g_cancelled = 0;
+uint32_t g_requested = 0;
 
 // The display gate: one hint per kHintGapS of the world's own clock, read where the cancel runs.
 void SayHint(const char* row) {
@@ -81,22 +70,22 @@ void RequestHint(const char* row, uint32_t* counter) {
 
 SG::Verdict Verdict() { return ClientMustCancel() ? SG::Verdict::Cancel : SG::Verdict::Run; }
 
-// The rows this lane added for a client's own tools: each freed by the red client_build_off alone.
+// The row of a client's own cheat tool: freed by the red client_build_off alone.
 bool MustCancelBuild() {
     if (!ClientMustCancel()) return false;
     if (BSD::CurrentArm() != BSD::Arm::ClientBuildOff) return true;
     static bool sSaid = false;
     if (!sSaid) {
         sSaid = true;
-        UE_LOGW("building_inert: [dev] building_state_drill=client_build_off -- a client's own build tools run");
+        UE_LOGW("building_inert: [dev] building_state_drill=client_build_off -- a client's own cheat wallfixer runs");
     }
     return false;
 }
 
-SG::Verdict CancelBuild(dev::Act act, const char* row) {
+SG::Verdict CancelBuild(const char* row) {
     if (!MustCancelBuild()) return SG::Verdict::Run;
-    ++g_cancelled[static_cast<size_t>(act)];
-    RequestHint(row, &g_requested[static_cast<size_t>(act)]);
+    ++g_cancelled;
+    RequestHint(row, &g_requested);
     return SG::Verdict::Cancel;
 }
 
@@ -113,63 +102,6 @@ SG::Verdict OnWetTickPre(const SG::Call&) { return Verdict(); }
 SG::Verdict OnOverlapPre(const SG::Call&) { return Verdict(); }
 
 SG::Verdict OnBuildWallPre(const SG::Call&) { return ActVerdict("customWall_unfinished_C::buildWall"); }
-
-// The cancelled body leaves its out parameter as the caller set it, and the wallfixer's local starts false, which spends
-// concrete on a wall the host did not ask it to fix: `isFine` is written true, "this wall needs nothing".
-R::ParamOffset g_isFineOff{L"isFine"};
-SG::Verdict OnFixPre(const SG::Call& c) {
-    if (!ClientMustCancel()) return SG::Verdict::Run;
-    const int32_t off = g_isFineOff.Of(c.function);
-    if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) *out = 1;
-    RequestHint("customWall_C::fix", nullptr);
-    return SG::Verdict::Cancel;
-}
-
-SG::Verdict OnBuilderUsePre(const SG::Call&) {
-    return CancelBuild(dev::Act::BuilderUse, "prop_wallbuilder_C::playerHandUse_LMB");
-}
-
-// A tool's bool property cleared in place.
-bool ClearBool(void* obj, const wchar_t* name) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(obj), name, off, mask) || off < 0) return false;
-    *(static_cast<uint8_t*>(obj) + off) &= static_cast<uint8_t>(~mask);
-    return true;
-}
-
-// The release is the one caller of addWall. A cancelled one clears the tool's `editing`, so no ghost is left: the tool's
-// own tick shows its cube from `isHit && editing`. Its pivot and text widget stay shown until the right click, the one
-// path of the tool that hides them.
-SG::Verdict OnBuilderAddPre(const SG::Call& c) {
-    const SG::Verdict v = CancelBuild(dev::Act::BuilderAdd, "prop_wallbuilder_C::addWall");
-    if (v == SG::Verdict::Cancel && c.object) ClearBool(c.object, L"editing");
-    return v;
-}
-
-SG::Verdict OnNailUsePre(const SG::Call&) {
-    return CancelBuild(dev::Act::NailUse, "prop_nail_C::playerHandUse_LMB");
-}
-
-// The one nail source of the nailgun and the hammer: `success` is written false, as `isFine` is written above, so the
-// caller spawns nothing and spends no pocket nail.
-R::ParamOffset g_successOff{L"success"};
-SG::Verdict OnTryGetNailPre(const SG::Call& c) {
-    const SG::Verdict v = CancelBuild(dev::Act::TryGetNail, "mainPlayer_C::tryGetNail");
-    if (v != SG::Verdict::Cancel) return v;
-    const int32_t off = g_successOff.Of(c.function);
-    if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) {
-        *out = 0;
-        return v;
-    }
-    static bool sSaid = false;
-    if (!sSaid) {
-        sSaid = true;
-        UE_LOGW("building_inert: tryGetNail's `success` out slot did not resolve (param offset %d) -- the cancel still runs, "
-                "but a stale true in the caller's frame can let a nailgun shot through (said once)", static_cast<int>(off));
-    }
-    return v;
-}
 
 // A wallfixer's loop is cancelled only when the tool is the cheat one: its direct `health = 99` is a write no host op
 // names. A normal fixer's loop still runs, so its repair of a grime crack is the grime lane's.
@@ -191,19 +123,14 @@ SG::Verdict OnFixingPre(const SG::Call& c) {
         }
     }
     if (sOff < 0 || (*(static_cast<const uint8_t*>(c.object) + sOff) & sMask) == 0) return SG::Verdict::Run;
-    return CancelBuild(dev::Act::FixerFixing, "prop_wallfixer_C::fixing");
+    return CancelBuild("prop_wallfixer_C::fixing");
 }
 
 BW::Row g_rows[] = {
     {&kRowDamage, kTagDamage, &OnDamagePre, nullptr},
-    {&kRowFix, kTagFix, &OnFixPre, nullptr},
     {&kRowWetTick, kTagWetTick, &OnWetTickPre, nullptr},
     {&kRowOverlap, kTagOverlap, &OnOverlapPre, nullptr},
     {&kRowBuildWall, kTagBuildWall, &OnBuildWallPre, nullptr},
-    {&kRowBuilderUse, kTagBuilderUse, &OnBuilderUsePre, nullptr},
-    {&kRowBuilderAdd, kTagBuilderAdd, &OnBuilderAddPre, nullptr},
-    {&kRowNailUse, kTagNailUse, &OnNailUsePre, nullptr},
-    {&kRowTryGetNail, kTagTryGetNail, &OnTryGetNailPre, nullptr},
     {&kRowFixing, kTagFixing, &OnFixingPre, nullptr},
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_inert"};
@@ -213,8 +140,8 @@ BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_inert"};
 void InstallWatches() { BW::Register(g_set); }
 
 namespace dev {
-uint32_t Cancelled(Act a) { return g_cancelled[static_cast<size_t>(a)]; }
-uint32_t HintRequested(Act a) { return g_requested[static_cast<size_t>(a)]; }
+uint32_t Cancelled() { return g_cancelled; }
+uint32_t HintRequested() { return g_requested; }
 }  // namespace dev
 
 bool ClientMustCancel() {

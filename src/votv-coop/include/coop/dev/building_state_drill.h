@@ -4,7 +4,7 @@
 // world, the rejoining client's second life with VOTVCOOP_BUILDING_STATE_REJOIN=1. Events only; a FAIL ends the drill, a
 // bound says INVALID. Each host act is followed by a `mark` op on the wire kind, on the lane of the op before it.
 //   h1 a wall and an unfinished wall as addWall builds them; h2 damaged; h3 a poster: each copy is as the mark says.
-//   h4 a client's own damage changes nothing; h5 destroyed: gone; h7 a wall from an unfinished one: once; h8 each build tool
+//   h4 a client's own damage changes nothing; h5 destroyed: gone; h7 a wall from an unfinished one: once; h8 a cheat wallfixer
 //   of a client cancels and asks for the hint; h6 the second client rejoins: every piece stands once, as the host's.
 // Values: off | green | birth_off (h1) | xform_off (h1) | record_off (h2) | crack_off (h2) | inert_off (h4) | destroy_off
 // (h5) | swap_destroy_off (h7) | replay_state_off (h6) | dupe_on_rejoin (h6) | client_build_off (h8) | build_hint_off (h8),
