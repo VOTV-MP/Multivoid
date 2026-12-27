@@ -68,6 +68,10 @@ ALLOWED_HTTP = {
     # search box's request. Both go through http::Request, which the pattern below now reads too.
     "coop/net/lobby_detail.cpp": {"/v1/lobby"},
     "coop/net/lobby_find.cpp": {"/v1/find"},
+    # Not the master: the model catalog's one GET, to the two GitHub Pages hosts of the site. It is sent only for
+    # what the player did on the catalog tab: the lists when the tab is opened, a picture when its tile or pane is
+    # shown, a model when Download is pressed.
+    "coop/model_catalog/catalog_fetch.cpp": {"<computed>"},
 }
 
 # --- class 2: the lanes that must stay player-triggered ----------------------

@@ -4,8 +4,8 @@
 //
 // Two hosts, asked over TLS with redirects refused, and nothing but a 200 (a 304 for a list) is a body. Everything
 // they serve is hostile input: bounded, parsed off the game thread, a picture judged by its own header, a model
-// taken only through the importer. They learn the address, the mod's User-Agent, the kept ETags and which pictures and
-// models were asked for.
+// taken only through the importer. They learn the address, the mod's name and version, the kept ETags and which
+// pictures and models were asked for.
 
 #pragma once
 
@@ -22,7 +22,7 @@ namespace coop::model_catalog {
 struct Entry { std::string name; uint32_t polys, size; uint64_t date; bool adult; };
 using List = std::vector<Entry>;                       // sorted by name; names are lower-case ASCII or as given
 enum class ListState : uint8_t { None, Loading, Ready, Kept, Failed };   // Kept: an older set, GitHub did not answer
-struct Status { ListState state; std::string day; bool refused; };       // day of the shown set "2026-12-27"; refused: 403/429 holds
+struct Status { ListState state; std::string day; bool refused; };       // day of the shown set, year-month-day; refused: 403/429 holds
 enum class Stage : uint8_t { None, Downloading, Converting, Done, Cancelled, Failed };
 enum class Trouble : uint8_t { None, Net, Refused, NotThere, Disk, NoFolder };
 struct Job { Stage stage; Trouble trouble; coop::skin_import::Outcome outcome; bool wear; };  // outcome with Done
