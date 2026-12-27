@@ -25,7 +25,7 @@
 namespace ui::native_dialog {
 
 // Body is the message's own colour (white); Detail is the quiet grey under it.
-enum class Tone { Body, Detail };
+enum class Tone { Body, Detail, Warning };   // Warning: amber, what the player loses or starts over by going on
 
 // Back sits at the left and answers Escape; Confirm sits at the right and answers Enter; Aside sits between them and answers
 // a click only, no key. Back and Confirm are the KEYED buttons: when a dialog has exactly one, it answers Escape and Enter

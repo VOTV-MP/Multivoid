@@ -423,6 +423,24 @@ msgid "%ds ago"
 msgstr "[[%ds ago]]"
 
 #, c-format
+msgid "%llu ban"
+msgid_plural "%llu bans"
+msgstr[0] "[[%llu ban]]"
+msgstr[1] "[[%llu bans]]"
+
+#, c-format
+msgid "%llu file"
+msgid_plural "%llu files"
+msgstr[0] "[[%llu file]]"
+msgstr[1] "[[%llu files]]"
+
+#, c-format
+msgid "%llu guest inventory"
+msgid_plural "%llu guest inventories"
+msgstr[0] "[[%llu guest inventory]]"
+msgstr[1] "[[%llu guest inventories]]"
+
+#, c-format
 msgid "%llu server"
 msgid_plural "%llu servers"
 msgstr[0] "[[%llu server]]"
@@ -627,9 +645,15 @@ msgstr "[[A line that starts with %1$s is heard by everyone.]]"
 msgid "A line that starts with %1$s is heard by players within %2$d m."
 msgstr "[[A line that starts with %1$s is heard by players within %2$d m.]]"
 
+msgid "A mod update does not touch them."
+msgstr "[[A mod update does not touch them.]]"
+
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
 msgstr "[[A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it.]]"
+
+msgid "A network path cannot be used. A mapped drive letter can."
+msgstr "[[A network path cannot be used. A mapped drive letter can.]]"
 
 msgid "A newer connection with your identity replaced this one."
 msgstr "[[A newer connection with your identity replaced this one.]]"
@@ -770,8 +794,20 @@ msgstr "[[An ariral comes and refuels your ATV.]]"
 msgid "An ariral comes with a toolbox to work on your ATV."
 msgstr "[[An ariral comes with a toolbox to work on your ATV.]]"
 
+msgid "An update through a mod manager may delete these files."
+msgstr "[[An update through a mod manager may delete these files.]]"
+
+msgid "An update through a mod manager may delete these files. To keep them, choose another folder."
+msgstr "[[An update through a mod manager may delete these files. To keep them, choose another folder.]]"
+
 msgid "Another amount"
 msgstr "[[Another amount]]"
+
+msgid "Another copy of the game is moving these files. Restart this one in a minute."
+msgstr "[[Another copy of the game is moving these files. Restart this one in a minute.]]"
+
+msgid "Another folder"
+msgstr "[[Another folder]]"
 
 msgid "Another game was starting with the same player key at that moment, so hosts see you as a new player this time. Restart the game. Nothing is wrong with your key file."
 msgstr "[[Another game was starting with the same player key at that moment, so hosts see you as a new player this time. Restart the game. Nothing is wrong with your key file.]]"
@@ -808,6 +844,10 @@ msgstr "[[Ask me when I join a server]]"
 
 msgid "Asked the host..."
 msgstr "[[Asked the host...]]"
+
+#, c-format
+msgid "At the next start: %s"
+msgstr "[[At the next start: %s]]"
 
 msgid "Attach it to your issue on GitHub."
 msgstr "[[Attach it to your issue on GitHub.]]"
@@ -864,6 +904,9 @@ msgstr "[[Below name]]"
 msgid "Below stats"
 msgstr "[[Below stats]]"
 
+msgid "Beside the game's saves"
+msgstr "[[Beside the game's saves]]"
+
 msgid "Bind"
 msgstr "[[Bind]]"
 
@@ -881,6 +924,9 @@ msgstr "[[Bring players to them]]"
 
 msgid "Bring them here"
 msgstr "[[Bring them here]]"
+
+msgid "Browse..."
+msgstr "[[Browse...]]"
 
 msgid "Building is done by the host for now."
 msgstr "[[Building is done by the host for now.]]"
@@ -906,6 +952,9 @@ msgstr ""
 
 msgid "By the date"
 msgstr "[[By the date]]"
+
+msgid "Cancel the change"
+msgstr "[[Cancel the change]]"
 
 msgid "Cancelled."
 msgstr "[[Cancelled.]]"
@@ -934,6 +983,9 @@ msgstr "[[Change the co-op rules]]"
 
 msgid "Change with tool gun"
 msgstr "[[Change with tool gun]]"
+
+msgid "Change..."
+msgstr "[[Change...]]"
 
 msgid "Changed co-op rules"
 msgstr "[[Changed co-op rules]]"
@@ -1015,6 +1067,9 @@ msgstr "[[Checking your saved keybinds against the game's keys...]]"
 msgid "Choose files..."
 msgstr "[[Choose files...]]"
 
+msgid "Choose the folder..."
+msgstr "[[Choose the folder...]]"
+
 msgid "Christmas"
 msgstr "[[Christmas]]"
 
@@ -1073,6 +1128,9 @@ msgstr "[[Complete now]]"
 
 msgid "Confirm crematorium"
 msgstr "[[Confirm crematorium]]"
+
+msgid "Connect the drive and restart the game."
+msgstr "[[Connect the drive and restart the game.]]"
 
 #, c-format
 msgid "Connecting to %1$s's game..."
@@ -1283,6 +1341,9 @@ msgstr "[[Download and show]]"
 msgid "Downloaded files"
 msgstr "[[Downloaded files]]"
 
+msgid "Downloaded files are not copied: they are downloaded again when needed."
+msgstr "[[Downloaded files are not copied: they are downloaded again when needed.]]"
+
 msgid "Downloading the world..."
 msgstr "[[Downloading the world...]]"
 
@@ -1334,6 +1395,10 @@ msgstr "[[Fallen players look like the plush Kel]]"
 #, c-format
 msgid "File: %s"
 msgstr "[[File: %s]]"
+
+#, c-format
+msgid "Files are copied at the next start of the game: %1$s, %2$s. The old ones stay in %3$s, in a folder named moved- and the date."
+msgstr "[[Files are copied at the next start of the game: %1$s, %2$s. The old ones stay in %3$s, in a folder named moved- and the date.]]"
 
 msgid "Files cannot be kept on this PC now. The log says why."
 msgstr "[[Files cannot be kept on this PC now. The log says why.]]"
@@ -1582,6 +1647,9 @@ msgstr "[[In Open mic, how loud you must be to be heard. Set it just above the n
 msgid "In front of me"
 msgstr "[[In front of me]]"
 
+msgid "In the mod folder everything starts empty: key, settings, bans, guests' inventories."
+msgstr "[[In the mod folder everything starts empty: key, settings, bans, guests' inventories.]]"
+
 msgid "In the world"
 msgstr "[[In the world]]"
 
@@ -1662,6 +1730,14 @@ msgstr "[[Kick]]"
 
 msgid "Kick players"
 msgstr "[[Kick players]]"
+
+#, c-format
+msgid "Last changed %1$s. It holds: %2$s."
+msgstr "[[Last changed %1$s. It holds: %2$s.]]"
+
+#, c-format
+msgid "Last changed %s."
+msgstr "[[Last changed %s.]]"
 
 msgid "Last seen"
 msgstr "[[Last seen]]"
@@ -1754,6 +1830,9 @@ msgstr "[[Microphone gain (dB)]]"
 msgid "Minimal"
 msgstr "[[Minimal]]"
 
+msgid "Mod folder"
+msgstr "[[Mod folder]]"
+
 msgid "Mod install problem"
 msgstr "[[Mod install problem]]"
 
@@ -1779,6 +1858,13 @@ msgstr "[[Moderator]]"
 
 msgid "Money"
 msgstr "[[Money]]"
+
+msgid "Move at the next start"
+msgstr "[[Move at the next start]]"
+
+#, c-format
+msgid "Moved at this start from %s"
+msgstr "[[Moved at this start from %s]]"
 
 msgid "Multiplayer cancelled: you left the world."
 msgstr "[[Multiplayer cancelled: you left the world.]]"
@@ -2019,6 +2105,9 @@ msgstr "[[Not removable right now]]"
 msgid "Not said"
 msgstr "[[Not said]]"
 
+msgid "Not saved: another copy of the game is changing the folders, or the file cannot be written."
+msgstr "[[Not saved: another copy of the game is changing the folders, or the file cannot be written.]]"
+
 msgid "Not sent: the host changed the chat. Up arrow brings your line back."
 msgstr "[[Not sent: the host changed the chat. Up arrow brings your line back.]]"
 
@@ -2036,6 +2125,10 @@ msgstr "[[Nothing right away; a special dream is queued for a later sleep.]]"
 
 msgid "Now"
 msgstr "[[Now]]"
+
+#, c-format
+msgid "Now: %s"
+msgstr "[[Now: %s]]"
 
 msgid "Number"
 msgstr "[[Number]]"
@@ -2096,6 +2189,9 @@ msgstr "[[One of your bags could not be filled when you joined, so what you carr
 
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr "[[One random gift or prank by the arirals, picked by your standing with them.]]"
+
+msgid "Only a folder that already has your files can be chosen. The mod folder starts empty."
+msgstr "[[Only a folder that already has your files can be chosen. The mod folder starts empty.]]"
 
 msgid "Only the first 200 skin files are shown."
 msgstr "[[Only the first 200 skin files are shown.]]"
@@ -2230,6 +2326,9 @@ msgstr "[[Player id]]"
 msgid "Player key"
 msgstr "[[Player key]]"
 
+msgid "Player key, settings, bans, rights, guests' inventories and your own skins."
+msgstr "[[Player key, settings, bans, rights, guests' inventories and your own skins.]]"
+
 msgid "Player limit"
 msgstr "[[Player limit]]"
 
@@ -2307,6 +2406,9 @@ msgstr "[[Push to talk]]"
 
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
 msgstr "[[Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds.]]"
+
+msgid "Put the folder back and restart the game."
+msgstr "[[Put the folder back and restart the game.]]"
 
 msgid "Radio interference"
 msgstr "[[Radio interference]]"
@@ -2893,6 +2995,12 @@ msgstr "[[The body is not shaped like a player's.]]"
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "[[The change holds until you close the game: the settings file could not be written.]]"
 
+msgid "The change waits: another copy of the game is open."
+msgstr "[[The change waits: another copy of the game is open.]]"
+
+msgid "The change waits: the drive of the new folder is not connected."
+msgstr "[[The change waits: the drive of the new folder is not connected.]]"
+
 msgid "The chat's channels could not be saved."
 msgstr "[[The chat's channels could not be saved.]]"
 
@@ -2957,11 +3065,38 @@ msgstr "[[The file is larger than 32 MB.]]"
 msgid "The file is larger than 4 MB."
 msgstr "[[The file is larger than 4 MB.]]"
 
+msgid "The file that remembers the folder cannot be read."
+msgstr "[[The file that remembers the folder cannot be read.]]"
+
+msgid "The file that remembers the folder names a folder that cannot be used."
+msgstr "[[The file that remembers the folder names a folder that cannot be used.]]"
+
 msgid "The files are still being counted. Try again in a moment."
 msgstr "[[The files are still being counted. Try again in a moment.]]"
 
+msgid "The files were moved out of this folder."
+msgstr "[[The files were moved out of this folder.]]"
+
+#, c-format
+msgid "The files were moved to %s."
+msgstr "[[The files were moved to %s.]]"
+
+#, c-format
+msgid "The files will lie in %s"
+msgstr "[[The files will lie in %s]]"
+
 msgid "The folder with multivoid.ini. A few rare settings are only there."
 msgstr "[[The folder with multivoid.ini. A few rare settings are only there.]]"
+
+msgid "The folder with your files is not available"
+msgstr "[[The folder with your files is not available]]"
+
+#, c-format
+msgid "The folder with your files is not available now: %s"
+msgstr "[[The folder with your files is not available now: %s]]"
+
+msgid "The game cannot write to this folder. Choose another."
+msgstr "[[The game cannot write to this folder. Choose another.]]"
 
 msgid "The game is closing."
 msgstr "[[The game is closing.]]"
@@ -3228,6 +3363,9 @@ msgstr "[[The language of the mod's texts. Automatic follows the game's language
 msgid "The list holds at most %d models."
 msgstr "[[The list holds at most %d models.]]"
 
+msgid "The mod folder is used from the next start of the game."
+msgstr "[[The mod folder is used from the next start of the game.]]"
+
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
 msgid_plural "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -3251,6 +3389,9 @@ msgstr "[[The name and this mark are written into the file.]]"
 
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr "[[The name other players see. Up to 20 characters. Applies when you next join or host.]]"
+
+msgid "The new folder is used from the next start of the game."
+msgstr "[[The new folder is used from the next start of the game.]]"
 
 msgid "The new name is saved, but the old file is in use."
 msgstr "[[The new name is saved, but the old file is in use.]]"
@@ -3466,11 +3607,17 @@ msgstr "[[Their voice, for you]]"
 msgid "Their volume, for you alone"
 msgstr "[[Their volume, for you alone]]"
 
+msgid "There are no Multivoid files in this folder."
+msgstr "[[There are no Multivoid files in this folder.]]"
+
 msgid "There are too many creatures here already."
 msgstr "[[There are too many creatures here already.]]"
 
 msgid "There is no .mdl file there."
 msgstr "[[There is no .mdl file there.]]"
+
+msgid "There is no player key here: hosts will see you as a new player."
+msgstr "[[There is no player key here: hosts will see you as a new player.]]"
 
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
@@ -3509,6 +3656,9 @@ msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is VOTV %3$s, 
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
 msgstr "[[This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on.]]"
 
+msgid "This PC has no drive with that letter."
+msgstr "[[This PC has no drive with that letter.]]"
+
 msgid "This board is still being saved."
 msgstr "[[This board is still being saved.]]"
 
@@ -3521,14 +3671,35 @@ msgstr "[[This copy of the mod carries no signature of a Multivoid release. A bu
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "[[This event can wreck a save, so only a Ctrl combination can be bound to it.]]"
 
+msgid "This folder already has Multivoid files"
+msgstr "[[This folder already has Multivoid files]]"
+
+msgid "This folder and the present one lie one inside the other. Choose another."
+msgstr "[[This folder and the present one lie one inside the other. Choose another.]]"
+
+msgid "This folder belongs to the mod manager or to the mod, and an update may delete it. Choose another."
+msgstr "[[This folder belongs to the mod manager or to the mod, and an update may delete it. Choose another.]]"
+
+msgid "This folder cannot be read."
+msgstr "[[This folder cannot be read.]]"
+
 msgid "This folder could not be read to its end."
 msgstr "[[This folder could not be read to its end.]]"
+
+msgid "This folder is inside the game's folder, which an update or a reinstall rewrites. Choose another."
+msgstr "[[This folder is inside the game's folder, which an update or a reinstall rewrites. Choose another.]]"
 
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
 msgstr "[[This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone.]]"
 
 msgid "This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first to join it."
 msgstr "[[This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first to join it.]]"
+
+msgid "This is not a folder path. An example: E:\\VotV"
+msgstr "[[This is not a folder path. An example: E:\\VotV]]"
+
+msgid "This is the game's saves folder itself, and its backups would copy these files. A folder inside it works."
+msgstr "[[This is the game's saves folder itself, and its backups would copy these files. A folder inside it works.]]"
 
 msgid "This list cannot search players"
 msgstr "[[This list cannot search players]]"
@@ -3559,6 +3730,9 @@ msgstr "[[This one spawns one at a time, in front of you.]]"
 
 msgid "This paper is still being saved."
 msgstr "[[This paper is still being saved.]]"
+
+msgid "This path is too long. Choose a shorter one."
+msgstr "[[This path is too long. Choose a shorter one.]]"
 
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "[[This player is banned. Unban is on the Banned tab.]]"
@@ -3679,6 +3853,9 @@ msgstr "[[Turn on]]"
 msgid "Type /help for the commands."
 msgstr "[[Type /help for the commands.]]"
 
+msgid "Type a path or press Browse. Any drive of this PC will do, but not the game's folder."
+msgstr "[[Type a path or press Browse. Any drive of this PC will do, but not the game's folder.]]"
+
 msgid "Type an address first -- host or host:port."
 msgstr "[[Type an address first -- host or host:port.]]"
 
@@ -3708,6 +3885,9 @@ msgstr "[[Untested game version]]"
 msgid "Until someone lifts it"
 msgstr "[[Until someone lifts it]]"
 
+msgid "Until then you cannot host or join: without these files you have another player key, and as a host you would have no ban list. Single player works as usual."
+msgstr "[[Until then you cannot host or join: without these files you have another player key, and as a host you would have no ban list. Single player works as usual.]]"
+
 msgid "Up to 1 GB"
 msgstr "[[Up to 1 GB]]"
 
@@ -3728,8 +3908,24 @@ msgstr "[[Update the game to VOTV %1$s.]]"
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "[[Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s.]]"
 
+msgid "Use at the next start"
+msgstr "[[Use at the next start]]"
+
 msgid "Use the 3D printer"
 msgstr "[[Use the 3D printer]]"
+
+msgid "Use the mod folder"
+msgstr "[[Use the mod folder]]"
+
+msgid "Use them?"
+msgstr "[[Use them?]]"
+
+#, c-format
+msgid "Use them? Your present files are not deleted: they stay in %s, in a folder named moved- and the date."
+msgstr "[[Use them? Your present files are not deleted: they stay in %s, in a folder named moved- and the date.]]"
+
+msgid "Use these"
+msgstr "[[Use these]]"
 
 msgid "Voice activation threshold (dB)"
 msgstr "[[Voice activation threshold (dB)]]"
@@ -3835,6 +4031,9 @@ msgstr "[[What %s may do in your game]]"
 msgid "What happened"
 msgstr "[[What happened]]"
 
+msgid "What hosts sent you: skins, pictures, 3D prints. Can be downloaded again."
+msgstr "[[What hosts sent you: skins, pictures, 3D prints. Can be downloaded again.]]"
+
 msgid "What players see"
 msgstr "[[What players see]]"
 
@@ -3873,6 +4072,12 @@ msgstr "[[When the host adds a picture, a 3D printer model or a player skin that
 
 msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr "[[When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone.]]"
+
+msgid "Where to keep downloaded files"
+msgstr "[[Where to keep downloaded files]]"
+
+msgid "Where to keep your files"
+msgstr "[[Where to keep your files]]"
 
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host."
 msgstr "[[Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host.]]"
@@ -4131,6 +4336,9 @@ msgstr "[[Your ATV flashes back to the base and its fuel is reset.]]"
 msgid "Your ATV is booby-trapped and blows up when you drive it."
 msgstr "[[Your ATV is booby-trapped and blows up when you drive it.]]"
 
+msgid "Your Multivoid files are not here, so you cannot host or join."
+msgstr "[[Your Multivoid files are not here, so you cannot host or join.]]"
+
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "[[Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world.]]"
 
@@ -4142,6 +4350,28 @@ msgstr "[[Your connection presented no key identity.]]"
 
 msgid "Your drawing on this paper was not saved."
 msgstr "[[Your drawing on this paper was not saved.]]"
+
+msgid "Your files"
+msgstr "[[Your files]]"
+
+msgid "Your files were not moved"
+msgstr "[[Your files were not moved]]"
+
+#, c-format
+msgid "Your files were not moved: %1$s could not be copied. They are in the old folder: %2$s."
+msgstr "[[Your files were not moved: %1$s could not be copied. They are in the old folder: %2$s.]]"
+
+#, c-format
+msgid "Your files were not moved: %1$s could not be written. They are in the old folder: %2$s."
+msgstr "[[Your files were not moved: %1$s could not be written. They are in the old folder: %2$s.]]"
+
+#, c-format
+msgid "Your files were not moved: the file that remembers the folder could not be written (%1$s). They are in the old folder: %2$s."
+msgstr "[[Your files were not moved: the file that remembers the folder could not be written (%1$s). They are in the old folder: %2$s.]]"
+
+#, c-format
+msgid "Your files were not moved: the folder %1$s cannot be used. They are in the old folder: %2$s."
+msgstr "[[Your files were not moved: the folder %1$s cannot be used. They are in the old folder: %2$s.]]"
 
 msgid "Your game could not leave this world for the main menu."
 msgstr "[[Your game could not leave this world for the main menu.]]"
@@ -4198,11 +4428,20 @@ msgstr "[[Your own channels: names, who hears each, tabs.]]"
 msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "[[Your own pictures are not shared: pick one from the host's.]]"
 
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the folder of your files. Keep that file: it is your player."
+msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the folder of your files. Keep that file: it is your player.]]"
+
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
 msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player.]]"
 
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the folder of your files cannot be opened. Keep that file: it is your player."
+msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the folder of your files cannot be opened. Keep that file: it is your player.]]"
+
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player."
 msgstr "[[Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player.]]"
+
+msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the folder of your files can be written."
+msgstr "[[Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the folder of your files can be written.]]"
 
 msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written."
 msgstr "[[Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written.]]"
@@ -4263,6 +4502,10 @@ msgstr "[[any day]]"
 
 msgid "anywhere"
 msgstr "[[anywhere]]"
+
+#, c-format
+msgid "at the next start: %s"
+msgstr "[[at the next start: %s]]"
 
 msgid "ban players"
 msgstr "[[ban players]]"
@@ -4368,6 +4611,9 @@ msgstr "[[mic muted]]"
 msgid "mic on"
 msgstr "[[mic on]]"
 
+msgid "mod folder"
+msgstr "[[mod folder]]"
+
 msgid "multivoid.ini could not be read when the game started. Restart the game to use your settings."
 msgstr "[[multivoid.ini could not be read when the game started. Restart the game to use your settings.]]"
 
@@ -4413,6 +4659,9 @@ msgstr "[[new messages below]]"
 msgid "no microphone"
 msgstr "[[no microphone]]"
 
+msgid "not available"
+msgstr "[[not available]]"
+
 msgid "not available yet"
 msgstr "[[not available yet]]"
 
@@ -4451,6 +4700,9 @@ msgstr "[[ping %d ms]]"
 msgid "pinging"
 msgstr "[[pinging]]"
 
+msgid "player key"
+msgstr "[[player key]]"
+
 msgid "push-to-talk"
 msgstr "[[push-to-talk]]"
 
@@ -4474,6 +4726,9 @@ msgstr "[[screenshots]]"
 
 msgid "send players to the crematorium"
 msgstr "[[send players to the crematorium]]"
+
+msgid "settings"
+msgstr "[[settings]]"
 
 msgid "talking"
 msgstr "[[talking]]"
@@ -4569,6 +4824,10 @@ msgstr "[[%1$s: %2$s]]"
 msgctxt "button"
 msgid "Cancel"
 msgstr "[[Cancel]]"
+
+msgctxt "button"
+msgid "Close"
+msgstr "[[Close]]"
 
 msgctxt "button"
 msgid "Convert"
@@ -4870,6 +5129,10 @@ msgstr "[[Interface]]"
 msgctxt "settings section"
 msgid "Messages"
 msgstr "[[Messages]]"
+
+msgctxt "settings section"
+msgid "Mod files"
+msgstr "[[Mod files]]"
 
 msgctxt "settings section"
 msgid "Nameplates"

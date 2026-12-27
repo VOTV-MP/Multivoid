@@ -4,6 +4,7 @@
 #include "mod_settings_chat.h"
 #include "mod_settings_content.h"
 #include "mod_settings_help.h"
+#include "mod_settings_place.h"
 #include "mod_settings_mic_level.h"
 #include "mod_settings_host_rows.h"
 #include "mod_settings_profile.h"
@@ -262,6 +263,7 @@ const SectionInfo* Sections(size_t& count) {
 #define MS_ACTION(...)
 #define MS_INFO(...)
 #define MS_METER(...)
+#define MS_PLACE(...)
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
 #define MS_SERVER_METRES(...)
@@ -287,6 +289,7 @@ const SectionInfo* Sections(size_t& count) {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
+#undef MS_PLACE
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
@@ -355,6 +358,10 @@ const Entry* Entries(size_t& count) {
 #define MS_INFO(id, sec, label, desc, read)                                                                        \
     {Kind::Info, sec, nullptr, label, desc, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
      nullptr, &read},
+// A place is an act with the folder it changes beside its button, so it takes a fact's reader too.
+#define MS_PLACE(id, sec, label, desc, read, button, run)                                                         \
+    {Kind::Place, sec, nullptr, label, desc, 0, 0, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, button, \
+     &run, &read},
 #define MS_METER(id, sec, label, desc, lo, hi, read, shown)                                                       \
     {Kind::Meter, sec, nullptr, label, desc, lo, hi, 0, nullptr, nullptr, nullptr, nullptr, Link::None, #id, nullptr, \
      nullptr, nullptr, &read, &shown},
@@ -399,6 +406,7 @@ const Entry* Entries(size_t& count) {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
+#undef MS_PLACE
 #undef MS_SERVER_ENTRY
 #undef MS_SERVER_ROW
 #undef MS_SERVER_CHECK

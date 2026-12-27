@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """settings_rows_gate -- every product row of the registry says where a player changes it, every row
 placed in Settings has its control in the game's Settings screen, and every control there names a row
-placed in Settings. An act, fact or meter line (MS_ACTION, MS_INFO, MS_METER) stands on no row and names none, and
+placed in Settings. An act, folder, fact or meter line (MS_ACTION, MS_PLACE, MS_INFO, MS_METER) stands on no row and names none, and
 so do a rule kept outside the config and its act (MS_SERVER_OWNED, MS_SERVER_ACTION).
 
 WHY THIS EXISTS. Every product row of the registry says where a player changes it (CFG_PLACE, or
@@ -21,7 +21,7 @@ WHAT IT HOLDS:
   1. A row placed Settings has at least one MS_* line, and a row with an MS_* line is placed Settings.
   2. Every labelled server rule placed Settings has exactly one MS_SERVER_* line, every MS_SERVER_*
      line names a rule of that kind, and a row appears on one such line only.
-     An MS_ACTION, MS_INFO, MS_METER, MS_SERVER_OWNED or MS_SERVER_ACTION line is no control of a row, and its name is
+     An MS_ACTION, MS_PLACE, MS_INFO, MS_METER, MS_SERVER_OWNED or MS_SERVER_ACTION line is no control of a row, and its name is
      no row's.
   3. Every product row but a result row has a CFG_PLACE or a CFG_FILE_ONLY line. A dev row needs neither: a row of a
      config_registry_rows_dev*.inc file, of the list's dev block, or scoped Dev.
@@ -53,7 +53,7 @@ DEV_BLOCK = re.compile(r"^CFG_DEV_DEFAULT_SCOPE\b.*?^CFG_DEV_END\b", re.MULTILIN
 # A line of the screen's table that draws a row: every MS_* macro but the section's own, whose first argument is a section's
 # name, and the lines that stand on no config row (acts, facts, meters, and a rule kept outside the config), whose first
 # argument is their own name and no row's.
-NO_ROW = r"(?:ACTION|INFO|METER|SERVER_OWNED|SERVER_ACTION)"
+NO_ROW = r"(?:ACTION|PLACE|INFO|METER|SERVER_OWNED|SERVER_ACTION)"
 LINE = re.compile(r"^\s*MS_(?!SECTION\b|" + NO_ROW + r"\b)\w+\(\s*(\w+)\s*,", re.MULTILINE)
 NO_ROW_LINE = re.compile(r"^\s*MS_" + NO_ROW + r"\(\s*(\w+)\s*,", re.MULTILINE)
 SERVER_LINE = re.compile(r"\bMS_SERVER_(?:CHECK|ENUM|METRES|PICK|TEXT|NUMBER)\(\s*(\w+)\s*,")

@@ -50,6 +50,16 @@ Verdict Check(const std::wstring& path, const Surroundings& at);
 // NotAPath and Network only, touching no disk.
 Refusal CheckForm(const std::wstring& path);
 
+// `at` with every folder as Canonical gives it, for CheckText.
+Surroundings Forms(const Surroundings& at);
+
+// What a typed text says by itself: every refusal of Check but NotWritable, with names compared as typed, so a
+// short name passes here and is caught by Check. Asks the drive's letter and nothing else of the disk.
+Refusal CheckText(const std::wstring& path, const Surroundings& forms);
+
+// A path as typed in the shape of a compare form: full, lower case, no trailing slash; no disk asked.
+std::wstring LowerForm(const std::wstring& path);
+
 // The one form of a path for compares: full, long names (as far as the path exists), lower case, no
 // trailing slash. "" for a path with no full form. Only a path on a drive letter is asked of the disk, so a
 // text from a file that names a server opens nothing.

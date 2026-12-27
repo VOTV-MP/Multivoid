@@ -1,6 +1,6 @@
-// ui/file_window.h -- Windows' own window for choosing files. It stands on a thread of its own with the game's window as
-// its owner, so the game goes on running under it, and what was chosen comes back on the game thread. One window at a
-// time. Game thread.
+// ui/file_window.h -- Windows' own window for choosing files or a folder. It stands on a thread of its own with the game's
+// window as its owner, so the game goes on running under it, and what was chosen comes back on the game thread. One window
+// at a time. Game thread.
 
 #pragma once
 
@@ -15,6 +15,7 @@ struct Spec {
     std::string filterName;   // UTF-8, what the one kind of file is called
     std::string pattern;      // of that kind: "*.ext"
     bool many = false;        // several files may be chosen
+    bool folders = false;     // one folder is chosen instead of files; filterName, pattern and many are unused
 };
 
 // Full paths; none when the window was closed without a choice, or could not be shown (the log says why).

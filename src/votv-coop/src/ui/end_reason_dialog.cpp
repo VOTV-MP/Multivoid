@@ -74,6 +74,8 @@ ND::Spec Compose(const JP::Notice& notice) {
         std::string maker;
         detail = MakerLines(notice.detail, maker);
         if (!maker.empty()) spec.body.push_back({maker, ND::Tone::Detail});
+    } else if (notice.code == coop::net::EndReason::FilesAway) {
+        detail.clear();   // a log's words; the folder's own dialog says why
     }
     if (!detail.empty() && detail != info.text) spec.body.push_back({detail, ND::Tone::Detail});
     // The stable code, so a report names the site without a log.

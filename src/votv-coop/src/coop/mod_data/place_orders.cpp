@@ -51,6 +51,17 @@ std::wstring Places::LeavingDownloaded() const {
     return leavingDownloaded_;
 }
 
+void Places::Keep(const rec::Row& row) {
+    ordered_ = {};
+    if (row.personalChange) ordered_.personal = Resolve(row.personalChange->to);
+    if (row.downloadedChange) ordered_.downloaded = Resolve(*row.downloadedChange);
+}
+
+Ordered Places::Pending() const {
+    const std::lock_guard<std::mutex> one(orders_);
+    return ordered_;
+}
+
 Answer Places::ChangePersonal(const std::wstring& asked, rec::How how) {
     const std::lock_guard<std::mutex> one(orders_);
     Answer answer;
@@ -88,6 +99,7 @@ Answer Places::ChangePersonal(const std::wstring& asked, rec::How how) {
         row.personalChange = std::move(change);
     }
     answer.taken = May() && rec::Write(env_.at, &row, true, env_.flush) == rec::Written::Done;
+    if (answer.taken) Keep(row);
     return answer;
 }
 
@@ -111,6 +123,7 @@ Answer Places::ChangeDownloaded(const std::wstring& asked) {
     row.downloadedChange.reset();
     if (!Same(Resolve(row.downloaded), to)) row.downloadedChange = Word(to);
     answer.taken = May() && rec::Write(env_.at, &row, true, env_.flush) == rec::Written::Done;
+    if (answer.taken) Keep(row);
     return answer;
 }
 
@@ -133,6 +146,7 @@ Answer Places::CancelChange(Group group) {
         row.downloadedChange.reset();
     }
     answer.taken = May() && rec::Write(env_.at, &row, false, env_.flush) == rec::Written::Done;
+    if (answer.taken) Keep(row);
     return answer;
 }
 

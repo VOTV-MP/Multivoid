@@ -4,6 +4,7 @@
 
 #include "drill_turns.h"  // the verdict and the game-thread waits (src-local)
 
+#include "coop/dev/game_window.h"
 #include "coop/dev/posted_click.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/player/skin_registry.h"
@@ -22,6 +23,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <cwchar>
 #include <optional>
 #include <vector>
 
@@ -261,6 +263,26 @@ std::string TilesFault() {
     for (const std::string& key : keys)
         if (!Drawn(key)) return "the tile of '" + key + "' is not drawn with its name";
     return {};
+}
+
+HWND FileWindow() {
+    struct Search {
+        HWND owner;
+        HWND found;
+    } search{coop::dev::game_window::GameWindow(), nullptr};
+    if (!search.owner) return nullptr;
+    ::EnumWindows(
+        [](HWND w, LPARAM param) -> BOOL {
+            auto& s = *reinterpret_cast<Search*>(param);
+            wchar_t cls[16] = L"";
+            if (::GetWindow(w, GW_OWNER) != s.owner || !::IsWindowVisible(w) || !::GetClassNameW(w, cls, 16) ||
+                std::wcscmp(cls, L"#32770") != 0)
+                return TRUE;
+            s.found = w;
+            return FALSE;
+        },
+        reinterpret_cast<LPARAM>(&search));
+    return search.found;
 }
 
 }  // namespace coop::dev::skins_screen_drill::detail

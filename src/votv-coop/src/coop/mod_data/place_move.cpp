@@ -233,7 +233,10 @@ bool SameFolder(const std::wstring& a, const std::wstring& b) {
 }
 
 bool InTrees(const std::wstring& folder, const std::wstring& of) {
-    const std::wstring at = place_rules::Canonical(folder), base = place_rules::Canonical(of);
+    return InTreeForms(place_rules::Canonical(folder), place_rules::Canonical(of));
+}
+
+bool InTreeForms(const std::wstring& at, const std::wstring& base) {
     if (base.empty()) return false;
     for (const wchar_t* tree : kTrees)
         if (place_rules::Within(at, base + L"\\" + tree)) return true;

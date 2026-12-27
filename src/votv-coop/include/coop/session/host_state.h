@@ -30,13 +30,19 @@ extern std::atomic<bool> g_actionBusy;
 // transitions announce through it.
 net::lobby::LobbyAnnouncer& Announcer();
 
-// The refusal every session start owes on this build, or None: a game whose script loop could not be hooked at boot
+// The refusal every session start owes on this build, or None. A game whose script loop could not be hooked at boot
 // (ue_wrap/core/script_gate), or whose prop key watches were refused (coop/props/prop_key_index), never has a prop's key seen
-// written, so a session would duplicate a joiner's props in silence. Asked first by every join and host action, before any cover,
+// written, so a session would duplicate a joiner's props in silence. A game with no folder of the player's files this time
+// (coop/mod_data/data_place) has no key and no ban list of its own, so it neither hosts nor joins; filesAwayRefused then
+// fires. Asked first by every join and host action, before any cover,
 // server-list call or world load, and by harness::session_runtime::StartCoopSession for the doors that start a session directly.
 // MTA stops the whole process at load on a module it cannot use (reference/mtasa-blue/Client/core/CCore.cpp:1095-1107); this mod
 // augments a single-player game, which keeps running, so only the session is refused. Any thread.
 net::Refusal SubstrateRefusal();
+
+// A start was refused because the player's files are not there. On the refusing caller's thread; ui/data_place_dialogs adds
+// at its Init, and owes the player its dialog again.
+extern subscription::SubscriberList<> filesAwayRefused;
 
 // One queued session start (last action wins until the harness consumes it). `worldGeneration` is the world a HOST start was made
 // for (ue_wrap::world_identity::Generation() when it began): the drain discards the start when that world is gone. A client start

@@ -121,7 +121,8 @@ void Waiting(Checks& check, const World& w) {
     PutRow(w.Of(), row);
     SetMark(w.mod, pm::Says::Moved, unplugged);
     const State away = Start(w.Of()).state;
-    check(!unplugged.empty() && away.personal == w.mod && away.waits && Complete(w.mod) && MarkOf(w.mod) == pm::Says::Here,
+    check(!unplugged.empty() && away.personal == w.mod && away.waits && away.waitsFor == unplugged && Complete(w.mod) &&
+              MarkOf(w.mod) == pm::Says::Here,
           "with the new drive unplugged the old folder is not in force with every file");
     row.personalChange->to = w.chosen;
     PutRow(w.Of(), row);

@@ -1,5 +1,5 @@
-// ui/mod_settings/mod_settings_help.h -- what the Help section's rows do and read (its act and its fact in
-// mod_settings_rows.inc). A private header of ui/mod_settings (src tree). Game thread.
+// ui/mod_settings/mod_settings_help.h -- what the Help section's rows do and read, and the act of the Settings file
+// row under Mod files. A private header of ui/mod_settings (src tree). Game thread.
 
 #pragma once
 

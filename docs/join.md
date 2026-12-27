@@ -433,6 +433,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-H41` | This client proved the key the host itself runs on: two games that use one mod folder are one player; a mod folder of its own (in a mod manager, another profile) makes the second game a second player ([install.md](install.md#your-player-key)). A joiner from the server list ends with it before it dials, a direct one at the host |
 | `MV-H42` | A white or black wisp had this player: the game left for the menu where the single-player game would have quit; joining again is possible |
 | `MV-H43` | A white or black wisp ended the host's game |
+| `MV-H44` | This game's own Multivoid files are not there this start: the folder the player chose is away, was moved, or cannot be read ([install.md](install.md#choosing-the-folder)). Said on this machine and never sent; it refuses a join as well as hosting. Single player is unaffected |
 | `MV-T01` | No answer from the host, at the dial or later |
 | `MV-T02` | No route to the host through its firewall or router |
 | `MV-T03` | The signaling server could not reach the host |

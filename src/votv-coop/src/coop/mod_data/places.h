@@ -62,6 +62,10 @@ public:
     std::wstring LeavingDownloaded() const;
     void LeftDownloaded();
 
+    Ordered Pending() const;
+    const std::wstring& ModDir() const { return env_.modDir; }
+    const coop::place_rules::Surroundings& Around() const { return env_.around; }
+
     int writes() const { return writes_; }
 
 private:
@@ -98,8 +102,10 @@ private:
     void Failed(int step, const std::wstring& path);
     void DropChange();
     void DropLeaving(coop::place_record::Row& row);
+    void Keep(const coop::place_record::Row& row);  // what Pending answers from the record as it now stands
 
     Env                      env_;
+    Ordered                  ordered_;
     State                    state_;
     coop::place_record::Row  row_;
     coop::place_record::Status record_ = coop::place_record::Status::Absent;

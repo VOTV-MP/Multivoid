@@ -116,6 +116,7 @@
 #include "coop/session/session_ended.h"
 #include "ui/mod_settings/mod_settings.h"
 #include "ui/identity_notice.h"
+#include "ui/data_place_dialogs.h"
 #include "ui/multiplayer_menu.h"
 #include "ui/event_binds.h"
 #include "ui/mod_keys.h"
@@ -732,6 +733,7 @@ void Start() {
     ui::bug_report_window::Install();   // follows the report's status from before the first one
     ui::game_build_dialog::Init();
     ui::settings_check_dialog::Init();   // after the game build popup, which the kit then shows first
+    ui::data_place_dialogs::Init();    // what the start of the player's folders has to tell him, at the main menu
     ui::content_offer_dialog::Init();
 
     // The Players page of the pause menu: its two pause-menu watches, its session-end surface and its observers. Once, before

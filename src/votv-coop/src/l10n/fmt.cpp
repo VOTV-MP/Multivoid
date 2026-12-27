@@ -163,6 +163,13 @@ int Fmt(char* buf, size_t size, const char* fmt, ...) {
     return n;
 }
 
+std::string With(const char* fmt, const std::string& arg) {
+    std::string out(std::strlen(fmt) + arg.size() + 1, '\0');
+    const int n = Fmt(out.data(), out.size(), fmt, arg.c_str());
+    out.resize(n > 0 ? static_cast<size_t>(n) : 0);
+    return out;
+}
+
 int FmtSpan(char* buf, size_t size, Span* arg1, const char* fmt, ...) {
     va_list ap;
     va_start(ap, fmt);

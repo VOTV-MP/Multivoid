@@ -135,6 +135,7 @@ enum class EndReason : uint8_t {
     HostsOwnIdentity,        // proved the very key the host runs on: a second game on the host's key file or a copy of it
     WispThrewYouOut,         // a white or black wisp had this player; the guest's own machine leaves on the host's touch
     HostWispQuit,            // a white or black wisp ended the host's game
+    FilesAway,               // local, never sent: this game's own files are not there, so it neither hosts nor joins (a join shows it too)
 
     // T -- the transport decided. Values 90..127.
     Timeout = 90,           // no answer from the host, at the dial or later
@@ -148,7 +149,7 @@ enum class EndReason : uint8_t {
     kJoinerFirst = MasterUnreachable,
     kJoinerLast = UdpPortInUse,
     kHostFirst = WrongPassword,
-    kHostLast = HostWispQuit,
+    kHostLast = FilesAway,
     kTransportFirst = Timeout,
     kTransportLast = LinkLost,
 };

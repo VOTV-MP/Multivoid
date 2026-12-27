@@ -228,7 +228,9 @@ bool Build(Shown& out) {
     const float labelMaxW = WF::WrapWidth(spec.width);
     for (size_t i = 0; i < spec.body.size(); ++i) {
         const Line& line = spec.body[i];
-        const ue_wrap::FLinearColor tone = line.tone == Tone::Body ? NS::Text() : NS::Dim();
+        const ue_wrap::FLinearColor tone = line.tone == Tone::Body     ? NS::Text()
+                                           : line.tone == Tone::Warning ? NS::Amber()
+                                                                        : NS::Dim();
         void* slot = nullptr;
         if (line.help.empty()) {
             void* t = NS::AddText(lines, W(line.text).c_str(), kBodyPx, tone, NS::kJustLeft, 0.f);

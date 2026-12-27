@@ -147,12 +147,14 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
 - Manual: overwrite the `Mods\Multivoid` folder with the new zip's `mod\`
   contents.
 - **An update or a reinstall through a mod manager empties the mod's folder**, and what the mod
-  keeps for you is in it. To keep your player, your settings, your bans and your guests'
-  inventories, copy the files named under [Your files](#your-files) out before and back after,
-  with the game closed `[?]`.
+  keeps for you is in it unless you [chose another folder](#choosing-the-folder). To keep your
+  player, your settings, your bans and your guests' inventories, choose one before the update, or
+  copy the files named under [Your files](#your-files) out before and back after, with the game
+  closed `[?]`.
 - Coming from build 397: those files are in
-  `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`. Update first; then, with the game closed, copy
-  what that folder holds into the mod's folder, replacing any file of the same name.
+  `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`. Update first; then [choose](#choosing-the-folder)
+  **Beside the game's saves** and take the files that are there, or, with the game closed, copy what
+  that folder holds into the mod's folder, replacing any file of the same name `[?]`.
 - Host and joiners must run the **same build** — the game refuses a mismatched
   join with a popup telling you which side is older.
 
@@ -169,9 +171,9 @@ from the folder that contains `VotV-Win64-Shipping.exe`, then install normally.
 - Manual: delete the `Mods\Multivoid` folder. The game boots completely stock
   without it (UE4SS may remain; it does nothing on its own).
 
-Uninstalling takes what the mod keeps for you with it, since all of it is in the `Mods\Multivoid`
-folder (under a mod manager, the same folder inside the manager's profile): copy out what you want
-to keep first (see [Your files](#your-files)).
+Uninstalling takes what the mod keeps for you in the `Mods\Multivoid` folder (under a mod manager,
+the same folder inside the manager's profile): copy out what you want to keep first (see
+[Your files](#your-files)). A folder you [chose](#choosing-the-folder) stays; delete it yourself.
 
 For a full clean sweep, also delete the mod's diagnostics next to the
 executable unless noted (all optional — they only store logs and reports):
@@ -183,20 +185,24 @@ them there, the files `multivoid.ini`, `multivoid.ini.example`, `multivoid-playe
 `multivoid_thanks.txt`, `multivoid-banlist.txt` and the folders `multivoid_servers` and
 `coop_players` (this build does not read them; the log names each once), and a folder
 `%LOCALAPPDATA%\Multivoid` (this build does not read it). Build 397 left a folder
-`%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`, which this build does not read either.
+`%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`, which this build reads only when you choose it.
 
 ## Your files
 
 What the mod keeps for you is in one place, the `Mods\Multivoid` folder (under a mod manager, the
-same folder inside the manager's profile):
+same folder inside the manager's profile), unless you [chose another](#choosing-the-folder):
 
-- `multivoid.ini`, your settings, with `multivoid.ini.example` beside it;
+- `multivoid.ini`, your settings;
 - `multivoid_identity.key`, your [player key](#your-player-key);
 - `multivoid_servers`, your hosted servers, each with its bans, mutes, rights and action log;
 - `coop_players`, what the players you hosted carried, one folder per save;
 - `multivoid-players.txt`, the players you have seen, and `content_servers.txt`, your answers about
   what servers offer to download;
-- downloaded custom content (`content`), skin pictures (`skin_thumbs`) and `multivoid_thanks.txt`.
+- your own skins (`skins`);
+- downloaded custom content (`content`).
+
+`multivoid.ini.example`, skin pictures (`skin_thumbs`) and `multivoid_thanks.txt`, which the mod makes
+again by itself, stay in the mod's folder whatever you choose `[?]`.
 
 Outside it are the logs and reports beside the game's executable and, among the game's saves, the
 backups a host takes (`coop_backup`) and the transfer saves whose names begin with `zcoop_`.
@@ -212,10 +218,33 @@ backups a host takes (`coop_backup`) and the transfer saves whose names begin wi
   with this PC, no right is in force until you delete `home` and use `/mv reload`. Bans and mutes stay
   in force `[?]`.
 
+### Choosing the folder
+
+In the game's Settings, the mod's section **Mod files** has a row for **Your files** (the key, the
+settings, bans, rights, guests' inventories, your own skins) and one for **Downloaded files** (what
+hosts sent you). **Change...** offers the mod folder, a folder beside the game's saves
+(`%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid`) or a folder of your own on a drive of this PC,
+where the mod makes a `multivoid` folder inside.
+
+- The change is made at the next start of the game. Your files are copied, and the old ones stay in
+  the old folder, in a `moved-<date>` folder, until you delete them. Downloaded files are not copied:
+  they are downloaded again when needed `[?]`.
+- A folder that already has Multivoid files can be used as it is, instead of copying yours into it:
+  the game asks first.
+- A network path, the game's own folder and a mod manager's profile are refused. An update or a
+  reinstall does not touch a folder outside the mod's folder `[?]`.
+- The choice is remembered in `%LOCALAPPDATA%\VotV\Saved\SaveGames\multivoid-places.json`.
+- If the folder is not there at a start (a drive not connected, a folder moved), you cannot host or
+  join until it is back or you choose again; the game says so at the main menu, and single player
+  works.
+- **Do not keep your files in a folder that two PCs share** (a synced one, such as OneDrive or
+  Dropbox): a key belongs to one PC, so each PC sets the other's aside and makes a new one, and hosts
+  stop knowing you `[?]`.
+
 ## Your player key
 
-Your identity is one key file, `Mods\Multivoid\multivoid_identity.key` (under a mod manager, the
-same folder inside the manager's profile), which only your Windows account can read. Each mod folder
+Your identity is one key file, `multivoid_identity.key` among [your files](#your-files) (by default
+`Mods\Multivoid`), which only your Windows account can read. Each mod folder
 has its own key, so two installs, or two mod manager profiles, are two players `[?]`.
 
 **To get a new identity, close the game and delete the key file**: the next start makes a new key,

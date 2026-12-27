@@ -6,6 +6,7 @@
 #include "coop/mod_data/place_rules.h"
 
 #include <cstdint>
+#include <optional>
 #include <string>
 
 namespace coop::data_place {
@@ -32,6 +33,7 @@ struct State {
     std::wstring failedPath;
     std::wstring left;           // the folder the player's files left at this start; "" when they left none
     bool         waits = false;  // a change of the player's files stays ordered, for a later start
+    std::wstring waitsFor;       // that change's folder; "" when none waits
 };
 
 // The trouble in a few words, for a log line.
@@ -50,6 +52,13 @@ inline const char* Named(Trouble t) {
 
 // Which of the two folders an order is about.
 enum class Group : uint8_t { Personal, Downloaded };
+
+// What the player ordered for a later start, as the record holds it: the folder each sort is to go to, the
+// mod's own when the order is to come back to it. Absent: nothing is ordered.
+struct Ordered {
+    std::optional<std::wstring> personal;
+    std::optional<std::wstring> downloaded;
+};
 
 // What an order of the player's got.
 struct Answer {

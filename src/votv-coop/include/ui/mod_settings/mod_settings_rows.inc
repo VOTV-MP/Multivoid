@@ -1,13 +1,13 @@
 // ui/mod_settings/mod_settings_rows.inc -- the TABLE of the mod's settings in the game's Settings screen: a line per row, in the
 // order shown, by section. Included by mod_settings_rows.cpp (the table) and mod_settings_detail.h (the counts) under their macros.
 //   MS_SECTION(id, header)                  a section: its header text, a name of the SectionId enum
-//   MS_CHECK(row, section, label, desc) / MS_TEXT(row, section, label, desc, hint)   a checkbox over a flag row, a text box over a
-//                                           string row (MS_NICK: net.nick); `hint` is the empty box's grey words
+//   MS_CHECK(row, section, label, desc) / MS_TEXT(..., hint)   a checkbox / a text box (MS_NICK: net.nick), `hint` when empty
 //   MS_FLOAT(row, section, label, desc, lo, hi, decimals)   a float slider; lo..hi is the slider's range, the row's own clamps
 //   MS_ENUM(row, section, label, desc, options)   a combo over an enum row (MS_FAILCLOSED, MS_PICK); `options` fills (token, label)
 //   MS_SKIN(row, section, label, desc, read, write, list)   a skin: picture and list button; `list` fills (skin, label)
 //   MS_COLOUR(row, section, label, desc) / MS_COLOUR_TEXT(..., hint)   the name colour: its preset combo and #RRGGBB box, in step
-//   MS_ACTION(ident, section, label, desc, button, onPress)   an act: no row and no value, a button that calls onPress at once
+//   MS_ACTION(ident, section, label, desc, button, onPress) / MS_PLACE(..., read, button, onPress)   no row: a button that
+//                                           calls onPress at once / the same with a folder, which `read` gives, beside it
 //   MS_INFO(ident, section, label, desc, read) / MS_METER(ident, section, label, desc, lo, hi, read, shown)   no row: a short
 //                                           text read at the screen's opening / a live reading on a slider that takes no pointer
 // `label` and `desc` are catalogue msgids (L10N_MARK); a row that takes effect only at the next launch says so in its desc.
@@ -246,11 +246,20 @@ MS_FAILCLOSED_KEPT(ui_plate_backdrop, kNameplates, L10N_MARK("Backdrop"),
                    L10N_MARK("A dark box behind the plate, for bright ground."),
                    OptionsPlateBackdrop)
 
+// Where the mod's files lie (coop/mod_data/data_place): the player's own folder and the downloads', each changed at the next start.
+MS_SECTION(kModFiles, L10N_MARK_C("settings section", "Mod files"))
+MS_PLACE(place_files, kModFiles, L10N_MARK("Your files"),
+         L10N_MARK("Player key, settings, bans, rights, guests' inventories and your own skins."), place::PersonalRead,
+         L10N_MARK("Change..."), place::ChangePersonal)
+MS_PLACE(place_downloaded, kModFiles, L10N_MARK("Downloaded files"),
+         L10N_MARK("What hosts sent you: skins, pictures, 3D prints. Can be downloaded again."), place::DownloadedRead,
+         L10N_MARK("Change..."), place::ChangeDownloaded)
+MS_ACTION(help_settings_folder, kModFiles, L10N_MARK("Settings file"),
+          L10N_MARK("The folder with multivoid.ini. A few rare settings are only there."), L10N_MARK("Open folder"),
+          help::OpenSettingsFolder)
+
 MS_SECTION(kHelp, L10N_MARK_C("settings section", "Help"))
 MS_ACTION(help_report_bug, kHelp, L10N_MARK("Report a bug"),
           L10N_MARK("Saves a file about what went wrong, for you to attach on GitHub. Nothing is sent."),
           L10N_MARK("Write a report"), help::OpenReport)
 MS_INFO(help_other_mods, kHelp, L10N_MARK("Other mods"), L10N_MARK("They are not tested in co-op."), help::ReadOtherMods)
-MS_ACTION(help_settings_folder, kHelp, L10N_MARK("Settings file"),
-          L10N_MARK("The folder with multivoid.ini. A few rare settings are only there."), L10N_MARK("Open folder"),
-          help::OpenSettingsFolder)

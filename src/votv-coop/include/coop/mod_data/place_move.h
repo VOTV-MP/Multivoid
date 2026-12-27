@@ -64,6 +64,7 @@ bool DriveThere(const std::wstring& path);  // the root of an `X:\` path answers
 bool SameFolder(const std::wstring& a, const std::wstring& b);  // one folder on disk, whatever it is called
 // Whether `folder` lies in one of the group's trees of `of`, by their names: a move would take it along.
 bool InTrees(const std::wstring& folder, const std::wstring& of);
+bool InTreeForms(const std::wstring& at, const std::wstring& base);  // the same over two compare forms, no disk
 uint64_t FreeBytes(const std::wstring& folder);                 // 0 when it cannot be asked
 
 }  // namespace coop::place_move

@@ -7,6 +7,7 @@
 #include "mod_settings_host_rows.h"
 #include "mod_settings_page.h"
 #include "mod_settings_part.h"
+#include "mod_settings_place.h"
 #include "mod_settings_profile.h"
 
 #include "coop/text/utf8_codec.h"
@@ -64,7 +65,8 @@ Spec SpecOf(Kind k) {
     case Kind::Text:        return {4, L"textbox",          L"EditableTextBox"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     case Kind::Picture:
     case Kind::Action:
-    case Kind::Info:        return {3, L"Button_button",    L"Button"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
+    case Kind::Info:
+    case Kind::Place:       return {3, L"Button_button",    L"Button"};  // deslop: allow raw-string -- a reflected name of the game's own widget, never shown
     }
     return {};
 }
@@ -121,7 +123,7 @@ void OnActionClick(void* widget, void* /*params*/) {
     size_t n = 0;
     const Entry* entries = Entries(n);
     for (size_t i = 0; i < n; ++i)
-        if (entries[i].kind == Kind::Action && Sec().ctl[i].Is(widget)) {
+        if ((entries[i].kind == Kind::Action || entries[i].kind == Kind::Place) && Sec().ctl[i].Is(widget)) {
             if (g_actsStage) PutStaged(i, "1");
             entries[i].press();
             return;
@@ -166,26 +168,6 @@ bool CloneFont(void* dst, size_t dstOff, void* src, size_t srcOff, bool face) {
         ok = ok && U::CloneStyle(dst, dstOff, src, srcOff, sizeof(void*), nullptr, 0) &&
              U::CloneStyle(dst, dstOff + name, src, srcOff + name, kNameBytes, nullptr, 0);
     return ok;
-}
-
-// A fact's value is the button's own label, in the button's small font. It takes the size and the colour of the value a slider
-// row shows, read off this row's own value box (the slot holds one on every page, collapsed on this one). Raw copies: before
-// the row is attached.
-bool StyleFactValue(void* row, const char** why) {
-    void* const text = NS::DonorField(row, L"text_button");
-    void* const box = NS::DonorField(row, L"textbox_value");
-    if (!ExpectClass(text, L"TextBlock", L"text_button", why) || !ExpectClass(box, L"EditableTextBox", L"textbox_value", why))
-        return false;
-    const BoxStyleAt from = StyleOf(box);
-    const int32_t colour = R::FindPropertyOffset(R::ClassOf(text), L"ColorAndOpacity");
-    const int32_t colourSize = R::StructSize(R::PropertyInnerStruct(R::ClassOf(text), L"ColorAndOpacity"));
-    if (colour < 0 || from.font < 0 || from.fore < 0 || colourSize <= 0 || colourSize != from.foreSize ||
-        !CloneFont(text, P::off::UTextBlock_Font, box, from.font, false) ||
-        !U::CloneStyle(text, colour, box, from.fore, from.foreSize, nullptr, 0)) {
-        *why = "a fact row's value could not take the size and colour of a slider's value";
-        return false;
-    }
-    return true;
 }
 
 // The slot's own text box is drawn in a tiny font. It takes the face and size of the field the game itself gives a player to type
@@ -249,7 +231,7 @@ void ShapeTextRow(const Entry& e, void* settings, void* row, void* box) {
 // What only an act, a fact or a meter needs once its row stands: an act's button answers a press, a fact's is bare text (the
 // button drawn clear), and a meter is only looked at.
 bool BuildValueless(const Entry& e, void* row, void* ctl, const char** why) {
-    if (e.kind == Kind::Action && !ue_wrap::widget_click::BindClicked(ctl, &OnActionClick)) {
+    if ((e.kind == Kind::Action || e.kind == Kind::Place) && !ue_wrap::widget_click::BindClicked(ctl, &OnActionClick)) {
         *why = "an act row's click could not be bound";
         return false;
     }
@@ -279,8 +261,8 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     if (sp.type == SpecOf(Kind::FloatSlider).type)
         ok = ok && calls::SetFloat(ctl, L"Slider", L"SetMinValue", L"InValue", static_cast<float>(e.lo)) &&
              calls::SetFloat(ctl, L"Slider", L"SetMaxValue", L"InValue", static_cast<float>(e.hi));
-    if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
-    if (e.kind == Kind::Info && !StyleFactValue(row, why)) return false;
+    if (e.button) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
+    if (e.kind == Kind::Info && !StyleValueText(row, NS::DonorField(row, L"text_button"), why)) return false;
     if (e.kind == Kind::Text) ShapeTextRow(e, settings, row, ctl);
     // beginCalc is the row's own Construct step: the label, the switcher's page, the value box's visibility.
     if (!ok || !calls::Void(row, nullptr, L"beginCalc") ||
@@ -292,6 +274,14 @@ bool MakeRow(size_t i, const Entry& e, void* settings, void* body, ChangedFn cha
     sec.ctl[i].Set(ctl);
     sec.why[i] = nullptr;   // a new widget holds the row's own text
     sec.about[i].clear();
+    if (e.kind == Kind::Place) {
+        void* const value = place::MakeValue(row);
+        if (value && !StyleValueText(row, value, why)) return false;
+        if (!value || !place::AttachValue(i, row, value)) {
+            *why = "a folder row's value could not be made or placed beside its button";
+            return false;
+        }
+    }
     if (!HasValue(e)) return BuildValueless(e, row, ctl, why);
     return e.kind != Kind::Picture || profile::BuildPicture(i, e, row, ctl, changed, why);
 }
@@ -367,6 +357,14 @@ void FillCombo(size_t i, const Entry& e, void* ctl, const std::string& token) {
     DescribeShown(i, token);
 }
 
+void FillPlace(size_t i, const Entry& e) {
+    std::wstring value;
+    Sec().about[i].clear();
+    e.info(value, Sec().about[i]);
+    DescribeRow(i, e);
+    if (void* const text = place::ValueOf(i)) E::SetWidgetText(text, value.c_str());
+}
+
 // One standing row's words written again: its name and description, an act's button, a combo's choices, a fact's value and the
 // skin's label. What the widget holds stays.
 void RelabelEntry(size_t i, const Entry& e) {
@@ -378,7 +376,7 @@ void RelabelEntry(size_t i, const Entry& e) {
     const bool combo = e.kind == Kind::Combo && WidgetToken(i, token);
     sec.about[i].clear();   // the combo's refill below says it again in the new language
     bool ok = FIO::WriteTextProperty(row, L"name", LabelOf(e).c_str()) && DescribeRow(i, e);
-    if (e.kind == Kind::Action) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
+    if (e.button) ok = ok && FIO::WriteTextProperty(row, L"buttonText", Wide(l10n::T(e.button)).c_str());
     if (!ok || !calls::Void(row, nullptr, L"beginCalc")) UE_LOGW("%s: the row %s could not be relabelled", kTag, NameOf(e));
     // beginCalc shows a slider row's value box again, which a meter keeps closed to the pointer.
     if (e.kind == Kind::Meter) E::SetWidgetVisibility(NS::DonorField(row, L"textbox_value"), kHitTestInvisible);
@@ -387,9 +385,28 @@ void RelabelEntry(size_t i, const Entry& e) {
     if (e.kind == Kind::Text) SetHint(e, ctl);
     // beginCalc wrote over the skin's label.
     if (e.kind == Kind::Picture) profile::FillPicture(i, profile::PictureToken(i));
+    if (e.kind == Kind::Place) FillPlace(i, e);
 }
 
 }  // namespace
+
+// A value written as text (a fact's, a folder's) takes the size and the colour of the value a slider row shows, read off this
+// row's own value box (the slot holds one on every page, collapsed on this one). Raw copies: before the text is attached.
+bool StyleValueText(void* row, void* text, const char** why) {
+    void* const box = NS::DonorField(row, L"textbox_value");
+    if (!ExpectClass(text, L"TextBlock", L"text_button", why) || !ExpectClass(box, L"EditableTextBox", L"textbox_value", why))
+        return false;
+    const BoxStyleAt from = StyleOf(box);
+    const int32_t colour = R::FindPropertyOffset(R::ClassOf(text), L"ColorAndOpacity");
+    const int32_t colourSize = R::StructSize(R::PropertyInnerStruct(R::ClassOf(text), L"ColorAndOpacity"));
+    if (colour < 0 || from.font < 0 || from.fore < 0 || colourSize <= 0 || colourSize != from.foreSize ||
+        !CloneFont(text, P::off::UTextBlock_Font, box, from.font, false) ||
+        !U::CloneStyle(text, colour, box, from.fore, from.foreSize, nullptr, 0)) {
+        *why = "a row's value could not take the size and colour of a slider's value";
+        return false;
+    }
+    return true;
+}
 
 size_t EntryNamed(const char* ident) {
     size_t n = 0;
@@ -512,6 +529,7 @@ void Fill(size_t i) {
     const Entry& e = entries[i];
     if (HasValue(e)) FillToken(i, e.read());
     else if (e.kind == Kind::Meter) FillMeter(i, true);
+    else if (e.kind == Kind::Place) FillPlace(i, e);
     else if (void* const row = e.kind == Kind::Info ? Sec().row[i].Get() : nullptr) FillInfo(i, e, row);
 }
 
@@ -543,6 +561,7 @@ void FillToken(size_t i, const std::string& token) {
         break;
     case Kind::Action:
     case Kind::Info:
+    case Kind::Place:
     case Kind::Meter:
         break;   // no value to put there
     }
@@ -610,6 +629,7 @@ bool WidgetToken(size_t i, std::string& out) {
         return !out.empty();
     case Kind::Action:
     case Kind::Info:
+    case Kind::Place:
     case Kind::Meter:
         return false;
     }

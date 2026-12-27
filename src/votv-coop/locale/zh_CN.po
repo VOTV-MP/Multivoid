@@ -517,6 +517,24 @@ msgstr "%d 秒"
 msgid "%ds ago"
 msgstr "%d 秒前"
 
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "%llu ban"
+msgid_plural "%llu bans"
+msgstr[0] "%llu 条封禁"
+
+#: src/ui/data_place_window.cpp
+#, c-format
+msgid "%llu file"
+msgid_plural "%llu files"
+msgstr[0] "%llu 个文件"
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "%llu guest inventory"
+msgid_plural "%llu guest inventories"
+msgstr[0] "%llu 份访客库存"
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%llu server"
@@ -776,10 +794,18 @@ msgstr "以 %1$s 开头的消息，所有人都能看到。"
 msgid "A line that starts with %1$s is heard by players within %2$d m."
 msgstr "以 %1$s 开头的消息，%2$d 米内的玩家能看到。"
 
+#: src/ui/data_place_window.cpp
+msgid "A mod update does not touch them."
+msgstr "模组更新不会动它们。"
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
 msgstr "名字谁都可以冒用。这个服务器的密钥以 %1$s 开头，其他服务器无法出示它。"
+
+#: src/ui/data_place_window.cpp
+msgid "A network path cannot be used. A mapped drive letter can."
+msgstr "不能使用网络路径。映射出来的盘符可以。"
 
 #: src/coop/net/end_reason.cpp
 msgid "A newer connection with your identity replaced this one."
@@ -966,9 +992,25 @@ msgstr "一个 Ariral 过来给你的 ATV 加油。"
 msgid "An ariral comes with a toolbox to work on your ATV."
 msgstr "一个 Ariral 带着工具箱来摆弄你的 ATV。"
 
+#: src/ui/data_place_window.cpp
+msgid "An update through a mod manager may delete these files."
+msgstr "通过模组管理器更新可能会删除这些文件。"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "An update through a mod manager may delete these files. To keep them, choose another folder."
+msgstr "通过模组管理器更新可能会删除这些文件。要保留它们，请换一个文件夹。"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Another amount"
 msgstr "其他数量"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Another copy of the game is moving these files. Restart this one in a minute."
+msgstr "另一个游戏副本正在迁移这些文件。请在一分钟后重启本游戏。"
+
+#: src/ui/data_place_window.cpp
+msgid "Another folder"
+msgstr "其他文件夹"
 
 #: src/ui/identity_notice.cpp
 msgid "Another game was starting with the same player key at that moment, so hosts see you as a new player this time. Restart the game. Nothing is wrong with your key file."
@@ -1017,6 +1059,11 @@ msgstr "加入服务器时询问我"
 #: src/coop/cheats/cheat_request.cpp
 msgid "Asked the host..."
 msgstr "已向房主发出请求……"
+
+#: src/ui/data_place_dialogs.cpp src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "At the next start: %s"
+msgstr "下次启动时：%s"
 
 #: src/ui/bug_report_window.cpp
 msgid "Attach it to your issue on GitHub."
@@ -1091,6 +1138,10 @@ msgstr "名字下方"
 msgid "Below stats"
 msgstr "状态下方"
 
+#: src/ui/data_place_window.cpp
+msgid "Beside the game's saves"
+msgstr "游戏存档旁边"
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Bind"
 msgstr "绑定"
@@ -1114,6 +1165,10 @@ msgstr "把玩家传送到自己身边"
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring them here"
 msgstr "把对方传送到我这里"
+
+#: src/ui/data_place_window.cpp
+msgid "Browse..."
+msgstr "浏览..."
 
 #: src/coop/building/building_inert.cpp
 msgid "Building is done by the host for now."
@@ -1145,6 +1200,10 @@ msgstr ""
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
 msgstr "按日期"
+
+#: src/ui/data_place_window.cpp
+msgid "Cancel the change"
+msgstr "取消更改"
 
 #: src/ui/join_cover.cpp
 msgid "Cancelled."
@@ -1182,6 +1241,10 @@ msgstr "更改合作规则"
 #: include/coop/permissions/rights_lines.h
 msgid "Change with tool gun"
 msgstr "用工具枪修改"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Change..."
+msgstr "更改..."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Changed co-op rules"
@@ -1287,6 +1350,10 @@ msgstr "正在把你保存的按键绑定与游戏的按键核对……"
 msgid "Choose files..."
 msgstr "选择文件..."
 
+#: src/ui/data_place_dialogs.cpp
+msgid "Choose the folder..."
+msgstr "选择文件夹..."
+
 #: src/coop/config/setting_words.cpp
 msgid "Christmas"
 msgstr "圣诞节"
@@ -1364,6 +1431,10 @@ msgstr "立即完成"
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Confirm crematorium"
 msgstr "确认送去焚化炉"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Connect the drive and restart the game."
+msgstr "请连接该磁盘，然后重启游戏。"
 
 #: src/coop/session/player_handshake.cpp
 #, c-format
@@ -1638,9 +1709,13 @@ msgstr "下载"
 msgid "Download and show"
 msgstr "下载并显示"
 
-#: src/ui/mod_settings/mod_settings_content.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 msgid "Downloaded files"
 msgstr "已下载的文件"
+
+#: src/ui/data_place_window.cpp
+msgid "Downloaded files are not copied: they are downloaded again when needed."
+msgstr "已下载的文件不会复制：需要时会重新下载。"
 
 #: src/ui/join_cover.cpp
 msgid "Downloading the world..."
@@ -1710,6 +1785,11 @@ msgstr "倒下的玩家看起来像毛绒 Kel"
 #, c-format
 msgid "File: %s"
 msgstr "文件：%s"
+
+#: src/ui/data_place_window.cpp
+#, c-format
+msgid "Files are copied at the next start of the game: %1$s, %2$s. The old ones stay in %3$s, in a folder named moved- and the date."
+msgstr "下次启动游戏时复制文件：%1$s，%2$s。旧文件会留在 %3$s 里名为 moved- 加日期的文件夹中。"
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Files cannot be kept on this PC now. The log says why."
@@ -2035,6 +2115,10 @@ msgstr "开放麦克风模式下，多大声才会被听到。设置得略高于
 msgid "In front of me"
 msgstr "在我面前"
 
+#: src/ui/data_place_dialogs.cpp
+msgid "In the mod folder everything starts empty: key, settings, bans, guests' inventories."
+msgstr "在模组文件夹中，一切从零开始：玩家密钥、设置、封禁列表、访客库存。"
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "In the world"
 msgstr "世界中"
@@ -2140,6 +2224,16 @@ msgstr "踢出"
 #: include/coop/permissions/rights_lines.h
 msgid "Kick players"
 msgstr "踢出玩家"
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "Last changed %1$s. It holds: %2$s."
+msgstr "最后修改：%1$s。内容：%2$s。"
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "Last changed %s."
+msgstr "最后修改：%s。"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
@@ -2262,6 +2356,10 @@ msgstr "麦克风增益（dB）"
 msgid "Minimal"
 msgstr "极简"
 
+#: src/ui/data_place_window.cpp
+msgid "Mod folder"
+msgstr "模组文件夹"
+
 #: src/ui/boot_warning_dialog.cpp
 msgid "Mod install problem"
 msgstr "模组安装问题"
@@ -2295,6 +2393,15 @@ msgstr "管理员"
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Money"
 msgstr "金钱"
+
+#: src/ui/data_place_window.cpp
+msgid "Move at the next start"
+msgstr "下次启动时迁移"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "Moved at this start from %s"
+msgstr "本次启动时，文件已从 %s 迁移过来"
 
 #: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
@@ -2613,6 +2720,10 @@ msgstr "目前无法移除"
 msgid "Not said"
 msgstr "未说明"
 
+#: src/ui/data_place_dialogs.cpp src/ui/data_place_window.cpp
+msgid "Not saved: another copy of the game is changing the folders, or the file cannot be written."
+msgstr "未保存：另一个游戏副本正在更改文件夹，或文件无法写入。"
+
 #: src/coop/comms/chat_words.cpp
 msgid "Not sent: the host changed the chat. Up arrow brings your line back."
 msgstr "未发送：房主更改了聊天频道。按上方向键可找回刚才输入的内容。"
@@ -2636,6 +2747,11 @@ msgstr "不会立刻发生什么；之后睡觉时会做一个特殊的梦。"
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Now"
 msgstr "现在"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "Now: %s"
+msgstr "当前：%s"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Number"
@@ -2712,6 +2828,10 @@ msgstr "加入时，你的某个背包未能装入物品，因此这次游戏中
 #: src/coop/dev/event_trigger.cpp
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr "Ariral 随机给你一份礼物或对你搞一次恶作剧，具体是哪一种取决于你在他们那里的声望。"
+
+#: src/ui/data_place_window.cpp
+msgid "Only a folder that already has your files can be chosen. The mod folder starts empty."
+msgstr "只能选择已经有你的文件的文件夹。模组文件夹将从零开始。"
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Only the first 200 skin files are shown."
@@ -2888,6 +3008,10 @@ msgstr "玩家 ID"
 msgid "Player key"
 msgstr "玩家密钥"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Player key, settings, bans, rights, guests' inventories and your own skins."
+msgstr "玩家密钥、设置、封禁、权限、访客库存和你自己的皮肤。"
+
 #: include/coop/config/config_registry_rows.inc src/ui/host_session_settings_build.cpp
 msgid "Player limit"
 msgstr "玩家上限"
@@ -2990,6 +3114,10 @@ msgstr "按键说话"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
 msgstr "按键说话：按住按键时，附近的玩家能听到你。电台键能让所有人不论远近都听到你，但在事件进行期间或身处后室时，电台信号会被完全干扰。如果房主关闭了“电台能让所有人听到”，电台的传播距离就和普通语音一样。开放麦克风：只要你的音量高于语音激活阈值，别人就能听到你。按键在“设置 > 绑定”中更改。"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Put the folder back and restart the game."
+msgstr "请把文件夹放回原处，然后重启游戏。"
 
 #: src/ui/voice_lines.cpp
 msgid "Radio interference"
@@ -3767,6 +3895,14 @@ msgstr "模型的体形与玩家角色不符。"
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "设置文件无法写入，因此此更改只保留到你关闭游戏为止。"
 
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "The change waits: another copy of the game is open."
+msgstr "更改尚未生效：另一个游戏副本正在运行。"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "The change waits: the drive of the new folder is not connected."
+msgstr "更改尚未生效：新文件夹所在的磁盘未连接。"
+
 #: src/coop/server_profile/chat_choice.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "The chat's channels could not be saved."
 msgstr "聊天频道保存失败。"
@@ -3852,13 +3988,48 @@ msgstr "文件超过 32 MB。"
 msgid "The file is larger than 4 MB."
 msgstr "文件超过 4 MB。"
 
+#: src/ui/data_place_dialogs.cpp
+msgid "The file that remembers the folder cannot be read."
+msgstr "记录文件夹位置的文件无法读取。"
+
+#: src/ui/data_place_dialogs.cpp src/ui/data_place_window.cpp
+msgid "The file that remembers the folder names a folder that cannot be used."
+msgstr "记录文件夹位置的文件指向了一个无法使用的文件夹。"
+
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "The files are still being counted. Try again in a moment."
 msgstr "仍在统计文件，请稍后再试。"
 
+#: src/ui/data_place_dialogs.cpp
+msgid "The files were moved out of this folder."
+msgstr "文件已从该文件夹迁走。"
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "The files were moved to %s."
+msgstr "文件已迁移到 %s。"
+
+#: src/ui/data_place_window.cpp
+#, c-format
+msgid "The files will lie in %s"
+msgstr "文件将放在 %s"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The folder with multivoid.ini. A few rare settings are only there."
 msgstr "multivoid.ini 所在的文件夹。少数不常用的设置只能在里面改。"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "The folder with your files is not available"
+msgstr "存放你的文件的文件夹无法访问"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "The folder with your files is not available now: %s"
+msgstr "存放你的文件的文件夹现在无法访问：%s"
+
+#: src/ui/data_place_window.cpp
+msgid "The game cannot write to this folder. Choose another."
+msgstr "游戏无法写入此文件夹。请换一个。"
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "The game is closing."
@@ -4208,6 +4379,10 @@ msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生
 msgid "The list holds at most %d models."
 msgstr "列表最多容纳 %d 个模型。"
 
+#: src/ui/data_place_dialogs.cpp
+msgid "The mod folder is used from the next start of the game."
+msgstr "从下次启动游戏起将使用模组文件夹。"
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -4237,6 +4412,10 @@ msgstr "名称和此标记会写入文件。"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr "其他玩家看到的名字。最多 20 个字符。下次加入或创建游戏时生效。"
+
+#: src/ui/data_place_window.cpp
+msgid "The new folder is used from the next start of the game."
+msgstr "从下次启动游戏起使用新文件夹。"
 
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The new name is saved, but the old file is in use."
@@ -4520,6 +4699,10 @@ msgstr "对方的声音（仅对你）"
 msgid "Their volume, for you alone"
 msgstr "对方的音量（仅对你）"
 
+#: src/ui/data_place_window.cpp
+msgid "There are no Multivoid files in this folder."
+msgstr "此文件夹里没有 Multivoid 文件。"
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "There are too many creatures here already."
 msgstr "这里的生物已经太多了。"
@@ -4527,6 +4710,10 @@ msgstr "这里的生物已经太多了。"
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
 msgstr "那里没有 .mdl 文件。"
+
+#: src/ui/data_place_found.cpp
+msgid "There is no player key here: hosts will see you as a new player."
+msgstr "这里没有玩家密钥：房主会把你当作新玩家。"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -4576,6 +4763,10 @@ msgstr "这个 Multivoid（b%1$s）适用于 VOTV %2$s。你的游戏是 VOTV %3
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
 msgstr "这个 Multivoid（b%1$s）适用于 VOTV %2$s。它还没有在你的游戏版本上测试过。"
 
+#: src/ui/data_place_window.cpp
+msgid "This PC has no drive with that letter."
+msgstr "这台电脑没有这个盘符的磁盘。"
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "This board is still being saved."
 msgstr "这块板子还在保存中。"
@@ -4592,9 +4783,29 @@ msgstr "该玩家的模组没有 Multivoid 正式版的签名，自行编译的�
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "这个事件可能毁掉存档，所以只能绑定 Ctrl 组合键。"
 
+#: src/ui/data_place_found.cpp
+msgid "This folder already has Multivoid files"
+msgstr "此文件夹已有 Multivoid 文件"
+
+#: src/ui/data_place_window.cpp
+msgid "This folder and the present one lie one inside the other. Choose another."
+msgstr "此文件夹与当前文件夹互相嵌套。请换一个。"
+
+#: src/ui/data_place_window.cpp
+msgid "This folder belongs to the mod manager or to the mod, and an update may delete it. Choose another."
+msgstr "此文件夹属于模组管理器或模组本身，更新可能会删除它。请换一个。"
+
+#: src/ui/data_place_window.cpp
+msgid "This folder cannot be read."
+msgstr "无法读取此文件夹。"
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "This folder could not be read to its end."
 msgstr "无法完整读取此文件夹。"
+
+#: src/ui/data_place_window.cpp
+msgid "This folder is inside the game's folder, which an update or a reinstall rewrites. Choose another."
+msgstr "此文件夹在游戏文件夹内，更新或重装会覆盖它。请换一个。"
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
@@ -4603,6 +4814,14 @@ msgstr "未能创建多人游戏：加载的世界与 Multivoid 预期的不一�
 #: src/coop/net/end_reason.cpp
 msgid "This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first to join it."
 msgstr "这局游戏使用端口转发：加入后房主会看到你的 IP。要加入，请把“路由（ICE）”设为“优先直连”。"
+
+#: src/ui/data_place_window.cpp
+msgid "This is not a folder path. An example: E:\\VotV"
+msgstr "这不是文件夹路径。示例：E:\\VotV"
+
+#: src/ui/data_place_window.cpp
+msgid "This is the game's saves folder itself, and its backups would copy these files. A folder inside it works."
+msgstr "这就是游戏的存档文件夹本身，它的备份会复制这些文件。可以使用它里面的子文件夹。"
 
 #: src/ui/server_browser_panels.cpp
 msgid "This list cannot search players"
@@ -4643,6 +4862,10 @@ msgstr "此物品一次只能生成一个，且出现在你面前。"
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 msgid "This paper is still being saved."
 msgstr "这张纸还在保存中。"
+
+#: src/ui/data_place_window.cpp
+msgid "This path is too long. Choose a shorter one."
+msgstr "路径太长。请选一个更短的。"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "This player is banned. Unban is on the Banned tab."
@@ -4802,6 +5025,10 @@ msgstr "开启"
 msgid "Type /help for the commands."
 msgstr "输入 /help 查看命令。"
 
+#: src/ui/data_place_window.cpp
+msgid "Type a path or press Browse. Any drive of this PC will do, but not the game's folder."
+msgstr "输入路径或点击“浏览”。这台电脑的任何磁盘都行，游戏文件夹除外。"
+
 #: src/ui/browser_input_screens.cpp
 msgid "Type an address first -- host or host:port."
 msgstr "请先输入地址——地址 或 地址:端口。"
@@ -4839,6 +5066,10 @@ msgstr "未测试的游戏版本"
 msgid "Until someone lifts it"
 msgstr "直到解除"
 
+#: src/ui/data_place_dialogs.cpp
+msgid "Until then you cannot host or join: without these files you have another player key, and as a host you would have no ban list. Single player works as usual."
+msgstr "在此之前无法创建或加入游戏：没有这些文件，你的玩家密钥就不同，作为房主也不会有封禁列表。单人游戏照常运行。"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Up to 1 GB"
 msgstr "最多 1 GB"
@@ -4865,9 +5096,30 @@ msgstr "请把游戏更新到 VOTV %1$s。"
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "请更新游戏，或使用 Multivoid b%1$s，即适用于 VOTV %2$s 的最后一个版本。"
 
+#: src/ui/data_place_window.cpp
+msgid "Use at the next start"
+msgstr "下次启动时使用"
+
 #: include/coop/permissions/rights_lines.h
 msgid "Use the 3D printer"
 msgstr "使用3D打印机"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Use the mod folder"
+msgstr "使用模组文件夹"
+
+#: src/ui/data_place_found.cpp
+msgid "Use them?"
+msgstr "要使用这些文件吗？"
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "Use them? Your present files are not deleted: they stay in %s, in a folder named moved- and the date."
+msgstr "要使用这些文件吗？你现有的文件不会删除：它们会留在 %s 里名为 moved- 加日期的文件夹中。"
+
+#: src/ui/data_place_found.cpp
+msgid "Use these"
+msgstr "使用这些"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation threshold (dB)"
@@ -5007,6 +5259,10 @@ msgstr "%s 在你的游戏里可以做什么"
 msgid "What happened"
 msgstr "发生了什么"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "What hosts sent you: skins, pictures, 3D prints. Can be downloaded again."
+msgstr "房主发给你的内容：皮肤、图片、3D 打印机模型。可以重新下载。"
+
 #: src/ui/chat/chat_editor_preview.cpp
 msgid "What players see"
 msgstr "玩家看到的效果"
@@ -5058,6 +5314,14 @@ msgstr "房主添加了你尚未下载的图片、3D 打印机模型或玩家皮
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr "房主睡觉或保存游戏时的消息。保存失败一定会显示。房主可以为所有人关闭这些消息。"
+
+#: src/ui/data_place_window.cpp
+msgid "Where to keep downloaded files"
+msgstr "已下载的文件放在哪里"
+
+#: src/ui/data_place_window.cpp
+msgid "Where to keep your files"
+msgstr "你的文件放在哪里"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host."
@@ -5392,6 +5656,10 @@ msgstr "你的 ATV 瞬间回到基地，油量被重置。"
 msgid "Your ATV is booby-trapped and blows up when you drive it."
 msgstr "你的 ATV 被装了陷阱，一开就会爆炸。"
 
+#: src/coop/net/end_reason.cpp
+msgid "Your Multivoid files are not here, so you cannot host or join."
+msgstr "你的 Multivoid 文件不在这里，因此无法创建或加入游戏。"
+
 #: src/coop/items/player_profile_notices.cpp
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "你背包里的东西太多，房主无法保存，因此你携带的东西不会被保存。请把一部分放进世界中的某个容器里。"
@@ -5407,6 +5675,34 @@ msgstr "你的连接没有提供密钥身份。"
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 msgid "Your drawing on this paper was not saved."
 msgstr "你在这张纸上的涂画没有保存。"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Your files"
+msgstr "你的文件"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Your files were not moved"
+msgstr "你的文件未迁移"
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: %1$s could not be copied. They are in the old folder: %2$s."
+msgstr "你的文件未迁移：无法复制 %1$s。它们仍在旧文件夹中：%2$s。"
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: %1$s could not be written. They are in the old folder: %2$s."
+msgstr "你的文件未迁移：无法写入 %1$s。它们仍在旧文件夹中：%2$s。"
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: the file that remembers the folder could not be written (%1$s). They are in the old folder: %2$s."
+msgstr "你的文件未迁移：无法写入记录文件夹位置的文件（%1$s）。它们仍在旧文件夹中：%2$s。"
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: the folder %1$s cannot be used. They are in the old folder: %2$s."
+msgstr "你的文件未迁移：无法使用文件夹 %1$s。它们仍在旧文件夹中：%2$s。"
 
 #: src/coop/net/end_reason.cpp
 msgid "Your game could not leave this world for the main menu."
@@ -5482,12 +5778,24 @@ msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "你自己的图片不会被共享：请从房主的图片中选一张。"
 
 #: src/ui/identity_notice.cpp
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the folder of your files. Keep that file: it is your player."
+msgstr "无法读取你的玩家密钥，所以这次房主会把你当作新玩家。请重启游戏。如果问题依旧，说明当前 Windows 账户无法打开你的文件所在文件夹中的 multivoid_identity.key 文件。请保留该文件：它就是你的玩家身份。"
+
+#: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
 msgstr "无法读取你的玩家密钥，所以这次房主会把你当作新玩家。请重启游戏。如果问题依旧，说明当前 Windows 账户无法打开模组自身文件夹中的 multivoid_identity.key 文件。请保留该文件：它就是你的玩家身份。"
 
 #: src/ui/identity_notice.cpp
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the folder of your files cannot be opened. Keep that file: it is your player."
+msgstr "无法读取你的玩家密钥，所以这次房主会把你当作新玩家。请重启游戏。如果问题依旧，说明你的文件所在文件夹中属于你的 Windows 账户的密钥文件无法打开。请保留该文件：它就是你的玩家身份。"
+
+#: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player."
 msgstr "无法读取你的玩家密钥，所以这次房主会把你当作新玩家。请重启游戏。如果问题依旧，说明模组自身文件夹中属于你的 Windows 账户的密钥文件无法打开。请保留该文件：它就是你的玩家身份。"
+
+#: src/ui/identity_notice.cpp
+msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the folder of your files can be written."
+msgstr "无法保存你的玩家密钥，所以下次启动时你会成为新玩家。请检查磁盘是否已满，以及你的文件所在文件夹是否可写入。"
 
 #: src/ui/identity_notice.cpp
 msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written."
@@ -5565,6 +5873,11 @@ msgstr "任意一天"
 #: src/ui/chat/chat_editor_rows.cpp
 msgid "anywhere"
 msgstr "不限距离"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "at the next start: %s"
+msgstr "下次启动：%s"
 
 #: include/coop/permissions/rights_lines.h
 msgid "ban players"
@@ -5701,6 +6014,10 @@ msgstr "麦克风已静音"
 msgid "mic on"
 msgstr "麦克风开启"
 
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "mod folder"
+msgstr "模组文件夹"
+
 #: src/ui/settings_check_dialog.cpp
 msgid "multivoid.ini could not be read when the game started. Restart the game to use your settings."
 msgstr "游戏启动时无法读取 multivoid.ini。重新启动游戏即可使用你的设置。"
@@ -5761,6 +6078,10 @@ msgstr "下方有新消息"
 msgid "no microphone"
 msgstr "没有麦克风"
 
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "not available"
+msgstr "无法访问"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "not available yet"
 msgstr "暂不可用"
@@ -5811,6 +6132,10 @@ msgstr "延迟 %d 毫秒"
 msgid "pinging"
 msgstr "标记"
 
+#: src/ui/data_place_found.cpp
+msgid "player key"
+msgstr "玩家密钥"
+
 #: src/ui/host_tools/event_words.cpp
 msgid "push-to-talk"
 msgstr "按键说话"
@@ -5842,6 +6167,10 @@ msgstr "截图"
 #: include/coop/permissions/rights_lines.h
 msgid "send players to the crematorium"
 msgstr "把玩家送进焚化炉"
+
+#: src/ui/data_place_found.cpp
+msgid "settings"
+msgstr "设置"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
@@ -5963,10 +6292,15 @@ msgctxt "a file and why it is refused"
 msgid "%1$s: %2$s"
 msgstr "%1$s：%2$s"
 
-#: src/ui/chat/chat_editor.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
+#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"
 msgid "Cancel"
 msgstr "取消"
+
+#: src/ui/data_place_dialogs.cpp
+msgctxt "button"
+msgid "Close"
+msgstr "关闭"
 
 #: src/ui/skins_screen/skins_tabs.cpp
 msgctxt "button"
@@ -6143,7 +6477,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr "取消"
 
-#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_place_dialogs.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr "确定"
@@ -6158,7 +6492,7 @@ msgctxt "key"
 msgid "Ping"
 msgstr "标记"
 
-#: src/ui/bug_report_window.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/data_place_found.cpp src/ui/world_rules_window.cpp
 msgctxt "list separator"
 msgid ", "
 msgstr "，"
@@ -6343,6 +6677,11 @@ msgstr "界面"
 msgctxt "settings section"
 msgid "Messages"
 msgstr "消息"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Mod files"
+msgstr "模组文件"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

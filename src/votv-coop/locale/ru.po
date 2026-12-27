@@ -531,6 +531,30 @@ msgstr "%d с"
 msgid "%ds ago"
 msgstr "%d с назад"
 
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "%llu ban"
+msgid_plural "%llu bans"
+msgstr[0] "%llu бан"
+msgstr[1] "%llu бана"
+msgstr[2] "%llu банов"
+
+#: src/ui/data_place_window.cpp
+#, c-format
+msgid "%llu file"
+msgid_plural "%llu files"
+msgstr[0] "%llu файл"
+msgstr[1] "%llu файла"
+msgstr[2] "%llu файлов"
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "%llu guest inventory"
+msgid_plural "%llu guest inventories"
+msgstr[0] "%llu инвентарь гостя"
+msgstr[1] "%llu инвентаря гостей"
+msgstr[2] "%llu инвентарей гостей"
+
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "%llu server"
@@ -798,10 +822,18 @@ msgstr "Сообщение с %1$s в начале слышат все."
 msgid "A line that starts with %1$s is heard by players within %2$d m."
 msgstr "Сообщение с %1$s в начале слышат игроки не дальше %2$d м."
 
+#: src/ui/data_place_window.cpp
+msgid "A mod update does not touch them."
+msgstr "Обновление мода их не трогает."
+
 #: src/ui/content_offer_dialog.cpp
 #, c-format
 msgid "A name can be claimed by anyone. This server's key starts with %1$s, and no other server can present it."
 msgstr "Назваться так же может кто угодно. Ключ этого сервера начинается с %1$s, и никакой другой сервер не может его предъявить."
+
+#: src/ui/data_place_window.cpp
+msgid "A network path cannot be used. A mapped drive letter can."
+msgstr "Сетевой путь не подходит, а сетевой диск с буквой подойдёт."
 
 #: src/coop/net/end_reason.cpp
 msgid "A newer connection with your identity replaced this one."
@@ -988,9 +1020,25 @@ msgstr "Приходит арирал и заправляет ваш квадр�
 msgid "An ariral comes with a toolbox to work on your ATV."
 msgstr "Приходит арирал с ящиком инструментов и возится с вашим квадроциклом."
 
+#: src/ui/data_place_window.cpp
+msgid "An update through a mod manager may delete these files."
+msgstr "Обновление через менеджер модов может удалить эти файлы."
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "An update through a mod manager may delete these files. To keep them, choose another folder."
+msgstr "Обновление через менеджер модов может удалить эти файлы. Чтобы они остались, выберите другую папку."
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Another amount"
 msgstr "Другая сумма"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Another copy of the game is moving these files. Restart this one in a minute."
+msgstr "Эти файлы сейчас переносит другая копия игры. Перезапустите эту копию через минуту."
+
+#: src/ui/data_place_window.cpp
+msgid "Another folder"
+msgstr "Своя папка"
 
 #: src/ui/identity_notice.cpp
 msgid "Another game was starting with the same player key at that moment, so hosts see you as a new player this time. Restart the game. Nothing is wrong with your key file."
@@ -1039,6 +1087,11 @@ msgstr "Спрашивать при подключении к серверу"
 #: src/coop/cheats/cheat_request.cpp
 msgid "Asked the host..."
 msgstr "Запрос отправлен хосту..."
+
+#: src/ui/data_place_dialogs.cpp src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "At the next start: %s"
+msgstr "При следующем запуске: %s"
 
 #: src/ui/bug_report_window.cpp
 msgid "Attach it to your issue on GitHub."
@@ -1113,6 +1166,10 @@ msgstr "Под именем"
 msgid "Below stats"
 msgstr "Под статами"
 
+#: src/ui/data_place_window.cpp
+msgid "Beside the game's saves"
+msgstr "Рядом с сохранениями игры"
+
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Bind"
 msgstr "Назначить"
@@ -1136,6 +1193,10 @@ msgstr "Переносить игроков к себе"
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Bring them here"
 msgstr "Перенести ко мне"
+
+#: src/ui/data_place_window.cpp
+msgid "Browse..."
+msgstr "Обзор..."
 
 #: src/coop/building/building_inert.cpp
 msgid "Building is done by the host for now."
@@ -1167,6 +1228,10 @@ msgstr ""
 #: src/coop/config/setting_words.cpp
 msgid "By the date"
 msgstr "По дате"
+
+#: src/ui/data_place_window.cpp
+msgid "Cancel the change"
+msgstr "Отменить смену"
 
 #: src/ui/join_cover.cpp
 msgid "Cancelled."
@@ -1204,6 +1269,10 @@ msgstr "Менять правила коопа"
 #: include/coop/permissions/rights_lines.h
 msgid "Change with tool gun"
 msgstr "Менять тулганом"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Change..."
+msgstr "Изменить..."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Changed co-op rules"
@@ -1309,6 +1378,10 @@ msgstr "Сверяем сохранённые назначения клавиш 
 msgid "Choose files..."
 msgstr "Выбрать файлы..."
 
+#: src/ui/data_place_dialogs.cpp
+msgid "Choose the folder..."
+msgstr "Выбрать папку..."
+
 #: src/coop/config/setting_words.cpp
 msgid "Christmas"
 msgstr "Рождество"
@@ -1386,6 +1459,10 @@ msgstr "Завершить сейчас"
 #: src/ui/pause_players/pause_players_band.cpp
 msgid "Confirm crematorium"
 msgstr "Да, в крематорий"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Connect the drive and restart the game."
+msgstr "Подключите диск и перезапустите игру."
 
 #: src/coop/session/player_handshake.cpp
 #, c-format
@@ -1660,9 +1737,13 @@ msgstr "Скачать"
 msgid "Download and show"
 msgstr "Загружать и показывать"
 
-#: src/ui/mod_settings/mod_settings_content.cpp
+#: include/ui/mod_settings/mod_settings_rows.inc src/ui/mod_settings/mod_settings_content.cpp
 msgid "Downloaded files"
 msgstr "Скачанные файлы"
+
+#: src/ui/data_place_window.cpp
+msgid "Downloaded files are not copied: they are downloaded again when needed."
+msgstr "Скачанные файлы не копируются: когда понадобятся, они скачаются заново."
 
 #: src/ui/join_cover.cpp
 msgid "Downloading the world..."
@@ -1732,6 +1813,11 @@ msgstr "Упавшие игроки выглядят как плюшевый К�
 #, c-format
 msgid "File: %s"
 msgstr "Файл: %s"
+
+#: src/ui/data_place_window.cpp
+#, c-format
+msgid "Files are copied at the next start of the game: %1$s, %2$s. The old ones stay in %3$s, in a folder named moved- and the date."
+msgstr "Файлы будут скопированы при следующем запуске игры: %1$s, %2$s. Старые останутся в %3$s, в папке с именем moved- и датой."
 
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "Files cannot be kept on this PC now. The log says why."
@@ -2059,6 +2145,10 @@ msgstr "В режиме «Открытый микрофон» — насколь
 msgid "In front of me"
 msgstr "Передо мной"
 
+#: src/ui/data_place_dialogs.cpp
+msgid "In the mod folder everything starts empty: key, settings, bans, guests' inventories."
+msgstr "В папке мода всё начнётся с нуля: ключ игрока, настройки, баны, инвентари гостей."
+
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "In the world"
 msgstr "В мире"
@@ -2164,6 +2254,16 @@ msgstr "Исключить"
 #: include/coop/permissions/rights_lines.h
 msgid "Kick players"
 msgstr "Исключать игроков"
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "Last changed %1$s. It holds: %2$s."
+msgstr "Последнее изменение: %1$s. Здесь есть: %2$s."
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "Last changed %s."
+msgstr "Последнее изменение: %s."
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Last seen"
@@ -2286,6 +2386,10 @@ msgstr "Усиление микрофона (дБ)"
 msgid "Minimal"
 msgstr "Минимальный"
 
+#: src/ui/data_place_window.cpp
+msgid "Mod folder"
+msgstr "Папка мода"
+
 #: src/ui/boot_warning_dialog.cpp
 msgid "Mod install problem"
 msgstr "Проблема с установкой мода"
@@ -2319,6 +2423,15 @@ msgstr "Модератор"
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Money"
 msgstr "Деньги"
+
+#: src/ui/data_place_window.cpp
+msgid "Move at the next start"
+msgstr "Перенести при перезапуске"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "Moved at this start from %s"
+msgstr "При этом запуске файлы перенесены из %s"
 
 #: src/coop/session/host_state.cpp
 msgid "Multiplayer cancelled: you left the world."
@@ -2637,6 +2750,10 @@ msgstr "Сейчас нельзя удалить"
 msgid "Not said"
 msgstr "Не указано"
 
+#: src/ui/data_place_dialogs.cpp src/ui/data_place_window.cpp
+msgid "Not saved: another copy of the game is changing the folders, or the file cannot be written."
+msgstr "Не сохранено: папки меняет другая копия игры, или не удаётся записать файл с путём к папке."
+
 #: src/coop/comms/chat_words.cpp
 msgid "Not sent: the host changed the chat. Up arrow brings your line back."
 msgstr "Не отправлено: хост сменил каналы чата. Стрелка вверх вернёт ваш текст."
@@ -2660,6 +2777,11 @@ msgstr "Сразу ничего не происходит: особый сон �
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Now"
 msgstr "Сейчас"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "Now: %s"
+msgstr "Сейчас: %s"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Number"
@@ -2736,6 +2858,10 @@ msgstr "Одну из ваших сумок не удалось заполнит
 #: src/coop/dev/event_trigger.cpp
 msgid "One random gift or prank by the arirals, picked by your standing with them."
 msgstr "Один случайный подарок или розыгрыш от ариралов — в зависимости от вашей репутации у них."
+
+#: src/ui/data_place_window.cpp
+msgid "Only a folder that already has your files can be chosen. The mod folder starts empty."
+msgstr "Выбрать можно папку, где уже есть ваши файлы, или папку мода, но в ней всё начнётся с нуля."
 
 #: src/ui/mod_settings/mod_settings_profile.cpp src/ui/skins_screen/skins_tiles.cpp
 msgid "Only the first 200 skin files are shown."
@@ -2912,6 +3038,10 @@ msgstr "ID игрока"
 msgid "Player key"
 msgstr "Ключ игрока"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Player key, settings, bans, rights, guests' inventories and your own skins."
+msgstr "Ключ игрока, настройки, баны, права, инвентари гостей и ваши собственные скины."
+
 #: include/coop/config/config_registry_rows.inc src/ui/host_session_settings_build.cpp
 msgid "Player limit"
 msgstr "Лимит игроков"
@@ -3014,6 +3144,10 @@ msgstr "Нажми и говори"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Push to talk: players near you hear you while you hold the key. The radio key reaches everyone at any distance but is jammed while an event runs and in the backrooms. If the host turned Radio reaches everyone off, it carries like a normal voice. Open mic: whenever you are louder than the activation threshold. Keys: Settings, Binds."
 msgstr "«Нажми и говори»: игроки рядом слышат вас, пока вы держите клавишу. По рации вас слышат все на любом расстоянии, но во время события и в закулисье она заглушена. Если хост отключил настройку «Рация слышна всем», по рации вас слышно не дальше, чем обычный голос. «Открытый микрофон»: вас слышно, когда вы говорите громче порога активации. Клавиши назначаются в настройках, кнопка «Binds»."
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Put the folder back and restart the game."
+msgstr "Верните папку на место и перезапустите игру."
 
 #: src/ui/voice_lines.cpp
 msgid "Radio interference"
@@ -3791,6 +3925,14 @@ msgstr "Тело модели не похоже по форме на тело и
 msgid "The change holds until you close the game: the settings file could not be written."
 msgstr "Не удалось записать файл настроек, поэтому изменение будет действовать только до закрытия игры."
 
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "The change waits: another copy of the game is open."
+msgstr "Смена папки отложена: открыта другая копия игры."
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "The change waits: the drive of the new folder is not connected."
+msgstr "Смена папки отложена: не подключён диск с новой папкой."
+
 #: src/coop/server_profile/chat_choice.cpp src/ui/mod_settings/mod_settings_stage.cpp
 msgid "The chat's channels could not be saved."
 msgstr "Не удалось сохранить каналы чата."
@@ -3876,13 +4018,48 @@ msgstr "Файл больше 32 МБ."
 msgid "The file is larger than 4 MB."
 msgstr "Файл больше 4 МБ."
 
+#: src/ui/data_place_dialogs.cpp
+msgid "The file that remembers the folder cannot be read."
+msgstr "Не удаётся прочитать файл с путём к папке."
+
+#: src/ui/data_place_dialogs.cpp src/ui/data_place_window.cpp
+msgid "The file that remembers the folder names a folder that cannot be used."
+msgstr "В файле с путём указана папка, которую нельзя использовать."
+
 #: src/ui/mod_settings/mod_settings_content.cpp
 msgid "The files are still being counted. Try again in a moment."
 msgstr "Файлы ещё подсчитываются. Попробуйте чуть позже."
 
+#: src/ui/data_place_dialogs.cpp
+msgid "The files were moved out of this folder."
+msgstr "Файлы перенесены из этой папки."
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "The files were moved to %s."
+msgstr "Файлы перенесены в %s."
+
+#: src/ui/data_place_window.cpp
+#, c-format
+msgid "The files will lie in %s"
+msgstr "Файлы будут лежать в %s"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The folder with multivoid.ini. A few rare settings are only there."
 msgstr "Папка с multivoid.ini. Несколько редких настроек есть только там."
+
+#: src/ui/data_place_dialogs.cpp
+msgid "The folder with your files is not available"
+msgstr "Папка с вашими файлами недоступна"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "The folder with your files is not available now: %s"
+msgstr "Папка с вашими файлами сейчас недоступна: %s"
+
+#: src/ui/data_place_window.cpp
+msgid "The game cannot write to this folder. Choose another."
+msgstr "Игра не может писать в эту папку. Выберите другую."
 
 #: src/coop/bug_report/report_bundle.cpp
 msgid "The game is closing."
@@ -4234,6 +4411,10 @@ msgstr "Язык текстов мода. «Автоматически» — к�
 msgid "The list holds at most %d models."
 msgstr "В список помещается не больше %d моделей."
 
+#: src/ui/data_place_dialogs.cpp
+msgid "The mod folder is used from the next start of the game."
+msgstr "Со следующего запуска игры будет использоваться папка мода."
+
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "The mod was updated: %u of your bags came back empty. The host keeps your old profile."
@@ -4265,6 +4446,10 @@ msgstr "Название и эта отметка записываются в ф
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
 msgstr "Имя, которое видят другие игроки. До 20 символов. Изменится, когда вы в следующий раз зайдёте в игру или создадите свою."
+
+#: src/ui/data_place_window.cpp
+msgid "The new folder is used from the next start of the game."
+msgstr "Новая папка заработает со следующего запуска игры."
 
 #: src/ui/skins_screen/skins_screen.cpp
 msgid "The new name is saved, but the old file is in use."
@@ -4548,6 +4733,10 @@ msgstr "Голос игрока — для вас"
 msgid "Their volume, for you alone"
 msgstr "Громкость игрока — только у вас"
 
+#: src/ui/data_place_window.cpp
+msgid "There are no Multivoid files in this folder."
+msgstr "В этой папке нет файлов Multivoid."
+
 #: src/coop/cheats/cheat_request.cpp
 msgid "There are too many creatures here already."
 msgstr "Здесь уже слишком много существ."
@@ -4555,6 +4744,10 @@ msgstr "Здесь уже слишком много существ."
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
 msgstr "Там нет файла .mdl."
+
+#: src/ui/data_place_found.cpp
+msgid "There is no player key here: hosts will see you as a new player."
+msgstr "Здесь нет ключа игрока: хосты увидят вас как нового игрока."
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -4604,6 +4797,10 @@ msgstr "Эта сборка Multivoid (b%1$s) сделана для VOTV %2$s. �
 msgid "This Multivoid (b%1$s) is made for VOTV %2$s. Your game is a version it has not been tested on."
 msgstr "Эта сборка Multivoid (b%1$s) сделана для VOTV %2$s. У вас версия игры, на которой она не проверялась."
 
+#: src/ui/data_place_window.cpp
+msgid "This PC has no drive with that letter."
+msgstr "На этом ПК нет диска с такой буквой."
+
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "This board is still being saved."
 msgstr "Эта доска ещё сохраняется."
@@ -4620,9 +4817,29 @@ msgstr "У этой сборки нет подписи релиза Multivoid. �
 msgid "This event can wreck a save, so only a Ctrl combination can be bound to it."
 msgstr "Это событие может испортить сохранение, поэтому ему можно назначить только сочетание с Ctrl."
 
+#: src/ui/data_place_found.cpp
+msgid "This folder already has Multivoid files"
+msgstr "В этой папке уже есть файлы Multivoid"
+
+#: src/ui/data_place_window.cpp
+msgid "This folder and the present one lie one inside the other. Choose another."
+msgstr "Эта папка и нынешняя лежат одна внутри другой. Выберите другую."
+
+#: src/ui/data_place_window.cpp
+msgid "This folder belongs to the mod manager or to the mod, and an update may delete it. Choose another."
+msgstr "Это папка менеджера модов или самого мода, и обновление может её удалить. Выберите другую."
+
+#: src/ui/data_place_window.cpp
+msgid "This folder cannot be read."
+msgstr "Не удаётся прочитать эту папку."
+
 #: src/ui/skins_screen/convert_words.cpp
 msgid "This folder could not be read to its end."
 msgstr "Эту папку не удалось прочитать до конца."
+
+#: src/ui/data_place_window.cpp
+msgid "This folder is inside the game's folder, which an update or a reinstall rewrites. Choose another."
+msgstr "Эта папка внутри папки игры, а игру перезаписывают обновления и переустановки. Выберите другую."
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "This game is not hosted: the world that loaded is not the one Multivoid was waiting for. You are playing alone."
@@ -4631,6 +4848,14 @@ msgstr "Эта игра не открыта для других: загрузи�
 #: src/coop/net/end_reason.cpp
 msgid "This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first to join it."
 msgstr "Это игра с пробросом порта: при подключении хост увидит ваш IP. Чтобы войти, в настройке «Маршрут (ICE)» выберите «Сначала напрямую»."
+
+#: src/ui/data_place_window.cpp
+msgid "This is not a folder path. An example: E:\\VotV"
+msgstr "Это не путь к папке. Пример: E:\\VotV"
+
+#: src/ui/data_place_window.cpp
+msgid "This is the game's saves folder itself, and its backups would copy these files. A folder inside it works."
+msgstr "Это сама папка сохранений игры: эти файлы попадали бы в резервные копии. Подойдёт папка внутри неё."
 
 #: src/ui/server_browser_panels.cpp
 msgid "This list cannot search players"
@@ -4671,6 +4896,10 @@ msgstr "Этот предмет появляется по одному, пере
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 msgid "This paper is still being saved."
 msgstr "Этот лист ещё сохраняется."
+
+#: src/ui/data_place_window.cpp
+msgid "This path is too long. Choose a shorter one."
+msgstr "Слишком длинный путь. Выберите покороче."
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "This player is banned. Unban is on the Banned tab."
@@ -4830,6 +5059,10 @@ msgstr "Включить"
 msgid "Type /help for the commands."
 msgstr "Введите /help, чтобы увидеть команды."
 
+#: src/ui/data_place_window.cpp
+msgid "Type a path or press Browse. Any drive of this PC will do, but not the game's folder."
+msgstr "Впишите путь или нажмите «Обзор». Подойдёт любой диск этого ПК, но не папка игры."
+
 #: src/ui/browser_input_screens.cpp
 msgid "Type an address first -- host or host:port."
 msgstr "Сначала введите адрес -- можно с портом (адрес:порт)."
@@ -4867,6 +5100,10 @@ msgstr "Непроверенная версия игры"
 msgid "Until someone lifts it"
 msgstr "Пока не снимут"
 
+#: src/ui/data_place_dialogs.cpp
+msgid "Until then you cannot host or join: without these files you have another player key, and as a host you would have no ban list. Single player works as usual."
+msgstr "До тех пор нельзя ни создать игру, ни подключиться: без этих файлов у вас другой ключ игрока, а как у хоста не было бы вашего списка банов. Одиночная игра работает как обычно."
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Up to 1 GB"
 msgstr "До 1 ГБ"
@@ -4893,9 +5130,30 @@ msgstr "Обновите игру до VOTV %1$s."
 msgid "Update the game, or use Multivoid b%1$s, the last build for VOTV %2$s."
 msgstr "Обновите игру или используйте Multivoid b%1$s -- последнюю сборку для VOTV %2$s."
 
+#: src/ui/data_place_window.cpp
+msgid "Use at the next start"
+msgstr "Сменить при перезапуске"
+
 #: include/coop/permissions/rights_lines.h
 msgid "Use the 3D printer"
 msgstr "Пользоваться 3D-принтером"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Use the mod folder"
+msgstr "Использовать папку мода"
+
+#: src/ui/data_place_found.cpp
+msgid "Use them?"
+msgstr "Использовать эти файлы?"
+
+#: src/ui/data_place_found.cpp
+#, c-format
+msgid "Use them? Your present files are not deleted: they stay in %s, in a folder named moved- and the date."
+msgstr "Использовать эти файлы? Нынешние не удаляются: они останутся в %s, в папке с именем moved- и датой."
+
+#: src/ui/data_place_found.cpp
+msgid "Use these"
+msgstr "Использовать эти"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice activation threshold (dB)"
@@ -5035,6 +5293,10 @@ msgstr "Что можно игроку %s в вашей игре"
 msgid "What happened"
 msgstr "Что произошло"
 
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "What hosts sent you: skins, pictures, 3D prints. Can be downloaded again."
+msgstr "То, что прислали хосты: скины, картинки, 3D-модели. Можно скачать заново."
+
 #: src/ui/chat/chat_editor_preview.cpp
 msgid "What players see"
 msgstr "Что видят игроки"
@@ -5086,6 +5348,14 @@ msgstr "Когда хост добавляет картинку, модель д
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When the host sleeps or saves the game. A save that failed always shows. The host can turn these off for everyone."
 msgstr "Когда хост спит или сохраняет игру. О неудачном сохранении сообщается всегда. Хост может отключить эти сообщения для всех."
+
+#: src/ui/data_place_window.cpp
+msgid "Where to keep downloaded files"
+msgstr "Где хранить скачанные файлы"
+
+#: src/ui/data_place_window.cpp
+msgid "Where to keep your files"
+msgstr "Где хранить ваши файлы"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Whether the server list shows your name beside the server you are in, and whether a name search can find it. The server's own setting still applies: your name shows only when both allow it. It is sent when you join, so a change works in full from the next game you join or host."
@@ -5420,6 +5690,10 @@ msgstr "Ваш квадроцикл переносится на базу, а у�
 msgid "Your ATV is booby-trapped and blows up when you drive it."
 msgstr "Ваш квадроцикл заминирован и взорвётся, когда вы на нём поедете."
 
+#: src/coop/net/end_reason.cpp
+msgid "Your Multivoid files are not here, so you cannot host or join."
+msgstr "Здесь нет ваших файлов Multivoid, поэтому нельзя ни создать игру, ни подключиться."
+
 #: src/coop/items/player_profile_notices.cpp
 msgid "Your bags hold too much for the host to keep, so what you carry is not being saved. Put some of it into a container in the world."
 msgstr "В ваших сумках больше, чем хост может сохранить, поэтому то, что вы несёте, не сохраняется. Переложите часть в контейнер в мире."
@@ -5435,6 +5709,34 @@ msgstr "Ваше соединение не предъявило ключ игр�
 #: src/coop/object_content/kinds/paper_drawable_lane.cpp
 msgid "Your drawing on this paper was not saved."
 msgstr "Ваш рисунок на этом листе не сохранён."
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Your files"
+msgstr "Ваши файлы"
+
+#: src/ui/data_place_dialogs.cpp
+msgid "Your files were not moved"
+msgstr "Ваши файлы не перенесены"
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: %1$s could not be copied. They are in the old folder: %2$s."
+msgstr "Ваши файлы не перенесены: не удалось скопировать %1$s. Все они остались в старой папке: %2$s."
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: %1$s could not be written. They are in the old folder: %2$s."
+msgstr "Ваши файлы не перенесены: не удалось записать %1$s. Все они остались в старой папке: %2$s."
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: the file that remembers the folder could not be written (%1$s). They are in the old folder: %2$s."
+msgstr "Ваши файлы не перенесены: не удалось записать файл с путём к папке (%1$s). Все они остались в старой папке: %2$s."
+
+#: src/ui/data_place_dialogs.cpp
+#, c-format
+msgid "Your files were not moved: the folder %1$s cannot be used. They are in the old folder: %2$s."
+msgstr "Ваши файлы не перенесены: папку %1$s нельзя использовать. Все они остались в старой папке: %2$s."
 
 #: src/coop/net/end_reason.cpp
 msgid "Your game could not leave this world for the main menu."
@@ -5510,12 +5812,24 @@ msgid "Your own pictures are not shared: pick one from the host's."
 msgstr "Ваши собственные картинки не передаются: выберите одну из картинок хоста."
 
 #: src/ui/identity_notice.cpp
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the folder of your files. Keep that file: it is your player."
+msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, эта учётная запись Windows не может открыть файл multivoid_identity.key в папке с вашими файлами. Сохраните этот файл: в нём ваш игрок."
+
+#: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, this Windows account cannot open the file multivoid_identity.key in the mod's own folder. Keep that file: it is your player."
 msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, эта учётная запись Windows не может открыть файл multivoid_identity.key в собственной папке мода. Сохраните этот файл: в нём ваш игрок."
 
 #: src/ui/identity_notice.cpp
+msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the folder of your files cannot be opened. Keep that file: it is your player."
+msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, не открывается личный файл ключа вашей учётной записи Windows в папке с вашими файлами. Сохраните этот файл: в нём ваш игрок."
+
+#: src/ui/identity_notice.cpp
 msgid "Your player key could not be read, so hosts see you as a new player this time. Restart the game. If this stays, your Windows account's own key file in the mod's own folder cannot be opened. Keep that file: it is your player."
 msgstr "Не удалось прочитать ваш ключ игрока, поэтому в этот раз хосты видят вас как нового игрока. Перезапустите игру. Если это повторяется, значит, не открывается личный файл ключа вашей учётной записи Windows в собственной папке мода. Сохраните этот файл: в нём ваш игрок."
+
+#: src/ui/identity_notice.cpp
+msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the folder of your files can be written."
+msgstr "Не удалось сохранить ваш ключ игрока, поэтому при следующем запуске вы будете новым игроком. Проверьте, что на диске есть свободное место и что в папку с вашими файлами можно записывать."
 
 #: src/ui/identity_notice.cpp
 msgid "Your player key could not be saved, so you will be a new player at the next start. Check that the disk is not full and that the mod's own folder can be written."
@@ -5595,6 +5909,11 @@ msgstr "любой день"
 #: src/ui/chat/chat_editor_rows.cpp
 msgid "anywhere"
 msgstr "везде"
+
+#: src/ui/mod_settings/mod_settings_place.cpp
+#, c-format
+msgid "at the next start: %s"
+msgstr "после перезапуска: %s"
 
 #: include/coop/permissions/rights_lines.h
 msgid "ban players"
@@ -5731,6 +6050,10 @@ msgstr "микрофон выключен"
 msgid "mic on"
 msgstr "микрофон включён"
 
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "mod folder"
+msgstr "папка мода"
+
 #: src/ui/settings_check_dialog.cpp
 msgid "multivoid.ini could not be read when the game started. Restart the game to use your settings."
 msgstr "При запуске игры не удалось прочитать multivoid.ini. Перезапустите игру, чтобы использовать свои настройки."
@@ -5791,6 +6114,10 @@ msgstr "новые сообщения ниже"
 msgid "no microphone"
 msgstr "нет микрофона"
 
+#: src/ui/mod_settings/mod_settings_place.cpp
+msgid "not available"
+msgstr "недоступна"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "not available yet"
 msgstr "пока недоступно"
@@ -5841,6 +6168,10 @@ msgstr "пинг %d мс"
 msgid "pinging"
 msgstr "пинг"
 
+#: src/ui/data_place_found.cpp
+msgid "player key"
+msgstr "ключ игрока"
+
 #: src/ui/host_tools/event_words.cpp
 msgid "push-to-talk"
 msgstr "нажми и говори"
@@ -5872,6 +6203,10 @@ msgstr "снимки экрана"
 #: include/coop/permissions/rights_lines.h
 msgid "send players to the crematorium"
 msgstr "отправлять игроков в крематорий"
+
+#: src/ui/data_place_found.cpp
+msgid "settings"
+msgstr "настройки"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
@@ -5993,10 +6328,15 @@ msgctxt "a file and why it is refused"
 msgid "%1$s: %2$s"
 msgstr "%1$s: %2$s"
 
-#: src/ui/chat/chat_editor.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
+#: src/ui/chat/chat_editor.cpp src/ui/data_place_found.cpp src/ui/data_place_window.cpp src/ui/skins_screen/skins_pane.cpp src/ui/skins_screen/skins_screen.cpp
 msgctxt "button"
 msgid "Cancel"
 msgstr "Отмена"
+
+#: src/ui/data_place_dialogs.cpp
+msgctxt "button"
+msgid "Close"
+msgstr "Закрыть"
 
 #: src/ui/skins_screen/skins_tabs.cpp
 msgctxt "button"
@@ -6173,7 +6513,7 @@ msgctxt "hud"
 msgid "Cancel"
 msgstr "Отмена"
 
-#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
+#: src/ui/boot_warning_dialog.cpp src/ui/bug_report_window.cpp src/ui/data_place_dialogs.cpp src/ui/end_reason_dialog.cpp src/ui/mod_settings/mod_settings_content.cpp
 msgctxt "hud"
 msgid "OK"
 msgstr "OK"
@@ -6188,7 +6528,7 @@ msgctxt "key"
 msgid "Ping"
 msgstr "Пинг"
 
-#: src/ui/bug_report_window.cpp src/ui/world_rules_window.cpp
+#: src/ui/bug_report_window.cpp src/ui/data_place_found.cpp src/ui/world_rules_window.cpp
 msgctxt "list separator"
 msgid ", "
 msgstr ", "
@@ -6373,6 +6713,11 @@ msgstr "Интерфейс"
 msgctxt "settings section"
 msgid "Messages"
 msgstr "Сообщения"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgctxt "settings section"
+msgid "Mod files"
+msgstr "Файлы мода"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgctxt "settings section"

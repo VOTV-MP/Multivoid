@@ -65,19 +65,21 @@ std::vector<std::wstring> Show(HWND owner, const Spec& spec) {
         hr = dialog->GetOptions(&options);
         if (SUCCEEDED(hr)) {
             options |= FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | FOS_NOCHANGEDIR;
-            if (spec.many) options |= FOS_ALLOWMULTISELECT;
+            if (spec.folders) options |= FOS_PICKFOLDERS;
+            else if (spec.many) options |= FOS_ALLOWMULTISELECT;
             hr = dialog->SetOptions(options);
         }
         const std::wstring title = Wide(spec.title), name = Wide(spec.filterName), pattern = Wide(spec.pattern);
         const COMDLG_FILTERSPEC filter{name.c_str(), pattern.c_str()};
-        if (SUCCEEDED(hr)) hr = dialog->SetFileTypes(1, &filter);
+        if (SUCCEEDED(hr) && !spec.folders) hr = dialog->SetFileTypes(1, &filter);
         if (SUCCEEDED(hr) && !title.empty()) hr = dialog->SetTitle(title.c_str());
         if (SUCCEEDED(hr)) hr = dialog->Show(owner);
         if (SUCCEEDED(hr)) hr = dialog->GetResults(&items);
         if (SUCCEEDED(hr)) AddPaths(items, paths);
     }
     if (FAILED(hr) && hr != HRESULT_FROM_WIN32(ERROR_CANCELLED))
-        UE_LOGW("file_window: the window for files failed (0x%08lX)", static_cast<unsigned long>(hr));
+        UE_LOGW("file_window: the window for %s failed (0x%08lX)", spec.folders ? "a folder" : "files",
+                static_cast<unsigned long>(hr));
     Release(items);
     Release(dialog);
     return paths;
@@ -86,7 +88,7 @@ std::vector<std::wstring> Show(HWND owner, const Spec& spec) {
 void Answer(DoneFn done, std::vector<std::wstring> paths) {
     GT::Post([done = std::move(done), paths = std::move(paths)]() mutable {
         g_open = false;
-        UE_LOGI("file_window: answered with %zu file(s)", paths.size());
+        UE_LOGI("file_window: answered with %zu path(s)", paths.size());
         if (done) done(std::move(paths));
     });
 }

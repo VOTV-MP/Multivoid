@@ -13,11 +13,13 @@
 
 #include "mod_settings_binds_detail.h"
 #include "mod_settings_nameplates.h"
+#include "mod_settings_place.h"
 #include "mod_settings_profile.h"
 #include "mod_settings_row_rules.h"
 
 #include "coop/dev/skins_convert_red.h"
 #include "coop/player/local_body.h"
+#include "ui/data_place_window.h"
 #include "ui/mod_settings/mod_settings_calls.h"
 #include "ui/native_screen.h"
 #include "ue_wrap/core/field_io.h"
@@ -174,6 +176,12 @@ void OnSkinMoved() {
         DropStaged(row);
     if (!HasStaged(row)) FillShown(row);
     ApplyStates();
+}
+
+// The player ordered or cancelled a change of folder: both rows read again.
+void OnPlacesOrdered() {
+    if (!Sec().built || !Sec().settings.Get()) return;
+    for (const char* const ident : {"place_files", "place_downloaded"}) Fill(EntryNamed(ident));
 }
 
 // One observer: Pending until its class is loaded and the registration is made, then Live, or Dead for good.
@@ -355,6 +363,12 @@ bool DevPressLucky() {
 void InstallProfile() {
     detail::profile::SubscribeSkins();
     coop::local_body::skinMoved.Add(&detail::OnSkinMoved);
+    ui::data_place_window::ordered.Add(&detail::OnPlacesOrdered);
+}
+
+bool DevPlaceValue(const char* ident, std::wstring& out) {
+    void* const text = place::ValueOf(detail::EntryNamed(ident));
+    return text && calls::GetText(text, L"TextBlock", L"GetText", out);
 }
 
 bool DevPressApply() {

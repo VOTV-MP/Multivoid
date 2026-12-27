@@ -42,6 +42,27 @@ Answer ChangePersonal(const std::wstring& to, coop::place_record::How how);
 Answer ChangeDownloaded(const std::wstring& to);
 Answer CancelChange(Group group);
 
+// What the record holds for a later start. Reads no disk. Any thread.
+Ordered Pending();
+
+// The mod's own folder, "" when it has no data folder, and whether `folder` is it. Any thread.
+const std::wstring& ModFolder();
+bool IsModFolder(const std::wstring& folder);
+
+// The folder of the choice "Beside the game's saves", "" when Windows does not say where they are. Any thread.
+std::wstring BesideSaves();
+
+// What can be said of a folder while it is typed: its text and its drive's letter, no file is asked, so
+// NotWritable and a short name come only with the order's answer. Any thread.
+coop::place_rules::Refusal TypedRefusal(const std::wstring& folder);
+
+// The folder the files would lie in when the player names `chosen`: itself when it is the mod's (by its text), is called
+// `multivoid`, or (with `readMark`, which reads the disk) holds a folder's mark; else `multivoid` inside it.
+std::wstring FolderFor(const std::wstring& chosen, bool readMark);
+
+// The player's files that lie in `folder`, this account's. Reads the disk.
+coop::place_move::Listing FilesIn(const std::wstring& folder);
+
 // The checks of this folder's decisions, on scratch folders in the mod's folder, once per process and only in a
 // game the rig started: `data_place selftest: N/N PASS (M ms)`, or one `data_place selftest FAIL: <case>` per failing
 // check. `walks` adds the longest ones, a stop and a second game at every write of a change (tens of seconds).

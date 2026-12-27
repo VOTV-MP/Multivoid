@@ -72,27 +72,6 @@ bool Copy(const Models& models, const wchar_t* stem, fs::path& out) {
     return false;
 }
 
-// The game's window of files: a dialog of this process owned by the game's window.
-HWND FileWindow() {
-    struct Search {
-        HWND owner;
-        HWND found;
-    } search{coop::dev::game_window::GameWindow(), nullptr};
-    if (!search.owner) return nullptr;
-    ::EnumWindows(
-        [](HWND w, LPARAM param) -> BOOL {
-            auto& s = *reinterpret_cast<Search*>(param);
-            wchar_t cls[16] = L"";
-            if (::GetWindow(w, GW_OWNER) != s.owner || !::IsWindowVisible(w) || !::GetClassNameW(w, cls, 16) ||
-                std::wcscmp(cls, L"#32770") != 0)
-                return TRUE;
-            s.found = w;
-            return FALSE;
-        },
-        reinterpret_cast<LPARAM>(&search));
-    return search.found;
-}
-
 }  // namespace
 
 bool PictureSteps(const Models& models) {
@@ -128,13 +107,13 @@ bool WindowSteps() {
     TU::StepIs("window-open");
     if (!OpenTab() || !sd::Press(SD::Part::Choose, "Choose files")) return false;
     HWND window = nullptr;
-    if (!sd::WaitFor("Windows' window for files", 60, [&] { return (window = FileWindow()) != nullptr; })) return false;
+    if (!sd::WaitFor("Windows' window for files", 60, [&] { return (window = sd::FileWindow()) != nullptr; })) return false;
     TU::StepPassed();
 
     TU::StepIs("window-close");
     sd::Shot("convert-window", kWindowStandMs);
     ::PostMessageW(window, WM_CLOSE, 0, 0);
-    if (!sd::WaitFor("the window to close", 60, [] { return !FileWindow(); }) || !sd::MenuTicked()) return false;
+    if (!sd::WaitFor("the window to close", 60, [] { return !sd::FileWindow(); }) || !sd::MenuTicked()) return false;
     TU::StepPassed();
 
     TU::StepIs("window-after");

@@ -186,27 +186,59 @@ bool Within(const std::wstring& path, const std::wstring& folder) {
            (path.size() == folder.size() || path[folder.size()] == L'\\');
 }
 
+Surroundings Forms(const Surroundings& at) {
+    Surroundings out;
+    out.game = Canonical(at.game);
+    out.profile = Canonical(at.profile);
+    out.package = Canonical(at.package);
+    out.saves = Canonical(at.saves);
+    out.longest = at.longest;
+    return out;
+}
+
+namespace {
+
+// The full form of a typed path: its form checked, its drive asked for. No file is touched.
+Refusal FullOf(const std::wstring& path, std::wstring& full) {
+    const Refusal form = CheckForm(path);
+    if (form != Refusal::None) return form;
+    full = Full(Backslashed(path));
+    // A reserved device name (`C:\x\CON`) has a `\\.\` full form.
+    if (full.empty() || CheckForm(full + L"\\") != Refusal::None) return Refusal::NotAPath;
+    const std::wstring root = full.substr(0, 2) + L"\\";
+    return ::GetDriveTypeW(root.c_str()) == DRIVE_NO_ROOT_DIR ? Refusal::NoDrive : Refusal::None;
+}
+
+// Where the folder lies, `form` its compare form and `at` in compare forms.
+Refusal Placed(const std::wstring& full, const std::wstring& form, const Surroundings& at) {
+    if (Within(form, at.game)) return Refusal::InsideGame;
+    if (Within(form, at.profile) || Within(form, at.package)) return Refusal::InsideManager;
+    if (!at.saves.empty() && form == at.saves) return Refusal::SavesFolder;
+    return full.size() > at.longest ? Refusal::TooLong : Refusal::None;
+}
+
+}  // namespace
+
+std::wstring LowerForm(const std::wstring& path) {
+    std::wstring form = Full(Backslashed(path));
+    while (!form.empty() && form.back() == L'\\') form.pop_back();
+    ::CharLowerBuffW(form.data(), static_cast<DWORD>(form.size()));
+    return form;
+}
+
+Refusal CheckText(const std::wstring& path, const Surroundings& forms) {
+    std::wstring full;
+    const Refusal refusal = FullOf(path, full);
+    return refusal != Refusal::None ? refusal : Placed(full, LowerForm(full), forms);
+}
+
 Verdict Check(const std::wstring& path, const Surroundings& at) {
     Verdict v;
-    v.refusal = CheckForm(path);
+    std::wstring full;
+    v.refusal = FullOf(path, full);
     if (v.refusal != Refusal::None) return v;
-    const std::wstring full = Full(Backslashed(path));
-    // A reserved device name (`C:\x\CON`) has a `\\.\` full form.
-    if (full.empty() || CheckForm(full + L"\\") != Refusal::None) {
-        v.refusal = Refusal::NotAPath;
-        return v;
-    }
-    const std::wstring root = full.substr(0, 2) + L"\\";
-    if (::GetDriveTypeW(root.c_str()) == DRIVE_NO_ROOT_DIR) {
-        v.refusal = Refusal::NoDrive;
-        return v;
-    }
-    const std::wstring form = Canonical(full);
-    if (Within(form, Canonical(at.game))) v.refusal = Refusal::InsideGame;
-    else if (Within(form, Canonical(at.profile)) || Within(form, Canonical(at.package))) v.refusal = Refusal::InsideManager;
-    else if (!at.saves.empty() && form == Canonical(at.saves)) v.refusal = Refusal::SavesFolder;
-    else if (full.size() > at.longest) v.refusal = Refusal::TooLong;
-    else if (!CanWrite(full)) v.refusal = Refusal::NotWritable;
+    v.refusal = Placed(full, Canonical(full), Forms(at));
+    if (v.refusal == Refusal::None && !CanWrite(full)) v.refusal = Refusal::NotWritable;
     if (v.refusal != Refusal::None) return v;
     bool directory = false;
     const std::wstring there = Nearest(full, directory);

@@ -95,6 +95,8 @@ const State& Places::Start() {
         Downloaded(reading.otherDownloads);
         KeepStanding();
     }
+    Keep(row_);
+    if (state_.waits && ordered_.personal) state_.waitsFor = *ordered_.personal;
     if (state_.trouble == Trouble::None) {
         UE_LOGI("data_place: your files are in %s, downloads in %s%s", ForLog(state_.personal).c_str(),
                 ForLog(state_.downloaded).c_str(), state_.waits ? "; a change waits" : "");

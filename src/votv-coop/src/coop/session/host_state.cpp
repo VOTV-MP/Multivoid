@@ -2,6 +2,8 @@
 
 #include "coop/session/host_state.h"
 
+#include "coop/dev/data_place_red.h"  // [dev] the data place drill's red at the refusal
+#include "coop/mod_data/data_place.h"
 #include "coop/net/announce_facts.h"
 #include "coop/net/end_reason.h"
 #include "coop/net/master_slots.h"
@@ -27,6 +29,7 @@ std::atomic<bool> g_listedState{true};
 subscription::SubscriberList<const std::string&> announceBegan{"host_state.announceBegan"};
 subscription::SubscriberList<const net::lobby::HostInfo&> announceFailed{"host_state.announceFailed"};
 subscription::SubscriberList<> lobbyEnded{"host_state.lobbyEnded"};
+subscription::SubscriberList<> filesAwayRefused{"host_state.filesAwayRefused"};
 
 namespace {
 
@@ -64,6 +67,11 @@ net::Refusal SubstrateRefusal() {
         return {net::EndReason::ScriptHooksUnavailable, "the script loop could not be hooked"};
     if (coop::prop_key_index::Unavailable())
         return {net::EndReason::ScriptHooksUnavailable, "the prop key watches were refused"};
+    if (const data_place::State& files = data_place::Now();
+        files.personal.empty() && !coop::dev::data_place_red::Is(coop::dev::data_place_red::Arm::NoRefusal)) {  // [dev] red
+        filesAwayRefused.Call();
+        return {net::EndReason::FilesAway, data_place::Named(files.trouble)};
+    }
     return {};
 }
 

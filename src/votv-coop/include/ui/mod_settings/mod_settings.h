@@ -1,6 +1,6 @@
 // ui/mod_settings/mod_settings.h -- the mod's own settings inside the game's own Settings screen.
 //
-// Ten sections, each a header cloned from the game's Misc section over the game's own settings slots
+// Eleven sections, each a header cloned from the game's Misc section over the game's own settings slots
 // (uicomp_settingsSlot_C), are added to the ui_settings_C that is shown: the main menu's, and the pause menu's own in a world.
 // They stand on a page of their own, a list beside the game's that a button in the screen's button row swaps in. The
 // rows are listed in mod_settings_rows.inc. The game's model is kept: a change is staged, Apply writes it through the row's own
@@ -296,6 +296,11 @@ bool DevSetSearch(const wchar_t* text);
 // The screen's "I'm feeling lucky" and Reset buttons, pressed as their bound events: false when the call was refused.
 bool DevPressLucky();
 bool DevPressReset();
+
+// ---- the folder rows, for the drill ----
+
+// What the folder row named `ident` (MS_PLACE) shows beside its button. False when the row is not built.
+bool DevPlaceValue(const char* ident, std::wstring& out);
 
 // ---- the cheats' keys ----
 

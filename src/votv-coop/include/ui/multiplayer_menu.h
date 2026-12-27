@@ -65,8 +65,8 @@ std::optional<uint8_t> ButtonVisibility();
 extern subscription::SubscriberList<void*> pauseFrame;
 
 // The main menu's own tick, the same way: each subscriber is called with the ui_menu_C instance on every tick of the main
-// menu (the announcement that the menu is up). Game thread. Add sites (harness boot): ui::settings_check_dialog::Init, and
-// ui::skins_screen::Install, which puts its menu line in and steps an open Skins screen.
+// menu (the announcement that the menu is up). Game thread. Add sites (harness boot): ui::settings_check_dialog::Init,
+// ui::data_place_dialogs::Init, and ui::skins_screen::Install, which puts its menu line in and steps an open Skins screen.
 extern subscription::SubscriberList<void*> mainFrame;
 
 }  // namespace coop::multiplayer_menu

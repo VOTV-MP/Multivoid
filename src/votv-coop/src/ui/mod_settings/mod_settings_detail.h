@@ -27,8 +27,9 @@ inline constexpr const char* kHintCtx = "field hint";
 
 // The slot's variableType: the page of its widget switcher. Picture is the button page: the button holds a picture and a label.
 // Action and Info are on the button page too and Meter on the float slider's; none of the three has a value (HasValue): an act
-// is a button, a fact a short text, a meter a reading the player only looks at.
-enum class Kind : uint8_t { Check, FloatSlider, Combo, Text, Picture, Action, Info, Meter };
+// is a button, a fact a short text, a meter a reading the player only looks at, and a place an act with the folder it changes
+// written beside its button.
+enum class Kind : uint8_t { Check, FloatSlider, Combo, Text, Picture, Action, Info, Meter, Place };
 
 // The pair of rows of the name colour, which stay in step: the preset combo and the exact text.
 enum class Link : uint8_t { None, ColourPreset, ColourText };
@@ -192,6 +193,7 @@ enum SectionId : int {
 #define MS_ACTION(...)
 #define MS_INFO(...)
 #define MS_METER(...)
+#define MS_PLACE(...)
 #define MS_SERVER_CHECK(...)
 #define MS_SERVER_ENUM(...)
 #define MS_SERVER_METRES(...)
@@ -217,6 +219,7 @@ enum SectionId : int {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
+#undef MS_PLACE
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
@@ -245,6 +248,7 @@ enum : size_t {
 #define MS_ACTION(...) + 1
 #define MS_INFO(...) + 1
 #define MS_METER(...) + 1
+#define MS_PLACE(...) + 1
 #define MS_SERVER_CHECK(...) + 1
 #define MS_SERVER_ENUM(...) + 1
 #define MS_SERVER_METRES(...) + 1
@@ -270,6 +274,7 @@ enum : size_t {
 #undef MS_ACTION
 #undef MS_INFO
 #undef MS_METER
+#undef MS_PLACE
 #undef MS_SERVER_CHECK
 #undef MS_SERVER_ENUM
 #undef MS_SERVER_METRES
@@ -386,6 +391,8 @@ void DescribeShown(size_t index, const std::string& token);
 // The hover text of a standing row with a name of its own: why it is closed, its own text, what its shown choice adds; false
 // when it could not be written. (mod_settings_description.cpp.) A fact row's comes with its value, from FillInfo.
 bool DescribeRow(size_t index, const Entry& e);
+// A value written as text beside a row (mod_settings_section.cpp): the size and the colour of the value a slider row shows.
+bool StyleValueText(void* row, void* text, const char** why);
 // The name a row shows: its msgid's translation, with what the state pass adds to it (Section::everyone, nowShown).
 std::wstring LabelOf(const Entry& e);
 // One standing row's words written again: its name and description, an act's button, a combo's choices.

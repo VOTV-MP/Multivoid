@@ -40,6 +40,8 @@ struct Span {
 // (a translation cannot cause it: its conversions are pinned to the msgid's at load).
 int Fmt    (char* buf, size_t size, const char* fmt, ...);
 int FmtSpan(char* buf, size_t size, Span* arg1, const char* fmt, ...);
+// A sentence with one `%s` in it, filled with `arg` at any length; "" when the format is refused.
+std::string With(const char* fmt, const std::string& arg);
 
 // The locale chosen ("zh_CN") when any catalogue of it -- zh_CN or zh, pack or override -- contributed
 // an entry, or "" when the interface is in English.
