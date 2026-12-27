@@ -179,7 +179,7 @@ void ReadUnknown() {
 
 Board* BySurface(void* surface) {
     for (Board& b : g_boards)
-        if (b.surface.Raw() == surface && surface) return &b;
+        if (surface && b.surface.Raw() == surface && R::IsSlotStill(surface, b.surface.Slot())) return &b;
     void* const parent = surface ? ue_wrap::engine::ParentActorOf(surface) : nullptr;
     if (Board* const b = parent ? ByRaw(parent) : nullptr) return b;
     return nullptr;

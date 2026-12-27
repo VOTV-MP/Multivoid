@@ -244,7 +244,7 @@ void* PaperOfKey(Key key) {
 
 bool KeyOfPaper(void* paper, Key& out) {
     for (Paper& p : g_papers) {
-        if (p.rawProp != paper && p.prop.Raw() != paper) continue;
+        if (p.rawProp != paper || !R::IsSlotStill(paper, p.slot)) continue;
         if (p.key == 0) Read(p);
         if (p.key == 0 || p.dupSaid) return false;   // a second paper of a key is not synced: it has no key of its own to send under
         out = p.key;

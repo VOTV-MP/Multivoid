@@ -128,7 +128,6 @@ int CallerIndex(void* caller) {
     }
     void* const owner = R::OuterOf(caller);
     for (int i = 0; i < kCallerCount; ++i) {
-        if (R::IsLiveAt(g_callerFn[i].fn, g_callerFn[i].slot)) continue;
         if (owner && R::NameEquals(R::NameOf(caller), kCallers[i].fn) && R::NameEquals(R::NameOf(owner), kCallers[i].cls)) {
             g_callerFn[i] = {caller, R::SlotOf(caller)};
             UE_LOGI("sound_relay: %ls::%ls's sounds are relayed", kCallers[i].cls, kCallers[i].fn);
