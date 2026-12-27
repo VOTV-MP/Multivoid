@@ -35,8 +35,9 @@ bool AimedAt(void* mirror);
 // The camera turned at the mirror through a fan of headings, each held until AimedAt. False when none took. Worker thread.
 bool AimFan(void* mirror, ue_wrap::reflection::SlotId mirrorIdx);
 
-// Walk the local player with the director to within `reachCm` (flat) of the mirror; nothing when already there. Null
-// on arrival, else the reason it did not. Worker thread.
-const char* WalkUpTo(void* mirror, float reachCm, int deadlineS);
+// Walk the local player with the director to within `reachCm` (flat) of the mirror; nothing when already there.
+// With `carry` the walk keeps what the hand holds; without it the walk throws that away first. Null on arrival, else
+// the reason it did not. Worker thread.
+const char* WalkUpTo(void* mirror, float reachCm, int deadlineS, bool carry);
 
 }  // namespace coop::dev::kerfur_serve_drill::steps

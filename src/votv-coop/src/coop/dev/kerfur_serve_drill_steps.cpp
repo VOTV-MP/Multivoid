@@ -97,14 +97,15 @@ bool AimFan(void* mirror, R::SlotId mirrorIdx) {
     return false;
 }
 
-const char* WalkUpTo(void* mirror, float reachCm, int deadlineS) {
+const char* WalkUpTo(void* mirror, float reachCm, int deadlineS, bool carry) {
     std::shared_ptr<coop::director::BackgroundWalk> walk;
     Run([&] {
         ue_wrap::FVector me{}, at{};
         void* p = coop::players::Registry::Get().Local();
         if (!p || !E::TryGetActorLocation(p, me) || !E::TryGetActorLocation(mirror, at)) return false;
         const float dx = me.X - at.X, dy = me.Y - at.Y;
-        if (std::sqrt(dx * dx + dy * dy) > reachCm) walk = coop::director::StartBackgroundWalk(at, reachCm, deadlineS);
+        if (std::sqrt(dx * dx + dy * dy) > reachCm)
+            walk = coop::director::StartBackgroundWalk(at, reachCm, deadlineS, carry);
         return true;
     });
     if (walk && !WaitGame([&] { return walk->state.load() != 0; }, (deadlineS + 5) * 1000ull))

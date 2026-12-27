@@ -2,6 +2,7 @@
 // holds a disc (env VOTVCOOP_KERFUR_SERVE_DISC = on, swap, wh or busy, with the drill on; BOTH peers). It replaces legs A
 // to C. The client takes a disc, aims at the Omega's mirror and presses get_reports as a player does; the seat sends it
 // to the host with the disc's record, and the client counts what its own machine did with the host's answer. The host
+// gives the game a task of the day first (kerfur_serve_drill_task.h), so the Omega keeps the disc and its job, then
 // snapshots its side before, prints '[KERFUR-SERVE] leg D:' (consumed, consume-miss, hint, carries, host-published = the
 // PropSpawn/PropDestroy its session accepted while the copy lived) and JUDGES by variant, with the field named on FAIL:
 // 'rig: VERDICT kerfur-serve-disc PASS|FAIL|INVALID'. on: consumed once, the Omega holds it, nothing published. swap:

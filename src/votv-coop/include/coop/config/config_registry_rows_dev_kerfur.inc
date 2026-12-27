@@ -31,8 +31,8 @@ CFG_FLAG(kerfus_throw_drill, "kerfus_throw_drill", "dev", false, "VOTVCOOP_KERFU
 CFG_FLAG(kerfur_serve_drill, "kerfur_serve_drill", "dev", false, "VOTVCOOP_KERFUR_SERVE_DRILL",
     "Drill (BOTH peers): the host spawns a kerfur Omega, takes a red disc in hand and stays put; the client's "
     "first command is get_reports, and the host's disc must stay in its hand with the Omega holding none, back "
-    "in the follow state; the client then walks to a pile the director keeps 10 m from the host and commands "
-    "follow, and the Omega must settle by it in the follow state (the client's 'leg A' line); then the client "
+    "in the follow state; the client then commands follow and walks to a point 15 m from the host that a route "
+    "reaches, and the Omega must settle by it in the follow state (the client's 'leg A' line); then the client "
     "commands idle, the host runs the kill verb, and the murderous Omega must go for the host. The drill ends "
     "on 'rig: VERDICT kerfur-serve PASS|FAIL|INVALID' (INVALID is a step that could not run).")
 CFG_FLAG(kerfur_command_gate_off, "kerfur_command_gate_off", "dev", false, "VOTVCOOP_KERFUR_COMMAND_GATE_OFF",

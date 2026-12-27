@@ -17,6 +17,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/kerfur_serve_drill_disc.cpp
     src/coop/dev/kerfur_serve_drill_disc_judge.cpp
     src/coop/dev/kerfur_serve_drill_steps.cpp
+    src/coop/dev/kerfur_serve_drill_task.cpp
     src/coop/dev/kerfur_census.cpp
     src/coop/dev/spawn_npc.cpp
     src/coop/dev/wisp_drill.cpp

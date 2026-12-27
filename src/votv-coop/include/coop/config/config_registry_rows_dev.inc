@@ -469,18 +469,20 @@ CFG_ENUM(rig_flashlight, "rig_flashlight", "dev", "off", "off|on", "VOTVCOOP_RIG
     "VOTVCOOP_BLACKOUT_DRILL, VOTVCOOP_LIGHT_DRILL, VOTVCOOP_BADSUN_DRILL or VOTVCOOP_MIDNIGHT_DRILL; a value the "
     "caller sets wins. Logs 'flashlight_setup: rig light (<milestone>): ... -> ON'.")
 CFG_ENUM(kerfur_serve_disc, "kerfur_serve_disc", "dev", "off", "off|on|swap|wh|busy", "VOTVCOOP_KERFUR_SERVE_DISC",
-    "Measurement (BOTH peers, with kerfur_serve_drill=1): replaces the drill's legs A to C. The client walks to the "
-    "host, takes a red disc in hand, aims at the host's Omega and presses get_reports through the player's own "
-    "radial dispatch (useSelectedAction), which the seat sends to the host. It then says what its hand holds and "
-    "how often the host's answer destroyed its disc, and the host says whether the Omega took a disc, whether the "
-    "client's disc still stands on its side, and how many PropSpawn and PropDestroy messages the host's session "
-    "accepted while the carried copy lived (a published copy would show there). It JUDGES: on expects the disc "
+    "Measurement (BOTH peers, with kerfur_serve_drill=1): replaces the drill's legs A to C. The host sets a task of "
+    "the day first, as the day's roll does (a fresh game has none, and the Omega would toss the disc out). The client "
+    "walks to the host, takes a red disc in hand, aims at the host's Omega and presses get_reports through the "
+    "player's own radial dispatch (useSelectedAction), which the seat sends to the host. It then says what its hand "
+    "holds and how often the host's answer destroyed its disc, and the host says whether the Omega took a disc, "
+    "whether the client's disc still stands on its side, and how many PropSpawn and PropDestroy messages the host's "
+    "session accepted while the carried copy lived (a published copy would show there). It JUDGES: on expects the disc "
     "consumed once, no consume-miss, the Omega holding it and nothing published; swap takes a second disc into the "
     "client's hand right after the press (one consume-miss, no consume); wh holds the Wh disc the game refuses "
     "itself (the disc kept, the game's hint shown, no copy built); busy presses a second time with another disc in "
-    "hand once the first was consumed (refused, the second disc kept, no new copy). '[KERFUR-SERVE] leg D:' is the "
-    "result line and it ends on 'rig: VERDICT kerfur-serve-disc PASS|FAIL|INVALID' (FAIL names the failing field, "
-    "INVALID is a step that could not run).")
+    "hand once the first was consumed (refused, the second disc kept, no new copy; the host stops its Omega's "
+    "movement once it is on its job, so it stays in the client's aim). '[KERFUR-SERVE] leg D:' is the result line "
+    "and it ends on 'rig: VERDICT kerfur-serve-disc PASS|FAIL|INVALID' (FAIL names the failing field, INVALID is a "
+    "step that could not run or an answer that did not come).")
 // The door, blackout, light and keypad drills: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_power_doors.inc"
 CFG_FLAG(physmods_drill, "physmods_drill", "dev", false, "VOTVCOOP_PHYSMODS_DRILL",
