@@ -8,6 +8,7 @@
 
 #include "coop/creatures/npc_adoption.h"  // GhostSweepDone
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/dev/director/director.h"  // LookAt
 #include "coop/dev/director/routes.h"
 #include "coop/net/protocol.h"  // the cues
 #include "coop/player/player_damage.h"
@@ -123,6 +124,29 @@ std::string See() {
         if (!bad.empty()) return bad;
         g_copy.Set(copy);
         return std::string("ok");
+    });
+}
+
+// This player looks at the Krampus's copy until its mesh is drawn on this screen. The mesh shows to its owner alone, so one
+// faced for 50 reads and never drawn is a FAIL while this player is not its owner, and else was only out of sight.
+std::string Drawn() {
+    constexpr int kReads = 50;
+    int faced = 0;
+    return Watched("the krampus was never in this player's sight", 60, [&] {
+        void* const copy = g_copy.Get();
+        void* const me = coop::players::Registry::Get().Local();
+        void* const mesh = Property(copy, L"Mesh");
+        void* const control = me ? E::GetController(me) : nullptr;
+        FVector at{};
+        if (!mesh || !control || !E::TryGetActorLocation(copy, at)) return std::string();
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(mesh), L"WasRecentlyRendered"));
+        if (!f.valid() || !f.Set<float>(L"Tolerance", 0.2f) || !ue_wrap::Call(mesh, f))
+            return std::string("INVALID the mesh's WasRecentlyRendered did not run");
+        if (faced > 0 && f.Get<bool>(L"ReturnValue")) return std::string("ok");
+        E::SetControlRotation(control, coop::director::LookAt(E::GetCameraLocation(), at));
+        if (++faced > kReads && Property(copy, L"Owner") != me)
+            return TU::Text("FAIL the guest faced the krampus for %d reads and it was never drawn: it is not its owner", kReads);
+        return std::string();
     });
 }
 
@@ -327,6 +351,7 @@ std::string Run(int n, const std::string& text) {
         OnGT([&] { seen = SawKrampusHint(); });
         return seen ? "ok" : "FAIL the guest saw no Krampus hint";  // its copy is set up: the hint was raised then
     }
+    if (verb == "drawn") return Drawn();
     if (verb == "stab") return Hit(coop::net::kPlayerHitCueStab, "stab", "stabbed");
     if (verb == "bite") return Hit(coop::net::kPlayerHitCueNone, "bite", "bitten");
     if (verb == "punch") return Hit(coop::net::kPlayerHitCueSlap, "slap", "slapped");

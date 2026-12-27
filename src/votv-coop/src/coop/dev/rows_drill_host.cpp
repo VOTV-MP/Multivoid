@@ -87,7 +87,9 @@ void SentOrFail(uint32_t hushed, uint32_t delivered, const char* what) {
 
 bool Krampus() {
     Body k;
-    if (!Begin(kKrampus) || !Raise(kKrampus, k) || !See(kKrampus) || !TU::Asked("hint", 30)) return false;
+    if (!Begin(kKrampus) || !Raise(kKrampus, k) || !See(kKrampus) || !TU::Asked("hint", 30) ||
+        !TU::Asked("drawn", 90))
+        return false;
     float health = 0.f;
     uint32_t hushed = 0, played = 0, delivered = 0;
     bool moved = false;

@@ -11,7 +11,7 @@
 // a kerfur it makes off with, their food eaten, a player who joins again has the copy, not the host's own slapper. join
 // is the third player's arm: the host stands a Duende, a goreSlither, an antibreather with a mushroom and a Krampus, says
 // `rows: the join arm stands` (the rig's --rejoin-marker, with --rejoin-role client2), and the peer that joins again
-// judges its own copies. Reds: the krampus_stab_off row, the guest's crouch_bit_off for crouch, mirror_brain_red naming
+// judges its own copies. Reds: krampus_stab_off, the guest's krampus_owner_off and crouch_bit_off, mirror_brain_red naming
 // npc_funguy_C or antibreather_C (npc_arirFollower_C for follower), and follower_red for follower (meow among them).
 
 #pragma once

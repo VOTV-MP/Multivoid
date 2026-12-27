@@ -53,7 +53,8 @@ the Mushroom Duende, the gore slithers (their cheese kind too) and the antibreat
 the zombie is: a copy runs what shows the creature (the footstep, the squirm, the antibreather's gait and
 its check of what this camera sees) and nothing that decides `[?]`. The Duende's pose in the ground and
 its hidden flag, and the antibreather's mouth mushroom, cross as looks, and each guest whose copy of the
-Krampus is born is told it is there `[?]`. What any of them does to a guest is the host's hit, delivered
+Krampus is born is told it is there `[?]`. The Krampus's mesh shows to its owner alone, which its
+BeginPlay makes this machine's player, so a copy's set-up does the same `[V]`. What any of them does to a guest is the host's hit, delivered
 (`coop/player/player_damage`); the stab and the slap sound for the player hit and not for the host, and
 the Krampus stabs the guest who walks into it, not the player it last hunted
 (`coop/creatures/krampus_stab`) `[?]`. The following Ariral, the pig beater and the slapper are parked the same way.
