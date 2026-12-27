@@ -247,8 +247,10 @@ void Why(const char** why, const char* text) {
 }
 
 // One K2_DrawTexture on an open canvas, with the arguments of the game's own picture draws (prop_paper_drawable,
-// d_window): the whole of `texture` (null: the engine's white) over `width` x `height` from the origin, no rotation.
-bool PutTile(const Canvas& canvas, void* texture, int32_t width, int32_t height, const FLinearColor& color, Blend blend) {
+// d_window): the whole of `texture` (null: the engine's white) over `width` x `height` from (`left`, 0), no rotation.
+bool PutTile(const Canvas& canvas, void* texture, int32_t width, int32_t height, const FLinearColor& color, Blend blend,
+             int32_t left = 0) {
+    const float position[2] = {static_cast<float>(left), 0.f};
     const float origin[2] = {0.f, 0.f};
     const float size[2] = {static_cast<float>(width), static_cast<float>(height)};
     const float unit[2] = {1.f, 1.f};
@@ -256,18 +258,22 @@ bool PutTile(const Canvas& canvas, void* texture, int32_t width, int32_t height,
     const float rotation = 0.f;
     const float pivot[2] = {0.5f, 0.5f};
     ParamFrame f(e.drawTex);
-    return f.valid() && Put(f, e.pDrawTex, 0, &texture, sizeof(texture)) && Put(f, e.pDrawTex, 1, origin, sizeof(origin)) &&
+    return f.valid() && Put(f, e.pDrawTex, 0, &texture, sizeof(texture)) && Put(f, e.pDrawTex, 1, position, sizeof(position)) &&
            Put(f, e.pDrawTex, 2, size, sizeof(size)) && Put(f, e.pDrawTex, 3, origin, sizeof(origin)) &&
            Put(f, e.pDrawTex, 4, unit, sizeof(unit)) && Put(f, e.pDrawTex, 5, &color, sizeof(color)) &&
            Put(f, e.pDrawTex, 6, &blendByte, 1) && Put(f, e.pDrawTex, 7, &rotation, sizeof(rotation)) &&
            Put(f, e.pDrawTex, 8, pivot, sizeof(pivot)) && Call(canvas.canvas, f);
 }
 
+// Whether a picture draw has all it needs.
+bool CanDraw(void* worldContext, void* rt, void* texture) {
+    return ResolveEngine() && e.drawTex && Enough(e.pDrawTex, 9) && worldContext && R::IsLive(worldContext) && rt && texture;
+}
+
 // The picture over the whole of `rt` in `color` and, when given, `add` added over that, in one canvas.
 DrawResult DrawInOneCanvas(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend,
                            const FLinearColor& color, const FLinearColor* add) {
-    if (!ResolveEngine() || !e.drawTex || !Enough(e.pDrawTex, 9) || !worldContext || !R::IsLive(worldContext) || !rt || !texture)
-        return DrawResult::Unavailable;
+    if (!CanDraw(worldContext, rt, texture)) return DrawResult::Unavailable;
     Canvas canvas;
     if (!BeginCanvasOn(worldContext, rt, canvas)) return DrawResult::NoCanvas;
     const bool drawn = PutTile(canvas, texture, width, height, color, blend) &&
@@ -561,6 +567,20 @@ DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t widt
     // The blend is the caller's: the paper's own redraw of its saved picture is Masked (1); Opaque (0) takes the
     // picture's pixels as they are.
     return DrawInOneCanvas(worldContext, rt, texture, width, height, blend, {1.f, 1.f, 1.f, 1.f}, nullptr);
+}
+
+DrawResult DrawTextureWithMask(void* worldContext, void* rt, void* texture, int32_t width, int32_t height) {
+    if (!CanDraw(worldContext, rt, texture)) return DrawResult::Unavailable;
+    Canvas canvas;
+    if (!BeginCanvasOn(worldContext, rt, canvas)) return DrawResult::NoCanvas;
+    const FLinearColor white{1.f, 1.f, 1.f, 1.f};
+    const FLinearColor black{0.f, 0.f, 0.f, 1.f};
+    // Translucent and not Masked: Masked is a cut at alpha 128 (Blend).
+    const bool drawn = PutTile(canvas, texture, width, height, white, Blend::Opaque) &&
+                       PutTile(canvas, nullptr, width, height, white, Blend::Opaque, width) &&
+                       PutTile(canvas, texture, width, height, black, Blend::Translucent, width);
+    EndCanvas(worldContext, canvas);  // the canvas opened is always closed
+    return drawn ? DrawResult::Drawn : DrawResult::DrawFailed;
 }
 
 DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& keep,
