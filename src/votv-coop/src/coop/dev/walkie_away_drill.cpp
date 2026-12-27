@@ -66,6 +66,7 @@ const std::string& Mode() {
 }
 
 int       g_step = 0, g_failed = 0;
+bool      g_heard = false;   // CLIENT: the host was heard before the trip
 ULONGLONG g_start = 0, g_at = 0;
 
 void Judge(bool ok, const char* step, const std::wstring& saw = {}) {
@@ -213,6 +214,11 @@ bool Travel() {
            f.Set<void*>(L"__WorldContext", Me()) && ue_wrap::Call(lib, f);
 }
 
+// HOST: the other map is open for the trip alone. The client is put from place to place, and the game takes a view that jumps
+// through a wall for a clip: with the map open that is a trip nobody asked for.
+void OpenTheOther(bool open) { coop::config::SetValue(::coop::config_registry::rows::world_backrooms, open ? "1" : "0"); }
+bool OtherOpen() { return coop::config::ResolveFlag(::coop::config_registry::rows::world_backrooms); }
+
 // At the base, where little is lost: a client joins, and wakes after a death, at the fence.
 bool GoToBase() {
     // The base's door, where the game itself puts a player: beside the tower one may stand inside a wall, and the game answers
@@ -240,8 +246,12 @@ bool ClientStep(coop::net::Session* session) {
         Next(kStepMs);
         return false;
     case 2:
-        if (!WK::OnAir() || g_ear.Radio() < kFrames || g_ear.Loss() >= 0.9f) return false;   // its ears are on their way from the fence
-        Judge(true, "in the world the client hears the host", Heard());
+        if (!g_heard) {
+            if (!WK::OnAir() || g_ear.Radio() < kFrames || g_ear.Loss() >= 0.9f) return false;   // its ears are on their way from the fence
+            Judge(true, "in the world the client hears the host", Heard());
+            g_heard = true;
+        }
+        if (!OtherOpen()) return false;   // the host opens it once it heard this client
         Judge(Travel(), "the client goes to another map");
         Next();
         return false;
@@ -315,10 +325,12 @@ bool HostStep() {
     case 1:
         if (g_ear.Radio() < kFrames || g_ear.Loss() >= 0.9f) return false;   // the client is on its way from the fence
         Judge(true, "in the world the host hears the client", Heard());
+        OpenTheOther(true);
         Next();
         return false;
     case 2:
         if (!LV::SlotBelow(1)) return false;
+        OpenTheOther(false);   // who is there finishes the visit, and is put to the base after it
         Next(kStepMs);
         return false;
     case 3:
@@ -362,6 +374,7 @@ void Tick(coop::net::Session* session) {
         g_ear.slot = host ? 1 : 0;
         void* const tower = host ? ue_wrap::radio_tower::Instance() : nullptr;
         if (tower) ue_wrap::radio_tower::SetBroken(tower, false, false);
+        if (pair && host) OpenTheOther(false);
     }
     if (now < g_at) return;
     if (!pair) g_at = now + kStepMs;
