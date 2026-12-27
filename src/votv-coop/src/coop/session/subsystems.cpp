@@ -225,6 +225,7 @@
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
 #include "coop/world/storm_target.h"       // one lightning roll, one player
+#include "coop/world/rod_strike.h"          // a guest's lightning rod strikes the host's world
 #include "coop/world/weather_lightning.h"  // one strike for every player, a show only on a client
 #include "coop/items/broom_push.h"
 #include "coop/save/save_block.h"
@@ -319,6 +320,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::explosion_sync::Install(&session);  // the birth seam on every Blueprint deferred spawn: a client's own explosions dissolve, from the load window on; also the request lane's session and client watches
     coop::explosion_parking::Install(&session);  // the explosion copy's parking watches: the four verbs, the rune check, the force narrowing (client session only)
     coop::weather_lightning::Install(&session);  // a strike a joiner's own load bears must not run whole: the mute, from the load window on
+    coop::rod_strike::Install(&session);  // a guest's lightning rod: its use and its strike
     coop::world_load_episode::InstallReplayWatch(session);
     coop::trash_native_hold::Install(&session);  // the join load's clumps held still at their spawn: a catch installed with the world would arm after the load
     coop::spawner_roll_intent::Install(&session);  // a client's spawner rolls refused at birth, from the load window on
@@ -696,6 +698,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:hacksaw_cut"}; coop::props::hacksaw_cut::Tick(); }  // a saw's cut is forgotten at a world change
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_pry"}; coop::prop_pry_host::Tick(session); }  // HOST: judges one queued pry ask a tick a client (an empty queue costs one size check)
     coop::child_prop_break::Tick();  // HOST: serves one queued swing a tick a client (an empty queue costs one size check)
+    coop::rod_strike::Tick();  // HOST: the guests' lightning rods (an empty queue costs one size check)
     coop::vent_crawler_sync::Tick();  // a client's crawl sounds as their times come
     coop::bucket_sync::Tick();  // the host's rows of the buckets that changed, a client's asks
     coop::printer_sync::Tick();  // the host's printed objects and where they rest, and a client's mirrors of the host's job

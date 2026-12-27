@@ -24,6 +24,7 @@
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/build_place_drill.h"
 #include "coop/dev/roll_drill.h"
+#include "coop/dev/rod_strike_drill.h"
 #include "coop/dev/rows_drill.h"
 #include "coop/dev/access_drill.h"
 #include "coop/dev/a1_drill.h"
@@ -363,6 +364,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::level_visit_drill, "level visit drill", &LevelVisitThread, role);
     // The ambient UFOs: the host's rolled paths reach a client's copies; a joiner is sent them at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::ufo_drill, "UFO drill", &UfoDrillThread, role);
+    // A guest's lightning rod: the host leads and judges.
+    SpawnIfEnum(coop::config_registry::rows::rod_strike_drill, "rod strike drill", &coop::dev::rod_strike_drill::Thread, role);
     // The black orb: the host judges each encounter, a client's copy runs its part.
     SpawnIfEnum(coop::config_registry::rows::orb_drill, "orb drill", &OrbDrillThread, role);
     if (!cfg::ResolveString(coop::config_registry::rows::wisp_drill).empty()) {
