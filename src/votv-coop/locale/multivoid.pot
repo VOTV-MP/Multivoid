@@ -2352,7 +2352,7 @@ msgid "Master server and relay"
 msgstr ""
 
 #: src/ui/server_browser_panels.cpp
-msgid "Master server and relay are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without port forwarding; the mod also checks for updates, and the games you host are listed unless you hide them. While they are off, Join by IP works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off again in Settings > Multiplayer: Connection."
+msgid "Master server and relay are off, so Multivoid does not contact its server. If you turn them on, you get the game list, join codes and joining without port forwarding; the mod also checks for updates, and the games you host are listed unless you hide them. While they are off, Join by IP works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off again in Settings > Multiplayer: Connection."
 msgstr ""
 
 #: src/ui/host_session_settings.cpp
@@ -2836,7 +2836,7 @@ msgstr ""
 msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server, unless you set a master server of your own. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
+"Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc

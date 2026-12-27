@@ -195,11 +195,11 @@ void Sync(bool force) {
         NoteServicesOffNotice(why == slots::OffReason::OnlineServicesOff);
         std::string off;
         if (why == slots::OffReason::OnlineServicesOff)
-            off = l10n::T("Master server and relay are off, so Multivoid contacts no server. If you turn them on, you get the "
-                          "game list, join codes and joining without port forwarding; the mod also checks for updates, and the "
-                          "games you host are listed unless you hide them. While they are off, Join by IP works, and so does "
-                          "hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off "
-                          "again in Settings > Multiplayer: Connection.");
+            off = l10n::T("Master server and relay are off, so Multivoid does not contact its server. If you turn them "
+                          "on, you get the game list, join codes and joining without port forwarding; the mod also "
+                          "checks for updates, and the games you host are listed unless you hide them. While they are "
+                          "off, Join by IP works, and so does hosting with Port forwarding (UDP) with Show in the "
+                          "server browser unticked. You can turn them off again in Settings > Multiplayer: Connection.");
         else if (why == slots::OffReason::Rejected)
             l10n::Fmt(none, sizeof(none), l10n::T("%s master server address is not valid"),
                       l10n::Tc("master tab", slots::Selected().label.c_str()));

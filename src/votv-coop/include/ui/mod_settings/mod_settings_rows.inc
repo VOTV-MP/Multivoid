@@ -46,9 +46,10 @@ MS_CHECK_KEPT(net_online_services, kConnection, L10N_MARK("Master server and rel
          L10N_MARK("On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its "
                    "TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still "
                    "registers your IP, the game's name and version, and how many are playing, but not who.\n\nOff: Multivoid "
-                   "contacts no server, unless you set a master server of your own. Join by IP still works, and so does hosting "
-                   "with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin "
-                   "too. A game in progress keeps its connections until it ends."))
+                   "contacts no server, unless you set a master server of your own or open the model catalog in Skins. "
+                   "Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server "
+                   "browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its "
+                   "connections until it ends."))
 MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Route (ICE)"),
               L10N_MARK("Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n\n"
                         "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, "

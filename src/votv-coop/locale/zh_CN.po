@@ -2355,8 +2355,8 @@ msgid "Master server and relay"
 msgstr "主服务器和中继"
 
 #: src/ui/server_browser_panels.cpp
-msgid "Master server and relay are off, so Multivoid contacts no server. If you turn them on, you get the game list, join codes and joining without port forwarding; the mod also checks for updates, and the games you host are listed unless you hide them. While they are off, Join by IP works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off again in Settings > Multiplayer: Connection."
-msgstr "主服务器和中继已关闭，因此 Multivoid 不会连接任何服务器。开启后，你可以使用服务器列表和加入码，无需端口转发也能加入游戏；模组还会检查更新，你创建的游戏会显示在列表中，除非你将其隐藏。关闭期间，“通过 IP 加入”可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏。之后可以在“设置 > 多人游戏：连接”中重新关闭。"
+msgid "Master server and relay are off, so Multivoid does not contact its server. If you turn them on, you get the game list, join codes and joining without port forwarding; the mod also checks for updates, and the games you host are listed unless you hide them. While they are off, Join by IP works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked. You can turn them off again in Settings > Multiplayer: Connection."
+msgstr "主服务器和中继已关闭，因此 Multivoid 不会连接我们的服务器。开启后，你可以使用服务器列表和加入码，无需端口转发也能加入游戏；模组还会检查更新，你创建的游戏会显示在列表中，除非你将其隐藏。关闭期间，“通过 IP 加入”可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏。之后可以在“设置 > 多人游戏：连接”中重新关闭。"
 
 #: src/ui/host_session_settings.cpp
 msgid "Master server and relay are off, so there is no join code. Friends join with Join by IP, by your IP, and need the password."
@@ -2839,11 +2839,11 @@ msgstr "基地周围出现油渍。"
 msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
-"Off: Multivoid contacts no server, unless you set a master server of your own. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
+"Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
 msgstr ""
 "开启：Multivoid 使用自己的主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不含谁在玩。\n"
 "\n"
-"关闭：除非你设置了自己的主服务器，否则 Multivoid 不连接任何服务器。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
+"关闭：Multivoid 不连接任何服务器，除非你设置了自己的主服务器，或打开了“皮肤”中的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
