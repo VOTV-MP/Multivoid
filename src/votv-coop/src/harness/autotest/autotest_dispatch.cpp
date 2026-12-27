@@ -10,6 +10,7 @@
 #include "harness/autotest/driveslot.h"
 #include "coop/session/join_seed.h"  // the inline seed selftest
 #include "coop/config/config.h"
+#include "coop/dev/arir_rep_drill.h"
 #include "coop/dev/atv_gate_drill.h"
 #include "coop/dev/guest_act_sound_drill.h"
 #include "coop/dev/ghost_car_drill.h"
@@ -384,6 +385,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::rod_strike_drill, "rod strike drill", &coop::dev::rod_strike_drill::Thread, role);
     // /lightning and the host's notice: the host leads and judges.
     SpawnIfEnum(coop::config_registry::rows::lightning_drill, "lightning drill", &coop::dev::lightning_drill::Thread, role);
+    // The Arirals' reputation: the host leads and judges.
+    SpawnIfEnum(coop::config_registry::rows::arir_rep_drill, "arir rep drill", &coop::dev::arir_rep_drill::Thread, role);
     // The black orb: the host judges each encounter, a client's copy runs its part.
     SpawnIfEnum(coop::config_registry::rows::orb_drill, "orb drill", &OrbDrillThread, role);
     if (!cfg::ResolveString(coop::config_registry::rows::wisp_drill).empty()) {

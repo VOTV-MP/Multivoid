@@ -92,6 +92,12 @@ bool IsFollowerOrPigBeater(void* actor) {
     return cls && (Same(R::NameOf(cls), s_follower) || Same(R::NameOf(cls), s_pigBeater));
 }
 
+bool RunsGraph(void* actor) {
+    static const R::FName s_slapper = ue_wrap::fname_utils::StringToFName(P::name::NpcClass_ArirSlapper);
+    void* const cls = actor ? R::ClassOf(actor) : nullptr;
+    return cls && (IsFollowerOrPigBeater(actor) || Same(R::NameOf(cls), s_slapper));
+}
+
 bool ReadThrowingProp(void* follower, void*& prop) {
     const int32_t off = follower ? FieldsOf(follower).throwingProp.Of(follower) : -1;
     if (off < 0) return false;
@@ -150,6 +156,11 @@ bool PickupAnim(void* follower) {
     ParamFrame f(fn.Fn());  // no params
     if (!f.valid()) return false;
     return Call(follower, f);
+}
+
+bool HearSwing(void* follower) {
+    ParamFrame f(follower ? R::FindDispatchFunctionCached(R::ClassOf(follower), L"playerSwing") : nullptr);  // no params
+    return f.valid() && Call(follower, f);
 }
 
 bool PlayHandsIdle(void* follower) {

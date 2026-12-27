@@ -79,6 +79,10 @@ holds, and the mirror interpolates it in the same window a remote player uses
 replayed from the stream. A destroy on the host is broadcast; a character that destroys itself
 inside its Blueprint is told by the engine's end of play (`coop/element/death_seam`) and retired the same way `[?]`.
 
+The Arirals' reputation, one number in the save, is the host's (`coop/world/arir_rep_sync`): each change goes to every
+player and to a joiner, and a guest's own game changes nothing. A guest's wake at either end of the scale and its swing
+beside the following Ariral count as the host's own do `[V]` by `arir_rep_drill`.
+
 ### Creatures each peer owns
 
 Some creatures are designed to stalk the player: the spawner rolls on the world, but the whole
@@ -496,6 +500,8 @@ are bound `[?]`.
 | roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_held` (what an Omega copy holds), `coop/creatures/kerfur_command_take` (the give and the take-back), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/props/prop_act_kerfur_colour` |
 | the Hole Repair | `coop/world/hole_sync`; the guards' row in `coop/creatures/npc_mirror_families`; `coop/dev/hole_drill` |
+
+| the Arirals' reputation | `coop/world/arir_rep_sync`; `coop/dev/arir_rep_drill`, reds in `arir_rep_red` |
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
 | the basalt pillars | `coop/world/hexpillar_sync`; `ue_wrap/world/hexpillar`; `coop/dev/hexpillar_drill` |
 | the shrimp ritual's spawner | `coop/world/argy_spawner`, `coop/creatures/served_player` (its nearest record); `coop/dev/argy_drill` |

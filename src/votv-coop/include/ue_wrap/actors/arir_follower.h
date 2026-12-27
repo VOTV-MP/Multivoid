@@ -26,6 +26,9 @@ const ue_wrap::facts::Function& PickupRow();
 // Is it the following Ariral itself or the pig beater, and not the slapper, the third class that runs the graph?
 bool IsFollowerOrPigBeater(void* actor);
 
+// Does it run the graph: the following Ariral itself, the pig beater or the slapper?
+bool RunsGraph(void* actor);
+
 // `throwingProp`, the thing it carries (null for none), and `slapped`, set by its one punch. False when the class has
 // no such property.
 bool ReadThrowingProp(void* follower, void*& prop);
@@ -45,6 +48,10 @@ int32_t ThingsWithinShove(void* follower, void** out, int32_t maxOut);
 // the call did not run.
 bool Pickup(void* follower, void* prop, bool& taken);
 bool PickupAnim(void* follower);
+
+// `playerSwing()`, its answer to a swing of its player's, which it asks GetPlayerPawn(0) for: within 500 of that pawn it
+// takes 2 off the Arirals' reputation. False when the call did not run.
+bool HearSwing(void* follower);
 
 // The montage BeginPlay starts on `throwHands`, started as BeginPlay starts it. False when a read or the call fails.
 bool PlayHandsIdle(void* follower);

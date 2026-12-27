@@ -411,6 +411,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"laptop_c", L"setpcpartsdefaults", L"laptop_c.setpcpartsdefaults", 0x6a2d5d90ab51fa2dull, 0x489d0ce98d1f0319ull},
     {L"laptop_c", L"timeline_0__finishedfunc", L"laptop_c.timeline_0__finishedfunc", 0x6a2d5d90ab51fa2dull, 0x80a221189bde96b8ull},
     {L"laptop_c", L"tl_floppy__finishedfunc", L"laptop_c.tl_floppy__finishedfunc", 0x6a2d5d90ab51fa2dull, 0x59de9d2f619025fcull},
+    {L"lib_c", L"addariralrep", L"lib_c.addariralrep", 0xae162c2c2a56ce3bull, 0x4c79bda7cabd3cefull},
     {L"lib_c", L"addgloss", L"lib_c.addgloss", 0xa0819c16a4abd248ull, 0x83ea76ca20401375ull},
     {L"lib_c", L"addhint", L"lib_c.addhint", 0xadf2d4801e900287ull, 0x21711018de59138bull},
     {L"lib_c", L"addpoints", L"lib_c.addpoints", 0xdc2941cdc4bd68faull, 0xd26e57353c86ba6dull},

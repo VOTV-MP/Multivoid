@@ -31,6 +31,7 @@
 #include "coop/items/broom_stroke.h"
 #include "coop/comms/ping.h"  // CLIENT->HOST mark a spot; HOST->CLIENTS the mark
 #include "coop/world/rod_strike.h"  // CLIENT->HOST the line a guest used its lightning rod along
+#include "coop/world/arir_rep_sync.h"  // CLIENT->HOST a swing beside the following Ariral
 #include "coop/world/explosion_request.h"  // CLIENT->HOST a shot and an explosion request, strictly checked and queued
 #include "coop/props/prop_act_fire_ask.h"  // CLIENT->HOST a light on a salt rocket, judged and performed on the host
 #include "coop/props/trash_channel.h"
@@ -279,6 +280,19 @@ bool HandleIntentEvent(net::Session& session,
         }
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::rod_strike::OnAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::AriralSwingAsk: {
+        // CLIENT->HOST: this client's player swung beside an Ariral. Never relayed; coop/world/arir_rep_sync judges it.
+        net::AriralSwingAskPayload p{};
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: AriralSwingAsk dropped (role, slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::arir_rep_sync::OnSwingAsk(msg.senderPeerSlot, p);
         break;
     }
     case net::ReliableKind::AtvExplodeRequest: {
