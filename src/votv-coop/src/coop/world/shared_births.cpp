@@ -4,6 +4,7 @@
 
 #include "coop/cheats/birth_press.h"
 #include "coop/creatures/creature_class.h"  // IsCreature
+#include "coop/creatures/roach_consume.h"   // TakesHusk
 #include "coop/dev/births_red.h"            // [dev] the drill's red arms
 #include "coop/dev/murderfur_red.h"         // [dev] red: a grave copy bears
 #include "coop/dev/sleep_events_red.h"      // [dev] red: a guest bears the sleep events' actors
@@ -155,7 +156,8 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     if (!coop::spawn_authority::IsActiveClientSession() || coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
-    if (BornByAGraveCopy(source)) {  // before the class filter, which lets every prop through
+    // Before the class filter, which lets every prop through.
+    if (BornByAGraveCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {
         CountRefusal(cls, source);
         return SG::Verdict::Cancel;
     }

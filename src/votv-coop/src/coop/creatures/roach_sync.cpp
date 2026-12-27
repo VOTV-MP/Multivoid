@@ -676,6 +676,7 @@ void OnConsumedIntent(const coop::net::RoachConsumedPayload& payload, int sender
         UE_LOGW("roach_sync: RoachConsumed from slot=%d (not a client) -- dropping", senderPeerSlot);
         return;
     }
+    if (payload.husk > 1 || payload._pad[0] || payload._pad[1] || payload._pad[2]) return;
     ResolvePass();
     if (!Resolved()) return;
     void* master = Master();
@@ -684,12 +685,13 @@ void OnConsumedIntent(const coop::net::RoachConsumedPayload& payload, int sender
     ReadRoaches(master, slots);
     const Vec3 at{payload.x, payload.y, payload.z};
     int32_t bestIdx = -1;
+    void* bestComp = nullptr;
     float bestD2 = kAdjudicateRadius * kAdjudicateRadius;
     for (const auto& slot : slots) {
         Vec3 loc{};
         if (!GetCompLocation(slot.comp, loc)) continue;
         const float d2 = Dist2(loc, at);
-        if (d2 <= bestD2) { bestD2 = d2; bestIdx = slot.rawIdx; }
+        if (d2 <= bestD2) { bestD2 = d2; bestIdx = slot.rawIdx; bestComp = slot.comp; }
     }
     if (bestIdx < 0) {
         // Already gone (host trim raced the intent) or a stale/duplicate
@@ -700,12 +702,13 @@ void OnConsumedIntent(const coop::net::RoachConsumedPayload& payload, int sender
     }
     ue_wrap::ParamFrame del(g_delRoachFn);
     if (!del.valid()) return;
+    const bool husk = payload.husk && coop::roach_consume::MakeHusk(bestComp);
     const coop::roach_consume::OwnDelete ours;
     del.Set<int32_t>(L"IndexToRemove", bestIdx);
     del.Set<bool>(L"crush", false);
     ue_wrap::Call(master, del);
-    UE_LOGI("roach_sync: slot %d consumed roach rawIdx=%d (d=%.0f) -- deleted; next poll broadcasts",
-            senderPeerSlot, bestIdx, std::sqrt(bestD2));
+    UE_LOGI("roach_sync: slot %d consumed roach rawIdx=%d (d=%.0f) -- deleted%s; next poll broadcasts",
+            senderPeerSlot, bestIdx, std::sqrt(bestD2), husk ? ", its husk left" : "");
 }
 
 void QueueConnectBroadcastForSlot(int slot) {
