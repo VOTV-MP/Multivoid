@@ -14,6 +14,7 @@
 #include "coop/player/skin_effects.h"
 #include "coop/player/skin_registry.h"
 #include "ue_wrap/actors/puppet.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -39,7 +40,7 @@ void*       g_mannequin    = nullptr;
 R::SlotId     g_mannequinIdx;
 std::string g_appliedSkin;   // the skin the last apply ran for
 bool        g_appliedOk = false;  // whether that apply put it on
-void*       g_nativeMesh = nullptr;  // the mannequin's own stock body mesh, read at its spawn
+ue_wrap::CachedObjRef g_nativeMesh;  // the mannequin's own stock body mesh, read at its spawn
 bool        g_looks = false;         // the head was turned to g_lookAt on the last tick
 ue_wrap::FVector g_lookAt{};
 const char* g_why = "not asked for yet";   // what stands between a request and a worn skin, for WhyNot
@@ -80,10 +81,11 @@ void SpawnMannequin() {
     g_mannequinIdx = R::SlotOf(m);
     g_appliedSkin.clear();  // force a fresh apply on the next Tick
     // The stock body, read before any skin goes on: what the stock skin puts back.
-    g_nativeMesh = Pup::GetComponentSkeletalMeshAsset(Pup::GetNativeBodyMeshComponent(m));
+    g_nativeMesh.Set(Pup::GetComponentSkeletalMeshAsset(Pup::GetNativeBodyMeshComponent(m)));
+    void* const stock = g_nativeMesh.Get();
     void* const anim = Pup::GetMeshPlayerVisibleAnimClass(m);
-    g_why = !g_nativeMesh ? "the class's own body has no mesh" : !anim ? "the class's own body has no animation" : "the mannequin stands";
-    UE_LOGI("skin_preview: mannequin spawned %p (display-only) native mesh=%p animClass=%p", m, g_nativeMesh, anim);
+    g_why = !stock ? "the class's own body has no mesh" : !anim ? "the class's own body has no animation" : "the mannequin stands";
+    UE_LOGI("skin_preview: mannequin spawned %p (display-only) native mesh=%p animClass=%p", m, stock, anim);
 }
 
 void HideMannequin() {
@@ -92,7 +94,7 @@ void HideMannequin() {
     if (R::IsLiveAt(g_mannequin, g_mannequinIdx)) E::DestroyActor(g_mannequin);
     g_mannequin    = nullptr;
     g_mannequinIdx = {};
-    g_nativeMesh   = nullptr;
+    g_nativeMesh.Reset();
     g_looks        = false;
     g_appliedSkin.clear();
     UE_LOGI("skin_preview: mannequin hidden");
@@ -139,9 +141,10 @@ void Tick() {
         want.clear();
     }
     if (!want.empty() && want != g_appliedSkin) {
-        g_appliedOk = CM::ApplySkinToBody(g_mannequin, want, g_nativeMesh);
-        g_why = g_appliedOk ? "the skin is worn"
-                            : g_nativeMesh ? "the skin's body mesh did not apply" : "the class's own body has no mesh, so the skin did not apply";
+        g_appliedOk = CM::ApplySkinToBody(g_mannequin, want, g_nativeMesh.Get());
+        g_why = g_appliedOk            ? "the skin is worn"
+                : g_nativeMesh.Alive() ? "the skin's body mesh did not apply"
+                                       : "the class's own body has no mesh, so the skin did not apply";
         if (g_appliedOk) {
             coop::skin_effects::FaceRunsInPause(g_mannequin);
             UE_LOGI("skin_preview: applied '%s' to mannequin", want.c_str());
@@ -193,7 +196,7 @@ void* Mannequin() {
     return g_mannequin && R::IsLiveAt(g_mannequin, g_mannequinIdx) ? g_mannequin : nullptr;
 }
 
-void* StockMesh() { return Mannequin() ? g_nativeMesh : nullptr; }
+void* StockMesh() { return Mannequin() ? g_nativeMesh.Get() : nullptr; }
 
 void OnDisconnect() {
     UE_ASSERT_GAME_THREAD("skin_preview::OnDisconnect");

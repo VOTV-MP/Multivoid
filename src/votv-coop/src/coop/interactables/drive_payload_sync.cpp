@@ -78,7 +78,7 @@ void NoteAuthor(uint32_t eid, void* actor, uint8_t slot) {
     a.slot = slot;
 }
 
-struct Enrolled { void* actor; uint32_t eid; };
+struct Enrolled { void* actor; R::SlotId slot; uint32_t eid; };
 std::mutex g_enrolledMu;
 std::vector<Enrolled> g_enrolled;  // MarkPropElement's enrolments, drained at Tick
 
@@ -409,7 +409,7 @@ void DrainEnrolled(coop::net::Session* s) {
         batch.swap(g_enrolled);
     }
     for (const Enrolled& e : batch) {
-        if (!e.actor || !R::IsLive(e.actor) || !DC::IsDriveClass(R::ClassOf(e.actor))) continue;
+        if (!R::IsLiveAt(e.actor, e.slot) || !DC::IsDriveClass(R::ClassOf(e.actor))) continue;
         if (static_cast<uint32_t>(coop::element::Registry::Get().EidForActor(e.actor)) != e.eid) continue;
         if (IsHost(s)) {
             ResolveBrought(e.actor, e.eid);
@@ -531,8 +531,9 @@ void NoteClientBrought(void* actor, uint8_t senderSlot) {
 
 void OnEnrolled(void* actor, uint32_t eid) {
     if (!actor || eid == 0 || !DC::IsDriveClass(R::ClassOf(actor))) return;
+    const R::SlotId slot = R::SlotOf(actor);
     std::lock_guard<std::mutex> lk(g_enrolledMu);
-    g_enrolled.push_back(Enrolled{actor, eid});
+    g_enrolled.push_back(Enrolled{actor, slot, eid});
 }
 
 void OnBound(uint32_t eid, void* actor, int senderSlot) {

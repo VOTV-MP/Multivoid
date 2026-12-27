@@ -35,6 +35,7 @@ namespace WB = ue_wrap::whiteboard_draw;
 
 struct Board {
     void*                 rawProp = nullptr;   // as the listener named it, until it is held by a CachedObjRef
+    R::SlotId             slot;                // rawProp's, taken at its listing
     ue_wrap::CachedObjRef prop;
     ue_wrap::CachedObjRef surface;
     bool                  held = false;        // `prop` is set
@@ -78,6 +79,7 @@ void AddProp(void* prop) {
     if (!prop || ByRaw(prop)) return;
     Board b;
     b.rawProp = prop;
+    b.slot = R::SlotOf(prop);
     g_boards.push_back(std::move(b));
     g_dirty = true;
 }
@@ -107,7 +109,7 @@ void SeedOne(void*, void* obj, int32_t) { AddProp(obj); }
 // Reads what a board has so far. True when it is fully known and published.
 bool Resolve(Board& b) {
     if (!b.held) {
-        if (!R::IsLive(b.rawProp)) return false;
+        if (!R::IsLiveAt(b.rawProp, b.slot)) return false;
         b.prop.Set(b.rawProp);
         b.held = true;
     }
@@ -164,7 +166,7 @@ void ReadUnknown() {
             ++i;
             continue;
         }
-        if (!b.held && !R::IsLive(b.rawProp)) {
+        if (!b.held && !R::IsLiveAt(b.rawProp, b.slot)) {
             g_boards.erase(g_boards.begin() + static_cast<std::ptrdiff_t>(i));
             continue;
         }

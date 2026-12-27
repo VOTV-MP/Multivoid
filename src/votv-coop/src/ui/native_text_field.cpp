@@ -144,11 +144,11 @@ bool WriteBool(void* edit, const wchar_t* name, bool value) {
 // (the class may not be loaded yet, or the box died) the lookup, a pass over every edit box, is retried by a Create at
 // most once a second, and the first miss is logged; a box built meanwhile keeps the engine's default look.
 void* StyleDonor() {
-    static void* sDonor = nullptr;
+    static ue_wrap::CachedObjRef sDonor;
     static uint64_t sNextTryMs = 0;
     static bool sMissSaid = false;
-    if (sDonor && R::IsLive(sDonor)) return sDonor;
-    sDonor = nullptr;
+    if (void* const held = sDonor.Get()) return held;
+    sDonor.Reset();
     const uint64_t now = ::GetTickCount64();
     if (now < sNextTryMs) return nullptr;
     sNextTryMs = now + 1000;
@@ -156,14 +156,14 @@ void* StyleDonor() {
         if (!o || !R::IsLive(o) || !R::NameEquals(R::NameOf(o), kDonorBox)) continue;
         void* tree = R::OuterOf(o);
         void* owner = tree ? R::OuterOf(tree) : nullptr;
-        if (owner && R::NameEquals(R::NameOf(owner), kDonorScreen)) { sDonor = o; break; }
+        if (owner && R::NameEquals(R::NameOf(owner), kDonorScreen)) { sDonor.Set(o); break; }
     }
-    if (!sDonor && !sMissSaid) {
+    if (!sDonor.Raw() && !sMissSaid) {
         sMissSaid = true;
         UE_LOGE("[native_text_field] %ls of %ls not found -- the text boxes keep the engine's look until it is",
                 kDonorBox, kDonorScreen);
     }
-    return sDonor;
+    return sDonor.Get();
 }
 
 // ---- the number field ---------------------------------------------------------------------------------------------

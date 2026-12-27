@@ -76,7 +76,9 @@ uint64_t NowMs() {
 
 // ---- the listing of corded props (scan hub) ----
 
-using PropMap = std::unordered_map<std::wstring, void*>;
+// A listed corded prop, with the SlotId it was listed under.
+struct Listed { void* prop = nullptr; R::SlotId slot; };
+using PropMap = std::unordered_map<std::wstring, Listed>;
 PropMap g_props, g_foundProps;
 uint32_t g_indexGen = 0;
 
@@ -215,15 +217,15 @@ void HubMatch(void*, void* actor) {
     if (!CD::IsCordedProp(actor)) return;
     std::wstring key = ue_wrap::prop::GetKeyString(actor);
     if (key.empty() || key == L"None") return;
-    g_foundProps.emplace(std::move(key), actor);
+    g_foundProps.emplace(std::move(key), Listed{actor, R::SlotOf(actor)});
 }
 
 // The host's table of last-sent links is read from the first full pass of a world, without sending anything.
 void SeedBroadcastTable(uint32_t gen) {
     g_broadcast.clear();
-    for (const auto& [key, prop] : g_props) {
-        if (!R::IsLive(prop)) continue;
-        void* cord = CD::CordOf(prop);
+    for (const auto& [key, listed] : g_props) {
+        if (!R::IsLiveAt(listed.prop, listed.slot)) continue;
+        void* cord = CD::CordOf(listed.prop);
         if (!cord) continue;
         const LinkId l = ReadLink(cord);
         if (l.form != 0) g_broadcast[key] = l;
@@ -234,9 +236,9 @@ void SeedBroadcastTable(uint32_t gen) {
 
 size_t HubComplete(void*, bool full, uint32_t gen) {
     if (full) g_props.swap(g_foundProps);
-    else for (auto& [key, actor] : g_foundProps) g_props[key] = actor;
+    else for (auto& [key, listed] : g_foundProps) g_props[key] = listed;
     for (auto it = g_props.begin(); it != g_props.end();) {
-        if (R::IsLive(it->second)) ++it;
+        if (R::IsLiveAt(it->second.prop, it->second.slot)) ++it;
         else it = g_props.erase(it);
     }
     g_indexGen = gen;

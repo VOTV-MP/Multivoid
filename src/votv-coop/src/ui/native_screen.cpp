@@ -6,6 +6,7 @@
 
 #include "coop/dev/browser_state_drill.h"  // the drill's one failed index read
 #include "ui/native_pointer.h"             // the pointer: the OS cursor, or a drill's posted one
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"   // the hit-space probe's one line
@@ -308,7 +309,7 @@ bool BuildWindowShell(void* switcher, float widthPx, float heightPx, const wchar
     return true;
 }
 
-void* g_borderDonor = nullptr;
+ue_wrap::CachedObjRef g_borderDonor;
 bool  g_borderDonorTried = false;
 
 void SetBorderDonor(void* donorImage) {
@@ -330,14 +331,14 @@ void SetBorderDonor(void* donorImage) {
             return;
         }
     }
-    g_borderDonor = donorImage;
+    g_borderDonor.Set(donorImage);
     g_borderDonorTried = true;
 }
 
 void ForgetBorderDonor() {
     // On the menu-instance edge: the donor is a UImage owned by that menu's ui_settings, and kept
     // across a rebuild CloneStyle would copy 0x88 bytes out of a destroyed instance's widget.
-    g_borderDonor = nullptr;
+    g_borderDonor.Reset();
     g_borderDonorTried = false;
 }
 
@@ -352,7 +353,7 @@ void ApplySelectableSkin(void* face, void* edge, bool hovered, bool selected) {
 }
 
 namespace {
-void* g_cardDonor = nullptr;
+ue_wrap::CachedObjRef g_cardDonor;
 // The Normal brush of a UButton's style, the first of the style's four.
 constexpr size_t kNormalBrushOff = P::off::UButton_WidgetStyle + P::off::FButtonStyleBrushes[0];
 }  // namespace
@@ -363,15 +364,16 @@ void SetCardBodyDonor(void* donorButton) {
                 "cards keep the flat tinted body", donorButton);
         return;
     }
-    g_cardDonor = donorButton;
+    g_cardDonor.Set(donorButton);
 }
 
-void ForgetCardBodyDonor() { g_cardDonor = nullptr; }
+void ForgetCardBodyDonor() { g_cardDonor.Reset(); }
 
 bool WearCardBrush(void* face) {
-    if (!face || !g_cardDonor || !g_borderDonor) return false;
+    void* const card = g_cardDonor.Get();
+    if (!face || !card || !g_borderDonor.Alive()) return false;
     static constexpr size_t kOneBrush[1] = {0};
-    return U::CloneStyle(face, P::off::UImage_Brush, g_cardDonor, kNormalBrushOff, P::off::FSlateBrush_Size, kOneBrush, 1);
+    return U::CloneStyle(face, P::off::UImage_Brush, card, kNormalBrushOff, P::off::FSlateBrush_Size, kOneBrush, 1);
 }
 
 bool FramedBoxParts(void* overlay, FramedParts& out) {
@@ -421,9 +423,9 @@ void* AddFramedBox(void* parent, const FLinearColor& fill, float borderPx) {
     // FSlateResourceHandle is unreflected -- a TSharedPtr a raw copy would alias with no AddRef --
     // so it goes through CloneStyle, which zeroes the handle and lets Slate rebuild it.
     bool framed = false;
-    if (g_borderDonor) {
+    if (void* const donor = g_borderDonor.Get()) {
         static constexpr size_t kOneBrush[1] = {0};
-        framed = U::CloneStyle(edge, P::off::UImage_Brush, g_borderDonor, P::off::UImage_Brush,
+        framed = U::CloneStyle(edge, P::off::UImage_Brush, donor, P::off::UImage_Brush,
                                P::off::FSlateBrush_Size, kOneBrush, 1);
     }
     if (!framed) U::SetImageTintRaw(edge, Border());

@@ -17,6 +17,7 @@
 #include "coop/player/players_registry.h"  // kMaxPeers
 
 #include "ue_wrap/actors/vitals.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
@@ -370,8 +371,8 @@ bool TakeableHere(void* master, const SnapEntry* entries, int total, std::vector
 // tick of that timer. The look is the hungry player's own sight and the roach under it is the host's, so a client rolls
 // the look of its own copies from its own food at the ticker's default interval (this is the timer's emulation, not a poll
 // of a signal) and after each rebuild; the host's game rolls the host's, and no look is ever sent.
-void* g_burgerMesh = nullptr;
-void* g_roachMesh = nullptr;
+ue_wrap::CachedObjRef g_burgerMesh;
+ue_wrap::CachedObjRef g_roachMesh;
 void* g_meshesSoughtFor = nullptr;  // the master they were sought for: a walk of the static meshes once a world
 long long g_lookEveryMs = 0;   // the summoner's tick interval, read once
 long long g_nextLookMs = 0;
@@ -379,17 +380,18 @@ bool g_rollNow = false;        // a rebuild made new copies, with the roach mesh
 int g_lastHungry = -1;      // 1 hungry, 0 fed: the look log says each change of it
 
 bool FindLookMeshes() {
-    if (g_burgerMesh && g_roachMesh && R::IsLive(g_burgerMesh) && R::IsLive(g_roachMesh)) return true;
+    if (g_burgerMesh.Alive() && g_roachMesh.Alive()) return true;
     if (g_meshesSoughtFor == g_trackedMaster) return false;
     g_meshesSoughtFor = g_trackedMaster;
-    g_burgerMesh = g_roachMesh = nullptr;
+    g_burgerMesh.Reset();
+    g_roachMesh.Reset();
     for (void* m : R::FindObjectsByClass(L"StaticMesh")) {
         const std::wstring n = R::ToString(R::NameOf(m));
-        if (n == L"burger") g_burgerMesh = m;
-        else if (n == L"cockroach") g_roachMesh = m;
+        if (n == L"burger") g_burgerMesh.Set(m);
+        else if (n == L"cockroach") g_roachMesh.Set(m);
     }
-    UE_LOGI("roach_sync: the burger look's meshes -- burger=%p cockroach=%p", g_burgerMesh, g_roachMesh);
-    return g_burgerMesh && g_roachMesh;
+    UE_LOGI("roach_sync: the burger look's meshes -- burger=%p cockroach=%p", g_burgerMesh.Get(), g_roachMesh.Get());
+    return g_burgerMesh.Alive() && g_roachMesh.Alive();
 }
 
 // The summoner's tick interval, read once from its class default object (the way lib_C's and GameplayStatics' defaults are
@@ -438,7 +440,7 @@ void RollLooks() {
     for (TrackedRoach& t : g_tracked) {
         if (!R::IsLiveAt(t.comp, t.idx)) continue;
         const bool burger = !(roll(rng) < roachWeight);   // roachWeight 1 (food 15 or more): never
-        if (burger != t.burger && ue_wrap::engine::SetStaticMesh(t.comp, burger ? g_burgerMesh : g_roachMesh))
+        if (burger != t.burger && ue_wrap::engine::SetStaticMesh(t.comp, burger ? g_burgerMesh.Get() : g_roachMesh.Get()))
             t.burger = burger;
         burgers += t.burger ? 1 : 0;
     }
@@ -736,11 +738,12 @@ DevReading DevRead() {
     ReadRoaches(master, slots);
     r.local = static_cast<int>(slots.size());
     // The meshes the engine holds, not the look this lane kept: a component's own StaticMesh against the burger asset.
+    void* const burgerMesh = g_burgerMesh.Get();
     for (const TrackedRoach& t : g_tracked) {
         if (!R::IsLiveAt(t.comp, t.idx)) continue;
         ++r.tracked;
-        const int32_t off = g_burgerMesh ? R::FindPropertyOffset(R::ClassOf(t.comp), L"StaticMesh") : -1;
-        if (off >= 0 && *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(t.comp) + off) == g_burgerMesh) ++r.burgers;
+        const int32_t off = burgerMesh ? R::FindPropertyOffset(R::ClassOf(t.comp), L"StaticMesh") : -1;
+        if (off >= 0 && *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(t.comp) + off) == burgerMesh) ++r.burgers;
     }
     return r;
 }

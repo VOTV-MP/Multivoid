@@ -196,6 +196,7 @@ struct Event {
 
 struct Track {
     void* curve;
+    R::SlotId slot;      // the curve's
     std::wstring name;   // lower case
 };
 
@@ -226,7 +227,8 @@ bool ReadTimeline(void* crawler, const wchar_t* member, std::vector<Event>& even
         const uint8_t* e = tr.data + static_cast<size_t>(i) * L.trSize;
         void* curve = nullptr;
         std::memcpy(&curve, e + L.trCurve, sizeof(curve));
-        tracks.push_back({curve, Lower(R::ToString(*reinterpret_cast<const R::FName*>(e + L.trName)))});
+        tracks.push_back({curve, R::IsLive(curve) ? R::SlotOf(curve) : R::SlotId{},
+                          Lower(R::ToString(*reinterpret_cast<const R::FName*>(e + L.trName)))});
     }
     std::sort(events.begin(), events.end(), [](const Event& a, const Event& b) { return a.time < b.time; });
     return true;
@@ -235,7 +237,7 @@ bool ReadTimeline(void* crawler, const wchar_t* member, std::vector<Event>& even
 // The named track's value at `t`, or `dflt` when the timeline has no such track.
 float TrackAt(const std::vector<Track>& tracks, const wchar_t* name, float t, float dflt) {
     for (const Track& tr : tracks) {
-        if (tr.name != name || !tr.curve || !R::IsLive(tr.curve)) continue;
+        if (tr.name != name || !R::IsLiveAt(tr.curve, tr.slot)) continue;
         ue_wrap::ParamFrame f(g_layout.curveFn);
         if (!f.valid() || !f.Set<float>(L"InTime", t) || !ue_wrap::Call(tr.curve, f)) return dflt;
         return f.Get<float>(L"ReturnValue");

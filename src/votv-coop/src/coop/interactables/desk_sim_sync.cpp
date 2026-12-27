@@ -232,13 +232,14 @@ struct Parked {
     float value = 0.f;
     bool  set = false;
     bool  saidRewritten = false;
+    ue_wrap::reflection::SlotId slot;  // desk's, taken at the park
 };
 Parked g_parked;
 
 void Park(void* desk) {
     float now = 0.f;
     if (!DD::ReadMultiplier(desk, now)) return;
-    if (g_parked.set && g_parked.desk == desk) {
+    if (g_parked.set && g_parked.desk == desk && ue_wrap::reflection::IsSlotStill(desk, g_parked.slot)) {
         if (now == 0.f) return;
         DD::WriteMultiplier(desk, 0.f);
         if (!g_parked.saidRewritten) {
@@ -247,7 +248,7 @@ void Park(void* desk) {
         }
         return;
     }
-    g_parked = Parked{desk, now, true, false};
+    g_parked = Parked{desk, now, true, false, ue_wrap::reflection::SlotOf(desk)};
     DD::WriteMultiplier(desk, 0.f);
     UE_LOGI("desk_sim: CLIENT parked the desk's detector step (its multiplier %.3f -> 0); the host's crossings drive "
             "its painters", now);
@@ -255,7 +256,7 @@ void Park(void* desk) {
 
 void Unpark() {
     if (!g_parked.set) return;
-    if (g_parked.desk && ue_wrap::reflection::IsLive(g_parked.desk)) DD::WriteMultiplier(g_parked.desk, g_parked.value);
+    if (ue_wrap::reflection::IsLiveAt(g_parked.desk, g_parked.slot)) DD::WriteMultiplier(g_parked.desk, g_parked.value);
     g_parked = Parked{};
 }
 

@@ -44,11 +44,13 @@ constexpr const wchar_t* kMapLightClasses[] = {L"PointLightComponent", L"SpotLig
 // began and takes the last value the game's own scripts (the day-night cycle) asked for while the visit held it.
 struct Held {
     void* comp;
+    R::SlotId slot;
     bool before;   // shown when the visit began
     bool want;     // shown at the visit's end
 };
 std::vector<Held> g_held;
-std::vector<void*> g_offVolumes;
+struct OffVolume { void* volume; R::SlotId slot; };
+std::vector<OffVolume> g_offVolumes;
 std::vector<SkyEnd> g_lastEnd;
 int g_lastUnreadable = 0;
 
@@ -83,7 +85,7 @@ bool SetComponentVisible(void* comp, bool on) {
 sg::Verdict OnSetVisibilityPre(void* context, void* /*sourceObject*/, const uint8_t* parms) {
     if (g_ownWrite || !parms || g_offNewVisibility < 0) return sg::Verdict::Run;
     for (Held& h : g_held) {
-        if (h.comp != context) continue;
+        if (h.comp != context || !R::IsSlotStill(context, h.slot)) continue;
         h.want = parms[g_offNewVisibility] != 0;
         return sg::Verdict::Cancel;
     }
@@ -158,7 +160,7 @@ void Hide(void* mapLevel) {
             bool dup = false;
             for (const Held& h : g_held) dup = dup || h.comp == c;
             if (dup) continue;
-            g_held.push_back({c, shown, shown});
+            g_held.push_back({c, R::SlotOf(c), shown, shown});
             if (shown && SetComponentVisible(c, false)) ++hidden;
         }
         if (!world.empty()) said += L" " + std::wstring(name) + L"=" + std::to_wstring(hidden);
@@ -168,7 +170,7 @@ void Hide(void* mapLevel) {
     std::vector<void*> volumes, mapVolumes;
     InstancesOf(L"PostProcessVolume", false, mapLevel, volumes, mapVolumes);
     for (void* v : volumes)
-        if (VolumeBit(v, L"bEnabled")) { VolumeBit(v, L"bEnabled", 0); g_offVolumes.push_back(v); }
+        if (VolumeBit(v, L"bEnabled")) { VolumeBit(v, L"bEnabled", 0); g_offVolumes.push_back({v, R::SlotOf(v)}); }
     for (const wchar_t* name : kMapLightClasses) {
         std::vector<void*> world, inMap;
         InstancesOf(name, true, mapLevel, world, inMap);
@@ -191,10 +193,10 @@ void Show() {
         g_lastEnd.push_back({h.comp, h.before, h.want});
         bool now = false;
         const bool target = all ? true : h.want;
-        if (R::IsLive(h.comp) && ReadVisible(h.comp, &now) && now != target) SetComponentVisible(h.comp, target);
+        if (R::IsLiveAt(h.comp, h.slot) && ReadVisible(h.comp, &now) && now != target) SetComponentVisible(h.comp, target);
     }
-    for (void* v : g_offVolumes)
-        if (R::IsLive(v)) VolumeBit(v, L"bEnabled", 1);
+    for (const OffVolume& o : g_offVolumes)
+        if (R::IsLiveAt(o.volume, o.slot)) VolumeBit(o.volume, L"bEnabled", 1);
     g_held.clear();
     g_offVolumes.clear();
 }

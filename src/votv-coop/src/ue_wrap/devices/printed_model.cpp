@@ -3,6 +3,7 @@
 #include "ue_wrap/devices/printed_model.h"
 
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/ftext_utils.h"
@@ -70,9 +71,9 @@ std::wstring BlockText(void* block) {
 }  // namespace
 
 void* LoadedClass() {
-    static void* s_class = nullptr;
-    if (!s_class || !R::IsLive(s_class)) s_class = ue_wrap::object_index::ClassByName(L"printedObject_C");
-    return s_class;
+    static CachedObjRef s_class;
+    if (!s_class.Alive()) s_class.Set(ue_wrap::object_index::ClassByName(L"printedObject_C"));
+    return s_class.Get();
 }
 
 bool IsObject(void* actor) {

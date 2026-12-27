@@ -8,6 +8,7 @@
 #include "coop/net/session.h"
 #include "coop/props/prop_act_request.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/actors/character_base.h"
 #include "ue_wrap/core/field_io.h"
@@ -107,9 +108,9 @@ bool CallBool(void* c, const wchar_t* fn) {
 // A sound asset by name (a cue, else a wave), found once and kept, a miss too (null in the cache): a sound is played at a verb,
 // never on a timed path, and a name the game has none of is not searched for again. A hit whose object died is searched anew.
 void* SoundAsset(const wchar_t* name) {
-    static std::unordered_map<std::wstring, void*> cache;
+    static std::unordered_map<std::wstring, ue_wrap::CachedObjRef> cache;
     const auto it = cache.find(name);
-    if (it != cache.end() && (!it->second || R::IsLive(it->second))) return it->second;
+    if (it != cache.end() && (!it->second.Raw() || it->second.Alive())) return it->second.Get();
     void* found = nullptr;
     for (const wchar_t* cls : {L"SoundCue", L"SoundWave"}) {
         for (void* o : R::FindObjectsByClass(cls))
@@ -120,7 +121,7 @@ void* SoundAsset(const wchar_t* name) {
         if (found) break;
     }
     if (!found && it == cache.end()) UE_LOGW("prop_act_kit: sound '%ls' not found -- the verb plays none", name);
-    cache[name] = found;
+    cache[name].Set(found);
     return found;
 }
 

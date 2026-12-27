@@ -50,6 +50,7 @@ constexpr uint64_t kLookupMs = 1000;
 // This world's towers, by (kind, id); re-read when one dies or the class set moves, and, while there are none or
 // the radio tower is missing, once a second.
 FK::Tower g_towers[kFuseTowers] = {};
+R::SlotId g_towerSlots[kFuseTowers];  // each tower's, taken at the read
 int32_t   g_towerCount = 0;
 uint64_t  g_classVersion = ~0ull;
 uint64_t  g_lookMs = 0;
@@ -63,11 +64,12 @@ bool HaveRadio() {
 bool Towers(bool force = false) {
     const uint64_t v = ue_wrap::object_index::ClassSetVersion();
     bool stale = force || v != g_classVersion;
-    for (int32_t i = 0; !stale && i < g_towerCount; ++i) stale = !R::IsLive(g_towers[i].obj);
+    for (int32_t i = 0; !stale && i < g_towerCount; ++i) stale = !R::IsLiveAt(g_towers[i].obj, g_towerSlots[i]);
     if (!stale && (g_towerCount <= 0 || !HaveRadio())) stale = NowMs() - g_lookMs >= kLookupMs;
     if (stale) {
         const int32_t n = FK::ReadAll(g_towers, kFuseTowers);
         g_towerCount = n < 0 ? 0 : n;
+        for (int32_t i = 0; i < g_towerCount; ++i) g_towerSlots[i] = R::SlotOf(g_towers[i].obj);
         g_classVersion = v;
         g_lookMs = NowMs();
     }

@@ -93,6 +93,7 @@ std::unordered_set<void*> g_worldActors;
 void* g_carried = nullptr;
 void* g_carriedClass = nullptr;  // its class: the game's drop replaces the held actor with a new one of it
 void* g_return = nullptr;
+R::SlotId g_controllerSlot, g_carriedSlot, g_returnSlot;  // each taken with its pointer
 ULONGLONG g_returnSinceMs = 0;
 ue_wrap::FVector g_home{};
 ULONGLONG g_loadAtMs = 0;
@@ -340,10 +341,12 @@ sg::Verdict OnLoadLevelPre(const sg::Call& call) {
                                                                  : L"");
         }
         g_controller = E::GetController(me);  // the placed player takes it as its level begins play: kept now
+        g_controllerSlot = R::SlotOf(g_controller);
         coop::death_screen::ClearBlackScreen();
         g_worldActors.clear();
         for (void* a : WorldLevelActors()) g_worldActors.insert(a);
         g_carried = HeldActor(me);
+        g_carriedSlot = R::SlotOf(g_carried);
         g_carriedClass = g_carried ? R::ClassOf(g_carried) : nullptr;
         g_streaming = LI::Load(me, g_map, kOrigin);
         g_level = nullptr;
@@ -473,7 +476,7 @@ void Finish(bool revive, const wchar_t* why) {
     if (gi && offFlag >= 0) *(static_cast<uint8_t*>(gi) + offFlag) = 0;
     const int32_t offPass = GiOffset(L"NewVar_6");
     if (gi && offPass >= 0) ue_wrap::field_io::WriteFStringField(gi, offPass, g_pass);
-    if (me && E::GetController(me) == nullptr && g_controller && R::IsLive(g_controller))
+    if (me && E::GetController(me) == nullptr && R::IsLiveAt(g_controller, g_controllerSlot))
         UE_LOGW("level_visit: the player had no controller at the visit's end -- possessed again (ok=%d)",
                 Possess(g_controller, me) ? 1 : 0);
     coop::level_visit_sky::Show();
@@ -482,7 +485,7 @@ void Finish(bool revive, const wchar_t* why) {
     // held, or, when the game's death replaced that one with a new drop, the new one of its class.
     int removed = 0;
     void* held = HeldActor(me);
-    const bool carriedGone = g_carried && !R::IsLive(g_carried);
+    const bool carriedGone = g_carried && !R::IsLiveAt(g_carried, g_carriedSlot);
     void* dropped = nullptr;
     for (void* a : WorldLevelActors()) {
         ue_wrap::FVector at{};
@@ -504,6 +507,7 @@ void Finish(bool revive, const wchar_t* why) {
     if (dropped) {
         E::TeleportTo(dropped, {g_home.X, g_home.Y, g_home.Z + 50.f}, ue_wrap::FRotator{});
         g_return = dropped;
+        g_returnSlot = R::SlotOf(dropped);
         g_returnSinceMs = ::GetTickCount64();
     }
     UE_LOGI("level_visit: %d actor(s) the map's script spawned removed with it; the visitor's dropped item %hs",
@@ -619,7 +623,7 @@ void ApplyVisitHide() {
 // The visitor's item that its death dropped in the map, back in its hand once it is revived (or at its feet).
 void GiveBack() {
     if (!g_return) return;
-    if (!R::IsLive(g_return)) {
+    if (!R::IsLiveAt(g_return, g_returnSlot)) {
         g_return = nullptr;
         return;
     }
@@ -706,6 +710,7 @@ void Tick() {
     g_hookCheckQuit = false;
     if (void* h = HeldActor(me); h && g_worldActors.count(h)) {
         g_carried = h;
+        g_carriedSlot = R::SlotOf(h);
         g_carriedClass = R::ClassOf(h);
     }
     // A map that ends before it has loaded ends a visit the player never began: it is still in the world.

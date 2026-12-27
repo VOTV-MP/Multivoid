@@ -3,6 +3,7 @@
 #include "ue_wrap/actors/growing_plant.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -238,7 +239,7 @@ namespace {
 // 8 bytes), so the table's load loaded every class in it. Its amount_range is an FIntPoint the game rolls a plant's berry
 // count in; a row without the member (-1) bounds nothing.
 struct FarmRow {
-    void* cls = nullptr;
+    CachedObjRef cls;
     int32_t amountMax = -1;
 };
 std::unordered_map<std::wstring, FarmRow> g_farmRowClasses;
@@ -274,7 +275,7 @@ bool ReadFarmRows() {
     g_farmRowClasses.clear();
     for (const DT::RowRef& ref : refs) {
         FarmRow row;
-        row.cls = *reinterpret_cast<void* const*>(ref.row + off);
+        row.cls.Set(*reinterpret_cast<void* const*>(ref.row + off));
         if (rangeOff >= 0) {
             const int32_t* range = reinterpret_cast<const int32_t*>(ref.row + rangeOff);   // FIntPoint: X, Y
             row.amountMax = (std::max)({range[0], range[1], int32_t{0}});
@@ -291,7 +292,7 @@ bool ReadFarmRows() {
 void* FarmRowPlantClass(const std::wstring& row) {
     if (row.empty() || !ReadFarmRows()) return nullptr;
     const auto it = g_farmRowClasses.find(Lowered(row));
-    return (it != g_farmRowClasses.end() && it->second.cls && R::IsLive(it->second.cls)) ? it->second.cls : nullptr;
+    return it != g_farmRowClasses.end() ? it->second.cls.Get() : nullptr;
 }
 
 bool FarmRowAmountMax(const std::wstring& row, int32_t& out) {

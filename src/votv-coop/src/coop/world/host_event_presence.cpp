@@ -5,6 +5,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -34,7 +35,7 @@ constexpr const wchar_t* kHostOnly[] = {
 std::atomic<N::Session*> g_session{nullptr};
 bool g_sentPresent = false;   // HOST: what the clients were last told
 bool g_registered = false;    // CLIENT: the stand-in is registered
-void* g_standIn = nullptr;    // CLIENT: the eventer it registered
+ue_wrap::CachedObjRef g_standIn;  // CLIENT: the eventer it registered
 uint32_t g_registeredGen = 0; // CLIENT: the world it registered in
 int g_want = -1;              // CLIENT: what the host last said (1 present, 0 ended), -1 nothing yet
 uint64_t g_nextTry = 0;
@@ -109,20 +110,20 @@ bool Apply() {
     const uint32_t gen = ue_wrap::world_identity::Generation();
     if (g_registered && g_registeredGen != gen) {
         g_registered = false;
-        g_standIn = nullptr;
+        g_standIn.Reset();
     }
     if (present == g_registered) return true;
-    if (present) g_standIn = Eventer();
-    else if (!g_standIn || !R::IsLive(g_standIn)) {
+    if (present) g_standIn.Set(Eventer());
+    else if (!g_standIn.Alive()) {
         g_registered = false;
-        g_standIn = nullptr;
+        g_standIn.Reset();
         return true;
     }
-    const bool ran = SetEvent(g_standIn, present);
+    const bool ran = SetEvent(g_standIn.Get(), present);
     if (ran) {
         g_registered = present;
         g_registeredGen = gen;
-        if (!present) g_standIn = nullptr;
+        if (!present) g_standIn.Reset();
     }
     UE_LOGI("host_event: the host's event %s here too (ran=%d)", present ? "runs" : "ended", ran ? 1 : 0);
     return ran;
@@ -151,9 +152,10 @@ void Tick() {
 
 void OnDisconnect() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
-    if (s && s->role() == N::Role::Client && g_registered && g_registeredGen == ue_wrap::world_identity::Generation()) SetEvent(g_standIn, false);
+    if (s && s->role() == N::Role::Client && g_registered && g_registeredGen == ue_wrap::world_identity::Generation())
+        SetEvent(g_standIn.Get(), false);
     g_registered = false;
-    g_standIn = nullptr;
+    g_standIn.Reset();
     g_want = -1;
     g_nextTry = 0;
     g_sentPresent = false;

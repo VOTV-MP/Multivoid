@@ -48,7 +48,7 @@ constexpr size_t kMaxSaid = 32;
 
 struct Pending {
     void*    device = nullptr;
-    int32_t  objIndex = -1;   // the device's slot in the object array, for its destroy
+    R::SlotId slot;           // the device's: its identity, and what its destroy is told by
     Slot     canonical;       // the newest the host said for this device
     uint32_t gen = 0;
     bool     issued = false;  // the game's eject was called and took; false while it waits (a laptop sliding its last disc in,
@@ -121,6 +121,7 @@ void Land(DeviceKey key, Pending&& p) {
 void OnEjectEnd(const sg::Call& c, FS::DeviceKind kind) {
     for (auto it = g_pending.begin(); it != g_pending.end(); ++it) {
         if (it->first.kind != kind || it->second.device != c.object || !it->second.issued) continue;
+        if (!R::IsSlotStill(c.object, it->second.slot)) continue;
         const DeviceKey key = it->first;
         Pending p = std::move(it->second);
         g_pending.erase(it);
@@ -136,6 +137,7 @@ void OnLaptopEjectEnd(const sg::Call& c) { OnEjectEnd(c, FS::DeviceKind::Laptop)
 void OnLaptopInsertEnd(const sg::Call& c) {
     for (auto it = g_pending.begin(); it != g_pending.end(); ++it) {
         if (it->first.kind != FS::DeviceKind::Laptop || it->second.device != c.object || it->second.issued) continue;
+        if (!R::IsSlotStill(c.object, it->second.slot)) continue;
         // An eject that does not take here stays held, and the 1 Hz retry issues it again; the client's disc is never written over.
         if (WatchesLive(FS::DeviceKind::Laptop)) TryIssue(FS::DeviceKind::Laptop, it->second);
         return;
@@ -145,7 +147,7 @@ void OnLaptopInsertEnd(const sg::Call& c) {
 // A device destroyed with its eject pending never finishes it: the pending state goes with it, said.
 void OnDeleted(void*, void* obj, void* cls, int32_t index) {
     for (auto it = g_pending.begin(); it != g_pending.end(); ++it) {
-        if (it->second.device != obj || it->second.objIndex != index || !OI::IsDeadTenant(obj, index, cls)) continue;
+        if (it->second.device != obj || it->second.slot.index != index || !OI::IsDeadTenant(obj, index, cls)) continue;
         ++g_counts.dropped;
         UE_LOGW("floppy_slot_sync: device %08x was destroyed while its disc was being ejected -- the pending canonical is dropped",
                 it->first.id);
@@ -167,11 +169,11 @@ Take Begin(DeviceKey key, void* device, const Slot& holds, const Slot& in, uint3
     }
     Pending p;
     p.device = device;
-    p.objIndex = R::SlotIndexOf(device);
+    p.slot = R::SlotOf(device);
     p.canonical = in;
     p.gen = gen;
     // A device with no slot in the object array is invisible to OnDeleted; RetryHeld's liveness test drops it instead.
-    if (p.objIndex < 0)
+    if (p.slot.index < 0)
         UE_LOGE("floppy_slot_sync: device %08x has no object-array index -- its destroy cannot be heard, the 1 Hz retry watches it",
                 key.id);
     const bool slides = kind == FS::DeviceKind::Laptop && L::FloppyBusy();
@@ -235,7 +237,7 @@ bool IsPending(DeviceKey key) {
 
 Take AtCanonical(DeviceKey key, void* device, bool held, const Slot& holds, const Slot& in, uint32_t gen, bool ownClaim) {
     auto pend = g_pending.find(key);
-    if (pend != g_pending.end() && pend->second.device != device) {
+    if (pend != g_pending.end() && (pend->second.device != device || !R::IsSlotStill(device, pend->second.slot))) {
         // The device was remade under its key: the eject is the old object's and will not finish, so the canonical is
         // taken as for a device with nothing pending.
         ++g_counts.dropped;
@@ -274,7 +276,7 @@ void RetryHeld() {
     for (auto it = g_pending.begin(); it != g_pending.end();) {
         Pending& p = it->second;
         const FS::DeviceKind kind = it->first.kind;
-        if (p.objIndex < 0 && !R::IsLive(p.device)) {
+        if (!R::IsLiveAt(p.device, p.slot)) {
             ++g_counts.dropped;
             UE_LOGW("floppy_slot_sync: device %08x was destroyed while its disc was being ejected -- the pending canonical is dropped",
                     it->first.id);
