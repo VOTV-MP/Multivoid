@@ -71,4 +71,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/server_skin_drill.cpp
     src/coop/dev/server_skin_drill_host.cpp
     src/coop/dev/server_skin_drill_guest.cpp
+    src/coop/dev/catalog_drill.cpp
+    src/coop/dev/catalog_drill_arms.cpp
+    src/coop/dev/catalog_red.cpp
 )

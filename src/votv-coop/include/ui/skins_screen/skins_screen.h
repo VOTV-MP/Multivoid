@@ -56,6 +56,18 @@ std::wstring ModelRowState(uint32_t id);      // what that row says at its right
 uint32_t ModelChosen();                       // the id of the chosen model, 0 for none
 void TypeModelName(const std::string& utf8);  // into the chosen model's field
 
+// The tab "Model catalog" (coop/dev/catalog_drill).
+bool CatalogUp();                             // the tab is up
+void TypeSearch(const std::string& utf8);     // into the search field
+std::vector<std::string> CatalogShown();      // the names the list shows, in order
+std::string CatalogChosen();                  // the model the pane shows, empty for none
+std::wstring CatalogStatus();                 // the line under the search
+std::wstring CatalogState();                  // the pane's line of state
+void* CatalogTile(const std::string& name);   // its row is brought into view first; null when it is not listed
+bool CatalogDrawn(const std::string& name, std::wstring& text, bool& pictured);   // false when not in the window
+int CatalogPending();                         // tiles of the window with no picture yet
+bool CatalogLargeShown();                     // the pane wears the large picture
+
 }  // namespace dev
 
 }  // namespace ui::skins_screen

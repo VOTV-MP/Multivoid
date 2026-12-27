@@ -278,6 +278,8 @@
 #include "coop/config/config_registry_rows_dev_skin_import.inc"
 // The Skins screen: its drill and reds, their own file, one concept.
 #include "coop/config/config_registry_rows_dev_skins_screen.inc"
+// The drill of that screen's tab "Model catalog", and its reds: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_catalog_drill.inc"
 // The drill of the folder of the player's files, and its reds: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_data_place.inc"
 // The Skins screen's tab "Convert a model": its drill and reds, their own file, one concept.

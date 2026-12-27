@@ -1747,7 +1747,7 @@ msgstr ""
 msgid "Downloading the world..."
 msgstr ""
 
-#: src/ui/skins_screen/catalog_pane.cpp
+#: src/coop/dev/catalog_drill.cpp src/ui/skins_screen/catalog_pane.cpp
 msgid "Downloading..."
 msgstr ""
 
@@ -1910,7 +1910,7 @@ msgstr ""
 msgid "Forward UDP port %u in your router for friends outside your network."
 msgstr ""
 
-#: src/ui/skins_screen/catalog_page.cpp
+#: src/coop/dev/catalog_drill.cpp src/ui/skins_screen/catalog_page.cpp
 #, c-format
 msgid "Found: %d"
 msgstr ""
@@ -1968,12 +1968,12 @@ msgstr ""
 msgid "Getting a code..."
 msgstr ""
 
-#: src/ui/skins_screen/catalog_page.cpp
+#: src/coop/dev/catalog_drill_arms.cpp src/ui/skins_screen/catalog_page.cpp
 #, c-format
 msgid "GitHub did not answer. This list is from %s."
 msgstr ""
 
-#: src/ui/skins_screen/catalog_page.cpp src/ui/skins_screen/catalog_pane.cpp
+#: src/coop/dev/catalog_drill_arms.cpp src/ui/skins_screen/catalog_page.cpp src/ui/skins_screen/catalog_pane.cpp
 msgid "GitHub limits downloads for now. Try again later."
 msgstr ""
 

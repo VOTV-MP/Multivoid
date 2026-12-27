@@ -1741,7 +1741,7 @@ msgstr "已下载的文件不会复制：需要时会重新下载。"
 msgid "Downloading the world..."
 msgstr "正在下载世界……"
 
-#: src/ui/skins_screen/catalog_pane.cpp
+#: src/coop/dev/catalog_drill.cpp src/ui/skins_screen/catalog_pane.cpp
 msgid "Downloading..."
 msgstr "正在下载……"
 
@@ -1908,7 +1908,7 @@ msgstr "清除已记住的选择，之后每个服务器都会重新询问你。
 msgid "Forward UDP port %u in your router for friends outside your network."
 msgstr "要让你网络之外的好友加入，请在路由器上转发 UDP 端口 %u。"
 
-#: src/ui/skins_screen/catalog_page.cpp
+#: src/coop/dev/catalog_drill.cpp src/ui/skins_screen/catalog_page.cpp
 #, c-format
 msgid "Found: %d"
 msgstr "找到：%d"
@@ -1967,12 +1967,12 @@ msgstr "请先下车：没有把任何人传送到载具里。"
 msgid "Getting a code..."
 msgstr "正在获取加入码……"
 
-#: src/ui/skins_screen/catalog_page.cpp
+#: src/coop/dev/catalog_drill_arms.cpp src/ui/skins_screen/catalog_page.cpp
 #, c-format
 msgid "GitHub did not answer. This list is from %s."
 msgstr "GitHub 没有响应。当前显示的是 %s 的列表。"
 
-#: src/ui/skins_screen/catalog_page.cpp src/ui/skins_screen/catalog_pane.cpp
+#: src/coop/dev/catalog_drill_arms.cpp src/ui/skins_screen/catalog_page.cpp src/ui/skins_screen/catalog_pane.cpp
 msgid "GitHub limits downloads for now. Try again later."
 msgstr "GitHub 暂时限制了下载。请稍后再试。"
 

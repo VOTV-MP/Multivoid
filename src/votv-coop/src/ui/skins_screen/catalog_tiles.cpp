@@ -394,6 +394,12 @@ void LetGo() { g_held.clear(); }
 
 // ---- [dev] the drill's ---------------------------------------------------------------------------------------------
 
+std::vector<std::string> Names() {
+    std::vector<std::string> names;
+    for (size_t at = 0; g_list && at < g_shown.size(); ++at) names.push_back(NameAt(at));
+    return names;
+}
+
 void* Reveal(const std::string& name) {
     for (size_t at = 0; g_list && at < g_shown.size(); ++at)
         if (NameAt(at) == name) {

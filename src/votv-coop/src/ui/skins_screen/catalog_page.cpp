@@ -11,6 +11,7 @@
 #include "ui/native_text_field.h"
 #include "ui/open_in_windows.h"
 #include "ui/skins_screen/catalog_filter.h"
+#include "ui/skins_screen/skins_screen.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/umg_build.h"
@@ -428,3 +429,25 @@ void* PartNow(dev::Part part) {
 }
 
 }  // namespace ui::skins_screen::detail::catalog_page
+
+// [dev] What the drill reads of the tab (ui/skins_screen/skins_screen.h).
+namespace ui::skins_screen::dev {
+
+namespace page = ui::skins_screen::detail::catalog_page;
+
+bool CatalogUp() { return page::g_open; }
+void TypeSearch(const std::string& utf8) {
+    if (page::g_search) ui::native_text_field::SetText(page::g_search, utf8);
+}
+std::vector<std::string> CatalogShown() { return detail::catalog_tiles::Names(); }
+std::string CatalogChosen() { return page::g_chosen; }
+std::wstring CatalogStatus() { return detail::Said(page::g_status); }
+std::wstring CatalogState() { return detail::catalog_pane::StateNow(); }
+void* CatalogTile(const std::string& name) { return detail::catalog_tiles::Reveal(name); }
+bool CatalogDrawn(const std::string& name, std::wstring& text, bool& pictured) {
+    return detail::catalog_tiles::Drawn(name, text, pictured);
+}
+int CatalogPending() { return detail::catalog_tiles::Pending(); }
+bool CatalogLargeShown() { return detail::catalog_pane::LargeShown(); }
+
+}  // namespace ui::skins_screen::dev

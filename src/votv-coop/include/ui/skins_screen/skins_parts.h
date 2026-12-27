@@ -197,8 +197,9 @@ void* Texture(const std::string& name);
 // The textures are let go; no widget is touched.
 void LetGo();
 
-// [dev] The tile's button, its row brought into view; what its widgets say and whether it wears its picture; and how
-// many tiles of the window wait for one.
+// [dev] The names shown; the tile's button, its row brought into view; what its widgets say and whether it wears its
+// picture; and how many tiles of the window wait for one.
+std::vector<std::string> Names();
 void* Reveal(const std::string& name);
 bool Drawn(const std::string& name, std::wstring& text, bool& pictured);
 int Pending();
