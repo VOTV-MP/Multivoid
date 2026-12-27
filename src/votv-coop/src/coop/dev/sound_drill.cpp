@@ -17,8 +17,10 @@
 #include "coop/world/sound_catalog.h"
 #include "coop/world/sound_relay.h"
 #include "harness/autotest/peer_signal.h"
+#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/devices/grime.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_path.h"
@@ -54,13 +56,13 @@ constexpr int kMaxTries = 6;
 constexpr float kFarCm = 8000.f;        // the far arm's place, from the sender's body: far past any swing's reach
 constexpr int kPeers = 3;
 
-enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index, Grime, Tool };
+enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index, Grime, Tool, Body };
 
 Arm TheArm() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::sound_drill);
         return v == "hit" ? Arm::Hit : v == "knock" ? Arm::Knock : v == "far" ? Arm::Far
-             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : v == "grime" ? Arm::Grime : v == "tool" ? Arm::Tool : Arm::Off;
+             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : v == "grime" ? Arm::Grime : v == "tool" ? Arm::Tool : v == "body" ? Arm::Body : Arm::Off;
     }();
     return a;
 }
@@ -74,6 +76,7 @@ const char* Tag() {
     case Arm::Index: return "sound-index";
     case Arm::Grime: return "sound-grime";
     case Arm::Tool: return "sound-tool";
+    case Arm::Body: return "sound-body";
     default: return "sound-off";
     }
 }
@@ -468,6 +471,77 @@ void ToolHost() {
            static_cast<unsigned>(c.lastPlayed), heard.c_str());
 }
 
+// ---- body ------------------------------------------------------------------------------------
+
+constexpr const wchar_t* kDrownPath = L"/Game/audio/effects/player_drowning_Cue.player_drowning_Cue";
+
+// Client 1: every body sound of the table loads, and the path its object has here leads back to its own entry. False once
+// it has decided.
+bool BodyPathsHold() {
+    int checked = 0;
+    for (uint16_t i = 1; i <= SC::Size(); ++i) {
+        const SC::Entry* const e = SC::Find(i);
+        if (!e || !(e->callers & SC::kBody)) continue;
+        ++checked;
+        void* const sound = ue_wrap::asset_load::LoadObjectByPath(e->path.c_str());
+        const std::wstring path = ue_wrap::object_path::Of(sound);
+        if (sound && SC::IndexOf(path) == i) continue;
+        Decide(RV::Outcome::Fail, "the table's '%ls' %s '%ls'", e->path.c_str(), sound ? "is not found by its object's path" : "did not load",
+               path.c_str());
+        return false;
+    }
+    UE_LOGI("%sclient 1: %d body sounds load and are found", kHead, checked);
+    return true;
+}
+
+// Client 1: no air for one run of the game's own breath timer, which hurts the player and plays the drowning breath.
+void BodyActor() {
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me || g_stage != 0) return;
+    if (!ue_wrap::asset_load::Available()) {
+        Decide(RV::Outcome::Invalid, "client 1 has no asset loader: the table's sounds cannot be checked");
+        return;
+    }
+    if (!SC::Ready() || !BodyPathsHold()) return;   // the table is tried again on the next tick
+    namespace V = ue_wrap::vitals;
+    float air = 0.f;
+    if (!V::Read(V::Field::Air, &air) || !V::Write(V::Field::Air, 0.f)) {
+        Decide(RV::Outcome::Invalid, "client 1's air cannot be read and written");
+        return;
+    }
+    const SR::Counts before = SR::GetCounts();
+    const bool ran = ue_wrap::component_calls::CallParamlessNamed(me, L"breathTimer");
+    const SR::Counts after = SR::GetCounts();
+    V::Write(V::Field::Air, air);
+    UE_LOGI("%sclient 1: a breath with no air (ran=%d, air was %.1f)", kHead, ran ? 1 : 0, air);
+    if (after.notCatalogued > before.notCatalogued)
+        Decide(RV::Outcome::Fail, "client 1's drowning played a sound the table does not hold for a body");
+    else if (after.playedHere == before.playedHere)
+        Decide(RV::Outcome::Invalid, "client 1's breath with no air played no sound of the table (ran=%d)", ran ? 1 : 0);
+    else if (after.sent == before.sent)
+        Decide(RV::Outcome::Fail, "client 1's drowning played index %u here and sent nothing for it", static_cast<unsigned>(after.lastPlayedHere));
+    else {
+        g_stage = 1;
+        Enter("the other peers playing the drowning");
+    }
+}
+
+void BodyHost() {
+    const SR::Counts c = SR::GetCounts();
+    SR::Refusal why{};
+    if (const char* const refused = RefusalOtherThan(SR::Refusal::kCount, why)) {
+        const bool blind = why == SR::Refusal::NotReady || why == SR::Refusal::NoBody;
+        Decide(blind ? RV::Outcome::Invalid : RV::Outcome::Fail, "the host refused client 1's drowning as '%s'", refused);
+        return;
+    }
+    std::string heard;
+    if (c.played < 1 || !PeekOf("heard", 2, heard)) return;
+    const unsigned drown = SC::IndexOf(kDrownPath);
+    const bool same = drown && c.lastPlayed == drown && heard == "index " + std::to_string(drown);
+    Decide(same ? RV::Outcome::Pass : RV::Outcome::Fail, "client 1's drowning is index %u; the host played index %u and client 2 %s", drown,
+           static_cast<unsigned>(c.lastPlayed), heard.c_str());
+}
+
 // ---- far, hostworld, index -------------------------------------------------------------------
 
 // Client 1 sends the host the arm's sound once: a raw SoundAt as an honest client would not.
@@ -556,6 +630,11 @@ void Tick(coop::net::Session* session) {
     case Arm::Tool:
         if (host) ToolHost();
         else if (slot == 1) ToolActor();
+        else SayHeard();
+        break;
+    case Arm::Body:
+        if (host) BodyHost();
+        else if (slot == 1) BodyActor();
         else SayHeard();
         break;
     case Arm::Grime:

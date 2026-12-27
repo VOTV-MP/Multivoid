@@ -14,7 +14,7 @@ a player's melee hit (`mainPlayer_C::attack`, the struck material's impact sound
 that call sends the sound when the calling function is on the lane's list: a player's own, from the machine whose
 player ran it, or the host's world, from the host (`SoundAt`). A sound crosses as an index into a table every peer
 builds the same way, never as a path: the distinct impact sounds of the game's `list_physSound` table (34 on this build),
-the knocker's knock, the church's bell, the analyzer's spark and the held items' sounds, sorted by path (`coop/world/sound_catalog`), read through
+the knocker's knock, the church's bell, the analyzer's spark, the held items' sounds and the body's, sorted by path (`coop/world/sound_catalog`), read through
 a verified walk of the table (`ue_wrap/world/physsound_table`). Each entry carries the callers that may play it, its attenuation and the
 volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
 range) and the sender's table digest; a receiver whose own digest differs drops the sound `[?]`. A table that cannot be
@@ -35,8 +35,11 @@ rifle, the sonic gun, the garbage gun, a drink, a tin and the rest play `PlaySou
 item's entry (`kToolSounds`), found without case since an object's name keeps the spelling the engine met first. The coin
 gun's coin is left out: a client's sale is the host's, and the seller's coin is played by `coop/items/coingun_sync`.
 
+The player's body plays its falls, its knock-down, its drowning, its burns and its armour's blows in 2D too
+(`kBodySounds`): that hook sends them the same way. Its steps and its controls stay its own.
+
 A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
-entry must be a player's own sound, its melee hit, its scrub or its held item's use (a knock, a bell or a spark is
+entry must be a player's own sound, its melee hit, its scrub, its held item's use or its body's (a knock, a bell or a spark is
 refused whatever the client names), the sender needs a body on the host within a melee swing's reach of the place named
 (500 cm and the authority's allowance for the puppet's lag), and each client holds a budget of eight asks refilled at
 four a second. Each refusal is counted by reason. The host then plays the sound and sends it to every client but the
@@ -46,14 +49,15 @@ lightning analyzer throws over its point before it strikes are one more sound of
 (`lightningHeightAnalyzer_C`, fifty in seven seconds), and each log line about them is said at most once in ten seconds,
 the rest counted `[?]`. The wandering church (`church_C`) is on the list as the host's world: its tick moves it, unseen,
 to a random place on the navigation mesh and rings its bell there. The drill is `coop/dev/sound_drill` (`sound_drill`: a
-crowbar hit, the knock, a scrubbed decal's squelch, a saw's stroke, and a far, a church-bell and a past-the-table sound
-the host must refuse); its rig proof is owed `[?]`.
+crowbar hit, the knock, a scrubbed decal's squelch, a saw's stroke, a drowning breath, and a far, a church-bell and a
+past-the-table sound the host must refuse); on the fork's build the hit and the breath have run, and the rest of its rig
+proof is owed `[?]`.
 
 ## Who owns what
 
 | State | Owner | Shape |
 |---|---|---|
-| a player's own sound: a melee hit, a scrub, a held item's use | the player's act; the host judges a client's | sent by the machine whose player made it; a client's is played by the host and sent to the other clients |
+| a player's own sound: a melee hit, a scrub, a held item's use, its body's | the player's act; the host judges a client's | sent by the machine whose player made it; a client's is played by the host and sent to the other clients |
 | the host world's sounds: the knock, the bell, the sparks | the host | sent by the host; a client's own copy of the knocker or the church plays nothing `[?]` |
 | the sound table | each peer, built alike | a digest of its paths; a receiver whose own digest differs drops the sound `[?]` |
 
