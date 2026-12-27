@@ -87,6 +87,7 @@ set(VOTVCOOP_UI_SOURCES
     src/ui/boot_warning_dialog.cpp
     src/ui/game_build_dialog.cpp
     src/ui/open_in_windows.cpp
+    src/ui/file_window.cpp
     src/ui/content_offer_dialog.cpp
     src/ui/settings_check_dialog.cpp
     src/ui/end_reason_dialog.cpp
