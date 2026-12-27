@@ -7,7 +7,7 @@ slot: a `ue_wrap::CachedObjRef`, or a `SlotId` beside it with `IsLiveAt` / `IsSl
 `src/votv-coop/src` and `src/votv-coop/include`, comments and literals set aside and `coop/dev/` and
 `harness/` left out, this gate refuses `IsLive(X)` where X is
 
-  * a name that says it is kept: `g_...`, `s_...`, `m_...`, or one ending in `_`;
+  * a name that says it is kept: `g_...`, `s_...`, `m_...`, a static as `sName`, or one ending in `_`;
   * a map entry's value, `it->second`;
   * a member or element of either, or what its `load()` or `Raw()` hands back.
 
@@ -39,7 +39,7 @@ LEFT_OUT = ("coop/dev/", "harness/")
 
 CALL = re.compile(r"\bIsLive\s*\(")
 CAST = re.compile(r"^(?:static_cast|reinterpret_cast|const_cast)\s*<[^()]*>\s*\((.*)\)$")
-KEPT_NAME = r"(?:(?:g_|s_|m_)\w*|[A-Za-z]\w*_)"
+KEPT_NAME = r"(?:(?:g_|s_|m_)\w*|s[A-Z]\w*|[A-Za-z]\w*_)"
 KEPT = re.compile(
     r"^(?:" + KEPT_NAME + r"\b|it->second\b)"
     r"(?:(?:\.|->)\w+(?!\w|\()|\[[^\]]*\]|(?:\.|->)(?:load|Raw)\([^()]*\))*$")
@@ -134,10 +134,11 @@ def drill():
         "R::IsLive(it->second.actor)", "R::IsLive(g_state.widget)", "R::IsLive(s_rows[i].prop)",
         "R::IsLive(g_world.load(std::memory_order_acquire))", "R::IsLive(static_cast<void*>(g_thing))",
         "R::IsLive(coop::x::g_thing)", "R::IsLive(this->actor_)", "R::IsLive(\n    g_thing)",
-        "ue_wrap::reflection::IsLive(*g_slot)", "R::IsLive(g_pins[which].Raw())",
+        "ue_wrap::reflection::IsLive(*g_slot)", "R::IsLive(g_pins[which].Raw())", "R::IsLive(sDonor)",
     )
     passed = (
-        "R::IsLive(actor)", "R::IsLive(p.actor)", "R::IsLiveAt(g_thing, g_slot)", "R::IsSlotStill(m_actor, m_slot)",
+        "R::IsLive(actor)", "R::IsLive(self)", "R::IsLive(slot)", "R::IsLive(p.actor)",
+        "R::IsLiveAt(g_thing, g_slot)", "R::IsSlotStill(m_actor, m_slot)",
         "g_ref.Alive()", "R::IsLive(g_ref.Get())", "R::IsLive(Find(g_key))", "// R::IsLive(g_thing)\n",
         'Log("IsLive(g_thing)")', "bool IsLive(void* obj);",
     )
