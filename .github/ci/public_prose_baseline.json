@@ -1,5 +1,5 @@
 {
-  "as_of": "b364d98453",
+  "as_of": "0e8efe3eb8",
   "note": "measured on the working tree; as_of is HEAD at that moment",
   "counters": {
     "md.files": 94,
@@ -25,7 +25,7 @@
     "other.verbatim": 9,
     "other.qf": 0,
     "other.agent": 4,
-    "other.dated": 114,
+    "other.dated": 115,
     "other.ptr_memory": 5,
     "other.ptr_research": 9,
     "other.ptr_claude": 1,
