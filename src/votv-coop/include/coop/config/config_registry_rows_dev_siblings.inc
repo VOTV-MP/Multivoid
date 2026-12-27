@@ -207,6 +207,8 @@
 #include "coop/config/config_registry_rows_dev_netstats.inc"
 // The voice lines drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_voice_lines.inc"
+// The build place drill's rows and its reds: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_build_place.inc"
 // The other-mods drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_mods.inc"
 // The rules window drill and its reds: their own file, one concept.

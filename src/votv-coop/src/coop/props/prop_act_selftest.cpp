@@ -56,6 +56,7 @@ constexpr uint8_t kRollFamily = static_cast<uint8_t>(coop::net::PropActFamily::R
 constexpr uint8_t kPieceFamily = static_cast<uint8_t>(coop::net::PropActFamily::Piece);
 constexpr uint8_t kColourFamily = static_cast<uint8_t>(coop::net::PropActFamily::KerfurColour);
 constexpr uint8_t kChargerFamily = static_cast<uint8_t>(coop::net::PropActFamily::Charger);
+constexpr uint8_t kWallFamily = static_cast<uint8_t>(coop::net::PropActFamily::Wall);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -349,6 +350,8 @@ void RunSelftest() {
     check(coop::prop_act_families::Find(kRollFamily) != nullptr && coop::prop_act_families::Find(kPieceFamily) != nullptr &&
               H::KnownFamily(kRollFamily) && H::KnownFamily(kPieceFamily),
           "family: the roll and the laid piece are registered, and their asks are verbs");
+    check(coop::prop_act_families::Find(kWallFamily) != nullptr && H::KnownFamily(kWallFamily),
+          "the wall family answers to its byte");
     check(coop::prop_act_families::Find(kColourFamily) != nullptr && H::KnownFamily(kColourFamily),
           "family: the kerfur colour is registered, and a pick is a verb");
     check(coop::prop_act_families::Find(kChargerFamily) != nullptr && H::KnownFamily(kChargerFamily),

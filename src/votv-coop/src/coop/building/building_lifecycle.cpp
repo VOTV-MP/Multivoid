@@ -2,6 +2,7 @@
 
 #include "coop/building/building_lifecycle.h"
 
+#include "coop/building/build_place.h"
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_apply.h"
 #include "coop/building/building_birth.h"
@@ -51,6 +52,7 @@ void Install(coop::net::Session* session) {
     coop::building_inert::InstallWatches();
     coop::building_nail::InstallWatches();
     coop::building_apply::Install();
+    coop::build_place::Install(session);
     if (!g_listening) {
         ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
         g_listening = true;
@@ -70,9 +72,11 @@ coop::net::Session* ActiveSession(coop::net::Role role) {
 
 void Tick() {
     coop::building_apply::Tick();
+    coop::build_place::Tick();
 }
 
 void OnSessionEnd() {
+    coop::build_place::OnSessionEnd();
     coop::building_birth::Clear();
     coop::building_apply::Clear();
     coop::building_nail::Clear();

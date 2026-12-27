@@ -1926,6 +1926,14 @@ enum class ReliableKind : uint16_t {
     // which every client reads. A refused one is answered with the sender's own row. Never relayed; pre-world sendable. Late
     // join: none, the joiner's roster carries the name.
     NickChange = 556,
+    // CLIENT->HOST: a guest's own tool placed a wall or drove in a nail (coop/building/build_place): the verb and the place, never
+    // what the piece is made of. Queued per sender, judged by the sender's reach and the tool in its hand; the piece then goes out
+    // as any of the host's (BuildingState). Never relayed; not pre-world. Late join: none, a request is an act.
+    // BuildPlaceAskPayload.
+    BuildPlaceAsk = 558,
+    // HOST->one client: its BuildPlaceAsk made nothing, and why, for the line it shows. Host authored: a client's copy is refused
+    // at the host's receive edge. BuildPlaceRefusedPayload.
+    BuildPlaceRefused = 559,
     // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
     // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
     // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a
@@ -2413,6 +2421,26 @@ struct ChildPropHitAskPayload {
     float   hitLoc[3];   // 12
 };
 static_assert(sizeof(ChildPropHitAskPayload) == 80, "ChildPropHitAskPayload must be 80 bytes");
+
+// A guest's wall or nail (BuildPlaceAsk), as its tool placed it. `nail` is the class's place in building_state's kNailClasses, 0
+// for a wall; `shape` the wall builder's own shape, 0 for a nail; a nail's scale is 1.
+enum class BuildPlaceVerb : uint8_t { Wall = 1, HandNail = 2, Pin = 3, GunNail = 4, HammerNail = 5 };
+struct BuildPlaceAskPayload {
+    uint8_t verb;       // 1 -- BuildPlaceVerb
+    uint8_t nail;       // 1
+    uint8_t shape;      // 1
+    uint8_t _pad;       // 1 -- zero; the host refuses an ask that sets it
+    float   loc[3];     // 12
+    float   rot[3];     // 12 -- pitch, yaw, roll
+    float   scale[3];   // 12
+};
+static_assert(sizeof(BuildPlaceAskPayload) == 40, "BuildPlaceAskPayload must be 40 bytes");
+
+enum class BuildPlaceReason : uint8_t { Tool = 0, Reach = 1, Rule = 2, Held = 3, Full = 4, Failed = 5, Dead = 6, Count };
+struct BuildPlaceRefusedPayload {
+    uint8_t reason;     // 1 -- BuildPlaceReason
+};
+static_assert(sizeof(BuildPlaceRefusedPayload) == 1, "BuildPlaceRefusedPayload must be 1 byte");
 
 // A client's dig with a shovel or a rake (ScoopAsk), `what` naming what it dug. A trash pile: its element id
 // (element::kInvalidId, 0xFFFFFFFF, for a pile with none) and its place; an id the host cannot resolve to a live pile
@@ -4155,10 +4183,14 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // carries the colour's red, green and blue in `verb`, three floats; its state kind is 22,
                                      // its hsv.
                                      KerfurColour = 44,
+                                     // Wall (a guest's act on a standing wall, coop/building/wall_act) names the building
+                                     // piece by `eid` and carries its op in verb[0], 1 a wallfixer's stroke, 2 an unfinished
+                                     // wall taken down. No state kind.
+                                     Wall = 45,
                                      // Charger (a battery charger's put and take, coop/props/prop_act_charger) carries op 1
                                      // (put) or 2 (take) in verb[0], the slot in verb[1] and, for a put, the battery's
                                      // energy as a float in verb[2..5]; its state kind is 23, the four slots and the plugged
-                                     // count. 45 is not used.
+                                     // count.
                                      Charger = 46,
                                      // Wheel (coop/props/prop_act_wheel): a wash of a loose ATV wheel, op 1, what it took off
                                      // its dirt (float, above 0, at most 1); state, the dirt (float).

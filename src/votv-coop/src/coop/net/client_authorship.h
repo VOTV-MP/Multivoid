@@ -210,6 +210,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PryAsk:
     case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChairSeatAsk:  // a client's player sat down or stood up
+    case ReliableKind::BuildPlaceAsk:
     case ReliableKind::ScoopAsk:
     case ReliableKind::OvenProgressState:
     case ReliableKind::ShotReport:
@@ -331,6 +332,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::GeomOctaEvent:
     case ReliableKind::CreatureShow:   // what a host creature showed: a client authors none
     case ReliableKind::HandGive:       // a prop the host made for one guest's hand: a client gives none
+    case ReliableKind::BuildPlaceRefused:   // the host's answer to one guest's wall or nail
     case ReliableKind::RadioJam:       // the host's word that its event jams the radios: a client authors none
     case ReliableKind::DevLoadFiller:
     case ReliableKind::SpillState:
