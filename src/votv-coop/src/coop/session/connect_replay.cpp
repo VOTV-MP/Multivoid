@@ -64,6 +64,7 @@
 #include "coop/props/printer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/screen_visit_sync.h"
+#include "coop/world/argy_spawner.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/craft_sync.h"
@@ -156,6 +157,7 @@ void ConnectReplayForSlot(int slot) {
     coop::prop_snapshot::TriggerForSlot(slot);
     coop::child_prop_break::OnPeerWorldReady(static_cast<uint8_t>(slot));  // every bunkhouse door broken in this world
     coop::bucket_sync::OnPeerWorldReady(slot);  // every bucket's water and concrete
+    coop::argy_spawner::OnPeerWorldReady(slot);  // the shrimp ritual's spawner reads the player nearest it
     coop::prop_drive_host::OnPeerWorldReady();  // every driven prop's pose again, so the joiner parks the resting ones the delta gate would never send it
     coop::kerfus_lanes::OnPeerWorldReady(slot);  // and every Kerfus's on, charging and energy
     coop::sat_console_sync::OnPeerWorldReady(slot);  // every SAT console's lines and busy flag

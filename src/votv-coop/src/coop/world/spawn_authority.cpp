@@ -142,6 +142,9 @@ UE_FACT_FN(kRowErieZoneTick, "spawn_authority", L"erieZone_C", L"ReceiveTick", D
 UE_FACT_FN(kRowErieRiseDone, "spawn_authority", L"erieRise_C", L"OnCompleted_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 UE_FACT_FN(kRowErieRiseNotify, "spawn_authority", L"erieRise_C", L"OnNotifyBegin_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 UE_FACT_FN(kRowEriePlushTurn, "spawn_authority", L"prop_eriePlush_C", L"fuck", Declared);
+// The shrimp ritual's spawner checks its shrimp against player 0 and spawns prop_argy, destroying them: a client's
+// tick spawned its own (coop/world/argy_spawner serves the host's the nearest player).
+UE_FACT_FN(kRowTickArgySpawner, "spawn_authority", L"NewBlueprint11_C", L"ReceiveTick", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
 // for the host's copy, and a client's own actor runs it. A row on an ubergraph names the one entry it refuses; every
@@ -293,6 +296,7 @@ constexpr Row kRows[] = {
     // The TARDIS leaves 10 s after anything enters its sphere: a client's copy leaves at the host's word
     // (coop/world/screen_visit_sync).
     {&kRowTardisSphere,                   "tardis.sphere"},
+    {&kRowTickArgySpawner,                "argySpawner.ReceiveTick"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.
@@ -388,6 +392,8 @@ bool LeftOutByRedArm(const char* tag) {
     if (strikeArm && std::strcmp(tag, "outsideChurch.fireLightningAtPlayer") == 0) return true;
     static const bool erieArm = coop::config::ResolveFlag(::coop::config_registry::rows::erie_rows_off);
     if (erieArm && std::strncmp(tag, "erie", 4) == 0) return true;
+    static const bool argyArm = coop::config::ResolveEnum(::coop::config_registry::rows::argy_drill) == "no_row";
+    if (argyArm && std::strcmp(tag, "argySpawner.ReceiveTick") == 0) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow) ||
            (tardisArm && tardisRow);
