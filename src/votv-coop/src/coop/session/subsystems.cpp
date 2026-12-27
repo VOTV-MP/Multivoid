@@ -657,6 +657,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:server_upgrade"}; coop::server_upgrade_sync::Tick(); }  // a parked canonical, applied once the servers resolve
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:slot"}; coop::floppy_slot_sync::Tick(); }  // device slots: 1 Hz digest-gated poll -> HOST canonical, CLIENT claim
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"puppet_identity.settle"}; coop::puppet_identity::Tick(); coop::orb_authority::Tick(); coop::ufo_sync::Tick(); coop::roomba_sync::Tick(); coop::prop_act_switch::Tick(); coop::prop_act_vending::Tick(); coop::prop_act_curio::Tick(); }  // the per-world pointers follow the class set
+    coop::dingus_sync::Tick();  // the class table; the host's dingus births read (a read of one atomic while none is queued); before the states below, so a found dingus is quiet before its music is read
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_act_state"}; coop::prop_act_state::Tick(); }  // the state families: HOST tells the props it expressed with a state past the class default
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_act_fire"}; coop::prop_act_fire::Tick(); coop::prop_act_fire_ask::Tick(); }  // a client's lights go out, the host serves each sender's queue
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_act_health"}; coop::prop_act_health::Tick(); }  // the health watches settle; the props marked since the last tick are read once and sent by their author
@@ -682,7 +683,6 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:cover"}; coop::cover_sync::Tick(); }  // the host's asks and fresh plate prop, the client's put-back touch
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:fireext"}; coop::fireext_sync::Tick(); }  // the host's sprays' counts, every peer's rays and display of the other players' sprays
     coop::miner_sync::Tick();  // the host's owed states, the client's waiting ones
-    coop::dingus_sync::Tick();  // the class table; the host's dingus births read (a read of one atomic while none is queued)
     coop::plant_sync::Tick();  // the plants' poll
     coop::building_adopt::Tick();  // a piece the key index could not answer for is asked again (a counter compare while none waits)
     coop::roll_act::Tick();  // a guest's lay of a roll from its hand (one test while none is under way)

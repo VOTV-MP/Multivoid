@@ -26,6 +26,7 @@ enum class CS {
     FindGrabA, FindWaitHost,
     PocketGrabB, PocketWaitDriveEnd, PocketTake, PocketWaitHostB, PocketWaitBoundB, PocketWaitHostD, PocketWaitBoundD,
     LoadedTake,
+    MusicWaitOn, MusicWaitOff,
     JoinWaitDropped, JoinWaitBound
 };
 CS g_c = CS::WaitTargets;
@@ -96,6 +97,10 @@ void ClientStep() {
             if (!Seen("pocket-go")) { Late("the host never said pocket-go"); return; }
             g_grab.Begin(me, g_t[0].Get());
             CGo(CS::PocketGrabB);
+        } else if (arm == Arm::Music) {
+            if (!Seen("music-go")) { Late("the host never said music-go"); return; }
+            if (!Act(g_t[0].Get(), 5, me)) return Invalid("the client's switch did not run");
+            CGo(CS::MusicWaitOn);
         } else {
             if (!Seen("loaded-go")) { Late("the host never said loaded-go"); return; }
             // The hold runs no `touch`, so no report can add the key: only the host's drain of the loaded copy can have.
@@ -185,6 +190,29 @@ void ClientStep() {
         const Rec* r = FindBound(g_key[1], g_eid[1], g_dropEid);
         if (!r) { Late("this client never bound the host's drop-born copy of D"); return; }
         SayBound("D", *r);
+        Finish();
+        return;
+    }
+
+    // ---- music ----
+    case CS::MusicWaitOn: {
+        void* const m = g_t[0].Get();
+        if (!m) return Invalid("this client's copy is gone");
+        // The press found it, which stopped the music; what plays now was turned on.
+        if (D::ReadFound(m) != 1 || D::ReadMusicOn(m) != 1) { Late("the music this client turned on never came back"); return; }
+        Say("c-on");
+        CGo(CS::MusicWaitOff);
+        return;
+    }
+    case CS::MusicWaitOff: {
+        void* const m = g_t[0].Get();
+        if (!m) return Invalid("this client's copy is gone");
+        if (!Seen("h-off")) { Late("the host never said it turned the music off"); return; }
+        // The state went ahead of the line on the ordered lane.
+        Fact("music (b): this client's copy reads music=%d", D::ReadMusicOn(m));
+        Say("c-off " + std::to_string(D::ReadMusicOn(m)) + " 0");
+        if (!Act(m, 6, me) || !Act(m, 6, me)) return Invalid("the client's petting did not run");
+        Say("c-petted");
         Finish();
         return;
     }
