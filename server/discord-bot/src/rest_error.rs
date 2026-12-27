@@ -55,20 +55,24 @@ impl fmt::Display for Failure {
     }
 }
 
-/// Run a call of the start with growing waits until it is answered. A refused token ends the
-/// program; another lasting refusal is logged and gives `None`.
-pub async fn persist<T, F>(step: &str, mut call: impl FnMut() -> F) -> Option<T>
+/// Discord refused the bot's token: nothing the bot can do will change that.
+#[derive(Debug, PartialEq)]
+pub struct Refused;
+
+/// Run a call of the start with growing waits until it is answered. A refused token is given
+/// back as such; another lasting refusal is logged and gives `None`.
+pub async fn persist<T, F>(step: &str, mut call: impl FnMut() -> F) -> Result<Option<T>, Refused>
 where
     F: Future<Output = Result<T, Failure>>,
 {
     let mut wait = FIRST_WAIT;
     loop {
         match call().await {
-            Ok(value) => return Some(value),
-            Err(Failure::Refused) => crate::stop("Discord refused the token"),
+            Ok(value) => return Ok(Some(value)),
+            Err(Failure::Refused) => return Err(Refused),
             Err(failure) if failure.lasting() => {
                 eprintln!("PelBot: {step}: {failure}; not tried again");
-                return None;
+                return Ok(None);
             }
             Err(failure) => {
                 eprintln!("PelBot: {step}: {failure}; again in {} s", wait.as_secs());

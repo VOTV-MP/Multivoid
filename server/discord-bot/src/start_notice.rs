@@ -1,7 +1,7 @@
 //! One line into the moderators' room when the bot starts, so that a start nobody made is seen.
 //! A bot that restarts over and over says it at most once in ten minutes.
 
-use crate::rest_error::{persist, Failure};
+use crate::rest_error::{persist, Failure, Refused};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use twilight_http::Client;
@@ -18,7 +18,11 @@ fn due(last: Option<u64>, now: u64) -> bool {
     last.is_none_or(|last| now.abs_diff(last) >= APART)
 }
 
-pub async fn send(http: &Client, room: Id<ChannelMarker>, state_dir: Option<&Path>) {
+pub async fn send(
+    http: &Client,
+    room: Id<ChannelMarker>,
+    state_dir: Option<&Path>,
+) -> Result<(), Refused> {
     let file = state_dir.map(|dir| dir.join(LAST));
     if file.is_none() {
         eprintln!("PelBot: STATE_DIRECTORY is not set, so the start line is not held back");
@@ -31,19 +35,20 @@ pub async fn send(http: &Client, room: Id<ChannelMarker>, state_dir: Option<&Pat
         .and_then(|f| std::fs::read_to_string(f).ok())
         .and_then(|text| text.trim().parse().ok());
     if !due(last, now) {
-        return;
+        return Ok(());
     }
     let sent = persist("the start line", || async {
         let request = http.create_message(room).content(LINE);
         request.await.map_err(|e| Failure::of(&e))?;
         Ok(())
     })
-    .await;
+    .await?;
     if let (Some(()), Some(file)) = (sent, file) {
         if std::fs::write(file, now.to_string()).is_err() {
             eprintln!("PelBot: the time of the start line could not be written");
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

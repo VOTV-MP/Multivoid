@@ -2,7 +2,7 @@
 //! bot's table. A command of a server is used in that server only.
 
 use crate::commands::{self, Input, Shape, COMMANDS};
-use crate::rest_error::{persist, Failure};
+use crate::rest_error::{persist, Failure, Refused};
 use crate::texts::Pair;
 use std::collections::{BTreeMap, HashMap};
 use twilight_http::Client;
@@ -139,7 +139,7 @@ fn set_of(commands: &[Command]) -> Vec<Set<'_>> {
 }
 
 /// Bring every server's commands to the table.
-pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) {
+pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) -> Result<(), Refused> {
     let application = persist("the application's id", || async {
         let response = http
             .current_user_application()
@@ -151,9 +151,9 @@ pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) {
             .map(|a| a.id)
             .map_err(|_| Failure::Unread("an unreadable answer"))
     })
-    .await;
+    .await?;
     let Some(application) = application else {
-        return;
+        return Ok(());
     };
     let ours = ours();
     for &guild in guilds {
@@ -169,7 +169,7 @@ pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) {
                 .await
                 .map_err(|_| Failure::Unread("an unreadable answer"))
         })
-        .await;
+        .await?;
         let Some(held) = held else { continue };
         if set_of(&held) == set_of(&ours) {
             continue;
@@ -182,11 +182,12 @@ pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) {
                 .map_err(|e| Failure::of(&e))?;
             Ok(())
         })
-        .await;
+        .await?;
         if written.is_some() {
             eprintln!("PelBot: the commands of a server were written");
         }
     }
+    Ok(())
 }
 
 #[cfg(test)]

@@ -1,6 +1,7 @@
 //! The GET of the public list, only when somebody asks: one request at a time, and its result,
 //! good or bad, shared by everybody who asks within the next seconds.
 
+use crate::clock::Clock;
 use crate::games::{self, Game};
 use http_body_util::{BodyExt, Empty, LengthLimitError, Limited};
 use hyper::body::{Body, Bytes};
@@ -50,14 +51,16 @@ impl fmt::Display for Failure {
 
 /// What the last request gave, for as long as it is kept.
 struct Kept<T> {
+    clock: Clock,
     keep: Duration,
     /// Held across the request, so whoever asks meanwhile waits for that one.
     last: Mutex<Option<(Instant, Option<T>)>>,
 }
 
 impl<T: Clone> Kept<T> {
-    fn new(keep: Duration) -> Self {
+    fn new(keep: Duration, clock: Clock) -> Self {
         Kept {
+            clock,
             keep,
             last: Mutex::new(None),
         }
@@ -66,12 +69,12 @@ impl<T: Clone> Kept<T> {
     async fn get<F: Future<Output = Option<T>>>(&self, fetch: impl FnOnce() -> F) -> Option<T> {
         let mut last = self.last.lock().await;
         if let Some((at, value)) = last.as_ref() {
-            if at.elapsed() < self.keep {
+            if self.clock.now().saturating_duration_since(*at) < self.keep {
                 return value.clone();
             }
         }
         let value = fetch().await;
-        *last = Some((Instant::now(), value.clone()));
+        *last = Some((self.clock.now(), value.clone()));
         value
     }
 }
@@ -83,21 +86,25 @@ pub struct ListSource {
 }
 
 impl ListSource {
+    /// `plain` lets the address be plain HTTP, which only a stand-in for the list server is.
     /// `None` when the process has no crypto provider installed, or one that cannot do TLS.
-    pub fn new(url: Uri) -> Option<Self> {
+    pub fn new(url: Uri, clock: Clock, plain: bool) -> Option<Self> {
         let provider = CryptoProvider::get_default()?.clone();
-        let https = HttpsConnectorBuilder::new()
+        let roots = HttpsConnectorBuilder::new()
             .with_provider_and_webpki_roots(provider)
-            .ok()?
-            .https_only()
-            .enable_http1()
-            .build();
+            .ok()?;
+        let scheme = if plain {
+            roots.https_or_http()
+        } else {
+            roots.https_only()
+        };
+        let https = scheme.enable_http1().build();
         // No redirect is followed: this client has no such thing.
         let client = Client::builder(TokioExecutor::new()).build(https);
         Some(ListSource {
             client,
             url,
-            kept: Kept::new(KEEP),
+            kept: Kept::new(KEEP, clock),
         })
     }
 
@@ -161,6 +168,7 @@ where
 #[cfg(test)]
 mod tests {
     use super::{read, Failure, Kept, BODY_MAX};
+    use crate::clock::Clock;
     use http_body_util::Full;
     use hyper::body::Bytes;
     use hyper::Response;
@@ -190,7 +198,7 @@ mod tests {
     async fn one_request_is_shared_while_kept_good_or_bad() {
         let requests = Cell::new(0);
         for result in [Some(7), None] {
-            let kept: Kept<u32> = Kept::new(Duration::from_secs(600));
+            let kept: Kept<u32> = Kept::new(Duration::from_secs(600), Clock::default());
             let fetch = || async {
                 requests.set(requests.get() + 1);
                 tokio::task::yield_now().await;
@@ -205,7 +213,7 @@ mod tests {
 
     #[tokio::test(flavor = "current_thread")]
     async fn a_result_past_its_time_is_asked_again() {
-        let kept: Kept<u32> = Kept::new(Duration::ZERO);
+        let kept: Kept<u32> = Kept::new(Duration::ZERO, Clock::default());
         assert_eq!(kept.get(|| async { Some(1) }).await, Some(1));
         assert_eq!(kept.get(|| async { Some(2) }).await, Some(2));
     }

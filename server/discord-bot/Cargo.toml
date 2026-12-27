@@ -1,4 +1,5 @@
-# The Discord bot that answers which games are open. RULE 3: VPS infra, never ships in the mod.
+# The project's Discord bot: the open games, an error code, where bugs go. RULE 3: VPS infra,
+# never ships in the mod.
 # Its own crate and lock file, so the list server's build gains no library from it.
 [package]
 name = "coop-discord-bot"
@@ -30,6 +31,12 @@ hyper = { version = "=1.13.1", default-features = false, features = ["client", "
 hyper-util = { version = "=0.1.22", default-features = false, features = ["client-legacy", "http1", "tokio"] }
 hyper-rustls = { version = "=0.27.11", default-features = false, features = ["http1", "tls12", "webpki-tokio"] }
 http-body-util = "=0.1.5"
+
+# The false Discord the whole bot is tested against (tests/).
+[dev-dependencies]
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
+tokio = { version = "=1.55.0", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-websockets = { version = "=0.13.4", default-features = false, features = ["server"] }
 
 [profile.release]
 opt-level = 2

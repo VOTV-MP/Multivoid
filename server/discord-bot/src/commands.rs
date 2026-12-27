@@ -109,18 +109,23 @@ impl<'a> Ask<'a> {
     }
 }
 
+/// What goes under a tapped message, and whom to tell.
+#[derive(Debug, PartialEq)]
+pub struct Pointing {
+    pub room: u64,
+    pub message: u64,
+    pub text: &'static str,
+    /// The language of the one who tapped.
+    pub lang: Lang,
+}
+
 #[derive(Debug, PartialEq)]
 pub enum Action {
     Ignore,
     Say(String),
     NeedList(Lang),
-    /// Post `text` under the tapped message, then tell the one who tapped how it went.
-    Point {
-        room: u64,
-        message: u64,
-        text: &'static str,
-        lang: Lang,
-    },
+    /// Post under the tapped message, then tell the one who tapped how it went.
+    Point(Pointing),
 }
 
 /// Who asked, in which language and when.
@@ -199,12 +204,12 @@ impl Commands {
             return Action::Ignore;
         };
         match self.pointer.on_tap(turn.person, tapped, turn.now) {
-            Ok(text) => Action::Point {
+            Ok(text) => Action::Point(Pointing {
                 room: tapped.room,
                 message: tapped.id,
                 text,
                 lang: turn.lang,
-            },
+            }),
             Err(refusal) => Action::Say(refusal.get(turn.lang).to_string()),
         }
     }
@@ -251,7 +256,7 @@ pub fn later() -> InteractionResponse {
 
 #[cfg(test)]
 mod tests {
-    use super::{later, say, Action, Ask, Commands};
+    use super::{later, say, Action, Ask, Commands, Pointing};
     use crate::bug_pointer::{BugPointer, Tapped};
     use crate::code_answer::Rooms;
     use crate::code_table::CodeTable;
@@ -409,12 +414,12 @@ mod tests {
             }),
             ..ask(Some(HOME), Some("ru"))
         };
-        let posted = Action::Point {
+        let posted = Action::Point(Pointing {
             room: 20,
             message: 30,
             text: texts::BUGS.en,
             lang: Lang::Ru,
-        };
+        });
         assert_eq!(commands.answer(&tap(5), now), posted);
         let again = Action::Say(texts::ALREADY.ru.to_string());
         assert_eq!(commands.answer(&tap(6), now), again);

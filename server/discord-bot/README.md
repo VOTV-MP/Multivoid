@@ -54,6 +54,9 @@ cargo test --locked --manifest-path server/discord-bot/Cargo.toml
 cargo run --release --manifest-path server/discord-bot/Cargo.toml -- --print-list en
 ```
 
+The tests run the whole bot against a false Discord and a false list server on 127.0.0.1; no
+token and no network is needed. Where Discord is cannot be changed by any setting.
+
 `--print-list en|ru` fetches the list once and prints the answer the bot would give; it needs
 no token and no Discord.
 
