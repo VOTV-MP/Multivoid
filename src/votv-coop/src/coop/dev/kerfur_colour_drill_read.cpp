@@ -7,6 +7,7 @@
 
 #include "ue_wrap/actors/floppy_disc.h"
 #include "ue_wrap/actors/kerfur.h"
+#include "ue_wrap/actors/kerfus.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/reflection.h"
@@ -75,8 +76,10 @@ bool IntOf(void* object, const wchar_t* name, int32_t& out) {
 
 bool ReadPaint(void* actor, ue_wrap::FLinearColor& paint) {
     if (!actor) return false;
-    void* const mesh = ObjectField(actor, ue_wrap::kerfur::IsKerfurActor(actor) ? L"Mesh" : L"StaticMesh");
-    return PaintOf(MaterialOf(mesh), paint);
+    const wchar_t* const mesh = ue_wrap::kerfur::IsKerfurActor(actor) ? L"Mesh"
+                                : ue_wrap::kerfus::IsKerfus(actor)    ? L"SkeletalMesh"
+                                                                      : L"StaticMesh";
+    return PaintOf(MaterialOf(ObjectField(actor, mesh)), paint);
 }
 
 bool ReadColour(void* actor, uint32_t& hsv, ue_wrap::FLinearColor& paint) {

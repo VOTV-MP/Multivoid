@@ -63,7 +63,9 @@ constexpr const char* kLegNames[] = {
     "the item in the guest's hand",                 "the copy holding what the guest gave",
     "the given item back in the guest's hand",      "the guest's note of the discs",
     "the disc the kerfur's end left",               "the item in the guest's inventory",
-    "the guest's blow at the kerfur"};
+    "the guest's blow at the kerfur",
+    "the Kerfus after the host's pick",             "the Kerfus after the guest's pick",
+    "the Kerfus after the rejoin"};
 static_assert(sizeof(kLegNames) / sizeof(kLegNames[0]) == static_cast<size_t>(Leg::Count), "one name a leg");
 
 coop::net::Session* g_session = nullptr;

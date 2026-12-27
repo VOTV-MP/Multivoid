@@ -51,7 +51,8 @@ CFG_ENUM(kerfur_colour_drill, "kerfur_colour_drill", "dev", "off", "off|on|show|
     "VOTVCOOP_KERFUR_COLOUR_DRILL",
     "Drill (BOTH peers, the same value): a guest sees the host's kerfur. An Omega's copy is refused its "
     "BeginPlay; the colour of a box and of its creature is the same after the host's pick, the guest's pick, a "
-    "turn-off and a rejoin; refused picks change nothing; the looks cross; a copy's end takes its face. It ends on "
+    "turn-off and a rejoin; the coloured Kerfus takes both picks and keeps its colour over the rejoin; refused picks "
+    "change nothing; the looks cross; a copy's end takes its face. It ends on "
     "'rig: VERDICT kerfur-colour PASS', FAIL with the leg and both values, or INVALID for a step that did not come. "
     "show: at the live looks both players look at the coloured kerfur and stay, for a picture; no verdict. "
     "held: what a kerfur holds, on both peers, with the same rejoin: the host takes, moves and takes back a disc; a "
