@@ -54,11 +54,8 @@ void Tick();
 void OnState(const coop::net::RoachStatePayload& payload);
 
 // HOST receive: a client consumed a roach locally, by eating or stomping it -- delete the nearest
-// live roach within the adjudication radius. The next snapshot converges everyone. Game thread.
-//
-// The dead-roach husk the acting peer spawns locally is NOT mirrored: its BeginDeferred runs inside
-// the script function tryCrush, which ProcessEvent cannot see, and the husk is a 300 s cosmetic. A
-// known gap, not a correctness hole.
+// live roach within the adjudication radius, leaving its husk when the client crushed it (coop/creatures/roach_consume).
+// The next snapshot converges everyone. A husk byte past 1 or a pad that is not zero is refused. Game thread.
 void OnConsumedIntent(const coop::net::RoachConsumedPayload& payload, int senderPeerSlot);
 
 // HOST: unconditional current-population snapshot to a world-ready joiner

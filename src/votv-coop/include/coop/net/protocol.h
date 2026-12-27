@@ -513,7 +513,7 @@ enum class ReliableKind : uint16_t {
     RoachState = 92,
 
     // Client to host: a roach was eaten or stomped locally, the one the last snapshot had at this position;
-    // the host deletes its nearest roach. RoachConsumedPayload.
+    // the host deletes its nearest roach, leaving its husk for a crushed one. RoachConsumedPayload.
     RoachConsumed = 93,
 
     // From the owning peer, relayed: my own stalker entity exists at this pose, keyed by (sender
@@ -4179,8 +4179,10 @@ static_assert(sizeof(RoachStatePayload) <= 256 - 20 - 8,
 // A local roach consumption (RoachConsumed): where the last snapshot had the roach.
 struct RoachConsumedPayload {
     float x, y, z;        // the consumed roach's location in the last snapshot applied
+    uint8_t husk;         // 1: the client's game was leaving a husk for it (a crush), which the host makes; else 0
+    uint8_t _pad[3];      // zero on the wire
 };
-static_assert(sizeof(RoachConsumedPayload) == 12, "RoachConsumedPayload must be 12 bytes");
+static_assert(sizeof(RoachConsumedPayload) == 16, "RoachConsumedPayload must be 16 bytes");
 
 // The owner-entity lane (OwnerEntitySpawn/Pose/Destroy): identity is (sender slot, seq); the lane
 // is a self-contained per-owner display mirror outside the element registry.

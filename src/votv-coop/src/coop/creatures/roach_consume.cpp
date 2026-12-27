@@ -9,6 +9,7 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -24,9 +25,12 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace SG = ue_wrap::script_gate;
+namespace E  = ue_wrap::engine;
 
 UE_FACT_FN(kRowDeleteRoach, "roach_consume", L"cockroachMaster_C", L"deleteRoach", Declared);
 constexpr int kWatchTag = 0x52434F4E;  // 'RCON'
+constexpr const wchar_t* kHuskClass = L"prop_deadRoach_C";
+constexpr float kHuskLifeS = 300.f;    // the lifespan dedt and tryCrush give it
 // The snapshots an asked roach is left out of: past them the host has refused the ask.
 constexpr int kRefusedAfter = 8;
 
@@ -46,6 +50,7 @@ int      g_hostTotal = 0;
 std::vector<Mirrored> g_mirrored;
 std::vector<Asked> g_asked;
 std::vector<coop::net::RoachConsumedPayload> g_unsent;   // asks whose send was refused
+bool     g_huskRefused = false;   // a husk's birth was refused and its roach's deleteRoach comes next
 int      g_ownDeletes = 0;
 uint32_t g_dAsksSent = 0;
 ue_wrap::reflection::ParamOffset g_indexParam{L"IndexToRemove"};
@@ -55,8 +60,8 @@ bool MasterStands() { return g_master && R::IsLiveAt(g_master, g_masterIdx); }
 bool Send(coop::net::Session& s, const coop::net::RoachConsumedPayload& p) {
     if (!s.SendReliable(coop::net::ReliableKind::RoachConsumed, &p, sizeof(p))) return false;
     ++g_dAsksSent;
-    UE_LOGI("roach_consume: a roach was consumed here, at (%.0f,%.0f,%.0f) in the host's snapshot -- asked of the host",
-            p.x, p.y, p.z);
+    UE_LOGI("roach_consume: a roach was %s here, at (%.0f,%.0f,%.0f) in the host's snapshot -- asked of the host",
+            p.husk ? "crushed" : "consumed", p.x, p.y, p.z);
     return true;
 }
 
@@ -69,6 +74,8 @@ coop::net::Session* ClientSession() {
 // deleteRoach's entry: roaches[IndexToRemove] is still the roach that is about to go.
 SG::Verdict OnDeleteRoachPre(const SG::Call& call) {
     if (g_ownDeletes > 0 || call.object != g_master || !MasterStands() || !call.locals) return SG::Verdict::Run;
+    const bool husk = g_huskRefused;
+    g_huskRefused = false;
     coop::net::Session* const s = ClientSession();
     if (!s) return SG::Verdict::Run;
     // roach_ask_off: nothing is asked and nothing left out, the roach drill's red arm (stomp).
@@ -84,7 +91,7 @@ SG::Verdict OnDeleteRoachPre(const SG::Call& call) {
         return m.comp == comp && R::IsLiveAt(m.comp, m.idx);
     });
     if (it == g_mirrored.end()) return SG::Verdict::Run;
-    const coop::net::RoachConsumedPayload p{it->x, it->y, it->z};
+    const coop::net::RoachConsumedPayload p{it->x, it->y, it->z, static_cast<uint8_t>(husk ? 1 : 0), {}};
     g_asked.push_back({it->ordinal, g_hostTotal, 0});
     g_mirrored.erase(it);
     if (!Send(*s, p)) g_unsent.push_back(p);
@@ -151,6 +158,33 @@ void Retry() {
                    g_unsent.end());
 }
 
+bool TakesHusk(void* cls, void* source) {
+    if (!cls || !source || source != g_master || !R::NameEquals(R::NameOf(cls), kHuskClass) || !MasterStands()) return false;
+    // roach_husk_off: the client's game leaves its own husk and the ask names none, the roach drill's red arm (stomp).
+    static const bool huskOff = coop::config::ResolveFlag(coop::config_registry::rows::roach_husk_off);
+    if (huskOff || !ClientSession()) return false;
+    g_huskRefused = true;
+    return true;
+}
+
+bool MakeHusk(void* comp) {
+    ue_wrap::FVector at{}, scale{};
+    ue_wrap::FRotator turn{};
+    void* const cls = ue_wrap::object_index::ClassByName(kHuskClass);
+    if (!cls || !E::TryGetComponentLocation(comp, at) || !E::TryGetComponentWorldRotation(comp, turn) ||
+        !E::TryGetComponentWorldScale(comp, scale)) {
+        UE_LOGW("roach_consume: a crushed roach leaves no husk (%s)", cls ? "its place was not read" : "the class is not loaded");
+        return false;
+    }
+    void* const husk = E::BeginDeferredSpawn(cls, at, turn, /*collision=*/0, &scale);
+    if (!husk || !E::FinishDeferredSpawn(husk, at, turn, &scale)) {
+        UE_LOGW("roach_consume: a crushed roach leaves no husk (it did not spawn)");
+        return false;
+    }
+    if (!E::SetActorLifeSpan(husk, kHuskLifeS)) UE_LOGW("roach_consume: a roach's husk took no lifespan");
+    return true;
+}
+
 OwnDelete::OwnDelete() { ++g_ownDeletes; }
 OwnDelete::~OwnDelete() { --g_ownDeletes; }
 
@@ -162,6 +196,7 @@ void Reset() {
     g_mirrored.clear();
     g_asked.clear();
     g_unsent.clear();
+    g_huskRefused = false;
 }
 
 uint32_t DevAsksSent() { return g_dAsksSent; }

@@ -24,8 +24,9 @@ namespace coop::dev::roach_drill {
 
 // The glide arm also reads each client copy's rotation back and fails on one turned past the host's turns, or on a
 // rebuild. The stomp arm: the client steps on one of its roaches by the call its footstep makes; exactly one ask, the
-// host's count down by one and no rebuild on the client is the PASS. `rig: VERDICT roach-stomp`. The red is
-// roach_ask_off on the client: nothing is asked.
+// host's count down by one, no rebuild on the client, one husk of the host's with a lifespan and that husk alone on the
+// client is the PASS. `rig: VERDICT roach-stomp`. The reds are roach_ask_off on the client, nothing is asked, and
+// roach_husk_off there, its own game leaves the husk.
 
 // The drill's thread, spawned by the harness when the row is set; one per process, the role read from the config.
 DWORD WINAPI Thread(LPVOID arg);

@@ -539,8 +539,8 @@ bool HandleIntentEvent(net::Session& session,
                                               // nearest roach and the next RoachState converges
                                               // every peer. Role/sender validation lives in
                                               // roach_sync::OnConsumedIntent.
-        if (msg.payloadLen < sizeof(net::RoachConsumedPayload)) {
-            UE_LOGW("event_feed: RoachConsumed payload too short (%zu < %zu)",
+        if (msg.payloadLen != sizeof(net::RoachConsumedPayload)) {
+            UE_LOGW("event_feed: RoachConsumed payload of the wrong size (%zu, not %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::RoachConsumedPayload));
             break;
         }

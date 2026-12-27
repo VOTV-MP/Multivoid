@@ -22,12 +22,14 @@
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/vitals.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
@@ -103,13 +105,41 @@ bool ClientJoined() {
     });
 }
 
+// The dead roaches lying here, and the longest-lived one's lifespan.
+struct Husks {
+    int count = 0;
+    float lifeS = 0.f;
+};
+float LifeSpanLeft(void* actor) {
+    void* const fn = ue_wrap::reflection::FindDispatchFunctionCached(ue_wrap::reflection::ClassOf(actor), L"GetLifeSpan");
+    ue_wrap::ParamFrame f(fn);
+    return fn && f.valid() && ue_wrap::Call(actor, f) ? f.Get<float>(L"ReturnValue") : -1.f;
+}
+Husks ReadHusks() {
+    Husks h;
+    void* const cls = ue_wrap::object_index::ClassByName(L"prop_deadRoach_C");
+    if (!cls) return h;
+    ue_wrap::object_index::ForEachInstance(
+        cls,
+        [](void* ctx, void* o, int32_t) {
+            if (!ue_wrap::reflection::IsLive(o)) return;
+            Husks& to = *static_cast<Husks*>(ctx);
+            ++to.count;
+            to.lifeS = (std::max)(to.lifeS, LifeSpanLeft(o));
+        },
+        &h);
+    return h;
+}
+
 // ---- the host ----
 
-// The host's count before the client's step, and its fall by one after it; the client judges its own side.
+// The host's count before the client's step, its fall by one after it and the one husk its game left, with the 300 s the
+// game gives one; the client judges its own side.
 void RunHostStomp(const char* tag) {
     if (!PS::Await("client_holding", kStepSec)) return;
     int before = 0;
-    OnGT([&] { before = RS::DevRead().local; });
+    Husks husks0, husks1;
+    OnGT([&] { before = RS::DevRead().local; husks0 = ReadHusks(); });
     PS::Mark("host_counted");
     std::string stomped;
     if (!PS::AwaitText("stomped", stomped, kStepSec) || stomped != "yes") return;   // the client has said why
@@ -117,6 +147,7 @@ void RunHostStomp(const char* tag) {
     std::string done;
     if (!WaitGT("the host's count fallen after the client's step", kStepSec, [&] {
             now = RS::DevRead().local;
+            husks1 = ReadHusks();
             return now != before || PS::Peek("client_done", done);
         }))
         return;
@@ -125,10 +156,15 @@ void RunHostStomp(const char* tag) {
         RV::Say(tag, RV::Outcome::Fail, "the host's roaches went from %d to %d at one step of the client's", before, now);
         return;
     }
+    if (husks1.count != husks0.count + 1 || husks1.lifeS <= 0.f || husks1.lifeS > 300.f) {
+        RV::Say(tag, RV::Outcome::Fail, "the roach the client crushed left %d husk(s) on the host, not 1 (the longest-lived ends in %.0f s)",
+                husks1.count - husks0.count, husks1.lifeS);
+        return;
+    }
     PS::Mark("host_fell");
     if (!PS::AwaitText("client_done", done, kStepSec) || done[0] != 'P') return;
-    RV::Say(tag, RV::Outcome::Pass, "a roach the client stepped on went from the host's %d by one ask, with no rebuild on the client",
-            before);
+    RV::Say(tag, RV::Outcome::Pass, "a roach the client stepped on went from the host's %d by one ask, with no rebuild on the client, and the host's husk (%.0f s left) is the one there",
+            before, husks1.lifeS);
 }
 
 void RunHost(const std::string& arm) {
@@ -414,15 +450,19 @@ void RunClientGlide(const char* tag) {
 
 // The client steps on one of its roaches as its footstep does (the master's steppedOn), so the game's own deleteRoach
 // removes it. Exactly one ask must leave at the step, the host's count must fall by one, and the client's population must
-// not be rebuilt up to a snapshot after that. A refused ask shows as the rebuild that brings the roach back.
+// not be rebuilt up to a snapshot after that. A refused ask shows as the rebuild that brings the roach back. The one husk
+// there in the end is the host's.
 void RunClientStomp(const char* tag) {
     PS::Mark("client_ready");
     std::string added;
     if (!PS::AwaitText("roaches", added, kStepSec)) return;
+    // Two snapshots past the host's add: a world with roaches of its own fills this client before the added ones come.
     RS::DevReading r;
+    uint32_t applied0 = 0;
+    OnGT([&] { applied0 = RS::DevRead().applied; });
     if (!WaitGT("this client holding the host's roaches through two snapshots", kStepSec, [&] {
             r = RS::DevRead();
-            return r.tracked >= kLookRoaches && r.applied >= 2;
+            return r.tracked >= kLookRoaches && r.applied >= applied0 + 2;
         }))
         return;
     PS::Mark("client_holding");
@@ -430,9 +470,11 @@ void RunClientStomp(const char* tag) {
     RS::DevReading base, after;
     uint32_t asked0 = 0, asked1 = 0;
     bool stepped = false;
+    int husks0 = 0, husks = 0;
     OnGT([&] {
         base = RS::DevRead();
         asked0 = coop::roach_consume::DevAsksSent();
+        husks0 = ReadHusks().count;
         stepped = coop::roach_consume::DevStomp(coop::players::Registry::Get().Local());
         asked1 = coop::roach_consume::DevAsksSent();
         after = RS::DevRead();
@@ -468,6 +510,17 @@ void RunClientStomp(const char* tag) {
         PS::Mark("client_done", "F");
         RV::Say(tag, RV::Outcome::Fail, "after its step the client rebuilt its roaches %u time(s) and had sent %u RoachConsumed (the host's count %s)",
                 r.rebuilds - base.rebuilds, asked2 - asked0, seen ? "had fallen" : "had not fallen");
+        return;
+    }
+    // Two snapshots after the step, so a husk of this client's own has long been listed beside the host's.
+    if (!WaitGT("the host's husk of the crushed roach on this client", kStepSec, [&] {
+            husks = ReadHusks().count;
+            return husks > husks0;
+        }))
+        return;
+    if (husks != husks0 + 1) {
+        PS::Mark("client_done", "F");
+        RV::Say(tag, RV::Outcome::Fail, "the roach the client crushed left %d husks there, not the host's alone", husks - husks0);
         return;
     }
     PS::Mark("client_done", "P");

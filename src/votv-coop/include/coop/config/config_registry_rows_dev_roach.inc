@@ -13,7 +13,8 @@ CFG_ENUM(roach_drill, "roach_drill", "dev", "off", "off|take|look|interval|glide
     "parents ('rig: VERDICT roach-interval'). glide -- the host adds the roaches and they walk: over 40 host snapshots, under a tenth "
     "of the client's roach motion may come in single-frame steps over 10 cm, no copy may be turned past the host's own turns "
     "and no rebuild may happen ('rig: VERDICT roach-glide'). stomp -- the client steps on one of its roaches by the game's "
-    "own footstep call: one ask must leave, the host's count must fall by one, with no rebuild on the client ('rig: VERDICT "
+    "own footstep call: one ask must leave, the host's count must fall by one and its game leave one husk that ends by itself, "
+    "with no rebuild on the client and that husk alone there ('rig: VERDICT "
     "roach-stomp'). It MUTATES the world (roaches are added) and the client's food. Run it on a "
     "fresh host world.")
 CFG_INT(roach_drill_count, "roach_drill_count", "dev", 8, 1, 128, "VOTVCOOP_ROACH_DRILL_COUNT",
@@ -22,6 +23,9 @@ CFG_INT(roach_drill_count, "roach_drill_count", "dev", 8, 1, 128, "VOTVCOOP_ROAC
 CFG_FLAG(roach_ask_off, "roach_ask_off", "dev", false, "VOTVCOOP_ROACH_ASK_OFF",
     "Developer red arm of the roach drill (stomp): never set; the client. A roach the client's game removes is asked of the "
     "host no more, so the host keeps it and the drill must FAIL at the stomp, no RoachConsumed sent.")
+CFG_FLAG(roach_husk_off, "roach_husk_off", "dev", false, "VOTVCOOP_ROACH_HUSK_OFF",
+    "Developer red arm of the roach drill (stomp): never set; the client. A roach crushed on the client leaves the husk its "
+    "own game makes, which no other peer has, and the ask names none, so the drill must FAIL on the host, which holds no husk.")
 CFG_FLAG(roach_interval_off, "roach_interval_off", "dev", false, "VOTVCOOP_ROACH_INTERVAL_OFF",
     "Developer red arm of the roach drill (interval): never set; the client. The summoner's tick interval is not looked up, "
     "so its read fails as it did when the lookup asked the summoner's own class alone, no later roll of the look ever runs, "

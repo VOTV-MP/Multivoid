@@ -236,6 +236,8 @@ and the host deletes its nearest roach within 2 m. Until the host has handled th
 still list the roach, so the client leaves that entry out while the host's count is unchanged, for
 8 snapshots at most; a refused ask then brings the roach back with a rebuild
 (`coop/creatures/roach_consume`, `roach_drill` stomp) `[?]`.
+A crushed roach leaves a husk, a prop for 300 s, and that is the host's: the client's birth of it is
+refused, the ask says the roach was crushed, and the host makes the husk where its own roach lies `[V]`.
 
 A roach's burger look is the hungry player's own. The summon the host runs also re-rolls each
 roach's mesh from the local food: below 15 a roach shows as a burger, with the chance 1 - food/15.
@@ -376,7 +378,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `OwnerEntitySpawn`, `OwnerEntityPose`, `OwnerEntityDestroy` | the owner to all | a stalker's birth, pose and death |
 | `WispGrab`, `WispTear`, `WispTouch`, `WispTouchAnswer` | the host to the victim; `WispTear` to all; the answer to the host | the grab and its delay; the tear to play on the mirror; a touching wisp's eid; whether its scene began |
 | `OrbEvent` | the host to all; the host to the toucher | the orb's id and its encounter's begin; the orb's id and that it caught this player |
-| `RoachState`, `RoachConsumed` | the host to all; a client to the host | a page of the infestation; a stomped or eaten roach |
+| `RoachState`, `RoachConsumed` | the host to all; a client to the host | a page of the infestation; a stomped or eaten roach, and whether it leaves a husk |
 | `KerfurConvertRequest`, `KerfurConvert` | a client to the host; the host to all | a turn-on or turn-off to perform; the form transition with both ids, the form, the class and the pose |
 | `KerfurCommand` | a client to the host | a radial verb with the sender's request number, which the host runs serving the sender; a get_reports' held disc, or the element id of an item handed over |
 | `DingusReport` | a client to the host | the save key of a dingus the client's own `touch` found; the host judges the sender and the key |

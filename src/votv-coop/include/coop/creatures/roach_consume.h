@@ -4,6 +4,10 @@
 // body: at its entry the array still holds the roach, and RoachConsumed carries where the host's last snapshot has it,
 // which is what the host matches against. Until the host has handled the ask its snapshots still list the roach, so the
 // client leaves that entry out of what it applies (coop/creatures/roach_sync). Game thread throughout.
+//
+// A crush leaves a husk, prop_deadRoach_C, a prop for 300 s: the game bears it (dedt, tryCrush) just before it deletes the
+// roach. The husk is the host's: a client's birth of it is refused and the ask that follows says so, and the host makes the
+// husk where its own roach lies, a keyed prop every peer gets as any host birth. An eaten roach leaves none.
 
 #pragma once
 
@@ -41,6 +45,14 @@ bool LeftOut(int ordinal);
 
 // CLIENT, every frame: an ask whose send was refused goes again.
 void Retry();
+
+// CLIENT, inside BeginDeferredActorSpawnFromClass (coop/world/shared_births): is this birth of `cls` by `source` the husk of a
+// roach the host's snapshots drive? True has the caller refuse it, and the next deleteRoach's ask carries it.
+bool TakesHusk(void* cls, void* source);
+
+// HOST: the husk of the roach `comp`, as the game bears it: at the roach's place, turn and size, for 300 s. Called before the
+// roach is deleted. False when it was not made.
+bool MakeHusk(void* comp);
 
 // Our own deleteRoach calls run inside one of these, so the watch asks nothing for them.
 class OwnDelete {
