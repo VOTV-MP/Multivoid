@@ -14,7 +14,8 @@ namespace coop::model_catalog::parts {
 void NotifyChanged();
 
 // Game thread.
-void AskList();                                 // the shown set is not today's: kept files are read, the site is asked
+void AskList(bool stale);                       // a set not today's, or a `stale` one: kept files are read, the site is asked
+void CancelJobs();                              // [dev] what the red arm LostJob does as the tab is left
 const Entry* FindEntry(const std::string& name);   // in the shown set; null when not there
 void ForgetUnansweredPictures();                // a picture the net did not bring may be asked again
 

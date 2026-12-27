@@ -9,6 +9,7 @@
 #include "parts.h"
 
 #include "coop/catalog_cache/catalog_cache.h"
+#include "coop/dev/catalog_red.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 
@@ -130,7 +131,9 @@ void Ask(bool shown, const std::string& shownDay) {
     for (size_t i = 0; i < lists::kSets; ++i) {
         replies[i] = fetch::Get(address::ListUrl(address::Base(), kFiles[i]), {kListMs, lists::kBytesMax[i], true},
                                 kept.whole ? kept.etags[i] : std::string(), nullptr);
-        if (replies[i].got != fetch::Got::Ok && replies[i].got != fetch::Got::NotModified) break;
+        if (replies[i].got == fetch::Got::Ok || replies[i].got == fetch::Got::NotModified) continue;
+        if (!kept.whole || !coop::dev::catalog_red::Is(coop::dev::catalog_red::Arm::SplitSet)) break;
+        replies[i].got = fetch::Got::NotModified;   // the red: the lists that came are taken beside an older one
     }
     if (fetch::Stopping()) return;   // the process is ending: nothing more is said or posted
     lists::Bodies taken;
@@ -148,11 +151,11 @@ void Ask(bool shown, const std::string& shownDay) {
 
 }  // namespace
 
-void parts::AskList() {
-    if (g_asking || (g_state == ListState::Ready && g_day == Today())) return;
+void parts::AskList(bool stale) {
+    if (g_asking || (!stale && g_state == ListState::Ready && g_day == Today())) return;
     g_asking = true;
     g_state = ListState::Loading;
-    fetch::Post(fetch::Line::Main, [shown = g_list != nullptr, day = g_day] { Ask(shown, day); });
+    fetch::Post(fetch::Line::Main, [shown = g_list != nullptr, day = stale ? std::string() : g_day] { Ask(shown, day); });
 }
 
 const Entry* parts::FindEntry(const std::string& name) {

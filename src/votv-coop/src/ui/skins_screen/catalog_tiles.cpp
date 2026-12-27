@@ -66,7 +66,7 @@ struct Entry {
 struct Held {
     std::string name;
     ue_wrap::GcPin pin;
-    int32_t index = -1;
+    R::SlotId slot;
     int row = 0;
     uint32_t list = 0;
 };
@@ -125,7 +125,7 @@ bool Make(const std::string& name, const std::string& bytes, int row) {
         return false;
     }
     held.name = name;
-    held.index = R::InternalIndexOf(texture);
+    held.slot = R::SlotOf(texture);
     held.row = row;
     held.list = g_listNo;
     g_held.push_back(std::move(held));
@@ -383,7 +383,7 @@ void* Texture(const std::string& name) {
     for (size_t i = 0; i < g_held.size(); ++i) {
         const Held& h = g_held[i];
         if (h.name != name) continue;
-        if (h.pin.Held() && R::IsLiveByIndex(h.pin.Raw(), h.index)) return h.pin.Raw();
+        if (h.pin.Held() && R::IsLiveAt(h.pin.Raw(), h.slot)) return h.pin.Raw();
         g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
         break;
     }

@@ -232,6 +232,8 @@ void OnWorldChange() noexcept {
     tiles::LetGo();
     pane::LetGo();
     MC::Close();
+    g_wishAt = g_largeAt = 0;
+    g_largeDue = g_news = false;
 }
 
 // ---- building ------------------------------------------------------------------------------------------------------

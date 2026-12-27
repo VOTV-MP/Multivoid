@@ -58,6 +58,10 @@ std::vector<std::string> LogLines() {
 // The model files the server gives out, and the catalog's own folder of downloaded files emptied, so every list, picture
 // and model of the run is asked anew.
 bool Prepare() {
+    if (CF::ResolveString(CR::rows::catalog_base).empty()) {
+        TU::Invalid("catalog_base is empty, and a drill never asks the real site");
+        return false;
+    }
     const fs::path dir = ServeDir();
     std::error_code ec;
     if (dir.empty() || !fs::exists(dir / L"requests.log", ec)) {

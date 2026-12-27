@@ -66,14 +66,14 @@ Handlers g_handlers;
 std::string g_name;    // the model shown, empty for none
 std::string g_skin;    // its listed skin, empty while there is none
 ue_wrap::GcPin g_large;
-int32_t g_largeIndex = -1;
+R::SlotId g_largeSlot;
 std::string g_largeName;
 std::string g_unread;  // the large picture that made no texture
 
 void Vis(void* widget, bool shown) { E::SetWidgetVisibility(widget, shown ? 4 : 1); }   // SelfHitTestInvisible / Collapsed
 
 void* LargeTexture() {
-    return g_large.Held() && R::IsLiveByIndex(g_large.Raw(), g_largeIndex) ? g_large.Raw() : nullptr;
+    return g_large.Held() && R::IsLiveAt(g_large.Raw(), g_largeSlot) ? g_large.Raw() : nullptr;
 }
 
 void OnClicked(void* widget, void*) {
@@ -262,7 +262,7 @@ bool TakeLarge() {
         g_unread = g_name;
         return false;
     }
-    g_largeIndex = R::InternalIndexOf(texture);
+    g_largeSlot = R::SlotOf(texture);
     g_largeName = g_name;
     return true;
 }
@@ -280,7 +280,7 @@ void ShowPicture() {
 
 void LetGo() {
     g_large.Release();
-    g_largeIndex = -1;
+    g_largeSlot = {};
     g_largeName.clear();
 }
 

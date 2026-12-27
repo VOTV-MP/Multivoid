@@ -11,6 +11,7 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/catalog_cache/catalog_cache.h"
+#include "coop/dev/catalog_red.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 
@@ -166,7 +167,8 @@ void Download(const std::string& name, bool wear) {
         record.job.trouble = !FolderThere() ? Trouble::NoFolder : Trouble::NotThere;
         return parts::NotifyChanged();
     }
-    Try t{name, entry->date, entry->adult, record.stop, {}, {}, false};
+    const bool adult = entry->adult && !coop::dev::catalog_red::Is(coop::dev::catalog_red::Arm::NoAdult);
+    Try t{name, entry->date, adult, record.stop, {}, {}, false};
     fetch::Post(fetch::Line::Main, [t = std::move(t)] { BringModel(t); });
     parts::NotifyChanged();
 }
@@ -177,6 +179,10 @@ void Cancel(const std::string& name) {
     it->second.stop->store(true);
     it->second.job.stage = Stage::Cancelled;
     parts::NotifyChanged();
+}
+
+void parts::CancelJobs() {
+    for (const auto& [name, record] : g_jobs) Cancel(name);
 }
 
 Job JobOf(const std::string& name) {
