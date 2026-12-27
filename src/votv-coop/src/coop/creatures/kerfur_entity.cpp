@@ -53,13 +53,23 @@ struct KerfurRecord {
 std::mutex g_mutex;  // guards every table below
 // A client holds none of these: it has no kerfur-id maps and works from wire eids alone.
 std::unordered_map<coop::element::ElementId, KerfurRecord> g_byKerfurId;
-std::unordered_map<void*, coop::element::ElementId>        g_actorToKerfurId;
+struct ActorKerfur {
+    coop::element::ElementId id;
+    R::SlotId slot;   // the actor's, at the write: a kerfur born at a dead one's address has no record yet
+};
+std::unordered_map<void*, ActorKerfur>                     g_actorToKerfurId;
 std::unordered_map<coop::element::ElementId, coop::element::ElementId> g_eidToKerfurId;  // currentEid -> kerfur id
 
 // The client held-pose map: a kerfur prop MIRROR actor to its host-range eid (see the header).
 // Distinct from the host tables above -- these are wire eids, not kerfur ids, and only a client
 // fills it. Under g_mutex for uniformity; all access is on the game thread, so contention is nil.
 std::unordered_map<void*, coop::element::ElementId> g_kerfurMirrorActorToEid;
+
+// Drops `actor`'s entry if it is still kerfur `k`'s: a newer kerfur at the same address keeps its own. g_mutex held.
+void EraseActorOf(void* actor, coop::element::ElementId k) {
+    auto it = g_actorToKerfurId.find(actor);
+    if (it != g_actorToKerfurId.end() && it->second.id == k) g_actorToKerfurId.erase(it);
+}
 
 std::string NarrowAscii(const std::wstring& w) {
     std::string s;
@@ -107,10 +117,11 @@ coop::element::ElementId AllocKerfurId(void* actor, coop::element::ElementId cur
     if (!actor) return coop::element::kInvalidId;
     auto* s = LoadSession();
     if (!s || s->role() != coop::net::Role::Host) return coop::element::kInvalidId;  // host = sole authority
+    const R::SlotId slot = R::SlotOf(actor);
     std::lock_guard<std::mutex> lk(g_mutex);
     // Idempotent per actor: a repeated registration returns the id already reserved.
     auto ait = g_actorToKerfurId.find(actor);
-    if (ait != g_actorToKerfurId.end()) return ait->second;
+    if (ait != g_actorToKerfurId.end() && ait->second.slot == slot) return ait->second.id;
 
     auto ent = std::make_unique<coop::element::KerfurEntity>();
     const coop::element::ElementId k = coop::element::Registry::Get().AllocHostId(ent.get());
@@ -127,7 +138,7 @@ coop::element::ElementId AllocKerfurId(void* actor, coop::element::ElementId cur
     const std::string cn = NarrowAscii(className);
     if (form == Form::Npc) rec.npcClassName = cn; else rec.propClassName = cn;
 
-    g_actorToKerfurId[actor] = k;
+    g_actorToKerfurId[actor] = {k, slot};
     if (currentEid != coop::element::kInvalidId) g_eidToKerfurId[currentEid] = k;
     g_byKerfurId[k] = std::move(rec);
     UE_LOGI("kerfur_entity: reserved KerfurId=%u for %s kerfur actor=%p currentEid=%u class='%ls'",
@@ -174,11 +185,11 @@ coop::element::ElementId GetKerfurMirrorEidForActor(void* actor) {
     if (it == g_kerfurMirrorActorToEid.end()) return coop::element::kInvalidId;
     const coop::element::ElementId eid = it->second;
     // Self-heal: an actor pointer can be recycled after the mirror that named it was torn down, so
-    // verify the eid's element still binds THIS actor; a stale entry is evicted and reads as a
-    // miss. (g_mutex then the registry mutex is the lock order the alloc and bind paths already
+    // verify the eid's element still holds THIS actor alive, by its SlotId; a stale entry is evicted and
+    // reads as a miss. (g_mutex then the registry mutex is the lock order the alloc and bind paths already
     // nest.)
     auto* el = coop::element::Registry::Get().Get(eid);
-    if (el && el->GetActor() == actor) return eid;
+    if (el && el->HoldsLive(actor)) return eid;
     g_kerfurMirrorActorToEid.erase(it);
     return coop::element::kInvalidId;
 }
@@ -206,7 +217,7 @@ void ReleaseKerfurForEid(coop::element::ElementId currentEid) {
         if (rec == g_byKerfurId.end()) { g_eidToKerfurId.erase(it); return; }  // stale reverse row
         if (rec->second.currentEid != currentEid) return;  // the record has already moved on
         form = rec->second.form;
-        if (rec->second.actor) g_actorToKerfurId.erase(rec->second.actor);
+        if (rec->second.actor) EraseActorOf(rec->second.actor, kerfurId);
         g_eidToKerfurId.erase(it);
         drained = std::move(rec->second.elem);
         g_byKerfurId.erase(rec);
@@ -239,6 +250,7 @@ coop::element::ElementId BindFormActor(coop::element::ElementId oldEid, void* ne
     if (!newActor || newEid == coop::element::kInvalidId) return coop::element::kInvalidId;
 
     coop::element::ElementId k = coop::element::kInvalidId;
+    const R::SlotId newSlot = R::SlotOf(newActor);
     {
         std::lock_guard<std::mutex> lk(g_mutex);
         auto eit = g_eidToKerfurId.find(oldEid);
@@ -261,7 +273,7 @@ coop::element::ElementId BindFormActor(coop::element::ElementId oldEid, void* ne
         KerfurRecord& rec = g_byKerfurId[k];
         // Drop the OLD form's reverse-map entries. The old actor died; oldEid's Npc/Prop Element is
         // released SILENTLY by the CALLER (not here -- this module owns only the KerfurId table).
-        if (rec.actor) g_actorToKerfurId.erase(rec.actor);
+        if (rec.actor) EraseActorOf(rec.actor, k);
         if (rec.currentEid != coop::element::kInvalidId) g_eidToKerfurId.erase(rec.currentEid);
         g_eidToKerfurId.erase(oldEid);  // defensive: oldEid may differ from rec.currentEid
         // Rebind the SAME id onto the NEW form in place; the kerfur id survives the conversion.
@@ -271,7 +283,7 @@ coop::element::ElementId BindFormActor(coop::element::ElementId oldEid, void* ne
         rec.currentEid = newEid;
         const std::string cn = NarrowAscii(className);
         if (newForm == Form::Npc) rec.npcClassName = cn; else rec.propClassName = cn;
-        g_actorToKerfurId[newActor] = k;
+        g_actorToKerfurId[newActor] = {k, newSlot};
         g_eidToKerfurId[newEid]     = k;
         // Capture the off-prop's host eid at the FIRST conversion. oldEid is that eid, and the
         // blob-map lookup is the gate that this is a genuine join-window turn-ON of a tracked save

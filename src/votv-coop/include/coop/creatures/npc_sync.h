@@ -47,7 +47,8 @@ bool IsInstalled();
 bool IsHostNpcSyncDisabled();
 
 // The reverse lookup, a live or just-destroyed NPC actor to its eid, from the map the destroy
-// observer gates on; kInvalidId when untracked. Mutex-guarded, any thread.
+// observer gates on; kInvalidId when untracked, or when another object stands at a tracked one's address.
+// Mutex-guarded, any thread.
 coop::element::ElementId GetNpcIdForActor(void* actor);
 
 // Insert or overwrite the reverse-map entry GetNpcIdForActor reads. The world enumeration
