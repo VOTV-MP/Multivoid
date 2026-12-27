@@ -99,7 +99,7 @@ public:
     void  SetActor(void* a, ue_wrap::reflection::SlotId slot);
 
     // The actor's SlotId as taken at SetActor, {} with no actor.
-    ue_wrap::reflection::SlotId Slot() const { return m_slot; }
+    const ue_wrap::reflection::SlotId& Slot() const { return m_slot; }
 
     // The actor pointer, slot-validated: the actor if its slot still holds it at the serial taken
     // at SetActor, else null. This, never bare IsLive on the actor, is how a consumer probes an

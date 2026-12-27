@@ -68,8 +68,7 @@ std::atomic<bool> g_processedInitOverflowLogged{false};
 // The live keyed interactables: filled by the census walks (the seed at Install, the re-seeds) and by
 // every express of a birth (insert), emptied by the destroy seam (evict), each with its SlotId. Engine state, not session
 // state: not cleared at disconnect, since actors outlive sessions (MTA's per-type managers keep the
-// same live list). The set itself lives at namespace scope (prop_element_tracker_detail.h) so the
-// census shares it.
+// same live list). The census marks it through NoteKnownKeyed (prop_element_tracker_detail.h).
 std::atomic<bool> g_knownKeyedPropsOverflowLogged{false};
 
 // ---- the Prop Element ----
@@ -91,12 +90,14 @@ using coop::element::PropMirrors;   // canonical accessor (coop/element/mirror_m
 
 }  // namespace
 
-// The known set, shared with the census walk (prop_element_tracker_detail.h).
+// Shared with the census walk (prop_element_tracker_detail.h).
 std::mutex g_knownKeyedPropsMutex;
-std::unordered_map<void*, R::SlotId> g_knownKeyedProps;
 bool g_marksAlone = false;
 
 namespace {
+
+// Each known actor with the SlotId it was marked under: the address alone is the next prop's too.
+std::unordered_map<void*, R::SlotId> g_knownKeyedProps;
 
 // The known mark of the object `slot` names, and no other's at its address.
 void EraseKnownKeyedOf_(void* actor, R::SlotId slot) {
@@ -121,6 +122,18 @@ void TakeLocalElement_(void* actor, const R::SlotId* only) {
 }
 
 }  // namespace
+
+bool NoteKnownKeyed(void* actor, R::SlotId slot) {
+    const auto it = g_knownKeyedProps.find(actor);
+    if (it != g_knownKeyedProps.end()) {
+        if (g_marksAlone || it->second == slot) return false;
+        it->second = slot;
+        return true;
+    }
+    if (g_knownKeyedProps.size() >= kKnownKeyedPropsCap) return false;
+    g_knownKeyedProps.emplace(actor, slot);
+    return true;
+}
 
 // ---- setters and role reads ----
 
