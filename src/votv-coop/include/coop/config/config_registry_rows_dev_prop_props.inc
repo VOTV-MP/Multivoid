@@ -76,6 +76,9 @@ CFG_FLAG(slow_rate_off, "slow_rate_off", "dev", false, "VOTVCOOP_SLOW_RATE_OFF",
     "prop that gets a few poses a second moves in steps and stands between them.")
 CFG_FLAG(zero_gravity_off, "zero_gravity_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_OFF",
     "Developer red arm (host): never set. The zero gravity event's props get no rows, so they float for the host alone.")
+CFG_FLAG(zero_gravity_show_off, "zero_gravity_show_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_SHOW_OFF",
+    "Developer red arm (host): never set. No cue of the zero gravity event is sent, so no guest sees its ship, its "
+    "light or its hum.")
 CFG_INT(letgo_release_delay_ms, "letgo_release_delay_ms", "dev", 0, 0, 400, "VOTVCOOP_LETGO_RELEASE_DELAY_MS",
     "Developer knob of the coast drill's letgo arm (a client; 0 = off): the client holds each reliable prop release it "
     "receives for this many milliseconds before applying it, so the host's let-go row reaches the copy while the hand "

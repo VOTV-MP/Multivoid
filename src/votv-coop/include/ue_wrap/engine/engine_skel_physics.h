@@ -71,6 +71,10 @@ bool DetachComponentKeepWorld(void* sceneComponent);
 // the scale is kept. A remote player's Mesh is drawn at 0.9 of its size, and a snapped scale would leave it at full size.
 bool AttachComponentSnapToTarget(void* sceneComponent, void* parent);
 
+// K2_AttachToComponent to `parent`, no socket, every rule KeepRelative: the component's relative transform is its own
+// still, now measured from `parent`; `weld` is the call's bWeldSimulatedBodies.
+bool AttachComponentKeepRelative(void* sceneComponent, void* parent, bool weld);
+
 // A scene component's AttachParent, read raw; null when unattached, dead or unreadable.
 void* GetComponentAttachParent(void* sceneComponent);
 

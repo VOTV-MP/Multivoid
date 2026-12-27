@@ -121,6 +121,7 @@
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
+#include "coop/world/zero_gravity_show.h"
 #include "ue_wrap/core/log.h"
 
 namespace coop::subsystems {
@@ -183,6 +184,7 @@ void ConnectReplayForSlot(int slot) {
     coop::soltomia_sync::SendJoin(slot);                         // and the garage Soltomia, read as it stands
     coop::host_event_presence::SendJoin(slot);                   // and a host-only event, while one runs
     coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
+    coop::zero_gravity_show::SendJoin(slot);                     // and the zero gravity event's ship, while it runs
     coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
     coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places

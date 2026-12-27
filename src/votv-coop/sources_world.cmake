@@ -116,5 +116,6 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/bury/bury_wire.cpp
     src/coop/world/sleep_events.cpp
     src/coop/world/zero_gravity.cpp
+    src/coop/world/zero_gravity_show.cpp
     src/coop/dispatch/event_dispatch_bury.cpp
 )

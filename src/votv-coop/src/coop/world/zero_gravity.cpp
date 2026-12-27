@@ -8,6 +8,7 @@
 #include "coop/props/active_drive.h"          // NowMs
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_element_tracker.h"
+#include "coop/world/zero_gravity_show.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/field_io.h"
@@ -116,6 +117,7 @@ sg::Verdict OnCloakPre(const sg::Call& call) {
     }
     g_phase = begins ? Phase::Running : Phase::Ended;
     UE_LOGI("zero_gravity: the event %s (%zu prop(s) listed)", begins ? "began" : "ended", g_list.size());
+    coop::zero_gravity_show::OnHostCloak(begins);
     return sg::Verdict::Run;
 }
 
@@ -165,6 +167,7 @@ void Say(uint64_t now) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    coop::zero_gravity_show::Install(session);
     static const bool s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChanged);
     (void)s_listening;
     static bool s_tried = false;
@@ -196,6 +199,7 @@ void Tick() {
 
 void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;   // the event is the host's and runs on
+    coop::zero_gravity_show::OnDisconnect();
     g_session.store(nullptr, std::memory_order_release);
     Reset();
 }

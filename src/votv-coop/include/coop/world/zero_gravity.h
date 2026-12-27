@@ -4,7 +4,8 @@
 // runs on the host alone (coop/world/event_fire_policy has no replay row for it). From its begin to its end this lane
 // holds a row on the driven-prop channel (coop/props/prop_drive_host) for every prop it gathered: one that is not up yet
 // is lifted by those under it, and one that is down is hit by those that fall after it. At the end the rows are let go,
-// and each ends where its prop comes to rest. A client does nothing here.
+// and each ends where its prop comes to rest. A client holds no rows: the event's ship, light and hum there are
+// coop/world/zero_gravity_show's.
 //
 // Game thread.
 
