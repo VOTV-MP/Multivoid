@@ -1,7 +1,7 @@
 //! The commands the bot has, and what each gets back. Pure: it is told who asked for what and
 //! answers with what to do, with no connection to anything.
 
-use crate::bug_pointer::{BugPointer, Tapped};
+use crate::bug_pointer::{may_write, BugPointer, Tapped};
 use crate::code_answer::lines;
 use crate::code_finder::find;
 use crate::code_table::CodeTable;
@@ -96,7 +96,8 @@ impl<'a> Ask<'a> {
         });
         let tapped = data.and_then(|data| {
             let messages = &data.resolved.as_ref()?.messages;
-            messages.get(&data.target_id?.cast()).map(Tapped::of)
+            let message = messages.get(&data.target_id?.cast())?;
+            Some(Tapped::of(message, may_write(interaction)))
         });
         Ask {
             guild: interaction.guild_id.map(|id| id.get()),
@@ -175,10 +176,15 @@ impl Commands {
             lang: Lang::from_locale(ask.locale),
             now,
         };
-        if !self.limits.allow(person, now) {
+        if !self.limits.room_for(person, now) {
             return Action::Say(texts::SLOW.get(turn.lang).to_string());
         }
-        run(self, ask, &turn)
+        let action = run(self, ask, &turn);
+        // A tap the pointer turns down costs no command.
+        if name != BUGS || matches!(action, Action::Point(_)) {
+            self.limits.allow(person, now);
+        }
+        action
     }
 
     fn games(&mut self, _: &Ask, turn: &Turn) -> Action {
@@ -410,6 +416,7 @@ mod tests {
                 room: 20,
                 id: 30,
                 machine: false,
+                may_write: true,
                 text: "it crashed",
             }),
             ..ask(Some(HOME), Some("ru"))
@@ -423,6 +430,38 @@ mod tests {
         assert_eq!(commands.answer(&tap(5), now), posted);
         let again = Action::Say(texts::ALREADY.ru.to_string());
         assert_eq!(commands.answer(&tap(6), now), again);
+    }
+
+    #[test]
+    fn a_tap_turned_down_costs_no_command() {
+        let mut commands = commands();
+        let now = Instant::now();
+        let tap = |machine| Ask {
+            command: Some("Where bugs go"),
+            tapped: Some(Tapped {
+                room: 20,
+                id: 30,
+                machine,
+                may_write: true,
+                text: "it crashed",
+            }),
+            ..ask(Some(HOME), None)
+        };
+        // One post counts; "already", "not here" and the pointer's own "slow down" do not.
+        assert!(matches!(
+            commands.answer(&tap(false), now),
+            Action::Point(_)
+        ));
+        for _ in 0..10 {
+            commands.answer(&tap(false), now);
+            commands.answer(&tap(true), now);
+        }
+        for _ in 0..4 {
+            let games = commands.answer(&ask(Some(HOME), None), now);
+            assert_eq!(games, Action::NeedList(Lang::En));
+        }
+        let last = commands.answer(&ask(Some(HOME), None), now);
+        assert_eq!(last, Action::Say(texts::SLOW.en.to_string()));
     }
 
     #[test]

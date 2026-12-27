@@ -1,6 +1,8 @@
-# discord-bot -- the Linux binary of server/discord-bot, built by hand. The box that runs the bot
-# is too small to compile it, so it is built on the same Ubuntu release the box runs, tested,
-# checked for known vulnerabilities and handed out with its sha256. The workflow reads no secret.
+# discord-bot -- the Linux binary of server/discord-bot, built by hand from main. The box that
+# runs the bot is too small to compile it, so it is built on the same Ubuntu release the box runs,
+# tested and handed out with its sha256. The locked crates are checked for known vulnerabilities
+# in a job of their own: a finding, or a check that cannot run, does not hold the binary back.
+# The workflow reads no secret.
 name: discord-bot
 
 on:
@@ -12,6 +14,7 @@ permissions:
 jobs:
   build:
     name: Build the Linux binary
+    if: github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -26,13 +29,6 @@ jobs:
       - name: Tests
         run: cargo test --locked --manifest-path server/discord-bot/Cargo.toml
 
-      - name: Install cargo-audit
-        run: cargo install cargo-audit --version 0.23.0 --locked
-
-      - name: Known vulnerabilities in the locked crates
-        working-directory: server/discord-bot
-        run: cargo audit
-
       - name: Build
         run: cargo build --release --locked --manifest-path server/discord-bot/Cargo.toml
 
@@ -45,3 +41,21 @@ jobs:
           name: coop-discord-bot
           path: server/discord-bot/target/release/coop-discord-bot
           if-no-files-found: error
+
+  audit:
+    name: Known vulnerabilities in the locked crates
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - name: Checkout
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          persist-credentials: false
+
+      - name: Install cargo-audit
+        run: cargo install cargo-audit --version 0.23.0 --locked
+
+      - name: Audit
+        working-directory: server/discord-bot
+        run: cargo audit

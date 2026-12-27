@@ -119,6 +119,8 @@ impl CodeAnswers {
         if fresh.is_empty() || !self.limits.allow(heard.author, now) {
             return None;
         }
+        // Noted before the reply is sent: one that then fails keeps its ten minutes all the same, so
+        // that a room the bot cannot write in is not tried again at every mention.
         for row in &fresh {
             self.answered.note((heard.room, row.code), now);
         }

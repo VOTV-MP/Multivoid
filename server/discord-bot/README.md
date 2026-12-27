@@ -9,7 +9,7 @@ The Discord bot of the project. It answers in Russian or in English.
   code explained in a room is not explained there again for ten minutes. The reply is Russian if
   the message has Russian letters; with no letters at all, the room decides.
 - "Where bugs go" (right click a message, Apps): a reply under that message asks to try without
-  other mods and sends its author to GitHub. Once for a message; never under a bot or a webhook.
+  other mods, on GitHub. Once a message; never under a bot, nor where the asker may not write.
 
 The texts of the codes are in `codes.tsv`; a test holds them to the codes the mod can show.
 
@@ -23,6 +23,7 @@ The texts of the codes are in `codes.tsv`; a test holds them to the codes the mo
   all; two bug replies a minute for one person. It connects out only and opens no port.
 - At the start it writes its commands where Discord holds different ones, and says one line in
   the moderators' room, at most once in ten minutes.
+- A call Discord calls too many is not repeated; only the start tries again, a minute on.
 
 A server that is not listed in `BOT_GUILDS`, and a direct message, get no answer. The bot
 being down changes nothing for a player: neither the mod nor the list server knows of it.

@@ -1,7 +1,8 @@
 //! One line into the moderators' room when the bot starts, so that a start nobody made is seen.
 //! A bot that restarts over and over says it at most once in ten minutes.
 
-use crate::rest_error::{persist, Failure, Refused};
+use crate::clock::Clock;
+use crate::rest_error::{once, persist, Refused};
 use std::path::Path;
 use std::time::{SystemTime, UNIX_EPOCH};
 use twilight_http::Client;
@@ -22,6 +23,7 @@ pub async fn send(
     http: &Client,
     room: Id<ChannelMarker>,
     state_dir: Option<&Path>,
+    clock: &Clock,
 ) -> Result<(), Refused> {
     let file = state_dir.map(|dir| dir.join(LAST));
     if file.is_none() {
@@ -37,9 +39,8 @@ pub async fn send(
     if !due(last, now) {
         return Ok(());
     }
-    let sent = persist("the start line", || async {
-        let request = http.create_message(room).content(LINE);
-        request.await.map_err(|e| Failure::of(&e))?;
+    let sent = persist("the start line", clock, || async {
+        once(http.create_message(room).content(LINE)).await?;
         Ok(())
     })
     .await?;

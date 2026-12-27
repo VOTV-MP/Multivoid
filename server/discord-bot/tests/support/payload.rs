@@ -1,6 +1,7 @@
 //! Events in the shapes Discord publishes, with invented ids and names.
 
 use serde_json::{json, Value};
+use twilight_model::guild::Permissions;
 use twilight_model::util::Timestamp;
 
 pub const HOME: u64 = 11;
@@ -46,12 +47,15 @@ pub fn elsewhere(mut message: Value, guild: u64) -> Value {
 }
 
 fn interaction(id: u64, person: u64, locale: &str, data: Value) -> Value {
+    let writes = Permissions::SEND_MESSAGES.bits().to_string();
     let mut member = member(&[]);
     member["user"] = user(person);
+    member["permissions"] = json!(writes);
     json!({"id": id.to_string(), "application_id": "2", "type": 2,
            "token": format!("token-{id}"), "version": 1, "attachment_size_limit": 1,
            "authorizing_integration_owners": {}, "entitlements": [],
-           "guild_id": HOME.to_string(), "locale": locale, "member": member, "data": data})
+           "guild_id": HOME.to_string(), "channel": {"id": "20", "type": 0},
+           "locale": locale, "member": member, "data": data})
 }
 
 /// `/name`, with what was typed for it.
@@ -71,4 +75,21 @@ pub fn tap(id: u64, person: u64, locale: &str, message: Value) -> Value {
     let data = json!({"id": "3", "name": "Where bugs go", "type": 3, "target_id": target,
                       "resolved": {"messages": {key: message}}});
     interaction(id, person, locale, data)
+}
+
+/// The same tap by one who may not write where the message is.
+pub fn without_the_right(mut interaction: Value) -> Value {
+    interaction["member"]["permissions"] = json!("0");
+    interaction
+}
+
+/// The same tap on a message in a thread that was locked.
+pub fn in_a_locked_thread(mut interaction: Value) -> Value {
+    let epoch = Timestamp::from_secs(0).unwrap().iso_8601().to_string();
+    let may = Permissions::SEND_MESSAGES_IN_THREADS.bits().to_string();
+    interaction["member"]["permissions"] = json!(may);
+    interaction["channel"] = json!({"id": "25", "type": 11, "thread_metadata": {
+        "archived": false, "locked": true, "auto_archive_duration": 60,
+        "archive_timestamp": epoch}});
+    interaction
 }

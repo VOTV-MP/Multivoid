@@ -13,7 +13,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 use std::time::Duration;
 use support::gateway::{Gateway, Order, IDENTIFY, RESUME};
-use support::payload::{by_bot, by_webhook, elsewhere, holding, message, slash, tap};
+use support::payload::{
+    by_bot, by_webhook, elsewhere, holding, in_a_locked_thread, message, slash, tap,
+    without_the_right,
+};
 use support::rest::{Call, List, Rest};
 
 const CHILD: &str = "FALSE_DISCORD_CHILD";
@@ -28,9 +31,11 @@ const CLOSED: u64 = 23;
 const STAFF: u64 = 30;
 const TRIAL: u64 = 40;
 const NOTICE: u64 = 99;
+/// Discord tells every message sent here to wait.
+const LIMITED: u64 = 24;
 
 /// Runs `body` in a child process and returns once it ended with `status`, having checked that
-/// it printed the bot's lines and never the token.
+/// it printed the bot's lines and never a token, what somebody wrote or a game's name.
 fn in_child<F: Future<Output = ()>>(test: &str, status: i32, body: impl FnOnce() -> F) {
     if std::env::var_os(CHILD).is_some() {
         install_crypto().unwrap();
@@ -55,7 +60,10 @@ fn in_child<F: Future<Output = ()>>(test: &str, status: i32, body: impl FnOnce()
     let printed = String::from_utf8_lossy(&printed);
     assert_eq!(output.status.code(), Some(status), "{printed}");
     assert!(printed.contains("PelBot: starting"), "{printed}");
-    assert!(!printed.contains(TOKEN), "the token was printed");
+    // The bot's token, an interaction's, a member's text, a lobby's name.
+    for private in [TOKEN, "token-", "it crashed", "discord.gg"] {
+        assert!(!printed.contains(private), "printed: {private}\n{printed}");
+    }
 }
 
 /// Where the process `pid` keeps its token file and its state.
@@ -202,15 +210,28 @@ fn line(code: &str, russian: bool) -> String {
     format!("`{code}` {text}")
 }
 
-/// Registration is told to wait once, then writes both servers' commands and says one line.
+/// Told to wait by a global limit, registration asks again only after a minute of the bot's
+/// clock: not at once, as the library would, and not sooner.
+async fn told_to_wait_at_the_start(world: &World) {
+    let asked = || world.count("GET", "/applications/@me");
+    let first = "/api/v10/applications/@me";
+    world.call(first).await;
+    for turn in [0, 55] {
+        world.clock.turn(turn);
+        tokio::time::sleep(QUIET_FOR).await;
+        assert_eq!(asked(), 1, "after {turn} s");
+    }
+    world.clock.turn(5);
+    let again = |calls: &[Call]| calls.iter().filter(|c| c.path == first).count() == 2;
+    world.rest.wait("the question asked again", again).await;
+}
+
+/// Registration writes both servers' commands and says one line.
 async fn start_up(world: &World) {
     world.gateway.wait(IDENTIFY, 1).await;
+    told_to_wait_at_the_start(world).await;
     let written = |calls: &[Call]| calls.iter().filter(|c| c.method == "PUT").count() >= 2;
     let calls = world.rest.wait("both servers' commands", written).await;
-    let asked = calls
-        .iter()
-        .filter(|c| c.path.ends_with("/applications/@me"));
-    assert_eq!(asked.count(), 2, "told to wait, then answered");
     for call in calls.iter().filter(|c| c.method == "PUT") {
         let names: Vec<&str> = call
             .body
@@ -277,6 +298,12 @@ async fn bug_pointer(world: &World) {
     assert_eq!(world.said(601).await, texts::ALREADY.en);
     world.asks(tap(602, 201, "en-US", by_bot(message(501, ROOM, 100, "x"))));
     assert_eq!(world.said(602).await, texts::NOT_HERE.en);
+    let unable = without_the_right(tap(607, 201, "en-US", message(504, ROOM, 100, "x")));
+    world.asks(unable);
+    assert_eq!(world.said(607).await, texts::NOT_HERE.en);
+    let locked = in_a_locked_thread(tap(608, 201, "en-US", message(505, 25, 100, "x")));
+    world.asks(locked);
+    assert_eq!(world.said(608).await, texts::NOT_HERE.en);
 
     let russian = message(502, ROOM, 100, "\u{43e}\u{43f}\u{44f}\u{442}\u{44c}");
     world.asks(tap(603, 201, "en-US", russian));
@@ -314,8 +341,10 @@ async fn games(world: &World) {
     // Past the time a result is kept.
     world.clock.turn(11);
     world.rest.world().list = List::Broken;
+    let before = world.count("GET", "/v1/lobbies");
     world.asks(slash(800, 400, "en-US", "games", None));
     assert_eq!(world.completed(800).await, texts::SILENT.en);
+    assert_eq!(world.count("GET", "/v1/lobbies"), before + 1, "asked once");
 
     world.clock.turn(11);
     let lobbies = json!([{"name": "**@everyone** discord.gg/x", "players_cur": 2,
@@ -345,6 +374,20 @@ async fn gateway_troubles(world: &World) {
     world.reply(18).await;
 }
 
+/// A reply and an answer that are told to wait are each sent once and let go.
+async fn told_to_wait_later(world: &World) {
+    let post = format!("/channels/{LIMITED}/messages");
+    let answer = "/interactions/950/token-950/callback";
+    world.rest.world().limited = vec![post.clone(), answer.to_string()];
+    world.says(message(19, LIMITED, 107, "MV-H12"));
+    world.asks(slash(950, 500, "en-US", "code", Some("T01")));
+    world.call(&format!("/api/v10{post}")).await;
+    world.call(&format!("/api/v10{answer}")).await;
+    tokio::time::sleep(QUIET_FOR).await;
+    let sent = (world.count("POST", &post), world.count("POST", answer));
+    assert_eq!(sent, (1, 1));
+}
+
 async fn first_life(world: &World) {
     // The silent list is asked first and waited for last: everything else goes on meanwhile.
     world.rest.world().list = List::Silent;
@@ -369,6 +412,7 @@ async fn first_life(world: &World) {
     assert_eq!(world.completed(900).await, texts::SILENT.ru);
     games(world).await;
     gateway_troubles(world).await;
+    told_to_wait_later(world).await;
     assert_eq!(
         (world.start_lines(), world.count("PUT", "/commands")),
         (1, 2)

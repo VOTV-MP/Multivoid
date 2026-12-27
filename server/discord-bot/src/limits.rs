@@ -35,13 +35,19 @@ impl Limits {
         }
     }
 
-    /// Whether an answer to this person at `now` is let through; counted only if it is.
-    pub fn allow(&mut self, person: u64, now: Instant) -> bool {
+    /// Whether an answer to this person at `now` would be let through. Nothing is counted.
+    pub fn room_for(&mut self, person: u64, now: Instant) -> bool {
         self.forget(now);
         let theirs = self.people.get(&person).map_or(0, VecDeque::len);
-        if theirs >= self.per_person || self.all.len() >= self.in_all {
+        theirs < self.per_person && self.all.len() < self.in_all
+    }
+
+    /// Whether an answer to this person at `now` is let through; counted only if it is.
+    pub fn allow(&mut self, person: u64, now: Instant) -> bool {
+        if !self.room_for(person, now) {
             return false;
         }
+        let theirs = self.people.get(&person).map_or(0, VecDeque::len);
         if theirs == 0 && self.people.len() >= self.people_max {
             let oldest = self
                 .people

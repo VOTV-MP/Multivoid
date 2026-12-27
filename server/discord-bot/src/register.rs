@@ -1,8 +1,9 @@
 //! The commands as Discord holds them for each server, written only when they differ from the
 //! bot's table. A command of a server is used in that server only.
 
+use crate::clock::Clock;
 use crate::commands::{self, Input, Shape, COMMANDS};
-use crate::rest_error::{persist, Failure, Refused};
+use crate::rest_error::{once, persist, Failure, Refused};
 use crate::texts::Pair;
 use std::collections::{BTreeMap, HashMap};
 use twilight_http::Client;
@@ -139,12 +140,13 @@ fn set_of(commands: &[Command]) -> Vec<Set<'_>> {
 }
 
 /// Bring every server's commands to the table.
-pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) -> Result<(), Refused> {
-    let application = persist("the application's id", || async {
-        let response = http
-            .current_user_application()
-            .await
-            .map_err(|e| Failure::of(&e))?;
+pub async fn register(
+    http: &Client,
+    guilds: &[Id<GuildMarker>],
+    clock: &Clock,
+) -> Result<(), Refused> {
+    let application = persist("the application's id", clock, || async {
+        let response = once(http.current_user_application()).await?;
         response
             .model()
             .await
@@ -157,13 +159,10 @@ pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) -> Result<(), R
     };
     let ours = ours();
     for &guild in guilds {
-        let held = persist("reading the commands", || async {
+        let held = persist("reading the commands", clock, || async {
             let request = http.interaction(application);
-            let response = request
-                .guild_commands(guild)
-                .with_localizations(true)
-                .await
-                .map_err(|e| Failure::of(&e))?;
+            let asked = request.guild_commands(guild).with_localizations(true);
+            let response = once(asked).await?;
             response
                 .models()
                 .await
@@ -174,12 +173,9 @@ pub async fn register(http: &Client, guilds: &[Id<GuildMarker>]) -> Result<(), R
         if set_of(&held) == set_of(&ours) {
             continue;
         }
-        let written = persist("writing the commands", || async {
+        let written = persist("writing the commands", clock, || async {
             let request = http.interaction(application);
-            request
-                .set_guild_commands(guild, &ours)
-                .await
-                .map_err(|e| Failure::of(&e))?;
+            once(request.set_guild_commands(guild, &ours)).await?;
             Ok(())
         })
         .await?;

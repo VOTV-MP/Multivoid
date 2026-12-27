@@ -36,8 +36,10 @@ pub enum List {
 pub struct World {
     pub calls: Vec<Call>,
     pub list: List,
-    /// The next question about the application is told to come back later.
+    /// The next question about the application is refused by a global limit.
     pub limit_once: bool,
+    /// Calls whose path has one of these in it get a 429 that names no limit at all.
+    pub limited: Vec<String>,
     /// The token is no good.
     pub refuse_token: bool,
     /// A room the bot may not write in.
@@ -67,6 +69,13 @@ fn reply(status: u16, body: Value) -> Reply {
 impl World {
     fn answer(&mut self, call: &Call) -> Reply {
         let parts: Vec<&str> = call.path.trim_start_matches('/').split('/').collect();
+        if self
+            .limited
+            .iter()
+            .any(|part| call.path.contains(part.as_str()))
+        {
+            return reply(429, json!({"message": "You are being rate limited."}));
+        }
         match (call.method.as_str(), parts.as_slice()) {
             ("GET", ["v1", "lobbies"]) => self.lobbies(),
             ("GET", ["api", "v10", "applications", "@me"]) => self.application(),
@@ -114,9 +123,9 @@ impl World {
     fn application(&mut self) -> Reply {
         if std::mem::take(&mut self.limit_once) {
             let body = json!({"message": "You are being rate limited.", "retry_after": 1.0,
-                              "global": false});
+                              "global": true});
             return Reply {
-                headers: "retry-after: 1\r\n",
+                headers: "x-ratelimit-global: true\r\nretry-after: 1\r\n",
                 ..reply(429, body)
             };
         }

@@ -73,10 +73,12 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
     let start = desk.clone();
     let (guilds, notice_room) = (settings.guilds, settings.notice_room);
     let state_dir = settings.state_dir;
+    let start_clock = clock.clone();
     let mut starting = tokio::spawn(async move {
-        register::register(&start.http, &guilds).await?;
+        register::register(&start.http, &guilds, &start_clock).await?;
         if let Some(room) = notice_room {
-            start_notice::send(&start.http, room, state_dir.as_deref()).await?;
+            let state = state_dir.as_deref();
+            start_notice::send(&start.http, room, state, &start_clock).await?;
         }
         Ok::<(), Refused>(())
     });

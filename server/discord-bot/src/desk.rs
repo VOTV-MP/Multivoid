@@ -5,20 +5,24 @@ use crate::bug_pointer::Answered;
 use crate::commands::{self, Pointing};
 use crate::games;
 use crate::list_source::ListSource;
-use crate::rest_error::Failure;
+use crate::rest_error::{once, Failure};
 use crate::texts::{self, Lang};
 use crate::Fatal;
 use hyper::Uri;
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::sync::Semaphore;
 use twilight_http::Client;
 use twilight_model::application::interaction::Interaction;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
+use twilight_model::http::interaction::InteractionResponse;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
 
 /// Of each kind; past it, what is new is dropped or told the bot is busy.
 const AT_ONCE: usize = 16;
+/// Discord waits three seconds for an interaction's first answer.
+const FIRST_ANSWER_WITHIN: Duration = Duration::from_millis(2500);
 
 pub struct Desk {
     pub http: Client,
@@ -54,14 +58,8 @@ impl Desk {
         let desk = self.clone();
         tokio::spawn(async move {
             let _permit = permit;
-            let request = desk.http.interaction(interaction.application_id);
             let response = commands::say(&text);
-            if let Err(error) = request
-                .create_response(interaction.id, &interaction.token, &response)
-                .await
-            {
-                eprintln!("PelBot: answering a command: {}", Failure::of(&error));
-            }
+            desk.first_answer(&interaction, &response).await;
         });
     }
 
@@ -137,44 +135,47 @@ impl Desk {
         text: &str,
     ) -> Result<(), Failure> {
         let mentions = AllowedMentions::default();
-        self.http
+        let call = self
+            .http
             .create_message(room)
             .content(text)
             .reply(to)
             .fail_if_not_exists(false)
             .flags(MessageFlags::SUPPRESS_EMBEDS)
-            .allowed_mentions(Some(&mentions))
-            .await
-            .map(|_| ())
-            .map_err(|error| Failure::of(&error))
+            .allowed_mentions(Some(&mentions));
+        once(call).await.map(|_| ())
     }
 
-    /// "Thinking" at once, since Discord waits only three seconds. False when that failed, and
-    /// then there is nothing to complete.
+    /// "Thinking" at once, for an answer that takes longer. False when that failed, and then
+    /// there is nothing to complete.
     async fn think(&self, interaction: &Interaction) -> bool {
+        self.first_answer(interaction, &commands::later()).await
+    }
+
+    /// An interaction's first answer. False when it did not go through.
+    async fn first_answer(&self, interaction: &Interaction, answer: &InteractionResponse) -> bool {
         let request = self.http.interaction(interaction.application_id);
-        let later = commands::later();
-        let sent = request
-            .create_response(interaction.id, &interaction.token, &later)
-            .await;
-        if let Err(error) = &sent {
-            eprintln!("PelBot: answering a command: {}", Failure::of(error));
+        let call = once(request.create_response(interaction.id, &interaction.token, answer));
+        let sent = tokio::time::timeout(FIRST_ANSWER_WITHIN, call)
+            .await
+            .unwrap_or(Err(Failure::Unread("no answer in time")));
+        if let Err(failure) = &sent {
+            eprintln!("PelBot: answering a command: {failure}");
         }
         sent.is_ok()
     }
 
     /// The text in the place of "thinking".
     async fn complete(&self, interaction: &Interaction, text: &str) {
-        if let Err(error) = self
-            .http
-            .interaction(interaction.application_id)
+        let mentions = AllowedMentions::default();
+        let request = self.http.interaction(interaction.application_id);
+        let call = request
             .update_response(&interaction.token)
             .content(Some(text))
-            .allowed_mentions(Some(&AllowedMentions::default()))
-            .flags(MessageFlags::SUPPRESS_EMBEDS)
-            .await
-        {
-            eprintln!("PelBot: completing an answer: {}", Failure::of(&error));
+            .allowed_mentions(Some(&mentions))
+            .flags(MessageFlags::SUPPRESS_EMBEDS);
+        if let Err(failure) = once(call).await {
+            eprintln!("PelBot: completing an answer: {failure}");
         }
     }
 }
