@@ -101,6 +101,27 @@ constexpr BodySound kBodySounds[] = {
     {L"/Game/audio/effects/physics/impact/impact_plastic_Cue.impact_plastic_Cue", 1.25f},
 };
 
+// What a thing in the world plays to the player working on it alone, with the volume and pitch its PlaySound2D calls pass:
+// prop_coalVein_C's damageByPlayer (a pick's blow, a piece broken off, the vein spent), prop_radCrystal_C's and
+// prop_radCrystal_quartz_C's (a blow, the crystal spent) and prop_safeDoor_C's dial (its two ticks, a number kept, a code
+// right and wrong). Each runs on the machine of the player who did it and no lane runs it again on another.
+struct DeviceSound {
+    const wchar_t* path;
+    float volumeMin, volumeMax;
+    float pitchMin, pitchMax;
+};
+constexpr DeviceSound kDeviceSounds[] = {
+    {L"/Game/audio/effects/physics/impact/concrete_damage_Cue.concrete_damage_Cue", 0.8f, 0.8f, 1.2f, 1.2f},
+    {L"/Game/audio/effects/concrete_break_Cue.concrete_break_Cue", 1.f, 1.f, 0.8f, 0.8f},
+    {L"/Game/audio/effects/concrete_break2.concrete_break2", 1.f, 1.f, 1.2f, 1.2f},
+    {L"/Game/audio/effects/physics/impact/glass_impact_Cue.glass_impact_Cue", 1.f, 1.f, 2.f, 2.f},
+    {L"/Game/audio/effects/physics/break/break_glass_Cue.break_glass_Cue", 1.f, 1.f, 2.f, 2.f},
+    {L"/Game/audio/effects/tick1.tick1", 0.4f, 0.6f, 1.7f, 2.f},
+    {L"/Game/audio/sort/mechanicalssmaller1.mechanicalssmaller1", 0.3f, 0.3f, 2.f, 2.f},
+    {L"/Game/audio/sort/mechanicalssmaller2.mechanicalssmaller2", 0.5f, 0.5f, 1.5f, 1.5f},
+    {L"/Game/audio/sort/mechanicalssmaller4.mechanicalssmaller4", 0.5f, 0.5f, 1.5f, 1.5f},
+};
+
 constexpr uint64_t kRetryMs = 3000;
 
 std::vector<Entry> g_entries;
@@ -161,6 +182,12 @@ bool BodyOff() {
     return s;
 }
 
+// The drill's red arm: the devices' sounds are left out of the table.
+bool DevicesOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_devices_off);
+    return s;
+}
+
 bool IndexCheckOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_index_check_off);
     return s;
@@ -192,7 +219,7 @@ bool Ready() {
         return false;
     }
     std::vector<Entry> entries;
-    entries.reserve(cues.size() + 8 + std::size(kToolSounds));
+    entries.reserve(cues.size() + 8 + std::size(kToolSounds) + std::size(kDeviceSounds));
     for (const std::wstring& c : cues) entries.push_back({c, kAttack, kAttDefault, 1.f, 1.f, 1.f, 1.f});
     entries.push_back({kKnockPath, kKnock, kAttDefaultNoAo, 1.f, 1.f, 0.5f, 0.5f});
     entries.push_back({kBellPath, kBell, nullptr, 1.f, 1.f, 0.8f, 1.f});
@@ -208,6 +235,9 @@ bool Ready() {
             Add(entries, {t.path, kHand, kAttDefault, t.volumeMin, t.volumeMax, t.pitchMin, t.pitchMax});
     if (!BodyOff())
         for (const BodySound& b : kBodySounds) Add(entries, {b.path, kBody, kAttDefault, 1.f, 1.f, b.pitch, b.pitch});
+    if (!DevicesOff())
+        for (const DeviceSound& d : kDeviceSounds)
+            Add(entries, {d.path, kDevice, kAttDefault, d.volumeMin, d.volumeMax, d.pitchMin, d.pitchMax});
     std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path < b.path; });
     // A path named twice would give one sound two indexes: not a table to speak by.
     if (std::adjacent_find(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path == b.path; }) !=
@@ -221,7 +251,7 @@ bool Ready() {
     for (size_t i = 0; i < g_entries.size(); ++i) g_index.emplace(Folded(g_entries[i].path), static_cast<uint16_t>(i + 1));
     g_digest = DigestOf(g_entries);
     g_built = true;
-    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark, the held items' sounds and the body's sounds)",
+    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark, the held items' sounds, the body's sounds and the devices' sounds)",
             g_entries.size(), g_digest, cues.size());
     return true;
 }

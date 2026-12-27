@@ -44,9 +44,9 @@ bool JudgeOff() {
 bool Allow(coop::net::Session& session, uint8_t slot, const C::Entry& entry, const coop::net::SoundAtPayload& p,
            Refusal& why) {
     if (JudgeOff()) return true;
-    // A player's own sounds: its melee hit, its scrub of a grime decal, its hand item's use and its body's. A knock, a
-    // bell or a spark is the host's world's, whatever the sender claims.
-    if (!(entry.callers & (C::kAttack | C::kGrime | C::kHand | C::kBody))) {
+    // A player's own sounds: its melee hit, its scrub of a grime decal, its hand item's use, its body's and its work on a
+    // vein, a crystal or a safe's dial. A knock, a bell or a spark is the host's world's, whatever the sender claims.
+    if (!(entry.callers & (C::kAttack | C::kGrime | C::kHand | C::kBody | C::kDevice))) {
         why = Refusal::Caller;
         return false;
     }

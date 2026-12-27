@@ -17,6 +17,7 @@
 #include "coop/world/sound_catalog.h"
 #include "coop/world/sound_relay.h"
 #include "harness/autotest/peer_signal.h"
+#include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
@@ -56,13 +57,13 @@ constexpr int kMaxTries = 6;
 constexpr float kFarCm = 8000.f;        // the far arm's place, from the sender's body: far past any swing's reach
 constexpr int kPeers = 3;
 
-enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index, Grime, Tool, Body };
+enum class Arm : uint8_t { Off, Hit, Knock, Far, HostWorld, Index, Grime, Tool, Body, Device };
 
 Arm TheArm() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::sound_drill);
         return v == "hit" ? Arm::Hit : v == "knock" ? Arm::Knock : v == "far" ? Arm::Far
-             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : v == "grime" ? Arm::Grime : v == "tool" ? Arm::Tool : v == "body" ? Arm::Body : Arm::Off;
+             : v == "hostworld" ? Arm::HostWorld : v == "index" ? Arm::Index : v == "grime" ? Arm::Grime : v == "tool" ? Arm::Tool : v == "body" ? Arm::Body : v == "device" ? Arm::Device : Arm::Off;
     }();
     return a;
 }
@@ -77,6 +78,7 @@ const char* Tag() {
     case Arm::Grime: return "sound-grime";
     case Arm::Tool: return "sound-tool";
     case Arm::Body: return "sound-body";
+    case Arm::Device: return "sound-device";
     default: return "sound-off";
     }
 }
@@ -542,6 +544,87 @@ void BodyHost() {
            static_cast<unsigned>(c.lastPlayed), heard.c_str());
 }
 
+// ---- device ----------------------------------------------------------------------------------
+
+constexpr const wchar_t* kStruckPath = L"/Game/audio/effects/physics/impact/glass_impact_Cue.glass_impact_Cue";
+
+// Client 1: every device sound of the table loads, and the path its object has here leads back to its own entry. False
+// once it has decided.
+bool DevicePathsHold() {
+    int checked = 0;
+    for (uint16_t i = 1; i <= SC::Size(); ++i) {
+        const SC::Entry* const e = SC::Find(i);
+        if (!e || !(e->callers & SC::kDevice)) continue;
+        ++checked;
+        void* const sound = ue_wrap::asset_load::LoadObjectByPath(e->path.c_str());
+        const std::wstring path = ue_wrap::object_path::Of(sound);
+        if (sound && SC::IndexOf(path) == i) continue;
+        Decide(RV::Outcome::Fail, "the table's '%ls' %s '%ls'", e->path.c_str(), sound ? "is not found by its object's path" : "did not load",
+               path.c_str());
+        return false;
+    }
+    UE_LOGI("%sclient 1: %d device sounds load and are found", kHead, checked);
+    return true;
+}
+
+// Client 1: a pickaxe in the hand, then one blow on a crystal of its own beside it, by the crystal's own damageByPlayer.
+void DeviceActor() {
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me || g_stage > 1) return;
+    if (g_stage == 0) {
+        if (!ue_wrap::asset_load::Available()) {
+            Decide(RV::Outcome::Invalid, "client 1 has no asset loader: the table's sounds cannot be checked");
+            return;
+        }
+        if (!SC::Ready() || !DevicePathsHold()) return;   // the table is tried again on the next tick
+        const bool taken = coop::dev::drill_hand::TakeIntoHandNow(L"pickaxe", L"prop_pickaxe_C");
+        UE_LOGI("%sclient 1: a pickaxe in the hand (%d)", kHead, taken ? 1 : 0);
+        g_stage = 1;
+        g_nextTryAt = Now() + kTryEveryMs;
+        return;
+    }
+    if (Now() < g_nextTryAt) return;
+    g_nextTryAt = Now() + kTryEveryMs;
+    ++g_tries;
+    ue_wrap::FVector at{};
+    void* const crystal = E::TryGetActorLocation(me, at)
+        ? ue_wrap::item_spawn::Spawn(L"prop_radCrystal_C", {at.X + 120.f, at.Y, at.Z}) : nullptr;
+    const SR::Counts before = SR::GetCounts();
+    bool ran = false;
+    if (crystal) {
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(crystal), L"damageByPlayer"));   // `hit` stays zeroed
+        ran = f.valid() && f.Set<void*>(L"player", me) && f.Set<float>(L"damage", 1.f) && ue_wrap::Call(crystal, f);
+    }
+    const SR::Counts after = SR::GetCounts();
+    if (crystal) E::DestroyActor(crystal);
+    UE_LOGI("%sclient 1: blow %d (crystal=%d, ran=%d)", kHead, g_tries, crystal ? 1 : 0, ran ? 1 : 0);
+    if (after.notCatalogued > before.notCatalogued)
+        Decide(RV::Outcome::Fail, "client 1's blow played a sound the table does not hold for a device");
+    else if (after.playedHere > before.playedHere && after.sent == before.sent)
+        Decide(RV::Outcome::Fail, "client 1's blow played index %u here and sent nothing for it", static_cast<unsigned>(after.lastPlayedHere));
+    else if (after.playedHere > before.playedHere) {
+        g_stage = 2;
+        Enter("the other peers playing the blow");
+    } else if (g_tries >= kMaxTries)
+        Decide(RV::Outcome::Invalid, "client 1 struck %d times and the game played no sound of the table for it", g_tries);
+}
+
+void DeviceHost() {
+    const SR::Counts c = SR::GetCounts();
+    SR::Refusal why{};
+    if (const char* const refused = RefusalOtherThan(SR::Refusal::kCount, why)) {
+        const bool blind = why == SR::Refusal::NotReady || why == SR::Refusal::NoBody;
+        Decide(blind ? RV::Outcome::Invalid : RV::Outcome::Fail, "the host refused client 1's blow as '%s'", refused);
+        return;
+    }
+    std::string heard;
+    if (c.played < 1 || !PeekOf("heard", 2, heard)) return;
+    const unsigned struck = SC::IndexOf(kStruckPath);
+    const bool same = struck && c.lastPlayed == struck && heard == "index " + std::to_string(struck);
+    Decide(same ? RV::Outcome::Pass : RV::Outcome::Fail, "client 1's blow is index %u; the host played index %u and client 2 %s", struck,
+           static_cast<unsigned>(c.lastPlayed), heard.c_str());
+}
+
 // ---- far, hostworld, index -------------------------------------------------------------------
 
 // Client 1 sends the host the arm's sound once: a raw SoundAt as an honest client would not.
@@ -635,6 +718,11 @@ void Tick(coop::net::Session* session) {
     case Arm::Body:
         if (host) BodyHost();
         else if (slot == 1) BodyActor();
+        else SayHeard();
+        break;
+    case Arm::Device:
+        if (host) DeviceHost();
+        else if (slot == 1) DeviceActor();
         else SayHeard();
         break;
     case Arm::Grime:
