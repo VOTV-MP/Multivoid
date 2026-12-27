@@ -194,7 +194,8 @@ struct Copy {
 };
 std::unordered_map<std::wstring, Copy> g_copies;
 std::unordered_set<std::wstring> g_gone;      // removed here; ignored until the host's end arrives
-std::unordered_set<void*> g_loaded;           // what the load brought and the host has not named yet
+// What the load brought and the host has not named yet, each with its SlotId: a plant born at a dead one's address is not one.
+std::unordered_map<void*, R::SlotId> g_loaded;
 bool g_loadedRead = false;
 std::vector<Payload> g_inbox;
 // A plant state is 212 bytes; the cap is a few times the plants of a late save, and the host sends a changing plant again.
@@ -247,6 +248,15 @@ void ApplyInbox(std::unordered_map<std::wstring, void*>& index) {
     }
 }
 
+// Whether `plant` is one the load brought; an entry of another object at its address is a dead plant's, dropped here.
+bool LoadBrought(void* plant) {
+    const auto it = g_loaded.find(plant);
+    if (it == g_loaded.end()) return false;
+    if (R::IsSlotStill(plant, it->second)) return true;
+    g_loaded.erase(it);
+    return false;
+}
+
 void ClientPoll(coop::net::Session& s) {
     // A join's load makes and unmakes plants for its own reasons; none of that was this player.
     if (!coop::net_pump::HasAnnouncedWorldReady() || coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle) return;
@@ -254,7 +264,7 @@ void ClientPoll(coop::net::Session& s) {
     GP::List(plants);
     if (!g_loadedRead) {
         g_loadedRead = true;
-        g_loaded.insert(plants.begin(), plants.end());
+        for (void* a : plants) g_loaded[a] = R::SlotOf(a);
         UE_LOGI("plant_sync: the load brought %zu plants", g_loaded.size());
     }
     std::unordered_map<std::wstring, void*> index;
@@ -298,7 +308,7 @@ void ClientPoll(coop::net::Session& s) {
 
     // One the load did not bring and the host never named was planted here.
     for (const auto& entry : index) {
-        if (g_copies.count(entry.first) || g_loaded.count(entry.second) || g_gone.count(entry.first)) continue;
+        if (g_copies.count(entry.first) || LoadBrought(entry.second) || g_gone.count(entry.first)) continue;
         GP::Values v;
         Payload p;
         if (!GP::Read(entry.second, v) || !Describe(entry.second, entry.first, v, p)) continue;

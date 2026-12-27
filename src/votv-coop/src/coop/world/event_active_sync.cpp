@@ -218,12 +218,16 @@ void OnSetEventPost(const sg::Call& call) {
     ForgetOtherWorlds();
     const long long now = NowMs();
     if (active) {
-        const auto [it, fresh] = g_began.emplace(sender, Began{R::SlotOf(sender), Narrow(R::ClassNameOf(sender)), now});
-        if (fresh) UE_LOGI("event_active: BEGIN class=%s n=%d", it->second.className.c_str(), ReadRefcount());
+        Began& b = g_began[sender];   // a default slot names nothing: a new entry, or a dead sender's, is written anew
+        if (!R::IsSlotStill(sender, b.objIdx)) {
+            b = Began{R::SlotOf(sender), Narrow(R::ClassNameOf(sender)), now};
+            UE_LOGI("event_active: BEGIN class=%s n=%d", b.className.c_str(), ReadRefcount());
+        }
         return;
     }
     const auto it = g_began.find(sender);
-    if (it == g_began.end()) {
+    if (it == g_began.end() || !R::IsSlotStill(sender, it->second.objIdx)) {
+        if (it != g_began.end()) g_began.erase(it);
         UE_LOGI("event_active: END class=%s n=%d (began before this host watched)",
                 Narrow(R::ClassNameOf(sender)).c_str(), ReadRefcount());
         return;

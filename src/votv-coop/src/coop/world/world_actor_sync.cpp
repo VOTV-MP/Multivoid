@@ -46,7 +46,6 @@
 #include <mutex>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
 
 namespace coop::world_actor_sync {
@@ -366,29 +365,32 @@ void TickPoseStream() {
 // Mirror identity and the materialisation window (see world_actor_sync.h).
 namespace {
 std::mutex g_mirrorActorsMu;
-std::unordered_set<void*> g_mirrorActors;      // live wire-materialized mirrors on this peer
+std::unordered_map<void*, ue_wrap::reflection::SlotId> g_mirrorActors;   // live wire-materialized mirrors on this peer
 thread_local int t_materializeDepth = 0;       // nested is impossible today; a counter is still free
 }  // namespace
 
 bool IsMirroredActor(void* actor) {
     if (!actor) return false;
     std::lock_guard<std::mutex> lk(g_mirrorActorsMu);
-    return g_mirrorActors.find(actor) != g_mirrorActors.end();
+    const auto it = g_mirrorActors.find(actor);
+    if (it == g_mirrorActors.end()) return false;
+    if (ue_wrap::reflection::IsSlotStill(actor, it->second)) return true;
+    g_mirrorActors.erase(it);   // another object stands at a dead mirror's address
+    return false;
 }
 
 void ClearMirrorActors() {
-    // The set is keyed on a raw pointer and is erased on a wire destroy; a disconnect or world
-    // teardown K2-destroys the mirrors and drains the table, so it must clear here too, or a
-    // recycled allocation matching a stale entry makes IsMirroredActor answer true for a
-    // map-placed coin, which the coin gun then refuses to collect.
+    // A wire destroy erases one entry; a disconnect or world teardown K2-destroys the mirrors and drains
+    // the table, so the map is cleared here too.
     std::lock_guard<std::mutex> lk(g_mirrorActorsMu);
     g_mirrorActors.clear();
 }
 
 void NoteMirrorActor(void* actor, bool add) {
     if (!actor) return;
+    const ue_wrap::reflection::SlotId slot = add ? ue_wrap::reflection::SlotOf(actor) : ue_wrap::reflection::SlotId{};
     std::lock_guard<std::mutex> lk(g_mirrorActorsMu);
-    if (add) g_mirrorActors.insert(actor);
+    if (add) g_mirrorActors[actor] = slot;
     else     g_mirrorActors.erase(actor);
 }
 
