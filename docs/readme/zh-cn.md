@@ -41,9 +41,10 @@ Multivoid 免费，发布在两个地方：
   无需注册账号，也没有遥测。服务器会保留连接日志：IP 地址、用于识别你所装模组的密钥、所创建游戏的名称，以及加入了哪局游戏。
 - **列表会显示一局游戏的哪些信息**：游戏名称（如果房主没有另外填写，也没有隐藏自己的昵称，就是房主的昵称加上“'s game”）、存档名称、天数和模式、版本、玩家人数、房主写的简介，以及是否有密码、作弊或自定义内容。列表还会显示游戏中所有人的昵称和已玩时长，除非这局游戏有密码，或者房主关闭了**在列表中显示我游戏的玩家**（Settings > Multiplayer: Hosting > Show the players of my game in the list）。如果不想让自己的昵称出现在玩家列表、名字搜索和你所创建游戏的默认名称中，请关闭**在服务器列表中显示我的名字**（Settings > Multiplayer: Profile > Show my name in server lists）。从你下一次创建或加入的游戏起完全生效。
 - **谁能得知 IP**：列表从不显示 IP。不过，对于使用端口转发的游戏，以及房主没有选择**仅中继（隐藏你的 IP）**（Settings > Multiplayer: Connection > Route (ICE) > Relay only (hides your IP)）的“NAT 穿透 / 中继”模式的游戏，任何尝试加入的人都能得知房主的 IP。房主能看到直接连接的玩家的 IP。
-- **如何关闭主服务器和中继**：设置 > 多人游戏：连接 > 主服务器和中继（Settings > Multiplayer: Connection > Master server and relay；点击游戏设置中的**多人游戏**按钮即可打开模组的设置）。关闭后，Multivoid 不会连接任何服务器，除非你设置了自己的主服务器。“通过 IP 加入”仍然可用，在同一网络中或通过 Radmin 之类的 VPN LAN 都可以；取消勾选**显示在服务器列表中**后，也仍可创建**端口转发（UDP）**游戏。如果在游戏进行中关闭，会在这一局结束后才生效。
+- **如何关闭主服务器和中继**：设置 > 多人游戏：连接 > 主服务器和中继（Settings > Multiplayer: Connection > Master server and relay；点击游戏设置中的**多人游戏**按钮即可打开模组的设置）。关闭后，Multivoid 不会连接任何服务器，除非你设置了自己的主服务器，或者打开了模型目录（见下文）。“通过 IP 加入”仍然可用，在同一网络中或通过 Radmin 之类的 VPN LAN 都可以；取消勾选**显示在服务器列表中**后，仍可创建**端口转发（UDP）**方式的游戏。如果在游戏进行中关闭，要到这一局结束后才会生效。
 - **端口**：**NAT 穿透 / 中继**（NAT traversal / relay）模式的游戏只需开启主服务器和中继，无需其他设置：服务器列表会帮你们建立连接，因此无需任何人转发端口。在**端口转发（UDP）**（Port forwarding (UDP)）模式的游戏中，朋友直接连接到房主的电脑：房主需要把一个 UDP 端口转发到这台电脑；如果大家在同一网络中游玩，则无需转发。模式在“设置 > 多人游戏：连接 > 连接类型”中选择。
 - **不显示在服务器列表中**：创建游戏时取消勾选**显示在服务器列表中**（Show in the server browser），只有拿到你加入码的朋友才能找到这局游戏。为了让加入码可用，游戏仍会向我们的服务器登记它的 IP、名称（默认含有你的昵称，除非你在服务器列表中隐藏了它）、版本和玩家人数，但不包括谁在玩。关闭主服务器和中继时，不会向我们的服务器发送任何数据，也就没有加入码：请创建使用端口转发的游戏（同样取消勾选该项），朋友即可在同一网络中（或通过 Radmin 之类的 VPN LAN）使用“通过 IP 加入”进入游戏。
+- 主菜单和暂停菜单里的**皮肤**（Skins）以图片形式列出所有皮肤。在**模型目录**（Model catalog）标签页里可以查找《半条命》（Half-Life）的玩家模型，下载后即可换上。使用模型目录时，模组会从 GitHub 读取数据，GitHub 能看到你的 IP 地址。**转换模型**（Convert a model）可以把你自己的 `.mdl` 文件做成皮肤。
 - **F1** 在主菜单里打开服务器浏览器，在游戏世界里则打开作弊菜单，前提是先在**设置 > 多人游戏：合作规则**（Multiplayer: Co-op rules）里打开**作弊**（Cheats），它默认是关闭的。开了作弊之后，按 **Home** 可以开关自由相机。**T** 打开聊天，**F12** 保存截图。这些按键和语音按键都能在**设置 > 绑定**（Binds）里修改。语音聊天是内置的。
 - 出问题了？打开**设置 > 多人游戏：帮助 > 报告错误**（Multiplayer: Help > Report a bug）：它会保存一个日志 zip 包，其中其他玩家的地址和你的用户文件夹已被替换为占位符。请在 GitHub 上提交 [issue](https://github.com/VOTV-MP/Multivoid/issues/new) 并附上该 zip 包。错误报告只在 GitHub 上受理。优质报告的提交者会列入致谢名单。
 
@@ -108,7 +109,7 @@ Multivoid 是放在标准 UE4SS 模组文件夹中的一个 DLL。UE4SS 只负�
 
 **审阅与设计**：Moddy（[Relay](https://github.com/modestimpala/Relay)）· SentientYeet
 
-**社区**：Mkola（Discord、视频和短视频）
+**社区**：Mkola（Discord、视频和短视频）· [wootguy](https://github.com/wootguy)（《半条命》玩家模型目录）
 
 **感谢前人的工作**：
 - [MTA:SA](https://github.com/multitheftauto/mtasa-blue)：Multivoid 的架构以它为蓝本（未复制任何 MTA 代码）。
