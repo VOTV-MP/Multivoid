@@ -107,12 +107,12 @@ not broadcast. Instead a client's actions become intents the host performs (`coo
   a rack, an item extracted from a container all materialise on the client first; they go
   through the same door, class-checked at the host, born asleep where the class needs it.
 - **Births a player asked for.** The spawn menu, the toolgun, the scrap a hacksaw cuts from a prop with no key (a keyed
-  prop's cut is the host's), and the crowbar a pry hands back (its begin destroys the held one and its end spawns a new one on the
-  prying player's game only). Not by class -- the menu is the whole catalog, and the world mints those same classes
-  per peer, so a class test would double the world. They are admitted on AUTHORSHIP instead: the birth seam asks
-  whether a player's own spawn verb is on the stack, which is a fact only that instant holds, since the VM still has
-  the calling Blueprint frame there (`coop/props/prop_spawn_authoring`). Such a birth crosses as an ordinary drop
-  intent and is NOT slept on the host -- it was dropped at the player's aim and must fall there as it falls here.
+  prop's cut is the host's), the crowbar a pry hands back (its begin destroys the held one and its end spawns a new one on the
+  prying player's game only), and what the player's own body leaves (its poo effect's poo, a toilet's poo or kidney stone, a
+  bucket's poo: `coop/dev/poo_drill`). Not by class -- the menu is the whole catalog, and the world mints those same classes
+  per peer, so a class test would double the world. They are admitted on AUTHORSHIP instead: the birth seam asks whether a
+  player's own spawn verb is on the stack, which only that instant can tell, from the calling Blueprint frame
+  (`coop/props/prop_spawn_authoring`). It crosses as a drop intent and is NOT slept on the host: it must fall there too.
 
 Any other keyed prop a client creates is dropped at that door and never reaches the host: that is
 the world's own churn, which every peer produces for itself.
