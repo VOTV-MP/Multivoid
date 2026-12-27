@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/net/sha256.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/player/local_body.h"
@@ -61,9 +62,14 @@ std::string Arm() { return CF::ResolveEnum(CR::rows::skin_import_drill); }
 
 std::wstring Wide(const std::string& s) { return coop::text::FromUtf8Lossy(s.data(), s.size()); }
 
-fs::path DataDir(const wchar_t* sub) {
+fs::path SkinsDir() {  // the personal folder's skins
+    const std::wstring& own = coop::data_place::PersonalDir();
+    return own.empty() ? fs::path() : fs::path(own) / L"skins";
+}
+
+fs::path ThumbsDir() {  // the skin pictures, made again, in the package's folder
     const std::wstring data = ue_wrap::paths::ModDataDir();
-    return data.empty() ? fs::path() : fs::path(data) / sub;
+    return data.empty() ? fs::path() : fs::path(data) / L"skin_thumbs";
 }
 
 std::string Bytes(const fs::path& p) {
@@ -80,7 +86,7 @@ bool Write(const fs::path& p, const void* data, size_t size) {
 
 std::vector<fs::path> MyFiles() {
     std::vector<fs::path> mine;
-    const fs::path dir = DataDir(L"skins");
+    const fs::path dir = SkinsDir();
     if (dir.empty()) return mine;
     std::error_code ec;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
@@ -221,7 +227,7 @@ bool Figure(const std::string& skin) {
     std::error_code ec;
     std::vector<fs::path> old;
     const std::wstring prefix = Wide(skin) + L".f";
-    for (fs::directory_iterator it(DataDir(L"skin_thumbs"), ec), end; !ec && it != end; it.increment(ec))
+    for (fs::directory_iterator it(ThumbsDir(), ec), end; !ec && it != end; it.increment(ec))
         if (it->path().filename().wstring().rfind(prefix, 0) == 0) old.push_back(it->path());
     for (const fs::path& p : old) fs::remove(p, ec);
     TU::OnGT([&] { ST::Request({skin}, ST::Framing::Figure); });
@@ -296,7 +302,7 @@ bool Steps(const fs::path& model) {
     TU::StepPassed();
 
     TU::StepIs("rename-same");
-    const fs::path kept = DataDir(L"skins") / Wide(renamed.file);
+    const fs::path kept = SkinsDir() / Wide(renamed.file);
     std::error_code ec;
     const fs::file_time_type written = fs::last_write_time(kept, ec);
     if (ec) {
@@ -315,7 +321,7 @@ bool Steps(const fs::path& model) {
 
     TU::StepIs("broken-file");
     const std::string leaf = "mvdrill_broken.mvskin", junk = "not a skin file";
-    const fs::path broken = DataDir(L"skins") / Wide(leaf);
+    const fs::path broken = SkinsDir() / Wide(leaf);
     if (!Write(broken, junk.data(), junk.size())) {
         TU::Invalid("the broken file could not be written");
         return false;
@@ -339,7 +345,7 @@ bool Steps(const fs::path& model) {
     TU::StepIs("swapped-file");
     SI::Outcome swapped;
     if (!Import(model, "mvdrill_swap", swapped)) return false;
-    const fs::path target = DataDir(L"skins") / Wide(swapped.file);
+    const fs::path target = SkinsDir() / Wide(swapped.file);
     const std::string other = "other bytes put there by hand";
     if (!Write(target, other.data(), other.size())) {
         TU::Invalid("the file could not be swapped");
@@ -370,7 +376,7 @@ bool Steps(const fs::path& model) {
     if (!Import(model, "mvdrill_gone", gone) || !Wear(gone.skin)) return false;
     uint32_t said = 0, after = 0;
     TU::OnGT([&] { said = LB::SaidPickGone(); });
-    if (!fs::remove(DataDir(L"skins") / Wide(gone.file), ec)) {
+    if (!fs::remove(SkinsDir() / Wide(gone.file), ec)) {
         TU::Invalid("the worn file could not be removed by hand");
         return false;
     }

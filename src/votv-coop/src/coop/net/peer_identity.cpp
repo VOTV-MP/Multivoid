@@ -9,8 +9,8 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/mod_data/data_place.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #pragma warning(push)
 #pragma warning(disable: 4100 4127 4191 4244 4245 4267 4310 4324 4458)
@@ -302,10 +302,10 @@ static bool RunSelftestBody() {
         // answer (the SYSTEM SID), since two accounts on one install are two players only while
         // the name is derived from the account and from nothing else.
         const std::wstring a = AccountKeyFilePath();
-        check((KeyFileAcl().userSid.empty() || ue_wrap::paths::ModDataDir().empty()) == a.empty(),
+        check((KeyFileAcl().userSid.empty() || coop::data_place::PersonalDir().empty()) == a.empty(),
               "the account key path does not resolve exactly when the SID and the data folder do");
         if (!a.empty()) {
-            const std::wstring dir = ue_wrap::paths::ModDataDir();
+            const std::wstring& dir = coop::data_place::PersonalDir();
             check(a == AccountKeyFilePath() && a != KeyFilePath() &&
                   a == dir + L"\\" + AccountKeyFileName(KeyFileAcl().userSid.data(),
                                                       KeyFileAcl().userSid.size()) &&
@@ -335,7 +335,7 @@ static bool RunSelftestBody() {
     {
         const bool breakIt =
             coop::config::ResolveFlag(coop::config_registry::rows::selftest_break_identity);
-        const std::wstring dir = ue_wrap::paths::ModDataDir();
+        const std::wstring& dir = coop::data_place::PersonalDir();
         if (dir.empty()) {
             UE_LOGI("peer_identity selftest: the mod has no data folder this session -- the key-write cases are skipped");
         } else {

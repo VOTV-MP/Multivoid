@@ -5,6 +5,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/player/local_body.h"
 #include "coop/player/skin_registry.h"
 #include "coop/skin_convert/formula_model.h"
@@ -12,7 +13,6 @@
 #include "ui/multiplayer_menu.h"
 #include "ui/native_surface.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/world_identity.h"
 
@@ -46,7 +46,7 @@ bool DrillsOwn(const std::string& name) {
 }  // namespace
 
 fs::path SkinsDir() {
-    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const std::wstring& data = coop::data_place::PersonalDir();
     return data.empty() ? fs::path() : fs::path(data) / L"skins";
 }
 

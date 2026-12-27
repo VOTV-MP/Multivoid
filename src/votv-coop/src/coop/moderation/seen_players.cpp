@@ -3,6 +3,7 @@
 #include "coop/moderation/seen_players.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/mod_data/legacy_note.h"
 #include "coop/moderation/moderation.h"    // EnforceableAddress
 #include "coop/moderation/store_observer.h"
@@ -11,7 +12,6 @@
 #include "coop/text/utf8_codec.h"
 #include "coop/session/player_handshake.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #include <windows.h>
 
@@ -46,7 +46,7 @@ std::array<std::string, coop::players::kMaxPeers> g_onlineGuidBySlot{};
 coop::moderation::StoreObserver g_observer;
 
 fs::path RegistryPath() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    const std::wstring& dir = coop::data_place::PersonalDir();
     if (dir.empty()) return {};
     return fs::path(dir) / L"multivoid-players.txt";
 }

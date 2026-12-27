@@ -2,8 +2,9 @@
 // files in: the notice for a file beside the executable, the one for a folder in the game's SaveGames,
 // and the one warning for a session with no data folder.
 //
-// The mod's data (the ini, the server folders, the player profiles, the seen list, the thanks
-// cache, the identity key) lives in ue_wrap::paths::ModDataDir(). A file of the same name beside
+// A player's files (the ini, the server folders, the player profiles, the seen list, the identity
+// key) lie in coop::data_place::PersonalDir(), what the mod makes again (the ini example, the thanks
+// cache) in ue_wrap::paths::ModDataDir(). A file of the same name beside
 // the exe, and a `multivoid` folder in SaveGames, are read by nothing and are the player's: this module
 // reads, moves and deletes none of them, and says once that each is ignored and where the data lives
 // instead. It goes, with its callers and ue_wrap::paths::ExistsBesideExe, two releases after the move
@@ -42,7 +43,7 @@ void Once(LegacyFile file, const wchar_t* name);
 // Called once per start. Any thread.
 void NoteSavesFolder(const std::wstring& savesDir);
 
-// Logs once, WARN, when ue_wrap::paths::ModDataDir() is empty: the session runs on defaults and
+// Logs once, WARN, when coop::data_place::PersonalDir() is empty: the session runs on defaults and
 // saves nothing of the mod's. Silent otherwise. Any thread.
 void WarnIfNoDataFolder();
 

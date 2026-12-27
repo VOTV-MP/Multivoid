@@ -7,8 +7,8 @@
 #include "store_files.h"
 
 #include "coop/atomic_file/atomic_file.h"
+#include "coop/mod_data/data_place.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -501,7 +501,7 @@ void SweepDead(const std::wstring& parent) {
 bool Body() {
     Checker check;
     TestOff(check);
-    const std::wstring data = files::LongPath(ue_wrap::paths::ModDataDir());
+    const std::wstring data = files::LongPath(coop::data_place::DownloadedDir());
     uint64_t free = 0;
     if (data.empty()) {
         UE_LOGI("content_store selftest: the disk cases are skipped, the mod has no data folder");

@@ -4,6 +4,7 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/atomic_file/scratch_tree.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/text/name_filter.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
@@ -240,7 +241,7 @@ const Row* Find(const std::vector<Row>& rows, const std::string& key) {
 }
 
 fs::path FilePath() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    const std::wstring& dir = coop::data_place::PersonalDir();
     if (dir.empty()) return {};
     return fs::path(dir) / L"content_servers.txt";
 }

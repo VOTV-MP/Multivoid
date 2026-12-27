@@ -5,6 +5,7 @@
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"   // the seams drill's red arm
 #include "coop/config/config_registry.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/mod_data/legacy_note.h"
 #include "coop/net/blob_chunks.h"  // Fnv64, the file's integrity hash
 #include "coop/save/save_transfer.h"  // HostSlot, the world the profiles belong to
@@ -14,7 +15,6 @@
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
-#include "ue_wrap/core/paths.h"
 #include "player_profile_sets.h"  // co-located: Follow and Forget on a named folder
 
 #include <algorithm>
@@ -102,9 +102,9 @@ bool OneComponent(const std::wstring& slot) {
            slot.find_first_of(L"\\/:*?\"<>|") == std::wstring::npos;
 }
 
-// The stored sets: a folder of slots in the mod's folder, none while the mod has no folder.
+// The stored sets: a folder of slots in the personal folder, none while there is no folder.
 sets::Slots Stored() {
-    const std::wstring base = ue_wrap::paths::ModDataDir();
+    const std::wstring& base = coop::data_place::PersonalDir();
     sets::Slots at;
     if (!base.empty()) at.folder = fs::path(base) / kFolder;
     return at;

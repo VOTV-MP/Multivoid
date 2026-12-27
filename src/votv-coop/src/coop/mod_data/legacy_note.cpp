@@ -2,6 +2,7 @@
 
 #include "coop/mod_data/legacy_note.h"
 
+#include "coop/mod_data/data_place.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
@@ -62,7 +63,8 @@ void Once(LegacyFile file, const wchar_t* name) {
                 "the mod's folder", path.c_str());
         return;
     }
-    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const bool remade = file == LegacyFile::IniExample || file == LegacyFile::Thanks;
+    const std::wstring data = remade ? ue_wrap::paths::ModDataDir() : coop::data_place::PersonalDir();
     if (data.empty()) {
         UE_LOGI("legacy %ls beside the exe -- ignoring; the mod has no data folder to hold it", name);
         return;
@@ -75,14 +77,14 @@ void NoteSavesFolder(const std::wstring& savesDir) {
     const std::wstring left = savesDir + L"multivoid";
     std::error_code ec;
     if (!std::filesystem::is_directory(left, ec)) return;
-    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const std::wstring& data = coop::data_place::PersonalDir();
     UE_LOGW("data: the folder %ls is not read; copy what you want into %ls", left.c_str(),
             data.empty() ? L"the mod's folder" : data.c_str());
 }
 
 void WarnIfNoDataFolder() {
     static std::atomic<bool> warned{false};
-    if (!ue_wrap::paths::ModDataDir().empty() || warned.exchange(true)) return;
+    if (!coop::data_place::PersonalDir().empty() || warned.exchange(true)) return;
     UE_LOGW("data: the mod's data folder is missing (the identity line names the folder) -- every "
             "setting at its default, nothing saved this session");
 }

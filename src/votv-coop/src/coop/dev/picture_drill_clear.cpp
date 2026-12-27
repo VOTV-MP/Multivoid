@@ -11,7 +11,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/content_store/content_store.h"
 #include "coop/dev/posted_click.h"
-#include "ue_wrap/core/paths.h"
+#include "coop/mod_data/data_place.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ui/join_cover.h"
 #include "ui/mod_settings/mod_settings.h"
@@ -75,7 +75,7 @@ void Step(At at) {
 bool FilesOnDisk(size_t& count) {
     namespace fs = std::filesystem;
     count = 0;
-    const fs::path folder = fs::path(ue_wrap::paths::ModDataDir()) / L"content";
+    const fs::path folder = fs::path(coop::data_place::DownloadedDir()) / L"content";
     std::error_code ec;
     if (!fs::exists(folder, ec)) return !ec;
     for (fs::recursive_directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec))

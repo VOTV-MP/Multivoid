@@ -16,6 +16,7 @@
 #include "coop/content_policy/policy.h"
 #include "coop/content_policy/transfer_hud.h"
 #include "coop/content_store/content_store.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/net/bulk/bulk_send.h"
 #include "coop/net/bulk/file_type.h"
 #include "coop/net/net_clock.h"
@@ -24,7 +25,6 @@
 #include "coop/net/session.h"
 #include "coop/net/sha256.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <algorithm>
@@ -338,7 +338,7 @@ void Init() {
     Store::DevSkipHash(coop::config::ResolveFlag(coop::config_registry::rows::content_red_store_hash_off));
     g_allowAll = coop::config::ResolveFlag(coop::config_registry::rows::content_allow_all);
     coop::config::Subscribe(coop::config_registry::rows::content_keep, &OnKeepChanged);
-    Store::Start(ue_wrap::paths::ModDataDir(), KeepBound(), &coop::net::Sha256);
+    Store::Start(coop::data_place::DownloadedDir(), KeepBound(), &coop::net::Sha256);
     CP::offer::RegisterBook(
         CP::offer::Book{&BookRevision, &Store::Ready, &NamedOf, &ListNow, &MarkNow, &PendingOf, &UntoldOf, &TellOf, &Answered});
 }

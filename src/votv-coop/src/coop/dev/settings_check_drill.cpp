@@ -9,12 +9,12 @@
 #include "coop/dev/game_window.h"
 #include "coop/dev/menu_proceed.h"
 #include "coop/dev/posted_click.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/shutdown.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ui/native_dialog.h"
@@ -128,7 +128,7 @@ bool WaitUntil(const char* what, const std::function<bool()>& cond) {
     return true;
 }
 
-std::wstring DrillPath() { return ue_wrap::paths::ModDataDir() + L"\\multivoid_settings_check_drill.ini"; }
+std::wstring DrillPath() { return coop::data_place::PersonalDir() + L"\\multivoid_settings_check_drill.ini"; }
 
 bool ReadBytes(const std::wstring& path, std::string& out) {
     FILE* f = nullptr;

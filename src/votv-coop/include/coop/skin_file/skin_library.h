@@ -1,4 +1,4 @@
-// coop/skin_file/skin_library.h -- the player's own skin files: what lies in ModDataDir()/skins, checked, by name.
+// coop/skin_file/skin_library.h -- the player's own skin files: what lies in the personal folder's skins, checked, by name.
 //
 // The folder's top level is read, its `.mvskin` files; a link or anything that is no regular file is left out. A skin's
 // name is coop/player/skin_registry's file name form, from the file's id, so two files of the same bytes are one skin.

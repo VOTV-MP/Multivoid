@@ -7,12 +7,12 @@
 
 #include "config_ini_read.h"
 #include "config_internal.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session_config.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #include <windows.h>
 
@@ -93,7 +93,7 @@ static bool ParseIniLine(const std::string& line, std::string& key, std::string&
 using IniScan = internal::IniScan;
 
 static std::wstring IniPath() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    const std::wstring& dir = coop::data_place::PersonalDir();
     return dir.empty() ? std::wstring{} : dir + L"\\multivoid.ini";
 }
 

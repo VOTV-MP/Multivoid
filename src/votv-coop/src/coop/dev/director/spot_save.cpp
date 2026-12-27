@@ -10,11 +10,11 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
 #include "coop/dev/director/stand_check.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/shelter_spot.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
@@ -57,7 +57,7 @@ bool WalkOut(void* me, const ue_wrap::FVector& at, float* lengthCm) {
 }
 
 bool Append(const std::string& line) {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    const std::wstring& dir = coop::data_place::PersonalDir();
     if (dir.empty()) return false;
     std::ofstream out(std::filesystem::path(dir) / kFileName, std::ios::app | std::ios::binary);
     if (!out.is_open()) return false;

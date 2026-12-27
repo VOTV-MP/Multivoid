@@ -96,6 +96,7 @@ set(VOTVCOOP_NET_SOURCES
     src/ue_wrap/core/hot_path_guard.cpp
     src/ue_wrap/core/game_thread_id.cpp
     src/coop/atomic_file/atomic_file.cpp
+    src/coop/mod_data/data_place.cpp
     src/coop/mod_data/legacy_note.cpp
     src/coop/text/utf8_codec.cpp
     src/coop/text/case_fold.cpp

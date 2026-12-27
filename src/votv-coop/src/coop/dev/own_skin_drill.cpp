@@ -14,6 +14,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/presented_frame.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/net/sha256.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/player/local_body.h"
@@ -53,9 +54,14 @@ std::string Arm() { return CF::ResolveEnum(CR::rows::own_skin_drill); }
 
 std::wstring Wide(const std::string& s) { return coop::text::FromUtf8Lossy(s.data(), s.size()); }
 
-fs::path DataDir(const wchar_t* sub) {
+fs::path SkinsDir() {  // the personal folder's skins
+    const std::wstring& own = coop::data_place::PersonalDir();
+    return own.empty() ? fs::path() : fs::path(own) / L"skins";
+}
+
+fs::path ThumbsDir() {  // the skin pictures, made again, in the package's folder
     const std::wstring data = ue_wrap::paths::ModDataDir();
-    return data.empty() ? fs::path() : fs::path(data) / sub;
+    return data.empty() ? fs::path() : fs::path(data) / L"skin_thumbs";
 }
 
 fs::path SourceDir() { return fs::path(Wide(CF::ResolveString(CR::rows::own_skin_dir))); }
@@ -108,7 +114,7 @@ bool Restart(bool second) {
 std::string Leaf(const std::string& as) { return "mvdrill_" + as + ".mvskin"; }
 
 bool Put(const std::string& from, const std::string& as) {
-    const fs::path to = DataDir(L"skins");
+    const fs::path to = SkinsDir();
     std::error_code ec;
     if (to.empty()) return false;
     fs::create_directories(to, ec);
@@ -133,14 +139,14 @@ bool PutFolder(const std::string& from) {
 
 void Delete(const std::string& as) {
     std::error_code ec;
-    const fs::path to = DataDir(L"skins");
+    const fs::path to = SkinsDir();
     if (!to.empty()) fs::remove(to / Wide(Leaf(as)), ec);
 }
 
 void TakeOut() {
     std::error_code ec;
     std::vector<fs::path> mine;
-    const fs::path dir = DataDir(L"skins");
+    const fs::path dir = SkinsDir();
     if (dir.empty()) return;
     for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
         if (it->path().filename().wstring().rfind(kPrefix, 0) == 0) mine.push_back(it->path());
@@ -150,7 +156,7 @@ void TakeOut() {
 
 bool PutAdult(const std::string& from, const std::string& as) {
     if (!Put(from, as)) return false;
-    std::fstream file(DataDir(L"skins") / Wide(Leaf(as)), std::ios::binary | std::ios::in | std::ios::out);
+    std::fstream file(SkinsDir() / Wide(Leaf(as)), std::ios::binary | std::ios::in | std::ios::out);
     file.seekp(6);  // the .mvskin's flags byte; bit 0 says adult
     file.put(1);
     file.flush();
@@ -160,7 +166,7 @@ bool PutAdult(const std::string& from, const std::string& as) {
 }
 
 std::string NameOf(const std::string& as) {
-    std::ifstream in(DataDir(L"skins") / Wide(Leaf(as)), std::ios::binary);
+    std::ifstream in(SkinsDir() / Wide(Leaf(as)), std::ios::binary);
     const std::vector<uint8_t> data((std::istreambuf_iterator<char>(in)), std::istreambuf_iterator<char>());
     uint8_t id[32];
     if (data.empty() || !coop::net::Sha256(data.data(), data.size(), id)) return {};
@@ -312,7 +318,7 @@ void StageAtBoot() {
         std::vector<fs::path> old;
         for (const std::string& as : mine) {
             const std::wstring prefix = Wide(NameOf(as)) + L".v";
-            for (fs::directory_iterator it(DataDir(L"skin_thumbs"), ec), end; !ec && it != end; it.increment(ec))
+            for (fs::directory_iterator it(ThumbsDir(), ec), end; !ec && it != end; it.increment(ec))
                 if (prefix.size() > 2 && it->path().filename().wstring().rfind(prefix, 0) == 0) old.push_back(it->path());
         }
         for (const fs::path& p : old) fs::remove(p, ec);

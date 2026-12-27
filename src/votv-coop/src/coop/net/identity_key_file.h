@@ -22,7 +22,7 @@
 
 namespace coop::net::identity_key_file {
 
-// The file is `multivoid_identity.key` in the mod's folder (ue_wrap::paths::ModDataDir). A second
+// The file is `multivoid_identity.key` in the personal folder (coop/mod_data/data_place). A second
 // Windows account that cannot read it keeps its own beside it (`multivoid_identity_<account>.key`).
 // The file is under a private access list (this account and the system, nothing inherited),
 // re-applied at every load. Never in the ini: inis get pasted into bug reports.

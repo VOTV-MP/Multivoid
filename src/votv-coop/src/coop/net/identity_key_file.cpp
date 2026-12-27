@@ -5,10 +5,10 @@
 #include "identity_crypto.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/mod_data/legacy_note.h"
 #include "coop/net/machine_id.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -317,7 +317,7 @@ bool LoadOnce(const KeyFiles& f, const std::string& machine, uint8_t priv[kPrivK
 KeyText::~KeyText() { ::SecureZeroMemory(priv, sizeof(priv)); }
 
 std::wstring KeyFilePath() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    const std::wstring& dir = coop::data_place::PersonalDir();
     if (dir.empty()) return {};
     return dir + L"\\" + KeyFileName();
 }
@@ -332,7 +332,7 @@ std::wstring AccountKeyFileName(const uint8_t* sid, size_t n) {
 }
 
 std::wstring AccountKeyFilePath() {
-    const std::wstring dir = ue_wrap::paths::ModDataDir();
+    const std::wstring& dir = coop::data_place::PersonalDir();
     const std::vector<uint8_t>& sid = KeyFileAcl().userSid;
     if (dir.empty()) return {};
     const std::wstring name = AccountKeyFileName(sid.data(), sid.size());
@@ -514,7 +514,7 @@ Resolved Resolve(uint8_t priv[kPrivKeyBytes]) {
     f.account = AccountKeyFilePath();
     Resolved r;
     std::optional<LoadLock> lock;  // with no mod folder nothing is written, and none is taken
-    if (!f.key.empty()) lock.emplace(LockName(ue_wrap::paths::ModDataDir()));
+    if (!f.key.empty()) lock.emplace(LockName(coop::data_place::PersonalDir()));
     if (lock && !lock->held()) {
         UE_LOGW("identity: another game holds the lock of the key in %ls -- a TEMPORARY identity for this "
                 "session, nothing written", FolderOf(f.key).c_str());

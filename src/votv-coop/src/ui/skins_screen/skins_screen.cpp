@@ -9,6 +9,7 @@
 
 #include "coop/dev/skins_convert_red.h"
 #include "coop/dev/skins_screen_red.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/player/file_skin_source.h"
 #include "coop/player/local_body.h"
 #include "coop/player/roster.h"
@@ -31,7 +32,6 @@
 #include "ui/window_filter.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine_widget.h"
 #include "ue_wrap/engine/ui_menu.h"
@@ -320,7 +320,7 @@ void Delete() {
 }
 
 void OpenFolder() {
-    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const std::wstring& data = coop::data_place::PersonalDir();
     if (!data.empty()) ui::open_in_windows::ShowFolder((std::filesystem::path(data) / L"skins").wstring());
 }
 

@@ -14,12 +14,12 @@
 #include "coop/dev/frame_gaps.h"
 #include "coop/dev/presented_frame.h"
 #include "coop/dev/server_skin_red.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/net/sha256.h"
 #include "coop/player/local_body.h"
 #include "coop/player/skin_registry.h"
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #include <filesystem>
 #include <fstream>
@@ -57,7 +57,7 @@ const char* RedOf(Arm arm) {
 }
 
 fs::path FileOf(const std::string& as) {
-    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const std::wstring& data = coop::data_place::PersonalDir();
     const std::string leaf = OS::Leaf(as);
     return data.empty() ? fs::path() : fs::path(data) / L"skins" / coop::text::FromUtf8Lossy(leaf.data(), leaf.size());
 }

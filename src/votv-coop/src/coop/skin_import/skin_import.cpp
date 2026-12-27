@@ -6,6 +6,7 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/dev/skin_import_red.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/net/sha256.h"
 #include "coop/player/local_body.h"
 #include "coop/player/skin_registry.h"
@@ -15,7 +16,6 @@
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #include <windows.h>  // deleting a file through the handle that judged it
 
@@ -84,7 +84,7 @@ std::wstring Wide(const std::string& utf8) { return coop::text::FromUtf8Lossy(ut
 
 // The player's skins folder; empty when the mod has no folder.
 fs::path SkinsDir() {
-    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const std::wstring& data = coop::data_place::PersonalDir();
     return data.empty() ? fs::path() : fs::path(data) / L"skins";
 }
 

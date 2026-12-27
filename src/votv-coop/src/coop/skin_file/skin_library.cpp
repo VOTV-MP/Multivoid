@@ -3,6 +3,7 @@
 #include "coop/skin_file/skin_library.h"
 
 #include "coop/dev/skin_import_red.h"
+#include "coop/mod_data/data_place.h"
 #include "coop/net/sha256.h"
 #include "coop/player/skin_registry.h"
 #include "coop/skin_file/skin_file.h"
@@ -10,7 +11,6 @@
 #include "coop/text/utf8_codec.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/paths.h"
 
 #include <algorithm>
 #include <atomic>
@@ -114,7 +114,7 @@ bool SameView(const std::vector<Entry>& a, const std::vector<Entry>& b) {
 // The `.mvskin` files of the folder, by name; nothing read.
 std::vector<Record> ListFolder() {
     std::vector<Record> out;
-    const std::wstring data = ue_wrap::paths::ModDataDir();
+    const std::wstring& data = coop::data_place::PersonalDir();
     if (data.empty()) return out;
     std::error_code ec;
     for (fs::directory_iterator it(fs::path(data) / L"skins", ec), end; !ec && it != end; it.increment(ec)) {
