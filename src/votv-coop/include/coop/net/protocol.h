@@ -206,6 +206,11 @@ enum class ReliableKind : uint16_t {
     // LightningStrikePayload.
     LightningStrike = 14,
 
+    // Client to host: the sender's player swung beside this following Ariral, which its own copy never hears. The host judges
+    // the hand, the reach and the pace and runs the Ariral's own answer for the sender (coop/world/arir_rep_sync). Never
+    // relayed; not pre-world. Late join: none, a request is an act. AriralSwingAskPayload.
+    AriralSwingAsk = 561,
+
     // Any peer: an equipment item's world effect changed, the flashlight first. Names the item
     // class, the sender's element id, the state and the light cone; the receiver applies it to that
     // peer's puppet. ItemActivatePayload.
@@ -6373,6 +6378,12 @@ struct LightningStrikePayload {
 static_assert(sizeof(LightningStrikePayload) == 16, "LightningStrikePayload must be 16 bytes");
 static_assert(sizeof(LightningStrikePayload) <= 256 - 20 - 8,
               "LightningStrikePayload must fit in one reliable datagram");
+
+// The following Ariral a client swung beside (AriralSwingAsk).
+struct AriralSwingAskPayload {
+    uint32_t elementId;
+};
+static_assert(sizeof(AriralSwingAskPayload) == 4, "AriralSwingAskPayload must be 4 bytes");
 
 // An explosion (ExplosionSpawn): where it went off and the parameters its blast reads; the receiver spawns
 // its own copy of the class there. Not sent: debris, impact, shake, tag and the event flags.

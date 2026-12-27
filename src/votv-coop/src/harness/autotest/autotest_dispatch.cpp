@@ -10,6 +10,7 @@
 #include "harness/autotest/driveslot.h"
 #include "coop/session/join_seed.h"  // the inline seed selftest
 #include "coop/config/config.h"
+#include "coop/dev/arir_rep_drill.h"
 #include "coop/dev/atv_gate_drill.h"
 #include "coop/dev/atv_cut_drill.h"
 #include "coop/dev/atv_engine_drill.h"
@@ -359,6 +360,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::level_visit_drill, "level visit drill", &LevelVisitThread, role);
     // The ambient UFOs: the host's rolled paths reach a client's copies; a joiner is sent them at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::ufo_drill, "UFO drill", &UfoDrillThread, role);
+    // The Arirals' reputation: the host leads and judges.
+    SpawnIfEnum(coop::config_registry::rows::arir_rep_drill, "arir rep drill", &coop::dev::arir_rep_drill::Thread, role);
     // The black orb: the host judges each encounter, a client's copy runs its part.
     SpawnIfEnum(coop::config_registry::rows::orb_drill, "orb drill", &OrbDrillThread, role);
     if (!cfg::ResolveString(coop::config_registry::rows::wisp_drill).empty()) {
