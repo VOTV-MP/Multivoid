@@ -101,6 +101,11 @@ bool DevRawAppend(uint32_t eid, bool publish);
 // it) appended instead of a copy of the first. False as DevRawAppend, or when the item's record does not read.
 bool DevRawAppendActor(uint32_t eid, void* item, bool publish);
 
+// Host: whether the container `eid` has contents on their way out that `slot` was not sent yet: a birth or a change the
+// next sweep publishes, a send to retry, or a slice its feeder still holds. A guest that pockets the container now files
+// it without them. False for a prop that is no container. Game thread.
+bool OwedToSlot(uint32_t eid, int slot);
+
 // Host: send this container's live contents to one slot, forced past the unchanged-hash guard -- the truth a refused
 // client converges on. False when this is not the host, the container is not live, or the send was refused; true
 // means the send was not refused, never a delivery. Unthrottled: for a send owed once (a put commit's, one per hold);

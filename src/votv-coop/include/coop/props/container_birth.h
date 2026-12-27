@@ -49,6 +49,8 @@ void OnPeerGone(uint8_t slot);
 uint32_t EndedGone();
 uint32_t EndedExpired();
 
+// HOST: a birth with contents, or one not readable yet, that no sweep has published.
+bool HostBirthOwed(uint32_t eid);
 // HOST: whether `actor` is an awaited transfer, from this author or (authorSlot 0) from any.
 bool Awaited(void* actor, uint8_t authorSlot);
 // HOST: the author's slice landed; the transfer ends.

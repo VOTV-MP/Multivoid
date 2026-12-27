@@ -57,6 +57,7 @@ struct ActInputs {
          heldByOther = false;
     coop::element::IntentOutcome reach = coop::element::IntentOutcome::NoBody;
     bool familyFits = false;
+    bool contentsOwed = false;   // a container whose contents have not gone to the asker: it would file them away empty
 };
 ActVerdict Decide(const ActInputs& in);
 
@@ -89,7 +90,7 @@ const char* VerdictName(ActVerdict v);   // "wait" "gone" "wrong-family" "held" 
 const char* CommitName(CommitStep s);    // "bad" "abort" "target-gone" "destroy" "snack-ended" "snack-applied" "family-apply"
 }  // namespace internal
 
-enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, HeldKey, Feedback, kCount };   // Feedback: a HostRun verb waits for the asker's feedback seams
+enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, HeldKey, Feedback, Contents, kCount };   // Feedback: a HostRun verb waits for the asker's feedback seams
 
 // The counters the drills judge by. A slot outside 1..kMaxPeers-1 reads 0.
 uint32_t AnsweredFor(int slot, coop::net::PropActReason reason);   // replies sent per reason (Granted = grants)

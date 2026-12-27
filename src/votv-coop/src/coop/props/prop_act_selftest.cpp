@@ -195,6 +195,13 @@ void RunSelftest() {
         in.reach = IntentOutcome::NoBody;
         check(H::Decide(in) == H::ActVerdict::Wait, "decide: a reach that finds no body, with a body read, waits");
     }
+    {
+        H::ActInputs in = Ready();
+        in.contentsOwed = true;
+        check(H::Decide(in) == H::ActVerdict::Wait, "decide: a container whose contents are owed to the asker waits");
+        in.live = false;
+        check(H::Decide(in) == H::ActVerdict::Gone, "decide: a gone container is refused, its contents owed or not");
+    }
 
     {
         H::ActInputs in = Ready();

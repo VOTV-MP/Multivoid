@@ -27,6 +27,7 @@ ActVerdict Decide(const ActInputs& in) {
     if (in.reach == coop::element::IntentOutcome::NoBody) return ActVerdict::Wait;
     if (in.reach != coop::element::IntentOutcome::Ok) return ActVerdict::Reach;
     if (!in.familyFits) return ActVerdict::WrongFamily;
+    if (in.contentsOwed) return ActVerdict::Wait;
     return ActVerdict::Grant;
 }
 

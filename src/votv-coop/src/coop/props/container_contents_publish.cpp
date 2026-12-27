@@ -345,4 +345,12 @@ uint64_t NoReadyRetries() { return g_noReadyRetries; }
 bool NoReadyRefusedEid(uint32_t eid) { return g_noReadyEids.count(eid) != 0; }
 bool SentBaselineKnown(uint32_t eid) { return g_sent.count(eid) != 0; }
 
+bool OwedToSlot(uint32_t eid, int slot) {
+    // A box another guest threw: its thrower alone has the contents, until they land here and are relayed.
+    void* const actor = LivePropActor(eid);
+    if (actor && cb::Awaited(actor, 0) && !cb::Awaited(actor, static_cast<uint8_t>(slot))) return true;
+    return g_dirty.count(eid) != 0 || g_retry.count(eid) != 0 || cb::HostBirthOwed(eid) ||
+           RF::Get().Held(RF::ContentsKey(eid), slot);
+}
+
 }  // namespace coop::props::container_contents_sync

@@ -220,7 +220,7 @@ spends its author's arrival budget like an edit and, past it, waits in the pen r
 once. The pen holds eight per author (a ninth evicts the oldest, said), each author has at most 64 transfers in flight (its
 own oldest given up past that), and the wait ends after thirty seconds or when the thrower leaves: the empty copy is then
 published. A peer that joins during a transfer gets the container from the fan-out that completes it. A container the host
-throws publishes its contents at the express, since the mirrors are born empty, retrying while its slot is not readable.
+throws publishes its contents at the express, since the mirrors are born empty, retrying while its slot is not readable. A guest's ask to pocket or hold a container waits while its contents have not gone to that guest, or it would file the container empty (`container_contents_sync::OwedToSlot`; `kerfur_colour_drill` held, red `omega_red=box`) `[V]`; for a box another guest has just thrown the same `[?]`.
 
 Applying a slice raw-writes the receiver's own array slot and then re-derives everything a setter owns through the game's own
 verbs (the volume and mass recalculation, the display-name rebuild). The add verb cannot be the apply verb: it takes a live

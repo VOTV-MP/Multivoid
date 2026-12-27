@@ -12,5 +12,6 @@ bool AskOff();    // red ask: a guest's pick of a kerfur box's colour paints its
 bool HeldOff();   // red held: a guest's copy is not shown what its kerfur holds
 bool BindHeldBack();  // red order: a held prop's bind reaches the copy after the look, so the wait runs
 bool GiveOff();       // red give: a return drops the kerfur's item and gives it to nobody
+bool ContentsWaitOff();  // red box: a guest may pocket a container before its contents have been sent to it
 
 }  // namespace coop::dev::omega_red

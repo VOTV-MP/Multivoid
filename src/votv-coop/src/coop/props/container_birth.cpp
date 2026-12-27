@@ -177,6 +177,8 @@ void NoteHostBirth(void* actor) {
     g_hostBirths.insert(static_cast<uint32_t>(eid));
 }
 
+bool HostBirthOwed(uint32_t eid) { return g_hostBirths.count(eid) != 0; }
+
 void OnPeerGone(uint8_t slot) {
     // A transfer is bound to the peer that threw: a later occupant of the slot does not complete it.
     for (size_t i = 0; i < g_awaited.size();) {

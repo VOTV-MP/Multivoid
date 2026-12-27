@@ -5,6 +5,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/omega_red.h"  // [dev] red `box`
 #include "coop/element/registry.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
@@ -14,6 +15,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/container_contents_sync.h"  // OwedToSlot
 #include "coop/props/prop_act_destroyed.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
@@ -407,6 +409,10 @@ void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& a
     // The act's facts are the dear reads, so they come last; MTA's entry tests its cheap conditions first too
     // (trailer, action, occupant, then distance: CGame.cpp:3105-3113).
     in.familyFits = fam ? RegisteredFits(*fam, slot, q, actor) : FamilyFits(actor, q.req.family, slot);
+    // The verb files the asker's own copy, so a container's contents go to it ahead of the grant.
+    in.contentsOwed = in.familyFits && !fam && q.req.family != static_cast<uint8_t>(PropActFamily::Use) &&
+                      coop::props::container_contents_sync::OwedToSlot(q.req.eid, slot) &&
+                      !coop::dev::omega_red::ContentsWaitOff();   // [dev] red `box`
 }
 
 // The slot's reservation and the verb it was granted for move together: prop_hold keeps at most one reservation per
@@ -440,7 +446,8 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
         // A request waits where MTA answers or drops at once (a sender not joined, CGame.cpp:3025; one with an action in
         // flight, FAIL_ACTION at :3350): a peer joining mid-activity is never refused for it.
         const WaitCause cause = !in.worldReady ? WaitCause::NotReady
-                                : in.holdsReservation ? WaitCause::Reservation : WaitCause::NoBody;
+                                : in.holdsReservation ? WaitCause::Reservation
+                                : in.contentsOwed ? WaitCause::Contents : WaitCause::NoBody;
         ++g_slots[slot].waits[static_cast<int>(cause)];
         return coop::net::Served::Wait;
     }
