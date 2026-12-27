@@ -22,6 +22,12 @@ CFG_FLAG(kerfus_drill, "kerfus_drill", "dev", false, "VOTVCOOP_KERFUS_DRILL",
     "then the host possesses it, the client walks back once the haunting's energy pin shows, and the Kerfus "
     "must go off away from where it settled. A world with no Kerfus is given one. '[KERFUS-DRILL] client DONE "
     "PASS|FAIL' ends it; '[KERFUS-DRILL] INVALID' is a step that could not run.")
+CFG_FLAG(agrav_probe, "agrav_probe", "dev", false, "VOTVCOOP_AGRAV_PROBE",
+    "Probe (BOTH peers): both players stand at the bed, the host fires the zero-gravity event, and each peer logs where "
+    "every shared prop within 100 m is, by element id, to compare. '[AGRAV] host DONE' ends it.")
+CFG_FLAG(agrav_shots, "agrav_shots", "dev", false, "VOTVCOOP_AGRAV_SHOTS",
+    "With agrav_probe: each peer writes up to 40 pictures of its own view while the props float, a second apart, as "
+    "agrav-<host or client>-<n>.png among the mod's pictures. Not in a run that reads frame times.")
 CFG_FLAG(kerfus_throw_drill, "kerfus_throw_drill", "dev", false, "VOTVCOOP_KERFUS_THROW_DRILL",
     "Drill (BOTH peers): the host grabs the plain kerfur (the Kerfus) and lets it go or throws it, three times "
     "off and three on, and grabs it once more; then the client grabs it twice. Each peer says whether its Kerfus "

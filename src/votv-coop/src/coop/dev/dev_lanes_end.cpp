@@ -121,6 +121,7 @@
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
 #include "coop/dev/kerfus_throw_drill.h"  // [dev] the host throws the Kerfus; the client watches its copy
+#include "coop/dev/agrav_probe.h"  // [dev] what a client sees of the zero-gravity event
 #include "coop/dev/kerfur_menu_drill.h"  // [dev] a kerfur turned on through its menu event, nested in a watched body
 #include "coop/dev/keypad_drill.h"  // [dev] whether a client's typing lands on the host's verdict on both copies
 #include "coop/dev/lid_drill.h"  // [dev] the portable PC's lid, opened on the host and closed on the client
@@ -237,6 +238,7 @@ void EndSession() {
     coop::dev::kerfur_colour_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
     coop::dev::kerfus_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfus_throw_drill::OnDisconnect();  // [dev] back to the first phase
+    coop::dev::agrav_probe::OnDisconnect();  // [dev] back to the start
     coop::dev::kerfur_serve_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::door_drill::OnDisconnect();  // [dev] the door list and readings belong to one world
     coop::dev::door_drill_dent::OnDisconnect();  // [dev] the dent arms' door and judging belong to one world
