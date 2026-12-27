@@ -133,6 +133,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"baocoin_c", L"bndevt__baocoin_collect_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"baocoin_c.bndevt__baocoin_collect_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x7aab1d014bd75c55ull},
     {L"basecleaner_trashbits_c", L"receivebeginplay", L"basecleaner_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xf0dee50834ff2714ull},
     {L"basewindow_c", L"cleansponge", L"basewindow_c.cleansponge", 0xfc4ecccfadebd9d3ull, 0x4b904ddf15774f68ull},
+    {L"bedevent_c", L"woken", L"bedevent_c.woken", 0x6a2d5d90ab51fa2dull, 0x08befe5781ef885dull},
     {L"beehivebranch_c", L"getbee", L"beehivebranch_c.getbee", 0x6a2d5d90ab51fa2dull, 0x713f27f6971145dbull},
     {L"beehivebranch_c", L"loaddata", L"beehivebranch_c.loaddata", 0x1b94a3f408b8535aull, 0xb1e7da6f824bf4c3ull},
     {L"beehivebranch_c", L"receivedestroyed", L"beehivebranch_c.receivedestroyed", 0x6a2d5d90ab51fa2dull, 0x4ffc856bc0cd89d2ull},
