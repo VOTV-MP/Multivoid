@@ -13,10 +13,12 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
 #include <chrono>
+#include <optional>
 
 namespace coop::deck_play_sync {
 namespace {
@@ -52,6 +54,17 @@ std::atomic<int> g_finDepth{0};
 uint32_t g_seenGen = 0;
 uint32_t g_appliedGen = 0;
 
+// Play can precede the next signal list poll by a second.
+constexpr auto kRowWait = std::chrono::seconds(5);
+struct PendingPlay {
+    coop::net::PlayDeckEventPayload play;
+    uint8_t senderSlot;
+    Clock::time_point deadline;
+};
+std::optional<PendingPlay> g_pending;
+
+void OnWorldChange() noexcept { g_pending.reset(); }
+
 // detour -> Tick handoff ring (the desk_snd_fx contract: the Func-patch
 // callback runs deep inside dispatch -- no locks, no engine calls, no sends).
 struct RingEntry {
@@ -70,11 +83,7 @@ std::atomic<uint64_t> g_firesDeactivate{0};
 std::atomic<uint64_t> g_sigHits{0};
 Clock::time_point g_nextCounterLog{};
 
-// Dev self-test ([dev] deck_selftest=1): host-only reflected organic
-// Activate -> (2 s later) Deactivate on signalSound. Proves patch fire /
-// routing match / organic classification / wire crossing / gen mint; the
-// client's gate-precheck WARN and stale-gen drop lines are the expected
-// receiver-side evidence on a fresh smoke save (empty deck list).
+// On an empty deck the self-test stop cancels the waiting play.
 int g_selfTestStage = 0;  // 0=idle 1=armed-activate 2=armed-deactivate 3=done
 Clock::time_point g_selfTestDue{};
 
@@ -84,6 +93,7 @@ void OnDeckActivate(void* context, void* /*sourceObject*/, void* /*result*/) {
     // (Total Activate fires are already counted by the desk sound counter.)
     if (coop::desk_snd_fx::InWireApply() || !g_armed.load(std::memory_order_relaxed)) return;
     if (!DA::IsSignalSound(context)) return;
+    g_pending.reset();
     g_sigHits.fetch_add(1, std::memory_order_relaxed);
     int32_t idx = -1;
     CD::Scalars sc;
@@ -144,16 +154,52 @@ void SendEdge(coop::net::Session* s, uint8_t op, int32_t idx, uint32_t gen) {
         s->SendReliableToSlot(0, coop::net::ReliableKind::PlayDeckEvent, &p, sizeof(p));
 }
 
+void ApplyPlay(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
+    CD::Scalars sc;
+    if (!CD::EnsureResolved() || !CD::Instance() || !CD::ReadScalars(sc)) {
+        UE_LOGW("deck_play: desk unavailable for play gen=%u", p.gen);
+        return;
+    }
+    if (!sc.activePlay) {
+        UE_LOGW("deck_play: deck inactive for play gen=%u", p.gen);
+        return;
+    }
+    // Prime the input mirror before playback so the selection never echoes.
+    coop::net::DeskInputPayload ip{};
+    ip.field = static_cast<uint8_t>(coop::net::DeskInputField::PlaySelectIndex);
+    ip.intVal = p.selectIndex;
+    coop::desk_input_sync::OnDeskInput(ip, senderSlot);
+    {
+        coop::desk_snd_fx::ScopedWireApply guard;
+        if (!CD::CallDeckPlaySignal()) {
+            UE_LOGW("deck_play: playSignal replay failed (gen=%u)", p.gen);
+            return;
+        }
+    }
+    g_appliedGen = p.gen;
+    static uint64_t s_n = 0;
+    UE_LOGI("deck_play: applied play idx=%d gen=%u from slot %u (n=%llu)",
+            p.selectIndex, p.gen, senderSlot, (unsigned long long)(++s_n));
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
 }
 
 void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running()) { g_armed.store(false, std::memory_order_relaxed); return; }
-    g_armed.store(s->connected(), std::memory_order_relaxed);
+    const bool running = s && s->running();
+    const bool connected = running && s->connected();
+    g_armed.store(connected, std::memory_order_relaxed);
+    if (!connected) g_pending.reset();
+    if (!running) return;
+    if (g_pending && Clock::now() >= g_pending->deadline) {
+        UE_LOGI("deck_play: wait expired idx=%d gen=%u", g_pending->play.selectIndex, g_pending->play.gen);
+        g_pending.reset();
+    }
 
     // Lazy latched seam install: DA gives the engine-class UFunctions +
     // the signalSound cache; fin resolves once DA holds a live desk.
@@ -187,6 +233,7 @@ void Tick() {
         for (int i = 0; i < g_ringN; ++i) {
             const RingEntry& e = g_ring[i];
             if (e.op == 0) {
+                g_pending.reset();
                 const uint32_t gen = ++g_seenGen;
                 g_appliedGen = gen;
                 SendEdge(s, 0, e.selectIndex, gen);
@@ -219,14 +266,14 @@ void Tick() {
                 g_selfTestDue = now + std::chrono::seconds(5);  // desk not up yet -- re-arm
             } else {
                 const bool ok = DA::SelfTestSignalSound(true);
-                UE_LOGI("deck_play: SELFTEST activate %s (expect organic play + client gate-WARN)",
+                UE_LOGI("deck_play: SELFTEST activate %s (expect organic play)",
                         ok ? "fired" : "FAILED");
                 g_selfTestStage = 2;
                 g_selfTestDue = now + std::chrono::seconds(2);
             }
         } else if (g_selfTestStage == 2 && now >= g_selfTestDue) {
             const bool ok = DA::SelfTestSignalSound(false);
-            UE_LOGI("deck_play: SELFTEST deactivate %s (expect organic stop + client stale-drop)",
+            UE_LOGI("deck_play: SELFTEST deactivate %s (expect organic stop)",
                     ok ? "fired" : "FAILED");
             g_selfTestStage = 3;
         }
@@ -245,58 +292,42 @@ void Tick() {
     }
 }
 
+void OnSignalAppended(int32_t count) {
+    if (!g_pending || count <= g_pending->play.selectIndex) return;
+    const PendingPlay pending = *g_pending;
+    g_pending.reset();
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (s && s->connected() && Clock::now() < pending.deadline)
+        ApplyPlay(pending.play, pending.senderSlot);
+}
+
 void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s) return;
-    if (p.op > 1) {
-        UE_LOGW("deck_play: op=%u out of range (from slot %u) -- dropping", p.op, senderSlot);
+    if (!s || !s->connected() || senderSlot >= coop::net::kMaxPeers || !p.gen) return;
+    if (p.op > 1 || (p.op == 0 && p.selectIndex < 0)) {
+        UE_LOGW("deck_play: invalid op=%u idx=%d from slot %u", p.op, p.selectIndex, senderSlot);
         return;
     }
-    if (g_seenGen < p.gen) g_seenGen = p.gen;  // max-merge: our next mint stays above
+    if (g_seenGen < p.gen) g_seenGen = p.gen;
 
-    if (p.op == 0) {  // play
-        if (p.selectIndex < 0) {
-            UE_LOGW("deck_play: play idx=%d invalid (from slot %u) -- dropping",
-                    p.selectIndex, senderSlot);
-            return;
-        }
-        if (!CD::EnsureResolved() || !CD::Instance()) {
-            UE_LOGW("deck_play: play gen=%u dropped -- desk unresolved (one silent track)", p.gen);
-            return;
-        }
-        CD::Scalars sc;
-        if (!CD::ReadScalars(sc)) return;
+    if (p.op == 0) {
+        if (g_pending && p.gen <= g_pending->play.gen) return;
+        g_pending.reset();
         const int32_t count = ue_wrap::saved_signals::Count();
-        if (!sc.activePlay || count <= p.selectIndex) {
-            // Divergence-capable gates only (activePlay lag / append in
-            // flight); the decoded>=size gate cannot diverge (rows are
-            // byte-identical). Skip = one silent track, self-heals -- and
-            // never lets the mirror's native deny BEEP fire falsely.
-            UE_LOGW("deck_play: play idx=%d gen=%u gates failed (activePlay=%d count=%d) "
-                    "-- skipped (self-heals at the next press)",
-                    p.selectIndex, p.gen, sc.activePlay ? 1 : 0, count);
+        if (count <= p.selectIndex) {
+            g_pending = PendingPlay{p, senderSlot, Clock::now() + kRowWait};
+            UE_LOGI("deck_play: waiting for row idx=%d gen=%u count=%d", p.selectIndex, p.gen, count);
             return;
         }
-        // selectIndex rides through the desk-input apply author: a guarded field write
-        // and an echo prime, which is what closes the scroll-then-play race.
-        coop::net::DeskInputPayload ip{};
-        ip.field = static_cast<uint8_t>(coop::net::DeskInputField::PlaySelectIndex);
-        ip.intVal = p.selectIndex;
-        coop::desk_input_sync::OnDeskInput(ip, senderSlot);
-        {
-            coop::desk_snd_fx::ScopedWireApply guard;
-            if (!CD::CallDeckPlaySignal()) {
-                UE_LOGW("deck_play: playSignal replay failed (gen=%u)", p.gen);
-                return;
-            }
-        }
-        g_appliedGen = p.gen;
-        static uint64_t s_n = 0;
-        UE_LOGI("deck_play: applied play idx=%d gen=%u from slot %u (n=%llu)",
-                p.selectIndex, p.gen, senderSlot, (unsigned long long)(++s_n));
+        ApplyPlay(p, senderSlot);
         return;
     }
 
+    if (g_pending && p.gen >= g_pending->play.gen) {
+        UE_LOGI("deck_play: stop gen=%u cancelled pending play gen=%u", p.gen, g_pending->play.gen);
+        g_pending.reset();
+        if (p.gen != g_appliedGen) return;
+    }
     // stop: the gen guard -- only the CURRENT playback's stop applies.
     if (g_appliedGen == 0 || p.gen != g_appliedGen) {
         UE_LOGI("deck_play: stale stop gen=%u dropped (applied=%u, from slot %u)",
@@ -312,7 +343,12 @@ void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
     UE_LOGI("deck_play: applied stop gen=%u from slot %u", p.gen, senderSlot);
 }
 
+void OnPeerLeft(int slot) {
+    if (g_pending && g_pending->senderSlot == slot) g_pending.reset();
+}
+
 void OnDisconnect() {
+    g_pending.reset();
     g_seenGen = 0;
     g_appliedGen = 0;
     g_ringN = 0;

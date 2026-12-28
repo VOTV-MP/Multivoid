@@ -229,7 +229,12 @@ second under the append-at-tail invariant, and mirrored as appends and content-k
 (`coop/interactables/signal_sync`, `coop/interactables/signal_wire`). Playback is a
 presser-authored edge at the audio seam: the only activate site in the desk is the play verb and
 the only deactivate is stop, so an organic activate is "someone started playback" and any peer may
-stop (`coop/interactables/deck_play_sync`). A client's press on the desk's save family -- SAVE and
+stop (`coop/interactables/deck_play_sync`). If play arrives before its saved row, the receiver waits up to
+five seconds. When an append makes the selected index available, the receiver plays it once if the deck
+is active. A newer play replaces the request. A stop at the same or a higher generation cancels it,
+as do a world change, the sender leaving and a disconnect `[?]`.
+
+A client's press on the desk's save family -- SAVE and
 DELETE, the deck's drive button and send, the refiner's upload, start and stop -- is refused on its
 machine and sent to the host, which replays it with the presser's puppet when what the button acts
 on matches its own desk; the profile stat it makes goes back to the presser, and its hints, glossary entry
@@ -266,8 +271,8 @@ out of its inventory; the drop intent names the key the pocket parked) gets them
 before its canonical goes, where the host's empty rows had emptied it on every peer (VOTV-MP/Multivoid#192): a new box that
 merely reuses the key keeps its own rows `[?]` (`coop/dev/drive_box_drill`, a drive box through the inventory and its
 `reuse` arm; the reds, `drive_box_restore_off` and `drive_box_placed_gate_off`, leave the placed box empty and fill the
-new one). A box's record carries its 16 rows as signals, past the hand lane's old bound of 8, so a held
-box's record was refused; the bound is 16 rows and 12 KB (16 rows at the wire's caps weigh 9.5 KB). A slot freezes the drive it takes, and only a
+new one). A held box carries up to 16 signal rows. Their photos count toward the
+[hand record limit](players.md#what-the-player-holds-and-toggles) `[?]`. A slot freezes the drive it takes, and only a
 grab takes one out -- the drive ejects itself, and the grab unfreezes it -- so a peer applying
 another's eject leaves the unfreeze to that grab's own hold, which reaches the drive through the prop
 lane: its first pose unfreezes the copy, and its release leaves the holder's flags

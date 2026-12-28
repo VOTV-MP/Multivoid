@@ -3,6 +3,7 @@
 #include "coop/interactables/signal_sync.h"
 
 #include "coop/config/config.h"  // ReadEnv (drill mutate knob)
+#include "coop/interactables/deck_play_sync.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
@@ -195,6 +196,7 @@ ApplyVerdict ApplyRowBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) 
     }
     UE_LOGI("signal_sync: applied row from slot %u ('%ls' lvl %d)",
             static_cast<unsigned>(senderSlot), row.name.c_str(), row.level);
+    coop::deck_play_sync::OnSignalAppended(n);
     return ApplyVerdict::Applied;
 }
 

@@ -39,12 +39,12 @@ void Tick();
 // visibility: if fin turns out to be EX-dispatched, so the bracket never fires, every natural-end
 // stop is dropped by the guard and no restarted, higher-gen playback is cross-killed.
 //
-// Apply pre-checks active_play and index validity -- rows are byte-identical across peers, so the
-// decoded gate cannot diverge, and a failed check is a WARN plus one silent track, self-healing --
-// then routes selectIndex through the DeskInput apply author, whose write-plus-echo-prime closes
-// the scroll-then-play race where the 250 ms poll's delta does not exist yet, and finally calls
-// reflected playSignal() or stopSound() under the shared audio-seam wire guard.
+// One play can wait for its saved row. A stop at or above its generation cancels the wait.
 void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot);
+
+// The game accepted an append and the list now holds count rows.
+void OnSignalAppended(int32_t count);
+void OnPeerLeft(int slot);
 
 // Full state reset (gen counters, ring, self-test latch). Wired into the
 // subsystems.cpp teardown fanout -- every session-end path runs it.
