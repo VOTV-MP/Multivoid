@@ -94,6 +94,7 @@ enum class Tag : uint16_t {
     kGhostCar = 77,      // the ghost car's drill: the host's mark behind its car's birth and behind its strike
     kChamber = 78,       // the teleport chamber's drill: the host's two marks behind its chamber's and gun's births, each the id
     kRodStrike = 79,     // the lightning rod's drill: the host's mark behind its strikes
+    kFiretank = 80,     // the Firetank's drill: a step's word in the top byte, its element id or count below it
     kCamera = 81,       // the laptop camera drill: a word in the top byte, the sender's slot below it, a value in the low half
     kDeskBlast = 82,    // the desk blast drill: a word in the top byte, the sender's slot below it, a value in the low half
     kLightString = 83,  // the strings of lights' drill: the guest's asks are all sent ahead of this; the host's words too

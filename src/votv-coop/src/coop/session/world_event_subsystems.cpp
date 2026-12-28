@@ -2,6 +2,7 @@
 
 #include "coop/session/world_event_subsystems.h"
 
+#include "coop/creatures/firetank_sync.h"
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"  // the Thunder Wisp's zap for every player
 #include "coop/dev/perf_probe.h"
@@ -44,6 +45,7 @@ void Install(coop::net::Session& session) {
     coop::cookier_sync::Install(&session);  // the Cookier's walk on every machine
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
     coop::hole_sync::Install(&session);  // the Hole Repair's guards hunt every player
+    coop::firetank_sync::Install(&session);  // the Firetank's flame on every machine
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
     coop::hexpillar_sync::Install(&session);  // the basalt pillars: their growth, and the standing ones
@@ -81,6 +83,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::obelisk_sync::OnDisconnect();
     coop::event_box_authority::OnDisconnect();
     coop::flyover_sync::OnDisconnect();
+    coop::firetank_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
     coop::hexpillar_sync::OnDisconnect();
     coop::rod_strike::OnDisconnect();

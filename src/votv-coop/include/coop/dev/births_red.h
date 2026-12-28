@@ -5,7 +5,8 @@
 //   host   a creature born while a drill step's body runs is not enrolled.
 //   load   the save load is not told apart, so a guest's own save load is refused its creatures.
 //   table  of the table of one player's own births only the creatures' rows are read.
-//   brings a guest's save load bears the classes the host's snapshot brings (the Eries, the basalt pillars).
+//   brings a guest's save load bears the classes the host's snapshot brings (the Eries, the basalt pillars,
+//          the Firetank).
 //   tv     a guest runs a TV spawner's begin play (read by coop/world/spawn_authority).
 
 #pragma once

@@ -220,6 +220,7 @@
 #include "coop/dev/puppet_gravgun_drill.h"   // [dev] a puppet's gravity gun component ticks nowhere but its owner's machine
 #include "coop/dev/detector_drill.h"   // [dev] the metal detector lane: a client's checks reach the host, a forged far one does not
 #include "coop/dev/vending_drill.h"   // [dev] a vending machine's coins, buys and stock are the host's
+#include "coop/dev/firetank_drill.h"  // [dev] the Firetank reaches a guest
 #include "coop/dev/cremator_fuel_drill.h"   // [dev] the cremator's fuel, valve and nozzle are the host's
 #include "coop/dev/erie_drill.h"   // [dev] the living Erie is the host's
 #include "coop/dev/state_events_drill.h"   // [dev] the balance, alarm and drive slots told by the game's events
@@ -609,6 +610,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::rack_birth_drill::Tick();  // [dev] the rack birth drill (a latched read when off)
     coop::dev::burn_revive_drill::Tick();  // [dev] the burn revive drill (a latched read when off)
     coop::dev::rename_drill::Tick();  // [dev] the rename drill (a latched enum read when off)
+    coop::dev::firetank_drill::Tick(&session);  // [dev] the Firetank's drill (a latched enum read when off)
     coop::dev::gameover_drill::Tick();  // [dev] the game-over drill (a latched enum read when off)
     coop::dev::skin_muffle_drill::Tick(&session);  // [dev] a skin's body muffles no sound (a latched read when off)
     coop::dev::dead_body_drill::Tick(&session);  // [dev] the dead body drill (a latched read when off)

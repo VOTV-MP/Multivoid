@@ -12,6 +12,7 @@
 
 #include "world_actor_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/creatures/firetank_sync.h"  // the Firetank's and its box's birth values
 #include "coop/creatures/piramid_sync.h"  // the piramid heading
 
 #include "coop/config/config.h"
@@ -135,6 +136,11 @@ bool IsAllowlistedClassNameW(const std::wstring& nm) {
 // connect snapshot, which the repair path re-fires per slot.
 void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor) {
     p.birthLen = 0;
+    static_assert(coop::firetank_sync::kBirthMax <= sizeof(p.birth), "the Firetank's birth must fit the blob");
+    if (const uint8_t n = coop::firetank_sync::ReadBirth(actor, p.birth)) {  // a Firetank's flame, or its box's fall
+        p.birthLen = n;
+        return;
+    }
     if (actor && coop::world_actor_fire::IsFireClass(cls)) {   // a ground fire: its box, its size and its rate
         static_assert(coop::world_actor_fire::kBirthBytes <= sizeof(p.birth), "the fire's birth vars must fit the blob");
         // The fire drill's red arm: the fire is sent with no birth content, so its mirror is made with the class defaults.

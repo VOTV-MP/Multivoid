@@ -7,6 +7,7 @@
 
 #include "world_actor_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/creatures/firetank_sync.h"  // the Firetank's flame and its box's fall
 #include "coop/creatures/piramid_sync.h"  // the heading, look and wisp-target consumers
 #include "coop/dev/births_drill.h"   // [dev] the births drill: a mirror made
 #include "coop/dev/wa_keep_drill.h"  // [dev] the keep drill: a mirror materialized
@@ -288,6 +289,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     coop::prop_act_state::Retry(spawned, payload.elementId);  // a state that came before its copy (a snowman's look at a join)
     coop::flyover_sync::OnMirrorMaterialized(spawned);  // the mothership flies its ships on its own tick
     coop::hole_sync::OnMirrorMaterialized(spawned);  // the Igetis's beams follow its hands on its own tick
+    coop::firetank_sync::OnMirrorMaterialized(spawned, payload.birth, payload.birthLen);  // the box falls, the flame shows
     coop::piramid_sync::OnMirrorMaterialized(spawned);  // the pyramid's beams, look-at and hover run on its own tick
     coop::hexpillar_sync::OnMirrorMaterialized(payload.elementId, spawned);  // a pillar takes a growth that came first
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the

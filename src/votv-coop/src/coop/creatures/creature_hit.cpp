@@ -3,6 +3,7 @@
 #include "coop/creatures/creature_hit.h"
 
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/creatures/firetank_sync.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 
@@ -24,6 +25,7 @@ bool IsCreature(void* actor) {
 }
 
 bool IsDelivered(void* actor) {
+    if (coop::firetank_sync::IsFlame(actor)) return true;  // a Firetank's flame, whose copy burns nobody
     if (ue_wrap::ambient_creature::IsWalker(actor)) return true;  // a prop, not an Npc, and its copy's timers are off
     // The Thunder Wisp's zap, which its mirror on a client never makes (its tick is parked there).
     if (actor && R::ClassNameOf(actor) == L"hoelUfoAttack_C") return true;

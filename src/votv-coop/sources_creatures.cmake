@@ -73,6 +73,7 @@ set(VOTVCOOP_CREATURES_SOURCES
     src/coop/creatures/creature_carry.cpp
     src/coop/creatures/creature_shove.cpp
     src/coop/creatures/let_go_request.cpp
+    src/coop/creatures/firetank_sync.cpp
     src/coop/creatures/follower_host.cpp
     src/coop/creatures/gun_thief_host.cpp
     src/coop/creatures/orb_authority.cpp

@@ -3,7 +3,7 @@
 // several per-type siblings sharing one stream manager; this is that shape. The lane that owns
 // these elements, and the wire they ride, is `coop::world_actor_sync`.
 //
-// It mirrors the 18 allowlisted NON-Character actors that the Character-only NPC mirror cannot
+// It mirrors the allowlisted NON-Character actors that the Character-only NPC mirror cannot
 // replicate: the event bodies (gray saucers, the Rozital mothership, ariral ships, the sky UFO,
 // the space jellyfish, the firetank) plus the sell-gun coin and the sandbox sub-pawn.
 // `npc_pose_drive` drives position, YAW-ONLY rotation and DriveCharacterMovement -- the last

@@ -18,6 +18,7 @@
 #include "coop/interactables/serverbox_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/photo/photo_flash_sync.h"
+#include "coop/creatures/firetank_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/arir_tower_ship_sync.h"
@@ -299,6 +300,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::soltomia_sync::OnCue(payload)) return;  // the garage Soltomia on every machine
     if (coop::flyover_sync::OnCue(payload)) return;  // the sixth week's flyovers on every machine
     if (coop::hole_sync::OnCue(payload)) return;  // the Hole Repair's shots and its Igetis
+    if (coop::firetank_sync::OnCue(payload)) return;  // a Firetank's flame
     if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
     if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
     if (coop::fridge_knock_sync::OnCue(payload)) return;  // the basement fridge's knocks
