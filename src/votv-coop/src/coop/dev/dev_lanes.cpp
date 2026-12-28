@@ -60,6 +60,7 @@
 #include "coop/dev/nametag_drill.h"  // [dev] a prop's nametag is the host's, on every peer
 #include "coop/dev/server_upgrade_drill.h"  // [dev] a client's install and take-out at a server box
 #include "coop/dev/server_drill.h"  // [dev] a server box's break is the host's; a client's repair runs there
+#include "coop/dev/easter_drill.h"  // [dev] the Easter event, one event
 #include "coop/dev/camera_drill.h"  // [dev] a picked-up camera: does it stick to its wall again, and by whose hand
 #include "coop/dev/sleepingbag_drill.h"  // [dev] a sleeping bag unrolls and folds on both peers, one for one
 #include "coop/dev/notebook_drill.h"  // [dev] a notebook's page is written at one peer's editor and read on the others
@@ -440,6 +441,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::dronesack_drill::Tick(&session);  // [dev] the drone sack drill (a single bool read when off)
     coop::dev::server_upgrade_drill::Tick(&session);  // [dev] the server upgrade drill (a single bool read when off)
     coop::dev::server_drill::Tick(&session);  // [dev] the server break drill (two short string compares when off)
+    coop::dev::easter_drill::Tick(&session);  // [dev] the Easter drill (a latched read when off)
     coop::dev::camera_drill::Tick(&session);  // [dev] the camera re-stick drill (a latched bool read when off)
     coop::dev::charger_drill::Tick(&session);  // [dev] the battery charger drill (a latched bool read when off)
     coop::dev::sleepingbag_drill::Tick(&session);  // [dev] the sleeping-bag drill (a latched string compare when off)

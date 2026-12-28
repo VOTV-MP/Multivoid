@@ -44,6 +44,7 @@
 #include "coop/interactables/desk_short_sync.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/interactables/drone_sync.h"
+#include "coop/world/easter_sync.h"
 #include "coop/world/event_cue_sync.h"
 #include "coop/creatures/creature_show_host.h"  // the shows' hooks go on before the creatures are sent
 #include "coop/creatures/ambient_creature_sync.h"
@@ -286,6 +287,7 @@ void ConnectReplayForSlot(int slot) {
     coop::piramid_sync::QueueConnectBroadcastForSlot(slot);
     // The cue lane's late-join answer: re-send the live cosmetic cue emitters, so a mid-shower
     // joiner replays the emitter.
+    coop::easter_sync::QueueConnectBroadcastForSlot(slot);  // where the ominous bunny stands with its eggs
     coop::event_cue_sync::QueueConnectBroadcastForSlot(slot);
     coop::ambient_creature_sync::QueueConnectBroadcastForSlot(slot);  // every tree again
     coop::ambient_fixture_sync::QueueConnectBroadcastForSlot(slot);  // every hole, branch and warp arrow again

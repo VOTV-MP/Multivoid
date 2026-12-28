@@ -18,6 +18,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/easter_red.h"
 #include "coop/net/session.h"
 #include "coop/world/world_actor_sync.h"  // a mirrors-only row: whether the actor is a mirror
 #include "ue_wrap/core/log.h"
@@ -130,6 +131,13 @@ UE_FACT_FN(kRowRunTriggerCookier, "spawn_authority", L"cookier_C", L"runTrigger"
 // Skerfuro walk (kerfuroTimer) is each player's own by design and stays.
 UE_FACT_FN(kRowPossessAllKerfus, "spawn_authority", L"kerfusPossessor_C", L"possssss", Declared);
 UE_FACT_FN(kRowManualMurderfur, "spawn_authority", L"kerfusPossessor_C", L"manualSpawnMurderfur", Declared);
+// The Easter event: the zone counts the carrots in the well and ends them, the egg places and the bunny lay props, and the
+// angry bunny's shot timer runs on every copy. The host's do all of it; a client's bunny shows the host's steps
+// (coop/world/easter_sync).
+UE_FACT_FN(kRowEasterZoneTick, "spawn_authority", L"easterZone_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowEasterEggLaid, "spawn_authority", L"easterEggSpawn_C", L"spawnEgg", Declared);
+UE_FACT_FN(kRowBunnyThrow, "spawn_authority", L"ominousBunny_C", L"throwItems", Declared);
+UE_FACT_FN(kRowAngryBunnyLasers, "spawn_authority", L"superHolyShitAngryBunny_C", L"fireLasers", Declared);
 UE_FACT_FN(kRowTardisSphere, "spawn_authority", L"tardis_C",
            L"BndEvt__tardis_Sphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowSpawnGoreSlithersSpawner, "spawn_authority", L"goreSlithersSpawner_C", L"spawn", Declared);
@@ -292,6 +300,10 @@ constexpr Row kRows[] = {
     {&kRowManualMurderfur,                "kerfusPossessor.manualSpawnMurderfur"},
     // The TARDIS leaves 10 s after anything enters its sphere: a client's copy leaves at the host's word
     // (coop/world/screen_visit_sync).
+    {&kRowEasterZoneTick,                 "easter.zoneTick"},
+    {&kRowEasterEggLaid,                  "easter.spawnEgg"},
+    {&kRowBunnyThrow,                     "easter.throwItems"},
+    {&kRowAngryBunnyLasers,               "easter.fireLasers"},
     {&kRowTardisSphere,                   "tardis.sphere"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
@@ -388,6 +400,7 @@ bool LeftOutByRedArm(const char* tag) {
     if (strikeArm && std::strcmp(tag, "outsideChurch.fireLightningAtPlayer") == 0) return true;
     static const bool erieArm = coop::config::ResolveFlag(::coop::config_registry::rows::erie_rows_off);
     if (erieArm && std::strncmp(tag, "erie", 4) == 0) return true;
+    if (std::strncmp(tag, "easter.", 7) == 0 && coop::dev::easter_red::Is(coop::dev::easter_red::Red::Rows)) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow) ||
            (tardisArm && tardisRow);

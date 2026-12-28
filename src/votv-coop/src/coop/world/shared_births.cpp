@@ -87,7 +87,8 @@ bool BornByAGraveCopy(void* source) {
 
 // What the host's snapshot brings to a joiner: a guest's save load of these is refused like any other birth, so its world
 // holds no twin beside the host's. The chop is not saved.
-constexpr const wchar_t* kHostBrings[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C",
+constexpr const wchar_t* kHostBrings[] = {L"ominousBunny_C",
+                                          L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C",
                                           L"erieDrag_C",      L"erieDrag_evil_C",      L"erieDrag_good_C",
                                           L"erieRise_C"};
 

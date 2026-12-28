@@ -176,6 +176,9 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // lane; host-minted and mirrored (coop/items/coingun_sync)
     L"waspSwarm_C",                // a wasp nest's swarm, minted by the nest's loop (prop_waspnest_C)
     L"doohickeyLazer_C",           // a woken dodecahedron's laser, minted by its shot timer (prop_dodec_C)
+    L"ominousBunny_C",             // the Easter event's bunny, minted by its zone (coop/world/easter_sync),
+    L"superHolyShitAngryBunny_C",  // the angry one an eaten egg brings,
+    L"doohickeyLazer_red_C",       // and its lasers
     L"wendigoDreamer_C",           // the wend skull's wendigo, minted by its ignite (prop_wendSkull_C)
     L"wendussy_C",                 // and its ten
     L"puffballExplosion_C",        // a mature puffball's burst, minted by its break (prop_puffballMature_C)
