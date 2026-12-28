@@ -16,10 +16,10 @@ namespace coop::dev::births_drill::detail {
 namespace TU = coop::dev::drill_turns;
 
 // The classes the steps bear; the number goes into commands and into the marker's token. From Fireball on they are no
-// creatures: listed world actors.
+// creatures: listed world actors, and from TvFloor on props.
 enum class Kind : uint32_t {
     Kerfur, Follower, Deer, Krampus, Slither, Antibreather, PigBeater, Shooter, Hound, Slapper, Zombie, Fireball, Wendussy,
-    Fire, Count
+    Fire, TvFloor, TvFloor1, Count
 };
 const wchar_t* ClassName(Kind kind);
 

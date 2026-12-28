@@ -44,6 +44,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_rdrone_c", L"bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", L"prop_rdrone_c.bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0xa84b46c268af3e99ull},
     {L"prop_sponge_p_c", L"bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", L"prop_sponge_p_c.bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0x83b2229809689505ull},
     {L"prop_toolbox_c", L"bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", L"prop_toolbox_c.bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0xe12cd28b876bc077ull},
+    {L"prop_tvspawner_c", L"receivebeginplay", L"prop_tvspawner_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x008b275d306ca5e5ull},
     {L"prop_unwisearir_c", L"bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", L"prop_unwisearir_c.bndevt__staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0x8d14dfbd4bc22c20ull},
     {L"prop_explodvehicle_c", L"receivehit", L"prop_explodvehicle_c.receivehit", 0x4a0baf4c335281caull, 0xb0403b2cdaa07b75ull},
     {L"relativefield_c", L"receivehit", L"relativefield_c.receivehit", 0x4a0baf4c335281caull, 0xc99c2eeec605a086ull},
