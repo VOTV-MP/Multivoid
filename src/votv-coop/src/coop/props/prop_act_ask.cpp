@@ -81,17 +81,19 @@ UE_FACT_FN(kRowHotdog,  "prop_act", L"prop_cookingFood_doughHotdog_C", L"actionO
 // destroys them.
 UE_FACT_FN(kRowTray,  "prop_act", L"prop_cookietray_C",      L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowBread, "prop_act", L"prop_breadmold_bread_C", L"actionOptionIndex", Declared);
+// A dough ball's action 4 divides it into burger buns' dough and destroys it.
+UE_FACT_FN(kRowDough, "prop_act", L"prop_doughball_C", L"actionOptionIndex", Declared);
 // The lantern prank's notepad: any use of it leaves a plain notebook, sends an Ariral at the door and destroys it.
 // The Arirals' bomb box (a trigger_eventer gift): its action 4 spawns an explosion at its `exp` and destroys it. A client's
 // blast is its own world's and the explosion lane removes it there, so the open is the host's, as a conversion is.
 UE_FACT_FN(kRowBombBox, "prop_act", L"prop_bombbox_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowBusterNote, "prop_act", L"prop_notebook_busterSpawner_C", L"actionOptionIndex", Declared);
-constexpr int kTagConvert = 0x50414341;   // "PACA".."PACH", one per conversion row
+constexpr int kTagConvert = 0x50414341;   // "PACA".."PACI", one per conversion row
 constexpr int kBusterNote = static_cast<int>(kBusterNoteIndex);   // its conversion row, whatever the action
 constexpr int kTagPocket = 0x50414331, kTagHold = 0x50414332, kTagFood = 0x50414333,
               kTagMre = 0x50414334, kTagPills = 0x50414335,
               kTagSnack = 0x50414337, kTagBeer = 0x50414338, kTagKit = 0x50414339;   // "PAC1".."PAC9", no "PAC6"
-constexpr int kTagBatts = 0x50414349;   // "PACI", past the conversion rows'
+constexpr int kTagBatts = 0x5041434A;   // "PACJ", past the conversion rows'
 
 // The action index of eating, opening a food or a first aid kit, taking pills and using batteries.
 constexpr uint8_t kEatAction = 4;
@@ -359,7 +361,8 @@ std::vector<Watch> g_watches = {
     {kRowBombBox, kTagConvert + 4, &PreConvert<4>, "use", WatchState::Pending},
     {kRowTray,    kTagConvert + 5, &PreConvert<5>, "use", WatchState::Pending},
     {kRowBread,   kTagConvert + 6, &PreConvert<6>, "use", WatchState::Pending},
-    {kRowBusterNote, kTagConvert + 7, &PreConvert<7>, "use", WatchState::Pending},
+    {kRowDough,   kTagConvert + 7, &PreConvert<7>, "use", WatchState::Pending},
+    {kRowBusterNote, kTagConvert + 8, &PreConvert<8>, "use", WatchState::Pending},
 };
 bool g_watchesSettled = false;
 bool g_familyWatchesAdded = false;

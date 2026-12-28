@@ -64,7 +64,7 @@ enum Row : uint8_t { kPocket = 1, kHold, kFood, kUnpack, kPills, kSnack, kFamily
 // The convertible classes, in the order of prop_act_host's kConverts and of the watch rows built from them: the four foods,
 // the bomb box, the cookie tray, the bread mold bread, then the notepad, last. prop_act_host static_asserts its table
 // against the count.
-inline constexpr size_t kConvertCount = 8;
+inline constexpr size_t kConvertCount = 9;
 inline constexpr size_t kBusterNoteIndex = kConvertCount - 1;
 
 // The pending record: the target's element id and the call's arguments, as the replay needs them.

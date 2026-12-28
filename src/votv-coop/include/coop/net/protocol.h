@@ -4158,7 +4158,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/props/prop_act_consume) takes no argument and keeps no state kind.
                                      Consume = 25,
                                      // UsedOn (a held item used on a world prop that turns it into another,
-                                     // coop/props/prop_act_usedon) carries its kind in verb[0], 1..8; TorchTake (a client's take
+                                     // coop/props/prop_act_usedon) carries its kind in verb[0], 1..12 (10 and 11 a mattress on a bunk bed's
+                                     // top and bottom, 12 a rolling pin on dough); TorchTake (a client's take
                                      // of a holder's torch, coop/props/prop_act_torch) nothing. Neither keeps a state kind.
                                      UsedOn = 26, TorchTake = 28,
                                      // HostAction (a client's action 4 on a bandage bag, scuba mask, toilet roll or brick stack,
