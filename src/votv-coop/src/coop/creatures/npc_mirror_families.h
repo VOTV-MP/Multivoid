@@ -35,9 +35,10 @@ struct Look {
     // audio component the property names, in tenths, held inside min and max. Hue is the property's HSV vector in one
     // number (creature_look's HueValue); it takes every int32, so its min and max are INT32_MIN and INT32_MAX.
     // Held is the object the property holds, as its element id, 0 for none; the copy shows its mirror of that prop in the
-    // hand (coop/creatures/kerfur_held).
+    // hand (coop/creatures/kerfur_held). Player is the player whose body the property holds, as the slot, -1 for none; the
+    // copy holds that player's body on this machine.
     enum class Kind : uint8_t {
-        Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline, PropMesh, Aim, Fade, Pitch, Hue, Held
+        Bool, Int, ActorHidden, Float, Asset, ActorSolid, Timeline, PropMesh, Aim, Fade, Pitch, Hue, Held, Player
     };
     Where where;
     const wchar_t* property;  // unused for ActorHidden and ActorSolid
@@ -114,7 +115,7 @@ inline bool HasPresentation(const Family& family) {
     return family.meshParent.component || family.animClass || family.setUp;
 }
 
-inline constexpr size_t kFamilyCount = 32;
+inline constexpr size_t kFamilyCount = 33;
 extern const Family kFamilies[];  // kFamilyCount rows
 
 // Resolve every row's class name to an FName; true once they all are. Install asks for it, and the lookups below ask

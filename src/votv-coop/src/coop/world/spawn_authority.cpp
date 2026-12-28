@@ -19,6 +19,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/world/hole_sync.h"  // [dev] red `throw`
 #include "coop/world/world_actor_sync.h"  // a mirrors-only row: whether the actor is a mirror
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -128,6 +129,9 @@ UE_FACT_FN(kRowGhostcarBox, "spawn_authority", L"ghostcarSpawner_C",
            Declared);
 UE_FACT_FN(kRowRunCookier, "spawn_authority", L"cookier_C", L"Run", Declared);
 UE_FACT_FN(kRowRunTriggerCookier, "spawn_authority", L"cookier_C", L"runTrigger", Declared);
+UE_FACT_FN(kRowNearIgetis, "spawn_authority", L"igetis_C",
+           L"BndEvt__igetis_Sphere1_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowThrowIgetis, "spawn_authority", L"igetis_C", L"throw", Declared);
 // The Kerfus haunting: kerfusPossessor_C's 1800-2000 s timer calls possssss, which possesses every Kerfus and may dig a
 // murderfur (murderKerfuroDig_C), and manualSpawnMurderfur digs one. A client's master rolled its own possessions, which
 // its Kerfus refuse there (coop/creatures/kerfus_brain), and dug its own murderfurs. The host's master rolls them; the
@@ -344,6 +348,10 @@ constexpr Row kRows[] = {
     {&kRowErieRiseDone,                   "erieRise.OnCompleted"},
     {&kRowErieRiseNotify,                 "erieRise.OnNotifyBegin"},
     {&kRowEriePlushTurn,                  "eriePlush.fuck"},
+    // The Igetis's copy: a player's nearness would start its walk to the device, which the host's start does
+    // (coop/world/hole_sync), and the walk's last notify would throw a capsule beside the host's, a prop.
+    {&kRowNearIgetis,                     "igetis.near", /*mirrorsOnly=*/true},
+    {&kRowThrowIgetis,                    "igetis.throw", /*mirrorsOnly=*/true},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row
@@ -376,7 +384,8 @@ std::atomic<bool> g_watched{false};
 // mannequin spawner's, the mushroom drill's (`no_spawner_row`, `no_spore_row`) the mushroom spawner's spawn and the spore's hit,
 // the Cookier drill's (`rows`) the Cookier's two runs, the visitors drill's (`screen_visit_sphere_off`) the TARDIS's
 // sphere, the strike drill's (`own_roll`) the church's lightning roll, the Erie drill's (`erie_rows_off`) the Erie
-// family's, the births drill's (`tv`) the TV spawner's, the ghost car drill's (`box`) its box. Read once, at the install.
+// family's, the births drill's (`tv`) the TV spawner's, the ghost car drill's (`box`) its box, the hole drill's (`throw`) the
+// Igetis's throw. Read once, at the install.
 bool LeftOutByRedArm(const char* tag) {
     const bool fixtureRow = std::strcmp(tag, "hexahiveSpawner.ReceiveTick") == 0 || std::strcmp(tag, "beehiveSpawner.spawn") == 0;
     const bool creatureRow = std::strcmp(tag, "deerSpawner.ReceiveTick") == 0 || std::strcmp(tag, "treeSpawner.ReceiveTick") == 0;
@@ -402,6 +411,7 @@ bool LeftOutByRedArm(const char* tag) {
     if (ghostcarArm && std::strcmp(tag, "ghostcarSpawner.box") == 0) return true;
     static const bool erieArm = coop::config::ResolveFlag(::coop::config_registry::rows::erie_rows_off);
     if (erieArm && std::strncmp(tag, "erie", 4) == 0) return true;
+    if (std::strcmp(tag, "igetis.throw") == 0 && coop::hole_sync::Red("throw")) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow) ||
            (tardisArm && tardisRow);

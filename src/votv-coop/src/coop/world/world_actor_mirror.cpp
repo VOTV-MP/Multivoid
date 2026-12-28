@@ -27,6 +27,7 @@
 #include "coop/world/ufo_sync.h"  // a UFO copy flies again; one the host ends gives back its event
 #include "coop/world/cookier_sync.h"
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers: the mothership's tick, its event given back
+#include "coop/world/hole_sync.h"
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
@@ -285,6 +286,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     coop::cookier_sync::OnMirrorMaterialized(spawned);  // the Cookier shows and steps
     coop::prop_act_state::Retry(spawned, payload.elementId);  // a state that came before its copy (a snowman's look at a join)
     coop::flyover_sync::OnMirrorMaterialized(spawned);  // the mothership flies its ships on its own tick
+    coop::hole_sync::OnMirrorMaterialized(spawned);  // the Igetis's beams follow its hands on its own tick
     coop::piramid_sync::OnMirrorMaterialized(spawned);  // the pyramid's beams, look-at and hover run on its own tick
     coop::hexpillar_sync::OnMirrorMaterialized(payload.elementId, spawned);  // a pillar takes a growth that came first
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the

@@ -15,6 +15,7 @@
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
 #include "coop/world/hexpillar_sync.h"  // the basalt pillars' growth
+#include "coop/world/hole_sync.h"  // the Hole Repair's guards and Igetis
 #include "coop/world/host_event_presence.h"  // a host-only event counts on every client
 #include "coop/world/obelisk_sync.h"  // the warning obelisk falls on every machine
 #include "coop/world/rod_strike.h"  // a guest's lightning rod strikes the host's world
@@ -40,6 +41,7 @@ void Install(coop::net::Session& session) {
     coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
     coop::cookier_sync::Install(&session);  // the Cookier's walk on every machine
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
+    coop::hole_sync::Install(&session);  // the Hole Repair's guards hunt every player
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
     coop::hexpillar_sync::Install(&session);  // the basalt pillars: their growth, and the standing ones
@@ -51,7 +53,7 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
       coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); coop::zero_gravity::Tick();
-      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod
+      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:spawner_roll_intent"};
@@ -77,6 +79,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::hexpillar_sync::OnDisconnect();
     coop::rod_strike::OnDisconnect();
     coop::zero_gravity::OnDisconnect(edge);  // on LastPeerLeft the host's list of floating props stays
+    coop::hole_sync::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

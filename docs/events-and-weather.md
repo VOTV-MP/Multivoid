@@ -483,7 +483,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | the radio tower's Ariral ship | the host | its `appear` sent and rolled for every player in its box; a client's own refused |
 | the warning obelisk's fall | the host | its begin play sent; a client's own copy falls and lands, its push off and its prop births ended |
 | a story box whose walk-in makes shared props | the host | the host's box sees a client's puppet; a client's own copy of a listed box refused |
-| the sixth week's flyovers | the host | mirrored; the mothership's alpha, the UFO's show and the saucer's deploy sent |
+| the sixth week's flyovers, and the Hole Repair | the host | mirrored; the mothership's alpha, the UFO's show and the saucer's deploy sent; the Hole's guards' shots and its Igetis's walk sent (`docs/npcs-and-kerfur.md`) |
 | the ambient UFOs | the host | its timers refused on a client; its UFOs on the world-actor mirror with the host's rolled path; the Midas run relayed |
 | the stolen radio tower | the host | its ticker refused on a client; the hidden state on the radio tower's fuse tower row |
 | the pyramid's brain | the host | its four bodies refused on a client at the script gate; the gather relayed |
@@ -563,7 +563,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the alarm, emails, the task | `coop/world/alarm_sync`, `coop/world/email_sync`, `coop/world/daily_task_sync`, `ue_wrap/world/email` |
 | the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
 | the garage Soltomia | `coop/world/soltomia_sync` |
-| the sixth week's flyovers | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum` |
+| the sixth week's flyovers, and the Hole Repair | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum`; `coop/world/hole_sync` |
 | the Cookier | `coop/world/cookier_sync` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |

@@ -109,4 +109,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/skin_muffle_drill.cpp
     src/coop/dev/rename_drill.cpp
     src/coop/dev/ghost_car_drill.cpp
+    src/coop/dev/hole_drill.cpp
 )

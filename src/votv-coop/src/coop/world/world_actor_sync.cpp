@@ -18,6 +18,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/items/coingun_sync.h"   // the coin birth value
 #include "coop/world/hexpillar_sync.h"  // the pillars' growth
+#include "coop/world/hole_sync.h"  // [dev] red `parts`
 #include "coop/world/world_actor_fire.h"   // the ground fire's birth vars
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
@@ -94,11 +95,12 @@ using coop::element::WaMirrors;   // canonical accessor (coop/element/mirror_man
 std::mutex g_actorToWaIdMutex;
 std::unordered_map<void*, coop::element::ElementId> g_actorToWaId;
 
-// Developer red arm (config_registry_rows_dev_shots.inc): fireball_C is off the allowlist, so the host's fireball is never
-// enrolled and no mirror of it reaches a peer. The flag is read once and the test runs only after a class-name match.
+// Developer red arms: fireball_C (config_registry_rows_dev_shots.inc) or holeBottom_C (hole_red=parts) is off the
+// allowlist, so the host's is never enrolled and no mirror of it reaches a peer. Read once, after a class-name match.
 bool AllowlistEntryOff(const wchar_t* entry) {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_enrol_off);
-    return s && std::wcscmp(entry, L"fireball_C") == 0;
+    return (s && std::wcscmp(entry, L"fireball_C") == 0) ||
+           (std::wcscmp(entry, L"holeBottom_C") == 0 && coop::hole_sync::Red("parts"));
 }
 
 // The allowlist's names as engine FNames, made on the first call: a compare is two integers, and every birth on a host and
