@@ -220,6 +220,7 @@
 #include "coop/dev/pile_defer_drill.h"  // [dev] a joiner's real pile deferrals counted and their outcome checked, the host comparing poses
 #include "coop/dev/pile_take_drill.h"  // [dev] a take from a trash pile is the host's, its arms
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
+#include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_measure.h"  // [dev] the whiteboard measure drill: the stroke facts a picture lane stands on
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
@@ -453,6 +454,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pile_defer_drill::Tick(&session);  // [dev] the pile deferral drill (a latched enum read when off)
     coop::dev::chipscrap_drill::Tick(&session);  // [dev] the chip pile scoop drill (a latched enum read when off)
     coop::dev::craft_drill::Tick(&session);  // [dev] the workbench craft drill (a latched enum read when off)
+    coop::dev::deck_row_drill::Tick(&session);  // [dev] the deck row drill (a latched read when off)
     coop::dev::content_measure::Tick(&session);  // [dev] the whiteboard measure drill (a latched enum read when off)
     coop::dev::content_proof::Tick(&session);  // [dev] the whiteboard proof legs (a latched enum read when off)
     coop::dev::download_drill::Tick(&session);  // [dev] the download drill (two short string compares when off)

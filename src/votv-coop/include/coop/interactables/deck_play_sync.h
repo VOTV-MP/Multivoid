@@ -50,4 +50,13 @@ void OnPeerLeft(int slot);
 // subsystems.cpp teardown fanout -- every session-end path runs it.
 void OnDisconnect();
 
+namespace dev {   // read only by src/coop/dev/ (the deck row drill). Generations, 0 for none this session
+struct View {
+    uint32_t sentGen = 0;     // the last play this peer started and sent
+    uint32_t earlyGen = 0;    // the last play received ahead of its saved row
+    uint32_t soundedGen = 0;  // the last play received whose replay started the deck's sound here
+};
+View Read();
+}  // namespace dev
+
 }  // namespace coop::deck_play_sync

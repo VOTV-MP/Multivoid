@@ -3,6 +3,7 @@
 #include "coop/interactables/deck_play_sync.h"
 
 #include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/interactables/desk_input_sync.h"
 #include "coop/interactables/desk_snd_fx.h"
 #include "coop/net/session.h"
@@ -63,6 +64,9 @@ struct PendingPlay {
 };
 std::optional<PendingPlay> g_pending;
 
+dev::View g_view;              // what the deck row drill reads
+bool g_wireActivated = false;  // the replayed playSignal reached its Activate
+
 void OnWorldChange() noexcept { g_pending.reset(); }
 
 // detour -> Tick handoff ring (the desk_snd_fx contract: the Func-patch
@@ -91,8 +95,11 @@ Clock::time_point g_selfTestDue{};
 
 void OnDeckActivate(void* context, void* /*sourceObject*/, void* /*result*/) {
     // (Total Activate fires are already counted by the desk sound counter.)
-    if (coop::desk_snd_fx::InWireApply() || !g_armed.load(std::memory_order_relaxed)) return;
-    if (!DA::IsSignalSound(context)) return;
+    if (!g_armed.load(std::memory_order_relaxed) || !DA::IsSignalSound(context)) return;
+    if (coop::desk_snd_fx::InWireApply()) {
+        g_wireActivated = true;
+        return;
+    }
     g_pending.reset();
     g_sigHits.fetch_add(1, std::memory_order_relaxed);
     int32_t idx = -1;
@@ -171,12 +178,14 @@ void ApplyPlay(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
     coop::desk_input_sync::OnDeskInput(ip, senderSlot);
     {
         coop::desk_snd_fx::ScopedWireApply guard;
+        g_wireActivated = false;
         if (!CD::CallDeckPlaySignal()) {
             UE_LOGW("deck_play: playSignal replay failed (gen=%u)", p.gen);
             return;
         }
     }
     g_appliedGen = p.gen;
+    if (g_wireActivated) g_view.soundedGen = p.gen;
     static uint64_t s_n = 0;
     UE_LOGI("deck_play: applied play idx=%d gen=%u from slot %u (n=%llu)",
             p.selectIndex, p.gen, senderSlot, (unsigned long long)(++s_n));
@@ -237,6 +246,7 @@ void Tick() {
                 const uint32_t gen = ++g_seenGen;
                 g_appliedGen = gen;
                 SendEdge(s, 0, e.selectIndex, gen);
+                g_view.sentGen = gen;
                 UE_LOGI("deck_play: organic play idx=%d gen=%u", e.selectIndex, gen);
             } else {
                 // g_appliedGen was nonzero at detour time; it may have been
@@ -315,6 +325,9 @@ void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
         g_pending.reset();
         const int32_t count = ue_wrap::saved_signals::Count();
         if (count <= p.selectIndex) {
+            g_view.earlyGen = p.gen;
+            static const bool s_waitOff = coop::config::ResolveFlag(::coop::config_registry::rows::deck_row_wait_off);
+            if (s_waitOff) return;
             g_pending = PendingPlay{p, senderSlot, Clock::now() + kRowWait};
             UE_LOGI("deck_play: waiting for row idx=%d gen=%u count=%d", p.selectIndex, p.gen, count);
             return;
@@ -347,8 +360,11 @@ void OnPeerLeft(int slot) {
     if (g_pending && g_pending->senderSlot == slot) g_pending.reset();
 }
 
+dev::View dev::Read() { return g_view; }
+
 void OnDisconnect() {
     g_pending.reset();
+    g_view = {};
     g_seenGen = 0;
     g_appliedGen = 0;
     g_ringN = 0;
