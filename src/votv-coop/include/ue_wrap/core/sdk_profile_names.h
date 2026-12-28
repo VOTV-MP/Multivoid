@@ -194,6 +194,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"erieChop_C",
     L"erieRise_C",
     L"fire_white_C",
+    L"fallingBody_C",              // the falling flesh body the body saucer drops (ufoDropper_body_C)
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
