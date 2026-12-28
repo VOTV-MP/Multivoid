@@ -1668,6 +1668,10 @@ enum class ReliableKind : uint16_t {
     // (coop/interactables/atv_wash). The host judges it and lowers its own copy; HOST->CLIENT, to the ATV's syncer alone,
     // when a client syncs it: a client's wash the host passed, or the host's own. Not pre-world. AtvWashPayload.
     AtvWash = 641,
+    // How clean a sink, a toilet or a shower is (coop/interactables/surface_wash). CLIENT->HOST: what this client's own body
+    // changed, above 0 a wash, below 0 a toilet's use, which the host judges; HOST->CLIENT: the value the host holds. Never
+    // relayed; not pre-world. SurfaceWashPayload.
+    SurfaceWash = 642,
     // An Omega's outfit and its pat (coop/creatures/kerfur_dress_sync). HOST->ALL (272): an Omega's whole `drip` outfit, at
     // each change of it and to a joiner for every Omega (none at a registration: no game route dresses an Omega before it
     // registers), and a pat to show (flags bit 0, the outfit riding along). CLIENT->HOST (273): this client's player patted an Omega; a client's put-on and
@@ -3026,6 +3030,13 @@ struct AtvSpawnAskPayload {
     uint8_t _pad[3];   // 3 -- zero; the host refuses an ask whose padding is not
 };
 static_assert(sizeof(AtvSpawnAskPayload) == 20, "AtvSpawnAskPayload must be 20 bytes");
+
+// SurfaceWash: a sink's, a toilet's or a shower's cleanliness, 0 dirty to 1 clean.
+struct SurfaceWashPayload {
+    WireKey key;    // 32 -- the fixture's Key
+    float   value;  // 4  -- a client's: the change, -0.16..1 and not 0; the host's: the value, 0..1
+};
+static_assert(sizeof(SurfaceWashPayload) == 36, "SurfaceWashPayload must be 36 bytes");
 // KerfurDressState (272): an Omega's outfit, by its NPC element id. `names` holds `count` rows of list_kerfurDrip, each
 // 1..kKerfurDressMaxRowChars printable ASCII characters followed by one NUL, back to back from names[0]; every byte past
 // the last NUL is zero. `flags` bit 0 says a pat plays on the Omega; the other bits and `pad` are zero. A pat carries the

@@ -76,6 +76,7 @@
 #include "coop/world/power_grid.h"
 #include "coop/world/power_panel.h"
 #include "coop/world/sky_sync.h"
+#include "coop/interactables/surface_wash.h"  // how clean a sink, a toilet and a shower are
 #include "coop/interactables/window_sync.h"
 #include "coop/interactables/garbage_bin_sync.h"
 #include "coop/props/prop_food_sync.h"  // every world food's condition again
@@ -233,6 +234,7 @@ void ConnectReplayForSlot(int slot) {
     coop::comp_sync::QueueConnectBroadcastForSlot(slot);  // the refiner's seed (CompState + CompData)
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states and the radios' jam -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
+    coop::surface_wash::QueueConnectBroadcastForSlot(slot);  // the sinks, toilets and showers changed since this world began
     coop::npc_world_enum::RegisterExistingWorldNpcs(slot);  // pre-existing/level-load NPCs (the save's kerfur) -> the peers already in; the joiner (slot) is skipped, its connect broadcast below sends it and it adopts its twin
     coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails, posters and rugs get rows (after the join's deletes above, which read the world, never rows)
     coop::building_snapshot::SendPiecesToSlot(slot);  // and every piece with a row goes to the joiner, then the replay's end: held behind the prop snapshot's spawns

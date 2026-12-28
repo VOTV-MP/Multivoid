@@ -206,6 +206,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::AtvPartIntent:
     case ReliableKind::AtvWash:  // and the host's, to the ATV's syncer (atv_wash)
     case ReliableKind::AtvSpawnAsk:
+    case ReliableKind::SurfaceWash:  // and the host's value (surface_wash)
     case ReliableKind::PryAsk:
     case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChairSeatAsk:  // a client's player sat down or stood up
