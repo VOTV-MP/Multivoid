@@ -266,6 +266,14 @@ CFG_ENUM(bucket_red, "bucket_red", "dev", "off", "off|apply|pin|tick|ctick|gate|
     "record for a bucket is taken without the gate (arm drop). snapshot: the host sends a joiner no bucket row (arm join). exact: "
     "the host sends rows for the plain bucket class alone, not the mop bucket under it (arm mop). alc: a client copy's deleteAlc "
     "is not refused (arm alc). judge: a family's own check on the host is skipped (the hostile arm bucket_ask).")
+CFG_FLAG(disc_take_drill, "disc_take_drill", "dev", false, "VOTVCOOP_DISC_TAKE_DRILL",
+    "Drill (BOTH peers; one client): a disc gripped before its files arrive keeps them in the pocket. The host stands a blank disc "
+    "and names it; the client grips its copy; the host then writes three rows, whose record waits for the grip; the client pockets "
+    "the disc and says how many rows its inventory holds. rig: VERDICT disc_take PASS on three, FAIL on fewer, INVALID when the "
+    "scene could not be made. Red: disc_take_red (client).")
+CFG_FLAG(disc_take_red, "disc_take_red", "dev", false, "VOTVCOOP_DISC_TAKE_RED",
+    "Developer red arm of the disc take drill (the CLIENT): never set. A record that waits for a grip is not written before the "
+    "take, so the drill must say FAIL.")
 CFG_FLAG(craft_ask_off, "craft_ask_off", "dev", false, "VOTVCOOP_CRAFT_ASK_OFF",
     "Developer red arm of the craft drill (the CLIENT): never set. A client's craft at a workbench is not cancelled and "
     "not asked of the host, so it runs on the client's copy alone and the host runs no craft for it: the drill must say FAIL "

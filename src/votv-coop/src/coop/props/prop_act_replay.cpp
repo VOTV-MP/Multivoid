@@ -15,6 +15,7 @@
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_lines.h"
 #include "coop/props/prop_hold.h"
+#include "coop/props/prop_save_data.h"
 #include "coop/props/prop_sound.h"
 #include "coop/props/remote_prop.h"
 #include "coop/props/snack_act.h"
@@ -206,6 +207,7 @@ void Replay() {
         Latched scope(target);
         const coop::snack_act::WrapperRefusal refusal(snack ? target : nullptr);
         if (snack) before = coop::snack_act::ReadCopy(target);
+        if (g_rec.row == kPocket || g_rec.row == kHold) coop::prop_save_data::ApplyParkedBeforeTake(target);
         if (g_beforeVerb) g_beforeVerb(target);   // a drill's state that must hold at the verb itself
         ran = RunVerb(target, local);
         // A drill's second destroy, inside the latch: it is not the target, so the seam treats it as any destroy.
@@ -270,7 +272,11 @@ bool ReplayInProgress() { return g_latch.target != nullptr; }
 
 // The host's own take or use of a prop another slot has reserved is cancelled for the round trip.
 sg::Verdict HostPre(void* target) {
-    if (!target || !coop::prop_hold::ReservedByOther(target, 0)) return sg::Verdict::Run;
+    if (!target) return sg::Verdict::Run;
+    if (!coop::prop_hold::ReservedByOther(target, 0)) {
+        coop::prop_save_data::ApplyParkedBeforeTake(target);   // the verb runs next, and a take carries off what the copy holds
+        return sg::Verdict::Run;
+    }
     ++g_hostCancels;
     ShowBusy();
     return sg::Verdict::Cancel;
