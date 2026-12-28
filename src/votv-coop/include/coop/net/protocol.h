@@ -2807,6 +2807,8 @@ enum class PropSyncReason : uint8_t {
     DevDrill = 1,
     SwingerParent = 2,   // unused until the swinger-parent feeder
     BodyPush = 3,        // the client's own player walked into the prop and set it moving (coop/props/body_push)
+    Ride = 4,            // the client's own player sits on the prop and drives it (coop/props/ride_claim)
+    Tool = 5,            // the client's own physgun holds the prop (coop/props/ride_claim)
 };
 
 // A client's request to be a prop's syncer (PropSyncClaim): the prop by its key when it has one and by its host eid,

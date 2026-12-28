@@ -98,7 +98,8 @@ enum class Tag : uint16_t {
     kDeskBlast = 82,    // the desk blast drill: a word in the top byte, the sender's slot below it, a value in the low half
     kLightString = 83,  // the strings of lights' drill: the guest's asks are all sent ahead of this; the host's words too
     kPhotoAlbum = 84,   // the photo album drill: a word in the top byte, the sender's slot below it, a value in the low half
-    kCount = 85,
+    kRide = 85,          // the ride drill: a step's word in the top byte, its value below it
+    kCount = 86,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

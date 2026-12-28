@@ -105,6 +105,12 @@ where its prop comes to rest. Those rows are not counted in the coasting cap, an
 (`prop_drive_rules::kEventStillAgainMs`). The claim takes a prop from a guest that was dragging it; until the event ends
 a guest cannot shove or hit such a prop, but can take one in the hand and throw it.
 
+A prop a player rides (a sled, a swivel seat, a swing seat, or what they paddle from) and a prop their physgun holds are that
+player's to sync while it lasts (`coop/props/ride_claim`, reasons `Ride` and `Tool`): the keys and the beam move their own
+copy alone, and the body push does not see a seated player's. The host judges a `Tool` claim by the beam's 100 m, and only
+while that player's hand has a physgun; any other claim by a hand's reach. `[V]` (`ride_drill`, two peers): the sled, both
+seats, and a box lifted from 15 m and dropped, each within 15 cm of the guest's at rest. The paddle was not run.
+
 A client also holds some copies at rest. After a resting End, and after a joiner's snapshot has put or found it at the
 host's pose, each of the base computer's five loose parts ([base-computer.md](base-computer.md)) that passes the lock's
 test keeps the lock at that pose for as long as it rests; every other prop is freed and put to sleep. The lock goes

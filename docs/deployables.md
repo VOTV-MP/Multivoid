@@ -4,7 +4,7 @@
 
 The tools that leave a persistent actor behind (the grappling hook and rope, the garden hose, the nail
 gun, the wall builder), timed explosives, the fishing rod and the physgun, each reverse-engineered with
-a design. The hook, the rope, the garden hose, the nails and the walls are built; the rest are not. A prop a hook drags is the props page's
+a design. The hook, the rope, the garden hose, the nails and the walls are built, and a prop a physgun holds is synced ([prop-coasting.md](prop-coasting.md)); the rest are not. A prop a hook drags is the props page's
 driven-prop channel ([props.md](props.md)).
 
 ## How it works
@@ -152,7 +152,7 @@ the save.
 
 | Limit | Evidence |
 |---|---|
-| The deployables other than the hook, the rope, the garden hose, the string of lights, the nails and the walls (explosives, fishing rod, physgun) are not synced | `[V]` no lane under `coop/props` catches them |
+| The deployables other than the hook, the rope, the garden hose, the string of lights, the nails and the walls (explosives, fishing rod) are not synced | `[V]` no lane under `coop/props` catches them |
 | A guest that leaves between hanging a string of lights and the host's answer may keep or lose one item | `[?]` `coop/world/light_string_client` |
 | A string of lights of more than 4504 points is not sent: a joiner keeps its save's copy of it, and one hung while guests are connected reaches none of them | `[?]` `coop/world/light_string_sync` |
 | A stroke of concrete the host refuses goes back into its tool while that tool is held or in the inventory, and else is lost [?]; which nail a nailgun or a hammer spends is the guest's word, and a cheat wallfixer changes no wall on a guest | `[V]` `coop/building/build_place`, `coop/building/wall_act` |

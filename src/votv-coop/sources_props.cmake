@@ -99,6 +99,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/container_break.cpp
     src/coop/props/hacksaw_cut.cpp
     src/coop/props/body_push.cpp
+    src/coop/props/ride_claim.cpp
     src/coop/props/prop_food_sync.cpp
     src/coop/props/miner_sync.cpp
     src/coop/props/miner_state.cpp

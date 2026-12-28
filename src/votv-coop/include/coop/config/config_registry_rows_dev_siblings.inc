@@ -394,3 +394,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_argy.inc"
 // The photo album's red arms and drill knobs: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_photo_album.inc"
+// The ride drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_ride.inc"
