@@ -374,10 +374,14 @@ void StepFx(void* bodyActor, const ue_wrap::FVector& pos, bool localBody) {
     SpawnStepSoundAttached(bodyActor, r.stepSound, att, scaled / 4.f, scaled / 2.f + 1.f);
 }
 
+uint32_t g_rigsBuilt = 0;
+bool g_lastWaited = false;
+
 }  // namespace
 
-void Apply(void* bodyActor, const std::string& skinName) {
-    if (!bodyActor) return;
+bool Apply(void* bodyActor, const std::string& skinName) {
+    g_lastWaited = false;
+    if (!bodyActor) return true;
     SweepDeadRigs();
 
     const Profile* prof = FindProfile(skinName);
@@ -391,7 +395,7 @@ void Apply(void* bodyActor, const std::string& skinName) {
             TeardownRig(bodyActor, it->second, /*actorDying=*/false);
             g_rigs.erase(it);
         }
-        return;
+        return true;
     }
 
     if (it != g_rigs.end()) {
@@ -401,7 +405,7 @@ void Apply(void* bodyActor, const std::string& skinName) {
         // sentient nodes), so emptiness is not a rebuild signal; components die only with the
         // actor, whose liveness the sweep above proved.
         const bool faceOk = !r.faceActor || R::IsLiveAt(r.faceActor, r.faceIdx);
-        if (r.skin == skinName && faceOk && (!r.hasOutfit || (r.outfits[0].Alive() && r.outfits[1].Alive()))) return;
+        if (r.skin == skinName && faceOk && (!r.hasOutfit || (r.outfits[0].Alive() && r.outfits[1].Alive()))) return true;
         TeardownRig(bodyActor, r, /*actorDying=*/false);
         g_rigs.erase(it);
     }
@@ -412,14 +416,21 @@ void Apply(void* bodyActor, const std::string& skinName) {
     if (!meshComp) {
         UE_LOGW("skin_effects: '%s' on %p -- no body mesh component; rig skipped",
                 skinName.c_str(), bodyActor);
-        return;
+        return true;
     }
 
     void* baseClass = LoadVariantClass(L"kerfurOmega");
-    if (!baseClass) return;  // load failure already logged
+    if (!baseClass) return true;  // load failure already logged
     ResolveCdoOffsets(baseClass);
     void* variantClass = LoadVariantClass(prof->variantStem);
     if (!variantClass) variantClass = baseClass;
+    // A class still loading is built on a later apply, not walked now.
+    if (ue_wrap::scs_rig::StillLoading(baseClass) || ue_wrap::scs_rig::StillLoading(variantClass)) {
+        static uint32_t s_waits = 0;
+        if (++s_waits <= 3) UE_LOGI("skin_effects: '%s' -- its kerfur class is still loading; the rig waits", skinName.c_str());
+        g_lastWaited = true;
+        return false;
+    }
 
     // The variant identity from the game's own default object (the face material index, the
     // type and the footstep sound are declared on the base class; children share the layout).
@@ -510,6 +521,8 @@ void Apply(void* bodyActor, const std::string& skinName) {
             rig.stepEmitter ? "YES" : "no", rig.outfits[0].Raw() && rig.outfits[1].Raw() ? "YES" : "no");
 
     g_rigs.emplace(bodyActor, std::move(rig));
+    ++g_rigsBuilt;
+    return true;
 }
 
 void Tick() {
@@ -538,6 +551,10 @@ std::array<void*, 2> OutfitsOf(void* bodyActor) {
     if (it == g_rigs.end()) return {};
     return {it->second.outfits[0].Get(), it->second.outfits[1].Get()};
 }
+
+bool TakeWaited() { return std::exchange(g_lastWaited, false); }
+
+uint32_t RigsBuilt() { return g_rigsBuilt; }
 
 void OnBodyDestroyed(void* bodyActor) {
     auto it = g_rigs.find(bodyActor);

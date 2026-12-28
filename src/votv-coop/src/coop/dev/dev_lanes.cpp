@@ -59,6 +59,7 @@
 #include "coop/dev/hook_retrieve_drill.h"  // [dev] a client takes back an anchored hook, through the host
 #include "coop/dev/nametag_drill.h"  // [dev] a prop's nametag is the host's, on every peer
 #include "coop/dev/server_upgrade_drill.h"  // [dev] a client's install and take-out at a server box
+#include "coop/dev/skin_rig_drill.h"  // [dev] a kerfur skin's rig reads only scene templates
 #include "coop/dev/server_drill.h"  // [dev] a server box's break is the host's; a client's repair runs there
 #include "coop/dev/camera_drill.h"  // [dev] a picked-up camera: does it stick to its wall again, and by whose hand
 #include "coop/dev/sleepingbag_drill.h"  // [dev] a sleeping bag unrolls and folds on both peers, one for one
@@ -332,6 +333,7 @@ void Install(coop::net::Session& session) {
     coop::dev::laptop_power_measure::Install(session);  // [dev] the computer's power chain measure (a latched read unless laptop_power_measure=1)
     coop::dev::laptop_power_drill::Install(session);  // [dev] the computer's power drill (no-op unless laptop_power_drill is set)
     coop::dev::printer_model_forge::Install();  // [dev] the broken model files (a latched read unless prn_forge=1)
+    coop::dev::skin_rig_drill::Install(&session);  // [dev] the skin rig drill (no-op unless skin_rig_drill=1)
     coop::dev::pc_parts_drill::Install(session);  // [dev] the loose parts' drill (no-op unless pc_parts_drill is set)
 }
 
@@ -439,6 +441,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::drone_call_drill::Tick(&session);  // [dev] the drone console drill (a single bool read when off)
     coop::dev::dronesack_drill::Tick(&session);  // [dev] the drone sack drill (a single bool read when off)
     coop::dev::server_upgrade_drill::Tick(&session);  // [dev] the server upgrade drill (a single bool read when off)
+    coop::dev::skin_rig_drill::Tick();  // [dev] the skin rig drill (a latched read when off)
     coop::dev::server_drill::Tick(&session);  // [dev] the server break drill (two short string compares when off)
     coop::dev::camera_drill::Tick(&session);  // [dev] the camera re-stick drill (a latched bool read when off)
     coop::dev::charger_drill::Tick(&session);  // [dev] the battery charger drill (a latched bool read when off)
