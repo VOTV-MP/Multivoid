@@ -229,6 +229,29 @@ of the disc, and bringing it to the slot brings the copy into this machine's cop
 the watching peer would insert it too and claim a second insert of one disc. The entry refuses a
 disc under another peer's hold on every peer; the holder's own insert is the one the slot carries.
 
+### The ATM
+
+A client's ATM withdrawal used to take the points off its own copy only, while its bills were real: the host's
+next balance put the points back, and depositing those bills paid the shared balance, so a client could print
+money. Both verbs are the host's now (`coop/items/atm_intent`). The ATM's own withdraw is cancelled on a
+client, so its copy is never busy and spawns no bill, and its `list` (the screen's counts) is asked of the
+host (`AtmAsk`); the screen's own debit on the client is cancelled, since the host takes the price. A client's
+bill used on the ATM is cancelled and asked too, and stays in its hand until the host answers (`AtmAnswer`); a
+grant is `hand_carry`'s consumed word on the bill's pledge. The host serves each asker's asks from a bounded
+queue: the asker's world is ready, its player alive and the ATM within reach (`IntentTarget`). A withdrawal is
+priced with the host's own screen against its own balance, and the list must be the host's (its length and a
+hash of its names); the host takes the price and runs the ATM's withdraw, so the bills are the host's props.
+The game's ATM pockets each bill for a player standing at it; a client's puppet has no game mode and pockets
+none, so a client's bills stand by the ATM for it to take.
+
+A deposit's bill is read from the host's record of the asker's hand; the host runs the ATM's own deposit for
+the asker's puppet and grants only when its balance rose, once for each hold. A refusal is counted by reason
+and answered with the host's balance, or with a deposit's refusal. Like the vending coin, a deposit trusts the
+hand lane's record, which a modified client states.
+
+`[V]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|twice|forge`, `rig: VERDICT atm`; reds `atm_intent_off`,
+`atm_spend_off`, `atm_list_check_off`).
+
 ### The loose parts
 
 The base computer's case, keyboard, mouse, speaker and ZIP slot are loose props that the game builds as
@@ -274,6 +297,7 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 | the upgrade levels | the host | the struct whole, on change; a purchase is an intent |
 | an order | the client names the row; the host performs and prices | an intent |
 | a coin gun sale | the client names the prop; the host prices, mints and destroys | an ask; the client sells nothing itself |
+| an ATM withdrawal or deposit | the host prices, takes or pays, and runs the ATM | an intent; a deposit is answered |
 | a device's floppy slot | the host | a 1 Hz digest-gated poll; a peer claims the outcome of its own insert or eject, and the host's canonical is the answer |
 | the reset of the computer's loose parts | the host | a client asks, the host performs; the parts it moved stream until they rest |
 
@@ -290,11 +314,13 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 | `OrderRequest`, `OrderRefused` | a client to the host; the host to one client | the items by row; a refusal and its reason |
 | `OrderQueue` | the host to all | a change to the delivery queue: a reset, an order queued (its items by row or by class), the first one taken off |
 | `CoinGunSell`, `CoinGunResult`, `CoinCollect` | a client to the host; the host to one client; a client to the host | the prop's key and the ask's number; the outcome; a coin the client tripped |
+| `AtmAsk`, `AtmAnswer` | a client to the host; the host to one client | an ATM's place and a deposit's number or a withdrawal's counts; a deposit's grant or refusal |
 | `FloppySlotState` | a peer to the host with a claim; the host to all with the canonical | one device's slot, or a set of them -- the server boxes' and the laptop's: the type, the writes, the rows and the save JSON, and the laptop's generation |
 
 ## Late join
 
-The balance is sent to a joiner at connect. The delivery queue goes to a
+The balance is sent to a joiner at connect. The ATM sends nothing at the join: a withdrawal's bills are the host's
+props. The delivery queue goes to a
 joiner as a reset and then every queued order, and the joiner ignores the queue's changes until that
 reset arrives.
 
@@ -339,5 +365,5 @@ in the log.
 | the GPU mining rig | `coop/props/miner_sync`, `ue_wrap/actors/miner`; `coop/dev/miner_drill` |
 | the floppy slot | `coop/interactables/floppy_slot_sync`, `coop/interactables/floppy_slot_eject_back`, `coop/interactables/floppy_slot_wire`, `coop/interactables/laptop_buffer_sync`, `ue_wrap/devices/floppy_slot`, `ue_wrap/devices/serverbox`, `ue_wrap/devices/laptop` |
 | the inbox | `coop/world/email_sync`, `ue_wrap/world/email`, `coop/session/join_seed` |
-| the economy | `coop/world/balance_sync`, `coop/items/order_sync`, `coop/items/order_queue_sync`, `coop/items/coingun_sync`, `coop/interactables/upgrade_sync`, `ue_wrap/world/economy`, `ue_wrap/world/order_economy`, `ue_wrap/world/store_catalog`, `ue_wrap/world/upgrades` |
+| the economy | `coop/world/balance_sync`, `coop/items/order_sync`, `coop/items/order_queue_sync`, `coop/items/coingun_sync`, `coop/items/atm_intent`, `coop/interactables/upgrade_sync`, `ue_wrap/world/economy`, `ue_wrap/world/order_economy`, `ue_wrap/world/store_catalog`, `ue_wrap/world/upgrades` |
 | tests and probes | `coop/dev/order_selftest`, `coop/dev/floppy_selftest` |

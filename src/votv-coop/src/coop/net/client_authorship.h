@@ -175,6 +175,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::StatOrderReply:
     case ReliableKind::StatQueryReply:
     case ReliableKind::PointSackRedeem:
+    case ReliableKind::AtmAsk:
     case ReliableKind::CoffeeActionIntent:
     case ReliableKind::CrematorIntent:
     case ReliableKind::CargoLiftIntent:
@@ -284,6 +285,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::MuteNotice:    // the host's word to a player about their own mute
     case ReliableKind::PermissionGrants:
     case ReliableKind::CoinGunResult:
+    case ReliableKind::AtmAnswer:
     case ReliableKind::OrderRefused:
     case ReliableKind::OrderQueue:
     case ReliableKind::StatOrder:

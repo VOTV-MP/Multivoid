@@ -1,10 +1,10 @@
 // coop/dispatch/event_dispatch_economy.cpp -- the ECONOMY reliable-kind case bodies: the delivery order
-// and its queue, the coin gun's sale and collect, the laptop upgrade purchase and the point sack. The
+// and its queue, the coin gun's sale and collect, the laptop upgrade purchase, the point sack and the ATM. The
 // switch below is the family's membership declaration; nothing re-lists it.
 //
 // Direction differs by case, so read the case: OrderRequest, CoinGunSell and CoinCollect check the
 // client sender slot here and leave the role gate to the module they call, which drops off the host;
-// UpgradeIntent and PointSackRedeem check role()==Host AND a client sender slot; CoinGunResult and
+// UpgradeIntent, PointSackRedeem and AtmAsk check role()==Host AND a client sender slot; AtmAnswer, CoinGunResult and
 // OrderRefused are HOST->CLIENT answers and OrderQueue is the host's delivery queue mirrored to
 // clients, all three refused from a client at the host's receive edge (client_authorship.h). Family
 // contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -15,6 +15,7 @@
 #include "coop/items/coingun_sync.h"
 #include "coop/items/order_queue_sync.h"  // HOST->CLIENT the delivery order queue
 #include "coop/items/order_sync.h"
+#include "coop/items/atm_intent.h"  // CLIENT->HOST an ATM deposit or withdrawal
 #include "coop/items/point_sack_intent.h"  // CLIENT->HOST an opened point sack
 
 #include "ue_wrap/core/log.h"
@@ -141,6 +142,31 @@ bool HandleEconomyEvent(net::Session& session,
             break;
         }
         coop::upgrade_sync::OnUpgradeIntent(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::AtmAsk: {
+        // CLIENT->HOST: a client's deposit or withdrawal at an ATM; the host runs it on its copy. Never relayed.
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(net::AtmAskPayload)) {
+            UE_LOGW("event_feed: AtmAsk dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::AtmAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::atm_intent::OnAsk(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::AtmAnswer: {
+        // HOST->CLIENT: the host's answer to this client's deposit.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(net::AtmAnswerPayload)) {
+            UE_LOGW("event_feed: AtmAnswer dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::AtmAnswerPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::atm_intent::OnAnswer(p);
         break;
     }
     case net::ReliableKind::PointSackRedeem: {
