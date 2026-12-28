@@ -112,13 +112,6 @@ void RunoutEdge(void* actor, const std::wstring& key) {
     if (read) H::PublishIfChanged(key, actor, before);
 }
 
-// The charge as a block carries it: up to the next tenth, so an idle ATV under its solar panel or its lights sends a block
-// every few seconds and not every tick, and a syncer's block never takes from the host's copy more than was spent.
-float WireCharge(void* actor) {
-    const float v = ue_wrap::atv::GetBattery(actor);
-    return v < 0.f ? ue_wrap::atv::kNoBattery : std::ceil(ue_wrap::atv::ClampCharge(v) * 10.f) / 10.f;
-}
-
 // The charge follows fuel's rule (ApplyVitalsRule): only the driver's copy drains by driving, so the host takes a client
 // syncer's lower charge under the same ack, and a client takes the host's block unless its gate is shut. A block never fits
 // a battery nor takes one out: both sides must hold one. The game repaints it (the back lights) only where it runs flat or
@@ -147,6 +140,13 @@ bool DirtGroupChanged(const AC::Snapshot& in, const AC::Snapshot& expressed) {
 }
 
 }  // namespace
+
+// Up to the next tenth: an idle ATV under its solar panel or its lights sends a block every few seconds and not every
+// tick, and a syncer's block never takes from the host's copy more than was spent.
+float WireCharge(void* actor) {
+    const float v = ue_wrap::atv::GetBattery(actor);
+    return v < 0.f ? ue_wrap::atv::kNoBattery : std::ceil(ue_wrap::atv::ClampCharge(v) * 10.f) / 10.f;
+}
 
 void FillPayload(void* actor, coop::net::AtvStatePayload& p) {
     // p arrives memset(0) from ReadPayload -- tiresValid is already 0, which IS the honest
@@ -177,7 +177,7 @@ void FillPayload(void* actor, coop::net::AtvStatePayload& p) {
     p.spareDirt = s.spareDirt;
     p.fuel = s.fuel;
     p.health = s.health;
-    p.battery = ue_wrap::atv::BatteryResolved() ? WireCharge(actor) : ue_wrap::atv::kNoBattery;
+    p.battery = WireCharge(actor);
     p.tiresMask = s.mask;
     p.hasSpare = s.hasSpare ? 1 : 0;
     p.spareFixes = s.spareFixes;

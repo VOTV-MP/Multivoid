@@ -279,10 +279,11 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
         TakeThrottle(e, payload.driveBits);
         NoteSyncerHealth(e, senderPeerSlot, A::GetHealth(e.actor));
         coop::net::AtvStatePayload out = payload;
-        // Fuel and health are the host's copy's (atv_host_sync.h), as the syncer's block left them, and the ack is the
+        // Fuel, health and charge are the host's copy's (atv_host_sync.h), as the syncer's block left them, and the ack is the
         // host's own current state sequence: the others take the host's absolute, never the syncer's raw values.
         out.fuel = A::GetFuel(e.actor);
         out.health = A::GetHealth(e.actor);
+        out.battery = coop::atv_condition_sync::WireCharge(e.actor);
         out.ackSeq = coop::atv_host_sync::CurrentStateSeq(key);
         out.syncerSlot = e.seatSyncer;
         out.occupantSlot = e.seatOccupant;

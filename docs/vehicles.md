@@ -95,7 +95,7 @@ client syncer's eject ships a mask whose paired wheel prop cannot travel, and ap
 turn a divergence into an item loss the host persists. The mirror's own accrual is held at zero by the impulse neuter, so an
 overwrite never races an irreversible act. The battery is the host's (below), and its
 charge rides the condition block, up to the next tenth, under fuel's rule: the driver's copy alone drains by driving, the host
-takes its lower charge from an acked block, and a block neither fits a battery nor takes one out.
+takes its lower charge from an acked block and re-sends its own copy's charge, and a block neither fits a battery nor takes one out.
 
 ### Parts
 
