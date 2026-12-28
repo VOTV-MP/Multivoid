@@ -19,8 +19,10 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
 #include <windows.h>
@@ -37,12 +39,15 @@ namespace N = coop::net;
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 namespace WI = ue_wrap::world_instances;
+namespace sg = ue_wrap::script_gate;
 using ue_wrap::CachedObjRef;
 using ue_wrap::FVector;
 
 constexpr const wchar_t* kLockers[] = {L"locker_C", L"locker_personal_C", L"locker_death_C"};
 constexpr const wchar_t* kCorpse = L"lockerCorpse_C";
 constexpr const wchar_t* kScare = L"lockerguy_C";
+UE_FACT_FN(kRowTickerLockerhead, "locker_contents_sync", L"mainGamemode_C", L"ticker_lockerhead", Declared);
+constexpr int kTag = 0x4C4B4852;           // 'LKHR'
 constexpr float kSameCm = 10.f;            // a cue's locker stands within this of its place
 constexpr uint64_t kLookEveryMs = 250;
 constexpr uint64_t kWaitMs = 30000;        // a cue waits this long for its locker to be in the world
@@ -50,6 +55,7 @@ constexpr uint64_t kDoorFirstMs = 2000;    // a spent head waits this long for t
 
 N::Session* g_session = nullptr;
 uint64_t g_nextLook = 0;
+bool g_watchTried = false;
 
 struct Held {
     CachedObjRef actor;
@@ -64,6 +70,7 @@ struct Word {
     uint64_t until;   // dropped after
 };
 std::vector<Word> g_words;   // CLIENT
+bool g_listed = false;       // CLIENT: the host's list for the announced world has started
 
 bool Is(N::Role role) { return g_session && g_session->running() && g_session->role() == role; }
 
@@ -171,6 +178,11 @@ void Look(int skip) {
     take(g_corpses, kCueCorpse, "corpse");
 }
 
+// The dice were thrown: a head they left is told now, before anyone can open its locker between two looks and spend it.
+void OnDicePost(const sg::Call&) {
+    if (Is(N::Role::Host)) Look(-1);
+}
+
 // ---- a client ----
 
 void* BearAt(void* locker, const wchar_t* className) {
@@ -241,7 +253,14 @@ bool HasHead(void* locker) {
     return HeadBit(locker, byte, mask) && (*byte & mask) != 0;
 }
 
-void Install(N::Session* session) { g_session = session; }
+void Install(N::Session* session) {
+    g_session = session;
+    if (g_watchTried) return;
+    g_watchTried = true;
+    // A refusal is final for this game build: one attempt, the outcome said once.
+    if (!sg::WatchName(kRowTickerLockerhead, kTag, nullptr, &OnDicePost))
+        UE_LOGE("locker_contents: the watch on the lockers' dice was refused -- a head spent before the next look is not shared");
+}
 
 void Tick() {
     const uint64_t now = ::GetTickCount64();
@@ -253,6 +272,7 @@ void Tick() {
 
 void SendJoin(int slot) {
     if (!Is(N::Role::Host) || slot <= 0) return;
+    Send(kCueList, FVector{}, slot, -1);
     Look(slot);   // what no look has seen yet goes to the others now, and to the joiner below, once
     for (const Held& h : g_heads) Send(kCueHead, h.at, slot, -1);
     for (const Held& h : g_corpses) Send(kCueCorpseStands, h.at, slot, -1);
@@ -261,20 +281,32 @@ void SendJoin(int slot) {
 }
 
 bool OnCue(const N::EventCuePayload& p) {
-    if (p.cueId < kCueHead || p.cueId > kCueCorpseStands) return false;
+    if (p.cueId < kCueHead || p.cueId > kCueList) return false;
     if (!Is(N::Role::Client) || Struck()) return true;
+    if (p.cueId == kCueList) {
+        g_listed = true;
+        return true;
+    }
+    // A client that changed worlds announces the next one, and until the host reads that it still sends this client each
+    // change. The list tells those again, and a corpse told twice would be two.
+    if (!g_listed) return true;
     const uint64_t now = ::GetTickCount64();
     const uint64_t due = p.cueId == kCueHeadGone ? now + kDoorFirstMs : now;
     if (g_words.size() < 256) g_words.push_back(Word{p.cueId, FVector{p.x, p.y, p.z}, due, due + kWaitMs});
+    g_nextLook = 0;   // the next tick takes it, ahead of the locker's own opening
     return true;
 }
 
-void OnClientWorldReady() { g_words.clear(); }
+void OnClientWorldReady() {
+    g_words.clear();
+    g_listed = false;
+}
 
 void OnDisconnect() {
     g_heads.clear();
     g_corpses.clear();
     g_words.clear();
+    g_listed = false;
     g_nextLook = 0;
     g_session = nullptr;
 }

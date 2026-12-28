@@ -129,7 +129,7 @@ owns the roll and the state, an intent where a client's action makes the host ro
 catch, a device claim), and a shared seed where the game already uses a seeded stream. Cosmetic-local randomness (view
 bob, flicker, exhaust) is left alone. The lockers are such a mirror: a client's own `ticker_lockerhead` (hourly: a head
 in one at 8%, a corpse at 1%) is refused, and the host sends what its dice left, and a head spent, by the locker's place
-(`EventCue` 180 to 183, `coop/world/locker_contents_sync`); a corpse's remains and stain cross on their own lanes `[?]`.
+(`EventCue` 180 to 184, `coop/world/locker_contents_sync`); a corpse's remains and stain cross on their own lanes `[?]`.
 
 The gamemode's night roll is the host's. It is a one-shot timer, re-armed every two to five minutes, that in a
 night from the fourth day rolls a three-percent chance of a visitor: a Geom Octa four times in ten, else a night
