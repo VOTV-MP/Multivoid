@@ -39,6 +39,7 @@ enum class Seen : uint8_t {
     RowHeld,       // CLIENT: a claim row of the board was held back from the mirror (content_hold_claim_rows_ms).
     CopyHeld,      // CLIENT: the host's picture of the board was held back from its apply (content_hold_copy_ms).
     NoInk,         // this peer's write of an object read it back as its canvas opened: nothing was drawn, nothing is sent.
+    Unsent,        // this peer's claim of a paper ended before its drawing was sent: the player was told it is not saved.
 };
 
 inline constexpr uint32_t kRefuseNotWriter = 1, kRefuseObject = 2, kRefuseDecode = 3;
@@ -81,6 +82,9 @@ struct Reds {
     bool strikeOff = false;       // HOST: three strikes do not end the client
     bool budgetOff = false;       // HOST: the lane's egress budget lets every picture through
     bool paperKindOff = false;    // ANY: the paper kind (2) is not registered on this peer
+    bool newBirthOff = false;     // CLIENT: a paper made by a pencil is not told to the host
+    bool newClaimEarly = false;   // ANY: a new paper is claimed and sent at once, and the host wants its target made
+    bool newRecordSent = false;   // CLIENT: a new paper's save record goes with its birth
     uint32_t capSec = 0;          // HOST: the whiteboard class's age cap in seconds; 0 the product's
 };
 const Reds& Red();

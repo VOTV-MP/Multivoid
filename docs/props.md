@@ -391,7 +391,7 @@ text is the prop's save record and crosses on the record lane above with no mess
   disc slot's ceiling too) crosses as a bulk stream instead of chunks, up to 512 KB (256 KB from a client), so a long text is carried whole.
 
 A page torn out of a notebook is `prop_notebook_paper_C`, born by a client's prop birth route
-(`coop/props/prop_drop_intent`). The drawn pixels of `prop_paper_drawable_C` cross as kind 2 of the object-content lane
+(`coop/props/prop_drop_intent`), as is the `prop_paper_drawable_C` a client's pencil makes of one, whose claim waits for the host's copy and whose save record stays home: its `index` is a place in that player's own list of drawings. The drawn pixels cross as kind 2 of the object-content lane
 (`coop/object_content/kinds/paper_drawable.h`): the watch on `ui_paperDraw_C::quit` and the forced exits read its 210 x 128 `rt`, the host
 judges and applies it, a read with no stroke sends nothing, a stale copy is refused at the screen's open (the revision gate), not at the grant. `[RD]` for the Blueprints, `[?]` until the paper drill has run.
 

@@ -9,6 +9,7 @@
 
 #include "content_proof_detail.h"
 
+#include "coop/element/registry.h"
 #include "coop/net/crc32.h"
 #include "coop/object_content/kinds/paper_drawable.h"
 #include "coop/player/players_registry.h"
@@ -22,9 +23,13 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/desk/device_screen.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/actors/prop.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <vector>
 
 namespace coop::dev::content_proof::detail {
 namespace {
@@ -42,6 +47,7 @@ constexpr float kDegToRad = 3.14159265358979f / 180.f;
 
 ue_wrap::CachedObjRef g_papers[kMaxBoards];   // the host's own spawns
 ue_wrap::CachedObjRef g_pencil;
+ue_wrap::CachedObjRef g_sheet;                // paper_new: the host's torn sheet
 bool g_ring = false;
 ue_wrap::FVector g_centre{};
 float g_yaw0 = 0.f;
@@ -89,6 +95,12 @@ void* OpenWidgetOn(void* paper) {
     return widget && N::PaperOf(widget) == paper ? widget : nullptr;
 }
 
+// The paper's `index`: its place in the save's list of drawings; -2 when it does not read.
+int PlaceOf(void* paper) {
+    const int32_t off = paper ? R::FindPropertyOffset(R::ClassOf(paper), L"index") : -1;
+    return off < 0 ? -2 : *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(paper) + off);
+}
+
 bool SetBool(void* obj, const wchar_t* name, bool v) {
     int32_t off = -1;
     uint8_t mask = 0;
@@ -109,7 +121,7 @@ bool SetFloats(void* obj, const wchar_t* name, const float* values, size_t n) {
 
 bool PaperLeg() {
     switch (CurrentLeg()) {
-    case Leg::PaperDraw: case Leg::PaperHost: case Leg::PaperJoin: case Leg::PaperJoinOpen: case Leg::PaperForced: case Leg::PaperStale: return true;
+    case Leg::PaperDraw: case Leg::PaperHost: case Leg::PaperJoin: case Leg::PaperJoinOpen: case Leg::PaperForced: case Leg::PaperStale: case Leg::PaperNew: return true;
     default: return false;
     }
 }
@@ -134,7 +146,64 @@ bool SpawnPapers(int n) {
         if (!CallPlain(paper, L"initDraw")) return false;
         g_papers[i].Set(paper);
     }
+    if (CurrentLeg() == Leg::PaperNew && !g_sheet.Alive()) {
+        void* const sheetCls = R::FindClass(L"prop_notebook_paper_C");
+        const float yaw = (g_yaw0 + 180.f) * kDegToRad;
+        void* const sheet = sheetCls ? E::SpawnActor(sheetCls, ue_wrap::FVector{g_centre.X + std::cos(yaw) * kRingCm,
+                                                                               g_centre.Y + std::sin(yaw) * kRingCm, g_centre.Z - 50.f})
+                                     : nullptr;
+        if (!sheet) return false;
+        E::SetActorSimulatePhysics(sheet, false);
+        g_sheet.Set(sheet);
+    }
     return EnsurePencil();
+}
+
+int PaperMake(int k) {
+    // The world has sheets of its own, far off: the host's is the one beside this player, whose copy may not be here yet.
+    void* const me = coop::players::Registry::Get().Local();
+    void* sheet = nullptr;
+    ue_wrap::FVector mine{}, at{};
+    if (!me || !E::TryGetActorLocation(me, mine)) return -1;
+    for (void* const obj : R::FindObjectsByClass(L"prop_notebook_paper_C")) {
+        ue_wrap::FVector there{};
+        if (!obj || !R::IsLive(obj) || coop::element::Registry::Get().EidForActor(obj) == coop::element::kInvalidId ||
+            !E::TryGetActorLocation(obj, there) || std::hypot(there.X - mine.X, there.Y - mine.Y) > 2.f * kRingCm)
+            continue;
+        sheet = obj;
+        at = there;
+    }
+    if (!sheet) return 0;
+    if (!EnsurePencil()) return -1;
+    void* const pencil = g_pencil.Get();
+    const std::vector<void*> before = R::FindObjectsByClass(L"prop_paper_drawable_C");
+    ParamFrame press(R::FindDispatchFunctionCached(R::ClassOf(pencil), L"playerHandUse_LMB"));
+    if (!press.valid() || !press.Set<void*>(L"player", me) ||
+        !E::WriteMainPlayerHitResult(me, sheet, ue_wrap::prop::GetStaticMesh(sheet), at) || !Call(pencil, press))
+        return -1;
+    for (void* const obj : R::FindObjectsByClass(L"prop_paper_drawable_C")) {
+        if (!obj || !R::IsLive(obj) || std::find(before.begin(), before.end(), obj) != before.end()) continue;
+        Key key = 0;
+        if (!PD::drill::ParseClaimKey(ue_wrap::device_screen::PropKey(L"draw_", obj).c_str(), key)) return -1;
+        SetKey(k, key);
+        Fact("the pencil made a paper of the sheet: place %d in this save, the screen %s", PlaceOf(obj),
+             OpenWidgetOn(obj) ? "open" : "not open");
+        return 1;
+    }
+    return -1;
+}
+
+const char* NewPaperWrong(int k) {
+    void* const paper = PaperOfBoard(k);
+    if (!paper) return "the host has no such paper";
+    const int place = PlaceOf(paper);
+    Fact("the client's paper has place %d in the host's save; the host's own have %d and %d", place, PlaceOf(g_papers[0].Get()),
+         PlaceOf(g_papers[1].Get()));
+    if (place < 0) return "it has no place in the host's save";
+    for (const ue_wrap::CachedObjRef& own : g_papers)
+        if (own.Get() && PlaceOf(own.Get()) == place) return "it took the place of another paper's drawing in the host's save";
+    if (g_sheet.Alive()) return "the sheet it was made of still lies on the host";
+    return nullptr;
 }
 
 bool PapersKnown(int n) {

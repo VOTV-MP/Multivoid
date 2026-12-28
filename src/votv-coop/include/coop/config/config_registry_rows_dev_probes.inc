@@ -352,7 +352,7 @@ CFG_FLAG(building_state_drill_force_block, "building_state_drill_force_block", "
     "wall again. The host then waits for the client to say its copy of the replaced wall is gone ('wall_hit_replaced ok at the "
     "mark of step 14' on the client) before the second placement; the leg proves the destroy of a replaced wall reaches the "
     "client.")
-CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb|paper_draw|paper_host|paper_join|paper_join_open|paper_forced|paper_stale", "VOTVCOOP_CONTENT_DRILL",
+CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb|paper_draw|paper_host|paper_join|paper_join_open|paper_forced|paper_stale|paper_new", "VOTVCOOP_CONTENT_DRILL",
     "Drill with the measure modes and the whiteboard's proof legs. The legs (every peer, the same value; the HOST says the "
     "verdict as rig: VERDICT content PASS|FAIL|INVALID, a bound says only INVALID): board (two clients: one draws, its "
     "capture and the host's and the other client's picture agree, and the observer's bytes are the host's re-encode), claim (a "
@@ -367,7 +367,8 @@ CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|fo
     "drawing still crosses), paper_join (a paper drawn before a joiner's cut and one after: the joiner equal on both), paper_join_open "
     "(a joiner arrives while the host's paper screen is open and gets the drawing at its close), paper_stale (two clients, "
     "content_hold_copy_ms on the clients: the second client's open of a paper whose copy is behind is refused by the revision gate, "
-    "then its copy equals the first's). Reds: content_paper_kind_off (set on the HOST of paper_draw), content_rev_off (set on the "
+    "then its copy equals the first's), paper_new (two clients: one uses a pencil on a sheet, draws on the paper it made and closes; the "
+    "host and the other client have that paper with the drawing, at a place of its own in the save; reds: content_new_paper_red). Reds: content_paper_kind_off (set on the HOST of paper_draw), content_rev_off (set on the "
     "clients of paper_stale: the open passes and the stale picture applies over the first's).The reds are the content_*_off rows; content_dense_boards makes the share leg's boards heavy. The measure modes: "
     "measure (the HOST alone, a fresh world; a client does nothing): the host spawns whiteboards and a pen around its "
     "camera, strokes some by the game's own path (initDraw, the camera swept over the board so the board's tick draws), "
