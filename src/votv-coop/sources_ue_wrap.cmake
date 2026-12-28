@@ -299,4 +299,5 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/cooked/skeletal_mesh_package.cpp
     src/ue_wrap/cooked/pak_file.cpp
     src/ue_wrap/cooked/live_skeleton.cpp
+    src/ue_wrap/actors/alien_dropper.cpp
 )

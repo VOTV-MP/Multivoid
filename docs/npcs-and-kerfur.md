@@ -211,6 +211,15 @@ enrolled once, when the session's world has settled, so the join snapshot carrie
 Eries, drags and rises is refused, so it holds the host's alone `[V]` (`coop/dev/erie_drill`). The rest of the Erie
 plush's own life, the Erie hook and the angry flesh are still each machine's.
 
+### The horde's saucer
+
+The Halloween horde's alien summoner lands and mints a saucer (`ufoAlienDropper_C`): three hints, a blackout, then a power
+that heals and a cure for bleeding, all of them player 0's in the game's own graph. It is a world actor of the host's
+(`coop/world/alien_dropper_sync`): its graph runs on the host alone, each step goes to every player (`EventCue` 181), and a
+guest's copy shows the step and helps that guest's player. A joiner is told whether it is down and whether its power is on,
+and its own save load of a saucer is refused. The alien zombies it drops are host-owned characters like any other. `[V]`
+(`coop/dev/dropper_drill`: run, join; reds `dropper_red`, and `births_red=brings`).
+
 ### Roaches
 
 Roaches are not actors: they are mesh components of one world-anchored master, and their
@@ -365,6 +374,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | a stalker creature | the peer it rolled for | native on the owner, a display mirror elsewhere |
 | the killer wisp's kill | the host detects, the victim dies | a grab message to the victim, the tear to all |
 | the black orb's encounter and verdict | the host | its begin to all, a caught player's death to that player; the orb destroyed either way |
+| the horde's saucer | the host | its steps sent; each player's own hints, heal and cure |
 | the roach infestation | the host | a paged snapshot; a client's stomp is an intent |
 | the kerfur's identity across forms | the host | one id, rebound in place, one transition signal |
 | the kerfur's conversions and commands | the host | a client's verb is a request the host performs |
@@ -408,6 +418,7 @@ are bound `[?]`.
 | The Omega's kill and sit-on-the-ATV verbs are not synced; its outfit and pat are (`kerfur_dress_sync`) | `[V]` `coop/creatures/kerfur_command`, the verb table |
 | The Omega's floppy state is not synced, so a relayed get-reports diverges on its result; its accessories likewise | `[V]` no lane under `coop/creatures` carries them |
 | The Anomalous entities still each machine's own or the host's alone: the basalt pillars (`hexpillar_C`, minted in each pillar's tick), the Killer Birch (`birch_C`, each machine's `birchSpawner_C` rolls on its own player's overlap), Wolfgang (`centipedeHead_C`, the cave spawner's `cencipede`) and the Nisse (`tomtenisse_C`, the Christmas tree's `woken`). The Puddle, Shadow Figura and Skerfuro are one player's own (they come for, or show to, the player who set them off) | `[V]` the fork's entity probe: a host spawn of each of the first four reached no client |
+| The horde's saucer aims its missiles and its lightning at the host's player, a guest sees no missile in flight, and the Ariral ship it calls stays on the host | `[RD]` their graphs read camera 0, and neither `artilleryMissle_C` nor `arirShip_C` is a listed world actor |
 | Only one stalker class is owned per peer so far | `[V]` `coop/creatures/owner_entity_sync`, the member table |
 | The conversion is detected by a poll, five times a second, not at the verb | `[V]` `coop/creatures/kerfur_convert`; the lane reads the result rather than the call, because a peer's own conversion has already happened by the time any watch of ours runs |
 | Three ambient spawner families (bp7, the bush and the tick) are neither mirrored nor refused, so each peer grows its own | `[V]` they appear in no lane under `coop/creatures` and in no row of `coop/world/spawn_authority` |
@@ -430,6 +441,7 @@ are bound `[?]`.
 | roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_held` (what an Omega copy holds), `coop/creatures/kerfur_command_take` (the give and the take-back), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/props/prop_act_kerfur_colour` |
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
+| the horde's saucer | `coop/world/alien_dropper_sync`; `ue_wrap/actors/alien_dropper`; `coop/dev/dropper_drill`, `coop/dev/dropper_red` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/wisp_drill` (the coloured wisps' copies and touches, both peers, `wisp_drill`), `coop/dev/kerfur_convert_drill` (an Omega, gamer or coloured kerfur turned off and on by a client and by the host, or by a host alone), `coop/dev/kerfur_colour_drill` (a guest sees the host's coloured kerfur and Omega: brain off, colour, looks, rejoin and end, `kerfur_colour_drill`, red arms `omega_red`) `[V]` and, as `=held`, what a kerfur holds on both peers, and as `=strike` a guest's blow at an Omega `[?]`, `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join), `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) and `coop/dev/births_drill` (who bears a creature, on the host and on a guest, both peers, `births_drill`) |

@@ -167,6 +167,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"ufo_pillfo_C",               // the pill,
     L"ufo_joel_C",                 // and Joel over the radio tower
     L"superEgger_C",               // super egger
+    L"ufoAlienDropper_C",          // the Halloween horde's saucer, minted by its alien summoner (coop/world/alien_dropper_sync)
     L"HoelUfo_C",                  // the super fog's "Thunder Wisp", minted by superFog_C
     L"ufo_trifo_C",                // the TriFO, minted by the signal screen (analogDScreenTest_C) at the trifo signal
     L"theBody_C",                  // The Body: the gamemode's tickerBody mints it at a random map point
