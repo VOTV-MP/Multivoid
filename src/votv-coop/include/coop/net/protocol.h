@@ -3418,6 +3418,11 @@ inline constexpr uint8_t kPropNametagOutOfReach = 5;   // the prop is not within
 inline constexpr uint8_t kPropNametagNotTaken   = 6;   // the host's prop did not take the tag
 inline constexpr uint8_t kPropNametagBusy       = 7;   // an earlier request of the sender still waits for its hand state
 
+// PropDropIntentPayload::birthFlags.
+namespace drop_birth {
+inline constexpr uint8_t kNoRecord = 0x01;   // a new drawable paper: no save record follows, the host's own is the one
+}  // namespace drop_birth
+
 // A placement intent (PropDropIntent), client to host: the identity the host needs to spawn the
 // authoritative prop by key (class, key, row name), the placement transform and scale, and the
 // parity flags, and the velocity of the placed actor's root when the intent was authored (a place carries about
@@ -3432,7 +3437,7 @@ struct PropDropIntentPayload {
     float         linVel[3];                    // 12 -- the root's linear velocity (cm/s) at the drain
     float         angVel[3];                    // 12 -- the root's angular velocity (deg/s) at the drain
     uint8_t       physFlags;                    // 1  -- propspawn_flags (kStatic/kFrozen/kSleep/kRemoveWOrespawn parity)
-    uint8_t       _pad;                         // 1  -- zero on the wire
+    uint8_t       birthFlags;                   // 1  -- drop_birth bits; 0 for a place
     uint16_t      throwSeq;                     // 2  -- the throw's sequence (PropReleasePayload::throwSeq); 0 = a place
 };
 static_assert(sizeof(PropDropIntentPayload) == 192, "PropDropIntentPayload must be 192 bytes");

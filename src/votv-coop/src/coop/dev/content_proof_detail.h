@@ -30,7 +30,7 @@ inline constexpr uint64_t kJoinBoundMs = 900000;
 inline constexpr int kSettleFrames = 5;
 
 enum class Leg : uint8_t { Off, Board, Claim, Cross, ClaimJoin, Handoff, Cap, Share, Hostile, PaperDraw, PaperHost, PaperJoin, PaperJoinOpen,
-                          PaperForced, PaperStale };
+                          PaperForced, PaperStale, PaperNew };
 enum class Arm : uint8_t { Off, NonHolder, Ihdr, Interlace, Trailing, Ancillary, Grammar, SecondBoard, Decode, Revoked, Reach };
 Leg CurrentLeg();
 Arm CurrentArm();
@@ -54,6 +54,7 @@ enum Code : uint8_t {
     CmdFar,          // the client goes to the base bed, far from the boards (the game's teleport), and says PMoved when it stands there
     CmdPaperInk,     // k, aux: the paper is inked with that variant on the open screen (the screen was opened by CmdDown)
     CmdPaperClose,   // k: the paper's screen is closed the way a spent pencil closes it
+    CmdPaperNew,     // k: the client's pencil makes a paper of the host's sheet; it answers PNewPaper
     // reports of a peer (who = its slot; 0 the host's own lane)
     PKnown = 20,     // k: the board resolves here
     PVariant,        // aux: 1 when claims_ignore_end is set on this client
@@ -78,6 +79,8 @@ enum Code : uint8_t {
     PMoved,          // this client stands at the bed anchor now (CmdFar done)
     PInked,          // k: the paper's screen took its ink (the stroke ran)
     PNoInk,          // k: the lane read the paper back as its screen opened: nothing was drawn, nothing is sent
+    PNewPaper,       // k: the paper this client's pencil made; its key follows (two raw words)
+    PUnsent,         // k: the claim ended before the drawing was sent
     // events of the host's own (who = 0)
     HApplied = 50,   // k, rev, slot = author, crc: the host applied a picture and read its board back after the settle
     HRead,           // k, rev = the judge's tag, crc: a read of the host's board the judge asked for
@@ -105,7 +108,7 @@ struct Ev {
     uint32_t aux = 0;
     int slot = -1;
     uint32_t crc = 0;
-    Key key = 0;           // CmdBoard only
+    Key key = 0;           // CmdBoard and PNewPaper only
 };
 
 // ---- the drill (content_proof.cpp) ----
@@ -189,6 +192,11 @@ bool PaperOpen(int k);
 bool PaperOpenOn(int k);
 bool PaperStroke(int k, int variant);
 bool PaperClose(int k);
+// CLIENT: the pencil's own use on the host's sheet, as a player's click with it runs. 0: the sheet is not here yet; -1: a call did not
+// run; 1: board k is the paper it made.
+int PaperMake(int k);
+// HOST: what is wrong with the paper a client made (board k) as this world holds it, null when nothing is.
+const char* NewPaperWrong(int k);
 // The paper's render target as the lane's own encoder writes it.
 bool PaperReadback(int k, std::vector<uint8_t>& png);
 // The paper legs' script and judge (content_proof_host_legs.cpp).

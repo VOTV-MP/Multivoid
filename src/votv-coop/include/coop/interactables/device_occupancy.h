@@ -63,6 +63,9 @@ void OnReliable(const coop::net::DeviceClaimPayload& p, uint8_t senderSlot);
 // their owner-streams on holding "desk". Game thread.
 bool LocalHolds(const wchar_t* key);
 
+// True iff this peer holds the claim `key` and the host has not answered it yet; never on the host. Game thread.
+bool LocalClaimUnanswered(const wchar_t* key);
+
 // The slot currently holding `key`, or 0xFF if unclaimed. On the host this
 // is authoritative; on a client it is the broadcast mirror. Game thread.
 uint8_t HolderOf(const wchar_t* key);

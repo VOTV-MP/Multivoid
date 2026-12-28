@@ -8,6 +8,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/interactables/claim_classes.h"
 #include "coop/net/session.h"
 #include "coop/object_content/kinds/paper_drawable.h"  // a paper's drawing is written before its screen is forced shut
 #include "coop/player/players_registry.h"
@@ -345,6 +346,12 @@ LaneId RegisterLane(const char* name, EndFn end, uint32_t keepMaxMs) {
     return static_cast<LaneId>(g_lanes.size() - 1);
 }
 
+// CLIENT: the key's class holds the claim back (the host does not know the object yet).
+static bool ClaimWaits(const std::wstring& key) {
+    coop::claim_classes::Rule cls;
+    return coop::claim_classes::Lookup(key, &cls) && cls.waits && cls.waits(key.c_str());
+}
+
 ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut, uint8_t* refusalOut) {
     if (holderOut) *holderOut = 0xFF;
     if (refusalOut) *refusalOut = coop::net::claim_refusal::kNone;
@@ -383,12 +390,12 @@ ClaimResult Claim(const wchar_t* keyW, Driver d, uint8_t* holderOut, uint8_t* re
             if (holderOut) *holderOut = holder;
             return ClaimResult::Busy;
         }
-        if (mySlot != 0xFF && s->connected()) {
+        if (mySlot != 0xFF && s->connected() && !ClaimWaits(key)) {
             SendClaim(s, key, mySlot, coop::net::claim_op::kClaim, 0);  // optimistic: stay in, host arbitrates
             UE_LOGI("device_occupancy: CLIENT claim '%ls' requested (slot %u, optimistic)",
                     key.c_str(), static_cast<unsigned>(mySlot));
         } else {
-            rec.sendPending = true;  // slot unassigned / not connected yet -- retried by the tick
+            rec.sendPending = true;  // no slot, not connected or held back by its class -- retried by the tick
         }
     }
     AddDriver(rec, d);
@@ -550,7 +557,7 @@ void Tick() {
     // can never ship a stale claim.
     if (mySlot != 0xFF && s->connected()) {
         for (Record& r : g_records) {
-            if (!r.sendPending) continue;
+            if (!r.sendPending || ClaimWaits(r.key)) continue;
             SendClaim(s, r.key, mySlot, coop::net::claim_op::kClaim, 0);
             r.sendPending = false;
             UE_LOGI("device_occupancy: pending claim '%ls' sent (slot %u)",
@@ -649,6 +656,12 @@ bool AnnounceRev(int peerSlot, const wchar_t* key, uint32_t rev) {
 
 bool LocalHolds(const wchar_t* key) {
     return key && FindRecord(key) != nullptr;
+}
+
+bool LocalClaimUnanswered(const wchar_t* key) {
+    auto* s = ActiveSession();
+    const Record* const r = key ? FindRecord(key) : nullptr;
+    return r && r->gen == 0 && s && s->role() != coop::net::Role::Host;
 }
 
 std::wstring SatClaimKey(void* panel) {
