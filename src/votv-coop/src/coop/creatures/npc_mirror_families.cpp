@@ -8,6 +8,8 @@
 #include "npc_mirror_omega.h"       // the Omega rows' set-up and end
 #include "npc_mirror_omega_rows.h"  // and their entries
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/creatures/npc_mirror_brain.h"  // AdoptedKickSkips, defined here beside its count
 #include "coop/element/mirror_managers.h"     // NpcMirrors
 #include "coop/dev/erie_red.h"
@@ -17,6 +19,7 @@
 #include "ue_wrap/actors/antibreather.h"
 #include "ue_wrap/actors/arir_follower.h"
 #include "ue_wrap/actors/creature_body.h"   // Present sets up what a row says of the mesh and `anim`
+#include "ue_wrap/actors/creature_voice.h"
 #include "ue_wrap/actors/fossilhound.h"
 #include "ue_wrap/actors/funguy.h"
 #include "ue_wrap/actors/gore_slither.h"
@@ -440,6 +443,9 @@ constexpr MeshParent kHoundMesh{L"SpringArm"};
 constexpr MeshParent kKrampusMesh{L"lag"};
 constexpr MeshParent kFunguyMesh{L"SpringArm"};
 constexpr MeshParent kGoreSlitherMesh{L"SpringArm"};
+constexpr MeshParent kGrayMesh{L"SpringArm"};
+constexpr MeshParent kScoutBallMesh{L"SpringArm"};
+constexpr const wchar_t* kScoutBallAnimClass = L"tentacleBall_prot_Skeleton_AnimBlueprint1_C";
 constexpr MeshParent kAntibreatherMesh{L"SpringArm", {1, 0, 1}};
 
 // [dev], for the drill alone: the per-viewer kicks left out for a twin whose own BeginPlay ran.
@@ -544,6 +550,23 @@ void ArmDeerFloor(coop::element::ElementId eid) {
     }
 }
 
+// Each machine's own sounds, on its own waits, as the game rolls them. An adopted twin's are armed anew.
+bool SetUpGray(void* actor, bool) { return ue_wrap::creature_voice::ArmGrayHum(actor); }
+bool SetUpScoutBall(void* actor, bool) { return ue_wrap::creature_voice::ArmBallChatter(actor); }
+
+// A Gray's and a scout ball's BeginPlay, tick and moves are refused by name on a client (coop/world/spawn_authority), so
+// their brains need no park here; what that BeginPlay showed is their rows', set up once the mirror is installed.
+void ArmPresentation(coop::element::ElementId eid) {
+    // [dev] creature_present_off, the gray_ball_drill's red arm: the copy stays as the refused BeginPlay left it.
+    static const bool s_off = coop::config::ResolveFlag(::coop::config_registry::rows::creature_present_off);
+    coop::element::Npc* const el = NpcMirrors().Get(eid);
+    void* const actor = el ? el->GetActor() : nullptr;
+    const Family* const family = actor && R::IsLive(actor) ? FamilyOfClass(R::ClassOf(actor)) : nullptr;
+    const bool all = family && !s_off && Present(*family, actor, /*adopted=*/false);
+    UE_LOGI("npc-sync[client OnSpawn]: %ls mirror eid=%u presentation %s", family ? family->cls : L"<no row>", eid,
+            all ? "set up" : s_off ? "left out ([dev] red arm)" : "incomplete");
+}
+
 }  // namespace
 
 // The install parks every spawned mirror's movement tick (an ACharacter mirror whose movement ticks falls under gravity
@@ -608,6 +631,10 @@ constexpr Family kFamilies[] = {
      &SetUpGunStealer, true, nullptr},
     {P::name::PropClass_MurderKerfur, &kRowMurderfur, kMurderfur, std::size(kMurderfur), nullptr, 0, &SetUpMurderfur,
      false, nullptr, false, kMurderfurLooks, std::size(kMurderfurLooks)},
+    {P::name::NpcClass_GrayTest, nullptr, nullptr, 0, nullptr, 0, &SetUpGray, false, &ArmPresentation, false, nullptr, 0,
+     kGrayMesh},
+    {P::name::NpcClass_TentacleBall, nullptr, nullptr, 0, nullptr, 0, &SetUpScoutBall, false, &ArmPresentation, false,
+     nullptr, 0, kScoutBallMesh, kScoutBallAnimClass},
     // The kerfur Omega, one row per graph of its family. The gamer keeps its actor tick: its own entry runs on it.
     {P::name::NpcClass_KerfurOmega, &kRowOmega, kOmega, std::size(kOmega), nullptr, 0, &coop::npc_mirror_omega::SetUp,
      false, nullptr, false, kOmegaLooks, kOmegaBaseLooks, {}, P::name::AnimBPKerfurRegularClass, false, false,
