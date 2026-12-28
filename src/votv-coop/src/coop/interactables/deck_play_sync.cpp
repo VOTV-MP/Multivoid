@@ -339,10 +339,11 @@ void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
     if (g_pending && p.gen >= g_pending->play.gen) {
         UE_LOGI("deck_play: stop gen=%u cancelled pending play gen=%u", p.gen, g_pending->play.gen);
         g_pending.reset();
-        if (p.gen != g_appliedGen) return;
+        if (g_appliedGen == 0) return;
     }
-    // stop: the gen guard -- only the CURRENT playback's stop applies.
-    if (g_appliedGen == 0 || p.gen != g_appliedGen) {
+    // stop: the gen guard -- the CURRENT playback's stop applies, and a newer one's that never started here (its row did not
+    // come): on its author's deck that playback replaced the one still sounding here.
+    if (g_appliedGen == 0 || p.gen < g_appliedGen) {
         UE_LOGI("deck_play: stale stop gen=%u dropped (applied=%u, from slot %u)",
                 p.gen, g_appliedGen, senderSlot);
         return;

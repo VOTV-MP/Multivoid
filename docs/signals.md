@@ -231,8 +231,8 @@ presser-authored edge at the audio seam: the only activate site in the desk is t
 the only deactivate is stop, so an organic activate is "someone started playback" and any peer may
 stop (`coop/interactables/deck_play_sync`). If play arrives before its saved row, the receiver waits up to
 five seconds. When an append makes the selected index available, the receiver plays it once if the deck
-is active. A newer play replaces the request. A stop at the same or a higher generation cancels it,
-as do a world change, the sender leaving and a disconnect `[?]` (`coop/dev/deck_row_drill`: the host saves a signal and plays it
+is active. A newer play replaces the request. A stop at the same or a higher generation cancels it
+and ends an older signal still sounding there; the wait also ends with a world change, the sender leaving and a disconnect `[?]` (`coop/dev/deck_row_drill`: the host saves a signal and plays it
 at once; the red `deck_row_wait_off` drops the early play).
 
 A client's press on the desk's save family -- SAVE and

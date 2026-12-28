@@ -39,7 +39,8 @@ void Tick();
 // visibility: if fin turns out to be EX-dispatched, so the bracket never fires, every natural-end
 // stop is dropped by the guard and no restarted, higher-gen playback is cross-killed.
 //
-// One play can wait for its saved row. A stop at or above its generation cancels the wait.
+// One play can wait for its saved row. A stop at or above its generation cancels the wait, and ends an older playback still
+// sounding here, which the waiting one had replaced on its author's deck.
 void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot);
 
 // The game accepted an append and the list now holds count rows.
