@@ -368,9 +368,9 @@ text is the prop's save record and crosses on the record lane above with no mess
   editor's page is reloaded from the notebook's `text` through the widget's own page load
   (`init`), so the box shows what was applied and the lane measures later edits from it. Text
   typed in the box and not yet committed at that instant is dropped by the reload; the window is
-  the round trip after the grant. If the reload does not dispatch, a warning says so once. The
-  mark, the wait and the baseline reset when the claim ends, by whatever route: a release, a lost
-  race, the world going down, the session ending.
+  the round trip after the grant. If the reload does not dispatch, a warning says so once. The record a drop owes a notebook the
+  host just spawned lands under any claim, and an editor already open on that notebook is reloaded the same way `[RD]`. The mark, the
+  wait and the baseline reset when the claim ends, by whatever route: a release, a lost race, the world going down, the session ending.
 - **A page added outside the editor.** Using a torn sheet on a notebook (`playerUsedOn`) appends the
   sheet's text to the notebook's and destroys the sheet, with no editor open and no claim. The
   verb's end publishes the notebook's record when its page count grew, from whichever peer ran it;

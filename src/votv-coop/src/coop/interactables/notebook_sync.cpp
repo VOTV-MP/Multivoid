@@ -268,15 +268,16 @@ void ClaimEnded(const wchar_t* key) {
 // stale, and the box would write that page back at the next commit or quit, so the widget's own page load
 // (init) runs again once the apply is done, and the lane measures later edits from what was applied. It runs
 // only before this peer's first publish of the claim, so nothing this peer typed has left it yet; what the
-// box holds uncommitted at that instant is dropped, and the window is the round trip after the grant.
-void ReloadAfterApply(const std::wstring& key) {
-    ue_wrap::game_thread::Post([key] {
+// box holds uncommitted at that instant is dropped, and the window is the round trip after the grant. `owed` is the
+// record a drop owes a notebook the host just spawned: it lands over a publish too, which was of the copy that went.
+void ReloadAfterApply(const std::wstring& key, bool owed) {
+    ue_wrap::game_thread::Post([key, owed] {
         void* notebook = coop::prop_key_index::Find(key);
         void* local = coop::players::Registry::Get().Local();
         void* widget = local ? DS::ReadActiveInterface(local) : nullptr;
         if (!notebook || N::NotebookOf(widget) != notebook) return;
         const std::wstring claim = DS::ClassifyDeviceActorClaimKey(notebook);
-        if (claim.empty() || g_pubClaim == claim) return;   // its own publish stands, not the applied page
+        if (claim.empty() || (!owed && g_pubClaim == claim)) return;   // its own publish stands, not the applied page
         if (!N::ReloadEditor(widget)) {
             // The record is on `text` and the box still shows the old page: the next commit would write it
             // back. Said once so a run shows it.
@@ -298,16 +299,18 @@ void ReloadAfterApply(const std::wstring& key) {
 // the host sent before the grant (the previous editor's close, overtaken by the grant) applies, with
 // the editor's box reloaded from it. Asked more than once for a record that fails to apply, it is safe: the
 // count moves only on the branch that drops the record, and a repeated reload is a repeated page load.
-// The record a dropper owes a prop the host just spawned always applies: this peer's edit was of the one that went.
+// The record a dropper owes a prop the host just spawned always applies: this peer's edit was of the one that went. An editor
+// already open on the new one is reloaded too, or its close would write the blank page over the pages that landed.
 bool ApplyGate(void* actor) {
     const std::wstring claim = DS::ClassifyDeviceActorClaimKey(actor);
     if (claim.empty() || !coop::device_occupancy::LocalHolds(claim.c_str())) return true;
-    if (coop::prop_record_awaits::StillAwaited(ue_wrap::prop::GetKeyString(actor))) return true;
-    if (g_pubClaim != claim) {
-        ReloadAfterApply(ue_wrap::prop::GetKeyString(actor));
+    const std::wstring key = ue_wrap::prop::GetKeyString(actor);
+    const bool owed = coop::prop_record_awaits::StillAwaited(key);
+    if (owed || g_pubClaim != claim) {
+        ReloadAfterApply(key, owed);
         return true;
     }
-    if (g_flight.unacked > 0 && g_flight.key == ue_wrap::prop::GetKeyString(actor)) {
+    if (g_flight.unacked > 0 && g_flight.key == key) {
         --g_flight.unacked;
         // The host has answered the last publish of a closed editor: the lane lets the claim go.
         if (g_flight.unacked == 0 && g_flight.closing)
