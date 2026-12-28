@@ -262,6 +262,7 @@
 #include "coop/dev/world_roll_drill.h"  // [dev] the day's world rolls: the host's crosses, a client's own is refused
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/crowbarpry_drill.h"   // [dev] a client pries a board, its crowbar judged on the host
+#include "coop/dev/oil_drill.h"  // [dev] the oil prank's stains
 #include "coop/dev/clean_drill.h"  // [dev] the grime lane's clean and leaves drill arms
 #include "coop/dev/bucket_drill.h"  // [dev] a bucket's water and a bag's units are the host's: each verb judged on both peers
 #include "coop/dev/nameplate_drill.h"  // [dev] the native nameplate stands at the peer's head, judged on the host
@@ -495,6 +496,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::vidcam_hint_drill::Tick(&session);  // [dev] the video camera hint drill (a latched read when off)
     coop::dev::pause_menu_probe::Tick(&session);  // [dev] the pause-menu probe (a latched read when off)
     coop::dev::crowbarpry_drill::Tick(&session);  // [dev] the crowbar pry drill (a latched read when off)
+    coop::dev::oil_drill::Tick(&session);  // [dev] the oil prank's stains (a latched enum read when off)
     coop::dev::clean_drill::Tick(&session);  // [dev] the grime lane's clean and leaves arms (a latched enum read when off)
     coop::dev::bucket_drill::Tick(&session);  // [dev] the bucket drill (a latched enum read when off)
     coop::dev::ragdoll_body_drill::Tick(&session);  // [dev] the fallen peer's drill (a latched enum read when off)

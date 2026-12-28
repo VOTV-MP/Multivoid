@@ -22,7 +22,8 @@ namespace {
 // The decal classes the lane receives, each with the /Game path of its Blueprint (the game's own package of the class:
 // /Game/objects/<class>.<class>_C). Every decal class a sender of the lane carries is a row: the four liquids a grime
 // projectile leaves (grime_coffee_C, grime_beer_C, grime_wine_C, grime_gasoline_C), the wind's fallen leaves, the blood the
-// blood master and the monsters' and bodies' own graphs leave (grime_blood2_C and its drip) and a poo's splat.
+// blood master and the monsters' and bodies' own graphs leave (grime_blood2_C and its drip), a poo's splat
+// and the oil prank's stain.
 struct DecalRow {
     const wchar_t* name;
     const wchar_t* path;
@@ -36,6 +37,7 @@ constexpr DecalRow kDecalClasses[] = {
     {L"grime_blood2_C", L"/Game/objects/grime_blood2.grime_blood2_C"},
     {L"grime_blood2_drip_C", L"/Game/objects/grime_blood2_drip.grime_blood2_drip_C"},
     {L"grime_poo_C", L"/Game/objects/grime_poo.grime_poo_C"},
+    {L"grime_oil_C", L"/Game/objects/grime_oil.grime_oil_C"},
 };
 constexpr int kDecalClassCount = static_cast<int>(sizeof(kDecalClasses) / sizeof(kDecalClasses[0]));
 ue_wrap::GcPin g_decalPins[kDecalClassCount];

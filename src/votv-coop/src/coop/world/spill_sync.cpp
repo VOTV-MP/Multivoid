@@ -71,8 +71,10 @@ constexpr size_t kMaxLeafPending = 256;  // fallen leaves seen and not yet taken
 //   the same on every machine (begin play, left alone): actorChipPile_C (chip type 5, and its three kinds), lockerCorpse_C.
 //   one player's (a line to that player's camera gates it, left alone): skerfuroWalk_C (and its four kinds), kerfusPossessor_C.
 //   the lane's own: bloodDecalMaster_C (the drops of a bleeding body) and blooder_C (the blood event), taken below.
+// And one that is no blood: oilStainSpawn_C, the oil prank's, which waits unseen and leaves a grime_oil_C on the floor under it.
 // grime_blood2_drip_C is a grime_blood2_C and rides the bloodDecalMaster_C's drops. A sixth spawner joins the table by its class.
-constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEater_C", L"murderKerfur_C", L"npc_angryErieFlesh_C"};
+constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEater_C", L"murderKerfur_C", L"npc_angryErieFlesh_C",
+                                         L"oilStainSpawn_C"};
 
 // CLIENT: the blood drops of another source (an NPC or a fish bleeding in this world) the lane refused to let fall here, and
 // how many of them the tick has said. The host's copy of such a mark arrives over the lane; a local one would stand beside it.

@@ -67,6 +67,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/rows_drill_fur_grave_guest.cpp
     src/coop/dev/rows_drill_reads.cpp
     src/coop/dev/rows_drill_rob.cpp
+    src/coop/dev/oil_drill.cpp
     src/coop/dev/end_drill.cpp
     src/coop/dev/end_drill_alone.cpp
     src/coop/dev/end_drill_burst.cpp

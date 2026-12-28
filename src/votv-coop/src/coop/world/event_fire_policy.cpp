@@ -101,7 +101,7 @@ const NoReplayRow kNoReplayRows[] = {
     { "atvFuel", "prank special (prop lane)" }, { "atvFix", "prank special (prop lane)" },
     { "poisonFood", "prank special (prop lane)" }, { "expDrive", "prank special (prop lane)" },
     { "cookiebox", "prank special (prop lane)" }, { "trashPiles", "prank special (prop lane)" },
-    { "vaccine", "prank special (prop lane)" }, { "oil", "prank special (prop lane)" },
+    { "vaccine", "prank special (prop lane)" }, { "oil", "prank special (spill lane: its stains)" },
     { "begos", "prank special (prop lane)" }, { "gascans", "prank special (prop lane)" },
     { "bombBox", "prank special (prop lane)" },
     { "rockThrow", "prank spawner (no lane)" }, { "hillRoller", "prank spawner (no lane)" },
