@@ -9,6 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_hit.h"
+#include "coop/creatures/firetank_sync.h"
 #include "coop/creatures/family_prop.h"  // HostEidOf: a creature on the prop lanes
 #include "coop/creatures/wisp_touch.h"   // InReplay: the leak watch learns a wisp's touch run here
 #include "coop/dev/murderfur_red.h"
@@ -319,6 +320,8 @@ bool DeliverMachineHit(const sg::Call& c, uint8_t verb) {
     if (!cremator && !fire && !creature) return false;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return true;
+    // A Firetank's flame asks every frame: one word a second to each player is its burn.
+    if (creature && !coop::firetank_sync::IgniteDue(c.callerObject, slot)) return true;
     static const bool sOff = coop::config::ResolveFlag(coop::config_registry::rows::cremator_hit_off);
     static const bool sFireOff = coop::config::ResolveFlag(coop::config_registry::rows::fire_player_off);
     if (fire ? sFireOff : cremator && sOff) {

@@ -15,7 +15,7 @@ namespace coop::creature_hit {
 bool IsCreature(void* actor);
 
 // Is `actor` a creature of a parked family (npc_mirror_brain::IsParkedClass of its class), a walking mannequin, which
-// crosses as a prop with its copy's damage timer off, or the Thunder Wisp's zap, which its parked mirror never makes?
+// crosses as a prop with its copy's damage timer off, a Firetank's flame, or the Thunder Wisp's zap, which its parked mirror never makes?
 bool IsDelivered(void* actor);
 
 }  // namespace coop::creature_hit

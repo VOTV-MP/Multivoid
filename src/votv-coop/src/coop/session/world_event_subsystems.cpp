@@ -2,6 +2,7 @@
 
 #include "coop/session/world_event_subsystems.h"
 
+#include "coop/creatures/firetank_sync.h"
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/dev/perf_probe.h"
 #include "coop/world/ambient_births.h"
@@ -37,6 +38,7 @@ void Install(coop::net::Session& session) {
     coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
     coop::cookier_sync::Install(&session);  // the Cookier's walk on every machine
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
+    coop::firetank_sync::Install(&session);  // the Firetank's flame on every machine
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
 }
@@ -67,6 +69,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::obelisk_sync::OnDisconnect();
     coop::event_box_authority::OnDisconnect();
     coop::flyover_sync::OnDisconnect();
+    coop::firetank_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
 }
 

@@ -194,6 +194,9 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"erieChop_C",
     L"erieRise_C",
     L"fire_white_C",
+    L"firetankDeploy_C",           // the Firetank's box, which falls, opens and bears it (coop/creatures/firetank_sync)
+    L"firetank_C",                 // the Firetank: an APawn, which a transform-only mirror serves as well; the Gray
+                                   // Invasion bears it too (boarInvasion_C)
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =

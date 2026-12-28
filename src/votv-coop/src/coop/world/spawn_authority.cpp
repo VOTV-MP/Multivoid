@@ -122,6 +122,26 @@ UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"Receive
 UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
+UE_FACT_FN(kRowFiretankBoxParts, "spawn_authority", L"firetankDeploy_C", L"spawnParts", Declared);
+UE_FACT_FN(kRowFiretankUpdate, "spawn_authority", L"firetank_C", L"Update", Declared);
+UE_FACT_FN(kRowFiretankMoveTo, "spawn_authority", L"firetank_C", L"moveTo", Declared);
+UE_FACT_FN(kRowFiretankSense, "spawn_authority", L"firetank_C", L"senseUpdate", Declared);
+UE_FACT_FN(kRowFiretankFire, "spawn_authority", L"firetank_C", L"fire", Declared);
+UE_FACT_FN(kRowFiretankSeeBegin, "spawn_authority", L"firetank_C",
+           L"BndEvt__testTank_seeZone_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowFiretankSeeEnd, "spawn_authority", L"firetank_C",
+           L"BndEvt__testTank_seeZone_K2Node_ComponentBoundEvent_2_ComponentEndOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowFiretankCube, "spawn_authority", L"firetank_C",
+           L"BndEvt__firetank_Cube_K2Node_ComponentBoundEvent_5_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowFiretankRam, "spawn_authority", L"firetank_C",
+           L"BndEvt__testTank_Cube1_K2Node_ComponentBoundEvent_3_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowFiretankBackoff, "spawn_authority", L"firetank_C",
+           L"BndEvt__testTank_backoffCollide_K2Node_ComponentBoundEvent_1_ComponentHitSignature__DelegateSignature",
+           Declared);
 UE_FACT_FN(kRowRunCookier, "spawn_authority", L"cookier_C", L"Run", Declared);
 UE_FACT_FN(kRowRunTriggerCookier, "spawn_authority", L"cookier_C", L"runTrigger", Declared);
 // The Kerfus haunting: kerfusPossessor_C's 1800-2000 s timer calls possssss, which possesses every Kerfus and may dig a
@@ -284,6 +304,20 @@ constexpr Row kRows[] = {
     {&kRowBeginPlayFireball,              "fireball.ReceiveBeginPlay"},
     {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
     {&kRowDisappearWendussy,              "wendussy.disappear", /*mirrorsOnly=*/true},
+    // The Firetank and its box (coop/creatures/firetank_sync). The box's spawnParts bears its parts and the Firetank, and
+    // the host's cross. A copy's begin play builds its wheels and arms its timers, whose bodies are refused: Update and
+    // moveTo drive it, senseUpdate and the two sight overlaps find its target, fire lights its flame, and the three
+    // overlaps and hits shove and damage what it meets. Its engine's start, its speech and its rattle stay.
+    {&kRowFiretankBoxParts,               "firetankDeploy.spawnParts"},
+    {&kRowFiretankUpdate,                 "firetank.Update"},
+    {&kRowFiretankMoveTo,                 "firetank.moveTo"},
+    {&kRowFiretankSense,                  "firetank.senseUpdate"},
+    {&kRowFiretankFire,                   "firetank.fire"},
+    {&kRowFiretankSeeBegin,               "firetank.seeZoneBegin"},
+    {&kRowFiretankSeeEnd,                 "firetank.seeZoneEnd"},
+    {&kRowFiretankCube,                   "firetank.cube"},
+    {&kRowFiretankRam,                    "firetank.ram"},
+    {&kRowFiretankBackoff,                "firetank.backoff"},
     // A save taken in the Cookier's walk runs it on at its load: a joiner's own Cookier would walk beside the host's copy
     // (coop/world/cookier_sync).
     {&kRowRunCookier,                     "cookier.run"},
