@@ -61,6 +61,9 @@ R::FName g_pryEndName{0, 0};      // "End"
 R::FName g_pooUberName{0, 0};     // "ExecuteUbergraph_effect_poo"
 R::FName g_toiletUberName{0, 0};  // "ExecuteUbergraph_toilet"
 R::FName g_bucketUberName{0, 0};  // "ExecuteUbergraph_prop_bucket"
+R::FName g_stackerUberName{0, 0}; // "ExecuteUbergraph_tool_stacker"
+R::FName g_sleepUberName{0, 0};   // "ExecuteUbergraph_mainGamemode"
+R::FName g_friesUberName{0, 0};   // "ExecuteUbergraph_prop_cookingFood_french"
 
 // Is `fn` a function named `name` whose owner (a UFunction's Outer is its declaring class) is
 // called `className`? Both compares are allocation-free: the FName pair is two ints, and the
@@ -98,6 +101,17 @@ bool OwnBodyFrame(void* fn, void* born) {
     if (FunctionIs(fn, g_pooUberName, L"effect_poo_C") || FunctionIs(fn, g_toiletUberName, L"toilet_C")) return true;
     return FunctionIs(fn, g_bucketUberName, L"prop_bucket_C") && born &&
            R::NameEquals(R::NameOf(R::ClassOf(born)), L"prop_poo_Child_C");
+}
+
+// The toolgun's stacker sets its copies down when its menu closes. The arirals leave a sleeper they like a meal at the bed, and a
+// medkit when hurt: the gamemode's graph rolls that for this machine's own player, so of its births only those two count. Fries eaten
+// by a seated player with a lit cigarette turn another portion into a plush, by that machine's player alone.
+bool StackedOrGiven(void* fn, void* born) {
+    if (FunctionIs(fn, g_stackerUberName, L"tool_stacker_C")) return true;
+    if (FunctionIs(fn, g_friesUberName, L"prop_cookingFood_french_C")) return true;
+    if (!born || !FunctionIs(fn, g_sleepUberName, L"mainGamemode_C")) return false;
+    const R::FName& cls = R::NameOf(R::ClassOf(born));
+    return R::NameEquals(cls, L"prop_cookingFood_shrimp1_C") || R::NameEquals(cls, L"prop_medkit_C");
 }
 
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
@@ -167,6 +181,14 @@ void Install(bool isClient) {
         g_toiletUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_toilet");
     if (g_bucketUberName.ComparisonIndex == 0)
         g_bucketUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_prop_bucket");
+
+    if (g_stackerUberName.ComparisonIndex == 0)
+        g_stackerUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_tool_stacker");
+    if (g_sleepUberName.ComparisonIndex == 0)
+        g_sleepUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_mainGamemode");
+
+    if (g_friesUberName.ComparisonIndex == 0)
+        g_friesUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_prop_cookingFood_french");
 
     ue_wrap::facts::Resolved gamemodeSpawn;
     if (!g_gamemodeSpawnFn) {
@@ -267,6 +289,7 @@ bool BirthIsPlayerAuthored(void* born) {
                 "a player's");
         return !s_pryUnadmitted;
     }
+    if (StackedOrGiven(const_cast<void*>(caller), born)) return true;
     // The drill's red arm: what a player's own body leaves is not admitted (a developer knob, off).
     static const bool s_bodyUnadmitted = coop::config::ResolveFlag(coop::config_registry::rows::poo_authorship_off);
     return !s_bodyUnadmitted && OwnBodyFrame(const_cast<void*>(caller), born);
