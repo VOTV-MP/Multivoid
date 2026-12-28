@@ -93,7 +93,10 @@ Accumulators apply from the syncer, clamped to the game's domains when it is a c
 which tyres are on and whether the spare is, is consumed only from the host's own copy, because a
 client syncer's eject ships a mask whose paired wheel prop cannot travel, and applying it would
 turn a divergence into an item loss the host persists. The mirror's own accrual is held at zero by the impulse neuter, so an
-overwrite never races an irreversible act. The battery is the host's (below); each copy drains
+overwrite never races an irreversible act. A wash is the one act of a player that lowers the body's dirt
+(`ATV_C::cleanSponge`: a sponge's stroke, a pressure washer's drop), so a machine that does not sync the ATV sends what its
+body took off (`AtvWash`, `coop/interactables/atv_wash`): the host judges a client's by the tool in its hand and its reach and
+lowers its own copy, or hands the fall to the client that syncs the ATV. The battery is the host's (below); each copy drains
 its own between the host's states.
 
 ### Parts
@@ -326,6 +329,7 @@ copy and returns with the next block. `[?]` Read from the code, not measured.
 | `AtvAnswer` | the host to the asking client | the verdict on one request, with the seat and the syncer the host holds and, for a passenger request, its seat |
 | `AtvExplodeRequest` | a client to the host | the ATV the client syncs that exploded, by key, and whether the story event's trap fell in that frame; the host blasts at the ATV's own `tp` |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare: a wheel unbolted, a held wheel fitted or stowed as the spare, the spare taken; with the held wheel's scalars |
+| `AtvWash` | a client to the host; the host to the ATV's syncer | what a sponge or a pressure washer took off an ATV's body dirt, by key |
 | `AtvSpawnAsk` | a client to the host | the place and yaw of the ATV the client's spawn menu made, and whether it is the witch broom |
 | `AtvSpawn`, `AtvDestroy` | the host to all | an ATV's key, class and pose; its teardown |
 | `AtvSetComplete` | the host to a joiner | the count of distinct keys its connect snapshot named |
@@ -393,6 +397,7 @@ join window is not queued.
 | the seat and syncer table, and the host's judgements | `coop/interactables/atv_authority` |
 | the corrector, the hit guard and the damage gate | `coop/interactables/atv_corrector`, `coop/interactables/atv_hit_guard`, `coop/interactables/atv_damage_gate` |
 | condition | `coop/interactables/atv_condition_sync`, `ue_wrap/devices/atv_condition` |
+| a wash of an ATV | `coop/interactables/atv_wash`, `coop/dev/atv_wash_drill` |
 | a client's spawn-menu ATV | `coop/interactables/atv_spawn_ask`, the seam in `coop/props/prop_spawn_authoring` |
 | a client's part work | `coop/interactables/atv_part_intent`, `ue_wrap/devices/atv_parts`, `coop/dev/atv_part_drill` |
 | the engine wrapper | `ue_wrap/devices/atv`, `ue_wrap/devices/atv_rig` (the whole rig placed) |

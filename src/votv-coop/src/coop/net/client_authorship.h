@@ -201,6 +201,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PropSelfEnd:   // a client's contact and answer; the client checks the host's question itself
     case ReliableKind::CheatRequest:
     case ReliableKind::AtvPartIntent:
+    case ReliableKind::AtvWash:  // and the host's, to the ATV's syncer (atv_wash)
     case ReliableKind::AtvSpawnAsk:
     case ReliableKind::PryAsk:
     case ReliableKind::ChildPropHitAsk:

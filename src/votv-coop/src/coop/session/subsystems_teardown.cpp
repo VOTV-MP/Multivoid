@@ -102,6 +102,7 @@
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/atv_part_intent.h"  // a client's work on an ATV's wheels and spare
+#include "coop/interactables/atv_wash.h"  // a wash of an ATV another machine syncs
 #include "coop/interactables/atv_sync.h"
 #include "coop/interactables/drone_sync.h"
 #include "coop/items/coingun_sync.h"
@@ -288,6 +289,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::sky_sync::OnDisconnect();
     coop::subsystems::power::OnDisconnect();
     coop::atv_part_intent::OnDisconnect();  // the session's part counters, the senders' budgets
+    coop::atv_wash::OnDisconnect();  // the falls not yet sent, the senders' budgets
     coop::atv_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its index and seat rows
     coop::atv_riders::OnDisconnect(edge);  // after the lane's end, so the seat table's exits reached the riders' subscribers
     coop::atv_passenger_judge::OnDisconnect();  // the riders seen dead or fallen
