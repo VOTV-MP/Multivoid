@@ -211,6 +211,24 @@ enrolled once, when the session's world has settled, so the join snapshot carrie
 Eries, drags and rises is refused, so it holds the host's alone `[V]` (`coop/dev/erie_drill`). The rest of the Erie
 plush's own life, the Erie hook and the angry flesh are still each machine's.
 
+### The Hole Repair
+
+The Hole Repair (`rozitalHole`) opens a room under the base, with a device, about thirty guards (`kavotia_C`) and the
+Igetis. All of it is the host's: the room and the Igetis are world actors, the guards creatures, the device a prop, and a
+joiner gets what stands with the host's other actors `[V]` (`hole_drill`). A guest's own save copy of the room is refused
+(`coop/world/shared_births`).
+
+`coop/world/hole_sync` carries the rest `[V]`. The guards hunt every player: a guard that found nobody is handed the
+nearest living guest within 50 m, and a wall hides a guest from it as it hides the host. Its gun hangs on its animated
+skeleton, which the host keeps posed even far from its own view. A guard's shot is an instant: each guest fires a copy
+for the beam, whose own hit is refused, and the first guest on the host's line, with no wall before them, takes the damage on their own machine. A guest within 5 m of the Igetis calms
+it and its guards, as the host does. The Igetis's walk to the device is the host's montage, started on each copy; the
+capsule it throws is the host's alone. The game ends the event once the host's screen has lost a calmed Igetis: it stays
+while a living guest is within 100 m of it.
+
+A guest who joins during the Igetis's walk sees it stand. The grate, the fence and the controller's box are not covered
+here.
+
 ### Roaches
 
 Roaches are not actors: they are mesh components of one world-anchored master, and their
@@ -429,6 +447,7 @@ are bound `[?]`.
 | the black orb | `coop/creatures/orb_authority`, `coop/player/puppet_identity` (its touch row); `harness/autotest/autotest_orb.cpp` (`orb_drill` `1`), `harness/autotest/autotest_orb_leave.cpp` (`orb_drill` `leave`) |
 | roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_held` (what an Omega copy holds), `coop/creatures/kerfur_command_take` (the give and the take-back), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/props/prop_act_kerfur_colour` |
+| the Hole Repair | `coop/world/hole_sync`; the guards' row in `coop/creatures/npc_mirror_families`; `coop/dev/hole_drill` |
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |

@@ -65,7 +65,8 @@ enum class Tag : uint16_t {
     kSleepEvents = 48,   // the sleep events drill: the host's ready and rest words, slot 1's sleep, wake, dream and forged words
     kSelfEnd = 49,       // the self-ending props' drill: a step's word, the sender's slot and a value
     kCharger = 50,       // the battery charger's drill: a step's word in the top byte, its value below it
-    kCount = 51,
+    kHole = 58,          // the hole drill: a step's word in the top byte, its value below it
+    kCount = 59,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

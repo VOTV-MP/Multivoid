@@ -110,6 +110,7 @@ inline constexpr const wchar_t* NpcClass_GeomOcta     = L"geomOcta_C";
 // the spawn_authority rows refuse a client's tickers (coop/world/spawn_authority).
 inline constexpr const wchar_t* NpcClass_Deer         = L"deer_C";
 inline constexpr const wchar_t* NpcClass_WalkingTree  = L"walkingTree_C";
+inline constexpr const wchar_t* NpcClass_Kavotia      = L"kavotia_C";       // the Hole Repair's guards (coop/world/hole_sync)
 inline constexpr const wchar_t* NpcClass_ErieLive     = L"eriePlushLive_C";  // its evil and good forms are its subclasses
 // A prop that walks and hunts (the murder kerfur): a creature family on the prop lanes, its copy's brain off.
 inline constexpr const wchar_t* PropClass_MurderKerfur = L"murderKerfur_C";
@@ -147,6 +148,7 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_GeomOcta,          // the Geom Octahedron; host-authored ACharacter, pose rides EntityPose
     NpcClass_Deer,
     NpcClass_WalkingTree,
+    NpcClass_Kavotia,
     NpcClass_ErieLive,          // the living Erie, born of an Erie hold or a plush; the host's
 };
 inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcAllowlist[0]);
@@ -195,6 +197,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"erieRise_C",
     L"fire_white_C",
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
+    L"holeBottom_C",               // the Hole Repair's bottom room and its Igetis (coop/world/hole_sync); its device is a prop
+    L"igetis_C",
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

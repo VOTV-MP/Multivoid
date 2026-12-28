@@ -1,0 +1,61 @@
+// coop/world/hole_sync.h -- the Hole Repair (the eventer's `rozitalHole` row) for every player.
+//
+// Its controller opens the Hole on the host alone. The bottom room and the Igetis are world actors
+// (coop/world/world_actor_sync), the patrol's guards creatures (coop/creatures/npc_mirror_families) and the device a prop,
+// so each is mirrored, and a guest's own births of them are refused (coop/world/shared_births). This lane carries what is left.
+//   - The guards hunt every player. The game's sense stops at the host's own player, so the HOST hands a guard the nearest
+//     guest in its range; its sight leaves its target out and stops at a wall, as the game has it. Its gun hangs on its
+//     skeleton, which the host keeps posed far from its own view.
+//   - A guard's shot is an instant. The HOST sends its turn and its place, each guest fires a copy for the beam, and the
+//     guest whose body the line crosses first takes the shot's damage on its own machine (coop/player/player_hit).
+//   - The Igetis's walk to the device is one montage: the HOST sends its start, and the copy's notifies run the beams.
+//   - The event ends once the host is far from a calmed Igetis: HOLD it while a living guest is still there.
+// Game thread.
+
+#pragma once
+
+#include <cstdint>
+
+namespace coop::net {
+class Session;
+struct EventCuePayload;
+}  // namespace coop::net
+
+namespace coop::hole_sync {
+
+// The EventCue ids; the cue registry's ids are append-only.
+inline constexpr uint32_t kCueShotTurn = 187;    // a guard's shot: its pitch, yaw and roll, ahead of its place
+inline constexpr uint32_t kCueShotAt = 188;      // its place: the copy is fired
+inline constexpr uint32_t kCueIgetisPlay = 189;  // the Igetis's montage started
+
+void Install(coop::net::Session* session);
+
+// HOST: what stood before the session is enrolled once, and the shots born since the last tick are sent.
+void Tick();
+
+// CLIENT, from event_cue_sync: true when the cue is this lane's.
+bool OnCue(const coop::net::EventCuePayload& payload);
+
+// CLIENT, from the world-actor lane: the Igetis's copy keeps its tick, which carries its beams' ends.
+void OnMirrorMaterialized(void* actor);
+
+void OnDisconnect();
+
+// [dev] What the drill reads: this peer's counts since the process started.
+struct Counts {
+    uint32_t inRange = 0;    // HOST: a guard sensed nobody of its own and a living guest was in its range
+    uint32_t handed = 0;     // HOST: ... and was handed to it
+    uint32_t shots = 0;      // HOST: a guard's shots
+    uint32_t delivered = 0;  // HOST: ... that crossed a guest's body
+    uint32_t held = 0;       // HOST: the event's end put off for a guest still there
+    uint32_t copies = 0;     // CLIENT: a guard's shot fired here
+    uint32_t copyHits = 0;   // CLIENT: such a copy's own hit on this player, refused
+    uint32_t copyHurts = 0;  // CLIENT: ... and let through (the red arm)
+    uint32_t plays = 0;      // CLIENT: the Igetis's montage played here
+};
+const Counts& Seen();
+
+// [dev] Whether `arm` is the hole drill's red arm this peer runs (hole_red).
+bool Red(const char* arm);
+
+}  // namespace coop::hole_sync

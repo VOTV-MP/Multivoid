@@ -6,6 +6,8 @@
 #include "coop/dev/show_red.h"           // [dev] the drill's red arm
 #include "coop/element/mirror_defer.h"   // the host's words about a copy
 #include "coop/element/registry.h"       // EidForActor: a held object's id
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 
 #include "ue_wrap/actors/prop_gather.h"
 #include "ue_wrap/core/component_calls.h"
@@ -239,6 +241,23 @@ bool ReadHeld(void* creature, const B::Look& look, int32_t& out) {
     return true;
 }
 
+// The slot of the player whose body `body` is here, -1 for no body and for one that is no player's.
+int32_t SlotOfBody(void* body) {
+    auto& players = coop::players::Registry::Get();
+    if (!body) return -1;
+    if (players.IsLocal(body)) return players.LocalPeerId();
+    return players.IsPuppet(body) ? players.PeerIdOfActor(body) : -1;
+}
+
+// The body of the player of `slot` here; null for -1 and for one with no body yet.
+void* BodyOfSlot(int32_t slot) {
+    auto& players = coop::players::Registry::Get();
+    if (slot < 0) return nullptr;
+    if (slot == players.LocalPeerId()) return players.Local();
+    coop::RemotePlayer* const puppet = players.Puppet(static_cast<uint8_t>(slot));
+    return puppet && puppet->valid() ? puppet->GetActor() : nullptr;
+}
+
 }  // namespace
 
 bool HueValue(float hue, float saturation, float value, int32_t& out) {
@@ -291,6 +310,8 @@ bool Read(void* creature, const B::Look& look, const T::Lists* lists, int32_t& o
         const int index = lists ? T::AssetIndex(*lists, ObjectAt(target, at->offset)) : -1;
         if (index < 0 || lists->assets[index].kind != look.asset) return false;
         out = index;
+    } else if (look.kind == B::Look::Kind::Player) {
+        out = SlotOfBody(ObjectAt(target, at->offset));
     } else if (look.kind == B::Look::Kind::Timeline) {
         TL::State state;
         if (!TL::Read(ObjectAt(target, at->offset), state) || !std::isfinite(state.position)) return false;
@@ -335,6 +356,8 @@ bool Write(void* mirror, uint32_t eid, const B::Family& family, const B::Look& l
             target && (look.kind == B::Look::Kind::Bool    ? F::WriteBoolProperty(target, look.property, value != 0)
                        : look.kind == B::Look::Kind::Float ? F::WriteFloatProperty(target, look.property,
                                                                                    static_cast<float>(value))
+                       : look.kind == B::Look::Kind::Player
+                           ? F::WriteObjectProperty(target, look.property, BodyOfSlot(value))
                                                            : F::WriteIntProperty(target, look.property, value));
         if (!written) return false;
     }
