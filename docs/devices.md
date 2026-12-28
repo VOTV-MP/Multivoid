@@ -499,7 +499,7 @@ repair type its break rolled, and the farm's three totals on the gamemode, broad
 repair and within a second otherwise, and a client writes the flags and the type and calls the box's own re-skin, which is
 notify-free and so repaints without firing the notice a real break fires. The farm, the verbs, the label, the break state
 and the repair widget resolve in one engine wrapper (`ue_wrap/devices/serverbox`); the lane beside it owns the wire half --
-the pages, the poll, the repair intent and who may author any of it (`coop/interactables/serverbox_sync`).
+the pages, the poll, the repair intent and who may author any of it (`coop/interactables/serverbox_sync`). The desk's Server Alert alarm rings on the host, which alone breaks servers; EventCue 182 rings each client's console, and a joiner hears none that rang before it `[V]` (`coop/dev/server_alert_drill`, reds `server_alert_cue_off`, `server_alert_ring_off`).
 
 The settings screen's three repairs of the whole world are the host's: a connected client's calls of
 `dish_C::respawnServer`, `ui_settings_C::deleteErrors` and `ui_settings_C::deleteWalls` are cancelled at the script-body
