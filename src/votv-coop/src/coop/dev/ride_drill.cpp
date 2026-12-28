@@ -1,0 +1,385 @@
+// coop/dev/ride_drill.cpp -- see coop/dev/ride_drill.h.
+//
+// Slot 1 speaks only of a copy that has stood still, so the host compares two rests. A bound only says INVALID.
+
+#include "coop/dev/ride_drill.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_ground.h"
+#include "coop/dev/drill_hand.h"
+#include "coop/dev/drill_marker.h"
+#include "coop/element/registry.h"
+#include "coop/net/session.h"
+#include "coop/player/hand_item.h"
+#include "coop/player/players_registry.h"
+#include "coop/props/prop_element_tracker.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/save/join_window_baseline.h"
+#include "coop/session/host_world_settle.h"
+#include "coop/session/join_progress.h"
+#include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
+#include "coop/session/teleport_client.h"
+
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/spawner_stamp.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/class_resolve.h"
+#include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/types.h"
+#include "ue_wrap/devices/atv_passenger_seat.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
+
+#include <windows.h>
+
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include <string>
+#include <vector>
+
+namespace coop::dev::ride_drill {
+namespace {
+
+namespace DG = coop::dev::drill_ground;
+namespace DM = coop::dev::drill_marker;
+namespace E  = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
+namespace RV = coop::rig_verdict;
+namespace PS = ue_wrap::atv_passenger_seat;   // the player's own sit, on any actor with a sit box
+
+constexpr const char* kTag = "ride";
+enum class Arm : uint8_t { Off, Ride, Beam };
+
+// Host to slot 1: kEid, one per prop. Slot 1 to the host, per rest: kX, kY, kZ, kYaw, then kRest with how far (cm, or
+// degrees for the swivel seat) its own copy had moved; kStuck with a step when it could not go on.
+constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8;
+constexpr int32_t  kZero = 0x800000;       // a coordinate in cm crosses in 24 bits, from here
+constexpr uint64_t kBoundMs = 240000;
+constexpr uint64_t kGuestBoundMs = 40000;
+constexpr uint64_t kLookMs = 6000;
+constexpr uint64_t kDriveMs = 3000;
+constexpr uint64_t kStillMs = 1500;
+constexpr float kSlackCm = 15.f, kSlackDeg = 10.f;
+constexpr float kMoved = 60.f;             // slot 1's own copy must have gone this far, or turned this much
+constexpr float kBeamCm = 1500.f;          // past a hand's reach and all the host adds to it
+constexpr float kSwayCm = 15.f, kSwayDeg = 5.f;   // a box in the beam sways with its player's breath
+constexpr float kBeamSlackCm = 40.f;
+constexpr float kHangCm = 60.f;
+constexpr float kShoveCmS = 100.f;         // a sled slides by its keys on snow alone: the drill slides it, as a slope would
+
+struct Case {
+    const wchar_t* cls;
+    const wchar_t* key;   // the prop's own key handler
+    const char* name;
+    bool turns;
+    bool hangs;
+};
+constexpr Case kRides[] = {{L"prop_sled_C", L"MoveForward", "sled", false, false},
+                           {L"prop_sitSwingSeat_C", L"MoveForward", "swing seat", false, true},
+                           {L"prop_seat_C", L"Right", "swivel seat", true, false}};
+constexpr Case kBox = {L"prop_box_C", nullptr, "box", false, false};
+
+coop::net::Session* g_session = nullptr;
+bool g_started = false, g_ended = false;
+int g_step = 0;
+size_t g_case = 0, g_rests = 0;
+uint32_t g_markBase = 0;
+uint64_t g_stepAt = 0, g_stillAt = 0;
+ue_wrap::CachedObjRef g_prop;
+ue_wrap::FVector g_from{}, g_stillLoc{}, g_spot{};
+ue_wrap::FRotator g_fromRot{};
+float g_turned = 0.f, g_lastYaw = 0.f;
+
+Arm CurrentArm() {
+    static const Arm arm = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ride_drill);
+        return v == "ride" ? Arm::Ride : v == "beam" ? Arm::Beam : Arm::Off;
+    }();
+    return arm;
+}
+
+const Case& Now() { return CurrentArm() == Arm::Beam ? kBox : kRides[g_case]; }
+size_t Cases() { return CurrentArm() == Arm::Beam ? 1 : 3; }
+size_t RestsPerCase() { return CurrentArm() == Arm::Beam ? 2 : 1; }
+
+void Go(int step) {
+    g_step = step;
+    g_stepAt = ::GetTickCount64();
+    g_stillAt = 0;
+}
+bool Past(uint64_t ms) { return ::GetTickCount64() - g_stepAt > ms; }
+
+void Say(uint32_t word, uint32_t value = 0) {
+    const uint32_t token = (word << 24) | (value & 0xFFFFFFu);
+    if (g_session->role() == coop::net::Role::Host) DM::SendToSlot(*g_session, 1, DM::Tag::kRide, token);
+    else DM::Send(*g_session, DM::Tag::kRide, token);
+}
+
+template <class... A>
+void End(RV::Outcome o, const char* fmt, A... args) {
+    RV::Say(kTag, o, fmt, args...);
+    Say(kEnded);
+    g_ended = true;
+}
+
+std::vector<uint32_t> Heard(uint32_t word) {
+    std::vector<uint32_t> all;
+    const uint32_t n = DM::Count(DM::Tag::kRide) - g_markBase;
+    for (uint32_t k = 0; k < n; ++k) {
+        const uint32_t t = DM::TokenAt(DM::Tag::kRide, g_markBase + k);
+        if ((t >> 24) == word) all.push_back(t & 0xFFFFFFu);
+    }
+    return all;
+}
+
+uint32_t Coord(float v) { return static_cast<uint32_t>(static_cast<int32_t>(std::lround(v)) + kZero); }
+float Back(uint32_t v) { return static_cast<float>(static_cast<int32_t>(v) - kZero); }
+
+bool GuestIn(coop::net::Session& s) {
+    return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
+}
+
+void* Lay(const wchar_t* name, const ue_wrap::FVector& at) {
+    namespace CR = ue_wrap::class_resolve;
+    void* const cls = CR::ResolveClass(name, CR::AnyFamily(), CR::Load::Immediate).cls;
+    const ue_wrap::FRotator rot{0.f, 0.f, 0.f};
+    void* const a = cls ? E::BeginDeferredSpawn(cls, at, rot) : nullptr;
+    if (!a) return nullptr;
+    ue_wrap::spawner_stamp::Stamp(cls, a);
+    return E::FinishDeferredSpawn(a, at, rot) ? a : nullptr;
+}
+
+void HostTick(coop::net::Session& s) {
+    if (const auto stuck = Heard(kStuck); !stuck.empty())
+        return End(RV::Outcome::Invalid, "slot 1 could not go on with the %s, at its step %u", Now().name, stuck[0]);
+    switch (g_step) {
+    case 0: {
+        if (!coop::host_world_settle::Settled() || !GuestIn(s)) return;
+        void* const me = coop::players::Registry::Get().Local();
+        ue_wrap::FVector at{};
+        if (!me || !E::TryGetActorLocation(me, at)) return;
+        if (!DG::FindSpot(me, at, 300.f, Now().cls, 1000.f, "RIDE-DRILL", g_spot))
+            return End(RV::Outcome::Invalid, "no open ground near the host");
+        return Go(1);
+    }
+    case 1: {
+        void* const prop = Lay(Now().cls, {g_spot.X, g_spot.Y, g_spot.Z + 40.f});
+        if (!prop) return End(RV::Outcome::Invalid, "no %s could be laid", Now().name);
+        g_prop.Set(prop);
+        return Go(2);
+    }
+    case 2: {
+        const auto eid = coop::prop_element_tracker::GetPropElementIdForActor(g_prop.Get());
+        if (eid == coop::element::kInvalidId || eid == 0u || !Past(3000)) {
+            if (Past(kBoundMs)) End(RV::Outcome::Invalid, "the %s got no element id", Now().name);
+            return;
+        }
+        // Slot 1 stands beside a seat, or 8 m from the box and faces it.
+        const float off = CurrentArm() == Arm::Beam ? kBeamCm : 130.f;
+        if (!coop::teleport_client::OrderToPose(s, 1, {g_spot.X - off, g_spot.Y, g_spot.Z + 100.f}, {0.f, 0.f, 0.f}))
+            return End(RV::Outcome::Invalid, "slot 1 could not be sent to the %s", Now().name);
+        UE_LOGI("[RIDE-DRILL] [H] %s eid=%u laid at (%.0f,%.0f,%.0f)", Now().name, static_cast<unsigned>(eid), g_spot.X, g_spot.Y, g_spot.Z);
+        Say(kEid, static_cast<uint32_t>(eid));
+        return Go(3);
+    }
+    case 3: {
+        const auto rests = Heard(kRest);
+        if (rests.size() <= g_rests) {
+            if (Past(kBoundMs)) End(RV::Outcome::Invalid, "slot 1 said no rest of the %s", Now().name);
+            return;
+        }
+        if (static_cast<float>(rests[g_rests]) < kMoved)
+            return End(RV::Outcome::Invalid, "slot 1's own %s moved only %u", Now().name, rests[g_rests]);
+        return Go(4);
+    }
+    case 4: {
+        ue_wrap::FVector at{};
+        ue_wrap::FRotator rot{};
+        void* const prop = g_prop.Get();
+        const auto xs = Heard(kX), ys = Heard(kY), zs = Heard(kZ), yaws = Heard(kYaw);
+        const bool here = prop && E::TryGetActorLocation(prop, at) && E::TryGetActorRotation(prop, rot);
+        const float cm = DG::Dist(at, {Back(xs[g_rests]), Back(ys[g_rests]), Back(zs[g_rests])});
+        const float deg = std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - Back(yaws[g_rests])));
+        const bool inBeam = CurrentArm() == Arm::Beam && g_rests == 0;
+        const bool ok = here && cm <= (inBeam ? kBeamSlackCm : kSlackCm) && deg <= kSlackDeg;
+        if (!ok && !Past(kLookMs)) return;
+        const uint32_t moved = Heard(kRest)[g_rests];
+        const char* const when = inBeam ? "in the beam" : "at rest";
+        UE_LOGI("[RIDE-DRILL] [H] %s %s: slot 1's moved %u, the host's is %.0f cm and %.0f deg from it", Now().name, when, moved, cm, deg);
+        if (!ok) return End(RV::Outcome::Fail, "the host's %s %s is %.0f cm and %.0f deg from slot 1's, which moved %u", Now().name, when, cm, deg, moved);
+        if (++g_rests % RestsPerCase()) return Go(3);
+        if (++g_case < Cases()) return Go(0);
+        return End(RV::Outcome::Pass, "the host's copy was where slot 1 left it, %zu time(s)", g_rests);
+    }
+    default:
+        return;
+    }
+}
+
+// Slot 1 cannot go on: the host says so.
+void Stuck(const char* what) {
+    UE_LOGW("[RIDE-DRILL] [C] %s: %s", Now().name, what);
+    Say(kStuck, static_cast<uint32_t>(g_step));
+    Go(99);
+}
+
+bool CallOn(void* obj, const wchar_t* fnName, const bool* pressed, void* player) {
+    void* const fn = obj ? R::FindDispatchFunctionCached(R::ClassOf(obj), fnName) : nullptr;
+    ue_wrap::ParamFrame f(fn);
+    if (!fn || !f.valid()) return false;
+    if (pressed && !f.Set<bool>(L"pressed", *pressed)) return false;
+    if (player && !f.Set<void*>(L"player", player)) return false;
+    return ue_wrap::Call(obj, f);
+}
+
+// How far its copy went, and how far round, since the case began; true once it has stood still for a while.
+bool CameToRest(void* prop) {
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    if (!E::TryGetActorLocation(prop, at) || !E::TryGetActorRotation(prop, rot)) return false;
+    const float yaw = ue_wrap::NormalizeAxis(rot.Yaw - g_lastYaw);
+    const bool sways = CurrentArm() == Arm::Beam && g_step == 4;
+    const bool still = g_stillAt && DG::Dist(at, g_stillLoc) < (sways ? kSwayCm : 1.f) && std::fabs(yaw) < (sways ? kSwayDeg : 1.f);
+    if (still) return ::GetTickCount64() - g_stillAt > kStillMs;
+    g_turned += std::fabs(yaw);
+    g_lastYaw = rot.Yaw;
+    g_stillLoc = at;
+    g_stillAt = ::GetTickCount64();
+    return false;
+}
+
+void SayRest(void* prop) {
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    E::TryGetActorLocation(prop, at);
+    E::TryGetActorRotation(prop, rot);
+    const float moved = Now().turns ? g_turned : DG::Dist(at, g_from);
+    UE_LOGI("[RIDE-DRILL] [C] %s still at (%.0f,%.0f,%.0f) yaw %.0f, moved %.0f", Now().name, at.X, at.Y, at.Z, rot.Yaw, moved);
+    Say(kX, Coord(at.X));
+    Say(kY, Coord(at.Y));
+    Say(kZ, Coord(at.Z));
+    Say(kYaw, Coord(rot.Yaw));
+    Say(kRest, static_cast<uint32_t>(moved));
+    g_from = at;
+}
+
+// The view turned by `pitch`, the body where it stands.
+bool Look(void* me, float pitch) {
+    ue_wrap::FVector at{};
+    return E::TryGetActorLocation(me, at) && coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, pitch, 0.f, 0.f});
+}
+
+void ClientTick() {
+    if (!coop::net_pump::HasAnnouncedWorldReady() || coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle) return;
+    const auto eids = Heard(kEid);
+    void* const me = coop::players::Registry::Get().Local();
+    if (!me || g_step == 99 || g_case >= Cases()) return;
+    const bool beam = CurrentArm() == Arm::Beam;
+    if (g_step > 0 && Past(kGuestBoundMs)) return Stuck("no way on in time");
+    const bool down = true, up = false;
+    void* const prop = g_prop.Get();
+    if (g_step > 1 && !prop) return Stuck("its copy is gone");
+    switch (g_step) {
+    case 0:
+        if (eids.size() > g_case) Go(1);
+        return;
+    case 1: {   // its copy is here, at rest, and slot 1 stands by it
+        void* const copy = coop::element::LivePropActor(static_cast<coop::element::ElementId>(eids[g_case]));
+        ue_wrap::FVector at{}, mine{};
+        if (!copy || !Past(4000) || !E::TryGetActorLocation(copy, at) || !E::TryGetActorLocation(me, mine)) return;
+        if (DG::Dist(at, mine) > (beam ? kBeamCm + 200.f : 300.f)) return;
+        g_prop.Set(copy);
+        g_from = at;
+        g_turned = 0.f;
+        E::TryGetActorRotation(copy, g_fromRot);
+        g_lastYaw = g_fromRot.Yaw;
+        if (beam) {
+            const float drop = mine.Z + 60.f - at.Z;   // the camera stands about this much above the body's middle
+            if (!coop::dev::drill_hand::TakeIntoHandNow(L"physgun", L"prop_physgun_C") ||
+                !Look(me, -std::atan2(drop, DG::Dist(at, mine)) * 57.29578f))
+                return Stuck("no physgun in its hand");
+        } else {
+            // A swing hangs: with its seat on the ground the sit's own trace strikes the floor. It is sat on from a lift.
+            if (Now().hangs) E::SetActorLocation(copy, {at.X, at.Y, at.Z + kHangCm});
+            void* const box = DG::NearestOf(L"sitBox_C", at, 200.f);
+            void* on = nullptr;
+            const bool ran = box && PS::Sit(me, copy, box);
+            if (!ran || !E::ReadMainPlayerSittingOn(me, on) || on != copy) {
+                ue_wrap::FVector place{};
+                if (box) E::TryGetActorLocation(box, place);
+                UE_LOGI("[RIDE-DRILL] [C] sit box %d at (%.0f,%.0f,%.0f), the %s at (%.0f,%.0f,%.0f) pitch %.0f roll %.0f, slot 1 at "
+                        "(%.0f,%.0f,%.0f), the sit ran %d, on it %d, on another %d", box ? 1 : 0, place.X, place.Y, place.Z, Now().name,
+                        at.X, at.Y, at.Z, g_fromRot.Pitch, g_fromRot.Roll, mine.X, mine.Y, mine.Z, ran ? 1 : 0, on == copy ? 1 : 0,
+                        on && on != copy ? 1 : 0);
+                return Stuck("the sit was refused");
+            }
+        }
+        return Go(2);
+    }
+    case 2: {
+        if (!Past(1500)) return;
+        if (!CallOn(beam ? coop::hand_item::LocalHandActor() : prop, beam ? L"playerHandUse_LMB" : Now().key, beam ? nullptr : &down,
+                    beam ? me : nullptr))
+            return Stuck("the key did not run");
+        return Go(3);
+    }
+    case 3: {
+        ue_wrap::FVector at{};
+        if (beam && !Past(500)) return;
+        if (beam && !Look(me, 20.f)) return Stuck("the view did not turn");
+        if (!beam && !Past(kDriveMs)) {
+            if (!Now().turns) E::SetComponentLinearVelocity(ue_wrap::prop::GetStaticMesh(prop), kShoveCmS, 0.f, 0.f);
+            CameToRest(prop);   // the turn is summed as it goes
+            return;
+        }
+        if (!beam && !CallOn(prop, Now().key, &up, nullptr)) return Stuck("the key was not let go");
+        return Go(4);
+    }
+    case 4:   // the box in the beam, or the ridden prop at rest, slot 1 still on it
+        if (!Past(1000) || !CameToRest(prop)) return;
+        SayRest(prop);
+        return Go(5);
+    case 5:
+        if (!Past(kLookMs + 1000)) return;   // the host looks at it before it goes on
+        if (beam) {
+            if (!CallOn(coop::hand_item::LocalHandActor(), L"playerHandRelease_LMB", nullptr, me)) return Stuck("the beam was not let go");
+            return Go(6);
+        }
+        PS::Unsit(me);
+        ++g_case;
+        return Go(0);
+    case 6:
+        if (!Past(1000) || !CameToRest(prop)) return;
+        SayRest(prop);
+        ++g_case;
+        return Go(0);
+    default:
+        return;
+    }
+}
+
+}  // namespace
+
+void Tick(coop::net::Session* session) {
+    if (!session || CurrentArm() == Arm::Off || g_ended) return;
+    g_session = session;
+    if (!g_started) {
+        g_started = true;
+        DM::Enable();
+        g_markBase = DM::Count(DM::Tag::kRide);
+        Go(0);
+    }
+    if (!Heard(kEnded).empty()) {
+        g_ended = true;
+        return;
+    }
+    if (session->role() == coop::net::Role::Host) HostTick(*session);
+    else if (coop::players::Registry::Get().LocalPeerId() == 1) ClientTick();
+}
+
+}  // namespace coop::dev::ride_drill

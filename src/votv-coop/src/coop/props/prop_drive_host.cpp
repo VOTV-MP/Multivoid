@@ -20,6 +20,7 @@
 #include "coop/props/prop_element_tracker.h"  // GetPropElementIdForActor
 #include "coop/props/prop_syncer.h"           // Pump: the role and a client's rows; OnDisconnect
 #include "coop/props/prop_syncer_host.h"      // Pump: admit a client's rows; OnDisconnect
+#include "coop/props/ride_claim.h"
 #include "coop/props/prop_wire_parity.h"      // PhysFlagsOf: the flags the end edge carries
 #include "coop/props/remote_prop.h"           // IsActorUnderAnyDrive: a peer's held-prop stream
 #include "prop_drive_rows.h"                  // co-located private header (src tree, not include/)
@@ -697,6 +698,7 @@ void FollowWoken(void* part) {
 
 void Pump(coop::net::Session& s, bool isHost) {
     coop::prop_syncer::Tick(s, isHost);   // first: the role for a feeder's Claim, and a client's rows of the props it syncs
+    coop::ride_claim::Tick();   // a feeder, ahead of the push: the prop this player rides or its physgun holds
     coop::props::body_push::Tick(s, isHost);   // a feeder: the props a player's body walks into
     if (isHost) {
         // The order is the point: a client's rows are judged first, so the row's turn in Tick publishes what

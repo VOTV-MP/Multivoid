@@ -4,7 +4,7 @@
 
 The tools that leave a persistent actor behind (the grappling hook and rope, the garden hose, the nail
 gun, the wall builder), timed explosives, the fishing rod and the physgun, each reverse-engineered with
-a design. The hook, the rope and the garden hose are built; the rest are not. A prop a hook drags is the props page's
+a design. The hook, the rope and the garden hose are built, and a prop a physgun holds is synced ([prop-coasting.md](prop-coasting.md)); the rest are not. A prop a hook drags is the props page's
 driven-prop channel ([props.md](props.md)).
 
 ## How it works
@@ -134,7 +134,7 @@ built reach a joiner only through the save.
 
 | Limit | Evidence |
 |---|---|
-| The deployables other than the hook, the rope and the garden hose (nail gun, wall builder, explosives, fishing rod, physgun) are not synced; a nail or a wall placed by one peer reaches the others only through the save at their next join | `[V]` no lane under `coop/props` catches them |
+| The deployables other than the hook, the rope and the garden hose (nail gun, wall builder, explosives, fishing rod) are not synced; a nail or a wall placed by one peer reaches the others only through the save at their next join | `[V]` no lane under `coop/props` catches them |
 | A hook whose save key the wire cannot carry (over 31 characters), or that has none, is not taken on a client: the press is refused there. The lane's hooks carry 23; the game's own keys and the level's hook were not measured | `[?]` `coop/items/hook_retrieve` |
 | A garden hose reaches the others only once it is finished: while one player lays it, the others see the faucet without it. A sprinkler a hose ties is made static by the coil on the laying peer only | `[V]` `coop/world/ground_hose_sync` sends no laying hose; `prop_sprinkler_C`'s `connectHose` calls `setPropProps`, which the lane does not replay |
 | The drill lays hoses by their records and runs the cut by the hose's own `detachSprinkler`; a hose walked out with a coil, and a cut by grabbing the sprinkler, are not driven on the rig | `[?]` `harness/autotest/autotest_ground_hose.cpp` |
