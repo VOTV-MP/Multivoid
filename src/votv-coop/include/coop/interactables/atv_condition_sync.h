@@ -29,6 +29,9 @@ namespace coop::atv_condition_sync {
 // Game thread, like everything here.
 void FillPayload(void* actor, coop::net::AtvStatePayload& p);
 
+// The copy's charge as a block carries it, rounded up to a tenth; -1 with no battery fitted. Game thread.
+float WireCharge(void* actor);
+
 // Apply a received condition block to this entry's actor. `fromHost` is whether the datagram's sender is the
 // host: a block that is not, or that the host re-sent for a client syncer (kAtvFromSyncer), is clamped to the
 // game's domains; presence is consumed only from the host's own copy, a connect snapshot's block included.
