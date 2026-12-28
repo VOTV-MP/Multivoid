@@ -117,6 +117,7 @@ UE_FACT_FN(kRowTickerFunguyGamemode, "spawn_authority", L"mainGamemode_C", L"tic
 UE_FACT_FN(kRowGenImpostorPropsMaster, "spawn_authority", L"impostorPropsMaster_C", L"gen", Declared);
 UE_FACT_FN(kRowMicrowaveWendSkull, "spawn_authority", L"prop_wendSkull_C", L"microwave", Declared);
 UE_FACT_FN(kRowAttemptExplodePuffball, "spawn_authority", L"prop_puffballMature_C", L"attemptExplode", Declared);
+UE_FACT_FN(kRowBeginPlayTvSpawner, "spawn_authority", L"prop_tvSpawner_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayPuffBurst, "spawn_authority", L"puffballExplosion_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
@@ -270,6 +271,9 @@ constexpr Row kRows[] = {
     {&kRowMicrowaveWendSkull,             "wendSkull.microwave"},
     {&kRowAttemptExplodePuffball,         "puffballMature.attemptExplode"},
     {&kRowBeginPlayPuffBurst,             "puffballExplosion.ReceiveBeginPlay"},
+    // The TV spawner's begin play rolls one of two TVs, makes it a frame later and ends the spawner: the host's TV and the
+    // spawner's end cross as props, so a client's copy rolls none.
+    {&kRowBeginPlayTvSpawner,             "tvSpawner.ReceiveBeginPlay"},
     // The host's minted bodies are inert on a client's mirror where they act on the shared world. A dodecahedron's laser
     // shoots at its begin play and every 0.05 s after: it damages whatever it hits, pushes physics bodies and bounces
     // itself. A wendussy mints a totem every 30 s (spawnTotem) and, when it vanishes in view, a wendigoDreamer (disappear),
@@ -366,7 +370,7 @@ std::atomic<bool> g_watched{false};
 // mannequin spawner's, the mushroom drill's (`no_spawner_row`, `no_spore_row`) the mushroom spawner's spawn and the spore's hit,
 // the Cookier drill's (`rows`) the Cookier's two runs, the visitors drill's (`screen_visit_sphere_off`) the TARDIS's
 // sphere, the strike drill's (`own_roll`) the church's lightning roll, the Erie drill's (`erie_rows_off`) the Erie
-// family's. Read once, at the install.
+// family's, the births drill's (`tv`) the TV spawner's. Read once, at the install.
 bool LeftOutByRedArm(const char* tag) {
     const bool fixtureRow = std::strcmp(tag, "hexahiveSpawner.ReceiveTick") == 0 || std::strcmp(tag, "beehiveSpawner.spawn") == 0;
     const bool creatureRow = std::strcmp(tag, "deerSpawner.ReceiveTick") == 0 || std::strcmp(tag, "treeSpawner.ReceiveTick") == 0;
@@ -384,6 +388,8 @@ bool LeftOutByRedArm(const char* tag) {
     static const bool possessorArm = coop::config::ResolveFlag(::coop::config_registry::rows::possessor_rows_off);
     if (possessorArm && std::strncmp(tag, "kerfusPossessor.", 16) == 0) return true;
     static const bool tardisArm = coop::config::ResolveFlag(::coop::config_registry::rows::screen_visit_sphere_off);
+    static const bool tvArm = coop::config::ResolveEnum(::coop::config_registry::rows::births_red) == "tv";
+    if (tvArm && std::strcmp(tag, "tvSpawner.ReceiveBeginPlay") == 0) return true;
     static const bool strikeArm = coop::config::ResolveEnum(::coop::config_registry::rows::strike_red) == "own_roll";
     if (strikeArm && std::strcmp(tag, "outsideChurch.fireLightningAtPlayer") == 0) return true;
     static const bool erieArm = coop::config::ResolveFlag(::coop::config_registry::rows::erie_rows_off);
