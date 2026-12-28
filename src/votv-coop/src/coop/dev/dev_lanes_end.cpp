@@ -51,6 +51,7 @@
 #include "coop/dev/hook_retrieve_drill.h"  // [dev] a client takes back an anchored hook, through the host
 #include "coop/dev/nametag_drill.h"  // [dev] a prop's nametag is the host's, on every peer
 #include "coop/dev/server_upgrade_drill.h"  // [dev] a client's install and take-out at a server box
+#include "coop/dev/skin_rig_drill.h"  // [dev] a kerfur skin's rig reads only scene templates
 #include "coop/dev/server_drill.h"  // [dev] a server box's break is the host's; a client's repair runs there
 #include "coop/dev/camera_drill.h"  // [dev] a picked-up camera: does it stick to its wall again, and by whose hand
 #include "coop/dev/sleepingbag_drill.h"  // [dev] a sleeping bag unrolls and folds on both peers, one for one
@@ -306,6 +307,7 @@ void EndSession() {
     coop::dev::dronesack_drill::OnDisconnect();  // [dev] the sack, the crate and the records belong to one session
     coop::dev::container_writer_probe::OnDisconnect();  // [dev] the readings belong to one world
     coop::dev::server_upgrade_drill::OnDisconnect();  // [dev] the box and the legs belong to one world
+    coop::dev::skin_rig_drill::OnDisconnect();  // [dev] a session's clock belongs to it
     coop::dev::server_drill::OnDisconnect();  // [dev] the same for the server break drill
     coop::dev::camera_drill::OnDisconnect();  // [dev] a rejoin's client walks to the camera again
     coop::dev::break_blast_drill::OnDisconnect();  // [dev] back to the first step

@@ -370,3 +370,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_hole.inc"
 // The laptop cameras' red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_laptop_camera.inc"
+// The skin rig drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_skin_rig.inc"
