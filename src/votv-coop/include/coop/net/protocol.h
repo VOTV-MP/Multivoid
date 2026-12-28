@@ -1555,6 +1555,11 @@ enum class ReliableKind : uint16_t {
     // The host judges it (coop/props/bucket_level_judge) and answers the sender alone with its row flagged kBucketAnswer.
     // Never relayed; not pre-world. BucketLevelAskPayload.
     BucketLevelAsk = 330,
+    // A look or a food's condition given to a shared thing by a sandbox tool (coop/props/tool_touch): chrome, another mesh, another
+    // prop's row, a ripeness, a temperature. CLIENT->HOST: the player's press, judged by its right, its hand and its sight.
+    // HOST->ALL: a touch the host made; HOST->one: at the join every one that stands. Never relayed; not pre-world.
+    // ToolTouchPayload.
+    ToolTouch = 747,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -6835,6 +6840,20 @@ struct FireExtPayload {
     float    life;  // op 0: the charge, 0..1; ops 1, 2: the hand's charge; op 3: zero
 };
 static_assert(sizeof(FireExtPayload) == 12, "FireExtPayload must be 12 bytes");
+// A sandbox tool's touch of a shared thing (ToolTouch; coop/props/tool_touch).
+inline constexpr uint8_t kTouchChrome = 1, kTouchMesh = 2, kTouchRow = 3, kTouchRipe = 4, kTouchTemp = 5;
+struct ToolTouchPayload {
+    uint8_t  what;       // kTouch*
+    uint8_t  pad[3];     // zero
+    uint32_t eid;        // the thing
+    float    origin[3];  // an ask: the player's camera; else zero
+    float    hit[3];     // an ask: the point struck; else zero
+    float    value;      // the ripeness or the temperature; else zero
+    char     part[40];   // chrome and mesh: the component's name in the thing, ASCII, NUL-padded
+    char     text[124];  // the mesh's path, or the row's name, ASCII, NUL-padded
+};
+static_assert(sizeof(ToolTouchPayload) == 200, "ToolTouchPayload must be 200 bytes");
+
 
 // A base door's leaves (DoorDentState), by the door lane's key: door_r_root's and door_l_root's relative locations, cm.
 struct DoorDentStatePayload {

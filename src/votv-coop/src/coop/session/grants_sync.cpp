@@ -92,6 +92,13 @@ void Refuse(const char* why, const Session::ReliableMessage& msg, unsigned count
 
 }  // namespace
 
+bool MayHold(int slot, G::Projected n) {
+    UE_ASSERT_GAME_THREAD("grants_sync::MayHold");
+    if (slot < 1 || slot >= coop::net::kMaxPeers) return false;
+    const std::optional<uint32_t>& sent = g_sent[slot];
+    return !sent || ((*sent >> static_cast<uint32_t>(n)) & 1u) != 0;
+}
+
 void HostTick(Session& session) {
     if (!session.running() || session.role() != Role::Host) return;
     const uint64_t revision = PH::Revision();

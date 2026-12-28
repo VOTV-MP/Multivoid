@@ -12,6 +12,7 @@
 #pragma once
 
 #include "coop/net/session.h"
+#include "coop/permissions/grants_core.h"
 
 namespace coop::session::grants_sync {
 
@@ -28,6 +29,10 @@ void DevForceStaleSend(bool on);
 // Dev only: true once the host has sent the client in `slot` its first bits. The red arm engages its override only
 // after it, since the override resends what was sent. Game thread.
 bool BitsSentTo(int slot);
+
+// HOST: whether the client in `slot` was last told it holds `n`; true while it was told nothing yet, since it then acts by its own
+// answer. For a request whose sender's own machine refuses it without the right. Game thread.
+bool MayHold(int slot, coop::permissions::grants::Projected n);
 
 // Game thread, the state family's receiver: a client takes its own bits from the host.
 void HandleGrants(coop::net::Session& session, const coop::net::Session::ReliableMessage& msg);
