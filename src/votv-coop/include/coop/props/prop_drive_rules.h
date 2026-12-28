@@ -24,6 +24,8 @@ constexpr float kSendEpsCm  = 0.5f;
 constexpr float kSendEpsDeg = 0.5f;
 // A released prop that has not moved past the epsilons for this long has rested: the end edge.
 constexpr uint64_t kRestMs = 500;
+// A prop the Ariral float let go rests once still this long, awake or asleep (CoastCause::Floated): past every fall.
+constexpr uint64_t kFloatedRestMs = 5000;
 // A prop that has rested that long is read at 4 Hz, the hook lane's own resting cadence, instead
 // of two dispatches per tick: an anchored tie holds a resting prop for as long as the hook stands.
 constexpr uint64_t kRestProbeMs = 250;

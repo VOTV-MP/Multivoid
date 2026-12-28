@@ -944,6 +944,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"trashbitspile_c", L"gettrashprop", L"trashbitspile_c.gettrashprop", 0x9088d5fff0286eabull, 0x0b75c8372e8df69aull},
     {L"trashbitspile_c", L"playergrabbed", L"trashbitspile_c.playergrabbed", 0xed240d6c0d44084eull, 0x7e4086813cc74cfbull},
     {L"trashbitspile_c", L"vacuumed", L"trashbitspile_c.vacuumed", 0x4143048c8cc4f67bull, 0x3dfc0cfed9e03646ull},
+    {L"trigger_agrav_c", L"cloak", L"trigger_agrav_c.cloak", 0x8ea54034b5cf168full, 0x5d0b1250188de96bull},
+    {L"trigger_agrav_c", L"executeubergraph_trigger_agrav", L"trigger_agrav_c.executeubergraph_trigger_agrav", 0xd3c93c9d2749b427ull, 0x3b687ee9956ac7cfull},
     {L"trigger_alarm_c", L"runtrigger", L"trigger_alarm_c.runtrigger", 0xce1a7ca786fd2555ull, 0xd4af471c6c87bd46ull},
     {L"trigger_box_c", L"bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"trigger_box_c.bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x457ed27f181f0545ull},
     {L"trigger_box_n_c", L"bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"trigger_box_n_c.bndevt__box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x195164057268e502ull},

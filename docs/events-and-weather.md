@@ -176,7 +176,7 @@ is computed from the local camera, render state or player 0 (the killer wisp, th
 the emitter's identity and position, a joiner's snapshot reads the live emitters from the object
 index, and a client spawns the same emitter (`coop/world/event_cue_sync`). A cue no row announces is taken
 at its emitter's birth: the host sees the particle component born, reads its template at the next tick and
-sends the component's own place (the growth area's glow at the plant it fertilizes) `[?]`.
+sends the component's own place (the growth area's glow at the plant it fertilizes) `[?]`. The Ariral float (`agrav`) is the host's: each prop it lifts is streamed as a driven prop until it has come back to rest, and its shimmer, light and hum are EventCue 185 and 186, a joiner's too; a guest's photo of it earns no reputation (`coop/world/ariral_float_sync`) `[V]` (`float_drill`).
 
 An event whose actor stands on the host alone never registers on a client, and the game's `activeEvents` count is what
 its threat music, the meta paranoia, plays on: while any event is registered, `mainGamemode.threatMusic` fades the threat
@@ -593,7 +593,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the basement flood | `coop/world/flood_sync`; `coop/dev/flood_drill` |
 | the garage Soltomia | `coop/world/soltomia_sync` |
 | the sixth week's flyovers | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum` |
-| the Cookier | `coop/world/cookier_sync` |
+| the Cookier; the Ariral float | `coop/world/cookier_sync`; `coop/world/ariral_float_sync`, `coop/dev/float_drill` |
 | sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |

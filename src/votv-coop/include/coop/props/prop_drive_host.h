@@ -48,10 +48,6 @@ bool BodyAsleepForEnd(void* actor);
 // Game thread.
 bool InAHand(void* actor);
 
-// The verb let go of `actor`: the prop coasts under the stream until it rests, then the end edge
-// fires. A no-op for an unclaimed actor. Game thread.
-void Release(void* actor);
-
 // Who asks for a coast. A Verb is a host verb's own push, throw or release: it takes a prop from the client that syncs
 // it (the row becomes the host's). A BodyPush is a body that walked into the prop: it opens a row only where none stands,
 // since a row already streaming the prop (a let-go's, a verb's, a client's) is its source and re-times itself by its own
@@ -63,7 +59,13 @@ void Release(void* actor);
 // once a player stands beside it (body_push::PlayerBeside) and no constraint ties it: an open row would keep the prop from
 // being pushed. Not so a Pried body, which may start to move later, nor a Woken computer part, which would be opened again
 // at its next read: both wait for sleep, and either cause stays on a row it re-times. [dev] still_end_off: every row does.
-enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined, Pried, Woken };
+// A Floated prop, one of the hundreds the Ariral float lets go at once, rests once still for kFloatedRestMs, asleep or not:
+// some of them lie still and never sleep, and one that sleeps may yet be knocked on by another that falls.
+enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined, Pried, Woken, Floated };
+
+// The verb let go of `actor`: the prop coasts under the stream until it rests, then the end edge
+// fires. `cause` is the coast's (CoastCause). A no-op for an unclaimed actor. Game thread.
+void Release(void* actor, CoastCause cause = CoastCause::Verb);
 
 // An instant push moved `actor`: stream it, coasting, until it rests. A prop a verb has claimed
 // stays claimed, and one already coasting starts its rest clock again; the refusals are Claim's.

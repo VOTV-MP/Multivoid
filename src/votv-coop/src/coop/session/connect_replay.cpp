@@ -54,6 +54,7 @@
 #include "coop/interactables/turbine_sync.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/flood_sync.h"
+#include "coop/world/ariral_float_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/flyover_sync.h"
@@ -181,6 +182,7 @@ void ConnectReplayForSlot(int slot) {
     coop::flood_sync::SendJoin(slot);                            // and the basement's pipes and flood
     coop::generator_sync::SendJoin(slot);                        // and every portable generator
     coop::soltomia_sync::SendJoin(slot);                         // and the garage Soltomia, read as it stands
+    coop::ariral_float_sync::SendJoin(slot);                     // and the Ariral float's show, while it runs
     coop::host_event_presence::SendJoin(slot);                   // and a host-only event, while one runs
     coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
     coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has

@@ -177,6 +177,7 @@ const char* CauseSuffix(CoastCause cause) {
     case CoastCause::Joined:   return "";
     case CoastCause::Pried:    return ", pried";
     case CoastCause::Woken:    return ", woken";
+    case CoastCause::Floated:  return ", floated";
     case CoastCause::Verb:     break;
     }
     return ", verb";
@@ -521,11 +522,12 @@ DriveContext ContextOf(void* actor, uint32_t eid) {
     return c;
 }
 
-void Release(void* actor) {
+void Release(void* actor, CoastCause cause) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::Release");
     Driven* d = Find(actor);
     if (!d || !d->claimed || d->syncer != 0) return;   // a client's row is not this verb's to let go
     d->claimed     = false;
+    d->cause       = cause;
     d->lastMoveMs  = coop::active_drive::NowMs();   // the rest clock starts now
     d->nextProbeMs = 0;                              // and the probe goes back to per tick
     UE_LOGI("[PROP-DRIVE] HOST release eid=%u -- coasting until it rests", d->eid);
@@ -662,7 +664,12 @@ static void Tick(coop::net::Session& s) {
             // for as long as they stand there, and an open row keeps anyone from pushing it, so it ends there too
             // (EndsBesidePlayer). An unread pose still ends at the last pose sent.
             bool beside = false;
-            if (!d.claimed && poseRead && !BodyAsleepForEnd(actor)) {
+            const bool floated = !d.claimed && d.cause == CoastCause::Floated;
+            if (floated && now - d.lastMoveMs < coop::prop_drive_rules::kFloatedRestMs) {
+                d.nextProbeMs = now + kRestProbeMs;
+                continue;
+            }
+            if (!d.claimed && poseRead && !floated && !BodyAsleepForEnd(actor)) {
                 beside = EndsBesidePlayer(d, actor, loc);
                 if (!beside) {
                     d.nextProbeMs = now + kRestProbeMs;
