@@ -232,7 +232,8 @@ the only deactivate is stop, so an organic activate is "someone started playback
 stop (`coop/interactables/deck_play_sync`). If play arrives before its saved row, the receiver waits up to
 five seconds. When an append makes the selected index available, the receiver plays it once if the deck
 is active. A newer play replaces the request. A stop at the same or a higher generation cancels it,
-as do a world change, the sender leaving and a disconnect `[?]`.
+as do a world change, the sender leaving and a disconnect `[?]` (`coop/dev/deck_row_drill`: the host saves a signal and plays it
+at once; the red `deck_row_wait_off` drops the early play).
 
 A client's press on the desk's save family -- SAVE and
 DELETE, the deck's drive button and send, the refiner's upload, start and stop -- is refused on its
