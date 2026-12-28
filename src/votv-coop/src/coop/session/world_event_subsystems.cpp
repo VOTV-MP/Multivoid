@@ -6,6 +6,7 @@
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"  // the Thunder Wisp's zap for every player
 #include "coop/dev/perf_probe.h"
+#include "coop/world/alien_dropper_sync.h"  // the horde's saucer is the host's
 #include "coop/world/ambient_births.h"
 #include "coop/world/ambient_fixture_sync.h"
 #include "coop/world/argy_spawner.h"  // the shrimp ritual's spawner, the host's
@@ -60,6 +61,7 @@ void Install(coop::net::Session& session) {
     coop::argy_spawner::Install(&session);  // HOST: the shrimp ritual's spawner reads the nearest player
     coop::shrimp_eater::Install(&session);  // the Arirals' shrimp eating
     coop::wisp_zap_sync::Install(&session);  // the Thunder Wisp's zap for every player
+    coop::alien_dropper_sync::Install(&session);  // the horde's saucer: its steps told, its help each player's
 }
 
 void Tick(coop::net::Session& session) {
@@ -101,6 +103,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::zero_gravity::OnDisconnect(edge);  // on LastPeerLeft the host's list of floating props stays
     coop::hole_sync::OnDisconnect();
     coop::wisp_zap_sync::OnDisconnect();
+    coop::alien_dropper_sync::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

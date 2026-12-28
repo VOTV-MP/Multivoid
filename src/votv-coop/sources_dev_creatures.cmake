@@ -123,4 +123,6 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/npc_rest_drill.cpp
     src/coop/dev/npc_pace_drill.cpp
     src/coop/dev/wolfgang_drill.cpp
+    src/coop/dev/dropper_drill.cpp
+    src/coop/dev/dropper_red.cpp
 )

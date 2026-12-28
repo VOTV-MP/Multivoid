@@ -33,6 +33,7 @@
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/screen_visit_sync.h"
 #include "coop/world/flesh_rain_sync.h"
+#include "coop/world/alien_dropper_sync.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"
 #include "coop/world/story_trigger_sync.h"
@@ -312,6 +313,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::fridge_knock_sync::OnCue(payload)) return;  // the basement fridge's knocks
     if (coop::screen_visit_sync::OnCue(payload)) return;  // the main desk's TARDIS and toilet Duende
     if (coop::flesh_rain_sync::OnCue(payload)) return;  // the host's flesh rain
+    if (coop::alien_dropper_sync::OnCue(payload)) return;  // the horde's saucer
     if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (coop::wisp_zap_sync::OnCue(payload)) return;  // the Thunder Wisp's zap
     if (coop::story_trigger_sync::OnCue(payload)) return;  // the blood skeleton, a stepper, the Rozital ship
