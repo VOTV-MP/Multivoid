@@ -133,12 +133,12 @@ void Npc::AdvanceInterp() {
     }
 }
 
-void Npc::Tick() {
+void Npc::Tick(bool apply) {
     void* actor = GetActor();
     if (!actor || !HoldsLive(actor)) return;  // unbound / GC'd mirror
     if (!hasPose_) return;  // no pose yet -- leave the mirror at its spawn transform
     AdvanceInterp();
-    if (dirty_) {
+    if (dirty_ && apply) {
         dirty_ = false;
         // Remembered only when the transform write took, so a failed write is tried again.
         if (!SameAsApplied(actor) && ApplyToEngine()) RememberApplied(actor);

@@ -70,7 +70,8 @@ goes without the gun leaves it in a guest's hand `[V]`; the host's own hand lose
 differs on purpose: a gun that vanished from a guest's hand after the thief had gone would read as a fault. The host
 streams a pose batch every tick, rotated fair-share when more characters are tracked than a batch
 holds, and the mirror interpolates it in the same window a remote player uses
-(`coop/creatures/npc_pose_drive`); a landing edge that depends on movement-component state is
+(`coop/creatures/npc_pose_drive`), moved every 2nd frame past 50 m of the client's player and every
+4th past 100 m (`coop/creatures/npc_mirror_pace`); a landing edge that depends on movement-component state is
 replayed from the stream. A destroy on the host is broadcast; a character that destroys itself
 inside its Blueprint is told by the engine's end of play (`coop/element/death_seam`) and retired the same way `[?]`.
 

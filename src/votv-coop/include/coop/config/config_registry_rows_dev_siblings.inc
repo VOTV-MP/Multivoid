@@ -109,6 +109,8 @@
 #include "coop/config/config_registry_rows_dev_detector.inc"
 // The butter churn drill's red arms and its knob: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_churn.inc"
+// The creature copies' pace drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_npc_pace.inc"
 // The battery charger drill, the guest's second life and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_charger.inc"
 // The state families' drill red arms (the treasure chest, the bee box): their own file, one concept.
