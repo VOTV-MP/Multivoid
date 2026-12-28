@@ -2,6 +2,8 @@
 
 #include "coop/props/prop_child_release.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // child_still_off
 #include "coop/props/active_drive.h"      // NowMs
 #include "coop/props/prop_drive_host.h"   // InAHand: a hand took the door while it waited
 #include "coop/props/prop_drive_rules.h"  // MovedPastEps, kRestMs: the parent stands still
@@ -117,7 +119,8 @@ void Tick(uint64_t nowMs) {
             g_waits.erase(g_waits.begin() + static_cast<std::ptrdiff_t>(i));   // dead, or a new hold owns the door
             continue;
         }
-        if (ParentStill(w, parent, nowMs)) {
+        static const bool s_stillOff = coop::config::ResolveFlag(::coop::config_registry::rows::child_still_off);
+        if (!s_stillOff && ParentStill(w, parent, nowMs)) {
             Let(w, door);
             if (Said(g_afterStill))
                 UE_LOGI("[SWING-CHILD] door %p let go: its parent %p stands still (x%u)", door, parent, g_afterStill);
@@ -134,6 +137,12 @@ void Tick(uint64_t nowMs) {
         }
         ++i;
     }
+}
+
+dev::View dev::Read(void* door) {
+    View v{false, g_afterParent, g_afterStill, g_boundHit};
+    for (const Wait& w : g_waits) v.waiting = v.waiting || w.door.Raw() == door;
+    return v;
 }
 
 void OnDisconnect() {
