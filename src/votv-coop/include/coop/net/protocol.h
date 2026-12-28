@@ -4147,7 +4147,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // (put) or 2 (take) in verb[0], the slot in verb[1] and, for a put, the battery's
                                      // energy as a float in verb[2..5]; its state kind is 23, the four slots and the plugged
                                      // count. 45 is not used.
-                                     Charger = 46 };
+                                     Charger = 46,
+                                     // Wheel (coop/props/prop_act_wheel): a wash of a loose ATV wheel, op 1, what it took off
+                                     // its dirt (float, above 0, at most 1); state, the dirt (float).
+                                     Wheel = 61 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

@@ -77,7 +77,8 @@ enum class Tag : uint16_t {
     kRpgHard = 61,     // the RPG fault drill: the guest's result of one arm, the arm in the high byte and the result in the low
     kBucketFill = 62,    // the bucket fill drill: the bucket the host names, the water the client's copy kept
     kAtvWash = 63,       // the ATV wash drill: a step's word in the top byte, its value below it
-    kCount = 64,
+    kWheelWash = 64,       // the wheel wash drill: a step's word in the top byte, its value below it
+    kCount = 65,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

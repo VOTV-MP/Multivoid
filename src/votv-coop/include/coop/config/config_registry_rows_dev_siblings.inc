@@ -334,3 +334,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_rename.inc"
 // The ATV wash drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_atv_wash.inc"
+// The wheel wash drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_wheel_wash.inc"

@@ -152,6 +152,7 @@
 #include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
 #include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
 #include "coop/dev/atv_wash_drill.h"  // [dev] a wash of an ATV reaches every player
+#include "coop/dev/wheel_wash_drill.h"  // [dev] a wash of a loose ATV wheel reaches every player
 #include "coop/dev/kerfur_convert_drill.h"  // [dev] a kerfur turned off and on, by a client and by the host
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
@@ -469,6 +470,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::charger_drill::Tick(&session);  // [dev] the battery charger drill (a latched bool read when off)
     coop::dev::ask_stuck_drill::Tick(&session);  // [dev] the ask-stuck drill (a latched read when off)
     coop::dev::atv_wash_drill::Tick(&session);  // [dev] the ATV wash drill (a latched row read when off)
+    coop::dev::wheel_wash_drill::Tick(&session);  // [dev] the wheel wash drill (a latched row read when off)
     coop::dev::sleepingbag_drill::Tick(&session);  // [dev] the sleeping-bag drill (a latched string compare when off)
     coop::dev::notebook_drill::Tick(&session);  // [dev] the notebook drill (a latched string compare when off)
     coop::dev::camera_state_drill::Tick(&session);  // [dev] the camera state arms (a latched string compare when off)
