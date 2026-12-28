@@ -7,6 +7,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/props/prop_record_awaits.h"
 #include "coop/props/prop_record_gates.h"
 #include "coop/props/prop_sound.h"
 #include "coop/props/prop_save_data.h"
@@ -295,9 +296,11 @@ void ReloadAfterApply(const std::wstring& key) {
 // the host sent before the grant (the previous editor's close, overtaken by the grant) applies, with
 // the editor's box reloaded from it. Asked more than once for a record that fails to apply, it is safe: the
 // count moves only on the branch that drops the record, and a repeated reload is a repeated page load.
+// The record a dropper owes a prop the host just spawned always applies: this peer's edit was of the one that went.
 bool ApplyGate(void* actor) {
     const std::wstring claim = DS::ClassifyDeviceActorClaimKey(actor);
     if (claim.empty() || !coop::device_occupancy::LocalHolds(claim.c_str())) return true;
+    if (coop::prop_record_awaits::StillAwaited(ue_wrap::prop::GetKeyString(actor))) return true;
     if (g_pubClaim != claim) {
         ReloadAfterApply(ue_wrap::prop::GetKeyString(actor));
         return true;
@@ -339,6 +342,9 @@ void Install(coop::net::Session* session) {
 bool AcceptsClientRecord(void* actor, uint8_t senderSlot) {
     const std::wstring claim = DS::ClassifyDeviceActorClaimKey(actor);
     if (claim.empty()) return true;   // no identity to hold: nothing for the claim to say
+    // The host spawned this one from the sender's drop: it is blank until this very record lands, and a claim still held on its
+    // key was taken on the copy that went into the sender's pocket. Refused, the pages would be lost for good.
+    if (coop::prop_record_awaits::AwaitsRecordFrom(ue_wrap::prop::GetKeyString(actor), senderSlot)) return true;
     const uint8_t holder = coop::device_occupancy::HolderOf(claim.c_str());
     if (holder == 0xFF) { ++g_stats.acceptedFree; return true; }   // a free notebook is anyone's to change
     if (holder == senderSlot) { ++g_stats.acceptedHeld; return true; }
