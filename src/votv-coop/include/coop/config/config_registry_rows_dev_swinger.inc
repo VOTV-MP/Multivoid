@@ -1,6 +1,7 @@
-// coop/config/config_registry_rows_dev_swinger.inc -- the [dev] row of the swinger drill: what a dragged hinge door
-// shows on the other peers. Included by config_registry_rows_dev.inc at the place the row stood, as _dev_nb.inc is,
-// so the row keeps its place in every expansion of the list. The entry forms are config_registry_rows.inc's.
+// coop/config/config_registry_rows_dev_swinger.inc -- the [dev] rows of the swinger drill (what a dragged hinge door
+// shows on the other peers) and of the child release drill. Included by config_registry_rows_dev.inc at the place the
+// first row stood, as _dev_nb.inc is, so the rows keep their place in every expansion of the list. The entry forms are
+// config_registry_rows.inc's.
 
 CFG_ENUM(swinger_drill, "swinger_drill", "dev", "off", "off|measure|observe|rejoin", "VOTVCOOP_SWINGER_DRILL",
     "Drill (host and clients): what a dragged hinge door shows on the other peers. measure: the host and "
@@ -20,3 +21,11 @@ CFG_ENUM(swinger_drill, "swinger_drill", "dev", "off", "off|measure|observe|rejo
 CFG_ENUM(swinger_drill_red, "swinger_drill_red", "dev", "off", "off|no_parent_claim", "VOTVCOOP_SWINGER_DRILL_RED",
     "Developer red arm: never set. no_parent_claim (the acting client): a dragged swinger's parent prop is not "
     "claimed for the prop syncer, so the measure arm's host must FAIL on the parent synced test (0 rows).")
+CFG_FLAG(child_release_drill, "child_release_drill", "dev", false, "VOTVCOOP_CHILD_RELEASE_DRILL",
+    "Drill (BOTH peers; one client): a let-go door whose prop stands still under an open stream goes back to its own physics. "
+    "The host stands a microwave, keeps its stream open, takes its door by the hand and lets it go; the client says what let its "
+    "copy of the door go. rig: VERDICT child_release PASS when that was the microwave standing still, FAIL when it was the ten "
+    "second bound, INVALID when the scene could not be made. Red: child_still_off (client).")
+CFG_FLAG(child_still_off, "child_still_off", "dev", false, "VOTVCOOP_CHILD_STILL_OFF",
+    "Developer red arm of the child release drill (the CLIENT): never set. A let-go door does not go when the prop it hangs on "
+    "stands still, only with that prop's stream or at the bound: the drill must say FAIL.")

@@ -34,4 +34,14 @@ void Tick(uint64_t nowMs);
 // The session ended: every door still waiting is unparked simulating, and the waits are dropped.
 void OnDisconnect();
 
+namespace dev {   // read only by src/coop/dev/ (the child release drill)
+struct View {
+    bool waiting = false;       // `door` waits now
+    uint32_t afterParent = 0;   // doors let go so far: with their parent,
+    uint32_t afterStill = 0;    // once it stood still,
+    uint32_t atBound = 0;       // and at kChildWaitMs
+};
+View Read(void* door);
+}  // namespace dev
+
 }  // namespace coop::prop_child_release

@@ -173,6 +173,7 @@
 #include "coop/dev/pile_orphan_drill.h"  // [dev] a pile and a clump the host loses after the capture must be gone from the joiner after its sweep
 #include "coop/dev/pile_take_drill.h"  // [dev] a take from a trash pile is the host's, its arms
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
+#include "coop/dev/child_release_drill.h"  // [dev] a let-go door on a prop that stands still
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
@@ -343,6 +344,7 @@ void EndSession() {
     coop::dev::pile_defer_drill::OnDisconnect();  // [dev] a rejoin's client counts and reports again
     coop::dev::pile_orphan_drill::OnDisconnect();  // [dev] a rejoin's client reads and judges again
     coop::dev::chipscrap_drill::OnDisconnect();  // [dev] the walk is cancelled; a host that passed waits for the joiner
+    coop::dev::child_release_drill::OnDisconnect();  // [dev] the host's claim ends, the steps start over
     coop::dev::craft_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that made the craft keeps it for the joiner
     coop::dev::vending_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that finished its legs keeps the machine for the joiner
     coop::dev::window_drill::OnDisconnect();  // [dev] the bay window drill is judged afresh in the next life
