@@ -68,7 +68,8 @@ makes none, and a guest's copy runs only its footsteps, so one thief comes and e
 waits for, it walks after whoever carries one off, and its one punch on a guest is delivered to them `[V]`. A thief that
 goes without the gun leaves it in a guest's hand `[V]`; the host's own hand loses it, as in a game alone. The mod
 differs on purpose: a gun that vanished from a guest's hand after the thief had gone would read as a fault. The host
-streams a pose batch every tick, rotated fair-share when more characters are tracked than a batch
+streams the characters that move in a pose batch every tick (one at rest goes for a tenth of each second,
+`coop/creatures/npc_pose_rest`), rotated fair-share when more are due than a batch
 holds, and the mirror interpolates it in the same window a remote player uses
 (`coop/creatures/npc_pose_drive`); a landing edge that depends on movement-component state is
 replayed from the stream. A destroy on the host is broadcast; a character that destroys itself
@@ -375,7 +376,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | Kind | Direction | Carries |
 |---|---|---|
 | `EntitySpawn`, `EntityDestroy` | the host to all | class, id, transform, scale, whether save-persisted; the id |
-| `EntityPose` (stream) | the host to all | a pose batch, fair-share rotated |
+| `EntityPose` (stream) | the host to all | a pose batch of the characters that move, fair-share rotated; one at rest goes for a tenth of each second (`npc_pose_rest`) |
 | `OwnerEntitySpawn`, `OwnerEntityPose`, `OwnerEntityDestroy` | the owner to all | a stalker's birth, pose and death |
 | `WispGrab`, `WispTear`, `WispTouch`, `WispTouchAnswer` | the host to the victim; `WispTear` to all; the answer to the host | the grab and its delay; the tear to play on the mirror; a touching wisp's eid; whether its scene began |
 | `OrbEvent` | the host to all; the host to the toucher | the orb's id and its encounter's begin; the orb's id and that it caught this player |
@@ -422,7 +423,7 @@ are bound `[?]`.
 
 | Concept | Files |
 |---|---|
-| host-owned characters | `coop/creatures/npc_sync`, `coop/creatures/creature_class`, `coop/world/shared_births`, `coop/cheats/birth_press`, `coop/creatures/npc_mirror`, `coop/creatures/npc_world_enum`, `coop/creatures/npc_adoption`, `coop/creatures/npc_pose_host.cpp`, `coop/creatures/npc_pose_drive.cpp` |
+| host-owned characters | `coop/creatures/npc_sync`, `coop/creatures/creature_class`, `coop/world/shared_births`, `coop/cheats/birth_press`, `coop/creatures/npc_mirror`, `coop/creatures/npc_world_enum`, `coop/creatures/npc_adoption`, `coop/creatures/npc_pose_host.cpp`, `coop/creatures/npc_pose_rest`, `coop/creatures/npc_pose_drive.cpp` |
 | the engine wrappers | `ue_wrap/actors/kerfur`, `ue_wrap/actors/wisp` |
 | per-peer creatures | `coop/creatures/owner_entity_sync` |
 | the killer wisp | `coop/creatures/wisp_attack_sync`, `coop/creatures/wisp_grab_hold`, `coop/creatures/wisp_tear_mirror` |

@@ -289,6 +289,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/creature_class.cpp
     src/coop/creatures/npc_pose_drive.cpp
     src/coop/creatures/npc_pose_host.cpp
+    src/coop/creatures/npc_pose_rest.cpp
     src/coop/creatures/npc_ride.cpp
     src/coop/creatures/npc_sync.cpp
     src/coop/creatures/npc_sync_install.cpp
