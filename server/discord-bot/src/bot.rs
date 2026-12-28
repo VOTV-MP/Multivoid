@@ -1,6 +1,7 @@
-//! The bot at work: the gateway's loop, in which an event comes in, `commands` or `code_answer`
-//! says what to do, and the desk sends it.
+//! The bot at work: the gateway's loop, in which an event comes in, `commands`, `code_answer` or
+//! `ai_answer` says what to do, and the desk sends it.
 
+use crate::ai_answer::AiAnswers;
 use crate::bug_pointer::BugPointer;
 use crate::code_answer::{CodeAnswers, Heard, Rooms};
 use crate::code_table::CodeTable;
@@ -66,7 +67,9 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
     let pointer = BugPointer::new(&rooms, table.clone());
     let answered = pointer.answered();
     let mut commands = Commands::new(rooms.guilds.clone(), table.clone(), pointer);
-    let mut codes = CodeAnswers::new(rooms, table);
+    let rooms = Arc::new(rooms);
+    let mut codes = CodeAnswers::new(rooms.clone(), table);
+    let mut ai = AiAnswers::new(rooms, settings.ai_pictures);
     let desk = Desk::new(http.build(), list, answered);
 
     // Beside the gateway: no network at the start holds nothing else up.
@@ -114,7 +117,7 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
                     take(&desk, &mut commands, event.0, clock.now());
                 }
                 Some(Ok(Event::MessageCreate(event))) => {
-                    hear(&desk, &mut codes, &event, clock.now());
+                    hear(&desk, &mut codes, &mut ai, &event, clock.now());
                 }
                 Some(Ok(_)) => {}
             },
@@ -133,9 +136,19 @@ fn take(desk: &Arc<Desk>, commands: &mut Commands, interaction: Interaction, now
     }
 }
 
-/// One message: an answer only where `code_answer` finds one is due.
-fn hear(desk: &Arc<Desk>, codes: &mut CodeAnswers, message: &Message, now: Instant) {
-    if let Some(answer) = codes.on_message(&Heard::of(message), now) {
-        desk.reply_to(message.channel_id, message.id, answer.0);
+/// One message: an answer only where one is due, and a code goes before the question about AI.
+fn hear(
+    desk: &Arc<Desk>,
+    codes: &mut CodeAnswers,
+    ai: &mut AiAnswers,
+    message: &Message,
+    now: Instant,
+) {
+    let heard = Heard::of(message);
+    let (room, to) = (message.channel_id, message.id);
+    if let Some(answer) = codes.on_message(&heard, now) {
+        desk.reply_to(room, to, answer.0, None);
+    } else if let Some(answer) = ai.on_message(&heard, now) {
+        desk.reply_to(room, to, answer.text.to_string(), answer.picture);
     }
 }

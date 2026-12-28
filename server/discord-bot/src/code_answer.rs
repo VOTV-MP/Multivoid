@@ -31,6 +31,22 @@ pub struct Rooms {
     pub russian: Vec<u64>,
 }
 
+impl Rooms {
+    /// Whether a message may be answered at all: a person's own words, in a server and a room
+    /// where the bot speaks.
+    pub fn may_answer(&self, heard: &Heard) -> bool {
+        let trial = heard.webhook.is_some() && heard.webhook == self.trial_webhook;
+        let person = trial || (!heard.machine && heard.webhook.is_none());
+        heard
+            .guild
+            .is_some_and(|guild| self.guilds.contains(&guild))
+            && person
+            && heard.ordinary
+            && !self.quiet.contains(&heard.room)
+            && !heard.roles.iter().any(|r| self.quiet_roles.contains(r))
+    }
+}
+
 /// What the bot reads of a message.
 pub struct Heard<'a> {
     pub guild: Option<u64>,
@@ -78,7 +94,7 @@ pub fn lines(rows: &[&Row], lang: Lang) -> String {
 }
 
 pub struct CodeAnswers {
-    rooms: Rooms,
+    rooms: Arc<Rooms>,
     table: Arc<CodeTable>,
     /// The codes answered lately, each with its room.
     answered: Recent<(u64, &'static str)>,
@@ -86,7 +102,7 @@ pub struct CodeAnswers {
 }
 
 impl CodeAnswers {
-    pub fn new(rooms: Rooms, table: Arc<CodeTable>) -> Self {
+    pub fn new(rooms: Arc<Rooms>, table: Arc<CodeTable>) -> Self {
         CodeAnswers {
             rooms,
             table,
@@ -97,15 +113,7 @@ impl CodeAnswers {
 
     pub fn on_message(&mut self, heard: &Heard, now: Instant) -> Option<Reply> {
         let rooms = &self.rooms;
-        let guild = heard.guild?;
-        let trial = heard.webhook.is_some() && heard.webhook == rooms.trial_webhook;
-        let person = trial || (!heard.machine && heard.webhook.is_none());
-        if !rooms.guilds.contains(&guild)
-            || !person
-            || !heard.ordinary
-            || rooms.quiet.contains(&heard.room)
-            || heard.roles.iter().any(|r| rooms.quiet_roles.contains(r))
-        {
+        if !rooms.may_answer(heard) {
             return None;
         }
         let found = find(heard.text, &self.table);
@@ -153,7 +161,7 @@ mod tests {
             quiet_roles: vec![STAFF],
             russian: vec![RUSSIAN],
         };
-        CodeAnswers::new(rooms, Arc::new(CodeTable::built_in().unwrap()))
+        CodeAnswers::new(Arc::new(rooms), Arc::new(CodeTable::built_in().unwrap()))
     }
 
     fn heard(text: &str) -> Heard<'_> {

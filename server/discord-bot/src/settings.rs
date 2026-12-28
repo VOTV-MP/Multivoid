@@ -10,6 +10,8 @@ use twilight_model::id::Id;
 
 const DEFAULT_LIST_URL: &str = "https://master.multivoid.dev:10443/v1/lobbies";
 
+const PICTURE_AT_MOST: usize = 1 << 20;
+
 #[derive(Debug)]
 pub struct Settings {
     pub token: Token,
@@ -23,8 +25,23 @@ pub struct Settings {
     pub quiet_roles: Vec<u64>,
     /// Rooms where a message with no words is answered in Russian.
     pub ru_rooms: Vec<u64>,
+    /// The pictures sent with the reply about AI, in turn.
+    pub ai_pictures: Vec<Picture>,
     /// Where the time of the last start line is kept; the unit's `StateDirectory`.
     pub state_dir: Option<PathBuf>,
+}
+
+/// A picture file, read whole at the start.
+#[derive(Clone, PartialEq)]
+pub struct Picture {
+    pub name: String,
+    pub bytes: Vec<u8>,
+}
+
+impl fmt::Debug for Picture {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        write!(f, "{}, {} bytes", self.name, self.bytes.len())
+    }
 }
 
 #[derive(Debug, PartialEq)]
@@ -99,8 +116,30 @@ pub fn load(env: impl Fn(&str) -> Option<String>) -> Result<Settings, Fault> {
         quiet_rooms: ids(set, "BOT_QUIET_ROOMS")?,
         quiet_roles: ids(set, "BOT_QUIET_ROLES")?,
         ru_rooms: ids(set, "BOT_RU_ROOMS")?,
+        ai_pictures: pictures(set("BOT_AI_PICTURES"))?,
         state_dir: set("STATE_DIRECTORY").map(PathBuf::from),
     })
+}
+
+/// The files at `paths`, parted by commas. Discord takes the kind of a file from its name.
+fn pictures(paths: Option<String>) -> Result<Vec<Picture>, Fault> {
+    let read = |path: &str| {
+        let path = PathBuf::from(path.trim());
+        let name = path.file_name()?.to_str()?.to_string();
+        let bytes = std::fs::read(&path).ok()?;
+        let fits = !bytes.is_empty() && bytes.len() <= PICTURE_AT_MOST;
+        fits.then_some(Picture { name, bytes })
+    };
+    let read: Option<Vec<Picture>> = paths.iter().flat_map(|p| p.split(',')).map(read).collect();
+    read.map_or_else(
+        || {
+            fault(
+                "BOT_AI_PICTURES",
+                "names a file that is not 1 byte to 1 MiB, or cannot be read",
+            )
+        },
+        Ok,
+    )
 }
 
 /// The list's address, https only.
@@ -198,6 +237,7 @@ mod tests {
         assert_eq!(settings.token.expose(), TOKEN);
         assert!(settings.notice_room.is_none() && settings.state_dir.is_none());
         assert!(settings.trial_webhook.is_none() && settings.ru_rooms.is_empty());
+        assert!(settings.ai_pictures.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 
@@ -212,6 +252,14 @@ mod tests {
             (
                 &[("BOT_TOKEN_FILE", "/nowhere/at/all"), ("BOT_GUILDS", "11")],
                 "BOT_TOKEN_FILE",
+            ),
+            (
+                &[
+                    ("BOT_TOKEN_FILE", good),
+                    ("BOT_GUILDS", "11"),
+                    ("BOT_AI_PICTURES", "/nowhere/at/all"),
+                ],
+                "BOT_AI_PICTURES",
             ),
             (
                 &[

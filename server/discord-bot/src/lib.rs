@@ -2,6 +2,8 @@
 //! run it against a false Discord. The program, `main.rs`, is its start only. What the bot does
 //! and how it is run is in the README beside this crate.
 
+mod ai_answer;
+mod ai_question;
 mod bot;
 mod bug_pointer;
 mod clock;

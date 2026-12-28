@@ -83,6 +83,20 @@ texts! {
           "Пробовали без других модов? Если без них тоже ломается, напишите на GitHub, в чате это \
            потеряется: <https://github.com/VOTV-MP/Multivoid/issues/new/choose>\n\
            В игре `Настройки > Мультиплеер: Справка > Сообщить об ошибке` делает zip, приложите его.";
+    // Said unasked to whoever asks whether the mod is made with AI.
+    AI: "AI is used as a tool here. Most of the code is written with AI tools, Claude and others, \
+         and we don't hide it. But it's not \"make multiplayer no mistakes pls\": the ideas and \
+         decisions are people's, people test it and send the reports, and it's been more than half \
+         a year of work. At the end of the day, it's a mod made by people for people. If you don't \
+         like that, that's fine, find something else.",
+        "ИИ здесь инструмент. Большая часть кода написана с его помощью, это Claude и другие \
+         модели, мы этого не скрываем. Но это не «сделай мультиплеер без ошибок плиз»: идеи и \
+         решения за людьми, люди тестируют и присылают репорты, и работают над модом уже больше \
+         полугода. В итоге это мод, который люди делают для людей. Если вам не нравится, это \
+         нормально, найдите что-нибудь другое.";
+    // Said to whoever asks only whether it is vibecoded.
+    VIBECODED: "Kinda yes, depends on the definition of vibecoding.",
+               "Типа да, смотря что называть вайбкодингом.";
     DONE: "Done.", "Готово.";
     ALREADY: "Somebody already answered that one.", "На это уже ответили.";
     NOT_HERE: "Not here.", "Здесь не нужно.";

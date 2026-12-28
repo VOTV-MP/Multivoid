@@ -77,6 +77,8 @@ fn settings() -> Settings {
     std::fs::create_dir_all(&dir).unwrap();
     let token = dir.join("token");
     std::fs::write(&token, TOKEN).unwrap();
+    let picture = dir.join("picture.jpg");
+    std::fs::write(&picture, b"a picture").unwrap();
     let path = |p: PathBuf| p.to_str().unwrap().to_string();
     let pairs = [
         ("BOT_TOKEN_FILE", path(token)),
@@ -87,6 +89,7 @@ fn settings() -> Settings {
         ("BOT_QUIET_ROLES", STAFF.to_string()),
         ("BOT_RU_ROOMS", RUSSIAN.to_string()),
         ("BOT_TRIAL_WEBHOOK", TRIAL.to_string()),
+        ("BOT_AI_PICTURES", path(picture)),
     ];
     let env = |name: &str| {
         let found = pairs.iter().find(|(n, _)| *n == name);
@@ -177,6 +180,13 @@ impl World {
         );
         assert_eq!(call.body["flags"], json!(4));
         call.body["content"].as_str().unwrap().to_string()
+    }
+
+    /// How many files each reply under message `to` had, in order.
+    fn files_under(&self, to: u64) -> Vec<usize> {
+        let calls = self.rest.calls();
+        let under = |c: &&Call| c.body["message_reference"]["message_id"] == json!(to.to_string());
+        calls.iter().filter(under).map(|c| c.files).collect()
     }
 
     fn replied_to(&self) -> Vec<u64> {
@@ -285,6 +295,32 @@ async fn codes_in_messages(world: &World) {
     world.reply(16).await;
     tokio::time::sleep(QUIET_FOR).await;
     assert_eq!(world.replied_to(), [1, 8, 9, 10, 11, 12, 13, 14, 16]);
+}
+
+/// Whoever asks whether the mod is made with AI is told once in a room, with a picture where the
+/// bot may attach one.
+async fn made_with_ai(world: &World) {
+    world.rest.world().no_files_room = Some(RUSSIAN);
+    world.says(message(17, ROOM, 110, "is this mod made with AI?"));
+    assert_eq!(world.reply(17).await, texts::AI.en);
+    world.says(message(
+        18,
+        ROOM,
+        111,
+        "oh. that's over half of all commits.",
+    ));
+    world.says(message(19, QUIET, 112, "is this mod vibecoded?"));
+    world.says(message(20, RUSSIAN, 113, "мод написан ИИ?"));
+    assert_eq!(world.reply(20).await, texts::AI.ru);
+    tokio::time::sleep(QUIET_FOR).await;
+    let replied = world.replied_to();
+    assert!(
+        !replied.contains(&18) && !replied.contains(&19),
+        "{replied:?}"
+    );
+    assert_eq!(world.files_under(1), [0], "a code gets no picture");
+    assert_eq!(world.files_under(17), [1]);
+    assert_eq!(world.files_under(20), [1, 0], "refused, then without it");
 }
 
 async fn bug_pointer(world: &World) {
@@ -407,6 +443,7 @@ async fn first_life(world: &World) {
 
     start_up(world).await;
     codes_in_messages(world).await;
+    made_with_ai(world).await;
     bug_pointer(world).await;
     code_command(world).await;
     assert_eq!(world.completed(900).await, texts::SILENT.ru);

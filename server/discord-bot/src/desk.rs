@@ -6,6 +6,7 @@ use crate::commands::{self, Pointing};
 use crate::games;
 use crate::list_source::ListSource;
 use crate::rest_error::{once, Failure};
+use crate::settings::Picture;
 use crate::texts::{self, Lang};
 use crate::Fatal;
 use hyper::Uri;
@@ -15,6 +16,7 @@ use tokio::sync::Semaphore;
 use twilight_http::Client;
 use twilight_model::application::interaction::Interaction;
 use twilight_model::channel::message::{AllowedMentions, MessageFlags};
+use twilight_model::http::attachment::Attachment;
 use twilight_model::http::interaction::InteractionResponse;
 use twilight_model::id::marker::{ChannelMarker, MessageMarker};
 use twilight_model::id::Id;
@@ -63,12 +65,13 @@ impl Desk {
         });
     }
 
-    /// The reply under a message that had a code in it.
+    /// The reply under a message, with a picture where the room allows one.
     pub fn reply_to(
         self: &Arc<Self>,
         room: Id<ChannelMarker>,
         to: Id<MessageMarker>,
         text: String,
+        picture: Option<Arc<Picture>>,
     ) {
         let Ok(permit) = self.replies.clone().try_acquire_owned() else {
             return;
@@ -76,7 +79,12 @@ impl Desk {
         let desk = self.clone();
         tokio::spawn(async move {
             let _permit = permit;
-            if let Err(failure) = desk.reply(room, to, &text).await {
+            let mut sent = desk.reply(room, to, &text, picture.as_deref()).await;
+            // Discord refuses the whole message where the bot may not attach files.
+            if picture.is_some() && sent == Err(Failure::Status(403)) {
+                sent = desk.reply(room, to, &text, None).await;
+            }
+            if let Err(failure) = sent {
                 eprintln!("PelBot: answering a message: {failure}");
             }
         });
@@ -114,7 +122,7 @@ impl Desk {
                 return;
             }
             let (room, to) = (Id::new(pointing.room), Id::new(pointing.message));
-            let told = match desk.reply(room, to, pointing.text).await {
+            let told = match desk.reply(room, to, pointing.text, None).await {
                 Ok(()) => texts::DONE,
                 Err(failure) => {
                     eprintln!("PelBot: answering a message: {failure}");
@@ -133,12 +141,18 @@ impl Desk {
         room: Id<ChannelMarker>,
         to: Id<MessageMarker>,
         text: &str,
+        picture: Option<&Picture>,
     ) -> Result<(), Failure> {
         let mentions = AllowedMentions::default();
+        let files: Vec<Attachment> = picture
+            .map(|p| Attachment::from_bytes(p.name.clone(), p.bytes.clone(), 1))
+            .into_iter()
+            .collect();
         let call = self
             .http
             .create_message(room)
             .content(text)
+            .attachments(&files)
             .reply(to)
             .fail_if_not_exists(false)
             .flags(MessageFlags::SUPPRESS_EMBEDS)
