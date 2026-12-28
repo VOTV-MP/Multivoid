@@ -5,6 +5,7 @@
 #include "coop/comms/peer_action_feed.h"
 #include "coop/interactables/device_occupancy.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/prop_record_awaits.h"
@@ -94,13 +95,14 @@ std::wstring ClaimOf(void* notebook) {
 }
 
 // Publish the notebook's record through the prop record lane: the canonical on the host, an intent on a
-// client, which then waits for the host's answer before it lets the claim go.
+// client, which then waits for the host's answer before it lets the claim go. A sheet in this player's hand has no
+// copy in the host's world: its record parks there until the drop, and no other peer can open it, so no answer is owed.
 void PublishRecord(coop::net::Session* s, void* notebook, const std::wstring& key,
                    const std::wstring& claim) {
     if (!coop::prop_save_data::Publish(s, notebook, key)) return;
     ++g_stats.published;
     g_pubClaim = claim;
-    if (s->role() == coop::net::Role::Host) return;
+    if (s->role() == coop::net::Role::Host || coop::hand_item::IsLocalHandViewActor(notebook)) return;
     g_flight.key = key;
     g_flight.claim = claim;
     ++g_flight.unacked;

@@ -360,7 +360,7 @@ text is the prop's save record and crosses on the record lane above with no mess
   republish of its last publish comes back (the lane's acknowledgement: the canonical record for
   that notebook's Key arriving after its publish), and lets go anyway after 10 s, logged. Opening
   an editor while that wait is pending ends it: the old claim goes, then the new open is handled.
-  A host's own close needs no wait: it is the canonical.
+  A host's own close needs no wait: it is the canonical. A client's close of a sheet in its own hand waits for nothing either: the host's world has no such prop, so the record parks there until the sheet is put down. `[RD]`
 - **No echo onto the editor.** A peer that holds the claim and has published the notebook in this
   claim applies no record for it, whether it arrives live or from the park: its own edit is the
   newer state. Before its first publish it has nothing newer to protect, so the previous editor's
