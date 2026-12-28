@@ -123,6 +123,7 @@
 #include "coop/dev/break_blast_drill.h"  // [dev] a guest breaks props that blast
 #include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
 #include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
+#include "coop/dev/snowman_drill.h"  // [dev] a snowman is one for the host and its guest
 #include "coop/dev/kerfur_convert_drill.h"  // [dev] a kerfur turned off and on, by a client and by the host
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
@@ -305,6 +306,7 @@ void EndSession() {
     coop::dev::break_blast_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::charger_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
     coop::dev::ask_stuck_drill::OnDisconnect();  // [dev] every held cause is let go, back to the first step
+    coop::dev::snowman_drill::OnDisconnect();  // [dev] the guest's step is dropped with its session
     coop::dev::sleepingbag_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::notebook_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::camera_state_drill::OnDisconnect();  // [dev] a rejoin's client reads the camera again
