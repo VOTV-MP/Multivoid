@@ -93,8 +93,9 @@ Accumulators apply from the syncer, clamped to the game's domains when it is a c
 which tyres are on and whether the spare is, is consumed only from the host's own copy, because a
 client syncer's eject ships a mask whose paired wheel prop cannot travel, and applying it would
 turn a divergence into an item loss the host persists. The mirror's own accrual is held at zero by the impulse neuter, so an
-overwrite never races an irreversible act. The battery is the host's (below); each copy drains
-its own between the host's states.
+overwrite never races an irreversible act. The battery is the host's (below), and its
+charge rides the condition block, up to the next tenth, under fuel's rule: the driver's copy alone drains by driving, the host
+takes its lower charge from an acked block, and a block neither fits a battery nor takes one out.
 
 ### Parts
 
