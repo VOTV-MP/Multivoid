@@ -4,12 +4,15 @@
 #include "coop/props/prop_save_data.h"
 #include "coop/props/prop_save_data_internal.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
 #include "coop/props/disc_record_ceiling.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
 #include "coop/props/prop_record_awaits.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/log.h"
 
 #include <set>
@@ -100,4 +103,10 @@ bool AllHeld(coop::net::Session* s, int peerSlot, const std::wstring& key) {
 }
 
 }  // namespace internal
+bool ApplyParkedBeforeTake(void* actor) {
+    static const bool sOff = coop::config::ResolveFlag(coop::config_registry::rows::disc_take_red);   // [dev] the red
+    if (sOff || !actor || !Covers(actor)) return false;
+    return ApplyParked(actor, ue_wrap::prop::GetKeyString(actor));
+}
+
 }  // namespace coop::prop_save_data

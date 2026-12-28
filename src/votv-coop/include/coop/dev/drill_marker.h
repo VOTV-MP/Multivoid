@@ -66,7 +66,8 @@ enum class Tag : uint16_t {
     kSelfEnd = 49,       // the self-ending props' drill: a step's word, the sender's slot and a value
     kCharger = 50,       // the battery charger's drill: a step's word in the top byte, its value below it
     kChildRelease = 51,  // the child release drill: the microwave the host names, the client's step words
-    kCount = 52,
+    kDiscTake = 52,   // the disc take drill: the disc the host names, the client's grip and the rows it pocketed
+    kCount = 53,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
