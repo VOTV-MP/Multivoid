@@ -67,12 +67,14 @@ constexpr size_t kMaxLeafPending = 256;  // fallen leaves seen and not yet taken
 // Every Blueprint that spawns grime_blood2_C (the whole pak: a spawn passes no owner, so only its class tells them apart):
 //   the host's, on every machine alone (kWorldBlood: each copy stains where its own copy struck, so the host's go out and a
 //   client's own go): birch_C (killer birch at its victim), fallingBody_C (impact, 3 marks), meatEater_C, murderKerfur_C
-//   (two sites), npc_angryErieFlesh_C. None of them has a child class.
-//   the same on every machine (begin play, left alone): actorChipPile_C (chip type 5, and its three kinds), lockerCorpse_C.
+//   (two sites), npc_angryErieFlesh_C, lockerCorpse_C (its begin play's floor; the host's dice pick the locker, and a
+//   client's copy of it bears no stain: shared_births). None of them has a child class.
+//   the same on every machine (begin play, left alone): actorChipPile_C (chip type 5, and its three kinds).
 //   one player's (a line to that player's camera gates it, left alone): skerfuroWalk_C (and its four kinds), kerfusPossessor_C.
 //   the lane's own: bloodDecalMaster_C (the drops of a bleeding body) and blooder_C (the blood event), taken below.
 // grime_blood2_drip_C is a grime_blood2_C and rides the bloodDecalMaster_C's drops. A sixth spawner joins the table by its class.
-constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEater_C", L"murderKerfur_C", L"npc_angryErieFlesh_C"};
+constexpr const wchar_t* kWorldBlood[] = {L"birch_C", L"fallingBody_C", L"meatEater_C", L"murderKerfur_C", L"npc_angryErieFlesh_C",
+                                           L"lockerCorpse_C"};
 
 // CLIENT: the blood drops of another source (an NPC or a fish bleeding in this world) the lane refused to let fall here, and
 // how many of them the tick has said. The host's copy of such a mark arrives over the lane; a local one would stand beside it.
@@ -351,8 +353,8 @@ void OnFinishSpawnPost(void* /*context*/, void* source, void* spawned) {
     // the blood event's (blooder_C, the host's) were each machine's alone. The host's go out as its
     // spills do, and a client's drops go to the host; the blood event runs on the host alone.
     // A monster's or a body's blood (kWorldBlood) is the host's too: each machine's copy made its own where its own copy
-    // struck or fell, so the host sends its marks and a client's own copy's go. Not here: a chip pile's and a locker
-    // corpse's begin-play stains (the same place on every machine) and the Skerfuro's and the possessor's (one player's).
+    // struck or fell, so the host sends its marks and a client's own copy's go. Not here: a chip pile's
+    // begin-play stain (the same place on every machine) and the Skerfuro's and the possessor's (one player's).
     if (source && decal && !BloodLaneOff()) {
         const std::wstring src = R::ClassNameOf(source);
         bool world = false;

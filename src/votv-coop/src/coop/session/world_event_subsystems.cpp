@@ -15,6 +15,7 @@
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
 #include "coop/world/host_event_presence.h"  // a host-only event counts on every client
+#include "coop/world/locker_contents_sync.h"  // the lockers' heads and corpses on every machine
 #include "coop/world/obelisk_sync.h"  // the warning obelisk falls on every machine
 #include "coop/world/sirenpost_sync.h"  // the siren post in one place for every player
 #include "coop/world/spawner_roll_intent.h"
@@ -33,6 +34,7 @@ void Install(coop::net::Session& session) {
     coop::creature_event_relay::Install(&session);  // a creature's setEvent: the host's count per creature, applied to its mirror on a client
     coop::host_event_presence::Install(&session);  // a host-only event counts on every client
     coop::arir_tower_ship_sync::Install(&session);  // the tower's Ariral ship is the host's
+    coop::locker_contents_sync::Install(&session);  // what hides in the lockers is the host's
     coop::obelisk_sync::Install(&session);  // the warning obelisk falls on every machine
     coop::event_box_authority::Install(&session);  // a shared event box fires on the host alone
     coop::cookier_sync::Install(&session);  // the Cookier's walk on every machine
@@ -45,7 +47,8 @@ void Tick(coop::net::Session& session) {
     namespace PP = coop::dev::perf_probe;
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
       coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
-      coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers
+      coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick();
+      coop::locker_contents_sync::Tick(); }  // the events' lanes: the event count, the tower ship, the lockers, the obelisk, the event box, the flyovers, the siren post, the wanderers
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:spawner_roll_intent"};
@@ -64,6 +67,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::wanderer_sync::OnDisconnect();
     coop::host_event_presence::OnDisconnect();
     coop::arir_tower_ship_sync::OnDisconnect();
+    coop::locker_contents_sync::OnDisconnect();
     coop::obelisk_sync::OnDisconnect();
     coop::event_box_authority::OnDisconnect();
     coop::flyover_sync::OnDisconnect();

@@ -57,6 +57,7 @@
 #include "coop/dev/join_resend_drill.h"
 #include "coop/dev/language_drill.h"
 #include "coop/dev/language_probe.h"
+#include "coop/dev/locker_contents_drill.h"
 #include "coop/dev/mod_settings_drill.h"
 #include "coop/dev/mute_drill.h"
 #include "coop/dev/radio_rule_drill.h"
@@ -377,6 +378,7 @@ void TickFrameTail() {
     coop::dev::buildmark_drill::OnFrameTail(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     coop::dev::mute_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     coop::dev::radio_rule_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
+    coop::dev::locker_contents_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     ui::host_tools::window::Tick();   // the Tools window's timed reads; a flag read while it is closed
     coop::dev::world_rules_drill::OnFrameTail();   // [dev] the rules window's drill; a latched read when the row is off
     coop::dev::content_button_drill::OnFrameTail();   // [dev] the Players page's Custom content button; a latched read when off

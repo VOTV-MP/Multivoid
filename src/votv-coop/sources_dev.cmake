@@ -2,7 +2,7 @@
 # Split from sources.cmake when that list passed the 800-line cap: these are the instruments a
 # run arms by a [dev] row or a drill name, not the mod's own lanes, and they grow with every
 # drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The lists included at its end
-# hold the drills of the mod's screens, custom content, creatures, building pieces, sleep events and props' lanes.
+# hold the drills of the mod's screens, custom content, creatures, building pieces, sleep events, props' and lockers' lanes.
 
 set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/force_overdestroy_test.cpp

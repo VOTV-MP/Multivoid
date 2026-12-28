@@ -18,6 +18,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/sound_catalog.cpp
     src/coop/world/sound_judge.cpp
     src/coop/world/host_event_presence.cpp
+    src/coop/world/locker_contents_sync.cpp
     src/coop/world/obelisk_sync.cpp
     src/coop/world/time_sync.cpp
     src/coop/world/ufo_sync.cpp
