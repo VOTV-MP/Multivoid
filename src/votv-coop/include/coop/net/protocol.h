@@ -1906,6 +1906,10 @@ enum class ReliableKind : uint16_t {
     // (the host sends it on); not pre-world. Late join: every open lid at the joiner's world-ready.
     // PortablePcLidPayload.
     PortablePcLidState = 612,
+    // CLIENT->HOST: an achievement or advancement this client completed (coop/world/award_share), its kind and name. The host
+    // pays its own table's award for that name once per save. Queued per sender at a bounded rate. Never relayed; not
+    // pre-world. Late join: none, the record of what was paid is the host's. AwardClaimPayload.
+    AwardClaim = 568,
     // CLIENT->HOST: a client's player reset the base computer's loose parts in the settings; the client's own reset is
     // refused. The host runs its own function and the parts it moves cross on the driven-prop stream. Queued per sender
     // at a bounded rate. Never relayed; not pre-world. Late join: none, a request is an act. PcPartsResetIntentPayload.
@@ -3809,6 +3813,16 @@ struct PointSackRedeemPayload {
     uint32_t _pad;       // 4  -- zeroed
 };
 static_assert(sizeof(PointSackRedeemPayload) == 40, "PointSackRedeemPayload must be 40 bytes");
+
+// An achievement or advancement a client completed (AwardClaim): the kind and the entry's name, printable ASCII. The award is
+// the host's own table's.
+struct AwardClaimPayload {
+    uint8_t kind;      // 1  -- 1 achievement, 2 advancement
+    uint8_t len;       // 1  -- the name's length, 1..60
+    uint8_t pad[2];    // 2  -- zeroed
+    char    name[60];  // 60 -- the entry's name, not NUL-terminated
+};
+static_assert(sizeof(AwardClaimPayload) == 64, "AwardClaimPayload must be 64 bytes");
 
 // A client's press of a coffee device (CoffeeActionIntent): the device by its prop key, the same on every peer.
 // The host pins the action to the brew itself, so no action byte travels.

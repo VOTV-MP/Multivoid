@@ -21,6 +21,7 @@
 #include "coop/session/join_placement.h"  // Owed
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld
 #include "coop/session/player_handshake.h"
+#include "coop/world/award_share.h"  // the award record keeps step with the profiles
 #include "ue_wrap/actors/begin_equipment.h"  // GiveFromClass, the starter-kit probe
 #include "ue_wrap/actors/container_inventory.h"  // the deep read of a carried container
 #include "ue_wrap/actors/effects.h"  // ResetOnSaveObject, the host's effects out of the joiner's save
@@ -406,6 +407,7 @@ void OnWorldGather() {
     if (!s || !s->running() || s->role() != coop::net::Role::Host) return;
     g_gatherSeen = true;
     coop::player_profile_store::MarkWorldGathered();
+    coop::award_share::OnWorldGathered();
 }
 
 // Host: the engine reported a world save written (ue_wrap/engine/save_to_slot_hook; the thread
@@ -428,15 +430,17 @@ void OnWorldSaveWritten(void* saveObject, const wchar_t* slotName) {
     // file holds the last gather's world and what was set aside THEN is what belongs beside it --
     // or the gather watch is not standing, and then a save with no event on did gather. Only a
     // positive "no event" is that second case; "cannot ask" writes nothing newer.
-    if (!g_gatherSeen && coop::player_profile_store::AnythingPending() &&
+    if (!g_gatherSeen && (coop::player_profile_store::AnythingPending() || coop::award_share::AnythingPending()) &&
         ue_wrap::save_capture::GameEventState() == ue_wrap::save_capture::EventState::Off) {
         UE_LOGW("player_inventory: the host's world was saved with no gather seen and no event on "
                 "-- the gather watch is not standing; taking the profiles as of now");
         coop::player_profile_store::MarkWorldGathered();
+        coop::award_share::OnWorldGathered();
     }
     g_gatherSeen = false;
     const Clock::time_point t0 = Clock::now();
     const size_t n = coop::player_profile_store::CutToDisk(slotName);
+    coop::award_share::OnWorldSaved(slotName);
     UE_LOGI("player_inventory: the host's world was saved to '%s' -- %zu changed profile(s) cut to "
             "disk with it in %lld us", ue_wrap::log::Text(slotName).c_str(), n, static_cast<long long>(
                 std::chrono::duration_cast<std::chrono::microseconds>(Clock::now() - t0).count()));

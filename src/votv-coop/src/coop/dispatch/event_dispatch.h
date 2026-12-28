@@ -133,9 +133,9 @@ bool HandleBuryEvent(net::Session& session,
                      const net::Session::ReliableMessage& msg);
 
 // Economy family: the delivery order with its queue, the coin gun's sale and collect, the laptop
-// upgrade purchase and the point sack. OrderRequest, CoinGunSell and CoinCollect check the slot here
-// and leave the role gate to the module they call; UpgradeIntent and PointSackRedeem check role()==Host
-// AND a client sender slot; CoinGunResult and OrderRefused are HOST->CLIENT answers that drop on the
+// upgrade purchase, the point sack and a client's award. OrderRequest, CoinGunSell and CoinCollect check the slot here
+// and leave the role gate to the module they call; UpgradeIntent, PointSackRedeem and AwardClaim check
+// role()==Host AND a client sender slot; CoinGunResult and OrderRefused are HOST->CLIENT answers that drop on the
 // host; OrderQueue, the host's delivery queue mirrored to clients, leaves both checks to
 // order_queue_sync. `localPlayer` is the host's own player, passed into a collected coin.
 bool HandleEconomyEvent(net::Session& session,

@@ -171,6 +171,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::StatOrderReply:
     case ReliableKind::StatQueryReply:
     case ReliableKind::PointSackRedeem:
+    case ReliableKind::AwardClaim:
     case ReliableKind::CoffeeActionIntent:
     case ReliableKind::CrematorIntent:
     case ReliableKind::CargoLiftIntent:

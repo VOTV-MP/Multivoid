@@ -108,6 +108,17 @@ bool RunSetSelftest() {
         check(ForgetHeld(c, L"s1") == 0 && c.All() == Files{"s1.kept-/" + kName + "=older"},
               "a name held elsewhere loses a file, or its set stays under the name");
     }
+    {
+        Case c = Make(root, L"awards");
+        c.PutSet(L"s1", "live");
+        Put(c.Slot(L"s1") / "awards.txt", "a:one");
+        Put(c.Slot(L"s2") / "awards.txt", "a:stranger");
+        check(sets::Follow(c.at, L"s1", L"s2") &&
+                  c.All() == Files{"s1/" + kName + "=live", "s1/awards.txt=a:one", "s2/" + kName + "=live", "s2/awards.txt=a:one"},
+              "the award record does not go where the profiles go");
+        check(sets::Forget(c.at, L"s2") == 2 && c.All() == Files{"s1/" + kName + "=live", "s1/awards.txt=a:one"},
+              "a new save keeps a deleted one's award record");
+    }
     // Profiles set aside as unreadable, both name forms: they go where the set goes and are no set.
     const std::string unread = kName + ".unread-100", bak = kName + ".bak.unread-100";
     {

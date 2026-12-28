@@ -1,0 +1,20 @@
+// coop/config/config_registry_rows_dev_award.inc -- the [dev] rows of the awards drill (coop/dev/award_drill) and its red
+// arms. Included by config_registry_rows_dev_siblings.inc. The entry forms are config_registry_rows.inc's.
+
+CFG_ENUM(award_drill, "award_drill", "dev", "off", "off|achievement|advancement|save", "VOTVCOOP_AWARD_DRILL",
+    "Drill (the host and client 1; `rig: VERDICT award`): an award pays once per save. achievement, advancement -- slot 1 "
+    "completes an entry the host has made no progress on, then the host does: one pay. save -- slot 1 completes it, the host "
+    "saves its world and reads the record again, slot 1 completes it once more: one pay. It MUTATES the world, both "
+    "players' awards and the host's save.")
+CFG_FLAG(award_share_off, "award_share_off", "dev", false, "VOTVCOOP_AWARD_SHARE_OFF",
+    "Developer red arm (both peers) of the achievement and advancement arms: the lane is off, so a client's award pays its "
+    "own screen only (FAIL).")
+CFG_FLAG(award_table_off, "award_table_off", "dev", false, "VOTVCOOP_AWARD_TABLE_OFF",
+    "Developer red arm (the host) of the achievement arm: a claim is looked up in the host's own lists and not the game's "
+    "table, so an entry the host has made no progress on is refused (FAIL).")
+CFG_FLAG(award_record_off, "award_record_off", "dev", false, "VOTVCOOP_AWARD_RECORD_OFF",
+    "Developer red arm (the host) of the advancement arm: the record of paid awards is never asked, so an award pays each "
+    "player who completes it (FAIL).")
+CFG_FLAG(award_save_off, "award_save_off", "dev", false, "VOTVCOOP_AWARD_SAVE_OFF",
+    "Developer red arm (the host) of the save arm: the record is not written with the world, so a loaded save pays its "
+    "awards again (FAIL).")

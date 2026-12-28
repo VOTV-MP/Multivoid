@@ -151,11 +151,12 @@ bool IsKeptOriginal(const fs::path& file) {
     return IsGuidNamed(name.substr(0, 32), L"");
 }
 
-// Is this one of the set's files: <32 hex>.json, the .bak of one, or a kept original?
+// Is this one of the set's files: <32 hex>.json, the .bak of one, a kept original, or the save's paid awards
+// (coop/world/award_share)?
 bool IsSetFile(const fs::path& file) {
     std::wstring name = file.filename().wstring();
     if (name.size() > 4 && name.compare(name.size() - 4, 4, L".bak") == 0) name.resize(name.size() - 4);
-    return IsGuidNamed(name, L".json") || IsKeptOriginal(file);
+    return IsGuidNamed(name, L".json") || IsKeptOriginal(file) || name == L"awards.txt";
 }
 
 // A profile that did not read, set aside for a person to rescue: <32 hex>.json or its .bak, then
