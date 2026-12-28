@@ -210,6 +210,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/sat_console_screen.cpp
     src/coop/interactables/sat_console_terminals.cpp
     src/coop/interactables/sat_console_sync.cpp
+    src/coop/interactables/surface_wash.cpp
     src/coop/interactables/window_sync.cpp
     src/coop/interactables/window_draw_hook.cpp
     src/coop/interactables/window_draw_stream.cpp

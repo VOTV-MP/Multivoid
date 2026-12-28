@@ -191,6 +191,7 @@
 #include "coop/world/sky_sync.h"
 #include "coop/world/time_sync.h"
 #include "coop/interactables/window_draw_stream.h"
+#include "coop/interactables/surface_wash.h"  // how clean a sink, a toilet and a shower are
 #include "coop/interactables/window_sync.h"
 #include "coop/session/world_load_episode.h"
 #include "coop/interactables/garbage_sync.h"
@@ -452,6 +453,7 @@ void Install(coop::net::Session& session) {
     coop::meadow_db_sync::Install(&session);  // meadow-DB mirror (content-hash multiset + id-preserving replay)
     coop::voice_chat::Install(&session);  // proximity voice chat (opus over the session; PTT X)
     coop::window_sync::Install(&session);  // base-window dirt scalar (the "main huge window")
+    coop::surface_wash::Install(&session);  // a sink's, a toilet's and a shower's cleanliness
     coop::window_draw_stream::Install(&session);  // the bay window's draw stream
     coop::grime_sync::Install(&session);  // surface grime (walls/ceiling/floor dirt decals)
     coop::broom_stroke::Install(&session);  // a client's broom stroke is run by the host, with what the client's stroke read
