@@ -194,6 +194,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"erieChop_C",
     L"erieRise_C",
     L"fire_white_C",
+    L"hexpillar_C",                // a basalt pillar, from a dug stone or a pillar's own tick; its growth rides the birth blob
+                                   // and HexPillarGrow (coop/world/hexpillar_sync)
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
     L"snowman_C",                  // a snowman, made by a rolling snowball's action 4 (coop/props/prop_act_snowman)
 };

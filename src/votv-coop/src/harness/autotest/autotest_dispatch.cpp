@@ -36,6 +36,7 @@
 #include "coop/dev/data_place_drill.h"
 #include "coop/dev/skins_screen_drill.h"
 #include "coop/dev/catalog_drill.h"
+#include "coop/dev/hexpillar_drill.h"
 #include "coop/dev/server_skin_drill.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/dish_server_drill.h"
@@ -404,6 +405,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // A guest's lift, lever and bolt sound at the device, not in the host's ear.
     SpawnIfEnum(coop::config_registry::rows::guest_act_sound_drill, "guest act sound drill",
                 &coop::dev::guest_act_sound_drill::Thread, role);
+    // The basalt pillars: dug, grown, struck and joined.
+    SpawnIfEnum(coop::config_registry::rows::hexpillar_drill, "hexpillar drill", &coop::dev::hexpillar_drill::Thread, role);
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);
     // The robot cleaner: the host runs it, a client's press is asked of the host, its copies follow the drive.

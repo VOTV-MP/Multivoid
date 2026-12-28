@@ -749,6 +749,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_classes.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_saves.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_consoles.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_doors.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_world.cmake)
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../ignore_folder/local_dev/local/sources.local.cmake OPTIONAL)

@@ -363,6 +363,18 @@ is sent to every client. A receiver plays the montage's `pat` section alone, wit
 (`coop/creatures/kerfur_dress_sync`, `ue_wrap/actors/kerfur_dress`). `[?]` (the rig proof of the put-on, the take-off, the
 pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `hostile_drill=kdress_ask`.)
 
+### The basalt pillars
+
+A dug hexagonal stone (`prop_hexpillar_C::digUp`) turns into a basalt pillar (`hexpillar_C`). A pillar grows for minutes by
+random steps, to 20 m at most, and seeds more on the gravel and grass beside it. All of it is the host's
+(`coop/world/hexpillar_sync`): a pillar is a listed world actor, so a client's game bears none, neither from a dug stone nor
+from its save load, and the host's are mirrored with their tick off. The host's `upd` marks what it draws, and the pillars
+that grew go in one `HexPillarGrow` a second; a new pillar's growth and a joiner's are in the birth blob. The pillars that
+stood before the session are enrolled once, when the host's world has settled. A client's swing or shot at a pillar is a
+`HitIntent`; every other damage to its copy is refused (`coop/props/prop_damage_gate`), so an explosion only its own screen
+has does not end it. The host's break ends every copy, without the break's sound and dust on a client. `[V]`
+(`coop/dev/hexpillar_drill`, arms `play` and `join`; reds `hexpillar_red`, `births_red=host` and `births_red=brings`).
+
 ## Who owns what
 
 | State | Owner | Shape |
@@ -388,6 +400,7 @@ pat and the join is the drill's, `kdress_drill`; the forged asks and pats are `h
 | `RoachState`, `RoachConsumed` | the host to all; a client to the host | a page of the infestation; a stomped or eaten roach |
 | `KerfurConvertRequest`, `KerfurConvert` | a client to the host; the host to all | a turn-on or turn-off to perform; the form transition with both ids, the form, the class and the pose |
 | `KerfurCommand` | a client to the host | a radial verb with the sender's request number, which the host runs serving the sender; a get_reports' held disc, or the element id of an item handed over |
+| `HexPillarGrow` | the host to all | the basalt pillars that grew, each by its id and its growth |
 | `DingusReport` | a client to the host | the save key of a dingus the client's own `touch` found; the host judges the sender and the key |
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
@@ -413,7 +426,7 @@ are bound `[?]`.
 |---|---|
 | The Omega's kill and sit-on-the-ATV verbs are not synced; its outfit and pat are (`kerfur_dress_sync`) | `[V]` `coop/creatures/kerfur_command`, the verb table |
 | The Omega's floppy state is not synced, so a relayed get-reports diverges on its result; its accessories likewise | `[V]` no lane under `coop/creatures` carries them |
-| The Anomalous entities still each machine's own or the host's alone: the basalt pillars (`hexpillar_C`, minted in each pillar's tick), the Killer Birch (`birch_C`, each machine's `birchSpawner_C` rolls on its own player's overlap), Wolfgang (`centipedeHead_C`, the cave spawner's `cencipede`) and the Nisse (`tomtenisse_C`, the Christmas tree's `woken`). The Puddle, Shadow Figura and Skerfuro are one player's own (they come for, or show to, the player who set them off) | `[V]` the fork's entity probe: a host spawn of each of the first four reached no client |
+| The Anomalous entities still each machine's own or the host's alone: the Killer Birch (`birch_C`, each machine's `birchSpawner_C` rolls on its own player's overlap), Wolfgang (`centipedeHead_C`, the cave spawner's `cencipede`) and the Nisse (`tomtenisse_C`, the Christmas tree's `woken`). The Puddle, Shadow Figura and Skerfuro are one player's own (they come for, or show to, the player who set them off) | `[V]` the fork's entity probe: a host spawn of each of the first three reached no client |
 | Only one stalker class is owned per peer so far | `[V]` `coop/creatures/owner_entity_sync`, the member table |
 | The conversion is detected by a poll, five times a second, not at the verb | `[V]` `coop/creatures/kerfur_convert`; the lane reads the result rather than the call, because a peer's own conversion has already happened by the time any watch of ours runs |
 | Three ambient spawner families (bp7, the bush and the tick) are neither mirrored nor refused, so each peer grows its own | `[V]` they appear in no lane under `coop/creatures` and in no row of `coop/world/spawn_authority` |
@@ -436,6 +449,7 @@ are bound `[?]`.
 | roaches | `coop/creatures/roach_sync`, `roach_glide`, `roach_consume` |
 | the kerfur | `coop/creatures/kerfur_entity`, `coop/creatures/kerfur_convert` with its host and client halves, `coop/creatures/kerfur_form_assembler`, `coop/creatures/kerfur_command`, `coop/creatures/kerfur_command_seat`, `coop/creatures/kerfur_command_answer`, `coop/creatures/kerfur_command_wire`, `coop/creatures/kerfur_disc_carry` (the floppy rule and the Omega's gates of the hand carry, `coop/player/hand_carry`), `coop/creatures/kerfur_held` (what an Omega copy holds), `coop/creatures/kerfur_command_take` (the give and the take-back), `coop/creatures/kerfur_prop_adoption`, `coop/creatures/kerfur_reconcile`, `coop/creatures/served_player`, `coop/creatures/kerfur_dress_sync` with `ue_wrap/actors/kerfur_dress`, `coop/props/prop_act_kerfur_colour` |
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
+| the basalt pillars | `coop/world/hexpillar_sync`; `ue_wrap/world/hexpillar`; `coop/dev/hexpillar_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/wisp_drill` (the coloured wisps' copies and touches, both peers, `wisp_drill`), `coop/dev/kerfur_convert_drill` (an Omega, gamer or coloured kerfur turned off and on by a client and by the host, or by a host alone), `coop/dev/kerfur_colour_drill` (a guest sees the host's coloured kerfur and Omega: brain off, colour, looks, rejoin and end, `kerfur_colour_drill`, red arms `omega_red`) `[V]` and, as `=held`, what a kerfur holds on both peers, and as `=strike` a guest's blow at an Omega `[?]`, `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join), `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) and `coop/dev/births_drill` (who bears a creature, on the host and on a guest, both peers, `births_drill`) |

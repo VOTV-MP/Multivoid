@@ -17,6 +17,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/items/coingun_sync.h"   // the coin birth value
+#include "coop/world/hexpillar_sync.h"  // the pillars' growth
 #include "coop/world/world_actor_fire.h"   // the ground fire's birth vars
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
@@ -31,6 +32,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/world/hexpillar.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
@@ -139,6 +141,14 @@ void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor)
         else
             UE_LOGW("world-actor: fire_C eid=%u -- its spawn vars are UNREADABLE, sending no birth content. The mirror will be born "
                     "at the class defaults; this is a reflection failure, not an absent value.", p.elementId);
+        return;
+    }
+    if (actor && ue_wrap::hexpillar::IsClass(cls)) {   // a basalt pillar: its growth
+        static_assert(coop::hexpillar_sync::kBirthBytes <= sizeof(p.birth), "the pillar's growth must fit the blob");
+        if (coop::hexpillar_sync::ReadBirth(actor, p.birth))
+            p.birthLen = static_cast<uint8_t>(coop::hexpillar_sync::kBirthBytes);
+        else
+            UE_LOGW("world-actor: hexpillar_C eid=%u is sent without its growth", p.elementId);
         return;
     }
     if (!actor || !coop::coingun_sync::IsCoinClass(cls)) return;
@@ -281,6 +291,7 @@ void TickPoseStream() {
             continue;
         }
         if (!connected) continue;  // no peers: lifecycle-only pass, no batch to build
+        if (el->GetTypeName() == "hexpillar_C") continue;  // it never moves, and a field of them would read two dispatches each
         // The cap check comes first: the location and rotation reads are each a full ProcessEvent
         // dispatch with a heap allocation, so hoisting them above the check makes the walk cost two
         // dispatches per live WA per tick, unbounded in exactly the population this feature

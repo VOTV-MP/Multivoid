@@ -1,0 +1,5 @@
+# votv-coop/sources_dev_world.cmake -- the drills of the world's own events and things (src/coop/dev/).
+# One per line. Split from sources_dev.cmake when that list stood near the 800-line cap; it includes this one.
+
+list(APPEND VOTVCOOP_DEV_SOURCES
+)

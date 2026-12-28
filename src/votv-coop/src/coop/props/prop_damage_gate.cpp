@@ -9,6 +9,7 @@
 #include "coop/props/container_break.h"
 #include "coop/props/prop_syncer.h"
 #include "coop/props/prop_throw.h"
+#include "coop/world/hexpillar_sync.h"
 
 #include "ue_wrap/actors/growing_plant.h"
 #include "ue_wrap/actors/prop.h"
@@ -167,7 +168,10 @@ sg::Verdict Judge(Row row, const sg::Call& c) {
     // A plant is the host's alone: no client authors one, so its damage is never decided here.
     const bool isProp = ue_wrap::prop::IsDescendantOfProp(owner);
     const bool isPlant = !isProp && ue_wrap::growing_plant::IsPlantClass(R::ClassOf(owner));
-    if (!isProp && !isPlant) return sg::Verdict::Run;
+    // So is a basalt pillar's copy, a world actor: an explosion on this screen alone would end it.
+    const bool isPillar = !isProp && !isPlant && coop::hexpillar_sync::IsMirror(owner) &&
+                          !coop::hexpillar_sync::dev::Red("gate");
+    if (!isProp && !isPlant && !isPillar) return sg::Verdict::Run;
     if (isProp && !Strict() && AuthoredHere(owner)) {
         // A non-lethal call runs; a lethal one waits for the grant, since a break before it would delete the host's
         // prop even when the host refuses the election.
@@ -189,7 +193,7 @@ sg::Verdict Judge(Row row, const sg::Call& c) {
     if (!g_said[row].Find(cls)) {
         g_said[row].Insert(cls, true);
         UE_LOGI("prop_damage_gate: a client's %s on a %s it does not author is the host's (cls=%ls)", kVerb[row],
-                isPlant ? "plant" : "prop", R::ClassNameOf(owner).c_str());
+                isPlant ? "plant" : isPillar ? "pillar" : "prop", R::ClassNameOf(owner).c_str());
     }
     return sg::Verdict::Cancel;
 }

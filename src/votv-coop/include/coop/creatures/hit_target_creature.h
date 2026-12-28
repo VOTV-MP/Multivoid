@@ -3,7 +3,7 @@
 // The client half claims a swing at a parked family's mirror and plays the family's hit feedback at once, a cosmetic
 // prediction. A lane whose own act a swing belongs to has the claim cancel it and send nothing (SetActOfSwing). The host
 // half names the creature an intent's element id stands for and runs the creature's own addDamage with a null damager.
-// Game thread.
+// A basalt pillar (coop/world/hexpillar_sync) is a target in the same way. Game thread.
 
 #pragma once
 
