@@ -216,6 +216,7 @@
 #include "coop/props/pack_trash_intent.h"
 #include "coop/interactables/verb_lanes.h"  // the interactable lanes on a device's own verbs, at the script gate
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
+#include "coop/creatures/furfur_haunt.h"   // a leaver's Furfurs choose again
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
 #include "coop/world/storm_target.h"       // one lightning roll, one player
 #include "coop/world/spooker_sync.h"       // the prop that flies at a player is one for all

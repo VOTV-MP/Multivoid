@@ -3,7 +3,7 @@
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom it
 // serves records it here with the seams it reads through: kerfus_follow, kerfur_command, walker_target (a walking
-// mannequin), murderfur_hunt, rufus_hunt, and of coop/world storm_target (the outside church's lightning roll),
+// mannequin), murderfur_hunt, rufus_hunt, furfur_haunt (a Furfur's camera reads), and of coop/world storm_target (the outside church's lightning roll),
 // madness_sync, argy_spawner, event_show_sync (the radar blip, the jumping alien), cave_rock_sync, easter_sync (the angry bunny),
 // flesh_rain_sync, flyover_sync and spooker_sync.
 // Those reads answer that player's puppet: GetPlayerCharacter(0), GetPlayerPawn(0), GetPlayerCameraManager(0) and

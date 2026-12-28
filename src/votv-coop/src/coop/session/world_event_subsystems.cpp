@@ -6,6 +6,8 @@
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"  // the Thunder Wisp's zap for every player
 #include "coop/creatures/rufus_hunt.h"  // whom the host's Rufus go for
+#include "coop/creatures/furfur_haunt.h"  // each Furfur haunts one player
+#include "coop/creatures/furfur_sight.h"  // a client's sighting of the Furfur is the host's
 #include "coop/dev/perf_probe.h"
 #include "coop/world/alien_dropper_sync.h"  // the horde's saucer is the host's
 #include "coop/world/ambient_births.h"
@@ -80,6 +82,8 @@ void Install(coop::net::Session& session) {
     coop::wisp_zap_sync::Install(&session);  // the Thunder Wisp's zap for every player
     coop::alien_dropper_sync::Install(&session);  // the horde's saucer: its steps told, its help each player's
     coop::rufus_hunt::Install(&session);  // a goose's Rufus go for whoever is nearest
+    coop::furfur_haunt::Install(&session);  // each Furfur haunts one player, and only it sees it
+    coop::furfur_sight::Install(&session);  // a client's sighting of the Furfur is asked of the host
 }
 
 void Tick(coop::net::Session& session) {
@@ -88,6 +92,7 @@ void Tick(coop::net::Session& session) {
       coop::arir_rep_sync::Tick(); coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); coop::zero_gravity::Tick();
       coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); coop::alien_dropper_sync::Tick(); coop::madness_sync::Tick(); coop::rufus_hunt::Tick(); coop::event_show_sync::Tick(); coop::cave_rock_sync::Tick(); }  // the events' lanes: the reputation's swings, the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair, the horde's saucer, the madness, the Rufus, the Antibreather's cave
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:furfur"}; coop::furfur_haunt::Tick(); coop::furfur_sight::Tick(); }  // a burning skull's place, held showings; the sightings' queues
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:wisp_zap_sync"};
@@ -131,6 +136,8 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::halloween_sync::OnDisconnect();
     coop::easter_sync::OnDisconnect();
     coop::easter_laser_show::OnDisconnect();
+    coop::furfur_sight::OnDisconnect();
+    coop::furfur_haunt::OnDisconnect();  // the host's screen shows each Furfur again
 }
 
 }  // namespace coop::subsystems::world_events

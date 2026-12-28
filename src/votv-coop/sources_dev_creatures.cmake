@@ -133,4 +133,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/kerfus_wheel_drill.cpp
     src/coop/dev/goose_drill.cpp
     src/coop/dev/goose_red.cpp
+    src/coop/dev/furfur_drill.cpp
+    src/coop/dev/furfur_drill_client.cpp
+    src/coop/dev/furfur_drill_host.cpp
 )
