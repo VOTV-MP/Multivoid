@@ -111,6 +111,8 @@
 #include "coop/config/config_registry_rows_dev_churn.inc"
 // The resting creature's drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_npc_rest.inc"
+// The creature copies' pace drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_npc_pace.inc"
 // The battery charger drill, the guest's second life and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_charger.inc"
 // The drill of a prop placed again within one round trip and its red arm: their own file, one concept.
