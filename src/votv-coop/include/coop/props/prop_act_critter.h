@@ -1,5 +1,5 @@
 // coop/props/prop_act_critter.h -- the critters (a family of prop_act, coop/props/prop_act_families): a duck, a llama, a dream plush, a
-// motion light, an argm, a radiant argem, an unwise arir, a fillable pot and an Arg2, whose state the host keeps and whose client
+// motion light, an argm, a radiant argem, an unwise arir, a fillable pot, an Arg2, a three-cat figure, an AB plush and a roach nest, whose state the host keeps and whose client
 // verbs the host runs. Game thread.
 #pragma once
 

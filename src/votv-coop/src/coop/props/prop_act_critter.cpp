@@ -10,7 +10,9 @@
 // copy, each its own roll. Now a client's copy runs none of these bodies; a client's quack, argm take and mining
 // hit (below) are asked (Apply::HostRun) and run on the host's copy for the asker's body. The host's bodies that move the state are watched and tell it (coop/props/
 // prop_act_state); a joiner takes it in the snapshot. The state is six bytes (prop_act_kit). Every peer runs a dream plush's sphere
-// for its own player alone. Ported from Ghezra/Multivoid's prop verb lane (#312-#349), whose 250 ms host sweep these replace.
+// for its own player alone. A three-cat figure flashes its light at action 4 and an AB plush squeaks at an alt-use: each is a pulse,
+// counted as the duck's quack is. A roach nest adds a roach at its use and at its own timer, which is the host's alone; the roach
+// crosses with the population (coop/creatures/roach_sync). Ported from Ghezra/Multivoid's prop verb lane (#312-#349), whose 250 ms host sweep these replace.
 
 #include "coop/props/prop_act_critter.h"
 
@@ -18,8 +20,10 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/serve_near.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -29,6 +33,7 @@
 #include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 
+#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/fname_utils.h"
@@ -39,6 +44,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <cmath>
 #include <cstdint>
@@ -93,19 +99,32 @@ UE_FACT_FN(kRowMineQuartz, "prop_act_critter", L"prop_radCrystal_quartz_C", L"da
 UE_FACT_FN(kRowMineVein, "prop_act_critter", L"prop_coalVein_C", L"damageByPlayer", Declared);
 UE_FACT_FN(kRowArg2Hit, "prop_act_critter", L"prop_arg2_C",
            L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowCatsUse, "prop_act_critter", L"prop_3cats_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowPlushUse, "prop_act_critter", L"prop_abplush_C", L"player_use", Declared);
+UE_FACT_FN(kRowNestUse, "prop_act_critter", L"prop_cockroachNest_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowNestTimer, "prop_act_critter", L"prop_cockroachNest_C", L"CustomEvent_0", Declared);
+// A thiccfus roars on action 4, a geiger counter rolls a click for each source that reaches it, a wire button gives its wire a pulse.
+UE_FACT_FN(kRowFusUse, "prop_act_critter", L"prop_thiccfus_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowGeiger, "prop_act_critter", L"prop_radDetec_C", L"detected", Declared);
+UE_FACT_FN(kRowButtonUse, "prop_act_critter", L"prop_wireComponent_button_C", L"actionOptionIndex", Declared);
 constexpr int kTagBase = 0x504D4B00;   // "PMK" + the watch's place
 
 // The classes of the state, in the order a prop's kind byte names them. The argem and the arir are found before the argm: a class
 // beneath the argm that is one of them is theirs.
-enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVein, kCrystal, kQuartz, kKinds };
+enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVein, kCrystal, kQuartz, kCats, kPlush,
+                      kNest, kFus, kGeiger, kButton, kKinds };
 constexpr const wchar_t* kClasses[] = {L"prop_duc_C", L"prop_llama_C", L"prop_dreamplush_C", L"prop_motionLight_C",
                                        L"prop_radArgem_C", L"prop_unwiseArir_C", L"prop_emptyFillablePot_C", L"prop_argm_C",
-                                       L"prop_arg2_C", L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C", nullptr};
+                                       L"prop_arg2_C", L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C",
+                                       L"prop_3cats_C", L"prop_abplush_C", L"prop_cockroachNest_C", L"prop_thiccfus_C",
+                                       L"prop_radDetec_C", L"prop_wireComponent_button_C", nullptr};
 bool IsMined(int kind) { return kind == kVein || kind == kCrystal || kind == kQuartz; }
 constexpr const wchar_t* kPickaxe = L"prop_pickaxe_C";
 constexpr const wchar_t* kPickaxeRow = L"pickaxe";   // the `holding_name` the mined bodies ask for
-enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpMine, kOpEnd };   // verb[0]; a mining hit's struck point follows (three floats)
-constexpr const char* kOpName[] = {"", "duck quack", "argm take", "mining hit"};
+enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpMine, kOpFlash, kOpSqueak, kOpNest, kOpRoar, kOpPress, kOpEnd };   // verb[0]; a mining hit's struck point follows (three floats)
+constexpr const char* kOpName[] = {"", "duck quack", "argm take", "mining hit", "cats' flash", "plush squeak", "roach nest",
+                                   "thiccfus roar", "wire button"};
+constexpr Kind kOpKind[] = {kKinds, kDuc, kArgm, kKinds, kCats, kPlush, kNest, kFus, kButton};   // the class an op is for; a mining hit's are three
 constexpr uint8_t kActUse = 4;
 constexpr uint8_t kOn = 1;              // a llama's `h`, a plush's `isevil`, a motion light shown, an argm taken
 constexpr int32_t kRadShown = 1 << 30;  // a hidden argem's reveal, in the radiant argem's value
@@ -113,6 +132,7 @@ constexpr uint8_t kPotFull = 5;         // the dirt level at which a pot turns i
 constexpr int32_t kMaxSize = 0xFFFF;    // an Arg2's size, bounded for the receive check
 constexpr float kScaleUnit = 10000.f;   // a vein's scale in 1/10000ths: its X in the value's top 16 bits, its Y (and Z) in the low
 constexpr float kMineCm = 300.f;        // a mining hit strikes this near the prop's own place (a vein stands up to 2.5 times its size)
+constexpr uint64_t kClickMs = 100;      // a geiger counter's clicks cross this often at most
 constexpr float kSlapCm = 200.f;        // an unwise arir's slap reaches a body this near
 constexpr const char* kDead = "a client's verb on a critter runs on its own copy alone, unasked, and the copies diverge";
 constexpr const char* kTellDead = "a critter's own change on the host is told to no client, and a joiner's copy keeps the class default";
@@ -137,8 +157,9 @@ uint32_t EidOf(void* prop) {
 }
 int KindOf(void* o) { return K::KindIndex(o, kClasses); }
 
-std::unordered_map<uint32_t, uint8_t> g_quacks;   // HOST: each duck's quacks; CLIENT: the count it last played
+std::unordered_map<uint32_t, uint8_t> g_quacks;   // HOST: each duck's, figure's and plush's pulses; CLIENT: the count it last played
 std::unordered_map<uint32_t, bool> g_quacking;    // HOST: each duck's quack as its last body left it
+std::unordered_map<uint32_t, uint64_t> g_clickAt; // HOST: when each geiger counter's last click was told
 std::unordered_map<uint32_t, uint8_t> g_feeds;    // HOST: an unwise arir's feeds; CLIENT: as last shown
 std::unordered_map<uint32_t, int32_t> g_slaps;    // HOST: an unwise arir's slaps; CLIENT: as last shown
 int32_t g_unwiseBefore = 0;                       // HOST: an unwise arir's `i` before the hit it is running
@@ -152,6 +173,12 @@ bool ReadKv(void* prop, K::Kv& kv) {
     kv = K::Kv{static_cast<uint8_t>(kind), 0, 0};
     const uint32_t eid = EidOf(prop);
     switch (kind) {
+    case kNest: return true;   // nothing of its own to carry
+    case kCats:
+    case kPlush:
+    case kFus:
+    case kGeiger:
+    case kButton:
     case kDuc: {
         const auto it = g_quacks.find(eid);
         kv.flags = it == g_quacks.end() ? 0 : it->second;
@@ -218,7 +245,12 @@ bool Valid(const uint8_t* buf, uint8_t len) {
     K::Kv kv;
     if (!K::Unpack(buf, len, kv) || kv.kind >= kKinds) return false;
     switch (kv.kind) {
-    case kDuc:    return kv.value == 0;   // its quacks, as a byte counts them
+    case kDuc:
+    case kCats:
+    case kFus:
+    case kGeiger:
+    case kButton:
+    case kPlush:  return kv.value == 0;   // its pulses, as a byte counts them
     case kRad:    return kv.value >= 0 && kv.flags == static_cast<uint8_t>((kv.value & 0x7F) | ((kv.value & kRadShown) ? 0x80 : 0));
     case kUnwise: return kv.value >= 0;
     case kPot:    return kv.flags <= kPotFull && kv.value == 0;
@@ -250,6 +282,23 @@ void SlapMe(void* o) {
     ue_wrap::Call(me, f);
 }
 
+// One pulse as the game's own body gives it: a figure's light timeline from its start, a duck's or a plush's `qwak`, the thiccfus's
+// roar, the counter's click and needle, the button's own action.
+void Pulse(void* prop, int kind) {
+    if (kind == kCats) {
+        if (void* const a = K::Comp(prop, L"a")) CC::CallParamlessNamed(a, L"PlayFromStart");
+    } else if (kind == kGeiger) {
+        K::PlayAt(prop, L"geiger_Cue");
+        if (float* const needle = K::FloatAt(prop, L"a")) *needle = 1.f;
+    } else if (kind == kButton) {
+        ue_wrap::FVector at{};
+        E::TryGetActorLocation(prop, at);
+        ue_wrap::prop_use::CallActionOptionIndex(prop, coop::players::Registry::Get().Local(), nullptr, at, kActUse, nullptr);
+    } else {
+        CC::Activate(K::Comp(prop, kind == kFus ? L"mushrooms" : L"qwak"));
+    }
+}
+
 // CLIENT: the host's state onto this copy. `join`: a joiner's snapshot takes the counts without playing them.
 bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     K::Kv kv;
@@ -258,11 +307,16 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     const uint32_t eid = EidOf(prop);
     g_applying = prop;
     switch (kv.kind) {
-    case kDuc: {
+    case kDuc:
+    case kCats:
+    case kFus:
+    case kGeiger:
+    case kButton:
+    case kPlush: {
         const auto it = g_quacks.find(eid);
         const bool fresh = !join && (it == g_quacks.end() ? kv.flags != 0 : it->second != kv.flags);
         g_quacks[eid] = kv.flags;
-        if (fresh) CC::Activate(K::Comp(prop, L"qwak"));
+        if (fresh) Pulse(prop, kv.kind);
         break;
     }
     case kLlama:
@@ -375,6 +429,41 @@ sg::Verdict PreDucUse(const sg::Call& c) {
 sg::Verdict PreArgm(const sg::Call& c) {
     return ClientOwn(c) && KindOf(c.object) == kArgm && !K::GetBool(c.object, L"taken") ? AskHost(c.object, kOpArgm) : sg::Verdict::Run;
 }
+sg::Verdict PreCats(const sg::Call& c) {
+    return ClientOwn(c) && K::ActionOf(c) == kActUse ? AskHost(c.object, kOpFlash) : sg::Verdict::Run;
+}
+sg::Verdict PreFus(const sg::Call& c) {
+    return ClientOwn(c) && K::ActionOf(c) == kActUse ? AskHost(c.object, kOpRoar) : sg::Verdict::Run;
+}
+sg::Verdict PreButton(const sg::Call& c) {
+    return ClientOwn(c) && K::ActionOf(c) == kActUse ? AskHost(c.object, kOpPress) : sg::Verdict::Run;
+}
+// The plush's use squeaks only while its player holds the alternate key.
+bool AltUse(const sg::Call& c) { return K::GetBool(K::ObjectParam(c, L"player"), L"input_alt"); }
+sg::Verdict PrePlush(const sg::Call& c) {
+    return ClientOwn(c) && AltUse(c) ? AskHost(c.object, kOpSqueak) : sg::Verdict::Run;
+}
+// HOST: a nest's roach is added only within 100 m of the player its keeper (the gamemode's cockroachMaster) reads: for as long as the
+// nest's own body runs, that is the player nearest the nest.
+void* RoachMaster() {
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    const int32_t off = gm ? R::FindPropertyOffset(R::ClassOf(gm), L"cockroachMaster") : -1;
+    void* const m = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(gm) + off) : nullptr;
+    return m && R::IsLive(m) ? m : nullptr;
+}
+void ServeNest(void* nest) {
+    ue_wrap::FVector at{};
+    void* const master = nest && K::IsHost() ? RoachMaster() : nullptr;
+    if (master && E::TryGetActorLocation(nest, at)) coop::served_player::ServeNearest(master, at, coop::served_player::kPlayerCamera);
+}
+sg::Verdict PreNestUse(const sg::Call& c) {
+    if (ClientOwn(c)) return AskHost(c.object, kOpNest);
+    ServeNest(c.object);
+    return sg::Verdict::Run;
+}
+void PostNest(const sg::Call&) {
+    if (void* const master = K::IsHost() ? RoachMaster() : nullptr) coop::served_player::Unserve(master);
+}
 // A pickaxe's hit of this machine's own player on a shared crystal or vein. A hit by anything else drops nothing (the body says its
 // hint and ends), so it runs here.
 sg::Verdict PreMine(const sg::Call& c) {
@@ -394,6 +483,11 @@ sg::Verdict PreMine(const sg::Call& c) {
 }
 // A body of the host's alone: a duck's tick, a llama's scare, a plush's fire and water, a light's sensor, the hits and touches.
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
+sg::Verdict PreNestTimer(const sg::Call& c) {
+    const sg::Verdict v = PreHostOnly(c);
+    if (v == sg::Verdict::Run) ServeNest(c.object);
+    return v;
+}
 
 // EVERY PEER, not a host's body: the sphere's overlap writes this machine's own gamemode's dreamProbability, the odds of the dream
 // this machine's player has, so every peer runs it for its own player alone and none asks the host. Only this machine's own
@@ -422,6 +516,29 @@ void PostDuc(const sg::Call& c) {
     if (on && !was) ++g_quacks[eid];
     was = on;
     Tell(c.object);
+}
+
+// HOST: its own player's flash or squeak, counted; a client's is counted where it runs (ApplyHostRun).
+void CountPulse(void* prop) {
+    if (const uint32_t eid = EidOf(prop)) ++g_quacks[eid];
+    Tell(prop);
+}
+void PostUse(const sg::Call& c) {
+    if (K::IsHost() && !K::InHostRun() && c.object && K::ActionOf(c) == kActUse) CountPulse(c.object);
+}
+// A roll that clicked leaves the needle's target at its top; several sources in one moment are one click told.
+void PostGeiger(const sg::Call& c) {
+    const float* const needle = K::IsHost() && c.object ? K::FloatAt(c.object, L"a") : nullptr;
+    const uint32_t eid = needle && *needle >= 1.f ? EidOf(c.object) : 0;
+    if (!eid) return;
+    const uint64_t now = N::NowMs();
+    uint64_t& last = g_clickAt[eid];
+    if (now - last < kClickMs) return;
+    last = now;
+    CountPulse(c.object);
+}
+void PostPlush(const sg::Call& c) {
+    if (K::IsHost() && c.object && AltUse(c)) CountPulse(c.object);
 }
 
 // The arir's hit. HOST: its `i` noted before the hit runs, and its eat and slap counted after: up one an eat, back to none an eat and
@@ -481,7 +598,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
         if (!(dx * dx + dy * dy + dz * dz <= kMineCm * kMineCm)) return Tally::FitFamilyArg;   // false for a NaN too
         coop::hand_item::ApplyOwedNow(session, slot);
         if (!coop::hand_item::HeldClassIsA(slot, kPickaxe)) return Tally::FitFamilyHand;
-    } else if (KindOf(prop) != (op == kOpQuack ? kDuc : kArgm)) return Tally::FitFamilyArg;
+    } else if (KindOf(prop) != kOpKind[op]) return Tally::FitFamilyArg;
     if (op == kOpArgm && K::GetBool(prop, L"taken")) return Tally::FitFamilyRule;   // taken already
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Critter), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
@@ -490,12 +607,16 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
 bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const K::HostRunScope running;
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
-    if (op == kOpQuack) {
-        // Its own quack, and its count told.
-        CC::Activate(K::Comp(prop, L"qwak"));
+    if (op == kOpQuack || op == kOpFlash || op == kOpSqueak || op == kOpRoar || op == kOpPress) {
+        // Its own pulse, and its count told.
+        Pulse(prop, KindOf(prop));
         const uint32_t eid = EidOf(prop);
         ++g_quacks[eid];
-        g_quacking[eid] = true;
+        if (op == kOpQuack) g_quacking[eid] = true;
+    } else if (op == kOpNest) {
+        ue_wrap::FVector at{};
+        E::TryGetActorLocation(prop, at);
+        if (!ue_wrap::prop_use::CallActionOptionIndex(prop, coop::prop_act_run::BodyOf(slot), nullptr, at, kActUse, nullptr)) return false;
     } else if (op == kOpMine) {
         const bool ran = Mine(prop, coop::prop_act_run::BodyOf(slot), StruckPoint(req));
         UE_LOGI("prop_act_critter: HOST slot %u's %s ran (ok=%d)", static_cast<unsigned>(slot), kOpName[op], ran ? 1 : 0);
@@ -511,6 +632,7 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
 void OnDisconnect() {
     g_quacks.clear();
     g_quacking.clear();
+    g_clickAt.clear();
     g_feeds.clear();
     g_slaps.clear();
     g_unwiseBefore = 0;
@@ -541,6 +663,13 @@ const PF::WatchDef kWatches[] = {
     {kRowMineQuartz, kTagBase + 19, &PreMine, "quartz mining", kDead, &PostTell},
     {kRowMineVein, kTagBase + 20, &PreMine, "vein mining", kDead, &PostTell},
     {kRowArg2Hit, kTagBase + 17, &PreHostOnly, "Arg2 feed", kGateDead, &PostTell},
+    {kRowCatsUse, kTagBase + 21, &PreCats, "cats' flash", kDead, &PostUse},
+    {kRowPlushUse, kTagBase + 22, &PrePlush, "plush squeak", kDead, &PostPlush},
+    {kRowNestUse, kTagBase + 23, &PreNestUse, "roach nest", kDead, &PostNest},
+    {kRowNestTimer, kTagBase + 24, &PreNestTimer, "roach nest's timer", kGateDead, &PostNest},
+    {kRowFusUse, kTagBase + 25, &PreFus, "thiccfus roar", kDead, &PostUse},
+    {kRowGeiger, kTagBase + 26, &PreHostOnly, "geiger click", kGateDead, &PostGeiger},
+    {kRowButtonUse, kTagBase + 27, &PreButton, "wire button", kDead, &PostUse},
 };
 
 const PF::Family kFamily = {
