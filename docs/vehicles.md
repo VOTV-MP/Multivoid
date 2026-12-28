@@ -195,8 +195,8 @@ applied when it closes the last; the ATV's destroy, the session's end and a worl
 host refused leaves the client the module its own call handed over, which is destroyed at the answer. A state for an ATV
 this client holds no copy of yet is kept, the newest of 8 ATVs, and applied at the copy's adoption.
 
-The host publishes an ATV's state at one point: when a write to its copy changed the fuel, health, modules, `empty` or
-`brokenn`, the ATV's state sequence is bumped and the state goes to every client, with no timer; a joiner is sent every
+The host publishes an ATV's state at one point: when a write to its copy changed the fuel, health, modules, `empty`,
+`brokenn` or `zapped` (the lock the Grays put on it), the ATV's state sequence is bumped and the state goes to every client, with no timer; a joiner is sent every
 ATV's state at its ready edge. The ATV's radio is a placed radio's lane ([radio-and-tv.md](radio-and-tv.md)), named by the ATV's key.
 The map is a display of the ATV's own place, and its module is a module. The padlock and the crowbar have no body on the
 ATV. `[?]` built to the design, not yet run.
@@ -329,7 +329,7 @@ copy and returns with the next block. `[?]` Read from the code, not measured.
 | `AtvSpawnAsk` | a client to the host | the place and yaw of the ATV the client's spawn menu made, and whether it is the witch broom |
 | `AtvSpawn`, `AtvDestroy` | the host to all | an ATV's key, class and pose; its teardown |
 | `AtvSetComplete` | the host to a joiner | the count of distinct keys its connect snapshot named |
-| `AtvHostState` | the host to all | an ATV's fuel, health, battery, modules, empty and broken with its state sequence; the answer to a request (to its sender alone: the request's id, the verdict, the copy's state) |
+| `AtvHostState` | the host to all | an ATV's fuel, health, battery, modules, empty, broken and zapped with its state sequence; the answer to a request (to its sender alone: the request's id, the verdict, the copy's state) |
 | `AtvRequest` | a client to the host | a refuel's gain, a repair, a module fitted or taken off, a battery fitted (its charge) or unscrewed (each with a request id), a copy's ask for the host's state |
 
 ## Late join

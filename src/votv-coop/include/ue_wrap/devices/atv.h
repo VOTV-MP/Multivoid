@@ -81,6 +81,7 @@ bool  SetBrake(void* atv, bool on);
 bool  SetTurbo(void* atv, bool on);
 
 // The ATV's vitals as the game keeps them: `fuel` and `health` (floats), and the `empty` and `brokenn` marks (bool bits).
+// `zapped` is the lock an event puts on it: no key drives a zapped ATV, which sparks instead.
 // The writers write the field alone: the game's own `fuelUp` and `toolboxFix` also clear the mark, so a caller that
 // mirrors them clears it itself, and `CallUpdHealth` is the game's repaint of a health written (smoke, the -1 floor).
 // False on null, an unresolved ATV_C or a class without the property (said once at the resolve). Game thread.
@@ -90,7 +91,12 @@ bool  GetEmpty(void* atv);
 bool  SetEmpty(void* atv, bool v);
 bool  GetBroken(void* atv);
 bool  SetBroken(void* atv, bool v);
+bool  GetZapped(void* atv);
+bool  SetZapped(void* atv, bool v);
 bool  CallUpdHealth(void* atv);
+
+// The ATV the gamemode keys (mainGamemode_C::car), which the story's events act on, or null. Game thread.
+void* StoryAtv();
 
 // The ATV's own april1st: its begin play writes it from the machine's date (ATV.cpp:2795-2808), and the gamemode keeps one
 // of its own. False, `out` unchanged or nothing written, on null or a class without the property. Game thread.
