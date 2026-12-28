@@ -23,6 +23,7 @@
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/build_place_drill.h"
+#include "coop/dev/npc_rest_drill.h"
 #include "coop/dev/roll_drill.h"
 #include "coop/dev/rod_strike_drill.h"
 #include "coop/dev/rows_drill.h"
@@ -339,6 +340,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfRow(coop::config_registry::rows::drive_deny_drill, "drive deny drill", &coop::dev::drive_deny_drill::Thread, role);
     // The roach lane's client-side effects: the roaches a client's cap lets it take, and its burger look.
     SpawnIfEnum(coop::config_registry::rows::roach_drill, "roach drill", &coop::dev::roach_drill::Thread, role);
+    // A creature standing still, and its one step, on the pose stream.
+    SpawnIfRow(coop::config_registry::rows::npc_rest_drill, "resting creature drill", &coop::dev::npc_rest_drill::Thread, role);
     // The a1 drill: the main effects of the script gate's loop naming, the fog's noise, the skin lines' switches and the
     // refused trip to a sub-level.
     SpawnIfEnum(coop::config_registry::rows::a1_drill, "a1 drill", &coop::dev::a1_drill::Thread, role);
