@@ -114,6 +114,7 @@ UE_FACT_FN(kRowUfoPillGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_pill
 UE_FACT_FN(kRowUfoJoelGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_joel", Declared);
 UE_FACT_FN(kRowUfoMidasGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_midas", Declared);
 UE_FACT_FN(kRowTickerBodyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerBody", Declared);
+UE_FACT_FN(kRowTickerLockerhead, "spawn_authority", L"mainGamemode_C", L"ticker_lockerhead", Declared);
 UE_FACT_FN(kRowTickerFunguyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerFunguy", Declared);
 UE_FACT_FN(kRowGenImpostorPropsMaster, "spawn_authority", L"impostorPropsMaster_C", L"gen", Declared);
 UE_FACT_FN(kRowMicrowaveWendSkull, "spawn_authority", L"prop_wendSkull_C", L"microwave", Declared);
@@ -397,6 +398,8 @@ constexpr Row kRows[] = {
     {&kRowNearIgetis,                     "igetis.near", /*mirrorsOnly=*/true},
     {&kRowThrowIgetis,                    "igetis.throw", /*mirrorsOnly=*/true},
     {&kRowBoxHole,                        "hole.box"},
+    // The lockers' dice: a head in one, a corpse in one. The host's are sent (coop/world/locker_contents_sync).
+    {&kRowTickerLockerhead,               "gamemode.ticker_lockerhead"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row
@@ -429,8 +432,8 @@ std::atomic<bool> g_watched{false};
 // mannequin spawner's, the mushroom drill's (`no_spawner_row`, `no_spore_row`) the mushroom spawner's spawn and the spore's hit,
 // the Cookier drill's (`rows`) the Cookier's two runs, the visitors drill's (`screen_visit_sphere_off`) the TARDIS's
 // sphere, the strike drill's (`own_roll`) the church's lightning roll, the Erie drill's (`erie_rows_off`) the Erie
-// family's, the births drill's (`tv`) the TV spawner's, the ghost car drill's (`box`) its box, the hole drill's (`throw`) the
-// Igetis's throw. Read once, at the install.
+// family's, the births drill's (`tv`) the TV spawner's, the ghost car drill's (`box`) its box, the hole drill's
+// (`throw`) the Igetis's throw, the locker drill's (`red`) the lockers' dice. Read once, at the install.
 bool LeftOutByRedArm(const char* tag) {
     const bool fixtureRow = std::strcmp(tag, "hexahiveSpawner.ReceiveTick") == 0 || std::strcmp(tag, "beehiveSpawner.spawn") == 0;
     const bool creatureRow = std::strcmp(tag, "deerSpawner.ReceiveTick") == 0 || std::strcmp(tag, "treeSpawner.ReceiveTick") == 0;
@@ -460,6 +463,8 @@ bool LeftOutByRedArm(const char* tag) {
     if (std::strcmp(tag, "hole.box") == 0 && coop::dev::hole_red::Is("box")) return true;
     static const bool argyArm = coop::config::ResolveEnum(::coop::config_registry::rows::argy_drill) == "no_row";
     if (argyArm && std::strcmp(tag, "argySpawner.ReceiveTick") == 0) return true;
+    static const bool lockerArm = coop::config::ResolveEnum(::coop::config_registry::rows::locker_drill) == "red";
+    if (lockerArm && std::strcmp(tag, "gamemode.ticker_lockerhead") == 0) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow) ||
            (tardisArm && tardisRow);

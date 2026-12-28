@@ -1,7 +1,7 @@
 # votv-coop/sources_dev.cmake -- the developer drills and probes (src/coop/dev/), one per line. Split from sources.cmake when
 # that list passed the 800-line cap: these are the instruments a run arms by a [dev] row or a drill name, not the mod's own
 # lanes, and they grow with every drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The
-# lists included at its end hold the drills of the mod's screens, content, creatures, building, sleep, props, classes, saves and doors.
+# lists included at its end hold the drills of the mod's screens, content, creatures, building, sleep, props, lockers, classes, saves and doors.
 
 set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/force_overdestroy_test.cpp

@@ -78,13 +78,17 @@ std::unordered_map<uint64_t, uint32_t> g_refused;
 uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
 // A client's copy of a murder kerfur's grave plays the host's climb to its end; the kerfur and the dirt hole it would
-// bear there are props the host's own grave bears, and they cross on the prop lane.
-bool BornByAGraveCopy(void* source) {
-    if (!source || coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Birth)) return false;
-    static R::FName s_grave{};
+// bear there are props the host's own grave bears, and they cross on the prop lane. A corpse in a locker the same: its begin
+// play lets loose remains fall and stains the floor, and the host's cross on the prop and spill lanes.
+bool BornByAHostsCopy(void* source) {
+    if (!source) return false;
+    static R::FName s_grave{}, s_corpse{};
     if (s_grave.ComparisonIndex == 0) s_grave = ue_wrap::fname_utils::StringToFName(L"murderKerfuroDig_C");
+    if (s_corpse.ComparisonIndex == 0) s_corpse = ue_wrap::fname_utils::StringToFName(L"lockerCorpse_C");
     const R::FName& by = R::NameOf(R::ClassOf(source));
-    return s_grave.ComparisonIndex != 0 && by.ComparisonIndex == s_grave.ComparisonIndex && by.Number == s_grave.Number;
+    const auto is = [&by](const R::FName& n) { return n.ComparisonIndex != 0 && by.ComparisonIndex == n.ComparisonIndex && by.Number == n.Number; };
+    if (is(s_grave)) return !coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Birth);
+    return is(s_corpse);
 }
 
 // What the host's snapshot brings to a joiner: a guest's save load of these is refused like any other birth, so its world
@@ -157,7 +161,7 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
     // Before the class filter, which lets every prop through.
-    if (BornByAGraveCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {
+    if (BornByAHostsCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {
         CountRefusal(cls, source);
         return SG::Verdict::Cancel;
     }

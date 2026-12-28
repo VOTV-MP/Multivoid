@@ -118,19 +118,18 @@ the game's own date logic and says so once. `[?]` the rig's drill (`coop/dev/hol
 
 ### Who rolls
 
-A connected client ticks no shared-world spawner and rolls no shared-world spawn
-(`coop/world/spawn_authority`), by one table of the bodies a client must not run, a spawner's
-tick or its entry function, each refused at the script gate by a watch on its class and function
-names while a client session runs. Shared-world content then arrives only from the host
-through the character, world-actor and prop mirrors. A spawner anchored to the player's camera
-(the sus hole, the pinecone drops) is the exception: each peer rolls its own, a guest's game refuses
-the birth and sends the product and place, and the host makes the thing, which reaches everyone as
-any host birth does (`coop/world/spawner_roll_intent`). `[V]` on the rig (the drill `spawner_roll`).
-The remaining randomness is closed shape by shape:
-a mirror where the host owns the roll and the state, an intent where a client's action makes
-the host roll (a shop delivery time, a signal catch, a device claim), and a shared seed where
-the game already uses a seeded stream. Cosmetic-local randomness (view bob, flicker, exhaust)
-is left alone.
+A connected client ticks no shared-world spawner and rolls no shared-world spawn (`coop/world/spawn_authority`), by one
+table of the bodies a client must not run, a spawner's tick or its entry function, each refused at the script gate by a
+watch on its class and function names while a client session runs. Shared-world content then arrives only from the host
+through the character, world-actor and prop mirrors. A spawner anchored to the player's camera (the sus hole, the
+pinecone drops) is the exception: each peer rolls its own, a guest's game refuses the birth and sends the product and
+place, and the host makes the thing, which reaches everyone as any host birth does (`coop/world/spawner_roll_intent`).
+`[V]` on the rig (the drill `spawner_roll`). The remaining randomness is closed shape by shape: a mirror where the host
+owns the roll and the state, an intent where a client's action makes the host roll (a shop delivery time, a signal
+catch, a device claim), and a shared seed where the game already uses a seeded stream. Cosmetic-local randomness (view
+bob, flicker, exhaust) is left alone. The lockers are such a mirror: a client's own `ticker_lockerhead` (hourly: a head
+in one at 8%, a corpse at 1%) is refused, and the host sends what its dice left, and a head spent, by the locker's place
+(`EventCue` 193 to 197, `coop/world/locker_contents_sync`); a corpse's remains and stain cross on their own lanes `[?]`.
 
 The gamemode's night roll is the host's. It is a one-shot timer, re-armed every two to five minutes, that in a
 night from the fourth day rolls a three-percent chance of a visitor: a Geom Octa four times in ten, else a night
@@ -494,6 +493,7 @@ two-player drill is `coop/dev/shrimp_eater_drill` (`shrimp_eater_drill`, reds `s
 | an event's actors | the host | the world-actor mirror |
 | the picnic's warp arrows | the host | each by its place and its end, on the fixture lane; a loaded one bound by place |
 | the garage Soltomia | the host | its show, its opened and its end sent, and a joiner answered at its ready edge; a client's copy shows, throws and ends, its gameplay refused |
+| the lockers' heads and corpses | the host | each change sent by the locker's place; a client's own dice refused |
 | the radio tower's Ariral ship | the host | its `appear` sent and rolled for every player in its box; a client's own refused |
 | the warning obelisk's fall | the host | its begin play sent; a client's own copy falls and lands, its push off and its prop births ended |
 | a story box whose walk-in makes shared props | the host | the host's box sees a client's puppet; a client's own copy of a listed box refused |
@@ -531,7 +531,7 @@ and day number; the sky (its eye included), the weather state, the red sky's sta
 clear, and whether a Bad Sun exists are seeded at the joiner's world-ready; the join blob already
 carries a saved Bad Sun copy, and the seed settles it against the host's state.
 The in-flight events arrive as snapshot entries and replay with the override; the live cues are
-re-sent; the host's waiting dreamer is sent at the ready edge; every tracked event actor is re-spawned on the joiner, an ambient UFO with its rolled path, and the Midas UFO's
+re-sent; the host's waiting dreamer and what the lockers hide are sent at the ready edge; every tracked event actor is re-spawned on the joiner, an ambient UFO with its rolled path, and the Midas UFO's
 run is re-sent while it flies; the pyramid's gather in flight
 is re-sent after its mirrors exist; the alarm's current flag is sent unconditionally, and the
 joiner runs the native trigger, which is idempotent against a save that already carried it.
@@ -570,7 +570,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the clock and the sky | `coop/world/time_sync`, `coop/world/day_edge`, `coop/world/sky_sync`, `ue_wrap/world/daynightcycle`, `ue_wrap/world/profile`, `ue_wrap/world/event_list`, `ue_wrap/world/skysphere` |
 | weather | `coop/world/weather_sync`, `coop/world/weather_rain`, `coop/world/weather_fog`, `coop/world/weather_lightning`, `coop/world/rod_strike`, `coop/world/storm_target`, `coop/world/weather_redsky`, `coop/world/weather_badsun`, `coop/world/weather_event_births`, `coop/world/flesh_rain_sync`, `ue_wrap/world/flesh_rain`, `ue_wrap/world/directionalwind`, `ue_wrap/world/bad_sun`, `ue_wrap/world/lightning_strike` |
 | the world's holidays | `coop/world/holiday_sync`, `ue_wrap/world/game_mode` (the four flags), `ue_wrap/devices/atv` (an ATV's `april1st`); `coop/dev/holiday_drill` |
-| fireflies and the spawners | `coop/world/firefly_sync`, `coop/world/spawn_authority` |
+| fireflies, the spawners and the lockers | `coop/world/firefly_sync`, `coop/world/spawn_authority`, `coop/world/locker_contents_sync`; `coop/dev/locker_contents_drill` |
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
 | event actors and the pyramid | `coop/world/world_actor_sync`, `coop/world/world_actor_mirror`, `coop/creatures/piramid_sync` |
 | the ambient UFOs | `coop/world/ufo_sync`, `coop/world/spawn_authority` (the gamemode's five timers); `harness/autotest/autotest_ufo.cpp` (`ufo_drill`) |
