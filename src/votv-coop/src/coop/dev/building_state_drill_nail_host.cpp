@@ -90,8 +90,9 @@ void HostTick(N::Session& session) {
     FVector spot{};
     switch (g_phase) {
     case Phase::WaitClients:
-        if (!SlotReady(session, 1) || !SlotReady(session, 2) || !PeerSaid("bsd-ready", 1) || !PeerSaid("bsd-ready", 2)) {
-            Bounded(now, "no word that both clients' replays settled");
+        if (!SlotReady(session, 1) || !PeerSaid("bsd-ready", 1) ||
+            (!IsNailGuardArm() && (!SlotReady(session, 2) || !PeerSaid("bsd-ready", 2)))) {
+            Bounded(now, "no word that every client's replay settled");
             return;
         }
         // The host's body streams no push: a body's row on a box would stand for the join's carry of the pair.
@@ -125,7 +126,7 @@ void HostTick(N::Session& session) {
             Bounded(now, "no word of the first client at the base bed");
             return;
         }
-        Enter(Phase::N1Start);
+        Enter(IsNailGuardArm() ? Phase::N8Start : Phase::N1Start);
         return;
 
     // ---- n1: a pair nailed ----
@@ -407,6 +408,10 @@ void HostTick(N::Session& session) {
     case Phase::N8Told:
         if (!PeerSaid("bsd-n8", 1)) {
             Bounded(now, "n8: no word of the first client judging the mark");
+            return;
+        }
+        if (IsNailGuardArm()) {
+            End(Outcome::Pass, "a client's push and grab of a box nailed to the ground were both refused");
             return;
         }
         Enter(Phase::N8WallStart);

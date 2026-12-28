@@ -15,10 +15,13 @@
 #include "coop/dev/drill_ground.h"
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
+#include "coop/dev/director/aimed_grab.h"
 #include "coop/net/net_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/constraint_ties.h"
 #include "coop/props/prop_drive_stream.h"
+#include "coop/props/prop_hold_claim.h"
+#include "coop/props/prop_syncer.h"
 #include "coop/props/remote_prop.h"
 #include "harness/autotest/peer_signal.h"
 #include "ue_wrap/actors/nail.h"
@@ -462,6 +465,86 @@ bool JudgeHammer(const Held& h) {
     return true;
 }
 
+// n8, the Landscape half's last act: this client asks to push the pinned box (a body-push claim, as its body's push sends one), and
+// the host must refuse it as pinned. The host's
+// answer is the event: a grant is the FAIL, a refusal for another reason says INVALID.
+uint32_t g_claimGranted0 = 0, g_claimRefused0 = 0, g_claimPinned0 = 0;
+bool g_claimSent = false;
+std::shared_ptr<coop::director::BackgroundWalk> g_claimWalk;
+constexpr uint64_t kGrabKeptMs = 5000;    // a grab of the box still held this long was refused by nobody
+std::unique_ptr<coop::director::AimedGrab> g_pinGrab;
+uint32_t g_letGos0 = 0;
+uint64_t g_grabbedMs = 0;
+
+// The claim refused, this client grabs the box: its own copy's nail, or the host, must take it out of the hand.
+bool JudgePinnedGrab(const char* step, const char* signal, void* box) {
+    using coop::director::GrabState;
+    if (!g_pinGrab) {
+        g_letGos0 = coop::prop_hold_claim::DrillLetGos();
+        g_pinGrab = std::make_unique<coop::director::AimedGrab>(coop::players::Registry::Get().Local(), box);
+    }
+    if (coop::prop_hold_claim::DrillLetGos() > g_letGos0) {
+        UE_LOGI("building-state: %s: this client's grab of the pinned box was taken out of its hand", step);
+        Ok(step);
+        PS::Mark(Named(signal).c_str());
+        return true;
+    }
+    if (g_grabbedMs != 0) {
+        if (coop::net::NowMs() - g_grabbedMs < kGrabKeptMs) return false;
+        End(Outcome::Fail, "%s: this client still holds the box nailed to the Landscape %llu s after its grab", step,
+            static_cast<unsigned long long>(kGrabKeptMs / 1000));
+        return true;
+    }
+    const GrabState st = g_pinGrab->Tick();
+    if (st == GrabState::Grabbed) g_grabbedMs = coop::net::NowMs();
+    if (st != GrabState::Failed) return false;
+    End(Outcome::Invalid, "%s: the grab of the pinned box could not be made: %s", step, g_pinGrab->Why());
+    return true;
+}
+constexpr int kClaimWalkS = 120;
+
+bool JudgePinnedClaim(Held& h, const char* step, const char* signal, void* box) {
+    namespace SY = coop::prop_syncer;
+    const auto pinned = static_cast<uint8_t>(coop::net::PropSyncRefusal::Pinned);
+    // The claim is sent from beside the box, so the host judges it within reach: the pin is what must refuse it.
+    if (!g_claimWalk) {
+        FVector at{};
+        if (!CJ::StandOf(box, FVector{-1.f, 0.f, 0.f}, at) || !(g_claimWalk = coop::director::StartBackgroundWalk(at, CJ::kStandReachCm, kClaimWalkS, false, box))) {
+            End(Outcome::Invalid, "%s: the walk to the pinned box did not start", step);
+            return true;
+        }
+        return false;
+    }
+    if (!g_claimSent) {
+        const int ws = g_claimWalk->state.load();   // 0 running, 1 arrived, 2 failed
+        if (ws == 0) return false;
+        if (ws != 1) {
+            End(Outcome::Invalid, "%s: the walk to the pinned box did not arrive", step);
+            return true;
+        }
+        g_claimGranted0 = SY::dev::CountOf(SY::dev::Count::Granted);
+        g_claimRefused0 = SY::dev::CountOf(SY::dev::Count::Refused);
+        g_claimPinned0 = SY::dev::RefusedBy(pinned);
+        g_claimSent = SY::Claim(box, coop::net::PropSyncReason::BodyPush);
+        if (!g_claimSent) End(Outcome::Invalid, "%s: the push claim of the pinned box could not be sent", step);
+        return !g_claimSent;
+    }
+    if (SY::dev::RefusedBy(pinned) > g_claimPinned0) {
+        UE_LOGI("building-state: %s: the host refused this client's push claim of the pinned box (pinned)", step);
+        h.stage = 3;
+        return JudgePinnedGrab(step, signal, box);
+    }
+    if (SY::dev::CountOf(SY::dev::Count::Granted) > g_claimGranted0) {
+        End(Outcome::Fail, "%s: the host granted this client's push claim of the box nailed to the Landscape", step);
+        return true;
+    }
+    if (SY::dev::CountOf(SY::dev::Count::Refused) > g_claimRefused0) {
+        End(Outcome::Invalid, "%s: the host refused the push claim of the pinned box for another reason than its pin", step);
+        return true;
+    }
+    return false;
+}
+
 // n8: a box pinned to the Landscape (`wall` false) or to a wall the host built (`wall` true) holds still under a push, and its
 // nail's copy stands where the host's does. The wall's B end is a building element: the copy's B end is the wall's copy. The
 // wall is bound by the time the nail arrives, so the copy links with no hold.
@@ -483,6 +566,8 @@ bool JudgePinned(Held& h, const char* step, const char* signal, bool wall) {
         h.tick0 = g_tick;
         return false;
     }
+    if (h.stage == 2) return JudgePinnedClaim(h, step, signal, box);
+    if (h.stage == 3) return JudgePinnedGrab(step, signal, box);
     if (g_tick - h.tick0 < kPushTicks) return false;
     FVector now{}, nail{};
     E::TryGetActorLocation(box, now);
@@ -503,6 +588,10 @@ bool JudgePinned(Held& h, const char* step, const char* signal, bool wall) {
     if (wall)
         UE_LOGI("building-state: %s link: held=%u by this step (0 expected: the wall was bound first), B end is the wall (eid %u)",
                 step, StepHolds(), m.ends.eidB);
+    if (!wall) {   // the Landscape's pin: this client's push claim of the box is the host's to refuse, and the grab its own to let go
+        h.stage = 2;
+        return JudgePinnedClaim(h, step, signal, box);
+    }
     Ok(step);
     PS::Mark(Named(signal).c_str());
     return true;
