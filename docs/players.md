@@ -81,6 +81,12 @@ pose places the puppet, counted. A ragdolled or seated body never rides; a joine
 contact entity is the precedent (`CNetAPI.cpp:1117-1168`, `:859-991`): world-axis offsets, so a rotating mover needs its own row.
 Drill `coop/dev/basedmove_drill`; red `basedmove_base_off`. `[?]`
 
+### Sitting on a chair
+The host files who sits on which seat of which prop, a seat being one of its sit boxes (`coop/player/chair_seat`). Each player's
+own sit and stand are read as the game runs them; a client asks, and a sit on a taken seat, on a prop in another's hand or out
+of reach is undone with a line that says why. Every other peer hangs the body on its own copy of the prop, as on an ATV
+(`puppet_seat`), and a copy bound later takes it then. A prop another player takes in hand stands its sitter up. `[?]`
+
 ### Ragdoll and faint
 
 A state bit says the sender is ragdolled: fainted, knocked out, dropped on purpose or dead; a dead player's stays set until it wakes (drill `coop/dev/dead_body_drill`; reds `dead_body_drill=red` and `life_red`; `late` joins a guest while the body lies). `[?]`
@@ -546,6 +552,7 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | `PlayerHit` | host to the hit peer | a parked creature's hit on the peer's puppet: the verb (addDamage, punch or `Add Player Damage`) to run on its own player |
 | `SleepState` | a client to the host; the host to all | a rest state with its bed (awake, resting, dreaming) and the sleeper's life; the host's sleeping flag; one peer's rest state relayed |
 | `BulkBegin`, `BulkChunk`, `BulkEnd` (the Profile type) | both | the per-player profile (items, what its containers hold, vitals, standing spot), pre-world |
+| `ChairSeatAsk`, `ChairSeatState` | a client to the host; the host to all | a player's seat on a prop, or its stand; the host's refusal goes to the sitter alone |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare, which the host judges and runs on its copy ([vehicles.md](vehicles.md)) |
 
 ## Late join
@@ -578,6 +585,7 @@ dead peer from its next pose, the fall from the ragdoll bit and the death from i
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
 | name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget` |
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/skin_file/`, `coop/player/file_skin_source`, `coop/player/skin_shown`, `coop/net/skin_record`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skin_thumbs`, `ui/mod_settings/mod_settings_profile`, `assets/paks/` |
+| a seat on a chair | `coop/player/chair_seat`, `coop/player/puppet_seat`, `ue_wrap/devices/sit_box`, `coop/dev/chair_drill` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |
 | an extinguisher's foam | `coop/props/fireext_sync`, `coop/props/fireext_thrust_sync`, `coop/props/fireext_runaway_ask` |

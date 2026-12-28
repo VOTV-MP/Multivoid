@@ -1889,6 +1889,14 @@ enum class ReliableKind : uint16_t {
     // coop/player/hit_judge as any swing, and run through the prop's own addDamage. Never relayed; not pre-world.
     // ChildPropHitAskPayload.
     ChildPropHitAsk = 544,
+    // CLIENT->HOST: this client's player sat down on a prop's sit box, or stood up from it. The host judges a sit (the seat
+    // free, the prop in nobody's hand, the sender near it and alive) and answers a refusal with ChairSeatState to the sender
+    // alone. Never relayed; not pre-world. ChairSeatPayload.
+    ChairSeatAsk = 562,
+    // HOST->CLIENTS: a player sits on a prop's seat, or on none; and to one sitter alone, that it may not, which stands it up
+    // (coop/player/chair_seat). A copy not bound yet takes its sitters at its bind. Late join: every seat taken, at the
+    // joiner's world-ready, ahead of the prop snapshot. Never relayed; not pre-world. ChairSeatPayload.
+    ChairSeatState = 563,
     // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
     // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
     // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a
@@ -4685,6 +4693,17 @@ struct PingPayload {
     float   at[3];    // 12 -- cm
 };
 static_assert(sizeof(PingPayload) == 16, "PingPayload must be 16 bytes");
+
+// A player's seat on a prop (ChairSeatAsk, ChairSeatState).
+inline constexpr uint8_t kChairSit = 0, kChairStand = 1, kChairRefused = 2;   // `op`; the last is the host's alone
+struct ChairSeatPayload {
+    uint32_t eid;     // 4 -- the prop's element id; 0 in the host's stand
+    uint8_t  box;     // 1 -- which of its sit boxes (ue_wrap/devices/sit_box)
+    uint8_t  slot;    // 1 -- the sitter; an ask is always the sender's own, and this is not read
+    uint8_t  op;      // 1 -- kChair*
+    uint8_t  reason;  // 1 -- a refusal's PropActReason, else 0
+};
+static_assert(sizeof(ChairSeatPayload) == 8, "ChairSeatPayload must be 8 bytes");
 
 // The host's first dreamer (DreamerState) or a client's claim of its dream (DreamerClaim).
 struct DreamerPayload {
