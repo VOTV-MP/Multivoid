@@ -20,6 +20,7 @@
 #include "coop/interactables/lightgroup_verbs.h"
 #include "coop/interactables/oven_repair_judge.h"
 #include "coop/interactables/toggle_verbs.h"
+#include "coop/items/atm_intent.h"
 #include "coop/items/point_sack_intent.h"
 #include "coop/props/prop_nametag.h"
 #include "coop/net/session.h"
@@ -39,6 +40,7 @@ void Install(coop::net::Session& session) {
     coop::oven_repair_judge::Install(&session);  // a client's oven repair is held and asked of the host, which judges it
     coop::keypad_verbs::Install(&session);       // a keypad's verbs: the host sends each, a client's own entries run on the host
     coop::desk_verb_intent::Install(&session);   // a client's press on the desk's save family is run by the host
+    coop::atm_intent::Install(&session);         // a client's ATM deposit or withdrawal runs on the host
     coop::point_sack_intent::Install(&session);  // a client's opened point sack is paid by the host
     coop::prop_nametag::Install(&session);       // a prop's nametag is the host's: a client's tag is asked of it
     coop::cord_sync::Install(&session);          // a cord's link is the host's: a client claims its own player's plug, the host answers
@@ -58,6 +60,7 @@ void Tick(coop::net::Session& session) {
     coop::oven_repair_judge::Tick(session);  // HOST: judge one queued oven step or repair a tick a client
     coop::grime_judge::Tick(session);        // settle its destroy hold; HOST: judge a client's queued grime falls up to its budget
     coop::prop_nametag::Tick();         // the unbound tags retried, the sweeps
+    coop::atm_intent::Tick(session);    // HOST: run the queued ATM asks
     coop::keypad_verbs::Tick(session);  // HOST: run queued keypad intents
     { ue_wrap::ScopedWalkTimer _w{"sync:desk_verb"}; coop::desk_verb_intent::Tick(session); }  // settle its seams; HOST: run one queued desk press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cord"}; coop::cord_sync::Tick(); }  // HOST: the seed a joiner is owed; CLIENT: retry the parked links
@@ -82,6 +85,7 @@ void OnDisconnect() {
     coop::grime_judge::OnDisconnect();
     coop::keypad_verbs::OnDisconnect();
     coop::desk_verb_intent::OnDisconnect();
+    coop::atm_intent::OnDisconnect();
     coop::point_sack_intent::OnDisconnect();
     coop::prop_nametag::OnDisconnect();
     coop::cord_sync::OnDisconnect();
