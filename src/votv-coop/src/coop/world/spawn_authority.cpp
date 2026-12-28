@@ -144,6 +144,11 @@ UE_FACT_FN(kRowErieRiseDone, "spawn_authority", L"erieRise_C", L"OnCompleted_748
 UE_FACT_FN(kRowErieRiseNotify, "spawn_authority", L"erieRise_C", L"OnNotifyBegin_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 UE_FACT_FN(kRowEriePlushTurn, "spawn_authority", L"prop_eriePlush_C", L"fuck", Declared);
 
+// The treehouse's furniture: a stage's spawners set it down once the player of that machine is away and looks elsewhere, so a client by the
+// house bore a second set. A gold ingot looked at for an hour turns into a figure: the host's look counts.
+UE_FACT_FN(kRowHouseStuff, "spawn_authority", L"propSpawner_editor_C", L"spawn_treehouse", Declared);
+UE_FACT_FN(kRowIngotTick, "spawn_authority", L"prop_goldenIngot_C", L"ReceiveTick", Declared);
+
 // One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
 // for the host's copy, and a client's own actor runs it. A row on an ubergraph names the one entry it refuses; every
 // other entry of that graph runs.
@@ -338,6 +343,8 @@ constexpr Row kRows[] = {
     {&kRowErieRiseDone,                   "erieRise.OnCompleted"},
     {&kRowErieRiseNotify,                 "erieRise.OnNotifyBegin"},
     {&kRowEriePlushTurn,                  "eriePlush.fuck"},
+    {&kRowHouseStuff,                     "propSpawner.spawn_treehouse"},
+    {&kRowIngotTick,                      "goldenIngot.ReceiveTick"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row
