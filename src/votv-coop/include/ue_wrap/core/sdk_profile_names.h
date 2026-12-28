@@ -195,6 +195,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"erieRise_C",
     L"fire_white_C",
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
+    L"snowman_C",                  // a snowman, made by a rolling snowball's action 4 (coop/props/prop_act_snowman)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

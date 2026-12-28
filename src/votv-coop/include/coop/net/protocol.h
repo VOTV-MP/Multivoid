@@ -4069,7 +4069,16 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // (put) or 2 (take) in verb[0], the slot in verb[1] and, for a put, the battery's
                                      // energy as a float in verb[2..5]; its state kind is 23, the four slots and the plugged
                                      // count. 45 is not used.
-                                     Charger = 46 };
+                                     Charger = 46,
+                                     // Snowball (a guest's action 4 on a rolling snowball, coop/props/prop_act_snowball) carries op
+                                     // 1 in verb[0]. SnowballSize, its scale, is state only: its state kind is 24, a float, told by
+                                     // the host or reported by the guest that rolls it.
+                                     Snowball = 47, SnowballSize = 48,
+                                     // Snowman (coop/props/prop_act_snowman) names the snowman's world actor by `eid`: op 1 grows it
+                                     // with the snowball whose element id follows (4 bytes), op 2 puts on the held item (its row, 1
+                                     // byte), op 3 breaks it. SnowmanLook is state only: its state kind is 25, two bytes, the stage
+                                     // and the decorations' bits.
+                                     Snowman = 49, SnowmanLook = 50 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
