@@ -21,6 +21,25 @@ set the group's money to anything; it was retired whole rather than clamped
 (`coop/world/balance_sync`). A client's own earnings are therefore not shared unless a lane
 carries them as an intent.
 
+### Achievements and advancements
+
+Completing an achievement (kept in the player's own profile) or an advancement (kept in the save) pays its award
+through `lib_C::addPoints` on the machine that completes it. A client's pay landed on its own copy of the balance
+and was gone at the host's next broadcast. Each award is now paid once per save, whoever completes it first
+(`coop/world/award_share`). A watch on `addPoints` reads the award's own function up the caller chain, whose index
+names the entry. A client's pay is cancelled and claimed of the host, which pays the award of its own game table.
+The game lists an entry in a save only from its first progress on, so the host looks a claim up in the table
+(`list_achievements`, `list_advancements`), not in its own lists. An advancement the host's save already holds
+completed was paid then.
+
+The record of paid awards is `awards.txt` beside the save's player profiles and keeps step with the world as they
+do ([players.md](players.md)): what was paid when the world was gathered is written when it is saved. A host that quits without
+saving loses the points and the record together, a quicksave takes the record along, and a new save under a
+deleted save's name starts without it.
+
+`[V]` `coop/dev/award_drill` (arms `achievement`, `advancement`, `save`; reds `award_share_off`,
+`award_table_off`, `award_record_off`, `award_save_off`).
+
 ### The upgrades
 
 The eighteen upgrade levels are one struct on the save, so they used to ride only the transferred
@@ -295,6 +314,7 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 | the balance | the host | one-way, absolute, on change |
 | a GPU mining rig's slots, GPUs, coolers, powered flag, points and heat | the host | on change, the points and heat alone at most once a second; a client's use of an item and its claim are intents the host judges |
 | the upgrade levels | the host | the struct whole, on change; a purchase is an intent |
+| an achievement's or advancement's award | the host | a client claims the entry by name; the host pays its own table's award once per save |
 | an order | the client names the row; the host performs and prices | an intent |
 | a coin gun sale | the client names the prop; the host prices, mints and destroys | an ask; the client sells nothing itself |
 | an ATM withdrawal or deposit | the host prices, takes or pays, and runs the ATM | an intent; a deposit is answered |
@@ -309,6 +329,7 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 | `PcPartsResetIntent` | a client to the host | a reset of the loose parts asked for in the settings; one zero byte |
 | `BalanceSync` | the host to all | the absolute balance |
 | `MinerState`, `MinerIntent` | the host to all, an answer to its asker alone; a client to the host | a rig's GPUs, slots, coolers, powered flag, points and heat, or the host's answer to an ask; a client's use of an item or its claim |
+| `AwardClaim` | a client to the host | an achievement or advancement the client completed: its kind and name |
 | `UpgradeLevels` | the host to all | the eighteen levels, whole |
 | `UpgradeIntent` | a client to the host | the panel row's index, whether it is a level row or a module row, and whether it is a buy or a sell |
 | `OrderRequest`, `OrderRefused` | a client to the host; the host to one client | the items by row; a refusal and its reason |
@@ -320,7 +341,7 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 ## Late join
 
 The balance is sent to a joiner at connect. The ATM sends nothing at the join: a withdrawal's bills are the host's
-props. The delivery queue goes to a
+props. The record of paid awards stays on the host. The delivery queue goes to a
 joiner as a reset and then every queued order, and the joiner ignores the queue's changes until that
 reset arrives.
 
@@ -351,7 +372,9 @@ in the log.
 | A thing that keeps creeping takes one of the 32 places the host follows at once, until it comes to rest | `[?]` `coop/props/prop_drive_host`, a row ends on sleep |
 | Map-placed coins are not enrolled as host-owned world actors. Their local collection can temporarily credit only the client until the host's balance changes | `[RD]` `coop/items/coingun_collect` leaves non-mirrored map coins native |
 | A coin mirror whose host coin is already gone is not cleared by a press: the press forwards, the host finds nothing to collect and answers nothing, and the mirror stays until the world actor's destroy removes it | `[RD]` `coop/items/coingun_collect` cancels the press and the host's unresolved branch only logs |
-| A client's earnings from a chest or an achievement reach only its own machine and are erased by the host's next broadcast | `[V]` `coop/world/balance_sync` is one-way |
+| A client's earnings from a chest reach only its own machine and are erased by the host's next broadcast | `[V]` `coop/world/balance_sync` is one-way |
+| A client's claim of an award is believed: a modified game can claim each award once per save | `[RD]` `coop/world/award_share` |
+| An achievement the host completed while playing without hosting is in no record, so a client who completes it later is paid for it | `[RD]` `coop/world/award_share`; an advancement is in the save and is not |
 | A slot change reaches the other peer on the next poll, so up to a second plus the round trip. A player who reaches a box inside that window acts on the slot as it was: an eject of a disc the other peer has just inserted answers "No floppy disc in the slot" and is not retried. A client's insert into a slot the host has just filled is refused when the claim lands, and the client's disc comes back out of its slot as a world prop | `[V]` the lane polls at 1 Hz (`coop/interactables/floppy_slot_sync`); a faster poll would narrow the window rather than close it. `[?]` the refusal and the eject-back, until the disc race drill is run |
 | A peer that ejects a disc and inserts another inside one poll reads to the host as two discs contesting one slot: the claim carries the outcome, not the disc it replaces, so the ejected disc stands twice | `[?]` the host cannot tell this from a race (`coop/interactables/floppy_slot_eject_back`); the root is a base key on the claim, a wire change |
 | A stale empty claim, sent before the claimant saw another disc land, empties the holder: the fix carries the base key on the claim, a wire change | `[?]` an empty claim is the only way an eject crosses, so the host applies it against any holder (`JudgeClaim` in `coop/interactables/floppy_slot_eject_back`) |
@@ -365,5 +388,5 @@ in the log.
 | the GPU mining rig | `coop/props/miner_sync`, `ue_wrap/actors/miner`; `coop/dev/miner_drill` |
 | the floppy slot | `coop/interactables/floppy_slot_sync`, `coop/interactables/floppy_slot_eject_back`, `coop/interactables/floppy_slot_wire`, `coop/interactables/laptop_buffer_sync`, `ue_wrap/devices/floppy_slot`, `ue_wrap/devices/serverbox`, `ue_wrap/devices/laptop` |
 | the inbox | `coop/world/email_sync`, `ue_wrap/world/email`, `coop/session/join_seed` |
-| the economy | `coop/world/balance_sync`, `coop/items/order_sync`, `coop/items/order_queue_sync`, `coop/items/coingun_sync`, `coop/items/atm_intent`, `coop/interactables/upgrade_sync`, `ue_wrap/world/economy`, `ue_wrap/world/order_economy`, `ue_wrap/world/store_catalog`, `ue_wrap/world/upgrades` |
-| tests and probes | `coop/dev/order_selftest`, `coop/dev/floppy_selftest` |
+| the economy | `coop/world/balance_sync`, `coop/world/award_share`, `coop/items/order_sync`, `coop/items/order_queue_sync`, `coop/items/coingun_sync`, `coop/items/atm_intent`, `coop/interactables/upgrade_sync`, `ue_wrap/world/economy`, `ue_wrap/world/awards`, `ue_wrap/world/order_economy`, `ue_wrap/world/store_catalog`, `ue_wrap/world/upgrades` |
+| tests and probes | `coop/dev/award_drill`, `coop/dev/order_selftest`, `coop/dev/floppy_selftest` |

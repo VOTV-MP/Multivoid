@@ -4,7 +4,7 @@
 //
 // Direction differs by case, so read the case: OrderRequest, CoinGunSell and CoinCollect check the
 // client sender slot here and leave the role gate to the module they call, which drops off the host;
-// UpgradeIntent, PointSackRedeem and AtmAsk check role()==Host AND a client sender slot; AtmAnswer, CoinGunResult and
+// UpgradeIntent, PointSackRedeem, AtmAsk and AwardClaim check role()==Host AND a client sender slot; AtmAnswer, CoinGunResult and
 // OrderRefused are HOST->CLIENT answers and OrderQueue is the host's delivery queue mirrored to
 // clients, all three refused from a client at the host's receive edge (client_authorship.h). Family
 // contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -17,6 +17,7 @@
 #include "coop/items/order_sync.h"
 #include "coop/items/atm_intent.h"  // CLIENT->HOST an ATM deposit or withdrawal
 #include "coop/items/point_sack_intent.h"  // CLIENT->HOST an opened point sack
+#include "coop/world/award_share.h"  // CLIENT->HOST an achievement's or advancement's points
 
 #include "ue_wrap/core/log.h"
 
@@ -180,6 +181,19 @@ bool HandleEconomyEvent(net::Session& session,
         net::PointSackRedeemPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::point_sack_intent::OnRedeem(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::AwardClaim: {
+        // CLIENT->HOST: an award this client completed; the host pays it once per save. Never relayed.
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(net::AwardClaimPayload)) {
+            UE_LOGW("event_feed: AwardClaim dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::AwardClaimPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::award_share::OnClaim(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
     default:
