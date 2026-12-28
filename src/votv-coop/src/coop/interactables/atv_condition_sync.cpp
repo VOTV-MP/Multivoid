@@ -31,7 +31,7 @@ namespace {
 // idle gate cannot drift from the struct silently.
 constexpr size_t kCondOff = offsetof(coop::net::AtvStatePayload, tiresDurability);
 constexpr size_t kCondBytes = sizeof(coop::net::AtvStatePayload) - kCondOff;
-static_assert(kCondBytes == 68, "the condition block must be 68 bytes (and AtvEntry::lastSentCond with it)");
+static_assert(kCondBytes == 72, "the condition block must be 72 bytes (and AtvEntry::lastSentCond with it)");
 
 // Change-edge quanta -- purely visual, not correctness bounds. Dirt domain is
 // 0..1 (a 1% step is invisible in the shader lerp); health domain 0..100 drives smoke
@@ -112,6 +112,33 @@ void RunoutEdge(void* actor, const std::wstring& key) {
     if (read) H::PublishIfChanged(key, actor, before);
 }
 
+// The charge as a block carries it: up to the next tenth, so an idle ATV under its solar panel or its lights sends a block
+// every few seconds and not every tick, and a syncer's block never takes from the host's copy more than was spent.
+float WireCharge(void* actor) {
+    const float v = ue_wrap::atv::GetBattery(actor);
+    return v < 0.f ? ue_wrap::atv::kNoBattery : std::ceil(ue_wrap::atv::ClampCharge(v) * 10.f) / 10.f;
+}
+
+// The charge follows fuel's rule (ApplyVitalsRule): only the driver's copy drains by driving, so the host takes a client
+// syncer's lower charge under the same ack, and a client takes the host's block unless its gate is shut. A block never fits
+// a battery nor takes one out: both sides must hold one. The game repaints it (the back lights) only where it runs flat or
+// comes back.
+void ApplyCharge(void* actor, const std::wstring& key, bool fromHost, const coop::net::AtvStatePayload& p) {
+    namespace H = coop::atv_host_sync;
+    namespace A = ue_wrap::atv;
+    const float cur = A::BatteryResolved() ? A::GetBattery(actor) : A::kNoBattery;
+    if (cur < 0.f || !std::isfinite(p.battery) || p.battery < 0.f) return;
+    const float block = A::ClampCharge(p.battery);
+    float now = cur;
+    if (fromHost) {
+        if (!H::VitalsGated(key)) now = block;
+    } else if (p.ackSeq == H::CurrentStateSeq(key)) {
+        now = std::fmin(cur, block);
+    }
+    if (now == cur || !A::SetBattery(actor, now)) return;
+    if ((now > 0.f) != (cur > 0.f)) A::CallUpdBattery(actor);
+}
+
 bool DirtGroupChanged(const AC::Snapshot& in, const AC::Snapshot& expressed) {
     if (std::memcmp(in.fixes, expressed.fixes, sizeof(in.fixes)) != 0) return true;
     for (int i = 0; i < 4; ++i)
@@ -150,6 +177,7 @@ void FillPayload(void* actor, coop::net::AtvStatePayload& p) {
     p.spareDirt = s.spareDirt;
     p.fuel = s.fuel;
     p.health = s.health;
+    p.battery = ue_wrap::atv::BatteryResolved() ? WireCharge(actor) : ue_wrap::atv::kNoBattery;
     p.tiresMask = s.mask;
     p.hasSpare = s.hasSpare ? 1 : 0;
     p.spareFixes = s.spareFixes;
@@ -184,6 +212,7 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
             AC::Snapshot in;
             PayloadToSnapshot(p, in);
             const bool fell = ApplyVitalsRule(actor, key, fromHost, p, in);
+            ApplyCharge(actor, key, fromHost, p);
             AC::WriteAccumulators(actor, in);
             if (fell) RunoutEdge(actor, key);
             g_applied.fetch_add(1, std::memory_order_relaxed);
@@ -233,6 +262,7 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
         if (in.health < -1.f) in.health = -1.f; else if (in.health > 100.f) in.health = 100.f;
     }
     const bool vitalFell = ApplyVitalsRule(actor, key, fromHost, p, in);
+    ApplyCharge(actor, key, fromHost, p);
 
     const AC::Snapshot& ex = e.condExpressed;
     // Presence is consumed from the host's own copy only (a connect snapshot's block included).

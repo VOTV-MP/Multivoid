@@ -4904,6 +4904,8 @@ struct AtvStatePayload {
     float    spareDirt;           // 4  -- spareTire_dirt
     float    fuel;                // 4  -- 0..100
     float    health;              // 4  -- -1..100 as a client syncer may send it; the host copy's own is the truth
+    float    battery;             // 4  -- 0..100 rounded up to a tenth, or -1 with none fitted; the driver's copy alone drains by
+                                  //      driving. Taken as fuel is; whether one is fitted is AtvHostState's to say
     uint8_t  tiresMask;           // 1  -- bit i = tires[i] (PRESENCE -- the host's own copy only)
     uint8_t  tiresValid;          // 1  -- 0 = the producer could not read the arrays; the receiver touches nothing (mask 0
                                   //      is a legal state, all four ejected, so absence needs its own bit)
@@ -4916,11 +4918,11 @@ struct AtvStatePayload {
     uint32_t ackSeq;              // 4  -- a client syncer: the newest AtvHostState stateSeq whose vitals it APPLIED for this
                                   //      ATV (0 until the first). The host: its own copy's current stateSeq, on its re-send
                                   //      of a syncer's block and on every block of its own copy. The host takes a client
-                                  //      syncer's fuel and health only from a block whose ackSeq is its current stateSeq.
+                                  //      syncer's fuel, health and charge only from a block whose ackSeq is its current stateSeq.
 };
 static_assert(offsetof(AtvStatePayload, riderEid) == 84, "riderEid must follow adopt at offset 84");
 static_assert(offsetof(AtvStatePayload, passengerSlot) == 89, "passengerSlot must follow driveBits at offset 89");
-static_assert(sizeof(AtvStatePayload) == 160, "AtvStatePayload must be 160 bytes");
+static_assert(sizeof(AtvStatePayload) == 164, "AtvStatePayload must be 164 bytes");
 static_assert(sizeof(AtvStatePayload) <= 256 - 20 - 8, "AtvStatePayload must fit in one reliable datagram");
 
 // stateBits bit 3: the block is the syncer's, re-sent by the host (a client syncer's pose and condition), not the
