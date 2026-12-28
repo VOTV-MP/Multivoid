@@ -227,6 +227,7 @@
 #include "coop/dev/skin_load_drill.h"  // [dev] what custom skins cost: making, frame time, memory
 #include "coop/dev/ragdoll_body_drill.h"  // [dev] how a viewer shows a fallen peer: rises, ends, recovers, joins, the receive caps
 #include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
+#include "coop/dev/gray_ball_drill.h"  // [dev] a Gray and a scout ball look and sound on a client
 #include "coop/net/session.h"
 
 namespace coop::dev::dev_lanes {
@@ -465,6 +466,7 @@ void RearmSelftests() {
     coop::dev::hookdrag_selftest::OnDisconnect();  // [dev] re-arm the drag on reconnect
     coop::dev::hand_drop_selftest::OnDisconnect();  // [dev] re-arm the hand episodes on reconnect
     coop::dev::wisp_hunt_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::gray_ball_drill::OnDisconnect();  // [dev] back to the first step
 }
 
 }  // namespace coop::dev::dev_lanes
