@@ -47,6 +47,7 @@ constexpr const char* kClientMark = "locker_client";   // the last round the cli
 constexpr ULONGLONG kLookMs = 1000;
 constexpr ULONGLONG kSameMs = 60000;        // the client must read the host's own words within this
 constexpr ULONGLONG kHoldMs = 5000;         // after the client's own dice, and before each word is taken as settled
+constexpr ULONGLONG kBornMs = 10000;        // the object index holds a corpse a tick or more after its birth
 constexpr ULONGLONG kBoundMs = 330000;
 constexpr int kDicePerTick = 4, kDiceMost = 4000, kOwnDice = 300;
 
@@ -55,7 +56,7 @@ struct Lockers {
     std::vector<int> heads, corpses;
 };
 
-int g_round = 0, g_dice = 0, g_wantHeads = 1;
+int g_round = 0, g_dice = 0, g_wantHeads = 1, g_corpsesBefore = -1;
 ULONGLONG g_began = 0, g_next = 0, g_since = 0;
 bool g_done = false, g_spent = false;
 
@@ -141,17 +142,28 @@ void HostTick(coop::net::Session* session, ULONGLONG now) {
         if (g_wantHeads == 1 && session->AnyWorldReadyPeer()) return End(RV::Outcome::Invalid, "the client was in before the lockers were filled");
         const Lockers l = Read();
         if (l.all.size() < 5 || !Gamemode()) return;
-        const int before = static_cast<int>(l.corpses.size());
-        if (static_cast<int>(Spendable(l).size()) < g_wantHeads) {
+        const int corpses = static_cast<int>(l.corpses.size());
+        if (g_corpsesBefore < 0 && static_cast<int>(Spendable(l).size()) < g_wantHeads) {
             for (int i = 0; i < kDicePerTick; ++i) Run(L"ticker_lockerhead");
             if ((g_dice += kDicePerTick) > kDiceMost) End(RV::Outcome::Invalid, "the host's dice put no head in a locker");
             return;
         }
-        if (!Run(L"gorelockertest")) return End(RV::Outcome::Invalid, "the game's corpse test did not run");
-        UE_LOGI("locker-drill: round %d: the host's dice, %d throws and one corpse (%d before): %s", g_wantHeads, g_dice, before,
+        if (g_corpsesBefore < 0) {
+            if (!Run(L"gorelockertest")) return End(RV::Outcome::Invalid, "the game's corpse test did not run");
+            g_corpsesBefore = corpses;
+            g_since = now;
+            return;
+        }
+        // No corpse on either side would read as the same lockers: the round starts once the host holds one more.
+        if (corpses <= g_corpsesBefore) {
+            if (now - g_since > kBornMs) End(RV::Outcome::Invalid, "the game's corpse test left no corpse in a locker");
+            return;
+        }
+        UE_LOGI("locker-drill: round %d: the host's dice, %d throws and one corpse (%d before): %s", g_wantHeads, g_dice, g_corpsesBefore,
                 Describe().c_str());
         g_round = g_wantHeads;
         g_wantHeads = 0;
+        g_corpsesBefore = -1;
     }
     if (g_round == 1 && same >= 1) { g_wantHeads = 2; return; }   // the second round, while the client plays
     if (g_round == 2 && same >= 4) {                              // the client has spent the first: now the host's own
