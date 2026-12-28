@@ -10,6 +10,7 @@
 // world-ready; a client raw-writes each box's flags and type, re-skins through the notify-free check() and mirrors the
 // totals. A box is named by its id (coop/interactables/server_farm). MTA shape: the server validates a client's request
 // and answers a refusal with its own value (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2779-2793).
+// A break by a client's own fakeGrays trigger is asked of the host the same way (kRepairTrigger).
 
 #pragma once
 
@@ -37,7 +38,8 @@ void QueueConnectBroadcastForSlot(int slot);
 // its receive edge (client_authorship.h).
 void OnReliable(const coop::net::ServerStatePayload& payload);
 
-// Game thread (event_feed drain). HOST: a client's finished repair of a box; run, or answered with the state.
+// Game thread (event_feed drain). HOST: a client's finished repair of a box, run or answered with the state, or its
+// player's fakeGrays trigger, run or refused.
 void OnRepair(const coop::net::ServerRepairPayload& payload, int senderPeerSlot);
 
 // Teardown: the poll baseline and the session.
@@ -50,6 +52,9 @@ struct Counts {
     uint64_t repairsSent = 0;     // CLIENT: its player's repairs sent to the host
     uint64_t repairsRun = 0;      // HOST: a client's repair run
     uint64_t repairsRefused = 0;  // HOST: a client's repair answered with the state
+    uint64_t triggersSent = 0;    // CLIENT: its player's fakeGrays trigger breaks asked of the host
+    uint64_t triggersRun = 0;     // HOST: a client's fakeGrays trigger break run
+    uint64_t triggersRefused = 0; // HOST: a client's fakeGrays trigger break refused
     int32_t  lastPaid = 0;        // HOST: the base reward the last client repair it ran paid
     int32_t  lastRecord = 0;      // HOST: the record bonus that repair paid
     bool     lastPaidLol = false; // HOST: the lol flag that repair carried

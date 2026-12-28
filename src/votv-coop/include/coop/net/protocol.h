@@ -3791,6 +3791,7 @@ static_assert(sizeof(ServerStatePayload) <= 256 - 20 - 8,
 // reward fields leaves the bytes zero and kRepairSettles clear: fix only.
 inline constexpr uint8_t kRepairSettles = 0x01;  // flags: the reward fields are filled
 inline constexpr uint8_t kRepairLol     = 0x02;  // flags: the widget ran in lol mode (the larger rewards)
+inline constexpr uint8_t kRepairTrigger = 0x04;  // flags: no repair, the fakeGrays level trigger's break; `id` is its dish's index
 struct ServerRepairPayload {
     uint32_t id;      // 4 -- the box (coop/interactables/server_farm)
     uint8_t  flags;   // 1 -- kRepair* bits
