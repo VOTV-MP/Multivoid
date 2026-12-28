@@ -67,6 +67,7 @@
 #include "coop/props/printer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/props/tool_touch.h"
+#include "coop/world/level_things.h"
 #include "coop/world/screen_visit_sync.h"
 #include "coop/world/flesh_rain_sync.h"
 #include "coop/world/skele_chair_sync.h"
@@ -240,6 +241,7 @@ void ConnectReplayForSlot(int slot) {
     coop::flesh_rain_sync::SendJoin(slot);                       // and a flesh rain, while one falls
     coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
     coop::tool_touch::SendJoin(slot);                            // chrome and other meshes of shared things
+    coop::level_things::SendJoin(slot);                          // and the dish's base, the lamps, the footprint, the walker
     coop::craft_sync::SendJoin(slot);                            // and every recipe the host's save learned
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
     coop::device_occupancy::QueueConnectBroadcastForSlot(slot);  // live device claims (busy table)

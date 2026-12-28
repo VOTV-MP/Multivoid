@@ -30,6 +30,7 @@
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
 #include "coop/props/tool_touch.h"  // a sandbox tool's chrome, mesh, row and food
 #include "coop/world/media_device_sync.h"  // a placed radio's or TV's track and play state
+#include "coop/world/level_things.h"  // a client's use of a thing the level holds
 
 #include "ue_wrap/core/log.h"
 
@@ -425,6 +426,17 @@ bool HandlePropDeviceEvent(net::Session& session,
         net::ToolTouchPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         ::coop::tool_touch::OnMsg(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::LevelThingAsk: {
+        // CLIENT->HOST. The sender's hand and place are the lane's to judge (coop/world/level_things).
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::LevelThingAskPayload)) {
+            UE_LOGW("event_feed: a malformed or misdirected LevelThingAsk from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        net::LevelThingAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::level_things::OnAsk(msg.senderPeerSlot, p);
         break;
     }
     default:

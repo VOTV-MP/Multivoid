@@ -51,6 +51,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::DetectorPulse:  // a client's own detector; the host's passes them on
     case ReliableKind::BucketPourAsk:
     case ReliableKind::BucketLevelAsk:
+    case ReliableKind::LevelThingAsk:
     case ReliableKind::ToolTouch:      // a client's press; the host's word for all
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:

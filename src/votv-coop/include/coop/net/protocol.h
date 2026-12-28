@@ -1561,6 +1561,12 @@ enum class ReliableKind : uint16_t {
     // ToolTouchPayload.
     ToolTouch = 747,
 
+    // CLIENT->HOST: a use of a thing the level holds, its own copy's body refused (coop/world/level_things): the note that shows
+    // the footprint, a rock candle's light, a wine rack's bottle, a warp box's gate, an arcade's record. The host judges the sender (its body, reach
+    // and hand) and runs its own; the change crosses as EventCue 730. Never relayed; not pre-world; late join: none.
+    // LevelThingAskPayload.
+    LevelThingAsk = 745,
+
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
     // (world ready, the ATV known and synced by the host, within reach, the tool or the part in its hand, the ATV's own
@@ -6854,6 +6860,16 @@ struct ToolTouchPayload {
 };
 static_assert(sizeof(ToolTouchPayload) == 200, "ToolTouchPayload must be 200 bytes");
 
+
+// A level thing's body asked of the host (LevelThingAsk; coop/world/level_things).
+inline constexpr uint8_t kLevelThingPrint = 1, kLevelThingCandle = 2, kLevelThingRack = 3, kLevelThingWarp = 4,
+                         kLevelThingScore = 5;
+struct LevelThingAskPayload {
+    uint8_t  what;    // kLevelThing*: the footprint's show, a candle's light, a rack's bottle, a warp box's gate, an arcade's record
+    uint8_t  pad[3];  // zero
+    uint32_t id;      // the thing's name in the level, hashed; 0 for the footprint, a record's points
+};
+static_assert(sizeof(LevelThingAskPayload) == 8, "LevelThingAskPayload must be 8 bytes");
 
 // A base door's leaves (DoorDentState), by the door lane's key: door_r_root's and door_l_root's relative locations, cm.
 struct DoorDentStatePayload {

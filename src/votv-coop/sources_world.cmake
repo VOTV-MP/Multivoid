@@ -98,6 +98,8 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/email_sync.cpp
     src/coop/world/screen_visit_sync.cpp
     src/coop/world/flesh_rain_sync.cpp
+    src/coop/world/level_things.cpp
+    src/coop/world/level_things_kinds.cpp
     src/coop/world/skele_chair_sync.cpp
     src/coop/world/fridge_knock_sync.cpp
     src/coop/world/bury/bury_choke.cpp
