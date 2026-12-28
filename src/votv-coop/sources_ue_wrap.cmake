@@ -242,6 +242,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/kerfus.cpp
     src/ue_wrap/actors/zombie.cpp
     src/ue_wrap/actors/creature_body.cpp
+    src/ue_wrap/actors/lake_glow.cpp
     src/ue_wrap/actors/krampus.cpp
     src/ue_wrap/actors/arir_follower.cpp
     src/ue_wrap/actors/gun_thief.cpp

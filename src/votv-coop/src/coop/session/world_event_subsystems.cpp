@@ -15,6 +15,7 @@
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
 #include "coop/world/host_event_presence.h"  // a host-only event counts on every client
+#include "coop/world/lake_glow_sync.h"  // the lake glow is the host's roll
 #include "coop/world/obelisk_sync.h"  // the warning obelisk falls on every machine
 #include "coop/world/sirenpost_sync.h"  // the siren post in one place for every player
 #include "coop/world/spawner_roll_intent.h"
@@ -38,6 +39,7 @@ void Install(coop::net::Session& session) {
     coop::cookier_sync::Install(&session);  // the Cookier's walk on every machine
     coop::flyover_sync::Install(&session);  // the sixth week's flyovers on every machine
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
+    coop::lake_glow_sync::Install(&session);  // the lake glow is the host's roll
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
 }
 
@@ -68,6 +70,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::event_box_authority::OnDisconnect();
     coop::flyover_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
+    coop::lake_glow_sync::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

@@ -69,6 +69,14 @@ UE_FACT_FN(kRowPuppetGruntMark, "puppet_identity", L"prop_grunt_C",
            Declared);
 UE_FACT_FN(kRowPuppetSkullzone, "puppet_identity", L"skullzone_C",
            L"BndEvt__dest_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+// The lake glow's pull box takes the main player that enters it as `playerin`, whom its pullDown timer damages and drags
+// under on this machine. A puppet's touch would have this machine's glow take the other player, whose own glow does.
+UE_FACT_FN(kRowPuppetLakeGlowBegin, "puppet_identity", L"lakeglow_C",
+           L"BndEvt__lakeglow_pulling_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowPuppetLakeGlowEnd, "puppet_identity", L"lakeglow_C",
+           L"BndEvt__lakeglow_pulling_K2Node_ComponentBoundEvent_1_ComponentEndOverlapSignature__DelegateSignature",
+           Declared);
 // Not a stub: the settings apply the game calls on every actor with its int_coms interface, player bodies among them.
 UE_FACT_FN(kRowPuppetSettings, "puppet_identity", L"mainPlayer_C", L"intComs_settingsApplied", Declared);
 
@@ -110,10 +118,12 @@ const Watch kWatches[] = {
     {&kRowPuppetDreamfillDoor, kDreamfillDoor, &OnWholePre, nullptr},
     {&kRowPuppetGruntMark, kRowCount, &OnGruntPre, &OnGruntPost},
     {&kRowPuppetSkullzone, kSkullzone, &OnWholePre, nullptr},
+    {&kRowPuppetLakeGlowBegin, kLakeGlowBegin, &OnWholePre, nullptr},
+    {&kRowPuppetLakeGlowEnd, kLakeGlowEnd, &OnWholePre, nullptr},
     {&kRowPuppetSettings, kSettings, &OnSettingsPre, nullptr},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
-static_assert(kWatchCount == 18, "eighteen name watches: fifteen stubs, two runTrigger bodies, the settings apply");
+static_assert(kWatchCount == 20, "twenty name watches: seventeen stubs, two runTrigger bodies, the settings apply");
 
 constexpr int kPiTagBase = 0x50490000;  // 'PI' and the watch's index
 
@@ -127,7 +137,7 @@ RowCounter g_counters[kRowCount] = {
     {"kelura", 0}, {"orborb", 0}, {"wellTp.begin", 0}, {"wellTp.end", 0}, {"dreamBoulder", 0}, {"mapTransition", 0},
     {"trigger.openLevel", 0}, {"trigger.spikes", 0}, {"dream_climb", 0}, {"dream_jump", 0}, {"dream_run.fin", 0},
     {"dream_run.wok", 0}, {"dreamfillDoor", 0}, {"grunt", 0}, {"shower", 0}, {"birch", 0}, {"erie", 0},
-    {"skullzone", 0}, {"settings", 0}, {"radiation", 0},
+    {"skullzone", 0}, {"settings", 0}, {"radiation", 0}, {"lakeglow.begin", 0}, {"lakeglow.end", 0},
 };
 uint32_t g_logged = 0;  // a bit per row: said since the last resolve
 

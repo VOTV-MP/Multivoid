@@ -57,6 +57,7 @@
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/flyover_sync.h"
+#include "coop/world/lake_glow_sync.h"
 #include "coop/world/sirenpost_sync.h"
 #include "coop/world/wanderer_sync.h"
 #include "coop/creatures/kerfur_dress_sync.h"
@@ -186,6 +187,7 @@ void ConnectReplayForSlot(int slot) {
     coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
     coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
+    coop::lake_glow_sync::SendJoin(slot);                        // and the lake glow, on or off
     coop::printer_sync::SendJoin(slot);                          // and every printed object
     coop::screen_visit_sync::SendJoin(slot);                     // and the main desk's visitors that stand
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair

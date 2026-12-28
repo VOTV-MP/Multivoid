@@ -13,6 +13,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/cookier_sync.cpp
     src/coop/world/flyover_sync.cpp
     src/coop/world/sirenpost_sync.cpp
+    src/coop/world/lake_glow_sync.cpp
     src/coop/world/wanderer_sync.cpp
     src/coop/world/sound_relay.cpp
     src/coop/world/sound_catalog.cpp
