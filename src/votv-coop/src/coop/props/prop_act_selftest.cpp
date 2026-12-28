@@ -333,6 +333,9 @@ void RunSelftest() {
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
     check(H::KnownFamily(kVendingFamily - 1) && H::KnownFamily(kVendingFamily), "family: the churn's pour and take and the vending machine are verbs");
     check(H::KnownFamily(kLastFamily), "family: the rune's grab is a verb");
+    check(H::KnownFamily(static_cast<uint8_t>(coop::net::PropActFamily::Snowball)) &&
+              H::KnownFamily(static_cast<uint8_t>(coop::net::PropActFamily::Snowman)),
+          "family: the snowball's press and the snowman's verbs are verbs");
     // A family whose entry the registrar refused is silently absent (a pointer null, a cap passed): every one of the state and host-run
     // families, the chest to the rune, must be in the table.
     for (uint8_t id = static_cast<uint8_t>(coop::net::PropActFamily::Chest); id <= kLastFamily; ++id)

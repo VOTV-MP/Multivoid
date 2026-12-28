@@ -111,6 +111,8 @@
 #include "coop/config/config_registry_rows_dev_churn.inc"
 // The battery charger drill, the guest's second life and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_charger.inc"
+// The snowman drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_snowman.inc"
 // The state families' drill red arms (the treasure chest, the bee box): their own file, one concept.
 #include "coop/config/config_registry_rows_dev_prop_act_verb.inc"
 #include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file

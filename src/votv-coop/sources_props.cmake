@@ -68,6 +68,8 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/roomba_sync.cpp
     src/coop/props/prop_act_churn.cpp
     src/coop/props/prop_act_charger.cpp
+    src/coop/props/prop_act_snowball.cpp
+    src/coop/props/prop_act_snowman.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp

@@ -162,7 +162,21 @@ dropped at a world change. A prop the host expresses after the world is ready wi
 told once. A joiner that arrives while a client holds a hive grant receives the state before the commit; the commit's
 change then reaches it live.
 
+## Snowballs and snowmen
+
+A rolling snowball's action 4 makes a snowman and ends the snowball, so a guest's press is run by the host. The snowball's size
+is an aspect: the machine that rolls it grows it, and the host judges a guest's report (the mover's alone, never smaller, at most
+0.5 more). A snowman (`snowman_C`) is the host's world actor (`kWorldActorAllowlist`). A guest's growth of it by a bigger
+snowball, its held rock, stick, cucumber or tin hat, and its break by its own blow are asked of the host, which checks its own
+copy and its record of the asker's hand; another's blow on a guest's copy is dropped. Its stage and decorations are an aspect
+told at each `upd`, and a joiner gets them in its snapshot; the copy in the host's save is refused at the guest's load
+(`kHostBrings`, `coop/world/shared_births`), so one stands and not two. The host's save
+is loaded before its session, so the host enrols what stands once its world has settled. A host alone plays them as single player `[?]`.
+
 ## Known limits
+
+- A snowman's stage and decorations are not in the game's save: a loaded one is a bare base on every machine, as in single
+  player.
 
 - The swarm a honey take spawns is the collecting client's own copy's: no lane carries a wasp swarm yet `[?]`.
 - A hive's `full` is not in its save record; a loaded hive is full again only by its rolls.
@@ -179,6 +193,7 @@ change then reaches it live.
 | the chest family | `coop/props/prop_act_chest.cpp` |
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
+| a rolling snowball's press and size, a snowman's growth, decorations, break and look | `coop/props/prop_act_snowball.cpp`, `prop_act_snowman.cpp`; drill `coop/dev/snowman_drill` |
 | a building's own props, and their drill | `coop/props/child_prop_break`, `coop/dev/child_prop_drill` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
 | Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch`, `prop_act_self`, `prop_act_curio`, `prop_act_critter` |
