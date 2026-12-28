@@ -78,6 +78,7 @@
 #include "coop/interactables/desk_short_sync.h"
 #include "coop/world/world_sound_sync.h"
 #include "coop/interactables/atv_passenger.h"
+#include "coop/player/chair_seat.h"
 #include "coop/interactables/atv_passenger_judge.h"
 #include "coop/interactables/atv_riders.h"
 #include "coop/interactables/garbage_bin_sync.h"
@@ -296,6 +297,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::atv_riders::OnDisconnect(edge);  // after the lane's end, so the seat table's exits reached the riders' subscribers
     coop::atv_passenger_judge::OnDisconnect();  // the riders seen dead or fallen
     coop::atv_passenger::OnDisconnect(edge);  // a session end stands a seated rider up; on LastPeerLeft the host keeps its seat
+    coop::chair_seat::OnDisconnect();  // who sat where
     coop::drone_sync::OnDisconnect();
     coop::order_sync::OnDisconnect();
     coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the awaited asks and the cached gun

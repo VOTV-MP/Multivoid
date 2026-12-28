@@ -21,6 +21,8 @@
 #include "coop/interactables/woodchipper_sync.h"
 #include "coop/props/miner_bounds.h"  // what a mining rig can hold
 #include "coop/props/miner_sync.h"   // a GPU mining rig's counts and points, the host's
+#include "coop/player/chair_seat.h"        // a player's seat on a chair or a sofa
+#include "ue_wrap/devices/sit_box.h"
 #include "coop/props/child_prop_break.h"  // a bunkhouse door's break, the host's, and a client's swing at one
 #include "coop/props/detector_sync.h"  // a player's metal detector check, shown to the others
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
@@ -365,6 +367,28 @@ bool HandlePropDeviceEvent(net::Session& session,
             break;
         }
         ::coop::child_prop_break::OnHitAsk(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::ChairSeatAsk:
+    case net::ReliableKind::ChairSeatState: {
+        // A client's ask to the host, or the host's word to a client (coop/player/chair_seat). Never relayed.
+        const bool ask = msg.kind == net::ReliableKind::ChairSeatAsk;
+        net::ChairSeatPayload p{};
+        const bool from = ask ? session.role() == net::Role::Host && msg.senderPeerSlot >= 1 && msg.senderPeerSlot < net::kMaxPeers
+                              : session.role() == net::Role::Client && msg.senderPeerSlot == 0;
+        if (!from || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: %s dropped (role, slot %d or length %zu)", ask ? "ChairSeatAsk" : "ChairSeatState",
+                    msg.senderPeerSlot, static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.op > (ask ? net::kChairStand : net::kChairRefused) || p.box >= ue_wrap::sit_box::kMaxBoxes ||
+            p.slot >= net::kMaxPeers || p.reason >= net::kPropActReasons || (p.eid == 0 && (ask || p.op != net::kChairStand))) {
+            UE_LOGW("event_feed: a chair seat message from slot %d malformed -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        if (ask) ::coop::chair_seat::OnAsk(msg.senderPeerSlot, p);
+        else ::coop::chair_seat::OnState(p);
         break;
     }
     default:

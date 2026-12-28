@@ -36,6 +36,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/remote_player_ragdoll_seams.cpp
     src/coop/player/peer_ragdoll_asset.cpp
     src/coop/player/puppet_passenger.cpp
+    src/coop/player/chair_seat.cpp
     src/coop/player/local_death_edge.cpp
     src/coop/player/client_model.cpp
     src/coop/player/skin_effects.cpp

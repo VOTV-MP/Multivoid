@@ -328,3 +328,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_guest_sets.inc"
 // The drill of a skin's body and the sounds behind it, and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_skin_muffle.inc"
+// The chair drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_chair.inc"

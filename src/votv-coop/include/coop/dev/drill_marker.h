@@ -72,6 +72,7 @@ enum class Tag : uint16_t {
     kBreakBlast = 55,    // the break blast drill: a step's word in the top byte, an element id or a count below it
     kZeroGravity = 56,   // the zero gravity event's drill: a step's word in the top byte, its value below it
     kAskStuck = 57,     // the ask-stuck drill: a step's word in the top byte, its value below it
+    kChair = 59,         // the chair drill: a step's word in the top byte, its value below it
     kSkinMuffle = 60,  // the skin muffle drill: slot 1's word of what the host's body answers the sound channel
     kCount = 61,
 };
