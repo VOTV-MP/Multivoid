@@ -1,6 +1,7 @@
 // coop/dispatch/event_dispatch_ambient.cpp -- the ambient creatures and fixtures a host runs for everyone: a walking
 // tree (AmbientTreeState) and a fixture's place and state (AmbientFixtureState), the walker's pose and the
-// player it hunts (WalkerState, host to all) and whether a client's player has it on screen (WalkerSeen, client to host).
+// player it hunts (WalkerState, host to all), whether a client's player has it on screen (WalkerSeen, client to host), and
+// what the basalt pillars grew (HexPillarGrow, host to all).
 // These cases moved here from event_dispatch_prop_drive.cpp. Each case validates at the trust boundary and hands off to
 // its module. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
 // coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
@@ -11,10 +12,12 @@
 #include "coop/creatures/walker_gaze_host.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/world/ambient_fixture_sync.h"
+#include "coop/world/hexpillar_sync.h"
 
 #include "ue_wrap/core/log.h"
 
 #include <cmath>
+#include <cstddef>
 #include <cstring>
 
 namespace coop::event_feed {
@@ -103,6 +106,26 @@ bool HandleAmbientEvent(net::Session& session,
             break;
         }
         ::coop::walker_state_client::OnState(p);
+        break;
+    }
+    case net::ReliableKind::HexPillarGrow: {
+        // HOST->ALL. As long as its rows are.
+        if (session.role() == net::Role::Host) {
+            UE_LOGW("event_feed: HexPillarGrow from slot %d -- dropping (host-authored)", msg.senderPeerSlot);
+            break;
+        }
+        constexpr size_t kHead = offsetof(net::HexPillarGrowPayload, rows);
+        net::HexPillarGrowPayload p{};
+        if (msg.payloadLen <= kHead || msg.payloadLen > sizeof(p)) {
+            UE_LOGW("event_feed: HexPillarGrow payload is %zu bytes -- dropping", static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, msg.payloadLen);
+        if (p.count == 0 || p.count > net::kHexPillarRows || msg.payloadLen != kHead + p.count * sizeof(p.rows[0])) {
+            UE_LOGW("event_feed: HexPillarGrow malformed -- dropping");
+            break;
+        }
+        ::coop::hexpillar_sync::OnGrow(p);
         break;
     }
     default:

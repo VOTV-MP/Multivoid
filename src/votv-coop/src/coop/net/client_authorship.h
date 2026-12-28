@@ -332,6 +332,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::VentCrawlState:
     case ReliableKind::AmbientTreeState:
     case ReliableKind::AmbientFixtureState:
+    case ReliableKind::HexPillarGrow:
     case ReliableKind::CrematorState:
     case ReliableKind::CargoLiftState:
     case ReliableKind::CrematorHit:

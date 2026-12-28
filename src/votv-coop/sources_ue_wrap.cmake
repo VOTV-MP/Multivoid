@@ -110,6 +110,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/world/dirthole_use.cpp
     src/ue_wrap/world/shovel_dirt.cpp
     src/ue_wrap/world/dirthole_item.cpp
+    src/ue_wrap/world/hexpillar.cpp
     src/ue_wrap/world/level_instance.cpp
     src/ue_wrap/world/active_events.cpp
     src/ue_wrap/world/jellyfish_path.cpp

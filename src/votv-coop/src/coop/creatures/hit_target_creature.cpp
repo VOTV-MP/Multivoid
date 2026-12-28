@@ -11,6 +11,7 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/player/hit_intent.h"
+#include "coop/world/hexpillar_sync.h"         // a basalt pillar is struck as a creature is
 
 #include "ue_wrap/actors/int_objects.h"
 #include "ue_wrap/actors/zombie.h"
@@ -73,11 +74,13 @@ bool PassedByRed(void* creature) {
     return erie && R::IsDescendantOfAny(R::ClassOf(creature), &erie, 1);
 }
 
-// The creature the intent names: a live host Npc element of a parked family or a parked family's own prop, else null.
+// What the intent names: a live host Npc element of a parked family, a basalt pillar or a parked family's own prop, else
+// null.
 void* CreatureOf(uint32_t eid) {
     const auto id = static_cast<EL::ElementId>(eid);
     void* actor = EL::LiveActorOfType(id, EL::ElementType::Npc);
     if (!actor) {
+        if (void* const pillar = coop::hexpillar_sync::HostPillar(eid)) return pillar;
         if (coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Claim)) return nullptr;  // [dev] red claim
         return coop::family_prop::HostActorOf(id);
     }
@@ -87,8 +90,9 @@ void* CreatureOf(uint32_t eid) {
 }  // namespace
 
 uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing, bool swung) {
-    if (!c.object || !coop::npc_mirror_brain::IsMarkedMirror(c.object) ||
-        !coop::npc_mirror_brain::IsParkedClass(R::ClassOf(c.object)) || PassedByRed(c.object))
+    const bool pillar = coop::hexpillar_sync::IsMirror(c.object) && !coop::hexpillar_sync::dev::Red("claim");
+    if (!pillar && (!c.object || !coop::npc_mirror_brain::IsMarkedMirror(c.object) ||
+                    !coop::npc_mirror_brain::IsParkedClass(R::ClassOf(c.object)) || PassedByRed(c.object)))
         return EL::kInvalidId;
 
     if (!coop::hit_intent::ReadLocalSwing(c, swing)) return EL::kInvalidId;

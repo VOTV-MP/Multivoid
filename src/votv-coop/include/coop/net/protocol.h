@@ -1889,6 +1889,11 @@ enum class ReliableKind : uint16_t {
     // coop/player/hit_judge as any swing, and run through the prop's own addDamage. Never relayed; not pre-world.
     // ChildPropHitAskPayload.
     ChildPropHitAsk = 544,
+    // HOST->CLIENTS: the basalt pillars that grew since the last one, each by its element id and its growth
+    // (coop/world/hexpillar_sync), at most once a second. A client draws its copy at the higher of its own and the host's.
+    // Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world. Late join: the
+    // growth is in the pillar's WorldActorSpawn. Its length is that of its rows. HexPillarGrowPayload.
+    HexPillarGrow = 569,
     // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
     // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
     // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a
@@ -5233,6 +5238,19 @@ struct EntitySpawnPayload {
 static_assert(sizeof(EntitySpawnPayload) == 112, "EntitySpawnPayload must be 112 bytes");
 static_assert(sizeof(EntitySpawnPayload) <= 256 - 20 - 8,
               "EntitySpawnPayload must fit in one reliable datagram");
+
+// The basalt pillars that grew (HexPillarGrow): `count` rows, and no more bytes than they take.
+inline constexpr int kHexPillarRows = 25;
+struct HexPillarGrowPayload {
+    uint8_t count;    // 1 -- 1..kHexPillarRows
+    uint8_t _pad[3];  // 3 -- zeroed
+    struct Row {
+        uint32_t elementId;  // 4 -- the pillar's world-actor element
+        float    growth;     // 4 -- its growth, -0.002 to about 1
+    } rows[kHexPillarRows];  // 200
+};
+static_assert(sizeof(HexPillarGrowPayload) == 204, "HexPillarGrowPayload must be 204 bytes");
+static_assert(sizeof(HexPillarGrowPayload) <= 256 - 20 - 8, "HexPillarGrowPayload must fit in one reliable datagram");
 
 // A world actor birth (WorldActorSpawn): the class, the host-allocated element id, the transform
 // and scale, and an opaque birth blob the receiving class interprets.
