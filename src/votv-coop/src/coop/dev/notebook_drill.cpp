@@ -17,6 +17,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_record_awaits.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
@@ -337,6 +338,16 @@ void HostTick(coop::net::Session& s) {
         // The rule, asked directly: a slot that is not the holder is refused while the client holds.
         if (coop::notebook_sync::AcceptsClientRecord(book, kOtherSlot)) {
             HostFail("refusal", "the host's rule took a record from a slot that does not hold the claim");
+            return;
+        }
+        // ... unless the notebook is one the host spawned from that slot's drop: blank until its record lands.
+        const std::wstring bookKey = ue_wrap::prop::GetKeyString(book);
+        coop::prop_record_awaits::ExpectRecordFor(book, bookKey, kOtherSlot);
+        const bool owed = coop::notebook_sync::AcceptsClientRecord(book, kOtherSlot);
+        coop::prop_record_awaits::EndAwaitFrom(bookKey, kOtherSlot);
+        if (!owed || coop::notebook_sync::AcceptsClientRecord(book, kOtherSlot)) {
+            HostFail("owed", owed ? "the rule still took the slot's record after its wait ended"
+                                  : "the rule refused the record a drop owes, so the dropped notebook would stay blank");
             return;
         }
         UE_LOGI("[NOTE-DRILL] host refusal PASS -- slot %d's record is refused while slot %d holds the claim",
