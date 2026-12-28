@@ -41,4 +41,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/prop_act_port_drill_curio.cpp
     src/coop/dev/prop_act_port_drill_critter.cpp
     src/coop/dev/bucket_fill_drill.cpp
+    src/coop/dev/atv_wash_drill.cpp
 )

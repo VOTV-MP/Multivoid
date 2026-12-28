@@ -200,6 +200,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/atv_spawn_ask.cpp
     src/coop/interactables/atv_condition_sync.cpp
     src/coop/interactables/atv_part_intent.cpp
+    src/coop/interactables/atv_wash.cpp
     src/coop/interactables/atv_corrector.cpp
     src/coop/interactables/atv_hit_guard.cpp
     src/coop/interactables/atv_damage_gate.cpp
