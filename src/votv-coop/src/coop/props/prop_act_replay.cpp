@@ -272,11 +272,7 @@ bool ReplayInProgress() { return g_latch.target != nullptr; }
 
 // The host's own take or use of a prop another slot has reserved is cancelled for the round trip.
 sg::Verdict HostPre(void* target) {
-    if (!target) return sg::Verdict::Run;
-    if (!coop::prop_hold::ReservedByOther(target, 0)) {
-        coop::prop_save_data::ApplyParkedBeforeTake(target);   // the verb runs next, and a take carries off what the copy holds
-        return sg::Verdict::Run;
-    }
+    if (!target || !coop::prop_hold::ReservedByOther(target, 0)) return sg::Verdict::Run;
     ++g_hostCancels;
     ShowBusy();
     return sg::Verdict::Cancel;
