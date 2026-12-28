@@ -43,7 +43,12 @@ CFG_FLAG(blood_lane_off, "blood_lane_off", "dev", false, "VOTVCOOP_BLOOD_LANE_OF
 CFG_FLAG(world_blood_off, "world_blood_off", "dev", false, "VOTVCOOP_WORLD_BLOOD_OFF",
     "Developer red arm of the spill drill's world blood step (VOTVCOOP_RUN_SPILL): never set; on every peer. The spill lane does "
     "not take the grime_blood2_C a monster's or a body's own graph leaves (a falling body, the killer birch), so each peer "
-    "keeps its own copy's marks and no peer holds the host's: the drill must say 'rig: VERDICT spill-drill FAIL'.")
+    "keeps its own copy's marks and no peer holds the host's: the drill must say 'rig: VERDICT spill-drill FAIL'. The oil "
+    "prank's stains are taken by the same rule: oil_drill=live must say 'rig: VERDICT oil FAIL'.")
+CFG_ENUM(oil_drill, "oil_drill", "dev", "off", "off|live|join", "VOTVCOOP_OIL_DRILL",
+    "Drill (host and slot 1), the oil prank's stains (coop/dev/oil_drill.h): the host runs the prank with slot 1 in the "
+    "world (live) or before it is in (join), and slot 1 must hold each stain once at the host's place, and lose the one the "
+    "host ends. The host says 'rig: VERDICT oil'. Red: world_blood_off on the host. MUTATES the world.")
 CFG_FLAG(poo_lane_off, "poo_lane_off", "dev", false, "VOTVCOOP_POO_LANE_OFF",
     "Developer red arm of the spill drill's poo impact step (VOTVCOOP_RUN_SPILL): never set; on every peer. The spill lane "
     "does not take the grime_poo_C a prop_poo_C leaves where it strikes, so each peer keeps its own copy's splat and no "
