@@ -31,6 +31,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_cockroachnest_c", L"customevent_0", L"prop_cockroachnest_c.customevent_0", 0x6a2d5d90ab51fa2dull, 0xe81ccc09b25828b8ull},
     {L"prop_gdetec_c", L"upd", L"prop_gdetec_c.upd", 0x6a2d5d90ab51fa2dull, 0xd65e25f1835fba64ull},
     {L"prop_glowstick_col_c", L"intcoms_applycolor", L"prop_glowstick_col_c.intcoms_applycolor", 0xad83a6c162564892ull, 0x2c661717a8feb359ull},
+    {L"prop_grayfigure_c", L"receivetick", L"prop_grayfigure_c.receivetick", 0x6082ffdfa2cda429ull, 0x0ba17551529e6eadull},
     {L"prop_jar_honey_c", L"actionoptionindex", L"prop_jar_honey_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x655524b08e55e02aull},
     {L"prop_raddetec_c", L"detected", L"prop_raddetec_c.detected", 0x9df26df145b158d2ull, 0xdfccc6af172f0ae9ull},
     {L"prop_thiccfus_c", L"actionoptionindex", L"prop_thiccfus_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x557dd6d610f53e32ull},
