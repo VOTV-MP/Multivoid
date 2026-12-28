@@ -195,6 +195,7 @@
 #include "coop/dev/puppet_gravgun_drill.h"   // [dev] a puppet's gravity gun component ticks nowhere but its owner's machine
 #include "coop/dev/detector_drill.h"   // [dev] the metal detector lane: a client's checks reach the host, a forged far one does not
 #include "coop/dev/vending_drill.h"   // [dev] a vending machine's coins, buys and stock are the host's
+#include "coop/dev/furfur_drill.h"   // [dev] the Furfur haunts one player, and its sighting is the host's
 #include "coop/dev/cremator_fuel_drill.h"   // [dev] the cremator's fuel, valve and nozzle are the host's
 #include "coop/dev/erie_drill.h"   // [dev] the living Erie is the host's
 #include "coop/dev/state_events_drill.h"   // [dev] the balance, alarm and drive slots told by the game's events
@@ -547,6 +548,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::puppet_gravgun_drill::Tick(&session);  // [dev] the puppet gravity gun drill (a latched read when off)
     coop::dev::detector_drill::Tick(&session);  // [dev] the metal detector drill (a latched enum read when off)
     coop::dev::vending_drill::Tick(&session);  // [dev] the vending machine drill (a latched enum read when off)
+    coop::dev::furfur_drill::Tick(&session);  // [dev] the Furfur drill (a latched enum read when off)
     coop::dev::cremator_fuel_drill::Tick(&session);  // [dev] the cremator fuel drill (a latched enum read when off)
     coop::dev::erie_drill::Tick(&session);  // [dev] the Erie drill (a latched enum read when off)
     coop::dev::state_events_drill::Tick(&session);  // [dev] the state events drill (a latched enum read when off)

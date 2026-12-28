@@ -98,4 +98,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/self_end_drill_watch.cpp
     src/coop/dev/kerfur_colour_drill_strike.cpp
     src/coop/dev/kerfur_colour_drill_alone.cpp
+    src/coop/dev/furfur_drill.cpp
+    src/coop/dev/furfur_drill_client.cpp
+    src/coop/dev/furfur_drill_host.cpp
 )

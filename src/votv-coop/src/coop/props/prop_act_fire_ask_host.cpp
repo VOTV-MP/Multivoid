@@ -30,6 +30,12 @@ namespace {
 
 namespace EL = coop::element;
 
+uint8_t g_lighting = 0xFF;  // the slot whose light is running on the host's copy
+struct Lighting {
+    explicit Lighting(uint8_t slot) { g_lighting = slot; }
+    ~Lighting() { g_lighting = 0xFF; }
+};
+
 coop::roster_ledger::PerSlotState<detail::Slot> g_slots;
 
 // A sender still in its load window has no puppet and no hand state to judge against; MTA drops a packet from a
@@ -97,6 +103,7 @@ coop::net::Served Judge(coop::net::Session& s, uint8_t slot, const detail::Item&
         return Refused(slot, Refusal::NoTool);
     }
     // The tool's own fuel for an ignite (the game's own 10 for the lighter's second call). Only a call that ran counts as performed.
+    const Lighting lighting(slot);
     const bool ran = p.verb == 0 ? ue_wrap::prop::CallAttemptIgnite(target) : ue_wrap::prop::CallIgnite(target, detail::kToolFuel);
     if (!ran) {
         if (!detail::NotRunSaid()) {
@@ -111,6 +118,8 @@ coop::net::Served Judge(coop::net::Session& s, uint8_t slot, const detail::Item&
 }
 
 }  // namespace
+
+uint8_t LightingSlot() { return g_lighting; }
 
 namespace detail {
 

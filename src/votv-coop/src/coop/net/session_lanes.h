@@ -205,6 +205,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     // Nor is LaptopPowerIntent (a request to the host alone) or LaptopPowerState (the host's own). Both ride Default, and
     // the state is not pre-world: a joiner gets it at its world-ready.
     // PcPartsResetIntent is a request to the host alone too: not relayed, on Default, not pre-world.
+    // Nor is FurfurSeen: the host judges it; FurfurState is the host's answer to one slot.
     case ReliableKind::DeskLogLine:     // producer-symmetric
     case ReliableKind::ReelSlot:          // presser-authored
     case ReliableKind::MeadowAppend:      // presser-symmetric
