@@ -6,4 +6,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/charger_drill_guest.cpp
     src/coop/dev/charger_drill_host.cpp
     src/coop/dev/charger_drill_world.cpp
+    src/coop/dev/wheel_wash_drill.cpp
 )

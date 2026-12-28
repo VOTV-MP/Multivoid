@@ -180,6 +180,7 @@ change then reaches it live.
 | the hive family | `coop/props/prop_act_hive.cpp` |
 | the arir crate family (its alarm is the host's, its user leg the presser's) | `coop/props/prop_act_crate.cpp` |
 | a building's own props, and their drill | `coop/props/child_prop_break`, `coop/dev/child_prop_drill` |
+| a loose ATV wheel's dirt: a client's wash runs at once on its copy, what came off is asked of the host, summed to a hundredth and one ask at a time, and the dirt is the wheel's state | `coop/props/prop_act_wheel.cpp`, its drill `coop/dev/wheel_wash_drill` |
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
 | Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch`, `prop_act_self`, `prop_act_curio`, `prop_act_critter` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |
