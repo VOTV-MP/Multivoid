@@ -198,6 +198,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"fire_white_C",
     L"hexpillar_C",                // a basalt pillar, from a dug stone or a pillar's own tick; its growth rides the birth blob
                                    // and HexPillarGrow (coop/world/hexpillar_sync)
+    L"fallingBody_C",              // the falling flesh body the body saucer drops (ufoDropper_body_C)
     L"cookier_C",                  // the Cookier, placed in the map: the host's, enrolled for its walk (coop/world/cookier_sync)
     L"snowman_C",                  // a snowman, made by a rolling snowball's action 4 (coop/props/prop_act_snowman)
     L"holeBottom_C",               // the Hole Repair's bottom room and its Igetis (coop/world/hole_sync); its device is a prop

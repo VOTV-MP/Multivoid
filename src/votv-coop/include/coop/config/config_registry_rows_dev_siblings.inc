@@ -240,6 +240,8 @@
 #include "coop/config/config_registry_rows_dev_language.inc"
 // The Cookier drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_cookier.inc"
+// The body saucer's falling body: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_fallbody.inc"
 // The kerfus possessor drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_possessor.inc"
 // The radio rule drill and its reds: their own file, one concept.

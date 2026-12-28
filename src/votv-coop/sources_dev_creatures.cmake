@@ -89,6 +89,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/end_drill_trash.cpp
     src/coop/dev/end_drill_wire.cpp
     src/coop/dev/end_red.cpp
+    src/coop/dev/falling_body_drill.cpp
     src/coop/dev/gameover_drill.cpp
     src/coop/dev/kerfur_colour_drill.cpp
     src/coop/dev/kerfur_colour_drill_guest.cpp

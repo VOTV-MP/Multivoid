@@ -95,8 +95,8 @@ const NoReplayRow kNoReplayRows[] = {
     { "salt", "save-actor spawn (no lane)" },
     { "rozitalHole", "the host's controller; its parts and guards are mirrored, the rest rides hole_sync and the prop lane" },
     { "dreambase", "sleep_events: the host's dreamer is told to every client, a nightmare claims it" },
-    { "fallbody_0", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
-    { "fallbody_1", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
+    { "fallbody_0", "world-actor lane, its falling body too; its deploy rides flyover_sync (EventCue 114)" },
+    { "fallbody_1", "world-actor lane, its falling body too; its deploy rides flyover_sync (EventCue 114)" },
     { "fallcar_0", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
     // The prank layer (host-local RNG; thrown-prop outputs ride the prop lane):
     { "food", "prank special (prop lane)" }, { "drive", "prank special (prop lane)" },
