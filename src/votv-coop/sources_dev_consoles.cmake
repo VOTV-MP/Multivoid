@@ -29,6 +29,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/sat_console_drill.cpp
     src/coop/dev/sat_console_drill_holds.cpp
     src/coop/dev/sat_print_drill.cpp
+    src/coop/dev/server_alert_drill.cpp
     src/coop/dev/server_drill.cpp
     src/coop/dev/server_upgrade_drill.cpp
 )
