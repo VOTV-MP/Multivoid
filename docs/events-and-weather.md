@@ -437,7 +437,7 @@ runs `clean`. A cleaning item's use sounds are `PlaySound2D`, heard by its own p
 dip, the bucket's scoop, its water thrown out and its fuel poured (`wade_Cue`, `water_splash_Cue`, `poop_Cue`, `fuel1`,
 the last found among the loaded sounds by its name). A second pre hook sends one the item in this player's hand played,
 placed at the player with the game's `att_default`. `[V]` on the fork's build of the same change: the host's five strokes
-of a decal played on slot 1 five times; before, none. The dip is `[?]`: the fork's drill's sponge never dipped.
+of a decal played on slot 1 five times; before, none. The dip is `[?]`: the fork's drill's sponge never dipped. The 2D sounds of an act the host runs for a client (a cargo lift's button, a cremator's lever, an ATV wheel's bolt) are played at the device, not in the host's ear (`sound_relay::RunForOther`, drill `guest_act_sound_drill`).
 
 A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
 entry must be a player's own sound, its melee hit, its scrub or its cleaning item's use (a knock, a bell or a spark is refused

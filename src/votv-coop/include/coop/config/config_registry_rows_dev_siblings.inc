@@ -312,6 +312,8 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
     "starts a second game beside each one, on scratch folders. Tens of seconds at boot, in a rig's game only.")
 // The break blast drill: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_break_blast.inc"
+// The drill of the sounds of a guest's acts on the host, and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_guest_act_sound.inc"
 // The model catalog's stand-in address: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_catalog.inc"
 // The poo drill and its red arm: their own file, one concept.
