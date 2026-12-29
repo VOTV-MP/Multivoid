@@ -1,5 +1,6 @@
 // coop/props/prop_drive_host.cpp -- see coop/props/prop_drive_host.h.
 
+#include "coop/props/hung_props.h"  // a feeder: the props that hang
 #include "coop/props/body_push.h"
 #include "coop/props/prop_drive_host.h"
 
@@ -550,6 +551,7 @@ void Release(void* actor, CoastCause cause) {
 
 void OnPeerWorldReady() {
     UE_ASSERT_GAME_THREAD("prop_drive_host::OnPeerWorldReady");
+    coop::hung_props::OnPeerWorldReady();   // the joiner's copies of what hangs are awake: each gets a row from the next tick
     if (g_driven.empty()) return;
     // Every driven prop's pose goes out again on the next tick, resting ones included, so the
     // joiner parks them where the other peers already have them. MTA's ResyncForPlayer
@@ -729,14 +731,17 @@ void Pump(coop::net::Session& s, bool isHost) {
         // The order is the point: a client's rows are judged first, so the row's turn in Tick publishes what
         // this tick admitted, and the apply tick then advances the host's copies they just fed.
         coop::prop_syncer_host::Admit(s);
+        coop::hung_props::Tick();
         coop::part_wake::Tick(s, &FollowWoken);   // ahead of the publish: a row it opens goes out this tick
         Tick(s);
     }
     coop::prop_drive_stream::TickApplyAndDrive(s);
+    if (!isHost) coop::hung_props::TickClient();
 }
 
 void OnDisconnect() {
     coop::props::body_push::OnDisconnect();
+    coop::hung_props::OnDisconnect();
     coop::prop_wire_parity::OnDisconnect();
     coop::ride_claim::OnDisconnect();
     g_driven.clear();

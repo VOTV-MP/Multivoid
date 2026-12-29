@@ -42,6 +42,10 @@ void ReconcileToHostPhysics(void* actor, uint8_t physFlags);
 // simulation on over it). 0 for anything not an Aprop_C.
 uint8_t PhysFlagsOf(void* actor);
 
+// Whether flags read at a release edge say the body was let go asleep: not simulating, and none of static, frozen or sleep
+// holds it. The game's lockObject leaves a held prop so, and it hangs where it stands (coop/props/hung_props).
+bool HangsAtEdge(uint8_t physFlags);
+
 // Only the static, frozen and sleep bits of an Aprop_C, read raw (three field reads, no engine call): what a
 // cheap scan compares. 0 for anything else.
 uint8_t FlagBitsOf(void* actor);

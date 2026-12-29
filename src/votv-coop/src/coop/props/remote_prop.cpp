@@ -24,6 +24,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/bucket_sync.h"  // OnSlotLeft: a leaver's pour balances go with it
+#include "coop/props/hung_props.h"  // NoteFixed: a prop a client left hanging
 #include "coop/props/prop_drive_host.h"    // OverrideClientSyncer: a release that writes the copy ends a client's row on it
 #include "coop/props/prop_drive_stream.h"  // IsParked: the host's channel owns a parked copy
 #include "coop/props/prop_syncer_host.h"   // ElectSyncer: a thrown prop is its thrower's to sync
@@ -461,6 +462,15 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
         coop::prop_park::Unpark(propActor, meshToActOn, /*rootSimulates=*/true);
         ue_wrap::engine::SetComponentLinearVelocity(meshToActOn, payload.linVelX, payload.linVelY, payload.linVelZ);
         ue_wrap::engine::SetComponentAngularVelocity(meshToActOn, payload.angVelX, payload.angVelY, payload.angVelZ);
+        // Let go asleep: it hangs where the holder fixed it, so this copy sleeps there too instead of falling. Last, since
+        // the velocity writes above wake the body.
+        if (payload.throwSeq == 0 && payload.hasPose && coop::hung_props::Enabled() &&
+            coop::prop_wire_parity::HangsAtEdge(payload.physFlags)) {
+            const bool ran = ue_wrap::engine::PutComponentToSleep(meshToActOn);
+            UE_LOGI("remote_prop: %p was fixed in place by slot %d -- put to sleep at its pose (call ran %d)", propActor,
+                    senderSlot, ran ? 1 : 0);
+            if (senderSlot >= 1 && coop::prop_element_tracker::SessionIsHost()) coop::hung_props::NoteFixed(propActor);
+        }
         if (payload.throwSeq != 0) {   // the throw arms read the launch this copy was given
             ++g_releaseLaunches;
             g_lastReleaseLaunch = linSpeed;
