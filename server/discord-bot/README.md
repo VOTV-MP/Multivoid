@@ -9,7 +9,7 @@ The Discord bot of the project. It answers in Russian or in English.
   code explained in a room is not explained there again for ten minutes. The reply is Russian if
   the message has Russian letters; with no letters at all, the room decides.
 - A question the FAQ answers gets the first line of the answer and a link to it. The bot has no
-  answers of its own: it finds each one by its heading in the FAQ rooms, at the start and after
+  answers of its own: it finds each one by its heading in the FAQ rooms, when it connects and after
   every change there, so what is edited in the room is edited in the reply. Only in the rooms
   listed for it, never under a reply to somebody; two questions a message, the same one once an
   hour in a room, two replies a minute to one person, twenty in all.

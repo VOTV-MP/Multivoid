@@ -66,6 +66,10 @@ const HEADINGS: &[(Topic, &str, &str)] = &[
     (Topic::Voice, "Is there voice chat", "Есть голосовой чат"),
 ];
 
+/// Two answers with their links stay within the 2000 characters of a message.
+const HEADING_AT_MOST: usize = 100;
+const LINE_AT_MOST: usize = 600;
+
 /// One answer of the FAQ.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Entry {
@@ -101,8 +105,8 @@ pub fn entries(text: &str, link: &str) -> Vec<Entry> {
             found.push(Entry {
                 topic,
                 lang,
-                heading: heading.to_string(),
-                first_line: first_line.to_string(),
+                heading: cut(heading, HEADING_AT_MOST),
+                first_line: cut(first_line, LINE_AT_MOST),
                 link: link.to_string(),
             });
         }
@@ -110,13 +114,23 @@ pub fn entries(text: &str, link: &str) -> Vec<Entry> {
     found
 }
 
-/// The questions with no answer in `entries`, by the heading that is looked for.
+fn cut(text: &str, at_most: usize) -> String {
+    if text.chars().count() <= at_most {
+        return text.to_string();
+    }
+    let kept: String = text.chars().take(at_most - 1).collect();
+    kept + "\u{2026}"
+}
+
+/// The questions `entries` do not answer, by the heading that is looked for: in the languages
+/// the room is written in, or in all of them when it has no answer at all.
 pub fn missing(entries: &[Entry]) -> Vec<&'static str> {
+    let written = |lang| entries.is_empty() || entries.iter().any(|e| e.lang == lang);
     let stands = |topic, lang| entries.iter().any(|e| e.topic == topic && e.lang == lang);
     let both = HEADINGS
         .iter()
         .flat_map(|(topic, en, ru)| [(*topic, Lang::En, *en), (*topic, Lang::Ru, *ru)]);
-    both.filter(|(topic, lang, _)| !stands(*topic, *lang))
+    both.filter(|(topic, lang, _)| written(*lang) && !stands(*topic, *lang))
         .map(|(_, _, heading)| heading)
         .collect()
 }
@@ -173,7 +187,16 @@ mod tests {
     fn what_the_faq_lacks_is_named() {
         let found = entries("# What works in b421\nMost of it.", "l");
         let missing = missing(&found);
-        assert_eq!(missing.len(), HEADINGS.len() * 2 - 1);
-        assert!(!missing.contains(&"What works") && missing.contains(&"Что работает"));
+        assert_eq!(missing.len(), HEADINGS.len() - 1);
+        assert!(!missing.contains(&"What works") && !missing.contains(&"Что работает"));
+        assert_eq!(super::missing(&[]).len(), HEADINGS.len() * 2);
+    }
+
+    #[test]
+    fn a_long_line_is_cut() {
+        let page = format!("# How to install\n{}", "\u{44f}".repeat(700));
+        let line = &entries(&page, "l")[0].first_line;
+        assert_eq!(line.chars().count(), 600);
+        assert!(line.ends_with('\u{2026}'));
     }
 }

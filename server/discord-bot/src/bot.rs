@@ -9,7 +9,7 @@ use crate::commands::{Action, Ask, Commands};
 use crate::desk::Desk;
 use crate::faq_answer::FaqAnswers;
 use crate::faq_question::Questions;
-use crate::faq_reader::{self, Pages};
+use crate::faq_reader::{self, Page};
 use crate::list_source::ListSource;
 use crate::rest_error::Refused;
 use crate::settings::Settings;
@@ -97,7 +97,7 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
 
     let faq_rooms = settings.faq_rooms;
     let (faq_changed, changed) = mpsc::channel::<()>(1);
-    let (read, mut faq_read) = mpsc::channel::<Pages>(1);
+    let (read, mut faq_read) = mpsc::channel::<Page>(1);
     let (reader, reader_clock, its_rooms) = (desk.clone(), clock.clone(), faq_rooms.clone());
     let mut reading = tokio::spawn(async move {
         faq_reader::keep_reading(&reader.http, &its_rooms, &reader_clock, changed, read).await
@@ -108,7 +108,9 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
     let wanted = EventTypeFlags::INTERACTION_CREATE
         | EventTypeFlags::MESSAGE_CREATE
         | EventTypeFlags::MESSAGE_UPDATE
-        | EventTypeFlags::MESSAGE_DELETE;
+        | EventTypeFlags::MESSAGE_DELETE
+        | EventTypeFlags::MESSAGE_DELETE_BULK
+        | EventTypeFlags::READY;
     let mut hour = tokio::time::interval_at(tokio::time::Instant::now() + HOUR, HOUR);
     loop {
         tokio::select! {
@@ -128,8 +130,14 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
                     Err(_) => eprintln!("PelBot: the reading of the FAQ broke off"),
                 }
             }
-            Some(pages) = faq_read.recv() => faq.read(pages),
-            item = shard.next_event(wanted) => match item {
+            Some(page) = faq_read.recv() => faq.read(page),
+            item = shard.next_event(wanted) => { if let Some(Ok(event)) = &item {
+                if may_change_the_faq(event, &faq_rooms) {
+                    // One word already waiting covers this change too.
+                    let _ = faq_changed.try_send(());
+                }
+            }
+            match item {
                 // The library resumes and waits longer after each failure by itself.
                 None => return Fatal("the gateway closed the connection for good".to_string()),
                 Some(Err(error)) => eprintln!("PelBot: gateway: {}", match error.kind() {
@@ -146,27 +154,27 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
                     take(&desk, &mut commands, event.0, clock.now());
                 }
                 Some(Ok(Event::MessageCreate(event))) => {
-                    if faq_rooms.contains(&event.channel_id.get()) {
-                        // One word already waiting covers this change too.
-                        let _ = faq_changed.try_send(());
-                    }
                     hear(&desk, &mut codes, &mut faq, &mut ai, &event, clock.now());
                 }
-                Some(Ok(Event::MessageUpdate(event))) => {
-                    if faq_rooms.contains(&event.channel_id.get()) {
-                        let _ = faq_changed.try_send(());
-                    }
-                }
-                Some(Ok(Event::MessageDelete(event))) => {
-                    if faq_rooms.contains(&event.channel_id.get()) {
-                        let _ = faq_changed.try_send(());
-                    }
-                }
                 Some(Ok(_)) => {}
-            },
+            }}
             _ = hour.tick() => eprintln!("PelBot: {} commands in the last hour", commands.take_asked()),
         }
     }
+}
+
+/// Whether the FAQ may read otherwise after this event: a message in one of its rooms, or a new
+/// session, before which anything could have changed unseen.
+fn may_change_the_faq(event: &Event, faq_rooms: &[u64]) -> bool {
+    let room = match event {
+        Event::Ready(_) => return true,
+        Event::MessageCreate(message) => message.channel_id,
+        Event::MessageUpdate(message) => message.channel_id,
+        Event::MessageDelete(message) => message.channel_id,
+        Event::MessageDeleteBulk(messages) => messages.channel_id,
+        _ => return false,
+    };
+    faq_rooms.contains(&room.get())
 }
 
 /// One interaction: what to do is decided here, and the desk does it.

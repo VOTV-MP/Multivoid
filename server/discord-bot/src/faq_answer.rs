@@ -2,8 +2,10 @@
 //! answer and a link to the rest.
 
 use crate::code_answer::{Heard, Rooms};
+use crate::code_finder::own_words;
 use crate::faq_page::Entry;
 use crate::faq_question::{Questions, Topic};
+use crate::faq_reader::Page;
 use crate::limits::Limits;
 use crate::recent::Recent;
 use crate::texts::{Lang, IN_THE_FAQ};
@@ -25,8 +27,8 @@ pub struct FaqAnswers {
     questions: Questions,
     /// Where questions are answered; nowhere else.
     asked_in: Vec<u64>,
-    /// Each server's FAQ, as last read.
-    pages: HashMap<u64, Vec<Entry>>,
+    /// Each FAQ room, as last read.
+    pages: HashMap<u64, Page>,
     answered: Recent<(u64, Topic)>,
     limits: Limits,
 }
@@ -43,9 +45,9 @@ impl FaqAnswers {
         }
     }
 
-    /// What the FAQ rooms hold now.
-    pub fn read(&mut self, pages: HashMap<u64, Vec<Entry>>) {
-        self.pages = pages;
+    /// What an FAQ room holds now.
+    pub fn read(&mut self, page: Page) {
+        self.pages.insert(page.room, page);
     }
 
     pub fn on_message(&mut self, heard: &Heard, now: Instant) -> Option<String> {
@@ -53,15 +55,19 @@ impl FaqAnswers {
         if heard.reply || !self.asked_in.contains(&heard.room) || !self.rooms.may_answer(heard) {
             return None;
         }
-        let page = self.pages.get(&heard.guild?)?;
-        let lang = Lang::of_words(heard.text, self.rooms.russian.contains(&heard.room));
+        let text: String = own_words(heard.text).into_iter().collect();
+        let lang = Lang::of_words(&text, self.rooms.russian.contains(&heard.room));
         let answered = &self.answered;
         let entries: Vec<&Entry> = self
             .questions
-            .asked_in(heard.text)
+            .asked_in(&text)
             .into_iter()
             .filter(|topic| !answered.holds(&(heard.room, *topic), now))
-            .filter_map(|topic| page.iter().find(|e| e.topic == topic && e.lang == lang))
+            .filter_map(|topic| {
+                let here = self.pages.values().filter(|p| Some(p.guild) == heard.guild);
+                here.flat_map(|p| &p.entries)
+                    .find(|e| e.topic == topic && e.lang == lang)
+            })
             .take(AT_MOST)
             .collect();
         if entries.is_empty() || !self.limits.allow(heard.author, now) {
@@ -87,7 +93,7 @@ mod tests {
     use crate::code_answer::{Heard, Rooms};
     use crate::faq_page::entries;
     use crate::faq_question::Questions;
-    use std::collections::HashMap;
+    use crate::faq_reader::Page;
     use std::sync::Arc;
     use std::time::{Duration, Instant};
 
@@ -111,7 +117,11 @@ mod tests {
             Questions::built_in().unwrap(),
             vec![ROOM, 21, 22],
         );
-        answers.read(HashMap::from([(HOME, entries(PAGE, "l"))]));
+        answers.read(Page {
+            room: 25,
+            guild: HOME,
+            entries: entries(PAGE, "l"),
+        });
         answers
     }
 
@@ -169,6 +179,36 @@ mod tests {
         assert!(!at(ROOM, 2, AGAIN_AFTER - Duration::from_secs(1)));
         assert!(at(21, 3, Duration::from_secs(5)), "another room");
         assert!(at(ROOM, 4, AGAIN_AFTER));
+    }
+
+    #[test]
+    fn a_quote_and_a_link_are_not_the_persons_question() {
+        for text in [
+            "> how do i change my skin?\nits in the skins tab",
+            ">>> how do i change my skin?",
+            "https://example.test/how-do-i-change-my-skin?",
+        ] {
+            let said = answers().on_message(&heard(ROOM, 1, text), Instant::now());
+            assert_eq!(said, None, "{text}");
+        }
+    }
+
+    #[test]
+    fn two_a_minute_to_one_person() {
+        let mut answers = answers();
+        let now = Instant::now();
+        let mut said = |room, author, text| {
+            answers
+                .on_message(&heard(room, author, text), now)
+                .is_some()
+        };
+        assert!(said(ROOM, 1, "how do i change my skin"));
+        assert!(said(ROOM, 1, "how do i change my name"));
+        assert!(!said(21, 1, "how do i change my skin"));
+        assert!(
+            said(21, 2, "how do i change my skin"),
+            "still unanswered there"
+        );
     }
 
     #[test]

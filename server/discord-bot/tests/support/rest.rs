@@ -51,6 +51,8 @@ pub struct World {
     pub no_files_room: Option<u64>,
     /// What each room holds, newest first, as Discord lists it.
     pub rooms: HashMap<u64, Vec<Value>>,
+    /// The room Discord will not show.
+    pub hidden_room: Option<u64>,
     /// Each server's commands, as written.
     commands: HashMap<String, Value>,
 }
@@ -93,6 +95,11 @@ impl World {
                 }
                 let held = self.commands.get(*guild).cloned();
                 reply(200, held.unwrap_or_else(|| json!([])))
+            }
+            ("GET", ["api", "v10", "channels", room, ..])
+                if self.hidden_room.is_some_and(|r| r.to_string() == *room) =>
+            {
+                reply(403, json!({"code": 50001, "message": "Missing Access"}))
             }
             ("GET", ["api", "v10", "channels", room]) => reply(
                 200,

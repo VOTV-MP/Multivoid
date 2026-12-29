@@ -139,7 +139,11 @@ fn group(words: &str, shared: &HashMap<&str, Group>) -> Option<Group> {
     for phrase in words.split(" | ") {
         if phrase.starts_with('@') {
             group.extend(shared.get(phrase)?.iter().cloned());
-        } else if phrase.trim() != phrase || phrase.is_empty() || phrase == "not" {
+        } else if phrase.trim() != phrase
+            || phrase.is_empty()
+            || phrase.contains(['|', '\t'])
+            || phrase == "not"
+        {
             return None;
         } else {
             group.push(phrase.split(' ').map(str::to_string).collect());
@@ -172,9 +176,6 @@ fn sentences(text: &str) -> Vec<Vec<String>> {
     let mut sentences = vec![Vec::new()];
     for line in text.lines() {
         for piece in line.split_whitespace() {
-            if piece.contains("://") {
-                continue;
-            }
             let word = piece.trim_matches(|c: char| !c.is_alphanumeric() && c != '.');
             let word = word.trim_end_matches('.');
             let parts = word.split(|c: char| !c.is_alphanumeric() && !"'.-".contains(c));
@@ -260,7 +261,6 @@ mod tests {
             "people keep asking when 0.10 lol",
             "i cant connect the drive to the reel",
             "новая версия гезры ломает вещи",
-            "https://example.test/how-to-install-mod?",
             "```\nhow do i install this mod\n```",
         ] {
             assert_eq!(asks(text), [], "{text}");
@@ -279,6 +279,9 @@ mod tests {
             "Skin\t@nobody",
             "Skin\thow\tnot",
             "Skin\thow |  | where",
+            "Skin\thow |",
+            "Skin\thow|where",
+            "Skin\thow\tnot\ta\tb",
         ] {
             assert!(
                 Questions::parse(&format!("{shared}{bad}")).is_none(),

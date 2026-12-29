@@ -29,6 +29,8 @@ const RUSSIAN: u64 = 21;
 const QUIET: u64 = 22;
 const CLOSED: u64 = 23;
 const FAQ: u64 = 25;
+const SKIN_ANSWERS: &str = "### How do I change my skin?\nOpen Skins.\n### Как сменить скин?\n\
+                            Есть экран «Скины».";
 const STAFF: u64 = 30;
 const TRIAL: u64 = 40;
 const NOTICE: u64 = 99;
@@ -326,9 +328,31 @@ async fn made_with_ai(world: &World) {
     assert_eq!(world.files_under(20), [1, 0], "refused, then without it");
 }
 
+/// The FAQ is read again after `event`.
+async fn faq_changes(world: &World, event: Order) {
+    let reads = |calls: &[Call]| {
+        let room = format!("/api/v10/channels/{FAQ}");
+        calls
+            .iter()
+            .filter(|c| c.method == "GET" && c.path == room)
+            .count()
+    };
+    let before = reads(&world.rest.calls());
+    world.gateway.order(event);
+    tokio::time::sleep(QUIET_FOR).await;
+    world.clock.turn(5);
+    let again = |calls: &[Call]| reads(calls) == before + 1;
+    world.rest.wait("the FAQ read again", again).await;
+    tokio::time::sleep(QUIET_FOR).await;
+}
+
 /// A question of the FAQ gets the first line of the answer and its link, both from the room as it
-/// is now: a changed answer changes the reply.
+/// is now: a changed answer changes the reply, and a room that cannot be read changes nothing.
 async fn questions_of_the_faq(world: &World) {
+    let skin = message(900, FAQ, 2, SKIN_ANSWERS);
+    let name = message(901, FAQ, 2, "### Как сменить имя?\nВ профиле.");
+    world.rest.world().rooms.insert(FAQ, vec![skin.clone()]);
+    faq_changes(world, Order::Event("MESSAGE_CREATE", skin.clone())).await;
     let link = |id: u64| format!("<https://discord.com/channels/11/{FAQ}/{id}>");
     world.says(message(30, ROOM, 120, "how do i change my skin"));
     let expected = format!(
@@ -338,30 +362,24 @@ async fn questions_of_the_faq(world: &World) {
     assert_eq!(world.reply(30).await, expected);
     world.says(message(31, ROOM, 121, "how do i change my skin?"));
     world.says(as_a_reply(message(32, RUSSIAN, 122, "как скин поменять?")));
-    world.says(message(33, RUSSIAN, 123, "как установить мод?"));
+    world.says(message(33, RUSSIAN, 123, "как ник поменять?"));
 
-    let asked = |calls: &[Call]| {
-        let page = format!("/api/v10/channels/{FAQ}/messages");
-        calls
-            .iter()
-            .filter(|c| c.method == "GET" && c.path == page)
-            .count()
-    };
-    let before = asked(&world.rest.calls());
-    let changed = message(901, FAQ, 2, "### Как сменить скин?\nЕсть экран «Скины».");
-    world.rest.world().rooms.insert(FAQ, vec![changed.clone()]);
-    world.gateway.order(Order::Event("MESSAGE_UPDATE", changed));
-    tokio::time::sleep(QUIET_FOR).await;
-    world.clock.turn(5);
-    let again = |calls: &[Call]| asked(calls) == before + 1;
-    world.rest.wait("the FAQ read again", again).await;
-    tokio::time::sleep(QUIET_FOR).await;
+    world.rest.world().hidden_room = Some(FAQ);
+    faq_changes(world, Order::Event("MESSAGE_UPDATE", skin.clone())).await;
     world.says(message(34, RUSSIAN, 124, "как скин поменять?"));
     let expected = format!(
         "Есть экран «Скины».\n-# Из FAQ: [Как сменить скин?]({})",
-        link(901)
+        link(900)
     );
     assert_eq!(world.reply(34).await, expected);
+
+    world.rest.world().hidden_room = None;
+    world.rest.world().rooms.insert(FAQ, vec![name]);
+    let gone = json!({"ids": ["900"], "channel_id": FAQ.to_string(), "guild_id": "11"});
+    faq_changes(world, Order::Event("MESSAGE_DELETE_BULK", gone)).await;
+    world.says(message(35, RUSSIAN, 125, "как ник поменять?"));
+    let expected = format!("В профиле.\n-# Из FAQ: [Как сменить имя?]({})", link(901));
+    assert_eq!(world.reply(35).await, expected);
     let replied = world.replied_to();
     assert!((31..34).all(|id| !replied.contains(&id)), "{replied:?}");
 }
@@ -547,9 +565,6 @@ fn the_whole_bot() {
     in_child("the_whole_bot", 0, || async {
         let world = World::start().await;
         world.rest.world().limit_once = true;
-        let page = "### How do I change my skin?\nOpen Skins.";
-        let page = message(900, FAQ, 2, page);
-        world.rest.world().rooms.insert(FAQ, vec![page]);
         tokio::select! {
             fatal = world.bot() => panic!("the bot stopped: {fatal:?}"),
             () = first_life(&world) => {}
