@@ -6,6 +6,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
@@ -14,6 +15,7 @@
 
 #include <cstdint>
 #include <cstring>
+#include <vector>
 
 namespace ue_wrap::atv_passenger_seat {
 namespace {
@@ -52,6 +54,48 @@ void WriteAt(void* obj, int32_t offset, const T& v) {
     if (offset >= 0 && obj && R::IsLive(obj)) std::memcpy(static_cast<uint8_t*>(obj) + offset, &v, sizeof(T));
 }
 
+constexpr float kKerfurAtSeatCm = 300.f;
+
+// The kerfurs near a sit box, without collision while this lives. A kerfur's skins are subclasses of its class.
+class KerfursAside {
+public:
+    explicit KerfursAside(void* box) {
+        void* const cls = object_index::ClassByName(L"kerfurOmega_C");
+        if (!cls || !engine::TryGetActorLocation(box, at_)) return;
+        object_index::ForEachInstanceOfKind(cls, [](void* ctx, void* o, int32_t) {
+            auto* const self = static_cast<KerfursAside*>(ctx);
+            FVector at{};
+            if (!R::IsLive(o) || R::NameStartsWith(R::NameOf(o), L"Default__") || !engine::TryGetActorLocation(o, at)) return;
+            const float dx = at.X - self->at_.X, dy = at.Y - self->at_.Y, dz = at.Z - self->at_.Z;
+            if (dx * dx + dy * dy + dz * dz < kKerfurAtSeatCm * kKerfurAtSeatCm) self->near_.push_back(o);
+        }, this);
+        // Written after the walk: a collision write runs the engine's own code. One whose collision is off already is left.
+        for (void*& kerfur : near_)
+            if (!Collides(kerfur) || !engine::SetActorEnableCollision(kerfur, false)) kerfur = nullptr;
+    }
+    ~KerfursAside() {
+        for (void* const kerfur : near_)
+            if (kerfur && R::IsLive(kerfur)) engine::SetActorEnableCollision(kerfur, true);
+    }
+    KerfursAside(const KerfursAside&) = delete;
+    KerfursAside& operator=(const KerfursAside&) = delete;
+
+private:
+    static bool Collides(void* actor) {
+        ParamFrame pf(R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetActorEnableCollision"));
+        return pf.valid() && Call(actor, pf) && pf.Get<bool>(L"ReturnValue");
+    }
+
+    FVector at_{};
+    std::vector<void*> near_;  // read inside the one game-thread call this lives for, never kept past it
+};
+
+bool RunSit(void* player, void* atv, void* box) {
+    ParamFrame pf(R::FindDispatchFunctionCached(R::ClassOf(player), L"sit"));
+    return pf.valid() && pf.Set<void*>(L"actor", atv) && pf.Set<void*>(L"component", nullptr) &&
+           pf.Set<void*>(L"place", box) && Call(player, pf);
+}
+
 }  // namespace
 
 void* SpawnSitBox(void* atv, const FVector& loc, const FRotator& rot) {
@@ -72,12 +116,11 @@ void* SpawnSitBox(void* atv, const FVector& loc, const FRotator& rot) {
     return box;
 }
 
-bool Sit(void* player, void* atv, void* box) {
+bool Sit(void* player, void* atv, void* box, bool pastKerfurs) {
     if (!player || !atv || !box || !R::IsLive(player)) return false;
-    void* f = R::FindDispatchFunctionCached(R::ClassOf(player), L"sit");
-    ParamFrame pf(f);
-    return f && pf.valid() && pf.Set<void*>(L"actor", atv) && pf.Set<void*>(L"component", nullptr) &&
-           pf.Set<void*>(L"place", box) && Call(player, pf);
+    if (!pastKerfurs) return RunSit(player, atv, box);
+    const KerfursAside aside(box);
+    return RunSit(player, atv, box);
 }
 
 bool Unsit(void* player) {

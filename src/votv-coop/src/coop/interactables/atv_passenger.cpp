@@ -385,10 +385,12 @@ void Board(uint8_t seat) {
     if (!failed && E::ReadMainPlayerRagdollState(me, ragdoll, dead) && (ragdoll || dead)) failed = "the player is down";
     if (!failed && PawnHeld(me)) failed = "the player sits or hangs on something else";
     void* on = nullptr;
+    // The seat drill's red `kerfur_kept`: a kerfur beside the ATV stands in the game's reach test.
+    static const bool s_redKerfur = coop::dev::atv_seat_arm::Is("kerfur_kept");
     if (!failed) {
         g_rec.box.Set(SB::SpawnSitBox(atv, loc, rot));
         if (!g_rec.box.Alive()) failed = "the sit box was not made";
-        else if (!SB::Sit(me, atv, g_rec.box.Get()) || !E::ReadMainPlayerSittingOn(me, on) || on != atv)
+        else if (!SB::Sit(me, atv, g_rec.box.Get(), !s_redKerfur) || !E::ReadMainPlayerSittingOn(me, on) || on != atv)
             failed = "the game's sit did not take";
     }
     if (failed) {
