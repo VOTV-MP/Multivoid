@@ -143,6 +143,8 @@ bool PressSeat(const std::string& step, uint8_t ask);
 // PressSeat and the wait until the rider sits and has settled at a seat's place. A sit that did not take after the host's accept is
 // a FAIL at `step` with the sit's reads. False when the run ended or a verdict was said.
 bool Board(const std::string& step, uint8_t ask);
+// The rider's own copy of a kerfur stands on the line from it to seat `seat`, met by the object types the game's sit asks of.
+bool KerfurInTheWay(int seat);
 bool AtASeat();   // the player's place in the ATV's axes is at one of the three seats' places
 // A leave of the rider's own seat by the game's get-off key, a ragdoll, a death or the mod's teleport; `leavesSent` is how many leaves
 // this machine sent the host while it ran. False when the run ended or an INVALID was said.
@@ -176,6 +178,7 @@ bool HostSitAgain();        // the driver's seat taken again
 bool HostJudgeRows();       // step 3: the first client's sit judged in-process on a test ATV with rows held by nobody
 bool HostRefusesTp();       // step 5: the /tp order on the seated first client, which must answer Seated
 bool HostKerfurRides();     // the host's kerfur seated on the drill's ATV
+bool HostStandsKerfur(int seat);   // a kerfur stood between the first client and seat `seat`, the same one each time
 bool HostDestroys();        // the drill's ATV destroyed
 
 }  // namespace coop::dev::atv_seat_drill::detail

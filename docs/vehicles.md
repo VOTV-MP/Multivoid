@@ -249,6 +249,8 @@ already sits or hangs on something; a sit that does not take anyway, or a player
 with a leave. Every other peer seats the rider's body like the driver's (`coop/player/puppet_passenger`): its actor leans with the ATV and stands
 where the seat pose, which draws the body behind and above its actor, puts the pelvis on the deck, at the place the game's own
 kerfur sits. The rider's own hidden capsule sits elsewhere, higher.
+The game's sit traces a capsule from the player to the seat and ignores the ATV alone, so a kerfur standing there makes the
+seat "unreachable". The kerfurs within 3 m of the seat have no collision for that one call (`ue_wrap/devices/atv_passenger_seat`).
 A rider leaves by the game's get-off key; the game's other unsits, its death, a teleport of the mod's and the session's end
 end the seat alike, and so does the game's own sit taking the rider to another seat, where nothing is unsat. The host frees a rider's seat on the rider's own leave, at the rider's departure, and on the death or the
 fall into a ragdoll it sees of the rider's puppet; the ATV's end frees every row. A leave the transport refused is sent
@@ -261,7 +263,7 @@ joins and it has an element id (`[?]` not run in the game). A rider stays when
 the driver leaves. An ATV with a rider is not carried: the host refuses the takeover, and a
 carry already held is let go. The drill `coop/dev/atv_seat_drill` judges it on two
 peers and on three: a boarding, every way off, a driver who leaves, a kerfur beside a rider, the ATV's end, and a client that joins
-again and finds the host seated. The `atv_seat` arm of `coop/dev/host_keep_drill` judges the last leave of a host who
+again and finds the host seated; its run `kerfur` boards past a kerfur stood in the way. The `atv_seat` arm of `coop/dev/host_keep_drill` judges the last leave of a host who
 rides: its record, the ATV's row and its sit, then the row on a rejoiner's copy (`[?]` not run yet).
 
 The kerfur passenger is the host's. The ATV's own sit asks every kerfur to come (`tryToOccupyCar`) and its dismount
