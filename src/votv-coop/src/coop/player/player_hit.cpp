@@ -93,7 +93,8 @@ bool FiniteWithin(const float (&v)[3]) {
 // The format check of OnReceived: the host authors the hit, so nothing here weighs its size.
 bool WellFormed(const coop::net::PlayerHitPayload& p) {
     return (p.verb == coop::net::kPlayerHitVerbAddDamage || p.verb == coop::net::kPlayerHitVerbPunch ||
-            p.verb == coop::net::kPlayerHitVerbForceDrop || p.verb == coop::net::kPlayerHitVerbPlain) &&
+            p.verb == coop::net::kPlayerHitVerbForceDrop || p.verb == coop::net::kPlayerHitVerbPlain ||
+            p.verb == coop::net::kPlayerHitVerbKnockDown) &&
            p.bone < coop::net::kPlayerHitBoneCount && p.cue < coop::net::kPlayerHitCueCount && std::isfinite(p.damage) &&
            p.damage >= 0.f &&
            FiniteWithin(p.v0) && FiniteWithin(p.v1) && FiniteWithin(p.v2);
@@ -183,6 +184,13 @@ void Apply(const coop::net::PlayerHitPayload& p) {
     }
     if (p.verb == coop::net::kPlayerHitVerbForceDrop) {
         LetGo(body);
+        return;
+    }
+    if (p.verb == coop::net::kPlayerHitVerbKnockDown) {
+        const ApplyScope scope;
+        const bool fell = EN::SetMainPlayerRagdollMode(body, /*ragdoll=*/true, /*passOut=*/false, /*death=*/false);
+        if (fell) ++g_applied; else ++g_failedApplies;
+        UE_LOGI("[HIT] applied verb=knock-down ok=%d", fell ? 1 : 0);
         return;
     }
     // addDamage's `actor` and the damage verb's `source` are the creature's copy on this machine, so the Blueprint's

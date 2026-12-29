@@ -535,16 +535,47 @@ void WatchMirrorHit(const sg::Call& c) {
                 R::ClassNameOf(c.callerObject).c_str());
 }
 
+// A ghost car (ghostcar_C, a prop its box mints) that hits a player at speed knocks them down and does no damage. The host's car
+// decides for every player: its hit on a puppet is sent to the puppet's peer, and a client's copy, which follows the host's by
+// its pose stream and could strike at another moment or not at all, knocks nobody down. Game thread.
+bool GhostCarHits(const sg::Call& c) {
+    static const bool s_red = coop::config::ResolveEnum(::coop::config_registry::rows::ghost_car_red) == "hit";   // [dev]
+    return !s_red && c.callerObject && R::ClassNameOf(c.callerObject) == L"ghostcar_C";
+}
+
+void DeliverKnockDown(const sg::Call& c) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->connected() || s->role() != coop::net::Role::Host || !GhostCarHits(c)) return;
+    const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
+    if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
+    coop::net::PlayerHitPayload p{};
+    p.verb = coop::net::kPlayerHitVerbKnockDown;
+    if (!coop::player_hit::Deliver(slot, p)) return;
+    ++g_delivered;
+    UE_LOGI("[HIT] sent a ghost car's knock-down to slot %u", static_cast<unsigned>(slot));
+}
+
+// CLIENT: whether this is a ghost car's copy knocking this machine's own player down.
+bool CopyKnocksDown(const sg::Call& c) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    return s && s->connected() && s->role() == coop::net::Role::Client && coop::players::Registry::Get().IsLocal(c.object) &&
+           GhostCarHits(c);
+}
+
 sg::Verdict OnHitVerbPre(const sg::Call& c) {
     if (!c.object) return sg::Verdict::Run;
     const bool ragdoll = c.tag == kRagdollTag;
     const bool punch   = c.tag == kPunchTag;
     if (!coop::players::Registry::Get().IsPuppet(c.object)) {
-        if (!ragdoll) WatchMirrorHit(c);
+        if (ragdoll) return CopyKnocksDown(c) ? sg::Verdict::Cancel : sg::Verdict::Run;
+        WatchMirrorHit(c);
         return sg::Verdict::Run;
     }
     NoteRefused(ragdoll ? "ragdollMode" : punch ? "punch" : "addDamage", c.object);
-    if (!ragdoll) DeliverToOwner(c, punch);
+    if (ragdoll)
+        DeliverKnockDown(c);
+    else
+        DeliverToOwner(c, punch);
     return sg::Verdict::Cancel;
 }
 
