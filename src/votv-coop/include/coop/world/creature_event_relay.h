@@ -11,8 +11,8 @@
 //     before it was installed, and refuses the mirror's own setEvent once the bind made an entry (a bind the relay
 //     cannot take makes none, and that mirror counts its own). The client's count is the sum of these keyed
 //     registrations and its own events; a mirror's end and the session's end retract them; a world change drops them.
-//   - PER VIEWER: killerwisp_C, fossilhound_C, antibreather_C and eg_C compute their event from the local camera or
-//     player 0; the host's relay skips them and their mirror's own call runs (counted per eid, PerViewerTrues).
+//   - PER VIEWER: killerwisp_C, fossilhound_C, antibreather_C, centipedeHead_C and eg_C compute their event from the
+//     local camera or player 0; the host's relay skips them and their mirror's own call runs (counted per eid, PerViewerTrues).
 
 #pragma once
 

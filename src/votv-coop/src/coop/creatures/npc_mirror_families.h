@@ -114,8 +114,12 @@ inline bool HasPresentation(const Family& family) {
     return family.meshParent.component || family.animClass || family.setUp;
 }
 
-inline constexpr size_t kFamilyCount = 32;
+inline constexpr size_t kFamilyCount = 33;
 extern const Family kFamilies[];  // kFamilyCount rows
+
+// centipedeHead_C's entries that its copy's body hangs on, which the red arms of wolfgang_drill refuse.
+inline constexpr int32_t kWolfgangBegin = 12586;  // ReceiveBeginPlay: births the body
+inline constexpr int32_t kWolfgangEnd = 15741;    // ReceiveDestroyed: ends it
 
 // Resolve every row's class name to an FName; true once they all are. Install asks for it, and the lookups below ask
 // for it themselves. Game thread.

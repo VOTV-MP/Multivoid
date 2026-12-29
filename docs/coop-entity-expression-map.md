@@ -261,7 +261,7 @@ retired at its end of play `[?]`. `[V]` for the swarm wisp and for the coloured 
 them) moves the gamemode's event count, which drives a peer's threat music, its sleep refusal and its save gate. Its mirror's
 own calls are refused once the relay binds it; the host's count for that creature crosses whole by its element id and is applied
 to the mirror's registration, after the mirror's own registrations from before its install are taken back, and taken back again
-at its end (`coop/world/creature_event_relay`). The killer wisp, the fossilhound, the antibreather and the egg compute their
+at its end (`coop/world/creature_event_relay`). The killer wisp, the fossilhound, the antibreather, Wolfgang and the egg compute their
 event from the local camera, render state or player 0 and keep their own per peer. `[RD]`
 
 **A parked creature's brain.** A mirror of the zombie family, the fossilhound or a coloured wisp runs none of its
@@ -297,7 +297,7 @@ the deferred spawn and the player told (`coop/world/shared_births`) `[?]`.
 *The mirror.* It is marked between the two halves of its spawn (`coop/creatures/npc_mirror_brain`) and runs
 the game's Blueprint for the eye, with the twelve entries that decide refused (the wander, the target, the
 leave, the fire verdict); its actor tick is kept for the turn toward its target. The mirror tick is a column of the
-family table (`npc_mirror_families`): the wisp, the Octa and the deer keep the actor tick, every other character loses
+family table (`npc_mirror_families`): the wisp, the Octa, the deer and Wolfgang keep the actor tick, most other characters lose
 it, and the movement tick is always off. `[V]` (the refusals: `octa_drill` measure; the kept tick `[RD]`)
 
 *The attack.* The host's two decisions cross as `GeomOctaEvent` (`coop/creatures/geom_octa_sync`, the default lane,

@@ -82,6 +82,7 @@ UE_FACT_FN(kRowSlapper, "npc_mirror_brain", L"arirSlapper_C", L"ExecuteUbergraph
 UE_FACT_FN(kRowGunStealer, "npc_mirror_brain", L"npc_arirGunStealer_C", L"ExecuteUbergraph_npc_arirGunStealer",
            Declared);
 UE_FACT_FN(kRowMurderfur, "npc_mirror_brain", L"murderKerfur_C", L"ExecuteUbergraph_murderKerfur", Declared);
+UE_FACT_FN(kRowWolfgang, "npc_mirror_brain", L"centipedeHead_C", L"ExecuteUbergraph_centipedeHead", Declared);
 // The kerfur Omega's graphs; their entries are npc_mirror_omega_rows.h.
 UE_FACT_FN(kRowOmega, "npc_mirror_brain", L"kerfurOmega_C", L"ExecuteUbergraph_kerfurOmega", Declared);
 UE_FACT_FN(kRowOmegaMynet, "npc_mirror_brain", L"kerfurOmega_mynet_C", L"ExecuteUbergraph_kerfurOmega_mynet",
@@ -199,6 +200,23 @@ constexpr int32_t kGeomOcta[] = {
     725, 753, 781, 6224,
     809, 980, 1008, 1036,
     1064, 1826, 1854, 1882,
+};
+
+// centipedeHead_C, Wolfgang; its young run this graph too. Its body is some thirty actors of no lane, so
+// each copy makes and pulls its own. Refused with the rest: the search for food and its paths, the doors it opens, the
+// kick at what lies near, and the bite, which ends food and at the 35th bears its parent's egg timer.
+constexpr int32_t kWolfgang[] = {
+    // BeginPlay: the segments, and four timers whose bodies are refused. The young it bears where a
+    // parentWolfgang_C stands (a saved marker that draws nothing) are creatures, so a guest's game refuses them and the
+    // host's come as copies of their own.
+    kWolfgangBegin,
+    // ReceiveDestroyed: the segments go, and the event count is given back.
+    kWolfgangEnd,
+    // the per-viewer loop, every 0.25 s: this camera within 100 m counts the event, as the hound's does.
+    15,
+    // ReceiveTick: the segments follow the head by this machine's own ground. Its movement input moves nothing, since
+    // the movement tick is parked.
+    12984,
 };
 
 // The four below copy their creature's look and sound, and nothing they decide: what each shows beside these entries
@@ -606,6 +624,7 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_ArirSlapper, &kRowSlapper, nullptr, 0, nullptr, 0, &SetUpArirFollower, true, nullptr},
     {P::name::NpcClass_ArirGunStealer, &kRowGunStealer, kArirGunStealer, std::size(kArirGunStealer), nullptr, 0,
      &SetUpGunStealer, true, nullptr},
+    {P::name::NpcClass_Wolfgang, &kRowWolfgang, kWolfgang, std::size(kWolfgang), nullptr, 0, nullptr, true, nullptr},
     {P::name::PropClass_MurderKerfur, &kRowMurderfur, kMurderfur, std::size(kMurderfur), nullptr, 0, &SetUpMurderfur,
      false, nullptr, false, kMurderfurLooks, std::size(kMurderfurLooks)},
     // The kerfur Omega, one row per graph of its family. The gamer keeps its actor tick: its own entry runs on it.

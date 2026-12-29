@@ -243,6 +243,13 @@ bool PassTakes(void* actor, int32_t entry, const uint8_t* locals) {
 
 RefusedListener g_refusedListener = nullptr;
 
+// [dev] wolfgang_red: Wolfgang's copy is refused its start (`body`) or its end (`end`).
+bool WolfgangRed(const Family& f, int32_t entry) {
+    static const std::string s_red = coop::config::ResolveEnum(::coop::config_registry::rows::wolfgang_red);
+    if (s_red == "off" || f.cls != ue_wrap::profile::name::NpcClass_Wolfgang) return false;
+    return entry == (s_red == "body" ? kWolfgangBegin : kWolfgangEnd);
+}
+
 // Before a parked class's graph runs: a marked mirror's entry runs when its family's row lists it, and is refused
 // otherwise. No session test: a mirror world can outlive its session, and the mark alone says what the body is. A body
 // that is no mirror always runs; with the show marks on, a host creature's run takes its scope mark.
@@ -255,7 +262,7 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
     }
     const int32_t entry = EntryOf(g_watches[row], call);
     if (t_pass.open && PassTakes(call.object, entry, call.locals)) return sg::Verdict::Run;
-    if (Allowed(kFamilies[row], entry)) return sg::Verdict::Run;
+    if (Allowed(kFamilies[row], entry) && !WolfgangRed(kFamilies[row], entry)) return sg::Verdict::Run;
     // [dev] murderfur_red=brain: the murder kerfur's copy keeps its brain.
     if (coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Brain) &&
         std::wcscmp(kFamilies[row].cls, ue_wrap::profile::name::PropClass_MurderKerfur) == 0)
