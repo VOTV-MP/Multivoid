@@ -100,6 +100,18 @@ std::string RunCommand(int, const std::string& command) {
     const uint32_t eid = gap == std::string::npos ? 0u : static_cast<uint32_t>(std::strtoul(command.c_str() + gap, nullptr, 10));
     const std::string verb = command.substr(0, gap);
     if (verb == "see") return See(eid);
+    if (verb == "flip") {  // this copy turned on by hand, as the log's was
+        ue_wrap::CachedObjRef copy;
+        TU::OnGT([&] {
+            copy.Set(KerfusOf(eid));
+            if (copy.Get()) UK::WriteActive(copy.Get(), true);
+        });
+        const bool back = TU::Poll("the copy to be off again", 5, [&] {
+            bool on = true;
+            return copy.Get() && UK::ReadActive(copy.Get(), on) && !on;
+        });
+        return back ? "ok" : "FAIL the guest's copy stayed on while the host's is off";
+    }
     if (verb == "drag") {
         void* k = nullptr;
         TU::OnGT([&] { k = KerfusOf(eid); });
@@ -198,6 +210,10 @@ void Lead() {
     const float came = Dist(was.at, Look(k).at);
     if (came < kCameCm) return TU::Invalid("the host dragged it %.0f cm", came);
     if (!SeenTogether(k, eid)) return;
+    TU::StepPassed();
+
+    TU::StepIs("flip");
+    if (!TU::Asked(TU::Text("flip %u", eid), 30)) return;
     TU::StepPassed();
 
     TU::StepIs("guest");

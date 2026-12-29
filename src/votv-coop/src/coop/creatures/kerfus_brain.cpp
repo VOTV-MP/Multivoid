@@ -2,6 +2,7 @@
 
 #include "coop/creatures/kerfus_brain.h"
 
+#include "coop/creatures/kerfus_state.h"
 #include "coop/creatures/kerfus_wheel.h"
 #include "coop/net/session.h"
 #include "coop/props/rider_hold.h"
@@ -105,6 +106,7 @@ sg::Verdict OnBrainPre(const sg::Call& c) {
     if (row == 0 && c.object) {  // the tick
         StillPawn(c.object);
         coop::kerfus_wheel::OnTick(c.object);
+        coop::kerfus_state::KeepHostsWord(c.object);
     }
     if (row < kBrainCount) {
         ++g_refused[row];
