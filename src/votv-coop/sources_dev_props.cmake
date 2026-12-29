@@ -57,4 +57,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/row_pen_hold.cpp
     src/coop/dev/snowman_drill.cpp
     src/coop/dev/ride_drill.cpp
+    src/coop/dev/wire_drill.cpp
 )

@@ -195,7 +195,7 @@ bool HandleDevEvent(net::Session& session,
 // ways, a client's to the host and the host's to the others: the module reads the role and the slot. A level building's own
 // prop (ChildPropBreak, ChildPropHitAsk) and a player's seat on a chair (ChairSeatAsk, ChairSeatState) are checked here in full;
 // of a guest's wall or nail (BuildPlaceAsk, BuildPlaceRefused) the role, the slot and the length are, and coop/building/build_place
-// the fields.
+// the fields. A wire (WireAsk, WireBorn, WireCut) has its length checked here; its module reads the rest.
 bool HandlePropDeviceEvent(net::Session& session,
                            const net::Session::ReliableMessage& msg);
 

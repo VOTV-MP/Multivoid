@@ -1946,6 +1946,17 @@ enum class ReliableKind : uint16_t {
     // Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world. Late join: the
     // growth is in the pillar's WorldActorSpawn. Its length is that of its rows. HexPillarGrowPayload.
     HexPillarGrow = 651,
+    // CLIENT->HOST: this client drew a wire with the wire tool, and its own copy is taken down (coop/props/wire_sync): the
+    // two ends. Queued per sender; the host judges it (alive, both ends here, the second in reach) and makes the wire. Never
+    // relayed; not pre-world. Late join: none, an ask is an act. WireAskPayload.
+    WireAsk = 570,
+    // HOST->CLIENTS: a wire the host's world made, its save key and its two ends; a client makes its copy, once both ends
+    // are here. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world. Late
+    // join: at its world-ready a joiner is sent every wire drawn in the host's world, behind the cuts. WireBornPayload.
+    WireBorn = 571,
+    // A wire cut. CLIENT->HOST: the ask, judged as WireAsk is. HOST->CLIENTS: the wire under the key is gone. Never
+    // relayed; not pre-world. Late join: every key cut this session, so a wire its save still held goes. WireCutPayload.
+    WireCut = 572,
     // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
     // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
     // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a
@@ -2536,6 +2547,38 @@ struct BuildPlaceRefusedPayload {
     uint8_t nail;       // 1
 };
 static_assert(sizeof(BuildPlaceRefusedPayload) == 3, "BuildPlaceRefusedPayload must be 3 bytes");
+// One end of a wire (coop/props/wire_sync): a prop or a building piece by element id, or another wire by its save key with
+// which of its two ends was hit; and the place in that actor's own frame, centimetres.
+inline constexpr uint8_t kWireEndProp = 1;
+inline constexpr uint8_t kWireEndBuilding = 2;
+inline constexpr uint8_t kWireEndWire = 3;
+inline constexpr size_t kWireKeyChars = 32;
+struct WireEnd {
+    uint8_t  kind;                 // 1 -- kWireEnd*
+    uint8_t  comp;                 // 1 -- a wire's hit end: 1 its first, 2 its second, 0 neither; 0 for the others
+    uint8_t  _pad[2];              // 2 -- zero
+    uint32_t eid;                  // 4 -- the element id; 0 for a wire
+    float    rel[3];               // 12
+    char     key[kWireKeyChars];   // 32 -- a wire's save key, ended within the array; empty for the others
+};
+static_assert(sizeof(WireEnd) == 52, "WireEnd must be 52 bytes");
+
+struct WireAskPayload {
+    WireEnd a, b;  // 104 -- where the drawing began and ended
+};
+static_assert(sizeof(WireAskPayload) == 104, "WireAskPayload must be 104 bytes");
+
+struct WireBornPayload {
+    char    key[kWireKeyChars];  // 32
+    WireEnd a, b;                // 104
+};
+static_assert(sizeof(WireBornPayload) == 136, "WireBornPayload must be 136 bytes");
+static_assert(sizeof(WireBornPayload) <= 256 - 20 - 8, "WireBornPayload must fit in one reliable datagram");
+
+struct WireCutPayload {
+    char key[kWireKeyChars];  // 32
+};
+static_assert(sizeof(WireCutPayload) == 32, "WireCutPayload must be 32 bytes");
 
 // A client's dig with a shovel or a rake (ScoopAsk), `what` naming what it dug. A trash pile: its element id
 // (element::kInvalidId, 0xFFFFFFFF, for a pile with none) and its place; an id the host cannot resolve to a live pile

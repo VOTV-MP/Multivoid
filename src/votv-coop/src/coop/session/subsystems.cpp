@@ -131,6 +131,7 @@
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors are the host's
 #include "coop/props/fireext_sync.h"  // a fire extinguisher's foam shown on every peer, and a client's damage asked of the host
 #include "coop/props/miner_sync.h"            // a GPU mining rig: its counts and points are the host's
+#include "coop/props/wire_sync.h"             // a wire is the host's: drawn, cut
 #include "coop/world/plant_gate.h"  // the plant bodies a client refuses: its counts end with the session
 #include "coop/interactables/woodchipper_gate.h"  // the chipper bodies a client refuses: its counts end with the session
 #include "coop/world/plant_sync.h"
@@ -451,6 +452,7 @@ void Install(coop::net::Session& session) {
     coop::cover_sync::Install(&session);  // the desk's plates and the stations' doors: a client's changes are asked of the host
     coop::fireext_sync::Install(&session);  // an extinguisher: a spray is told the host, a client's damage asks it, every peer shows the foam
     coop::miner_sync::Install(&session);  // a mining rig: a client refuses its tick, its uses and claims are asked of the host
+    coop::wire_sync::Install(&session);  // a wire: a client's drawing and cut are asked of the host
     coop::plant_sync::Install(&session);  // the host runs every plant
     coop::media_device_sync::Install(&session);  // a placed radio's track and play state
     coop::props::prop_food_state::Install();  // the food family claims its own live state off the record lane
@@ -700,6 +702,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:cover"}; coop::cover_sync::Tick(); }  // the host's asks and fresh plate prop, the client's put-back touch
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:fireext"}; coop::fireext_sync::Tick(); }  // the host's sprays' counts, every peer's rays and display of the other players' sprays
     coop::miner_sync::Tick();  // the host's owed states, the client's waiting ones
+    coop::wire_sync::Tick();  // the host's waiting asks
     coop::plant_sync::Tick();  // the plants' poll
     coop::building_lifecycle::Tick();  // the building lane's retries, a joiner's waiting pieces too (counter compares while none waits)
     coop::roll_act::Tick();  // a guest's lay of a roll from its hand (one test while none is under way)

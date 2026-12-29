@@ -6,8 +6,8 @@
 // of that content (ContentListEnd), a printer model's file (PrinterModelRow), the skin file the host wears (SkinRow), a
 // placed radio or TV (MediaDeviceState, one
 // kind both ways), a player's metal detector check (DetectorPulse, one kind both ways: a client's to the host, the host's
-// to the others) a level building's own prop (ChildPropBreak, ChildPropHitAsk) and a guest's wall or nail (BuildPlaceAsk,
-// BuildPlaceRefused). Each case
+// to the others), a level building's own prop (ChildPropBreak, ChildPropHitAsk), a guest's wall or nail (BuildPlaceAsk,
+// BuildPlaceRefused) and a wire (WireAsk, WireBorn, WireCut). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
@@ -26,6 +26,7 @@
 #include "coop/player/chair_seat.h"        // a player's seat on a chair or a sofa
 #include "ue_wrap/devices/sit_box.h"
 #include "coop/props/child_prop_break.h"  // a bunkhouse door's break, the host's, and a client's swing at one
+#include "coop/props/wire_sync.h"  // a wire drawn and cut, the host's
 #include "coop/props/detector_sync.h"  // a player's metal detector check, shown to the others
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
 #include "coop/world/media_device_sync.h"  // a placed radio's or TV's track and play state
@@ -416,6 +417,34 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         std::memcpy(&p, msg.payload, sizeof(p));
         ::coop::build_place::OnRefused(p);
+        break;
+    }
+    case net::ReliableKind::WireAsk:
+    case net::ReliableKind::WireBorn:
+    case net::ReliableKind::WireCut: {
+        // WireAsk CLIENT->HOST, WireBorn HOST->ALL, WireCut both ways. The length here; the module reads the role, the slot
+        // and every field.
+        const size_t want = msg.kind == net::ReliableKind::WireAsk    ? sizeof(net::WireAskPayload)
+                            : msg.kind == net::ReliableKind::WireBorn ? sizeof(net::WireBornPayload)
+                                                                      : sizeof(net::WireCutPayload);
+        if (msg.payloadLen != want) {
+            UE_LOGW("event_feed: a wire message dropped (length %zu, slot %d)", static_cast<size_t>(msg.payloadLen),
+                    msg.senderPeerSlot);
+            break;
+        }
+        if (msg.kind == net::ReliableKind::WireAsk) {
+            net::WireAskPayload p{};
+            std::memcpy(&p, msg.payload, sizeof(p));
+            ::coop::wire_sync::OnAsk(msg.senderPeerSlot, p);
+        } else if (msg.kind == net::ReliableKind::WireBorn) {
+            net::WireBornPayload p{};
+            std::memcpy(&p, msg.payload, sizeof(p));
+            ::coop::wire_sync::OnBorn(msg.senderPeerSlot, p);
+        } else {
+            net::WireCutPayload p{};
+            std::memcpy(&p, msg.payload, sizeof(p));
+            ::coop::wire_sync::OnCut(msg.senderPeerSlot, p);
+        }
         break;
     }
     default:

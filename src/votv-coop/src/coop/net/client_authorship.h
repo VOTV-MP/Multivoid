@@ -218,6 +218,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChairSeatAsk:  // a client's player sat down or stood up
     case ReliableKind::BuildPlaceAsk:
+    case ReliableKind::WireAsk:
+    case ReliableKind::WireCut:  // a client's ask to cut; the client takes the host's own
     case ReliableKind::ScoopAsk:
     case ReliableKind::OvenProgressState:
     case ReliableKind::ShotReport:
@@ -380,6 +382,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ChildPropBreak:
     case ReliableKind::ChairSeatState:
     case ReliableKind::ToyVoiceState:  // what each toy's voice is: a client authors none
+    case ReliableKind::WireBorn:
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host
