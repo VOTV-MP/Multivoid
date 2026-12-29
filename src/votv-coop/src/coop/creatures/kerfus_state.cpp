@@ -2,6 +2,7 @@
 
 #include "coop/creatures/kerfus_state.h"
 
+#include "coop/creatures/kerfus_wheel.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/element.h"
 #include "coop/element/mirror_manager.h"
@@ -79,6 +80,7 @@ void OnTickPost(const sg::Call& c) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || s->role() != coop::net::Role::Host || !c.object) return;
     void* k = c.object;
+    coop::kerfus_wheel::OnTick(k);
     coop::net::KerfusStatePayload now{};
     const R::SlotId idx = R::SlotOf(k);
     HostRec& r = g_host[k];

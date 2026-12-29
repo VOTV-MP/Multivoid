@@ -2,10 +2,14 @@
 
 #include "ue_wrap/actors/kerfus.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+
+#include <cmath>
 
 namespace ue_wrap::kerfus {
 namespace {
@@ -162,6 +166,42 @@ bool ReadWheel(void* k, Wheel& out) {
     out.body = live(*reinterpret_cast<void* const*>(At(k, g_wheel.compOff)));
     out.slot = live(*reinterpret_cast<void* const*>(At(k, g_wheel.slotOff)));
     return out.actor && out.body && out.slot;
+}
+
+void* BodyOfWheel(void* actor) {
+    void* const cls = actor ? OI::ClassByName(L"prop_kerfurWheel_C") : nullptr;
+    if (!cls || !R::IsLive(actor) || R::ClassOf(actor) != cls) return nullptr;
+    static CachedObjRef s_wheel, s_body;  // the last answer: a held wheel asks every tick
+    if (s_wheel.Get() == actor && s_body.Get()) return s_body.Get();
+    void* const body = FindLive(
+        [](void* k, const void* wheel) {
+            Wheel w;
+            return ReadWheel(k, w) && w.actor == wheel;
+        },
+        actor);
+    s_wheel.Set(body ? actor : nullptr);
+    s_body.Set(body);
+    return body;
+}
+
+bool WheelGap(void* k, float& cm) {
+    Wheel w;
+    FVector at{}, slot{};
+    if (!ReadWheel(k, w) || !engine::TryGetActorLocation(w.actor, at) || !engine::TryGetComponentLocation(w.slot, slot))
+        return false;
+    const float x = at.X - slot.X, y = at.Y - slot.Y, z = at.Z - slot.Z;
+    cm = std::sqrt(x * x + y * y + z * z);
+    return true;
+}
+
+bool SeatWheel(void* k, float farCm) {
+    float gap = 0.f;
+    Wheel w;
+    FVector slot{};
+    if (!WheelGap(k, gap) || gap <= farCm || !ReadWheel(k, w) || !engine::TryGetComponentLocation(w.slot, slot)) return false;
+    if (!engine::SetActorLocation(w.actor, slot)) return false;
+    engine::SetActorRootPhysicsVelocity(w.actor, FVector{}, FVector{});
+    return true;
 }
 
 bool RunUpd(void* k, bool skipFace) {

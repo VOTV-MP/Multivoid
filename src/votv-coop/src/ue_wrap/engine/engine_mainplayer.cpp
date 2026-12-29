@@ -10,6 +10,7 @@
 #include "ue_wrap/engine/engine_component.h"   // GetComponentLocation (the hold frame's camera)
 #include "ue_wrap/engine/hit_result.h"         // WriteField (the hitResult a drill aims)
 
+#include "ue_wrap/actors/kerfus.h"  // BodyOfWheel
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -98,7 +99,8 @@ bool IsMainPlayerGrabbing(void* localPlayer, void* actor) {
     if (off < 0) return false;
     void* const* grabbingSlot = reinterpret_cast<void* const*>(
         reinterpret_cast<const uint8_t*>(localPlayer) + off);
-    return *grabbingSlot == actor;
+    // A Kerfus is held by its wheel too, an actor of its own.
+    return *grabbingSlot == actor || (*grabbingSlot && kerfus::BodyOfWheel(*grabbingSlot) == actor);
 }
 
 bool ReleaseMainPlayerGrabIfHolding(void* player, void* actor) {
