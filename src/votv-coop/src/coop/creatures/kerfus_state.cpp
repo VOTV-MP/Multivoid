@@ -114,6 +114,15 @@ void OnTickPost(const sg::Call& c) {
 
 // ---- client --------------------------------------------------------------------------------------
 
+// The host's last on/off for each Kerfus here. Something of the game's own may turn a copy on by itself (seen in a
+// session's log, its writer not found), and the host, whose state did not change, says nothing to undo it.
+struct ClientRec {
+    R::SlotId idx;
+    bool      active = false;
+};
+std::unordered_map<void*, ClientRec> g_client;
+unsigned g_heldBack = 0;
+
 std::set<uint32_t> g_wrongClassSaid;  // eids a state named that are no Kerfus here (said once a session)
 
 // False while the Kerfus's mirror is not bound here: the state is held in bind_wait for its bind.
@@ -128,6 +137,7 @@ bool Apply(const coop::net::KerfusStatePayload& p) {
         return true;
     }
     const bool active = (p.flags & KF::kActive) != 0;
+    g_client[k] = ClientRec{R::SlotOf(k), active};
     UK::WriteActive(k, active);
     UK::WriteCharging(k, (p.flags & KF::kCharging) != 0);
     UK::WriteEnergy(k, p.energy);
@@ -194,6 +204,17 @@ void OnState(const coop::net::KerfusStatePayload& payload) {
         coop::element::bind_wait::NoteNeverBound(kStateKind, payload.elementId);
 }
 
+void KeepHostsWord(void* k) {
+    const auto it = g_client.find(k);
+    bool active = false;
+    if (it == g_client.end() || !R::IsLiveAt(k, it->second.idx) || !UK::ReadActive(k, active) || active == it->second.active) return;
+    UK::WriteActive(k, it->second.active);
+    UK::RunUpd(k, false);
+    if (++g_heldBack <= 3 || g_heldBack % 100 == 0)
+        UE_LOGI("kerfus_state: CLIENT Kerfus %p was %s by itself -- put back to the host's (#%u)", k, active ? "on" : "off",
+                g_heldBack);
+}
+
 bool HostKnows(uint32_t eid) {
     for (const auto& kv : g_host)
         if (kv.second.eid == eid) return true;
@@ -202,6 +223,7 @@ bool HostKnows(uint32_t eid) {
 
 void OnDisconnect() {
     g_host.clear();
+    g_client.clear();
     g_wrongClassSaid.clear();
 }
 

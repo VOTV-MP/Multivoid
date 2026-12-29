@@ -35,6 +35,9 @@ void OnPeerWorldReady(int slot);
 // reads; a read-only question for the drills. Game thread.
 bool HostKnows(uint32_t eid);
 
+// CLIENT, each tick of a Kerfus's copy: its on/off is the host's last word, whatever turned it here.
+void KeepHostsWord(void* kerfus);
+
 // CLIENT: the host's state for one Kerfus. From the event feed, game thread.
 void OnState(const coop::net::KerfusStatePayload& payload);
 
