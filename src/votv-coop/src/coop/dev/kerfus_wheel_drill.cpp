@@ -60,7 +60,7 @@ Stand Look(void* k) {
     return s;
 }
 
-// This player takes `k` by its wheel, walks kWalkCm and lets go. Empty when it did, or why not.
+// This player takes `k` by its wheel and walks kWalkCm with it. Empty when the hand has it at the end, or why not.
 std::string Drag(void* k) {
     bool held = false;
     // Set down from above the slope.
@@ -84,10 +84,13 @@ std::string Drag(void* k) {
         ::Sleep(150);
     }
     ::Sleep(700);
-    bool kept = false;
-    TU::OnGT([&] { kept = E::ReleaseMainPlayerGrabIfHolding(Me(), k); });
+    TU::OnGT([&] { held = E::IsMainPlayerGrabbing(Me(), k); });
+    return held ? "" : "the wheel left the hand on the way";
+}
+
+void LetGo(void* k) {
+    TU::OnGT([&] { E::ReleaseMainPlayerGrabIfHolding(Me(), k); });
     ::Sleep(kSettleMs);
-    return kept ? "" : "the wheel left the hand on the way";
 }
 
 // ---- the guest ----
@@ -118,9 +121,10 @@ std::string RunCommand(int, const std::string& command) {
         });
         return back ? "ok" : "FAIL the guest's copy stayed on while the host's is off";
     }
-    if (verb == "drag") {
+    if (verb == "drag" || verb == "drop") {
         void* k = nullptr;
         TU::OnGT([&] { k = KerfusOf(eid); });
+        if (verb == "drop") return LetGo(k), See(eid);
         const std::string why = Drag(k);
         return why.empty() ? See(eid) : "INVALID " + why;
     }
@@ -168,9 +172,12 @@ bool GuestDrags(void* k, uint32_t eid) {
     std::string text;
     Stand guest;
     if (TU::Ask(TU::Text("drag %u", eid), 60, text) != TU::Answer::Ok || !Read(text, guest)) return false;
+    // Looked at in the hand: one that is on rolls off by itself once it is let go.
+    ::Sleep(500);
     const Stand now = Look(k);
     if (Dist(was.at, guest.at) < kCameCm) return TU::Fail("the guest dragged it only %.0f cm", Dist(was.at, guest.at)), false;
-    return Together(now, guest);
+    if (!Together(now, guest)) return false;
+    return TU::Ask(TU::Text("drop %u", eid), 60, text) == TU::Answer::Ok && Read(text, guest) && Together(Look(k), guest);
 }
 
 void Lead() {
@@ -217,6 +224,7 @@ void Lead() {
     const Stand was = Look(k);
     const std::string why = Drag(k);
     if (!why.empty()) return TU::Invalid("%s", why.c_str());
+    LetGo(k);
     const float came = Dist(was.at, Look(k).at);
     if (came < kCameCm) return TU::Invalid("the host dragged it %.0f cm", came);
     if (!SeenTogether(k, eid)) return;
