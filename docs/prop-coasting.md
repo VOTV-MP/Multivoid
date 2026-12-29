@@ -55,7 +55,11 @@ The row ends by the rest rule when its body sleeps and its leader is in no hand.
 `SetConstrainedComponents` calls, caught at the native seam from boot (`coop/props/constraint_ties`). A member past the
 join cap (the cap less the let-go and push reserve) waits, and is opened when a slot frees or when its body sleeps, so
 its rest pose still travels the row End; a tied pair moved with no cause at all is not covered `[?]`: every arm of the
-constraint-join drill moves its pair by a hand, so none reads that case. Every later correction of a copy's resting place is logged with its distance as
+constraint-join drill moves its pair by a hand, so none reads that case. A prop that hangs is the seventh feeder
+(`coop/props/hung_props`): one a player fixed with the game's `lockObject`, which drops the held prop and puts its body to
+sleep, or one a pin or nail holds. The release's flags say the body was let go asleep, so every copy sleeps at that pose
+instead of falling; a prop just nailed, and every hanging prop when a joiner's world is up, gets a coasting row whose End
+puts the copies to sleep at the host's pose. Every later correction of a copy's resting place is logged with its distance as
 `[PROP-CORRECT]`, each one and a 30 s summary (`coop/props/prop_wire_parity`). On the first pose a receiver takes the
 copy and follows the stream the way a held prop and a carried trash clump are followed -- the delayed interpolation,
 frozen at the last pose across a gap. A client's copy whose root is a static mesh that simulates, with no Character

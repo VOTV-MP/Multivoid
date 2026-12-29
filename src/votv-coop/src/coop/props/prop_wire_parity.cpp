@@ -82,6 +82,12 @@ uint8_t PhysFlagsOf(void* actor) {
     return flags;
 }
 
+bool HangsAtEdge(uint8_t physFlags) {
+    namespace pf = coop::net::propspawn_flags;
+    return (physFlags & pf::kLiveState) != 0 &&
+           (physFlags & (pf::kSimulatePhysics | pf::kStatic | pf::kFrozen | pf::kSleep)) == 0;
+}
+
 uint8_t FlagBitsOf(void* actor) {
     namespace pf = coop::net::propspawn_flags;
     if (!actor || !ue_wrap::prop::IsDescendantOfProp(actor)) return 0;

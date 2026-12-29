@@ -13,6 +13,7 @@
 #include "coop/element/bind_wait.h"
 #include "coop/net/protocol.h"  // ReliableKind
 #include "coop/element/registry.h"
+#include "coop/props/hung_props.h"  // OnNailed: what the host nails is followed to its rest
 #include "coop/props/host_spawn_watcher.h"  // IsPendingSpawn
 #include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/prop.h"  // IsDescendantOfProp
@@ -295,6 +296,7 @@ void OnAeaPost(const SG::Call& c) {
 void OnNailNailPost(const SG::Call& c) {
     Repinned();
     if (ActiveClient()) UnconstrainIfProps(c.object);
+    else coop::hung_props::OnNailed(c.object);
 }
 
 // The balloon's constraint ties it to the nail's A root: both props, so the host's is the only one.
