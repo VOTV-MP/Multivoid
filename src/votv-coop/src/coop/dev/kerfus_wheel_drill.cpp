@@ -7,6 +7,8 @@
 
 #include "harness/autotest.h"  // IsClientRole
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/player/players_registry.h"
 
@@ -61,7 +63,7 @@ Stand Look(void* k) {
 // This player takes `k` by its wheel, walks kWalkCm and lets go. Empty when it did, or why not.
 std::string Drag(void* k) {
     bool held = false;
-    // Set down from above the slope: a player put into the ground is one the game takes off to another map.
+    // Set down from above the slope.
     TU::OnGT([&] {
         FVector at{};
         if (k && E::TryGetActorLocation(k, at)) E::SetActorLocation(Me(), FVector{at.X - 130.f, at.Y, at.Z + 180.f});
@@ -173,7 +175,11 @@ bool GuestDrags(void* k, uint32_t eid) {
 
 void Lead() {
     if (!PS::Begin(TU::Tag()) || !DS::HostUp()) return;
-    TU::OnGT([] { E::SetActorLocation(Me(), FVector{kField.X - 600.f, kField.Y, kField.Z}); });
+    TU::OnGT([] {
+        // The game may take a drill's step for a clip through the world, and take the player off to another map.
+        coop::config::SetValue(coop::config_registry::rows::world_backrooms, "0");
+        E::SetActorLocation(Me(), FVector{kField.X - 600.f, kField.Y, kField.Z});
+    });
     if (!DS::GuestAlive()) return;
     TU::Asked("guard", 30);
     if (TU::Over()) return;
