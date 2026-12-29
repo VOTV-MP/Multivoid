@@ -11,6 +11,7 @@
 #include "coop/session/join_seed.h"  // the inline seed selftest
 #include "coop/config/config.h"
 #include "coop/dev/atv_gate_drill.h"
+#include "coop/dev/wire_drill.h"
 #include "coop/dev/atv_cut_drill.h"
 #include "coop/dev/atv_engine_drill.h"
 #include "coop/dev/atv_riders_drill.h"
@@ -398,6 +399,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The skin file the host wears, given to its guests.
     SpawnIfEnum(coop::config_registry::rows::server_skin_drill, "server skin drill",
                 &coop::dev::server_skin_drill::Thread, role);
+    // The wires: drawn, cut and joined.
+    SpawnIfEnum(coop::config_registry::rows::wire_drill, "wire drill", &coop::dev::wire_drill::Thread, role);
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);
     // The robot cleaner: the host runs it, a client's press is asked of the host, its copies follow the drive.

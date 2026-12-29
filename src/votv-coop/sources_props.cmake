@@ -95,6 +95,11 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/hacksaw_cut.cpp
     src/coop/props/body_push.cpp
     src/coop/props/prop_food_sync.cpp
+    src/coop/props/wire_sync.cpp
+    src/coop/props/wire_sync_ends.cpp
+    src/coop/props/wire_sync_judge.cpp
+    src/coop/props/save_key.cpp
+    src/coop/props/actor_frame.cpp
     src/coop/props/miner_sync.cpp
     src/coop/props/miner_state.cpp
     src/coop/props/miner_judge.cpp

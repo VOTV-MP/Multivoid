@@ -101,6 +101,7 @@
 #include "coop/world/cover_sync.h"  // the desk's plates and every station's door
 #include "coop/props/fireext_sync.h"  // every spray, thrust and partly spent extinguisher
 #include "coop/props/miner_sync.h"   // every mining rig's counts and points
+#include "coop/props/wire_sync.h"    // every wire cut and drawn
 #include "coop/world/alarm_sync.h"  // base radar alarm shared-world toggle
 #include "coop/interactables/serverbox_sync.h"  // host-authoritative signal-server sim state
 #include "coop/interactables/server_upgrade_sync.h"  // the servers' physical upgrades
@@ -269,6 +270,8 @@ void ConnectReplayForSlot(int slot) {
     coop::fireext_sync::SendJoinSnapshotForSlot(slot);
     // Every GPU mining rig's counts, points and heat.
     coop::miner_sync::SendJoinSnapshotForSlot(slot);
+    // Every wire cut this session and every one drawn, behind the snapshot's props and the pieces they tie.
+    coop::wire_sync::SendJoinSnapshotForSlot(slot);
     // Every hit door's leaves, where the host's hits left them.
     coop::door_dent_sync::SendJoinSnapshotForSlot(slot);
     // The alarm lane's late-join answer: the current alarm state, unconditionally, so a mid-alarm

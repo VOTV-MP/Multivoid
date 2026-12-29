@@ -228,6 +228,30 @@ the host's count of the dropped item (`coop/items/item_contents`). A refusal
 is final for the record: the element's rows are not held back, and the host's row of the element goes to the sender, when the
 host's copy has an element id `[?]`.
 
+## A wire
+
+A wire (`wire_C`) ties two props, a building piece or another wire's end, and carries a battery's power to a bulb, a button or a
+switch. It is an `actor_save_C` with a save key and no prop, so no prop lane carried it: the wire tool (`prop_wire_C`) spawned
+one on the drawer's machine alone, and a cut ended one there alone. Now (`coop/props/wire_sync`) a wire is the host's:
+
+- **Drawn.** The tool runs `attach_a` on the first aim and `attach_b` on the second. The host's own is sent as `WireBorn` (571):
+  its save key and its two ends, each the actor's element id (or another wire's key and which of its ends) and the place in that
+  actor's own frame. A client's wire is taken down where `attach_b` would run and its ends are asked (`WireAsk`, 570); the host
+  makes the wire by the same two calls and every peer gets the birth. A birth whose end has no actor yet waits for it: a prop's or
+  a piece's bind (`bind_wait`), or the birth of the wire it is on.
+- **Cut.** Every action of a wire's menu destroys it. A client's is refused on its copy and asked (`WireCut`, 572); the host's
+  cut goes to all. A wire whose end is destroyed ends itself on every machine, so nothing is sent.
+- **Judged.** Per sender: alive, both ends or the wire here, and the second end or the wire within the use trace's reach (200 cm,
+  the authority's allowances on top). The first end was in reach at the press, which the host did not see.
+- **A joiner.** A save keeps a wire's class, place and key, and neither of its ends, so a joiner loads every wire loose. The host
+  keys and keeps each wire as it is drawn, before anyone comes too. At its world-ready a joiner is told every key cut this session
+  and every wire that stands: its loose copy is made again on the host's ends. A wire the host itself loaded from a save is loose
+  on the host as in the game alone, and on the joiner alike.
+
+A wire to the level's own geometry or to a creature has no name another peer knows: the host keeps its own alone, a client's is
+taken down. What runs through a wire (a battery's pass, a button, a switch, a spark) is each machine's own still `[?]`.
+Drill `wire_drill` (`play`, `join`), reds `wire_red`.
+
 ## Open
 
 - The pour props a dip or a tip births (`prop_sponge_bucketpour_C`) come from every peer's own tick, the client's matched to
