@@ -20,6 +20,7 @@
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/arir_tower_ship_sync.h"
+#include "coop/world/madness_sync.h"
 #include "coop/world/obelisk_sync.h"
 #include "coop/world/flyover_sync.h"
 #include "coop/world/sirenpost_sync.h"
@@ -300,6 +301,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (coop::woodchipper_chip_sync::OnCue(payload)) return;  // a woodchipper's chipping
     if (coop::photo_flash_sync::OnCue(payload)) return;  // a camera's shutter and flash
+    if (coop::madness_sync::OnCue(payload)) return;  // the madness combat event
     if (coop::craft_sync::OnCue(payload)) return;  // a workbench's craft sound
     if (coop::prop_act_self::OnCue(payload)) return;  // the car keys' alarm
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {

@@ -1,0 +1,19 @@
+// coop/dev/madness_drill.h -- [dev] the two-game drill of the madness combat event (coop/world/madness_sync), the row
+// madness_drill on the host and client 1. The host leads and says 'rig: VERDICT madness PASS|FAIL|INVALID'. The event is
+// begun by its master's birth, a grunt rolled by the master's own spawnGrunt, a kill made by a grunt's end on the host.
+//   play  the guest stands 300 m from the host. The event begins on both games; five guns lie by the guest on both, neither
+//         game holds more, and the guest's copy of the event made none; one roll makes a grunt about each, and the guest's
+//         comes at the guest; a kill counts on both; the track's end ends the event and its grunts on both.
+//   join  the event begins before the guest's save is taken, with a kill: the guest comes into the event with its track, its
+//         kills, the host's five guns and five of its own.
+// Reds (madness_red): start, guns, served, score, end, join (the host), copy (the guest).
+
+#pragma once
+
+#include <windows.h>
+
+namespace coop::dev::madness_drill {
+
+DWORD WINAPI Thread(LPVOID);
+
+}  // namespace coop::dev::madness_drill
