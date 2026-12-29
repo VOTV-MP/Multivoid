@@ -48,6 +48,17 @@ struct Wheel {
 };
 bool ReadWheel(void* k, Wheel& out);
 
+// The Kerfus whose wheel `actor` is, or null: a hand takes the wheel apart from the body it carries. Any pointer, a dead
+// one too.
+void* BodyOfWheel(void* actor);
+
+// The wheel's distance from its slot. False while a part is unset.
+bool WheelGap(void* k, float& cm);
+
+// A wheel left more than `farCm` from its slot is set back on it, at rest. True when it was. A body moved by its pose
+// jumps, and the constraint does not always bring the wheel along.
+bool SeatWheel(void* k, float farCm);
+
 // The game's own refresh after `active` changes: upd(skipFace) -- the face, the sounds, the camera.
 bool RunUpd(void* k, bool skipFace);
 

@@ -2,6 +2,7 @@
 
 #include "coop/creatures/kerfus_brain.h"
 
+#include "coop/creatures/kerfus_wheel.h"
 #include "coop/net/session.h"
 #include "coop/props/rider_hold.h"
 
@@ -101,7 +102,10 @@ void StillPawn(void* k) {
 sg::Verdict OnBrainPre(const sg::Call& c) {
     if (!OnClient()) return sg::Verdict::Run;
     const size_t row = static_cast<size_t>(c.tag - kTagBrainBase);
-    if (row == 0 && c.object) StillPawn(c.object);  // the tick
+    if (row == 0 && c.object) {  // the tick
+        StillPawn(c.object);
+        coop::kerfus_wheel::OnTick(c.object);
+    }
     if (row < kBrainCount) {
         ++g_refused[row];
         if (!g_said[row]) {

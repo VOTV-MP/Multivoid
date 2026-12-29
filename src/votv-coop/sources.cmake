@@ -161,6 +161,29 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/cord_sync.cpp
     src/coop/interactables/cord_sync_sockets.cpp
     src/coop/interactables/cord_sync_watch.cpp
+    src/coop/creatures/kerfur_convert.cpp
+    src/coop/creatures/kerfur_convert_client.cpp
+    src/coop/creatures/kerfur_convert_host.cpp
+    src/coop/creatures/kerfur_command.cpp
+    src/coop/creatures/kerfur_command_answer.cpp
+    src/coop/creatures/kerfur_command_seat.cpp
+    src/coop/creatures/kerfur_command_take.cpp
+    src/coop/creatures/kerfur_command_wire.cpp
+    src/coop/creatures/kerfur_command_wire_selftest.cpp
+    src/coop/creatures/kerfur_disc_carry.cpp
+    src/coop/creatures/kerfur_entity.cpp
+    src/coop/creatures/kerfur_form_assembler.cpp
+    src/coop/creatures/kerfur_held.cpp
+    src/coop/creatures/kerfur_inline_turn_on.cpp
+    src/coop/creatures/kerfur_prop_adoption.cpp
+    src/coop/creatures/kerfur_reconcile.cpp
+    src/coop/creatures/kerfus_brain.cpp
+    src/coop/creatures/kerfus_follow.cpp
+    src/coop/creatures/kerfus_intent.cpp
+    src/coop/creatures/kerfus_lanes.cpp
+    src/coop/creatures/kerfus_state.cpp
+    src/coop/creatures/kerfus_wheel.cpp
+    src/coop/creatures/served_player.cpp
     src/coop/interactables/keypad_sync.cpp
     src/coop/interactables/keypad_verbs.cpp
     src/coop/interactables/sleepingbag_sync.cpp
