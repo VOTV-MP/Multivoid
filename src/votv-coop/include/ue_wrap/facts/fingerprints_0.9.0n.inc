@@ -13,6 +13,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"firetank_skeleton_animblueprint_c", L"blueprintupdateanimation", L"firetank_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x649452581e892915ull},
     {L"fossilhound_skeleton_animblueprint_c", L"blueprintupdateanimation", L"fossilhound_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xda42d95946a8af2dull},
     {L"funguy_skeleton_animblueprint_c", L"blueprintupdateanimation", L"funguy_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xa7d5ef48b1e8da10ull},
+    {L"ghostcarspawner_c", L"bndevt__ghostcarspawner_spawn_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"ghostcarspawner_c.bndevt__ghostcarspawner_spawn_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x0137647a6a70dfbcull},
     {L"goreslither_skeleton_animblueprint_c", L"blueprintupdateanimation", L"goreslither_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x03d08d2322be0c33ull},
     {L"grayboar_skeleton_animblueprint_c", L"blueprintupdateanimation", L"grayboar_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x8edc731f698ff092ull},
     {L"grayrigged_animtst_skeleton_animblueprint_c", L"blueprintupdateanimation", L"grayrigged_animtst_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x08b130e6d48b9eabull},
