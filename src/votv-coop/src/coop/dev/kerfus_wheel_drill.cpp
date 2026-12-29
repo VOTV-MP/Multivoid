@@ -61,11 +61,15 @@ Stand Look(void* k) {
 // This player takes `k` by its wheel, walks kWalkCm and lets go. Empty when it did, or why not.
 std::string Drag(void* k) {
     bool held = false;
+    // Set down from above the slope: a player put into the ground is one the game takes off to another map.
+    TU::OnGT([&] {
+        FVector at{};
+        if (k && E::TryGetActorLocation(k, at)) E::SetActorLocation(Me(), FVector{at.X - 130.f, at.Y, at.Z + 180.f});
+    });
+    ::Sleep(1000);
     TU::OnGT([&] {
         UK::Wheel w;
-        FVector at{};
-        if (!k || !UK::ReadWheel(k, w) || !E::TryGetActorLocation(k, at)) return;
-        E::SetActorLocation(Me(), FVector{at.X - 130.f, at.Y, at.Z + 60.f});
+        if (!k || !UK::ReadWheel(k, w)) return;
         held = PG::PickUpIntoHand(Me(), w.actor);
     });
     if (!held) return "the wheel was not taken";
@@ -73,7 +77,7 @@ std::string Drag(void* k) {
     for (int i = 0; i < 20; ++i) {
         TU::OnGT([&] {
             FVector at{};
-            if (E::TryGetActorLocation(Me(), at)) E::SetActorLocation(Me(), FVector{at.X, at.Y + kWalkCm / 20.f, at.Z});
+            if (E::TryGetActorLocation(Me(), at)) E::SetActorLocation(Me(), FVector{at.X, at.Y + kWalkCm / 20.f, at.Z + 12.f});
         });
         ::Sleep(150);
     }
@@ -163,7 +167,7 @@ bool GuestDrags(void* k, uint32_t eid) {
     Stand guest;
     if (TU::Ask(TU::Text("drag %u", eid), 60, text) != TU::Answer::Ok || !Read(text, guest)) return false;
     const Stand now = Look(k);
-    if (Dist(was.at, guest.at) < kCameCm) return TU::Invalid("the guest dragged it %.0f cm", Dist(was.at, guest.at)), false;
+    if (Dist(was.at, guest.at) < kCameCm) return TU::Fail("the guest dragged it only %.0f cm", Dist(was.at, guest.at)), false;
     return Together(now, guest);
 }
 
