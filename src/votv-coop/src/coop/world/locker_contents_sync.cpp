@@ -11,10 +11,12 @@
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/props/join_membership_sweep.h"
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -71,6 +73,7 @@ struct Word {
 };
 std::vector<Word> g_words;   // CLIENT
 bool g_listed = false;       // CLIENT: the host's list for the announced world has started
+bool g_boardsOwed = false;   // CLIENT: the lockers of the announced world are yet to be tied to their boards
 
 bool Is(N::Role role) { return g_session && g_session->running() && g_session->role() == role; }
 
@@ -241,6 +244,25 @@ void ApplyWords(uint64_t now) {
     }
 }
 
+// CLIENT: a locker finds the boards its save names once, as the world loads; one that looked before the host's boards were
+// here is open to a guest and shut to everyone else. The game's own search is run again, on a locker that found none.
+void TieBoards() {
+    int tied = 0;
+    ForEachLocker([](void* ctx, void* locker) {
+        void* const cls = R::ClassOf(locker);
+        const int32_t keys = R::FindPropertyOffset(cls, L"BlockedbyPlanks_Keys"), by = R::FindPropertyOffset(cls, L"blockedBy");
+        if (keys < 0 || by < 0) return;
+        ue_wrap::field_io::TArrayView named{};
+        int32_t held = 0;
+        std::memcpy(&named, static_cast<uint8_t*>(locker) + keys, sizeof(named));
+        std::memcpy(&held, static_cast<uint8_t*>(locker) + by, sizeof(held));
+        if (named.num <= 0 || held != 0 || !ue_wrap::component_calls::CallParamlessNamed(locker, L"intComs_propRenderer_finishProps")) return;
+        std::memcpy(&held, static_cast<uint8_t*>(locker) + by, sizeof(held));
+        if (held > 0) ++*static_cast<int*>(ctx);
+    }, &tied);
+    UE_LOGI("locker_contents: %d locker(s) tied to their boards again", tied);
+}
+
 }  // namespace
 
 void ForEachLocker(void (*fn)(void* ctx, void* locker), void* ctx) {
@@ -267,7 +289,11 @@ void Tick() {
     if (now < g_nextLook) return;
     g_nextLook = now + kLookEveryMs;
     if (Is(N::Role::Host)) Look(-1);
-    else if (Is(N::Role::Client)) ApplyWords(now);
+    if (!Is(N::Role::Client)) return;
+    ApplyWords(now);
+    if (!g_boardsOwed || !coop::join_membership_sweep::HasLoadTailQuiesced()) return;
+    g_boardsOwed = false;
+    if (!Struck()) TieBoards();
 }
 
 void SendJoin(int slot) {
@@ -300,6 +326,7 @@ bool OnCue(const N::EventCuePayload& p) {
 void OnClientWorldReady() {
     g_words.clear();
     g_listed = false;
+    g_boardsOwed = true;
 }
 
 void OnDisconnect() {
@@ -307,6 +334,7 @@ void OnDisconnect() {
     g_corpses.clear();
     g_words.clear();
     g_listed = false;
+    g_boardsOwed = false;
     g_nextLook = 0;
     g_session = nullptr;
 }

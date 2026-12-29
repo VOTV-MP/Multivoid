@@ -6,7 +6,8 @@
 // by the locker's place (EventCue 180 to 184), and to a joiner. CLIENT: its own dice are refused (coop/world/spawn_authority)
 // and it takes the host's: the head into the same locker, whose shared door then scares each player there as the game does,
 // and the corpse as its own copy. The corpse's loose remains and its stain are the host's and cross on the prop and spill
-// lanes, so a copy bears none (coop/world/shared_births). Game thread.
+// lanes, so a copy bears none (coop/world/shared_births). A client's boarded locker is tied to its boards once they are all here.
+// Game thread.
 
 #pragma once
 
