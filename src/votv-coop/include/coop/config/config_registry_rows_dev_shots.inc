@@ -149,5 +149,3 @@ CFG_FLAG(rpg_hardening_red, "rpg_hardening_red", "dev", false, "VOTVCOOP_RPG_HAR
     "call; laser_reach: the host takes every point). The drill must say '[RPG-HARDENING] FAIL arm=<arm>' for each.")
 CFG_FLAG(rpg_warn_catalog_off, "rpg_warn_catalog_off", "dev", false, "VOTVCOOP_RPG_WARN_CATALOG_OFF",
     "Omit the RPG mode sound from the catalogue on all peers. The RPG flight drill must find the uncatalogued sound.")
-CFG_FLAG(rpg_warn_class_scope_off, "rpg_warn_class_scope_off", "dev", false, "VOTVCOOP_RPG_WARN_CLASS_SCOPE_OFF",
-    "Enroll projectile classes in the host's body-push watch. The RPG flight drill must find an unkeyed rocket coast.")

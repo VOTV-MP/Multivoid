@@ -40,8 +40,7 @@ the RPG class looks for it at most once a second. `[V]` (copy_flags, backoff, ea
   watchers end its copy. A rocket also retires when its actor is gone without a blast request. `[RD]`
 - **The rapid RPG's** request rate is capped, and refused envelopes are counted per rocket. `[RD]`
 
-The body-push watch leaves the rockets out: the shots lane flies them ([prop-coasting.md](prop-coasting.md)). The RPG's
-mode switch (`rpgMode`) is a hand sound ([events-and-weather.md](events-and-weather.md)).
+The RPG's mode switch (`rpgMode`) is a hand sound ([events-and-weather.md](events-and-weather.md)).
 
 The drills: `rpg_guidance_drill` (a flight and its red) and `rpg_hardening_drill` (capacity, replay, recovery, aim,
 rotation, malformed and envelope faults, each with its red under `rpg_hardening_red`).
