@@ -57,6 +57,8 @@ pub struct Heard<'a> {
     pub webhook: Option<u64>,
     /// Written by someone: a plain message or a reply, not a notice of Discord's.
     pub ordinary: bool,
+    /// Said to somebody, as Discord's reply.
+    pub reply: bool,
     pub roles: Vec<u64>,
     pub text: &'a str,
 }
@@ -70,6 +72,7 @@ impl<'a> Heard<'a> {
             machine: message.author.bot || message.author.system == Some(true),
             webhook: message.webhook_id.map(|id| id.get()),
             ordinary: matches!(message.kind, MessageType::Regular | MessageType::Reply),
+            reply: message.kind == MessageType::Reply,
             roles: message
                 .member
                 .iter()
@@ -172,6 +175,7 @@ mod tests {
             machine: false,
             webhook: None,
             ordinary: true,
+            reply: false,
             roles: Vec::new(),
             text,
         }

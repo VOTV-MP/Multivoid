@@ -25,6 +25,12 @@ pub fn message(id: u64, room: u64, author: u64, content: &str) -> Value {
            "timestamp": epoch, "edited_timestamp": null})
 }
 
+/// The same message, sent as a reply to somebody.
+pub fn as_a_reply(mut message: Value) -> Value {
+    message["type"] = json!(19);
+    message
+}
+
 pub fn by_bot(mut message: Value) -> Value {
     message["author"]["bot"] = json!(true);
     message

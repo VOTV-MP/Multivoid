@@ -105,6 +105,7 @@ mod tests {
             machine: false,
             webhook: None,
             ordinary: true,
+            reply: false,
             roles: Vec::new(),
             text,
         }

@@ -25,6 +25,9 @@ pub struct Settings {
     pub quiet_roles: Vec<u64>,
     /// Rooms where a message with no words is answered in Russian.
     pub ru_rooms: Vec<u64>,
+    /// The FAQ's rooms, in any language, and the rooms where its questions are answered.
+    pub faq_rooms: Vec<u64>,
+    pub question_rooms: Vec<u64>,
     /// The pictures sent with the reply about AI, in turn.
     pub ai_pictures: Vec<Picture>,
     /// Where the time of the last start line is kept; the unit's `StateDirectory`.
@@ -116,6 +119,8 @@ pub fn load(env: impl Fn(&str) -> Option<String>) -> Result<Settings, Fault> {
         quiet_rooms: ids(set, "BOT_QUIET_ROOMS")?,
         quiet_roles: ids(set, "BOT_QUIET_ROLES")?,
         ru_rooms: ids(set, "BOT_RU_ROOMS")?,
+        faq_rooms: ids(set, "BOT_FAQ_ROOMS")?,
+        question_rooms: ids(set, "BOT_QUESTION_ROOMS")?,
         ai_pictures: pictures(set("BOT_AI_PICTURES"))?,
         state_dir: set("STATE_DIRECTORY").map(PathBuf::from),
     })
@@ -202,6 +207,8 @@ mod tests {
             ("BOT_QUIET_ROOMS", "15,16"),
             ("BOT_QUIET_ROLES", "17"),
             ("BOT_RU_ROOMS", " 18 , 19,"),
+            ("BOT_FAQ_ROOMS", "20,21"),
+            ("BOT_QUESTION_ROOMS", "22"),
             ("STATE_DIRECTORY", "/var/lib/x"),
         ]))
         .unwrap();
@@ -215,6 +222,8 @@ mod tests {
         assert_eq!(settings.quiet_rooms, [15, 16]);
         assert_eq!(settings.quiet_roles, [17]);
         assert_eq!(settings.ru_rooms, [18, 19]);
+        assert_eq!(settings.faq_rooms, [20, 21]);
+        assert_eq!(settings.question_rooms, [22]);
         assert_eq!(settings.list_url.to_string(), DEFAULT_LIST_URL);
         let printed = format!("{settings:?}");
         assert!(
@@ -238,6 +247,7 @@ mod tests {
         assert!(settings.notice_room.is_none() && settings.state_dir.is_none());
         assert!(settings.trial_webhook.is_none() && settings.ru_rooms.is_empty());
         assert!(settings.ai_pictures.is_empty());
+        assert!(settings.faq_rooms.is_empty() && settings.question_rooms.is_empty());
         let _ = std::fs::remove_dir_all(dir);
     }
 

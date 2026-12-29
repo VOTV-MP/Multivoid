@@ -1,5 +1,5 @@
-//! The bot at work: the gateway's loop, in which an event comes in, `commands`, `code_answer` or
-//! `ai_answer` says what to do, and the desk sends it.
+//! The bot at work: the gateway's loop, in which an event comes in, `commands` or one of the
+//! `_answer` modules says what to do, and the desk sends it.
 
 use crate::ai_answer::AiAnswers;
 use crate::bug_pointer::BugPointer;
@@ -7,12 +7,16 @@ use crate::code_answer::{CodeAnswers, Heard, Rooms};
 use crate::code_table::CodeTable;
 use crate::commands::{Action, Ask, Commands};
 use crate::desk::Desk;
+use crate::faq_answer::FaqAnswers;
+use crate::faq_question::Questions;
+use crate::faq_reader::{self, Pages};
 use crate::list_source::ListSource;
 use crate::rest_error::Refused;
 use crate::settings::Settings;
 use crate::{register, start_notice, Endpoints, Fatal};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
+use tokio::sync::mpsc;
 use twilight_gateway::error::ReceiveMessageErrorType;
 use twilight_gateway::{
     ConfigBuilder, Event, EventTypeFlags, Intents, Shard, ShardId, StreamExt as _,
@@ -57,6 +61,9 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
         return Fatal("the code table is broken".to_string());
     };
     let table = Arc::new(table);
+    let Some(questions) = Questions::built_in() else {
+        return Fatal("the table of questions is broken".to_string());
+    };
     let rooms = Rooms {
         guilds: settings.guilds.iter().map(|g| g.get()).collect(),
         trial_webhook: settings.trial_webhook,
@@ -69,6 +76,7 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
     let mut commands = Commands::new(rooms.guilds.clone(), table.clone(), pointer);
     let rooms = Arc::new(rooms);
     let mut codes = CodeAnswers::new(rooms.clone(), table);
+    let mut faq = FaqAnswers::new(rooms.clone(), questions, settings.question_rooms);
     let mut ai = AiAnswers::new(rooms, settings.ai_pictures);
     let desk = Desk::new(http.build(), list, answered);
 
@@ -87,8 +95,20 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
     });
     let mut started = false;
 
+    let faq_rooms = settings.faq_rooms;
+    let (faq_changed, changed) = mpsc::channel::<()>(1);
+    let (read, mut faq_read) = mpsc::channel::<Pages>(1);
+    let (reader, reader_clock, its_rooms) = (desk.clone(), clock.clone(), faq_rooms.clone());
+    let mut reading = tokio::spawn(async move {
+        faq_reader::keep_reading(&reader.http, &its_rooms, &reader_clock, changed, read).await
+    });
+    let mut reads = true;
+
     let mut shard = Shard::with_config(ShardId::ONE, config.build());
-    let wanted = EventTypeFlags::INTERACTION_CREATE | EventTypeFlags::MESSAGE_CREATE;
+    let wanted = EventTypeFlags::INTERACTION_CREATE
+        | EventTypeFlags::MESSAGE_CREATE
+        | EventTypeFlags::MESSAGE_UPDATE
+        | EventTypeFlags::MESSAGE_DELETE;
     let mut hour = tokio::time::interval_at(tokio::time::Instant::now() + HOUR, HOUR);
     loop {
         tokio::select! {
@@ -100,6 +120,15 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
                     Err(_) => eprintln!("PelBot: the start's task broke off"),
                 }
             }
+            outcome = &mut reading, if reads => {
+                reads = false;
+                match outcome {
+                    Ok(Ok(())) => {}
+                    Ok(Err(Refused)) => return Fatal("Discord refused the token".to_string()),
+                    Err(_) => eprintln!("PelBot: the reading of the FAQ broke off"),
+                }
+            }
+            Some(pages) = faq_read.recv() => faq.read(pages),
             item = shard.next_event(wanted) => match item {
                 // The library resumes and waits longer after each failure by itself.
                 None => return Fatal("the gateway closed the connection for good".to_string()),
@@ -117,7 +146,21 @@ pub async fn run(settings: Settings, endpoints: Endpoints) -> Fatal {
                     take(&desk, &mut commands, event.0, clock.now());
                 }
                 Some(Ok(Event::MessageCreate(event))) => {
-                    hear(&desk, &mut codes, &mut ai, &event, clock.now());
+                    if faq_rooms.contains(&event.channel_id.get()) {
+                        // One word already waiting covers this change too.
+                        let _ = faq_changed.try_send(());
+                    }
+                    hear(&desk, &mut codes, &mut faq, &mut ai, &event, clock.now());
+                }
+                Some(Ok(Event::MessageUpdate(event))) => {
+                    if faq_rooms.contains(&event.channel_id.get()) {
+                        let _ = faq_changed.try_send(());
+                    }
+                }
+                Some(Ok(Event::MessageDelete(event))) => {
+                    if faq_rooms.contains(&event.channel_id.get()) {
+                        let _ = faq_changed.try_send(());
+                    }
                 }
                 Some(Ok(_)) => {}
             },
@@ -136,10 +179,12 @@ fn take(desk: &Arc<Desk>, commands: &mut Commands, interaction: Interaction, now
     }
 }
 
-/// One message: an answer only where one is due, and a code goes before the question about AI.
+/// One message: one answer at most, and a code goes before the FAQ, the FAQ before the question
+/// about AI.
 fn hear(
     desk: &Arc<Desk>,
     codes: &mut CodeAnswers,
+    faq: &mut FaqAnswers,
     ai: &mut AiAnswers,
     message: &Message,
     now: Instant,
@@ -148,6 +193,8 @@ fn hear(
     let (room, to) = (message.channel_id, message.id);
     if let Some(answer) = codes.on_message(&heard, now) {
         desk.reply_to(room, to, answer.0, None);
+    } else if let Some(answer) = faq.on_message(&heard, now) {
+        desk.reply_to(room, to, answer, None);
     } else if let Some(answer) = ai.on_message(&heard, now) {
         desk.reply_to(room, to, answer.text.to_string(), answer.picture);
     }

@@ -14,7 +14,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 use support::gateway::{Gateway, Order, IDENTIFY, RESUME};
 use support::payload::{
-    by_bot, by_webhook, elsewhere, holding, in_a_locked_thread, message, slash, tap,
+    as_a_reply, by_bot, by_webhook, elsewhere, holding, in_a_locked_thread, message, slash, tap,
     without_the_right,
 };
 use support::rest::{Call, List, Rest};
@@ -28,6 +28,7 @@ const ROOM: u64 = 20;
 const RUSSIAN: u64 = 21;
 const QUIET: u64 = 22;
 const CLOSED: u64 = 23;
+const FAQ: u64 = 25;
 const STAFF: u64 = 30;
 const TRIAL: u64 = 40;
 const NOTICE: u64 = 99;
@@ -90,6 +91,8 @@ fn settings() -> Settings {
         ("BOT_RU_ROOMS", RUSSIAN.to_string()),
         ("BOT_TRIAL_WEBHOOK", TRIAL.to_string()),
         ("BOT_AI_PICTURES", path(picture)),
+        ("BOT_FAQ_ROOMS", FAQ.to_string()),
+        ("BOT_QUESTION_ROOMS", format!("{ROOM},{RUSSIAN}")),
     ];
     let env = |name: &str| {
         let found = pairs.iter().find(|(n, _)| *n == name);
@@ -323,6 +326,46 @@ async fn made_with_ai(world: &World) {
     assert_eq!(world.files_under(20), [1, 0], "refused, then without it");
 }
 
+/// A question of the FAQ gets the first line of the answer and its link, both from the room as it
+/// is now: a changed answer changes the reply.
+async fn questions_of_the_faq(world: &World) {
+    let link = |id: u64| format!("<https://discord.com/channels/11/{FAQ}/{id}>");
+    world.says(message(30, ROOM, 120, "how do i change my skin"));
+    let expected = format!(
+        "Open Skins.\n-# From the FAQ: [How do I change my skin?]({})",
+        link(900)
+    );
+    assert_eq!(world.reply(30).await, expected);
+    world.says(message(31, ROOM, 121, "how do i change my skin?"));
+    world.says(as_a_reply(message(32, RUSSIAN, 122, "как скин поменять?")));
+    world.says(message(33, RUSSIAN, 123, "как установить мод?"));
+
+    let asked = |calls: &[Call]| {
+        let page = format!("/api/v10/channels/{FAQ}/messages");
+        calls
+            .iter()
+            .filter(|c| c.method == "GET" && c.path == page)
+            .count()
+    };
+    let before = asked(&world.rest.calls());
+    let changed = message(901, FAQ, 2, "### Как сменить скин?\nЕсть экран «Скины».");
+    world.rest.world().rooms.insert(FAQ, vec![changed.clone()]);
+    world.gateway.order(Order::Event("MESSAGE_UPDATE", changed));
+    tokio::time::sleep(QUIET_FOR).await;
+    world.clock.turn(5);
+    let again = |calls: &[Call]| asked(calls) == before + 1;
+    world.rest.wait("the FAQ read again", again).await;
+    tokio::time::sleep(QUIET_FOR).await;
+    world.says(message(34, RUSSIAN, 124, "как скин поменять?"));
+    let expected = format!(
+        "Есть экран «Скины».\n-# Из FAQ: [Как сменить скин?]({})",
+        link(901)
+    );
+    assert_eq!(world.reply(34).await, expected);
+    let replied = world.replied_to();
+    assert!((31..34).all(|id| !replied.contains(&id)), "{replied:?}");
+}
+
 async fn bug_pointer(world: &World) {
     let crashed = || message(500, ROOM, 100, "it crashed again");
     world.asks(tap(600, 200, "ru", crashed()));
@@ -444,6 +487,7 @@ async fn first_life(world: &World) {
     start_up(world).await;
     codes_in_messages(world).await;
     made_with_ai(world).await;
+    questions_of_the_faq(world).await;
     bug_pointer(world).await;
     code_command(world).await;
     assert_eq!(world.completed(900).await, texts::SILENT.ru);
@@ -475,9 +519,10 @@ async fn second_life(world: &World) {
 fn nothing_mentions(calls: &[Call]) {
     let mut checked = 0;
     for call in calls {
-        let writes = call.path.ends_with("/messages")
-            || call.path.ends_with("/callback")
-            || call.path.ends_with("/@original");
+        let writes = call.method != "GET"
+            && (call.path.ends_with("/messages")
+                || call.path.ends_with("/callback")
+                || call.path.ends_with("/@original"));
         if writes {
             let body = &call.body;
             let body = if body["data"].is_object() {
@@ -502,6 +547,9 @@ fn the_whole_bot() {
     in_child("the_whole_bot", 0, || async {
         let world = World::start().await;
         world.rest.world().limit_once = true;
+        let page = "### How do I change my skin?\nOpen Skins.";
+        let page = message(900, FAQ, 2, page);
+        world.rest.world().rooms.insert(FAQ, vec![page]);
         tokio::select! {
             fatal = world.bot() => panic!("the bot stopped: {fatal:?}"),
             () = first_life(&world) => {}

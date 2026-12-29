@@ -1,6 +1,7 @@
 //! Discord's REST side and the list server in one small HTTP server: it records each call and
 //! answers as they do.
 
+use super::payload::HOME;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -48,6 +49,8 @@ pub struct World {
     pub closed_room: Option<u64>,
     /// A room where the bot may write but not attach a file.
     pub no_files_room: Option<u64>,
+    /// What each room holds, newest first, as Discord lists it.
+    pub rooms: HashMap<u64, Vec<Value>>,
     /// Each server's commands, as written.
     commands: HashMap<String, Value>,
 }
@@ -90,6 +93,17 @@ impl World {
                 }
                 let held = self.commands.get(*guild).cloned();
                 reply(200, held.unwrap_or_else(|| json!([])))
+            }
+            ("GET", ["api", "v10", "channels", room]) => reply(
+                200,
+                json!({"id": room, "type": 0, "guild_id": HOME.to_string()}),
+            ),
+            ("GET", ["api", "v10", "channels", room, "messages"]) => {
+                let held = room
+                    .parse()
+                    .ok()
+                    .and_then(|room: u64| self.rooms.get(&room));
+                reply(200, json!(held.cloned().unwrap_or_default()))
             }
             ("POST", ["api", "v10", "channels", room, "messages"]) => {
                 let is = |held: Option<u64>| held.map(|r| r.to_string()).as_deref() == Some(*room);
