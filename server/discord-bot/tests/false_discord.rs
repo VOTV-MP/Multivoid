@@ -356,7 +356,7 @@ async fn questions_of_the_faq(world: &World) {
     let link = |id: u64| format!("<https://discord.com/channels/11/{FAQ}/{id}>");
     world.says(message(30, ROOM, 120, "how do i change my skin"));
     let expected = format!(
-        "Open Skins.\n-# From the FAQ: [How do I change my skin?]({})",
+        "This may be in the FAQ: [How do I change my skin?]({})\nOpen Skins.",
         link(900)
     );
     assert_eq!(world.reply(30).await, expected);
@@ -368,7 +368,7 @@ async fn questions_of_the_faq(world: &World) {
     faq_changes(world, Order::Event("MESSAGE_UPDATE", skin.clone())).await;
     world.says(message(34, RUSSIAN, 124, "как скин поменять?"));
     let expected = format!(
-        "Есть экран «Скины».\n-# Из FAQ: [Как сменить скин?]({})",
+        "Возможно, это есть в FAQ: [Как сменить скин?]({})\nЕсть экран «Скины».",
         link(900)
     );
     assert_eq!(world.reply(34).await, expected);
@@ -378,7 +378,10 @@ async fn questions_of_the_faq(world: &World) {
     let gone = json!({"ids": ["900"], "channel_id": FAQ.to_string(), "guild_id": "11"});
     faq_changes(world, Order::Event("MESSAGE_DELETE_BULK", gone)).await;
     world.says(message(35, RUSSIAN, 125, "как ник поменять?"));
-    let expected = format!("В профиле.\n-# Из FAQ: [Как сменить имя?]({})", link(901));
+    let expected = format!(
+        "Возможно, это есть в FAQ: [Как сменить имя?]({})\nВ профиле.",
+        link(901)
+    );
     assert_eq!(world.reply(35).await, expected);
     let replied = world.replied_to();
     assert!((31..34).all(|id| !replied.contains(&id)), "{replied:?}");

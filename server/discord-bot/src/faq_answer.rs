@@ -1,5 +1,5 @@
-//! A question the FAQ answers, asked in a room for questions: the reply is the first line of the
-//! answer and a link to the rest.
+//! A question the FAQ answers, asked in a room for questions: the reply is a link to the answer and
+//! its first line.
 
 use crate::code_answer::{Heard, Rooms};
 use crate::code_finder::own_words;
@@ -77,10 +77,10 @@ impl FaqAnswers {
             self.answered.note((heard.room, entry.topic), now);
         }
         let said = entries.iter().map(|entry| {
-            let more = IN_THE_FAQ.get(lang);
+            let may_be = IN_THE_FAQ.get(lang);
             format!(
-                "{}\n-# {more} [{}](<{}>)",
-                entry.first_line, entry.heading, entry.link
+                "{may_be} [{}](<{}>)\n{}",
+                entry.heading, entry.link, entry.first_line
             )
         });
         Some(said.collect::<Vec<_>>().join("\n"))
@@ -101,8 +101,8 @@ mod tests {
     const ROOM: u64 = 20;
     const PAGE: &str = "### How do I change my skin?\nOpen Skins.\n### How do I change my name?\n\
                         In Profile.\n### Как сменить скин?\nОткройте «Скины».";
-    const SKIN: &str = "Open Skins.\n-# From the FAQ: [How do I change my skin?](<l>)";
-    const NAME: &str = "In Profile.\n-# From the FAQ: [How do I change my name?](<l>)";
+    const SKIN: &str = "This may be in the FAQ: [How do I change my skin?](<l>)\nOpen Skins.";
+    const NAME: &str = "This may be in the FAQ: [How do I change my name?](<l>)\nIn Profile.";
 
     fn answers() -> FaqAnswers {
         let rooms = Rooms {
@@ -163,7 +163,7 @@ mod tests {
         let said = answers().on_message(&heard(ROOM, 1, both), Instant::now());
         assert_eq!(said, Some(format!("{NAME}\n{SKIN}")));
         let russian = answers().on_message(&heard(21, 1, "как скин поменять?"), Instant::now());
-        let expected = "Откройте «Скины».\n-# Из FAQ: [Как сменить скин?](<l>)";
+        let expected = "Возможно, это есть в FAQ: [Как сменить скин?](<l>)\nОткройте «Скины».";
         assert_eq!(russian.as_deref(), Some(expected));
     }
 

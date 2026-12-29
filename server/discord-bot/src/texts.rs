@@ -83,8 +83,9 @@ texts! {
           "Пробовали без других модов? Если без них тоже ломается, напишите на GitHub, в чате это \
            потеряется: <https://github.com/VOTV-MP/Multivoid/issues/new/choose>\n\
            В игре `Настройки > Мультиплеер: Справка > Сообщить об ошибке` делает zip, приложите его.";
-    // Before the link to the FAQ, under the first line of the answer there.
-    IN_THE_FAQ: "From the FAQ:", "Из FAQ:";
+    // Before the link to the FAQ, over the first line of the answer there. The bot goes by the
+    // words of the question and may be wrong.
+    IN_THE_FAQ: "This may be in the FAQ:", "Возможно, это есть в FAQ:";
     // Said unasked to whoever asks whether the mod is made with AI.
     AI: "AI is used as a tool here. Most of the code is written with AI tools, Claude and others, \
          and we don't hide it. But it's not \"make multiplayer no mistakes pls\": the ideas and \
