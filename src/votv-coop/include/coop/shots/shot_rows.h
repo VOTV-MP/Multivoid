@@ -12,6 +12,8 @@
 
 namespace coop::shots {
 
+inline constexpr uint8_t kRpgRow = 5;
+
 // hitscan: the gun's own trace is the shot. spawn: a shot actor the gun spawns, whose hits are its own. launcher: a shot
 // actor whose damage is its blast, which the explosion request lane carries. hosted: a shot only the host makes, from the
 // origin and aim the report carries, once judged (coop/shots/shot_hosted.h): its actor's own begin play is its damage.
@@ -164,7 +166,7 @@ inline constexpr Row kRows[] = {
      .maxFlightMs = 4000,
      .shotClass = L"crossbowBolt_C", .shotClassAlt = L"crossbowBolt_zeus_C", .blastSrc = 0,
      .blastModel = BlastModel::None},
-    {.id = 5, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
+    {.id = kRpgRow, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 16, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 5000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
      .maxFlightMs = 0,

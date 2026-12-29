@@ -430,8 +430,8 @@ private:
     void StoreRemoteTrashCarryBatch(const void* data, int len, uint32_t seq);
     int  SerializeLocalPropDriveBatch(uint8_t* buf);
     void StoreRemotePropDriveBatch(int originSlot, const void* data, int len, uint32_t seq);
-    // Voice receive store (session_voice.cpp): validate one VoiceFrame, queue it, host-relay it.
-    // Net thread.
+    friend struct RpgWire;  // the RPG pose stream (coop/net/session_rpg.h)
+    // Voice receive store (session_voice.cpp): validate one VoiceFrame, queue it, host-relay it. Net thread.
     void StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int len);
     // The scalar stream channels' receive store (session_streams.cpp), after HandleMessage's header
     // parse, epoch latch and routeSlot derivation. Net thread.

@@ -91,6 +91,7 @@
 #include "coop/dev/message_places_drill.h"  // [dev] where the host's rules and the players' choices put the lines, three peers
 #include "coop/dev/message_colours_drill.h"  // [dev] where each kind of line goes by default and its colour in the chat, two peers
 #include "coop/dev/shots_drill.h"  // [dev] a client's shot judged by the host and shown to a watcher, three peers
+#include "coop/dev/rpg_guidance_drill.h"
 #include "coop/dev/helper_drill.h"  // [dev] what a helper of the host may do to another, on three peers
 #include "coop/dev/rights_drill.h"  // [dev] who may use the Sandbox menu and the cheats, on two peers
 #include "coop/dev/engine_holes_drill.h"  // [dev] the holes the engine's behaviour leaves, judged on two peers
@@ -349,6 +350,7 @@ void EndSession() {
     coop::dev::message_places_drill::OnSessionEnd();  // [dev] an unended run says INVALID and puts its rows back
     coop::dev::hint_row_probe::OnSessionEnd();  // [dev] the watched rows are summed up and the totals said
     coop::dev::shots_drill::OnDisconnect();  // [dev] the steps and the guards start over
+    coop::dev::rpg_guidance_drill::Reset();  // [dev] the flight's steps start over
     coop::dev::bury_drill::OnDisconnect();  // [dev] the arm starts over for a rejoin's peers
     coop::dev::pause_quit_drill::OnDisconnect();  // [dev] a pending wait for the pause menu is dropped; the per-process latch stands
     coop::dev::solo_trip_drill::OnSessionStop();  // [dev] what stood when the session stopped

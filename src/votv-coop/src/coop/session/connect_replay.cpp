@@ -2,6 +2,7 @@
 // coop/session/subsystems.h, whose fan-out lists call it from the world-ready answer.
 
 #include "coop/session/subsystems.h"
+#include "coop/shots/rpg_sync.h"
 
 #include "coop/world/balance_sync.h"
 #include "coop/interactables/comp_sync.h"
@@ -135,6 +136,7 @@ namespace coop::subsystems {
 
 void ConnectReplayForSlot(int slot) {
     if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
+    coop::shots::rpg::OnPeerWorldReady(slot);
     UE_LOGI("net: slot %d world-ready -- replaying snapshot + flashlight + weather + peer states", slot);
     coop::rig_ready::Say("peer-world-ready", slot);
     coop::creature_show_host::Arm();  // before any creature is sent to the joiner: its states go behind its spawn

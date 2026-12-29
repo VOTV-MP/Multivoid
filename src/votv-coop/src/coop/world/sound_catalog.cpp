@@ -82,6 +82,7 @@ constexpr PlayerSound kPlayerSounds[] = {
     {L"/Game/audio/sort/buttonlong7.buttonlong7", kHand, 1.f, 1.f, 1.f, 1.f, true},
     {L"/Game/audio/ui/eat_drink_Cue.eat_drink_Cue", kHand, 1.f, 1.f, 1.f, 1.f, true},
     {L"/Game/audio/effects/eat.eat", kHand, 0.5f, 1.f, 1.f, 1.1f, true},
+    {L"/Game/audio/effects/rpgMode.rpgMode", kHand, 1.f, 1.f, 1.f, 1.f, true},
     {L"/Game/audio/effects/physics/damage/damage_metal_0.damage_metal_0", kHand, 0.2f, 0.2f, 2.f, 2.f, false},
     {L"/Game/audio/falldamage.falldamage", kBody, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/pl_fallDeath.pl_fallDeath", kBody, 1.f, 1.f, 1.f, 1.f, false},

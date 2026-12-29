@@ -1,6 +1,7 @@
 // coop/shots/shot_judge.cpp -- see coop/shots/shot_judge.h.
 
 #include "coop/shots/shot_judge.h"
+#include "shot_judge_rpg.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -23,6 +24,7 @@
 #include "coop/requester_feedback/requester_feedback.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
+#include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_hosted.h"
 #include "coop/shots/shot_ring.h"
 #include "coop/shots/shot_rows.h"
@@ -76,7 +78,7 @@ constexpr float kMinConeCm = 1.0f;
 constexpr float kDegToRad = 3.14159265358979f / 180.0f;
 
 // What the log says of a slot and a world: the first kSaidCap lines of each kind, then the totals at the world's end.
-enum Log : int { kJudged, kRefused, kApplied, kEntryRefused, kRetired, kLogKinds };
+enum Log : int { kJudged, kRefused, kApplied, kEntryRefused, kRetired, kRpgEnvelope, kLogKinds };
 constexpr uint32_t kSaidCap = 20;
 
 // A refused hosted report plays the deny sound for its asker at most this often: the sound is an engine call and a send, and a
@@ -448,6 +450,11 @@ ring::Entry& AddToRing(SlotState& st, const ring::Entry& e, uint64_t now) {
     return st.ring.Add(e, now);
 }
 
+void RememberRpgViewers(ring::Entry& e) {
+    if (e.row != kRpgRow) return;
+    e.cueMask.ForEach([&](int slot) { e.rpgViewerWorld[slot] = rpg::ViewerWorld(slot); });
+}
+
 // MTA has a bullet packet and a projectile packet (CGame.cpp:2953-3016); one report serves every gun kind here, since the
 // holder, the rate and the reach judge is the same for both.
 Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
@@ -509,6 +516,7 @@ Served ServeReport(uint8_t slot, SlotState& st, const Item& it) {
     // although entries were refused: MTA drops a packet whose damage data is malformed (CBulletsyncPacket.cpp:104-154),
     // but the shot itself passed the report's checks, and each hit has its own verdict.
     sh.cueMask = coop::shots::cue::SendJudged(slot, *row, it.seq, false, it.origin, it.dir, it.end);
+    RememberRpgViewers(sh);
     return Served::Done;
 }
 
@@ -549,6 +557,7 @@ Served ServeRetire(uint8_t slot, SlotState& st, const Item& it) {
         return Served::Done;
     }
     sh->blastSpent = true;
+    if (sh->row == kRpgRow && sh->status == ring::Status::Judged) cue::SendSpent(slot, it.seq);
     ++lane.retired;
     if (Allow(st, kRetired))
         UE_LOGI("shots: retired slot=%u seq=%u", static_cast<unsigned>(slot), static_cast<unsigned>(it.seq));
@@ -584,9 +593,10 @@ void Summarize(const char* when) {
     for (int slot = 1; slot < coop::roster_ledger::kMaxSlots; ++slot) {
         const SlotState& st = g_slots[slot];
         if (!st.total[kJudged] && !st.total[kRefused] && !st.total[kApplied] && !st.total[kEntryRefused]) continue;
-        UE_LOGI("shots: judge %s slot=%d judged=%u refused=%u entries_applied=%u entries_refused=%u", when, slot,
+        UE_LOGI("shots: judge %s slot=%d judged=%u refused=%u entries_applied=%u entries_refused=%u rpg_envelope=%u", when, slot,
                 static_cast<unsigned>(st.total[kJudged]), static_cast<unsigned>(st.total[kRefused]),
-                static_cast<unsigned>(st.total[kApplied]), static_cast<unsigned>(st.total[kEntryRefused]));
+                static_cast<unsigned>(st.total[kApplied]), static_cast<unsigned>(st.total[kEntryRefused]),
+                static_cast<unsigned>(st.total[kRpgEnvelope]));
     }
 }
 
@@ -641,6 +651,37 @@ Found FindJudged(uint8_t slot, uint16_t seq, uint64_t nowMs, JudgedShot& out) {
     return out.row ? Found::Judged : Found::Absent;
 }
 
+namespace {
+bool PrepareRpgPoseForSlot(SlotState& state, uint8_t shooter, uint32_t sample, const net::RpgRocketPose& rocket,
+                           uint64_t nowMs, players::SlotMask viewers) {
+    ring::Entry* e = state.ring.Find(rocket.shotSeq);
+    if (!e || e->row != kRpgRow || e->status != ring::Status::Judged || e->blastSpent || ring::Expired(*e, nowMs))
+        return false;
+    if (shooter != 0) {
+        bool first = false;
+        if (const auto why = rpg_flight::Judge(*e, rocket, nowMs, RttMs(shooter), first); why != rpg_flight::Why::None) {
+            if (first && Allow(state, kRpgEnvelope))
+                UE_LOGI("shots: RPG pose refused slot=%u seq=%u: %s", unsigned(shooter), unsigned(e->seq),
+                        rpg_flight::WhyName(why));
+            return false;
+        }
+    }
+    viewers.ForEach([&](int viewer) {
+        const uint32_t world = rpg::ViewerWorld(viewer);
+        if (!world || e->rpgViewerWorld[viewer] == world) return;
+        if (!cue::SendRpgReplay(shooter, viewer, sample, rocket, e->dir)) return;
+        e->rpgViewerWorld[viewer] = world;
+        e->cueMask.Set(viewer);
+    });
+    return true;
+}
+}  // namespace
+
+bool PrepareRpgPose(uint8_t shooter, uint32_t sample, const net::RpgRocketPose& rocket, uint64_t nowMs,
+                    players::SlotMask viewers) {
+    return PrepareRpgPoseForSlot(g_slots[shooter], shooter, sample, rocket, nowMs, viewers);
+}
+
 void SpendBlast(uint8_t slot, uint16_t seq) {
     if (slot >= coop::roster_ledger::kMaxSlots) return;
     if (ring::Entry* e = g_slots[slot].ring.Find(seq)) e->blastSpent = true;
@@ -664,6 +705,7 @@ void NoteOwnCue(const Row& row, uint16_t seq, const float origin[3], const float
         e->end[i]    = end[i];
     }
     e->cueMask = mask;
+    RememberRpgViewers(*e);
 }
 
 bool TakeCue(uint8_t slot, uint16_t seq, CueRecord& out) {

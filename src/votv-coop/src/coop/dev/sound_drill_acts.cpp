@@ -55,7 +55,7 @@ constexpr float kFarCm = 8000.f;        // the far part's place, from the sender
 
 // The table's sounds of each caller, as this drill knows them: one gone or added is a FAIL, once that caller's own play
 // has been judged.
-constexpr int kHandSounds = 38;
+constexpr int kHandSounds = 39;
 constexpr int kBodySounds = 6;
 constexpr int kDeviceSounds = 9;
 
@@ -482,6 +482,7 @@ constexpr const wchar_t* kNearPaths[] = {
     L"/Game/audio/sort/buttonlong7.buttonlong7",
     L"/Game/audio/ui/eat_drink_Cue.eat_drink_Cue",
     L"/Game/audio/effects/eat.eat",
+    L"/Game/audio/effects/rpgMode.rpgMode",
     L"/Game/audio/sort/mechanicalssmaller1.mechanicalssmaller1",
     L"/Game/audio/sort/mechanicalssmaller2.mechanicalssmaller2",
     L"/Game/audio/sort/mechanicalssmaller4.mechanicalssmaller4",
