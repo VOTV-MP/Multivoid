@@ -314,6 +314,8 @@
 #include "coop/config/config_registry_rows_dev_ends.inc"
 // The drill of the game-over sequence a revive ends: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_gameover_drill.inc"
+// Wolfgang's drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_wolfgang.inc"
 // The murder kerfur's red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_murderfur.inc"
 // The drill of the props that end themselves: its own file, one concept.

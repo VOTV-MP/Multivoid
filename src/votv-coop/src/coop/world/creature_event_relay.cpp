@@ -78,7 +78,7 @@ bool ResolveSetEvent() {
     return true;
 }
 
-// The four classes whose event is computed from the local camera, render state or player 0 (each peer's own
+// The five classes whose event is computed from the local camera, render state or player 0 (each peer's own
 // perception), compared by FName; resolved on first use. MTA marks sync per datum
 // (reference/mtasa-blue/Server/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp:1024-1035); here the class
 // decides, from its bytecode.
@@ -90,6 +90,7 @@ PerViewerClass g_perViewer[] = {
     { L"killerwisp_C" },     // rendered = player 0 within 5000 and not avoidPlayer (killerwisp.cpp:225-267)
     { L"fossilhound_C" },    // rendered = camera 0 within 10000 (the Blueprint listing of fossilhound_C, lines 252-281)
     { L"antibreather_C" },   // rendered = camera 0 within 10000 (the Blueprint listing of antibreather_C, lines 944-952)
+    { L"centipedeHead_C" },  // rendered = camera 0 within 10000 (its BeginPlay's 0.25 s loop); its young never count one
     { L"eg_C" },             // rendered = WasRecentlyRendered(0.5) (eg.cpp:124-136)
 };
 bool g_perViewerResolved = false;

@@ -68,9 +68,11 @@ makes none, and a guest's copy runs only its footsteps, so one thief comes and e
 (`coop/creatures/gun_thief_host`) `[V]`. A gun in a guest's hand it asks them to let go of, one they carry by E it
 waits for, it walks after whoever carries one off, and its one punch on a guest is delivered to them `[V]`. A thief that
 goes without the gun leaves it in a guest's hand `[V]`; the host's own hand loses it, as in a game alone. The mod
-differs on purpose: a gun that vanished from a guest's hand after the thief had gone would read as a fault. The host
+differs on purpose: a gun that vanished from a guest's hand after the thief had gone would read as a fault. Wolfgang,
+the cave centipede, is the host's with its young: only the head crosses, and a guest's copy births and
+pulls its own body and hunts, kicks and opens nothing `[V]` (`wolfgang_drill`). The host
 streams the characters that move in a pose batch every tick (one at rest goes for a tenth of each second,
-`coop/creatures/npc_pose_rest`), rotated fair-share when more are due than a batch
+`coop/creatures/npc_pose_rest`), read in turns when more are tracked than a batch
 holds, and the mirror interpolates it in the same window a remote player uses
 (`coop/creatures/npc_pose_drive`), moved every 2nd frame past 50 m of the client's view and every
 4th past 100 m, a zoom counted as nearer (`coop/creatures/npc_mirror_pace`); a landing edge that depends on movement-component state is
@@ -464,7 +466,8 @@ are bound `[?]`.
 |---|---|
 | The Omega's kill and sit-on-the-ATV verbs are not synced; its outfit and pat are (`kerfur_dress_sync`) | `[V]` `coop/creatures/kerfur_command`, the verb table |
 | The Omega's floppy state is not synced, so a relayed get-reports diverges on its result; its accessories likewise | `[V]` no lane under `coop/creatures` carries them |
-| The Anomalous entities still each machine's own or the host's alone: the Killer Birch (`birch_C`, each machine's `birchSpawner_C` rolls on its own player's overlap), Wolfgang (`centipedeHead_C`, the cave spawner's `cencipede`) and the Nisse (`tomtenisse_C`, the Christmas tree's `woken`). The Puddle, Shadow Figura and Skerfuro are one player's own (they come for, or show to, the player who set them off) | `[V]` the fork's entity probe: a host spawn of each of the first three reached no client |
+| The Anomalous entities still each machine's own or the host's alone: the Killer Birch (`birch_C`, each machine's `birchSpawner_C` rolls on its own player's overlap) and the Nisse (`tomtenisse_C`, the Christmas tree's `woken`). The Puddle, Shadow Figura and Skerfuro are one player's own (they come for, or show to, the player who set them off) | `[V]` the fork's entity probe: a host spawn of each of the two reached no client |
+| The cave spawner looks for a Wolfgang to put away by the host's own view and distance alone, so one that only a guest is watching can vanish at dawn | `[RD]` `antibreatherSPawner_C`'s 10 s loop |
 | Only one stalker class is owned per peer so far | `[V]` `coop/creatures/owner_entity_sync`, the member table |
 | The conversion is detected by a poll, five times a second, not at the verb | `[V]` `coop/creatures/kerfur_convert`; the lane reads the result rather than the call, because a peer's own conversion has already happened by the time any watch of ours runs |
 | Three ambient spawner families (bp7, the bush and the tick) are neither mirrored nor refused, so each peer grows its own | `[V]` they appear in no lane under `coop/creatures` and in no row of `coop/world/spawn_authority` |
@@ -490,6 +493,7 @@ are bound `[?]`.
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; its drags, chop and rises in `coop/creatures/erie_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
 | the basalt pillars | `coop/world/hexpillar_sync`; `ue_wrap/world/hexpillar`; `coop/dev/hexpillar_drill` |
 | the shrimp ritual's spawner | `coop/world/argy_spawner`, `coop/creatures/served_player` (its nearest record); `coop/dev/argy_drill` |
+| Wolfgang | `coop/creatures/npc_mirror_families` (its row); `coop/dev/wolfgang_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/wisp_drill` (the coloured wisps' copies and touches, both peers, `wisp_drill`), `coop/dev/kerfur_convert_drill` (an Omega, gamer or coloured kerfur turned off and on by a client and by the host, or by a host alone), `coop/dev/kerfur_colour_drill` (a guest sees the host's coloured kerfur and Omega: brain off, colour, looks, rejoin and end, `kerfur_colour_drill`, red arms `omega_red`) `[V]` and, as `=held`, what a kerfur holds on both peers, and as `=strike` a guest's blow at an Omega `[?]`, `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join), `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) and `coop/dev/births_drill` (who bears a creature, on the host and on a guest, both peers, `births_drill`) |

@@ -29,6 +29,7 @@
 #include "coop/dev/roll_drill.h"
 #include "coop/dev/rod_strike_drill.h"
 #include "coop/dev/rows_drill.h"
+#include "coop/dev/wolfgang_drill.h"
 #include "coop/dev/access_drill.h"
 #include "coop/dev/a1_drill.h"
 #include "coop/dev/births_drill.h"
@@ -422,6 +423,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::hexpillar_drill, "hexpillar drill", &coop::dev::hexpillar_drill::Thread, role);
     // The ghost car: one for every player, and its hit reaches the player it hit.
     SpawnIfEnum(coop::config_registry::rows::ghost_car_drill, "ghost car drill", &coop::dev::ghost_car_drill::Thread, role);
+    // Wolfgang: its body, its hunt, a cave of the guest's own, its young and its end.
+    SpawnIfEnum(coop::config_registry::rows::wolfgang_drill, "wolfgang drill", &coop::dev::wolfgang_drill::Thread, role);
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);
     // The robot cleaner: the host runs it, a client's press is asked of the host, its copies follow the drive.
