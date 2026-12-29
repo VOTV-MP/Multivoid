@@ -9,7 +9,7 @@ use crate::faq_reader::Page;
 use crate::limits::Limits;
 use crate::recent::Recent;
 use crate::texts::{Lang, IN_THE_FAQ};
-use std::collections::HashMap;
+use std::collections::BTreeMap;
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 
@@ -27,8 +27,8 @@ pub struct FaqAnswers {
     questions: Questions,
     /// Where questions are answered; nowhere else.
     asked_in: Vec<u64>,
-    /// Each FAQ room, as last read.
-    pages: HashMap<u64, Page>,
+    /// Each FAQ room, as last read. The older room, by its id, goes first.
+    pages: BTreeMap<u64, Page>,
     answered: Recent<(u64, Topic)>,
     limits: Limits,
 }
@@ -39,7 +39,7 @@ impl FaqAnswers {
             rooms,
             questions,
             asked_in,
-            pages: HashMap::new(),
+            pages: BTreeMap::new(),
             answered: Recent::new(AGAIN_AFTER, REMEMBERED),
             limits: Limits::new(PER_PERSON, IN_ALL, PEOPLE),
         }

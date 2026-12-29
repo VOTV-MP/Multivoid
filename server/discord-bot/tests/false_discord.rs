@@ -328,31 +328,37 @@ async fn made_with_ai(world: &World) {
     assert_eq!(world.files_under(20), [1, 0], "refused, then without it");
 }
 
+fn faq_reads(calls: &[Call]) -> usize {
+    let room = format!("/api/v10/channels/{FAQ}");
+    calls
+        .iter()
+        .filter(|c| c.method == "GET" && c.path == room)
+        .count()
+}
+
 /// The FAQ is read again after `event`.
 async fn faq_changes(world: &World, event: Order) {
-    let reads = |calls: &[Call]| {
-        let room = format!("/api/v10/channels/{FAQ}");
-        calls
-            .iter()
-            .filter(|c| c.method == "GET" && c.path == room)
-            .count()
-    };
-    let before = reads(&world.rest.calls());
+    let before = faq_reads(&world.rest.calls());
     world.gateway.order(event);
     tokio::time::sleep(QUIET_FOR).await;
     world.clock.turn(5);
-    let again = |calls: &[Call]| reads(calls) == before + 1;
+    let again = |calls: &[Call]| faq_reads(calls) == before + 1;
     world.rest.wait("the FAQ read again", again).await;
     tokio::time::sleep(QUIET_FOR).await;
+}
+
+fn in_the_faq(id: u64, text: &str) -> Value {
+    message(id, FAQ, 2, text)
 }
 
 /// A question of the FAQ gets the first line of the answer and its link, both from the room as it
 /// is now: a changed answer changes the reply, and a room that cannot be read changes nothing.
 async fn questions_of_the_faq(world: &World) {
-    let skin = message(900, FAQ, 2, SKIN_ANSWERS);
-    let name = message(901, FAQ, 2, "### Как сменить имя?\nВ профиле.");
-    world.rest.world().rooms.insert(FAQ, vec![skin.clone()]);
-    faq_changes(world, Order::Event("MESSAGE_CREATE", skin.clone())).await;
+    // Nothing has happened in the room yet: this is what was read when the bot connected.
+    world.clock.turn(5);
+    let first = |calls: &[Call]| faq_reads(calls) >= 1;
+    world.rest.wait("the FAQ read at the start", first).await;
+    tokio::time::sleep(QUIET_FOR).await;
     let link = |id: u64| format!("<https://discord.com/channels/11/{FAQ}/{id}>");
     world.says(message(30, ROOM, 120, "how do i change my skin"));
     let expected = format!(
@@ -365,7 +371,11 @@ async fn questions_of_the_faq(world: &World) {
     world.says(message(33, RUSSIAN, 123, "как ник поменять?"));
 
     world.rest.world().hidden_room = Some(FAQ);
-    faq_changes(world, Order::Event("MESSAGE_UPDATE", skin.clone())).await;
+    faq_changes(
+        world,
+        Order::Event("MESSAGE_UPDATE", in_the_faq(900, SKIN_ANSWERS)),
+    )
+    .await;
     world.says(message(34, RUSSIAN, 124, "как скин поменять?"));
     let expected = format!(
         "Возможно, это есть в FAQ: [Как сменить скин?]({})\nЕсть экран «Скины».",
@@ -374,8 +384,12 @@ async fn questions_of_the_faq(world: &World) {
     assert_eq!(world.reply(34).await, expected);
 
     world.rest.world().hidden_room = None;
-    world.rest.world().rooms.insert(FAQ, vec![name]);
+    let name = in_the_faq(901, "### Как сменить имя?\nВ профиле.");
+    world.rest.world().rooms.insert(FAQ, vec![name.clone()]);
     let gone = json!({"ids": ["900"], "channel_id": FAQ.to_string(), "guild_id": "11"});
+    let one_gone = json!({"id": "900", "channel_id": FAQ.to_string(), "guild_id": "11"});
+    faq_changes(world, Order::Event("MESSAGE_CREATE", name)).await;
+    faq_changes(world, Order::Event("MESSAGE_DELETE", one_gone)).await;
     faq_changes(world, Order::Event("MESSAGE_DELETE_BULK", gone)).await;
     world.says(message(35, RUSSIAN, 125, "как ник поменять?"));
     let expected = format!(
@@ -568,6 +582,9 @@ fn the_whole_bot() {
     in_child("the_whole_bot", 0, || async {
         let world = World::start().await;
         world.rest.world().limit_once = true;
+        let later = in_the_faq(905, "### How do I change my skin?\nSomebody's own answer.");
+        let page = vec![later, in_the_faq(900, SKIN_ANSWERS)];
+        world.rest.world().rooms.insert(FAQ, page);
         tokio::select! {
             fatal = world.bot() => panic!("the bot stopped: {fatal:?}"),
             () = first_life(&world) => {}
