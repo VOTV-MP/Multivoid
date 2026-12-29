@@ -3,16 +3,16 @@
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom
 // it serves -- kerfus_follow, kerfur_command, walker_target (a walking mannequin's tick and hit), murderfur_hunt (the
-// murder kerfur's hunt), coop/world/storm_target (the outside church, for the one call of its lightning roll) and
-// coop/world/argy_spawner (the shrimp ritual's spawner, the player nearest its middle shrimp) --
+// murder kerfur's hunt), coop/world/madness_sync (the madness event's master for one grunt roll, then the grunt),
+// coop/world/storm_target (the outside church, for the one call of its lightning roll) and coop/world/argy_spawner
+// (the shrimp ritual's spawner, the player nearest its middle shrimp) --
 // records it here with the seams it reads through, and those reads answer that player's puppet: GetPlayerCharacter(0),
 // GetPlayerPawn(0), GetPlayerCameraManager(0) and lib.getMainPlayer(), told at the script-body gate (of an Omega only
 // the disc insert's, by the variable it writes); the natives by post-hooks whose source is the calling actor. Each seam
 // is armed only while a record needs it, and an actor is recorded only while all its seams can answer. Which read is
-// which, and which stay the host's: docs/coop-dispatch-visibility.md. This module writes nothing on the puppet: its
-// hand is written only by coop/player/hand_carry, for the span of a get_reports that carries the client's disc. A
-// get_reports with no disc finds the hand empty and gets the game's own refusal hint, which the host routes to that
-// client. Game thread.
+// which, and which stay the host's: docs/coop-dispatch-visibility.md. Nothing is written on the puppet here: its hand
+// is coop/player/hand_carry's, for the span of a get_reports that carries the client's disc. A get_reports with no
+// disc gets the game's own refusal hint, which the host routes to that client. Game thread.
 
 #pragma once
 

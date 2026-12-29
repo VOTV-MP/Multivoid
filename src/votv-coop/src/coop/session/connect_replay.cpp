@@ -67,6 +67,7 @@
 #include "coop/world/flyover_sync.h"
 #include "coop/world/hole_sync.h"
 #include "coop/world/sirenpost_sync.h"
+#include "coop/world/madness_sync.h"
 #include "coop/world/wanderer_sync.h"
 #include "coop/creatures/kerfur_dress_sync.h"
 #include "coop/interactables/generator_sync.h"
@@ -210,6 +211,7 @@ void ConnectReplayForSlot(int slot) {
         coop::building_join::SendJoinGone(slot);  // and the walls, nails, posters and rugs the same way (read from the world, before the rows below are made)
         coop::prop_nametag::SendJoinTags(slot);  // and every tag put on this session, ahead of the snapshot's props: a copy its save loaded takes it, one the snapshot births waits for it
         coop::chair_seat::SendJoin(slot);  // and who sits on which chair, the same way: its copy takes its sitters at its bind
+        coop::madness_sync::SendJoin(slot);  // and the madness event, ahead of its guns: a gun's copy ends itself in a world without the event
     }
     // Every dish code, sent here and held by the join gate until the snapshot completes, so a set that goes whole lands
     // before its Complete and a joined client holds the host's codes, a midnight since the capture

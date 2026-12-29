@@ -1,0 +1,421 @@
+// coop/dev/madness_drill.cpp -- see coop/dev/madness_drill.h.
+
+#include "coop/dev/madness_drill.h"
+
+#include "drill_creature_stage.h"  // the players stood ready (src-local)
+#include "drill_turns.h"           // the turns and the verdict (src-local)
+
+#include "harness/autotest.h"  // IsClientRole
+#include "harness/session_runtime.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/creatures/served_player.h"
+#include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/save/save_transfer.h"  // WorldTakenFor
+#include "coop/session/teleport_client.h"
+#include "coop/world/shared_births.h"  // RefusalsOf
+
+#include "ue_wrap/actors/item_spawn.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/trace.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_nav.h"
+#include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/world/world_instances.h"
+
+#include <cmath>
+#include <cstdint>
+#include <cstdio>
+#include <cstring>
+#include <string>
+
+namespace coop::dev::madness_drill {
+namespace {
+
+namespace CF = coop::config;
+namespace DS = coop::dev::drill_stage;
+namespace E  = ue_wrap::engine;
+namespace PL = coop::players;
+namespace PS = harness::autotest::peer_signal;
+namespace R  = ue_wrap::reflection;
+namespace SP = coop::served_player;
+namespace TU = coop::dev::drill_turns;
+namespace WI = ue_wrap::world_instances;
+using ue_wrap::FVector;
+
+constexpr const wchar_t* kMaster = L"madnessCombatMaster_C";
+constexpr const wchar_t* kGrunt = L"prop_grunt_C";
+constexpr const wchar_t* kGuns[] = {L"prop_funGun_auto_mc_C", L"prop_funGun_mc_C", L"prop_funGun_minigun_mc_C",
+                                    L"prop_funGun_pistol_mc_C", L"prop_funGun_shotgun_mc_C"};
+constexpr int   kGunCount = 5;
+constexpr float kApartCm = 30000.f;   // the guest's own zone, well past the 100 m of one
+constexpr float kGunsCm = 2500.f;     // the guns lie where they were dropped, or rolled a little
+constexpr float kGruntCm = 6000.f;    // the game's 50 m about the player, with room to have walked
+constexpr DWORD kSettleMs = 2000;
+
+float Flat(const FVector& a, const FVector& b) { return std::hypot(a.X - b.X, a.Y - b.Y); }
+
+// How many of `cls` stand in this world, and how many within `reach` of `at`.
+struct Tally { FVector at; float reach; int near_ = 0; int all = 0; };
+void Count(const wchar_t* cls, Tally& t) {
+    WI::ForEach(
+        cls,
+        [](void* ctx, void* obj) {
+            Tally& tally = *static_cast<Tally*>(ctx);
+            FVector p{};
+            ++tally.all;
+            if (E::TryGetActorLocation(obj, p) && Flat(p, tally.at) < tally.reach) ++tally.near_;
+        },
+        &t);
+}
+
+Tally Guns(const FVector& at) {
+    Tally t{at, kGunsCm};
+    for (const wchar_t* gun : kGuns) Count(gun, t);
+    return t;
+}
+
+Tally Grunts(const FVector& at) {
+    Tally t{at, kGruntCm};
+    Count(kGrunt, t);
+    return t;
+}
+
+void* Master() {
+    void* one = nullptr;
+    return WI::Find(kMaster, &one, 1) > 0 ? one : nullptr;
+}
+
+void* ObjectOf(void* obj, const wchar_t* name) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+    void* v = nullptr;
+    if (off >= 0) std::memcpy(&v, static_cast<const uint8_t*>(obj) + off, sizeof(v));
+    return v;
+}
+
+// The kills the master's count shows, -1 while it has none.
+int Kills() {
+    void* const widget = ObjectOf(Master(), L"killcount");
+    const int32_t off = widget ? R::FindPropertyOffset(R::ClassOf(widget), L"count") : -1;
+    int32_t n = -1;
+    if (off >= 0) std::memcpy(&n, static_cast<const uint8_t*>(widget) + off, sizeof(n));
+    return n;
+}
+
+bool RunOnMaster(const wchar_t* fn) {
+    bool ran = false;
+    TU::OnGT([&] {
+        void* const master = Master();
+        ue_wrap::ParamFrame f(master ? R::FindDispatchFunctionCached(R::ClassOf(master), fn) : nullptr);
+        ran = f.valid() && ue_wrap::Call(master, f);
+    });
+    return ran;
+}
+
+// ---- what a game shows of the event ----
+
+struct Shown { int master = 0, track = 0, kills = -1, gunsNear = 0, guns = 0, gruntsNear = 0, grunts = 0; };
+
+Shown Here() {
+    Shown s;
+    void* const me = PL::Registry::Get().Local();
+    FVector at{};
+    if (!me || !E::TryGetActorLocation(me, at)) return s;
+    void* const master = Master();
+    const Tally guns = Guns(at), grunts = Grunts(at);
+    s.master = master ? 1 : 0;
+    s.track = master && E::IsAudioComponentPlaying(ObjectOf(master, L"MC_music")) ? 1 : 0;
+    s.kills = Kills();
+    s.gunsNear = guns.near_;
+    s.guns = guns.all;
+    s.gruntsNear = grunts.near_;
+    s.grunts = grunts.all;
+    return s;
+}
+
+std::string RunCommand(int, const std::string& command) {
+    if (command == "shown") {
+        Shown s;
+        TU::OnGT([&] { s = Here(); });
+        return TU::Text("ok %d %d %d %d %d %d %d", s.master, s.track, s.kills, s.gunsNear, s.guns, s.gruntsNear, s.grunts);
+    }
+    // The host's guns land where the copy's own would, and the join's matching by place would take one for the other: what
+    // tells them apart is that the copy's births were refused.
+    if (command == "refused") {
+        uint32_t n = 0;
+        TU::OnGT([&] { for (const wchar_t* gun : kGuns) n += coop::shared_births::RefusalsOf(gun); });
+        return n == kGunCount ? "ok" : TU::Text("FAIL the guest's copy of the event made guns of its own: %u of 5 refused", n);
+    }
+    const std::string said = DS::GuestCommand(command);
+    return said.empty() ? "INVALID an unknown command" : said;
+}
+
+// ---- the host ----
+
+// Asks what the guest's game shows, once a second, until `pred` holds of it: true then, and false after `seconds` with the
+// last answer in `s`, or with a verdict said.
+template <class Pred>
+bool GuestShows(int seconds, Shown& s, Pred pred) {
+    for (int i = 0; i < seconds; ++i) {
+        std::string text;
+        if (TU::Ask("shown", 30, text) != TU::Answer::Ok) return false;
+        if (sscanf_s(text.c_str(), "%d %d %d %d %d %d %d", &s.master, &s.track, &s.kills, &s.gunsNear, &s.guns,
+                     &s.gruntsNear, &s.grunts) != 7)
+            return TU::Invalid("the guest's answer did not read: %s", text.c_str()), false;
+        if (pred(s)) return true;
+        ::Sleep(1000);
+    }
+    return false;
+}
+
+bool GuestAt(FVector& at) {
+    void* const puppet = DS::Puppet();
+    return puppet && E::TryGetActorLocation(puppet, at);
+}
+
+// The guest stood on walkable ground 300 m from the host: a zone of its own.
+bool SendGuestAway() {
+    FVector to{};
+    bool found = false, sent = false;
+    TU::OnGT([&] {
+        void* const me = PL::Registry::Get().Local();
+        FVector mine{};
+        if (!me || !E::TryGetActorLocation(me, mine)) return;
+        const uint8_t ground[] = {0};
+        for (int i = 0; i < 16 && !found; ++i) {
+            const float a = static_cast<float>(i) * 0.3927f;
+            const float x = mine.X + kApartCm * std::cos(a), y = mine.Y + kApartCm * std::sin(a);
+            ue_wrap::trace::Hit hit;
+            FVector nav{};
+            if (!ue_wrap::trace::LineHitForObjects(me, {x, y, mine.Z + 50000.f}, {x, y, mine.Z - 50000.f}, ground, 1,
+                                                   nullptr, 0, &hit) ||
+                !hit.blocked || !E::ProjectToNav(me, hit.point, {500.f, 500.f, 300.f}, &nav))
+                continue;
+            to = {nav.X, nav.Y, nav.Z + 150.f};
+            found = true;
+        }
+        sent = found && coop::teleport_client::OrderToPose(harness::session_runtime::Session(), 1, to, {});
+    });
+    if (!sent) return TU::Invalid("no walkable ground 300 m from the host to send the guest to"), false;
+    if (!TU::Poll("the guest to stand there", 30, [&] {
+            FVector at{};
+            return GuestAt(at) && Flat(at, to) < 1000.f;
+        }))
+        return TU::Invalid("the guest never stood 300 m from the host"), false;
+    return true;
+}
+
+// The event begun by its master's birth, as the console command begins it.
+bool Begin() {
+    bool made = false;
+    TU::OnGT([&] {
+        void* const me = PL::Registry::Get().Local();
+        FVector at{};
+        made = me && E::TryGetActorLocation(me, at) && ue_wrap::item_spawn::Spawn(kMaster, at);
+    });
+    if (!made) return TU::Invalid("the host's event could not be begun"), false;
+    return true;
+}
+
+bool HostCounts() {
+    if (TU::Poll("the host's kill count", 20, [] { return Kills() >= 0; })) return true;
+    TU::Invalid("the host's own event never showed its count");
+    return false;
+}
+
+bool GuestBegan() {
+    Shown s;
+    if (GuestShows(20, s, [](const Shown& g) { return g.master == 1 && g.track == 1; })) return true;
+    if (!TU::Over()) TU::Fail("the event never began on the guest: master %d, track %d", s.master, s.track);
+    return false;
+}
+
+// Five guns lie by the guest, on both games, and the two games hold as many in all.
+bool GunsMatch() {
+    Shown s;
+    GuestShows(20, s, [](const Shown& g) { return g.gunsNear >= kGunCount; });
+    if (TU::Over()) return false;
+    ::Sleep(kSettleMs);  // a gun of the guest's own has come by then
+    GuestShows(1, s, [](const Shown&) { return true; });
+    if (TU::Over()) return false;
+    Tally host{};
+    bool read = false;
+    TU::OnGT([&] {
+        FVector at{};
+        read = GuestAt(at);
+        host = Guns(at);
+    });
+    if (!read) return TU::Invalid("the guest's puppet did not read"), false;
+    if (host.near_ != kGunCount) return TU::Fail("%d guns lie by the guest on the host, not five", host.near_), false;
+    if (s.gunsNear != kGunCount || s.guns != host.all)
+        return TU::Fail("the guest sees %d guns by it and %d in all, the host %d and %d", s.gunsNear, s.guns, host.near_,
+                        host.all),
+               false;
+    return true;
+}
+
+bool KillsMatch(const char* what) {
+    Shown s;
+    int   host = -1;
+    if (GuestShows(20, s, [&](const Shown& g) {
+            TU::OnGT([&] { host = Kills(); });
+            return host > 0 && g.kills == host;
+        }))
+        return true;
+    if (!TU::Over()) TU::Fail("%s: the host counts %d, the guest %d", what, host, s.kills);
+    return false;
+}
+
+// The grunt within the game's reach of the guest that chases the guest, nearest first.
+struct Hunter { FVector at; void* grunt = nullptr; float cm = kGruntCm; };
+Hunter HunterOfGuest() {
+    Hunter h{};
+    if (!GuestAt(h.at)) return h;
+    WI::ForEach(
+        kGrunt,
+        [](void* ctx, void* obj) {
+            Hunter& best = *static_cast<Hunter*>(ctx);
+            FVector p{};
+            if (SP::ServedSlot(obj) != 1 || !E::TryGetActorLocation(obj, p) || Flat(p, best.at) >= best.cm) return;
+            best.cm = Flat(p, best.at);
+            best.grunt = obj;
+        },
+        &h);
+    return h;
+}
+
+bool GruntsHunt(ue_wrap::CachedObjRef& hunter) {
+    float from = 0.f;
+    if (!RunOnMaster(L"spawnGrunt")) return TU::Invalid("the host's grunt roll did not run"), false;
+    if (!TU::Poll("a grunt for the guest", 5, [&] {
+            const Hunter h = HunterOfGuest();
+            hunter.Set(h.grunt);
+            from = h.cm;
+            return h.grunt != nullptr;
+        }))
+        return TU::Fail("a roll made no grunt about the guest and after it"), false;
+    Tally home{};
+    TU::OnGT([&] {
+        FVector at{};
+        if (void* const me = PL::Registry::Get().Local(); me && E::TryGetActorLocation(me, at)) home = Grunts(at);
+    });
+    if (home.near_ == 0) return TU::Fail("the roll made no grunt about the host"), false;
+    float now = from;
+    if (!TU::Poll("the grunt to come at the guest", 60, [&] {
+            FVector at{}, p{};
+            if (!hunter.Get() || !GuestAt(at) || !E::TryGetActorLocation(hunter.Get(), p)) return false;
+            now = Flat(p, at);
+            return now < 400.f || now < from * 0.6f;
+        }))
+        return TU::Fail("the grunt made for the guest did not come at it: %.0f cm away, then %.0f", from, now), false;
+    Shown s;
+    if (GuestShows(10, s, [](const Shown& g) { return g.gruntsNear > 0; })) return true;
+    if (!TU::Over()) TU::Fail("the guest sees no grunt by it (%d in all)", s.grunts);
+    return false;
+}
+
+void Play() {
+    if (!PS::Begin(TU::Tag()) || !DS::HostUp() || !DS::GuestAlive()) return;
+    TU::StepIs("stage");
+    TU::OnGT([] { DS::GuardSelf(true); });
+    if (!TU::Asked("guard", 30) || !SendGuestAway()) return;
+
+    TU::StepIs("start");
+    if (!Begin() || !GuestBegan() || !HostCounts()) return;
+    TU::StepPassed();
+
+    TU::StepIs("guns");
+    if (!GunsMatch() || !TU::Asked("refused", 30)) return;
+    TU::StepPassed();
+
+    TU::StepIs("grunts");
+    ue_wrap::CachedObjRef hunter;
+    if (!GruntsHunt(hunter)) return;
+    TU::StepPassed();
+
+    TU::StepIs("kills");
+    bool killed = false;
+    TU::OnGT([&] { killed = hunter.Get() && E::DestroyActor(hunter.Get()); });
+    if (!killed) return TU::Invalid("the grunt was gone before it could be killed");
+    if (!KillsMatch("a kill")) return;
+    TU::StepPassed();
+
+    TU::StepIs("end");
+    if (!RunOnMaster(L"BndEvt__madnessCombatMaster_MC_music_K2Node_ComponentBoundEvent_0_OnAudioFinished__DelegateSignature"))
+        return TU::Invalid("the host's track end did not run");
+    Shown s;
+    int   left = -1;
+    if (!GuestShows(60, s, [&](const Shown& g) {
+            TU::OnGT([&] { left = Grunts({}).all; });
+            return g.master == 0 && g.grunts == 0 && left == 0;
+        })) {
+        if (!TU::Over())
+            TU::Fail("the event did not end on both games: the guest's master %d, grunts %d on the guest and %d on the host",
+                     s.master, s.grunts, left);
+        return;
+    }
+    TU::StepPassed();
+    TU::PassAll();
+}
+
+void Join() {
+    if (!PS::Begin(TU::Tag()) || !DS::HostUp()) return;
+    TU::StepIs("join");
+    TU::OnGT([] { DS::GuardSelf(true); });
+    bool early = false, ready = true, killed = false;
+    if (!Begin() || !HostCounts()) return;
+    if (!RunOnMaster(L"spawnGrunt")) return TU::Invalid("the host's grunt roll did not run");
+    killed = TU::Poll("a grunt to kill", 5, [] {
+        void* one = nullptr;
+        return WI::Find(kGrunt, &one, 1) > 0 && E::DestroyActor(one);
+    });
+    TU::OnGT([&] { early = !coop::save_transfer::WorldTakenFor(1); });
+    if (!early) return TU::Invalid("the guest's save was taken before the event began");
+    if (!TU::Poll("the guest's save to be taken", 480, [] { return coop::save_transfer::WorldTakenFor(1); }))
+        return TU::Invalid("no guest came for the save");
+    if (!killed) return TU::Invalid("the host had no grunt to kill before the guest came");
+    TU::OnGT([&] { ready = harness::session_runtime::Session().IsSlotWorldReady(1); });
+    if (ready) return TU::Invalid("the guest was in the world before the event could be told of");
+    if (!DS::GuestAlive()) return;
+    TU::Asked("guard", 30);
+    if (TU::Over()) return;
+    bool on = false;
+    TU::OnGT([&] { on = Master() != nullptr; });
+    if (!on) return TU::Invalid("the host's event was over before the guest came");
+    if (!GuestBegan() || !KillsMatch("the kills before the guest came")) return;
+    Shown  s;
+    int    host = -1;
+    if (!GuestShows(30, s, [&](const Shown& g) {
+            TU::OnGT([&] { host = Guns({}).all; });
+            return host == 2 * kGunCount && g.guns == host;
+        })) {
+        if (!TU::Over())
+            TU::Fail("the guns: %d on the host and %d on the guest, not five of the host's and five of the guest's", host, s.guns);
+        return;
+    }
+    TU::StepPassed();
+    TU::PassAll();
+}
+
+}  // namespace
+
+DWORD WINAPI Thread(LPVOID) {
+    const std::string arm = CF::ResolveEnum(coop::config_registry::rows::madness_drill);
+    if (arm == "off") return 0;
+    TU::Open("madness", "madness");
+    if (harness::autotest::IsClientRole())
+        TU::RunGuest(&DS::GuestReady, "", [] {}, &RunCommand);
+    else if (arm == "play")
+        Play();
+    else
+        Join();
+    return 0;
+}
+
+}  // namespace coop::dev::madness_drill

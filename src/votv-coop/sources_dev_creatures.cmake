@@ -125,4 +125,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/wolfgang_drill.cpp
     src/coop/dev/dropper_drill.cpp
     src/coop/dev/dropper_red.cpp
+    src/coop/dev/madness_drill.cpp
 )

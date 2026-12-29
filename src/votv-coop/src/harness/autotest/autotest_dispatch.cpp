@@ -15,6 +15,7 @@
 #include "coop/dev/guest_act_sound_drill.h"
 #include "coop/dev/ghost_car_drill.h"
 #include "coop/dev/wire_drill.h"
+#include "coop/dev/madness_drill.h"
 #include "coop/dev/atv_cut_drill.h"
 #include "coop/dev/atv_engine_drill.h"
 #include "coop/dev/atv_riders_drill.h"
@@ -441,6 +442,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::wolfgang_drill, "wolfgang drill", &coop::dev::wolfgang_drill::Thread, role);
     // The wires: drawn, cut and joined.
     SpawnIfEnum(coop::config_registry::rows::wire_drill, "wire drill", &coop::dev::wire_drill::Thread, role);
+    // The madness combat event: begun, fought and ended by every player, and joined.
+    SpawnIfEnum(coop::config_registry::rows::madness_drill, "madness drill", &coop::dev::madness_drill::Thread, role);
     // The earth teleport: the host's black hole reaches a client's sky, and a joiner's at its ready edge.
     SpawnIfEnum(coop::config_registry::rows::sky_tp_drill, "sky tp drill", &SkyTpDrillThread, role);
     // The robot cleaner: the host runs it, a client's press is asked of the host, its copies follow the drive.

@@ -24,6 +24,7 @@
 #include "coop/world/arir_rep_sync.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/locker_contents_sync.h"
+#include "coop/world/madness_sync.h"
 #include "coop/world/obelisk_sync.h"
 #include "coop/world/flyover_sync.h"
 #include "coop/world/hole_sync.h"
@@ -320,6 +321,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::skullzone_sync::OnCue(payload)) return;  // the skull ritual's edges
     if (coop::woodchipper_chip_sync::OnCue(payload)) return;  // a woodchipper's chipping
     if (coop::photo_flash_sync::OnCue(payload)) return;  // a camera's shutter and flash
+    if (coop::madness_sync::OnCue(payload)) return;  // the madness combat event
     if (coop::craft_sync::OnCue(payload)) return;  // a workbench's craft sound
     if (coop::serverbox_sync::OnCue(payload)) return;  // the console's server alarm
     if (coop::prop_act_self::OnCue(payload)) return;  // the car keys' alarm

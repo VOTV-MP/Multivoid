@@ -11,6 +11,7 @@
 #include "coop/dev/rng_roll_census.h"       // channel (a): the guest's deferred spawns the rule leaves alone
 #include "coop/player/level_visit.h"        // InVisitedMap
 #include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope
+#include "coop/world/madness_sync.h"        // IsCopy
 #include "coop/world/spawn_authority.h"     // IsActiveClientSession
 #include "coop/world/world_actor_sync.h"    // IsListed
 #include "ue_wrap/core/class_ready.h"
@@ -160,8 +161,8 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     if (!coop::spawn_authority::IsActiveClientSession() || coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
-    // Before the class filter, which lets every prop through.
-    if (BornByAHostsCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {
+    // Before the class filter, which lets every prop through. The madness event's copy bears its guns, which are the host's.
+    if (BornByAHostsCopy(source) || coop::madness_sync::IsCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {
         CountRefusal(cls, source);
         return SG::Verdict::Cancel;
     }
