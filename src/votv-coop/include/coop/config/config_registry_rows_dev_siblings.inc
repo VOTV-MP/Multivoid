@@ -306,5 +306,7 @@
 CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
     "Developer check of the player's chosen folders: the boot selftest also stops a change of place at every write and "
     "starts a second game beside each one, on scratch folders. Tens of seconds at boot, in a rig's game only.")
+// The drill of the sounds of a guest's acts on the host, and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_guest_act_sound.inc"
 // The model catalog's stand-in address: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_catalog.inc"

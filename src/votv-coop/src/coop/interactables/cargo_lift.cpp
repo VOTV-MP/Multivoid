@@ -14,6 +14,7 @@
 #include "coop/player/players_registry.h"  // LifeOf
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/session/net_pump.h"      // IsInAnnouncedWorld: a client's own world load runs natively
+#include "coop/world/sound_relay.h"     // RunForOther
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -118,7 +119,7 @@ bool Execute(coop::net::Session& s, const coop::net::KeyedTogglePayload& p, uint
         ++g_moving;
         return true;
     }
-    if (L::Press(lift)) {
+    if (coop::sound_relay::RunForOther(lift, "lift", [&] { return L::Press(lift); })) {
         ++g_ran;
         UE_LOGI("[CARGO-LIFT] host pressed '%ls' for slot %u (sent %s)", key.c_str(), static_cast<unsigned>(slot),
                 wantUp ? "up" : "down");

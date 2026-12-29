@@ -278,6 +278,7 @@ bool KnownNotListed(void* sound, const R::FName& name) {
     return false;
 }
 
+ue_wrap::CachedObjRef g_watched2D;   // [dev] Watch2D's actor
 int g_suppress2DDepth = 0;       // ScopedSuppress2D's live count (game thread)
 int g_suppress2DCancelled = 0;   // 2D sounds cancelled under it, since the process began
 
@@ -301,6 +302,7 @@ Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) 
                                      g_off2DPitch >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DPitch) : 1.f};
         return Verdict::Cancel;
     }
+    if (source && source == g_watched2D.Get()) ++g_counts.watchedInEar;
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || !source) return Verdict::Run;
     void* const me = coop::players::Registry::Get().Local();
@@ -370,6 +372,19 @@ const char* RefusalName(Refusal r) {
 }
 
 Counts GetCounts() { return g_counts; }
+
+bool KeptInEar(const char* act) {
+    static const std::string red = coop::config::ResolveEnum(coop::config_registry::rows::guest_act_sound_red);
+    return red == act;
+}
+
+void SayPlaced(const char* act, int n) {
+    if (n <= 0) return;
+    g_counts.actsPlaced += static_cast<uint32_t>(n);
+    UE_LOGI("sound_relay: another player's %s: %d sound(s) played at the device", act, n);
+}
+
+void Watch2D(void* actor) { g_watched2D.Set(actor); }
 
 ScopedSuppress2D::ScopedSuppress2D() : m_before(g_suppress2DCancelled), m_keptBase(g_keptCount) { ++g_suppress2DDepth; }
 ScopedSuppress2D::~ScopedSuppress2D() {

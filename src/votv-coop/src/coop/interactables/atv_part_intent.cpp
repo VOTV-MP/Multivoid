@@ -16,6 +16,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld: an ATV of a world still loading is not asked about
+#include "coop/world/sound_relay.h"  // RunForOther
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -425,7 +426,7 @@ void OnIntent(coop::net::Session& session, const coop::net::AtvPartIntentPayload
     }
     Got got = Got::kNothing;
     if (!why) {
-        got = Run(view.actor, payload, snap, senderSlot);
+        got = coop::sound_relay::RunForOther(view.actor, "bolt", [&] { return Run(view.actor, payload, snap, senderSlot); });
         if (got == Got::kNothing) why = "the change did not take on the host's copy";
     }
     if (why) {

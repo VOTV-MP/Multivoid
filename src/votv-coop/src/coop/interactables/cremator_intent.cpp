@@ -13,6 +13,7 @@
 #include "coop/net/wire_key_util.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/session/net_pump.h"      // IsInAnnouncedWorld: a client's own world load runs natively
+#include "coop/world/sound_relay.h"     // RunForOther
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -198,7 +199,7 @@ bool Execute(coop::net::Session& s, const coop::net::KeyedTogglePayload& p, uint
         Refuse(kDoorOpen, slot, key, nullptr);
         return true;
     }
-    if (!C::CallUseLever(cremator)) {
+    if (!coop::sound_relay::RunForOther(cremator, "lever", [&] { return C::CallUseLever(cremator); })) {
         Refuse(kNotRun, slot, key, nullptr);
         return true;
     }
