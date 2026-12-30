@@ -8,6 +8,8 @@ CFG_STRING(rows_drill, "rows_drill", "dev", "", "VOTVCOOP_ROWS_DRILL", false,
     "list of steps parted by commas or +; follower, not part of on, judges the following Ariral beside a guest (one "
     "punch, none while they lie, the thing they hold taken, their food eaten) and what a player who joins again has, "
     "with --rejoin --rejoin-marker 'rows: the follower stands for the rejoin'; "
+    "followpair, not part of on, stands it between both players and lays the first it meets down: it must meet the "
+    "other, and look the same on both machines; "
     "join is the joiner's arm, three players: it needs --clients 2 --rejoin "
     "--rejoin-role client2 --rejoin-marker 'rows: the join arm stands'. gunthief, not part of on, judges the Ariral "
     "that steals the gun; rows_drill_gunthief names how far it goes. furhunt, not part of on, judges the murder "

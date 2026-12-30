@@ -6,6 +6,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace ue_wrap::facts { class Function; }
 
@@ -13,12 +14,16 @@ namespace ue_wrap::arir_follower {
 
 // The graph's loops by their EntryPoint. Each loop's wait comes back to its start after a delay.
 inline constexpr int32_t kEntryRob       = 1309;   // looks for a player within reach, and robs or punches them
+inline constexpr int32_t kEntryRobMeet   = 1608;   // the same pass from the player it has met on, its wait not asked for
 inline constexpr int32_t kEntryRobWait   = 3653;
 inline constexpr int32_t kEntryShove     = 6397;   // pushes what lies about it, a door included
 inline constexpr int32_t kEntryShoveWait = 9826;
 inline constexpr int32_t kEntryEyes      = 10044;  // takes a thing that lies before its eyes
 inline constexpr int32_t kEntryEyesWait  = 10537;
 
+// Is the actor hidden, or its mesh, or its mesh turned off; and the name of the material its mesh shows in the first slot.
+bool IsHidden(void* follower);
+std::wstring WornMaterial(void* follower);
 // The graph itself and `pickup`, for a watch.
 const ue_wrap::facts::Function& GraphRow();
 const ue_wrap::facts::Function& PickupRow();
@@ -31,8 +36,17 @@ bool IsFollowerOrPigBeater(void* actor);
 bool ReadThrowingProp(void* follower, void*& prop);
 bool ReadSlapped(void* follower, bool& slapped);
 
-// The player the rob pass would meet: the first mainPlayer_C its own overlap answers. Null for none.
-void* FirstPlayerWithinReach(void* follower);
+// The players within the rob pass's reach, in the order its own overlap answers them: the pass meets the first alone. At
+// most `maxOut`; how many were copied to `out`.
+int32_t PlayersWithinReach(void* follower, void** out, int32_t maxOut);
+// Has the graph, about to run `kEntryRobMeet` in `locals` of `graph`, meet `player`. False when it keeps no such local.
+bool MeetPlayer(void* graph, uint8_t* locals, void* player);
+// Runs the graph from `entry`, as a loop's own wait does. False when the call did not run.
+bool RunGraph(void* follower, int32_t entry);
+// `specificTarget`, whom it was told to follow; null when nobody, and it follows player pawn 0.
+void* SpecificTarget(void* follower);
+// Every live creature that runs the graph, copies among them; how many were copied to `out`.
+int32_t ListAll(void** out, int32_t maxOut);
 
 // The rob pass's own trace from the follower to `player`. False when something stands between them, or when the trace
 // cannot be made.

@@ -39,9 +39,9 @@ namespace FI = ue_wrap::field_io;
 namespace E  = ue_wrap::engine;
 using ue_wrap::FVector;
 
-// The last eight are the ones `on` does not run.
+// The last nine are the ones `on` does not run.
 const char* const kSteps[] = {"krampus",  "duende",   "slither",  "crouch",       "antibreather",
-                              "follower", "gunthief", "furhunt",  "furalone",     "furgrave",
+                              "follower", "followpair", "gunthief", "furhunt",  "furalone",     "furgrave",
                               "furgravejoin",         "furgravelost",             "join"};
 
 std::string Num(int n) { return std::to_string(n); }
@@ -441,6 +441,7 @@ bool Run(const std::string& step) {
     if (step == "crouch") return Crouch();
     if (step == "antibreather") return Antibreather();
     if (step == "follower") return FollowHost();
+    if (step == "followpair") return PairHost();
     if (step == "gunthief") return GunThiefHost();
     if (step == "furhunt") return FurHuntHost();
     if (step == "furalone") return FurAloneHost();
@@ -475,16 +476,16 @@ bool SendWatched(const std::string& command, int& n) {
 
 void RunHost(const std::string& list) {
     std::vector<std::string> steps = TU::Split(list);
-    if (steps.size() == 1 && steps[0] == "on") steps.assign(std::begin(kSteps), std::end(kSteps) - 8);
+    if (steps.size() == 1 && steps[0] == "on") steps.assign(std::begin(kSteps), std::end(kSteps) - 9);
     if (!Known(steps)) {
         coop::rig_verdict::Say(TU::Tag(), coop::rig_verdict::Outcome::Invalid,
                                "rows_drill '%hs' is not off, on or a list of the steps", list.c_str());
         return;
     }
     if (!PS::Begin(TU::Tag())) return;
-    // The gun-thief and grave steps place both players themselves. Two steps have no guest: that step's arm and furalone.
+    // The gun-thief, pair and grave steps place both players themselves. Two steps have no guest: that step's arm and furalone.
     const std::string only = steps.size() == 1 ? steps[0] : std::string();
-    const bool placing = only == "gunthief" || only.compare(0, 8, "furgrave") == 0;
+    const bool placing = only == "gunthief" || only == "followpair" || only.compare(0, 8, "furgrave") == 0;
     const bool alone = only == "furalone" || (only == "gunthief" && GunThiefAlone());
     bool all = ST::HostUp() && (alone || (ST::GuestAlive() && (placing || Apart())));
     if (!all) UE_LOGW("rows: stage %hs", TU::Said().c_str());

@@ -22,13 +22,18 @@ namespace coop::follower_host {
 // The graph and `pickup` watches, once per process; called every pump tick. Game thread.
 void Install(coop::net::Session* session);
 
+// Both roles: every 30 s, one line for each such creature of this world: its place, whether it is hidden here, what it
+// wears, and on the host what its last look for a player came to. Game thread.
+void Tick();
 // The mark of a shove run now in its body is dropped. Game thread.
 void OnDisconnect();
 
-// How many rob passes met a guest who lay down and were skipped for it, this process. For a drill.
+// How many players lying down a rob pass met and left alone, this process. For a drill.
 uint32_t LyingPasses();
 // How many rob passes of a creature that is the host's own met a guest and were skipped for it, this process.
 // For a drill.
 uint32_t OwnPasses();
+// How many rob passes met another player than the graph's first, this process. For a drill.
+uint32_t OtherMeetings();
 
 }  // namespace coop::follower_host
