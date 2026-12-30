@@ -66,7 +66,8 @@ pub struct Questions {
 
 /// A longer message is a story or an answer, not a question.
 const MESSAGE_AT_MOST: usize = 90;
-const SENTENCE_AT_MOST: usize = 30;
+/// The mark of its end is counted too.
+const SENTENCE_AT_MOST: usize = 31;
 const ASKED_WITHIN: usize = 9;
 
 impl Questions {
@@ -167,7 +168,7 @@ fn has(sentence: &[String], phrase: &Phrase) -> bool {
         .any(|said| said.iter().zip(phrase).all(same))
 }
 
-/// The sentences of `text` as words; a question mark is a word of its own.
+/// The sentences of `text` as words, the end of each a word of its own: `?` or `.`.
 fn sentences(text: &str) -> Vec<Vec<String>> {
     let text = text
         .to_lowercase()
@@ -191,6 +192,11 @@ fn sentences(text: &str) -> Vec<Vec<String>> {
         sentences.push(Vec::new());
     }
     sentences.retain(|sentence| !sentence.is_empty());
+    for sentence in &mut sentences {
+        if sentence.last().is_some_and(|word| word != "?") {
+            sentence.push(".".to_string());
+        }
+    }
     sentences
 }
 
@@ -217,6 +223,22 @@ mod tests {
             ("how do i change my username", Topic::Name),
             ("i dont have the multiplayer button", Topic::Button),
             ("how do i install this mod", Topic::Install),
+            ("how to install", Topic::Install),
+            ("А где гайд на установку я тупой", Topic::Install),
+            ("Как скин надеть?", Topic::Skin),
+            ("Где скины надевать как надеть", Topic::Skin),
+            ("скины где?", Topic::Skin),
+            ("Сколькл человек играть ?", Topic::Players),
+            ("На какую кнопку говорить?", Topic::Voice),
+            ("is the voice chat only push to talk?", Topic::Voice),
+            ("wait is krampus synced?", Topic::Synced),
+            ("чо по синхронизации у мода", Topic::Synced),
+            ("wait do posters transfer", Topic::Custom),
+            ("Why is the world settings not saving??", Topic::Rules),
+            (
+                "че делать если мы с другом не можем зайти к друг другу",
+                Topic::Connect,
+            ),
             ("Do custom posters work for other players/", Topic::Custom),
             ("is multivoid compatible with other mods?", Topic::Mods),
             ("what is the player limit for the mod btw", Topic::Players),
@@ -252,6 +274,18 @@ mod tests {
         for text in [
             "",
             "nice skin",
+            "how to fix an issue where only the host can see the entities?",
+            "how to install radmin",
+            "как тебе сказать, это мод не мой?",
+            "можно сказать какой у тебя билд?",
+            "у меня столько слотов, что делать?",
+            "помогите шкаф поставить.",
+            "как антенну установить?",
+            "как говорить по английски?",
+            "is there up to 8 gb of ram needed?",
+            "сколько людей можно забанить?",
+            "is your sleep schedule synced?",
+            "the poster synced fine",
             "you can change the skin in the menu",
             "voice chat is too quiet",
             "G is push to talk",
