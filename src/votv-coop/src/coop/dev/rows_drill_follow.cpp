@@ -469,7 +469,8 @@ std::string Turn(int n, const std::string& what, std::istringstream& args) {
     if (what == "meow") return Meowed(n, args);
     if (what == "feed") return Fed(n);
     if (what == "joined") return Rejoined();
-    return "INVALID no such follow command: " + what;
+    const std::string pair = PairGuest(what, args);
+    return pair.empty() ? "INVALID no such follow command: " + what : pair;
 }
 
 }  // namespace

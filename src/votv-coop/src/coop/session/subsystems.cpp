@@ -655,7 +655,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     // In this order: a thing an answered request hands over is recorded and claimed in the same tick.
     { PP::Scope _s{PP::Bucket::Interactable};
       ue_wrap::ScopedWalkTimer _w{"sync:follower"};
-      coop::let_go_request::Tick(); coop::gun_thief_host::Tick();
+      coop::let_go_request::Tick(); coop::gun_thief_host::Tick(); coop::follower_host::Tick();
       coop::creature_carry::Tick(); coop::creature_shove::Tick(); }
     if (isHost) { PP::Scope _s{PP::Bucket::Interactable}; coop::broom_push::Tick(); }  // HOST: stream the props and clumps a broom stroke pushed (AFTER the drain above, which names the trash that same stroke dispensed)
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_throw::Tick(); }  // the records of throws that waited out their grant (before the drain that reads them)

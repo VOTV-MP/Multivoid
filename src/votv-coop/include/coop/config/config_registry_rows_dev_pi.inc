@@ -19,12 +19,13 @@ CFG_ENUM(pi3_drill, "pi3_drill", "dev", "off",
     "machine's player, and the verbs it reaches are cancelled; [PI-3] PASS or FAIL then [PI-3] DONE, or "
     "[PI-3] ABANDONED. orbbirth: the host spawns a black orb and holds it; the client's mirror of it must not "
     "end that client's game at its birth ([PI-3] PASS or FAIL orbbirth, then DONE, printed by the client).")
-CFG_ENUM(follower_red, "follower_red", "dev", "off", "off|request|claim|slapper|own|meow", "VOTVCOOP_FOLLOWER_RED",
+CFG_ENUM(follower_red, "follower_red", "dev", "off", "off|request|claim|slapper|own|meow|first", "VOTVCOOP_FOLLOWER_RED",
     "Developer red arm of the rows drill's follower steps (HOST): never set. request: no guest is asked to let go of "
     "what they hold, so the punch falls on a guest who holds. claim: what an ariral carries is not claimed for the "
     "stream, so it does not move on the guest. slapper: the note of a creature born for the host alone is ignored, so a "
     "joining guest gets the host's own slapper. own: the host's own slapper spends its punch on a guest beside it. "
-    "meow: no sound a creature spawns on a component is sent, so a guest hears no meow over a stolen kerfur.")
+    "meow: no sound a creature spawns on a component is sent, so a guest hears no meow over a stolen kerfur. first (the "
+    "ariral pair drill): the ariral looks at the first player beside it alone, so one who lies down keeps it from the other.")
 CFG_ENUM(gun_thief_red, "gun_thief_red", "dev", "off", "off|own|carry|hand|hush|end", "VOTVCOOP_GUN_THIEF_RED",
     "Developer red arm of the rows drill's gun-thief step: never set. own (BOTH peers): the gun stealer is no "
     "creature, so a guest's game bears its own. The rest are the HOST's. carry: the gun it takes is not claimed for "

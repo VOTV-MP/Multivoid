@@ -125,6 +125,12 @@ void* WatchCalls(const ue_wrap::facts::Function& row, ue_wrap::ufunction_hook::P
 
 bool FollowHost();  // the host's step, off the game thread
 
+// ---- the ariral between two players, both halves (rows_drill_pair.cpp) ----
+
+bool PairHost();  // the host's step, off the game thread
+// The guest's turn of the step: its answer, or empty when `what` is not one of the step's.
+std::string PairGuest(const std::string& what, std::istringstream& args);
+
 // ---- the gun-thief step: the guest's half and what both halves use (rows_drill_gunthief_guest.cpp) ----
 
 inline constexpr wchar_t kThiefCls[] = L"npc_arirGunStealer_C";

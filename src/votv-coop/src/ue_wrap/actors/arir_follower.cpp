@@ -6,6 +6,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -13,6 +14,8 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_anim.h"
+#include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstring>
@@ -42,6 +45,7 @@ struct Fields {
     void*             cls = nullptr;
     R::InstanceOffset throwHands{L"throwHands"};
     R::InstanceOffset throwingProp{L"throwingProp"};
+    R::InstanceOffset target{L"specificTarget"};
     R::InstanceOffset objectTypes{L"obj"};  // what the rob pass overlaps
     R::InstanceOffset shoveTypes{L"objD"};  // what the shove overlaps
     R::BoolOffset     slapped{L"slapped"};
@@ -105,6 +109,13 @@ bool ReadThrowingProp(void* follower, void*& prop) {
     return true;
 }
 
+void* SpecificTarget(void* follower) {
+    const int32_t off = follower ? FieldsOf(follower).target.Of(follower) : -1;
+    void* target = nullptr;
+    if (off >= 0) std::memcpy(&target, static_cast<const uint8_t*>(follower) + off, sizeof(target));
+    return target && R::IsLive(target) ? target : nullptr;
+}
+
 bool ReadSlapped(void* follower, bool& slapped) {
     int32_t byte = 0;
     uint8_t mask = 0;
@@ -113,16 +124,74 @@ bool ReadSlapped(void* follower, bool& slapped) {
     return true;
 }
 
-void* FirstPlayerWithinReach(void* follower) {
+int32_t PlayersWithinReach(void* follower, void** out, int32_t maxOut) {
     static const R::FName s_player = ue_wrap::fname_utils::StringToFName(P::name::MainPlayerClass);
-    if (!follower) return nullptr;
+    if (!follower) return 0;
     void* near[kMaxOverlap];
     const int32_t n = Overlap(follower, FieldsOf(follower).objectTypes, near, kMaxOverlap);
-    for (int32_t i = 0; i < n; ++i) {
+    int32_t found = 0;
+    for (int32_t i = 0; i < n && found < maxOut; ++i) {
         void* const cls = near[i] ? R::ClassOf(near[i]) : nullptr;
-        if (cls && Same(R::NameOf(cls), s_player)) return near[i];
+        if (cls && Same(R::NameOf(cls), s_player)) out[found++] = near[i];
     }
-    return nullptr;
+    return found;
+}
+
+bool MeetPlayer(void* graph, uint8_t* locals, void* player) {
+    static R::LocalOffset s_met{L"K2Node_DynamicCast_AsMain_Player"};
+    const int32_t off = locals ? s_met.Of(graph) : -1;
+    if (off < 0) return false;
+    std::memcpy(locals + off, &player, sizeof(player));
+    return true;
+}
+
+bool RunGraph(void* follower, int32_t entry) {
+    const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowGraph);
+    if (!fn) return false;
+    ParamFrame f(fn.Fn());
+    return f.valid() && f.Set<int32_t>(L"EntryPoint", entry) && Call(follower, f);
+}
+
+bool IsHidden(void* follower) {
+    static R::BoolOffset s_hidden{L"bHidden"};
+    int32_t byte = 0;
+    uint8_t mask = 0;
+    if (follower && s_hidden.Of(follower, byte, mask) && (static_cast<const uint8_t*>(follower)[byte] & mask)) return true;
+    void* const mesh = ue_wrap::anim::CharacterMesh(follower);
+    bool visible = true, hidden = false;
+    E::ReadComponentVisible(mesh, visible);
+    E::ReadComponentHiddenInGame(mesh, hidden);
+    return !mesh || !visible || hidden;
+}
+
+std::wstring WornMaterial(void* follower) {
+    void* const mesh = ue_wrap::anim::CharacterMesh(follower);
+    void* const fn = mesh ? R::FindDispatchFunctionCached(R::ClassOf(mesh), L"GetMaterial") : nullptr;
+    if (!fn) return L"?";
+    ParamFrame f(fn);
+    if (!f.valid() || !f.Set<int32_t>(L"ElementIndex", 0) || !Call(mesh, f)) return L"?";
+    void* const worn = f.Get<void*>(L"ReturnValue");
+    return worn ? R::ToString(R::NameOf(worn)) : L"none";
+}
+
+int32_t ListAll(void** out, int32_t maxOut) {
+    struct Found {
+        void**  out;
+        int32_t max;
+        int32_t n = 0;
+    } found{out, maxOut};
+    for (const wchar_t* name : {P::name::NpcClass_ArirFollower, P::name::NpcClass_AriralPigBeater, P::name::NpcClass_ArirSlapper}) {
+        void* const cls = ue_wrap::object_index::ClassByName(name);
+        if (!cls) continue;
+        ue_wrap::object_index::ForEachInstance(cls, [](void* ctx, void* obj, int32_t) {
+            auto* const f = static_cast<Found*>(ctx);
+            if (f->n >= f->max || !obj || !R::IsLive(obj) || R::IsDefaultObject(obj)) return;
+            for (int32_t i = 0; i < f->n; ++i)
+                if (f->out[i] == obj) return;
+            f->out[f->n++] = obj;
+        }, &found);
+    }
+    return found.n;
 }
 
 bool SeesPlayer(void* follower, void* player) {

@@ -61,6 +61,10 @@ the Krampus stabs the guest who walks into it, not the player it last hunted
 The host's Ariral takes what a guest beside it holds: a guest's hand holds nothing on the host's side, so the host
 asks the guest to let go, and the thing that then drops is the one the Ariral takes, eats or throws
 (`coop/creatures/follower_host`) `[V]`. It punches a guest whose hand is empty and passes by one lying down `[V]`.
+With several players within its reach the game's graph meets the first its overlap answers and nobody else, so one lying down
+kept it from the rest; the host's looks at them all and meets one it can punch `[V]`
+(`rows_drill=followpair`, red `follower_red=first`), else one whose thing it can take `[?]`. Every 30 s each peer's log says where such a creature stands, whether it is hidden, what it wears
+(its own look is a cloak, `mat_arirCloak`, hard to see on every machine), whom it follows and what its last look came to.
 What it carries moves on every guest `[V]`; what it shoves does too `[?]`. A guest who lets the request pass for 3 s is
 punched, and that hold is not asked about again `[?]`. A slapper the host's game makes for the host alone stays off a
 joiner's screen and passes a guest by `[V]`. The Ariral that steals the Ariral gun is the host's too: a guest's game
