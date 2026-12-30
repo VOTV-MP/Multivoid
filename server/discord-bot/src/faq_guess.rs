@@ -8,12 +8,13 @@ use crate::faq_question::Topic;
 const TABLE: &[u8] = include_bytes!("../faq_guess.bin");
 const BUCKETS: usize = 1 << 14;
 /// The table's answers in their order; the first is "none of them".
-const ANSWERS: [Option<Topic>; 17] = [
+const ANSWERS: [Option<Topic>; 18] = [
     None,
     Some(Topic::Builds),
     Some(Topic::Button),
     Some(Topic::Connect),
     Some(Topic::Custom),
+    Some(Topic::Desync),
     Some(Topic::Install),
     Some(Topic::Mods),
     Some(Topic::MoreSkins),
@@ -253,6 +254,10 @@ mod tests {
             ("how many people cna be in one save?", Topic::Players),
             ("i cant change my name :[", Topic::Name),
             ("это же обновление 0.10 выйдет вообще?", Topic::Next),
+            (
+                "почему письмо на компе пришло только хосту а мне нет",
+                Topic::Desync,
+            ),
         ] {
             assert_eq!(guess(text), Some(topic), "{text}");
         }

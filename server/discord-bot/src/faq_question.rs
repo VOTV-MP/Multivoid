@@ -12,6 +12,7 @@ pub enum Topic {
     Button,
     Connect,
     Custom,
+    Desync,
     Install,
     Mods,
     MoreSkins,
@@ -33,6 +34,7 @@ impl Topic {
             "Button" => Topic::Button,
             "Connect" => Topic::Connect,
             "Custom" => Topic::Custom,
+            "Desync" => Topic::Desync,
             "Install" => Topic::Install,
             "Mods" => Topic::Mods,
             "MoreSkins" => Topic::MoreSkins,
@@ -70,7 +72,7 @@ pub struct Questions {
 /// A longer message is a story or an answer, not a question.
 const MESSAGE_AT_MOST: usize = 90;
 /// The mark of its end is counted too.
-const SENTENCE_AT_MOST: usize = 31;
+const SENTENCE_AT_MOST: usize = 41;
 const ASKED_WITHIN: usize = 9;
 
 impl Questions {
@@ -124,8 +126,8 @@ impl Questions {
             let start = &sentence[..sentence.len().min(ASKED_WITHIN)];
             let question = sentence.iter().any(|w| w == "?") || has_one(start, &self.asked);
             for rule in &self.rules {
-                // Told as a trouble, not asked: the button is not there, nobody can join.
-                let told = matches!(rule.topic, Topic::Button | Topic::Connect);
+                // Told as a trouble, not asked: the button is not there, nobody can join, the radars differ.
+                let told = matches!(rule.topic, Topic::Button | Topic::Connect | Topic::Desync);
                 if !(question || told) || !rule.all.iter().all(|group| has_one(sentence, group)) {
                     continue;
                 }
@@ -257,6 +259,14 @@ mod tests {
                 Topic::Connect,
             ),
             ("Do custom posters work for other players/", Topic::Custom),
+            (
+                "how to fix an issue where only the host can see the entities?",
+                Topic::Desync,
+            ),
+            ("почему на радаре разное количество точек", Topic::Desync),
+            ("как пофиксить рассинхрон?", Topic::Desync),
+            ("энтити поломаны", Topic::Desync),
+            ("something is not syncing", Topic::Desync),
             ("is multivoid compatible with other mods?", Topic::Mods),
             ("what is the player limit for the mod btw", Topic::Players),
             ("what port do I have to use", Topic::Port),
@@ -296,8 +306,14 @@ mod tests {
             "как поменять ник в discord-сервере?",
             "how many players are online tonight?",
             "кто нибудь знает как в кс сменить скин",
-            "how to fix an issue where only the host can see the entities?",
             "how to install radmin",
+            "рассинхрон пофиксили в новой сборке, круто",
+            "i fixed the desync with the radar yesterday",
+            "what are the dots on the radar?",
+            "the radar is syncing perfectly",
+            "events don't sync yet, it's planned",
+            "nothing is out of sync for me",
+            "что-то клавиатура сломалась",
             "как тебе сказать, это мод не мой?",
             "можно сказать какой у тебя билд?",
             "у меня столько слотов, что делать?",
