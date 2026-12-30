@@ -24,6 +24,13 @@ The texts of the codes are in `codes.tsv`; a test holds them to the codes the mo
 words that make a question are in `questions.tsv`, the headings in `src/faq_page.rs`: a heading
 renamed in the FAQ is renamed there too, and the log names every one the bot does not find.
 
+A message those words say nothing of, of 30 words at most and with no other game or program named,
+goes to `src/faq_guess.rs`. It adds up numbers from
+`faq_guess.bin` for the pieces of the words and names a question, or a trouble the FAQ
+answers, only when it is sure. The numbers
+were learnt outside the bot, from phrases written for it and from messages of our server; the file
+holds numbers alone, and the messages are not published.
+
 - It reads the public list the game's own browser reads, when somebody asks, and keeps one
   answer for ten seconds. Of each game it reads the name, the seats and the lock, nothing else.
 - A lobby's name is a stranger's text: it is cut to one short plain line with no markup, no

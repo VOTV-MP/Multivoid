@@ -14,6 +14,7 @@ mod commands;
 mod desk;
 mod endpoints;
 mod faq_answer;
+mod faq_guess;
 mod faq_page;
 mod faq_question;
 mod faq_reader;

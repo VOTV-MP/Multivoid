@@ -1,6 +1,8 @@
 //! Which questions of the FAQ somebody asks, by the words alone. The rules are in
-//! `questions.tsv`. Nobody asked the bot, so a question worded some other way gets silence.
+//! `questions.tsv`; what they do not know is left to `faq_guess`. Nobody asked the bot, so a doubt
+//! ends in silence.
 
+use crate::faq_guess::guess;
 use std::collections::HashMap;
 
 /// A question the FAQ answers.
@@ -62,6 +64,7 @@ pub struct Questions {
     rules: Vec<Rule>,
     asked: Group,
     elsewhere: Group,
+    programs: Group,
 }
 
 /// A longer message is a story or an answer, not a question.
@@ -101,6 +104,7 @@ impl Questions {
             rules,
             asked: shared.remove("@asked")?,
             elsewhere: shared.remove("@elsewhere")?,
+            programs: shared.remove("@programs")?,
         })
     }
 
@@ -112,6 +116,7 @@ impl Questions {
         if text.contains("```") || words > MESSAGE_AT_MOST {
             return asked;
         }
+        let mut ruled_out = Vec::new();
         for sentence in &sentences {
             if sentence.len() > SENTENCE_AT_MOST || has_one(sentence, &self.elsewhere) {
                 continue;
@@ -121,16 +126,28 @@ impl Questions {
             for rule in &self.rules {
                 // Told as a trouble, not asked: the button is not there, nobody can join.
                 let told = matches!(rule.topic, Topic::Button | Topic::Connect);
-                if (question || told)
-                    && !asked.contains(&rule.topic)
-                    && rule.all.iter().all(|group| has_one(sentence, group))
-                    && !has_one(sentence, &rule.not)
-                {
+                if !(question || told) || !rule.all.iter().all(|group| has_one(sentence, group)) {
+                    continue;
+                }
+                if has_one(sentence, &rule.not) {
+                    ruled_out.push(rule.topic);
+                } else if !asked.contains(&rule.topic) {
                     asked.push(rule.topic);
                 }
             }
         }
+        if asked.is_empty() && !self.names_another(&sentences) {
+            asked.extend(guess(text).filter(|topic| !ruled_out.contains(topic)));
+        }
         asked
+    }
+
+    fn names_another(&self, sentences: &[Vec<String>]) -> bool {
+        let groups = [&self.elsewhere, &self.programs];
+        let mut each = sentences
+            .iter()
+            .flat_map(|s| groups.map(|group| (s, group)));
+        each.any(|(sentence, group)| has_one(sentence, group))
     }
 }
 
@@ -274,6 +291,11 @@ mod tests {
         for text in [
             "",
             "nice skin",
+            // The guess alone would answer these.
+            "how do i change my skin in terraria",
+            "как поменять ник в discord-сервере?",
+            "how many players are online tonight?",
+            "кто нибудь знает как в кс сменить скин",
             "how to fix an issue where only the host can see the entities?",
             "how to install radmin",
             "как тебе сказать, это мод не мой?",
@@ -305,7 +327,7 @@ mod tests {
 
     #[test]
     fn a_line_that_is_not_a_rule_breaks_the_table() {
-        let shared = "@asked\thow\n@elsewhere\tx\n";
+        let shared = "@asked\thow\n@elsewhere\tx\n@programs\tx\n";
         for bad in [
             "Nothing\thow",
             "Skin",
