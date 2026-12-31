@@ -570,3 +570,23 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **The secret wall** ([#457](https://github.com/VOTV-MP/Multivoid/pull/457)): a guest's swing never broke it. Kept: the host runs the hit. Added: a radiator or TV a guest hits moves for everyone.
 - **Every open container** ([#484](https://github.com/VOTV-MP/Multivoid/pull/484)): bowls, plates, baskets and shelves held other things on each machine. Kept: the host's contents for all of them.
   Added: the buckets, and the place of each thing in its container.
+- **A skin that muffled its wearer** ([#505](https://github.com/VOTV-MP/Multivoid/pull/505)): a skin's own collision shape stood between a driver's ear and the engine, and the game played the
+  engine far quieter. Kept as written: both bodies ignore the sound channel. Added: its drill waits on what the game shows, not on seconds.
+- **A metal detector across the map** ([#526](https://github.com/VOTV-MP/Multivoid/pull/526)): another player's beep had no falloff. Kept as written, with its drill: it ends at 20 m.
+- **A guest's lift, lever and wheel bolt** ([#574](https://github.com/VOTV-MP/Multivoid/pull/574)): the host runs them for a guest, and their sounds played in the host's ear wherever the host
+  stood. Kept as written: they sound at the device. Added: the drill looks at the guest's copy in place of a sleep.
+- **Tools in use** ([#509](https://github.com/VOTV-MP/Multivoid/pull/509)): the others heard no welder, saw or gravity gun. Kept: which sounds go out, looked up without case. Done otherwise:
+  one table for all the players' sounds, the small ones heard only near, and the same table on every machine whatever the spelling.
+- **Falls, hurts and drowning** ([#510](https://github.com/VOTV-MP/Multivoid/pull/510)): nobody else heard them. Kept: the six sounds, placed at the player. Done otherwise: the one table.
+- **A mined vein and a safe's dial** ([#511](https://github.com/VOTV-MP/Multivoid/pull/511)): only the player at them heard them. Kept: the nine sounds, placed at the thing. Done
+  otherwise: the one table, and the dial is heard only near.
+- **A player on a chair** ([#552](https://github.com/VOTV-MP/Multivoid/pull/552)): the body stood in the seat, and two players could take one. Kept: the host files who sits where, the others
+  hang the body on their own copy, and a taken, held or far seat is refused. Added: the newest of several quick sits is the one judged,
+  a refusal names the taken seat, and a host whose last guest leaves keeps its own.
+- **A long page in the hand** ([#532](https://github.com/VOTV-MP/Multivoid/pull/532)): the others saw a blank paper. Kept as written: the longer bound. Added: its drill reads the page's length.
+- **The kavotia and Igetis guns' beam** ([#405](https://github.com/VOTV-MP/Multivoid/pull/405)): no player saw it, not even the shooter. Kept: the beam on the shooter's gun and on every
+  watcher's copy of it. Added: the beam's asset is looked up again when a new world has let it go.
+- **A new name in a session** ([#500](https://github.com/VOTV-MP/Multivoid/pull/500)): it waited for the next join. Kept: the ask, the host's check, its pace and the line that tells everyone.
+  Added: a muted player's new name waits for the end of the mute.
+- **The RPG's rocket and aim laser** ([#570](https://github.com/VOTV-MP/Multivoid/pull/570)): the others saw neither the guided turns nor the laser. Kept: both, the host's checks and the
+  joiner's view of a rocket in flight, six commits in one. Added: a rocket whose end got lost leaves the others' screens after five seconds.
