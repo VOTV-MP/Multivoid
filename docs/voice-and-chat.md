@@ -320,7 +320,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Limit | Evidence |
 |---|---|
 | What a wall is made of does not matter: glass and concrete muffle alike | `[V]` `coop/voice/wall_paths` |
-| A trash clump another client carries may count as a small thing in the way: only the host knows whose hand it is in | `[?]` `coop/voice/voice_chat` |
+| A trash clump another client carries may count as a small thing in the way: only the host knows whose hand it is in | `[?]` `coop/voice/voice_places` |
 | A detour longer than one bend is not looked for: a voice two corners away is heard through the walls | `[V]` `coop/voice/wall_paths` |
 | The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `coop/voice/voice_playback` |
 | No automatic gain: the manual gain is what ships | `[V]` `coop/voice/voice_capture` |
@@ -339,7 +339,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |

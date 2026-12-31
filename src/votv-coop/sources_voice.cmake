@@ -13,6 +13,7 @@ set(VOTVCOOP_VOICE_SOURCES
     src/coop/voice/noise_suppressor.cpp
     src/coop/voice/noise_model.cpp
     src/coop/voice/voice_walls.cpp
+    src/coop/voice/voice_places.cpp
     src/coop/voice/voice_playback.cpp
     src/coop/voice/radio_fx.cpp
     src/coop/voice/jam.cpp
