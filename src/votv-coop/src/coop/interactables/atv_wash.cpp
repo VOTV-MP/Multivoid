@@ -19,6 +19,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/devices/atv_condition.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <algorithm>
@@ -51,7 +52,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watchAsked = false;
 void* g_washing = nullptr;   // the ATV whose cleanSponge body runs, and its dirt before it; the body runs no watched body
 float g_before = 0.f;
-std::map<std::wstring, float> g_owed;  // by ATV: the falls not yet sent
+std::map<std::wstring, float> g_owed;  // by ATV: the falls not yet sent; read through Owed()
+uint32_t g_owedGen = 0;
 coop::net::IntentBucket g_buckets[coop::net::kMaxPeers];
 uint32_t g_sent = 0, g_applied = 0, g_handed = 0, g_refused = 0;
 
@@ -70,6 +72,16 @@ bool ReadDirt(void* atv, float& dirt) {
     if ((!AC::Resolved() && !AC::Resolve()) || !AC::Read(atv, s)) return false;
     dirt = s.bodyDirt;
     return true;
+}
+
+// A fall not yet sent is this world's: a new world's ATVs owe nothing of the last one's.
+std::map<std::wstring, float>& Owed() {
+    const uint32_t gen = ue_wrap::world_identity::Generation();
+    if (gen != g_owedGen) {
+        g_owed.clear();
+        g_owedGen = gen;
+    }
+    return g_owed;
 }
 
 bool Send(coop::net::Session& s, int slot, const std::wstring& key, float fall, uint8_t what = coop::net::kAtvWashFall) {
@@ -145,7 +157,7 @@ void OnPost(const sg::Call& call) {
         if (!coop::atv_sync::ReadTable(key, view) || view.syncerSlot == 0) return;
         to = view.syncerSlot;
     }
-    float& owed = g_owed[key];
+    float& owed = Owed()[key];
     owed += g_before - now;
     if (owed < kSendStep && now > 0.f) return;
     if (!Send(*s, to, key, (std::min)(owed, 1.f))) return;  // kept, and sent with the next fall

@@ -63,7 +63,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_watchAsked = false;
 void* g_running = nullptr;  // the fixture whose watched body runs, and its value before it; no watched body runs inside one
 float g_before = 0.f;
-std::map<std::wstring, float> g_owed;  // by fixture: the change not yet sent
+std::map<std::wstring, float> g_owed;  // by fixture: the change not yet sent; read through Owed()
+uint32_t g_owedGen = 0;
 std::set<std::wstring> g_changed;      // HOST: the fixtures changed since this world began; it outlives the last guest
 uint32_t g_changedGen = 0;
 coop::net::IntentBucket g_wash[coop::net::kMaxPeers], g_use[coop::net::kMaxPeers];
@@ -118,6 +119,16 @@ std::set<std::wstring>& Changed() {
     return g_changed;
 }
 
+// A change not yet sent is this world's: a new world's fixtures owe nothing of the last one's.
+std::map<std::wstring, float>& Owed() {
+    const uint32_t gen = ue_wrap::world_identity::Generation();
+    if (gen != g_owedGen) {
+        g_owed.clear();
+        g_owedGen = gen;
+    }
+    return g_owed;
+}
+
 // A client's change, or the host's value: to all, or to `slot` alone.
 bool Send(coop::net::Session& s, int slot, const std::wstring& key, float value) {
     coop::net::SurfaceWashPayload p{};
@@ -162,7 +173,7 @@ void OnPost(const sg::Call& call) {
     if (RedArm() == Red::Host && host) return;
     if (host) Changed().insert(key);  // with nobody connected too: a joiner may be loading
     if (!s->connected()) return;
-    float& owed = g_owed[key];
+    float& owed = Owed()[key];
     owed += change;
     if (std::fabs(owed) < kSendStep && *clean > 0.f && *clean < 1.f) return;
     if (!Send(*s, 0, key, host ? *clean : std::clamp(owed, -1.f, 1.f))) return;  // kept, and sent with the next change
