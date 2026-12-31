@@ -22,8 +22,7 @@ namespace coop::building_inert {
 void InstallWatches();
 
 // Whether a body of the game's that would change a piece is a client's own and must not run: on a client during a session,
-// and not the apply's own call. The building state drill's reds let it through: inert_off and nail_inert_off also free the
-// tool row below.
+// and not the apply's own call. The building state drill's reds inert_off and nail_inert_off make it false.
 //
 // Mid-join (principle 8): the rows hold no state, they test the session at each call. The wallfixer's `cheat` property may not
 // resolve, said once as a warning: that row fails OPEN, since a normal fixer must keep repairing a grime crack.
