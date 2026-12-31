@@ -16,6 +16,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/death_seam.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/hit_intent.h"
 #include "coop/player/local_streams.h"
 #include "coop/player/players_registry.h"
@@ -78,6 +79,7 @@ struct GuardSwing {
     std::string why;
 } g_swing;
 bool     g_swingJudged = false;
+bool     g_handSaid = false;   // the crowbar was seen in slot 1's hand, and `bsd-n8hand` says so
 uint32_t g_pinRefused0 = 0;
 FVector  g_pinnedAt{};
 constexpr float kPlaceCm = 1.f;   // a box that moved more than this under the refused swing did not stand
@@ -480,6 +482,15 @@ void HostTick(N::Session& session) {
         return;
     case Phase::N8Told:
         if (IsNailGuardArm() && !g_swingJudged) {
+            // The client swings only once the hand state the judge reads has landed here.
+            if (!g_handSaid) {
+                if (coop::hand_item::HeldItem(1) != L"crowbar") {
+                    Bounded(now, "n8: the crowbar never showed in slot 1's hand");
+                    return;
+                }
+                g_handSaid = true;
+                PS::Mark("bsd-n8hand");
+            }
             g_swingJudged = JudgeGuardSwing(now);
             if (!g_swingJudged) return;
         }

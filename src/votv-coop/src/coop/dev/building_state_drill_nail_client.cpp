@@ -502,9 +502,10 @@ bool JudgePinnedGrab(const char* step, const char* signal, void* box) {
 }
 constexpr int kClaimWalkS = 120;
 
-// n8's guard arms, ahead of the claim: the client swings a crowbar at the pinned box, so the host elects no syncer for it;
-// the host judges that and marks `bsd-n8swung` (the nail steps' host file). The hand empties again for the grab.
-constexpr int kSwingAimTicks = 60;  // the aim and the crowbar are on the pose stream before the swing reaches the host
+// n8's guard arms, ahead of the claim: the client swings a crowbar at the pinned box, so the host elects no syncer for it.
+// The swing waits for `bsd-n8hand`, the host's word that the crowbar is in this hand; the host judges the swing and marks
+// `bsd-n8swung` (the nail steps' host file). The hand empties again for the grab.
+constexpr int kSwingAimTicks = 60;  // the aim settles on the pose stream: the host judges the swing's facing by it
 int  g_swingTicks = 0;
 bool g_swung = false;
 
@@ -525,6 +526,8 @@ bool SwingAtPinned(const char* step, void* box) {
     }
     if (++g_swingTicks < kSwingAimTicks) return false;
     if (!g_swung) {
+        std::string hand;
+        if (!PS::Peek("bsd-n8hand", hand)) return false;
         g_swung = coop::dev::drill_hand::SwingAt(box, middle);
         if (!g_swung) End(Outcome::Invalid, "%s: the swing at the pinned box did not run", step);
         return false;
