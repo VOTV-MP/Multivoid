@@ -38,10 +38,11 @@ constexpr const char* kTag = "console";
 enum class Part : uint8_t { Box, Print, Alert };
 constexpr const char* kPartNames[] = {"box", "print", "alert"};
 constexpr const char* kRedNames[] = {"sat_box_off", "sat_print_off", "alert_terminal_off", "server_alert_cue_off",
-                                     "server_alert_ring_off"};
+                                     "server_alert_ring_off", "console_view_off"};
 // The red arms each check can show, in the order of Check.
 constexpr uint32_t kShows[static_cast<int>(Check::Count)] = {
-    detail::kRedBox, detail::kRedPrint, detail::kRedPrint, detail::kRedAlert, detail::kRedCue | detail::kRedRing};
+    detail::kRedBox, detail::kRedPrint, detail::kRedView,  detail::kRedPrint,
+    detail::kRedAlert, detail::kRedCue | detail::kRedRing};
 
 struct Msg {
     Word word;
@@ -97,7 +98,7 @@ std::vector<Check> Checks() {
     std::vector<Check> checks;
     for (const Part part : Parts()) {
         if (part == Part::Box) checks.push_back(Check::Box);
-        if (part == Part::Print) checks.insert(checks.end(), {Check::PrintGuest, Check::PrintHost});
+        if (part == Part::Print) checks.insert(checks.end(), {Check::PrintGuest, Check::View, Check::PrintHost});
         if (part == Part::Alert) checks.insert(checks.end(), {Check::AlertLine, Check::Siren});
     }
     return checks;
@@ -110,6 +111,7 @@ uint32_t LocalReds() {
     if (coop::config::ResolveFlag(coop::config_registry::rows::alert_terminal_off)) reds |= detail::kRedAlert;
     if (coop::config::ResolveFlag(coop::config_registry::rows::server_alert_cue_off)) reds |= detail::kRedCue;
     if (coop::config::ResolveFlag(coop::config_registry::rows::server_alert_ring_off)) reds |= detail::kRedRing;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::console_view_off)) reds |= detail::kRedView;
     return reds;
 }
 
@@ -201,7 +203,8 @@ bool Do(coop::net::Session& s, Word word, uint32_t value) {
     case Word::PrintWatch:
     case Word::PrintType:
     case Word::PrintRead:
-    case Word::PrintLeave: return detail::print::Guest(s, word, value, g_run.sub);
+    case Word::PrintLeave:
+    case Word::PrintView: return detail::print::Guest(s, word, value, g_run.sub);
     case Word::AlertBegin:
     case Word::AlertBroken: return detail::alert::Guest(s, word, value, g_run.sub);
     default: return true;

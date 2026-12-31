@@ -4,6 +4,8 @@
 // Two typists at one console, slot 1 and then the host, each with a line no command names of its own, `debug help` and
 // a command of the typist's own. Slot 2, whose terminal shows that console, reads once the answer to a last line,
 // `time`, is there: it must hold the unknown line's answer and the help, and nothing of the typist's own command.
+// Between the two, slot 1 types its compass command, steps its terminal to the other console and back, and must read
+// the answer there still.
 
 #include "coop/dev/sat_console_drill_holds.h"  // DrillPanels, EnterConsole, HoldsConsole
 #include "coop/net/session.h"
@@ -29,6 +31,8 @@ constexpr const wchar_t* kUnknown[] = {L"drill.nope0", L"drill.nope1"};  // by t
 constexpr const wchar_t* kOwnPrint = L"tracks cleared";
 constexpr const wchar_t* kHelpPrint = L"debug metalog_out";
 constexpr const wchar_t* kTimePrint = L"Current time";
+constexpr const wchar_t* kViewLine = L"sv.target reset";  // the typist's own: it clears its compass
+constexpr const wchar_t* kViewPrint = L"Server reset";
 constexpr size_t kLineCount = 4;
 constexpr uint32_t kReadUnknown = 1, kReadHelp = 2, kReadOwn = 4;
 
@@ -42,6 +46,14 @@ void* Console() {
     void* second = nullptr;
     if (!CD::DrillPanels(first, second)) return nullptr;
     return second != SC::RootPanel() ? second : first;
+}
+
+// The drill's other console: the one of its two that is not typed at.
+void* Other() {
+    void* first = nullptr;
+    void* second = nullptr;
+    if (!CD::DrillPanels(first, second)) return nullptr;
+    return Console() == second ? first : second;
 }
 
 // Type the typist's lines, one once the terminal is free of the one before. True when the last is typed.
@@ -65,6 +77,31 @@ bool Read(Check check, const char* typist) {
                  "slot 2 reads %s's lines at the console: the unknown line's answer %d, the help %d, the typist's own %d",
                  typist, (mask & kReadUnknown) ? 1 : 0, (mask & kReadHelp) ? 1 : 0, (mask & kReadOwn) ? 1 : 0) &&
            Close(check);
+}
+
+// Slot 1: its own command at the console, then the terminal turned to the other console and back, each step once the
+// lines it waits for stand on the terminal. True when it has said whether the answer is still there.
+bool StepAwayAndBack(coop::net::Session& s, void* term, int& step) {
+    void* const console = Console();
+    void* const other = Other();
+    std::wstring log;
+    if (!console || !other || !SC::ReadLog(term, log)) return false;
+    const bool answer = log.find(kViewPrint) != std::wstring::npos;
+    if (step == 0) {
+        bool busy = false;
+        if (!SC::ReadProcessing(term, busy) || busy) return false;
+        SC::RunCommand(term, kViewLine);
+        UE_LOGI("[CONSOLE-DRILL] typed '%ls'", kViewLine);
+        step = 1;
+    } else if (step == 1) {
+        if (answer && SC::WriteUsed(term, other)) step = 2;
+    } else if (step == 2) {
+        if (!answer && SC::WriteUsed(term, console)) step = 3;  // the other console's lines stand
+    } else if (log.find(kTimePrint) != std::wstring::npos) {  // the console's own are back: `time` was typed only there
+        Say(s, Word::PrintViewed, answer ? 1 : 0);
+        return true;
+    }
+    return false;
 }
 
 }  // namespace
@@ -95,20 +132,30 @@ void Host(coop::net::Session& s) {
         break;
     case 3:
         if (CD::HoldsConsole(console, 1)) return;
-        if (!CD::EnterConsole(console)) return Invalid("the host could not enter the console");
-        Enter("the host's hold of the console");
+        SayTo(s, 1, Word::PrintView);
+        Enter("slot 1's return to the console");
         g_step = 4;
         break;
     case 4:
-        if (!CD::HoldsConsole(console, 0)) return;
-        SayTo(s, 2, Word::PrintRead, 0);
-        Enter("slot 2's reading of the host's lines");
+        if (!Take(Word::PrintViewed, 1, v)) return;
+        if (!Judge(Check::View, v != 0, "slot 1 typed a command of its own, stepped to the other console and back: its "
+                   "terminal holds the answer %u", v) ||
+            !Close(Check::View))
+            return;
+        if (!CD::EnterConsole(console)) return Invalid("the host could not enter the console");
+        Enter("the host's hold of the console");
         g_step = 5;
         break;
     case 5:
-        if (TypeLines(0)) g_step = 6;
+        if (!CD::HoldsConsole(console, 0)) return;
+        SayTo(s, 2, Word::PrintRead, 0);
+        Enter("slot 2's reading of the host's lines");
+        g_step = 6;
         break;
     case 6:
+        if (TypeLines(0)) g_step = 7;
+        break;
+    case 7:
         if (!Read(Check::PrintHost, "the host")) return;
         DS::ForceExitInterface(me);
         NextPart();
@@ -154,6 +201,8 @@ bool Guest(coop::net::Session& s, Word word, uint32_t value, int& step) {
     case Word::PrintLeave:
         DS::ForceExitInterface(me);
         return true;
+    case Word::PrintView:
+        return StepAwayAndBack(s, term, step);
     default:
         return true;
     }

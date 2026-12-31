@@ -342,8 +342,9 @@ its lock, and the console's next terminal starts from its lines. Each console's 
 busy state go to every peer, and a machine's terminal shows the console its player last walked up to
 or used (`coop/interactables/sat_console_box`; another player's step before a console is refused on
 this machine, where the game would name that console on this terminal): that console's lines, then
-whatever this machine prints itself after them; moving to another console shows that console's lines
-and state. The world's broken-device alerts are the host's: each prints once on every player's
+whatever this machine prints itself after them. Moving to another console shows that console's lines
+and state; coming back shows what the terminal held there, its own answers and alerts included, with
+the console's later lines behind (`console_drill`, its print part; red `console_view_off`). The world's broken-device alerts are the host's: each prints once on every player's
 terminal, whichever console it shows, and stays in the ROOT console's lines (`console_drill`, its
 alert part; red `alert_terminal_off`).
 A line runs only once its console's terminal is idle and set to the dish, name and panel the line
