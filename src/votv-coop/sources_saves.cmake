@@ -7,6 +7,7 @@ list(APPEND VOTVCOOP_SOURCES
     src/coop/save/world_lineage.cpp
     src/coop/player/player_profile_record.cpp
     src/coop/player/player_profile_owed.cpp
+    src/coop/player/player_profile_world.cpp
     src/coop/player/player_profile_store_selftest.cpp
     src/coop/save/save_guard.cpp
     src/coop/save/save_guard_selftest.cpp
