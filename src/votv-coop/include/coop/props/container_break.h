@@ -11,7 +11,7 @@
 // A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host makes it: with the asker alive, a saw
 // in its applied hand and the prop there, within the saw's reach, the host does the whole completion on its own prop
 // (coop/props/saw_cut_host) and answers Done (op 3) to the sender alone, whose saw then ends its cut. A refusal (op 2)
-// carries its reason; a cut's request is always answered (a budget of replies; one that cannot be sent goes at the next Tick).
+// carries its reason. A cut's answer that cannot be sent is owed to a later Tick, up to kOutboxCap a client, then dropped.
 // Game thread.
 
 #pragma once
