@@ -74,7 +74,8 @@ enum class Tag : uint16_t {
     kAskStuck = 57,     // the ask-stuck drill: a step's word in the top byte, its value below it
     kChair = 59,         // the chair drill: a step's word in the top byte, its value below it
     kSkinMuffle = 60,  // the skin muffle drill: slot 1's word of what the host's body answers the sound channel
-    kCount = 61,
+    kRpgHard = 61,     // the RPG fault drill: the guest's result of one arm, the arm in the high byte and the result in the low
+    kCount = 62,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

@@ -2,6 +2,12 @@
 // order on the peer they belong to). Each arm stages one fault on the real path and reads what the lane did; its red
 // (rpg_hardening_red) switches off the guard of the arm that is running, inside the guard. The Fail* hooks fire only for
 // the fault the running arm armed, once each. Game thread.
+//
+// The host says the one verdict `rig: VERDICT rpg-hardening`; the guest sends it each of its arms' results as they fall.
+// Without the red: PASS "every arm passed (N)" once every listed arm has, else the first that did not ends it, FAIL "arm <a>
+// failed" or INVALID "arm <a> could not be measured". With the red every arm must fail: FAIL "every arm failed (N)", else
+// INVALID "arm <a> passed under the red" or "could not be measured". INVALID "arms still owed after 180 s: <a>,<b>" is
+// counted from the host's own last arm.
 
 #pragma once
 

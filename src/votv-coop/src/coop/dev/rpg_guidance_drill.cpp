@@ -1,3 +1,4 @@
+// coop/dev/rpg_guidance_drill.cpp -- see coop/dev/rpg_guidance_drill.h.
 #include "coop/dev/rpg_guidance_drill.h"
 #include "coop/dev/rpg_hardening_drill.h"
 
@@ -6,9 +7,11 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/session/world_ready_answer.h"
 #include "coop/shots/shot_fire_body.h"
 #include "coop/shots/shot_registry.h"
@@ -23,6 +26,7 @@
 
 #include <algorithm>
 #include <cmath>
+#include <iterator>
 #include <string>
 
 namespace coop::dev::rpg_guidance_drill {
@@ -30,6 +34,7 @@ namespace {
 namespace E = ue_wrap::engine;
 namespace D = explosion_drill::detail;
 namespace Gate = world_ready_answer::dev;
+namespace RV = coop::rig_verdict;
 using ue_wrap::FVector;
 using ue_wrap::FRotator;
 enum class Mode { Off, Flight, Red, Manual };
@@ -44,7 +49,32 @@ Mode Config() {
     return mode;
 }
 
-enum class Step { Start, Gear, Load, Catch, Fire, Fly, Retire, Aim, Press, Move, Release, Next, Done };
+enum class Step { Start, Gear, Load, Catch, Fire, Fly, Retire, Aim, Press, Move, Release, Off, Done };
+constexpr const char* kStepNames[] = {"start", "gear", "load", "catch", "fire", "fly", "retire",
+                                      "aim",   "press", "move", "release", "off", "done"};
+static_assert(std::size(kStepNames) == static_cast<size_t>(Step::Done) + 1);
+constexpr uint64_t kStepBoundMs = 180000;
+constexpr const char* kTag = "rpg-flight";
+
+// Why the guest stops. Both peers read this table: the guest says the line, with no shot number since it may not know one
+// yet, and the host looks for each.
+enum class Why : uint8_t {
+    CopyUnreadable, RocketTransform, ReplayBirth, SampleRegression, ParticleUnreadable, LaserReadback, PoseAfterSpent, Count,
+};
+struct Reason { RV::Outcome outcome; const char* text; };
+constexpr Reason kReasons[] = {
+    {RV::Outcome::Invalid, "copy unreadable"},
+    {RV::Outcome::Fail, "rocket transform"},
+    {RV::Outcome::Fail, "expected replay birth"},
+    {RV::Outcome::Fail, "sample regression"},
+    {RV::Outcome::Invalid, "mirror particle unreadable"},
+    {RV::Outcome::Fail, "laser readback"},
+    {RV::Outcome::Fail, "pose after SPENT"},
+};
+static_assert(std::size(kReasons) == static_cast<size_t>(Why::Count));
+std::string Line(const Reason& r) {
+    return std::string(r.outcome == RV::Outcome::Fail ? "rpg-test-fail " : "rpg-test-invalid ") + r.text;
+}
 struct Run {
     Step step = Step::Start;
     uint16_t shot = 0;
@@ -55,8 +85,11 @@ struct Run {
     uint32_t delayedSample = 0;
     FRotator launch{};
     bool held = false, replaySeen = false, flightSeen = false;
+    Step timed = Step::Start;  // HOST: the step the bound is counting, and since when
+    uint64_t sinceMs = 0;
 };
 Run g;
+bool g_host = false;
 constexpr auto kNormal = L"prop_funGun_rpg_C";
 float Distance(const FVector& a, const FVector& b) {
     return D::Len({a.X-b.X, a.Y-b.Y, a.Z-b.Z});
@@ -64,13 +97,27 @@ float Distance(const FVector& a, const FVector& b) {
 std::string Mark(const char* phase) {
     return std::string("rpg-test-") + phase + "-" + std::to_string(g.shot);
 }
-void Invalid(const char* why) {
-    UE_LOGW("[RPG-DRILL] INVALID %s", why);
+// This peer's run is over; the verdict is the host's.
+void End(RV::Outcome outcome, const char* why) {
+    UE_LOGW("[RPG-DRILL] %s %s shot=%u", outcome == RV::Outcome::Fail ? "FAIL" : "INVALID", why, unsigned(g.shot));
     g.step = Step::Done;
+    if (g_host && Measuring()) RV::Say(kTag, outcome, "%s", why);
 }
-void Fail(const char* why) {
-    UE_LOGW("[RPG-DRILL] FAIL %s shot=%u", why, unsigned(g.shot));
-    g.step = Step::Done;
+void Invalid(const char* why) { End(RV::Outcome::Invalid, why); }
+// A reading of the copy stopped the run: the guest says which, for the host's verdict.
+void Stop(Why why) {
+    const Reason& r = kReasons[static_cast<size_t>(why)];
+    End(r.outcome, r.text);
+    if (!g_host) drill_chat::Say(Line(r));
+}
+// HOST: the guest's stop, read from its line. True when it ended the run.
+bool GuestStopped() {
+    for (const Reason& r : kReasons) {
+        if (!drill_chat::SeenHas(Line(r))) continue;
+        End(r.outcome, r.text);
+        return true;
+    }
+    return false;
 }
 bool Load(void* gun, int& ammo) {
     int max = 0;
@@ -144,7 +191,7 @@ void AfterSpent(uint8_t shooter, uint16_t seq) {
     const auto spawned = shots::GetCounters().showsSpawned;
     const unsigned poses = g.poses;
     shots::show::ApplyRpgPose(shooter,g.delayedSample,g.delayed);
-    if (shots::GetCounters().showsSpawned != spawned || g.poses != poses) return Fail("pose after SPENT");
+    if (shots::GetCounters().showsSpawned != spawned || g.poses != poses) return Stop(Why::PoseAfterSpent);
     UE_LOGI("[RPG-DRILL] spent shot=%u delivered=%u spawned=0 moved=0", unsigned(seq),g.delayedSample);
     drill_chat::Say(Mark("spent"));
 }
@@ -154,21 +201,21 @@ void ObserveRocket(void* actor, uint16_t seq, uint32_t sample, bool replay, cons
     if (g.step == Step::Done) return;
     FVector p{};
     FRotator r{};
-    if (!E::TryGetActorLocation(actor, p) || !E::TryGetActorRotation(actor, r)) return Invalid("copy unreadable");
+    if (!E::TryGetActorLocation(actor, p) || !E::TryGetActorRotation(actor, r)) return Stop(Why::CopyUnreadable);
     UE_LOGI("[RPG-DRILL] copy shot=%u sample=%u replay=%d xyz=%.3f,%.3f,%.3f rot=%.3f,%.3f,%.3f",
             unsigned(seq), sample, int(replay), p.X,p.Y,p.Z,r.Pitch,r.Yaw,r.Roll);
     g.shot = seq;
     const auto angle = [](float a, float b) { return std::abs(ue_wrap::NormalizeAxis(a-b)); };
     if (!(Distance(p, wanted) <= 1.f && angle(r.Pitch,facing.Pitch) <= .5f &&
-          angle(r.Yaw,facing.Yaw) <= .5f && angle(r.Roll,facing.Roll) <= .5f)) return Fail("rocket transform");
+          angle(r.Yaw,facing.Yaw) <= .5f && angle(r.Roll,facing.Roll) <= .5f)) return Stop(Why::RocketTransform);
     if (!g.replaySeen) {
-        if (!replay) return Fail("expected replay birth");
+        if (!replay) return Stop(Why::ReplayBirth);
         g.replaySeen = true;
         g.lastSample = sample;
         g.birth = p;
         return;
     }
-    if (replay || sample <= g.lastSample) return Fail("sample regression");
+    if (replay || sample <= g.lastSample) return Stop(Why::SampleRegression);
     g.lastSample = sample;
     if (++g.poses >= 8 && !g.flightSeen && Distance(p, g.birth) > 150.f) {
         g.flightSeen = true;
@@ -183,13 +230,13 @@ void ObserveAim(void* launcher, bool wanted, const FVector& target) {
     FVector p{};
     if (!comp || !D::ReadBool(comp, L"bIsActive", active) || !E::ReadComponentVisible(comp, shown) ||
         !E::ReadComponentHiddenInGame(comp, hidden) || !E::TryGetComponentLocation(comp, p))
-        return Invalid("mirror particle unreadable");
+        return Stop(Why::ParticleUnreadable);
     const bool visible = active && shown && !hidden;
     UE_LOGI("[RPG-DRILL] mirror visible=%d active=%d shown=%d hidden=%d laser=%.3f,%.3f,%.3f",
             int(visible),int(active),int(shown),int(hidden),p.X,p.Y,p.Z);
     // Cascade can keep bIsActive set until the remaining particles finish.
     if (shown != wanted || hidden == wanted || (wanted && (!active || !(Distance(p,target) <= 1.f))))
-        return Fail("laser readback");
+        return Stop(Why::LaserReadback);
     if (wanted && !g.laserStep) {
         g.firstLaser = p;
         g.laserStep = 1;
@@ -199,6 +246,7 @@ void ObserveAim(void* launcher, bool wanted, const FVector& target) {
         drill_chat::Say(Mark("moved"));
     } else if (!wanted && g.laserStep == 2) {
         UE_LOGI("[RPG-DRILL] laser off after movement shot=%u", unsigned(g.shot));
+        drill_chat::Say(Mark("off"));
         g.laserStep = 3;
     }
 }
@@ -208,7 +256,19 @@ void Tick(net::Session& session) {
     if (Config() == Mode::Off || !session.running() || g.step == Step::Done) return;
     const bool manual = Config() == Mode::Manual;
     const bool host = session.role() == net::Role::Host;
+    g_host = host;
     if (!manual && !host) return;
+    if (!manual) {
+        if (drill_chat::PollDue() && GuestStopped()) return;
+        const uint64_t now = net::NowMs();
+        if (g.step != g.timed || !g.sinceMs) {
+            g.timed = g.step;
+            g.sinceMs = now;
+        } else if (now - g.sinceMs > kStepBoundMs) {
+            const std::string why = std::string("step ") + kStepNames[static_cast<size_t>(g.step)] + " waited past 180 s";
+            return Invalid(why.c_str());
+        }
+    }
     const auto* cls = host ? kNormal : drill_hand::kRapidCls;
     void* player = players::Registry::Get().Local();
     if (!player) return;
@@ -304,14 +364,13 @@ void Tick(net::Session& session) {
         if (toggle && (!D::CallHandVerb(gun,player,L"playerHandUse_RMB") ||
                        !D::ReadBool(gun,L"isAim",aimed) || aimed)) return Invalid("second RMB press did not turn off aim");
         UE_LOGI("[RPG-DRILL] aim off shot=%u verb=%s",unsigned(g.shot),toggle ? "second press" : "release");
-        g.step = Step::Next;
+        g.step = Step::Off;
         break;
     }
-    case Step::Next:
-        if (session.IsSlotConnected(1)) return;
-        Gate::HoldSlot(1, true);
-        UE_LOGI("[RPG-DRILL] ready for next occupant after shot=%u",unsigned(g.shot));
-        g.step = Step::Gear;
+    case Step::Off:
+        if (!drill_chat::SeenHas(Mark("off"))) return;
+        RV::Say(kTag, RV::Outcome::Pass, "the guest's copy flew as the rocket did and its laser went off after it moved");
+        g.step = Step::Done;
         break;
     case Step::Done: break;
     }

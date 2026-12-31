@@ -141,13 +141,18 @@ CFG_ENUM(shots_drill, "shots_drill", "dev", "off",
     "The reds are the shots_* rows of this file.")
 
 CFG_STRING(rpg_guidance_drill, "rpg_guidance_drill", "dev", "", "VOTVCOOP_RPG_GUIDANCE_DRILL", false,
-    "RPG drill: flight compares the real launcher and its displayed copy across join and rejoin. "
-    "red leaves a received pose unapplied. manual equips a loaded launcher on each peer.")
+    "RPG drill (BOTH peers; the host says the verdict `rig: VERDICT rpg-flight`): flight compares the real launcher and "
+    "its displayed copy across a join held in flight, then the laser. PASS once the guest's copy's laser went off after it "
+    "moved; FAIL or INVALID with the failing check; INVALID 'step <name> waited past 180 s'. red leaves a received pose "
+    "unapplied (FAIL 'rocket transform'). manual equips a loaded launcher on each peer and says no verdict.")
 CFG_STRING(rpg_hardening_drill, "rpg_hardening_drill", "dev", "", "VOTVCOOP_RPG_HARDENING_DRILL", false,
-    "RPG fault drill, a comma list of arms run in order, each on its own peer. Host: registry_capacity, malformed, "
-    "envelope, pose_step. Client: copy_capacity, replay_order, recovery, copy_flags, backoff, aim_dirty, aim_flags, "
-    "rotation, occupant. Both: laser_reach (the client sends forged laser points, the host judges). Lines are tagged "
-    "[RPG-HARDENING]: 'PASS arm=<arm>', 'FAIL arm=<arm>', 'INVALID arm=<arm>', then 'DONE role=<role>'.")
+    "RPG fault drill (BOTH peers), a comma list of arms run in order, each on its own peer. Host: registry_capacity, "
+    "malformed, envelope, pose_step. Client: copy_capacity, replay_order, recovery, copy_flags, backoff, aim_dirty, "
+    "aim_flags, rotation, occupant. Both: laser_reach (the client sends forged laser points, the host judges). Each "
+    "arm logs '[RPG-HARDENING] PASS|FAIL|INVALID arm=<arm>'; the host says the one verdict `rig: VERDICT "
+    "rpg-hardening`: PASS 'every arm passed (N)', else the first arm that did not pass ends it, FAIL or INVALID naming "
+    "it; INVALID 'arms still owed after 180 s' with their names.")
 CFG_FLAG(rpg_hardening_red, "rpg_hardening_red", "dev", false, "VOTVCOOP_RPG_HARDENING_RED",
     "Both peers: each listed arm, while it runs, runs with its own guard off (aim_flags: SetAimPoint makes no Activate "
-    "call; laser_reach: the host takes every point). The drill must say '[RPG-HARDENING] FAIL arm=<arm>' for each.")
+    "call; laser_reach: the host takes every point). Every arm must fail: the verdict is then FAIL 'every arm failed "
+    "(N)', and INVALID naming the first arm that passed or could not be measured.")

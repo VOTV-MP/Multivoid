@@ -7,6 +7,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -18,6 +19,7 @@
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_echo_suppress.h"
 #include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
 #include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_fire_body.h"
 #include "coop/shots/shot_judge.h"
@@ -44,6 +46,8 @@ namespace {
 namespace D = explosion_drill::detail;
 namespace E = ue_wrap::engine;
 namespace S = shots::show;
+namespace RV = coop::rig_verdict;
+namespace DM = coop::dev::drill_marker;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
@@ -102,6 +106,9 @@ constexpr uint8_t kHost = 0;
 constexpr uint8_t kShooter = 1;
 constexpr uint32_t kReplaySample = 100;
 constexpr uint64_t kBoundMs = 60000;
+constexpr uint64_t kOwedBoundMs = 180000;  // HOST: from its own last arm, for the guest's
+constexpr const char* kTag = "rpg-hardening";
+constexpr size_t kFaults = static_cast<size_t>(Fault::Occupant) + 1;
 constexpr auto kRocketCls = L"prop_rocket_C";
 constexpr auto kRocketPath = L"/Game/objects/prop_rocket.prop_rocket_C";
 constexpr auto kLauncherCls = L"prop_funGun_rpg_C";
@@ -511,6 +518,63 @@ Verdict RunArm(Fault fault, net::Session& session, const FVector& position, uint
     }
 }
 
+// The staged faults and hooks of the running arm, taken down.
+void Disarm() {
+    if (g_run.guarded) D::Unguard();
+    g_run.guarded = false;
+    ue_wrap::rpg::SkipActivateForDrill(false);
+    net::SetRpgRotationCheckOffForDrill(false);
+    g_current.store(static_cast<uint8_t>(Fault::Off));
+    g_failSpawnSeq = 0;
+    g_failMoves = g_failAimWrites = g_failRotationReads = 0;
+}
+
+bool g_over = false;                // the run is decided as far as this peer knows: no further arm runs
+std::array<bool, kFaults> g_met{};  // HOST: the arms that gave the result the run wants
+
+// Without the red every arm must pass, with it every arm must fail.
+bool Wanted(Verdict verdict) { return verdict == (RedOn() ? Verdict::Fail : Verdict::Pass); }
+
+// HOST: one judged arm, its own or the guest's. The first result the run does not want decides the run.
+void Settle(Fault fault, Verdict verdict) {
+    if (g_over) return;
+    if (!Wanted(verdict)) {
+        g_over = true;
+        if (verdict == Verdict::Invalid) RV::Say(kTag, RV::Outcome::Invalid, "arm %s could not be measured", NameOf(fault));
+        else if (RedOn()) RV::Say(kTag, RV::Outcome::Invalid, "arm %s passed under the red", NameOf(fault));
+        else RV::Say(kTag, RV::Outcome::Fail, "arm %s failed", NameOf(fault));
+        return;
+    }
+    g_met[static_cast<size_t>(fault)] = true;
+    for (Fault listed : Listed())
+        if (!g_met[static_cast<size_t>(listed)]) return;
+    g_over = true;
+    RV::Say(kTag, RedOn() ? RV::Outcome::Fail : RV::Outcome::Pass, "every arm %s (%zu)", RedOn() ? "failed" : "passed",
+            Listed().size());
+}
+
+// HOST: the guest's results, in the order its arms fell.
+void ReadGuest() {
+    static uint32_t read = 0;
+    while (read < DM::Count(DM::Tag::kRpgHard)) {
+        const uint32_t token = DM::TokenAt(DM::Tag::kRpgHard, read++);
+        const size_t fault = token >> 8;
+        if (fault < kFaults) Settle(static_cast<Fault>(fault), static_cast<Verdict>(token & 0xFF));
+    }
+}
+
+// HOST: the bound passed with arms no side has reported.
+void SayOwed() {
+    std::string owed;
+    for (Fault listed : Listed()) {
+        if (g_met[static_cast<size_t>(listed)]) continue;
+        if (!owed.empty()) owed += ',';
+        owed += NameOf(listed);
+    }
+    g_over = true;
+    RV::Say(kTag, RV::Outcome::Invalid, "arms still owed after 180 s: %s", owed.c_str());
+}
+
 void Say(Verdict verdict, const char* name, bool host) {
     switch (verdict) {
     case Verdict::Pass: UE_LOGI("[RPG-HARDENING] PASS arm=%s", name); break;
@@ -567,15 +631,25 @@ void OnLaserJudged(int slot, const float (&laser)[3], bool accepted) {
 void Tick(net::Session& session) {
     const auto& arms = Listed();
     static size_t next = 0;
-    static unsigned passed = 0, failed = 0, other = 0;
-    if (arms.empty() || next > arms.size() || !session.running()) return;
+    static uint64_t ownOverMs = 0;  // HOST: when its own last arm was over
+    if (arms.empty() || !session.running()) return;
     const bool host = session.role() == net::Role::Host;
-    if (host ? !session.IsSlotWorldReady(kShooter) : !net_pump::IsWorldSettled()) return;
-    if (next == arms.size()) {
-        UE_LOGI("[RPG-HARDENING] DONE role=%s pass=%u fail=%u other=%u", host ? "host" : "client", passed, failed, other);
-        ++next;
+    if (host) {
+        DM::Enable();
+        ReadGuest();
+    }
+    if (g_over) {
+        if (g_current.load() != static_cast<uint8_t>(Fault::Off)) Disarm();  // the verdict fell during an arm
         return;
     }
+    if (next == arms.size()) {
+        if (!host) return;
+        const uint64_t now = net::NowMs();
+        if (!ownOverMs) ownOverMs = now;
+        else if (now - ownOverMs > kOwedBoundMs) SayOwed();
+        return;
+    }
+    if (host ? !session.IsSlotWorldReady(kShooter) : !net_pump::IsWorldSettled()) return;
     const Fault fault = arms[next];
     if (fault != Fault::LaserReach && OnHost(fault) != host) {
         ++next;
@@ -596,17 +670,13 @@ void Tick(net::Session& session) {
     Verdict verdict = RunArm(fault, session, position, now, host);
     if (verdict == Verdict::Pending && now - g_run.startMs < kBoundMs) return;
     if (verdict == Verdict::Pending) verdict = Verdict::Invalid;
-    if (g_run.guarded) D::Unguard();
-    ue_wrap::rpg::SkipActivateForDrill(false);
-    net::SetRpgRotationCheckOffForDrill(false);
-    g_current.store(static_cast<uint8_t>(Fault::Off));
-    g_failSpawnSeq = 0;
-    g_failMoves = g_failAimWrites = g_failRotationReads = 0;
+    Disarm();
     Say(verdict, NameOf(fault), host);
-    if (verdict == Verdict::Pass) ++passed;
-    else if (verdict == Verdict::Fail) ++failed;
-    else ++other;
     ++next;
+    if (verdict == Verdict::Staged) return;  // laser_reach's guest half: the host judges the arm
+    if (host) return Settle(fault, verdict);
+    DM::Send(session, DM::Tag::kRpgHard, (static_cast<uint32_t>(fault) << 8) | static_cast<uint32_t>(verdict));
+    g_over = !Wanted(verdict);
 }
 
 }  // namespace coop::dev::rpg_hardening_drill
