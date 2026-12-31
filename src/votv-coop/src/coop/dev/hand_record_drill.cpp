@@ -63,7 +63,8 @@ Mode TheMode() {
 }
 
 // The forgery each forge-family mode sends, the refusal that must answer it, and how the verdict names it. A `stored` arm
-// sends a record the host must take: its store is the PASS and a refusal of any reason the FAIL.
+// sends a record with a page that the host must take: a stored record that holds the page is the PASS and a refusal of any
+// reason the FAIL.
 struct ForgeArm { Mode mode; D::Forgery forgery; HS::Refusal refusal; const char* what; bool stored = false; };
 constexpr ForgeArm kForgeArms[] = {
     {Mode::Forge,     D::Forgery::Class,        HS::Refusal::Forged,       "a record of a class the client's hand does not hold"},
@@ -522,7 +523,8 @@ void HostForge() {
             if (RefusedTotal(1) != g_c0) {
                 std::snprintf(why, sizeof(why), "the host refused %s", arm->what);
                 HostEnds(RV::Outcome::Fail, why);
-            } else if (HS::CountsFor(1).accepted != g_c1) {
+            } else if (HS::CountsFor(1).accepted != g_c1 && HS::LongestStoredString(1) >= D::kPageChars) {
+                // A stored record without the page is not the answer: an honest record of the can counts as stored too.
                 std::snprintf(why, sizeof(why), "the host stored %s", arm->what);
                 HostEnds(RV::Outcome::Pass, why);
             } else if (Expired()) {

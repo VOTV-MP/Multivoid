@@ -16,7 +16,7 @@ CFG_ENUM(hand_record_drill, "hand_record_drill", "dev", "off", "off|can|hand|joi
     "sends a record of its held can that names a class resolving to no class: the host refuses it and stores none (FAIL if it is stored). "
     "keyless, oversize, bounds, nonfinite -- the same arm for a record without its key, over the lane's 32 KB ceiling, with a string "
     "past the 8192-char bound, with a NaN. longtext -- the same send of a record carrying a 3000-char string, a paper's page: "
-    "the host must store it (FAIL if it refuses it). box -- the client holds an order box, whose record names its items' classes: the host must store it. "
+    "the host must store it, the page in the stored record (FAIL if it refuses it). box -- the client holds an order box, whose record names its items' classes: the host must store it. "
     "display -- the host holds a floppy disc, whose loadData turns physics on; the client's mirror of it, read one drill "
     "tick after the record is written into it, must neither simulate physics nor collide (the red hand_display_redo_off on the client). "
     "park -- the client sends a record of its held can that names a registry prop class the host has not loaded: the host parks it "

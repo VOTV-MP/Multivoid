@@ -8,7 +8,7 @@
 // joins; the client's mirror shows it at the snapshot and its copy goes when the host empties its hand. forge, hostile, keyless,
 // oversize, bounds, nonfinite: a forged record (another class, a class that resolves to none, no key, over the ceiling, a string
 // past the bounds, a NaN) is refused at its counted line; a record of the client stored after it is the FAIL; longtext's 3000-char
-// string (a paper's page) must be stored. box: a held order box's record (its classes[] names its items) is stored. display: the
+// string (a paper's page) must be in the record the host stored. box: a held order box's record (its classes[] names its items) is stored. display: the
 // host holds a floppy disc, whose loadData turns physics on; the client's mirror, read one drill tick after the record is written
 // into it, must neither simulate physics nor collide. park: the client's record also names a prop class the host has not loaded; the
 // host parks it, the drill loads the class, and the host finishes it on the first serve after the announce. Each arm's red is in

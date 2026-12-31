@@ -57,9 +57,9 @@ constexpr int kTag = 0x48524355;  // 'HRCU'
 // A held item's record is its leaf state. Every honest held-can record measured 232-234 B on the rig (the can, hand,
 // joiner and forge arms); a record past the ceiling is refused whole before anything of it is decoded or relayed. A drive
 // box holds 16 signal rows, and a row's bytes are signal_wire's 48 of head, 2 per char of its four texts (capped at 96,
-// 48, 64 and 64 chars: 544 B) and a 4-byte length: 596 B at the caps, 9536 B for 16 rows, which a 4 KB ceiling refused
-// (the sender cleared the hand and the box was lost). 12 KB holds the 16 capped rows and leaves 2.7 KB for the rest of
-// a box's record, which carries no list. A paper's page is one string: 32 KB holds a page at kMaxStringChars beside the rest.
+// 48, 64 and 64 chars: 544 B) and a 4-byte length: 596 B at the caps, 9536 B for 16 rows; its record carries no list
+// besides. A paper's page is one string at 2 B a char: 16384 B at kMaxStringChars. 32 KB holds either beside the rest of
+// its record.
 constexpr size_t kMaxRecordBytes = 32768;
 // The bounds on what a decoded record may carry, set from that measured shape plus margin (the stored line prints every
 // group's count so the next run can tighten them): a held item writes a handful of short groups.
@@ -589,6 +589,15 @@ void Install(coop::net::Session* session) {
 SlotCounts CountsFor(uint8_t slot) {
     if (slot >= N::kMaxPeers) return {};
     return {g_written[slot], g_cleared[slot], g_hand[slot].have, g_accepted[slot]};
+}
+
+size_t LongestStoredString(uint8_t slot) {
+    if (slot >= N::kMaxPeers || !g_hand[slot].have) return 0;
+    size_t longest = 0;
+    for (const auto& group : g_hand[slot].rec.strings)
+        for (const auto& s : group)
+            if (s.size() > longest) longest = s.size();
+    return longest;
 }
 
 uint32_t RefusedCount(uint8_t slot, Refusal why) {
