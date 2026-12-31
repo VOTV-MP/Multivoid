@@ -219,6 +219,12 @@ void NoteMark(const std::wstring& key, uint8_t slot, uint16_t seq, const float l
 
 bool HasMarks() { return !g_marks.empty(); }
 
+bool MarkPending(const std::wstring& key, uint8_t slot) {
+    for (const KeyedMark& km : g_marks)
+        if (km.key == key && km.m.slot == slot) return true;
+    return false;
+}
+
 bool TakeMark(const std::wstring& key, Mark* out) {
     for (size_t i = 0; i < g_marks.size(); ++i) {
         if (g_marks[i].key != key) continue;

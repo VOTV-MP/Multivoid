@@ -3,8 +3,9 @@
 // The velocityStuck component (the knife, the screwdriver, the dart, the crowbar and the other props that carry it) sticks
 // its prop into what a hard hit struck: frozen, pushed 10 cm in, attached, stick_cue played; `dd` and awakeUnfreeze undo
 // it. Each copy ran its own hit, so a blade stuck on one machine flew on or fell on the others. Now a client's Hit runs
-// only on a copy it authors (its own throw) and is asked of the host (VelocityStickAsk); the host judges the ask (the
-// sender alive and driving the prop, the stick near the host's copy) and sticks its copy. The host's Hit sticks the host's
+// only on a copy it authors (its own throw, from the throw on) and is asked of the host (VelocityStickAsk); the host judges
+// the ask (the sender alive and the prop's author there, the stick near the host's copy; a hand throw's waits for the row
+// elected at the prop's birth) and sticks its copy. The host's Hit sticks the host's
 // copy unless a client's row drives it. A stick or unstick made on the host goes to every client (VelocityStick, with the
 // struck prop's key); a receiver freezes, attaches and plays the cue, or unfreezes. A joiner is sent every stuck prop at
 // its world-ready, without the cue. A row whose prop, or struck prop, is not here yet waits until both have bound (told by remote_prop);

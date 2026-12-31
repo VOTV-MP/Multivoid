@@ -103,6 +103,8 @@ struct Mark {
 void NoteMark(const std::wstring& key, uint8_t slot, uint16_t seq, const float loc[3]);
 bool HasMarks();   // any mark waiting: the spawn watcher reads a birth's key only then
 bool TakeMark(const std::wstring& key, Mark* out);
+// HOST: `slot`'s thrown drop of the prop under `key` has its mark and no row yet. A read.
+bool MarkPending(const std::wstring& key, uint8_t slot);
 
 namespace dev {   // read by the throw arms of the container intent drill
 uint32_t Minted();          // throw sequences minted this session

@@ -16,8 +16,10 @@
 #include "coop/net/wire_key_util.h"
 #include "coop/player/players_registry.h"  // LifeOf: a dead sender's ask is refused
 #include "coop/player/roster_ledger.h"     // PerSlotState
+#include "coop/props/prop_damage_gate.h"  // AuthoredHere
 #include "coop/props/prop_key_index.h"
-#include "coop/props/prop_syncer.h"
+#include "coop/props/prop_syncer_host.h"  // AuthorsOrJustDid
+#include "coop/props/prop_throw.h"         // MarkPending
 #include "coop/props/remote_prop.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_events.h"
@@ -209,6 +211,11 @@ void Park(const N::VelocityStickPayload& p) {
     g_parked[p.eid] = p;
 }
 
+uint32_t EidOf(void* prop) {
+    const coop::element::ElementId e = coop::element::Registry::Get().EidForActor(prop);
+    return e == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(e);
+}
+
 // The client that drives `prop` on the host (its throw's row, its push), 0 if the host does.
 uint8_t ClientDriverOf(void* prop) {
     const coop::element::ElementId e = coop::element::Registry::Get().EidForActor(prop);
@@ -223,8 +230,8 @@ SG::Verdict OnHitPre(const SG::Call& c) {
     if (!g_session || g_applying) return SG::Verdict::Run;
     void* const prop = ObjectField(c.object, L"prop");
     if (!prop) return SG::Verdict::Run;
-    const bool runs = IsHost() ? ClientDriverOf(prop) == 0
-                               : coop::prop_syncer::AuthorsActorHere(prop) || coop::remote_prop::IsOwnedHere(prop);
+    // A client authors its own throw from the moment its sequence is minted, before the host has granted the election.
+    const bool runs = IsHost() ? ClientDriverOf(prop) == 0 : coop::props::prop_damage_gate::AuthoredHere(prop);
     if (!runs) return SG::Verdict::Cancel;
     g_hitRan[c.object].Set(c.object);
     return SG::Verdict::Run;
@@ -278,7 +285,7 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
         const float dx = p.x - at.X, dy = p.y - at.Y, dz = p.z - at.Z;
         if (p.stuck != N::kVelocityStuck) why = Why::Unstick;
         else if (coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead) why = Why::Dead;
-        else if (!judgeOff && ClientDriverOf(prop) != slot) why = Why::NotDriver;
+        else if (!judgeOff && !coop::prop_syncer_host::AuthorsOrJustDid(EidOf(prop), slot)) why = Why::NotDriver;
         else if (!judgeOff && dx * dx + dy * dy + dz * dz > kAskNearCm * kAskNearCm) why = Why::Far;
         else if (ue_wrap::prop::IsFrozen(prop)) why = Why::Frozen;
         else ok = true;
@@ -383,6 +390,8 @@ void Tick(N::Session& session) {
     g_refusals.Flush(N::RefusalTally::Clock::now());
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot)
         g_slots[slot].queue.Serve(kBudget, N::NowMs, [&](const N::VelocityStickPayload& p) {
+            // A blade thrown from the hand is born on the host and elected at its birth: its ask waits for that row.
+            if (coop::prop_throw::MarkPending(N::StringFromWireKey(p.key), slot)) return N::Served::Wait;
             Judge(session, p, slot);
             return N::Served::Done;
         });
