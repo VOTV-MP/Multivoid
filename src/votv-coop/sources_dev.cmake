@@ -717,7 +717,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/ragdoll_body_drill_push.cpp
     src/coop/dev/ragdoll_body_drill_rounds.cpp
     src/coop/dev/ragdoll_body_drill_view.cpp
-    src/coop/dev/sound_drill.cpp
     src/coop/dev/generator_drill.cpp
     src/coop/dev/item_contents_drill.cpp
     src/coop/dev/item_contents_drill_carried.cpp

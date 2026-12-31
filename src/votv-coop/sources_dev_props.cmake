@@ -1,4 +1,4 @@
-# votv-coop/sources_dev_props.cmake -- the drills of the props' lanes (src/coop/dev/), one per line. Included by
+# votv-coop/sources_dev_props.cmake -- the drills of the props' lanes and of the sounds (src/coop/dev/), one per line. Included by
 # sources_dev.cmake, whose VOTVCOOP_DEV_SOURCES they join.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
@@ -22,4 +22,6 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/jointed_damage_drill.cpp
     src/coop/dev/open_container_drill.cpp
     src/coop/dev/guest_act_sound_drill.cpp
+    src/coop/dev/sound_drill.cpp
+    src/coop/dev/sound_drill_acts.cpp
 )

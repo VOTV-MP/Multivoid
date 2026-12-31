@@ -18,11 +18,19 @@ CFG_STRING(sound_table_red, "sound_table_red", "dev", "off", "VOTVCOOP_SOUND_TAB
     "sounds' paths are spelt in capitals, as another machine may hold them, and the table stays the same. digest: their "
     "keys are too, so this peer's table is another one and its sounds are refused.")
 CFG_WORDS(sound_table_red, "off", "tools|body|devices|near|spelling|digest")
-CFG_ENUM(sound_drill, "sound_drill", "dev", "off", "off|hit|knock|far|hostworld|index|grime|tool|body|device", "VOTVCOOP_SOUND_DRILL",
-    "Drill, the sound relay; set on ALL THREE peers (one host, two clients, so the rig's --clients 2) with "
-    "VOTVCOOP_CAN_DIR on all. hit -- client 1 takes a crowbar and swings at the floor: the host and client 2 must play its "
-    "sound. knock -- the host fires the vent knocker and runs its knock: both clients must play it. grime -- the host takes a sponge and scrubs a grime decal: both clients must play its squelch. tool -- client 1 loads every held item's sound of the table and finds each at its own place, then saws the floor with a hacksaw: the host and client 2 must play the saw. body -- client 1 loads every body sound of the table, then drowns for one breath: the host and client 2 must play it. device -- client 1 loads every device sound of the table, then strikes a crystal with a pickaxe: the host and client 2 must play it. far, hostworld, index "
-    "-- client 1 sends the host a sound that is out of reach of its body, a church bell, a sound past the table: the host "
-    "must refuse it for that reason and no peer may play it. The host says 'rig: VERDICT sound-<arm> PASS'; any peer may "
-    "say FAIL or INVALID. Red arms: sound_send_off (hit, knock, grime, tool, body, device), sound_table_red=tools (tool), =body (body), =devices (device), sound_judge_off (far, hostworld), sound_index_check_off "
-    "(index).")
+CFG_STRING(sound_drill, "sound_drill", "dev", "off", "VOTVCOOP_SOUND_DRILL", false,
+    "Drill, the sound relay; set on every peer, with VOTVCOOP_CAN_DIR on all: one host and two clients (the rig's "
+    "--clients 2), or one client for a run of near alone or of reds. off, or a comma list of parts, run in the order "
+    "written. hit -- client 1 takes a crowbar and swings at the floor: the host and client 2 must play its sound. knock -- "
+    "the host fires the vent knocker and runs its knock: both clients must play it. grime -- the host takes a sponge and "
+    "scrubs a grime decal: both clients must play its squelch. tool -- client 1 loads every held item's sound of the table "
+    "and finds each at its own place, then saws the floor with a hacksaw: the host and client 2 must play the saw. body -- "
+    "client 1 does the same for the body's sounds, then drowns for one breath. device -- client 1 does the same for the "
+    "devices' sounds, then strikes a crystal with a pickaxe. near -- client 1 finds the small sounds marked near, then "
+    "sends a tick at its own place: the host must play it with the near falloff. far, hostworld, index -- client 1 sends "
+    "the host a sound that is out of reach of its body, a church bell, a sound past the table: the host must refuse it for "
+    "that reason and no peer may play it. The host says 'rig: VERDICT sound PASS', FAIL or INVALID, and each part ends on "
+    "a [SOUND-DRILL] line. Red arms: sound_send_off (hit, knock, grime, tool, body, device), sound_table_red=tools (tool), "
+    "=body (body), =devices (device), =near on the host or =digest on client 1 (near), sound_judge_off (far, hostworld), "
+    "sound_index_check_off (index).")
+CFG_WORDS(sound_drill, "off", "hit|knock|far|hostworld|index|grime|tool|near|body|device")
