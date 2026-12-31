@@ -50,12 +50,14 @@ void* g_addYawInputFn = nullptr;
 void* g_camMgrClass = nullptr;
 void* g_getCamLocFn = nullptr;
 void* g_getCamRotFn = nullptr;
+void* g_getFovFn = nullptr;
 
 bool ResolveCamMgrFns() {
     if (!g_camMgrClass) g_camMgrClass = R::FindClass(P::name::PlayerCameraManagerClass);
     if (g_camMgrClass) {
         if (!g_getCamLocFn) g_getCamLocFn = R::FindFunction(g_camMgrClass, P::name::GetCameraLocationFn);
         if (!g_getCamRotFn) g_getCamRotFn = R::FindFunction(g_camMgrClass, P::name::GetCameraRotationFn);
+        if (!g_getFovFn) g_getFovFn = R::FindFunction(g_camMgrClass, P::name::GetFovAngleFn);
     }
     return g_getCamLocFn && g_getCamRotFn;
 }
@@ -175,6 +177,17 @@ FRotator GetCameraRotation() {
     if (!Call(mgr, f)) return rot;
     f.GetRaw(L"ReturnValue", &rot, sizeof(rot));
     return rot;
+}
+
+bool TryGetView(FVector& loc, float& fovDeg) {
+    if (!ResolveCamMgrFns() || !g_getFovFn) return false;
+    void* const mgr = CamMgr();
+    if (!mgr) return false;
+    ParamFrame at(g_getCamLocFn), angle(g_getFovFn);
+    if (!Call(mgr, at) || !Call(mgr, angle)) return false;
+    at.GetRaw(L"ReturnValue", &loc, sizeof(loc));
+    fovDeg = angle.Get<float>(L"ReturnValue");
+    return true;
 }
 
 bool TryGetCameraActorPose(FVector& loc, FRotator& rot) {

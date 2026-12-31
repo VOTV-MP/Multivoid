@@ -41,6 +41,10 @@ FVector GetCameraLocation();
 
 FRotator GetCameraRotation();
 
+// Where the view is and its full horizontal angle in degrees, whatever the player looks through. False when either did not
+// read; both are then unwritten. Game thread.
+bool TryGetView(FVector& loc, float& fovDeg);
+
 // The camera manager ACTOR's own world location and rotation, not its POV cache: what a Blueprint's
 // GetPlayerCameraManager->K2_GetActorLocation / GetActorForwardVector reads (the whiteboard's lineTrace). False when no
 // camera manager is found or a read did not run; both are then zero. Game thread.

@@ -72,8 +72,8 @@ differs on purpose: a gun that vanished from a guest's hand after the thief had 
 streams the characters that move in a pose batch every tick (one at rest goes for a tenth of each second,
 `coop/creatures/npc_pose_rest`), rotated fair-share when more are due than a batch
 holds, and the mirror interpolates it in the same window a remote player uses
-(`coop/creatures/npc_pose_drive`), moved every 2nd frame past 50 m of the client's player and every
-4th past 100 m (`coop/creatures/npc_mirror_pace`); a landing edge that depends on movement-component state is
+(`coop/creatures/npc_pose_drive`), moved every 2nd frame past 50 m of the client's view and every
+4th past 100 m, a zoom counted as nearer (`coop/creatures/npc_mirror_pace`); a landing edge that depends on movement-component state is
 replayed from the stream. A destroy on the host is broadcast; a character that destroys itself
 inside its Blueprint is told by the engine's end of play (`coop/element/death_seam`) and retired the same way `[?]`.
 

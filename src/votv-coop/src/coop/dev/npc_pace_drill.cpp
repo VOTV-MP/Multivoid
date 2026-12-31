@@ -48,6 +48,7 @@ constexpr int         kWalkSec  = 30;       // a walk's bound; it ends when the 
 constexpr float       kStepCm   = 3.f;      // a walk's step, every 15 ms or so
 constexpr float       kOffCm    = 15000.f;  // the far walk's distance
 constexpr float       kNearCm   = 10.f;
+constexpr float       kZoomDeg  = 15.f;     // a zoom that brings the far walk within the near distance
 constexpr int         kMany     = 20;       // the kerfurs walked together; the first is the one judged
 constexpr float       kApartCm  = 200.f;
 
@@ -143,6 +144,11 @@ void RunHost() {
     if (!WalkUntil("near_counted", actors, home)) return;
     PS::Mark("far", std::to_string(eid));
     if (!WalkUntil("far_counted", actors, {home.X + kOffCm, home.Y, home.Z + 3000.f})) return;
+    // The same far walk, looked at through a zoom and then from the copy's own place.
+    for (const char* look : {"zoom", "through"}) {
+        PS::Mark(look, std::to_string(eid));
+        if (!WalkUntil((std::string(look) + "_counted").c_str(), actors, {home.X + kOffCm, home.Y, home.Z + 3000.f})) return;
+    }
     ue_wrap::FVector end{};
     bool read = false;
     OnGT([&] { read = PlaceOf(eid, end); });
@@ -194,6 +200,27 @@ void RunClient() {
     uint32_t eid = 0;
     PC::Counts close, distant;
     if (!CountWalk("near", "near_counted", eid, close) || !CountWalk("far", "far_counted", eid, distant)) return;
+    PC::Counts zoomed, through;
+    bool looked = false;
+    OnGT([&] { looked = E::SetLockedFov(E::GetController(coop::players::Registry::Get().Local()), kZoomDeg); });
+    const bool zoomRead = looked && CountWalk("zoom", "zoom_counted", eid, zoomed);
+    OnGT([&] {
+        void* const me = coop::players::Registry::Get().Local();
+        void* const pc = E::GetController(me);
+        coop::element::Npc* const el = coop::element::NpcMirrors().Get(eid);
+        looked = E::SetLockedFov(pc, 0.f) && el && E::SetViewTargetWithBlend(pc, el->LiveActor(), 0.f);
+    });
+    const bool throughRead = zoomRead && looked && CountWalk("through", "through_counted", eid, through);
+    OnGT([&] {
+        void* const me = coop::players::Registry::Get().Local();
+        E::SetViewTargetWithBlend(E::GetController(me), me, 0.f);
+    });
+    if (!throughRead || zoomed.offered < 50 || through.offered < 50) {
+        RV::Say(kTag, RV::Outcome::Invalid, "the view was not changed or its frames did not read (%u zoomed, %u from the copy)",
+                zoomed.offered, through.offered);
+        PS::Mark("judged", "invalid");
+        return;
+    }
     std::string text;
     ue_wrap::FVector to{};
     if (!PS::AwaitText("stopped", text, kStepSec)) return;
@@ -207,10 +234,12 @@ void RunClient() {
         ue_wrap::FVector at{};
         return PlaceOf(eid, at) && Near(at, to);
     }, true);
-    const bool ok = close.due == close.offered && distant.due * 3 <= distant.offered && there;
+    const bool ok = close.due == close.offered && distant.due * 3 <= distant.offered && there &&
+                    zoomed.due == zoomed.offered && through.due == through.offered;
     RV::Say(kTag, ok ? RV::Outcome::Pass : RV::Outcome::Fail,
-            "the near copy was moved on %u of %u frames, the far one on %u of %u, and it %s at the host's last place", close.due,
-            close.offered, distant.due, distant.offered, there ? "stands" : "does not stand");
+            "the near copy was moved on %u of %u frames, the far one on %u of %u, on %u of %u through a zoom and on %u "
+            "of %u seen from its place, and it %s at the host's last place", close.due, close.offered, distant.due,
+            distant.offered, zoomed.due, zoomed.offered, through.due, through.offered, there ? "stands" : "does not stand");
     PS::Mark("judged", ok ? "pass" : "fail");
 }
 

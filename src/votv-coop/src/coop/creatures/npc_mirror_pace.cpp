@@ -4,18 +4,19 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/player/players_registry.h"
 
-#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
 
 #include <chrono>
+#include <cmath>
 
 namespace coop::npc_mirror_pace {
 namespace {
 
 uint32_t g_frame = 0;
-bool g_haveMe = false;
-ue_wrap::FVector g_me{};
+bool g_haveView = false;
+ue_wrap::FVector g_eye{};
+float g_near2 = 0.f, g_far2 = 0.f;   // the two distances squared, longer by the zoom
 uint32_t g_watched = 0;   // 0: none
 Counts g_counts;
 std::chrono::steady_clock::time_point g_began{};
@@ -27,18 +28,25 @@ bool Off() {
 }
 
 uint32_t EveryFor(const ue_wrap::FVector& at) {
-    if (!g_haveMe || Off()) return 1;
-    const float dx = at.X - g_me.X, dy = at.Y - g_me.Y, dz = at.Z - g_me.Z;
+    if (!g_haveView || Off()) return 1;
+    const float dx = at.X - g_eye.X, dy = at.Y - g_eye.Y, dz = at.Z - g_eye.Z;
     const float d2 = dx * dx + dy * dy + dz * dz;
-    return d2 <= kNearCm * kNearCm ? 1 : d2 <= kFarCm * kFarCm ? 2 : 4;
+    return d2 <= g_near2 ? 1 : d2 <= g_far2 ? 2 : 4;
 }
 
 }  // namespace
 
 void BeginFrame() {
     ++g_frame;
-    void* const local = coop::players::Registry::Get().Local();
-    g_haveMe = local && ue_wrap::engine::TryGetActorLocation(local, g_me);
+    float fov = 0.f;
+    g_haveView = ue_wrap::engine::TryGetView(g_eye, fov) && fov > 1.f && fov < 179.f;
+    if (g_haveView) {
+        // A view of 90 degrees or wider shows a thing at its own distance; a narrower one, nearer by this much.
+        constexpr float kHalfToRad = 3.14159265f / 360.f;
+        const float t = std::tan(fov * kHalfToRad), nearer = t < 1.f ? t * t : 1.f;
+        g_near2 = kNearCm * kNearCm / nearer;
+        g_far2 = kFarCm * kFarCm / nearer;
+    }
     if (g_watched) g_began = std::chrono::steady_clock::now();
 }
 

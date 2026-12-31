@@ -337,6 +337,7 @@ inline constexpr const wchar_t* SetViewTargetWithBlendFn = L"SetViewTargetWithBl
 inline constexpr const wchar_t* PlayerCameraManagerClass = L"PlayerCameraManager";
 inline constexpr const wchar_t* GetCameraLocationFn = L"GetCameraLocation";
 inline constexpr const wchar_t* GetCameraRotationFn = L"GetCameraRotation";
+inline constexpr const wchar_t* GetFovAngleFn = L"GetFOVAngle";
 
 // Component visibility (USceneComponent BlueprintCallable): forces the third-person body meshes
 // visible on an unpossessed remote pawn.
