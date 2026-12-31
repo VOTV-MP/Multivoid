@@ -95,19 +95,10 @@ void Publish() {
         }
     }
     if (CurrentArm() == Arm::Contents) {
-        void* const box = g_prop[kBoxIndex].Get();
-        g_eid[kBoxIndex] = EidOf(box);
-        if (!g_eid[kBoxIndex] || !BoxBound(box)) {
-            if (Late()) Invalid(g_eid[kBoxIndex] ? Miss::Fill : Miss::NoEid);
-            return;
-        }
-        if (!g_filled) {
-            if (!FillBox(box)) return Invalid(Miss::Fill);
-            g_filled = true;
-            return;
-        }
-        if (CC::OwedToSlot(g_eid[kBoxIndex], kGuestSlot)) {
-            if (Late()) Invalid(Miss::ContentsNeverSent);
+        bool failed = false;
+        const Miss lacks = StepBox(g_prop[kBoxIndex].Get(), g_filled, g_eid[kBoxIndex], failed);
+        if (lacks != Miss::None) {
+            if (failed || Late()) Invalid(lacks);
             return;
         }
     }
@@ -130,7 +121,8 @@ void Hold(coop::net::Session& session) {
     case Arm::Contents: CC::dev::HoldOwed(g_eid[kBoxIndex], true); break;
     case Arm::Gate:     session.OpenJoinGateForSnapshot(kGuestSlot); break;
     case Arm::Reservation:   // the guest holds its own commit
-    case Arm::Again:         // holds nothing, and ticks in its own unit
+    case Arm::Again:         // the two-session arms hold nothing and tick in their own unit
+    case Arm::Swap:
     case Arm::Off:
         break;
     }
@@ -146,6 +138,7 @@ bool CauseHappened(coop::net::Session& session) {
     case Arm::Contents:    return Waited(PAH::WaitCause::Contents) > 0;
     case Arm::Gate:        return !session.SlotBacklogClear(kGuestSlot);
     case Arm::Again:
+    case Arm::Swap:
     case Arm::Off:         break;
     }
     return false;
@@ -282,6 +275,7 @@ void HostLetGo(coop::net::Session* session) {
         break;
     case Arm::Reservation:
     case Arm::Again:
+    case Arm::Swap:
     case Arm::Off:
         break;
     }

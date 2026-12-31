@@ -25,6 +25,7 @@ namespace {
 coop::net::Session* g_session = nullptr;
 bool g_installed = false, g_over = false;
 bool g_hostPeer = false;   // this process's role, kept past the session's end
+bool g_roleLatched = false, g_firstHost = false;   // its role at the first tick, kept for the process
 uint32_t g_markBase = 0, g_read = 0;
 
 constexpr char kTag[] = "ask-stuck";
@@ -48,10 +49,10 @@ const char* Text(detail::Miss m) {
         "the host's ask queue never emptied after the cause was let go",
         "the cause did not happen",
         "the host serves no save slot to load again",
-        "the save did not load again",
-        "the host could not be started again",
+        "the second session's world did not load",
+        "the second session could not be started",
         "the second hosted world never came up",
-        "the guest could not join again",
+        "the second session's guest could not join",
     };
     static_assert(sizeof(kText) / sizeof(kText[0]) == static_cast<size_t>(detail::Miss::Count));
     const auto i = static_cast<size_t>(m);
@@ -65,7 +66,7 @@ namespace detail {
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ask_stuck_drill);
-        for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again})
+        for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again, Arm::Swap})
             if (v == ArmName(a)) return a;
         return Arm::Off;
     }();
@@ -80,10 +81,13 @@ const char* ArmName(Arm arm) {
     case Arm::Contents:    return "contents";
     case Arm::Gate:        return "gate";
     case Arm::Again:       return "again";
+    case Arm::Swap:        return "swap";
     case Arm::Off:         break;
     }
     return "off";
 }
+
+bool FirstHost() { return g_firstHost; }
 
 char Letter(End end) {
     switch (end) {
@@ -166,19 +170,23 @@ void Tick(coop::net::Session* session) {
     g_session = session;
     Install();
     g_hostPeer = session->role() == coop::net::Role::Host;
+    if (!g_roleLatched) {
+        g_roleLatched = true;
+        g_firstHost = g_hostPeer;
+    }
     if (g_over) return;
-    const bool again = detail::CurrentArm() == detail::Arm::Again;
+    const bool two = detail::TwoSessions(detail::CurrentArm());
     if (g_hostPeer) {
-        if (again) detail::AgainHostTick(*session);
+        if (two) detail::AgainHostTick(*session);
         else detail::HostTick(*session);
     } else if (session->connected()) {
-        if (again) detail::AgainGuestTick(*session);
+        if (two) detail::AgainGuestTick(*session);
         else detail::GuestTick(*session);
     }
 }
 
 void OnNoSession(coop::net::Session& session) {
-    if (detail::CurrentArm() != detail::Arm::Again || g_over) return;
+    if (!detail::TwoSessions(detail::CurrentArm()) || g_over) return;
     g_session = &session;
     detail::AgainNoSession(session);
 }
@@ -187,8 +195,8 @@ void OnDisconnect() {
     if (detail::CurrentArm() == detail::Arm::Off) return;
     g_markBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kAskStuck);
     g_read = 0;
-    // The arm `again` spans two sessions: its steps and its verdict outlive the first one's end.
-    if (detail::CurrentArm() == detail::Arm::Again) {
+    // A two-session arm's steps and verdict outlive the first session's end.
+    if (detail::TwoSessions(detail::CurrentArm())) {
         detail::AgainSessionEnded(g_session);
         return;
     }

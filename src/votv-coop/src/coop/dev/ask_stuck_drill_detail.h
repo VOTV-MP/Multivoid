@@ -12,10 +12,13 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::ask_stuck_drill::detail {
 
-// The host-side cause an arm holds, or `again`: a second hosted world in one process. The row's words are ArmName's.
-enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again };
+// The host-side cause an arm holds, or a second hosted world in the same processes: `again` by the same host, `swap`
+// with the two processes' places changed. The row's words are ArmName's.
+enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again, Swap };
 Arm CurrentArm();               // resolved once
 const char* ArmName(Arm arm);
+inline bool TwoSessions(Arm arm) { return arm == Arm::Again || arm == Arm::Swap; }
+bool FirstHost();               // this process was the host at the drill's first tick
 
 inline constexpr int kGuestSlot = 1;
 inline constexpr int kProps = 6;          // crowbar 1 is the baseline, 2..5 the asks, 6 the ask after
@@ -61,7 +64,7 @@ enum class Miss : uint32_t {
     None = 0,
     GuestNeverReady, Spawn, NoEid, Fill, ContentsNeverSent, NoCopy, VerbDidNotRun, RanUnasked, AskNeverClosed,
     ClosedBlind, Baseline, BaselineLeft, GuestSilent, QueueNeverDrained, CauseAbsent,
-    // the arm `again`
+    // the two-session arms
     NoSaveSlot, ReloadFailed, HostRefused, NeverHostedAgain, NeverJoinedAgain, Count,
 };
 
@@ -96,8 +99,10 @@ void* CopyOf(uint32_t eid);                   // the live prop of an element id 
 // further along that line. Null when there is no floor there or nothing spawned.
 void* SpawnCrowbar(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int index);
 void* SpawnBox(const ue_wrap::FVector& me, const ue_wrap::FVector& guest);
-bool BoxBound(void* box);                     // the box's contents slot is bound
-bool FillBox(void* box);                      // one floppy disc by the box's own addObject
+// HOST: one step towards a box the guest can hold: its id, its slot bound, one floppy disc put in by its own addObject,
+// and the disc gone out to the guest. Miss::None once all stand; else what it still lacks, `failed` when waiting cannot
+// help.
+Miss StepBox(void* box, bool& filled, uint32_t& eid, bool& failed);
 // The light switch both peers flip and watch: the host picks the lowest-keyed switch of a powered group (its hash out,
 // 0 when none), the guest finds the switch of that hash. GroupOn is 1 or 0, -1 unread.
 void* PickSwitch(uint32_t& hash);
@@ -128,7 +133,7 @@ void HostReset();
 void GuestTick(coop::net::Session& session);
 void GuestReset();
 
-// ---- the arm `again` (ask_stuck_drill_again.cpp) ----
+// ---- the two-session arms (ask_stuck_drill_again.cpp) ----
 void AgainHostTick(coop::net::Session& session);
 void AgainGuestTick(coop::net::Session& session);
 void AgainNoSession(coop::net::Session& session);   // every frame no session runs

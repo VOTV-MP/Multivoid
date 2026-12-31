@@ -12,6 +12,7 @@
 #include "coop/element/registry.h"
 #include "coop/interactables/interactable_sync.h"  // the light lanes' keys
 #include "coop/player/players_registry.h"
+#include "coop/props/container_contents_sync.h"
 
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/reflection.h"
@@ -105,11 +106,18 @@ void* SpawnBox(const ue_wrap::FVector& me, const ue_wrap::FVector& guest) {
                                                                                                            : nullptr;
 }
 
-bool BoxBound(void* box) { return CF::SlotBound(box); }
-
-bool FillBox(void* box) {
-    void* const disc = ue_wrap::asset_load::LoadObjectByPath(coop::dev::drill_packs::kDiscPath);
-    return CF::Fill(box, disc, 1) == 1;
+Miss StepBox(void* box, bool& filled, uint32_t& eid, bool& failed) {
+    failed = false;
+    eid = EidOf(box);
+    if (!eid) return Miss::NoEid;
+    if (!CF::SlotBound(box)) return Miss::Fill;
+    if (!filled) {
+        void* const disc = ue_wrap::asset_load::LoadObjectByPath(coop::dev::drill_packs::kDiscPath);
+        filled = CF::Fill(box, disc, 1) == 1;
+        failed = !filled;
+        return failed ? Miss::Fill : Miss::ContentsNeverSent;
+    }
+    return coop::props::container_contents_sync::OwedToSlot(eid, kGuestSlot) ? Miss::ContentsNeverSent : Miss::None;
 }
 
 void* PickSwitch(uint32_t& hash) {
