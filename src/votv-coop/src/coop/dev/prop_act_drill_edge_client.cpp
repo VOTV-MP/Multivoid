@@ -138,11 +138,13 @@ struct PropClasses {
 
 struct WindowScan {
     void* found = nullptr;
+    bool passed = false;   // a prop that fits but is dying, or of a world that has ended
 };
 
 // The first keyed prop of the loaded save that has no row, outside the trash lanes: what a take is cancelled on while
-// the announce is held. Null when there is none.
-void* FindWindowProp() {
+// the announce is held. A world just replaced leaves its props in the index until the engine frees them: those are
+// passed over.
+WindowScan FindWindowProp() {
     PropClasses classes;
     OI::ForEachClass(
         [](void* ctx, void* cls, void* anyInstance) {
@@ -159,18 +161,25 @@ void* FindWindowProp() {
                 if (sc->found || ue_wrap::prop::IsTrashActor(obj) || ue_wrap::prop::IsTrashBitsPile(obj) || !DP::HasKey(obj) ||
                     EL::Registry::Get().EidForActor(obj) != EL::kInvalidId)
                     return;
-                sc->found = obj;
+                ue_wrap::CachedObjRef ref;
+                ref.Set(obj);
+                if (ref.Alive())
+                    sc->found = obj;
+                else
+                    sc->passed = true;
             },
             &scan);
     }
-    return scan.found;
+    return scan;
 }
 
 // The window row's take: the PRE cancels it at the call for the world is not announced, shows the line, sends nothing.
 void WindowTake(const EdgeRow& r, void* player) {
-    void* const prop = FindWindowProp();
+    const WindowScan scan = FindWindowProp();
+    void* const prop = scan.found;
     if (!prop) {
-        Fail(r, "window not observed: the loaded save holds no keyed prop without a row");
+        if (scan.passed) return;   // the next tick looks again
+        Invalid(r, "window not observed: the loaded save holds no keyed prop without a row");
         return;
     }
     const std::wstring leaf = R::ClassNameOf(prop);
