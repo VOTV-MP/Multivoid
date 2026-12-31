@@ -97,10 +97,10 @@ constexpr float kClearCm = 1200.f;
 constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 
 // The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold, Shut, Rewritten after
-// Release; the client TakeGun, Open, Opening, Aim, Shot, Stow, Retake, Regrip, Regripped, PlayerAim, PlayerShot, PlayerTold,
-// Close, Closing after Crank. all runs play and then throw's steps in one game.
+// Release; the client TakeGun, Open, Opening, Aim, Shot, Stow, Stowed, Retake, Regrip, Regripped, PlayerAim, PlayerShot,
+// PlayerTold, Close, Closing after Crank. all runs play and then throw's steps in one game.
 enum class Step {
-    Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Regrip,
+    Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Stowed, Retake, Regrip,
     Regripped, Joiner, Done,
     PlayerAim, PlayerShot, PlayerTold,
     Close, Closing, Shut, Rewritten,   // the closed gun whose record says open
@@ -118,6 +118,7 @@ uint32_t g_delivered = 0;       // HOST: hits delivered to guests before the sho
 FVector g_rockAt{};
 std::wstring g_gunKey;                   // CLIENT: the key its open gun is filed under in its inventory
 ue_wrap::CachedObjRef g_taken;           // CLIENT: that gun taken out, for the hand
+bool g_stowAsked = false;                // CLIENT: its put-away became a question to the host
 ue_wrap::CachedObjRef g_loose;           // HOST: the throw arm's gun
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its walk away from that gun
 int g_walkTurn = 0;
@@ -233,6 +234,32 @@ void LogHand() {
     UE_LOGI("%sclient: the hand's record read %d: name %ls class %ls first name %ls opened %d fired %d; in the hand %ls", kHead,
             read ? 1 : 0, r.propName.c_str(), r.data.className.c_str(), first.c_str(), PairAt(r.data, 0), PairAt(r.data, 1),
             held.c_str());
+}
+
+// CLIENT: a bool of this player's, -1 when it does not read.
+int BoolOf(void* player, const wchar_t* name) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(player), name);
+    return off < 0 ? -1 : (*reinterpret_cast<const bool*>(static_cast<const char*>(player) + off) ? 1 : 0);
+}
+
+// CLIENT: all a put-away is judged by, said at each of its points. "Refused" is the player's own mark on a drop the
+// inventory would not take and the game then destroyed.
+void LogStow(const char* when, void* player) {
+    ue_wrap::inventory::EquipRecord r;
+    ue_wrap::inventory::ReadHold(r);
+    void* const hand = coop::hand_item::LocalHandActor();
+    void* const dropped = E::ReadMainPlayerDroppedItem(player);
+    std::wstring key;
+    int opened = -1, fired = -1;
+    const bool filed = StoredGun(key, opened, fired);
+    bool ragdoll = false, dead = false;
+    E::ReadMainPlayerRagdollState(player, ragdoll, dead);
+    UE_LOGI("%sclient: %s: in the hand %ls, the hand's record %ls, pockets %d, the gun filed %d, dropped last %ls, refused %d, "
+            "in an animation %d, ragdoll %d, ask pending %u", kHead, when, hand ? R::ClassNameOf(hand).c_str() : L"none",
+            r.data.className.c_str(), ue_wrap::inventory::LivePersonalStoreCount(), filed ? 1 : 0,
+            dropped && R::IsLive(dropped) ? R::ClassNameOf(dropped).c_str() : L"none", BoolOf(player, L"lastDroppedItem_deleted"),
+            BoolOf(player, L"animation"), ragdoll ? 1 : 0,
+            static_cast<unsigned>(coop::prop_act_request::dev::PendingId()));
 }
 
 // CLIENT: the game's own verbs left no gun where one was due: said apart from a gun that came out shut.
@@ -589,6 +616,10 @@ void ClientTick(Arm arm, uint8_t me) {
     }
     if (me != 1 || !player) return;
     if (Expired()) {   // the host's own bound says INVALID
+        if (g_step == Step::Stowed) {
+            LogStow("at the put-away's bound", player);
+            return NoGun("the put-away's record never came");
+        }
         Next(Step::Done);
         return;
     }
@@ -664,9 +695,20 @@ void ClientTick(Arm arm, uint8_t me) {
     case Step::Stow: {
         if (!DC::SeenHas("htool saw shot")) return;
         // The game's own put-away of the open gun: dropped and collected into the inventory in one call.
+        LogStow("before the put-away", player);
+        if (!E::InvokeMainPlayerSimulateDrop(player, false, false, false)) return NoGun("the put-away's verb did not run");
+        g_stowAsked = coop::prop_act_request::dev::PendingId() != 0;
+        LogStow("after the put-away", player);
+        Next(Step::Stowed);
+        return;
+    }
+    case Step::Stowed: {
+        if (coop::prop_act_request::dev::PendingId() != 0) return;   // a shared gun's pocket is the host's to answer
         int opened = -1, fired = -1;
-        if (!E::InvokeMainPlayerSimulateDrop(player, false, false, false) || !StoredGun(g_gunKey, opened, fired))
+        if (!StoredGun(g_gunKey, opened, fired)) {
+            if (g_stowAsked) return;   // the record follows the host's answer; the bound says it never came
             return NoGun("the put-away filed no gun");
+        }
         UE_LOGI("%sclient: the gun filed away under key %ls: opened %d fired %d", kHead, g_gunKey.c_str(), opened, fired);
         DC::Say("htool c1 stowed");
         Next(Step::Retake);
