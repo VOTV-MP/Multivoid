@@ -270,6 +270,7 @@ docs/**
 !docs/deployables.md
 !docs/fuel-machines.md
 !docs/events-and-weather.md
+!docs/world-sounds.md
 !docs/join.md
 !docs/master-server.md
 !docs/moderation.md

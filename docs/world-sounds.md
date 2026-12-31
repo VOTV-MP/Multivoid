@@ -1,0 +1,76 @@
+# Sounds of the world
+
+## Purpose
+
+A sound one machine's game plays is heard there alone. This page is about the one-shot sounds the mod carries to the
+other players, a player's own and the host world's. The rule under it: a client's sound is an ask the host judges, never
+a state.
+
+## How it works
+
+`PlaySoundAtLocation` is a local one-shot, so a sound a Blueprint plays at a place on one machine is heard there alone:
+a player's melee hit (`mainPlayer_C::attack`, the struck material's impact sound) and the vent knocker's knocks
+(`kocker_C::knock`, an event actor on the host alone) reached no other player (Ghezra/Multivoid#41, #39). A pre hook on
+that call sends the sound when the calling function is on the lane's list: a player's own, from the machine whose
+player ran it, or the host's world, from the host (`SoundAt`). A sound crosses as an index into a table every peer
+builds the same way, never as a path: the distinct impact sounds of the game's `list_physSound` table (34 on this build),
+the knocker's knock, the church's bell, the analyzer's spark and the cleaning sounds, sorted by path (`coop/world/sound_catalog`), read through
+a verified walk of the table (`ue_wrap/world/physsound_table`). Each entry carries the callers that may play it, its attenuation and the
+volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
+range) and the sender's table digest; a receiver whose own digest differs drops the sound `[?]`. A table that cannot be
+read yet is tried again at the next need, and until it builds a peer sends nothing and drops what it receives.
+
+The cleaning sounds are two more callers on that table. A scrubbed grime decal's squelch (`grime_C::clean`'s `poop_Cue`)
+is sent by the machine whose player cleaned it, since another peer takes the clean's dirt from the grime lane and never
+runs `clean`. A cleaning item's use sounds are `PlaySound2D`, heard by its own player alone: the mop's and the sponge's
+dip, the bucket's scoop, its water thrown out and its fuel poured (`wade_Cue`, `water_splash_Cue`, `poop_Cue`, `fuel1`,
+the last found among the loaded sounds by its name). A second pre hook sends one the item in this player's hand played,
+placed at the player with the game's `att_default`. `[V]` on the fork's build of the same change: the host's five
+strokes of a decal played on slot 1 five times; before, none. The dip is `[?]`: the fork's drill's sponge never dipped.
+The 2D sounds of an act the host runs for a client (a cargo lift's button, a cremator's lever, an ATV wheel's bolt) are
+played at the device, not in the host's ear (`sound_relay::RunForOther`, drill `guest_act_sound_drill`).
+
+A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
+entry must be a player's own sound, its melee hit, its scrub or its cleaning item's use (a knock, a bell or a spark is
+refused whatever the client names), the sender needs a body on the host within a melee swing's reach of the place named
+(500 cm and the authority's allowance for the puppet's lag), and each client holds a budget of eight asks refilled at
+four a second. Each refusal is counted by reason. The host then plays the sound and sends it to every client but the
+asker; its own sounds go to every client. A client's own copy of the knocker or the church plays nothing, so the host's
+sound is the only one it hears, and its relayed play has no Blueprint caller, so nothing echoes `[?]`. The sparks a
+lightning analyzer throws over its point before it strikes are one more sound of the host's world
+(`lightningHeightAnalyzer_C`, fifty in seven seconds), and each log line about them is said at most once in ten seconds,
+the rest counted `[?]`. The wandering church (`church_C`) is on the list as the host's world: its tick moves it, unseen,
+to a random place on the navigation mesh and rings its bell there. The drill is `coop/dev/sound_drill` (`sound_drill`: a
+crowbar hit, the knock, a scrubbed decal's squelch, and a far, a church-bell and a past-the-table sound the host must
+refuse); its rig proof is owed `[?]`.
+
+## Who owns what
+
+| State | Owner | Shape |
+|---|---|---|
+| a player's own sound: a melee hit, a scrub, a held item's use | the player's act; the host judges a client's | sent by the machine whose player made it; a client's is played by the host and sent to the other clients |
+| the host world's sounds: the knock, the bell, the sparks | the host | sent by the host; a client's own copy of the knocker or the church plays nothing `[?]` |
+| the sound table | each peer, built alike | a digest of its paths; a receiver whose own digest differs drops the sound `[?]` |
+
+## Wire messages
+
+| Kind | Direction | Carries |
+|---|---|---|
+| `SoundAt` | either role; the host judges a client's and sends it to the other clients | a sound's index in the sound table, place, volume and pitch, and the sender's table digest |
+
+## Late join
+
+A sound is a one-shot, so a joining peer has nothing to be given: a sound it missed is gone, as it is for a player who
+was not near.
+
+## Known limits
+
+| Limit | Evidence |
+|---|---|
+| Whether a client's puppet in the vent trips the host's knocker is not measured | `[?]` |
+
+## Code map
+
+| Concept | Files |
+|---|---|
+| sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
