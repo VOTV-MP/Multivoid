@@ -32,6 +32,9 @@ using Written = void (*)(void* saveObject, const wchar_t* slotName);
 // for a joining client to lose its host. False when the signature or the detour failed, logged.
 bool Patch();
 
+// The detour stands on the engine's function: false when Patch could not put it there. Any thread.
+bool IsPatched();
+
 // Learn saveSlot_C, which tells a world save from the meta save; until it is known every save passes, reported to nobody.
 // True once the detour is in and the class is known; false: call again later (cheap). Game thread.
 bool Install();
