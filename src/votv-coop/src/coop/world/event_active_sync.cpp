@@ -131,6 +131,7 @@ const LaneOwned kLaneOwnedClasses[] = {
     { "ufo_joel_C", "ufo_sync" },
     { "midasufotest_C", "ufo_sync" },
     { "newsky_C", "sky_sync" },
+    { "kavotiaPatrolController_C", "hole_sync" },  // the room at the bottom of the Hole bears it; its row is the event's own
     { "event_fleshRain_C", "flesh_rain_sync" },
     { "murderKerfur_C", "creature_event_relay" },  // a creature on the prop lanes: its count crosses, no replay
 };

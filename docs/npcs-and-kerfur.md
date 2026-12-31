@@ -218,16 +218,22 @@ Igetis. All of it is the host's: the room and the Igetis are world actors, the g
 joiner gets what stands with the host's other actors `[V]` (`hole_drill`). A guest's own save copy of the room is refused
 (`coop/world/shared_births`).
 
-`coop/world/hole_sync` carries the rest `[V]`. The guards hunt every player: a guard that found nobody is handed the
-nearest living guest within 50 m, and a wall hides a guest from it as it hides the host. Its gun hangs on its animated
-skeleton, which the host keeps posed even far from its own view. A guard's shot is an instant: each guest fires a copy
-for the beam, whose own hit is refused, and the first guest on the host's line, with no wall before them, takes the damage on their own machine. A shot the host's own body stopped hurts no guest behind it `[?]`. A guest within 5 m of the Igetis calms
-it and its guards, as the host does. The Igetis's walk to the device is the host's montage, started on each copy; the
+`coop/world/hole_sync` carries the rest `[V]`. The guards hunt every player: a guard is handed the nearest living
+guest within 50 m that it sees, ahead of it and with no wall between, and it lets go of a guest who hid, died or left ten
+seconds after it last saw them `[?]`. Its gun hangs on its animated skeleton, which the host keeps posed even far from its
+own view. A guard's shot is an instant: each guest fires a copy for the beam, whose own hit is refused, and the first guest
+on the host's line, with no wall before them, takes the damage on their own machine. A shot the host's own body stopped
+hurts no guest behind it `[?]`. A guest within 5 m of the Igetis calms it and its guards, as the host does. The Igetis's walk to the device is the host's montage, started on each copy; the
 capsule it throws is the host's alone. The game ends the event once the host's screen has lost a calmed Igetis: it stays
 while a living guest is within 100 m of it.
 
 A guest who joins during the Igetis's walk is sent where the walk stands and plays it from there; beams that began before
-it came are not shown `[?]`. The grate, the fence and the controller's box are not covered here.
+it came are not shown `[?]`.
+
+A player who walks into the controller's box opens the Hole for everyone: the host's box sees a guest's puppet, and a
+guest's own controller, which the host's save brings a joiner, has its box refused `[?]`. In 0.9.0n the game looks for the
+grate and the fence under keys no object of the level has: the fence stays, and the new grate is born at the map's origin.
+A guest has the same grates as the host.
 
 ### Roaches
 

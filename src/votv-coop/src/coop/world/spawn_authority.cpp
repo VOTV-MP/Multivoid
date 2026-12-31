@@ -18,8 +18,8 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/hole_red.h"  // [dev] reds `throw`, `box`
 #include "coop/net/session.h"
-#include "coop/world/hole_sync.h"  // [dev] red `throw`
 #include "coop/world/world_actor_sync.h"  // a mirrors-only row: whether the actor is a mirror
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -132,6 +132,10 @@ UE_FACT_FN(kRowRunTriggerCookier, "spawn_authority", L"cookier_C", L"runTrigger"
 UE_FACT_FN(kRowNearIgetis, "spawn_authority", L"igetis_C",
            L"BndEvt__igetis_Sphere1_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowThrowIgetis, "spawn_authority", L"igetis_C", L"throw", Declared);
+// The Hole's controller stands in the host's save, so a joiner brings one of its own, whose box would bear a second Hole.
+UE_FACT_FN(kRowBoxHole, "spawn_authority", L"event_bottomHoleController_C",
+           L"BndEvt__event_bottomHoleController_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
 // The Kerfus haunting: kerfusPossessor_C's 1800-2000 s timer calls possssss, which possesses every Kerfus and may dig a
 // murderfur (murderKerfuroDig_C), and manualSpawnMurderfur digs one. A client's master rolled its own possessions, which
 // its Kerfus refuse there (coop/creatures/kerfus_brain), and dug its own murderfurs. The host's master rolls them; the
@@ -352,6 +356,7 @@ constexpr Row kRows[] = {
     // (coop/world/hole_sync), and the walk's last notify would throw a capsule beside the host's, a prop.
     {&kRowNearIgetis,                     "igetis.near", /*mirrorsOnly=*/true},
     {&kRowThrowIgetis,                    "igetis.throw", /*mirrorsOnly=*/true},
+    {&kRowBoxHole,                        "hole.box"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row
@@ -411,7 +416,8 @@ bool LeftOutByRedArm(const char* tag) {
     if (ghostcarArm && std::strcmp(tag, "ghostcarSpawner.box") == 0) return true;
     static const bool erieArm = coop::config::ResolveFlag(::coop::config_registry::rows::erie_rows_off);
     if (erieArm && std::strncmp(tag, "erie", 4) == 0) return true;
-    if (std::strcmp(tag, "igetis.throw") == 0 && coop::hole_sync::Red("throw")) return true;
+    if (std::strcmp(tag, "igetis.throw") == 0 && coop::dev::hole_red::Is("throw")) return true;
+    if (std::strcmp(tag, "hole.box") == 0 && coop::dev::hole_red::Is("box")) return true;
     return (creatureArm && (creatureRow || fixtureRow)) || (fieldArm && fixtureRow) || (mannequinArm && mannequinRow) ||
            (mushroomArm == "no_spawner_row" && mushroomSpawnerRow) || (mushroomArm == "no_spore_row" && mushroomSporeRow) ||
            (tardisArm && tardisRow);

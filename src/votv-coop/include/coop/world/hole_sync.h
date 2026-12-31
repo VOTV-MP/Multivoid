@@ -4,8 +4,8 @@
 // (coop/world/world_actor_sync), the patrol's guards creatures (coop/creatures/npc_mirror_families) and the device a prop,
 // so each is mirrored, and a guest's own births of them are refused (coop/world/shared_births). This lane carries what is left.
 //   - The guards hunt every player. The game's sense stops at the host's own player, so the HOST hands a guard the nearest
-//     guest in its range; its sight leaves its target out and stops at a wall, as the game has it. Its gun hangs on its
-//     skeleton, which the host keeps posed far from its own view.
+//     guest it sees, by the game's own rules of sight. One that hunts a guest is renewed by that guest alone, so it lets go
+//     of one who hid, died or left, and takes another. Its gun hangs on its skeleton, kept posed far from the host's view.
 //   - A guard's shot is an instant. The HOST sends its turn and place, each guest fires a copy for the beam, and a guest
 //     nearest on its line, ahead of the host too, takes its damage on its own machine (coop/player/player_hit).
 //   - The Igetis's walk is one montage: the HOST sends where it stands, at its start and to a joiner; notifies run beams.
@@ -59,7 +59,8 @@ int Struck(const ue_wrap::FVector& from, const ue_wrap::FVector& dir, const Body
 
 // [dev] What the drill reads: this peer's counts since the process started.
 struct Counts {
-    uint32_t inRange = 0;    // HOST: a guard sensed nobody of its own and a living guest was in its range
+    uint32_t inReach = 0;    // HOST: a guard free to take one had a living guest within its range, seen or not
+    uint32_t sighted = 0;    // HOST: a guard saw a living guest it could hunt
     uint32_t handed = 0;     // HOST: ... and was handed to it
     uint32_t shots = 0;      // HOST: a guard's shots
     uint32_t delivered = 0;  // HOST: ... that crossed a guest's body
@@ -69,11 +70,7 @@ struct Counts {
     uint32_t copyHurts = 0;  // CLIENT: ... and let through (the red arm)
     uint32_t plays = 0;      // CLIENT: the Igetis's montage played here
     float joinFrom = -1.f;   // HOST: where the walk stood in the last cue sent to a joiner, s; -1 none sent
-    float playedFrom = -1.f;  // CLIENT: where the first walk played here started, s; -1 none played
 };
 const Counts& Seen();
-
-// [dev] Whether `arm` is the hole drill's red arm this peer runs (hole_red).
-bool Red(const char* arm);
 
 }  // namespace coop::hole_sync

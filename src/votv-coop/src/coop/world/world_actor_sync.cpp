@@ -16,9 +16,9 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/hole_red.h"  // [dev] red `parts`
 #include "coop/items/coingun_sync.h"   // the coin birth value
 #include "coop/world/hexpillar_sync.h"  // the pillars' growth
-#include "coop/world/hole_sync.h"  // [dev] red `parts`
 #include "coop/world/world_actor_fire.h"   // the ground fire's birth vars
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
@@ -100,7 +100,7 @@ std::unordered_map<void*, coop::element::ElementId> g_actorToWaId;
 bool AllowlistEntryOff(const wchar_t* entry) {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_enrol_off);
     return (s && std::wcscmp(entry, L"fireball_C") == 0) ||
-           (std::wcscmp(entry, L"holeBottom_C") == 0 && coop::hole_sync::Red("parts"));
+           (std::wcscmp(entry, L"holeBottom_C") == 0 && coop::dev::hole_red::Is("parts"));
 }
 
 // The allowlist's names as engine FNames, made on the first call: a compare is two integers, and every birth on a host and

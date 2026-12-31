@@ -8,8 +8,7 @@
 
 #include "coop/world/hole_sync.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
+#include "coop/dev/hole_red.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -34,6 +33,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
@@ -53,6 +53,7 @@ namespace CP = ue_wrap::creature_presenter;
 namespace N  = coop::net;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
+namespace RED = coop::dev::hole_red;
 namespace UH = ue_wrap::ufunction_hook;
 namespace sg = ue_wrap::script_gate;
 using ue_wrap::FRotator;
@@ -76,7 +77,8 @@ constexpr const wchar_t* kStanding[] = {L"holeBottom_C", kIgetis};
 constexpr float kSenseCm = 5000.f, kCalmCm = 500.f;  // sensePawns' own numbers
 constexpr float kStayCm = 10000.f;                   // checkVisible's
 constexpr float kShotCm = 50000.f;                   // the shot's own trace
-constexpr float kBodyCm = 70.f;
+constexpr float kBodyCm = 70.f, kHostCm = 35.f;      // how wide a guest is to a shot, and the host, whom the game itself hits
+constexpr float kHeadCm = 60.f, kBehind = -0.25f;    // a body's head over its middle; sensePawns' own angle
 constexpr float kWireCm = 1e6f;
 constexpr float kWalkMaxS = 600.f;  // the longest a walk's cue may say it stands into
 
@@ -102,12 +104,16 @@ N::Session* As(N::Role role) {
 
 bool IsA(void* obj, const wchar_t* cls) { return obj && R::NameEquals(R::NameOf(R::ClassOf(obj)), cls); }
 
-void* Field(void* obj, const wchar_t* name) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
-    if (off < 0) return nullptr;
+// The live object at `off` of `obj`; null when there is none.
+void* ObjectAt(void* obj, int32_t off) {
+    if (!obj || off < 0) return nullptr;
     void* v = nullptr;
     std::memcpy(&v, static_cast<const uint8_t*>(obj) + off, sizeof(v));
     return v && R::IsLive(v) ? v : nullptr;
+}
+
+void* Field(void* obj, const wchar_t* name) {
+    return ObjectAt(obj, obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1);
 }
 
 float* FloatOf(void* obj, const wchar_t* name) {
@@ -151,45 +157,71 @@ void ForEachReady(F&& fn) {
         if (s->IsSlotWorldReady(slot)) fn(*s, slot);
 }
 
-// HOST: a guard's sense found nobody of its own. As the host's player does, a guest within 5 m of the Igetis calms it and
-// its guards; else the guard is handed the nearest guest in its range.
+// HOST: does the guard see a guest standing at `at`, as the game's sense has it: not behind its back, and with no wall to
+// the body's middle or to its head. The turn is the actor's, for the game's own arrow hangs on a skeleton that stands
+// still while this machine does not draw it.
+bool Sees(void* guard, const FVector& guardAt, const FVector& at) {
+    static R::InstanceOffset s_head{L"head"};
+    FRotator turn{};
+    FVector eye{};
+    void* const head = ObjectAt(guard, s_head.Of(guard));
+    if (!head || !E::TryGetComponentLocation(head, eye) || !E::TryGetActorRotation(guard, turn)) return false;
+    const float yaw = turn.Yaw * 0.0174532925f, dist = Dist(at, guardAt);
+    const float ahead = (at.X - guardAt.X) * std::cos(yaw) + (at.Y - guardAt.Y) * std::sin(yaw);
+    if (ahead <= kBehind * dist) return false;
+    return ue_wrap::trace::LineBlockedStatDyn(guard, eye, at) == 0 ||
+           ue_wrap::trace::LineBlockedStatDyn(guard, eye, {at.X, at.Y, at.Z + kHeadCm}) == 0;
+}
+
+// HOST: a guard's sense, which knows this machine's player alone. As that player does, a guest within 5 m of the Igetis
+// calms it and its guards; else the guard is handed the nearest guest it sees, when nearer than the host it found. Any
+// answer renews the guard's hold on the target it has, so one that hunts a guest is answered by that guest alone: out of
+// its sight, the hold runs out and the next sense takes another. The answer is left as it is with no guest here.
 void OnSensePost(const sg::Call& c) {
-    if (c.tag != kTagSense || !As(N::Role::Host)) return;
-    static int32_t s_out = -2;
-    if (s_out == -2) s_out = R::FindParamOffset(c.function, L"OutputPin");
-    uint8_t* const out = s_out >= 0 ? sg::OutParamPtr(c, s_out) : nullptr;
-    void* found = nullptr;
-    if (out) std::memcpy(&found, out, sizeof(found));
-    void* const igetis = Field(Field(c.object, L"patrolController"), L"igetis");
+    N::Session* const s = As(N::Role::Host);
+    if (c.tag != kTagSense || !s || !s->connected()) return;
+    static R::ParamOffset s_out{L"OutputPin"};
+    static R::InstanceOffset s_controller{L"patrolController"}, s_igetis{L"igetis"}, s_target{L"lookingAt"};
+    static R::BoolOffset s_visited{L"visited"};
+    const int32_t outOff = s_out.Of(c.function);
+    uint8_t* const out = outOff >= 0 ? sg::OutParamPtr(c, outOff) : nullptr;
+    void* const controller = ObjectAt(c.object, s_controller.Of(c.object));
+    void* const igetis = controller ? ObjectAt(controller, s_igetis.Of(controller)) : nullptr;
     int32_t off = -1;
     uint8_t mask = 0;
     FVector guardAt{}, igetisAt{};
-    if (!out || found || !igetis || !R::FindBoolProperty(R::ClassOf(igetis), L"visited", off, mask) || off < 0 ||
-        (static_cast<uint8_t*>(igetis)[off] & mask) || !E::TryGetActorLocation(c.object, guardAt) ||
-        !E::TryGetActorLocation(igetis, igetisAt))
+    if (!out || !igetis || !s_visited.Of(igetis, off, mask) || (static_cast<uint8_t*>(igetis)[off] & mask) ||
+        !E::TryGetActorLocation(c.object, guardAt) || !E::TryGetActorLocation(igetis, igetisAt))
         return;
-    void* nearest = nullptr;
-    float best = kSenseCm;
+    void* found = nullptr;
+    std::memcpy(&found, out, sizeof(found));
+    void* const target = ObjectAt(c.object, s_target.Of(c.object));
+    const bool huntsGuest = target && coop::players::Registry::Get().IsPuppetBody(target);
+    FVector foundAt{};
+    float best = !huntsGuest && found && E::TryGetActorLocation(found, foundAt) ? Dist(foundAt, guardAt) : kSenseCm;
+    void* seen = nullptr;
     bool calms = false;
     ForEachGuest([&](uint8_t, void* body, const FVector& at) {
         calms = calms || Dist(at, igetisAt) <= kCalmCm;
         const float d = Dist(at, guardAt);
-        if (d >= best) return;
+        if (d >= best || (target && body != target)) return;
+        ++g_seen.inReach;
+        if (!Sees(c.object, guardAt, at)) return;
         best = d;
-        nearest = body;
+        seen = body;
     });
     if (calms) {
         ue_wrap::field_io::WriteBoolProperty(igetis, L"visited", true);
         UE_LOGI("hole_sync: HOST a guest stands by the Igetis -- it and its guards are calm");
         return;
     }
-    if (!nearest) return;
-    ++g_seen.inRange;
-    if (Red("sense")) return;
-    std::memcpy(out, &nearest, sizeof(nearest));
+    if (seen) ++g_seen.sighted;
+    if (RED::Is("sense") || (!seen && !huntsGuest)) return;
+    std::memcpy(out, &seen, sizeof(seen));
+    if (!seen) return;
     // Its gun hangs on its animated skeleton, which stands still while this machine does not draw it: it would aim where
     // it last pointed. From here on it is posed always, one guard's cost.
-    if (!Red("pose")) E::SetAnimTickAlways(ue_wrap::anim::CharacterMesh(c.object));
+    if (!RED::Is("pose")) E::SetAnimTickAlways(ue_wrap::anim::CharacterMesh(c.object));
     if (Says(++g_seen.handed)) UE_LOGI("hole_sync: HOST a guard is handed a guest as its target (%u so far)", g_seen.handed);
 }
 
@@ -201,7 +233,7 @@ sg::Verdict OnTryDeletePre(const sg::Call& c) {
     ForEachGuest([&](uint8_t, void*, const FVector& g) { there = there || std::hypot(g.X - at.X, g.Y - at.Y) <= kStayCm; });
     if (!there) return sg::Verdict::Run;
     if (Says(++g_seen.held)) UE_LOGI("hole_sync: HOST a guest is still by the Igetis -- the event stays (%u so far)", g_seen.held);
-    return Red("hold") ? sg::Verdict::Run : sg::Verdict::Cancel;
+    return RED::Is("hold") ? sg::Verdict::Run : sg::Verdict::Cancel;
 }
 
 // HOST: a guard's shot is born; its place is written by its finish.
@@ -213,7 +245,7 @@ void OnBirth(void* /*context*/, void* source, void* spawned) {
 void OnMontage(void* /*context*/, void* source, void* /*result*/) {
     if (!IsA(source, kIgetis) || !As(N::Role::Host)) return;
     UE_LOGI("hole_sync: HOST the Igetis goes to the device");
-    if (!Red("igetis")) ForEachReady([](N::Session& s, int slot) { SendTo(s, slot, kCueIgetisPlay, 0.f, 0.f, 0.f); });
+    if (!RED::Is("igetis")) ForEachReady([](N::Session& s, int slot) { SendTo(s, slot, kCueIgetisPlay, 0.f, 0.f, 0.f); });
 }
 
 void* StandingIgetis() {
@@ -230,7 +262,9 @@ void Strike(void* shot, const FVector& from, const FRotator& turn) {
     int count = 0;
     FVector host{};
     void* const me = coop::players::Registry::Get().Local();
-    if (me && E::TryGetActorLocation(me, host)) bodies[count++] = {0, host};
+    bool fallen = false, dead = false;
+    E::ReadMainPlayerRagdollState(me, fallen, dead);
+    if (me && !fallen && !dead && E::TryGetActorLocation(me, host)) bodies[count++] = {0, host};
     ForEachGuest([&](uint8_t slot, void*, const FVector& at) { bodies[count++] = {slot, at}; });
     float along = 0.f;
     const int struck = Struck(from, dir, bodies, count, along);
@@ -248,7 +282,7 @@ void Strike(void* shot, const FVector& from, const FRotator& turn) {
     hit.v0[0] = dir.X;
     hit.v0[1] = dir.Y;
     hit.v0[2] = dir.Z;
-    if (Red("strike")) return;
+    if (RED::Is("strike")) return;
     if (coop::player_hit::Deliver(victim, hit) && Says(g_seen.delivered))
         UE_LOGI("hole_sync: HOST a guard's shot strikes slot %u for %.0f (%u so far)", static_cast<unsigned>(victim), hit.damage,
                 g_seen.delivered);
@@ -263,7 +297,7 @@ void SendShots() {
         FRotator turn{};
         if (!shot || !E::TryGetActorLocation(shot, at) || !E::TryGetActorRotation(shot, turn)) continue;
         ++g_seen.shots;
-        if (!Red("shot")) {
+        if (!RED::Is("shot")) {
             ForEachReady([&](N::Session& s, int slot) {
                 SendTo(s, slot, kCueShotTurn, turn.Pitch, turn.Yaw, turn.Roll);
                 SendTo(s, slot, kCueShotAt, at.X, at.Y, at.Z);
@@ -292,7 +326,7 @@ sg::Verdict OnDamagePre(const sg::Call& c) {
     if (c.tag != kTagDamage || !c.callerObject || !As(N::Role::Client)) return sg::Verdict::Run;
     for (const ue_wrap::CachedObjRef& copy : g_copies) {
         if (copy.Get() != c.callerObject) continue;
-        if (Red("copyhit")) {
+        if (RED::Is("copyhit")) {
             ++g_seen.copyHurts;
             return sg::Verdict::Run;
         }
@@ -318,7 +352,7 @@ void PlayWalk(void* igetis) {
     UE_LOGI("hole_sync: CLIENT the Igetis goes to the device (montage %d, from %.1f s, played %d)", montage ? 1 : 0,
             walk.position, ran ? 1 : 0);
     if (!ran) return;
-    if (g_seen.plays++ == 0) g_seen.playedFrom = walk.position;
+    ++g_seen.plays;
     g_walk.reset();
 }
 
@@ -362,7 +396,7 @@ void SendJoin(int slot) {
     N::Session* const s = As(N::Role::Host);
     if (!s) return;
     CP::PlayingMontage walk{};
-    if (!CP::ActiveMontage(Field(StandingIgetis(), kBody), walk) || Red("walkjoin")) return;
+    if (!CP::ActiveMontage(Field(StandingIgetis(), kBody), walk) || RED::Is("walkjoin")) return;
     if (!SendTo(*s, slot, kCueIgetisPlay, walk.position, 0.f, 0.f)) return;
     g_seen.joinFrom = walk.position;
     UE_LOGI("hole_sync: HOST slot %u joins into the Igetis's walk, %.1f s into it", static_cast<unsigned>(slot),
@@ -408,7 +442,8 @@ int Struck(const FVector& from, const FVector& dir, const Body* bodies, int coun
         const FVector& at = bodies[i].at;
         const float t = (at.X - from.X) * dir.X + (at.Y - from.Y) * dir.Y + (at.Z - from.Z) * dir.Z;
         if (t <= 0.f || t >= along) continue;
-        if (Dist({from.X + dir.X * t, from.Y + dir.Y * t, from.Z + dir.Z * t}, at) > kBodyCm) continue;
+        if (Dist({from.X + dir.X * t, from.Y + dir.Y * t, from.Z + dir.Z * t}, at) >
+            (bodies[i].slot == 0 ? kHostCm : kBodyCm)) continue;
         along = t;
         slot = bodies[i].slot;
     }
@@ -416,10 +451,5 @@ int Struck(const FVector& from, const FVector& dir, const Body* bodies, int coun
 }
 
 const Counts& Seen() { return g_seen; }
-
-bool Red(const char* arm) {
-    static const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::hole_red);
-    return v == arm;
-}
 
 }  // namespace coop::hole_sync

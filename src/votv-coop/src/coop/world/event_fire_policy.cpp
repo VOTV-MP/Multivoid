@@ -92,7 +92,8 @@ const NoReplayRow kNoReplayRows[] = {
     { "boarwar", "creature spawn (no lane yet)" },
     { "soltoClean", "soltomiaCleaning_C's show, throw and end ride soltomia_sync (EventCue 110-112 and 131) on a copy; "
                     "a joiner is answered by its SendJoin" },
-    { "salt", "save-actor spawn (no lane)" }, { "rozitalHole", "save-actor spawn (no lane)" },
+    { "salt", "save-actor spawn (no lane)" },
+    { "rozitalHole", "the host's controller; its parts and guards are mirrored, the rest rides hole_sync and the prop lane" },
     { "dreambase", "sleep_events: the host's dreamer is told to every client, a nightmare claims it" },
     { "fallbody_0", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },
     { "fallbody_1", "world-actor lane (eventer EX-catch); its deploy rides flyover_sync (EventCue 114)" },

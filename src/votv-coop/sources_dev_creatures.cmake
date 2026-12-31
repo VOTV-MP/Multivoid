@@ -44,6 +44,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/erie_drill_walk.cpp
     src/coop/dev/erie_drill_world.cpp
     src/coop/dev/erie_red.cpp
+    src/coop/dev/hole_red.cpp
     src/coop/dev/murderfur_red.cpp
     src/coop/dev/omega_red.cpp
     src/coop/dev/drill_photo.cpp

@@ -4,10 +4,10 @@
 
 #include "coop/creatures/creature_show_wire.h"
 #include "coop/dev/erie_red.h"       // [dev] the Erie drill's red arms
+#include "coop/dev/hole_red.h"  // [dev] the hole drill's red
 #include "coop/dev/murderfur_red.h"  // [dev] the murder kerfur drill's red arms
 #include "coop/dev/show_red.h"       // [dev] the drill's red arms
 #include "coop/net/net_clock.h"
-#include "coop/world/hole_sync.h"
 #include "creature_look.h"
 
 #include "ue_wrap/core/reflection.h"
@@ -58,7 +58,7 @@ bool Send(void* creature, uint32_t eid, const B::Family& family, int slot, bool 
             continue;  // [dev] red look
         if (look.kind == B::Look::Kind::Aim && coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Aim))
             continue;  // [dev] red aim
-        if (look.kind == B::Look::Kind::Player && coop::hole_sync::Red("aim")) continue;  // [dev] the hole drill's
+        if (look.kind == B::Look::Kind::Player && coop::dev::hole_red::Is("aim")) continue;  // [dev] the hole drill's
         int32_t value = 0;
         ++g_cost.reads;
         if (!coop::creature_look::Read(creature, look, way.lists, value)) continue;
