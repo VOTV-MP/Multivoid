@@ -120,6 +120,7 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_cargo_lift.cpp
     src/coop/dispatch/event_dispatch_economy.cpp
     src/coop/dispatch/event_dispatch_entity.cpp
+    src/coop/dispatch/event_dispatch_prop_life.cpp
     src/coop/dispatch/event_dispatch_intent.cpp
     src/coop/dispatch/event_dispatch_device_intent.cpp
     src/coop/dispatch/event_dispatch_prop_drive.cpp

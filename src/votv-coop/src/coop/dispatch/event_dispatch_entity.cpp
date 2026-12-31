@@ -1,8 +1,8 @@
 // coop/dispatch/event_dispatch_entity.cpp -- the entity-lifecycle and held-item reliable kinds:
-// PropStickState, PropRelease, PropSpawn, PropDestroy, PropConvert, PropSnapPos, the
+// PropStickState, PropRelease, PropConvert, PropSnapPos, the
 // owner-entity lane, EntitySpawn and EntityDestroy, GeomOctaEvent, CreatureShow, the world-actor pair,
 // PyramidGather and ItemActivate. Each case validates at the trust boundary and hands off to its module. The driven
-// prop's kinds are in event_dispatch_prop_drive.cpp. See coop/dispatch/event_dispatch.h.
+// prop's kinds are in event_dispatch_prop_drive.cpp, a prop's spawn and destroy in event_dispatch_prop_life.cpp. See coop/dispatch/event_dispatch.h.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
@@ -11,12 +11,9 @@
 
 #include "coop/net/wire_key_util.h"
 #include "coop/player/item_activate.h"
-#include "coop/session/join_progress.h"
 #include "coop/dev/clump_drill.h"  // OnConvert: the clump birth drill's judge
-#include "coop/dev/dronesack_drill.h"  // NoteWirePropDestroy (the drone sack drill's record)
 #include "coop/dev/end_drill.h"        // the two destroys' arrivals (the end drill's count)
 #include "coop/dev/letgo_release_delay.h"  // Release: remote_prop::OnRelease, held first on a client when the knob is set
-#include "coop/dev/pile_take_drill.h"  // NoteWireSpawn (the pile take drill's count of pieces)
 #include "coop/creatures/npc_mirror.h"
 #include "coop/creatures/owner_entity_sync.h"
 #include "coop/items/hook_anchor.h"
@@ -38,10 +35,7 @@
 #include "coop/props/prop_throw.h"        // JudgeRelease: the bounds and the relay of a client's release
 #include "coop/props/prop_drive_stream.h"  // the driven-prop correction gate
 #include "coop/player/remote_player.h"
-#include "coop/props/prop_element_tracker.h"  // SessionIsHost
 #include "coop/props/remote_prop.h"
-#include "coop/props/remote_prop_spawn.h"
-#include "coop/props/bracket_position_wait.h"  // OnDestroy: a destroy of a waiting spawn
 #include "coop/props/join_membership_sweep.h"  // HasLoadTailQuiesced
 
 #include "ue_wrap/core/game_thread.h"
@@ -139,146 +133,6 @@ bool HandleEntityEvent(net::Session& session,
         // (a stale hold, a prop another owner has) must still close the holder's drive on every mirror.
         coop::prop_throw::JudgeRelease(session, msg.senderPeerSlot, p);
         coop::dev::letgo_release_delay::Release(msg.senderPeerSlot, p, localPlayer);   // remote_prop::OnRelease; a client's dev hold
-        break;
-    }
-    case net::ReliableKind::PropSpawn: {
-        // A peer dropped an item: a matching prop is spawned locally, so later PropPose updates
-        // resolve.
-        if (msg.payloadLen < sizeof(net::PropSpawnPayload)) {
-            UE_LOGW("event_feed: PropSpawn payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::PropSpawnPayload));
-            break;
-        }
-        net::PropSpawnPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        // All 18 floats (location, rotation, scale, two velocities, the save-time match key)
-        // checked: a NaN match key would slip past the twin-destroy's distance guard (NaN compares
-        // false) and destroy a wrong native pile. The match key is zero on an unstamped payload, so
-        // checking all 18 is always safe.
-        const float vals[18] = {
-            p.locX, p.locY, p.locZ,
-            p.rotPitch, p.rotYaw, p.rotRoll,
-            p.scaleX, p.scaleY, p.scaleZ,
-            p.initLinVelX, p.initLinVelY, p.initLinVelZ,
-            p.initAngVelX, p.initAngVelY, p.initAngVelZ,
-            p.matchX, p.matchY, p.matchZ  // the save-time match key
-        };
-        bool finite = true;
-        for (int i = 0; i < 18; ++i) {
-            if (!std::isfinite(vals[i])) { finite = false; break; }
-        }
-        if (!finite) {
-            UE_LOGW("event_feed: PropSpawn floats non-finite -- dropping");
-            break;
-        }
-        constexpr float kMaxCoord = 1.0e6f;
-        constexpr float kMaxVel   = 1.0e6f;
-        if (std::fabs(p.locX) > kMaxCoord || std::fabs(p.locY) > kMaxCoord ||
-            std::fabs(p.locZ) > kMaxCoord) {
-            UE_LOGW("event_feed: PropSpawn location out of bounds (%.1f, %.1f, %.1f)",
-                    p.locX, p.locY, p.locZ);
-            break;
-        }
-        if (std::fabs(p.initLinVelX) > kMaxVel || std::fabs(p.initLinVelY) > kMaxVel ||
-            std::fabs(p.initLinVelZ) > kMaxVel ||
-            std::fabs(p.initAngVelX) > kMaxVel || std::fabs(p.initAngVelY) > kMaxVel ||
-            std::fabs(p.initAngVelZ) > kMaxVel) {
-            UE_LOGW("event_feed: PropSpawn velocity out of bounds");
-            break;
-        }
-        // The class and key lengths, clamped to the struct caps; the sender could lie.
-        if (p.className.len > 63) {
-            UE_LOGW("event_feed: PropSpawn className.len=%u > 63 -- dropping", p.className.len);
-            break;
-        }
-        if (p.key.len > 31) {
-            UE_LOGW("event_feed: PropSpawn key.len=%u > 31 -- dropping", p.key.len);
-            break;
-        }
-        // The eid range. A client may only allocate in its own peer range (a client-sourced
-        // PropSpawn carries a peer-range eid), and an eid outside its sender's range is forged or a
-        // relay loop and must not reach the allocator. The host may send either range: a snapshot
-        // bracket re-expresses existing entities, client-born ones included, and a re-bracket (a
-        // cave travel, a host save load) must re-express a client's own dropped items back to it,
-        // or the adoption sweep would destroy them as unclaimed.
-        if (msg.senderPeerSlot >= 0) {
-            const bool senderIsHost = (msg.senderPeerSlot == 0);
-            const bool ok = senderIsHost
-                ? (coop::element::Registry::IsAllowedHostAllocatedEid(p.elementId) ||
-                   coop::element::Registry::IsAllowedPeerAllocatedEid(p.elementId))
-                : coop::element::Registry::IsAllowedPeerAllocatedEid(p.elementId);
-            if (!ok) {
-                UE_LOGW("event_feed: PropSpawn elementId=0x%08x out of allowed "
-                        "%s range (senderPeerSlot=%d) -- dropping",
-                        p.elementId,
-                        senderIsHost ? "host(any)" : "peer",
-                        msg.senderPeerSlot);
-                break;
-            }
-        }
-        // Stale-generation defence lives in the packet header's sender epoch, latched in
-        // Session::HandleMessage.
-        // The host saying an identity is alive now retires that identity's deferred destroy. PropSpawn
-        // and PropDestroy share the Default lane in order, and the host's snapshot drain re-validates
-        // liveness per row, so a spawn received after a destroy is newer: applying the older destroy at
-        // quiescence would kill the re-creation. Taken here, at the wire edge, since OnSpawn is also
-        // replayed with an older arrival's payload (kerfur adoption), which proves nothing about order.
-        // The deferred table is the client's.
-        if (!coop::prop_element_tracker::SessionIsHost())
-            coop::element::quiescence_drain::RetirePendingDestroyFor(p);
-        remote_prop_spawn::OnSpawn(p, msg.senderPeerSlot, localPlayer);
-        coop::dev::pile_take_drill::NoteWireSpawn(p, msg.senderPeerSlot);   // [dev] a latched read when off
-        // Advance the join loading bar; outside a join this is one relaxed atomic load.
-        coop::join_progress::NotePropApplied();
-        break;
-    }
-    case net::ReliableKind::PropDestroy: {
-        // A peer destroyed a prop: the matching local actor is destroyed, echo-suppressed so it
-        // does not bounce back. Trust: with a bidirectional destroy a client can command the host
-        // to destroy any prop by key. Accepted for cooperative play among trusted peers; an
-        // authority model (the host validating against world state) is the mitigation if that
-        // changes.
-        if (msg.payloadLen < sizeof(net::PropDestroyPayload)) {
-            UE_LOGW("event_feed: PropDestroy payload too short (%zu < %zu)",
-                    static_cast<size_t>(msg.payloadLen), sizeof(net::PropDestroyPayload));
-            break;
-        }
-        net::PropDestroyPayload p{};
-        std::memcpy(&p, msg.payload, sizeof(p));
-        if (p.key.len > 31) {
-            UE_LOGW("event_feed: PropDestroy key.len=%u > 31 -- dropping", p.key.len);
-            break;
-        }
-        // The eid range: a destroy is not an allocation, it references an existing shared entity
-        // the other peer may have allocated (whoever grabs a shared pile broadcasts its destroy by
-        // an eid in the original owner's range), so either range is accepted; only an id in neither
-        // is rejected.
-        if (p.elementId != 0 && p.elementId != coop::element::kInvalidId &&
-            !coop::element::Registry::IsAllowedHostAllocatedEid(p.elementId) &&
-            !coop::element::Registry::IsAllowedPeerAllocatedEid(p.elementId)) {
-            UE_LOGW("event_feed: PropDestroy elementId=0x%08x not a valid allocated id "
-                    "(out of both ranges) -- dropping", p.elementId);
-            break;
-        }
-        // localPlayer is passed so OnDestroy can release a held physics-handle grab of the doomed
-        // actor before K2_DestroyActor; the handle would otherwise read a dangling component next
-        // frame.
-        coop::dev::dronesack_drill::NoteWirePropDestroy(p.elementId, p.key.data, p.key.len, msg.senderPeerSlot);
-        coop::dev::end_drill::NoteWirePropDestroy(p.elementId);   // [dev] the end drill's count, a latched read when off
-        // A spawn waiting for the snapshot bracket's end is dropped by its own eid, or by its key for a key-only destroy.
-        coop::props::bracket_position_wait::OnDestroy(p.elementId, p.key);
-        const coop::element::ElementId ended = remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);
-        // A client that places a prop and at once spends it (a reel or a drive into its slot) destroys it before the host's spawn
-        // of it is there, so its destroy names no element. The spawn then makes the client a copy nobody else has, and another
-        // client one too when the relayed destroy overtook the spawn. End it on every client by its element, behind the spawn on
-        // the same lane; a client with no such copy drops it. No key: a prop placed anew under it is another incarnation.
-        if (session.role() == net::Role::Host && msg.senderPeerSlot > 0 && ended != 0 && ended != coop::element::kInvalidId) {
-            net::PropDestroyPayload back{};
-            back.elementId = ended;
-            session.SendReliable(net::ReliableKind::PropDestroy, &back, sizeof(back));
-            UE_LOGI("event_feed: slot %d spent a placed prop before its element reached them -- told all eid=%u ended",
-                    static_cast<int>(msg.senderPeerSlot), static_cast<unsigned>(ended));
-        }
         break;
     }
     case net::ReliableKind::PropConvert: {

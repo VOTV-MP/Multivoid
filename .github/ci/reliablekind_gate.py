@@ -89,6 +89,7 @@ EDGE_SHAPE = re.compile(r"if\s*\(\s*cfg_\.role\s*==\s*Role::Host\s*\)\s*\{\s*con
 FAMILY_FILES = [
     "src/coop/dispatch/event_dispatch_economy.cpp",
     "src/coop/dispatch/event_dispatch_entity.cpp",
+    "src/coop/dispatch/event_dispatch_prop_life.cpp",
     "src/coop/dispatch/event_dispatch_intent.cpp",
     "src/coop/dispatch/event_dispatch_device_intent.cpp",
     "src/coop/dispatch/event_dispatch_prop_drive.cpp",

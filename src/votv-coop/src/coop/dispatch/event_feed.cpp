@@ -449,6 +449,7 @@ void Update(net::Session& session, void* localPlayer) {
             // dropped by validation), so the family switch is the single membership declaration and
             // a new kind is wired in the enum and one switch. The inline cases above are disjoint
             // from every family.
+            if (HandlePropLifeEvent(session, msg, localPlayer)) break;
             if (HandleEntityEvent(session, msg, localPlayer)) break;
             if (HandleStateEvent(session, msg, localPlayer)) break;
             if (HandleSignalEvent(session, msg)) break;
