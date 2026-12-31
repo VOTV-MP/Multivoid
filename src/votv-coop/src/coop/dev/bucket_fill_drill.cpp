@@ -440,14 +440,17 @@ void ClientTick() {
         if (Pouring()) OW::dev::HoldFallAsks(g_eid, kHeldBlobs);
         return Go(3);
     }
-    case 3: {   // tilted step by step until about half is left, over three answers at least
-        Pose(b, g_dip.Z - kDipCm, g_roll);
+    case 3: {   // lifted out and tilted step by step until about half is left, over three answers at least
+        // Out of the water: under it the game fills the bucket again at every tick until it passes horizontal, and
+        // past that the rim cuts it all at once.
+        Pose(b, g_dip.Z + kLiftCm, g_roll);
         const float level = Water(b);
         if (Pouring()) {
             if (level > kPourToCm) {
                 g_ticks = 0;
-                g_roll += kRunDegPerTick;
-                if (g_roll > kRollMaxDeg) return Stuck("the rim never poured the bucket out");
+                // The bucket's own tick can lag the drill's by a quarter second: the roll stops at its maximum and the
+                // step waits for the pour, which its bound calls INVALID.
+                g_roll = (std::min)(g_roll + kRunDegPerTick, kRollMaxDeg);
                 return;
             }
             // The game bursts while the drawn level stands over 1 cm from the water; the ticks after send the last burst.
@@ -472,7 +475,7 @@ void ClientTick() {
         return;
     }
     case 4: {
-        Pose(b, g_dip.Z - kDipCm, g_roll);
+        Pose(b, g_dip.Z + kLiftCm, g_roll);
         if (!Stable(kStableTicks)) return;
         const float level = Water(b);
         UE_LOGI("[BUCKET-FILL] tilted by %.0f degrees the client's copy holds %.1f after %llu answers", g_roll, level,

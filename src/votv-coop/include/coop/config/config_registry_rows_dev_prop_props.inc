@@ -298,7 +298,7 @@ CFG_FLAG(disc_take_red, "disc_take_red", "dev", false, "VOTVCOOP_DISC_TAKE_RED",
     "take, so the drill must say FAIL.")
 CFG_ENUM(bucket_fill_drill, "bucket_fill_drill", "dev", "off", "off|on|pour", "VOTVCOOP_BUCKET_FILL_DRILL",
     "Drill (BOTH peers; one client): the water of a client's carried bucket is one with the host's. The host sends the client to "
-    "a floor by unfrozen water and stands an empty bucket; the client dips it. on: it rolls the bucket until about half is left, "
+    "a floor by unfrozen water and stands an empty bucket; the client dips it and lifts it out. on: it rolls it until half is left, "
     "then the host takes 3 cm from it; PASS when both copies agree after each and the take falls once, FAIL when they do not or "
     "the host spawned none of the pour's blobs or refused one. pour: it pours the bucket out without stopping and holds each ask "
     "for a fall until six blobs have gone, as on a slow link; FAIL at the first blob the host refuses, INVALID when none came "

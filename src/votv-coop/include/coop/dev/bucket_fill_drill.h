@@ -3,9 +3,9 @@
 //
 // The HOST sends the client by the game's own teleport to a checked floor by unfrozen water and stands an empty bucket beside
 // it. The CLIENT grips its copy by the game's own pick up and holds it upright in the water until the host has answered the
-// rise. `on`: it rolls the bucket step by step until about half is left, over three answers at least, both copies read the
+// rise. `on`: it lifts the bucket out and rolls it step by step until about half is left, over three answers at least, both copies read the
 // same level and the host has spawned the pour's blobs and refused none; the HOST then takes 3 cm, and the client's copy
-// must fall by that once, with no blob born of it. `pour`: it pours the bucket out without stopping, each ask for a fall held
+// must fall by that once, with no blob born of it. `pour`: lifted out, it pours the bucket out without stopping, each ask for a fall held
 // until six blobs have gone; the host must take blobs ahead of their fall and refuse none. `rig: VERDICT bucket_fill`,
 // INVALID when a step could not be made or a wait ended on no event. Reds: bucket_red=pin (the client: a lowering row leaves
 // the drawn level), level (the client: a fall is not asked) and debt (the host: no blob ahead of its fall).
