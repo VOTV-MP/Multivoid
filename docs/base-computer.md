@@ -266,9 +266,8 @@ bill used on the ATM is cancelled and asked too, and stays in its hand until the
 The host serves each asker's asks from a bounded queue: the asker's world is ready (an ask that comes before
 it waits), its player alive and the ATM within reach (`IntentTarget`). A withdrawal is priced with the host's
 own screen against its own balance, and the list must be the host's (its length and a hash of its names); the
-host takes the price and runs the ATM's withdraw, so the bills are the host's props. The game's ATM pockets
-each bill for a player standing at it; a client's puppet has no game mode and pockets none, so a client's
-bills stand by the ATM for it to take.
+host takes the price and runs the ATM's withdraw, so the bills are the host's props, which the ATM throws out in
+front of it for the client to take. The ATM's lines, the late "ATM finished" included, show on the asker's screen.
 
 A deposit is agreed, then destroyed, then paid. The host judges the bill its record of the asker's hand held as
 the ask arrived, once for each hold, and only agrees. The guest destroys that bill if its hand still holds it
@@ -276,7 +275,7 @@ and says which (`AtmAsk` `Spent`); a bill put away or dropped meanwhile is kept 
 destroyed bill the host runs the ATM's own deposit for the guest's puppet, and credits the agreed price if the
 ATM or the body is gone or the balance did not rise. A guest who leaves between destroying a bill and the host
 hearing of it loses that bill's points. A refusal is counted by reason and answered with the host's balance, or
-with a deposit's refusal.
+with a deposit's refusal, and the asker hears the game's refusal sound for an ask the host judged.
 
 `[?]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|twice|forge|stow|busy|short`, `rig: VERDICT atm`; reds
 `atm_intent_off`, `atm_spend_off`, `atm_list_check_off`, `atm_pay_at_grant`, `atm_busy_off`, `atm_short_off`).

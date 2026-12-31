@@ -2,8 +2,8 @@
 // the points off its mirror only, the host's next balance row put them back, and its bills were real: free points. Both
 // verbs are asked of the host (AtmAsk, the ATM named by where it stands).
 //   * WITHDRAW: the ATM's withdraw and the screen's debit (lib_C::addPoints from ui_atm_C) are cancelled on a client; the
-//     host prices with its own screen and balance and runs the ATM's withdraw. A client's puppet pockets none of the bills
-//     (its game mode is null): they stand by the ATM. The ATM's hints go to the asker, its late "ATM finished" included.
+//     host prices with its own screen and balance and runs the ATM's withdraw; the ATM throws the bills out in front of it.
+//     Its hints go to the asker, the late "ATM finished" included, as does the refusal sound of an ask the host judged.
 //   * DEPOSIT: agree, destroy, pay. A listed bill used on an ATM stays in hand. The host judges the bill its record of the
 //     asker's hand held as the ask arrived (hold unspent, coop/player/hand_spend) and only agrees; the asker destroys it if
 //     its hand still holds it (coop/player/hand_carry) and says which (AtmAsk Spent). Then the host charges the hold and

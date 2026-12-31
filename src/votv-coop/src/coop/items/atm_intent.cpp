@@ -241,8 +241,10 @@ sg::Verdict OnWithdrawPre(const sg::Call& c) {
     p.op = static_cast<uint8_t>(N::AtmOp::Withdraw);
     p.billCount = static_cast<uint8_t>(bills.size());
     p.namesHash = NamesHash(bills);
-    for (size_t i = 0; i < bills.size(); ++i)
-        p.counts[i] = static_cast<uint8_t>(bills[i].count < 0 ? 0 : bills[i].count > N::kAtmMaxCount ? N::kAtmMaxCount : bills[i].count);
+    for (size_t i = 0; i < bills.size(); ++i) {
+        const int32_t n = bills[i].count;
+        p.counts[i] = static_cast<uint8_t>(n < 0 ? 0 : n > N::kAtmMaxCount ? N::kAtmMaxCount : n);
+    }
     const bool sent = Send(*s, p);
     ++g_counts.withdrawsAsked;
     UE_LOGI("atm_intent: CLIENT a withdrawal of %d bill(s) asked of the host (sent=%d)", total, sent ? 1 : 0);
@@ -284,8 +286,7 @@ sg::Verdict OnUsedOnPre(const sg::Call& c) {
 }
 
 // The screen's own debit of a withdrawal (lib_C::addPoints from ui_atm_C's button) is cancelled: the host takes the price
-// when it runs the withdrawal and its balance row tells this client. An ATM still busy with this client's last withdrawal
-// never starts the new one, and its debit would otherwise stay on this client's mirror, asked of no one.
+// when it runs the withdrawal and its balance row tells this client.
 sg::Verdict OnDebitPre(const sg::Call& c) {
     if (!Client() || !c.callerObject || !c.locals) return sg::Verdict::Run;
     if (!R::NameEquals(R::NameOf(R::ClassOf(c.callerObject)), L"ui_atm_C")) return sg::Verdict::Run;
@@ -345,11 +346,13 @@ void Drop(uint8_t slot, Why why) {
 }
 
 // Drop, and the asker is answered with the host's state: a deposit's refusal (the bill stays in hand), or a withdrawal's
-// balance, which undoes the debit the asker's screen may have made.
+// balance, which undoes the debit the asker's screen may have made. An ask the host judged is also heard: the asker's own
+// ATM ran nothing, so it plays the game's refusal sound for it.
 void Refuse(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, Why why) {
     Drop(slot, why);
     if (p.op == static_cast<uint8_t>(N::AtmOp::Deposit)) Answer(s, slot, p.nonce, false);
     else coop::balance_sync::SendCurrentToSlot(slot);
+    if (why != Why::BadOp && why != Why::QueueFull && why != Why::Dead) coop::requester_feedback::Deny(s, slot);
 }
 
 // The asker destroyed the bill: its hold is charged, and the ATM's own deposit runs for the asker's puppet.
@@ -429,7 +432,8 @@ void Withdraw(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, void* atm)
     void* const screen = A::Screen(atm);
     std::vector<A::Bill> bills;
     if (!A::ReadScreenBills(screen, bills, N::kAtmMaxBills)) return Refuse(s, slot, p, Why::NoScreen);
-    if (p.billCount != bills.size() || (!ListCheckOff() && p.namesHash != NamesHash(bills))) return Refuse(s, slot, p, Why::ListMismatch);
+    if (p.billCount != bills.size() || (!ListCheckOff() && p.namesHash != NamesHash(bills)))
+        return Refuse(s, slot, p, Why::ListMismatch);
     std::vector<int32_t> counts(bills.size(), 0);
     int32_t total = 0, cost = 0;
     for (size_t i = 0; i < N::kAtmMaxBills; ++i) {
@@ -473,12 +477,14 @@ void Withdraw(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, void* atm)
     UE_LOGI("atm_intent: HOST ran slot %u's withdrawal of %d bill(s) for %d points", static_cast<unsigned>(slot), total, cost);
 }
 
-// False keeps the ask at its asker's queue head: the asker's world is not ready, a deposit waits on the word of the one
-// before it, or the host has no body for the asker yet (its first pose has not arrived), so its reach cannot be measured.
-// Everything else is run, agreed or refused, and consumed. A refusal is never sent to a world that is not ready: it is lost.
+// False keeps the ask at its asker's queue head: the asker's world is not ready, the feedback seams do not stand yet (what
+// the ATM says would land on the host), a deposit waits on the word of the one before it, or the host has no body for the
+// asker yet (its first pose has not arrived), so its reach cannot be measured. Everything else is run, agreed or refused,
+// and consumed. A refusal is never sent to a world that is not ready: it is lost.
 bool Execute(N::Session& s, const Asked& a, uint8_t slot) {
     const N::AtmAskPayload& p = a.p;
     if (!s.IsSlotWorldReady(slot)) return false;
+    if (!coop::requester_feedback::Ready() && !coop::requester_feedback::Refused()) return false;
     const bool deposit = p.op == static_cast<uint8_t>(N::AtmOp::Deposit);
     if (deposit) {
         Grant& g = g_slots[slot].grant;
@@ -542,7 +548,8 @@ void OnAsk(N::Session& session, const N::AtmAskPayload& p, uint8_t senderSlot) {
     const bool deposit = p.op == static_cast<uint8_t>(N::AtmOp::Deposit);
     const bool withdraw = p.op == static_cast<uint8_t>(N::AtmOp::Withdraw);
     bool countsOk = true;
-    for (size_t i = 0; i < N::kAtmMaxBills; ++i) countsOk = countsOk && p.counts[i] <= N::kAtmMaxCount && (withdraw || p.counts[i] == 0);
+    for (size_t i = 0; i < N::kAtmMaxBills; ++i)
+        countsOk = countsOk && p.counts[i] <= N::kAtmMaxCount && (withdraw || p.counts[i] == 0);
     if ((!deposit && !withdraw) || (withdraw && (p.billCount == 0 || p.billCount > N::kAtmMaxBills)) ||
         (deposit && p.billCount != 0) || !countsOk || !std::isfinite(p.atX) || !std::isfinite(p.atY) || !std::isfinite(p.atZ))
         return Refuse(session, senderSlot, p, Why::BadOp);
@@ -550,10 +557,13 @@ void OnAsk(N::Session& session, const N::AtmAskPayload& p, uint8_t senderSlot) {
     if (sl.queue.size() >= kMaxQueued) return Refuse(session, senderSlot, p, Why::QueueFull);
     Asked a{p, {}};
     if (deposit) {
-        // The hand is noted with the ask: the hold announced ahead of it on the one ordered lane.
+        // The hand is noted with the ask: the hold announced ahead of it on the one ordered lane. A hand state still owed past
+        // the debt is not applied, so the hold ahead of this ask is not known yet: the noted hand stays empty, the ask is
+        // refused and the bill stays in hand.
         coop::hand_item::ApplyOwedNow(session, senderSlot);
-        a.hand = HandAt{coop::hand_item::HeldItem(senderSlot), coop::hand_item::HeldClass(senderSlot),
-                        coop::hand_item::HoldGeneration(senderSlot)};
+        if (!coop::hand_item::HandStateOwed(senderSlot))
+            a.hand = HandAt{coop::hand_item::HeldItem(senderSlot), coop::hand_item::HeldClass(senderSlot),
+                            coop::hand_item::HoldGeneration(senderSlot)};
     }
     sl.queue.Push(std::move(a), kMaxQueued);   // room was checked above
 }

@@ -247,8 +247,8 @@ void ClientTick(N::Session& s, void* me) {
         const ue_wrap::FVector stand = StandOf(atm);
         g_walk = coop::director::StartBackgroundWalk(stand, 80.f, kWalkDeadlineS);
         if (!g_walk) return Ends(RV::Outcome::Invalid, "the walk to the ATM did not start");
-        UE_LOGI("%sclient: walking from (%.0f,%.0f,%.0f) to the stand (%.0f,%.0f,%.0f) of the ATM %ls", kHead, mine.X, mine.Y, mine.Z,
-                stand.X, stand.Y, stand.Z, R::ToString(R::NameOf(atm)).c_str());
+        UE_LOGI("%sclient: walking from (%.0f,%.0f,%.0f) to the stand (%.0f,%.0f,%.0f) of the ATM %ls", kHead, mine.X,
+                mine.Y, mine.Z, stand.X, stand.Y, stand.Z, R::ToString(R::NameOf(atm)).c_str());
         return Next(1);
     }
     case 1:
@@ -380,7 +380,8 @@ int BillsBy(void* atm) {
         if (on < 0 || !E::TryGetActorLocation(obj, at)) return;
         const float dx = at.X - q->at.X, dy = at.Y - q->at.Y, dz = at.Z - q->at.Z;
         if (dx * dx + dy * dy + dz * dz > 600.f * 600.f) return;
-        if (_wcsicmp(R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const uint8_t*>(obj) + on)).c_str(), q->name.c_str()) == 0) ++q->n;
+        const auto* const own = reinterpret_cast<const R::FName*>(static_cast<const uint8_t*>(obj) + on);
+        if (_wcsicmp(R::ToString(*own).c_str(), q->name.c_str()) == 0) ++q->n;
     }, &b);
     return b.n;
 }
@@ -467,7 +468,8 @@ void HostTick(void* me) {
     case 0:
         if (!DC::SeenHas(std::string(kC) + "at")) return;
         {
-            void* const body = coop::players::Registry::Get().Puppet(1) ? coop::players::Registry::Get().Puppet(1)->GetActor() : nullptr;
+            coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+            void* const body = rp ? rp->GetActor() : nullptr;
             ue_wrap::FVector at{};
             if (!body || !E::TryGetActorLocation(body, at)) return;
             g_atm.Set(NearestAtm(at));
