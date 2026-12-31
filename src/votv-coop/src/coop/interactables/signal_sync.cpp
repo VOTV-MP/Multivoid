@@ -50,9 +50,16 @@ uint64_t g_appendsSent = 0;   // rows the poll broadcast as new, over all sessio
 uint64_t g_pollsSent = 0;     // polls that left no row of the list unsent, over the process
 size_t g_linesForwarded = 0;  // the pen's lines sent to joiners, over the process
 
-// An incoming row waits while the lane is unsettled, or while a drill holds it there.
+// The list's row count, or -1 while it cannot be read: what the poll and a joiner's seed go by.
+int32_t Listed() { return UE::Count(); }
+bool SeedOwed();
+
+// An incoming row waits while the list is away or not read yet, while a joiner is owed its seed (the session
+// has relayed the row to that joiner, and a seed that read it in the list would send it again), or while a
+// drill holds the lane.
 bool Unsettled() {
-    return !g_primed || coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Signals);
+    return !g_primed || Listed() < 0 || SeedOwed() ||
+           coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Signals);
 }
 
 coop::blob_chunks::Assembler g_assembler;
@@ -76,8 +83,9 @@ void (*g_rowApplied)() = nullptr;   // SetRowAppliedListener
 const char* WhyWaits() {
     if (!UE::EnsureResolved()) return "the class is not resolved";
     if (coop::world_load_episode::InEpisode()) return "the join's world is loading";
-    if (UE::Count() < 0) return "there is no list to read";
+    if (Listed() < 0) return "there is no list to read";
     if (!g_primed) return "the list has not been read yet";
+    if (SeedOwed()) return "a joiner waits for the list first";
     if (coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Signals)) return "a drill holds the lane";
     return "the game answers not now";
 }
@@ -250,6 +258,9 @@ bool Replay(RP::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, cons
 
 // --- the ready-edge join seed (shared helper + this lane's adapter) ---
 
+// A seed reads the list once it can be read and the lane has read it.
+bool SeedHere() { return UE::EnsureResolved() && Listed() >= 0 && g_primed; }
+
 bool SeedHashArray(std::map<uint64_t, int32_t>& out) {
     if (!UE::EnsureResolved()) return false;
     const int32_t n = UE::Count();
@@ -293,27 +304,29 @@ int SeedSendDeleteToSlot(coop::net::Session* s, int peerSlot, uint64_t hash, int
     return sent;
 }
 
-constexpr coop::join_seed::LaneAdapter kSeedAdapter{
-    "signal_sync", &SeedHashArray, &SeedSendAppendToSlot, &SeedSendDeleteToSlot};
-coop::join_seed::Seeder g_seeder{kSeedAdapter};
+RP::RowPen& SeedPen() { return g_pen; }
 
-// The pen's lines a joiner's seed forwards: the session relayed a client's line to the peers ready when it
-// came, before this joiner was one of them. The joiner's own never go back to it; the slot's last occupant's do.
-struct Forward { coop::net::Session* s; int slot; RP::Author joiner; int appends; int deletes; };
-void ForwardParked(void* ctx, RP::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash,
-                   const RP::Author& author) {
-    auto* f = static_cast<Forward*>(ctx);
-    if (!author.client || author == f->joiner) return;
+int SeedForwardLine(coop::net::Session* s, int peerSlot, RP::Kind kind, const std::vector<uint8_t>& blob,
+                    uint64_t hash, const RP::Author& /*author*/) {
+    if (coop::dev::row_pen_hold::ForwardOffRed()) return 0;   // [dev] the red: the joiner gets none of the pen's lines
+    bool sent = false;
     if (kind == RP::Kind::Append) {
-        if (coop::blob_chunks::SendBlobToSlot(f->s, f->slot, coop::net::ReliableKind::SavedSignalAppend,
-                                              g_nextSeq++, blob))
-            ++f->appends;
+        sent = coop::blob_chunks::SendBlobToSlot(s, peerSlot, coop::net::ReliableKind::SavedSignalAppend,
+                                                 g_nextSeq++, blob);
     } else if (kind == RP::Kind::Delete) {
         coop::net::ContentHashPayload p{hash};
-        if (f->s->SendReliableToSlot(f->slot, coop::net::ReliableKind::SavedSignalDelete, &p, sizeof(p)))
-            ++f->deletes;
+        sent = s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::SavedSignalDelete, &p, sizeof(p));
     }
+    if (!sent) return 0;
+    ++g_linesForwarded;
+    return 1;
 }
+
+constexpr coop::join_seed::LaneAdapter kSeedAdapter{
+    "signal_sync", &SeedHashArray, nullptr, &SeedSendAppendToSlot, &SeedSendDeleteToSlot,
+    &SeedPen, &SeedForwardLine, nullptr, nullptr};
+coop::join_seed::Seeder g_seeder{kSeedAdapter};
+bool SeedOwed() { return g_seeder.HasOwed(); }
 
 }  // namespace
 
@@ -363,15 +376,7 @@ uint64_t RowIdentity(int32_t index) {
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!g_seeder.SeedForSlot(s, peerSlot)) return;
-    if (coop::dev::row_pen_hold::ForwardOffRed()) return;   // [dev] the red: the joiner gets none of the pen's lines
-    // This runs in the drain case that marks the slot ready: every line in the pen came before it, none goes twice.
-    Forward fwd{s, peerSlot, coop::players::RowAuthorOf(static_cast<uint8_t>(peerSlot)), 0, 0};
-    g_pen.ForEachParked(g_pen.Parked(), &ForwardParked, &fwd);
-    g_linesForwarded += static_cast<size_t>(fwd.appends + fwd.deletes);
-    if (fwd.appends || fwd.deletes)
-        UE_LOGI("signal_sync: seed slot=%d +%d/-%d lines from the pen", peerSlot, fwd.appends, fwd.deletes);
+    g_seeder.SeedForSlot(g_session.load(std::memory_order_acquire), peerSlot, SeedHere());
 }
 
 void OnDisconnectSlot(int peerSlot) {
@@ -424,7 +429,7 @@ void Tick() {
         else ++it;
     }
 
-    const int32_t n = UE::Count();
+    const int32_t n = Listed();
     if (n < 0) {
         // World down: fresh allocations at world-up -- never diff across it.
         if (g_primed) {
@@ -510,6 +515,8 @@ void Tick() {
     }
 
     g_pen.RetryDeletes(&ApplyDeleteByHash);
+    // A seed that waited for the list runs now that the shadow has met it, before anything is broadcast.
+    if (g_seeder.HasOwed()) g_seeder.RunOwed(s);
 
     if (s->connected() && CanSend()) {
         bool refused = false;

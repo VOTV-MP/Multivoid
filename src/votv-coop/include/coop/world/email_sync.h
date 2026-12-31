@@ -30,8 +30,8 @@ void Install(coop::net::Session* session);
 // `saveSlot.emails` rides the join save transfer, but a row authored DURING the joiner's 30-60
 // second load window is in neither the transferred save nor any later diff, and was silently
 // never delivered. The seed closes that window: the host captures the array at the transfer's
-// blob instant and sends the difference on the joiner's ready edge. HOST, game thread,
-// per-slot, consume-once; the shared helper is `coop/session/join_seed`. Hooked beside the
+// blob instant and sends the difference on the joiner's ready edge, or once the list can be read
+// again. HOST, game thread, per-slot, consume-once; the helper is `coop/session/join_seed`. Hooked beside the
 // meadow lane's calls in save_transfer (capture and cancel) and in
 // subsystems::ConnectReplayForSlot (seed).
 void CaptureJoinSnapshot(int peerSlot);

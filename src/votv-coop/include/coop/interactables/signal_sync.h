@@ -33,8 +33,8 @@ void Install(coop::net::Session* session);
 // savedSignals_comp_0, the save mirror of the live array, rides the save transfer; rows authored
 // after that snapshot ride this seed instead, through the shared coop/session/join_seed helper.
 // HOST, game thread. Capture at save_transfer's OnRequest scratch-serialize; seed (both signs, as a
-// multiset) at subsystems::ConnectReplayForSlot; cancel at the transfer-teardown site. Per-slot;
-// consume-once.
+// multiset) at subsystems::ConnectReplayForSlot, or once the list can be read again; cancel at the
+// transfer-teardown site. Per-slot; consume-once.
 void CaptureJoinSnapshot(int peerSlot);
 void CancelJoinSnapshot(int peerSlot);
 void QueueConnectBroadcastForSlot(int peerSlot);

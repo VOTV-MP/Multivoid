@@ -70,9 +70,16 @@ int     g_primeStable    = 0;
 uint32_t g_nextSeq = 1;  // per-sender email id
 Clock::time_point g_nextPoll{};
 
-// An incoming row waits while the lane is unsettled, or while a drill holds it there.
+// The list's row count, or -1 while it cannot be read: what the poll and a joiner's seed go by.
+int32_t Listed() { return UE::EmailCount(); }
+bool SeedOwed();
+
+// An incoming row waits while the list is away or not read yet, while a joiner is owed its seed (the session
+// has relayed the row to that joiner, and a seed that read it in the list would send it again), or while a
+// drill holds the lane.
 bool Unsettled() {
-    return !g_primed || coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Mails);
+    return !g_primed || Listed() < 0 || SeedOwed() ||
+           coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Mails);
 }
 
 // Receiver assembly: (sender slot, blob seq) to blob, the shared transport.
@@ -97,8 +104,9 @@ std::vector<AppliedMark> g_applied;
 const char* WhyWaits() {
     if (!UE::EnsureResolved()) return "the class is not resolved";
     if (coop::world_load_episode::InEpisode()) return "the join's world is loading";
-    if (UE::EmailCount() < 0) return "there is no list to read";
+    if (Listed() < 0) return "there is no list to read";
     if (!g_primed) return "the count still moves";
+    if (SeedOwed()) return "a joiner waits for the list first";
     if (coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Mails)) return "a drill holds the lane";
     return "the game answers not now";
 }
@@ -293,6 +301,9 @@ bool Replay(RP::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, cons
 
 // The ready-edge join seed: the shared helper and this lane's adapter.
 
+// A seed reads the list once it can be read and the lane has read it.
+bool SeedHere() { return UE::EnsureResolved() && Listed() >= 0 && g_primed; }
+
 bool SeedHashArray(std::map<uint64_t, int32_t>& out) {
     if (!UE::EnsureResolved()) return false;
     const int32_t n = UE::EmailCount();
@@ -336,23 +347,23 @@ int SeedSendDeleteToSlot(coop::net::Session* s, int peerSlot, uint64_t hash, int
     return sent;
 }
 
-constexpr coop::join_seed::LaneAdapter kSeedAdapter{
-    "email_sync", &SeedHashArray, &SeedSendAppendToSlot, &SeedSendDeleteToSlot};
-coop::join_seed::Seeder g_seeder{kSeedAdapter};
+RP::RowPen& SeedPen() { return g_pen; }
 
-// The pen's deletes a joiner's seed forwards: the session relayed a client's delete to the peers ready when
-// it came, before this joiner was one of them. The joiner's own never go back to it. A host's pen holds no
-// mail, since a client authors none.
-struct Forward { coop::net::Session* s; int slot; RP::Author joiner; int deletes; };
-void ForwardParked(void* ctx, RP::Kind kind, const std::vector<uint8_t>& /*blob*/, uint64_t hash,
-                   const RP::Author& author) {
-    auto* f = static_cast<Forward*>(ctx);
-    if (!author.client || author == f->joiner || kind != RP::Kind::Delete) return;
+// Only the pen's deletes go on: a host's pen holds no mail, since a client authors none.
+int SeedForwardLine(coop::net::Session* s, int peerSlot, RP::Kind kind, const std::vector<uint8_t>& /*blob*/,
+                    uint64_t hash, const RP::Author& author) {
+    if (kind != RP::Kind::Delete) return 0;
     coop::net::ContentHashPayload p{hash};
     // From its author, whom the joiner's feed names; from the host once that player has left.
     const uint8_t from = coop::players::RowAuthorOf(author.slot) == author ? author.slot : uint8_t{0};
-    if (f->s->SendReliableToSlot(f->slot, coop::net::ReliableKind::EmailDelete, &p, sizeof(p), from)) ++f->deletes;
+    return s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::EmailDelete, &p, sizeof(p), from) ? 1 : 0;
 }
+
+constexpr coop::join_seed::LaneAdapter kSeedAdapter{
+    "email_sync", &SeedHashArray, nullptr, &SeedSendAppendToSlot, &SeedSendDeleteToSlot,
+    &SeedPen, &SeedForwardLine, nullptr, nullptr};
+coop::join_seed::Seeder g_seeder{kSeedAdapter};
+bool SeedOwed() { return g_seeder.HasOwed(); }
 
 }  // namespace
 
@@ -378,12 +389,7 @@ size_t HeldDeletes() { return g_pen.HeldDeletes(); }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!g_seeder.SeedForSlot(s, peerSlot)) return;
-    // This runs in the drain case that marks the slot ready: every line in the pen came before it, none goes twice.
-    Forward fwd{s, peerSlot, coop::players::RowAuthorOf(static_cast<uint8_t>(peerSlot)), 0};
-    g_pen.ForEachParked(g_pen.Parked(), &ForwardParked, &fwd);
-    if (fwd.deletes) UE_LOGI("email_sync: seed slot=%d -%d lines from the pen", peerSlot, fwd.deletes);
+    g_seeder.SeedForSlot(g_session.load(std::memory_order_acquire), peerSlot, SeedHere());
 }
 
 void OnDisconnectSlot(int peerSlot) {
@@ -438,7 +444,7 @@ void Tick() {
         else ++it;
     }
 
-    const int32_t n = UE::EmailCount();
+    const int32_t n = Listed();
     if (n < 0) {
         // World down (a level transition) or the array unresolved: the next world's rows are fresh
         // allocations with fresh keys, never diffed across that boundary. Drop and re-prime
@@ -592,6 +598,8 @@ void Tick() {
 
     // Retry the held deletes against the freshly synced shadow.
     g_pen.RetryDeletes(&ApplyDeleteByHash);
+    // A seed that waited for the list runs now that the shadow has met it, before anything is broadcast.
+    if (g_seeder.HasOwed()) g_seeder.RunOwed(s);
 
     // Broadcast pending appends in array order, host only: email is host-owned world state, since
     // every addEmail site is world, story or system authored, so a client is not an email

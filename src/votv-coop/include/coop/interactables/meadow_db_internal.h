@@ -1,12 +1,13 @@
 // coop/interactables/meadow_db_internal.h -- what the meadow lane's join seed shares with the rest of
 // the lane, between its two translation units: meadow_db_sync.cpp owns every line the lane authors or
-// applies and the state below, meadow_db_join.cpp takes a joiner's snapshot and sends its seed. Nothing
+// applies and the state below, meadow_db_join.cpp holds the lane's join seeder and what it sends. Nothing
 // outside coop/interactables/ includes this -- the lane's public surface is
 // coop/interactables/meadow_db_sync.h. Game thread throughout.
 
 #pragma once
 
 #include "coop/player/slot_mask.h"
+#include "coop/session/join_seed.h"
 
 #include <cstdint>
 #include <vector>
@@ -55,13 +56,10 @@ void CountSeedLines(uint64_t n);
 // its seed's order.
 void ForgetSlot(uint8_t slot);
 
-// meadow_db_join.cpp: every slot's snapshot and first-seed mark dropped, at the session's end.
-void ResetJoinSeeds();
-// The seeds owed to joiners whose world-ready came while this host's database was away: run once it is back,
-// before the pen drains. Dropped with a database a load replaces.
-bool HasOwedSeeds();
-void RunOwedSeeds();
-void DropOwedSeeds();
+// meadow_db_join.cpp: the lane's join seeder (coop/session/join_seed). The lane runs an owed seed once its
+// database is back, before the pen drains, drops the owed ones with a database a load replaces, and resets
+// it at the session's end.
+coop::join_seed::Seeder& JoinSeeder();
 // Whether this peer's database or its laptop widget is away (the lane's own test).
 bool DatabaseAway();
 

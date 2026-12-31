@@ -186,7 +186,7 @@ bool EnsurePrimed() {
                 "line(s) dropped", outgoing, held, parked);
         g_awaySaid = false;
         g_drained = 0;
-        internal::DropOwedSeeds();
+        internal::JoinSeeder().DropOwed();
         g_primed = false;
         g_shadow.clear();
         g_pending.clear();
@@ -631,10 +631,10 @@ void Tick() {
     // A held delete's append may be among them, or still on its way, so the held deletes keep no clock while
     // anything is parked or the database is away, and get a full hold again when it is back. Away() is read
     // only while one of the two waits.
-    if (g_pen.Parked() > 0 || g_pen.HeldDeletes() > 0 || internal::HasOwedSeeds()) {
+    if (g_pen.Parked() > 0 || g_pen.HeldDeletes() > 0 || internal::JoinSeeder().HasOwed()) {
         const bool away = Away();
         // A seed owed while the database was away runs before the drain, from the database as the pen left it.
-        if (!away && internal::HasOwedSeeds()) internal::RunOwedSeeds();
+        if (!away && internal::JoinSeeder().HasOwed()) internal::JoinSeeder().RunOwed(s);
         if (g_pen.Parked() > 0 && !away) {
             g_drained += g_pen.Drain(&ReplayParked, kDrainPerTick);
             if (g_pen.Parked() == 0) {
@@ -740,7 +740,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
         g_awaySaid = false;
         g_drained = 0;
     }
-    internal::ResetJoinSeeds();
+    internal::JoinSeeder().Reset();
     g_primed = false;
     g_primeMissed = false;
     g_primeCount = 0;
