@@ -7,13 +7,11 @@
 // at the next task of the game thread with no loose nail left. A nail another actor makes (alienJump_C, hillRollerSpawner_C)
 // is told by the calling object and runs as it did.
 // HOST: judges the sender (living, in reach, the tool in its hand now or within kToolMemoryMs: a nailgun's nail is asked when
-// it lands, and a hand nail ends as it is used) and makes the piece as the tool does. What the piece is made of is read here,
-// from the tool class's default object, never from the ask. The piece then reaches every peer as any of the host's
-// (coop/building/building_birth).
+// it lands, a hand nail ends as it is used) and makes the piece as the tool does, from the tool class's default object, never
+// from the ask. The piece then reaches every peer as any of the host's (coop/building/building_birth).
 // MTA's server creates the projectile and the object a client asks for, within a range of that player (CGame.cpp:2529-2563).
-// The game's tool takes a nail before the ask, so a refused hand, gun or hammer nail comes back to the guest as one item of
-// the class the ask named. A malformed ask is unanswered. Limits: which nail a nailgun or a hammer spends is the guest's word,
-// its pockets being its own. Game thread.
+// A refused hand, gun or hammer nail comes back to the guest as one item of the class the ask named. A malformed ask is
+// unanswered. Which nail a nailgun or a hammer spends is the guest's word, its pockets being its own. Game thread.
 
 #pragma once
 
