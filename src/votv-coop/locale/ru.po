@@ -4598,6 +4598,10 @@ msgstr "В следующем пойманном сигнале — два ко�
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr "В следующем пойманном сигнале — два корабля ариралов и инопланетные письмена."
 
+#: src/coop/comms/mute_notice.cpp
+msgid "The others will see your new name when the mute ends."
+msgstr "Остальные увидят ваше новое имя, когда заглушение закончится."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "Пикник исчезает вместе со всеми предметами в радиусе 30 м от него."

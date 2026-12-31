@@ -21,6 +21,7 @@
 #include "coop/notice/hint_feed.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/moderation/mute.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
@@ -180,11 +181,37 @@ constexpr net::IntentBudget kPrefBudget{4.0f, 1.0f};
 struct PendingSkin  { net::SkinRecord value; net::LatestWins pace; };
 struct PendingPlate { bool value = false; net::LatestWins pace; };
 struct PendingColor { uint32_t value = 0; net::LatestWins pace; };
-struct PendingNick  { std::wstring value; net::LatestWins pace; };
+struct PendingNick  { std::wstring value; net::LatestWins pace; bool heldByMute = false; };
 coop::roster_ledger::PerSlotState<PendingSkin>  g_pendingSkin;
 coop::roster_ledger::PerSlotState<PendingPlate> g_pendingPlate;
 coop::roster_ledger::PerSlotState<PendingColor> g_pendingColor;
 coop::roster_ledger::PerSlotState<PendingNick>  g_pendingNick;
+
+net::Session* g_nameSession = nullptr;  // the session a mute's end gives a held name to
+
+// Host: `slot`'s newest name waits for the end of its mute. Its player is told once, as it begins to wait.
+void HoldName(net::Session& session, int slot) {
+    PendingNick& pend = g_pendingNick[slot];
+    pend.pace.Withdraw();
+    if (pend.heldByMute) return;
+    pend.heldByMute = true;
+    coop::moderation::mute::TellNameHeld(session, slot);
+}
+
+// Host: a mute that begins holds a name still waiting for its token; one that ends offers the held name at the pace.
+void OnNameMute(int slot, bool muted) {
+    net::Session* const session = g_nameSession;
+    if (!session || session->role() != net::Role::Host || slot < 1 || slot >= net::kMaxPeers) return;
+    PendingNick& pend = g_pendingNick[slot];
+    if (muted) {
+        if (pend.pace.Owed() && coop::moderation::mute::GateName(*session, slot) == coop::moderation::mute::NameGate::Held)
+            HoldName(*session, slot);
+        return;
+    }
+    if (!pend.heldByMute) return;
+    pend.heldByMute = false;
+    if (pend.pace.Offer(kSkinBudget, net::NowMs())) ApplyNickChange(*session, static_cast<uint8_t>(slot), pend.value);
+}
 
 // The family's refusals, one log per kind and one for the roster row, each said at the first after a quiet spell and
 // summed per window (coop/net/refusal_tally.h), so a sender at the edge's rate cannot make the log the cost.
@@ -304,6 +331,12 @@ void WithdrawOwedPrefs(int slot) {
     g_pendingPlate[slot].pace.Withdraw();
     g_pendingColor[slot].pace.Withdraw();
     g_pendingNick[slot].pace.Withdraw();
+    g_pendingNick[slot].heldByMute = false;
+}
+
+void InstallNameHold(net::Session* session) {
+    g_nameSession = session;
+    coop::roster_ledger::SubscribeMutedOnServer(&OnNameMute);
 }
 
 namespace {
@@ -551,8 +584,8 @@ bool HandleNickChange(net::Session& session, const net::Session::ReliableMessage
     // Strict, and judged before the sanitizer, which would read refused text as the default name. The smaller length is the
     // red arm's: the exact check has the two equal.
     const size_t len = std::min<size_t>(msg.payload[1], static_cast<size_t>(msg.payloadLen) - 2);
-    const std::wstring text = FromUtf8(msg.payload + 2, static_cast<int>(len));
-    if (text.empty()) {
+    std::wstring text;  // the refusal's line is the tally's, so a bad packet costs no log line of its own
+    if (!coop::text::FromUtf8Strict(reinterpret_cast<const char*>(msg.payload + 2), len, &text) || text.empty()) {
         RefuseAndAnswer(session, kNick, msg.senderPeerSlot, "text");
         return true;
     }
@@ -560,9 +593,21 @@ bool HandleNickChange(net::Session& session, const net::Session::ReliableMessage
     PendingNick& pend = g_pendingNick[describedSlot];
     if (asked == held) {
         pend.pace.Withdraw();
+        pend.heldByMute = false;
+        return true;
+    }
+    // MTA lets a muted player rename (CConsoleCommands.cpp, Nick has no mute check). We differ: a name is free text on
+    // every screen, and a mute here stops what the player writes for the others.
+    const coop::moderation::mute::NameGate gate = coop::moderation::mute::GateName(session, describedSlot);
+    if (gate == coop::moderation::mute::NameGate::Refused) {
+        RefuseAndAnswer(session, kNick, msg.senderPeerSlot, "no proved id while a mute is on");
         return true;
     }
     pend.value = asked;
+    if (gate == coop::moderation::mute::NameGate::Held) {
+        HoldName(session, describedSlot);
+        return true;
+    }
     if (pend.pace.Offer(kSkinBudget, net::NowMs())) ApplyNickChange(session, describedSlot, asked);
     return true;
 }

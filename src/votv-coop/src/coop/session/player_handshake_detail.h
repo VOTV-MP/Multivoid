@@ -79,6 +79,10 @@ void SayRenamed(const std::wstring& was, const std::wstring& now);
 // Client: ask the host for a new name of our own (defined in player_handshake_prefs.cpp).
 void AskNickOfHost(coop::net::Session& session, const std::wstring& nick);
 
+// Keeps the session and subscribes once to the mutes, so a muted player's new name is given out when the mute ends
+// (defined in player_handshake_prefs.cpp).
+void InstallNameHold(coop::net::Session* session);
+
 // A slot's Join carries its newest prefs: any change owed from before it is withdrawn, not applied after it
 // (defined in player_handshake_prefs.cpp).
 void WithdrawOwedPrefs(int slot);

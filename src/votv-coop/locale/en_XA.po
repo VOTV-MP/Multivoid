@@ -3507,6 +3507,9 @@ msgstr "[[The next signal you catch shows two ariral ships and a strange message
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr "[[The next signal you catch shows two ariral ships and alien writing.]]"
 
+msgid "The others will see your new name when the mute ends."
+msgstr "[[The others will see your new name when the mute ends.]]"
+
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "[[The picnic is removed, along with every item lying within 30 m of it.]]"
 

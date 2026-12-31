@@ -179,7 +179,8 @@ A name changed in Settings during a session is changed for everyone at once. A c
 skin change, and sends the player's roster row to every client, the asker among them. The asker shows
 its new name when that row arrives, so an older row still on the way cannot put the old name back. A
 refused ask is answered with the asker's own row. The host changes its own name the same way, and a
-number it takes because a guest holds the name is not kept in its ini.
+number it takes because a guest holds the name is not kept in its ini. A muted player's new name waits for the
+mute's end ([voice-and-chat.md](voice-and-chat.md#the-mute)). `[?]`
 
 A name may be written in any script. One place owns the encoding (`coop/text/utf8_codec`), and
 two different caps are stated separately: the display policy counts codepoints, the wire and the

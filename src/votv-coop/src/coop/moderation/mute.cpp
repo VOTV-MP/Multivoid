@@ -188,6 +188,21 @@ bool RefuseLine(coop::net::Session& s, int slot) {
     return true;
 }
 
+NameGate GateName(coop::net::Session& s, int slot) {
+    UE_ASSERT_GAME_THREAD("moderation::mute::GateName");
+    if (GateRed()) return NameGate::Open;
+    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
+    if (row.mutedOnServer) return NameGate::Held;
+    if (coop::mute_list::AnyMuted() && s.ProvedGuidForSlotWithToken(slot, row.bornGeneration).empty())
+        return NameGate::Refused;
+    return NameGate::Open;
+}
+
+void TellNameHeld(coop::net::Session& s, int slot) {
+    UE_ASSERT_GAME_THREAD("moderation::mute::TellNameHeld");
+    Send(s, slot, MuteNoticeWhat::NameHeld, 0, "");
+}
+
 bool VoiceMuted(coop::net::Session& s, int slot, bool stopMarker) {
     if (!coop::mute_list::AnyMuted() || GateRed()) return false;
     const std::string id = s.ProvedGuidForSlot(slot);

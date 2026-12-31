@@ -84,12 +84,12 @@ These are yours, because they are about you. They reach other people, so some ar
 
 | Setting (as in Settings) | ini key | What it does | Limit today |
 |---|---|---|---|
-| Your name | `net.nick` | The name other players see. A change shows for everyone at once. | The host checks it and gives each player a unique name. |
+| Your name | `net.nick` | The name other players see. A change shows for everyone at once. | The host checks it and gives each player a unique name. A muted player's new name waits for the mute's end. |
 | Skin | `player_skin` | How other players see you. | The host checks the skin name. |
 | Name colour | `nick_color` | Colours your name for every other player. | None. Removing a player is the host's tool. |
 | Show my name above my head | `nameplate` | Off, other players do not see your floating name and health bar. | The host can deny one player (`multivoid.plate.hide`, allowed by default): their name then shows, and they are told. |
 | Show my name in server lists | `net.show_my_name` | Whether the server list and name search may show your name. | Your name shows only when this and the host's Show the players of my game in the list both allow it. |
-| Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host can mute one player: nobody then hears them or reads their chat. |
+| Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host can mute one player: nobody then hears them or reads their chat, or sees a new name of theirs. |
 | Talk mode | `voice.mode` | Push to talk or open mic. | The same mute. |
 | Microphone gain (dB) | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The same mute. |
 | Noise suppression | `voice.noise_suppression` | On, the default, it takes fans, keyboard clicks and hum out of your microphone. It is made for speech: music is removed too. `[?]` | The same mute. |

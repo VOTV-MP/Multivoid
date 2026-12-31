@@ -4564,6 +4564,10 @@ msgstr "你接收到的下一个信号显示两艘 Ariral 飞船和一条奇怪�
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr "你接收到的下一个信号显示两艘 Ariral 飞船和外星文字。"
 
+#: src/coop/comms/mute_notice.cpp
+msgid "The others will see your new name when the mute ends."
+msgstr "禁言结束后，其他人才会看到你的新名字。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "野餐点被移除，周围 30 米内的所有物品也一并消失。"

@@ -4557,6 +4557,10 @@ msgstr ""
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr ""
 
+#: src/coop/comms/mute_notice.cpp
+msgid "The others will see your new name when the mute ends."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr ""

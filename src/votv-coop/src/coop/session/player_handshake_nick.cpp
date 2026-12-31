@@ -255,6 +255,7 @@ void OnNickRowChanged() {
 void InstallNickRow(net::Session* session) {
     g_nickSession.store(session, std::memory_order_release);
     coop::config::Subscribe(coop::config_registry::rows::net_nick, &OnNickRowChanged);
+    InstallNameHold(session);
 }
 
 const std::wstring& LocalNickname() { return g_localNick; }

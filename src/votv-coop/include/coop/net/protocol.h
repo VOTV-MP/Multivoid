@@ -1821,8 +1821,8 @@ enum class ReliableKind : uint16_t {
     // against the Join's hash and its own game target and build number. Never relayed; pre-world.
     BuildSignature = 449,
     // HOST->ONE CLIENT: a word to a player about their own mute on this server (MuteNoticePayload): muted, a line
-    // of theirs refused, or lifted. Stateless, one feed line: who is muted is the roster row's. Host authored: a
-    // client's copy is refused at the host's receive edge; never relayed; not pre-world.
+    // of theirs refused, lifted, or a new name held. Stateless, one feed line: who is muted is the roster row's. Host
+    // authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world.
     MuteNotice = 450,
     // HOST->CLIENTS: a guest's cheats, told as one line a run (CheatNoticePayload), which every peer words in its own
     // language. Sent while chat.player_cheats is on, to every world-ready client but the one who cheated; a joiner gets no
@@ -5652,8 +5652,9 @@ static_assert(sizeof(CommandReplyPayload) == 204, "CommandReplyPayload must be 2
 static_assert(sizeof(CommandReplyPayload) <= 256 - 20 - 8,
               "CommandReplyPayload must fit in one reliable datagram");
 
-// What a MuteNotice says: the player is muted, a chat line of theirs was refused, or the mute is lifted.
-enum class MuteNoticeWhat : uint8_t { Muted = 0, LineRefused = 1, Lifted = 2 };
+// What a MuteNotice says: the player is muted, a chat line of theirs was refused, the mute is lifted, or a new name of
+// theirs waits for its end.
+enum class MuteNoticeWhat : uint8_t { Muted = 0, LineRefused = 1, Lifted = 2, NameHeld = 3 };
 
 // MuteNoticePayload -- the receiving player's own mute (MuteNotice). Host to one client. `secondsLeft` 0 means
 // no end; the reason is UTF-8, length-prefixed, not NUL-terminated (coop/comms/mute_notice).

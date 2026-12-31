@@ -107,7 +107,8 @@ void InstallNickRow(coop::net::Session* session);
 
 // Handle a delivered NickChange ([u8 slot][u8 len][name]). Host: checked, the sender must match the slot and have joined,
 // then the name is sanitized, given out by the arbiter, stored on the ledger row and sent at the skin's pace, the newest
-// kept past it (TickPrefs). A refused one is answered with the sender's row. A client takes none. True when recognised.
+// kept past it (TickPrefs); a muted sender's newest waits for the mute's end. A refused one is answered with the sender's
+// row. A client takes none. True when recognised.
 bool HandleNickChange(coop::net::Session& session,
                       const coop::net::Session::ReliableMessage& msg);
 
