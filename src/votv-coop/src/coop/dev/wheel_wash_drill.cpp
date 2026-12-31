@@ -16,6 +16,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_act_port_dev.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_snapshot.h"
@@ -52,6 +53,7 @@ namespace {
 
 namespace DM = coop::dev::drill_marker;
 namespace E  = ue_wrap::engine;
+namespace KD = coop::prop_act_kit::dev;
 namespace R  = ue_wrap::reflection;
 namespace RV = coop::rig_verdict;
 
@@ -86,6 +88,7 @@ uint32_t g_markBase = 0;
 uint64_t g_stepAt = 0, g_strokeAt = 0;
 float g_before = 0.f;
 ue_wrap::CachedObjRef g_thing;
+KD::Seen g_seenAt;   // CLIENT: the asks and answers counted before the case's act
 
 bool On() {
     static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::wheel_wash_drill);
@@ -321,6 +324,7 @@ void ClientTick() {
         if (!GuestReady(me, c) || std::fabs(Value() - c.start) > kSame || !Past(1000)) return;
         g_before = Value();
         g_strokes = 0;
+        g_seenAt = KD::Read();
         Say(kReady, Milli(g_before));
         return Go(c.act == Act::Wash ? 3 : 4);
     case 3:   // until its own copy shows the wash
@@ -333,10 +337,14 @@ void ClientTick() {
     case 4:
         if (c.act == Act::Bare && (!Clean(me, 20.f) || std::fabs(Value() - g_before) < kLeast)) return Stuck("its bare wash did not run");
         return Go(5);
-    case 5:   // every ask of its act is out and answered: one is open at a time, and a reply asks what is still owed
+    case 5: {   // every ask of its act is out and answered: one is open at a time, and a reply asks what is still owed
         if (coop::prop_act_request::InFlight(static_cast<uint8_t>(coop::net::PropActFamily::Wheel))) return;
+        const KD::Seen seen = KD::Read();   // an ask closed by its time bound is none of the answers
+        if (seen.replies - g_seenAt.replies < seen.asked - g_seenAt.asked)
+            return Stuck("an ask of its wash ended by its time bound, unanswered");
         Say(kActed, static_cast<uint32_t>(g_case));
         return Go(6);
+    }
     case 6:   // what it shows once the host has taken the act, its answer ahead of the word
         if (Heard(kSettled).size() <= g_case) return;
         UE_LOGI("[WHEEL-WASH-DRILL] [C] %s: %.3f -> %.3f after %d stroke(s)", c.name, g_before, Value(), g_strokes);

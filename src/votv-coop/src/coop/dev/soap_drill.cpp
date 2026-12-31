@@ -55,6 +55,8 @@ enum class St { Start, Named, Copy, Hand, Use, Settle, Go, Answer1, Answer2, Don
 St g_st = St::Start;
 uint64_t g_at = 0;
 uint32_t g_markBase = 0, g_eid = 0, g_use = 0;
+size_t g_expiredAt = 0;       // CLIENT: the asks ended by their time bound before the use
+uint32_t g_lateAt = 0;        // CLIENT: the replies that came too late, before the use
 bool g_enabled = false;
 ue_wrap::CachedObjRef g_bar;   // HOST: the bar it stood
 
@@ -189,6 +191,8 @@ void ClientTick(coop::net::Session& s) {
         return;
     }
     case St::Use:
+        g_expiredAt = coop::prop_act_request::dev::ExpiredPending();
+        g_lateAt = coop::prop_act_request::dev::LastStaleReply().count;
         if (!bar || !UseBar(me, bar)) return Verdict(RV::Outcome::Invalid, "the client's use of the bar could not be called");
         ++g_use;
         Go(St::Settle);
@@ -196,6 +200,8 @@ void ClientTick(coop::net::Session& s) {
     case St::Settle: {
         // The ask answered and its replay done, or no ask at all.
         if (coop::prop_act_request::dev::PendingId() != 0) return Late("the client's ask was not answered");
+        if (coop::prop_act_request::dev::ExpiredPending() > g_expiredAt || coop::prop_act_request::dev::LastStaleReply().count != g_lateAt)
+            return Verdict(RV::Outcome::Invalid, "the client's ask ended by its time bound, unanswered");
         const uint32_t reads = CountOf(bar);
         UE_LOGI("[SOAP] the client's use %u has settled; its copy reads %u (%u is no bar)", g_use, reads, kGone);
         DM::Send(s, DM::Tag::kSoap, (g_use << 24) | reads);

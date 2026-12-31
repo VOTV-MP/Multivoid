@@ -89,6 +89,7 @@ int g_step = 0, g_ticks = 0;
 uint32_t g_markBase = 0, g_eid = 0, g_seq = 0;
 uint64_t g_stepAt = 0;
 uint64_t g_asks = 0, g_answers = 0;
+uint64_t g_asksAt = 0, g_answersAt = 0;   // CLIENT: the counts at the grip
 unsigned g_strayBase = 0;
 float g_risen = 0.f, g_roll = 0.f, g_hostLevel = 0.f;
 ue_wrap::CachedObjRef g_bucket;   // HOST: the bucket it stood
@@ -351,6 +352,9 @@ void ClientTick() {
     if (g_step >= 2 && g_step <= 5) {
         if (!b) return Stuck("its copy is gone");
         if (!E::IsMainPlayerGrabbing(me, b)) return Stuck("the grip was lost");
+        // Nothing open and fewer answers than asks: one of them ended by its time bound.
+        if (OW::Settled(g_eid) && OW::Asks() - g_asksAt > OW::Answers() - g_answersAt)
+            return Stuck("an ask ended by its time bound, unanswered");
     }
     switch (g_step) {
     case 0: {
@@ -386,6 +390,8 @@ void ClientTick() {
         if (!best || !ue_wrap::player_grab::PickUpIntoHand(me, b)) return Stuck("it could not grip its bucket");
         g_dip = bestP;
         g_answers = OW::Answers();
+        g_asksAt = OW::Asks();
+        g_answersAt = OW::Answers();
         UE_LOGI("[BUCKET-FILL] the client dips at (%.0f,%.0f), surface %.0f, %.0f cm off", g_dip.X, g_dip.Y, g_dip.Z, bestD);
         return Go(2);
     }
