@@ -98,8 +98,11 @@ never poured. Now (`coop/props/bucket_pour`, `BucketPourAsk`) a blob born near a
 second of water its copy lost on its own, and not a host blob's copy (bound to an element by the next frame), is sent to the
 host with its place and velocity and removed on the client; one born with no such fall is removed and not sent. The host
 takes it when the bucket is in the sender's grab, the blob within 3 m of its copy, the sender within sixty blobs a second and
-a fall it granted still owes one (half the fall plus one, for 2 s): it spawns the blob itself, so every peer sees it and its
-cleaning, fire and short are the host's. The water is the level's to carry, below `[?]`. `[V]`
+the sender's balance for that bucket allows it: it spawns the blob itself, so every peer sees it and its cleaning, fire and
+short are the host's. Each fall the host grants adds its centimetres and four more to the balance, and what is left over
+lapses 2 s after the last fall. A running pour's blobs come ahead of the fall that will tell of them, so a sender may take
+them ahead, up to half the host's water in centimetres plus one: a debt the next falls pay, which ends with the bucket, the
+sender's leaving or the session. The water is the level's to carry, below `[?]`. `[V]`
 (`coop/dev/entity_probe`, `VOTVCOOP_ENTITY_PROBE=pour`, three peers on build 357, before the level lane): slot 1 grabbed a
 full bucket (36.6) and held it turned over a blood stain; the host spawned its 8 blobs, and the stain fell from 100 to 56.8
 on the host, on slot 1 and on a slot that joined after.
@@ -118,8 +121,9 @@ and the level no higher than that water's surface less its bottom point, nor `ma
 or any loaded subclass of it, not frozen, its box and surface widened by 40 cm, as the host's copy of a carried bucket
 stands where the puppet's hand is. A fall is granted to who moves the bucket, its grab or its syncer row, down to empty. A
 level written is repainted (`upd`, which a copy in a client's hand does not tick) and sent as a row. A row that lowers a
-copy's `height` lowers its drawn `height_interp` with it, so the copy pours nothing of the difference `[?]`. The drill is
-`bucket_fill_drill` (reds `bucket_red=pin` and `level`).
+copy's `height` lowers its drawn `height_interp` with it, so the copy pours nothing of the difference, and a fall the host
+writes into its own copy lowers it the same way `[?]`. The drill is `bucket_fill_drill` (reds `bucket_red=pin`, `level` and
+`debt`; the last lends no blob ahead and has not been seen to fail `[?]`).
 
 ## A soap bar's uses
 
