@@ -1,13 +1,14 @@
-// coop/dev/atm_drill.h -- [dev] a client's ATM use is the host's (coop/items/atm_intent). atm_drill=withdraw|deposit|twice|
-// forge on the host and client 1; the host says the verdict `rig: VERDICT atm`. Slot 1 walks to the nearest ATM's stand by
-// the bot director and says so; the host answers ready.
-//   withdraw  the host's balance is raised by 5000 and slot 1 presses its screen's withdrawal of two 100-point bills: the
-//             host must have run it and taken its price, and both bills must stand by the ATM once it is idle (red
+// coop/dev/atm_drill.h -- [dev] a client's ATM use is the host's (coop/items/atm_intent). atm_drill=<arm> on the host and
+// client 1: slot 1 walks to the nearest ATM and acts; the host says `rig: VERDICT atm`. A step bound says INVALID only.
+//   withdraw  two 100-point bills from the screen: run on the host, its price taken, both bills stand by the ATM (red
 //             atm_intent_off: it runs on the client's copy alone).
-//   deposit   slot 1 holds the screen's first bill and uses it on the ATM: the host must have paid it (red atm_intent_off).
-//   twice     the same, and a second ask sent at once for the one bill: paid once (red atm_spend_off: twice).
-//   forge     slot 1 sends a withdrawal whose bill list is not the host's, which the host must refuse (red
-//             atm_list_check_off: it runs it).
+//   deposit   the screen's first bill, held and used on the ATM: the host pays it (red atm_intent_off).
+//   twice     the same, asked a second time under a number of its own: paid once, the second refused (red atm_spend_off).
+//   forge     a withdrawal whose bill list is not the host's: refused (red atm_list_check_off: it runs).
+//   stow      the bill is put away in the tick it is used: agreed, told kept, nothing paid, the bill in slot 1's pockets
+//             (red atm_pay_at_grant: paid).
+//   busy      two presses in one tick: one run, one refused as busy, the price taken once (red atm_busy_off).
+//   short     the host's balance under the price: refused as short, no bill, the balance unchanged (red atm_short_off).
 
 #pragma once
 

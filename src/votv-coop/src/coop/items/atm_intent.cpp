@@ -151,6 +151,24 @@ bool SpendOff() {
     return off;
 }
 
+// The stow arm's red: a deposit is paid as it is agreed, before the asker's word.
+bool PayAtGrant() {
+    static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::atm_pay_at_grant);
+    return on;
+}
+
+// The busy arm's red: a withdrawal is taken while the ATM is still on the one before.
+bool BusyOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atm_busy_off);
+    return off;
+}
+
+// The short arm's red: a withdrawal the balance does not cover is run.
+bool ShortOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atm_short_off);
+    return off;
+}
+
 bool LaneOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::atm_intent_off);
     return off;
@@ -381,7 +399,11 @@ void Agree(N::Session& s, uint8_t slot, const Asked& a, void* atm) {
     ++g_counts.granted;
     UE_LOGI("atm_intent: HOST slot %u's bill '%ls' (%ls) agreed at %d (#%u) -- paid on its word", static_cast<unsigned>(slot),
             g.item.c_str(), a.hand.cls.c_str(), price, g.nonce);
-    Answer(s, slot, g.nonce, true);
+    if (PayAtGrant()) {
+        Pay(slot, g);
+        g = Grant{};
+    }
+    Answer(s, slot, a.p.nonce, true);
 }
 
 // The asker's word on a grant, taken as it arrives: the grant ends here whatever follows.
@@ -420,10 +442,10 @@ void Withdraw(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, void* atm)
         cost += each * counts[i];
     }
     if (total == 0) return Refuse(s, slot, p, Why::NoneCounted);
-    if (A::IsBusy(atm)) return Refuse(s, slot, p, Why::Busy);
+    if (!BusyOff() && A::IsBusy(atm)) return Refuse(s, slot, p, Why::Busy);
     int32_t points = 0;
     if (!ue_wrap::economy::ReadPoints(&points)) return Refuse(s, slot, p, Why::NoBalance);
-    if (cost > points) return Refuse(s, slot, p, Why::Short);
+    if (!ShortOff() && cost > points) return Refuse(s, slot, p, Why::Short);
     std::vector<int32_t> own;
     for (const A::Bill& b : bills) own.push_back(b.count);
     if (!A::WriteScreenCounts(screen, counts, N::kAtmMaxBills)) return Refuse(s, slot, p, Why::ScreenWrite);
@@ -573,6 +595,11 @@ void OnDisconnect() {
     for (uint32_t& n : g_refused) n = 0;
 }
 
-Counts Read() { return g_counts; }
+Counts Read() {
+    Counts c = g_counts;
+    c.refusedBusy = g_refused[static_cast<size_t>(Why::Busy)];
+    c.refusedShort = g_refused[static_cast<size_t>(Why::Short)];
+    return c;
+}
 
 }  // namespace coop::atm_intent

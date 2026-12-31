@@ -271,8 +271,8 @@ ATM or the body is gone or the balance did not rise. A guest who leaves between 
 hearing of it loses that bill's points. A refusal is counted by reason and answered with the host's balance, or
 with a deposit's refusal.
 
-`[?]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|twice|forge`, `rig: VERDICT atm`; reds `atm_intent_off`,
-`atm_spend_off`, `atm_list_check_off`).
+`[?]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|twice|forge|stow|busy|short`, `rig: VERDICT atm`; reds
+`atm_intent_off`, `atm_spend_off`, `atm_list_check_off`, `atm_pay_at_grant`, `atm_busy_off`, `atm_short_off`).
 
 ### The loose parts
 

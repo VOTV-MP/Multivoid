@@ -1,20 +1,17 @@
-// coop/items/atm_intent.h -- a client's ATM deposit and withdrawal, run on the host. A client's withdrawal
-// (ue_wrap/devices/atm.h) took the points off its own mirror only, the host's next balance row put them back, and its bills
-// were real: free points. Both verbs are asked of the host (AtmAsk, the ATM named by where it stands).
-//   * WITHDRAW: the ATM's own withdraw and the screen's debit (lib_C::addPoints from ui_atm_C) are cancelled on a client. The
-//     host prices the counts with its own screen and balance, takes the price and runs the ATM's withdraw: its bills are the
-//     host's props. A client's puppet pockets none (its game mode is null), so they stand by the ATM for the taking.
-//   * DEPOSIT: agree, destroy, pay. A listed bill used on an ATM is asked and stays in hand. The host notes its own record of
-//     the asker's hand as the ask arrives, judges that bill (its hold unspent, coop/player/hand_spend) and only agrees. The
-//     asker destroys the pledged bill if its hand still holds it (coop/player/hand_carry) and says which (AtmAsk Spent). On a
-//     destroyed bill the host charges the hold and runs the ATM's playerUsedOn for the asker's puppet; where the ATM or the
-//     body is gone, or the balance did not rise, it credits the agreed price. One grant is open per asker: its next deposit
-//     waits for the word. A grant ends by the word, the asker's leave, the session's end or a new world.
-//
-// The judge runs per asker from a bounded queue: its world ready, its player alive, the ATM in reach; an ask of a world not
-// yet ready waits. A refusal is counted by reason and answered with the balance, or a deposit's refusal. A guest who leaves
-// between destroying its bill and the host hearing of it loses that bill's points. Join: nothing to seed; the balance is
-// balance_sync's, the bills are props and a grant is one round trip long. Host alone: nothing is asked. Game thread.
+// coop/items/atm_intent.h -- a client's ATM use, run on the host. A client's own withdrawal (ue_wrap/devices/atm.h) took
+// the points off its mirror only, the host's next balance row put them back, and its bills were real: free points. Both
+// verbs are asked of the host (AtmAsk, the ATM named by where it stands).
+//   * WITHDRAW: the ATM's withdraw and the screen's debit (lib_C::addPoints from ui_atm_C) are cancelled on a client; the
+//     host prices with its own screen and balance and runs the ATM's withdraw. A client's puppet pockets none of the bills
+//     (its game mode is null): they stand by the ATM.
+//   * DEPOSIT: agree, destroy, pay. A listed bill used on an ATM stays in hand. The host judges the bill its record of the
+//     asker's hand held as the ask arrived (hold unspent, coop/player/hand_spend) and only agrees; the asker destroys it if
+//     its hand still holds it (coop/player/hand_carry) and says which (AtmAsk Spent). Then the host charges the hold and
+//     runs the ATM's playerUsedOn for the puppet, crediting the agreed price where that pays nothing. One grant per asker;
+//     it ends by the word, the asker's leave, the session's end or a new world.
+// Asks are judged from a bounded queue per asker: world ready (else they wait), player alive, ATM in reach. A refusal is
+// counted and answered. A guest who leaves between destroying its bill and the host hearing of it loses its points.
+// Join: nothing to seed. Host alone: nothing is asked. Game thread.
 
 #pragma once
 
@@ -59,6 +56,8 @@ struct Counts {
     uint32_t depositsPaid = 0;     // a destroyed bill paid
     int32_t depositedPoints = 0;   // the points those added
     uint32_t refused = 0;          // an ask refused, or ended unpaid
+    uint32_t refusedBusy = 0;      // of those, the ATM was busy
+    uint32_t refusedShort = 0;     // of those, the balance was short
     // EITHER
     uint32_t keptBills = 0;        // an agreement whose bill was not destroyed: said (client), heard (host)
 };

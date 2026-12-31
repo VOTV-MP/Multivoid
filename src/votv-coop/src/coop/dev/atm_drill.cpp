@@ -17,6 +17,7 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 
+#include "ue_wrap/actors/inventory.h"           // the pockets a put-away bill joins
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -27,6 +28,7 @@
 #include "ue_wrap/devices/atm.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_player_verbs.h"  // simulateDrop: the game's put-away of the held item
 #include "ue_wrap/world/economy.h"
 
 #include <atomic>
@@ -58,13 +60,21 @@ constexpr int32_t kFund = 5000;          // the host's balance is raised by this
 constexpr int32_t kBillPrice = 100;      // the withdrawal counts two of the bill priced this
 constexpr float kStandCm = 100.f;        // the stand is this far out from the bill slot
 constexpr int kWalkDeadlineS = 120;
+constexpr int32_t kShortBalance = 150;   // the short arm's host balance, under the two bills' price
+constexpr uint32_t kTwiceNonce = 0x7FFF0001u;   // the second ask's own number; the lane's start at 1
 
-enum class Mode : uint8_t { Off, Withdraw, Deposit, Twice, Forge };
+enum class Mode : uint8_t { Off, Withdraw, Deposit, Twice, Forge, Stow, Busy, Short };
 Mode TheMode() {
     static const Mode m = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::atm_drill);
-        return v == "withdraw" ? Mode::Withdraw : v == "deposit" ? Mode::Deposit : v == "forge" ? Mode::Forge
-             : v == "twice" ? Mode::Twice : Mode::Off;
+        if (v == "withdraw") return Mode::Withdraw;
+        if (v == "deposit") return Mode::Deposit;
+        if (v == "twice") return Mode::Twice;
+        if (v == "forge") return Mode::Forge;
+        if (v == "stow") return Mode::Stow;
+        if (v == "busy") return Mode::Busy;
+        if (v == "short") return Mode::Short;
+        return Mode::Off;
     }();
     return m;
 }
@@ -79,6 +89,7 @@ bool g_sawBusy = false;
 AI::Counts g_base{};           // this peer's ATM counts when the arm's act began
 int32_t g_points = 0;          // the host's balance when the arm's act began
 int g_bills = 0;               // the kBillPrice bills standing by the ATM then
+int32_t g_records = 0;         // slot 1's pocket records before the put-away
 
 void Next(int step) {
     g_step = step;
@@ -199,7 +210,7 @@ bool SendAgain(N::Session& s, void* atm) {
     p.atY = at.Y;
     p.atZ = at.Z;
     p.op = static_cast<uint8_t>(N::AtmOp::Deposit);
-    p.nonce = 0xFFFFu;
+    p.nonce = kTwiceNonce;
     return s.SendReliableToSlot(0, N::ReliableKind::AtmAsk, &p, sizeof(p));
 }
 
@@ -263,6 +274,15 @@ void ClientTick(N::Session& s, void* me) {
             Say(kC, "forged");
             return Next(9);
         }
+        if (TheMode() == Mode::Busy || TheMode() == Mode::Short) {
+            const uint32_t presses = TheMode() == Mode::Busy ? 2u : 1u;   // all in this one tick
+            for (uint32_t i = 0; i < presses; ++i)
+                if (!PressWithdraw(atm)) return Ends(RV::Outcome::Invalid, "the screen's withdrawal could not be pressed");
+            if (AI::Read().withdrawsAsked - g_base.withdrawsAsked != presses)
+                return Ends(RV::Outcome::Invalid, "not every press asked the host");
+            Say(kC, "pressed");
+            return Next(9);
+        }
         if (!HoldBill(atm)) return Ends(RV::Outcome::Invalid, "the hand did not take a bill");
         return Next(4);
     }
@@ -284,19 +304,53 @@ void ClientTick(N::Session& s, void* me) {
             if (Expired()) Ends(RV::Outcome::Invalid, "the bill never reached the hand");
             return;
         }
+        if (TheMode() == Mode::Stow) {
+            g_records = ue_wrap::inventory::LivePersonalStoreCount();
+            if (g_records < 0) return Ends(RV::Outcome::Invalid, "the pockets do not read");
+        }
         if (!atm || !UseHeldBill(atm, me)) return Ends(RV::Outcome::Invalid, "the bill's use on the ATM did not run");
         if (TheMode() == Mode::Twice && !SendAgain(s, atm)) return Ends(RV::Outcome::Invalid, "the second ask was not sent");
+        // The put-away goes in the tick of the use, before any answer can arrive.
+        if (TheMode() == Mode::Stow) {
+            if (AI::Read().depositsAsked == g_base.depositsAsked)
+                return Ends(RV::Outcome::Invalid, "the bill's use asked nothing of the host");
+            if (!E::InvokeMainPlayerSimulateDrop(me, false, false, false) || coop::hand_item::LocalHandActor())
+                return Ends(RV::Outcome::Invalid, "the game's put-away did not empty the hand");
+        }
         Say(kC, "used");
         return Next(5);
     }
-    case 5: {   // the bill spent: by the host's grant, or by this copy's own verb
+    case 5: {   // the bill's end: destroyed or kept on the host's agreement, or gone by this copy's own verb
         const AI::Counts c = AI::Read();
-        const bool answered = c.billsSpent != g_base.billsSpent || c.depositsRefused != g_base.depositsRefused;
+        const uint32_t asked = c.depositsAsked - g_base.depositsAsked;
+        const bool answered = c.billsSpent != g_base.billsSpent || c.keptBills != g_base.keptBills ||
+                              c.depositsRefused != g_base.depositsRefused;
+        if (TheMode() == Mode::Twice) {
+            if (c.strayGrants != g_base.strayGrants) Say(kC, "second granted");
+            else if (c.strayRefusals != g_base.strayRefusals) Say(kC, "second refused");
+            else if (asked == 0 && !g_bill.Alive()) Say(kC, "done asked 0");   // no lane took it: no answer will come
+            else {
+                if (Expired()) Ends(RV::Outcome::Invalid, "the second ask was never answered");
+                return;
+            }
+            return Next(9);
+        }
+        if (TheMode() == Mode::Stow) {
+            // The answer and the pocket record the put-away makes, in either order. A bill destroyed or refused is the
+            // host's to judge by its own counts.
+            const bool kept = c.keptBills != g_base.keptBills;
+            if (!answered || (kept && ue_wrap::inventory::LivePersonalStoreCount() <= g_records)) {
+                if (Expired()) Ends(RV::Outcome::Invalid, "the put-away bill was not answered, or never joined the pockets");
+                return;
+            }
+            if (kept) Say(kC, "stowed");
+            return Next(9);
+        }
         if (!answered && g_bill.Alive()) {
             if (Expired()) Ends(RV::Outcome::Invalid, "the bill was neither spent nor answered");
             return;
         }
-        Say(kC, "done asked " + std::to_string(c.depositsAsked - g_base.depositsAsked));
+        Say(kC, "done asked " + std::to_string(asked));
         return Next(9);
     }
     default: return;
@@ -331,8 +385,83 @@ int BillsBy(void* atm) {
     return b.n;
 }
 
-void HostTick(void* me) {
+// The arm's verdict, said at the event that decides it; the step bound says INVALID only.
+void HostJudge() {
+    const AI::Counts c = AI::Read();
+    const uint32_t run = c.withdrawsRun - g_base.withdrawsRun, paid = c.depositsPaid - g_base.depositsPaid,
+                   refused = c.refused - g_base.refused;
+    const int32_t taken = c.withdrawnPoints - g_base.withdrawnPoints, gained = c.depositedPoints - g_base.depositedPoints;
+    int32_t now = 0;
+    ue_wrap::economy::ReadPoints(&now);
     std::string rest;
+    char why[240];
+    const auto waits = [](const char* never) {
+        if (Expired()) Ends(RV::Outcome::Invalid, never);
+    };
+    const auto judge = [&why](bool pass) { Ends(pass ? RV::Outcome::Pass : RV::Outcome::Fail, why); };
+    switch (TheMode()) {
+    case Mode::Forge:
+        if (run) return Ends(RV::Outcome::Fail, "the host ran a withdrawal whose bill list is not its own");
+        if (refused) return Ends(RV::Outcome::Pass, "the host refused a withdrawal whose bill list is not its own");
+        return waits("the forged ask was neither run nor refused");
+    case Mode::Withdraw: {
+        if (refused) return Ends(RV::Outcome::Fail, "the host refused slot 1's withdrawal");
+        if (!DC::SeenRestOf(std::string(kC) + "idle asked ", &rest)) return waits("slot 1 never finished its act");
+        // An asked withdrawal runs on the host when its ask arrives: the arm is judged once it ran.
+        if (!run && rest != "0") return waits("slot 1 asked a withdrawal and the host never ran it");
+        std::snprintf(why, sizeof(why), "withdrawals run %u (%d points), balance %d from %d, slot 1 asked %s", run, taken, now,
+                      g_points, rest.c_str());
+        if (!run || now != g_points - taken) return judge(false);
+        UE_LOGI("%shost: %s", kHead, why);
+        return Next(2);
+    }
+    case Mode::Busy: {
+        const uint32_t busy = c.refusedBusy - g_base.refusedBusy;
+        std::snprintf(why, sizeof(why), "two withdrawals in one tick: run %u (%d points), refused %u (busy %u), balance %d from %d",
+                      run, taken, refused, busy, now, g_points);
+        if (run >= 2 || refused != busy) return judge(false);
+        if (run == 1 && busy == 1) return judge(taken == 2 * kBillPrice && now == g_points - taken);
+        return waits("the host never judged both withdrawals");
+    }
+    case Mode::Short: {
+        if (!run && !refused) return waits("the host neither ran nor refused the withdrawal");
+        const uint32_t tooShort = c.refusedShort - g_base.refusedShort;
+        const int bills = g_atm.Alive() ? BillsBy(g_atm.Get()) - g_bills : -1;
+        std::snprintf(why, sizeof(why), "a withdrawal over the balance: run %u, refused %u (short %u), new bills %d, "
+                      "balance %d from %d", run, refused, tooShort, bills, now, g_points);
+        return judge(!run && tooShort == 1 && bills == 0 && now == g_points);
+    }
+    case Mode::Deposit: {
+        const uint32_t kept = c.keptBills - g_base.keptBills;
+        const bool unasked = DC::SeenRestOf(std::string(kC) + "done asked ", &rest) && rest == "0";
+        if (!paid && !kept && !refused && !unasked) return waits("the host never paid, refused or heard of the bill");
+        std::snprintf(why, sizeof(why), "deposits paid %u (%d points), balance %d from %d, kept %u, refused %u, asked nothing %d",
+                      paid, gained, now, g_points, kept, refused, unasked ? 1 : 0);
+        return judge(paid == 1 && gained > 0 && now == g_points + gained);
+    }
+    case Mode::Twice: {
+        if (!DC::SeenRestOf(std::string(kC) + "second ", &rest)) {
+            if (DC::SeenHas(std::string(kC) + "done asked 0"))
+                return Ends(RV::Outcome::Fail, "nothing was asked of the host: the bill never went through the lane");
+            return waits("slot 1 never told the second ask's answer");
+        }
+        std::snprintf(why, sizeof(why), "one held bill asked twice: the second ask was %s, paid %u (%d points), balance %d from %d",
+                      rest.c_str(), paid, gained, now, g_points);
+        return judge(rest == "refused" && paid == 1 && now == g_points + gained);
+    }
+    case Mode::Stow: {
+        const uint32_t agreed = c.granted - g_base.granted, kept = c.keptBills - g_base.keptBills;
+        std::snprintf(why, sizeof(why), "the bill put away as it was asked: agreed %u, told kept %u, paid %u, refused %u, "
+                      "balance %d from %d", agreed, kept, paid, refused, now, g_points);
+        if (paid || refused) return judge(false);
+        if (agreed == 1 && kept == 1 && DC::SeenHas(std::string(kC) + "stowed")) return judge(now == g_points);
+        return waits("the host never heard the put-away bill was kept");
+    }
+    case Mode::Off: return;
+    }
+}
+
+void HostTick(void* me) {
     char why[200];
     switch (g_step) {
     case 0:
@@ -345,53 +474,18 @@ void HostTick(void* me) {
             if (g_atm.Alive()) g_bills = BillsBy(g_atm.Get());
             UE_LOGI("%shost: slot 1 stands at (%.0f,%.0f,%.0f); bills by the ATM %d", kHead, at.X, at.Y, at.Z, g_bills);
         }
-        if (TheMode() == Mode::Withdraw || TheMode() == Mode::Forge) ue_wrap::economy::AddPoints(kFund);
+        if (TheMode() == Mode::Withdraw || TheMode() == Mode::Forge || TheMode() == Mode::Busy) ue_wrap::economy::AddPoints(kFund);
+        if (TheMode() == Mode::Short) {
+            int32_t have = 0;
+            if (ue_wrap::economy::ReadPoints(&have)) ue_wrap::economy::AddPoints(kShortBalance - have);
+        }
         ue_wrap::economy::ReadPoints(&g_points);
+        if (TheMode() == Mode::Short && g_points != kShortBalance)
+            return Ends(RV::Outcome::Invalid, "the balance could not be put under the price");
         g_base = AI::Read();
         Say(kH, "ready");
         return Next(1);
-    case 1: {
-        const AI::Counts c = AI::Read();
-        if (TheMode() == Mode::Forge) {
-            if (c.withdrawsRun != g_base.withdrawsRun) return Ends(RV::Outcome::Fail, "the host ran a withdrawal whose bill list is not its own");
-            if (c.refused != g_base.refused) return Ends(RV::Outcome::Pass, "the host refused a withdrawal whose bill list is not its own");
-            if (Expired()) Ends(RV::Outcome::Invalid, "the forged ask was neither run nor refused");
-            return;
-        }
-        const char* const mark = TheMode() == Mode::Withdraw ? "idle asked " : "done asked ";
-        if (!DC::SeenRestOf(std::string(kC) + mark, &rest)) {
-            if (Expired()) Ends(RV::Outcome::Invalid, "slot 1 never finished its act");
-            return;
-        }
-        int32_t now = 0;
-        ue_wrap::economy::ReadPoints(&now);
-        if (TheMode() == Mode::Withdraw) {
-            // An asked withdrawal runs on the host when its ask arrives: the arm is judged once it ran.
-            if (c.withdrawsRun == g_base.withdrawsRun && rest != "0") {
-                if (Expired()) Ends(RV::Outcome::Invalid, "slot 1 asked a withdrawal and the host never ran it");
-                return;
-            }
-            std::snprintf(why, sizeof(why), "withdrawals run %u (%d points), balance %d from %d, slot 1 asked %s",
-                          c.withdrawsRun - g_base.withdrawsRun, c.withdrawnPoints - g_base.withdrawnPoints, now, g_points, rest.c_str());
-            const bool pass = c.withdrawsRun > g_base.withdrawsRun && now == g_points - (c.withdrawnPoints - g_base.withdrawnPoints);
-            if (!pass) return Ends(RV::Outcome::Fail, why);
-            UE_LOGI("%shost: %s", kHead, why);
-            return Next(2);
-        }
-        if (TheMode() == Mode::Twice) {
-            const uint32_t paid = c.depositsPaid - g_base.depositsPaid, refused = c.refused - g_base.refused;
-            if (paid + refused < 2) {
-                if (Expired()) Ends(RV::Outcome::Invalid, "the host never judged both asks");
-                return;
-            }
-            std::snprintf(why, sizeof(why), "one held bill asked twice: paid %u, refused %u, balance %d from %d", paid, refused, now, g_points);
-            return Ends(paid == 1 ? RV::Outcome::Pass : RV::Outcome::Fail, why);
-        }
-        std::snprintf(why, sizeof(why), "deposits paid %u (%d points), balance %d from %d, slot 1 asked %s",
-                      c.depositsPaid - g_base.depositsPaid, c.depositedPoints - g_base.depositedPoints, now, g_points, rest.c_str());
-        const bool pass = c.depositsPaid > g_base.depositsPaid && now == g_points + (c.depositedPoints - g_base.depositedPoints);
-        return Ends(pass ? RV::Outcome::Pass : RV::Outcome::Fail, why);
-    }
+    case 1: return HostJudge();
     case 2: {   // the ATM idle again: both bills it made stand in the host's world
         void* const atm = g_atm.Get();
         if (!atm) return Ends(RV::Outcome::Invalid, "the ATM is gone");
@@ -438,6 +532,7 @@ void OnDisconnect() {
     g_base = AI::Counts{};
     g_points = 0;
     g_bills = 0;
+    g_records = 0;
 }
 
 }  // namespace coop::dev::atm_drill
