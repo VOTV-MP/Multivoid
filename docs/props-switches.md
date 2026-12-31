@@ -50,6 +50,11 @@ own level; the family declares that bit as its own on every peer, so a record ne
 the desk lamp's neck aim and the tripod's angle, is the record lane's). The hot plate's record carries no switch. The
 shape is MTA's: the server judges a client's change to a synced element and sends the authoritative value back.
 
+The oil lamp (`prop_lamp_C`) is one of the family's switches: its action 4 flips `active` and runs `upd` while its `fuel`
+lasts, and the host refuses an ask to light a dry lamp. A copy's `fuel` is not carried after its birth, so a copy that
+is dry goes out again by itself `[?]`. The switch drill's `oillamp` arm, with its red
+`prop_switch_oil_lamp_off`, is its proof, not run yet `[?]`.
+
 A client refuses the smoke detector's own `check`, since the fires are the host's (each refusal is counted, the first is
 said), and may only ask it silenced: a press asks it off whatever the copy reads, and an ask to sound it is refused.
 

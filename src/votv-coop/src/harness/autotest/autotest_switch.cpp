@@ -9,7 +9,7 @@
 //         fence is the host's reply; the host then judges: its own copy holds the asked state (FAIL where it does not:
 //         the host refused), told exactly one change for the press, and the client's copy reads the host's state.
 //         `rig: VERDICT switch PASS|FAIL|INVALID`. Red: prop_switch_host_refuse.
-//   refuse, record, join   autotest_switch_join.cpp.
+//   refuse, record, join   autotest_switch_join.cpp; oillamp   autotest_switch_oillamp.cpp.
 
 #include "harness/autotest.h"
 #include "disc_drills.h"      // co-located private headers (src tree, not include/)
@@ -448,10 +448,11 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     namespace D = switch_drill;
     const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::switch_drill);
     const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke",
-               toggle = arm == "toggle", level = arm == "level", bind = arm == "bindquiet";
+               toggle = arm == "toggle", level = arm == "level", bind = arm == "bindquiet", oil = arm == "oillamp";
     if (smoke) coop::dev::drill_marker::Enable();
     const char* const tag = join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke
-                          : toggle ? D::kTagToggle : level ? D::kTagLevel : bind ? D::kTagBind : D::kTag;
+                          : toggle ? D::kTagToggle : level ? D::kTagLevel : bind ? D::kTagBind : oil ? D::kTagOilLamp
+                          : D::kTag;
     if (!peer_signal::Begin(tag)) return 0;
     if (!IsClientRole()) {
         if (smoke) D::RunSmokeHost();
@@ -461,6 +462,7 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
         else if (toggle) D::RunToggleHost();
         else if (level) D::RunLevelHost();
         else if (bind) D::RunBindHost();
+        else if (oil) D::RunOilLampHost();
         else D::RunHost();
     } else if (smoke) {
         D::RunSmokeClient();
@@ -477,6 +479,8 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
         D::RunLevelClient();
     } else if (bind) {
         D::RunBindClient();
+    } else if (oil) {
+        D::RunOilLampClient();
     } else {
         D::RunClient();
     }

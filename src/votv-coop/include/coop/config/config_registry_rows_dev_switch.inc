@@ -3,7 +3,8 @@
 // placed radio and TV rows, so each row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|join|smoke|toggle|level|bindquiet", "VOTVCOOP_SWITCH_DRILL",
+CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|join|smoke|toggle|level|bindquiet|oillamp",
+    "VOTVCOOP_SWITCH_DRILL",
     "Drill, a light's and the hot plate's switch; set on BOTH peers, with VOTVCOOP_CAN_DIR on both. press: the host "
     "drops a desk lamp, a floor lamp, a wall light, a spotlight head, a hot plate, a beacon, a spotlight tripod and an arir lamp by "
     "the game's own spawn; the client walks to each with the director and presses its switch by the prop's own verb "
@@ -33,7 +34,10 @@ CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|jo
     "prop_switch_toggle_copy_base (client). level: the client forges an ask of level 9 on the hot plate (the host keeps it "
     "at 4) and one of level 9 on a lamp (the level is dropped): rig: VERDICT switch-level PASS|FAIL|INVALID; red "
     "prop_switch_level_noclamp (host). bindquiet: a live state held for a client copy not bound is written at the bind as a "
-    "snapshot, with no click: rig: VERDICT switch-bindquiet PASS|FAIL|INVALID; red prop_act_bind_live (client). It MUTATES "
+    "snapshot, with no click: rig: VERDICT switch-bindquiet PASS|FAIL|INVALID; red prop_act_bind_live (client). oillamp: the "
+    "host drops an oil lamp and fuels it; the client walks to it and presses its action 4, which is cancelled on its copy and "
+    "asked: the host's lamp must light and the client's copy read it lit: rig: VERDICT switch-oillamp PASS|FAIL|INVALID; red "
+    "prop_switch_oil_lamp_off (client). It MUTATES "
     "the world (props are dropped). Run it on a fresh host world.")
 CFG_FLAG(prop_switch_host_refuse, "prop_switch_host_refuse", "dev", false, "VOTVCOOP_PROP_SWITCH_HOST_REFUSE",
     "Developer red arm of the switch drill (switch_drill=press on both peers); the host. 1 refuses every ask of the "
@@ -64,3 +68,7 @@ CFG_FLAG(prop_act_bind_live, "prop_act_bind_live", "dev", false, "VOTVCOOP_PROP_
     "Developer red arm of the switch drill (switch_drill=bindquiet on both peers); the client. 1 writes a state held for a copy "
     "not bound yet, at the bind, as the live state it arrived as, so a lamp clicks for a switch it never saw pressed and the "
     "drill must FAIL. 0 = it is written as a snapshot, with no transition and no click, as designed.")
+CFG_FLAG(prop_switch_oil_lamp_off, "prop_switch_oil_lamp_off", "dev", false, "VOTVCOOP_PROP_SWITCH_OIL_LAMP_OFF",
+    "Developer red arm of the switch drill (switch_drill=oillamp on both peers); the client. 1 takes the oil lamp out of the "
+    "Switch family on this peer, so its press runs on the client's copy unasked and the drill must FAIL there. 0 = the press "
+    "is cancelled on the copy and asked, as designed.")

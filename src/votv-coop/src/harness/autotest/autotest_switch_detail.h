@@ -21,6 +21,7 @@ inline constexpr const char* kTagSmoke = "switch-smoke";
 inline constexpr const char* kTagToggle = "switch-toggle";
 inline constexpr const char* kTagLevel = "switch-level";
 inline constexpr const char* kTagBind = "switch-bindquiet";
+inline constexpr const char* kTagOilLamp = "switch-oillamp";
 inline constexpr int kStepSec = 120;
 inline constexpr int kWalkSec = 300;       // the director's own deadline bounds a walk; the wait for its end is longer
 inline constexpr float kReachCm = 150.f;   // the client's walk ends this near a prop
@@ -139,5 +140,7 @@ void RunLevelHost();
 void RunLevelClient();
 void RunBindHost();
 void RunBindClient();
+void RunOilLampHost();   // oillamp: autotest_switch_oillamp.cpp
+void RunOilLampClient();
 
 }  // namespace harness::autotest::switch_drill

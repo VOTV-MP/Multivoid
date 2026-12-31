@@ -773,6 +773,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_kerfuromega_col_c", L"intcoms_applycolor", L"prop_kerfuromega_col_c.intcoms_applycolor", 0xad83a6c162564892ull, 0xe1aeca05f70afb32ull},
     {L"prop_kerfuromega_col_gamer_c", L"actionoptionindex", L"prop_kerfuromega_col_gamer_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0xfae8c519e95c98dbull},
     {L"prop_lambert_c", L"healing", L"prop_lambert_c.healing", 0x6a2d5d90ab51fa2dull, 0xc027dcda34054ddbull},
+    {L"prop_lamp_c", L"upd", L"prop_lamp_c.upd", 0x6a2d5d90ab51fa2dull, 0xe86984b41fb898cbull},
     {L"prop_landmine_c", L"bndevt__prop_landmine_cylinder_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", L"prop_landmine_c.bndevt__prop_landmine_cylinder_k2node_componentboundevent_1_componentendoverlapsignature__delegatesignature", 0x164c4786b720ded5ull, 0xc5ca72431510096dull},
     {L"prop_lemonade_c", L"executeubergraph_prop_lemonade", L"prop_lemonade_c.executeubergraph_prop_lemonade", 0xd3c93c9d2749b427ull, 0xc00c85cec3696ebdull},
     {L"prop_librarian_c", L"attemptignite", L"prop_librarian_c.attemptignite", 0x6a2d5d90ab51fa2dull, 0x0536eed23ba18e48ull},
