@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/interactables/desk_input_sync.h"
 #include "coop/interactables/desk_snd_fx.h"
+#include "coop/interactables/signal_sync.h"  // RowIdentity
 #include "coop/net/session.h"
 
 #include "ue_wrap/desk/console_desk.h"
@@ -150,8 +151,24 @@ void OnFinPost(void* /*self*/, void* /*function*/, void* /*params*/) {
     g_finDepth.fetch_sub(1, std::memory_order_relaxed);
 }
 
+// A signal is named by what it holds: the peers' lists differ in order for a moment after every delete, and for good after
+// a rename, which puts the row at the end of every list but its author's.
+uint64_t RowAt(int32_t index) { return coop::signal_sync::RowIdentity(index); }
+
+// Where the play's signal stands in this peer's list, -1 while it is not there. A row its author could not read is taken by
+// the author's index.
+int32_t IndexOfRow(const coop::net::PlayDeckEventPayload& p) {
+    const int32_t count = ue_wrap::saved_signals::Count();
+    if (p.row == 0) return p.selectIndex < count ? p.selectIndex : -1;
+    if (RowAt(p.selectIndex) == p.row) return p.selectIndex;
+    for (int32_t i = 0; i < count; ++i)
+        if (RowAt(i) == p.row) return i;
+    return -1;
+}
+
 void SendEdge(coop::net::Session* s, uint8_t op, int32_t idx, uint32_t gen) {
     coop::net::PlayDeckEventPayload p{};
+    if (op == 0) p.row = RowAt(idx);
     p.op = op;
     p.selectIndex = idx;
     p.gen = gen;
@@ -161,7 +178,7 @@ void SendEdge(coop::net::Session* s, uint8_t op, int32_t idx, uint32_t gen) {
         s->SendReliableToSlot(0, coop::net::ReliableKind::PlayDeckEvent, &p, sizeof(p));
 }
 
-void ApplyPlay(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
+void ApplyPlay(const coop::net::PlayDeckEventPayload& p, int32_t index, uint8_t senderSlot) {
     CD::Scalars sc;
     if (!CD::EnsureResolved() || !CD::Instance() || !CD::ReadScalars(sc)) {
         UE_LOGW("deck_play: desk unavailable for play gen=%u", p.gen);
@@ -174,7 +191,7 @@ void ApplyPlay(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
     // Prime the input mirror before playback so the selection never echoes.
     coop::net::DeskInputPayload ip{};
     ip.field = static_cast<uint8_t>(coop::net::DeskInputField::PlaySelectIndex);
-    ip.intVal = p.selectIndex;
+    ip.intVal = index;
     coop::desk_input_sync::OnDeskInput(ip, senderSlot);
     {
         coop::desk_snd_fx::ScopedWireApply guard;
@@ -188,7 +205,7 @@ void ApplyPlay(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
     if (g_wireActivated) g_view.soundedGen = p.gen;
     static uint64_t s_n = 0;
     UE_LOGI("deck_play: applied play idx=%d gen=%u from slot %u (n=%llu)",
-            p.selectIndex, p.gen, senderSlot, (unsigned long long)(++s_n));
+            index, p.gen, senderSlot, (unsigned long long)(++s_n));
 }
 
 }  // namespace
@@ -302,13 +319,15 @@ void Tick() {
     }
 }
 
-void OnSignalAppended(int32_t count) {
-    if (!g_pending || count <= g_pending->play.selectIndex) return;
+void OnSignalAppended() {
+    if (!g_pending) return;
+    const int32_t index = IndexOfRow(g_pending->play);
+    if (index < 0) return;
     const PendingPlay pending = *g_pending;
     g_pending.reset();
     auto* s = g_session.load(std::memory_order_acquire);
     if (s && s->connected() && Clock::now() < pending.deadline)
-        ApplyPlay(pending.play, pending.senderSlot);
+        ApplyPlay(pending.play, index, pending.senderSlot);
 }
 
 void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
@@ -323,16 +342,16 @@ void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot) {
     if (p.op == 0) {
         if (g_pending && p.gen <= g_pending->play.gen) return;
         g_pending.reset();
-        const int32_t count = ue_wrap::saved_signals::Count();
-        if (count <= p.selectIndex) {
+        const int32_t index = IndexOfRow(p);
+        if (index < 0) {
             g_view.earlyGen = p.gen;
             static const bool s_waitOff = coop::config::ResolveFlag(::coop::config_registry::rows::deck_row_wait_off);
             if (s_waitOff) return;
             g_pending = PendingPlay{p, senderSlot, Clock::now() + kRowWait};
-            UE_LOGI("deck_play: waiting for row idx=%d gen=%u count=%d", p.selectIndex, p.gen, count);
+            UE_LOGI("deck_play: waiting for row %016llx idx=%d gen=%u", static_cast<unsigned long long>(p.row), p.selectIndex, p.gen);
             return;
         }
-        ApplyPlay(p, senderSlot);
+        ApplyPlay(p, index, senderSlot);
         return;
     }
 

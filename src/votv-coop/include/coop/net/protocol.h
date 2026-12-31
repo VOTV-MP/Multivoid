@@ -6058,8 +6058,10 @@ struct PlayDeckEventPayload {
     uint8_t  _pad[3];      // 3
     int32_t  selectIndex;  // 4 -- play: the presser's validated play_selectIndex; stop: -1
     uint32_t gen;          // 4 -- play: the minted playback generation; stop: the gen it ends
+    uint32_t _pad2;        // 4
+    uint64_t row;          // 8 -- play: the signal's content hash (coop/interactables/signal_wire), 0 = unreadable; stop: 0
 };
-static_assert(sizeof(PlayDeckEventPayload) == 12, "PlayDeckEventPayload must be 12 bytes");
+static_assert(sizeof(PlayDeckEventPayload) == 24, "PlayDeckEventPayload must be 24 bytes");
 
 // The desk modules lane (PhysModsState).
 struct PhysModsStatePayload {

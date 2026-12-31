@@ -43,8 +43,8 @@ void Tick();
 // sounding here, which the waiting one had replaced on its author's deck.
 void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot);
 
-// The game accepted an append and the list now holds count rows.
-void OnSignalAppended(int32_t count);
+// The game accepted an append to the saved signals.
+void OnSignalAppended();
 void OnPeerLeft(int slot);
 
 // Full state reset (gen counters, ring, self-test latch). Wired into the

@@ -42,6 +42,10 @@ bool JoinSnapshotCaptured(int peerSlot);
 // not parked for the settle. Game thread.
 bool Settled();
 
+// The hash that names the row standing at `index` on every peer: the one it was sent under, which the game's own copy of the row
+// may not hash to on this one; its own content's when it was not received. 0 when there is no such row. Game thread.
+uint64_t RowIdentity(int32_t index);
+
 // Slot teardown (roster row transition): drop the leaver's half-assemblies +
 // seed bracket so a recycled occupant can never inherit them.
 void OnDisconnectSlot(int peerSlot);
