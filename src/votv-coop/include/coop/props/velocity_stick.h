@@ -7,9 +7,9 @@
 // sender alive and driving the prop, the stick near the host's copy) and sticks its copy. The host's Hit sticks the host's
 // copy unless a client's row drives it. A stick or unstick made on the host goes to every client (VelocityStick, with the
 // struck prop's key); a receiver freezes, attaches and plays the cue, or unfreezes. A joiner is sent every stuck prop at
-// its world-ready, without the cue. A row whose prop is not here yet waits for the copy's bind (OnBound); the element's end,
-// a new world and a disconnect drop it. A prop loaded stuck from the save is no stick made here: only a component whose Hit
-// ran on this peer commits one. Game thread.
+// its world-ready, without the cue. A row whose prop, or struck prop, is not here yet waits until both have bound (OnBound);
+// the blade element's end, a new world and a disconnect drop it. A prop loaded stuck from the save is no stick made here: only
+// a component whose Hit ran on this peer commits one. Game thread.
 #pragma once
 
 #include <cstdint>
@@ -27,7 +27,8 @@ void Install(coop::net::Session* session);
 // CLIENT: the host's stick or unstick, checked by the dispatch. Game thread.
 void OnState(const coop::net::VelocityStickPayload& p);
 
-// CLIENT: a prop element's copy bound here; the row that came before it is applied to it. Game thread.
+// CLIENT: a prop element's copy bound here; a row that waited for it, as its prop or as the struck one, is applied once
+// both are here. Game thread.
 void OnBound(uint32_t eid, void* actor);
 
 // The element ended: a row that waited for its bind goes with it.

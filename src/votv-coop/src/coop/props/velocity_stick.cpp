@@ -92,9 +92,10 @@ std::unordered_map<void*, Stuck> g_stuck;
 // Components whose Hit ran here and has not committed yet: only their ubergraph's frozen prop is a stick made here. A
 // prop loaded stuck from the save is frozen too (measured: the host told nine sticks at load, a client asked of them).
 std::unordered_map<void*, ue_wrap::CachedObjRef> g_hitRan;
-// CLIENT: rows whose prop is not here yet, by element id; the newest of an element waits for its bind.
+// CLIENT: rows whose prop, or the prop they hang it from, is not here yet, by the blade's element id; the newest of an
+// element waits for the binds.
 std::unordered_map<uint32_t, N::VelocityStickPayload> g_parked;
-constexpr size_t kMaxParked = 512;   // a backstop; each row leaves at its copy's bind or its element's end
+constexpr size_t kMaxParked = 512;   // a backstop; each row leaves at the last bind it waits for or its element's end
 Counts g_counts{};
 
 bool IsHost() { return g_session && g_session->role() == N::Role::Host; }
@@ -164,18 +165,28 @@ void* Resolve(const N::WireKey& key, uint32_t eid) {
     return a;
 }
 
-// Makes this copy's stick the payload's: frozen at its pose, hung from the struck prop's copy, and with a live stick its
-// cue. An unstick runs the prop's own awakeUnfreeze (frozen and sleep off, detached, init).
-void Apply(void* prop, const N::VelocityStickPayload& p) {
+// The copy of the prop a row names as struck; null when it names none or it is not here.
+void* StruckOf(const N::VelocityStickPayload& p) {
+    const std::wstring sk = N::StringFromWireKey(p.struckKey);
+    return sk.empty() ? nullptr : coop::prop_key_index::Find(sk);
+}
+
+// Whether a stick row hangs its prop from one that is not here.
+bool AwaitsStruck(const N::VelocityStickPayload& p, void* struck) {
+    return p.stuck != N::kVelocityFreed && p.struckKey.len && !struck;
+}
+
+// Makes this copy's stick the payload's: frozen at its pose, hung from the struck prop's copy (`struck`, else the one the
+// row names), and with a live stick its cue. An unstick runs the prop's own awakeUnfreeze (frozen and sleep off,
+// detached, init).
+void Apply(void* prop, const N::VelocityStickPayload& p, void* struck = nullptr) {
     g_applying = true;
     if (p.stuck != N::kVelocityFreed) {
         E::SetActorLocation(prop, ue_wrap::FVector{p.x, p.y, p.z});
         E::SetActorRotation(prop, ue_wrap::FRotator{p.pitch, p.yaw, p.roll});
         if (!ue_wrap::prop::IsFrozen(prop))
             ue_wrap::prop::CallBaseSetPropProps(prop, ue_wrap::prop::IsStatic(prop), true, ue_wrap::prop::IsSleeping(prop));
-        const std::wstring sk = N::StringFromWireKey(p.struckKey);
-        if (void* const struck = sk.empty() ? nullptr : coop::prop_key_index::Find(sk))
-            E::AttachActorToActorKeepWorld(prop, struck, false);
+        if (void* const onto = struck ? struck : StruckOf(p)) E::AttachActorToActorKeepWorld(prop, onto, false);
         NoteStuck(prop, p.struckKey);
         if (p.stuck == N::kVelocityStuck)
             if (void* const cue = StickCue())
@@ -316,7 +327,9 @@ void Install(N::Session* session) {
 
 void OnState(const N::VelocityStickPayload& p) {
     if (!g_session) return;
-    if (void* const prop = Resolve(p.key, p.eid)) {
+    void* const prop = Resolve(p.key, p.eid);
+    // A row that must wait has an element id to wait under; one without it is applied as far as this peer can.
+    if (prop && !(p.eid && AwaitsStruck(p, StruckOf(p)))) {
         g_parked.erase(p.eid);   // a row applied now is newer than one that waited
         Apply(prop, p);
         ++g_counts.applied;
@@ -327,12 +340,26 @@ void OnState(const N::VelocityStickPayload& p) {
 
 void OnBound(uint32_t eid, void* actor) {
     if (g_parked.empty() || !g_session || IsHost() || !actor) return;
-    const auto it = g_parked.find(eid);
-    if (it == g_parked.end()) return;
-    const N::VelocityStickPayload row = it->second;
-    g_parked.erase(it);
-    Apply(actor, row);
-    ++g_counts.applied;
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
+    // The bound prop may be a waiting row's own or the one it struck: the row is applied once both are here.
+    for (auto it = g_parked.begin(); it != g_parked.end();) {
+        const N::VelocityStickPayload& row = it->second;
+        const bool own = it->first == eid;
+        const bool isStruck = row.struckKey.len && N::StringFromWireKey(row.struckKey) == key;
+        if (!own && !isStruck) {
+            ++it;
+            continue;
+        }
+        void* const prop = own ? actor : Resolve(row.key, row.eid);
+        void* const struck = isStruck ? actor : StruckOf(row);
+        if (!prop || AwaitsStruck(row, struck)) {
+            ++it;
+            continue;
+        }
+        Apply(prop, row, struck);
+        ++g_counts.applied;
+        it = g_parked.erase(it);
+    }
 }
 
 void OnElementEnded(uint32_t eid) { g_parked.erase(eid); }
