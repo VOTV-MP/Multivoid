@@ -11,7 +11,7 @@
 // run on the game thread (net_pump::Tick asserts GT). Receiver-side mirror drive
 // is npc_mirror.cpp; the destroy observer and lifecycle stay in npc_sync.cpp.
 
-#include "coop/creatures/npc_pose_rest.h"  // Due: a creature standing still is not streamed
+#include "coop/creatures/npc_pose_rest.h"  // a creature standing still is not streamed
 #include "coop/creatures/npc_sync.h"
 #include "creature_show_looks.h"  // HiddenOnHost
 
@@ -106,6 +106,7 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
         p.retireOffEid = (offEid == coop::element::kInvalidId) ? 0u : static_cast<uint32_t>(offEid);
         if (s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::EntitySpawn, &p, sizeof(p))) {
             ++sent;
+            coop::npc_pose_rest::Tell(p.elementId);
             // The third NPC spawn send: a joiner's snapshot carries a creature that spawned while no peer was ready,
             // and from here on what a lane says of it has a mirror to find. Called on a success only: a slot that
             // failed says nothing of the spawn the other slots were sent.

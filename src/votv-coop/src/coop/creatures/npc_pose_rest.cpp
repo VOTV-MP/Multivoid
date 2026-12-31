@@ -25,9 +25,16 @@ constexpr float kLookCm = 5.f;
 struct Rest {
     N::EntityPoseSnapshot at{};   // the pose the last change was judged at: a slow drift adds up against it
     uint64_t changedMs = 0;
+    uint64_t againMs = 0;         // the last stretch of its rest began here
+    uint64_t second = 0;          // the second of its own it was last read in (Second)
     Counts counts;
 };
 std::unordered_map<uint32_t, Rest> g_rest;
+
+// The second a creature is in, its seconds shifted by its id, so a resting crowd does not share one tick.
+uint64_t Second(uint32_t id, uint64_t now) {
+    return (now + id * 37ull % kEveryMs) / kEveryMs;
+}
 
 // The drill's red arm: every pose goes.
 bool Off() {
@@ -58,12 +65,23 @@ bool Due(const N::EntityPoseSnapshot& snap) {
     if (first || Changed(snap, r.at)) {
         r.at = snap;
         r.changedMs = now;
+        r.second = Second(snap.elementId, now);
+        r.againMs = 0;
+    }
+    // The first read in each new second of its own begins a stretch, so a slow host skips none and a hitch does not
+    // bring a crowd onto one tick.
+    if (const uint64_t second = Second(snap.elementId, now); second != r.second) {
+        r.second = second;
+        r.againMs = now;
     }
     ++r.counts.offered;
-    // The stretches are spread over the second by the creature's id, so a resting crowd does not share one tick.
-    const bool due = Off() || now - r.changedMs < kHoldMs || (now + snap.elementId * 37ull) % kEveryMs < kKeepaliveMs;
+    const bool due = Off() || now - r.changedMs < kHoldMs || now - r.againMs < kKeepaliveMs;
     if (due) ++r.counts.due;
     return due;
+}
+
+void Tell(uint32_t elementId) {
+    if (const auto it = g_rest.find(elementId); it != g_rest.end()) it->second.changedMs = ::GetTickCount64();
 }
 
 void Trim(size_t tracked) {

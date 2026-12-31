@@ -1,10 +1,11 @@
 // coop/creatures/npc_pose_rest.h -- HOST: a creature standing still costs no pose stream.
 //
-// The pose stream (npc_pose_host) offers every tracked creature's pose each tick. One is due while it changed within
-// kHoldMs, and in a kKeepaliveMs stretch of each second otherwise. A mirror with no new pose holds its last target
-// (npc_pose_drive), so a skipped tick changes nothing on a client. The poses are unreliable and the net thread sends the
-// newest batch alone, so a change goes for a stretch of time and never for one tick: the pose a creature stops at
-// arrives though a batch was replaced before its send or a datagram was lost. Game thread.
+// The pose stream (npc_pose_host) offers the pose of each tracked creature it reads in a tick. One is due while it
+// changed within kHoldMs, and otherwise for kKeepaliveMs from the first read in each new second of its own (the seconds
+// are shifted by its id), so a slow host skips none. A mirror with no new pose holds its last target (npc_pose_drive),
+// so a skipped tick changes nothing on a client. The poses are unreliable and the net thread sends the newest batch
+// alone, so a change goes for a stretch of time and never for one tick: the pose a creature stops at arrives though a
+// batch was replaced before its send or a datagram was lost. Game thread.
 
 #pragma once
 
@@ -23,6 +24,9 @@ inline constexpr uint64_t kKeepaliveMs = 100;  // for this long
 
 // Whether this tick's pose goes. The creature is its elementId.
 bool Due(const coop::net::EntityPoseSnapshot& snap);
+
+// A guest was sent this creature's spawn: its pose goes as if it had changed, for the guest has none.
+void Tell(uint32_t elementId);
 
 // Forget the creatures that are gone, once they outnumber the `tracked` ones.
 void Trim(size_t tracked);
