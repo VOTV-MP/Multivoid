@@ -5,7 +5,7 @@
 // driven by the quiescence-drain order owner) and the local-consume helpers. The cached
 // destroy UFunction lives here, the destroy concept's own state; the convert path's
 // echo-destroy routes through DestroyEchoSuppressed (remote_prop_internal.h), so that TU
-// never touches it. ResolveLiveActorByEid stays in remote_prop.cpp (the drive, release and
+// never touches it. ResolveLiveActorByEid stands in remote_prop_bind.cpp (the drive, release and
 // convert paths share it). Game thread only (the event drain and the quiescence sweep); no
 // mutex.
 

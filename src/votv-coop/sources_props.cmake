@@ -65,6 +65,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/remote_prop.cpp
     src/coop/props/remote_prop_drive.cpp
     src/coop/props/unresolved_pose_ledger.cpp
+    src/coop/props/remote_prop_bind.cpp
     src/coop/props/remote_prop_convert.cpp
     src/coop/props/remote_prop_destroy.cpp
     src/coop/props/roomba_sync.cpp
