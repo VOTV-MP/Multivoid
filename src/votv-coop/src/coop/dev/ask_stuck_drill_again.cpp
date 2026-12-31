@@ -107,7 +107,7 @@ void Go(Host next) {
 
 bool Late(uint64_t bound = kBoundMs) { return g_since && Now() - g_since > bound; }
 
-// Puts crowbars 1..count between the two players. False when one could not be put.
+// Puts crowbars 1..count in front of the guest. False when one could not be put.
 bool PutCrowbars(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int count) {
     for (int i = 1; i <= count; ++i) {
         g_prop[i].Set(SpawnCrowbar(me, guest, i));

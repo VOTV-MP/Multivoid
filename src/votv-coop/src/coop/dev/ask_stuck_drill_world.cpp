@@ -30,19 +30,21 @@ namespace LS = ue_wrap::lightswitch;
 namespace DP = coop::dev::drill_props;
 namespace CF = coop::dev::container_fixture;
 
-constexpr float kPropGapCm = 60.f;      // crowbars side by side across the line between the players
+constexpr float kAheadCm = 125.f;       // from the guest towards the host
+constexpr float kPropGapCm = 60.f;      // crowbars side by side across that line
 constexpr float kBoxAsideCm = 240.f;    // the box, past the last crowbar
 constexpr float kFloorDownCm = 400.f;   // how far under the guest's middle the floor is looked for
 constexpr float kMinColumnCm = 20.f;    // a floor nearer than this to the column's start is inside geometry
 constexpr float kDropCm = 40.f;         // above the floor, so the prop settles
 constexpr std::string_view kChatMark = "[ask-stuck drill]";
 
-// The point `aside` cm off the middle of the two players, square to the line between them.
+// The point `aside` cm off the line from the guest to the host, kAheadCm along it from the guest: the guest takes, and
+// on a loaded save the host stands at its bed, the guest at the gate, so the middle between them is no one's reach.
 ue_wrap::FVector Beside(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, float aside) {
-    const float x = guest.X - me.X, y = guest.Y - me.Y;
+    const float x = me.X - guest.X, y = me.Y - guest.Y;
     const float len = std::sqrt(x * x + y * y);
-    const float nx = len > 1.f ? -y / len : 1.f, ny = len > 1.f ? x / len : 0.f;
-    return {(me.X + guest.X) * 0.5f + nx * aside, (me.Y + guest.Y) * 0.5f + ny * aside, guest.Z};
+    const float ux = len > 1.f ? x / len : 1.f, uy = len > 1.f ? y / len : 0.f;
+    return {guest.X + ux * kAheadCm - uy * aside, guest.Y + uy * kAheadCm + ux * aside, guest.Z};
 }
 
 uint32_t HashOf(const std::wstring& key) {

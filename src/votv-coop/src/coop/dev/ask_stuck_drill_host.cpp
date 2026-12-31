@@ -1,5 +1,5 @@
 // coop/dev/ask_stuck_drill_host.cpp -- the host's steps, each started by the guest's word or by the host's own event: it
-// puts the crowbars between the two players, sends their ids, holds the arm's cause when the guest says it is ready, logs
+// puts the crowbars in front of the guest, sends their ids, holds the arm's cause when the guest says it is ready, logs
 // what the judge did for every ask, lets the cause go and judges the letters. A bound only says what was not measured.
 //
 // The drill ticks ahead of the take judge (coop/prop_act_host) in the pump, and the guest's ready word travels ahead of
@@ -80,7 +80,7 @@ void Setup(coop::net::Session& session) {
         if (!g_prop[kBoxIndex].Get()) return Invalid(Miss::Spawn);
     }
     g_switch.Set(PickSwitch(g_switchHash));
-    Fact("host: arm %s, %d crowbars between the players%s, light switch %s", ArmName(CurrentArm()), kProps,
+    Fact("host: arm %s, %d crowbars in front of the guest%s, light switch %s", ArmName(CurrentArm()), kProps,
          CurrentArm() == Arm::Contents ? " and a gem box" : "", g_switch.Get() ? "picked" : "none (unread)");
     Go(St::Eids);
 }

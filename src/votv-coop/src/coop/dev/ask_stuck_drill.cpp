@@ -33,7 +33,7 @@ const char* Text(detail::Miss m) {
     static const char* const kText[] = {
         "nothing",
         "the guest's world and body never stood ready",
-        "a crowbar or the box could not be put between the players",
+        "a crowbar or the box could not be put in front of the guest",
         "a spawned prop never took an element id",
         "the box could not be filled",
         "the box's contents never went out to the guest",
