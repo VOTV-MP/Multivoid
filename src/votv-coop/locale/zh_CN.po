@@ -4626,7 +4626,7 @@ msgstr "以 #RRGGBB 表示的同一颜色，例如 #FF8900。留空：不使用�
 #: src/coop/player/player_profile_store.cpp
 #, c-format
 msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
-msgstr ""
+msgstr "无法打开 %1$s 的物品文件。该玩家的物品将从头开始，本次游戏中携带的东西都不会保存。原文件未作改动。"
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
@@ -4641,7 +4641,7 @@ msgstr "无法读取为 %1$s 保存的物品，因此该玩家的物品从头开
 #: src/coop/player/player_profile_store.cpp
 #, c-format
 msgid "The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back."
-msgstr ""
+msgstr "%1$s 的物品由较新版本的 Multivoid 保存。该玩家的物品将从头开始，本次游戏中携带的东西都不会保存。请更新 Multivoid 以找回原有物品。"
 
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."
@@ -4797,7 +4797,7 @@ msgstr "世界时钟暂不可用"
 
 #: src/coop/items/player_profile_notices.cpp
 msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
-msgstr ""
+msgstr "世界已保存，但访客的随身物品未能一并保存。正在重试。"
 
 #: src/ui/moderation_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
@@ -4990,7 +4990,7 @@ msgstr "该玩家已被封禁。可在“已封禁”标签页解除封禁。"
 #: src/coop/items/player_profile_notices.cpp
 #, c-format
 msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
-msgstr ""
+msgstr "此存档没有单独的访客物品记录，访客的随身物品取自存档“%s”。"
 
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
@@ -5406,7 +5406,7 @@ msgstr "这里授予的权限在你的服务器上对这位玩家一直有效，
 
 #: src/coop/items/player_profile_notices.cpp
 msgid "What your guests carry is stored now."
-msgstr ""
+msgstr "访客的随身物品现已保存。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When a co-op rule is changed. The host always reads what a guest changed."
