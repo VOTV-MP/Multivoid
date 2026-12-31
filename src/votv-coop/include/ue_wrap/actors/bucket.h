@@ -80,6 +80,9 @@ bool WriteConcrete(void* bucket, int32_t units, float dryTimer, bool dry);
 bool ReadBag(void* bag, int32_t& units, int32_t& maxUnits);
 bool WriteBagUnits(void* bag, int32_t units);
 
+// A water bucket's `height_interp`, the level its tick draws, easing toward `height`.
+bool WriteInterp(void* bucket, float value);
+
 // A trowel's carried concrete.
 bool ReadTrowel(void* trowel, int32_t& concrete);
 bool WriteTrowel(void* trowel, int32_t concrete);

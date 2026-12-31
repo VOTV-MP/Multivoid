@@ -4,6 +4,7 @@
 
 #include "bucket_internal.h"
 
+#include "coop/props/bucket_own_water.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
@@ -270,7 +271,7 @@ void HostTick(N::Session& s) {
 
 // The row of `actor` now, to one slot, numbered as the element's current row; an element no row was numbered for takes its first
 // number here, and is not marked sent, since its first row still goes to every peer.
-bool SendRowNow(int slot, void* actor) {
+bool SendRowNow(int slot, void* actor, uint8_t extraFlags = 0) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     const uint32_t eid = detail::EidOf(actor);
     N::BucketRow r{};
@@ -278,6 +279,7 @@ bool SendRowNow(int slot, void* actor) {
     Known& k = KnownOf(eid, actor);
     if (k.seq == 0) ++k.seq;
     r.seq = k.seq;
+    r.flags |= extraFlags;
     return SendBatch(*s, &r, 1, slot);
 }
 
@@ -329,9 +331,13 @@ bool Apply(void* actor, const N::BucketRow& r) {
     case N::kBucketPlain: {
         B::Plain p;
         if (!B::ReadPlain(actor, p) || r.level > p.maxHeight + 0.01f) return false;
-        B::WritePlain(actor, r.level, r.count, r.progress, (r.flags & N::kBucketAlcohol) != 0,
-                      (r.flags & N::kBucketAlcReady) != 0);
-        B::CallUpd(actor);
+        // Water the copy holds that the host has not answered for stays: the row is kept as the host's last, not written.
+        const bool write = (r.flags & N::kBucketAnswer) ? coop::bucket_own_water::Answered(r.eid, r.level)
+                                                        : !coop::bucket_own_water::Holds(r.eid);
+        if (write) {
+            detail::WriteRowWater(actor, r);
+            B::CallUpd(actor);
+        }
         return true;
     }
     case N::kBucketConcrete:
@@ -362,7 +368,6 @@ void ApplyRow(void* actor, const N::BucketRow& r) {
     g_parked.erase(r.eid);   // a row applied now is newer than one that waited for the copy's bind
     g_hostRow[r.eid] = r;
     g_appliedSeq[r.eid] = r.seq;
-    detail::FillAnswered(r.eid, r.level);   // the host's row answers this player's fill ask, taken or refused
     g_firstSeq.try_emplace(r.eid, r.seq);
     Note(Count::RowsApplied);
 }
@@ -383,7 +388,7 @@ void Park(const N::BucketRow& r) {
 
 // Everything either role keeps of one element ends with it.
 void EndElement(uint32_t eid) {
-    detail::FillElementEnded(eid);
+    coop::bucket_own_water::Ended(eid);
     g_known.erase(eid);
     g_commitSeq.erase(eid);
     g_joinSeq.erase(eid);
@@ -438,6 +443,7 @@ void FollowWorld() {
     g_firstSeq.clear();
     g_warnedRefusedKeys.clear();
     g_owed.clear();
+    coop::bucket_own_water::Forget();
 }
 
 bool g_watchTried = false;
@@ -519,7 +525,7 @@ const N::BucketRow* HostRow(uint32_t eid) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    detail::InstallFill(session);
+    coop::bucket_own_water::Install(session);
     detail::RegisterRecordGate();
     RegisterWatches();
     detail::RegisterPinWatches();
@@ -551,9 +557,11 @@ uint32_t MarkDirty(void* actor) {
     return k.seq + 1;
 }
 
-bool SendRowTo(int slot, void* actor) {
+bool SendRowTo(int slot, void* actor) { return SendRowTo(slot, actor, 0); }
+
+bool SendRowTo(int slot, void* actor, uint8_t extraFlags) {
     if (!detail::IsHost() || B::KindOf(actor) == B::Kind::None) return false;
-    return SendRowNow(slot, actor);
+    return SendRowNow(slot, actor, extraFlags);
 }
 
 void OnPeerWorldReady(int slot) {
@@ -673,7 +681,7 @@ void OnStateWire(const uint8_t* bytes, size_t len, int senderSlot) {
 }
 
 void OnDisconnect() {
-    detail::EndFills();
+    coop::bucket_own_water::OnDisconnect();
     if (CountOf(Count::RowsSent) || CountOf(Count::RowsApplied))
         UE_LOGI("bucket_sync: session end -- rows sent %llu (join %llu), applied %llu, refused %llu",
                 static_cast<unsigned long long>(CountOf(Count::RowsSent)),
@@ -719,7 +727,7 @@ Red RedOf() {
         if (v == "alc") return Red::Alc;
         if (v == "judge") return Red::Judge;
         if (v == "dip") return Red::Dip;
-        if (v == "fill") return Red::Fill;
+        if (v == "level") return Red::Level;
         return Red::Off;
     }();
     return red;

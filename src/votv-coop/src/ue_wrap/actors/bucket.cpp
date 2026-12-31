@@ -232,6 +232,13 @@ bool WritePlain(void* bucket, float height, int32_t soap, float alcoholP, bool a
     return true;
 }
 
+bool WriteInterp(void* bucket, float value) {
+    const Layout* const l = LayoutOf(g_plain, bucket);
+    if (!l) return false;
+    *At<float>(bucket, l->f[kInterp]) = value;
+    return true;
+}
+
 bool ReadConcrete(void* bucket, Concrete& out) {
     const Layout* const l = LayoutOf(g_concrete, bucket);
     if (!l) return false;

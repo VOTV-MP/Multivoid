@@ -19,7 +19,8 @@ dry it. A bag gives or takes one unit of another bag. Before the lane, each peer
   `dry` and `dryTimer`, and a world bag's `units`. A held item is its holder's own and reaches the host in its drop's record.
 - A client's water bucket copy runs its own tick, for the water's look. At the tick's entry the host's last row is written
   into it (`coop/props/bucket_pin`), so what the copy's own code changed since lasts at most one tick and the water drawn is
-  the host's. A client's concrete bucket copy never runs its tick, and no peer's copy runs `deleteAlc`, which destroys the bread
+  the host's, but for water the copy took or lost where the client carries it, which is asked of the host (below). A client's
+  concrete bucket copy never runs its tick, and no peer's copy runs `deleteAlc`, which destroys the bread
   and sugar of a brew: the host's own brew destroys them and the destroy lane relays it.
 - A copy is a peer's by one rule (`coop/props/mirror_gate`): on a client every world copy but the one in the local hand, on
   the host the copy shown in a client's hand.
@@ -93,29 +94,32 @@ velocity and a scatter. The tipped pour reads neither `soap` nor the brew, so pl
 blob that lands cleans the grime whose box holds its hit point (`cleanSponge`), puts out fires near it and shorts a screen.
 A client's pour was its own world's (Ghezra/Multivoid issue 44): its blobs never crossed, its cleaning was a fall the host's
 judge refuses for want of a sponge (`coop/interactables/grime_judge`), and the host's copy, moved by the client's grab,
-never poured. Now (`coop/props/bucket_pour`, `BucketPourAsk`) a blob born near a bucket the client moves, and not a host
-blob's copy (bound to an element by the next frame), is sent to the host with its place and velocity and the copy's level
-after the pour, and removed on the client. The host takes it when the bucket is in the sender's grab, the blob within 3 m
-of its copy and the sender within sixty blobs a second: it spawns the blob itself, so every peer sees it and its cleaning,
-fire and short are the host's, and takes its water to the client's level, at least 2 and at most 6 a blob, refusing blobs
-once it is empty. `[V]` (`coop/dev/entity_probe`, `VOTVCOOP_ENTITY_PROBE=pour`, three peers on build 357): slot 1 grabbed
-a full bucket (36.6) and held it turned over a blood stain; the host spawned its 8 blobs and refused 3 past empty, its
-water fell to 0 on every peer, and the stain fell from 100 to 56.8 on the host, on slot 1 and on a slot that joined after.
+never poured. Now (`coop/props/bucket_pour`, `BucketPourAsk`) a blob born near a bucket the client moves, within half a
+second of water its copy lost on its own, and not a host blob's copy (bound to an element by the next frame), is sent to the
+host with its place and velocity and removed on the client; one born with no such fall is removed and not sent. The host
+takes it when the bucket is in the sender's grab, the blob within 3 m of its copy, the sender within sixty blobs a second and
+a fall it granted still owes one (half the fall plus one, for 2 s): it spawns the blob itself, so every peer sees it and its
+cleaning, fire and short are the host's. The water is the level's to carry, below `[?]`. `[V]`
+(`coop/dev/entity_probe`, `VOTVCOOP_ENTITY_PROBE=pour`, three peers on build 357, before the level lane): slot 1 grabbed a
+full bucket (36.6) and held it turned over a blood stain; the host spawned its 8 blobs, and the stain fell from 100 to 56.8
+on the host, on slot 1 and on a slot that joined after.
 
-## A carried bucket's fill
+## A carried bucket's water
 
-A bucket a client carries into water fills from the game's tick on the client's copy, and the host's row, written at that
-copy's next tick, took the water back. Now (`coop/props/bucket_fill`, `BucketFillAsk`) the pin reads the copy before it writes:
-a rise past the host's last row is asked of the host with the level reached, and the copy keeps its water until the host's
-answer, its row, which ends the ask; only a further rise asks again. A refused bucket waits 1 s before its next ask,
-doubling to 8 s on each refusal in a row (a copy floating in water fills at every tick of its own), and an ask with no
-answer in 3 s is given up. The host
-judges it on its own copy, by the game's own fill rule: the sender's body within 3 m of it, the copy upright, a water volume's
-box holding its bottom point, and the level no higher than that water's surface less its bottom point, nor `maxHeight`. A
-water volume is `waterVolume_C` or any loaded subclass of it, not frozen. Both
-the box and the surface are widened by 40 cm, as the host's copy of a carried bucket is its holder's hand mirror, which stands
-where the puppet's hand is. A fill is written, repainted (`upd`, which a copy in a client's hand does not tick) and sent as a
-row; a refusal sends the host's row to the sender, which puts its copy back.
+A bucket a client carries changes by the game's tick on the client's copy, up in standing water and down where the tipped rim
+cuts it, and the host's row, written at that copy's next tick, took the change back. Now (`coop/props/bucket_own_water`,
+`BucketLevelAsk`) the pin reads the copy: a rise past the host's last row, or a fall past it on a copy the player moves, is
+asked of the host with the level reached, one ask open per bucket, and the copy keeps its water until the host's answer, its
+row flagged `kBucketAnswer`; a level the copy has moved on to is asked next, 100 ms after the last at the soonest. A level
+the host did not take is put back and no change asked for 1 s, and an ask with no answer in 3 s is given up `[?]`. The host
+(`coop/props/bucket_level_judge`) reads twelve asks a second of a sender and judges each on its own copy. A rise is judged
+by the game's own fill rule: the sender's body within 3 m, the copy upright, a water volume's box holding its bottom point,
+and the level no higher than that water's surface less its bottom point, nor `maxHeight`; a water volume is `waterVolume_C`
+or any loaded subclass of it, not frozen, its box and surface widened by 40 cm, as the host's copy of a carried bucket
+stands where the puppet's hand is. A fall is granted to who moves the bucket, its grab or its syncer row, down to empty. A
+level written is repainted (`upd`, which a copy in a client's hand does not tick) and sent as a row. A row that lowers a
+copy's `height` lowers its drawn `height_interp` with it, so the copy pours nothing of the difference `[?]`. The drill is
+`bucket_fill_drill` (reds `bucket_red=pin` and `level`).
 
 ## A soap bar's uses
 

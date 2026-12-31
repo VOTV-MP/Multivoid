@@ -7,10 +7,13 @@
 //   HOST   -- sends a row for an element when a field of it changed past a row's worth, read after its own tick (a water or
 //             concrete bucket) or its transfer (a bag), and when a verb a client asked of it was applied (MarkDirty); one row per
 //             element per 100 ms at most, carrying its latest values and a per-element seq. A joiner is sent every element at
-//             its world-ready, each row numbered with the element's next seq like any other. A refused ask or a failed apply sends the asker alone the host's row (SendRowTo).
+//             its world-ready, each row numbered with the element's next seq like any other.
+//             A refused ask or a failed apply sends the asker alone the host's row (SendRowTo).
 //   CLIENT -- puts each row on its copy; a row for a copy not bound yet waits and applies at the bind (OnBound), unless a newer
 //             one was applied, and ends with the element. A water bucket copy's own tick runs (its visuals) with the host's last
-//             row written into it at the tick's entry (coop/props/bucket_pin); a concrete bucket copy's tick does not run. A
+//             row written into it at the tick's entry (coop/props/bucket_pin), but for water the copy took or lost on its
+//             own, which is asked of the host and answered (coop/props/bucket_own_water, coop/props/bucket_level_judge);
+//             a concrete bucket copy's tick does not run. A
 //             copy's verbs are asked of the host as prop_act families 6..11 (coop/props/prop_act_bucket*); a held item and a
 //             dropped one reach the host in the drop's record, which a gate judges (coop/props/bucket_record_gate).
 
@@ -46,12 +49,6 @@ void OnBound(uint32_t eid, void* actor);
 // row still waiting for its bind included.
 void OnElementEnded(uint32_t eid);
 
-// HOST: a client's BucketFillAsk (coop/dispatch/event_dispatch_prop_drive): water the sender's carried bucket took on its own
-// (bucket_fill.cpp). The host judges the level by the game's own fill rule on its own copy: upright, in a water volume, up to
-// that water's surface less its bottom point, inside its maxHeight; and the sender's body within reach. A fill is written on
-// the host's bucket, repainted and marked for a row; a refusal sends the host's row back to the sender, which ends its ask.
-void OnFillAsk(int senderSlot, uint32_t eid, float level);
-
 // CLIENT: a BucketState message off the wire. It is checked here (the sender, the length, the row count, the padding, every
 // type and float) and each row is applied or kept for its bind; a refusal is counted and said once per sender and cause.
 void OnStateWire(const uint8_t* bytes, size_t len, int senderSlot);
@@ -68,6 +65,8 @@ uint32_t MarkDirty(void* actor);
 // when the actor has no element id or the send was refused. A row refused for want of an id is owed to the slot by the record gate,
 // and goes at the mint of the id; an element no row was numbered for takes its first number here.
 bool SendRowTo(int slot, void* actor);
+// The same, with `extraFlags` set in the row (kBucketAnswer: the answer to a BucketLevelAsk).
+bool SendRowTo(int slot, void* actor, uint8_t extraFlags);
 
 // CLIENT (coop/props/prop_act_bucket_dip): this player's granted dip was replayed on `copy`, whose own code took the water or
 // the soap a second time. The host's last row is written back at once, so the copy changes once, when the dip's own row comes.
@@ -85,7 +84,7 @@ uint64_t CountOf(Count c);
 namespace dev {   // called only from src/coop/dev/ and the red sites; compiled always, inert unless called
 // The red arms of the bucket drill (config row bucket_red), each withholding one effect, never a refusal. Read once.
 //   Apply     a family's apply on the host writes nothing (prop_act_bucket*)
-//   Pin       a client copy's water is not put back at its tick (bucket_pin)
+//   Pin       a client copy's water is not put back at its tick, and a lowering row leaves the drawn level (bucket_pin)
 //   Tick      a client's plain bucket copy has its own tick refused (bucket_pin)
 //   Ctick     a client's concrete bucket copy runs its own tick (bucket_pin)
 //   Gate      a client's drop record for a bucket is taken without the gate (bucket_record_gate)
@@ -94,8 +93,8 @@ namespace dev {   // called only from src/coop/dev/ and the red sites; compiled 
 //   Alc       a client copy's deleteAlc is not refused (bucket_pin)
 //   Judge     a family's own check on the host is skipped (prop_act_bucket*)
 //   Dip       a replayed dip's own drop stays on the client's copy until its next tick (bucket_pin)
-//   Fill      water a client's carried bucket takes is not asked of the host (bucket_fill)
-enum class Red : uint8_t { Off, Apply, Pin, Tick, Ctick, Gate, Snapshot, Exact, Alc, Judge, Dip, Fill };
+//   Level     water a client's carried bucket loses on its own is not asked of the host (bucket_pin)
+enum class Red : uint8_t { Off, Apply, Pin, Tick, Ctick, Gate, Snapshot, Exact, Alc, Judge, Dip, Level };
 Red RedOf();
 
 // The seq the host's last MarkDirty of the element's row will carry (0 for none), the seq of the last row applied to the client's

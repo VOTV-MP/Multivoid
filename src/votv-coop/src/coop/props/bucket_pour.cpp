@@ -13,11 +13,10 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/props/bucket_sync.h"
+#include "coop/props/bucket_own_water.h"
 #include "coop/props/prop_damage_gate.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/remote_prop.h"
-#include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
@@ -44,7 +43,6 @@ namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace sg = ue_wrap::script_gate;
 namespace EL = coop::element;
-namespace B  = ue_wrap::bucket;
 namespace CR = ue_wrap::class_resolve;
 
 UE_FACT_FN(kRowBorn, "bucket_pour", L"prop_sponge_bucketPour_C", L"ReceiveBeginPlay", Declared);
@@ -55,16 +53,17 @@ constexpr const wchar_t* kBuckets[] = {L"prop_bucket_C", L"prop_bucket_mop_C"};
 constexpr float kNearCm = 150.f;      // CLIENT: a blob this near a bucket this client moves is its pour
 constexpr float kHostNearCm = 300.f;  // HOST: a blob this near the host's copy of the bucket (the rows lag the hand)
 constexpr float kMaxSpeed = 5000.f;   // HOST: a blob faster than this is no pour's
-constexpr float kPerBlob = 2.f;       // the least water one blob takes: the tick spawns one per 2 of the eased drop
-constexpr float kMaxPerBlob = 6.f;    // the most: the rim's cut empties more than the eased drop's blobs (a full bucket
-                                      // turned over spawns 12 for its 36)
+constexpr uint64_t kOwnFallMs = 500;  // CLIENT: blobs follow the copy's own fall by 0.1 s and end with its easing
 constexpr double kBlobsPerSec = 60.0; // HOST: a sender's budget, a full bucket's pour in about a second
 constexpr double kBurst = 60.0;
+constexpr uint64_t kSayEveryMs = 5000;  // HOST: a refusal line at most this often
 constexpr int kCap = 32;
 
 N::Session* g_session = nullptr;
 bool g_watched = false;
 Counts g_counts;
+uint64_t g_refusedSaidAt = 0;
+unsigned g_refusedSince = 0;
 
 // CLIENT: the blobs born this frame, judged next frame (a host blob's copy is bound by then).
 struct Born {
@@ -128,6 +127,7 @@ void OnBornPost(const sg::Call& c) {
 }
 
 // CLIENT: last frame's blobs of this client's pour, to the host; each removed here, since the host's spawn crosses back.
+// A blob born with no water the copy lost on its own is removed and not sent.
 void SendBorn() {
     if (g_born.empty()) return;
     N::BucketPourAskPayload p{};
@@ -136,16 +136,21 @@ void SendBorn() {
         if (g_session->SendReliable(N::ReliableKind::BucketPourAsk, &p, sizeof(p))) g_counts.asked += p.count;
         p.count = 0;
     };
+    const uint64_t now = NowMs();
     for (const Born& b : g_born) {
         void* const blob = b.blob.Get();
         void* const bucket = b.bucket.Get();
         if (!blob || !bucket || EidOf(blob)) continue;  // a host blob's copy: bound to its element
         const uint32_t eid = EidOf(bucket);
         if (!eid) continue;
+        const uint64_t fell = coop::bucket_own_water::FellAt(eid);
+        if (!fell || now - fell > kOwnFallMs) {
+            E::DestroyActor(blob);
+            ++g_counts.strays;
+            continue;
+        }
         if (p.count && p.eid != eid) flush();
         p.eid = eid;
-        B::Plain cw;
-        p.level = B::ReadPlain(bucket, cw) ? cw.height : -1.f;  // the copy's level after its pour
         ue_wrap::FVector at{}, lin{}, ang{};
         if (!E::TryGetActorLocation(blob, at)) continue;
         E::GetActorRootPhysicsVelocity(blob, lin, ang);
@@ -166,6 +171,18 @@ void SendBorn() {
 bool Finite(const N::BucketPourBlob& b) {
     return std::isfinite(b.px) && std::isfinite(b.py) && std::isfinite(b.pz) && std::isfinite(b.vx) &&
            std::isfinite(b.vy) && std::isfinite(b.vz);
+}
+
+// HOST: `blobs` refused; the line is said at most once per kSayEveryMs, with how many it stands for.
+void Refused(int slot, uint32_t eid, unsigned blobs, const char* why) {
+    g_counts.refused += blobs;
+    g_refusedSince += blobs;
+    const uint64_t now = NowMs();
+    if (g_refusedSaidAt && now - g_refusedSaidAt < kSayEveryMs) return;
+    UE_LOGW("bucket_pour: HOST slot %d's pour from eid %u refused (%s) -- %u blobs refused since the last line", slot, eid,
+            why, g_refusedSince);
+    g_refusedSaidAt = now;
+    g_refusedSince = 0;
 }
 
 }  // namespace
@@ -189,10 +206,8 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
     const bool moves = IsBucket(bucket) && (coop::remote_prop::IsDrivenBy(bucket, senderSlot) ||
                                             coop::prop_drive_host::ClientSyncerOf(p.eid) == senderSlot);
     ue_wrap::FVector at{};
-    B::Plain w;
-    if (!IsBucket(bucket) || !moves || !E::TryGetActorLocation(bucket, at) || !B::ReadPlain(bucket, w)) {
-        g_counts.refused += p.count;
-        UE_LOGW("bucket_pour: HOST slot %d's pour of %u blobs from eid %u refused (%s)", senderSlot, p.count, p.eid,
+    if (!IsBucket(bucket) || !moves || !E::TryGetActorLocation(bucket, at)) {
+        Refused(senderSlot, p.eid, p.count,
                 !IsBucket(bucket) ? "no bucket" : !moves ? "the bucket is not in the sender's grab" : "unread");
         return;
     }
@@ -201,13 +216,15 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
     bg.tokens = std::fmin(kBurst, bg.tokens + static_cast<double>(now - bg.at) / 1000.0 * kBlobsPerSec);
     bg.at = now;
     const CR::Resolved rc = CR::ResolveClass(kBlobClass, CR::AnyFamily(), CR::Load::Immediate);
-    int spawned = 0, refused = 0;
+    int spawned = 0;
+    unsigned refused = 0;
     for (uint8_t i = 0; i < p.count; ++i) {
         const N::BucketPourBlob& b = p.blobs[i];
         const ue_wrap::FVector pos{b.px, b.py, b.pz};
         const float speed2 = b.vx * b.vx + b.vy * b.vy + b.vz * b.vz;
+        // The fall the host granted (coop/props/bucket_level_judge) owes the blobs; the water itself is not touched here.
         if (!rc.cls || !Finite(b) || Dist2(pos, at) > kHostNearCm * kHostNearCm || speed2 > kMaxSpeed * kMaxSpeed ||
-            bg.tokens < 1.0 || w.height < kPerBlob) {
+            bg.tokens < 1.0 || !coop::bucket_own_water::SpendBlobCredit(senderSlot, p.eid)) {
             ++refused;
             continue;
         }
@@ -218,34 +235,26 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
         }
         E::SetComponentLinearVelocity(E::RootComponentOf(a), b.vx, b.vy, b.vz);
         bg.tokens -= 1.0;
-        w.height -= kPerBlob;
         ++spawned;
     }
     g_counts.spawned += static_cast<unsigned>(spawned);
-    g_counts.refused += static_cast<unsigned>(refused);
-    if (spawned) {
-        // The client's copy's level, where it lies between the least and the most its blobs may take.
-        const float most = w.height + 2.f * static_cast<float>(spawned) - kMaxPerBlob * static_cast<float>(spawned);
-        if (std::isfinite(p.level) && p.level >= 0.f && p.level < w.height) w.height = p.level < most ? most : p.level;
-        B::WritePlain(bucket, w.height < 0.f ? 0.f : w.height, w.soap, w.alcoholP, w.alcohol, w.alcReady);
-        // The bucket in a client's hand is a copy here, so its own tick never runs to repaint what the write
-        // changed: without the game's own repaint the water mesh keeps the level it showed before the pour (a
-        // bucket emptying on the client stayed visibly full on the host). bucket_sync's Apply repaints the same
-        // way; this write is the pour's, so it owes the same call.
-        B::CallUpd(bucket);
-        coop::bucket_sync::MarkDirty(bucket);
-    }
-    UE_LOGI("bucket_pour: HOST slot %d poured %d blobs from bucket eid %u (%d refused), the first at (%.0f,%.0f,%.0f) going "
-            "(%.0f,%.0f,%.0f); its water %.1f", senderSlot, spawned, p.eid, refused, p.blobs[0].px, p.blobs[0].py,
-            p.blobs[0].pz, p.blobs[0].vx, p.blobs[0].vy, p.blobs[0].vz, w.height < 0.f ? 0.f : w.height);
+    if (refused) Refused(senderSlot, p.eid, refused, "a blob out of bounds, past the budget or owed by no fall");
+    if (spawned)
+        UE_LOGI("bucket_pour: HOST slot %d poured %d blobs from bucket eid %u, the first at (%.0f,%.0f,%.0f) going "
+                "(%.0f,%.0f,%.0f)", senderSlot, spawned, p.eid, p.blobs[0].px, p.blobs[0].py, p.blobs[0].pz, p.blobs[0].vx,
+                p.blobs[0].vy, p.blobs[0].vz);
 }
 
+unsigned StrayBlobs() { return g_counts.strays; }
+
 void OnDisconnect() {
-    if (g_counts.asked || g_counts.spawned || g_counts.refused)
-        UE_LOGI("bucket_pour: session end -- client blobs asked %u; host blobs spawned %u, refused %u", g_counts.asked,
-                g_counts.spawned, g_counts.refused);
+    if (g_counts.asked || g_counts.spawned || g_counts.refused || g_counts.strays)
+        UE_LOGI("bucket_pour: session end -- client blobs asked %u, strays removed %u; host blobs spawned %u, refused %u",
+                g_counts.asked, g_counts.strays, g_counts.spawned, g_counts.refused);
     g_counts = Counts{};
     g_born.clear();
+    g_refusedSaidAt = 0;
+    g_refusedSince = 0;
     for (Budget& b : g_budget) b = Budget{};
 }
 
