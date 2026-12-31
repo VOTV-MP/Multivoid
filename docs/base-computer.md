@@ -37,8 +37,8 @@ world as they do ([players.md](players.md)): what was paid when the world was ga
 host that quits without saving loses the points and the record together, a quicksave and a copy of the save take the
 record along, a new save under a deleted save's name starts without it, and a save that takes another save's stored
 players does not take it. While the record cannot be read the host's own award is paid and a client's claim waits; after
-ten seconds the session goes on with what it pays itself and leaves the file as it is. A host alone pays and records its
-awards as ever.
+ten seconds claims and the host's own are paid from a list that lives for this session, and the file is left as it is. A
+host alone pays and records its awards as ever.
 
 As a pay joins that record while a guest is connected, everyone reads in the hint feed who earned it: the player's name, the
 achievement's or advancement's name as each player's own game shows it, and the points. A duplicate, a host alone and a

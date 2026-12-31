@@ -7,14 +7,7 @@
 //   * HOST: an award this save has paid is not paid again, its own or a claimed one; a new one is recorded and paid, a
 //     claimed one with the award of the host's own game table.
 // A claim waits for its sender's world to be ready and asks nothing of the player, who may be dead by the time it is
-// served.
-
-// The record of what was paid is the profile store's blob kPaidAwardsId, a line per award, so it keeps step with the world
-// as the players' profiles do: what was paid when the world was gathered is written when it is saved, a host that quits
-// without saving loses the points and the record of them together, a save under another name takes it along and a new save
-// clears it. While the store cannot answer for it, the host's own award is paid by the game and a client's claim waits, and
-// both join the list when it does; past the joiner's own bound (inventory_wait::OpenWait) it is held back for this world,
-// the list is this session's alone and nothing is written over the file.
+// served. A name with a character outside printable ASCII is left to the game, neither claimed nor recorded.
 
 // A pay that joins the record while a guest is connected is told: the host says who earned it in its own feed and sends the
 // facts to every world-ready client (AwardPaid), which words them with its own table's name. Not for a duplicate, a host alone
@@ -39,6 +32,13 @@ namespace coop::award_share {
 void Install(coop::net::Session* session);
 
 // HOST: the queued claims paid, at a bounded rate per sender; what waits for the record asked for once a second.
+//
+// The record of what was paid is the profile store's blob kPaidAwardsId, a line per award, so it keeps step with the world
+// as the players' profiles do: what was paid when the world was gathered is written when it is saved, a host that quits
+// without saving loses the points and the record of them together, a save under another name takes it along and a new save
+// clears it. While the store cannot answer for it, the host's own award is paid by the game and a client's claim waits, and
+// both join the list when it does; past the joiner's own bound (inventory_wait::OpenWait) it is held back for this world,
+// the list is this session's alone and nothing is written over the file.
 void Tick(coop::net::Session& session);
 
 // HOST: a client's claim, its fields checked and queued.

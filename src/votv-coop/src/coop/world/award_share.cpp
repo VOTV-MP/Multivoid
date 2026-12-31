@@ -64,7 +64,7 @@ struct Owed {
     bool claim = false;
     uint8_t slot = 0;   // a claim's sender
     uint16_t playerNo = 0;   // and who held the slot then
-    std::string nick;
+    std::wstring nick;
 };
 std::vector<Owed> g_owed;
 coop::inventory_wait::OpenWait g_wait;   // since the store first answered Busy
@@ -81,10 +81,17 @@ N::RefusalTally g_tally{"award_share"};
 
 const char* What(AW::Kind kind) { return kind == AW::Kind::Achievement ? "achievement" : "advancement"; }
 
-// The name as the wire and the record hold it: printable ASCII, which every name in the game's tables is.
+// Whether the wire and the record can hold `name`: printable ASCII. A name with any other character is left to the game.
+bool Printable(const std::wstring& name) {
+    for (const wchar_t ch : name)
+        if (ch < 0x20 || ch > 0x7E) return false;
+    return true;
+}
+
+// The name as the wire and the record hold it, of a name Printable has passed.
 std::string Ascii(const std::wstring& name) {
     std::string s;
-    for (const wchar_t ch : name) s.push_back(ch >= 0x20 && ch <= 0x7E ? static_cast<char>(ch) : '?');
+    for (const wchar_t ch : name) s.push_back(static_cast<char>(ch));
     return s;
 }
 
@@ -168,8 +175,8 @@ bool SayPaid(uint8_t slot, AW::Kind kind, const std::string& name, int32_t point
     const std::string nick = coop::text::ToUtf8(coop::roster_ledger::DisplayName(slot));
     const std::string what = coop::text::ToUtf8Exact(title);
     const char* const words = kind == AW::Kind::Achievement
-                                  ? l10n::T("%1$s earned the achievement \"%2$s\": %3$d points for everyone")
-                                  : l10n::T("%1$s earned the advancement \"%2$s\": %3$d points for everyone");
+                                  ? l10n::T("%1$s earned the achievement \"%2$s\": +%3$d points to the shared balance")
+                                  : l10n::T("%1$s earned the advancement \"%2$s\": +%3$d points to the shared balance");
     char line[256];
     l10n::Fmt(line, sizeof(line), words, nick.c_str(), what.c_str(), points);
     if (coop::hint_feed::Say(line, coop::hint_feed::Kind::SharedWork)) {
@@ -225,6 +232,11 @@ sg::Verdict OnAddPointsPre(const sg::Call& c) {
     AW::Kind kind{};
     std::wstring wide;
     if (!AwardOfCall(c, kind, wide)) return sg::Verdict::Run;
+    if (!Printable(wide)) {
+        UE_LOGW("award_share: the %s '%ls' has a name the wire cannot hold -- the game pays this machine's own balance, not shared",
+                What(kind), wide.c_str());
+        return sg::Verdict::Run;
+    }
     const std::string name = Ascii(wide);
     if (!host) {
         N::AwardClaimPayload p{};
@@ -275,15 +287,20 @@ bool Judge(const Owed& o) {
     if (Paid(line) || (o.kind == AW::Kind::Advancement && entry.completed && !g_paid.count(line))) {
         ++g_counts.duplicates;
         UE_LOGI("award_share: HOST slot %u's %s '%s' (%s) was paid in this save already -- not paid again",
-                static_cast<unsigned>(o.slot), What(o.kind), o.name.c_str(), o.nick.c_str());
+                static_cast<unsigned>(o.slot), What(o.kind), o.name.c_str(), ue_wrap::log::Name(o.nick).c_str());
+        return false;
+    }
+    // Paid first: the line joins the record only once its points are in the balance.
+    if (entry.award > 0 && !ue_wrap::economy::AddPoints(entry.award)) {
+        UE_LOGW("award_share: HOST slot %u's %s '%s' (%s) could not be paid its %d -- nothing recorded",
+                static_cast<unsigned>(o.slot), What(o.kind), o.name.c_str(), ue_wrap::log::Name(o.nick).c_str(), entry.award);
         return false;
     }
     g_paid.insert(line);
     if (entry.award <= 0) return true;
     ++g_counts.paid;
-    const bool ok = ue_wrap::economy::AddPoints(entry.award);
-    UE_LOGI("award_share: HOST slot %u's %s '%s' (%s) pays %d into the balance (ok=%d)", static_cast<unsigned>(o.slot),
-            What(o.kind), o.name.c_str(), o.nick.c_str(), entry.award, ok ? 1 : 0);
+    UE_LOGI("award_share: HOST slot %u's %s '%s' (%s) pays %d into the balance", static_cast<unsigned>(o.slot),
+            What(o.kind), o.name.c_str(), ue_wrap::log::Name(o.nick).c_str(), entry.award);
     // A claimer who has left is paid to the balance and not told of: the slot holds nobody, or the next player.
     if (coop::roster_ledger::Get(o.slot).playerNo == o.playerNo) Tell(o.slot, o.kind, o.name);
     return true;
@@ -320,7 +337,7 @@ void Execute(const N::AwardClaimPayload& p, uint8_t slot) {
     o.claim = true;
     o.slot = slot;
     o.playerNo = coop::roster_ledger::Get(slot).playerNo;
-    o.nick = coop::text::ToUtf8(coop::roster_ledger::DisplayName(slot));
+    o.nick = coop::roster_ledger::DisplayName(slot);
     AW::Entry entry;
     // The drill's red: only the entries of the host's own lists are known, which an entry joins at its first progress.
     static const bool s_listsOnly = coop::config::ResolveFlag(coop::config_registry::rows::award_table_off);
@@ -374,8 +391,9 @@ void OnClaim(N::Session& session, const N::AwardClaimPayload& p, uint8_t senderS
     if (session.role() != N::Role::Host || senderSlot < 1 || senderSlot >= N::kMaxPeers) return;
     bool printable = p.len > 0 && p.len <= sizeof(p.name);
     for (uint8_t i = 0; printable && i < p.len; ++i) printable = p.name[i] >= 0x20 && p.name[i] <= 0x7E;
-    if ((p.kind != static_cast<uint8_t>(AW::Kind::Achievement) && p.kind != static_cast<uint8_t>(AW::Kind::Advancement)) || !printable)
-        return Refuse(senderSlot, "a claim of no kind or an unprintable name");
+    const bool kindOk =
+        p.kind == static_cast<uint8_t>(AW::Kind::Achievement) || p.kind == static_cast<uint8_t>(AW::Kind::Advancement);
+    if (!kindOk || !printable) return Refuse(senderSlot, "a claim of no kind or an unprintable name");
     N::AwardClaimPayload copy = p;
     if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxQueued)) Refuse(senderSlot, "the claimer's queue is full");
 }

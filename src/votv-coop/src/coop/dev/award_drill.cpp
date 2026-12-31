@@ -94,7 +94,8 @@ bool Complete(void* me, const std::wstring& name) {
         if (!AW::Find(TheKind(), name, e)) return false;
         if (e.completed) return true;
         ue_wrap::ParamFrame f(fn);
-        if (!cdo || !f.valid() || !f.Set<R::FName>(adv ? L"advancement" : L"achievement", ue_wrap::fname_utils::StringToFName(name)) ||
+        const R::FName entry = ue_wrap::fname_utils::StringToFName(name);
+        if (!cdo || !f.valid() || !f.Set<R::FName>(adv ? L"advancement" : L"achievement", entry) ||
             !f.Set<void*>(L"__WorldContext", me) || !ue_wrap::Call(cdo, f))
             return false;
     }
