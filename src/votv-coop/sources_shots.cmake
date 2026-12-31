@@ -8,6 +8,7 @@ set(VOTVCOOP_SHOTS_SOURCES
     src/coop/dispatch/event_dispatch_shots.cpp
     src/coop/shots/rpg_sync.cpp
     src/coop/shots/shot_classes.cpp
+    src/coop/shots/shot_copies.cpp
     src/coop/shots/shot_counters.cpp
     src/coop/shots/shot_cue.cpp
     src/coop/shots/shot_effect.cpp
@@ -22,4 +23,5 @@ set(VOTVCOOP_SHOTS_SOURCES
     src/coop/shots/shot_show_rpg.cpp
     src/coop/shots/shot_view.cpp
     src/coop/shots/shot_wire.cpp
+    src/coop/shots/viewer_world.cpp
 )

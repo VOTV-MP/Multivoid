@@ -24,11 +24,11 @@
 #include "coop/requester_feedback/requester_feedback.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
-#include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_hosted.h"
 #include "coop/shots/shot_ring.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_wire.h"
+#include "coop/shots/viewer_world.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -452,7 +452,7 @@ ring::Entry& AddToRing(SlotState& st, const ring::Entry& e, uint64_t now) {
 
 void RememberRpgViewers(ring::Entry& e) {
     if (e.row != kRpgRow) return;
-    e.cueMask.ForEach([&](int slot) { e.rpgViewerWorld[slot] = rpg::ViewerWorld(slot); });
+    e.cueMask.ForEach([&](int slot) { e.rpgViewerWorld[slot] = viewer_world::Of(slot); });
 }
 
 // MTA has a bullet packet and a projectile packet (CGame.cpp:2953-3016); one report serves every gun kind here, since the
@@ -667,7 +667,7 @@ bool PrepareRpgPoseForSlot(SlotState& state, uint8_t shooter, uint32_t sample, c
         }
     }
     viewers.ForEach([&](int viewer) {
-        const uint32_t world = rpg::ViewerWorld(viewer);
+        const uint32_t world = viewer_world::Of(viewer);
         if (!world || e->rpgViewerWorld[viewer] == world) return;
         if (!cue::SendRpgReplay(shooter, viewer, sample, rocket, e->dir)) return;
         e->rpgViewerWorld[viewer] = world;

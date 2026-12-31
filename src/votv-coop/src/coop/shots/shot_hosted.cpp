@@ -337,7 +337,7 @@ void PrepareHeld(uint16_t seq) {
         ++lane.hostedHeldPrepared;
         // The red leaves it as the game made it: visible and ticking.
         if (HoldVisible()) continue;
-        // Its own tick, physics and collision off, as a show copy's (shot_show.cpp TurnOff): the shot is the host's, and this
+        // Its own tick, physics and collision off, as a show copy's (shot_copies.cpp TurnOff): the shot is the host's, and this
         // body only waits for the confirm. Run in the body's own post, so no tick of the engine's came first.
         const bool hidden = E::SetActorHiddenInGame(actor, true);
         E::SetActorTickEnabled(actor, false);

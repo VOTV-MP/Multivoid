@@ -10,6 +10,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_fire_body.h"
 #include "coop/world/explosion_parking.h"
@@ -306,6 +307,7 @@ void Tick() {
         X::Reset();
         ue_wrap::explosion_source::Reset();
         coop::explosion_request::OnWorldChange();
+        coop::shots::rpg::OnWorldChange(false);
         coop::shots::OnWorldChange();
         coop::salt_rocket_flight::OnWorldChange();
         coop::salt_rocket_ignite::OnWorldChange();
@@ -317,6 +319,7 @@ void Tick() {
 
 void OnDisconnect() {
     coop::explosion_request::OnDisconnect();
+    coop::shots::rpg::OnWorldChange(true);
     coop::shots::OnDisconnect();
     coop::salt_rocket_flight::OnDisconnect();
     const Counters c = GetCounters();

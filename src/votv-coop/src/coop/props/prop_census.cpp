@@ -84,7 +84,7 @@ SeedCounts SeedWalk_(std::vector<void*>* outNewActors) {
         if (isHandAxis(obj)) continue;  // hand-axis display actors are not world props
         if (!ue_wrap::prop::IsKeyedInteractable(obj)) continue;
         // A rocket is never a world prop: the host's own reaches a client by its cue (coop/shots/shot_cue), and a watcher's
-        // show copy (coop/shots/shot_show) is the same class. Adopted here, either would be expressed as a new prop.
+        // show copy (coop/shots/shot_copies) is the same class. Adopted here, either would be expressed as a new prop.
         if (coop::shots::HasShowCopy(R::ClassOf(obj))) continue;
         // A ChildActorComponent child (the kerfur's eye camera) is parent-owned, never an
         // independent world prop; kept out of the known set and the new list so the steady re-seed

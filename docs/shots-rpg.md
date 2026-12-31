@@ -2,7 +2,8 @@
 
 The RPG and the rapid RPG are FunGun launchers whose rocket the firing player steers with its aim point. Both are row 5
 of the shots lane (`coop/shots`). The rocket and the aim point are the firing peer's; the host judges the shot and its
-blast (`coop/shots/rpg_sync`, `coop/net/session_rpg`, `coop/shots/shot_judge`).
+blast (`coop/shots/rpg_sync`, `coop/net/session_rpg`, `coop/net/rpg_pose_receive`, `coop/shots/shot_judge`). The
+copies a watcher sees are held in `coop/shots/shot_copies`.
 
 ## The flight
 

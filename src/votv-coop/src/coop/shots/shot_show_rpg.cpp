@@ -6,6 +6,7 @@
 #include "coop/dev/rpg_hardening_drill.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/peer_lag.h"
+#include "coop/shots/shot_copies.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_ring.h"
 #include "coop/shots/shot_rows.h"

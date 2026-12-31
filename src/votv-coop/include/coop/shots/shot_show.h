@@ -4,13 +4,8 @@
 //     hand mirror, and nothing when that slot has no mirror here. The sound is the mirror's own audio set, played through
 //     its own Blueprint function with the mirror's own array and counter; an empty set is said, not worked around.
 //   - A shot actor row with a show copy (the rocket, the crossbow's bolt, or its zeus bolt by the cue's alt bit): a copy at
-//     the origin facing the aim, a mirror spawn marked before it finishes, so no prop lane takes it for a world prop. Its
-//     tick, physics and collision go off right after, removing every world write its Blueprint makes; one that does not
-//     turn off is destroyed at once. An RPG copy follows the shooter's sampled transforms. Other copies advance along
-//     the launch aim or the bolt's ballistic path, tracing ahead to stop at a strike. Copies also end on SPENT, at their
-//     row's life, when evicted or gone, and an RPG copy after 5 s with no pose. The sticky has no copy.
-// Copies are held as CachedObjRef by (shooter slot, shot number). A joiner receives an RPG's current pose while it flies.
-// The kinematic red (shots_show_kinematic_off) leaves a copy's own Blueprint running and watches it tick.
+//     the origin facing the aim (coop/shots/shot_copies.h). The sticky has no copy.
+// A joiner receives an RPG's current pose while it flies.
 // Game thread.
 
 #pragma once
@@ -47,12 +42,6 @@ void OwnBeam(const Row& row, void* gun, const ue_wrap::FVector& origin, const ue
 void ApplyRpgPose(uint8_t shooter, uint32_t sample, const coop::net::RpgRocketPose& pose);
 void OnRpgShooterLeft(int slot);
 void* RpgCopyForDrill(uint8_t shooter, uint16_t seq);
-
-// Move the copies, end the ones past their life, struck or gone. Cheap while none is held; every tick.
-void Tick();
-
-// Whether `actor` is one of this lane's show copies, held now. The censuses and the join sweep ask it to leave a copy alone.
-bool IsCopy(void* actor);
 
 // A new world: the copies belong to the world that ended, and so does every slot's last cue.
 void OnWorldChange();

@@ -22,6 +22,7 @@
 #include "coop/shots/shot_registry.h"
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_show.h"
+#include "coop/shots/viewer_world.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/devices/rpg.h"
@@ -66,8 +67,6 @@ struct Aim {
 
 std::array<Aim, net::kMaxPeers> g_aim;
 Aim g_drillAim;
-std::array<uint32_t, net::kMaxPeers> g_viewerWorld{1};
-uint32_t g_nextViewerWorld = 1;
 uint32_t g_sample = 0;
 uint64_t g_nextSampleMs = 0;
 uint64_t g_sendOffUntil = 0;
@@ -164,10 +163,13 @@ void ClearShooter(int slot) {
     show::OnRpgShooterLeft(slot);
 }
 
-void OnSlotReplaced(int slot, const roster_ledger::Row& old, const roster_ledger::Row&) {
-    if (!old.occupied()) return;
+void ForgetOccupant(int slot) {
     if (!H::Red(H::Fault::Occupant)) ClearShooter(slot);  // [dev] the red: the old occupant's copies stay
-    if (slot != kHostSlot) g_viewerWorld[slot] = 0;
+    if (slot != kHostSlot) viewer_world::Left(slot);
+}
+
+void OnSlotReplaced(int slot, const roster_ledger::Row& old, const roster_ledger::Row&) {
+    if (old.occupied()) ForgetOccupant(slot);
 }
 
 // Every viewer gets every pose. MTA relays a projectile only to cameras within 400 m
@@ -365,13 +367,6 @@ void Tick(net::Session& session) {
     }
 }
 
-void OnPeerWorldReady(int slot) {
-    if (++g_nextViewerWorld == 0) ++g_nextViewerWorld;
-    g_viewerWorld[slot] = g_nextViewerWorld;
-}
-
-uint32_t ViewerWorld(int slot) { return g_viewerWorld[slot]; }
-
 void PrepareHandMirror(uint8_t slot, void* launcher) {
     if (slot < net::kMaxPeers) g_aim[slot].rebind = true;
     if (!Gun::IsLauncher(launcher)) return;
@@ -381,7 +376,7 @@ void PrepareHandMirror(uint8_t slot, void* launcher) {
 void OnWorldChange(bool disconnecting) {
     if (disconnecting) {
         for (int slot = 0; slot < net::kMaxPeers; ++slot) ClearShooter(slot);
-        g_viewerWorld = {1};
+        viewer_world::Clear();
         g_warnings = {};
     }
     g_aim = {};
@@ -391,11 +386,7 @@ void OnWorldChange(bool disconnecting) {
     g_ownAim = false;
 }
 
-void OnSlotReplacedForDrill(int slot) {
-    roster_ledger::Row old;
-    old.playerNo = 1;
-    OnSlotReplaced(slot, old, roster_ledger::Row{});
-}
+void OnSlotReplacedForDrill(int slot) { ForgetOccupant(slot); }
 
 bool WriteAimForDrill(void* launcher, bool show, const FVector* point) {
     if (point) {

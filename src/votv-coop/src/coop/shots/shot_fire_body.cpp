@@ -15,7 +15,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/hit_target_prop.h"
 #include "coop/dev/rpg_hardening_drill.h"
-#include "coop/shots/rpg_sync.h"
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_cue.h"
 #include "coop/shots/shot_effect.h"
@@ -573,7 +572,6 @@ void SendRetired() {
 
 void Install(coop::net::Session* s) {
     g_session.store(s, std::memory_order_release);
-    rpg::Install();
     judge::Install(s);
     cue::Install(s);
     outbox::Install(s);
@@ -610,10 +608,7 @@ void Tick() {
     // A client lets go what the hand announce held; the host serves its senders' queues. Each is idle on the other role.
     outbox::Tick();
     judge::Tick();
-    if (coop::net::Session* s = g_session.load(std::memory_order_acquire); s && s->running()) rpg::Tick(*s);
-    // The watchers' side: the host's own rockets still unspent, and the show copies this peer holds.
-    cue::Tick();
-    show::Tick();
+    cue::Tick();  // the host's own rockets still unspent
 }
 
 bool OnBirth(void* sourceObject, void* born) {
@@ -694,7 +689,6 @@ bool RpgLaunchForDrill(void* rocket, const FVector& dir, FVector& origin, FVecto
 
 void OnWorldChange() {
     hosted::Forget();
-    rpg::OnWorldChange(false);
     registry::Clear();
     ForgetBodies();
     outbox::OnWorldChange();
@@ -705,7 +699,6 @@ void OnWorldChange() {
 }
 
 void OnDisconnect() {
-    rpg::OnWorldChange(true);
     const uint64_t orphaned = coop::shots::detail::MutCounters().orphaned;
     if (g_counters.bodies || orphaned || g_counters.born || g_counters.unrowed || g_counters.claimed || g_counters.lost)
         UE_LOGI("shots: session end bodies=%llu orphaned=%llu born=%llu unrowed=%llu claimed=%llu lost=%llu",
