@@ -14,6 +14,7 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/player_handshake.h"
 #include "coop/session/player_prefs_wire.h"
+#include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/log.h"
 
@@ -72,14 +73,16 @@ enum class Step { WaitArm, WaitSentinel, Done };
 Step              g_step = Step::WaitArm;
 int               g_slot = -1;
 Clock::time_point g_armAt{};
-constexpr Kind    kKinds[3] = {Kind::SkinChange, Kind::NameplateChange, Kind::NickColorChange};
-constexpr const char* kKindNames[3] = {"skin", "nameplate", "nick colour"};
-uint32_t          g_appliedBase[3] = {};
-uint32_t          g_refusedBase[3] = {};
-uint32_t          g_answeredBase[3] = {};
+constexpr int     kKindCount = 4;
+constexpr Kind    kKinds[kKindCount] = {Kind::SkinChange, Kind::NameplateChange, Kind::NickColorChange, Kind::NickChange};
+constexpr const char* kKindNames[kKindCount] = {"skin", "nameplate", "nick colour", "name"};
+uint32_t          g_appliedBase[kKindCount] = {};
+uint32_t          g_refusedBase[kKindCount] = {};
+uint32_t          g_answeredBase[kKindCount] = {};
 bool              g_plateAtArm = true;
 coop::net::SkinRecord g_skinAtArm;
 uint32_t          g_colorAtArm = 0;
+std::wstring      g_nickAtArm;
 
 uint32_t Applied(int i) { return coop::player_handshake::PrefApplies(g_slot, kKinds[i]) - g_appliedBase[i]; }
 uint32_t Refused(int i) { return coop::player_handshake::PrefRefusals(g_slot, kKinds[i]) - g_refusedBase[i]; }
@@ -99,7 +102,7 @@ void ArmHost(coop::net::Session* s, Arm a) {
     for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers) && g_slot < 0; ++slot)
         if (s->IsSlotWorldReady(slot)) g_slot = slot;
     if (g_slot < 0) return;
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kKindCount; ++i) {
         g_appliedBase[i] = coop::player_handshake::PrefApplies(g_slot, kKinds[i]);
         g_refusedBase[i] = coop::player_handshake::PrefRefusals(g_slot, kKinds[i]);
         g_answeredBase[i] = coop::player_handshake::PrefAnswers(g_slot, kKinds[i]);
@@ -107,6 +110,7 @@ void ArmHost(coop::net::Session* s, Arm a) {
     g_plateAtArm = coop::nameplate::VisibleForSlot(g_slot);
     g_skinAtArm = coop::roster_ledger::Get(g_slot).record;
     g_colorAtArm = coop::nick_color::PackedForSlot(g_slot);
+    g_nickAtArm = coop::roster_ledger::Get(g_slot).nick;
     g_armAt = Clock::now();
     g_step = Step::WaitSentinel;
     UE_LOGI("[HOSTILE-DRILL] %s armed on slot %d (plate %s, skin '%s', colour %06x)", ArmName(a), g_slot,
@@ -118,7 +122,7 @@ void ArmHost(coop::net::Session* s, Arm a) {
 // once the host has applied a nameplate change every malformed packet before it has been judged. A nameplate change
 // applied while fewer than three nameplate packets are refused is therefore a malformed one that got through.
 void Judge(Arm a) {
-    for (int i : {0, 2}) {
+    for (int i : {0, 2, 3}) {
         if (Applied(i) > 0) {
             Verdict(a, false, std::string("a malformed ") + kKindNames[i] + " change was applied");
             return;
@@ -127,7 +131,7 @@ void Judge(Arm a) {
     if (Applied(1) == 0) {
         if (Clock::now() - g_armAt > kFailBound) {
             UE_LOGW("[HOSTILE-DRILL] %s INCONCLUSIVE -- the sentinel never arrived (refused: skin %u, nameplate %u, "
-                    "colour %u)", ArmName(a), Refused(0), Refused(1), Refused(2));
+                    "colour %u, name %u)", ArmName(a), Refused(0), Refused(1), Refused(2), Refused(3));
             g_step = Step::Done;
         }
         return;
@@ -136,7 +140,7 @@ void Judge(Arm a) {
         Verdict(a, false, "a malformed nameplate change was applied (" + OfEach(Refused(1), "refused") + ")");
         return;
     }
-    for (int i = 0; i < 3; ++i) {
+    for (int i = 0; i < kKindCount; ++i) {
         if (Refused(i) != kEach) {
             Verdict(a, false, std::string(kKindNames[i]) + ": " + OfEach(Refused(i), "malformed packets refused"));
             return;
@@ -147,15 +151,15 @@ void Judge(Arm a) {
         }
     }
     if (coop::roster_ledger::Get(g_slot).record != g_skinAtArm ||
-        coop::nick_color::PackedForSlot(g_slot) != g_colorAtArm) {
-        Verdict(a, false, "the stored skin or nick colour moved");
+        coop::nick_color::PackedForSlot(g_slot) != g_colorAtArm || coop::roster_ledger::Get(g_slot).nick != g_nickAtArm) {
+        Verdict(a, false, "the stored skin, nick colour or name moved");
         return;
     }
     if (Applied(1) != 1 || coop::nameplate::VisibleForSlot(g_slot) == g_plateAtArm) {
         Verdict(a, false, "the sentinel was not applied once (nameplate applies " + std::to_string(Applied(1)) + ")");
         return;
     }
-    Verdict(a, true, "each of the nine malformed packets was refused and answered, the stored skin, nick colour and "
+    Verdict(a, true, "each of the twelve malformed packets was refused and answered, the stored skin, nick colour, name and "
                      "nameplate stayed until the sentinel, and the sentinel was applied");
 }
 
@@ -185,6 +189,11 @@ void TickClient(coop::net::Session* s, Arm a) {
     Bytes colorShort = ColorOf(self, 1, color);
     colorShort.pop_back();
 
+    // A name one byte long, one byte short, and one whose length lies past the cap.
+    constexpr auto kLongName = static_cast<uint8_t>(coop::text::kNickMaxBytes + 1);
+    Bytes nameLen81{self, kLongName};
+    nameLen81.insert(nameLen81.end(), kLongName, 'z');
+
     const bool ok =
         SendRaw(s, Kind::NameplateChange, {self, plateWant, 0}) &&
         SendRaw(s, Kind::NameplateChange, {self}) &&
@@ -192,6 +201,9 @@ void TickClient(coop::net::Session* s, Arm a) {
         SendRaw(s, Kind::NickColorChange, colorLong) &&
         SendRaw(s, Kind::NickColorChange, colorShort) &&
         SendRaw(s, Kind::NickColorChange, ColorOf(self, 2, color)) &&
+        SendRaw(s, Kind::NickChange, {self, 3, 'z', 'z', 'z', 'z'}) &&
+        SendRaw(s, Kind::NickChange, {self, 3, 'z', 'z'}) &&
+        SendRaw(s, Kind::NickChange, nameLen81) &&
         SendRaw(s, Kind::SkinChange, skinLong) &&
         SendRaw(s, Kind::SkinChange, skinShort) &&
         SendRaw(s, Kind::SkinChange, skinLen49) &&
@@ -220,10 +232,11 @@ void OnDisconnect() {
     g_step = Step::WaitArm;
     g_slot = -1;
     g_armAt = {};
-    for (int i = 0; i < 3; ++i) g_appliedBase[i] = g_refusedBase[i] = g_answeredBase[i] = 0;
+    for (int i = 0; i < kKindCount; ++i) g_appliedBase[i] = g_refusedBase[i] = g_answeredBase[i] = 0;
     g_plateAtArm = true;
     g_skinAtArm = {};
     g_colorAtArm = 0;
+    g_nickAtArm.clear();
 }
 
 }  // namespace coop::dev::hostile_drill::prefs

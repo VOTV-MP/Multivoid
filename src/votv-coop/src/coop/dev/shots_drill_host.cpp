@@ -26,7 +26,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_drop_intent.h"
 #include "coop/shots/shot_counters.h"
-#include "coop/shots/shot_show.h"
+#include "coop/shots/shot_copies.h"
 #include "coop/player/player_damage.h"
 #include "coop/world/explosion_request.h"
 #include "coop/world/explosion_sync.h"
@@ -113,7 +113,7 @@ int HostRockets() {
             cls,
             [](void* ctx, void* obj, int32_t) {
                 if (obj && R::IsLive(obj) && !R::NameStartsWith(R::NameOf(obj), L"Default__") &&
-                    !coop::shots::show::IsCopy(obj))
+                    !coop::shots::copies::IsCopy(obj))
                     ++*static_cast<int*>(ctx);
             },
             &n);

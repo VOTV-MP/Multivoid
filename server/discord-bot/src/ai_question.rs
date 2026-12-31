@@ -9,7 +9,7 @@ const MOST_WORDS: usize = 25;
 
 /// Tools that write. A Russian stem stands for its word in every case.
 const TOOLS: &[&str] = &["llm", "claude", "chatgpt", "gpt", "copilot", "codex"];
-const TOOL_STEMS: &[&str] = &["нейросет", "нейронк", "клод"];
+const TOOL_STEMS: &[&str] = &["нейросет", "нейронк", "нейронн", "клод"];
 
 /// This mod and its code.
 const MOD: &[&str] = &[
@@ -237,14 +237,24 @@ fn made_with_ai(words: &[&str]) -> bool {
             && (DONE.contains(&w[1])
                 || matches!(w[1], "used" | "involved")
                 || (matches!(w[1], "mod" | "code") && (this || w != ["claude", "code"])));
+        // "AI is used a lot".
+        let used = at == 0
+            && ai(w[0])
+            && matches!(
+                words[1..],
+                ["is" | "was", "used"]
+                    | ["is" | "was", "used", "here"]
+                    | ["is" | "was", "used", "a", "lot"]
+            );
         // "Did AI make this", "do you use AI", "how much AI is in this mod".
         let before = ai(w[1])
             && match w[0] {
                 "did" => words.get(at + 2).is_some_and(|w| MAKE.contains(w)),
-                "much" => of_this && !of_game,
+                // "How much AI" alone too.
+                "much" => (of_this || words == ["how", "much", w[1]]) && !of_game,
                 verb => USE.contains(&verb) && by_makers && !of_game,
             };
-        after || before
+        after || used || before
     });
     // "Written by AI", "made with the help of Claude", "did you make this with AI".
     let done_by = words.iter().enumerate().any(|(at, w)| {
@@ -456,6 +466,9 @@ mod tests {
             "the whole mod is ai",
             "the code is AI",
             "how much ai is in this mod",
+            "How much ai",
+            "Ai is used a lot",
+            "Нейронный мод ?",
             "i heard the mod is AI generated, is that true?",
             "is this mod made with AI or am i wrong?",
             "claude made this",
@@ -548,6 +561,11 @@ mod tests {
             "does the host control all AI?",
             "did they fix this AI?",
             "how much AI is synced?",
+            "how much AI do the kerfurs have?",
+            "the AI is used by the kerfurs",
+            "this is how AI is used in most projects",
+            "AI is used everywhere now",
+            "that's too much AI",
             "do the deer use AI?",
             "как сделан ИИ в моде?",
             "мод влияет на ИИ?",

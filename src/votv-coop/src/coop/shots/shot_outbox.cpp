@@ -210,7 +210,7 @@ void NoteSent(const Item& it) {
     if (it.isRetire) {
         ++lane.retiresSent;
         if (g_retiresSaid++ < kSaidCap)
-            UE_LOGI("shots: retire sent seq=%u (its sticky bomb died without a blast)", static_cast<unsigned>(it.seq));
+            UE_LOGI("shots: retire sent seq=%u (projectile died without a blast)", static_cast<unsigned>(it.seq));
         return;
     }
     if (it.isReport) {

@@ -45,8 +45,8 @@ CFG_FLAG(photo_record_off, "photo_record_off", "dev", false, "VOTVCOOP_PHOTO_REC
     "Developer (any peer): a prop's record is applied with its signals' photos left out (the container gaps drill's photo "
     "red).")
 CFG_FLAG(break_request_off, "break_request_off", "dev", false, "VOTVCOOP_BREAK_REQUEST_OFF",
-    "Developer (a client): a lethal hit on a container the client authors runs there instead of asking the host (the "
-    "container gaps drill's break red).")
+    "Developer (a client): a lethal hit on a container or a blasting prop the client authors runs there instead of asking "
+    "the host (the container gaps drill's break red, and the break blast drill's).")
 CFG_FLAG(hacksaw_request_off, "hacksaw_request_off", "dev", false, "VOTVCOOP_HACKSAW_REQUEST_OFF",
     "Developer (a client): a prop its hacksaw cuts is cut there instead of asked of the host (the hacksaw drill's "
     "red).")

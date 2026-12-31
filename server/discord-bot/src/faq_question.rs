@@ -1,6 +1,8 @@
 //! Which questions of the FAQ somebody asks, by the words alone. The rules are in
-//! `questions.tsv`. Nobody asked the bot, so a question worded some other way gets silence.
+//! `questions.tsv`; what they do not know is left to `faq_guess`. Nobody asked the bot, so a doubt
+//! ends in silence.
 
+use crate::faq_guess::guess;
 use std::collections::HashMap;
 
 /// A question the FAQ answers.
@@ -10,6 +12,7 @@ pub enum Topic {
     Button,
     Connect,
     Custom,
+    Desync,
     Install,
     Mods,
     MoreSkins,
@@ -31,6 +34,7 @@ impl Topic {
             "Button" => Topic::Button,
             "Connect" => Topic::Connect,
             "Custom" => Topic::Custom,
+            "Desync" => Topic::Desync,
             "Install" => Topic::Install,
             "Mods" => Topic::Mods,
             "MoreSkins" => Topic::MoreSkins,
@@ -62,11 +66,13 @@ pub struct Questions {
     rules: Vec<Rule>,
     asked: Group,
     elsewhere: Group,
+    programs: Group,
 }
 
 /// A longer message is a story or an answer, not a question.
 const MESSAGE_AT_MOST: usize = 90;
-const SENTENCE_AT_MOST: usize = 30;
+/// The mark of its end is counted too.
+const SENTENCE_AT_MOST: usize = 41;
 const ASKED_WITHIN: usize = 9;
 
 impl Questions {
@@ -100,6 +106,7 @@ impl Questions {
             rules,
             asked: shared.remove("@asked")?,
             elsewhere: shared.remove("@elsewhere")?,
+            programs: shared.remove("@programs")?,
         })
     }
 
@@ -111,6 +118,7 @@ impl Questions {
         if text.contains("```") || words > MESSAGE_AT_MOST {
             return asked;
         }
+        let mut ruled_out = Vec::new();
         for sentence in &sentences {
             if sentence.len() > SENTENCE_AT_MOST || has_one(sentence, &self.elsewhere) {
                 continue;
@@ -118,18 +126,30 @@ impl Questions {
             let start = &sentence[..sentence.len().min(ASKED_WITHIN)];
             let question = sentence.iter().any(|w| w == "?") || has_one(start, &self.asked);
             for rule in &self.rules {
-                // Told as a trouble, not asked: the button is not there, nobody can join.
-                let told = matches!(rule.topic, Topic::Button | Topic::Connect);
-                if (question || told)
-                    && !asked.contains(&rule.topic)
-                    && rule.all.iter().all(|group| has_one(sentence, group))
-                    && !has_one(sentence, &rule.not)
-                {
+                // Told as a trouble, not asked: the button is not there, nobody can join, the radars differ.
+                let told = matches!(rule.topic, Topic::Button | Topic::Connect | Topic::Desync);
+                if !(question || told) || !rule.all.iter().all(|group| has_one(sentence, group)) {
+                    continue;
+                }
+                if has_one(sentence, &rule.not) {
+                    ruled_out.push(rule.topic);
+                } else if !asked.contains(&rule.topic) {
                     asked.push(rule.topic);
                 }
             }
         }
+        if asked.is_empty() && !self.names_another(&sentences) {
+            asked.extend(guess(text).filter(|topic| !ruled_out.contains(topic)));
+        }
         asked
+    }
+
+    fn names_another(&self, sentences: &[Vec<String>]) -> bool {
+        let groups = [&self.elsewhere, &self.programs];
+        let mut each = sentences
+            .iter()
+            .flat_map(|s| groups.map(|group| (s, group)));
+        each.any(|(sentence, group)| has_one(sentence, group))
     }
 }
 
@@ -167,7 +187,7 @@ fn has(sentence: &[String], phrase: &Phrase) -> bool {
         .any(|said| said.iter().zip(phrase).all(same))
 }
 
-/// The sentences of `text` as words; a question mark is a word of its own.
+/// The sentences of `text` as words, the end of each a word of its own: `?` or `.`.
 fn sentences(text: &str) -> Vec<Vec<String>> {
     let text = text
         .to_lowercase()
@@ -191,6 +211,11 @@ fn sentences(text: &str) -> Vec<Vec<String>> {
         sentences.push(Vec::new());
     }
     sentences.retain(|sentence| !sentence.is_empty());
+    for sentence in &mut sentences {
+        if sentence.last().is_some_and(|word| word != "?") {
+            sentence.push(".".to_string());
+        }
+    }
     sentences
 }
 
@@ -217,7 +242,31 @@ mod tests {
             ("how do i change my username", Topic::Name),
             ("i dont have the multiplayer button", Topic::Button),
             ("how do i install this mod", Topic::Install),
+            ("how to install", Topic::Install),
+            ("А где гайд на установку я тупой", Topic::Install),
+            ("Как скин надеть?", Topic::Skin),
+            ("Где скины надевать как надеть", Topic::Skin),
+            ("скины где?", Topic::Skin),
+            ("Сколькл человек играть ?", Topic::Players),
+            ("На какую кнопку говорить?", Topic::Voice),
+            ("is the voice chat only push to talk?", Topic::Voice),
+            ("wait is krampus synced?", Topic::Synced),
+            ("чо по синхронизации у мода", Topic::Synced),
+            ("wait do posters transfer", Topic::Custom),
+            ("Why is the world settings not saving??", Topic::Rules),
+            (
+                "че делать если мы с другом не можем зайти к друг другу",
+                Topic::Connect,
+            ),
             ("Do custom posters work for other players/", Topic::Custom),
+            (
+                "how to fix an issue where only the host can see the entities?",
+                Topic::Desync,
+            ),
+            ("почему на радаре разное количество точек", Topic::Desync),
+            ("как пофиксить рассинхрон?", Topic::Desync),
+            ("энтити поломаны", Topic::Desync),
+            ("something is not syncing", Topic::Desync),
             ("is multivoid compatible with other mods?", Topic::Mods),
             ("what is the player limit for the mod btw", Topic::Players),
             ("what port do I have to use", Topic::Port),
@@ -252,6 +301,29 @@ mod tests {
         for text in [
             "",
             "nice skin",
+            // The guess alone would answer these.
+            "how do i change my skin in terraria",
+            "как поменять ник в discord-сервере?",
+            "how many players are online tonight?",
+            "кто нибудь знает как в кс сменить скин",
+            "how to install radmin",
+            "рассинхрон пофиксили в новой сборке, круто",
+            "i fixed the desync with the radar yesterday",
+            "what are the dots on the radar?",
+            "the radar is syncing perfectly",
+            "events don't sync yet, it's planned",
+            "nothing is out of sync for me",
+            "что-то клавиатура сломалась",
+            "как тебе сказать, это мод не мой?",
+            "можно сказать какой у тебя билд?",
+            "у меня столько слотов, что делать?",
+            "помогите шкаф поставить.",
+            "как антенну установить?",
+            "как говорить по английски?",
+            "is there up to 8 gb of ram needed?",
+            "сколько людей можно забанить?",
+            "is your sleep schedule synced?",
+            "the poster synced fine",
             "you can change the skin in the menu",
             "voice chat is too quiet",
             "G is push to talk",
@@ -271,7 +343,7 @@ mod tests {
 
     #[test]
     fn a_line_that_is_not_a_rule_breaks_the_table() {
-        let shared = "@asked\thow\n@elsewhere\tx\n";
+        let shared = "@asked\thow\n@elsewhere\tx\n@programs\tx\n";
         for bad in [
             "Nothing\thow",
             "Skin",

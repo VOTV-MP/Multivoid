@@ -70,7 +70,7 @@ uint32_t Pack(uint8_t code, uint8_t who, int k, uint32_t aux, uint32_t rev) {
 }
 
 int RawWords(uint8_t code) {
-    if (code == CmdBoard) return 2;
+    if (code == CmdBoard || code == PNewPaper) return 2;
     return code == PApplied || code == PBytes || code == PCaptured ? 1 : 0;
 }
 
@@ -115,6 +115,7 @@ void ObserveContent(const OCD::Event& e) {
     case OCD::Seen::RowHeld: ev.code = PRowHeld; break;
     case OCD::Seen::CopyHeld: ev.code = PCopyHeld; break;
     case OCD::Seen::NoInk: ev.code = PNoInk; break;
+    case OCD::Seen::Unsent: ev.code = PUnsent; break;
     case OCD::Seen::PenGranted: ev.code = PGranted; break;
     case OCD::Seen::PenCancelled: ev.code = PCancelled; ev.aux = e.arg; break;
     case OCD::Seen::PenRan: ev.code = PRan; ev.aux = e.arg2 == 0xFF ? 15u : e.arg2; break;
@@ -171,7 +172,7 @@ bool NextMarker(Ev& out) {
     out.k = (tok & 0xF) == 15 ? -1 : static_cast<int>(tok & 0xF);
     out.aux = (tok >> 4) & 0xF;
     out.rev = (tok >> 8) & 0xFFF;
-    if (code == CmdBoard) {
+    if (raw == 2) {
         const uint32_t hi = DM::TokenAt(DM::Tag::kContent, g_markBase + g_markDone + 1);
         const uint32_t lo = DM::TokenAt(DM::Tag::kContent, g_markBase + g_markDone + 2);
         out.key = (static_cast<uint64_t>(hi) << 32) | lo;
@@ -199,7 +200,7 @@ Leg CurrentLeg() {
              : v == "claimjoin" ? Leg::ClaimJoin : v == "handoff" ? Leg::Handoff : v == "cap" ? Leg::Cap
              : v == "share" ? Leg::Share : v == "hostile_wb" ? Leg::Hostile : v == "paper_draw" ? Leg::PaperDraw
              : v == "paper_host" ? Leg::PaperHost : v == "paper_join" ? Leg::PaperJoin : v == "paper_join_open" ? Leg::PaperJoinOpen
-             : v == "paper_forced" ? Leg::PaperForced : v == "paper_stale" ? Leg::PaperStale : Leg::Off;
+             : v == "paper_forced" ? Leg::PaperForced : v == "paper_stale" ? Leg::PaperStale : v == "paper_new" ? Leg::PaperNew : Leg::Off;
     }();
     return leg;
 }
@@ -220,7 +221,7 @@ bool IsHost() { return g_isHost; }
 
 int ClientsNeeded() {
     switch (CurrentLeg()) {
-    case Leg::Board: case Leg::Cross: case Leg::Handoff: case Leg::Share: case Leg::PaperDraw: case Leg::PaperStale: return 2;
+    case Leg::Board: case Leg::Cross: case Leg::Handoff: case Leg::Share: case Leg::PaperDraw: case Leg::PaperStale: case Leg::PaperNew: return 2;
     case Leg::ClaimJoin: case Leg::PaperJoin: case Leg::PaperJoinOpen: return 0;
     default: return 1;
     }
@@ -284,6 +285,9 @@ bool SendKey(coop::net::Session& s, int toSlot, int k, Key key) {
 
 bool Report(coop::net::Session& s, const Ev& e) {
     bool ok = DM::Send(s, DM::Tag::kContent, Pack(e.code, Me(), e.k, e.aux, e.rev));
+    if (RawWords(e.code) == 2)
+        ok = DM::Send(s, DM::Tag::kContent, static_cast<uint32_t>(e.key >> 32)) &&
+             DM::Send(s, DM::Tag::kContent, static_cast<uint32_t>(e.key & 0xFFFFFFFFu)) && ok;
     if (RawWords(e.code) == 1) ok = DM::Send(s, DM::Tag::kContent, e.crc) && ok;
     return ok;
 }

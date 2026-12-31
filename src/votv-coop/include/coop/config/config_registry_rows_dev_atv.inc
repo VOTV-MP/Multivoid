@@ -206,7 +206,7 @@ CFG_FLAG(seated_view_drill, "seated_view_drill", "dev", false, "VOTVCOOP_SEATED_
     "'rig: VERDICT seated_view PASS|FAIL|INVALID'; FAIL when no plate, or no mark of its own ping, is made from the seat.")
 CFG_ENUM(atv_seat_drill, "atv_seat_drill", "dev", "off",
     "off|green|trio|board_off|rows_wire_off|reassign_off|full_off|driver_leave_clears|unsit_row_off|death_off|rejoin_rows_off|"
-    "retire_off|view_lag|resend_rows_off|body_eye_place|capsule_kept|death_leave_off",
+    "retire_off|view_lag|resend_rows_off|body_eye_place|capsule_kept|death_leave_off|kerfur|kerfur_kept",
     "VOTVCOOP_ATV_SEAT_DRILL",
     "Drill (set on the host and every client, with an absolute VOTVCOOP_CAN_DIR). trio, resend_rows_off and rejoin_rows_off: three "
     "peers, run with mp.py smoke --clients 2 --rejoin --rejoin-role client2 --rejoin-marker \"atv-seat: REJOIN\" --rejoin-env "
@@ -219,7 +219,8 @@ CFG_ENUM(atv_seat_drill, "atv_seat_drill", "dev", "off",
     "drives, the other boards, keeps its row through the driver's re-sent blocks and leaves, the host boards, and the second client "
     "joins again to find it seated. capsule_kept: the run of green with the rider's capsule left as the game's sit made it. "
     "death_leave_off: the run of green, and the rider's machine sends no leave at its death, so the host frees the row by its own "
-    "sight of it (7). Each other value is a red, read only by the code whose mechanism it turns off, and ends FAIL at "
+    "sight of it (7). kerfur: a client boards past a kerfur stood between it and the seat, three times, and nothing else; its red "
+    "kerfur_kept leaves that kerfur in the way. Each other value is a red, read only by the code whose mechanism it turns off, and ends FAIL at "
     "its step: board_off (the request names no passenger seat, 1), rows_wire_off (a block carries no rows, 1), view_lag (the "
     "rider is moved by hand, one frame late, 1), body_eye_place (a rider's body stands where the rider's own player does, so it is "
     "drawn above the deck, 1), unsit_row_off (the game's own unsit is not watched, 2), reassign_off (a taken "

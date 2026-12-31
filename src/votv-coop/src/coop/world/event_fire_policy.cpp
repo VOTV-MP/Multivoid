@@ -74,8 +74,9 @@ const NoReplayRow kNoReplayRows[] = {
     // atvExplode sets car.trap on the host's own ATV; the ATV lane carries that flag to every copy in the stamp's
     // bit 4, so the event itself stays host-only (a client's car need not be the host's). `zapped` has no lane:
     { "atvExplode", "car.trap rides the ATV lane's stamp (zapped has no lane)" },
+    // Run by the host alone; the props it floats reach the clients as driven props:
+    { "agrav", "carried by its own lane (zero_gravity)" },
     // Host-local by design:
-    { "agrav", "physics divergence (by-design host-local)" },
     { "treehouseSleep", "sleep_events: the host's actor, run for the first waker" },
     // Creature and save-actor spawns, host-only until mirrored. The crawler, the egger's eggs, the
     // grays and the tentacle balls are mirrored; the eventer's other outputs are not (its catch

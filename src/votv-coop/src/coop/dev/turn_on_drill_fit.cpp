@@ -89,6 +89,7 @@ std::vector<std::string> LongestTexts() {
             l10n::T("Master server and relay are on until you close the game: the settings file could not be written."),
         HSS::ServicesOffLine(),
         said({net::EndReason::ScriptHooksUnavailable, "the script loop could not be hooked"}),
+        said({net::EndReason::ScriptHooksUnavailable, "the game's save function could not be hooked"}),
         said({net::EndReason::ScriptHooksUnavailable, "the prop key watches were refused"}),
         said(net::IcePolicyRefusal(refused, automatic)),
         said(net::IcePolicyRefusal(unread, automatic)),

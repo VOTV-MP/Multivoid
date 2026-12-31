@@ -24,6 +24,11 @@ const HEADINGS: &[(Topic, &str, &str)] = &[
         "Do custom posters, music and videos work",
         "Работают свои плакаты, музыка и видео",
     ),
+    (
+        Topic::Desync,
+        "My friend and I see different things",
+        "Мы с другом видим разное",
+    ),
     (Topic::Install, "How to install", "Как установить"),
     (
         Topic::Mods,

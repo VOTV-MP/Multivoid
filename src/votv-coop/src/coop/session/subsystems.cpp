@@ -13,6 +13,7 @@
 #include "coop/world/balance_sync.h"
 #include "coop/interactables/comp_sync.h"
 #include "coop/interactables/console_state_sync.h"
+#include "coop/interactables/deck_play_sync.h"
 #include "coop/interactables/desk_input_sync.h"
 #include "coop/interactables/desk_ping_sync.h"
 #include "coop/interactables/oven_progress_sync.h"  // the oven's screws and lid
@@ -71,6 +72,7 @@
 #include "coop/player/level_visit.h"
 #include "coop/player/puppet_hide.h"
 #include "coop/player/puppet_passenger.h"
+#include "coop/player/chair_seat.h"
 #include "coop/player/puppet_seat.h"
 #include "coop/player/sleep_sync.h"
 #include "coop/creatures/wisp_attack_sync.h"  // Killer Wisp coop: the host's pick, close and relay
@@ -162,6 +164,8 @@
 #include "coop/items/order_sync.h"
 #include "coop/world/spawner_roll_intent.h"
 #include "coop/world/explosion_sync.h"
+#include "coop/shots/rpg_sync.h"
+#include "coop/shots/shot_copies.h"
 #include "coop/shots/shot_fire_body.h"  // the guns' fire bodies: numbered, and their shot actors held
 #include "coop/world/explosion_parking.h"
 #include "coop/world/spill_sync.h"
@@ -304,6 +308,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::comp_sync::Install(&session);  // the refiner's decode: the host's machine alone, a joiner's restore refused
     coop::bury_sync::Install(&session);  // a client's game mints no mound once its world is announced: the choke's watches, from the load window on
     coop::player_hit::Install(&session);  // the session the host's hit deliveries send through
+    coop::shots::rpg::Install();  // the RPG's poses and laser: a replaced slot's copies end before its shots are forgotten
     coop::shots::Install(&session);  // the guns' fire-body watches, both roles, from the load window on
     coop::explosion_sync::Install(&session);  // the birth seam on every Blueprint deferred spawn: a client's own explosions dissolve, from the load window on; also the request lane's session and client watches
     coop::explosion_parking::Install(&session);  // the explosion copy's parking watches: the four verbs, the rune check, the force narrowing (client session only)
@@ -393,6 +398,7 @@ void Install(coop::net::Session& session) {
     coop::local_body::Install(&session);  // skins: local first-person body + SkinChange announce
     coop::local_body::Tick();  // applies the persisted skin to the local pawn + 1 Hz convergence
     coop::nameplate::Install(&session);  // plate-pref announce path (the `nameplate` row -> NameplateChange)
+    coop::player_handshake::InstallNickRow(&session);  // a name changed during the session (the `net.nick` row)
     coop::nick_color::Install(&session);  // nick-color announce path + local-slot mirror refresh
     coop::turbine_sync::Install(&session);  // wind-turbine facing/spin mirror (host-auth ~1 Hz)
     coop::woodchipper_sync::Install(&session);  // the host's woodchippers
@@ -433,6 +439,7 @@ void Install(coop::net::Session& session) {
     coop::atv_passenger_judge::Install();  // the host: a dead or a fallen rider gives up its seat
     coop::atv_passenger::Install(&session);  // the local rider: a client asks for a passenger seat and sits in it on the accept
     coop::puppet_passenger::Install();  // a remote rider's body in its passenger seat, on every other peer
+    coop::chair_seat::Install(&session);  // a player's own sit on a chair or a sofa, for every other peer
     coop::garbage_bin_sync::Install(&session);  // what a garbage container holds, and its pickup, are the host's
     coop::props::container_break::Install(&session, &coop::props::saw_cut_host::Cut);  // a client's break and cut are the host's
     coop::props::hacksaw_cut::Install(&session);  // a client's saw asks the host before its cut completes
@@ -595,6 +602,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::desk_ping_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and its unrun verdict and the scan it pinged
     coop::signal_catch_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and the catch marked as its
     coop::desk_snd_fx::OnPeerLeft(slot);  // host-owned teardown of the leaver's loop sounds (broadcast OFF)
+    coop::deck_play_sync::OnPeerLeft(slot);
     coop::comp_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and the refiner's decode it began is the host's
     coop::served_player::OnPeerLeft(static_cast<uint8_t>(slot));  // robots serving the leaver read the host
     coop::murderfur_hunt::OnPeerLeft(static_cast<uint8_t>(slot));  // a murder kerfur that hunted the leaver chooses again
@@ -605,6 +613,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::bury_host::OnPeerLeft(slot);  // and the mound rows it was sent
     coop::voice_chat::OnDisconnectSlot(slot);  // drop the leaver's voice channel + icon state
     coop::puppet_hide::Forget(static_cast<uint8_t>(slot));  // the reasons its copy was hidden for end with it
+    coop::chair_seat::OnPeerLeft(static_cast<uint8_t>(slot));  // the chair the leaver sat on is free
     coop::puppet_seat::Forget(static_cast<uint8_t>(slot));  // and the seat its body was held on
     coop::level_visit::OnPeerLeft(static_cast<uint8_t>(slot));  // and what its poses said of a visited map
     coop::sleep_sync::OnDisconnectForSlot(slot);  // the leaver's rest state back to awake, told to every client
@@ -622,7 +631,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     // A cheap early return when nothing is pending.
     { PP::Scope _s{PP::Bucket::ItemConnect};   coop::item_activate::TickConnect(); }
     { PP::Scope _s{PP::Bucket::WeatherConnect}; coop::weather_sync::TickConnect(); }
-    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:shots"}; coop::shots::Tick(); }  // a fire body that lost its post is closed; before the blasts, so a shot is served first
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:shots"}; coop::shots::Tick(); if (session.running()) coop::shots::rpg::Tick(session); coop::shots::copies::Tick(); }  // a fire body that lost its post is closed; before the blasts, so a shot is served first; the RPG's poses after the reports they belong to, the copies after the poses
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:explosion"}; coop::explosion_sync::Tick(); }  // the explosion classes: reset at a world change, resolved until all three are; the request lane's source classes (client) and its host queues
     // The ends of play the engine announced since the last tick, handed to the lanes that subscribed
     // before the hub's pass can complete: a pass prunes what has died from its consumers' indexes, and a
@@ -644,7 +653,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:time"}; coop::time_sync::Tick(); }  // the world clock: the host hands the net thread a sample when one is due; the client applies at its cycle's own tick
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:sky"}; coop::sky_sync::Tick(); }  // night-sky: the eye gate's name (both roles), then the host's throttled push
     coop::subsystems::power::Tick();
-    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:atv"}; coop::atv_passenger_judge::Tick(); coop::atv_passenger::Tick(); coop::atv_sync::Tick(); }  // ATV: the passenger seats first, so the stamps carry a freed one; the host judges its own seat and grab, a client asks the host; the syncer streams its pose (host+client)
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:atv"}; coop::atv_passenger_judge::Tick(); coop::atv_passenger::Tick(); coop::atv_sync::Tick(); coop::chair_seat::Tick(); }  // ATV: the passenger seats first, so the stamps carry a freed one; the host judges its own seat and grab, a client asks the host; the syncer streams its pose (host+client)
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:drone"}; coop::drone_sync::Tick(); }  // delivery drone: host streams transform / client suppresses tick + mirrors
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:turbine"}; coop::turbine_sync::Tick(); }  // wind turbines: host ~1 Hz driver-float poll / client deferred-apply retry
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:woodchipper"}; coop::woodchipper_sync::Tick(); coop::soltomia_sync::Tick(); coop::kerfur_dress_sync::Tick(); }  // woodchippers: the host's intents and its changed chippers, the burn read once a second / the client's held states; the Omega outfit lane flushes its refusal log

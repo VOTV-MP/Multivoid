@@ -10,6 +10,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/detector_sync.h"
+#include "coop/props/prop_sound.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
@@ -207,6 +208,12 @@ void HostTick(N::Session& s) {
         if (c.shown < 1 || c.refusedReach + c.refusedRate != 0 || c.beeps < 1) {
             RV::Say("detector", RV::Outcome::Fail, "arm pulse: %u applied, but pulse effects %u (want 1), beeps %u (want 1 or more), refused %u (want 0)",
                     c.applied, c.shown, c.beeps, c.refusedReach + c.refusedRate);
+            return;
+        }
+        void* const falloff = MD::FalloffOf(coop::detector_sync::BeeperOf(1));
+        if (!falloff || falloff != coop::prop_sound::NearFieldAttenuation()) {
+            RV::Say("detector", RV::Outcome::Fail, "arm pulse: the client's beep plays here with %s: heard across the map",
+                    falloff ? "another falloff" : "no falloff");
             return;
         }
     } else if (c.refusedReach < 1 || c.shown != 0) {

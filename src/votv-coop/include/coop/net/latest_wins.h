@@ -3,8 +3,9 @@
 // refills. An honest player's last choice always lands; a fast or hostile sender loses only the values in between,
 // and costs the host no more applications than the budget. A refusal would leave the host on an older value, so
 // nothing is refused. One instance per slot and kind, beside the lane's pending value in one PerSlotState so both
-// clear with the occupant. A keyed state (one value per device) or a claim that owes its sender an answer is not
-// this helper's: it is a verb, paced in its lane. One thread per instance, as IntentBucket.
+// clear with the occupant. A keyed state (one value per device) is not this helper's: it is a verb, paced in its
+// lane, and so is a claim that owes its sender an answer, unless its newest value replaces the older ones and the
+// answer is given for the value judged, late if need be. One thread per instance, as IntentBucket.
 
 #pragma once
 

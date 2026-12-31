@@ -28,8 +28,9 @@ namespace {
 // forwards off-thread rather than draining our queue there (ue_wrap/core/pe_detour.cpp).
 
 // An entry holds while the function's object-array slot still holds it at the serial the entry
-// captured: a world can load a Blueprint class anew (127 classes did in one same-process rejoin),
-// and a new function can then sit at a dead one's address with another frame. A replaced entry is
+// captured: a world loaded again brings some Blueprint classes anew (about a hundred of 2303 over a
+// trip to the menu, the cargo lift's and the church's among them; the player's and the props' base
+// stayed), and a new function can then sit at a dead one's address with another frame. A replaced entry is
 // retired, never freed, since a frame built from it may still be in use.
 struct MetaEntry {
     std::unique_ptr<ParamFrame::Metadata> meta;

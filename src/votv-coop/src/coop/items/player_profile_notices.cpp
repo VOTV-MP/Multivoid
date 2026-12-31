@@ -48,6 +48,24 @@ void SayUnread(int slot, const char* told) {
         coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice);
 }
 
+void SayAdopted(const std::wstring& from) {
+    char line[640];
+    if (l10n::Fmt(line, sizeof(line),
+                  l10n::T("This save had no stored inventories of its own. What your guests carry was taken from the save "
+                          "\"%s\"."),
+                  coop::text::ToUtf8(from).c_str()) >= 0)
+        coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice);
+}
+
+void SayNotStored() {
+    coop::hint_feed::Say(l10n::T("The world is saved, but what your guests carry could not be stored with it. Trying again."),
+                         coop::hint_feed::Kind::HostNotice);
+}
+
+void SayStored() {
+    coop::hint_feed::Say(l10n::T("What your guests carry is stored now."), coop::hint_feed::Kind::HostNotice);
+}
+
 void Tick() {
     if ((g_emptied == 0 && !g_unfilledOwed && !g_stoppedOwed) || !coop::net_pump::IsWorldSettled()) return;
     if (g_emptied != 0) {

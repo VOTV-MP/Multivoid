@@ -45,6 +45,10 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/erie_red.cpp
     src/coop/dev/murderfur_red.cpp
     src/coop/dev/omega_red.cpp
+    src/coop/dev/drill_photo.cpp
+    src/coop/dev/zero_gravity_drill.cpp
+    src/coop/dev/zero_gravity_drill_arms.cpp
+    src/coop/dev/zero_gravity_drill_join.cpp
     src/coop/dev/drill_creature_stage.cpp
     src/coop/dev/show_drill_judge.cpp
     src/coop/dev/show_drill_host.cpp
@@ -98,5 +102,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/self_end_drill_watch.cpp
     src/coop/dev/kerfur_colour_drill_strike.cpp
     src/coop/dev/kerfur_colour_drill_alone.cpp
+    src/coop/dev/skin_muffle_drill.cpp
+    src/coop/dev/rename_drill.cpp
     src/coop/dev/kerfus_wheel_drill.cpp
 )

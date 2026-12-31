@@ -243,6 +243,11 @@ msgstr ""
 msgid "%1$s is connecting to the game..."
 msgstr ""
 
+#: src/coop/session/player_handshake_prefs.cpp
+#, c-format
+msgid "%1$s is now known as %2$s"
+msgstr ""
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
@@ -1082,7 +1087,7 @@ msgstr ""
 msgid "Attach it to your issue on GitHub."
 msgstr ""
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Automatic"
 msgstr ""
 
@@ -1787,6 +1792,10 @@ msgstr ""
 msgid "Escape cannot be used here."
 msgstr ""
 
+#: src/coop/config/setting_words.cpp
+msgid "Europe"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_events.cpp
 msgid "Events"
 msgstr ""
@@ -2473,7 +2482,7 @@ msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
+msgid "Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version."
 msgstr ""
 
 #: src/coop/session/host_start.cpp
@@ -2834,7 +2843,7 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
+"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
 msgstr ""
@@ -3219,6 +3228,10 @@ msgstr ""
 
 #: src/ui/server_browser_actions.cpp
 msgid "Refreshing the server list..."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Relay location"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
@@ -3641,6 +3654,10 @@ msgstr ""
 
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Someone else is drawing on this board."
+msgstr ""
+
+#: src/coop/props/prop_act_lines.cpp
+msgid "Someone else is sitting there."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -4485,7 +4502,7 @@ msgid "The name and this mark are written into the file."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
+msgid "The name other players see. Up to 20 characters."
 msgstr ""
 
 #: src/ui/data_place_window.cpp
@@ -4544,6 +4561,10 @@ msgstr ""
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr ""
 
+#: src/coop/comms/mute_notice.cpp
+msgid "The others will see your new name when the mute ends."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr ""
@@ -4576,6 +4597,10 @@ msgstr ""
 msgid "The rain stops."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
+msgstr ""
+
 #: src/coop/props/remover_request.cpp
 msgid "The remover cannot remove that in multiplayer"
 msgstr ""
@@ -4606,12 +4631,27 @@ msgstr ""
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
+msgid "The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr ""
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr ""
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
 msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
 msgstr ""
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
 msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
+msgstr ""
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back."
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
@@ -4764,6 +4804,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "The world clock is not available yet"
+msgstr ""
+
+#: src/coop/items/player_profile_notices.cpp
+msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
 msgstr ""
 
 #: src/ui/moderation_window.cpp
@@ -4954,6 +4998,11 @@ msgstr ""
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr ""
 
+#: src/coop/items/player_profile_notices.cpp
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr ""
@@ -5125,6 +5174,10 @@ msgstr ""
 msgid ""
 "UDP port %1$u is used by %2$s.\n"
 "Close it, or change the port in Settings > Multiplayer: Hosting."
+msgstr ""
+
+#: src/coop/config/setting_words.cpp
+msgid "USA"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_records.cpp
@@ -5360,6 +5413,10 @@ msgstr ""
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr ""
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "What your guests carry is stored now."
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When a co-op rule is changed. The host always reads what a guest changed."
 msgstr ""
@@ -5369,7 +5426,7 @@ msgid "When hurt"
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -5448,7 +5505,7 @@ msgstr ""
 msgid ""
 "Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
 msgstr ""

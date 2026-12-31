@@ -80,6 +80,8 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/component_template.cpp
     src/ue_wrap/engine/emitter_attach.cpp
     src/ue_wrap/engine/creature_presenter.cpp
+    src/ue_wrap/devices/fun_gun.cpp
+    src/ue_wrap/devices/rpg.cpp
     src/ue_wrap/engine/engine_anim.cpp
     src/ue_wrap/engine/engine_procmesh.cpp
     src/ue_wrap/engine/engine_timeline.cpp
@@ -132,6 +134,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/generator_panel.cpp
     src/ue_wrap/devices/atv.cpp
     src/ue_wrap/devices/atv_passenger_seat.cpp
+    src/ue_wrap/devices/sit_box.cpp
     src/ue_wrap/devices/cargo_lift.cpp
     src/ue_wrap/devices/metal_detector.cpp
     src/ue_wrap/devices/atv_condition.cpp

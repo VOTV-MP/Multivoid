@@ -16,6 +16,7 @@
 #include "coop/object_content/content_dev.h"
 #include "coop/object_content/formats/png.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drop_intent.h"
 #include "ue_wrap/actors/notebook.h"
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/log.h"
@@ -50,7 +51,20 @@ uint32_t RevisionOfClaim(const wchar_t* claimKey) {
 // A key names a paper this peer holds, and the claimant's player stands within reach of it (the host's view of that player).
 bool ValidateClaim(const wchar_t* claimKey, uint8_t slot) {
     Key key = 0;
-    return impl::ParseClaimKey(claimKey, key) && impl::PaperOfKey(key) != nullptr && impl::Reaches(slot, key);
+    if (!impl::ParseClaimKey(claimKey, key)) return false;
+    // A client's new paper is claimed frames after its birth here, its target not made yet: it is a paper all the same.
+    void* const paper = dev::Red().newClaimEarly ? impl::PaperOfKey(key) : impl::PaperListed(key);
+    return paper != nullptr && impl::Reaches(slot, key);
+}
+
+// CLIENT: a paper this player's pencil has just made is not claimed until the host has it (its birth is on its way, or waits here).
+bool ClaimWaits(const wchar_t* claimKey) {
+    Key key = 0;
+    if (dev::Red().newClaimEarly || !impl::ParseClaimKey(claimKey, key)) return false;
+    namespace PDI = coop::prop_drop_intent;
+    // Its screen opens in the call that makes it, before the index lists it: a paper not listed yet waits as well.
+    void* const paper = impl::PaperListed(key);
+    return !paper || PDI::StateOf(paper) != PDI::ThrowState::None;
 }
 
 // ---- the adapter ----
@@ -158,6 +172,7 @@ void Install() {
     rule.cooldownSec = 0;
     rule.revisionOf = &RevisionOfClaim;
     rule.validate = &ValidateClaim;
+    rule.waits = &ClaimWaits;
     C::Register(rule);   // on both roles: the client's registry decides which frees carry a revision
     impl::InstallLane();
     // The drill's red (never set in play): this peer does not know kind 2, as a build before it would not.
@@ -183,6 +198,7 @@ void Install() {
     a.parseClaimKey = &impl::ParseClaimKey;
     a.hooks.onSendEnd = &impl::OnSendEnd;
     a.hooks.unchangedSinceOpen = &impl::UnchangedSinceOpen;
+    a.hooks.writeWaits = &impl::WriteWaits;
     Register(a);
 }
 

@@ -39,6 +39,12 @@ struct SlotState {
 
 SlotState g_slots[kSlots];
 Resolver g_resolve = nullptr;
+Resolver g_resolveChair = nullptr;
+const wchar_t* g_chairPrefix = L"";
+
+Resolver ResolverOf(const std::wstring& key) {
+    return g_resolveChair && key.rfind(g_chairPrefix, 0) == 0 ? g_resolveChair : g_resolve;
+}
 Observer g_observer = nullptr;
 
 // Tells the observer an outcome, with what a drill judges it by: the body's distance from the ATV's root, its AnimBP's seat
@@ -71,7 +77,8 @@ void WarnOnce(int slot, SlotState& s, const char* what) {
 void Release(int slot, SlotState& s, RemotePlayer& p, void* body) {
     void* parent = nullptr;
     // An ATV destroyed under the body detached it already; its pose and collision are restored all the same.
-    const bool detach = E::GetAttachParentActor(body, parent) && parent && ue_wrap::atv::IsAtv(parent);
+    const bool detach = E::GetAttachParentActor(body, parent) && parent &&
+                        (parent == s.atvAttached || ue_wrap::atv::IsAtv(parent));
     if (detach) E::DetachActorFromParent(body);
     ue_wrap::puppet::SetOnAtv(body, false);
     E::SetActorEnableCollision(body, true);
@@ -87,12 +94,13 @@ void Seat(int slot, SlotState& s, RemotePlayer& p, void* body) {
     R::SlotId atvIdx;
     ue_wrap::FVector loc{};
     ue_wrap::FRotator rot{};
-    if (!g_resolve || !g_resolve(s.key, s.seatIndex, atv, atvIdx, loc, rot)) {
+    const Resolver resolve = ResolverOf(s.key);
+    if (!resolve || !resolve(s.key, s.seatIndex, atv, atvIdx, loc, rot)) {
         // A body this owner attached to its old ATV is let go the way a seat's end lets it go: left attached, with collision
         // off, it would be held by nobody while the stream writes its location.
         if (s.seatedBody == body && s.atvAttached) Release(slot, s, p, body);
         s.atvAttached = nullptr;
-        WarnOnce(slot, s, "no live ATV or no seat transform under that key");
+        WarnOnce(slot, s, "no live ATV or prop, or no seat transform, under that key");
         Notify(slot, kResolveFailed, s.key, nullptr, nullptr);
         return;
     }
@@ -153,6 +161,11 @@ void DropSlot(SlotState& s) {
 }  // namespace
 
 void SetResolver(Resolver fn) { g_resolve = fn; }
+
+void SetChairResolver(Resolver fn, const wchar_t* prefix) {
+    g_resolveChair = fn;
+    g_chairPrefix = prefix;
+}
 
 void SetObserver(Observer fn) { g_observer = fn; }
 

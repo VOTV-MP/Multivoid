@@ -105,7 +105,8 @@ struct Family {
     const wchar_t* const* targetClasses = nullptr;
     // CLIENT, HostRun only: a press is a wanted state, not an act on the copy's present one. Each press is a new request id whose
     // verb carries the wanted state (the base of a toggle is the newest pending one, prop_act_request::NewestWanted); a press that
-    // finds one pending for the same target supersedes it, and the superseded id's reply is counted and ignored.
+    // finds one pending for the same target supersedes it, and the superseded id's reply is counted and ignored. One given up or
+    // superseded is withdrawn, so the host may never run it.
     bool wanted = false;
     // HOST, HostRun or AtGrant only: the request is judged and run beside whatever the slot or another slot has reserved, and
     // reserves nothing (a churn's crank never touches a pour's fields).

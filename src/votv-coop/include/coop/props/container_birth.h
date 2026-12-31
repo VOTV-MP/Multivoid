@@ -48,6 +48,8 @@ void OnPeerGone(uint8_t slot);
 // (the selftest's quiet runs not counted). For the throw drill. Game thread.
 uint32_t EndedGone();
 uint32_t EndedExpired();
+// Dev: whether the wait for `actor`'s contents is still kept, past its deadline too, until the sweep ends and counts it.
+bool WaitKept(void* actor);
 
 // HOST: a birth with contents, or one not readable yet, that no sweep has published.
 bool HostBirthOwed(uint32_t eid);

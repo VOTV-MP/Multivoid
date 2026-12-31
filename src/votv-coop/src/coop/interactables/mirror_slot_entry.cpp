@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/session.h"
+#include "coop/props/prop_drive_stream.h"  // IsParked: a prop the host's stream moves here
 #include "coop/props/remote_prop.h"  // IsActorUnderAnyDrive: a prop a remote player carries
 
 #include "ue_wrap/core/log.h"
@@ -82,6 +83,11 @@ UE_FACT_FN(kRowDeskMod12Overlap, "mirror_slot_entry", L"analogDScreenTest_C",
            L"BndEvt__analogDScreenTest_mod12_K2Node_ComponentBoundEvent_20_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
 
+// The drone's own take of a sack is a call of its class, not an overlap entry: its parameter is `sack`, and a client's
+// drone destroys its own copy of it, a destroy that reaches the host and takes the host's sack while the host's drone
+// never put it on.
+UE_FACT_FN(kRowDroneSackOn, "mirror_slot_entry", L"drone_C", L"putSackOn", Declared);
+
 struct Entry {
     const ue_wrap::facts::Function* row;
 };
@@ -107,6 +113,7 @@ const Entry kEntries[] = {
 };
 constexpr int kEntryCount = static_cast<int>(sizeof(kEntries) / sizeof(kEntries[0]));
 constexpr int kTagBase = 0x4D534C00;  // 'MSL' and the entry's index
+constexpr int kTagSack = kTagBase + 0x80;
 
 enum class Reg : uint8_t { Pending, Registered, Refused };
 Reg g_reg[kEntryCount] = {};
@@ -118,6 +125,7 @@ uint64_t g_refused = 0, g_letRun = 0;
 // the entry has none, said once.
 constexpr int32_t kUnread = INT32_MIN;
 int32_t g_actorOff[kEntryCount] = {};
+int32_t g_sackOff = kUnread;  // putSackOn's `sack`, found the same way
 
 // [dev] subject_drill=carryred: the control, whose entries run whoever carries the prop.
 bool Control() {
@@ -126,9 +134,39 @@ bool Control() {
     return red;
 }
 
-// The entry and a prop a remote player carries, either one: the prop entering, or the device itself in a remote
-// player's hands (a rack or a reel case taking a resting prop). Our own calls are no exception: a carried mirror only
-// ever moves by the pose drive's teleport, whose overlap update fires the entry inside that call.
+// Why a take is left to another machine's world.
+enum class Why : uint8_t { None, CarriedProp, StreamedProp, CarriedDevice };
+constexpr const char* kWhy[] = {"", "a prop a remote player carries", "a prop the host streams",
+                                "the device a remote player carries"};
+
+// What holds `prop` here: a remote player's hand, or, on a client, the host's stream moving its copy (locked or
+// parked). On the host every prop a guest syncs is streamed in as well, and the host's world takes those.
+Why HeldElsewhere(const coop::net::Session& s, void* prop) {
+    if (coop::remote_prop::IsActorUnderAnyDrive(prop)) return Why::CarriedProp;
+    if (s.role() == coop::net::Role::Client && coop::prop_drive_stream::IsParked(prop)) return Why::StreamedProp;
+    return Why::None;
+}
+
+sg::Verdict Refuse(void* device, void* prop, Why why) {
+    const char* const what = kWhy[static_cast<size_t>(why)];
+    if (Control()) {
+        if (++g_letRun <= 20)
+            UE_LOGW("mirror_slot_entry: [control] %ls takes %ls, %s", R::ClassNameOf(device).c_str(),
+                    R::ClassNameOf(prop).c_str(), what);
+        return sg::Verdict::Run;
+    }
+    if (++g_refused <= 20 || g_refused % 100 == 0)
+        UE_LOGI("mirror_slot_entry: %ls does not take %ls, %s -- %s (%llu refused)", R::ClassNameOf(device).c_str(),
+                R::ClassNameOf(prop).c_str(), what,
+                why == Why::StreamedProp ? "the host's world does" : "its carrier's world does",
+                static_cast<unsigned long long>(g_refused));
+    return sg::Verdict::Cancel;
+}
+
+// The entry and a prop held elsewhere, either one: the prop entering, or the device itself in a remote player's hands
+// (a rack or a reel case taking a resting prop). The host's stream counts for the entering prop alone. Our own calls
+// are no exception: a carried mirror only ever moves by the pose drive's teleport, whose overlap update fires the
+// entry inside that call.
 sg::Verdict OnEntryPre(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || !call.locals) return sg::Verdict::Run;
@@ -144,20 +182,28 @@ sg::Verdict OnEntryPre(const sg::Call& call) {
     if (off < 0) return sg::Verdict::Run;
     void* actor = *reinterpret_cast<void* const*>(call.locals + off);
     if (!actor) return sg::Verdict::Run;
-    const bool carried = coop::remote_prop::IsActorUnderAnyDrive(actor);
-    if (!carried && !coop::remote_prop::IsActorUnderAnyDrive(call.object)) return sg::Verdict::Run;
-    if (Control()) {
-        if (++g_letRun <= 20)
-            UE_LOGW("mirror_slot_entry: [control] %ls takes %ls, %s a remote player carries",
-                    R::ClassNameOf(call.object).c_str(), R::ClassNameOf(actor).c_str(),
-                    carried ? "a prop" : "the device");
+    Why why = HeldElsewhere(*s, actor);
+    if (why == Why::None && coop::remote_prop::IsActorUnderAnyDrive(call.object)) why = Why::CarriedDevice;
+    return why == Why::None ? sg::Verdict::Run : Refuse(call.object, actor, why);
+}
+
+// CLIENT: the drone's take of a sack held elsewhere. The host's drone takes it for every peer: its state shows the sack
+// on the drone and the sack's destroy removes the copy.
+sg::Verdict OnSackPre(const sg::Call& call) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->connected() || s->role() != coop::net::Role::Client || !call.locals || call.tag != kTagSack)
         return sg::Verdict::Run;
+    if (g_sackOff == kUnread) {
+        g_sackOff = R::FindParamOffset(call.function, L"sack");
+        if (g_sackOff < 0)
+            UE_LOGE("mirror_slot_entry: %ls::%ls has no sack parameter -- the drone's take refuses nothing",
+                    kRowDroneSackOn.Class(), kRowDroneSackOn.Name());
     }
-    if (++g_refused <= 20 || g_refused % 100 == 0)
-        UE_LOGI("mirror_slot_entry: %ls does not take %ls, %s a remote player carries -- its carrier's world does "
-                "(%llu refused)", R::ClassNameOf(call.object).c_str(), R::ClassNameOf(actor).c_str(),
-                carried ? "a prop" : "the device", static_cast<unsigned long long>(g_refused));
-    return sg::Verdict::Cancel;
+    if (g_sackOff < 0) return sg::Verdict::Run;
+    void* sack = *reinterpret_cast<void* const*>(call.locals + g_sackOff);
+    if (!sack) return sg::Verdict::Run;
+    const Why why = HeldElsewhere(*s, sack);
+    return why == Why::None ? sg::Verdict::Run : Refuse(call.object, sack, why);
 }
 
 }  // namespace
@@ -170,6 +216,11 @@ void Install(coop::net::Session* session) {
     for (int i = 0; i < kEntryCount; ++i)
         g_reg[i] = sg::WatchName(*kEntries[i].row, kTagBase + i, &OnEntryPre, nullptr)
                        ? Reg::Registered : Reg::Refused;
+    if (!sg::WatchName(kRowDroneSackOn, kTagSack, &OnSackPre, nullptr) || !sg::NameWatchLive(kRowDroneSackOn, kTagSack))
+        UE_LOGE("mirror_slot_entry: %ls::%ls is unwatched -- a client's drone takes a sack held elsewhere",
+                kRowDroneSackOn.Class(), kRowDroneSackOn.Name());
+    else
+        UE_LOGI("mirror_slot_entry: the drone's take of its sack is watched");
     int live = 0;
     for (int i = 0; i < kEntryCount; ++i)
         if (g_reg[i] == Reg::Registered && sg::NameWatchLive(*kEntries[i].row, kTagBase + i)) ++live;

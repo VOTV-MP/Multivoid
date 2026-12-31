@@ -249,10 +249,16 @@ not proved is refused by both gates.
 The roster flag and the notice follow the store at the events: a mute or a lift, the muted player's Join and their
 world coming up, and the earliest end of a mute, which the host's tick compares with the clock.
 
-The mute covers chat and voice and nothing else. It does not stop commands, pings, a prop's name tag, a painting's
-name, a nickname, the reason typed into a moderation command, or text the game itself keeps in the world (signal
-names, desk and database entries). It is by player id: a player who makes a new identity is a new player, and the
-tool against that is a ban.
+A new name is text too. While a player is muted the host keeps the newest name they ask for and gives it out when the
+mute ends; they are told so when the name begins to wait. A joiner meanwhile sees the name the others see, and a muted
+player who leaves and joins again is named as their Join asks. `[V]` the late arm of `rename_drill`: a player who
+joined during the mute read the old name, and the new one after it. A slot with no proved id is refused a new name while
+anybody is muted. `[?]`
+
+The mute covers chat, voice and a new name asked for during it, and nothing else. It does not stop commands, pings, a
+prop's name tag, a painting's name, the name a player joins with, the reason typed into a moderation command, or text
+the game itself keeps in the world (signal names, desk and database entries). It is by player id: a player who makes a
+new identity is a new player, and the tool against that is a ban.
 
 ## Who owns what
 
@@ -283,7 +289,7 @@ tool against that is a ban.
 | `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
 | `RadioJam` | the host to its clients | whether the radios are jammed |
-| `MuteNotice` | the host to one client | their own mute: muted, a line refused, or lifted; the seconds left and the reason |
+| `MuteNotice` | the host to one client | their own mute: muted, a line refused, lifted, or a new name held; the seconds left and the reason |
 
 ## Late join
 

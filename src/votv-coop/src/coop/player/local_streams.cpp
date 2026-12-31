@@ -68,6 +68,7 @@ ue_wrap::CachedObjRef g_lastHeldProp;
 coop::net::WireKey g_lastHeldKey{};
 bool g_heldSwinger = false;   // the held actor is a swinger, set at each new-held edge
 bool g_swingerKeySaid = false;   // the hold's key problem has been said
+ue_wrap::CachedObjRef g_swingerParent;   // the prop this drag claimed (FeedSwingerParent)
 // The held actor's wire eid, resolved once on the new-held edge (where the O(n) mirror lookup
 // for a morph-bound clump may run) and reused per tick; a held actor's identity is stable for
 // the carry. kInvalidId = unkeyed.
@@ -265,6 +266,7 @@ void FeedSwingerParent(void* door) {
     if (!parent || !R::IsLive(parent) || !ue_wrap::engine::IsActorRootSimulatingPhysics(parent)) return;
     if (coop::prop_drive_stream::IsParked(parent)) return;   // under an open row its copy simulates, held by its lock
     coop::prop_syncer::Claim(parent, coop::net::PropSyncReason::SwingerParent);
+    g_swingerParent.Set(parent);
 }
 
 // True while the released swinger is still moving: its pose goes out this tick and the release waits.
@@ -401,6 +403,9 @@ void SendHeldRelease(coop::net::Session& session) {
     g_heldSwinger = false;
     g_coasting = false;
     g_lastHeldEid = coop::element::kInvalidId;  // the cached held eid goes with the release
+    // The host's claim on the parent ends with the drag, and its row coasts to rest. A client's ends by its own rest.
+    if (void* const parent = g_swingerParent.Get()) coop::prop_drive_host::Release(parent);
+    g_swingerParent.Reset();
     if (released && session.role() == coop::net::Role::Host) {
         if (throwSeq != 0) coop::prop_drive_host::Coast(released, "throw");
         else if (plainLetGo) coop::prop_drive_host::CoastLetGo(released, "release");
@@ -440,6 +445,7 @@ void OnSessionStart() {
     g_lastHeldKey = {};
     g_heldSwinger = false;
     g_swingerKeySaid = false;
+    g_swingerParent.Reset();
     g_coasting = false;
     g_coastStill = 0;
     g_coastDeadline = {};

@@ -36,7 +36,7 @@ using ue_wrap::FVector;
 const wchar_t* const kNames[] = {
     L"kerfurOmega_C", L"npc_arirFollower_C", L"deer_C", L"npc_krampus_C", L"npc_goreSlither_C", L"antibreather_C",
     L"npc_ariral_pigBeater_C", L"npc_ariral_shooter_C", L"fossilhound_C", L"arirSlapper_C", L"npc_zombie_C",
-    L"fireball_C", L"wendussy_C", L"fire_C",
+    L"fireball_C", L"wendussy_C", L"fire_C", L"prop_tv2_floor_C", L"prop_tv2_floor1_C",
 };
 static_assert(sizeof(kNames) / sizeof(kNames[0]) == static_cast<size_t>(Kind::Count));
 
@@ -65,6 +65,7 @@ ue_wrap::ParamFrame FrameFor(void* object, const wchar_t* verb) {
 const wchar_t* ClassName(Kind kind) { return kNames[static_cast<size_t>(kind)]; }
 
 bool Load(Kind kind) {
+    if (kind >= Kind::TvFloor) return CR::ResolveClass(ClassName(kind), CR::AnyFamily(), CR::Load::Immediate).cls != nullptr;
     const CR::Family& family =
         kind < Kind::Fireball ? coop::npc_sync::NpcFamily() : coop::world_actor_sync::WorldActorFamily();
     return CR::ResolveClass(ClassName(kind), family, CR::Load::Immediate).cls != nullptr;

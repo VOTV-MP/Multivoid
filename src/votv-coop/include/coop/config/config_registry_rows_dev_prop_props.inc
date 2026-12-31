@@ -70,6 +70,24 @@ CFG_FLAG(still_again_off, "still_again_off", "dev", false, "VOTVCOOP_STILL_AGAIN
 CFG_FLAG(prop_drive_lose_first, "prop_drive_lose_first", "dev", false, "VOTVCOOP_PROP_DRIVE_LOSE_FIRST",
     "Developer knob (a client): never set. The first pose of each driven prop's generation is thrown away on arrival, as the "
     "network can lose it, so a drill shows that a prop which stands still is still taken over.")
+CFG_FLAG(slow_rate_off, "slow_rate_off", "dev", false, "VOTVCOOP_SLOW_RATE_OFF",
+    "Developer red arm of the streamed props' slide (the peer that shows the copies): never set. A gap over 250 ms between "
+    "two rows is a stop whatever the prop was doing, the delay stays at most 200 ms and the write gate at 0.05 cm, so a "
+    "prop that gets a few poses a second moves in steps and stands between them.")
+CFG_FLAG(zero_gravity_off, "zero_gravity_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_OFF",
+    "Developer red arm (host): never set. The zero gravity event's props get no rows, so they float for the host alone.")
+CFG_FLAG(zero_gravity_show_off, "zero_gravity_show_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_SHOW_OFF",
+    "Developer red arm (host): never set. No cue of the zero gravity event is sent, so no guest sees its ship, its "
+    "light or its hum.")
+CFG_FLAG(zero_gravity_circle_off, "zero_gravity_circle_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_CIRCLE_OFF",
+    "Developer red arm (host): never set. The zero gravity event always gathers round the host's camera, so with only "
+    "a guest in its box it floats the props round a host who is away.")
+CFG_FLAG(zero_gravity_aim_off, "zero_gravity_aim_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_AIM_OFF",
+    "Developer red arm (host): never set. A guest's photo during the zero gravity event is judged by where the guest's "
+    "body faces, not by its aim, so one taken looking at the floor still counts when the body faces the ship.")
+CFG_FLAG(trasher_push_off, "trasher_push_off", "dev", false, "VOTVCOOP_TRASHER_PUSH_OFF",
+    "Developer red arm (host): never set. The prop the base trasher throws gets no row, so it flies on the host alone "
+    "and every guest's copy stays where it lay.")
 CFG_INT(letgo_release_delay_ms, "letgo_release_delay_ms", "dev", 0, 0, 400, "VOTVCOOP_LETGO_RELEASE_DELAY_MS",
     "Developer knob of the coast drill's letgo arm (a client; 0 = off): the client holds each reliable prop release it "
     "receives for this many milliseconds before applying it, so the host's let-go row reaches the copy while the hand "
@@ -266,6 +284,14 @@ CFG_ENUM(bucket_red, "bucket_red", "dev", "off", "off|apply|pin|tick|ctick|gate|
     "record for a bucket is taken without the gate (arm drop). snapshot: the host sends a joiner no bucket row (arm join). exact: "
     "the host sends rows for the plain bucket class alone, not the mop bucket under it (arm mop). alc: a client copy's deleteAlc "
     "is not refused (arm alc). judge: a family's own check on the host is skipped (the hostile arm bucket_ask).")
+CFG_FLAG(disc_take_drill, "disc_take_drill", "dev", false, "VOTVCOOP_DISC_TAKE_DRILL",
+    "Drill (BOTH peers; one client): a disc gripped before its files arrive keeps them in the pocket. The host stands a blank disc "
+    "and names it; the client grips its copy; the host then writes three rows, whose record waits for the grip; the client pockets "
+    "the disc and says how many rows its inventory holds. rig: VERDICT disc_take PASS on three, FAIL on fewer, INVALID when the "
+    "scene could not be made. Red: disc_take_red (client).")
+CFG_FLAG(disc_take_red, "disc_take_red", "dev", false, "VOTVCOOP_DISC_TAKE_RED",
+    "Developer red arm of the disc take drill (the CLIENT): never set. A record that waits for a grip is not written before the "
+    "take, so the drill must say FAIL.")
 CFG_FLAG(craft_ask_off, "craft_ask_off", "dev", false, "VOTVCOOP_CRAFT_ASK_OFF",
     "Developer red arm of the craft drill (the CLIENT): never set. A client's craft at a workbench is not cancelled and "
     "not asked of the host, so it runs on the client's copy alone and the host runs no craft for it: the drill must say FAIL "

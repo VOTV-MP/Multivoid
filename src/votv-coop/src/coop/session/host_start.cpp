@@ -10,7 +10,6 @@
 #include "coop/net/ice_policy.h"
 #include "coop/net/master_slots.h"
 #include "coop/net/udp_port_holder.h"
-#include "coop/save/save_transfer.h"
 #include "coop/save/slot_lock.h"         // NameHostedSlot
 #include "coop/session/host_code.h"
 #include "coop/session/session_manager.h"   // Nickname
@@ -150,7 +149,6 @@ bool StartLatched(const std::wstring& slot, const std::string& name, bool listed
                   bool direct) {
     using hs::g_actionBusy;
     coop::dev::world_kind_probe::CensusIfOn("at the host session start");
-    coop::save_transfer::SetHostSlot(slot);
     coop::slot_lock::NameHostedSlot(slot);    // the save this start holds (harness/host_slot_gate)
     const uint32_t generation = WI::Generation();
     const std::string world = coop::text::ToUtf8(slot);
@@ -336,7 +334,7 @@ bool StartHostingWorld(const std::wstring& slot, const std::string& name, bool l
 }
 
 void HostFromEnv(const std::string& name, const std::string& world, const net::Config& env) {
-    // On the game thread: the start names the host slot and reads the world's generation there. The env host's lobby is
+    // On the game thread: the start names the save it holds and reads the world's generation there. The env host's lobby is
     // created HIDDEN unless the dev row env_host_listed says otherwise (a script or test lobby never shows in the browser,
     // not even for a beat; joiners connect by address or, with the row, through the browser).
     const bool listed = coop::config::ResolveFlag(coop::config_registry::rows::env_host_listed);

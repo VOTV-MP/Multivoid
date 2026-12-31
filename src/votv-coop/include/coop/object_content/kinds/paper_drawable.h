@@ -37,6 +37,7 @@
 //   claimKeyOf, parseClaimKey  SET: `draw_` and the 16 hex digits of the key; the kind is announced (host numbers revisions).
 //   hooks.onSendEnd          SET: the lane's drop of its claim once the picture's end is reached.
 //   hooks.unchangedSinceOpen SET: the capture equals the paper as its screen opened, so a read with no stroke sends nothing.
+//   hooks.writeWaits         SET: the claim has no answer yet (a paper this player's pencil has just made is claimed once the host has it).
 // The kind's Tick holds the index's wake and the lane's baseline latch; OnWorldChange clears the index and the lane.
 
 namespace coop::object_content::paper_drawable {
@@ -49,7 +50,7 @@ namespace coop::object_content::paper_drawable {
 //     picture's baseline), Hooks::unchangedSinceOpen (the core asks after the capture whether the picture is the open's, so a read
 //     with no stroke sends nothing) and Seen::NoInk, where the sheet asks for an explicit "nothing to send" outcome of capture.
 //   - kBirthFrames = 8 where the sheet says "born in the last two frames": a paper resolves once its setRt ran or after
-//     those frames (the deadline of a paper born with no index), and ValidateClaim therefore depends on the paper being known, where the sheet says validate does not depend on rt.
+//     those frames (the deadline of a paper born with no index), ValidateClaim asks only that the paper is listed, as the sheet says.
 //   - The paper_stale red is `content_rev_off` on the clients (the revision gate off), where the sheet names `content_gate_open_off`,
 //     which keeps the gate shut and cannot open it.
 //   - The claim-ended backstop (ClaimEnded in the lane): a screen that closed with no quit and no forced exit still writes.

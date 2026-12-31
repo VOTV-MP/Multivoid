@@ -59,6 +59,8 @@ public:
     // collision, both upstream bugs) or the id is out of range or invalid. The mirror's destructor
     // calls UnregisterMirror through the flag, so the owner only drops its pointer.
     bool RegisterMirror(ElementId id, Element* e);
+    // [dev] How many times RegisterMirror has refused in this process; the drills read it.
+    uint32_t RefusedMirrors() const { return m_refusedMirrors.load(std::memory_order_relaxed); }
 
     // Drop a client-side mirror: clears the table slot without pushing to a free list, since
     // host-range ids belong to the host's allocation space. No-op on kInvalidId, out of range or
@@ -179,6 +181,7 @@ private:
     // when the next line is due (0 until a tick has seen a held id).
     std::atomic<bool>     m_bandAnyHeld{false};
     std::atomic<uint64_t> m_bandDueMs{0};
+    std::atomic<uint32_t> m_refusedMirrors{0};
     void NoteHeld_(ElementId id);       // m_mutex held: an id entered the table
     void NoteReleased_(ElementId id);   // m_mutex held: an id left the table
     // The numbers of the last line said, so an unchanged state is not said again.

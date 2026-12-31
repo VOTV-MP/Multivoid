@@ -230,17 +230,13 @@ bool SetComponentVisible(void* component, bool visible, bool propagate) {
     }
     {
         ParamFrame f(g_setVisFn);
-        f.Set<bool>(L"bNewVisibility", visible);
-        f.Set<bool>(L"bPropagateToChildren", propagate);
-        Call(component, f);
+        if (!f.Set<bool>(L"bNewVisibility", visible) || !f.Set<bool>(L"bPropagateToChildren", propagate) ||
+            !Call(component, f)) return false;
     }
     {
         ParamFrame f(g_setHiddenFn);
-        f.Set<bool>(L"NewHidden", !visible);  // UE4.27 param is "NewHidden" (no b prefix)
-        f.Set<bool>(L"bPropagateToChildren", propagate);
-        Call(component, f);
+        return f.Set<bool>(L"NewHidden", !visible) && f.Set<bool>(L"bPropagateToChildren", propagate) && Call(component, f);
     }
-    return true;
 }
 
 bool IsComponentVisible(void* component) {
@@ -650,6 +646,15 @@ bool TryGetComponentBounds(void* component, FVector& outOrigin, FVector& outBoxE
     if (!fn || !f.valid() || !f.Set<void*>(L"Component", component) || !Call(ksl, f)) return false;
     outOrigin = f.Get<FVector>(L"Origin");
     outBoxExtent = f.Get<FVector>(L"BoxExtent");
+    return true;
+}
+
+bool TryGetScaledBoxExtent(void* box, FVector& outHalfExtent) {
+    if (!box || !R::IsLive(box)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(box), L"GetScaledBoxExtent");
+    ParamFrame f(fn);
+    if (!fn || !f.valid() || !Call(box, f)) return false;
+    outHalfExtent = f.Get<FVector>(L"ReturnValue");
     return true;
 }
 

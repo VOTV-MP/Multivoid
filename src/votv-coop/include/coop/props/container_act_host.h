@@ -233,6 +233,7 @@ void Verdicts(uint32_t eid, uint32_t& grants, uint32_t& gones);
 
 // The requests of `slot` that its budget has made wait at the head of its queue, each counted once.
 uint32_t BudgetHeld(uint8_t slot);
+size_t QueuedOf(uint8_t slot);   // the requests waiting in the slot's queue now
 }  // namespace dev
 
 }  // namespace coop::props::container_act_host

@@ -1,4 +1,4 @@
-// coop/net/online_services.h -- the one switch over the PUBLIC services (our master, our relay, and
+// coop/net/online_services.h -- the one switch over the PUBLIC services (our master, our relays, and
 // the STUN and TURN our master hands out), and the backstop that refuses a contact to them while it
 // is off. An address the player typed is their own consent and is never governed here. The switch
 // is the `net.online_services` row; it governs contacts that START, so a session already under way
@@ -20,7 +20,7 @@ bool On();
 // notifier) after the mirror holds the new value. A listener registered twice is called once.
 void OnChange(void (*fn)());
 
-// Which slot produced an address: Public = our master, our relay, the STUN/TURN our master handed
+// Which slot produced an address: Public = our master, our relays, the STUN/TURN our master handed
 // out; Custom = the player's Custom master; Typed = an address typed into net.signaling, net.stun or
 // net.turn*.
 enum class Origin : uint8_t { Public, Custom, Typed };

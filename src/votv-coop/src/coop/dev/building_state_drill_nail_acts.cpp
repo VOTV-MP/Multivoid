@@ -544,6 +544,8 @@ bool NailDown() {
         End(Outcome::Invalid, "n8: the nail did not pin the box to the ground (spawned=%d fail=%d)", nl ? 1 : 0, fail ? 1 : 0);
         return false;
     }
+    UE_LOGI("%s n8: the nail is driven into the ground: static=%d nailed=%d", kLog, BP::ReadBoolField(nl, L"static"),
+            BP::ReadBoolField(nl, L"nailed"));
     g.nail.Set(nl);
     RestartRest();
     return true;

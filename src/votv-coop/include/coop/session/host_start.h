@@ -48,8 +48,8 @@ net::Config HostSessionConfig(const net::lobby::HostInfo& info, bool direct, uin
 // services off refuses a NAT traversal or a listed host here, since both ask our master. Game thread.
 net::Refusal PreArmRefusal(bool direct, bool listed);
 
-// Start hosting in the world that is up now. Game thread, once per world: it names `slot` the world this process serves
-// (save_transfer::SetHostSlot; empty for a New Game that has no file yet), then:
+// Start hosting in the world that is up now. Game thread, once per world: it names `slot` the save this process holds
+// (slot_lock::NameHostedSlot; empty for a New Game that has no file yet), then:
 //   - `direct` and not `listed`: the start is queued at once on a LanDirect listen, and the lobby is announced HIDDEN on a worker
 //     beside it, so the master holds a record and gives the host a join code (host_code). The announce never gates the start: a
 //     port forwarding host whose announce is not made (online services off, the master unreachable or refusing) plays on,

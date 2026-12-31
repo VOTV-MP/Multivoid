@@ -3,9 +3,10 @@
 ## Purpose
 
 The other players as each peer sees them: the body and its motion, what it holds and toggles,
-its name, colour and skin; the state that belongs to one player (vitals, damage, death, sleep,
+its skin; the state that belongs to one player (vitals, damage, death, sleep,
 inventory) and who owns it. The roster and the host's moderation of it are on
-[moderation.md](moderation.md); chat and voice have their own page; the props a player carries are on the props page.
+[moderation.md](moderation.md); chat and voice have their own page; the props a player carries are on the props page; a player on a chair or a sofa is on [seats.md](seats.md);
+a player's name, its colour and the plate over the head are on [names.md](names.md).
 
 ## How it works
 
@@ -114,10 +115,10 @@ The mirror is spawned from the class alone, so it showed the class's defaults: a
 from was full and shut to the others. The hand's owner reads its hand item's record through the item's own
 `getData` when its hold changes (the game's `updateHold`, watched at the script gate) or a held can's `init`
 runs, and sends it chunked (`HandRecord`) once its hand lane has announced the item, the hold transform left
-out: a client's to the host, which parks it as bytes (the newest per sender, within a 4 KB lane ceiling, a record
+out: a client's to the host, which parks it as bytes (the newest per sender, within a 32 KB lane ceiling, a record
 that arrives while the hand state it follows is owed waits for it), decodes it once the sender's pacing token is
 taken, and refuses it, counted per reason and never stored or relayed, when it is keyless, not finite, past the
-lane's field bounds, or of a class the sender's applied hand does not hold (a class the sender held a moment ago
+lane's field bounds (96 chars for a name, a class leaf or a key; 8192 for a string, free text such as a notebook paper's page), or of a class the sender's applied hand does not hold (a class the sender held a moment ago
 is an honest race and dropped silently). Every class its `classes[]` names must resolve to a class in the host's
 class index: one the index has not drained yet waits under the index's window, one that resolves to none is
 refused (an order box's record names its items' classes, so no blanket refusal of `classes[]` stands: the five
@@ -129,9 +130,9 @@ writes it into its mirror through the item's own `loadData`, the leaf state only
 record names to load, inside the per-tick budget), and again when the mirror is made anew (`coop/player/hand_record_sync`) `[?]` (a state changed in the hand of another class, an
 extinguisher's charge, is not announced and shows the record of the hold). A prop's own `loadData` turns its physics back on,
 which also detaches it, so each write leaves the mirror held again (`hand_item::HoldCopy`, the one the mirror's spawn uses too) `[?]`.
-The two-peer drill is `coop/dev/hand_record_drill`
-(`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|box|display`, the host's one verdict, four
-red arms: `display`'s is `hand_display_redo_off`).
+The two-peer drill is `coop/dev/hand_record_drill` (`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|longtext|box|display`,
+the host's one verdict, five red arms: `display`'s is `hand_display_redo_off`, `longtext`'s is `hand_record_long_text_off`).
+`[V]` longtext and bounds: a 3000-char page was stored, a string past the bounds was not.
 
 A fire extinguisher (`prop_fireExt_C`) sprays from the hand: its `fire`, the hand's LMB press and
 release, turns its spray effect and sound on, and its tick aims the spray along that machine's camera,
@@ -166,41 +167,12 @@ never above the hand's word, and sends it twice a second and at the end, so the 
 it and a drop carry it `[V]` (`VOTVCOOP_ITEM_TRIP_ITEM=ext` of the item trip probe: six seconds' spray
 read 0.900 in the hand, on the host and on both copies after the drop, either player spraying).
 
-### Name, colour and nameplate
-
-The host is the canonical namer. Two clients typing the same name each believe they are unique,
-so the one peer that sees every name assigns the display name (a duplicate becomes the name with
-a number) and every peer, the named one included, adopts what it is handed
-(`coop/player/nickname_arbiter`). Arbitration keys on the roster's occupied rows, so a
-reconnecting peer is never renamed for colliding with its own not-yet-reaped ghost.
-
-A name may be written in any script. One place owns the encoding (`coop/text/utf8_codec`), and
-two different caps are stated separately: the display policy counts codepoints, the wire and the
-buffers count bytes at four times that, so a name that satisfies the policy fits whatever script
-it is written in. A single byte cap would give ASCII twenty characters, Cyrillic ten and CJK six.
-Bytes arriving from another peer are decoded strictly and a malformed field is refused whole
-rather than repaired, because a repair invents a name nobody chose.
-
-Uniqueness is decided on what the name LOOKS like, not on its bytes. Names are drawn by the
-game's fonts, and a letter no face has comes out as one box, so two names sharing no character at
-all can appear identical; the arbiter folds every character the game's fonts do not draw to a
-single sentinel before comparing, so those names collide and one of them takes the number. The set
-of drawn characters is baked at build time (`coop/text/drawn_set`), never read from the local
-machine, so every host answers the same whichever Windows fonts it has. A name is stored composed
-(NFC), so a letter typed with a loose accent is the same name as the letter typed whole. `[?]`
-
-The nameplate is a widget of the game's own UI at the projected head, faded with distance (`coop/player/nameplate`,
-`ui/nameplate_widget`), drawn in the viewer's own style: four presets, Custom rows, or Off for no plate at all
-(`coop/player/plate_style`, `ui/nameplate_compose`), a machine setting that changes only what this viewer draws, with
-nothing sent `[?]`. A per-player preference hides your own plate from others; the host can deny one player that
-(`multivoid.plate.hide`, granted by default), and that plate then shows `[?]`. A nickname colour is a per-player preference every
-surface (plate, chat, the Players page) reads from one store (`coop/player/nick_color`). The Players page renders a game-thread snapshot of the roster (`coop/player/roster`, `ui/pause_players/pause_players_model`).
-
 ### Skins
 
 Every player carries a body-skin name and a backup, one of the shipped skins, kept in the ini,
 announced as one record in the Join and on change (`coop/net/skin_record`), and
-applied through one path to both body slots of a pawn (`coop/player/client_model`). A skin is a
+applied through one path to both body slots of a pawn (`coop/player/client_model`), which also makes both ignore the
+game's sound occlusion channel: no body muffles a sound, the wearer's own or another's `[V]` (`skin_muffle_drill`). A skin is a
 cooked skeletal mesh on the game's own anthro skeleton, so the animation Blueprint drives any
 skin unchanged; only the mesh and one texture parameter swap. Three sources
 (`coop/player/skin_registry`): the stock body; the game's own kerfur-robot bodies, loaded by
@@ -493,17 +465,25 @@ base's bed from day 3), a
 returning player gets their numbers back and appears at the last spot they were standing on
 (on the ground, not ragdolled, not seated: a position read while driving the ATV is not a place
 a body can be put back), and one who left dead starts a fresh life. The vitals and the position ride a change of the items at once and otherwise go every
-30 seconds, or for a large profile every second per 16 KiB of it `[?]`. The host holds the newest profile of every player in memory for as long as the hosted
+30 seconds, or for a large profile every second per 16 KiB of it `[?]`. The host holds the newest profile of every player in memory for as long as that
 world lives, so a rejoin gets back what the player left with, and writes the profiles to disk
 only with its own world save (`coop/player/player_profile_store`): a pocketed item has left the
 world and entered the profile, so a stored profile newer than the saved world would hold that
 item twice after a host restart, and an older one would lose it. A host that quits without
-saving takes its players' profiles back to its last save together with its world. A stored profile that does not read is renamed to `<name>.unread-<time>`, its player starts again with the starter kit, and the host is told. One whose files cannot be renamed keeps them, nothing of that player is saved for the rest of the hosted world, and the host is told that instead. The copy that
+saving takes its players' profiles back to its last save together with its world. A stored profile that does not read is renamed to `<name>.unread-<time>`, its player starts again with the starter kit, and the host is told. One whose files cannot be renamed keeps them, nothing of that player is saved for the rest of the hosted world, and the host is told that instead.
+A file that cannot be opened, or an older one that cannot be copied before it is brought up to date, is waited for 10 seconds, and one that a newer Multivoid wrote is known at once: either way the player starts with the starter kit, the file
+stays as it is, nothing of theirs is saved for the rest of the hosted world, and the host is told `[?]`. The save list's Duplicate takes the source's set to the copy `[?]`. The copy that
 is written is the one taken when the game gathered the world into its save object, which during
 a game event is not the moment of the save (see [join.md](join.md), the save transfer). The
-profiles are keyed by the file the world is in, under `coop_players\<save>\` in the hosting game's mod folder (`Mods\Multivoid`); one world is written under more than one name (a
-quicksave writes a new subsave file, a plain save after loading one writes the main slot), so a save to another slot first copies the whole set beside that file. A New
-game under an old name clears its profiles (and sets them aside instead, as `<save>.kept-<time>`, while another game hosts that name; when a held file allows neither, that run of the game reads and writes no profile under the name `[?]`). A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind.
+profiles are kept per save file, under `coop_players\<save>\` in the hosting game's mod folder (`Mods\Multivoid`), with a small `set.txt` beside them that says whether
+the folder holds that save's whole set. Which save the world stands in is read from the game itself, so every way a world is loaded counts, and every save of the
+world, a single-player one too, takes the set along. One world is written under more than one name (a quicksave writes a new subsave file, a plain save after loading
+one writes the main slot), so a save to another name brings the whole set beside that file before anything is written there. No stored profile is deleted: what stood
+under a name is moved into a `<save>.kept-<time>` folder when another state takes the name, a New game under an old name included. A save with no set of its own (an
+older build's, or a file copied in) takes one from the folders of the same main save, the newest not newer than it, and the host is told from which. While the set
+cannot be reached or finished, nothing is read or written for that world and a joiner waits for it. When the old files under a name can be neither marked nor moved,
+that run of the game reads and writes no profile under it. What a save could not store keeps the bytes it had at that save and is tried again every two seconds, at a
+session's end and at the game's exit; the host is told when that begins and when it is stored `[?]`. A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind.
 Two games cannot start hosting the same save; a save written under another save's name while that one is hosted elsewhere replaces it, as in the game itself. The identity a set is filed under is a key in each player's own mod folder, sealed to the
 Windows install: a copy of that folder is useless on another PC (a running program is not stopped), and each mod folder is one player `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
 
@@ -522,7 +502,6 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | State | Owner | Shape |
 |---|---|---|
 | pose, vitals, ragdoll | that peer | a sender-authored stream, never gated on receive |
-| the display name | the host | assigned for uniqueness; every peer adopts it |
 | nameplate visibility, colour, skin | that peer | a preference, relayed to all |
 | the hand item, the flashlight | that peer | on change, mirrored for display |
 | damage from contact | the victim's machine | other bodies' impact entries are cancelled |
@@ -576,7 +555,6 @@ dead peer from its next pose, the fall from the ragdoll bit and the death from i
 | the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive` |
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
-| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget` |
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/skin_file/`, `coop/player/file_skin_source`, `coop/player/skin_shown`, `coop/net/skin_record`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skin_thumbs`, `ui/mod_settings/mod_settings_profile`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |
@@ -587,4 +565,4 @@ dead peer from its next pose, the fall from the ragdoll bit and the death from i
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |
 | another map (the backrooms) | `coop/player/level_visit`, `ue_wrap/world/level_instance`, `harness/autotest/autotest_level_visit.cpp` (the drill) |
 | inventory | `coop/items/player_inventory_sync` |
-| tests | `harness/autotest/autotest_death.cpp` (the drill) + `death_state_probe.cpp` (the reads it and `autotest_runend.cpp` share), `death_fade_arm.cpp` (the picture after a revive), `autotest_damage.cpp`, `autotest_playerdmg.cpp`, `autotest_ragdoll.cpp`, `autotest_puppetframe.cpp`; the hurt tint drill (`coop/dev/hurt_tint_drill`, two players, red arm); the revive after a Bad Sun's death (`coop/dev/gameover_drill`, arms `guest` and `alone`, red `death_gameover_off`) |
+| tests | `harness/autotest/autotest_death.cpp` (the drill) + `death_state_probe.cpp` (the reads it and `autotest_runend.cpp` share), `death_fade_arm.cpp` (the picture after a revive), `autotest_damage.cpp`, `autotest_playerdmg.cpp`, `autotest_ragdoll.cpp`, `autotest_puppetframe.cpp`; the hurt tint drill (`coop/dev/hurt_tint_drill`, two players, red arm); the revive after a Bad Sun's death (`coop/dev/gameover_drill`, arms `guest` and `alone`, red `death_gameover_off`); a skin's body and the sounds behind it (`coop/dev/skin_muffle_drill`, red `skin_muffle_red`) |

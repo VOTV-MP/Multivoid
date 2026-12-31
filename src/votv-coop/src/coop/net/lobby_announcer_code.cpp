@@ -99,7 +99,7 @@ bool LobbyAnnouncer::KeepTrying(const std::string& masterUrl, const std::string&
     {
         std::lock_guard<std::mutex> lk(mu_);
         request_ = AnnounceRequest{masterUrl, name, world, locked, timeoutMs, directPort, std::string(), std::string()};
-        sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear();
+        sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear(); turnUri_.clear();
         codeless_ = false;
         listed_ = listed;
     }

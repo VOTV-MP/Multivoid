@@ -328,7 +328,7 @@ void Session::ResetPeerRemoteState(int peerSlot) {
     expectedEpoch_[peerSlot] = 0;
 }
 
-// The streams the relay carries of one origin -- pose, prop, ragdoll, hand, desk cursor -- and their
+// The streams the relay carries of one origin -- pose, prop, ragdoll, hand, desk cursor, RPG pose -- and their
 // refusal streak, and nothing of the connection: a new occupancy of the slot starts these over while
 // the host connection it rides stays latched. remoteMutex_ held by the caller.
 void Session::ResetOriginStreams(int peerSlot) {

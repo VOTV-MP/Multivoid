@@ -52,10 +52,15 @@ void Preload();
 
 // One beep of the detector's sound (detectBeep) from `body`, an actor, at the pitch the game gives that strength. As the game's
 // own detector does, it keeps one audio component: `beeper` holds it (empty until the first beep, which spawns it attached to
-// the body's root with no attenuation asset), and each later beep sets its pitch and activates it again, so the sound starts
-// over; a component that sits on another actor than `body` is replaced. False when the sound or a call does not resolve, each
-// said once in the log. Game thread.
-bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found);
+// the body's root), and each later beep sets its pitch and activates it again, so the sound starts over; a component that sits
+// on another actor than `body` is replaced. `falloff` is its attenuation asset: the game gives none, as its listener is the
+// holder, and the sound has none of its own, so without one it is heard at full volume across the map. False when the sound
+// or a call does not resolve, each said once in the log, and when this player is out of its hearing before the first beep:
+// the engine then makes no component. Game thread.
+bool PlayBeep(void* body, CachedObjRef& beeper, float powr, bool found, void* falloff);
+
+// An audio component's attenuation asset. Null when the field does not resolve. Game thread.
+void* FalloffOf(void* audio);
 
 // The seconds between the detector's own beeps: `maxt`.
 float BeepIntervalSeconds(float powr, bool found);

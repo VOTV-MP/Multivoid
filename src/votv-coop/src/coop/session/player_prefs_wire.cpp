@@ -6,6 +6,7 @@
 #include "coop/dev/own_skin_red.h"     // [dev] the drill's red arm of the receive check
 #include "coop/player/roster_ledger.h"  // BuildMark, the values a roster row's mark byte may hold
 #include "coop/player/skin_registry.h"
+#include "coop/text/utf8_codec.h"  // kNickMaxBytes
 
 #include <atomic>
 #include <utility>
@@ -30,6 +31,15 @@ const char* CheckNameplate(const uint8_t* p, size_t n, Mode mode) {
 
 const char* CheckNickColor(const uint8_t* p, size_t n, Mode mode) {
     return CheckFixed(p, n, kNickColorBytes, 1, mode);
+}
+
+const char* CheckNick(const uint8_t* p, size_t n, Mode mode) {
+    if (n < 2) return "size";
+    if (p[0] >= coop::players::kMaxPeers) return "slot";
+    if (mode == Mode::Legacy) return nullptr;
+    if (n != 2u + p[1]) return "size";
+    if (p[1] == 0 || p[1] > coop::text::kNickMaxBytes) return "length";
+    return nullptr;
 }
 
 const char* CheckSkin(const uint8_t* p, size_t n, Mode mode) {

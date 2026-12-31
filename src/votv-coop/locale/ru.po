@@ -247,6 +247,11 @@ msgstr "%1$s спит -- время ускорится, когда уснут в
 msgid "%1$s is connecting to the game..."
 msgstr "%1$s подключается к игре..."
 
+#: src/coop/session/player_handshake_prefs.cpp
+#, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "Игрок %1$s теперь носит имя %2$s"
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
@@ -1101,7 +1106,7 @@ msgstr "При следующем запуске: %s"
 msgid "Attach it to your issue on GitHub."
 msgstr "Приложите его к своему сообщению об ошибке на GitHub."
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Automatic"
 msgstr "Автоматически"
 
@@ -1809,6 +1814,10 @@ msgstr "Enter = отправить, Esc = закрыть, Вверх/Вниз = 
 msgid "Escape cannot be used here."
 msgstr "Escape здесь использовать нельзя."
 
+#: src/coop/config/setting_words.cpp
+msgid "Europe"
+msgstr "Европа"
+
 #: src/ui/host_tools/host_tools_events.cpp
 msgid "Events"
 msgstr "События"
@@ -2506,8 +2515,8 @@ msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
 #: src/coop/net/end_reason.cpp
-msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
-msgstr "Multivoid не смог подключиться к скриптам этой версии игры, поэтому не может сопоставлять объекты у игроков, и сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
+msgid "Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version."
+msgstr "Multivoid не смог встроиться в эту версию игры, поэтому совместная игра невозможна. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
 #: src/coop/session/host_start.cpp
 msgid "Multivoid game"
@@ -2867,13 +2876,10 @@ msgstr "Вокруг базы появляются масляные пятна."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
+"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr ""
-"Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наш TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно регистрирует ваш IP, название и версию игры и число игроков, но не то, кто играет.\n"
-"\n"
-"Выключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; это работает и по LAN, и через VPN вроде Radmin. В уже идущей игре соединения сохранятся до её конца."
+msgstr "Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n\nВыключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -3261,6 +3267,10 @@ msgstr "Обновить"
 #: src/ui/server_browser_actions.cpp
 msgid "Refreshing the server list..."
 msgstr "Обновление списка серверов..."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Relay location"
+msgstr "Регион relay"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Relay only (hides your IP)"
@@ -3684,6 +3694,10 @@ msgstr "Этот предмет у кого-то другого."
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Someone else is drawing on this board."
 msgstr "На этой доске уже кто-то рисует."
+
+#: src/coop/props/prop_act_lines.cpp
+msgid "Someone else is sitting there."
+msgstr "Там уже сидит другой игрок."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Something crawls through the vents and bursts out; a keypad door may open."
@@ -4529,8 +4543,8 @@ msgid "The name and this mark are written into the file."
 msgstr "Название и эта отметка записываются в файл."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "Имя, которое видят другие игроки. До 20 символов. Изменится, когда вы в следующий раз зайдёте в игру или создадите свою."
+msgid "The name other players see. Up to 20 characters."
+msgstr "Имя, которое видят другие игроки. До 20 символов."
 
 #: src/ui/data_place_window.cpp
 msgid "The new folder is used from the next start of the game."
@@ -4588,6 +4602,10 @@ msgstr "В следующем пойманном сигнале — два ко�
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr "В следующем пойманном сигнале — два корабля ариралов и инопланетные письмена."
 
+#: src/coop/comms/mute_notice.cpp
+msgid "The others will see your new name when the mute ends."
+msgstr "Остальные увидят ваше новое имя, когда заглушение закончится."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "Пикник исчезает вместе со всеми предметами в радиусе 30 м от него."
@@ -4620,6 +4638,10 @@ msgstr "Инструмент свойств не может изменить э�
 msgid "The rain stops."
 msgstr "Дождь прекращается."
 
+#: include/coop/config/config_registry_rows.inc
+msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
+msgstr "Если игроки не могут соединиться напрямую, игра идёт через relay, один на всех. «Автоматически»: relay, до которого у вас самый низкий ping. Когда вы создаёте игру, ваш ПК пингует все relay, поэтому каждый из них видит ваш IP. Настройка действует только для игр в режиме «NAT traversal / relay»; если выбранный relay недоступен, действует «Автоматически». Применяется к следующей созданной игре."
+
 #: src/coop/props/remover_request.cpp
 msgid "The remover cannot remove that in multiplayer"
 msgstr "Инструмент удаления не может удалить это в мультиплеере"
@@ -4650,6 +4672,16 @@ msgstr "Тот же цвет в виде #RRGGBB, например #FF8900. Пу
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
+msgid "The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "Файл с вещами игрока %1$s записан более старой версией Multivoid, и сделать его резервную копию не удалось. Игрок начинает со стартовым набором, и то, что он носит с собой, в этой сессии не сохранится. Файл не изменён."
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "Не удалось открыть файл с вещами игрока %1$s. Игрок начинает со стартовым набором, и то, что он носит с собой, в этой сессии не сохранится. Файл не изменён."
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
 msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
 msgstr "Не удалось прочитать сохранённые предметы игрока %1$s, а старый файл не удалось убрать в сторону. Предметы начинаются заново, и то, что игрок носит с собой, в этой сессии не сохранится."
 
@@ -4657,6 +4689,11 @@ msgstr "Не удалось прочитать сохранённые предм
 #, c-format
 msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
 msgstr "Не удалось прочитать сохранённые предметы игрока %1$s, поэтому они начинаются заново. Старый файл оставлен в папке Multivoid."
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back."
+msgstr "Вещи игрока %1$s сохранены более новой версией Multivoid. Игрок начинает со стартовым набором, и то, что он носит с собой, в этой сессии не сохранится. Обновите Multivoid, чтобы вернуть прежние вещи."
 
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."
@@ -4809,6 +4846,10 @@ msgstr "Громкость и заглушение меняют только т�
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "The world clock is not available yet"
 msgstr "Мировые часы пока недоступны"
+
+#: src/coop/items/player_profile_notices.cpp
+msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
+msgstr "Мир сохранён, а вещи гостей вместе с ним сохранить не удалось. Пробуем ещё раз."
 
 #: src/ui/moderation_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
@@ -4998,6 +5039,11 @@ msgstr "Слишком длинный путь. Выберите покороч�
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "Этот игрок забанен. Разбанить можно на вкладке «Забаненные»."
 
+#: src/coop/items/player_profile_notices.cpp
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr "В этом сохранении не было вещей гостей. Вещи гостей взяты из сохранения «%s»."
+
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr "На этот сервер пускают только с релизной сборкой Multivoid. Скачайте её со страницы релизов и установите всё, что есть в zip-архиве."
@@ -5172,6 +5218,10 @@ msgid ""
 msgstr ""
 "UDP-порт %1$u уже занят (%2$s).\n"
 "Закройте эту программу или смените порт: Настройки > Мультиплеер: Создание игры."
+
+#: src/coop/config/setting_words.cpp
+msgid "USA"
+msgstr "США"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Unban"
@@ -5406,6 +5456,10 @@ msgstr "Чего вы ожидали"
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "Выданное здесь действует для этого игрока на вашем сервере, пока вы это не заберёте."
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "What your guests carry is stored now."
+msgstr "Теперь вещи гостей сохранены."
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When a co-op rule is changed. The host always reads what a guest changed."
 msgstr "Когда меняется правило коопа. Хост всегда видит, что изменил гость."
@@ -5415,8 +5469,8 @@ msgid "When hurt"
 msgstr "При ранении"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
-msgstr "Когда включено, Multivoid связывается с нашим списком серверов (открытые игры, проверка обновлений, список благодарностей) и с нашим relay (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш IP, название и версию игры и число играющих (но не то, кто играет). Когда выключено, новых обращений к ним нет: играйте в своей сети или через VPN вроде Radmin, подключаясь «По IP», или создайте игру в режиме «Проброс порта (UDP)», сняв галочку «Показывать в списке серверов». В уже идущей игре соединения сохранятся до её конца."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
+msgstr "Если включено, Multivoid обращается к нашему мастер-серверу (список серверов, проверка обновлений, список благодарностей) и к нашим relay (подключение через интернет без проброса портов). Ваша игра попадает в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет. Если выключено, новых обращений к ним нет: играйте в своей сети или через VPN вроде Radmin, подключаясь «По IP», или создайте игру в режиме «Проброс порта (UDP)», сняв галочку «Показывать в списке серверов». Если игра уже идёт, соединения в ней сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
@@ -5494,15 +5548,10 @@ msgstr "Кто должен спать, чтобы ночь прошла быс�
 msgid ""
 "Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr ""
-"Кто видит ваш IP. В списке серверов его никогда нет, и другие гости игры никогда его не получают.\n"
-"\n"
-"«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или запускаете её в режиме «NAT traversal / relay», ваш IP видят только наш relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Свою игру в режиме «NAT traversal / relay» тогда можно запустить, только если доступен список серверов.\n"
-"\n"
-"Если вы запускаете игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
+msgstr "Кто видит ваш IP. В списке серверов его никогда нет, и другие гости той же игры никогда его не получают.\n\n«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру создаёте вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или создаёте её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Тогда для создания своей игры в режиме «NAT traversal / relay» нужен доступ к списку серверов.\n\nЕсли вы создаёте игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Настройка действует со следующей игры, в которую вы войдёте или которую создадите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."

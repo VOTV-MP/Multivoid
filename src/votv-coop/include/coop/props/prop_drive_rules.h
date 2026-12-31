@@ -30,6 +30,9 @@ constexpr uint64_t kRestProbeMs = 250;
 // The host's open row on a still body says its pose again this often. A pose is a datagram: one that was lost, or that
 // reached a client still authoring the prop, would leave that client's copy to its own physics until the body moves.
 constexpr uint64_t kStillAgainMs = 1000;
+// A still row of a world event (CoastCause::Event) says it this seldom: hundreds can stand still at once, and at the
+// interval above their words would take half of the rows a second from the moving ones.
+constexpr uint64_t kEventStillAgainMs = 5000;
 // A velocity below this at the end goes out as zero: assigning a velocity wakes a body at rest.
 constexpr float kRestVelCmS = 1.0f;
 // A syncing client sends its prop's pose at most this often; the host sizes its late-syncer window by it. 25 ms

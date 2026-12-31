@@ -35,7 +35,7 @@ DOC_PATH = re.compile(r"\bdocs/[A-Za-z0-9_./-]+?\.md\b")
 DOC_BARE = re.compile(r"(?<![\w/.-])([A-Z][A-Z0-9]*(?:[_-][A-Z0-9]+)*\.md)\b")
 # The same name with the extension dropped and a locator in its place -- `DEATH_ARC section 3.1`,
 # `COOP_SYNCER_MODEL par.2b`. The locator is required: without it the shape is indistinguishable
-# from an environment variable, and `COOP_MASTER_PORT` / `COOP_TURN_SECRET` are configuration a
+# from an environment variable, and `COOP_MASTER_PORT` / `COOP_TURN_RELAYS` are configuration a
 # contributor needs, not prose to sweep away.
 DOC_SECTIONED = re.compile(r"\b([A-Z][A-Z0-9]*(?:_[A-Z0-9]+)+)"
                            r"\s+(?:section\b|par\.|paragraph\b|Tier-|S\d)")

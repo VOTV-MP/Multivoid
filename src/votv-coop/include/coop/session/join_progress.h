@@ -124,7 +124,7 @@ enum class WorldGate : uint8_t {
     NoLocalPlayer,       // no possessed local player in a gameplay world yet
     RegistryUnseeded,    // the prop registry has never seeded
     RegistryOtherWorld,  // it is seeded, but for a world that is not the one we loaded
-    RegistryPurging,     // it is draining a dead world
+    RegistryPurging,     // it is draining purged props
     SaveReplayPending,   // the loaded world's save replay has not returned yet
     WorldSettling,       // the load tail has not quiesced -- the gate with its own ceiling
     KeyIndexPending,     // the prop key index has not caught up with the loaded world

@@ -118,7 +118,7 @@ pub fn route_join(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value
     if body_has(body, "code") {
         h_join_code(state, ctx, ip, body)
     } else {
-        h_join(state, ip, body)
+        h_join(state, ctx.relays, ip, body)
     }
 }
 
@@ -150,7 +150,7 @@ pub fn h_join_code(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
         state.code_misses += 1;
         return (404, json!({"error": "no such code"}));
     };
-    join_answer(&state.lobbies[&sid], ip)
+    join_answer(&state.lobbies[&sid], ctx.relays, ip)
 }
 
 /// The sweeper's line about the codes that matched no lobby since it last spoke, and the count starts again.

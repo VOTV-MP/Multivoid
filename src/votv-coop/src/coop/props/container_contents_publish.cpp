@@ -345,7 +345,24 @@ uint64_t NoReadyRetries() { return g_noReadyRetries; }
 bool NoReadyRefusedEid(uint32_t eid) { return g_noReadyEids.count(eid) != 0; }
 bool SentBaselineKnown(uint32_t eid) { return g_sent.count(eid) != 0; }
 
+bool SentBaselineCurrent(uint32_t eid, void* container) {
+    const auto it = g_sent.find(eid);
+    void* const inv = it != g_sent.end() && container ? ci::InventoryOf(container) : nullptr;
+    std::vector<SR::SaveRecord> recs;
+    return inv && cio::ReadRecords(inv, recs) && cw::RecordsHash(eid, recs) == it->second.records;
+}
+namespace {
+uint32_t g_devOwed = 0;   // the container dev::HoldOwed holds, 0 for none
+}  // namespace
+
+namespace dev {
+
+void HoldOwed(uint32_t eid, bool on) { g_devOwed = on ? eid : 0; }
+
+}  // namespace dev
+
 bool OwedToSlot(uint32_t eid, int slot) {
+    if (eid != 0 && eid == g_devOwed) return true;
     // A box another guest threw: its thrower alone has the contents, until they land here and are relayed.
     void* const actor = LivePropActor(eid);
     if (actor && cb::Awaited(actor, 0) && !cb::Awaited(actor, static_cast<uint8_t>(slot))) return true;

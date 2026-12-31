@@ -39,15 +39,25 @@ void Tick();
 // visibility: if fin turns out to be EX-dispatched, so the bracket never fires, every natural-end
 // stop is dropped by the guard and no restarted, higher-gen playback is cross-killed.
 //
-// Apply pre-checks active_play and index validity -- rows are byte-identical across peers, so the
-// decoded gate cannot diverge, and a failed check is a WARN plus one silent track, self-healing --
-// then routes selectIndex through the DeskInput apply author, whose write-plus-echo-prime closes
-// the scroll-then-play race where the 250 ms poll's delta does not exist yet, and finally calls
-// reflected playSignal() or stopSound() under the shared audio-seam wire guard.
+// One play can wait for its saved row. A stop at or above its generation cancels the wait, and ends an older playback still
+// sounding here, which the waiting one had replaced on its author's deck.
 void OnPlayDeck(const coop::net::PlayDeckEventPayload& p, uint8_t senderSlot);
+
+// The game accepted an append to the saved signals.
+void OnSignalAppended();
+void OnPeerLeft(int slot);
 
 // Full state reset (gen counters, ring, self-test latch). Wired into the
 // subsystems.cpp teardown fanout -- every session-end path runs it.
 void OnDisconnect();
+
+namespace dev {   // read only by src/coop/dev/ (the deck row drill). Generations, 0 for none this session
+struct View {
+    uint32_t sentGen = 0;     // the last play this peer started and sent
+    uint32_t earlyGen = 0;    // the last play received ahead of its saved row
+    uint32_t soundedGen = 0;  // the last play received whose replay started the deck's sound here
+};
+View Read();
+}  // namespace dev
 
 }  // namespace coop::deck_play_sync

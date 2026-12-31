@@ -49,7 +49,7 @@ constexpr const char* kSecondTag = " eid2=";    // after the first eid in a pair
 constexpr size_t kMaxPropClasses = 1024;        // the window row's scan: classes collected before their instances are walked
 
 enum class CStage : uint8_t { Window, WindowOver, AwaitReady, Resolve, Walk, AwaitGather, AwaitFirst, AwaitLine,
-                              AwaitExpiry, AwaitReply, AwaitLate, Say, Done };
+                              AwaitExpiry, AwaitReply, Say, Done };
 // What follows a said line: the next step, c1's wait for the host's line after the commit is held, or nothing.
 enum class Then : uint8_t { Advance, AwaitDestroyed, Stop };
 
@@ -138,11 +138,13 @@ struct PropClasses {
 
 struct WindowScan {
     void* found = nullptr;
+    bool passed = false;   // a prop that fits but is dying, or of a world that has ended
 };
 
 // The first keyed prop of the loaded save that has no row, outside the trash lanes: what a take is cancelled on while
-// the announce is held. Null when there is none.
-void* FindWindowProp() {
+// the announce is held. A world just replaced leaves its props in the index until the engine frees them: those are
+// passed over.
+WindowScan FindWindowProp() {
     PropClasses classes;
     OI::ForEachClass(
         [](void* ctx, void* cls, void* anyInstance) {
@@ -159,18 +161,25 @@ void* FindWindowProp() {
                 if (sc->found || ue_wrap::prop::IsTrashActor(obj) || ue_wrap::prop::IsTrashBitsPile(obj) || !DP::HasKey(obj) ||
                     EL::Registry::Get().EidForActor(obj) != EL::kInvalidId)
                     return;
-                sc->found = obj;
+                ue_wrap::CachedObjRef ref;
+                ref.Set(obj);
+                if (ref.Alive())
+                    sc->found = obj;
+                else
+                    sc->passed = true;
             },
             &scan);
     }
-    return scan.found;
+    return scan;
 }
 
 // The window row's take: the PRE cancels it at the call for the world is not announced, shows the line, sends nothing.
 void WindowTake(const EdgeRow& r, void* player) {
-    void* const prop = FindWindowProp();
+    const WindowScan scan = FindWindowProp();
+    void* const prop = scan.found;
     if (!prop) {
-        Fail(r, "window not observed: the loaded save holds no keyed prop without a row");
+        if (scan.passed) return;   // the next tick looks again
+        Invalid(r, "window not observed: the loaded save holds no keyed prop without a row");
         return;
     }
     const std::wstring leaf = R::ClassNameOf(prop);
@@ -242,7 +251,7 @@ bool FirstReplayed(const EdgeRow& r) {
 void Act(const EdgeRow& r, void* player) {
     switch (r.kind) {
     case Kind::Before:
-    case Kind::Late:
+    case Kind::GivenUp:
     case Kind::Gone:
         PAR::dev::HoldCommits(true);
         break;
@@ -271,7 +280,7 @@ void Act(const EdgeRow& r, void* player) {
             return;
         }
     }
-    CEnter(r.kind == Kind::Before || r.kind == Kind::Late ? CStage::AwaitFirst : CStage::AwaitReply);
+    CEnter(r.kind == Kind::Before || r.kind == Kind::GivenUp ? CStage::AwaitFirst : CStage::AwaitReply);
 }
 
 // The request is answered and the replay, if any, has run: what c1's copies show.
@@ -314,17 +323,18 @@ void ReadReply(const EdgeRow& r) {
     }
 }
 
-// The late grant has come in: it was answered with an abort, and nothing of the second take ran.
-void ReadLate(const EdgeRow& r) {
-    if (PAR::dev::LateGrantsAborted() != 1 || PAR::dev::ExpiredPending() != 0 || PAR::dev::PendingId() != 0) {
-        Fail(r, "the late grant was not answered with exactly one abort, or a request is still open");
+// The held commit and the second request's withdrawal have gone: nothing of the second take ran here. The host judges what
+// it did with them.
+void ReadGivenUp(const EdgeRow& r) {
+    if (PAR::dev::ExpiredPending() != 1 || PAR::dev::PendingId() != 0) {
+        Fail(r, "the given-up request is not kept, or a request is still open");
         return;
     }
     if (!g_mirror2.Alive() || !EL::LivePropActor(g_ceid2) || InventoryCount(r.act.leaf) != g_invBefore + 1) {
         Fail(r, "the second prop is not alive or the inventory gained more than the first take");
         return;
     }
-    Pass(r, "the second request expired, its late grant was answered with one abort, and the second prop stands");
+    Pass(r, "the second request expired with the first's commit held; the commit and the withdrawal went");
 }
 
 void BeginWalk(const EdgeRow& r, void* mirror) {
@@ -476,16 +486,9 @@ void ClientStep(coop::net::Session* s, void* player, uint64_t now) {
             if (CExpired(kReadyBoundMs)) Invalid(r, "the second request never expired on this client");
             return;
         }
-        UE_LOGI("%s c%d edge %s: the second request expired; the held commit goes", kTag, kSlot, r.act.name);
+        UE_LOGI("%s c%d edge %s: the second request expired; the held commit and the withdrawal go", kTag, kSlot, r.act.name);
         ReleaseCommits();
-        CEnter(CStage::AwaitLate);
-        return;
-    case CStage::AwaitLate:
-        if (PAR::dev::LateGrantsAborted() == 0) {
-            if (CExpired(kDoneBoundMs)) Invalid(r, "the late grant never came in");
-            return;
-        }
-        ReadLate(r);
+        ReadGivenUp(r);
         return;
     case CStage::AwaitReply:
         if (PAR::dev::PendingId() != 0) {

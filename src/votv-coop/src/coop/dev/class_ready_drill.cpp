@@ -21,6 +21,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/class_trip_census.h"
 #include "coop/dev/drill_class_pick.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -242,8 +243,10 @@ void UnloadWait() {
 }
 
 // ---- the travel arm ----------------------------------------------------------------------------------------------------------
-// A measure that judges nothing: its end is `rig: VERDICT classready-travel DONE`, or INVALID when the world never readied, the
-// trip to the menu never arrived, or the save never loaded again.
+// FAIL when a group is stale after the trip (it still holds a listing that ended) or a function a wrapper keeps is dead, else PASS;
+// INVALID when no group held a class that left the index, the world never readied, the trip to the menu never arrived, or the
+// save never loaded again. class_trip_red makes each failure: `group` watches the lift's class, loaded anew by every world, with
+// a group that hears no class go, `pointer` keeps a function of that class.
 
 constexpr const char* kTravelTag = "classready-travel";
 
@@ -319,6 +322,15 @@ bool WorldReady() { return coop::players::Registry::Get().Local() && OI::Backlog
 
 // The first world-ready: what every group and the ten classes hold now.
 void Snapshot() {
+    const std::string red = coop::config::ResolveEnum(coop::config_registry::rows::class_trip_red);
+    if (red == "group") {
+        // A group of the drill's own, so no wrapper is left holding a class that ended.
+        static Heard s_deaf;
+        const wchar_t* const names[] = {class_trip_census::kRedClass};
+        s_deaf.group = RDY::Watch(names, 1, &OnReady, &OnGone, &s_deaf);
+        if (!RDY::IsReady(s_deaf.group)) return Invalid("the red's class is not loaded in the first world");
+        RDY::DebugSetDeaf(s_deaf.group);
+    }
     g_groups1 = ReadGroups();
     size_t ready = 0;
     for (const RDY::GroupView& g : g_groups1) ready += g.ready ? 1 : 0;
@@ -328,6 +340,7 @@ void Snapshot() {
         UE_LOGI("class-ready-travel: before: class %ls ptr %p listing %llu", kWatched[i], g_classes1[i].cls,
                 U(g_classes1[i].listing));
     }
+    class_trip_census::Before(red == "pointer");
 }
 
 // The second world-ready: one line per group the first snapshot held, the ten classes, the totals, the verdict. A group is
@@ -356,8 +369,11 @@ void Compare() {
     }
     UE_LOGI("class-ready-travel: totals: %zu groups before, %zu now; unlisted %zu, recalled %zu, stale %zu", g_groups1.size(),
             now.size(), unlisted, recalled, stale);
+    std::wstring dead;
+    const size_t deadN = class_trip_census::After(dead);
     g_phase = Phase::Done;
-    UE_LOGI("rig: VERDICT %s DONE stale=%zu unlisted=%zu recalled=%zu", kTravelTag, stale, unlisted, recalled);
+    coop::rig_verdict::Say(kTravelTag, stale || deadN ? Outcome::Fail : unlisted ? Outcome::Pass : Outcome::Invalid,
+                           "stale=%zu unlisted=%zu recalled=%zu dead=%zu%ls", stale, unlisted, recalled, deadN, dead.c_str());
 }
 
 // In the session, at the host's world-ready: record, end the session and travel to the menu through the game mode's own
@@ -373,6 +389,7 @@ void TravelTick(coop::net::Session& session) {
         return;
     }
     Snapshot();
+    if (g_phase == Phase::Done) return;   // the red had nothing to watch
     g_phase = Phase::ToMenu;
     g_phaseAt = ::GetTickCount64();
     UE_LOGI("class-ready-travel: the world is ready -- travelling to the menu");

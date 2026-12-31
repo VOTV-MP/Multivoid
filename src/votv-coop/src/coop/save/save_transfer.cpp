@@ -32,6 +32,7 @@
 #include "coop/save/join_capture.h"  // everything the join's reconcile records at the cut
 #include "coop/save/save_indicator_suppress.h"  // detect the SAVED HUD across the join scratch save
 #include "coop/save/slot_file_read.h"  // the torn-read guard
+#include "coop/save/world_lineage.h"  // the save the live world stands in
 #include "l10n/l10n.h"                  // the host's too-large notice
 #include "ue_wrap/engine/save_browser.h"
 #include "ue_wrap/engine/engine.h"      // the host's current prop position
@@ -45,7 +46,6 @@
 
 #include <windows.h>
 
-#include <atomic>
 #include <chrono>
 #include <cmath>     // the drift log
 #include <cstdio>
@@ -74,9 +74,6 @@ dev::BeginFn g_beginObserver = nullptr;    // the same leg, at a Save's start
 constexpr uint32_t kSaveMaxBytes = 128u << 20;
 
 // The host side, game thread only: OnRequest, TickHost, CancelForSlot.
-
-std::wstring g_hostSlot;  // the slot the host's world was loaded from
-std::atomic<uint32_t> g_hostSlotSerial{0};  // one per SetHostSlot, i.e. per world loaded to host (the boot load names it off the game thread)
 
 struct HostStream {
     // The joiner asked while the host's world was still coming in: TickHost captures it once it is in.
@@ -153,7 +150,8 @@ void BeginStreamFromBlob_(int slot, HostStream& hs, std::vector<uint8_t>&& bytes
 // One stable-read attempt for a slot still capturing; true once the blob is captured.
 bool TryCaptureBlob_(int slot, HostStream& hs) {
     namespace SR = coop::slot_file_read;
-    const fs::path file = fs::path(ue_wrap::save_browser::SaveGamesDir()) / (g_hostSlot + L".sav");
+    const std::wstring hostSlot = coop::world_lineage::Observe().slot;  // the file last written
+    const fs::path file = fs::path(ue_wrap::save_browser::SaveGamesDir()) / (hostSlot + L".sav");
     std::vector<uint8_t> bytes;
     uint32_t crc = 0;
     switch (SR::PollStable(hs.read, file, slot, bytes, crc)) {
@@ -167,7 +165,7 @@ bool TryCaptureBlob_(int slot, HostStream& hs) {
     }
     BeginStreamFromBlob_(slot, hs, std::move(bytes));
     UE_LOGI("save_transfer: slot %d streaming CANONICAL slot '%s' (stale fallback; %u bytes, crc=0x%08X)",
-            slot, ue_wrap::log::Text(g_hostSlot).c_str(), hs.totalBytes, crc);
+            slot, ue_wrap::log::Text(hostSlot).c_str(), hs.totalBytes, crc);
     return true;
 }
 
@@ -292,10 +290,6 @@ void PumpStream_(int slot, HostStream& hs) {
 
 }  // namespace
 
-const std::wstring& HostSlot() { return g_hostSlot; }
-
-uint32_t HostSlotSerial() { return g_hostSlotSerial.load(std::memory_order_acquire); }
-
 namespace dev {
 void SetSentObserver(SentFn fn) { g_sentObserver = fn; }
 void SetBeginObserver(BeginFn fn) { g_beginObserver = fn; }
@@ -320,12 +314,6 @@ void Install(coop::net::Session* session) {
 
 // The host.
 
-void SetHostSlot(const std::wstring& slot) {
-    g_hostSlot = slot;
-    g_hostSlotSerial.fetch_add(1, std::memory_order_release);
-    UE_LOGI("save_transfer: host slot = '%s'", ue_wrap::log::Text(slot).c_str());
-}
-
 // The throwaway slot the live host world is serialised into: the zcoop_ prefix means the boot
 // sweep removes a crash leftover, and it is deleted the instant it is read. Never the host's
 // canonical slot.
@@ -349,6 +337,7 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
     coop::save_indicator_suppress::Begin();
     const bool captured = ue_wrap::save_capture::CaptureLiveWorldToScratchSlot(kHostXferSlot);
     coop::save_indicator_suppress::End();
+    const std::wstring hostSlot = coop::world_lineage::Observe().slot;  // the file last written, "" for none
     if (captured) {
         const fs::path scratchFile =
             fs::path(ue_wrap::save_browser::SaveGamesDir()) / (std::wstring(kHostXferSlot) + L".sav");
@@ -358,15 +347,15 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
         // capture whose objectsData came back empty. This size ratio discriminates only a big
         // canonical against a small capture; a stale gamemode's full container serialises a
         // complete world that is not the host's, and nothing here sees that.
-        if (got && !g_hostSlot.empty()) {
+        if (got && !hostSlot.empty()) {
             std::error_code sizeEc;
             const uint64_t canonical =
-                fs::file_size(fs::path(ue_wrap::save_browser::SaveGamesDir()) / (g_hostSlot + L".sav"), sizeEc);
+                fs::file_size(fs::path(ue_wrap::save_browser::SaveGamesDir()) / (hostSlot + L".sav"), sizeEc);
             if (!sizeEc && canonical > 0 && bytes.size() * 8 < canonical) {
                 UE_LOGW("save_transfer: slot %d -- live capture produced %zu B against a canonical "
                         "'%s.sav' of %llu B: the game had not finished writing it. REFUSING to "
                         "stream a world we cannot vouch for; falling back to the canonical slot.",
-                        peerSlot, bytes.size(), ue_wrap::log::Text(g_hostSlot).c_str(),
+                        peerSlot, bytes.size(), ue_wrap::log::Text(hostSlot).c_str(),
                         static_cast<unsigned long long>(canonical));
                 got = false;
             }
@@ -414,10 +403,10 @@ void CaptureAndBegin_(int peerSlot, HostStream& hs) {
     // scratch): the canonical on-disk slot goes out behind the torn-read guard, since a stale world
     // still beats no world and the reconcile covers it.
     coop::join_capture::NoteStale(peerSlot);  // this join keeps no capture of the host's pieces
-    if (g_hostSlot.empty()) { ArmBeginNoSave_(peerSlot); return; }
+    if (hostSlot.empty()) { ArmBeginNoSave_(peerSlot); return; }
     hs.active = true;  // TickHost::TryCaptureBlob_ captures the canonical slot
     UE_LOGW("save_transfer: slot %d -- LIVE capture unavailable; falling back to canonical "
-            "slot '%s' (stale; torn-read guard)", peerSlot, ue_wrap::log::Text(g_hostSlot).c_str());
+            "slot '%s' (stale; torn-read guard)", peerSlot, ue_wrap::log::Text(hostSlot).c_str());
 }
 
 }  // namespace

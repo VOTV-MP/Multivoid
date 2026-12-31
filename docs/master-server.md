@@ -42,11 +42,14 @@ is not reached is not shown and expires after a few minutes; a join by id to a l
 hides is answered as an unknown id. [?] A client fetches the list for its
 version and, on a join, asks the master for the way to dial the host: the credentials, both
 identities and the ICE configuration (`coop/net/lobby_client`). For a brokered lobby that
-includes short-lived TURN credentials the master mints from a shared secret, the same recipe the
-TURN server checks (`server/src/ice.rs`): a joiner's lives two minutes, spent within seconds of its
+includes short-lived TURN credentials the master mints from the secret it shares with the game's
+TURN relay, the same recipe the relay checks (`server/src/ice.rs`): a joiner's lives two minutes, spent within seconds of its
 join; a host's lives ten, because the host allocates with it for every joiner its lobby takes, and
 each heartbeat reports the one the host's session holds and is answered with a new one once the
-master's record of it is half spent, or with the record's again when the host missed it. The
+master's record of it is half spent, or with the record's again when the host missed it. A master may
+have several relays (`COOP_TURN_RELAYS`). One game uses one of them, for the host and every guest: with
+two or more the challenge's answer lists them, the host may report how long each takes to answer it and
+which one it wants, and the master picks at the create (`server/src/ice.rs`). The
 master also answers the update check with the latest released pair; with no released record it
 answers nothing, and the client stays silent. And it serves the thanks
 list the main menu rolls ([ui.md](ui.md)): the text of one file on the box, named by
@@ -64,7 +67,7 @@ per request.
 ### The Public master and a Custom one
 
 There is one official master, and a player may run one of their own; the two do not know about
-each other: each box has its own lobby list, its own signaling relay and TURN server, its own
+each other: each box has its own lobby list, its own signaling relay and TURN relays (a master may have several), its own
 secrets and its own certificate. The client has exactly two slots, both always shown as tabs above
 the list: Public, the official master compiled into the build (`kOfficialMaster`), and Custom,
 whose address is the ini row `net.master_custom` (empty by default; read at start). The Custom tab
@@ -131,9 +134,9 @@ only after a drill proves the deployed relay speaks it.
 
 ### Self-hosting
 
-Run the two binaries with their environment (the TURN secret, the signaling token, the master's
-own name `COOP_DOMAIN` as a bare host, the signaling and TURN addresses) and a TURN server that
-shares the secret, then add the master to
+Run the two binaries with their environment (the signaling token, the master's own name
+`COOP_DOMAIN` as a bare host, the signaling address, and `COOP_TURN_RELAYS`: each TURN server's name,
+address and secret) and a TURN server that shares each secret, then add the master to
 `net.master_custom` (`host:port`) with a host that is exactly that name, and pick the Custom
 tab in the browser: a host signs its announce for the host of the URL it dialled, and the master
 refuses a proof made for any other name (`COOP_MASTER_NAME_ALIASES` lists extra names it
@@ -157,8 +160,8 @@ locally for a scripted run, and serves a synthetic lobby list to the browser in 
 
 | Route | Who | Carries |
 |---|---|---|
-| `/v1/host/challenge` | the host | a POST with body `{}`, answered with a 64-hex `nonce` that the master can re-derive and so stores nothing for (its expiry, random bytes and an HMAC over the caller's address): single use, alive about 30 s, bound to the caller's address, counted in its own rate class |
-| `/v1/host`, `/v1/heartbeat`, `/v1/visibility`, `/v1/leave` | the host | the announce, which carries the host's build claim (`build_sha`, `build_key`, `build_sig`, optional), the game build it runs (`game_build`, refused unless of its shape), `listed`, and the lobby proof (`nonce` from the challenge, `proof`: the host's signature over the tag `multivoid-lobby-announce-v1`, its identity, the nonce and the master's name); a build that signs is refused without a valid proof (`409 proof-required`), a proof that is present must verify (`400 bad-proof`), a nonce that is spent, expired, another master's or another address's is `410 nonce-expired`, a build below the master's configured floor is `403 build-too-old`, an identity the operator listed in `COOP_BLOCKED_IDENTITIES` is `403 blocked`; a valid proof marks the row proved, and a proved announce for a key already listed replaces that row; the keepalive with players, their links, listing and the TURN credential the host holds, answered with its renewal; the listing flip; the leave |
+| `/v1/host/challenge` | the host | a POST with body `{}`, answered with a 64-hex `nonce` that the master can re-derive and so stores nothing for (its expiry, random bytes and an HMAC over the caller's address): single use, alive about 30 s, bound to the caller's address, counted in its own rate class; with two TURN relays or more, also `relays` (each one's `id` and `addr`, never a secret) |
+| `/v1/host`, `/v1/heartbeat`, `/v1/visibility`, `/v1/leave` | the host | the announce, which carries the host's build claim (`build_sha`, `build_key`, `build_sig`, optional), the game build it runs (`game_build`, refused unless of its shape), `listed`, optionally `relay_ms` and `relay_wish` (which of the master's TURN relays the game should use; ignored when of another type), and the lobby proof (`nonce` from the challenge, `proof`: the host's signature over the tag `multivoid-lobby-announce-v1`, its identity, the nonce and the master's name); a build that signs is refused without a valid proof (`409 proof-required`), a proof that is present must verify (`400 bad-proof`), a nonce that is spent, expired, another master's or another address's is `410 nonce-expired`, a build below the master's configured floor is `403 build-too-old`, an identity the operator listed in `COOP_BLOCKED_IDENTITIES` is `403 blocked`; a valid proof marks the row proved, and a proved announce for a key already listed replaces that row; the keepalive with players, their links, listing and the TURN credential the host holds, answered with its renewal; the listing flip; the leave |
 | `/v1/lobbies`, `/v1/join` | the client | the list (its own rate class, 120 a minute per address), each row with the host's `identity` (its key) and `proved` (whether the host signed for it), one word for how its players reach the host (relay, direct, lan, or none before anyone has joined) and the counts behind it, and `build_sha`, `build_key` and `build_sig`: the host's own claim of its build, recorded as sent: a field of the wrong type reads as none (no hash, key 0, an empty signature), and a claim whose hash, key and signature do not fit together is dropped with one log line (the master verifies nothing about the build claim); the dialing information for a lobby |
 | `/v1/join` by `code`, `/v1/code/renew` | the client; the host | every create is answered with a join `code` and its `codeTag` (a tag the master signs with `COOP_CODE_SECRET`, which the host sends back after a restart so its code survives); the code is in no list, detail or find. `/v1/join {"code"}` answers as a join by id and also for a hidden row; it has its own limits (10 a minute per address, and `COOP_JOIN_CODE_MISS_PER_MIN` codes that match nothing for the whole master), and the master logs no character of a code. `/v1/code/renew` draws the host a new code and ends the old one. [?] |
 | `/v1/latest`, `/healthz` | the client; an operator | the newest release per game version (`games`, from `COOP_LATEST_GAMES`), with the 0.9.0n entry as the `proto`/`mod` older clients read; liveness |
@@ -189,6 +192,7 @@ own id and token, and nothing about the game or its players. A hidden game is st
 | The game's id and token from the server list, and the name of its relay credential when it holds one | `sessionId`, `token`, `turn_user` | beat | yes | yes |
 | The name of the world | `world` | create | no | yes |
 | The day and the mode, once they are known | `day`, `mode` | both | no | yes |
+| The round trip from the host to each of the server list's TURN relays, when it lists two or more, and the relay the host's setting names | `relay_ms`, `relay_wish` | create | yes | yes |
 | Whether it runs custom content | `custom` | both | no | yes |
 | Whether cheats are on | `cheats` | both | no | yes |
 | Who is playing, with how long each has played | `players` | both | no | when the host shows names |

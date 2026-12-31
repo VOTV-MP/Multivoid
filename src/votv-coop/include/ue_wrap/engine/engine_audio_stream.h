@@ -41,10 +41,11 @@ bool AppendStreamingWavePcm(void* wave, const void* pcm, int32_t bytes, RawPcmFo
 enum class SpawnSoundStage : int32_t { Spawned, NullArgument, Unresolved, FrameInvalid, NotDispatched, ReturnedNull };
 
 // UGameplayStatics::SpawnSoundAttached with the attachment at the component's origin (KeepRelativeOffset) on `socket` (a socket or
-// bone name; null or a name the mesh lacks leaves it at the component's own origin), no attenuation asset and no concurrency
-// settings. The engine starts the sound itself. The audio component, or null; `stage`, when given, says how far the call got.
+// bone name; null or a name the mesh lacks leaves it at the component's own origin), `falloff` its attenuation asset (null: the
+// sound's own) and no concurrency settings. The engine starts the sound itself. The audio component, or null; `stage`, when
+// given, says how far the call got.
 void* SpawnSoundAttached(void* sound, void* attachTo, const wchar_t* socket, float volume, float pitch, bool stopWithOwner, bool autoDestroy,
-                         SpawnSoundStage* stage = nullptr);
+                         SpawnSoundStage* stage = nullptr, void* falloff = nullptr);
 
 // UGameplayStatics::SpawnSound2D: the sound with no position, no attenuation and no spatialization, not attached to anything.
 // `worldContext` is any live world object. The audio component, or null.

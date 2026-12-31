@@ -104,8 +104,8 @@ constexpr ArmDef MakeArm(const char* name, Kind kind, const Step (&steps)[N]) {
     return ArmDef{name, kind, steps, N};
 }
 
-// The running arm's steps; at most kMaxSteps.
-inline constexpr size_t kMaxSteps = 6;
+// The running arm's steps; at most kMaxSteps (the join arm has the most, every family's).
+inline constexpr size_t kMaxSteps = 8;
 const Step* Steps(size_t& n);
 
 // The words of the DevDrillMarker lane (tag kPropActPort). The host's first words are the steps' element ids, each two data words

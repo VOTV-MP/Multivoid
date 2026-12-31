@@ -1,24 +1,18 @@
 // coop/net/lobby_announcer.cpp -- see coop/net/lobby_announcer.h.
 
 #include "coop/net/lobby_announcer.h"
-#include "coop/game_build/game_build.h"
 #include "coop/net/beat_gap.h"
 
 #include "coop/build_trust/build_trust.h"
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/net/http_client.h"
-#include "coop/net/lobby_proof.h"
 #include "coop/net/master_slots.h"  // ServicesOffFor -- no new listing while online services are off
-#include "coop/net/peer_identity.h"  // LocalIdentityString -- the identity joiners dial
 #include "coop/net/player_limit.h"  // Max -- the lobby's players_max
-#include "coop/net/build_number.h"
 #include "coop/session/shutdown.h"
-#include "coop/version.h"  // kGameTarget -- the announced identity pair's game half
 #include "announce_body.h"  // co-located: the facts of a body and its byte budget
 #include "ice_config.h"  // co-located: AppliedTurnUser, QueueTurnRenewal
 #include "json_util.h"  // internal, co-located in src/coop/net/ (not a public API header)
 #include "lobby_announcer_internal.h"  // co-located: IsUnknownSession
+#include "lobby_create.h"  // co-located: the create, and what it shares with the beat
 #include "ue_wrap/core/log.h"
 
 #include <algorithm>
@@ -40,124 +34,6 @@ namespace J = coop::net::jsonu;
 using coop::build_trust::BuildClaim;
 using coop::build_trust::ReadBuildClaim;
 
-// The shape of a body: a hidden row's is the short one, except under the drill's control-fields defect, which sends the listed body for it.
-bool ListedShape(bool listed) {
-    return listed || coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_hidden_sends);
-}
-
-int64_t SteadyNowMs() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-// A body that went over its byte budget says so once a hosting, with counts only: a nick and a description are not
-// for the log. Reset by each Host(), which begins a hosting.
-std::atomic<bool> g_cutSaid{false};
-
-// How many requests carried a join code or its tag to a cleartext master off this machine (CodeFieldsSentToCleartext).
-std::atomic<uint32_t> g_codeToCleartext{0};
-
-// The field names of the last create ("host") and the last beat ("beat") this process sent, as NoteFields saw them; a name only, so
-// a drill reads what a body carried without a value reaching a log or a record.
-std::mutex g_fieldsMu;
-std::string g_fieldsHost;
-std::string g_fieldsBeat;
-
-// The field NAMES of a request body (never a value), as one log line, and the count of those that carried a code to a master that must
-// not have one. This is what a hidden row's "no names, no description" and an insecure master's "no code" are read from, in the log and
-// by the drill. `lastFields` (a beat's own, kept by the caller) says a repeated set once, so a beat every 30 s is not a line every 30 s.
-void NoteFields(const char* route, const std::string& masterUrl, const std::string& body, std::string* lastFields) {
-    J::Json j;
-    if (!J::ParseObject(body, j)) return;
-    std::string names, said;   // `said` is what the record keeps: an empty description says nothing, and is not a name in it
-    bool code = false;
-    for (auto it = j.begin(); it != j.end(); ++it) {
-        if (it.key() == "code" || it.key() == "codeTag") code = true;
-        if (!names.empty()) names += ",";
-        names += it.key();
-        if (it.key() == "desc" && it.value().is_string() && it.value().get<std::string>().empty()) continue;
-        if (!said.empty()) said += ",";
-        said += it.key();
-    }
-    {
-        std::lock_guard<std::mutex> lk(g_fieldsMu);
-        if (std::string(route) == "host") g_fieldsHost = said;
-        else if (std::string(route) == "beat") g_fieldsBeat = said;
-    }
-    if (code && !CodesAllowedFor(masterUrl)) {
-        g_codeToCleartext.fetch_add(1, std::memory_order_relaxed);
-        UE_LOGE("lobby: a %s request carried a join code to a cleartext master off this machine", route);
-    }
-    if (names.empty()) return;   // the challenge's "{}": nothing to name
-    if (lastFields) {
-        if (*lastFields == names) return;
-        *lastFields = names;
-    }
-    UE_LOGI("lobby: sent %s fields: %s", route, names.c_str());
-}
-
-void NoteCuts(const BodyCuts& cuts) {
-    if (!cuts.any() || g_cutSaid.exchange(true)) return;
-    UE_LOGW("lobby: a body past its %zu byte budget was cut -- description %s, %zu of %zu players dropped", kBodyBudget,
-            cuts.descDropped ? "dropped" : "kept", cuts.playersDropped, cuts.playersTotal);
-}
-
-// The POST /v1/host body of a request: the first announce and every re-announce build it here, so
-// a re-announced lobby carries the same identity, claim, facts and (current) listing as the first, within
-// the byte budget. `nonce` and `proof` ride along when the create is proved (both empty: the old master's create).
-std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& claim,
-                     const std::string& nonce, const std::string& proof, const LobbyFacts& facts) {
-    // nlohmann builds + escapes the body (name/world are user-supplied -> may contain
-    // quotes/backslashes; never string-concat them into JSON). J::Dump uses the
-    // replace error handler so invalid-UTF-8 input can't throw out of a worker.
-    J::Json b;
-    b["name"] = r.name;
-    // The Paper-pair identity: the game target plus the build number (proto). There is no "version"
-    // field -- the mod-semver axis was retired whole (RULE 2).
-    b["game"] = coop::version::kGameTarget;      // join gate tier 1
-    b["game_build"] = coop::game_build::Running().id.key;  // the game this host runs, for the browser's mark
-    b["proto"] = static_cast<int>(coop::net::kProtocolVersion);  // the build number (tier 2)
-    // The world's name is a listing's: a hidden row's join needs the address and the game, and no list shows it.
-    if (ListedShape(listed)) b["world"] = r.world;
-    // The identity joiners dial. It is this install's durable PUBLIC KEY rendered `gen:<64 hex>` --
-    // the same value the admission challenge proves possession of, so the rendezvous name and the
-    // provable name are one thing (RULE 2). It is REQUIRED: the master mints no per-session name to
-    // stand in for a host that sends none, and `/v1/host` answers a missing or malformed identity
-    // with a named 400. There is no fallback, because a minted name is one the master asserts on
-    // our behalf, and the relay registers only names their holder signed for.
-    b["identity"] = coop::net::peer_identity::LocalIdentityString();
-    b["locked"] = r.locked;
-    b["players_max"] = player_limit::Max();
-    if (r.directPort > 0) {  // DIRECT lobby (see header): master advertises src-ip:port
-        b["conn"] = "direct";
-        b["direct_port"] = r.directPort;
-    }
-    if (claim.present) {
-        b["build_sha"] = claim.sha;
-        b["build_key"] = claim.key;
-        b["build_sig"] = claim.sig;
-    }
-    b["listed"] = listed;
-    if (!r.heldCode.empty() && !r.heldCodeTag.empty()) {
-        b["code"] = r.heldCode;
-        b["codeTag"] = r.heldCodeTag;
-    }
-    // The drill's control-insecure defect: a pair in the create for a cleartext master, which no real announce sends (two fixed words, not a code the
-    // master gave).
-    if (!CodesAllowedFor(r.masterUrl) && coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_insecure_sends)) {
-        b["code"] = "K2REDARM";
-        b["codeTag"] = "k2redarm";
-    }
-    if (!proof.empty()) {
-        b["nonce"] = nonce;
-        b["proof"] = proof;
-    }
-    BodyCuts cuts;
-    std::string out = DumpWithFacts(b, facts, ListedShape(listed), SteadyNowMs(), cuts);
-    NoteCuts(cuts);
-    NoteFields("host", r.masterUrl, out, nullptr);
-    return out;
-}
-
 // The reach word of an answer: the master's own check of this host (server/src/lobby/reach.rs `word`). A word that is
 // absent or not one of these is Unknown: an old master says none, and no notice is raised for it.
 Reach ReachOf(const J::Json& answer) {
@@ -178,38 +54,6 @@ bool TakeReach(std::atomic<Reach>& slot, Reach now) {
     return true;
 }
 
-// What the challenge came to: a nonce to sign, a master that has no such route (an old master),
-// or a failure to hand back as the create's own.
-enum class Challenge { Nonce, OldMaster, Failed };
-
-bool Is64LowerHex(const std::string& s) {
-    if (s.size() != 64) return false;
-    for (char c : s)
-        if (!(('0' <= c && c <= '9') || ('a' <= c && c <= 'f'))) return false;
-    return true;
-}
-
-// POST /v1/host/challenge, whose answer is the nonce one create signs. `failure` is the response to
-// return as the create's when this is Failed (unreachable, another status, another 404). A 200
-// whose nonce is not 64 hex is a master that does not speak this exchange: the old-master case.
-Challenge FetchChallenge(const AnnounceRequest& r, bool sessionOwned, std::string& nonce, http::Response& failure) {
-    const http::Response resp =
-        http::Post({"host challenge", sessionOwned}, r.masterUrl, "/v1/host/challenge", "{}", r.timeoutMs);
-    if (resp.ok && J::IsOldMasterNotFound(resp)) return Challenge::OldMaster;
-    if (!resp.ok || resp.status != 200) { failure = resp; return Challenge::Failed; }
-    J::Json j;
-    if (!J::ParseObject(resp.body, j) || !Is64LowerHex(J::Str(j, "nonce"))) return Challenge::OldMaster;
-    nonce = J::Str(j, "nonce");
-    return Challenge::Nonce;
-}
-
-// The master's own error word of a refusal ("proof-required"), empty when the body has none. A word reaches the page and the hint, so it
-// is cut to the length of the words a master speaks (32, as the join by code reads them) and drawn as any master text is.
-std::string ErrorWord(const http::Response& resp) {
-    J::Json j;
-    return J::ParseObject(resp.body, j) ? J::ShownText(J::StrN(j, "error", 32)) : std::string();
-}
-
 // The word of a refusal that waiting cannot clear: every 4xx but 408, 409, 410 and 429 (a proof the master will not accept, a build
 // below its floor, an identity it blocks, a route it does not have). The master's own error word, or the status as text when it gave
 // none; empty for anything else, which may clear: those four, a 5xx and a network failure.
@@ -222,95 +66,6 @@ std::string PermanentRefusal(const http::Response& resp) {
     if (resp.status == 408 || resp.status == 409 || resp.status == 410 || resp.status == 429) return {};
     const std::string why = ErrorWord(resp);
     return why.empty() ? std::to_string(resp.status) : why;
-}
-
-// What ends a create early, besides the process shutdown. The heartbeat thread's re-announce is
-// ended by the announcer's stop flag. A Host() worker cannot read that flag (its own leading Stop()
-// left it set); it is ended by a Stop() that began after its own, which moved the generation.
-struct CreateStop {
-    const std::atomic<bool>* flag = nullptr;
-    const std::atomic<uint64_t>* gen = nullptr;
-    uint64_t genAtStart = 0;
-
-    bool Now() const {
-        return coop::shutdown::IsShuttingDown() || (flag != nullptr && flag->load()) ||
-               (gen != nullptr && gen->load() != genAtStart);
-    }
-};
-
-// One create, proved. The first announce and every re-announce come through here, so both sign the
-// same way. A create is a challenge then a POST that carries the signed nonce; the signature is
-// made fresh on every try, since a nonce is single-use. A refused nonce (410) or a missing proof
-// (409) is retried ONCE with a new challenge, so a create takes at most four POSTs (two
-// challenges, two creates); a bad proof (400) is a bug or a misconfigured master and is not
-// retried. A master with no challenge route is an old master and gets the create it understands,
-// unproved: a P2P host's signaling and TURN come only from that answer, so an unlisted host would
-// fall back to a direct listen.
-//
-// `stop` is read before every POST after the first, so a slow master cannot hold a stopping caller
-// for the sum of four requests. An abandoned create returns a response that is not ok.
-//
-// `sessionOwned` is true only for the heartbeat's re-announce: the running lobby relisting itself,
-// which the offline switch does not end. A first announce is a new contact and passes false.
-http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildClaim& claim,
-                           const CreateStop& stop, const LobbyFacts& facts, bool sessionOwned) {
-    auto stopped = [&stop] {
-        const bool now = stop.Now();
-        if (now) UE_LOGI("lobby: host announce -- stopped before the next request");
-        return now;
-    };
-    // MTA sends one request per announce and retries only a timeout (CMasterServerAnnouncer.h:154);
-    // here a create is a challenge and a POST, and a spent or missing nonce is retried once.
-    http::Response resp;
-    for (int attempt = 0; attempt < 2; ++attempt) {
-        if (attempt > 0 && stopped()) return http::Response{};
-        std::string nonce;
-        http::Response failure;
-        const Challenge ch = FetchChallenge(r, sessionOwned, nonce, failure);
-        if (ch == Challenge::Failed) return failure;
-        if (stopped()) return http::Response{};
-        if (ch == Challenge::OldMaster) {
-            // RETIREMENT: this branch goes when every master in the compiled-in list answers the
-            // challenge route (the lobby-proof design, "Retirement"); the build that drops it says so
-            // in its release notes.
-            static std::atomic<bool> said{false};
-            if (!said.exchange(true))
-                UE_LOGW("lobby: this master predates the lobby proof -- announcing unproved");
-            return http::Post({"host", sessionOwned}, r.masterUrl, "/v1/host",
-                              HostBody(r, listed, claim, {}, {}, facts), r.timeoutMs);
-        }
-        // The name signed is the host part of the URL that was dialled, taken by the same code that
-        // dials it, so a proof made for a master that was not asked verifies nowhere else.
-        const std::string proof = coop::net::lobby_proof::ProofHex(
-            coop::net::peer_identity::LocalIdentityString(), nonce, http::HostName(r.masterUrl));
-        if (proof.empty()) {
-            UE_LOGW("lobby: host announce -- no proof could be made");
-            return http::Response{};
-        }
-        resp = http::Post({"host", sessionOwned}, r.masterUrl, "/v1/host",
-                          HostBody(r, listed, claim, nonce, proof, facts), r.timeoutMs);
-        if (!resp.ok) return resp;
-        const std::string why = ErrorWord(resp);
-        if (resp.status == 400 && why == "bad-proof") {
-            UE_LOGW("lobby: host announce -- the master refused the proof (bad-proof)");
-            return resp;
-        }
-        if (resp.status == 403) {
-            if (why == "build-too-old")
-                UE_LOGW("lobby: host announce -- the master refuses this build -- update Multivoid");
-            else if (why == "blocked")
-                UE_LOGW("lobby: host announce -- the master has blocked this install's identity");
-            else
-                UE_LOGW("lobby: host announce -- the master refused it (403)");
-            return resp;
-        }
-        const bool retryable = (resp.status == 410 && why == "nonce-expired") ||
-                               (resp.status == 409 && why == "proof-required");
-        if (!retryable) return resp;
-        if (attempt == 1 && resp.status == 409)
-            UE_LOGW("lobby: host announce -- the master requires a signed announce and refused this one");
-    }
-    return resp;
 }
 
 // POST /v1/leave for a session: the retraction of a lobby this process announced.
@@ -351,7 +106,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     }
     Stop();  // retire any prior lobby first (sends /leave, joins) -- on a worker, safe
 
-    const AnnounceRequest req{masterUrl, name, world, locked, timeoutMs, directPort};
+    AnnounceRequest req{masterUrl, name, world, locked, timeoutMs, directPort};
     const BuildClaim claim = ReadBuildClaim();
     if (claim.present)
         UE_LOGI("lobby: announcing the build claim key=%u sha=%.8s", claim.key, claim.sha.c_str());
@@ -362,7 +117,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     // or after ours, including one that completed inside the lead-in) is a bump we did not make and
     // cancels the create.
     const uint64_t gen = entryGen + 1;
-    g_cutSaid.store(false);  // a new hosting says its first cut again
+    ForgetCuts();  // a new hosting says its first cut again
     reach_.store(Reach::Unknown, std::memory_order_release);  // a new hosting is told nothing yet
     info.gen = gen;
     const http::Response resp =
@@ -427,6 +182,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
                 lobbyId_   = info.lobbyId;
                 turnCur_   = info.turn.user;
                 turnPrev_.clear();
+                turnUri_   = info.turn.uri;
                 listed_    = listed;
             }
             TakeReach(reach_, ReachOf(j));
@@ -436,6 +192,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
             // lobby announced late): the first beat goes now and says so.
             RequestBeat();
             UE_LOGI("lobby: announced '%s' lobbyId=%s -- heartbeating", ue_wrap::log::Text(name).c_str(), LogId(info.lobbyId, listed).c_str());
+            SayOwnRelay(req.relay, info.turn.uri);
             stored = true;
         }
     }
@@ -455,24 +212,7 @@ std::string LobbyAnnouncer::OwnLobbyId() const {
     return active_.load() ? lobbyId_ : std::string();
 }
 
-bool CodesAllowedFor(const std::string& masterUrl) {
-    if (http::IsCleartextOffLoopback(masterUrl)) return false;
-    return !(masterUrl.rfind("http://", 0) == 0 && coop::config::ResolveFlag(::coop::config_registry::rows::k2_insecure_local));
-}
-
 subscription::SubscriberList<const HeldCodeEvent&> heldCodeEvents{"lobby_announcer.heldCode"};
-
-uint32_t CodeFieldsSentToCleartext() { return g_codeToCleartext.load(std::memory_order_relaxed); }
-
-std::string SentFieldNames(const std::string& route) {
-    std::lock_guard<std::mutex> lk(g_fieldsMu);
-    return route == "host" ? g_fieldsHost : route == "beat" ? g_fieldsBeat : std::string();
-}
-
-void ClearSentFields(const std::string& route) {
-    std::lock_guard<std::mutex> lk(g_fieldsMu);
-    (route == "host" ? g_fieldsHost : g_fieldsBeat).clear();
-}
 
 ReannounceResult LobbyAnnouncer::Reannounce() {
     ReannounceResult out;
@@ -500,6 +240,10 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
     // carries the same one.
     const http::Response resp =
         CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0}, CurrentFacts(), !first);
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        request_.relay = req.relay;
+    }
     out.reached = resp.ok;
     out.status = resp.status;
     out.refused = PermanentRefusal(resp);
@@ -510,13 +254,16 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
     std::string lobbyId = J::Str(j, "lobbyId");
     std::string token = J::Str(j, "token");
     if (sessionId.empty() || token.empty() || lobbyId.empty()) return out;
-    // The TURN, signaling and STUN fields of the answer are not read: the host's session keeps its
-    // credential, and the master's next beat answer re-sends the renewal (QueueTurnRenewal accepts
+    // The TURN, signaling and STUN fields of the answer are not taken (the address is read for the log alone): the host's
+    // session keeps its credential, and the master's next beat answer re-sends the renewal (QueueTurnRenewal accepts
     // it because the session still holds the old one). The swap happens even when stop_ was set during
     // the POST: Stop() joins this thread before it copies the session fields, so its /leave
     // retracts this new lobby.
+    const std::string turnUri = J::ParseTurnCredential(j).uri;
+    SayOwnRelay(req.relay, turnUri);
     {
         std::lock_guard<std::mutex> lk(mu_);
+        turnUri_ = turnUri;
         sessionId_ = std::move(sessionId);
         token_ = std::move(token);
         lobbyId_ = lobbyId;
@@ -697,11 +444,19 @@ void LobbyAnnouncer::HeartbeatLoop() {
         // Only a queued renewal becomes one of this lobby's: rotating on a refused one would leave the
         // session's own credential in neither slot, and the host would never report it again.
         if (!QueueTurnRenewal(held, fresh)) continue;
-        std::lock_guard<std::mutex> lk(mu_);
-        if (fresh.user != turnCur_) {
-            turnPrev_ = turnCur_;
-            turnCur_ = fresh.user;
+        RelayChoice moved;   // filled when the renewal is for another address than the last
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (fresh.user != turnCur_) {
+                turnPrev_ = turnCur_;
+                turnCur_ = fresh.user;
+            }
+            if (fresh.uri != turnUri_) {
+                turnUri_ = fresh.uri;
+                moved = request_.relay;
+            }
         }
+        SayOwnRelay(moved, fresh.uri);
     }
 }
 
@@ -782,8 +537,9 @@ void LobbyAnnouncer::Stop() {
         // The retry loop may have made the lobby while the join above waited for it: it is retracted below, and not held.
         active_.store(false);
         url = request_.masterUrl; sid = sessionId_; tok = token_;
-        sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear();
+        sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear(); turnUri_.clear();
         request_.heldCode.clear(); request_.heldCodeTag.clear();   // a code never outlives its lobby
+        request_.relay = RelayChoice{};                            // nor the relay numbers their hosting
     }
     // No session id: no lobby was made (or none is left), so there is no /leave to send.
     if (!url.empty() && !sid.empty()) SendLeave(url, sid, tok);

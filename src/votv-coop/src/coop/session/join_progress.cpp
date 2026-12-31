@@ -137,7 +137,7 @@ const char* WorldGateName(uint8_t g) {
     case WorldGate::NoLocalPlayer:      return "no local player has appeared in the loaded world";
     case WorldGate::RegistryUnseeded:   return "the prop registry has not seeded once";
     case WorldGate::RegistryOtherWorld: return "the prop registry expresses a different world";
-    case WorldGate::RegistryPurging:    return "the prop registry is still draining a dead world";
+    case WorldGate::RegistryPurging:    return "the prop registry is still draining purged props";
     case WorldGate::SaveReplayPending:  return "the save has not finished loading";
     case WorldGate::WorldSettling:      return "the load tail has not settled";
     case WorldGate::KeyIndexPending:    return "the prop key index has not caught up with the loaded world";

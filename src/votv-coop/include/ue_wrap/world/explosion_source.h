@@ -23,6 +23,11 @@ Kind KindOfClass(void* cls);
 // Game thread.
 void Resolve();
 
+// Whether `actor` is a prop whose own `broken` or `broken_fire` spawns an explosion_C: the bomb barrel, the gas cans, the
+// bomb bottle, the helium balloon, the exploding crystal and the explosive drive, or a class under one. The vending
+// machine is not here, since its break spills its stock too. A walk of the class chain by name. Game thread.
+bool BlastsWhenBroken(void* actor);
+
 // Forget every held class, so the next Resolve looks them up again. Game thread.
 void Reset();
 

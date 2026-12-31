@@ -251,6 +251,10 @@ public:
     // peer (a client: to the host). Fire and forget; the jitter buffer and PLC cover a dropped
     // frame. Game thread.
     bool SendVoiceFrame(const VoiceFramePayload& frame);
+    // The RPG pose stream (session_rpg.cpp), game thread: one pose to one world-ready connection; a group's newest, once.
+    bool SendRpgPose(int shooter, int to, const RpgPoseBody& pose);
+    bool TakeRpgPose(int shooter, int group, RpgPoseBody& out);
+    int  SendIntervalMs() const;  // between two samples of a stream
 
     // One received voice frame. A per-sender FIFO, not newest-wins: ordering and loss live in the
     // payload's voice seq. senderSlot is the relay-rewritten origin.
@@ -400,8 +404,7 @@ public:
     static void OnConnStatusChanged(void* info);
 
 private:
-    // Topology dispatch from Start(), each branching on the role; false on any failure
-    // (session_start.cpp).
+    // Topology dispatch from Start(), each branching on the role; false on any failure (session_start.cpp).
     bool StartLanDirect(Refusal* why);  // rung 0/1: CreateListenSocketIP / ConnectByIPAddress; `why` may be null
     bool StartP2P(bool relayOnly);  // rungs 1-3: signaling + CreateListenSocketP2P / Connect
 
@@ -420,8 +423,7 @@ private:
     // newest-wins-stores one received datagram for the game thread (remoteMutex_).
     int  SerializeLocalNpcBatch(uint8_t* buf);
     void StoreRemoteNpcBatch(const void* data, int len, uint32_t seq);
-    // WorldActor pose batch (session_worldactor.cpp), the NPC pair's contract; only the host
-    // populates the local batch.
+    // WorldActor pose batch (session_worldactor.cpp), the NPC pair's contract; only the host populates the local batch.
     int  SerializeLocalWorldActorBatch(uint8_t* buf);
     void StoreRemoteWorldActorBatch(const void* data, int len, uint32_t seq);
     // Trash-clump carry and driven-prop batches (session_trashcarry.cpp, session_propdrive.cpp):
@@ -430,13 +432,11 @@ private:
     void StoreRemoteTrashCarryBatch(const void* data, int len, uint32_t seq);
     int  SerializeLocalPropDriveBatch(uint8_t* buf);
     void StoreRemotePropDriveBatch(int originSlot, const void* data, int len, uint32_t seq);
-    // Voice receive store (session_voice.cpp): validate one VoiceFrame, queue it, host-relay it.
-    // Net thread.
+    // Voice receive store (session_voice.cpp): validate one VoiceFrame, queue it, host-relay it. Net thread.
     void StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int len);
     // The scalar stream channels' receive store (session_streams.cpp), after HandleMessage's header
     // parse, epoch latch and routeSlot derivation. Net thread.
-    void StoreStreamPacket(MsgType type, int routeSlot, int peerSlot,
-                           const void* data, int len, uint32_t seq);
+    void StoreStreamPacket(MsgType type, int routeSlot, int peerSlot, const void* data, int len, uint32_t seq);
     // The per-sendHz-tick stream fan-out (session_streams.cpp): the scalar channels plus the batch
     // stamps. `now` is the loop's one timestamp; the cadence time_points are NetThread locals
     // advanced here. Net thread.

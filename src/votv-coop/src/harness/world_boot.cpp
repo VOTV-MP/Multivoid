@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/dev/join_abort_drill.h"
+#include "coop/items/inventory_wait.h"  // how long a silence about the inventory is
 #include "coop/items/player_inventory_sync.h"
 #include "coop/net/bulk/bulk_receive.h"
 #include "coop/net/end_reason.h"
@@ -172,11 +173,6 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
         // this thread for as long as it lasted, teardown included.
         while (st->load() == 0 && !coop::shutdown::IsShuttingDown()) ::Sleep(5);
         if (st->load() == 2) {
-            // The world this process would serve if it hosts: the slot it loaded, or no slot for
-            // a New Game, which has no file yet -- named all the same, because what is kept per
-            // loaded world has to learn that another one took its place. The picker sets its own,
-            // and the coop override is a client load that never serves.
-            if (!slotOverride) coop::save_transfer::SetHostSlot(freshBoot ? std::wstring() : slot);
             return true;
         }
         if (st->load() == 3) {
@@ -289,12 +285,16 @@ void DriveMenuModeJoinWorldBoot() {
                 sawBytes = bytes;
                 sawTotal = total;
             }
-            if (::GetTickCount64() - heardAt > 20000) {
+            constexpr auto kSilence = coop::inventory_wait::kJoinerSilence;
+            constexpr auto kSilenceMs = std::chrono::duration_cast<std::chrono::milliseconds>(kSilence).count();
+            if (::GetTickCount64() - heardAt > static_cast<ULONGLONG>(kSilenceMs)) {
                 coop::dev::join_abort_drill::OnInventoryBoundExpired();  // [dev] the drill's failure
-                char came[96] = "no inventory arrived in 20s";
+                const long long secs = static_cast<long long>(kSilence.count());
+                char came[96];
+                std::snprintf(came, sizeof(came), "no inventory arrived in %llds", secs);
                 if (sawTotal != 0)
-                    std::snprintf(came, sizeof(came), "%llu of %llu bytes of the inventory came, then nothing for 20s",
-                                  static_cast<unsigned long long>(sawBytes), static_cast<unsigned long long>(sawTotal));
+                    std::snprintf(came, sizeof(came), "%llu of %llu bytes of the inventory came, then nothing for %llds",
+                                  static_cast<unsigned long long>(sawBytes), static_cast<unsigned long long>(sawTotal), secs);
                 const std::string detail = std::string(came) +
                     ", and loading without it would put you in the world with an emptied inventory";
                 FailJoinNoWorld_(coop::net::EndReason::ProfileNotSent, detail.c_str());

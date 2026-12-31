@@ -41,6 +41,8 @@ void IndexTick();
 // The paper `key` names with its render target made (by its BeginPlay, or, after kBirthFrames, by the apply): null when this
 // peer has none. A miss is remembered, and the paper's arrival wakes the copy held for it.
 void* PaperOfKey(Key key);
+// The paper `key` names whether its target is made or not: what a claim asks, whose paper may be a frame old. Null: none here.
+void* PaperListed(Key key);
 // The key `paper` is known by: false for a paper with no prop key yet.
 bool KeyOfPaper(void* paper, Key& out);
 // Whether `cls` is the paper class.
@@ -71,6 +73,8 @@ void ForgetAll();
 void OnSendEnd(Key key, bool applied);
 // Hooks::unchangedSinceOpen: the capture of `key` `bytes` equals the paper's picture as its screen opened.
 bool UnchangedSinceOpen(Key key, const coop::net::bulk::Bytes& bytes);
+// Hooks::writeWaits: this peer's claim of `key` has no answer of the host's yet.
+bool WriteWaits(Key key);
 // The hash of a capture, the baseline's form.
 uint64_t HashOf(const coop::net::bulk::Bytes& bytes);
 

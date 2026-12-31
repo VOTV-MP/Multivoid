@@ -129,8 +129,8 @@ void OnSetRtPost(const SG::Call& c) {
     if (Paper* const p = ByRaw(c.object)) p->rtSignalled = true;
 }
 
-// Reads the paper's key and whether it is ready. True when it is known (key read, ready).
-bool Read(Paper& p) {
+// Reads the paper's key once its prop has one. True when it is read.
+bool ReadKey(Paper& p) {
     if (!p.held) {
         if (!R::IsLiveAt(p.rawProp, p.slot)) return false;
         p.prop.Set(p.rawProp);
@@ -143,7 +143,12 @@ bool Read(Paper& p) {
         Key k = 0;
         if (!claim.empty() && ParseClaimKey(claim.c_str(), k)) p.key = k;
     }
-    if (p.key == 0) return false;
+    return p.key != 0;
+}
+
+// Reads the paper's key and whether it is ready. True when it is known (key read, ready).
+bool Read(Paper& p) {
+    if (!ReadKey(p)) return false;
     if (!Ready(p)) return false;
     if (!p.known) {
         for (const Paper& o : g_papers)
@@ -236,6 +241,15 @@ void* PaperOfKey(Key key) {
     // A key asked for may belong to a paper this peer has not read yet.
     for (Paper& p : g_papers) {
         if (p.known || !Read(p) || p.key != key) continue;
+        void* const prop = p.prop.Get();
+        return prop && N::IsDrawablePaper(prop) ? prop : nullptr;
+    }
+    return nullptr;
+}
+
+void* PaperListed(Key key) {
+    for (Paper& p : g_papers) {
+        if (key == 0 || !ReadKey(p) || p.key != key || p.dupSaid) continue;
         void* const prop = p.prop.Get();
         return prop && N::IsDrawablePaper(prop) ? prop : nullptr;
     }

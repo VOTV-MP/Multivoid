@@ -21,6 +21,7 @@
 #include "coop/dev/hint_feed_drill.h"
 #include "coop/dev/join_cover_drill.h"
 #include "coop/dev/flashlight_setup.h"
+#include "coop/dev/guest_sets_drill.h"
 #include "coop/dev/join_minimized_drill.h"
 #include "coop/dev/language_drill.h"
 #include "coop/dev/join_resend_drill.h"
@@ -86,6 +87,7 @@ inline void Say(const char* milestone) {
     coop::dev::radio_rule_drill::OnMilestone(milestone);
     coop::dev::language_drill::OnMilestone(milestone);
     coop::dev::world_cheats_drill::OnMilestone(milestone);
+    coop::dev::guest_sets_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 inline void Say(const char* milestone, int slot) {
@@ -114,6 +116,7 @@ inline void Say(const char* milestone, int slot) {
     coop::dev::radio_rule_drill::OnMilestone(milestone);
     coop::dev::language_drill::OnMilestone(milestone);
     coop::dev::world_cheats_drill::OnMilestone(milestone);
+    coop::dev::guest_sets_drill::OnMilestone(milestone);
     milestones.Call(milestone);
 }
 

@@ -39,6 +39,7 @@ CF::SetResult Put(const CR::Row* row, const std::string& token) {
 void DevOwnWrite(bool on) { g_devWritesOwnFile = on; }
 
 void OptionsPlayerLimit(std::vector<Option>& out) { Fill(CR::rows::net_max_players.row, {}, out); }
+void OptionsRelay(std::vector<Option>& out) { Fill(CR::rows::net_relay.row, {}, out); }
 void OptionsCheats(std::vector<Option>& out) { Fill(CR::rows::net_allow_player_cheats.row, {}, out); }
 void OptionsSleep(std::vector<Option>& out) { Fill(CR::rows::world_sleep_speedup.row, {}, out); }
 void OptionsRange(std::vector<Option>& out) { Fill(CR::rows::voice_distance_cm.row, Metres<CR::rows::voice_distance_cm>::Read(), out); }

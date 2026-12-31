@@ -20,6 +20,7 @@
 
 namespace coop::net {
 class Session;
+struct RpgRocketPose;
 }  // namespace coop::net
 
 namespace coop::shots {
@@ -49,8 +50,12 @@ void SendEffect(uint8_t shooter, const Row& row, uint16_t seq, uint32_t targetEi
 // copy to end.
 void SendSpent(uint8_t slot, uint16_t seq);
 
-// Whether a rocket or sticky bomb of the host's own is cued and not yet spent: the one test an explosion's birth pays for
-// the host's own blasts, so a host with none pays nothing.
+bool SendRpgReplay(uint8_t shooter, int viewer, uint32_t sample, const coop::net::RpgRocketPose& rocket,
+                   const float dir[3]);
+
+// Whether the host has a shot of its own to watch for a blast: a sticky bomb or launcher rocket cued and not yet spent, or
+// an RPG rocket the shot registry still watches. The one test an explosion's birth pays for the host's own blasts, so a
+// host with none pays nothing.
 bool WatchingOwnBlasts();
 
 // HOST: an explosion was born from `sourceObject`: when it is a rocket the host's own body recorded, its SPENT. The first

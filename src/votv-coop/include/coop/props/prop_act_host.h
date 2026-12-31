@@ -6,13 +6,15 @@
 //
 // The queue's Wait is the mid-join answer: a request before the sender's world is ready, before its body has a pose
 // or while it holds a reservation stays at the head of its queue, and every one of those ends by the client's own
-// event. The reservation has no timer on the host: the commit, the abort or the sender's departure ends it.
+// event. The reservation has no timer on the host: the commit, the abort or the sender's departure ends it. A client
+// that gives an ask up withdraws it with the abort's word, and one still queued leaves the queue.
 
 #pragma once
 
 #include "coop/element/intent_authority.h"
 #include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"
+#include "coop/props/prop_act_wait_cause.h"
 
 #include <cstdint>
 #include <optional>
@@ -35,9 +37,10 @@ void RunSelftest();                               // the pure decisions, once pe
 
 // The host's dev counters (TallyOf). The Fit* tallies name the term of an act's conditions that refused it; the reply
 // to the sender stays WrongFamily (a family's budget answers QueueFull). MTA sends a reason byte per cause (CGame.cpp:3359) because its client rolls back a
-// predicted entry; ours cancels at PRE and shows one line, so every refusal of the act is one reply reason.
+// predicted entry; ours cancels at PRE and shows one line, so every refusal of the act is one reply reason. Withdrawn is no
+// refusal: the client took its ask back.
 enum class Tally : uint8_t { TargetGone, BadCommit, HeldAtDisconnect, DestroyFailed, QueueFullUnready, BadSender,
-                             GrantUnsent, UnpackRollFailed, ConvertFailed, FitUnread, FitBadFamily, FitTrash, FitNotProp, FitDenied, FitNoUseRow,
+                             GrantUnsent, UnpackRollFailed, ConvertFailed, Withdrawn, FitUnread, FitBadFamily, FitTrash, FitNotProp, FitDenied, FitNoUseRow,
                              FitCollectRefused, FitPickupRefused, FitIgnoreSave, FitChild, FitPhysics, FitCanCollect,
                              FitCanHold, FitHeavy, FitMeshRoot, FitVolume, FitSaveClass, FitEquipRow, FitNotEdible,
                              FitFamilyArg, FitFamilyRule, FitFamilyHand, FitFamilyBudget, FitFamilyUnread, FitFamilyWait,
@@ -90,13 +93,12 @@ const char* VerdictName(ActVerdict v);   // "wait" "gone" "wrong-family" "held" 
 const char* CommitName(CommitStep s);    // "bad" "abort" "target-gone" "destroy" "snack-ended" "snack-applied" "family-apply"
 }  // namespace internal
 
-enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, HeldKey, Feedback, Contents, kCount };   // Feedback: a HostRun verb waits for the asker's feedback seams
-
 // The counters the drills judge by. A slot outside 1..kMaxPeers-1 reads 0.
 uint32_t AnsweredFor(int slot, coop::net::PropActReason reason);   // replies sent per reason (Granted = grants)
 uint32_t TallyOf(Tally t);
 uint32_t WaitsOf(int slot, WaitCause c);                          // served Waits by cause (a counter, never a log)
 uint32_t MaxDepthOf(int slot);                                    // the deepest the slot's queue has been this session
+size_t QueuedOf(int slot);                                       // the asks waiting in the slot's queue now
 uint32_t AnsweredTotal(int slot);                                 // the sum of AnsweredFor over every reason
 uint32_t CommitsOf(int slot, internal::CommitStep s);             // commits taken per step
 uint32_t UnpacksRolled();                                   // unpacks (an MRE's, a kit's) rolled on the host for a client

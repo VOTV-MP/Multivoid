@@ -31,6 +31,10 @@ bool IsShuttingDown();
 // modules, which therefore must not name it. Boot, one thread.
 void AtShutdown(void (*stop)());
 
+// `last` runs once as the process begins its orderly end, the window's close and the game's own quit alike, on the thread
+// that end starts on and before the session stops: for what a module still has to put on disk. Boot, one thread.
+void AtProcessEnd(void (*last)());
+
 // The session the close handler and a game quit stop. Idempotent: the first non-null session is
 // kept. Called at boot, before any window message can reach OnWindowMessage.
 void SetSession(coop::net::Session* session);

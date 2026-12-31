@@ -27,7 +27,8 @@ namespace coop::notebook_sync {
 void Install(coop::net::Session* session);
 
 // HOST: may the record a client sent for the notebook `actor` land? From the slot holding its claim, or
-// from any slot when none holds it; a record from another slot is refused, logged.
+// from any slot when none holds it; a record from another slot is refused, logged. The record its own drop owes
+// a notebook the host just spawned lands whoever holds the claim.
 bool AcceptsClientRecord(void* actor, uint8_t senderSlot);
 
 // Session teardown: the session, the last-published text, the close in flight, the unanswered publishes.

@@ -2,8 +2,11 @@
 
 #include "coop/props/prop_child_release.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // child_still_off
 #include "coop/props/active_drive.h"      // NowMs
 #include "coop/props/prop_drive_host.h"   // InAHand: a hand took the door while it waited
+#include "coop/props/prop_drive_rules.h"  // MovedPastEps, kRestMs: the parent stands still
 #include "coop/props/prop_park.h"         // Unpark
 #include "ue_wrap/actors/prop.h"          // GetStaticMesh
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -28,11 +31,14 @@ struct Wait {
     ue_wrap::FRotator rot{};
     bool hasPose = false;
     uint64_t sinceMs = 0;
+    ue_wrap::FVector parentLoc{};    // where the parent's current still run began, and when
+    ue_wrap::FRotator parentRot{};
+    uint64_t stillMs = 0;
 };
 std::vector<Wait> g_waits;
 
 // Counters for the log: the first of each and every 100th.
-uint32_t g_deferred = 0, g_afterParent = 0, g_boundHit = 0;
+uint32_t g_deferred = 0, g_afterParent = 0, g_afterStill = 0, g_boundHit = 0;
 bool Said(uint32_t& n) { return ++n == 1 || n % 100 == 0; }
 
 // The door goes back to the pose it was released at and simulates again, as the swinger branch of the release
@@ -43,6 +49,19 @@ void Let(Wait& w, void* door) {
         E::SetActorRotation(door, w.rot);
     }
     coop::prop_park::Unpark(door, ue_wrap::prop::GetStaticMesh(door), /*rootSimulates=*/true);
+}
+
+// True once the parent's copy has not moved past the send epsilons for the rest time. An unread pose is not stillness.
+bool ParentStill(Wait& w, void* parent, uint64_t nowMs) {
+    ue_wrap::FVector loc{};
+    ue_wrap::FRotator rot{};
+    const bool read = E::TryGetActorLocation(parent, loc) && E::TryGetActorRotation(parent, rot);
+    if (!read || w.stillMs == 0 || coop::prop_drive_rules::MovedPastEps(loc, rot, w.parentLoc, w.parentRot)) {
+        if (read) { w.parentLoc = loc; w.parentRot = rot; }
+        w.stillMs = read ? nowMs : 0;
+        return false;
+    }
+    return nowMs - w.stillMs >= coop::prop_drive_rules::kRestMs;
 }
 
 }  // namespace
@@ -58,8 +77,9 @@ void Defer(void* door, void* parent) {
     w->parent.Set(parent);
     w->hasPose = E::TryGetActorLocation(door, w->loc) && E::TryGetActorRotation(door, w->rot);
     w->sinceMs = coop::active_drive::NowMs();
+    w->stillMs = 0;
     if (Said(g_deferred))
-        UE_LOGI("[SWING-CHILD] door %p stays parked at its release pose until its parent %p is let go (x%u)",
+        UE_LOGI("[SWING-CHILD] door %p stays parked at its release pose until its parent %p is let go or stands still (x%u)",
                 door, parent, g_deferred);
 }
 
@@ -94,13 +114,22 @@ void Tick(uint64_t nowMs) {
     for (size_t i = 0; i < g_waits.size();) {
         Wait& w = g_waits[i];
         void* const door = w.door.Get();
-        if (!door || !w.parent.Get() || coop::prop_drive_host::InAHand(door)) {
+        void* const parent = w.parent.Get();
+        if (!door || !parent || coop::prop_drive_host::InAHand(door)) {
             g_waits.erase(g_waits.begin() + static_cast<std::ptrdiff_t>(i));   // dead, or a new hold owns the door
             continue;
         }
+        static const bool s_stillOff = coop::config::ResolveFlag(::coop::config_registry::rows::child_still_off);
+        if (!s_stillOff && ParentStill(w, parent, nowMs)) {
+            Let(w, door);
+            if (Said(g_afterStill))
+                UE_LOGI("[SWING-CHILD] door %p let go: its parent %p stands still (x%u)", door, parent, g_afterStill);
+            g_waits.erase(g_waits.begin() + static_cast<std::ptrdiff_t>(i));
+            continue;
+        }
         if (nowMs - w.sinceMs >= kChildWaitMs) {
-            UE_LOGW("[SWING-CHILD] door %p: its parent %p was not let go within %llu ms -- the door is let go "
-                    "anyway (x%u)", door, w.parent.Raw(), static_cast<unsigned long long>(kChildWaitMs),
+            UE_LOGW("[SWING-CHILD] door %p: its parent %p still moved after %llu ms -- the door is let go "
+                    "anyway (x%u)", door, parent, static_cast<unsigned long long>(kChildWaitMs),
                     ++g_boundHit);
             Let(w, door);
             g_waits.erase(g_waits.begin() + static_cast<std::ptrdiff_t>(i));
@@ -108,6 +137,12 @@ void Tick(uint64_t nowMs) {
         }
         ++i;
     }
+}
+
+dev::View dev::Read(void* door) {
+    View v{false, g_afterParent, g_afterStill, g_boundHit};
+    for (const Wait& w : g_waits) v.waiting = v.waiting || w.door.Raw() == door;
+    return v;
 }
 
 void OnDisconnect() {
