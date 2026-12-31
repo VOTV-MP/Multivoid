@@ -80,7 +80,8 @@ enum class Tag : uint16_t {
     kWheelWash = 64,       // the wheel wash drill: a step's word in the top byte, its value below it
     kFixtureWash = 65,       // the fixture wash drill: a step's word in the top byte, its value below it
     kSoap = 66,          // the soap drill: the host's bar eid and go, the client's count after each use (its number in the top byte)
-    kCount = 67,
+    kNotebookDrop = 67,  // the notebook drill's drop arm: both peers' step words, the word in the top byte
+    kCount = 68,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

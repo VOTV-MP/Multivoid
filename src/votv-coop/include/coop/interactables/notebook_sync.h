@@ -52,6 +52,12 @@ Stats StatsNow();
 // measured from? An edit made before that is not a change to publish.
 bool BaselineTaken(void* notebook);
 
+// The reds of the drill's drop arm, each armed by the drill for its own step and for that peer alone: the hand-held
+// sheet owes a host answer like any other (Hand), a record a drop owes is judged by the claim (Owed), and an owed
+// record lands without reloading the open editor (Reload).
+inline constexpr uint32_t kRedHand = 1, kRedOwed = 2, kRedReload = 4;
+void SetRed(uint32_t bits);
+
 }  // namespace dev
 
 }  // namespace coop::notebook_sync

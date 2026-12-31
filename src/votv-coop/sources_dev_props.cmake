@@ -45,4 +45,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/atv_wash_drill.cpp
     src/coop/dev/wheel_wash_drill.cpp
     src/coop/dev/fixture_wash_drill.cpp
+    src/coop/dev/notebook_drill_drop.cpp
 )
