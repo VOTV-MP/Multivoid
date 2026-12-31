@@ -263,7 +263,8 @@ const char* Quarantine(const std::string& guid) {
 
 bool KeepOriginal(const std::string& guid) {
     if (See() && !Ready(false)) return false;  // nothing may replace a profile that cannot be kept yet
-    if (g_world.SetSlot().empty()) return true;  // a world with no file (a New Game not saved yet) has no profile file
+    // No folder holds this world's set (no save file yet, or another save took its name): no profile file either.
+    if (g_world.SetSlot().empty()) return true;
     const fs::path file = g_world.FilePath(Stored(), guid);
     std::vector<uint8_t> blob;
     std::string text, why = "no profile file that reads";

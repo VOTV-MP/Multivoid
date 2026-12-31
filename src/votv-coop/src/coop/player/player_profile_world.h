@@ -97,8 +97,9 @@ private:
     void Mark(const sets::Slots& at, const std::wstring& source, const std::wstring& written);
     // The folder of `written` says `line`, of the set in `source`, or the saying of it is owed.
     void Say(const sets::Slots& at, const std::wstring& written, record::Record line, const std::wstring& source);
-    // The name holds another save's folder from here on.
-    void Release(const std::wstring& slot);
+    // The name holds another save's folder from here on: nothing is brought from it, and no follow goes to it. Called
+    // while the folder still holds what it held.
+    void Release(const sets::Slots& at, const std::wstring& slot);
     void Settle();
     // The record id this world left in the folder of `slot`, "" for none; whether the folder still has it; taking the id
     // it has now as this world's own; and forgetting it.
@@ -113,7 +114,8 @@ private:
     uint32_t serial_ = 0;       // the lineage's serial of this world
     std::wstring loaded_;       // the slot it was loaded from, "" for a world with no file yet
     std::wstring last_;         // the slot it was loaded from, then the one it was last written to
-    std::wstring setSlot_;      // where its whole set stands: the loaded slot, then each save's that the set reached
+    std::wstring setSlot_;      // where its whole set stands: the loaded slot, then each save's that the set reached;
+                                // "" also once another save took that name
     bool resolved_ = false;     // the loaded slot's set has been made sure of; nothing is read or written before
     bool tried_ = false;
     bool followOwed_ = false;   // the set did not reach the file last written

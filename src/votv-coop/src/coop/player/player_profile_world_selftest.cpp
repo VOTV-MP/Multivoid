@@ -186,6 +186,33 @@ void Following(const fs::path& root, int& passed, int& total) {
     }
 }
 
+// The save the world's own set stands under is replaced by another: by a new one, or by a copy of a third.
+void Replacing(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    const std::string mine = files::FileText(kOld, "n");
+    for (const bool copied : {false, true}) {
+        Case c = Make(root, copied ? L"w-replaced-copy" : L"w-replaced");
+        c.PutRecord(L"A", "state=whole\ncut=1\n");
+        c.PutSet(L"A", mine.c_str());
+        PutWhole(c, L"B", kNew);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A");
+        if (copied) {
+            world.Duplicate(c.at, L"B", L"A", true);
+        } else {
+            world.Forget(c.at, L"A");
+            PutWhole(c, L"A", kNew);  // the new save's own guests
+        }
+        world.Cut(c.at, L"S", {});
+        bool kept = false;
+        for (const std::string& line : c.All()) kept = kept || line == "A.kept-/" + kName + "=" + mine;
+        std::error_code ec;
+        check(loaded && kept && Holds(c, L"A", kNew) && !fs::exists(c.Slot(L"S") / kGuidFile, ec) && !ec,
+              copied ? "a copy that took the name of the world's own set is brought on with its next save"
+                     : "a new save that took the name of the world's own set is brought on with its next save");
+    }
+}
+
 // What a write of a profile does with the file that is there.
 void Writing(const fs::path& root, int& passed, int& total) {
     const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
@@ -339,6 +366,7 @@ void Worlds(const fs::path& root, int& passed, int& total) {
     Following(root, passed, total);
     Writing(root, passed, total);
     Copying(root, passed, total);
+    Replacing(root, passed, total);
     HoldingBack(root, passed, total);
 }
 

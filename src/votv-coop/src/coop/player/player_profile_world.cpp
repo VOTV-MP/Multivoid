@@ -194,11 +194,24 @@ void World::Say(const sets::Slots& at, const std::wstring& written, record::Reco
                 ue_wrap::log::Text(written).c_str());
 }
 
-void World::Release(const std::wstring& slot) {
+void World::Release(const sets::Slots& at, const std::wstring& slot) {
     DropMine(slot);
+    if (resolved_ && sets::SameSlot(slot, setSlot_)) {
+        // This world's set stood there. From here on it is another world's: no later save brings anything from it, and
+        // the next one gets what it cuts and no more.
+        if (followHasSet_ || HoldsProfiles(at, slot)) {
+            lost_ = true;
+            UE_LOGW("player_profile: the save '%s' holds another world from here -- the stored inventories that stood "
+                    "beside it are kept in a '%s.kept-' folder, and this world goes on without them",
+                    ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(slot).c_str());
+        }
+        setSlot_.clear();
+        followOwed_ = false;  // it would have started there
+        followHasSet_ = false;
+        return;
+    }
     // A follow that goes there, or starts there, would carry one world's set into the other's folder.
-    const bool touched = sets::SameSlot(slot, last_) || sets::SameSlot(slot, setSlot_) ||
-                         (!resolved_ && sets::SameSlot(slot, loaded_));
+    const bool touched = sets::SameSlot(slot, last_) || (!resolved_ && sets::SameSlot(slot, loaded_));
     if (!touched || !followOwed_) return;
     if (followHasSet_) lost_ = true;
     UE_LOGW("player_profile: the save '%s' holds another world from here -- the stored inventories no longer go to '%s' "
@@ -315,8 +328,8 @@ size_t World::Forget(const sets::Slots& at, const std::wstring& slot) {
         UE_LOGW("player_profile: the save '%s' is new -- %zu profile(s) a deleted save of the name was owed are given up",
                 ue_wrap::log::Text(slot).c_str(), ended);
     }
+    Release(at, slot);  // before the folder is cleared: it looks at what stood there
     const size_t moved = sets::Forget(at, slot);
-    Release(slot);
     return moved;
 }
 
@@ -327,7 +340,7 @@ void World::Duplicate(const sets::Slots& at, const std::wstring& from, const std
         UE_LOGW("player_profile: the save '%s' is a new copy -- %zu profile(s) a deleted save of the name was owed are "
                 "given up", ue_wrap::log::Text(to).c_str(), ended);
     }
-    Release(to);
+    Release(at, to);
     Retry(at, ours);  // what the source is owed is written before the copy is made
     // The source's folder does not say yet that it is behind, or its set did not go. The copy's folder may still hold the
     // set of a deleted save of its name, which is nobody's: it says that its set is the source's, and the next load of the
