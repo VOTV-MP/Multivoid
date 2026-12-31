@@ -22,7 +22,9 @@ namespace {
 
 constexpr char kName[] = "?_Throw_Cpp_error@std@@YAXH@Z";
 constexpr int kLoggedCalls = 32;  // the first calls name their callers; later ones are only thrown
-// The modules whose import is taken: the game's exe (no name) and UE4SS, the two that make threads in this process.
+// The modules whose import is taken, the two binaries that are patched: the game's exe (no name) and UE4SS.
+// RadeonRays.dll in the game's Phonon folder imports the call too and is not patched: whether the game loads it was
+// not measured.
 constexpr const wchar_t* kModules[] = {nullptr, L"UE4SS.dll"};
 std::atomic<int> g_calls{0};
 

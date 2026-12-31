@@ -4,9 +4,10 @@
 // MSVCP140's std::_Throw_Cpp_error. Wine's MSVCP140, and Proton's, export it as a stub that raises a fatal exception and has
 // no unwind data, so no handler runs: Wine aborts the call, and under Proton
 // the game was reported to close with no crash report ("unable to dispatch exception").
-// The game and UE4SS import it and make threads here; this DLL has its own library and does not. Under Wine only, the imports
-// of the game's exe and of UE4SS.dll are pointed at our copy, which throws what Microsoft's does, and each call logs its code
-// and the module and offset that made it. Where nobody catches the error the game still ends, now with that line.
+// This DLL has its own library and does not import it. Under Wine only, the imports of the two binaries that are patched,
+// the game's exe and UE4SS.dll, are pointed at our copy, which throws what Microsoft's does, and each call logs its code and
+// the module and offset that made it. Where nobody catches the error the game still ends, now with that line.
+// RadeonRays.dll in the game's Phonon folder imports it too and is not patched: whether the game loads it was not measured.
 #pragma once
 
 namespace ue_wrap::wine_cpp_error {
