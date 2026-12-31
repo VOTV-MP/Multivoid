@@ -64,8 +64,8 @@ Clock::time_point g_lastHostTick{};
 
 // Host: the count a reader waits on rising (ProfilesReceived). Game thread.
 uint32_t g_profilesReceived  = 0;
-// Host: since when each slot's stored profile has waited for its conversion, and whether that was said; and its wait to
-// be read at all, past the bound of which (coop/items/inventory_wait) the joiner starts with the kit.
+// Host: since when each slot's stored profile has waited for its conversion, and whether that was said; and its count of
+// a profile that cannot be read or copied, past the bound of which (coop/items/inventory_wait) the joiner gets the kit.
 struct Waiting {
     Clock::time_point since{};
     bool said = false;
@@ -616,22 +616,26 @@ bool SendInventoryToSlot(int peerSlot) {
     namespace PS = coop::player_profile_store;
     namespace PC = coop::player_profile_convert;
     const PS::Found found = PS::Get(guid, blob);
-    // The loaded save's set is not reachable yet, or this player's file cannot be opened: the joiner waits, asked again by
-    // the next second's push; past the bound they are held back for this world and start with the kit.
+    int emptied = 0;
+    PC::Stored stored = PC::Stored::Current;  // read for Found::Yes alone
+    if (found == PS::Found::Yes) stored = PC::BringUp(guid, blob, emptied);
+    // The loaded save's set is not reachable yet, this player's file cannot be opened, or its old form cannot be copied:
+    // the joiner waits, asked again by the next second's push; past the bound they are held back for this world and start
+    // with the kit.
     coop::inventory_wait::OpenWait& open = g_waiting[peerSlot].open;
-    if (found == PS::Found::Busy) {
-        if (!open.Started())
-            UE_LOGI("player_inventory: slot %d guid=%s -- the stored inventory cannot be opened yet, waiting", peerSlot,
-                    guid.c_str());
-        if (!open.Over(Clock::now())) return false;
-        PS::HoldBack(guid, PS::Why::CannotOpen);
-    } else {
-        open.Clear();
+    const bool counting = open.Started();
+    PS::Why why = PS::Why::CannotOpen;
+    const PC::Step step = PC::AfterAsk(open, found, stored, Clock::now(), why);
+    if (step == PC::Step::Wait) {
+        if (!counting)
+            UE_LOGI("player_inventory: slot %d guid=%s -- the stored inventory cannot be %s yet, waiting", peerSlot,
+                    guid.c_str(), why == PS::Why::NotKept ? "copied" : "opened");
+        return false;
     }
+    if (step == PC::Step::HoldBack) PS::HoldBack(guid, why);
     bool usable = false;
     if (found == PS::Found::Yes) {
-        int emptied = 0;
-        switch (PC::BringUp(guid, blob, emptied)) {
+        switch (stored) {
         case PC::Stored::NotYet: {
             Waiting& w = g_waiting[peerSlot];
             const Clock::time_point now = Clock::now();
@@ -639,7 +643,7 @@ bool SendInventoryToSlot(int peerSlot) {
             if (!w.said && now - w.since >= std::chrono::seconds(10)) {
                 w.said = true;
                 UE_LOGW("player_inventory: slot %d guid=%s -- its stored profile is still not converted after 10 s (the "
-                        "world's containers are not listed, or the old file could not be kept)", peerSlot, guid.c_str());
+                        "world's containers are not listed)", peerSlot, guid.c_str());
             }
             return false;  // asked again next tick
         }
@@ -660,6 +664,7 @@ bool SendInventoryToSlot(int peerSlot) {
                     peerSlot, guid.c_str(), emptied);
             break;
         }
+        case PC::Stored::NotKept:  // held back above, its files as they are
         case PC::Stored::Unreadable:
             break;
         case PC::Stored::Newer:

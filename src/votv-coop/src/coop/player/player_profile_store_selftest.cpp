@@ -519,6 +519,22 @@ void BackingUp(const fs::path& root, int& passed, int& total) {
     if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
 }
 
+// An old profile's copy into a place that cannot be written says so and leaves nothing behind.
+void KeepingFails(const fs::path& root, int& passed, int& total) {
+    Case c = Make(root, L"keep-unwritable");
+    Put(c.Slot(L"s"), "a file where the folder of the set would be");
+    const std::vector<uint8_t> blob{1};
+    fs::path kept;
+    std::string why, there;
+    const files::Keep done = files::KeepOriginalIn(c.Slot(L"s"), kName.substr(0, 32), files::FileText(blob, "n"), blob,
+                                                   kept, why);
+    std::error_code ec;
+    const auto entries = std::distance(fs::directory_iterator(c.at.folder, ec), fs::directory_iterator());
+    Verdict(done == files::Keep::Failed && !why.empty() && !ec && entries == 1 && files::Slurp(c.Slot(L"s"), there) &&
+                there == "a file where the folder of the set would be",
+            "a copy that could not be made is not said, or leaves something behind", passed, total);
+}
+
 }  // namespace
 
 bool RunSetSelftest() {
@@ -536,6 +552,7 @@ bool RunSetSelftest() {
     Saving(root, passed, total);
     Owing(root, passed, total);
     BackingUp(root, passed, total);
+    KeepingFails(root, passed, total);
     selftest::Worlds(root, passed, total);
     std::error_code ec;
     fs::remove_all(root, ec);

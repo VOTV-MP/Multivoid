@@ -4625,6 +4625,11 @@ msgstr "以 #RRGGBB 表示的同一颜色，例如 #FF8900。留空：不使用�
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
+msgid "The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "%1$s 保存的物品来自旧版 Multivoid，而旧文件无法先复制一份。该玩家的物品将从头开始，本次游戏中携带的东西都不会保存。原文件未作改动。"
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
 msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
 msgstr "无法打开 %1$s 的物品文件。该玩家的物品将从头开始，本次游戏中携带的东西都不会保存。原文件未作改动。"
 

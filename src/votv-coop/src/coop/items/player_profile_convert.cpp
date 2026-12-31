@@ -154,11 +154,48 @@ bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, std:
     return true;
 }
 
-Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied) {
+Stored KeepThenWrite(const std::string& guid, coop::player_profile::Profile& p, const Taken& taken,
+                     const std::vector<Lost>& lost, std::vector<uint8_t>& blob, int& emptied,
+                     std::chrono::steady_clock::time_point now, bool (*keep)(const std::string& guid)) {
+    // Nothing of the player's is thrown away: the old profile is kept whole before one with an empty container can
+    // replace it.
+    if (!lost.empty() && !keep(guid)) {
+        g_keepRetry[guid] = now + kKeepRetry;
+        return Stored::NotKept;
+    }
+    g_keepRetry.erase(guid);
+    for (const Lost& l : lost) {
+        if (l.didNotFit)
+            UE_LOGW("player_inventory: a stored '%ls' comes back empty: it did not fit", l.className.c_str());
+        else
+            UE_LOGW("player_inventory: a stored '%ls' comes back empty: its slot %d is not this player's to take",
+                    l.className.c_str(), l.slot);
+    }
+    emptied = static_cast<int>(lost.size());
+    for (const auto& t : taken) g_converted.insert(t.second);
+    blob = W::Serialize(p);
+    if (emptied > 0) g_untold[guid] = emptied;
+    return Stored::Converted;
+}
+
+Step AfterAsk(coop::inventory_wait::OpenWait& open, PS::Found found, Stored stored,
+              std::chrono::steady_clock::time_point now, PS::Why& why) {
+    const bool busy = found == PS::Found::Busy;
+    if (busy || (found == PS::Found::Yes && stored == Stored::NotKept)) {
+        why = busy ? PS::Why::CannotOpen : PS::Why::NotKept;
+        return open.Over(now) ? Step::HoldBack : Step::Wait;
+    }
+    const bool usable = found == PS::Found::Yes && (stored == Stored::Current || stored == Stored::Converted);
+    if (usable || found == PS::Found::Absent) open.Clear();
+    return Step::GoOn;
+}
+
+Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied,
+               std::chrono::steady_clock::time_point now) {
     emptied = 0;
     if (!blob.empty() && blob.front() > W::kVersion) return Stored::Newer;  // the first byte is the version
     const auto retry = g_keepRetry.find(guid);
-    if (retry != g_keepRetry.end() && std::chrono::steady_clock::now() < retry->second) return Stored::NotYet;
+    if (retry != g_keepRetry.end() && now < retry->second) return Stored::NotKept;
     coop::player_profile::Profile p;
     uint8_t version = 0;
     if (!W::Deserialize(blob, p, &version)) return Stored::Unreadable;
@@ -178,25 +215,7 @@ Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied
         for (auto& e : p.items.hold) Convert(e.data, 0, claimed, taken, records, lost);
     }
     if (!FitBytes(p, W::kMaxProfileBytes, taken, lost)) return Stored::Unreadable;
-    // Nothing of the player's is thrown away: the old profile is kept whole before one with an empty container can
-    // replace it.
-    if (!lost.empty() && !PS::KeepOriginal(guid)) {
-        g_keepRetry[guid] = std::chrono::steady_clock::now() + kKeepRetry;
-        return Stored::NotYet;
-    }
-    g_keepRetry.erase(guid);
-    for (const Lost& l : lost) {
-        if (l.didNotFit)
-            UE_LOGW("player_inventory: a stored '%ls' comes back empty: it did not fit", l.className.c_str());
-        else
-            UE_LOGW("player_inventory: a stored '%ls' comes back empty: its slot %d is not this player's to take",
-                    l.className.c_str(), l.slot);
-    }
-    emptied = static_cast<int>(lost.size());
-    for (const auto& t : taken) g_converted.insert(t.second);
-    blob = W::Serialize(p);
-    if (emptied > 0) g_untold[guid] = emptied;
-    return Stored::Converted;
+    return KeepThenWrite(guid, p, taken, lost, blob, emptied, now, &PS::KeepOriginal);
 }
 
 uint8_t Untold(const std::string& guid) {

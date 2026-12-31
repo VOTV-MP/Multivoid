@@ -80,7 +80,7 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 const char* Quarantine(const std::string& guid);
 
 // Why nothing of a player's is held or written for the rest of this hosted world.
-enum class Why : uint8_t { NotSetAside, CannotOpen, Newer };
+enum class Why : uint8_t { NotSetAside, CannotOpen, Newer, NotKept };
 
 // Holds the GUID back until another world is hosted: nothing of theirs is held or written, Get answers HeldBack and their
 // files stay as they are, also once they can be read, so no item comes out twice. The first reason stands. Returns what

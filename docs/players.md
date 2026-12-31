@@ -499,7 +499,7 @@ only with its own world save (`coop/player/player_profile_store`): a pocketed it
 world and entered the profile, so a stored profile newer than the saved world would hold that
 item twice after a host restart, and an older one would lose it. A host that quits without
 saving takes its players' profiles back to its last save together with its world. A stored profile that does not read is renamed to `<name>.unread-<time>`, its player starts again with the starter kit, and the host is told. One whose files cannot be renamed keeps them, nothing of that player is saved for the rest of the hosted world, and the host is told that instead.
-A file that cannot be opened is waited for 10 seconds, and one that a newer Multivoid wrote is known at once: either way the player starts with the starter kit, the file
+A file that cannot be opened, or an older one that cannot be copied before it is brought up to date, is waited for 10 seconds, and one that a newer Multivoid wrote is known at once: either way the player starts with the starter kit, the file
 stays as it is, nothing of theirs is saved for the rest of the hosted world, and the host is told `[?]`. The save list's Duplicate takes the source's set to the copy `[?]`. The copy that
 is written is the one taken when the game gathered the world into its save object, which during
 a game event is not the moment of the save (see [join.md](join.md), the save transfer). The

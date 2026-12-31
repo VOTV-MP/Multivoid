@@ -4659,6 +4659,11 @@ msgstr "Тот же цвет в виде #RRGGBB, например #FF8900. Пу
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
+msgid "The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "Сохранённые вещи %1$s записаны более старой версией Multivoid, а сделать копию старого файла не удалось. Игрок начинает со стартовым набором, и то, что он носит с собой, в этой сессии не сохранится. Файл не изменён."
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
 msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
 msgstr "Не удалось открыть файл с вещами игрока %1$s. Игрок начинает со стартовым набором, и то, что он носит с собой, в этой сессии не сохранится. Файл не изменён."
 

@@ -78,6 +78,10 @@ const char* HeldBackLine(Why why) {
     case Why::Newer:
         return l10n::T("The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they "
                        "carry will be saved in this session. Update Multivoid to get the items back.");
+    case Why::NotKept:
+        return l10n::T("The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. "
+                       "They start again, and nothing they carry will be saved in this session. The stored file is "
+                       "untouched.");
     case Why::NotSetAside: break;
     }
     return l10n::T("The saved items of %1$s could not be read, and the old file could not be set aside. They start "
@@ -216,6 +220,7 @@ const char* HoldBack(const std::string& guid, Why why) {
                 "is held or written; its files stay as they are", guid.c_str(),
                 why == Why::Newer ? "a newer version wrote its profile"
                 : why == Why::CannotOpen ? "its stored profile cannot be opened"
+                : why == Why::NotKept ? "its old profile could not be copied"
                                          : "its stored profile did not read and could not be moved aside");
     return HeldBackLine(held);
 }
