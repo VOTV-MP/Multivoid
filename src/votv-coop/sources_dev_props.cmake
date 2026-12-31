@@ -60,4 +60,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/wire_drill.cpp
     src/coop/dev/velocity_stick_drill.cpp
     src/coop/dev/garbage_gun_drill.cpp
+    src/coop/dev/hand_tool_drill.cpp
 )

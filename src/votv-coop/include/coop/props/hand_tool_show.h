@@ -45,5 +45,7 @@ struct Counts {
     uint32_t sent = 0, shown = 0, cues = 0, refused = 0;
 };
 Counts GetCounts();
+// Whether `tool`'s state is lit for `slot`'s hand, as this peer was told.
+bool Lit(uint8_t slot, uint8_t tool);
 
 }  // namespace coop::hand_tool_show

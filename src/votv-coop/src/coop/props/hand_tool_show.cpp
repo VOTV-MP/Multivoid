@@ -278,6 +278,7 @@ void OnPeerLeft(int slot) {
 }
 
 Counts GetCounts() { return g_counts; }
+bool Lit(uint8_t slot, uint8_t tool) { return slot < N::kMaxPeers && g_slots[slot].lit == tool; }
 
 void OnDisconnect() {
     if (g_counts.sent || g_counts.shown || g_counts.cues || g_counts.refused)

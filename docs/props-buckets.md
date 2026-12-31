@@ -279,7 +279,7 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
 - **A joiner** is sent every lit state at its world-ready; a cue is not replayed.
 
-Drill `hand_tool_drill`, red `hand_tool_show_off`; not run yet `[?]`. The arir gun's opening and shot are still the holder's
+Drill `hand_tool_drill` (`play`, `join`), red `hand_tool_show_off`; not run yet `[?]`. The arir gun's opening and shot are still the holder's
 alone.
 
 ## Open

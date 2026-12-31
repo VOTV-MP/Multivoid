@@ -1,0 +1,17 @@
+// coop/dev/hand_tool_drill.h -- the held tools' drill (coop/props/hand_tool_show), on every peer with the same
+// hand_tool_drill value: play (a host and one client) and join (a host and two clients, the second joining while the
+// first's flame is lit). The host says `rig: VERDICT htool PASS|FAIL|INVALID`.
+#pragma once
+
+namespace coop::net {
+class Session;
+}  // namespace coop::net
+
+namespace coop::dev::hand_tool_drill {
+
+// Per gameplay tick; a single read when the row is off.
+void Tick(coop::net::Session* s);
+
+void OnDisconnect();
+
+}  // namespace coop::dev::hand_tool_drill
