@@ -8,7 +8,6 @@
 
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
-#include "coop/net/session_rpg.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/hit_judge.h"
 #include "coop/player/players_registry.h"
@@ -186,7 +185,7 @@ SlotMask Viewers(net::Session& session, int shooter) {
 
 void Relay(net::Session& session, int shooter, const net::RpgPoseBody& body, SlotMask viewers) {
     viewers.ForEach([&](int viewer) {
-        if (viewer != kHostSlot) coop::net::RpgWire::Send(session, shooter, viewer, body);
+        if (viewer != kHostSlot) session.SendRpgPose(shooter, viewer, body);
     });
 }
 
@@ -289,7 +288,7 @@ void SampleRocket(void* actor, uint16_t seq, void* context) {
 
 void SampleOwn(net::Session& session, uint64_t now) {
     if (now < g_nextSampleMs) return;
-    g_nextSampleMs = now + static_cast<uint64_t>(coop::net::RpgWire::SampleIntervalMs(session));
+    g_nextSampleMs = now + static_cast<uint64_t>(session.SendIntervalMs());
     const bool host = session.role() == net::Role::Host;
     // A rocket's end is found by this sample's walk of the registry, not by a destroy listener (coop/element/death_seam):
     // the sample walks the flying rockets for their places anyway while one flies.
@@ -330,7 +329,7 @@ void SampleOwn(net::Session& session, uint64_t now) {
         pose.sample = g_sample;
         if (dev::rpg_guidance_drill::Measuring()) dev::rpg_guidance_drill::OwnSample(pose);
         if (host) JudgeAndRelay(session, kHostSlot, pose, now);
-        else coop::net::RpgWire::Send(session, 0, kHostSlot, pose);
+        else session.SendRpgPose(0, kHostSlot, pose);
     }
 }
 
@@ -355,7 +354,7 @@ void Tick(net::Session& session) {
         if (host && !session.IsSlotWorldReady(slot)) continue;
         for (int group = 0; group < net::kRpgPoseGroups; ++group) {
             net::RpgPoseBody pose{};
-            if (!coop::net::RpgWire::Take(session, slot, group, pose)) continue;
+            if (!session.TakeRpgPose(slot, group, pose)) continue;
             if (host) JudgeAndRelay(session, slot, pose, now);
             else Apply(slot, pose, now);
         }

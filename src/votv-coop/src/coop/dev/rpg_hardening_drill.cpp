@@ -11,7 +11,6 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/net/session_rpg.h"
 #include "coop/player/hit_judge.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
@@ -471,7 +470,7 @@ Verdict LaserClient(net::Session& session, uint64_t now) {
     pose.laser[0] = eye.X + fwd.X * d;
     pose.laser[1] = eye.Y + fwd.Y * d;
     pose.laser[2] = eye.Z + fwd.Z * d;
-    coop::net::RpgWire::Send(session, 0, kHost, pose);
+    session.SendRpgPose(0, kHost, pose);
     return Verdict::Pending;
 }
 
