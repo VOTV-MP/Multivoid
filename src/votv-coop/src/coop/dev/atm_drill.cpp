@@ -14,6 +14,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/requester_feedback/requester_feedback.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 
@@ -49,6 +50,7 @@ namespace DC = coop::dev::drill_chat;
 namespace E  = ue_wrap::engine;
 namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
+namespace RF = coop::requester_feedback;
 namespace RV = coop::rig_verdict;
 
 constexpr const char* kVerdict = "atm";
@@ -86,6 +88,7 @@ ue_wrap::CachedObjRef g_atm;
 ue_wrap::CachedObjRef g_bill;
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 bool g_sawBusy = false;
+RF::Counts g_heard{};          // HOST: what was sent to a requester by then
 AI::Counts g_base{};           // this peer's ATM counts when the arm's act began
 int32_t g_points = 0;          // the host's balance when the arm's act began
 int g_bills = 0;               // the kBillPrice bills standing by the ATM then
@@ -408,7 +411,10 @@ void HostJudge() {
                       run, refused, list);
         if (run) return judge(false);
         if (!refused) return waits("the forged ask was neither run nor refused");
-        return judge(list == 1 && refused == 1);
+        const uint64_t sounds = RF::CountsNow().soundsSent - g_heard.soundsSent;
+        const size_t n = std::strlen(why);
+        std::snprintf(why + n, sizeof(why) - n, ", refusal sounds sent %llu", static_cast<unsigned long long>(sounds));
+        return judge(list == 1 && refused == 1 && sounds == 1);
     }
     case Mode::Withdraw: {
         if (refused) return Ends(RV::Outcome::Fail, "the host refused slot 1's withdrawal");
@@ -472,7 +478,7 @@ void HostJudge() {
     }
 }
 
-void HostTick(void* me) {
+void HostTick() {
     char why[200];
     switch (g_step) {
     case 0:
@@ -495,6 +501,7 @@ void HostTick(void* me) {
         if (TheMode() == Mode::Short && g_points != kShortBalance)
             return Ends(RV::Outcome::Invalid, "the balance could not be put under the price");
         g_base = AI::Read();
+        g_heard = RF::CountsNow();
         Say(kH, "ready");
         return Next(1);
     case 1: return HostJudge();
@@ -505,9 +512,13 @@ void HostTick(void* me) {
             if (Expired()) Ends(RV::Outcome::Invalid, "the ATM never finished");
             return;
         }
+        // Its two lines are slot 1's: "Withdrawing..." of the press, and "ATM finished", made by the body that freed the ATM.
         const int bills = BillsBy(atm) - g_bills;
-        std::snprintf(why, sizeof(why), "two bills drawn by slot 1: %d stand by the ATM, the price taken once", bills);
-        return Ends(bills == 2 ? RV::Outcome::Pass : RV::Outcome::Fail, why);
+        const uint64_t lines = RF::CountsNow().hintsSent - g_heard.hintsSent;
+        std::snprintf(why, sizeof(why), "two bills drawn by slot 1: %d stand by the ATM, the price taken once, "
+                      "lines sent %llu of 2",
+                      bills, static_cast<unsigned long long>(lines));
+        return Ends(bills == 2 && lines == 2 ? RV::Outcome::Pass : RV::Outcome::Fail, why);
     }
     default: return;
     }
@@ -527,7 +538,7 @@ void Tick() {
     if (!me) return;
     if (s->role() == N::Role::Host) {
         if (ClientEnded()) return Ends(RV::Outcome::Invalid, "slot 1 ended the arm (its log says why)");
-        return HostTick(me);
+        return HostTick();
     }
     if (reg.LocalPeerId() == 1) ClientTick(*s, me);
 }

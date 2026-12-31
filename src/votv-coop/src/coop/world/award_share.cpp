@@ -432,7 +432,7 @@ namespace dev {
 
 bool InFile(AW::Kind kind, const std::wstring& name, bool* setBeside) {
     std::vector<uint8_t> blob;
-    if (!PS::dev::ReadFile(PS::kPaidAwardsId, blob, setBeside)) return false;
+    if (!Printable(name) || !PS::dev::ReadFile(PS::kPaidAwardsId, blob, setBeside)) return false;
     Record lines;
     ParseRecord(blob, lines);
     return lines.count(Line(kind, Ascii(name))) != 0;
@@ -453,7 +453,9 @@ void Waiting(int* own, int* claims) {
 
 bool Answered() { return g_have; }
 
-bool Listed(AW::Kind kind, const std::wstring& name) { return g_paid.count(Line(kind, Ascii(name))) != 0; }
+bool Listed(AW::Kind kind, const std::wstring& name) {
+    return Printable(name) && g_paid.count(Line(kind, Ascii(name))) != 0;
+}
 
 Said LastSaid() { return g_lastSaid; }
 

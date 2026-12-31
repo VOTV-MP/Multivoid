@@ -69,7 +69,8 @@ void Deny(coop::net::Session& s, uint8_t slot);
 // maker's frame) is `slot`'s, request number `seq`, as a scope's is: once, refused here and sent there. A hint of the same
 // object made inside somebody's press has a caller above and is not taken. One entry per object (a new one replaces it),
 // eight at most (the oldest goes). A slot that holds no peer, or another player than it held at this call, gets nothing,
-// and the hint is refused all the same: it was never the host's. Cleared in OnDisconnect. Game thread.
+// and the hint is refused all the same: it was never the host's. Cleared in OnDisconnect: a hint that comes after the last
+// guest has left shows on the host. Game thread.
 void ForwardNextResumed(void* object, uint8_t slot, uint32_t seq);
 
 // HOST: the slot and request number of the scope open, 0xFF and 0 outside one. Game thread.
