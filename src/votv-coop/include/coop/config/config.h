@@ -228,6 +228,10 @@ FailClosedRead ResolveFailClosed(const config_registry::FailClosedEnumRow& row, 
 // the ini value, then the row default; no validation, but for a row of declared words (CFG_WORDS), which reads any other
 // text as its default.
 std::string ResolveString(const config_registry::StringRow& row);
+// Whether `word` is one of the words of a list value parted by `+`: a [dev] red knob that takes several arms.
+inline bool ListHas(const std::string& list, const char* word) {
+    return ("+" + list + "+").find("+" + std::string(word) + "+") != std::string::npos;
+}
 // A row's value as text with no session layer: the runtime layer, the environment twin, the ini, the default. A drill that
 // wrote a row by its own writer puts it back from this. Any thread.
 std::string BelowSessionText(const config_registry::Row& row);

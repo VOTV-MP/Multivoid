@@ -72,8 +72,11 @@ bool AwaitMark(coop::dev::drill_marker::Tag tag, uint32_t token);
 
 void StepIs(const std::string& name);  // the step a verdict names
 void StepPassed();                     // the step joins the passed ones
-void PassAll();                        // PASS -- steps passed: ...
+void PassAll();                        // PASS -- steps passed: ..., or the FAIL of the recorded steps
 void Fail(const char* fmt, ...);       // the verdict, once
+// [red] From here a Fail records its step and the run goes on; PassAll, or an Invalid after a record, says FAIL with
+// every failed step.
+void GoOn();
 void Invalid(const char* fmt, ...);
 bool Over();  // the verdict is said
 const std::string& Said();  // the verdict as said, `PASS|FAIL|INVALID: why`; empty while none is

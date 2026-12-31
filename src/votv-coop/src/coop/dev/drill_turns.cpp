@@ -3,6 +3,7 @@
 #include "drill_turns.h"
 
 #include "coop/net/session.h"
+#include "coop/dev/drill_fails.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
 #include "harness/session_runtime.h"
@@ -27,6 +28,8 @@ const char* g_tag = "";
 const char* g_stem = "";
 int g_seq = 0;        // the last command sent
 bool g_over = false;  // the verdict is said
+bool g_goOn = false;  // a Fail is recorded, not said
+coop::dev::DrillFails g_fails;
 std::string g_step = "stage";
 std::string g_passed;
 std::string g_said;   // the verdict as said
@@ -39,6 +42,12 @@ std::string Format(const char* fmt, va_list args) {
 void Verdict(RV::Outcome outcome, const std::string& why) {
     if (g_over) return;
     g_over = true;
+    if (g_fails.Any()) {  // steps failed already: the run is a FAIL, whatever ended it
+        g_said = "FAIL: steps: " + g_fails.steps;
+        UE_LOGW("%hs: step %hs: %hs", g_tag, g_step.c_str(), why.c_str());
+        g_fails.Say(g_tag);
+        return;
+    }
     g_said = (outcome == RV::Outcome::Fail ? "FAIL: " : "INVALID: ") + why;
     RV::Say(g_tag, outcome, "step %hs: %hs (passed: %hs)", g_step.c_str(), why.c_str(),
             g_passed.empty() ? "none" : g_passed.c_str());
@@ -113,14 +122,23 @@ void StepPassed() {
     UE_LOGI("%hs: step %hs passed", g_tag, g_step.c_str());
     g_passed += (g_passed.empty() ? "" : " ") + g_step;
 }
+void GoOn() { g_goOn = true; }
 void PassAll() {
+    if (g_over) return;
+    if (g_fails.Any()) {
+        g_over = true;
+        g_said = "FAIL: steps: " + g_fails.steps;
+        g_fails.Say(g_tag);
+        return;
+    }
     g_said = "PASS: " + g_passed;
     RV::Say(g_tag, RV::Outcome::Pass, "steps passed: %hs", g_passed.c_str());
 }
 void Fail(const char* fmt, ...) {
     va_list args;
     va_start(args, fmt);
-    Verdict(RV::Outcome::Fail, Format(fmt, args));
+    if (g_goOn && !g_over) g_fails.Add(g_tag, g_step, Format(fmt, args));
+    else Verdict(RV::Outcome::Fail, Format(fmt, args));
     va_end(args);
 }
 void Invalid(const char* fmt, ...) {
@@ -161,9 +179,9 @@ Answer Ask(const std::string& command, int seconds, std::string& text) {
 }
 bool Asked(const std::string& command, int seconds) {
     std::string text;
-    if (Ask(command, seconds, text) == Answer::Ok) return true;
-    Invalid("'%s' was answered GONE", command.c_str());
-    return false;
+    const Answer a = Ask(command, seconds, text);
+    if (a == Answer::Gone) Invalid("'%s' was answered GONE", command.c_str());
+    return a == Answer::Ok;
 }
 
 void RunGuest(bool (*ready)(), const char* rejoinCommand, void (*sayReady)(),

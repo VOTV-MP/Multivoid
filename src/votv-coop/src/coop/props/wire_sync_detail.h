@@ -35,8 +35,8 @@ inline bool IsClient() {
 
 // The [dev] red arm of the wire drill (wire_red), read once.
 inline bool Red(const char* arm) {
-    static const std::string s_arm = coop::config::ResolveEnum(coop::config_registry::rows::wire_red);
-    return s_arm == arm;
+    static const std::string s_arms = coop::config::ResolveString(coop::config_registry::rows::wire_red);
+    return coop::config::ListHas(s_arms, arm);
 }
 
 // ---- wire_sync_ends.cpp ----

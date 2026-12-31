@@ -144,7 +144,7 @@ bool Behind(bool cut) {
 // The wire tool into the guest's hand, which the host asks of a draw: `ok held` once the take is announced, `ok empty` for
 // the red arm, which draws with an empty hand.
 std::string GuestTool() {
-    if (CF::ResolveEnum(coop::config_registry::rows::wire_red) == "hand") return "ok empty";
+    if (CF::ListHas(CF::ResolveString(coop::config_registry::rows::wire_red), "hand")) return "ok empty";
     bool taken = false;
     TU::OnGT([&] { taken = coop::dev::drill_hand::TakeIntoHandNow(L"wire", L"prop_wire_C"); });
     if (!taken) return "INVALID the guest could not take the wire tool";
@@ -332,7 +332,9 @@ bool GuestDraws(const char* step, const std::string& command, uint32_t a, uint32
     if (!GuestActs(command, WS::Why::NoEnd)) return false;
     std::string key;
     if (!HostHas(a, b, 1, key)) return TU::Fail("the wire the guest drew was never made on the host"), false;
+    TU::StepIs(std::string(step) + "-copy");  // named apart: a wire the host made and the guest lacks is another fault
     if (!GuestMatches(a, b, key, "the wire the guest drew")) return false;
+    TU::StepIs(step);
     TU::StepPassed();
     return true;
 }
@@ -360,6 +362,35 @@ bool Refused(const Ends& e) {
     return true;
 }
 
+// The wire the host draws stands on the guest too.
+bool HostDrawn(const Ends& e) {
+    TU::StepIs("host-draw");
+    std::string key;
+    if (!HostDraw(e.battery, e.two, key) || !GuestMatches(e.battery, e.two, key, "the wire the host drew")) return false;
+    TU::StepPassed();
+    return true;
+}
+
+// The guest's cut of the wire the host drew takes it from both games.
+void GuestCuts(const Ends& e) {
+    TU::StepIs("guest-cut");
+    std::string key;
+    if (!GuestActs(TU::Text("cut %u %u", e.battery, e.two), WS::Why::NoWire)) return;
+    if (!HostHas(e.battery, e.two, 0, key)) return TU::Fail("the guest's cut left the host's wire standing");
+    if (GuestMatches(e.battery, e.two, {}, "the wire the guest cut")) TU::StepPassed();
+}
+
+// The host's cut of the chained wire takes it from both games.
+void HostCuts(const Ends& e) {
+    TU::StepIs("host-cut");
+    std::string key;
+    bool ran = false;
+    TU::OnGT([&] { ran = Cut(WiresOf(e.one, e.three).wire); });
+    if (!ran || !HostHolds(e.one, e.three, 0, 10, key)) return TU::Invalid("the host's own cut did not run");
+    if (GuestMatches(e.one, e.three, {}, "the wire the host cut")) TU::StepPassed();
+}
+
+// A step runs when what it acts on stands: a red run goes on past a failed step, a green one ends at its first.
 void Play() {
     if (!PS::Begin(TU::Tag()) || !DS::HostUp() || !DS::GuestAlive()) return;
     TU::StepIs("stage");
@@ -370,29 +401,18 @@ void Play() {
     if (hand == "held" && !TU::Poll("the guest's wire tool in the host's view", 30,
                                     [] { return coop::hand_item::HeldClassIs(1, L"prop_wire_C"); }))
         return TU::Invalid("the guest's wire tool never reached the host");
-    if (!GuestDraws("draw", TU::Text("draw %u %u", e.battery, e.one), e.battery, e.one)) return;
-
-    TU::StepIs("host-draw");
-    std::string key;
-    if (!HostDraw(e.battery, e.two, key) || !GuestMatches(e.battery, e.two, key, "the wire the host drew")) return;
-    TU::StepPassed();
-
+    const bool drawn = GuestDraws("draw", TU::Text("draw %u %u", e.battery, e.one), e.battery, e.one);
+    if (TU::Over()) return;
+    const bool hostDrawn = HostDrawn(e);
+    if (TU::Over()) return;
     // From the second end of the wire that runs from the battery to the first bulb: the new wire's own end is that bulb.
-    if (!GuestDraws("chain", TU::Text("chain %u %u %u", e.battery, e.one, e.three), e.one, e.three)) return;
-    if (!Refused(e)) return;
-
-    TU::StepIs("guest-cut");
-    if (!GuestActs(TU::Text("cut %u %u", e.battery, e.two), WS::Why::NoWire)) return;
-    if (!HostHas(e.battery, e.two, 0, key)) return TU::Fail("the guest's cut left the host's wire standing");
-    if (!GuestMatches(e.battery, e.two, {}, "the wire the guest cut")) return;
-    TU::StepPassed();
-
-    TU::StepIs("host-cut");
-    bool ran = false;
-    TU::OnGT([&] { ran = Cut(WiresOf(e.one, e.three).wire); });
-    if (!ran || !HostHolds(e.one, e.three, 0, 10, key)) return TU::Invalid("the host's own cut did not run");
-    if (!GuestMatches(e.one, e.three, {}, "the wire the host cut")) return;
-    TU::StepPassed();
+    const bool chained = drawn && GuestDraws("chain", TU::Text("chain %u %u %u", e.battery, e.one, e.three), e.one, e.three);
+    if (TU::Over()) return;
+    if (hand == "held") Refused(e);  // a forged ask with an empty hand is refused for the hand before anything else
+    if (TU::Over()) return;
+    if (hostDrawn) GuestCuts(e);
+    if (TU::Over()) return;
+    if (chained) HostCuts(e);
     TU::PassAll();
 }
 
@@ -439,6 +459,8 @@ DWORD WINAPI Thread(LPVOID) {
     if (arm == "off") return 0;
     TU::Open("wire", "wire");
     DM::Enable();
+    // A red's verdict names every step its faults fail (the join arm's two hide each other: it ends at its first).
+    if (arm == "play" && CF::ResolveString(coop::config_registry::rows::wire_red) != "off") TU::GoOn();
     if (harness::autotest::IsClientRole())
         TU::RunGuest(&DS::GuestReady, "", [] {}, &RunCommand);
     else if (arm == "play")
