@@ -529,6 +529,8 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/wisp_grab_hold.cpp
     src/coop/creatures/wisp_tear_mirror.cpp
     src/coop/player/player_profile_store.cpp
+    src/coop/player/player_profile_files.cpp
+    src/coop/player/player_profile_sets.cpp
     src/coop/player/stat_orders.cpp
     src/coop/player/stat_orders_wire.cpp
     src/coop/player/stat_orders_wire_selftest.cpp

@@ -1,6 +1,6 @@
 // coop/player/player_profile_sets.h -- the profile store's file work where a set meets a save name again:
 // a save of the world written under another name, and a new save taking a name. On a folder the caller
-// names, so the boot selftest runs it on scratch folders. Defined in player_profile_store.cpp.
+// names, so the boot selftest runs it on scratch folders. Defined in player_profile_sets.cpp.
 //
 // Co-located with the two units that use it.
 
