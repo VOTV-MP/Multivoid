@@ -1,7 +1,7 @@
 // coop/dev/velocity_stick_drill.h -- the blade stick's drill (coop/props/velocity_stick), on every peer with the same
-// velocity_stick_drill value: host, client (which goes on with a second blade taken and thrown by the game's own keys, and
-// ends with the client pocketing the struck rock), forged and join; all runs client, host and forged in one game. Each says `rig: VERDICT vstick PASS|FAIL|INVALID` on the
-// host.
+// velocity_stick_drill value: host, client (which goes on with a second blade taken and thrown by the game's own keys, given
+// its Hit by the drill when the throw rests unstuck, and ends with the client pocketing the struck rock), forged and join;
+// all runs client, host and forged in one game. Each says `rig: VERDICT vstick PASS|FAIL|INVALID` on the host.
 // Dev layer.
 #pragma once
 
