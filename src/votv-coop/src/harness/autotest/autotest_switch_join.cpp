@@ -143,10 +143,10 @@ bool PressRemote(const char* tag, uint32_t eid, int& granted, int& reason) {
         PS::Mark("end", "I the host answered nothing for the remote's press");
         return false;
     }
-    bool far = false;
-    OnGameThread([&] { far = RQ::dev::RefusedCount(coop::net::PropActReason::Reach) != refused; });
-    granted = far ? 0 : 1;
-    reason = far ? static_cast<int>(coop::net::PropActReason::Reach) : 0;
+    bool tooFar = false;
+    OnGameThread([&] { tooFar = RQ::dev::RefusedCount(coop::net::PropActReason::Reach) != refused; });
+    granted = tooFar ? 0 : 1;
+    reason = tooFar ? static_cast<int>(coop::net::PropActReason::Reach) : 0;
     return true;
 }
 

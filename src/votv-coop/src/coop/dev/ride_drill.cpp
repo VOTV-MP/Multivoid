@@ -371,7 +371,7 @@ void ClientTick() {
         return Go(5);
     case 5: {   // the host looks at it: its word, or the rows that carried it, or no row to carry it
         const uint32_t rows = Rows(eids[g_case]);
-        g_rowsAt = std::min(g_rowsAt, rows);
+        g_rowsAt = (std::min)(g_rowsAt, rows);
         if (Heard(kSeen).size() < g_said && coop::prop_syncer::AuthorsActorHere(prop) && rows < g_rowsAt + kBeats) return;
         if (g_holding && beam && !CallOn(coop::hand_item::LocalHandActor(), L"playerHandRelease_LMB", nullptr, me))
             return Stuck("the beam was not let go");
