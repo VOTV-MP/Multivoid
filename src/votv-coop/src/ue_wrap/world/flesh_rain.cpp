@@ -45,6 +45,16 @@ bool SetLeft(void* rain, int32_t clumps) {
     return p != nullptr;
 }
 
+bool WriteSkipSave(void* rain, bool on) {
+    static reflection::BoolOffset s_skipSave{L"skipSave"};
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!rain || !s_skipSave.Of(rain, off, mask) || mask == 0) return false;
+    uint8_t* const p = static_cast<uint8_t*>(rain) + off;
+    *p = on ? static_cast<uint8_t>(*p | mask) : static_cast<uint8_t>(*p & ~mask);
+    return true;
+}
+
 std::vector<void*> Live() {
     std::vector<void*> out;
     for (void* o : reflection::FindObjectsByClass(kClass))

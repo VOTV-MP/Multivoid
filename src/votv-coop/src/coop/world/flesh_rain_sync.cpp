@@ -67,12 +67,15 @@ bool Under(const FVector& at, const std::vector<FVector>& rainedOn) {
     });
 }
 
-// Begins a rain of `clumps` (below 0: the game's own count) past this module's own gate. Null when it did not begin.
+// Begins a rain of `clumps` (below 0: the game's own count) past this module's own gate: a guest's, or a client's intro,
+// so it is kept out of the save. Null when it did not begin.
 void* BeginOurs(int32_t clumps) {
     void* const rain = FR::Begin();
     if (!rain) return nullptr;
-    if (clumps >= 0 && !FR::SetLeft(rain, clumps)) {
-        ue_wrap::engine::DestroyActor(rain);   // never begun: it would drop the game's own count
+    const bool unsaved = FR::WriteSkipSave(rain, true);
+    if (!unsaved) UE_LOGE("flesh_rain_sync: a rain's skipSave cannot be written -- not begun, a save would keep it");
+    if (!unsaved || (clumps >= 0 && !FR::SetLeft(rain, clumps))) {
+        ue_wrap::engine::DestroyActor(rain);   // never begun: a save would keep it, or it would drop the game's own count
         return nullptr;
     }
     g_ours = rain;

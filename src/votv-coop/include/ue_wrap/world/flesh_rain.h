@@ -20,6 +20,11 @@ bool Finish(void* rain);
 int32_t Left(void* rain);
 bool SetLeft(void* rain, int32_t clumps);
 
+// The rain's save mark, the `skipSave` of its actor_save_C parent, which the game's ignoreSave answers: on, the game's save
+// leaves the rain out. A loaded rain runs its begin play again with a full counter. Written between Begin and Finish. False
+// when it cannot be written.
+bool WriteSkipSave(void* rain, bool on);
+
 // Every live rain in this world.
 std::vector<void*> Live();
 
