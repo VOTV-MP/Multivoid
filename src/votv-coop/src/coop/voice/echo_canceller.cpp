@@ -159,6 +159,11 @@ struct EchoCanceller::State {
     float farTail[kBands] = {}, farNow[kBands] = {}, farLeast[kBands] = {};
     float gain[kBands] = {};
 
+    bool Moved() {
+        moved = moved || tap.written.load(std::memory_order_acquire) != held;
+        return moved;
+    }
+
     explicit State(const Ring& reference) : tap(reference), held(reference.written.load(std::memory_order_acquire)), read(held) {
         for (auto& part : unsure)
             for (auto& channel : part) std::fill(std::begin(channel), std::end(channel), kUnsure);
@@ -464,10 +469,7 @@ void EchoCanceller::Stop() { state_.reset(); }
 void EchoCanceller::Process(int16_t* samples) {
     if (!state_) return;
     // With no sound to hear there is no filter and no delay: the frame stays as it came until the reference has moved.
-    if (!state_->moved) {
-        if (state_->tap.written.load(std::memory_order_acquire) == state_->held) return;
-        state_->moved = true;
-    }
+    if (!state_->Moved()) return;
     const DenormalsAreZero mode;
     for (int at = 0; at < kSamples; at += kHop) state_->Block(samples + at);
     delayMs_.store(state_->lag < 0 ? -1 : state_->lag * 10, std::memory_order_relaxed);
