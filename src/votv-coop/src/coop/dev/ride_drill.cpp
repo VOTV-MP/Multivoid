@@ -1,6 +1,9 @@
 // coop/dev/ride_drill.cpp -- see coop/dev/ride_drill.h.
 //
-// Slot 1 speaks only of a copy that has stood still, so the host compares two rests. A bound only says INVALID.
+// Slot 1 speaks only of a copy that has stood still, so the host compares two rests. The host latches the first tick its
+// copy is there and says so; slot 1 lets go once it has heard it, or its row has carried the rest kBeats times, or it has no
+// row, and says done once its row has ended. A FAIL is decided on that word, behind the row's End; a bound only says
+// INVALID.
 
 #include "coop/dev/ride_drill.h"
 
@@ -15,6 +18,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_snapshot.h"
+#include "coop/props/prop_syncer.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/join_progress.h"
@@ -55,13 +59,14 @@ namespace PS = ue_wrap::atv_passenger_seat;   // the player's own sit, on any ac
 constexpr const char* kTag = "ride";
 enum class Arm : uint8_t { Off, Ride, Beam };
 
-// Host to slot 1: kEid, one per prop. Slot 1 to the host, per rest: kX, kY, kZ, kYaw, then kRest with how far (cm, or
-// degrees for the swivel seat) its own copy had moved; kStuck with a step when it could not go on.
-constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8;
+// Host to slot 1: kEid, one per prop; kSeen, its copy is where slot 1's last rest said. Slot 1 to the host, per rest: kX,
+// kY, kZ, kYaw, then kRest with how far (cm, or degrees for the swivel seat) its own copy had moved, and kDone once it has
+// let go and its row has ended; kStuck with a step when it could not go on.
+constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8, kSeen = 9, kDone = 10;
 constexpr int32_t  kZero = 0x800000;       // a coordinate in cm crosses in 24 bits, from here
 constexpr uint64_t kBoundMs = 240000;
 constexpr uint64_t kGuestBoundMs = 40000;
-constexpr uint64_t kLookMs = 6000;
+constexpr uint32_t kBeats = 5;             // a still row says its pose about once a second
 constexpr uint64_t kDriveMs = 3000;
 constexpr uint64_t kStillMs = 1500;
 constexpr float kSlackCm = 15.f, kSlackDeg = 10.f;
@@ -94,6 +99,10 @@ ue_wrap::CachedObjRef g_prop;
 ue_wrap::FVector g_from{}, g_stillLoc{}, g_spot{};
 ue_wrap::FRotator g_fromRot{};
 float g_turned = 0.f, g_lastYaw = 0.f;
+bool g_matched = false;          // HOST: its copy has been at slot 1's last rest
+bool g_holding = false;          // SLOT 1: it sits on the prop, or its beam holds it
+size_t g_said = 0;               // SLOT 1: the rests it has said
+uint32_t g_rowsAt = 0;           // SLOT 1: its row's count when it said the last one
 
 Arm CurrentArm() {
     static const Arm arm = [] {
@@ -195,6 +204,7 @@ void HostTick(coop::net::Session& s) {
         }
         if (static_cast<float>(rests[g_rests]) < kMoved)
             return End(RV::Outcome::Invalid, "slot 1's own %s moved only %u", Now().name, rests[g_rests]);
+        g_matched = false;
         return Go(4);
     }
     case 4: {
@@ -207,11 +217,20 @@ void HostTick(coop::net::Session& s) {
         const float deg = std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - Back(yaws[g_rests])));
         const bool inBeam = CurrentArm() == Arm::Beam && g_rests == 0;
         const bool ok = here && cm <= (inBeam ? kBeamSlackCm : kSlackCm) && deg <= kSlackDeg;
-        if (!ok && !Past(kLookMs)) return;
+        if (ok && !g_matched) {
+            g_matched = true;
+            UE_LOGI("[RIDE-DRILL] [H] %s: the host's is %.0f cm and %.0f deg from slot 1's", Now().name, cm, deg);
+            Say(kSeen);
+        }
+        if (Heard(kDone).size() <= g_rests) {
+            if (Past(kBoundMs)) End(RV::Outcome::Invalid, "slot 1 never was done with the %s", Now().name);
+            return;
+        }
         const uint32_t moved = Heard(kRest)[g_rests];
         const char* const when = inBeam ? "in the beam" : "at rest";
-        UE_LOGI("[RIDE-DRILL] [H] %s %s: slot 1's moved %u, the host's is %.0f cm and %.0f deg from it", Now().name, when, moved, cm, deg);
-        if (!ok) return End(RV::Outcome::Fail, "the host's %s %s is %.0f cm and %.0f deg from slot 1's, which moved %u", Now().name, when, cm, deg, moved);
+        if (!g_matched)
+            return End(RV::Outcome::Fail, "the host's %s %s was never where slot 1's was, which moved %u: now %.0f cm and %.0f deg off",
+                       Now().name, when, moved, cm, deg);
         if (++g_rests % RestsPerCase()) return Go(3);
         if (++g_case < Cases()) return Go(0);
         return End(RV::Outcome::Pass, "the host's copy was where slot 1 left it, %zu time(s)", g_rests);
@@ -252,6 +271,8 @@ bool CameToRest(void* prop) {
     g_stillAt = ::GetTickCount64();
     return false;
 }
+
+uint32_t Rows(uint32_t eid) { return coop::prop_syncer::dev::EntryOf(eid).rowsSent; }
 
 void SayRest(void* prop) {
     ue_wrap::FVector at{};
@@ -319,6 +340,7 @@ void ClientTick() {
                 return Stuck("the sit was refused");
             }
         }
+        g_holding = true;
         return Go(2);
     }
     case 2: {
@@ -341,23 +363,30 @@ void ClientTick() {
         return Go(4);
     }
     case 4:   // the box in the beam, or the ridden prop at rest, slot 1 still on it
+    case 7:   // the box again, down after the beam
         if (!Past(1000) || !CameToRest(prop)) return;
         SayRest(prop);
+        ++g_said;
+        g_rowsAt = Rows(eids[g_case]);
         return Go(5);
-    case 5:
-        if (!Past(kLookMs + 1000)) return;   // the host looks at it before it goes on
-        if (beam) {
-            if (!CallOn(coop::hand_item::LocalHandActor(), L"playerHandRelease_LMB", nullptr, me)) return Stuck("the beam was not let go");
-            return Go(6);
-        }
-        PS::Unsit(me);
+    case 5: {   // the host looks at it: its word, or the rows that carried it, or no row to carry it
+        const uint32_t rows = Rows(eids[g_case]);
+        g_rowsAt = std::min(g_rowsAt, rows);
+        if (Heard(kSeen).size() < g_said && coop::prop_syncer::AuthorsActorHere(prop) && rows < g_rowsAt + kBeats) return;
+        if (g_holding && beam && !CallOn(coop::hand_item::LocalHandActor(), L"playerHandRelease_LMB", nullptr, me))
+            return Stuck("the beam was not let go");
+        if (g_holding && !beam) PS::Unsit(me);
+        return Go(6);
+    }
+    case 6: {   // its row has ended: the End is ahead of this word on the ordered lane
+        if (coop::prop_syncer::AuthorsActorHere(prop)) return;
+        Say(kDone);
+        const bool boxDown = beam && g_holding;
+        g_holding = false;
+        if (boxDown) return Go(7);
         ++g_case;
         return Go(0);
-    case 6:
-        if (!Past(1000) || !CameToRest(prop)) return;
-        SayRest(prop);
-        ++g_case;
-        return Go(0);
+    }
     default:
         return;
     }

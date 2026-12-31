@@ -8,6 +8,8 @@
 //   join  two wires and one drawn from the second's far end, before the guest comes, so its save holds all three, loose.
 //         Once the host has taken that save, the second is cut and a fourth drawn: the guest comes to the three that stand
 //         on the host, under the host's keys, the chained one tied to the prop the cut one stood on.
+// A FAIL is decided on an event: behind its act the guest sends an ask the host refuses, and its counted refusal says the act
+// was judged; before it counts its wires the guest waits for a number the host sent after its own. A bound says INVALID.
 // Reds (wire_red): ask, cut, hand (the guest), told, judge (the host), join, unchain (the host, the join arm).
 
 #pragma once

@@ -11,11 +11,14 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/dev/drill_marker.h"
+#include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drive_host.h"
 #include "coop/props/save_key.h"
 #include "coop/props/wire_sync.h"
 #include "coop/save/save_transfer.h"  // WorldTakenFor
@@ -38,7 +41,9 @@
 namespace coop::dev::wire_drill {
 namespace {
 
+namespace BW = coop::element::bind_wait;
 namespace CF = coop::config;
+namespace DM = coop::dev::drill_marker;
 namespace DS = coop::dev::drill_stage;
 namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
@@ -53,7 +58,8 @@ using ue_wrap::FVector;
 constexpr const wchar_t* kBattery = L"prop_wirebattery_C";
 constexpr const wchar_t* kBulb = L"prop_wireComponent_bulb_C";
 constexpr uint8_t kCutAction = 4;
-constexpr DWORD kSettleMs = 1000;
+constexpr uint32_t kNoSuchEid = 0xFFFFFFFEu;
+constexpr uint16_t kBornKind = static_cast<uint16_t>(N::ReliableKind::WireBorn);
 
 void* PropOf(uint32_t eid) {
     return eid ? EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop) : nullptr;
@@ -115,6 +121,26 @@ bool Cut(void* wire) {
 
 // ---- the guest ----
 
+// An ask the host refuses, sent behind the guest's act on the same ordered lane and in the same queue: once the host has
+// counted that refusal it has judged whatever the act asked. A draw's names no prop, a cut's no wire.
+bool Behind(bool cut) {
+    bool sent = false;
+    TU::OnGT([&] {
+        N::Session& s = harness::session_runtime::Session();
+        if (cut) {
+            N::WireCutPayload p{};
+            std::snprintf(p.key, sizeof(p.key), "%s", "behindthecut");
+            sent = s.SendReliable(N::ReliableKind::WireCut, &p, sizeof(p));
+        } else {
+            N::WireAskPayload p{};
+            p.a.kind = p.b.kind = N::kWireEndProp;
+            p.a.eid = p.b.eid = kNoSuchEid;
+            sent = s.SendReliable(N::ReliableKind::WireAsk, &p, sizeof(p));
+        }
+    });
+    return sent;
+}
+
 // The wire tool into the guest's hand, which the host asks of a draw: `ok held` once the take is announced, `ok empty` for
 // the red arm, which draws with an empty hand.
 std::string GuestTool() {
@@ -133,20 +159,24 @@ std::string GuestDraw(uint32_t fromA, uint32_t a, uint32_t b) {
     bool ran = false, stands = false;
     TU::OnGT([&] { ran = Draw(PropOf(a), fromA ? WiresOf(fromA, a).wire : nullptr, PropOf(b), stands); });
     if (!ran) return "INVALID the wire tool's calls did not run on the guest";
-    return stands ? "FAIL the guest's drawn wire stood on its copy: it is taken down and asked" : "ok";
+    if (stands) return "FAIL the guest's drawn wire stood on its copy: it is taken down and asked";
+    return Behind(false) ? "ok" : "INVALID the word behind the draw was not sent";
 }
 
-// The guest's wires from `a` to `b` once there are `want`, or as they are after ten seconds: `ok <count> <key>`.
-std::string Holds(uint32_t a, uint32_t b, int want) {
+// The guest's wires from `a` to `b`, counted once the host's number `mark` is here and no birth waits for either end:
+// everything the host sent before its number has been applied by then. `ok <count> <key>`.
+std::string Holds(uint32_t a, uint32_t b, uint32_t mark) {
+    if (!TU::Poll("the host's number and the copies of the ends", 60, [&] {
+            return DM::Last(DM::Tag::kWire) >= mark && PropOf(a) && PropOf(b) && !BW::Holds(a, kBornKind) &&
+                   !BW::Holds(b, kBornKind);
+        }))
+        return "INVALID the guest never stood ready to count its wires";
     Between w{};
     std::string key;
-    TU::Poll("the guest's wires", 10, [&] {
+    TU::OnGT([&] {
         w = WiresOf(a, b);
         key = w.wire ? coop::save_key::KeyOf(w.wire) : std::string{};
-        return w.count == want;
     });
-    ::Sleep(kSettleMs);  // a second copy has come by then
-    TU::OnGT([&] { w = WiresOf(a, b); });
     return TU::Text("ok %d %s", w.count, key.empty() ? "-" : key.c_str());
 }
 
@@ -159,7 +189,8 @@ std::string GuestCut(uint32_t a, uint32_t b) {
         stands = wire.Get() != nullptr;
     });
     if (!ran) return "INVALID the cut did not run on the guest";
-    return stands ? "ok" : "FAIL the guest's cut ran on its copy: it is refused there and asked";
+    if (!stands) return "FAIL the guest's cut ran on its copy: it is refused there and asked";
+    return Behind(true) ? "ok" : "INVALID the word behind the cut was not sent";
 }
 
 // Asks no honest guest sends, on the lane's own kinds.
@@ -174,7 +205,7 @@ std::string Forge(uint32_t a, uint32_t b) {
         N::WireAskPayload bad = distant;
         bad.a.kind = 9;
         N::WireCutPayload none{};
-        std::strncpy(none.key, "nosuchwire", sizeof(none.key) - 1);
+        std::snprintf(none.key, sizeof(none.key), "%s", "nosuchwire");
         sent = s.SendReliable(N::ReliableKind::WireAsk, &distant, sizeof(distant)) &&
                s.SendReliable(N::ReliableKind::WireAsk, &bad, sizeof(bad)) &&
                s.SendReliable(N::ReliableKind::WireCut, &none, sizeof(none));
@@ -190,7 +221,7 @@ std::string RunCommand(int, const std::string& command) {
     if (v == "tool") return GuestTool();
     if (v == "draw") return GuestDraw(0, a, b);
     if (v == "chain") return GuestDraw(a, b, c);
-    if (v == "holds") return Holds(a, b, static_cast<int>(c));
+    if (v == "holds") return Holds(a, b, c);
     if (v == "cut") return GuestCut(a, b);
     if (v == "forge") return Forge(a, b);
     const std::string said = DS::GuestCommand(command);
@@ -223,7 +254,8 @@ bool StandAll(void* (*of)(), Ends& e) {
            Stand(of, kBulb, 130.f, 15.f, e.two) && Stand(of, kBulb, 130.f, 45.f, e.three);
 }
 
-// The host holds `want` wires from `a` to `b` within `seconds`; `key` is the last one's.
+// The host holds `want` wires from `a` to `b` within `seconds`; `key` is the last one's. Its own acts only: a bound says
+// INVALID.
 bool HostHolds(uint32_t a, uint32_t b, int want, int seconds, std::string& key) {
     return TU::Poll("the host's wires", seconds, [&] {
         const Between w = WiresOf(a, b);
@@ -232,11 +264,37 @@ bool HostHolds(uint32_t a, uint32_t b, int want, int seconds, std::string& key) 
     });
 }
 
+// The host holds `want` wires from `a` to `b` right now; `key` is the last one's.
+bool HostHas(uint32_t a, uint32_t b, int want, std::string& key) {
+    Between w{};
+    TU::OnGT([&] {
+        w = WiresOf(a, b);
+        key = w.wire ? coop::save_key::KeyOf(w.wire) : std::string{};
+    });
+    return w.count == want;
+}
+
+// The guest's act (`command`), then the host's judgement of it: the refusal `behind` counted. False with the verdict said.
+bool GuestActs(const std::string& command, WS::Why behind) {
+    WS::Counts was{};
+    TU::OnGT([&] { was = WS::Read(); });
+    if (!TU::Asked(command, 60)) return false;
+    const int i = static_cast<int>(behind);
+    if (TU::Poll("the host's judgement of the guest's act", 30, [&] { return WS::Read().why[i] > was.why[i]; })) return true;
+    TU::Invalid("the host never judged what the guest sent behind its act");
+    return false;
+}
+
 // The guest holds one wire from `a` to `b` under the host's key, or none when the host has none.
 bool GuestMatches(uint32_t a, uint32_t b, const std::string& key, const char* what) {
+    static uint32_t s_mark = 0;
     const int want = key.empty() ? 0 : 1;
+    const uint32_t mark = ++s_mark;
+    bool sent = false;
+    TU::OnGT([&] { sent = DM::SendToSlot(harness::session_runtime::Session(), 1, DM::Tag::kWire, mark); });
+    if (!sent) return TU::Invalid("the host's number was not sent"), false;
     std::string text;
-    if (TU::Ask(TU::Text("holds %u %u %d", a, b, want), 60, text) != TU::Answer::Ok) return false;
+    if (TU::Ask(TU::Text("holds %u %u %u", a, b, mark), 90, text) != TU::Answer::Ok) return false;
     int count = -1;
     char theirs[64] = {};
     sscanf_s(text.c_str(), "%d %63s", &count, theirs, static_cast<unsigned>(sizeof(theirs)));
@@ -244,6 +302,20 @@ bool GuestMatches(uint32_t a, uint32_t b, const std::string& key, const char* wh
     if (want && key != theirs)
         return TU::Fail("%s: the guest's wire is keyed %s, the host's %s", what, theirs, key.c_str()), false;
     return true;
+}
+
+// The drill's props lie still on the host, their bodies asleep. False with the verdict said.
+bool AtRest(const Ends& e) {
+    if (TU::Poll("the drill's props at rest", 30, [&] {
+            for (const uint32_t eid : {e.battery, e.one, e.two, e.three}) {
+                void* const prop = PropOf(eid);
+                if (!prop || !coop::prop_drive_host::BodyAsleepForEnd(prop)) return false;
+            }
+            return true;
+        }))
+        return true;
+    TU::Invalid("the drill's props never came to rest");
+    return false;
 }
 
 bool HostDraw(uint32_t a, uint32_t b, std::string& key) {
@@ -257,9 +329,9 @@ bool HostDraw(uint32_t a, uint32_t b, std::string& key) {
 // The guest's drawing (`verb`) ends as one wire from `a` to `b` on both games.
 bool GuestDraws(const char* step, const std::string& command, uint32_t a, uint32_t b) {
     TU::StepIs(step);
-    if (!TU::Asked(command, 60)) return false;
+    if (!GuestActs(command, WS::Why::NoEnd)) return false;
     std::string key;
-    if (!HostHolds(a, b, 1, 10, key)) return TU::Fail("the wire the guest drew was never made on the host"), false;
+    if (!HostHas(a, b, 1, key)) return TU::Fail("the wire the guest drew was never made on the host"), false;
     if (!GuestMatches(a, b, key, "the wire the guest drew")) return false;
     TU::StepPassed();
     return true;
@@ -283,7 +355,7 @@ bool Refused(const Ends& e) {
     if (!judged) return TU::Invalid("the forged asks were not judged"), false;
     if (up(WS::Why::BadField) != 1) return TU::Fail("an end of no kind was not refused as such"), false;
     std::string key;
-    if (!HostHolds(e.battery, e.two, 1, 5, key)) return TU::Fail("a refused ask changed the host's wires"), false;
+    if (!HostHas(e.battery, e.two, 1, key)) return TU::Fail("a refused ask changed the host's wires"), false;
     TU::StepPassed();
     return true;
 }
@@ -292,8 +364,7 @@ void Play() {
     if (!PS::Begin(TU::Tag()) || !DS::HostUp() || !DS::GuestAlive()) return;
     TU::StepIs("stage");
     Ends e;
-    if (!StandAll(&DS::Puppet, e)) return;
-    ::Sleep(2 * kSettleMs);  // they come to rest on both games
+    if (!StandAll(&DS::Puppet, e) || !AtRest(e)) return;
     std::string hand;
     if (TU::Ask("tool", 60, hand) != TU::Answer::Ok) return;
     if (hand == "held" && !TU::Poll("the guest's wire tool in the host's view", 30,
@@ -311,8 +382,8 @@ void Play() {
     if (!Refused(e)) return;
 
     TU::StepIs("guest-cut");
-    if (!TU::Asked(TU::Text("cut %u %u", e.battery, e.two), 30)) return;
-    if (!HostHolds(e.battery, e.two, 0, 10, key)) return TU::Fail("the guest's cut left the host's wire standing");
+    if (!GuestActs(TU::Text("cut %u %u", e.battery, e.two), WS::Why::NoWire)) return;
+    if (!HostHas(e.battery, e.two, 0, key)) return TU::Fail("the guest's cut left the host's wire standing");
     if (!GuestMatches(e.battery, e.two, {}, "the wire the guest cut")) return;
     TU::StepPassed();
 
@@ -333,8 +404,7 @@ void Join() {
     Ends e;
     std::string saved, cut, chained, late;
     bool early = false;
-    if (!StandAll(&HostPlayer, e)) return;
-    ::Sleep(2 * kSettleMs);
+    if (!StandAll(&HostPlayer, e) || !AtRest(e)) return;
     if (!HostDraw(e.battery, e.one, saved) || !HostDraw(e.battery, e.two, cut)) return;
     // From the second end of the wire that will be cut: its own first end is that wire's bulb.
     bool drawn = false, stands = false;
@@ -368,6 +438,7 @@ DWORD WINAPI Thread(LPVOID) {
     const std::string arm = CF::ResolveEnum(coop::config_registry::rows::wire_drill);
     if (arm == "off") return 0;
     TU::Open("wire", "wire");
+    DM::Enable();
     if (harness::autotest::IsClientRole())
         TU::RunGuest(&DS::GuestReady, "", [] {}, &RunCommand);
     else if (arm == "play")
