@@ -102,9 +102,13 @@ bool IsArbitrated(void* actor) {
 
 bool AdmitLocalGrab(void* localPlayer, void* actor) {
     UE_ASSERT_GAME_THREAD("prop_hold_claim::AdmitLocalGrab");
-    if (!g_session.load(std::memory_order_acquire) || !IsArbitrated(actor)) return true;
-    if (coop::building_nail::Pinned(actor) && !GuardArm(coop::dev::building_state_drill::Arm::NailGuardHost) &&
-        !GuardArm(coop::dev::building_state_drill::Arm::NailGuardHoldOff)) {   // a nail pins it to the world: the host would refuse the hold
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !IsArbitrated(actor)) return true;
+    // A client alone: a nail pins the prop to the world, so the host would refuse the hold. The host keeps the game's
+    // own hand on it.
+    if (s->role() == coop::net::Role::Client && coop::building_nail::Pinned(actor) &&
+        !GuardArm(coop::dev::building_state_drill::Arm::NailGuardHost) &&
+        !GuardArm(coop::dev::building_state_drill::Arm::NailGuardHoldOff)) {
         ue_wrap::engine::ReleaseMainPlayerGrabIfHolding(localPlayer, actor);
         Notice(-1, localPlayer);
         ++g_localLetGo;
@@ -218,7 +222,9 @@ bool IsOwnHoldRefused(uint16_t holdGen) {
 
 void OnSlotLeft(int slot) {
     UE_ASSERT_GAME_THREAD("prop_hold_claim::OnSlotLeft");
-    if (slot >= 0 && slot < static_cast<int>(coop::net::kMaxPeers)) g_waitSaidGen[slot] = 0;
+    if (slot < 0 || slot >= static_cast<int>(coop::net::kMaxPeers)) return;
+    g_waitSaidGen[slot] = 0;
+    g_pinMemo[static_cast<size_t>(slot)] = PinMemo{};   // the next guest in the slot is asked afresh
 }
 
 uint32_t DrillLetGos() { return g_localLetGo + g_ownRefused; }
