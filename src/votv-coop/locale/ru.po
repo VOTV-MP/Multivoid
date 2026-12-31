@@ -2511,7 +2511,7 @@ msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
 #: src/coop/net/end_reason.cpp
 msgid "Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version."
-msgstr "Multivoid не смог подключиться к этой версии игры, поэтому сессию запустить нельзя. Проверьте, нет ли обновления Multivoid для вашей версии игры."
+msgstr "Multivoid не смог встроиться в эту версию игры, поэтому совместная игра невозможна. Проверьте, нет ли обновления Multivoid для вашей версии игры."
 
 #: src/coop/session/host_start.cpp
 msgid "Multivoid game"
@@ -4660,7 +4660,7 @@ msgstr "Тот же цвет в виде #RRGGBB, например #FF8900. Пу
 #: src/coop/player/player_profile_store.cpp
 #, c-format
 msgid "The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
-msgstr "Сохранённые вещи %1$s записаны более старой версией Multivoid, а сделать копию старого файла не удалось. Игрок начинает со стартовым набором, и то, что он носит с собой, в этой сессии не сохранится. Файл не изменён."
+msgstr "Файл с вещами игрока %1$s записан более старой версией Multivoid, и сделать его резервную копию не удалось. Игрок начинает со стартовым набором, и то, что он носит с собой, в этой сессии не сохранится. Файл не изменён."
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
