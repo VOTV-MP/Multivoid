@@ -192,6 +192,7 @@ own id and token, and nothing about the game or its players. A hidden game is st
 | The game's id and token from the server list, and the name of its relay credential when it holds one | `sessionId`, `token`, `turn_user` | beat | yes | yes |
 | The name of the world | `world` | create | no | yes |
 | The day and the mode, once they are known | `day`, `mode` | both | no | yes |
+| The round trip from the host to each of the server list's TURN relays, when it lists two or more | `relay_ms` | create | yes | yes |
 | Whether it runs custom content | `custom` | both | no | yes |
 | Whether cheats are on | `cheats` | both | no | yes |
 | Who is playing, with how long each has played | `players` | both | no | when the host shows names |

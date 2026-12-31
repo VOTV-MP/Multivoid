@@ -18,6 +18,7 @@
 
 #include "coop/net/lobby_facts.h"
 #include "coop/net/lobby_links.h"
+#include "coop/net/relay_ping.h"
 #include "coop/net/turn_credential.h"
 #include "coop/subscription/subscriber_list.h"
 
@@ -27,6 +28,8 @@
 #include <optional>
 #include <string>
 #include <thread>
+#include <utility>
+#include <vector>
 
 namespace coop::net::lobby {
 
@@ -61,6 +64,15 @@ struct HostInfo {
     TurnCredential turn;         // the relay credential minted for this host, or empty
 };
 
+// What a hosting knows of its master's TURN relays: asked and measured once, then carried by every retry and re-announce of
+// the same hosting, so a game keeps its relay and a running lobby makes no new contact.
+struct RelayChoice {
+    bool asked = false;                           // a challenge was answered: the list is as known as it will be
+    std::vector<relay_ping::Relay> relays;        // the master's list, as far as it is taken (relay_ping::Accept)
+    std::vector<std::pair<std::string, int>> ms;  // id and least round trip, of the relays that answered
+    std::string wish;                             // the relay the host asked for; empty: the nearest
+};
+
 // What a lobby was announced with. Kept by the announcer so it can announce the same game again
 // when the master forgets it; timeoutMs bounds every POST of the request, the re-announce's too.
 // The lobby's player limit is not kept here: every create and every heartbeat reads the host's row
@@ -76,6 +88,7 @@ struct AnnounceRequest {
     // the master's restart. Empty when the master told none (an old master): the create then carries none.
     std::string heldCode;
     std::string heldCodeTag;
+    RelayChoice relay;
 };
 
 // What the master's own check found of this host, as its answers say it (`reach` in a create and every beat answer).
@@ -298,6 +311,7 @@ private:
     // them, the session is this lobby's, and a beat reports it and takes a renewal.
     std::string turnCur_;
     std::string turnPrev_;
+    std::string turnUri_;   // the relay's address as last said in the log
     bool listed_ = true;
 
     std::atomic<bool> active_{false};

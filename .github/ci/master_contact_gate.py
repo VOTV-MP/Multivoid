@@ -33,8 +33,9 @@ WHAT IT HOLDS:
      file that dials a host by some other API (a resolver, an Internet* call, a download helper) fails
      here and not in review.
 
-  5. The refusal is PRESENT where the contact is made: the HTTP client and the signaling resolver
-     each ask `online_services::MayContact(`, and the master slots read `online_services::On(`.
+  5. The refusal is PRESENT where the contact is made: the HTTP client, the signaling resolver and the
+     lobby create (before it measures the relays) each ask `online_services::MayContact(`, and the
+     master slots read `online_services::On(`.
      A deleted call leaves every other check green, so its absence is its own failure.
 
 It is a CENSUS gate, not a policy gate: it cannot tell whether a lane is asked for.
@@ -161,6 +162,7 @@ MAY_CONTACT = re.compile(r"\bonline_services::MayContact\s*\(")
 PRESENT_CALLS = {
     HTTP_CLIENT: [(MAY_CONTACT, "online_services::MayContact(")],
     SIGNALING_RESOLVE: [(MAY_CONTACT, "online_services::MayContact(")],
+    "coop/net/lobby_create.cpp": [(MAY_CONTACT, "online_services::MayContact(")],
     "coop/net/master_slots.cpp": [(re.compile(r"\bonline_services::On\s*\("), "online_services::On(")],
 }
 

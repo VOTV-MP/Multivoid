@@ -125,9 +125,16 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
         UE_LOGI("lobby: host announce -- the session ended before it began; nothing asked");
         return info;
     }
+    // What this hosting already measured, for an announce made again within it: Stop() below drops it, as it does the code.
+    RelayChoice relay;
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        relay = request_.relay;
+    }
     Stop();  // retire any prior lobby first (sends /leave, joins) -- on a worker, safe
 
-    const AnnounceRequest req{masterUrl, name, world, locked, timeoutMs, directPort};
+    AnnounceRequest req{masterUrl, name, world, locked, timeoutMs, directPort};
+    req.relay = std::move(relay);
     const BuildClaim claim = ReadBuildClaim();
     if (claim.present)
         UE_LOGI("lobby: announcing the build claim key=%u sha=%.8s", claim.key, claim.sha.c_str());
@@ -143,6 +150,12 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     info.gen = gen;
     const http::Response resp =
         CreateLobby(req, listed, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts(), false);
+    // Kept whatever the create came to, so a retry of this hosting says the same numbers and measures nothing again.
+    {
+        std::lock_guard<std::mutex> tl(threadMu_);
+        std::lock_guard<std::mutex> lk(mu_);
+        if (gen_.load() == gen) request_.relay = req.relay;
+    }
     // No master address in these lines: they reach the console, and which master was asked is the
     // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }
@@ -203,6 +216,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
                 lobbyId_   = info.lobbyId;
                 turnCur_   = info.turn.user;
                 turnPrev_.clear();
+                turnUri_   = info.turn.uri;
                 listed_    = listed;
             }
             TakeReach(reach_, ReachOf(j));
@@ -212,6 +226,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
             // lobby announced late): the first beat goes now and says so.
             RequestBeat();
             UE_LOGI("lobby: announced '%s' lobbyId=%s -- heartbeating", ue_wrap::log::Text(name).c_str(), LogId(info.lobbyId, listed).c_str());
+            SayOwnRelay(req.relay, info.turn.uri);
             stored = true;
         }
     }
@@ -264,6 +279,10 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
     // carries the same one.
     const http::Response resp =
         CreateLobby(req, listed, ReadBuildClaim(), CreateStop{&stop_, nullptr, 0}, CurrentFacts(), !first);
+    {
+        std::lock_guard<std::mutex> lk(mu_);
+        request_.relay = req.relay;
+    }
     out.reached = resp.ok;
     out.status = resp.status;
     out.refused = PermanentRefusal(resp);
@@ -274,13 +293,16 @@ ReannounceResult LobbyAnnouncer::Reannounce() {
     std::string lobbyId = J::Str(j, "lobbyId");
     std::string token = J::Str(j, "token");
     if (sessionId.empty() || token.empty() || lobbyId.empty()) return out;
-    // The TURN, signaling and STUN fields of the answer are not read: the host's session keeps its
-    // credential, and the master's next beat answer re-sends the renewal (QueueTurnRenewal accepts
+    // The TURN, signaling and STUN fields of the answer are not taken (the address is read for the log alone): the host's
+    // session keeps its credential, and the master's next beat answer re-sends the renewal (QueueTurnRenewal accepts
     // it because the session still holds the old one). The swap happens even when stop_ was set during
     // the POST: Stop() joins this thread before it copies the session fields, so its /leave
     // retracts this new lobby.
+    const std::string turnUri = J::ParseTurnCredential(j).uri;
+    SayOwnRelay(req.relay, turnUri);
     {
         std::lock_guard<std::mutex> lk(mu_);
+        turnUri_ = turnUri;
         sessionId_ = std::move(sessionId);
         token_ = std::move(token);
         lobbyId_ = lobbyId;
@@ -461,11 +483,19 @@ void LobbyAnnouncer::HeartbeatLoop() {
         // Only a queued renewal becomes one of this lobby's: rotating on a refused one would leave the
         // session's own credential in neither slot, and the host would never report it again.
         if (!QueueTurnRenewal(held, fresh)) continue;
-        std::lock_guard<std::mutex> lk(mu_);
-        if (fresh.user != turnCur_) {
-            turnPrev_ = turnCur_;
-            turnCur_ = fresh.user;
+        RelayChoice moved;   // filled when the renewal is for another address than the last
+        {
+            std::lock_guard<std::mutex> lk(mu_);
+            if (fresh.user != turnCur_) {
+                turnPrev_ = turnCur_;
+                turnCur_ = fresh.user;
+            }
+            if (fresh.uri != turnUri_) {
+                turnUri_ = fresh.uri;
+                moved = request_.relay;
+            }
         }
+        SayOwnRelay(moved, fresh.uri);
     }
 }
 
@@ -546,8 +576,9 @@ void LobbyAnnouncer::Stop() {
         // The retry loop may have made the lobby while the join above waited for it: it is retracted below, and not held.
         active_.store(false);
         url = request_.masterUrl; sid = sessionId_; tok = token_;
-        sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear();
+        sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear(); turnUri_.clear();
         request_.heldCode.clear(); request_.heldCodeTag.clear();   // a code never outlives its lobby
+        request_.relay = RelayChoice{};                            // nor the relay numbers their hosting
     }
     // No session id: no lobby was made (or none is left), so there is no /leave to send.
     if (!url.empty() && !sid.empty()) SendLeave(url, sid, tok);

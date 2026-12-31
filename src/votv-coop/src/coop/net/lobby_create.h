@@ -29,9 +29,13 @@ struct CreateStop {
 };
 
 // One create, proved. `stop` is read before every POST after the first; an abandoned create returns a response that is not
-// ok. `sessionOwned` is true only for the heartbeat's re-announce. Blocking: a worker or the heartbeat thread.
-http::Response CreateLobby(const AnnounceRequest& r, bool listed, const coop::build_trust::BuildClaim& claim,
+// ok. `sessionOwned` is true only for the heartbeat's re-announce. The hosting's first answered challenge measures the
+// relays it lists into `r.relay`, which every later create says again. Blocking: a worker or the heartbeat thread.
+http::Response CreateLobby(AnnounceRequest& r, bool listed, const coop::build_trust::BuildClaim& claim,
                            const CreateStop& stop, const LobbyFacts& facts, bool sessionOwned);
+
+// Says which relay of the list an answer's turn address is, `?` for none of them; nothing with fewer than two.
+void SayOwnRelay(const RelayChoice& choice, const std::string& turnUri);
 
 // The master's own error word of a refusal ("proof-required"), empty when the body has none.
 std::string ErrorWord(const http::Response& resp);

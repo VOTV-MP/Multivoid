@@ -8,6 +8,8 @@
 #include "coop/net/build_number.h"
 #include "coop/net/lobby_announcer.h"  // what this file defines of the drill's readers
 #include "coop/net/lobby_proof.h"
+#include "coop/net/master_slots.h"  // OriginOf: which switch governs a contact this master asks for
+#include "coop/net/online_services.h"
 #include "coop/net/peer_identity.h"  // LocalIdentityString -- the identity joiners dial
 #include "coop/net/player_limit.h"  // Max -- the lobby's players_max
 #include "coop/session/shutdown.h"
@@ -69,6 +71,12 @@ std::string HostBody(const AnnounceRequest& r, bool listed, const BuildClaim& cl
         b["build_sig"] = claim.sig;
     }
     b["listed"] = listed;
+    if (r.directPort <= 0) {  // this hosting's measure of the master's relays, for its pick
+        J::Json ms = J::Json::object();
+        for (const auto& [id, n] : r.relay.ms) ms[id] = n;
+        if (!ms.empty()) b["relay_ms"] = ms;
+        if (!r.relay.wish.empty()) b["relay_wish"] = r.relay.wish;
+    }
     if (!r.heldCode.empty() && !r.heldCodeTag.empty()) {
         b["code"] = r.heldCode;
         b["codeTag"] = r.heldCodeTag;
@@ -101,10 +109,46 @@ bool Is64LowerHex(const std::string& s) {
     return true;
 }
 
+// The relays a challenge's answer lists, as the master sent them.
+std::vector<relay_ping::Relay> ReadRelays(const J::Json& answer) {
+    std::vector<relay_ping::Relay> out;
+    const auto list = answer.find("relays");
+    if (list == answer.end() || !list->is_array()) return out;
+    for (const J::Json& entry : *list)
+        if (entry.is_object()) out.push_back({J::Str(entry, "id"), J::Str(entry, "addr")});
+    return out;
+}
+
+// The hosting's one measure of the master's relays, after the first challenge it answered. Only a brokered lobby has a
+// relay, and one relay is no choice. False when a stop ended the measure: nothing is kept then.
+bool MeasureRelays(AnnounceRequest& r, const std::vector<relay_ping::Relay>& sent, const CreateStop& stop) {
+    if (r.directPort > 0 || r.relay.asked) return true;
+    RelayChoice choice;
+    choice.asked = true;
+    choice.relays = relay_ping::Accept(sent);
+    if (choice.relays.size() >= 2 &&
+        online_services::MayContact(master_slots::OriginOf(r.masterUrl), {"relay ping"})) {
+        const relay_ping::Result measured = relay_ping::Measure(
+            choice.relays, http::IsLoopbackLiteral(http::HostName(r.masterUrl)), [&stop] { return stop.Now(); });
+        if (measured.stopped) return false;
+        std::string said;
+        for (size_t i = 0; i < choice.relays.size(); ++i) {
+            const std::optional<int> ms = measured.ms[i];
+            if (ms) choice.ms.emplace_back(choice.relays[i].id, *ms);
+            said += choice.relays[i].id + "=" + (ms ? std::to_string(*ms) : std::string("-")) + " ";
+        }
+        UE_LOGI("lobby: relays %swish=%s (%d ms)", said.c_str(), choice.wish.empty() ? "auto" : choice.wish.c_str(),
+                measured.tookMs);
+    }
+    r.relay = std::move(choice);
+    return true;
+}
+
 // POST /v1/host/challenge, whose answer is the nonce one create signs. `failure` is the response to
 // return as the create's when this is Failed (unreachable, another status, another 404). A 200
 // whose nonce is not 64 hex is a master that does not speak this exchange: the old-master case.
-Challenge FetchChallenge(const AnnounceRequest& r, bool sessionOwned, std::string& nonce, http::Response& failure) {
+Challenge FetchChallenge(const AnnounceRequest& r, bool sessionOwned, std::string& nonce,
+                         std::vector<relay_ping::Relay>& relays, http::Response& failure) {
     const http::Response resp =
         http::Post({"host challenge", sessionOwned}, r.masterUrl, "/v1/host/challenge", "{}", r.timeoutMs);
     if (resp.ok && J::IsOldMasterNotFound(resp)) return Challenge::OldMaster;
@@ -112,6 +156,7 @@ Challenge FetchChallenge(const AnnounceRequest& r, bool sessionOwned, std::strin
     J::Json j;
     if (!J::ParseObject(resp.body, j) || !Is64LowerHex(J::Str(j, "nonce"))) return Challenge::OldMaster;
     nonce = J::Str(j, "nonce");
+    relays = ReadRelays(j);
     return Challenge::Nonce;
 }
 
@@ -169,6 +214,17 @@ void ClearSentFields(const std::string& route) {
     (route == "host" ? g_fieldsHost : g_fieldsBeat).clear();
 }
 
+void SayOwnRelay(const RelayChoice& choice, const std::string& turnUri) {
+    if (choice.relays.size() < 2 || turnUri.empty()) return;
+    std::string id = "?";
+    for (const relay_ping::Relay& relay : choice.relays) {
+        if (turnUri != "turn:" + relay.address) continue;
+        id = relay.id;
+        break;
+    }
+    UE_LOGI("lobby: this game's relay is %s", id.c_str());
+}
+
 bool CreateStop::Now() const {
     return coop::shutdown::IsShuttingDown() || (flag != nullptr && flag->load()) ||
            (gen != nullptr && gen->load() != genAtStart);
@@ -188,7 +244,7 @@ bool CreateStop::Now() const {
 //
 // `sessionOwned` is true only for the heartbeat's re-announce: the running lobby relisting itself,
 // which the offline switch does not end. A first announce is a new contact and passes false.
-http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildClaim& claim,
+http::Response CreateLobby(AnnounceRequest& r, bool listed, const BuildClaim& claim,
                            const CreateStop& stop, const LobbyFacts& facts, bool sessionOwned) {
     auto stopped = [&stop] {
         const bool now = stop.Now();
@@ -201,10 +257,14 @@ http::Response CreateLobby(const AnnounceRequest& r, bool listed, const BuildCla
     for (int attempt = 0; attempt < 2; ++attempt) {
         if (attempt > 0 && stopped()) return http::Response{};
         std::string nonce;
+        std::vector<relay_ping::Relay> relays;
         http::Response failure;
-        const Challenge ch = FetchChallenge(r, sessionOwned, nonce, failure);
+        const Challenge ch = FetchChallenge(r, sessionOwned, nonce, relays, failure);
         if (ch == Challenge::Failed) return failure;
         if (stopped()) return http::Response{};
+        // The create says the numbers, so they are measured before it; a stop meanwhile abandons it.
+        const bool measured = MeasureRelays(r, relays, stop);
+        if (stopped() || !measured) return http::Response{};
         if (ch == Challenge::OldMaster) {
             // RETIREMENT: this branch goes when every master in the compiled-in list answers the
             // challenge route (the lobby-proof design, "Retirement"); the build that drops it says so
