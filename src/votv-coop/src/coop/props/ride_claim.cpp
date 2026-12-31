@@ -25,8 +25,8 @@ namespace R = ue_wrap::reflection;
 constexpr const wchar_t* kGuns[] = {L"prop_physgun_C", L"prop_physgun_soft_C", L"prop_physgun_s_C"};
 
 bool Red(const char* arm) {
-    static const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ride_red);
-    return v == arm;
+    static const std::string v = coop::config::ResolveString(::coop::config_registry::rows::ride_red);
+    return coop::config::ListHas(v, arm);
 }
 
 // Whether the last class asked about is, or derives from, one of the names: the walk up the class chain runs when that

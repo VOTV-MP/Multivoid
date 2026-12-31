@@ -9,6 +9,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_fails.h"  // a red run's failed cases
 #include "coop/dev/drill_ground.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/dev/drill_marker.h"
@@ -43,6 +44,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -57,7 +59,7 @@ namespace RV = coop::rig_verdict;
 namespace PS = ue_wrap::atv_passenger_seat;   // the player's own sit, on any actor with a sit box
 
 constexpr const char* kTag = "ride";
-enum class Arm : uint8_t { Off, Ride, Beam };
+enum class Arm : uint8_t { Off, Ride, Beam, All };
 
 // Host to slot 1: kEid, one per prop; kSeen, its copy is where slot 1's last rest said. Slot 1 to the host, per rest: kX,
 // kY, kZ, kYaw, then kRest with how far (cm, or degrees for the swivel seat) its own copy had moved, and kDone once it has
@@ -92,7 +94,8 @@ constexpr Case kBox = {L"prop_box_C", nullptr, "box", false, false};
 coop::net::Session* g_session = nullptr;
 bool g_started = false, g_ended = false;
 int g_step = 0;
-size_t g_case = 0, g_rests = 0;
+size_t g_case = 0, g_rests = 0, g_caseRests = 0;
+coop::dev::DrillFails g_fails;  // HOST, a red: the cases it has failed
 uint32_t g_markBase = 0;
 uint64_t g_stepAt = 0, g_stillAt = 0;
 ue_wrap::CachedObjRef g_prop;
@@ -107,14 +110,17 @@ uint32_t g_rowsAt = 0;           // SLOT 1: its row's count when it said the las
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ride_drill);
-        return v == "ride" ? Arm::Ride : v == "beam" ? Arm::Beam : Arm::Off;
+        return v == "ride" ? Arm::Ride : v == "beam" ? Arm::Beam : v == "all" ? Arm::All : Arm::Off;
     }();
     return arm;
 }
 
-const Case& Now() { return CurrentArm() == Arm::Beam ? kBox : kRides[g_case]; }
-size_t Cases() { return CurrentArm() == Arm::Beam ? 1 : 3; }
-size_t RestsPerCase() { return CurrentArm() == Arm::Beam ? 2 : 1; }
+// This case is the box in the beam: the beam arm's only one, the last of `all`.
+bool Beam() { return CurrentArm() == Arm::Beam || (CurrentArm() == Arm::All && g_case == 3); }
+const Case& Now() { return Beam() ? kBox : kRides[g_case]; }
+size_t Cases() { return CurrentArm() == Arm::Beam ? 1 : CurrentArm() == Arm::All ? 4 : 3; }
+size_t RestsPerCase() { return Beam() ? 2 : 1; }
+bool GoingOn() { return coop::config::ResolveString(::coop::config_registry::rows::ride_red) != "off"; }
 
 void Go(int step) {
     g_step = step;
@@ -131,7 +137,8 @@ void Say(uint32_t word, uint32_t value = 0) {
 
 template <class... A>
 void End(RV::Outcome o, const char* fmt, A... args) {
-    RV::Say(kTag, o, fmt, args...);
+    if (g_fails.Any()) g_fails.Say(kTag);
+    else RV::Say(kTag, o, fmt, args...);
     Say(kEnded);
     g_ended = true;
 }
@@ -189,7 +196,7 @@ void HostTick(coop::net::Session& s) {
             return;
         }
         // Slot 1 stands beside a seat, or 8 m from the box and faces it.
-        const float off = CurrentArm() == Arm::Beam ? kBeamCm : 130.f;
+        const float off = Beam() ? kBeamCm : 130.f;
         if (!coop::teleport_client::OrderToPose(s, 1, {g_spot.X - off, g_spot.Y, g_spot.Z + 100.f}, {0.f, 0.f, 0.f}))
             return End(RV::Outcome::Invalid, "slot 1 could not be sent to the %s", Now().name);
         UE_LOGI("[RIDE-DRILL] [H] %s eid=%u laid at (%.0f,%.0f,%.0f)", Now().name, static_cast<unsigned>(eid), g_spot.X, g_spot.Y, g_spot.Z);
@@ -215,7 +222,7 @@ void HostTick(coop::net::Session& s) {
         const bool here = prop && E::TryGetActorLocation(prop, at) && E::TryGetActorRotation(prop, rot);
         const float cm = DG::Dist(at, {Back(xs[g_rests]), Back(ys[g_rests]), Back(zs[g_rests])});
         const float deg = std::fabs(ue_wrap::NormalizeAxis(rot.Yaw - Back(yaws[g_rests])));
-        const bool inBeam = CurrentArm() == Arm::Beam && g_rests == 0;
+        const bool inBeam = Beam() && g_caseRests == 0;
         const bool ok = here && cm <= (inBeam ? kBeamSlackCm : kSlackCm) && deg <= kSlackDeg;
         if (ok && !g_matched) {
             g_matched = true;
@@ -228,10 +235,17 @@ void HostTick(coop::net::Session& s) {
         }
         const uint32_t moved = Heard(kRest)[g_rests];
         const char* const when = inBeam ? "in the beam" : "at rest";
-        if (!g_matched)
-            return End(RV::Outcome::Fail, "the host's %s %s was never where slot 1's was, which moved %u: now %.0f cm and %.0f deg off",
-                       Now().name, when, moved, cm, deg);
-        if (++g_rests % RestsPerCase()) return Go(3);
+        if (!g_matched) {
+            char why[256];
+            std::snprintf(why, sizeof why,
+                          "the host's %s %s was never where slot 1's was, which moved %u: now %.0f cm and %.0f deg off",
+                          Now().name, when, moved, cm, deg);
+            if (!GoingOn()) return End(RV::Outcome::Fail, "%s", why);
+            g_fails.Add(kTag, Now().name, why);
+        }
+        ++g_rests;
+        if (++g_caseRests < RestsPerCase()) return Go(3);
+        g_caseRests = 0;
         if (++g_case < Cases()) return Go(0);
         return End(RV::Outcome::Pass, "the host's copy was where slot 1 left it, %zu time(s)", g_rests);
     }
@@ -262,7 +276,7 @@ bool CameToRest(void* prop) {
     ue_wrap::FRotator rot{};
     if (!E::TryGetActorLocation(prop, at) || !E::TryGetActorRotation(prop, rot)) return false;
     const float yaw = ue_wrap::NormalizeAxis(rot.Yaw - g_lastYaw);
-    const bool sways = CurrentArm() == Arm::Beam && g_step == 4;
+    const bool sways = Beam() && g_step == 4;
     const bool still = g_stillAt && DG::Dist(at, g_stillLoc) < (sways ? kSwayCm : 1.f) && std::fabs(yaw) < (sways ? kSwayDeg : 1.f);
     if (still) return ::GetTickCount64() - g_stillAt > kStillMs;
     g_turned += std::fabs(yaw);
@@ -300,7 +314,7 @@ void ClientTick() {
     const auto eids = Heard(kEid);
     void* const me = coop::players::Registry::Get().Local();
     if (!me || g_step == 99 || g_case >= Cases()) return;
-    const bool beam = CurrentArm() == Arm::Beam;
+    const bool beam = Beam();
     if (g_step > 0 && Past(kGuestBoundMs)) return Stuck("no way on in time");
     const bool down = true, up = false;
     void* const prop = g_prop.Get();
