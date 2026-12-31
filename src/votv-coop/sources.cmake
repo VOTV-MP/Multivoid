@@ -309,6 +309,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/roach_sync.cpp
     src/coop/creatures/ambient_creature_sync.cpp
     src/coop/creatures/owner_entity_sync.cpp
+    src/coop/interactables/garbage_bin_state.cpp
     src/coop/interactables/garbage_bin_sync.cpp
     src/coop/player/hand_record_sync.cpp
     src/coop/player/hand_record_park.cpp
