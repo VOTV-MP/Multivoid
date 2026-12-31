@@ -2844,10 +2844,7 @@ msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr ""
-"开启：Multivoid 使用自己的主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不含谁在玩。\n"
-"\n"
-"关闭：Multivoid 不连接任何服务器，除非你设置了自己的主服务器，或打开了“皮肤”中的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
+msgstr "开启：Multivoid 使用官方主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不包括玩家是谁。\n\n关闭：Multivoid 不连接任何服务器。例外：你设置了自己的主服务器，或打开“皮肤”里的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -3238,7 +3235,7 @@ msgstr "正在刷新服务器列表……"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "Relay location"
-msgstr "中继位置"
+msgstr "中继地区"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Relay only (hides your IP)"
@@ -5398,7 +5395,7 @@ msgstr "受伤时"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
-msgstr "开启时，Multivoid 会连接自己的服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助它的中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会显示在服务器列表中；你隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数（不含谁在玩）。关闭时，不会再与它们建立新的联系：可以在自己的网络或 Radmin 之类的 VPN 组网中通过 IP 加入，或取消勾选“显示在服务器列表中”后创建“端口转发（UDP）”游戏。正在进行的游戏会保持连接直到结束。"
+msgstr "开启时，Multivoid 会连接官方服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助官方中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会显示在服务器列表中；你隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数（但不包括玩家是谁）。关闭时，不会再与它们建立新的联系：可以在自己的网络或 Radmin 之类的 VPN 组网中通过 IP 加入，或取消勾选“显示在服务器列表中”后创建“端口转发（UDP）”游戏。正在进行的游戏会保持连接直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
@@ -5479,12 +5476,7 @@ msgid ""
 "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr ""
-"谁能看到你的 IP？服务器列表从不显示它，同一局游戏里的其他加入者也永远拿不到。\n"
-"\n"
-"优先直连：你加入的游戏的房主能看到它；你做房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”方式创建游戏时，只有我们的中继和服务器能看到它；此时你无法加入使用端口转发的游戏。你以“NAT 穿透 / 中继”方式创建的游戏需要连上服务器列表才能开始。\n"
-"\n"
-"如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。下次加入或创建游戏时生效。"
+msgstr "谁能看到你的 IP？服务器列表从不显示它，同一局游戏里除房主外的其他玩家也永远拿不到。\n\n优先直连：你加入的游戏的房主能看到你的 IP；你当房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”模式创建游戏时，只有官方中继服务器和官方主服务器能看到它；此时你无法加入使用端口转发的游戏。此时，你以“NAT 穿透 / 中继”模式创建的游戏需要连上服务器列表才能开始。\n\n如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。此设置在下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
