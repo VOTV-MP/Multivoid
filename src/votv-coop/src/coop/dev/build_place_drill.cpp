@@ -17,6 +17,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"  // SetActorRootMovable
 
 #include <algorithm>
 #include <iterator>
@@ -297,7 +298,7 @@ bool LegFix(std::string& facts) {
 }
 
 // A stroke the host refuses as too far: its unit of concrete goes back into the tool. The host's wall alone is moved away,
-// so that the guest's copy still stands before it.
+// so that the guest's copy still stands before it; its root is static, which the engine will not move, so it is made movable.
 bool LegFarFix(std::string& facts) {
     uint32_t eid = 0;
     float hurt = 0.f;
@@ -306,7 +307,8 @@ bool LegFarFix(std::string& facts) {
     bool moved = false;
     TU::OnGT([&] {
         FVector at{};
-        moved = E::TryGetActorLocation(wall, at) && E::SetActorLocation(wall, {at.X, at.Y, at.Z + 3000.f});
+        moved = E::TryGetActorLocation(wall, at) && E::SetActorRootMovable(wall) &&
+                E::SetActorLocation(wall, {at.X, at.Y, at.Z + 3000.f});
     });
     if (!moved) {
         TU::Invalid("the host's wall could not be moved away");
