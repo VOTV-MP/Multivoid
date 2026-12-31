@@ -35,6 +35,9 @@ bool Entries(Kind kind, std::vector<Entry>& out);
 // The row named `name` (compared as the game compares names, without case). False when the table has none or does not read.
 bool Find(Kind kind, const std::wstring& name, Entry& out);
 
+// The row's display name, the text this machine's game shows for it. False when the table has no such row or it does not read.
+bool Title(Kind kind, const std::wstring& name, std::wstring& title);
+
 namespace dev {
 // [dev] The drill's fixture: THIS machine's listed entry named `name` made open again (not completed, no progress), in
 // memory. True for an entry not listed yet, which is open.

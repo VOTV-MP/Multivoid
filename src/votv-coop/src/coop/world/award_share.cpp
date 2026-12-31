@@ -10,9 +10,11 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/notice/hint_feed.h"              // the line of who earned one
 #include "coop/player/player_profile_store.h"   // the record's blob (kPaidAwardsId); SubscribeWorldChanged
 #include "coop/player/roster_ledger.h"          // PerSlotState, a claimer's name
 #include "coop/text/utf8_codec.h"
+#include "l10n/l10n.h"
 
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -60,6 +62,7 @@ struct Owed {
     std::string name;
     bool claim = false;
     uint8_t slot = 0;   // a claim's sender
+    uint16_t playerNo = 0;   // and who held the slot then
     std::string nick;
 };
 std::vector<Owed> g_owed;
@@ -157,6 +160,40 @@ bool Paid(const std::string& line) {
 
 bool Running(N::Session* s, N::Role role) { return s && s->running() && s->role() == role; }
 
+// Who earned what, said in this machine's language with this game's own display name. False when this game has no such entry.
+bool SayPaid(uint8_t slot, AW::Kind kind, const std::string& name, int32_t points) {
+    std::wstring title;
+    if (!AW::Title(kind, std::wstring(name.begin(), name.end()), title)) return false;
+    const std::string nick = coop::text::ToUtf8(coop::roster_ledger::DisplayName(slot));
+    const std::string what = coop::text::ToUtf8Exact(title);
+    const char* const words = kind == AW::Kind::Achievement
+                                  ? l10n::T("%1$s earned the achievement \"%2$s\": %3$d points for everyone")
+                                  : l10n::T("%1$s earned the advancement \"%2$s\": %3$d points for everyone");
+    char line[256];
+    l10n::Fmt(line, sizeof(line), words, nick.c_str(), what.c_str(), points);
+    coop::hint_feed::Say(line, coop::hint_feed::Kind::SharedWork);
+    return true;
+}
+
+// HOST: a pay that has just joined the record, told while a guest is connected: the facts to the clients, the line in its own
+// feed. The points are the host's own table's, as they are paid.
+void Tell(uint8_t slot, AW::Kind kind, const std::string& name) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    N::AwardPaidPayload p{};
+    AW::Entry entry;
+    if (!s || !s->connected() || name.size() > sizeof(p.name) ||
+        !AW::Find(kind, std::wstring(name.begin(), name.end()), entry) || entry.award <= 0)
+        return;
+    p.slot = slot;
+    p.kind = static_cast<uint8_t>(kind);
+    p.points = entry.award;
+    std::memcpy(p.name, name.data(), name.size());
+    for (int to = 1; to < N::kMaxPeers; ++to)
+        if (s->IsSlotWorldReady(to)) s->SendReliableToSlot(to, N::ReliableKind::AwardPaid, &p, sizeof(p));
+    if (!SayPaid(slot, kind, name, entry.award))
+        UE_LOGW("award_share: HOST no display name for the %s '%s' -- no line of its own", What(kind), name.c_str());
+}
+
 // The award a lib_C::addPoints call pays, read off its caller chain: the save_main's progressAchievement or the saveSlot's
 // prAdvanc frame, and the entry it found there (its local `ind`).
 bool AwardOfCall(const sg::Call& c, AW::Kind& kind, std::wstring& name) {
@@ -213,6 +250,7 @@ sg::Verdict OnAddPointsPre(const sg::Call& c) {
     ++g_counts.paid;
     Keep();
     UE_LOGI("award_share: HOST the %s '%s' pays into the balance", What(kind), name.c_str());
+    Tell(0, kind, name);
     return sg::Verdict::Run;
 }
 
@@ -242,6 +280,8 @@ bool Judge(const Owed& o) {
     const bool ok = ue_wrap::economy::AddPoints(entry.award);
     UE_LOGI("award_share: HOST slot %u's %s '%s' (%s) pays %d into the balance (ok=%d)", static_cast<unsigned>(o.slot),
             What(o.kind), o.name.c_str(), o.nick.c_str(), entry.award, ok ? 1 : 0);
+    // A claimer who has left is paid to the balance and not told of: the slot holds nobody, or the next player.
+    if (coop::roster_ledger::Get(o.slot).playerNo == o.playerNo) Tell(o.slot, o.kind, o.name);
     return true;
 }
 
@@ -255,6 +295,7 @@ void Settle() {
         if (g_paid.insert(Line(o.kind, o.name)).second) {
             ++g_counts.paid;
             changed = true;
+            Tell(0, o.kind, o.name);
         } else {
             UE_LOGW("award_share: HOST the %s '%s' paid while the record was not reachable was on it already -- it was paid "
                     "twice", What(o.kind), o.name.c_str());
@@ -271,6 +312,7 @@ void Execute(const N::AwardClaimPayload& p, uint8_t slot) {
     o.name.assign(p.name, p.len);
     o.claim = true;
     o.slot = slot;
+    o.playerNo = coop::roster_ledger::Get(slot).playerNo;
     o.nick = coop::text::ToUtf8(coop::roster_ledger::DisplayName(slot));
     AW::Entry entry;
     // The drill's red: only the entries of the host's own lists are known, which an entry joins at its first progress.
@@ -329,6 +371,22 @@ void OnClaim(N::Session& session, const N::AwardClaimPayload& p, uint8_t senderS
         return Refuse(senderSlot, "a claim of no kind or an unprintable name");
     N::AwardClaimPayload copy = p;
     if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxQueued)) Refuse(senderSlot, "the claimer's queue is full");
+}
+
+void OnPaid(const N::AwardPaidPayload& p) {
+    UE_ASSERT_GAME_THREAD("award_share::OnPaid");
+    const size_t len = ::strnlen(p.name, sizeof(p.name));
+    bool valid = (p.kind == static_cast<uint8_t>(AW::Kind::Achievement) || p.kind == static_cast<uint8_t>(AW::Kind::Advancement)) &&
+                 p.slot < N::kMaxPeers && p.points > 0 && len > 0;
+    for (size_t i = 0; valid && i < len; ++i) valid = p.name[i] >= 0x20 && p.name[i] <= 0x7E;
+    if (!valid || !coop::roster_ledger::Occupied(p.slot)) {
+        UE_LOGW("award_share: an AwardPaid dropped (kind %u, slot %u, points %d)", static_cast<unsigned>(p.kind),
+                static_cast<unsigned>(p.slot), p.points);
+        return;
+    }
+    const std::string name(p.name, len);
+    if (!SayPaid(p.slot, static_cast<AW::Kind>(p.kind), name, p.points))
+        UE_LOGW("award_share: an AwardPaid of an entry this game does not have ('%s') dropped", name.c_str());
 }
 
 void OnDisconnect(coop::subsystems::DisconnectEdge edge) {

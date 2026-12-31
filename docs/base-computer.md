@@ -40,6 +40,10 @@ players does not take it. While the record cannot be read the host's own award i
 ten seconds the session goes on with what it pays itself and leaves the file as it is. A host alone pays and records its
 awards as ever.
 
+As a pay joins that record while a guest is connected, everyone reads in the hint feed who earned it: the player's name, the
+achievement's or advancement's name as each player's own game shows it, and the points. A duplicate, a host alone and a
+player who has left say nothing, and a joiner gets no earlier line.
+
 `[V]` `coop/dev/award_drill` (arms `achievement`, `advancement`, `save`; reds `award_share_off`,
 `award_table_off`, `award_record_off`, `award_save_off`).
 
@@ -336,6 +340,7 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 | `BalanceSync` | the host to all | the absolute balance |
 | `MinerState`, `MinerIntent` | the host to all, an answer to its asker alone; a client to the host | a rig's GPUs, slots, coolers, powered flag, points and heat, or the host's answer to an ask; a client's use of an item or its claim |
 | `AwardClaim` | a client to the host | an achievement or advancement the client completed: its kind and name |
+| `AwardPaid` | the host to the clients | who earned an award's points: the player's slot, the kind, the points and the entry's name |
 | `UpgradeLevels` | the host to all | the eighteen levels, whole |
 | `UpgradeIntent` | a client to the host | the panel row's index, whether it is a level row or a module row, and whether it is a buy or a sell |
 | `OrderRequest`, `OrderRefused` | a client to the host; the host to one client | the items by row; a refusal and its reason |

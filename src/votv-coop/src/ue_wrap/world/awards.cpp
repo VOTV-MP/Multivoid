@@ -3,6 +3,7 @@
 #include "ue_wrap/world/awards.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/data_table.h"
@@ -105,6 +106,20 @@ bool Find(Kind kind, const std::wstring& name, Entry& out) {
         if (_wcsicmp(e.name.c_str(), name.c_str()) != 0) continue;
         out = e;
         return true;
+    }
+    return false;
+}
+
+bool Title(Kind kind, const std::wstring& name, std::wstring& title) {
+    void* const table = Table(kind);
+    void* const row = table ? DT::RowStruct(table) : nullptr;
+    const int32_t off = row ? R::FindPropertyOffsetByPrefix(row, L"displayName_") : -1;
+    std::vector<DT::RowRef> rows;
+    if (off < 0 || !DT::Rows(table, rows, "awards")) return false;
+    for (const DT::RowRef& r : rows) {
+        if (!R::NameEquals(r.key, name.c_str())) continue;
+        title = ftext_utils::FTextToString(r.row + off);
+        return !title.empty();
     }
     return false;
 }

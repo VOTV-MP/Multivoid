@@ -5,9 +5,9 @@
 // Direction differs by case, so read the case: OrderRequest, CoinGunSell and CoinCollect check the
 // client sender slot here and leave the role gate to the module they call, which drops off the host;
 // UpgradeIntent, PointSackRedeem, AtmAsk and AwardClaim check role()==Host AND a client sender slot; AtmAnswer, CoinGunResult and
-// OrderRefused are HOST->CLIENT answers and OrderQueue is the host's delivery queue mirrored to
-// clients, all three refused from a client at the host's receive edge (client_authorship.h). Family
-// contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
+// OrderRefused are HOST->CLIENT answers, AwardPaid the host's word on who earned an award and OrderQueue the host's delivery
+// queue mirrored to clients, all refused from a client at the host's receive edge (client_authorship.h). Family contract per
+// coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
 
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
@@ -17,7 +17,7 @@
 #include "coop/items/order_sync.h"
 #include "coop/items/atm_intent.h"  // CLIENT->HOST an ATM deposit or withdrawal
 #include "coop/items/point_sack_intent.h"  // CLIENT->HOST an opened point sack
-#include "coop/world/award_share.h"  // CLIENT->HOST an achievement's or advancement's points
+#include "coop/world/award_share.h"  // an achievement's or advancement's points: the claim and the word
 
 #include "ue_wrap/core/log.h"
 
@@ -194,6 +194,18 @@ bool HandleEconomyEvent(net::Session& session,
         net::AwardClaimPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::award_share::OnClaim(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::AwardPaid: {
+        // HOST->CLIENT: an award's points joined the balance; a line says who earned them. Never relayed.
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(net::AwardPaidPayload)) {
+            UE_LOGW("event_feed: AwardPaid dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::AwardPaidPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::award_share::OnPaid(p);
         break;
     }
     default:

@@ -2002,6 +2002,11 @@ enum class ReliableKind : uint16_t {
     // pays its own table's award for that name once per save. Queued per sender at a bounded rate. Never relayed; not
     // pre-world. Late join: none, the record of what was paid is the host's. AwardClaimPayload.
     AwardClaim = 568,
+    // HOST->CLIENTS: who earned an award's points (coop/world/award_share), which every peer words in its own language with
+    // its own table's display name. Sent as a pay joins the save's record while a guest is connected, to every world-ready
+    // client, the one who earned it too; a joiner gets no earlier one. Host authored: a client's copy is refused at the
+    // host's receive edge; never relayed; not pre-world. AwardPaidPayload.
+    AwardPaid = 569,
 };
 
 #pragma pack(push, 1)
@@ -4036,6 +4041,17 @@ struct AwardClaimPayload {
     char    name[60];  // 60 -- the entry's name, not NUL-terminated
 };
 static_assert(sizeof(AwardClaimPayload) == 64, "AwardClaimPayload must be 64 bytes");
+
+// One paid award's line (AwardPaid): who earned it, which entry and what it paid. The name is the game table's row name.
+struct AwardPaidPayload {
+    uint8_t slot;      // 1  -- who earned it, 0..kMaxPeers-1
+    uint8_t kind;      // 1  -- 1 achievement, 2 advancement
+    uint8_t pad[2];    // 2  -- zeroed
+    int32_t points;    // 4  -- what it paid, above 0
+    char    name[60];  // 60 -- the row's name, printable ASCII, NUL-padded
+};
+static_assert(sizeof(AwardPaidPayload) == 68, "AwardPaidPayload must be 68 bytes");
+static_assert(sizeof(AwardPaidPayload) <= 256 - 20 - 8, "AwardPaidPayload must fit one reliable datagram");
 
 // A client's press of a coffee device (CoffeeActionIntent): the device by its prop key, the same on every peer.
 // The host pins the action to the brew itself, so no action byte travels.

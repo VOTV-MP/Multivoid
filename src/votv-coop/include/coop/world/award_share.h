@@ -14,7 +14,11 @@
 // without saving loses the points and the record of them together, a save under another name takes it along and a new save
 // clears it. While the store cannot answer for it, the host's own award is paid by the game and a client's claim waits, and
 // both join the list when it does; past the joiner's own bound (inventory_wait::OpenWait) it is held back for this world,
-// the list is this session's alone and nothing is written over the file. Join: nothing; the record is the host's. Game thread.
+// the list is this session's alone and nothing is written over the file.
+
+// A pay that joins the record while a guest is connected is told: the host says who earned it in its own feed and sends the
+// facts to every world-ready client (AwardPaid), which words them with its own table's name. Not for a duplicate, a host alone
+// or a claimer who has left. Join: nothing; the record is the host's, and a joiner gets no earlier line. Game thread.
 
 #pragma once
 
@@ -27,6 +31,7 @@
 namespace coop::net {
 class Session;
 struct AwardClaimPayload;
+struct AwardPaidPayload;
 }  // namespace coop::net
 
 namespace coop::award_share {
@@ -38,6 +43,10 @@ void Tick(coop::net::Session& session);
 
 // HOST: a client's claim, its fields checked and queued.
 void OnClaim(coop::net::Session& session, const coop::net::AwardClaimPayload& p, uint8_t senderSlot);
+
+// CLIENT: the host's word that an award was paid: who earned it, said in this machine's language. Dropped with a log line when
+// it is not valid, nobody holds its slot here or this game has no such entry.
+void OnPaid(const coop::net::AwardPaidPayload& p);
 
 // The counters and their summary line go; on SessionEnd the parsed record and what waits for it go too. A host whose last
 // guest left keeps them.
