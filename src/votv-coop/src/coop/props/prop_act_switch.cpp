@@ -6,7 +6,7 @@
 // its `power` (0..4). The spotlight head flips `active` in toggleLight, which its action, its right click and its tripod's
 // "use" end in; the tripod (prop_spotlight_C) holds the head as its child actor `lighhead`. The beacon sets `isActive` in
 // `open`; the arir lamp's action 4 flips `opened`, its `open` plays the timeline and its `inst` snaps it. The oil lamp's action 4
-// flips `active` while its `fuel` lasts and runs `upd`. prop_smokeDetec_C sets `isActive` from `alarm`'s `activate`: its
+// flips `active` while its `fuel` lasts and runs `upd`; the blinking lamp, of its class, is left to its own timer. prop_smokeDetec_C sets `isActive` from `alarm`'s `activate`: its
 // once-a-second timer runs `check`, which sounds it when `checkFire` finds a fire in its sphere, and its action 5 silences it; a
 // client's own `check` is cancelled, the host's fires being the shared ones. A client's press is cancelled where it enters and
 // asked of the host as the state it wants (Family::wanted: a second press before the answer asks for the state past the first),
@@ -112,6 +112,9 @@ const Kind kKinds[] = {
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
 constexpr int kSpotKind = 3, kBeaconKind = 5, kOilLampKind = 8;
 constexpr const wchar_t* kTripodClass = L"prop_spotlight_C";
+// Of the oil lamp's class, and no switch: its own quarter-second timer flips `active` at random and runs `upd`, so each copy
+// blinks by itself.
+constexpr const wchar_t* kBlinkerClass = L"prop_lamp_blinker_C";
 
 // The classes of the state (their descendants follow): every switched class and the spotlight's tripod, whose head is the
 // switched prop of its own element id. The classes whose save record carries the switch at bools[1][0]: the head's own record,
@@ -192,6 +195,7 @@ N::Session* Linked() { return RQ::internal::LinkedSession(); }
 
 // Each kind's class and the tripod's, asked again when the class set moves.
 void* g_bases[kKindCount + 1] = {};
+void* g_blinker = nullptr;
 void RefreshBases() {
     static uint64_t s_set = ~0ull, s_unlist = ~0ull;
     const uint64_t set = OI::ClassSetVersion(), unlist = OI::ClassUnlistVersion();
@@ -200,6 +204,7 @@ void RefreshBases() {
     s_unlist = unlist;
     for (size_t i = 0; i < kKindCount; ++i) g_bases[i] = OI::ClassByName(kKinds[i].cls);
     g_bases[kKindCount] = OI::ClassByName(kTripodClass);
+    g_blinker = OI::ClassByName(kBlinkerClass);
 }
 
 // The kind of a live switched prop (a head, not a tripod), or -1 for one that is none.
@@ -207,6 +212,7 @@ int KindOf(void* obj) {
     if (!obj || !R::IsLive(obj)) return -1;
     RefreshBases();
     void* const cls = R::ClassOf(obj);
+    if (g_blinker && R::IsDescendantOfAny(cls, &g_blinker, 1)) return -1;
     for (size_t i = 0; i < kKindCount; ++i)
         if (g_bases[i] && R::IsDescendantOfAny(cls, &g_bases[i], 1))
             return static_cast<int>(i) == kOilLampKind && OilLampOff() ? -1 : static_cast<int>(i);
