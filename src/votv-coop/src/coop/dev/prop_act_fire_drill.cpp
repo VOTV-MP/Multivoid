@@ -631,8 +631,8 @@ void ClientAsk() {
     }
 }
 
-// The client's hit on the host's party demon, as a swing ends: the copy's own addDamage (the demon's takes no damager). Its ignite
-// must be taken as the player's light and asked; the host's fire then reaches the copy.
+// The client's hit on the host's party demon, as a swing ends: the copy's own addDamage with this player as the causer, as its
+// own hit passes itself. Its ignite must be taken as the player's light and asked; the host's fire then reaches the copy.
 bool g_hit = false;
 void ClientHit() {
     void* const copy = Copy();
@@ -642,7 +642,7 @@ void ClientHit() {
         if (!coop::net_pump::HasAnnouncedWorldReady()) return;
         const PFA::Counters before = PFA::GetCounters();
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(copy), L"addDamage"));
-        if (!f.valid() || !f.Set<float>(L"damage", kHitDamage))
+        if (!f.valid() || !f.Set<void*>(L"actor", player) || !f.Set<float>(L"damage", kHitDamage))
             return Finish(RV::Outcome::Invalid, "the demon's addDamage could not be framed");
         if (!ue_wrap::Call(copy, f)) return Finish(RV::Outcome::Invalid, "the client's hit on the demon's copy did not run");
         g_hit = true;

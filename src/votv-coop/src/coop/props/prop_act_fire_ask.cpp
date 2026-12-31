@@ -14,6 +14,7 @@
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/players_registry.h"
 #include "coop/props/prop_act_fire.h"
 #include "coop/world/salt_rocket_ignite.h"
 #include "coop/world/spawn_authority.h"
@@ -90,7 +91,8 @@ uint64_t g_statsAtMs = 0;
 // the hand's own: the tool itself, or for the toolgun's ignite tool the toolgun it was made by.
 void* g_toolFn[detail::kToolCount] = {};
 void* g_toolObj[detail::kToolCount] = {};
-// The hit body that last ran and its prop, as its watch saw them: identity alone, rewritten by each PRE.
+// The hit body that last ran for this player's own hit, and its prop: identity alone, rewritten by each PRE (null for any other
+// damage).
 void* g_hitFn = nullptr;
 void* g_hitObj = nullptr;
 
@@ -222,10 +224,17 @@ sg::Verdict OnToolPre(const sg::Call& c) {
     return sg::Verdict::Run;
 }
 
-// A prop's own hit runs: its body and its prop, for the ignite inside it.
+// A prop's own hit runs: its body and its prop, for the ignite inside it, when the damage's causer (`actor`) is this player,
+// as mainPlayer's own hit passes itself. Any other damage to the copy is the world's, so the ignite inside it is no light of
+// the player's.
 sg::Verdict OnHitPre(const sg::Call& c) {
-    g_hitFn = c.function;
-    g_hitObj = c.object;
+    static R::ParamOffset sActor{L"actor"};
+    const int32_t off = c.function && c.locals ? sActor.Of(c.function) : -1;
+    void* causer = nullptr;
+    if (off >= 0) std::memcpy(&causer, c.locals + off, sizeof(causer));
+    const bool own = causer && causer == coop::players::Registry::Get().Local();
+    g_hitFn = own ? c.function : nullptr;
+    g_hitObj = own ? c.object : nullptr;
     return sg::Verdict::Run;
 }
 

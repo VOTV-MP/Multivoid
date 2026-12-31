@@ -27,7 +27,7 @@ class Session;
 namespace coop::prop_act_fire_ask {
 
 // A prop whose own hit lights it (the party demon: its addDamage calls its own ignite) is the player's light too while the
-// hit's body runs on a client: it is queued as verb 2, with no tool to announce. The host checks the target for a class its
+// hit's body runs on a client with that client's player as the damage's causer: it is queued as verb 2, with no tool to announce. The host checks the target for a class its
 // own hit lights and the sender for reach, in place of a tool, and runs ignite with that class's own fuel.
 
 // Why the host refused an intent, one counter each.
