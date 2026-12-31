@@ -8,6 +8,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/bucket_internal.h"
 #include "coop/props/bucket_own_water.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/prop_drive_host.h"
@@ -208,6 +209,7 @@ void SayRefused(int slot, uint32_t eid, void* bucket, float level, float hostLev
 // Writes `want` on the host's copy, repaints it and marks its row.
 void WriteLevel(void* bucket, uint32_t eid, const B::Plain& now, float want) {
     B::WritePlain(bucket, want, now.soap, now.alcoholP, now.alcohol, now.alcReady);
+    coop::bucket_sync::detail::LowerDrawn(bucket, want, now.height);   // the host's copy may tick again, once set down
     B::CallUpd(bucket);   // a copy in a client's hand has no tick here to repaint the water written
     // upd turns the bucket's Sphere collision on once it holds water, and the sphere's first overlap -- its own mesh -- runs
     // the game's splash, 1 to 2 cm off a bucket over 10 cm. In the game the bucket's tick fills it back to the surface the

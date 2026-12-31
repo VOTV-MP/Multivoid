@@ -129,9 +129,13 @@ bool WriteRowWater(void* copy, const N::BucketRow& row) {
     if (!B::WritePlain(copy, row.level, row.count, row.progress, (row.flags & N::kBucketAlcohol) != 0,
                        (row.flags & N::kBucketAlcReady) != 0))
         return false;
-    // A level lowered under the drawn one would make the copy's tick pour the difference; a rise is left to ease.
-    if (read && row.level < before.height && dev::RedOf() != dev::Red::Pin) B::WriteInterp(copy, row.level);
+    if (read && dev::RedOf() != dev::Red::Pin) LowerDrawn(copy, row.level, before.height);
     return true;
+}
+
+void LowerDrawn(void* copy, float level, float heightBefore) {
+    // A level lowered under the drawn one would make the copy's tick pour the difference; a rise is left to ease.
+    if (level < heightBefore) B::WriteInterp(copy, level);
 }
 
 void RegisterPinWatches() {
