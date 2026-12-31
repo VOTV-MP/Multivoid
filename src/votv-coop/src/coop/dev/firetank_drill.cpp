@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"
 #include "coop/dev/drill_ground.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/element/element.h"
@@ -46,6 +47,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
+#include <memory>
 #include <string>
 
 namespace coop::dev::firetank_drill {
@@ -67,24 +69,37 @@ constexpr const wchar_t* kBox  = L"firetankDeploy_C";
 enum class Arm : uint8_t { Off, Live, Join };
 
 // The words (tag kFiretank), in the top byte. Host to slot 1, with the element id: kBoxAt, kFlameAt (its flame is on, the
-// lane's word is ahead on the stream), kBurnt (the flame reached slot 1's body). Slot 1 answers kFall (its copy's height to
-// fall from, in cm), kSeen (bit 0 its copy's flame is on, the Firetanks it has above it), kLit (how often it was set
-// alight). Either: kEnded.
-constexpr uint32_t kEnded = 1, kBoxAt = 2, kFlameAt = 3, kBurnt = 4, kFall = 5, kSeen = 6, kLit = 7;
+// lane's word is ahead on the stream), kBurnt (the flame reached slot 1's body); and kWalkX, kWalkY, kWalkZ, a place to
+// walk to, a coordinate a word. Slot 1 answers kFall (its copy's height to fall from, in cm), kSeen (bit 0 its copy's
+// flame is on, the Firetanks it has above it), kLit (how often it was set alight), kNoWalk (its walk failed). Either:
+// kEnded.
+constexpr uint32_t kEnded = 1, kBoxAt = 2, kFlameAt = 3, kBurnt = 4, kFall = 5, kSeen = 6, kLit = 7, kWalkX = 8,
+                   kWalkY = 9, kWalkZ = 10, kNoWalk = 11;
 constexpr uint32_t kNone = 0xFFFFFFFFu;
+constexpr int32_t kCoordBias = 0x800000;  // a coordinate in cm, offset by half a word's 24 bits
 constexpr uint64_t kBoundMs = 120000;
-constexpr uint64_t kOrderMs = 4000;      // slot 1 is sent in front of the Firetank again, which drives meanwhile
+constexpr uint64_t kJoinBoundMs = 300000;  // slot 1 boots and loads within it
 constexpr float kAwayCm = 15000.f, kDropCm = 6000.f, kFrontCm = 700.f, kLeastFallCm = 1000.f,
-                kFootprintCm = 300.f;
+                kFootprintCm = 300.f, kWalkReachCm = 500.f;
+constexpr int kWalkDeadlineS = 90;
+constexpr uint64_t kAskGapMs = 2000;     // a driving Firetank does not start the walk anew at every tick
 
 coop::net::Session* g_session = nullptr;
 bool g_started = false, g_ended = false, g_host = false;
 uint32_t g_markBase = 0;
 int g_step = 0;
-uint64_t g_stepAt = 0, g_orderAt = 0;
+uint64_t g_stepAt = 0;
 unsigned g_ignites = 0;       // of this machine's own player
 uint32_t g_refusedAt = 0;     // HOST: the refused ignites as the flame came on
 uint32_t g_height = 0;        // HOST: its box's height to fall from, in cm
+ue_wrap::FVector g_spot{};    // HOST: where the box went down
+ue_wrap::FVector g_askedTo{};  // HOST: the place slot 1 was last asked to walk to
+bool g_asked = false;
+uint64_t g_askedAt = 0;
+std::shared_ptr<coop::director::BackgroundWalk> g_walk;  // CLIENT: the walk in flight
+ue_wrap::FVector g_walkTo{};  // CLIENT: the place asked for
+bool g_walkWanted = false;
+uint32_t g_walkRead = 0;      // CLIENT: the markers read for a place
 
 Arm CurrentArm() {
     static const Arm arm = [] {
@@ -126,10 +141,16 @@ void End(RV::Outcome o, const char* fmt, ...) {
     g_ended = true;
 }
 
-bool Late(const char* what) {
-    if (Now() - g_stepAt <= kBoundMs) return false;
-    End(RV::Outcome::Invalid, "%s did not come within %llu s", what, static_cast<unsigned long long>(kBoundMs / 1000));
+bool Late(const char* what, uint64_t boundMs = kBoundMs) {
+    if (Now() - g_stepAt <= boundMs) return false;
+    End(RV::Outcome::Invalid, "%s did not come within %llu s", what, static_cast<unsigned long long>(boundMs / 1000));
     return true;
+}
+
+uint32_t Coord(float cm) { return static_cast<uint32_t>(static_cast<int32_t>(cm) + kCoordBias) & 0xFFFFFFu; }
+float Cm(uint32_t value) { return static_cast<float>(static_cast<int32_t>(value) - kCoordBias); }
+float Flat(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
+    return std::sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y));
 }
 
 // The value the other peer said with `word`, or kNone.
@@ -222,6 +243,7 @@ bool DropBox() {
     if (bed.kind != coop::shelter_spot::Kind::Bed ||
         !coop::teleport_client::ApplyLocally({bed.x, bed.y, bed.z, 0.f, 0.f, 0.f}))
         return false;
+    g_spot = at;
     Fact("the box goes to (%.0f, %.0f, %.0f) and the host to its bed at (%.0f, %.0f, %.0f)", at.X, at.Y, at.Z, bed.x, bed.y,
          bed.z);
     const auto cls = ue_wrap::class_resolve::ResolveClass(kBox, coop::world_actor_sync::WorldActorFamily(),
@@ -236,23 +258,24 @@ bool Flag(void* tank, const wchar_t* name) {
            (static_cast<const uint8_t*>(tank)[off] & mask) != 0;
 }
 
-// Slot 1 goes in front of the Firetank, facing it, again every few seconds.
+// Slot 1 is asked to walk to the Firetank: first to where its box went down, then to where it stands once it has gone
+// far from the place last asked. Nothing is asked while slot 1 stands near it.
 void OrderGuest(void* tank) {
-    if (Now() - g_orderAt < kOrderMs) return;
-    g_orderAt = Now();
-    ue_wrap::FVector at{};
-    ue_wrap::FRotator rot{};
-    if (!E::TryGetActorLocation(tank, at) || !E::TryGetActorRotation(tank, rot)) return;
-    const float yaw = rot.Yaw * 3.14159265f / 180.f;
-    const bool sent = coop::teleport_client::OrderToPose(
-        *g_session, 1, {at.X + kFrontCm * std::cos(yaw), at.Y + kFrontCm * std::sin(yaw), at.Z + 150.f},
-        {0.f, rot.Yaw + 180.f, 0.f});
+    coop::RemotePlayer* const p = coop::players::Registry::Get().Puppet(1);
+    ue_wrap::FVector at{}, body{};
+    if (!p || !p->valid() || !E::TryGetActorLocation(tank, at) || !E::TryGetActorLocation(p->actor(), body)) return;
+    if (Flat(body, at) <= kFrontCm || Now() - g_askedAt < kAskGapMs) return;
+    if (g_asked && Flat(at, g_askedTo) <= kFrontCm - kWalkReachCm) return;  // the walk asked for ends near enough
+    g_askedAt = Now();
+    g_askedTo = g_asked ? at : g_spot;
+    g_asked = true;
+    Say(kWalkX, Coord(g_askedTo.X));
+    Say(kWalkY, Coord(g_askedTo.Y));
+    Say(kWalkZ, Coord(g_askedTo.Z));
     const int32_t noticeOff = R::FindPropertyOffset(R::ClassOf(tank), L"notice");
-    ue_wrap::FVector body{};
-    if (coop::RemotePlayer* const p = coop::players::Registry::Get().Puppet(1)) E::TryGetActorLocation(p->actor(), body);
-    Fact("slot 1 sent in front of the Firetank at (%.0f, %.0f, %.0f) pitch %.0f yaw %.0f roll %.0f (sent=%d); before that it "
-         "stood at (%.0f, %.0f, %.0f); active=%d damaged=%d notice=%.2f, it chases slot %d", at.X, at.Y, at.Z, rot.Pitch,
-         rot.Yaw, rot.Roll, sent ? 1 : 0, body.X, body.Y, body.Z, Flag(tank, L"active") ? 1 : 0, Flag(tank, L"damaged") ? 1 : 0,
+    Fact("slot 1 asked to walk to (%.0f, %.0f, %.0f); the Firetank (%.0f, %.0f, %.0f), slot 1 (%.0f, %.0f, %.0f); "
+         "active=%d damaged=%d notice=%.2f, it chases slot %d", g_askedTo.X, g_askedTo.Y, g_askedTo.Z, at.X, at.Y, at.Z,
+         body.X, body.Y, body.Z, Flag(tank, L"active") ? 1 : 0, Flag(tank, L"damaged") ? 1 : 0,
          noticeOff < 0 ? -1.f : *reinterpret_cast<const float*>(static_cast<const uint8_t*>(tank) + noticeOff),
          static_cast<int>(coop::players::Registry::Get().PeerIdOfActor(Member(tank, L"chasing"))));
 }
@@ -286,7 +309,7 @@ void HostJoin(coop::net::Session& s) {
         return Go(2);
     }
     case 2: {
-        if (!GuestIn(s)) return;
+        if (!GuestIn(s)) return void(Late("slot 1 in the world", kJoinBoundMs));
         void* const tank = One(kTank);
         if (!tank || !FlameSeen(tank)) return End(RV::Outcome::Invalid, "the host's flame went out before the look");
         const uint32_t eid = EidOf(tank);
@@ -305,9 +328,11 @@ void HostJoin(coop::net::Session& s) {
 }
 
 void HostLive(coop::net::Session& s) {
+    if (Heard(kNoWalk) != kNone) return End(RV::Outcome::Invalid, "slot 1's walk to the Firetank failed");
     switch (g_step) {
     case 0:
-        if (!coop::host_world_settle::Settled() || !GuestIn(s)) return;
+        if (!coop::host_world_settle::Settled() || !GuestIn(s))
+            return void(Late("the host's world and slot 1's in it", kJoinBoundMs));
         if (!DropBox()) return End(RV::Outcome::Invalid, "no level ground by slot 1, no base bed, or no box");
         return Go(1);
     case 1: {
@@ -373,6 +398,35 @@ void* CopyOf(uint32_t eid) {
     return actor && el->HoldsLive(actor) ? actor : nullptr;
 }
 
+// The walk the host asks for, its place in three words with the z last. A newer place ends the walk in flight first;
+// a walk that fails by itself is told to the host.
+void Walk() {
+    for (const uint32_t n = DM::Count(DM::Tag::kFiretank); g_walkRead < n; ++g_walkRead) {
+        const uint32_t t = DM::TokenAt(DM::Tag::kFiretank, g_walkRead), word = t >> 24;
+        const float cm = Cm(t & 0xFFFFFFu);
+        if (word == kWalkX) g_walkTo.X = cm;
+        if (word == kWalkY) g_walkTo.Y = cm;
+        if (word == kWalkZ) {
+            g_walkTo.Z = cm;
+            g_walkWanted = true;
+        }
+    }
+    if (g_walk) {
+        const int state = g_walk->state.load();
+        if (state == 0) {
+            if (g_walkWanted) coop::director::CancelBackgroundWalk(*g_walk);
+            return;
+        }
+        const bool failed = state == 2 && !g_walk->cancelled.load();
+        g_walk.reset();
+        if (failed) return Say(kNoWalk);
+    }
+    if (!g_walkWanted) return;
+    g_walkWanted = false;
+    Fact("walking to (%.0f, %.0f, %.0f)", g_walkTo.X, g_walkTo.Y, g_walkTo.Z);
+    g_walk = coop::director::StartBackgroundWalk(g_walkTo, kWalkReachCm, kWalkDeadlineS);
+}
+
 void ClientTick() {
     static bool s_fall = false, s_seen = false, s_lit = false;
     if (g_step == 0) {
@@ -380,6 +434,7 @@ void ClientTick() {
             return;
         return Go(1);
     }
+    Walk();
     const uint32_t box = Heard(kBoxAt), tank = Heard(kFlameAt);
     if (!s_fall && box != kNone && CopyOf(box)) {   // a copy that never comes is the host's INVALID
         s_fall = true;
@@ -408,6 +463,7 @@ void Tick(coop::net::Session* session) {
         g_host = session->role() == coop::net::Role::Host;
         DM::Enable();
         g_markBase = DM::Count(DM::Tag::kFiretank);
+        g_walkRead = g_markBase;
         Go(0);
         if (!sg::WatchName(kRowIgnite, kTagIgnite, &OnIgnite, nullptr))
             return End(RV::Outcome::Invalid, "the watch on ignite was refused");
@@ -415,6 +471,7 @@ void Tick(coop::net::Session* session) {
     if (g_ended) return;
     if (Heard(kEnded) != kNone) {
         Fact("the other peer said its verdict -- this one stops");
+        if (g_walk) coop::director::CancelBackgroundWalk(*g_walk);
         g_ended = true;
         return;
     }
