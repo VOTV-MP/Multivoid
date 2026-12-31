@@ -326,6 +326,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::kerfur_dress_sync::Install(&session);  // an Omega's outfit: the watch on its updateDrip, from the load window on
     coop::printer_sync::Install(&session);  // a 3D print: a client's press, its parked printer and the host's job, watched from the load window on
     coop::holiday_sync::Install(&session);  // a client's setJolly takes the host's holidays, and its ATV's april1st: watched from the load window on
+    coop::flesh_rain_sync::Install(&session);  // a joiner's save holds the host's own rain: its game refuses it at its begin play, from the load window on
 }
 
 void Install(coop::net::Session& session) {
@@ -526,7 +527,6 @@ void Install(coop::net::Session& session) {
     coop::save_notice::Install(&session);  // the host's world saves: a chat line on every peer, the save animation on a client
     coop::fridge_knock_sync::Install(&session);  // the basement fridge's knocks are the host's
     coop::screen_visit_sync::Install(&session);  // the main desk's visitors: the TARDIS's appear and the Duende's birth
-    coop::flesh_rain_sync::Install(&session);   // the flesh rain is the host's roll, and rains on every player
     coop::skele_chair_sync::Install(&session);  // the skeleton in the centre chair for every player
     coop::woodchipper_chip_sync::Install(&session);  // a woodchipper's chipping on every peer
     coop::photo_flash_sync::Install(&session);  // a camera's shutter and flash on every peer

@@ -43,7 +43,7 @@ constexpr int kTagBeginPlay = 0x464C5348;   // 'FLSH'
 constexpr float kReach = 15000.f;           // a rain's clumps fall within 150 m of the camera it reads
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_watched = false;
+bool g_asked = false;
 // The rain this module is beginning, for the length of its Finish: its begin play runs as it is.
 void* g_ours = nullptr;
 uint32_t g_played = 0;
@@ -197,14 +197,11 @@ sg::Verdict OnBeginPlayPre(const sg::Call& c) {
 
 void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (g_watched || Off()) return;
-    g_watched = sg::WatchName(kRowBeginPlay, kTagBeginPlay, &OnBeginPlayPre, nullptr);
+    if (g_asked || Off()) return;
+    g_asked = true;
     coop::puppet_events::AddPlacedListener(&OnPlaced);
-    static bool s_said = false;
-    if (!g_watched && !s_said) {
-        s_said = true;
+    if (!sg::WatchName(kRowBeginPlay, kTagBeginPlay, &OnBeginPlayPre, nullptr))
         UE_LOGE("flesh_rain_sync: the script gate took no watch on the rain's begin play -- each machine rolls its own rain");
-    }
 }
 
 bool OnCue(const N::EventCuePayload& p) {
