@@ -104,7 +104,7 @@ void* HostTarget(uint32_t eid) {
 }
 
 bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& judged, const char*& why) {
-    why = "the swing's election did not run";
+    why = kWhyNoElection;
     void* prop = HostTarget(eid);
     if (!prop) return false;
     // The dev red refuses at the election, where a real refusal lands, so its host row (OnRefused) runs too.
@@ -134,7 +134,7 @@ bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& ju
         const bool ran = ue_wrap::prop_pry::CallDoDamage(prop, judged.damage);
         UE_LOGI("hit_target_prop: slot %u's swing at jointed eid=%u: %.1f damage on the host's copy (ran=%d)",
                 static_cast<unsigned>(slot), static_cast<unsigned>(eid), judged.damage, ran ? 1 : 0);
-        why = "the host's copy took no damage";
+        why = kWhyNoDamage;
         return ran;
     }
     // The copy starts from the host's own place for the prop, as a throw's mark does, never from a point the client named.

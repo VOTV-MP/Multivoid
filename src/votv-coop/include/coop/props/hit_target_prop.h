@@ -31,6 +31,11 @@ namespace coop::hit_target_prop {
 // The struck point lies on the prop; a creature's 300 (coop/player/hit_judge) is a body.
 inline constexpr float kPropTargetRadiusCm = 100.f;
 
+// HostApply's own refusals: the election did not run, or the static piece's damage did nothing. The jointed damage drill
+// takes these two as its FAIL and the judge's as a swing that never reached the change.
+inline constexpr const char* kWhyNoElection = "the swing's election did not run";
+inline constexpr const char* kWhyNoDamage   = "the host's copy took no damage";
+
 // CLIENT: the element id of the prop mirror this addDamage call strikes, when this machine's own player is the damager
 // and this client does not author the prop; kInvalidId when the call is not such a hit; coop::hit_intent::kClaimedUnsent
 // when it is but the mirror is bound to no element yet (the call is cancelled and no intent goes). A level building's own

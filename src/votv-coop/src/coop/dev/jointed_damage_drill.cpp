@@ -17,6 +17,7 @@
 #include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/hit_target_prop.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_drive_stream.h"
 #include "coop/props/prop_pry_sync.h"
@@ -133,14 +134,27 @@ bool Stand(void* wall) {
     return true;
 }
 
-// The swing's end as the game's attack makes it: addDamage on what the crowbar met, by the player.
-bool SwingAt(void* target) {
+// The middle of the target's colliding box: where the eye sees it, while a loose radiator's origin lies at floor height.
+bool Middle(void* target, FVector& out) {
+    FVector extent{};
+    return E::GetActorBounds(target, /*onlyColliding=*/true, out, extent);
+}
+
+// The swing's end as the game's attack makes it: addDamage on what the crowbar met, at `at`, by the player.
+bool SwingAt(void* target, const FVector& at) {
     void* const me = coop::players::Registry::Get().Local();
-    FVector at{};
-    if (!me || !E::TryGetActorLocation(target, at)) return false;
+    if (!me) return false;
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(target), L"addDamage"));
     return f.valid() && f.Set<void*>(L"actor", me) && f.Set<float>(L"damage", 1000.f) &&
            ue_wrap::hit_result::Write(f, L"hit", target, E::RootComponentOf(target), at) && ue_wrap::Call(target, f);
+}
+
+// A refusal of HostApply's own is the election or the damage this drill tests; the judge's (reach, facing, sight, not
+// ready, weapon) means the swing never reached it, so the run says nothing about the change.
+RV::Outcome RefusedAs(const std::string& why) {
+    return why == coop::hit_target_prop::kWhyNoElection || why == coop::hit_target_prop::kWhyNoDamage
+               ? RV::Outcome::Fail
+               : RV::Outcome::Invalid;
 }
 
 // The shove the game's attack gives a simulating body apart from its damage call, away from the player.
@@ -217,7 +231,7 @@ void HostTick(coop::net::Session* s) {
         // The judged swing is the one event after which the wall cannot change unless its break has begun.
         if (!g_wallServe.seen) return;
         if (!g_wallServe.served)
-            return HostEnds(RV::Outcome::Fail, "the host refused slot 1's swing: " + g_wallServe.why);
+            return HostEnds(RefusedAs(g_wallServe.why), "the host refused slot 1's swing: " + g_wallServe.why);
         if (ue_wrap::prop::IsStatic(g_wall.Get()))
             return HostEnds(RV::Outcome::Fail, "the host served the swing and its wall still stands: no copy of it breaks");
         Next(Step::Break);
@@ -267,7 +281,7 @@ void HostTick(coop::net::Session* s) {
     case Step::RadSwing:
         if (!g_radServe.seen) return;
         if (!g_radServe.served)
-            return HostEnds(RV::Outcome::Fail, g_said + "the host refused slot 1's swing at the radiator: " + g_radServe.why);
+            return HostEnds(RefusedAs(g_radServe.why), g_said + "the host refused slot 1's swing at the radiator: " + g_radServe.why);
         Next(Step::RadRest);
         return;
     case Step::RadRest: {
@@ -337,7 +351,8 @@ void ClientOneTick() {
             g_ticks = 0;
         }
         if (++g_ticks < kHeld) return;
-        const bool ran = SwingAt(wall);
+        FVector wallAt{};
+        const bool ran = E::TryGetActorLocation(wall, wallAt) && SwingAt(wall, wallAt);
         UE_LOGI("%sclient: the swing at its copy ran=%d", kHead, ran ? 1 : 0);
         if (!ran) return ClientEnds("the swing did not run");
         Next(Step::Break);
@@ -366,14 +381,18 @@ void ClientOneTick() {
         void* const controller = me ? E::GetController(me) : nullptr;
         if (!controller) return ClientEnds("no controller to turn to the radiator");
         g_rad.Set(rad);
-        E::SetControlRotation(controller, coop::director::LookAt(E::GetCameraLocation(), at));
+        FVector seen{};
+        if (!Middle(rad, seen)) return ClientEnds("the radiator has no box to turn to");
+        E::SetControlRotation(controller, coop::director::LookAt(E::GetCameraLocation(), seen));
         Next(Step::RadSwing);
         return;
     }
     if (g_step == Step::RadSwing) {
         if (++g_ticks < kHeld) return;   // the aim is on the pose stream before the swing reaches the host
         void* const rad = g_rad.Get();
-        if (!rad || !SwingAt(rad) || !Push(rad)) return ClientEnds("the swing at the radiator or its push did not run");
+        FVector seen{};
+        if (!rad || !Middle(rad, seen) || !SwingAt(rad, seen) || !Push(rad))
+            return ClientEnds("the swing at the radiator or its push did not run");
         UE_LOGI("%sclient: it hit its radiator and pushed it", kHead);
         Next(Step::RadRest);
         return;
