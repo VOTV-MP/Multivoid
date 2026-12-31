@@ -2,6 +2,7 @@
 
 #include "coop/creatures/creature_hit.h"
 
+#include "coop/creatures/gray_host.h"
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -27,6 +28,8 @@ bool IsDelivered(void* actor) {
     if (ue_wrap::ambient_creature::IsWalker(actor)) return true;  // a prop, not an Npc, and its copy's timers are off
     // The Thunder Wisp's zap, which its mirror on a client never makes (its tick is parked there).
     if (actor && R::ClassNameOf(actor) == L"hoelUfoAttack_C") return true;
+    // The Grays' controller, whose knock-down runs on the host alone.
+    if (coop::gray_host::IsController(actor)) return true;
     return IsCreature(actor) && coop::npc_mirror_brain::IsParkedClass(R::ClassOf(actor));
 }
 

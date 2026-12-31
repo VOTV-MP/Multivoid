@@ -1323,7 +1323,7 @@ enum class ReliableKind : uint16_t {
     // sender's hand, the room in the tank), does it on its chipper, and its WoodchipperState answers, to the sender alone
     // when it refused. WoodchipperPayload.
     WoodchipperIntent = 233,
-    // HOST->ALL: an ATV of the host's beyond its rig -- its fuel and health, its modules, whether it is empty or broken
+    // HOST->ALL: an ATV of the host's beyond its rig -- its fuel and health, its modules, whether it is empty, broken or zapped
     // and its state sequence (op 16) -- when one of them changed, and every ATV again at a joiner's ready edge, to that
     // slot alone; the answer to a client's request, to its sender alone (op 17, the request's id, the verdict and the
     // host copy's state). A client's copy takes it. Not relayed, not pre-world. AtvHostPayload.
@@ -5733,10 +5733,11 @@ namespace atv_host_reason {
 inline constexpr uint8_t kOk = 0, kNotReady = 1, kGone = 2, kReach = 3, kNoItem = 4, kRate = 5, kDuplicate = 6,
                          kNotHeld = 7, kNotSyncer = 8, kMalformed = 9, kFull = 10;
 }  // namespace atv_host_reason
-// `flags`: the host copy's empty and broken marks (a state, an answer);
+// `flags`: the host copy's empty, broken and zapped marks (a state, an answer);
 // kAtvHostNoState, on an answer that carries no state (the fuel, health, marks and modules are zero and mean nothing);
 // kAtvHostBattery, the battery field read on the host's copy (without it a receiver leaves its copy's battery alone).
-inline constexpr uint8_t kAtvHostEmpty = 0x08, kAtvHostBroken = 0x10, kAtvHostNoState = 0x20, kAtvHostBattery = 0x40;
+inline constexpr uint8_t kAtvHostEmpty = 0x08, kAtvHostBroken = 0x10, kAtvHostNoState = 0x20, kAtvHostBattery = 0x40,
+                         kAtvHostZapped = 0x80;
 struct AtvHostPayload {
     WireKey  key;          // 32 -- the ATV's Key
     float    fuel;         // 4 -- the host copy's fuel (a state, an answer)

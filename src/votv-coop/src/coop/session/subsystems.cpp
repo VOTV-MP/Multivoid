@@ -271,6 +271,7 @@
 #include "coop/creatures/npc_mirror_brain.h"  // a parked family's mirror runs none of its Blueprint graph
 #include "coop/creatures/wisp_field.h"  // the blue wisp's field takes a machine's own player alone
 #include "coop/creatures/wisp_touch.h"  // a coloured wisp's touch of a guest
+#include "coop/creatures/gray_host.h"     // the Grays knock down who took them, and lock every ATV copy
 #include "coop/creatures/krampus_stab.h"  // the Krampus's stab of a guest
 #include "coop/creatures/follower_host.h"  // the following Ariral's robbery and punch of a guest
 #include "coop/creatures/creature_carry.h"  // what a host's creature carries moves on the guests
@@ -354,6 +355,7 @@ void Install(coop::net::Session& session) {
     coop::wisp_field::Install(&session);  // the blue wisp's field: each machine lifts its own player
     coop::wisp_touch::Install(&session);  // the other wisps' touch of a guest: the host sees it, the guest runs it
     coop::krampus_stab::Install(&session);  // the Krampus stabs the guest who walked into him, on the host
+    coop::gray_host::Install(&session);  // the Grays knock down the guest who took one, and lock every ATV copy
     coop::follower_host::Install(&session);  // the following Ariral's rob pass, decided for a guest on the host
     coop::creature_carry::Install(&session);  // what a host's creature carries: its end
     coop::creature_shove::Install(&session);  // the props a creature's shove moved

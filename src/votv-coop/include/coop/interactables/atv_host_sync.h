@@ -2,7 +2,7 @@
 // (atv_sync.h): its fuel and health and its modules. The host's copy holds them. A client's own act runs on its
 // copy and is asked of the host (atv_host_judge.h), which judges it, writes its own copy and answers; this module is the
 // state side:
-//   - the host's ONE publish point: when a write to the host copy changed its fuel, health, modules, empty or broken, the
+//   - the host's ONE publish point: when a write to the host copy changed its fuel, health, modules or a mark, the
 //     ATV's state sequence is bumped and an AtvHostState goes to every client; nothing is sent on a timer;
 //   - a joiner at its world-ready edge gets every ATV's state, that slot alone;
 //   - a client applies a state to its copy of the ATV unless its open-request gate on that ATV is shut; a state for an ATV
@@ -55,11 +55,11 @@ void NoteAppliedStateSeq(const std::wstring& key, uint32_t seq);
 // vitals of a state or a block are then not applied and no sequence is recorded.
 bool VitalsGated(const std::wstring& key);
 
-// What the state carries of an ATV: its vitals, the two marks and the module values.
+// What the state carries of an ATV: its vitals, the three marks and the module values.
 struct Vitals {
     float   fuel = 0.f, health = 0.f;
     float   battery = -1.f;            // the charge; -1 with none fitted
-    uint8_t flags = 0;                 // kAtvHostEmpty, kAtvHostBroken
+    uint8_t flags = 0;                 // kAtvHostEmpty, kAtvHostBroken, kAtvHostZapped
     uint8_t count = 0;                 // how many of `modules` are fitted
     uint8_t modules[16] = {};
     bool operator==(const Vitals& o) const;

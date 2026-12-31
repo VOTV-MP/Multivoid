@@ -22,6 +22,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"     // FTransform (SpawnMirror)
+#include "ue_wrap/world/world_singleton.h"  // Gamemode -- the ATV it keys
 
 #include <atomic>
 #include <cmath>
@@ -108,10 +109,12 @@ int32_t g_speedTurboOff = -1;
 int32_t g_trapOff     = -1;       // trap     (a bool bit: the byte, with its mask below)
 uint8_t g_trapMask    = 0;
 int32_t g_tpOff       = -1;       // tp       (a UBillboardComponent*: where `explode` places its blast)
-int32_t g_emptyOff    = -1;       // empty, brokenn, input_alt, fly: bool bits, byte and mask each
+int32_t g_emptyOff    = -1;       // empty, brokenn, zapped, input_alt, fly: bool bits, byte and mask each
 uint8_t g_emptyMask   = 0;
 int32_t g_brokenOff   = -1;
 uint8_t g_brokenMask  = 0;
+int32_t g_zappedOff   = -1;
+uint8_t g_zappedMask  = 0;
 int32_t g_inputAltOff = -1;
 uint8_t g_inputAltMask = 0;
 int32_t g_flyOff      = -1;
@@ -198,6 +201,7 @@ bool EnsureResolved() {
     // once, and the caller's lane reports what it could not carry.
     struct Bit { int32_t* off; uint8_t* mask; const wchar_t* name; };
     const Bit bits[] = {{&g_emptyOff, &g_emptyMask, L"empty"},         {&g_brokenOff, &g_brokenMask, L"brokenn"},
+                        {&g_zappedOff, &g_zappedMask, L"zapped"},
                         {&g_inputAltOff, &g_inputAltMask, L"input_alt"}, {&g_flyOff, &g_flyMask, L"fly"}};
     for (const Bit& b : bits)
         if (!R::FindBoolProperty(cls, b.name, *b.off, *b.mask) || *b.off < 0 || *b.mask == 0) {
@@ -349,6 +353,21 @@ bool SetBroken(void* atv, bool v) {
     if (!atv || g_brokenOff < 0) return false;
     WriteBit(atv, g_brokenOff, g_brokenMask, v);
     return true;
+}
+
+bool GetZapped(void* atv) { return atv && g_zappedOff >= 0 && ReadBit(atv, g_zappedOff, g_zappedMask); }
+
+bool SetZapped(void* atv, bool v) {
+    if (!atv || g_zappedOff < 0) return false;
+    WriteBit(atv, g_zappedOff, g_zappedMask, v);
+    return true;
+}
+
+void* StoryAtv() {
+    void* const gm = world_singleton::Gamemode();
+    const int32_t off = gm ? R::FindPropertyOffset(R::ClassOf(gm), L"car") : -1;
+    void* const car = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const char*>(gm) + off) : nullptr;
+    return car && R::IsLive(car) ? car : nullptr;
 }
 
 bool CallUpdHealth(void* atv) { return atv && component_calls::CallParamlessNamed(atv, L"updHealth"); }

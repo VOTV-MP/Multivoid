@@ -3,6 +3,7 @@
 #include "coop/creatures/served_player.h"
 
 #include "coop/creatures/family_prop.h"  // HostEidOf: the murder kerfur, a creature on the prop lanes
+#include "coop/creatures/gray_host.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -116,8 +117,8 @@ NativeSeam g_gpcm{&kRowGetPlayerCamera, kPlayerCamera, &OnCameraPost};
 // petting's and loadHoldItem's (a function nothing calls) read player 0 as written. An insert read is answered in
 // full, as the body would: the out parameter is the only thing it writes -- null while the client's body is
 // absent, which takes the insert's own refusal rather than the host's hand. A walking mannequin and the murder
-// kerfur read it for one flag with no test of their own, so every read of theirs is answered and keeps the host's
-// while that body is absent.
+// kerfur read it for one flag with no test of their own, and the Grays' controller for the body it knocks down, so
+// every read of theirs is answered and keeps the host's while that body is absent.
 sg::Verdict OnMainPlayerPre(const sg::Call& c) {
     if (g_records.empty() || !c.callerObject) return sg::Verdict::Run;
     void* pawn = nullptr;
@@ -131,7 +132,8 @@ sg::Verdict OnMainPlayerPre(const sg::Call& c) {
     uint8_t* out = sOutOff >= 0 ? sg::OutParamPtr(c, sOutOff) : nullptr;
     if (!out) return sg::Verdict::Run;
     if (ue_wrap::ambient_creature::IsWalker(c.callerObject) ||
-        coop::family_prop::HostEidOf(c.callerObject) != coop::element::kInvalidId) {
+        coop::family_prop::HostEidOf(c.callerObject) != coop::element::kInvalidId ||
+        coop::gray_host::IsController(c.callerObject)) {
         if (!pawn) return sg::Verdict::Run;
     } else if (!K::IsInsertPlayerRead(c.callerFunction, c.callerLocals, out)) {
         return sg::Verdict::Run;

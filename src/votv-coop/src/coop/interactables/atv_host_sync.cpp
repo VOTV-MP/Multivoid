@@ -91,6 +91,7 @@ void ApplyState(const std::wstring& key, void* atv, const Payload& p, int source
     }
     A::SetEmpty(atv, (p.flags & coop::net::kAtvHostEmpty) != 0);
     A::SetBroken(atv, (p.flags & coop::net::kAtvHostBroken) != 0);
+    A::SetZapped(atv, (p.flags & coop::net::kAtvHostZapped) != 0);
     Vitals have;
     if (ReadVitals(atv, have) &&
         (have.count != p.moduleCount || std::memcmp(have.modules, p.modules, p.moduleCount) != 0)) {
@@ -200,8 +201,11 @@ bool ReadVitals(void* atv, Vitals& out) {
     out.fuel = A::GetFuel(atv);
     out.health = A::GetHealth(atv);
     out.battery = A::GetBattery(atv);
+    // [dev] red: the lock is left out of the host's states, as before it travelled.
+    static const bool s_lockOff = coop::config::ResolveEnum(::coop::config_registry::rows::gray_red) == "lock";
     out.flags = static_cast<uint8_t>((A::GetEmpty(atv) ? coop::net::kAtvHostEmpty : 0) |
                                      (A::GetBroken(atv) ? coop::net::kAtvHostBroken : 0) |
+                                     (!s_lockOff && A::GetZapped(atv) ? coop::net::kAtvHostZapped : 0) |
                                      (A::BatteryResolved() ? coop::net::kAtvHostBattery : 0));
     out.count = static_cast<uint8_t>(n);
     std::memcpy(out.modules, mods, sizeof(out.modules));
@@ -233,9 +237,9 @@ bool PublishIfChanged(const std::wstring& key, void* atv, const Vitals& before) 
     ++g_n.published;
     coop::atv_host_judge::OnStatePublished(key);
     DE::Note(DE::kPublished, static_cast<int32_t>(p.stateSeq), now.count, 0, now.fuel, now.health, now.battery);
-    UE_LOGI("atv_host: '%ls' state #%u published -- fuel %.1f health %.1f battery %.1f modules %hs%s%s", key.c_str(),
+    UE_LOGI("atv_host: '%ls' state #%u published -- fuel %.1f health %.1f battery %.1f modules %hs%s%s%s", key.c_str(),
             p.stateSeq, now.fuel, now.health, now.battery, ModulesText(now).c_str(), (now.flags & coop::net::kAtvHostEmpty) ? " empty" : "",
-            (now.flags & coop::net::kAtvHostBroken) ? " broken" : "");
+            (now.flags & coop::net::kAtvHostBroken) ? " broken" : "", (now.flags & coop::net::kAtvHostZapped) ? " zapped" : "");
     return true;
 }
 
