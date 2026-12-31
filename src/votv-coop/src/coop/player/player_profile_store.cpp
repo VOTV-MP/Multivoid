@@ -16,6 +16,7 @@
 #include "ue_wrap/engine/save_browser.h"   // SaveGamesDir, whose files' times pick a set to take
 #include "player_profile_sets.h"  // co-located: a set meeting a save name, on a named folder
 #include "player_profile_files.h"  // co-located: what a profile file is
+#include "player_profile_record.h"  // co-located: the name of a set's record
 #include "player_profile_world.h"  // co-located: the store's world, its set and what it is owed
 
 #include <algorithm>
@@ -299,6 +300,30 @@ void NoteLegacyFolder() {
 }
 
 std::wstring ProfileDirOf(const std::wstring& slot) { return SlotDir(slot).wstring(); }
+
+void SeeWorld() { See(); }
+
+namespace dev {
+
+bool ReadFile(const std::string& id, std::vector<uint8_t>& out, bool* setStands) {
+    See();
+    const fs::path file = g_world.FilePath(Stored(), id);
+    if (setStands) {
+        std::error_code ec;
+        *setStands = !file.empty() && fs::exists(file.parent_path() / record::kFileName, ec);
+    }
+    return !file.empty() && files::ReadBlobFile(file, out) == files::Read::Ok;
+}
+
+bool DropHeld(const std::string& id) {
+    See();
+    const auto it = g_held.find(id);
+    if (g_world.Owed(id) || (it != g_held.end() && (it->second.changed || it->second.uncut))) return false;
+    if (it != g_held.end()) g_held.erase(it);
+    return true;
+}
+
+}  // namespace dev
 
 bool SetsForBackup(const std::wstring& slot, std::vector<SetFiles>& out) {
     return sets::ForBackup(Stored(), slot, out);

@@ -9,6 +9,8 @@
 
 #pragma once
 
+#include "coop/session/disconnect_edge.h"
+
 #include <cstdint>
 
 namespace coop::net {
@@ -21,6 +23,7 @@ void Install(coop::net::Session& session);
 void Tick(coop::net::Session& session);
 // HOST, at a joiner's world-ready edge: the seeds the lanes here owe that slot.
 void ConnectReplayForSlot(int slot);
-void OnDisconnect();
+// A lane that keeps host-owned state takes the edge.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::verb_lanes

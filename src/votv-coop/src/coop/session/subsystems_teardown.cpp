@@ -395,7 +395,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::surface_wash::OnDisconnect();  // the changes not yet sent
     coop::window_draw_stream::OnDisconnect();
     coop::broom_stroke::OnDisconnect();  // with no session the game's broom sweeps as written
-    coop::verb_lanes::OnDisconnect();  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
+    coop::verb_lanes::OnDisconnect(edge);  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
     coop::kerfus_lanes::OnDisconnect();  // and the Kerfus lanes' records and waiting states
     coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
     coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten

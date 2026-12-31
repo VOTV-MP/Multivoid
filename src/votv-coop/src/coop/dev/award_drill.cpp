@@ -22,8 +22,6 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
-#include <filesystem>
-#include <fstream>
 #include <string>
 #include <vector>
 
@@ -109,19 +107,11 @@ void ClientTick(void* me) {
 // ---- the host ----
 
 // Whether the record's file holds `name`.
-bool FileHolds(const std::wstring& name) {
-    std::ifstream in{std::filesystem::path(AS::dev::RecordFile())};
-    std::string want = TheKind() == AW::Kind::Achievement ? "a:" : "v:";
-    for (const wchar_t ch : name) want.push_back(static_cast<char>(ch >= L'A' && ch <= L'Z' ? ch - L'A' + L'a' : ch));
-    for (std::string line; std::getline(in, line);)
-        if (line == want) return true;
-    return false;
-}
+bool FileHolds(const std::wstring& name) { return AS::dev::InFile(TheKind(), name, nullptr); }
 
-// The entry of the fewest steps that pays, that this host has made no progress on and that its record does not hold (an
-// earlier run's record can stand beside the save).
+// The entry of the fewest steps that pays, that this host has made no progress on and that its record's file does not hold
+// (an earlier run's record can stand beside the save).
 bool Pick() {
-    AS::dev::Reread();
     std::vector<AW::Entry> all;
     if (!AW::Entries(TheKind(), all)) return false;
     bool found = false;
@@ -200,7 +190,7 @@ void HostTick(N::Session& s, void* me) {
     case 3:   // the save written: the record read again, and the entry completed a second time
         if (InStep() < kSettleMs) return;
         UE_LOGI("%shost: the world saved, the record's file holds the award: %d", kHead, FileHolds(g_pick.name) ? 1 : 0);
-        AS::dev::Reread();
+        if (!AS::dev::Drop()) return Ends(RV::Outcome::Invalid, "the record was not yet written");
         Say(kH, "complete 2 " + PickName());
         return Next(4);
     case 4:

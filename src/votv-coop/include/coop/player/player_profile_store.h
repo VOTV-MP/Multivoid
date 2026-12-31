@@ -49,7 +49,7 @@ enum class PutOutcome : uint8_t { Stored, Same, Quarantined, InvalidGuid };
 PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson);
 
 // A consumer of the store's world. Called on the game thread, once per lineage serial the store first sees, with that
-// serial, from inside the store call that first reads it (Tick, Put, Get, Quarantine, KeepOriginal, AnythingPending,
+// serial, from inside the store call that first reads it (Tick, SeeWorld, Put, Get, Quarantine, KeepOriginal, AnythingPending,
 // MarkWorldGathered or CutToDisk), after the profiles and quarantines of the world before are dropped and the store counts
 // the serial as its own. Two serials between two store calls announce once, with the newest; a mirror world announces
 // nothing, and a late subscriber is told nothing of a world before it (it reads world_lineage::Observe().serial at its
@@ -59,6 +59,10 @@ PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::st
 // store back. False only for a null function.
 using WorldChangedFn = void (*)(uint32_t serial);
 bool SubscribeWorldChanged(WorldChangedFn fn);
+
+// Runs the store's world check and reads no file: a new world is announced to the subscribers from inside this call, so a
+// consumer that keeps what it read asks it before it trusts that. Game thread.
+void SeeWorld();
 
 // The amender: a function that knows what a profile's items hold and rewrites a blob to the host's numbers. It is applied to a
 // copy of the blob at each place bytes LEAVE the store, the cut to disk and Get, and nowhere else: a Put that completes after
@@ -162,5 +166,14 @@ bool TakeAdoptionNews(std::wstring& from);
 // Boot selftest: a set meeting a save name again, on scratch folders of made-up files in the mod's data
 // folder.
 bool RunSetSelftest();
+
+namespace dev {
+// [dev] A drill's instrument: the bytes of `id`'s FILE in the loaded world's set (not its .bak, not what is held), false
+// while none reads. `setStands`, when given, is whether the set's record (set.txt) stands beside it. Game thread.
+bool ReadFile(const std::string& id, std::vector<uint8_t>& out, bool* setStands);
+// [dev] Drops what is held of `id`, so the next Get reads the file; false, and nothing dropped, while bytes of it have
+// still to be written. Game thread.
+bool DropHeld(const std::string& id);
+}  // namespace dev
 
 }  // namespace coop::player_profile_store

@@ -76,7 +76,7 @@ void ConnectReplayForSlot(int slot) {
     coop::cord_sync::QueueConnectBroadcastForSlot(slot);  // HOST: every corded prop's link to the joiner, then the seed's end
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     coop::drone_call_intent::OnDisconnect();  // its own console button stands
     coop::eraser_press_intent::OnDisconnect();  // its own eraser button stands
     coop::door_verb_intent::OnDisconnect();   // a door's own verbs run where they are used
@@ -90,7 +90,7 @@ void OnDisconnect() {
     coop::desk_verb_intent::OnDisconnect();
     coop::atm_intent::OnDisconnect();
     coop::point_sack_intent::OnDisconnect();
-    coop::award_share::OnDisconnect();
+    coop::award_share::OnDisconnect(edge);  // on LastPeerLeft the host keeps what its record has not taken yet
     coop::prop_nametag::OnDisconnect();
     coop::cord_sync::OnDisconnect();
     coop::coffee_intent::OnDisconnect();   // a coffee device's own press runs where it is made

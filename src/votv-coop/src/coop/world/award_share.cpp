@@ -2,16 +2,17 @@
 
 #include "coop/world/award_share.h"
 
-#include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/items/inventory_wait.h"          // OpenWait, how long a record may stay unreachable
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
-#include "coop/player/player_profile_store.h"   // ProfileDirOf, the record's folder; SubscribeWorldChanged
-#include "coop/player/roster_ledger.h"          // PerSlotState
+#include "coop/player/player_profile_store.h"   // the record's blob (kPaidAwardsId); SubscribeWorldChanged
+#include "coop/player/roster_ledger.h"          // PerSlotState, a claimer's name
+#include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -25,35 +26,45 @@
 #include <atomic>
 #include <chrono>
 #include <cstring>
-#include <filesystem>
-#include <fstream>
 #include <set>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace coop::award_share {
 namespace {
 
 namespace N    = coop::net;
+namespace PS   = coop::player_profile_store;
 namespace R    = ue_wrap::reflection;
 namespace sg   = ue_wrap::script_gate;
 namespace AW   = ue_wrap::awards;
-namespace fs   = std::filesystem;
 
 UE_FACT_FN(kRowAddPoints, "award_share", L"lib_C", L"addPoints", Declared);
 constexpr int kTag = 0x41574431;   // 'AWD1'
 constexpr int kMaxDepth = 6;       // lib addPoints <- mainGamemode.addPoints <- the award's own function, within this
+constexpr auto kAskEvery = std::chrono::seconds(1);   // how often a record that did not answer is asked for again
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;   // the one attempt at the watch, made at Install
 Counts g_counts;
 
-// HOST: the awards this save has paid, as the file's lines ("a:<name>" / "v:<name>", lowercase).
+// HOST: the awards this save has paid, as the record's lines ("a:<name>" / "v:<name>", lowercase).
 using Record = std::set<std::string>;
 Record g_paid;
-Record g_atGather;            // as they stood when the world was last gathered: what a save writes
-std::wstring g_recordSlot;    // the save they stand beside
-bool g_loaded = false;
+bool g_have = false;   // the store has answered for this world: g_paid is what it gave and what joined since
+
+// HOST: a pay the record has not taken yet: the host's own, already paid by the game, or a claim not paid.
+struct Owed {
+    AW::Kind kind = AW::Kind::Achievement;
+    std::string name;
+    bool claim = false;
+    uint8_t slot = 0;   // a claim's sender
+    std::string nick;
+};
+std::vector<Owed> g_owed;
+coop::inventory_wait::OpenWait g_wait;   // since the store first answered Busy
+std::chrono::steady_clock::time_point g_nextAsk{};
 
 // A completion is rare and its pay one row, so the bound is only felt by a flooding client.
 constexpr N::IntentBudget kBudget{2.0f, 4.0f};
@@ -66,7 +77,7 @@ N::RefusalTally g_tally{"award_share"};
 
 const char* What(AW::Kind kind) { return kind == AW::Kind::Achievement ? "achievement" : "advancement"; }
 
-// The name as the wire and the file hold it: printable ASCII, which every name in the game's tables is.
+// The name as the wire and the record hold it: printable ASCII, which every name in the game's tables is.
 std::string Ascii(const std::wstring& name) {
     std::string s;
     for (const wchar_t ch : name) s.push_back(ch >= 0x20 && ch <= 0x7E ? static_cast<char>(ch) : '?');
@@ -79,33 +90,64 @@ std::string Line(AW::Kind kind, const std::string& name) {
     return k;
 }
 
-// Empty for a world with no save file yet, whose record is in memory until its first save.
-fs::path FileIn(const std::wstring& slot) {
-    const std::wstring dir = coop::player_profile_store::ProfileDirOf(slot);
-    return dir.empty() ? fs::path{} : fs::path(dir) / L"awards.txt";
-}
-
-void LoadFrom(const std::wstring& slot) {
-    g_paid.clear();
-    g_recordSlot = slot;
-    g_loaded = true;
-    if (const fs::path path = FileIn(slot); !path.empty()) {
-        std::ifstream in(path);
-        std::string line;
-        while (std::getline(in, line)) {
-            if (!line.empty() && line.back() == '\r') line.pop_back();
-            if (line.size() > 2 && (line[0] == 'a' || line[0] == 'v') && line[1] == ':') g_paid.insert(line);
-        }
+void ParseRecord(const std::vector<uint8_t>& blob, Record& into) {
+    const std::string text(blob.begin(), blob.end());
+    for (size_t at = 0; at < text.size();) {
+        size_t end = text.find('\n', at);
+        if (end == std::string::npos) end = text.size();
+        std::string line = text.substr(at, end - at);
+        at = end + 1;
+        if (!line.empty() && line.back() == '\r') line.pop_back();
+        if (line.size() > 2 && (line[0] == 'a' || line[0] == 'v') && line[1] == ':') into.insert(std::move(line));
     }
-    g_atGather = g_paid;
-    UE_LOGI("award_share: HOST %zu award(s) paid in the save '%s'", g_paid.size(), ue_wrap::log::Text(slot).c_str());
 }
 
-// Read at the first pay or claim of a hosted world.
-void EnsureRecord() {
-    if (!g_loaded) LoadFrom({});
+std::chrono::steady_clock::time_point Now() { return std::chrono::steady_clock::now(); }
+
+// Everything of one world: a new world and the session's end drop it, and the next pay or claim reads the store again.
+void Forget() {
+    g_paid.clear();
+    g_have = false;
+    g_owed.clear();
+    g_wait.Clear();
+    g_nextAsk = {};
+    for (int slot = 0; slot < N::kMaxPeers; ++slot) g_slots[slot] = Slot{};
 }
-void OnWorldChanged(uint32_t) { g_loaded = false; }
+void OnWorldChanged(uint32_t) { Forget(); }
+
+// Whether the record of this world is in g_paid. False while the store cannot answer for it (Busy), asked again by Tick.
+// Past the joiner's own bound it is held back for this world: the list is this session's alone and the file is not touched.
+// Nothing is put into the store before this has answered, so a held record is never replaced by an unread one.
+bool EnsureRecord() {
+    PS::SeeWorld();   // a new world drops what is parsed, from inside this call
+    if (g_have) return true;
+    std::vector<uint8_t> blob;
+    PS::Found found = PS::Get(PS::kPaidAwardsId, blob);
+    if (found == PS::Found::Busy) {
+        if (!g_wait.Over(Now())) return false;
+        PS::HoldBack(PS::kPaidAwardsId, PS::Why::CannotOpen);
+        UE_LOGW("award_share: HOST the record of paid awards cannot be read -- this world goes on with what is paid from "
+                "here, and the file stays as it is");
+        found = PS::Found::HeldBack;
+    }
+    g_paid.clear();
+    if (found == PS::Found::Yes) ParseRecord(blob, g_paid);
+    else if (found == PS::Found::Unreadable) PS::Quarantine(PS::kPaidAwardsId);
+    g_have = true;
+    g_wait.Clear();
+    UE_LOGI("award_share: HOST %zu award(s) paid in this save", g_paid.size());
+    return true;
+}
+
+// The list as the store's blob, which keeps step with the world. A held-back record is refused by the store.
+void Keep() {
+    // The drill's red: the record is never put, so a loaded save pays its awards again.
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::award_save_off);
+    if (s_off) return;
+    std::string text;
+    for (const std::string& line : g_paid) text.append(line).push_back('\n');
+    PS::Put(PS::kPaidAwardsId, std::vector<uint8_t>(text.begin(), text.end()), {});
+}
 
 bool Paid(const std::string& line) {
     // The drill's red: the record is never asked, so an award pays each player who completes it.
@@ -121,9 +163,9 @@ bool AwardOfCall(const sg::Call& c, AW::Kind& kind, std::wstring& name) {
     for (int d = 1; d <= kMaxDepth; ++d) {
         sg::FrameView f;
         if (!sg::FrameAt(c, d, f)) return false;
-        const std::wstring fn = R::ToString(R::NameOf(f.function));
-        const bool ach = _wcsicmp(fn.c_str(), L"progressAchievement") == 0;
-        const bool adv = _wcsicmp(fn.c_str(), L"prAdvanc") == 0;
+        const R::FName& fn = R::NameOf(f.function);
+        const bool ach = R::NameEquals(fn, L"progressAchievement");
+        const bool adv = R::NameEquals(fn, L"prAdvanc");
         if (!ach && !adv) continue;
         const int32_t oi = f.object && f.locals ? R::FindPropertyOffset(f.function, L"ind") : -1;
         if (oi < 0) return false;
@@ -155,7 +197,12 @@ sg::Verdict OnAddPointsPre(const sg::Call& c) {
                 sent ? 1 : 0);
         return sg::Verdict::Cancel;
     }
-    EnsureRecord();
+    if (!EnsureRecord()) {
+        g_owed.push_back(Owed{kind, name, false, 0, {}});
+        UE_LOGI("award_share: HOST the %s '%s' pays while the record is not reachable -- it joins the list when it answers",
+                What(kind), name.c_str());
+        return sg::Verdict::Run;
+    }
     const std::string line = Line(kind, name);
     if (Paid(line)) {
         ++g_counts.duplicates;
@@ -164,40 +211,77 @@ sg::Verdict OnAddPointsPre(const sg::Call& c) {
     }
     g_paid.insert(line);
     ++g_counts.paid;
+    Keep();
     UE_LOGI("award_share: HOST the %s '%s' pays into the balance", What(kind), name.c_str());
     return sg::Verdict::Run;
 }
-
-std::chrono::steady_clock::time_point Now() { return std::chrono::steady_clock::now(); }
 
 void Refuse(uint8_t slot, const char* why) {
     ++g_counts.refused;
     g_tally.Note(slot, why, Now());
 }
 
+// A claim judged against the record, which has answered, and paid. True when it joined the list.
+bool Judge(const Owed& o) {
+    AW::Entry entry;
+    if (!AW::Find(o.kind, std::wstring(o.name.begin(), o.name.end()), entry)) {
+        Refuse(o.slot, "a claim of an entry this game does not have");
+        return false;
+    }
+    const std::string line = Line(o.kind, o.name);
+    // An advancement the host's save holds completed was paid then, before any record: the game keeps it in the save.
+    if (Paid(line) || (o.kind == AW::Kind::Advancement && entry.completed && !g_paid.count(line))) {
+        ++g_counts.duplicates;
+        UE_LOGI("award_share: HOST slot %u's %s '%s' (%s) was paid in this save already -- not paid again",
+                static_cast<unsigned>(o.slot), What(o.kind), o.name.c_str(), o.nick.c_str());
+        return false;
+    }
+    g_paid.insert(line);
+    if (entry.award <= 0) return true;
+    ++g_counts.paid;
+    const bool ok = ue_wrap::economy::AddPoints(entry.award);
+    UE_LOGI("award_share: HOST slot %u's %s '%s' (%s) pays %d into the balance (ok=%d)", static_cast<unsigned>(o.slot),
+            What(o.kind), o.name.c_str(), o.nick.c_str(), entry.award, ok ? 1 : 0);
+    return true;
+}
+
+// The record has answered: what waited joins the list, the host's own first, then the claims judged and paid, and one Put.
+void Settle() {
+    std::vector<Owed> owed;
+    owed.swap(g_owed);
+    bool changed = false;
+    for (const Owed& o : owed) {
+        if (o.claim) continue;
+        if (g_paid.insert(Line(o.kind, o.name)).second) {
+            ++g_counts.paid;
+            changed = true;
+        } else {
+            UE_LOGW("award_share: HOST the %s '%s' paid while the record was not reachable was on it already -- it was paid "
+                    "twice", What(o.kind), o.name.c_str());
+        }
+    }
+    for (const Owed& o : owed)
+        if (o.claim && Judge(o)) changed = true;
+    if (changed) Keep();
+}
+
 void Execute(const N::AwardClaimPayload& p, uint8_t slot) {
-    const std::string name(p.name, p.len);
-    const AW::Kind kind = static_cast<AW::Kind>(p.kind);
+    Owed o;
+    o.kind = static_cast<AW::Kind>(p.kind);
+    o.name.assign(p.name, p.len);
+    o.claim = true;
+    o.slot = slot;
+    o.nick = coop::text::ToUtf8(coop::roster_ledger::DisplayName(slot));
     AW::Entry entry;
     // The drill's red: only the entries of the host's own lists are known, which an entry joins at its first progress.
     static const bool s_listsOnly = coop::config::ResolveFlag(coop::config_registry::rows::award_table_off);
-    if (!AW::Find(kind, std::wstring(name.begin(), name.end()), entry) || (s_listsOnly && !entry.listed))
+    if (!AW::Find(o.kind, std::wstring(o.name.begin(), o.name.end()), entry) || (s_listsOnly && !entry.listed))
         return Refuse(slot, "a claim of an entry this game does not have");
-    EnsureRecord();
-    const std::string line = Line(kind, name);
-    // An advancement the host's save holds completed was paid then, before any record: the game keeps it in the save.
-    if (Paid(line) || (kind == AW::Kind::Advancement && entry.completed && !g_paid.count(line))) {
-        ++g_counts.duplicates;
-        UE_LOGI("award_share: HOST slot %u's %s '%s' was paid in this save already -- not paid again", static_cast<unsigned>(slot),
-                What(kind), name.c_str());
+    if (EnsureRecord() && g_owed.empty()) {
+        if (Judge(o)) Keep();
         return;
     }
-    g_paid.insert(line);
-    if (entry.award <= 0) return;
-    ++g_counts.paid;
-    const bool ok = ue_wrap::economy::AddPoints(entry.award);
-    UE_LOGI("award_share: HOST slot %u's %s '%s' pays %d into the balance (ok=%d)", static_cast<unsigned>(slot), What(kind), name.c_str(),
-            entry.award, ok ? 1 : 0);
+    g_owed.push_back(std::move(o));   // it leaves the slot's queue, so a claimer who leaves is still paid to the balance
 }
 
 }  // namespace
@@ -207,7 +291,7 @@ void Install(N::Session* session) {
     if (g_watchTried) return;
     g_watchTried = true;
     if (coop::config::ResolveFlag(coop::config_registry::rows::award_share_off)) return;
-    coop::player_profile_store::SubscribeWorldChanged(&OnWorldChanged);
+    PS::SubscribeWorldChanged(&OnWorldChanged);
     if (sg::WatchName(kRowAddPoints, kTag, &OnAddPointsPre, nullptr) && sg::NameWatchLive(kRowAddPoints, kTag))
         UE_LOGI("award_share: the watch on lib_C::addPoints is live");
     else
@@ -218,10 +302,20 @@ void Tick(N::Session& session) {
     if (session.role() != N::Role::Host) return;
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
         if (g_slots[slot].queue.empty() || !session.IsSlotWorldReady(slot)) continue;
+        // Run after Serve returns: a claim can meet a new world, which drops the queues.
+        N::AwardClaimPayload head{};
+        bool served = false;
         g_slots[slot].queue.Serve(kBudget, N::NowMs, [&](const N::AwardClaimPayload& p) {
-            Execute(p, slot);
+            head = p;
+            served = true;
             return N::Served::Done;
         });
+        if (served) Execute(head, slot);
+    }
+    // What waits is asked for again once a second, whoever claims or saves, and joins at once when the record has answered.
+    if (!g_owed.empty() && (g_have || Now() >= g_nextAsk)) {
+        g_nextAsk = Now() + kAskEvery;
+        if (EnsureRecord()) Settle();
     }
     if (g_tally.Open()) g_tally.Flush(Now());
 }
@@ -237,48 +331,34 @@ void OnClaim(N::Session& session, const N::AwardClaimPayload& p, uint8_t senderS
     if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxQueued)) Refuse(senderSlot, "the claimer's queue is full");
 }
 
-void OnWorldGathered() {
-    if (g_loaded) g_atGather = g_paid;
-}
-
-void OnWorldSaved(const std::wstring& slot) {
-    // The drill's red: the record is never written, so a loaded save pays its awards again.
-    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::award_save_off);
-    if (!g_loaded || s_off) return;
-    g_recordSlot = slot;
-    if (g_atGather.empty()) return;
-    const fs::path path = FileIn(slot);
-    std::string bytes;
-    for (const std::string& line : g_atGather) bytes.append(line).push_back('\n');
-    std::error_code ec;
-    if (!path.empty()) fs::create_directories(path.parent_path(), ec);
-    if (path.empty() || ec) {
-        UE_LOGW("award_share: HOST the save '%s' has no folder for its award record -- its awards may pay again after a load",
-                ue_wrap::log::Text(slot).c_str());
-        return;
-    }
-    const coop::atomic_file::Result r =
-        coop::atomic_file::Write(path, bytes, coop::atomic_file::Mode::Replace, coop::atomic_file::Sync::ToDisk);
-    if (r.ok()) UE_LOGI("award_share: HOST %zu paid award(s) written with the save '%s'", g_atGather.size(), ue_wrap::log::Text(slot).c_str());
-    else UE_LOGW("award_share: HOST the award record of the save '%s' was not written (%s) -- its awards may pay again after a load",
-                 ue_wrap::log::Text(slot).c_str(), coop::atomic_file::Describe(r).c_str());
-}
-
-bool AnythingPending() { return g_loaded && g_paid != g_atGather; }
-
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     if (g_counts.paid || g_counts.duplicates || g_counts.refused || g_counts.claimed)
         UE_LOGI("award_share: session end -- paid %u, paid before %u, refused %u, claimed %u", g_counts.paid, g_counts.duplicates,
                 g_counts.refused, g_counts.claimed);
     g_counts = Counts{};
     g_tally.Clear();
+    if (edge == coop::subsystems::DisconnectEdge::SessionEnd) Forget();
 }
 
 Counts Read() { return g_counts; }
 
 namespace dev {
-std::wstring RecordFile() { return FileIn(g_recordSlot).wstring(); }
-void Reread() { LoadFrom(g_recordSlot); }
+
+bool InFile(AW::Kind kind, const std::wstring& name, bool* setBeside) {
+    std::vector<uint8_t> blob;
+    if (!PS::dev::ReadFile(PS::kPaidAwardsId, blob, setBeside)) return false;
+    Record lines;
+    ParseRecord(blob, lines);
+    return lines.count(Line(kind, Ascii(name))) != 0;
+}
+
+bool Drop() {
+    if (!g_owed.empty() || !PS::dev::DropHeld(PS::kPaidAwardsId)) return false;
+    g_paid.clear();
+    g_have = false;
+    return true;
+}
+
 }  // namespace dev
 
 }  // namespace coop::award_share

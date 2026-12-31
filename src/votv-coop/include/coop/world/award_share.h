@@ -9,12 +9,17 @@
 // A claim waits for its sender's world to be ready and asks nothing of the player, who may be dead by the time it is
 // served.
 
-// The record is awards.txt beside the save's player profiles, a line per award, and it keeps step with the world as they do
-// (coop/player/player_profile_store): what was paid when the world was gathered is written when the world is saved, so a
-// host that quits without saving loses the points and the record of them together. It goes where the profiles go when a
-// save takes another name, and a new save clears it with them. Join: nothing; the record is the host's. Game thread.
+// The record of what was paid is the profile store's blob kPaidAwardsId, a line per award, so it keeps step with the world
+// as the players' profiles do: what was paid when the world was gathered is written when it is saved, a host that quits
+// without saving loses the points and the record of them together, a save under another name takes it along and a new save
+// clears it. While the store cannot answer for it, the host's own award is paid by the game and a client's claim waits, and
+// both join the list when it does; past the joiner's own bound (inventory_wait::OpenWait) it is held back for this world,
+// the list is this session's alone and nothing is written over the file. Join: nothing; the record is the host's. Game thread.
 
 #pragma once
+
+#include "coop/session/disconnect_edge.h"
+#include "ue_wrap/world/awards.h"
 
 #include <cstdint>
 #include <string>
@@ -28,20 +33,15 @@ namespace coop::award_share {
 
 void Install(coop::net::Session* session);
 
-// HOST: the queued claims paid, at a bounded rate per sender.
+// HOST: the queued claims paid, at a bounded rate per sender; what waits for the record asked for once a second.
 void Tick(coop::net::Session& session);
 
 // HOST: a client's claim, its fields checked and queued.
 void OnClaim(coop::net::Session& session, const coop::net::AwardClaimPayload& p, uint8_t senderSlot);
 
-// HOST: the game gathered the world into its save object; the world was saved as `slot`, its profiles cut there already.
-void OnWorldGathered();
-void OnWorldSaved(const std::wstring& slot);
-
-// HOST: an award paid since the last gather.
-bool AnythingPending();
-
-void OnDisconnect();
+// The counters and their summary line go; on SessionEnd the parsed record and what waits for it go too. A host whose last
+// guest left keeps them.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 struct Counts {
     uint32_t paid = 0;        // HOST: awards paid into the balance (its own and clients')
@@ -52,9 +52,12 @@ struct Counts {
 Counts Read();
 
 namespace dev {
-// [dev] The drill's: the record's file, and the record in memory dropped and read from it, as a load of the save does.
-std::wstring RecordFile();
-void Reread();
+// [dev] The drill's. Whether the record's FILE holds the award's line; `setBeside`, when given, is whether the set's record
+// (set.txt) stands beside that file.
+bool InFile(ue_wrap::awards::Kind kind, const std::wstring& name, bool* setBeside);
+// [dev] The parsed record and the held blob are dropped, so the next pay or claim reads the file; false while something of
+// the record has still to be written or to join it.
+bool Drop();
 }  // namespace dev
 
 }  // namespace coop::award_share

@@ -32,10 +32,13 @@ The game lists an entry in a save only from its first progress on, so the host l
 (`list_achievements`, `list_advancements`), not in its own lists. An advancement the host's save already holds
 completed was paid then.
 
-The record of paid awards is `awards.txt` beside the save's player profiles and keeps step with the world as they
-do ([players.md](players.md)): what was paid when the world was gathered is written when it is saved. A host that quits without
-saving loses the points and the record together, a quicksave takes the record along, and a new save under a
-deleted save's name starts without it.
+The record of paid awards is a file of the save's own in the save's folder of stored players, and keeps step with the
+world as they do ([players.md](players.md)): what was paid when the world was gathered is written when it is saved. A
+host that quits without saving loses the points and the record together, a quicksave and a copy of the save take the
+record along, a new save under a deleted save's name starts without it, and a save that takes another save's stored
+players does not take it. While the record cannot be read the host's own award is paid and a client's claim waits; after
+ten seconds the session goes on with what it pays itself and leaves the file as it is. A host alone pays and records its
+awards as ever.
 
 `[V]` `coop/dev/award_drill` (arms `achievement`, `advancement`, `save`; reds `award_share_off`,
 `award_table_off`, `award_record_off`, `award_save_off`).
@@ -376,7 +379,6 @@ in the log.
 | Map-placed coins are not enrolled as host-owned world actors. Their local collection can temporarily credit only the client until the host's balance changes | `[RD]` `coop/items/coingun_collect` leaves non-mirrored map coins native |
 | A coin mirror whose host coin is already gone is not cleared by a press: the press forwards, the host finds nothing to collect and answers nothing, and the mirror stays until the world actor's destroy removes it | `[RD]` `coop/items/coingun_collect` cancels the press and the host's unresolved branch only logs |
 | A client's earnings from a chest reach only its own machine and are erased by the host's next broadcast | `[V]` `coop/world/balance_sync` is one-way |
-| A client's claim of an award is believed: a modified game can claim each award once per save | `[RD]` `coop/world/award_share` |
 | An achievement the host completed while playing without hosting is in no record, so a client who completes it later is paid for it | `[RD]` `coop/world/award_share`; an advancement is in the save and is not |
 | A slot change reaches the other peer on the next poll, so up to a second plus the round trip. A player who reaches a box inside that window acts on the slot as it was: an eject of a disc the other peer has just inserted answers "No floppy disc in the slot" and is not retried. A client's insert into a slot the host has just filled is refused when the claim lands, and the client's disc comes back out of its slot as a world prop | `[V]` the lane polls at 1 Hz (`coop/interactables/floppy_slot_sync`); a faster poll would narrow the window rather than close it. `[?]` the refusal and the eject-back, until the disc race drill is run |
 | A peer that ejects a disc and inserts another inside one poll reads to the host as two discs contesting one slot: the claim carries the outcome, not the disc it replaces, so the ejected disc stands twice | `[?]` the host cannot tell this from a race (`coop/interactables/floppy_slot_eject_back`); the root is a base key on the claim, a wire change |
