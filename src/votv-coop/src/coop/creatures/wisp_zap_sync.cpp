@@ -69,9 +69,9 @@ void Send(N::Session& s, uint32_t cue, const ue_wrap::FVector& at) {
 // The zap's beam call, inside its BeginPlay. HOST: its place and the beam's end go to every client. CLIENT: the shown zap
 // drew its beam, which is what the drill counts.
 sg::Verdict OnBeamPre(void* /*component*/, void* source, const uint8_t* parms) {
-    if (!parms || g_offPoint < 0 || !WZ::IsZap(source)) return sg::Verdict::Run;
+    if (!parms || g_offPoint < 0) return sg::Verdict::Run;
     N::Session* const s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected()) return sg::Verdict::Run;
+    if (!s || !s->connected() || !WZ::IsZap(source)) return sg::Verdict::Run;
     if (s->role() != N::Role::Host) {
         const uint32_t n = ++g_zaps;
         if (n == 1 || (n & (n - 1)) == 0) UE_LOGI("wisp_zap: the host's zap drew its beam here (%u)", n);
