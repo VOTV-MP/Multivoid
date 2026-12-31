@@ -46,6 +46,8 @@ With two relays or more the challenge's answer lists them (`relays`: `id` and `a
 send `relay_ms` (an object, id to whole milliseconds, 0 to 2000 counts) and `relay_wish` (an id) with its
 create. The lobby gets the wish if it has a number, else the least number (a tie by list order), else
 the first. That one relay serves the whole lobby: the create, every renewal and every join.
+Several relays need public IPv4 addresses: a host measures no other kind, so a relay named by DNS or by
+a private address is not picked over one that answers.
 
 ## Build
 

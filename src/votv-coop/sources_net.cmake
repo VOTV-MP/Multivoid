@@ -70,6 +70,8 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/lobby_announcer_code.cpp
     src/coop/net/lobby_announcer_events.cpp
     src/coop/net/lobby_create.cpp
+    src/coop/net/relay_ping.cpp
+    src/coop/net/relay_ping_selftest.cpp
     src/coop/net/announce_body.cpp
     src/coop/net/endpoint_log.cpp
     src/coop/net/master_slots.cpp

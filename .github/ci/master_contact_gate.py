@@ -29,8 +29,9 @@ WHAT IT HOLDS:
      and must be a deliberate, reviewed act.
 
   4. Every way OUT of the process is named. WinHttp* is called only in the HTTP client, the name
-     resolvers and WSAStartup only in the signaling pair, so a new file that dials a host by some
-     other API (a resolver, an Internet* call, a download helper) fails here and not in review.
+     resolvers only in the signaling pair and WSAStartup only there and in the relay measure, so a new
+     file that dials a host by some other API (a resolver, an Internet* call, a download helper) fails
+     here and not in review.
 
   5. The refusal is PRESENT where the contact is made: the HTTP client and the signaling resolver
      each ask `online_services::MayContact(`, and the master slots read `online_services::On(`.
@@ -140,6 +141,9 @@ HTTP_CLIENT = "coop/net/http_client.cpp"
 SIGNALING_CLIENT = "coop/net/signaling_client.cpp"
 SIGNALING_RESOLVE = "coop/net/signaling_resolve.cpp"
 SIGNALING_PAIR = {SIGNALING_CLIENT, SIGNALING_RESOLVE}
+# The host's measure of the relays its master lists: UDP to those relays' own ports, made only while a
+# hosted game's lobby is being created.
+RELAY_PING = "coop/net/relay_ping.cpp"
 # name -> (call pattern, the files that may call it). The resolvers live in the resolve file and
 # WSAStartup in the client, which is where each is today; the others have no caller, and the
 # signaling pair is the only place one could be admitted.
@@ -147,7 +151,7 @@ OTHER_WAYS_OUT = {
     "WinHttp*": (re.compile(r"\bWinHttp[A-Z]\w*\s*\("), {HTTP_CLIENT}),
     "getaddrinfo / GetAddrInfo* / gethostbyname": (
         re.compile(r"\b(?:getaddrinfo|GetAddrInfo\w*|gethostbyname)\s*\("), {SIGNALING_RESOLVE}),
-    "WSAStartup": (re.compile(r"\bWSAStartup\s*\("), {SIGNALING_CLIENT}),
+    "WSAStartup": (re.compile(r"\bWSAStartup\s*\("), {SIGNALING_CLIENT, RELAY_PING}),
     "DnsQuery*": (re.compile(r"\bDnsQuery\w*\s*\("), SIGNALING_PAIR),
     "InternetOpen*": (re.compile(r"\bInternetOpen\w*\s*\("), SIGNALING_PAIR),
     "URLDownload*": (re.compile(r"\bURLDownload\w*\s*\("), SIGNALING_PAIR),
