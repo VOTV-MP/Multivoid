@@ -3,8 +3,10 @@
 
 list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/ask_stuck_drill.cpp
+    src/coop/dev/ask_stuck_drill_again.cpp
     src/coop/dev/ask_stuck_drill_guest.cpp
     src/coop/dev/ask_stuck_drill_host.cpp
+    src/coop/dev/ask_stuck_drill_take.cpp
     src/coop/dev/ask_stuck_drill_world.cpp
     src/coop/dev/break_blast_drill.cpp
     src/coop/dev/charger_drill.cpp

@@ -12,8 +12,8 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::ask_stuck_drill::detail {
 
-// The host-side cause an arm holds. The row's words are ArmName's.
-enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate };
+// The host-side cause an arm holds, or `again`: a second hosted world in one process. The row's words are ArmName's.
+enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again };
 Arm CurrentArm();               // resolved once
 const char* ArmName(Arm arm);
 
@@ -60,7 +60,9 @@ inline uint32_t AskEndArg(int index, End end, uint64_t ms) {
 enum class Miss : uint32_t {
     None = 0,
     GuestNeverReady, Spawn, NoEid, Fill, ContentsNeverSent, NoCopy, VerbDidNotRun, RanUnasked, AskNeverClosed,
-    ClosedBlind, Baseline, BaselineLeft, GuestSilent, QueueNeverDrained, CauseAbsent, Count,
+    ClosedBlind, Baseline, BaselineLeft, GuestSilent, QueueNeverDrained, CauseAbsent,
+    // the arm `again`
+    NoSaveSlot, ReloadFailed, HostRefused, NeverHostedAgain, NeverJoinedAgain, Count,
 };
 
 // ---- words and the verdict (ask_stuck_drill.cpp) ----
@@ -69,8 +71,22 @@ void Fact(const char* fmt, ...);
 void Send(Word word, uint32_t arg = 0);
 bool NextWord(Word& word, uint32_t& arg);     // the next unread word of this session
 void Invalid(Miss what);                      // the host says the verdict; the guest tells the host
+void InvalidHere(Miss what);                  // this peer says the verdict: no session carries a word
 void Verdict(bool pass, const char* letters); // host: PASS or FAIL with the letters
 bool Over();                                  // a verdict was said or sent: no later step runs
+
+// An element id as two words, its index in the arguments' top byte. True when `word` was one of them.
+inline void SendEid(int index, uint32_t eid) {
+    Send(Word::PropLow, (static_cast<uint32_t>(index) << 16) | (eid & 0xFFFFu));
+    Send(Word::PropHigh, (static_cast<uint32_t>(index) << 16) | (eid >> 16));
+}
+inline bool ReadEid(Word word, uint32_t arg, uint32_t (&eids)[kProps + 1]) {
+    const uint32_t index = (arg >> 16) & 0xFFu;
+    if ((word != Word::PropLow && word != Word::PropHigh) || index > kProps) return false;
+    if (word == Word::PropLow) eids[index] = arg & 0xFFFFu;
+    else eids[index] |= (arg & 0xFFFFu) << 16;
+    return true;
+}
 
 // ---- this peer's world (ask_stuck_drill_world.cpp) ----
 void* Me();
@@ -91,11 +107,31 @@ bool PressSwitch(void* sw);                   // the switch's own use
 void SayChat();                               // the host's line
 bool ChatHere();                              // the line is in this peer's chat store
 
+// ---- one take of the guest's (ask_stuck_drill_take.cpp) ----
+struct Ended {
+    End end = End::None;
+    int reason = 0;   // the host's refusal, when it answered one
+    uint64_t ms = 0;
+};
+Miss TakePress(uint32_t eid, bool hold);      // the game's own take, or hold; Miss::None when it ran
+bool TakePoll(Ended& out, Miss& miss);        // true once the take pressed last has ended
+void DescribeEnd(const Ended& e, char* out, size_t size);
+
 // ---- the two peers (ask_stuck_drill_host.cpp, ask_stuck_drill_guest.cpp) ----
+// HOST: the guest's world is ready and its body has a pose; both places read.
+bool GuestStands(coop::net::Session& session, ue_wrap::FVector& me, ue_wrap::FVector& guest);
+bool GuestWorldStands();                      // GUEST: this world is loaded and announced
+bool CopyTakeable(uint32_t eid, bool hold);   // GUEST: the copy stands and the game would take it
 void HostTick(coop::net::Session& session);
 void HostLetGo(coop::net::Session* session);  // every cause this peer holds is let go
 void HostReset();
 void GuestTick(coop::net::Session& session);
 void GuestReset();
+
+// ---- the arm `again` (ask_stuck_drill_again.cpp) ----
+void AgainHostTick(coop::net::Session& session);
+void AgainGuestTick(coop::net::Session& session);
+void AgainNoSession(coop::net::Session& session);   // every frame no session runs
+void AgainSessionEnded(coop::net::Session* session);
 
 }  // namespace coop::dev::ask_stuck_drill::detail

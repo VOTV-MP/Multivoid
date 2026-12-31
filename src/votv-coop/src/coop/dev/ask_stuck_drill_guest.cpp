@@ -1,7 +1,7 @@
-// coop/dev/ask_stuck_drill_guest.cpp -- the guest's side: it binds the host's crowbars, takes the first, and on the
-// host's word asks for four more by the game's own take, each once the last record is closed, saying how each ended and
-// after how long, and whether the host's chat line and switch reached it while the cause was held. After the let-go it
-// asks for one more. Under the ready and gate causes no word of the host's reaches it, so the four asks run on its own.
+// coop/dev/ask_stuck_drill_guest.cpp -- the guest's side of the held causes: it binds the host's crowbars, takes the
+// first, and on the host's word asks for four more, each once the last record is closed, saying how each ended and after
+// how long, and whether the host's chat line and switch reached it while the cause was held. After the let-go it asks for
+// one more. Under the ready and gate causes no word of the host's reaches it, so the four asks run on its own.
 
 #include "ask_stuck_drill_detail.h"
 
@@ -14,35 +14,30 @@
 #include "coop/session/net_pump.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
 
 namespace coop::dev::ask_stuck_drill::detail {
 
+bool GuestWorldStands() {
+    return coop::net_pump::HasAnnouncedWorldReady() && !coop::join_progress::Active() &&
+           coop::join_membership_sweep::HasLoadTailQuiesced() && Me();
+}
+
+bool CopyTakeable(uint32_t eid, bool hold) {
+    namespace PAD = coop::dev::prop_act_drill::detail;
+    return PAD::MirrorGatherable(CopyOf(eid), hold ? PAD::Verb::Hold : PAD::Verb::Pocket);
+}
+
 namespace {
 
-namespace RQ  = coop::prop_act_request;
-namespace PAD = coop::dev::prop_act_drill::detail;
-namespace E   = ue_wrap::engine;
-using coop::net::PropActReason;
+namespace RQ = coop::prop_act_request;
 
 enum class St { Setup, Bind, Asking, WaitGo, WaitLetGo, WaitAfter, Over };
-
-// The ask whose record is open.
-struct Open {
-    int index = 0;
-    uint32_t eid = 0;
-    uint16_t id = 0;
-    uint64_t at = 0;
-    uint32_t refused[coop::net::kPropActReasons] = {};
-    size_t expired = 0;
-};
 
 St g_st = St::Setup;
 uint64_t g_since = 0;                  // the step's start, for its bound
 uint32_t g_eid[kProps + 1] = {};       // [0] is the box, 0 outside the contents arm
 uint32_t g_switchHash = 0;
-Open g_open;
+int g_index = 0;                       // the ask under way
 bool g_heldCommits = false;
 ue_wrap::CachedObjRef g_switch;
 bool g_watching = false;               // the chat line and the switch are watched
@@ -65,14 +60,6 @@ void Missing(Miss what) {
 
 // The box is the second ask of the contents arm; every other is a crowbar.
 int SlotOfAsk(int index) { return CurrentArm() == Arm::Contents && index == kFirstAsk ? kBoxIndex : index; }
-
-const char* ReasonName(int reason) {
-    static const char* const kNames[] = {"granted", "gone", "wrong family", "held", "out of reach", "queue full", "dead"};
-    static_assert(sizeof(kNames) / sizeof(kNames[0]) == coop::net::kPropActReasons);
-    return reason >= 0 && reason < coop::net::kPropActReasons ? kNames[reason] : "?";
-}
-
-void Press(int index);
 
 void Observe() {
     if (!g_watching) return;
@@ -97,24 +84,30 @@ void Observe() {
     }
 }
 
-// The open ask ended as `end`: said, reported, and the next step taken.
-void Finish(End end, int reason) {
-    const int index = g_open.index;
-    const uint64_t ms = Now() - g_open.at;
-    const char* const how = end == End::Granted ? "granted"
-                            : end == End::Waited ? "not asked by the wait"
-                            : end == End::AtOnce ? "not asked at once"
-                                                 : "refused ";
-    Fact("guest: ask %d eid %u -> %s%s after %llu ms", index, g_open.eid, how,
-         end == End::QueueFull || end == End::Refused ? ReasonName(reason) : "",
-         static_cast<unsigned long long>(ms));
-    if (index == 1) {
-        Send(Word::Baseline, static_cast<uint32_t>(end));
+// The game's own take of the ask's prop; the watch on it asks the host and cancels it.
+void Press(int index) {
+    const int slot = SlotOfAsk(index);
+    g_index = index;
+    if (index == kFirstAsk) g_askStart = Now();
+    const Miss miss = TakePress(g_eid[slot], slot == kBoxIndex);
+    if (miss != Miss::None) return Missing(miss);
+    if (index >= kFirstAsk && index <= kLastAsk) Send(Word::AskMade, static_cast<uint32_t>(index));
+    Go(St::Asking);
+}
+
+// The open ask ended: said, reported, and the next step taken.
+void Finish(const Ended& e) {
+    char how[64];
+    DescribeEnd(e, how, sizeof(how));
+    Fact("guest: ask %d eid %u -> %s after %llu ms", g_index, g_eid[SlotOfAsk(g_index)], how,
+         static_cast<unsigned long long>(e.ms));
+    if (g_index == 1) {
+        Send(Word::Baseline, static_cast<uint32_t>(e.end));
         return Go(St::WaitGo);
     }
-    Send(Word::AskEnd, AskEndArg(index, end, ms));
-    if (index < kLastAsk) return Press(index + 1);
-    if (index == kLastAsk) {
+    Send(Word::AskEnd, AskEndArg(g_index, e.end, e.ms));
+    if (g_index < kLastAsk) return Press(g_index + 1);
+    if (g_index == kLastAsk) {
         Observe();
         const char* const chat = g_chatCame ? "came" : "held";
         const char* const world = g_groupStart < 0 ? "unread" : g_worldCame ? "came" : "held";
@@ -125,71 +118,25 @@ void Finish(End end, int reason) {
     g_st = St::Over;
 }
 
-// The game's own take of the ask's prop; the watch on it asks the host and cancels it.
-void Press(int index) {
-    const int slot = SlotOfAsk(index);
-    void* const copy = CopyOf(g_eid[slot]);
-    if (!copy || !Me()) return Missing(Miss::NoCopy);
-    g_open = Open{};
-    g_open.index = index;
-    g_open.eid = g_eid[slot];
-    for (int r = 0; r < coop::net::kPropActReasons; ++r)
-        g_open.refused[r] = RQ::dev::RefusedCount(static_cast<PropActReason>(r));
-    g_open.expired = RQ::dev::ExpiredPending();
-    g_open.at = Now();
-    if (index == kFirstAsk) g_askStart = g_open.at;
-    bool flag = false;
-    const bool ran = slot == kBoxIndex ? E::CallMainPlayerHoldObject(Me(), copy, flag)
-                                       : E::CallPutObjectInventory2(Me(), copy, false, flag);
-    if (!ran) return Missing(Miss::VerbDidNotRun);
-    g_open.id = RQ::dev::PendingId();
-    if (index >= kFirstAsk && index <= kLastAsk) Send(Word::AskMade, static_cast<uint32_t>(index));
-    if (g_open.id) return Go(St::Asking);
-    if (!CopyOf(g_open.eid)) return Missing(Miss::RanUnasked);
-    Finish(End::AtOnce, 0);
-}
-
-// The record closed: a refusal the client took, a granted replay that took the copy, or a wait that ran out.
-void Closed() {
-    for (int r = 1; r < coop::net::kPropActReasons; ++r) {
-        if (RQ::dev::RefusedCount(static_cast<PropActReason>(r)) <= g_open.refused[r]) continue;
-        return Finish(r == static_cast<int>(PropActReason::QueueFull) ? End::QueueFull : End::Refused, r);
-    }
-    if (!CopyOf(g_open.eid)) return Finish(End::Granted, 0);
-    if (RQ::dev::ExpiredPending() > g_open.expired) return Finish(End::Waited, 0);
-    Missing(Miss::ClosedBlind);
-}
-
 void Words() {
     Word w{};
     uint32_t a = 0;
     while (g_st == St::Setup && NextWord(w, a)) {
-        const uint32_t index = (a >> 16) & 0xFFu;
-        switch (w) {
-        case Word::PropLow:
-            if (index <= kProps) g_eid[index] = a & 0xFFFFu;
-            break;
-        case Word::PropHigh:
-            if (index <= kProps) g_eid[index] |= (a & 0xFFFFu) << 16;
-            break;
-        case Word::Switch: g_switchHash = a; break;
-        case Word::Prepare: return Go(St::Bind);
-        default: break;
-        }
+        if (ReadEid(w, a, g_eid)) continue;
+        if (w == Word::Switch) g_switchHash = a;
+        else if (w == Word::Prepare) return Go(St::Bind);
     }
 }
 
 // Every copy stands, takeable: not parked by the host's drive, and a crowbar passes the game's own gather test.
 void Bind() {
-    if (!coop::net_pump::HasAnnouncedWorldReady() || coop::join_progress::Active() ||
-        !coop::join_membership_sweep::HasLoadTailQuiesced() || !Me()) {
+    if (!GuestWorldStands()) {
         if (Late()) Missing(Miss::NoCopy);
         return;
     }
     for (int i = kBoxIndex; i <= kProps; ++i) {
         if (i == kBoxIndex && CurrentArm() != Arm::Contents) continue;
-        void* const copy = CopyOf(g_eid[i]);
-        if (!PAD::MirrorGatherable(copy, i == kBoxIndex ? PAD::Verb::Hold : PAD::Verb::Pocket)) {
+        if (!CopyTakeable(g_eid[i], i == kBoxIndex)) {
             if (Late()) Missing(Miss::NoCopy);
             return;
         }
@@ -234,7 +181,7 @@ void WaitWord(Word want) {
 
 }  // namespace
 
-void GuestTick(coop::net::Session& session) {
+void GuestTick(coop::net::Session&) {
     Observe();
     switch (g_st) {
     case St::Setup:
@@ -243,10 +190,16 @@ void GuestTick(coop::net::Session& session) {
         if (g_st == St::Setup && Late(kJoinBoundMs)) Missing(Miss::GuestSilent);
         return;
     case St::Bind: return Bind();
-    case St::Asking:
-        if (RQ::dev::PendingId() != g_open.id) return Closed();
-        if (Late()) Missing(Miss::AskNeverClosed);
-        return;
+    case St::Asking: {
+        Ended e;
+        Miss miss{};
+        if (!TakePoll(e, miss)) {
+            if (Late()) Missing(Miss::AskNeverClosed);
+            return;
+        }
+        if (miss != Miss::None) return Missing(miss);
+        return Finish(e);
+    }
     case St::WaitGo: return WaitWord(Word::Go);
     case St::WaitLetGo: return WaitWord(Word::LetGo);
     case St::WaitAfter: return WaitWord(Word::After);
@@ -261,7 +214,7 @@ void GuestReset() {
     g_since = 0;
     for (auto& e : g_eid) e = 0;
     g_switchHash = 0;
-    g_open = Open{};
+    g_index = 0;
     g_switch.Set(nullptr);
     g_watching = g_chatCame = g_worldCame = false;
     g_groupStart = -1;

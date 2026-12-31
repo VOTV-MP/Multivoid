@@ -24,11 +24,10 @@ namespace {
 
 coop::net::Session* g_session = nullptr;
 bool g_installed = false, g_over = false;
+bool g_hostPeer = false;   // this process's role, kept past the session's end
 uint32_t g_markBase = 0, g_read = 0;
 
 constexpr char kTag[] = "ask-stuck";
-
-bool IsHost() { return g_session && g_session->role() == coop::net::Role::Host; }
 
 const char* Text(detail::Miss m) {
     static const char* const kText[] = {
@@ -48,6 +47,11 @@ const char* Text(detail::Miss m) {
         "a peer did not answer",
         "the host's ask queue never emptied after the cause was let go",
         "the cause did not happen",
+        "the host serves no save slot to load again",
+        "the save did not load again",
+        "the host could not be started again",
+        "the second hosted world never came up",
+        "the guest could not join again",
     };
     static_assert(sizeof(kText) / sizeof(kText[0]) == static_cast<size_t>(detail::Miss::Count));
     const auto i = static_cast<size_t>(m);
@@ -61,7 +65,7 @@ namespace detail {
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ask_stuck_drill);
-        for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate})
+        for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again})
             if (v == ArmName(a)) return a;
         return Arm::Off;
     }();
@@ -75,6 +79,7 @@ const char* ArmName(Arm arm) {
     case Arm::Body:        return "body";
     case Arm::Contents:    return "contents";
     case Arm::Gate:        return "gate";
+    case Arm::Again:       return "again";
     case Arm::Off:         break;
     }
     return "off";
@@ -121,14 +126,21 @@ bool NextWord(Word& word, uint32_t& arg) {
 
 void Invalid(Miss what) {
     if (g_over) return;
+    if (g_hostPeer) {
+        InvalidHere(what);
+        return;
+    }
     g_over = true;
     Fact("not measured: %s", Text(what));
-    if (IsHost()) {
-        HostLetGo(g_session);
-        coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid, "%s", Text(what));
-    } else {
-        Send(Word::Missed, static_cast<uint32_t>(what));
-    }
+    Send(Word::Missed, static_cast<uint32_t>(what));
+}
+
+void InvalidHere(Miss what) {
+    if (g_over) return;
+    g_over = true;
+    Fact("not measured: %s", Text(what));
+    HostLetGo(g_session);
+    coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid, "%s", Text(what));
 }
 
 void Verdict(bool pass, const char* letters) {
@@ -153,19 +165,37 @@ void Tick(coop::net::Session* session) {
     if (detail::CurrentArm() == detail::Arm::Off || !session || !session->running()) return;
     g_session = session;
     Install();
+    g_hostPeer = session->role() == coop::net::Role::Host;
     if (g_over) return;
-    if (IsHost()) detail::HostTick(*session);
-    else if (session->connected()) detail::GuestTick(*session);
+    const bool again = detail::CurrentArm() == detail::Arm::Again;
+    if (g_hostPeer) {
+        if (again) detail::AgainHostTick(*session);
+        else detail::HostTick(*session);
+    } else if (session->connected()) {
+        if (again) detail::AgainGuestTick(*session);
+        else detail::GuestTick(*session);
+    }
+}
+
+void OnNoSession(coop::net::Session& session) {
+    if (detail::CurrentArm() != detail::Arm::Again || g_over) return;
+    g_session = &session;
+    detail::AgainNoSession(session);
 }
 
 void OnDisconnect() {
     if (detail::CurrentArm() == detail::Arm::Off) return;
+    g_markBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kAskStuck);
+    g_read = 0;
+    // The arm `again` spans two sessions: its steps and its verdict outlive the first one's end.
+    if (detail::CurrentArm() == detail::Arm::Again) {
+        detail::AgainSessionEnded(g_session);
+        return;
+    }
     detail::HostLetGo(g_session);
     detail::HostReset();
     detail::GuestReset();
     g_over = false;
-    g_markBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kAskStuck);
-    g_read = 0;
 }
 
 }  // namespace coop::dev::ask_stuck_drill

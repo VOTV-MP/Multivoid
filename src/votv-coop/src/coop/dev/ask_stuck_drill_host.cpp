@@ -24,11 +24,19 @@
 
 namespace coop::dev::ask_stuck_drill::detail {
 
+bool GuestStands(coop::net::Session& session, ue_wrap::FVector& me, ue_wrap::FVector& guest) {
+    if (!session.IsSlotWorldReady(kGuestSlot) || !coop::prop_snapshot::IsBracketClosed(kGuestSlot) ||
+        coop::join_window_baseline::IsLateWindowOpen(kGuestSlot) || !Me() ||
+        !ue_wrap::engine::TryGetActorLocation(Me(), me))
+        return false;
+    coop::RemotePlayer* const puppet = coop::players::Registry::Get().Puppet(kGuestSlot);
+    return puppet && puppet->valid() && puppet->HasPose() && puppet->TryGetLocation(guest);
+}
+
 namespace {
 
 namespace PAH = coop::prop_act_host;
 namespace CC  = coop::props::container_contents_sync;
-namespace E   = ue_wrap::engine;
 constexpr uint8_t kGuest = static_cast<uint8_t>(kGuestSlot);
 
 enum class St { Arm, Eids, Baseline, BaselineGone, Ready, Held, Released, After };
@@ -56,17 +64,10 @@ uint32_t Waited(PAH::WaitCause c) {
     return PAH::WaitsOf(kGuestSlot, c) - g_waitsBase[static_cast<int>(c)];
 }
 
-bool GuestAt(ue_wrap::FVector& out) {
-    coop::RemotePlayer* const guest = coop::players::Registry::Get().Puppet(kGuestSlot);
-    return guest && guest->valid() && guest->HasPose() && guest->TryGetLocation(out);
-}
-
 // Wait for the guest's world and body, then put everything down.
 void Setup(coop::net::Session& session) {
     ue_wrap::FVector me{}, guest{};
-    if (!session.IsSlotWorldReady(kGuestSlot) || !coop::prop_snapshot::IsBracketClosed(kGuestSlot) ||
-        coop::join_window_baseline::IsLateWindowOpen(kGuestSlot) || !Me() || !E::TryGetActorLocation(Me(), me) ||
-        !GuestAt(guest)) {
+    if (!GuestStands(session, me, guest)) {
         if (Late(kJoinBoundMs)) Invalid(Miss::GuestNeverReady);
         return;
     }
@@ -112,8 +113,7 @@ void Publish() {
     }
     for (int i = kBoxIndex; i <= kProps; ++i) {
         if (!g_eid[i]) continue;
-        Send(Word::PropLow, (static_cast<uint32_t>(i) << 16) | (g_eid[i] & 0xFFFFu));
-        Send(Word::PropHigh, (static_cast<uint32_t>(i) << 16) | (g_eid[i] >> 16));
+        SendEid(i, g_eid[i]);
     }
     Send(Word::Switch, g_switch.Get() ? g_switchHash : 0u);
     Send(Word::Prepare);
@@ -130,6 +130,7 @@ void Hold(coop::net::Session& session) {
     case Arm::Contents: CC::dev::HoldOwed(g_eid[kBoxIndex], true); break;
     case Arm::Gate:     session.OpenJoinGateForSnapshot(kGuestSlot); break;
     case Arm::Reservation:   // the guest holds its own commit
+    case Arm::Again:         // holds nothing, and ticks in its own unit
     case Arm::Off:
         break;
     }
@@ -144,6 +145,7 @@ bool CauseHappened(coop::net::Session& session) {
     case Arm::Body:        return Waited(PAH::WaitCause::NoBody) > 0;
     case Arm::Contents:    return Waited(PAH::WaitCause::Contents) > 0;
     case Arm::Gate:        return !session.SlotBacklogClear(kGuestSlot);
+    case Arm::Again:
     case Arm::Off:         break;
     }
     return false;
@@ -279,6 +281,7 @@ void HostLetGo(coop::net::Session* session) {
         if (session) session->CloseJoinGate(kGuestSlot);
         break;
     case Arm::Reservation:
+    case Arm::Again:
     case Arm::Off:
         break;
     }
