@@ -318,12 +318,16 @@ bool FitCensus(void* actor, uint8_t family, uint8_t slot, std::optional<Tally>& 
     return false;
 }
 
+// The term that refused the request just judged, for the log; kCount when none did.
+Tally g_fitWhy = Tally::kCount;
+
 // The request's verdict on its act: the first term that refuses is tallied; the reply stays WrongFamily. A verb byte
 // that names no verb is refused here as a second defence and not tallied: OnRequest tallied it on arrival.
 bool FamilyFits(void* actor, uint8_t family, uint8_t slot) {
     std::optional<Tally> why;
     if (FitCensus(actor, family, slot, why)) return true;
     if (why && *why != Tally::FitBadFamily) ++g_tally[static_cast<int>(*why)];
+    g_fitWhy = why.value_or(Tally::kCount);
     return false;
 }
 
@@ -372,7 +376,10 @@ bool RegisteredFits(const coop::prop_act_families::Family& fam, uint8_t slot, co
     const std::optional<Tally> why = fam.judge(*g_session, slot, q.req, actor);
     g_handAtArrival = nullptr;
     g_fitWait = why && *why == Tally::FitFamilyWait;
-    if (why && !g_fitWait) ++g_tally[static_cast<int>(*why)];
+    if (why && !g_fitWait) {
+        ++g_tally[static_cast<int>(*why)];
+        g_fitWhy = *why;
+    }
     g_fitBudget = why && *why == Tally::FitFamilyBudget;
     return !why;
 }
@@ -389,6 +396,7 @@ bool Answer(uint8_t slot, const coop::net::PropActReplyPayload& reply) {
 // what the wait needs.
 void ReadInputs(uint8_t slot, const Queued& q, internal::ActInputs& in, void*& actor, float& dist, float& allowed) {
     g_fitBudget = false;
+    g_fitWhy = Tally::kCount;
     g_fitWait = false;
     g_waitFeedback = false;
     in.worldReady = g_session->IsSlotWorldReady(slot);
@@ -500,8 +508,10 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
         g_refusals.Note(slot, budget ? "over the family's budget" : internal::VerdictName(v), Now());
     }
     const char* const outcome = v == internal::ActVerdict::Grant && !sent ? "grant-unsent" : internal::VerdictName(v);
-    UE_LOGI("prop_act: slot %u family %u eid %u -> %s (dist %.0f of %.0f uu)", static_cast<unsigned>(slot),
-            static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid), outcome, dist, allowed);
+    const bool named = v == internal::ActVerdict::WrongFamily && g_fitWhy != Tally::kCount;
+    UE_LOGI("prop_act: slot %u family %u eid %u -> %s%s%s (dist %.0f of %.0f uu)", static_cast<unsigned>(slot),
+            static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid), outcome, named ? " by " : "",
+            named ? TallyName(g_fitWhy) : "", dist, allowed);
     SayHeadLeft(slot, g_slots[slot], q, outcome);
     return coop::net::Served::Done;
 }
