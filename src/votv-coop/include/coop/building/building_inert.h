@@ -1,7 +1,8 @@
 // coop/building/building_inert.h -- a client's own building acts are cancelled until the host performs them for it.
 // The host decides what a wall, poster, rug or nail is; a client copy is a record of it (building_apply). On a client during a
 // session, the Blueprint bodies that would change or make a piece are cancelled at the script gate, before they run: the wall's
-// damage, the wet wall's drying tick, the unfinished wall's brick overlap and buildWall, and a cheat wallfixer's loop.
+// damage, the wet wall's drying tick, the unfinished wall's brick overlap and buildWall, a cheat wallfixer's loop, and a laid
+// candle's `dest`, which makes a candle where its support ends (the apply's own destroy of a support included).
 // building_apply's own calls pass. A player's act is answered with one hint, "Building is done by the host for now.", once per
 // 10 s of world time at most; the passive bodies (damage, wet tick, overlap) cancel in silence.
 // By the same ClientMustCancel a client's other acts are cancelled and asked of the host: coop/building/build_place a wall or a

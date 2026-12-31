@@ -33,12 +33,14 @@ UE_FACT_FN(kRowWetTick, "building_inert", L"customWall_wetConcrete_C", L"Receive
 UE_FACT_FN(kRowOverlap, "building_inert", L"customWall_unfinished_C", L"BndEvt__customWall_unfinished_overlap_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowBuildWall, "building_inert", L"customWall_unfinished_C", L"buildWall", Declared);
 UE_FACT_FN(kRowFixing, "building_inert", L"prop_wallfixer_C", L"fixing", Declared);
+UE_FACT_FN(kRowCandleDest, "building_inert", L"candle_C", L"dest", Declared);
 
 constexpr int kTagDamage = 0x42494E30;  // 'BIN0'
 constexpr int kTagWetTick = 0x42494E32;
 constexpr int kTagOverlap = 0x42494E33;
 constexpr int kTagBuildWall = 0x42494E34;
 constexpr int kTagFixing = 0x42494E3B;
+constexpr int kTagCandleDest = 0x42494E3C;
 // The hint a player's own act is answered with, and the counters the drill reads.
 constexpr float kHintGapS = 10.f;   // world seconds between two hints said
 float    g_lastHintAt = 0.f;
@@ -103,6 +105,12 @@ SG::Verdict OnOverlapPre(const SG::Call&) { return Verdict(); }
 
 SG::Verdict OnBuildWallPre(const SG::Call&) { return ActVerdict("customWall_unfinished_C::buildWall"); }
 
+// A laid candle's answer to its support's end, which spawns a prop_candle in its place: the host's candle does it, and its
+// prop reaches the client. Cancelled inside the apply too, whose destroy of a support fires the same delegate.
+SG::Verdict OnCandleDestPre(const SG::Call&) {
+    return coop::building_lifecycle::ActiveSession(coop::net::Role::Client) ? SG::Verdict::Cancel : SG::Verdict::Run;
+}
+
 // A wallfixer's loop is cancelled only when the tool is the cheat one: its direct `health = 99` is a write no host op
 // names. A normal fixer's loop still runs, so its repair of a grime crack is the grime lane's.
 SG::Verdict OnFixingPre(const SG::Call& c) {
@@ -132,6 +140,7 @@ BW::Row g_rows[] = {
     {&kRowOverlap, kTagOverlap, &OnOverlapPre, nullptr},
     {&kRowBuildWall, kTagBuildWall, &OnBuildWallPre, nullptr},
     {&kRowFixing, kTagFixing, &OnFixingPre, nullptr},
+    {&kRowCandleDest, kTagCandleDest, &OnCandleDestPre, nullptr},
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_inert"};
 
