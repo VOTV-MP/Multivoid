@@ -466,6 +466,7 @@ void RunSelftest() {
     // drill's `fire` and `firec` arms read on a client.
     {
         namespace PF = coop::prop_act_families;
+        check(PF::RefusedCount() == 0, "family: every family has its place in the table");
         bool found = true, aspectsOwn = true, fire = false;
         for (size_t i = 0; i < PF::StateFamilyCount(); ++i) {
             const PF::Family& f = PF::StateFamilyAt(i);
