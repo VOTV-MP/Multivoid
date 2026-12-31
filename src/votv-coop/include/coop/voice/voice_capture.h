@@ -40,6 +40,7 @@ struct CaptureConfig {
     // What the speakers are given, for the echo filter (voice.echo_cancellation): the game's mix. It must outlive Stop. Null: no
     // filter. The sine of a test tone is never filtered.
     const ue_wrap::game_mix_tap::Ring* echoReference = nullptr;
+    bool        echoWireOff = false;     // dev red: the filter runs and the frames pass it by (echo_wire_off)
     bool        testTone = false;       // dev: a sine instead of a mic (no device opened)
     int         toneHz = 440;            // dev: the test tone's frequency
     int         toneOnMs = 0;            // dev: a burst of tone lasts this long (0 = the tone never stops)

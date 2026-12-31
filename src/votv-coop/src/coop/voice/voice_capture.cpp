@@ -275,7 +275,7 @@ void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
     int16_t samples[kFrameSamples];
     std::memcpy(samples, mic, sizeof(samples));
     const bool sine = toneMode_ && cfg_.testSamples.empty() && !cfg_.testSource;
-    if (!sine) echo_.Process(samples);
+    if (!sine && !cfg_.echoWireOff) echo_.Process(samples);
     const bool suppressing = !sine && suppressor_.Running() && suppress_.load(std::memory_order_relaxed);
     const float voiceLikely = suppressing ? suppressor_.Process(samples) : 1.0f;
     if (record) {

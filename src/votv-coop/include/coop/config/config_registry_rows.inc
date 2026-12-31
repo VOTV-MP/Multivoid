@@ -771,6 +771,8 @@ CFG_DEV_DEFAULT_SCOPE
 #include "coop/config/config_registry_rows_dev_voice_engine.inc"
 // The microphone's noise drill and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_noise.inc"
+// The echo drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_echo.inc"
 // The computer's power drill's arm and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_laptop_power.inc"
 // The base computer's loose parts: their drill's arm and red arms: their own file, one concept.

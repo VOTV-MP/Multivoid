@@ -109,6 +109,7 @@
 #include "coop/dev/body_push_drill.h"  // [dev] a client walks into a crate: the copies must rest alike
 #include "coop/dev/setdown_drill.h"  // [dev] a prop a client sets down and stays against: how long its row stays open
 #include "coop/dev/voice_engine_drill.h"  // [dev] voices played by the engine: heard in range, silent beyond it, recorded by the camcorder
+#include "coop/dev/echo_drill.h"  // [dev] echo cancellation takes the game's own sound out of the microphone
 #include "coop/dev/coast_drill.h"  // [dev] a crate a hand lets go of rests alike on both peers
 #include "coop/dev/letgo_release_delay.h"  // [dev] the coast drill's held release
 #include "coop/dev/constraint_join_drill.h"  // [dev] what a constraint ties to a driven prop gets a row and converges
@@ -423,6 +424,7 @@ void EndSession() {
     coop::dev::body_push_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::setdown_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::voice_engine_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
+    coop::dev::echo_drill::OnDisconnect();  // [dev] the drill's rows, capture and tap go back
     coop::dev::coast_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::letgo_release_delay::OnDisconnect();  // [dev] a held release dies with its session
     coop::dev::constraint_join_drill::OnDisconnect();  // [dev] a rejoin runs the drill again (a c2 host keeps its set)

@@ -112,6 +112,7 @@ void PollTalkingEdges() {
 bool g_captureOk = false;
 bool g_playbackOk = false;
 bool g_drillNoMic = false;      // [dev] DrillNoMicrophone
+std::function<void(int16_t* frame)> g_drillSource;  // [dev] DrillCaptureSource
 bool g_noMicSaid = false;       // once per run of the game: a player with no microphone knows it after the first line
 bool g_noOutputSaid = false;    // once per run of the game, the same for a sound output that did not open
 // The echo filter's two, game thread: whether StartDevices found the filter wanted, and whether the capture's reference, the
@@ -145,12 +146,18 @@ void ToggleMuteByKey() {
     g_capture.SetMuted(!g_capture.Muted());
 }
 
+// Whether the capture makes its own signal and opens no device: the developer's test tone, and the echo drill on either peer.
+bool NoDeviceCapture() {
+    return CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone) ||
+           CFG::ResolveFlag(coop::config_registry::rows::echo_drill);
+}
+
 // Whether the microphone is to have the echo filter: the row is on, the others' voices play through the game's sound, which is
 // what the filter hears, and the capture is not the developer's sine.
 bool EchoWanted() {
     return CFG::ResolveFlag(coop::config_registry::rows::voice_echo_cancellation) &&
            CFG::ResolveFlag(coop::config_registry::rows::voice_through_game) &&
-           !CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
+           !(NoDeviceCapture() && !g_drillSource);
 }
 
 // The capture first, so that its echo filter has ended before the mix is let go.
@@ -177,7 +184,9 @@ void StartDevices() {
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
     cc.noiseSuppression = CFG::ResolveFlag(coop::config_registry::rows::voice_noise_suppression);
     g_playback.SetWalls(CFG::ResolveFlag(coop::config_registry::rows::voice_walls));
-    cc.testTone = CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
+    cc.testTone = NoDeviceCapture();
+    cc.testSource = g_drillSource;
+    cc.echoWireOff = CFG::ResolveFlag(coop::config_registry::rows::echo_wire_off);
     cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
     cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
     cc.toneOffMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_off_ms));
@@ -737,5 +746,12 @@ void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(fra
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
 void DrillCaptureReach(bool all) { g_capture.SetRadioReaches(all); }
 bool DrillCaptureReaches() { return g_capture.RadioReaches(); }
+void DrillCaptureSource(std::function<void(int16_t* frame)> source) {
+    if (!source && !g_drillSource) return;
+    g_drillSource = std::move(source);
+    RequestDevicesRestart();
+}
+const std::vector<coop::voice::TestFrame>& DrillCaptureRecord() { return g_capture.TestRecord(); }
+bool DrillEchoRunning() { return g_started && g_captureOk && g_capture.EchoRunning(); }
 
 }  // namespace coop::voice_chat

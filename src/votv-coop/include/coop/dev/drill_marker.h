@@ -86,7 +86,8 @@ enum class Tag : uint16_t {
     kModules = 70,      // the module drill: a step's word in the top byte, the sender's slot below it, a value in the low half
     kMicToy = 71,       // the repeater toy's drill: a word in the top byte, a value below it
     kSnowman = 72,       // the snowman drill: a step's word in the top byte, an element id or the step below it
-    kCount = 73,
+    kEcho = 73,        // the echo drill: the host's tone, clip and end words and the client's answers, the word in the top byte
+    kCount = 74,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

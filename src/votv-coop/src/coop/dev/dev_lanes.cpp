@@ -135,6 +135,7 @@
 #include "coop/dev/body_push_drill.h"  // [dev] a client walks into a crate: the copies must rest alike
 #include "coop/dev/setdown_drill.h"  // [dev] a prop a client sets down and stays against: how long its row stays open
 #include "coop/dev/voice_engine_drill.h"  // [dev] voices played by the engine: heard in range, silent beyond it, recorded by the camcorder
+#include "coop/dev/echo_drill.h"  // [dev] echo cancellation takes the game's own sound out of the microphone
 #include "coop/dev/coast_drill.h"  // [dev] a crate a hand lets go of rests alike on both peers
 #include "coop/dev/letgo_release_delay.h"  // [dev] the coast drill's held release
 #include "coop/dev/constraint_join_drill.h"  // [dev] what a constraint ties to a driven prop gets a row and converges
@@ -423,6 +424,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::body_push_drill::Tick(&session);  // [dev] the body-push drill (a latched bool read when off)
     coop::dev::setdown_drill::Tick(&session);  // [dev] the set-down drill (a latched bool read when off)
     coop::dev::voice_engine_drill::Tick(&session);  // [dev] the voice engine drill (a latched enum read when off)
+    coop::dev::echo_drill::Tick(&session);  // [dev] the echo drill (a latched bool read when off)
     coop::dev::coast_drill::Tick(&session);  // [dev] the coast drill (a latched enum read when off)
     coop::dev::letgo_release_delay::Tick();  // [dev] the client's held releases (an empty-queue check when off)
     coop::dev::constraint_join_drill::Tick(&session);  // [dev] the constraint-join drill (a latched enum read when off)
