@@ -3,9 +3,8 @@
 // reason. Game thread.
 #pragma once
 
+#include "coop/net/net_clock.h"
 #include "ue_wrap/core/log.h"
-
-#include <windows.h>
 
 #include <cstdint>
 #include <cstring>
@@ -20,7 +19,7 @@ public:
     // `why`: a text that lives as long as the program. True once per reason, when it has stood for kLateMs: the caller
     // adds what it reads.
     bool For(const char* why) {
-        const uint64_t now = ::GetTickCount64();
+        const uint64_t now = coop::net::NowMs();
         if (!why_ || std::strcmp(why, why_) != 0) {
             why_ = why;
             since_ = now;

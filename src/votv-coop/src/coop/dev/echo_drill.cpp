@@ -11,6 +11,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_speech.h"
+#include "coop/dev/drill_waits.h"
 #include "coop/net/session.h"
 #include "coop/player/roster.h"
 #include "coop/session/rig_verdict.h"
@@ -73,6 +74,13 @@ constexpr int64_t kPeerBoundMs = 300000, kStepBoundMs = 60000, kFilterBoundMs = 
 constexpr const char* kThroughGameWhy = "To use this, turn on 3D voice through the game's audio.";
 
 enum class Step { Peer, Filter, Count, Tone, Off, On, Gone, Back };
+constexpr const char* kStepWaits[] = {
+    "the voice played through the game", "A: the filter's own run", "B: five seconds of the mix",
+    "B: the client's tone in the mix, and its end", "C: the echo measured with the row off",
+    "C: the echo measured with the row on", "C: the devices' new start with the through-game row off",
+    "C: the devices' new start with the through-game row on"};
+static_assert(sizeof(kStepWaits) / sizeof(*kStepWaits) == static_cast<size_t>(Step::Back) + 1);
+coop::dev::DrillWaits g_waits{"ECHO-DRILL"};
 
 // What the host's source handed out over the frames of the measure in hand: those after the next `skip`, kMeasure of them.
 // Game thread, as the source is.
@@ -318,6 +326,9 @@ bool ArmMeasured(coop::net::Session& session, double& dbfs) {
 
 void StepPeer(coop::net::Session& session) {
     if (!session.IsSlotWorldReady(kSpeaker) || !VC::MicrophoneOpen() || !g_h.hello) {
+        g_waits.For(!session.IsSlotWorldReady(kSpeaker) ? "the client's world to be ready"
+                    : !VC::MicrophoneOpen()             ? "the host's capture to open"
+                                                        : "the client's hello");
         if (NowMs() - g_h.since > kPeerBoundMs)
             Say(session, RV::Outcome::Invalid, "no client in the world with its hello (voice on, echo_drill=1 on both)");
         return;
@@ -333,6 +344,7 @@ void StepPeer(coop::net::Session& session) {
             return Say(session, RV::Outcome::Invalid, "the through-game row did not take on");
     }
     if (!VC::ThroughGame()) {
+        g_waits.For(kStepWaits[0]);
         if (NowMs() - g_h.since > kStepBoundMs)
             Say(session, RV::Outcome::Invalid, "the client's voice is not played through the game's sound");
         return;
@@ -495,6 +507,9 @@ void HostTick(coop::net::Session& session) {
             g_h.talking = true;
         }
     }
+    if (g_h.step != Step::Peer && g_waits.For(kStepWaits[static_cast<size_t>(g_h.step)]))
+        Info("the client talks %d, was heard %d, says it sends %d; %u new starts of the devices, %u when the step began",
+             VC::PeerVoiceStateFor(kSpeaker).talking ? 1 : 0, g_h.heard ? 1 : 0, g_h.talking ? 1 : 0, VC::Reopens(), g_h.reopens);
     switch (g_h.step) {
     case Step::Peer:   StepPeer(session); break;
     case Step::Filter: StepFilter(session); break;
@@ -508,7 +523,10 @@ void HostTick(coop::net::Session& session) {
 }
 
 void ClientTick(coop::net::Session& session) {
-    if (!VC::MicrophoneOpen()) return;
+    if (!VC::MicrophoneOpen()) {
+        if (!g_c.hello) g_waits.For("this client's capture to open");
+        return;
+    }
     if (!g_c.hello) {
         g_c.hello = true;
         std::string why;
