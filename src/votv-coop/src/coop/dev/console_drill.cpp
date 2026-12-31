@@ -38,10 +38,11 @@ constexpr const char* kTag = "console";
 enum class Part : uint8_t { Box, Print, Alert };
 constexpr const char* kPartNames[] = {"box", "print", "alert"};
 constexpr const char* kRedNames[] = {"sat_box_off", "sat_print_off", "alert_terminal_off", "server_alert_cue_off",
-                                     "server_alert_ring_off", "console_view_off"};
+                                     "server_alert_ring_off", "console_view_off",
+                                     "sat_mute_off"};
 // The red arms each check can show, in the order of Check.
 constexpr uint32_t kShows[static_cast<int>(Check::Count)] = {
-    detail::kRedBox, detail::kRedPrint, detail::kRedView,  detail::kRedPrint,
+    detail::kRedBox, detail::kRedPrint, detail::kRedMute | detail::kRedPrint, detail::kRedView, detail::kRedPrint,
     detail::kRedAlert, detail::kRedCue | detail::kRedRing};
 
 struct Msg {
@@ -98,7 +99,7 @@ std::vector<Check> Checks() {
     std::vector<Check> checks;
     for (const Part part : Parts()) {
         if (part == Part::Box) checks.push_back(Check::Box);
-        if (part == Part::Print) checks.insert(checks.end(), {Check::PrintGuest, Check::View, Check::PrintHost});
+        if (part == Part::Print) checks.insert(checks.end(), {Check::PrintGuest, Check::Mute, Check::View, Check::PrintHost});
         if (part == Part::Alert) checks.insert(checks.end(), {Check::AlertLine, Check::Siren});
     }
     return checks;
@@ -112,6 +113,7 @@ uint32_t LocalReds() {
     if (coop::config::ResolveFlag(coop::config_registry::rows::server_alert_cue_off)) reds |= detail::kRedCue;
     if (coop::config::ResolveFlag(coop::config_registry::rows::server_alert_ring_off)) reds |= detail::kRedRing;
     if (coop::config::ResolveFlag(coop::config_registry::rows::console_view_off)) reds |= detail::kRedView;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::sat_mute_off)) reds |= detail::kRedMute;
     return reds;
 }
 
@@ -145,6 +147,7 @@ void End(RV::Outcome o, const char* fmt, ...) {
     va_start(args, fmt);
     std::vsnprintf(text, sizeof(text), fmt, args);
     va_end(args);
+    detail::print::Release();
     RV::Say(kTag, o, "%s", text);
     detail::Say(*g_session, Word::Ended);
     g_run.ended = true;
@@ -170,6 +173,11 @@ bool KnowReds(coop::net::Session& s) {
     if (g_run.armed & ~shown) {
         End(RV::Outcome::Invalid, "the red '%s' was not seen: no listed part can show it",
             RedNames(g_run.armed & ~shown).c_str());
+        return false;
+    }
+    if ((g_run.armed & detail::kRedMute) && (g_run.armed & detail::kRedPrint)) {
+        // With the lines that only print kept where they were typed, no muted line comes to the gate.
+        End(RV::Outcome::Invalid, "the reds 'sat_print_off' and 'sat_mute_off' cannot be shown in one run");
         return false;
     }
     detail::Enter("the first part's event");
@@ -204,7 +212,9 @@ bool Do(coop::net::Session& s, Word word, uint32_t value) {
     case Word::PrintType:
     case Word::PrintRead:
     case Word::PrintLeave:
-    case Word::PrintView: return detail::print::Guest(s, word, value, g_run.sub);
+    case Word::PrintView:
+    case Word::PrintMutedType:
+    case Word::PrintMutedRead: return detail::print::Guest(s, word, value, g_run.sub);
     case Word::AlertBegin:
     case Word::AlertBroken: return detail::alert::Guest(s, word, value, g_run.sub);
     default: return true;

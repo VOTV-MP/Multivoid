@@ -10,6 +10,7 @@
 #include "coop/interactables/sat_console_table.h"
 #include "coop/interactables/sat_console_terminals.h"
 #include "coop/items/save_record_wire.h"  // the blob's read and append primitives
+#include "coop/moderation/mute.h"         // RefuseLine: the chat's gate, at the console too
 #include "coop/net/blob_chunks.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -342,6 +343,14 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
     const bool spawns = T::SpawnsEveryCall(line);
     if (++ty.lines > kLinesPerWindow || (spawns && now < ty.nextSpawnOk)) {
         AnswerRefused(slot, line, kBusyLine);  // the terminal cannot take the line, as the game says it
+        return;
+    }
+    // A muted player's line that the console does not know is answered to them alone, and the chat's gate tells
+    // them so. [dev] sat_mute_off, the console drill's red: the gate is not asked.
+    static const bool s_muteOff = coop::config::ResolveFlag(coop::config_registry::rows::sat_mute_off);
+    auto* const s = g_session.load(std::memory_order_acquire);
+    if (slot != 0 && s && !s_muteOff && !T::Known(line) && coop::moderation::mute::RefuseLine(*s, slot)) {
+        AnswerRefused(slot, line, kErrLine);
         return;
     }
     // The console's panel: none is a real answer (a terminal no panel named), a name that does not resolve here is not,

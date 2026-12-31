@@ -28,6 +28,10 @@ enum class Word : uint32_t {
     PrintLeave,   // host to slot 1
     PrintView,    // host to slot 1: type an own command, step to the other console and back
     PrintViewed,  // slot 1: whether the answer stands there still
+    PrintMutedType,  // host to slot 1, muted: a line no command names, then `time`
+    PrintTold,       // slot 1: whether it was told its line was refused
+    PrintMutedRead,  // host to slot 2
+    PrintMutedSeen,  // slot 2: whether the muted line stands on its terminal
     AlertBegin,   // host to both
     AlertReady,   // guest
     AlertBroken,  // host to both, sent behind the alert
@@ -35,9 +39,9 @@ enum class Word : uint32_t {
     AlertSiren,   // guest: whether its console rang
 };
 
-enum class Check : uint8_t { Box, PrintGuest, View, PrintHost, AlertLine, Siren, Count };
+enum class Check : uint8_t { Box, PrintGuest, Mute, View, PrintHost, AlertLine, Siren, Count };
 
-constexpr uint32_t kRedBox = 1, kRedPrint = 2, kRedAlert = 4, kRedCue = 8, kRedRing = 16, kRedView = 32;
+constexpr uint32_t kRedBox = 1, kRedPrint = 2, kRedAlert = 4, kRedCue = 8, kRedRing = 16, kRedView = 32, kRedMute = 64;
 constexpr uint64_t kStepMs = 180000, kWalkStepMs = 360000;  // INVALID bounds of the host's steps
 
 void Say(coop::net::Session& s, Word word, uint32_t value = 0);              // host: to both guests; guest: to the host
@@ -70,6 +74,7 @@ void Reset();
 namespace print {
 void Host(coop::net::Session& s);
 bool Guest(coop::net::Session& s, Word word, uint32_t value, int& step);
+void Release();  // HOST: the drill's own mute is lifted, however the run ends
 void Reset();
 }  // namespace print
 

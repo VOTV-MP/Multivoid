@@ -48,6 +48,12 @@ const wchar_t* const kOwnDebugRows[] = {
 // the llama's soul, the madness) or need something to spawn from (the ejected disc).
 const wchar_t* const kSpawnEveryCall[] = {L"sauce.get", L"gooseworx.rufus", L"gooseworx.thiccfus"};
 
+// The commands that only print, to whoever typed them: a joke, or a switch that does nothing here. They take no argument.
+const wchar_t* const kPrintCommands[] = {
+    L"amogus", L"among_us", L"amongus", L"argemia", L"bingus", L"c", L"cake", L"execute_duende51", L"floppa", L"god",
+    L"impulse", L"noclip", L"sogga", L"sv.cheats", L"vargfren", L"debug help",
+};
+
 bool EqualsNoCase(const std::wstring& a, const wchar_t* b) {
     size_t i = 0;
     for (; i < a.size() && b[i]; ++i)
@@ -71,6 +77,11 @@ void Split(const std::wstring& line, std::wstring& command, std::wstring& arg) {
     arg = space == std::wstring::npos ? line : line.substr(space + 1);
 }
 
+// A command or a debug row the host runs by its name.
+bool NamedForHost(const std::wstring& command, const std::wstring& arg) {
+    return Listed(command, kHostCommands) || (EqualsNoCase(command, L"debug") && Listed(arg, kHostDebugRows));
+}
+
 // [dev] The print drill's red: a line that only prints runs where it was typed, as before.
 bool PrintsHere() {
     static const bool s_red = coop::config::ResolveFlag(coop::config_registry::rows::sat_print_off);
@@ -82,12 +93,17 @@ bool PrintsHere() {
 Runs Classify(const std::wstring& line) {
     std::wstring command, arg;
     Split(line, command, arg);
-    if (Listed(command, kHostCommands)) return Runs::OnHost;
-    const bool debug = EqualsNoCase(command, L"debug");
-    if (debug && Listed(arg, kHostDebugRows)) return Runs::OnHost;
-    if (Listed(command, kOwnCommands) || (debug && Listed(arg, kOwnDebugRows))) return Runs::Here;
+    if (NamedForHost(command, arg)) return Runs::OnHost;
+    if (Listed(command, kOwnCommands) || (EqualsNoCase(command, L"debug") && Listed(arg, kOwnDebugRows)))
+        return Runs::Here;
     // What is left only prints: `debug help`, a joke's answer, the "err" of a line no command names. Its console prints it.
     return PrintsHere() ? Runs::Here : Runs::OnHost;
+}
+
+bool Known(const std::wstring& line) {
+    std::wstring command, arg;
+    Split(line, command, arg);
+    return NamedForHost(command, arg) || Listed(line, kPrintCommands);
 }
 
 bool SpawnsEveryCall(const std::wstring& line) {

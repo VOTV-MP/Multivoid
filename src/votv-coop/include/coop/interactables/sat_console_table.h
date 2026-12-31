@@ -17,6 +17,10 @@ enum class Runs { Here, OnHost };
 
 Runs Classify(const std::wstring& line);
 
+// Whether the console knows the line: a command or a debug row the host runs, or a line that is a print-only command and
+// nothing more. A muted player's line outside these is read by nobody.
+bool Known(const std::wstring& line);
+
 // A host-run command that spawns into the shared world on every call, with no limit of its own (a gift
 // box, a rufus, a thiccfus): the host holds a typist to its own budget of these.
 bool SpawnsEveryCall(const std::wstring& line);
