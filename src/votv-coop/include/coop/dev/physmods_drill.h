@@ -1,9 +1,9 @@
-// coop/dev/physmods_drill.h -- [dev] the physical-modules drill on the desk's slots: the host takes the module that is
-// used, on the host and two clients, one of which leaves and rejoins.
+// coop/dev/physmods_drill.h -- [dev] the physical-modules drill on the desk's slots and one of its radar panel's: the
+// host takes the module that is used, on the host and two clients, one of which leaves and rejoins.
 //   HOST    -- before anybody joins, plugs a module into F and takes it out. Then each step: a client uses one from the
 //              hand on A, carries one into B, drops one onto C, throws one at D, takes A out with B emptied; both use on
-//              A and both take it out in one step; the host uses and takes on E; F is changed while a client is away,
-//              which rejoins.
+//              A and both take it out in one step; the host uses and takes on E; a client uses one on the radar's first
+//              slot; F is changed while a client is away, which rejoins.
 //              After each step every peer must show the slot, and the count of every module (slots, world, the host's
 //              hand and bag, each client's) must be what it was.
 //   CLIENTS -- do the host's words as a player does (the director's walk, the grab, the game's use, drop, fire and E)

@@ -52,10 +52,12 @@ constexpr float kAboveCm = 200.f;       // a module the host plugs itself is mad
 constexpr const char* kRedNames[] = {"module_end_off", "module_make_off", "module_birth_touch", "module_ask_off",
                                      "module_guard_off"};
 
-enum class Step : uint8_t { Solo, Join, Stand, Use, Carry, Drop, Throw, TakeOne, UseBoth, TakeBoth, HostUse, HostTake, Rejoin, Count };
+enum class Step : uint8_t { Solo, Join, Stand, Use, Carry, Drop, Throw, TakeOne, UseBoth, TakeBoth, HostUse, HostTake, Radar,
+                            Rejoin, Count };
 constexpr const char* kSteps[] = {"the host alone", "the clients' join", "the stand at the desk", "use from the hand on A",
                                   "carry into B", "drop onto C", "throw at D", "take A out", "both use on A",
-                                  "both take A out", "the host uses on E", "the host takes E out", "F changed and a rejoin"};
+                                  "both take A out", "the host uses on E", "the host takes E out",
+                                  "use from the hand on the radar", "F changed and a rejoin"};
 static_assert(std::size(kSteps) == static_cast<size_t>(Step::Count), "one name a step");
 
 // A step runs: its stage, the counts before, its act, the outcome's event, the counts after and its one check.
@@ -245,6 +247,20 @@ bool Stage() {
             PressSlot(kF, Me());
         }
         return true;
+    case Step::Radar:
+        if (sub == 0) {
+            if (!RadarType()) {
+                End(RV::Outcome::Invalid, "the radar's module types did not read");
+                return false;
+            }
+            EnsureEmpty(kR);
+            Send(1, Word::Clear, 0);
+            return false;
+        }
+        if (sub == 1) { Send(1, Word::Stand, At(kR, kNear)); return false; }
+        if (sub == 2) { HandTo(1, RadarType()); return false; }
+        Send(1, Word::Aim, kR);
+        return true;
     case Step::Rejoin:
         SendBoth(Word::Clear, 0);
         return true;
@@ -261,6 +277,7 @@ int StepSlot() {
     case Step::Throw: return kD;
     case Step::HostUse:
     case Step::HostTake: return kE;
+    case Step::Radar: return kR;
     case Step::Rejoin: return kF;
     default: return kA;
     }
@@ -269,6 +286,7 @@ int StepSlot() {
 void Act() {
     switch (g.step) {
     case Step::Use: Send(1, Word::Use, kA); return;
+    case Step::Radar: Send(1, Word::Use, kR); return;
     case Step::Carry: Send(1, Word::Carry, At(kB, Type(1))); return;
     case Step::Drop: Send(1, Word::Drop, kC); return;
     case Step::Throw:
@@ -345,6 +363,7 @@ void JudgeStep() {
     switch (g.step) {
     case Step::Use:
     case Step::Drop:
+    case Step::Radar:
     case Step::Carry: {
         const int want = g.step == Step::Carry ? Type(1) : g.held[1];
         Judge(explains, byte == want && want && Shown(slot, byte) && !flags && !delta,

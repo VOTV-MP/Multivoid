@@ -48,6 +48,20 @@ const std::set<std::wstring>& ModuleClassNames() {
 
 bool IsModuleOfAnyKind(void* cls, void* /*anyInstance*/) { return PM::IsModuleClass(cls); }
 
+constexpr int kAllSlots = PM::kSlots + PM::kRadarSlots;
+
+// The desk's array and then the radar's, as the wire numbers them.
+bool ReadModules(uint8_t (&arr)[kAllSlots]) {
+    return PM::EnsureResolved() && PM::ReadArray(arr) && PM::ReadRadar(arr + PM::kSlots);
+}
+
+void* PanelOf(int slot) { return slot < PM::kSlots ? CD::Instance() : PM::Radar(); }
+
+void* ComponentOf(int slot) {
+    if (!PM::EnsureResolved()) return nullptr;
+    return slot < PM::kSlots ? PM::SlotComponent(CD::Instance(), slot) : PM::RadarSlotComponent(slot - PM::kSlots);
+}
+
 }  // namespace
 
 uint32_t Token(Word word, int senderSlot, uint32_t value) {
@@ -65,14 +79,14 @@ void SayTo(coop::net::Session& s, int slot, Word word, uint32_t value) {
 }
 
 int SlotByte(int slot) {
-    uint8_t arr[PM::kSlots];
-    if (slot < 0 || slot >= PM::kSlots || !PM::EnsureResolved() || !PM::ReadArray(arr)) return -1;
+    uint8_t arr[kAllSlots];
+    if (slot < 0 || slot >= kAllSlots || !ReadModules(arr)) return -1;
     return arr[slot];
 }
 
 int FilledSlots() {
-    uint8_t arr[PM::kSlots];
-    if (!PM::EnsureResolved() || !PM::ReadArray(arr)) return 0;
+    uint8_t arr[kAllSlots];
+    if (!ReadModules(arr)) return 0;
     int n = 0;
     for (const uint8_t b : arr) n += b ? 1 : 0;
     return n;
@@ -129,9 +143,16 @@ uint8_t Type(int n) {
     return s.empty() ? 0 : s[static_cast<size_t>(n) % s.size()];
 }
 
+uint8_t RadarType() {
+    if (!PM::EnsureResolved()) return 0;
+    for (int b = 1; b < kTypeProbe; ++b)
+        if (PM::IsRadarModuleAllowed(static_cast<uint8_t>(b)) && PM::ClassForByte(static_cast<uint8_t>(b)))
+            return static_cast<uint8_t>(b);
+    return 0;
+}
+
 bool SlotAt(int slot, ue_wrap::FVector& at) {
-    void* const desk = CD::Instance();
-    void* const component = desk && PM::EnsureResolved() ? PM::SlotComponent(desk, slot) : nullptr;
+    void* const component = ComponentOf(slot);
     return component && E::TryGetComponentLocation(component, at);
 }
 
@@ -168,13 +189,13 @@ bool PressSlot(int slot, void* player) {
 }
 
 bool UseHeld(int slot, void* player) {
-    void* const desk = CD::Instance();
+    void* const panel = PanelOf(slot);
     E::MainPlayerGrabState hands{};
     ue_wrap::FVector at{};
-    if (!desk || !player || !SlotAt(slot, at) || !E::ReadMainPlayerGrabState(player, hands) || !hands.holdingActor)
+    if (!panel || !player || !SlotAt(slot, at) || !E::ReadMainPlayerGrabState(player, hands) || !hands.holdingActor)
         return false;
-    void* const component = PM::SlotComponent(desk, slot);
-    return ue_wrap::prop_use::CallPlayerUsedOn(desk, player, component, at, component, hands.holdingActor,
+    void* const component = ComponentOf(slot);
+    return ue_wrap::prop_use::CallPlayerUsedOn(panel, player, component, at, component, hands.holdingActor,
                                                R::FName{});
 }
 

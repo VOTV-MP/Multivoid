@@ -5,7 +5,8 @@
 CFG_FLAG(physmods_drill, "physmods_drill", "dev", false, "VOTVCOOP_PHYSMODS_DRILL",
     "Drill of the desk's physical modules; set on the host and BOTH clients (the rig's --clients 2), with a client that "
     "leaves and rejoins (--rejoin). The host takes a module out of a desk slot before anybody joins; then the clients use, "
-    "carry, drop, throw and take modules on the desk, the host does the same, and a slot is changed while a client is away. "
+    "carry, drop, throw and take modules on the desk, the host does the same, a client uses one on the radar panel, and a "
+    "slot is changed while a client is away. "
     "After each step the host counts every module: its slots, its world, its own hand and bag, and each client's. The host "
     "says the one verdict, rig: VERDICT modules. MUTATES the world: keeps the desk cold. Reds: module_end_off, "
     "module_make_off, module_birth_touch (host), module_ask_off, module_guard_off (clients).")

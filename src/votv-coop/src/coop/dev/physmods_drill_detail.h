@@ -3,6 +3,7 @@
 #pragma once
 
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/desk/phys_mods.h"  // kSlots
 
 #include <cstdint>
 #include <vector>
@@ -28,22 +29,24 @@ inline constexpr uint32_t kLate = 4;        // the slot had changed before this 
 inline constexpr uint32_t kEndedNoAsk = 8;  // the module it let go ended and no ask went for it
 inline constexpr uint32_t kRefused = 16;    // its ask was answered, and not Ok
 
-// The desk's slots by their wire number.
+// The desk's slots by their wire number, and the radar panel's first, which follows the desk's.
 inline constexpr int kA = 0, kB = 1, kC = 2, kD = 3, kE = 4, kF = 5;
+inline constexpr int kR = ue_wrap::phys_mods::kSlots;
 
 uint32_t Token(Word word, int senderSlot, uint32_t value);
 void Say(coop::net::Session& s, Word word, uint32_t value);           // a client to the host, the host to every client
 void SayTo(coop::net::Session& s, int slot, Word word, uint32_t value);  // the host to one client
 
 // ---- the world as this peer reads it ----
-int SlotByte(int slot);                 // the byte a desk slot shows, 0 empty, -1 unread
-int FilledSlots();                      // the desk's slots that hold a module
+int SlotByte(int slot);                 // the byte a wire slot shows, 0 empty, -1 unread
+int FilledSlots();                      // the desk's and the radar's slots that hold a module
 uint8_t HandByte(void* player);         // the type of the module in the hand, 0 for none
 void* Grip(void* player);               // what the grip holds
 int Carried();                          // the modules in the local player's hand and bag
 std::vector<void*> WorldModules();      // every module actor of this world but the views in players' hands
 void* NearestModule(uint8_t byte, const ue_wrap::FVector& at, float maxCm);
 uint8_t Type(int n);                    // the n-th type the desk takes, 0 when it takes none
+uint8_t RadarType();                    // the first type the radar takes, 0 when it takes none
 bool SlotAt(int slot, ue_wrap::FVector& at);
 void KeepDeskCold();                    // the desk never explodes under the drill: its coldswap switch off
 
@@ -52,7 +55,7 @@ void LookAtPoint(void* player, const ue_wrap::FVector& at);
 void* MakeModule(uint8_t byte, const ue_wrap::FVector& at);
 bool PlugModuleInto(void* module, int slot, void* player);  // the desk's plugInModule
 bool PressSlot(int slot, void* player);                      // a player's E on the slot
-bool UseHeld(int slot, void* player);                        // the desk's playerUsedOn with the hand's module
+bool UseHeld(int slot, void* player);                        // the panel's playerUsedOn with the hand's module
 bool DropHeld(void* player);                                 // the game's drop, placed where the player looks
 
 uint32_t LocalReds();                                        // the red arms armed on this peer
