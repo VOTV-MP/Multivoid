@@ -4,7 +4,10 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/aimed_grab.h"
+#include "coop/dev/director/director.h"   // LookAt
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_hand.h"          // PressFire
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -20,12 +23,14 @@
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_flags.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/hit_result.h"
 
 #include <windows.h>
@@ -33,6 +38,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 
 namespace coop::dev::velocity_stick_drill {
@@ -60,15 +66,21 @@ Arm ArmOf() {
 constexpr const char* kTag     = "vstick";
 constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
+constexpr float       kTakeCm = 100.f;     // the second blade's, within the use key's reach
 constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
 constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
 constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy's frozen flag rides its own row, its attach is the lane's
 
-enum class Step { Wait, Lay, Bind, Act, Read, Done };
+// ThrowName onward is the client arm's second blade, thrown by the game's own throw: the host runs ThrowName and Thrown,
+// the client ThrowName, Grab, Fire and Watch.
+enum class Step { Wait, Lay, Bind, Act, Read, ThrowName, Grab, Fire, Watch, Thrown, Done };
 Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
 void* g_blade = nullptr;
 void* g_target = nullptr;
+ue_wrap::CachedObjRef g_thrown;                    // the second blade
+uint32_t g_teid = 0;                               // CLIENT: the rock's element id
+std::unique_ptr<coop::director::AimedGrab> g_grab;   // CLIENT: its grab of the second blade
 VS::Counts g_base{};
 bool g_named2 = false;
 bool g_saidStuck = false;   // the host arm: the host's copy is stuck and the client has been told
@@ -132,6 +144,65 @@ bool HardHit(void* prop, void* struck) {
            f.Set<void*>(L"OtherComp", E::RootComponentOf(struck)) &&
            f.Set<FVector>(L"NormalImpulse", FVector{n.X * push, n.Y * push, n.Z * push}) &&
            ue_wrap::hit_result::WriteNormal(f, L"Hit", struck, E::RootComponentOf(struck), at, n) && ue_wrap::Call(vs, f);
+}
+
+// ---- THE CLIENT ARM'S THROW ----
+// A second blade ahead of slot 1's puppet, for slot 1 to take and throw.
+bool LaySecondBlade() {
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+    FVector at{};
+    if (!rp || !rp->valid() || !E::TryGetActorLocation(rp->GetActor(), at)) return false;
+    const FVector f = E::GetActorForwardVector(rp->GetActor());
+    g_thrown.Set(ue_wrap::item_spawn::Spawn(kBlade, FVector{at.X + f.X * kTakeCm, at.Y + f.Y * kTakeCm, at.Z + 20.f}));
+    return g_thrown.Get() != nullptr;
+}
+
+// CLIENT: the second blade taken by the use key's grab and thrown at the rock by the fire key, as a player does.
+void ThrowTick() {
+    if (Expired()) return Next(Step::Done);   // the host's bound says INVALID
+    void* const player = coop::players::Registry::Get().Local();
+    if (!player) return;
+    switch (g_step) {
+    case Step::ThrowName: {
+        std::string eid;
+        if (!DC::SeenRestOf("vstick throwit ", &eid)) return;
+        g_thrown.Set(CopyOf(std::strtoul(eid.c_str(), nullptr, 10)));
+        if (!g_thrown.Get()) return;
+        g_grab = std::make_unique<coop::director::AimedGrab>(player, g_thrown.Get());
+        Next(Step::Grab);
+        return;
+    }
+    case Step::Grab: {
+        const coop::director::GrabState got = g_grab->Tick();
+        if (got == coop::director::GrabState::Working) return;
+        if (got == coop::director::GrabState::Failed) {
+            DC::Say(std::string("vstick c1 nograb ") + g_grab->Why());
+            return Next(Step::Done);
+        }
+        void* const rock = CopyOf(g_teid);
+        FVector at{};
+        if (!rock || !E::TryGetActorLocation(rock, at)) return Next(Step::Done);
+        E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), at));
+        Next(Step::Fire);   // the throw is a tick after the turn
+        return;
+    }
+    case Step::Fire:
+        if (!coop::dev::drill_hand::PressFire(player) || coop::director::Grabbing(player) == g_thrown.Get()) {
+            DC::Say("vstick c1 nograb the fire key did not throw the held blade");
+            return Next(Step::Done);
+        }
+        VS::dev::WatchHit(g_thrown.Get());
+        Next(Step::Watch);
+        return;
+    case Step::Watch:
+        if (Frozen(g_thrown.Get())) DC::Say("vstick c1 threw stuck");
+        else if (VS::dev::WatchedHit() < 0) DC::Say("vstick c1 threw skipped");
+        else return;
+        Next(Step::Done);
+        return;
+    default:
+        return;
+    }
 }
 
 // ---- HOST ----
@@ -206,9 +277,14 @@ void HostTick(N::Session& s, Arm arm) {
             // The frozen flag rides the client's own rows; the hang from the rock is the granted stick's alone.
             void* parent = nullptr;
             const bool host = Frozen(g_blade) && E::GetAttachParentActor(g_blade, parent) && parent == g_target;
-            return End(host && c.granted > g_base.granted ? RV::Outcome::Pass : RV::Outcome::Fail,
-                       std::string("the client's stick of the blade it drives into a rock: the host granted ") +
-                           std::to_string(c.granted - g_base.granted) + ", the host's copy stuck and hung=" + (host ? "1" : "0"));
+            if (!host || c.granted == g_base.granted)
+                return End(RV::Outcome::Fail, std::string("the client's stick of the blade it drives into a rock: the host "
+                                                          "granted ") +
+                                                  std::to_string(c.granted - g_base.granted) +
+                                                  ", the host's copy stuck and hung=" + (host ? "1" : "0"));
+            if (!LaySecondBlade()) return End(RV::Outcome::Invalid, "the second blade did not spawn");
+            Next(Step::ThrowName);
+            return;
         }
         if (arm == Arm::Forged) {
             if (c.granted > g_base.granted)
@@ -232,6 +308,31 @@ void HostTick(N::Session& s, Arm arm) {
                    std::string("the host's blade stuck in the rock before the join (host attached=") + (hostOn ? "1" : "0") +
                        "): the joiner's copy " + rest);
     }
+    case Step::ThrowName: {
+        const uint32_t eid = EidOf(g_thrown.Get());
+        if (!eid) break;
+        g_base = VS::GetCounts();
+        DC::Say("vstick throwit " + std::to_string(eid));
+        Next(Step::Thrown);
+        return;
+    }
+    case Step::Thrown: {
+        std::string why;
+        if (DC::SeenRestOf("vstick c1 nograb ", &why))
+            return End(RV::Outcome::Invalid, "the client could not take and throw the second blade: " + why);
+        if (DC::SeenHas("vstick c1 threw skipped"))
+            return End(RV::Outcome::Fail, "the client's own thrown blade hit, and its Hit did not run on the client");
+        if (!DC::SeenHas("vstick c1 threw stuck")) break;
+        const VS::Counts c = VS::GetCounts();
+        if (c.asked == g_base.asked)
+            return End(RV::Outcome::Fail, "the client's thrown blade stuck on its own copy and the host was never asked");
+        if (c.granted == g_base.granted && c.refused == g_base.refused) break;   // queued, not judged yet
+        const bool stuck = Frozen(g_thrown.Get());
+        return End(stuck && c.granted > g_base.granted ? RV::Outcome::Pass : RV::Outcome::Fail,
+                   std::string("the client's blades, one driven into a rock and one thrown at it: of the thrown one the host "
+                               "granted ") +
+                       std::to_string(c.granted - g_base.granted) + ", the host's copy stuck=" + (stuck ? "1" : "0"));
+    }
     default:
         return;
     }
@@ -247,6 +348,7 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
         Next(Step::Bind);
         return;
     }
+    if (g_step == Step::ThrowName || g_step == Step::Grab || g_step == Step::Fire || g_step == Step::Watch) return ThrowTick();
     if (g_step != Step::Bind && g_step != Step::Act && g_step != Step::Read) return;
     if (!DC::SeenRestOf(arm == Arm::Join ? "vstick armed2 " : "vstick armed ", &armed)) {
         if (Expired()) Next(Step::Done);
@@ -255,6 +357,7 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
     char* end = nullptr;
     const uint32_t eid = std::strtoul(armed.c_str(), &end, 10);
     const uint32_t teid = std::strtoul(end, nullptr, 10);
+    g_teid = teid;
     g_blade = CopyOf(eid);
     if (!g_blade) return;
     if (arm == Arm::Join) {   // slot 2 alone, the joiner: its copy and its copy of the rock, once its world is up
@@ -313,7 +416,10 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
         const bool hung = rock && E::GetAttachParentActor(g_blade, parent) && parent == rock;
         DC::Say(std::string("vstick c1 frozen=") + (Frozen(g_blade) ? "1" : "0") + " attached=" + (hung ? "1" : "0"));
     }
-    else if (Frozen(g_blade)) DC::Say("vstick c1 stuck here");
+    else if (Frozen(g_blade)) {
+        DC::Say("vstick c1 stuck here");
+        return Next(Step::ThrowName);
+    }
     else if (!Expired()) return;   // its own copy has not stuck yet: the host's bound says INVALID
     Next(Step::Done);
 }
@@ -332,6 +438,8 @@ void OnDisconnect() {
     g_step = Step::Wait;
     g_stepMs = 0;
     g_blade = g_target = nullptr;
+    g_thrown.Reset();
+    g_grab.reset();
     g_named2 = false;
     g_saidStuck = false;
 }

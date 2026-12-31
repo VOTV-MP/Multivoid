@@ -45,6 +45,13 @@ struct Counts {
 };
 Counts GetCounts();
 
+// [dev] The drill's look at one prop: what this peer did with its first Hit after WatchHit -- 1 ran, -1 not run, 0 none
+// yet. Game thread.
+namespace dev {
+void WatchHit(void* prop);
+int  WatchedHit();
+}  // namespace dev
+
 // Session teardown.
 void OnDisconnect();
 

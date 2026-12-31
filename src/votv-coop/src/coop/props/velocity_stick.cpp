@@ -102,6 +102,8 @@ std::unordered_map<void*, Stuck> g_stuck;
 // when that prop ends (its `dd`, bound by its own Hit), and the host's component ran no Hit, so the host frees it itself.
 struct Hung { uint32_t on = 0; ue_wrap::CachedObjRef blade; };
 std::vector<Hung> g_hung;
+ue_wrap::CachedObjRef g_watched;   // [dev] the drill's prop (dev::WatchHit)
+int g_watchHit = 0;
 // Components whose Hit ran here and has not committed yet: only their ubergraph's frozen prop is a stick made here. A
 // prop loaded stuck from the save is frozen too (measured: the host told nine sticks at load, a client asked of them).
 std::unordered_map<void*, ue_wrap::CachedObjRef> g_hitRan;
@@ -255,6 +257,7 @@ SG::Verdict OnHitPre(const SG::Call& c) {
     if (!prop) return SG::Verdict::Run;
     // A client authors its own throw from the moment its sequence is minted, before the host has granted the election.
     const bool runs = IsHost() ? ClientDriverOf(prop) == 0 : coop::props::prop_damage_gate::AuthoredHere(prop);
+    if (g_watchHit == 0 && g_watched.Is(prop)) g_watchHit = runs ? 1 : -1;
     if (!runs) return SG::Verdict::Cancel;
     g_hitRan[c.object].Set(c.object);
     return SG::Verdict::Run;
@@ -473,10 +476,20 @@ void OnPeerWorldReady(int slot) {
 
 Counts GetCounts() { return g_counts; }
 
+namespace dev {
+void WatchHit(void* prop) {
+    g_watched.Set(prop);
+    g_watchHit = 0;
+}
+int WatchedHit() { return g_watchHit; }
+}  // namespace dev
+
 void OnDisconnect() {
     g_refusals.Clear();
     g_stuck.clear();
     g_hitRan.clear();
+    g_watched.Reset();
+    g_watchHit = 0;
     g_parked.clear();
     g_hung.clear();
     g_stickCue.Reset();
