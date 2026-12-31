@@ -3,8 +3,8 @@
 // placed radio and TV rows, so each row keeps its place in every expansion of the list. The entry forms are
 // config_registry_rows.inc's.
 
-CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|join|smoke|toggle|level|bindquiet|oillamp",
-    "VOTVCOOP_SWITCH_DRILL",
+CFG_ENUM(switch_drill, "switch_drill", "dev", "off",
+    "off|press|refuse|record|join|smoke|toggle|level|bindquiet|oillamp|remote|remote_other", "VOTVCOOP_SWITCH_DRILL",
     "Drill, a light's and the hot plate's switch; set on BOTH peers, with VOTVCOOP_CAN_DIR on both. press: the host "
     "drops a desk lamp, a floor lamp, a wall light, a spotlight head, a hot plate, a beacon, a spotlight tripod and an arir lamp by "
     "the game's own spawn; the client walks to each with the director and presses its switch by the prop's own verb "
@@ -37,7 +37,11 @@ CFG_ENUM(switch_drill, "switch_drill", "dev", "off", "off|press|refuse|record|jo
     "snapshot, with no click: rig: VERDICT switch-bindquiet PASS|FAIL|INVALID; red prop_act_bind_live (client). oillamp: the "
     "host drops an oil lamp and fuels it; the client walks to it and presses its action 4, which is cancelled on its copy and "
     "asked: the host's lamp must light and the client's copy read it lit: rig: VERDICT switch-oillamp PASS|FAIL|INVALID; red "
-    "prop_switch_oil_lamp_off (client). It MUTATES "
+    "prop_switch_oil_lamp_off (client). remote: the refuse arm's walk with a wall light; the client then takes a TV remote "
+    "into its hand, links it to that lamp by the remote's left click and forges the ask from 15 m away, which must be "
+    "granted and light the host's lamp: rig: VERDICT switch-remote PASS|FAIL|INVALID; red prop_act_remote_reach_off (host). "
+    "remote_other: the same with the remote linked to a SECOND wall light; the ask must be refused as out of reach: rig: "
+    "VERDICT switch-remote-other PASS|FAIL|INVALID. It MUTATES "
     "the world (props are dropped). Run it on a fresh host world.")
 CFG_FLAG(prop_switch_host_refuse, "prop_switch_host_refuse", "dev", false, "VOTVCOOP_PROP_SWITCH_HOST_REFUSE",
     "Developer red arm of the switch drill (switch_drill=press on both peers); the host. 1 refuses every ask of the "
@@ -72,3 +76,7 @@ CFG_FLAG(prop_switch_oil_lamp_off, "prop_switch_oil_lamp_off", "dev", false, "VO
     "Developer red arm of the switch drill (switch_drill=oillamp on both peers); the client. 1 takes the oil lamp out of the "
     "Switch family on this peer, so its press runs on the client's copy unasked and the drill must FAIL there. 0 = the press "
     "is cancelled on the copy and asked, as designed.")
+CFG_FLAG(prop_act_remote_reach_off, "prop_act_remote_reach_off", "dev", false, "VOTVCOOP_PROP_ACT_REMOTE_REACH_OFF",
+    "Developer red arm of the switch drill (switch_drill=remote on both peers); the host. 1 judges a sender holding a linked "
+    "TV remote with the reach, as any press, so the far ask is refused and the drill must FAIL. 0 = a held remote's press on "
+    "its linked prop is taken from anywhere, as designed.")

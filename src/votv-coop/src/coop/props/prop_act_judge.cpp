@@ -10,9 +10,16 @@
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
+#include "coop/player/hand_record_sync.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_hold.h"
 #include "coop/player/remote_player.h"
+
+#include "ue_wrap/actors/prop.h"
+
+#include <cwchar>
+#include <string>
 
 namespace coop::prop_act_judge {
 namespace {
@@ -32,6 +39,25 @@ bool ReachOff() {
 bool GrantTwice() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_grant_twice);
     return s;
+}
+// The TV remote's red (config_registry_rows_dev_switch.inc): a held remote is judged with the reach, as any press.
+bool RemoteReachOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_remote_reach_off);
+    return s;
+}
+
+// Whether the slot's held TV remote is linked to `actor`. The link is the remote's own `objectKey`, written by its left click
+// while it is held and carried at names[1][0] of its save record (prop_tvremote_C getData, loadData). It is the guest's word: a
+// false one gains what the remote would have gained for that target, a switch of this family used from afar.
+bool RemoteLinkedTo(uint8_t slot, void* actor) {
+    constexpr const wchar_t* kRemoteClass = L"prop_tvremote_C";
+    if (!coop::hand_item::HeldClassIs(slot, kRemoteClass)) return false;
+    const auto* const rec = coop::hand_record_sync::StoredRecord(slot);
+    if (!rec || ::_wcsicmp(rec->className.c_str(), kRemoteClass) != 0 || rec->names.size() < 2 || rec->names[1].empty())
+        return false;
+    const std::wstring& link = rec->names[1][0];
+    return !link.empty() && link != L"None" &&
+           ::_wcsicmp(link.c_str(), ue_wrap::prop::GetInteractableKeyString(actor).c_str()) == 0;
 }
 
 // The live actor an element id names for a family's target type. A player's element holds no actor of its own (players::Registry
@@ -74,6 +100,9 @@ bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::Prop
     dist = sub.distUU;
     allowed = sub.reachUU;
     if (in.reach == EL::IntentOutcome::OutOfReach && ReachOff()) in.reach = EL::IntentOutcome::Ok;
+    // A remote's press reaches the prop it is linked to from anywhere.
+    if (in.reach == EL::IntentOutcome::OutOfReach && fam && fam->remoteReach && !RemoteReachOff() && RemoteLinkedTo(slot, actor))
+        in.reach = EL::IntentOutcome::Ok;
     return in.reach == EL::IntentOutcome::Ok;
 }
 

@@ -9,7 +9,7 @@
 //         fence is the host's reply; the host then judges: its own copy holds the asked state (FAIL where it does not:
 //         the host refused), told exactly one change for the press, and the client's copy reads the host's state.
 //         `rig: VERDICT switch PASS|FAIL|INVALID`. Red: prop_switch_host_refuse.
-//   refuse, record, join   autotest_switch_join.cpp; oillamp   autotest_switch_oillamp.cpp.
+//   refuse, remote, remote_other, record, join   autotest_switch_join.cpp; oillamp   autotest_switch_oillamp.cpp.
 
 #include "harness/autotest.h"
 #include "disc_drills.h"      // co-located private headers (src tree, not include/)
@@ -449,15 +449,17 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     const std::string arm = coop::config::ResolveEnum(coop::config_registry::rows::switch_drill);
     const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke",
                toggle = arm == "toggle", level = arm == "level", bind = arm == "bindquiet", oil = arm == "oillamp";
+    const D::Remote remote = arm == "remote" ? D::Remote::Linked : arm == "remote_other" ? D::Remote::Other : D::Remote::No;
     if (smoke) coop::dev::drill_marker::Enable();
     const char* const tag = join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke
                           : toggle ? D::kTagToggle : level ? D::kTagLevel : bind ? D::kTagBind : oil ? D::kTagOilLamp
+                          : remote == D::Remote::Linked ? D::kTagRemote : remote == D::Remote::Other ? D::kTagRemoteOther
                           : D::kTag;
     if (!peer_signal::Begin(tag)) return 0;
     if (!IsClientRole()) {
         if (smoke) D::RunSmokeHost();
         else if (join) D::RunJoinHost();
-        else if (refuse) D::RunRefuseHost();
+        else if (refuse || remote != D::Remote::No) D::RunRefuseHost(remote);
         else if (record) D::RunRecordHost();
         else if (toggle) D::RunToggleHost();
         else if (level) D::RunLevelHost();
@@ -469,8 +471,8 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     } else if (join) {
         if (coop::config::ReadEnv("VOTVCOOP_SWITCH_DRILL_REJOIN") == "1") D::RunRejoin();
         else D::RunJoinClient();
-    } else if (refuse) {
-        D::RunRefuseClient();
+    } else if (refuse || remote != D::Remote::No) {
+        D::RunRefuseClient(remote);
     } else if (record) {
         D::RunRecordClient();
     } else if (toggle) {

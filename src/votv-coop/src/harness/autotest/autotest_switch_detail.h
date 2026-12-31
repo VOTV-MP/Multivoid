@@ -15,6 +15,10 @@ namespace harness::autotest::switch_drill {
 
 inline constexpr const char* kTag = "switch";
 inline constexpr const char* kTagRefuse = "switch-refuse";
+inline constexpr const char* kTagRemote = "switch-remote";
+inline constexpr const char* kTagRemoteOther = "switch-remote-other";
+// The refuse arm's walk as it stands, or with a TV remote in the client's hand, linked to the asked lamp or to another one.
+enum class Remote : uint8_t { No, Linked, Other };
 inline constexpr const char* kTagRecord = "switch-record";
 inline constexpr const char* kTagJoin = "switch-join";
 inline constexpr const char* kTagSmoke = "switch-smoke";
@@ -125,8 +129,8 @@ bool CopiesUp(const uint32_t (&eids)[kCastCount]);
 
 void RunHost();          // press
 void RunClient();
-void RunRefuseHost();    // refuse
-void RunRefuseClient();
+void RunRefuseHost(Remote remote = Remote::No);    // refuse, and the two remote arms
+void RunRefuseClient(Remote remote = Remote::No);
 void RunRecordHost();    // record
 void RunRecordClient();
 void RunJoinHost();      // join

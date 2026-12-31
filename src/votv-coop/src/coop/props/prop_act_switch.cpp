@@ -21,6 +21,7 @@
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_record_sync.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_act_state.h"
@@ -75,6 +76,9 @@ UE_FACT_FN(kRowAction, "prop_act_switch", nullptr, L"actionOptionIndex", AnyClas
 UE_FACT_FN(kRowDeskRmb, "prop_act_switch", L"prop_deskLamp_C", L"playerHandUse_RMB", Declared);
 UE_FACT_FN(kRowFloorRmb, "prop_act_switch", L"prop_floorlamp_C", L"playerHandUse_RMB", Declared);
 UE_FACT_FN(kRowToggle, "prop_act_switch", L"prop_spotlightHead_C", L"toggleLight", Declared);
+// A held TV remote's left click writes the prop it is linked to (its `objectKey`), which the host's judge reads off the record of
+// the sender's hand (Family::remoteReach).
+UE_FACT_FN(kRowRemoteLink, "prop_act_switch", L"prop_tvremote_C", L"playerHandUse_LMB", Declared);
 
 struct Kind {
     const wchar_t* cls;
@@ -122,6 +126,7 @@ constexpr int kTagBase = 0x50415300;      // 'PAS' + the kind's index
 constexpr int kTagPress = 0x50415380;     // the action menu's watch; the right clicks and the toggle follow it
 constexpr int kTagSmokeCheck = 0x50415390;
 constexpr int kTagInit = 0x50415391;
+constexpr int kTagRemoteLink = 0x50415392;
 constexpr int kMaxLevel = 4;              // the hot plate steps its level modulo 5
 constexpr size_t kStateLen = 2;           // the state's bytes: on, level
 constexpr uint64_t kRecheckMs = 250;
@@ -131,6 +136,7 @@ constexpr size_t kMaxRechecks = 16;       // the beacons offered a state again a
 constexpr const char* kBodyDead = "a switch lands on the host's copy and no client is told, and a joiner's copy keeps its class default";
 constexpr const char* kBeaconDead = "a client's beacon press runs on its own copy unasked, and the host's beacon state is told to nobody";
 constexpr const char* kPressDead = "a press of a light or the hot plate runs on a client's copy alone, unasked";
+constexpr const char* kRemoteDead = "a client's new TV remote link is not sent, so the host judges its presses by the old one";
 constexpr const char* kSmokeCheckDead = "a client's smoke detector senses a fire of its own and sounds the alarm on its machine";
 constexpr const char* kInitDead = "a spotlight's state is held for a tripod whose head is made and nothing writes it";
 
@@ -512,6 +518,9 @@ void PostBeacon(const sg::Call& c) {
     g_retrying = false;
 }
 
+// The held remote's record is read and sent again after its left click; the lane takes it only for this player's own hand item.
+void PostRemoteLink(const sg::Call& c) { coop::hand_record_sync::NoteHeldItemChanged(c.object); }
+
 // The head of a spotlight was made: on the host its state is told; on a client the state held for the tripod, which had no head to
 // land on, is written now.
 void PostInit(const sg::Call& c) {
@@ -615,6 +624,7 @@ const PF::WatchDef kWatches[] = {
     {kRowOilLamp, kTagBase + 8, nullptr, "oil lamp", kBodyDead, &PostBody},
     {kRowSmokeCheck, kTagSmokeCheck, &PreSmokeCheck, "smoke check", kSmokeCheckDead, nullptr},
     {kRowInit, kTagInit, nullptr, "spotlight head's making", kInitDead, &PostInit},
+    {kRowRemoteLink, kTagRemoteLink, nullptr, "TV remote link", kRemoteDead, &PostRemoteLink},
     {kRowAction, kTagPress, &PrePress, "action press", kPressDead, nullptr},
     {kRowDeskRmb, kTagPress + 1, &PrePress, "desk lamp right click", kPressDead, nullptr},
     {kRowFloorRmb, kTagPress + 2, &PrePress, "floor lamp right click", kPressDead, nullptr},
@@ -643,6 +653,7 @@ const PF::Family kFamily = {
     .write = &WriteBytes,
     .valid = &ValidBytes,
     .install = &Install,
+    .remoteReach = true,          // a TV remote's right use presses its linked light from anywhere
 };
 const PF::Registrar kRegister(kFamily);
 

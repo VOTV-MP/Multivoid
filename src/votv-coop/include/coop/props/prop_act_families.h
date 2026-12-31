@@ -168,6 +168,9 @@ struct Family {
     // HOST, a judged family: a request of the family's was answered refused, with `reason`, by the engine's steps or by its
     // own judge; a request that waits has not been decided. Null: the family keeps nothing per request.
     void (*onRefused)(uint8_t slot, const coop::net::PropActRequestPayload& req, uint8_t reason) = nullptr;
+    // HOST, a judged family: a request on the target the sender's held TV remote is linked to is judged without the reach: the
+    // remote's right use runs its linked prop's own action from anywhere, so the press it makes asks from wherever its holder is.
+    bool remoteReach = false;
 };
 
 // Registers an entry at static initialisation. A file's entries are registered by one `static const Registrar` each; the

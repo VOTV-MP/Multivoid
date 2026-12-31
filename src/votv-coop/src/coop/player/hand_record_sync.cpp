@@ -625,6 +625,10 @@ bool StoredClassIs(uint8_t slot, const wchar_t* cls) {
     return slot < N::kMaxPeers && cls && g_hand[slot].have && ::_wcsicmp(g_hand[slot].rec.className.c_str(), cls) == 0;
 }
 
+const SR::SaveRecord* StoredRecord(uint8_t slot) {
+    return slot < N::kMaxPeers && g_hand[slot].have ? &g_hand[slot].rec : nullptr;
+}
+
 LaneCounts LaneCountsNow() { return {g_ownDirty, g_snapshots}; }
 
 void NoteHeldItemChanged(void* actor) {

@@ -81,6 +81,9 @@ std::wstring HeldKey(uint8_t slot);
 // Whether this peer's stored record of `slot` is of the class named `cls`.
 bool StoredClassIs(uint8_t slot, const wchar_t* cls);
 
+// This peer's stored record of `slot`, or null when it holds none. The pointer holds until the lane's next call.
+const ue_wrap::save_record::SaveRecord* StoredRecord(uint8_t slot);
+
 // The lane's own state: whether this peer's own hand record is still owed (the hand changed and its record is not yet
 // sent: a client's to the host, the host's stored and emitted), and joiners' snapshots sent.
 struct LaneCounts {

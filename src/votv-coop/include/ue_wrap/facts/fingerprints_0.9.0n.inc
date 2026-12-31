@@ -890,6 +890,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_treasurechest_c", L"bndevt__prop_treasurechest_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"prop_treasurechest_c.bndevt__prop_treasurechest_sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x649026d5ed312459ull},
     {L"prop_treasurechest_c", L"op__finishedfunc", L"prop_treasurechest_c.op__finishedfunc", 0x6a2d5d90ab51fa2dull, 0x3a1d5a14496a82e4ull},
     {L"prop_tvspawner_c", L"receivebeginplay", L"prop_tvspawner_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x008b275d306ca5e5ull},
+    {L"prop_tvremote_c", L"playerhanduse_lmb", L"prop_tvremote_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0x738f72165dc5a2f7ull},
     {L"prop_uncalibrator_c", L"playerhanduse_lmb", L"prop_uncalibrator_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0xab406ed8495a737eull},
     {L"prop_vaccine_c", L"actionoptionindex", L"prop_vaccine_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x3fae957a61981291ull},
     {L"prop_vacuum2_c", L"gather", L"prop_vacuum2_c.gather", 0x6a2d5d90ab51fa2dull, 0xdddfd79655f10503ull},
