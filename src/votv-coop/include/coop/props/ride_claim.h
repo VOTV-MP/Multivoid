@@ -28,13 +28,16 @@ using ClaimFn = bool (*)(void* actor, coop::net::PropSyncReason reason);
 // The prop `hand`'s beam holds; null when `hand` is not the plain physgun or holds no prop. Game thread.
 void* BeamHeld(void* hand);
 
-// The host's release of its own claim (prop_drive_host::Release).
-using LetGoFn = void (*)(void* actor);
+// What the host hands in for its own claims, which stand until they are let go; a client's end by their own rest.
+struct HostRow {
+    bool (*claimed)(void* actor);   // a verb of the host's holds the prop's row already
+    void (*letGo)(void* actor);     // the release of the host's claim (prop_drive_host::Release)
+};
 
 // Every machine, ahead of the other feeders: this player's own seat and own hand, claimed through `claim`. A prop claimed
-// so at the last call that this player no longer rides or holds is let go through `letGo`; a client passes null, its row
-// ending by its own rest.
-void Tick(ClaimFn claim, LetGoFn letGo);
+// so at the last call that this player no longer rides or holds is let go through `host`, unless a verb held its row before
+// (a walker's and a running cleaner's claim are made once, and must outlive the ride). A client passes null.
+void Tick(ClaimFn claim, const HostRow* host);
 
 // Session end: what was claimed is forgotten with the rows.
 void OnDisconnect();

@@ -65,14 +65,25 @@ void* Ridden(void* me, void* hand) {
 }
 
 // What this player's seat and beam claimed at the last tick.
-ue_wrap::CachedObjRef g_ridden, g_beamed;
+struct Hold {
+    ue_wrap::CachedObjRef prop;
+    bool ours = false;   // HOST: no verb held its row before this player rode or held it
+};
+Hold g_ridden, g_beamed;
 uint32_t g_passes = 0;   // [dev] Passes()
 
 // Lets go of the prop `was` holds when neither of this tick's claims is on it: a prop sat on and held at once stays
 // claimed while either lasts.
-void LetGoOf(const ue_wrap::CachedObjRef& was, void* ride, void* beam, LetGoFn letGo) {
-    void* const prop = was.Get();
-    if (prop && prop != ride && prop != beam && letGo && !Red("keep")) letGo(prop);
+void LetGoOf(const Hold& was, void* ride, void* beam, const HostRow* host) {
+    void* const prop = was.prop.Get();
+    if (prop && prop != ride && prop != beam && host && was.ours && !Red("keep")) host->letGo(prop);
+}
+
+// `hold` takes `prop`, ahead of its claim. A prop that goes from the beam to the seat, or back, keeps whose row it was.
+void Take(Hold& hold, const Hold& otherWas, void* prop, const HostRow* host) {
+    if (hold.prop.Get() == prop) return;
+    hold.prop.Set(prop);
+    hold.ours = prop && host && (prop == otherWas.prop.Get() ? otherWas.ours : !host->claimed(prop));
 }
 
 }  // namespace
@@ -86,15 +97,16 @@ void* BeamHeld(void* hand) {
     return held && R::IsLive(held) && ue_wrap::prop::IsDescendantOfProp(held) ? held : nullptr;
 }
 
-void Tick(ClaimFn claim, LetGoFn letGo) {
+void Tick(ClaimFn claim, const HostRow* host) {
     void* const me = coop::players::Registry::Get().Local();
     void* const hand = me ? coop::hand_item::LocalHandActor() : nullptr;
     void* const ride = me && !Red("ride") ? Ridden(me, hand) : nullptr;
     void* const beam = me && !Red("tool") ? BeamHeld(hand) : nullptr;
-    LetGoOf(g_ridden, ride, beam, letGo);
-    LetGoOf(g_beamed, ride, beam, letGo);
-    if (g_ridden.Get() != ride) g_ridden.Set(ride);
-    if (g_beamed.Get() != beam) g_beamed.Set(beam);
+    LetGoOf(g_ridden, ride, beam, host);
+    LetGoOf(g_beamed, ride, beam, host);
+    const Hold rode = g_ridden, beamed = g_beamed;
+    Take(g_ridden, beamed, ride, host);
+    Take(g_beamed, rode, beam, host);
     if (ride) claim(ride, coop::net::PropSyncReason::Ride);
     if (beam) claim(beam, coop::net::PropSyncReason::Tool);
     if (me) ++g_passes;
@@ -103,8 +115,8 @@ void Tick(ClaimFn claim, LetGoFn letGo) {
 uint32_t Passes() { return g_passes; }
 
 void OnDisconnect() {
-    g_ridden.Reset();
-    g_beamed.Reset();
+    g_ridden = Hold{};
+    g_beamed = Hold{};
 }
 
 bool HandHasBeam(uint8_t slot) {
