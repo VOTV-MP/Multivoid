@@ -5,9 +5,8 @@
 //! detail) and `/v1/find`, are in `roster`.
 
 use crate::common::{build_claim_shape_ok, clamp_str, ct_eq, ip_bucket, log, token_hex, token_urlsafe};
-use crate::ice::{heartbeat_turn, turn_creds, HostTurn, TURN_TTL_HOST};
+use crate::ice::{heartbeat_turn, HostTurn, Relays, TURN_TTL_HOST};
 use crate::lobby_proof::Nonces;
-use crate::master_config::CFG;
 use crate::rate_table::RateTable;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -194,8 +193,10 @@ pub struct Lobby {
     pub check: CheckState, // `reach`: the row's started flag, its target and its check schedule
     // The join code (`join_code`), given to the host alone; "" for a row no create made (a test's).
     pub code: String,
-    // The host's TURN credential by this record; None for a lobby that holds none (a direct one, or a
-    // master with no TURN configured).
+    // The relay the game uses, an index into the master's list, for the host and every guest; None for a
+    // direct lobby and for a master with no relay, which mint nothing.
+    pub relay: Option<usize>,
+    // The host's TURN credential by this record; None for a lobby that holds none (no relay).
     pub turn: Option<HostTurn>,
     // How the host's players reach it, as the host measures each connection and sends with its beats.
     pub links: LobbyLinks,
@@ -303,6 +304,7 @@ impl Lobby {
             created_at: now,
             check: CheckState::new(now),
             code: String::new(),
+            relay: None,
             turn: None,
             links: LobbyLinks::default(),
             day: 0,
@@ -540,10 +542,13 @@ pub fn h_heartbeat(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
     // fewer a minute than /v1/join's own RL_JOIN lets it; it goes only to a host that reads it, and a re-send
     // of the record mints nothing.
     let before = lo.turn.as_ref().map(|t| t.username.clone());
-    let minted = || turn_creds(&CFG.turn_uri, &CFG.turn_secret, &ip_bucket(ip), TURN_TTL_HOST);
-    if let Some(block) = heartbeat_turn(&mut lo.turn, as_str(body, "turn_user"), now, minted) {
+    let relay = ctx.relays.get(lo.relay);
+    let minted = || relay.and_then(|r| r.creds(&ip_bucket(ip), TURN_TTL_HOST));
+    let held = as_str(body, "turn_user");
+    if let Some(block) = heartbeat_turn(&mut lo.turn, held, now, ctx.turn_renew_after, minted) {
         let renewed = lo.turn.as_ref().map(|t| &t.username) != before.as_ref();
-        log(&format!("heartbeat {} turn {}", lo.lobby_id, if renewed { "renewed" } else { "re-sent" }));
+        let how = if renewed { "renewed" } else { "re-sent" };
+        log(&format!("heartbeat {} turn {how} relay={}", lo.lobby_id, relay.map_or("?", |r| r.id.as_str())));
         return (200, json!({"ok": true, "turn": block, "reach": reach}));
     }
     (200, json!({"ok": true, "reach": reach}))
@@ -672,7 +677,7 @@ pub fn dispatch_post(path: &str, peer: IpAddr, ip: &str, body: &Value) -> Option
     let mut state = lock_state();
     let r = match path {
         "/v1/host" => h_host(&mut state, &HostCtx::live(peer), ip, body),
-        "/v1/host/challenge" => h_challenge(&mut state, Instant::now(), ip),
+        "/v1/host/challenge" => h_challenge(&mut state, Relays::live(), Instant::now(), ip),
         "/v1/heartbeat" => h_heartbeat(&mut state, &HostCtx::live(peer), ip, body),
         "/v1/leave" => h_leave(&mut state, ip, body),
         "/v1/visibility" => h_visibility(&mut state, ip, body),
@@ -726,5 +731,7 @@ mod tests;
 mod tests_codes;
 #[cfg(test)]
 mod tests_reach;
+#[cfg(test)]
+mod tests_relay;
 #[cfg(test)]
 mod tests_roster;

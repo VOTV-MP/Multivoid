@@ -23,7 +23,7 @@ use coop_server::lobby::{
     dispatch_post, h_browse, latest_answer, lock_state, parse_latest_games, resolve_client_ip, sweeper, LATEST_URL,
     STATE,
 };
-use coop_server::master_config::{blocked_faults, code_secret_faults, config_faults, CFG};
+use coop_server::master_config::{blocked_faults, code_secret_faults, config_faults, turn_faults, CFG};
 use coop_server::thanks::{thanks_answer, Answer};
 use coop_server::tls;
 use serde_json::{json, Value};
@@ -164,10 +164,6 @@ async fn main() {
     // The same for the release record: a typo in COOP_LATEST_GAMES is named at the restart that brought it.
     LazyLock::force(&LATEST);
     // fail fast on missing secrets (same as the Python FATAL exits)
-    if CFG.turn_secret.is_empty() {
-        log("FATAL: COOP_TURN_SECRET not set -- refusing to mint TURN creds");
-        std::process::exit(1);
-    }
     if CFG.signaling_token.is_empty() {
         log("FATAL: COOP_SIGNALING_TOKEN not set -- clients could not reach signaling");
         std::process::exit(1);
@@ -182,11 +178,21 @@ async fn main() {
     faults.extend(blocked_faults(&env_str("COOP_BLOCKED_IDENTITIES", "")));
     // Without the secret no join code's tag can be signed or checked, and a code could not outlive a restart.
     faults.extend(code_secret_faults(&env_str("COOP_CODE_SECRET", "")));
+    // A relay entry that cannot be read, or an old relay setting nobody reads, would lose a relay in silence.
+    let relays_written = std::env::var("COOP_TURN_RELAYS").ok();
+    let old_relay_set = ["COOP_TURN_URI", "COOP_TURN_SECRET"].iter().any(|k| std::env::var_os(k).is_some());
+    faults.extend(turn_faults(relays_written.as_deref(), old_relay_set));
     for fault in &faults {
         log(&format!("FATAL: {fault}"));
     }
     if !faults.is_empty() {
         std::process::exit(1);
+    }
+    if old_relay_set {
+        log("WARN: COOP_TURN_URI and COOP_TURN_SECRET are not read; COOP_TURN_RELAYS is");
+    }
+    if CFG.turn_relays.0.is_empty() {
+        log("no TURN relay: COOP_TURN_RELAYS names none");
     }
     log(&format!("code secret loaded ({} bytes), {} unmatched codes a minute", CFG.code_secret.len(), CFG.join_code_miss_per_min));
     // Where the signaling relay answers whether a Brokered host's key is registered (its query port).
@@ -216,7 +222,11 @@ async fn main() {
         "master listening on {addr} (signaling={} stun={} turn={} names={} min_listed_proto={} blocked={})",
         if CFG.signaling_url.is_empty() { "?" } else { &CFG.signaling_url },
         if CFG.stun_uri.is_empty() { "?" } else { &CFG.stun_uri },
-        if CFG.turn_uri.is_empty() { "off" } else { "on" },
+        if CFG.turn_relays.0.is_empty() {
+            "off".to_string()
+        } else {
+            CFG.turn_relays.0.iter().map(|r| r.id.as_str()).collect::<Vec<_>>().join(",")
+        },
         CFG.public_names.join(","),
         CFG.min_listed_proto,
         CFG.blocked_identities.len()

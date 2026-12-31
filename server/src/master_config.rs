@@ -2,15 +2,16 @@
 //! Read once, at first use, and never mutated -- so every module reads one snapshot.
 
 use crate::common::{canon_host_name, env_int, env_str, identity_shape_ok, log};
+use crate::ice::{Relays, TurnRelay};
 use std::sync::LazyLock;
 
 pub struct Config {
     pub port: u16,
-    pub turn_secret: String,
     pub signaling_token: String,
     pub signaling_url: String,
     pub stun_uri: String,
-    pub turn_uri: String,
+    /// `COOP_TURN_RELAYS`: the TURN relays, the first the default. Empty = no relay.
+    pub turn_relays: Relays,
     /// The names a lobby proof may have been signed for: `COOP_DOMAIN` first, then each of
     /// `COOP_MASTER_NAME_ALIASES`. `COOP_DOMAIN` is required, so a master that started holds one.
     pub public_names: Vec<String>,
@@ -182,6 +183,77 @@ pub fn blocked_faults(spec: &str) -> Vec<String> {
         .collect()
 }
 
+/// The most relays `COOP_TURN_RELAYS` names, and the longest id.
+pub const MAX_TURN_RELAYS: usize = 8;
+pub const MAX_RELAY_ID: usize = 8;
+
+/// Whether `s` is `host:port`: an IPv4 literal or a DNS name, and a port of 1 to 65535.
+fn relay_address_ok(s: &str) -> bool {
+    let Some((host, port)) = s.rsplit_once(':') else { return false };
+    let host_ok = !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-');
+    let port_ok = !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p > 0);
+    host_ok && port_ok
+}
+
+/// `COOP_TURN_RELAYS` as written: a comma list of `id|address|secret`, the address `host:port` with an
+/// optional `turn:` in front, the secret everything after the second bar. Each entry is trimmed and an
+/// empty one skipped. The second list names what is wrong, by the entry's number and never its text (it
+/// holds a secret); the caller refuses to start on it.
+pub fn parse_turn_relays(spec: &str) -> (Vec<TurnRelay>, Vec<String>) {
+    let mut relays: Vec<TurnRelay> = Vec::new();
+    let mut faults = Vec::new();
+    for (at, entry) in spec.split(',').enumerate() {
+        let entry = entry.trim();
+        if entry.is_empty() {
+            continue;
+        }
+        let n = at + 1;
+        let mut parts = entry.splitn(3, '|');
+        let (Some(id), Some(address), Some(secret)) = (parts.next(), parts.next(), parts.next()) else {
+            faults.push(format!("COOP_TURN_RELAYS entry {n} is not id|address|secret"));
+            continue;
+        };
+        let address = address.strip_prefix("turn:").unwrap_or(address);
+        let why = if id.is_empty()
+            || id.len() > MAX_RELAY_ID
+            || !id.bytes().all(|b| b.is_ascii_lowercase() || b.is_ascii_digit())
+        {
+            Some("has an id that is not 1 to 8 of a-z and 0-9")
+        } else if relays.iter().any(|r| r.id == id) {
+            Some("repeats an id")
+        } else if !relay_address_ok(address) {
+            Some("has an address that is not host:port")
+        } else if secret.is_empty() {
+            Some("has no secret")
+        } else {
+            None
+        };
+        match why {
+            Some(why) => faults.push(format!("COOP_TURN_RELAYS entry {n} {why}")),
+            None => relays.push(TurnRelay { id: id.into(), address: address.into(), secret: secret.into() }),
+        }
+    }
+    if relays.len() > MAX_TURN_RELAYS {
+        faults.push(format!("COOP_TURN_RELAYS names more than {MAX_TURN_RELAYS} relays"));
+    }
+    (relays, faults)
+}
+
+/// What is wrong with the TURN settings, one line each; empty when the master may start. `relays` is
+/// `COOP_TURN_RELAYS` (None when it is not in the environment at all); `old_set` says whether
+/// `COOP_TURN_URI` or `COOP_TURN_SECRET`, which it replaces, is. An old setting alone refuses the start:
+/// ignoring it would take a relay away without a word.
+pub fn turn_faults(relays: Option<&str>, old_set: bool) -> Vec<String> {
+    match relays {
+        Some(spec) => parse_turn_relays(spec).1,
+        None if old_set => vec!["COOP_TURN_URI and COOP_TURN_SECRET are replaced by one setting: write \
+             COOP_TURN_RELAYS=us|<the address in COOP_TURN_URI>|<the value of COOP_TURN_SECRET> and take \
+             the two out"
+            .to_string()],
+        None => Vec::new(),
+    }
+}
+
 impl Config {
     fn from_env() -> Config {
         let (public_names, refused) =
@@ -191,11 +263,10 @@ impl Config {
         }
         Config {
             port: env_int("COOP_MASTER_PORT", 10001) as u16,
-            turn_secret: env_str("COOP_TURN_SECRET", ""),
             signaling_token: env_str("COOP_SIGNALING_TOKEN", ""),
             signaling_url: env_str("COOP_SIGNALING_URL", ""),
             stun_uri: env_str("COOP_STUN_URI", ""),
-            turn_uri: env_str("COOP_TURN_URI", ""),
+            turn_relays: Relays(parse_turn_relays(&env_str("COOP_TURN_RELAYS", "")).0),
             public_names,
             min_listed_proto: env_int("COOP_MIN_LISTED_PROTO", 0).max(0),
             blocked_identities: parse_blocked_identities(&env_str("COOP_BLOCKED_IDENTITIES", "")).0,
@@ -212,8 +283,60 @@ pub static CFG: LazyLock<Config> = LazyLock::new(Config::from_env);
 mod tests {
     use super::{
         blocked_faults, code_secret_faults, config_faults, is_loopback_name, parse_blocked_identities, parse_code_secret,
-        parse_public_names,
+        parse_public_names, parse_turn_relays, turn_faults,
     };
+
+    #[test]
+    fn the_relay_list_is_read_entry_by_entry_and_keeps_its_order() {
+        let (relays, faults) = parse_turn_relays(" us|turn:192.0.2.1:3478|se|cret ,, eu2|relay.example:3479|k ");
+        assert!(faults.is_empty(), "{faults:?}");
+        let read: Vec<_> = relays.iter().map(|r| (r.id.as_str(), r.address.as_str(), r.secret.as_str())).collect();
+        assert_eq!(read, vec![("us", "192.0.2.1:3478", "se|cret"), ("eu2", "relay.example:3479", "k")]);
+        for none in ["", "  ", " , ,"] {
+            let (relays, faults) = parse_turn_relays(none);
+            assert!(relays.is_empty() && faults.is_empty(), "'{none}' named something: {faults:?}");
+        }
+    }
+
+    #[test]
+    fn a_malformed_relay_entry_is_named_by_its_number_and_never_by_its_text() {
+        let good = "us|192.0.2.1:3478|k";
+        for bad in [
+            "hunter2",
+            "us|192.0.2.1:3478",
+            "US|192.0.2.1:3478|hunter2",
+            "|192.0.2.1:3478|hunter2",
+            "ninechars|192.0.2.1:3478|hunter2",
+            "e-u|192.0.2.1:3478|hunter2",
+            "eu|192.0.2.1|hunter2",
+            "eu|192.0.2.1:0|hunter2",
+            "eu|192.0.2.1:65536|hunter2",
+            "eu|192.0.2.1:+80|hunter2",
+            "eu|:3478|hunter2",
+            "eu|[2001:db8::1]:3478|hunter2",
+            "eu|192.0.2.1:3478?transport=udp|hunter2",
+            "eu|192.0.2.1:3478|",
+        ] {
+            let faults = turn_faults(Some(&format!("{good},{bad}").replace("us|", "de|")), false);
+            assert_eq!(faults.len(), 1, "'{bad}' was accepted: {faults:?}");
+            assert!(faults[0].contains("entry 2 "), "{}", faults[0]);
+            assert!(!faults[0].contains("hunter2") && !faults[0].contains("192.0.2"), "the fault printed the entry");
+        }
+        assert_eq!(turn_faults(Some(&format!("{good},{good}")), false), vec!["COOP_TURN_RELAYS entry 2 repeats an id"]);
+        let nine: Vec<String> = (0..9).map(|i| format!("r{i}|192.0.2.1:3478|k")).collect();
+        assert!(turn_faults(Some(&nine[..8].join(",")), false).is_empty());
+        assert_eq!(turn_faults(Some(&nine.join(",")), false).len(), 1, "nine relays were accepted");
+    }
+
+    #[test]
+    fn an_old_relay_setting_alone_refuses_the_start_and_beside_the_new_one_does_not() {
+        let faults = turn_faults(None, true);
+        assert_eq!(faults.len(), 1);
+        assert!(faults[0].contains("COOP_TURN_RELAYS=us|"), "{}", faults[0]);
+        assert!(turn_faults(None, false).is_empty());
+        assert!(turn_faults(Some(""), true).is_empty(), "set but empty is still set");
+        assert!(turn_faults(Some("us|192.0.2.1:3478|k"), true).is_empty());
+    }
 
     #[test]
     fn a_code_secret_is_hex_of_at_least_32_bytes_and_a_fault_never_prints_it() {

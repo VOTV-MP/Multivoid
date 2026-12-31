@@ -3,10 +3,10 @@
 
 use super::{as_str, rate_ok, reach_probe, Lobby, MasterState, RL_JOIN};
 use crate::common::{ip_bucket, log};
-use crate::ice::{ice_block, TURN_TTL_JOIN};
+use crate::ice::{ice_block, Relays, TURN_TTL_JOIN};
 use serde_json::{json, Value};
 
-pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
+pub fn h_join(state: &mut MasterState, relays: &Relays, ip: &str, body: &Value) -> (u16, Value) {
     if !rate_ok(state, ip, "join", RL_JOIN.0, RL_JOIN.1) {
         return (429, json!({"error": "rate"}));
     }
@@ -21,12 +21,12 @@ pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
     let Some(lo) = found else {
         return (404, json!({"error": "lobby not found"}));
     };
-    join_answer(lo, ip)
+    join_answer(lo, relays, ip)
 }
 
 /// What a join answers for a row it found, by id or by code: a Direct row's address, a Brokered row's
 /// signaling details and credentials. Whether the row may be joined is the caller's to decide.
-pub fn join_answer(lo: &Lobby, ip: &str) -> (u16, Value) {
+pub fn join_answer(lo: &Lobby, relays: &Relays, ip: &str) -> (u16, Value) {
     // lo.locked is a browser UI hint, and THE GATE BEHIND IT NOW EXISTS (2026-08-31, game
     // proto 149): a joiner proves knowledge of the lobby password inside the peer-admission
     // exchange and a wrong or missing proof is refused before a seat is spent. The master
@@ -73,6 +73,6 @@ pub fn join_answer(lo: &Lobby, ip: &str) -> (u16, Value) {
     resp.insert("hostIdentity".into(), json!(host_identity));
     resp.insert("conn".into(), json!("p2p"));
     // TURN cred bound to the joiner's IP bucket (audit M2), not the fresh peer id.
-    resp.extend(ice_block(&ip_bucket(ip), TURN_TTL_JOIN));
+    resp.extend(ice_block(relays.get(lo.relay), &ip_bucket(ip), TURN_TTL_JOIN));
     (200, Value::Object(resp))
 }

@@ -2,7 +2,7 @@
 
 mod proof;
 
-use super::host::{h_challenge, h_host, HostCtx};
+use super::host::{h_challenge, h_host, HostCtx, NO_RELAYS};
 use super::{
     build_claim_from_body, h_browse, host_listed, latest_answer, parse_latest_games, rate_ok, LatestGame, Lobby,
     LobbyLinks, MasterState, LATEST_URL, MAX_LOBBIES_GLOBAL, MAX_RATE_KEYS, RL_BROWSE,
@@ -188,7 +188,7 @@ fn a_challenge_answers_a_new_nonce_each_time_and_holds_no_table() {
     let (mut state, now) = (MasterState::new(), std::time::Instant::now());
     let mut nonces = std::collections::HashSet::new();
     for n in 0..10 {
-        let (status, body) = h_challenge(&mut state, now, &format!("198.51.100.{n}"));
+        let (status, body) = h_challenge(&mut state, NO_RELAYS, now, &format!("198.51.100.{n}"));
         assert_eq!(status, 200);
         nonces.insert(body["nonce"].as_str().expect("no nonce").to_string());
     }
@@ -200,9 +200,9 @@ fn a_challenge_answers_a_new_nonce_each_time_and_holds_no_table() {
 fn a_challenge_is_counted_in_its_own_rate_class() {
     let (mut state, now) = (MasterState::new(), std::time::Instant::now());
     for _ in 0..10 {
-        assert_eq!(h_challenge(&mut state, now, "198.51.100.9").0, 200);
+        assert_eq!(h_challenge(&mut state, NO_RELAYS, now, "198.51.100.9").0, 200);
     }
-    let (status, body) = h_challenge(&mut state, now, "198.51.100.9");
+    let (status, body) = h_challenge(&mut state, NO_RELAYS, now, "198.51.100.9");
     assert_eq!((status, body["error"].as_str()), (429, Some("rate")));
     // The create class is untouched: a create from the same address is judged, not rate-limited.
     let ctx = HostCtx::test(now, &[], 0, &[]);
@@ -223,11 +223,11 @@ fn a_full_rate_table_refuses_no_address_it_does_not_hold() {
     let (mut state, now) = (MasterState::new(), std::time::Instant::now());
     flood_the_rate_table(&mut state);
     // An honest host from a new address: its challenge, its create and a joiner's join all pass the rate class.
-    let (status, body) = h_challenge(&mut state, now, "198.51.100.77");
+    let (status, body) = h_challenge(&mut state, NO_RELAYS, now, "198.51.100.77");
     assert_eq!((status, body["error"].as_str()), (200, None), "a flood of new addresses refused a challenge");
     let ctx = HostCtx::test(now, &[], 0, &[]);
     assert_eq!(h_host(&mut state, &ctx, "198.51.100.77", &serde_json::json!({})).0, 400, "the create hit the rate class");
-    assert_eq!(super::h_join(&mut state, "198.51.100.78", &serde_json::json!({})).0, 400, "the join hit the rate class");
+    assert_eq!(super::h_join(&mut state, NO_RELAYS, "198.51.100.78", &serde_json::json!({})).0, 400, "the join hit the rate class");
     assert_eq!(state.rate.len(), MAX_RATE_KEYS, "the table grew past its cap");
 }
 
@@ -235,7 +235,7 @@ fn a_full_rate_table_refuses_no_address_it_does_not_hold() {
 fn a_full_rate_table_forgets_the_oldest_flooder_and_keeps_the_newest() {
     let (mut state, now) = (MasterState::new(), std::time::Instant::now());
     flood_the_rate_table(&mut state);
-    assert!(h_challenge(&mut state, now, "198.51.100.77").0 == 200);
+    assert!(h_challenge(&mut state, NO_RELAYS, now, "198.51.100.77").0 == 200);
     assert!(!state.rate.contains("10.0.0.0|challenge"), "the least recently seen key was kept");
     assert!(state.rate.contains("198.51.100.77|challenge"));
     assert_eq!(state.rate.take_forgotten(), 1);
@@ -277,7 +277,7 @@ fn a_hidden_lobby_is_answered_as_an_id_nobody_holds_byte_for_byte() {
     let hidden = row_with(&mut state, "198.51.100.30", false, "p2p", 0);
     let hidden_direct = row_with(&mut state, "198.51.100.31", false, "direct", 7777);
     let join = |state: &mut MasterState, id: &str| {
-        let (status, body) = super::h_join(state, "203.0.113.9", &serde_json::json!({"lobbyId": id}));
+        let (status, body) = super::h_join(state, NO_RELAYS, "203.0.113.9", &serde_json::json!({"lobbyId": id}));
         (status, serde_json::to_vec(&body).unwrap())
     };
     let unknown = join(&mut state, "0000000000000000");
@@ -292,14 +292,14 @@ fn a_listed_lobby_still_joins_by_its_id_and_a_shown_one_joins_again() {
     let mut state = MasterState::new();
     let p2p = row_with(&mut state, "198.51.100.30", true, "p2p", 0);
     let direct = row_with(&mut state, "198.51.100.31", true, "direct", 7777);
-    let (status, body) = super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": p2p}));
+    let (status, body) = super::h_join(&mut state, NO_RELAYS, "203.0.113.9", &serde_json::json!({"lobbyId": p2p}));
     assert_eq!((status, body["conn"].as_str()), (200, Some("p2p")));
-    let (status, body) = super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": direct}));
+    let (status, body) = super::h_join(&mut state, NO_RELAYS, "203.0.113.9", &serde_json::json!({"lobbyId": direct}));
     assert_eq!((status, body["conn"].as_str(), body["addr"].as_str()), (200, Some("direct"), Some("198.51.100.31:7777")));
     // The host hides it, then shows it again: the id answers only while it is listed.
     let sid = state.lobby_by_public[&direct].clone();
     state.lobbies.get_mut(&sid).unwrap().listed = false;
-    assert_eq!(super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": direct})).0, 404);
+    assert_eq!(super::h_join(&mut state, NO_RELAYS, "203.0.113.9", &serde_json::json!({"lobbyId": direct})).0, 404);
     state.lobbies.get_mut(&sid).unwrap().listed = true;
-    assert_eq!(super::h_join(&mut state, "203.0.113.9", &serde_json::json!({"lobbyId": direct})).0, 200);
+    assert_eq!(super::h_join(&mut state, NO_RELAYS, "203.0.113.9", &serde_json::json!({"lobbyId": direct})).0, 200);
 }

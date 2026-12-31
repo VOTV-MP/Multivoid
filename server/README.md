@@ -10,7 +10,7 @@ them.
 
 | bin | default port | env |
 |---|---|---|
-| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_TURN_SECRET`*, `COOP_CODE_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_JOIN_CODE_MISS_PER_MIN` (600, 1 to 100000), `COOP_SIGNALING_URL`, `COOP_SIGNALING_QUERY_ADDR` (127.0.0.1:10002), `COOP_STUN_URI`, `COOP_TURN_URI` |
+| `coop-master` | `COOP_MASTER_PORT` (10001) | `COOP_CODE_SECRET`*, `COOP_SIGNALING_TOKEN`*, `COOP_DOMAIN`*, `COOP_MASTER_NAME_ALIASES`, `COOP_MIN_LISTED_PROTO`, `COOP_BLOCKED_IDENTITIES`, `COOP_JOIN_CODE_MISS_PER_MIN` (600, 1 to 100000), `COOP_SIGNALING_URL`, `COOP_SIGNALING_QUERY_ADDR` (127.0.0.1:10002), `COOP_STUN_URI`, `COOP_TURN_RELAYS` |
 | `coop-signaling` | `COOP_SIGNALING_PORT` (10000) | `COOP_SIGNALING_TOKEN`*, `COOP_SIGNALING_QUERY_PORT` (10002, 1 to 65535, bound to 127.0.0.1 only) |
 
 Both binaries bind `COOP_BIND` (default `0.0.0.0`, every interface). A local test run sets
@@ -28,6 +28,24 @@ bar an optional `:port`, which is stripped, and an invalid entry stops the maste
 trimmed and lower-cased, and a loopback alias is dropped with a warning. `COOP_MIN_LISTED_PROTO` (default 0) is the
 floor: a create from a build below it is refused, and a value that is not a decimal number
 stops the master at start.
+
+## TURN relays
+
+`COOP_TURN_RELAYS` names the relays, comma separated, each `id|address|secret`: the id is 1 to 8 of
+`a-z` and `0-9` and unique, the address is `host:port` (an IPv4 literal or a DNS name, `turn:` in front
+is allowed), the secret is that coturn's `static-auth-secret` (it may hold `|`, never `,`). At most 8;
+the first is the default. Unset or empty is a master with no relay, said once at start. An entry that
+cannot be read stops the master, named by its number.
+
+It replaces `COOP_TURN_URI` and `COOP_TURN_SECRET`, which are no longer read: with either set and
+`COOP_TURN_RELAYS` not, the master refuses to start. Rewrite the two lines as one,
+`COOP_TURN_RELAYS=us|<the address in COOP_TURN_URI>|<the value of COOP_TURN_SECRET>`, and take them
+out. (Both forms present is allowed while moving: the new one counts, with a warning.)
+
+With two relays or more the challenge's answer lists them (`relays`: `id` and `addr`), and a host may
+send `relay_ms` (an object, id to whole milliseconds, 0 to 2000 counts) and `relay_wish` (an id) with its
+create. The lobby gets the wish if it has a number, else the least number (a tie by list order), else
+the first. That one relay serves the whole lobby: the create, every renewal and every join.
 
 ## Build
 
@@ -126,7 +144,7 @@ limits and per-IP caps are the wrong fixture for many synthetic rows from one ad
   Re-read at most every thirty seconds, capped at 64 KiB, 404 when it cannot be served whole.
   Publishing a name is copying the file to the box; nothing restarts.
 - **The TURN credential**, the byte-exact spot: `username = "<unixExp>:<label>"`,
-  `password = base64(HMAC-SHA1(TURN_SECRET, username))`, two `?transport` URIs, and a `ttl` per
+  `password = base64(HMAC-SHA1(secret, username))` with the secret of the lobby's relay, two `?transport` URIs, and a `ttl` per
   holder (`src/ice.rs`): 120 s for a joiner, 600 s for a host, whose heartbeat reports the one it
   holds and is answered with a new one once the master's record is half spent. Unit-tested against
   a fixed reference vector; a mismatch breaks coturn auth silently.
