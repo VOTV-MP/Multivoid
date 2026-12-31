@@ -1,21 +1,16 @@
 // coop/props/bucket_sync.h -- a world bucket's water, a concrete bucket's concrete and a cement bag's units are the host's, on
 // every peer.
 //
-// A water bucket (prop_bucket_C, the base's mop bucket under it) holds `height` of water with `soap` and a brewing `alcoholP`,
-// changed by its own tick and by verbs. A cement bag on one with water makes it a prop_concreteBucket_C (lib.replaceProp) whose
-// `units` a trowel takes one at a time and whose `dryTimer` runs to `dry`. On BucketState:
-//   HOST   -- sends a row for an element when a field of it changed past a row's worth, read after its own tick (a water or
-//             concrete bucket) or its transfer (a bag), and when a verb a client asked of it was applied (MarkDirty); one row per
-//             element per 100 ms at most, carrying its latest values and a per-element seq. A joiner is sent every element at
-//             its world-ready, each row numbered with the element's next seq like any other.
-//             A refused ask or a failed apply sends the asker alone the host's row (SendRowTo).
-//   CLIENT -- puts each row on its copy; a row for a copy not bound yet waits and applies at the bind (OnBound), unless a newer
-//             one was applied, and ends with the element. A water bucket copy's own tick runs (its visuals) with the host's last
-//             row written into it at the tick's entry (coop/props/bucket_pin), but for water the copy took or lost on its
-//             own, which is asked of the host and answered (coop/props/bucket_own_water, coop/props/bucket_level_judge);
-//             a concrete bucket copy's tick does not run. A
-//             copy's verbs are asked of the host as prop_act families 6..11 (coop/props/prop_act_bucket*); a held item and a
-//             dropped one reach the host in the drop's record, which a gate judges (coop/props/bucket_record_gate).
+// A water bucket (prop_bucket_C, the base's mop bucket under it) holds `height` of water with `soap` and a brewing `alcoholP`; a
+// cement bag on one with water makes it a prop_concreteBucket_C (lib.replaceProp) with `units` and a `dryTimer`. On BucketState:
+//   HOST   -- sends a row for an element when a field changed past a row's worth (after its own tick or transfer) or a verb a
+//             client asked of it was applied (MarkDirty), one per element per 100 ms at most, with a per-element seq; every
+//             element to a joiner at its world-ready; to the asker alone for a refused ask or a failed apply (SendRowTo).
+//   CLIENT -- puts each row on its copy, at the bind if the copy is not bound yet. A water bucket copy's own tick runs (its
+//             visuals) with the host's last row written at its entry (coop/props/bucket_pin), but for water the copy took or lost
+//             on its own, which is asked of the host (coop/props/bucket_own_water, bucket_level_judge); a concrete copy's tick
+//             does not run. A copy's verbs are asked as prop_act families 6..11 (coop/props/prop_act_bucket*), and a held or
+//             dropped item reaches the host in the drop's record, judged by coop/props/bucket_record_gate.
 
 #pragma once
 
