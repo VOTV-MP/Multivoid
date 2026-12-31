@@ -557,3 +557,16 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   pick is asked of the host, whose colour is told to everyone and to a joiner.
 - **A kerfur beside the ATV** ([#573](https://github.com/VOTV-MP/Multivoid/pull/573)): the game's sit traces from the player to the seat and ignores the ATV alone, so a kerfur standing there
   made the seat unreachable. Kept as written, with its drill: the kerfurs beside the seat do not collide while that one call runs.
+- **A blast for everyone** ([#528](https://github.com/VOTV-MP/Multivoid/pull/528)): a gas can or bomb barrel a guest broke was gone without a blast. Kept: its lethal hit goes the way of a
+  container's, and the host's copy blasts. Added: one thrown far from the guest blasts too.
+- **A spawner's one TV** ([#530](https://github.com/VOTV-MP/Multivoid/pull/530)): a guest's copy of the TV spawner rolled a TV of its own beside the host's. Kept as written, with its drill.
+- **Paper from a torn sheet** ([#531](https://github.com/VOTV-MP/Multivoid/pull/531)): what a guest's pencil made of a sheet stood on that machine alone. Kept as written, with its drill.
+- **A nailed prop stays** ([#540](https://github.com/VOTV-MP/Multivoid/pull/540)): a guest could carry or push what is nailed down. Kept: the host asks the nails. Added: a guest's swing
+  does not move it either, and the host's own hand still takes it, as in the single game.
+- **What a body leaves** ([#512](https://github.com/VOTV-MP/Multivoid/pull/512)): a guest's poo and kidney stone reached nobody else. Kept as written, with its three-player drill.
+- **Cups and jars** ([#464](https://github.com/VOTV-MP/Multivoid/pull/464)): a drunk coffee's cup and a jar washed at the second water stayed on one machine. Kept as written.
+- **Mining** ([#465](https://github.com/VOTV-MP/Multivoid/pull/465)): a guest's ore was theirs alone, and the host never counted the hit; a crystal and a vein rolled differently for everyone. Kept.
+- **A full floppy box** ([#477](https://github.com/VOTV-MP/Multivoid/pull/477)): a box taken out of the inventory with discs in it looked empty to the others. Kept as written, with its drill.
+- **The secret wall** ([#457](https://github.com/VOTV-MP/Multivoid/pull/457)): a guest's swing never broke it. Kept: the host runs the hit. Added: a radiator or TV a guest hits moves for everyone.
+- **Every open container** ([#484](https://github.com/VOTV-MP/Multivoid/pull/484)): bowls, plates, baskets and shelves held other things on each machine. Kept: the host's contents for all of them.
+  Added: the buckets, and the place of each thing in its container.
