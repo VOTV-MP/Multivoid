@@ -2674,17 +2674,19 @@ static_assert(sizeof(GarbageShotPayload) <= 256 - 20 - 8, "GarbageShotPayload mu
 // A held tool's state or cue (HandToolShow).
 inline constexpr uint8_t kHandToolFlame = 0;   // prop_flamethrower_C: a state, burning
 inline constexpr uint8_t kHandToolCrank = 1;   // prop_equipment_flashlight_c_C: a cue, one crank
-inline constexpr uint8_t kHandToolCount = 2;
+inline constexpr uint8_t kHandToolArir = 2;    // prop_arirGun_C: a state, opened; a cue, one shot
+inline constexpr uint8_t kHandToolCount = 3;
 inline constexpr uint8_t kHandToolOff = 0;
 inline constexpr uint8_t kHandToolOn = 1;
 inline constexpr uint8_t kHandToolCue = 2;
 struct HandToolShowPayload {
     uint8_t slot;  // the holder; a client's is read off its link, not from here
-    uint8_t tool;  // kHandToolFlame or kHandToolCrank
+    uint8_t tool;  // kHandToolFlame, kHandToolCrank or kHandToolArir
     uint8_t what;  // kHandToolOff, kHandToolOn or kHandToolCue
     uint8_t pad;
+    uint32_t eid;  // HOST: an arir gun that lies loose and fired on a hard hit, by element id; else 0
 };
-static_assert(sizeof(HandToolShowPayload) == 4, "HandToolShowPayload must be 4 bytes");
+static_assert(sizeof(HandToolShowPayload) == 8, "HandToolShowPayload must be 8 bytes");
 
 // A kerfur conversion request (KerfurConvertRequest): the element id of the form whose verb the
 // client's gate refused (a character when toProp is 1, a prop when 0). The host resolves it,

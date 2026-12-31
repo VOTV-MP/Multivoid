@@ -4,11 +4,17 @@
 // actor's tick on, playerHandRelease_LMB all three off; the tick runs fireRay, which ignites what it reaches.
 // prop_equipment_flashlight_c_C: each step of its held right use runs `crank`, which shows its lamps and plays a short fade,
 // then goes on to open a name tag on this screen; a mirror is given the flash's own three calls, never `crank`.
+// prop_arirGun_C: playerHandUse_RMB and actionOptionIndex flip `opened`; an opened gun's left use spawns arirGun_shoot_C from
+// its `fire` arrow (so does `fireBeam`, which only its hard-hit event calls), and that actor's begin play traces, pushes,
+// damages and then draws itself. A beam's hits are the host's alone: everywhere else its begin play is cancelled and only
+// its look drawn, so the sounds of the hits are lost for a client; the gun's own shot sound stays.
 
 #include "coop/props/hand_tool_show.h"
 
 #include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // hand_tool_show_off
+#include "coop/config/config_registry.h"  // hand_tool_show_off, hand_tool_beam_twice
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -16,7 +22,9 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
+#include "ue_wrap/actors/arir_gun.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
@@ -36,17 +44,26 @@ namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
 namespace SG = ue_wrap::script_gate;
 namespace CC = ue_wrap::component_calls;
+namespace AG = ue_wrap::arir_gun;
+namespace EL = coop::element;
 
 UE_FACT_FN(kRowFlameOn, "hand_tool_show", L"prop_flamethrower_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowFlameOff, "hand_tool_show", L"prop_flamethrower_C", L"playerHandRelease_LMB", Declared);
 UE_FACT_FN(kRowCrank, "hand_tool_show", L"prop_equipment_flashlight_c_C", L"crank", Declared);
+UE_FACT_FN(kRowGunUse, "hand_tool_show", L"prop_arirGun_C", L"playerHandUse_RMB", Declared);
+UE_FACT_FN(kRowGunWheel, "hand_tool_show", L"prop_arirGun_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowGunFire, "hand_tool_show", L"prop_arirGun_C", L"fireBeam", Declared);
+UE_FACT_FN(kRowBeam, "hand_tool_show", L"arirGun_shoot_C", L"ReceiveBeginPlay", Declared);
 // The game's own hold change is this player's own hand's end: the tool its state was on is gone.
 UE_FACT_FN(kRowUpdateHold, "hand_tool_show", L"mainPlayer_C", L"updateHold", Declared);
-constexpr int kTagFlameOn = 0x48545301, kTagFlameOff = 0x48545302, kTagCrank = 0x48545303,
-              kTagHold = 0x48545304;   // 'HTS' 1..4
+constexpr int kTagFlameOn = 0x48545301, kTagFlameOff = 0x48545302, kTagCrank = 0x48545303, kTagHold = 0x48545304,
+              kTagGunUse = 0x48545305, kTagGunWheel = 0x48545306, kTagGunFire = 0x48545307,
+              kTagBeam = 0x48545308;   // 'HTS' 1..8
 
 // A sender's states and cues: 8 at once, 8 a second (a crank steps under three a second).
 constexpr N::IntentBudget kBudget{8.0f, 8.0f};
+// A sender's beam shots: 5 at once, 10 a second (the game sets no reload on a click).
+constexpr N::IntentBudget kShotBudget{5.0f, 10.0f};
 constexpr uint8_t kNone = 0xFF;
 
 void* Component(void* actor, const wchar_t* name) {
@@ -57,38 +74,70 @@ void* Component(void* actor, const wchar_t* name) {
 }
 
 // The effect and the sound alone: the tick stays off, so a mirror casts no fireRay.
-void ShowFlame(void* mirror, bool on) {
+bool ShowFlame(void* mirror, bool on) {
     for (const wchar_t* name : {L"eff_flamethrower", L"Audio"})
         if (void* const c = Component(mirror, name)) CC::SetActive(c, on, false);
+    return true;
 }
 
 // The lamps on and the fade from its start, whose own end puts them out.
-void ShowCrank(void* mirror) {
+void ShowCrank(void* mirror, uint8_t) {
     for (const wchar_t* name : {L"light_R", L"PointLight"})
         if (void* const c = Component(mirror, name)) ue_wrap::engine::SetComponentVisible(c, true, false);
     ue_wrap::engine_timeline::PlayFromStart(Component(mirror, L"timelineCrank"));
 }
 
-// The tools, by their wire id: the class, how a mirror shows the state (null: the tool has none) and how it shows a cue
-// (null: none).
+// The barrel opened or closed by the wheel's own action, whose montage and sound play on the copy. False while a montage
+// plays there: the gun ignores the action until it ends.
+bool ShowOpen(void* mirror, bool on) {
+    bool opened = false, moving = false;
+    if (!AG::ReadOpen(mirror, opened, moving) || opened == on) return true;
+    if (moving) return false;
+    AG::ToggleOpen(mirror);
+    return true;
+}
+
+bool g_firing = false;  // set around a fire this lane runs: the beam born inside is no new shot
+
+void FireGun(void* gun) {
+    g_firing = true;
+    AG::Fire(gun);
+    g_firing = false;
+}
+
+// The copy of `slot`'s gun turned as its holder looks, and fired. It is attached and simulates nothing, so the shot's
+// recoil force moves it nowhere.
+void ShootCopy(void* mirror, uint8_t slot) {
+    coop::RemotePlayer* const holder = coop::players::Registry::Get().Puppet(slot);
+    if (!holder || !holder->valid()) return;
+    AG::AimAlong(mirror, holder->GetSyncedAimRotation());
+    FireGun(mirror);
+}
+
+// The tools, by their wire id: the class, how a mirror shows the state (null: the tool has none; false: not now, ask
+// again) and how it shows a cue (null: none).
 struct Tool {
     const wchar_t* cls;
-    void (*state)(void* mirror, bool on);
-    void (*cue)(void* mirror);
+    bool (*state)(void* mirror, bool on);
+    void (*cue)(void* mirror, uint8_t slot);
 };
 constexpr Tool kTools[N::kHandToolCount] = {
     {L"prop_flamethrower_C", &ShowFlame, nullptr},
     {L"prop_equipment_flashlight_c_C", nullptr, &ShowCrank},
+    {L"prop_arirGun_C", &ShowOpen, &ShootCopy},
 };
 
 // Another player's hand, by slot.
 struct Slot {
-    uint8_t lit = kNone;           // the tool whose state is on in this hand
-    uint32_t holdGen = 0;          // HOST: the hold a client's state began under
-    ue_wrap::CachedObjRef seen;    // the mirror last looked at for it
+    uint8_t lit = kNone;         // the tool whose state is on in this hand
+    uint8_t closing = kNone;     // a tool whose state is off and whose copy has not taken it yet
+    bool pending = false;        // the copy in `seen` has still to show the lit state
+    uint32_t holdGen = 0;        // HOST: the hold a client's state began under
+    ue_wrap::CachedObjRef seen;  // the mirror last looked at for it
 };
 Slot g_slots[N::kMaxPeers];
 coop::roster_ledger::PerSlotState<N::IntentBucket> g_buckets;   // HOST
+coop::roster_ledger::PerSlotState<N::IntentBucket> g_shots;     // HOST
 N::RefusalTally g_refusals{"hand_tool_show"};
 
 N::Session* g_session = nullptr;
@@ -108,14 +157,21 @@ bool ShowOff() {
     return off;
 }
 
-// A word about `slot`'s hand: to one peer when `toSlot` is not negative, else to every peer but `skip`. A client's reaches
-// the host.
-void Send(uint8_t slot, uint8_t tool, uint8_t what, int toSlot, int skip) {
+// [dev] hand_tool_beam_twice, the drill's second red: this client's own beam keeps its body, so its hits run here too.
+bool BeamTwice() {
+    static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::hand_tool_beam_twice);
+    return on;
+}
+
+// A word about `slot`'s hand, or about the loose gun `eid`: to one peer when `toSlot` is not negative, else to every peer
+// but `skip`. A client's reaches the host.
+void Send(uint8_t slot, uint8_t tool, uint8_t what, int toSlot, int skip, uint32_t eid = 0) {
     if (!g_session || !g_session->connected() || ShowOff()) return;
     N::HandToolShowPayload p{};
     p.slot = slot;
     p.tool = tool;
     p.what = what;
+    p.eid = eid;
     const bool ok = toSlot >= 0 ? g_session->SendReliableToSlot(toSlot, N::ReliableKind::HandToolShow, &p, sizeof(p))
                                 : g_session->SendReliable(N::ReliableKind::HandToolShow, &p, sizeof(p), skip);
     if (ok) ++g_counts.sent;
@@ -152,6 +208,45 @@ void OnCrankPost(const SG::Call& c) {
     if (c.object && coop::hand_item::IsLocalHandViewActor(c.object)) SayOwn(N::kHandToolCrank, N::kHandToolCue);
 }
 
+// This player's own held gun after its open or close use: said when it differs from what was last said.
+void OnGunOpenPost(const SG::Call& c) {
+    if (!c.object || !coop::hand_item::IsLocalHandViewActor(c.object)) return;
+    bool opened = false, moving = false;
+    if (!AG::ReadOpen(c.object, opened, moving)) return;
+    if (opened == (g_ownLit == N::kHandToolArir && g_ownActor.Is(c.object))) return;
+    if (!opened) return EndOwn();
+    g_ownLit = N::kHandToolArir;
+    g_ownActor.Set(c.object);
+    SayOwn(N::kHandToolArir, N::kHandToolOn);
+}
+
+// HOST: a gun lying in the world fired by itself (a hard hit): every peer's copy of it fires a beam too.
+void SayLoose(void* gun) {
+    const EL::ElementId e = gun ? EL::Registry::Get().EidForActor(gun) : EL::kInvalidId;
+    if (e != EL::kInvalidId) Send(Me(), N::kHandToolArir, N::kHandToolCue, -1, -1, static_cast<uint32_t>(e));
+}
+
+// A beam's begin play, wherever it is born. Its hits are the host's: elsewhere the body is cancelled and its look drawn.
+SG::Verdict OnBeamPre(const SG::Call& c) {
+    if (!c.object || !g_session || !g_session->connected()) return SG::Verdict::Run;
+    void* const gun = AG::GunOf(c.object);
+    const bool own = gun && coop::hand_item::IsLocalHandViewActor(gun);
+    if (own) SayOwn(N::kHandToolArir, N::kHandToolCue);
+    if (IsHost()) {
+        if (!own && !g_firing) SayLoose(gun);
+        return SG::Verdict::Run;
+    }
+    if (own && BeamTwice()) return SG::Verdict::Run;
+    AG::DrawLook(c.object);
+    return SG::Verdict::Cancel;
+}
+
+// CLIENT: a copy's own hard hit fires nothing; the host's gun fires, and its word fires this copy.
+SG::Verdict OnGunFirePre(const SG::Call&) {
+    if (!g_session || !g_session->connected() || IsHost() || g_firing) return SG::Verdict::Run;
+    return SG::Verdict::Cancel;
+}
+
 void OnUpdateHoldPost(const SG::Call& c) {
     if (g_ownLit == kNone || !c.object || c.object != coop::players::Registry::Get().Local()) return;
     EndOwn();
@@ -161,15 +256,25 @@ bool IsTool(void* actor, uint8_t tool) {
     return actor && coop::hand_item::ClassNameIsA(R::ToString(R::NameOf(R::ClassOf(actor))), kTools[tool].cls);
 }
 
-// The slot's lit state put on `mirror`, once for each mirror.
+// The slot's lit state put on `mirror`: each mirror is looked at once, and asked again while it cannot take the state yet.
 void ShowLit(uint8_t slot, void* mirror) {
     Slot& s = g_slots[slot];
-    if (!mirror || s.seen.Is(mirror)) return;
-    s.seen.Set(mirror);
-    if (!IsTool(mirror, s.lit)) return;
-    kTools[s.lit].state(mirror, true);
+    if (!mirror) return;
+    if (!s.seen.Is(mirror)) {
+        s.seen.Set(mirror);
+        s.pending = IsTool(mirror, s.lit);
+    }
+    if (!s.pending || !kTools[s.lit].state(mirror, true)) return;
+    s.pending = false;
     ++g_counts.shown;
     UE_LOGI("hand_tool_show: slot %u's tool %u is shown lit here", static_cast<unsigned>(slot), static_cast<unsigned>(s.lit));
+}
+
+// The off state put on the slot's mirror, when it could not take it at once.
+void ShowClosing(uint8_t slot) {
+    Slot& s = g_slots[slot];
+    void* const mirror = coop::hand_item::MirrorActorForSlot(slot);
+    if (!mirror || !s.seen.Is(mirror) || kTools[s.closing].state(mirror, false)) s.closing = kNone;
 }
 
 void Unlight(uint8_t slot) {
@@ -177,11 +282,12 @@ void Unlight(uint8_t slot) {
     if (s.lit == kNone) return;
     void* const mirror = coop::hand_item::MirrorActorForSlot(slot);
     if (mirror && s.seen.Is(mirror) && IsTool(mirror, s.lit)) {
-        kTools[s.lit].state(mirror, false);
+        if (!kTools[s.lit].state(mirror, false)) s.closing = s.lit;
         UE_LOGI("hand_tool_show: slot %u's tool %u is put out here", static_cast<unsigned>(slot), static_cast<unsigned>(s.lit));
     }
     s.lit = kNone;
-    s.seen.Set(nullptr);
+    s.pending = false;
+    if (s.closing == kNone) s.seen.Set(nullptr);
 }
 
 // Another player's state or cue, put on this peer's mirror of its hand.
@@ -193,12 +299,15 @@ void Apply(uint8_t slot, uint8_t tool, uint8_t what) {
     if (what == N::kHandToolCue) {
         void* const mirror = coop::hand_item::MirrorActorNow(slot);
         if (!IsTool(mirror, tool)) return;
-        kTools[tool].cue(mirror);
+        kTools[tool].cue(mirror, slot);
         ++g_counts.cues;
         return;
     }
-    g_slots[slot].lit = tool;
-    g_slots[slot].seen.Set(nullptr);
+    Slot& s = g_slots[slot];
+    s.lit = tool;
+    s.closing = kNone;
+    s.pending = false;
+    s.seen.Set(nullptr);
     ShowLit(slot, coop::hand_item::MirrorActorNow(slot));
 }
 
@@ -209,21 +318,33 @@ void Refuse(uint8_t slot, const char* why) {
 
 // HOST: a client's word about its own hand. An off takes no token and asks no hand: a dropped one would leave the state on.
 void HostTake(const N::HandToolShowPayload& p, uint8_t slot) {
+    if (p.eid) return Refuse(slot, "a client names no loose gun");
     if (p.what == N::kHandToolOff) {
         if (g_slots[slot].lit != p.tool) return;
         Unlight(slot);
         Send(slot, p.tool, p.what, -1, slot);
         return;
     }
-    if (!g_buckets[slot].Take(kBudget, N::NowMs())) return Refuse(slot, "past the budget");
+    const bool shot = p.tool == N::kHandToolArir && p.what == N::kHandToolCue;
+    if (!(shot ? g_shots[slot].Take(kShotBudget, N::NowMs()) : g_buckets[slot].Take(kBudget, N::NowMs())))
+        return Refuse(slot, "past the budget");
     // The hold announced ahead of this word may still be owed by the hand lane's pacing: applied now, so the word is judged
     // on the hand it follows.
     if (coop::hand_item::HandStateOwed(slot)) coop::hand_item::ApplyOwedNow(*g_session, slot);
     if (!coop::hand_item::HeldClassIsA(slot, kTools[p.tool].cls))
         return Refuse(slot, "the sender's hand does not hold the tool");
+    if (shot && g_slots[slot].lit != N::kHandToolArir) return Refuse(slot, "the sender's gun is not open here");
     Apply(slot, p.tool, p.what);
     if (p.what == N::kHandToolOn) g_slots[slot].holdGen = coop::hand_item::HoldGeneration(slot);
     Send(slot, p.tool, p.what, -1, slot);
+}
+
+// CLIENT: the host's loose gun fired: this peer's copy of it fires, and its beam is the look.
+void FireLoose(uint32_t eid) {
+    void* const gun = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
+    if (!AG::IsGun(gun)) return;
+    FireGun(gun);
+    ++g_counts.cues;
 }
 
 // HOST: the hand lane applied a state of `slot`: a hold that is no longer the one the tool was lit under ends the state.
@@ -247,15 +368,22 @@ void Install(N::Session* session) {
     if (!SG::WatchName(kRowFlameOn, kTagFlameOn, nullptr, &OnFlamePost) ||
         !SG::WatchName(kRowFlameOff, kTagFlameOff, nullptr, &OnFlamePost) ||
         !SG::WatchName(kRowCrank, kTagCrank, nullptr, &OnCrankPost) ||
+        !SG::WatchName(kRowGunUse, kTagGunUse, nullptr, &OnGunOpenPost) ||
+        !SG::WatchName(kRowGunWheel, kTagGunWheel, nullptr, &OnGunOpenPost) ||
         !SG::WatchName(kRowUpdateHold, kTagHold, nullptr, &OnUpdateHoldPost))
         UE_LOGE("hand_tool_show: a watch was refused -- a held tool's state or cue stays the holder's");
+    if (!SG::WatchName(kRowBeam, kTagBeam, &OnBeamPre, nullptr) ||
+        !SG::WatchName(kRowGunFire, kTagGunFire, &OnGunFirePre, nullptr))
+        UE_LOGE("hand_tool_show: a beam watch was refused -- an arir gun's beam hits on every machine that makes one");
 }
 
 void Tick() {
     if (!g_session || !g_session->connected()) return;
     if (g_refusals.Open()) g_refusals.Flush(N::RefusalTally::Clock::now());
-    for (uint8_t s = 0; s < N::kMaxPeers; ++s)
+    for (uint8_t s = 0; s < N::kMaxPeers; ++s) {
         if (g_slots[s].lit != kNone) ShowLit(s, coop::hand_item::MirrorActorForSlot(s));
+        if (g_slots[s].closing != kNone) ShowClosing(s);
+    }
 }
 
 void OnWire(const N::HandToolShowPayload& p, int senderSlot) {
@@ -264,6 +392,10 @@ void OnWire(const N::HandToolShowPayload& p, int senderSlot) {
     if (p.what == N::kHandToolCue ? !t.cue : !t.state) return;
     if (IsHost()) {
         if (senderSlot > 0 && senderSlot < N::kMaxPeers) HostTake(p, static_cast<uint8_t>(senderSlot));
+        return;
+    }
+    if (p.eid) {
+        if (p.tool == N::kHandToolArir && p.what == N::kHandToolCue) FireLoose(p.eid);
         return;
     }
     if (p.slot < N::kMaxPeers && p.slot != Me()) Apply(p.slot, p.tool, p.what);

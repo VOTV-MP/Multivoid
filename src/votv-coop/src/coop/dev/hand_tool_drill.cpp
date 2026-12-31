@@ -4,35 +4,52 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"  // hand_tool_drill
+#include "coop/dev/director/director.h"   // LookAt
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/props/hand_tool_show.h"
+#include "coop/props/prop_damage_gate.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
+#include "ue_wrap/actors/arir_gun.h"
+#include "ue_wrap/actors/item_spawn.h"
+#include "ue_wrap/actors/prop_fire.h"  // ReadImpactHealth
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_pawn.h"
 
 #include <windows.h>
 
 #include <cstdint>
+#include <cstdlib>
 #include <string>
 
 namespace coop::dev::hand_tool_drill {
 namespace {
 
 namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
 namespace CC = ue_wrap::component_calls;
+namespace AG = ue_wrap::arir_gun;
+namespace EL = coop::element;
 namespace N  = coop::net;
 namespace DC = coop::dev::drill_chat;
 namespace RV = coop::rig_verdict;
 namespace HT = coop::hand_tool_show;
+namespace DG = coop::props::prop_damage_gate;
+using ue_wrap::FVector;
 
 enum class Arm { Off, Play, Join };
 Arm ArmOf() {
@@ -50,11 +67,20 @@ constexpr const wchar_t* kFlameRow = L"flamethrower";
 constexpr const wchar_t* kFlameCls = L"prop_flamethrower_C";
 constexpr const wchar_t* kCrankRow = L"flashlight_c";
 constexpr const wchar_t* kCrankCls = L"prop_equipment_flashlight_c_C";
+constexpr const wchar_t* kGunRow = L"arirGun_0";   // the row of the gun that fires; `arirGun` is the unusable one
+constexpr const wchar_t* kGunCls = L"prop_arirGun_weapon_C";
+constexpr const wchar_t* kRockCls = L"prop_rock_C";
+constexpr float kAheadCm = 250.f;    // the rock's place ahead of the client's puppet
+constexpr float kAimDot = 0.95f;     // the puppet's synced view looks at the rock
 
-enum class Step { Wait, Take, Use, Release, TakeCrank, Crank, Joiner, Done };
+// The host runs Crank, Gun, Rock, Aim, Shot after Release; the client TakeGun, Open, Opening, Aim, Shot after Crank.
+enum class Step { Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Joiner, Done };
 Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
 HT::Counts g_base{};
+ue_wrap::CachedObjRef g_rock;   // HOST
+float g_health = 0.f;
+FVector g_rockAt{};
 
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
@@ -83,8 +109,20 @@ bool RunHandVerb(const wchar_t* verb, void* player) {
 }
 
 // ---- HOST ----
+// The rock after the shot: gone, hurt or moved. The beam's damage is in by the time the client's word about it is read.
+bool RockHit() {
+    void* const rock = g_rock.Get();
+    FVector at{};
+    float health = 0.f;
+    if (!rock || !E::TryGetActorLocation(rock, at)) return true;
+    if (ue_wrap::prop::ReadImpactHealth(rock, health) && health < g_health) return true;
+    const float dx = at.X - g_rockAt.X, dy = at.Y - g_rockAt.Y, dz = at.Z - g_rockAt.Z;
+    return dx * dx + dy * dy + dz * dz > 25.f;
+}
+
 void HostTick(N::Session& s, Arm arm) {
     bool active = false;
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
     switch (g_step) {
     case Step::Wait:
         if (!coop::host_world_settle::Settled() || !s.IsSlotWorldReady(1) || !DC::SeenHas("htool c1 ready")) return;
@@ -116,7 +154,59 @@ void HostTick(N::Session& s, Arm arm) {
         if (!DC::SeenHas("htool c1 cranked")) break;
         if (HT::GetCounts().cues == g_base.cues)
             return End(RV::Outcome::Fail, "the client cranked its flashlight and the host showed no crank");
-        return End(RV::Outcome::Pass, "the client's flame was lit and put out on the host's copy of its hand, and its crank shown");
+        DC::Say("htool saw crank");
+        Next(Step::Gun);
+        return;
+    case Step::Gun: {
+        if (!DC::SeenHas("htool c1 gun open")) break;
+        if (!HT::Lit(1, N::kHandToolArir))
+            return End(RV::Outcome::Fail, "the client opened its arir gun and the host holds no open state for it");
+        bool opened = false, moving = false;
+        FVector at{};
+        // The host's copy opens as its own montage allows.
+        if (!AG::ReadOpen(coop::hand_item::MirrorActorForSlot(1), opened, moving) || !opened) break;
+        if (!rp || !rp->valid() || !E::TryGetActorLocation(rp->GetActor(), at)) break;
+        const FVector f = E::GetActorForwardVector(rp->GetActor());
+        g_rock.Set(ue_wrap::item_spawn::Spawn(kRockCls, FVector{at.X + f.X * kAheadCm, at.Y + f.Y * kAheadCm, at.Z + 20.f}));
+        if (!g_rock.Get()) return End(RV::Outcome::Invalid, "the drill's rock did not spawn");
+        Next(Step::Rock);
+        return;
+    }
+    case Step::Rock: {
+        const EL::ElementId eid = EL::Registry::Get().EidForActor(g_rock.Get());
+        if (eid == EL::kInvalidId) break;
+        DC::Say("htool rock " + std::to_string(static_cast<uint32_t>(eid)));
+        Next(Step::Aim);
+        return;
+    }
+    case Step::Aim: {
+        if (!DC::SeenHas("htool c1 aimed")) break;
+        // The shot is aimed by the puppet's synced view, which crosses apart from the chat: wait until it looks at the rock.
+        FVector eye{}, at{};
+        if (!rp || !rp->valid() || !rp->TryGetEyePosition(eye) || !E::TryGetActorLocation(g_rock.Get(), at)) break;
+        const FVector d = rp->GetSyncedAimDirection(), to{at.X - eye.X, at.Y - eye.Y, at.Z - eye.Z};
+        const float dot = d.X * to.X + d.Y * to.Y + d.Z * to.Z;
+        if (dot <= 0.f || dot * dot < kAimDot * kAimDot * (to.X * to.X + to.Y * to.Y + to.Z * to.Z)) break;
+        if (!ue_wrap::prop::ReadImpactHealth(g_rock.Get(), g_health))
+            return End(RV::Outcome::Invalid, "the drill's rock has no health to read");
+        g_rockAt = at;
+        g_base = HT::GetCounts();
+        DC::Say("htool shoot");
+        Next(Step::Shot);
+        return;
+    }
+    case Step::Shot: {
+        std::string gate;
+        if (!DC::SeenRestOf("htool c1 shot gate=", &gate)) break;
+        if (gate != "0")
+            return End(RV::Outcome::Fail, "the client's own beam ran its hits on the client: damage calls refused there " + gate);
+        // The client's cue left ahead of its word on the same lane, so the host has fired by now or refused.
+        if (HT::GetCounts().cues == g_base.cues)
+            return End(RV::Outcome::Fail, "the client fired its arir gun and the host fired nothing");
+        if (!RockHit()) return End(RV::Outcome::Invalid, "the host's beam left the rock untouched");
+        return End(RV::Outcome::Pass, "the client's flame, crank, open gun and shot were shown, and the shot's hits were "
+                                      "the host's alone");
+    }
     case Step::Joiner: {
         // The joiner reads no chat from before it came, so it is told once its world is up.
         static bool named = false;
@@ -191,8 +281,47 @@ void ClientTick(Arm arm, uint8_t me) {
         if (!coop::hand_item::OwnAnnounced(kCrankCls)) return;
         if (!RunHandVerb(L"crank", nullptr)) return Next(Step::Done);
         DC::Say("htool c1 cranked");
+        Next(Step::TakeGun);
+        return;
+    case Step::TakeGun:
+        if (!DC::SeenHas("htool saw crank")) return;
+        if (!coop::dev::drill_hand::TakeIntoHandNow(kGunRow, kGunCls)) return Next(Step::Done);
+        Next(Step::Open);
+        return;
+    case Step::Open:
+        if (!coop::hand_item::OwnAnnounced(kGunCls)) return;
+        if (!RunHandVerb(L"playerHandUse_RMB", player)) return Next(Step::Done);
+        Next(Step::Opening);
+        return;
+    case Step::Opening: {
+        bool opened = false, moving = false;
+        if (!AG::ReadOpen(coop::hand_item::LocalHandActor(), opened, moving) || !opened || moving) return;
+        DC::Say("htool c1 gun open");
+        Next(Step::Aim);
+        return;
+    }
+    case Step::Aim: {
+        std::string eid;
+        if (!DC::SeenRestOf("htool rock ", &eid)) return;
+        void* const rock = EL::LiveActorOfType(static_cast<EL::ElementId>(std::strtoul(eid.c_str(), nullptr, 10)),
+                                               EL::ElementType::Prop);
+        FVector at{};
+        if (!rock || !E::TryGetActorLocation(rock, at)) return;
+        E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), at));
+        DC::Say("htool c1 aimed");
+        Next(Step::Shot);
+        return;
+    }
+    case Step::Shot: {
+        if (!DC::SeenHas("htool shoot")) return;
+        // The beam is born, and its begin play run, inside the left use: any hit it dealt here is refused and counted there.
+        const DG::Counts before = DG::GetCounts();
+        if (!RunHandVerb(L"playerHandUse_LMB", player)) return Next(Step::Done);
+        const DG::Counts after = DG::GetCounts();
+        DC::Say("htool c1 shot gate=" + std::to_string(after.impact + after.fire - before.impact - before.fire));
         Next(Step::Done);
         return;
+    }
     default:
         return;
     }

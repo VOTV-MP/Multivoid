@@ -276,12 +276,19 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   the fire lane's.
 - **Crank flashlight** (`prop_equipment_flashlight_c_C`), a cue: each `crank` turns the copy's two lamps on and plays its
   crank fade from the start, whose end puts them out; `crank` itself would open a name tag on the viewer's screen.
+- **Arir gun** (`prop_arirGun_C`), a state (open, set on a copy by the wheel's own action once its montage allows) and a
+  cue (one shot). A shot's hits are the host's alone: every other machine cancels each beam's begin play and draws its
+  line, light and flash, so the sounds of the hits are lost for a client and the gun's own shot sound stays. The host fires a
+  client's shot from its copy of that hand, turned as the holder looks, at most 5 at once and 10 a second, when that slot's
+  gun is open. A loose gun fired by a hard hit fires on the host, which names it by element id. A struck player is hurt once,
+  by the host's beam.
 - **Judged.** A client's word goes to the host, which takes it when that slot's hand holds the tool's class, at most 8 a
   second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
 - **A joiner** is sent every lit state at its world-ready; a cue is not replayed.
 
-Drill `hand_tool_drill` (`play`, `join`), red `hand_tool_show_off`; not run yet `[?]`. The arir gun's opening and shot are still the holder's
-alone.
+Drill `hand_tool_drill` (`play`, `join`), reds `hand_tool_show_off` and `hand_tool_beam_twice`; not run yet `[?]`. A gun
+taken into the hand already open is not said open until its holder closes and opens it, and a gun a client throws is fired
+by no machine `[?]`: the host's copy only follows the client's pose.
 
 ## Open
 
