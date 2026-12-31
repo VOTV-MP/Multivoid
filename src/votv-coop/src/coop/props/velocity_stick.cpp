@@ -133,21 +133,27 @@ bool TakeHitRan(void* component) {
 }
 
 // The component's prop (its `prop` field, set by its Init from the owner) and the actor it struck (`oac`).
-void* ObjectField(void* obj, const wchar_t* name) {
+R::InstanceOffset g_propField(L"prop"), g_struckField(L"oac");
+void* ObjectField(void* obj, R::InstanceOffset& field) {
     if (!obj) return nullptr;
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), name);
+    const int32_t off = field.Of(obj);
     if (off < 0) return nullptr;
     void* const v = *reinterpret_cast<void**>(static_cast<uint8_t*>(obj) + off);
     return v && R::IsLive(v) ? v : nullptr;
 }
 
-// The component's stick sound, found once by name: a stick is a throw's end, never a timed path.
+// The component's stick sound, found once by name. A miss is latched for the world: the walk of every cue is not paid at
+// each stick that arrives.
 ue_wrap::CachedObjRef g_stickCue;
+bool g_cueMissed = false;
 void* StickCue() {
     if (void* const cue = g_stickCue.Get()) return cue;
+    if (g_cueMissed) return nullptr;
     g_stickCue.Reset();
     for (void* o : R::FindObjectsByClass(L"SoundCue"))
-        if (o && R::IsLive(o) && R::ToString(R::NameOf(o)) == L"stick_cue") { g_stickCue.Set(o); break; }
+        if (o && R::IsLive(o) && R::NameEquals(R::NameOf(o), L"stick_Cue")) { g_stickCue.Set(o); break; }
+    g_cueMissed = !g_stickCue.Get();
+    if (g_cueMissed) UE_LOGW("velocity_stick: the cue stick_Cue is not loaded -- sticks are silent in this world (said once)");
     return g_stickCue.Get();
 }
 
@@ -214,6 +220,7 @@ void Apply(void* prop, const N::VelocityStickPayload& p, void* struck = nullptr)
 void ForgetParked() noexcept {
     g_parked.clear();
     g_hung.clear();
+    g_cueMissed = false;
 }
 
 void Park(const N::VelocityStickPayload& p) {
@@ -241,7 +248,7 @@ uint8_t ClientDriverOf(void* prop) {
 // VelocityStick); on the host, a copy a client's row drives waits for that client's ask.
 SG::Verdict OnHitPre(const SG::Call& c) {
     if (!g_session || g_applying) return SG::Verdict::Run;
-    void* const prop = ObjectField(c.object, L"prop");
+    void* const prop = ObjectField(c.object, g_propField);
     if (!prop) return SG::Verdict::Run;
     // A client authors its own throw from the moment its sequence is minted, before the host has granted the election.
     const bool runs = IsHost() ? ClientDriverOf(prop) == 0 : coop::props::prop_damage_gate::AuthoredHere(prop);
@@ -254,13 +261,13 @@ SG::Verdict OnHitPre(const SG::Call& c) {
 // A stuck prop not yet known is a stick made here; a known one no longer frozen was freed here.
 void OnUberPost(const SG::Call& c) {
     if (!g_session || g_applying) return;
-    void* const prop = ObjectField(c.object, L"prop");
+    void* const prop = ObjectField(c.object, g_propField);
     if (!prop) return;
     const bool frozen = ue_wrap::prop::IsFrozen(prop);
     const bool known = KnownStuck(prop);
     if (frozen == known) return;
     if (frozen && !TakeHitRan(c.object)) return;     // frozen, but by no Hit of this peer's: loaded stuck
-    void* const struck = frozen ? ObjectField(c.object, L"oac") : nullptr;
+    void* const struck = frozen ? ObjectField(c.object, g_struckField) : nullptr;
     const N::VelocityStickPayload p = Build(prop, frozen ? N::kVelocityStuck : N::kVelocityFreed, struck);
     if (frozen) NoteStuck(prop, p.struckKey);
     else g_stuck.erase(prop);
@@ -468,6 +475,7 @@ void OnDisconnect() {
     g_parked.clear();
     g_hung.clear();
     g_stickCue.Reset();
+    g_cueMissed = false;
     g_counts = Counts{};
 }
 
