@@ -101,7 +101,23 @@ void* Nearest(const wchar_t* cls) {
     return best.one;
 }
 
+// A lever is refused while the machine's door swings shut. Game thread.
+bool DoorShut(void* device) {
+    bool open = false;
+    return !CR::IsCremator(device) || (CR::ReadDoorOpened(device, open) && !open);
+}
+
 // ---- the guest ----
+
+// The guest's own copy follows the host's later: it is at rest once it is here, its state reads and its door is shut.
+// Game thread.
+bool CopyAtRest(const Device& d) {
+    L::EnsureResolved();
+    CR::EnsureResolved();
+    void* const one = Nearest(d.cls);
+    bool on = false;
+    return one && d.read(one, on) && DoorShut(one);
+}
 
 std::string RunCommand(int, const std::string& command) {
     if (command == "wrench") {
@@ -111,13 +127,15 @@ std::string RunCommand(int, const std::string& command) {
     }
     for (const Device& d : kDevices) {
         if (command != d.name) continue;
-        bool found = false, ran = false;
+        // Inside the host's 30 s ask.
+        if (!TU::Poll("this copy of the device at rest", 20, [&] { return CopyAtRest(d); }))
+            return "INVALID the guest's copy was not at rest";
+        bool ran = false;
         TU::OnGT([&] {
             void* const one = Nearest(d.cls);
-            found = one != nullptr;
             ran = one && d.use(one);
         });
-        return !found ? "INVALID the guest's world has none by it" : ran ? "ok" : "INVALID the guest's act did not run";
+        return ran ? "ok" : "INVALID the guest's act did not run";
     }
     const std::string said = DS::GuestCommand(command);
     return said.empty() ? "INVALID an unknown command" : said;
@@ -158,13 +176,8 @@ bool Heard(const Device& d) {
     });
     if (!device.Get()) return TU::Invalid("the host's world has none"), false;
     if (!SendGuestTo(device)) return false;
-    // A lever is refused while the machine's door swings shut.
-    if (!TU::Poll("the device at rest", 30, [&] {
-            bool open = false;
-            return !CR::IsCremator(device.Get()) || (CR::ReadDoorOpened(device.Get(), open) && !open);
-        }))
+    if (!TU::Poll("the device at rest", 30, [&] { return DoorShut(device.Get()); }))
         return TU::Invalid("the cremator's door never shut"), false;
-    ::Sleep(1500);
     TU::OnGT([&] { read = d.read(device.Get(), before); });
     if (!read) return TU::Invalid("the device's state does not read"), false;
 

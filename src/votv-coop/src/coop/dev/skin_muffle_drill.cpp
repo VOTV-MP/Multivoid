@@ -6,6 +6,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/local_body.h"
@@ -15,6 +16,7 @@
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/puppet.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -29,6 +31,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <cmath>
 #include <cstdint>
 #include <string>
 
@@ -37,6 +40,7 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
+namespace DM = coop::dev::drill_marker;
 namespace CR = ue_wrap::class_resolve;
 namespace RV = coop::rig_verdict;
 
@@ -47,11 +51,15 @@ constexpr uint8_t kSlot = 1;
 constexpr uint8_t kOcclusionChannel = 14;  // the ATV sounds' OcclusionTraceChannel (att_default)
 constexpr uint8_t kQueries = 6;            // the trace queries a line is asked over: any of them finds a body
 constexpr int kBlock = 2;                  // ECollisionResponse
-constexpr uint64_t kStartMs = 20000;       // slot 1's world ready to the skin and the ATV
-constexpr uint64_t kSettleMs = 5000;       // each of: the skin put on, the ATV landed, the seat taken
-constexpr uint64_t kLookMs = 2000;         // one look, judged at its end
-constexpr uint64_t kAwaitMs = 180000;      // the seat, on either peer
+constexpr uint64_t kDressMs = 60000;       // the skin on the body and the ATV there
+constexpr uint64_t kAwaitMs = 180000;      // the host's seat
+constexpr uint64_t kLookMs = 10000;        // the view turned to a look and standing
+constexpr uint64_t kWordMs = 60000;        // slot 1's word, after the last look
 constexpr float kTurnedDeg = 40.f;         // the looks' pitch must differ by at least this
+constexpr float kMovedDeg = 1.f;           // the camera has left the view it had before a look was written
+constexpr float kStillDeg = 0.5f;          // and stands, but for the shake of an ATV whose engine runs
+constexpr DM::Tag kWordTag = DM::Tag::kSkinMuffle;
+constexpr uint32_t kWord = 0x100;          // slot 1's word: this bit, then its two responses, each plus one, in a nibble
 
 struct Look {
     const char* name;
@@ -60,13 +68,25 @@ struct Look {
 constexpr Look kLooks[] = {{"down", -80.f, 0.f}, {"ahead", 0.f, 0.f}, {"up", 60.f, 0.f}, {"side", 0.f, 90.f}, {"back", 0.f, 180.f}};
 constexpr int kLookCount = static_cast<int>(sizeof(kLooks) / sizeof(kLooks[0]));
 
-enum class Step : uint8_t { Await, Dress, Sit, Looks, Over };
-Step g_step = Step::Await;
-uint64_t g_since = 0;
-std::string g_ownSkin;  // the player's own choice, empty while it is worn
-coop::dev::atv_seat::SitTry g_try;
-int g_look = 0, g_onLine = 0, g_blocked = 0;
-float g_pitchMin = 0.f, g_pitchMax = 0.f;
+enum class Step : uint8_t { Await, Dress, Sit, Looks, Word, Over };
+struct State {
+    Step step = Step::Await;
+    uint64_t since = 0;
+    bool started = false;                // the marker door is open and its base taken
+    uint32_t wordBase = 0;               // markers of the tag from earlier sessions of this process
+    uint32_t word = 0;                   // slot 1's word on the host, 0 until it is in
+    std::string ownSkin;                 // the player's own choice, empty while it is worn
+    ue_wrap::CachedObjRef meshBefore;    // the mesh the host's body showed before the skin was asked for
+    bool wore = false;                   // the host wore the skin already
+    ue_wrap::CachedObjRef atv;
+    coop::dev::atv_seat::SitTry sit;
+    int look = 0, onLine = 0;
+    bool turning = false;                // `before` holds the view the current look started from
+    ue_wrap::FRotator before, last;      // the camera then, and on the tick before
+    float pitchMin = 0.f, pitchMax = 0.f;
+    const char* blockedAt = nullptr;     // the look at which the host's body blocked
+};
+State g;
 
 void* ObjectOf(void* o, const wchar_t* name) {
     const int32_t off = o ? R::FindPropertyOffset(R::ClassOf(o), name) : -1;
@@ -80,24 +100,36 @@ void* AnyAtv() {
     return nullptr;
 }
 
+// The mesh this body shows.
+void* ShownMesh(void* me) { return ObjectOf(ue_wrap::puppet::GetMeshPlayerVisibleComponent(me), L"SkeletalMesh"); }
+
+// The largest angle between two rotations on one axis, in degrees.
+float Apart(const ue_wrap::FRotator& a, const ue_wrap::FRotator& b) {
+    return (std::max)({std::fabs(ue_wrap::NormalizeAxis(a.Pitch - b.Pitch)), std::fabs(ue_wrap::NormalizeAxis(a.Yaw - b.Yaw)),
+                       std::fabs(ue_wrap::NormalizeAxis(a.Roll - b.Roll))});
+}
+
 void Go(Step step, uint64_t now) {
-    g_step = step;
-    g_since = now;
+    g.step = step;
+    g.since = now;
 }
 
+// The host's one verdict, at every ending: it gets off and takes its own skin back first.
 void Over(RV::Outcome outcome, const std::string& why) {
-    if (!g_ownSkin.empty()) coop::local_body::RequestSkin(g_ownSkin);
-    g_ownSkin.clear();
+    if (void* const seat = coop::atv_sync::ActorSeatedBy(0)) ue_wrap::atv::Dismount(seat);
+    if (!g.ownSkin.empty()) coop::local_body::RequestSkin(g.ownSkin);
+    g.ownSkin.clear();
     RV::Say(kTag, outcome, "%s", why.c_str());
-    g_step = Step::Over;
+    g.step = Step::Over;
 }
 
-// What stands between the camera and the engine sound. The ATV is skipped, as the engine skips a sound's own actor.
-void JudgeLook(void* me, void* atv, void* loop, const char* name) {
+// What stands between the camera and the engine sound. The ATV is skipped, as the engine skips a sound's own actor. True
+// when this player's body stands there and blocks the channel.
+bool JudgeLook(void* me, void* atv, void* loop, const char* name) {
     const ue_wrap::FVector eye = E::GetCameraLocation(), at = E::GetComponentLocation(loop);
     const float pitch = E::GetCameraRotation().Pitch;
-    g_pitchMin = g_look ? (std::min)(g_pitchMin, pitch) : pitch;
-    g_pitchMax = g_look ? (std::max)(g_pitchMax, pitch) : pitch;
+    g.pitchMin = g.look ? (std::min)(g.pitchMin, pitch) : pitch;
+    g.pitchMax = g.look ? (std::max)(g.pitchMax, pitch) : pitch;
     bool mine = false, blocked = false;
     for (uint8_t q = 0; q < kQueries; ++q) {
         void* ignore[6] = {atv};
@@ -114,18 +146,42 @@ void JudgeLook(void* me, void* atv, void* loop, const char* name) {
             h = {};
         }
     }
-    if (mine) ++g_onLine;
-    if (blocked) ++g_blocked;
+    if (mine) ++g.onLine;
     UE_LOGI("[SKIN-MUFFLE] look '%s', camera pitch %.0f: this body on the line=%d, blocks sound=%d", name, pitch, mine ? 1 : 0,
             blocked ? 1 : 0);
+    return blocked;
+}
+
+// One response out of slot 1's word: -1 when the component did not read.
+int ResponseIn(uint32_t nibble) { return static_cast<int>(nibble & 0xF) - 1; }
+
+std::string SlotsAnswer() {
+    return "the host's body answers the channel " + std::to_string(ResponseIn(g.word >> 4)) + " and " +
+           std::to_string(ResponseIn(g.word)) + " on slot 1";
+}
+
+// Slot 1's word, taken once, on the tick it is in; a word that decides the verdict says it here. A red run needs it to
+// block, a green run fails on it.
+void TakeWord(bool red) {
+    if (g.word || DM::Count(kWordTag) == g.wordBase) return;
+    g.word = DM::TokenAt(kWordTag, g.wordBase);
+    const int a = ResponseIn(g.word >> 4), b = ResponseIn(g.word);
+    const bool blocks = a == kBlock || b == kBlock;
+    UE_LOGI("[SKIN-MUFFLE] slot 1's word is in: %s", SlotsAnswer().c_str());
+    if (red && !blocks) Over(RV::Outcome::Invalid, "the red was not seen on the guest: " + SlotsAnswer());
+    else if (!red && blocks) Over(RV::Outcome::Fail, SlotsAnswer());
+    else if (!red && a < 0 && b < 0) Over(RV::Outcome::Invalid, "the host's body did not read on slot 1");
 }
 
 void HostTick(coop::net::Session& session, void* me, uint64_t now) {
-    if (g_step == Step::Await) {
+    static const bool red = coop::config::ResolveFlag(::coop::config_registry::rows::skin_muffle_red);
+    if (g.step == Step::Await) {
         if (!session.IsSlotWorldReady(kSlot)) return;
-        if (!g_since) g_since = now;
-        if (now - g_since < kStartMs) return;
-        g_ownSkin = coop::local_body::LocalSkinName();
+        void* const mesh = ShownMesh(me);
+        if (!mesh) return;  // the game has not dressed this body yet
+        g.meshBefore.Set(mesh);
+        g.wore = coop::local_body::BodySkin() == kSkin;
+        g.ownSkin = coop::local_body::LocalSkinName();
         coop::local_body::RequestSkin(kSkin);
         if (!AnyAtv()) {
             ue_wrap::FVector at{};
@@ -137,84 +193,119 @@ void HostTick(coop::net::Session& session, void* me, uint64_t now) {
         Go(Step::Dress, now);
         return;
     }
-    void* const atv = AnyAtv();
+    TakeWord(red);
+    if (g.step == Step::Over) return;
+    if (g.step == Step::Word) {
+        // TakeWord has ended every run its word alone decides: what is left is a green PASS, or a red seen on both.
+        if (g.word && red)
+            Over(RV::Outcome::Fail, std::string("both bodies block the channel: the host's own at look '") + g.blockedAt +
+                                        "', and " + SlotsAnswer());
+        else if (g.word)
+            Over(RV::Outcome::Pass, "0 of " + std::to_string(kLookCount) + " looks muffled by this body, " +
+                                        std::to_string(g.onLine) + " with it on the line; " + SlotsAnswer());
+        else if (now - g.since > kWordMs)
+            Over(RV::Outcome::Invalid,
+                 red ? "the red was not seen on the guest: its word never came" : "slot 1's word never came");
+        return;
+    }
+    if (!g.atv.Get()) g.atv.Set(AnyAtv());
+    void* const atv = g.atv.Get();
     void* const loop = ObjectOf(atv, L"audio_car_drive_loop");
-    if (g_step == Step::Dress) {
-        if (now - g_since < kSettleMs) return;
-        if (!loop || coop::local_body::BodySkin() != kSkin) {
+    if (g.step == Step::Dress) {
+        // The choice alone does not say the mesh is on the body.
+        void* const mesh = ShownMesh(me);
+        const bool dressed = coop::local_body::BodySkin() == kSkin && mesh && (g.wore || mesh != g.meshBefore.Raw());
+        if (loop && dressed) Go(Step::Sit, now);
+        else if (now - g.since > kDressMs)
             Over(RV::Outcome::Invalid, loop ? "the kerfur skin was not put on" : "no ATV with an engine sound stands here");
-            return;
-        }
-        Go(Step::Sit, now);
         return;
     }
     if (!loop) {
         Over(RV::Outcome::Invalid, "the ATV went");
         return;
     }
-    if (g_step == Step::Sit) {
-        if (coop::dev::atv_seat::TrySit(me, atv, g_try)) {
-            if (coop::atv_sync::ActorSeatedBy(0) == atv) Go(Step::Looks, now + kSettleMs);
+    if (g.step == Step::Sit) {
+        if (coop::dev::atv_seat::TrySit(me, atv, g.sit)) {
+            if (coop::atv_sync::ActorSeatedBy(0) == atv) Go(Step::Looks, now);
             else Over(RV::Outcome::Invalid, "the seat was not taken");
-        } else if (now - g_since > kAwaitMs) {
+        } else if (now - g.since > kAwaitMs) {
             Over(RV::Outcome::Invalid, "the seat was not taken in time");
         }
         return;
     }
-    // The view turned as the seat turns it: the ATV's own camera arm, written each tick.
-    E::SetComponentRelativeRotation(ObjectOf(atv, L"lagrot"), ue_wrap::FRotator{kLooks[g_look].pitch, kLooks[g_look].yaw, 0.f});
-    if (now < g_since + kLookMs) return;
-    JudgeLook(me, atv, loop, kLooks[g_look].name);
-    g_since = now;
-    if (++g_look < kLookCount) return;
-    ue_wrap::atv::Dismount(atv);
-    const std::string counts = std::to_string(g_blocked) + " of " + std::to_string(kLookCount) + " looks muffled by this body, " +
-                               std::to_string(g_onLine) + " with it on the line";
-    if (g_pitchMax - g_pitchMin < kTurnedDeg) Over(RV::Outcome::Invalid, "the view did not turn; " + counts);
-    else if (!g_onLine) Over(RV::Outcome::Invalid, "this body never stood on the line, so nothing was tested");
-    else Over(g_blocked ? RV::Outcome::Fail : RV::Outcome::Pass, counts);
-}
-
-// The host's body as this peer sees it, once it is seated: a driver's body stands between a passenger and the engine too.
-void ClientTick(uint64_t now) {
-    if (g_step == Step::Await) {
-        if (!g_since) g_since = now;
-        if (coop::atv_sync::ActorSeatedBy(0)) Go(Step::Looks, now);
-        else if (now - g_since > kAwaitMs) Over(RV::Outcome::Invalid, "the host was never seated");
+    // The view turned as the seat turns it: the ATV's own camera arm, written each tick. A look is judged once the camera
+    // has left the view it had before the first write and stands.
+    const ue_wrap::FRotator cam = E::GetCameraRotation();
+    const bool settled = g.turning && Apart(cam, g.before) > kMovedDeg && Apart(cam, g.last) <= kStillDeg;
+    if (!g.turning) g.before = cam;
+    g.turning = true;
+    g.last = cam;
+    E::SetComponentRelativeRotation(ObjectOf(atv, L"lagrot"), ue_wrap::FRotator{kLooks[g.look].pitch, kLooks[g.look].yaw, 0.f});
+    if (!settled) {
+        if (now - g.since > kLookMs)
+            Over(RV::Outcome::Invalid, std::string("the view never turned and stood at look '") + kLooks[g.look].name + "'");
         return;
     }
-    if (now - g_since < kSettleMs) return;
+    if (JudgeLook(me, atv, loop, kLooks[g.look].name)) {
+        if (!red) {
+            Over(RV::Outcome::Fail, std::string("this body blocks the channel at look '") + kLooks[g.look].name + "'");
+            return;
+        }
+        g.blockedAt = kLooks[g.look].name;
+        Go(Step::Word, now);
+        return;
+    }
+    g.turning = false;
+    g.since = now;
+    if (++g.look < kLookCount) return;
+    const std::string counts = "0 of " + std::to_string(kLookCount) + " looks muffled by this body, " + std::to_string(g.onLine) +
+                               " with it on the line";
+    if (g.pitchMax - g.pitchMin < kTurnedDeg) Over(RV::Outcome::Invalid, "the view did not turn; " + counts);
+    else if (!g.onLine) Over(RV::Outcome::Invalid, "this body never stood on the line, so nothing was tested");
+    else if (red) Over(RV::Outcome::Invalid, "the red was not seen on the host: " + counts);
+    else Go(Step::Word, now);
+}
+
+// The host's body as this peer sees it, once the host is seated and its puppet wears the skin: a driver's body stands
+// between a passenger and the engine too. Its two responses go to the host, which alone says the verdict.
+void ClientTick(coop::net::Session& session) {
+    if (!coop::atv_sync::ActorSeatedBy(0)) return;
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(0);
-    void* const body = rp ? rp->GetActor() : nullptr;
+    if (!rp || rp->AppliedSkin() != kSkin) return;
+    void* const body = rp->GetActor();
     void* const comps[2] = {body ? ue_wrap::puppet::GetMeshPlayerVisibleComponent(body) : nullptr,
                             body ? ue_wrap::puppet::GetNativeBodyMeshComponent(body) : nullptr};
     int resp[2] = {-1, -1};
     for (int i = 0; i < 2; ++i)
         if (comps[i]) resp[i] = E::GetCollisionResponseToChannel(comps[i], kOcclusionChannel);
-    const std::string said = "the host's body answers the channel " + std::to_string(resp[0]) + " and " + std::to_string(resp[1]);
-    if (resp[0] < 0 && resp[1] < 0) Over(RV::Outcome::Invalid, "the host's body did not read");
-    else Over(resp[0] == kBlock || resp[1] == kBlock ? RV::Outcome::Fail : RV::Outcome::Pass, said);
+    const uint32_t word = kWord | static_cast<uint32_t>(resp[0] + 1) << 4 | static_cast<uint32_t>(resp[1] + 1);
+    const bool sent = DM::Send(session, kWordTag, word);
+    UE_LOGI("[SKIN-MUFFLE] the host's body answers the channel %d and %d; word 0x%x sent=%d", resp[0], resp[1], word,
+            sent ? 1 : 0);
+    if (!sent) UE_LOGW("[SKIN-MUFFLE] the session refused the word -- the host's bound ends its wait");
+    g.step = Step::Over;
 }
 
 }  // namespace
 
 void Tick(coop::net::Session* session) {
     static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::skin_muffle_drill);
-    if (!on || !session || g_step == Step::Over || !session->running()) return;
+    if (!on || !session || g.step == Step::Over || !session->running()) return;
+    if (!g.started) {
+        DM::Enable();
+        g.wordBase = DM::Count(kWordTag);
+        g.started = true;
+    }
     auto& reg = coop::players::Registry::Get();
     void* const me = reg.Local();
     if (!me) return;
     if (session->role() == coop::net::Role::Host) HostTick(*session, me, ::GetTickCount64());
-    else if (reg.LocalPeerId() == kSlot && coop::net_pump::IsWorldSettled()) ClientTick(::GetTickCount64());
+    else if (reg.LocalPeerId() == kSlot && coop::net_pump::IsWorldSettled()) ClientTick(*session);
 }
 
 void OnDisconnect() {
-    if (!g_ownSkin.empty()) coop::local_body::RequestSkin(g_ownSkin);
-    g_ownSkin.clear();
-    g_step = Step::Await;
-    g_since = 0;
-    g_try = {};
-    g_look = g_onLine = g_blocked = 0;
+    if (!g.ownSkin.empty()) coop::local_body::RequestSkin(g.ownSkin);
+    g = {};
 }
 
 }  // namespace coop::dev::skin_muffle_drill
