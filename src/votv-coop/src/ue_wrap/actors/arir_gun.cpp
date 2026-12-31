@@ -22,7 +22,7 @@ constexpr uint8_t kOpenAction = 4;       // the one action the gun's getActionOp
 constexpr float kLightReachCm = 2500.f;  // the line light's attenuation reaches this far past the beam's length
 constexpr float kLightSource = 1.1f;     // the line light's source length against the beam's length
 
-R::BoolOffset g_opened{L"opened"}, g_anim{L"anim"};
+R::BoolOffset g_opened{L"opened"}, g_anim{L"anim"}, g_fired{L"fired"};
 R::InstanceOffset g_reload{L"reload"}, g_gun{L"gun"}, g_light{L"len"}, g_arrow{L"l"}, g_particle{L"eff_arirGunBeam"},
     g_timeline{L"Timeline_0"};
 
@@ -61,6 +61,24 @@ bool IsBeam(void* actor) { return IsA(actor, L"arirGun_shoot_C"); }
 
 bool ReadOpen(void* gun, bool& opened, bool& animating) {
     return IsGun(gun) && ReadBool(gun, g_opened, opened) && ReadBool(gun, g_anim, animating);
+}
+
+bool ReadFired(void* gun, bool& fired) { return IsGun(gun) && ReadBool(gun, g_fired, fired); }
+
+bool SetFired(void* gun, bool fired) {
+    int32_t byte = -1;
+    uint8_t mask = 0;
+    if (!IsGun(gun) || !g_fired.Of(gun, byte, mask)) return false;
+    uint8_t& at = static_cast<uint8_t*>(gun)[byte];
+    at = static_cast<uint8_t>(fired ? (at | mask) : (at & ~mask));
+    return true;
+}
+
+bool ReadReload(void* gun, float& seconds) {
+    const int32_t o = IsGun(gun) ? g_reload.Of(gun) : -1;
+    if (o < 0) return false;
+    std::memcpy(&seconds, static_cast<const uint8_t*>(gun) + o, sizeof(seconds));
+    return true;
 }
 
 bool ToggleOpen(void* gun) {

@@ -283,15 +283,17 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   gun is open. A loose gun fired by a hard hit fires on the host, which names it by element id. A gun a
   client threw or syncs takes its hit on that client, whose fire is cancelled and asked of the host; the host fires its
   copy when the sender threw or syncs that gun, no hand holds it, and the shot budget has room. A struck player is hurt once,
-  by the host's beam. A gun taken out of the pocket already open is said open after its hold.
+  by the host's beam. A gun taken out of the pocket already open is said open after its hold. A gun fires from a hard hit
+  once: the host sets its copy's `fired` when it fires on an ask and refuses a gun that has fired; a client's copy clears its
+  own after a cancelled hit and the host's word sets it, so a hit that was not asked, or was refused, is taken again once
+  the gun's `reload` runs out `[?]`.
 - **Judged.** A client's word goes to the host, which takes it when that slot's hand holds the tool's class, at most 8 a
   second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
 - **A joiner** is sent every lit state at its world-ready; a cue is not replayed.
 
 Drill `hand_tool_drill` (`play`, `join`, `throw`), reds `hand_tool_show_off`, `hand_tool_beam_twice` and
 `hand_tool_ask_off`; not run yet `[?]`. While the host's copy of a client's gun follows that client, its physics is off, so
-only a simulating body striking it raises a hit of its own, and a fire it was asked for leaves its one-shot flag unset: a
-later hit on the host fires it once more `[?]`.
+only a simulating body striking it raises a hit of its own `[?]`.
 
 ## Open
 

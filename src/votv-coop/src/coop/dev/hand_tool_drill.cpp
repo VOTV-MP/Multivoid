@@ -29,7 +29,6 @@
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"  // BoolOffset
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -195,7 +194,7 @@ void HostTick(N::Session& s, Arm arm) {
         std::string hit;
         if (!DC::SeenRestOf("htool c1 hit=", &hit)) break;
         if (hit != "1")
-            return End(RV::Outcome::Invalid, "the client's hit did not run: it no longer synced the gun, or the gun had fired");
+            return End(RV::Outcome::Invalid, "the client's hit did not run: it no longer synced the gun, or the gun was not ready to fire");
         // The client's ask left ahead of its word on the same lane, so the host has fired by now or refused.
         const HT::Counts now = HT::GetCounts();
         if (now.asked == g_base.asked)
@@ -322,17 +321,20 @@ void HostTick(N::Session& s, Arm arm) {
 }
 
 // ---- THE THROW ARM, CLIENT ----
-ue_wrap::reflection::BoolOffset g_firedBool{L"fired"};
-bool Fired(void* gun) {
-    int32_t at = 0;
-    uint8_t mask = 0;
-    return g_firedBool.Of(gun, at, mask) && (static_cast<uint8_t*>(gun)[at] & mask) != 0;
+// Whether a hard hit would fire `gun` now.
+bool Ready(void* gun) {
+    bool fired = true;
+    float wait = 1.f;
+    return AG::ReadFired(gun, fired) && !fired && AG::ReadReload(gun, wait) && wait <= 0.f;
 }
 
-// The gun's own hard hit, run as its mesh's hit event with an impulse well past its threshold. Whether the gun took it.
+// The gun's own hard hit, run as its mesh's hit event with an impulse well past its threshold. Whether the gun took it: its
+// hit path starts the wait after its fire.
 bool HardHit(void* gun) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gun), kHitFn));
-    return f.valid() && f.Set<FVector>(L"NormalImpulse", FVector{50000.f, 0.f, 0.f}) && ue_wrap::Call(gun, f) && Fired(gun);
+    float wait = 0.f;
+    return f.valid() && f.Set<FVector>(L"NormalImpulse", FVector{50000.f, 0.f, 0.f}) && ue_wrap::Call(gun, f) &&
+           AG::ReadReload(gun, wait) && wait > 0.f;
 }
 
 // A walk away from `gun`: behind its fire arrow (its own forward) first, then turned.
@@ -379,7 +381,7 @@ void LooseClientTick(void* player) {
         return;
     case Step::LooseFire:
         if (!DC::SeenHas("htool hit")) return;
-        DC::Say(std::string("htool c1 hit=") + (syncing && !Fired(gun) && HardHit(gun) ? "1" : "0"));
+        DC::Say(std::string("htool c1 hit=") + (syncing && Ready(gun) && HardHit(gun) ? "1" : "0"));
         Next(Step::Done);
         return;
     default:

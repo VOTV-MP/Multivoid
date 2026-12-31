@@ -260,10 +260,13 @@ void AskLoose(void* gun) {
         Send(Me(), N::kHandToolArir, N::kHandToolCue, -1, -1, static_cast<uint32_t>(e));
 }
 
-// CLIENT: a copy's own hard hit fires nothing here; the host's gun fires, and its word fires this copy.
+// CLIENT: a copy's own hard hit fires nothing here; the host's gun fires, and its word fires this copy. The hit set the
+// copy's one-shot flag before it fired: cleared here and set by the host's word, so a hit that was not asked, or was
+// refused, is taken again.
 SG::Verdict OnGunFirePre(const SG::Call& c) {
     if (!g_session || !g_session->connected() || IsHost() || g_firing) return SG::Verdict::Run;
     AskLoose(c.object);
+    AG::SetFired(c.object, false);
     return SG::Verdict::Cancel;
 }
 
@@ -353,6 +356,9 @@ void HostFireAsked(const N::HandToolShowPayload& p, uint8_t slot) {
     if (!AG::IsGun(gun)) return Refuse(slot, "no gun of that id");
     if (!coop::prop_syncer_host::AuthorsOrJustDid(p.eid, slot)) return Refuse(slot, "the sender neither threw nor syncs that gun");
     if (coop::prop_drive_host::InAHand(gun)) return Refuse(slot, "the gun is in a hand");
+    bool fired = false;
+    if (!AG::ReadFired(gun, fired) || fired) return Refuse(slot, "the gun has fired");
+    AG::SetFired(gun, true);   // as its own hit does, which fires a gun once
     AG::Fire(gun);
     ++g_counts.asked;
 }
@@ -386,6 +392,7 @@ void FireLoose(uint32_t eid) {
     void* const gun = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop);
     if (!AG::IsGun(gun)) return;
     FireGun(gun);
+    AG::SetFired(gun, true);
     ++g_counts.cues;
 }
 

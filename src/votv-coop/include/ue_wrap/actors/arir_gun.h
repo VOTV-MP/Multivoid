@@ -27,6 +27,12 @@ bool AimAlong(void* gun, const FRotator& aim);
 // `reload` set to nothing left, then `fireBeam`.
 bool Fire(void* gun);
 
+// The gun's one-shot flag of its hard hit (`fired`, saved with it) and the wait left before it fires again (`reload`, in
+// seconds, counted down by its tick).
+bool ReadFired(void* gun, bool& fired);
+bool SetFired(void* gun, bool fired);
+bool ReadReload(void* gun, float& seconds);
+
 // The gun a beam was fired by (its `gun`), null when unset.
 void* GunOf(void* beam);
 
