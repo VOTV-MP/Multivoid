@@ -564,8 +564,8 @@ Counts Read() { return g_counts; }
 
 bool RedIs(Red red) {
     static const Red armed = [] {
-        constexpr const char* kArms[] = {"off",      "ask_off",  "tool_off",   "reach_off",
-                                         "held_off", "push_off", "memory_off", "drop_scope_off"};
+        constexpr const char* kArms[] = {"off",      "ask_off",  "tool_off",   "reach_off",      "held_off",
+                                         "push_off", "memory_off", "drop_scope_off", "dismantle_off"};
         const std::string value = coop::config::ResolveEnum(::coop::config_registry::rows::build_place_red);
         for (size_t i = 0; i < std::size(kArms); ++i)
             if (value == kArms[i]) return static_cast<Red>(i);

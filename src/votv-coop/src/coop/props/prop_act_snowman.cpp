@@ -118,6 +118,11 @@ bool StandingOff() {
     return s;
 }
 
+bool SpentKept() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::snowman_spent_kept);
+    return s;
+}
+
 uint32_t EidOf(void* actor) {
     const EL::ElementId eid = EL::Registry::Get().EidForActor(actor);
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
@@ -300,6 +305,7 @@ void EndItem(const AskedDeco& a) {
         E::DestroyActor(hand);   // the game's updDelete ends the held item; the host spent the hold
         return;
     }
+    if (SpentKept()) return;   // [dev] red: only the item still in the hand ends
     if (!a.key.empty() && ue_wrap::inventory::TakeByKey(a.key)) {
         coop::props::container_writer_watch::TakeObjInFlight();   // a take with no spawn: the extract latch is not for it
         return;

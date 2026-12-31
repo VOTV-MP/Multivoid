@@ -74,7 +74,7 @@ constexpr const wchar_t* kSwapKey = L"drill-face";   // the rock whose hand chan
 // The words (tag kSnowman): the word in the top byte, an element id below it. Each of the host's starts a step of the guest's, which
 // answers with kDone, kFail or kMissed (their value the step's own word).
 enum Word : uint8_t { kLook = 1, kSize, kPress, kMade, kBig, kGrown, kDeck, kDecked, kBreak, kBroken, kDone, kFail, kMissed,
-                      kSwap, kSwapped, kHuge };
+                      kSwap, kSwapped, kHuge, kKept };
 
 bool Enabled() {
     static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::snowman_drill);
@@ -196,6 +196,7 @@ uint64_t g_hAt = 0;
 FVector g_spot{};             // the middle of the drill's ground, at its floor
 ue_wrap::CachedObjRef g_firstMan;
 uint32_t g_first = 0, g_ball = 0, g_made = 0;
+bool g_kept = false;          // the guest kept the rock it put away (the red arm, where the legs after it run)
 void* g_ballActor = nullptr;
 
 void HGo(H h) {
@@ -264,7 +265,8 @@ void HostTick(N::Session& s) {
     while (!g_over && NextWord(w, arg)) {
         if (w == kFail) return Finish(RV::Outcome::Fail, "the guest's side of step %u failed (its log says how)", arg);
         if (w == kMissed) return Finish(RV::Outcome::Invalid, "the guest could not measure step %u (its log says why)", arg);
-        if (w == kDone) done = true;
+        if (w == kKept) g_kept = true;
+        if (w == kDone || w == kKept) done = true;
     }
     void* const me = coop::players::Registry::Get().Local();
     if (!me) return;
@@ -383,8 +385,9 @@ void HostTick(N::Session& s) {
         // The guest's report came before its word, on the one ordered stream.
         const float size = SizeOf(Ball(g_ball));
         if (!(size > kHostSize + 0.05f) || size > kClampedMax)
-            return Finish(RV::Outcome::Fail, "the guest said its snowball was %.1f and the host's is %.2f, from %.2f", kHostSize * 10.f,
-                          size, kHostSize);
+            return Finish(RV::Outcome::Fail, "the guest said its snowball was %.1f and the host's is %.2f, from %.2f%s", kHostSize * 10.f,
+                          size, kHostSize, g_kept ? "; and the guest kept the rock the snowman took" : "");
+        if (g_kept) return Finish(RV::Outcome::Fail, "the guest kept the rock the snowman took");
         Finish(RV::Outcome::Pass, "the look at a join, the rolls, the make, the growth, both decorations, the break and the clamped report "
                                   "are one on both sides");
         return;
@@ -531,8 +534,14 @@ void SwappedStep(N::Session& s) {
     const int pocket = InPocket(kSwapKey);
     if (pocket < 0) return Missed(s, "the pocket did not read");
     void* const hand = coop::hand_item::LocalHandActor();
-    if (pocket == 1 || (hand && ue_wrap::prop::GetKeyString(hand) == kSwapKey))
-        return Fail(s, "the rock the snowman took is still the guest's");
+    if (pocket == 1 || (hand && ue_wrap::prop::GetKeyString(hand) == kSwapKey)) {
+        if (!coop::config::ResolveFlag(coop::config_registry::rows::snowman_spent_kept))
+            return Fail(s, "the rock the snowman took is still the guest's");
+        // This leg's own red says its FAIL here and lets the legs after it run.
+        UE_LOGW("[SNOWMAN-DRILL] guest: step %u FAIL -- the rock the snowman took is still the guest's",
+                static_cast<unsigned>(g_step));
+        return Answer(s, kKept);
+    }
     Fact("guest: the face is on and the rock put away before the answer is gone");
     Answer(s, kDone);
 }

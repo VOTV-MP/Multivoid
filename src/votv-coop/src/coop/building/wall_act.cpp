@@ -184,7 +184,8 @@ bool Running(void* player) {
 // The press's own trace made here, so that a run and press at anything else stays the game's.
 R::ParamOffset g_playerOff{L"player"};
 SG::Verdict OnBuilderPressPre(const SG::Call& c) {
-    if (!c.object || !MustAsk()) return SG::Verdict::Run;
+    if (!c.object || !MustAsk() || coop::build_place::dev::RedIs(coop::build_place::dev::Red::DismantleOff))
+        return SG::Verdict::Run;
     const int32_t off = g_playerOff.Of(c.function);
     void* player = nullptr;
     if (off >= 0 && c.locals) std::memcpy(&player, static_cast<const uint8_t*>(c.locals) + off, sizeof(player));

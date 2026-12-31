@@ -260,11 +260,10 @@ void* StandWall(float dist, float up, uint32_t& eid) {
     return nullptr;
 }
 
-bool LegFix(std::string& facts) {
-    uint32_t eid = 0;
-    float hurt = 0.f, now = 0.f;
+// A damaged wall of the host's before the guest, its health told to the guest, the wallfixer in its hand.
+void* HurtWall(uint32_t& eid, float& hurt) {
     void* const wall = StandWall(110.f, 20.f, eid);
-    if (!wall) return false;
+    if (!wall) return nullptr;
     bool ran = false;
     TU::OnGT([&] {
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(wall), L"damage"));
@@ -272,10 +271,17 @@ bool LegFix(std::string& facts) {
     });
     if (!ran) {
         TU::Invalid("the host's wall could not be damaged");
-        return false;
+        return nullptr;
     }
+    return RD::Cmd(TU::Text("health %u %.2f", eid, hurt)) && RD::Cmd("tool prop_wallfixer_C") ? wall : nullptr;
+}
+
+bool LegFix(std::string& facts) {
+    uint32_t eid = 0;
+    float hurt = 0.f, now = 0.f;
+    void* const wall = HurtWall(eid, hurt);
+    if (!wall) return false;
     const std::string id = std::to_string(eid);
-    if (!RD::Cmd(TU::Text("health %u %.2f", eid, hurt)) || !RD::Cmd("tool prop_wallfixer_C")) return false;
     const coop::wall_act::dev::Counts before = WallCounts();
     if (!RD::Cmd("fix " + id) || !WallDecided(before, TU::Text("own health %u %.2f", eid, hurt))) return false;
     RD::Settle();
@@ -287,6 +293,35 @@ bool LegFix(std::string& facts) {
     if (!RD::Cmd(TU::Text("health %u %.2f", eid, now))) return false;
     TU::OnGT([&] { E::DestroyActor(wall); });
     facts = TU::Text("health %.1f to %.1f on both", hurt, now);
+    return RD::Cmd("pgone " + id);
+}
+
+// A stroke the host refuses as too far: its unit of concrete goes back into the tool. The host's wall alone is moved away,
+// so that the guest's copy still stands before it.
+bool LegFarFix(std::string& facts) {
+    uint32_t eid = 0;
+    float hurt = 0.f;
+    void* const wall = HurtWall(eid, hurt);
+    if (!wall) return false;
+    bool moved = false;
+    TU::OnGT([&] {
+        FVector at{};
+        moved = E::TryGetActorLocation(wall, at) && E::SetActorLocation(wall, {at.X, at.Y, at.Z + 3000.f});
+    });
+    if (!moved) {
+        TU::Invalid("the host's wall could not be moved away");
+        return false;
+    }
+    const std::string id = std::to_string(eid);
+    const coop::wall_act::dev::Counts before = WallCounts();
+    if (!RD::Cmd("fix " + id) || !WallDecided(before, TU::Text("own health %u %.2f", eid, hurt))) return false;
+    if (WallCounts().refused == before.refused) {
+        TU::Fail("the host ran a stroke on a wall 30 m from the guest");
+        return false;
+    }
+    if (!RD::Cmd("units 5")) return false;
+    TU::OnGT([&] { E::DestroyActor(wall); });
+    facts = "refused as too far, 5 units in the guest's tool";
     return RD::Cmd("pgone " + id);
 }
 
@@ -432,10 +467,10 @@ struct Leg {
     const char* name;
     bool (*run)(std::string& facts);
 };
-const Leg kLegs[] = {{"wall", &LegWall},     {"dismantle", &LegDismantle}, {"fix", &LegFix},       {"nail", &LegNail},
-                     {"pin", &LegPin},       {"gun", &LegGun},             {"hammer", &LegHammer}, {"switch", &LegSwitch},
-                     {"held", &LegHeld},     {"pushed", &LegPushed},       {"missed", &LegMissed}, {"far", &LegFar},
-                     {"notool", &LegNoTool}, {"junk", &LegJunk}};
+const Leg kLegs[] = {{"wall", &LegWall},       {"dismantle", &LegDismantle}, {"fix", &LegFix},       {"farfix", &LegFarFix},
+                     {"nail", &LegNail},       {"pin", &LegPin},             {"gun", &LegGun},       {"hammer", &LegHammer},
+                     {"switch", &LegSwitch},   {"held", &LegHeld},           {"pushed", &LegPushed}, {"missed", &LegMissed},
+                     {"far", &LegFar},         {"notool", &LegNoTool},       {"junk", &LegJunk}};
 
 bool Run(const Leg& leg) {
     TU::StepIs(leg.name);

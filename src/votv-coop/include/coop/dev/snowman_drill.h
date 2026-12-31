@@ -11,7 +11,8 @@
 //   break  a blow by the host's puppet leaves the guest's copy whole, the guest's own breaks the host's snowman;
 //   huge   the guest says a third snowball is ten times its size: the host's grows by no more than a roll could.
 // The host says rig: VERDICT snowman. A wait that ends on no event says INVALID. Reds: snowman_ask_off, snowball_report_off, snowman_standing_off,
-// prop_act_state_off (the size), prop_act_snapshot_off and births_red=brings (the look). Game thread.
+// prop_act_state_off (the size), prop_act_snapshot_off and births_red=brings (the look), snowman_spent_kept (swap, whose FAIL
+// lets the later legs run) and snowball_clamp_off (huge): the last two run in one launch. Game thread.
 
 #pragma once
 

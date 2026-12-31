@@ -343,6 +343,19 @@ std::string GuestRun(int n, const std::string& command) {
             return RD::Bad(TU::Text("the guest's copy has health %.1f, not %.1f", now, want));
         return Ok();
     }
+    if (word == "units") {   // the concrete in the held wallfixer, once the host's answer to its stroke is in
+        int32_t want = 0, now = -1;
+        in >> want;
+        if (!TU::Poll("the host's answer", RD::kStepS, [] { return coop::prop_act_request::dev::PendingId() == 0; }))
+            return RD::Bad("the guest's stroke was never answered");
+        TU::OnGT([&] {
+            void* const tool = RD::Hands().holdingActor;
+            const int32_t off = tool ? R::FindPropertyOffset(R::ClassOf(tool), L"concrete") : -1;
+            if (off >= 0) std::memcpy(&now, static_cast<const uint8_t*>(tool) + off, sizeof(now));
+        });
+        if (now < 0) return Bad("the guest's wallfixer did not read");
+        return now == want ? Ok() : RD::Fail(TU::Text("the guest's wallfixer holds %d units after a refused stroke, not %d", now, want));
+    }
     if (word == "nails" || word == "nailback") {   // the hand nails in the pocket; `nailback <had>`: one more than it had
         int had = 0, now = -1;
         in >> had;

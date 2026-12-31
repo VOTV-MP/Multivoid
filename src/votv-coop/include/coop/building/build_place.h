@@ -46,7 +46,7 @@ struct Counts {
     uint8_t  reason = 0;     // the last refusal's BuildPlaceReason: the host's own, or the one a guest was told
 };
 Counts Read();
-enum class Red : uint8_t { Off, AskOff, ToolOff, ReachOff, HeldOff, PushOff, MemoryOff, DropScopeOff };
+enum class Red : uint8_t { Off, AskOff, ToolOff, ReachOff, HeldOff, PushOff, MemoryOff, DropScopeOff, DismantleOff };
 bool RedIs(Red red);
 }  // namespace dev
 

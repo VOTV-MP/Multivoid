@@ -81,6 +81,10 @@ bool AskOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::snowman_ask_off);
     return s;
 }
+bool ClampOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::snowball_clamp_off);
+    return s;
+}
 bool ReportOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::snowball_report_off);
     return s;
@@ -227,7 +231,7 @@ PF::Family::ReportVerdict AcceptReport(uint8_t slot, void* ball, uint8_t* buf, u
     bool clamped = false;
     if (v > now) {
         const float want = v - now, granted = TakeGrowth(eid, now, want);
-        if (granted < want) {
+        if (granted < want && !ClampOff()) {
             clamped = true;
             v = now + granted;
             std::memcpy(buf, &v, sizeof(v));

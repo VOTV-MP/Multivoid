@@ -13,6 +13,12 @@ CFG_FLAG(snowman_ask_off, "snowman_ask_off", "dev", false, "VOTVCOOP_SNOWMAN_ASK
 CFG_FLAG(snowman_standing_off, "snowman_standing_off", "dev", false, "VOTVCOOP_SNOWMAN_STANDING_OFF",
     "Developer red arm of the snowman drill (the HOST): never set. A snowman that stood before the host's session is not "
     "enrolled, so the drill must say FAIL (it took no element id, and a joiner would have none).")
+CFG_FLAG(snowman_spent_kept, "snowman_spent_kept", "dev", false, "VOTVCOOP_SNOWMAN_SPENT_KEPT",
+    "Developer red arm of the snowman drill (the GUEST): never set. A guest keeps a decoration's item it put away before the "
+    "host's answer, so the drill says FAIL at that leg, runs the legs after it and says FAIL at the end.")
+CFG_FLAG(snowball_clamp_off, "snowball_clamp_off", "dev", false, "VOTVCOOP_SNOWBALL_CLAMP_OFF",
+    "Developer red arm of the snowman drill (the HOST): never set. The host takes a guest's report of its snowball's size "
+    "whole, so the drill must say FAIL (a report ten times the size grew the host's snowball by all of it).")
 CFG_FLAG(snowball_report_off, "snowball_report_off", "dev", false, "VOTVCOOP_SNOWBALL_REPORT_OFF",
     "Developer red arm of the snowman drill (the GUEST): never set. A guest that rolls a snowball does not report the size its "
     "roll gave it, so the drill must say FAIL (the host's snowball kept its size).")
