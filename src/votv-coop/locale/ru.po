@@ -3687,7 +3687,7 @@ msgstr "Снег"
 msgid "Somebody is connecting"
 msgstr "Подключение игрока"
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "Someone else has that item."
 msgstr "Этот предмет у кого-то другого."
 
@@ -3882,7 +3882,7 @@ msgstr "Этой ямы уже нет."
 msgid "That is being held"
 msgstr "Это сейчас держат"
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "That is busy right now."
 msgstr "Это сейчас занято."
 
@@ -3906,7 +3906,7 @@ msgstr "Это ваша собственная игра."
 msgid "That item is gone."
 msgstr "Этого предмета больше нет."
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "That item is too far away."
 msgstr "Этот предмет слишком далеко."
 
@@ -5158,7 +5158,7 @@ msgstr "Слишком много команд керфуру сразу, пов
 msgid "Too many password attempts. Try again in ten minutes."
 msgstr "Слишком много попыток ввода пароля. Повторите через десять минут."
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "Too many requests, try again in a moment."
 msgstr "Слишком много запросов, попробуйте чуть позже."
 

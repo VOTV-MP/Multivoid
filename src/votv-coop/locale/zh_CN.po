@@ -3657,7 +3657,7 @@ msgstr "雪"
 msgid "Somebody is connecting"
 msgstr "有人正在连接"
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "Someone else has that item."
 msgstr "别人拿着那个物品。"
 
@@ -3852,7 +3852,7 @@ msgstr "那个坑已经没了。"
 msgid "That is being held"
 msgstr "那个东西正被人拿着"
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "That is busy right now."
 msgstr "那个正在使用中。"
 
@@ -3876,7 +3876,7 @@ msgstr "这是你自己的游戏。"
 msgid "That item is gone."
 msgstr "那个物品已经没了。"
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "That item is too far away."
 msgstr "那个物品太远了。"
 
@@ -5124,7 +5124,7 @@ msgstr "同时下达的 Kerfur 指令太多，请重试。"
 msgid "Too many password attempts. Try again in ten minutes."
 msgstr "密码尝试次数过多。请十分钟后再试。"
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "Too many requests, try again in a moment."
 msgstr "请求太多，请稍后再试。"
 

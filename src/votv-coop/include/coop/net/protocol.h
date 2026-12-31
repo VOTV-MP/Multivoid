@@ -569,8 +569,8 @@ enum class ReliableKind : uint16_t {
     // From the presser, relayed: deck playback play or stop, generation-guarded. PlayDeckEventPayload.
     PlayDeckEvent = 107,
 
-    // Peer to host: plug or unplug a desk module in a named slot; host to all: the canonical array;
-    // host to one peer: a denial, followed by the canonical array. PhysModsStatePayload.
+    // Client to host: an ask, to plug a module prop into a named desk slot or to take that slot's module out.
+    // Host to all: the canonical array. Host to one client: the answer to its ask. PhysModsStatePayload.
     PhysModsState = 108,
 
     // Any peer to the host: a drive slot's occupancy line, idempotent. The host relays a line it
@@ -6179,14 +6179,20 @@ struct PlayDeckEventPayload {
 static_assert(sizeof(PlayDeckEventPayload) == 24, "PlayDeckEventPayload must be 24 bytes");
 
 // The desk modules lane (PhysModsState).
+enum class ModulesOp : uint8_t { PlugAsk = 0, UnplugAsk = 1, Canonical = 2, Answer = 3 };
+
+// The host's verdict on an ask. Gone and Filled say nothing to the player beyond the slot now seen.
+enum class ModuleReason : uint8_t { Ok = 0, Gone, Filled, OutOfReach, Held, Busy, Rate };
+
 struct PhysModsStatePayload {
-    uint8_t op;         // 1 -- 0=plug 1=unplug (peer->host) 2=canonical 3=deny
-    uint8_t byte;       // 1 -- ops 0/1: the module byte; op 3: the ORIGINAL op
-    uint8_t byte2;      // 1 -- op 3: the denied module byte; else 0
-    uint8_t slot;       // 1 -- ops 0/1 and 3: the desk slot, 0..11; op 2: 0
-    uint8_t bytes[12];  // 12 -- op 2: the canonical array; else zero
+    uint8_t op;         // 1 -- ModulesOp
+    uint8_t slot;       // 1 -- asks and answers: the desk slot; canonical: 0
+    uint8_t byte;       // 1 -- UnplugAsk: the module byte; Answer: the asked op; Canonical: 1 for a change (heard)
+    uint8_t reason;     // 1 -- Answer: ModuleReason
+    uint32_t eid;       // 4 -- PlugAsk: the module prop; Answer: that prop, or the module an unplug made (0 none)
+    uint8_t bytes[12];  // 12 -- Canonical: the slots' module bytes; else zero
 };
-static_assert(sizeof(PhysModsStatePayload) == 16, "PhysModsStatePayload must be 16 bytes");
+static_assert(sizeof(PhysModsStatePayload) == 20, "PhysModsStatePayload must be 20 bytes");
 
 // The steps of an oven's repair before its wiring (OvenProgressState): the oven by key, and a mask with
 // bits 0..3 for the top-left, top-right, bottom-left and bottom-right screws out and bit 4 for the lid off.

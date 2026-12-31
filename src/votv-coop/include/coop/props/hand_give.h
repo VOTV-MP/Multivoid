@@ -17,8 +17,11 @@ namespace coop::hand_give {
 // asked of the host as the guest's own take is; refused, it stays in the grip.
 enum class Into : uint8_t { Grip = 0, Hand = 1 };
 
+// HOST: told just before the give goes, with the prop's element id, or with 0 when no give will go.
+using BeforeGive = void (*)(uint8_t slot, uint32_t eid, uint32_t ctx);
+
 // HOST: `actor`, a prop made by a call of this tick, is for `slot`'s hand. Game thread.
-void Give(uint8_t slot, void* actor, Into into = Into::Grip);
+void Give(uint8_t slot, void* actor, Into into = Into::Grip, BeforeGive before = nullptr, uint32_t ctx = 0);
 
 // HOST, per frame, right after the spawn watcher's drain: a prop named by then is told to its guest.
 void HostTick(coop::net::Session& session);

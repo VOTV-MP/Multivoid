@@ -20,6 +20,17 @@ namespace R = ue_wrap::reflection;
 // hard import of mainGamemode_C, and lib_C and prop_physModule_C are the desk's own imports
 int32_t g_offPhysMods = -1;      // TArray<byte>, resolved live by property name
 void*   g_updPhysModsFn = nullptr;
+void*   g_soundPlugFn = nullptr;
+int32_t g_offModule = -1;        // Aprop_physModule_C::module, the prop's type byte
+
+// The desk's flags that make an edit explode it: coldswap on, and any of the five consoles active.
+struct Flag { const wchar_t* name; int32_t off; uint8_t mask; };
+Flag g_cold{L"coldswapEnabled", -1, 0};
+Flag g_active[] = {{L"active_console", -1, 0}, {L"active_comp", -1, 0}, {L"active_coords", -1, 0},
+                   {L"active_download", -1, 0}, {L"active_play", -1, 0}};
+
+bool Resolve(void* cls, Flag& f) { return R::FindBoolProperty(cls, f.name, f.off, f.mask) && f.off >= 0; }
+bool On(const void* desk, const Flag& f) { return (static_cast<const uint8_t*>(desk)[f.off] & f.mask) != 0; }
 void*   g_moduleBaseCls = nullptr;  // Aprop_physModule_C
 void*   g_libCls = nullptr;         // lib_C
 void*   g_libCdo = nullptr;         // lib_C CDO (physModToActor is a static-lib call), read by the first ClassForByte that needs it
@@ -55,9 +66,14 @@ bool OnReady(void*, void* const* classes) {
     g_offPhysMods = R::FindPropertyOffset(deskCls, L"physMods");
     g_updPhysModsFn = R::FindFunction(deskCls, L"updPhysMods");
     g_physModToActorFn = R::FindFunction(libCls, L"physModToActor");
-    if (g_offPhysMods < 0 || !g_updPhysModsFn || !g_physModToActorFn) {
-        UE_LOGW("phys_mods: incomplete (off=%d upd=%d fn=%d) -- the lane stays off for this listing",
-                g_offPhysMods >= 0 ? 1 : 0, g_updPhysModsFn ? 1 : 0, g_physModToActorFn ? 1 : 0);
+    g_soundPlugFn = R::FindFunction(deskCls, L"soundPlugModule");
+    g_offModule = R::FindPropertyOffset(g_moduleBaseCls, L"module");
+    bool flags = Resolve(deskCls, g_cold);
+    for (Flag& f : g_active) flags = Resolve(deskCls, f) && flags;
+    if (g_offPhysMods < 0 || !g_updPhysModsFn || !g_physModToActorFn || !g_soundPlugFn || g_offModule < 0 || !flags) {
+        UE_LOGW("phys_mods: incomplete (off=%d upd=%d fn=%d sound=%d module=%d flags=%d) -- the lane stays off for "
+                "this listing", g_offPhysMods >= 0 ? 1 : 0, g_updPhysModsFn ? 1 : 0, g_physModToActorFn ? 1 : 0,
+                g_soundPlugFn ? 1 : 0, g_offModule >= 0 ? 1 : 0, flags ? 1 : 0);
         return false;
     }
     UE_LOGI("phys_mods: resolved (physMods@0x%X + updPhysMods + prop_physModule_C + lib.physModToActor)",
@@ -68,7 +84,8 @@ bool OnReady(void*, void* const* classes) {
 // Drops the listing's members, and the byte probes its lib answered.
 void OnGone(void*) {
     g_offPhysMods = -1;
-    g_updPhysModsFn = g_physModToActorFn = nullptr;
+    g_updPhysModsFn = g_physModToActorFn = g_soundPlugFn = nullptr;
+    g_offModule = -1;
     g_moduleBaseCls = nullptr;
     g_libCls = g_libCdo = nullptr;
     std::memset(g_classForByte, 0, sizeof(g_classForByte));
@@ -129,6 +146,26 @@ bool IsModuleClass(void* cls) {
     return R::IsDescendantOfAny(cls, base, 1);
 }
 
+uint8_t ModuleByte(void* module) {
+    if (!module || !IsModuleClass(R::ClassOf(module))) return 0;
+    return static_cast<const uint8_t*>(module)[g_offModule];
+}
+
+bool IsHot() {
+    const void* d = ue_wrap::console_desk::Instance();
+    if (!d || !class_ready::IsReady(g_group) || !On(d, g_cold)) return false;
+    for (const Flag& f : g_active)
+        if (On(d, f)) return true;
+    return false;
+}
+
+bool CallSoundPlug(const FVector& at, bool in) {
+    void* d = ue_wrap::console_desk::Instance();
+    if (!d || !class_ready::IsReady(g_group)) return false;
+    ue_wrap::ParamFrame f(g_soundPlugFn);
+    return f.valid() && f.Set<FVector>(L"Location", at) && f.Set<bool>(L"in", in) && ue_wrap::Call(d, f);
+}
+
 void* SlotComponent(void* desk, int slot) {
     const int32_t off = desk ? g_slotsOff.Of(desk) : -1;
     if (off < 0) return nullptr;
@@ -165,8 +202,8 @@ void* ClassForByte(uint8_t byte) {
     if (!f.valid()) return nullptr;  // transient -- do NOT negative-cache
     f.Set<uint8_t>(L"physmod", byte);
     // The returned class is taken as loaded, since the game's own function names it; the item-spawn drill's last leg
-    // lists it per byte. A null answer is cached as unmapped, and the refunds that spawn this class (physmods, the
-    // ATV fit) would lose the module.
+    // lists it per byte. A null answer is cached as unmapped, and what spawns this class (the desk's unplug, the
+    // ATV fit's refund) would lose the module.
     // __WorldContext: the lib CDO itself suffices for a pure class-map call
     // (the function only reads a static mapping -- bytecode-verified no world use
     // beyond the K2 boilerplate; passing the CDO matches the votv_lib pattern).

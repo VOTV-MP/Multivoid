@@ -280,9 +280,13 @@ lane: its first pose unfreezes the copy, and its release leaves the holder's fla
 ([props.md](props.md)). An insert ends the hold of whoever carried the drive in, so a late pose of it
 cannot pull the drive back out; a drive a conflicting line ejects is unfrozen with the eject, since
 no hold follows it. The desk's physical modules sit in slots, and a type
-may sit in more than one, so a plug and an unplug each name their slot; the host applies them and
-re-broadcasts the whole array, and a refused one goes back to its author with it
-(`coop/interactables/physmods_sync`). The four back plates over those slots are the host's: a
+may sit in more than one, so a plug and an unplug each name their slot. The host takes the module
+that is used: a client's game writes nothing and asks, naming the module's own prop for a plug and
+the slot with its type for an unplug. The host judges the ask on its own desk; it fills the slot and
+ends that prop, or empties the slot, makes the module and gives it to the asker's hand, and sends the
+whole array to every client, which plays the slot's sound. Every ask is answered, and a module that
+touches a slot in the world is the host's game's to take (`coop/interactables/physmods_sync`,
+`physmods_ask`, `physmods_judge`) `[?]`. The four back plates over those slots are the host's: a
 client's unbolt or bolt, its take-off and its plate set back on its lid are refused and asked of the
 host (`CoverIntent`), which judges the reach and its own desk and runs the change there. A take-off's
 plate is the host's prop, spawned where the plate was and given to the asker's hand
@@ -414,7 +418,8 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a kerfur command, with the reason as an enum, or its wait for a body of the sender; the client words it itself |
 | `PlayDeckEvent`, `CompState`, `CompData` | the presser; the host | playback edges; the refiner's state, its completions and its loaded signal |
 | `DriveSlotState` | any peer to the host; the host to every other client, a line it accepted; the host to the source, answering a line it refused | a slot's occupant, inserted or ejected |
-| `RackState`, `PhysModsState`, `FloppyBoxState` | any peer to the host; the host canonical | rack operations and arrays; the module set; the crate stack |
+| `RackState`, `FloppyBoxState` | any peer to the host; the host canonical | rack operations and arrays; the crate stack |
+| `PhysModsState` | a client to the host; the host to all, and its answer to that client | an ask to plug a module prop or take a slot's module out; the module set; the answer |
 | `CoverState`, `CoverIntent` | the host to all, a take-off's answer to its asker; a client to the host | the plates on and unbolted, a station's door; a client's unbolt, take-off, set-back or door press |
 | `DrivePayload` | the host to all and to a joiner; a client to the host; the host to that client | a drive's row; a client's own new drive's row; the host's own row, answering a client row it refused |
 | `EraserPressIntent` | a client to the host; the host to all, or to a presser | the eraser's delete, with the drive the presser saw seated; what the host's eraser did, for each client's eraser to show; a press the host refused |
@@ -467,7 +472,7 @@ arrive with the save and never again.
 | the desk | `coop/interactables/desk_input_sync`, `coop/interactables/desk_sim_sync`, `coop/interactables/desk_ping_sync`, `coop/interactables/desk_cursor_sync`, `coop/interactables/desk_snd_fx`, `coop/interactables/console_state_sync`; the dial drill `coop/dev/desk_dial_drill` |
 | signals, the catch, the dishes | `coop/interactables/signal_sync`, `coop/interactables/signal_wire`, `coop/interactables/signal_catch_sync`, `coop/interactables/dish_sync`, `coop/interactables/dish_calib_sync`, `coop/interactables/download_arm_sync` |
 | the deck and the refiner | `coop/interactables/deck_play_sync`, `coop/interactables/comp_sync` |
-| drives, racks, modules, tapes | `coop/interactables/drive_sync`, `coop/interactables/drive_payload_sync`, `coop/interactables/eraser_press_intent`, `coop/interactables/drive_rack_sync`, `coop/interactables/physmods_sync`, `coop/interactables/tape_caddy_sync` |
+| drives, racks, modules, tapes | `coop/interactables/drive_sync`, `coop/interactables/drive_payload_sync`, `coop/interactables/eraser_press_intent`, `coop/interactables/drive_rack_sync`, `coop/interactables/physmods_sync`, `coop/interactables/physmods_ask`, `coop/interactables/physmods_judge`, `coop/interactables/tape_caddy_sync` |
 | the laptop, the crate, the database, the servers | `coop/interactables/laptop_power`, `coop/interactables/laptop_power_intent`, `coop/interactables/portable_pc_lid`, `coop/interactables/floppy_slot_sync`, `coop/interactables/laptop_buffer_sync`, `coop/interactables/floppybox_sync`, `coop/interactables/meadow_db_sync`, `coop/interactables/serverbox_sync` |
 | the SAT console | `coop/interactables/sat_console_sync`, `coop/interactables/sat_console_table` |
 | the engine wrappers | `ue_wrap/desk/` (the dish, the console, the coordinate panel, the refiner pane, the drive chain, the tape caddy, the modules, the saved signals, the database, the audio, the SAT console) |

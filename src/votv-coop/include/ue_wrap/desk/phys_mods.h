@@ -9,9 +9,12 @@
 // slot goes to 0), and setData on save load, which calls updPhysMods. gatherData only READS it,
 // marshalling the array into the save. updPhysMods() is the parameterless consumer re-runner and measures
 // as a PURE function of the array -- per-slot socket visuals plus Contains-gated speed, lamp and shield
-// effects, with no player references, spawns or audio -- so a mirror may call it.
+// effects, with no player references, spawns or audio -- so a mirror may call it. soundPlugModule is the
+// in or out sound at a slot, which plugInModule and the press play themselves.
 
 #pragma once
+
+#include "ue_wrap/core/types.h"
 
 #include <cstdint>
 #include <string>
@@ -51,6 +54,15 @@ bool CallUpdPhysMods();
 
 // Is `cls` Aprop_physModule_C or a descendant (the per-byte module classes)?
 bool IsModuleClass(void* cls);
+
+// The type byte a module prop carries, what plugInModule judges and writes; 0 when `module` is not a module.
+uint8_t ModuleByte(void* module);
+
+// Whether a plug or an unplug would explode the desk now: a console of it active with coldswap on.
+bool IsHot();
+
+// The desk's own soundPlugModule at `at`: the module going in, or out. False when the call did not run.
+bool CallSoundPlug(const FVector& at, bool in);
 
 // The desk's slot component for array index `slot` (physModSlots holds the slots' primitive
 // components in array order), or null. Game thread.

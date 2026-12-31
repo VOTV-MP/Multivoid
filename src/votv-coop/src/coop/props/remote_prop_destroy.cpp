@@ -19,6 +19,7 @@
 #include "coop/world/bury/bury_client.h"      // OnPropEnded: a grab mound parked for this prop
 #include "coop/element/mirror_manager.h"
 #include "coop/element/registry.h"             // Registry::EidForActor (the key fallback refuses another incarnation)
+#include "coop/interactables/physmods_ask.h"   // OnTaken: a module's guard ends with the module
 #include "coop/element/mirror_managers.h"     // PropMirrors() (UnregisterPropMirror)
 #include "coop/net/refusal_tally.h"           // a guest's refused destroy of a base computer part
 #include "coop/props/named_child.h"           // IsNamedKey: a part of the base computer
@@ -257,6 +258,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
     // no-op for unknown eids.
     // The eid ends here, so messages held for a bind that was still to come have nothing to reach.
     coop::element::bind_wait::GiveUp(payload.elementId, "the prop was destroyed before its bind");
+    coop::physmods_ask::OnTaken(payload.elementId, false);  // a module that ended holds no slot
     coop::bucket_sync::OnElementEnded(payload.elementId);   // a bucket's row that waited for a bind that will not come
     coop::bury_client::OnPropEnded(payload.elementId);      // a grab mound parked for a prop that will not come
     UnregisterPropMirror(payload.elementId);
