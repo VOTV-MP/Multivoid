@@ -1,0 +1,153 @@
+// coop/dev/ask_stuck_drill_world.cpp -- what the ask-stuck drill puts into the world, and the things it has the guest
+// watch while a cause is held: a chat line and a light switch's group.
+
+#include "ask_stuck_drill_detail.h"
+
+#include "coop/comms/chat_feed.h"
+#include "coop/comms/chat_sync.h"
+#include "coop/dev/container_fixture.h"
+#include "coop/dev/drill_packs.h"
+#include "coop/dev/drill_props.h"
+#include "coop/dev/prop_act_drill.h"  // kCrowbar, the act drill's pocketable target
+#include "coop/element/registry.h"
+#include "coop/interactables/interactable_sync.h"  // the light lanes' keys
+#include "coop/player/players_registry.h"
+
+#include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/devices/lightswitch.h"
+
+#include <cmath>
+#include <string>
+#include <string_view>
+
+namespace coop::dev::ask_stuck_drill::detail {
+
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace LS = ue_wrap::lightswitch;
+namespace DP = coop::dev::drill_props;
+namespace CF = coop::dev::container_fixture;
+
+constexpr float kPropGapCm = 60.f;      // crowbars side by side across the line between the players
+constexpr float kBoxAsideCm = 240.f;    // the box, past the last crowbar
+constexpr float kFloorDownCm = 400.f;   // how far under the guest's middle the floor is looked for
+constexpr float kMinColumnCm = 20.f;    // a floor nearer than this to the column's start is inside geometry
+constexpr float kDropCm = 40.f;         // above the floor, so the prop settles
+constexpr std::string_view kChatMark = "[ask-stuck drill]";
+
+// The point `aside` cm off the middle of the two players, square to the line between them.
+ue_wrap::FVector Beside(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, float aside) {
+    const float x = guest.X - me.X, y = guest.Y - me.Y;
+    const float len = std::sqrt(x * x + y * y);
+    const float nx = len > 1.f ? -y / len : 1.f, ny = len > 1.f ? x / len : 0.f;
+    return {(me.X + guest.X) * 0.5f + nx * aside, (me.Y + guest.Y) * 0.5f + ny * aside, guest.Z};
+}
+
+uint32_t HashOf(const std::wstring& key) {
+    uint32_t h = 2166136261u;
+    for (const wchar_t c : key) h = (h ^ static_cast<uint32_t>(c)) * 16777619u;
+    h &= 0x00FFFFFFu;
+    return h ? h : 1u;
+}
+
+// Every switch whose group the lanes name and whose breaker is on, so a use moves it. One walk of the object array.
+template <class Fn>
+void ForEachPoweredSwitch(Fn&& fn) {
+    if (!LS::EnsureResolved() || !LS::EnsureSwitchResolved()) return;
+    const int32_t n = R::NumObjects();
+    for (int32_t i = 0; i < n; ++i) {
+        void* const o = R::ObjectAt(i);
+        if (!o || !R::IsLive(o) || !LS::IsLightSwitch(o)) continue;
+        void* const group = LS::SwitchRoot(o);
+        bool breaker = false;
+        if (!group || !LS::TryReadBreaker(group, breaker) || !breaker) continue;
+        if (coop::interactable_sync::LightGroupKey(group).empty()) continue;
+        const std::wstring key = coop::interactable_sync::LightSwitchKey(o);
+        if (!key.empty()) fn(o, key);
+    }
+}
+
+}  // namespace
+
+void* Me() { return coop::players::Registry::Get().Local(); }
+
+uint32_t EidOf(void* actor) {
+    const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(actor);
+    return eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+}
+
+void* CopyOf(uint32_t eid) {
+    return eid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(eid)) : nullptr;
+}
+
+void* SpawnCrowbar(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int index) {
+    void* const cls = ue_wrap::asset_load::LoadObjectByPath(coop::dev::prop_act_drill::detail::kCrowbar);
+    if (!cls) return nullptr;
+    const float aside = (static_cast<float>(index) - (kProps + 1) * 0.5f) * kPropGapCm;
+    const ue_wrap::FVector at = Beside(me, guest, aside);
+    void* out = nullptr;
+    return DP::DropOnFloor(Me(), cls, nullptr, at.X, at.Y, at.Z, kFloorDownCm, kMinColumnCm, kDropCm, &out) ==
+                   DP::Drop::Spawned
+               ? out
+               : nullptr;
+}
+
+void* SpawnBox(const ue_wrap::FVector& me, const ue_wrap::FVector& guest) {
+    const ue_wrap::FVector at = Beside(me, guest, kBoxAsideCm);
+    float floorZ = 0.f;
+    if (!DP::FloorAt(Me(), at.X, at.Y, at.Z, kFloorDownCm, kMinColumnCm, &floorZ)) return nullptr;
+    void* box = nullptr;
+    return CF::Spawn(coop::dev::drill_packs::kBoxPath, {at.X, at.Y, floorZ + kDropCm}, box) == CF::Spawned::Ok ? box
+                                                                                                           : nullptr;
+}
+
+bool BoxBound(void* box) { return CF::SlotBound(box); }
+
+bool FillBox(void* box) {
+    void* const disc = ue_wrap::asset_load::LoadObjectByPath(coop::dev::drill_packs::kDiscPath);
+    return CF::Fill(box, disc, 1) == 1;
+}
+
+void* PickSwitch(uint32_t& hash) {
+    void* best = nullptr;
+    std::wstring bestKey;
+    ForEachPoweredSwitch([&](void* sw, const std::wstring& key) {
+        if (best && !(key < bestKey)) return;
+        best = sw;
+        bestKey = key;
+    });
+    hash = best ? HashOf(bestKey) : 0u;
+    return best;
+}
+
+void* SwitchOfHash(uint32_t hash) {
+    void* found = nullptr;
+    if (!hash) return found;
+    ForEachPoweredSwitch([&](void* sw, const std::wstring& key) {
+        if (!found && HashOf(key) == hash) found = sw;
+    });
+    return found;
+}
+
+int GroupOn(void* sw) {
+    void* const group = sw && R::IsLive(sw) ? LS::SwitchRoot(sw) : nullptr;
+    bool on = false;
+    if (!group || !LS::TryReadActive(group, on)) return -1;
+    return on ? 1 : 0;
+}
+
+bool PressSwitch(void* sw) { return sw && R::IsLive(sw) && LS::CallUse(sw); }
+
+void SayChat() { coop::chat_sync::QueueSend(std::string(kChatMark) + " a line while the cause is held"); }
+
+bool ChatHere() {
+    bool here = false;
+    coop::chat_feed::ForEachRow([&](const coop::chat_feed::RowView& row) {
+        if (row.line.find(kChatMark) != std::string_view::npos) here = true;
+    });
+    return here;
+}
+
+}  // namespace coop::dev::ask_stuck_drill::detail

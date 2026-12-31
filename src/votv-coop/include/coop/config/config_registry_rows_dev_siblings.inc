@@ -113,6 +113,8 @@
 #include "coop/config/config_registry_rows_dev_charger.inc"
 // The drill of a prop placed again within one round trip and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_placed_end.inc"
+// The drill of the takes a guest's asks never get an answer to: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_ask_stuck.inc"
 // The state families' drill red arms (the treasure chest, the bee box): their own file, one concept.
 #include "coop/config/config_registry_rows_dev_prop_act_verb.inc"
 #include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file

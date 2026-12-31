@@ -1,0 +1,171 @@
+// coop/dev/ask_stuck_drill.cpp -- see coop/dev/ask_stuck_drill.h. The row, the words between the peers and the verdict.
+
+#include "coop/dev/ask_stuck_drill.h"
+
+#include "ask_stuck_drill_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
+#include "coop/net/session.h"
+#include "coop/session/rig_verdict.h"
+
+#include "ue_wrap/core/log.h"
+
+#include <windows.h>
+
+#include <cstdarg>
+#include <cstdio>
+#include <string>
+
+namespace coop::dev::ask_stuck_drill {
+
+namespace {
+
+coop::net::Session* g_session = nullptr;
+bool g_installed = false, g_over = false;
+uint32_t g_markBase = 0, g_read = 0;
+
+constexpr char kTag[] = "ask-stuck";
+
+bool IsHost() { return g_session && g_session->role() == coop::net::Role::Host; }
+
+const char* Text(detail::Miss m) {
+    static const char* const kText[] = {
+        "nothing",
+        "the guest's world and body never stood ready",
+        "a crowbar or the box could not be put between the players",
+        "a spawned prop never took an element id",
+        "the box could not be filled",
+        "the box's contents never went out to the guest",
+        "a guest's copy never stood ready to be taken",
+        "the game's take could not run",
+        "a take ran on the guest's copy without asking",
+        "an ask never closed",
+        "an ask closed with no refusal, no expired wait and the copy still there",
+        "the baseline take was not granted",
+        "the baseline crowbar stayed on the host",
+        "a peer did not answer",
+        "the host's ask queue never emptied after the cause was let go",
+        "the cause did not happen",
+    };
+    static_assert(sizeof(kText) / sizeof(kText[0]) == static_cast<size_t>(detail::Miss::Count));
+    const auto i = static_cast<size_t>(m);
+    return i < static_cast<size_t>(detail::Miss::Count) ? kText[i] : "an unnamed condition";
+}
+
+}  // namespace
+
+namespace detail {
+
+Arm CurrentArm() {
+    static const Arm arm = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ask_stuck_drill);
+        for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate})
+            if (v == ArmName(a)) return a;
+        return Arm::Off;
+    }();
+    return arm;
+}
+
+const char* ArmName(Arm arm) {
+    switch (arm) {
+    case Arm::Ready:       return "ready";
+    case Arm::Reservation: return "reservation";
+    case Arm::Body:        return "body";
+    case Arm::Contents:    return "contents";
+    case Arm::Gate:        return "gate";
+    case Arm::Off:         break;
+    }
+    return "off";
+}
+
+char Letter(End end) {
+    switch (end) {
+    case End::Granted:   return 'G';
+    case End::QueueFull: return 'Q';
+    case End::Refused:   return 'R';
+    case End::Waited:    return 'N';
+    case End::AtOnce:    return 'S';
+    case End::None:      break;
+    }
+    return '-';
+}
+
+uint64_t Now() { return ::GetTickCount64(); }
+
+void Fact(const char* fmt, ...) {
+    char buf[500];
+    va_list ap;
+    va_start(ap, fmt);
+    std::vsnprintf(buf, sizeof(buf), fmt, ap);
+    va_end(ap);
+    UE_LOGI("[ASK-STUCK] %s", buf);
+}
+
+void Send(Word word, uint32_t arg) {
+    if (g_session)
+        coop::dev::drill_marker::Send(*g_session, coop::dev::drill_marker::Tag::kAskStuck,
+                                      (static_cast<uint32_t>(word) << 24) | (arg & 0x00FFFFFFu));
+}
+
+bool NextWord(Word& word, uint32_t& arg) {
+    namespace DM = coop::dev::drill_marker;
+    if (g_read >= DM::Count(DM::Tag::kAskStuck) - g_markBase) return false;
+    const uint32_t token = DM::TokenAt(DM::Tag::kAskStuck, g_markBase + g_read);
+    ++g_read;
+    word = static_cast<Word>(token >> 24);
+    arg = token & 0x00FFFFFFu;
+    return true;
+}
+
+void Invalid(Miss what) {
+    if (g_over) return;
+    g_over = true;
+    Fact("not measured: %s", Text(what));
+    if (IsHost()) {
+        HostLetGo(g_session);
+        coop::rig_verdict::Say(kTag, coop::rig_verdict::Outcome::Invalid, "%s", Text(what));
+    } else {
+        Send(Word::Missed, static_cast<uint32_t>(what));
+    }
+}
+
+void Verdict(bool pass, const char* letters) {
+    if (g_over) return;
+    g_over = true;
+    coop::rig_verdict::Say(kTag, pass ? coop::rig_verdict::Outcome::Pass : coop::rig_verdict::Outcome::Fail,
+                           "%s: %s", ArmName(CurrentArm()), letters);
+}
+
+bool Over() { return g_over; }
+
+}  // namespace detail
+
+void Install() {
+    if (detail::CurrentArm() == detail::Arm::Off || g_installed) return;
+    g_installed = true;
+    coop::dev::drill_marker::Enable();
+    g_markBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kAskStuck);
+}
+
+void Tick(coop::net::Session* session) {
+    if (detail::CurrentArm() == detail::Arm::Off || !session || !session->running()) return;
+    g_session = session;
+    Install();
+    if (g_over) return;
+    if (IsHost()) detail::HostTick(*session);
+    else if (session->connected()) detail::GuestTick(*session);
+}
+
+void OnDisconnect() {
+    if (detail::CurrentArm() == detail::Arm::Off) return;
+    detail::HostLetGo(g_session);
+    detail::HostReset();
+    detail::GuestReset();
+    g_over = false;
+    g_markBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kAskStuck);
+    g_read = 0;
+}
+
+}  // namespace coop::dev::ask_stuck_drill

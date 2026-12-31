@@ -97,6 +97,7 @@ uint32_t AnsweredFor(int slot, coop::net::PropActReason reason);   // replies se
 uint32_t TallyOf(Tally t);
 uint32_t WaitsOf(int slot, WaitCause c);                          // served Waits by cause (a counter, never a log)
 uint32_t MaxDepthOf(int slot);                                    // the deepest the slot's queue has been this session
+size_t QueuedOf(int slot);                                       // the asks waiting in the slot's queue now
 uint32_t AnsweredTotal(int slot);                                 // the sum of AnsweredFor over every reason
 uint32_t CommitsOf(int slot, internal::CommitStep s);             // commits taken per step
 uint32_t UnpacksRolled();                                   // unpacks (an MRE's, a kit's) rolled on the host for a client

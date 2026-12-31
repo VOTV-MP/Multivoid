@@ -147,6 +147,7 @@
 #include "coop/dev/kerfur_colour_drill.h"  // [dev] a guest sees the host's coloured kerfur and Omega
 #include "coop/dev/break_blast_drill.h"  // [dev] a guest breaks props that blast
 #include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
+#include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
 #include "coop/dev/kerfur_convert_drill.h"  // [dev] a kerfur turned off and on, by a client and by the host
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
@@ -311,6 +312,7 @@ void Install(coop::net::Session& session) {
     coop::dev::kerfur_convert_drill::Install(&session);  // [dev] the kerfur conversion drill (no-op while kerfur_convert_drill=off)
     coop::dev::kerfur_colour_drill::Install(&session);  // [dev] the kerfur colour drill (no-op unless kerfur_colour_drill=on)
     coop::dev::charger_drill::Install();  // [dev] the battery charger drill (no-op when charger_drill=0)
+    coop::dev::ask_stuck_drill::Install();  // [dev] the ask-stuck drill (no-op unless ask_stuck_drill is set)
     coop::dev::kerfus_drill::Install(&session);  // [dev] the Kerfus drill (no-op unless kerfus_drill=1)
     coop::dev::kerfus_throw_drill::Install(&session);  // [dev] the Kerfus throw drill (kerfus_throw_drill=1)
     coop::dev::zero_gravity_drill::Install(&session);  // [dev] the zero-gravity drill (no-op when off)
@@ -458,6 +460,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::camera_drill::Tick(&session);  // [dev] the camera re-stick drill (a latched bool read when off)
     coop::dev::break_blast_drill::Tick(&session);  // [dev] the break blast drill (a latched bool read when off)
     coop::dev::charger_drill::Tick(&session);  // [dev] the battery charger drill (a latched bool read when off)
+    coop::dev::ask_stuck_drill::Tick(&session);  // [dev] the ask-stuck drill (a latched read when off)
     coop::dev::sleepingbag_drill::Tick(&session);  // [dev] the sleeping-bag drill (a latched string compare when off)
     coop::dev::notebook_drill::Tick(&session);  // [dev] the notebook drill (a latched string compare when off)
     coop::dev::camera_state_drill::Tick(&session);  // [dev] the camera state arms (a latched string compare when off)

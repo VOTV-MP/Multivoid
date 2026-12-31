@@ -686,6 +686,8 @@ uint32_t WaitsOf(int slot, WaitCause c) {
 
 uint32_t MaxDepthOf(int slot) { return InRoster(slot) ? g_slots[slot].maxDepth : 0; }
 
+size_t QueuedOf(int slot) { return InRoster(slot) ? g_slots[slot].queue.size() : 0; }
+
 uint32_t AnsweredTotal(int slot) {
     uint32_t total = 0;
     if (!InRoster(slot)) return 0;
