@@ -1,6 +1,7 @@
 // coop/dev/fixture_wash_drill.cpp -- see coop/dev/fixture_wash_drill.h.
 //
-// The host orders one act at a time and judges it by the value slot 1 says it then shows. A bound only says INVALID.
+// The host orders one act at a time and, once slot 1 says its copy has the host's answer, judges it by the value slot 1 then
+// shows. A bound only says INVALID.
 
 #include "coop/dev/fixture_wash_drill.h"
 
@@ -51,11 +52,11 @@ namespace RV = coop::rig_verdict;
 
 constexpr const char* kTag = "fixturewash";
 
-// Host to slot 1: kGo with the case. Slot 1 to the host: kReady with the value it starts from, kDone with the value it shows
-// once its act is over, both in thousandths; kStuck with its step when it could not go on.
-constexpr uint32_t kEnded = 1, kGo = 2, kReady = 3, kDone = 4, kStuck = 5;
-constexpr uint64_t kBoundMs = 90000, kGuestBoundMs = 45000, kLookMs = 5000, kStillMs = 1500, kStrokeMs = 700,
-                   kJoinUseMs = 2000;
+// Host to slot 1: kGo with the case, kSettled with it once the host has taken slot 1's act. Slot 1 to the host: kReady with
+// the value it starts from, kActed with the case once its act is sent, kDone with the value it shows once the host's answer
+// is in, values in thousandths; kStuck with its step when it could not go on.
+constexpr uint32_t kEnded = 1, kGo = 2, kReady = 3, kDone = 4, kStuck = 5, kActed = 6, kSettled = 7;
+constexpr uint64_t kBoundMs = 90000, kGuestBoundMs = 45000, kStrokeMs = 700, kJoinUseMs = 2000;
 constexpr float kLeast = 0.05f;    // an act must have changed the value by this much
 constexpr float kSame = 0.02f;     // two copies this near are the same
 constexpr float kStrength = 30.f;  // a sponge's own is 1.5: a wash then takes a few strokes
@@ -81,8 +82,8 @@ bool g_started = false, g_ended = false;
 int g_step = 0, g_strokes = 0;
 size_t g_case = 0;
 uint32_t g_markBase = 0;
-uint64_t g_stepAt = 0, g_strokeAt = 0, g_stillAt = 0;
-float g_before = 0.f, g_last = 0.f;
+uint64_t g_stepAt = 0, g_strokeAt = 0;
+float g_before = 0.f;
 ue_wrap::CachedObjRef g_thing;
 
 enum class Arm : uint8_t { Off, Wash, Join };
@@ -97,7 +98,6 @@ Arm CurrentArm() {
 void Go(int step) {
     g_step = step;
     g_stepAt = ::GetTickCount64();
-    g_stillAt = 0;
 }
 bool Past(uint64_t ms) { return ::GetTickCount64() - g_stepAt > ms; }
 
@@ -233,12 +233,15 @@ void HostTick(coop::net::Session& s) {
                 return End(RV::Outcome::Invalid, "the host's own act on the %s changed nothing (%.3f)", c.name, Value());
         }
         return Go(2);
-    case 2: {
+    case 2:   // slot 1's asks are behind its word, so what the host answered is sent ahead of this one
+        if (Heard(kActed).size() <= g_case) return;
+        Say(kSettled, static_cast<uint32_t>(g_case));
+        return Go(3);
+    case 3: {
         if (Heard(kDone).size() <= g_case) return;
         const float theirs = Back(Heard(kDone)[g_case]), now = Value();
         const bool changed = std::fabs(now - g_before) >= kLeast;
         const bool ok = std::fabs(theirs - now) <= kSame && changed == (c.act != Act::Bare);
-        if (!ok && !Past(kLookMs + kStillMs)) return;
         UE_LOGI("[FIXTURE-WASH-DRILL] [H] %s: the host's %.3f -> %.3f, slot 1's %.3f", c.name, g_before, now, theirs);
         if (!ok) return End(RV::Outcome::Fail, "%s: the host's went %.3f -> %.3f and slot 1's shows %.3f", c.name, g_before, now, theirs);
         if (++g_case < std::size(kCases)) return Go(0);
@@ -269,16 +272,6 @@ void Stroke(void* me) {
     if (float* const v = FloatOf(hand, L"power")) *v = 1.f;   // each stroke dries it
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(hand), L"playerHandUse_LMB"));
     if (f.valid() && f.Set<void*>(L"player", me)) ue_wrap::Call(hand, f);
-}
-
-// Its copy has shown one value for a while.
-bool Still() {
-    const float now = Value();
-    if (!g_stillAt || now != g_last) {
-        g_last = now;
-        g_stillAt = ::GetTickCount64();
-    }
-    return ::GetTickCount64() - g_stillAt > kStillMs;
 }
 
 void ClientTick() {
@@ -319,8 +312,11 @@ void ClientTick() {
         if (c.act == Act::Bare && (!Clean(me, 20.f) || std::fabs(Value() - g_before) < kLeast)) return Stuck("its bare wash did not run");
         if (c.act == Act::Use && (!UseToilet(me) || std::fabs(Value() - g_before) < kLeast)) return Stuck("its use of the toilet did not run");
         return Go(5);
-    case 5:   // what it shows once the host's word, if any, is in
-        if (!Past(kLookMs / 2) || !Still()) return;
+    case 5:   // its act is sent
+        Say(kActed, static_cast<uint32_t>(g_case));
+        return Go(6);
+    case 6:   // what it shows once the host has taken the act, its answer ahead of the word
+        if (Heard(kSettled).size() <= g_case) return;
         UE_LOGI("[FIXTURE-WASH-DRILL] [C] %s: %.3f -> %.3f after %d stroke(s)", c.name, g_before, Value(), g_strokes);
         Say(kDone, Milli(Value()));
         GuestEnd(me);
@@ -363,10 +359,11 @@ void JoinHostTick(coop::net::Session& s) {
     End(ok ? RV::Outcome::Pass : RV::Outcome::Fail, "after %d uses in its load the host's toilet is %.3f and slot 2's %.3f", g_strokes, Value(), Back(said[0]));
 }
 
+// The word follows the host's replay to this joiner on the ordered lane, so the value it shows at the word is the one it was told.
 void JoinClientTick() {
     if (g_step == 99 || Heard(kGo).empty() || coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle) return;
     if (!g_thing.Get()) g_thing.Set(ue_wrap::keyed_objects::Resolve(kToiletKey));
-    if (!g_thing.Get() || !Still()) return;
+    if (!g_thing.Get()) return;
     Say(kDone, Milli(Value()));
     Go(99);
 }
