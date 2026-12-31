@@ -15,7 +15,8 @@
 // The scope is opened by the code that runs the verb on the requester's behalf and never for the host's own verb
 // (slot 0): the host's own press runs the same body and keeps its hints, glosses and sounds. A body-scoped form
 // (ForwardInBody) carries a gloss that completes long after its press, in one script body's span (the refiner's
-// decode, comp_sync). Game thread; the state is plain globals read by the hooks on that thread.
+// decode, comp_sync). A hint a verb raises later, from a latent action's end, has its own form (ForwardNextResumed).
+// Game thread; the state is plain globals read by the hooks on that thread.
 
 #include <cstdint>
 
@@ -62,6 +63,14 @@ void* DenyCue();
 // scope of its own: for a verb the host refused that the asker could not foresee. Nothing plays unless the seams stand,
 // the slot holds a world-ready peer and the cue is loaded (a cue not loaded is said once). Game thread.
 void Deny(coop::net::Session& s, uint8_t slot);
+
+// HOST: a verb's LATE hint, raised from a latent action's end when no scope is open any more (the ATM's "ATM finished").
+// The next lib_C::addHint whose maker is `object` and that comes out of a body the engine resumed (nothing called the
+// maker's frame) is `slot`'s, request number `seq`, as a scope's is: once, refused here and sent there. A hint of the same
+// object made inside somebody's press has a caller above and is not taken. One entry per object (a new one replaces it),
+// eight at most (the oldest goes). A slot that holds no peer, or another player than it held at this call, gets nothing,
+// and the hint is refused all the same: it was never the host's. Cleared in OnDisconnect. Game thread.
+void ForwardNextResumed(void* object, uint8_t slot, uint32_t seq);
 
 // HOST: the slot and request number of the scope open, 0xFF and 0 outside one. Game thread.
 uint8_t  CurrentSlot();

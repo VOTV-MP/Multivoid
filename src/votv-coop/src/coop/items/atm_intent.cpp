@@ -466,6 +466,8 @@ void Withdraw(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, void* atm)
         ue_wrap::economy::AddPoints(cost);
         return Refuse(s, slot, p, Why::VerbNotRun);
     }
+    // The ATM says it has finished from a latent action's end, after the scope above is gone.
+    coop::requester_feedback::ForwardNextResumed(atm, slot, 0);
     ++g_counts.withdrawsRun;
     g_counts.withdrawnPoints += cost;
     UE_LOGI("atm_intent: HOST ran slot %u's withdrawal of %d bill(s) for %d points", static_cast<unsigned>(slot), total, cost);

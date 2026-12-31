@@ -9,6 +9,7 @@
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/roster_ledger.h"   // who holds a slot, for a late hint's owner
 #include "coop/text/utf8_codec.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -27,6 +28,7 @@
 #include <cstring>
 #include <string>
 #include <utility>
+#include <vector>
 
 namespace coop::requester_feedback {
 namespace {
@@ -80,6 +82,16 @@ void*    g_bodyFn = nullptr;
 uint8_t  g_bodySlot = 0xFF;
 uint32_t g_bodySeq = 0;
 
+// A verb's late hint (ForwardNextResumed): whose it is, until it comes. Looked at only while one is held.
+struct Late {
+    ue_wrap::CachedObjRef object;
+    uint8_t  slot = 0;
+    uint16_t playerNo = 0;   // who held the slot then
+    uint32_t seq = 0;
+};
+constexpr size_t kMaxLate = 8;
+std::vector<Late> g_late;   // oldest first
+
 Counts g_counts;
 bool   g_saidSoundMissing = false;
 bool   g_saidSoundRefused = false;
@@ -129,12 +141,8 @@ bool SendTo(uint8_t slot, uint32_t seq, RequesterFeedbackPayload& p) {
     return true;
 }
 
-// A hint a Scope's verb raises is its requester's: refused here, sent there.
-sg::Verdict OnHintPre(const sg::Call& c) {
-    if (!g_open) return sg::Verdict::Run;
-    const int32_t offText = g_offHintText.Of(c.function);
-    const int32_t offType = g_offHintType.Of(c.function);
-    if (offText < 0 || offType < 0 || !c.locals) return sg::Verdict::Run;  // not lib_C's builder: the hint stays here
+// The hint of one addHint call, sent to `slot`; the call is refused here whether it crossed or not.
+sg::Verdict RouteHint(const sg::Call& c, int32_t offText, int32_t offType, uint8_t slot, uint32_t seq) {
     const std::wstring text = ue_wrap::ftext_utils::FTextToString(c.locals + offText);
     RequesterFeedbackPayload p{};
     p.op = RF::kOpHint;
@@ -142,14 +150,48 @@ sg::Verdict OnHintPre(const sg::Call& c) {
     if (!PutText(p, text, RF::kHintTextMax)) {
         ++g_counts.lost;
         UE_LOGW("[REQUESTER-FEEDBACK] slot %u's hint '%s' cannot cross the wire -- refused here, not sent",
-                static_cast<unsigned>(g_slot), ue_wrap::log::Text(text).c_str());
+                static_cast<unsigned>(slot), ue_wrap::log::Text(text).c_str());
         return sg::Verdict::Cancel;
     }
-    if (!SendTo(g_slot, g_seq, p)) return sg::Verdict::Cancel;
+    if (!SendTo(slot, seq, p)) return sg::Verdict::Cancel;
     if (++g_counts.hintsSent <= kLinesPerKind)
-        UE_LOGI("[REQUESTER-FEEDBACK] routed hint type=%u to slot %u (#%u): \"%s\"", static_cast<unsigned>(p.hintType),
-                static_cast<unsigned>(g_slot), g_seq, ue_wrap::log::Text(text).c_str());
+        UE_LOGI("[REQUESTER-FEEDBACK] routed hint type=%u to slot %u (#%u): \"%s\"%s", static_cast<unsigned>(p.hintType),
+                static_cast<unsigned>(slot), seq, ue_wrap::log::Text(text).c_str(), g_open ? "" : " (a resumed body's)");
     return sg::Verdict::Cancel;
+}
+
+// A hint no scope covers, while a late one is held: it is taken when its maker's frame came out of a resumed body, which
+// nothing called, and the maker is the object the entry waits for.
+sg::Verdict OnResumedHint(const sg::Call& c, int32_t offText, int32_t offType) {
+    sg::FrameView above;
+    if (!c.callerObject || sg::FrameAt(c, 2, above)) return sg::Verdict::Run;
+    for (auto it = g_late.begin(); it != g_late.end();) {
+        if (!it->object.Is(c.callerObject)) {
+            if (it->object.Alive()) ++it;
+            else it = g_late.erase(it);   // its object is gone: no hint of it can come
+            continue;
+        }
+        const Late late = *it;
+        g_late.erase(it);
+        if (late.playerNo == 0 || coop::roster_ledger::Get(late.slot).playerNo != late.playerNo) {
+            ++g_counts.lost;
+            UE_LOGI("[REQUESTER-FEEDBACK] slot %u's late hint: the player who asked has left -- refused here, not sent",
+                    static_cast<unsigned>(late.slot));
+            return sg::Verdict::Cancel;
+        }
+        return RouteHint(c, offText, offType, late.slot, late.seq);
+    }
+    return sg::Verdict::Run;
+}
+
+// A hint a Scope's verb raises is its requester's: refused here, sent there; so is a late one that is owed.
+sg::Verdict OnHintPre(const sg::Call& c) {
+    if (!g_open && g_late.empty()) return sg::Verdict::Run;
+    const int32_t offText = g_offHintText.Of(c.function);
+    const int32_t offType = g_offHintType.Of(c.function);
+    if (offText < 0 || offType < 0 || !c.locals) return sg::Verdict::Run;  // not lib_C's builder: the hint stays here
+    if (g_open) return RouteHint(c, offText, offType, g_slot, g_seq);
+    return OnResumedHint(c, offText, offType);
 }
 
 // The gloss a scope's verb adds, or a client's decode finishing in a forwarded body, is that client's: refused
@@ -295,6 +337,22 @@ Scope::~Scope() {
     if (g_soundHooked && !g_open) UH::SetArmed(g_soundFn, &OnSound2DPre, false);
 }
 
+void ForwardNextResumed(void* object, uint8_t slot, uint32_t seq) {
+    if (!object || !Admit(slot)) return;
+    for (auto it = g_late.begin(); it != g_late.end(); ++it)
+        if (it->object.Is(object)) {
+            g_late.erase(it);
+            break;
+        }
+    if (g_late.size() >= kMaxLate) g_late.erase(g_late.begin());
+    Late late;
+    late.object.Set(object);
+    late.slot = slot;
+    late.playerNo = coop::roster_ledger::Get(slot).playerNo;
+    late.seq = seq;
+    g_late.push_back(late);
+}
+
 uint8_t CurrentSlot() { return g_open ? g_slot : 0xFF; }
 
 uint32_t CurrentSeq() { return g_open ? g_seq : 0; }
@@ -434,6 +492,7 @@ void OnDisconnect() {
     g_bodyFn = nullptr;
     g_bodySlot = 0xFF;
     g_bodySeq = 0;
+    g_late.clear();
     if (g_soundHooked) UH::SetArmed(g_soundFn, &OnSound2DPre, false);
 }
 
