@@ -37,20 +37,6 @@ void Install(coop::net::Session* session);
 
 // Host side, game thread.
 
-// The slot name the host's world was loaded from (the harness boot or the hosted start set it), empty
-// for a New Game that has no file yet. The transfer reads the slot's .sav under the save directory
-// fresh per request.
-void SetHostSlot(const std::wstring& slot);
-
-// The host slot name; the per-player inventory keys its per-save directory on it. Empty until
-// SetHostSlot. Game thread.
-const std::wstring& HostSlot();
-
-// How many times SetHostSlot has run. A process names the slot once per world it loads to host, so
-// this tells state that belongs to ONE loaded world (coop/player/player_profile_store) that
-// another has taken its place. Game thread.
-uint32_t HostSlotSerial();
-
 // A client asked for the save. The host's live world is captured at once, or, while the host is still
 // loading its world, once it is in (TickHost). A capture that cannot run arms the canonical slot's
 // stream; the file read happens in TickHost under the torn-read guard (the game writes saves

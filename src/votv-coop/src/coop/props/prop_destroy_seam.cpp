@@ -6,6 +6,7 @@
 // holding_actor and destroys the same actor again, nested, before the outer call returns, so a
 // test taken at the post hook would miss the outer call.
 
+#include "coop/props/placed_end_wait.h"  // a key-only end waits for the host's answer
 #include "coop/props/prop_lifecycle.h"
 
 #include "prop_lifecycle_detail.h"  // co-located private header (src tree, not include/)
@@ -243,7 +244,8 @@ void DestroySeamBody(void* self, HandView handView) {
     else
         UE_LOGI("prop_destroy_seam: %p destroyed by a granted take or use -- the host sends its destroy", self);
     if (!actLatched) {
-        s->SendPropDestroy(dp);  // channel queues internally; always accepted
+        const bool sent = s->SendPropDestroy(dp);
+        if (sent && dp.elementId == 0 && s->role() == coop::net::Role::Client) coop::props::placed_end_wait::NoteKeyOnlyEnd(dp.key);
         coop::dev::dronesack_drill::NoteBroadcast(self);
         coop::cover_sync::NoteBroadcastDestroy(self);
     }

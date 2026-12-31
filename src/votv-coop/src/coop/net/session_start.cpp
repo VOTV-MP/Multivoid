@@ -16,6 +16,7 @@
 #include "coop/net/peer_admission.h"
 #include "coop/net/peer_identity.h"
 #include "coop/net/ragdoll_pose_clamp.h"
+#include "coop/net/relay_ping.h"
 #include "coop/net/session_serial.h"
 #include "session_bulk.h"                // co-located: the bulk hub Start builds and Stop parks
 #include "coop/text/case_fold.h"
@@ -223,6 +224,10 @@ bool Session::Start(const Config& cfg, const NetHooks& hooks, Refusal* why) {
     // drill. A function-local static makes it exactly once; the smoke greps its one PASS line.
     static const bool kLinkClassifyOk = RunLinkClassifySelftest();
     (void)kLinkClassifyOk;
+
+    // The relay measure's codec, address rule and matcher: a wrong one picks a relay quietly.
+    static const bool kRelayPingOk = relay_ping::RunSelftest();
+    (void)kRelayPingOk;
 
     // The UTF-8 codec's self-test: its interesting cases are an ill-formed byte sequence a peer
     // would have to send deliberately, and a cap landing mid-character.

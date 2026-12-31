@@ -7,6 +7,8 @@
 #include "coop/building/building_inert.h"  // ClientMustCancel
 #include "coop/building/building_lifecycle.h"
 #include "coop/building/building_watch.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
 #include "coop/net/protocol.h"  // ReliableKind
@@ -16,6 +18,7 @@
 #include "ue_wrap/actors/prop.h"  // IsDescendantOfProp
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -23,6 +26,7 @@
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
@@ -73,6 +77,11 @@ struct Copy {
     bool                  broken = false;      // the host's last record said the nail is broken
 };
 std::unordered_map<uint32_t, Copy> g_copies;  // by the nail's element id
+
+// The pin answers' generation (Pinned): a nail's birth, its break, its ends paired or re-traced and a copy's host record
+// each move it on, and the cached answers are dropped at the next ask.
+uint64_t g_pinGen = 1;
+void Repinned() { ++g_pinGen; }
 
 // The copies waiting on one end id, and whether this module marked the id deferred (another module's mark is not ours to end).
 struct EndWait {
@@ -267,6 +276,7 @@ void BreakHeldPin(void* nail) {
 
 // The copy's aea ran, which is the game's own link of the ends: the constraint goes, then the host's attachment is set.
 void OnAeaPost(const SG::Call& c) {
+    Repinned();
     if (!ActiveClient()) return;
     UnconstrainIfProps(c.object);
     const uint32_t eid = coop::element::Registry::Get().EidForActor(c.object);
@@ -283,6 +293,7 @@ void OnAeaPost(const SG::Call& c) {
 
 // A nail built on a client (the projectile's, the held prop's) is a pair of props too.
 void OnNailNailPost(const SG::Call& c) {
+    Repinned();
     if (ActiveClient()) UnconstrainIfProps(c.object);
 }
 
@@ -306,7 +317,10 @@ void OnSetNailPost(const SG::Call& c) {
 // ---- the host's changes, the client's cancels ----
 
 // The host's `broken` body set the flag and moved the attachment to A; addDamage re-traces and may pair or end the nail.
-void OnChangePost(const SG::Call& c) { coop::building_birth::MarkChanged(c.object, false); }
+void OnChangePost(const SG::Call& c) {
+    Repinned();
+    coop::building_birth::MarkChanged(c.object, false);
+}
 
 void OnAddDamagePost(const SG::Call& c) {
     if (R::IsLive(c.object)) OnChangePost(c);  // a nail that ended in its own addDamage is announced as a destroy
@@ -387,6 +401,7 @@ bool EndPending(void* nail) {
 }
 
 void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool broken, bool built) {
+    Repinned();
     auto it = g_copies.find(nailEid);
     if (it != g_copies.end() && actor && it->second.actor.Get() != actor) Forget(nailEid, "the copy's actor changed");
     it = g_copies.find(nailEid);
@@ -451,7 +466,28 @@ void OnClientWorldReady() {
     UE_LOGI("building_nail: world-ready sweep: %zu nail(s) live, %u constraint(s) broken", nails.size(), g_unconstrained - before);
 }
 
-void InstallWatches() { BW::Register(g_set); }
+namespace {
+// Nails born, from the object index's own drain: the pin answers' cache follows them (Pinned). A nail's death needs no
+// event: the walk skips an edge whose nail is gone.
+std::unordered_map<void*, bool> g_nailClass;   // class -> is it a nail's; a class that unloads leaves it
+void OnObjectBorn(void*, void*, void* cls, int32_t) {
+    auto it = g_nailClass.find(cls);
+    if (it == g_nailClass.end()) {
+        if (!ue_wrap::object_index::ClassByName(L"nail_C")) return;   // no nail before its class; nothing kept
+        it = g_nailClass.emplace(cls, NL::IsNailClass(cls)).first;
+    }
+    if (it->second) Repinned();
+}
+void OnClassUnlisted(void*, void* cls, uint64_t) { g_nailClass.erase(cls); }
+}  // namespace
+
+void InstallWatches() {
+    BW::Register(g_set);
+    ue_wrap::object_index::Listener births{nullptr, &OnObjectBorn, nullptr};
+    births.OnClassUnlisted = &OnClassUnlisted;
+    if (!ue_wrap::object_index::AddListener(births))
+        UE_LOGE("building_nail: the object index refused the nail births -- a nail born later pins nothing on this peer");
+}
 
 void Clear() {
     for (auto& kv : g_ends) {
@@ -461,6 +497,7 @@ void Clear() {
     g_ends.clear();
     g_givenUp.clear();
     g_copies.clear();
+    Repinned();
     if (g_holdsTaken || g_linked || g_unconstrained)
         UE_LOGI("building_nail: %u end hold(s) taken, %u copy(ies) linked, %u constraint(s) broken", g_holdsTaken, g_linked,
                 g_unconstrained);
@@ -475,6 +512,87 @@ bool IsLinked(uint32_t nailEid) {
 bool Tracks(uint32_t nailEid) { return g_copies.find(nailEid) != g_copies.end(); }
 
 uint32_t HoldsTaken() { return g_holdsTaken; }
+
+namespace {
+// One unbroken nail's ends, read when the cache was built. A nail or an end that died since is skipped at the walk.
+// `world`: the game marked the nail driven into the world (its `nailed` and `static` set, as nailNail sets them for a hit
+// on the Landscape or a static mesh); an end with no actor is the world only then, and an unpaired nail's empty end is none.
+struct NailEdge {
+    void* nail;
+    R::SlotId nailSlot;
+    void* a;
+    R::SlotId aSlot;
+    void* b;
+    R::SlotId bSlot;
+    bool world;
+};
+constexpr size_t kMaxPinHops = 8;   // props nailed in a chain, walked from the asked one
+
+// The cache of Pinned: the edges of every live nail and each asked prop's answer, built at the generation g_pinAt.
+std::vector<NailEdge> g_pinEdges;
+struct PinAnswer {
+    R::SlotId slot;   // the prop's slot when asked: another object at the same address is asked again
+    bool pinned;
+};
+std::unordered_map<void*, PinAnswer> g_pinAnswers;
+uint64_t g_pinAt = 0;
+
+R::BoolOffset g_brokenOff{L"broken"}, g_staticOff{L"static"}, g_nailedOff{L"nailed"};
+bool NailFlag(R::BoolOffset& flag, void* nail) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    return flag.Of(nail, off, mask) && off >= 0 && (static_cast<const uint8_t*>(nail)[off] & mask) != 0;
+}
+bool NailBrokenNow(void* nail) { return NailFlag(g_brokenOff, nail); }
+
+void CollectEdge(void* ctx, void* nail) {
+    void* a = nullptr;
+    void* b = nullptr;
+    if (!NL::EndActors(nail, a, b) || NailBrokenNow(nail) || (!a && !b)) return;
+    const bool world = NailFlag(g_nailedOff, nail) && NailFlag(g_staticOff, nail);
+    static_cast<std::vector<NailEdge>*>(ctx)->push_back(
+        NailEdge{nail, R::SlotOf(nail), a, R::SlotOf(a), b, R::SlotOf(b), world});
+}
+
+bool WalkPinned(void* prop) {
+    std::vector<void*> seen{prop};
+    for (size_t i = 0; i < seen.size() && i < kMaxPinHops; ++i) {
+        for (const NailEdge& e : g_pinEdges) {
+            const bool isA = e.a == seen[i];
+            if (!isA && e.b != seen[i]) continue;
+            if (!R::IsLiveAt(e.nail, e.nailSlot) || !R::IsLiveAt(seen[i], isA ? e.aSlot : e.bSlot)) continue;
+            void* const other = isA ? e.b : e.a;
+            if (!other) {
+                if (e.world) return true;   // the world: the Landscape, a static mesh
+                continue;                   // an unpaired end pins nothing
+            }
+            if (!R::IsLiveAt(other, isA ? e.bSlot : e.aSlot)) continue;
+            if (!ue_wrap::prop::IsDescendantOfProp(other)) return true;
+            if (std::find(seen.begin(), seen.end(), other) == seen.end()) seen.push_back(other);
+        }
+    }
+    return false;
+}
+}  // namespace
+
+bool Pinned(void* prop, bool election) {
+    if (!prop || !R::IsLive(prop)) return false;
+    // [dev] the nail drill's two reds: the election's guard has its own, so the claim's can be reached with it on.
+    if (election ? Red(BSD::Arm::NailGuardSwingOff, "nail_guard_swing_off") : Red(BSD::Arm::NailGuardOff, "nail_guard_off"))
+        return false;
+    if (g_pinAt != g_pinGen) {
+        g_pinEdges.clear();
+        g_pinAnswers.clear();
+        // The nail classes' own instance lists; while the object index cannot answer, nothing is kept and the prop is free.
+        if (!NL::ForEachLiveNail(&CollectEdge, &g_pinEdges)) return false;
+        g_pinAt = g_pinGen;
+    }
+    const auto it = g_pinAnswers.find(prop);
+    if (it != g_pinAnswers.end() && R::IsLiveAt(prop, it->second.slot)) return it->second.pinned;
+    const bool pinned = WalkPinned(prop);
+    g_pinAnswers[prop] = PinAnswer{R::SlotOf(prop), pinned};
+    return pinned;
+}
 
 void selftest::SetHooks(const Hooks* hooks) {
     // While test hooks stand, this module's counters are scratch: the selftest leaves no trace for a drill that reads them.

@@ -2,7 +2,7 @@
 //! to it, and when it leaves. The clock is injected everywhere a time matters; no test touches a socket
 //! here (the probe's own is in `reach_probe`).
 
-use super::host::{h_host, HostCtx};
+use super::host::{h_host, HostCtx, NO_RELAYS};
 use super::reach::{
     apply, mark_reached, release, run_job, summary, tick, unreached_deadline, CheckState, Job, Outcome, Reach, Stats,
     Target, K_FAILS, NEVER_STARTED_EXPIRY, REACHED_RECHECK, STARTED_EXPIRY, UNREACHED_GAP,
@@ -115,7 +115,7 @@ fn a_create_is_unreached_hidden_and_told_it_is_being_checked() {
     assert_eq!(shown(&state), 0);
     // A join by id is not touched by REACH: it answers a listed row whatever its check says.
     let id = created["lobbyId"].as_str().unwrap();
-    assert_eq!(super::h_join(&mut state, "198.51.100.1", &json!({"lobbyId": id})).0, 200);
+    assert_eq!(super::h_join(&mut state, NO_RELAYS, "198.51.100.1", &json!({"lobbyId": id})).0, 200);
     // Nothing is due before the host says its session started.
     assert!(tick(&mut state, now + secs(1)).is_empty(), "a check was started before `started`");
 }

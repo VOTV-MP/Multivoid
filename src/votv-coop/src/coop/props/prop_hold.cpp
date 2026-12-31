@@ -111,6 +111,11 @@ bool HoldsReservation(int slot) {
     return InTable(slot) && g_reservations[slot].held;
 }
 
+bool HoldsId(int slot, uint16_t id) {
+    UE_ASSERT_GAME_THREAD("prop_hold::HoldsId");
+    return InTable(slot) && g_reservations[slot].held && g_reservations[slot].id == id;
+}
+
 bool Match(int slot, uint16_t id, uint32_t eid, void** outActor) {
     UE_ASSERT_GAME_THREAD("prop_hold::Match");
     if (!InTable(slot)) return false;

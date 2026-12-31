@@ -31,6 +31,7 @@ struct Group {
     bool              refused = false;            // `ready` answered false for the listings in `refusedAt`
     uint64_t          refusedAt[kMaxNames] = {};
     bool              check = false;              // a group of the boot check, on fake classes
+    bool              deaf = false;               // [dev] hears no unlisting and takes no other listing (DebugSetDeaf)
     std::atomic<bool> up{false};                 // `ready` answered true for the current listings, and none was unlisted since
 };
 
@@ -121,6 +122,7 @@ void Evaluate(Group& g) {
 // The group hears `cls`, listed as `listing`, under its name `i`: a listing it holds is a repeat; another one replaces it.
 void Take(Group& g, int i, void* cls, uint64_t listing) {
     if (!cls || listing == 0 || g.listing[i] == listing) return;
+    if (g.deaf && g.listing[i] != 0) return;
     if (g.listing[i] != 0) Drop(g, i);   // listed anew with no unlisting heard first: the old one is gone before the new is taken
     g.cls[i] = cls;
     g.listing[i] = listing;
@@ -150,7 +152,8 @@ void GroupsHearUnlisted(uint64_t listingId) {
     const auto it = g_byListing.find(listingId);
     if (it == g_byListing.end()) return;
     const std::vector<Ref> refs = it->second;
-    for (const Ref& r : refs) Drop(*r.g, r.i);
+    for (const Ref& r : refs)
+        if (!r.g->deaf) Drop(*r.g, r.i);
 }
 
 bool SameGroup(const Group& g, const wchar_t* const* names, int n, ReadyFn ready, void* ctx) {
@@ -219,6 +222,10 @@ bool GroupAt(size_t i, GroupView* out) {
 }
 
 void DebugSetGoneOff(bool on) { g_goneOff = on; }
+
+void DebugSetDeaf(Group* g) {
+    if (g) g->deaf = true;
+}
 
 namespace {
 

@@ -72,6 +72,19 @@ bool IsWallAttachable(void* actor);
 // unstick half is not installed or the component does not resolve. Game thread.
 bool ReplayUnstick(void* actor);
 
+// While one stands, `actor`'s wall-attach component sticks to nothing (its `doStick`, which its graph only reads, is off), so a
+// loadData run on a gripped wall prop leaves it in the grip. Nothing for a prop without the component. Game thread.
+class StickPause {
+public:
+    explicit StickPause(void* actor);
+    ~StickPause();
+    StickPause(const StickPause&) = delete;
+    StickPause& operator=(const StickPause&) = delete;
+private:
+    uint8_t* byte_ = nullptr;   // the component's own; null when there is nothing to put back
+    uint8_t  mask_ = 0;
+};
+
 // Clear per-session state (the pending stick and unstick records). Net disconnect.
 void OnDisconnect();
 

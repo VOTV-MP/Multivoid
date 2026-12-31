@@ -65,9 +65,13 @@ public:
         // call.
         {
             std::lock_guard<std::mutex> lk(m_mutex);
-            if (m_byId.count(wireEid) > 0) {
+            if (const auto had = m_byId.find(wireEid); had != m_byId.end()) {
                 // Idempotent: a re-spawn for an eid already mirrored. The local mirror falls out of
-                // scope, and its destructor early-returns on an unset id.
+                // scope, and its destructor early-returns on an unset id. A local element of this
+                // type on the id is a collision, and said.
+                if (had->second && !had->second->IsMirror())
+                    UE_LOGW("MirrorManager: Install eid=%u refused -- a local %s element holds the id", wireEid,
+                            ElementTypeName(had->second->GetType()));
                 return false;
             }
             auto [it, ok] = m_byId.emplace(wireEid, std::move(mirror));

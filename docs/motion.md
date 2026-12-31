@@ -28,7 +28,7 @@ Two forms carry most of what moves:
 | Form | Used for | How |
 |---|---|---|
 | The window (`coop/element/lerp_window`) | players' bodies, creatures, world actors, the dishes, the desk cursor | a new pose fixes the distance still to go, and it is covered evenly in a set time: 75 ms for players, creatures and world actors, 300 ms for the dishes, whose poses come about four times a second, and 25 to 80 ms for the cursor, after its own arrivals. A pose that arrives earlier starts a new window from wherever the copy is |
-| The delayed ring (`coop/props/active_drive`) | props a player carries or drags, props the host drives, trash clumps | the last eight poses are kept, and the copy is shown two of its stream's intervals behind the newest, 35 to 200 ms, between the two poses round that moment. The interval is measured from the arrivals, so a slower stream gets a longer delay |
+| The delayed ring (`coop/props/active_drive`) | props a player carries or drags, props the host drives, trash clumps | the last eight poses are kept, and the copy is shown two of its stream's intervals behind the newest, 35 to 200 ms, between the two poses round that moment. The interval is measured from the arrivals, so a slower stream gets a longer delay. A prop the host drives may get only a few poses a second: a gap up to a second after a moving pose is its stream's interval, not a stop, and the delay may reach 1 s; with more than 64 such copies moving, one is written only once it has moved 0.4 cm or turned 0.4 degrees |
 
 The window is the shape of [MTA:SA](https://github.com/multitheftauto/mtasa-blue); showing a moment two intervals in the
 past is what the Source engine does. Both cost a little lag; a body at a sprint is shown about 45 cm behind.

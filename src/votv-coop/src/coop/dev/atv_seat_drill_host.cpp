@@ -13,6 +13,7 @@
 #include "coop/dev/spawn_npc.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/atv_passenger_judge.h"
+#include "coop/interactables/atv_passenger_places.h"
 #include "coop/interactables/atv_seat_table.h"
 #include "coop/interactables/atv_sync_internal.h"
 #include "coop/net/protocol.h"
@@ -479,6 +480,24 @@ bool HostKerfurRides() {
         });
         return on ? 1 : 0;
     });
+}
+
+bool HostStandsKerfur(int seat) {
+    bool stood = false;
+    OnGt([&] {
+        void* const atv = AD::Atv(g_key);
+        coop::RemotePlayer* const rider = coop::players::Registry::Get().Puppet(kC1);
+        FVector root{}, place{}, at{};
+        FRotator rot{}, seatRot{};
+        if (!atv || !rider || !rider->valid() || !ue_wrap::atv::GetRootTransform(atv, root, rot) ||
+            !coop::atv_passenger_places::PlaceOf(seat, root, rot, place, seatRot) || !E::TryGetActorLocation(rider->GetActor(), at))
+            return;
+        const FVector mid{(place.X + at.X) * 0.5f, (place.Y + at.Y) * 0.5f, at.Z + 10.f};
+        if (!g_kerfur.Alive()) g_kerfur.Set(coop::dev::spawn_npc::SpawnAt(L"kerfurOmega_C", mid));
+        stood = g_kerfur.Alive() && E::SetActorLocation(g_kerfur.Get(), mid);
+    });
+    if (!stood) Invalid("no kerfur could be stood between the rider and the seat");
+    return stood;
 }
 
 bool HostDestroys() {

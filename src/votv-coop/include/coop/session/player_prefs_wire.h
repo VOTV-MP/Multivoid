@@ -1,5 +1,5 @@
 // coop/session/player_prefs_wire.h -- the exact receive check of the player-choice packets (SkinChange, NameplateChange,
-// NickColorChange), of the prefs flags byte the Join and the roster row carry, of the roster row's tail, and the one
+// NickColorChange, NickChange), of the prefs flags byte the Join and the roster row carry, of the roster row's tail, and the one
 // judge of the skin record. Pure: bytes in, a verdict out, no engine and no session, so the handlers and the boot
 // selftest read the same rules.
 //
@@ -42,6 +42,11 @@ const char* CheckNameplate(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 // NickColorChange: exactly five bytes, a slot below kMaxPeers, a `has` flag of 0 or 1.
 // Reasons: "size", "slot", "flag".
 const char* CheckNickColor(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
+
+// NickChange: [u8 slot][u8 len][len bytes], a slot below kMaxPeers, a length of 1 to coop::text::kNickMaxBytes and nothing
+// after the name. Whether the bytes are text is the handler's strict decode.
+// Reasons: "size", "slot", "length".
+const char* CheckNick(const uint8_t* p, size_t n, Mode mode = Mode::Exact);
 
 // SkinChange's frame: [u8 slot][skin record], a slot below kMaxPeers, a record of a true layout and nothing after it.
 // What the record says is then JudgeSkinRecord's.

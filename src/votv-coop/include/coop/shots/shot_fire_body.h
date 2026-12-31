@@ -18,6 +18,7 @@
 
 #include <cstdint>
 
+namespace ue_wrap { struct FVector; }
 namespace coop::net {
 class Session;
 }  // namespace coop::net
@@ -29,8 +30,8 @@ namespace coop::shots {
 void Install(coop::net::Session* s);
 
 // Close the bodies that began and never ended, retire the sticky bombs that died without a blast, and close the receive
-// boundary's refusal window (coop/shots/shot_wire.h); then the watchers' side, the host's own rockets still unspent and
-// the show copies this peer holds. Game thread, every tick.
+// boundary's refusal window (coop/shots/shot_wire.h); then the host's own rockets still unspent. The RPG's poses
+// (rpg_sync.h) and the show copies (shot_copies.h) are ticked after it, in that order. Game thread, every tick.
 void Tick();
 
 // Every Blueprint deferred spawn: `sourceObject` is the spawning Blueprint, `born` the unfinished actor. A shot actor
@@ -49,6 +50,10 @@ uint16_t SeqOf(void* actor);
 // The number of the latest shot this peer's own gun body opened, 0 before the first of the session: a drill reads it before
 // and after a press to learn which numbers the press made.
 uint16_t LastSeq();
+
+// [dev] The hardening drill's rotation arm: an RPG body that made `rocket` and read the aim `dir`, settled as a body's end
+// settles it. The origin and the end (its launch rotation) the cue would carry; false when the origin does not read.
+bool RpgLaunchForDrill(void* rocket, const ue_wrap::FVector& dir, ue_wrap::FVector& origin, ue_wrap::FVector& end);
 
 // A new world: the held shot actors and the open bodies belong to the world that ended.
 void OnWorldChange();

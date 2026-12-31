@@ -12,6 +12,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"          // LocalHandActor (place detect: exclude the hand display)
+#include "coop/object_content/content_dev.h"  // [dev] the reds of a new paper's birth
 #include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn (exclude host-echo adopt spawns)
 #include "coop/props/join_membership_sweep.h"// RecordSelfAuthored (a player's own prop is never divergence)
 #include "coop/props/prop_lifecycle.h"      // IsPerPlayerPropClass (the host gate)
@@ -375,7 +376,9 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
     // publishing that as canonical would overwrite the author's real state on the author's own
     // machine. The wait is set before a parked record applies, so a class gate asked from the park
     // finds the author's wait, and the record's land clears it and publishes what the host then holds.
-    coop::prop_record_awaits::ExpectRecordFor(actor, key, authorSlot);
+    // A client's new drawable paper sends none: the host's own record is the one, from its birth on.
+    if (!(p.birthFlags & coop::net::drop_birth::kNoRecord) || !ue_wrap::notebook::IsDrawablePaper(actor))
+        coop::prop_record_awaits::ExpectRecordFor(actor, key, authorSlot);
     coop::prop_save_data::ApplyParked(actor, key);
     // A container's contents are not in its record: they come as the author's birth slice.
     coop::props::container_birth::ExpectBirthSlice(actor, authorSlot);
@@ -481,7 +484,10 @@ void Tick(coop::net::Session* session) {
         // needs the host-authoritative keyed-prop birth route or it exists only for the client that
         // tore it out. Like a menu prop and unlike a freshBirth it is not born into a hand: it falls
         // where it was torn, so it goes as an ordinary drop intent and its host copy is not put to sleep.
-        const bool isNotebookSheet = ue_wrap::notebook::IsNotebookSheet(e.actor);
+        // A pencil makes a drawable paper of a sheet the same way (prop_pencil_C's use), and no other route bears one unparked.
+        const bool isNewPaper = !parked && !e.containerExtract && !e.playerSpawn && !coop::object_content::dev::Red().newBirthOff &&
+                                ue_wrap::notebook::IsDrawablePaper(e.actor);
+        const bool isNotebookSheet = isNewPaper || ue_wrap::notebook::IsNotebookSheet(e.actor);
         const bool freshBirth = !parked &&
             (isDiscBirth ||
              (ue_wrap::tape_caddy::EnsureResolved() &&
@@ -573,6 +579,10 @@ void Tick(coop::net::Session* session) {
         p.rotYaw   = ue_wrap::NormalizeAxis(rot.Yaw);
         p.rotRoll  = ue_wrap::NormalizeAxis(rot.Roll);
         p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
+        // A new paper's record holds its place in THIS save's list of drawings. On the host that place is another paper's, whose
+        // drawing the next save would lose: no record goes, and the host's copy takes a place of the host's own.
+        const bool recordless = isNewPaper && !coop::object_content::dev::Red().newRecordSent;
+        if (recordless) p.birthFlags |= coop::net::drop_birth::kNoRecord;
         const bool sent = session->SendReliable(freshBirth ? coop::net::ReliableKind::ReelEjectIntent
                                                            : coop::net::ReliableKind::PropDropIntent,
                                                 &p, sizeof(p));
@@ -585,7 +595,7 @@ void Tick(coop::net::Session* session) {
         // this prop from the intent and would otherwise author a class-default copy -- a blank
         // tape, an empty disc -- and broadcast that as truth.
         static const bool s_recordWithheld = coop::config::ResolveFlag(coop::config_registry::rows::drop_record_withheld);
-        if (!s_recordWithheld) coop::prop_save_data::Publish(session, e.actor, key);   // [dev] the row: the intent alone
+        if (!s_recordWithheld && !recordless) coop::prop_save_data::Publish(session, e.actor, key);   // [dev] the row: the intent alone
         // And a container's contents, which its record does not carry, once the host's echo binds it.
         coop::props::container_birth::NoteAuthoredBirth(e.actor);
         if (parked) UnparkKey(key);   // consume from BOTH the set AND the FIFO (mirror invariant)
@@ -610,7 +620,7 @@ void Tick(coop::net::Session* session) {
                 p.locX, p.locY, p.locZ,
                 std::sqrt(p.linVel[0] * p.linVel[0] + p.linVel[1] * p.linVel[1] + p.linVel[2] * p.linVel[2]),
                 static_cast<unsigned>(p.throwSeq),
-                !coop::prop_save_data::Covers(e.actor) ? "" : s_recordWithheld ? " record withheld" : " +record");
+                !coop::prop_save_data::Covers(e.actor) ? "" : recordless ? " no record" : s_recordWithheld ? " record withheld" : " +record");
     }
     g_pending.swap(keep);
 }

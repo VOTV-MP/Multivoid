@@ -2,6 +2,7 @@
 // coop/session/subsystems.h, whose fan-out lists call it from the world-ready answer.
 
 #include "coop/session/subsystems.h"
+#include "coop/shots/viewer_world.h"
 
 #include "coop/world/balance_sync.h"
 #include "coop/interactables/comp_sync.h"
@@ -35,6 +36,7 @@
 #include "coop/interactables/signal_catch_sync.h"
 #include "coop/interactables/signal_sync.h"
 #include "coop/player/hand_item.h"  // hotbar hand-item display axis (connect replay)
+#include "coop/player/chair_seat.h"
 #include "coop/player/sleep_sync.h"
 #include "coop/world/sleep_events.h"
 #include "coop/session/rig_ready.h"
@@ -122,6 +124,7 @@
 #include "coop/world/spill_sync.h"
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
+#include "coop/world/zero_gravity_show.h"
 #include "ue_wrap/core/log.h"
 
 namespace coop::subsystems {
@@ -134,6 +137,7 @@ namespace coop::subsystems {
 
 void ConnectReplayForSlot(int slot) {
     if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
+    coop::shots::viewer_world::NoteReady(slot);
     UE_LOGI("net: slot %d world-ready -- replaying snapshot + flashlight + weather + peer states", slot);
     coop::rig_ready::Say("peer-world-ready", slot);
     coop::creature_show_host::Arm();  // before any creature is sent to the joiner: its states go behind its spawn
@@ -149,6 +153,7 @@ void ConnectReplayForSlot(int slot) {
         coop::dingus_sync::SendJoinFound(slot);  // and every dingus found this session: a copy bound later is marked at its bind
         coop::building_join::SendJoinGone(slot);  // and the walls, nails, posters and rugs the same way (read from the world, before the rows below are made)
         coop::prop_nametag::SendJoinTags(slot);  // and every tag put on this session, ahead of the snapshot's props: a copy its save loaded takes it, one the snapshot births waits for it
+        coop::chair_seat::SendJoin(slot);  // and who sits on which chair, the same way: its copy takes its sitters at its bind
     }
     // Every dish code, sent here and held by the join gate until the snapshot completes, so a set that goes whole lands
     // before its Complete and a joined client holds the host's codes, a midnight since the capture
@@ -184,6 +189,7 @@ void ConnectReplayForSlot(int slot) {
     coop::soltomia_sync::SendJoin(slot);                         // and the garage Soltomia, read as it stands
     coop::host_event_presence::SendJoin(slot);                   // and a host-only event, while one runs
     coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
+    coop::zero_gravity_show::SendJoin(slot);                     // and the zero gravity event's ship, while it runs
     coop::locker_contents_sync::SendJoin(slot);                  // and what hides in the lockers
     coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
     coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place

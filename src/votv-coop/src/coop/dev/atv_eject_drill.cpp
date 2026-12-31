@@ -19,6 +19,7 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/interactables/atv_condition_sync.h"
+#include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -67,6 +68,10 @@ constexpr int            kWalkDeadlineS = 300;
 // sent within a frame of that line. 20 blocks applied on the host after the line (1 s of stream) have carried it, so
 // the host's skip count is known there: with no skip, the host's apply did not take the eject, a FAIL.
 constexpr uint64_t       kApplyBlocks = 20;
+
+// The charge half of arm client: the host fits its copy with kCharge at the ready line, the client's seated copy spends
+// kSpent of it before the eject, and the block that carries the eject carries that charge.
+constexpr float          kCharge = 50.f, kSpent = 5.f;
 
 constexpr const char* kFiredLine = "ATVEJ client fired";
 
@@ -218,6 +223,10 @@ void HostWait(Arm a) {
     if (!coop::atv_sync::ReadTable(kKey, t)) return HostFail(a, "the ATV is gone", "no ATV", "the world's ATV");
     if (!ReadMask(t.actor, &h.before) || !(h.before & kWheelBit))
         return HostFail(a, "the ATV has no rear wheel to knock off", "mask " + Hex(h.before), "bit 2 set");
+    coop::atv_host_sync::Vitals was;
+    if (!coop::atv_host_sync::ReadVitals(t.actor, was) || !ue_wrap::atv::SetBattery(t.actor, kCharge))
+        return HostFail(a, "the ATV's charge could not be set", "no charge", "50");
+    coop::atv_host_sync::PublishIfChanged(kKey, t.actor, was);
     h.base = CS::ReadCounters();
     h.run.from = Clock::now();
     HostPhase(a, HPh::Seated, "seated");
@@ -292,9 +301,13 @@ void HostJudgeClient(Arm a, const TableView& t) {
     }
     const uint64_t skipped = c.presenceSkippedDiffering - h.base.presenceSkippedDiffering;
     if (skipped >= 1) {
-        char nums[64];
-        std::snprintf(nums, sizeof(nums), "skipped %s, mask %02X kept", Plus(skipped).c_str(),
-                      static_cast<unsigned>(now));
+        const float charge = ue_wrap::atv::GetBattery(t.actor);
+        if (charge > kCharge - kSpent + 0.2f || charge < kCharge - 2.f * kSpent)
+            return HostFail(a, "the host's copy did not take the charge the driver's copy spent", std::to_string(charge),
+                            std::to_string(kCharge - kSpent));
+        char nums[96];
+        std::snprintf(nums, sizeof(nums), "skipped %s, mask %02X kept, charge %.1f", Plus(skipped).c_str(),
+                      static_cast<unsigned>(now), charge);
         Pass("host", a, h.run, nums);
         return;
     }
@@ -443,6 +456,10 @@ void ClientOwned(Arm a, const TableView& t, uint8_t self) {
     }
     if (!ReadMask(t.actor, &c.before) || !(c.before & kWheelBit))
         return ClientFail(a, "the ATV has no rear wheel to knock off", "mask " + Hex(c.before), "bit 2 set");
+    const float charge = ue_wrap::atv::GetBattery(t.actor);
+    if (charge < kCharge - 1.f || charge > kCharge + 1.f)
+        return ClientFail(a, "the host's charge is not on this copy", std::to_string(charge), std::to_string(kCharge));
+    ue_wrap::atv::SetBattery(t.actor, charge - kSpent);
     std::string why;
     if (!Fire(t.actor, &why)) return ClientFail(a, "the client's eject did not run", why, "damageWheel called");
     ClientPhase(a, CPh::Judge, "fired");

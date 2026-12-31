@@ -1,8 +1,7 @@
-# votv-coop/sources_dev.cmake -- the developer drills and probes (src/coop/dev/), one per line.
-# Split from sources.cmake when that list passed the 800-line cap: these are the instruments a
-# run arms by a [dev] row or a drill name, not the mod's own lanes, and they grow with every
-# drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The lists included at its end
-# hold the drills of the mod's screens, custom content, creatures, building pieces, sleep events, props' and lockers' lanes.
+# votv-coop/sources_dev.cmake -- the developer drills and probes (src/coop/dev/), one per line. Split from sources.cmake when
+# that list passed the 800-line cap: these are the instruments a run arms by a [dev] row or a drill name, not the mod's own
+# lanes, and they grow with every drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The
+# lists included at its end hold the drills of the mod's screens, content, creatures, building, sleep, props, classes and saves.
 
 set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/force_overdestroy_test.cpp
@@ -103,7 +102,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/hostile_drill_arms.cpp
     src/coop/dev/hostile_drill_act_family.cpp
     src/coop/dev/drill_chat.cpp
-    src/coop/dev/drill_class_pick.cpp
     src/coop/dev/hostile_drill_chat.cpp
     src/coop/dev/hostile_drill_explosion.cpp
     src/coop/dev/hostile_drill_explosion_client.cpp
@@ -220,7 +218,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/run_and_wait_selftest.cpp
     src/coop/dev/world_singleton_parity.cpp
     src/coop/dev/function_lookup_parity.cpp
-    src/coop/dev/class_index_parity.cpp
     src/coop/dev/container_opener_probe.cpp
     src/coop/dev/container_writer_probe.cpp
     src/coop/dev/container_view_drill.cpp
@@ -414,10 +411,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/end_play_probe.cpp
     src/coop/dev/death_seam_census.cpp
     src/coop/dev/damage_probe.cpp
-    src/coop/dev/class_lifetime_probe.cpp
-    src/coop/dev/class_load_probe.cpp
-    src/coop/dev/class_ready_drill.cpp
-    src/coop/dev/slot_reuse_drill.cpp
     src/coop/dev/init_seam_probe.cpp
     src/coop/dev/key_parity_probe.cpp
     src/coop/dev/floppy_selftest_world.cpp
@@ -724,7 +717,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/ragdoll_body_drill_push.cpp
     src/coop/dev/ragdoll_body_drill_rounds.cpp
     src/coop/dev/ragdoll_body_drill_view.cpp
-    src/coop/dev/sound_drill.cpp
     src/coop/dev/generator_drill.cpp
     src/coop/dev/item_contents_drill.cpp
     src/coop/dev/item_contents_drill_carried.cpp
@@ -733,7 +725,6 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/item_contents_drill_hand.cpp
     src/coop/dev/item_contents_drill_refile.cpp
     src/coop/dev/blackfog_probe.cpp
-    src/coop/dev/object_index_probe.cpp
     src/coop/dev/bury_drill.cpp
     src/coop/dev/bury_drill_dig.cpp
     src/coop/dev/bury_drill_throw.cpp
@@ -794,6 +785,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_creatures.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_building.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_sleep.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_props.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_classes.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_saves.cmake)
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../ignore_folder/local_dev/local/sources.local.cmake OPTIONAL)

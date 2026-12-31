@@ -186,7 +186,9 @@ sg::Verdict PreAction(const sg::Call& c) {
     if (!looking) return sg::Verdict::Run;
     const int at = *looking;
     const float* const slot = SlotOf(c.object, at);
-    if (!slot) return sg::Verdict::Run;   // out of 0..3: the game does nothing
+    // No slot under the eye: the body's select falls to its default, 0, so it takes that for a filled slot and makes an empty
+    // battery out of nothing. The host, never asked, would not know it.
+    if (!slot) return sg::Verdict::Cancel;
     RQ::Pending p;
     p.eid = eid;
     p.row = RQ::kFamily;

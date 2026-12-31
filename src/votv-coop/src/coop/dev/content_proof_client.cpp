@@ -24,6 +24,8 @@ bool g_named[kMaxBoards] = {};     // the host named the board's key
 bool g_known[kMaxBoards] = {};     // and it resolves here: PKnown was said
 bool g_armed[kMaxBoards] = {};     // the pen goes down at the next free of the board's claim
 bool g_variantSaid = false;
+int g_makeK = -1;                  // CmdPaperNew: the board the pencil's paper becomes, until it is made
+int g_madeK = -1;                  // and made, until it can be read: then PNewPaper is said
 // CmdFar: where the teleport was aimed, until the body reads there.
 constexpr float kLandedCm = 150.f;
 bool g_farPending = false;
@@ -70,6 +72,9 @@ void ClientCommand(coop::net::Session& s, const Ev& e) {
     case CmdPaperClose:
         QueueStep(Op::Up, e.k, 0);
         return;
+    case CmdPaperNew:
+        g_makeK = e.k;
+        return;
     case CmdFar:
         ClientGoFar(s);
         return;
@@ -85,7 +90,7 @@ void ClientOwnEvent(coop::net::Session& s, const Ev& e) {
         g_armed[e.k] = false;
         QueueStep(Op::Down, e.k, 0);
     }
-    if ((e.code >= PKnown && e.code <= PCopyHeld) || e.code == PInked || e.code == PNoInk) Report(s, e);
+    if ((e.code >= PKnown && e.code <= PCopyHeld) || e.code == PInked || e.code == PNoInk || e.code == PUnsent) Report(s, e);
 }
 
 // The game's own teleport onto the base bed's stand, the spot the death revive and the director's stage put a player at (a
@@ -120,8 +125,29 @@ void ClientFarTick(coop::net::Session& s) {
     Fact("stands at the base bed");
 }
 
+// The sheet comes as the host's prop does, which nothing announces to a drill: it is looked for each tick.
+void MakeTick(coop::net::Session& s) {
+    if (g_makeK >= 0) {
+        const int made = PaperMake(g_makeK);
+        if (made < 0) return Invalid("the pencil's use on the sheet made no paper");
+        if (made > 0) {
+            g_madeK = g_makeK;
+            g_makeK = -1;
+        }
+        return;
+    }
+    if (g_madeK < 0 || !SurfaceOfBoard(g_madeK)) return;
+    Ev made;
+    made.code = PNewPaper;
+    made.k = g_madeK;
+    made.key = KeyOfBoard(g_madeK);
+    Report(s, made);
+    g_madeK = -1;
+}
+
 void ClientTick(coop::net::Session& s) {
     ForgeTick(s);
+    MakeTick(s);
     ClientFarTick(s);
     if (!coop::net_pump::HasAnnouncedWorldReady() ||
         coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle ||
@@ -157,6 +183,7 @@ void ClientOnDisconnect() {
     for (int k = 0; k < kMaxBoards; ++k) g_named[k] = g_known[k] = g_armed[k] = false;
     g_variantSaid = false;
     g_farPending = false;
+    g_makeK = g_madeK = -1;
 }
 
 }  // namespace coop::dev::content_proof::detail

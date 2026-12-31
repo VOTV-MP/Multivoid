@@ -7,7 +7,7 @@
 // Steps, in this order: kept (before the guest joins the host stands a kerfur and a follower: the guest's adoption
 // binds both), loading (a deer born while the guest loads), krampus, slithers, follower, egg, treehouse, hound,
 // toolgun, fireball (a krampus throws one, and the guest's mirror is judged by its making), toolactor (one press of
-// the guest's spawn tool for a world actor), ownfire (the guest's own bottle lights its own fires), thief, rejoin.
+// the guest's spawn tool for a world actor), ownfire (the guest's own bottle lights its own fires), tv (a TV spawner leaves the host's one TV), thief, rejoin.
 // `on` is all of them; a list names the ones wanted; `alone` is the host with no guest, whose tree must bear. The
 // rig's marks: `births: the kept creatures stand` (--client-after, for kept) and `births: the guest is ready to
 // rejoin` (--rejoin-marker, for rejoin). Reds: the births_red row (coop/dev/births_red.h).

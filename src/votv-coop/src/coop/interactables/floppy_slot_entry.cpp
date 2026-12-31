@@ -4,6 +4,7 @@
 
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"    // IsHandAxisActor (the settled-disc line)
+#include "coop/props/prop_save_data.h"  // ApplyParkedBeforeTake
 #include "coop/props/remote_prop.h"   // IsActorUnderAnyDrive (a disc another peer holds)
 
 #include "ue_wrap/actors/floppy_disc.h"
@@ -189,6 +190,7 @@ bool RefuseSettledDisc(void* device, void* disc) {
                 held ? "another peer is holding this disc; its own insert is the one that counts"
                      : "not in transit and nobody else holds it, so the native entry takes it");
     }
+    if (!held) coop::prop_save_data::ApplyParkedBeforeTake(disc);   // the slot takes the disc's files next
     return held;
 }
 

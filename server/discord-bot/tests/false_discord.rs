@@ -14,7 +14,7 @@ use std::process::{Command, Stdio};
 use std::time::Duration;
 use support::gateway::{Gateway, Order, IDENTIFY, RESUME};
 use support::payload::{
-    by_bot, by_webhook, elsewhere, holding, in_a_locked_thread, message, slash, tap,
+    as_a_reply, by_bot, by_webhook, elsewhere, holding, in_a_locked_thread, message, slash, tap,
     without_the_right,
 };
 use support::rest::{Call, List, Rest};
@@ -28,6 +28,9 @@ const ROOM: u64 = 20;
 const RUSSIAN: u64 = 21;
 const QUIET: u64 = 22;
 const CLOSED: u64 = 23;
+const FAQ: u64 = 25;
+const SKIN_ANSWERS: &str = "### How do I change my skin?\nOpen Skins.\n### Как сменить скин?\n\
+                            Есть экран «Скины».";
 const STAFF: u64 = 30;
 const TRIAL: u64 = 40;
 const NOTICE: u64 = 99;
@@ -77,6 +80,8 @@ fn settings() -> Settings {
     std::fs::create_dir_all(&dir).unwrap();
     let token = dir.join("token");
     std::fs::write(&token, TOKEN).unwrap();
+    let picture = dir.join("picture.jpg");
+    std::fs::write(&picture, b"a picture").unwrap();
     let path = |p: PathBuf| p.to_str().unwrap().to_string();
     let pairs = [
         ("BOT_TOKEN_FILE", path(token)),
@@ -87,6 +92,9 @@ fn settings() -> Settings {
         ("BOT_QUIET_ROLES", STAFF.to_string()),
         ("BOT_RU_ROOMS", RUSSIAN.to_string()),
         ("BOT_TRIAL_WEBHOOK", TRIAL.to_string()),
+        ("BOT_AI_PICTURES", path(picture)),
+        ("BOT_FAQ_ROOMS", FAQ.to_string()),
+        ("BOT_QUESTION_ROOMS", format!("{ROOM},{RUSSIAN}")),
     ];
     let env = |name: &str| {
         let found = pairs.iter().find(|(n, _)| *n == name);
@@ -177,6 +185,13 @@ impl World {
         );
         assert_eq!(call.body["flags"], json!(4));
         call.body["content"].as_str().unwrap().to_string()
+    }
+
+    /// How many files each reply under message `to` had, in order.
+    fn files_under(&self, to: u64) -> Vec<usize> {
+        let calls = self.rest.calls();
+        let under = |c: &&Call| c.body["message_reference"]["message_id"] == json!(to.to_string());
+        calls.iter().filter(under).map(|c| c.files).collect()
     }
 
     fn replied_to(&self) -> Vec<u64> {
@@ -285,6 +300,105 @@ async fn codes_in_messages(world: &World) {
     world.reply(16).await;
     tokio::time::sleep(QUIET_FOR).await;
     assert_eq!(world.replied_to(), [1, 8, 9, 10, 11, 12, 13, 14, 16]);
+}
+
+/// Whoever asks whether the mod is made with AI is told once in a room, with a picture where the
+/// bot may attach one.
+async fn made_with_ai(world: &World) {
+    world.rest.world().no_files_room = Some(RUSSIAN);
+    world.says(message(17, ROOM, 110, "is this mod made with AI?"));
+    assert_eq!(world.reply(17).await, texts::AI.en);
+    world.says(message(
+        18,
+        ROOM,
+        111,
+        "oh. that's over half of all commits.",
+    ));
+    world.says(message(19, QUIET, 112, "is this mod vibecoded?"));
+    world.says(message(20, RUSSIAN, 113, "мод написан ИИ?"));
+    assert_eq!(world.reply(20).await, texts::AI.ru);
+    tokio::time::sleep(QUIET_FOR).await;
+    let replied = world.replied_to();
+    assert!(
+        !replied.contains(&18) && !replied.contains(&19),
+        "{replied:?}"
+    );
+    assert_eq!(world.files_under(1), [0], "a code gets no picture");
+    assert_eq!(world.files_under(17), [1]);
+    assert_eq!(world.files_under(20), [1, 0], "refused, then without it");
+}
+
+fn faq_reads(calls: &[Call]) -> usize {
+    let room = format!("/api/v10/channels/{FAQ}");
+    calls
+        .iter()
+        .filter(|c| c.method == "GET" && c.path == room)
+        .count()
+}
+
+/// The FAQ is read again after `event`.
+async fn faq_changes(world: &World, event: Order) {
+    let before = faq_reads(&world.rest.calls());
+    world.gateway.order(event);
+    tokio::time::sleep(QUIET_FOR).await;
+    world.clock.turn(5);
+    let again = |calls: &[Call]| faq_reads(calls) == before + 1;
+    world.rest.wait("the FAQ read again", again).await;
+    tokio::time::sleep(QUIET_FOR).await;
+}
+
+fn in_the_faq(id: u64, text: &str) -> Value {
+    message(id, FAQ, 2, text)
+}
+
+/// A question of the FAQ gets the first line of the answer and its link, both from the room as it
+/// is now: a changed answer changes the reply, and a room that cannot be read changes nothing.
+async fn questions_of_the_faq(world: &World) {
+    // Nothing has happened in the room yet: this is what was read when the bot connected.
+    world.clock.turn(5);
+    let first = |calls: &[Call]| faq_reads(calls) >= 1;
+    world.rest.wait("the FAQ read at the start", first).await;
+    tokio::time::sleep(QUIET_FOR).await;
+    let link = |id: u64| format!("<https://discord.com/channels/11/{FAQ}/{id}>");
+    world.says(message(30, ROOM, 120, "how do i change my skin"));
+    let expected = format!(
+        "This may be in the FAQ: [How do I change my skin?]({})\nOpen Skins.",
+        link(900)
+    );
+    assert_eq!(world.reply(30).await, expected);
+    world.says(message(31, ROOM, 121, "how do i change my skin?"));
+    world.says(as_a_reply(message(32, RUSSIAN, 122, "как скин поменять?")));
+    world.says(message(33, RUSSIAN, 123, "как ник поменять?"));
+
+    world.rest.world().hidden_room = Some(FAQ);
+    faq_changes(
+        world,
+        Order::Event("MESSAGE_UPDATE", in_the_faq(900, SKIN_ANSWERS)),
+    )
+    .await;
+    world.says(message(34, RUSSIAN, 124, "как скин поменять?"));
+    let expected = format!(
+        "Возможно, это есть в FAQ: [Как сменить скин?]({})\nЕсть экран «Скины».",
+        link(900)
+    );
+    assert_eq!(world.reply(34).await, expected);
+
+    world.rest.world().hidden_room = None;
+    let name = in_the_faq(901, "### Как сменить имя?\nВ профиле.");
+    world.rest.world().rooms.insert(FAQ, vec![name.clone()]);
+    let gone = json!({"ids": ["900"], "channel_id": FAQ.to_string(), "guild_id": "11"});
+    let one_gone = json!({"id": "900", "channel_id": FAQ.to_string(), "guild_id": "11"});
+    faq_changes(world, Order::Event("MESSAGE_CREATE", name)).await;
+    faq_changes(world, Order::Event("MESSAGE_DELETE", one_gone)).await;
+    faq_changes(world, Order::Event("MESSAGE_DELETE_BULK", gone)).await;
+    world.says(message(35, RUSSIAN, 125, "как ник поменять?"));
+    let expected = format!(
+        "Возможно, это есть в FAQ: [Как сменить имя?]({})\nВ профиле.",
+        link(901)
+    );
+    assert_eq!(world.reply(35).await, expected);
+    let replied = world.replied_to();
+    assert!((31..34).all(|id| !replied.contains(&id)), "{replied:?}");
 }
 
 async fn bug_pointer(world: &World) {
@@ -407,6 +521,8 @@ async fn first_life(world: &World) {
 
     start_up(world).await;
     codes_in_messages(world).await;
+    made_with_ai(world).await;
+    questions_of_the_faq(world).await;
     bug_pointer(world).await;
     code_command(world).await;
     assert_eq!(world.completed(900).await, texts::SILENT.ru);
@@ -438,9 +554,10 @@ async fn second_life(world: &World) {
 fn nothing_mentions(calls: &[Call]) {
     let mut checked = 0;
     for call in calls {
-        let writes = call.path.ends_with("/messages")
-            || call.path.ends_with("/callback")
-            || call.path.ends_with("/@original");
+        let writes = call.method != "GET"
+            && (call.path.ends_with("/messages")
+                || call.path.ends_with("/callback")
+                || call.path.ends_with("/@original"));
         if writes {
             let body = &call.body;
             let body = if body["data"].is_object() {
@@ -465,6 +582,9 @@ fn the_whole_bot() {
     in_child("the_whole_bot", 0, || async {
         let world = World::start().await;
         world.rest.world().limit_once = true;
+        let later = in_the_faq(905, "### How do I change my skin?\nSomebody's own answer.");
+        let page = vec![later, in_the_faq(900, SKIN_ANSWERS)];
+        world.rest.world().rooms.insert(FAQ, page);
         tokio::select! {
             fatal = world.bot() => panic!("the bot stopped: {fatal:?}"),
             () = first_life(&world) => {}

@@ -17,6 +17,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
@@ -166,6 +167,31 @@ bool SeesOthers(const std::string& step) {
     if (snap.count > 0) return true;
     Fail(step, "", "the seated rider is shown no other player's nameplate");
     return false;
+}
+
+bool KerfurInTheWay(int seat) {
+    std::string met;
+    const bool stands = PollFn("a kerfur's copy between the rider and the seat", kRestS, [&] {
+        bool in = false;
+        OnGt([&] {
+            void* atv = AD::Atv(g_key);
+            void* const me = AD::Me();
+            FVector root{}, place{}, at{};
+            FRotator rot{}, seatRot{};
+            if (!atv || !me || !ue_wrap::atv::GetRootTransform(atv, root, rot) ||
+                !coop::atv_passenger_places::PlaceOf(seat, root, rot, place, seatRot) || !E::TryGetActorLocation(me, at))
+                return;
+            const uint8_t types[] = {0, 1};  // what the game's sit asks of: WorldStatic and WorldDynamic
+            ue_wrap::trace::Hit hit;
+            if (!ue_wrap::trace::LineHitForObjects(me, at, place, types, 2, &atv, 1, &hit) || !hit.blocked || !hit.actor) return;
+            const std::wstring cls = R::ClassNameOf(hit.actor);
+            if (Narrow(cls) != met) UE_LOGI("atv-seat: the line to the seat meets a '%ls'", cls.c_str());
+            met = Narrow(cls);
+            in = met.rfind("kerfurOmega", 0) == 0;
+        });
+        return in ? 1 : 0;
+    });
+    return stands;
 }
 
 bool Board(const std::string& step, uint8_t ask) {

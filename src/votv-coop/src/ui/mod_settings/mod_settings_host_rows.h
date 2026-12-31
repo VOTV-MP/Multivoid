@@ -83,6 +83,7 @@ struct Number {
 
 // The choices of the combos, listed in coop/config/setting_words.
 void OptionsPlayerLimit(std::vector<Option>& out);
+void OptionsRelay(std::vector<Option>& out);
 void OptionsCheats(std::vector<Option>& out);
 void OptionsSleep(std::vector<Option>& out);
 // The distances 10, 25, 48, 100 and 200 m, the row's current value as one more choice in its place when it is none of them, and

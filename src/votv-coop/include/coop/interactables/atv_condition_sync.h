@@ -9,10 +9,10 @@
 // births cannot travel, so applying it would turn a retained-part divergence into host-PERSISTED
 // item loss. A client's own wheel and spare work is the host's to run (atv_part_intent).
 //
-// EDGES: change groups run against a LAST-EXPRESSED baseline, seeded from the ACTOR at first
-// apply and advanced only when a verb runs. Against the last packet, slow drift starves
-// updDirt forever; from a zero seed, updTires fires its unconditional BreakConstraint x8 on a
-// settled rig. updTires and updSpareTire both chain updDirt, so the dirt group rides along.
+// EDGES: change groups run against a LAST-EXPRESSED baseline, seeded from the ACTOR at first apply and advanced only when a
+// verb runs: the last packet would starve updDirt, a zero seed would fire updTires's BreakConstraint x8 on a settled rig.
+// Presence is held against the actor too: a wheel damage took off a syncer's own copy comes back with the host's first block
+// once that client syncs the ATV no more.
 
 #pragma once
 
@@ -28,6 +28,9 @@ namespace coop::atv_condition_sync {
 // is the LEGAL all-ejected state and absence needs its own bit. Logs the first failure once.
 // Game thread, like everything here.
 void FillPayload(void* actor, coop::net::AtvStatePayload& p);
+
+// The copy's charge as a block carries it, rounded up to a tenth; -1 with no battery fitted. Game thread.
+float WireCharge(void* actor);
 
 // Apply a received condition block to this entry's actor. `fromHost` is whether the datagram's sender is the
 // host: a block that is not, or that the host re-sent for a client syncer (kAtvFromSyncer), is clamped to the

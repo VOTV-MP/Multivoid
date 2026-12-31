@@ -768,6 +768,7 @@ void ReleaseReplies() {
 void NoEscrow(bool on) { g_noEscrow = on; }
 void InsertNotReady(int mode) { g_insertNotReady = mode; }
 uint32_t BudgetHeld(uint8_t slot) { return slot < coop::net::kMaxPeers ? g_slots[slot].queue.Held() : 0; }
+size_t QueuedOf(uint8_t slot) { return slot < coop::net::kMaxPeers ? g_slots[slot].queue.size() : 0; }
 
 bool FirstEscrow(uint32_t eid, uint64_t& hash) {
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) {

@@ -23,6 +23,7 @@ struct OriginStreams {
     StreamSlot<RagdollPoseSnapshot>    ragdoll;
     StreamSlot<HandPoseSnapshot>       hand;
     StreamSlot<DeskCursorPoseSnapshot> deskCursor;
+    StreamSlot<RpgPoseBody>            rpg[kRpgPoseGroups];
     EidPoseMerge<PropDriveRow>        propDrive;
 
     void Reset() { *this = OriginStreams{}; }

@@ -32,6 +32,9 @@ void Install(coop::net::Session* session);
 // per gameplay pump tick.
 void Tick(coop::net::Session* session);
 
+// Whether the loaded world is the mirror a client session built, during that session or after it ended. Game thread.
+bool MirrorWorldIsCurrent();
+
 // How many world saves the gate has refused in this process. Any thread.
 unsigned long long BlockedSaves();
 

@@ -15,6 +15,7 @@
 #include <cstring>
 #include <cwchar>
 #include <memory>
+#include <string>
 #include <utility>
 
 namespace coop::object_content::dev {
@@ -144,6 +145,10 @@ const Reds& Red() {
         r.strikeOff = coop::config::ResolveFlag(coop::config_registry::rows::content_strike_off);
         r.budgetOff = coop::config::ResolveFlag(coop::config_registry::rows::content_budget_off);
         r.paperKindOff = coop::config::ResolveFlag(coop::config_registry::rows::content_paper_kind_off);
+        const std::string paper = coop::config::ResolveEnum(coop::config_registry::rows::content_new_paper_red);
+        r.newBirthOff = paper == "birth";
+        r.newClaimEarly = paper == "early";
+        r.newRecordSent = paper == "record";
         r.capSec = static_cast<uint32_t>(coop::config::ResolveInt(coop::config_registry::rows::wb_cap_sec));
         return r;
     }();

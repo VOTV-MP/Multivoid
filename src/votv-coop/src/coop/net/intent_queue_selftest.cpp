@@ -67,6 +67,27 @@ bool RunIntentQueueSelftest() {
     }
     {
         IntentQueue<Entry> q;
+        q.Push(Entry{1, 10}, 4);
+        q.Push(Entry{2, 20}, 4);
+        q.Push(Entry{3, 30}, 4);
+        check(!q.EraseFirst([](const Entry& e) { return e.key == 9; }) && q.size() == 3, "an erase with no match takes nothing");
+        check(q.EraseFirst([](const Entry& e) { return e.key == 2; }) && q.size() == 2 && q.Front()->val == 10,
+              "an erase behind the head takes its match and the head stays");
+        check(q.EraseFirst([](const Entry& e) { return e.key == 1; }) && q.size() == 1 && q.Front()->val == 30,
+              "an erase of the head makes the next one the head");
+    }
+    {
+        IntentQueue<Entry> q;
+        const IntentBudget none{0.0f, 0.0f};
+        q.Push(Entry{1, 10}, 4);
+        q.Push(Entry{2, 20}, 4);
+        q.Serve(none, at1000, done);
+        q.EraseFirst([](const Entry& e) { return e.key == 1; });
+        q.Serve(none, at1000, done);
+        check(q.Held() == 2, "the head after an erased one is counted for its own wait");
+    }
+    {
+        IntentQueue<Entry> q;
         check(q.Front() == nullptr, "an empty queue has no head");
         q.Push(Entry{1, 10}, 4);
         q.Push(Entry{2, 20}, 4);

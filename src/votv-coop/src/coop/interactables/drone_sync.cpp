@@ -286,6 +286,12 @@ bool SackHideOff() {
     return off;
 }
 
+// The drone call drill's red: the sway stays what the last tick before the freeze left.
+bool SackSwayOff() {
+    static const bool off = ::coop::config::ResolveFlag(::coop::config_registry::rows::drone_sack_sway_off);
+    return off;
+}
+
 // One word of the host's onto this peer's drone: the pose into the interpolation, then the FX and gate
 // state. Game thread.
 void ApplyState(void* drone, const coop::net::DroneStatePayload& payload) {
@@ -440,6 +446,7 @@ void Tick() {
             ApplyState(drone, g_m.pending);
         }
         if (g_m.hasPose) { AdvanceInterp(g_m); ApplyMirror(drone, g_m); }
+        if (g_m.sackShown == 1 && !SackSwayOff()) D::DriveSackSway(drone);
     }
 }
 

@@ -14,7 +14,9 @@ save's and the level's own -- fed by the hook lane rather than by a per-frame wa
 it moves (`coop/props/prop_drive_host`). Every hook's constraint exists on the host and nowhere else
 ([deployables.md](deployables.md)), so this one set is every prop any hook can move. A broom's push is the set's
 second feeder: every stroke is the host's ([piles.md](piles.md)), and each prop a stroke pushes coasts under the
-stream until it rests, while a prop a verb already holds stays that verb's (`coop/items/broom_push`). The trash a
+stream until it rests, while a prop a verb already holds stays that verb's (`coop/items/broom_push`). The prop the
+base trasher throws once a second is caught at the same seam and coasts the same way, under the coast cap; the clump
+the trasher spawns in the same run is a birth and is not taken there [?]. The trash a
 stroke knocks out of a dispenser pile coasts too, from its spawn: the host catches the finish of each spawn the pile's
 own `broomed` body makes, and the streams open after the tick's spawns are named, so each has its id by then. The
 third feeder is the host's own births: a prop it spawns simulating -- a spawn-menu barrel in mid-air, a forage drop, a
@@ -79,7 +81,7 @@ leaning on a player is not at rest, its support moves with the player; the row e
 drill has the pusher step back 150 cm after each End before it marks the rest, so a prop is
 not held awake by the pawn it was measured against; a dev row (`open_row_trace`, default off) says each open row's awake flag
 and pose delta once a second. While the host's row is open on a body that stands still, the host says its pose again
-once a second (`prop_drive_rules::kStillAgainMs`), since a pose is a datagram: one lost, or one that reached a client
+once a second (`prop_drive_rules::kStillAgainMs`; an event's row every 5 s), since a pose is a datagram: one lost, or one that reached a client
 still authoring the prop, would leave that client's copy to its own physics `[?]` until the parts' rest drill reads
 it. A hand always wins: a claimed prop
 somebody grabs leaves the set and rides the held-prop stream, and a receiver yields at once to its own player's grab,
@@ -91,6 +93,17 @@ release and lifts it there, so the row takes the copy and its End applies where 
 release is the host's "taken by a hand" End and is dropped (`coop/props/prop_drive_stream`) `[V]` (the coast drill's let-go
 arm with `letgo_release_delay_ms` 250: the yield was kept and lifted at the release and the copies rest within 1 cm; with
 `letgo_unyield_off` too, the same arm fails with the copies 2.4 cm apart).
+
+A world event that lifts props feeds the set too. The zero gravity event's script runs on the host alone: it gathers the
+loose props around the base, switches their gravity off one by one and later back on. It takes them round one player: the
+host's if it stands in the event's box, else the guest of the lowest slot that does (`coop/world/zero_gravity_camera`)
+`[?]`. The host reads the gathered list at
+the event's begin (`coop/world/zero_gravity`, at most 1024) and holds a claimed row for each prop until the event ends
+(`CoastCause::Event`): a prop not up yet is lifted by those under it, one already down is hit by those that fall after
+it, and a row that ended would leave its copy to the guest's own gravity. At the end the rows are let go and each ends
+where its prop comes to rest. Those rows are not counted in the coasting cap, and a still one says its pose every 5 s
+(`prop_drive_rules::kEventStillAgainMs`). The claim takes a prop from a guest that was dragging it; until the event ends
+a guest cannot shove or hit such a prop, but can take one in the hand and throw it.
 
 A client also holds some copies at rest. After a resting End, and after a joiner's snapshot has put or found it at the
 host's pose, each of the base computer's five loose parts ([base-computer.md](base-computer.md)) that passes the lock's

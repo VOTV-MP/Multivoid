@@ -35,6 +35,7 @@ static std::atomic<bool> g_shuttingDown{false};
 namespace {
 
 coop::subscription::SubscriberList<> g_stops{"shutdown::AtShutdown"};
+coop::subscription::SubscriberList<> g_lasts{"shutdown::AtProcessEnd"};
 
 // Slower-path state (SetSession / DoShutdown / UpdateWindowTitle). These run at most once per
 // frame tail on the game thread + once from the close message, so mutex contention here is benign.
@@ -51,6 +52,7 @@ coop::net::Session* g_session = nullptr;
 // DoShutdown that follows returns at once. Stop is asked for a start still in progress too: it waits for it.
 void OnGameQuit(void* /*context*/, void* /*caller*/, void* /*result*/) {
     if (g_shuttingDown.exchange(true, std::memory_order_acq_rel)) return;
+    g_lasts.Call();
     coop::net::Session* session = nullptr;
     {
         std::lock_guard<std::mutex> lk(g_slowMu);
@@ -126,6 +128,8 @@ void UpdateWindowTitle() {
 
 void AtShutdown(void (*stop)()) { g_stops.Add(stop); }
 
+void AtProcessEnd(void (*last)()) { g_lasts.Add(last); }
+
 bool IsShuttingDown() {
     return g_shuttingDown.load(std::memory_order_acquire);
 }
@@ -143,6 +147,7 @@ void DoShutdown() {
     UE_LOGI("shutdown: BEGIN cleanup (flag set; session=%p hwnd=%p)",
             g_session, coop::input::game_window_proc::Hwnd());
 
+    g_lasts.Call();
     if (g_session) g_session->Stop();
     coop::content_store::Stop();  // its thread is detached: told to end, never joined
     coop::printer_model::worker::Stop();  // likewise

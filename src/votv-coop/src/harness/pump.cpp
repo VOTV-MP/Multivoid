@@ -22,6 +22,7 @@
 #include "coop/dev/hint_row_probe.h"
 #include "coop/dev/netstats_drill.h"
 #include "coop/dev/solo_trip_drill.h"
+#include "coop/dev/guest_sets_drill.h"
 #include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
 #include "coop/dev/hurt_tint_drill.h"
@@ -68,6 +69,7 @@
 #include "coop/input/input_owner.h"
 #include "coop/player/death_revive.h"
 #include "coop/player/nameplate.h"
+#include "coop/player/profile_world_saves.h"
 #include "coop/player/revive_protection.h"
 #include "coop/player/leave_in_event.h"
 #include "coop/player/run_end_travel.h"
@@ -287,6 +289,7 @@ void TickFrameTail() {
     coop::dev::hint_row_probe::Tick();   // [dev] where each row of the game's hint feed stands (a no-op when off)
     coop::dev::netstats_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the stats lines' own tick (a no-op when off)
     coop::dev::solo_trip_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the owed line's own turn (a no-op when off)
+    coop::dev::guest_sets_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     coop::dev::voice_lines_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the voice lines own tick (a no-op when off)
     coop::dev::hurt_tint_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the puppets' own drive (a no-op when off)
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)
@@ -303,6 +306,9 @@ void TickFrameTail() {
     // The save the game's New game creates forgets the profiles a deleted save of its name left: the observers on the slot screen's
     // create-confirm, once its class is loaded; a latched read after that.
     coop::new_save_forget::Install();
+    // The guests' stored inventories, in the menu and in a world, with or without a session: the save seams until they
+    // stand, a new world's set, what did not reach a saved file. A latched read and an object compare after that.
+    coop::profile_world_saves::Tick();
     // The constraint ties' two patches: tried each second until both are on (the class and the script gate's table
     // may not be ready at the first try), a latched read after that.
     coop::constraint_ties::Install();

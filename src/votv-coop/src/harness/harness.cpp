@@ -40,6 +40,7 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/ragdoll_body_drill.h"
 #include "coop/dev/skin_load_drill.h"
+#include "coop/dev/guest_sets_drill.h"  // [dev] the guests' inventories drill, set up before a world loads
 #include "coop/dev/object_index_probe.h"
 #include "coop/dev/class_index_parity.h"
 #include "coop/dev/tick_probe.h"
@@ -50,6 +51,7 @@
 #include "coop/mod_environment/mods_notice.h"  // Install: the other mods beside ours, told once per set
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
+#include "coop/element/world_end.h"  // Install, posted at boot
 #include "coop/props/constraint_ties.h"  // Install, posted at boot
 #include "coop/props/prop_key_index.h"  // Install, posted at boot
 #include "coop/save/join_window_baseline.h"
@@ -84,6 +86,7 @@
 #include "coop/player/nick_color.h"
 #include "coop/permissions/rights_told.h"
 #include "coop/player/plate_right.h"
+#include "coop/player/profile_world_saves.h"
 #include "coop/cheats/world_cheats.h"  // Install: whether cheats are on, followed from boot
 #include "coop/comms/ping.h"
 #include "coop/catalog_cache/catalog_cache.h"
@@ -620,6 +623,7 @@ void Start() {
     coop::save_transfer::Install(&session_runtime::Session());
     coop::save_transfer::RunSelftest();  // before any join arms the client: it drives the sink and resets it
     coop::object_content::Install(&session_runtime::Session());  // the Picture type's sink; its kinds register from their own Install
+    coop::profile_world_saves::Install(&session_runtime::Session());  // the guests' stored inventories follow every world save
     coop::custom_picture::Install();  // the host's custom pictures: their file kind and their content policy
     coop::printer_model::Install();  // the printer's models: their file kind, and what dead processes left of them
     coop::server_skins::Install();  // the skin file the host wears: its file kind and what the body code asks
@@ -641,6 +645,8 @@ void Start() {
     // were taken is known before any session can start (coop::host_state::SubstrateRefusal reads it);
     // the frame tail drives their names on after.
     GT::Post([] { coop::prop_key_index::Install(); });
+    // A world's end gives its local prop rows and their ids back, session or none, so it is heard from the first one.
+    GT::Post([] { coop::element::world_end::Install(); });
     // The constraint ties' two native patches, on in the mod's first frame, after the startup world and before any
     // save loads (a host loads its save before its session starts, and the saved nails' ties are built by that load); the frame tail drives them on until both are live.
     GT::Post([] { coop::constraint_ties::Install(); });
@@ -714,6 +720,7 @@ void Start() {
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();
     coop::dev::skin_load_drill::OnBoot();
+    coop::dev::guest_sets_drill::OnBoot();
     coop::dev::object_index_probe::OnBoot();  // [dev] the red of the index's share inside a load
     coop::dev::class_index_parity::OnBoot();  // [dev] the index's answers to the class finders against the walk
     coop::dev::tick_probe::OnBoot();  // [dev] the world tick's detour goes in here when the row is on

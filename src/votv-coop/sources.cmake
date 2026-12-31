@@ -36,6 +36,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/remote_player_ragdoll_seams.cpp
     src/coop/player/peer_ragdoll_asset.cpp
     src/coop/player/puppet_passenger.cpp
+    src/coop/player/chair_seat.cpp
     src/coop/player/local_death_edge.cpp
     src/coop/player/client_model.cpp
     src/coop/player/skin_effects.cpp
@@ -120,6 +121,7 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_cargo_lift.cpp
     src/coop/dispatch/event_dispatch_economy.cpp
     src/coop/dispatch/event_dispatch_entity.cpp
+    src/coop/dispatch/event_dispatch_prop_life.cpp
     src/coop/dispatch/event_dispatch_intent.cpp
     src/coop/dispatch/event_dispatch_device_intent.cpp
     src/coop/dispatch/event_dispatch_prop_drive.cpp
@@ -308,6 +310,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/roach_sync.cpp
     src/coop/creatures/ambient_creature_sync.cpp
     src/coop/creatures/owner_entity_sync.cpp
+    src/coop/interactables/garbage_bin_state.cpp
     src/coop/interactables/garbage_bin_sync.cpp
     src/coop/player/hand_record_sync.cpp
     src/coop/player/hand_record_park.cpp
@@ -351,6 +354,7 @@ set(VOTVCOOP_SOURCES
     src/coop/element/element.cpp
     src/coop/element/object_scan_hub.cpp
     src/coop/element/element_deleter.cpp
+    src/coop/element/world_end.cpp
     src/coop/element/death_seam.cpp
     src/coop/element/registry.cpp
     src/coop/element/intent_authority.cpp
@@ -526,6 +530,9 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/wisp_grab_hold.cpp
     src/coop/creatures/wisp_tear_mirror.cpp
     src/coop/player/player_profile_store.cpp
+    src/coop/player/player_profile_files.cpp
+    src/coop/player/player_profile_sets.cpp
+    src/coop/player/profile_world_saves.cpp
     src/coop/player/stat_orders.cpp
     src/coop/player/stat_orders_wire.cpp
     src/coop/player/stat_orders_wire_selftest.cpp

@@ -25,6 +25,7 @@
 #include "coop/session/join_progress.h"
 #include "coop/world/bury/bury_client.h"  // OnPropSnapshotComplete: a grab mound still waiting for its prop is said
 #include "coop/element/mirror_defer.h"  // deferred hide, armed at Begin and revealed at the lift
+#include "coop/net/host_arrivals.h"
 #include "coop/net/session.h"
 #include "coop/element/bind_wait.h"  // Pump: the replay of the messages held for a bind that has since taken
 #include "coop/session/subsystems.h"
@@ -119,6 +120,7 @@ void OnSessionStart() {
     // File-scope state persists across Session::Stop and Start in one process; a restarted session
     // starts clean here.
     g_suppressLeaveLines = false;  // a fresh session narrates departures again
+    coop::net::ResetArrivalBracket();
     // The ledger's teardown subscribers, registered before anything can occupy a row; the ledger
     // dedupes, so a Stop/Start cycle is safe.
     coop::player_handshake::InstallLedgerSubscribers();
@@ -189,6 +191,7 @@ void Update(net::Session& session, void* localPlayer) {
         if (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
             if (static_cast<size_t>(msg.kind) < net::kReliableKindSpace)
                 ++g_drained[msg.senderPeerSlot][static_cast<uint16_t>(msg.kind)];
+        coop::net::NoteDrained(msg.senderPeerSlot, msg.kind);
         switch (msg.kind) {
         case net::ReliableKind::Join: {
             coop::player_handshake::HandleJoinMessage(session, msg);
@@ -438,6 +441,11 @@ void Update(net::Session& session, void* localPlayer) {
             coop::player_handshake::HandleNickColorChange(session, msg);
             break;
         }
+        case net::ReliableKind::NickChange: {
+            // A client's new name; the host gives it out and answers on the roster row, paced as the skin.
+            coop::player_handshake::HandleNickChange(session, msg);
+            break;
+        }
         case net::ReliableKind::HandItem: {
             // The hotbar hand-item display state; the host re-sends a change at the lane's pace
             // (PayOwed pays what is owed) and TickMirrors applies.
@@ -449,6 +457,7 @@ void Update(net::Session& session, void* localPlayer) {
             // dropped by validation), so the family switch is the single membership declaration and
             // a new kind is wired in the enum and one switch. The inline cases above are disjoint
             // from every family.
+            if (HandlePropLifeEvent(session, msg, localPlayer)) break;
             if (HandleEntityEvent(session, msg, localPlayer)) break;
             if (HandleStateEvent(session, msg, localPlayer)) break;
             if (HandleSignalEvent(session, msg)) break;

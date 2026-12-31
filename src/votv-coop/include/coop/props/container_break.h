@@ -1,15 +1,18 @@
 // coop/props/container_break.h -- what a client breaks, or saws, is judged by the host.
 //
 // A container's `broken` spills what it holds, then its physicsImpact component destroys it. A client's copy breaks only
-// when the client authors it, and its spill would be the client's own births, which never reach the host, while its destroy
-// does. So the damage gate (coop/props/prop_damage_gate) cancels a lethal impact or fire on a container the client authors
-// and hands it here: the host breaks its own copy by the same lethal call, when the sender authors the container (a row of
-// its own stands on it, or its held-pose stream moves it) and it is in reach; a sender has a budget and a queue of its own.
+// when the client authors it, and its spill would be its own births, which never reach the host, while its destroy does.
+// So the damage gate (coop/props/prop_damage_gate) cancels a lethal impact or fire on a container the client authors and
+// hands it here: the host breaks its own copy by the same lethal call, when the sender authors the container (a row of its
+// own stands on it, or its held-pose stream moves it) and it is in reach of the sender's body (with a row of its own, as
+// far as a syncer may stand, coop/props/prop_syncer_host); each sender has a budget and a queue of its own.
+// A prop whose break is a blast (ue_wrap/world/explosion_source, BlastsWhenBroken) goes the same way: a client's own blast
+// is dissolved, so its break left no blast anywhere, and the host's copy makes one for every player.
 // A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host makes it: with the asker alive, a saw
 // in its applied hand and the prop there, within the saw's reach, the host does the whole completion on its own prop
 // (coop/props/saw_cut_host) and answers Done (op 3) to the sender alone, whose saw then ends its cut. A refusal (op 2)
-// carries its reason. A cut's request is never dropped without an answer, under a budget of replies; an answer that cannot
-// be sent is owed and sent at the next Tick. Game thread.
+// carries its reason. A cut's answer that cannot be sent is owed to a later Tick, up to kOutboxCap a client, then dropped.
+// Game thread.
 
 #pragma once
 
@@ -30,8 +33,8 @@ using CutFn = uint8_t (*)(coop::net::Session& session, int slot, void* prop, con
 // request without knowing what a cut does. Idempotent; called every load tick.
 void Install(coop::net::Session* session, CutFn cut);
 
-// CLIENT: whether `owner` is a container this lane breaks on the host; when it is, the request is queued and the
-// caller cancels the local call. `fire` names a fireDamage. Game thread.
+// CLIENT: whether `owner` is a container or a blasting prop this lane breaks on the host; when it is, the request is
+// queued and the caller cancels the local call. `fire` names a fireDamage. Game thread.
 bool RequestFromClient(void* owner, bool fire);
 
 // CLIENT, from the saw's tick: the cut of the prop keyed `propKey` is asked of the host (the request waits in the

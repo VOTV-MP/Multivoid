@@ -595,6 +595,7 @@ inline constexpr const wchar_t* GetClosestPointOnCollisionFn          = L"GetClo
 inline constexpr const wchar_t* PutRigidBodyToSleepFn                = L"PutRigidBodyToSleep";
 inline constexpr const wchar_t* WakeAllRigidBodiesFn                 = L"WakeAllRigidBodies";
 inline constexpr const wchar_t* SetEnableGravityFn                   = L"SetEnableGravity";
+inline constexpr const wchar_t* IsGravityEnabledFn                   = L"IsGravityEnabled";
 
 // AdaynightCycle_C: the singleton weather authority (the scheduler timers, the state fields, the
 // mutator UFunctions), resolved through R::FindObjectByClass.

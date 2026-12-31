@@ -11,6 +11,8 @@
 // a carry keeps its rate whatever a broom has set rolling. The REMOTE side merges by id too, newest
 // per element, so two datagrams between two game-thread drains lose none. The queue keeps its own
 // mutex; the merge is one of the host's streams a client keeps, under the session's remote-state lock.
+// Deliberate divergence: MTA sends every vehicle it syncs each interval (CUnoccupiedVehicleSync.cpp:253-262, the
+// client's), where hundreds of ours can move at once and share one datagram a send.
 
 #pragma once
 

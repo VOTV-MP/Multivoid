@@ -128,4 +128,9 @@ class IntentTarget {
 // crash, it merely reads wrong.
 void RunSelftest();
 
+namespace dev {   // called only from src/coop/dev/ (the drills); compiled always, inert unless called
+// While `on`, HasBody answers false for `slot`, as for a sender with no body here. Game thread.
+void HoldNoBody(uint8_t slot, bool on);
+}  // namespace dev
+
 }  // namespace coop::element

@@ -50,7 +50,8 @@ constexpr ScanCost kCosts[] = {
      "calls are neither watched nor refused: every script_gate watch is off",
      "not tried yet"},
     {"SaveGameToSlot", CR::Severity::Important,
-     "the world-save gate: a client in a session can save the host's world over its own",
+     "the world-save gate: a client in a session can save the host's world over its own, and the guests' inventories are "
+     "not stored",
      "not tried yet"},
     {"ActorEndPlay", CR::Severity::Important,
      "actors ending play go unseen: synced entities the world destroyed stay registered", "not tried yet"},

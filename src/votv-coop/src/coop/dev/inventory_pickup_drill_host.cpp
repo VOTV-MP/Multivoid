@@ -9,6 +9,7 @@
 #include "coop/items/player_profile.h"
 #include "coop/net/session.h"
 #include "coop/player/player_profile_store.h"
+#include "coop/player/profile_world_saves.h"
 #include "coop/player/roster.h"
 #include "inventory_pickup_drill_detail.h"   // co-located private headers (src tree, not include/)
 #include "record_digest.h"
@@ -36,6 +37,7 @@ namespace FD = ue_wrap::floppy_disc;
 namespace SR = ue_wrap::save_record;
 namespace KI = coop::prop_key_index;
 namespace PIS = coop::player_inventory_sync;
+namespace PWS = coop::profile_world_saves;
 namespace PAD = coop::dev::prop_act_drill::detail;
 namespace RV = coop::rig_verdict;
 
@@ -346,7 +348,7 @@ void HostTick(coop::net::Session& session) {
 // files back after the run. The arrival is read off the session as a whole (two peers; a third
 // would need the edge per slot). The first save waits for a joiner's profile to reach the host
 // after the edge (ProfilesReceived rising); the second for the first's write to be cut
-// (WorldSavesWritten rising); either past kBoundMs says INVALID.
+// (profile_world_saves::Written rising); either past kBoundMs says INVALID.
 constexpr int kSaveRuns = 6;
 
 void HostSaveTick(coop::net::Session& session) {
@@ -366,7 +368,7 @@ void HostSaveTick(coop::net::Session& session) {
     s_wasReady = ready;
     if (s_left == 0 || s_runs >= kSaveRuns) return;
     const bool firstOfArrival = s_left == (s_mode == "quick" ? 2 : 1);
-    if (firstOfArrival ? PIS::ProfilesReceived() == s_profilesAt : PIS::WorldSavesWritten() == s_writesAt) {
+    if (firstOfArrival ? PIS::ProfilesReceived() == s_profilesAt : PWS::Written() == s_writesAt) {
         if (PAD::NowMs() - s_waitSince > kBoundMs) {
             Decide(RV::Outcome::Invalid, "HOST save #%d: %s within %d s", s_runs + 1,
                    firstOfArrival ? "no profile reached the host after the arrival" : "the first save's write was never cut",
@@ -376,7 +378,7 @@ void HostSaveTick(coop::net::Session& session) {
         return;
     }
     const bool firstSaveOfTheTwo = s_mode == "quick" && firstOfArrival;
-    if (firstSaveOfTheTwo) s_writesAt = PIS::WorldSavesWritten();   // before the call: the write is inside it
+    if (firstSaveOfTheTwo) s_writesAt = PWS::Written();   // before the call: the write is inside it
     --s_left;
     s_waitSince = PAD::NowMs();   // the second save's wait counts from this one
     ++s_runs;

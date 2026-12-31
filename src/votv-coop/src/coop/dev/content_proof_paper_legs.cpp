@@ -3,6 +3,7 @@
 // draws; a client equal), `paper_forced` (the host ends a drawer's claim; the drawing still crosses), `paper_join` (one paper drawn
 // before a joiner's cut, one after; the joiner equal on both) and `paper_join_open` (a joiner arrives while the host's screen is
 // open and gets the drawing once it closes) and `paper_stale` (a client whose copy is behind meets the revision gate at its open).
+// `paper_new`: a client's pencil makes a paper of a sheet; drawn and closed, it is on the host and the second client too.
 // Each verdict is said at the event that decides it; a bound says only INVALID (content_proof_host.cpp).
 
 #include "content_proof_detail.h"
@@ -21,6 +22,8 @@ namespace PD = coop::object_content::paper_drawable;
 namespace OCD = coop::object_content::dev;
 
 constexpr int kA = 1, kB = 2;   // the clients' slots
+
+constexpr int kNew = 2;         // paper_new: the board the client's paper is, behind the host's own two
 
 // A writer's capture, the host's paper after applying it, a remote's paper after the host's copy, and the bytes of that copy.
 struct Three {
@@ -71,6 +74,11 @@ bool Agree(const Ev& e, int writer, int remote, const char* leg) {
         Invalid("%s: the stroke left no mark on the paper", leg);
         return false;
     }
+    if (CurrentLeg() == Leg::PaperNew)
+        if (const char* const wrong = NewPaperWrong(kNew)) {
+            Fail("the client's new paper: %s", wrong);
+            return false;
+        }
     Pass("%s: the capture, the host's paper%s agree (CRC %08x)", leg, remote > 0 ? ", the remote's paper and its received bytes" : "", t.cHost);
     return false;
 }
@@ -161,6 +169,9 @@ void PaperBegin(coop::net::Session& s) {
     case Leg::PaperDraw:
     case Leg::PaperForced:
         SendCmd(s, kA, CmdDown, 0);
+        break;
+    case Leg::PaperNew:
+        SendCmd(s, kA, CmdPaperNew, kNew);
         break;
     case Leg::PaperStale:
         SendCmd(s, kB, CmdArmFree, 0);   // B opens at the free of A's claim, while its copy of A's picture is held
@@ -262,6 +273,19 @@ void PaperJudge(coop::net::Session& s, const Ev& e) {
             p.ch0 = e.crc;
         }
         JoinCheck(1);
+        return;
+    case Leg::PaperNew:
+        if (!WriterOk(e, kA)) return;
+        if (e.code == PRefusedHere && e.who == kA) return Fail("the host refused the client's claim of the paper it made (reason %u)", e.aux);
+        if (e.code == PUnsent && e.who == kA) return Fail("the client's drawing on the paper it made was never sent");
+        if (e.code == PNewPaper && e.who == kA) {
+            SetKey(e.k, e.key);
+            SendKey(s, kB, e.k, e.key);
+            SendCmd(s, kA, CmdPaperInk, e.k, 1);
+            SendCmd(s, kA, CmdPaperClose, e.k);
+            return;
+        }
+        Agree(e, kA, kB, "paper_new");
         return;
     case Leg::PaperStale:
         StaleJudge(s, e);

@@ -10,11 +10,12 @@
 // unlists the class; PASS when the group's gone ran once for that unlisting, FAIL when it did not. `rig: VERDICT
 // classready-unload PASS|FAIL|INVALID`. Red arm: class_ready_gone_off (class_ready calls no gone function).
 
-// class_ready_drill=travel (host only) measures what a group holds after the world it was ready in is gone: at the host's
-// world-ready it records every class_ready group (ready or not, and the class and listing it holds for each name) and ten classes'
-// listings, ends the session and travels to the menu through the game mode's own transition, loads the save again as [dev]
-// menu_autoload does, and at the second world-ready logs one line per group (unlisted, made ready again, stale). A measure: `rig:
-// VERDICT classready-travel DONE stale=<n> unlisted=<n> recalled=<n>`, or INVALID when the trip does not complete.
+// class_ready_drill=travel (host only) reads what a trip to the menu and back does to classes: at the host's world-ready it records
+// every class_ready group, ends the session, travels through the game mode's own transition and loads the save again as [dev]
+// menu_autoload does; at the second world-ready it logs one line per group (unlisted, made ready again, stale) and what became of
+// each Blueprint class and of the functions our wrappers keep (class_trip_census). `rig: VERDICT classready-travel PASS|FAIL`:
+// FAIL when a group is stale or a kept function is dead (reds: class_trip_red); INVALID when the trip does not complete or no class
+// went.
 #pragma once
 
 namespace coop::net { class Session; }

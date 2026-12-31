@@ -1,6 +1,7 @@
 //! Discord's REST side and the list server in one small HTTP server: it records each call and
 //! answers as they do.
 
+use super::payload::HOME;
 use serde_json::{json, Value};
 use std::collections::HashMap;
 use std::sync::{Arc, Mutex, MutexGuard};
@@ -18,6 +19,8 @@ pub struct Call {
     /// Without the query.
     pub path: String,
     pub body: Value,
+    /// Files sent with it.
+    pub files: usize,
 }
 
 /// What the list server does when asked.
@@ -44,6 +47,12 @@ pub struct World {
     pub refuse_token: bool,
     /// A room the bot may not write in.
     pub closed_room: Option<u64>,
+    /// A room where the bot may write but not attach a file.
+    pub no_files_room: Option<u64>,
+    /// What each room holds, newest first, as Discord lists it.
+    pub rooms: HashMap<u64, Vec<Value>>,
+    /// The room Discord will not show.
+    pub hidden_room: Option<u64>,
     /// Each server's commands, as written.
     commands: HashMap<String, Value>,
 }
@@ -87,8 +96,25 @@ impl World {
                 let held = self.commands.get(*guild).cloned();
                 reply(200, held.unwrap_or_else(|| json!([])))
             }
+            ("GET", ["api", "v10", "channels", room, ..])
+                if self.hidden_room.is_some_and(|r| r.to_string() == *room) =>
+            {
+                reply(403, json!({"code": 50001, "message": "Missing Access"}))
+            }
+            ("GET", ["api", "v10", "channels", room]) => reply(
+                200,
+                json!({"id": room, "type": 0, "guild_id": HOME.to_string()}),
+            ),
+            ("GET", ["api", "v10", "channels", room, "messages"]) => {
+                let held = room
+                    .parse()
+                    .ok()
+                    .and_then(|room: u64| self.rooms.get(&room));
+                reply(200, json!(held.cloned().unwrap_or_default()))
+            }
             ("POST", ["api", "v10", "channels", room, "messages"]) => {
-                if self.closed_room.map(|r| r.to_string()).as_deref() == Some(*room) {
+                let is = |held: Option<u64>| held.map(|r| r.to_string()).as_deref() == Some(*room);
+                if is(self.closed_room) || (call.files > 0 && is(self.no_files_room)) {
                     reply(
                         403,
                         json!({"code": 50013, "message": "Missing Permissions"}),
@@ -206,6 +232,21 @@ impl Rest {
     }
 }
 
+/// A body's JSON and how many files came with it: with files it is a form.
+fn read_body(raw: &[u8]) -> (Value, usize) {
+    if let Ok(body) = serde_json::from_slice(raw) {
+        return (body, 0);
+    }
+    let text = String::from_utf8_lossy(raw);
+    let files = text.matches("name=\"files[").count();
+    let json = text
+        .split_once("name=\"payload_json\"")
+        .and_then(|(_, rest)| rest.split_once("\r\n\r\n"))
+        .and_then(|(_, rest)| rest.split_once("\r\n--"));
+    let body = json.and_then(|(json, _)| serde_json::from_str(json).ok());
+    (body.unwrap_or_default(), files)
+}
+
 async fn serve(mut stream: TcpStream, rest: Rest) {
     let mut held: Vec<u8> = Vec::new();
     loop {
@@ -233,10 +274,15 @@ async fn serve(mut stream: TcpStream, rest: Rest) {
                 return;
             }
         }
-        let body = serde_json::from_slice(&held[head_end..head_end + length]).unwrap_or_default();
+        let (body, files) = read_body(&held[head_end..head_end + length]);
         held.drain(..head_end + length);
 
-        let call = Call { method, path, body };
+        let call = Call {
+            method,
+            path,
+            body,
+            files,
+        };
         let reply = {
             let mut world = rest.world();
             let reply = world.answer(&call);

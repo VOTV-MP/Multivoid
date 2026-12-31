@@ -93,8 +93,9 @@ Accumulators apply from the syncer, clamped to the game's domains when it is a c
 which tyres are on and whether the spare is, is consumed only from the host's own copy, because a
 client syncer's eject ships a mask whose paired wheel prop cannot travel, and applying it would
 turn a divergence into an item loss the host persists. The mirror's own accrual is held at zero by the impulse neuter, so an
-overwrite never races an irreversible act. The battery is the host's (below); each copy drains
-its own between the host's states.
+overwrite never races an irreversible act. The battery is the host's (below), and its
+charge rides the condition block, up to the next tenth, under fuel's rule: the driver's copy alone drains by driving, the host
+takes its lower charge from an acked block and re-sends its own copy's charge, and a block neither fits a battery nor takes one out.
 
 ### Parts
 
@@ -248,6 +249,8 @@ already sits or hangs on something; a sit that does not take anyway, or a player
 with a leave. Every other peer seats the rider's body like the driver's (`coop/player/puppet_passenger`): its actor leans with the ATV and stands
 where the seat pose, which draws the body behind and above its actor, puts the pelvis on the deck, at the place the game's own
 kerfur sits. The rider's own hidden capsule sits elsewhere, higher.
+The game's sit traces a capsule from the player to the seat and ignores the ATV alone, so a kerfur standing there makes the
+seat "unreachable". The kerfurs within 3 m of the seat have no collision for that one call (`ue_wrap/devices/atv_passenger_seat`).
 A rider leaves by the game's get-off key; the game's other unsits, its death, a teleport of the mod's and the session's end
 end the seat alike, and so does the game's own sit taking the rider to another seat, where nothing is unsat. The host frees a rider's seat on the rider's own leave, at the rider's departure, and on the death or the
 fall into a ragdoll it sees of the rider's puppet; the ATV's end frees every row. A leave the transport refused is sent
@@ -260,7 +263,7 @@ joins and it has an element id (`[?]` not run in the game). A rider stays when
 the driver leaves. An ATV with a rider is not carried: the host refuses the takeover, and a
 carry already held is let go. The drill `coop/dev/atv_seat_drill` judges it on two
 peers and on three: a boarding, every way off, a driver who leaves, a kerfur beside a rider, the ATV's end, and a client that joins
-again and finds the host seated. The `atv_seat` arm of `coop/dev/host_keep_drill` judges the last leave of a host who
+again and finds the host seated; its run `kerfur` boards past a kerfur stood in the way. The `atv_seat` arm of `coop/dev/host_keep_drill` judges the last leave of a host who
 rides: its record, the ATV's row and its sit, then the row on a rejoiner's copy (`[?]` not run yet).
 
 The kerfur passenger is the host's. The ATV's own sit asks every kerfur to come (`tryToOccupyCar`) and its dismount
@@ -375,10 +378,10 @@ join window is not queued.
 | While driving, the mirror trails the syncer: the correction is a bounded velocity bias, and the cut to the syncer's pose happens only past a speed-scaled error or when the error stops shrinking | `[V]` `coop/interactables/atv_corrector` |
 | A client drives for one round trip before the host's answer can refuse its sit or grab; a refused sit dismounts, a refused grab drops, and the blocks it streamed meanwhile are dropped and counted, never applied | `[?]` `coop/interactables/atv_authority`, built to the design and not yet run |
 | At a hand-back to the host the old syncer's last blocks may still be in flight; the host drops and counts them, and the stamp moves every client to the host's copy | `[?]` `coop/interactables/atv_authority`, `coop/interactables/atv_sync` |
-| A wheel knocked off by damage on a client syncer's copy is not consumed, so the host keeps the wheel and the peers disagree | `[V]` `coop/interactables/atv_condition_sync`, by design |
+| A wheel knocked off by damage on a client syncer's copy stays on the host's ATV, and comes back on that client's once it stops syncing. The loose wheel its game threw off stays in that client's world alone, one wheel too many | `[V]` code: `coop/interactables/atv_condition_sync` |
 | A client's wheel or spare work is refused while a client syncs the ATV (it is driven or carried, or not yet handed back): presence reaches the clients only from the host's own copy while the host syncs. The refused ask shows the client nothing but its wheel given back | `[?]` `coop/interactables/atv_part_intent` |
 | An unbolt the host runs for a client is the game's own `unscrewPanel`, which ends with `resetUnscrew`; if the host's own player is mid-hold on that ATV's unscrew bar, the bar ends. A wrench or power tool also has no hold time here, so a client's unbolts of four wheels are limited by the lane's budget (a burst of 6, 2 a second) and not by the game's hold | `[?]` `coop/interactables/atv_part_intent`, `ue_wrap/devices/atv_parts` (the body's reset is read from the lens report, not re-derived) |
-| The spare a client takes is born as a prop beside it, not into its hotbar; an unbolt the host runs for a client plays the game's 2D sounds on the host | `[?]` `coop/interactables/atv_part_intent` |
+| The spare a client takes is born as a prop beside it, not into its hotbar; the sounds of an unbolt the host runs for a client are heard at the ATV on the host (`sound_relay::RunForOther`) and by no other peer | `[?]` `coop/interactables/atv_part_intent` |
 | The pose stream rides the reliable lane; a sequenced unreliable stream is the intended shape | `[V]` `coop/interactables/atv_sync` sends it reliable |
 | A rider's own capsule is made query-only for the seat and the camera height at a seat is not measured; a teleport by a game Blueprint (not the mod's) does not unsit the player and is not caught | `[?]` `coop/interactables/atv_passenger`, `[RD]` for the teleport |
 | Not synced: the radio | `[V]` nothing under `coop/interactables/atv_*` carries them |

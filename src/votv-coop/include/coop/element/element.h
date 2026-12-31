@@ -54,6 +54,9 @@ enum class ElementType : uint8_t {
     Decal = 7,
 };
 
+// The type's name, for a log line.
+const char* ElementTypeName(ElementType type);
+
 class Element {
 public:
     explicit Element(ElementType type);

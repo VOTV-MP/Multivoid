@@ -229,7 +229,13 @@ second under the append-at-tail invariant, and mirrored as appends and content-k
 (`coop/interactables/signal_sync`, `coop/interactables/signal_wire`). Playback is a
 presser-authored edge at the audio seam: the only activate site in the desk is the play verb and
 the only deactivate is stop, so an organic activate is "someone started playback" and any peer may
-stop (`coop/interactables/deck_play_sync`). A client's press on the desk's save family -- SAVE and
+stop (`coop/interactables/deck_play_sync`). If play arrives before its saved row, the receiver waits up to
+five seconds. When an append makes the selected index available, the receiver plays it once if the deck
+is active. A newer play replaces the request. A stop at the same or a higher generation cancels it
+and ends an older signal still sounding there; the wait also ends with a world change, the sender leaving and a disconnect `[?]` (`coop/dev/deck_row_drill`: the host saves a signal and plays it
+at once; the red `deck_row_wait_off` drops the early play).
+
+A client's press on the desk's save family -- SAVE and
 DELETE, the deck's drive button and send, the refiner's upload, start and stop -- is refused on its
 machine and sent to the host, which replays it with the presser's puppet when what the button acts
 on matches its own desk; the profile stat it makes goes back to the presser, and its hints, glossary entry
@@ -266,8 +272,8 @@ out of its inventory; the drop intent names the key the pocket parked) gets them
 before its canonical goes, where the host's empty rows had emptied it on every peer (VOTV-MP/Multivoid#192): a new box that
 merely reuses the key keeps its own rows `[?]` (`coop/dev/drive_box_drill`, a drive box through the inventory and its
 `reuse` arm; the reds, `drive_box_restore_off` and `drive_box_placed_gate_off`, leave the placed box empty and fill the
-new one). A box's record carries its 16 rows as signals, past the hand lane's old bound of 8, so a held
-box's record was refused; the bound is 16 rows and 12 KB (16 rows at the wire's caps weigh 9.5 KB). A slot freezes the drive it takes, and only a
+new one). A held box carries up to 16 signal rows. Their photos count toward the
+[hand record limit](players.md#what-the-player-holds-and-toggles) `[?]`. A slot freezes the drive it takes, and only a
 grab takes one out -- the drive ejects itself, and the grab unfreezes it -- so a peer applying
 another's eject leaves the unfreeze to that grab's own hold, which reaches the drive through the prop
 lane: its first pose unfreezes the copy, and its release leaves the holder's flags
@@ -296,7 +302,8 @@ insert or eject a claim the host's canonical answers (`coop/interactables/floppy
 file buffer is edit-script batches the host anchors and answers with a canonical
 (`coop/interactables/laptop_buffer_sync`), on the slot's lane and tagged with the slot's generation,
 so a batch or a canonical made on one disc never lands on another, and the disc crate is a stack of tail operations with
-a deny that reaps the author's just-spawned disc (`coop/interactables/floppybox_sync`). The
+a deny that reaps the author's just-spawned disc (`coop/interactables/floppybox_sync`); a box that already holds
+discs when the host first sees it is sent whole (drill `floppy_fill_drill`, red `floppybox_fill_off`). The
 laptop's signal database is a content-hash multiset with a host-canonical order, because the
 store has a move verb; each of its writers -- the laptop's add, remove and move, and the rename
 window's commit -- is watched at the script-body gate, and its exit sends what it changed, a

@@ -20,6 +20,7 @@
 #include "coop/props/prop_drive_host.h"  // ClientSyncerOf: the client whose row stands on a prop
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/props/prop_syncer_host.h"  // kSyncerDistanceCm: how far a syncer may stand from its prop
 #include "coop/props/remote_prop.h"      // IsDrivenBy: whether a slot's held-pose stream moves a prop
 #include "coop/session/net_pump.h"
 
@@ -29,6 +30,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/world/explosion_source.h"  // BlastsWhenBroken
 
 #include <algorithm>
 #include <atomic>
@@ -47,7 +49,7 @@ namespace R  = ue_wrap::reflection;
 namespace ci = ue_wrap::container_inventory;
 using Payload = coop::net::ContainerBreakPayload;
 
-constexpr float kReachCm = 1000.f;     // a break's sender from its container, on the host (a throw carries it away)
+constexpr float kReachCm = 1000.f;     // a break's sender from a container it holds in its hand, on the host
 // A cut's reach. The saw takes its target from the player's own `hitResult`, a trace along the camera as long as
 // mainPlayer's `armLength`, which is 200 cm when the hand holds no weapon row (a saw is none: mainPlayer.offsets.txt
 // :11130). The surface point it hits lies within that, plus the slack the host allows a pose it holds a moment behind
@@ -119,6 +121,11 @@ void* ImpactOf(void* prop) {
     return comp && R::IsLive(comp) ? comp : nullptr;
 }
 
+// What a hit or a fire of its author breaks on the host: a container, for its spill, and a prop whose break is a blast.
+bool BreaksOnHost(void* prop) {
+    return ci::IsContainer(prop) || ue_wrap::explosion_source::BlastsWhenBroken(prop);
+}
+
 // The host's own copy breaks by the same lethal call: its `broken` spills, its component destroys it.
 bool Break(void* container, bool fire) {
     void* comp = ImpactOf(container);
@@ -174,13 +181,18 @@ bool InReach(int slot, void* prop, float reachCm) {
     return dx * dx + dy * dy + dz * dz <= reachCm * reachCm;
 }
 
-// Whether `slot` authors the container: a row of its own stands on it (it threw it, or syncs it), or its held-pose stream
-// moves it. The two are separate tables (prop_drive_host's rows, remote_prop's drives), and an elected throw's row ends
-// at rest, so a break that arrives after the host took the throw back is refused (the client logs it).
-bool Authors(void* container, int slot) {
+// Whether a row of `slot`'s own stands on the container, by the host's election (a throw, a push): its copy is where the
+// prop is, however far it flew.
+bool SyncsIt(void* container, int slot) {
     const coop::element::ElementId eid = coop::prop_element_tracker::GetPropElementIdForActor(container);
-    if (eid != coop::element::kInvalidId && coop::prop_drive_host::ClientSyncerOf(eid) == slot) return true;
-    return coop::remote_prop::IsDrivenBy(container, slot);
+    return eid != coop::element::kInvalidId && coop::prop_drive_host::ClientSyncerOf(eid) == slot;
+}
+
+// Whether `slot` authors the container: it syncs it (it threw it, or pushes it), or its held-pose stream moves it. The two
+// are separate tables (prop_drive_host's rows, remote_prop's drives), and an elected throw's row ends at rest, so a
+// break that arrives after the host took the throw back is refused (the client logs it).
+bool Authors(void* container, int slot) {
+    return SyncsIt(container, slot) || coop::remote_prop::IsDrivenBy(container, slot);
 }
 
 const char* ReasonName(uint8_t reason) {
@@ -277,7 +289,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
         return;
     }
     void* c = NamedProp(p, key);
-    if (!c || !R::IsLive(c) || (!p.sawn && !ci::IsContainer(c))) {
+    if (!c || !R::IsLive(c) || (!p.sawn && !BreaksOnHost(c))) {
         Refuse(s, slot, key, p, coop::net::kContainerBreakNotFound);
         return;
     }
@@ -309,7 +321,9 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
             Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
             return;
         }
-    } else if (!InReach(slot, c, kReachCm)) {
+    } else if (!InReach(slot, c, SyncsIt(c, slot) ? coop::prop_syncer_host::kSyncerDistanceCm : kReachCm)) {
+        // A syncer's copy may have flown far, so its reach is the distance a syncer may stand at. A false claim on a prop
+        // it syncs gains a break, or a blast, at most that far from its own puppet, whose place is the sender's own pose.
         Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
         return;
     }
@@ -326,7 +340,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
     if (!Break(c, p.fire != 0)) { Refuse(s, slot, key, p, coop::net::kContainerBreakNotTaken); return; }
     {
         ++g_broken;
-        UE_LOGI("container_break: slot %d broke '%ls' -- the host's copy breaks and spills (%s, #%u)", slot, key.c_str(),
+        UE_LOGI("container_break: slot %d broke '%ls' -- the host's copy breaks (%s, #%u)", slot, key.c_str(),
                 p.fire ? "fire" : "impact", g_broken);
     }
 }
@@ -378,7 +392,7 @@ void Install(coop::net::Session* session, CutFn cut) {
     g_session.store(session, std::memory_order_release);
 }
 
-// An unkeyed container is not shared state (no peer holds a copy to agree with), so its local break stays. A keyed one
+// An unkeyed one is not shared state (no peer holds a copy to agree with), so its local break stays. A keyed one
 // never breaks on this copy: with the queue full the hit is dropped and logged, not run (a client-first break would put
 // its spill on this client alone while its destroy took the host's copy). MTA's vehicle damage takes no client verdict
 // either (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2430-2431: applied only for the element's syncer).
@@ -386,7 +400,7 @@ bool RequestFromClient(void* owner, bool fire) {
     // The drill's red: the hit runs on this copy and asks the host nothing.
     static const bool s_breakOff = coop::config::ResolveFlag(coop::config_registry::rows::break_request_off);
     if (s_breakOff) return false;
-    if (!owner || !R::IsLive(owner) || !ci::IsContainer(owner)) return false;
+    if (!owner || !R::IsLive(owner) || !BreaksOnHost(owner)) return false;
     const std::wstring key = KeyOf(owner);
     if (key.empty()) return false;
     Payload p{};

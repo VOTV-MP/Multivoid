@@ -37,9 +37,14 @@ pub fn find<'t>(text: &str, table: &'t CodeTable) -> Found<'t> {
 }
 
 /// The text without the lines that quote somebody else and with a blank in each link's place.
-fn own_words(text: &str) -> Vec<char> {
+pub fn own_words(text: &str) -> Vec<char> {
     let read: String = text.chars().take(READ).collect();
-    let lines: Vec<&str> = read.split('\n').filter(|l| !l.starts_with('>')).collect();
+    let lines: Vec<&str> = read
+        .split('\n')
+        // This one quotes all that follows it.
+        .take_while(|l| !l.starts_with(">>> "))
+        .filter(|l| !l.starts_with('>'))
+        .collect();
     let chars: Vec<char> = lines.join("\n").chars().collect();
     let mut own = Vec::with_capacity(chars.len());
     let mut at = 0;
@@ -161,6 +166,7 @@ mod tests {
             ("https://a.b/MV-T01", &[]),
             ("<#123> mv-general", &[]),
             ("> MV-T01\n\u{443} \u{43c}\u{435}\u{43d}\u{44f} \u{442}\u{43e}\u{436}\u{435}", &[]),
+            (">>> a log\nMV-T01", &[]),
             ("mv j", &[]),
             ("mv 01", &[]),
             ("mv-h", &[]),
@@ -171,7 +177,7 @@ mod tests {
             ("**MV-T05**", &["MV-T05"]),
             ("error MV-J20.", &["MV-J20"]),
         ];
-        assert_eq!(cases.len(), 27);
+        assert_eq!(cases.len(), 28);
         for (text, codes) in cases {
             assert_eq!(found(text), *codes, "{text:?}");
         }

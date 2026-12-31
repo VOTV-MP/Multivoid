@@ -152,6 +152,8 @@ bool Patch() {
     return true;
 }
 
+bool IsPatched() { return g_patched.load(std::memory_order_acquire); }
+
 bool Install() {
     if (!g_patched.load(std::memory_order_acquire)) return false;  // Patch said why
     if (!g_saveSlotGroup) {

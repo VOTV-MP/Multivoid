@@ -53,6 +53,8 @@ struct AppliedMark {
 };
 std::vector<AppliedMark> g_applied;
 
+void (*g_rowApplied)() = nullptr;   // SetRowAppliedListener
+
 std::map<uint64_t, Clock::time_point> g_tombstones;
 
 // The receive-side apply PARK, for the rows that arrive while the lane cannot ask the game at all:
@@ -195,6 +197,7 @@ ApplyVerdict ApplyRowBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) 
     }
     UE_LOGI("signal_sync: applied row from slot %u ('%ls' lvl %d)",
             static_cast<unsigned>(senderSlot), row.name.c_str(), row.level);
+    if (g_rowApplied) g_rowApplied();
     return ApplyVerdict::Applied;
 }
 
@@ -315,6 +318,20 @@ void CancelJoinSnapshot(int peerSlot) { g_seeder.Cancel(peerSlot); }
 bool JoinSnapshotCaptured(int peerSlot) { return g_seeder.Captured(peerSlot); }
 
 bool Settled() { return g_primed; }
+
+void SetRowAppliedListener(void (*fn)()) { g_rowApplied = fn; }
+
+uint64_t RowIdentity(int32_t index) {
+    UE::RowKey key;
+    if (index < 0 || !UE::ReadRowKey(index, key)) return 0;
+    // A row applied since the last poll is not in the shadow yet.
+    for (const AppliedMark& a : g_applied)
+        if (a.key == key) return a.hash;
+    const size_t i = static_cast<size_t>(index);
+    if (g_primed && i < g_shadow.size() && g_shadow[i].key == key && g_shadow[i].hash != 0) return g_shadow[i].hash;
+    SD::Row row;   // authored here since the poll, or the list moved under the shadow
+    return UE::ReadRow(index, row) ? HashRow(row) : 0;
+}
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;

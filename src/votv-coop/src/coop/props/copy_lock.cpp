@@ -19,6 +19,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 namespace coop::copy_lock {
@@ -37,7 +38,9 @@ struct Held {
     ue_wrap::FRotator turn{};
     bool atRest = false;         // held after a resting End or a snapshot, not by a row
 };
-std::vector<Held> g_held;        // a handful: the copies under a row and the parts at rest
+// The copies under a row and the parts at rest: a handful in play, several hundred while the zero gravity event floats them.
+std::vector<Held> g_held;
+std::unordered_map<void*, size_t> g_at;   // an actor's address -> its place in g_held, in step with it
 
 // The farthest a body stood from its lock, and the most it was turned from it.
 struct Slip { float cm = 0.f, deg = 0.f; };
@@ -86,10 +89,10 @@ bool Make(void* mesh) {
     return ok;
 }
 
+// The address alone may be a dead actor's, used again: the reference is asked too.
 Held* Find(void* actor) {
-    for (Held& h : g_held)
-        if (h.actor.Is(actor)) return &h;
-    return nullptr;
+    const auto it = g_at.find(actor);
+    return it != g_at.end() && g_held[it->second].actor.Is(actor) ? &g_held[it->second] : nullptr;
 }
 
 // The body gets its settings back. A body that is gone is not called.
@@ -101,7 +104,12 @@ void Release(const Held& h, const char* why) {
 
 void Erase(size_t i, const char* why) {
     Release(g_held[i], why);
-    g_held.erase(g_held.begin() + static_cast<std::ptrdiff_t>(i));
+    g_at.erase(g_held[i].actor.Raw());
+    if (i + 1 != g_held.size()) {   // the last one takes its place
+        g_held[i] = std::move(g_held.back());
+        g_at[g_held[i].actor.Raw()] = i;
+    }
+    g_held.pop_back();
 }
 
 void Measure(const Held& h, void* actor, Slip& worst) {
@@ -147,7 +155,9 @@ bool Lock(void* actor, void* mesh) {
     h.mesh.Set(mesh);
     h.at = at;
     h.turn = turn;
+    if (const auto gone = g_at.find(actor); gone != g_at.end()) Erase(gone->second, "it is gone");   // its address, used again
     g_held.push_back(std::move(h));
+    g_at[actor] = g_held.size() - 1;
     g_mostHeld = std::max(g_mostHeld, g_held.size());
     return true;
 }
@@ -155,11 +165,7 @@ bool Lock(void* actor, void* mesh) {
 void Unlock(void* actor, const char* why) {
     if (g_held.empty()) return;
     UE_ASSERT_GAME_THREAD("copy_lock::Unlock");
-    for (size_t i = 0; i < g_held.size(); ++i) {
-        if (!g_held[i].actor.Is(actor)) continue;
-        Erase(i, why);
-        return;
-    }
+    if (Find(actor)) Erase(g_at[actor], why);
 }
 
 void HoldAtRest(void* actor) {
@@ -221,6 +227,7 @@ void OnDisconnect() {
     if (g_locks) Say("session end");
     for (const Held& h : g_held) Release(h, "the session ended");
     g_held.clear();
+    g_at.clear();
     g_locks = g_lockNs = g_worstNs = 0;
     g_mostHeld = g_inSecond = g_mostInSecond = 0;
     g_secondFrom = {};

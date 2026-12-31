@@ -23,7 +23,7 @@ struct Taken {
     uint32_t count = 0;
     Notice   last;
 };
-Taken g_taken[static_cast<size_t>(MuteNoticeWhat::Lifted) + 1];
+Taken g_taken[static_cast<size_t>(MuteNoticeWhat::NameHeld) + 1];
 
 std::string Words(TimeSpan span) {
     char text[64];
@@ -58,6 +58,8 @@ std::string LineFor(const Notice& n) {
         break;
     case MuteNoticeWhat::Lifted:
         return l10n::T("You can talk again.");
+    case MuteNoticeWhat::NameHeld:
+        return l10n::T("The others will see your new name when the mute ends.");
     }
     return line;
 }
@@ -98,8 +100,10 @@ bool RunBody() {
         Notice n;
         MuteNoticePayload p = Make(MuteNoticeWhat::Lifted, 0, "");
         check(read(p, &n) && n.what == MuteNoticeWhat::Lifted && n.reason.empty(), "a lifted notice reads");
-        p.what = 3;
+        p.what = 4;
         check(!read(p, &n), "an unknown what is refused");
+        check(read(Make(MuteNoticeWhat::NameHeld, 0, ""), &n) && n.what == MuteNoticeWhat::NameHeld,
+              "a held name's notice reads");
         p = Make(MuteNoticeWhat::LineRefused, 5, "");
         p.reasonLen = static_cast<uint8_t>(sizeof(p.reason) + 1);
         check(!read(p, &n), "a reason length past the field is refused");
@@ -146,7 +150,7 @@ bool Read(const uint8_t* p, size_t n, Notice* out) {
     MuteNoticePayload m{};
     if (n != sizeof(m)) return false;
     std::memcpy(&m, p, sizeof(m));
-    if (m.what > static_cast<uint8_t>(MuteNoticeWhat::Lifted) || m.reasonLen > sizeof(m.reason)) return false;
+    if (m.what > static_cast<uint8_t>(MuteNoticeWhat::NameHeld) || m.reasonLen > sizeof(m.reason)) return false;
     // The strict decode of the RAW bytes is the gate: stripping a control byte out of an ill-formed sequence
     // could splice its neighbours into a valid one, a repair nobody sent.
     std::wstring wide;

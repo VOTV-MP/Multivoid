@@ -1,18 +1,17 @@
-// coop/items/broom_push.h -- HOST: what a broom stroke sets moving moves the same on every peer.
+// coop/items/broom_push.h -- HOST: what a broom stroke, or the base trasher, sets moving moves the
+// same on every peer.
 //
-// The stroke's last loop sets a velocity on the root body of every physics actor in its sphere,
-// along the holder's heading with the holder's velocity added. A pushed prop is in nobody's hand,
-// so no held-prop stream carries it, and every other peer saw it stand still. The push is caught at
-// the native seam on the velocity setter -- from the broom's graph only -- and each pushed prop
-// coasts on the driven-prop channel (coop/props/prop_drive_host), streaming while it slides and
-// closing when it rests; a prop a verb already holds stays that verb's. A pushed clump is trash,
-// not a prop, and goes to the trash lane (coop/props/trash_roll), which streams its roll.
+// The stroke's last loop sets a velocity on the root body of every physics actor in its sphere. A
+// pushed prop is in nobody's hand, so no held-prop stream carries it. The push is caught at the
+// native seam on the velocity setter and each pushed prop coasts on the driven-prop channel
+// (coop/props/prop_drive_host) until it rests; a prop a verb holds stays that verb's. A pushed clump
+// is trash and goes to the trash lane (coop/props/trash_roll). The base trasher throws one prop a
+// second through the same setter: it coasts too, under the coast cap the broom does not ask; the
+// clump the trasher spawns and throws in that run is a birth and is not taken here.
 //
-// The trash the stroke knocks out of a dispenser pile falls from where the pile's bounds put it,
-// and every peer let its own copy tumble to wherever its physics left it. Its spawn is caught at the
-// finish of the deferred spawn, at a seam armed only while a `broomed` body runs and only for the
-// spawns that pile's own bytecode makes, and it coasts the same way. Game thread; the velocity seam
-// is installed on every peer, the spawn seam on a host, and both act on the host alone.
+// The trash a stroke knocks out of a dispenser pile coasts from the finish of its deferred spawn, at
+// a seam armed only while a `broomed` body runs. Game thread; the velocity seam is installed on every
+// peer, the spawn seam on a host, and both act on the host alone.
 
 #pragma once
 
@@ -30,12 +29,16 @@ void OnDispenseBegin(void* pile);
 void OnDispenseEnd();
 
 // Host, per gameplay tick after the host spawn watcher's drain: hand what the strokes since the last
-// tick pushed and dispensed to the lane that streams it. The order is the point: a prop a stroke
+// tick pushed (the trasher's too) and dispensed to the lane that streams it. The order is the point: a prop a stroke
 // dispensed has no element id until the drain names it, so a stream opened before the drain is
 // refused. Game thread.
 void Tick();
 
 // Session end: forget pushes not yet handed on and report the tally. Game thread.
 void OnDisconnect();
+
+// [dev] HOST, for the zero gravity drill: the base trasher's push has opened or re-timed a row on `prop` this
+// session. Game thread.
+bool TrasherCoasted(void* prop);
 
 }  // namespace coop::broom_push

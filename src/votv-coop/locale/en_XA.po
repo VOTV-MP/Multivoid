@@ -199,6 +199,10 @@ msgid "%1$s is connecting to the game..."
 msgstr "[[%1$s is connecting to the game...]]"
 
 #, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "[[%1$s is now known as %2$s]]"
+
+#, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
 msgstr "[[%1$s is set to '%2$s', which it does not accept. The default is in use.]]"
 
@@ -1392,6 +1396,9 @@ msgstr "[[Enter = send, Esc = close, Up/Down = history]]"
 msgid "Escape cannot be used here."
 msgstr "[[Escape cannot be used here.]]"
 
+msgid "Europe"
+msgstr "[[Europe]]"
+
 msgid "Events"
 msgstr "[[Events]]"
 
@@ -1921,8 +1928,8 @@ msgstr "[[Multivoid]]"
 msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr "[[Multivoid %1$s b%2$d%3$s%4$s]]"
 
-msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
-msgstr "[[Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.]]"
+msgid "Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version."
+msgstr "[[Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version.]]"
 
 msgid "Multivoid game"
 msgstr "[[Multivoid game]]"
@@ -2193,11 +2200,11 @@ msgid "Oil stains appear around the base."
 msgstr "[[Oil stains appear around the base.]]"
 
 msgid ""
-"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
+"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
 msgstr ""
-"[[On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
+"[[On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends.]]"
 
@@ -2495,6 +2502,9 @@ msgstr "[[Refresh]]"
 
 msgid "Refreshing the server list..."
 msgstr "[[Refreshing the server list...]]"
+
+msgid "Relay location"
+msgstr "[[Relay location]]"
 
 msgid "Relay only (hides your IP)"
 msgstr "[[Relay only (hides your IP)]]"
@@ -2814,6 +2824,9 @@ msgstr "[[Someone else has that item.]]"
 
 msgid "Someone else is drawing on this board."
 msgstr "[[Someone else is drawing on this board.]]"
+
+msgid "Someone else is sitting there."
+msgstr "[[Someone else is sitting there.]]"
 
 msgid "Something crawls through the vents and bursts out; a keypad door may open."
 msgstr "[[Something crawls through the vents and bursts out; a keypad door may open.]]"
@@ -3452,8 +3465,8 @@ msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual s
 msgid "The name and this mark are written into the file."
 msgstr "[[The name and this mark are written into the file.]]"
 
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "[[The name other players see. Up to 20 characters. Applies when you next join or host.]]"
+msgid "The name other players see. Up to 20 characters."
+msgstr "[[The name other players see. Up to 20 characters.]]"
 
 msgid "The new folder is used from the next start of the game."
 msgstr "[[The new folder is used from the next start of the game.]]"
@@ -3497,6 +3510,9 @@ msgstr "[[The next signal you catch shows two ariral ships and a strange message
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr "[[The next signal you catch shows two ariral ships and alien writing.]]"
 
+msgid "The others will see your new name when the mute ends."
+msgstr "[[The others will see your new name when the mute ends.]]"
+
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "[[The picnic is removed, along with every item lying within 30 m of it.]]"
 
@@ -3521,6 +3537,9 @@ msgstr "[[The properties tool cannot change that in multiplayer]]"
 msgid "The rain stops."
 msgstr "[[The rain stops.]]"
 
+msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
+msgstr "[[The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host.]]"
+
 msgid "The remover cannot remove that in multiplayer"
 msgstr "[[The remover cannot remove that in multiplayer]]"
 
@@ -3543,12 +3562,24 @@ msgid "The same colour as #RRGGBB, such as #FF8900. Empty: no colour of your own
 msgstr "[[The same colour as #RRGGBB, such as #FF8900. Empty: no colour of your own. Any other text is not saved.]]"
 
 #, c-format
+msgid "The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "[[The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched.]]"
+
+#, c-format
+msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "[[The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched.]]"
+
+#, c-format
 msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
 msgstr "[[The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session.]]"
 
 #, c-format
 msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
 msgstr "[[The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder.]]"
+
+#, c-format
+msgid "The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back."
+msgstr "[[The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back.]]"
 
 msgid "The server is full."
 msgstr "[[The server is full.]]"
@@ -3665,6 +3696,9 @@ msgstr "[[The volume and the mute are yours alone: %s and the others hear no cha
 
 msgid "The world clock is not available yet"
 msgstr "[[The world clock is not available yet]]"
+
+msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
+msgstr "[[The world is saved, but what your guests carry could not be stored with it. Trying again.]]"
 
 msgid "Their address is not known here, so only their player id is refused."
 msgstr "[[Their address is not known here, so only their player id is refused.]]"
@@ -3808,6 +3842,10 @@ msgstr "[[This path is too long. Choose a shorter one.]]"
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "[[This player is banned. Unban is on the Banned tab.]]"
 
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr "[[This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\".]]"
+
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr "[[This server admits only the Multivoid release build. Install it from the releases page (the whole zip).]]"
 
@@ -3940,6 +3978,9 @@ msgid ""
 msgstr ""
 "[[UDP port %1$u is used by %2$s.\n"
 "Close it, or change the port in Settings > Multiplayer: Hosting.]]"
+
+msgid "USA"
+msgstr "[[USA]]"
 
 msgid "Unban"
 msgstr "[[Unban]]"
@@ -4117,14 +4158,17 @@ msgstr "[[What you expected]]"
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "[[What you give here holds for this player on your server until you take it back.]]"
 
+msgid "What your guests carry is stored now."
+msgstr "[[What your guests carry is stored now.]]"
+
 msgid "When a co-op rule is changed. The host always reads what a guest changed."
 msgstr "[[When a co-op rule is changed. The host always reads what a guest changed.]]"
 
 msgid "When hurt"
 msgstr "[[When hurt]]"
 
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
-msgstr "[[When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends.]]"
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
+msgstr "[[When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends.]]"
 
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
 msgstr "[[When other players connect, join and leave. Off: nobody in your game sees them, you included.]]"
@@ -4183,13 +4227,13 @@ msgstr "[[Who must sleep for the night to pass quickly. Only the host sleeping: 
 msgid ""
 "Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
 msgstr ""
 "[[Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host.]]"
 

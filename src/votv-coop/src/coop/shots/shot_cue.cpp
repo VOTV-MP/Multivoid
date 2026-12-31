@@ -50,9 +50,9 @@ bool g_ownSourceSaid = false;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// The host's own rockets and sticky bombs that were cued and not yet spent, by shot number: the blast's birth seam closes
-// one, and the fallback tick closes one whose registry entry went dead. A place for 16; a seventeenth drops the oldest,
-// whose copy then ends at its life.
+// The host's own sticky bombs and launcher rockets other than the RPG's that were cued and not yet spent, by shot number:
+// the blast's birth seam closes one, and the fallback tick closes one whose registry entry went dead. A place for 16; a
+// seventeenth drops the oldest, whose copy then ends at its life. An RPG rocket is not listed: the shot registry holds it.
 constexpr size_t kOpenCap = 16;
 uint16_t         g_open[kOpenCap] = {};
 size_t           g_nOpen          = 0;
@@ -174,10 +174,21 @@ SlotMask SendJudged(uint8_t shooter, const Row& row, uint16_t seq, bool alt, con
 
 void SendOwn(const Row& row, uint16_t seq, bool alt, const float origin[3], const float dir[3], const float end[3]) {
     const SlotMask mask = SendJudged(kHostSlot, row, seq, alt, origin, dir, end);
-    if (mask.None()) return;
+    if (mask.None() && row.id != kRpgRow) return;
     // Only a shot with a copy to end or a blast to wait for keeps a ring entry: a trace row's would only push the others out.
     if (RowHasShowCopy(row) || row.kind == Kind::Launcher) judge::NoteOwnCue(row, seq, origin, dir, end, mask);
-    if (row.kind == Kind::Launcher) OpenRocket(seq);
+    if (row.kind == Kind::Launcher && row.id != kRpgRow) OpenRocket(seq);
+}
+
+bool SendRpgReplay(uint8_t shooter, int viewer, uint32_t sample, const coop::net::RpgRocketPose& rocket,
+                   const float dir[3]) {
+    coop::net::Session* s = HostSession();
+    if (!s || CueOff()) return false;
+    coop::net::ShotCuePayload p = MakeCue(shooter, *FindRow(kRpgRow), rocket.shotSeq, coop::net::kShotCueRpgReplay,
+                                         rocket.pos, dir, rocket.rot);
+    p.rpgSample = sample;
+    if (viewer == kHostSlot) return show::Play(p);
+    return s->SendReliableToSlot(viewer, coop::net::ReliableKind::ShotCue, &p, static_cast<int>(sizeof(p)));
 }
 
 void SendEffect(uint8_t shooter, const Row& row, uint16_t seq, uint32_t targetEid, const float origin[3]) {
@@ -240,7 +251,7 @@ void SendSpent(uint8_t slot, uint16_t seq) {
     }
 }
 
-bool WatchingOwnBlasts() { return g_nOpen != 0; }
+bool WatchingOwnBlasts() { return g_nOpen != 0 || registry::WatchingRpgs(); }
 
 void OnOwnBlast(void* sourceObject) {
     if (!sourceObject) return;
@@ -251,7 +262,10 @@ void OnOwnBlast(void* sourceObject) {
         g_ownSourceSaid = true;
         UE_LOGI("shots: own blast source seq=%u resolved=%d", static_cast<unsigned>(seq), seq != 0 ? 1 : 0);
     }
-    if (seq != 0) SendSpent(kHostSlot, seq);
+    if (seq != 0) {
+        registry::MarkAsked(seq);
+        SendSpent(kHostSlot, seq);
+    }
 }
 
 void Tick() {

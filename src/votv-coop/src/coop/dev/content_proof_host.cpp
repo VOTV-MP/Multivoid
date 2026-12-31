@@ -30,6 +30,7 @@ int g_keysSent = 0;   // the boards whose keys have been sent to the clients, in
 int BoardsWanted() {
     if (CurrentLeg() == Leg::Share) return 4;
     if (CurrentLeg() == Leg::PaperJoin) return 2;   // one paper drawn before the joiner's cut, one after
+    if (CurrentLeg() == Leg::PaperNew) return 2;    // two of the host's own, whose places in the save the new one must not take
     return CurrentLeg() == Leg::Hostile && CurrentArm() == Arm::SecondBoard ? 2 : 1;
 }
 

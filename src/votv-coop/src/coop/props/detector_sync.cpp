@@ -23,6 +23,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_sound.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -104,6 +105,9 @@ void ShowPulse(const N::DetectorPulsePayload& p) {
     if (me && MD::ShowPulse(me, at, normal, p.powr / 255.f)) ++g_counts.shown;
 }
 
+// The falloff of another player's beep. Null under the red arm, and when it could not be built (said once there).
+void* BeepFalloff(bool bare) { return bare ? nullptr : coop::prop_sound::NearFieldAttenuation(); }
+
 // Another player's detector beeps at its body, which a puppet that is not up yet does not give (counted, said once).
 void Beep(int slot, Remote& r) {
     void* const body = Body(slot);
@@ -115,7 +119,10 @@ void Beep(int slot, Remote& r) {
         }
         return;
     }
-    if (MD::PlayBeep(body, r.beeper, r.powr, r.found)) ++g_counts.beeps;
+    static const bool s_bare = coop::config::ResolveFlag(coop::config_registry::rows::detector_falloff_off);
+    void* const falloff = BeepFalloff(s_bare);
+    if (!falloff && !s_bare) return;   // no beep rather than one heard across the map
+    if (MD::PlayBeep(body, r.beeper, r.powr, r.found, falloff)) ++g_counts.beeps;
 }
 
 void Play(int slot, const N::DetectorPulsePayload& p) {
@@ -252,6 +259,8 @@ void OnPeerLeft(uint8_t slot) {
 }
 
 Counts Stats() { return g_counts; }
+
+void* BeeperOf(int slot) { return slot >= 0 && slot < static_cast<int>(N::kMaxPeers) ? g_remote[slot].beeper.Get() : nullptr; }
 
 void OnDisconnect() {
     if (g_counts.checks || g_counts.applied || g_counts.refusedReach || g_counts.refusedRate)

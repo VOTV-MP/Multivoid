@@ -1,5 +1,5 @@
-// coop/props/prop_act_critter.cpp -- the critters (family 34 of prop_act's registry, state kind 17): nine props whose own ticks,
-// rolls and touches the host's copy alone runs, their look told to every peer, and two client verbs the host runs.
+// coop/props/prop_act_critter.cpp -- the critters (family 34 of prop_act's registry, state kind 17): props whose own ticks,
+// rolls and touches the host's copy alone runs, their look told to every peer, and three client verbs the host runs.
 //
 // 0.9.0n. A duck hops unseen to a random point and quacks on a 60-300 s loop (and when it falls out of the world), and quacks at
 // action 4; a llama's scare timer launches it, its `h` set while its cry plays and its light shows; a dream plush's sphere sets the
@@ -7,8 +7,8 @@
 // past. An argm's use sets `taken`; a shrimp's hit feeds a radiant argem (`i`, a pulse, a hidden one revealed) and an unwise arir
 // (`i`, a `shrimp_e`, by its odds a slap: `i` to none and a punch within 2 m); a dirt clump fills a pot (`dirtlevel`, at 5 its full
 // kind); a shrimp's hit feeds an Arg2 (`size`, an egg past 25). A vaccine's `used` is the stock family's (state kind 12). Each ran on every
-// copy, each its own roll. Now a client's copy runs none of these bodies; a client's quack and argm take are asked (Apply::HostRun)
-// and run on the host's copy for the asker's body. The host's bodies that move the state are watched and tell it (coop/props/
+// copy, each its own roll. Now a client's copy runs none of these bodies; a client's quack, argm take and mining
+// hit (below) are asked (Apply::HostRun) and run on the host's copy for the asker's body. The host's bodies that move the state are watched and tell it (coop/props/
 // prop_act_state); a joiner takes it in the snapshot. The state is six bytes (prop_act_kit). Every peer runs a dream plush's sphere
 // for its own player alone. Ported from Ghezra/Multivoid's prop verb lane (#312-#349), whose 250 ms host sweep these replace.
 
@@ -22,9 +22,11 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
 
 #include "ue_wrap/core/call.h"
@@ -32,12 +34,15 @@
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cmath>
 #include <cstdint>
+#include <cstring>
 #include <optional>
 #include <unordered_map>
 
@@ -80,23 +85,34 @@ UE_FACT_FN(kRowPotDirt, "prop_act_critter", L"prop_emptyFillablePot_C",
            Declared);
 UE_FACT_FN(kRowPotBroken, "prop_act_critter", L"prop_emptyFillablePot_C", L"broken", Declared);
 UE_FACT_FN(kRowPotFire, "prop_act_critter", L"prop_emptyFillablePot_C", L"broken_fire", Declared);
+// A pickaxe's hit on a crystal or a vein (the iron vein's body is the coal vein's): it counts the hit and, past enough of them, drops
+// one ore where the hit struck and ends the prop with its last. The body reads its player's `holding_name` for the pickaxe. A crystal's
+// begin play rolls its `crystals`, a vein's its scale and its `coals`.
+UE_FACT_FN(kRowMineCrystal, "prop_act_critter", L"prop_radCrystal_C", L"damageByPlayer", Declared);
+UE_FACT_FN(kRowMineQuartz, "prop_act_critter", L"prop_radCrystal_quartz_C", L"damageByPlayer", Declared);
+UE_FACT_FN(kRowMineVein, "prop_act_critter", L"prop_coalVein_C", L"damageByPlayer", Declared);
 UE_FACT_FN(kRowArg2Hit, "prop_act_critter", L"prop_arg2_C",
            L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
 constexpr int kTagBase = 0x504D4B00;   // "PMK" + the watch's place
 
 // The classes of the state, in the order a prop's kind byte names them. The argem and the arir are found before the argm: a class
 // beneath the argm that is one of them is theirs.
-enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kKinds };
+enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVein, kCrystal, kQuartz, kKinds };
 constexpr const wchar_t* kClasses[] = {L"prop_duc_C", L"prop_llama_C", L"prop_dreamplush_C", L"prop_motionLight_C",
                                        L"prop_radArgem_C", L"prop_unwiseArir_C", L"prop_emptyFillablePot_C", L"prop_argm_C",
-                                       L"prop_arg2_C", nullptr};
-enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpEnd };   // verb[0]; neither takes an argument
-constexpr const char* kOpName[] = {"", "duck quack", "argm take"};
+                                       L"prop_arg2_C", L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C", nullptr};
+bool IsMined(int kind) { return kind == kVein || kind == kCrystal || kind == kQuartz; }
+constexpr const wchar_t* kPickaxe = L"prop_pickaxe_C";
+constexpr const wchar_t* kPickaxeRow = L"pickaxe";   // the `holding_name` the mined bodies ask for
+enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpMine, kOpEnd };   // verb[0]; a mining hit's struck point follows (three floats)
+constexpr const char* kOpName[] = {"", "duck quack", "argm take", "mining hit"};
 constexpr uint8_t kActUse = 4;
 constexpr uint8_t kOn = 1;              // a llama's `h`, a plush's `isevil`, a motion light shown, an argm taken
 constexpr int32_t kRadShown = 1 << 30;  // a hidden argem's reveal, in the radiant argem's value
 constexpr uint8_t kPotFull = 5;         // the dirt level at which a pot turns into its full kind
 constexpr int32_t kMaxSize = 0xFFFF;    // an Arg2's size, bounded for the receive check
+constexpr float kScaleUnit = 10000.f;   // a vein's scale in 1/10000ths: its X in the value's top 16 bits, its Y (and Z) in the low
+constexpr float kMineCm = 300.f;        // a mining hit strikes this near the prop's own place (a vein stands up to 2.5 times its size)
 constexpr float kSlapCm = 200.f;        // an unwise arir's slap reaches a body this near
 constexpr const char* kDead = "a client's verb on a critter runs on its own copy alone, unasked, and the copies diverge";
 constexpr const char* kTellDead = "a critter's own change on the host is told to no client, and a joiner's copy keeps the class default";
@@ -173,6 +189,20 @@ bool ReadKv(void* prop, K::Kv& kv) {
         kv.flags = static_cast<uint8_t>(kv.value & 0xFF);
         return true;
     }
+    case kVein: {
+        const ue_wrap::FVector sc = E::GetActorScale3D(prop);
+        const auto unit = [](float f) { return static_cast<uint32_t>(std::lround(std::fmin(std::fmax(f * kScaleUnit, 0.f), 65535.f))); };
+        const int32_t* const coals = K::IntAt(prop, L"coals");
+        kv.value = static_cast<int32_t>((unit(sc.X) << 16) | unit(sc.Y));
+        kv.flags = static_cast<uint8_t>(coals ? (*coals < 0 ? 0 : *coals > 0xFF ? 0xFF : *coals) : 0);
+        return true;
+    }
+    case kCrystal:
+    case kQuartz: {
+        const int32_t* const n = K::IntAt(prop, L"crystals");
+        kv.flags = static_cast<uint8_t>(n ? (*n < 0 ? 0 : *n > 0xFF ? 0xFF : *n) : 0);
+        return true;
+    }
     default: return false;
     }
 }
@@ -193,6 +223,9 @@ bool Valid(const uint8_t* buf, uint8_t len) {
     case kUnwise: return kv.value >= 0;
     case kPot:    return kv.flags <= kPotFull && kv.value == 0;
     case kArg2:   return kv.value >= 0 && kv.value <= kMaxSize && kv.flags == static_cast<uint8_t>(kv.value & 0xFF);
+    case kVein:   return (static_cast<uint32_t>(kv.value) >> 16) != 0 && (kv.value & 0xFFFF) != 0;
+    case kCrystal:
+    case kQuartz: return kv.value == 0;   // its ores left
     default:      return kv.flags <= kOn && kv.value == 0;
     }
 }
@@ -297,6 +330,17 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
             CC::CallParamlessNamed(prop, L"upd");
         }
         break;
+    case kVein: {
+        const uint32_t v = static_cast<uint32_t>(kv.value);
+        const float x = static_cast<float>(v >> 16) / kScaleUnit, y = static_cast<float>(v & 0xFFFF) / kScaleUnit;
+        E::SetActorScale3D(prop, ue_wrap::FVector{x, y, y});
+        if (int32_t* const coals = K::IntAt(prop, L"coals")) *coals = kv.flags;
+        break;
+    }
+    case kCrystal:
+    case kQuartz:
+        if (int32_t* const n = K::IntAt(prop, L"crystals")) *n = kv.flags;
+        break;
     default: break;
     }
     g_applying = nullptr;
@@ -313,9 +357,9 @@ bool ClientOwn(const sg::Call& c) {
 // CLIENT: the verb on a shared copy is asked of the host and cancelled here, whether or not the ask was sent (a refused ask is the
 // host's refusal, never a verb that runs on this copy); the red lets it run on this copy, unasked. Every caller has tested the
 // target is a shared element (ClientOwn).
-sg::Verdict AskHost(void* prop, uint8_t op) {
+sg::Verdict AskHost(void* prop, uint8_t op, const void* arg = nullptr, size_t argLen = 0) {
     if (AskOff()) return sg::Verdict::Run;
-    const bool ok = K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Critter, op);
+    const bool ok = K::Ask(prop, EL::ElementType::Prop, N::PropActFamily::Critter, op, arg, argLen);
     UE_LOGI("prop_act_critter: CLIENT %s of eid %u asked of the host (ok=%d)", kOpName[op], EidOf(prop), ok ? 1 : 0);
     return sg::Verdict::Cancel;
 }
@@ -330,6 +374,23 @@ sg::Verdict PreDucUse(const sg::Call& c) {
 }
 sg::Verdict PreArgm(const sg::Call& c) {
     return ClientOwn(c) && KindOf(c.object) == kArgm && !K::GetBool(c.object, L"taken") ? AskHost(c.object, kOpArgm) : sg::Verdict::Run;
+}
+// A pickaxe's hit of this machine's own player on a shared crystal or vein. A hit by anything else drops nothing (the body says its
+// hint and ends), so it runs here.
+sg::Verdict PreMine(const sg::Call& c) {
+    void* const me = coop::players::Registry::Get().Local();
+    void* const hand = coop::hand_item::LocalHandActor();
+    if (!ClientOwn(c) || K::ObjectParam(c, L"player") != me || !K::IsKind(hand, kPickaxe)) return sg::Verdict::Run;
+    if (N::Session* const s = K::Linked()) coop::hand_item::AnnounceHeldNow(*s, me, hand);   // a pickaxe just taken up is told first
+    static R::ParamOffset s_hit(L"hit");
+    const int32_t off = s_hit.Of(c.function), size = R::FindParamSize(c.function, L"hit");
+    ue_wrap::hit_result::Hit hit;
+    ue_wrap::FVector at{};
+    const uint8_t* const out = off >= 0 ? sg::OutParamPtr(c, off) : nullptr;
+    if (off >= 0 && size > 0 && ue_wrap::hit_result::Parse(out ? out : c.locals + off, size, &hit)) at = hit.location;
+    else E::TryGetActorLocation(c.object, at);
+    const float point[3] = {at.X, at.Y, at.Z};
+    return AskHost(c.object, kOpMine, point, sizeof(point));
 }
 // A body of the host's alone: a duck's tick, a llama's scare, a plush's fire and water, a light's sensor, the hits and touches.
 sg::Verdict PreHostOnly(const sg::Call& c) { return ClientOwn(c) && !GateOff() ? sg::Verdict::Cancel : sg::Verdict::Run; }
@@ -386,10 +447,41 @@ void PostUnwise(const sg::Call& c) {
 
 // ---- the host's half ----
 
-std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
+ue_wrap::FVector StruckPoint(const N::PropActRequestPayload& req) {
+    float p[3];
+    std::memcpy(p, &req.verb[1], sizeof(p));
+    return ue_wrap::FVector{p[0], p[1], p[2]};
+}
+
+// The game's own body for the asker's puppet, whose `holding_name` names the pickaxe the judge found in the asker's hand while it
+// runs: the ore is the host's birth, the prop's end its destroy, and the sounds go to the asker (the engine's feedback scope).
+bool Mine(void* prop, void* body, const ue_wrap::FVector& at) {
+    static R::InstanceOffset s_hold(L"holding_name");
+    const int32_t off = body ? s_hold.Of(body) : -1;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(prop), L"damageByPlayer"));
+    if (off < 0 || !f.valid() || !f.Set<void*>(L"player", body) ||
+        !ue_wrap::hit_result::Write(f, L"hit", prop, E::RootComponentOf(prop), at))
+        return false;
+    R::FName* const held = reinterpret_cast<R::FName*>(static_cast<char*>(body) + off);
+    const R::FName before = *held;
+    *held = ue_wrap::fname_utils::StringToFName(kPickaxeRow);
+    const bool ran = ue_wrap::Call(prop, f);
+    *held = before;
+    return ran;
+}
+
+std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
-    if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, 1)) return Tally::FitFamilyArg;
-    if (KindOf(prop) != (op == kOpQuack ? kDuc : kArgm)) return Tally::FitFamilyArg;
+    if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, op == kOpMine ? 1 + 3 * sizeof(float) : 1)) return Tally::FitFamilyArg;
+    if (op == kOpMine) {
+        ue_wrap::FVector own{};
+        if (!IsMined(KindOf(prop)) || !E::TryGetActorLocation(prop, own)) return Tally::FitFamilyArg;
+        const ue_wrap::FVector at = StruckPoint(req);
+        const float dx = at.X - own.X, dy = at.Y - own.Y, dz = at.Z - own.Z;
+        if (!(dx * dx + dy * dy + dz * dz <= kMineCm * kMineCm)) return Tally::FitFamilyArg;   // false for a NaN too
+        coop::hand_item::ApplyOwedNow(session, slot);
+        if (!coop::hand_item::HeldClassIsA(slot, kPickaxe)) return Tally::FitFamilyHand;
+    } else if (KindOf(prop) != (op == kOpQuack ? kDuc : kArgm)) return Tally::FitFamilyArg;
     if (op == kOpArgm && K::GetBool(prop, L"taken")) return Tally::FitFamilyRule;   // taken already
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Critter), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
@@ -404,6 +496,10 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         const uint32_t eid = EidOf(prop);
         ++g_quacks[eid];
         g_quacking[eid] = true;
+    } else if (op == kOpMine) {
+        const bool ran = Mine(prop, coop::prop_act_run::BodyOf(slot), StruckPoint(req));
+        UE_LOGI("prop_act_critter: HOST slot %u's %s ran (ok=%d)", static_cast<unsigned>(slot), kOpName[op], ran ? 1 : 0);
+        return ran;   // the body's watch told the state
     } else {
         K::SetBool(prop, L"taken", true);
     }
@@ -441,6 +537,9 @@ const PF::WatchDef kWatches[] = {
     {kRowPotDirt, kTagBase + 14, &PreHostOnly, "fillable pot dirt", kGateDead, &PostTell},
     {kRowPotBroken, kTagBase + 15, &PreHostOnly, "fillable pot break", kGateDead},
     {kRowPotFire, kTagBase + 16, &PreHostOnly, "fillable pot burn", kGateDead},
+    {kRowMineCrystal, kTagBase + 18, &PreMine, "crystal mining", kDead, &PostTell},
+    {kRowMineQuartz, kTagBase + 19, &PreMine, "quartz mining", kDead, &PostTell},
+    {kRowMineVein, kTagBase + 20, &PreMine, "vein mining", kDead, &PostTell},
     {kRowArg2Hit, kTagBase + 17, &PreHostOnly, "Arg2 feed", kGateDead, &PostTell},
 };
 

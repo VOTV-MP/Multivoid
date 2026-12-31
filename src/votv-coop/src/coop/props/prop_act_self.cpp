@@ -2,8 +2,8 @@
 // by the host. See coop/props/prop_act_self.h.
 //
 // 0.9.0n. A bunny egg's last bite (`eaten`) starts the easter bunny's anger, a bunnySpawner_C, if none runs; an eaten banana's
-// `eaten` spawns its husk where it was and a food box's the empty box; ATV_C::alarm, the car keys' locator, beeps and lights the
-// car on the presser's machine; a ritual knife's stab checks the altar_C beside its player (`check`: four runes of their kinds
+// `eaten` spawns its husk where it was, a food box's the empty box and a coffee's its cup; ATV_C::alarm, the car keys' locator,
+// beeps and lights the car on the presser's machine; a ritual knife's stab checks the altar_C beside its player (`check`: four runes of their kinds
 // there mint a lambert). Each ran on the machine that did it, so what it made stood there alone. Each names no prop the host could
 // judge (the egg and a hand's food are the eater's own, the keys work from anywhere, the altar is the level's), so the ask names
 // the asker's own player: the host refuses one that names another, and runs the verb at its own copy of that player (Apply::
@@ -69,14 +69,15 @@ using coop::prop_act_host::Tally;
 UE_FACT_FN(kRowEggEaten, "prop_act_self", L"prop_easteregg_bunnyOwn_C", L"eaten", Declared);
 UE_FACT_FN(kRowBananaEaten, "prop_act_self", L"prop_food_banana_C", L"eaten", Declared);
 UE_FACT_FN(kRowFoodBoxEaten, "prop_act_self", L"prop_foodBox_C", L"eaten", Declared);
+UE_FACT_FN(kRowCoffeeEaten, "prop_act_self", L"prop_food_coffeeCup_C", L"eaten", Declared);
 UE_FACT_FN(kRowCarAlarm, "prop_act_self", L"ATV_C", L"alarm", Declared);
 UE_FACT_FN(kRowAltarCheck, "prop_act_self", L"altar_C", L"check", Declared);
 UE_FACT_FN(kRowTimeclock, "prop_act_self", L"prop_timeclock_C", L"playerHandUse_RMB", Declared);
 constexpr int kTagEgg = 0x504D5301, kTagBanana = 0x504D5302, kTagFoodBox = 0x504D5303, kTagCar = 0x504D5304,
-              kTagAltar = 0x504D5305, kTagClock = 0x504D5306;   // "PMS" 1..6
+              kTagAltar = 0x504D5305, kTagClock = 0x504D5306, kTagCoffee = 0x504D5307;   // "PMS" 1..7
 
-// The ops (verb[0]). A leftover carries its food (byte 1: 1 a banana, 2 a food box) and the world food's element id (bytes 2..5,
-// little-endian; 0 for a food eaten from the hand); the others carry nothing.
+// The ops (verb[0]). A leftover carries its food (byte 1: 1 a banana, 2 a food box, 3 a coffee) and the world food's element id
+// (bytes 2..5, little-endian; 0 for a food eaten from the hand); the others carry nothing.
 enum Op : uint8_t { kOpBunny = 1, kOpLeftover, kOpCar, kOpAltar, kOpClock, kOpEnd };
 constexpr const char* kOpName[] = {"", "bunny egg's last bite", "eaten food's leftover", "car keys' alarm", "rune altar check",
                                    "time clock's press"};
@@ -86,10 +87,10 @@ constexpr const wchar_t* kEgg = L"prop_easteregg_bunnyOwn_C";
 constexpr const wchar_t* kKeys = L"prop_carKeys_C";
 constexpr const wchar_t* kKnife = L"prop_ritualKnife_C";
 constexpr const wchar_t* kTimeclock = L"prop_timeclock_C";
-constexpr uint8_t kBanana = 1, kFoodBox = 2;
-constexpr const wchar_t* kFoodClass[] = {nullptr, L"prop_food_banana_C", L"prop_foodBox_C"};
-constexpr const wchar_t* kFoodBase = L"prop_food_C";   // both descend from it
-constexpr const wchar_t* kLeftoverRow[] = {nullptr, L"banana_p", L"g_foodbox"};
+constexpr uint8_t kBanana = 1, kFoodBox = 2, kCoffee = 3;
+constexpr const wchar_t* kFoodClass[] = {nullptr, L"prop_food_banana_C", L"prop_foodBox_C", L"prop_food_coffeeCup_C"};
+constexpr const wchar_t* kFoodBase = L"prop_food_C";   // each descends from it
+constexpr const wchar_t* kLeftoverRow[] = {nullptr, L"banana_p", L"g_foodbox", L"cup"};
 constexpr const wchar_t* kSpawner = L"bunnySpawner_C";
 constexpr const wchar_t* kAltar = L"altar_C";
 constexpr uint32_t kCueCarAlarm = 144;    // the car keys' alarm, as the host sounded it: each copy sounds its own car
@@ -161,12 +162,12 @@ sg::Verdict AskHost(uint8_t op, const void* arg = nullptr, size_t argLen = 0) {
 // A bunny egg's last bite starts the bunny's anger on the host, not here.
 sg::Verdict PreEgg(const sg::Call&) { return K::IsClient() ? AskHost(kOpBunny) : sg::Verdict::Run; }
 
-// A banana or food box eaten here (from the world, in a replay of the eat; or from the hand) leaves its leftover on the host.
+// A banana, food box or coffee eaten here (from the world, in a replay of the eat; or from the hand) leaves its leftover on the host.
 sg::Verdict PreEaten(const sg::Call& c) {
     if (!K::IsClient()) return sg::Verdict::Run;
     EL::ElementId eid = EL::kInvalidId;
     const uint32_t world = PF::SharedTarget(c.object, EL::ElementType::Prop, eid) ? static_cast<uint32_t>(eid) : 0u;
-    uint8_t arg[5] = {c.tag == kTagBanana ? kBanana : kFoodBox};
+    uint8_t arg[5] = {c.tag == kTagBanana ? kBanana : c.tag == kTagCoffee ? kCoffee : kFoodBox};
     std::memcpy(arg + 1, &world, sizeof(world));
     return AskHost(kOpLeftover, arg, sizeof(arg));
 }
@@ -311,7 +312,7 @@ std::optional<Tally> JudgeAsk(N::Session& session, uint8_t slot, const N::PropAc
     if (!AnyPlayer() && (!own || static_cast<uint32_t>(own->GetId()) != req.eid || player != RU::BodyOf(slot))) return Tally::FitFamilyArg;
     if (op == kOpLeftover) {
         const Leftover l = LeftoverOf(req);
-        if (l.food != kBanana && l.food != kFoodBox) return Tally::FitFamilyArg;
+        if (l.food < kBanana || l.food > kCoffee) return Tally::FitFamilyArg;
         if (l.world == 0) {
             // The eat emptied the hand in the same call: the hand's last food, and one leftover to each hold.
             coop::hand_item::ApplyOwedNow(session, slot);
@@ -426,6 +427,7 @@ const PF::WatchDef kWatches[] = {
     {kRowEggEaten, kTagEgg, &PreEgg, "bunny egg's last bite", kDead},
     {kRowBananaEaten, kTagBanana, &PreEaten, "eaten banana's husk", kDead},
     {kRowFoodBoxEaten, kTagFoodBox, &PreEaten, "eaten food box's empty box", kDead},
+    {kRowCoffeeEaten, kTagCoffee, &PreEaten, "drunk coffee's cup", kDead},
     {kRowCarAlarm, kTagCar, nullptr, "car keys' alarm", kDead, &PostCar},
     {kRowAltarCheck, kTagAltar, &PreAltar, "rune altar check", kDead},
     {kRowTimeclock, kTagClock, &PreClock, "time clock's press", kDead},

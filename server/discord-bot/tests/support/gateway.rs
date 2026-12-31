@@ -125,7 +125,15 @@ impl Server {
                         1 => Some(json!({"op": 11})),
                         IDENTIFY => {
                             ready = true;
-                            let session = json!({"session_id": "s", "resume_gateway_url": self.url});
+                            let session = json!({
+                                "v": 10,
+                                "session_id": "s",
+                                "resume_gateway_url": self.url,
+                                "application": {"id": "1", "flags": 0},
+                                "guilds": [],
+                                "user": {"id": "1", "username": "bot", "discriminator": "0",
+                                    "avatar": null, "bot": true, "mfa_enabled": false},
+                            });
                             Some(self.dispatch("READY", session))
                         }
                         RESUME => {
