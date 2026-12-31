@@ -62,14 +62,17 @@ bool InSession() {
     return s && s->running();
 }
 
+// A puppet's step is refused with or without a running session, in and out alike: a puppet can still stand in a box when
+// the session ends, and a step out let through after its step in was refused would leave the box's count of the players in
+// it one short, and the console's screen dark.
 sg::Verdict OnInPre(const sg::Call& c) {
-    if (!InSession() || Stepper(c) != Who::Puppet) return sg::Verdict::Run;
+    if (Stepper(c) != Who::Puppet) return sg::Verdict::Run;
     ++g_counts.puppetSteps;
     return Red() ? sg::Verdict::Run : sg::Verdict::Cancel;
 }
 
 sg::Verdict OnOutPre(const sg::Call& c) {
-    return InSession() && !Red() && Stepper(c) == Who::Puppet ? sg::Verdict::Cancel : sg::Verdict::Run;
+    return !Red() && Stepper(c) == Who::Puppet ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
 // This player stepped in and the panel named itself on the terminal: it is the console shown from here on, as at its use.
