@@ -38,10 +38,11 @@ CFG_ENUM(switch_drill, "switch_drill", "dev", "off",
     "host drops an oil lamp and fuels it; the client walks to it and presses its action 4, which is cancelled on its copy and "
     "asked: the host's lamp must light and the client's copy read it lit: rig: VERDICT switch-oillamp PASS|FAIL|INVALID; red "
     "prop_switch_oil_lamp_off (client). remote: the refuse arm's walk with a wall light; the client then takes a TV remote "
-    "into its hand, links it to that lamp by the remote's left click and forges the ask from 15 m away, which must be "
-    "granted and light the host's lamp: rig: VERDICT switch-remote PASS|FAIL|INVALID; red prop_act_remote_reach_off (host). "
-    "remote_other: the same with the remote linked to a SECOND wall light; the ask must be refused as out of reach: rig: "
-    "VERDICT switch-remote-other PASS|FAIL|INVALID. It MUTATES "
+    "into its hand, links it to that lamp by the remote's left click and presses the lamp from 15 m away by the remote's own "
+    "right click, which must be granted and light the host's lamp: rig: VERDICT switch-remote PASS|FAIL|INVALID; reds "
+    "prop_act_remote_reach_off (host) and prop_act_remote_resend_off (client). remote_other: the remote linked to a SECOND wall "
+    "light, and a forged ask for the first, which must be refused as out of reach: rig: VERDICT switch-remote-other "
+    "PASS|FAIL|INVALID; red prop_act_remote_key_off (host). It MUTATES "
     "the world (props are dropped). Run it on a fresh host world.")
 CFG_FLAG(prop_switch_host_refuse, "prop_switch_host_refuse", "dev", false, "VOTVCOOP_PROP_SWITCH_HOST_REFUSE",
     "Developer red arm of the switch drill (switch_drill=press on both peers); the host. 1 refuses every ask of the "
@@ -80,3 +81,11 @@ CFG_FLAG(prop_act_remote_reach_off, "prop_act_remote_reach_off", "dev", false, "
     "Developer red arm of the switch drill (switch_drill=remote on both peers); the host. 1 judges a sender holding a linked "
     "TV remote with the reach, as any press, so the far ask is refused and the drill must FAIL. 0 = a held remote's press on "
     "its linked prop is taken from anywhere, as designed.")
+CFG_FLAG(prop_act_remote_resend_off, "prop_act_remote_resend_off", "dev", false, "VOTVCOOP_PROP_ACT_REMOTE_RESEND_OFF",
+    "Developer red arm of the switch drill (switch_drill=remote on both peers); the client. 1 does not send the held remote's "
+    "record again after its left click, so the host never sees the link, refuses the press, and the drill must FAIL. 0 = the "
+    "link reaches the host, as designed.")
+CFG_FLAG(prop_act_remote_key_off, "prop_act_remote_key_off", "dev", false, "VOTVCOOP_PROP_ACT_REMOTE_KEY_OFF",
+    "Developer red arm of the switch drill (switch_drill=remote_other on both peers); the host. 1 takes any linked remote for a "
+    "press on any prop, so the ask for a lamp the remote is not linked to is granted and the drill must FAIL. 0 = the link "
+    "must name the prop, as designed.")

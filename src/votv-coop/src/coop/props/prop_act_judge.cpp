@@ -46,6 +46,12 @@ bool RemoteReachOff() {
     return s;
 }
 
+// The TV remote's second red: a held remote that is linked at all is taken for a press on any prop of a remote's family.
+bool RemoteKeyOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_remote_key_off);
+    return s;
+}
+
 // Whether the slot's held TV remote is linked to `actor`. The link is the remote's own `objectKey`, written by its left click
 // while it is held and carried at names[1][0] of its save record (prop_tvremote_C getData, loadData). It is the guest's word: a
 // false one gains what the remote would have gained for that target, a switch of this family used from afar.
@@ -57,7 +63,7 @@ bool RemoteLinkedTo(uint8_t slot, void* actor) {
         return false;
     const std::wstring& link = rec->names[1][0];
     return !link.empty() && link != L"None" &&
-           ::_wcsicmp(link.c_str(), ue_wrap::prop::GetInteractableKeyString(actor).c_str()) == 0;
+           (RemoteKeyOff() || ::_wcsicmp(link.c_str(), ue_wrap::prop::GetInteractableKeyString(actor).c_str()) == 0);
 }
 
 // The live actor an element id names for a family's target type. A player's element holds no actor of its own (players::Registry

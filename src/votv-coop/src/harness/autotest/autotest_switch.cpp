@@ -450,7 +450,7 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke",
                toggle = arm == "toggle", level = arm == "level", bind = arm == "bindquiet", oil = arm == "oillamp";
     const D::Remote remote = arm == "remote" ? D::Remote::Linked : arm == "remote_other" ? D::Remote::Other : D::Remote::No;
-    if (smoke) coop::dev::drill_marker::Enable();
+    if (smoke || remote != D::Remote::No) coop::dev::drill_marker::Enable();
     const char* const tag = join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke
                           : toggle ? D::kTagToggle : level ? D::kTagLevel : bind ? D::kTagBind : oil ? D::kTagOilLamp
                           : remote == D::Remote::Linked ? D::kTagRemote : remote == D::Remote::Other ? D::kTagRemoteOther

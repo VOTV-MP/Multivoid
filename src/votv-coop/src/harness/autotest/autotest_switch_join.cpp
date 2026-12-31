@@ -3,8 +3,9 @@
 //         allows; there it forges a PropActRequest of the Switch family asking the lamp on: the host must refuse it once (out of
 //         reach), grant none, keep its lamp off, and the client must be told the refusal's reason. Red: prop_act_reach_off.
 //   remote  The same walk with a wall light; there the client takes a TV remote into its hand, links it to that light by
-//         its left click and forges the ask: it must be granted and the host's light lit. Red: prop_act_remote_reach_off.
-//         remote_other links the remote to a second wall light instead: the ask must be refused as out of reach.
+//         its left click and presses it by the remote's right click: it must be granted and the host's light lit. Reds:
+//         prop_act_remote_reach_off, prop_act_remote_resend_off. remote_other links the remote to a second wall light and
+//         forges the ask for the first: it must be refused as out of reach. Red: prop_act_remote_key_off.
 //   record  A client writes its lamp's switch on and publishes the copy's save record: at the record's land the host's lamp
 //         must still be off and no state told, the bit being the state kind's. Red: fieldmask_off, the record lane's keep.
 //   join    With the rig's --rejoin. The host cuts the returning client a world and only then switches the cast on, so the
@@ -22,6 +23,7 @@
 #include "harness/session_runtime.h"
 
 #include "coop/dev/drill_hand.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/hand_record_sync.h"
@@ -52,6 +54,7 @@
 
 namespace harness::autotest::switch_drill {
 
+namespace DM = coop::dev::drill_marker;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
 namespace E  = ue_wrap::engine;
@@ -112,6 +115,41 @@ bool LinkRemote(const char* tag, uint32_t linkEid) {
     return linked;
 }
 
+// CLIENT: the remote's own right click, which presses the prop it is linked to, and the host's answer to that press. False
+// with the verdict said.
+bool PressRemote(const char* tag, uint32_t eid, int& granted, int& reason) {
+    SW::Counts was{};
+    uint32_t refused = 0;
+    bool ran = false;
+    OnGameThread([&] {
+        was = SW::Read();
+        refused = RQ::dev::RefusedCount(coop::net::PropActReason::Reach);
+        void* const me = coop::players::Registry::Get().Local();
+        void* const remote = coop::hand_item::LocalHandActor();
+        if (!me || !remote) return;
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(remote), L"playerHandUse_RMB"));
+        ran = f.valid() && f.Set<void*>(L"player", me) && ue_wrap::Call(remote, f);
+    });
+    uint32_t asked = was.asked;
+    OnGameThread([&] { asked = SW::Read().asked; });
+    if (!ran || asked == was.asked) {
+        Decide(tag, RV::Outcome::Invalid, "the remote's right click asked nothing of the host");
+        return false;
+    }
+    if (!WaitGT("the host's answer to the remote's press", kStepSec, [&] {
+            const SW::Counts c = SW::Read();
+            return c.replies > was.replies && c.lastReplyEid == eid;
+        })) {
+        PS::Mark("end", "I the host answered nothing for the remote's press");
+        return false;
+    }
+    bool far = false;
+    OnGameThread([&] { far = RQ::dev::RefusedCount(coop::net::PropActReason::Reach) != refused; });
+    granted = far ? 0 : 1;
+    reason = far ? static_cast<int>(coop::net::PropActReason::Reach) : 0;
+    return true;
+}
+
 }  // namespace
 
 void RunRefuseHost(Remote remote) {
@@ -147,6 +185,8 @@ void RunRefuseHost(Remote remote) {
         return;
     }
     UE_LOGI("switch-drill: HOST dropped the lamp eid %u beside itself", eid);
+    uint32_t words = 0;
+    OnGameThread([&] { words = DM::Count(DM::Tag::kSwitchSmoke); });
     PS::Mark("placed", std::to_string(eid) + " " + std::to_string(linkEid));
     std::string walked;
     if (!Await(tag, "away", kWalkSec, walked)) return;
@@ -163,15 +203,28 @@ void RunRefuseHost(Remote remote) {
         return;
     }
     UE_LOGI("switch-drill: HOST sees the client's puppet %.0f cm from the lamp (client measured %s cm)", puppetCm, walked.c_str());
-    // The judge reads the link off the host's record of the sender's hand: the ask waits until that record names it.
-    if (remote != Remote::No && !WaitGT("the client's linked TV remote on the host", kStepSec, [&] {
+    // The judge reads the link off the host's record of the sender's hand. The client's word is behind its record on the one
+    // ordered lane, so once it is here and no record waits, what the host holds of that hand is what it will judge by. A
+    // remote_other ask proves the key compare only where that record names the other lamp.
+    if (remote != Remote::No) {
+        if (!WaitGT("the client's word behind its remote's record", kStepSec, [&] {
+                return DM::Count(DM::Tag::kSwitchSmoke) > words && coop::hand_item::HeldClassIs(1, kRemoteClass) &&
+                       coop::hand_record_sync::Settled(1);
+            })) {
+            PS::Mark("end", "I the host never had the client's word behind its remote's record");
+            return;
+        }
+        bool linked = false;
+        OnGameThread([&] {
             const auto* const rec = coop::hand_record_sync::StoredRecord(1);
             const std::wstring key = ue_wrap::prop::GetInteractableKeyString(PropOf(linkEid));
-            return coop::hand_item::HeldClassIs(1, kRemoteClass) && rec && rec->names.size() > 1 && !rec->names[1].empty() &&
-                   !key.empty() && ::_wcsicmp(rec->names[1][0].c_str(), key.c_str()) == 0;
-        })) {
-        PS::Mark("end", "I the host never saw the client's TV remote with its link");
-        return;
+            linked = rec && rec->names.size() > 1 && !rec->names[1].empty() && !key.empty() &&
+                     ::_wcsicmp(rec->names[1][0].c_str(), key.c_str()) == 0;
+        });
+        if (remote == Remote::Other && !linked) {
+            Decide(tag, RV::Outcome::Invalid, "the host's record of the client's remote does not name the other lamp");
+            return;
+        }
     }
     PS::Mark("far");
     std::string said;
@@ -284,13 +337,32 @@ void RunRefuseClient(Remote remote) {
                awayCm, kMinAwayCm);
         return;
     }
-    // The director empties a hand before a walk, so the remote is taken and linked once it is over.
-    if (remote != Remote::No && !LinkRemote(tag, linkEid)) return;
+    // The director empties a hand before a walk, so the remote is taken and linked once it is over. The word goes once the
+    // link's record is sent.
+    if (remote != Remote::No) {
+        if (!LinkRemote(tag, linkEid)) return;
+        bool said = false;
+        if (WaitGT("the remote's record sent", kStepSec, [] { return !coop::hand_record_sync::LaneCountsNow().ownPending; }))
+            OnGameThread([&] { said = DM::Send(harness::session_runtime::Session(), DM::Tag::kSwitchSmoke, 1); });
+        if (!said) {
+            Decide(tag, RV::Outcome::Invalid, "the client's word behind its remote's record could not be sent");
+            return;
+        }
+    }
     char away[32];
     std::snprintf(away, sizeof(away), "%.0f", awayCm);
     UE_LOGI("switch-drill: CLIENT stands %s cm from the lamp", away);
     PS::Mark("away", away);
     if (!Await(tag, "far", kStepSec, text)) return;
+    if (remote == Remote::Linked) {
+        int granted = 0, reason = 0;
+        if (!PressRemote(tag, eid, granted, reason)) return;
+        Sw pressed;
+        OnGameThread([&] { pressed = ReadSw(SwitchedOf(eid, cast), cast); });
+        PS::Mark("answered", SwText(pressed) + " " + std::to_string(granted) + " " + std::to_string(reason));
+        UE_LOGI("switch-drill: REFUSE DONE on client");
+        return;
+    }
     // The ask no press made, forged as a raw request: its reply matches no pending ask, so the stale-reply seam holds it.
     uint32_t stale0 = 0;
     OnGameThread([&] { stale0 = RQ::dev::LastStaleReply().count; });

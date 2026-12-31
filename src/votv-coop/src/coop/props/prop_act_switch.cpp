@@ -519,7 +519,11 @@ void PostBeacon(const sg::Call& c) {
 }
 
 // The held remote's record is read and sent again after its left click; the lane takes it only for this player's own hand item.
-void PostRemoteLink(const sg::Call& c) { coop::hand_record_sync::NoteHeldItemChanged(c.object); }
+// The drill's red (a developer knob, off) sends none.
+void PostRemoteLink(const sg::Call& c) {
+    static const bool s_red = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_remote_resend_off);
+    if (!s_red) coop::hand_record_sync::NoteHeldItemChanged(c.object);
+}
 
 // The head of a spotlight was made: on the host its state is told; on a client the state held for the tripod, which had no head to
 // land on, is written now.
