@@ -11,14 +11,18 @@ CFG_FLAG(hand_tool_beam_twice, "hand_tool_beam_twice", "dev", false, "VOTVCOOP_H
 CFG_FLAG(hand_tool_ask_off, "hand_tool_ask_off", "dev", false, "VOTVCOOP_HAND_TOOL_ASK_OFF",
     "Developer red arm of the held tool drill's throw arm (the CLIENT): never set. This client does not ask the host to fire "
     "a gun it syncs when it hits hard, so the host fires nothing and the drill must say FAIL.")
+CFG_FLAG(hand_tool_beam_delivery_off, "hand_tool_beam_delivery_off", "dev", false, "VOTVCOOP_HAND_TOOL_BEAM_DELIVERY_OFF",
+    "Developer red arm of the held tool drill (the HOST): never set. An arir gun beam's hit on a guest's player is not "
+    "delivered to that guest, so the guest beside the struck host is not hurt and the drill must say FAIL.")
 CFG_ENUM(hand_tool_drill, "hand_tool_drill", "dev", "off", "off|play|join|throw", "VOTVCOOP_HAND_TOOL_DRILL",
     "Drill (every peer, the same value): a client's held tool is seen by everyone. The host's verdict is 'rig: VERDICT htool "
     "PASS|FAIL|INVALID'. play (a host and one client): slot 1 takes a flamethrower, lights and releases it, takes a crank "
     "flashlight and cranks it, then takes an arir gun, opens it, fires it at a rock the host lays 16 m from it, puts it away "
-    "and takes it out again still open; the host's copy of its hand must show the flame active, then not, the crank and the "
+    "and takes it out again still open, and at last fires it at the host's player; the host's copy of its hand must show the flame active, then not, the crank and the "
     "open gun, the host must fire the shot and hit the rock, slot 1's own machine must have refused no damage for that "
-    "beam, and the gun taken out open must be open on the host. join (a host and two clients): slot 1 "
+    "beam, the gun taken out open must be open on the host, and the last shot must hurt the host's player and, by one delivered hit, "
+    "slot 1's own, which stands beside it. join (a host and two clients): slot 1 "
     "keeps its flame lit and slot 2, joining after, must see it on its copy. throw (a host and one client): slot 1 takes the "
     "syncing of an arir gun the host lays ahead of it, walks away and runs the gun's hard hit, and the host must fire it. "
-    "Reds (slot 1): hand_tool_show_off, hand_tool_beam_twice, hand_tool_ask_off (throw). It MUTATES the world (the flame burns and the beam breaks what they reach). Lines tagged "
+    "Reds: hand_tool_show_off, hand_tool_beam_twice, hand_tool_ask_off (throw) on slot 1, hand_tool_beam_delivery_off on the host. It MUTATES the world (the flame burns and the beam breaks what they reach). Lines tagged "
     "[HTOOL-DRILL].")

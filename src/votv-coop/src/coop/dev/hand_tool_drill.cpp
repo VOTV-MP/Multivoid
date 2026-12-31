@@ -12,6 +12,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/player_damage.h"  // DeliveredCount
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/hand_tool_show.h"
@@ -24,6 +25,7 @@
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop_fire.h"  // ReadImpactHealth
+#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
@@ -77,7 +79,8 @@ constexpr const wchar_t* kGunRow = L"arirGun_0";   // the row of the gun that fi
 constexpr const wchar_t* kGunCls = L"prop_arirGun_weapon_C";
 constexpr const wchar_t* kRockCls = L"prop_rock_C";
 constexpr float kRockCm = 1600.f;    // the rock's distance from the client's puppet: a beam hurts within 10 m of its hit
-constexpr float kAimDot = 0.998f;    // the puppet's synced view looks at the rock
+constexpr float kAimDot = 0.998f;    // the puppet's synced view looks at what it fires at
+constexpr float kPairCm = 600.f;     // the two players' farthest apart for one beam to hurt both
 // The throw arm: the gun's place ahead of the client's puppet (within a claim's reach), the walk away from it and the least
 // distance from it the client hits at.
 constexpr float kLooseCm = 200.f;
@@ -85,10 +88,11 @@ constexpr float kWalkCm = 1500.f;
 constexpr float kClearCm = 1200.f;
 constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 
-// The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake after Release; the client TakeGun, Open, Opening, Aim, Shot,
-// Stow, Retake after Crank.
+// The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold after Release; the client
+// TakeGun, Open, Opening, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold after Crank.
 enum class Step {
     Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Joiner, Done,
+    PlayerAim, PlayerShot, PlayerTold,
     // The throw arm: the host lays the gun, names it, waits for the client clear, then for its hit; the client takes the
     // gun's syncing, walks away and hits.
     LooseName, LooseClear, LooseHit, LooseSync, LooseWalk, LooseFire
@@ -97,7 +101,8 @@ Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
 HT::Counts g_base{};
 ue_wrap::CachedObjRef g_rock;   // HOST
-float g_health = 0.f;
+float g_health = 0.f;           // the rock's (host), then this peer's own player's
+uint32_t g_delivered = 0;       // HOST: hits delivered to guests before the shot at its own player
 FVector g_rockAt{};
 ue_wrap::inventory::EquipRecord g_gun;   // CLIENT: its open gun's hand record, to take it out again
 ue_wrap::CachedObjRef g_loose;           // HOST: the throw arm's gun
@@ -146,6 +151,17 @@ bool ClearSpot(void* body, const FVector& from, const FVector& forward, float di
     }
     return false;
 }
+
+// Whether slot 1's synced view looks at `at`.
+bool LooksAt(coop::RemotePlayer& rp, const FVector& at) {
+    FVector eye{};
+    if (!rp.TryGetEyePosition(eye)) return false;
+    const FVector d = rp.GetSyncedAimDirection(), to{at.X - eye.X, at.Y - eye.Y, at.Z - eye.Z};
+    const float dot = d.X * to.X + d.Y * to.Y + d.Z * to.Z;
+    return dot > 0.f && dot * dot >= kAimDot * kAimDot * (to.X * to.X + to.Y * to.Y + to.Z * to.Z);
+}
+
+bool OwnHealth(float& out) { return ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &out); }
 
 // The rock after the shot: gone, hurt or moved. The beam's damage is in by the time the client's word about it is read.
 bool RockHit() {
@@ -260,11 +276,8 @@ void HostTick(N::Session& s, Arm arm) {
     case Step::Aim: {
         if (!DC::SeenHas("htool c1 aimed")) break;
         // The shot is aimed by the puppet's synced view, which crosses apart from the chat: wait until it looks at the rock.
-        FVector eye{}, at{};
-        if (!rp || !rp->valid() || !rp->TryGetEyePosition(eye) || !E::TryGetActorLocation(g_rock.Get(), at)) break;
-        const FVector d = rp->GetSyncedAimDirection(), to{at.X - eye.X, at.Y - eye.Y, at.Z - eye.Z};
-        const float dot = d.X * to.X + d.Y * to.Y + d.Z * to.Z;
-        if (dot <= 0.f || dot * dot < kAimDot * kAimDot * (to.X * to.X + to.Y * to.Y + to.Z * to.Z)) break;
+        FVector at{};
+        if (!rp || !rp->valid() || !E::TryGetActorLocation(g_rock.Get(), at) || !LooksAt(*rp, at)) break;
         if (!ue_wrap::prop::ReadImpactHealth(g_rock.Get(), g_health))
             return End(RV::Outcome::Invalid, "the drill's rock has no health to read");
         g_rockAt = at;
@@ -302,8 +315,49 @@ void HostTick(N::Session& s, Arm arm) {
             return End(RV::Outcome::Fail, "the client took its arir gun out open and the host holds no open state for it");
         bool opened = false, moving = false;
         if (!AG::ReadOpen(coop::hand_item::MirrorActorForSlot(1), opened, moving) || !opened) break;
-        return End(RV::Outcome::Pass, "the client's flame, crank, open gun and shot were shown, the shot's hits were the "
-                                      "host's alone, and the gun taken out open was shown open");
+        DC::Say("htool aim host");
+        Next(Step::PlayerAim);
+        return;
+    }
+    case Step::PlayerAim: {
+        if (!DC::SeenHas("htool c1 on host")) break;
+        FVector me{}, them{};
+        if (!rp || !rp->valid() || !E::TryGetActorLocation(coop::players::Registry::Get().Local(), me) ||
+            !E::TryGetActorLocation(rp->GetActor(), them))
+            break;
+        const float dx = me.X - them.X, dy = me.Y - them.Y, dz = me.Z - them.Z;
+        if (dx * dx + dy * dy + dz * dz > kPairCm * kPairCm)
+            return End(RV::Outcome::Invalid, "the two players stand too far apart for one beam to hurt both");
+        if (!LooksAt(*rp, me)) break;
+        if (!OwnHealth(g_health)) return End(RV::Outcome::Invalid, "the host's own health does not read");
+        g_base = HT::GetCounts();
+        g_delivered = coop::player_damage::DeliveredCount();
+        DC::Say("htool fire at me");
+        Next(Step::PlayerShot);
+        return;
+    }
+    case Step::PlayerShot: {
+        // The client's cue left ahead of its word on the same lane, so the host has fired by now or refused.
+        if (!DC::SeenHas("htool c1 fired at you")) break;
+        if (HT::GetCounts().cues == g_base.cues)
+            return End(RV::Outcome::Fail, "the client fired at the host's player and the host fired nothing");
+        float health = 0.f;
+        if (!OwnHealth(health) || health >= g_health)
+            return End(RV::Outcome::Invalid, "the host's beam left the host's player unhurt");
+        DC::Say("htool saw hurt");
+        Next(Step::PlayerTold);
+        return;
+    }
+    case Step::PlayerTold: {
+        std::string hurt;
+        if (!DC::SeenRestOf("htool c1 hurt=", &hurt)) break;
+        const uint32_t sent = coop::player_damage::DeliveredCount() - g_delivered;
+        if (hurt != "1" || sent != 1)
+            return End(RV::Outcome::Fail, "the client stands within the beam's reach: hurt=" + hurt +
+                                              ", hits delivered to it=" + std::to_string(sent) + " (wanted 1 and 1)");
+        return End(RV::Outcome::Pass, "the client's flame, crank, open gun and shot were shown, the shots' hits were the "
+                                      "host's alone, the gun taken out open was shown open, and a shot at the host's player "
+                                      "hurt it and, once, the client beside it");
     }
     case Step::Joiner: {
         // The joiner reads no chat from before it came, so it is told once its world is up.
@@ -508,6 +562,30 @@ void ClientTick(Arm arm, uint8_t me) {
         bool opened = false, moving = false;
         const bool open = AG::ReadOpen(coop::hand_item::LocalHandActor(), opened, moving) && opened;
         DC::Say(std::string("htool c1 retaken open=") + (open ? "1" : "0"));
+        Next(Step::PlayerAim);
+        return;
+    }
+    case Step::PlayerAim: {
+        if (!DC::SeenHas("htool aim host")) return;
+        coop::RemotePlayer* const host = coop::players::Registry::Get().Puppet(0);
+        FVector at{};
+        if (!host || !host->valid() || !E::TryGetActorLocation(host->GetActor(), at)) return;
+        E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), at));
+        DC::Say("htool c1 on host");
+        Next(Step::PlayerShot);
+        return;
+    }
+    case Step::PlayerShot:
+        if (!DC::SeenHas("htool fire at me")) return;
+        if (!OwnHealth(g_health) || !RunHandVerb(L"playerHandUse_LMB", player)) return Next(Step::Done);
+        DC::Say("htool c1 fired at you");
+        Next(Step::PlayerTold);
+        return;
+    case Step::PlayerTold: {
+        // The host's delivery left ahead of this word on the same lane.
+        if (!DC::SeenHas("htool saw hurt")) return;
+        float health = 0.f;
+        DC::Say(std::string("htool c1 hurt=") + (OwnHealth(health) && health < g_health ? "1" : "0"));
         Next(Step::Done);
         return;
     }

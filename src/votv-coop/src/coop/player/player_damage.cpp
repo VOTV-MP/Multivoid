@@ -455,8 +455,11 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
     // no mirror resolves, so the hit travels as a nameless one (a null source), as the walker's does. An arir gun's beam is
     // one too, whoever fired it: its body runs on the host alone (coop/props/hand_tool_show), so this delivery is the
     // struck player's only hit. Any other caller of a shot class, the host's own gun's, is refused as every non-creature is.
-    const bool hostedShot =
-        !punch && (coop::shots::hosted::IsMadeActor(c.callerObject) || ue_wrap::arir_gun::IsBeam(c.callerObject));
+    // [dev] hand_tool_beam_delivery_off, the held tool drill's host red: a beam is no hitter here, so a struck guest is
+    // never told.
+    static const bool s_noBeam = coop::config::ResolveFlag(coop::config_registry::rows::hand_tool_beam_delivery_off);
+    const bool hostedShot = !punch && (coop::shots::hosted::IsMadeActor(c.callerObject) ||
+                                       (!s_noBeam && ue_wrap::arir_gun::IsBeam(c.callerObject)));
     if (!hostedShot && !coop::creature_hit::IsDelivered(c.callerObject)) return;
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
