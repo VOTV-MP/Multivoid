@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "coop/player/player_profile_store.h"  // SetFiles, what a backup takes of a set
+#include "coop/player/player_profile_types.h"  // SetFiles, what a backup takes of a set
 #include "player_profile_record.h"  // co-located: the line a `behind` folder carries
 
 #include <cstddef>

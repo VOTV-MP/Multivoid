@@ -7,7 +7,7 @@
 
 #pragma once
 
-#include "coop/player/player_profile_store.h"  // Storage, what the host is told
+#include "coop/player/player_profile_types.h"  // Found, Why, and Storage, what the host is told
 #include "player_profile_owed.h"  // co-located: what a save froze that did not reach its file
 #include "player_profile_sets.h"  // co-located: the folders the sets stand in
 

@@ -16,9 +16,10 @@
 
 #pragma once
 
+#include "coop/player/player_profile_types.h"  // Found, Why, Storage, SetFiles
+
 #include <cstddef>
 #include <cstdint>
-#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -62,12 +63,7 @@ using AmendFn = bool (*)(const std::string& guid, std::vector<uint8_t>& blob);
 bool SetAmender(AmendFn fn);
 
 // The newest profile of `guid`: the one held in memory, else the file (FNV-verified, falling back
-// to the .bak of the last good file when the file is bad or gone). A corrupt file never yields unverified bytes, and it
-// is NOT the same answer as no file: Absent is the first-join test, Unreadable is a returning player
-// whose profile is still on disk. Busy: the set of the loaded save is not reachable yet, or this player's file is there
-// and cannot be opened: ask again. HeldBack: this player was held back in this world (HoldBack, or a file that did not
-// read and could not be moved aside); nothing of theirs is held or written.
-enum class Found { Yes, Absent, Unreadable, Busy, HeldBack };
+// to the .bak of the last good file when the file is bad or gone). A corrupt file never yields unverified bytes.
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 
 // This player's stored profile did not read, or was written by a build this one cannot parse.
@@ -78,9 +74,6 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 // held or written for the rest of this hosted world: a starter kit streamed back must not overwrite what is
 // there. Returns what the host is told of it, translated: a format whose %1$s is the player's name.
 const char* Quarantine(const std::string& guid);
-
-// Why nothing of a player's is held or written for the rest of this hosted world.
-enum class Why : uint8_t { NotSetAside, CannotOpen, Newer, NotKept };
 
 // Holds the GUID back until another world is hosted: nothing of theirs is held or written, Get answers HeldBack and their
 // files stay as they are, also once they can be read, so no item comes out twice. The first reason stands. Returns what
@@ -117,12 +110,6 @@ void DuplicateSlot(const std::wstring& from, const std::wstring& to);
 // folder does not resolve. For a drill that stands a stale file there. Any thread.
 std::wstring ProfileDirOf(const std::wstring& slot);
 
-// The files of one save's stored inventories that a backup takes: its profile files and its record.
-struct SetFiles {
-    std::wstring slot;
-    std::vector<std::filesystem::path> files;
-};
-
 // The sets a backup made while the save `slot` is hosted takes: that save's and its main save's, one without a file left
 // out. False when a folder could not be read to its end. Any thread.
 bool SetsForBackup(const std::wstring& slot, std::vector<SetFiles>& out);
@@ -147,7 +134,8 @@ void MarkWorldGathered();
 // step that fails leaves that directory marked as not a set; a save made while the loaded set is not reachable leaves only
 // that mark. What does not land keeps these bytes whatever a later gather holds, and Tick tries it again, under that name's
 // slot lock once the live world is elsewhere. It ends written, or when a new save takes the name, another world is saved
-// over it, this world is saved back to it after another name, or another game holds it. Get gives back what is owed to the live world's slot.
+// over it, this world is saved back to it after another name, or another game holds it. Get gives back what is owed to the
+// live world's slot.
 size_t CutToDisk(const std::wstring& writtenSlot);
 
 // Once a tick on the game thread: see a new world, make sure of its set, and every 2 s try again what did not reach a saved
@@ -157,9 +145,7 @@ void Tick();
 // Tries now what did not reach a saved file: at a session's stop and at the process's orderly end. Game thread.
 void Flush();
 
-// What the host has to be told of storing, each once: what the guests carry did not go with a save and is tried again, or
-// is stored now after that. Quiet: nothing to say.
-enum class Storage : uint8_t { Quiet, NotStored, Stored };
+// What the host has to be told of storing, each once.
 Storage TakeStorageNews();
 
 // The loaded save's set was taken from another save and the host has not been told. TakeAdoptionNews gives that save's name
