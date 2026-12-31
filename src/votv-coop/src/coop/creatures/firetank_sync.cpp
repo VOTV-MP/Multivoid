@@ -192,7 +192,10 @@ bool OnCue(const N::EventCuePayload& p) {
     return true;
 }
 
-bool IsFlame(void* actor) { return IsClass(actor, L"flamethrower_C"); }
+bool IsFlame(void* actor) {
+    // A big gas can carries a flamethrower_C too, so the flame's parent is asked.
+    return IsClass(actor, L"flamethrower_C") && IsClass(ue_wrap::engine::ParentActorOf(actor), kTank);
+}
 
 bool IgniteDue(void* flame, uint8_t slot) {
     if (!IsFlame(flame)) return true;

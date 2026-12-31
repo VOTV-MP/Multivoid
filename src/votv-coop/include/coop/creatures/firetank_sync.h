@@ -44,10 +44,11 @@ void OnMirrorMaterialized(void* actor, const uint8_t* birth, uint8_t len);
 // CLIENT: the host's flame went on or off. False when the cue is not this lane's.
 bool OnCue(const coop::net::EventCuePayload& payload);
 
-// Whether `actor` is a Firetank's flame, whose copy burns nobody.
+// Whether `actor` is the flame of a Firetank (a flamethrower_C whose parent actor is a firetank_C), whose copy burns
+// nobody.
 bool IsFlame(void* actor);
 
-// HOST: whether an ignite `flame` made on the body of `slot` is to be sent now. Always true for an actor that is no flame.
+// HOST: whether an ignite `flame` made on the body of `slot` is to be sent now. Always true for anything else.
 bool IgniteDue(void* flame, uint8_t slot);
 
 void OnDisconnect();

@@ -131,6 +131,7 @@ UE_FACT_FN(kRowFiretankBoxParts, "spawn_authority", L"firetankDeploy_C", L"spawn
 UE_FACT_FN(kRowFiretankUpdate, "spawn_authority", L"firetank_C", L"Update", Declared);
 UE_FACT_FN(kRowFiretankMoveTo, "spawn_authority", L"firetank_C", L"moveTo", Declared);
 UE_FACT_FN(kRowFiretankSense, "spawn_authority", L"firetank_C", L"senseUpdate", Declared);
+UE_FACT_FN(kRowFiretankSensePawn, "spawn_authority", L"firetank_C", L"sensePawn", Declared);
 UE_FACT_FN(kRowFiretankFire, "spawn_authority", L"firetank_C", L"fire", Declared);
 UE_FACT_FN(kRowFiretankSeeBegin, "spawn_authority", L"firetank_C",
            L"BndEvt__testTank_seeZone_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
@@ -327,12 +328,13 @@ constexpr Row kRows[] = {
     {&kRowGhostcarBox,                    "ghostcarSpawner.box"},
     // The Firetank and its box (coop/creatures/firetank_sync). The box's spawnParts bears its parts and the Firetank, and
     // the host's cross. A copy's begin play builds its wheels and arms its timers, whose bodies are refused: Update and
-    // moveTo drive it, senseUpdate and the two sight overlaps find its target, fire lights its flame, and the three
-    // overlaps and hits shove and damage what it meets. Its engine's start, its speech and its rattle stay.
+    // moveTo drive it, senseUpdate, sensePawn and both sight overlaps find its target, fire lights its flame, and the
+    // three overlaps and hits shove and damage what it meets. Its engine's start, its speech and its rattle stay.
     {&kRowFiretankBoxParts,               "firetankDeploy.spawnParts"},
     {&kRowFiretankUpdate,                 "firetank.Update"},
     {&kRowFiretankMoveTo,                 "firetank.moveTo"},
     {&kRowFiretankSense,                  "firetank.senseUpdate"},
+    {&kRowFiretankSensePawn,              "firetank.sensePawn"},
     {&kRowFiretankFire,                   "firetank.fire"},
     {&kRowFiretankSeeBegin,               "firetank.seeZoneBegin"},
     {&kRowFiretankSeeEnd,                 "firetank.seeZoneEnd"},
