@@ -8,7 +8,8 @@
 
 #include "coop/build_trust/build_trust.h"
 #include "coop/net/http_client.h"
-#include "coop/net/lobby_announcer.h"
+#include "coop/net/lobby_facts.h"
+#include "coop/net/lobby_request.h"
 #include "announce_body.h"  // co-located: BodyCuts
 
 #include <atomic>
@@ -40,14 +41,11 @@ void SayOwnRelay(const RelayChoice& choice, const std::string& turnUri);
 // The master's own error word of a refusal ("proof-required"), empty when the body has none.
 std::string ErrorWord(const http::Response& resp);
 
-// The field NAMES of a request body (never a value), as one log line, and the count of those that carried a code to a
-// master that must not have one (create and beat).
-void NoteFields(const char* route, const std::string& masterUrl, const std::string& body, std::string* lastFields);
-
-// The shape of a body: true for the listed one (lobby_announcer.cpp).
+// The shape of a body: true for the listed one.
 bool ListedShape(bool listed);
 int64_t SteadyNowMs();
-// Says once a hosting that a body was cut to its byte budget (lobby_announcer.cpp).
+// Says once a hosting that a body was cut to its byte budget; ForgetCuts begins a hosting.
 void NoteCuts(const BodyCuts& cuts);
+void ForgetCuts();
 
 }  // namespace coop::net::lobby

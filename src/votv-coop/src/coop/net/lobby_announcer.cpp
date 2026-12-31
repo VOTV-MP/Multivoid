@@ -4,8 +4,6 @@
 #include "coop/net/beat_gap.h"
 
 #include "coop/build_trust/build_trust.h"
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
 #include "coop/net/http_client.h"
 #include "coop/net/master_slots.h"  // ServicesOffFor -- no new listing while online services are off
 #include "coop/net/player_limit.h"  // Max -- the lobby's players_max
@@ -35,9 +33,6 @@ namespace J = coop::net::jsonu;
 // this one carries the host's whole signed claim.
 using coop::build_trust::BuildClaim;
 using coop::build_trust::ReadBuildClaim;
-
-// A body that went over its byte budget says so once a hosting; reset by each Host(), which begins one.
-std::atomic<bool> g_cutSaid{false};
 
 // The reach word of an answer: the master's own check of this host (server/src/lobby/reach.rs `word`). A word that is
 // absent or not one of these is Unknown: an old master says none, and no notice is raised for it.
@@ -84,22 +79,6 @@ void SendLeave(const std::string& url, const std::string& sessionId, const std::
 
 }  // namespace
 
-// The shape of a body: a hidden row's is the short one, except under the drill's control-fields defect, which sends the listed body for it.
-bool ListedShape(bool listed) {
-    return listed || coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_hidden_sends);
-}
-
-int64_t SteadyNowMs() {
-    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-// With counts only: a nick and a description are not for the log.
-void NoteCuts(const BodyCuts& cuts) {
-    if (!cuts.any() || g_cutSaid.exchange(true)) return;
-    UE_LOGW("lobby: a body past its %zu byte budget was cut -- description %s, %zu of %zu players dropped", kBodyBudget,
-            cuts.descDropped ? "dropped" : "kept", cuts.playersDropped, cuts.playersTotal);
-}
-
 LobbyAnnouncer::~LobbyAnnouncer() { Stop(); }
 
 std::string LogId(const std::string& lobbyId, bool listed) {
@@ -138,7 +117,7 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     // or after ours, including one that completed inside the lead-in) is a bump we did not make and
     // cancels the create.
     const uint64_t gen = entryGen + 1;
-    g_cutSaid.store(false);  // a new hosting says its first cut again
+    ForgetCuts();  // a new hosting says its first cut again
     reach_.store(Reach::Unknown, std::memory_order_release);  // a new hosting is told nothing yet
     info.gen = gen;
     const http::Response resp =
@@ -231,11 +210,6 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
 std::string LobbyAnnouncer::OwnLobbyId() const {
     std::lock_guard<std::mutex> lk(mu_);
     return active_.load() ? lobbyId_ : std::string();
-}
-
-bool CodesAllowedFor(const std::string& masterUrl) {
-    if (http::IsCleartextOffLoopback(masterUrl)) return false;
-    return !(masterUrl.rfind("http://", 0) == 0 && coop::config::ResolveFlag(::coop::config_registry::rows::k2_insecure_local));
 }
 
 subscription::SubscriberList<const HeldCodeEvent&> heldCodeEvents{"lobby_announcer.heldCode"};

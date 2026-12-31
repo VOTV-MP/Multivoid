@@ -6,8 +6,8 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/build_number.h"
-#include "coop/net/lobby_announcer.h"  // what this file defines of the drill's readers
 #include "coop/net/lobby_proof.h"
+#include "coop/net/lobby_request.h"
 #include "coop/net/master_slots.h"  // OriginOf: which switch governs a contact this master asks for
 #include "coop/net/online_services.h"
 #include "coop/net/peer_identity.h"  // LocalIdentityString -- the identity joiners dial
@@ -17,7 +17,7 @@
 #include "json_util.h"  // internal, co-located in src/coop/net/ (not a public API header)
 #include "ue_wrap/core/log.h"
 
-#include <mutex>
+#include <chrono>
 
 namespace coop::net::lobby {
 namespace {
@@ -26,14 +26,8 @@ namespace J = coop::net::jsonu;
 
 using coop::build_trust::BuildClaim;
 
-// How many requests carried a join code or its tag to a cleartext master off this machine (CodeFieldsSentToCleartext).
-std::atomic<uint32_t> g_codeToCleartext{0};
-
-// The field names of the last create ("host") and the last beat ("beat") this process sent, as NoteFields saw them; a name only, so
-// a drill reads what a body carried without a value reaching a log or a record.
-std::mutex g_fieldsMu;
-std::string g_fieldsHost;
-std::string g_fieldsBeat;
+// A body that went over its byte budget says so once a hosting; reset by each Host(), which begins one.
+std::atomic<bool> g_cutSaid{false};
 
 // The POST /v1/host body of a request: the first announce and every re-announce build it here, so
 // a re-announced lobby carries the same identity, claim, facts and (current) listing as the first, within
@@ -166,56 +160,29 @@ Challenge FetchChallenge(const AnnounceRequest& r, bool sessionOwned, std::strin
 
 }  // namespace
 
+// The shape of a body: a hidden row's is the short one, except under the drill's control-fields defect, which sends the listed body for it.
+bool ListedShape(bool listed) {
+    return listed || coop::config::ResolveFlag(::coop::config_registry::rows::k2_red_hidden_sends);
+}
+
+int64_t SteadyNowMs() {
+    return std::chrono::duration_cast<std::chrono::milliseconds>(std::chrono::steady_clock::now().time_since_epoch()).count();
+}
+
+void ForgetCuts() { g_cutSaid.store(false); }
+
+// With counts only: a nick and a description are not for the log.
+void NoteCuts(const BodyCuts& cuts) {
+    if (!cuts.any() || g_cutSaid.exchange(true)) return;
+    UE_LOGW("lobby: a body past its %zu byte budget was cut -- description %s, %zu of %zu players dropped", kBodyBudget,
+            cuts.descDropped ? "dropped" : "kept", cuts.playersDropped, cuts.playersTotal);
+}
+
 // The master's own error word of a refusal ("proof-required"), empty when the body has none. A word reaches the page and the hint, so it
 // is cut to the length of the words a master speaks (32, as the join by code reads them) and drawn as any master text is.
 std::string ErrorWord(const http::Response& resp) {
     J::Json j;
     return J::ParseObject(resp.body, j) ? J::ShownText(J::StrN(j, "error", 32)) : std::string();
-}
-
-// The field NAMES of a request body (never a value), as one log line, and the count of those that carried a code to a master that must
-// not have one. This is what a hidden row's "no names, no description" and an insecure master's "no code" are read from, in the log and
-// by the drill. `lastFields` (a beat's own, kept by the caller) says a repeated set once, so a beat every 30 s is not a line every 30 s.
-void NoteFields(const char* route, const std::string& masterUrl, const std::string& body, std::string* lastFields) {
-    J::Json j;
-    if (!J::ParseObject(body, j)) return;
-    std::string names, said;   // `said` is what the record keeps: an empty description says nothing, and is not a name in it
-    bool code = false;
-    for (auto it = j.begin(); it != j.end(); ++it) {
-        if (it.key() == "code" || it.key() == "codeTag") code = true;
-        if (!names.empty()) names += ",";
-        names += it.key();
-        if (it.key() == "desc" && it.value().is_string() && it.value().get<std::string>().empty()) continue;
-        if (!said.empty()) said += ",";
-        said += it.key();
-    }
-    {
-        std::lock_guard<std::mutex> lk(g_fieldsMu);
-        if (std::string(route) == "host") g_fieldsHost = said;
-        else if (std::string(route) == "beat") g_fieldsBeat = said;
-    }
-    if (code && !CodesAllowedFor(masterUrl)) {
-        g_codeToCleartext.fetch_add(1, std::memory_order_relaxed);
-        UE_LOGE("lobby: a %s request carried a join code to a cleartext master off this machine", route);
-    }
-    if (names.empty()) return;   // the challenge's "{}": nothing to name
-    if (lastFields) {
-        if (*lastFields == names) return;
-        *lastFields = names;
-    }
-    UE_LOGI("lobby: sent %s fields: %s", route, names.c_str());
-}
-
-uint32_t CodeFieldsSentToCleartext() { return g_codeToCleartext.load(std::memory_order_relaxed); }
-
-std::string SentFieldNames(const std::string& route) {
-    std::lock_guard<std::mutex> lk(g_fieldsMu);
-    return route == "host" ? g_fieldsHost : route == "beat" ? g_fieldsBeat : std::string();
-}
-
-void ClearSentFields(const std::string& route) {
-    std::lock_guard<std::mutex> lk(g_fieldsMu);
-    (route == "host" ? g_fieldsHost : g_fieldsBeat).clear();
 }
 
 void SayOwnRelay(const RelayChoice& choice, const std::string& turnUri) {
