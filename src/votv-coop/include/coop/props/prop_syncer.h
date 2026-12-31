@@ -76,6 +76,8 @@ enum class Count : uint8_t {
 uint32_t CountOf(Count c);
 // Refusals the host answered, by `refusal` (a PropSyncRefusal value; one past the last reads 0).
 uint32_t RefusedBy(uint8_t refusal);
+// The refusal's name, as the client's own line says it; "?" past the last.
+const char* RefusalName(uint8_t refusal);
 }  // namespace dev
 
 }  // namespace coop::prop_syncer

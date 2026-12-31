@@ -528,6 +528,10 @@ uint32_t RefusedBy(uint8_t refusal) {
     return refusal < coop::net::kPropSyncRefusalCount ? g_refused[refusal] : 0;
 }
 
+const char* RefusalName(uint8_t refusal) {
+    return refusal < coop::net::kPropSyncRefusalCount ? kRefusalName[refusal] : "?";
+}
+
 }  // namespace dev
 
 }  // namespace coop::prop_syncer

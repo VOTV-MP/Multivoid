@@ -66,6 +66,7 @@ void* Ridden(void* me, void* hand) {
 
 // What this player's seat and beam claimed at the last tick.
 ue_wrap::CachedObjRef g_ridden, g_beamed;
+uint32_t g_passes = 0;   // [dev] Passes()
 
 // Lets go of the prop `was` holds when neither of this tick's claims is on it: a prop sat on and held at once stays
 // claimed while either lasts.
@@ -96,7 +97,10 @@ void Tick(ClaimFn claim, LetGoFn letGo) {
     if (g_beamed.Get() != beam) g_beamed.Set(beam);
     if (ride) claim(ride, coop::net::PropSyncReason::Ride);
     if (beam) claim(beam, coop::net::PropSyncReason::Tool);
+    if (me) ++g_passes;
 }
+
+uint32_t Passes() { return g_passes; }
 
 void OnDisconnect() {
     g_ridden.Reset();

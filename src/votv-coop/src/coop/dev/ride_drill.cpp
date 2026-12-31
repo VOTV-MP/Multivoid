@@ -5,14 +5,19 @@
 // row, and says done once its row has ended. A FAIL of a rest is decided on that word, behind the row's End; a bound only
 // says INVALID.
 //
+// The sled is the host's first: it sits on it, its own claim stands as a row, it gets off, and at the next ride pass the row
+// must be let go, or slot 1 could never claim the sled. A row still claimed there is a FAIL at once.
+//
 // The hung seat does not come to rest of itself: slot 1 sits on it while the host still coasts it, so its claim has to take
-// that row over. A refused claim is a FAIL the moment it is answered; a coast that had ended first is INVALID, since nothing
-// was taken over.
+// that row over. A claim refused as host_authored is a FAIL the moment it is answered, and so is a ride pass that sent no
+// claim; any other refusal is INVALID under its name, out_of_reach excepted, after which the claim is sent again. A coast
+// that had ended first is INVALID, since nothing was taken over.
 
 #include "coop/dev/ride_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/config/list_knob.h"
 #include "coop/dev/drill_fails.h"  // a red run's failed cases
 #include "coop/dev/drill_ground.h"
 #include "coop/dev/drill_hand.h"
@@ -79,9 +84,9 @@ enum class Arm : uint8_t { Off, Ride, Beam, All };
 // let go and its row has ended; kOutlived before that kDone when the row did not end; kStuck with a step when it could not
 // go on; kOther with the element id of what its beam holds in the box's place (0 for no prop). Of the hung seat: kRefused,
 // its claim over the coast was refused; kLate, the coast had ended before it could sit; kUnclaimed, it sits and claimed
-// nothing.
+// nothing; kDenied with the PropSyncRefusal its claim met, or 0 when it was neither granted nor refused.
 constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8, kSeen = 9, kDone = 10, kOutlived = 11,
-                   kOther = 12, kRefused = 13, kLate = 14, kUnclaimed = 15;
+                   kOther = 12, kRefused = 13, kLate = 14, kUnclaimed = 15, kDenied = 16;
 constexpr int32_t  kZero = 0x800000;       // a coordinate in cm crosses in 24 bits, from here
 constexpr uint64_t kBoundMs = 240000;
 constexpr uint64_t kGuestBoundMs = 40000;
@@ -125,7 +130,10 @@ float g_turned = 0.f, g_lastYaw = 0.f;
 bool g_matched = false;          // HOST: its copy has been at slot 1's last rest
 bool g_holding = false;          // SLOT 1: it sits on the prop, or its beam holds it
 int g_copyState = -1;            // SLOT 1: what SayCopy said last
-uint32_t g_refusedBase = 0;      // SLOT 1: the claims refused as host_authored when it sat on the hung seat
+uint32_t g_refusedBase[coop::net::kPropSyncRefusalCount] = {};   // SLOT 1: each refusal's count when it sat on the hung seat
+uint32_t g_sentBase = 0;         // SLOT 1: the claims sent by then
+uint32_t g_passBase = 0;         // the ride claim's passes when slot 1 sat on the hung seat; HOST: at its sit and get-off
+bool g_hostRode = false;         // HOST: it has sat on the sled and got off, and its row was let go
 int g_takeover = -1;             // HOST, the hung seat: slot 1's row was taken from the coast (1), opened after it (0)
 bool g_coasting = false;         // HOST, the hung seat: the host coasted it at the last tick
 size_t g_unclaimed = 0;          // HOST: the sits without a claim it has judged
@@ -151,6 +159,11 @@ const Case& Now() { return Beam() ? kBox : kRides[g_case]; }
 size_t Cases() { return CurrentArm() == Arm::Beam ? 1 : CurrentArm() == Arm::All ? 4 : 3; }
 size_t RestsPerCase() { return Beam() ? 2 : 1; }
 bool GoingOn() { return coop::config::ResolveString(::coop::config_registry::rows::ride_red) != "off"; }
+// Whether the host's own leg on the sled runs before slot 1's turn: not under the red that claims no ride.
+bool HostRides() {
+    return !Beam() && g_case == 0 && !g_hostRode &&
+           !coop::config::ListHas(coop::config::ResolveString(::coop::config_registry::rows::ride_red), "ride");
+}
 
 void Go(int step) {
     g_step = step;
@@ -247,6 +260,56 @@ void WatchCoast(void* prop) {
     g_coasting = coast;
 }
 
+// HOST: a row of the host's own, held by a verb's claim, stands on `prop`.
+bool HostRowClaimed(void* prop) {
+    const auto eid = static_cast<uint32_t>(coop::prop_element_tracker::GetPropElementIdForActor(prop));
+    coop::prop_drive_host::CoastCause cause{};
+    return coop::prop_drive_host::IsDriven(prop) && !coop::prop_drive_host::OpenCoastCause(eid, cause) &&
+           coop::prop_drive_host::ClientSyncerOf(eid) == 0;
+}
+
+// The player's own sit on `seat`; true when the game says it sits there.
+bool SitOn(void* me, void* seat, const ue_wrap::FVector& at) {
+    void* const box = DG::NearestOf(L"sitBox_C", at, 200.f);
+    void* on = nullptr;
+    return box && PS::Sit(me, seat, box, false) && E::ReadMainPlayerSittingOn(me, on) && on == seat;
+}
+
+// HOST: its own leg on the sled, ahead of slot 1's turn: it sits, its row stands claimed, it gets off, and the next ride
+// pass must have let the row go.
+void HostRideTick() {
+    void* const me = coop::players::Registry::Get().Local();
+    void* const prop = g_prop.Get();
+    ue_wrap::FVector at{};
+    if (!me || !prop || !E::TryGetActorLocation(prop, at) || Past(kBoundMs))
+        return End(RV::Outcome::Invalid, "the host could not go on with its own ride of the %s, at its step %d", Now().name,
+                   g_step);
+    if (g_step == 10) {
+        if (!SitOn(me, prop, at)) return End(RV::Outcome::Invalid, "the host could not sit on the %s", Now().name);
+        g_passBase = coop::ride_claim::Passes();
+        return Go(11);
+    }
+    if (g_step == 11) {
+        if (coop::ride_claim::Passes() == g_passBase) return;
+        if (!HostRowClaimed(prop))
+            return End(RV::Outcome::Invalid, "the host sat on the %s and no row of its own claim is open", Now().name);
+        UE_LOGI("[RIDE-DRILL] [H] %s: the host sits on it, its row claimed", Now().name);
+        PS::Unsit(me);
+        g_passBase = coop::ride_claim::Passes();
+        return Go(12);
+    }
+    void* on = nullptr;
+    if (E::ReadMainPlayerSittingOn(me, on) && on == prop) {   // not off yet: the pass that counts comes after
+        g_passBase = coop::ride_claim::Passes();
+        return;
+    }
+    if (coop::ride_claim::Passes() == g_passBase) return;
+    if (HostRowClaimed(prop)) return End(RV::Outcome::Fail, "the %s: the host's claim outlived its ride", Now().name);
+    UE_LOGI("[RIDE-DRILL] [H] %s: the host is off it, its row let go", Now().name);
+    g_hostRode = true;
+    Go(2);
+}
+
 void HostTick(coop::net::Session& s) {
     if (Now().hangs && g_step >= 3 && g_prop.Get()) WatchCoast(g_prop.Get());
     if (!Heard(kRefused).empty())
@@ -268,6 +331,13 @@ void HostTick(coop::net::Session& s) {
     }
     if (const auto stuck = Heard(kStuck); !stuck.empty())
         return End(RV::Outcome::Invalid, "slot 1 could not go on with the %s, at its step %u", Now().name, stuck[0]);
+    if (const auto denied = Heard(kDenied); !denied.empty()) {
+        if (denied[0])
+            return End(RV::Outcome::Invalid, "slot 1's claim of the %s was refused as %s", Now().name,
+                       coop::prop_syncer::dev::RefusalName(static_cast<uint8_t>(denied[0])));
+        return End(RV::Outcome::Invalid, "slot 1's claim of the %s was neither granted nor refused", Now().name);
+    }
+    if (g_step >= 10) return HostRideTick();
     switch (g_step) {
     case 0: {
         if (!coop::host_world_settle::Settled() || !GuestIn(s)) return;
@@ -295,6 +365,7 @@ void HostTick(coop::net::Session& s) {
             if (Past(kBoundMs)) End(RV::Outcome::Invalid, "the %s got no element id", Now().name);
             return;
         }
+        if (HostRides()) return Go(10);
         // Slot 1 stands beside a seat, or 15 m from the box and faces it.
         if (!coop::teleport_client::OrderToPose(s, 1, g_stand, {0.f, 0.f, 0.f}))
             return End(RV::Outcome::Invalid, "slot 1 could not be sent to the %s", Now().name);
@@ -370,6 +441,37 @@ void SayCopy(void* copy, bool atBound) {
     g_copyState = state;
     UE_LOGI("[RIDE-DRILL] [C] %s step %d%s: its copy %d, driven by the host %d, authored here %d", Now().name, g_step,
             atBound ? " at its bound" : "", copy ? 1 : 0, driven ? 1 : 0, authored ? 1 : 0);
+}
+
+// SLOT 1, on the hung seat: true once its claim over the coast is granted. A claim out waits for its answer; what the
+// answer says, or a ride pass that sent none, is told to the host.
+bool SeatClaimed(void* me, uint32_t eid) {
+    namespace CS = coop::prop_syncer::dev;
+    const CS::EntryState state = CS::EntryOf(eid).state;
+    if (state != CS::EntryState::None) return state == CS::EntryState::Syncing;
+    const auto reach = static_cast<uint8_t>(coop::net::PropSyncRefusal::OutOfReach);
+    for (uint8_t why = 1; why < coop::net::kPropSyncRefusalCount; ++why) {
+        if (why == reach || CS::RefusedBy(why) == g_refusedBase[why]) continue;
+        UE_LOGW("[RIDE-DRILL] [C] %s: the claim was refused as %s", Now().name, CS::RefusalName(why));
+        Say(kDenied, why);
+        Go(99);
+        return false;
+    }
+    // The host's puppet of slot 1 may not be beside the seat yet: the claim is sent again by itself.
+    if (CS::RefusedBy(reach) != g_refusedBase[reach] || coop::ride_claim::Passes() == g_passBase) return false;
+    if (CS::CountOf(CS::Count::ClaimsSent) != g_sentBase) {
+        UE_LOGW("[RIDE-DRILL] [C] %s: claims were sent, and none of its own is open or refused", Now().name);
+        Say(kDenied, 0);
+        Go(99);
+        return false;
+    }
+    UE_LOGW("[RIDE-DRILL] [C] %s: slot 1 sits on it and claimed nothing", Now().name);
+    Say(kUnclaimed);
+    PS::Unsit(me);
+    g_holding = false;
+    ++g_case;
+    Go(0);
+    return false;
 }
 
 // Slot 1 cannot go on: the host says so.
@@ -464,10 +566,8 @@ void ClientTick() {
     void* const prop = g_prop.Get();
     if (g_step > 1 && !prop) return Stuck("its copy is gone");
     if (g_step > 1) SayCopy(prop, false);
-    const auto refused = [] {
-        return coop::prop_syncer::dev::RefusedBy(static_cast<uint8_t>(coop::net::PropSyncRefusal::HostAuthored));
-    };
-    if (g_holding && !beam && Now().hangs && refused() > g_refusedBase) {
+    const auto hostAuthored = static_cast<uint8_t>(coop::net::PropSyncRefusal::HostAuthored);
+    if (g_holding && !beam && Now().hangs && coop::prop_syncer::dev::RefusedBy(hostAuthored) > g_refusedBase[hostAuthored]) {
         UE_LOGW("[RIDE-DRILL] [C] %s: the host refused the claim as host_authored, its stream %d on slot 1's copy", Now().name,
                 coop::prop_drive_stream::IsParked(prop) ? 1 : 0);
         Say(kRefused);
@@ -494,7 +594,12 @@ void ClientTick() {
             return;
         }
         if (!beam && !hung && driven) return;   // every other seat is sat on once the host's coast of it has ended
-        if (hung) g_refusedBase = refused();
+        if (hung) {   // what the claim's answer is read against, from before the sit
+            namespace CS = coop::prop_syncer::dev;
+            for (uint8_t why = 0; why < coop::net::kPropSyncRefusalCount; ++why) g_refusedBase[why] = CS::RefusedBy(why);
+            g_sentBase = CS::CountOf(CS::Count::ClaimsSent);
+            g_passBase = coop::ride_claim::Passes();
+        }
         g_prop.Set(copy);
         g_from = at;
         g_turned = 0.f;
@@ -509,15 +614,15 @@ void ClientTick() {
         } else {
             // A swing hangs: with its seat on the ground the sit's own trace strikes the floor. It is sat on from a lift.
             if (Now().hangs) E::SetActorLocation(copy, {at.X, at.Y, at.Z + kHangCm});
-            void* const box = DG::NearestOf(L"sitBox_C", at, 200.f);
-            void* on = nullptr;
-            const bool ran = box && PS::Sit(me, copy, box, false);
-            if (!ran || !E::ReadMainPlayerSittingOn(me, on) || on != copy) {
+            if (!SitOn(me, copy, at)) {
+                void* const box = DG::NearestOf(L"sitBox_C", at, 200.f);
+                void* on = nullptr;
                 ue_wrap::FVector place{};
                 if (box) E::TryGetActorLocation(box, place);
+                E::ReadMainPlayerSittingOn(me, on);
                 UE_LOGI("[RIDE-DRILL] [C] sit box %d at (%.0f,%.0f,%.0f), the %s at (%.0f,%.0f,%.0f) pitch %.0f roll %.0f, slot 1 at "
-                        "(%.0f,%.0f,%.0f), the sit ran %d, on it %d, on another %d", box ? 1 : 0, place.X, place.Y, place.Z, Now().name,
-                        at.X, at.Y, at.Z, g_fromRot.Pitch, g_fromRot.Roll, mine.X, mine.Y, mine.Z, ran ? 1 : 0, on == copy ? 1 : 0,
+                        "(%.0f,%.0f,%.0f), on it %d, on another %d", box ? 1 : 0, place.X, place.Y, place.Z, Now().name, at.X, at.Y,
+                        at.Z, g_fromRot.Pitch, g_fromRot.Roll, mine.X, mine.Y, mine.Z, on == copy ? 1 : 0,
                         on && on != copy ? 1 : 0);
                 return Stuck("the sit was refused");
             }
@@ -526,16 +631,8 @@ void ClientTick() {
         return Go(2);
     }
     case 2: {
+        if (!beam && Now().hangs && !SeatClaimed(me, eids[g_case])) return;
         if (!Past(1500)) return;
-        // The claim is made every tick slot 1 sits, so by now the hung seat is authored here or its claim was answered.
-        if (!beam && Now().hangs && !coop::prop_syncer::AuthorsActorHere(prop)) {
-            UE_LOGW("[RIDE-DRILL] [C] %s: slot 1 sits on it and claimed nothing", Now().name);
-            Say(kUnclaimed);
-            PS::Unsit(me);
-            g_holding = false;
-            ++g_case;
-            return Go(0);
-        }
         if (!CallOn(beam ? coop::hand_item::LocalHandActor() : prop, beam ? L"playerHandUse_LMB" : Now().key, beam ? nullptr : &down,
                     beam ? me : nullptr))
             return Stuck("the key did not run");

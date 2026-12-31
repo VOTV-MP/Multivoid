@@ -39,6 +39,9 @@ void Tick(ClaimFn claim, LetGoFn letGo);
 // Session end: what was claimed is forgotten with the rows.
 void OnDisconnect();
 
+// [dev] The calls of Tick that found this machine's player, for a drill that waits for the next one. Game thread.
+uint32_t Passes();
+
 // HOST: slot `slot`'s hand has a physgun.
 bool HandHasBeam(uint8_t slot);
 
