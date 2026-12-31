@@ -21,6 +21,7 @@ std::vector<Pending>& Wanted();        // the wanted-state asks pending, oldest 
 // ---- prop_act_replay.cpp ----
 void TickPending();   // the unsent commits, a parked replay (dev) and the 10 s bound of an open record
 void ResetReplay();   // the unsent commits, the latch, the expired requests, the counters and the drill hooks cleared
-void AddExpired(const Pending& rec, bool superseded);   // a request whose reply is still to come and is answered late; a superseded wanted ask is only counted
+// The ask is withdrawn from the host and kept for a reply already on its way; a superseded wanted ask's reply is only counted.
+void GiveUp(const Pending& rec, bool superseded);
 
 }  // namespace coop::prop_act_request::detail

@@ -60,6 +60,7 @@ constexpr uint32_t kCapJudged = 2;
 constexpr uint32_t kFloodRefusedUnready = kFlood - kCapJudged;
 constexpr uint16_t kForgedCommitId = 40000;   // an id the client never asked with
 constexpr uint16_t kRequestId = 1;
+constexpr uint16_t kUnaskedAbortId = 2;   // one past the ask: an abort of it takes nothing back
 // The last host-band id: never allocated in a fresh world, so a request for it names no prop.
 constexpr EL::ElementId kUnusedEid = EL::kHostRangeSize - 1;
 constexpr auto kFailBound = std::chrono::seconds(180);   // a failure bound, never a wait
@@ -206,11 +207,11 @@ void ClientTarget(coop::net::Session* s, Arm a) {
             if (ClientWaitedTooLong()) ClientEnd(a, "FAIL", "the host never said the abort was taken");
             return;
         }
-        if (!SendCommit(s, kRequestId, 0, g_ceid)) {
+        if (!SendCommit(s, kUnaskedAbortId, 0, g_ceid)) {
             ClientEnd(a, "INCONCLUSIVE", "the second abort was not sent");
             return;
         }
-        UE_LOGI("[HOSTILE-DRILL] %s sent the same abort again", ArmName(a));
+        UE_LOGI("[HOSTILE-DRILL] %s sent an abort of an ask it never made", ArmName(a));
         g_cstep = CStep::Done;
         return;
     }

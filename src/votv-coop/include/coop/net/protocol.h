@@ -4123,6 +4123,9 @@ static_assert(sizeof(PropActReplyPayload) == 6, "PropActReplyPayload must be 6 b
 // other prop's commit carries none (a snack's commit outside this, or a 2 on another prop, is malformed and kept as one).
 // An Omega put-on's commit of 1 says the replay left the row worn on the client's copy and its hand without that hold,
 // and carries no flags; the Omega is never destroyed. An Omega take-off has no commit: the host applies it at the grant.
+// A 0 also takes back an ask its client gave up, answered or not; its `flags` are then 0, or kPropActWithdrawnForNewer
+// where a newer ask of the same target follows, and the host then sends no state back.
+inline constexpr uint8_t kPropActWithdrawnForNewer = 1;
 struct PropActCommitPayload {
     uint16_t id;         // 2 -- the granted request's id
     uint8_t  committed;  // 1 -- 0 aborted, 1 the prop is gone on the client, 2 a snack's copy lives

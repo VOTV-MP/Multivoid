@@ -27,6 +27,12 @@ struct Queued {
 constexpr int kWaitCauses = static_cast<int>(WaitCause::kCount);
 constexpr int kCommitSteps = 7;
 
+// The pace heads are taken off a slot's queue at: one bucket for the prop verbs and every family that names no pace, and one for each
+// family that does (Family::serveBudget). A player taking props one after another clicks several items a second, and
+// the old 4 at once and 2 a second slowed every act past the first second to one per 500 ms (Ghezra/Multivoid issue 45); the queue's
+// cap, one held act per player and this bucket bound what a sender costs.
+constexpr coop::net::IntentBudget kBudget{16.0f, 8.0f};
+
 struct Slot {
     coop::net::IntentQueue<Queued> queue;
     uint32_t answered[coop::net::kPropActReasons] = {};
@@ -41,6 +47,8 @@ struct Slot {
     uint64_t headSinceMs = 0;      // when the present head first waited; 0 while it has not
     WaitCause headCause = WaitCause::NotReady;   // what it waited for last
     uint32_t waitSaid = 0;         // a bit per cause a slow head has been named for
+    bool askedAny = false;         // the occupant has sent an ask, and `newestAsk` is the last one's id
+    uint16_t newestAsk = 0;
 };
 
 // ---- prop_act_host.cpp ----
@@ -64,5 +72,6 @@ void NoteHeadWaits(Slot& sl, WaitCause cause);   // the head stays: counted by c
 // After a serve: the head `headId` that was offered and still stands, named once per cause when it has waited long.
 void SaySlowHead(uint8_t slot, Slot& sl, uint16_t headId);
 void SayHeadLeft(uint8_t slot, Slot& sl, const Queued& q, const char* outcome);   // the head leaves the queue, answered
+void SayLeft(uint8_t slot, const Queued& q, const char* outcome);   // an ask leaves the queue: said when it waited long
 
 }  // namespace coop::prop_act_host::detail

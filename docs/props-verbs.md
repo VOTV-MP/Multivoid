@@ -51,6 +51,10 @@ cause for each player (not ready, another ask's reservation, no body, contents o
 judged at all). A client whose ask got no answer in ten seconds logs how many messages the host has sent since: on the ordered
 lane, how many of those were the join's own snapshot, and on the fast lane `[?]`.
 
+The host queues two asks per player (a family may name more) and refuses the next. An ask a client gives up (ten seconds
+without an answer, or a newer wish for the same target) is withdrawn at once, by a `PropActCommit` of 0: the host takes it out
+of the queue, or ends the reservation of a grant that was on its way, so it stops counting against the player `[?]`.
+
 ## Ghezra/Multivoid's families
 
 Ghezra/Multivoid carried about forty more props on a lane of its own (#312-#349), with its own judge and a 250 ms host sweep

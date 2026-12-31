@@ -6,7 +6,8 @@
 //
 // The queue's Wait is the mid-join answer: a request before the sender's world is ready, before its body has a pose
 // or while it holds a reservation stays at the head of its queue, and every one of those ends by the client's own
-// event. The reservation has no timer on the host: the commit, the abort or the sender's departure ends it.
+// event. The reservation has no timer on the host: the commit, the abort or the sender's departure ends it. A client
+// that gives an ask up withdraws it with the abort's word, and one still queued leaves the queue.
 
 #pragma once
 
@@ -36,9 +37,10 @@ void RunSelftest();                               // the pure decisions, once pe
 
 // The host's dev counters (TallyOf). The Fit* tallies name the term of an act's conditions that refused it; the reply
 // to the sender stays WrongFamily (a family's budget answers QueueFull). MTA sends a reason byte per cause (CGame.cpp:3359) because its client rolls back a
-// predicted entry; ours cancels at PRE and shows one line, so every refusal of the act is one reply reason.
+// predicted entry; ours cancels at PRE and shows one line, so every refusal of the act is one reply reason. Withdrawn is no
+// refusal: the client took its ask back.
 enum class Tally : uint8_t { TargetGone, BadCommit, HeldAtDisconnect, DestroyFailed, QueueFullUnready, BadSender,
-                             GrantUnsent, UnpackRollFailed, ConvertFailed, FitUnread, FitBadFamily, FitTrash, FitNotProp, FitDenied, FitNoUseRow,
+                             GrantUnsent, UnpackRollFailed, ConvertFailed, Withdrawn, FitUnread, FitBadFamily, FitTrash, FitNotProp, FitDenied, FitNoUseRow,
                              FitCollectRefused, FitPickupRefused, FitIgnoreSave, FitChild, FitPhysics, FitCanCollect,
                              FitCanHold, FitHeavy, FitMeshRoot, FitVolume, FitSaveClass, FitEquipRow, FitNotEdible,
                              FitFamilyArg, FitFamilyRule, FitFamilyHand, FitFamilyBudget, FitFamilyUnread, FitFamilyWait,

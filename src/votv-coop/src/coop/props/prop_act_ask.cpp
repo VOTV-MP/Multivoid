@@ -477,12 +477,27 @@ void SayNotSent(uint16_t id, PropActFamily family, uint32_t eid) {
             static_cast<unsigned>(family), static_cast<unsigned>(eid));
 }
 
-// A wanted-state family's press: a request of its own under a new id, the one pending for the same target superseded. A
-// HostRun verb reserved nothing, so the superseded id has nothing to end: its reply, when it comes, is counted and ignored.
+// A wanted-state family's press: a request of its own under a new id, the one pending for the same target superseded and
+// withdrawn: a reply already on its way is counted and ignored.
 // Deliberate divergence from MTA, which fails a second action while one is in flight (CGame.cpp:3350): a wanted-state press is the
 // player changing their mind, so the newest wins and the older answer is dropped.
 bool AskWanted(const Pending& filled, PropActFamily family) {
     if (!g_session) return false;
+    // What this press gives up goes first: each withdrawal is sent ahead of the new ask, so the host's queue has the room for it
+    // (one behind a commit the transport refused is sent after it).
+    while (const Pending* const old = NewestWanted(static_cast<uint8_t>(family), filled.eid)) {
+        detail::GiveUp(*old, true);
+        g_wanted.erase(g_wanted.begin() + (old - g_wanted.data()));
+    }
+    if (g_wanted.size() >= kMaxWanted) {
+        // The oldest is another target's, with no newer ask behind it: given up as one whose wait ran out.
+        detail::GiveUp(g_wanted.front(), false);
+        g_wanted.erase(g_wanted.begin());
+        if (!g_wantedFullSaid) {
+            g_wantedFullSaid = true;
+            UE_LOGW("prop_act: %zu wanted-state asks are pending -- the oldest is given up (said once)", kMaxWanted);
+        }
+    }
     const uint16_t id = NextId();
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
@@ -490,18 +505,6 @@ bool AskWanted(const Pending& filled, PropActFamily family) {
         SayNotSent(id, family, filled.eid);
         ShowNotAsked();
         return false;
-    }
-    while (const Pending* const old = NewestWanted(static_cast<uint8_t>(family), filled.eid)) {
-        detail::AddExpired(*old, true);
-        g_wanted.erase(g_wanted.begin() + (old - g_wanted.data()));
-    }
-    if (g_wanted.size() >= kMaxWanted) {
-        detail::AddExpired(g_wanted.front(), true);
-        g_wanted.erase(g_wanted.begin());
-        if (!g_wantedFullSaid) {
-            g_wantedFullSaid = true;
-            UE_LOGW("prop_act: %zu wanted-state asks are pending -- the oldest is dropped, its reply ignored (said once)", kMaxWanted);
-        }
     }
     g_wanted.push_back(filled);
     Pending& rec = g_wanted.back();

@@ -60,11 +60,6 @@ using coop::net::ReliableKind;
 // Past this many queued requests (or the family's own queueDepth) a sender is refused with QueueFull. Past it for a sender whose world is not ready
 // the request is only counted: nothing is sent to a link that cannot take it.
 constexpr size_t kCap = 2;
-// The pace heads are taken off a slot's queue at: one bucket for the prop verbs and every family that names no pace, and one for each
-// family that does (Family::serveBudget). A player taking props one after another clicks several items a second, and
-// the old 4 at once and 2 a second slowed every act past the first second to one per 500 ms (Ghezra/Multivoid issue 45); the queue's
-// cap, one held act per player and this bucket bound what a sender costs.
-constexpr coop::net::IntentBudget kBudget{16.0f, 8.0f};
 // A HostRun verb's hints and sounds reach its asker through requester_feedback's seams, which settle in the session's first
 // ticks: a request waits at its queue head for them this long, and past it is refused.
 constexpr uint64_t kHostRunReadyMs = 5000;
@@ -546,6 +541,9 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     if (!IsHost()) return;
     UE_ASSERT_GAME_THREAD("prop_act_host::OnRequest");
     if (!InRoster(senderSlot)) return;   // the dispatcher counted it
+    Slot& sl = g_slots[senderSlot];
+    sl.askedAny = true;   // refused or queued, this id is one the slot has sent (a withdrawal of it is no bad commit)
+    sl.newestAsk = p.id;
     // The verb byte is judged before any world read. MTA ends the sender on an unknown action (CGame.cpp:3798-3802);
     // here the byte is refused with a reply, counted and never queued, and only the edge's budget ends a peer. As on
     // a full queue, a sender whose world is not ready is counted and not answered.
@@ -561,7 +559,6 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
         }
         return;
     }
-    Slot& sl = g_slots[senderSlot];
     const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(p.family);
     const size_t cap = fam && fam->queueDepth != 0 ? fam->queueDepth : kCap;   // a family names how many of its requests may queue
     if (sl.queue.size() >= cap) {
@@ -613,7 +610,7 @@ void OnPeerGone(uint8_t slot) {
 const char* TallyName(Tally t) {
     static const char* const kNames[] = {
         "target_gone", "bad_commit", "held_at_disconnect", "destroy_failed", "queue_full_unready", "bad_sender",
-        "grant_unsent", "unpack_roll_failed", "convert_failed", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
+        "grant_unsent", "unpack_roll_failed", "convert_failed", "withdrawn", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
         "fit_collect_refused", "fit_pickup_refused", "fit_ignore_save", "fit_child", "fit_physics",
         "fit_can_collect", "fit_can_hold", "fit_heavy", "fit_mesh_root", "fit_volume", "fit_save_class",
         "fit_equip_row", "fit_not_edible", "fit_family_arg", "fit_family_rule", "fit_family_hand",

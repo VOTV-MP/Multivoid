@@ -12,6 +12,6 @@
 
 namespace coop::net {
 
-inline constexpr uint16_t kProtocolVersion = 426;
+inline constexpr uint16_t kProtocolVersion = 427;
 
 }  // namespace coop::net

@@ -8,6 +8,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -83,12 +84,48 @@ void LogCommit(uint8_t slot, const coop::net::PropActCommitPayload& p, const cha
             static_cast<unsigned>(p.eid), outcome);
 }
 
+// How far behind the newest ask a withdrawal may reach: more asks than a client sends within its own wait for an answer.
+constexpr uint16_t kWithdrawReach = 256;
+
+// A commit of 0 also takes an ask back: a client withdraws one it gave up (prop_act_replay.cpp). True when that is all there is
+// to it: the ask leaves the queue, or it was sent and is neither queued nor reserved (it was answered while the withdrawal was on
+// its way). A reserved one is the abort below, and an id the slot has not lately sent stays a bad commit. The ask will never run
+// here, so its sender is told the state the target has, as after a refusal and at a refusal's pace; not where a newer ask of the
+// target follows.
+bool TakeBack(uint8_t slot, const coop::net::PropActCommitPayload& p) {
+    Slot& sl = g_slots[slot];
+    const Queued* const head = sl.queue.Front();
+    const bool atHead = head && head->req.id == p.id;
+    Queued gone;
+    if (sl.queue.EraseFirst([&](const Queued& q) { return q.req.id == p.id && (gone = q, true); })) {
+        if (atHead) {   // the head's waits end with it
+            sl.headSinceMs = 0;
+            sl.hostRunWaiting = false;
+        }
+        SayLeft(slot, gone, "withdrawn");
+        if (p.flags != coop::net::kPropActWithdrawnForNewer &&
+            sl.serve[coop::prop_act_families::kMaxFamilies].Take(kBudget, coop::net::NowMs())) {   // a token, as a served head pays
+            const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(gone.req.family);
+            void* const actor = fam ? coop::element::LiveActorOfType(gone.req.eid, fam->target)
+                                    : coop::element::LivePropActor(gone.req.eid);
+            if (actor) coop::prop_act_state::SendStateTo(slot, actor);
+        }
+    } else {
+        // Ids wrap, so the distance behind the newest is by serial arithmetic; 0 is never sent.
+        const bool sent = p.id != 0 && sl.askedAny && static_cast<uint16_t>(sl.newestAsk - p.id) < kWithdrawReach;
+        if (!sent || coop::prop_hold::HoldsId(slot, p.id)) return false;
+    }
+    ++g_tally[static_cast<int>(Tally::Withdrawn)];   // no line for each: a client can send any number of them
+    return true;
+}
+
 }  // namespace
 
 void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     if (!IsHost()) return;
     UE_ASSERT_GAME_THREAD("prop_act_host::OnCommit");
     if (!InRoster(senderSlot)) return;
+    if (p.committed == 0 && TakeBack(senderSlot, p)) return;
     // No act re-judge here: MTA's NOTIFY_IN re-tests only that the reservation stands (CGame.cpp:3376-3383).
     void* actor = nullptr;
     const bool matched = coop::prop_hold::Match(senderSlot, p.id, p.eid, &actor);

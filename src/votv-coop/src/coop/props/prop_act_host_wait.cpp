@@ -43,9 +43,13 @@ void SaySlowHead(uint8_t slot, Slot& sl, uint16_t headId) {
 
 void SayHeadLeft(uint8_t slot, Slot& sl, const Queued& q, const char* outcome) {
     sl.headSinceMs = 0;
+    SayLeft(slot, q, outcome);
+}
+
+void SayLeft(uint8_t slot, const Queued& q, const char* outcome) {
     const uint64_t waited = coop::net::NowMs() - q.arrivedMs;
     if (waited < kSlowHeadMs) return;
-    UE_LOGI("prop_act: slot %u's ask id %u (family %u, eid %u) answered after %llu ms (%s)", static_cast<unsigned>(slot),
+    UE_LOGI("prop_act: slot %u's ask id %u (family %u, eid %u) left the queue after %llu ms (%s)", static_cast<unsigned>(slot),
             static_cast<unsigned>(q.req.id), static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid),
             static_cast<unsigned long long>(waited), outcome);
 }
