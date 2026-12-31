@@ -40,6 +40,7 @@
 #include "coop/dev/perf_probe.h"
 #include "coop/dev/ragdoll_body_drill.h"
 #include "coop/dev/skin_load_drill.h"
+#include "coop/dev/guest_sets_drill.h"  // [dev] the guests' inventories drill, set up before a world loads
 #include "coop/dev/object_index_probe.h"
 #include "coop/dev/class_index_parity.h"
 #include "coop/dev/tick_probe.h"
@@ -719,6 +720,7 @@ void Start() {
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();
     coop::dev::skin_load_drill::OnBoot();
+    coop::dev::guest_sets_drill::OnBoot();
     coop::dev::object_index_probe::OnBoot();  // [dev] the red of the index's share inside a load
     coop::dev::class_index_parity::OnBoot();  // [dev] the index's answers to the class finders against the walk
     coop::dev::tick_probe::OnBoot();  // [dev] the world tick's detour goes in here when the row is on

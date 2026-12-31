@@ -14,7 +14,11 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::guest_sets_drill {
 
-// The pump tick's entry, in the menu and in a world, with or without a session: one latched read when off. Game thread.
+// Sets the armed arm up, once, before any world loads: the rig loads the hosted arm's backup before the first pump tick.
+// Boot thread.
+void OnBoot();
+
+// The pump tick's entry, with or without a session: one latched read when off. Game thread.
 void Tick(coop::net::Session* session);
 
 // A rig milestone (rig_ready.h): `solo-world` says the solo arm's world is up. An atomic only, so any thread.

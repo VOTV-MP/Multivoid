@@ -133,10 +133,8 @@ bool CallSave(bool quick) {
     return f.valid() && ue_wrap::Call(gm, f);
 }
 
-// `hosted`, before any world: the backup stands as a save an older build left without profiles, the guest's file under main.
+// `hosted`, before the rig loads the backup: it stands as a save an older build left without profiles, the guest's file under main.
 void PrepareHosted() {
-    if (WI::CurrentWorldKind() == WI::WorldKind::Gameplay)
-        return Say(RV::Outcome::Invalid, "the first tick came with a world already up");
     const std::string configured = coop::config::ResolveString(coop::config_registry::rows::save);
     g_sub = coop::text::FromUtf8Lossy(configured.data(), configured.size());
     const size_t at = g_sub.find(L"_SUB_");
@@ -250,11 +248,15 @@ void SeeMain(Arm arm, uint64_t now) {
 
 }  // namespace
 
+void OnBoot() {
+    if (ArmNow() == Arm::Hosted) PrepareHosted();
+    else if (ArmNow() == Arm::Solo) Go(Step::World);
+}
+
 void Tick(coop::net::Session* session) {
     const Arm arm = ArmNow();
     if (arm == Arm::Off || g_step == Step::Done) return;
     const uint64_t now = ::GetTickCount64();
-    if (!g_since) g_since = now;
     const bool running = session && session->running();
     if (arm == Arm::Solo) {
         if (running) return Say(RV::Outcome::Invalid, "a session is running: the solo arm runs without one");
@@ -265,11 +267,7 @@ void Tick(coop::net::Session* session) {
         if (g_hostSeen && !running) return Say(RV::Outcome::Invalid, "the host session ended");
         g_hostSeen = g_hostSeen || running;
     }
-    if (g_step == Step::Prepare) {
-        if (arm == Arm::Hosted) PrepareHosted();
-        else Go(Step::World);
-        return;
-    }
+    if (g_step == Step::Prepare) return Say(RV::Outcome::Invalid, "the boot call never prepared the arm");
     if (g_step == Step::World) {
         const char* const missing = Lacks(arm, session);
         if (!missing) return WorldUp(arm);
