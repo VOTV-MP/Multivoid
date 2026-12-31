@@ -555,9 +555,10 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/signal_wire.cpp
     src/coop/interactables/meadow_db_sync.cpp
     src/coop/interactables/meadow_db_join.cpp
-    src/coop/interactables/meadow_db_park.cpp
     src/coop/interactables/meadow_db_writers.cpp
     src/coop/interactables/meadow_db_hash.cpp
+    src/coop/row_pen/row_pen.cpp
+    src/coop/row_pen/row_pen_selftest.cpp
     src/coop/interactables/signal_sync.cpp
     src/coop/interactables/comp_sync.cpp
     src/coop/interactables/door_dent_sync.cpp

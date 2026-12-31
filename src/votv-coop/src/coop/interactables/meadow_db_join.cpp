@@ -1,17 +1,17 @@
 // coop/interactables/meadow_db_join.cpp -- the meadow lane's join seed (see
 // coop/interactables/meadow_db_sync.h): at a joiner's save request, a snapshot of the database's
 // multiset; at its world-ready, the lines that bring the copy in its save to the host's database, then
-// the order. The waiting lines it masks and the lane's sends come through meadow_db_internal.h.
+// the order. The waiting lines it masks, the lane's pen and its sends come through meadow_db_internal.h.
 
 #include "coop/interactables/meadow_db_sync.h"
 
 #include "coop/interactables/meadow_db_hash.h"
 #include "coop/interactables/meadow_db_internal.h"
-#include "coop/interactables/meadow_db_park.h"
 #include "coop/interactables/signal_wire.h"
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
 #include "coop/player/slot_mask.h"
+#include "coop/row_pen/row_pen.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/desk/meadow_store.h"
@@ -45,15 +45,15 @@ size_t   g_owedUpTo[coop::net::kMaxPeers] = {};
 // before this joiner was one of them. A client's own lines never go back to it, and the session never
 // relays an order line.
 struct Forward { coop::net::Session* s; int slot; int appends; int deletes; };
-void ForwardParked(void* ctx, meadow_db_park::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash,
+void ForwardParked(void* ctx, row_pen::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash,
                    uint8_t senderSlot) {
     auto* f = static_cast<Forward*>(ctx);
     if (senderSlot == f->slot || senderSlot == 0) return;
-    if (kind == meadow_db_park::Kind::Append) {
+    if (kind == row_pen::Kind::Append) {
         if (coop::blob_chunks::SendBlobToSlot(f->s, f->slot, coop::net::ReliableKind::MeadowAppend, I::NextSeq(),
                                               blob))
             ++f->appends;
-    } else if (kind == meadow_db_park::Kind::Delete) {
+    } else if (kind == row_pen::Kind::Delete) {
         coop::net::ContentHashPayload cp{hash};
         if (f->s->SendReliableToSlot(f->slot, coop::net::ReliableKind::MeadowDelete, &cp, sizeof(cp))) ++f->deletes;
     }
@@ -102,12 +102,12 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     g_seededOnce[peerSlot] = true;
     if (I::DatabaseAway()) {
         g_seedOwed.Set(peerSlot);
-        g_owedUpTo[peerSlot] = meadow_db_park::Parked();
+        g_owedUpTo[peerSlot] = I::Pen().Parked();
         UE_LOGI("meadow_db: the seed for slot %d waits for this host's database, away (%zu line(s) parked)",
                 peerSlot, g_owedUpTo[peerSlot]);
         return;
     }
-    SeedSlot(peerSlot, meadow_db_park::Parked());
+    SeedSlot(peerSlot, I::Pen().Parked());
 }
 
 namespace {
@@ -164,7 +164,7 @@ void SeedSlot(int peerSlot, size_t forwardUpTo) {
     // The pen's lines the session skipped for this joiner follow the delta: without them the joiner would
     // never hold the rows the host has yet to drain into its own database.
     Forward fwd{s, peerSlot, 0, 0};
-    meadow_db_park::ForEachParked(forwardUpTo, &ForwardParked, &fwd);
+    I::Pen().ForEachParked(forwardUpTo, &ForwardParked, &fwd);
     sentA += fwd.appends;
     sentD += fwd.deletes;
 
@@ -175,7 +175,7 @@ void SeedSlot(int peerSlot, size_t forwardUpTo) {
     // none waits -- as it is when this send is refused.
     int sentO = 0;
     if (!seq.empty()) {
-        if (waiting.empty() && meadow_db_park::Parked() == 0 && I::SendOrder(s, seq, peerSlot)) sentO = 1;
+        if (waiting.empty() && I::Pen().Parked() == 0 && I::SendOrder(s, seq, peerSlot)) sentO = 1;
         else I::OweOrderTo(peerSlot);
     }
     I::CountSeedLines(static_cast<uint64_t>(sentA + sentD + sentO));

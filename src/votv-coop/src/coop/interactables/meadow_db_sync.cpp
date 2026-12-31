@@ -10,9 +10,9 @@
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
 #include "coop/player/slot_mask.h"
+#include "coop/row_pen/row_pen.h"
 #include "coop/interactables/meadow_db_hash.h"
 #include "coop/interactables/meadow_db_internal.h"
-#include "coop/interactables/meadow_db_park.h"
 #include "coop/interactables/meadow_db_writers.h"
 #include "coop/interactables/signal_wire.h"
 #include "coop/session/net_pump.h"
@@ -100,6 +100,10 @@ bool g_awaySaid = false;  // the lines waiting for the database, said once an ep
 bool g_wasParking = false;  // last tick, lines waited for the database or it was away: held deletes stood still
 size_t g_drained = 0;       // parked lines replayed since the pen last emptied, said when it empties
 
+// The lane's pen. Its lines wait out a travel between gamemodes, the database or the laptop widget away; a
+// travel's worth of edits is a handful, far inside the pen's bounds.
+coop::row_pen::RowPen g_pen{"meadow_db"};
+
 coop::blob_chunks::Assembler g_assembler;
 uint32_t g_nextSeq = 1;
 Clock::time_point g_nextRetry{};
@@ -175,8 +179,8 @@ bool EnsurePrimed() {
     if (g_primed && db && g_primedIn.Is(db)) return true;
     if (!db) return false;
     if (g_primed) {
-        const size_t outgoing = g_pending.size(), held = meadow_db_park::HeldDeletes();
-        const size_t parked = meadow_db_park::Clear();
+        const size_t outgoing = g_pending.size(), held = g_pen.HeldDeletes();
+        const size_t parked = g_pen.Clear();
         UE_LOGI("meadow_db: a new database -- the shadow, %zu waiting line(s), %zu held delete(s) and %zu parked "
                 "line(s) dropped", outgoing, held, parked);
         g_awaySaid = false;
@@ -208,15 +212,15 @@ bool Away() {
 
 // An inbound line into the pen, while the database is away or lines already wait there, so none overtakes
 // another.
-void ParkLine(meadow_db_park::Kind kind, std::vector<uint8_t>&& blob, uint64_t hash, uint8_t senderSlot) {
-    if (!meadow_db_park::Park(kind, std::move(blob), hash, senderSlot)) return;
+void ParkLine(row_pen::Kind kind, std::vector<uint8_t>&& blob, uint64_t hash, uint8_t senderSlot) {
+    if (!g_pen.Park(kind, std::move(blob), hash, senderSlot)) return;
     if (g_awaySaid) return;
     g_awaySaid = true;
     UE_LOGI("meadow_db: the database is away -- the lane's inbound lines wait for it");
 }
 
 bool Parking() {
-    return meadow_db_park::Parked() > 0 || Away();
+    return g_pen.Parked() > 0 || Away();
 }
 
 // Send paths; the shadow advances only on successful delivery.
@@ -297,7 +301,7 @@ void SendOrderIfDiffers(coop::net::Session* s, const std::vector<uint64_t>& seq)
 
 // The seeds' orders still owed, each to its slot, once no line waits.
 void SendOwedOrders(coop::net::Session* s, const std::vector<uint64_t>& seq) {
-    if (g_owedSlots.None() || !g_pending.empty() || meadow_db_park::Parked() > 0 || !s || !s->connected()) return;
+    if (g_owedSlots.None() || !g_pending.empty() || g_pen.Parked() > 0 || !s || !s->connected()) return;
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         if (!g_owedSlots.Has(slot) || !SendOrder(s, seq, slot)) continue;
         g_owedSlots.Clear(slot);
@@ -454,7 +458,7 @@ void ApplyAppendBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
         return;
     }
     // An outstanding delete beats the append, the race cover.
-    if (meadow_db_park::ConsumeDelete(hash)) {
+    if (g_pen.ConsumeDelete(hash)) {
         ++g_cTombConsumed;
         UE_LOGI("meadow_db: append from slot %u consumed by an outstanding delete "
                 "(hash %016llx)", static_cast<unsigned>(senderSlot),
@@ -573,16 +577,16 @@ void ApplyOrderBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
 
 // A delete that found no row waits in the pen for its row's append (the pen says a refusal).
 void DeleteOrHold(uint64_t hash, uint8_t senderSlot) {
-    if (!ApplyDeleteByHash(hash)) meadow_db_park::HoldDelete(hash, senderSlot, Clock::now());
+    if (!ApplyDeleteByHash(hash)) g_pen.HoldDelete(hash, senderSlot, Clock::now());
 }
 
 // A parked line back to its apply, in the order it came; false while the database is still away.
-bool ReplayParked(meadow_db_park::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, uint8_t senderSlot) {
+bool ReplayParked(row_pen::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, uint8_t senderSlot) {
     if (Away()) return false;
     switch (kind) {
-    case meadow_db_park::Kind::Append: ApplyAppendBlob(blob, senderSlot); break;
-    case meadow_db_park::Kind::Delete: DeleteOrHold(hash, senderSlot); break;
-    case meadow_db_park::Kind::Order:  ApplyOrderBlob(blob, senderSlot); break;
+    case row_pen::Kind::Append: ApplyAppendBlob(blob, senderSlot); break;
+    case row_pen::Kind::Delete: DeleteOrHold(hash, senderSlot); break;
+    case row_pen::Kind::Order:  ApplyOrderBlob(blob, senderSlot); break;
     }
     return true;
 }
@@ -604,7 +608,7 @@ void LogTotals(Clock::time_point now) {
             static_cast<unsigned long long>(g_cCanonicalSent),
             static_cast<unsigned long long>(g_cTombConsumed),
             static_cast<unsigned long long>(g_cSeedLines),
-            g_pending.size(), meadow_db_park::HeldDeletes());
+            g_pending.size(), g_pen.HeldDeletes());
 }
 
 }  // namespace
@@ -625,20 +629,20 @@ void Tick() {
     // A held delete's append may be among them, or still on its way, so the held deletes keep no clock while
     // anything is parked or the database is away, and get a full hold again when it is back. Away() is read
     // only while one of the two waits.
-    if (meadow_db_park::Parked() > 0 || meadow_db_park::HeldDeletes() > 0 || internal::HasOwedSeeds()) {
+    if (g_pen.Parked() > 0 || g_pen.HeldDeletes() > 0 || internal::HasOwedSeeds()) {
         const bool away = Away();
         // A seed owed while the database was away runs before the drain, from the database as the pen left it.
         if (!away && internal::HasOwedSeeds()) internal::RunOwedSeeds();
-        if (meadow_db_park::Parked() > 0 && !away) {
-            g_drained += meadow_db_park::Drain(&ReplayParked, kDrainPerTick);
-            if (meadow_db_park::Parked() == 0) {
+        if (g_pen.Parked() > 0 && !away) {
+            g_drained += g_pen.Drain(&ReplayParked, kDrainPerTick);
+            if (g_pen.Parked() == 0) {
                 g_awaySaid = false;
                 UE_LOGI("meadow_db: the database is back -- %zu waiting line(s) applied in their order", g_drained);
                 g_drained = 0;
             }
         }
-        const bool parking = away || meadow_db_park::Parked() > 0;
-        if (g_wasParking && !parking) meadow_db_park::RestampDeletes(now);
+        const bool parking = away || g_pen.Parked() > 0;
+        if (g_wasParking && !parking) g_pen.RestampDeletes(now);
         g_wasParking = parking;
     } else {
         g_wasParking = false;
@@ -646,18 +650,18 @@ void Tick() {
     // The retries -- a line whose send failed or waits for this client's world-ready, a delete that
     // came before its row, an order held behind them, a row's chunks in flight -- once a second, and
     // only while one of them waits.
-    if (g_pending.empty() && meadow_db_park::HeldDeletes() == 0 && !g_orderPending && !g_owedAll && g_owedSlots.None() &&
+    if (g_pending.empty() && g_pen.HeldDeletes() == 0 && !g_orderPending && !g_owedAll && g_owedSlots.None() &&
         g_assembler.Idle() && g_orderAsm.Idle())
         return;
     if (now < g_nextRetry) return;
     g_nextRetry = now + kRetryInterval;
     g_assembler.Sweep(now, kAssemblyTTL);
     g_orderAsm.Sweep(now, kAssemblyTTL);
-    if (!g_wasParking) meadow_db_park::ExpireDeletes(now);
+    if (!g_wasParking) g_pen.ExpireDeletes(now);
     if (!EnsurePrimed()) return;
-    meadow_db_park::RetryDeletes(&ApplyDeleteByHash);
+    g_pen.RetryDeletes(&ApplyDeleteByHash);
     RetryPending(s);
-    if ((g_orderPending || g_owedAll || g_owedSlots.Any()) && g_pending.empty() && meadow_db_park::Parked() == 0) {
+    if ((g_orderPending || g_owedAll || g_owedSlots.Any()) && g_pending.empty() && g_pen.Parked() == 0) {
         std::map<uint64_t, int32_t> cur;
         std::vector<uint64_t> seq;
         if (MH::HashStore(cur, &seq)) {
@@ -673,7 +677,7 @@ void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     if (!g_assembler.OnChunk(p, senderSlot, blob)) return;
     if (Parking()) {
         const uint64_t hash = coop::signal_wire::ContentHash(blob);
-        ParkLine(meadow_db_park::Kind::Append, std::move(blob), hash, senderSlot);
+        ParkLine(row_pen::Kind::Append, std::move(blob), hash, senderSlot);
     } else {
         ApplyAppendBlob(blob, senderSlot);
     }
@@ -682,7 +686,7 @@ void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
 void OnDelete(const coop::net::ContentHashPayload& p, uint8_t senderSlot) {
     if (senderSlot >= coop::net::kMaxPeers) return;
     if (p.contentHash == 0) return;
-    if (Parking()) ParkLine(meadow_db_park::Kind::Delete, {}, p.contentHash, senderSlot);
+    if (Parking()) ParkLine(row_pen::Kind::Delete, {}, p.contentHash, senderSlot);
     else DeleteOrHold(p.contentHash, senderSlot);
 }
 
@@ -692,7 +696,7 @@ void OnOrderChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     if (!g_orderAsm.OnChunk(p, senderSlot, blob)) return;
     // A client's line waits only when it can apply: the host's (a client drops any other).
     if ((IsHost() || senderSlot == 0) && Parking())
-        ParkLine(meadow_db_park::Kind::Order, std::move(blob), 0, senderSlot);
+        ParkLine(row_pen::Kind::Order, std::move(blob), 0, senderSlot);
     else
         ApplyOrderBlob(blob, senderSlot);
 }
@@ -710,7 +714,7 @@ void DebugAway(bool away) {
 }
 
 bool ParkedRow(uint64_t hash) {
-    return meadow_db_park::ParkedAppend(hash);
+    return g_pen.ParkedAppend(hash);
 }
 
 bool OwesCanonical() {
@@ -726,7 +730,7 @@ void OnDisconnect() {
     g_orderAsm.Clear();
     g_shadow.clear();
     g_pending.clear();
-    meadow_db_park::Clear();
+    g_pen.Clear();
     g_orderBase.clear();
     g_orderPending = false;
     g_owedAll = false;
@@ -753,6 +757,7 @@ namespace internal {
 
 std::vector<Pending>& Waiting() { return g_pending; }
 uint64_t OpCounter() { return g_opCounter; }
+coop::row_pen::RowPen& Pen() { return g_pen; }
 coop::net::Session* SessionPtr() { return g_session.load(std::memory_order_acquire); }
 
 bool IsHost() {

@@ -65,6 +65,7 @@
 #include "coop/props/container_birth.h"
 #include "coop/props/container_park.h"
 #include "coop/props/prop_act_host.h"
+#include "coop/row_pen/row_pen.h"
 #include "coop/save/save_guard.h"
 #include "coop/server_profile/server_profile.h"
 #include "coop/session/boot_selftests.h"
@@ -232,6 +233,8 @@ void RunAll() {
     coop::props::container_park::RunSelftest();
     // And the transfer of a thrown container, whose cap, departure and deadline no run reaches.
     coop::props::container_birth::RunSelftest();
+    // And a lane's pen of the lines it cannot apply yet: no drill fills one or clears it inside a replay.
+    coop::row_pen::RunSelftest();
     // And the server id rule: a nickname or a hand-typed name never names a folder outside
     // multivoid_servers, and a wrong rule writes somewhere else without crashing.
     coop::server_profile::RunSelftest();

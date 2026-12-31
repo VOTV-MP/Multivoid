@@ -12,6 +12,7 @@
 #include <vector>
 
 namespace coop::net { class Session; }
+namespace coop::row_pen { class RowPen; }
 
 namespace coop::meadow_db_sync::internal {
 
@@ -27,6 +28,9 @@ struct Pending {
 
 // The waiting lines, in the order they were authored.
 std::vector<Pending>& Waiting();
+
+// The lane's pen: the inbound lines that cannot apply yet.
+coop::row_pen::RowPen& Pen();
 
 // The line-author counter: one step per line this peer authored this session.
 uint64_t OpCounter();

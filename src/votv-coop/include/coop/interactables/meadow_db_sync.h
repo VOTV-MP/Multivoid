@@ -34,8 +34,8 @@ void Install(coop::net::Session* session);
 void Tick();
 
 // Wire ingest: one chunk of an appended row (MeadowAppend). Each of the three ingests puts its line in the
-// lane's pen (coop/interactables/meadow_db_park) while this peer's database or its widget is away, as in a
-// travel, or while lines already wait there; they apply in the order they came once both are back.
+// lane's pen (coop/row_pen) while this peer's database or its widget is away, as in a travel, or while lines
+// already wait there; they apply in the order they came once both are back.
 void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 
 // Wire ingest: one content-keyed delete (MeadowDelete). A delete that matches no
