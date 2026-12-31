@@ -1,6 +1,6 @@
 // ue_wrap/devices/atv_parts.h -- engine access for the ATV's removable wheels: where its own look
-// fields say the player is pointing, the wheel prop a tyre becomes, and the wrench's last step as a
-// callable verb. Principle-7 engine-wrapper layer: no network or coop state;
+// fields say the player is pointing, the wheel prop a tyre becomes, and the wrench's last step and
+// a hit's knock-off as callable verbs. Principle-7 engine-wrapper layer: no network or coop state;
 // coop/interactables/atv_part_intent decides who may run what.
 //
 // ATV_C's getActionOptions writes lookAtTire (a fitted wheel, 0..3), lookAtTireSocket (an empty
@@ -32,7 +32,7 @@ struct Wheel {
     int32_t fixes = 0;
 };
 
-// Resolve the look fields and the three verbs on ATV_C and the wheel class with its scalars.
+// Resolve the look fields and the five verbs on ATV_C and the wheel class with its scalars.
 // One attempt once ATV_C and the wheel class are both loaded (a lookup only, so a client's hook never blocks on a
 // load); true only when everything resolved.
 bool Resolve();
@@ -50,6 +50,10 @@ bool ReadWheel(void* wheel, Wheel& out);
 // (0..3). The look fields are put back to what they held before the call returns. False when a call
 // did not dispatch.
 bool RunUnscrew(void* atv, int tire);
+
+// The game's own ejectWheel(tire, getTire(tire)): the wheel flies off as a prop carrying its durability, dirt and one fix
+// less, with the speed of the wheel it was. False when a call did not dispatch.
+bool RunEject(void* atv, int tire);
 
 // The ATV's own resetUnscrew: its progress widget, its timer and its held player let go.
 bool ResetUnscrew(void* atv);

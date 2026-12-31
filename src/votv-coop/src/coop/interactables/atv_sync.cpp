@@ -279,11 +279,11 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
         TakeThrottle(e, payload.driveBits);
         NoteSyncerHealth(e, senderPeerSlot, A::GetHealth(e.actor));
         coop::net::AtvStatePayload out = payload;
-        // Fuel, health and charge are the host's copy's (atv_host_sync.h), as the syncer's block left them, and the ack is the
-        // host's own current state sequence: the others take the host's absolute, never the syncer's raw values.
-        out.fuel = A::GetFuel(e.actor);
-        out.health = A::GetHealth(e.actor);
-        out.battery = coop::atv_condition_sync::WireCharge(e.actor);
+        // The condition is the host's copy's as the syncer's block left it, never the syncer's raw values: which wheels are
+        // on and the spare (atv_condition_sync.h), fuel, health and charge (atv_host_sync.h). A copy that does not read
+        // sends none. The ack is the host's own current state sequence.
+        out.tiresValid = 0;
+        coop::atv_condition_sync::FillPayload(e.actor, out);
         out.ackSeq = coop::atv_host_sync::CurrentStateSeq(key);
         out.syncerSlot = e.seatSyncer;
         out.occupantSlot = e.seatOccupant;
@@ -325,6 +325,8 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
     // An ATV this machine syncs, or has a request in flight for, keeps its own state and takes only the stamp; MTA's
     // StartSync ships the server's pose and state to the new syncer
     // (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CUnoccupiedVehicleStartSyncPacket.cpp).
+    if (e.seatSyncer == localSlot && (payload.stateBits & coop::net::kAtvFromSyncer) == 0)
+        coop::atv_condition_sync::TakeHostParts(e, payload);
     if (e.seatSyncer == localSlot || e.pendingSeq != 0) return;
     // Pose and condition: the syncer's re-sent block, the host's own copy when the host is the syncer, or the
     // connect snapshot (a joiner syncs nothing yet, so it always places). A connect snapshot warps (the joiner has
@@ -339,7 +341,7 @@ void OnReliable(const coop::net::AtvStatePayload& payload, uint8_t senderPeerSlo
                                               (payload.stateBits & coop::net::kAtvFromSyncer) != 0,
                                               {payload.x, payload.y, payload.z});
     // The condition block applies after the pose, behind the same gates; every block a client receives is the
-    // host's, and its presence is consumed only for the host's own copy (atv_condition_sync.h).
+    // host's, and so is the presence it carries (atv_condition_sync.h).
     coop::atv_condition_sync::ApplyPayload(e, payload, /*fromHost*/ true);
     TakeControls(e, payload.stateBits);
     TakeThrottle(e, payload.driveBits);

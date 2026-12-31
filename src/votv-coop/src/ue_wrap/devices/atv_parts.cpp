@@ -23,6 +23,8 @@ int32_t g_offLookTire = -1, g_offLookSocket = -1, g_offLookSpare = -1, g_offLook
 void* g_fnUnscrewPanel = nullptr;
 void* g_fnGetUnscrewSpawn = nullptr;
 void* g_fnResetUnscrew = nullptr;
+void* g_fnGetTire = nullptr;
+void* g_fnEjectWheel = nullptr;
 
 // prop_atvWheel_C, an import of ATV_C: held through a CachedObjRef, which finds the class again once its slot dies.
 constexpr wchar_t kWheelClass[] = L"prop_atvWheel_C";
@@ -75,11 +77,14 @@ bool ResolveImpl(bool loadWheel) {
     g_fnUnscrewPanel    = R::FindFunction(atv, L"unscrewPanel");
     g_fnGetUnscrewSpawn = R::FindFunction(atv, L"getUnscrewSpawn");
     g_fnResetUnscrew    = R::FindFunction(atv, L"resetUnscrew");
+    g_fnGetTire         = R::FindFunction(atv, L"getTire");
+    g_fnEjectWheel      = R::FindFunction(atv, L"ejectWheel");
     g_offWheelDur      = R::FindPropertyOffset(wheelCls, L"durability");
     g_offWheelDirt     = R::FindPropertyOffset(wheelCls, L"dirt");
     g_offWheelFixes    = R::FindPropertyOffset(wheelCls, L"fixes");
     const bool atvOk = g_offLookTire >= 0 && g_offLookSocket >= 0 && g_offLookSpare >= 0 &&
-                       g_offLookContainer >= 0 && g_fnUnscrewPanel && g_fnGetUnscrewSpawn && g_fnResetUnscrew;
+                       g_offLookContainer >= 0 && g_fnUnscrewPanel && g_fnGetUnscrewSpawn && g_fnResetUnscrew &&
+                       g_fnGetTire && g_fnEjectWheel;
     const bool partsOk = g_offWheelDur >= 0 && g_offWheelDirt >= 0 && g_offWheelFixes >= 0;
     g_resolved = atvOk && partsOk;
     if (!g_resolved)
@@ -127,6 +132,16 @@ bool RunUnscrew(void* atv, int tire) {
     Field<int32_t>(atv, g_offLookTire) = tireWas;
     Field<int32_t>(atv, g_offLookSocket) = socketWas;
     return ok;
+}
+
+bool RunEject(void* atv, int tire) {
+    if (!g_resolved || !atv) return false;
+    ue_wrap::ParamFrame at(g_fnGetTire);
+    if (!at.valid() || !at.Set<int32_t>(L"index", tire) || !ue_wrap::Call(atv, at)) return false;
+    void* const component = at.Get<void*>(L"ReturnValue");
+    ue_wrap::ParamFrame f(g_fnEjectWheel);
+    return component && f.valid() && f.Set<int32_t>(L"index", tire) && f.Set<void*>(L"component", component) &&
+           ue_wrap::Call(atv, f);
 }
 
 bool ResetUnscrew(void* atv) {

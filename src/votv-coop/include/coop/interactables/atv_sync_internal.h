@@ -61,6 +61,7 @@ struct AtvEntry {
     bool     snapshotReached = false; // client: a connect-snapshot block (adopt != 0) reached the corrector for this ATV (a drill reads it)
     bool     stampDue     = false;   // the table changed: one stamped block goes to every ready client
     uint64_t stampRetryMs = 0;       // host: before this a stamp whose payload did not read is not tried again
+    uint64_t presenceTellMs = 0;     // host: before this a syncer whose wheels or spare differ is not told again
     // The story event's trap (ATV_C's `trap`), the host's state carried in the stamp's bit 4 (kAtvTrap). Cleared with
     // the table.
     bool     hostTrap     = false;   // host: this copy's trap as of the last Tick; a change owes a stamp

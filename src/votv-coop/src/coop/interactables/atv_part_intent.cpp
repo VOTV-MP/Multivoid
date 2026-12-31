@@ -45,11 +45,12 @@ namespace AP = ue_wrap::atv_parts;
 namespace sg = ue_wrap::script_gate;
 namespace op = coop::net::atv_part;
 
-// The four bodies of ATV_C that change which wheels it carries.
+// The five bodies of ATV_C that change which wheels it carries.
 UE_FACT_FN(kRowUnscrewPanel, "atv_part_intent", L"ATV_C", L"unscrewPanel", Declared);
 UE_FACT_FN(kRowPutTire, "atv_part_intent", L"ATV_C", L"putTire", Declared);
 UE_FACT_FN(kRowPlayerUsedOn, "atv_part_intent", L"ATV_C", L"playerUsedOn", Declared);
 UE_FACT_FN(kRowActionOptionIndex, "atv_part_intent", L"ATV_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowEjectWheel, "atv_part_intent", L"ATV_C", L"ejectWheel", Declared);
 constexpr int kTagPart = 0x41545650;  // 'ATVP'
 
 constexpr int      kWheels = 4;
@@ -63,7 +64,7 @@ constexpr float    kBesideUpCm = 20.0f;
 // held to it, since the host has no copy of the wheel a client's hand held.
 constexpr int32_t  kFixesMin = -1;
 constexpr int32_t  kFixesMax = 3;
-constexpr uint64_t kRepeatMs = 700;        // a second ask of one unbolt or spare take inside this is not sent
+constexpr uint64_t kRepeatMs = 700;        // a second ask of one unbolt, knock-off or spare take inside this is not sent
 constexpr coop::net::IntentBudget kBudget{6.0f, 2.0f};
 
 constexpr const wchar_t* kWheelClass   = L"prop_atvWheel_C";
@@ -76,7 +77,7 @@ Stats g_stats{};
 // HOST, per sender: its budget. The part a fit or stow spends is counted by hand_spend, one use per hold.
 coop::net::IntentBucket g_buckets[coop::net::kMaxPeers];
 
-// CLIENT: the last unbolt or spare take asked, so a body the game re-runs every tick asks once.
+// CLIENT: the last unbolt, knock-off or spare take asked, so a body the game re-runs every tick asks once.
 struct LastAsk {
     std::wstring key;
     uint8_t  what = 0xFF;
@@ -91,6 +92,7 @@ const char* OpName(uint8_t o) {
     case op::kFitWheel:      return "fit a wheel";
     case op::kStowSpare:     return "stow the spare";
     case op::kTakeSpare:     return "take the spare";
+    case op::kEjectWheel:    return "knock a wheel off";
     default:                 return "?";
     }
 }
@@ -151,12 +153,13 @@ bool Ask(coop::net::Session& s, const std::wstring& key, uint8_t what, uint8_t i
     return true;
 }
 
-// An unbolt or a spare take, asked once per kRepeatMs.
-void AskOnce(coop::net::Session& s, const std::wstring& key, uint8_t what, uint8_t index) {
+// An unbolt, a knock-off or a spare take, asked once per kRepeatMs.
+void AskOnce(coop::net::Session& s, const std::wstring& key, uint8_t what, uint8_t index,
+             const AP::Wheel* wheel = nullptr) {
     const uint64_t now = coop::atv_sync::NowMs();
     if (g_lastAsk.what == what && g_lastAsk.index == index && g_lastAsk.key == key && now - g_lastAsk.ms < kRepeatMs)
         return;
-    if (Ask(s, key, what, index, nullptr)) g_lastAsk = LastAsk{key, what, index, now};
+    if (Ask(s, key, what, index, wheel)) g_lastAsk = LastAsk{key, what, index, now};
 }
 
 // The wrench's last step on a looked-at wheel leaves through the host; the body's own resetUnscrew, which a
@@ -235,12 +238,31 @@ sg::Verdict OnActionPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
-// The four watches, one row each: a refused registration leaves the others standing.
-constexpr int kRowCount = 4;
+// ejectWheel: a hit wore a fitted wheel out on the copy this client syncs, the one copy whose hits damage. The wheel that
+// flies off is the host's to make: made here it would be this client's alone, and the host's copy would keep its own. Till
+// the host's word comes the wheel stays on with no durability, so an ask that was refused or not sent is asked again by the
+// next hit. A copy another peer syncs loses no wheel by itself. A bare socket runs, for the body's own hint.
+sg::Verdict OnEjectPre(const sg::Call& c) {
+    auto* s = ClientSession();
+    std::wstring key;
+    int32_t index = -1;
+    AC::Snapshot snap;
+    if (!s || !Askable(c, key) || !Param(c, L"index", index) || index < 0 || index >= kWheels) return sg::Verdict::Run;
+    if (!AC::Read(c.object, snap) || !(snap.mask & (1u << index))) return sg::Verdict::Run;
+    if (coop::atv_sync::OwnsTick(c.object)) {
+        const AP::Wheel w{snap.dur[index], snap.dirt[index], snap.fixes[index]};
+        AskOnce(*s, key, op::kEjectWheel, static_cast<uint8_t>(index), &w);
+    }
+    return sg::Verdict::Cancel;
+}
+
+// The five watches, one row each: a refused registration leaves the others standing.
+constexpr int kRowCount = 5;
 const ue_wrap::facts::Function* const kRows[kRowCount] = {&kRowUnscrewPanel, &kRowPutTire, &kRowPlayerUsedOn,
-                                                          &kRowActionOptionIndex};
-const sg::PreFn kPres[kRowCount] = {&OnUnscrewPre, &OnPutTirePre, &OnPlayerUsedOnPre, &OnActionPre};
-const char* const kRowTag[kRowCount] = {"unbolt", "fit", "spare stow", "spare take"};
+                                                          &kRowActionOptionIndex, &kRowEjectWheel};
+const sg::PreFn kPres[kRowCount] = {&OnUnscrewPre, &OnPutTirePre, &OnPlayerUsedOnPre, &OnActionPre, &OnEjectPre};
+const char* const kRowTag[kRowCount] = {"unbolt", "fit", "spare stow", "spare take",
+                                          "wheel knocked off"};
 
 // ---- HOST: the judge and the change --------------------------------------------------------------
 
@@ -292,6 +314,9 @@ const char* Judge(const coop::net::AtvPartIntentPayload& p, const AC::Snapshot& 
         return snap.hasSpare ? "the spare box is occupied" : nullptr;
     case op::kTakeSpare:
         return snap.hasSpare ? nullptr : "the spare box is empty";
+    case op::kEjectWheel:
+        if (!(snap.mask & bit)) return "that wheel is off already";
+        return p.durability <= 0.0f ? nullptr : "the wheel is not worn out";
     default:
         return "malformed";
     }
@@ -324,6 +349,17 @@ Got Run(void* atv, const coop::net::AtvPartIntentPayload& p, AC::Snapshot snap, 
     case op::kRemoveWheel:
         return AP::RunUnscrew(atv, p.index) && AC::Read(atv, after) && !(after.mask & bit) ? Got::kAll
                                                                                            : Got::kNothing;
+    case op::kEjectWheel: {
+        // The host's copy may not hold the hit's wear yet: the block that carries it can come after this ask.
+        const AP::Wheel w = WheelOf(p);
+        snap.dur[p.index] = w.durability;
+        snap.dirt[p.index] = w.dirt;
+        snap.fixes[p.index] = static_cast<int8_t>(w.fixes);
+        return AC::WriteAccumulators(atv, snap) && AP::RunEject(atv, p.index) && AC::Read(atv, after) &&
+                       !(after.mask & bit)
+                   ? Got::kAll
+                   : Got::kNothing;
+    }
     case op::kFitWheel: {
         const AP::Wheel w = WheelOf(p);
         snap.mask |= bit;
@@ -384,7 +420,7 @@ void OnIntent(coop::net::Session& session, const coop::net::AtvPartIntentPayload
     if (session.role() != coop::net::Role::Host || senderSlot < 1 || senderSlot >= coop::net::kMaxPeers) return;
     if (!session.IsSlotWorldReady(senderSlot)) return;  // a client asks nothing before its world; a forged send
     const std::wstring key = coop::net::StringFromWireKey(payload.key);
-    const bool wheelOp = payload.op == op::kRemoveWheel || payload.op == op::kFitWheel;
+    const bool wheelOp = payload.op == op::kRemoveWheel || payload.op == op::kFitWheel || payload.op == op::kEjectWheel;
     const char* why = nullptr;
     bool partOwed = false;  // a part left the sender's hand for this ask: a refusal gives it back
     coop::element::IntentSubject subject{};
@@ -411,13 +447,13 @@ void OnIntent(coop::net::Session& session, const coop::net::AtvPartIntentPayload
     if (!why) {
         if (!coop::atv_sync::ReadTable(key, view) || !view.actor) {
             why = "no live ATV by that key";
-        } else if (!(subject = coop::element::IntentTarget::ForClientIntent(session, senderSlot, kReachUU)
+        } else if (payload.op == op::kEjectWheel && view.syncerSlot != senderSlot) {
+            // A hit's word is the syncer's, wherever its player stands: an ATV rolls on after its driver left it.
+            why = "the sender does not sync the ATV";
+        } else if (payload.op != op::kEjectWheel &&
+                   !(subject = coop::element::IntentTarget::ForClientIntent(session, senderSlot, kReachUU)
                                    .Authorize(view.actor))) {
             why = coop::element::OutcomeName(subject.outcome);
-        } else if (view.syncerSlot != 0) {
-            // Presence reaches the clients from the host's own copy, which the stream carries only while
-            // the host syncs the ATV.
-            why = "a client syncs the ATV (it is driven or carried)";
         } else if (!AP::Resolve() || (!AC::Resolved() && !AC::Resolve()) || !AC::Read(view.actor, snap)) {
             why = "the ATV's condition does not read";
         } else {
@@ -445,8 +481,11 @@ void OnIntent(coop::net::Session& session, const coop::net::AtvPartIntentPayload
                 "given back, since a second part would duplicate the one the change already placed",
                 static_cast<unsigned>(senderSlot), OpName(payload.op), key.c_str());
     // The host's copy changed under the row's expressed baseline: the next block applied to it seeds
-    // the baseline from the actor again.
-    if (auto* e = coop::atv_sync::FindEntryMutable(key)) e->condExpressedSeeded = false;
+    // the baseline from the actor again. A stamp tells every client at once, the ATV's syncer included.
+    if (auto* e = coop::atv_sync::FindEntryMutable(key)) {
+        e->condExpressedSeeded = false;
+        e->stampDue = true;
+    }
     UE_LOGI("atv_part: host ran slot %u's ask to %s on '%ls' index=%u (was mask=%02X spare=%d)",
             static_cast<unsigned>(senderSlot), OpName(payload.op), key.c_str(), payload.index, snap.mask,
             snap.hasSpare ? 1 : 0);

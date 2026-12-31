@@ -348,7 +348,7 @@ void Install(coop::net::Session& session) {
     coop::sky_sync::Install(&session);  // host-authoritative night-sky orientation, moon phase and eye
     coop::subsystems::power::Install(session);
     coop::atv_sync::Install(&session);  // ATV body pose (the syncer the host assigned streams a keyed pose)
-    coop::atv_part_intent::Install(&session);  // a client's wheel and spare work: the four ATV_C watches
+    coop::atv_part_intent::Install(&session);  // a client's wheel and spare work: the five ATV_C watches
     coop::atv_wash::Install(&session);  // a wash of an ATV: the watch on ATV_C::cleanSponge
     coop::drone_sync::Install(&session);  // delivery drone body pose (host-authoritative singleton)
     coop::order_sync::Install(&session);  // delivery-drone economy: client->host shop-order forward

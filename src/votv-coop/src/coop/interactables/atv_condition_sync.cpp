@@ -38,6 +38,7 @@ static_assert(kCondBytes == 72, "the condition block must be 72 bytes (and AtvEn
 // freq/color.
 constexpr float kDirtEps = 0.01f;
 constexpr float kHealthEps = 0.5f;
+constexpr uint64_t kPresenceTellMs = 1000;
 
 std::atomic<unsigned long long> g_applied{0}, g_updTires{0}, g_updDirt{0}, g_updSpare{0},
     g_updHealth{0}, g_presenceSkipped{0}, g_deferred{0}, g_invalid{0};
@@ -139,7 +140,65 @@ bool DirtGroupChanged(const AC::Snapshot& in, const AC::Snapshot& expressed) {
     return std::fabs(in.bodyDirt - expressed.bodyDirt) > kDirtEps;
 }
 
+// HOST, a client syncer's block: which wheels are on and whether the box holds a spare is the host's word. A part the
+// syncer's copy does not show as the host's does keeps the host's own scalars, since the block's are of another part (a wheel
+// fitted here would take the bare socket's durability), and the syncer is told by a stamp, at most once in kPresenceTellMs,
+// until a block agrees (TakeHostParts).
+void PresenceRule(coop::atv_sync::AtvEntry& e, AC::Snapshot& in, const AC::Snapshot& mine) {
+    // The part drills' red `tell_off`: the syncer is not told.
+    static const bool s_red = coop::config::ResolveEnum(::coop::config_registry::rows::atv_part_red) == "tell_off";
+    if (in.mask == mine.mask && in.hasSpare == mine.hasSpare) return;
+    for (int i = 0; i < 4; ++i) {
+        if (!((in.mask ^ mine.mask) & (1u << i))) continue;
+        in.dur[i] = mine.dur[i];
+        in.dirt[i] = mine.dirt[i];
+        in.fixes[i] = mine.fixes[i];
+    }
+    if (in.hasSpare != mine.hasSpare) {
+        in.spareDur = mine.spareDur;
+        in.spareDirt = mine.spareDirt;
+        in.spareFixes = mine.spareFixes;
+    }
+    const uint64_t now = coop::atv_sync::NowMs();
+    if (s_red || now < e.presenceTellMs) return;
+    e.presenceTellMs = now + kPresenceTellMs;
+    e.stampDue = true;
+}
+
 }  // namespace
+
+void TakeHostParts(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload& p) {
+    if (!p.tiresValid || (!AC::Resolved() && !AC::Resolve())) return;
+    AC::Snapshot s;
+    bool skip = true;
+    if (!AC::Read(e.actor, s)) return;
+    const uint8_t maskWas = s.mask, turned = s.mask ^ p.tiresMask;
+    const bool spareTurned = s.hasSpare != (p.hasSpare != 0);
+    if (!turned && !spareTurned) return;
+    if (!AC::ReadSkipTireUpdate(e.actor, skip) || skip) return;  // the reducer would not run: the next stamp tries again
+    // Only a part that came or went takes the block's scalars: the wear of the others is this machine's to author.
+    for (int i = 0; i < 4; ++i) {
+        if (!(turned & (1u << i))) continue;
+        if (!std::isfinite(p.tiresDurability[i]) || !std::isfinite(p.tiresDirt[i])) return;
+        s.dur[i] = p.tiresDurability[i];
+        s.dirt[i] = p.tiresDirt[i];
+        s.fixes[i] = p.tiresFixes[i];
+    }
+    if (spareTurned) {
+        if (!std::isfinite(p.spareDurability) || !std::isfinite(p.spareDirt)) return;
+        s.hasSpare = p.hasSpare != 0;
+        s.spareDur = p.spareDurability;
+        s.spareDirt = p.spareDirt;
+        s.spareFixes = p.spareFixes;
+    }
+    s.mask = p.tiresMask;
+    if (!AC::WriteAccumulators(e.actor, s) || !AC::WritePresence(e.actor, s.mask, s.hasSpare)) return;
+    if (spareTurned) AC::CallVerb(e.actor, AC::Verb::UpdSpareTire);
+    if (turned) AC::CallVerb(e.actor, AC::Verb::UpdTires);
+    e.condExpressedSeeded = false;  // the next block applied to this copy seeds its baseline from the actor again
+    UE_LOGI("atv_condition: the parts of the ATV this machine syncs are the host's now (mask %02X -> %02X, spare %d)",
+            maskWas, s.mask, s.hasSpare ? 1 : 0);
+}
 
 // Up to the next tenth: an idle ATV under its solar panel or its lights sends a block every few seconds and not every
 // tick, and a syncer's block never takes from the host's copy more than was spent.
@@ -248,10 +307,9 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
     // CLIENT-SCOPED domain clamps. Per the standing rule the
     // HOST may cheat and we relay it -- so a bound on the host's own values would be a bug;
     // only a client syncer's values are clamped to the game's own domains before they can
-    // reach the host's persisted fields: its own block on the host, and its block as the host
-    // re-sent it (kAtvFromSyncer) on the other clients. Health reaches -1 in the game.
-    const bool fromSyncer = (p.stateBits & coop::net::kAtvFromSyncer) != 0;
-    if (!fromHost || fromSyncer) {
+    // reach the host's persisted fields; the re-send to the other clients is built from the
+    // host's copy after that (atv_sync.cpp). Health reaches -1 in the game.
+    if (!fromHost) {
         auto c01  = [](float& v) { if (v < 0.f) v = 0.f; else if (v > 1.f)   v = 1.f; };
         auto c100 = [](float& v) { if (v < 0.f) v = 0.f; else if (v > 100.f) v = 100.f; };
         for (int i = 0; i < 4; ++i) {
@@ -265,24 +323,34 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
     ApplyCharge(actor, key, fromHost, p);
 
     const AC::Snapshot& ex = e.condExpressed;
-    // Presence is consumed from the host's own copy only (a connect snapshot's block included).
+    // Presence is the host's: every block a client receives carries the host's own copy's, whoever syncs the ATV.
     static const bool s_ejectRed = coop::config::ResolveFlag(coop::config_registry::rows::atv_eject_red);
-    const bool applyPresence = (fromHost && !fromSyncer) != s_ejectRed;  // red arm: the rule inverted
+    const bool applyPresence = fromHost != s_ejectRed;  // red arm: the rule inverted
 
     // Change groups vs the EXPRESSED baseline, over the WRITTEN set only (presence
     // terms leave the groups entirely when presence is not applied, else updTires would refire
-    // at 20 Hz through the whole deliberately-divergent client-eject window).
-    // A syncer's own copy loses a wheel to damage without the baseline: the host's block, unchanged, would never give it
-    // back. So presence that is applied is held against the copy itself too, and either difference is an edge.
+    // at 20 Hz until the syncer's copy shows the host's parts).
+    // A copy can change without the baseline (its own game's body, TakeHostParts), so presence that is applied is held
+    // against the copy itself too, and either difference is an edge.
     uint8_t haveMask = ex.mask;
     bool haveSpare = ex.hasSpare;
     AC::Snapshot have;
     // [dev] atv_eject_after_red: presence is held against the baseline alone.
     static const std::string s_after = coop::config::ResolveEnum(coop::config_registry::rows::atv_eject_after_red);
     static const bool s_copyRed = s_after == "copy" || s_after == "both";
-    if (applyPresence && !s_copyRed && AC::Read(actor, have)) {
-        haveMask = have.mask;
-        haveSpare = have.hasSpare;
+    if (AC::Read(actor, have)) {
+        if (!s_copyRed) {
+            haveMask = have.mask;
+            haveSpare = have.hasSpare;
+        }
+        if (!applyPresence && (in.mask != haveMask || in.hasSpare != haveSpare)) {
+            const auto n = g_presenceSkipped.fetch_add(1, std::memory_order_relaxed) + 1;
+            if (n == 1 || n % 100 == 0)
+                UE_LOGI("atv_condition: a client syncer's copy does not show the host's parts yet (mask %02X vs %02X "
+                        "here, spare %d vs %d) -- the host's stand and a stamp tells it, x%llu",
+                        in.mask, haveMask, in.hasSpare ? 1 : 0, haveSpare ? 1 : 0, n);
+        }
+        if (!fromHost) PresenceRule(e, in, have);
     }
     const bool maskDiffers = in.mask != ex.mask || in.mask != haveMask;
     const bool spareDiffers = in.hasSpare != ex.hasSpare || in.hasSpare != haveSpare;
@@ -294,18 +362,6 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
                             in.spareFixes != ex.spareFixes ||
                             std::fabs(in.spareDirt - ex.spareDirt) > kDirtEps;
     const bool groupHealth = std::fabs(in.health - ex.health) > kHealthEps;
-
-    if (!applyPresence && presenceDiffers) {
-        // Counted and visible: a client syncer's presence claim is not consumed. A wheel its copy
-        // lost to damage has no prop the host could carry, and a wheel it unbolts is asked of the
-        // host instead (atv_part_intent), so consuming the mask would persist an item loss.
-        const auto n = g_presenceSkipped.fetch_add(1, std::memory_order_relaxed) + 1;
-        if (n == 1 || n % 100 == 0)
-            UE_LOGW("atv_condition: presence from a client syncer DIFFERS (mask %02X vs expressed %02X) "
-                    "-- skipped by the authority rule, x%llu (a wheel knocked off a client "
-                    "syncer's copy stays on the host's)",
-                    p.tiresMask, ex.mask, n);
-    }
 
     // Fields first, always: values are cheap truth; verbs are the gated part.
     AC::WriteAccumulators(actor, in);
