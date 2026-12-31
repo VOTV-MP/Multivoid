@@ -9,8 +9,10 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/world/creature_event_relay.h"
 #include "coop/world/sound_relay.h"
 #include "coop/world/spawn_authority.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -42,6 +44,12 @@ bool g_watched = false;
 // The rain this module is beginning, for the length of its Finish: its begin play runs as it is.
 void* g_ours = nullptr;
 uint32_t g_played = 0;
+// HOST: the rains begun for guests, each with its owner. This lane's own record: served_player's goes with the slot.
+struct GuestRain {
+    ue_wrap::CachedObjRef rain;
+    int slot = 0;
+};
+std::vector<GuestRain> g_guestRains;
 
 bool Off() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::flesh_rain_off);   // [dev] red
@@ -102,10 +110,30 @@ void RainAbout(int slot, const FVector& at, std::vector<FVector>& rainedOn) {
     if (served) {
         coop::sound_relay::Mute2DFrom(rain);
         rainedOn.push_back(at);
+        GuestRain mine;
+        mine.rain.Set(rain);
+        mine.slot = slot;
+        g_guestRains.push_back(mine);
     } else if (rain) {
         FR::SetLeft(rain, 0);   // unserved, it would rain about the host a second time
     }
     UE_LOGI("flesh_rain_sync: a rain for slot %d (begun %d)", slot, served ? 1 : 0);
+}
+
+// HOST: ends the rains begun for `slot`, or for every guest (slot 0), now, as the rain's own script ends one: its event off,
+// the actor gone. A counter at 0 would still play an intro under way at the camera it reads, which is the host's once the
+// served record is gone. Where the event cannot be taken back, the counter is zeroed and its own script ends it.
+void EndGuestRains(int slot) {
+    std::erase_if(g_guestRains, [slot](const GuestRain& g) {
+        void* const rain = g.rain.Get();
+        if (!rain) return true;   // ended by its own script, or its world is gone
+        if (slot != 0 && g.slot != slot) return false;
+        const bool off = coop::creature_event_relay::RetractEntryOf(rain);
+        if (off) ue_wrap::engine::DestroyActor(rain);
+        else FR::SetLeft(rain, 0);
+        UE_LOGI("flesh_rain_sync: the rain begun for slot %d ends (event off %d)", g.slot, off ? 1 : 0);
+        return true;
+    });
 }
 
 sg::Verdict OnBeginPlayPre(const sg::Call& c) {
@@ -156,14 +184,14 @@ void SendJoin(int slot) {
     if (std::any_of(rains.begin(), rains.end(), [](void* r) { return FR::Left(r) > 0; })) SendCue(*s, slot);
 }
 
+// Not HostSession: the last guest's departure has set the session to Disconnected before this runs. Only a host has a
+// record.
 void OnPeerLeft(int slot) {
-    if (Off() || slot < 1 || !HostSession()) return;
-    for (void* r : FR::Live())
-        if (SP::ServedSlot(r) == slot && FR::SetLeft(r, 0))
-            UE_LOGI("flesh_rain_sync: slot %d left -- the rain begun for it ends", slot);
+    if (slot >= 1) EndGuestRains(slot);
 }
 
 void OnDisconnect() {
+    EndGuestRains(0);
     g_session.store(nullptr, std::memory_order_release);
 }
 
