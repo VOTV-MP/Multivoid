@@ -1,7 +1,8 @@
 // coop/dispatch/event_dispatch_shots.cpp -- a client's gun shot and what its hits counted, and the host's cue for a judged
 // shot: ShotReport and ShotHit (client to host, handed to coop::shots::OnReport and OnHit) and ShotCue (host to clients,
 // handed to coop::shots::OnCue). This is the receive boundary of the three: the role, the sender, the length, and every
-// field, before any queue, and each refusal is counted by the lane (coop/shots/shot_wire). The switch below is the family's
+// field, before any queue, and each refusal is counted by the lane (coop/shots/shot_wire). GarbageShot (client to host),
+// a client's garbage gun, is handed to coop::garbage_gun_sync::OnAsk. The switch below is the family's
 // membership declaration; nothing re-lists it. Family contract per coop/dispatch/event_dispatch.h: returns true iff
 // msg.kind is in this family.
 
@@ -10,8 +11,11 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"  // kInvalidId
+#include "coop/props/garbage_gun_sync.h"  // a client's garbage gun, asked of the host
 #include "coop/shots/shot_rows.h"
 #include "coop/shots/shot_wire.h"
+
+#include "ue_wrap/core/log.h"
 
 #include <cmath>
 #include <cstddef>
@@ -226,6 +230,26 @@ bool HandleShotsEvent(net::Session& session,
             break;
         }
         shots::OnEffect(p);
+        break;
+    }
+    case net::ReliableKind::GarbageShot: {
+        // CLIENT->HOST: the garbage gun's camera place and forward. Never relayed. The judge is the lane's.
+        const bool fromClient = msg.senderPeerSlot >= 1 && msg.senderPeerSlot < net::kMaxPeers;
+        net::GarbageShotPayload p{};
+        if (session.role() != net::Role::Host || !fromClient || msg.payloadLen != sizeof(p)) {
+            UE_LOGW("event_feed: GarbageShot dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const float len = std::sqrt(p.fx * p.fx + p.fy * p.fy + p.fz * p.fz);
+        if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z) || std::fabs(p.x) > net::kMaxCoord ||
+            std::fabs(p.y) > net::kMaxCoord || std::fabs(p.z) > net::kMaxCoord || !(std::fabs(len - 1.f) < 0.01f)) {
+            UE_LOGW("event_feed: GarbageShot from slot %d dropped (a place or a forward that is no unit vector)",
+                    msg.senderPeerSlot);
+            break;
+        }
+        coop::garbage_gun_sync::OnAsk(p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
     default:

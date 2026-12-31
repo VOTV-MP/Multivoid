@@ -289,6 +289,7 @@
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
 #include "coop/dev/wisp_zap_drill.h"  // [dev] the Thunder Wisp's zap on the clients
 #include "coop/dev/velocity_stick_drill.h"  // [dev] a thrown blade's stick, judged from the host
+#include "coop/dev/garbage_gun_drill.h"  // [dev] a client's garbage gun, judged from the host
 #include "coop/dev/bulk_drill.h"  // [dev] the bulk transfer's rules, each judged at its event
 #include "coop/dev/pry_drill.h"  // [dev] a stuck pryable pried off its wall, watched on both peers
 #include "coop/dev/recycled_slot_drill.h"  // [dev] a recycled object slot, staged on the local pawn
@@ -480,6 +481,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pried_drill::Tick(&session);  // [dev] the pried-prop drill (a single read when off)
     coop::dev::wisp_zap_drill::Tick(&session);  // [dev] the wisp zap drill (a single read when off)
     coop::dev::velocity_stick_drill::Tick(&session);  // [dev] the blade stick drill (a single read when off)
+    coop::dev::garbage_gun_drill::Tick(&session);  // [dev] the garbage gun drill (a latched read when off)
     coop::dev::bulk_drill::Tick(&session);  // [dev] the bulk transfer drill (a latched bool read when off)
     coop::dev::recycled_slot_drill::Tick();  // [dev] the recycled-slot drill (a single read when off)
     coop::dev::spawn_match_probe::Tick();  // [dev] periodic fuzzy-match totals (a single bool read when off)

@@ -2045,6 +2045,11 @@ enum class ReliableKind : uint16_t {
     // prop, the stick near the host's copy, a per-slot budget), sticks its copy and sends VelocityStick to the others, or
     // answers the asker with its own state. Never relayed; not pre-world. VelocityStickPayload.
     VelocityStickAsk = 644,
+    // CLIENT->HOST: a client's garbage gun fired (coop/props/garbage_gun_sync): the camera's place and forward. The host
+    // judges it (the sender's hand held the gun, the place near its body, a per-slot budget) and makes the clump with the
+    // gun's own speed; the clump crosses as its own birth. Never relayed; not pre-world. Late join: none, an ask is an act.
+    // GarbageShotPayload.
+    GarbageShot = 645,
 };
 
 #pragma pack(push, 1)
@@ -2652,6 +2657,14 @@ struct VelocityStickPayload {
 };
 static_assert(sizeof(VelocityStickPayload) == 96, "VelocityStickPayload must be 96 bytes");
 static_assert(sizeof(VelocityStickPayload) <= 256 - 20 - 8, "VelocityStickPayload must fit in one reliable datagram");
+
+// A client's garbage gun shot (GarbageShot): the camera's place and its forward, a unit vector. No speed: the host's own.
+struct GarbageShotPayload {
+    float x, y, z;     // 12 -- where the camera stood
+    float fx, fy, fz;  // 12 -- where it looked
+};
+static_assert(sizeof(GarbageShotPayload) == 24, "GarbageShotPayload must be 24 bytes");
+static_assert(sizeof(GarbageShotPayload) <= 256 - 20 - 8, "GarbageShotPayload must fit in one reliable datagram");
 
 // A kerfur conversion request (KerfurConvertRequest): the element id of the form whose verb the
 // client's gate refused (a character when toProp is 1, a prop when 0). The host resolves it,

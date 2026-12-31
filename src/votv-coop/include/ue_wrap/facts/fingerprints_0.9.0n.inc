@@ -750,6 +750,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_furfurpaltar_c", L"bndevt__prop_furfurpaltar_2_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"prop_furfurpaltar_c.bndevt__prop_furfurpaltar_2_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xc9cce8bf04417120ull},
     {L"prop_furfurpaltar_c", L"receivetick", L"prop_furfurpaltar_c.receivetick", 0x6082ffdfa2cda429ull, 0x94a4c15658f07aa0ull},
     {L"prop_garbageclump_c", L"bndevt__prop_garbageclump_staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", L"prop_garbageclump_c.bndevt__prop_garbageclump_staticmesh_k2node_componentboundevent_0_componenthitsignature__delegatesignature", 0x28c5926c7d6d77e6ull, 0xf3b1d8d9d3e87885ull},
+    {L"prop_garbagegun_c", L"playerhanduse_lmb", L"prop_garbagegun_c.playerhanduse_lmb", 0x5de5f12d89a97b5eull, 0x15bb79bce8fefe93ull},
     {L"prop_generatorp_c", L"actionoptionindex", L"prop_generatorp_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x4078a169f33892b1ull},
     {L"prop_generatorp_c", L"activateoutlets", L"prop_generatorp_c.activateoutlets", 0x6a2d5d90ab51fa2dull, 0x66b1f2c1b05a301eull},
     {L"prop_generatorp_c", L"bndevt__prop_generatorp_fuelin_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"prop_generatorp_c.bndevt__prop_generatorp_fuelin_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x24b6936e936d81a7ull},

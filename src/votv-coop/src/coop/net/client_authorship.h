@@ -216,6 +216,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SurfaceWash:  // and the host's value (surface_wash)
     case ReliableKind::PryAsk:
     case ReliableKind::VelocityStickAsk:
+    case ReliableKind::GarbageShot:
     case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChairSeatAsk:  // a client's player sat down or stood up
     case ReliableKind::BuildPlaceAsk:

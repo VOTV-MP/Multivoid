@@ -184,3 +184,9 @@ the set does not name. With no guest the strings are the game's own. `[V]` with 
 | a guest's walls and nails | `coop/building/build_place`; a guest's act on a standing wall `coop/building/wall_act` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
 | the hung string of lights | `coop/world/light_string_sync`; the string itself `ue_wrap/actors/light_string` |
+
+A garbage gun's clump, made by a client's game, would be that machine's alone. While a client's gun is used its own clump's
+birth is refused, and the camera's place and forward are asked of the host (GarbageShot, `coop/props/garbage_gun_sync`),
+which judges the gun in that player's hand and makes the clump as the gun does; the clump, and the chip pile it lands as,
+cross as the host's. The host's own shot is the game's. The drill `coop/dev/garbage_gun_drill` (`garbage_gun_drill=fire`),
+with its reds, is the proof, not run yet `[?]`.
