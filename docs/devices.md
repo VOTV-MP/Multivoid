@@ -76,10 +76,10 @@ not rest. The coast is bounded at ten seconds from the release: a lid that never
 its limit) is released at its current pose and each peer's own physics takes it from there. A grab of another
 item while a lid coasts sends the lid's release at once. A lid the lane has not indexed streams nothing, held or
 let go. One limit stays: a second player who drags the same lid during the first one's coast makes two slots
-stream one lid, and each receiver follows whichever pose came last, as for any prop two peers grab; the
-coasting peer, whose copy the other drag parks, ends its coast and sends its release, and a receiver that
-follows the other drag applies nothing for it. A peer whose own player is dragging the same lid does not apply
-the remote poses for it, whether its drag began before the stream or in the middle of it. A receiver with two drives on one lid puts the copy back from neither, so it shows the hand that moves and not the hand held still; two players hold one lid only when both take it at nearly the same moment. `[?]`
+stream one lid; the coasting peer, whose copy the other drag parks, ends its coast and sends its release, and a
+receiver that follows the other drag applies nothing for it. A peer whose own player is dragging the same lid
+does not apply the remote poses for it, whether its drag began before the stream or in the middle of it `[?]`.
+Two players who take one lid at the same moment both drive it, and a receiver shows the hand that moves `[V]`.
 The held-item broadcast never expresses a lid as a spawned prop. Mid-join: the game saves nothing for a lid
 (a child actor is skipped by the save), so a joiner's lid spawns closed at its hinge default, and the connect
 snapshot carries a lid's `opened` and nothing else. A closed lid is locked at that default on every peer and
