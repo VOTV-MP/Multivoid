@@ -2,7 +2,9 @@
 // other said; a bound only says INVALID.
 //
 // The box is a trigger_box_N_C that runs its targets when a mainPlayer_C walks in, the host's puppet of a guest too.
-// Its one target is trigger_fakeLmaos, which breaks its dish's server and zeroes the dish.
+// Its one target is trigger_fakeLmaos, which breaks its dish's server and zeroes the dish. The host's box alone is
+// armed: a guest's box answers no channel, so its engine lists no overlap there, and the guest's place is judged by the
+// box's bounds. A loaded trigger may name another dish than the host's fresh one, so the host says which dish it is.
 
 #include "coop/dev/gray_box_drill.h"
 
@@ -26,6 +28,7 @@
 #include "ue_wrap/desk/dish.h"
 #include "ue_wrap/devices/serverbox.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"      // GetComponentCollisionEnabled
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/world/world_instances.h"
 
@@ -51,13 +54,14 @@ namespace SB = ue_wrap::serverbox;
 constexpr const char* kTag = "graybox";
 constexpr const wchar_t* kBoxName = L"TB_event_fakeGraysInit";
 constexpr const char* kReady = "[GRAYBOX] slot 1 ready;";
-constexpr const char* kArmed = "[GRAYBOX] host armed;";
+constexpr const char* kArmed = "[GRAYBOX] host armed dish ";   // then "<index>;"
 constexpr const char* kCannot = "[GRAYBOX] slot 1 cannot: ";
 constexpr const char* kInside = "[GRAYBOX] slot 1 inside ";   // then "<x> <y>;", whole centimetres
 constexpr const char* kSees = "[GRAYBOX] slot 1 sees ";       // then "broken;"
 constexpr uint64_t kStepMs = 240000, kWalkStepMs = 360000;    // INVALID bounds
 constexpr int kWalkS = 300;
 constexpr float kReachCm = 30.f, kThereCm = 30.f, kStillCm = 0.5f;
+constexpr float kHalfBodyCm = 85.f;   // the player's capsule, middle to foot
 
 enum class Step : uint8_t {
     HostArm, HostWalk, HostArrive, HostJudge, HostCopy,
@@ -73,7 +77,7 @@ struct Run {
     int32_t dish = -1;                 // the box's server's dish index
     int x = 0, y = 0;                  // HOST: where slot 1 says it stands
     ue_wrap::FVector last{};           // GUEST: where it stood a tick ago
-    ue_wrap::CachedObjRef box, trigger;
+    ue_wrap::CachedObjRef box, trigger;   // the trigger is the host's to read
     std::shared_ptr<DR::BackgroundWalk> walk;
 };
 Run g;
@@ -108,8 +112,8 @@ int32_t Int(void* obj, const wchar_t* name) {
     return v;
 }
 
-// The level-placed box, asked of the class once, and the trigger actor that carries a dish.
-bool FindStage() {
+// The level-placed box, asked of the class once.
+bool FindBox() {
     if (!g.box.Get()) {
         for (void* obj : R::FindObjectsByClass(L"trigger_box_N_C"))
             if (obj && R::IsLive(obj) && R::NameStartsWith(R::NameOf(obj), kBoxName)) {
@@ -117,6 +121,11 @@ bool FindStage() {
                 break;
             }
     }
+    return g.box.Get() != nullptr;
+}
+
+// HOST: the trigger actor that carries a dish.
+bool FindTrigger() {
     if (!g.trigger.Get()) {
         void* found[8];
         const int32_t n = ue_wrap::world_instances::Find(L"trigger_fakeLmaos_C", found, 8);
@@ -126,11 +135,37 @@ bool FindStage() {
                 break;
             }
     }
-    return g.box.Get() && g.trigger.Get();
+    return g.trigger.Get() != nullptr;
 }
 
 void* Volume() { return Object(g.box.Get(), L"Box"); }
-void* Server() { return Object(Object(g.trigger.Get(), L"dish"), L"server"); }
+
+// The server of the dish the host named, on this machine.
+void* Server() {
+    void* found[64];
+    const int32_t n = ue_wrap::world_instances::Find(L"dish_C", found, 64);
+    for (int32_t i = 0; i < n; ++i)
+        if (found[i] && Int(found[i], L"index") == g.dish) return Object(found[i], L"server");
+    return nullptr;
+}
+
+// Whether a body whose middle is `at` stands in the box's volume.
+bool Inside(const ue_wrap::FVector& at) {
+    ue_wrap::FVector origin{}, extent{};
+    return E::TryGetComponentBounds(Volume(), origin, extent) && std::fabs(at.X - origin.X) <= extent.X &&
+           std::fabs(at.Y - origin.Y) <= extent.Y && std::fabs(at.Z - origin.Z) <= extent.Z + kHalfBodyCm;
+}
+
+// What this machine's box is, for a verdict that has to say why.
+std::string BoxState() {
+    ue_wrap::FVector origin{}, extent{};
+    E::TryGetComponentBounds(Volume(), origin, extent);
+    char line[160] = {};
+    std::snprintf(line, sizeof(line), "n=%d collision=%d middle (%.0f, %.0f, %.0f) half (%.0f, %.0f, %.0f)",
+                  Int(g.box.Get(), L"N"), E::GetComponentCollisionEnabled(Volume()), origin.X, origin.Y, origin.Z, extent.X,
+                  extent.Y, extent.Z);
+    return line;
+}
 
 float Calibration(int32_t index) {
     ue_wrap::dish::DishCalibration rows[64];
@@ -156,9 +191,10 @@ void HostTick(coop::net::Session& s) {
         if (!coop::host_world_settle::Settled() || !s.IsSlotWorldReady(1)) return;
         if (!g.deadline) Enter(Step::HostArm, "slot 1's ready line");
         if (!DC::SeenHas(kReady)) return;
-        if (!FindStage()) return End(RV::Outcome::Invalid, "this world has no gray box or no trigger with a dish");
-        void* const server = Server();
+        if (!FindBox() || !FindTrigger())
+            return End(RV::Outcome::Invalid, "this world has no gray box or no trigger with a dish");
         g.dish = Int(Object(g.trigger.Get(), L"dish"), L"index");
+        void* const server = Server();
         void* const me = coop::players::Registry::Get().Local();
         if (!server || g.dish < 0 || !Volume() || !me) return;
         if (SB::ReadIsBroken(server)) SB::CallFix(server);
@@ -170,17 +206,20 @@ void HostTick(coop::net::Session& s) {
         if (Calibration(g.dish) == 0.f) ue_wrap::dish::WriteCalibration(g.dish, 0.5f);
         if (SB::ReadIsBroken(server) || Calibration(g.dish) <= 0.f)
             return End(RV::Outcome::Invalid, "the server did not stand whole with its dish off 0 before the walk");
-        if (E::IsOverlappingActor(Volume(), me)) return End(RV::Outcome::Invalid, "the host stands in the box");
+        ue_wrap::FVector mine{};
+        if (!E::TryGetActorLocation(me, mine) || Inside(mine))
+            return End(RV::Outcome::Invalid, "the host stands in the box");
         if (!Arm()) return End(RV::Outcome::Invalid, "the host's box did not arm");
         UE_LOGI("[GRAYBOX] host: dish %d's server whole (%d upgrade(s) taken off), calibration %.2f, box armed n=%d",
                 g.dish, had, Calibration(g.dish), Int(g.box.Get(), L"N"));
-        DC::Say(kArmed);
+        DC::Say(kArmed + std::to_string(g.dish) + ";");
         Enter(Step::HostWalk, "slot 1's word that it stands in the box", kWalkStepMs);
         return;
     }
     case Step::HostWalk: {
         std::string rest;
-        if (DC::SeenRestOf(kCannot, &rest)) return End(RV::Outcome::Invalid, "slot 1: " + rest);
+        if (DC::SeenRestOf(kCannot, &rest))
+            return End(RV::Outcome::Invalid, "slot 1: " + rest + " the host's box: " + BoxState());
         if (!DC::SeenRestOf(kInside, &rest) || sscanf_s(rest.c_str(), "%d %d;", &g.x, &g.y) != 2) return;
         Enter(Step::HostArrive, "the host's body of slot 1 where slot 1 stands");
         return;
@@ -194,8 +233,11 @@ void HostTick(coop::net::Session& s) {
         ue_wrap::FVector at{};
         if (!rp || !rp->valid() || !E::TryGetActorLocation(rp->actor(), at)) return;
         if (std::hypot(at.X - static_cast<float>(g.x), at.Y - static_cast<float>(g.y)) > kThereCm) return;
-        return End(RV::Outcome::Fail, "slot 1 stands in the box, the host's body of it too, and the box's n is still " +
-                                          std::to_string(Int(g.box.Get(), L"N")));
+        if (!Inside(at))
+            return End(RV::Outcome::Invalid,
+                       "the host's body of slot 1 is where slot 1 stands, but outside the host's box: " + BoxState());
+        return End(RV::Outcome::Fail,
+                   "slot 1 stands in the box, the host's body of it too, and the host's box has not run: " + BoxState());
     }
     case Step::HostJudge: {
         void* const server = Server();
@@ -224,13 +266,6 @@ void Cannot(const char* why) {
     g.step = Step::Over;
 }
 
-// Whether the pawn's middle is over the box's floor plan: a walk goes on until it is well inside.
-bool Over(void* volume, const ue_wrap::FVector& at) {
-    ue_wrap::FVector origin{}, extent{};
-    return E::TryGetComponentBounds(volume, origin, extent) && std::fabs(at.X - origin.X) <= extent.X &&
-           std::fabs(at.Y - origin.Y) <= extent.Y;
-}
-
 void GuestTick() {
     void* const me = coop::players::Registry::Get().Local();
     if (!me || !coop::net_pump::HasAnnouncedWorldReady() ||
@@ -245,10 +280,10 @@ void GuestTick() {
         return;
     case Step::GuestRead: {
         // Its own copy before the walk: the server whole and the dish off 0.
-        if (!DC::SeenHas(kArmed)) return;
-        if (!FindStage()) return Cannot("it has no gray box or no trigger with a dish");
+        std::string rest;
+        if (!DC::SeenRestOf(kArmed, &rest) || sscanf_s(rest.c_str(), "%d;", &g.dish) != 1) return;
+        if (!FindBox()) return Cannot("it has no gray box");
         void* const server = Server();
-        g.dish = Int(Object(g.trigger.Get(), L"dish"), L"index");
         ue_wrap::FVector origin{}, extent{};
         if (!server || g.dish < 0 || SB::ReadIsBroken(server) || Calibration(g.dish) <= 0.f ||
             !E::TryGetComponentBounds(Volume(), origin, extent))
@@ -260,14 +295,15 @@ void GuestTick() {
         return;
     }
     case Step::GuestWalk: {
-        const bool in = E::IsOverlappingActor(Volume(), me);
         const bool walking = g.walk->state.load() == 0;
-        if (in && (!walking || Over(Volume(), at))) {
+        if (Inside(at)) {
             DR::CancelBackgroundWalk(*g.walk);
             g.last = at;
             g.step = Step::GuestSettle;
         } else if (!walking) {
-            Cannot("no path leads into the box");
+            char why[96] = {};
+            std::snprintf(why, sizeof(why), "its walk ended outside the box, at (%.0f, %.0f, %.0f)", at.X, at.Y, at.Z);
+            Cannot(why);
         }
         return;
     }
@@ -277,7 +313,9 @@ void GuestTick() {
                            std::hypot(at.X - g.last.X, at.Y - g.last.Y) < kStillCm;
         g.last = at;
         if (!still) return;
-        if (!E::IsOverlappingActor(Volume(), me)) return Cannot("the walk carried it through the box and out");
+        if (!Inside(at)) return Cannot("the walk carried it through the box and out");
+        UE_LOGI("[GRAYBOX] slot 1: stands in the box at (%.0f, %.0f, %.0f); its own box, never armed: %s", at.X, at.Y, at.Z,
+                BoxState().c_str());
         char line[64] = {};
         std::snprintf(line, sizeof(line), "%s%d %d;", kInside, static_cast<int>(std::lround(at.X)),
                       static_cast<int>(std::lround(at.Y)));
