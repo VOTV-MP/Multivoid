@@ -3,11 +3,12 @@
 //
 // The HOST sends the client by the game's own teleport to a checked floor by unfrozen water and stands an empty bucket beside
 // it. The CLIENT grips its copy by the game's own pick up, holds it upright in the water until the host has answered the rise,
-// then rolls it step by step until about half is left, over three answers at least; both times the two copies must read the
-// same level, the second lower. The HOST then takes 3 cm while the client carries it, and the client's copy must fall by that
-// once, with no blob born of it: `rig: VERDICT bucket_fill PASS`, FAIL at the first step that breaks it, INVALID when a step
-// could not be made or a wait ended on no event. Reds (client): bucket_red=pin (a lowering row leaves the drawn level) and
-// bucket_red=level (a fall is not asked).
+// then rolls it until about half is left, step by step over three answers, or on without waiting when net.fakelag_ms gives it
+// a long link; both times the two copies must read the same level, the second lower, and the host must have spawned the
+// tilt's pour blobs and refused none. The HOST then takes 3 cm while the client carries it, and the client's copy must fall
+// by that once, with no blob born of it: `rig: VERDICT bucket_fill PASS`, FAIL at the first step that breaks it, INVALID when
+// a step could not be made or a wait ended on no event. Reds: bucket_red=pin (the client: a lowering row leaves the drawn
+// level), level (the client: a fall is not asked) and debt (the host: no blob ahead of its fall).
 
 #pragma once
 

@@ -14,6 +14,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/bucket_own_water.h"
+#include "coop/props/bucket_sync.h"
 #include "coop/props/prop_damage_gate.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/remote_prop.h"
@@ -215,7 +216,8 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
     }
     // A running pour's blobs come before the fall that owes them (the next level ask waits for the last answer), so a
     // sender may take as many ahead as the water standing in the host's bucket pours.
-    const int mayOwe = static_cast<int>(water.height / 2.f) + 1;
+    const bool noDebt = coop::bucket_sync::dev::RedOf() == coop::bucket_sync::dev::Red::Debt;
+    const int mayOwe = noDebt ? 0 : static_cast<int>(water.height / 2.f) + 1;
     Budget& bg = g_budget[senderSlot];
     const uint64_t now = NowMs();
     bg.tokens = std::fmin(kBurst, bg.tokens + static_cast<double>(now - bg.at) / 1000.0 * kBlobsPerSec);
@@ -251,6 +253,8 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
 }
 
 unsigned StrayBlobs() { return g_counts.strays; }
+unsigned SpawnedBlobs() { return g_counts.spawned; }
+unsigned RefusedBlobs() { return g_counts.refused; }
 
 void OnDisconnect() {
     if (g_counts.asked || g_counts.spawned || g_counts.refused || g_counts.strays)

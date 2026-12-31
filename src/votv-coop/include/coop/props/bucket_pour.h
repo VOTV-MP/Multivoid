@@ -33,6 +33,8 @@ struct Counts {
     unsigned asked = 0, spawned = 0, refused = 0, strays = 0;
 };
 unsigned StrayBlobs();  // CLIENT: blobs born with no fall of the copy's own, removed here (the drill's reading)
+unsigned SpawnedBlobs();  // HOST: the clients' blobs spawned, and those refused (the drill's reading)
+unsigned RefusedBlobs();
 void OnDisconnect();
 
 }  // namespace coop::bucket_pour

@@ -75,6 +75,7 @@ constexpr int kRollTicks = 20;            // ticks a tilt is held before the nex
 constexpr int kAfterTicks = 120;          // ticks after the host's row, so a blob its difference would pour is born
 constexpr float kRollStepDeg = 2.f;
 constexpr float kRollMaxDeg = 100.f;
+constexpr float kRunDegPerTick = 1.f;    // on a long link the tilt runs on, so water falls while an ask is out
 constexpr float kKeptCm = 5.f;            // water a copy still holds
 constexpr float kHalf = 0.6f;             // the tilt ends once the level is under this share of the risen one
 constexpr float kTakeCm = 3.f;            // what the host takes
@@ -91,11 +92,19 @@ uint64_t g_stepAt = 0;
 uint64_t g_asks = 0, g_answers = 0;
 uint64_t g_asksAt = 0, g_answersAt = 0;   // CLIENT: the counts at the grip
 unsigned g_strayBase = 0;
+unsigned g_spawnedAt = 0, g_refusedAt = 0;   // HOST: the pour blobs counted before the client's pour
 float g_risen = 0.f, g_roll = 0.f, g_hostLevel = 0.f;
 ue_wrap::CachedObjRef g_bucket;   // HOST: the bucket it stood
 ue_wrap::FVector g_dip{};         // CLIENT: the dip point on the water's surface
 
 uint64_t Now() { return ::GetTickCount64(); }
+
+// The arm set a long link (net.fakelag_ms): the half roll is then a running pour, not one held step at a time.
+bool LongLink() {
+    static const bool on = coop::config::ResolveInt(::coop::config_registry::rows::net_fakelag_ms) > 0;
+    return on;
+}
+
 bool Past(uint64_t ms) { return Now() - g_stepAt > ms; }
 
 void Go(int step) {
@@ -271,6 +280,8 @@ void HostTick(coop::net::Session& s) {
         const coop::element::ElementId e = coop::element::Registry::Get().EidForActor(g_bucket.Get());
         if (e == coop::element::kInvalidId) return;
         g_eid = static_cast<uint32_t>(e);
+        g_spawnedAt = coop::bucket_pour::SpawnedBlobs();
+        g_refusedAt = coop::bucket_pour::RefusedBlobs();
         Say(kName, g_eid);
         return Go(2);
     }
@@ -291,6 +302,12 @@ void HostTick(coop::net::Session& s) {
             return Go(3);
         }
         if (here > g_risen - kNearCm) return End(RV::Outcome::Fail, "the tilt took nothing from the host's %.1f", g_risen);
+        // The tilt's blobs went ahead of the client's word on the same lane: the host spawns them all and refuses none.
+        const unsigned spawned = coop::bucket_pour::SpawnedBlobs() - g_spawnedAt;
+        const unsigned refused = coop::bucket_pour::RefusedBlobs() - g_refusedAt;
+        UE_LOGI("[BUCKET-FILL] the tilt's pour: %u blobs spawned on the host, %u refused", spawned, refused);
+        if (!spawned || refused)
+            return End(RV::Outcome::Fail, "the tilt's pour: %u blobs spawned on the host, %u refused", spawned, refused);
         B::Plain w;
         if (!B::ReadPlain(b, w)) return End(RV::Outcome::Invalid, "the host's bucket did not read");
         B::WritePlain(b, here - kTakeCm, w.soap, w.alcoholP, w.alcohol, w.alcReady);
@@ -412,8 +429,15 @@ void ClientTick() {
         const float level = Water(b);
         if (level < g_risen - kNearCm && OW::Asks() == g_asks && OW::Settled(g_eid)) return Failed(kNotAsked);
         if (level <= kKeptCm) return Failed(kDrained);
+        if (LongLink() && level > kHalf * g_risen) {
+            g_ticks = 0;
+            g_roll += kRunDegPerTick;
+            if (g_roll > kRollMaxDeg) return Stuck("the rim never cut the water to half");
+            return;
+        }
         if (!Stable(kRollTicks)) return;
-        if (OW::Answers() >= g_answers + 3 && level <= kHalf * g_risen) return Go(4);
+        // A running pour is answered fewer times: its first ask and the one that carries what fell meanwhile.
+        if (OW::Answers() >= g_answers + (LongLink() ? 2 : 3) && level <= kHalf * g_risen) return Go(4);
         g_ticks = 0;
         g_roll += kRollStepDeg;
         if (g_roll > kRollMaxDeg) return Stuck("the rim never cut the water to half");
@@ -477,7 +501,7 @@ void OnDisconnect() {
     g_enabled = g_ended = g_thawed = false;
     g_step = g_ticks = 0;
     g_eid = g_seq = 0;
-    g_strayBase = 0;
+    g_strayBase = g_spawnedAt = g_refusedAt = 0;
     g_risen = g_roll = g_hostLevel = 0.f;
     g_bucket.Set(nullptr);
 }

@@ -728,6 +728,7 @@ Red RedOf() {
         if (v == "judge") return Red::Judge;
         if (v == "dip") return Red::Dip;
         if (v == "level") return Red::Level;
+        if (v == "debt") return Red::Debt;
         return Red::Off;
     }();
     return red;
