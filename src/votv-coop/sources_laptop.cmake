@@ -4,6 +4,10 @@
 
 set(VOTVCOOP_LAPTOP_SOURCES
     src/coop/interactables/laptop_tab.cpp
+    src/coop/interactables/laptop_camera.cpp
+    src/coop/interactables/laptop_camera_words.cpp
+    src/coop/interactables/laptop_camera_host.cpp
+    src/coop/interactables/laptop_camera_client.cpp
     src/coop/interactables/laptop_power.cpp
     src/coop/interactables/laptop_power_intent.cpp
     src/coop/interactables/laptop_parts_reset.cpp

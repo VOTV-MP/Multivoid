@@ -67,6 +67,16 @@ std::wstring CameraKey(void* cam);
 // The live camera the camera lane indexes under `key` in the current world, or null. Game thread.
 void* ResolveCamera(const std::wstring& key);
 
+// Every camera the camera lane indexes now, key and actor, appended to `out` (empty with a stale index), and `fn`, which
+// runs after each pass has rebuilt both camera lanes' indexes (one callback; game thread): for
+// coop/interactables/laptop_camera, which keeps more about the same cameras.
+void LiveCameras(std::vector<std::pair<std::wstring, void*>>& out);
+void SetCameraIndexedListener(void (*fn)());
+// The camera index's pass count, and whether a wait for a camera it does not hold, begun at pass `queuedAt`, may be
+// dropped: the channel's own settle rule.
+uint64_t CameraIndexPasses();
+bool CameraWaitSettled(uint64_t queuedAt);
+
 // The cremator lane's key for `cremator`, or "" when the lane does not index it in the current world: the name a
 // cremator press intent carries. Game thread.
 std::wstring CrematorKey(void* cremator);

@@ -1,8 +1,9 @@
 // ue_wrap/devices/security_camera.h -- the security camera class's engine access: the base prop_camera_bad_C
-// and its descendants (the store's prop_camera_good_C, the cursed camera), the two bits a player and the
-// game's own events write (`active`: the LED, the click, the laptop's camera list and capture gate;
-// `isLight`: the spotlight, flipped from the laptop's camera panel), their refresh verbs, and the laptop
-// widget's selected camera and button repaint. Principle-7 engine-wrapper layer: no network, no coop state.
+// and its descendants (the store's prop_camera_good_C, the cursed camera). The two bits a player and the game's own
+// events write (`active`: the LED, the click, the laptop's camera list and capture gate; `isLight`: the spotlight,
+// flipped from the laptop's camera panel) and their refresh verbs; the watched light `spec`, the aim targets and
+// addAngle, and the name; and the laptop widget's selected camera, button repaint, aim sliders and slot name boxes.
+// Principle-7 engine-wrapper layer: no network, no coop state.
 //
 // Resolved lazily like ue_wrap/devices/appliance: the base class by name through the object index once it
 // loads, the two bits' offsets and masks once from the class (a BP bool may share its byte with its
@@ -44,6 +45,35 @@ bool ReadActive(void* cam, bool& on);
 bool ReadLight(void* cam, bool& on);
 bool WriteActive(void* cam, bool on);
 bool WriteLight(void* cam, bool on);
+
+// `spec`, the watched bit: upd() lights an active camera's LED green with it and blue without. Only the laptop's camera
+// pick writes it; no save holds it. False when the camera or the bit did not resolve; `on` is left untouched then.
+bool ReadSpec(void* cam, bool& on);
+bool WriteSpec(void* cam, bool on);
+
+// Where the camera is told to look: rot_X, rot_Y and zoom, the targets its turn runs to. False when the camera or a
+// field did not resolve; the three are left untouched then.
+bool ReadAim(void* cam, float& x, float& y, float& zoom);
+
+// addAngle(x, y, zoom): added to the targets, which the game clamps to the camera's limits, and the turn started. False
+// when the verb did not resolve or the call did not run.
+bool CallAddAngle(void* cam, float x, float y, float zoom);
+
+// The laptop widget's three camera sliders set to these values; SetValue raises no change event. False when a slider or
+// its verb did not resolve.
+bool SetLaptopAimSliders(void* widget, float x, float y, float zoom);
+
+// cameraName, which the camera's look-at text and the laptop's slot boxes show. False when the camera or the field did
+// not resolve, or the write did not take.
+bool ReadName(void* cam, std::wstring& name);
+bool WriteName(void* cam, const std::wstring& name);
+
+// The camera a laptop camera slot (uicomp_camSlot_C) shows, or null: a drone's slot holds none.
+void* SlotCamOf(void* slot);
+
+// The name box of each of the laptop widget's camera slots that shows `cam`, set to `name`: a box keeps its own text
+// and writes it back into the camera when it loses the focus. The number of boxes written.
+int SetLaptopSlotNames(void* widget, void* cam, const std::wstring& name);
 
 // upd(): the LED template from `active` and the spotlight from `isLight`. updState(): upd() and, when the
 // camera is on, the button click. False when the verb did not resolve or the call did not run.

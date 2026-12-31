@@ -30,6 +30,7 @@
 #include "coop/creatures/kerfus_state.h"  // HOST->CLIENT a Kerfus's on, charging and energy
 #include "coop/interactables/keypad_sync.h"
 #include "coop/interactables/laptop_power.h"  // HOST->CLIENT the base computer's power level
+#include "coop/interactables/laptop_camera.h"  // HOST->CLIENT the host's word on the laptop's cameras
 #include "coop/interactables/laptop_tab.h"  // HOST->CLIENT the PC user's tab
 #include "coop/interactables/portable_pc_lid.h"  // a portable PC's lid, both directions
 #include "coop/world/power_panel.h"
@@ -441,6 +442,27 @@ bool HandleStateEvent(net::Session& session,
                                   ? static_cast<uint8_t>(msg.senderPeerSlot)
                                   : static_cast<uint8_t>(0xFF);
         coop::laptop_tab::OnState(session, p, tslot);
+        break;
+    }
+    case net::ReliableKind::LaptopCameraState: {
+        // HOST->CLIENT: the host's word on the laptop's cameras. Host-authored: the host's receive edge refuses a
+        // client's copy (client_authorship.h) and the host relays none. The slot and the apply live in the module;
+        // the format lives here. coop::laptop_camera::OnState.
+        if (session.role() != net::Role::Client) {
+            UE_LOGW("event_feed: LaptopCameraState received on the host -- dropping");
+            break;
+        }
+        if (msg.payloadLen != sizeof(net::LaptopCameraPayload)) {
+            UE_LOGW("event_feed: LaptopCameraState payload of %zu bytes, not %zu -- dropping",
+                    static_cast<size_t>(msg.payloadLen), sizeof(net::LaptopCameraPayload));
+            break;
+        }
+        net::LaptopCameraPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        const uint8_t cslot = (msg.senderPeerSlot >= 0 && msg.senderPeerSlot < net::kMaxPeers)
+                                  ? static_cast<uint8_t>(msg.senderPeerSlot)
+                                  : static_cast<uint8_t>(0xFF);
+        coop::laptop_camera::OnState(session, p, cslot);
         break;
     }
     case net::ReliableKind::LaptopPowerState: {

@@ -1979,6 +1979,17 @@ enum class ReliableKind : uint16_t {
     // client's copy is refused; never relayed; on the props' reliable lane; not pre-world. Late join: the table at the
     // joiner's world-ready. ToyVoiceStatePayload.
     ToyVoiceState = 654,
+    // CLIENT->HOST: the peer holding the PC's claim did something to the cameras of its laptop, told at the post of the
+    // game's own function and paced. The host admits it from the claim's holder, or from the last holder while nobody
+    // holds the PC, queues it per sender and answers what it judges with a LaptopCameraState carrying its number. Never
+    // relayed; Default lane, as the claim's; not pre-world. Late join: none, a report is an act. LaptopCameraPayload.
+    LaptopCameraReport = 655,
+    // HOST->CLIENTS: the host's word on the cameras: the lit camera's key, or one camera's aim and name. Sent after a
+    // report it judged (to everyone, the number to the sender alone and 0 to the others; to the sender alone when
+    // nothing of it was admitted), at the host's own picks and changes, for a camera its index newly holds, and to a
+    // joiner at its world-ready. Host authored: a client's copy is refused at the host's receive edge; never relayed;
+    // not pre-world. LaptopCameraPayload.
+    LaptopCameraState = 656,
 };
 
 #pragma pack(push, 1)
@@ -3701,6 +3712,33 @@ struct LaptopTabPayload {
 };
 static_assert(sizeof(LaptopTabPayload) == 2, "LaptopTabPayload must be 2 bytes");
 static_assert(sizeof(LaptopTabPayload) <= 256 - 20 - 8, "LaptopTabPayload must fit one datagram");
+
+// The laptop's cameras (LaptopCameraReport, LaptopCameraState). `what` says which of the two values the message
+// carries: one camera's word (its lane key, where it aims and its name), or the lit key, the camera picked last on the
+// laptop (an empty key: none). One layout and one size for both.
+namespace laptop_camera_wire {
+inline constexpr uint8_t kWhatCamera = 0;
+inline constexpr uint8_t kWhatLit = 1;
+inline constexpr uint8_t kChangedAim = 1;   // `changed`: what a report's sender changed
+inline constexpr uint8_t kChangedName = 2;
+inline constexpr uint8_t kFlagAbsent = 1;   // `flags`: no state follows: no camera of the key here, or a dev red
+inline constexpr uint8_t kFlagJoin = 2;     // `flags`: sent to a joiner at its world-ready
+inline constexpr int kNameUnits = 16;       // UTF-16 units, what the game keeps of a typed name
+}  // namespace laptop_camera_wire
+struct LaptopCameraPayload {
+    uint32_t number;   // 4  -- a report's number; the answer carries it to its sender, 0 to the others
+    uint8_t  what;     // 1  -- laptop_camera_wire::kWhat*
+    uint8_t  changed;  // 1  -- a report: kChanged* bits
+    uint8_t  flags;    // 1  -- a state: kFlag* bits
+    uint8_t  nameLen;  // 1  -- 0..kNameUnits
+    WireKey  key;      // 32 -- the camera lane's key for the camera
+    float    rotX;     // 4
+    float    rotY;     // 4
+    float    zoom;     // 4
+    char16_t name[laptop_camera_wire::kNameUnits];  // 32
+};
+static_assert(sizeof(LaptopCameraPayload) == 84, "LaptopCameraPayload must be 84 bytes");
+static_assert(sizeof(LaptopCameraPayload) <= 256 - 20 - 8, "LaptopCameraPayload must fit one datagram");
 
 // A keypad intent (KeypadIntent): the keypad by its Key and what the client's player did to it. A
 // submit carries no verdict, since the host judges the code on its own copy; a keycard's verdict is

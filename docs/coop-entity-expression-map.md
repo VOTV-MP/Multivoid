@@ -359,7 +359,7 @@ at its spawn through the gate's window. A captured conversion prop is tracked bu
 broadcast is suppressed, so exactly one lane expresses it; the conversion's disc is an ordinary
 keyed prop, expressed where every fresh prop is. The eye camera both forms carry is a child actor,
 which the game itself excludes from its world-object universe; the identity layer excludes child
-actors at every surface for the same reason. `[V]` The camera lanes still key it as a device: the walking form's by the creature's element id and `cam` (`e:<eid>/cam`, hashed; `coop/element/portable_identity`) `[?]`.
+actors at every surface for the same reason. `[V]` The camera lanes still key it as a device: the walking form's by the creature's element id and `cam` (`e:<eid>/cam`, hashed; `coop/element/portable_identity`) `[?]`. A security camera is otherwise a keyed prop; what the laptop's user does to one (the pick, the aim, the name) is the host's word, by `coop/interactables/laptop_camera`, and a joiner is sent it at its world-ready `[?]`.
 
 The id is RELEASED when the kerfur dies for good rather than converts, at the seams that can
 decide that: the conversion converge, on each branch where the verb destroyed the old form and no

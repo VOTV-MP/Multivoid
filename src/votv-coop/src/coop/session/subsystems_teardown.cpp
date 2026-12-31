@@ -26,6 +26,7 @@
 #include "coop/interactables/laptop_power.h"  // the base computer's power level
 #include "coop/interactables/laptop_power_intent.h"  // a client's press of its power button
 #include "coop/interactables/laptop_parts_reset.h"   // a client's reset of the computer's loose parts
+#include "coop/interactables/laptop_camera.h"  // the laptop's cameras
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
@@ -365,6 +366,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::laptop_power_intent::OnDisconnect(edge);
     coop::laptop_parts_reset::OnDisconnect(edge);
     coop::laptop_tab::OnDisconnect();
+    coop::laptop_camera::OnDisconnect(edge);  // on LastPeerLeft the host keeps which camera is lit
     coop::portable_pc_lid::OnDisconnect();
     coop::laptop_buffer_sync::OnDisconnect();  // quad shadow + assembler
     coop::floppybox_sync::OnDisconnect();  // box shadows + taken-ring + canonical retries

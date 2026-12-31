@@ -28,6 +28,7 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/interactables/notebook_sync.h"
 #include "coop/world/email_sync.h"
+#include "coop/interactables/laptop_camera.h"  // the laptop's cameras
 #include "coop/interactables/laptop_buffer_sync.h"  // the PC buffer quad lane
 #include "coop/interactables/sleepingbag_sync.h"  // client fold/unfold verbs run on the host's source prop
 #include "coop/interactables/floppy_slot_entry.h"
@@ -418,7 +419,7 @@ void Install(coop::net::Session& session) {
     coop::notebook_sync::Install(&session);  // a notebook editor's page text rides the prop record lane: the editor's commit and the close
     coop::console_state_sync::Install(&session);  // signal-catcher state mirror (sky signals + desk + dish aim)
     coop::signal_catch_sync::Install(&session);  // the signal-catch consume replay (dish slew + downloader arm on every peer)
-    coop::subsystems::devices::Install(session);  // the PC's tab, its power, the reset of its parts, the portable PC's lid
+    coop::subsystems::devices::Install(session);  // the PC's tab, its cameras, its power, the reset of its parts, the portable PC's lid
     coop::sleepingbag_sync::Install(&session);  // sleepingbag transitions use host-authored prop births
     coop::laptop_buffer_sync::Install(&session);  // the PC buffer quad
     coop::floppybox_sync::Install(&session);  // the disc crate stack
@@ -567,6 +568,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::building_join::ClearJoinPieces(slot);  // the piece keys kept at its save cut
     coop::garbage_bin_sync::OnPeerGone(static_cast<uint8_t>(slot));  // a replay it was still owed
     coop::media_device_sync::OnPeerLeft(slot);  // and a refused edit's answer
+    coop::laptop_camera::OnPeerLeft(slot);  // what it was still owed about the cameras
     coop::kerfur_command_answer::OnPeerGone(static_cast<uint8_t>(slot));  // a consumed-held answer it was owed
     coop::signal_sync::OnDisconnectSlot(slot);
     coop::email_sync::OnDisconnectSlot(slot);

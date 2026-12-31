@@ -364,6 +364,16 @@ void* ResolveCamera(const std::wstring& key) {
     return g_cameraActive.ActorForKey(key);
 }
 
+void LiveCameras(std::vector<std::pair<std::wstring, void*>>& out) {
+    if (ue_wrap::security_camera::EnsureResolved()) g_cameraActive.LiveIndexed(out);
+}
+
+// The lamp's channel is indexed after the on / off one in the same pass, so both hold the camera by then.
+void SetCameraIndexedListener(void (*fn)()) { g_cameraLight.SetOnIndexed(fn); }
+
+uint64_t CameraIndexPasses() { return g_cameraActive.Passes(); }
+bool CameraWaitSettled(uint64_t queuedAt) { return g_cameraActive.WaitSettled(queuedAt); }
+
 std::wstring CrematorKey(void* cremator) { return g_cremator.KeyForActor(cremator); }
 
 void* ResolveCremator(const std::wstring& key) {

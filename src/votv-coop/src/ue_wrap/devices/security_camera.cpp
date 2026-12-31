@@ -6,7 +6,10 @@
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/ftext_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -29,6 +32,8 @@ CachedObjRef g_base;     // the base class as this world holds it
 CachedObjRef g_cursed;
 Bit  g_active, g_light;
 bool g_bitsResolved = false;
+Bit  g_spec;  // resolved apart from the two bits: the laptop's camera lane alone needs it
+bool g_specUnusable = false;
 bool g_bitsUnusable = false;  // the class loaded and a bit did not resolve: said once, left out
 
 // A class kept only while its slot and serial still hold it (a Blueprint class can get a new object in a
@@ -47,6 +52,95 @@ bool ReadBit(void* obj, const Bit& b) {
 void WriteBit(void* obj, const Bit& b, bool on) {
     uint8_t& byte = *(reinterpret_cast<uint8_t*>(obj) + b.off);
     byte = on ? static_cast<uint8_t>(byte | b.mask) : static_cast<uint8_t>(byte & ~b.mask);
+}
+
+bool SpecResolved() {
+    if (g_spec.off >= 0) return true;
+    if (g_specUnusable) return false;
+    void* cls = ClassFor(g_base, kBaseClass);
+    if (!cls) return false;
+    Bit spec;
+    if (!R::FindBoolProperty(cls, L"spec", spec.off, spec.mask) || spec.off < 0) {
+        g_specUnusable = true;
+        UE_LOGE("security_camera: %ls.spec did not resolve by name -- the watched light is left out of the sync",
+                kBaseClass);
+        return false;
+    }
+    g_spec = spec;
+    return true;
+}
+
+// The three aim targets' offsets, resolved apart from the bits, once from the base class.
+int32_t g_rotX = -1, g_rotY = -1, g_zoom = -1;
+bool g_aimResolved = false;
+bool g_aimUnusable = false;
+
+bool AimResolved() {
+    if (g_aimResolved) return true;
+    if (g_aimUnusable) return false;
+    void* cls = ClassFor(g_base, kBaseClass);
+    if (!cls) return false;
+    const int32_t x = R::FindPropertyOffset(cls, L"rot_X");
+    const int32_t y = R::FindPropertyOffset(cls, L"rot_Y");
+    const int32_t zoom = R::FindPropertyOffset(cls, L"zoom");
+    if (x < 0 || y < 0 || zoom < 0) {
+        g_aimUnusable = true;
+        UE_LOGE("security_camera: %ls.rot_X / .rot_Y / .zoom did not resolve by name (%d %d %d) -- where a camera "
+                "looks is left out of the sync", kBaseClass, x, y, zoom);
+        return false;
+    }
+    g_rotX = x;
+    g_rotY = y;
+    g_zoom = zoom;
+    g_aimResolved = true;
+    return true;
+}
+
+float& FloatAt(void* obj, int32_t off) { return *reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(obj) + off); }
+
+R::InstanceOffset g_sliderX{L"Slider_camX"};
+R::InstanceOffset g_sliderY{L"Slider_camY"};
+R::InstanceOffset g_sliderZ{L"Slider_camZ"};
+
+bool SetSlider(void* widget, R::InstanceOffset& member, float value) {
+    const int32_t off = member.Of(widget);
+    if (off < 0) return false;
+    void* slider = *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(widget) + off);
+    if (!slider || !R::IsLive(slider)) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(slider), L"SetValue");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.Set<float>(L"InValue", value) && Call(slider, f);
+}
+
+int32_t g_nameOff = -1;  // cameraName, resolved apart from the rest
+bool g_nameUnusable = false;
+
+bool NameResolved() {
+    if (g_nameOff >= 0) return true;
+    if (g_nameUnusable) return false;
+    void* cls = ClassFor(g_base, kBaseClass);
+    if (!cls) return false;
+    const int32_t off = R::FindPropertyOffset(cls, L"cameraName");
+    if (off < 0) {
+        g_nameUnusable = true;
+        UE_LOGE("security_camera: %ls.cameraName did not resolve by name -- camera names are left out of the sync",
+                kBaseClass);
+        return false;
+    }
+    g_nameOff = off;
+    return true;
+}
+
+R::InstanceOffset g_widgetSlots{L"camSlots"};  // ui_laptop_C::camSlots
+R::InstanceOffset g_slotCam{L"cam"};           // uicomp_camSlot_C::cam
+R::InstanceOffset g_slotBox{L"EditableTextBox_342"};
+
+void* ObjectAt(const void* obj, R::InstanceOffset& member, void* instance) {
+    const int32_t off = member.Of(instance);
+    if (off < 0) return nullptr;
+    void* held = *reinterpret_cast<void* const*>(reinterpret_cast<const uint8_t*>(obj) + off);
+    return (held && R::IsLive(held)) ? held : nullptr;
 }
 
 // The key each camera class carries by default, read from its default object once per class object.
@@ -153,6 +247,75 @@ bool WriteLight(void* cam, bool on) {
     if (!cam || !EnsureResolved() || !IsCameraClass(cam)) return false;
     WriteBit(cam, g_light, on);
     return true;
+}
+
+bool ReadSpec(void* cam, bool& on) {
+    if (!cam || !SpecResolved() || !IsCameraClass(cam)) return false;
+    on = ReadBit(cam, g_spec);
+    return true;
+}
+
+bool WriteSpec(void* cam, bool on) {
+    if (!cam || !SpecResolved() || !IsCameraClass(cam)) return false;
+    WriteBit(cam, g_spec, on);
+    return true;
+}
+
+bool ReadAim(void* cam, float& x, float& y, float& zoom) {
+    if (!cam || !AimResolved() || !IsCameraClass(cam)) return false;
+    x = FloatAt(cam, g_rotX);
+    y = FloatAt(cam, g_rotY);
+    zoom = FloatAt(cam, g_zoom);
+    return true;
+}
+
+bool CallAddAngle(void* cam, float x, float y, float zoom) {
+    if (!IsCameraClass(cam)) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(cam), L"addAngle");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.Set<float>(L"rot_X", x) && f.Set<float>(L"rot_Y", y) && f.Set<float>(L"zoom", zoom) && Call(cam, f);
+}
+
+bool SetLaptopAimSliders(void* widget, float x, float y, float zoom) {
+    if (!widget) return false;
+    const bool sx = SetSlider(widget, g_sliderX, x);
+    const bool sy = SetSlider(widget, g_sliderY, y);
+    const bool sz = SetSlider(widget, g_sliderZ, zoom);
+    return sx && sy && sz;
+}
+
+bool ReadName(void* cam, std::wstring& name) {
+    if (!cam || !NameResolved() || !IsCameraClass(cam)) return false;
+    name = field_io::ReadFStringAt(cam, g_nameOff);
+    return true;
+}
+
+bool WriteName(void* cam, const std::wstring& name) {
+    if (!cam || !NameResolved() || !IsCameraClass(cam)) return false;
+    return field_io::WriteFStringField(cam, g_nameOff, name);
+}
+
+void* SlotCamOf(void* slot) { return slot ? ObjectAt(slot, g_slotCam, slot) : nullptr; }
+
+int SetLaptopSlotNames(void* widget, void* cam, const std::wstring& name) {
+    if (!widget || !cam) return 0;
+    const int32_t off = g_widgetSlots.Of(widget);
+    if (off < 0) return 0;
+    const auto& slots = *reinterpret_cast<const field_io::TArrayView*>(reinterpret_cast<const uint8_t*>(widget) + off);
+    uint8_t text[ftext_utils::kFTextSize];
+    if (!slots.data || !ftext_utils::MintFText(name.c_str(), text)) return 0;
+    int written = 0;
+    for (int32_t i = 0; i < slots.num; ++i) {
+        void* slot = reinterpret_cast<void* const*>(slots.data)[i];
+        if (!slot || !R::IsLive(slot) || SlotCamOf(slot) != cam) continue;
+        void* box = ObjectAt(slot, g_slotBox, slot);
+        void* fn = box ? R::FindDispatchFunctionCached(R::ClassOf(box), L"SetText") : nullptr;
+        if (!fn) continue;
+        ParamFrame f(fn);
+        if (f.SetRaw(L"InText", text, sizeof(text)) && Call(box, f)) ++written;
+    }
+    return written;
 }
 
 bool CallUpd(void* cam) { return cam && component_calls::CallParamlessNamed(cam, L"upd"); }

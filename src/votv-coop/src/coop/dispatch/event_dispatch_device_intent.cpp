@@ -12,6 +12,7 @@
 #include "coop/interactables/camera_toggle_intent.h"  // CLIENT->HOST use of a security camera, or its laptop light button
 #include "coop/interactables/door_verb_intent.h"  // CLIENT->HOST press, hit or pry of a base door
 #include "coop/interactables/keypad_verbs.h"  // CLIENT->HOST digit, submit, cancel, keycard, reset
+#include "coop/interactables/laptop_camera.h"  // CLIENT->HOST what the PC's user did to its cameras
 #include "coop/interactables/laptop_tab.h"  // CLIENT->HOST the PC user's tab
 #include "coop/interactables/laptop_power_intent.h"  // CLIENT->HOST press of the base computer's power button
 #include "coop/interactables/laptop_parts_reset.h"   // CLIENT->HOST reset of the base computer's loose parts
@@ -119,6 +120,28 @@ bool HandleDeviceIntentEvent(net::Session& session,
         net::LaptopTabPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::laptop_tab::OnReport(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::LaptopCameraReport: {
+        // CLIENT->HOST: what the PC's user did to the laptop's cameras. The claim, the values and the answer are the
+        // module's; the format lives here. coop::laptop_camera::OnReport.
+        if (session.role() != net::Role::Host) {
+            UE_LOGW("event_feed: LaptopCameraReport received on a client -- dropping");
+            break;
+        }
+        if (msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers) {
+            UE_LOGW("event_feed: LaptopCameraReport from invalid senderPeerSlot=%d -- dropping",
+                    msg.senderPeerSlot);
+            break;
+        }
+        if (msg.payloadLen != sizeof(net::LaptopCameraPayload)) {
+            UE_LOGW("event_feed: LaptopCameraReport payload of %zu bytes, not %zu -- dropping",
+                    static_cast<size_t>(msg.payloadLen), sizeof(net::LaptopCameraPayload));
+            break;
+        }
+        net::LaptopCameraPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::laptop_camera::OnReport(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
     case net::ReliableKind::LaptopPowerIntent:

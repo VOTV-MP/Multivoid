@@ -11,7 +11,7 @@ namespace coop::net { class Session; }
 
 namespace coop::subsystems::devices {
 
-// Installs the PC's lanes: its tab, its power, the reset of its parts, the portable PC's lid. Game thread only.
+// Installs the PC's lanes: its tab, its cameras, its power, the reset of its parts, the portable PC's lid. Game thread only.
 void Install(coop::net::Session& session);
 
 // The family's per-tick Tick calls, each in its perf bucket and walk timer, in the fan-out's order. Game thread only.

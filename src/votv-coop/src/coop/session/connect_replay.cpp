@@ -27,6 +27,7 @@
 #include "coop/content_policy/host_list.h"
 #include "coop/object_content/content.h"
 #include "coop/world/email_sync.h"
+#include "coop/interactables/laptop_camera.h"  // the laptop's cameras
 #include "coop/interactables/laptop_power.h"  // the base computer's power level
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
@@ -266,6 +267,7 @@ void ConnectReplayForSlot(int slot) {
     coop::signal_catch_sync::QueueConnectBroadcastForSlot(slot);  // the in-flight catch replay (the identity half) and the kind-2 state seed
     coop::laptop_power::QueueConnectBroadcastForSlot(slot);  // the PC's power level, behind the wall power
     coop::laptop_tab::QueueConnectBroadcastForSlot(slot);  // the tab the PC's user is on
+    coop::laptop_camera::QueueConnectBroadcastForSlot(slot);  // the camera the laptop lit
     coop::portable_pc_lid::QueueConnectBroadcastForSlot(slot);  // every open portable PC lid
     coop::floppybox_sync::QueueConnectBroadcastForSlot(slot);  // one canonical per live box
     coop::props::container_contents_sync::QueueConnectBroadcastForSlot(slot);  // one slice per live world container (principle 8 anchor over the join snapshot)
