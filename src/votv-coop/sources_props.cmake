@@ -37,6 +37,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_kitchen.cpp
     src/coop/props/prop_act_stock.cpp
     src/coop/props/prop_act_trash.cpp
+    src/coop/props/prop_act_car_charger.cpp
     src/coop/props/prop_act_torch.cpp
     src/coop/props/prop_act_usedon.cpp
     src/coop/props/prop_act_hostact.cpp

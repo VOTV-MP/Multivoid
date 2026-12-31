@@ -594,6 +594,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_bakingtray_c", L"playerusedon", L"prop_bakingtray_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0x3625bb910dc9152eull},
     {L"prop_balloon_c", L"setnail", L"prop_balloon_c.setnail", 0xbb43f6d54b25abbfull, 0x432c3a4600fd9a43ull},
     {L"prop_bandagebag_c", L"actionoptionindex", L"prop_bandagebag_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x715f30ec4e6ecbf5ull},
+    {L"prop_carbatterycharger_c", L"receivetick", L"prop_carbatterycharger_c.receivetick", 0x6082ffdfa2cda429ull, 0x9bef9b15eafb8e8eull},
+    {L"prop_carbatterycharger_c", L"used", L"prop_carbatterycharger_c.used", 0x97cf5a0f757bb7baull, 0x5a10458639f02124ull},
     {L"prop_batterycharger_c", L"actionoptionindex", L"prop_batterycharger_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x5d864c0c7978127bull},
     {L"prop_batts_c", L"actionoptionindex", L"prop_batts_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x72ff9739d65271b1ull},
     {L"prop_bbq_c", L"actionoptionindex", L"prop_bbq_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x93dd824b6a91173cull},
