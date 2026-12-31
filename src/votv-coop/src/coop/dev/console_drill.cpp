@@ -104,13 +104,12 @@ std::vector<Check> Checks() {
 }
 
 uint32_t LocalReds() {
-    namespace rows = coop::config_registry::rows;
     uint32_t reds = 0;
-    if (coop::config::ResolveFlag(rows::sat_box_off)) reds |= detail::kRedBox;
-    if (coop::config::ResolveFlag(rows::sat_print_off)) reds |= detail::kRedPrint;
-    if (coop::config::ResolveFlag(rows::alert_terminal_off)) reds |= detail::kRedAlert;
-    if (coop::config::ResolveFlag(rows::server_alert_cue_off)) reds |= detail::kRedCue;
-    if (coop::config::ResolveFlag(rows::server_alert_ring_off)) reds |= detail::kRedRing;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::sat_box_off)) reds |= detail::kRedBox;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::sat_print_off)) reds |= detail::kRedPrint;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::alert_terminal_off)) reds |= detail::kRedAlert;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::server_alert_cue_off)) reds |= detail::kRedCue;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::server_alert_ring_off)) reds |= detail::kRedRing;
     return reds;
 }
 

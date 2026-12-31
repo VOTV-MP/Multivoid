@@ -7,12 +7,14 @@
 #include "coop/dev/director/aimed_grab.h"  // CallOnPlayer: a reflected call with no parameter
 #include "coop/dev/director/director.h"
 #include "coop/dev/sat_console_drill_holds.h"  // DrillPanels: the two consoles every drill picks
+#include "coop/interactables/sat_console_box.h"  // Read: the steps in this machine was told of
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "console_drill_detail.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/desk/sat_console.h"
@@ -26,6 +28,7 @@
 namespace coop::dev::console_drill::detail::box {
 namespace {
 
+namespace BX = coop::sat_console_box;
 namespace CD = coop::dev::sat_console_drill;
 namespace DR = coop::director;
 namespace E  = ue_wrap::engine;
@@ -37,6 +40,7 @@ constexpr int kWalkS = 150;
 constexpr uint32_t kShowsFirst = 1, kShowsSecond = 2;  // slot 1's answer; 0: neither console
 
 int g_step = 0;                // HOST
+uint32_t g_puppetSteps = 0;    // HOST: the puppets' steps in counted before slot 1 walks
 std::wstring g_expected;       // HOST: its terminal's name, by the first console
 ue_wrap::CachedObjRef g_first, g_second;  // the two consoles' boxes
 std::shared_ptr<DR::BackgroundWalk> g_walk;
@@ -73,6 +77,7 @@ void Host(coop::net::Session& s) {
         if (!SC::WriteUsed(term, first) || !DR::CallOnPlayer(first, L"con") || !SC::ReadName(term, g_expected) ||
             g_expected.empty())
             return Invalid("the host's terminal could not be named by its console");
+        g_puppetSteps = BX::Read().puppetSteps;
         SayTo(s, 1, Word::BoxWalk);
         Enter("slot 1's walk from one console's box into the other's", kWalkStepMs);
         g_step = 1;
@@ -85,10 +90,12 @@ void Host(coop::net::Session& s) {
               name.c_str(), g_expected.c_str());
         return;
     }
-    // Judged once the host's own puppet of slot 1 stands in the second box and slot 1 has said what it reads.
+    // Judged once the host's own puppet of slot 1 has stepped in and stands in the second box, and slot 1 has said what
+    // it reads.
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
     uint32_t shows = 0;
-    if (!rp || !rp->valid() || !E::IsOverlappingActor(g_second.Get(), rp->actor()) || !Take(Word::BoxShows, 1, shows))
+    if (BX::Read().puppetSteps == g_puppetSteps || !rp || !rp->valid() ||
+        !E::IsOverlappingActor(g_second.Get(), rp->actor()) || !Take(Word::BoxShows, 1, shows))
         return;
     if (!Judge(Check::Box, name == g_expected && shows == kShowsSecond,
                "slot 1 stands at the second console: the host's terminal is named '%ls' (was '%ls'), slot 1's shows %s",
@@ -135,6 +142,8 @@ bool Guest(coop::net::Session& s, Word, uint32_t, int& step) {
     void* second = nullptr;
     if (!CD::DrillPanels(first, second)) return false;
     const std::wstring shown = SC::PanelName(SC::ReadUsed(term));
+    UE_LOGI("[CONSOLE-DRILL] walked into the second box: %u step(s) in, the last at '%ls'; the terminal shows '%ls'",
+            BX::Read().ownSteps, BX::Read().ownPanel.c_str(), shown.c_str());
     Say(s, Word::BoxShows,
         shown == SC::PanelName(second) ? kShowsSecond : shown == SC::PanelName(first) ? kShowsFirst : 0u);
     return true;
@@ -144,6 +153,7 @@ void Reset() {
     if (g_walk) DR::CancelBackgroundWalk(*g_walk);
     g_walk.reset();
     g_step = 0;
+    g_puppetSteps = 0;
     g_expected.clear();
     g_first.Set(nullptr);
     g_second.Set(nullptr);
