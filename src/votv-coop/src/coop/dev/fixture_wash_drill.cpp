@@ -38,6 +38,7 @@
 
 #include <cmath>
 #include <cstdint>
+#include <cwchar>
 #include <iterator>
 #include <string>
 #include <vector>
@@ -218,8 +219,10 @@ void HostTick(coop::net::Session& s) {
         void* const thing = HostThing(me, c);
         if (!thing) return;
         g_thing.Set(thing);
+        // A case on the thing of the case before it sends nobody: slot 1 already stands by it.
+        const bool stands = g_case > 0 && std::wcscmp(kCases[g_case - 1].key, c.key) == 0;
         ue_wrap::FVector at{};
-        if (!StandBy(me, thing, at) || !coop::teleport_client::OrderToPose(s, 1, at, {0.f, 0.f, 0.f}))
+        if (!stands && (!StandBy(me, thing, at) || !coop::teleport_client::OrderToPose(s, 1, at, {0.f, 0.f, 0.f})))
             return End(RV::Outcome::Invalid, "slot 1 could not be sent for %s", c.name);
         HostStart(c);
         Say(kGo, static_cast<uint32_t>(g_case));
