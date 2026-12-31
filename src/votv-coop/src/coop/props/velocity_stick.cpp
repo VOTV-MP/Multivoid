@@ -322,6 +322,7 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
         // What the client says its blade struck is taken only when it lies near the stick: the host's copy of a far prop
         // is no blade's to hang from.
         N::VelocityStickPayload take = p;
+        take.eid = EidOf(prop);   // an ask made before the grant carries the asker's own id, or none
         const std::wstring sk = N::StringFromWireKey(p.struckKey);
         ue_wrap::FVector sat{};
         void* const struck = sk.empty() ? nullptr : coop::prop_key_index::Find(sk);
