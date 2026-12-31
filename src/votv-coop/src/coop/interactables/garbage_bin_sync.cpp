@@ -749,11 +749,14 @@ uint32_t ResolvedCount() { return g_resolved; }
 
 uint32_t AppliedCount() { return g_clientApplies; }
 
-bool Idle() {
-    if (!g_dirty.empty() || !g_wanted.empty()) return false;
+bool Waits(void* container) {
+    const std::wstring key = KeyOf(container);
+    if (key.empty()) return false;
+    if (g_dirty.count(key) || g_wanted.count(key)) return true;
     for (int slot = 1; slot < g_joinOwed.size(); ++slot)
-        if (g_replayOwed[slot] || !g_joinOwed[slot].empty()) return false;
-    return true;
+        if (g_replayOwed[slot] || std::find(g_joinOwed[slot].begin(), g_joinOwed[slot].end(), key) != g_joinOwed[slot].end())
+            return true;
+    return false;
 }
 
 void OnPeerGone(uint8_t slot) {

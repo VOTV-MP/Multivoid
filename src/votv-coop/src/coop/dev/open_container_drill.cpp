@@ -246,7 +246,9 @@ void HostTick(coop::net::Session* s) {
             if (g_hostGlued >> i & 1u && At(g_box[i], p))
                 rest = DG::Stable(g_settle[i], p, DG::Quiet(g_box[i]), kRestTicks) && rest;
         }
-        if (!rest || !coop::garbage_bin_sync::Idle()) {
+        for (void* box : g_box)
+            if (box && R::IsLive(box)) rest = !coop::garbage_bin_sync::Waits(box) && rest;
+        if (!rest) {
             if (Since() > kBoundMs)
                 HostEnds(RV::Outcome::Invalid, "the moved containers never rested, or the lane still had one to send");
             return;
@@ -319,32 +321,37 @@ void ClientTick() {
         Next(Step::Read);
         return;
     case Step::Read: {
-        // The host's line is behind every state it sent; one still waiting here for a prop is not applied yet.
+        // The host's line is behind every state it sent; a state of one of its containers still waiting here for a prop is
+        // not applied yet.
         std::string eids;
-        if (!DC::SeenRestOf(std::string(kHead) + "host moved eids=", &eids) || !coop::garbage_bin_sync::Idle()) {
-            if (Since() > kBoundMs * 2) {
-                ClientSays("done invalid the host never moved its containers, or a state of one still waits here");
-                Next(Step::Done);
-            }
-            return;
-        }
+        void* boxes[kN] = {};
+        bool ready = DC::SeenRestOf(std::string(kHead) + "host moved eids=", &eids);
         const char* c = eids.c_str();
         for (int i = 0; i < kN && *c; ++i) {
             g_eid[i] = static_cast<uint32_t>(std::strtoul(c, const_cast<char**>(&c), 10));
             if (*c == ',') ++c;
         }
+        for (int i = 0; ready && i < kN; ++i) {
+            if (!g_eid[i]) continue;
+            boxes[i] = coop::element::LiveActorOfType(static_cast<coop::element::ElementId>(g_eid[i]),
+                                                      coop::element::ElementType::Prop);
+            ready = boxes[i] && !coop::garbage_bin_sync::Waits(boxes[i]);
+        }
+        if (!ready) {
+            if (Since() > kBoundMs * 2) {
+                ClientSays("done invalid the host never moved its containers, or one of them or its state still waits here");
+                Next(Step::Done);
+            }
+            return;
+        }
         uint32_t glued = 0, over = 0;
         const std::vector<void*> patties = R::FindObjectsByClass(kPatty);
-        for (int i = 0; i < kN; ++i) {
-            void* const box = g_eid[i] ? coop::element::LiveActorOfType(static_cast<coop::element::ElementId>(g_eid[i]),
-                                                                        coop::element::ElementType::Prop)
-                                       : nullptr;
+        for (int i = 0; i < kN; ++i)
             for (void* p : patties) {
-                if (!GluedTo(p, box)) continue;
+                if (!GluedTo(p, boxes[i])) continue;
                 glued |= 1u << i;
-                if (Over(p, box)) over |= 1u << i;
+                if (Over(p, boxes[i])) over |= 1u << i;
             }
-        }
         char line[64];
         std::snprintf(line, sizeof(line), "exit glued=%x over=%x", glued, over);
         ClientSays(line);
