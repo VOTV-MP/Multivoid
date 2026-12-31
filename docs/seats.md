@@ -1,0 +1,42 @@
+# Sitting on a chair
+
+## Purpose
+
+A sit on a chair, a sofa or any prop with a sit box is the player's own game's act. This page is about how the other
+players see it, and how one seat takes one player. The rest of what a peer sees of a player is on [players.md](players.md).
+
+## How it works
+
+The host files who sits on which seat of which prop, a seat being one of its sit boxes (`coop/player/chair_seat`). Each player's
+own sit and stand are read as the game runs them; a client asks, and a sit on a taken seat, on a prop in another's hand or out
+of reach is undone with a line that says why. Every other peer hangs the body on its own copy of the prop, as on an ATV
+(`puppet_seat`), and a copy bound later takes it then. A prop another player takes in hand stands its sitter up. `[?]`
+
+## Who owns what
+
+| State | Owner | Shape |
+|---|---|---|
+| who sits on which seat | the host | a prop's element id and one of its boxes; a client's sit is an ask the host judges `[?]` |
+| the player's own sit and stand | that player's game | read as the game runs them |
+
+## Wire messages
+
+| Kind | Direction | Carries |
+|---|---|---|
+| `ChairSeatAsk`, `ChairSeatState` | a client to the host; the host to all | a player's seat on a prop, or its stand; the host's refusal goes to the sitter alone |
+
+## Late join
+
+A joining peer is sent every taken seat when its world is up, ahead of the props, and a seat waits for the joiner's copy of
+its prop `[?]`.
+
+## How to check it
+
+The drill is `coop/dev/chair_drill` (`chair_drill=sit` or `join` on the host and slot 1; the host lays the sofa), and the host
+says `rig: VERDICT chair`. Its reds are the row `chair_red`. It has not run on our rig `[?]`.
+
+## Code map
+
+| Concept | Files |
+|---|---|
+| a seat on a chair | `coop/player/chair_seat`, `coop/player/puppet_seat`, `ue_wrap/devices/sit_box`, `coop/dev/chair_drill` |
