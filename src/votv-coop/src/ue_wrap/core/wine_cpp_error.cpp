@@ -5,7 +5,6 @@
 #include "ue_wrap/core/log.h"
 
 #include <windows.h>
-#include <psapi.h>
 
 #include <intrin.h>
 
@@ -23,6 +22,8 @@ namespace {
 
 constexpr char kName[] = "?_Throw_Cpp_error@std@@YAXH@Z";
 constexpr int kLoggedCalls = 32;  // the first calls name their callers; later ones are only thrown
+// The modules whose import is taken: the game's exe (no name) and UE4SS, the two that make threads in this process.
+constexpr const wchar_t* kModules[] = {nullptr, L"UE4SS.dll"};
 std::atomic<int> g_calls{0};
 
 // The library's codes, in the order of its own enum, and the error each stands for.
@@ -38,7 +39,7 @@ void LogCaller(int code, void* from, int n) {
                              static_cast<LPCWSTR>(from), &mod))
         ::GetModuleFileNameW(mod, path, MAX_PATH);
     const wchar_t* const slash = std::wcsrchr(path, L'\\');
-    UE_LOGW("wine_cpp_error: a thread or mutex call failed (code %d) in %ls+0x%llX (call %d) -- thrown as std::system_error",
+    UE_LOGW("wine_cpp_error: a thread or mutex call failed (code %d) in %ls+0x%llX (call %d) -- thrown as an error",
             code, slash ? slash + 1 : path,
             static_cast<unsigned long long>(reinterpret_cast<uintptr_t>(from) - reinterpret_cast<uintptr_t>(mod)), n);
 }
@@ -73,15 +74,19 @@ ULONGLONG* SlotOf(HMODULE mod) {
     return nullptr;
 }
 
-// Every loaded module's slot. False: the modules did not list.
-bool Slots(std::vector<ULONGLONG*>& out) {
-    HMODULE mods[1024];
-    DWORD bytes = 0;
-    if (!::K32EnumProcessModules(::GetCurrentProcess(), mods, sizeof(mods), &bytes)) return false;
-    const size_t n = std::min<size_t>(bytes / sizeof(HMODULE), std::size(mods));
-    for (size_t i = 0; i < n; ++i)
-        if (ULONGLONG* const slot = SlotOf(mods[i])) out.push_back(slot);
-    return true;
+// The slot of each of those two modules that has one. `say`: one not loaded, or without the import, is said in the log.
+std::vector<ULONGLONG*> Slots(bool say) {
+    std::vector<ULONGLONG*> out;
+    for (const wchar_t* const name : kModules) {
+        const HMODULE mod = ::GetModuleHandleW(name);
+        ULONGLONG* const slot = mod ? SlotOf(mod) : nullptr;
+        if (slot)
+            out.push_back(slot);
+        else if (say)
+            UE_LOGI("wine_cpp_error: %ls %ls", name ? name : L"the game's exe",
+                    mod ? L"does not import std::_Throw_Cpp_error" : L"is not loaded");
+    }
+    return out;
 }
 
 bool Write(ULONGLONG* slot) {
@@ -102,23 +107,19 @@ bool OnWine() {
 
 void Install() {
     if (!OnWine()) return;
-    std::vector<ULONGLONG*> slots;
-    if (!Slots(slots)) {
-        UE_LOGW("wine_cpp_error: the modules did not list (gle=%lu) -- a failed thread or mutex call still cannot be caught",
-                ::GetLastError());
-        return;
-    }
+    const std::vector<ULONGLONG*> slots = Slots(true);
     size_t done = 0;
     for (ULONGLONG* const slot : slots) done += Write(slot) ? 1 : 0;
     if (done < slots.size())
         UE_LOGW("wine_cpp_error: %zu of %zu imports could not be written -- a failed thread or mutex call there still cannot "
                 "be caught", slots.size() - done, slots.size());
-    UE_LOGI("wine_cpp_error: under Wine -- a failed thread or mutex call in %zu module(s) throws, as on Windows", done);
+    UE_LOGI("wine_cpp_error: under Wine -- a failed thread or mutex call in %zu module(s) is thrown as an error; where "
+            "nobody catches it the game still ends", done);
 }
 
 Import FindImport() {
-    std::vector<ULONGLONG*> slots;
-    if (!Slots(slots) || slots.empty()) return {};
+    const std::vector<ULONGLONG*> slots = Slots(false);
+    if (slots.empty()) return {};
     Import i;
     i.call = reinterpret_cast<void (*)(int)>(*slots.front());
     i.ours = std::all_of(slots.begin(), slots.end(),

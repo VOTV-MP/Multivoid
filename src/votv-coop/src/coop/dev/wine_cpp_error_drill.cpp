@@ -35,7 +35,7 @@ void Run() {
     }
     const WE::Import import = WE::FindImport();
     if (!import.call) {
-        RV::Say(kTag, RV::Outcome::Invalid, "no loaded module imports std::_Throw_Cpp_error");
+        RV::Say(kTag, RV::Outcome::Invalid, "neither the game's exe nor UE4SS.dll imports std::_Throw_Cpp_error");
         return;
     }
     if (!import.ours) {
