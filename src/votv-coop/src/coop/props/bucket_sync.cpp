@@ -11,7 +11,6 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/dev/perf_probe.h"
-#include "coop/props/bucket_fill.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_record_awaits.h"
 #include "ue_wrap/actors/bucket.h"
@@ -363,7 +362,7 @@ void ApplyRow(void* actor, const N::BucketRow& r) {
     g_parked.erase(r.eid);   // a row applied now is newer than one that waited for the copy's bind
     g_hostRow[r.eid] = r;
     g_appliedSeq[r.eid] = r.seq;
-    coop::bucket_fill::FillAnswered(r.eid, r.level);   // the host's row answers this player's fill ask, taken or refused
+    detail::FillAnswered(r.eid, r.level);   // the host's row answers this player's fill ask, taken or refused
     g_firstSeq.try_emplace(r.eid, r.seq);
     Note(Count::RowsApplied);
 }
@@ -384,6 +383,7 @@ void Park(const N::BucketRow& r) {
 
 // Everything either role keeps of one element ends with it.
 void EndElement(uint32_t eid) {
+    detail::FillElementEnded(eid);
     g_known.erase(eid);
     g_commitSeq.erase(eid);
     g_joinSeq.erase(eid);
@@ -519,6 +519,7 @@ const N::BucketRow* HostRow(uint32_t eid) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    detail::InstallFill(session);
     detail::RegisterRecordGate();
     RegisterWatches();
     detail::RegisterPinWatches();
@@ -672,6 +673,7 @@ void OnStateWire(const uint8_t* bytes, size_t len, int senderSlot) {
 }
 
 void OnDisconnect() {
+    detail::EndFills();
     if (CountOf(Count::RowsSent) || CountOf(Count::RowsApplied))
         UE_LOGI("bucket_sync: session end -- rows sent %llu (join %llu), applied %llu, refused %llu",
                 static_cast<unsigned long long>(CountOf(Count::RowsSent)),

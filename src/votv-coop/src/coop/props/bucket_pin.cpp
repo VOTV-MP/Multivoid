@@ -14,7 +14,6 @@
 #include "bucket_internal.h"
 
 #include "coop/dev/perf_probe.h"
-#include "coop/props/bucket_fill.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/mirror_gate.h"
 
@@ -63,7 +62,7 @@ sg::Verdict OnPlainTickPre(const sg::Call& c) {
     // A copy that took water on its own -- the game's fill while its player carries the bucket -- is asked of the host, and
     // its water is kept until the host's answer: the pin's write would put the host's older level back before the ask could
     // land. The answer is the host's row, which puts the copy back when the host refuses.
-    if (!coop::bucket_fill::NoteLocalFill(c.object)) PinWrite(c.object);
+    if (!NoteLocalFill(c.object)) PinWrite(c.object);
     if (timed) NotePinCost(coop::dev::perf_probe::NowTicks() - t0);
     return sg::Verdict::Run;
 }

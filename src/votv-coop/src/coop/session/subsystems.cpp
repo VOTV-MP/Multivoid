@@ -302,7 +302,6 @@
 #include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
 #include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle are the host's
 #include "coop/props/bucket_pour.h"  // a client's tipped bucket pours on the host
-#include "coop/props/bucket_fill.h"  // a client's carried bucket fills on the host
 
 namespace coop::subsystems {
 
@@ -534,7 +533,6 @@ void Install(coop::net::Session& session) {
     coop::detector_sync::Install(&session);  // a metal detector's beep and pulse, every player's
     coop::cremator_fuel::Install(&session);  // the cremator's fuel follows its own functions
     coop::bucket_pour::Install(&session);  // a client's tipped bucket pours on the host
-    coop::bucket_fill::Install(&session);  // a client's carried bucket fills on the host
     // The shutdown install and the window title are called from the boot timeline directly, not
     // here: they must work before the local player is possessed, since a player may close the
     // window on the splash.

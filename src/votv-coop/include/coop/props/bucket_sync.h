@@ -46,6 +46,12 @@ void OnBound(uint32_t eid, void* actor);
 // row still waiting for its bind included.
 void OnElementEnded(uint32_t eid);
 
+// HOST: a client's BucketFillAsk (coop/dispatch/event_dispatch_prop_drive): water the sender's carried bucket took on its own
+// (bucket_fill.cpp). The host judges the level by the game's own fill rule on its own copy: upright, in a water volume, up to
+// that water's surface less its bottom point, inside its maxHeight; and the sender's body within reach. A fill is written on
+// the host's bucket, repainted and marked for a row; a refusal sends the host's row back to the sender, which ends its ask.
+void OnFillAsk(int senderSlot, uint32_t eid, float level);
+
 // CLIENT: a BucketState message off the wire. It is checked here (the sender, the length, the row count, the padding, every
 // type and float) and each row is applied or kept for its bind; a refusal is counted and said once per sender and cause.
 void OnStateWire(const uint8_t* bytes, size_t len, int senderSlot);

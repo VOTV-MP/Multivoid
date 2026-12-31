@@ -1,6 +1,8 @@
-// coop/props/bucket_fill.cpp -- see coop/props/bucket_fill.h.
-
-#include "coop/props/bucket_fill.h"
+// coop/props/bucket_fill.cpp -- water a client's carried bucket takes from standing water is the host's; see bucket_internal.h.
+//
+// A carried bucket's own tick fills it where it stands in water, on the machine that carries it; the host's row, written into
+// that copy at its next tick (coop/props/bucket_pin), took the water back. Now, on BucketFillAsk, the client asks the host for
+// the rise and keeps its own water until the answer, the host's row (coop/props/bucket_sync), comes. Game thread.
 
 #include "bucket_internal.h"
 
@@ -31,7 +33,7 @@
 #include <unordered_map>
 #include <vector>
 
-namespace coop::bucket_fill {
+namespace coop::bucket_sync {
 namespace {
 
 namespace N      = coop::net;
@@ -40,8 +42,6 @@ namespace B      = ue_wrap::bucket;
 namespace OI     = ue_wrap::object_index;
 namespace EL     = coop::element;
 namespace E      = ue_wrap::engine;
-namespace BS     = coop::bucket_sync;
-namespace detail = coop::bucket_sync::detail;
 
 std::atomic<N::Session*> g_session{nullptr};
 
@@ -167,11 +167,11 @@ bool FillCeiling(void* bucket, float maxHeight, float& ceiling, const char*& why
 
 }  // namespace
 
-void Install(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
+void detail::InstallFill(coop::net::Session* session) { g_session.store(session, std::memory_order_release); }
 
 // The host's row of `eid` at `level` answers this player's open ask of it: a row below the level asked is a refusal, which
 // starts the wait before the next ask; a row at it is the fill taken.
-void FillAnswered(uint32_t eid, float level) {
+void detail::FillAnswered(uint32_t eid, float level) {
     const auto it = g_fillAsked.find(eid);
     if (it == g_fillAsked.end()) return;
     FillAsk& ask = it->second;
@@ -185,11 +185,11 @@ void FillAnswered(uint32_t eid, float level) {
     g_fillAsked.erase(it);
 }
 
-bool NoteLocalFill(void* copy) {
-    if (!detail::IsClient() || !copy || BS::dev::RedOf() == BS::dev::Red::Fill) return false;
-    const uint32_t eid = detail::EidOf(copy);
+bool detail::NoteLocalFill(void* copy) {
+    if (!IsClient() || !copy || dev::RedOf() == dev::Red::Fill) return false;
+    const uint32_t eid = EidOf(copy);
     if (!eid) return false;
-    const N::BucketRow* const row = detail::HostRow(eid);
+    const N::BucketRow* const row = HostRow(eid);
     if (!row || row->type != N::kBucketPlain) return false;
     B::Plain now;
     if (!B::ReadPlain(copy, now) || !std::isfinite(now.height) || !(now.height > row->level + kFillEps)) return false;
@@ -241,7 +241,7 @@ void OnFillAsk(int senderSlot, uint32_t eid, float level) {
     // host's copy and the sender's body and hand stand, so a refusal says which copy the host judged.
     auto refuse = [&](const char* why) {
         ++g_counts.refused;
-        const bool sent = coop::bucket_sync::SendRowTo(senderSlot, bucket);
+        const bool sent = SendRowTo(senderSlot, bucket);
         void* const hand = coop::hand_item::MirrorActorForSlot(static_cast<uint8_t>(senderSlot));
         ue_wrap::FVector h{};
         const bool haveHand = hand && R::IsLive(hand) && E::TryGetActorLocation(hand, h);
@@ -271,13 +271,15 @@ void OnFillAsk(int senderSlot, uint32_t eid, float level) {
         UE_LOGI("bucket_sync: bucket eid %u splashed %.1f -> %.1f as its water was written -- %.1f put back, as its own tick "
                 "would", eid, want, after.height, want);
     }
-    coop::bucket_sync::MarkDirty(bucket);
+    MarkDirty(bucket);
     ++g_counts.applied;
     UE_LOGI("bucket_sync: slot %d's bucket eid %u took water to %.1f (asked %.1f, its water allows %.1f) -- written on "
             "the host", senderSlot, eid, want, level, ceiling);
 }
 
-void OnDisconnect() {
+void detail::FillElementEnded(uint32_t eid) { g_fillAsked.erase(eid); }
+
+void detail::EndFills() {
     if (g_counts.asked || g_counts.applied || g_counts.refused)
         UE_LOGI("bucket_sync: fills -- a client asked %llu, the host wrote %llu, refused %llu",
                 static_cast<unsigned long long>(g_counts.asked), static_cast<unsigned long long>(g_counts.applied),
@@ -286,4 +288,4 @@ void OnDisconnect() {
     g_fillAsked.clear();
 }
 
-}  // namespace coop::bucket_fill
+}  // namespace coop::bucket_sync
