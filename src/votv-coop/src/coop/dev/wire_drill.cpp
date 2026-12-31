@@ -331,11 +331,16 @@ void Join() {
     if (!PS::Begin(TU::Tag()) || !DS::HostUp()) return;
     TU::StepIs("join");
     Ends e;
-    std::string saved, cut, late;
+    std::string saved, cut, chained, late;
     bool early = false;
     if (!StandAll(&HostPlayer, e)) return;
     ::Sleep(2 * kSettleMs);
     if (!HostDraw(e.battery, e.one, saved) || !HostDraw(e.battery, e.two, cut)) return;
+    // From the second end of the wire that will be cut: its own first end is that wire's bulb.
+    bool drawn = false, stands = false;
+    TU::OnGT([&] { drawn = Draw(PropOf(e.battery), WiresOf(e.battery, e.two).wire, PropOf(e.three), stands); });
+    if (!drawn || !stands || !HostHolds(e.two, e.three, 1, 10, chained))
+        return TU::Invalid("the host's own wire from the other's end did not stand");
     TU::OnGT([&] { early = !coop::save_transfer::WorldTakenFor(1); });
     if (!early) return TU::Invalid("the guest's save was taken before the drill's wires stood");
     if (!TU::Poll("the guest's save to be taken", 480, [] { return coop::save_transfer::WorldTakenFor(1); }))
@@ -350,7 +355,8 @@ void Join() {
     if (!DS::GuestAlive()) return;
     if (!GuestMatches(e.battery, e.one, saved, "the wire in the guest's save") ||
         !GuestMatches(e.battery, e.two, {}, "the wire cut while the guest loaded") ||
-        !GuestMatches(e.battery, e.three, late, "the wire drawn while the guest loaded"))
+        !GuestMatches(e.battery, e.three, late, "the wire drawn while the guest loaded") ||
+        !GuestMatches(e.two, e.three, chained, "the wire drawn from the end of the cut one"))
         return;
     TU::StepPassed();
     TU::PassAll();

@@ -17,6 +17,7 @@
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
@@ -75,9 +76,46 @@ void SendBorn(const Born& w, int toSlot) {
     else g_session->SendReliable(N::ReliableKind::WireBorn, &p, sizeof(p));
 }
 
+const Born* RowOf(const std::string& key) {
+    for (const Born& w : g_born)
+        if (w.key == key) return &w;
+    return nullptr;
+}
+
+// The prop or piece an end stands on through the wire it names: attach_a on a wire's second end takes that wire's second
+// actor, attach_b on a first end its first, followed until no wire is left. False, the end unchanged, when a wire of the
+// chain has no row.
+bool Through(N::WireEnd& e) {
+    N::WireEnd at = e;
+    for (size_t step = 0; at.kind == N::kWireEndWire && step <= g_born.size(); ++step) {
+        const Born* const on = RowOf(KeyText(at.key));
+        if (!on) return false;
+        at = at.comp == 2 ? on->b : on->a;
+    }
+    if (at.kind == N::kWireEndWire) return false;
+    e = at;
+    return true;
+}
+
+// The wire under `gone` is no more, the wires drawn from its ends still stand: their rows name the prop or piece instead,
+// so a joiner ties them there. `send` sends each rewritten row again, for a client still holding its birth on `gone`.
+void Unchain(const std::string& gone, bool send) {
+    if (Red("unchain")) return;
+    for (Born& w : g_born) {
+        bool changed = false;
+        for (N::WireEnd* e : {&w.a, &w.b})
+            if (e->kind == N::kWireEndWire && KeyText(e->key) == gone && Through(*e)) changed = true;
+        if (changed && send) SendBorn(w, -1);
+    }
+}
+
 // Drops the wires that went with an end of theirs.
 void DropGone() {
-    std::erase_if(g_born, [](const Born& w) { return !FindWire(w.key); });
+    std::vector<std::string> gone;
+    for (const Born& w : g_born)
+        if (!FindWire(w.key)) gone.push_back(w.key);
+    for (const std::string& key : gone) Unchain(key, false);  // every gone row still there for the chain to follow
+    std::erase_if(g_born, [&gone](const Born& w) { return std::find(gone.begin(), gone.end(), w.key) != gone.end(); });
 }
 
 }  // namespace
@@ -206,13 +244,10 @@ void HostCut(const std::string& key, int slot) {
         g_session->SendReliableToSlot(slot, N::ReliableKind::WireCut, &p, sizeof(p));
         return;
     }
-    for (size_t i = 0; i < g_born.size(); ++i)
-        if (g_born[i].key == key) {
-            g_born.erase(g_born.begin() + static_cast<ptrdiff_t>(i));
-            break;
-        }
     NoteCut(key);
     g_session->SendReliable(N::ReliableKind::WireCut, &p, sizeof(p));
+    Unchain(key, !Red("told"));  // behind the cut, which drops a client's held birth on this wire
+    std::erase_if(g_born, [&key](const Born& w) { return w.key == key; });
     if (++g_counts.cuts <= 8) UE_LOGI("wire_sync: HOST wire %s cut -- sent", key.c_str());
 }
 
