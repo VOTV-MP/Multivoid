@@ -13,7 +13,7 @@
 #include "coop/props/hand_tool_show.h"
 
 #include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // hand_tool_show_off, hand_tool_beam_twice, hand_tool_ask_off
+#include "coop/config/config_registry.h"  // hand_tool_show_off, hand_tool_beam_twice, hand_tool_ask_off, hand_tool_join_off
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
@@ -454,6 +454,9 @@ void OnWire(const N::HandToolShowPayload& p, int senderSlot) {
 
 void OnPeerWorldReady(int slot) {
     if (!IsHost() || slot < 1 || slot >= N::kMaxPeers) return;
+    // [dev] hand_tool_join_off, the drill's join red: the joiner is told nothing and sees no flame.
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::hand_tool_join_off);
+    if (off) return;
     if (g_ownLit != kNone && g_ownActor.Get()) Send(Me(), g_ownLit, N::kHandToolOn, slot, -1);
     for (uint8_t s = 1; s < N::kMaxPeers; ++s)
         if (s != slot && g_slots[s].lit != kNone) Send(s, g_slots[s].lit, N::kHandToolOn, slot, -1);
