@@ -20,6 +20,7 @@
 #include "coop/props/prop_drive_host.h"  // ClientSyncerOf: the client whose row stands on a prop
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/props/prop_syncer_host.h"  // kSyncerDistanceCm: how far a syncer may stand from its prop
 #include "coop/props/remote_prop.h"      // IsDrivenBy: whether a slot's held-pose stream moves a prop
 #include "coop/session/net_pump.h"
 
@@ -320,7 +321,9 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
             Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
             return;
         }
-    } else if (!SyncsIt(c, slot) && !InReach(slot, c, kReachCm)) {   // the host's own election stands for the reach
+    } else if (!InReach(slot, c, SyncsIt(c, slot) ? coop::prop_syncer_host::kSyncerDistanceCm : kReachCm)) {
+        // A syncer's copy may have flown far, so its reach is the distance a syncer may stand at. A false claim on a prop
+        // it syncs gains a break, or a blast, at most that far from its own puppet, whose place is the sender's own pose.
         Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
         return;
     }

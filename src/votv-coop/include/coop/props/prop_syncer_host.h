@@ -26,6 +26,10 @@ struct PropDriveEndPayload;
 
 namespace coop::prop_syncer_host {
 
+// How far a syncer's puppet may stand from the prop it syncs before the once-a-second pass takes the row back: MTA's
+// default unoccupied syncer distance, 130 m. A break the syncer asks for is bounded by it (coop/props/container_break).
+inline constexpr float kSyncerDistanceCm = 13000.f;
+
 // A client's PropSyncClaim from peer slot `slot` (1..kMaxPeers-1): judged, then answered. Game thread.
 void OnClaim(coop::net::Session& s, const coop::net::PropSyncClaimPayload& p, uint8_t slot);
 

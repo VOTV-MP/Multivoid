@@ -66,7 +66,6 @@ constexpr IntentBudget kStreamBudget{16.f, 40.f};
 // the lag between a player's contact and the server's last position of it.
 constexpr float kReachUU = 400.f;
 constexpr uint64_t kSyncerSilenceMs = 5000;      // no admitted row this long: the host takes the prop
-constexpr float kSyncerDistanceCm = 13000.f;     // MTA's default unoccupied syncer distance, 130 m
 constexpr float kSyncerMaxSpeedCmS = 5000.f;     // provisional: a faster step between admitted rows is logged only
 constexpr uint64_t kPassMs = 1000;
 
