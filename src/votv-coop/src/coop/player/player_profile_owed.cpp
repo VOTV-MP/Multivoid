@@ -91,25 +91,35 @@ void Book::Share(const std::wstring& from, const std::wstring& to) {
     const Slot* const source = At(from);
     if (!source || source->entries.empty()) return;
     const std::vector<Entry> copies = source->entries;  // copied first: the insert moves the slots
-    // In front: the copy's folder is finished from its source before the source's own write moves it on.
-    if (!At(to)) slots_.insert(slots_.begin(), Slot{to});
+    // In front, also when the copy is in the book for its folder's line already: the copy's folder is finished from its
+    // source before the source's own write moves it on.
+    Named(to);
+    const auto copy = std::find_if(slots_.begin(), slots_.end(),
+                                   [&to](const Slot& s) { return sets::SameSlot(s.name, to); });
+    std::rotate(slots_.begin(), copy, copy + 1);
     for (const Entry& e : copies) Set(to, e);
 }
 
 size_t Book::Forget(const std::wstring& slot) {
+    const size_t ended = Drop(slot);
+    Unmark(slot);
+    return ended;
+}
+
+size_t Book::Drop(const std::wstring& slot) {
     Slot* const s = At(slot);
     if (!s) return 0;
     const size_t ended = s->entries.size();
     s->entries.clear();
-    s->marked = false;
     Prune();
     return ended;
 }
 
-void Book::Mark(const std::wstring& slot, const record::Record& line) {
+void Book::Mark(const std::wstring& slot, const record::Record& line, const std::wstring& source) {
     Slot& s = Named(slot);
     s.marked = true;
     s.line = line;
+    s.source = source;
 }
 
 void Book::Unmark(const std::wstring& slot) {
@@ -127,7 +137,7 @@ const record::Record* Book::MarkOf(const std::wstring& slot) const {
 bool Book::WriteMark(const sets::Slots& at, const std::wstring& slot) {
     const record::Record* const line = MarkOf(slot);
     if (!line) return true;
-    if (!sets::Mark(at, slot, *line)) return false;
+    if (!sets::Mark(at, slot, *line, At(slot)->source)) return false;
     Unmark(slot);
     return true;
 }

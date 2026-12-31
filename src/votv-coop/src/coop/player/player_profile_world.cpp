@@ -179,16 +179,16 @@ bool World::Follow(const sets::Slots& at, const std::wstring& written) {
 // back what has since gone into the world. A source whose own line is still owed passes that line on.
 void World::Mark(const sets::Slots& at, const std::wstring& source, const std::wstring& written) {
     const record::Record* const owedLine = owed_.MarkOf(source);
-    Say(at, written, owedLine ? *owedLine : sets::LineFor(at, source));
+    Say(at, written, owedLine ? *owedLine : sets::LineFor(at, source), source);
 }
 
 // By value: the line may be one the book holds, which the book's own change would move.
-void World::Say(const sets::Slots& at, const std::wstring& written, record::Record line) {
-    if (sets::Mark(at, written, line)) {
+void World::Say(const sets::Slots& at, const std::wstring& written, record::Record line, const std::wstring& source) {
+    if (sets::Mark(at, written, line, source)) {
         owed_.Unmark(written);
         return;
     }
-    owed_.Mark(written, line);
+    owed_.Mark(written, line, source);
     if (!at.quiet)
         UE_LOGW("player_profile: the folder of the save '%s' could not be marked as not holding its set -- tried again",
                 ue_wrap::log::Text(written).c_str());
@@ -271,13 +271,13 @@ size_t World::Cut(const sets::Slots& at, const std::wstring& written, std::vecto
                 "given up", ue_wrap::log::Text(written).c_str(), ended);
     }
     // Under another name than the last, the set and what is carried bring the newer state: bytes still owed here from an
-    // earlier save of this world would be written over it.
+    // earlier save of this world would be written over it. A line owed to the folder stays until the folder says what is
+    // true (a follow, or the line written), or the name goes to another world.
     if (!sets::SameSlot(previous, written)) {
-        if (const size_t stale = owed_.Forget(written))
+        if (const size_t stale = owed_.Drop(written))
             UE_LOGI("player_profile: %zu profile(s) still owed to the save '%s' give way to the newer ones its set brings",
                     stale, ue_wrap::log::Text(written).c_str());
     }
-    owed_.Unmark(written);  // this save says anew what the folder is
     for (Frozen& one : cuts) owed_.Freeze(written, serial_, one.guid, std::move(one.blob), std::move(one.nick));
     if (!previous.empty()) owed_.Carry(previous, written, serial_);
 
@@ -329,16 +329,11 @@ void World::Duplicate(const sets::Slots& at, const std::wstring& from, const std
     }
     Release(to);
     Retry(at, ours);  // what the source is owed is written before the copy is made
-    const record::Record* const owedLine = owed_.MarkOf(from);  // the source's folder does not say yet it is behind
-    if (owedLine || !sets::Duplicate(at, from, to)) {
-        // The copy's set is not to be had from its source now. Its folder may still hold the set of a deleted save of the
-        // name, which is nobody's: it says that its set is the source's, and the next load of the copy resolves that.
-        record::Record line = owedLine ? *owedLine : sets::LineFor(at, from);
-        if (sets::SameSlot(line.from, to)) {  // the source was behind that deleted save itself
-            line.from = from;
-            line.cut.clear();
-        }
-        Say(at, to, std::move(line));
+    // The source's folder does not say yet that it is behind, or its set did not go. The copy's folder may still hold the
+    // set of a deleted save of its name, which is nobody's: it says that its set is the source's, and the next load of the
+    // copy resolves that.
+    if (owed_.MarkOf(from) || !sets::Duplicate(at, from, to)) {
+        Mark(at, from, to);
         UE_LOGW("player_profile: the stored inventories of the save '%s' did not go beside its copy '%s'",
                 ue_wrap::log::Text(from).c_str(), ue_wrap::log::Text(to).c_str());
     }

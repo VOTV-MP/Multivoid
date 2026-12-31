@@ -48,11 +48,15 @@ public:
     // froze them, and is tried before `from`.
     void Share(const std::wstring& from, const std::wstring& to);
 
-    // A new save took the name: what is owed for it ends. Returns how many profiles.
+    // The name went to another save: what is owed for it ends, its folder's line with it. Returns how many profiles.
     size_t Forget(const std::wstring& slot);
 
-    // The folder of `slot` has to say `line` and could not be made to yet; and that it need not any more.
-    void Mark(const std::wstring& slot, const record::Record& line);
+    // The profiles owed to the name are given up; a line owed to its folder stays. Returns how many.
+    size_t Drop(const std::wstring& slot);
+
+    // The folder of `slot` has to say `line`, of the set in `source`, and could not be made to yet; and that it need not
+    // any more.
+    void Mark(const std::wstring& slot, const record::Record& line, const std::wstring& source);
     void Unmark(const std::wstring& slot);
     const record::Record* MarkOf(const std::wstring& slot) const;  // null for none; valid as Find's
 
@@ -86,6 +90,7 @@ private:
         std::vector<Entry> entries;
         bool marked = false;  // `line` is owed to the folder; a slot with neither is not kept
         record::Record line;
+        std::wstring source;  // where the set the line speaks of is
     };
 
     Slot* At(const std::wstring& slot);

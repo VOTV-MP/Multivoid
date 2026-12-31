@@ -95,8 +95,8 @@ private:
     bool Follow(const sets::Slots& at, const std::wstring& written);
     // The set of `source` did not reach `written`: the folder says so, or the saying of it is owed.
     void Mark(const sets::Slots& at, const std::wstring& source, const std::wstring& written);
-    // The folder of `written` says `line`, or the saying of it is owed.
-    void Say(const sets::Slots& at, const std::wstring& written, record::Record line);
+    // The folder of `written` says `line`, of the set in `source`, or the saying of it is owed.
+    void Say(const sets::Slots& at, const std::wstring& written, record::Record line, const std::wstring& source);
     // The name holds another save's folder from here on.
     void Release(const std::wstring& slot);
     void Settle();

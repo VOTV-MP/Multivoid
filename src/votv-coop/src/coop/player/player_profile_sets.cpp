@@ -386,26 +386,26 @@ record::Record LineFor(const Slots& at, const std::wstring& source) {
     return line;
 }
 
-bool Mark(const Slots& at, const std::wstring& written, const record::Record& line) {
+bool Mark(const Slots& at, const std::wstring& written, const record::Record& line, const std::wstring& source) {
     if (!OneComponent(written) || at.folder.empty()) return false;
-    // The line names the written slot itself: its folder already holds that set, and stays as it says.
-    if (SameSlot(line.from, written)) return true;
     const fs::path toDir = at.folder / written;
     if (IsLeft(toDir)) return false;
     const Folder there = Look(toDir, at.quiet);
     if (there.kind == Kind::Unanswered) return false;
+    Record said = line;
+    if (SameSlot(line.from, written)) {
+        // The line names the written slot: its folder holds that set only while it is whole under that id.
+        if (there.kind == Kind::Whole && there.record.cut == line.cut) return true;
+        said.from = source;
+        said.cut.clear();
+    }
     // A line already there is not traded for one that could not read its source's id.
-    if (there.kind == Kind::Behind && SameSlot(there.record.from, line.from) &&
-        (line.cut.empty() || there.record.cut == line.cut))
+    if (there.kind == Kind::Behind && SameSlot(there.record.from, said.from) &&
+        (said.cut.empty() || there.record.cut == said.cut))
         return true;
     std::error_code ec;
     fs::create_directories(toDir, ec);
-    return !ec && record::Write(toDir, line, at.quiet);
-}
-
-bool MarkBehind(const Slots& at, const std::wstring& loaded, const std::wstring& written) {
-    if (!OneComponent(loaded)) return false;
-    return SameSlot(loaded, written) || Mark(at, written, LineFor(at, loaded));
+    return !ec && record::Write(toDir, said, at.quiet);
 }
 
 bool BeginCut(const Slots& at, const std::wstring& slot, bool writesProfiles) {

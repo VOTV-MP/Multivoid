@@ -340,12 +340,15 @@ void Saving(const fs::path& root, int& passed, int& total) {
         Case c = Make(root, L"mark");
         c.PutSet(L"M", "live");
         c.PutRecord(L"M", "state=whole\ncut=7\n");
-        check(sets::MarkBehind(c.at, L"M", L"M_SUB_0") && c.KindOf(L"M_SUB_0") == Kind::Behind &&
+        const auto behind = [&c](const wchar_t* loaded, const wchar_t* written) {
+            return sets::Mark(c.at, written, sets::LineFor(c.at, loaded), loaded);
+        };
+        check(behind(L"M", L"M_SUB_0") && c.KindOf(L"M_SUB_0") == Kind::Behind &&
                   c.Look(L"M_SUB_0").record.from == L"M" && c.Look(L"M_SUB_0").record.cut == "7" &&
                   c.All() == Files{"M/" + kName + "=live"},
               "a save while the set is unreachable writes more than a mark");
-        check(sets::MarkBehind(c.at, L"M_SUB_0", L"M_SUB_1") && c.Look(L"M_SUB_1").record.from == L"M" &&
-                  sets::MarkBehind(c.at, L"M", L"M") && c.KindOf(L"M") == Kind::Whole,
+        check(behind(L"M_SUB_0", L"M_SUB_1") && c.Look(L"M_SUB_1").record.from == L"M" && behind(L"M", L"M") &&
+                  c.KindOf(L"M") == Kind::Whole,
               "a mark does not carry on from the mark before, or marks the set itself");
     }
     {

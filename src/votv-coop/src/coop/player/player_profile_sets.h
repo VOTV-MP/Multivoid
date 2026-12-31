@@ -64,13 +64,10 @@ bool Duplicate(const Slots& at, const std::wstring& from, const std::wstring& to
 // set cannot go there: the state of `source` as it stands, and `source`'s own line while that is behind itself.
 record::Record LineFor(const Slots& at, const std::wstring& source);
 
-// Writes `line` as the record of the folder of `written`. True when the folder says it now, said it already, or holds the
-// very set the line names.
-bool Mark(const Slots& at, const std::wstring& written, const record::Record& line);
-
-// The world was saved to `written` while the set of the loaded slot could not be resolved: only a record is written
-// beside the new file, naming where its set is to come from.
-bool MarkBehind(const Slots& at, const std::wstring& loaded, const std::wstring& written);
+// Writes `line` as the record of the folder of `written`, `source` being where the set it speaks of is. True when the
+// folder says it now, said it already, or holds the very set the line names: a line that names `written` itself is true
+// there only while the folder is whole under the line's id, and else the folder is left behind `source`.
+bool Mark(const Slots& at, const std::wstring& written, const record::Record& line, const std::wstring& source);
 
 // The record of `slot`'s folder before profiles of this save are written there, or beside a save that changes none: a
 // new id when `writesProfiles`. False when the folder is not one to write into.

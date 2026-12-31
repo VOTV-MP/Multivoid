@@ -106,6 +106,53 @@ void Following(const fs::path& root, int& passed, int& total) {
               "a mark that could not be written is given up, or its folder is read before it");
     }
     {
+        // A save of the name while its mark is still owed keeps the mark: the set is brought once the folder can say so.
+        Case c = Make(root, L"w-mark-saved");
+        PutWhole(c, L"A", kOld);
+        PutWhole(c, L"A_SUB_1", kNew);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A_SUB_1");
+        const HANDLE held = Hold(c.Slot(L"A") / record::kFileName, FILE_SHARE_READ);
+        world.Cut(c.at, L"A", {});
+        const bool waits = !Load(world, c, 2, L"A");
+        world.Cut(c.at, L"A", {});
+        const bool released = Release(held);
+        check(loaded && waits && released && world.Ready(c.at, true) && Holds(c, L"A", kNew),
+              "a save of the name throws away the mark its folder is owed");
+    }
+    {
+        // The same through another name and back.
+        Case c = Make(root, L"w-mark-detour");
+        PutWhole(c, L"A", kOld);
+        PutWhole(c, L"A_SUB_1", kNew);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A_SUB_1");
+        const HANDLE held = Hold(c.Slot(L"A") / record::kFileName, FILE_SHARE_READ);
+        world.Cut(c.at, L"A", {});
+        const bool waits = !Load(world, c, 2, L"A");
+        world.Cut(c.at, L"A_SUB_2", {});
+        world.Cut(c.at, L"A", {});
+        const bool released = Release(held);
+        check(loaded && waits && released && world.Ready(c.at, true) && Holds(c, L"A", kNew),
+              "a save back to the name throws away the mark its folder is owed");
+    }
+    {
+        // A line passed on that names the written save itself, which has moved on since: that folder is left behind.
+        Case c = Make(root, L"w-names-itself");
+        c.PutRecord(L"L", "state=behind\nfrom=B\ncut=1\nadopt=0\n");
+        c.PutRecord(L"B", "state=whole\ncut=2\n");
+        c.PutSet(L"B", files::FileText(kNew, "n").c_str());
+        World world(Scope());
+        const HANDLE held = Hold(c.Slot(L"L") / record::kFileName, FILE_SHARE_READ);
+        const bool waits = !Load(world, c, 1, L"L");
+        world.Cut(c.at, L"B", {});
+        std::string line;
+        const bool said = files::Slurp(c.Slot(L"B") / record::kFileName, line) &&
+                          line == "state=behind\nfrom=L\ncut=\nadopt=0\n";
+        const bool released = Release(held);
+        check(waits && released && said, "a folder whose set has moved on is taken as holding the line's");
+    }
+    {
         // A new save takes the name a follow was still going to.
         Case c = Make(root, L"w-new-name");
         PutWhole(c, L"A_SUB_0", kOld);
@@ -239,6 +286,27 @@ void Copying(const fs::path& root, int& passed, int& total) {
         check(released && said && sets::Resolve(c.at, L"A_0") == sets::Resolved::Ready &&
                   !fs::exists(c.Slot(L"A_0") / kGuidFile, ec) && !ec,
               "a copy that got no set keeps a deleted save's");
+    }
+    {
+        // The copy is owed its line and its bytes: it is finished from the source before the source's write moves it on.
+        Case c = Make(root, L"w-copy-order");
+        const fs::path second = L"fedcba9876543210fedcba9876543210.json";
+        PutWhole(c, L"A", kOld);
+        coop::atomic_file::scratch::Put(c.Slot(L"A") / second, files::FileText(kMid, "n").c_str());
+        c.PutRecord(L"A_0", "state=whole\ncut=7\n");
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A");
+        const HANDLE source = Hold(c.Slot(L"A") / kGuidFile, FILE_SHARE_READ);
+        world.Cut(c.at, L"A", Cuts(kNew));
+        const HANDLE copy = Hold(c.Slot(L"A_0") / record::kFileName, FILE_SHARE_READ);
+        world.Duplicate(c.at, L"A", L"A_0", true);
+        const bool stuck = loaded && world.Owed(kGuid) && c.KindOf(L"A_0") == Kind::Whole;
+        const bool sourceFree = Release(source);
+        const bool copyFree = Release(copy);
+        world.Retry(c.at, true);
+        std::error_code ec;
+        check(stuck && sourceFree && copyFree && Holds(c, L"A_0", kNew) && fs::exists(c.Slot(L"A_0") / second, ec),
+              "a copy owed its line is tried after its source, and loses the rest of the set");
     }
 }
 
