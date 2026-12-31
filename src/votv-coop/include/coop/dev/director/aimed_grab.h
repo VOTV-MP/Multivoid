@@ -8,16 +8,27 @@
 #pragma once
 
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/types.h"
 
 #include <string>
 #include <vector>
-
-namespace ue_wrap { struct FVector; }
 
 namespace coop::director {
 
 // The player's physics-grabbed actor, or null.
 void* Grabbing(void* player);
+
+// The grabbed prop thrown by the body of the fire key's grab branch (mainPlayer's input_fire with a
+// grabbing_actor), called as its own functions in its order: traceThrow from the grab's centre of mass for the
+// velocity, throwShit on the grab's component, the prop's thrown, and dropGrabObject, which releases the grab.
+// The fire key's input stub does not run that body (a zeroed frame), and throwHoldingProp reads the hand's item,
+// not the grab. False with `why` naming what did not run.
+struct Throw {
+    ue_wrap::FVector from{};       // the grab's centre of mass
+    ue_wrap::FVector velocity{};   // traceThrow's velocity_fromCamera
+    bool thrownCalled = false;     // the prop's own `thrown` ran
+};
+bool ThrowGrabbed(void* player, void* item, Throw& out, const char*& why);
 
 // A reflected call of `fnName` on `obj` with the one parameter `player`, or with none; false when the function
 // does not resolve or the call did not run.

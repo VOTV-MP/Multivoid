@@ -3,6 +3,8 @@
 
 #include "coop/dev/event_cue_drill_detail.h"
 
+#include "coop/dev/drill_photo.h"
+
 #include "coop/dev/event_trigger.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/net/session.h"
@@ -258,18 +260,6 @@ int ChipLoopActive(void* chipper) {
     return on ? 1 : 0;
 }
 
-// mainGamemode_C::photo at the local player, with the flash: what a camera's click calls on its taker's machine.
-bool TakePhoto() {
-    void* const gm = FirstOf(L"mainGamemode_C");
-    void* const me = coop::players::Registry::Get().Local();
-    ue_wrap::FVector at{};
-    if (!gm || !me || !E::TryGetActorLocation(me, at)) return false;
-    ue_wrap::FRotator rot{};
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gm), L"photo"));
-    return f.valid() && f.SetRaw(L"newLocation", &at, sizeof(at)) && f.SetRaw(L"newRotation", &rot, sizeof(rot)) &&
-           f.Set<bool>(L"flash", true) && f.Set<void*>(L"attach", nullptr) && ue_wrap::Call(gm, f);
-}
-
 }  // namespace
 
 uint32_t CueOf(Arm arm) {
@@ -487,7 +477,7 @@ Step HostAct(Arm arm, const std::string& armed, std::string& why) {
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(chipper), L"chippingSnd"));
         return f.valid() && f.Set<bool>(L"active", true) && ue_wrap::Call(chipper, f) ? Step::Done : Step::Wait;
     }
-    case Arm::Shutter: return TakePhoto() ? Step::Done : Step::Wait;
+    case Arm::Shutter: return coop::dev::TakeLocalPhoto() ? Step::Done : Step::Wait;
     case Arm::ShutterAsk: {   // the client's photo is the arm; the host's act is to have its puppet of the client stand where it does
         float at[3] = {};
         if (sscanf_s(armed.c_str(), "armed %f %f %f", &at[0], &at[1], &at[2]) != 3) {
@@ -611,7 +601,7 @@ Step ClientArm(Arm arm, bool join, std::string& why) {
 Step ClientOriginate(Arm arm, std::string& why) {
     if (arm != Arm::ShutterAsk) { why = "no client act"; return Step::Invalid; }
     const unsigned asked0 = coop::photo_flash_sync::Read().asked;
-    if (!TakePhoto()) return Step::Wait;
+    if (!coop::dev::TakeLocalPhoto()) return Step::Wait;
     const unsigned asked = coop::photo_flash_sync::Read().asked - asked0;
     char buf[120];
     if (asked != 1) {

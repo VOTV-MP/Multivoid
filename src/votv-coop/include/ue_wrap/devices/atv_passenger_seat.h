@@ -16,8 +16,10 @@ void* SpawnSitBox(void* atv, const FVector& loc, const FRotator& rot);
 
 // The player's own sit on `atv` at `box` (mainPlayer_C::sit with no sitting component). The sit refuses itself, with
 // the game's hint, when the ATV moves faster than 2 m/s, lies tipped, or a trace from the player to the box is
-// blocked. True when the call ran; ReadMainPlayerSittingOn says whether it took.
-bool Sit(void* player, void* atv, void* box);
+// blocked. That trace ignores the ATV alone, so a kerfur beside it (waiting to ride, or standing where it got off) blocks it:
+// with `pastKerfurs` the kerfurs within 3 m of the box have no collision while the call runs. True when the call ran;
+// ReadMainPlayerSittingOn says whether it took.
+bool Sit(void* player, void* atv, void* box, bool pastKerfurs);
 
 // The player's own `unsit`: detached, set down at the box's get-off point, walking again. True when the call ran.
 bool Unsit(void* player);

@@ -95,6 +95,9 @@ constexpr int   kRestMaxReplaces = 3;
 // Bounded per episode the diagnostic is reached; bounded by consecutive packets, an error
 // re-crossing the deadband every other packet would teleport forever without it.
 constexpr uint64_t kRestEpisodeMs = 10000;
+// A copy that settled this near after its re-places stays there: its suspension sags a few cm off the author's (5 to 6 in
+// play), and a new episode every 10 s would jolt a parked ATV for as long as it stands.
+constexpr float kRestSagCm = 10.f;
 
 constexpr uint64_t kCorrMinDtMs = 20;    // a burst must not manufacture a huge corrective velocity
 constexpr uint64_t kCorrMaxDtMs = 1000;  // a long gap must not manufacture a vanishing one
@@ -261,7 +264,7 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         e.lastErrCm    = -1.f;
         if (braked && !e.axleSet) SetAxle(e, cur, curRot, axleRest);
         if (dist <= kCorrDeadbandCm) return;  // in band and nobody moving it: touch nothing. The episode counter is not cleared here, since landing in band is the expected result of a re-place
-        if (now - e.lastRestPlaceMs > kRestEpisodeMs) e.restReplaces = 0;  // a new episode
+        if (now - e.lastRestPlaceMs > kRestEpisodeMs && (e.restReplaces < kRestMaxReplaces || dist > kRestSagCm)) e.restReplaces = 0;  // a new episode
         if (e.restReplaces >= kRestMaxReplaces) return;   // already said our piece, below
         ++e.restReplaces;
         e.lastRestPlaceMs = now;

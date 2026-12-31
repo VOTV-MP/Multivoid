@@ -2,7 +2,7 @@
 //! when it refuses, how a code survives a replace, a restart and a renewal, and that no log line carries one.
 //! The code's own functions (alphabet, normaliser, tag) are tested in `join_code`.
 
-use super::host::{evict_if_full, h_challenge, h_host, HostCtx, TEST_CODE_SECRET};
+use super::host::{evict_if_full, h_challenge, h_host, HostCtx, NO_RELAYS, TEST_CODE_SECRET};
 use super::join_code::{h_code_renew, miss_line, route_join, tag, tag_ok, ALPHABET, RL_JOIN_CODE};
 use super::reach::{apply, mark_all_reached, release, tick, Outcome, NEVER_STARTED_EXPIRY};
 use super::reach_probe::dial_string;
@@ -74,7 +74,7 @@ fn hex(bytes: &[u8]) -> String {
 fn proved_create(state: &mut MasterState, secret: &[u8], k: &Key, from: &str, port: i64, extra: Value) -> (u16, Value) {
     let names = vec![NAME.to_string()];
     let now = Instant::now();
-    let nonce = text(&h_challenge(state, now, from).1["nonce"]).to_string();
+    let nonce = text(&h_challenge(state, NO_RELAYS, now, from).1["nonce"]).to_string();
     let proof = hex(k.kp.sign(&blob(&k.ident, &nonce, NAME)).as_ref());
     let mut body = json!({"name": "t", "game": "0.9.0n", "proto": MIN_PROVED_PROTO, "identity": k.ident,
                           "conn": "direct", "direct_port": port, "nonce": nonce, "proof": proof});
@@ -117,7 +117,7 @@ fn a_code_is_in_no_list_no_detail_and_no_find() {
     let rows = serde_json::to_string(&build_rows(&state)).unwrap();
     let detail = h_lobby(&mut state, Instant::now(), from, &json!({"id": id}));
     let find = h_find(&mut state, from, &json!({"nick": "zedder"}));
-    let by_id = h_join(&mut state, from, &json!({"lobbyId": id}));
+    let by_id = h_join(&mut state, NO_RELAYS, from, &json!({"lobbyId": id}));
     // Each of these answered with the row, so a missing code is a fact about them.
     assert!(list.contains(text(&id)) && rows.contains(text(&id)));
     assert_eq!(detail.0, 200);
@@ -144,7 +144,7 @@ fn a_code_join_answers_as_a_join_by_id_for_a_direct_row_and_a_brokered_row() {
     assert_eq!(by_id.0, 200);
     assert_eq!(by_code, by_id, "a Direct row's code join differs from its id join");
     assert_eq!(by_code.1["addr"], dial_string(&ip(1), 7001));
-    let by_id = h_join(&mut state, from, &json!({"lobbyId": p2p["lobbyId"]}));
+    let by_id = h_join(&mut state, NO_RELAYS, from, &json!({"lobbyId": p2p["lobbyId"]}));
     let by_code = join_code(&mut state, from, text(&p2p["code"]));
     assert_eq!((by_id.0, by_code.0), (200, 200));
     for field in ["sessionId", "hostIdentity", "conn", "signalingUrl"] {
@@ -162,8 +162,8 @@ fn a_hidden_row_is_refused_by_its_id_and_joined_by_its_code() {
     b["listed"] = json!(false);
     let (status, hidden) = h_host(&mut state, &ctx(), &ip(1), &b);
     assert_eq!(status, 200);
-    let unknown = h_join(&mut state, "203.0.113.1", &json!({"lobbyId": "0123456789abcdef"}));
-    let refused = h_join(&mut state, "203.0.113.2", &json!({"lobbyId": hidden["lobbyId"]}));
+    let unknown = h_join(&mut state, NO_RELAYS, "203.0.113.1", &json!({"lobbyId": "0123456789abcdef"}));
+    let refused = h_join(&mut state, NO_RELAYS, "203.0.113.2", &json!({"lobbyId": hidden["lobbyId"]}));
     assert_eq!(refused, (404, json!({"error": "lobby not found"})));
     assert_eq!(refused, unknown, "a hidden id answered differently from an unknown one");
     let by_code = join_code(&mut state, "203.0.113.3", text(&hidden["code"]));
@@ -174,7 +174,7 @@ fn a_hidden_row_is_refused_by_its_id_and_joined_by_its_code() {
     mark_all_reached(&mut state);
     let body = json!({"lobbyId": shown["lobbyId"], "token": shown["token"], "listed": false});
     assert_eq!(h_visibility(&mut state, IP, &body).0, 200);
-    assert_eq!(h_join(&mut state, "203.0.113.4", &json!({"lobbyId": shown["lobbyId"]})).0, 404);
+    assert_eq!(h_join(&mut state, NO_RELAYS, "203.0.113.4", &json!({"lobbyId": shown["lobbyId"]})).0, 404);
     assert_eq!(join_code(&mut state, "203.0.113.5", text(&shown["code"])).0, 200);
     assert_eq!(build_rows(&state).len(), 0, "a hidden row was listed");
 }

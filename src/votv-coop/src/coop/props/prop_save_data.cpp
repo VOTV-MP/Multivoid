@@ -627,7 +627,7 @@ bool ApplyParked(void* actor, const std::wstring& key) {
         if (refused) UnparkIfSame(key, seq);   // the keep could not be made: the record is dropped, not retried
         return false;
     }
-    UE_LOGI("prop_save_data: parked record applied at birth (key '%ls')", key.c_str());
+    UE_LOGI("prop_save_data: parked record applied (key '%ls')", key.c_str());
     UnparkIfSame(key, seq);
     if (republish && g_session) RepublishLanded(g_session, actor, key, rec);
     return true;

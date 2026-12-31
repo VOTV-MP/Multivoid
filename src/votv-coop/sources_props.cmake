@@ -5,11 +5,13 @@
 
 set(VOTVCOOP_PROPS_SOURCES
     src/coop/creatures/erie_sync.cpp
+    src/coop/props/placed_end_wait.cpp
     src/coop/props/prop_act_decide.cpp
     src/coop/props/prop_act_destroyed.cpp
     src/coop/props/self_end_client.cpp
     src/coop/props/self_end_host.cpp
     src/coop/props/prop_act_host.cpp
+    src/coop/props/prop_act_host_wait.cpp
     src/coop/props/prop_act_commit.cpp
     src/coop/props/saw_cut_host.cpp
     src/coop/props/prop_act_judge.cpp
@@ -73,6 +75,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/remote_prop_destroy.cpp
     src/coop/props/roomba_sync.cpp
     src/coop/props/prop_act_churn.cpp
+    src/coop/props/prop_act_charger.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp

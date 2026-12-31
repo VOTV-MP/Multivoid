@@ -1,12 +1,12 @@
 //! The lobby domain: what a lobby is, the state every request mutates, and the handlers behind
-//! `/v1/heartbeat`, `/v1/leave`, `/v1/visibility` and `/v1/join`, plus the browse snapshot and the
-//! sweeper that reaps what stopped heartbeating. The create (`/v1/host/challenge`, `/v1/host`) is in `host`;
-//! a lobby's players, description and day, and the routes `/v1/lobby` (the detail) and `/v1/find`, are in `roster`.
+//! `/v1/heartbeat`, `/v1/leave` and `/v1/visibility`, plus the browse snapshot and the sweeper that
+//! reaps what stopped heartbeating. The create (`/v1/host/challenge`, `/v1/host`) is in `host`, the join
+//! by id (`/v1/join`) in `join`; a lobby's players, description and day, and the routes `/v1/lobby` (the
+//! detail) and `/v1/find`, are in `roster`.
 
 use crate::common::{build_claim_shape_ok, clamp_str, ct_eq, ip_bucket, log, token_hex, token_urlsafe};
-use crate::ice::{heartbeat_turn, ice_block, turn_creds, HostTurn, TURN_TTL_HOST, TURN_TTL_JOIN};
+use crate::ice::{heartbeat_turn, HostTurn, Relays, TURN_TTL_HOST};
 use crate::lobby_proof::Nonces;
-use crate::master_config::CFG;
 use crate::rate_table::RateTable;
 use serde_json::{json, Value};
 use std::collections::HashMap;
@@ -16,12 +16,14 @@ use std::sync::{LazyLock, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
 pub mod host;
+pub mod join;
 pub mod join_code;
 pub mod reach;
 pub mod reach_probe;
 pub mod reach_signal;
 pub mod roster;
 use host::{h_challenge, h_host, HostCtx};
+use join::{h_join, join_answer};
 use join_code::{h_code_renew, route_join, RL_JOIN_CODE};
 use reach::CheckState;
 use roster::{apply_facts, h_find, h_lobby, Player};
@@ -191,8 +193,10 @@ pub struct Lobby {
     pub check: CheckState, // `reach`: the row's started flag, its target and its check schedule
     // The join code (`join_code`), given to the host alone; "" for a row no create made (a test's).
     pub code: String,
-    // The host's TURN credential by this record; None for a lobby that holds none (a direct one, or a
-    // master with no TURN configured).
+    // The relay the game uses, an index into the master's list, for the host and every guest; None for a
+    // direct lobby and for a master with no relay, which mint nothing.
+    pub relay: Option<usize>,
+    // The host's TURN credential by this record; None for a lobby that holds none (no relay).
     pub turn: Option<HostTurn>,
     // How the host's players reach it, as the host measures each connection and sends with its beats.
     pub links: LobbyLinks,
@@ -300,6 +304,7 @@ impl Lobby {
             created_at: now,
             check: CheckState::new(now),
             code: String::new(),
+            relay: None,
             turn: None,
             links: LobbyLinks::default(),
             day: 0,
@@ -537,10 +542,13 @@ pub fn h_heartbeat(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Valu
     // fewer a minute than /v1/join's own RL_JOIN lets it; it goes only to a host that reads it, and a re-send
     // of the record mints nothing.
     let before = lo.turn.as_ref().map(|t| t.username.clone());
-    let minted = || turn_creds(&CFG.turn_uri, &CFG.turn_secret, &ip_bucket(ip), TURN_TTL_HOST);
-    if let Some(block) = heartbeat_turn(&mut lo.turn, as_str(body, "turn_user"), now, minted) {
+    let relay = ctx.relays.get(lo.relay);
+    let minted = || relay.and_then(|r| r.creds(&ip_bucket(ip), TURN_TTL_HOST));
+    let held = as_str(body, "turn_user");
+    if let Some(block) = heartbeat_turn(&mut lo.turn, held, now, ctx.turn_renew_after, minted) {
         let renewed = lo.turn.as_ref().map(|t| &t.username) != before.as_ref();
-        log(&format!("heartbeat {} turn {}", lo.lobby_id, if renewed { "renewed" } else { "re-sent" }));
+        let how = if renewed { "renewed" } else { "re-sent" };
+        log(&format!("heartbeat {} turn {how} relay={}", lo.lobby_id, relay.map_or("?", |r| r.id.as_str())));
         return (200, json!({"ok": true, "turn": block, "reach": reach}));
     }
     (200, json!({"ok": true, "reach": reach}))
@@ -591,77 +599,6 @@ pub fn h_visibility(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Va
     }
     log(&format!("visibility {lobby_id} listed={listed}"));
     (200, json!({"ok": true}))
-}
-
-pub fn h_join(state: &mut MasterState, ip: &str, body: &Value) -> (u16, Value) {
-    if !rate_ok(state, ip, "join", RL_JOIN.0, RL_JOIN.1) {
-        return (429, json!({"error": "rate"}));
-    }
-    let pub_id = match as_str(body, "lobbyId") {
-        Some(s) => s.to_string(),
-        None => return (400, json!({"error": "lobbyId required"})),
-    };
-    // A hidden row is answered exactly as an id nobody holds, through the same return: the public id of
-    // a lobby whose host chose not to be listed is a capability the host handed out itself (a code, an
-    // address), and the master must not confirm one it was merely guessed or scraped at.
-    let found = state.lobby_by_public.get(&pub_id).and_then(|sid| state.lobbies.get(sid)).filter(|lo| lo.listed);
-    let Some(lo) = found else {
-        return (404, json!({"error": "lobby not found"}));
-    };
-    join_answer(lo, ip)
-}
-
-/// What a join answers for a row it found, by id or by code: a Direct row's address, a Brokered row's
-/// signaling details and credentials. Whether the row may be joined is the caller's to decide.
-pub fn join_answer(lo: &Lobby, ip: &str) -> (u16, Value) {
-    // lo.locked is a browser UI hint, and THE GATE BEHIND IT NOW EXISTS (2026-08-31, game
-    // proto 149): a joiner proves knowledge of the lobby password inside the peer-admission
-    // exchange and a wrong or missing proof is refused before a seat is spent. The master
-    // does not participate -- it echoes a bool a host asserted and verifies nothing, which
-    // is correct: the gate belongs at the host's own admission, not at the listing.
-    //
-    // THIS COMMENT HAS NOW BEEN WRONG IN BOTH DIRECTIONS. It first claimed a "game-layer
-    // post-Connected join-secret challenge" that existed nowhere; the correction ("NO
-    // admission gate behind it: a locked lobby is enterable by anyone") was true for six
-    // weeks and went stale the day the gate shipped, and it was STILL LIVE ON THE DEPLOYED
-    // MASTER when an audit read it. A status sentence is a claim about code that moves --
-    // in a file that only changes when someone remembers it exists.
-    if lo.conn == "direct" && lo.direct_port != 0 {
-        log(&format!(
-            "join {} DIRECT -> {}:{} from {}",
-            lo.lobby_id, lo.ip, lo.direct_port, ip
-        ));
-        // `hostIdentity` RIDES THE DIRECT RESPONSE TOO (2026-08-31). It used to be P2P-only,
-        // because on that lane it is the ROUTING name -- what signaling rendezvouses on --
-        // and a direct joiner dials an address instead. Since the peer-identity work it is
-        // ALSO the value a joiner binds the answering key to, and a password proof refuses
-        // to be emitted without that binding. So a LOCKED + DIRECT lobby was unjoinable
-        // from the browser: the client had nothing to bind to and closed itself.
-        //
-        // The client already caps and parses this field on the P2P branch; adding it here
-        // costs one clone of a value this function already holds.
-        return (200, json!({
-            "conn": "direct",
-            "addr": reach_probe::dial_string(&lo.ip, lo.direct_port),
-            "hostIdentity": lo.host_identity.clone()
-        }));
-    }
-    let session_id = lo.session_id.clone();
-    let host_identity = lo.host_identity.clone();
-    let lobby_id = lo.lobby_id.clone();
-    // No `peerIdentity`. The master used to mint a `c<16hex>` here for the joiner
-    // to install with ResetIdentity; a joiner has registered under its OWN durable
-    // key since b144 and stopped reading this field then, and the relay now
-    // registers only keys their holder signed for -- so a minted name is one no
-    // peer could use even if it wanted to. Retired with the b<=133 cohort.
-    log(&format!("join {lobby_id} from {ip}"));
-    let mut resp = serde_json::Map::new();
-    resp.insert("sessionId".into(), json!(session_id));
-    resp.insert("hostIdentity".into(), json!(host_identity));
-    resp.insert("conn".into(), json!("p2p"));
-    // TURN cred bound to the joiner's IP bucket (audit M2), not the fresh peer id.
-    resp.extend(ice_block(&ip_bucket(ip), TURN_TTL_JOIN));
-    (200, Value::Object(resp))
 }
 
 /// Every lobby the master shows: listed by its host AND reached by the master. The list, the detail and the
@@ -740,7 +677,7 @@ pub fn dispatch_post(path: &str, peer: IpAddr, ip: &str, body: &Value) -> Option
     let mut state = lock_state();
     let r = match path {
         "/v1/host" => h_host(&mut state, &HostCtx::live(peer), ip, body),
-        "/v1/host/challenge" => h_challenge(&mut state, Instant::now(), ip),
+        "/v1/host/challenge" => h_challenge(&mut state, Relays::live(), Instant::now(), ip),
         "/v1/heartbeat" => h_heartbeat(&mut state, &HostCtx::live(peer), ip, body),
         "/v1/leave" => h_leave(&mut state, ip, body),
         "/v1/visibility" => h_visibility(&mut state, ip, body),
@@ -794,5 +731,7 @@ mod tests;
 mod tests_codes;
 #[cfg(test)]
 mod tests_reach;
+#[cfg(test)]
+mod tests_relay;
 #[cfg(test)]
 mod tests_roster;

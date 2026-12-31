@@ -28,7 +28,13 @@ namespace coop::event_feed {
 bool VerifySenderEidRange(int senderPeerSlot, uint32_t senderElementId,
                           const char* kind);
 
-// Entity lifecycle and held-item family: prop and world-actor spawn, destroy and convert,
+// A prop's beginning and end: PropSpawn and PropDestroy. `localPlayer` threads into remote_prop for held-grab release and
+// destroy safety.
+bool HandlePropLifeEvent(net::Session& session,
+                         const net::Session::ReliableMessage& msg,
+                         void* localPlayer);
+
+// Entity lifecycle and held-item family: prop conversion, world-actor spawn, destroy and convert,
 // owner-entity mirroring, position snaps, and item activation. `localPlayer` threads into
 // remote_prop for held-grab release and destroy safety.
 bool HandleEntityEvent(net::Session& session,
@@ -180,7 +186,7 @@ bool HandleDevEvent(net::Session& session,
 // payload to the device's own module. A placed radio or TV (MediaDeviceState) is one kind both ways, so the module reads
 // the role and this checks the slot and the fields. A player's metal detector check (DetectorPulse) is also one kind both
 // ways, a client's to the host and the host's to the others: the module reads the role and the slot. A level building's own
-// prop (ChildPropBreak, ChildPropHitAsk) is checked here in full.
+// prop (ChildPropBreak, ChildPropHitAsk) and a player's seat on a chair (ChairSeatAsk, ChairSeatState) are checked here in full.
 bool HandlePropDeviceEvent(net::Session& session,
                            const net::Session::ReliableMessage& msg);
 

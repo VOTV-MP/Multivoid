@@ -11,13 +11,20 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/building_state_drill.h"
+#include "coop/dev/director/aimed_grab.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/death_seam.h"
+#include "coop/player/hand_item.h"
+#include "coop/player/hit_intent.h"
+#include "coop/player/local_streams.h"
+#include "coop/player/players_registry.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_drive_host.h"
+#include "coop/props/prop_hold_claim.h"
 #include "coop/props/prop_snapshot.h"
+#include "coop/props/prop_syncer_host.h"
 #include "coop/props/remote_prop.h"
 #include "coop/save/join_window_baseline.h"
 #include "harness/autotest/peer_signal.h"
@@ -53,13 +60,72 @@ enum class Phase : uint8_t {
     N4Wait, N4Told,
     N6Start, N6Rest, N6Nailed, N6Linked, N6Destroyed, N6Told,
     N7Start, N7Rest, N7Carry, N7Told, N7Box2, N7Hammer, N7Told2,
-    N8Start, N8Rest, N8Nailed, N8Told,
+    N8Start, N8Rest, N8Nailed, N8Told, N8HostWalk, N8HostGrab,
     N8WallStart, N8WallBorn, N8WallRest, N8WallNailed, N8WallTold,
     N9Start, N9Rest, N9Capture, N9Again, N9AgainRest, N9Nailed, N9Ready, N9Told
 };
 
 
 Phase g_phase = Phase::WaitClients;
+constexpr int kHostWalkS = 120;
+std::shared_ptr<coop::director::BackgroundWalk> g_hostWalk;
+std::unique_ptr<coop::director::AimedGrab> g_hostGrab;
+uint32_t g_hostLetGos0 = 0;
+bool g_hostGrabbed = false;
+
+// n8's guard arms: the first client's swing at the pinned box, as the host served it.
+struct GuardSwing {
+    bool seen = false, served = false;
+    std::string why;
+} g_swing;
+bool     g_swingJudged = false;
+bool     g_handSaid = false;   // the crowbar was seen in slot 1's hand, and `bsd-n8hand` says so
+uint32_t g_pinRefused0 = 0;
+FVector  g_pinnedAt{};
+constexpr float kPlaceCm = 1.f;   // a box that moved more than this under the refused swing did not stand
+
+void OnGuardSwing(uint32_t eid, bool served, const char* reason) {
+    if (g_swing.seen || eid != g.box[0].eid) return;
+    g_swing.seen = true;
+    g_swing.served = served;
+    g_swing.why = reason ? reason : "";
+}
+
+// The swing comes ahead of the claim: the election refuses it for the pin, and the box stands where it stood once the
+// row that converges the client's copy has closed. True once judged; `bsd-n8swung` lets the client go on.
+bool JudgeGuardSwing(uint64_t now) {
+    if (!g_swing.seen) {
+        Bounded(now, "n8: no swing of the first client's reached the host");
+        return false;
+    }
+    coop::hit_intent::dev::SetServedObserver(nullptr);
+    if (g_swing.served) {
+        End(Outcome::Fail, "n8: the host elected slot 1 to sync the box nailed to the ground on its swing");
+        return false;
+    }
+    if (coop::prop_syncer_host::dev::PinnedElectionRefusals() == g_pinRefused0) {
+        End(Outcome::Invalid, "n8: the host refused slot 1's swing at the box short of the pin: %s", g_swing.why.c_str());
+        return false;
+    }
+    void* const box = g.box[0].ref.Get();
+    FVector at{};
+    if (!box || !E::TryGetActorLocation(box, at)) {
+        End(Outcome::Invalid, "n8: the pinned box is gone under the swing");
+        return false;
+    }
+    if (PD::ContextOf(box, g.box[0].eid).open) {
+        Bounded(now, "n8: the refused swing's row to close");
+        return false;
+    }
+    const float moved = DG::Dist(at, g_pinnedAt);
+    if (moved > kPlaceCm) {
+        End(Outcome::Fail, "n8: the nailed box moved %.1f cm under the refused swing", static_cast<double>(moved));
+        return false;
+    }
+    UE_LOGI("%s n8: election refused: a nail pins the prop, and the box stood (%.2f cm)", kLog, static_cast<double>(moved));
+    PS::Mark("bsd-n8swung");
+    return true;
+}
 
 void Enter(Phase p) {
     g_phase = p;
@@ -90,8 +156,9 @@ void HostTick(N::Session& session) {
     FVector spot{};
     switch (g_phase) {
     case Phase::WaitClients:
-        if (!SlotReady(session, 1) || !SlotReady(session, 2) || !PeerSaid("bsd-ready", 1) || !PeerSaid("bsd-ready", 2)) {
-            Bounded(now, "no word that both clients' replays settled");
+        if (!SlotReady(session, 1) || !PeerSaid("bsd-ready", 1) ||
+            (!IsNailGuardArm() && (!SlotReady(session, 2) || !PeerSaid("bsd-ready", 2)))) {
+            Bounded(now, "no word that every client's replay settled");
             return;
         }
         // The host's body streams no push: a body's row on a box would stand for the join's carry of the pair.
@@ -125,7 +192,7 @@ void HostTick(N::Session& session) {
             Bounded(now, "no word of the first client at the base bed");
             return;
         }
-        Enter(Phase::N1Start);
+        Enter(IsNailGuardArm() ? Phase::N8Start : Phase::N1Start);
         return;
 
     // ---- n1: a pair nailed ----
@@ -402,15 +469,94 @@ void HostTick(N::Session& session) {
             Bounded(now, "n8: the box at rest after the nail");
             return;
         }
+        if (IsNailGuardArm()) {
+            void* const box = g.box[0].ref.Get();
+            if (!box || !E::TryGetActorLocation(box, g_pinnedAt)) {
+                End(Outcome::Invalid, "n8: the pinned box's place did not read");
+                return;
+            }
+            g_pinRefused0 = coop::prop_syncer_host::dev::PinnedElectionRefusals();
+            coop::hit_intent::dev::SetServedObserver(&OnGuardSwing);
+        }
         if (SayNail(kStepPinned, g.nail.Get(), g.nailEid, g.box[0].ref.Get(), g.nail.Get())) Enter(Phase::N8Told);
         return;
     case Phase::N8Told:
+        if (IsNailGuardArm() && !g_swingJudged) {
+            // The client swings only once the hand state the judge reads has landed here.
+            if (!g_handSaid) {
+                if (coop::hand_item::HeldItem(1) != L"crowbar") {
+                    Bounded(now, "n8: the crowbar never showed in slot 1's hand");
+                    return;
+                }
+                g_handSaid = true;
+                PS::Mark("bsd-n8hand");
+            }
+            g_swingJudged = JudgeGuardSwing(now);
+            if (!g_swingJudged) return;
+        }
+        // A client's grab of the pinned box that nobody refuses ends in the host's drive of it for that client.
+        if (void* const box = g.box[0].ref.Get(); box && coop::remote_prop::DrivingSlotOf(box) == 1) {
+            End(Outcome::Fail, "n8: the host took slot 1's grab of the box nailed to the ground and drives it");
+            return;
+        }
         if (!PeerSaid("bsd-n8", 1)) {
             Bounded(now, "n8: no word of the first client judging the mark");
             return;
         }
+        if (IsNailGuardArm()) {
+            Enter(Phase::N8HostWalk);
+            return;
+        }
         Enter(Phase::N8WallStart);
         return;
+
+    // ---- the guard arms' last leg: the host's own hand takes the nailed box and keeps it ----
+    case Phase::N8HostWalk: {
+        void* const box = g.box[0].ref.Get();
+        if (!box) {
+            End(Outcome::Invalid, "n8: the nailed box is gone before the host's grab");
+            return;
+        }
+        if (!g_hostWalk) {
+            FVector at{};   // the side the client does not stand on
+            if (!CJ::StandOf(box, FVector{1.f, 0.f, 0.f}, at) ||
+                !(g_hostWalk = coop::director::StartBackgroundWalk(at, CJ::kStandReachCm, kHostWalkS, false, box)))
+                End(Outcome::Invalid, "n8: the host's walk to the nailed box did not start");
+            return;
+        }
+        const int ws = g_hostWalk->state.load();   // 0 running, 1 arrived, 2 failed
+        if (ws == 0) return;
+        if (ws != 1) {
+            End(Outcome::Invalid, "n8: the host's walk to the nailed box did not arrive");
+            return;
+        }
+        g_hostLetGos0 = coop::prop_hold_claim::DrillLetGos();
+        g_hostGrab = std::make_unique<coop::director::AimedGrab>(coop::players::Registry::Get().Local(), box);
+        Enter(Phase::N8HostGrab);
+        return;
+    }
+    case Phase::N8HostGrab: {
+        // The new-held edge is where a grab is let go; past it the pose stream holds the box as the held prop.
+        if (coop::prop_hold_claim::DrillLetGos() > g_hostLetGos0) {
+            End(Outcome::Fail, "n8: the host's own grab of the box nailed to the ground was taken out of its hand");
+            return;
+        }
+        if (coop::local_streams::LastHeldActor() == g.box[0].ref.Get()) {
+            End(Outcome::Pass, "a client's push and grab of a box nailed to the ground were both refused, and the host's own "
+                               "grab of it was kept");
+            return;
+        }
+        if (!g_hostGrabbed) {
+            const coop::director::GrabState st = g_hostGrab->Tick();
+            g_hostGrabbed = st == coop::director::GrabState::Grabbed;
+            if (st == coop::director::GrabState::Failed) {
+                End(Outcome::Invalid, "n8: the host's grab of the nailed box could not be made: %s", g_hostGrab->Why());
+                return;
+            }
+        }
+        Bounded(now, "n8: the host's grab of the nailed box reaching its hold stream");
+        return;
+    }
 
     // ---- n8's wall half: a box pinned to a wall the host builds ----
     case Phase::N8WallStart:

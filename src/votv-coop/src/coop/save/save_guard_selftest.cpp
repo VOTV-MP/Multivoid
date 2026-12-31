@@ -13,6 +13,7 @@
 #include <windows.h>
 
 #include <algorithm>
+#include <chrono>
 #include <fstream>
 #include <string>
 #include <system_error>
@@ -75,14 +76,112 @@ std::vector<std::wstring> FilesUnder(const fs::path& root) {
     return found;
 }
 
-// Newer partial backups leave every complete one, and only the newest three of them stay.
+// Newer partial backups leave every complete one, and only the newest three of them stay; a day's newest stays beside
+// the newest three, seven days of them, until the size cap; the newest three never go by size; a folder that is not
+// named as ours is never given back.
 bool PruneHolds() {
     using Names = std::vector<std::wstring>;
-    return ToPrune({L"20260101_000000", L"20260102_000000", L"20260103_000000"}).empty() &&
-           ToPrune({L"20260104_000000", L"20260101_000000", L"20260103_000000", L"20260102_000000"}) ==
+    const auto goes = [](std::vector<std::wstring> names, uint64_t bytes) {
+        std::vector<Backup> backups;
+        for (std::wstring& name : names) backups.push_back({std::move(name), bytes});
+        Names gone = ToPrune(std::move(backups));
+        std::sort(gone.begin(), gone.end());
+        return gone;
+    };
+    constexpr uint64_t kBig = 1ull << 31;
+    const Names days = {L"20260101_000000", L"20260102_000000", L"20260103_000000", L"20260104_000000",
+                        L"20260105_000000", L"20260106_000000", L"20260107_000000", L"20260108_000000"};
+    return goes({L"20260101_000000", L"20260102_000000_partial", L"20260103_000000_partial", L"20260104_000000_partial",
+                 L"20260105_000000_partial"}, 1) == Names{L"20260102_000000_partial"} &&
+           goes({L"my saves", L"20260101_000000-copy", L"20260101", L"2026010a_000000", L"20260101_000000_partial2"},
+                kBig).empty() &&
+           goes({L"20260101_000000", L"20260102_000000", L"20260103_000000"}, kBig).empty() &&
+           goes(days, 1) == Names{L"20260101_000000"} &&
+           // A second backup of a day that is not one of the newest three goes.
+           goes({L"20260101_000000", L"20260101_010000", L"20260102_000000", L"20260103_000000", L"20260104_000000"}, 1) ==
                Names{L"20260101_000000"} &&
-           ToPrune({L"20260101_000000", L"20260102_000000_partial", L"20260103_000000_partial",
-                    L"20260104_000000_partial", L"20260105_000000_partial"}) == Names{L"20260102_000000_partial"};
+           // Past the cap the daily ones go, the oldest first; the newest three stay.
+           goes({L"20260101_000000", L"20260102_000000", L"20260103_000000", L"20260104_000000", L"20260105_000000"},
+                kBig) == Names{L"20260101_000000", L"20260102_000000"} &&
+           goes({L"20260101_000000", L"20260102_000000", L"20260103_000000", L"20260104_000000", L"20260105_000000"},
+                500ull << 20) == Names{L"20260101_000000"} &&
+           // The one just made stays with a clock once ahead: not among the newest three, and past the cap.
+           ToPrune({{L"20270101_000000", kBig}, {L"20270102_000000", kBig}, {L"20270103_000000", kBig},
+                    {L"20260101_000000", kBig}},
+                   L"20260101_000000")
+               .empty() &&
+           ToPrune({{L"20270101_000000_partial", 1}, {L"20270102_000000_partial", 1}, {L"20270103_000000_partial", 1},
+                    {L"20260101_000000_partial", 1}},
+                   L"20260101_000000_partial")
+               .empty();
+}
+
+// BackUp on a scratch tree: a whole backup with the inventories and the files' write times; the same files again make
+// none; a changed save or a changed inventory makes one; a folder that is not ours stays.
+bool BackUpHolds(const fs::path& scratch) {
+    const fs::path saves = scratch / L"saves-again", root = scratch / L"root", set = scratch / L"set" / L"guid.json";
+    std::error_code ec;
+    if (!Put(saves / L"a.sav") || !Put(set) || !Put(root / L"my saves" / L"a.sav")) return false;
+    const auto past = fs::file_time_type::clock::now() - std::chrono::hours(48);
+    fs::last_write_time(saves / L"a.sav", past, ec);
+    const std::vector<coop::player_profile_store::SetFiles> sets = {{L"s", {set}}};
+    const auto back = [&](const wchar_t* stamp) { return BackUp(saves, sets, true, root, stamp, /*quiet=*/true); };
+    if (back(L"20260101_000000") != Made::Whole) return false;
+    const fs::path first = root / L"20260101_000000";
+    if (!fs::is_regular_file(first / L"multivoid-inventories" / L"s" / L"guid.json", ec) ||
+        fs::last_write_time(first / L"a.sav", ec) != fs::last_write_time(saves / L"a.sav", ec))
+        return false;
+    if (back(L"20260101_000001") != Made::Unchanged || fs::exists(root / L"20260101_000001", ec)) return false;
+    fs::last_write_time(set, past, ec);
+    if (back(L"20260101_000002") != Made::Whole) return false;
+    fs::last_write_time(saves / L"a.sav", past - std::chrono::hours(1), ec);
+    return back(L"20260101_000003") == Made::Whole && fs::is_regular_file(root / L"my saves" / L"a.sav", ec);
+}
+
+// What does not count as unchanged: a file gone, the same file with another size at the same write time. A copy that
+// fails leaves only a partial backup, a partial one is nothing to be unchanged from, and the backup just made stays.
+bool BackUpRefuses(const fs::path& scratch) {
+    const fs::path saves = scratch / L"saves-refused", root = scratch / L"root-refused", last = saves / L"z.sav";
+    std::error_code ec;
+    if (!Put(saves / L"a.sav")) return false;
+    const auto back = [&](const fs::path& into, const wchar_t* stamp, bool setsListed) {
+        return BackUp(saves, {}, setsListed, into, stamp, /*quiet=*/true);
+    };
+    // The file that goes sorts last, so a listing cut short at it would still match.
+    if (back(root, L"20260101_000000", true) != Made::Whole || !Put(last) ||
+        back(root, L"20260101_000001", true) != Made::Whole)
+        return false;
+    fs::rename(last, scratch / L"z-gone.sav", ec);
+    if (ec || back(root, L"20260101_000002", true) != Made::Whole) return false;
+
+    const auto time = fs::last_write_time(saves / L"a.sav", ec);
+    bool longer = false;
+    {
+        std::ofstream out(saves / L"a.sav", std::ios::binary);
+        out << "made up, and longer";
+        longer = out.good();
+    }
+    fs::last_write_time(saves / L"a.sav", time, ec);
+    if (!longer || ec || back(root, L"20260101_000003", true) != Made::Whole) return false;
+
+    const fs::path cut = scratch / L"root-held";
+    const HANDLE held = ::CreateFileW((saves / L"a.sav").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+                                      FILE_ATTRIBUTE_NORMAL, nullptr);
+    const Made made = back(cut, L"20260101_000000", true);
+    if (held == INVALID_HANDLE_VALUE || !::CloseHandle(held) || made != Made::Partial ||
+        fs::exists(cut / L"20260101_000000", ec) || !fs::is_directory(cut / L"20260101_000000_partial", ec))
+        return false;
+
+    const fs::path unlisted = scratch / L"root-unlisted";
+    if (back(unlisted, L"20260101_000000", false) != Made::Partial ||
+        back(unlisted, L"20260101_000001", true) != Made::Whole)
+        return false;
+
+    // Seven days of backups dated after this one, as a clock once ahead leaves them: the one just made stays.
+    const fs::path ahead = scratch / L"root-ahead";
+    for (wchar_t day = L'1'; day <= L'7'; ++day)
+        if (!Put(ahead / (std::wstring(L"2027010") + day + L"_000000") / L"old.sav")) return false;
+    return back(ahead, L"20260101_000000", true) == Made::Whole && fs::is_directory(ahead / L"20260101_000000", ec);
 }
 
 }  // namespace
@@ -127,18 +226,20 @@ bool RunSelftest() {
     fs::create_directories(blocked / L"a.sav", ec);
     const bool partSaid = !CopySaves(saves, blocked, files, bytes, true) &&
                           fs::is_regular_file(blocked / L"_bin/b.sav", ec);
+    const bool again = BackUpHolds(scratch) && BackUpRefuses(scratch);
 
     const std::vector<std::wstring> want = {L"_bin/b.sav", L"a.sav", L"multivoid.old/coop_players/slot/guid.json"};
     const std::vector<std::wstring> got = FilesUnder(into);
     fs::remove_all(scratch, ec);
-    if (planted && got == want && whole && partSaid) {
+    if (planted && got == want && whole && partSaid && again) {
         UE_LOGI("save_guard selftest: PASS -- a backup holds the game's saves, no key, no multivoid folder, no record "
                 "and no folder of the player's files");
         return true;
     }
     UE_LOGE("save_guard selftest FAIL: the scratch tree was %s, the backup holds %zu file(s) instead of %zu, "
-            "a copy %s whole, a blocked one %s", planted ? "planted" : "not planted", got.size(), want.size(),
-            whole ? "is" : "is not", partSaid ? "is said" : "is not said");
+            "a copy %s whole, a blocked one %s, the backups %s", planted ? "planted" : "not planted", got.size(),
+            want.size(), whole ? "is" : "is not", partSaid ? "is said" : "is not said",
+            again ? "hold" : "do not hold");
     return false;
 }
 

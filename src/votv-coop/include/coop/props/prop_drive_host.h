@@ -23,15 +23,34 @@ namespace coop::net { class Session; }
 
 namespace coop::prop_drive_host {
 
+// Who asks for a coast. A Verb is a host verb's own push, throw or release: it takes a prop from the client that syncs
+// it (the row becomes the host's). A BodyPush is a body that walked into the prop: it opens a row only where none stands,
+// since a row already streaming the prop (a let-go's, a verb's, a client's) is its source and re-times itself by its own
+// moves. A LetGo is a hand's plain release (CoastLetGo): it takes a client's row as a Verb does, and is its own cause so a
+// drill can tell it from a body's push. A Joined row is a prop a constraint ties to a driven one (coop/props/prop_drive_join),
+// opened by CoastJoined and by no caller of Coast. An Event row is a prop a world event moves (coop/world/zero_gravity),
+// claimed or coasting: hundreds may stand, so CoastingCount leaves it out and a still one says its pose again more seldom.
+//
+// A coasting row rests when the prop has stood still for kRestMs and its body sleeps. A still body that is awake also rests
+// once a player stands beside it (body_push::PlayerBeside) and no constraint ties it: an open row would keep the prop from
+// being pushed. Not so a Pried body, which may start to move later, nor a Woken computer part, which would be opened again
+// at its next read: both wait for sleep, also on a row they only re-time. [dev] still_end_off: every row does.
+enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined, Pried, Woken, Event };
+
 // Put `actor`, a keyed Aprop_C descendant this host owns, under the drive. Idempotent while the
 // claim holds, so a feeder may call it every pass for every prop it sees tied; a re-claim of a
 // coasting prop cancels its end. A prop in a hand -- this player's grab slot, a peer's held-prop
 // stream, or the hotbar hand axis -- is refused silently, since the hand lane owns it, and so is a
-// class the wire never expresses. `reason` names the verb for the log. Game thread.
-void Claim(void* actor, const char* reason);
+// class the wire never expresses. `reason` names the verb for the log. An Event `cause` stays on a
+// row it opens, takes over from a client or claims from its coast, until a verb claims the row: then it is the verb's.
+// Game thread.
+void Claim(void* actor, const char* reason, CoastCause cause = CoastCause::Verb);
 
-// How many props coast with no verb's claim. Game thread.
+// How many props coast with no verb's claim, an event's rows left out. Game thread.
 size_t CoastingCount();
+
+// How many of the host's rows of `cause` are open: held by a claim, and coasting. Game thread.
+void RowsOfCause(CoastCause cause, size_t& claimed, size_t& coasting);
 
 // The drive context of `actor` (eid `eid`) for a message that reads its pose now: the claim
 // generation last opened for the eid (0 if none this session) and whether that drive is open.
@@ -49,21 +68,8 @@ bool BodyAsleepForEnd(void* actor);
 bool InAHand(void* actor);
 
 // The verb let go of `actor`: the prop coasts under the stream until it rests, then the end edge
-// fires. A no-op for an unclaimed actor. Game thread.
-void Release(void* actor);
-
-// Who asks for a coast. A Verb is a host verb's own push, throw or release: it takes a prop from the client that syncs
-// it (the row becomes the host's). A BodyPush is a body that walked into the prop: it opens a row only where none stands,
-// since a row already streaming the prop (a let-go's, a verb's, a client's) is its source and re-times itself by its own
-// moves. A LetGo is a hand's plain release (CoastLetGo): it takes a client's row as a Verb does, and is its own cause so a
-// drill can tell it from a body's push. A Joined row is a prop a constraint ties to a driven one (coop/props/prop_drive_join),
-// opened by CoastJoined and by no caller of Coast.
-//
-// A coasting row rests when the prop has stood still for kRestMs and its body sleeps. A still body that is awake also rests
-// once a player stands beside it (body_push::PlayerBeside) and no constraint ties it: an open row would keep the prop from
-// being pushed. Not so a Pried body, which may start to move later, nor a Woken computer part, which would be opened again
-// at its next read: both wait for sleep, and either cause stays on a row it re-times. [dev] still_end_off: every row does.
-enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined, Pried, Woken };
+// fires. A no-op for an unclaimed actor, and for an Event on a row a verb holds. Game thread.
+void Release(void* actor, CoastCause cause = CoastCause::Verb);
 
 // An instant push moved `actor`: stream it, coasting, until it rests. A prop a verb has claimed
 // stays claimed, and one already coasting starts its rest clock again; the refusals are Claim's.
@@ -117,8 +123,8 @@ bool LastOpenCause(uint32_t eid, CoastCause& out);
 // True when prop_drive_rules::kMaxCoasting props already coast: the caller opens no further one (a prop that already has a
 // row is no further one). A `birth` stops short of it by kCoastPushReserve, so a pile of births cannot take the rows a
 // let-go or a body's push needs. The first three refusals and each doubling after print a counter line naming `actor`'s
-// key and `reason`, with the running count. Only HOST coasts count: a client's row costs the host no pose read. Game
-// thread.
+// key and `reason`, with the running count. Only HOST coasts count, an event's left out: a client's row costs the host no
+// pose read. Game thread.
 bool CoastCapReached(void* actor, const char* reason, bool birth = false);
 
 // A hand let go of `actor`, or a pry freed it (cause Pried), and its body flies on this host (a client's release applied

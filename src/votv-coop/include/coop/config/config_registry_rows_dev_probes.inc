@@ -300,7 +300,8 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "off|green|poster|poster_case_off|rug|rug_birth_off|rug_inert_off|rug_replay_off|rug_alone|birth_off|xform_off|record_off|crack_off|inert_off|destroy_off|swap_destroy_off|replay_state_off|dupe_on_rejoin|client_build_off|build_hint_off|"
     "wall_hit|wall_hit_end|wall_hit_far|wall_hit_air|hit_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"
-    "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_hit|nail_hit_wall|nail_hit_off|nail_hit_single|nail_hit_far|nail_hit_air",
+    "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_hit|nail_hit_wall|nail_hit_off|nail_hit_single|nail_hit_far|nail_hit_air|"
+    "nail_guard|nail_guard_host|nail_guard_off|nail_guard_swing_off|nail_guard_hold_off",
     "VOTVCOOP_BUILDING_STATE_DRILL",
     "Drill (the host and BOTH clients, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host "
     "world with mp.py smoke --clients 2, the second client rejoining): the host's walls and posters are born, changed and "
@@ -327,11 +328,11 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "reds, with VOTVCOOP_BODY_PUSH_OFF=1 on all three peers: the first client judges a pair nailed and linked to its two "
     "mirrors (n1), the host's carry (n2) and the client's carry (n3) with the pair following, the broken body (n4), the "
     "client's own addDamage and d2 (n5), an end destroyed (n6), a single nail carried and then paired (n7), a box pinned to "
-    "the Landscape (n8); the second client rejoins into 40 boxes and a pair nailed in its join window (n9). nail_birth_off: "
+    "the Landscape, which holds still and whose push claim and grab are refused (n8); the second client rejoins into 40 boxes and a pair nailed in its join window (n9). nail_birth_off: "
     "no birth for a nail, n1 FAILs. nail_unconstrain_off: the copy keeps its constraint, n1 FAILs. nail_attach_off: the copy "
     "is not attached as the host's, n1 FAILs. nail_state_off: no state for a nail, n4 FAILs. nail_inert_off: a client's "
     "nail bodies run, n5 FAILs. nail_dcancel_off: d1 and d2 run on a client, n6 FAILs. nail_destroy_off: no destroy for a "
-    "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_hold_off: the link "
+    "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_guard (ONE client): n8's box on the Landscape alone; the client's crowbar swing, its push claim and its grab must all be refused (the swing for the pin, the box standing), and then the host's own grab of the box must be kept. nail_guard_host: the same with the client's own check off, so the host must end the hold. nail_guard_off: no peer reads a nail but the election, so the swing is refused and the claim is granted (FAIL). nail_guard_swing_off: the election alone reads no nail, and the swing elects the client (FAIL). nail_guard_hold_off: the holds skip the nail, the host drives the box for the client (FAIL). nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. The nail hit arms measure what a client's swing at a nail strikes and what the host's judge says of it, with "
     "ONE client and VOTVCOOP_BODY_PUSH_OFF=1 on both peers: nail_hit nails a pair of boxes (n1's) and nail_hit_wall nails a box to the "
@@ -352,7 +353,7 @@ CFG_FLAG(building_state_drill_force_block, "building_state_drill_force_block", "
     "wall again. The host then waits for the client to say its copy of the replaced wall is gone ('wall_hit_replaced ok at the "
     "mark of step 14' on the client) before the second placement; the leg proves the destroy of a replaced wall reaches the "
     "client.")
-CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb|paper_draw|paper_host|paper_join|paper_join_open|paper_forced|paper_stale", "VOTVCOOP_CONTENT_DRILL",
+CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|formats|board|claim|cross|claimjoin|handoff|cap|share|hostile_wb|paper_draw|paper_host|paper_join|paper_join_open|paper_forced|paper_stale|paper_new", "VOTVCOOP_CONTENT_DRILL",
     "Drill with the measure modes and the whiteboard's proof legs. The legs (every peer, the same value; the HOST says the "
     "verdict as rig: VERDICT content PASS|FAIL|INVALID, a bound says only INVALID): board (two clients: one draws, its "
     "capture and the host's and the other client's picture agree, and the observer's bytes are the host's re-encode), claim (a "
@@ -367,7 +368,8 @@ CFG_ENUM(content_drill, "content_drill", "dev", "off", "off|measure|firstdraw|fo
     "drawing still crosses), paper_join (a paper drawn before a joiner's cut and one after: the joiner equal on both), paper_join_open "
     "(a joiner arrives while the host's paper screen is open and gets the drawing at its close), paper_stale (two clients, "
     "content_hold_copy_ms on the clients: the second client's open of a paper whose copy is behind is refused by the revision gate, "
-    "then its copy equals the first's). Reds: content_paper_kind_off (set on the HOST of paper_draw), content_rev_off (set on the "
+    "then its copy equals the first's), paper_new (two clients: one uses a pencil on a sheet, draws on the paper it made and closes; the "
+    "host and the other client have that paper with the drawing, at a place of its own in the save; reds: content_new_paper_red). Reds: content_paper_kind_off (set on the HOST of paper_draw), content_rev_off (set on the "
     "clients of paper_stale: the open passes and the stale picture applies over the first's).The reds are the content_*_off rows; content_dense_boards makes the share leg's boards heavy. The measure modes: "
     "measure (the HOST alone, a fresh world; a client does nothing): the host spawns whiteboards and a pen around its "
     "camera, strokes some by the game's own path (initDraw, the camera swept over the board so the board's tick draws), "

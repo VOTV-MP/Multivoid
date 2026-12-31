@@ -2,12 +2,14 @@
 // coop/props/prop_act_request.h.
 //
 // A refusal shows a line (unless the host's hint came ahead of the reply) and closes the record; a grant replays the game's
-// verb on the client's copy under the latch the destroy seam asks, and sends the commit. A commit the transport refused is kept and sent again, and a request whose wait
-// ran out is kept until the host answers it. The ask and the pending record are prop_act_ask.cpp's.
+// verb on the client's copy under the latch the destroy seam asks, and sends the commit. A commit the transport refused is kept and sent again, and an ask
+// given up is withdrawn. The ask and the pending record are prop_act_ask.cpp's.
 
 #include "coop/props/prop_act_request.h"
 #include "prop_act_request_detail.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -15,6 +17,7 @@
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_lines.h"
 #include "coop/props/prop_hold.h"
+#include "coop/props/prop_save_data.h"
 #include "coop/props/prop_sound.h"
 #include "coop/props/remote_prop.h"
 #include "coop/props/snack_act.h"
@@ -29,8 +32,9 @@
 #include "ue_wrap/engine/engine_mainplayer.h"
 
 #include <algorithm>
-#include <cstring>
 #include <cstdint>
+#include <cstdio>
+#include <cstring>
 #include <deque>
 #include <iterator>
 #include <vector>
@@ -70,27 +74,44 @@ struct Latched {
     Latched& operator=(const Latched&) = delete;
 };
 
-// A request whose wait ran out, kept until the host answers it, so a grant that still arrives is answered with an abort
-// and the host's reservation is always ended. A HostRun family's ask reserved nothing that outlives its reply, so its late reply
-// takes no abort: it is told to the family's onReply with the host's real answer (a coin kept at the timeout resolves late,
-// correctly), and the timeout itself calls nothing, which keeps what the cancelled use kept. The family and the verb are kept for that.
-// A wanted-state ask SUPERSEDED by a later press (or dropped past the cap) is kept the same way and answered with nothing: only
-// the newest ask for a target is the press's answer, so its reply is only counted.
+// An ask given up, kept for a reply that was already on its way: the reply's age is said, and a HostRun family's ask that ran out
+// hears the host's real answer through its onReply (a coin kept at the timeout resolves late, correctly); the timeout itself calls
+// nothing, which keeps what the cancelled use kept. The family and the verb are kept for that. A wanted-state ask SUPERSEDED by a
+// later press (or dropped past the cap) is answered with nothing: only the newest ask for a target is the press's answer.
 struct Expired {
     uint16_t id = 0;
     uint32_t eid = 0;
     uint8_t family = 0;
     char verb[coop::net::kPropActVerbBytes] = {};
     bool superseded = false;
+    uint64_t sentMs = 0;   // a late reply says its age
 };
 std::vector<Expired> g_expired;
-// The superseded asks whose reply is still awaited are bounded: a reply the host never sends (it answers nothing to a client whose
-// world it holds not ready) would otherwise stay for the session. Past it the oldest is forgotten, and its late reply is plain stale.
-constexpr size_t kMaxExpiredSuperseded = 64;
+// Bounded, since a withdrawn ask is mostly never answered: past it the oldest is forgotten, and its late reply is plain stale.
+constexpr size_t kMaxExpired = 64;
+
+// An ask given up is said with what the host has sent since it went: a join gate that stays shut lets through the fast lane and
+// the join's own snapshot alone. Counts, not a conclusion. The session's first is a warning.
+bool g_expirySaid = false;
+
+void SayExpired(const char* what, const Pending& rec, uint64_t waited) {
+    const coop::net::HostArrivals now = coop::net::ArrivalsFromHost();
+    char said[320];
+    std::snprintf(said, sizeof(said),
+                  "prop_act: %s id %u eid %u expired after %llu ms -- since the send the host's ordered lane brought %u messages, "
+                  "%u of them the join's own, and the fast lane %u",
+                  what, static_cast<unsigned>(rec.id), static_cast<unsigned>(rec.eid), static_cast<unsigned long long>(waited),
+                  now.ordered - rec.atSend.ordered, now.joinOwn - rec.atSend.joinOwn, now.fast - rec.atSend.fast);
+    if (g_expirySaid) {
+        UE_LOGI("%s", said);
+    } else {
+        g_expirySaid = true;
+        UE_LOGW("%s", said);
+    }
+}
 
 // The last reply that matched no record, and how many there have been.
 dev::LastReply g_lastStale;
-uint32_t g_lateGrantsAborted = 0;
 
 // The drill hooks (dev:: below): inert until a drill calls one.
 ue_wrap::CachedObjRef g_destroyInReplay;   // destroyed inside the next replay, after its verb
@@ -128,6 +149,18 @@ void DrainCommits(bool released = false) {
 void QueueCommit(const coop::net::PropActCommitPayload& c) {
     g_commits.push_back(QueuedCommit{c, false});
     DrainCommits();
+}
+
+// An ask given up is taken back with the commit word of 0: the host stops counting it in the queue, or ends the reservation a
+// grant on its way made. It keeps its place behind a commit the transport refused. MTA's client ends an entry it asked for
+// with a word of its own too (VEHICLE_NOTIFY_IN_ABORT, CGame.cpp:3419); an ask still waiting has no like there, since MTA
+// answers or drops an action at once (:3025, :3350).
+void Withdraw(uint16_t id, uint32_t eid, bool superseded) {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::ask_withdraw_off);   // [dev] the red
+    if (off) return;
+    QueueCommit(coop::net::PropActCommitPayload{id, 0, superseded ? coop::net::kPropActWithdrawnForNewer : uint8_t{0}, eid});
+    if (superseded) return;   // one for each press while the host is slow: no line
+    UE_LOGI("prop_act: ask id %u eid %u given up -- withdrawn", static_cast<unsigned>(id), static_cast<unsigned>(eid));
 }
 
 void SendCommit(uint8_t committed, uint8_t flags = 0) {
@@ -206,6 +239,7 @@ void Replay() {
         Latched scope(target);
         const coop::snack_act::WrapperRefusal refusal(snack ? target : nullptr);
         if (snack) before = coop::snack_act::ReadCopy(target);
+        if (g_rec.row == kPocket || g_rec.row == kHold) coop::prop_save_data::ApplyParkedBeforeTake(target);
         if (g_beforeVerb) g_beforeVerb(target);   // a drill's state that must hold at the verb itself
         ran = RunVerb(target, local);
         // A drill's second destroy, inside the latch: it is not the target, so the seam treats it as any destroy.
@@ -244,18 +278,17 @@ void NoteStale(const coop::net::PropActReplyPayload& p) {
     if (it == g_expired.end()) return;
     const Expired late = *it;
     g_expired.erase(it);
+    UE_LOGI("prop_act: reply id %u came %llu ms after its ask, late", static_cast<unsigned>(p.id),
+            static_cast<unsigned long long>(coop::net::NowMs() - late.sentMs));
     if (late.superseded) return;   // counted above, and nothing more
     const bool granted = p.granted == 1 && p.reason == 0;
     // The host answered this request after the wait ran out. A HostRun family's ask reserved nothing that is still held, so its
-    // answer goes to the family, as it would have on time. Another grant has reserved the prop, so it is ended with an abort
-    // (MTA's client has no late reply to answer: its entry waits for the server's word); a refusal reserved nothing.
+    // answer goes to the family, as it would have on time. Any other answer ends nothing here: the withdrawal sent at the giving
+    // up ends a reservation the grant made.
     const auto* const fam = coop::prop_act_families::Find(late.family);
     if (fam && fam->apply == coop::prop_act_families::Apply::HostRun) {
         if (fam->onReply) fam->onReply(late.eid, late.verb, granted);
         if (fam->onReplyBytes) fam->onReplyBytes(late.eid, late.verb, granted, static_cast<uint8_t>(granted ? p.detail : 0), static_cast<uint8_t>(granted ? p.count : 0));
-    } else if (granted) {
-        QueueCommit(coop::net::PropActCommitPayload{late.id, 0, 0, late.eid});
-        ++g_lateGrantsAborted;
     }
 }
 
@@ -379,26 +412,21 @@ bool NoteSeamDestroy(void* actor) {
 
 namespace detail {
 
-void AddExpired(const Pending& rec, bool superseded) {
-    if (superseded) {
-        size_t held = 0;
-        for (const Expired& e : g_expired) held += e.superseded ? 1 : 0;
-        if (held >= kMaxExpiredSuperseded) {
-            const auto oldest = std::find_if(g_expired.begin(), g_expired.end(), [](const Expired& e) { return e.superseded; });
-            if (oldest != g_expired.end()) g_expired.erase(oldest);
-        }
-    }
+void GiveUp(const Pending& rec, bool superseded) {
+    Withdraw(rec.id, rec.eid, superseded);
+    if (g_expired.size() >= kMaxExpired) g_expired.erase(g_expired.begin());
     Expired e;
     e.id = rec.id;
     e.eid = rec.eid;
     e.family = rec.family;
     std::memcpy(e.verb, rec.verb, sizeof(e.verb));
     e.superseded = superseded;
+    e.sentMs = rec.sentMs;
     g_expired.push_back(e);
 }
 
-// A wanted-state ask whose reply has not come in the bound: kept as an expired one, whose late reply its family hears (no abort
-// is owed); the timeout itself tells the family nothing.
+// A wanted-state ask whose reply has not come in the bound is given up: a reply already on its way is still told to its family;
+// the timeout itself tells the family nothing.
 void ExpireWanted() {
     std::vector<Pending>& wanted = Wanted();
     if (wanted.empty()) return;
@@ -409,9 +437,8 @@ void ExpireWanted() {
             ++i;
             continue;
         }
-        UE_LOGI("prop_act: wanted-state request id %u eid %u expired after %llu ms", static_cast<unsigned>(wanted[i].id),
-                static_cast<unsigned>(wanted[i].eid), static_cast<unsigned long long>(now - wanted[i].sentMs));
-        AddExpired(wanted[i], false);
+        SayExpired("wanted-state request", wanted[i], now - wanted[i].sentMs);
+        GiveUp(wanted[i], false);
         ShowNotAsked();
         wanted.erase(wanted.begin() + static_cast<std::ptrdiff_t>(i));
     }
@@ -436,9 +463,8 @@ void TickPending() {
     }
     const uint64_t waited = coop::net::NowMs() - rec.sentMs;
     if (waited < kReplyWaitMs) return;
-    UE_LOGI("prop_act: request id %u eid %u expired after %llu ms", static_cast<unsigned>(rec.id),
-            static_cast<unsigned>(rec.eid), static_cast<unsigned long long>(waited));
-    AddExpired(rec, false);
+    SayExpired("request", rec, waited);
+    GiveUp(rec, false);
     ShowNotAsked();
     Close();
 }
@@ -447,8 +473,8 @@ void ResetReplay() {
     g_commits.clear();
     g_latch = Latch{};
     g_expired.clear();
+    g_expirySaid = false;
     g_lastStale = dev::LastReply{};
-    g_lateGrantsAborted = 0;
     g_destroyInReplay.Reset();
     g_holdCommits = false;
     g_holdReplay = false;
@@ -472,7 +498,6 @@ uint32_t RefusedCount(coop::net::PropActReason reason) {
     return i < coop::net::kPropActReasons ? g_refused[i] : 0u;
 }
 uint32_t HostCancels() { return g_hostCancels; }
-uint32_t LateGrantsAborted() { return g_lateGrantsAborted; }
 size_t ExpiredPending() { return g_expired.size(); }
 
 }  // namespace dev

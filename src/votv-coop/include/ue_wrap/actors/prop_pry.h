@@ -12,8 +12,15 @@ namespace ue_wrap::prop_pry {
 // The pryable prop classes. A plank is prop_pryablePlank_C or a class below it (its edges-only variant); its crowbarOpen
 // clears the prop's flags and kicks its body along the crowbar's right vector. A hanging prop is radiator_C (the placed
 // radiator_base1_C and radiator_base2_C are below it) or securityTv_C: classes of prop_asologoPiece_C whose crowbarOpen
-// is its breakingSequence, which frees the body and breaks its four physics constraints one after another.
-enum class Kind : unsigned char { None, Plank, Hanging };
+// is its breakingSequence, which frees the body and breaks its four physics constraints one after another. A fixture is
+// any other prop_asologoPiece_C (the basement's secret wall among them): no crowbar frees it, its `doDamage` does,
+// running the same breakingSequence once its health is spent.
+enum class Kind : unsigned char { None, Plank, Hanging, Fixture };
+
+// A crowbar's pry reaches it: a plank or a hanging prop.
+inline bool IsPryable(Kind k) { return k == Kind::Plank || k == Kind::Hanging; }
+// It hangs on the four joints its breakingSequence breaks: a hanging prop or a fixture.
+inline bool HasJoints(Kind k) { return k == Kind::Hanging || k == Kind::Fixture; }
 
 // A hanging prop's joints: PhysicsConstraint1..4, numbered from 1.
 inline constexpr int kJoints = 4;
@@ -43,5 +50,9 @@ int JointOf(void* prop, void* constraint);
 // own loop does at each break. Not the loop's random angular velocity, which only the host's body takes. False when the
 // joint does not resolve or the call did not run. Game thread.
 bool BreakJoint(void* prop, int joint, bool sound);
+
+// `prop`'s own doDamage(sub): its health less `sub`, and at none its breakingSequence. False for a prop with no joints or
+// when the call did not run. Game thread.
+bool CallDoDamage(void* prop, float sub);
 
 }  // namespace ue_wrap::prop_pry

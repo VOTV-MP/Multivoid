@@ -80,12 +80,19 @@ Arm CurrentArm() {
         if (v == "nail_hit_single") return Arm::NailHitSingle;
         if (v == "nail_hit_far") return Arm::NailHitFar;
         if (v == "nail_hit_air") return Arm::NailHitAir;
+        if (v == "nail_guard") return Arm::NailGuard;
+        if (v == "nail_guard_host") return Arm::NailGuardHost;
+        if (v == "nail_guard_off") return Arm::NailGuardOff;
+        if (v == "nail_guard_swing_off") return Arm::NailGuardSwingOff;
+        if (v == "nail_guard_hold_off") return Arm::NailGuardHoldOff;
         return Arm::Off;
     }();
     return arm;
 }
 
 bool IsNailArm() { return CurrentArm() >= Arm::Nail && CurrentArm() < Arm::Count; }
+
+bool IsNailGuardArm() { return CurrentArm() >= Arm::NailGuard && CurrentArm() <= Arm::NailGuardHoldOff; }
 
 bool IsHitArm() { return CurrentArm() >= Arm::HitOff && CurrentArm() <= Arm::WallHitAir; }
 
@@ -114,7 +121,8 @@ bool IsForgeArm() { return IsForgeFarArm() || CurrentArm() == Arm::WallHitAir ||
 bool IsGreenArm() {
     const Arm a = CurrentArm();
     return a == Arm::Green || a == Arm::Nail || a == Arm::ClientBuildOff || a == Arm::BuildHintOff ||
-           a == Arm::Poster || a == Arm::Rug || a == Arm::RugAlone || IsHitArm() || IsNailHitArm();
+           a == Arm::Poster || a == Arm::Rug || a == Arm::RugAlone || IsHitArm() || IsNailHitArm() ||
+           a == Arm::NailGuard || a == Arm::NailGuardHost;
 }
 
 bool IsRugArm() { return CurrentArm() >= Arm::Rug && CurrentArm() <= Arm::RugAlone; }

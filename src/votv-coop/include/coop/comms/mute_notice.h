@@ -1,5 +1,5 @@
 // coop/comms/mute_notice.h -- what a player is told about their own mute on this server (MuteNotice, the host to
-// that one client): muted, a line of theirs refused, or lifted.
+// that one client): muted, a line of theirs refused, lifted, or a new name held until the end.
 //
 // Stateless: a message becomes one line in that player's feed and nothing is kept. Who is muted is a fact of the
 // roster row, so a lost or repeated notice changes no state.

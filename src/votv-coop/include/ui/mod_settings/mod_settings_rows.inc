@@ -16,7 +16,7 @@
 
 MS_SECTION(kProfile, L10N_MARK_C("settings section", "Profile"))
 MS_NICK(net_nick, kProfile, L10N_MARK("Your name"),
-        L10N_MARK("The name other players see. Up to 20 characters. Applies when you next join or host."),
+        L10N_MARK("The name other players see. Up to 20 characters."),
         L10N_MARK_C("field hint", "your name"))
 MS_SKIN(player_skin, kProfile, L10N_MARK("Skin"),
         L10N_MARK("How you look. Players who don't have a skin mod see your backup skin."),
@@ -44,7 +44,7 @@ MS_CHECK_KEPT(net_show_my_name, kProfile, L10N_MARK("Show my name in server list
 MS_SECTION(kConnection, L10N_MARK_C("settings section", "Connection"))
 MS_CHECK_KEPT(net_online_services, kConnection, L10N_MARK("Master server and relay"),
          L10N_MARK("On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its "
-                   "TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still "
+                   "TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still "
                    "registers your IP, the game's name and version, and how many are playing, but not who.\n\nOff: Multivoid "
                    "contacts no server, unless you set a master server of your own or open the model catalog in Skins. "
                    "Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server "
@@ -54,7 +54,7 @@ MS_FAILCLOSED_KEPT(net_ice, kConnection, L10N_MARK("Route (ICE)"),
               L10N_MARK("Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n\n"
                         "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, "
                         "even without the password. Relay only: when you join a game or host one with NAT traversal / relay, "
-                        "only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / "
+                        "only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / "
                         "relay game you host then needs the server list to start.\n\nIf you host with port forwarding, anyone "
                         "who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or "
                         "host."),
@@ -78,6 +78,7 @@ MS_SECTION(kHosting, L10N_MARK_C("settings section", "Hosting"))
 MS_SERVER_ENUM(net_max_players, kHosting, OptionsPlayerLimit)
 MS_SERVER_TEXT(net_description, kHosting, L10N_MARK_C("field hint", "(none)"))
 MS_SERVER_NUMBER(net_port, kHosting, PortHint())
+MS_SERVER_ENUM(net_relay, kHosting, OptionsRelay)
 MS_SERVER_CHECK(net_list_names, kHosting)
 MS_SERVER_CHECK(net_allow_other_builds, kHosting)
 

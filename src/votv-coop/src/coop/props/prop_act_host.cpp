@@ -60,11 +60,6 @@ using coop::net::ReliableKind;
 // Past this many queued requests (or the family's own queueDepth) a sender is refused with QueueFull. Past it for a sender whose world is not ready
 // the request is only counted: nothing is sent to a link that cannot take it.
 constexpr size_t kCap = 2;
-// The pace heads are taken off a slot's queue at: one bucket for the prop verbs and every family that names no pace, and one for each
-// family that does (Family::serveBudget). A player taking props one after another clicks several items a second, and
-// the old 4 at once and 2 a second slowed every act past the first second to one per 500 ms (Ghezra/Multivoid issue 45); the queue's
-// cap, one held act per player and this bucket bound what a sender costs.
-constexpr coop::net::IntentBudget kBudget{16.0f, 8.0f};
 // A HostRun verb's hints and sounds reach its asker through requester_feedback's seams, which settle in the session's first
 // ticks: a request waits at its queue head for them this long, and past it is refused.
 constexpr uint64_t kHostRunReadyMs = 5000;
@@ -437,7 +432,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
     float dist = -1.f, allowed = -1.f;
     ReadInputs(slot, q, in, actor, dist, allowed);
     if (g_fitWait) {   // the family waits for the held item's key: the request stays, and the judge refuses it at the bound
-        ++g_slots[slot].waits[static_cast<int>(g_waitFeedback ? WaitCause::Feedback : WaitCause::HeldKey)];
+        NoteHeadWaits(g_slots[slot], g_waitFeedback ? WaitCause::Feedback : WaitCause::HeldKey);
         return coop::net::Served::Wait;
     }
 
@@ -448,7 +443,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
         const WaitCause cause = !in.worldReady ? WaitCause::NotReady
                                 : in.holdsReservation ? WaitCause::Reservation
                                 : in.contentsOwed ? WaitCause::Contents : WaitCause::NoBody;
-        ++g_slots[slot].waits[static_cast<int>(cause)];
+        NoteHeadWaits(g_slots[slot], cause);
         return coop::net::Served::Wait;
     }
     g_slots[slot].hostRunWaiting = false;   // the request leaves the head here: a later one starts its own bound
@@ -504,10 +499,10 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
     } else {
         g_refusals.Note(slot, budget ? "over the family's budget" : internal::VerdictName(v), Now());
     }
+    const char* const outcome = v == internal::ActVerdict::Grant && !sent ? "grant-unsent" : internal::VerdictName(v);
     UE_LOGI("prop_act: slot %u family %u eid %u -> %s (dist %.0f of %.0f uu)", static_cast<unsigned>(slot),
-            static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid),
-            v == internal::ActVerdict::Grant && !sent ? "grant-unsent" : internal::VerdictName(v), dist,
-            allowed);
+            static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid), outcome, dist, allowed);
+    SayHeadLeft(slot, g_slots[slot], q, outcome);
     return coop::net::Served::Done;
 }
 
@@ -533,9 +528,11 @@ void Tick() {
         const auto named = [](const coop::net::IntentBudget& b) { return b.burst > 0.0f || b.perSecond > 0.0f; };
         const coop::net::IntentBudget pace = !fam ? coop::net::IntentBudget{} : named(fam->serveBudget) ? fam->serveBudget : fam->budget;
         const bool paced = named(pace);
+        const uint16_t headId = head->req.id;   // the serve may pop the head
         sl.queue.Serve(sl.serve[paced ? coop::prop_act_families::IndexOf(head->req.family) : coop::prop_act_families::kMaxFamilies],
                        paced ? pace : kBudget, coop::net::NowMs,
                        [&](const Queued& q) { return ServeHead(slot, q); });
+        SaySlowHead(slot, sl, headId);
     }
     g_refusals.Flush(Now());
 }
@@ -544,6 +541,9 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     if (!IsHost()) return;
     UE_ASSERT_GAME_THREAD("prop_act_host::OnRequest");
     if (!InRoster(senderSlot)) return;   // the dispatcher counted it
+    Slot& sl = g_slots[senderSlot];
+    sl.askedAny = true;   // refused or queued, this id is one the slot has sent (a withdrawal of it is no bad commit)
+    sl.newestAsk = p.id;
     // The verb byte is judged before any world read. MTA ends the sender on an unknown action (CGame.cpp:3798-3802);
     // here the byte is refused with a reply, counted and never queued, and only the edge's budget ends a peer. As on
     // a full queue, a sender whose world is not ready is counted and not answered.
@@ -559,7 +559,6 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
         }
         return;
     }
-    Slot& sl = g_slots[senderSlot];
     const coop::prop_act_families::Family* const fam = coop::prop_act_families::Find(p.family);
     const size_t cap = fam && fam->queueDepth != 0 ? fam->queueDepth : kCap;   // a family names how many of its requests may queue
     if (sl.queue.size() >= cap) {
@@ -575,6 +574,7 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     }
     Queued q;
     q.req = p;
+    q.arrivedMs = coop::net::NowMs();
     if (fam && fam->notesHand) {
         coop::hand_item::ApplyOwedNow(*g_session, senderSlot);
         q.hand = coop::hand_item::SeeHold(senderSlot);
@@ -610,7 +610,7 @@ void OnPeerGone(uint8_t slot) {
 const char* TallyName(Tally t) {
     static const char* const kNames[] = {
         "target_gone", "bad_commit", "held_at_disconnect", "destroy_failed", "queue_full_unready", "bad_sender",
-        "grant_unsent", "unpack_roll_failed", "convert_failed", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
+        "grant_unsent", "unpack_roll_failed", "convert_failed", "withdrawn", "fit_unread", "fit_bad_family", "fit_trash", "fit_not_prop", "fit_denied", "fit_no_use_row",
         "fit_collect_refused", "fit_pickup_refused", "fit_ignore_save", "fit_child", "fit_physics",
         "fit_can_collect", "fit_can_hold", "fit_heavy", "fit_mesh_root", "fit_volume", "fit_save_class",
         "fit_equip_row", "fit_not_edible", "fit_family_arg", "fit_family_rule", "fit_family_hand",
@@ -685,6 +685,8 @@ uint32_t WaitsOf(int slot, WaitCause c) {
 }
 
 uint32_t MaxDepthOf(int slot) { return InRoster(slot) ? g_slots[slot].maxDepth : 0; }
+
+size_t QueuedOf(int slot) { return InRoster(slot) ? g_slots[slot].queue.size() : 0; }
 
 uint32_t AnsweredTotal(int slot) {
     uint32_t total = 0;

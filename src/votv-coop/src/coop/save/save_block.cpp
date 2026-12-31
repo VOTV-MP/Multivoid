@@ -42,16 +42,6 @@ void LogBlockedSave(const wchar_t* slot) {
             static_cast<unsigned long long>(n));
 }
 
-// The world a client plays in is a mirror of the host's, and it can outlive the session that
-// built it: the session is stopped BEFORE the trip to the menu, and a trip that fails leaves the
-// mirror loaded. `g_gm` is that world's gamemode (the one Tick holds disableSave on), so "the
-// mirror is what is loaded" is: it is still live, and it belongs to the current world.
-bool MirrorWorldIsCurrent() {
-    if (!g_gm.Get()) return false;
-    void* const now = ue_wrap::world_identity::CurrentWorld();
-    return now && g_gm.StampedWorld() == now;
-}
-
 // The gate on the engine's save function (ue_wrap/engine/save_to_slot_hook), asked for every world
 // save in this process. Decided HERE, when the save fires: shut for a client in a running session,
 // and shut for as long as a mirror world is what is loaded; open otherwise, so a process that was
@@ -70,6 +60,16 @@ bool WorldSaveGate(void* /*saveObject*/, const wchar_t* slotName) {
 }
 
 }  // namespace
+
+// The world a client plays in is a mirror of the host's, and it can outlive the session that
+// built it: the session is stopped BEFORE the trip to the menu, and a trip that fails leaves the
+// mirror loaded. `g_gm` is that world's gamemode (the one Tick holds disableSave on), so "the
+// mirror is what is loaded" is: it is still live, and it belongs to the current world.
+bool MirrorWorldIsCurrent() {
+    if (!g_gm.Get()) return false;
+    void* const now = ue_wrap::world_identity::CurrentWorld();
+    return now && g_gm.StampedWorld() == now;
+}
 
 unsigned long long BlockedSaves() { return g_blocked.load(std::memory_order_relaxed); }
 

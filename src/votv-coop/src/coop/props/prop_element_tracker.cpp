@@ -631,7 +631,7 @@ size_t ReapDeadLocalPropElements(size_t maxEvictions,
     }
     if (evicted > 0) {
         UE_LOGI("prop_element_tracker: reaped %zu dead local Prop Element(s), unannounced "
-                "(mass-purge / level-transition cleanup; scanned %zu Prop Element(s), cap %zu/call)",
+                "(mass-purge cleanup; scanned %zu Prop Element(s), cap %zu/call)",
                 evicted, pairs.size(), maxEvictions);
     }
     return evicted;

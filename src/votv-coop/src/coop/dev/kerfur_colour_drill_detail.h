@@ -73,6 +73,7 @@ enum class Leg : uint8_t {
     // the held arm
     Shown, Moved, Rejoined, TakenBack, Staged, Took, Returned, Noted, Ended, Pocketed,
     Struck,  // the strike arm
+    RobotHostPick, RobotGuestPick, JoinedRobot,  // the coloured Kerfus, in the on arm
     Count
 };
 
@@ -95,6 +96,7 @@ inline constexpr const wchar_t* kColCreature   = L"kerfurOmega_col_C";
 inline constexpr const wchar_t* kGamerBox      = L"prop_kerfurOmega_col_gamer_C";
 inline constexpr const wchar_t* kGamerCreature = L"kerfurOmega_col_gamer_C";
 inline constexpr const wchar_t* kOmega         = L"kerfurOmega_C";
+inline constexpr const wchar_t* kRobot         = L"p_kerfus_col_C";
 inline constexpr const wchar_t* kDisc          = L"prop_floppyDisc_R_C";
 inline constexpr const wchar_t* kFood          = L"prop_food_cheese_C";
 inline constexpr const wchar_t* kFaceClass     = L"kerfusFace_C";
@@ -140,8 +142,8 @@ bool HoldNew(void* me, const wchar_t* className, bool marked = false);
 
 // ---- the reads of a kerfur, of a box and of a held thing (kerfur_colour_drill_read.cpp) ----
 
-// The `color` the mesh's material holds (a creature's Mesh, a box's StaticMesh); ReadColour also gives the `hsv`
-// packed. False while it does not read.
+// The `color` the mesh's material holds (a creature's Mesh, a box's StaticMesh, a Kerfus' SkeletalMesh); ReadColour also
+// gives the `hsv` packed. False while it does not read.
 bool ReadPaint(void* actor, ue_wrap::FLinearColor& paint);
 bool ReadColour(void* actor, uint32_t& hsv, ue_wrap::FLinearColor& paint);
 uint32_t PackPaint(const ue_wrap::FLinearColor& colour);

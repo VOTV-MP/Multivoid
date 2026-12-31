@@ -19,7 +19,7 @@ enum class Kind : uint8_t {
     Dead,     // the target dies on the host after the grant, before the replay: the client aborts
     Gone,     // the target dies on the host between the replay and the commit: the commit finds it gone
     Second,   // a second take in the tick of the first: cancelled on the client, nothing sent
-    Late      // a request whose wait ran out, granted after the first commit: answered with an abort
+    GivenUp    // a second request whose wait ran out behind the first's held commit: withdrawn, and never answered
 };
 
 struct EdgeRow {
@@ -30,7 +30,7 @@ struct EdgeRow {
 extern const EdgeRow kEdgeRows[];
 extern const size_t kEdgeRowCount;
 
-inline bool TwoProps(Kind k) { return k == Kind::Before || k == Kind::Second || k == Kind::Late; }
+inline bool TwoProps(Kind k) { return k == Kind::Before || k == Kind::Second || k == Kind::GivenUp; }
 
 // The lines the host and c1 say at a step's waypoints.
 inline std::string HostLine(const EdgeRow& r, const char* what) { return std::string(kTag) + " host " + r.act.name + " " + what; }

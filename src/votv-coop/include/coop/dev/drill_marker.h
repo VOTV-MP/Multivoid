@@ -64,7 +64,18 @@ enum class Tag : uint16_t {
     kKerfurColour = 47,  // the kerfur colour drill: each step's word in the low byte, its value (a look, an element id) above it
     kSleepEvents = 48,   // the sleep events drill: the host's ready and rest words, slot 1's sleep, wake, dream and forged words
     kSelfEnd = 49,       // the self-ending props' drill: a step's word, the sender's slot and a value
-    kCount = 50,
+    kCharger = 50,       // the battery charger's drill: a step's word in the top byte, its value below it
+    kChildRelease = 51,  // the child release drill: the microwave the host names, the client's step words
+    kDiscTake = 52,      // the disc take drill: the disc the host names, the client's grip and the rows it pocketed
+    kDeckRow = 53,       // the deck row drill: the client's ready word, the host's play by its generation, the client's answer
+    kPlacedEnd = 54,     // the placed end drill: each side's words, the word in the top byte, an element id below it
+    kBreakBlast = 55,    // the break blast drill: a step's word in the top byte, an element id or a count below it
+    kZeroGravity = 56,   // the zero gravity event's drill: a step's word in the top byte, its value below it
+    kAskStuck = 57,     // the ask-stuck drill: a step's word in the top byte, its value below it
+    kChair = 59,         // the chair drill: a step's word in the top byte, its value below it
+    kSkinMuffle = 60,  // the skin muffle drill: slot 1's word of what the host's body answers the sound channel
+    kRpgHard = 61,     // the RPG fault drill: the guest's result of one arm, the arm in the high byte and the result in the low
+    kCount = 62,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

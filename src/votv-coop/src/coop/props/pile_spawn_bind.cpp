@@ -172,21 +172,22 @@ void* BindOwnSavePile(const coop::net::PropSpawnPayload& payload,
     EnsureIndex(claimed);
     // Inline match (NOT save_time_retire_util::FindExactMatch): this path does an O(1) swap-pop CONSUME
     // from g_pileBindIndex on a match (lines below), which the non-mutating index-return kernel cannot
-    // model; keep it inline. The 1cm + ambiguous(>1)->skip policy is the same as the shared kernel.
+    // model; keep it inline. The choice among those within 1 cm is the shared kernel's (ExactPick).
     constexpr float kBindR2Cm = coop::save_time_retire_util::kExactMatchR2Cm;  // 1 cm^2 -- bit-exact twin
     // The class was resolved by remote_prop_spawn::OnSpawn before this runs: a lookup, never a load.
     const bool wantClump = ue_wrap::prop::IsClumpClassName(classW, ue_wrap::class_resolve::Load::LookupOnly);
-    int matchCount = 0, matchIdx = -1;
+    coop::save_time_retire_util::ExactPick pick;
     for (int i = 0; i < static_cast<int>(g_pileBindIndex.size()); ++i) {
         const auto& c = g_pileBindIndex[i];
         if (c.isClump != wantClump) continue;                  // a native of the row's own form only
         const float dx = c.x - matchPos.X, dy = c.y - matchPos.Y, dz = c.z - matchPos.Z;
-        if (dx * dx + dy * dy + dz * dz > kBindR2Cm) continue;
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > kBindR2Cm) continue;
         if (c.chipType != payload.chipType) continue;          // same trash variant only
         if (!R::IsLiveAt(c.actor, c.idx)) continue;       // bracket-long raw ptr: no deref first
-        ++matchCount;
-        matchIdx = i;
+        pick.Take(i, d2);
     }
+    const int matchIdx = pick.Index();
     // Every way of leaving here without a binding arms the order owner, when the expression
     // carries a save-time key. The caller cannot tell the misses apart and says so in its own
     // comment, and an unarmed one leaves the eid with no actor for the rest of the session: the
@@ -209,13 +210,13 @@ void* BindOwnSavePile(const coop::net::PropSpawnPayload& payload,
         }
         return nullptr;
     };
-    if (matchCount > 1) {
+    if (pick.count > 0 && matchIdx < 0) {
         UE_LOGW("[PILE] BIND SKIP eid=%u at (%.1f,%.1f,%.1f) -- %d native twins of the row's form within "
-                "1cm (ambiguous cluster) -> binding none (never bind the wrong one)",
-                payload.elementId, matchPos.X, matchPos.Y, matchPos.Z, matchCount);
+                "1cm, %d of them within 1mm (ambiguous cluster) -> binding none (never bind the wrong one)",
+                payload.elementId, matchPos.X, matchPos.Y, matchPos.Z, pick.count, pick.twins);
         return armAndFail("an ambiguous cluster");
     }
-    if (matchCount == 0) {
+    if (matchIdx < 0) {
         // A save-time key names a pile that SHOULD have a save-loaded twin, so the miss is almost
         // always TIMING: this runs in the world-ready snapshot burst, before the client's async
         // native-pile load tail has drained, so the native at that key has not loaded or indexed

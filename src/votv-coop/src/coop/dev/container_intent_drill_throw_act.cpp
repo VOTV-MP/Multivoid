@@ -8,13 +8,11 @@
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"  // LookAt
 
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflected_offset.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
-#include "ue_wrap/engine/engine_physics.h"
 
 #include <windows.h>
 
@@ -143,45 +141,22 @@ Aimer::State Aimer::Tick(void* player, void* pack, const FVector& stand, char* w
     return State::Aimed;
 }
 
-// The grabbed prop thrown by the body of the fire key's grab branch (mainPlayer's Hot Objects, input_fire with a
-// grabbing_actor), called as its own functions in its order: traceThrow from the grab's centre of mass for the velocity,
-// throwShit on the grab's component, the prop's thrown, and dropGrabObject, which releases the grab. The fire key's input
-// event stub does not run that body (a zeroed frame), and throwHoldingProp reads the hand's item, not the grab. The two
-// arrays and the hit results traceThrow fills in its frame are left to the engine's heap: a dev arm throws twice.
+// The grabbed prop thrown by the game's own grab branch of the fire key (coop::director::ThrowGrabbed). The
+// two arrays and the hit results traceThrow fills in its frame are left to the engine's heap: a dev arm throws
+// twice.
 bool ThrowGrabBranch(void* player, void* item, int n, char* why, size_t whyLen) {
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(player), L"grabbing_component");
-    void* comp = nullptr;
-    if (off >= 0) comp = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(player) + off);
-    FVector com{};
-    if (!comp || !R::IsLive(comp) || !E::GetComponentCenterOfMass(comp, com)) {
-        std::snprintf(why, whyLen, "the grab's component or its centre of mass does not read");
-        return false;
-    }
-    void* traceFn = R::FindDispatchFunctionCached(R::ClassOf(player), L"traceThrow");
-    ue_wrap::ParamFrame trace(traceFn);
-    FVector vel{};
-    if (!traceFn || !trace.valid() || !trace.Set<bool>(L"debug", false) || !trace.Set<FVector>(L"weaponLocation", com) ||
-        !trace.Set<FVector>(L"cameraLocation", com) || !ue_wrap::Call(player, trace) ||
-        !trace.GetRaw(L"velocity_fromCamera", &vel, sizeof(vel))) {
-        std::snprintf(why, whyLen, "traceThrow did not run or its velocity_fromCamera does not read");
-        return false;
-    }
-    void* shitFn = R::FindDispatchFunctionCached(R::ClassOf(player), L"throwShit");
-    ue_wrap::ParamFrame shit(shitFn);
-    if (!shitFn || !shit.valid() || !shit.Set<void*>(L"InputPin", comp) || !shit.Set<FVector>(L"NewVel", vel) ||
-        !ue_wrap::Call(player, shit)) {
-        std::snprintf(why, whyLen, "throwShit did not run");
-        return false;
-    }
-    const bool thrown = DR::CallWithPlayer(item, L"thrown", player);
-    if (!DR::CallOnPlayer(player, L"dropGrabObject")) {
-        std::snprintf(why, whyLen, "dropGrabObject did not run");
+    DR::Throw thrown;
+    const char* what = "";
+    if (!DR::ThrowGrabbed(player, item, thrown, what)) {
+        std::snprintf(why, whyLen, "%s", what);
         return false;
     }
     UE_LOGI("[CI-DRILL] %s %s throw %d: traceThrow velocity (%.0f,%.0f,%.0f) from the grab's centre (%.0f,%.0f,%.0f), thrown "
-            "called=%d, after dropGrabObject the grab is %s", Role(), ArmName(), n, static_cast<double>(vel.X), static_cast<double>(vel.Y),
-            static_cast<double>(vel.Z), static_cast<double>(com.X), static_cast<double>(com.Y), static_cast<double>(com.Z),
-            thrown ? 1 : 0, DR::Grabbing(player) == item ? "still held" : "released");
+            "called=%d, after dropGrabObject the grab is %s", Role(), ArmName(), n,
+            static_cast<double>(thrown.velocity.X), static_cast<double>(thrown.velocity.Y),
+            static_cast<double>(thrown.velocity.Z), static_cast<double>(thrown.from.X), static_cast<double>(thrown.from.Y),
+            static_cast<double>(thrown.from.Z), thrown.thrownCalled ? 1 : 0,
+            DR::Grabbing(player) == item ? "still held" : "released");
     return true;
 }
 

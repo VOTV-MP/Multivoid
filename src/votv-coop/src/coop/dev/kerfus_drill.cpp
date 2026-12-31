@@ -4,6 +4,8 @@
 
 #include "coop/config/config.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/director/routes.h"
+#include "coop/dev/spawn_npc.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -14,16 +16,21 @@
 #include "coop/props/prop_snapshot.h"
 
 #include "ue_wrap/actors/kerfus.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_physics.h"
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <memory>
+#include <vector>
 
 namespace coop::dev::kerfus_drill {
 namespace {
@@ -35,10 +42,14 @@ namespace UK = ue_wrap::kerfus;
 
 constexpr uint8_t  kActionToggle    = 8;       // on/off
 constexpr float    kPressReachCm    = 250.f;   // inside the host's 400 uu reach test
-constexpr float    kAwayMinCm       = 1000.f;  // a walk, or a possess, 10 to 30 m out
-constexpr float    kAwayMaxCm       = 3000.f;
-// The pile the client walks to, and the possess point, lie this far from the host, flat (the pick
-// refuses nearer piles). The Kerfus stops about 1 m from the player it follows (its tick judges the
+constexpr float    kBornBesideCm    = 150.f;   // a Kerfus the host spawns: this far past the client,
+constexpr float    kBornApartCm     = 500.f;   // and at least this far from the host
+constexpr float    kAwayMinCm       = 1000.f;  // a walk, or a possess, ends at least this far out
+constexpr float    kAwayRingCm      = 1500.f;  // the ring its point is picked on
+constexpr int      kAwayPoints      = 16;
+constexpr float    kWalkReachCm     = 150.f;
+// The point the client walks to, and the possess point, lie this far from the host, flat (the pick
+// refuses nearer points). The Kerfus stops about 1 m from the player it follows (its tick judges the
 // approach by a 100 uu distance), so a settle by one player is never by the other.
 constexpr float    kApartCm         = 1000.f;
 constexpr float    kFollowCm        = 200.f;   // settled by a player: its 100 uu stop, the puppet's lag
@@ -47,7 +58,7 @@ constexpr float    kMovedCm         = 500.f;   // the client's copy moved this f
 constexpr uint64_t kSettleMs        = 5000;    // and stayed: one driving past leaves in under 2 s
 constexpr uint64_t kHostSettleMs    = kSettleMs + 2000;  // the host's own settle: the client judges first
 constexpr float    kStillCm         = 50.f;    // the client stood through the host's settle
-constexpr float    kClientAwayCm    = 800.f;   // the client at its pile: 10 m flat from the host, less its arrival
+constexpr float    kClientAwayCm    = 800.f;   // the client at its point: 10 m flat from the host, less its arrival
 constexpr uint64_t kFollowWindowMs  = 45000;   // from the client's arrival
 constexpr uint64_t kStateWindowMs   = 15000;   // the host's state after a press
 // While possessed its arrival check pins energy here (p_kerfus.cpp:619): the possess, seen in the game's own
@@ -113,6 +124,31 @@ float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// The point a walk or a possess ends at: on the ring about `player`, by the shortest route from there, and kApartCm
+// from the host. Nothing the save holds is asked for, so it is found wherever the game starts the players.
+bool PickAway(void* player, const ue_wrap::FVector& host, ue_wrap::FVector& out) {
+    ue_wrap::FVector at{};
+    if (!player || !E::TryGetActorLocation(player, at)) return false;
+    for (const ue_wrap::FVector& p :
+         coop::director::ReachableStandpoints(player, at, kAwayRingCm, kAwayPoints, kWalkReachCm)) {
+        const float dx = p.X - host.X, dy = p.Y - host.Y;
+        if (std::sqrt(dx * dx + dy * dy) < kApartCm) continue;
+        out = p;
+        return true;
+    }
+    return false;
+}
+
+// How far the Kerfus's wheel, an actor of its own, stands from the slot that spawned it.
+bool WheelGap(void* k, float& gap) {
+    UK::Wheel w;
+    ue_wrap::FVector wheel{}, slot{};
+    if (!UK::ReadWheel(k, w) || !E::TryGetActorLocation(w.actor, wheel) || !E::TryGetComponentLocation(w.slot, slot))
+        return false;
+    gap = Dist(wheel, slot);
+    return true;
+}
+
 // The director blocks, so a walk runs on a worker; a step polls its state.
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 
@@ -125,7 +161,7 @@ int WalkState() { return g_walk ? g_walk->state.load() : 2; }
 // ---- host ----
 
 // The host stays where the save put it, so a Kerfus that follows player 0 comes to it. Once the Kerfus
-// has settled by the client, the host possesses it -- the haunting's own verb -- to a pile 10 to 30 m
+// has settled by the client, the host possesses it -- the haunting's own verb -- to a point 15 m
 // from the client by the shortest route from there, and 10 m from the host: it must drive there, arrive
 // and go off, which its path goal decides.
 enum class HostStep { WaitJoin, WaitSettled, Possessed, Idle };
@@ -147,15 +183,12 @@ void PossessAway(void* k, const ue_wrap::FVector& client, uint64_t ms) {
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(g_joined));
     void* from = (rp && rp->valid()) ? rp->GetActor() : nullptr;
     ue_wrap::FVector host{};
-    coop::director::DirectorGoal goal;
-    if (!from || !BodyAt(0, host) ||
-        !coop::director::PickReachablePile(from, kAwayMinCm, kAwayMaxCm, goal, &host, kApartCm)) {
-        HostInvalid("no nav-reachable pile 10 to 30 m from the client and 10 m from me to possess it to");
+    if (!from || !BodyAt(0, host) || !PickAway(from, host, g_possessAt)) {
+        HostInvalid("no route reaches a point 15 m from the client and 10 m from me to possess it to");
         return;
     }
     g_hostKerfus = k;
     g_hostKerfusIdx = R::SlotOf(k);
-    g_possessAt = goal.targetPos;
     if (!UK::RunPossess(k, g_possessAt)) { HostInvalid("the possess call did not run"); return; }
     UE_LOGI("[KERFUS-DRILL] host: the Kerfus settled by slot %d -- possessing it to (%.0f,%.0f,%.0f), %.0f cm from "
             "the client", g_joined, g_possessAt.X, g_possessAt.Y, g_possessAt.Z, Dist(g_possessAt, client));
@@ -163,15 +196,40 @@ void PossessAway(void* k, const ue_wrap::FVector& client, uint64_t ms) {
     g_host = HostStep::Possessed;
 }
 
+// A fresh game may hold no Kerfus: the host puts one by the client, on the side away from itself and out of its own
+// settle radius, so one that never moves is not read as following the host.
+void SpawnByClient(const ue_wrap::FVector& at) {
+    namespace CR = ue_wrap::class_resolve;
+    if (CR::ResolveClass(L"p_kerfus_C", CR::AnyFamily(), CR::Load::Immediate).state != CR::ClassState::Found) {
+        HostInvalid("this world holds no Kerfus and its class did not load");
+        return;
+    }
+    ue_wrap::FVector host{};
+    if (!BodyAt(0, host)) { HostInvalid("my place did not read"); return; }
+    const float dx = at.X - host.X, dy = at.Y - host.Y, apart = std::sqrt(dx * dx + dy * dy);
+    const float ux = apart > 1.f ? dx / apart : 1.f, uy = apart > 1.f ? dy / apart : 0.f;
+    const float beyond = (std::max)(kBornBesideCm, kBornApartCm - apart);
+    const ue_wrap::FVector born{at.X + ux * beyond, at.Y + uy * beyond, at.Z + 40.f};
+    if (!coop::dev::spawn_npc::SpawnAt(L"p_kerfus_C", born)) {
+        HostInvalid("this world holds no Kerfus and none was spawned");
+        return;
+    }
+    UE_LOGI("[KERFUS-DRILL] host: this world held no Kerfus -- spawned one by slot %d, %.0f cm from me", g_joined,
+            Dist(born, host));
+}
+
 void TickHost(coop::net::Session* s, uint64_t ms) {
     if (g_host == HostStep::Idle) return;
     if (g_host == HostStep::WaitJoin) {
         for (int i = 1; i < static_cast<int>(coop::players::kMaxPeers); ++i)
-            if (s->IsSlotWorldReady(i) && coop::prop_snapshot::IsBracketClosed(i)) {
+            // Its body too: until its first pose lands the puppet stands at a placeholder.
+            if (ue_wrap::FVector at{};
+                s->IsSlotWorldReady(i) && coop::prop_snapshot::IsBracketClosed(i) && BodyAt(i, at)) {
                 g_joined = i;
                 g_host = HostStep::WaitSettled;
                 UE_LOGI("[KERFUS-DRILL] host: slot %d's join is over -- staying where the save put me; a Kerfus that "
                         "follows player 0 comes here", i);
+                if (!UK::FindLive()) SpawnByClient(at);
                 return;
             }
         return;
@@ -179,7 +237,7 @@ void TickHost(coop::net::Session* s, uint64_t ms) {
     if (ms - g_hostSampleMs < kSampleMs) return;
     g_hostSampleMs = ms;
     if (g_host == HostStep::WaitSettled) {
-        // A Kerfus that is on and settled by the client, the client standing at its pile, apart from me: one
+        // A Kerfus that is on and settled by the client, the client standing at its point, apart from me: one
         // trailing a client still on its walk decides nothing. The client's own verdict bounds this wait.
         ue_wrap::FVector cp{}, hp{};
         void* k = nullptr;
@@ -224,19 +282,34 @@ bool g_stood = false;
 bool g_moved = false;  // the client's copy moved kMovedCm while the host's drive stream held it
 ue_wrap::FVector g_awayStart{};  // where the Kerfus stood when this client walked away: where it pressed it
 ue_wrap::FVector g_settleAt{};   // where the Kerfus settled by this client
-uint64_t g_stepMs = 0, g_sampleMs = 0, g_reportMs = 0, g_byMeSince = 0, g_byHostSince = 0, g_movedSampleMs = 0;
+float g_wheelWorst = 0.f;  // the widest gap of the client's own wheel since the Kerfus was on
+uint64_t g_stepMs = 0, g_sampleMs = 0, g_reportMs = 0, g_byMeSince = 0, g_byHostSince = 0, g_movedSampleMs = 0,
+         g_wheelSampleMs = 0;
 
 void ClientInvalid(const char* why) {
     g_client = ClientStep::Invalid;
     UE_LOGW("[KERFUS-DRILL] INVALID (client) -- %s", why);
 }
 
-void ClientDone(bool pass, const char* why) {
-    g_client = ClientStep::Done;
-    UE_LOGI("[KERFUS-DRILL] client DONE %s -- %s", pass ? "PASS" : "FAIL", why);
+// The wheel, an actor of its own, may stay behind while the body drives off. Said, not judged.
+void LogWheel(const char* when) {
+    float gap = 0.f;
+    UK::Wheel w;
+    if (!WheelGap(g_kerfus, gap) || !UK::ReadWheel(g_kerfus, w)) {
+        UE_LOGI("[KERFUS-DRILL] client: the wheel %s did not read", when);
+        return;
+    }
+    UE_LOGI("[KERFUS-DRILL] client: the wheel %s: %.0f cm from its slot, %.0f at the widest; its body %s", when, gap,
+            g_wheelWorst, E::IsComponentSimulatingPhysics(w.body) ? "simulates" : "does not simulate");
 }
 
 bool KerfusLive() { return g_kerfus && R::IsLiveAt(g_kerfus, g_kerfusIdx); }
+
+void ClientDone(bool pass, const char* why) {
+    if (KerfusLive()) LogWheel("at the verdict");
+    g_client = ClientStep::Done;
+    UE_LOGI("[KERFUS-DRILL] client DONE %s -- %s", pass ? "PASS" : "FAIL", why);
+}
 
 // Walk to the Kerfus: the host measures a press from the sender's body.
 bool WalkToKerfus() {
@@ -256,7 +329,7 @@ bool Distances(float& toMe, float& toHost) {
     return true;
 }
 
-// Once it is on: a pile 10 to 30 m from this client that the pick keeps 10 m from the host.
+// Once it is on: a point 15 m from this client that the pick keeps 10 m from the host.
 void StartWalkAway() {
     void* me = coop::players::Registry::Get().Local();
     ue_wrap::FVector host{};
@@ -264,19 +337,18 @@ void StartWalkAway() {
         ClientInvalid("this client's, the host's or the Kerfus's place did not read");
         return;
     }
-    coop::director::DirectorGoal goal;
-    if (!coop::director::PickReachablePile(me, kAwayMinCm, kAwayMaxCm, goal, &host, kApartCm)) {
-        ClientInvalid("no nav-reachable pile 10 to 30 m away and 10 m from the host");
+    ue_wrap::FVector to{};
+    if (!PickAway(me, host, to)) {
+        ClientInvalid("no route reaches a point 15 m away and 10 m from the host");
         return;
     }
-    UE_LOGI("[KERFUS-DRILL] client: the host turned it on -- walking to a pile at (%.0f,%.0f,%.0f), %.0f cm from "
-            "the host, so it follows me", goal.targetPos.X, goal.targetPos.Y, goal.targetPos.Z,
-            Dist(goal.targetPos, host));
-    StartWalk(goal.targetPos, goal.reachCm);
+    UE_LOGI("[KERFUS-DRILL] client: the host turned it on -- walking to (%.0f,%.0f,%.0f), %.0f cm from "
+            "the host, so it follows me", to.X, to.Y, to.Z, Dist(to, host));
+    StartWalk(to, kWalkReachCm);
     g_client = ClientStep::WalkAway;
 }
 
-// Once this client stands at its pile: the Kerfus settles by it, settles by the host (FAIL, the
+// Once this client stands at its point: the Kerfus settles by it, settles by the host (FAIL, the
 // defect), or by neither inside the window (INVALID). Each settle holds 5 s, well clear of the other
 // player, so a Kerfus driving past or stalled between the two decides nothing.
 void TickFollow(uint64_t ms) {
@@ -291,6 +363,7 @@ void TickFollow(uint64_t ms) {
         UE_LOGI("[KERFUS-DRILL] client: it settled %.0f cm from me, %.1f s after I arrived (%.0f cm from the host) "
                 "-- waiting for the host to possess it", toMe, after, toHost);
         if (!E::TryGetActorLocation(g_kerfus, g_settleAt)) { ClientInvalid("the Kerfus's place did not read"); return; }
+        LogWheel("at the settle");
         g_stepMs = ms;
         g_client = ClientStep::WaitPinned;
         return;
@@ -313,7 +386,7 @@ void TickFollow(uint64_t ms) {
     }
 }
 
-// After it settled by this client the host possesses it toward a pile 10 m away. The possess shows here
+// After it settled by this client the host possesses it toward a point 15 m away. The possess shows here
 // as the haunting's energy pin; then this client walks back to where it pressed the Kerfus.
 void TickPinned(uint64_t ms) {
     float energy = 0.f;
@@ -345,7 +418,8 @@ void TickLeft(uint64_t ms) {
         if (!g_moved) ClientDone(false, "this client's copy did not move on the host's drive stream");
         else if (fromSettle < kAwayMinCm - kArriveCm)
             ClientDone(false, "it went off where it settled, not at the possess point");
-        else ClientDone(true, "its press stood, it followed this client, and the host's possess took it away");
+        else
+            ClientDone(true, "its press stood, it followed this client, and the host's possess took it away");
         return;
     }
     if (g_client == ClientStep::WalkBack) {
@@ -392,17 +466,26 @@ void TickClient() {
         ue_wrap::FVector now{};
         if (E::TryGetActorLocation(g_kerfus, now) && Dist(now, g_awayStart) >= kMovedCm) g_moved = true;
     }
+    if (g_client >= ClientStep::WalkAway && g_client < ClientStep::Done && ms - g_wheelSampleMs >= kSampleMs) {
+        g_wheelSampleMs = ms;
+        float gap = 0.f;
+        if (WheelGap(g_kerfus, gap)) g_wheelWorst = (std::max)(g_wheelWorst, gap);
+    }
     bool on = false;
     switch (g_client) {
     case ClientStep::WaitQuiet: {
         if (!coop::join_membership_sweep::HasLoadTailQuiesced()) return;
         void* k = UK::FindLive(&IsWireMirror, nullptr);
-        if (!k) { ClientInvalid("no Kerfus mirror once the join's load tail quiesced"); return; }
+        if (!k) {  // the host may be putting one here
+            if (!g_stepMs) g_stepMs = ms;
+            if (ms - g_stepMs >= kStateWindowMs) ClientInvalid("no Kerfus mirror after the join's load tail quiesced");
+            return;
+        }
         g_kerfus = k;
         g_kerfusIdx = R::SlotOf(k);
         g_eid = static_cast<uint32_t>(EL::Registry::Get().EidForActor(k));
         if (!UK::ReadActive(k, on)) { ClientInvalid("the Kerfus's `active` did not resolve"); return; }
-        if (on) { ClientInvalid("the save's Kerfus is already on -- the drill starts from off"); return; }
+        if (on) { ClientInvalid("the Kerfus is already on -- the drill starts from off"); return; }
         UE_LOGI("[KERFUS-DRILL] client: Kerfus mirror eid=%u %p is off -- walking to it", g_eid, g_kerfus);
         if (!WalkToKerfus()) { ClientInvalid("the Kerfus's place did not read"); return; }
         g_client = ClientStep::WalkOn;
@@ -495,7 +578,8 @@ void OnDisconnect() {
     g_moved = false;
     g_awayStart = ue_wrap::FVector{};
     g_settleAt = ue_wrap::FVector{};
-    g_stepMs = g_sampleMs = g_reportMs = g_byMeSince = g_byHostSince = g_movedSampleMs = 0;
+    g_stepMs = g_sampleMs = g_reportMs = g_byMeSince = g_byHostSince = g_movedSampleMs = g_wheelSampleMs = 0;
+    g_wheelWorst = 0.f;
 }
 
 }  // namespace coop::dev::kerfus_drill

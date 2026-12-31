@@ -261,6 +261,12 @@ join-once placement is not repeated. The lanes that refuse a client's own calls 
 (doors, light groups, keypads) run a call natively while its object is in a world the client has
 not announced ready: that world's load is the host's save (`coop::net_pump::IsInAnnouncedWorld`).
 
+The element ids follow the world, not the session: at the change itself, on either role and with no
+session, the local rows of the world that ended are retired (`coop/element/world_end` for props,
+`coop/interactables/grime_decal_host` for grime decals), and the next session's tick frees their ids
+before its first message, so a process that stops hosting can take another host's ids; mirrors stay
+the session's `[RD]`.
+
 ### Leaving and rejoining
 
 A slot teardown is a roster-row transition: the leaver's mirrors, proxies, seed brackets and
@@ -270,10 +276,14 @@ menu and may rejoin. The host owns the save throughout. A client cannot write th
 native detour at the engine's one write chokepoint cancels the world-save container on a client
 (`coop/save/save_block`), the pause-menu Save button is greyed out to say so
 (`coop/save/save_button_disable`), and the host's save directory is backed up before a session
-because the game's in-place writes leave no other recovery (`coop/save/save_guard`; the newest three
-complete backups are kept, and apart from them the newest three named `_partial`, which lack a file
-that could not be copied or could not take their final name; a backup never holds the player key
-`[?]`). Every player
+because the game's in-place writes leave no other recovery (`coop/save/save_guard`). A backup holds the
+game's saves and, in `multivoid-inventories`, the guests' inventories stored beside the save being
+hosted and beside its main save, with the guests' ids and names; a restored save goes back together
+with that folder. Kept are the newest three complete backups and the newest of each of the last seven
+days that have one, the daily ones going while all of them exceed 2 GiB, and apart from them the newest
+three named `_partial`, which lack a file that could not be copied or could not take their final name.
+None is made when the newest complete one already holds every file as it is, only folders named as
+these are counted or removed, and a backup never holds the player key `[?]`. Every player
 still learns of a save (`coop/save/save_notice`): when the engine writes the hosted world's save
 object under a slot of the game's own -- the player's save or the autosave, not a join's scratch
 capture or the save-slot menu's own writes -- the host puts "<host> saved the game" in its chat feed
@@ -383,7 +393,7 @@ travel, the player is told so (`MV-J31`), unless the reason the session ended is
 | `MV-J29` | `net.ice=relay`, and the session has no TURN server to relay through |
 | `MV-J30` | `net.ice=relay`, and the join is a direct one, which would show the host the player's address |
 | `MV-J31` | The game would not travel to the main menu: from a world a join starts in, or after a session ended (its game mode refused the travel, or it never dispatched or arrived); the player is still in that world |
-| `MV-J32` | The game's script loop could not be hooked at boot, or the prop key watches or the save-replay watch were refused, so a prop's key is never seen written or the world's save replay cannot be seen to return, and props cannot be matched between players by key; no session starts, a join or a host's own, the host's before its world loads, and a join from a world before the world is left |
+| `MV-J32` | The game's script loop or its save function could not be hooked at boot, or the prop key watches or the save-replay watch were refused: a prop's key is never seen written or the world's save replay cannot be seen to return, so props cannot be matched between players by key, or a world save goes unseen, so a client could save the host's world over its own and the guests' inventories would not be stored; no session starts, a join or a host's own, the host's before its world loads, and a join from a world before the world is left |
 | `MV-J33` | The host's Join could not be read by this build: a field of its chain is missing, or a player choice in it has a value this build does not know; the detail says which |
 | `MV-J34` | A session whose config came from our master's answer is started while the Master server and relay switch (`net.online_services`) is off, so the relay it names is not used; checked in `Session::Start` beside the ICE policy `[?]`; also a join by game code with the Public list selected, refused before any request (`session_manager::JoinByCode`) |
 | `MV-J35` | A join by game code: no game on the selected server list holds this code (the list answered 404 `no such code`, or called its shape `bad code`) |

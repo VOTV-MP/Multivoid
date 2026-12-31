@@ -3,6 +3,7 @@
 //   1 C1 boards seat 1; the view drive    2 C1 leaves by the key and boards seats 2 and 3    3 the judge on a test ATV
 //   4 H leaves the driver's seat    5 a ragdoll, the mod's teleport, a refused /tp, the game's own teleport    6 H's kerfur beside C1
 //   7 C1 dies    8 the roles turn: C1 drives, H boards    9 C1 leaves the driver's seat, H drives again and destroys the ATV C1 rides
+// The short run `kerfur`, two peers: C1 boards seat 3 past a kerfur H stands between them, three times.
 // Three peers (`trio`), C1 driving and C2 riding:
 //   t0 C1 takes the driver's seat    t1 C2 boards seat 1    t2 C1 drives while H re-sends its blocks    t3 C2 leaves
 //   t4 H boards seat 1    t5 C2 quits and joins again, and finds H seated
@@ -425,6 +426,29 @@ bool Steps() {
            S5() && S6() && S7() && S8() && S9();
 }
 
+// The run `kerfur`: the rider at rest beside the ATV, a kerfur stood between it and the seat, then a boarding that must seat.
+bool KerfurSteps() {
+    for (int i = 1; i <= kKerfurTries; ++i) {
+        const std::string n = std::to_string(i), id = "k" + n;
+        std::string t;
+        if (MyRole() == kHost) {
+            Go(id + "s");
+            if (!AwaitAct(id + "s", t) || !HostStandsKerfur(3)) return false;
+            Go(id + "k");
+        } else {
+            if (!AwaitGo(id + "s") || !Stage()) return false;
+            ActDone(id + "s", "staged");
+            if (!AwaitGo(id + "k") || !KerfurInTheWay(3)) return false;
+        }
+        if (!BoardStep(id + "b", "k", kC1, 3, 3, MakeRows(F, F, kC1), "", "") ||
+            !LeaveStep(id + "l", "k", kC1, Leave::Key, 3, MakeRows(F, F, F), ""))
+            return false;
+    }
+    return true;
+}
+
+bool KerfurRun() { return coop::dev::atv_seat_arm::Is("kerfur") || coop::dev::atv_seat_arm::Is("kerfur_kept"); }
+
 // ---- the three-peer steps ----
 
 // The second client reads every block it applies from `cursor`: once one has named it in seat 1, every later one must. `blocks`
@@ -634,7 +658,7 @@ bool RunHost() {
     PS::Mark("h_ready", "top=" + std::to_string(static_cast<int>(g_topCmPerS)));
     for (int r = kC1; r < Peers(); ++r)
         if (!AwaitMark(RoleMark(static_cast<Role>(r), "at"), t, kWalkS)) return false;
-    if (Trio() ? !(TrioSteps() && T5Host()) : !Steps()) return false;
+    if (Trio() ? !(TrioSteps() && T5Host()) : KerfurRun() ? !KerfurSteps() : !Steps()) return false;
     Pass("every step decided on its events");
     return true;
 }
@@ -661,7 +685,7 @@ bool RunClient(Role me) {
         return false;
     }
     PS::Mark(RoleMark(me, "at").c_str());
-    return Trio() ? TrioSteps() : Steps();
+    return Trio() ? TrioSteps() : KerfurRun() ? KerfurSteps() : Steps();
 }
 
 }  // namespace coop::dev::atv_seat_drill::detail

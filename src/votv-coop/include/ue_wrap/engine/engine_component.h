@@ -187,4 +187,8 @@ bool IsOverlappingActor(void* component, void* actor);
 // among its components). False when `component` is not live or the call does not dispatch. Game thread.
 bool TryGetComponentBounds(void* component, FVector& outOrigin, FVector& outBoxExtent);
 
+// UBoxComponent::GetScaledBoxExtent: the half extent of a box component at its scale, in its own axes. False when
+// `box` is not live or is no box component. Game thread.
+bool TryGetScaledBoxExtent(void* box, FVector& outHalfExtent);
+
 }  // namespace ue_wrap::engine

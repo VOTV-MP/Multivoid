@@ -1,4 +1,5 @@
-// coop/moderation/mute.h -- the host's mute: the three verbs, the two gates and what each muted player is told.
+// coop/moderation/mute.h -- the host's mute: the three verbs, the gates on lines, voice and new names, and what each
+// muted player is told.
 //
 // A mute is one record of coop/moderation/mute_list, keyed by the proved player id. The gates ask that store at
 // every use, so there is no copy per slot to go stale: a chat line at its receipt, a voice frame on the net
@@ -47,6 +48,14 @@ void HostTick();
 // The chat gate for a client's line: true when it is refused. A muted player is told so, without the reason, and
 // with somebody muted a slot with no proved id is refused too.
 bool RefuseLine(coop::net::Session& session, int slot);
+
+// The gate for a client's new name asked for during the session. Held: the roster says they are muted, so the name
+// waits for the mute's end. Refused: somebody is muted and this slot has no proved id, as a line of theirs would be.
+enum class NameGate : uint8_t { Open, Held, Refused };
+NameGate GateName(coop::net::Session& session, int slot);
+
+// Tells `slot`'s player that their new name waits for the end of their mute.
+void TellNameHeld(coop::net::Session& session, int slot);
 
 // The voice gate, NET THREAD (NetHooks::voiceMuted): true drops the frame. With nobody muted it is one relaxed
 // load. A stop marker is never dropped, since it is never decoded. With somebody muted a slot with no proved id

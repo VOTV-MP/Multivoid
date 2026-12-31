@@ -4,6 +4,8 @@
 // directly.
 #pragma once
 
+#include "ue_wrap/core/types.h"
+
 namespace coop::dev::drill_hand {
 
 // The local hand takes `item` of class `cls` (list_props' row name and its class leaf), or empties with the item
@@ -27,6 +29,10 @@ inline constexpr const wchar_t* kTapeCls = L"prop_ducttape_C";
 // yes|no`. The arms put a subclass in a client's hand and stage nothing for the host (item classes are hard imports of
 // the game's list_props, loaded at boot on every peer); a "no" here is the finding. Game thread only.
 void SayListedOnHost(const wchar_t* cls);
+
+// The end of a held item's swing as the game's attack makes it: `target`'s addDamage at `at`, the local player the damager,
+// with damage past any crowbar's so the host's ceiling decides it. False when the call did not run. Game thread only.
+bool SwingAt(void* target, const ue_wrap::FVector& at);
 
 // The fire key's press as the input system delivers it: the player's own handler throws what it holds (traceThrow,
 // throwShit, thrown, dropGrabObject). False when the handler did not run. Game thread only.

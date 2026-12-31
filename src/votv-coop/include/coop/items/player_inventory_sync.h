@@ -108,10 +108,6 @@ using ProfileArrivedFn = void (*)(uint8_t slot, const std::string& guid, coop::p
                                   const coop::player_profile::Profile& profile, const std::vector<uint8_t>& blob);
 bool SubscribeProfileArrived(ProfileArrivedFn fn);
 
-// HOST: how many writes of the hosted world's save object have been seen and had their profiles cut to disk (the
-// last step of the save seam; a write the seam refuses is not counted). A reader waits on the count rising. Game thread.
-uint32_t WorldSavesWritten();
-
 // Per-tick: the client's outbound inventory stream, or the host's on-join push, by role. It
 // also carries a one-shot read-verify self-test (ini inventory_selftest=1) that reads the local
 // saveSlot inventory a few seconds after world-up and logs what it found; that part is a no-op

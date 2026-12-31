@@ -185,10 +185,10 @@ void StartEnumerationFor(int peerSlot) {
         g_snapshotCandidates.push_back(pr.id);
     }
     // A registry whose dying elements outnumber its live ones is mid-purge, not a live world: this
-    // closes the window (up to 4 s) between a world transition and the reaper's next scan raising
-    // the purge-episode flag. In steady gameplay dying is ~0 (normal destruction is evicted inline)
+    // closes the window (up to 4 s) between a mass purge and the reaper's next scan raising the
+    // purge-episode flag. In steady gameplay dying is ~0 (normal destruction is evicted inline)
     // and a sublevel stream-out is small against the live world, so majority-dead only means a
-    // transition.
+    // purge such as a save load's.
     if (skippedDying > static_cast<int>(g_snapshotCandidates.size())) {
         char why[128];
         std::snprintf(why, sizeof(why),
@@ -497,7 +497,7 @@ void TriggerForSlot(int peerSlot) {
     // A bracket is a destructive contract (the client destroys every unclaimed in-universe local at
     // SnapshotComplete), so it may only be built from a registry that expresses the host's current
     // world. Any of three signals defers: the boot seed never ran; the stamped UWorld was purged (a
-    // real world swap); the reaper detected a mass purge and the registry is draining a dead world.
+    // real world swap); the reaper detected a mass purge and the registry is draining its elements.
     // The third is needed beside the stamp: a save load can leave the stamped UWorld alive while
     // the registry is majority-dead, and the stamp alone once let a client sweep its world against
     // an 88-prop bracket. A fourth, enumerate-time backstop sits in StartEnumerationFor. MTA has

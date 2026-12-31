@@ -32,6 +32,10 @@ struct LaneCounters {
     uint64_t    judged = 0;
     uint64_t    judgedBy[kRowIdSpace] = {};
     uint64_t    refused = 0;
+    uint64_t    rpgEnvelopeRefused = 0;  // distinct rockets, not refused reports or individual poses
+    uint64_t    rpgStepRefused = 0;      // distinct rockets whose pose leapt from the last one taken
+    uint64_t    rpgLaserRefused = 0;     // laser points past the look trace's reach or off the aim, each pose
+    uint64_t    registryRefused = 0;     // EVERY PEER: own shot actors the full registry could not track
     ReasonCount reasons[kReasonCap] = {};
     size_t      nReasons = 0;
     uint64_t    waited = 0;
@@ -59,13 +63,14 @@ struct LaneCounters {
     uint64_t    cueMsgs = 0;
     uint64_t    spentMsgs = 0;
     // EVERY PEER THAT SHOWS A SHOT (a client for a cue it received, the host for a client's shot it plays itself): show
-    // copies spawned, show copies that ended (SPENT, life, evicted or gone), show copies whose own Blueprint ticked (the
+    // copies spawned, show copies that ended (SPENT, life, silence, evicted or gone), show copies whose own Blueprint ticked (the
     // kinematic red's evidence, counted only while that red is on), cues of a hitscan shot with no mirror to play on, and
     // the sounds the mirror's own audio set could not play, show copies destroyed at once because their tick, physics or
     // collision would not turn off, show copies that could not be made at all (no class here, a spawn that returned nothing,
-    // a spawn that did not finish, or one that would not turn off: each of them counted once), SPENT cues that reached a
-    // watcher after their copy ended on its own within the last 10 s (impact, life, evicted: not a refusal, only counted),
-    // and SPENT cues of a shot that never had a copy (the sticky bomb's): counted, no refusal either.
+    // a spawn that did not finish, one that would not turn off, or the display full of flying rockets: each of them counted
+    // once), SPENT cues that reached a watcher after their copy ended on its own within the last 10 s (impact, life,
+    // silence, evicted: not a refusal, only counted), and SPENT cues of a shot that never had a copy (the sticky bomb's): counted,
+    // no refusal either.
     uint64_t    showsSpawned = 0;
     uint64_t    showsEnded = 0;
     uint64_t    showTicked = 0;
@@ -141,6 +146,10 @@ struct LaneCounters {
     // drill to read.
     uint64_t       showCosmetic = 0;
     uint64_t       showMuzzle = 0;
+    // The kavotia's and the Igetis's beam drawn (shot_show::PlayBeam): a client shooter's on its own gun, whose fire body was
+    // cancelled, and a watcher's on the shooter's hand mirror.
+    uint64_t       beamsOwn = 0;
+    uint64_t       beamsMirror = 0;
     const wchar_t* lastShowClass = nullptr;
     const char*    lastEndWhy = nullptr;
 };

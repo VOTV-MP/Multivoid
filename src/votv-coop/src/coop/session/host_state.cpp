@@ -14,6 +14,7 @@
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/save_to_slot_hook.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <cstring>
@@ -61,10 +62,12 @@ std::atomic<uint32_t> g_sessionEpoch{0};
 lobby::LobbyAnnouncer& Announcer() { static auto* a = new lobby::LobbyAnnouncer(); return *a; }
 
 net::Refusal SubstrateRefusal() {
-    // The script gate arms at boot or never, and the key index installs on the first game-thread task after it (harness::Start),
-    // so both answers are in before any action can run.
+    // The script gate arms at boot or never, the save function is patched at the loader's call, and the key index installs on
+    // the first game-thread task after it (harness::Start), so every answer is in before any action can run.
     if (!ue_wrap::script_gate::IsInstalled())
         return {net::EndReason::ScriptHooksUnavailable, "the script loop could not be hooked"};
+    if (!ue_wrap::save_to_slot_hook::IsPatched())
+        return {net::EndReason::ScriptHooksUnavailable, "the game's save function could not be hooked"};
     if (coop::prop_key_index::Unavailable())
         return {net::EndReason::ScriptHooksUnavailable, "the prop key watches were refused"};
     if (const data_place::State& files = data_place::Now();

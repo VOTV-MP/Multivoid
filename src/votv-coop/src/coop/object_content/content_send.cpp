@@ -117,6 +117,11 @@ void Tick(uint64_t nowMs) {
             ++i;
             continue;
         }
+        const Adapter* const kind = Find(a.b.kind);
+        if (kind && kind->hooks.writeWaits && kind->hooks.writeWaits(a.b.key)) {
+            ++i;
+            continue;
+        }
         const BoardKey fired = a.b;
         const bool retried = a.retried;
         g_armed.erase(g_armed.begin() + static_cast<std::ptrdiff_t>(i));  // before Finish: its hook may arm again

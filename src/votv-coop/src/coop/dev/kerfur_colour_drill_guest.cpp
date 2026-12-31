@@ -162,7 +162,7 @@ void Pick() {
     if (!ReadColour(box, hsv, paint) || !PickColour(box, kGuestColour) || !ReadColour(box, hsvAfter, paintAfter))
         return Cannot(Why::NoDispatch);
     if (!SameColour(hsv, PackPaint(paint), hsvAfter, PackPaint(paintAfter)))
-        return Fail("%s: the guest's box changed at the pick, unasked: before %s, after %s", LegName(g_leg),
+        return Fail("%s: the guest's copy changed at the pick, unasked: before %s, after %s", LegName(g_leg),
                     ColourText(hsv, PackPaint(paint)).c_str(), ColourText(hsvAfter, PackPaint(paintAfter)).c_str());
     g_job = Job::None;
     Send(Word::kPicked);

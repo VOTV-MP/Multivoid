@@ -55,6 +55,7 @@ void RefuseRosterRow(const char* why);
 std::vector<uint8_t> BuildSkinChangePayload(uint8_t slot, const coop::net::SkinRecord& record);
 std::vector<uint8_t> BuildNameplateChangePayload(uint8_t slot, bool visible);
 std::vector<uint8_t> BuildNickColorChangePayload(uint8_t slot, uint32_t packed);
+std::vector<uint8_t> BuildNickChangePayload(uint8_t slot, const std::wstring& nick);
 std::vector<uint8_t> BuildRosterRowPayload(uint8_t slot, uint16_t playerNo, uint32_t eid,
                                            coop::net::LinkKind linkKind, int16_t pingMs,
                                            uint8_t originContext, uint8_t buildMark, const std::wstring& nick,
@@ -65,6 +66,22 @@ std::vector<uint8_t> BuildRosterRowPayload(uint8_t slot, uint16_t playerNo, uint
 // (player_prefs_wire::CheckRosterTail) before the apply reads it, and the declared block that reads it is skipped for
 // exactly the host row and the receiver's own row, the two rows this lane exists to populate.
 inline constexpr size_t kRosterRowPrefixLen = 1 + 2 + 4 + 1 + 2 + 1 + 1;
+
+// Host: the row of `describedSlot` as the ledger has it now, to every ready client at once or to one of them; the repair
+// pulse re-asserts it (defined in player_handshake_roster.cpp). True when the one send was taken.
+void AssertRosterRow(coop::net::Session& session, int describedSlot);
+bool AssertRosterRowTo(coop::net::Session& session, int toSlot, int describedSlot);
+
+// "<old> is now known as <new>", said where a known name of a player changed: on the host as it gives the name out, on a
+// client as the roster row brings it (defined in player_handshake_prefs.cpp). Game thread.
+void SayRenamed(const std::wstring& was, const std::wstring& now);
+
+// Client: ask the host for a new name of our own (defined in player_handshake_prefs.cpp).
+void AskNickOfHost(coop::net::Session& session, const std::wstring& nick);
+
+// Keeps the session and subscribes once to the mutes, so a muted player's new name is given out when the mute ends
+// (defined in player_handshake_prefs.cpp).
+void InstallNameHold(coop::net::Session* session);
 
 // A slot's Join carries its newest prefs: any change owed from before it is withdrawn, not applied after it
 // (defined in player_handshake_prefs.cpp).

@@ -8,7 +8,8 @@
 // the host) -- and sends its index, its place, volume and pitch (SoundAt): a client to the host, which judges it
 // (coop/world/sound_judge), plays it and sends it to the other clients; the host to all. A client's own copy of a
 // host-world actor plays nothing: the host's sound is the one it hears. A receiver plays the table's sound at the same
-// place with the table's attenuation. The relayed play has no Blueprint caller, so it is never sent again. Game thread.
+// place with the table's attenuation, a small sound with the near falloff. The relayed play has no Blueprint caller, so it
+// is never sent again. Game thread.
 
 #pragma once
 
@@ -42,6 +43,9 @@ struct Counts {
     uint32_t notReadyHere = 0;    // a listed caller's sound this peer's table was not built for: nothing sent
     uint32_t played = 0;          // a peer's sound played here
     uint32_t playedSparks = 0;    // of those, a lightning analyzer's spark
+    uint32_t playedNear = 0;      // of those, played with the near falloff (prop_sound::NearFieldAttenuation)
+    uint32_t actsPlaced = 0;      // a 2D sound of an act run for another player, played at its device (RunForOther)
+    uint32_t watchedInEar = 0;    // [dev] a 2D sound of the watched actor (Watch2D) let through to this player's ear
     uint16_t lastPlayedHere = 0;  // the index of the last of the first
     uint16_t lastPlayed = 0;      // the index of the last of the fourth
     uint32_t refused[static_cast<int>(Refusal::kCount)] = {};
@@ -55,6 +59,9 @@ void Install(coop::net::Session* session);
 void OnSoundAt(int senderSlot, const coop::net::SoundAtPayload& p);
 
 void OnDisconnect();
+
+bool KeptInEar(const char* act);          // the drill's red leaves this act's sounds as the game plays them
+void SayPlaced(const char* act, int n);   // counts `n` sounds of an act played at its device
 
 // While one lives, a 2D sound the game plays (GameplayStatics::PlaySound2D) is cancelled, counted and kept. A peer's replay
 // of another player's action runs the game's own function, whose 2D sound is heard by the presser alone in single player:
@@ -75,5 +82,20 @@ private:
     int m_before;
     int m_keptBase;
 };
+
+// Runs `run`, an act of another player's that this machine does on its own copy of `actor`: the 2D sounds the game plays in it
+// for its one player are heard at `actor` instead of in this player's ear. Returns what `run` does. `act` names the act for the
+// drill's reds (guest_act_sound_red).
+template <class Run>
+auto RunForOther(void* actor, const char* act, Run&& run) {
+    if (KeptInEar(act)) return run();
+    ScopedSuppress2D quiet;
+    auto result = run();
+    SayPlaced(act, quiet.PlaceAt(actor));
+    return result;
+}
+
+// [dev] The actor whose 2D sounds are counted when they reach this player's ear (Counts::watchedInEar); null for none.
+void Watch2D(void* actor);
 
 }  // namespace coop::sound_relay

@@ -1,6 +1,7 @@
 // coop/interactables/garbage_bin_sync.cpp -- see coop/interactables/garbage_bin_sync.h.
 
 #include "coop/interactables/garbage_bin_sync.h"
+#include "coop/interactables/garbage_bin_state.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -13,6 +14,7 @@
 #include "coop/props/prop_key_index.h"
 #include "coop/session/net_pump.h"
 
+#include "ue_wrap/actors/nail.h"         // AttachToWithRelative, ReadRelativeTransform: they take any actor
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_flags.h"   // CallSetPropProps
 #include "ue_wrap/actors/save_record.h"
@@ -32,6 +34,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -47,14 +50,18 @@ namespace R  = ue_wrap::reflection;
 namespace SR = ue_wrap::save_record;
 namespace sg = ue_wrap::script_gate;
 namespace BC = coop::blob_chunks;
+using coop::garbage_bin_state::Body;
+using coop::garbage_bin_state::kMaxKeyChars;
+using coop::garbage_bin_state::Pack;
+using coop::garbage_bin_state::Place;
+using coop::garbage_bin_state::State;
+using coop::garbage_bin_state::Unpack;
 
 // The one body every write to itemsInside ends in: the add (doStuff, from the tick) and the clear (propAwoken) each call
 // checkPickup, which also writes the two pickup flags. A script function called inside the Blueprint's own graph, so only
 // the script gate sees it, on whatever route it is reached.
 UE_FACT_FN(kRowCheckPickup, "garbage_bin_sync", L"prop_openContainer_C", L"checkPickup", Declared);
 constexpr int kTagCheckPickup = 0x47424350;   // 'GBCP'
-
-constexpr size_t kMaxKeyChars = sizeof(coop::net::WireKey::data);   // a key is 1..31 chars
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 uint32_t g_world = 0;
@@ -81,7 +88,9 @@ bool EnsureResolved() {
     namespace OI = ue_wrap::object_index;
     if (g_cls && OI::ClassListingId(g_cls) == g_clsId) return true;
     g_cls = nullptr;
-    void* cls = OI::ClassByName(L"prop_garbageContainer_C");
+    // [dev] open_container_off, the open container drill's red arm: the garbage container alone, as before.
+    static const bool s_binsOnly = coop::config::ResolveEnum(coop::config_registry::rows::open_container_off) == "1";
+    void* cls = OI::ClassByName(s_binsOnly ? L"prop_garbageContainer_C" : L"prop_openContainer_C");
     if (!cls) return false;
     const uint64_t id = OI::ClassListingId(cls);
     if (id == g_failedId) return false;
@@ -92,7 +101,7 @@ bool EnsureResolved() {
     g_offCanCollect = st ? R::FindPropertyOffsetByPrefix(st, L"canCollect_") : -1;
     if (g_offItems < 0 || g_offPropData < 0 || g_offCanHold < 0 || g_offCanCollect < 0) {
         g_failedId = id;
-        UE_LOGE("garbage_bin: prop_garbageContainer_C's itemsInside or propData's canHold/canCollect did not "
+        UE_LOGE("garbage_bin: prop_openContainer_C's itemsInside or propData's canHold/canCollect did not "
                 "resolve (%d, %d, %d, %d) -- not carried", g_offItems, g_offPropData, g_offCanHold, g_offCanCollect);
         return false;
     }
@@ -108,8 +117,7 @@ bool IsBin(void* obj) {
     return cls && R::IsDescendantOfAny(cls, bases, 1);
 }
 
-// The watch is on prop_openContainer_C, whose descendants include the compost bucket, a sibling of the garbage class. A
-// class is walked once; the table goes with the world's generation (a Blueprint class dies with its world).
+// Asked of every actor the destroy seam sees, most of them no container. A class is walked once; the table goes with the world's generation (a Blueprint class dies with its world).
 std::unordered_map<void*, bool> g_classIsBin;
 uint32_t                        g_classGen = 0;
 
@@ -169,12 +177,20 @@ bool CallProp(void* prop, const wchar_t* fn, void (*fill)(ue_wrap::ParamFrame&))
     return ue_wrap::Call(prop, pf);
 }
 
-// The container's own glue (glueInside): the prop frozen by its setPropProps, then attached where it stands. The first few
-// are said with what each call answered and the parent the prop reads back, so the rig shows a glue that did not hold.
-void Glue(void* bin, void* item) {
+// [dev] garbage_bin_place_off, the open container drill's red: a copy is glued where it stands, as with no place said.
+bool PlaceOff() {
+    static const bool v = coop::config::ResolveFlag(coop::config_registry::rows::garbage_bin_place_off);
+    return v;
+}
+
+// The container's own glue (glueInside): the prop frozen by its setPropProps, then attached -- at the host's place in the
+// container's frame, or where it stands when the host said none. The first few are said with what each call answered and
+// the parent the prop reads back, so the rig shows a glue that did not hold.
+void Glue(void* bin, void* item, const Place& at) {
     coop::copy_lock::Unlock(item, "a bin glues it");
     const bool frozen = ue_wrap::prop::CallSetPropProps(item, false, true, false, false);
-    const bool attached = ue_wrap::engine::AttachActorToActorKeepWorld(item, bin, true);
+    const bool attached = at.placed && !PlaceOff() ? ue_wrap::nail::AttachToWithRelative(item, bin, at.loc, at.rot)
+                                    : ue_wrap::engine::AttachActorToActorKeepWorld(item, bin, true);
     static int s_said = 0;
     if (s_said >= 5) return;
     ++s_said;
@@ -182,6 +198,22 @@ void Glue(void* bin, void* item) {
     ue_wrap::engine::GetAttachParentActor(item, parent);
     UE_LOGI("garbage_bin: glued %p into %p: setPropProps %s, attach %s, the prop's parent now %p", item, bin,
             frozen ? "ok" : "FAILED", attached ? "ok" : "FAILED", parent);
+}
+
+// A prop the copy's list already holds is glued again only when it stands on this container more than kPlaceSlackCm from
+// the host's place in the container's frame. One not on it is left alone: a player here may have just taken it out, and the
+// host's state still lists it until the take arrives there.
+constexpr float kPlaceSlackCm = 5.f;
+bool Astray(void* bin, void* item, const Place& at) {
+    if (!at.placed || PlaceOff()) return false;
+    void* parent = nullptr;
+    ue_wrap::FVector loc{};
+    ue_wrap::FRotator rot{};
+    if (!ue_wrap::engine::GetAttachParentActor(item, parent) || parent != bin ||
+        !ue_wrap::nail::ReadRelativeTransform(item, loc, rot))
+        return false;
+    const float dx = loc.X - at.loc.X, dy = loc.Y - at.loc.Y, dz = loc.Z - at.loc.Z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz) > kPlaceSlackCm;
 }
 
 // The container's own release (propAwoken): the prop detached and woken by its awakeUnfreeze.
@@ -252,85 +284,6 @@ coop::net::Session* Live() {
 
 // ---- the message ----
 
-// A container's state as it travels: its flags and the keys of the props its list holds. One that does not fit a key's
-// 31 chars never reaches here (KeyOf), so a key is always 1..31 chars.
-struct State {
-    uint8_t flags = 0;
-    size_t count = 0;                  // every live entry of the list, keyed or not
-    std::vector<std::wstring> keys;    // the keyed ones, in the list's order
-    std::vector<void*> actors;         // the same, as pointers
-};
-
-constexpr size_t kHeadBytes = 2;   // version, key length
-
-// Empty when the state cannot be said: a key past what a body carries, or a count past a u16.
-std::vector<uint8_t> Pack(const std::wstring& binKey, const State& st) {
-    if (binKey.empty() || binKey.size() > kMaxKeyChars || st.keys.size() > 0xFFFF) return {};
-    std::vector<uint8_t> out;
-    out.reserve(kHeadBytes + binKey.size() + 3 + st.keys.size() * (1 + kMaxKeyChars));
-    out.push_back(coop::net::kGarbageBinVersion);
-    out.push_back(static_cast<uint8_t>(binKey.size()));
-    for (wchar_t c : binKey) out.push_back(static_cast<uint8_t>(c & 0x7F));
-    out.push_back(st.flags);
-    out.push_back(static_cast<uint8_t>(st.keys.size() & 0xFF));
-    out.push_back(static_cast<uint8_t>((st.keys.size() >> 8) & 0xFF));
-    for (const std::wstring& k : st.keys) {
-        if (k.empty() || k.size() > kMaxKeyChars) return {};
-        out.push_back(static_cast<uint8_t>(k.size()));
-        for (wchar_t c : k) out.push_back(static_cast<uint8_t>(c & 0x7F));
-    }
-    return out;
-}
-
-struct Body {
-    std::wstring binKey;
-    uint8_t flags = 0;
-    std::vector<std::wstring> keys;
-};
-
-// A key, length-prefixed, ASCII, 1..31 chars; false on a length the body cannot hold.
-bool ReadKey(const std::vector<uint8_t>& b, size_t& o, std::wstring& out) {
-    if (o >= b.size()) return false;
-    const size_t n = b[o++];
-    if (n == 0 || n > kMaxKeyChars || o + n > b.size()) return false;
-    out.clear();
-    for (size_t i = 0; i < n; ++i) {
-        if (b[o + i] == 0 || b[o + i] > 0x7F) return false;
-        out.push_back(static_cast<wchar_t>(b[o + i]));
-    }
-    o += n;
-    return true;
-}
-
-// Strict: every length is read from the body and must add up to it exactly.
-bool Unpack(const std::vector<uint8_t>& b, Body& out, const char** why) {
-    out = Body{};
-    size_t o = 0;
-    if (b.empty() || b[o++] != coop::net::kGarbageBinVersion) { *why = "a version this build does not know"; return false; }
-    if (!ReadKey(b, o, out.binKey)) { *why = "a container key the body cannot hold"; return false; }
-    if (o + 3 > b.size()) { *why = "shorter than its head"; return false; }
-    out.flags = b[o++];
-    if (out.flags & ~(coop::net::kGarbageBinCanHold | coop::net::kGarbageBinCanCollect)) {
-        *why = "a flag outside the two";
-        return false;
-    }
-    const size_t count = static_cast<size_t>(b[o]) | (static_cast<size_t>(b[o + 1]) << 8);
-    o += 2;
-    if (count > (b.size() - o) / 2) { *why = "a count the body cannot hold"; return false; }   // a key is 2 bytes at least
-    out.keys.reserve(count);
-    std::unordered_set<std::wstring> seen;
-    seen.reserve(count);
-    for (size_t i = 0; i < count; ++i) {
-        std::wstring k;
-        if (!ReadKey(b, o, k)) { *why = "a listed key the body cannot hold"; return false; }
-        if (k == out.binKey) { *why = "a container that lists itself"; return false; }
-        if (!seen.insert(k).second) { *why = "a prop listed twice"; return false; }
-        out.keys.push_back(std::move(k));
-    }
-    if (o != b.size()) { *why = "a count that does not add up to the body"; return false; }
-    return true;
-}
-
 BC::Assembler g_asm;
 uint32_t      g_blobSeq = 1;
 std::chrono::steady_clock::time_point g_nextSweep{};
@@ -395,8 +348,27 @@ State ReadState(void* bin) {
 // carries, said here and never cut; the clients keep the last state they were told.
 enum class Send { Sent, Refused, TooBig };
 
-// `slot` < 0 is every client with a world; else that slot alone.
-Send SendState(coop::net::Session& s, int slot, const std::wstring& key, const State& st) {
+// Each listed prop's place in the container's frame: the relative transform of one attached to it, none for another.
+std::vector<Place> ReadPlaces(void* bin, const std::vector<void*>& items) {
+    std::vector<Place> out(items.size());
+    for (size_t i = 0; i < items.size(); ++i) {
+        Place& at = out[i];
+        void* parent = nullptr;
+        at.placed = ue_wrap::engine::GetAttachParentActor(items[i], parent) && parent == bin &&
+                    ue_wrap::nail::ReadRelativeTransform(items[i], at.loc, at.rot);
+        if (at.placed && !coop::garbage_bin_state::Fits(at)) {
+            UE_LOGW("garbage_bin: a prop %.0f, %.0f, %.0f cm off its container %p cannot be said -- sent with no place",
+                    at.loc.X, at.loc.Y, at.loc.Z, bin);
+            at = Place{};
+        }
+    }
+    return out;
+}
+
+// `slot` < 0 is every client with a world; else that slot alone. The places are read here, so nothing is read for a state
+// that is not sent.
+Send SendState(coop::net::Session& s, int slot, const std::wstring& key, void* bin, State& st) {
+    st.places = ReadPlaces(bin, st.actors);
     const std::vector<uint8_t> blob = Pack(key, st);
     if (blob.empty() || blob.size() > BC::MaxBlobBytes()) {
         UE_LOGW("garbage_bin: '%ls' lists %zu prop(s), a state past what one message carries (%zu B, the ceiling is %zu) -- "
@@ -448,7 +420,7 @@ void Flush(coop::net::Session& s) {
         const bool same = known != g_sent.end() && known->second.valid && known->second.flags == st.flags &&
                           known->second.count == st.count && known->second.keys == st.keys;
         if (!same && peers) {
-            const Send sent = SendState(s, -1, *it, st);
+            const Send sent = SendState(s, -1, *it, bin, st);
             if (sent == Send::Refused) {
                 ++it;
                 continue;
@@ -480,7 +452,8 @@ void ReplayTo(coop::net::Session& s, int slot) {
     for (const std::wstring& key : keys) {
         void* bin = Resolve(key);
         if (!bin) continue;
-        switch (SendState(s, slot, key, ReadState(bin))) {
+        State st = ReadState(bin);
+        switch (SendState(s, slot, key, bin, st)) {
         case Send::Sent:    ++sent; break;
         case Send::TooBig:  break;
         case Send::Refused: g_joinOwed[slot].push_back(key); g_joinOwedAny = true; break;
@@ -508,7 +481,8 @@ void RetryJoin(coop::net::Session& s) {
         for (const std::wstring& key : owed) {
             void* bin = Resolve(key);
             if (!bin) continue;
-            if (SendState(s, slot, key, ReadState(bin)) == Send::Refused) still.push_back(key);
+            State st = ReadState(bin);
+            if (SendState(s, slot, key, bin, st) == Send::Refused) still.push_back(key);
         }
         owed.swap(still);
         if (!owed.empty()) g_joinOwedAny = true;
@@ -548,6 +522,7 @@ void RegisterWatch() {
 struct Wanted {
     uint8_t flags = 0;
     std::vector<std::wstring> keys;
+    std::vector<Place> places;         // one per key
     bool waitSaid = false;
 };
 std::unordered_map<std::wstring, Wanted> g_wanted;
@@ -595,19 +570,21 @@ bool TryApply(const std::wstring& binKey, Wanted& w) {
     }
     WriteFlags(bin, w.flags);
     // Against what the copy's own list holds now, not a ledger of ours: let go of what it holds that the host does not
-    // list, glue what the host lists that it lacks, then make the list the host's.
+    // list, glue what the host lists that it lacks or holds off the host's place, then make the list the host's.
     const std::vector<void*> actual = ReadItems(bin);
     const std::unordered_set<void*> wantSet(want.begin(), want.end());
     const std::unordered_set<void*> actualSet(actual.begin(), actual.end());
     for (void* a : actual)
         if (!wantSet.count(a)) Release(a);
-    for (void* a : want)
-        if (!actualSet.count(a)) Glue(bin, a);
+    for (size_t i = 0; i < want.size(); ++i)   // one actor per key, in the keys' order
+        if (!actualSet.count(want[i]) || Astray(bin, want[i], w.places[i])) Glue(bin, want[i], w.places[i]);
     WriteItems(bin, want);
     ++g_clientApplies;
     ++g_resolved;
-    UE_LOGI("garbage_bin: '%ls' shows the host's %zu prop(s), canHold=%d canCollect=%d", binKey.c_str(), want.size(),
-            (w.flags & coop::net::kGarbageBinCanHold) ? 1 : 0, (w.flags & coop::net::kGarbageBinCanCollect) ? 1 : 0);
+    // A joiner is told of every container, most of them empty and already so here: only one that holds or held is said.
+    if (!want.empty() || !actual.empty())
+        UE_LOGI("garbage_bin: '%ls' shows the host's %zu prop(s), canHold=%d canCollect=%d", binKey.c_str(), want.size(),
+                (w.flags & coop::net::kGarbageBinCanHold) ? 1 : 0, (w.flags & coop::net::kGarbageBinCanCollect) ? 1 : 0);
     return true;
 }
 
@@ -646,7 +623,7 @@ void OnBody(const std::vector<uint8_t>& blob, int senderPeerSlot) {
     if (gen != g_wantedGen) { g_wanted.clear(); g_wantedGen = gen; }
     ++g_received;
     Wanted& w = g_wanted[b.binKey];
-    w = Wanted{b.flags, std::move(b.keys), false};
+    w = Wanted{b.flags, std::move(b.keys), std::move(b.places), false};
     g_walked = kWalkNext;
 }
 
@@ -745,6 +722,16 @@ void QueueConnectBroadcastForSlot(int slot) {
 uint32_t ResolvedCount() { return g_resolved; }
 
 uint32_t AppliedCount() { return g_clientApplies; }
+
+bool Waits(void* container) {
+    const std::wstring key = KeyOf(container);
+    if (key.empty()) return false;
+    if (g_dirty.count(key) || g_wanted.count(key)) return true;
+    for (int slot = 1; slot < g_joinOwed.size(); ++slot)
+        if (g_replayOwed[slot] || std::find(g_joinOwed[slot].begin(), g_joinOwed[slot].end(), key) != g_joinOwed[slot].end())
+            return true;
+    return false;
+}
 
 void OnPeerGone(uint8_t slot) {
     g_asm.ClearSlot(slot);

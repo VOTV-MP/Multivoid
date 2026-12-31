@@ -72,6 +72,29 @@ bool Send(coop::net::Session& s, int slot, MuteNoticeWhat what, uint32_t seconds
     return s.SendReliableToSlot(slot, coop::net::ReliableKind::MuteNotice, &p, sizeof(p));
 }
 
+// Tells `slot`'s player what they were not told yet: muted, with the end and the reason, or lifted. The notice is not
+// pre-world, so a joiner is told when their world is up.
+void TellState(coop::net::Session& s, int slot, bool muted, const coop::mute_list::Entry& m, long long now) {
+    if (!s.IsSlotWorldReady(slot)) return;
+
+    // Written only for a notice that was sent, so a failed one is said at the next conform.
+    Told& told = g_told[slot];
+    if (muted) {
+        if (told.told && told.untilUnix == m.untilUnix && std::strcmp(told.reason, m.reason) == 0) return;
+        if (!Send(s, slot, MuteNoticeWhat::Muted, SecondsLeft(m.untilUnix, now), m.reason)) return;
+        told.told = true;
+        told.untilUnix = m.untilUnix;
+        std::memcpy(told.reason, m.reason, sizeof(told.reason));
+    } else if (told.told) {
+        if (!Send(s, slot, MuteNoticeWhat::Lifted, 0, "")) return;
+        told = Told{};
+        // The gates say nothing per frame, so what they did is said once here.
+        const GateCounts c = CountsFor(slot);
+        UE_LOGI("mute: slot %d lifted -- its gates so far refused %u line(s) and %u voice frame(s), passed %u stop(s)",
+                slot, c.linesRefused, c.framesRefused, c.stopsPassed);
+    }
+}
+
 // Every seated client: one id may hold a seat the verb did not name.
 void ConformSeated() {
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) ConformSlot(slot);
@@ -144,26 +167,9 @@ void ConformSlot(int slot) {
     const long long now = Now();
     coop::mute_list::Entry m;
     const bool muted = coop::mute_list::Find(id, now, &m);
+    TellState(*s, slot, muted, m, now);
+    // After the notice: the flag's subscribers tell the player of a new name that now waits.
     coop::roster_ledger::SetMutedOnServer(slot, muted);
-    // The notice is not pre-world: a joiner is told when their world is up.
-    if (!s->IsSlotWorldReady(slot)) return;
-
-    // Written only for a notice that was sent, so a failed one is said at the next conform.
-    Told& told = g_told[slot];
-    if (muted) {
-        if (told.told && told.untilUnix == m.untilUnix && std::strcmp(told.reason, m.reason) == 0) return;
-        if (!Send(*s, slot, MuteNoticeWhat::Muted, SecondsLeft(m.untilUnix, now), m.reason)) return;
-        told.told = true;
-        told.untilUnix = m.untilUnix;
-        std::memcpy(told.reason, m.reason, sizeof(told.reason));
-    } else if (told.told) {
-        if (!Send(*s, slot, MuteNoticeWhat::Lifted, 0, "")) return;
-        told = Told{};
-        // The gates say nothing per frame, so what they did is said once here.
-        const GateCounts c = CountsFor(slot);
-        UE_LOGI("mute: slot %d lifted -- its gates so far refused %u line(s) and %u voice frame(s), passed %u stop(s)",
-                slot, c.linesRefused, c.framesRefused, c.stopsPassed);
-    }
 }
 
 void HostTick() {
@@ -186,6 +192,21 @@ bool RefuseLine(coop::net::Session& s, int slot) {
     // With no id there is no mute to tell them of, only a line not taken.
     if (!id.empty()) Send(s, slot, MuteNoticeWhat::LineRefused, SecondsLeft(m.untilUnix, now), "");
     return true;
+}
+
+NameGate GateName(coop::net::Session& s, int slot) {
+    UE_ASSERT_GAME_THREAD("moderation::mute::GateName");
+    if (GateRed()) return NameGate::Open;
+    const coop::roster_ledger::Row& row = coop::roster_ledger::Get(slot);
+    if (row.mutedOnServer) return NameGate::Held;
+    if (coop::mute_list::AnyMuted() && s.ProvedGuidForSlotWithToken(slot, row.bornGeneration).empty())
+        return NameGate::Refused;
+    return NameGate::Open;
+}
+
+void TellNameHeld(coop::net::Session& s, int slot) {
+    UE_ASSERT_GAME_THREAD("moderation::mute::TellNameHeld");
+    Send(s, slot, MuteNoticeWhat::NameHeld, 0, "");
 }
 
 bool VoiceMuted(coop::net::Session& s, int slot, bool stopMarker) {

@@ -22,18 +22,21 @@ WHAT IT HOLDS:
      surface. This is the fix of b349de42 held in place: the update check used to
      fire at boot and on every main-menu entrance, so the master learned the
      player's address before they had made any multiplayer decision at all. The
-     thanks list's `RefreshFromMaster()` is held to the same single caller.
+     thanks list's `RefreshFromMaster()` is held to the same single caller, and `relay_ping::Measure()`,
+     which tells every listed relay the player's address, to the lobby create.
 
   3. Raw socket connects live only in the signaling client, and the STUN/TURN
      config writes only in ice_config. Either spreading is a new class of contact
      and must be a deliberate, reviewed act.
 
   4. Every way OUT of the process is named. WinHttp* is called only in the HTTP client, the name
-     resolvers and WSAStartup only in the signaling pair, so a new file that dials a host by some
-     other API (a resolver, an Internet* call, a download helper) fails here and not in review.
+     resolvers only in the signaling pair and WSAStartup only there and in the relay measure, so a new
+     file that dials a host by some other API (a resolver, an Internet* call, a download helper) fails
+     here and not in review.
 
-  5. The refusal is PRESENT where the contact is made: the HTTP client and the signaling resolver
-     each ask `online_services::MayContact(`, and the master slots read `online_services::On(`.
+  5. The refusal is PRESENT where the contact is made: the HTTP client, the signaling resolver and the
+     lobby create (before it measures the relays) each ask `online_services::MayContact(`, and the
+     master slots read `online_services::On(`.
      A deleted call leaves every other check green, so its absence is its own failure.
 
 It is a CENSUS gate, not a policy gate: it cannot tell whether a lane is asked for.
@@ -52,9 +55,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # is downstream of an action the player took; see b349de42's message for the
 # lane-by-lane reasoning.
 ALLOWED_HTTP = {
-    # `/v1/host/challenge` is the nonce a create signs: the same host action as `/v1/host`, one call
-    # earlier, so it is sent only when the player hosts through a master.
-    "coop/net/lobby_announcer.cpp": {"/v1/host/challenge", "/v1/host", "/v1/heartbeat", "/v1/visibility", "/v1/leave"},
+    "coop/net/lobby_announcer.cpp": {"/v1/heartbeat", "/v1/visibility", "/v1/leave"},
+    # The create of a lobby, made only when the player hosts through a master (and by that lobby's own
+    # re-announce). `/v1/host/challenge` is the nonce the create signs, the same action one call earlier.
+    "coop/net/lobby_create.cpp": {"/v1/host/challenge", "/v1/host"},
     # `/v1/code/renew` is the host's New code button on the Players page: the host asked for it, and it is the running
     # lobby's own request, as the heartbeat is.
     "coop/net/lobby_announcer_code.cpp": {"/v1/code/renew"},
@@ -75,9 +79,10 @@ ALLOWED_HTTP = {
 }
 
 # --- class 2: the lanes that must stay player-triggered ----------------------
-# Both fire when the player opens the server browser and nowhere else: opening it is a request
-# to talk to the master, entering the title screen is not. name -> (call pattern, the file that
-# defines it, the one file that may call it).
+# The two master lanes fire when the player opens the server browser and nowhere else: opening it is
+# a request to talk to the master, entering the title screen is not. The relay measure fires while
+# the player's game is being listed. name -> (call pattern, the file that defines it, the one file
+# that may call it).
 REFRESH_CALLER = "ui/server_browser_surface.cpp"
 PLAYER_TRIGGERED = {
     "RefreshLatestVersion": (
@@ -86,6 +91,9 @@ PLAYER_TRIGGERED = {
     "thanks_list::RefreshFromMaster": (
         re.compile(r"\bthanks_list::RefreshFromMaster\s*\(\s*\)"),
         "coop/thanks/thanks_list.cpp", REFRESH_CALLER),
+    "relay_ping::Measure": (
+        re.compile(r"\brelay_ping::Measure\s*\("),
+        "coop/net/relay_ping.cpp", "coop/net/lobby_create.cpp"),
 }
 
 # --- classes 3 and 4: the raw socket and the ICE credentials -----------------
@@ -139,6 +147,9 @@ HTTP_CLIENT = "coop/net/http_client.cpp"
 SIGNALING_CLIENT = "coop/net/signaling_client.cpp"
 SIGNALING_RESOLVE = "coop/net/signaling_resolve.cpp"
 SIGNALING_PAIR = {SIGNALING_CLIENT, SIGNALING_RESOLVE}
+# The host's measure of the relays its master lists: UDP to those relays' own ports, made only while a
+# hosted game's lobby is being created.
+RELAY_PING = "coop/net/relay_ping.cpp"
 # name -> (call pattern, the files that may call it). The resolvers live in the resolve file and
 # WSAStartup in the client, which is where each is today; the others have no caller, and the
 # signaling pair is the only place one could be admitted.
@@ -146,7 +157,7 @@ OTHER_WAYS_OUT = {
     "WinHttp*": (re.compile(r"\bWinHttp[A-Z]\w*\s*\("), {HTTP_CLIENT}),
     "getaddrinfo / GetAddrInfo* / gethostbyname": (
         re.compile(r"\b(?:getaddrinfo|GetAddrInfo\w*|gethostbyname)\s*\("), {SIGNALING_RESOLVE}),
-    "WSAStartup": (re.compile(r"\bWSAStartup\s*\("), {SIGNALING_CLIENT}),
+    "WSAStartup": (re.compile(r"\bWSAStartup\s*\("), {SIGNALING_CLIENT, RELAY_PING}),
     "DnsQuery*": (re.compile(r"\bDnsQuery\w*\s*\("), SIGNALING_PAIR),
     "InternetOpen*": (re.compile(r"\bInternetOpen\w*\s*\("), SIGNALING_PAIR),
     "URLDownload*": (re.compile(r"\bURLDownload\w*\s*\("), SIGNALING_PAIR),
@@ -156,6 +167,7 @@ MAY_CONTACT = re.compile(r"\bonline_services::MayContact\s*\(")
 PRESENT_CALLS = {
     HTTP_CLIENT: [(MAY_CONTACT, "online_services::MayContact(")],
     SIGNALING_RESOLVE: [(MAY_CONTACT, "online_services::MayContact(")],
+    "coop/net/lobby_create.cpp": [(MAY_CONTACT, "online_services::MayContact(")],
     "coop/net/master_slots.cpp": [(re.compile(r"\bonline_services::On\s*\("), "online_services::On(")],
 }
 
@@ -217,10 +229,9 @@ def main() -> int:
     for name, (_pattern, definer, caller) in PLAYER_TRIGGERED.items():
         callers = lane_callers[name] - {definer}
         if callers != {caller}:
-            fails.append(f"{name} callers are {sorted(callers) or '[]'}; it must be triggered "
-                         f"from {caller} and nowhere else (b349de42: the update check used to "
-                         f"fire at boot and on every menu entrance, so the master learned the "
-                         f"player's address before they asked it anything).")
+            fails.append(f"{name} callers are {sorted(callers) or '[]'}; it must be called "
+                         f"from {caller} and nowhere else: it gives an outside server the "
+                         f"player's address, which only what the player did may ask for.")
 
     for rel, calls in PRESENT_CALLS.items():
         for pattern, label in calls:

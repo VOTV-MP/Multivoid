@@ -33,7 +33,8 @@ struct Driven {
     bool                  resend   = false;  // a joiner needs the pose again, moved or not
     bool                  unreadSaid = false;  // the unreadable-location line went out for this row
     bool                  dead     = false;  // closed this tick; erased after the pass
-    CoastCause            cause    = CoastCause::Verb;   // who asked for this coast; Pried and Woken keep the sleep rule
+    CoastCause            cause    = CoastCause::Verb;   // who asked for this coast
+    bool                  toSleep  = false;  // the row waits for its body's sleep, whatever its cause is now
     uint32_t              leaderEid = 0;     // a Joined row: the element id of the prop whose drive it joined
     ue_wrap::FVector      sentLoc{};
     ue_wrap::FRotator     sentRot{};

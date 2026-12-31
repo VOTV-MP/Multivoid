@@ -33,8 +33,9 @@ void Install(bool isClient);
 // is every ambient spawn the world makes for itself. Game thread.
 // A fun gun's own bullet function (prop_funGun_C's fireBulletPrimary or fireBulletSecondary, or a gun of its family that
 // overrides one) is a spawn verb too: the prop it fires (the flare gun's flare, the nerf gun's dart, the prop gun's prop)
-// is a player's birth. A shot actor of the shots lane (the rocket, the sticky bomb, the crossbow's bolt) is not: it
-// stays the shooter's own and watchers see a show copy (coop/shots).
+// is a player's birth. So is what the player's own body leaves: its poo effect's poo, a toilet's poo or kidney stone, a
+// bucket's poo (the graphs of effect_poo_C, toilet_C and prop_bucket_C). A shot actor of the shots lane (the rocket, the
+// sticky bomb, the crossbow's bolt) is not: it stays the shooter's own and watchers see a show copy (coop/shots).
 // So is a function of the Photography Plus mod by which a player makes a thing by hand (coop/photo/photo_story).
 // `born` is the actor that callback is looking at: while an ATV's unscrew of its battery runs (below), the battery prop it
 // spawns is recorded and still reported as no player's birth. Game thread.

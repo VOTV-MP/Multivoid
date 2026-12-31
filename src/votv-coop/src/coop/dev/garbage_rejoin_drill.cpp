@@ -13,10 +13,10 @@
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -31,10 +31,11 @@ namespace {
 
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
-namespace GT = ue_wrap::game_thread;
+namespace sg = ue_wrap::script_gate;
 namespace RV = coop::rig_verdict;
 
-UE_FACT_FN(kRowRanTick, "dev.garbage_rejoin_drill", L"prop_garbageContainer_C", L"ReceiveTick", Dispatch);
+UE_FACT_FN(kRowRanTick, "dev.garbage_rejoin_drill", L"prop_openContainer_C", L"ReceiveTick", Declared);
+constexpr int kTagRanTick = 0x47524A54;   // 'GRJT'
 
 constexpr const char*    kTag = "garbage-rejoin";
 constexpr const wchar_t* kClass = L"prop_garbageContainer_C";
@@ -64,10 +65,10 @@ bool IsEnabled() {
     return s;
 }
 
-// A cancelled body never reaches a post observer, so a call here is a body that ran.
-void OnTickRan(void* self, void* /*function*/, void* /*params*/) {
-    if (!g_count.load(std::memory_order_relaxed)) return;
-    void* const cls = R::ClassOf(self);
+// The script gate skips every post of a cancelled body, so a call here is a body that ran.
+void OnTickRan(const sg::Call& c) {
+    if (!g_count.load(std::memory_order_relaxed) || !c.object) return;
+    void* const cls = R::ClassOf(c.object);
     if (cls && R::NameEquals(R::NameOf(cls), kClass)) g_ran.fetch_add(1, std::memory_order_relaxed);
 }
 
@@ -111,17 +112,18 @@ void ClientTick() {
     case Step::Life1Ready: {
         if (!WorldReady()) return;
         g_first = ue_wrap::object_index::ClassByName(kClass);
-        if (g_first) {
-            g_firstSlot = R::SlotOf(g_first);
-        }
-        if (g_first && !g_observing) {
-            const ue_wrap::facts::Resolved fn = ue_wrap::facts::ResolveOn(kRowRanTick, g_first);
-            g_observing = fn && GT::RegisterPostObserver(fn, &OnTickRan);
-        }
-        if (!g_observing) {
+        if (!g_first) {
             if (!g_stepMs) Next(Step::Life1Ready);
-            else if (Expired()) End(RV::Outcome::Invalid, "no garbage container's ReceiveTick could be observed");
+            else if (Expired()) End(RV::Outcome::Invalid, "the garbage container's class never loaded");
             return;
+        }
+        g_firstSlot = R::SlotOf(g_first);
+        if (!g_observing) {
+            g_observing = sg::WatchName(kRowRanTick, kTagRanTick, nullptr, &OnTickRan);
+            if (!g_observing) {
+                End(RV::Outcome::Invalid, "the script gate took no watch on the open container's tick");
+                return;
+            }
         }
         g_cancels0 = coop::garbage_sync::ContainerCancels();
         g_ran.store(0, std::memory_order_relaxed);

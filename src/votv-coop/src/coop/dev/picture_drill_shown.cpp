@@ -6,7 +6,8 @@
 // uses). At the POST of a copy's paint the gate has run under the name the copy holds, so a held picture's piece that shows any
 // other texture then is a FAIL, said at once. A piece whose picture has not landed, whose row is not here or whose material does
 // not read yet says nothing: the gate repaints it when its picture lands, and that paint is the next POST. A bound only says
-// INVALID, for a picture that never lands.
+// INVALID, for a picture that never lands. Once every piece shows its picture, each one's pixels are judged too
+// (picture_drill_pixels.cpp), and nothing is passed or gone on from until they are.
 
 #include "picture_drill_detail.h"
 
@@ -49,6 +50,7 @@ uint32_t g_word2 = 0, g_idw2 = 0;
 constexpr uint32_t kWhyPieces = 32;
 enum Why : uint8_t { kNoWait, kNoCopy, kNotUnderName, kNotReplaced, kNotLanded, kNoMaterial, kOtherTexture };
 uint8_t g_why[kWhyPieces] = {};
+CPD::Row g_rows[kWhyPieces];   // the row each shown piece was judged to show
 
 bool NewWhy(uint32_t i, Why why) {
     if (i >= kWhyPieces || g_why[i] == why) return false;
@@ -99,8 +101,20 @@ void SayJoinCoverage() {
     Fact("join coverage: %u copies took their name before their row", early);
 }
 
+// Which of the host's fixtures a shown picture is: in the second look of hostrefresh the host wrote its file again.
+int Variant() { return g_second && CurrentArm() == Arm::Hostrefresh ? 1 : 0; }
+
+// The pixels of every shown piece's picture, asked as a piece shows and again each tick until the store's file is written.
+// False while one waits for that file, or once a verdict is said.
+bool ShownPixelsRight() {
+    for (uint32_t i = 0; i < g_count && i < kWhyPieces; ++i)
+        if ((g_shown & (1u << i)) != 0 && !PixelsRight(g_rows[i], Variant())) return false;
+    return true;
+}
+
 void Settle() {
     if (Ended() || !g_count || Popcount(g_shown) != g_count) return;
+    if (!ShownPixelsRight()) return;   // asked again each tick by JudgeTick
     if (CurrentArm() == Arm::Join) SayJoinCoverage();
     if (IsRefreshArm() && !g_second) {
         g_first = true;   // the first look of a refresh arm is no verdict: the client's tick goes on to the refresh
@@ -188,11 +202,13 @@ void JudgeCopy(uint32_t i, void* copy, bool atPaint) {
                  name.c_str(), tex, held);
         return;
     }
+    if (i < kWhyPieces) g_rows[i] = row;
     if ((g_shown & (1u << i)) == 0) {
         g_shown |= 1u << i;
         g_lastShownAt = Now();
         Fact("piece %u (eid %u, '%ls', list %u) shows the texture its store holds for the host's id", i, EidOfWord(word), name.c_str(),
              static_cast<unsigned>(list));
+        PixelsRight(row, Variant());   // a wrong texel ends the run now; a file not yet written is asked for again each tick
     }
 }
 
@@ -286,13 +302,17 @@ void JudgeBegin() {
 }
 
 void JudgeTick() {
-    if (!Ended() && g_count && Now() - g_since > kBoundMs)
+    if (Ended() || !g_count) return;
+    ShownPixelsRight();   // a shown piece's file that was not written when it showed
+    if (Ended()) return;
+    if (Popcount(g_shown) == g_count) return Settle();   // held for the pixels, which have their own bound
+    if (Now() - g_since > kBoundMs)
         Invalid("a picture never landed on its copy (%u of %u pieces show theirs)", Popcount(g_shown), g_count);
 }
 
 bool FirstLookDone() { return g_first; }
 
-bool SecondLookDone() { return g_second && g_count && Popcount(g_shown) == g_count; }
+bool SecondLookDone() { return g_second && g_count && Popcount(g_shown) == g_count && ShownPixelsRight(); }
 
 void JudgeDecided() {
     g_decided = true;

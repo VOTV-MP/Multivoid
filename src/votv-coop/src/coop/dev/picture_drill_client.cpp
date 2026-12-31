@@ -386,6 +386,7 @@ void ClientTick(N::Session& s) {
             Late("the host's two pictures were never both held here", kBoundMs);
             return;
         }
+        if (!PixelsRight(r0, 0) || !PixelsRight(g_picked, 0)) return;   // where each is first held; its own bound while a file waits
         void* tex = nullptr;
         if (!PP::ReadTexture(c, tex) || tex != CPD::HeldTexture(r0.id)) {
             Late("the copy never showed picture 0's texture", kBoundMs);
@@ -464,6 +465,7 @@ void ClientTick(N::Session& s) {
             Late("picture 1 never landed here, or the host never answered picture 0's Want", kBoundMs);
             return;
         }
+        if (!PixelsRight(g_picked, 0)) return;
         const size_t out = CPD::Outstanding(), waiting = CPD::Waiting();
         const uint32_t denied = CPD::DenialsTaken();
         Fact("picture 1 landed: %zu ask(s) outstanding, %zu waiting, %u denial(s) taken, %u Want(s) sent", out, waiting, denied, CPD::WantsSent());

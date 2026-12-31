@@ -60,6 +60,9 @@ unsigned g_verbFromOther = 0;   // ... by anything else (lib_C::replaceProp, com
 R::FName g_toolUberName{0, 0};    // "ExecuteUbergraph_tool_spawn"
 R::FName g_sawUberName{0, 0};     // "ExecuteUbergraph_prop_hacksaw"
 R::FName g_pryEndName{0, 0};      // "End"
+R::FName g_pooUberName{0, 0};     // "ExecuteUbergraph_effect_poo"
+R::FName g_toiletUberName{0, 0};  // "ExecuteUbergraph_toilet"
+R::FName g_bucketUberName{0, 0};  // "ExecuteUbergraph_prop_bucket"
 
 // Is `fn` a function named `name` whose owner (a UFunction's Outer is its declaring class) is
 // called `className`? Both compares are allocation-free: the FName pair is two ints, and the
@@ -88,6 +91,15 @@ bool GunShotFrame(void* fn) {
     for (void* c = R::OuterOf(fn); c; c = R::SuperStructOf(c))
         if (R::NameEquals(R::NameOf(c), L"prop_funGun_C")) return true;
     return false;
+}
+
+// What the player's own body leaves: the poo of its poo effect, a poo or a kidney stone of a toilet it uses, the poo of a
+// bucket it uses. Each act runs on that player's game alone. A bucket's graph also makes the water it pours, on its own tick
+// on every peer, so of a bucket only the poo counts.
+bool OwnBodyFrame(void* fn, void* born) {
+    if (FunctionIs(fn, g_pooUberName, L"effect_poo_C") || FunctionIs(fn, g_toiletUberName, L"toilet_C")) return true;
+    return FunctionIs(fn, g_bucketUberName, L"prop_bucket_C") && born &&
+           R::NameEquals(R::NameOf(R::ClassOf(born)), L"prop_poo_Child_C");
 }
 
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
@@ -152,6 +164,12 @@ void Install(bool isClient) {
         g_sawUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_prop_hacksaw");
     if (g_pryEndName.ComparisonIndex == 0)
         g_pryEndName = ue_wrap::fname_utils::StringToFName(L"End");
+    if (g_pooUberName.ComparisonIndex == 0)
+        g_pooUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_effect_poo");
+    if (g_toiletUberName.ComparisonIndex == 0)
+        g_toiletUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_toilet");
+    if (g_bucketUberName.ComparisonIndex == 0)
+        g_bucketUberName = ue_wrap::fname_utils::StringToFName(L"ExecuteUbergraph_prop_bucket");
 
     ue_wrap::facts::Resolved gamemodeSpawn;
     if (!g_gamemodeSpawnFn) {
@@ -254,7 +272,9 @@ bool BirthIsPlayerAuthored(void* born) {
                 "a player's");
         return !s_pryUnadmitted;
     }
-    return false;
+    // The drill's red arm: what a player's own body leaves is not admitted (a developer knob, off).
+    static const bool s_bodyUnadmitted = coop::config::ResolveFlag(coop::config_registry::rows::poo_authorship_off);
+    return !s_bodyUnadmitted && OwnBodyFrame(const_cast<void*>(caller), born);
 }
 
 // The record an unscrew's POST never took (a fault or a cancel skips one): its battery prop is this client's ghost, so it is

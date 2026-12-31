@@ -4,7 +4,9 @@
 
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
+#include "coop/session/net_pump.h"
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/log.h"
 
 #include "ue_wrap/core/object_index.h"
@@ -416,6 +418,15 @@ bool SharedTarget(void* actor, coop::element::ElementType type, coop::element::E
     eid = EL::Registry::Get().EidForActor(actor);
     const EL::Element* const el = eid != EL::kInvalidId ? EL::Registry::Get().Get(eid) : nullptr;
     return el && el->IsMirror() && el->GetType() == type;
+}
+
+bool NotBoundYet(void* actor, void* inWorld) {
+    namespace EL = coop::element;
+    const EL::ElementId eid = EL::Registry::Get().EidForActor(actor);
+    if (eid != EL::kInvalidId && EL::Registry::Get().Get(eid)) return false;
+    if (coop::net_pump::IsInAnnouncedWorld(inWorld)) return false;
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
+    return !key.empty() && key != L"None";
 }
 
 }  // namespace coop::prop_act_families

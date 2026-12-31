@@ -222,13 +222,7 @@ int ReadSensorOverlaps(void* door, void** out, int maxOut) {
 bool ReadSensorBox(void* door, FVector& centre, FVector& halfExtent) {
     if (!door || g_sensorOff < 0) return false;
     void* sensor = *reinterpret_cast<void* const*>(reinterpret_cast<const char*>(door) + g_sensorOff);
-    if (!sensor || !R::IsLive(sensor)) return false;
-    void* cls = R::ClassOf(sensor);
-    void* fn = cls ? R::FindDispatchFunctionCached(cls, L"GetScaledBoxExtent") : nullptr;
-    if (!fn) return false;
-    ParamFrame f(fn);
-    if (!f.valid() || !Call(sensor, f)) return false;
-    halfExtent = f.Get<FVector>(L"ReturnValue");
+    if (!ue_wrap::engine::TryGetScaledBoxExtent(sensor, halfExtent)) return false;
     centre = ue_wrap::engine::GetComponentLocation(sensor);
     return true;
 }

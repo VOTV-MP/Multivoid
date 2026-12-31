@@ -102,6 +102,13 @@ bool Same(const char* a, const char* b) { return a == nullptr || b == nullptr ? 
 
 }  // namespace
 
+// A NickChange of slot 1 that says `len` bytes and carries `held`.
+static Bytes NickOf(uint8_t len, size_t held) {
+    Bytes b{1, len};
+    b.insert(b.end(), held, 'n');
+    return b;
+}
+
 bool RunSelftest() {
     static std::once_flag once;
     static bool verdict = false;
@@ -130,6 +137,17 @@ bool RunSelftest() {
             {"colour: slot 255", CheckNickColor, E, {255, 1, 9, 8, 7}, "slot"},
             {"colour: legacy takes a byte more", CheckNickColor, L, {2, 1, 9, 8, 7, 0}, nullptr},
             {"colour: legacy takes flag 2", CheckNickColor, L, {2, 2, 9, 8, 7}, nullptr},
+
+            {"name: well-formed", CheckNick, E, {1, 3, 'A', 'n', 'n'}, nullptr},
+            {"name: the longest", CheckNick, E, NickOf(80, 80), nullptr},
+            {"name: past the cap", CheckNick, E, NickOf(81, 81), "length"},
+            {"name: no bytes", CheckNick, E, {1, 0}, "length"},
+            {"name: one byte long", CheckNick, E, NickOf(3, 4), "size"},
+            {"name: one byte short", CheckNick, E, NickOf(3, 2), "size"},
+            {"name: no length", CheckNick, E, {1}, "size"},
+            {"name: empty", CheckNick, E, {}, "size"},
+            {"name: slot 255", CheckNick, E, {255, 1, 'A'}, "slot"},
+            {"name: legacy takes a byte more", CheckNick, L, NickOf(3, 4), nullptr},
 
             {"skin: a pak", CheckSkin, E, Skin(1, Record(2, 1, 3, 3)), nullptr},
             {"skin: a shipped one", CheckSkin, E, Skin(1, Record(2, 0, 0, 0)), nullptr},

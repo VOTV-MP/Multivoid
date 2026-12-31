@@ -48,7 +48,7 @@ using TU::Poll;
 using ue_wrap::FVector;
 
 const char* const kSteps[] = {"kept", "loading", "krampus", "slithers", "follower", "egg", "treehouse",
-                              "hound", "toolgun", "fireball", "toolactor", "ownfire", "thief", "rejoin"};
+                              "hound", "toolgun", "fireball", "toolactor", "ownfire", "tv", "thief", "rejoin"};
 
 std::vector<Kind> g_born;  // the kinds the host bore in front of the guest, for the rejoin
 uint32_t g_markers = 0;    // markers sent
@@ -512,6 +512,46 @@ bool Fireball() {
     return OnMarker("made", Kind::Fireball, sent);
 }
 
+// The host's spawner leaves him one TV, of one of two classes, and the guest one copy of it and none of the other.
+bool Tv() {
+    const std::string kinds = Num(static_cast<uint32_t>(Kind::TvFloor)) + " " + Num(static_cast<uint32_t>(Kind::TvFloor1));
+    if (!Turn("snap " + kinds, 120)) return false;
+    Seen before[2];
+    bool stood = false;
+    OnGT([&] {
+        FVector at{};
+        if (!Load(Kind::TvFloor) || !Load(Kind::TvFloor1) || !Near(300.f, 0.f, at)) return;
+        before[0] = Live(Kind::TvFloor);
+        before[1] = Live(Kind::TvFloor1);
+        stood = Stand(L"prop_tvSpawner_C", at) != nullptr;
+    });
+    std::vector<void*> born[2];
+    if (!stood || !Poll("the host's TV with its element", 30, [&] {
+            born[0] = NewSince(Kind::TvFloor, before[0]);
+            born[1] = NewSince(Kind::TvFloor1, before[1]);
+            const std::vector<void*>& one = born[0].empty() ? born[1] : born[0];
+            return !one.empty() && HasElement(one.front());
+        })) {
+        Invalid(stood ? "the host's spawner made no TV" : "no TV spawner could be stood");
+        return false;
+    }
+    if (born[0].size() + born[1].size() != 1) {
+        Fail("the host's spawner made %zu TVs", born[0].size() + born[1].size());
+        return false;
+    }
+    const Kind kind = born[0].empty() ? Kind::TvFloor1 : Kind::TvFloor;
+    const bool ok = Turn("tv " + Num(static_cast<uint32_t>(kind)), 120) && Turn("own tv", 120);
+    // The guest's own spawner is this step's too: nothing of it may reach the host.
+    size_t now = 0;
+    OnGT([&] {
+        now = NewSince(Kind::TvFloor, before[0]).size() + NewSince(Kind::TvFloor1, before[1]).size();
+        for (const std::vector<void*>& list : born)
+            for (void* const one : list) ue_wrap::engine::DestroyActor(one);
+    });
+    if (ok && now != 1) Fail("the host has %zu TVs after the guest's own spawner", now);
+    return ok && now == 1;
+}
+
 bool Thief() {
     if (!Turn("apart", 300)) return false;
     bool apart = false, unclaimed = false, stood = false;
@@ -607,6 +647,7 @@ bool Run(const std::string& step) {
     if (step == "fireball") return Fireball();
     if (step == "toolactor") return ToolActor();
     if (step == "ownfire") return Turn("own fire", 180);
+    if (step == "tv") return Tv();
     if (step == "thief") return Thief();
     return Rejoin();
 }

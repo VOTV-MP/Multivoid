@@ -105,7 +105,8 @@ struct Family {
     const wchar_t* const* targetClasses = nullptr;
     // CLIENT, HostRun only: a press is a wanted state, not an act on the copy's present one. Each press is a new request id whose
     // verb carries the wanted state (the base of a toggle is the newest pending one, prop_act_request::NewestWanted); a press that
-    // finds one pending for the same target supersedes it, and the superseded id's reply is counted and ignored.
+    // finds one pending for the same target supersedes it, and the superseded id's reply is counted and ignored. One given up or
+    // superseded is withdrawn, so the host may never run it.
     bool wanted = false;
     // HOST, HostRun or AtGrant only: the request is judged and run beside whatever the slot or another slot has reserved, and
     // reserves nothing (a churn's crank never touches a pour's fields).
@@ -230,5 +231,9 @@ void InstallFamilies();
 // CLIENT, for a family's PRE: whether `actor` is the shared mirror of an element of `type` (its eid returned), so the
 // client's verb on it is the host's to grant. A copy the host does not own (the client's own) is left to the game.
 bool SharedTarget(void* actor, coop::element::ElementType type, coop::element::ElementId& eid);
+
+// CLIENT, for a PRE whose target may be no mirror: whether it may still be the host's, not bound yet: a keyed actor with no
+// element before the world of `inWorld` (the call's object) is announced. A verb on it would run on this copy alone.
+bool NotBoundYet(void* actor, void* inWorld);
 
 }  // namespace coop::prop_act_families

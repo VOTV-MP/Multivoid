@@ -246,6 +246,7 @@ void PaperEnd(const wchar_t* claimKey, DO::EndCause cause, uint8_t) {
         UE_LOGI("object_content: paper %016llx: the claim is %s -- %s", static_cast<unsigned long long>(key),
                 cause == DO::EndCause::Lost ? "lost" : "expired",
                 inFlight ? "the picture on its way is judged by the host" : lost ? "the drawing is not sent" : "nothing is owed");
+        if (lost) dev::Note(dev::Event(dev::Seen::Unsent, kKind, key));
         if (lost) Hint(l10n::T("Your drawing on this paper was not saved."));
         return;
     }
@@ -327,6 +328,11 @@ void OnSendEnd(Key key, bool applied) {
         UE_LOGI("object_content: paper %016llx: the picture was not applied -- the host's paper comes back",
                 static_cast<unsigned long long>(key));
     MaybeDrop(key);
+}
+
+bool WriteWaits(Key key) {
+    wchar_t claimKey[kClaimKeyCap];
+    return !dev::Red().newClaimEarly && ClaimKeyOf(key, claimKey, kClaimKeyCap) && DO::LocalClaimUnanswered(claimKey);
 }
 
 bool UnchangedSinceOpen(Key key, const coop::net::bulk::Bytes& bytes) {

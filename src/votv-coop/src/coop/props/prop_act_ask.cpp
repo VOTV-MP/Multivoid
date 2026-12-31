@@ -14,8 +14,8 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_lines.h"
+#include "coop/props/prop_save_data.h"  // ApplyParkedBeforeTake
 #include "coop/props/snack_act.h"
-#include "coop/session/net_pump.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_use.h"
@@ -101,11 +101,6 @@ constexpr uint8_t kEatAction = 4;
 // The trash lanes own the trash actors; a take or use of one is theirs.
 bool InTrashLane(void* actor) { return ue_wrap::prop::IsTrashActor(actor) || ue_wrap::prop::IsTrashBitsPile(actor); }
 
-bool HasKey(void* actor) {
-    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
-    return !key.empty() && key != L"None";
-}
-
 template <class T>
 bool ReadParam(R::ParamOffset& offset, const sg::Call& c, T& out) {
     const int32_t o = offset.Of(c.function);
@@ -190,9 +185,8 @@ Gate ClientGate(const sg::Call& c, void* target, bool (*destroys)(const sg::Call
     const EL::Element* el = eid != EL::kInvalidId ? EL::Registry::Get().Get(eid) : nullptr;
     // The row decides, never the key: a client-born spawn is keyed and rowless and is the client's own.
     if (el && el->IsMirror() && el->GetType() == EL::ElementType::Prop) return Gate::Ask;
-    // Before its world is announced a keyed prop with no row may be a shared one not bound yet, and a native take of
-    // it would duplicate it.
-    if (!el && !coop::net_pump::IsInAnnouncedWorld(c.object) && HasKey(target)) {
+    // A native take of a shared prop not bound yet would duplicate it.
+    if (coop::prop_act_families::NotBoundYet(target, c.object)) {
         ShowNotReady();
         return Gate::Cancel;
     }
@@ -234,6 +228,14 @@ sg::Verdict RunUnreadable(const ue_wrap::facts::Function& row, bool& said) {
     return sg::Verdict::Run;
 }
 
+// The host's own pocket or hold: a record that waits for its grip is written first, as the body carries off what the copy
+// holds. The uses that share HostPre leave the prop where it is, so the record goes on waiting there.
+sg::Verdict HostTake(void* target) {
+    const sg::Verdict v = HostPre(target);
+    if (v == sg::Verdict::Run) coop::prop_save_data::ApplyParkedBeforeTake(target);
+    return v;
+}
+
 // A take by the player's own hands or pocket: a puppet's body, a robot served for a client, runs untouched.
 sg::Verdict PrePocket(const sg::Call& c) {
     coop::net::Session* const s = LinkedSession();
@@ -243,7 +245,7 @@ sg::Verdict PrePocket(const sg::Call& c) {
     static bool sSaid = false;
     void* target = nullptr;
     const bool readable = ReadParam(sTarget, c, target);
-    if (s->role() == coop::net::Role::Host) return HostPre(target);
+    if (s->role() == coop::net::Role::Host) return HostTake(target);
     if (!readable) return RunUnreadable(kRowPocket, sSaid);
     EL::ElementId eid = EL::kInvalidId;
     const Gate g = ClientGate(c, target, nullptr, eid);
@@ -280,7 +282,7 @@ sg::Verdict PreHold(const sg::Call& c) {
     static bool sSaid = false;
     bool readable = true;
     void* const target = HoldTarget(c, readable);
-    if (s->role() == coop::net::Role::Host) return HostPre(target);
+    if (s->role() == coop::net::Role::Host) return HostTake(target);
     if (!readable) return RunUnreadable(kRowHold, sSaid);
     EL::ElementId eid = EL::kInvalidId;
     const Gate g = ClientGate(c, target, nullptr, eid);
@@ -469,30 +471,40 @@ uint16_t NextId() {
     return id;
 }
 
-// A wanted-state family's press: a request of its own under a new id, the one pending for the same target superseded. A
-// HostRun verb reserved nothing, so the superseded id has nothing to end: its reply, when it comes, is counted and ignored.
+// The player's line says the host could not be asked; the log says which ask it was.
+void SayNotSent(uint16_t id, PropActFamily family, uint32_t eid) {
+    UE_LOGW("prop_act: ask id %u (family %u, eid %u) was refused by the transport -- not sent", static_cast<unsigned>(id),
+            static_cast<unsigned>(family), static_cast<unsigned>(eid));
+}
+
+// A wanted-state family's press: a request of its own under a new id, the one pending for the same target superseded and
+// withdrawn: a reply already on its way is counted and ignored.
 // Deliberate divergence from MTA, which fails a second action while one is in flight (CGame.cpp:3350): a wanted-state press is the
 // player changing their mind, so the newest wins and the older answer is dropped.
 bool AskWanted(const Pending& filled, PropActFamily family) {
     if (!g_session) return false;
+    // What this press gives up goes first: each withdrawal is sent ahead of the new ask, so the host's queue has the room for it
+    // (one behind a commit the transport refused is sent after it).
+    while (const Pending* const old = NewestWanted(static_cast<uint8_t>(family), filled.eid)) {
+        detail::GiveUp(*old, true);
+        g_wanted.erase(g_wanted.begin() + (old - g_wanted.data()));
+    }
+    if (g_wanted.size() >= kMaxWanted) {
+        // The oldest is another target's, with no newer ask behind it: given up as one whose wait ran out.
+        detail::GiveUp(g_wanted.front(), false);
+        g_wanted.erase(g_wanted.begin());
+        if (!g_wantedFullSaid) {
+            g_wantedFullSaid = true;
+            UE_LOGW("prop_act: %zu wanted-state asks are pending -- the oldest is given up (said once)", kMaxWanted);
+        }
+    }
     const uint16_t id = NextId();
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
     if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        SayNotSent(id, family, filled.eid);
         ShowNotAsked();
         return false;
-    }
-    while (const Pending* const old = NewestWanted(static_cast<uint8_t>(family), filled.eid)) {
-        detail::AddExpired(*old, true);
-        g_wanted.erase(g_wanted.begin() + (old - g_wanted.data()));
-    }
-    if (g_wanted.size() >= kMaxWanted) {
-        detail::AddExpired(g_wanted.front(), true);
-        g_wanted.erase(g_wanted.begin());
-        if (!g_wantedFullSaid) {
-            g_wantedFullSaid = true;
-            UE_LOGW("prop_act: %zu wanted-state asks are pending -- the oldest is dropped, its reply ignored (said once)", kMaxWanted);
-        }
     }
     g_wanted.push_back(filled);
     Pending& rec = g_wanted.back();
@@ -500,6 +512,7 @@ bool AskWanted(const Pending& filled, PropActFamily family) {
     rec.id = id;
     rec.family = static_cast<uint8_t>(family);
     rec.sentMs = coop::net::NowMs();
+    rec.atSend = coop::net::ArrivalsFromHost();
     return true;
 }
 
@@ -525,6 +538,7 @@ bool AskInFlight(const Pending& filled, PropActFamily family, uint8_t depth) {
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
     if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        SayNotSent(id, family, filled.eid);
         ShowNotAsked();
         return false;
     }
@@ -534,6 +548,7 @@ bool AskInFlight(const Pending& filled, PropActFamily family, uint8_t depth) {
     rec.id = id;
     rec.family = static_cast<uint8_t>(family);
     rec.sentMs = coop::net::NowMs();
+    rec.atSend = coop::net::ArrivalsFromHost();
     return true;
 }
 
@@ -568,6 +583,7 @@ bool Ask(const Pending& filled, PropActFamily family) {
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
     if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        SayNotSent(id, family, filled.eid);
         ShowNotAsked();
         return false;
     }
@@ -576,6 +592,7 @@ bool Ask(const Pending& filled, PropActFamily family) {
     g_rec.id = id;
     g_rec.family = static_cast<uint8_t>(family);
     g_rec.sentMs = coop::net::NowMs();
+    g_rec.atSend = coop::net::ArrivalsFromHost();
     return true;
 }
 

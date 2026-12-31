@@ -59,6 +59,9 @@ struct Hooks {
     // Game thread: a WRITE's capture of `key` (this peer's own drawing, not a fan-out's) came back. True: `bytes` is the object as
     // its canvas opened, so nothing was drawn and nothing is sent; the write ends applied with no stream and no revision.
     bool (*unchangedSinceOpen)(Key key, const coop::net::bulk::Bytes& bytes) = nullptr;
+    // Game thread: a write of `key` is due. True: it stays armed (its claim has no answer yet, and the host refuses a picture of a
+    // peer that holds none); the kind's own bound ends one that waits too long.
+    bool (*writeWaits)(Key key) = nullptr;
 };
 
 struct Adapter {

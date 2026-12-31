@@ -2,8 +2,7 @@
 // inside a fire body, with the shot it belongs to. An entry holds its actor as a CachedObjRef, which carries the slot's
 // serial, so a recycled slot never answers for the actor that held it before. Liveness is read from the object array's
 // slot alone, at each Add: the entries whose actor is gone leave then. No object-index listener is taken: that table has no
-// free place, and a validated read needs none. When the table is full the oldest entry that is not a sticky bomb goes;
-// a sticky bomb goes only when every entry is one, since its blast is still to come and its entry is how the blast is named.
+// free place, and a validated read needs none. Eviction alone never queues a retirement.
 //
 // A sticky bomb's shot stays open on the host until the blast spends it, so a bomb that dies with no blast would hold one
 // of the host's open places for good. The registry keeps what is needed to say so: whether the blast ask of the shot was
@@ -27,8 +26,9 @@ struct Info {
 inline constexpr size_t kCap = 64;
 
 // Record `actor` as shot `info`. An older entry of the same address goes first (its slot was reused by this actor), then
-// every entry whose actor is no longer alive, then, if the table is still full, the oldest entry that is not a sticky bomb,
-// else the oldest. A sticky bomb whose entry goes while it lives is said once per loss, the first 20.
+// every entry whose actor is no longer alive. A full table reuses the oldest ordinary or spent entry.
+// If every slot belongs to a flying RPG or an open sticky bomb, the new entry is refused and counted (registryRefused);
+// a refused rocket is queued for TakeRetiredRpgs at once, so its watchers end its copy.
 void Add(void* actor, const Info& info);
 
 // The shot `actor` was recorded under, when it is still the actor the entry was made for (its slot alive and under the
@@ -41,6 +41,12 @@ bool IsLiveSeq(uint16_t seq);
 
 // The blast ask of shot `seq` was queued: its bomb's death is no longer a death without a blast.
 void MarkAsked(uint16_t seq);
+
+// Live RPGs belonging to this peer, in birth order. An RPG with an outstanding blast ask has ended its flight.
+using VisitRocket = void (*)(void* actor, uint16_t seq, void* context);
+void VisitFlyingRpgs(VisitRocket visit, void* context);
+bool WatchingRpgs();
+size_t TakeRetiredRpgs(uint16_t* out, size_t cap);
 
 // Whether a sticky bomb is held, or one's death awaits TakeRetired: the one test that costs nothing while there is none.
 bool WatchingStickies();

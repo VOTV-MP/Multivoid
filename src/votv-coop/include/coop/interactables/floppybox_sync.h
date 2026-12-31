@@ -25,8 +25,8 @@ namespace coop::floppybox_sync {
 
 void Install(coop::net::Session* session);
 
-// 1 Hz element sweep (pointer class gate; first-sight silent prime): client
-// derives tail ops vs the shadow -> host; host organic change -> canonical.
+// 1 Hz element sweep (pointer class gate; a client's first sight primes silently): client
+// derives tail ops vs the shadow -> host; host organic change, or a first sight of a box with discs -> canonical.
 void Tick();
 
 // FloppyBoxState chunks.
@@ -40,5 +40,9 @@ void OnDisconnect();
 // [dev] how many host canonicals this peer has applied to a bound box since its session began; a read-only
 // question for the late-join drill. Game thread.
 uint32_t AppliedCanonicals();
+
+// [dev] HOST: whether the lane holds box `eid` as told: it has seen it, and no refused canonical waits to be sent again.
+// A line said after this reads behind the box's canonical on the same lane. Read-only, for the fill drill. Game thread.
+bool Told(uint32_t eid);
 
 }  // namespace coop::floppybox_sync
