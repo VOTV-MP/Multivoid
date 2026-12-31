@@ -223,6 +223,23 @@ void Copying(const fs::path& root, int& passed, int& total) {
         check(owed && released && sets::Resolve(c.at, L"A_0") == sets::Resolved::Ready && Holds(c, L"A_0", kNew),
               "what a deleted save was owed is written into a copy that took its name");
     }
+    {
+        // The source gives no set: the copy's folder may not stay whole with a deleted save's set of its name.
+        Case c = Make(root, L"w-copy-nothing");
+        PutWhole(c, L"A", kNew);
+        PutWhole(c, L"A_0", kOld);
+        World world(Scope());
+        const HANDLE held = Hold(c.Slot(L"A") / record::kFileName, 0);
+        world.Duplicate(c.at, L"A", L"A_0", false);
+        std::string line;
+        const bool said = files::Slurp(c.Slot(L"A_0") / record::kFileName, line) &&
+                          line == "state=behind\nfrom=A\ncut=\nadopt=0\n";
+        const bool released = Release(held);
+        std::error_code ec;
+        check(released && said && sets::Resolve(c.at, L"A_0") == sets::Resolved::Ready &&
+                  !fs::exists(c.Slot(L"A_0") / kGuidFile, ec) && !ec,
+              "a copy that got no set keeps a deleted save's");
+    }
 }
 
 }  // namespace

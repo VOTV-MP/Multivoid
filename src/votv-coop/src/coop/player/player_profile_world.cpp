@@ -129,7 +129,11 @@ bool World::Follow(const sets::Slots& at, const std::wstring& written) {
 // back what has since gone into the world. A source whose own line is still owed passes that line on.
 void World::Mark(const sets::Slots& at, const std::wstring& source, const std::wstring& written) {
     const record::Record* const owedLine = owed_.MarkOf(source);
-    const record::Record line = owedLine ? *owedLine : sets::LineFor(at, source);
+    Say(at, written, owedLine ? *owedLine : sets::LineFor(at, source));
+}
+
+// By value: the line may be one the book holds, which the book's own change would move.
+void World::Say(const sets::Slots& at, const std::wstring& written, record::Record line) {
     if (sets::Mark(at, written, line)) {
         owed_.Unmark(written);
         return;
@@ -275,9 +279,16 @@ void World::Duplicate(const sets::Slots& at, const std::wstring& from, const std
     }
     Release(to);
     Retry(at, ours);  // what the source is owed is written before the copy is made
-    if (owed_.MarkOf(from)) {
-        Mark(at, from, to);  // the source's own folder does not say yet that it is behind
-    } else if (!sets::Duplicate(at, from, to)) {
+    const record::Record* const owedLine = owed_.MarkOf(from);  // the source's folder does not say yet it is behind
+    if (owedLine || !sets::Duplicate(at, from, to)) {
+        // The copy's set is not to be had from its source now. Its folder may still hold the set of a deleted save of the
+        // name, which is nobody's: it says that its set is the source's, and the next load of the copy resolves that.
+        record::Record line = owedLine ? *owedLine : sets::LineFor(at, from);
+        if (sets::SameSlot(line.from, to)) {  // the source was behind that deleted save itself
+            line.from = from;
+            line.cut.clear();
+        }
+        Say(at, to, std::move(line));
         UE_LOGW("player_profile: the stored inventories of the save '%s' did not go beside its copy '%s'",
                 ue_wrap::log::Text(from).c_str(), ue_wrap::log::Text(to).c_str());
     }
