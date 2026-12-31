@@ -11,6 +11,7 @@
 #include "coop/dev/end_drill.h"        // the two destroys' arrivals (the end drill's count)
 #include "coop/dev/pile_take_drill.h"  // NoteWireSpawn (the pile take drill's count of pieces)
 #include "coop/element/quiescence_drain.h"  // the pending position corrections
+#include "coop/props/placed_end_wait.h"  // a spawn of a prop this client took back
 #include "coop/props/prop_element_tracker.h"  // SessionIsHost
 #include "coop/props/remote_prop.h"
 #include "coop/props/remote_prop_spawn.h"
@@ -22,6 +23,25 @@
 #include <cstring>
 
 namespace coop::event_feed {
+
+namespace {
+
+void ApplySpawn(const net::PropSpawnPayload& p, int senderPeerSlot, void* localPlayer) {
+    // The host saying an identity is alive now retires that identity's deferred destroy. PropSpawn
+    // and PropDestroy share the Default lane in order, and the host's snapshot drain re-validates
+    // liveness per row, so a spawn received after a destroy is newer: applying the older destroy at
+    // quiescence would kill the re-creation. Taken here, at the wire edge, since OnSpawn is also
+    // replayed with an older arrival's payload (kerfur adoption), which proves nothing about order.
+    // The deferred table is the client's.
+    if (!coop::prop_element_tracker::SessionIsHost())
+        coop::element::quiescence_drain::RetirePendingDestroyFor(p);
+    remote_prop_spawn::OnSpawn(p, senderPeerSlot, localPlayer);
+    coop::dev::pile_take_drill::NoteWireSpawn(p, senderPeerSlot);   // [dev] a latched read when off
+    // Advance the join loading bar; outside a join this is one relaxed atomic load.
+    coop::join_progress::NotePropApplied();
+}
+
+}  // namespace
 
 bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMessage& msg, void* localPlayer) {
     switch (msg.kind) {
@@ -102,18 +122,9 @@ bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMess
         }
         // Stale-generation defence lives in the packet header's sender epoch, latched in
         // Session::HandleMessage.
-        // The host saying an identity is alive now retires that identity's deferred destroy. PropSpawn
-        // and PropDestroy share the Default lane in order, and the host's snapshot drain re-validates
-        // liveness per row, so a spawn received after a destroy is newer: applying the older destroy at
-        // quiescence would kill the re-creation. Taken here, at the wire edge, since OnSpawn is also
-        // replayed with an older arrival's payload (kerfur adoption), which proves nothing about order.
-        // The deferred table is the client's.
-        if (!coop::prop_element_tracker::SessionIsHost())
-            coop::element::quiescence_drain::RetirePendingDestroyFor(p);
-        remote_prop_spawn::OnSpawn(p, msg.senderPeerSlot, localPlayer);
-        coop::dev::pile_take_drill::NoteWireSpawn(p, msg.senderPeerSlot);   // [dev] a latched read when off
-        // Advance the join loading bar; outside a join this is one relaxed atomic load.
-        coop::join_progress::NotePropApplied();
+        // A prop this client placed and took back is judged by the host's answer, not by its key.
+        if (session.role() == net::Role::Client && coop::props::placed_end_wait::Hold(p)) break;
+        ApplySpawn(p, msg.senderPeerSlot, localPlayer);
         break;
     }
     case net::ReliableKind::PropDestroy: {
@@ -144,6 +155,19 @@ bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMess
                     "(out of both ranges) -- dropping", p.elementId);
             break;
         }
+        if (session.role() == net::Role::Client && msg.senderPeerSlot == 0 &&
+            (p.flags & net::propdestroy_flags::kAnswersKeyOnly)) {
+            // The element is ended by its id alone: its key may name a prop this client has placed since.
+            net::PropDestroyPayload byId{};
+            byId.elementId = p.elementId;
+            if (byId.elementId != 0) {
+                coop::props::bracket_position_wait::OnDestroy(byId.elementId, byId.key);
+                remote_prop::OnDestroy(byId, localPlayer, msg.senderPeerSlot);
+            }
+            for (const net::PropSpawnPayload& kept : coop::props::placed_end_wait::TakeAnswered(p))
+                ApplySpawn(kept, msg.senderPeerSlot, localPlayer);
+            break;
+        }
         // localPlayer is passed so OnDestroy can release a held physics-handle grab of the doomed
         // actor before K2_DestroyActor; the handle would otherwise read a dangling component next
         // frame.
@@ -151,17 +175,24 @@ bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMess
         coop::dev::end_drill::NoteWirePropDestroy(p.elementId);   // [dev] the end drill's count, a latched read when off
         // A spawn waiting for the snapshot bracket's end is dropped by its own eid, or by its key for a key-only destroy.
         coop::props::bracket_position_wait::OnDestroy(p.elementId, p.key);
+        if (coop::props::placed_end_wait::OnElementEnded(p.elementId)) break;   // a client's; nothing waits on the host
         const coop::element::ElementId ended = remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);
-        // A client that places a prop and at once spends it (a reel or a drive into its slot) destroys it before the host's spawn
-        // of it is there, so its destroy names no element. The spawn then makes the client a copy nobody else has, and another
-        // client one too when the relayed destroy overtook the spawn. End it on every client by its element, behind the spawn on
-        // the same lane; a client with no such copy drops it. No key: a prop placed anew under it is another incarnation.
-        if (session.role() == net::Role::Host && msg.senderPeerSlot > 0 && ended != 0 && ended != coop::element::kInvalidId) {
-            net::PropDestroyPayload back{};
-            back.elementId = ended;
-            session.SendReliable(net::ReliableKind::PropDestroy, &back, sizeof(back));
-            UE_LOGI("event_feed: slot %d spent a placed prop before its element reached them -- told all eid=%u ended",
-                    static_cast<int>(msg.senderPeerSlot), static_cast<unsigned>(ended));
+        // A client that places a prop and takes it back (a pocket, a reel into its slot) before the host's spawn of it is there
+        // names no element. It gets the answer, which its wait judges that spawn by (coop/props/placed_end_wait). The others
+        // get the end by its element, behind the spawn on the same lane, since the relayed destroy may have overtaken it.
+        if (session.role() == net::Role::Host && msg.senderPeerSlot > 0 && p.elementId == 0 && p.key.len != 0) {
+            net::PropDestroyPayload answer{};
+            answer.key = p.key;
+            answer.elementId = ended == coop::element::kInvalidId ? 0u : ended;
+            answer.flags = net::propdestroy_flags::kAnswersKeyOnly;
+            session.SendReliableToSlot(msg.senderPeerSlot, net::ReliableKind::PropDestroy, &answer, sizeof(answer));
+            if (answer.elementId != 0) {
+                net::PropDestroyPayload gone{};
+                gone.elementId = answer.elementId;
+                session.SendReliable(net::ReliableKind::PropDestroy, &gone, sizeof(gone), msg.senderPeerSlot);
+                UE_LOGI("event_feed: slot %d took back a placed prop before its element reached them -- eid=%u ended for all",
+                        static_cast<int>(msg.senderPeerSlot), static_cast<unsigned>(ended));
+            }
         }
         break;
     }

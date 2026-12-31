@@ -3381,13 +3381,20 @@ inline constexpr uint8_t kLiveState       = 0x40;
 inline constexpr uint8_t kPried           = 0x80;
 }  // namespace propspawn_flags
 
+// PropDestroyPayload::flags.
+namespace propdestroy_flags {
+// HOST->the client whose destroy named a key and no element: the answer to it. The element is the one it ended, 0 for none.
+inline constexpr uint8_t kAnswersKeyOnly = 0x01;
+}  // namespace propdestroy_flags
+
 // A prop death (PropDestroy): the key, and the sender's element id for the mirror binding. The
 // sender's destroy observer captures the key before the engine destroys the actor.
 struct PropDestroyPayload {
     WireKey  key;
     // The prop's element id in the sender's range; 0 = none. The receiver drains the mirror binding.
     uint32_t elementId;       // 4
-    uint32_t _pad;            // 4 -- alignment
+    uint8_t  flags;           // 1 -- propdestroy_flags
+    uint8_t  _pad[3];         // 3 -- alignment
 };
 static_assert(sizeof(PropDestroyPayload) == 40, "PropDestroyPayload must be 40 bytes");
 

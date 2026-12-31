@@ -177,7 +177,7 @@ void OnDisconnectForSlot(int peerSlot);
 // a freed body; the release is gated on the player's grabbing actor being this actor, so it
 // no-ops in the common case. `senderSlot` is the peer whose destroy it is.
 // The element that ended here, when the payload named none and its key found one; else kInvalidId. On the host that is a
-// placed prop the sender ended before its element reached them: they are still to be told (event_dispatch_entity).
+// placed prop the sender ended before its element reached them: they are still to be told (event_dispatch_prop_life).
 coop::element::ElementId OnDestroy(const coop::net::PropDestroyPayload& payload, void* localPlayer, int senderSlot);
 
 // A lane that must know what a peer's destroy took hears it here, as this peer applies it: the
