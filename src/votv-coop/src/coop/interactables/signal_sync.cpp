@@ -83,7 +83,6 @@ const char* WhyWaits() {
 }
 RP::RowPen g_pen{"signal_sync", &WhyWaits};
 bool Parking() { return Unsettled() || g_pen.Parked() > 0; }
-bool g_wasParking = false;   // last tick rows waited or the lane could take none: held deletes stood still
 bool g_refusedSaid = false;  // a relayed row refused at the pen's bound was said; unsaid once the pen empties
 
 coop::net::RefusalTally g_refusals{"signal_sync"};
@@ -399,9 +398,7 @@ void Tick() {
     if (!Unsettled()) g_pen.Drain(&Replay, kDrainPerTick);
     if (g_pen.Parked() == 0) g_refusedSaid = false;
     const auto now = Clock::now();
-    const bool parking = Parking();
-    if (g_wasParking && !parking) g_pen.RestampDeletes(now);
-    g_wasParking = parking;
+    g_pen.TickDeletes(Parking(), now);
     g_refusals.Flush(now);  // a burst's summed line once its window has passed
     if (now < g_nextPoll) return;
     g_nextPoll = now + kPollInterval;
@@ -422,7 +419,6 @@ void Tick() {
     }
 
     g_assembler.Sweep(now, kAssemblyTTL);
-    if (!g_wasParking) g_pen.ExpireDeletes(now);
     for (auto it = g_applied.begin(); it != g_applied.end();) {
         if (now - it->at > kAssemblyTTL) it = g_applied.erase(it);
         else ++it;
@@ -572,7 +568,6 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // end clears it, so an aborted joiner's rows never drain into a new session's world.
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd || coop::dev::row_pen_hold::EdgeOffRed()) {
         g_pen.Clear();
-        g_wasParking = false;
         g_refusedSaid = false;
     }
     g_refusals.Clear();

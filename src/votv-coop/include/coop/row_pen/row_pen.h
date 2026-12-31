@@ -38,7 +38,7 @@ using WhyFn = const char* (*)();
 class RowPen {
 public:
     // `lane` is the name the pen's log lines start with; the pointer is kept, not the text copied.
-    RowPen(const char* lane, WhyFn why) : lane_(lane), why_(why) {}
+    RowPen(const char* lane, WhyFn why);
     RowPen(const RowPen&) = delete;
     RowPen& operator=(const RowPen&) = delete;
 
@@ -53,13 +53,11 @@ public:
     // Whether an arriving append of this content meets a held delete; the delete goes with it.
     bool ConsumeDelete(uint64_t hash);
 
-    // The held deletes past their time go, each said.
-    void ExpireDeletes(Clock::time_point now);
-
-    // A held delete's clock stands still while its append may be waiting for the lane: the lane stops
-    // expiring while anything is parked or it cannot take a line, and on its way back gives every held
-    // delete a full hold again, from now.
-    void RestampDeletes(Clock::time_point now);
+    // The held deletes' clock, once a tick of the lane. `waiting` says that anything is parked or the lane
+    // cannot take a line: a held delete's append may be among those lines, so the clock stands still, and at
+    // the first tick after it every held delete has a full hold again. Else the ones past their time go, looked
+    // for and said once a second at most, however fast they come.
+    void TickDeletes(bool waiting, Clock::time_point now);
 
     // Offer each held delete to `apply` again: true when it found its row and applied, which retires it.
     void RetryDeletes(ApplyDeleteFn apply);
@@ -110,6 +108,7 @@ private:
     // The bound a line of this author would pass, or null when it fits. `bytes` is what it adds to the bytes.
     const char* LineBound(const Author& author, Kind kind, ptrdiff_t bytes, bool replaces) const;
     const char* HoldBound(const Author& author) const;
+    void ExpireDeletes(Clock::time_point now);
     void SayWait(const Author& author);
     void EndStretch(bool wentIn);
     void SayTombsRefused();
@@ -117,7 +116,9 @@ private:
 
     const char* const lane_;
     const WhyFn why_;
-    std::vector<Tomb> tombs_;
+    std::vector<Tomb> tombs_;   // in the order they came, so the first is the first to expire
+    bool stood_ = false;        // the deletes' clock stood still at the last tick
+    Clock::time_point nextExpiry_{};
     size_t tombsRefused_ = 0;   // the held deletes refused this episode, said when none is held or the pen clears
     std::deque<Line> lines_;
     std::map<uint32_t, Count> counts_;   // by author; an author with nothing waiting or held has no entry

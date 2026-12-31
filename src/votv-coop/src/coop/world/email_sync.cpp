@@ -104,7 +104,6 @@ const char* WhyWaits() {
 }
 RP::RowPen g_pen{"email_sync", &WhyWaits};
 bool Parking() { return Unsettled() || g_pen.Parked() > 0; }
-bool g_wasParking = false;  // last tick rows waited or the lane could take none: held deletes stood still
 
 coop::net::RefusalTally g_refusals{"email_sync"};
 
@@ -408,9 +407,7 @@ void Tick() {
     // lane can take none, and get a full hold again after.
     if (!Unsettled()) g_pen.Drain(&Replay, kDrainPerTick);
     const auto now = Clock::now();
-    const bool parking = Parking();
-    if (g_wasParking && !parking) g_pen.RestampDeletes(now);
-    g_wasParking = parking;
+    g_pen.TickDeletes(Parking(), now);
     g_refusals.Flush(now);  // a burst's summed line once its window has passed
     if (now < g_nextPoll) return;
     g_nextPoll = now + kPollInterval;
@@ -436,7 +433,6 @@ void Tick() {
     // The stale-state sweeps, 1 Hz over handfuls; sweeping only on arrival would leave a quiet
     // session holding dead entries.
     g_assembler.Sweep(now, kAssemblyTTL);
-    if (!g_wasParking) g_pen.ExpireDeletes(now);
     for (auto it = g_applied.begin(); it != g_applied.end();) {
         if (now - it->at > kAssemblyTTL) it = g_applied.erase(it);
         else ++it;
@@ -663,7 +659,6 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     // session's end clears it.
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) {
         g_pen.Clear();
-        g_wasParking = false;
     }
     g_refusals.Clear();
     g_seeder.Reset();

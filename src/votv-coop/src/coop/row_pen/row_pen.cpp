@@ -8,6 +8,7 @@ namespace coop::row_pen {
 namespace {
 
 constexpr auto kHoldTime = std::chrono::seconds(20);
+constexpr auto kExpiryEvery = std::chrono::seconds(1);
 
 // Appends and orders. A row's blob is bounded by the wire (tens of KB), so the bytes are bounded as well as
 // the lines.
@@ -107,6 +108,8 @@ void RowPen::EndStretch(bool wentIn) {
     turns_ = 0;
 }
 
+RowPen::RowPen(const char* lane, WhyFn why) : lane_(lane), why_(why) {}
+
 bool RowPen::HoldDelete(uint64_t hash, const Author& author, Clock::time_point now) {
     if (const char* bound = HoldBound(author)) {
         if (tombsRefused_++ == 0)
@@ -145,11 +148,17 @@ void RowPen::ExpireDeletes(Clock::time_point now) {
     if (expired)
         UE_LOGW("%s: %zu delete(s) expired unmatched, the first for hash %016llx", lane_, expired,
                 static_cast<unsigned long long>(first));
-    if (tombs_.empty()) SayTombsRefused();
 }
 
-void RowPen::RestampDeletes(Clock::time_point now) {
-    for (Tomb& t : tombs_) t.until = now + kHoldTime;
+void RowPen::TickDeletes(bool waiting, Clock::time_point now) {
+    if (!waiting && stood_)
+        for (Tomb& t : tombs_) t.until = now + kHoldTime;
+    stood_ = waiting;
+    if (!waiting && !tombs_.empty() && now >= tombs_.front().until && now >= nextExpiry_) {
+        nextExpiry_ = now + kExpiryEvery;
+        ExpireDeletes(now);
+    }
+    if (tombs_.empty()) SayTombsRefused();
 }
 
 void RowPen::RetryDeletes(ApplyDeleteFn apply) {
@@ -246,6 +255,7 @@ size_t RowPen::Clear() {
     clients_ = {};
     lines_.clear();
     tombs_.clear();
+    stood_ = false;
     SayTombsRefused();
     EndStretch(false);
     return dropped;

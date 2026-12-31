@@ -349,7 +349,7 @@ void TestHeldBounds(Checker& check, ue_wrap::log::Capture& held) {
     check(!pen.HoldDelete(1, Guest(5), t0), "the next is refused, of an author with none");
     check(pen.HoldDelete(1, HostAuthor(), t0), "the host's is still held");
     check(held.Count(Level::Warn) == 1, "no refusal is said again while any delete is held");
-    pen.ExpireDeletes(t0 + seconds(20));
+    pen.TickDeletes(false, t0 + seconds(20));
     check(pen.HeldDeletes() == 0 && held.Holds("3 unmatched delete(s) were refused"),
           "and the count is said once none is");
 }
@@ -360,16 +360,25 @@ void TestHoldTime(Checker& check, ue_wrap::log::Capture& held) {
     const Clock::time_point t0{};
     pen.HoldDelete(1, Guest(1), t0);
     pen.HoldDelete(2, Guest(1), t0 + seconds(5));
-    pen.ExpireDeletes(t0 + seconds(20) - milliseconds(1));
+    pen.TickDeletes(false, t0 + seconds(20) - milliseconds(1));
     check(pen.HeldDeletes() == 2, "a hold lasts to its last millisecond");
-    pen.ExpireDeletes(t0 + seconds(20));
+    pen.TickDeletes(false, t0 + seconds(20));
     check(pen.HeldDeletes() == 1 && !pen.ConsumeDelete(1), "at 20 s the older one goes, the younger stays");
     check(held.Count(Level::Warn) == 1 && held.Holds("expired unmatched"), "an expiry is said");
-    pen.RestampDeletes(t0 + seconds(24));
-    pen.ExpireDeletes(t0 + seconds(44) - milliseconds(1));
-    check(pen.HeldDeletes() == 1, "a restamped delete has a full hold from then");
-    pen.ExpireDeletes(t0 + seconds(44));
+    pen.TickDeletes(true, t0 + seconds(60));
+    check(pen.HeldDeletes() == 1, "no held delete goes while the lane waits, past its time too");
+    pen.TickDeletes(false, t0 + seconds(64));
+    pen.TickDeletes(false, t0 + seconds(84) - milliseconds(1));
+    check(pen.HeldDeletes() == 1, "after the wait it has a full hold again");
+    pen.TickDeletes(false, t0 + seconds(84));
     check(pen.HeldDeletes() == 0, "and goes at its end");
+    pen.HoldDelete(1, Guest(1), t0 + seconds(90));
+    pen.HoldDelete(2, Guest(1), t0 + seconds(90) + milliseconds(500));
+    pen.TickDeletes(false, t0 + seconds(110));
+    pen.TickDeletes(false, t0 + seconds(110) + milliseconds(999));
+    check(pen.HeldDeletes() == 1, "an expiry is looked for once a second at most");
+    pen.TickDeletes(false, t0 + seconds(111));
+    check(pen.HeldDeletes() == 0, "and the next one goes then");
     pen.HoldDelete(1, Guest(1), t0);
     pen.HoldDelete(2, Guest(1), t0);
     pen.HoldDelete(3, Guest(1), t0);

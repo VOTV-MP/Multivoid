@@ -98,7 +98,6 @@ bool g_debugHoldAppends = false;
 // that must wait.
 bool g_debugAway = false;
 bool g_awaySaid = false;  // the lines waiting for the database, said once an episode
-bool g_wasParking = false;  // last tick, lines waited for the database or it was away: held deletes stood still
 size_t g_drained = 0;       // parked lines replayed since the pen last emptied, said when it empties
 
 // The lane's pen. Its lines wait out a travel between gamemodes, the database or the laptop widget away; a
@@ -644,11 +643,7 @@ void Tick() {
                 g_drained = 0;
             }
         }
-        const bool parking = away || g_pen.Parked() > 0;
-        if (g_wasParking && !parking) g_pen.RestampDeletes(now);
-        g_wasParking = parking;
-    } else {
-        g_wasParking = false;
+        g_pen.TickDeletes(away || g_pen.Parked() > 0, now);
     }
     // The retries -- a line whose send failed or waits for this client's world-ready, a delete that
     // came before its row, an order held behind them, a row's chunks in flight -- once a second, and
@@ -660,7 +655,6 @@ void Tick() {
     g_nextRetry = now + kRetryInterval;
     g_assembler.Sweep(now, kAssemblyTTL);
     g_orderAsm.Sweep(now, kAssemblyTTL);
-    if (!g_wasParking) g_pen.ExpireDeletes(now);
     if (!EnsurePrimed()) return;
     g_pen.RetryDeletes(&ApplyDeleteByHash);
     RetryPending(s);
@@ -744,7 +738,6 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) {
         g_pen.Clear();
         g_awaySaid = false;
-        g_wasParking = false;
         g_drained = 0;
     }
     internal::ResetJoinSeeds();
