@@ -14,11 +14,14 @@
 #include "coop/element/bind_wait.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
 #include "coop/props/save_key.h"
+#include "coop/requester_feedback/requester_feedback.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -94,6 +97,13 @@ SG::Verdict OnAttachAPre(const SG::Call& c) {
 
 // The draw's end. A client's wire is taken down before its second end attaches, and its two ends are asked of the host,
 // whose WireBorn makes this machine's copy as every other's. The wire tool forgets its wire here either way.
+// The game's refusal sound, for a drawing this machine itself takes down unasked.
+void DenyHere() {
+    void* const me = coop::players::Registry::Get().Local();
+    void* const cue = me ? coop::requester_feedback::DenyCue() : nullptr;
+    if (cue) ue_wrap::engine::PlaySound2D(me, cue, 1.f, 1.f, 0.f, true);
+}
+
 SG::Verdict OnAttachBPre(const SG::Call& c) {
     if (!Watches(c)) return SG::Verdict::Run;
     g_namedB = EndOfCall(c, g_endB);
@@ -102,6 +112,7 @@ SG::Verdict OnAttachBPre(const SG::Call& c) {
     const bool named = TakeDrawing(c.object, d) && d.named && g_namedB;
     if (!named) {
         UE_LOGI("wire_sync: CLIENT a wire to something no other player can name -- taken down");
+        DenyHere();
     } else if (!Red("ask")) {
         N::WireAskPayload p{};
         p.a = d.a;

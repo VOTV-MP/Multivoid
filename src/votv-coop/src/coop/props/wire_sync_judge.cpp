@@ -8,7 +8,7 @@
 // here yet waits at its queue head, every other miss refuses. The host runs the verb inside the asker's
 // requester-feedback scope, and its result reaches every peer by the lane's own words (WireBorn, WireCut). A refusal is
 // counted by reason and said once per sender per kRefusalSayMs; a cut of a wire the host no longer has is answered with
-// that cut, and what the asker could not foresee with the game's use_deny.
+// that cut, and every other but a field out of range with the game's use_deny.
 
 #include "wire_sync_detail.h"
 
@@ -85,7 +85,9 @@ void Refuse(uint8_t slot, Why why) {
         UE_LOGW("wire_sync: HOST slot %u's ask refused -- %s (#%u this session)", static_cast<unsigned>(slot), WhyName(why),
                 g_counts.refused);
     }
-    if (why == Why::OutOfReach || why == Why::NoPlace || why == Why::NotMade || why == Why::NoTool) RF::Deny(*g_session, slot);
+    // The asker hears every refusal it could not foresee. A field out of range is no honest asker's, and a cut of a wire
+    // the host no longer has is answered with the cut.
+    if (why != Why::BadField && why != Why::NoWire) RF::Deny(*g_session, slot);
 }
 
 // The sender's reach to an actor its ask named: Ok, a wait (no body yet), or the refusal it is.
