@@ -10,6 +10,7 @@
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -63,6 +64,16 @@ void* Ridden(void* me, void* hand) {
     return hand && sPaddle.IsOneOf(hand, {L"prop_paddle_C"}) ? seat : nullptr;
 }
 
+// What this player's seat and beam claimed at the last tick.
+ue_wrap::CachedObjRef g_ridden, g_beamed;
+
+// Lets go of the prop `was` holds when neither of this tick's claims is on it: a prop sat on and held at once stays
+// claimed while either lasts.
+void LetGoOf(const ue_wrap::CachedObjRef& was, void* ride, void* beam, LetGoFn letGo) {
+    void* const prop = was.Get();
+    if (prop && prop != ride && prop != beam && letGo && !Red("keep")) letGo(prop);
+}
+
 }  // namespace
 
 void* BeamHeld(void* hand) {
@@ -74,12 +85,22 @@ void* BeamHeld(void* hand) {
     return held && R::IsLive(held) && ue_wrap::prop::IsDescendantOfProp(held) ? held : nullptr;
 }
 
-void Tick(ClaimFn claim) {
+void Tick(ClaimFn claim, LetGoFn letGo) {
     void* const me = coop::players::Registry::Get().Local();
-    if (!me) return;
-    void* const hand = coop::hand_item::LocalHandActor();
-    if (void* const seat = Ridden(me, hand); seat && !Red("ride")) claim(seat, coop::net::PropSyncReason::Ride);
-    if (void* const held = BeamHeld(hand); held && !Red("tool")) claim(held, coop::net::PropSyncReason::Tool);
+    void* const hand = me ? coop::hand_item::LocalHandActor() : nullptr;
+    void* const ride = me && !Red("ride") ? Ridden(me, hand) : nullptr;
+    void* const beam = me && !Red("tool") ? BeamHeld(hand) : nullptr;
+    LetGoOf(g_ridden, ride, beam, letGo);
+    LetGoOf(g_beamed, ride, beam, letGo);
+    if (g_ridden.Get() != ride) g_ridden.Set(ride);
+    if (g_beamed.Get() != beam) g_beamed.Set(beam);
+    if (ride) claim(ride, coop::net::PropSyncReason::Ride);
+    if (beam) claim(beam, coop::net::PropSyncReason::Tool);
+}
+
+void OnDisconnect() {
+    g_ridden.Reset();
+    g_beamed.Reset();
 }
 
 bool HandHasBeam(uint8_t slot) {

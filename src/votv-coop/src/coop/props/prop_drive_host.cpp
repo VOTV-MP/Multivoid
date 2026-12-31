@@ -713,11 +713,15 @@ void FollowWoken(void* part) {
     static const char kWhy[] = "a part woke";
     if (!CoastCapReached(part, kWhy)) Coast(part, kWhy, CoastCause::Woken);
 }
+
+// The host's player got off a seat, or its beam let a prop go: the row it claimed coasts.
+void LetGoRidden(void* actor) { Release(actor); }
 }  // namespace
 
 void Pump(coop::net::Session& s, bool isHost) {
     coop::prop_syncer::Tick(s, isHost);   // first: the role for a feeder's Claim, and a client's rows of the props it syncs
-    coop::ride_claim::Tick(&coop::prop_syncer::Claim);   // a feeder, ahead of the push: the prop this player rides or holds
+    // A feeder, ahead of the push: the prop this player rides or holds.
+    coop::ride_claim::Tick(&coop::prop_syncer::Claim, isHost ? &LetGoRidden : nullptr);
     coop::props::body_push::Tick(s, isHost);   // a feeder: the props a player's body walks into
     if (isHost) {
         // The order is the point: a client's rows are judged first, so the row's turn in Tick publishes what
@@ -732,6 +736,7 @@ void Pump(coop::net::Session& s, bool isHost) {
 void OnDisconnect() {
     coop::props::body_push::OnDisconnect();
     coop::prop_wire_parity::OnDisconnect();
+    coop::ride_claim::OnDisconnect();
     g_driven.clear();
     g_turn = 0;
     g_coastRefused = 0;
