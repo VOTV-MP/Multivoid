@@ -6,13 +6,15 @@
 //   - The guards hunt every player. The game's sense stops at the host's own player, so the HOST hands a guard the nearest
 //     guest in its range; its sight leaves its target out and stops at a wall, as the game has it. Its gun hangs on its
 //     skeleton, which the host keeps posed far from its own view.
-//   - A guard's shot is an instant. The HOST sends its turn and its place, each guest fires a copy for the beam, and the
-//     guest whose body the line crosses first takes the shot's damage on its own machine (coop/player/player_hit).
+//   - A guard's shot is an instant. The HOST sends its turn and place, each guest fires a copy for the beam, and a guest
+//     nearest on its line, ahead of the host too, takes its damage on its own machine (coop/player/player_hit).
 //   - The Igetis's walk is one montage: the HOST sends where it stands, at its start and to a joiner; notifies run beams.
 //   - The event ends once the host is far from a calmed Igetis: HOLD it while a living guest is still there.
 // Game thread.
 
 #pragma once
+
+#include "ue_wrap/core/types.h"
 
 #include <cstdint>
 
@@ -44,6 +46,16 @@ bool OnCue(const coop::net::EventCuePayload& payload);
 void OnMirrorMaterialized(void* actor);
 
 void OnDisconnect();
+
+// A body a guard's shot can strike: its player's slot, 0 the host, and where it stands.
+struct Body {
+    int slot;
+    ue_wrap::FVector at;
+};
+
+// The slot of the body nearest along the shot's line from `from` in `dir`, a unit vector, among those the line passes
+// within a body's width of; -1 none. `along` is how far down the line it stands.
+int Struck(const ue_wrap::FVector& from, const ue_wrap::FVector& dir, const Body* bodies, int count, float& along);
 
 // [dev] What the drill reads: this peer's counts since the process started.
 struct Counts {

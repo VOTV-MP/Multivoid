@@ -221,7 +221,7 @@ joiner gets what stands with the host's other actors `[V]` (`hole_drill`). A gue
 `coop/world/hole_sync` carries the rest `[V]`. The guards hunt every player: a guard that found nobody is handed the
 nearest living guest within 50 m, and a wall hides a guest from it as it hides the host. Its gun hangs on its animated
 skeleton, which the host keeps posed even far from its own view. A guard's shot is an instant: each guest fires a copy
-for the beam, whose own hit is refused, and the first guest on the host's line, with no wall before them, takes the damage on their own machine. A guest within 5 m of the Igetis calms
+for the beam, whose own hit is refused, and the first guest on the host's line, with no wall before them, takes the damage on their own machine. A shot the host's own body stopped hurts no guest behind it `[?]`. A guest within 5 m of the Igetis calms
 it and its guards, as the host does. The Igetis's walk to the device is the host's montage, started on each copy; the
 capsule it throws is the host's alone. The game ends the event once the host's screen has lost a calmed Igetis: it stays
 while a living guest is within 100 m of it.

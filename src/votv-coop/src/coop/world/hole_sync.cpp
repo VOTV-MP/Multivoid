@@ -92,7 +92,7 @@ Counts g_seen;
 std::vector<ue_wrap::CachedObjRef> g_shots;          // HOST: born since the last tick, placed by their finish
 std::array<ue_wrap::CachedObjRef, 16> g_copies;      // CLIENT: the last copies fired
 size_t g_nextCopy = 0;
-FRotator g_turn{};                                   // CLIENT: the next copy's turn
+std::optional<FRotator> g_turn;                      // CLIENT: the next copy's turn, taken by its place
 std::optional<Walk> g_walk;                          // CLIENT: held until a copy of the Igetis can play it
 
 N::Session* As(N::Role role) {
@@ -133,15 +133,22 @@ void ForEachGuest(F&& fn) {
     }
 }
 
-void Send(uint32_t cue, float x, float y, float z) {
-    N::Session* const s = As(N::Role::Host);
-    if (!s || !s->connected()) return;
+bool SendTo(N::Session& s, int slot, uint32_t cue, float x, float y, float z) {
     N::EventCuePayload p{};
     p.cueId = cue;
     p.x = x;
     p.y = y;
     p.z = z;
-    s->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p));
+    return s.SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
+}
+
+// HOST: `fn` with each world-ready guest, asked once: one that comes in meanwhile gets all of what `fn` sends or none.
+template <class F>
+void ForEachReady(F&& fn) {
+    N::Session* const s = As(N::Role::Host);
+    if (!s) return;
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot)
+        if (s->IsSlotWorldReady(slot)) fn(*s, slot);
 }
 
 // HOST: a guard's sense found nobody of its own. As the host's player does, a guest within 5 m of the Igetis calms it and
@@ -206,7 +213,7 @@ void OnBirth(void* /*context*/, void* source, void* spawned) {
 void OnMontage(void* /*context*/, void* source, void* /*result*/) {
     if (!IsA(source, kIgetis) || !As(N::Role::Host)) return;
     UE_LOGI("hole_sync: HOST the Igetis goes to the device");
-    if (!Red("igetis")) Send(kCueIgetisPlay, 0.f, 0.f, 0.f);
+    if (!Red("igetis")) ForEachReady([](N::Session& s, int slot) { SendTo(s, slot, kCueIgetisPlay, 0.f, 0.f, 0.f); });
 }
 
 void* StandingIgetis() {
@@ -214,21 +221,24 @@ void* StandingIgetis() {
     return ue_wrap::world_instances::Find(kIgetis, one, 1) > 0 ? one[0] : nullptr;
 }
 
-// HOST: the shot strikes what stops its trace, and a guest's body does not: the first guest on its line, with no wall
-// before them, takes its damage.
+// HOST: the shot strikes what stops its trace. The host's own body stops it, and the game hurts its player itself; a
+// guest's body does not, so the nearest body on the line, when it is a guest's with no wall before it, takes its damage.
 void Strike(void* shot, const FVector& from, const FRotator& turn) {
     const float pitch = turn.Pitch * 0.0174532925f, yaw = turn.Yaw * 0.0174532925f;
     const FVector dir{std::cos(pitch) * std::cos(yaw), std::cos(pitch) * std::sin(yaw), std::sin(pitch)};
-    const auto along = [&](float t) { return FVector{from.X + dir.X * t, from.Y + dir.Y * t, from.Z + dir.Z * t}; };
-    uint8_t victim = 0;
-    float best = kShotCm;
-    ForEachGuest([&](uint8_t slot, void*, const FVector& at) {
-        const float t = (at.X - from.X) * dir.X + (at.Y - from.Y) * dir.Y + (at.Z - from.Z) * dir.Z;
-        if (t <= 0.f || t >= best || Dist(along(t), at) > kBodyCm) return;
-        best = t;
-        victim = slot;
-    });
-    if (!victim || ue_wrap::trace::LineBlockedStatDyn(shot, from, along(best - kBodyCm)) == 1) return;
+    Body bodies[coop::players::kMaxPeers];
+    int count = 0;
+    FVector host{};
+    void* const me = coop::players::Registry::Get().Local();
+    if (me && E::TryGetActorLocation(me, host)) bodies[count++] = {0, host};
+    ForEachGuest([&](uint8_t slot, void*, const FVector& at) { bodies[count++] = {slot, at}; });
+    float along = 0.f;
+    const int struck = Struck(from, dir, bodies, count, along);
+    if (struck <= 0) return;
+    const float reach = along - kBodyCm;  // a wall is looked for short of the body
+    const FVector before{from.X + dir.X * reach, from.Y + dir.Y * reach, from.Z + dir.Z * reach};
+    if (ue_wrap::trace::LineBlockedStatDyn(shot, from, before) == 1) return;
+    const uint8_t victim = static_cast<uint8_t>(struck);
     const float* const damage = FloatOf(shot, L"pointDamage");
     if (!damage || !(*damage > 0.f)) return;
     ++g_seen.delivered;
@@ -254,8 +264,10 @@ void SendShots() {
         if (!shot || !E::TryGetActorLocation(shot, at) || !E::TryGetActorRotation(shot, turn)) continue;
         ++g_seen.shots;
         if (!Red("shot")) {
-            Send(kCueShotTurn, turn.Pitch, turn.Yaw, turn.Roll);
-            Send(kCueShotAt, at.X, at.Y, at.Z);
+            ForEachReady([&](N::Session& s, int slot) {
+                SendTo(s, slot, kCueShotTurn, turn.Pitch, turn.Yaw, turn.Roll);
+                SendTo(s, slot, kCueShotAt, at.X, at.Y, at.Z);
+            });
         }
         Strike(shot, at, turn);
     }
@@ -263,15 +275,15 @@ void SendShots() {
 
 // CLIENT: the copy is fired for its beam. The damage is the host's shot's: a thousandth of a point keeps the copy on its
 // own branch, a point hit and no blast.
-void FireCopy(const FVector& at) {
+void FireCopy(const FVector& at, const FRotator& turn) {
     void* const cls = R::FindClass(kShot);  // named by the guard's own graph, so loaded with it
     if (!cls) return;
     const coop::prop_echo_suppress::ScopedMirrorSpawn mirror;
-    void* const shot = E::BeginDeferredSpawn(cls, at, g_turn);
+    void* const shot = E::BeginDeferredSpawn(cls, at, turn);
     if (!shot) return;
     if (float* const damage = FloatOf(shot, L"pointDamage")) *damage = 0.001f;
     g_copies[g_nextCopy++ % g_copies.size()].Set(shot);
-    E::FinishDeferredSpawn(shot, at, g_turn);
+    E::FinishDeferredSpawn(shot, at, turn);
     if (Says(++g_seen.copies)) UE_LOGI("hole_sync: CLIENT a guard's shot is fired here (%u so far)", g_seen.copies);
 }
 
@@ -351,10 +363,7 @@ void SendJoin(int slot) {
     if (!s) return;
     CP::PlayingMontage walk{};
     if (!CP::ActiveMontage(Field(StandingIgetis(), kBody), walk) || Red("walkjoin")) return;
-    N::EventCuePayload p{};
-    p.cueId = kCueIgetisPlay;
-    p.x = walk.position;
-    if (!s->SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p))) return;
+    if (!SendTo(*s, slot, kCueIgetisPlay, walk.position, 0.f, 0.f)) return;
     g_seen.joinFrom = walk.position;
     UE_LOGI("hole_sync: HOST slot %u joins into the Igetis's walk, %.1f s into it", static_cast<unsigned>(slot),
             walk.position);
@@ -365,9 +374,12 @@ bool OnCue(const N::EventCuePayload& p) {
     if (!As(N::Role::Client)) return true;
     const float bound = p.cueId == kCueShotTurn ? 360.f : p.cueId == kCueShotAt ? kWireCm : kWalkMaxS;
     if (!(std::fabs(p.x) <= bound && std::fabs(p.y) <= bound && std::fabs(p.z) <= bound)) return true;  // a NaN too
-    if (p.cueId == kCueShotTurn) g_turn = FRotator{p.x, p.y, p.z};
-    else if (p.cueId == kCueShotAt) FireCopy(FVector{p.x, p.y, p.z});
-    else if (p.x >= 0.f) {
+    if (p.cueId == kCueShotTurn) {
+        g_turn = FRotator{p.x, p.y, p.z};
+    } else if (p.cueId == kCueShotAt) {
+        if (g_turn) FireCopy(FVector{p.x, p.y, p.z}, *g_turn);
+        g_turn.reset();
+    } else if (p.x >= 0.f) {
         g_walk = Walk{p.x, N::NowMs()};
         PlayWalk(StandingIgetis());
     }
@@ -382,10 +394,25 @@ void OnMirrorMaterialized(void* actor) {
 
 void OnDisconnect() {
     g_shots.clear();
+    g_turn.reset();
     g_walk.reset();
     for (ue_wrap::CachedObjRef& copy : g_copies) copy.Reset();
     g_standingEnrolled = false;
     g_session.store(nullptr, std::memory_order_release);
+}
+
+int Struck(const FVector& from, const FVector& dir, const Body* bodies, int count, float& along) {
+    int slot = -1;
+    along = kShotCm;
+    for (int i = 0; i < count; ++i) {
+        const FVector& at = bodies[i].at;
+        const float t = (at.X - from.X) * dir.X + (at.Y - from.Y) * dir.Y + (at.Z - from.Z) * dir.Z;
+        if (t <= 0.f || t >= along) continue;
+        if (Dist({from.X + dir.X * t, from.Y + dir.Y * t, from.Z + dir.Z * t}, at) > kBodyCm) continue;
+        along = t;
+        slot = bodies[i].slot;
+    }
+    return slot;
 }
 
 const Counts& Seen() { return g_seen; }
