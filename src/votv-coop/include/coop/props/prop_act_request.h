@@ -13,6 +13,7 @@
 
 #pragma once
 
+#include "coop/net/host_arrivals.h"
 #include "coop/net/protocol.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -74,6 +75,7 @@ struct Pending {
     uint8_t row = 0;                               // a Row
     ue_wrap::CachedObjRef target;
     uint64_t sentMs = 0;
+    coop::net::HostArrivals atSend;                // what the host's messages counted as the ask was sent
     bool noNotify = false;                         // kPocket
     ue_wrap::CachedObjRef hitComponent;            // the use rows and kSoap
     ue_wrap::FVector hitLocation{};

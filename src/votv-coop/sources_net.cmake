@@ -51,6 +51,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/send_admission.cpp
     src/coop/net/send_backlog.cpp
     src/coop/net/snapshot_send_scope.cpp
+    src/coop/net/host_arrivals.cpp
     src/coop/net/send_rate_control.cpp
     src/coop/net/fake_link_steps.cpp
     src/coop/net/ice_config.cpp

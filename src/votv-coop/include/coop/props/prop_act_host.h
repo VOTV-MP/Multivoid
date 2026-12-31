@@ -13,6 +13,7 @@
 #include "coop/element/intent_authority.h"
 #include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"
+#include "coop/props/prop_act_wait_cause.h"
 
 #include <cstdint>
 #include <optional>
@@ -89,8 +90,6 @@ AfterStep AfterDestroy(bool destroyed);
 const char* VerdictName(ActVerdict v);   // "wait" "gone" "wrong-family" "held" "reach" "grant" "dead"
 const char* CommitName(CommitStep s);    // "bad" "abort" "target-gone" "destroy" "snack-ended" "snack-applied" "family-apply"
 }  // namespace internal
-
-enum class WaitCause : uint8_t { NotReady, Reservation, NoBody, HeldKey, Feedback, Contents, kCount };   // Feedback: a HostRun verb waits for the asker's feedback seams
 
 // The counters the drills judge by. A slot outside 1..kMaxPeers-1 reads 0.
 uint32_t AnsweredFor(int slot, coop::net::PropActReason reason);   // replies sent per reason (Granted = grants)

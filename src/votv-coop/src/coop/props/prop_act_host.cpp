@@ -437,7 +437,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
     float dist = -1.f, allowed = -1.f;
     ReadInputs(slot, q, in, actor, dist, allowed);
     if (g_fitWait) {   // the family waits for the held item's key: the request stays, and the judge refuses it at the bound
-        ++g_slots[slot].waits[static_cast<int>(g_waitFeedback ? WaitCause::Feedback : WaitCause::HeldKey)];
+        NoteHeadWaits(g_slots[slot], g_waitFeedback ? WaitCause::Feedback : WaitCause::HeldKey);
         return coop::net::Served::Wait;
     }
 
@@ -448,7 +448,7 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
         const WaitCause cause = !in.worldReady ? WaitCause::NotReady
                                 : in.holdsReservation ? WaitCause::Reservation
                                 : in.contentsOwed ? WaitCause::Contents : WaitCause::NoBody;
-        ++g_slots[slot].waits[static_cast<int>(cause)];
+        NoteHeadWaits(g_slots[slot], cause);
         return coop::net::Served::Wait;
     }
     g_slots[slot].hostRunWaiting = false;   // the request leaves the head here: a later one starts its own bound
@@ -504,10 +504,10 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
     } else {
         g_refusals.Note(slot, budget ? "over the family's budget" : internal::VerdictName(v), Now());
     }
+    const char* const outcome = v == internal::ActVerdict::Grant && !sent ? "grant-unsent" : internal::VerdictName(v);
     UE_LOGI("prop_act: slot %u family %u eid %u -> %s (dist %.0f of %.0f uu)", static_cast<unsigned>(slot),
-            static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid),
-            v == internal::ActVerdict::Grant && !sent ? "grant-unsent" : internal::VerdictName(v), dist,
-            allowed);
+            static_cast<unsigned>(q.req.family), static_cast<unsigned>(q.req.eid), outcome, dist, allowed);
+    SayHeadLeft(slot, g_slots[slot], q, outcome);
     return coop::net::Served::Done;
 }
 
@@ -533,9 +533,11 @@ void Tick() {
         const auto named = [](const coop::net::IntentBudget& b) { return b.burst > 0.0f || b.perSecond > 0.0f; };
         const coop::net::IntentBudget pace = !fam ? coop::net::IntentBudget{} : named(fam->serveBudget) ? fam->serveBudget : fam->budget;
         const bool paced = named(pace);
+        const uint16_t headId = head->req.id;   // the serve may pop the head
         sl.queue.Serve(sl.serve[paced ? coop::prop_act_families::IndexOf(head->req.family) : coop::prop_act_families::kMaxFamilies],
                        paced ? pace : kBudget, coop::net::NowMs,
                        [&](const Queued& q) { return ServeHead(slot, q); });
+        SaySlowHead(slot, sl, headId);
     }
     g_refusals.Flush(Now());
 }
@@ -575,6 +577,7 @@ void OnRequest(const coop::net::PropActRequestPayload& p, uint8_t senderSlot) {
     }
     Queued q;
     q.req = p;
+    q.arrivedMs = coop::net::NowMs();
     if (fam && fam->notesHand) {
         coop::hand_item::ApplyOwedNow(*g_session, senderSlot);
         q.hand = coop::hand_item::SeeHold(senderSlot);

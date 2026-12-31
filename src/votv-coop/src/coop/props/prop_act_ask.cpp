@@ -471,6 +471,12 @@ uint16_t NextId() {
     return id;
 }
 
+// The player's line says the host could not be asked; the log says which ask it was.
+void SayNotSent(uint16_t id, PropActFamily family, uint32_t eid) {
+    UE_LOGW("prop_act: ask id %u (family %u, eid %u) was refused by the transport -- not sent", static_cast<unsigned>(id),
+            static_cast<unsigned>(family), static_cast<unsigned>(eid));
+}
+
 // A wanted-state family's press: a request of its own under a new id, the one pending for the same target superseded. A
 // HostRun verb reserved nothing, so the superseded id has nothing to end: its reply, when it comes, is counted and ignored.
 // Deliberate divergence from MTA, which fails a second action while one is in flight (CGame.cpp:3350): a wanted-state press is the
@@ -481,6 +487,7 @@ bool AskWanted(const Pending& filled, PropActFamily family) {
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
     if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        SayNotSent(id, family, filled.eid);
         ShowNotAsked();
         return false;
     }
@@ -502,6 +509,7 @@ bool AskWanted(const Pending& filled, PropActFamily family) {
     rec.id = id;
     rec.family = static_cast<uint8_t>(family);
     rec.sentMs = coop::net::NowMs();
+    rec.atSend = coop::net::ArrivalsFromHost();
     return true;
 }
 
@@ -527,6 +535,7 @@ bool AskInFlight(const Pending& filled, PropActFamily family, uint8_t depth) {
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
     if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        SayNotSent(id, family, filled.eid);
         ShowNotAsked();
         return false;
     }
@@ -536,6 +545,7 @@ bool AskInFlight(const Pending& filled, PropActFamily family, uint8_t depth) {
     rec.id = id;
     rec.family = static_cast<uint8_t>(family);
     rec.sentMs = coop::net::NowMs();
+    rec.atSend = coop::net::ArrivalsFromHost();
     return true;
 }
 
@@ -570,6 +580,7 @@ bool Ask(const Pending& filled, PropActFamily family) {
     coop::net::PropActRequestPayload payload{id, static_cast<uint8_t>(family), 0, filled.eid, {}};
     std::memcpy(payload.verb, filled.verb, sizeof(payload.verb));
     if (!g_session->SendReliableToSlot(0, ReliableKind::PropActRequest, &payload, sizeof(payload))) {
+        SayNotSent(id, family, filled.eid);
         ShowNotAsked();
         return false;
     }
@@ -578,6 +589,7 @@ bool Ask(const Pending& filled, PropActFamily family) {
     g_rec.id = id;
     g_rec.family = static_cast<uint8_t>(family);
     g_rec.sentMs = coop::net::NowMs();
+    g_rec.atSend = coop::net::ArrivalsFromHost();
     return true;
 }
 

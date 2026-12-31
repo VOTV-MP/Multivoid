@@ -46,6 +46,11 @@ it through the family's own `write`: a live open runs the chest's own `open()`, 
 fields the state owns of each class's save record are declared owned on every peer (`coop/props/prop_record_claims`), so no
 record writes them. A refusal the host decides reaches the asker as a hint with the line and the game's refusal cue, sent ahead of the reply; the asker's own chat line shows only when that hint did not come.
 
+An ask still at the head of its queue two seconds after it arrived is named in the host's log with what it waits for, once per
+cause for each player (not ready, another ask's reservation, no body, contents owed, a held key, the feedback seams, or not
+judged at all). A client whose ask got no answer in ten seconds logs how many messages the host has sent since: on the ordered
+lane, how many of those were the join's own snapshot, and on the fast lane `[?]`.
+
 ## Ghezra/Multivoid's families
 
 Ghezra/Multivoid carried about forty more props on a lane of its own (#312-#349), with its own judge and a 250 ms host sweep

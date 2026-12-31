@@ -11,6 +11,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/self_end_client.cpp
     src/coop/props/self_end_host.cpp
     src/coop/props/prop_act_host.cpp
+    src/coop/props/prop_act_host_wait.cpp
     src/coop/props/prop_act_commit.cpp
     src/coop/props/saw_cut_host.cpp
     src/coop/props/prop_act_judge.cpp
