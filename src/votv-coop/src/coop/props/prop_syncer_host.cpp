@@ -395,7 +395,8 @@ void OnClaim(coop::net::Session& s, const coop::net::PropSyncClaimPayload& p, ui
         row->startLoc = pushFrom;
         row->startMs  = coop::active_drive::NowMs();
     }
-    row->claimSeq = p.seq;
+    row->claimSeq  = p.seq;
+    row->overCoast = standing != nullptr;
     coop::module_hand::NoteClient(actor);
     ++g_granted;
     UE_LOGI("[PROP-SYNC] HOST granted eid=%u gen=%u to slot %u (reason %u, seq %u) (#%u)", p.eid,
@@ -568,11 +569,12 @@ void EndClientRow(Driven& d, Ending why) {
     const uint8_t gen = d.gen;
     void* actor = d.ref.Get();
     // A host verb, the three endings that are the host's own judgement of a thrown prop, a leaving or silent thrower and any
-    // ending of a thrown prop nothing was admitted for (but Died and Hand: the held lane streams a hand's) hand the prop to
-    // the host: its copy goes on from the last passing row, or from its own state when none was, and its stream takes over
-    // under a new generation. MTA re-elects a syncer whenever one is lost, so the prop is never left unsynced while it
-    // moves (CUnoccupiedVehicleSync.cpp:36-40, :143-152).
-    const bool unadmitted = d.elected && !d.admittedEver && why != Ending::Died && why != Ending::Hand;
+    // ending of a thrown prop, or of a claim that took over a coast, nothing was admitted for (but Died and Hand: the held
+    // lane streams a hand's) hand the prop to the host: its copy goes on from the last passing row, or from its own state
+    // when none was, and its stream takes over under a new generation, so no peer's copy is left on the old coast. MTA
+    // re-elects a syncer whenever one is lost, so the prop is never left unsynced while it moves
+    // (CUnoccupiedVehicleSync.cpp:36-40, :143-152).
+    const bool unadmitted = (d.elected || d.overCoast) && !d.admittedEver && why != Ending::Died && why != Ending::Hand;
     const bool toHost = why == Ending::HostVerb || why == Ending::FlightBound || why == Ending::RowsUntrusted ||
                         why == Ending::GrantTimeout ||
                         (d.elected && (why == Ending::SlotLeft || why == Ending::Silence)) || unadmitted;
@@ -649,6 +651,7 @@ void EndClientRow(Driven& d, Ending why) {
     d.claimSeq     = 0;
     d.elected      = false;
     d.bodyPush     = false;
+    d.overCoast    = false;
     d.throwSeq     = 0;
     d.failedRun    = 0;
     d.failedTotal  = 0;

@@ -62,6 +62,7 @@ struct Driven {
     // A client's body push (prop_syncer_host::OnClaim, reason BodyPush): its rows meet the throw's step test, measured
     // from startLoc/startMs, the host's copy at the grant. StepTested() says which rows the host tests.
     bool                  bodyPush    = false;
+    bool                  overCoast   = false;  // a claim's row that took over a host coast: with no row admitted, it goes back
     uint16_t              throwSeq    = 0;
     ue_wrap::FVector      startLoc{};
     uint64_t              startMs     = 0;
