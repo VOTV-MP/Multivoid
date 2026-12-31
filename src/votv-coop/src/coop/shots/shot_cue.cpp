@@ -50,9 +50,9 @@ bool g_ownSourceSaid = false;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
-// The host's own rockets and sticky bombs that were cued and not yet spent, by shot number: the blast's birth seam closes
-// one, and the fallback tick closes one whose registry entry went dead. A place for 16; a seventeenth drops the oldest,
-// whose copy then ends at its life.
+// The host's own sticky bombs and launcher rockets other than the RPG's that were cued and not yet spent, by shot number:
+// the blast's birth seam closes one, and the fallback tick closes one whose registry entry went dead. A place for 16; a
+// seventeenth drops the oldest, whose copy then ends at its life. An RPG rocket is not listed: the shot registry holds it.
 constexpr size_t kOpenCap = 16;
 uint16_t         g_open[kOpenCap] = {};
 size_t           g_nOpen          = 0;

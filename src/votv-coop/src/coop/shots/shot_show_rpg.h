@@ -50,6 +50,7 @@ bool Failed(const net::ShotCuePayload& p, const wchar_t* name, const char* step)
 bool Spawn(const net::ShotCuePayload& p, const Row& row);
 // The slot's RPG copy of `seq`; `held` says whether a copy is held for it at all (its actor may be gone).
 void* RpgActor(uint8_t slot, uint16_t seq, bool* held = nullptr);
+void Posed(uint8_t slot, uint16_t seq);  // a pose or a replay came for that copy
 void EndRpg(uint8_t slot, uint16_t seq, const char* why);
 void EndRpgOf(int slot, const char* why);
 bool EndBySpent(uint8_t slot, uint16_t seq);

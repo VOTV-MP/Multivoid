@@ -147,8 +147,8 @@ void DissolveShot(void* result) {
 }
 
 // Every Blueprint deferred spawn passes here: a null test, the shot lane's birth note (two flag tests while no gun's
-// fire body runs) and one client-session test. A host or single player stops there, or, while a rocket of its own gun is
-// cued and unspent, or when the host's birth line is on (one plain flag), tests the class (up to three pointer or name
+// fire body runs) and one client-session test. A host or single player stops there, or, while a shot of its own gun
+// awaits its blast, or when the host's birth line is on (one plain flag), tests the class (up to three pointer or name
 // tests and a two-step super walk); the first tells the show lane its rocket blasted, the second logs a match.
 // A client runs the class test and super walk.
 //
@@ -166,7 +166,7 @@ void OnBirth(void* /*context*/, void* sourceObject, void* result) {
     if (coop::shots::OnBirth(sourceObject, result)) return DissolveShot(result);
     if (!coop::spawn_authority::IsActiveClientSession()) {
         // A blast born of a rocket or sticky bomb this host's own gun body fired ends that rocket's show copies and spends
-        // the shot's entry. The class test is paid only while such a shot is cued and unspent.
+        // the shot's entry. The class test is paid only while such a shot awaits its blast.
         if (coop::shots::cue::WatchingOwnBlasts()) {
             bool hostByName = false;
             if (X::ClassIdOf(R::ClassOf(result), hostByName) == static_cast<int>(X::Cls::Explosion))

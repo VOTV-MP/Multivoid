@@ -59,6 +59,8 @@ bool             g_fullSaid = false;  // a display full of flying rockets is sai
 
 // A beam asset that did not load is asked for again no sooner than this.
 constexpr uint64_t kBeamRetryMs = 1000;
+// An RPG copy lives on its shooter's poses, 60 a second while it flies: silence this long means its end was lost.
+constexpr uint64_t kRpgSilenceMs = 5000;
 
 // The first lines of a session of each kind are said; every one is counted (shot_counters.h).
 constexpr uint32_t kSaidCap = 20;
@@ -111,6 +113,7 @@ struct Copy {
     uint16_t              seq      = 0;
     const Row*            row      = nullptr;
     uint64_t              bornMs   = 0;
+    uint64_t              posedMs  = 0;       // an RPG copy's last pose, or its birth
     float                 origin[3] = {};
     float                 dir[3]    = {};
     float                 traced[3] = {};     // where the path is verified to: the start of the next trace
@@ -161,6 +164,7 @@ const char* const kWhyGone    = "gone";
 const char* const kWhyEnd     = "session end";
 const char* const kWhyImpact  = "impact";
 const char* const kWhyTrace   = "trace unreadable";
+const char* const kWhySilent  = "no pose";
 
 void NoteEnded(const Copy& c, const char* why) {
     detail::MutCounters().lastEndWhy = why;
@@ -288,7 +292,7 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
     c.slot   = p.slot;
     c.seq    = p.shotSeq;
     c.row    = &row;
-    c.bornMs = coop::net::NowMs();
+    c.bornMs = c.posedMs = coop::net::NowMs();
     std::memcpy(c.origin, p.origin, sizeof(c.origin));
     std::memcpy(c.dir, p.dir, sizeof(c.dir));
     std::memcpy(c.traced, p.origin, sizeof(c.traced));
@@ -691,6 +695,10 @@ void Tick() {
             End(i, kWhyLife);
             continue;
         }
+        if (kinematic && c.row->id == kRpgRow && now - c.posedMs >= kRpgSilenceMs) {
+            End(i, kWhySilent);
+            continue;
+        }
         if (kinematic && c.row->id != kRpgRow) {
             if (c.stuck) {
                 if (now - c.stuckMs >= kBoltStickMs) {
@@ -767,6 +775,10 @@ void* RpgActor(uint8_t slot, uint16_t seq, bool* held) {
     const size_t i = RpgCopyIndex(slot, seq);
     if (held) *held = i != g_n;
     return i == g_n ? nullptr : g_copies[i].actor.Get();
+}
+
+void Posed(uint8_t slot, uint16_t seq) {
+    if (const size_t i = RpgCopyIndex(slot, seq); i != g_n) g_copies[i].posedMs = coop::net::NowMs();
 }
 
 void EndRpg(uint8_t slot, uint16_t seq, const char* why) {

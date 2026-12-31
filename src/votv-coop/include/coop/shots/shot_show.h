@@ -8,7 +8,7 @@
 //     tick, physics and collision go off right after, removing every world write its Blueprint makes; one that does not
 //     turn off is destroyed at once. An RPG copy follows the shooter's sampled transforms. Other copies advance along
 //     the launch aim or the bolt's ballistic path, tracing ahead to stop at a strike. Copies also end on SPENT, at their
-//     row's life, when evicted or gone. The sticky has no copy.
+//     row's life, when evicted or gone, and an RPG copy after 5 s with no pose. The sticky has no copy.
 // Copies are held as CachedObjRef by (shooter slot, shot number). A joiner receives an RPG's current pose while it flies.
 // The kinematic red (shots_show_kinematic_off) leaves a copy's own Blueprint running and watches it tick.
 // Game thread.

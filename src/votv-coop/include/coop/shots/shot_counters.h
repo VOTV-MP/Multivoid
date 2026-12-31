@@ -63,7 +63,7 @@ struct LaneCounters {
     uint64_t    cueMsgs = 0;
     uint64_t    spentMsgs = 0;
     // EVERY PEER THAT SHOWS A SHOT (a client for a cue it received, the host for a client's shot it plays itself): show
-    // copies spawned, show copies that ended (SPENT, life, evicted or gone), show copies whose own Blueprint ticked (the
+    // copies spawned, show copies that ended (SPENT, life, silence, evicted or gone), show copies whose own Blueprint ticked (the
     // kinematic red's evidence, counted only while that red is on), cues of a hitscan shot with no mirror to play on, and
     // the sounds the mirror's own audio set could not play, show copies destroyed at once because their tick, physics or
     // collision would not turn off, show copies that could not be made at all (no class here, a spawn that returned nothing,

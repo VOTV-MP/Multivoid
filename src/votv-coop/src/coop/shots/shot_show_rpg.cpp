@@ -107,6 +107,7 @@ void Place(rpg_cues::Record* record, const net::ShotCuePayload& cue, bool recove
         if (!copies::Spawn(cue, row)) BackOff(*record, now);
         return;
     }
+    copies::Posed(cue.slot, cue.shotSeq);
     if (copies::KinematicOff()) return;
     const FVector pos{cue.origin[0], cue.origin[1], cue.origin[2]};
     const FRotator rot{cue.end[0], cue.end[1], cue.end[2]};
