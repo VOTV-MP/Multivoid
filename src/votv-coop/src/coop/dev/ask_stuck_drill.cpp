@@ -60,6 +60,8 @@ const char* Text(detail::Miss m) {
         "the held lane never had its rows waiting",
         "a take under the hold ended neither granted nor given up",
         "rows still waited after the hold was let go",
+        "the game did not delete a row the drill made",
+        "the refused row was not taken back here",
     };
     static_assert(sizeof(kText) / sizeof(kText[0]) == static_cast<size_t>(detail::Miss::Count));
     const auto i = static_cast<size_t>(m);
@@ -223,6 +225,8 @@ void OnDisconnect() {
         detail::AgainSessionEnded(g_session);
         return;
     }
+    // A session that still runs: a host's last guest has left. The arm that waits for that keeps its steps and hold.
+    if (g_session && g_session->running() && detail::PauseGuestGone()) return;
     detail::HostLetGo(g_session);
     detail::HostReset();
     detail::GuestReset();

@@ -16,8 +16,9 @@
 #pragma once
 
 // `pause_signals`, `pause_mails` and `pause_host` hold a lane's incoming rows on one peer while the other makes
-// hundreds of them: once 256 wait, the guest's takes must still be answered (ask_stuck_drill_pause.cpp). `again` also
-// saves three signals in the host's loaded slot and says what the signal lane sent as new after the load.
+// hundreds of them: once 256 wait, the guest's takes must still be answered, and once let go the rows that stand must be
+// the ones made and not deleted or refused (ask_stuck_drill_pause.cpp). `again` also saves three signals in the host's
+// loaded slot and says what the signal lane sent as new after the load.
 
 namespace coop::net { class Session; }
 
@@ -33,8 +34,9 @@ void Tick(coop::net::Session* session);
 // Game thread; a latched read otherwise.
 void OnNoSession(coop::net::Session& session);
 
-// The session ended: every cause is let go and the drill goes back to its first step, except an arm of many sessions,
-// which goes on to the next one. Game thread.
+// The session ended, or a host's last guest left: every cause is let go and the drill goes back to its first step,
+// except an arm of many sessions, which goes on, and `pause_host` when its guest leaves on the host's word, which keeps
+// its steps and hold. Game thread.
 void OnDisconnect();
 
 }  // namespace coop::dev::ask_stuck_drill

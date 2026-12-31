@@ -375,6 +375,8 @@ bool Settled() { return g_primed; }
 
 size_t WaitingRows() { return g_pen.Parked(); }
 
+size_t HeldDeletes() { return g_pen.HeldDeletes(); }
+
 void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;
     auto* s = g_session.load(std::memory_order_acquire);

@@ -2,6 +2,9 @@
 
 #include "coop/dev/row_pen_hold.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+
 #include "ue_wrap/core/log.h"
 
 namespace coop::dev::row_pen_hold {
@@ -24,5 +27,15 @@ void Set(Lane lane, bool held) {
 }
 
 bool Holds(Lane lane) { return Flag(lane); }
+
+bool EdgeOffRed() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::row_pen_edge_off);
+    return on;
+}
+
+bool NotNowRed() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::row_pen_not_now);
+    return on;
+}
 
 }  // namespace coop::dev::row_pen_hold

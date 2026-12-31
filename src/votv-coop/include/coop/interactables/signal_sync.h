@@ -46,6 +46,8 @@ bool Settled();
 
 // The lines from other peers, rows and deletes, that wait in this lane's pen. Game thread.
 size_t WaitingRows();
+// The deletes this lane's pen holds for a row that has not come. Game thread.
+size_t HeldDeletes();
 // The lines that ever waited in this lane's pen, over the process. Game thread.
 uint64_t RowsEverWaited();
 // The rows this process's poll has broadcast as new, over all its sessions. Game thread.

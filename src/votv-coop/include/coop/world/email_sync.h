@@ -43,6 +43,8 @@ bool Settled();
 
 // The lines from other peers, rows and deletes, that wait in this lane's pen (coop/row_pen). Game thread.
 size_t WaitingRows();
+// The deletes this lane's pen holds for a row that has not come. Game thread.
+size_t HeldDeletes();
 
 // Slot teardown (roster row transition): drop the leaver's half-assemblies +
 // seed bracket so a recycled occupant can never inherit them.

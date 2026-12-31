@@ -194,6 +194,7 @@ ApplyVerdict ApplyRowBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) 
     const ue_wrap::RowApply r = UE::ApplySaveSignal(row);
     if (r.result == ue_wrap::RowApplyResult::NotNow) return ApplyVerdict::NotNow;
     if (r.result == ue_wrap::RowApplyResult::Refused) {
+        if (coop::dev::row_pen_hold::NotNowRed()) return ApplyVerdict::NotNow;   // [dev] the red
         NoteRefusal(senderSlot, r.why);
         return ApplyVerdict::Terminal;
     }
@@ -334,6 +335,8 @@ bool JoinSnapshotCaptured(int peerSlot) { return g_seeder.Captured(peerSlot); }
 bool Settled() { return g_primed; }
 
 size_t WaitingRows() { return g_pen.Parked(); }
+
+size_t HeldDeletes() { return g_pen.HeldDeletes(); }
 
 uint64_t RowsEverWaited() { return g_pen.EverParked(); }
 
@@ -554,7 +557,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_nextPoll = {};
     // A host whose last guest left keeps the pen: its lines apply once the lane has primed again. A session's
     // end clears it, so an aborted joiner's rows never drain into a new session's world.
-    if (edge == coop::subsystems::DisconnectEdge::SessionEnd) {
+    if (edge == coop::subsystems::DisconnectEdge::SessionEnd || coop::dev::row_pen_hold::EdgeOffRed()) {
         g_pen.Clear();
         g_wasParking = false;
         g_refusedSaid = false;

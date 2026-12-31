@@ -28,6 +28,7 @@
 #include "ue_wrap/world/email.h"
 
 #include <cmath>
+#include <cwchar>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -50,6 +51,21 @@ constexpr float kFloorDownCm = 400.f;   // how far under the guest's middle the 
 constexpr float kMinColumnCm = 20.f;    // a floor nearer than this to the column's start is inside geometry
 constexpr float kDropCm = 40.f;         // above the floor, so the prop settles
 constexpr std::string_view kChatMark = "[ask-stuck drill]";
+constexpr std::wstring_view kRowMark = L"askstuck_pause_";  // the drill's saved signals and mails: this, then n
+
+std::wstring RowName(int n) { return std::wstring(kRowMark) + std::to_wstring(n); }
+
+// The saved signal's name or the mail's topic at `index`, empty when unread.
+std::wstring NameAt(bool mail, int32_t index) {
+    if (mail) {
+        ue_wrap::email::Row row;
+        return ue_wrap::email::ReadRow(index, row) ? row.topic : std::wstring();
+    }
+    ue_wrap::signal_dynamic::Row row;
+    return ue_wrap::saved_signals::ReadRow(index, row) ? row.name : std::wstring();
+}
+
+int32_t RowCount(bool mail) { return mail ? ue_wrap::email::EmailCount() : ue_wrap::saved_signals::Count(); }
 
 // The point `aside` cm off the line from the guest to the host, kAheadCm along it from the guest: the guest takes, and
 // on a loaded save the host stands at its bed, the guest at the gate, so the middle between them is no one's reach.
@@ -222,7 +238,7 @@ const char* MakeSignal(int n) {
     if (!SS::EnsureResolved()) return "the saved-signal verbs are not resolved";
     ue_wrap::signal_dynamic::Row row;
     if (!SS::FirstOrdinarySignalName(row.signal)) return "no ordinary signal name to make a row of";
-    row.name = row.id = L"askstuck_pause_" + std::to_wstring(n);
+    row.name = row.id = RowName(n);
     row.level = 2;
     row.size = row.decoded = 10.f;
     row.date = 1;   // fixed: at the epoch the game would stamp the time, and one n would not be one content
@@ -234,10 +250,34 @@ const char* MakeSignal(int n) {
 const char* MakeMail(int n) {
     if (!ue_wrap::email::EnsureResolved()) return "the email verbs are not resolved";
     ue_wrap::email::Row row;
-    row.topic = L"askstuck_pause_" + std::to_wstring(n);
+    row.topic = RowName(n);
     row.text = L"ask-stuck drill";
     const ue_wrap::RowApply r = ue_wrap::email::AddEmail(row);
     return r.result == ue_wrap::RowApplyResult::Applied ? nullptr : r.why;
+}
+
+bool DeleteRow(bool mail, int n) {
+    const std::wstring name = RowName(n);
+    const int32_t count = RowCount(mail);
+    for (int32_t i = 0; i < count; ++i) {
+        if (NameAt(mail, i) != name) continue;
+        return mail ? ue_wrap::email::DelEmail(i) : ue_wrap::saved_signals::DeleteSignal(i);
+    }
+    return false;
+}
+
+size_t RowsHere(bool mail, std::vector<int>& byN) {
+    for (int& c : byN) c = 0;
+    size_t all = 0;
+    const int32_t count = RowCount(mail);
+    for (int32_t i = 0; i < count; ++i) {
+        const std::wstring name = NameAt(mail, i);
+        if (name.compare(0, kRowMark.size(), kRowMark) != 0) continue;
+        ++all;
+        const unsigned long n = std::wcstoul(name.c_str() + kRowMark.size(), nullptr, 10);
+        if (n < byN.size()) ++byN[n];
+    }
+    return all;
 }
 
 bool SaveHostWorld() {

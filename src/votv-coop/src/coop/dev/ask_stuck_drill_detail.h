@@ -7,6 +7,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <vector>
 
 namespace coop::net { class Session; }
 
@@ -102,7 +103,7 @@ enum class Miss : uint32_t {
     // the arms of many sessions
     NoSaveSlot, ReloadFailed, HostRefused, NeverHostedAgain, NeverJoinedAgain,
     // the pause arms
-    RowRefused, RowsNeverWaited, OddEnd, RowsStayed, Count,
+    RowRefused, RowsNeverWaited, OddEnd, RowsStayed, RowNotDeleted, RefusedRowStayed, Count,
 };
 
 // ---- words and the verdict (ask_stuck_drill.cpp) ----
@@ -161,6 +162,11 @@ bool ChatHere();                              // the line is in this peer's chat
 // each time. Null when the game took it, else why not.
 const char* MakeSignal(int n);
 const char* MakeMail(int n);
+// Deletes one row of that name, a mail or a saved signal, by the game's own delete. False when none stands here or
+// the call did not run.
+bool DeleteRow(bool mail, int n);
+// The drill's rows standing here: byN[n] gets how many of row n, for n below its size; returns how many in all.
+size_t RowsHere(bool mail, std::vector<int>& byN);
 bool SaveHostWorld();                         // HOST: the game's own save of the loaded slot; false when not run
 
 // ---- one take of the guest's (ask_stuck_drill_take.cpp) ----
@@ -199,5 +205,7 @@ void PauseHostTick(coop::net::Session& session);
 void PauseGuestTick(coop::net::Session& session);
 void PauseLetGo();                                  // both lanes' holds go
 void PauseReset();
+// HOST, on the teardown of a session that lives on: true when the arm waits for its guest to leave, which it now has.
+bool PauseGuestGone();
 
 }  // namespace coop::dev::ask_stuck_drill::detail
