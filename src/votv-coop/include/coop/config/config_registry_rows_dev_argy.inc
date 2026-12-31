@@ -9,7 +9,7 @@ CFG_FLAG(argy_spawner_off, "argy_spawner_off", "dev", false, "VOTVCOOP_ARGY_SPAW
 CFG_ENUM(argy_drill, "argy_drill", "dev", "off", "off|run|no_row", "VOTVCOOP_ARGY_DRILL",
     "Drill (BOTH peers), the shrimp ritual's spawner (coop/world/argy_spawner): the host lays the five shrimp its script "
     "checks, pinned, and turns the hour to 0; the client walks to the middle shrimp (the director) while the host stays "
-    "far. The spawner's tick (every 10 s) must spawn prop_argy facing the client, the client must hold a copy of it, and "
-    "the client's own spawner ticks must have been refused. The host says `rig: VERDICT argy PASS|FAIL|INVALID`; a bound "
-    "passing says INVALID. no_row (BOTH): spawn_authority leaves the spawner's tick row out, so the client's own tick runs "
-    "and the drill must say FAIL. Lines tagged [ARGY-DRILL].")
+    "far. The spawner's tick (every 10 s) must spawn one prop_argy facing the client and take the laid shrimp, the "
+    "client must see the same, and its own spawner ticks must have been refused. The host says `rig: VERDICT argy "
+    "PASS|FAIL|INVALID`; a bound passing says INVALID. no_row (BOTH): spawn_authority leaves the spawner's tick row "
+    "out, so the client's own tick runs and the drill must say FAIL. Lines tagged [ARGY-DRILL].")

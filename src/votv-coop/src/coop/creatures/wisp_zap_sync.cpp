@@ -43,10 +43,11 @@ int32_t g_offPoint = -1;
 bool g_haveFrom = false;
 ue_wrap::FVector g_from{};
 std::atomic<uint32_t> g_zaps{0};
+std::atomic<uint32_t> g_cues{0};
 
 constexpr float kWorldBound = 2.0e6f;   // a place past this is no place in the map
 
-// [dev] wisp_zap_off, the wisp zap drill's red: the zap stays the host's, as before.
+// [dev] wisp_zap_off, the wisp zap drill's red: the host counts its zaps' beams and sends none; a client shows none.
 bool Off() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::wisp_zap_off);
     return s;
@@ -80,12 +81,14 @@ sg::Verdict OnBeamPre(void* /*component*/, void* source, const uint8_t* parms) {
     ue_wrap::FVector from{}, to{};
     if (!ue_wrap::engine::TryGetActorLocation(source, from)) return sg::Verdict::Run;
     std::memcpy(&to, parms + g_offPoint, sizeof(to));
-    Send(*s, kCueZapFrom, from);
-    Send(*s, kCueZapTo, to);
+    if (!Off()) {
+        Send(*s, kCueZapFrom, from);
+        Send(*s, kCueZapTo, to);
+    }
     const uint32_t n = ++g_zaps;
     if (n == 1 || (n & (n - 1)) == 0)
-        UE_LOGI("wisp_zap: the host's zap from (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f) sent (%u)", from.X, from.Y,
-                from.Z, to.X, to.Y, to.Z, n);
+        UE_LOGI("wisp_zap: the host's zap from (%.0f, %.0f, %.0f) to (%.0f, %.0f, %.0f) %s (%u)", from.X, from.Y,
+                from.Z, to.X, to.Y, to.Z, Off() ? "not sent" : "sent", n);
     return sg::Verdict::Run;
 }
 
@@ -102,7 +105,6 @@ bool InWorld(const ue_wrap::FVector& v) {
 
 // Both hooks go on at once, whatever the role: each callback reads the role, and a Func patch stays for the process.
 void Hook() {
-    if (Off()) return;
     if (!g_beamHooked) {
         const ue_wrap::facts::Resolved fn = ue_wrap::facts::Resolve(kRowBeam);
         if (!fn) return;
@@ -146,9 +148,10 @@ bool OnCue(const N::EventCuePayload& p) {
         g_haveFrom = true;
         return true;
     }
-    if (!g_haveFrom || Off()) return true;
+    if (!g_haveFrom) return true;
     g_haveFrom = false;
-    if (!WZ::SpawnShow(g_from, at)) UE_LOGW("wisp_zap: the host's zap could not be shown here");
+    ++g_cues;
+    if (!Off() && !WZ::SpawnShow(g_from, at)) UE_LOGW("wisp_zap: the host's zap could not be shown here");
     return true;
 }
 
@@ -156,9 +159,12 @@ void OnDisconnect() {
     if (g_zaps) UE_LOGI("wisp_zap: session end -- %u zaps", g_zaps.load());
     g_haveFrom = false;
     g_zaps = 0;
+    g_cues = 0;
     g_session.store(nullptr, std::memory_order_release);
 }
 
 uint32_t DevZapCount() { return g_zaps.load(); }
+
+uint32_t DevCueCount() { return g_cues.load(); }
 
 }  // namespace coop::wisp_zap_sync

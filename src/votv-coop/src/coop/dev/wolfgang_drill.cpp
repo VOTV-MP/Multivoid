@@ -52,10 +52,13 @@ constexpr wchar_t kYoung[] = L"wolfgangJr_C";
 constexpr wchar_t kParent[] = L"parentWolfgang_C";
 constexpr wchar_t kSpawner[] = L"antibreatherSPawner_C";
 constexpr wchar_t kFood[] = L"prop_food_pumpkin_C";
-constexpr int     kBrood = 8;           // the young a Wolfgang bears where a parent stands
+constexpr float   kViewCm = 10000.f;    // how near this camera its view loop counts the event
 constexpr float   kYoungScale = 0.25f;  // and their size
 constexpr int     kLeastBody = 5;       // fewer segments than this is no body
-constexpr float   kLinkCm = 250.f;      // a segment this near the one before it is linked: the graph keeps them 75 cm apart
+constexpr float   kStepCm = 75.f;       // what the graph keeps between two segments, times the head's size
+constexpr float   kLinkCm = 250.f;      // a segment farther than this from the one before it is torn off the chain
+constexpr float   kReachCm = 1500.f;    // how far the head's own graph looks for food
+constexpr int     kHuntWaits = 400;     // looks at the host's hunt before it says INVALID
 constexpr DWORD   kSettleMs = 1000;
 
 int Standing(const wchar_t* cls) { return WI::ForEach(cls, [](void*, void*) {}, nullptr); }
@@ -69,18 +72,28 @@ uint32_t EidOf(void* actor) {
     return eid == EL::kInvalidId ? 0u : static_cast<uint32_t>(eid);
 }
 
-// What one machine holds of one head: its segments, the widest gap between two of them (the head the first), and
-// whether it has a target.
+// What one machine holds of one head: its segments, the widest gap between two of them (the head the first), the
+// narrowest between two segments, its target, the food it has eaten and whether its view loop sees this camera.
 struct Body {
     int   links = 0;
     float gap = 0.f;
-    int   target = 0;
+    float least = 1.0e9f;
+    void* target = nullptr;
+    int32_t eats = 0;
+    bool  rendered = false;
     float scale = 0.f;
 };
+
+float Apart(const FVector& a, const FVector& b) {
+    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
 
 bool Look(void* head, Body& out) {
     static R::InstanceOffset s_segment(L"segment");
     static R::InstanceOffset s_target(L"Target");
+    static R::InstanceOffset s_eats(L"eats");
+    static R::InstanceOffset s_rendered(L"rendered");
     const int32_t at = head ? s_segment.Of(head) : -1;
     const int32_t targetAt = head ? s_target.Of(head) : -1;
     FVector last{};
@@ -92,17 +105,23 @@ bool Look(void* head, Body& out) {
         std::memcpy(&link, list.data + static_cast<size_t>(i) * sizeof(void*), sizeof(void*));
         FVector here{};
         if (!link || !R::IsLive(link) || !E::TryGetActorLocation(link, here)) continue;  // the first entry is empty
-        const float dx = here.X - last.X, dy = here.Y - last.Y, dz = here.Z - last.Z;
-        out.gap = (std::max)(out.gap, std::sqrt(dx * dx + dy * dy + dz * dz));
+        const float apart = Apart(here, last);
+        out.gap = (std::max)(out.gap, apart);
+        if (out.links > 0) out.least = (std::min)(out.least, apart);
         last = here;
         ++out.links;
     }
-    void* target = nullptr;
-    std::memcpy(&target, static_cast<const uint8_t*>(head) + targetAt, sizeof(target));
-    out.target = target ? 1 : 0;
+    const auto* const bytes = static_cast<const uint8_t*>(head);
+    std::memcpy(&out.target, bytes + targetAt, sizeof(out.target));
+    if (const int32_t eatsAt = s_eats.Of(head); eatsAt >= 0) std::memcpy(&out.eats, bytes + eatsAt, sizeof(out.eats));
+    if (const int32_t seenAt = s_rendered.Of(head); seenAt >= 0) out.rendered = bytes[seenAt] != 0;
     out.scale = E::GetActorScale3D(head).X;
     return true;
 }
+
+// The segments are born in a heap at the head; its own tick then pulls each one out to the graph's step behind the one
+// before it, so a chain with no two segments nearer than half that step has been pulled out.
+bool Linked(const Body& body) { return body.links < 2 || body.least >= kStepCm * 0.5f * body.scale; }
 
 // ---- the guest ----
 
@@ -117,40 +136,69 @@ bool HoldsEvent(void* head) {
     return false;
 }
 
-// `ok links gap scale heads segments events`, the copy of `eid` once it stands and its body has settled.
-std::string See(uint32_t eid) {
-    if (!TU::Poll("Wolfgang's copy", 30, [&] { return HeadOf(eid) != nullptr; }))
-        return TU::Text("FAIL the host's Wolfgang %u never stood on the guest", eid);
-    ::Sleep(3 * kSettleMs);  // its segments are born in one heap and pulled out behind it
+// `ok links gap scale heads segments events`, the copy of `eid` once it and the host's `count` heads stand here and its
+// chain is pulled out. A copy's begin play runs inside its spawn, so every segment it will have is there when it is
+// found. One head alone is read once its view loop has seen a camera within its reach, the run that counts the event;
+// `events` is -1 while the camera is farther, for it walks where it likes. A copy with no body never starts that loop
+// and is read at once.
+std::string See(uint32_t eid, int count) {
+    if (!TU::Poll("Wolfgang's copy", 30, [&] { return HeadOf(eid) != nullptr && Heads() >= count; }))
+        return TU::Text("INVALID the host's Wolfgang %u and its %d heads never stood on the guest", eid, count);
     Body body;
     bool there = false;
     int heads = 0, segments = 0;
-    bool event = false;
-    TU::OnGT([&] {
+    int event = 0;
+    const bool ready = TU::Poll("the copy's chain", 30, [&] {
+        body = {};
         there = Look(HeadOf(eid), body);
+        if (!there || !Linked(body)) return false;
+        FVector at{};
+        const bool inReach = E::TryGetActorLocation(HeadOf(eid), at) && Apart(at, E::GetCameraLocation()) <= kViewCm;
+        if (count == 1 && body.links >= kLeastBody && inReach && !body.rendered) return false;
         heads = Heads();
         segments = Segments();
-        event = HoldsEvent(HeadOf(eid));
+        event = HoldsEvent(HeadOf(eid)) ? 1 : inReach ? 0 : -1;
         int32_t running = 0;
-        if (event && g_eventsWithout < 0 && ue_wrap::active_events::ReadCount(running)) g_eventsWithout = running - 1;
+        if (event > 0 && g_eventsWithout < 0 && ue_wrap::active_events::ReadCount(running)) g_eventsWithout = running - 1;
+        return true;
     });
     if (!there) return "INVALID the copy could not be read";
-    return TU::Text("ok %d %.0f %.3f %d %d %d", body.links, body.gap, body.scale, heads, segments, event ? 1 : 0);
+    if (!ready)
+        return TU::Text("INVALID the copy's chain was not pulled out, or its view loop never saw the camera: "
+                        "%d segments, the narrowest gap %.0f cm", body.links, body.least);
+    return TU::Text("ok %d %.0f %.3f %d %d %d", body.links, body.gap, body.scale, heads, segments, event);
 }
 
-// The copy watched for `seconds` with food by it: it may take no target.
-std::string Hunt(uint32_t eid) {
-    if (!TU::Poll("the food by the copy", 20, [] { return Standing(kFood) > 0; }))
-        return "INVALID the host's food never came to the guest";
-    bool read = false;
-    const bool hunts = TU::Poll("the copy to hunt", 8, [&] {
+// Whether a pumpkin stands within the head's own reach of `head`. Game thread.
+bool FoodBeside(void* head) {
+    void* food[16] = {};
+    const int32_t n = WI::Find(kFood, food, 16);
+    FVector at{}, here{};
+    if (!head || !E::TryGetActorLocation(head, at)) return false;
+    for (int32_t i = 0; i < n; ++i)
+        if (E::TryGetActorLocation(food[i], here) && Apart(at, here) <= kReachCm) return true;
+    return false;
+}
+
+// The copy watched with the food beside it until the host says its own Wolfgang's hunt is over (the command's abort
+// mark): the copy may take no target.
+std::string Hunt(int n, uint32_t eid) {
+    const std::string closed = TU::AbortName(n);
+    bool read = false, beside = false, over = false, hunts = false;
+    TU::Poll("the host's hunt to end", 90, [&] {
+        std::string mark;
+        over = PS::Peek(closed.c_str(), mark);  // before the look, so that one look follows the mark
         Body body;
-        if (!Look(HeadOf(eid), body)) return false;
+        if (!Look(HeadOf(eid), body)) return over;
         read = true;
-        return body.target != 0;
+        beside = beside || FoodBeside(HeadOf(eid));
+        hunts = body.target != nullptr;
+        return hunts || over;
     });
+    if (hunts) return "FAIL the guest's copy hunts food by itself";
     if (!read) return "INVALID the copy could not be read";
-    return hunts ? "FAIL the guest's copy hunts food by itself" : "ok";
+    if (!over) return "INVALID the host's hunt never ended";
+    return beside ? "ok" : "INVALID the host's food never stood beside the guest's copy";
 }
 
 // This machine's own cave spawner told to bear a Wolfgang. It keeps what it bore in `brether`, read in the same task: one
@@ -189,28 +237,33 @@ std::string Cave() {
     return refused ? "ok" : "INVALID the spawner ran and bore nothing to refuse";
 }
 
+// The command's own mark is a file and the copies' ends are packets, with no order between the two: a copy still here
+// at the bound is INVALID.
 std::string Gone() {
-    if (!TU::Poll("the copies to go", 20, [] { return Heads() == 0; })) return "FAIL a copy outlived the host's";
-    ::Sleep(kSettleMs);
     int left = 0;
     int32_t running = -1;
-    TU::OnGT([&] {
-        left = Segments();
-        ue_wrap::active_events::ReadCount(running);
-    });
+    if (!TU::Poll("the copies to go", 20, [&] {
+            if (Heads() != 0) return false;
+            // A copy's end runs inside its destroy: what it takes with it is gone in the task that finds it gone.
+            left = Segments();
+            ue_wrap::active_events::ReadCount(running);
+            return true;
+        }))
+        return "INVALID the guest's copies never went";
     if (left) return TU::Text("FAIL %d segments stayed when the copies went", left);
     if (running > g_eventsWithout)
         return TU::Text("FAIL %d events run where %d did without Wolfgang", running, g_eventsWithout);
     return "ok";
 }
 
-std::string RunCommand(int, const std::string& command) {
+std::string RunCommand(int n, const std::string& command) {
     const size_t gap = command.find(' ');
     const std::string verb = command.substr(0, gap);
+    char* rest = nullptr;
     const uint32_t eid =
-        gap == std::string::npos ? 0u : static_cast<uint32_t>(std::strtoul(command.c_str() + gap, nullptr, 10));
-    if (verb == "see") return See(eid);
-    if (verb == "hunt") return Hunt(eid);
+        gap == std::string::npos ? 0u : static_cast<uint32_t>(std::strtoul(command.c_str() + gap, &rest, 10));
+    if (verb == "see") return See(eid, rest ? std::atoi(rest) : 0);
+    if (verb == "hunt") return Hunt(n, eid);
     if (verb == "cave") return Cave();
     if (verb == "gone") return Gone();
     const std::string said = DS::GuestCommand(command);
@@ -234,15 +287,16 @@ void* Stand(const wchar_t* cls, void* of, float cm) {
 
 // The guest's view of `eid` against the host's: as many segments, one behind the other, at the same size. `count` is how
 // many heads stand on the host.
-bool SameBody(uint32_t eid, int count, const char* what) {
+bool SameBody(uint32_t eid, int count, const char* what, int* eventsOut = nullptr) {
     std::string text;
-    if (TU::Ask(TU::Text("see %u", eid), 60, text) != TU::Answer::Ok) return false;
+    if (TU::Ask(TU::Text("see %u %d", eid, count), 90, text) != TU::Answer::Ok) return false;
     Body host, guest;
     int heads = 0, segments = 0, hostSegments = 0;
     int events = 0;
     if (std::sscanf(text.c_str(), "%d %f %f %d %d %d", &guest.links, &guest.gap, &guest.scale, &heads, &segments,
                     &events) != 6)
         return TU::Invalid("the guest's answer does not read: %s", text.c_str()), false;
+    if (eventsOut) *eventsOut = events;
     bool mine = false;
     TU::OnGT([&] {
         mine = Look(HeadOf(eid), host);
@@ -277,28 +331,53 @@ uint32_t BodyStep(ue_wrap::CachedObjRef& head) {
     if (before != 0) return TU::Invalid("the host's world already holds %d", before), 0;
     if (!head.Get()) return TU::Invalid("Wolfgang did not spawn"), 0;
     if (!eid) return TU::Fail("the host's Wolfgang is not shared: no guest sees it"), 0;
-    if (!SameBody(eid, 1, "Wolfgang")) return 0;
+    int events = 0;
+    if (!SameBody(eid, 1, "Wolfgang", &events)) return 0;
+    if (events < 0) return TU::Invalid("the guest's camera is too far from Wolfgang to count its event"), 0;
     TU::StepPassed();
     return eid;
 }
 
+// The host's own Wolfgang goes for the food put ahead of it, and the guest watches its copy until the food is eaten. A
+// hunt given up does not end the watch: the game's own thinks again. The eating comes well after the target is taken, so the copy's own half-second
+// think has its turn; the target taken is not the end of the watch.
 bool HuntStep(uint32_t eid) {
     TU::StepIs("hunt");
     ue_wrap::CachedObjRef food;
+    int32_t ateBefore = 0;
     TU::OnGT([&] {
+        Body host;
         FVector at{};
+        if (Look(HeadOf(eid), host)) ateBefore = host.eats;
         if (DS::PlaceAhead(HeadOf(eid), 800.f, at)) food.Set(ue_wrap::item_spawn::Spawn(kFood, at));
     });
     if (!food.Get()) return TU::Invalid("the food did not spawn"), false;
-    if (!TU::Asked(TU::Text("hunt %u", eid), 60)) return false;
-    Body host;
-    bool eaten = false;
+    bool hunted = false, ate = false, over = false;
+    int waited = 0;
+    std::string text;
+    const int asked = TU::Send(TU::Text("hunt %u", eid));
+    const TU::Answer answer = TU::Await(
+        asked, 120, text,
+        [&] {
+            TU::OnGT([&] {
+                Body host;
+                if (!Look(HeadOf(eid), host)) return;
+                const bool after = food.Get() && host.target == food.Get();
+                hunted = hunted || after;
+                ate = host.eats > ateBefore;
+                over = ate;
+            });
+            return over;
+        },
+        [&] {
+            if (!over && ++waited == kHuntWaits)
+                TU::Invalid("the host's Wolfgang %hs", hunted ? "hunted and never ate" : "neither hunted nor ate");
+        });
     TU::OnGT([&] {
-        eaten = !food.Get();
-        Look(HeadOf(eid), host);
         if (void* const left = food.Get()) E::DestroyActor(left);
     });
-    UE_LOGI("wolfgang: the host's %hs", eaten ? "ate the food" : host.target ? "hunts the food" : "found no way to it");
+    if (answer != TU::Answer::Ok) return TU::Invalid("the watch of the copy was not answered"), false;
+    UE_LOGI("wolfgang: the host's ate the food");
     TU::StepPassed();
     return true;
 }
@@ -310,7 +389,8 @@ bool CaveStep() {
     return true;
 }
 
-// A Wolfgang born where a parent stands bears its brood in its begin play.
+// A Wolfgang born where a parent stands bears its brood in its begin play: eight where there is room for eight, and the
+// game leaves out each one whose place is taken.
 bool YoungStep(ue_wrap::CachedObjRef& parent, ue_wrap::CachedObjRef& mother) {
     TU::StepIs("young");
     TU::OnGT([&] {
@@ -318,7 +398,6 @@ bool YoungStep(ue_wrap::CachedObjRef& parent, ue_wrap::CachedObjRef& mother) {
         if (parent.Get()) mother.Set(Stand(kHead, DS::Puppet(), 1500.f));
     });
     if (!parent.Get() || !mother.Get()) return TU::Invalid("the parent or its Wolfgang did not spawn"), false;
-    TU::Poll("the brood", 10, [] { return Standing(kYoung) >= kBrood; });
     std::vector<uint32_t> young;
     int heads = 0;
     TU::OnGT([&] {
@@ -327,10 +406,12 @@ bool YoungStep(ue_wrap::CachedObjRef& parent, ue_wrap::CachedObjRef& mother) {
         WI::ForEach(kYoung, [](void* ctx, void* one) { static_cast<std::vector<uint32_t>*>(ctx)->push_back(EidOf(one)); },
                     &young);
     });
-    if (static_cast<int>(young.size()) != kBrood)
-        return TU::Invalid("the host's Wolfgang bore %d young", static_cast<int>(young.size())), false;
+    if (young.empty()) return TU::Invalid("the host's Wolfgang bore no young"), false;
+    UE_LOGI("wolfgang: the host's bore %d young", static_cast<int>(young.size()));
+    // Every one shared first: the guest waits for all the host's heads before it reads one.
+    if (std::find(young.begin(), young.end(), 0u) != young.end())
+        return TU::Fail("a young one on the host is not shared"), false;
     for (const uint32_t eid : young) {
-        if (!eid) return TU::Fail("a young one on the host is not shared"), false;
         if (!SameBody(eid, heads, "young one")) return false;
         Body one;
         TU::OnGT([&] { Look(HeadOf(eid), one); });

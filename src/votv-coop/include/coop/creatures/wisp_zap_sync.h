@@ -33,7 +33,12 @@ bool OnCue(const coop::net::EventCuePayload& p);
 
 void OnDisconnect();
 
-// Zaps this peer sent (host), or whose beam it drew (client), this session: the wisp zap drill's count. Any thread.
+// The zaps whose beam this peer drew this session: the host's own, or a client's shown ones. The wisp zap drill's
+// count. Any thread.
 uint32_t DevZapCount();
+
+// CLIENT: the zaps the host told this peer of this session, both cues taken, shown or not. The drill's count. Any
+// thread.
+uint32_t DevCueCount();
 
 }  // namespace coop::wisp_zap_sync

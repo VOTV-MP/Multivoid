@@ -84,8 +84,9 @@ int Send(const std::string& command);  // the command's number
 int Sent();                            // the number of the last command sent
 
 // The guest's answer to command `n`, read without a verdict when it is none of those that end the wait. A FAIL or an
-// INVALID answer is the verdict at once. `stop` true once says the watched thing is gone (the guest then answers
-// GONE); `hold` runs each 100 ms while the answer is awaited.
+// INVALID answer is the verdict at once. `stop` true once leaves the command's abort mark, which the guest's run may
+// end its watch on (answering GONE when the watched thing is gone); `hold` runs each 100 ms while the answer is
+// awaited.
 bool ReadAnswer(int n, std::string& text, Answer& out);
 void Abort(int n);
 

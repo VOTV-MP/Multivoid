@@ -36,21 +36,21 @@ constexpr int kZaps            = 4;
 constexpr uint64_t kGapMs      = 2000;     // between the zaps, and after the last
 constexpr float kZapUp          = 6000.f;   // cm over slot 1: both ends clear the base's roof,
 constexpr float kEndUp          = 3000.f;   // since a zap with anything solid before its target draws no beam
-constexpr uint32_t kSettle     = 120;      // ticks from the host's end word to the client's read
 constexpr uint64_t kBoundMs    = 240000;   // any wait; past it the run says INVALID
+constexpr uint64_t kBeamsMs    = 60000;    // the client's wait for its own beams, ended before the host's wait for it
 
 bool On() {
     static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::wisp_zap_drill) == "run";
     return on;
 }
 
-enum class Step : uint8_t { Arm, Zap, Await, Done };
+enum class Step : uint8_t { Arm, Zap, Await, Beams, Done };
 Step g_step = Step::Arm;
 uint64_t g_stepMs = 0;
-uint32_t g_ticks = 0;
 int g_spawned = 0;   // HOST
+uint32_t g_hostBeams = 0;  // CLIENT: the number `host end` carried
 
-void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); g_ticks = 0; }
+void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
 
 void HostEnds(RV::Outcome o, const std::string& why) {
@@ -68,16 +68,30 @@ bool ZapOverSlot1() {
                                         ue_wrap::FVector{c.X, c.Y, c.Z + kEndUp}) != nullptr;
 }
 
+// The client's two answers that end the run at once: a zap the host drew never reached it, or its own beams did not.
+void HostJudges() {
+    std::string rest;
+    const std::string of = " of the host's " + std::to_string(coop::wisp_zap_sync::DevZapCount()) + " zaps";
+    if (DC::SeenRestOf(std::string(kHead) + "c1 cues=", &rest))
+        return HostEnds(RV::Outcome::Fail, "slot 1 was told of " + rest + of);
+    if (DC::SeenRestOf(std::string(kHead) + "c1 late zaps=", &rest))
+        return HostEnds(RV::Outcome::Invalid, "slot 1 was told of every zap and drew " + rest + " in time" + of);
+    if (DC::SeenRestOf(std::string(kHead) + "c1 zaps=", &rest))
+        return HostEnds(RV::Outcome::Pass, "slot 1 drew " + rest + of);
+    if (Expired()) HostEnds(RV::Outcome::Invalid, "the client never reported");
+}
+
 void HostTick(coop::net::Session* s) {
     switch (g_step) {
     case Step::Arm:
-        if (!coop::host_world_settle::Settled() || !s->IsSlotWorldReady(1) || !DC::SeenHas(std::string(kHead) + "c1 ready")) {
+        if (!coop::host_world_settle::Settled() || !s->IsSlotWorldReady(1) ||
+            !DC::SeenHas(std::string(kHead) + "c1 ready")) {
             if (Expired()) HostEnds(RV::Outcome::Invalid, "slot 1 never got ready");
             return;
         }
         Next(Step::Zap);
         return;
-    case Step::Zap:
+    case Step::Zap: {
         if (::GetTickCount64() - g_stepMs < kGapMs) return;
         if (g_spawned < kZaps) {
             if (!ZapOverSlot1()) {
@@ -88,28 +102,24 @@ void HostTick(coop::net::Session* s) {
             Next(Step::Zap);
             return;
         }
-        DC::Say(std::string(kHead) + "host end");
+        // A zap's beam is drawn a frame after its spawn, and its two cues leave there, ahead of this line.
+        const uint32_t drawn = coop::wisp_zap_sync::DevZapCount();
+        DC::Say(std::string(kHead) + "host end n=" + std::to_string(drawn));
+        if (drawn < static_cast<uint32_t>(kZaps))
+            return HostEnds(RV::Outcome::Invalid, "the host drew a beam for " + std::to_string(drawn) + " of " +
+                                                      std::to_string(g_spawned) + " zaps spawned");
         Next(Step::Await);
         return;
-    case Step::Await: {
-        std::string rest;
-        if (DC::SeenRestOf(std::string(kHead) + "c1 zaps=", &rest)) {
-            const unsigned long got = std::strtoul(rest.c_str(), nullptr, 10);
-            const uint32_t sent = coop::wisp_zap_sync::DevZapCount();
-            static const bool red = coop::config::ResolveFlag(::coop::config_registry::rows::wisp_zap_off);
-            if (!red && sent == 0) return HostEnds(RV::Outcome::Invalid, "the host's zaps drew no beam to send");
-            return HostEnds(got > 0 && got >= sent ? RV::Outcome::Pass : RV::Outcome::Fail,
-                            "slot 1 drew " + std::to_string(got) + " of the host's " + std::to_string(sent) +
-                                " zaps sent (" + std::to_string(g_spawned) + " spawned)");
-        }
-        if (Expired()) HostEnds(RV::Outcome::Invalid, "the client never reported");
-        return;
     }
+    case Step::Await:
+        HostJudges();
+        return;
     default:
         return;
     }
 }
 
+// The cues and `host end` go down one ordered lane, so with the line read every cue the host sent has been taken.
 void ClientTick(uint8_t me) {
     if (me != 1) return;
     if (g_step == Step::Arm) {
@@ -118,10 +128,25 @@ void ClientTick(uint8_t me) {
         Next(Step::Await);
         return;
     }
-    if (g_step != Step::Await || !DC::SeenHas(std::string(kHead) + "host end") || ++g_ticks < kSettle) return;
+    if (g_step == Step::Await) {
+        std::string rest;
+        if (!DC::SeenRestOf(std::string(kHead) + "host end n=", &rest)) return;
+        g_hostBeams = static_cast<uint32_t>(std::strtoul(rest.c_str(), nullptr, 10));
+        if (g_hostBeams < static_cast<uint32_t>(kZaps)) return Next(Step::Done);  // the host has said INVALID
+        const uint32_t told = coop::wisp_zap_sync::DevCueCount();
+        if (told < g_hostBeams) {
+            UE_LOGI("%sclient: told of %u of %u zaps", kHead, told, g_hostBeams);
+            DC::Say(std::string(kHead) + "c1 cues=" + std::to_string(told));
+            return Next(Step::Done);
+        }
+        Next(Step::Beams);
+    }
+    if (g_step != Step::Beams) return;
     const uint32_t got = coop::wisp_zap_sync::DevZapCount();
-    UE_LOGI("%sclient: %u beams drawn", kHead, got);
-    DC::Say(std::string(kHead) + "c1 zaps=" + std::to_string(got));
+    const bool all = got >= g_hostBeams;
+    if (!all && ::GetTickCount64() - g_stepMs <= kBeamsMs) return;
+    UE_LOGI("%sclient: %u beams drawn of %u", kHead, got, g_hostBeams);
+    DC::Say(std::string(kHead) + (all ? "c1 zaps=" : "c1 late zaps=") + std::to_string(got));
     Next(Step::Done);
 }
 
@@ -138,8 +163,8 @@ void OnDisconnect() {
     if (g_step == Step::Done) return;
     g_step = Step::Arm;
     g_stepMs = 0;
-    g_ticks = 0;
     g_spawned = 0;
+    g_hostBeams = 0;
 }
 
 }  // namespace coop::dev::wisp_zap_drill

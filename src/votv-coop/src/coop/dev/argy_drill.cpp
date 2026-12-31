@@ -81,6 +81,7 @@ int      g_hourTries = 0;
 uint64_t g_hourFrame = 0;
 std::string g_lastWhyNot;
 ue_wrap::CachedObjRef g_shrimp[5];  // HOST: the four corners, then the middle
+ue_wrap::CachedObjRef g_copies[5];  // CLIENT: its copies of them, in the same order
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 
 void Next(Step s) {
@@ -88,6 +89,14 @@ void Next(Step s) {
     g_stepMs = ::GetTickCount64();
 }
 bool Expired() { return ::GetTickCount64() - g_stepMs > kStepBoundMs; }
+
+const ue_wrap::FVector& Spot(int i) { return i < 4 ? kCorners[i] : coop::argy_spawner::MiddleShrimp(); }
+int Left(const ue_wrap::CachedObjRef (&shrimp)[5]) {
+    int n = 0;
+    for (const auto& s : shrimp)
+        if (s.Get()) ++n;
+    return n;
+}
 
 float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return std::sqrt((a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z));
@@ -120,6 +129,19 @@ void HostEnds(RV::Outcome o, const std::string& why) {
 void ClientSays(const std::string& what) {
     UE_LOGI("%sclient: %s", kHead, what.c_str());
     DC::Say(std::string(kHead) + "c1 " + what);
+}
+
+// CLIENT: finds its copies of the five laid shrimp on their spots, within the script's own reach of each. False until
+// all five stand.
+bool FindCopies() {
+    for (auto& c : g_copies) c.Reset();
+    for (void* o : R::FindObjectsByClass(L"prop_food_shrimp_C")) {
+        ue_wrap::FVector at{};
+        if (!o || R::NameStartsWith(R::NameOf(o), L"Default__") || !At(o, at)) continue;
+        for (int i = 0; i < 5; ++i)
+            if (Dist(at, Spot(i)) <= (i < 4 ? kCornerCm : kMiddleCm)) g_copies[i].Set(o);
+    }
+    return Left(g_copies) == 5;
 }
 
 // A shrimp pinned before its init: frozen, so init() leaves it not simulating and it stays on its spot.
@@ -230,20 +252,41 @@ float YawGap(float a, float b) {
     return d > 180.f ? 360.f - d : d;
 }
 
+// HOST: the client's answer ends the run wherever the host stands. A fail or an invalid is the verdict at once; an ok
+// passes only when the host reads the same on its side, one argy more and no laid shrimp.
+bool ClientDone() {
+    std::string rest;
+    if (g_step == Step::Arm || !DC::SeenRestOf(std::string(kHead) + "c1 done ", &rest)) return false;
+    if (rest.rfind("ok", 0) != 0) {
+        HostEnds(rest.rfind("fail", 0) == 0 ? RV::Outcome::Fail : RV::Outcome::Invalid, "client: " + rest);
+        return true;
+    }
+    const int argies = LiveCount(L"prop_argy_C") - g_argies0, left = Left(g_shrimp);
+    if (argies == 1 && left == 0)
+        HostEnds(RV::Outcome::Pass, "client: " + rest);
+    else
+        HostEnds(RV::Outcome::Fail, "the host holds " + std::to_string(argies) + " argy more and " +
+                                        std::to_string(left) + " laid shrimp");
+    return true;
+}
+
 void HostTick(coop::net::Session* s) {
     ++g_frame;
+    if (ClientDone()) return;
     switch (g_step) {
     case Step::Arm:
-        if (!coop::host_world_settle::Settled() || !s->IsSlotWorldReady(1)) return;
-        if (!DC::SeenHas(std::string(kHead) + "c1 ready")) return;
+        if (!coop::host_world_settle::Settled() || !s->IsSlotWorldReady(1) ||
+            !DC::SeenHas(std::string(kHead) + "c1 ready")) {
+            if (Expired()) HostEnds(RV::Outcome::Invalid, "the client never got ready");
+            return;
+        }
         if (LiveCount(L"NewBlueprint11_C") == 0) { HostEnds(RV::Outcome::Invalid, "this world has no argy spawner"); return; }
         if (!TickHooked()) { HostEnds(RV::Outcome::Invalid, "the spawner's tick could not be hooked"); return; }
         Next(Step::Lay);
         return;
     case Step::Lay:
         for (int i = 0; i < 5; ++i) {
-            const ue_wrap::FVector& p = i < 4 ? kCorners[i] : coop::argy_spawner::MiddleShrimp();
-            void* a = ue_wrap::item_spawn::Spawn(L"prop_food_shrimp_C", p, &Pin, nullptr);
+            void* a = ue_wrap::item_spawn::Spawn(L"prop_food_shrimp_C", Spot(i), &Pin, nullptr);
             if (!a) { HostEnds(RV::Outcome::Invalid, "a shrimp did not spawn"); return; }
             g_shrimp[i].Set(a);
         }
@@ -281,10 +324,6 @@ void HostTick(coop::net::Session* s) {
         if (DC::SeenHas(std::string(kHead) + "c1 at")) {
             g_lastWhyNot.clear();
             Next(Step::Inputs);
-        } else if (DC::SeenHas(std::string(kHead) + "c1 done ")) {
-            std::string rest;
-            DC::SeenRestOf(std::string(kHead) + "c1 done ", &rest);
-            HostEnds(RV::Outcome::Invalid, "client: " + rest);
         } else if (Expired()) {
             HostEnds(RV::Outcome::Invalid, "the client never reached the ritual");
         }
@@ -305,7 +344,7 @@ void HostTick(coop::net::Session* s) {
         g_heldFrame = g_frame;
         UE_LOGI("%shost: every input of the spawner's tick holds (frame %llu, %d argy before)", kHead,
                 static_cast<unsigned long long>(g_frame), g_argies0);
-        Next(Step::Spawned);
+        g_step = Step::Spawned;  // the bound runs on from the first look at the inputs, however often they flip
         return;
     }
     case Step::Spawned: {
@@ -319,13 +358,19 @@ void HostTick(coop::net::Session* s) {
                 std::string why;
                 if (!InputsHold(why)) {
                     UE_LOGI("%shost: an input fell away before the spawner ticked: %s", kHead, why.c_str());
-                    Next(Step::Inputs);
+                    g_step = Step::Inputs;
                     return;
                 }
                 SpawnerDiag();
                 UE_LOGI("%shost: the middle shrimp rendered=%d now", kHead, Rendered(g_shrimp[4].Get()) ? 1 : 0);
                 HostEnds(RV::Outcome::Fail, "every input of the spawner's tick held and it spawned no argy (it read the host)");
             }
+            return;
+        }
+        // The spawner's tick spawns and destroys in one body, so with its argy seen its destroys are done.
+        if (n - g_argies0 > 1) { HostEnds(RV::Outcome::Fail, "two argies stand on the host"); return; }
+        if (const int left = Left(g_shrimp)) {
+            HostEnds(RV::Outcome::Fail, "the argy stands and " + std::to_string(left) + " laid shrimp with it");
             return;
         }
         ue_wrap::FVector a{}, c{}, me{};
@@ -345,24 +390,24 @@ void HostTick(coop::net::Session* s) {
         Next(Step::Await);
         return;
     }
-    case Step::Await: {
-        std::string rest;
-        if (DC::SeenRestOf(std::string(kHead) + "c1 done ", &rest)) {
-            const RV::Outcome o = rest.rfind("ok", 0) == 0     ? RV::Outcome::Pass
-                                  : rest.rfind("fail", 0) == 0 ? RV::Outcome::Fail
-                                                               : RV::Outcome::Invalid;
-            HostEnds(o, "client: " + rest);
-        } else if (Expired()) {
+    case Step::Await:  // ClientDone, above, ends it
+        if (LiveCount(L"prop_argy_C") - g_argies0 > 1)
+            HostEnds(RV::Outcome::Fail, "two argies stand on the host");
+        else if (Expired())
             HostEnds(RV::Outcome::Invalid, "the client never reported its copy");
-        }
         return;
-    }
     default:
         return;
     }
 }
 
 void ClientTick() {
+    // From the walk on, a second argy is the failure whenever it comes.
+    if ((g_step == Step::Walk || g_step == Step::Copy) && LiveCount(L"prop_argy_C") - g_argies0 > 1) {
+        ClientSays("done fail two argies stand here");
+        Next(Step::Done);
+        return;
+    }
     switch (g_step) {
     case Step::Arm:
         if (!coop::net_pump::HasAnnouncedWorldReady()) return;
@@ -370,12 +415,14 @@ void ClientTick() {
         Next(Step::Stand);
         return;
     case Step::Stand:
-        if (DC::SeenHas(std::string(kHead) + "host laid")) {
+        if (DC::SeenHas(std::string(kHead) + "host laid") && FindCopies()) {
+            g_argies0 = LiveCount(L"prop_argy_C");
             g_walk = coop::director::StartBackgroundWalk(coop::argy_spawner::MiddleShrimp(), kWalkReachCm, kWalkDeadlineS);
             UE_LOGI("%sclient: walking to the middle shrimp", kHead);
             Next(Step::Walk);
         } else if (Expired()) {
-            ClientSays("done invalid the host never laid the shrimp");
+            ClientSays("done invalid the five laid shrimp never stood here, " + std::to_string(Left(g_copies)) +
+                       " did");
             Next(Step::Done);
         }
         return;
@@ -401,14 +448,16 @@ void ClientTick() {
             if (Expired()) { ClientSays("done invalid the host never said its argy"); Next(Step::Done); }
             return;
         }
-        if (LiveCount(L"prop_argy_C") > 0) {
+        if (const int argies = LiveCount(L"prop_argy_C") - g_argies0, left = Left(g_copies); argies == 1 && !left) {
             // The client's own spawner ticks must have been refused (coop/world/spawn_authority's row).
             const unsigned long long refused = coop::spawn_authority::RefusalCount("argySpawner.ReceiveTick");
-            ClientSays(refused ? "done ok its copy of the argy stands, its own spawner ticks refused " + std::to_string(refused)
+            ClientSays(refused ? "done ok one argy and no laid shrimp, its own spawner ticks refused " +
+                                     std::to_string(refused)
                                : std::string("done fail its copy stands, but its own spawner ticks were not refused"));
             Next(Step::Done);
         } else if (Expired()) {
-            ClientSays("done invalid no copy of the host's argy came");
+            ClientSays("done invalid " + std::to_string(argies) + " argy came and " + std::to_string(left) +
+                       " laid shrimp stayed");
             Next(Step::Done);
         }
         return;
@@ -422,6 +471,7 @@ void ClientTick() {
 void Tick(coop::net::Session* s) {
     if (TheMode() == Mode::Off || !s || !s->running() || !s->connected()) return;
     if (g_step == Step::Done) return;
+    if (!g_stepMs) g_stepMs = ::GetTickCount64();  // the first step's bound starts at the first connected tick
     if (s->role() == coop::net::Role::Host) HostTick(s);
     else ClientTick();
 }
@@ -431,8 +481,10 @@ void OnDisconnect() {
     g_walk.reset();
     if (g_step != Step::Done) Cleanup();
     for (auto& sh : g_shrimp) sh.Reset();
+    for (auto& copy : g_copies) copy.Reset();
     g_step = Step::Arm;
     g_stepMs = 0;
+    g_argies0 = 0;
 }
 
 }  // namespace coop::dev::argy_drill
