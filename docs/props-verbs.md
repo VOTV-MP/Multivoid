@@ -188,6 +188,8 @@ is loaded before its session, so the host enrols what stands once its world has 
 
 - A snowman's stage and decorations are not in the game's save: a loaded one is a bare base on every machine, as in single
   player.
+- A decoration's item that a guest puts into a container between its ask and the host's answer stays in the container,
+  though the host has spent it `[?]`.
 
 - The swarm a honey take spawns is the collecting client's own copy's: no lane carries a wasp swarm yet `[?]`.
 - A hive's `full` is not in its save record; a loaded hive is full again only by its rolls.

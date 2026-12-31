@@ -8,8 +8,8 @@
 //   - a guest's hit of a shared snowball on its copy, its use of a held item on it, and its `broken` by its own blow are asked
 //     (HostRun). The host checks its own copy (the stage, the snowball's size and place, its record of the asker's hand, a free
 //     decoration), writes the result and runs `upd`, or runs `broken` and destroys the snowman; the parts are the host's births.
-//     A granted decoration ends the item the asker asked with, in its hand or its pocket, and with all six on pays it the
-//     achievement. A decoration, and a break by the asker's body, are held to the act lane's reach, a break by a prop the
+//     A granted decoration ends the item the asker asked with, in its hand, its pocket or put down since, and with all six
+//     on pays it the achievement. A decoration, and a break by the asker's body, are held to the act lane's reach, a break by a prop the
 //     asker authors to that of a container it breaks (container_break); a refused break is answered with the snowman's
 //     birth again, the asker's copy having gone with it, and a break that could not be asked has the asker bear its copy
 //     again itself.
@@ -35,6 +35,7 @@
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_state.h"
+#include "coop/props/prop_key_index.h"          // Resolve: an item put down between an ask and its answer
 #include "coop/props/prop_syncer_host.h"        // kSyncerDistanceCm: the widest reach a break has
 #include "coop/props/remote_prop.h"  // IsOwnedHere: a prop this player holds or threw
 #include "coop/session/host_world_settle.h"
@@ -292,7 +293,7 @@ sg::Verdict PreBroken(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
-// The item a granted decoration spent, ended where it is now: in the hand, or in the pocket's record.
+// The item a granted decoration spent, ended where it is now: in the hand, in the pocket's record, or in the world.
 void EndItem(const AskedDeco& a) {
     void* const hand = coop::hand_item::LocalHandActor();
     if (hand && (hand == a.held.Get() || (!a.key.empty() && ue_wrap::prop::GetKeyString(hand) == a.key))) {
@@ -303,7 +304,12 @@ void EndItem(const AskedDeco& a) {
         coop::props::container_writer_watch::TakeObjInFlight();   // a take with no spawn: the extract latch is not for it
         return;
     }
-    UE_LOGW("prop_act_snowman: CLIENT the item the snowman took is in neither the hand nor the pocket -- it stays");
+    void* loose = nullptr;
+    if (!a.key.empty() && coop::prop_key_index::Resolve(a.key, &loose) == coop::prop_key_index::Read::Hit) {
+        E::DestroyActor(loose);   // put down since the ask: this end crosses to the host as any prop this player destroys
+        return;
+    }
+    UE_LOGW("prop_act_snowman: CLIENT the item the snowman took is not in the hand, the pocket or the world -- it stays");
 }
 
 void OnReply(uint32_t eid, const PF::Verb& verb, bool granted) {
