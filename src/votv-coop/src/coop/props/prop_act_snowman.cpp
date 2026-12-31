@@ -11,7 +11,8 @@
 //     A granted decoration ends the item the asker asked with, in its hand or its pocket, and with all six on pays it the
 //     achievement. A decoration, and a break by the asker's body, are held to the act lane's reach, a break by a prop the
 //     asker authors to that of a container it breaks (container_break); a refused break is answered with the snowman's
-//     birth again, the asker's copy having gone with it.
+//     birth again, the asker's copy having gone with it, and a break that could not be asked has the asker bear its copy
+//     again itself.
 // A snowman of no element id is that player's own and runs the game's verbs. Game thread.
 
 #include "coop/props/prop_act_snowman.h"
@@ -44,6 +45,7 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -73,6 +75,7 @@ namespace sg = ue_wrap::script_gate;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
 namespace CC = ue_wrap::component_calls;
+namespace GT = ue_wrap::game_thread;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowUpd, "prop_act_snowman", L"snowman_C", L"upd", Declared);
@@ -236,6 +239,38 @@ sg::Verdict PreImpact(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
+bool ReadLook(void* actor, uint8_t* buf, uint8_t& len);              // the look, below
+bool WriteLook(void* actor, const uint8_t* buf, uint8_t len, bool join);
+
+// CLIENT: a break that could not be asked. The impact component destroys the copy all the same and the host never hears of
+// the blow, so the copy is born again here, with its look, as the host's answer to a refused one would bring it.
+void BearAgain(void* copy, EL::ElementId eid) {
+    N::WorldActorSpawnPayload birth{};
+    for (const wchar_t* c = kSnowman; *c; ++c) birth.className.data[birth.className.len++] = static_cast<char>(*c);
+    birth.elementId = static_cast<uint32_t>(eid);
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator turn{};
+    uint8_t look[2]{};
+    uint8_t len = 0;
+    if (!E::TryGetActorLocation(copy, at) || !E::TryGetActorRotation(copy, turn) || !ReadLook(copy, look, len)) {
+        UE_LOGW("prop_act_snowman: CLIENT the break of eid %u was not asked and its copy does not read -- it is gone here",
+                birth.elementId);
+        return;
+    }
+    const ue_wrap::FVector scale = E::GetActorScale3D(copy);
+    birth.locX = at.X; birth.locY = at.Y; birth.locZ = at.Z;
+    birth.rotPitch = turn.Pitch; birth.rotYaw = turn.Yaw; birth.rotRoll = turn.Roll;
+    birth.scaleX = scale.X; birth.scaleY = scale.Y; birth.scaleZ = scale.Z;
+    const uint8_t stage = look[0], bits = look[1];
+    GT::Post([birth, stage, bits] {   // after the component's destroy
+        if (!K::IsClient()) return;
+        coop::world_actor_sync::OnWorldActorSpawn(birth);
+        const uint8_t shown[2] = {stage, bits};
+        if (void* const man = EL::LiveActorOfType(static_cast<EL::ElementId>(birth.elementId), EL::ElementType::WorldActor))
+            WriteLook(man, shown, sizeof(shown), false);
+    });
+}
+
 // The copy broken by this player's own blow is asked; any other is not.
 sg::Verdict PreBroken(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
@@ -244,7 +279,8 @@ sg::Verdict PreBroken(const sg::Call& c) {
     if (OwnBlow(striker)) {
         // A blow by a prop names it: the host judges that break's reach by who authors the prop.
         const uint32_t by = striker == coop::players::Registry::Get().Local() ? 0u : EidOf(striker);
-        K::Ask(c.object, EL::ElementType::WorldActor, N::PropActFamily::Snowman, kOpBreak, &by, sizeof(by));
+        if (!K::Ask(c.object, EL::ElementType::WorldActor, N::PropActFamily::Snowman, kOpBreak, &by, sizeof(by)))
+            BearAgain(c.object, eid);
     } else {
         static bool s_said = false;
         if (!s_said) {
