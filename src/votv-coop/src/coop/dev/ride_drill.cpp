@@ -284,7 +284,18 @@ void HostRideTick() {
     if (!me || !prop || !E::TryGetActorLocation(prop, at) || Past(kBoundMs))
         return End(RV::Outcome::Invalid, "the host could not go on with its own ride of the %s, at its step %d", Now().name,
                    g_step);
+    // It sits from beside the seat, its eye settled there. The game draws a line from a player's last eye place to its
+    // present one and takes ground between them for a clip: sat from across the hill, the host was sent out of the world.
+    if (g_step == 9) {
+        if (!coop::teleport_client::ApplyLocally({g_stand.X, g_stand.Y, g_stand.Z, 0.f, 0.f, 0.f}))
+            return End(RV::Outcome::Invalid, "the host could not be brought to the %s", Now().name);
+        return Go(10);
+    }
     if (g_step == 10) {
+        ue_wrap::FVector mine{}, eye{};
+        if (!E::TryGetActorLocation(me, mine) || !E::ReadMainPlayerCameraLocation(me, eye) || DG::Dist(mine, at) > 300.f ||
+            DG::Dist(mine, eye) > 150.f)
+            return;
         if (!SitOn(me, prop, at)) return End(RV::Outcome::Invalid, "the host could not sit on the %s", Now().name);
         g_passBase = coop::ride_claim::Passes();
         return Go(11);
@@ -307,6 +318,9 @@ void HostRideTick() {
     if (HostRowClaimed(prop)) return End(RV::Outcome::Fail, "the %s: the host's claim outlived its ride", Now().name);
     UE_LOGI("[RIDE-DRILL] [H] %s: the host is off it, its row let go", Now().name);
     g_hostRode = true;
+    // Out of the way of slot 1's ride, on the seat's other side.
+    if (!coop::teleport_client::ApplyLocally({g_spot.X + 250.f, g_spot.Y, g_spot.Z + 100.f, 0.f, 0.f, 0.f}))
+        return End(RV::Outcome::Invalid, "the host could not step aside from the %s", Now().name);
     Go(2);
 }
 
@@ -337,7 +351,7 @@ void HostTick(coop::net::Session& s) {
                        coop::prop_syncer::dev::RefusalName(static_cast<uint8_t>(denied[0])));
         return End(RV::Outcome::Invalid, "slot 1's claim of the %s was neither granted nor refused", Now().name);
     }
-    if (g_step >= 10) return HostRideTick();
+    if (g_step >= 9) return HostRideTick();
     switch (g_step) {
     case 0: {
         if (!coop::host_world_settle::Settled() || !GuestIn(s)) return;
@@ -365,7 +379,7 @@ void HostTick(coop::net::Session& s) {
             if (Past(kBoundMs)) End(RV::Outcome::Invalid, "the %s got no element id", Now().name);
             return;
         }
-        if (HostRides()) return Go(10);
+        if (HostRides()) return Go(9);
         // Slot 1 stands beside a seat, or 15 m from the box and faces it.
         if (!coop::teleport_client::OrderToPose(s, 1, g_stand, {0.f, 0.f, 0.f}))
             return End(RV::Outcome::Invalid, "slot 1 could not be sent to the %s", Now().name);
