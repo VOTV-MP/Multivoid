@@ -352,6 +352,7 @@ void Refuse(uint8_t slot, const char* why) {
 void HostFireAsked(const N::HandToolShowPayload& p, uint8_t slot) {
     if (p.tool != N::kHandToolArir || p.what != N::kHandToolCue) return Refuse(slot, "a loose gun takes only a shot");
     if (!g_shots[slot].Take(kShotBudget, N::NowMs())) return Refuse(slot, "past the budget");
+    if (coop::players::Registry::Get().IsDown(slot)) return Refuse(slot, "the sender is dead or fallen");
     void* const gun = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     if (!AG::IsGun(gun)) return Refuse(slot, "no gun of that id");
     if (!coop::prop_syncer_host::AuthorsOrJustDid(p.eid, slot)) return Refuse(slot, "the sender neither threw nor syncs that gun");
@@ -376,6 +377,7 @@ void HostTake(const N::HandToolShowPayload& p, uint8_t slot) {
     const bool shot = p.tool == N::kHandToolArir && p.what == N::kHandToolCue;
     if (!(shot ? g_shots[slot].Take(kShotBudget, N::NowMs()) : g_buckets[slot].Take(kBudget, N::NowMs())))
         return Refuse(slot, "past the budget");
+    if (coop::players::Registry::Get().IsDown(slot)) return Refuse(slot, "the sender is dead or fallen");
     // The hold announced ahead of this word may still be owed by the hand lane's pacing: applied now, so the word is judged
     // on the hand it follows.
     if (coop::hand_item::HandStateOwed(slot)) coop::hand_item::ApplyOwedNow(*g_session, slot);

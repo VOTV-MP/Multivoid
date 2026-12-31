@@ -155,6 +155,11 @@ PuppetLife Registry::LifeOf(uint8_t peerSessionId) {
     return rp->GetHealth() > 0.0f ? PuppetLife::Alive : PuppetLife::Dead;
 }
 
+bool Registry::IsDown(uint8_t peerSessionId) {
+    RemotePlayer* rp = Puppet(peerSessionId);
+    return LifeOf(peerSessionId) == PuppetLife::Dead || (rp && rp->valid() && rp->IsRagdollDisplayed());
+}
+
 int Registry::PuppetCount_() const {
     int count = 0;
     for (int i = 0; i < kMaxPeers; ++i)

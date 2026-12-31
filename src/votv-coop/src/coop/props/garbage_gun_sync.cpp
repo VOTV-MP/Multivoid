@@ -11,6 +11,7 @@
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_history.h"
+#include "coop/player/players_registry.h"  // IsDown
 #include "coop/player/level_visit.h"    // Visiting
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/world/spawn_authority.h"
@@ -189,6 +190,7 @@ N::Served Judge(N::Session& s, const N::GarbageShotPayload& p, uint8_t slot) {
     static const bool blind = coop::config::ResolveFlag(coop::config_registry::rows::garbage_gun_hand_blind);
     if (blind || !coop::hand_history::HeldWithin(slot, kGun, kHandWindowMs, N::NowMs()))
         return refuse("the sender's hand held no garbage gun");
+    if (coop::players::Registry::Get().IsDown(slot)) return refuse("the sender is dead or fallen");
     // No reach of the lane's own: the authority's pose pad is the 6 m round the body a camera may stand in.
     const ue_wrap::FVector at{p.x, p.y, p.z};
     const coop::element::IntentSubject subject =

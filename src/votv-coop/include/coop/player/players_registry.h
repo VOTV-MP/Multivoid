@@ -56,6 +56,10 @@ public:
     // or has no actor; Alive above 0; Dead otherwise. The one test the host's judges ask of a client's body.
     PuppetLife LifeOf(uint8_t peerSessionId);
 
+    // Whether the peer's player is dead or lies fallen (a faint, a knockout, the C key: its ragdoll displayed), with no
+    // hand to act with: the host's judges of a shot refuse it.
+    bool IsDown(uint8_t peerSessionId);
+
     // Register or unregister a puppet. The RemotePlayer is owned by the caller; the registry holds
     // a non-owning pointer and clears it on unregister. A puppet is registered by its spawn, before
     // its BeginPlay (RemotePlayer::Spawn), and unregistered by the caller after its destroy. The
