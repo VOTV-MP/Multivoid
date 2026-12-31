@@ -6,10 +6,10 @@
 // `after=`, the fifth's (G granted, Q queue full, R another refusal, N not asked by the guest's wait, S not asked at
 // once), and the run ends on `rig: VERDICT ask-stuck PASS|FAIL|INVALID`. A fresh host world: the drill spawns into it.
 //
-// `again` holds nothing: the guest takes one crowbar, the host leaves to the menu and hosts its save again in the same
-// process, the guest joins again and takes two more. `swap` changes the places: the guest's process starts a New Game
-// and hosts it, and the first host's process joins, takes two crowbars and holds a filled box. The reloading process
-// says every latch of the guest's slot before the first leave, after its teardown and once the guest is back.
+// `again` holds nothing: the guest takes one crowbar, the host leaves to the menu and hosts its save again, and the
+// guest joins again and takes two more. `swap` changes the places: the guest's process hosts a New Game, and the first
+// host's process joins, takes two crowbars and holds a filled box. `turns` then changes them back for a third session
+// of two takes and ends with the host alone. Takes are G, or U, D, K for a copy with no id (the row's text).
 
 #pragma once
 
@@ -23,12 +23,12 @@ void Install();
 // Every frame, ahead of the take judge's tick: the host's and the guest's steps. Game thread; a latched read when off.
 void Tick(coop::net::Session* session);
 
-// Every frame no session runs: a two-session arm loads the next world and hosts it, and dials the guest.
+// Every frame no session runs: an arm of many sessions loads the next world and hosts it, or dials the host.
 // Game thread; a latched read otherwise.
 void OnNoSession(coop::net::Session& session);
 
-// The session ended: every cause is let go and the drill goes back to its first step, except a two-session arm, which
-// goes on to its second session. Game thread.
+// The session ended: every cause is let go and the drill goes back to its first step, except an arm of many sessions,
+// which goes on to the next one. Game thread.
 void OnDisconnect();
 
 }  // namespace coop::dev::ask_stuck_drill

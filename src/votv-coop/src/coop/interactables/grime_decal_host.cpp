@@ -121,6 +121,9 @@ size_t RetireAll() {
 // Another world's elements go at the change itself, on either role and with no session, and the drain's slots with
 // them: a process that stops hosting keeps none of its ids from the session it joins or hosts next.
 void OnWorldChange() noexcept {
+    // [dev] element_world_end_off: the ask-stuck drill's red keeps the ended world's decal elements.
+    static const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::element_world_end_off);
+    if (off) return;
     const size_t gone = RetireAll();
     std::memset(g_gen, 0, sizeof(g_gen));
     g_unminted = 0;

@@ -66,7 +66,8 @@ namespace detail {
 Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ask_stuck_drill);
-        for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again, Arm::Swap})
+        for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again, Arm::Swap,
+                      Arm::Turns})
             if (v == ArmName(a)) return a;
         return Arm::Off;
     }();
@@ -82,6 +83,7 @@ const char* ArmName(Arm arm) {
     case Arm::Gate:        return "gate";
     case Arm::Again:       return "again";
     case Arm::Swap:        return "swap";
+    case Arm::Turns:       return "turns";
     case Arm::Off:         break;
     }
     return "off";
@@ -96,6 +98,9 @@ char Letter(End end) {
     case End::Refused:   return 'R';
     case End::Waited:    return 'N';
     case End::AtOnce:    return 'S';
+    case End::NotReady:  return 'U';
+    case End::Doubled:   return 'D';
+    case End::KeyTaken:  return 'K';
     case End::None:      break;
     }
     return '-';
@@ -163,6 +168,7 @@ void Install() {
     g_installed = true;
     coop::dev::drill_marker::Enable();
     g_markBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kAskStuck);
+    detail::AgainInstall();
 }
 
 void Tick(coop::net::Session* session) {
@@ -175,18 +181,18 @@ void Tick(coop::net::Session* session) {
         g_firstHost = g_hostPeer;
     }
     if (g_over) return;
-    const bool two = detail::TwoSessions(detail::CurrentArm());
+    const bool many = detail::ManySessions(detail::CurrentArm());
     if (g_hostPeer) {
-        if (two) detail::AgainHostTick(*session);
+        if (many) detail::AgainHostTick(*session);
         else detail::HostTick(*session);
     } else if (session->connected()) {
-        if (two) detail::AgainGuestTick(*session);
+        if (many) detail::AgainGuestTick(*session);
         else detail::GuestTick(*session);
     }
 }
 
 void OnNoSession(coop::net::Session& session) {
-    if (!detail::TwoSessions(detail::CurrentArm()) || g_over) return;
+    if (!detail::ManySessions(detail::CurrentArm()) || g_over) return;
     g_session = &session;
     detail::AgainNoSession(session);
 }
@@ -195,8 +201,8 @@ void OnDisconnect() {
     if (detail::CurrentArm() == detail::Arm::Off) return;
     g_markBase = coop::dev::drill_marker::Count(coop::dev::drill_marker::Tag::kAskStuck);
     g_read = 0;
-    // A two-session arm's steps and verdict outlive the first session's end.
-    if (detail::TwoSessions(detail::CurrentArm())) {
+    // An arm of many sessions keeps its steps and verdict past a session's end.
+    if (detail::ManySessions(detail::CurrentArm())) {
         detail::AgainSessionEnded(g_session);
         return;
     }

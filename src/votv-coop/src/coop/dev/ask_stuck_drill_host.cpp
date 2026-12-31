@@ -104,7 +104,7 @@ void Publish() {
     }
     for (int i = kBoxIndex; i <= kProps; ++i) {
         if (!g_eid[i]) continue;
-        SendEid(i, g_eid[i]);
+        SendPair(Word::PropLow, i, g_eid[i]);
     }
     Send(Word::Switch, g_switch.Get() ? g_switchHash : 0u);
     Send(Word::Prepare);
@@ -121,8 +121,9 @@ void Hold(coop::net::Session& session) {
     case Arm::Contents: CC::dev::HoldOwed(g_eid[kBoxIndex], true); break;
     case Arm::Gate:     session.OpenJoinGateForSnapshot(kGuestSlot); break;
     case Arm::Reservation:   // the guest holds its own commit
-    case Arm::Again:         // the two-session arms hold nothing and tick in their own unit
+    case Arm::Again:         // the arms of many sessions hold nothing and tick in their own unit
     case Arm::Swap:
+    case Arm::Turns:
     case Arm::Off:
         break;
     }
@@ -139,6 +140,7 @@ bool CauseHappened(coop::net::Session& session) {
     case Arm::Gate:        return !session.SlotBacklogClear(kGuestSlot);
     case Arm::Again:
     case Arm::Swap:
+    case Arm::Turns:
     case Arm::Off:         break;
     }
     return false;
@@ -276,6 +278,7 @@ void HostLetGo(coop::net::Session* session) {
     case Arm::Reservation:
     case Arm::Again:
     case Arm::Swap:
+    case Arm::Turns:
     case Arm::Off:
         break;
     }

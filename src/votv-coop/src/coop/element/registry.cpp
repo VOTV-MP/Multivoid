@@ -207,10 +207,12 @@ void Registry::FreeId(ElementId id) {
 
 bool Registry::RegisterMirror(ElementId id, Element* e) {
     if (id == kInvalidId || id >= kMaxElements) {
+        m_refusedMirrors.fetch_add(1, std::memory_order_relaxed);
         UE_LOGW("element::Registry: RegisterMirror(id=%u) out of range -- rejecting", id);
         return false;
     }
     if (!e) {
+        m_refusedMirrors.fetch_add(1, std::memory_order_relaxed);
         UE_LOGW("element::Registry: RegisterMirror(id=%u, nullptr) -- rejecting", id);
         return false;
     }
@@ -218,6 +220,7 @@ bool Registry::RegisterMirror(ElementId id, Element* e) {
     std::lock_guard<std::mutex> lk(m_mutex);
     if (m_byId[id]) {
         // The holder's type and mirror flag only: asking whether its actor is live is not for under the mutex.
+        m_refusedMirrors.fetch_add(1, std::memory_order_relaxed);
         UE_LOGW("element::Registry: RegisterMirror(id=%u) -- slot already populated by a %s %s element "
                 "(duplicate spawn? wire id collision?)",
                 id, m_byId[id]->IsMirror() ? "mirror" : "local", ElementTypeName(m_byId[id]->GetType()));

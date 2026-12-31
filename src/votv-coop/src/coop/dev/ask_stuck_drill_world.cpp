@@ -13,7 +13,9 @@
 #include "coop/interactables/interactable_sync.h"  // the light lanes' keys
 #include "coop/player/players_registry.h"
 #include "coop/props/container_contents_sync.h"
+#include "coop/props/prop_element_tracker.h"  // the tracked keys
 
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/lightswitch.h"
@@ -21,6 +23,7 @@
 #include <cmath>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace coop::dev::ask_stuck_drill::detail {
 
@@ -83,6 +86,32 @@ uint32_t EidOf(void* actor) {
 
 void* CopyOf(uint32_t eid) {
     return eid ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(eid)) : nullptr;
+}
+
+uint32_t KeyHashOf(void* prop) {
+    if (!prop || !R::IsLive(prop)) return 0;
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(prop);
+    return key.empty() || key == L"None" ? 0u : HashOf(key);
+}
+
+void* CopyByKey(uint32_t hash) {
+    if (!hash) return nullptr;
+    std::vector<coop::prop_element_tracker::TrackedKeyEntry> entries;
+    coop::prop_element_tracker::CollectTrackedKeyEntries(entries);
+    for (const auto& e : entries)
+        if (HashOf(e.key) == hash && R::IsLiveAt(e.actor, e.slot)) return e.actor;
+    return nullptr;
+}
+
+size_t LocalRows() {
+    size_t n = 0;
+    std::vector<coop::element::Registry::ActorIdPair> rows;
+    for (const auto type : {coop::element::ElementType::Prop, coop::element::ElementType::Decal}) {
+        coop::element::Registry::Get().SnapshotActorsByType(type, rows);
+        for (const auto& row : rows)
+            if (!row.mirror) ++n;
+    }
+    return n;
 }
 
 void* SpawnCrowbar(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int index) {

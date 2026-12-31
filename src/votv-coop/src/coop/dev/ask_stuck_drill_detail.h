@@ -12,12 +12,13 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::ask_stuck_drill::detail {
 
-// The host-side cause an arm holds, or a second hosted world in the same processes: `again` by the same host, `swap`
-// with the two processes' places changed. The row's words are ArmName's.
-enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again, Swap };
+// The host-side cause an arm holds, or later sessions of the same processes: `again` by the same host, `swap` with the
+// two processes' places changed, `turns` as `swap` and then changed back. The row's words are ArmName's.
+enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again, Swap, Turns };
 Arm CurrentArm();               // resolved once
 const char* ArmName(Arm arm);
-inline bool TwoSessions(Arm arm) { return arm == Arm::Again || arm == Arm::Swap; }
+inline bool ChangesPlaces(Arm arm) { return arm == Arm::Swap || arm == Arm::Turns; }
+inline bool ManySessions(Arm arm) { return arm == Arm::Again || ChangesPlaces(arm); }
 bool FirstHost();               // this process was the host at the drill's first tick
 
 inline constexpr int kGuestSlot = 1;
@@ -26,15 +27,17 @@ inline constexpr int kFirstAsk = 2;
 inline constexpr int kLastAsk = 5;
 inline constexpr int kAsks = kLastAsk - kFirstAsk + 1;
 inline constexpr int kAfterAsk = 6;
-inline constexpr int kBoxIndex = 0;       // the filled box's index in the words; its own only in the contents arm
+inline constexpr int kBoxIndex = 0;       // the filled box's index in the words; in the arms that put one
 inline constexpr uint64_t kBoundMs = 60000;    // a wait past this is not measured
 inline constexpr uint64_t kJoinBoundMs = 600000;
 
-// How an ask ended. The letter is the summary's.
-enum class End : uint8_t { None, Granted, QueueFull, Refused, Waited, AtOnce };
+// How an ask ended. The letter is the summary's. The last three are a copy with no element id, which no ask can name:
+// refused as not ready, taken by the guest while the host's stands, and taken with the host's ended by its key.
+enum class End : uint8_t { None, Granted, QueueFull, Refused, Waited, AtOnce, NotReady, Doubled, KeyTaken };
 char Letter(End end);
 
-// A marker's top byte is its word; the low 24 bits are its argument.
+// A marker's top byte is its word; the low 24 bits are its argument. A pair of words is one value: its low half's word,
+// then the next number up.
 enum class Word : uint32_t {
     // the host's
     PropLow = 1,    // the index in bits 16..23, the low half of the element id below
@@ -44,6 +47,10 @@ enum class Word : uint32_t {
     Go = 5,         // ask with the cause about to be held
     LetGo = 6,      // the cause is let go
     After = 7,      // ask for the last crowbar
+    KeyLow = 8,     // the index in bits 16..23, the low half of the hash of the prop's key below
+    KeyHigh = 9,    // the same, the high half
+    Stands = 10,    // the prop index in bits 8..15, 1 in the low byte when the host's prop still stands
+    Leave = 11,     // the guest leaves the session
     // the guest's
     Baseline = 16,  // the baseline take's End
     Ready = 17,     // the asks begin behind this word
@@ -52,6 +59,8 @@ enum class Word : uint32_t {
     AsksDone = 20,  // the four asks are closed
     Released = 21,  // the guest let go what it held
     Missed = 22,    // a Miss the guest could not measure
+    StandsAsk = 23, // does the host's prop of this index stand
+    Refusals = 24,  // how many times the guest's registry has refused a mirror
 };
 
 inline uint32_t AskEndArg(int index, End end, uint64_t ms) {
@@ -64,7 +73,7 @@ enum class Miss : uint32_t {
     None = 0,
     GuestNeverReady, Spawn, NoEid, Fill, ContentsNeverSent, NoCopy, VerbDidNotRun, RanUnasked, AskNeverClosed,
     ClosedBlind, Baseline, BaselineLeft, GuestSilent, QueueNeverDrained, CauseAbsent,
-    // the two-session arms
+    // the arms of many sessions
     NoSaveSlot, ReloadFailed, HostRefused, NeverHostedAgain, NeverJoinedAgain, Count,
 };
 
@@ -78,16 +87,18 @@ void InvalidHere(Miss what);                  // this peer says the verdict: no 
 void Verdict(bool pass, const char* letters); // host: PASS or FAIL with the letters
 bool Over();                                  // a verdict was said or sent: no later step runs
 
-// An element id as two words, its index in the arguments' top byte. True when `word` was one of them.
-inline void SendEid(int index, uint32_t eid) {
-    Send(Word::PropLow, (static_cast<uint32_t>(index) << 16) | (eid & 0xFFFFu));
-    Send(Word::PropHigh, (static_cast<uint32_t>(index) << 16) | (eid >> 16));
+// A 32-bit value of one prop as two words, the index in the arguments' top byte. ReadPair is true when `word` was one of
+// the two.
+inline void SendPair(Word low, int index, uint32_t value) {
+    Send(low, (static_cast<uint32_t>(index) << 16) | (value & 0xFFFFu));
+    Send(static_cast<Word>(static_cast<uint32_t>(low) + 1), (static_cast<uint32_t>(index) << 16) | (value >> 16));
 }
-inline bool ReadEid(Word word, uint32_t arg, uint32_t (&eids)[kProps + 1]) {
+inline bool ReadPair(Word low, Word word, uint32_t arg, uint32_t (&values)[kProps + 1]) {
     const uint32_t index = (arg >> 16) & 0xFFu;
-    if ((word != Word::PropLow && word != Word::PropHigh) || index > kProps) return false;
-    if (word == Word::PropLow) eids[index] = arg & 0xFFFFu;
-    else eids[index] |= (arg & 0xFFFFu) << 16;
+    const bool isLow = word == low;
+    if ((!isLow && static_cast<uint32_t>(word) != static_cast<uint32_t>(low) + 1) || index > kProps) return false;
+    if (isLow) values[index] = arg & 0xFFFFu;
+    else values[index] |= (arg & 0xFFFFu) << 16;
     return true;
 }
 
@@ -95,6 +106,9 @@ inline bool ReadEid(Word word, uint32_t arg, uint32_t (&eids)[kProps + 1]) {
 void* Me();
 uint32_t EidOf(void* actor);
 void* CopyOf(uint32_t eid);                   // the live prop of an element id here, null when none
+uint32_t KeyHashOf(void* prop);               // the hash of its key, never 0; 0 when it has no key
+void* CopyByKey(uint32_t hash);               // the live keyed prop tracked here under that hash, null when none
+size_t LocalRows();                           // the registry's own (not mirrored) prop and decal rows
 // HOST: a crowbar at `index`'s place on the line across the middle of the two players at `me` and `guest`, the gem box
 // further along that line. Null when there is no floor there or nothing spawned.
 void* SpawnCrowbar(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int index);
@@ -120,6 +134,9 @@ struct Ended {
 };
 Miss TakePress(uint32_t eid, bool hold);      // the game's own take, or hold; Miss::None when it ran
 bool TakePoll(Ended& out, Miss& miss);        // true once the take pressed last has ended
+// The same take of a copy with no element id, which ends inside the call: `taken` when the copy went here, false when
+// the call was refused as not ready.
+Miss TakeUnbound(void* copy, bool hold, bool& taken);
 void DescribeEnd(const Ended& e, char* out, size_t size);
 
 // ---- the two peers (ask_stuck_drill_host.cpp, ask_stuck_drill_guest.cpp) ----
@@ -133,7 +150,8 @@ void HostReset();
 void GuestTick(coop::net::Session& session);
 void GuestReset();
 
-// ---- the two-session arms (ask_stuck_drill_again.cpp) ----
+// ---- the arms of many sessions (ask_stuck_drill_again.cpp) ----
+void AgainInstall();                                // the slot's departure is heard, for `turns`
 void AgainHostTick(coop::net::Session& session);
 void AgainGuestTick(coop::net::Session& session);
 void AgainNoSession(coop::net::Session& session);   // every frame no session runs

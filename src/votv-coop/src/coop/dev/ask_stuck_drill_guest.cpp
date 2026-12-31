@@ -122,7 +122,7 @@ void Words() {
     Word w{};
     uint32_t a = 0;
     while (g_st == St::Setup && NextWord(w, a)) {
-        if (ReadEid(w, a, g_eid)) continue;
+        if (ReadPair(Word::PropLow, w, a, g_eid)) continue;
         if (w == Word::Switch) g_switchHash = a;
         else if (w == Word::Prepare) return Go(St::Bind);
     }

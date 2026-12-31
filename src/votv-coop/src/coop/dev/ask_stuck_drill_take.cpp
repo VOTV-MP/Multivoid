@@ -5,6 +5,7 @@
 
 #include "coop/props/prop_act_request.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 
@@ -78,11 +79,30 @@ bool TakePoll(Ended& out, Miss& miss) {
     return true;
 }
 
+// No record opens for it: the watch cannot ask about a copy it has no id for, so it cancels the call or lets it run.
+// The verb's own answer, or the copy gone, says it ran; a copy that stands with the "Not ready yet" line shown was
+// cancelled. Any other end is not one this drill can name.
+Miss TakeUnbound(void* copy, bool hold, bool& taken) {
+    taken = false;
+    if (!copy || !Me()) return Miss::NoCopy;
+    ue_wrap::CachedObjRef ref;
+    ref.Set(copy);
+    bool flag = false;
+    const bool ran = hold ? E::CallMainPlayerHoldObject(Me(), copy, flag)
+                          : E::CallPutObjectInventory2(Me(), copy, false, flag);
+    if (!ran) return Miss::VerbDidNotRun;
+    taken = flag || !ref.Get();
+    return taken || RQ::dev::NotReadyShown() ? Miss::None : Miss::ClosedBlind;
+}
+
 void DescribeEnd(const Ended& e, char* out, size_t size) {
-    const char* const how = e.end == End::Granted ? "granted"
-                            : e.end == End::Waited ? "not asked by the wait"
-                            : e.end == End::AtOnce ? "not asked at once"
-                                                   : "refused ";
+    const char* const how = e.end == End::Granted    ? "granted"
+                            : e.end == End::Waited   ? "not asked by the wait"
+                            : e.end == End::AtOnce   ? "not asked at once"
+                            : e.end == End::NotReady ? "refused as not ready, with no id"
+                            : e.end == End::Doubled  ? "taken here alone, with no id"
+                            : e.end == End::KeyTaken ? "taken with no id, the host's ended by its key"
+                                                     : "refused ";
     std::snprintf(out, size, "%s%s", how,
                   e.end == End::QueueFull || e.end == End::Refused ? ReasonName(e.reason) : "");
 }

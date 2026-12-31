@@ -2,6 +2,8 @@
 
 #include "coop/element/world_end.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/props/prop_element_tracker.h"  // RetireDeadLocal
 #include "ue_wrap/core/log.h"
@@ -15,6 +17,9 @@ namespace {
 namespace WI = ue_wrap::world_identity;
 
 void OnWorldChange() noexcept {
+    // [dev] element_world_end_off: the ask-stuck drill's red keeps the ended world's rows.
+    static const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::element_world_end_off);
+    if (off) return;
     // Mid-travel no world is named and no row can be judged; the change that names one judges them.
     void* const world = WI::CurrentWorld();
     if (!world) return;
