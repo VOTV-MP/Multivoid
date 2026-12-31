@@ -100,6 +100,13 @@ void OnTickRan(const sg::Call& c) {
     if (cls && R::NameEquals(R::NameOf(cls), kBucket)) g_bucketRan.fetch_add(1, std::memory_order_relaxed);
 }
 
+// The red that leaves the contents to the garbage container alone runs a bucket's tick by design, so the witness does not
+// judge under it: that red fails at the contents.
+bool WitnessJudges() {
+    static const bool v = coop::config::ResolveEnum(::coop::config_registry::rows::open_container_off) != "1";
+    return v;
+}
+
 void Next(Step s) {
     g_step = s;
     g_stepMs = ::GetTickCount64();
@@ -254,8 +261,21 @@ void HostTick(coop::net::Session* s) {
             return;
         }
         std::string line = std::string(kHead) + "host moved eids=";
-        for (int i = 0; i < kN; ++i)
-            line += (i ? "," : "") + std::to_string(g_box[i] ? static_cast<uint32_t>(coop::element::Registry::Get().EidForActor(g_box[i])) : 0u);
+        for (int i = 0; i < kN; ++i) {
+            // 0 is a container never laid. A laid one with no live element id cannot be named to the client.
+            uint32_t eid = 0;
+            if (g_box[i]) {
+                const coop::element::ElementId id = R::IsLive(g_box[i])
+                                                        ? coop::element::Registry::Get().EidForActor(g_box[i])
+                                                        : coop::element::kInvalidId;
+                if (id == coop::element::kInvalidId) {
+                    HostEnds(RV::Outcome::Invalid, "no live element id on the host for container " + Short(i));
+                    return;
+                }
+                eid = static_cast<uint32_t>(id);
+            }
+            line += (i ? "," : "") + std::to_string(eid);
+        }
         DC::Say(line);
         Next(Step::Await);
         return;
@@ -316,7 +336,7 @@ void ClientTick() {
             }
         }
         g_bucketRan.store(0, std::memory_order_relaxed);
-        g_count.store(true, std::memory_order_relaxed);
+        g_count.store(WitnessJudges(), std::memory_order_relaxed);
         ClientSays("ready");
         Next(Step::Read);
         return;

@@ -8,7 +8,7 @@
 // client's copy too and moved with it, none is glued on the client alone, and a bowl, a plate, a basket and a bucket were
 // among them. The host says `rig: VERDICT open_container PASS|FAIL|INVALID`; a bound says INVALID only. Slot 1 says FAIL
 // at once when the container's tick body ran on a bucket of its own after its drill started (prop_bucket_C's tick calls it).
-// Reds: open_container_off=1|bucket. Dev layer.
+// Reds: open_container_off=1 (the witness stands down, and the run fails at the contents) | bucket (the witness). Dev layer.
 #pragma once
 
 namespace coop::net { class Session; }
