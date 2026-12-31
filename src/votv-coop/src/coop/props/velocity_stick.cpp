@@ -30,6 +30,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_audio.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cmath>
@@ -91,6 +92,9 @@ std::unordered_map<void*, Stuck> g_stuck;
 // Components whose Hit ran here and has not committed yet: only their ubergraph's frozen prop is a stick made here. A
 // prop loaded stuck from the save is frozen too (measured: the host told nine sticks at load, a client asked of them).
 std::unordered_map<void*, ue_wrap::CachedObjRef> g_hitRan;
+// CLIENT: rows whose prop is not here yet, by element id; the newest of an element waits for its bind.
+std::unordered_map<uint32_t, N::VelocityStickPayload> g_parked;
+constexpr size_t kMaxParked = 512;   // a backstop; each row leaves at its copy's bind or its element's end
 Counts g_counts{};
 
 bool IsHost() { return g_session && g_session->role() == N::Role::Host; }
@@ -181,6 +185,17 @@ void Apply(void* prop, const N::VelocityStickPayload& p) {
         g_stuck.erase(prop);
     }
     g_applying = false;
+}
+
+// A level change announces no element's end: the rows that waited belong to the world that ended.
+void ForgetParked() noexcept { g_parked.clear(); }
+
+void Park(const N::VelocityStickPayload& p) {
+    if (g_parked.size() >= kMaxParked && !g_parked.count(p.eid)) {
+        UE_LOGW("velocity_stick: %zu rows wait for a copy to bind -- the row of eid=%u is dropped", kMaxParked, p.eid);
+        return;
+    }
+    g_parked[p.eid] = p;
 }
 
 // The client that drives `prop` on the host (its throw's row, its push), 0 if the host does.
@@ -288,6 +303,7 @@ void Install(N::Session* session) {
     g_session = session;
     if (g_installed) return;
     g_installed = true;
+    ue_wrap::world_identity::AddWorldChangeListener(&ForgetParked);
     // [dev] velocity_stick_off, the stick drill's first red: no watch, so each copy sticks on its own as before.
     if (coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_off)) {
         UE_LOGI("[VSTICK] off (velocity_stick_off): each copy sticks on its own");
@@ -301,13 +317,29 @@ void Install(N::Session* session) {
 void OnState(const N::VelocityStickPayload& p) {
     if (!g_session) return;
     if (void* const prop = Resolve(p.key, p.eid)) {
+        g_parked.erase(p.eid);   // a row applied now is newer than one that waited
         Apply(prop, p);
         ++g_counts.applied;
+    } else if (p.eid) {
+        Park(p);
     }
 }
 
+void OnBound(uint32_t eid, void* actor) {
+    if (g_parked.empty() || !g_session || IsHost() || !actor) return;
+    const auto it = g_parked.find(eid);
+    if (it == g_parked.end()) return;
+    const N::VelocityStickPayload row = it->second;
+    g_parked.erase(it);
+    Apply(actor, row);
+    ++g_counts.applied;
+}
+
+void OnElementEnded(uint32_t eid) { g_parked.erase(eid); }
+
 void OnAsk(const N::VelocityStickPayload& p, uint8_t senderSlot) {
     if (senderSlot < 1 || senderSlot >= N::kMaxPeers) return;
+    ++g_counts.asked;
     N::VelocityStickPayload copy = p;
     if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxPending)) {
         ++g_counts.refused;
@@ -346,6 +378,7 @@ void OnDisconnect() {
     g_refusals.Clear();
     g_stuck.clear();
     g_hitRan.clear();
+    g_parked.clear();
     g_stickCue.Reset();
     g_counts = Counts{};
 }

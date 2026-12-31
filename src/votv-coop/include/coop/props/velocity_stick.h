@@ -7,7 +7,8 @@
 // sender alive and driving the prop, the stick near the host's copy) and sticks its copy. The host's Hit sticks the host's
 // copy unless a client's row drives it. A stick or unstick made on the host goes to every client (VelocityStick, with the
 // struck prop's key); a receiver freezes, attaches and plays the cue, or unfreezes. A joiner is sent every stuck prop at
-// its world-ready, without the cue. A prop loaded stuck from the save is no stick made here: only a component whose Hit
+// its world-ready, without the cue. A row whose prop is not here yet waits for the copy's bind (OnBound); the element's end,
+// a new world and a disconnect drop it. A prop loaded stuck from the save is no stick made here: only a component whose Hit
 // ran on this peer commits one. Game thread.
 #pragma once
 
@@ -26,6 +27,12 @@ void Install(coop::net::Session* session);
 // CLIENT: the host's stick or unstick, checked by the dispatch. Game thread.
 void OnState(const coop::net::VelocityStickPayload& p);
 
+// CLIENT: a prop element's copy bound here; the row that came before it is applied to it. Game thread.
+void OnBound(uint32_t eid, void* actor);
+
+// The element ended: a row that waited for its bind goes with it.
+void OnElementEnded(uint32_t eid);
+
 // HOST: a client's ask, checked by the dispatch; queued for the judge.
 void OnAsk(const coop::net::VelocityStickPayload& p, uint8_t senderSlot);
 
@@ -36,9 +43,10 @@ void Tick(coop::net::Session& session);
 // pose come here).
 void OnPeerWorldReady(int slot);
 
-// What this peer did, for the drill: the sticks and unsticks it applied from the wire, the asks it granted and refused.
+// What this peer did, for the drill: the sticks and unsticks it applied from the wire, the asks that reached it and those
+// it granted and refused.
 struct Counts {
-    uint32_t applied = 0, granted = 0, refused = 0, joinSent = 0;
+    uint32_t applied = 0, asked = 0, granted = 0, refused = 0, joinSent = 0;
 };
 Counts GetCounts();
 

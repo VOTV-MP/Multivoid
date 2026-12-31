@@ -60,7 +60,6 @@ Arm ArmOf() {
 constexpr const char* kTag     = "vstick";
 constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
-constexpr uint32_t    kSettle  = 120;      // ticks from an act to a read: the other side's answer has crossed
 constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
 constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
 constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy's frozen flag rides its own row, its attach is the lane's
@@ -68,13 +67,13 @@ constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy'
 enum class Step { Wait, Lay, Bind, Act, Read, Done };
 Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
-uint32_t g_ticks = 0;
 void* g_blade = nullptr;
 void* g_target = nullptr;
 VS::Counts g_base{};
 bool g_named2 = false;
+bool g_saidStuck = false;   // the host arm: the host's copy is stuck and the client has been told
 
-void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); g_ticks = 0; }
+void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
 void End(RV::Outcome o, const std::string& why) {
     UE_LOGI("%s%s", kHead, why.c_str());
@@ -186,6 +185,11 @@ void HostTick(N::Session& s, Arm arm) {
         const VS::Counts c = VS::GetCounts();
         std::string rest;
         if (arm == Arm::Host) {
+            // The stick commits some frames after the hit; its row leaves at the commit, ahead of this word on the same lane.
+            if (!g_saidStuck && Frozen(g_blade)) {
+                DC::Say("vstick host stuck");
+                g_saidStuck = true;
+            }
             if (!DC::SeenRestOf("vstick c1 frozen=", &rest)) break;
             void* parent = nullptr;
             const bool host = Frozen(g_blade) && E::GetAttachParentActor(g_blade, parent) && parent == g_target;
@@ -194,8 +198,11 @@ void HostTick(N::Session& s, Arm arm) {
                            (host ? "1" : "0") + ", the client's frozen=" + rest);
         }
         if (arm == Arm::Client) {
+            // The client's ask is sent ahead of its word on the same lane: none counted by now means none was sent.
             if (!DC::SeenHas("vstick c1 stuck here")) break;
-            if (++g_ticks < kSettle) return;
+            if (c.asked == g_base.asked)
+                return End(RV::Outcome::Fail, "the client's blade stuck on its own copy and the host was never asked");
+            if (c.granted == g_base.granted && c.refused == g_base.refused) break;   // queued, not judged yet
             // The frozen flag rides the client's own rows; the hang from the rock is the granted stick's alone.
             void* parent = nullptr;
             const bool host = Frozen(g_blade) && E::GetAttachParentActor(g_blade, parent) && parent == g_target;
@@ -251,7 +258,7 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
     g_blade = CopyOf(eid);
     if (!g_blade) return;
     if (arm == Arm::Join) {   // slot 2 alone, the joiner: its copy and its copy of the rock, once its world is up
-        if (me != 2 || ++g_ticks < kSettle) return;
+        if (me != 2) return;   // the host's replay of its stick is ahead of the word that named the blade again
         void* const rock = CopyOf(teid);
         void* parent = nullptr;
         const bool attached = rock && E::GetAttachParentActor(g_blade, parent) && parent == rock;
@@ -261,8 +268,6 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
     }
     if (me != 1) return;
     if (g_step == Step::Bind) {
-        // The client arm waits for the laid blade to land: the host's coast of its fall refuses a claim (HostAuthored).
-        if (arm == Arm::Client && ++g_ticks < kSettle) return;
         DC::Say("vstick c1 seen");
         Next(Step::Act);
         return;
@@ -296,8 +301,12 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
         Next(Step::Done);
         return;
     }
-    if (++g_ticks < kSettle) return;
     if (arm == Arm::Host) {
+        // The host's row is ahead of its word "stuck": at the word, this copy has taken whatever the host sent.
+        if (!DC::SeenHas("vstick host stuck")) {
+            if (Expired()) Next(Step::Done);
+            return;
+        }
         void* const rock = CopyOf(teid);
         void* parent = nullptr;
         const bool hung = rock && E::GetAttachParentActor(g_blade, parent) && parent == rock;
@@ -321,9 +330,9 @@ void OnDisconnect() {
     if (g_step == Step::Done) return;
     g_step = Step::Wait;
     g_stepMs = 0;
-    g_ticks = 0;
     g_blade = g_target = nullptr;
     g_named2 = false;
+    g_saidStuck = false;
 }
 
 }  // namespace coop::dev::velocity_stick_drill

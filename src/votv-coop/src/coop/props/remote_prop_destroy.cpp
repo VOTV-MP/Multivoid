@@ -15,6 +15,7 @@
 #include "coop/config/config.h"                // the seams drill's red arm
 #include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"            // GiveUp: a destroyed eid's held messages are dropped
+#include "coop/props/velocity_stick.h"  // OnElementEnded: a stick row waiting for a bind
 #include "coop/props/bucket_sync.h"           // OnElementEnded: a bucket's state, a row waiting for its bind included
 #include "coop/world/bury/bury_client.h"      // OnPropEnded: a grab mound parked for this prop
 #include "coop/element/mirror_manager.h"
@@ -261,6 +262,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
     coop::element::bind_wait::GiveUp(payload.elementId, "the prop was destroyed before its bind");
     coop::physmods_ask::OnTaken(payload.elementId, false);  // a module that ended holds no slot
     coop::bucket_sync::OnElementEnded(payload.elementId);   // a bucket's row that waited for a bind that will not come
+    coop::velocity_stick::OnElementEnded(payload.elementId);   // and a blade's stick row
     coop::bury_client::OnPropEnded(payload.elementId);      // a grab mound parked for a prop that will not come
     coop::voice::toy::client::OnElementEnded(payload.elementId);  // the mirror goes now, so the death seam cannot name it
     UnregisterPropMirror(payload.elementId);

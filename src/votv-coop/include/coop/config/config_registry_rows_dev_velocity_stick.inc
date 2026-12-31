@@ -7,7 +7,7 @@ CFG_FLAG(velocity_stick_off, "velocity_stick_off", "dev", false, "VOTVCOOP_VELOC
     "blade on its own hit as before and the drill must say FAIL (the client's copy of the host's stuck blade hangs from nothing).")
 CFG_FLAG(velocity_stick_ask_off, "velocity_stick_ask_off", "dev", false, "VOTVCOOP_VELOCITY_STICK_ASK_OFF",
     "Developer red arm of the stick drill's client arm (the CLIENT): never set. A blade this client drives sticks on its own copy "
-    "and asks nothing of the host, so the host's copy hangs from nothing and the drill must say FAIL (the host granted nothing).")
+    "and asks nothing of the host, so the host's copy hangs from nothing and the drill must say FAIL (the host was never asked).")
 CFG_FLAG(velocity_stick_judge_off, "velocity_stick_judge_off", "dev", false, "VOTVCOOP_VELOCITY_STICK_JUDGE_OFF",
     "Developer red arm of the stick drill's forged arm (the HOST): never set. The host does not check that the asker drives the "
     "blade nor that its stick lies near the host's copy, so a forged ask sticks the host's blade and the drill must say FAIL.")
