@@ -261,6 +261,12 @@ join-once placement is not repeated. The lanes that refuse a client's own calls 
 (doors, light groups, keypads) run a call natively while its object is in a world the client has
 not announced ready: that world's load is the host's save (`coop::net_pump::IsInAnnouncedWorld`).
 
+The element ids follow the world, not the session: at the change itself, on either role and with no
+session, the local rows of the world that ended are retired (`coop/element/world_end` for props,
+`coop/interactables/grime_decal_host` for grime decals), and the next session's tick frees their ids
+before its first message, so a process that stops hosting can take another host's ids; mirrors stay
+the session's `[RD]`.
+
 ### Leaving and rejoining
 
 A slot teardown is a roster-row transition: the leaver's mirrors, proxies, seed brackets and

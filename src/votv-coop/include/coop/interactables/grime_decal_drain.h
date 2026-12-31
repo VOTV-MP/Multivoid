@@ -34,7 +34,7 @@ void OnResetEdge(int slot);
 // The slot left: it holds nothing.
 void OnPeerLeft(int slot);
 
-// The host's world changed: every slot goes OFF and holds nothing.
+// The world changed: every slot goes OFF and holds nothing.
 void OnWorldChange();
 
 // One tick of every draining slot's rows and its drain-done.

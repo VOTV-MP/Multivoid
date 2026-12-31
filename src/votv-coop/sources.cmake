@@ -352,6 +352,7 @@ set(VOTVCOOP_SOURCES
     src/coop/element/element.cpp
     src/coop/element/object_scan_hub.cpp
     src/coop/element/element_deleter.cpp
+    src/coop/element/world_end.cpp
     src/coop/element/death_seam.cpp
     src/coop/element/registry.cpp
     src/coop/element/intent_authority.cpp

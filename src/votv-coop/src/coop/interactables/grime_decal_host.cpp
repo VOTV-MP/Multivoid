@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/death_seam.h"
+#include "coop/element/element_deleter.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/grime_census.h"
 #include "coop/interactables/decal_end_tally.h"
@@ -60,13 +61,12 @@ using KeyHash = coop::grime_decal_wire::PlaceKeyHash;
 coop::net::Session* g_session = nullptr;
 std::unordered_map<ElementId, std::unique_ptr<DecalElement>> g_elems;
 std::unordered_map<Key, uint16_t, KeyHash> g_perKey;
-// The generation of each host-range id: bumped at every mint of the id, cleared at the host's world change. The registry
+// The generation of each host-range id: bumped at every mint of the id, cleared at the world change. The registry
 // reissues a freed id last, after the unissued pool (about 29,000 ids) is spent, so a reissue is the rare case this guards.
 // Divergence from MTA, whose pool reissues a freed id at once (CElementIDs.cpp:36 PushUniqueID, a stack) and leans on its ordered
 // stream, the remove before the add (CElementIDs.cpp:23 PopUniqueID hands the id out): here a client's ask can cross a reissue,
 // so an id carries a generation that the host checks against the ask's.
 uint8_t  g_gen[coop::element::kHostRangeSize] = {};
-uint32_t g_world = 0;
 size_t   g_unminted = 0;
 bool     g_unmintedSaid = false;
 bool     g_streamSaid = false;
@@ -109,24 +109,26 @@ void Retire(ElementId eid) {
 
 size_t RetireAll() {
     const size_t n = g_elems.size();
-    for (const auto& kv : g_elems) coop::grime_decal_drain::OnFreed(static_cast<uint16_t>(kv.first));
+    for (auto& kv : g_elems) {
+        coop::grime_decal_drain::OnFreed(static_cast<uint16_t>(kv.first));
+        coop::element::ElementDeleter::Get().Enqueue(std::move(kv.second));   // a caller above may hold it
+    }
     g_elems.clear();
     g_perKey.clear();
     return n;
 }
 
-// Another world's elements go at the first call in the new one, and the drain's slots with them.
-void SyncWorld() {
-    const uint32_t now = ue_wrap::world_identity::Generation();
-    if (now == g_world) return;
-    g_world = now;
-    RetireAll();
+// Another world's elements go at the change itself, on either role and with no session, and the drain's slots with
+// them: a process that stops hosting keeps none of its ids from the session it joins or hosts next.
+void OnWorldChange() noexcept {
+    const size_t gone = RetireAll();
     std::memset(g_gen, 0, sizeof(g_gen));
     g_unminted = 0;
     g_unmintedSaid = false;
     g_streamSaid = false;
     g_replayPeersSaid = false;
     coop::grime_decal_drain::OnWorldChange();
+    if (gone) UE_LOGI("grime: the world ended -- %zu decal element(s) retired", gone);
 }
 
 void NoteUnminted(size_t n) {
@@ -201,43 +203,41 @@ void OnDecalEnd(const DS::Death& d) {
 void Install(coop::net::Session* session) {
     g_session = session;
     coop::grime_decal_drain::Install(session);
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
 }
 
 void Tick() {
     if (!g_session || g_session->role() != N::Role::Host) return;
     if (!g_endSubscribed && DS::Install()) g_endSubscribed = DS::Subscribe(ElementType::Decal, &OnDecalEnd);
-    SyncWorld();
     coop::grime_decal_drain::Tick();
 }
 
 void OnPass(const std::vector<coop::grime_sync::FoundDecal>& found, bool isFull) {
     if (!g_session || g_session->role() != N::Role::Host) return;
-    SyncWorld();
     size_t failed = 0;
-    std::vector<DecalElement*> fresh;
+    std::vector<ElementId> fresh;   // ids: the world's change may free the elements between two decals of this loop
     for (const coop::grime_sync::FoundDecal& f : found) {
         void* const decal = f.ref.Get();
         if (!decal || EidOf(decal) != kInvalidId) continue;
         DecalElement* el = Mint(decal, &f);
         if (!el) ++failed;
-        else if (!coop::spill_sync::HoldsForBroadcast(decal)) fresh.push_back(el);   // a spill's decal waits for its word
+        else if (!coop::spill_sync::HoldsForBroadcast(decal)) fresh.push_back(el->GetId());  // a spill waits its word
     }
     // Every twin of a pass is minted before any is announced, so each bind says how many of its place the host holds.
-    for (DecalElement* el : fresh) Announce(*el);
+    for (const ElementId eid : fresh)
+        if (DecalElement* el = Find(eid)) Announce(*el);
     if (isFull) g_unminted = 0;
     NoteUnminted(failed);
 }
 
 void MintQuiet(void* decal) {
     if (!g_session || g_session->role() != N::Role::Host || !decal || !G::IsGrime(decal)) return;
-    SyncWorld();
     if (EidOf(decal) != kInvalidId) return;
     if (!Mint(decal)) NoteUnminted(1);
 }
 
 void OnBirthWordSent(void* decal) {
     if (!g_session || g_session->role() != N::Role::Host || !decal || !G::IsGrime(decal)) return;
-    SyncWorld();
     const ElementId known = EidOf(decal);
     DecalElement* el = known != kInvalidId ? Find(known) : Mint(decal);
     if (!el) {

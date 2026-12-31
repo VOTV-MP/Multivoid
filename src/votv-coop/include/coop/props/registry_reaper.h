@@ -2,12 +2,11 @@
 // the Prop Element registry coherent with the world's actor population across every
 // world-lifecycle event.
 //
-// Owns the throttled dead-element reaper; purge-EPISODE detection (a mass GC purge is a
-// level/world transition) with the episode-end world-change re-seed, its post-purge tracked-key
-// drain and its save-identity re-bind; the small-travel re-seed companion; the host's
-// death-watch PropDestroy broadcast for the ends nobody announced (the announced ones are told at
-// their end, coop/props/prop_end); and the gameplay->menu TRANSITION DETECTION. The steady
-// re-seed is NOT here: prop_census.cpp runs it as a scan-hub consumer with a budgeted drain.
+// Owns the throttled dead-element reaper; purge-EPISODE detection (a mass GC purge inside a world, a
+// save load's) with its episode-end re-seed, tracked-key drain and save-identity re-bind; the re-seed
+// after a change of world, whose rows coop/element/world_end has retired; the host's death-watch
+// PropDestroy for the ends nobody announced (the announced ones: coop/props/prop_end); and the
+// gameplay->menu TRANSITION DETECTION. The steady re-seed is prop_census.cpp's, budgeted.
 //
 // Two axes deliberately keep an owner elsewhere. The RAM-balloon guard's world scan lives here,
 // the world scan being this module's core competency, while the flee ACTION stays session-owned

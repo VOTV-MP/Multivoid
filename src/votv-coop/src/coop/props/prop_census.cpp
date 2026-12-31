@@ -46,15 +46,14 @@ namespace {
 struct SeedCounts { int liveFound = 0; int newlyTracked = 0; int cdo = 0; int dying = 0; int keylessPiles = 0; };
 
 // The world-coherence stamp: the live gameplay world the walk ran against. The snapshot gate
-// refuses to open a bracket unless that world is still the live one; during a transition the
-// registry holds the dead world's props until the drain-complete re-seed, and a bracket built
-// then is near-empty, which the client's adoption sweep destroys against. Game-thread write and
-// read.
+// refuses to open a bracket unless that world is still the live one; after a change of world the
+// registry does not hold the new world's props until the re-seed, and a bracket built then is
+// near-empty, which the client's adoption sweep destroys against. Game-thread write and read.
 std::atomic<bool>     g_seededOnce{false};
 std::atomic<void*>    g_seedWorld{nullptr};
 std::atomic<R::SlotId> g_seedWorldSlot{R::SlotId{}};
 std::atomic<uint64_t> g_seedGeneration{0};
-// The purge-episode flag: the reaper detected a mass purge and the registry is draining dead
+// The purge-episode flag: the reaper detected a mass purge and the registry is draining the purged
 // elements until the episode-end re-seed. The world stamp alone is not enough: the boot and
 // save-load flow can leave the stamped world alive while the registry is majority-dead. The
 // pump owns the detection edges; the flag is registry-coherence state.

@@ -217,8 +217,10 @@ bool Registry::RegisterMirror(ElementId id, Element* e) {
     const ActorIdent ai{e->GetActor(), e->Slot()};
     std::lock_guard<std::mutex> lk(m_mutex);
     if (m_byId[id]) {
-        UE_LOGW("element::Registry: RegisterMirror(id=%u) -- slot already populated by existing element (duplicate spawn? wire id collision?)",
-                id);
+        // The holder's type and mirror flag only: asking whether its actor is live is not for under the mutex.
+        UE_LOGW("element::Registry: RegisterMirror(id=%u) -- slot already populated by a %s %s element "
+                "(duplicate spawn? wire id collision?)",
+                id, m_byId[id]->IsMirror() ? "mirror" : "local", ElementTypeName(m_byId[id]->GetType()));
         return false;
     }
     m_byId[id] = e;

@@ -212,17 +212,17 @@ bool IsRegistrySeededForCurrentWorld();  // the stamp is non-null and alive by i
 uint64_t SeedGeneration();              // bumps at the tail of every seed walk
 
 // The purge-episode flag: true between the reaper's mass-purge detection and the episode-end
-// re-seed, while the registry drains a dead world's elements and must not be expressed. Needed
+// re-seed, while the registry drains the purged elements and must not be expressed. Needed
 // beside the stamp, since a save load can leave the stamped UWorld alive while the registry is
 // majority-dead. net_pump owns the edges; the snapshot gate reads it.
 void SetInPurgeEpisode(bool active);
 bool InPurgeEpisode();
 
-// The retire of one dead local Prop element, the scan's and the end handler's (coop/props/prop_end): the
-// element is taken only while the one under `eid` still names `actor` at `slot`, so a destroy seam
-// or a rebind that had it first leaves nothing here. It is drained from the manager through the deleter,
-// with the actor-keyed bookkeeping, and nothing is sent. `tellable` says its end is a PropDestroy's to
-// tell: a kerfur's is KerfurConvert's. Game thread.
+// The retire of one dead local Prop element, the scan's, the end handler's (coop/props/prop_end) and the
+// world's end's (coop/element/world_end): the element is taken only while the one under `eid` still names
+// `actor` at `slot`, so a destroy seam or a rebind that had it first leaves nothing here. It is drained from the
+// manager through the deleter, with the actor-keyed bookkeeping, and nothing is sent. `tellable` says its end is a
+// PropDestroy's to tell: a kerfur's is KerfurConvert's. Game thread.
 struct Retired {
     bool taken    = false;
     bool tellable = false;
@@ -231,9 +231,9 @@ Retired RetireDeadLocal(coop::element::ElementId eid, void* actor, ue_wrap::refl
 
 // The dead-element reaper: every local Prop element whose actor the engine purged (dead by index)
 // is retired (RetireDeadLocal), minus the wire PropDestroy (a mass purge is engine teardown, not a
-// gameplay destroy). A level transition flags about 2,000 props PendingKill at once without firing K2_DestroyActor,
-// and the leaked shadows exhausted the 16384 caps after a handful of transitions, after which
-// new props were silently untracked. Reaps by eid with a mirror gate (a recycled address could
+// gameplay destroy). A save load flags about 2,000 props PendingKill at once without firing K2_DestroyActor,
+// and leaked shadows exhaust the 16384 caps, after which new props are silently untracked; a change of
+// world retires its rows at once (coop/element/world_end). Reaps by eid with a mirror gate (a recycled address could
 // otherwise kill a live new element); capped per call so a backlog drains over a few scans.
 // Game thread. With `outReapedEids` it yields each tellable evicted eid, and the steady-state
 // reaper broadcasts a PropDestroy per eid on the host, so a prop that ended with no end of play

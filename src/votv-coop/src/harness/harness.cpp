@@ -50,6 +50,7 @@
 #include "coop/mod_environment/mods_notice.h"  // Install: the other mods beside ours, told once per set
 #include "coop/input/game_window_proc.h"
 #include "coop/input/input_owner.h"
+#include "coop/element/world_end.h"  // Install, posted at boot
 #include "coop/props/constraint_ties.h"  // Install, posted at boot
 #include "coop/props/prop_key_index.h"  // Install, posted at boot
 #include "coop/save/join_window_baseline.h"
@@ -641,6 +642,8 @@ void Start() {
     // were taken is known before any session can start (coop::host_state::SubstrateRefusal reads it);
     // the frame tail drives their names on after.
     GT::Post([] { coop::prop_key_index::Install(); });
+    // A world's end gives its local prop rows and their ids back, session or none, so it is heard from the first one.
+    GT::Post([] { coop::element::world_end::Install(); });
     // The constraint ties' two native patches, on in the mod's first frame, after the startup world and before any
     // save loads (a host loads its save before its session starts, and the saved nails' ties are built by that load); the frame tail drives them on until both are live.
     GT::Post([] { coop::constraint_ties::Install(); });
