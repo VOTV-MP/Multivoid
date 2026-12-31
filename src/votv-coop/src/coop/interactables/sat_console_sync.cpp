@@ -403,7 +403,11 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
     // and the console that asked second is told which console runs it.
     for (const Terminal& o : TM::All()) {
         if (&o == t || o.running.empty() || !T::Conflicts(line, o.running)) continue;
-        const std::wstring who = o.name.empty() ? std::wstring(L"?") : o.name;
+        // By the dish of its panel, as the refusal at a taken console names it (claim_deny_gate.cpp).
+        void* const its = SC::FindPanelByName(o.panel);
+        void* const itsDish = its ? SC::PanelDish(its) : nullptr;
+        const int32_t i = itsDish ? ue_wrap::dish::IndexOf(itsDish) : -1;
+        const std::wstring who = i >= 0 ? ue_wrap::dish::TechName(i) : std::wstring(L"root");
         const std::wstring why = L"<r>Console '" + who + L"' is running " + T::CommandOf(o.running) + L"</>";
         UE_LOGI("sat_console: HOST '%s' at console '%ls' waits: console '%ls' runs '%s'", ue_wrap::log::Text(Printable(line)).c_str(),
                 used.c_str(), o.panel.c_str(), ue_wrap::log::Text(Printable(o.running)).c_str());
