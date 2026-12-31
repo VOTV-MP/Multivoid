@@ -10,7 +10,7 @@
 // CLIENT: the cue begins a rain with no clumps, which plays the intro there. This lane's rains are kept out of the save.
 // While a rain of the host's own falls, one beyond reach of every player rained on gets a rain with the clumps it has left: a
 // joiner at its puppet's first pose (its cue came at world-ready), the others at a guest's leave, and a guest back from a
-// nightmare or a visited map, during which it is no place in this world (coop/player/puppet_hide). Game thread.
+// nightmare or a visited map, during which it is no place in this world (coop/player/puppet_hide), the host neither. Game thread.
 
 #pragma once
 
@@ -28,7 +28,7 @@ inline constexpr uint32_t kCueFleshRain = 163;  // no place: the intro plays at 
 void Install(coop::net::Session* session);
 bool OnCue(const coop::net::EventCuePayload& p);
 void SendJoin(int slot);     // HOST: a joiner whose world is ready
-void Tick();                 // HOST: the rain of a joiner whose puppet was placed; a test of an empty set otherwise
+void Tick();                 // HOST: judges the slots marked at a join, a leave or a return; a test of an empty set otherwise
 void OnPeerLeft(int slot);   // HOST: the rains begun for the leaver end, with the session Disconnected too
 void OnDisconnect();         // every rain still begun for a guest ends
 

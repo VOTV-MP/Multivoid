@@ -781,7 +781,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; coop::sleepingbag_sync::Tick(session); }  // settle the gates and serve bounded fold/unfold intents
     { PP::Scope _s{PP::Bucket::Interactable}; coop::kerfus_lanes::Tick(session); }  // the Kerfus lanes' watches; CLIENT: waiting states; HOST: queued verbs
     { PP::Scope _s{PP::Bucket::Interactable}; coop::served_player::Tick(); }  // HOST: the served robots' seams
-    { PP::Scope _s{PP::Bucket::Interactable}; coop::flesh_rain_sync::Tick(); }  // HOST: the rain of a guest placed during one
+    { PP::Scope _s{PP::Bucket::Interactable}; coop::flesh_rain_sync::Tick(); }  // HOST: a rain for a guest who came, came back or was left dry
     { PP::Scope _s{PP::Bucket::Interactable}; coop::murderfur_hunt::Tick(); }  // HOST: the ended murder kerfurs' hunts
     { PP::Scope _s{PP::Bucket::Interactable}; coop::spill_sync::Tick(); }  // the spills the hook saw
     { PP::Scope _s{PP::Bucket::Interactable}; coop::creature_show_host::Tick(); }  // HOST: creature states that did not go

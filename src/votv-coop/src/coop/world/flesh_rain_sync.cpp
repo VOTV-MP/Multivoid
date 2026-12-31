@@ -7,6 +7,7 @@
 #include "coop/creatures/served_player.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_events.h"
 #include "coop/player/puppet_hide.h"
@@ -14,6 +15,7 @@
 #include "coop/world/creature_event_relay.h"
 #include "coop/world/sound_relay.h"
 #include "coop/world/spawn_authority.h"
+#include "ue_wrap/actors/sleep.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
@@ -73,11 +75,13 @@ N::Session* HostSession() {
     return s && s->connected() && s->role() == N::Role::Host ? s : nullptr;
 }
 
-// Where a player stands on this host: slot 0 its own body, a client its puppet once that took a pose. A client in a
-// nightmare or a visited map (its copy hidden) is no place in this world.
+// Where a player stands on this host: slot 0 its own body, a client its puppet once that took a pose. A player in a
+// nightmare or a visited map (a client's copy is hidden then) is no place in this world, whatever its X and Y say.
 bool PlaceOf(int slot, FVector& at) {
     auto& reg = coop::players::Registry::Get();
-    if (slot == 0) return reg.Local() && E::TryGetActorLocation(reg.Local(), at);
+    if (slot == 0)
+        return !coop::level_visit::Visiting() && !ue_wrap::sleep::IsDreaming() && reg.Local() &&
+               E::TryGetActorLocation(reg.Local(), at);
     if (coop::puppet_hide::Hidden(static_cast<uint8_t>(slot))) return false;
     coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
     return rp && rp->valid() && rp->HasPose() && E::TryGetActorLocation(rp->GetActor(), at);

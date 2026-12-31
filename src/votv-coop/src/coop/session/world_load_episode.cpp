@@ -140,8 +140,8 @@ enum class TailKind : uint8_t { Npc, Keyed, Piece };
 
 // The sweep gate's session runs while the host streams what is born in its world: a flesh rain's five clumps a second, with
 // no key and landing as piles, kept the count moving for as long as it fell, and the joiner's pose waits on the latch. That
-// session leaves out the host's stream and nothing else: an actor this machine's own load spawned, bound as a mirror with the
-// save-native mark, still counts, so the gate does not latch in the middle of a late load. A load's own session counts every
+// session leaves out every mirror but those of this machine's own load that carry the save-native mark (trash piles, off
+// kerfurs): they still count, so the gate does not latch in the middle of a late load. A load's own session counts every
 // actor: no snapshot has been taken, and the old world's mirrors must be seen to go. Red join_settle_mirrors.
 bool g_skipMirrors = false;
 bool IsHostMirror_(void* obj) {
