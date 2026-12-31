@@ -281,14 +281,13 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   line, light and flash, so the sounds of the hits are lost for a client and the gun's own shot sound stays. The host fires a
   client's shot from its copy of that hand, turned as the holder looks, at most 5 at once and 10 a second, when that slot's
   gun is open. A loose gun fired by a hard hit fires on the host, which names it by element id. A struck player is hurt once,
-  by the host's beam.
+  by the host's beam. A gun taken out of the pocket already open is said open after its hold.
 - **Judged.** A client's word goes to the host, which takes it when that slot's hand holds the tool's class, at most 8 a
   second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
 - **A joiner** is sent every lit state at its world-ready; a cue is not replayed.
 
 Drill `hand_tool_drill` (`play`, `join`), reds `hand_tool_show_off` and `hand_tool_beam_twice`; not run yet `[?]`. A gun
-taken into the hand already open is not said open until its holder closes and opens it, and a gun a client throws is fired
-by no machine `[?]`: the host's copy only follows the client's pose.
+a client throws is fired by no machine `[?]`: the host's copy only follows the client's pose.
 
 ## Open
 

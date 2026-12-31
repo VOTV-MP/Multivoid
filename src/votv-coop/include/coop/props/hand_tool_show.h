@@ -3,7 +3,7 @@
 // A tool in a player's hand runs its own verbs on that player's machine alone; every other peer holds a display mirror of it
 // (coop/player/hand_item) that runs none. This lane says the tool's STATE (a flamethrower burning, an arir gun open) or a CUE
 // (one crank of a crank flashlight, one shot of the gun) and shows it on each peer's mirror of that hand. The holder's own
-// verbs are watched. A client's word goes to the host, which takes it only when that slot's hand holds the tool's class,
+// verbs are watched, and its hold change: an arir gun taken out open is open. A client's word goes to the host, which takes it only when that slot's hand holds the tool's class,
 // within a per-slot budget (an off is always taken), and sends it on with the slot filled in. A mirror casts nothing of its
 // own: the flame's effect and sound are set active without the tick that runs fireRay, so the holder's ignites stay the fire
 // lane's (coop/props/prop_act_fire_ask). An arir beam's hits run on the host alone: a client cancels every beam's begin play

@@ -247,9 +247,17 @@ SG::Verdict OnGunFirePre(const SG::Call&) {
     return SG::Verdict::Cancel;
 }
 
+// The game's own hold change: the tool this player's state was on is gone, and an arir gun taken out open (its record keeps
+// `opened`) is open. That is said after the new hold, on the same lane.
 void OnUpdateHoldPost(const SG::Call& c) {
-    if (g_ownLit == kNone || !c.object || c.object != coop::players::Registry::Get().Local()) return;
-    EndOwn();
+    if (!c.object || c.object != coop::players::Registry::Get().Local()) return;
+    if (g_ownLit != kNone) EndOwn();
+    void* const held = coop::hand_item::LocalHandActor();
+    bool opened = false, moving = false;
+    if (!held || !AG::ReadOpen(held, opened, moving) || !opened) return;
+    g_ownLit = N::kHandToolArir;
+    g_ownActor.Set(held);
+    SayOwn(N::kHandToolArir, N::kHandToolOn);
 }
 
 bool IsTool(void* actor, uint8_t tool) {

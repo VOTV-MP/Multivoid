@@ -11,9 +11,10 @@ CFG_FLAG(hand_tool_beam_twice, "hand_tool_beam_twice", "dev", false, "VOTVCOOP_H
 CFG_ENUM(hand_tool_drill, "hand_tool_drill", "dev", "off", "off|play|join", "VOTVCOOP_HAND_TOOL_DRILL",
     "Drill (every peer, the same value): a client's held tool is seen by everyone. The host's verdict is 'rig: VERDICT htool "
     "PASS|FAIL|INVALID'. play (a host and one client): slot 1 takes a flamethrower, lights and releases it, takes a crank "
-    "flashlight and cranks it, then takes an arir gun, opens it and fires it at a rock the host lays ahead of it; the host's "
-    "copy of its hand must show the flame active, then not, the crank and the open gun, the host must fire the shot and hit "
-    "the rock, and slot 1's own machine must have refused no damage for that beam. join (a host and two clients): slot 1 "
+    "flashlight and cranks it, then takes an arir gun, opens it, fires it at a rock the host lays 16 m from it, puts it away "
+    "and takes it out again still open; the host's copy of its hand must show the flame active, then not, the crank and the "
+    "open gun, the host must fire the shot and hit the rock, slot 1's own machine must have refused no damage for that "
+    "beam, and the gun taken out open must be open on the host. join (a host and two clients): slot 1 "
     "keeps its flame lit and slot 2, joining after, must see it on its copy. Reds (slot 1): hand_tool_show_off, "
     "hand_tool_beam_twice. It MUTATES the world (the flame burns and the beam breaks what they reach). Lines tagged "
     "[HTOOL-DRILL].")
