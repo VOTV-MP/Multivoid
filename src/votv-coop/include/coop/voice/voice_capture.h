@@ -3,8 +3,8 @@
 // the mic thread, because miniaudio owns it and a 20 ms cadence loop of our own would only add
 // latency. The configuration is SVC's natives-unavailable one: push-to-talk or peak-dB threshold
 // activation (-50 dB default), plus manual gain with the 50-frame rolling-peak limiter.
-// Before all of it the noise suppressor takes the room out (coop/voice/noise_suppressor); AGC is not ported.
-//
+// Before all of it the echo filter, when given the game's mix, takes the speakers' sound out (coop/voice/echo_canceller), and the
+// noise suppressor takes the room out (coop/voice/noise_suppressor); AGC is not ported.
 // The audio constants are SVC's exactly: 48 kHz mono s16, 960-sample (20 ms) frames, opus VOIP
 // with inband FEC at 5% expected loss, and an encoder reset between talk bursts through the empty
 // stop frame.
@@ -17,6 +17,7 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/voice/echo_canceller.h"
 #include "coop/voice/noise_suppressor.h"
 
 #include <atomic>
@@ -36,7 +37,10 @@ struct CaptureConfig {
     float       gainDb = 0.0f;           // manual mic gain (-40..+24)
     std::string device;                  // capture device name substring ("" = system default)
     bool        noiseSuppression = true;  // voice.noise_suppression (the sine of a test tone is never suppressed)
-    bool        testTone = false;        // dev: a sine instead of a mic (no device opened)
+    // What the speakers are given, for the echo filter (voice.echo_cancellation): the game's mix. It must outlive Stop. Null: no
+    // filter. The sine of a test tone is never filtered.
+    const ue_wrap::game_mix_tap::Ring* echoReference = nullptr;
+    bool        testTone = false;       // dev: a sine instead of a mic (no device opened)
     int         toneHz = 440;            // dev: the test tone's frequency
     int         toneOnMs = 0;            // dev: a burst of tone lasts this long (0 = the tone never stops)
     int         toneOffMs = 0;           // dev: and silence this long follows it
@@ -51,7 +55,9 @@ struct CaptureConfig {
 // [dev] What became of one 20 ms frame of CaptureConfig::testSamples or testSource.
 struct TestFrame {
     bool  sent = false;   // an audio frame left for it (the stop marker is none)
-    float outRms = 0.f;   // the RMS of what the suppressor gave out for it, in int16 units (of the samples as they came with it off)
+    // The RMS of it after the echo filter and the suppressor, before the gain, in int16 units (of the samples as they came with
+    // both off).
+    float outRms = 0.f;
 };
 
 // One encoded frame leaving the capture side (the VoiceFramePayload minus seq
@@ -84,6 +90,8 @@ public:
     const std::vector<TestFrame>& TestRecord() const { return testRecord_; }
     // [dev] Whether the noise model is loaded, in tone mode or with the device open. The starting thread.
     bool SuppressorRunning() const { return suppressor_.Running(); }
+    // [dev] Whether the echo filter is started. The starting thread.
+    bool EchoRunning() const { return echo_.Running(); }
 
     // UI surface (any thread; atomics).
     bool  IsTransmitting() const { return transmitting_.load(std::memory_order_relaxed); }
@@ -168,6 +176,7 @@ private:
     std::atomic<bool>  radioReaches_{true};
 
     std::atomic<bool>  suppress_{true};
+    EchoCanceller echo_;           // started and ended where the suppressor is, and run ahead of it
     NoiseSuppressor suppressor_;   // between Start and Stop the device callback's, in tone mode TickTone's
 
     CaptureConfig cfg_{};

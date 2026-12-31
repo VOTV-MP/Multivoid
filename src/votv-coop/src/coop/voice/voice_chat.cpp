@@ -25,6 +25,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/game_mix_tap.h"
 #include "ue_wrap/core/log.h"
 
 #include "l10n/l10n.h"
@@ -113,6 +114,10 @@ bool g_playbackOk = false;
 bool g_drillNoMic = false;      // [dev] DrillNoMicrophone
 bool g_noMicSaid = false;       // once per run of the game: a player with no microphone knows it after the first line
 bool g_noOutputSaid = false;    // once per run of the game, the same for a sound output that did not open
+// The echo filter's two, game thread: whether StartDevices found the filter wanted, and whether the capture's reference, the
+// game's mix (ue_wrap/engine/game_mix_tap), is held.
+bool g_echoWanted = false;
+bool g_mixHeld = false;
 std::atomic<bool> g_restartRequested{false};
 // voice.through_game changed (its subscriber raises it); the next Tick in a session switches the output on the game thread.
 std::atomic<bool> g_throughGameChanged{false};
@@ -138,6 +143,22 @@ void ToggleMuteByKey() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || !g_started || !g_enabled) return;
     g_capture.SetMuted(!g_capture.Muted());
+}
+
+// Whether the microphone is to have the echo filter: the row is on, the others' voices play through the game's sound, which is
+// what the filter hears, and the capture is not the developer's sine.
+bool EchoWanted() {
+    return CFG::ResolveFlag(coop::config_registry::rows::voice_echo_cancellation) &&
+           CFG::ResolveFlag(coop::config_registry::rows::voice_through_game) &&
+           !CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
+}
+
+// The capture first, so that its echo filter has ended before the mix is let go.
+void StopCapture() {
+    g_capture.Stop();
+    if (!g_mixHeld) return;
+    ue_wrap::game_mix_tap::Release();
+    g_mixHeld = false;
 }
 
 // Open (or reopen) both devices from the current voice.* config. Game thread
@@ -174,10 +195,17 @@ void StartDevices() {
     pc.prebufferFrames = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_prebuffer_frames));
 
     g_playbackOk = g_playback.Start(pc);
+    // The mix is held from before the capture starts until it has stopped; with no tap the microphone goes out unfiltered.
+    g_echoWanted = EchoWanted();
+    if (g_echoWanted && !g_drillNoMic && ue_wrap::game_mix_tap::Acquire()) {
+        g_mixHeld = true;
+        cc.echoReference = &ue_wrap::game_mix_tap::Mix();
+    }
     g_captureOk = !g_drillNoMic && g_capture.Start(cc);
-    UE_LOGI("voice_chat: devices (capture=%s playback=%s loopback=%d tone=%d)",
+    if (!g_captureOk) StopCapture();   // no capture: the mix is let go
+    UE_LOGI("voice_chat: devices (capture=%s playback=%s loopback=%d tone=%d echo=%d)",
             g_captureOk ? "ok" : "OFF", g_playbackOk ? "ok" : "OFF",
-            g_loopback ? 1 : 0, cc.testTone ? 1 : 0);
+            g_loopback ? 1 : 0, cc.testTone ? 1 : 0, g_mixHeld ? 1 : 0);
 }
 
 uint64_t g_refusedApart[coop::net::kMaxPeers] = {};  // [dev] radio frames dropped as from another level, per sender
@@ -354,10 +382,21 @@ void OnVoiceKeyRowChanged() {
     coop::voice_keys::SetKeys(PttKey(), WhisperKey(), RadioKey(), MuteKey());
 }
 
+// voice.echo_cancellation, and voice.through_game for the filter's sake: the devices reopen only when what is wanted of the
+// capture changes.
+void OnVoiceEchoRowChanged() {
+    const bool wanted = EchoWanted();
+    if (wanted == g_echoWanted) return;
+    UE_LOGI("voice_chat: echo cancellation is now %s; the devices reopen at the next voice tick in a session",
+            wanted ? "wanted" : "not wanted");
+    RequestDevicesRestart();
+}
+
 // The setting's own change event: engine calls are game-thread, so it raises a flag the next Tick answers.
 void OnVoiceThroughGameRowChanged() {
     UE_LOGI("voice_chat: voice.through_game changed; the output switches at the next voice tick in a session");
     g_throughGameChanged.store(true, std::memory_order_release);
+    OnVoiceEchoRowChanged();
 }
 
 // The three slider rows are applied here, to the capture's and the playback's atomics.
@@ -433,6 +472,7 @@ void SubscribeRows(coop::net::Session& session) {
     CFG::Subscribe(::coop::config_registry::rows::voice_whisper_key, &OnVoiceKeyRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mute_key, &OnVoiceKeyRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_through_game, &OnVoiceThroughGameRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_echo_cancellation, &OnVoiceEchoRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_threshold_db, &OnVoiceThresholdRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_gain_db, &OnVoiceGainRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_volume, &OnVoiceVolumeRowChanged);
@@ -475,7 +515,7 @@ void Tick() {
 
     // Device-row reopen (a row subscriber raised the flag).
     if (g_restartRequested.exchange(false, std::memory_order_acq_rel)) {
-        g_capture.Stop();
+        StopCapture();
         g_playback.Stop();
         StartDevices();
         g_reopens.fetch_add(1);
@@ -483,6 +523,8 @@ void Tick() {
     // The output switch: every open voice ends and the next spurt opens on the new path. A device reopen above already read the row.
     if (g_throughGameChanged.exchange(false, std::memory_order_acq_rel))
         g_playbackOk = g_playback.SetThroughGame(CFG::ResolveFlag(coop::config_registry::rows::voice_through_game));
+
+    if (g_mixHeld) ue_wrap::game_mix_tap::LogUnusable();
 
     // Tone mode synthesizes on the game thread.
     g_capture.TickTone();
@@ -606,7 +648,7 @@ void OnDisconnectSlot(int slot) {
 void OnDisconnect() {
     coop::voice::jam::OnDisconnect();
     coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
-    g_capture.Stop();
+    StopCapture();
     g_playback.Stop();
     g_staticOn = false;
     // A session's volumes end with it (Stop returns early when playback never ran, so it cannot be the place).
@@ -675,6 +717,7 @@ bool TalkKeyHeldWithoutMicrophone() {
 float RangeCm() { return g_playback.DistanceCm(); }
 bool Walls() { return g_playback.Walls(); }
 bool ThroughGame() { return g_playback.ThroughGame(); }
+bool EchoUnavailable() { return ue_wrap::game_mix_tap::CodeRefused(); }
 bool Muted() { return g_capture.Muted(); }
 void SetMuted(bool m) { g_capture.SetMuted(m); }
 bool MicrophoneOpen() { return g_started && g_captureOk; }

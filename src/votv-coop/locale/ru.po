@@ -1787,6 +1787,10 @@ msgid "Easter"
 msgstr "Пасха"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Echo cancellation"
+msgstr "Эхоподавление"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr "Письма и сигналы"
 
@@ -1891,6 +1895,10 @@ msgstr "Для игр с пробросом порта: IP хоста или IP:
 #: src/ui/moderation_window.cpp
 msgid "For how long"
 msgstr "На сколько"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice."
+msgstr "Если вы играете через колонки: убирает звук игры, попавший в микрофон, чтобы другие не слышали эхо своего голоса. Увеличивает задержку вашего голоса на 30 мс."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
@@ -2760,6 +2768,10 @@ msgstr "Запрещено"
 msgid "Not available right now: the host is not ready for another request"
 msgstr "Сейчас недоступно: хост ещё не готов к новому запросу"
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "Not available with this version of the game."
+msgstr "Недоступно в этой версии игры."
+
 #: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
@@ -2879,7 +2891,10 @@ msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr "Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n\nВыключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
+msgstr ""
+"Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n"
+"\n"
+"Выключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -5141,6 +5156,10 @@ msgstr "Чтобы выбрать устройство здесь, отключ�
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "Чтобы создать игру снова, выйдите в главное меню, откройте «Start game» и нажмите «Открыть эту игру (мультиплеер)»."
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "To use this, turn on 3D voice through the game's audio."
+msgstr "Чтобы эхоподавление работало, включите «3D-голос через звук игры»."
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "Слишком далеко, чтобы это разместить."
@@ -5563,7 +5582,12 @@ msgid ""
 "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr "Кто видит ваш IP. В списке серверов его никогда нет, и другие гости той же игры никогда его не получают.\n\n«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру создаёте вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или создаёте её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Тогда для создания своей игры в режиме «NAT traversal / relay» нужен доступ к списку серверов.\n\nЕсли вы создаёте игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Настройка действует со следующей игры, в которую вы войдёте или которую создадите."
+msgstr ""
+"Кто видит ваш IP. В списке серверов его никогда нет, и другие гости той же игры никогда его не получают.\n"
+"\n"
+"«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру создаёте вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или создаёте её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Тогда для создания своей игры в режиме «NAT traversal / relay» нужен доступ к списку серверов.\n"
+"\n"
+"Если вы создаёте игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Настройка действует со следующей игры, в которую вы войдёте или которую создадите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."

@@ -1765,6 +1765,10 @@ msgid "Easter"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Echo cancellation"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr ""
 
@@ -1868,6 +1872,10 @@ msgstr ""
 
 #: src/ui/moderation_window.cpp
 msgid "For how long"
+msgstr ""
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice."
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -2725,6 +2733,10 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_events.cpp src/ui/host_tools/host_tools_items.cpp src/ui/host_tools/host_tools_world.cpp
 msgid "Not available right now: the host is not ready for another request"
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "Not available with this version of the game."
 msgstr ""
 
 #: src/ui/host_tools/event_words.cpp
@@ -5098,6 +5110,10 @@ msgstr ""
 
 #: src/coop/dev/hs_drill_host.cpp src/coop/session/host_state.cpp
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
+msgstr ""
+
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "To use this, turn on 3D voice through the game's audio."
 msgstr ""
 
 #: src/coop/interactables/atv_spawn_ask.cpp

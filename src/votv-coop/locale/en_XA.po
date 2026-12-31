@@ -1375,6 +1375,9 @@ msgstr "[[Dream]]"
 msgid "Easter"
 msgstr "[[Easter]]"
 
+msgid "Echo cancellation"
+msgstr "[[Echo cancellation]]"
+
 msgid "Emails and signals"
 msgstr "[[Emails and signals]]"
 
@@ -1454,6 +1457,9 @@ msgstr "[[For games with port forwarding: the host's IP, or IP:port.]]"
 
 msgid "For how long"
 msgstr "[[For how long]]"
+
+msgid "For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice."
+msgstr "[[For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice.]]"
 
 msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
 msgstr "[[For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too.]]"
@@ -2112,6 +2118,9 @@ msgstr "[[Not allowed]]"
 
 msgid "Not available right now: the host is not ready for another request"
 msgstr "[[Not available right now: the host is not ready for another request]]"
+
+msgid "Not available with this version of the game."
+msgstr "[[Not available with this version of the game.]]"
 
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
@@ -3918,6 +3927,9 @@ msgstr "[[To choose a device here, turn off 3D voice through the game's audio.]]
 
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "[[To host again, leave to the main menu, open Start game and press Host this game.]]"
+
+msgid "To use this, turn on 3D voice through the game's audio."
+msgstr "[[To use this, turn on 3D voice through the game's audio.]]"
 
 msgid "Too far away to place this."
 msgstr "[[Too far away to place this.]]"

@@ -86,6 +86,8 @@ float RangeCm();
 bool  Walls();
 // voice.through_game as applied: voices play through the game's sound.
 bool  ThroughGame();
+// The echo filter cannot hear the game in this version of it (ue_wrap/engine/game_mix_tap); false until it was tried. Game thread.
+bool  EchoUnavailable();
 
 // The keys the voice rows name now (voice.ptt_key, voice.radio_ptt_key, voice.whisper_key, voice.mute_key) as Windows key codes;
 // 0 when none. Any thread.

@@ -2,6 +2,9 @@
 
 #include "coop/voice/echo_canceller.h"
 
+#include "coop/voice/noise_suppressor.h"  // DenormalsAreZero
+#include "ue_wrap/core/log.h"
+
 #include <algorithm>
 #include <cmath>
 #include <complex>
@@ -33,11 +36,13 @@ constexpr float kLagKeep = 0.985f;        // about 0.7 s of memory
 constexpr float kLagSure = 0.12f;         // the mean coherence that is an echo
 constexpr int   kLagHold = 20;            // blocks a new delay must stay the best
 
-// The two rings' meeting.
-constexpr uint64_t kRing = 48000;         // 1 s of stereo frames
-constexpr int      kCushion = 480;        // what the reading stays behind the speaker tap, over the block it takes
+// The reading of the reference ring.
+using Ring = ue_wrap::game_mix_tap::Ring;
+constexpr int      kCushion = 480;        // what the reading stays behind the writer, over the block it takes
 constexpr int      kFillBlocks = 200;     // 2 s: over which the least fill is watched
-constexpr int      kSilentBlocks = 50;    // the tap is taken for silent after so long without a sample
+constexpr int      kSilentBlocks = 50;    // the writer is taken for stopped after so long without a sample
+constexpr int64_t  kLapFill = 44000;      // a fill over this: the writer is about to pass the reading, or has
+constexpr uint64_t kResume = 960;         // and the reading goes on this far behind it
 
 // The rest of the echo, per band.
 constexpr int   kBands = 24;
@@ -109,10 +114,11 @@ struct EchoCanceller::State {
     Fft fft;
     Cx  work[kFft];
 
-    // The ring from the speaker tap. Positions only grow; a sample is at its position modulo the ring.
-    float ring[kRing][2] = {};
-    std::atomic<uint64_t> written{0};
-    uint64_t read = 0;
+    // The reference ring, what it held at Start, and where it is read next.
+    const Ring& tap;
+    const uint64_t held;
+    bool     moved = false;   // the reference has moved past `held`: from then on every frame is filtered
+    uint64_t read;
     bool     flowing = false;
     int      starved = 0;
     int64_t  leastFill = INT64_MAX;
@@ -153,7 +159,7 @@ struct EchoCanceller::State {
     float farTail[kBands] = {}, farNow[kBands] = {}, farLeast[kBands] = {};
     float gain[kBands] = {};
 
-    State() {
+    explicit State(const Ring& reference) : tap(reference), held(reference.written.load(std::memory_order_acquire)), read(held) {
         for (auto& part : unsure)
             for (auto& channel : part) std::fill(std::begin(channel), std::end(channel), kUnsure);
         for (int i = 0; i < 2 * kHop; ++i) window[i] = std::sin(kPi * (i + 0.5f) / (2 * kHop));
@@ -195,7 +201,7 @@ struct EchoCanceller::State {
         candidateHeld = lagBlocks = 0;
     }
 
-    // The reading moved by whole blocks against the speaker tap: every delay moves with it.
+    // The reading moved by whole blocks against the writer: every delay moves with it.
     void ReadingMoved(int blocks) {
         ForgetLag();
         if (lag < 0) return;
@@ -208,7 +214,7 @@ struct EchoCanceller::State {
     // One block of the speakers' signal. It is read by the clock of the microphone: a sample that comes late is left out, not played
     // late, or the way learnt so far would be wrong from then on.
     void PullFar(float (&out)[2][kHop]) {
-        const uint64_t have = written.load(std::memory_order_acquire);
+        const uint64_t have = tap.written.load(std::memory_order_acquire);
         if (!flowing) {
             for (auto& channel : out) std::fill(std::begin(channel), std::end(channel), 0.0f);
             if (have < read + kHop + kCushion) return;
@@ -218,10 +224,15 @@ struct EchoCanceller::State {
             leastFill = INT64_MAX;
             fillBlocks = 0;
         }
+        const uint64_t next = NextRead(have, read);
+        if (next != read) {   // what was found and learnt stays; what the delay was being judged by is no longer in step
+            read = next;
+            ForgetLag();
+        }
         const int64_t fill = static_cast<int64_t>(have) - static_cast<int64_t>(read);
         const int n = static_cast<int>(std::clamp<int64_t>(fill, 0, kHop));
         for (int i = 0; i < kHop; ++i)
-            for (int c = 0; c < 2; ++c) out[c][i] = i < n ? ring[(read + i) % kRing][c] : 0.0f;
+            for (int c = 0; c < 2; ++c) out[c][i] = i < n ? tap.frame[(read + i) % Ring::kFrames][c] : 0.0f;
         read += kHop;
         starved = n > 0 ? 0 : starved + 1;
         if (starved >= kSilentBlocks) {
@@ -229,7 +240,8 @@ struct EchoCanceller::State {
             read = have;
             return;
         }
-        // The two devices' clocks are not one: the least fill of two seconds drifts off, and is put back by whole blocks.
+        // The microphone's clock and the mix's are not one: the least fill of two seconds drifts off, and is put back by whole
+        // blocks.
         leastFill = std::min(leastFill, fill - kHop);
         if (++fillBlocks < kFillBlocks) return;
         int blocks = 0;
@@ -246,7 +258,7 @@ struct EchoCanceller::State {
     // Which block of the speakers' past the microphone holds: the mean coherence over the voice's bins, for each lag.
     void FindLag(const Cx* mic) {
         for (int k = kLagLow; k < kLagHigh; ++k) micMean[k] = kLagKeep * micMean[k] + (1 - kLagKeep) * Power(mic[k]);
-        float best = 0.0f, held = 0.0f;
+        float best = 0.0f, current = 0.0f;
         int at = -1;
         for (int l = 0; l < kLags; ++l) {
             const Cx* a = Far(l, 0);
@@ -261,14 +273,14 @@ struct EchoCanceller::State {
                 sum += Power(cross[l][k]) / (farMean[l][k] * micMean[k] + 1e-12f);
             }
             sum /= kLagHigh - kLagLow;
-            if (l == lag) held = sum;
+            if (l == lag) current = sum;
             if (sum > best) {
                 best = sum;
                 at = l;
             }
         }
         if (++lagBlocks < 40) return;   // too little seen: everything coheres with itself
-        if (at < 0 || best < kLagSure || (lag >= 0 && std::abs(at - lag) <= 1) || best < 1.5f * held) {
+        if (at < 0 || best < kLagSure || (lag >= 0 && std::abs(at - lag) <= 1) || best < 1.5f * current) {
             candidateHeld = 0;
             return;
         }
@@ -392,7 +404,7 @@ struct EchoCanceller::State {
             least[n] = std::min({ratio, least[n] * kRise + 1e-6f, 1.0f});
             const float leak = std::max(std::clamp(joint[n] / (joint2[n] + 1e-12f), 0.003f, 1.0f), least[n]);
             // The same against the speakers themselves, once an echo was found: where the filter cannot follow (the high notes, when the
-            // clocks of the two devices run apart) it subtracts nothing, and what it subtracted tells nothing.
+            // microphone's clock and the mix's run apart) it subtracts nothing, and what it subtracted tells nothing.
             farTail[n] = std::max(farPower[n], kTail * farTail[n]);
             farNow[n] += kNow * (farTail[n] - farNow[n]);
             farLeast[n] = lag < 0 ? 0.0f : std::min({outNow[n] / (farNow[n] + 1e-6f), farLeast[n] * kFarRise + 1e-7f, 4.0f});
@@ -442,25 +454,46 @@ struct EchoCanceller::State {
 EchoCanceller::EchoCanceller() = default;
 EchoCanceller::~EchoCanceller() = default;
 
-void EchoCanceller::Start() {
-    state_ = std::make_unique<State>();
+void EchoCanceller::Start(const Ring& reference) {
+    state_ = std::make_unique<State>(reference);
     delayMs_.store(-1, std::memory_order_relaxed);
 }
 
 void EchoCanceller::Stop() { state_.reset(); }
 
-void EchoCanceller::Reference(const float* stereo, int frames) {
-    if (!state_) return;
-    const uint64_t at = state_->written.load(std::memory_order_relaxed);
-    for (int i = 0; i < frames; ++i)
-        for (int c = 0; c < 2; ++c) state_->ring[(at + i) % kRing][c] = stereo[2 * i + c];
-    state_->written.store(at + frames, std::memory_order_release);
-}
-
 void EchoCanceller::Process(int16_t* samples) {
     if (!state_) return;
+    // With no sound to hear there is no filter and no delay: the frame stays as it came until the reference has moved.
+    if (!state_->moved) {
+        if (state_->tap.written.load(std::memory_order_acquire) == state_->held) return;
+        state_->moved = true;
+    }
+    const DenormalsAreZero mode;
     for (int at = 0; at < kSamples; at += kHop) state_->Block(samples + at);
     delayMs_.store(state_->lag < 0 ? -1 : state_->lag * 10, std::memory_order_relaxed);
+}
+
+uint64_t NextRead(uint64_t written, uint64_t read) {
+    return static_cast<int64_t>(written - read) > kLapFill ? written - kResume : read;
+}
+
+bool RunNextReadSelftest() {
+    int pass = 0, total = 0;
+    const auto check = [&](uint64_t written, uint64_t read, uint64_t expect, const char* what) {
+        ++total;
+        if (NextRead(written, read) == expect) {
+            ++pass;
+            return;
+        }
+        UE_LOGE("echo_canceller selftest FAIL: %s", what);
+    };
+    check(960, 0, 0, "a block and its cushion are read on");
+    check(44000, 0, 0, "the greatest fill is read on");
+    check(44001, 0, 43041, "one frame more goes on just behind the writer");
+    check(200000, 1000, 199040, "a writer rounds ahead: on just behind it");
+    check(1000, 1480, 1480, "a reading ahead of the writer stays");
+    UE_LOGI("echo_canceller selftest: %d/%d checks passed", pass, total);
+    return pass == total;
 }
 
 }  // namespace coop::voice

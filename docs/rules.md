@@ -10,7 +10,7 @@ is not in that table is not covered here. Developer-only rows are left out.
 |---|---|---|---|
 | Server rule | the host | everyone in the session, the same for all | 13 |
 | Host setting | the host | the host's own machine and who may get in | 16 |
-| Your player choices | each player, for their own player | what other players see or hear of you | 8 |
+| Your player choices | each player, for their own player | what other players see or hear of you | 9 |
 | Your own machine | each player | only your own screen, sound, input and connection | 69 |
 
 A value is sorted by its effect, not by the screen it sits on. The key you press to talk reaches
@@ -92,6 +92,7 @@ These are yours, because they are about you. They reach other people, so some ar
 | Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host can mute one player: nobody then hears them or reads their chat, sees a new name of theirs, or reads a line of theirs at the SAT console unless every word of it is the game's own. |
 | Talk mode | `voice.mode` | Push to talk or open mic. | The same mute. |
 | Microphone gain (dB) | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The same mute. |
+| Echo cancellation | `voice.echo_cancellation` | Off, the default. On, it takes the game's own sound out of your microphone, for those on speakers. It works while 3D voice through the game's audio is on. `[?]` | The same mute. |
 | Noise suppression | `voice.noise_suppression` | On, the default, it takes fans, keyboard clicks and hum out of your microphone. It is made for speech: music is removed too. `[?]` | The same mute. |
 
 ## Your own machine

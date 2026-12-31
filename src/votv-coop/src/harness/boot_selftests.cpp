@@ -10,6 +10,7 @@
 #include "coop/net/peer_identity.h"
 #include "coop/net/sha256.h"
 #include "coop/player/player_profile_store.h"
+#include "coop/voice/echo_canceller.h"
 
 namespace harness::boot_selftests {
 
@@ -23,6 +24,7 @@ void Run() {
     coop::content_store::RunSelftest(&coop::net::Sha256);
     coop::player_profile_store::RunSetSelftest();  // a set meeting a save name again, on scratch folders
     coop::model_catalog::RunSelftest();  // the model catalog's rules, and its cache on scratch folders
+    coop::voice::RunNextReadSelftest();  // where the echo filter reads its reference ring next
 }
 
 }  // namespace harness::boot_selftests

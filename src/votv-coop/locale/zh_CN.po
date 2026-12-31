@@ -1759,6 +1759,10 @@ msgid "Easter"
 msgstr "复活节"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Echo cancellation"
+msgstr "回声消除"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr "邮件和信号"
 
@@ -1863,6 +1867,10 @@ msgstr "适用于使用端口转发的游戏：输入房主的 IP，或 IP:端�
 #: src/ui/moderation_window.cpp
 msgid "For how long"
 msgstr "时长"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice."
+msgstr "建议使用音箱外放时开启：消除麦克风收进的游戏声音，避免其他人听到他们自己的回声。语音延迟会增加 30 毫秒。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
@@ -2730,6 +2738,10 @@ msgstr "不允许"
 msgid "Not available right now: the host is not ready for another request"
 msgstr "暂时不可用：房主还不能接受新的请求"
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "Not available with this version of the game."
+msgstr "当前游戏版本不支持该功能。"
+
 #: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
@@ -2849,7 +2861,10 @@ msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr "开启：Multivoid 使用官方主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不包括玩家是谁。\n\n关闭：Multivoid 不连接任何服务器。例外：你设置了自己的主服务器，或打开“皮肤”里的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
+msgstr ""
+"开启：Multivoid 使用官方主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不包括玩家是谁。\n"
+"\n"
+"关闭：Multivoid 不连接任何服务器。例外：你设置了自己的主服务器，或打开“皮肤”里的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -5107,6 +5122,10 @@ msgstr "要在这里选择设备，请先关闭“通过游戏音频播放 3D �
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "要再次创建游戏，请返回主菜单，打开“开始游戏”，然后点击“用这个存档创建多人游戏”。"
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "To use this, turn on 3D voice through the game's audio."
+msgstr "如需使用此功能，请先开启“通过游戏音频播放 3D 语音”。"
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "离得太远，无法放置。"
@@ -5529,7 +5548,12 @@ msgid ""
 "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr "谁能看到你的 IP？服务器列表从不显示它，同一局游戏里除房主外的其他玩家也永远拿不到。\n\n优先直连：你加入的游戏的房主能看到你的 IP；你当房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”模式创建游戏时，只有官方中继服务器和官方主服务器能看到你的 IP；此时你无法加入使用端口转发的游戏，而你以“NAT 穿透 / 中继”模式创建的游戏也需要连上服务器列表才能开始。\n\n如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。此设置在下次加入或创建游戏时生效。"
+msgstr ""
+"谁能看到你的 IP？服务器列表从不显示它，同一局游戏里除房主外的其他玩家也永远拿不到。\n"
+"\n"
+"优先直连：你加入的游戏的房主能看到你的 IP；你当房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”模式创建游戏时，只有官方中继服务器和官方主服务器能看到你的 IP；此时你无法加入使用端口转发的游戏，而你以“NAT 穿透 / 中继”模式创建的游戏也需要连上服务器列表才能开始。\n"
+"\n"
+"如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。此设置在下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
