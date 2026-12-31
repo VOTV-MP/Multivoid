@@ -80,7 +80,7 @@ void Add(void* actor, const Info& info) {
         }
         if (victim == g_count) {
             // An untracked rocket is never sampled nor seen to die, so it is retired now: its SPENT ends the watchers'
-            // copies at once rather than leaving them still at the muzzle for the row's life.
+            // copies at once rather than leaving them still at the muzzle until their silence ends them.
             const uint64_t refused = ++detail::MutCounters().registryRefused;
             if (info.row == kRpgRow && g_nRetireRpg < kCap) g_retireRpg[g_nRetireRpg++] = info.seq;
             if (g_lostSaid < kSaidCap) {

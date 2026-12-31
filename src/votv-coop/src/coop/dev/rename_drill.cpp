@@ -208,7 +208,10 @@ bool SlotOneIs(int n, const char* want) {
 }
 
 void HostTick(coop::net::Session& s) {
-    if (g_stepAt == Clock::time_point{}) g_stepAt = Clock::now();   // the wait for the peers' worlds is bound too
+    if (g_stepAt == Clock::time_point{}) {   // the first bound starts with slot 1's world; before it the rig's own holds
+        if (!s.IsSlotWorldReady(1)) return;
+        g_stepAt = Clock::now();
+    }
     if (Clock::now() - g_stepAt > kStepBound) {
         End(RV::Outcome::Invalid, "no end in 300 s of step " + std::to_string(static_cast<int>(g_step)));
         return;

@@ -654,7 +654,7 @@ const char* OnCue(const coop::net::ShotCuePayload& p) {
         hosted::Confirm(p.shotSeq);
         return nullptr;
     }
-    // A SPENT that finds no copy is no refusal. It is late when its shot's copy ended on its own (impact, life, evicted) in the
+    // A SPENT that finds no copy is no refusal. It is late when its shot's copy ended on its own (impact, life, silence, evicted) in the
     // last kLateSpentMs, the end it asks for having happened; else the shot had no copy to end (a sticky bomb's).
     if (p.flags & coop::net::kShotCueSpent) {
         if (!Play(p)) {
