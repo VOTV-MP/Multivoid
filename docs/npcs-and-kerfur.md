@@ -347,8 +347,11 @@ on [players.md](players.md).
 the middle shrimp was not just rendered and that player 0 stands within 10 m of it; then it spawns `prop_argy` facing that
 player and destroys the shrimp and itself. A client's tick is refused (`coop/world/spawn_authority`). At each client's
 world-ready the host has it served the nearest player (`coop/world/argy_spawner`, `coop/creatures/served_player`): its read
-of player 0 answers the nearest of the host and the living guests, so a guest at the ritual sets it off as the host would
-`[V]` (`coop/dev/argy_drill`). The argy and the destroys cross on the prop lanes.
+of player 0 answers the nearest living player, the host or a guest, so a guest at the ritual sets it off as the host would
+`[V]` (`coop/dev/argy_drill`), a dead host passed over `[?]`. The argy and the destroys cross on the prop lanes. The
+test that the middle shrimp was not just rendered is the host's own view: the ritual can fire while a guest watches,
+and a host looking at the shrimp holds a guest's ritual back. The spawner's `teleport_cue` is a flat sound, so it
+sounds for the host alone `[?]`.
 
 ### The dingus
 

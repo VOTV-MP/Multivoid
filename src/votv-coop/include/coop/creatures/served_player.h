@@ -3,7 +3,8 @@
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom
 // it serves -- kerfus_follow, kerfur_command, walker_target (a walking mannequin's tick and hit), murderfur_hunt (the
-// murder kerfur's hunt) and coop/world/storm_target (the outside church, for the one call of its lightning roll) --
+// murder kerfur's hunt), coop/world/storm_target (the outside church, for the one call of its lightning roll) and
+// coop/world/argy_spawner (the shrimp ritual's spawner, the player nearest its middle shrimp) --
 // records it here with the seams it reads through, and those reads answer that player's puppet: GetPlayerCharacter(0),
 // GetPlayerPawn(0), GetPlayerCameraManager(0) and lib.getMainPlayer(), told at the script-body gate (of an Omega only
 // the disc insert's, by the variable it writes); the natives by post-hooks whose source is the calling actor. Each seam
@@ -53,9 +54,10 @@ bool Serve(void* robot, uint8_t slot, uint8_t seams);
 constexpr uint8_t kNearestSlot = 0xFF;
 
 // HOST: from now on `robot`'s reads through `seams` answer the player nearest `anchor` at each read: the host's own
-// body (the read left as written) or a living client's posed puppet. For a fixture that reads "the player" only at its rare
-// moment and measures it from a point of its own (the shrimp ritual's spawner, from its middle shrimp): nothing is
-// re-picked between reads, and the record names no slot, so it outlives a leaver. False as Serve. Game thread.
+// body (the read left as written) or a living client's posed puppet; a dead player is passed over, and with nobody
+// living the read stays as written. For a fixture that reads "the player" only at its rare moment and measures it from a
+// point of its own (the shrimp ritual's spawner, from its middle shrimp): nothing is re-picked between reads, and the
+// record names no slot, so it outlives a leaver while another guest stays. False as Serve. Game thread.
 bool ServeNearest(void* robot, const ue_wrap::FVector& anchor, uint8_t seams);
 
 // HOST: `robot`'s reads answer player 0 again. Game thread.

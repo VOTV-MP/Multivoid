@@ -9,12 +9,14 @@
 
 #include "ue_wrap/actors/ambient_creature.h"
 #include "ue_wrap/actors/kerfur.h"
+#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"  // ReadMainPlayerRagdollState
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -84,11 +86,22 @@ float Dist2(void* a, const ue_wrap::FVector& p) {
     return (p.X - q.X) * (p.X - q.X) + (p.Y - q.Y) * (p.Y - q.Y) + (p.Z - q.Z) * (p.Z - q.Z);
 }
 
+// Whether the host's own player lives, by its health and the game's dead flag, as coop/creatures/wisp_attack_sync asks
+// it. What cannot be read counts as alive.
+bool HostAlive(void* body) {
+    float health = 0.f;
+    bool ragdoll = false, dead = false;
+    return !(ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &health) && health <= 0.f) &&
+           !(E::ReadMainPlayerRagdollState(body, ragdoll, dead) && dead);
+}
+
 // A nearest record's answer, picked at the read: the posed client puppet nearer `at` than the host's own body, or
-// null when the host's is the nearest (the read then stays as written). A dead client's body is passed over.
+// null when the host's is the nearest (the read then stays as written). A dead player's body is passed over, the
+// host's too; with nobody living the read stays as written.
 void* NearestPawn(const ue_wrap::FVector& at) {
     auto& reg = coop::players::Registry::Get();
-    float best = Dist2(reg.Local(), at);
+    void* const host = reg.Local();
+    float best = HostAlive(host) ? Dist2(host, at) : std::numeric_limits<float>::max();
     void* pawn = nullptr;
     for (int slot = 1; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) {
         void* const p = PawnOf(static_cast<uint8_t>(slot));

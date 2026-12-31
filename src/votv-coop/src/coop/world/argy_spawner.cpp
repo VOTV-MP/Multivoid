@@ -31,8 +31,9 @@ const ue_wrap::FVector& MiddleShrimp() {
     return kAt;
 }
 
-// A nearest record names no slot, so it outlives the joiner that made it and goes with the spawner or the session
-// (served_player's OnDisconnect): a later joiner finds it in place.
+// A nearest record names no slot, so it outlives the joiner that made it while another guest stays. It goes with the
+// spawner, or when the last guest leaves or the session ends (served_player's OnDisconnect), and is made again at the
+// next world-ready.
 void OnPeerWorldReady(uint8_t slot) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != N::Role::Host) return;
