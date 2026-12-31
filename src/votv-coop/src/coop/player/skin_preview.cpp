@@ -134,10 +134,14 @@ void Tick() {
         g_hasPending = false;
         want = g_pendingSkin;
     }
-    // A skin file being made waits: nothing is put on and nothing latched, so it goes on once it is made.
+    // A skin file being made waits, and so does a skin whose class is loading: nothing is put on and nothing latched,
+    // so it goes on once it can.
     if (!want.empty() && want != g_appliedSkin && coop::skins::IsBuiltSkin(want) &&
         CM::CanWear(want) == CM::Wearable::Making) {
         g_why = "the skin is being made";
+        want.clear();
+    } else if (!want.empty() && want != g_appliedSkin && coop::skin_effects::Waits(want)) {
+        g_why = "the skin's class is loading";
         want.clear();
     }
     if (!want.empty() && want != g_appliedSkin) {
@@ -145,18 +149,14 @@ void Tick() {
         g_why = g_appliedOk            ? "the skin is worn"
                 : g_nativeMesh.Alive() ? "the skin's body mesh did not apply"
                                        : "the class's own body has no mesh, so the skin did not apply";
-        const bool waits = !g_appliedOk && coop::skin_effects::TakeWaited();
-        if (waits) {  // its class is still loading: the same pick again
-            g_hasPending = true;
-            g_pendingSkin = want;
-        } else if (g_appliedOk) {
+        if (g_appliedOk) {
             coop::skin_effects::FaceRunsInPause(g_mannequin);
             UE_LOGI("skin_preview: applied '%s' to mannequin", want.c_str());
         } else {
             UE_LOGW("skin_preview: apply '%s' failed (mesh missing?) -- mannequin keeps previous",
                     want.c_str());
         }
-        if (!waits) g_appliedSkin = want;
+        g_appliedSkin = want;
     }
 
     // Reposition in front of the camera, offset to one side so the settings screen does

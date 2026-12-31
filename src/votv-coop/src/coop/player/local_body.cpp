@@ -8,7 +8,7 @@
 #include "coop/player/file_skin_source.h"
 #include "coop/player/plate_lift.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/skin_effects.h"  // TakeWaited
+#include "coop/player/skin_effects.h"  // Waits
 #include "coop/player/skin_label.h"
 #include "coop/player/skin_registry.h"
 #include "coop/session/player_handshake.h"
@@ -44,7 +44,6 @@ std::string g_backup;           // the shipped skin peers show where g_skin cann
 coop::net::SkinRecord g_record; // what peers are told: RecordOf(g_skin, g_backup)
 std::string g_appliedSkin;      // what's applied to the current pawn generation
 bool        g_applied = false;
-bool        g_rigWaits = false;   // the last apply put the mesh on and its rig waits for its class's load
 void*       g_pawn = nullptr;   // current pawn generation
 R::SlotId     g_pawnIdx;
 void*       g_native = nullptr; // pristine kel mesh of this generation (pre-swap)
@@ -334,6 +333,9 @@ void Tick() {
         if (s && s->AnyWorldReadyPeer()) TellOnlyYou();
     }
 
+    // A skin whose class is still loading is put on whole once it is: nothing is written or latched until then.
+    if ((!g_applied || g_appliedSkin != worn) && coop::skin_effects::Waits(worn)) return;
+
     if (!g_applied || g_appliedSkin != worn) {
         // LATCHED EITHER WAY. A failure here is transient by construction (the mesh resolved
         // and its atlas has not, or a component was momentarily unwritable), and the 1 Hz
@@ -341,7 +343,6 @@ void Tick() {
         // pump rate -- ~500 ProcessEvent dispatches a second, plus a flushed error line per
         // component per tick when the cause was an unresolved mesh setter.
         coop::client_model::ApplySkinToBody(local, worn, g_native);
-        g_rigWaits = coop::skin_effects::TakeWaited();
         g_applied = true;
         g_appliedSkin = worn;
         g_lastConverge = clock::now();
@@ -358,10 +359,6 @@ void Tick() {
                          ? g_native
                          : coop::client_model::GetSkinMesh(g_appliedSkin);
     if (!expected) return;
-    if (g_rigWaits) {  // the mesh is right and its rig is not built: apply again
-        g_applied = false;
-        return;
-    }
     void* comp = Pup::GetMeshPlayerVisibleComponent(local);
     void* cur = comp ? Pup::GetComponentSkeletalMeshAsset(comp) : nullptr;
     if (cur && cur != expected) {

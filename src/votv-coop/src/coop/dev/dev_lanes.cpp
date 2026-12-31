@@ -383,6 +383,7 @@ void TickLoadWindow(coop::net::Session& session) {
     coop::dev::desk_verb_drill::TickLoad(&session);  // [dev] the join's census, armed ahead of the load it counts
     coop::dev::explosion_drill::TickLoad(&session);  // [dev] the explosion drill's load half, inside the world load
     coop::dev::join_prop_loss_drill::TickLoad(&session);  // [dev] the join prop-loss drill's destroy ahead of the bracket (a latched enum read when off)
+    coop::dev::skin_rig_drill::TickLoad();  // [dev] the skin rig drill's forced waits, ahead of the first skin put on
 }
 
 void TickDrills(coop::net::Session& session) {

@@ -36,10 +36,11 @@ namespace coop::skin_effects {
 //     material its BeginPlay generates) and set it into the mesh's faceMaterialIndex slot. Only for
 //     the four omega bodies whose mesh really has the screen slot: fmi=1, Type 0/1/2 =
 //     blue/pink/green.
-bool Apply(void* bodyActor, const std::string& skinName);   // false: the rig waits on a class still loading; apply again
+void Apply(void* bodyActor, const std::string& skinName);
 
-// Whether an Apply waited on a class still loading since the last call, once: the caller applies its skin again.
-bool TakeWaited();
+// Whether the kerfur class behind this skin (base or variant) is still loading: the skin is then put on whole later, so
+// the caller writes nothing and tries again. False for every other skin and for a class that failed to load.
+bool Waits(const std::string& skinName);
 
 // The kerfur rigs this process built (the skin rig drill's event).
 uint32_t RigsBuilt();

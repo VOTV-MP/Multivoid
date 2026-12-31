@@ -46,12 +46,20 @@ struct WalkCounts {
     uint32_t loadingWaits = 0;     // a class or script still loading, so not walked (StillLoading answered true)
     uint32_t nonSceneSkipped = 0;  // a template that is no scene component: no transform read
     uint32_t nonSceneRead = 0;     // the same, read at SceneComponent's offsets anyway (the red alone)
+    uint32_t loadingWalked = 0;    // InstantiateCosmetics was asked for a class StillLoading said is loading
 };
 WalkCounts ReadWalkCounts();
 
 namespace dev {
 // [dev] The skin rig drill's red: a template that is no scene component has its transform read, as before.
 void SetSceneCheckOff(bool off);
+
+// [dev] The skin rig drill's forced waits: StillLoading answers true for the next `n` calls. Game thread.
+void SetForcedWaits(int n);
+
+// [dev] The drill's other red: the skin's caller does not wait for a loading class (skin_effects::Waits asks).
+void SetWaitOff(bool off);
+bool WaitOff();
 }  // namespace dev
 
 }  // namespace ue_wrap::scs_rig

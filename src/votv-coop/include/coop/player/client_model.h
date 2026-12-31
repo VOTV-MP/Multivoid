@@ -65,9 +65,9 @@ void ForgetMisses();
 //   dr_kel:      SetSkeletalMesh(nativeMesh) twice, then SetMaterial(0, null) twice, clearing a
 //                previous skin's MID so kel does not wear our atlas.
 // `nativeMesh` is the pristine kel asset (local_body::NativeBodyMesh(), or the spawn-time
-// baseline). Returns false when nothing was applied -- a custom mesh that would not resolve, or a
-// null nativeMesh on a dr_kel apply -- and the caller keeps the current body; the miss is logged.
-// Game thread only.
+// baseline). Returns false when nothing was applied -- a custom mesh that would not resolve, a
+// builtin kerfur skin whose class is still loading (skin_effects::Waits), or a null nativeMesh on a
+// dr_kel apply -- and the caller keeps the current body and may apply again. Game thread only.
 bool ApplySkinToBody(void* mainPlayerActor, const std::string& name, void* nativeMesh);
 
 }  // namespace coop::client_model

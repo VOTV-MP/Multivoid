@@ -178,7 +178,7 @@ skin unchanged; only the mesh and one texture parameter swap. Three sources
 (`coop/player/skin_registry`): the stock body; the game's own kerfur-robot bodies, loaded by
 asset path, with the variant's effect rig rebuilt on the player body, the face screen, the glow
 and the particles, and for the maid her dress, a second mesh over the body and posed by it
-(`coop/player/skin_effects`, `ue_wrap/engine/engine_pose_follower`; the rig waits for a kerfur class still loading, and reads a construction-script template's transform only off a scene component, `ue_wrap/engine/scs_rig`: drill `coop/dev/skin_rig_drill`, red `scs_rig_scene_check_off`); and pak skins, listed from the game's own
+(`coop/player/skin_effects`, `ue_wrap/engine/engine_pose_follower`; such a skin goes on whole once its kerfur class is loaded, and its rig reads a construction-script template's transform only off a scene component, `ue_wrap/engine/scs_rig`: drill `coop/dev/skin_rig_drill`, reds `scs_rig_scene_check_off` and `skin_wait_off`); and pak skins, listed from the game's own
 asset registry: a skeletal mesh directly under `/Game/Mods/VOTVCoop` whose package name is the skin's name, with a
 texture in the package `tex_<name>`. A pak's file name means nothing, and one pak may hold several skins. The list
 is read once in a game's run. The starter bundle carries four

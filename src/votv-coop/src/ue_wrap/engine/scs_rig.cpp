@@ -205,16 +205,34 @@ bool NameIsNone(const R::FName& n) { return n.ComparisonIndex == 0; }
 
 WalkCounts g_counts;
 bool g_sceneCheckOff = false;
+bool g_waitOff = false;
+int g_forcedWaits = 0;
 
-// Read one construction-script node object into a flat node. False on a null template.
-bool ReadNode(void* nodeObj, Node& out) {
+// A node or template of the walked class that is not live, said once per class: the rig is built without its part.
+void SayDead(void* bpClass) {
+    static std::unordered_set<std::wstring> s_said;
+    const std::wstring name = R::ToString(R::NameOf(bpClass));
+    if (s_said.insert(name).second)
+        UE_LOGW("scs_rig: a node or template of '%ls' is not live -- its part is left out of the rig", name.c_str());
+}
+
+// Read one construction-script node object of `bpClass` into a flat node. False on a null or dead one.
+bool ReadNode(void* nodeObj, void* bpClass, Node& out) {
     const int32_t offTmpl = PropOff(L"SCS_Node", L"ComponentTemplate");
     const int32_t offVar = PropOff(L"SCS_Node", L"InternalVariableName");
     const int32_t offAttach = PropOff(L"SCS_Node", L"AttachToName");
     const int32_t offParent = PropOff(L"SCS_Node", L"ParentComponentOrVariableName");
     // A node or template of a class loaded this frame, or one going away, may not be a live object yet: read neither.
-    if (!nodeObj || !R::IsLive(nodeObj)) return false;
-    if (!ReadAt(nodeObj, offTmpl, out.templateObj) || !out.templateObj || !R::IsLive(out.templateObj)) return false;
+    if (!nodeObj) return false;
+    if (!R::IsLive(nodeObj)) {
+        SayDead(bpClass);
+        return false;
+    }
+    if (!ReadAt(nodeObj, offTmpl, out.templateObj) || !out.templateObj) return false;
+    if (!R::IsLive(out.templateObj)) {
+        SayDead(bpClass);
+        return false;
+    }
     ReadAt(nodeObj, offVar, out.varName);
     ReadAt(nodeObj, offAttach, out.attachTo);
     ReadAt(nodeObj, offParent, out.parentVar);
@@ -243,18 +261,18 @@ bool ReadNode(void* nodeObj, Node& out) {
 // so a child of a skipped node (the mynet static bursts live under the foot billboards) still
 // lands on the right bone; relative offsets do not compose across skipped parents (every
 // skipped parent in the kerfur rigs sits at identity relative to its bone).
-void CollectNodes(void* nodeObj, const R::FName& parentBone,
+void CollectNodes(void* nodeObj, void* bpClass, const R::FName& parentBone,
                   std::vector<std::pair<Node, R::FName>>& out, int depth) {
     if (!nodeObj || depth > 8 || out.size() > 128) return;
     Node n;
-    if (!ReadNode(nodeObj, n)) return;
+    if (!ReadNode(nodeObj, bpClass, n)) return;
     const R::FName boneHere = !NameIsNone(n.attachTo) ? n.attachTo : parentBone;
     out.emplace_back(n, boneHere);
     TArrayRaw kids{};
     if (ReadAt(nodeObj, PropOff(L"SCS_Node", L"ChildNodes"), kids) &&
         kids.Data && kids.Num > 0 && kids.Num < 128) {
         for (int32_t i = 0; i < kids.Num; ++i)
-            CollectNodes(kids.Data[i], boneHere, out, depth + 1);
+            CollectNodes(kids.Data[i], bpClass, boneHere, out, depth + 1);
     }
 }
 
@@ -460,6 +478,10 @@ bool StillLoading(void* bpClass) {
     void* scs = nullptr;
     if (!waits && ReadAt(bpClass, PropOff(L"BlueprintGeneratedClass", L"SimpleConstructionScript"), scs) && scs)
         waits = !R::IsLive(scs) || loading(scs);
+    if (g_forcedWaits > 0) {  // [dev] the skin rig drill's: loading, whatever the class
+        --g_forcedWaits;
+        waits = true;
+    }
     if (waits) ++g_counts.loadingWaits;
     return waits;
 }
@@ -468,6 +490,9 @@ WalkCounts ReadWalkCounts() { return g_counts; }
 
 namespace dev {
 void SetSceneCheckOff(bool off) { g_sceneCheckOff = off; }
+void SetForcedWaits(int n) { g_forcedWaits = n; }
+void SetWaitOff(bool off) { g_waitOff = off; }
+bool WaitOff() { return g_waitOff; }
 }  // namespace dev
 
 int InstantiateCosmetics(void* actor, void* meshComp, void* rootComp,
@@ -475,7 +500,10 @@ int InstantiateCosmetics(void* actor, void* meshComp, void* rootComp,
     if (!actor || !meshComp || !bpClass || !ResolveThunks()) return 0;
     if (!rootComp) rootComp = meshComp;
 
-    if (StillLoading(bpClass)) return 0;
+    if (StillLoading(bpClass)) {
+        ++g_counts.loadingWalked;
+        return 0;
+    }
     void* scs = nullptr;
     if (!ReadAt(bpClass, PropOff(L"BlueprintGeneratedClass", L"SimpleConstructionScript"), scs) || !scs)
         return 0;  // native class or no construction script
@@ -488,7 +516,7 @@ int InstantiateCosmetics(void* actor, void* meshComp, void* rootComp,
     nodes.reserve(48);
     const R::FName none{};
     for (int32_t i = 0; i < roots.Num; ++i)
-        CollectNodes(roots.Data[i], none, nodes, 0);
+        CollectNodes(roots.Data[i], bpClass, none, nodes, 0);
 
     int made = 0;
     for (const auto& [n, bone] : nodes) {

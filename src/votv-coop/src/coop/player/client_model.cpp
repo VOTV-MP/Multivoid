@@ -182,6 +182,10 @@ bool ApplySkinToBody(void* mainPlayerActor, const std::string& name, void* nativ
         return done > 0;
     }
 
+    // A builtin kerfur skin goes on whole once its class is loaded: until then the body keeps what it wears.
+    // LetSoundThrough above may run again on each retry, as it sets one collision response to the same value.
+    if (coop::skin_effects::Waits(name)) return false;
+
     void* mesh = GetSkinMesh(name);
     if (!mesh) return false;  // pak missing here -- keep the current body (logged in resolver)
     // ATOMIC pair for pak skins: a pak skin's mesh without its atlas
@@ -226,8 +230,7 @@ bool ApplySkinToBody(void* mainPlayerActor, const std::string& name, void* nativ
     // variant's effect rig (RT face / alive glow / particles / step FX) --
     // AFTER the material override pass above so the rig's slot writes land on
     // the final material state. Non-builtins tear a previous rig down.
-    // A rig waiting on its class's load is applied again by the caller's retry.
-    if (done > 0 && !coop::skin_effects::Apply(mainPlayerActor, name)) return false;
+    if (done > 0) coop::skin_effects::Apply(mainPlayerActor, name);
     return done > 0;
 }
 
