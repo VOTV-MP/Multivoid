@@ -36,12 +36,8 @@ bool IsGuidNamed(const std::wstring& name, std::wstring_view suffix) {
     return coop::player_handshake::IsValidGuid(guid);
 }
 
-// Is this one of the set's files: <32 hex>.json, the .bak of one, or a kept original?
-bool IsSetFile(const fs::path& file) {
-    std::wstring name = file.filename().wstring();
-    if (name.size() > 4 && name.compare(name.size() - 4, 4, L".bak") == 0) name.resize(name.size() - 4);
-    return IsGuidNamed(name, L".json") || IsKeptOriginal(file);
-}
+// Is this one of the set's files: a profile or a kept original?
+bool IsSetFile(const fs::path& file) { return IsProfile(file) || IsKeptOriginal(file); }
 
 // The files that go with a set: its own, and the unreadable ones set aside.
 bool Travels(const fs::path& file) { return IsSetFile(file) || IsUnreadAside(file); }
@@ -113,6 +109,12 @@ bool IsKeptOriginal(const fs::path& file) {
     for (size_t i = kHashAt; i < kExtAt; ++i)
         if (!std::iswxdigit(name[i])) return false;
     return IsGuidNamed(name.substr(0, 32), L"");
+}
+
+bool IsProfile(const fs::path& file) {
+    std::wstring name = file.filename().wstring();
+    if (name.size() > 4 && name.compare(name.size() - 4, 4, L".bak") == 0) name.resize(name.size() - 4);
+    return IsGuidNamed(name, L".json");
 }
 
 bool IsUnreadAside(const fs::path& file) {
@@ -196,6 +198,17 @@ std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJs
     json += Hex(blob);
     json += "\"}\n";
     return json;
+}
+
+bool WriteProfile(const fs::path& file, const std::vector<uint8_t>& blob, const std::string& nickJson, std::string& why) {
+    std::vector<uint8_t> good;
+    std::string last;
+    if (ParseBlobFile(file, good) && Slurp(file, last))
+        atomic_file::Write(fs::path(file).concat(L".bak"), last, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
+    const atomic_file::Result r =
+        atomic_file::Write(file, FileText(blob, nickJson), atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
+    if (!r.ok()) why = atomic_file::Describe(r);
+    return r.ok();
 }
 
 Keep KeepOriginalIn(const fs::path& dir, const std::string& guid, const std::string& text, const std::vector<uint8_t>& blob,

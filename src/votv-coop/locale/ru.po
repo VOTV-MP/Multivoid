@@ -5007,6 +5007,11 @@ msgstr "Слишком длинный путь. Выберите покороч�
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "Этот игрок забанен. Разбанить можно на вкладке «Забаненные»."
 
+#: src/coop/items/player_profile_notices.cpp
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr "На этот сервер пускают только с релизной сборкой Multivoid. Скачайте её со страницы релизов и установите всё, что есть в zip-архиве."

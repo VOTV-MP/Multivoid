@@ -2,19 +2,19 @@
 
 #include "coop/player/player_profile_store.h"
 
-#include "coop/atomic_file/atomic_file.h"
 #include "coop/config/config.h"   // the seams drill's red arm
 #include "coop/config/config_registry.h"
 #include "coop/mod_data/data_place.h"
 #include "coop/mod_data/legacy_note.h"
 #include "coop/net/blob_chunks.h"  // Fnv64, the file's integrity hash
-#include "coop/save/save_transfer.h"  // HostSlot, the world the profiles belong to
+#include "coop/save/world_lineage.h"  // the save file the live world stands in
 #include "coop/session/player_handshake.h"  // IsValidGuid
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/hot_path_guard.h"   // UE_ASSERT_GAME_THREAD
-#include "player_profile_sets.h"  // co-located: Follow and Forget on a named folder
+#include "ue_wrap/engine/save_browser.h"   // SaveGamesDir, whose files' times pick a set to take
+#include "player_profile_sets.h"  // co-located: a set meeting a save name, on a named folder
 #include "player_profile_files.h"  // co-located: what a profile file is
 
 #include <algorithm>
@@ -29,6 +29,8 @@ namespace coop::player_profile_store {
 namespace {
 
 namespace fs = std::filesystem;
+namespace lineage = coop::world_lineage;
+using Clock = std::chrono::steady_clock;
 using files::FileText;
 using files::Keep;
 using files::KeepOriginalIn;
@@ -50,15 +52,24 @@ std::unordered_map<std::string, Held> g_held;
 std::unordered_set<std::string> g_quarantined;  // stored profile unreadable and not movable: never written over
 std::unordered_set<std::string> g_keepSaid;     // the copy of their old profile failed: said once
 
-// The slot whose directory holds this world's profile set on disk: the slot the world was loaded
-// from, then whichever slot a save of it was last written to. Empty while the world has no file.
-std::wstring g_setSlot;
+// What the store knows of the world it keeps. What is held belongs to ONE loaded world: a new serial of the lineage means
+// another world took this one's place, and that world is as old as its save, so the profiles to go with it are the
+// files', not the ones held from the world before.
+struct World {
+    uint32_t serial = 0;       // the lineage's serial of this world
+    std::wstring loaded;       // the slot it was loaded from, "" for a world with no file yet
+    std::wstring setSlot;      // where its whole set stands: the loaded slot, then each save's that the set reached
+    bool resolved = false;     // the loaded slot's set has been made sure of; nothing is read or written before
+    bool tried = false;
+    bool followOwed = false;   // the set did not reach the file last written
+    Clock::time_point nextTry{};
+    std::vector<std::wstring> mine;  // the folders this world brought or cut: their namesakes are its own to replace
+    std::wstring news;               // the save the set was taken from, not yet told to the host
+};
+World g_world;
 
-// What is held belongs to ONE loaded world. A process names the slot once per world it loads
-// (save_transfer::SetHostSlot), so a new serial means another world took this one's place -- and
-// that world is as old as its save, so the profiles to go with it are the files', not the ones
-// held from the world before.
-uint32_t g_heldForSerial = 0;
+// A try that failed is made again after this long.
+constexpr auto kRetryAfter = std::chrono::seconds(2);
 
 // The consumers of a new world (SubscribeWorldChanged); added once at install, game thread.
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
@@ -74,32 +85,77 @@ void Amended(const std::string& guid, std::vector<uint8_t>& blob) {
     g_amender(guid, blob);
 }
 
-void DropHeldOfAnotherWorld() {
-    const uint32_t serial = coop::save_transfer::HostSlotSerial();
-    if (serial == g_heldForSerial) return;
-    UE_ASSERT_GAME_THREAD("player_profile::DropHeldOfAnotherWorld");
+// Whether the live world is one the store keeps sets for (not a mirror of another's). The first call that sees a new
+// world drops what was held of the one before and announces it.
+bool See() {
+    UE_ASSERT_GAME_THREAD("player_profile::See");
+    const lineage::State& live = lineage::Observe();
+    if (!live.ours) return false;
+    if (live.serial == g_world.serial) return true;
     if (!g_held.empty())
-        UE_LOGI("player_profile: another world was loaded to host -- %zu held profile(s) of the "
-                "previous one dropped", g_held.size());
+        UE_LOGI("player_profile: another world was loaded -- %zu held profile(s) of the previous one dropped",
+                g_held.size());
     g_held.clear();
     g_quarantined.clear();
     g_keepSaid.clear();
-    g_setSlot = coop::save_transfer::HostSlot();
-    g_heldForSerial = serial;
+    g_world = World{};
+    g_world.serial = live.serial;
+    g_world.loaded = live.slot;
     // The seams drill's red arm (never set): the new world is not announced.
     static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "world";
-    if (redSkips) return;
-    for (size_t i = 0; i < g_worldSubs.size(); ++i) g_worldSubs[i](serial);
+    if (redSkips) return true;
+    for (size_t i = 0; i < g_worldSubs.size(); ++i) g_worldSubs[i](live.serial);
+    return true;
 }
 
 constexpr const wchar_t* kFolder = L"coop_players";
 
 // The stored sets: a folder of slots in the personal folder, none while there is no folder.
-sets::Slots Stored() {
+sets::Slots Stored(bool quiet = false) {
     const std::wstring& base = coop::data_place::PersonalDir();
     sets::Slots at;
+    at.quiet = quiet;
     if (!base.empty()) at.folder = fs::path(base) / kFolder;
     return at;
+}
+
+bool IsMine(const std::wstring& slot) {
+    for (const std::wstring& one : g_world.mine)
+        if (sets::SameSlot(one, slot)) return true;
+    return false;
+}
+
+void AddMine(const std::wstring& slot) {
+    if (!IsMine(slot)) g_world.mine.push_back(slot);
+}
+
+// Whether the loaded slot's set is made sure of (sets::Resolve), tried the first time it is asked for and then when the
+// retry is due, or at once when `now`. False: nothing is read or written for this world yet.
+bool Ready(bool now) {
+    if (g_world.resolved) return true;
+    const Clock::time_point t = Clock::now();
+    if (!now && g_world.tried && t < g_world.nextTry) return false;
+    const bool again = g_world.tried;
+    g_world.tried = true;
+    g_world.nextTry = t + kRetryAfter;
+    if (!g_world.loaded.empty()) {
+        sets::Slots at = Stored(again);
+        if (!at.folder.empty()) at.saves = fs::path(ue_wrap::save_browser::SaveGamesDir());
+        const sets::Resolved done = sets::Resolve(at, g_world.loaded);
+        if (done == sets::Resolved::Failed) {
+            if (!again)
+                UE_LOGW("player_profile: the stored inventories of the save '%s' are not reachable yet -- nothing is "
+                        "read or written for it, tried again", ue_wrap::log::Text(g_world.loaded).c_str());
+            return false;
+        }
+        if (done == sets::Resolved::Ready) {
+            g_world.setSlot = g_world.loaded;
+            AddMine(g_world.loaded);
+            g_world.news = sets::Untold(Stored(), g_world.loaded);
+        }
+    }
+    g_world.resolved = true;
+    return true;
 }
 
 // The folder of one slot's set, empty if a piece is missing.
@@ -110,7 +166,8 @@ fs::path PlayerFilePath(const std::string& guid) {
     // Defence in depth (the wire boundary already validates): only a GUID of exactly 32 hex characters becomes a path
     // component; for any other the path is empty and every write a no-op.
     if (!coop::player_handshake::IsValidGuid(guid)) return {};
-    const fs::path dir = SlotDir(g_setSlot);
+    if (!g_world.resolved) return {};
+    const fs::path dir = SlotDir(g_world.setSlot);
     if (dir.empty()) return {};
     return dir / (std::wstring(guid.begin(), guid.end()) + L".json");
 }
@@ -131,26 +188,25 @@ bool ReadFile(const std::string& guid, std::vector<uint8_t>& outBlob) {
 bool WriteFile(const std::string& guid, const std::vector<uint8_t>& blob, const std::string& nickJson) {
     const fs::path file = PlayerFilePath(guid);
     if (file.empty()) return false;
-    std::error_code ec;
-    // Keep the last good file as .bak before overwriting: a primary that does not read (this profile came from the .bak)
-    // must not take the good copy's place.
-    if (std::vector<uint8_t> good; ParseBlobFile(file, good))
-        fs::copy_file(file, fs::path(file).concat(L".bak"), fs::copy_options::overwrite_existing, ec);
-    const std::string json = FileText(blob, nickJson);
-    const atomic_file::Result r =
-        atomic_file::Write(file, json, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
-    if (!r.ok()) {
-        UE_LOGE("player_profile: write of '%ls' failed (%s)", file.c_str(),
-                atomic_file::Describe(r).c_str());
-        return false;
-    }
-    return true;
+    std::string why;
+    if (files::WriteProfile(file, blob, nickJson, why)) return true;
+    UE_LOGE("player_profile: write of '%ls' failed (%s)", file.c_str(), why.c_str());
+    return false;
 }
 
-// The set goes where the world was saved (sets::Follow), and stands there from then on.
-bool FollowWrittenSlot(const std::wstring& written) {
-    if (!sets::Follow(Stored(), g_setSlot, written)) return false;
-    g_setSlot = written;
+// The set goes where the world was saved (sets::Bring), and stands there from then on. Two names: `written` is the file
+// last written, setSlot moves to it only when the whole set is there.
+bool Follow(const std::wstring& written, bool quiet) {
+    if (!sets::SameSlot(written, g_world.setSlot)) {
+        if (!sets::Bring(Stored(quiet), g_world.setSlot, written, sets::How::Follow, IsMine(written))) {
+            g_world.followOwed = true;
+            g_world.nextTry = Clock::now() + kRetryAfter;
+            return false;
+        }
+        g_world.setSlot = written;
+        AddMine(written);
+    }
+    g_world.followOwed = false;
     return true;
 }
 
@@ -179,7 +235,7 @@ bool SubscribeWorldChanged(WorldChangedFn fn) {
 
 PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson) {
     if (!coop::player_handshake::IsValidGuid(guid)) return PutOutcome::InvalidGuid;
-    DropHeldOfAnotherWorld();
+    See();
     if (g_quarantined.count(guid)) return PutOutcome::Quarantined;
     const uint64_t hash = coop::blob_chunks::Fnv64(blob);
     Held& h = g_held[guid];
@@ -203,13 +259,16 @@ bool SetAmender(AmendFn fn) {
 }
 
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
-    DropHeldOfAnotherWorld();
+    const bool ours = See();
+    if (g_quarantined.count(guid)) return Found::HeldBack;
     const auto it = g_held.find(guid);
     if (it != g_held.end()) {
         outBlob = it->second.blob;
         Amended(guid, outBlob);
         return Found::Yes;
     }
+    if (!ours) return Found::Absent;  // a mirror of another's world has no set here
+    if (!Ready(false)) return Found::Busy;
     if (ReadFile(guid, outBlob)) {
         Amended(guid, outBlob);
         return Found::Yes;
@@ -222,7 +281,7 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
 }
 
 const char* Quarantine(const std::string& guid) {
-    DropHeldOfAnotherWorld();
+    See();
     g_held.erase(guid);
     const fs::path file = PlayerFilePath(guid);
     if (!file.empty() && !g_quarantined.count(guid)) {
@@ -262,8 +321,8 @@ const char* Quarantine(const std::string& guid) {
 }
 
 bool KeepOriginal(const std::string& guid) {
-    DropHeldOfAnotherWorld();
-    if (g_setSlot.empty()) return true;  // a world with no file (a New Game not saved yet) has no profile file
+    if (See() && !Ready(false)) return false;  // nothing may replace a profile that cannot be kept yet
+    if (g_world.setSlot.empty()) return true;  // a world with no file (a New Game not saved yet) has no profile file
     const fs::path file = PlayerFilePath(guid);
     std::vector<uint8_t> blob;
     std::string text, why = "no profile file that reads";
@@ -300,17 +359,44 @@ void NoteLegacyFolder() {
 
 std::wstring ProfileDirOf(const std::wstring& slot) { return SlotDir(slot).wstring(); }
 
-size_t ForgetSlot(const std::wstring& slot) { return sets::Forget(Stored(), slot); }
+size_t ForgetSlot(const std::wstring& slot) {
+    const size_t moved = sets::Forget(Stored(), slot);
+    for (auto it = g_world.mine.begin(); it != g_world.mine.end();) {
+        if (sets::SameSlot(*it, slot)) it = g_world.mine.erase(it);  // the name's folder is another world's now
+        else ++it;
+    }
+    return moved;
+}
+
+void Tick() {
+    if (!See()) return;
+    if (!g_world.resolved) {
+        Ready(false);
+        return;
+    }
+    if (g_world.followOwed && Clock::now() >= g_world.nextTry) Follow(lineage::Observe().slot, /*quiet=*/true);
+}
+
+bool HasAdoptionNews() { return !g_world.news.empty(); }
+
+bool TakeAdoptionNews(std::wstring& from) {
+    if (g_world.news.empty()) return false;
+    from = std::move(g_world.news);
+    g_world.news.clear();
+    sets::Told(Stored(), g_world.setSlot);
+    sets::Told(Stored(), g_world.loaded);
+    return true;
+}
 
 bool AnythingPending() {
-    DropHeldOfAnotherWorld();
+    See();
     for (const auto& [guid, h] : g_held)
         if (h.changed || h.uncut) return true;
     return false;
 }
 
 void MarkWorldGathered() {
-    DropHeldOfAnotherWorld();
+    See();
     for (auto& [guid, h] : g_held) {
         if (!h.changed) continue;
         h.atGather = h.blob;
@@ -321,26 +407,31 @@ void MarkWorldGathered() {
 }
 
 size_t CutToDisk(const std::wstring& writtenSlot) {
-    DropHeldOfAnotherWorld();
-    if (!FollowWrittenSlot(writtenSlot)) return 0;
-    if (sets::LeftAlone(Stored(), g_setSlot)) return 0;  // nothing is written there; what is held stays held
+    if (!See()) return 0;
+    const bool ready = Ready(true);  // before the name moves: the set to make sure of is the loaded slot's
+    lineage::NoteWritten(writtenSlot);
+    if (!ready) {
+        sets::MarkBehind(Stored(), g_world.loaded, writtenSlot);
+        g_world.followOwed = true;  // the set goes there once it is resolved
+        return 0;
+    }
+    if (!Follow(writtenSlot, /*quiet=*/false)) return 0;
+    if (sets::LeftAlone(Stored(), g_world.setSlot)) return 0;  // nothing is written there; what is held stays held
+    bool due = false;
+    for (const auto& [guid, h] : g_held) due = due || h.uncut;
+    // The folder's record first, a new id when profiles follow, so no state of it passes for the one before. It is
+    // written beside every counted save, one with nothing to cut among them.
+    if (!sets::BeginCut(Stored(), g_world.setSlot, due)) {
+        if (!SlotDir(g_world.setSlot).empty())
+            UE_LOGW("player_profile: the profile directory of '%s' cannot be written into -- nothing cut, everything "
+                    "stays for the next save", ue_wrap::log::Text(g_world.setSlot).c_str());
+        return 0;
+    }
+    AddMine(g_world.setSlot);
     size_t written = 0;
-    bool dirReady = false;
     for (auto it = g_held.begin(); it != g_held.end();) {
         Held& h = it->second;
         if (h.uncut) {
-            if (!dirReady) {  // one directory for every profile of this world
-                const fs::path dir = SlotDir(g_setSlot);
-                std::error_code ec;
-                if (!dir.empty()) fs::create_directories(dir, ec);
-                if (dir.empty() || ec) {
-                    UE_LOGW("player_profile: the profile directory could not be made (%s) -- "
-                            "nothing cut, everything stays for the next save",
-                            dir.empty() ? "no data folder" : ec.message().c_str());
-                    return 0;
-                }
-                dirReady = true;
-            }
             std::vector<uint8_t> cut = h.atGather;   // the copy that leaves: the host's numbers, the held bytes untouched
             Amended(it->first, cut);
             if (WriteFile(it->first, cut, h.nickAtGather)) {

@@ -3817,6 +3817,10 @@ msgstr "[[This path is too long. Choose a shorter one.]]"
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "[[This player is banned. Unban is on the Banned tab.]]"
 
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr "[[This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\".]]"
+
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr "[[This server admits only the Multivoid release build. Install it from the releases page (the whole zip).]]"
 

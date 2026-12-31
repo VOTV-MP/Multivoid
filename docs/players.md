@@ -493,7 +493,7 @@ base's bed from day 3), a
 returning player gets their numbers back and appears at the last spot they were standing on
 (on the ground, not ragdolled, not seated: a position read while driving the ATV is not a place
 a body can be put back), and one who left dead starts a fresh life. The vitals and the position ride a change of the items at once and otherwise go every
-30 seconds, or for a large profile every second per 16 KiB of it `[?]`. The host holds the newest profile of every player in memory for as long as the hosted
+30 seconds, or for a large profile every second per 16 KiB of it `[?]`. The host holds the newest profile of every player in memory for as long as that
 world lives, so a rejoin gets back what the player left with, and writes the profiles to disk
 only with its own world save (`coop/player/player_profile_store`): a pocketed item has left the
 world and entered the profile, so a stored profile newer than the saved world would hold that
@@ -501,9 +501,14 @@ item twice after a host restart, and an older one would lose it. A host that qui
 saving takes its players' profiles back to its last save together with its world. A stored profile that does not read is renamed to `<name>.unread-<time>`, its player starts again with the starter kit, and the host is told. One whose files cannot be renamed keeps them, nothing of that player is saved for the rest of the hosted world, and the host is told that instead. The copy that
 is written is the one taken when the game gathered the world into its save object, which during
 a game event is not the moment of the save (see [join.md](join.md), the save transfer). The
-profiles are keyed by the file the world is in, under `coop_players\<save>\` in the hosting game's mod folder (`Mods\Multivoid`); one world is written under more than one name (a
-quicksave writes a new subsave file, a plain save after loading one writes the main slot), so a save to another slot first copies the whole set beside that file. A New
-game under an old name clears its profiles (and sets them aside instead, as `<save>.kept-<time>`, while another game hosts that name; when a held file allows neither, that run of the game reads and writes no profile under the name `[?]`). A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind.
+profiles are kept per save file, under `coop_players\<save>\` in the hosting game's mod folder (`Mods\Multivoid`), with a small `set.txt` beside them that says whether
+the folder holds that save's whole set. Which save the world stands in is read from the game itself, so every way a world is loaded counts, and every save of the
+world, a single-player one too, takes the set along. One world is written under more than one name (a quicksave writes a new subsave file, a plain save after loading
+one writes the main slot), so a save to another name brings the whole set beside that file before anything is written there. No stored profile is deleted: what stood
+under a name is moved into a `<save>.kept-<time>` folder when another state takes the name, a New game under an old name included. A save with no set of its own (an
+older build's, or a file copied in) takes one from the folders of the same main save, the newest not newer than it, and the host is told from which. While the set
+cannot be reached or finished, nothing is read or written for that world and a joiner waits for it. When the old files under a name can be neither marked nor moved,
+that run of the game reads and writes no profile under it `[?]`. A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind.
 Two games cannot start hosting the same save; a save written under another save's name while that one is hosted elsewhere replaces it, as in the game itself. The identity a set is filed under is a key in each player's own mod folder, sealed to the
 Windows install: a copy of that folder is useless on another PC (a running program is not stopped), and each mod folder is one player `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
 

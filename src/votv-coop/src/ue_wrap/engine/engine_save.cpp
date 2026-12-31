@@ -59,10 +59,6 @@ bool g_openResolved = false;
 std::atomic<bool> g_loadRefused{false};
 bool g_openRetrySaid = false;   // the one line about an answer that is not there yet, per campaign
 
-// StartFreshGame's pseudo-slot: the blank save is registered under this name, which doubles as
-// that path's campaign identity.
-constexpr const wchar_t* kFreshSlotName = L"coop_client_fresh";
-
 // The coop inventory layer registers this to overwrite a freshly loaded or created save's
 // player inventory before the native loadObjects materialises it.
 SaveObjectReadyHook g_saveObjectReadyHook = nullptr;

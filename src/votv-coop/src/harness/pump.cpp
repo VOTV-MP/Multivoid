@@ -68,6 +68,7 @@
 #include "coop/input/input_owner.h"
 #include "coop/player/death_revive.h"
 #include "coop/player/nameplate.h"
+#include "coop/player/profile_world_saves.h"
 #include "coop/player/revive_protection.h"
 #include "coop/player/leave_in_event.h"
 #include "coop/player/run_end_travel.h"
@@ -304,6 +305,9 @@ void TickFrameTail() {
     // The save the game's New game creates forgets the profiles a deleted save of its name left: the observers on the slot screen's
     // create-confirm, once its class is loaded; a latched read after that.
     coop::new_save_forget::Install();
+    // The guests' stored inventories, in the menu and in a world, with or without a session: the save seams until they
+    // stand, a new world's set, what did not reach a saved file. A latched read and an object compare after that.
+    coop::profile_world_saves::Tick();
     // The constraint ties' two patches: tried each second until both are on (the class and the script gate's table
     // may not be ready at the first try), a latched read after that.
     coop::constraint_ties::Install();

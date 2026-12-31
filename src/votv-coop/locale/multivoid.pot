@@ -4966,6 +4966,11 @@ msgstr ""
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr ""
 
+#: src/coop/items/player_profile_notices.cpp
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr ""

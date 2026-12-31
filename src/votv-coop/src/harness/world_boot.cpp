@@ -172,11 +172,6 @@ bool BootStorySaveBlocking(bool forceFresh, const wchar_t* slotOverride, int for
         // this thread for as long as it lasted, teardown included.
         while (st->load() == 0 && !coop::shutdown::IsShuttingDown()) ::Sleep(5);
         if (st->load() == 2) {
-            // The world this process would serve if it hosts: the slot it loaded, or no slot for
-            // a New Game, which has no file yet -- named all the same, because what is kept per
-            // loaded world has to learn that another one took its place. The picker sets its own,
-            // and the coop override is a client load that never serves.
-            if (!slotOverride) coop::save_transfer::SetHostSlot(freshBoot ? std::wstring() : slot);
             return true;
         }
         if (st->load() == 3) {

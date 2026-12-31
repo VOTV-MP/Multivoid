@@ -16,6 +16,9 @@ namespace coop::player_profile_store::files {
 // A profile of an older version kept beside its conversion (KeepOriginal). Never read as anyone's profile.
 bool IsKeptOriginal(const std::filesystem::path& file);
 
+// A profile: <32 hex>.json or the .bak of one.
+bool IsProfile(const std::filesystem::path& file);
+
 // A profile that did not read, set aside for a person to rescue: <32 hex>.json or its .bak, then
 // .unread-<digits>. It goes where the set goes, is never counted as one, written over or removed.
 bool IsUnreadAside(const std::filesystem::path& file);
@@ -35,6 +38,11 @@ bool ParseBlobFile(const std::filesystem::path& file, std::vector<uint8_t>& outB
 
 // The text of a profile file holding `blob`.
 std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson);
+
+// Writes the profile `blob` as `file`: the last file there that reads is first kept as its .bak (one that does not read
+// must not take the good copy's place), both written atomically and to disk. `why` says a failure.
+bool WriteProfile(const std::filesystem::path& file, const std::vector<uint8_t>& blob, const std::string& nickJson,
+                  std::string& why);
 
 // What keeping one came to.
 enum class Keep { Written, Already, Other, Failed };

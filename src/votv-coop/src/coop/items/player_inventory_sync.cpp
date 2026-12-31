@@ -15,7 +15,6 @@
 #include "coop/items/save_record_wire.h"  // AppI32, a poll's record counts
 #include "coop/player/player_profile_store.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/profile_world_saves.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_synth_key.h"  // RandomKeyString, the fresh key of a copied record
@@ -68,6 +67,7 @@ uint32_t g_profilesReceived  = 0;
 struct Waiting {
     Clock::time_point since{};
     bool said = false;
+    bool busySaid = false;
 };
 Waiting g_waiting[coop::net::kMaxPeers];
 
@@ -437,14 +437,12 @@ bool FromHost(PST::Arrived& arrived, uint8_t emptied) {
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     PST::Install(session, PST::Handlers{&FromGuest, &FromHost});
-    coop::profile_world_saves::Install(session);
     // Arm the engine's pre-materialise apply point (a no-op until a client join has a pending
     // blob). Re-arming across stop and start is harmless.
     ue_wrap::engine::SetSaveObjectReadyHook(&OnSaveObjectReady);
 }
 
 void Tick() {
-    coop::profile_world_saves::Tick();
     auto* s = g_session.load(std::memory_order_acquire);
     if (s && s->connected()) {
         if (s->role() == coop::net::Role::Client) ClientStreamTick();
@@ -610,6 +608,14 @@ bool SendInventoryToSlot(int peerSlot) {
     namespace PS = coop::player_profile_store;
     namespace PC = coop::player_profile_convert;
     const PS::Found found = PS::Get(guid, blob);
+    if (found == PS::Found::Busy) {  // the loaded save's set is not reachable yet: asked again next second
+        Waiting& w = g_waiting[peerSlot];
+        if (!w.busySaid)
+            UE_LOGI("player_inventory: slot %d guid=%s -- the save's stored inventories are not reachable yet, waiting",
+                    peerSlot, guid.c_str());
+        w.busySaid = true;
+        return false;
+    }
     bool usable = false;
     if (found == PS::Found::Yes) {
         int emptied = 0;
@@ -707,7 +713,7 @@ void OnDisconnectForSlot(int peerSlot) {
 void OnDisconnect() {
     // Host: nothing to do. This edge is "the last client left", not "the hosted world ended": what
     // is held stays for a rejoin and for the next save (the store drops it when another world is
-    // loaded to host).
+    // loaded).
     // Client: forget what was sent so a reconnect re-streams, and drop any pending apply blob, so a rejoin waits for a
     // fresh host push and never applies a stale inventory to a new world.
     PST::OnDisconnect();

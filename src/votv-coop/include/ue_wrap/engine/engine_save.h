@@ -13,6 +13,9 @@
 
 namespace ue_wrap::engine {
 
+// The slot name StartFreshGame registers its blank save under: a world that has no save file yet.
+inline constexpr const wchar_t* kFreshSlotName = L"coop_client_fresh";
+
 // AmainGamemode_C::transition("/Game/menu"), the game's own travel verb (the short name does not
 // resolve); needs no pause and works for a dead player. Hold game_thread::SetTransparentBypass over
 // the travel so the detour does not stall the world teardown. Game thread.

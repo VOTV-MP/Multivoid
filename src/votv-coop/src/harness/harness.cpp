@@ -85,6 +85,7 @@
 #include "coop/player/nick_color.h"
 #include "coop/permissions/rights_told.h"
 #include "coop/player/plate_right.h"
+#include "coop/player/profile_world_saves.h"
 #include "coop/cheats/world_cheats.h"  // Install: whether cheats are on, followed from boot
 #include "coop/comms/ping.h"
 #include "coop/catalog_cache/catalog_cache.h"
@@ -621,6 +622,7 @@ void Start() {
     coop::save_transfer::Install(&session_runtime::Session());
     coop::save_transfer::RunSelftest();  // before any join arms the client: it drives the sink and resets it
     coop::object_content::Install(&session_runtime::Session());  // the Picture type's sink; its kinds register from their own Install
+    coop::profile_world_saves::Install(&session_runtime::Session());  // the guests' stored inventories follow every world save
     coop::custom_picture::Install();  // the host's custom pictures: their file kind and their content policy
     coop::printer_model::Install();  // the printer's models: their file kind, and what dead processes left of them
     coop::server_skins::Install();  // the skin file the host wears: its file kind and what the body code asks

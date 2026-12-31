@@ -1,19 +1,19 @@
-// coop/player/player_profile_store_selftest.cpp -- the boot selftest of a set meeting a save name again
-// (player_profile_sets.h), on scratch folders of made-up files and lock names of its own. No real set is
-// read and the store's own state is not touched.
+// coop/player/player_profile_store_selftest.cpp -- the boot selftest of a set meeting a save name (player_profile_sets.h
+// and player_profile_record.h), on scratch folders of made-up files and save files. No real set is read and the store's
+// own state is not touched.
 
 #include "coop/player/player_profile_store.h"
 
 #include "coop/atomic_file/scratch_tree.h"
-#include "coop/save/slot_lock.h"
-#include "player_profile_sets.h"  // co-located: Follow and Forget on a named folder
+#include "player_profile_files.h"   // co-located: a profile file's text
+#include "player_profile_record.h"  // co-located: what a folder says about itself
+#include "player_profile_sets.h"    // co-located: a set meeting a save name, on a named folder
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
-#include <atomic>
+#include <chrono>
 #include <string>
 #include <system_error>
-#include <thread>
 #include <vector>
 
 namespace coop::player_profile_store {
@@ -22,43 +22,343 @@ namespace {
 namespace fs = std::filesystem;
 namespace scratch = coop::atomic_file::scratch;
 
+using record::Kind;
 using scratch::Put;
 using scratch::Tree;
+using sets::How;
+using sets::Resolved;
 using Files = std::vector<std::string>;
 
 // A profile's name is 32 hex digits; its bytes here are any text, which is copied as it is.
 constexpr const wchar_t* kGuidFile = L"0123456789abcdef0123456789abcdef.json";
+constexpr const wchar_t* kOriginalFile = L"0123456789abcdef0123456789abcdef.v3.json";
 const std::string kName = "0123456789abcdef0123456789abcdef.json";
+const std::string kOriginal = "0123456789abcdef0123456789abcdef.v3.json";
+// Profiles set aside as unreadable, both name forms: they go where the set goes and are no set.
+const std::string kUnread = kName + ".unread-100", kUnreadBak = kName + ".bak.unread-100";
 
 struct Case {
     sets::Slots at;
     fs::path Slot(const wchar_t* slot) const { return at.folder / slot; }
     void PutSet(const wchar_t* slot, const char* text) const { Put(Slot(slot) / kGuidFile, text); }
-    Files All() const { return Tree(at.folder); }
+    void PutRecord(const wchar_t* slot, const char* text) const { Put(Slot(slot) / record::kFileName, text); }
+    // A save file of the slot, written `hoursAgo`.
+    void Save(const wchar_t* slot, int hoursAgo) const {
+        const fs::path file = at.saves / (std::wstring(slot) + L".sav");
+        Put(file, "w");
+        std::error_code ec;
+        fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hoursAgo), ec);
+    }
+    record::Folder Look(const wchar_t* slot) const { return record::Look(Slot(slot), /*quiet=*/true); }
+    Kind KindOf(const wchar_t* slot) const { return Look(slot).kind; }
+    // Every file of the sets but the records, whose ids are new each time.
+    Files All() const {
+        Files out;
+        for (std::string& line : Tree(at.folder))
+            if (line.find("/set.txt=") == std::string::npos) out.push_back(std::move(line));
+        return out;
+    }
 };
 
 Case Make(const fs::path& root, const wchar_t* name) {
     Case c;
     c.at.folder = root / name;
-    c.at.lockScope = L"selftest.set." + std::to_wstring(::GetCurrentProcessId()) + L"." + name + L".";
+    c.at.saves = root / (std::wstring(name) + L"-saves");
     c.at.quiet = true;
     return c;
 }
 
-// Forget while another thread holds the name, as another game that hosts it does.
-size_t ForgetHeld(Case& c, const wchar_t* slot) {
-    std::atomic<bool> holding{false}, done{false};
-    std::thread other([&] {
-        coop::slot_lock::SlotLock lock;
-        if (lock.Acquire(c.at.lockScope, slot, 0)) holding.store(true);
-        else done.store(true);
-        while (!done.load()) ::Sleep(1);
-    });
-    while (!holding.load() && !done.load()) ::Sleep(1);
-    const size_t removed = holding.load() ? sets::Forget(c.at, slot) : static_cast<size_t>(-1);
-    done.store(true);
-    other.join();
-    return removed;
+// A file or folder held by another program; a folder held so cannot be listed.
+HANDLE Hold(const fs::path& path, DWORD share) {
+    return ::CreateFileW(path.c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
+}
+
+void Verdict(bool ok, const char* what, int& passed, int& total) {
+    ++total;
+    if (ok) ++passed;
+    else UE_LOGE("player_profile selftest FAIL: %s", what);
+}
+
+// A set brought to another name (a followed save).
+void Following(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    {
+        Case c = Make(root, L"reused");
+        c.PutSet(L"M", "live");
+        c.PutSet(L"M_SUB_0", "stranger");
+        check(sets::Bring(c.at, L"M", L"M_SUB_0", How::Follow, false) &&
+                  c.All() == Files{"M/" + kName + "=live", "M_SUB_0.kept-/" + kName + "=stranger",
+                                   "M_SUB_0/" + kName + "=live"} &&
+                  c.KindOf(L"M") == Kind::Whole && c.KindOf(L"M_SUB_0") == Kind::Whole,
+              "a reused save name does not take the followed set and keep the old one");
+    }
+    {
+        Case c = Make(root, L"empty");
+        c.PutRecord(L"s1", "state=whole\ncut=1\n");
+        c.PutSet(L"s2", "stranger");
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+                  c.All() == Files{"s2.kept-/" + kName + "=stranger"} && c.KindOf(L"s2") == Kind::Whole,
+              "an empty old folder does not stop a follow, or loses what was there");
+    }
+    {
+        Case c = Make(root, L"no-file");
+        c.PutSet(L"s2", "there");
+        check(!sets::Bring(c.at, L"nowhere", L"s2", How::Follow, false) && c.All() == Files{"s2/" + kName + "=there"} &&
+                  c.KindOf(L"s2") == Kind::Legacy,
+              "a folder that is no set is copied from");
+        check(sets::Bring(c.at, L"", L"s2", How::Follow, false) && c.All() == Files{"s2.kept-/" + kName + "=there"} &&
+                  c.KindOf(L"s2") == Kind::Whole,
+              "a world with no file yet does not clear the name it is saved to");
+    }
+    {
+        Case c = Make(root, L"mine");
+        c.PutSet(L"s1", "v2");
+        c.PutRecord(L"s2", "state=whole\ncut=1\n");
+        c.PutSet(L"s2", "v1");
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, true) &&
+                  c.All() == Files{"s1/" + kName + "=v2", "s2/" + kName + "=v2"},
+              "the world's own folder is not updated in place");
+    }
+    {
+        Case c = Make(root, L"theirs");
+        c.PutSet(L"s1", "v2");
+        c.PutRecord(L"s2", "state=whole\ncut=1\n");
+        c.PutSet(L"s2", "v1");
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+                  c.All() == Files{"s1/" + kName + "=v2", "s2.kept-/" + kName + "=v1", "s2/" + kName + "=v2"},
+              "another world's file is written over");
+    }
+    {
+        Case c = Make(root, L"unread-follow");
+        c.PutSet(L"s1", "live");
+        Put(c.Slot(L"s1") / kUnread, "mine");
+        Put(c.Slot(L"s1") / kUnreadBak, "mine-bak");
+        const std::string original = files::FileText({1, 2, 3}, "n");  // a kept original is a profile file
+        Put(c.Slot(L"s1") / kOriginalFile, original.c_str());
+        Put(c.Slot(L"s2") / kUnread, "theirs");
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+                  c.All() == Files{"s1/" + kUnreadBak + "=mine-bak", "s1/" + kUnread + "=mine", "s1/" + kName + "=live",
+                                   "s1/" + kOriginal + "=" + original, "s2/" + kUnreadBak + "=mine-bak",
+                                   "s2/" + kUnread + "=theirs", "s2/" + kName + "=live", "s2/" + kOriginal + "=" + original},
+              "a followed save loses an unread file or a kept original, or writes over one");
+    }
+    // Stopped after each step, then run again: the same end.
+    for (int step = 1; step <= 4; ++step) {
+        Case c = Make(root, (L"stopped-" + std::to_wstring(step)).c_str());
+        c.PutSet(L"s1", "live");
+        c.PutSet(L"s2", "stranger");
+        c.at.stopAfter = step;
+        const bool stopped = !sets::Bring(c.at, L"s1", L"s2", How::Follow, false) && c.KindOf(L"s2") == Kind::Behind;
+        c.at.stopAfter = 0;
+        check(stopped && sets::Bring(c.at, L"s1", L"s2", How::Follow, false) && c.KindOf(L"s2") == Kind::Whole &&
+                  c.All() == Files{"s1/" + kName + "=live", "s2.kept-/" + kName + "=stranger", "s2/" + kName + "=live"},
+              "a set brought in two goes does not end as in one");
+    }
+    {
+        // Stopped before the listing, onto the set of another branch: run again, that set is kept.
+        Case c = Make(root, L"stopped-branch");
+        c.PutSet(L"s1", "live");
+        c.PutRecord(L"s2", "state=whole\ncut=9\n");
+        c.PutSet(L"s2", "branch");
+        c.at.stopAfter = 1;
+        const bool stopped = !sets::Bring(c.at, L"s1", L"s2", How::Follow, true);
+        c.at.stopAfter = 0;
+        check(stopped && sets::Bring(c.at, L"s1", L"s2", How::Follow, true) &&
+                  c.All() == Files{"s1/" + kName + "=live", "s2.kept-/" + kName + "=branch", "s2/" + kName + "=live"},
+              "a try made again writes over a set that was not this world's");
+    }
+    {
+        Case c = Make(root, L"held-target");
+        c.PutSet(L"s1", "new");
+        c.PutRecord(L"s2", "state=whole\ncut=1\n");
+        c.PutSet(L"s2", "old");
+        const HANDLE held = Hold(c.Slot(L"s2") / kGuidFile, FILE_SHARE_READ);
+        check(held != INVALID_HANDLE_VALUE && !sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+                  c.KindOf(L"s2") == Kind::Behind && c.All() == Files{"s1/" + kName + "=new", "s2/" + kName + "=old"},
+              "a file another program holds does not leave the folder marked behind");
+        if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) && c.KindOf(L"s2") == Kind::Whole &&
+                  c.All() == Files{"s1/" + kName + "=new", "s2.kept-/" + kName + "=old", "s2/" + kName + "=new"},
+              "a folder left behind is not finished by the next try");
+    }
+}
+
+// A loaded world's set: finished, taken from the same main save's folders, or left alone.
+void Loading(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    {
+        Case c = Make(root, L"behind-same");
+        c.PutSet(L"s1", "live");
+        c.PutRecord(L"s1", "state=whole\ncut=1\n");
+        c.PutRecord(L"s2", "state=behind\nfrom=s1\ncut=1\nadopt=0\n");
+        c.PutSet(L"s2", "x");
+        check(sets::Resolve(c.at, L"s2") == Resolved::Ready &&
+                  c.All() == Files{"s1/" + kName + "=live", "s2.kept-/" + kName + "=x", "s2/" + kName + "=live"} &&
+                  c.Look(L"s2").record.adopted.empty(),
+              "a folder behind the same state of its source is not finished from it");
+    }
+    {
+        Case c = Make(root, L"behind-adoption");
+        c.PutSet(L"s1", "live");
+        c.PutRecord(L"s1", "state=whole\ncut=1\n");
+        c.PutRecord(L"s2", "state=behind\nfrom=s1\ncut=1\nadopt=1\n");
+        check(sets::Resolve(c.at, L"s2") == Resolved::Ready && sets::Untold(c.at, L"s2") == L"s1",
+              "an adoption finished later is not told");
+    }
+    {
+        Case c = Make(root, L"behind-moved-on");
+        c.PutSet(L"M", "later");
+        c.PutRecord(L"M", "state=whole\ncut=2\n");
+        c.PutRecord(L"M_SUB_1", "state=behind\nfrom=M\ncut=1\nadopt=0\n");
+        c.Save(L"M", 3);
+        c.Save(L"M_SUB_1", 2);
+        check(sets::Resolve(c.at, L"M_SUB_1") == Resolved::Ready && sets::Untold(c.at, L"M_SUB_1") == L"M",
+              "a source cut again is copied as if it were the state left behind");
+        sets::Told(c.at, L"M_SUB_1");
+        check(sets::Untold(c.at, L"M_SUB_1").empty() && c.KindOf(L"M_SUB_1") == Kind::Whole,
+              "an adoption told stays untold");
+    }
+    {
+        Case c = Make(root, L"adopt-older");
+        c.PutSet(L"M", "main");
+        c.PutSet(L"M_SUB_0", "sub0");
+        c.PutSet(L"M_SUB_1", "sub1");
+        c.PutSet(L"N", "other");
+        c.Save(L"M", 30);
+        c.Save(L"M_SUB_0", 10);
+        c.Save(L"M_SUB_1", 1);
+        c.Save(L"N", 6);
+        c.Save(L"M_SUB_2", 5);
+        check(sets::Resolve(c.at, L"M_SUB_2") == Resolved::Ready && sets::Untold(c.at, L"M_SUB_2") == L"M_SUB_0" &&
+                  c.All() == Files{"M/" + kName + "=main", "M_SUB_0/" + kName + "=sub0", "M_SUB_1/" + kName + "=sub1",
+                                   "M_SUB_2/" + kName + "=sub0", "N/" + kName + "=other"},
+              "the newest set not newer than the save is not the one taken");
+    }
+    {
+        Case c = Make(root, L"adopt-newer");
+        c.PutSet(L"M", "main");
+        c.PutSet(L"M_SUB_0", "sub0");
+        c.PutSet(L"M_SUB_3", "no-save");
+        c.PutSet(L"M_SUB_4", "behind");
+        c.PutRecord(L"M_SUB_4", "state=behind\nfrom=M\ncut=1\nadopt=0\n");
+        c.Save(L"M", 10);
+        c.Save(L"M_SUB_0", 2);
+        c.Save(L"M_SUB_4", 30);
+        c.Save(L"M_SUB_2", 40);
+        check(sets::Resolve(c.at, L"M_SUB_2") == Resolved::Ready && sets::Untold(c.at, L"M_SUB_2") == L"M",
+              "with no older set the oldest newer one is not taken, or a folder left behind is");
+    }
+    {
+        Case c = Make(root, L"nothing-to-take");
+        c.PutSet(L"N", "other");
+        c.Save(L"N", 1);
+        check(sets::Resolve(c.at, L"M") == Resolved::Ready && c.KindOf(L"M") == Kind::Whole &&
+                  c.All() == Files{"N/" + kName + "=other"} && sets::Untold(c.at, L"M").empty(),
+              "a save with no set to take is not recorded empty");
+    }
+    {
+        Case c = Make(root, L"refused");
+        c.PutSet(L"M", "main");
+        c.PutRecord(L"M", "state=whole\ncut=1\n");
+        c.Save(L"M", 2);
+        const HANDLE held = Hold(c.Slot(L"M"), 0);
+        check(held != INVALID_HANDLE_VALUE && sets::Resolve(c.at, L"M_SUB_0") == Resolved::Failed &&
+                  c.KindOf(L"M_SUB_0") == Kind::Unknown,
+              "a folder that cannot be listed counts as no set to take");
+        if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+    }
+    {
+        Case c = Make(root, L"record-held");
+        c.PutSet(L"s1", "live");
+        c.PutRecord(L"s2", "state=whole\ncut=1\n");
+        c.PutSet(L"s2", "there");
+        const HANDLE held = Hold(c.Slot(L"s2") / record::kFileName, 0);
+        check(held != INVALID_HANDLE_VALUE && sets::Resolve(c.at, L"s2") == Resolved::Failed &&
+                  !sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+                  c.All() == Files{"s1/" + kName + "=live", "s2/" + kName + "=there"},
+              "a folder whose record cannot be opened is read or written");
+        if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+    }
+    {
+        Case c = Make(root, L"damaged");
+        c.PutRecord(L"s1", "garbage");
+        c.PutSet(L"s1", "older");
+        check(c.KindOf(L"s1") == Kind::Legacy && sets::Resolve(c.at, L"s1") == Resolved::Ready,
+              "a record that is none does not count as none");
+    }
+    {
+        Case c = Make(root, L"strangers");
+        c.PutRecord(L"s1", "state=strangers\n");
+        c.PutSet(L"s1", "older");
+        check(sets::Resolve(c.at, L"s1") == Resolved::Ready && c.All() == Files{"s1.kept-/" + kName + "=older"} &&
+                  c.KindOf(L"s1") == Kind::Whole,
+              "the files of another world are read");
+    }
+}
+
+// What a save writes beside itself, and what a new save does to its name.
+void Saving(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    {
+        Case c = Make(root, L"cut-record");
+        check(sets::BeginCut(c.at, L"s1", false) && c.KindOf(L"s1") == Kind::Whole,
+              "a counted save leaves no record");
+        const std::string first = c.Look(L"s1").record.cut;
+        check(sets::BeginCut(c.at, L"s1", false) && c.Look(L"s1").record.cut == first &&
+                  sets::BeginCut(c.at, L"s1", true) && c.Look(L"s1").record.cut != first,
+              "a new state of the folder keeps its old id");
+        c.PutRecord(L"s2", "state=behind\nfrom=s1\ncut=1\nadopt=0\n");
+        check(!sets::BeginCut(c.at, L"s2", true) && c.KindOf(L"s2") == Kind::Behind,
+              "profiles are written into a folder left behind");
+    }
+    {
+        // The loaded set could not be resolved: the save writes a record beside its file and nothing else.
+        Case c = Make(root, L"mark");
+        c.PutSet(L"M", "live");
+        c.PutRecord(L"M", "state=whole\ncut=7\n");
+        check(sets::MarkBehind(c.at, L"M", L"M_SUB_0") && c.KindOf(L"M_SUB_0") == Kind::Behind &&
+                  c.Look(L"M_SUB_0").record.from == L"M" && c.Look(L"M_SUB_0").record.cut == "7" &&
+                  c.All() == Files{"M/" + kName + "=live"},
+              "a save while the set is unreachable writes more than a mark");
+        check(sets::MarkBehind(c.at, L"M_SUB_0", L"M_SUB_1") && c.Look(L"M_SUB_1").record.from == L"M" &&
+                  sets::MarkBehind(c.at, L"M", L"M") && c.KindOf(L"M") == Kind::Whole,
+              "a mark does not carry on from the mark before, or marks the set itself");
+    }
+    {
+        Case c = Make(root, L"new-save");
+        c.PutSet(L"s1", "older");
+        Put(c.Slot(L"s1") / kUnread, "u");
+        check(sets::Forget(c.at, L"s1") == 2 &&
+                  c.All() == Files{"s1.kept-/" + kUnread + "=u", "s1.kept-/" + kName + "=older"} &&
+                  c.KindOf(L"s1") == Kind::Whole,
+              "a new save does not clear its name, or loses a file");
+    }
+    {
+        Case c = Make(root, L"new-beside-subs");
+        c.PutSet(L"M_SUB_0", "old");
+        c.Save(L"M_SUB_0", 1);
+        check(sets::Forget(c.at, L"M") == 0 && sets::Resolve(c.at, L"M") == Resolved::Ready &&
+                  c.All() == Files{"M_SUB_0/" + kName + "=old"} && sets::Untold(c.at, L"M").empty(),
+              "a new save takes the set a deleted save of its name left in a subsave");
+    }
+    {
+        // A file another program holds: it cannot be moved.
+        Case c = Make(root, L"stuck");
+        c.PutSet(L"s1", "older");
+        const HANDLE held = Hold(c.Slot(L"s1") / kGuidFile, FILE_SHARE_READ);
+        const Files old{"s1/" + kName + "=older"};
+        check(held != INVALID_HANDLE_VALUE && sets::Forget(c.at, L"s1") == 0 && sets::LeftAlone(c.at, L"s1") &&
+                  sets::Dir(c.at, L"s1").empty() && c.KindOf(L"s1") == Kind::Strangers,
+              "a set a new save cannot move is still read under its name");
+        check(!sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+                  !sets::Bring(c.at, L"", L"s1", How::Follow, false) && sets::Resolve(c.at, L"s1") == Resolved::NoSet &&
+                  c.All() == old,
+              "a folder left alone is copied from or written into");
+        if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+        check(sets::Forget(c.at, L"s1") == 1 && !sets::LeftAlone(c.at, L"s1") &&
+                  c.All() == Files{"s1.kept-/" + kName + "=older"} && c.KindOf(L"s1") == Kind::Whole,
+              "a later new save does not clear a folder left alone");
+    }
 }
 
 }  // namespace
@@ -70,82 +370,11 @@ bool RunSetSelftest() {
         return true;
     }
     const fs::path root = scratch::Make(dataDir, L"multivoid.selftest-sets.");
-    std::error_code ec;
     int total = 0, passed = 0;
-    const auto check = [&](bool ok, const char* what) {
-        ++total;
-        if (ok) ++passed;
-        else UE_LOGE("player_profile selftest FAIL: %s", what);
-    };
-    {
-        Case c = Make(root, L"reused");
-        c.PutSet(L"M", "live");
-        c.PutSet(L"M_SUB_0", "stranger");
-        check(sets::Follow(c.at, L"M", L"M_SUB_0") &&
-                  c.All() == Files{"M/" + kName + "=live", "M_SUB_0/" + kName + "=live"},
-              "a reused save name does not take the followed set in place of the old one");
-    }
-    {
-        Case c = Make(root, L"empty");
-        c.PutSet(L"s2", "stranger");
-        check(sets::Follow(c.at, L"s1", L"s2") && c.All().empty(),
-              "with no profile to copy the old set of the name stays");
-    }
-    {
-        Case c = Make(root, L"unknown");
-        c.PutSet(L"s2", "there");
-        check(sets::Follow(c.at, L"", L"s2") && c.All() == Files{"s2/" + kName + "=there"},
-              "with no known slot the set of the written file is not taken as it stands");
-    }
-    {
-        Case c = Make(root, L"new-save");
-        c.PutSet(L"s1", "older");
-        check(sets::Forget(c.at, L"s1") == 1 && c.All().empty(), "a new save does not clear its name");
-    }
-    {
-        Case c = Make(root, L"hosted-elsewhere");
-        c.PutSet(L"s1", "older");
-        check(ForgetHeld(c, L"s1") == 0 && c.All() == Files{"s1.kept-/" + kName + "=older"},
-              "a name held elsewhere loses a file, or its set stays under the name");
-    }
-    // Profiles set aside as unreadable, both name forms: they go where the set goes and are no set.
-    const std::string unread = kName + ".unread-100", bak = kName + ".bak.unread-100";
-    {
-        Case c = Make(root, L"unread-follow");
-        c.PutSet(L"s1", "live");
-        Put(c.Slot(L"s1") / unread, "mine");
-        Put(c.Slot(L"s1") / bak, "mine-bak");
-        Put(c.Slot(L"s2") / unread, "theirs");
-        check(sets::Follow(c.at, L"s1", L"s2") &&
-                  c.All() == Files{"s1/" + bak + "=mine-bak", "s1/" + unread + "=mine", "s1/" + kName + "=live",
-                                   "s2/" + bak + "=mine-bak", "s2/" + unread + "=theirs", "s2/" + kName + "=live"},
-              "a followed save loses an unread file, or writes over one");
-    }
-    {
-        Case c = Make(root, L"unread-forget");
-        c.PutSet(L"s1", "older");
-        Put(c.Slot(L"s1") / unread, "u");
-        check(sets::Forget(c.at, L"s1") == 1 && c.All() == Files{"s1/" + unread + "=u"},
-              "a new save deletes an unread file");
-    }
-    {
-        // A file another program holds: it cannot be removed, and its folder cannot be renamed.
-        Case c = Make(root, L"stuck");
-        c.PutSet(L"s1", "older");
-        const HANDLE held = ::CreateFileW((c.Slot(L"s1") / kGuidFile).c_str(), GENERIC_READ, FILE_SHARE_READ, nullptr,
-                                          OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, nullptr);
-        const Files old{"s1/" + kName + "=older"};
-        check(held != INVALID_HANDLE_VALUE && sets::Forget(c.at, L"s1") == 0 && sets::LeftAlone(c.at, L"s1") &&
-                  sets::Dir(c.at, L"s1").empty(),
-              "a set a new save cannot delete is still read under its name");
-        check(ForgetHeld(c, L"s1") == 0 && sets::LeftAlone(c.at, L"s1") && c.All() == old,
-              "a set a new save cannot set aside is still read under its name");
-        check(sets::Follow(c.at, L"s1", L"s2") && c.All() == old && !sets::Follow(c.at, L"s2", L"s1"),
-              "a folder left alone is copied from or written into");
-        if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
-        check(sets::Forget(c.at, L"s1") == 1 && !sets::LeftAlone(c.at, L"s1") && c.All().empty(),
-              "a later new save does not clear a folder left alone");
-    }
+    Following(root, passed, total);
+    Loading(root, passed, total);
+    Saving(root, passed, total);
+    std::error_code ec;
     fs::remove_all(root, ec);
     if (passed == total) UE_LOGI("player_profile selftest: ALL PASS (%d checks)", total);
     else UE_LOGE("player_profile selftest: %d/%d checks passed", passed, total);

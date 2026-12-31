@@ -4973,6 +4973,11 @@ msgstr "路径太长。请选一个更短的。"
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "该玩家已被封禁。可在“已封禁”标签页解除封禁。"
 
+#: src/coop/items/player_profile_notices.cpp
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr "这个服务器只接受 Multivoid 正式版。请到发布页面下载完整压缩包并安装。"
