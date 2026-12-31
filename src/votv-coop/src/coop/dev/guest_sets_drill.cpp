@@ -143,6 +143,11 @@ void PrepareHosted() {
     g_main = g_sub.substr(0, at);
     Sweep(g_main, false);  // what a run that died left
     if (const char* why = ClearBackupFolder(g_sub)) return Say(RV::Outcome::Invalid, "%s", why);
+    // A backup with no set takes the one of the save nearest to it in time: another backup's would be that one.
+    for (const std::wstring& other : Backups())
+        if (::_wcsicmp(other.c_str(), g_sub.c_str()) != 0 && HoldsAnyProfile(SlotDir(other)))
+            return Say(RV::Outcome::Invalid, "the backup '%s' holds inventories too, and the hosted one may take those",
+                       ue_wrap::log::Text(other).c_str());
     g_planted = ProfileText(false);
     if (!Plant(g_main, g_planted, &g_madeMainDir))
         return Say(RV::Outcome::Invalid, "the guest's file could not be planted under the main slot");

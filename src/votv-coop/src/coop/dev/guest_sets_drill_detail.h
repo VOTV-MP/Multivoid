@@ -25,6 +25,9 @@ bool Plant(const std::wstring& slot, const std::string& text, bool* madeDir = nu
 // Whether the guest's file in `dir` holds exactly `bytes`.
 bool Holds(const std::filesystem::path& dir, const std::string& bytes);
 
+// Whether any guest's file stands in `dir`.
+bool HoldsAnyProfile(const std::filesystem::path& dir);
+
 // Whether `bytes` stand under the main slot, or in a folder its files were set aside to.
 bool StillStands(const std::wstring& main, const std::string& bytes);
 

@@ -107,6 +107,13 @@ bool Holds(const fs::path& dir, const std::string& bytes) {
     return !dir.empty() && files::Slurp(dir / GuestFile(), there) && there == bytes;
 }
 
+bool HoldsAnyProfile(const fs::path& dir) {
+    std::error_code ec;
+    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
+        if (::_wcsicmp(it->path().extension().c_str(), L".json") == 0) return true;
+    return false;
+}
+
 bool StillStands(const std::wstring& main, const std::string& bytes) {
     if (Holds(SlotDir(main), bytes)) return true;
     for (const fs::path& dir : FamilyDirs(main))
