@@ -13,6 +13,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/hand_record_sync.h"  // Settled: the gun's record is on its copy
 #include "coop/player/player_damage.h"  // DeliveredCount
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -26,6 +27,7 @@
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop_fire.h"  // ReadImpactHealth
+#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
@@ -90,12 +92,13 @@ constexpr float kWalkCm = 1500.f;
 constexpr float kClearCm = 1200.f;
 constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 
-// The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold after Release; the client
-// TakeGun, Open, Opening, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold after Crank. all runs play and then
-// throw's steps in one game.
+// The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold, Shut, Rewritten after
+// Release; the client TakeGun, Open, Opening, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold, Close, Closing
+// after Crank. all runs play and then throw's steps in one game.
 enum class Step {
     Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Joiner, Done,
     PlayerAim, PlayerShot, PlayerTold,
+    Close, Closing, Shut, Rewritten,   // the closed gun whose record says open
     // The throw arm: the host lays the gun (LooseLay), names it, waits for the client clear, then for its hit; the
     // client takes the gun's syncing, walks away and hits.
     LooseLay, LooseName, LooseClear, LooseHit, LooseSync, LooseWalk, LooseFire
@@ -104,6 +107,7 @@ Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
 HT::Counts g_base{};
 ue_wrap::CachedObjRef g_rock;   // HOST
+bool g_shut = false;            // HOST: the open gun's copy read closed and still on the last tick
 float g_health = 0.f;           // the rock's (host), then this peer's own player's
 uint32_t g_delivered = 0;       // HOST: hits delivered to guests before the shot at its own player
 FVector g_rockAt{};
@@ -127,7 +131,8 @@ bool GoingOn() {
     using coop::config::ResolveFlag;
     return ResolveFlag(coop::config_registry::rows::hand_tool_beam_twice) ||
            ResolveFlag(coop::config_registry::rows::hand_tool_beam_delivery_off) ||
-           ResolveFlag(coop::config_registry::rows::hand_tool_ask_off);
+           ResolveFlag(coop::config_registry::rows::hand_tool_ask_off) ||
+           ResolveFlag(coop::config_registry::rows::hand_tool_keep_off);
 }
 // A step a red fails is recorded and the drill goes on (true); any other run ends on it (false).
 bool Failed(const char* step, const std::string& why) {
@@ -276,8 +281,18 @@ void HostTick(N::Session& s, Arm arm) {
             return End(RV::Outcome::Fail, "the client opened its arir gun and the host holds no open state for it");
         bool opened = false, moving = false;
         FVector at{};
-        // The host's copy opens as its own montage allows.
-        if (!AG::ReadOpen(coop::hand_item::MirrorActorForSlot(1), opened, moving) || !opened) break;
+        // Judged once the gun's record is on the copy: that record says closed, as at its take, and the copy keeps its own.
+        if (!coop::hand_record_sync::Settled(1) || !coop::hand_record_sync::StoredClassIs(1, kGunCls) ||
+            !AG::ReadOpen(coop::hand_item::MirrorActorForSlot(1), opened, moving))
+            break;
+        if (!opened) {
+            // The copy opens as its own montage allows. A still, closed copy read on two ticks has had the show's turn
+            // between them, and stays shut.
+            const bool shown = g_shut;
+            g_shut = !moving;
+            if (moving || !shown) break;
+            if (!Failed("gun", "the gun reads closed on the host's copy after its record was written")) return;
+        }
         if (!rp || !rp->valid() || !E::TryGetActorLocation(rp->GetActor(), at)) break;
         FVector spot{};
         if (!ClearSpot(rp->GetActor(), at, E::GetActorForwardVector(rp->GetActor()), kRockCm, spot))
@@ -380,10 +395,38 @@ void HostTick(N::Session& s, Arm arm) {
             !Failed("player", "the client stands within the beam's reach: hurt=" + hurt +
                                   ", hits delivered to it=" + std::to_string(sent) + " (wanted 1 and 1)"))
             return;
+        DC::Say("htool shut");
+        Next(Step::Shut);
+        return;
+    }
+    case Step::Shut: {
+        if (!DC::SeenHas("htool c1 gun shut")) break;
+        // The client's off left ahead of its word on the same lane.
+        if (HT::Lit(1, N::kHandToolArir))
+            return End(RV::Outcome::Fail, "the client closed its arir gun and the host still holds it open");
+        bool opened = false, moving = false;
+        if (!coop::hand_record_sync::Settled(1) ||
+            !AG::ReadOpen(coop::hand_item::MirrorActorForSlot(1), opened, moving) || opened || moving)
+            break;
+        // The record read at the take says open; written once more, it must leave the closed copy closed.
+        const ue_wrap::save_record::SaveRecord* const rec = coop::hand_record_sync::StoredRecord(1);
+        if (!rec || rec->bools.size() < 2 || rec->bools[1].empty() || !rec->bools[1][0])
+            return End(RV::Outcome::Invalid, "the host's record of the client's gun does not say open");
+        coop::hand_record_sync::dev::WriteAgain(1);
+        Next(Step::Rewritten);
+        return;
+    }
+    case Step::Rewritten: {
+        bool opened = false, moving = false;
+        if (!coop::hand_record_sync::Settled(1) ||
+            !AG::ReadOpen(coop::hand_item::MirrorActorForSlot(1), opened, moving))
+            break;
+        if (opened && !Failed("shut", "the closed gun reads open on the host's copy after its record was written again"))
+            return;
         if (arm == Arm::All) return Next(Step::LooseLay);
         return End(RV::Outcome::Pass, "the client's flame, crank, open gun and shot were shown, the shots' hits were the "
-                                      "host's alone, the gun taken out open was shown open, and a shot at the host's player "
-                                      "hurt it and, once, the client beside it");
+                                      "host's alone, the gun taken out open was shown open, a shot at the host's player "
+                                      "hurt it and, once, the client beside it, and the closed gun stayed closed");
     }
     case Step::Joiner: {
         // The joiner reads no chat from before it came, so it is told once its world is up.
@@ -613,6 +656,18 @@ void ClientTick(Arm arm, uint8_t me) {
         if (!DC::SeenHas("htool saw hurt")) return;
         float health = 0.f;
         DC::Say(std::string("htool c1 hurt=") + (OwnHealth(health) && health < g_health ? "1" : "0"));
+        Next(Step::Close);
+        return;
+    }
+    case Step::Close:
+        if (!DC::SeenHas("htool shut")) return;
+        if (!RunHandVerb(L"playerHandUse_RMB", player)) return Next(Step::Done);
+        Next(Step::Closing);
+        return;
+    case Step::Closing: {
+        bool opened = true, moving = false;
+        if (!AG::ReadOpen(coop::hand_item::LocalHandActor(), opened, moving) || opened || moving) return;
+        DC::Say("htool c1 gun shut");
         Next(arm == Arm::All ? Step::LooseSync : Step::Done);
         return;
     }

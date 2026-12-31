@@ -96,6 +96,11 @@ LaneCounts LaneCountsNow();
 // the host's parked records judged; every stored record written into its mirror. Per frame.
 void Tick();
 
+namespace dev {
+// The slot's stored record written into its mirror once more at the next Tick, for the held tool drill. Game thread.
+void WriteAgain(uint8_t slot);
+}  // namespace dev
+
 // HOST, at a joiner's world-ready edge: every hand's record, to that slot; a record the link refused is owed to it.
 void SendJoinSnapshotForSlot(int slot);
 

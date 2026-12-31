@@ -288,12 +288,15 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   once: the host sets its copy's `fired` when it fires on an ask and refuses a gun that has fired; a client's copy clears its
   own after a cancelled hit and the host's word sets it, so a hit that was not asked, or was refused, is taken again once
   the gun's `reload` runs out `[?]`.
+- **Over the record.** A copy is also written its hand's saved record (`coop/player/hand_record_sync`), and an arir gun's
+  says whether it was open when it was read. The write keeps the copy's own `opened`, so a copy is opened and closed by
+  the holder's words alone, and a new copy takes them from the lit state `[?]`.
 - **Judged.** A client's word goes to the host, which takes it when that slot's hand holds the tool's class, at most 8 a
   second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
 - **A joiner** is sent every lit state at its world-ready; a cue is not replayed.
 
 Drill `hand_tool_drill` (`play`, `join`, `throw`), reds `hand_tool_show_off`, `hand_tool_beam_twice`,
-`hand_tool_beam_delivery_off`, `hand_tool_join_off` and `hand_tool_ask_off`; not run yet `[?]`. While the host's copy of a client's gun follows that client, its physics is off, so
+`hand_tool_beam_delivery_off`, `hand_tool_keep_off`, `hand_tool_join_off` and `hand_tool_ask_off`; not run yet `[?]`. While the host's copy of a client's gun follows that client, its physics is off, so
 only a simulating body striking it raises a hit of its own `[?]`.
 
 ## Open

@@ -427,6 +427,14 @@ void Install(N::Session* session) {
         UE_LOGE("hand_tool_show: a beam watch was refused -- an arir gun's beam hits on every machine that makes one");
 }
 
+void KeepShown(void* mirror, std::vector<ue_wrap::save_record::RecordField>& keep) {
+    // [dev] hand_tool_keep_off, the drill's red: the record's saved `opened` is written onto the copy.
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::hand_tool_keep_off);
+    // prop_arirGun_C's getData files [opened, fired] as the record's second group of bools.
+    if (!off && IsTool(mirror, N::kHandToolArir))
+        keep.push_back({ue_wrap::save_record::RecordGroup::Bools, 1, 0, 1});
+}
+
 void Tick() {
     if (!g_session || !g_session->connected()) return;
     if (g_refusals.Open()) g_refusals.Flush(N::RefusalTally::Clock::now());

@@ -3,8 +3,10 @@
 // A tool in a player's hand runs its own verbs on that player's machine alone; every other peer holds a display mirror of it
 // (coop/player/hand_item) that runs none. This lane says the tool's STATE (a flamethrower burning, an arir gun open) or a CUE
 // (one crank of a crank flashlight, one shot of the gun) and shows it on each peer's mirror of that hand. The holder's own
-// verbs are watched, and its hold change: an arir gun taken out open is open. A client's word goes to the host, which takes it only when that slot's hand holds the tool's class,
-// within a per-slot budget (an off is always taken), and sends it on with the slot filled in. A mirror casts nothing of its
+// verbs are watched, and its hold change: an arir gun taken out open is open. A copy's gun is opened and closed by these words
+// alone: a write of the hand's record into it keeps its own (KeepShown). A client's word goes to the host, which takes it
+// only when that slot's hand holds the tool's class, within a per-slot budget (an off is always taken), and sends it on
+// with the slot filled in. A mirror casts nothing of its
 // own: the flame's effect and sound are set active without the tick that runs fireRay, so the holder's ignites stay the fire
 // lane's (coop/props/prop_act_fire_ask). An arir beam's hits run on the host alone: a client cancels every beam's begin play
 // and draws its look, and a loose gun's hard hit fires on the host, which names the gun by element id; a gun a client threw
@@ -13,7 +15,10 @@
 // a new one. A joiner is sent every lit state at its world-ready; a cue is a moment. Game thread.
 #pragma once
 
+#include "ue_wrap/actors/save_record.h"  // RecordField
+
 #include <cstdint>
+#include <vector>
 
 namespace coop::net {
 class Session;
@@ -28,6 +33,10 @@ void Install(coop::net::Session* session);
 // A lit state is shown on a mirror built since, looked for each frame because nothing announces a hand copy's birth on a
 // client; the host closes its window of refusals. A peer with no state lit pays one compare a slot.
 void Tick();
+
+// The fields of the copy `mirror`'s record that this lane sets, added to `keep`: an arir gun's `opened`. The record lane
+// keeps the copy's own value there, since a hand's record says what the gun was when it was read. Game thread.
+void KeepShown(void* mirror, std::vector<ue_wrap::save_record::RecordField>& keep);
 
 // A state or a cue, checked for role and length by the dispatch: the HOST's from the client in `senderSlot`, a CLIENT's from
 // the host with the holder's slot in it.

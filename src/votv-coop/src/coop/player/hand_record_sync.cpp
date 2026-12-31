@@ -16,6 +16,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/hand_tool_show.h"  // KeepShown
 #include "coop/props/prop_record_claims.h"
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/food.h"         // PaintLooks: a food mirror's steam from its record
@@ -534,6 +535,7 @@ void TickMirrors() {
             namespace PC = coop::prop_record_claims;
             if (PC::JudgeClientRecord(mirror, s, h.rec) != PC::Judged::Take) keep.fields = PC::OwnedFieldsFor(mirror);
         }
+        coop::hand_tool_show::KeepShown(mirror, keep.fields);  // on every peer, what the held tool's words set on a copy
         const bool ok = SR::ApplyRecord(mirror, h.rec, load, keep.fields.empty() ? nullptr : &keep);
         // A prop's loadData runs its init, which turns its physics back on: the mirror is detached, falls out of the hand
         // between the view's placings and hangs in the air when it is put back. The write leaves it held again.
@@ -630,6 +632,12 @@ const SR::SaveRecord* StoredRecord(uint8_t slot) {
 }
 
 LaneCounts LaneCountsNow() { return {g_ownDirty, g_snapshots}; }
+
+namespace dev {
+void WriteAgain(uint8_t slot) {
+    if (slot < N::kMaxPeers) g_hand[slot].dirty = true;
+}
+}  // namespace dev
 
 void NoteHeldItemChanged(void* actor) {
     if (actor && Connected() && actor == coop::hand_item::LocalHandActor()) g_ownDirty = true;
