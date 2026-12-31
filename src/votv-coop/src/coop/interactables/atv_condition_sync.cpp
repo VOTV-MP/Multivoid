@@ -277,7 +277,10 @@ void ApplyPayload(coop::atv_sync::AtvEntry& e, const coop::net::AtvStatePayload&
     uint8_t haveMask = ex.mask;
     bool haveSpare = ex.hasSpare;
     AC::Snapshot have;
-    if (applyPresence && AC::Read(actor, have)) {
+    // [dev] atv_eject_after_red: presence is held against the baseline alone.
+    static const std::string s_after = coop::config::ResolveEnum(coop::config_registry::rows::atv_eject_after_red);
+    static const bool s_copyRed = s_after == "copy" || s_after == "both";
+    if (applyPresence && !s_copyRed && AC::Read(actor, have)) {
         haveMask = have.mask;
         haveSpare = have.hasSpare;
     }

@@ -76,6 +76,7 @@ Flight g_flight;
 // The claim this peer has published a notebook under since it took it; cleared when the claim ends.
 std::wstring g_pubClaim;
 dev::Stats g_stats;
+uint32_t g_red = 0;   // [dev] the drill's armed reds (dev::SetRed)
 
 coop::net::Session* Session() {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -102,7 +103,8 @@ void PublishRecord(coop::net::Session* s, void* notebook, const std::wstring& ke
     if (!coop::prop_save_data::Publish(s, notebook, key)) return;
     ++g_stats.published;
     g_pubClaim = claim;
-    if (s->role() == coop::net::Role::Host || coop::hand_item::IsLocalHandViewActor(notebook)) return;
+    const bool inHand = !(g_red & dev::kRedHand) && coop::hand_item::IsLocalHandViewActor(notebook);
+    if (s->role() == coop::net::Role::Host || inHand) return;
     g_flight.key = key;
     g_flight.claim = claim;
     ++g_flight.unacked;
@@ -306,6 +308,7 @@ bool ApplyGate(void* actor) {
     if (claim.empty() || !coop::device_occupancy::LocalHolds(claim.c_str())) return true;
     const std::wstring key = ue_wrap::prop::GetKeyString(actor);
     const bool owed = coop::prop_record_awaits::StillAwaited(key);
+    if (owed && (g_red & dev::kRedReload)) return true;
     if (owed || g_pubClaim != claim) {
         ReloadAfterApply(key, owed);
         return true;
@@ -349,7 +352,8 @@ bool AcceptsClientRecord(void* actor, uint8_t senderSlot) {
     if (claim.empty()) return true;   // no identity to hold: nothing for the claim to say
     // The host spawned this one from the sender's drop: it is blank until this very record lands, and a claim still held on its
     // key was taken on the copy that went into the sender's pocket. Refused, the pages would be lost for good.
-    if (coop::prop_record_awaits::AwaitsRecordFrom(ue_wrap::prop::GetKeyString(actor), senderSlot)) return true;
+    if (!(g_red & dev::kRedOwed) &&
+        coop::prop_record_awaits::AwaitsRecordFrom(ue_wrap::prop::GetKeyString(actor), senderSlot)) return true;
     const uint8_t holder = coop::device_occupancy::HolderOf(claim.c_str());
     if (holder == 0xFF) { ++g_stats.acceptedFree; return true; }   // a free notebook is anyone's to change
     if (holder == senderSlot) { ++g_stats.acceptedHeld; return true; }
@@ -370,6 +374,8 @@ bool BaselineTaken(void* notebook) {
 
 Stats StatsNow() { return g_stats; }
 
+void SetRed(uint32_t bits) { g_red = bits; }
+
 }  // namespace dev
 
 void OnDisconnect() {
@@ -382,6 +388,7 @@ void OnDisconnect() {
     g_used.Reset();
     g_noticeAt.clear();
     g_stats = dev::Stats{};
+    g_red = 0;
 }
 
 }  // namespace coop::notebook_sync

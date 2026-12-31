@@ -111,6 +111,11 @@ bool HandleCheatEvent(net::Session& session,
 bool HandleAtvPartEvent(net::Session& session,
                         const net::Session::ReliableMessage& msg);
 
+// Wash family: a wash of what is no grime decal. AtvWash (coop/interactables/atv_wash) and SurfaceWash
+// (coop/interactables/surface_wash) go either way; each case checks the sender against the receiver's role.
+bool HandleWashEvent(net::Session& session,
+                     const net::Session::ReliableMessage& msg);
+
 // Wisp family: what a wisp does to a player. WispGrab and WispTear (the killer wisp, coop/creatures/wisp_tear_mirror)
 // and WispTouch (the coloured ones, coop/creatures/wisp_touch) come from the host alone; WispTouchAnswer checks
 // role()==Host and a client sender slot here.

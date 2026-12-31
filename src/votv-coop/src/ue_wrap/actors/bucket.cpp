@@ -232,6 +232,13 @@ bool WritePlain(void* bucket, float height, int32_t soap, float alcoholP, bool a
     return true;
 }
 
+bool WriteInterp(void* bucket, float value) {
+    const Layout* const l = LayoutOf(g_plain, bucket);
+    if (!l) return false;
+    *At<float>(bucket, l->f[kInterp]) = value;
+    return true;
+}
+
 bool ReadConcrete(void* bucket, Concrete& out) {
     const Layout* const l = LayoutOf(g_concrete, bucket);
     if (!l) return false;
@@ -305,7 +312,7 @@ bool CallTakeConcrete(void* bucket, bool& dryOut) {
 }
 
 bool CallDipped(void* bucket, void* sponge, bool& isDipped) {
-    if (KindOf(bucket) != Kind::Plain || !sponge) return false;
+    if (KindOf(bucket) != Kind::Plain) return false;   // a null sponge is a mop's dip, which names no tool
     ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(bucket), L"dipped"));
     if (!f.valid() || !f.Set<void*>(L"sponge", sponge) || !Call(bucket, f)) return false;
     isDipped = f.Get<bool>(L"isDipped");

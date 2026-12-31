@@ -119,15 +119,6 @@ void ClientPass(const Row& row, const char* what) {
 
 namespace {
 
-// The player's hand item name, as the game passes it to a use (holding_name).
-bool ReadHoldName(void* player, R::FName* out) {
-    static R::InstanceOffset sOff{L"holding_name"};
-    const int32_t o = sOff.Of(player);
-    if (o < 0) return false;
-    std::memcpy(out, static_cast<const uint8_t*>(player) + o, sizeof(*out));
-    return true;
-}
-
 float g_replayFood = 0.f;   // the eater's food the row wants at the replay: 100 for a full eater, else 0
 void FillBeforeReplay(void*) { ue_wrap::vitals::Write(ue_wrap::vitals::Field::Food, g_replayFood); }
 
@@ -486,14 +477,8 @@ const char* RunVerb(const Row& row, void* player, void* mirror) {
     void* const root = RootOf(mirror);
     FVector at{};
     if (!root || !E::TryGetActorLocation(mirror, at)) return "the mirror's root or place could not be read";
-    if (row.verb == Verb::Use)
-        return PU::CallActionOptionIndex(mirror, player, root, at, kEatAction, root) ? nullptr
-                                                                                  : "actionOptionIndex could not run";
-    E::MainPlayerGrabState hand{};
-    R::FName name{};
-    if (!E::ReadMainPlayerGrabState(player, hand) || !ReadHoldName(player, &name)) return "the hand could not be read";
-    return PU::CallPlayerUsedOn(mirror, player, root, at, root, hand.holdingActor, name) ? nullptr
-                                                                                       : "playerUsedOn could not run";
+    return PU::CallActionOptionIndex(mirror, player, root, at, kEatAction, root) ? nullptr   // Verb::Use
+                                                                              : "actionOptionIndex could not run";
 }
 
 void ClientTick(coop::net::Session* s, const Phase& ph) {

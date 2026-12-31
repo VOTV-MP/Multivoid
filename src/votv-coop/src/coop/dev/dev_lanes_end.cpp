@@ -177,6 +177,7 @@
 #include "coop/dev/pile_late_load.h"   // [dev] the late-load seam: one save-loaded clump kept aside until its row defers
 #include "coop/dev/pile_defer_drill.h"  // [dev] a joiner's real pile deferrals counted and their outcome checked, the host comparing poses
 #include "coop/dev/pile_orphan_drill.h"  // [dev] a pile and a clump the host loses after the capture must be gone from the joiner after its sweep
+#include "coop/dev/pile_twin_drill.h"  // [dev] a joiner binds each of two piles a few millimetres apart to its own element
 #include "coop/dev/pile_take_drill.h"  // [dev] a take from a trash pile is the host's, its arms
 #include "coop/dev/floppy_fill_drill.h"  // [dev] a box full at first sight shows its discs
 #include "coop/dev/jointed_damage_drill.h"  // [dev] a client's swing breaks the secret wall for everyone
@@ -187,6 +188,8 @@
 #include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
 #include "coop/dev/placed_end_drill.h"  // [dev] a prop placed again within one round trip keeps its contents
 #include "coop/dev/walkie_pair_drill.h"  // [dev] a voice over the walkie-talkies, judged by the other player
+#include "coop/dev/soap_drill.h"  // [dev] a soap bar's uses are the host's
+#include "coop/dev/bucket_fill_drill.h"  // [dev] water a client's carried bucket takes is the host's
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
@@ -200,6 +203,8 @@
 #include "coop/dev/possessor_drill.h"  // [dev] a client's kerfus possessor digs and possesses nothing
 #include "coop/dev/screen_visit_drill.h"  // [dev] the main desk's visitors on every machine
 #include "coop/dev/child_prop_drill.h"  // [dev] a bunkhouse door breaks on every machine
+#include "coop/dev/join_pose_drill.h"  // [dev] a joiner seen at once under a flesh rain
+#include "coop/dev/flesh_rain_drill.h"  // [dev] the host's flesh rain falls on every player
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
 #include "coop/dev/bulk_drill.h"  // [dev] the bulk transfer's rules, each judged at its event
 #include "coop/dev/pry_drill.h"  // [dev] a stuck pryable pried off its wall, watched on both peers
@@ -362,6 +367,7 @@ void EndSession() {
     coop::dev::pile_late_load::OnDisconnect();  // [dev] a clump still aside goes back to its saved pose
     coop::dev::pile_defer_drill::OnDisconnect();  // [dev] a rejoin's client counts and reports again
     coop::dev::pile_orphan_drill::OnDisconnect();  // [dev] a rejoin's client reads and judges again
+    coop::dev::pile_twin_drill::OnDisconnect();  // [dev] a rejoin's client judges again
     coop::dev::floppy_fill_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::jointed_damage_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::open_container_drill::OnDisconnect();  // [dev] back to the first step
@@ -371,6 +377,8 @@ void EndSession() {
     coop::dev::deck_row_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::placed_end_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::walkie_pair_drill::OnDisconnect();  // [dev] the drill's steps start over
+    coop::dev::soap_drill::OnDisconnect();  // [dev] the drill's steps start over
+    coop::dev::bucket_fill_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::craft_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that made the craft keeps it for the joiner
     coop::dev::vending_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that finished its legs keeps the machine for the joiner
     coop::dev::window_drill::OnDisconnect();  // [dev] the bay window drill is judged afresh in the next life
@@ -421,6 +429,8 @@ void EndSession() {
     coop::dev::possessor_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::screen_visit_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::child_prop_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::join_pose_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::flesh_rain_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::pried_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::bulk_drill::OnDisconnect();  // [dev] the host keeps its place (the client leaving is a leg); a client's drill ends with its process
     coop::dev::pi3_drill::OnDisconnect();  // [dev] a spawner mid-arm is abandoned, a still peer lets go
