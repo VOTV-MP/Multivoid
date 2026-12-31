@@ -15,6 +15,7 @@
 #include "coop/net/net_clock.h"
 #include "npc_mirror_families.h"  // src-local: the families' rows and the lookups over them
 #include "npc_mirror_omega.h"     // src-local: SetUp, which names the kerfur Omega's rows
+#include "npc_mirror_setups.h"    // src-local: the count AdoptedKickSkips reads
 
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
@@ -444,6 +445,8 @@ void EndPresentation(void* actor) {
     const Family* const family = ParkedFamilyOf(R::ClassOf(actor));
     if (family && family->onEnd) family->onEnd(actor);
 }
+
+uint32_t AdoptedKickSkips() { return KickSkipCount(); }
 
 uint32_t RefusedRuns(const wchar_t* className) {
     uint32_t n = 0;
