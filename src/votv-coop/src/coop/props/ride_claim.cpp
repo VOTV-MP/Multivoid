@@ -30,12 +30,27 @@ bool Red(const char* arm) {
     return v == arm;
 }
 
-bool IsOneOf(void* actor, std::initializer_list<const wchar_t*> names) {
-    for (void* c = R::ClassOf(actor); c; c = R::SuperStructOf(c))
-        for (const wchar_t* n : names)
-            if (R::NameEquals(R::NameOf(c), n)) return true;
-    return false;
-}
+// Whether the last class asked about is, or derives from, one of the names: the walk up the class chain runs when that
+// class changes, not every tick. Held by pointer and name, so a dead class whose address another took is asked again.
+struct LastClass {
+    void* cls = nullptr;
+    R::FName name{};
+    bool yes = false;
+
+    bool IsOneOf(void* actor, std::initializer_list<const wchar_t*> names) {
+        void* const now = R::ClassOf(actor);
+        if (!now) return false;
+        const R::FName n = R::NameOf(now);
+        if (now == cls && n.ComparisonIndex == name.ComparisonIndex && n.Number == name.Number) return yes;
+        cls = now;
+        name = n;
+        yes = false;
+        for (void* c = now; c && !yes; c = R::SuperStructOf(c))
+            for (const wchar_t* want : names)
+                if (R::NameEquals(R::NameOf(c), want)) yes = true;
+        return yes;
+    }
+};
 
 // The prop this player sits on and drives: by the seat's own keys, or by the paddle in its hand, which pushes whatever its
 // player sits on.
@@ -43,12 +58,14 @@ void* Ridden(void* me, void* hand) {
     void* seat = nullptr;
     if (!ue_wrap::engine::ReadMainPlayerSittingOn(me, seat) || !seat || !R::IsLive(seat)) return nullptr;
     if (!ue_wrap::prop::IsDescendantOfProp(seat)) return nullptr;
-    if (IsOneOf(seat, {L"prop_sled_C", L"prop_seat_C", L"prop_sitSwingSeat_C"})) return seat;
-    return hand && IsOneOf(hand, {L"prop_paddle_C"}) ? seat : nullptr;
+    static LastClass sSeat, sPaddle;
+    if (sSeat.IsOneOf(seat, {L"prop_sled_C", L"prop_seat_C", L"prop_sitSwingSeat_C"})) return seat;
+    return hand && sPaddle.IsOneOf(hand, {L"prop_paddle_C"}) ? seat : nullptr;
 }
 
 void* BeamHeld(void* hand) {
-    if (!hand || !IsOneOf(hand, {kGuns[0]})) return nullptr;
+    static LastClass sGun;
+    if (!hand || !sGun.IsOneOf(hand, {kGuns[0]})) return nullptr;
     static R::InstanceOffset sPickup{L"objectPickup"};
     const int32_t off = sPickup.Of(hand);
     void* const held = off >= 0 ? *reinterpret_cast<void**>(static_cast<uint8_t*>(hand) + off) : nullptr;

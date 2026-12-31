@@ -2,8 +2,9 @@
 //
 // A sled's keys, a swivel seat's turn, a swing seat's push and a physgun's pull are forces and places its own player's machine
 // puts on its own copy. Nothing carried them, so the host's copy stayed where it was. While it lasts, that player's machine
-// claims the prop (coop/props/prop_syncer: the host judges the claim, then every other copy follows that player's), and
-// the copy's own rest ends the claim. A feeder of prop_syncer::Claim, which wants a call a tick: two reads of the local player.
+// claims the prop (coop/props/prop_syncer: the host judges the claim, then every other copy follows that player's).
+// A feeder of prop_syncer::Claim, which wants a call a tick: the claim is a hold, fed like a grab's. It lasts while it is
+// fed, and ends once nobody feeds it and the copy has come to rest. A tick costs two reads of the local player.
 // A physgun reaches far past a hand, so the host judges that claim by the beam's own length. Game thread.
 
 #pragma once
