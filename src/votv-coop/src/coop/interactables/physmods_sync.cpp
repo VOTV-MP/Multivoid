@@ -205,7 +205,6 @@ void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (g_watchTried) return;
     g_watchTried = true;
-    coop::physmods_judge::Install();
     const bool plug = sg::WatchName(kRowPlugInModule, kTagPlug, &OnEditPre, &OnEditPost);
     const bool press = sg::WatchName(kRowActionOptionIndex, kTagPress, &OnEditPre, &OnEditPost);
     if (plug && press)

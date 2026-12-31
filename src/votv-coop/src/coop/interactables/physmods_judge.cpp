@@ -1,18 +1,17 @@
-// coop/interactables/physmods_judge.cpp -- see coop/interactables/physmods_judge.h. The queue, its budget and its
-// wait for a sender's body are the cover lane's shape (coop/world/cover_judge). Every ask gets one answer, as MTA
-// answers each request (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3079-3112).
+// coop/interactables/physmods_judge.cpp -- see coop/interactables/physmods_judge.h. The queue is the plates' too
+// (coop/player/body_ask_queue). Every ask gets one answer, as MTA answers each request
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3079-3112).
 
 #include "coop/interactables/physmods_judge.h"
 
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/physmods_shared.h"
-#include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/body_ask_queue.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
-#include "coop/player/roster_ledger.h"
 #include "coop/props/hand_give.h"
 #include "coop/props/prop_echo_suppress.h"  // MarkIncomingDestroy
 #include "coop/props/prop_hold.h"
@@ -24,9 +23,7 @@
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
 
-#include <chrono>
 #include <cstring>
-#include <vector>
 
 namespace coop::physmods_judge {
 namespace {
@@ -37,26 +34,13 @@ namespace PS = coop::physmods_sync;
 namespace N  = coop::net;
 using Why = N::ModuleReason;
 
-constexpr float    kReachCm = 400.f;   // a client's ask, from its eye to the slot, and to the prop
-constexpr uint64_t kBodyWaitMs = 5000;  // an ask waits this long for its sender's body here
-constexpr size_t   kAskQueueMax = 64;   // asks waiting, over all senders
+constexpr float kReachCm = 400.f;  // a client's ask, from its eye to the slot, and to the prop
 constexpr N::IntentBudget kAskBudget{4.f, 2.f};  // a sender's asks: four at once, two a second
-constexpr uint64_t kRateSayMs = 10000;  // a sender past it is logged once in this
 
-struct Ask {
-    int slot;  // the sender's
-    N::PhysModsStatePayload p;
-    uint64_t since;
-};
-std::vector<Ask> g_asks;
-coop::roster_ledger::PerSlotState<N::IntentBucket> g_bucket;
-coop::roster_ledger::PerSlotState<uint64_t> g_nextRateSayMs;
+using Queue = coop::BodyAskQueue<N::PhysModsStatePayload>;
+using Ask = Queue::Ask;
+Queue g_asks;
 int g_making = 0;  // MakingModule's depth
-
-uint64_t NowMs() {
-    using namespace std::chrono;
-    return static_cast<uint64_t>(duration_cast<milliseconds>(steady_clock::now().time_since_epoch()).count());
-}
 
 // The answer echoes what the ask named: its op, its slot, and `eid`.
 void Answer(int sender, uint8_t op, uint8_t slot, Why why, uint32_t eid) {
@@ -170,50 +154,22 @@ void Judge(const Ask& a) {
             a.p.slot, a.p.eid, a.p.byte, static_cast<unsigned>(why));
 }
 
-// The queued asks of a slot that left or was replaced are not judged for its successor.
-void OnSlotReplaced(int slot, const coop::roster_ledger::Row&, const coop::roster_ledger::Row&) {
-    for (size_t i = 0; i < g_asks.size();) {
-        if (g_asks[i].slot == slot) g_asks.erase(g_asks.begin() + static_cast<std::ptrdiff_t>(i));
-        else ++i;
-    }
-}
-
 }  // namespace
 
 MakingModule::MakingModule(bool on) : on_(on) { if (on_) ++g_making; }
 MakingModule::~MakingModule() { if (on_) --g_making; }
 bool MakingModule::Active() { return g_making > 0; }
 
-void Install() { coop::roster_ledger::SubscribeSlotReplaced(&OnSlotReplaced); }
-
 void OnAsk(int senderSlot, const N::PhysModsStatePayload& p) {
     if (senderSlot <= 0 || senderSlot >= static_cast<int>(N::kMaxPeers)) return;
-    const uint64_t now = NowMs();
-    if (g_asks.size() >= kAskQueueMax || !g_bucket[senderSlot].Take(kAskBudget, now)) {
-        Answer(senderSlot, p.op, p.slot, Why::Rate, p.eid);  // the answer alone
-        if (now >= g_nextRateSayMs[senderSlot]) {
-            g_nextRateSayMs[senderSlot] = now + kRateSayMs;
-            UE_LOGI("physmods: HOST slot %d asks faster than it is answered", senderSlot);
-        }
-        return;
-    }
-    g_asks.push_back({senderSlot, p, now});
+    const Queue::Pushed pushed = g_asks.Push(senderSlot, p, kAskBudget);
+    if (pushed.taken) return;
+    Answer(senderSlot, p.op, p.slot, Why::Rate, p.eid);  // the answer alone
+    if (pushed.say) UE_LOGI("physmods: HOST slot %d asks faster than it is answered", senderSlot);
 }
 
-void Tick() {
-    if (g_asks.empty()) return;
-    std::vector<Ask> asks;
-    asks.swap(g_asks);
-    for (const Ask& a : asks) {
-        ue_wrap::FVector eye{};
-        if (!EyeOf(a.slot, eye) && NowMs() - a.since < kBodyWaitMs) {  // a joiner's first pose follows its ready edge
-            g_asks.push_back(a);
-            continue;
-        }
-        Judge(a);
-    }
-}
+void Tick() { g_asks.Drain(&Judge); }
 
-void OnDisconnect() { g_asks.clear(); }
+void OnDisconnect() { g_asks.Clear(); }
 
 }  // namespace coop::physmods_judge

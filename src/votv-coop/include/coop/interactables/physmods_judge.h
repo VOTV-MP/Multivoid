@@ -9,9 +9,6 @@ namespace coop::net { struct PhysModsStatePayload; }
 
 namespace coop::physmods_judge {
 
-// HOST, once: the queued asks of a slot that leaves are dropped.
-void Install();
-
 // HOST: a client's ask. Past its budget or the queue it is answered at once; else it is judged in its turn.
 void OnAsk(int senderSlot, const coop::net::PhysModsStatePayload& p);
 

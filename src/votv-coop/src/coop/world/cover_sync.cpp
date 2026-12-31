@@ -420,7 +420,6 @@ sg::Verdict OnStationActionPre(const sg::Call& c) {
 
 void Install(coop::net::Session* session) {
     g_session = session;
-    cover_judge::Install();
     if (g_watched) return;
     g_watched = true;
     const bool u = sg::WatchName(kRowUnscrew, kTagUnscrew, &OnUnscrewPre, nullptr);
