@@ -25,6 +25,7 @@
 #include <atomic>
 #include <bitset>
 #include <cstdint>
+#include <string>
 #include <vector>
 
 namespace coop::flesh_rain_sync {
@@ -60,6 +61,12 @@ bool Off() {
     return s;
 }
 
+// [dev] The drill's red arm `flesh_rain_red`: whether `which` is the thing it takes out.
+bool Red(const char* which) {
+    static const std::string s = coop::config::ResolveEnum(coop::config_registry::rows::flesh_rain_red);
+    return s == which;
+}
+
 N::Session* HostSession() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     return s && s->connected() && s->role() == N::Role::Host ? s : nullptr;
@@ -84,7 +91,7 @@ bool Under(const FVector& at, const std::vector<FVector>& rainedOn) {
 void* BeginOurs(int32_t clumps) {
     void* const rain = FR::Begin();
     if (!rain) return nullptr;
-    const bool unsaved = FR::WriteSkipSave(rain, true);
+    const bool unsaved = Red("save") || FR::WriteSkipSave(rain, true);
     if (!unsaved) UE_LOGE("flesh_rain_sync: a rain's skipSave cannot be written -- not begun, a save would keep it");
     if (!unsaved || (clumps >= 0 && !FR::SetLeft(rain, clumps))) {
         ue_wrap::engine::DestroyActor(rain);   // never begun: a save would keep it, or it would drop the game's own count
@@ -146,7 +153,7 @@ void OnPlaced(uint8_t slot) { g_placed.set(slot); }
 // HOST: a player placed while a rain of the host's own still has clumps to drop, with none begun for it, gets one with that
 // count. The places rained on are those of the host and of every guest a rain was begun for, now.
 void RainJoiner(N::Session& s, int slot) {
-    if (!s.IsSlotWorldReady(slot)) return;
+    if (Red("joiner") || !s.IsSlotWorldReady(slot)) return;
     if (std::any_of(g_guestRains.begin(), g_guestRains.end(),
                     [slot](const GuestRain& g) { return g.slot == slot && g.rain.Get(); })) return;
     int32_t left = 0;
@@ -221,16 +228,16 @@ void Tick() {
 }
 
 // Not HostSession: the last guest's departure has set the session to Disconnected before this runs. Only a host has a
-// record.
+// record. The drill's red `lastleave` asks a connected session after all, and the last guest's rain stays.
 void OnPeerLeft(int slot) {
     if (slot < 1) return;
     g_placed.reset(slot);
-    EndGuestRains(slot);
+    if (!Red("lastleave") || HostSession()) EndGuestRains(slot);
 }
 
 void OnDisconnect() {
     g_placed.reset();
-    EndGuestRains(0);
+    if (!Red("lastleave")) EndGuestRains(0);
     g_session.store(nullptr, std::memory_order_release);
 }
 
