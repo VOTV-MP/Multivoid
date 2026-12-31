@@ -72,24 +72,49 @@ bool ReadDirt(void* atv, float& dirt) {
     return true;
 }
 
-bool Send(coop::net::Session& s, int slot, const std::wstring& key, float fall) {
+bool Send(coop::net::Session& s, int slot, const std::wstring& key, float fall, uint8_t what = coop::net::kAtvWashFall) {
     coop::net::AtvWashPayload p{};
     coop::net::WireKeyFromString(key, p.key);
     p.fall = fall;
+    p.what = what;
     return slot == 0 ? s.SendReliable(coop::net::ReliableKind::AtvWash, &p, sizeof(p))
                      : s.SendReliableToSlot(slot, coop::net::ReliableKind::AtvWash, &p, sizeof(p));
 }
 
-// Lowers this machine's copy, the syncer's: its block carries the result.
-bool Lower(void* atv, const std::wstring& key, float fall, float& left) {
+// Writes `dirt` into this machine's copy and repaints it; the row's expressed baseline is seeded again from it.
+bool SetDirt(void* atv, const std::wstring& key, float dirt) {
     AC::Snapshot s;
     if ((!AC::Resolved() && !AC::Resolve()) || !AC::Read(atv, s)) return false;
-    s.bodyDirt = (std::max)(0.f, s.bodyDirt - fall);
+    s.bodyDirt = dirt;
     if (!AC::WriteAccumulators(atv, s)) return false;
     AC::CallVerb(atv, AC::Verb::UpdDirt);
     if (auto* e = coop::atv_sync::FindEntryMutable(key)) e->condExpressedSeeded = false;
-    left = s.bodyDirt;
     return true;
+}
+
+// Lowers this machine's copy, the syncer's: its block carries the result.
+bool Lower(void* atv, const std::wstring& key, float fall, float& left) {
+    if (!ReadDirt(atv, left)) return false;
+    left = (std::max)(0.f, left - fall);
+    return SetDirt(atv, key, left);
+}
+
+// HOST: a wash of slot `slot` was refused after its own copy lost the dirt: the dirt the host's copy holds goes back to it.
+// Not to the ATV's syncer, whose own copy is the one that counts.
+void TellDirt(coop::net::Session& s, int slot, const std::wstring& key) {
+    coop::atv_sync::TableView view{};
+    float dirt = 0.f;
+    if (!coop::atv_sync::ReadTable(key, view) || !view.actor || view.syncerSlot == slot || !ReadDirt(view.actor, dirt)) return;
+    if (!Send(s, slot, key, dirt, coop::net::kAtvWashDirt))
+        UE_LOGW("atv_wash: slot %d's refused wash of '%ls' could not be answered", slot, key.c_str());
+}
+
+// CLIENT: the dirt the host holds for an ATV whose wash it refused.
+void TakeHostDirt(const std::wstring& key, float dirt) {
+    coop::atv_sync::TableView view{};
+    if (!std::isfinite(dirt) || dirt < 0.f || dirt > 1.f) return;
+    if (!coop::atv_sync::ReadTable(key, view) || !view.actor || coop::atv_sync::OwnsTick(view.actor)) return;
+    if (SetDirt(view.actor, key, dirt)) UE_LOGI("atv_wash: the host refused a wash of '%ls' -- dirt back to %.2f", key.c_str(), dirt);
 }
 
 sg::Verdict OnPre(const sg::Call& call) {
@@ -144,6 +169,7 @@ void OnWash(coop::net::Session& session, const coop::net::AtvWashPayload& payloa
     if (host ? senderSlot < 1 || senderSlot >= coop::net::kMaxPeers : senderSlot != 0) return;
     if (host && !session.IsSlotWorldReady(senderSlot)) return;
     const std::wstring key = coop::net::StringFromWireKey(payload.key);
+    if (!host && payload.what == coop::net::kAtvWashDirt) return TakeHostDirt(key, payload.fall);
     const char* why = nullptr;
     float left = 0.f;
     coop::element::IntentSubject subject{};
@@ -180,6 +206,7 @@ void OnWash(coop::net::Session& session, const coop::net::AtvWashPayload& payloa
     }
     if (!why && !Lower(view.actor, key, payload.fall, left)) why = "the ATV's condition does not read or write";
     if (why) {
+        if (host) TellDirt(session, senderSlot, key);
         const uint32_t n = ++g_refused;
         if ((n & (n - 1)) == 0)
             UE_LOGI("atv_wash: DENY slot=%u '%ls' -- %s (%.0f uu of %.0f, #%u)", static_cast<unsigned>(senderSlot), key.c_str(), why,

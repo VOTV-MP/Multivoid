@@ -1666,7 +1666,8 @@ enum class ReliableKind : uint16_t {
 
     // CLIENT->HOST: what this client's sponge or pressure washer took off the dirt of an ATV it does not sync
     // (coop/interactables/atv_wash). The host judges it and lowers its own copy; HOST->CLIENT, to the ATV's syncer alone,
-    // when a client syncs it: a client's wash the host passed, or the host's own. Not pre-world. AtvWashPayload.
+    // when a client syncs it: a client's wash the host passed, or the host's own; to a client whose wash it refused, the
+    // dirt its own copy holds. Not pre-world. AtvWashPayload.
     AtvWash = 641,
     // How clean a sink, a toilet or a shower is (coop/interactables/surface_wash). CLIENT->HOST: what this client's own body
     // changed, above 0 a wash, below 0 a toilet's use, which the host judges; HOST->CLIENT: the value the host holds. Never
@@ -5166,11 +5167,15 @@ static_assert(sizeof(AtvPartIntentPayload) == 44, "AtvPartIntentPayload must be 
 static_assert(sizeof(AtvPartIntentPayload) <= 256 - 20 - 8, "AtvPartIntentPayload must fit in one reliable datagram");
 
 // A wash of an ATV's body (AtvWash): what ATV_C::cleanSponge took off, summed to at least the condition block's dirt step.
+// The host's answer to a wash it refused carries the dirt its copy holds instead, for the asker to write back.
+constexpr uint8_t kAtvWashFall = 0;
+constexpr uint8_t kAtvWashDirt = 1;
 struct AtvWashPayload {
     WireKey key;   // 32 -- the ATV's Key
-    float   fall;  // 4  -- above 0, at most 1 (the whole of an ATV's dirt)
+    float   fall;  // 4  -- a fall: above 0, at most 1 (the whole of an ATV's dirt); the dirt itself: 0 to 1
+    uint8_t what;  // 1  -- kAtvWashFall, or (host to client only) kAtvWashDirt
 };
-static_assert(sizeof(AtvWashPayload) == 36, "AtvWashPayload must be 36 bytes");
+static_assert(sizeof(AtvWashPayload) == 37, "AtvWashPayload must be 37 bytes");
 
 // The drone's state (DroneState): transform, activity, effect bits and the dust anchor.
 struct DroneStatePayload {

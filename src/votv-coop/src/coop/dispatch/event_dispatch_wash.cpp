@@ -17,8 +17,9 @@ namespace coop::event_feed {
 bool HandleWashEvent(net::Session& session, const net::Session::ReliableMessage& msg) {
     switch (msg.kind) {
     case net::ReliableKind::AtvWash: {
-        // CLIENT->HOST: a client washed an ATV it does not sync. HOST->CLIENT: a wash for the ATV this client syncs. Never
-        // relayed as sent: coop::atv_wash judges a client's and hands it on itself.
+        // CLIENT->HOST: a client washed an ATV it does not sync. HOST->CLIENT: a wash for the ATV this client syncs, or the
+        // dirt back to a client whose wash was refused. Never relayed as sent: coop::atv_wash judges a client's and hands it
+        // on itself.
         const bool fromClient = msg.senderPeerSlot >= 1 && msg.senderPeerSlot < net::kMaxPeers;
         if ((session.role() == net::Role::Host ? !fromClient : msg.senderPeerSlot != 0) ||
             msg.payloadLen != sizeof(net::AtvWashPayload)) {
@@ -28,6 +29,10 @@ bool HandleWashEvent(net::Session& session, const net::Session::ReliableMessage&
         }
         net::AtvWashPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
+        if (p.what > net::kAtvWashDirt || (session.role() == net::Role::Host && p.what != net::kAtvWashFall)) {
+            UE_LOGW("event_feed: AtvWash dropped (slot %d sent what=%u)", msg.senderPeerSlot, static_cast<unsigned>(p.what));
+            break;
+        }
         coop::atv_wash::OnWash(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
