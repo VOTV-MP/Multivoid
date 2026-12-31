@@ -216,7 +216,10 @@ On the ready announce the host runs the replay for that slot, in this order
    host's pen that other clients sent before the joiner was ready (`coop/session/join_seed`, for
    saved signals, emails and the meadow database; the meadow seed ends with the order). A list
    that cannot be read at the ready edge, the host being between two worlds, leaves the seed
-   owed: it runs once the list is back `[?]`.
+   owed: it runs once the list is back `[?]`. Before the slot is marked ready, the saved-signal
+   and email lanes run their poll once, so the peers ready then are told what the lists hold
+   and the joiner gets it once, by its seed; a row whose send was refused is left out of the
+   seed and reaches everyone by the next poll `[?]`.
 
 Steps 3 to 5, and every other default-lane send to the slot while its snapshot runs, are held by the
 slot's join gate and reach the wire after the spawns and before the end marker, so a seed never

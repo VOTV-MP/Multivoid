@@ -35,6 +35,11 @@ void Install(coop::net::Session& session);
 // thread, on the event_feed drain.
 void ConnectReplayForSlot(int slot);
 
+// HOST, at a joiner's first world-ready, before its slot is marked ready: the lanes that keep a list behind a
+// poll tell the peers ready now what it holds, so the joiner gets it by the seed of the replay above and
+// nothing twice. Game thread, on the reliable drain. Lives in connect_replay.cpp.
+void BeforeSlotReady();
+
 // CLIENT -> HOST (slot 0) connect edge: announce LOCAL flashlight state so
 // the host can show it on our puppet; send the save-transfer request if this
 // join armed one (menu-mode browser join); open OUR world-ready send gate

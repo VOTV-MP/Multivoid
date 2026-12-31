@@ -78,6 +78,11 @@ void OnDisconnectSlot(int peerSlot);
 // row moves to the tail on the mirrors, which is cosmetic.
 void Tick();
 
+// HOST, at a joiner's first world-ready, before its slot is marked ready: one poll now, so the peers ready then
+// are told what the list holds and the joiner gets it by its seed. Nothing while the list is away or unread.
+// Returns the list's row count, -1 when it did not poll. Game thread.
+int32_t Flush();
+
 // Wire ingest: one chunk of an appended row, the laptop photo with it (signal_wire says when it
 // cannot ride).
 void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);

@@ -304,6 +304,12 @@ bool Replay(RP::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, cons
 // A seed reads the list once it can be read and the lane has read it.
 bool SeedHere() { return UE::EnsureResolved() && Listed() >= 0 && g_primed; }
 
+// The rows the shadow holds that no peer has been told of: the next poll broadcasts them.
+void SeedUntold(std::map<uint64_t, int32_t>& out) {
+    for (const ShadowRow& srow : g_shadow)
+        if (!srow.sent && srow.hash != 0) ++out[srow.hash];
+}
+
 bool SeedHashArray(std::map<uint64_t, int32_t>& out) {
     if (!UE::EnsureResolved()) return false;
     const int32_t n = UE::EmailCount();
@@ -360,8 +366,8 @@ int SeedForwardLine(coop::net::Session* s, int peerSlot, RP::Kind kind, const st
 }
 
 constexpr coop::join_seed::LaneAdapter kSeedAdapter{
-    "email_sync", &SeedHashArray, nullptr, &SeedSendAppendToSlot, &SeedSendDeleteToSlot,
-    &SeedPen, &SeedForwardLine, nullptr, nullptr};
+    "email_sync", &SeedHashArray, nullptr, &SeedUntold, &SeedSendAppendToSlot,
+    &SeedSendDeleteToSlot, &SeedPen, &SeedForwardLine, nullptr, nullptr};
 coop::join_seed::Seeder g_seeder{kSeedAdapter};
 bool SeedOwed() { return g_seeder.HasOwed(); }
 
@@ -403,21 +409,11 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
 }
 
-void Tick() {
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running()) return;
-    if (!UE::EnsureResolved()) return;
-    // The pen drains first, every tick, not at the poll rate, once the lane has settled (primed encodes count
-    // stability, not bare engine resolve: after a mid-session travel the array resolves while still filling). A
-    // held delete's append may be among the lines, so the held deletes keep no clock while any waits or the
-    // lane can take none, and get a full hold again after.
-    if (!Unsettled()) g_pen.Drain(&Replay, kDrainPerTick);
-    const auto now = Clock::now();
-    g_pen.TickDeletes(Parking(), now);
-    g_refusals.Flush(now);  // a burst's summed line once its window has passed
-    if (now < g_nextPoll) return;
-    g_nextPoll = now + kPollInterval;
+namespace {
 
+// One pass over the list: the shadow meets it, what is new or gone goes to the peers ready now, a held delete
+// that finds its row applies, and an owed seed runs. The 1 Hz poll, and the flush before a slot is ready.
+void Poll(coop::net::Session* s, Clock::time_point now) {
     // The join-episode boundary: while this client is inside its own join world load, the email
     // array is torn down and re-materialised by the load, not by any player verb, so the shadow
     // must never prime against or diff across that window. Otherwise a mid-load prime latches onto
@@ -616,10 +612,11 @@ void Tick() {
             if (srow.sent) continue;
             // No world-ready receiver is vacuous success: every absent peer gets this row through
             // the save and the seed, and retrying across a future ready edge delivered a row the
-            // joiner had already loaded from its save. Asked before the send, so a broadcast
-            // nobody could receive is not sent; a peer lost between this check and the send is
-            // still refused once (a net-thread disconnect), and the next poll counts the row as
-            // sent.
+            // joiner had already loaded from its save. The flush before a slot is ready runs
+            // while the joiner is not one of the ready, so what it sends never reaches that
+            // joiner twice. Asked before the send, so a broadcast nobody could receive is not
+            // sent; a peer lost between this check and the send is still refused once (a
+            // net-thread disconnect), and the next poll counts the row as sent.
             if (!s->AnyWorldReadyPeer()) { srow.sent = true; continue; }
             UE::Row r;
             if (!UE::ReadRow(static_cast<int32_t>(i), r)) {
@@ -630,6 +627,32 @@ void Tick() {
             srow.sent = true;
         }
     }
+}
+
+}  // namespace
+
+void Tick() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running()) return;
+    if (!UE::EnsureResolved()) return;
+    // The pen drains first, every tick, not at the poll rate, once the lane has settled (primed encodes count
+    // stability, not bare engine resolve: after a mid-session travel the array resolves while still filling). A
+    // held delete's append may be among the lines, so the held deletes keep no clock while any waits or the
+    // lane can take none, and get a full hold again after.
+    if (!Unsettled()) g_pen.Drain(&Replay, kDrainPerTick);
+    const auto now = Clock::now();
+    g_pen.TickDeletes(Parking(), now);
+    g_refusals.Flush(now);  // a burst's summed line once its window has passed
+    if (now < g_nextPoll) return;
+    g_nextPoll = now + kPollInterval;
+    Poll(s, now);
+}
+
+int32_t Flush() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || !SeedHere()) return -1;
+    Poll(s, Clock::now());
+    return Listed();
 }
 
 void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {

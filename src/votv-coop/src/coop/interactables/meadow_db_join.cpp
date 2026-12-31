@@ -98,8 +98,8 @@ const char* SeedOrder(coop::net::Session* s, int peerSlot, const coop::join_seed
 }
 
 constexpr coop::join_seed::LaneAdapter kSeedAdapter{
-    "meadow_db", &SeedHashArray, &SeedMask, &SeedSendAppendToSlot, &SeedSendDeleteToSlot,
-    &I::Pen, &SeedForwardLine, &I::OpCounter, &SeedOrder};
+    "meadow_db", &SeedHashArray, &SeedMask, /*Untold=*/nullptr, &SeedSendAppendToSlot,
+    &SeedSendDeleteToSlot, &I::Pen, &SeedForwardLine, &I::OpCounter, &SeedOrder};
 coop::join_seed::Seeder g_seeder{kSeedAdapter};
 
 }  // namespace

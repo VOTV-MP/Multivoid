@@ -43,6 +43,10 @@ struct LaneAdapter {
     // line count at the cut. Null when the lane has no waiting lines of its own.
     void (*Mask)(int peerSlot, uint64_t opAtCut, std::map<uint64_t, int32_t>& delta);
 
+    // The rows of the list that no peer has been told of: the lane's next poll broadcasts them, so the
+    // seed leaves them out. Null when the lane's writers tell at once.
+    void (*Untold)(std::map<uint64_t, int32_t>& out);
+
     // Send `count` append copies of the row whose content hash is `hash` to
     // `peerSlot`. Returns the number actually sent (a raced-away row -- the
     // store moved since capture -- legitimately sends 0).
@@ -84,10 +88,12 @@ public:
 
     // The ready edge: send the difference to the joiner, consuming the snapshot; while the list is
     // away (`listHere` false: it cannot be read, or the lane has not read it) the seed is owed
-    // instead. Called from subsystems::ConnectReplayForSlot, which runs in the
-    // SAME drain case that flips MarkSlotWorldReady, so no game-thread-authored broadcast can
-    // interleave. The no-snapshot warning fires once per slot, because a cave-travel re-announce
-    // re-runs the replay with no snapshot.
+    // instead. Called from subsystems::ConnectReplayForSlot, in the SAME drain
+    // case that runs BeforeSlotReady (the lanes tell the ready peers all their lists hold) and then
+    // MarkSlotWorldReady, so no game-thread-authored broadcast comes between: what was told before is
+    // not told to the joiner, and the seed reads the list. A row a refused send left untold is left out
+    // (Untold); the next poll broadcasts it to all, the joiner included. The no-snapshot warning fires
+    // once per slot, because a cave-travel re-announce re-runs the replay with no snapshot.
     void SeedForSlot(coop::net::Session* s, int peerSlot, bool listHere);
 
     // Whether a seed waits for the list.
@@ -123,7 +129,7 @@ private:
 };
 
 // Deterministic delta-math selftest (engine-free): multiset counts, gap-deletion,
-// both-signs. Logs "join_seed selftest: PASS|FAIL ..." lines; returns pass.
+// both-signs, untold rows. Logs "join_seed selftest: PASS|FAIL ..." lines; returns pass.
 // Run in the smoke via VOTVCOOP_RUN_SEED_SELFTEST=1.
 bool RunSelfTest();
 

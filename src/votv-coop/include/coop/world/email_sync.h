@@ -64,6 +64,11 @@ void OnDisconnectSlot(int peerSlot);
 // since fresh allocations mean fresh instance keys and the diff must never cross a reload.
 void Tick();
 
+// HOST, at a joiner's first world-ready, before its slot is marked ready: one poll now, so the peers ready then
+// are told what the list holds and the joiner gets it by its seed. Nothing while the list is away or unread:
+// it never primes. Returns the list's row count, -1 when it did not poll. Game thread.
+int32_t Flush();
+
 // Wire ingest: one chunk of an appended row (assembly + apply). The append is HOST-AUTHORED --
 // every addEmail site is world, story or system authored, so a client is not an email authority --
 // and this kind is therefore not relayed: a chunk arriving at the host from a client slot is a

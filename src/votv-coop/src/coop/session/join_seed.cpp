@@ -10,11 +10,14 @@
 namespace coop::join_seed {
 namespace {
 
-// The seed's difference per content hash, the list minus the snapshot: above zero that many copies to
-// append, below zero that many to delete. Kept in one map so the lines go out in hash order.
+// The seed's difference per content hash, the list without its untold rows, minus the snapshot: above
+// zero that many copies to append, below zero that many to delete. Kept in one map so the lines go out in
+// hash order.
 std::map<uint64_t, int32_t> Plan(const std::map<uint64_t, int32_t>& live,
+                                 const std::map<uint64_t, int32_t>& untold,
                                  const std::map<uint64_t, int32_t>& snap) {
     std::map<uint64_t, int32_t> delta = live;
+    for (const auto& [h, c] : untold) delta[h] -= c;
     for (const auto& [h, c] : snap) delta[h] -= c;
     return delta;
 }
@@ -118,7 +121,9 @@ void Seeder::Send(coop::net::Session* s, int peerSlot, size_t upTo) {
         return;
     }
 
-    std::map<uint64_t, int32_t> delta = Plan(cur, snap.counts);
+    std::map<uint64_t, int32_t> untold;
+    if (a_.Untold) a_.Untold(untold);
+    std::map<uint64_t, int32_t> delta = Plan(cur, untold, snap.counts);
     if (a_.Mask) a_.Mask(peerSlot, snap.opAt, delta);
 
     Sent sent;
@@ -150,12 +155,13 @@ void Seeder::Reset() {
 }
 
 bool RunSelfTest() {
-    // Engine-free: the plan of six cases covering multiset counts, gap append and deletion, a
-    // net-zero edit, and both signs at once.
+    // Engine-free: the plan of eight cases covering multiset counts, gap append and deletion, a
+    // net-zero edit, both signs at once, and rows not yet told.
     struct Case {
         const char* name;
         std::map<uint64_t, int32_t> snap, cur;
         std::map<uint64_t, int32_t> wantAppend, wantDelete;
+        std::map<uint64_t, int32_t> untold{};
     };
     const Case cases[] = {
         {"gap-append", {{1, 1}}, {{1, 1}, {2, 1}}, {{2, 1}}, {}},
@@ -164,11 +170,13 @@ bool RunSelfTest() {
         {"multiset-remove-one-of-two", {{7, 2}}, {{7, 1}}, {}, {{7, 1}}},
         {"net-zero-author-and-delete", {{1, 1}}, {{1, 1}}, {}, {}},
         {"both-signs", {{1, 2}, {2, 1}}, {{1, 1}, {3, 1}}, {{3, 1}}, {{1, 1}, {2, 1}}},
+        {"untold-new-row-left-out", {{1, 1}}, {{1, 1}, {2, 1}, {3, 1}}, {{2, 1}}, {}, {{3, 1}}},
+        {"untold-row-the-save-holds-deleted", {{1, 1}, {2, 1}}, {{1, 1}, {2, 1}}, {}, {{2, 1}}, {{2, 1}}},
     };
     bool pass = true;
     for (const Case& c : cases) {
         std::map<uint64_t, int32_t> gotA, gotD;
-        for (const auto& [h, d] : Plan(c.cur, c.snap)) {
+        for (const auto& [h, d] : Plan(c.cur, c.untold, c.snap)) {
             if (d > 0) gotA[h] = d;
             else if (d < 0) gotD[h] = -d;
         }
@@ -176,7 +184,7 @@ bool RunSelfTest() {
         if (!ok) pass = false;
         UE_LOGI("join_seed selftest: %s %s", ok ? "PASS" : "FAIL", c.name);
     }
-    UE_LOGI("join_seed selftest: %s (6 cases)", pass ? "ALL PASS" : "FAILURES");
+    UE_LOGI("join_seed selftest: %s (8 cases)", pass ? "ALL PASS" : "FAILURES");
     return pass;
 }
 
