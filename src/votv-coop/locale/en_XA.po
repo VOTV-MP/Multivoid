@@ -483,6 +483,14 @@ msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
 #, c-format
+msgid "%s is dead now."
+msgstr "[[%s is dead now.]]"
+
+#, c-format
+msgid "%s is not in this world now."
+msgstr "[[%s is not in this world now.]]"
+
+#, c-format
 msgid "%s is muted"
 msgstr "[[%s is muted]]"
 
@@ -3244,6 +3252,9 @@ msgstr "[[The game is not ready for that yet. Try again in a moment.]]"
 msgid "The game is shutting down."
 msgstr "[[The game is shutting down.]]"
 
+msgid "The game made no lightning."
+msgstr "[[The game made no lightning.]]"
+
 msgid "The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game."
 msgstr "[[The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game.]]"
 
@@ -3504,6 +3515,10 @@ msgstr "[[The join failed before it started. The log has the error.]]"
 
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "[[The language of the mod's texts. Automatic follows the game's language. A change applies at once.]]"
+
+#, c-format
+msgid "The lightning for %s is called off."
+msgstr "[[The lightning for %s is called off.]]"
 
 msgid "The list could not be loaded. Open the tab again to retry."
 msgstr "[[The list could not be loaded. Open the tab again to retry.]]"

@@ -127,6 +127,7 @@
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/bring_limit.h"
 #include "coop/moderation/cremate.h"  // the /cremate trips: listeners, the pump, a leaver, the session end
+#include "coop/moderation/lightning_verdict.h"  // the host's own strikes at a player
 #include "coop/interactables/upgrade_sync.h"
 #include "coop/interactables/turbine_sync.h"
 #include "coop/world/flood_sync.h"   // the basement flood, the host's
@@ -398,6 +399,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
     coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten
     coop::storm_target::OnDisconnect();
+    coop::lightning_verdict::OnDisconnect();  // what is still owed stays in its file
     coop::broom_push::OnDisconnect();  // forget pushes not yet handed on
     coop::puppet_carry_drive::OnDisconnect();  // drop all puppet-held clump drives
     coop::element::bind_wait::Clear("disconnect");  // the messages waiting for a bind go with the session

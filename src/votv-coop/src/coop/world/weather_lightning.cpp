@@ -16,6 +16,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/lightning_strike.h"
 
@@ -128,6 +129,10 @@ void Install(coop::net::Session* session) {
     if (!sg::WatchName(kRowStrikeBeginPlay, kStrikeTag, &OnStrikePre, &OnStrikePost))
         UE_LOGE("weather: the script gate refused the watch on lightningStrike_C.ReceiveBeginPlay -- the host's "
                 "strikes do not cross, and a client's own strikes act on its world");
+}
+
+bool StrikeAt(const ue_wrap::FVector& at) {
+    return TryResolve() && ue_wrap::engine::SpawnActor(g_lightningStrikeClass, at) != nullptr;
 }
 
 void OnDisconnect() {

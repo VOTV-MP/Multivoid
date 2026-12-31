@@ -609,6 +609,16 @@ msgstr "%s тоже включает и выключает. WASD -- движен
 msgid "%s can't be used now."
 msgstr "%s сейчас нельзя использовать."
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is dead now."
+msgstr "Игрок %s сейчас мёртв."
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is not in this world now."
+msgstr "Игрока %s сейчас нет в этом мире."
+
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
 msgid "%s is muted"
@@ -4251,6 +4261,10 @@ msgstr "Игра ещё не готова к этому. Попробуйте ч
 msgid "The game is shutting down."
 msgstr "Игра завершает работу."
 
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "The game made no lightning."
+msgstr "Игра не создала молнию."
+
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game."
 msgstr "Игра открывает это меню только в песочнице. Если включить, удержание его клавиши открывает меню и здесь; при подключении к игре и выходе из неё переключатель снова выключается."
@@ -4595,6 +4609,11 @@ msgstr "Подключиться не удалось ещё на старте. �
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "Язык текстов мода. «Автоматически» — как в игре. Изменение применяется сразу."
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "The lightning for %s is called off."
+msgstr "Молнии отменены: %s."
 
 #: src/ui/skins_screen/catalog_page.cpp
 msgid "The list could not be loaded. Open the tab again to retry."

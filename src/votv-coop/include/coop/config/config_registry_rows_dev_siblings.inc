@@ -302,6 +302,8 @@
 #include "coop/config/config_registry_rows_dev_vacuum.inc"
 // The drill of the sound device ids kept for the game: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_sound_devices.inc"
+// The drill of the lightning a host owes a player, and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_lightning_verdict.inc"
 // The drill of the ends the engine tells four lanes, and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_ends.inc"
 // The drill of the game-over sequence a revive ends: its own file, one concept.

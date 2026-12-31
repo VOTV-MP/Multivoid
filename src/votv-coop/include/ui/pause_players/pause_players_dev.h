@@ -32,7 +32,7 @@ int  PageIndex();            // the page's index in the menu's switcher, -1 befo
 
 void* PlayersButton();       // the injected button, null before the first enterPause in a session
 void* CardButton(int rank);  // the card showing `rank` in the window, null outside it
-void* BandButton(int which); // 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban, 6 stuck
+void* BandButton(int which); // 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban, 6 stuck, 7 lightning, 8 owed lightning
 // Whether that button stands on the page: its cell and its row, as the widgets hold their visibility. And the two
 // buttons for everyone's row, and the divider over it.
 bool BandShown(int which);
@@ -91,6 +91,7 @@ std::wstring CardMark(int rank);
 // the card of `rank` holds.
 void OpenPage();
 void PickCard(int rank);
+void PressBand(int which);   // the handler of a band button (BandButton's numbers), as its click runs it
 std::wstring SkinLine();
 bool NotHereShown();
 void* CardPicture(int rank);

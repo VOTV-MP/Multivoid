@@ -64,7 +64,7 @@ graphs, so the script-body gate watches the strike's own begin play on both role
 (`coop/world/weather_lightning`). The host sends where its begin play put it. On a client every
 strike, the host's copy or one the client's own game bore, begins with the game's two switches for
 a strike's damage and blast written (`ue_wrap/world/lightning_strike`), so it is bolt, light,
-sound and flash only; the client takes the blast once, from the host's explosion `[?]`. The outside
+sound and flash only; the client takes the blast once, from the host's explosion `[?]`. The host can strike a player too (`coop/moderation/lightning_verdict`). The outside
 church's roll that throws a storm's strikes is the host's too, and it is thrown around one player
 picked per roll, so the rate stays one world's (`coop/world/storm_target`); a client's own roll is
 refused `[?]`. A player in a visited map (the backrooms) is not picked, and with no player in the
@@ -561,4 +561,5 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the Cookier | `coop/world/cookier_sync` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
+| tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the lightning strike drill, `coop/dev/strike_drill` (`strike_drill`, red arms in `strike_red`; its rig proof is owed `[?]`); the lightning rod drill, `coop/dev/rod_strike_drill` (reds in `rod_strike_red`); the lightning a host owes a player, `coop/dev/lightning_verdict_drill` (its red in `lightning_verdict_red`); the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the lightning strike drill, `coop/dev/strike_drill` (`strike_drill`, red arms in `strike_red`; its rig proof is owed `[?]`); the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |

@@ -515,6 +515,7 @@ void OnPauseFrame(void* menu) {
     // the second a painted answer runs out. When one moved the block has repainted, and the list's moderator marks are
     // read again.
     if (rights_block::Follow()) Redraw(M::ApplyModerators());
+    detail::BandFollow();
     ++g_seen.frames;
     if (ui::skin_thumbs::Pending() == 0) return;
     ui::skin_thumbs::Tick(true);

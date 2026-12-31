@@ -262,7 +262,7 @@ the asked-for pictures have arrived, how many failed if any did, and the bytes (
 The Players page is where the roster is read and acted on: the pause menu's own **Players** button opens it (`ui/pause_players/`).
 A card per player (nickname in its colour, skin picture, link and ping) lists the rows, host first; a row is picked by player
 number, so a slot that changes hands drops the pick. For the picked player the viewer gets only the buttons their grants allow
-(teleport to, bring here, kick, ban, and for the host restore vitals and cremate); none of those acts on the viewer's own
+(teleport to, bring here, kick, ban, and for the host restore vitals, cremate and the two lightning buttons); none of those acts on the viewer's own
 row, which has one button instead, **I am stuck**, for every player of a co-op game, with cheats on or off: it puts the player's own body
 on the nearest safe floor, and the line under the buttons says whether it did `[?]`. Ban opens a window that asks before it acts: a reason, and whether the player's address is refused too
 (`ui/moderation_window`) `[?]`; the crematorium takes a second press. Each acts through the same command line a typed command would

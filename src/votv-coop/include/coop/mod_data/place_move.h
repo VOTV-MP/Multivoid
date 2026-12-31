@@ -3,6 +3,7 @@
 //
 // The group, with what its owners make beside them: multivoid.ini (coop/config), content_servers.txt
 // (coop/content_policy/server_memory), multivoid-players.txt (coop/moderation/seen_players),
+// multivoid-lightning.txt (coop/moderation/lightning_list),
 // multivoid_identity* (coop/net/identity_key_file: the key, an account's own key, .foreign-<time> set asides),
 // multivoid_servers\** (coop/server_profile and what it holds), coop_players\** (coop/player: .json, .json.bak,
 // .v3*.json, .unread-<time>, .kept-<time> folders), skins\*.mvskin (coop/skin_file; never skins\built).

@@ -1,7 +1,8 @@
 // ui/pause_players/pause_players_band.cpp -- the Players page's action buttons and its reply line. See ui/pause_players/pause_players.h.
 //
-// Seven buttons in four rows: I am stuck (its own row, on the viewer's own row alone); Teleport to them | Bring them here;
-// Restore vitals | Send to the crematorium... (host only); Kick | Ban.... A hidden button leaves its cell empty, a row with
+// Nine buttons in five rows: I am stuck (its own row, on the viewer's own row alone); Teleport to them | Bring them here;
+// Restore vitals | Send to the crematorium... (host only); Strike with lightning | Lightning x10 when outside (host only);
+// Kick | Ban.... A hidden button leaves its cell empty, a row with
 // nothing shown collapses, and with nothing picked those another player's row could offer show greyed. A press sends a
 // command line through command_sync::Submit (the vitals refill and I am stuck are direct calls), aimed at the picked
 // player's number read from the model's current row. The UI judges nothing: the host's check decides and its reply comes
@@ -10,7 +11,8 @@
 // everyone by the switch); a change of the switch reaches the standing page as a change of the viewer's grants.
 // Ban... opens the ban window (ui/moderation_window), which asks first. The crematorium needs two presses: the first arms
 // the picked player's number; any other press, a pick change, the close, or that row going or changing hands drops the arm,
-// a change of its ping or mic does not. The host's Ban and Unban, from here or the record lists, are told on the reply line.
+// a change of its ping or mic does not. The second lightning button owes the picked player ten strikes, or calls off what they are
+// still owed (coop/moderation/lightning_verdict), and its label follows the list on the standing page. The host's Ban and Unban, from here or the record lists, are told on the reply line.
 // A host's page also has Bring everyone here and Restore everyone's vitals under a divider, enabled while another player is
 // in the list.
 
@@ -21,6 +23,8 @@
 #include "coop/commands/command_sync.h"
 #include "coop/dev/restore_vitals.h"
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/lightning_list.h"
+#include "coop/moderation/lightning_verdict.h"
 #include "coop/moderation/moderation.h"
 #include "coop/permissions/grants_core.h"
 #include "coop/session/local_grants.h"
@@ -65,11 +69,13 @@ namespace LG = coop::session::local_grants;
 using coop::permissions::grants::Projected;
 namespace ST = coop::cheats::self_teleport;
 namespace WCh = coop::cheats::world_cheats;
+namespace LL = coop::lightning_list;
+namespace LV = coop::lightning_verdict;
 
 // The numbers BandButtonOf takes. In the layout, kBtnCount is the empty half of a row.
-enum Btn { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck, kBtnCount };
-constexpr int kRows = 4;
-constexpr Btn kLayout[kRows][2] = {{kStuck, kBtnCount}, {kTp, kTphere}, {kRestore, kCremate}, {kKick, kBan}};
+enum Btn { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck, kBolt, kBoltOwed, kBtnCount };
+constexpr int kRows = 5;
+constexpr Btn kLayout[kRows][2] = {{kStuck, kBtnCount}, {kTp, kTphere}, {kRestore, kCremate}, {kBolt, kBoltOwed}, {kKick, kBan}};
 constexpr float kEveryoneAirPx = 12.f;   // above the divider under Kick | Ban
 
 struct Cell {
@@ -96,6 +102,8 @@ std::array<int, kBtnCount> g_enabled = NoneWritten<kBtnCount>();   // the enable
 std::array<int, kBtnCount> g_visCell = NoneWritten<kBtnCount>();
 std::array<int, kRows> g_visRow = NoneWritten<kRows>();
 int   g_armedLabel = -1;
+int   g_owedLabel = -1;          // the strikes the owed button's label was written for, -1 = as built
+uint32_t g_owedSeen = 0;         // the list's revision the band last showed
 // The host's two buttons for everyone, and the enabled state last written to each.
 enum Everyone { kBringAll, kRestoreAll, kEveryoneCount };
 void* g_everyone[kEveryoneCount] = {};
@@ -119,6 +127,8 @@ const char* LabelOf(Btn b, bool armed) {
     case kKick:    return l10n::T("Kick");
     case kBan:     return l10n::T("Ban...");
     case kStuck:   return l10n::T("I am stuck");
+    case kBolt:    return l10n::T("Strike with lightning");
+    case kBoltOwed: return l10n::T("Lightning x10 when outside");
     default:       return "";
     }
 }
@@ -137,6 +147,8 @@ bool Offered(Btn b, const M::Entry& e, bool hostViewer) {
     case kCremate: return (hostViewer || LG::Has(Projected::Cremate)) && !e.isHost;
     case kKick:    return LG::Has(Projected::Kick) && !e.isHost;
     case kBan:     return LG::Has(Projected::Ban) && !e.isHost;
+    case kBolt:
+    case kBoltOwed: return hostViewer && !e.isHost;
     default:       return false;
     }
 }
@@ -151,6 +163,20 @@ void PaintCremateLabel() {
     if (!g_cell[kCremate].btn || g_armedLabel == armed) return;
     SetLabel(kCremate, armed != 0);
     g_armedLabel = armed;
+}
+
+// The owed button's label: what it would do, or what it would call off; written only when that changes.
+void PaintOwedLabel(const M::Entry* e) {
+    const int left = e ? LV::OwedTo(e->slot) : 0;
+    if (!g_cell[kBoltOwed].btn || g_owedLabel == left || (g_owedLabel < 0 && left == 0)) return;
+    if (left == 0) {
+        SetLabel(kBoltOwed, false);
+    } else if (void* t = U::ChildAt(g_cell[kBoltOwed].btn, 0)) {
+        char said[128];
+        if (l10n::Fmt(said, sizeof(said), l10n::T("Call off the lightning (%d)"), left) < 0) return;
+        E::SetWidgetText(t, Wide(said).c_str());
+    }
+    g_owedLabel = left;
 }
 
 bool MakeCell(void* row, void* donorBtn, Btn b, bool danger, bool second) {
@@ -227,6 +253,29 @@ void AskBanOfRow(const M::Entry& e) {
     AskBan(std::move(t));
 }
 
+void ShowNamed(const char* format, const std::string& nick) {
+    char said[256];
+    const int n = l10n::Fmt(said, sizeof(said), format, nick.c_str());
+    ShowReply(n < 0 ? std::wstring() : Wide(said));
+}
+
+void StrikeNow(const M::Entry& e) {
+    switch (LV::StrikeNow(e.slot)) {
+    case LV::Answer::Struck:   ShowNamed(l10n::T("Lightning struck %s."), e.nick); break;
+    case LV::Answer::NotHere:  ShowNamed(l10n::T("%s is not in this world now."), e.nick); break;
+    case LV::Answer::Dead:     ShowNamed(l10n::T("%s is dead now."), e.nick); break;
+    case LV::Answer::NoStrike: ShowReply(Wide(l10n::T("The game made no lightning."))); break;
+    }
+}
+
+void OweOrCallOff(const M::Entry& e) {
+    if (e.synthetic) return;
+    const bool owed = LV::OwedTo(e.slot) > 0;
+    LV::Owe(e.slot, owed ? 0 : LL::kMost);
+    ShowNamed(owed ? l10n::T("The lightning for %s is called off.")
+                   : l10n::T("Lightning will strike %s 10 times after a minute under the open sky."), e.nick);
+}
+
 void CremateArmOff() {
     g_armCremate = 0;
     PaintCremateLabel();   // a press on the rights block repaints no band, so the label is written here
@@ -253,6 +302,8 @@ void OnBandClicked(void* widget, void*) {
         break;
     case kBan:    AskBanOfRow(*e); break;
     case kStuck:  GetUnstuck(); break;
+    case kBolt:   StrikeNow(*e); break;
+    case kBoltOwed: OweOrCallOff(*e); break;
     case kCremate:
         if (wasCremate || dev::Red("armtwice_crem")) coop::command_sync::Submit("cremate " + target);
         else {
@@ -392,11 +443,17 @@ void BandRefresh() {
         if (g_everyone[i] && g_everyoneOn[i] != (others ? 1 : 0) && U::SetWidgetEnabled(g_everyone[i], others))
             g_everyoneOn[i] = others ? 1 : 0;
     PaintCremateLabel();
+    g_owedSeen = LL::Revision();
+    PaintOwedLabel(e);
     for (int r = 0; r < kRows; ++r) {
         bool some = false;
         for (const Btn b : kLayout[r]) some = some || (b != kBtnCount && shown[b]);
         if (g_row[r]) cache::PutVisible(g_row[r], g_visRow[r], some ? 0 : 1);
     }
+}
+
+void BandFollow() {
+    if (g_owedSeen != LL::Revision()) BandRefresh();
 }
 
 void BandClose() {
@@ -434,6 +491,7 @@ void ForgetBand() {
     g_visCell = NoneWritten<kBtnCount>();
     g_visRow = NoneWritten<kRows>();
     g_armedLabel = -1;
+    g_owedLabel = -1;
 }
 
 void* BandButtonOf(int which) { return (which >= 0 && which < kBtnCount) ? g_cell[which].btn : nullptr; }
@@ -469,4 +527,7 @@ bool BandShown(int which) {
 bool EveryoneRowShown() { return Standing(detail::g_everyoneRow); }
 bool EveryoneDividerShown() { return Standing(detail::g_everyoneRule); }
 unsigned PageButtonsHandled() { return detail::g_handled; }
+void PressBand(int which) {
+    if (void* const button = detail::BandButtonOf(which)) detail::OnBandClicked(button, nullptr);
+}
 }  // namespace ui::pause_players::dev

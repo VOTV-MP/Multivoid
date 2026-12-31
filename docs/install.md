@@ -204,6 +204,7 @@ same folder inside the manager's profile), unless you [chose another](#choosing-
 - `multivoid_servers`, your hosted servers, each with its bans, mutes, rights and action log;
 - `coop_players`, what the players you hosted carried, one folder per save, and the `.kept-` folders with what another
   state replaced;
+- `multivoid-lightning.txt`, the players you [owe lightning](moderation.md), when there were any;
 - `multivoid-players.txt`, the players you have seen, and `content_servers.txt`, your answers about
   what servers offer to download;
 - your own skins (`skins`);

@@ -593,6 +593,16 @@ msgstr ""
 msgid "%s can't be used now."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is dead now."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is not in this world now."
+msgstr ""
+
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
 msgid "%s is muted"
@@ -4209,6 +4219,10 @@ msgstr ""
 msgid "The game is shutting down."
 msgstr ""
 
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "The game made no lightning."
+msgstr ""
+
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game."
 msgstr ""
@@ -4551,6 +4565,11 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "The lightning for %s is called off."
 msgstr ""
 
 #: src/ui/skins_screen/catalog_page.cpp

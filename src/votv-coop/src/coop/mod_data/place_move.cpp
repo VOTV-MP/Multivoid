@@ -16,7 +16,8 @@
 namespace coop::place_move {
 namespace {
 
-constexpr const wchar_t* kFlat[] = {L"multivoid.ini", L"content_servers.txt", L"multivoid-players.txt"};
+constexpr const wchar_t* kFlat[] = {L"multivoid.ini", L"content_servers.txt", L"multivoid-players.txt",
+                                    L"multivoid-lightning.txt"};
 constexpr const wchar_t* kTrees[] = {L"multivoid_servers", L"coop_players"};
 constexpr const wchar_t* kSkins = L"skins";
 constexpr std::wstring_view kKeyStem = L"multivoid_identity";

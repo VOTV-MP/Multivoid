@@ -83,11 +83,12 @@ std::string CommandWordOf(int slot, unsigned short playerNo);
 // The host unbans `id`; the reply line says so, naming `nick`, or reads the command's own line.
 void SubmitUnban(const std::string& id, const std::string& nick);
 void BandRefresh();           // re-evaluates every button from the pick, the viewer's bits and the role
+void BandFollow();            // each frame of the shown page: a changed list of owed lightning refreshes the band
 void BandClose();             // the close work: the arm off, the reply line empty
 void ShowReply(const std::wstring& text);   // the reply line reads `text`
 std::wstring ReplyNow();      // [dev] the reply line as the widget holds it
 void ForgetBand();
-void* BandButtonOf(int which);        // [dev] 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban, 6 stuck
+void* BandButtonOf(int which);        // [dev] 0 tp, 1 tphere, 2 restore, 3 cremate, 4 kick, 5 ban, 6 stuck, 7 lightning, 8 owed lightning
 std::wstring BandLabelNow(int which);  // [dev] a band button's label as the widget holds it (the numbers of BandButtonOf)
 void ReplyOpen();             // registers the reply observer (per open)
 void ReplyClose();

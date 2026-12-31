@@ -63,6 +63,13 @@ the door is left open and the order is never repeated), the cremator would not s
 but the host. It refuses the host, the caller itself, a player who is still joining or not alive, one already on the way, a cremator another trip holds (the refusal names whom it waits for or is busy
 with), and a cremator whose burn volume cannot be watched yet. Other admins holding `multivoid.cremate.notify` are told what was done and how it ended.
 
+The host's Players page also has **Strike with lightning** and **Lightning x10 when outside** for another player (`coop/moderation/lightning_verdict`), no command and
+no right of a friend's. Each strike is the game's own, borne at the player's feet in the host's world, so everyone sees and hears it and its blast hurts whoever is near. The first
+strikes at once, under a roof too. The second owes the player ten strikes: they first spend a whole minute under the open sky, counted anew when they go in before it is over, then are struck
+every second and a half, two owed players in turn. Dead, under a roof or gone, what is left waits and goes on outside; the button then reads **Call off the lightning (n)**. What is owed
+lies in `multivoid-lightning.txt` in the [mod's folder](install.md#your-files), a line per player, `<nick> <strikes>`, the nick in any case and no number meaning ten; the host may write
+it by hand while the game is closed (`coop/moderation/lightning_list`). A nick is no proof of who somebody is: whoever joins under it is struck `[?]` (`lightning_verdict_drill`).
+
 The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv user <who> permission set <node> [true|false]`, `/mv user <who> parent add <group>`,
 `/mv group <name> permission set ...`, `/mv creategroup <name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them all. The host can run every
 one; a friend runs the ones the host granted (`multivoid.mv.user.permission.set` and its siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of
@@ -163,6 +170,6 @@ grant bits, so the rights they were given while away are in force from the join.
 | Concept | Files |
 |---|---|
 | the roster | `coop/player/roster_ledger`, `coop/player/roster` |
-| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
+| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/lightning_verdict`, `coop/moderation/lightning_list`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
 | rights | `coop/permissions/permission_host`, `coop/permissions/rights_lines`, `coop/permissions/rights_view`, `coop/permissions/rights_told`, `coop/commands/mv_rights`, `ui/pause_players/pause_players_rights` |
 | cheats | `coop/cheats/cheat_rights`, `coop/cheats/cheat_request`, `coop/cheats/sandbox_gate` |

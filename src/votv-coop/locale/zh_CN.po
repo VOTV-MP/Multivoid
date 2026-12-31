@@ -587,6 +587,16 @@ msgstr "%s 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shif
 msgid "%s can't be used now."
 msgstr "%s 现在无法使用。"
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is dead now."
+msgstr "%s 现在已死亡。"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is not in this world now."
+msgstr "%s 现在不在这个世界里。"
+
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
 msgid "%s is muted"
@@ -4221,6 +4231,10 @@ msgstr "游戏还没准备好。请稍后再试。"
 msgid "The game is shutting down."
 msgstr "游戏正在关闭。"
 
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "The game made no lightning."
+msgstr "游戏没有生成闪电。"
+
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "The game opens this menu only in Sandbox. With this on, holding its key opens it here too; it goes off again when you join or leave a game."
 msgstr "游戏只在沙盒模式中打开这个菜单。开启后，按住它的按键在这里也能打开；加入或离开游戏时会重新关闭。"
@@ -4563,6 +4577,11 @@ msgstr "加入还没开始就失败了。错误信息见日志。"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "The language of the mod's texts. Automatic follows the game's language. A change applies at once."
 msgstr "模组文字的语言。“自动”跟随游戏语言。更改立即生效。"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "The lightning for %s is called off."
+msgstr "已取消对 %s 的闪电。"
 
 #: src/ui/skins_screen/catalog_page.cpp
 msgid "The list could not be loaded. Open the tab again to retry."

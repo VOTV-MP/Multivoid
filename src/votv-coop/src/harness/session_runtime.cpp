@@ -23,6 +23,7 @@
 #include "coop/dispatch/event_feed.h"
 #include "coop/items/player_inventory_sync.h"
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/lightning_list.h"
 #include "coop/moderation/mute_list.h"
 #include "coop/moderation/moderation.h"
 #include "coop/moderation/seen_players.h"
@@ -274,6 +275,8 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
         // The seen-players registry, host bookkeeping on any topology (on a relayed or unknown
         // path a record keeps the address it last had, and none if it never had one).
         coop::seen_players::Load();
+        // The players the host owes lightning: what an earlier game left of it, or what was written by hand.
+        coop::lightning_list::Load();
         // The ban list, on every topology: read from the hosted server's folder, and asked at the
         // identity proof, which both transports pass.
         coop::ban_list::Load(serverDir);

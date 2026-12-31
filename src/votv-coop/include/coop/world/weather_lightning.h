@@ -10,6 +10,7 @@
 #pragma once
 
 namespace coop::net { class Session; struct LightningStrikePayload; }
+namespace ue_wrap { struct FVector; }
 
 namespace coop::weather_lightning {
 
@@ -19,6 +20,10 @@ void Install(coop::net::Session* session);
 // A client's copy of the host's strike, borne at the wire's location. Nothing while this player is on another map. The
 // host-only sender check is the world event dispatcher's. Game thread.
 void Apply(const coop::net::LightningStrikePayload& payload);
+
+// HOST: a strike of this world's own at `at`, damage and blast and all, which every client is shown as any other. False when none
+// could be spawned. Game thread.
+bool StrikeAt(const ue_wrap::FVector& at);
 
 // Session end: the session pointer and the said-once latches go.
 void OnDisconnect();

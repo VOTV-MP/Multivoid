@@ -22,6 +22,7 @@ const wchar_t* const kSeeded[] = {
     L"multivoid.ini",
     L"content_servers.txt",
     L"multivoid-players.txt",
+    L"multivoid-lightning.txt",
     L"multivoid_identity.key",
     L"multivoid_identity.key.foreign-20260101T000000000Z",
     L"multivoid_servers\\abc\\permissions.json",
