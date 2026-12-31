@@ -7,10 +7,12 @@
 // be another's is refused before the sit. Each other peer hangs the sitter's body on its own copy of the prop
 // (coop/player/puppet_seat), at once or when that copy is bound.
 //
-// The host stands a sitter up when another player takes the prop in hand. An ATV's seats are coop/interactables/atv_passenger's.
-// Game thread.
+// The host stands a sitter up when another player takes the prop in hand. A host with nobody connected has its seat filed, not
+// judged, and keeps it when its last guest leaves. An ATV's seats are coop/interactables/atv_passenger's. Game thread.
 
 #pragma once
+
+#include "coop/session/disconnect_edge.h"
 
 #include <cstdint>
 
@@ -28,7 +30,7 @@ void OnState(const coop::net::ChairSeatPayload& p);                  // CLIENT
 void OnBound(uint32_t eid);                                          // a copy of a prop was bound: its sitters take their seats
 void SendJoin(int slot);                                             // HOST: every seat taken, ahead of the joiner's props
 void OnPeerLeft(uint8_t slot);
-void OnDisconnect();
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 struct Seat {
     uint32_t eid = 0;   // the prop's element id, 0 = none

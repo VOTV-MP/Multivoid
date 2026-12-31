@@ -297,7 +297,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::atv_riders::OnDisconnect(edge);  // after the lane's end, so the seat table's exits reached the riders' subscribers
     coop::atv_passenger_judge::OnDisconnect();  // the riders seen dead or fallen
     coop::atv_passenger::OnDisconnect(edge);  // a session end stands a seated rider up; on LastPeerLeft the host keeps its seat
-    coop::chair_seat::OnDisconnect();  // who sat where
+    coop::chair_seat::OnDisconnect(edge);  // who sat where; on LastPeerLeft the host keeps its own seat
     coop::drone_sync::OnDisconnect();
     coop::order_sync::OnDisconnect();
     coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the awaited asks and the cached gun

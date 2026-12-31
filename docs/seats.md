@@ -12,6 +12,10 @@ own sit and stand are read as the game runs them; a client asks, and a sit on a 
 of reach is undone with a line that says why. Every other peer hangs the body on its own copy of the prop, as on an ATV
 (`puppet_seat`), and a copy bound later takes it then. A prop another player takes in hand stands its sitter up. `[?]`
 
+The host judges a client's sits at a hand's pace: past it the newest one waits for its turn and the older ones are dropped,
+and a stand withdraws the one that waits. A host with nobody connected has its own seat filed without judging, and keeps it
+when its last guest leaves. `[?]`
+
 ## Who owns what
 
 | State | Owner | Shape |
@@ -28,7 +32,7 @@ of reach is undone with a line that says why. Every other peer hangs the body on
 ## Late join
 
 A joining peer is sent every taken seat when its world is up, ahead of the props, and a seat waits for the joiner's copy of
-its prop `[?]`.
+its prop. A seat the host took while it was alone is among them `[?]`.
 
 ## How to check it
 

@@ -5,13 +5,14 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
-#include "coop/net/intent_bucket.h"
+#include "coop/net/latest_wins.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_seat.h"
+#include "coop/player/roster_ledger.h"
 #include "coop/props/prop_act_lines.h"
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_hold.h"
@@ -51,16 +52,17 @@ constexpr int kTagSit = 0x43485354, kTagUnsit = 0x43485553;   // 'CHST', 'CHUS'
 constexpr int kSlots = coop::players::kMaxPeers;
 constexpr wchar_t kKeyPrefix[] = L"chair:";
 constexpr float kReachCm = 400.f;                    // the game's use reaches 250 cm, and a sofa's root is not its cushion
-constexpr int kPlacedTicks = 3;                      // the game's sit places the player in the next frame's latent pass
-constexpr N::IntentBudget kBudget{8.f, 2.f};         // a hand's pace: a sit and a stand
+constexpr N::IntentBudget kBudget{8.f, 2.f};         // a hand's pace of sits; past it the newest one waits
+
+// HOST: a client's newest sit and its pace, one struct so both clear with the slot's occupant.
+struct PendingAsk { Seat seat; N::LatestWins pace; };
 
 N::Session* g_session = nullptr;
 bool g_watched = false;
 Seat g_seats[kSlots];         // the host's word on each slot, on every peer
 Seat g_mine;                  // this player's own seat, as it was last told to the host
 bool g_standOwed = false;     // this player is to be stood up once the game's sit has placed it
-int g_ticksSat = 0;           // ticks since this player's last sit, up to kPlacedTicks
-N::IntentBucket g_budget[kSlots];
+coop::roster_ledger::PerSlotState<PendingAsk> g_asks;
 N::RefusalTally g_refusals{"chair_seat"};
 
 // [dev] the chair drill's red arms (chair_red).
@@ -144,23 +146,24 @@ void File(int slot, const Seat& now) {
     if (Connected()) g_session->SendReliable(N::ReliableKind::ChairSeatState, &p, sizeof(p));
 }
 
-// This player stands up, from Tick once the game's sit has placed it: a stand before that would be undone.
+// This player stands up once the game's sit has placed it, attached to the prop: a stand before that would be undone.
 void StandMe() {
     void* const me = coop::players::Registry::Get().Local();
     void* on = nullptr;
     void* parent = nullptr;
     g_standOwed = me && E::ReadMainPlayerSittingOn(me, on) && on && !ue_wrap::atv::IsAtv(on);
-    if (!g_standOwed || g_ticksSat < kPlacedTicks || !E::GetAttachParentActor(me, parent) || parent != on) return;
+    if (!g_standOwed || !E::GetAttachParentActor(me, parent) || parent != on) return;
     g_standOwed = false;
     const bool ran = ue_wrap::atv_passenger_seat::Unsit(me);
     UE_LOGI("chair_seat: this player is stood up (ran=%d)", ran ? 1 : 0);
 }
 
-// HOST: `slot` may not sit, or sit on, at `seat`.
+// HOST: `slot` may not sit, or sit on, at `seat`. Said once: the host's own by a log line, a guest's by the tally.
 void Refuse(int slot, const Seat& seat, PropActReason why, const char* told) {
-    UE_LOGI("chair_seat: HOST slot %d may not sit on prop eid=%u, seat %u: %s", slot, seat.eid, static_cast<unsigned>(seat.box), told);
     File(slot, Seat{});
     if (slot == Me()) {
+        UE_LOGI("chair_seat: HOST slot %d may not sit on prop eid=%u, seat %u: %s", slot, seat.eid,
+                static_cast<unsigned>(seat.box), told);
         coop::prop_act_lines::ShowRefusal(static_cast<uint8_t>(why));
         StandMe();
         return;
@@ -176,7 +179,7 @@ void Judge(int slot, const Seat& seat) {
     void* const prop = ActorOf(seat.eid);
     if (!prop || !SB::At(prop, seat.box)) return Refuse(slot, seat, PropActReason::Gone, "no such seat");
     if (TakenByOther(seat, slot)) return Refuse(slot, seat, PropActReason::Held, "the seat is another's");
-    if (!Red("held") && coop::prop_hold::HeldByOther(prop, slot))
+    if (coop::prop_hold::HeldByOther(prop, slot))
         return Refuse(slot, seat, PropActReason::Held, "the prop is in another's hand");
     if (slot != Me()) {
         const auto s = static_cast<uint8_t>(slot);
@@ -189,17 +192,18 @@ void Judge(int slot, const Seat& seat) {
 }
 
 // This player's own seat, read as it stands: the host files it, a client tells the host. The same seat again is no news.
+// A host with nobody connected files it unjudged: there is no other sitter and no other hand to judge it against.
 void TellMine(void* me) {
+    if (!g_session || !g_session->running()) return;
     const Seat now = Sitting(me);
     if (now == g_mine) return;
     const Seat was = g_mine;
     g_mine = now;
     g_standOwed = false;
-    g_ticksSat = 0;
     if (Red("tell")) return;
     if (Hosting()) {
-        if (now.eid) Judge(Me(), now);
-        else File(Me(), Seat{});
+        if (now.eid && Connected()) Judge(Me(), now);
+        else File(Me(), now);
         return;
     }
     if (!now.eid && Red("stand")) return;
@@ -246,12 +250,15 @@ void Install(N::Session* session) {
 void Tick() {
     if (!Connected()) return;
     if (g_refusals.Open()) g_refusals.Flush(N::RefusalTally::Clock::now());
-    if (g_ticksSat < kPlacedTicks) ++g_ticksSat;
     if (g_standOwed) StandMe();
     if (!Hosting()) return;
     for (int i = 0; i < kSlots; ++i) {
+        // A sit past its sender's pace is judged when its token comes, the prop looked for again then.
+        if (g_asks[i].pace.Owed() && g_asks[i].pace.Due(kBudget, N::NowMs())) Judge(i, g_asks[i].seat);
         const Seat s = g_seats[i];
         if (!s.eid) continue;
+        // "Held" has four sources and no one event announces it (coop/props/prop_hold), so each taken seat is asked every
+        // tick; the prop is looked up for that test anyway, so its end needs no listener.
         void* const prop = ActorOf(s.eid);
         if (!prop) File(i, Seat{});   // the game's own stand-up runs where the sitter is
         else if (!Red("hand") && coop::prop_hold::HeldByOther(prop, i)) Refuse(i, s, PropActReason::Held, "another took the prop in hand");
@@ -262,12 +269,14 @@ void OnAsk(int slot, const N::ChairSeatPayload& p) {
     UE_ASSERT_GAME_THREAD("chair_seat::OnAsk");
     if (!Hosting() || slot <= 0 || slot >= kSlots) return;
     const Seat seat{p.eid, p.box};
-    if (p.op == N::kChairStand) {   // never refused: it frees
+    PendingAsk& ask = g_asks[slot];
+    if (p.op == N::kChairStand) {   // never refused: it frees, and withdraws a sit still waiting
+        ask.pace.Withdraw();
         if (g_seats[slot] == seat) File(slot, Seat{});
         return;
     }
-    if (!g_budget[slot].Take(kBudget, N::NowMs())) return Refuse(slot, seat, PropActReason::QueueFull, "past the sender's budget");
-    Judge(slot, seat);
+    ask.seat = seat;
+    if (ask.pace.Offer(kBudget, N::NowMs())) Judge(slot, seat);
 }
 
 void OnState(const N::ChairSeatPayload& p) {
@@ -276,7 +285,8 @@ void OnState(const N::ChairSeatPayload& p) {
     const Seat seat{p.eid, p.box};
     if (p.op != N::kChairRefused) return Note(p.slot, p.op == N::kChairSit ? seat : Seat{});
     if (p.slot != Me() || !(g_mine == seat)) return;   // it has left that seat since
-    g_mine = Seat{};                                   // the host has it standing: the stand is no news to it
+    // g_mine stays, so the stand is told like any other: it withdraws a later sit still waiting at the host, or frees
+    // one the host has filed since.
     coop::prop_act_lines::ShowRefusal(p.reason);
     StandMe();
 }
@@ -301,16 +311,20 @@ void OnPeerLeft(uint8_t slot) {
     if (slot >= kSlots) return;
     if (Hosting()) File(slot, Seat{});
     g_seats[slot] = Seat{};
-    g_budget[slot].Reset();
+    g_asks[slot] = PendingAsk{};
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    // The host lives on after its last guest, and its own seat with it.
+    const bool hostStays = edge == coop::subsystems::DisconnectEdge::LastPeerLeft;
     for (int i = 0; i < kSlots; ++i) {
-        g_seats[i] = Seat{};
-        g_budget[i].Reset();
+        if (!hostStays || i != coop::players::kPeerIdHost) g_seats[i] = Seat{};
+        g_asks[i] = PendingAsk{};
     }
-    g_mine = Seat{};
-    g_standOwed = false;
+    if (!hostStays) {
+        g_mine = Seat{};
+        g_standOwed = false;
+    }
     g_refusals.Clear();
 }
 
