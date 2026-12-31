@@ -195,7 +195,13 @@ bool EndValid(const N::WireEnd& e) {
 }
 
 void* EndActor(const N::WireEnd& e) {
-    if (e.kind == N::kWireEndWire) return FindWire(KeyText(e.key));
+    if (e.kind == N::kWireEndWire) {
+        // A wire loaded from a save keeps no end, and a chain from it takes its far actor: it is here once it has both.
+        void* const wire = FindWire(KeyText(e.key));
+        void* const a = wire ? PartOf(wire, g_actorA) : nullptr;
+        void* const b = wire ? PartOf(wire, g_actorB) : nullptr;
+        return a && b && R::IsLive(a) && R::IsLive(b) ? wire : nullptr;
+    }
     return EL::LiveActorOfType(static_cast<EL::ElementId>(e.eid),
                                e.kind == N::kWireEndProp ? EL::ElementType::Prop : EL::ElementType::Building);
 }

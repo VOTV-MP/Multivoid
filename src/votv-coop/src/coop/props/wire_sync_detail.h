@@ -58,7 +58,7 @@ void Destroy(void* wire);
 bool EndOfHit(void* actor, void* component, const ue_wrap::FVector& at, N::WireEnd& e);
 // The end's own fields in range: its kind, its wire end, its place finite and near.
 bool EndValid(const N::WireEnd& e);
-// The actor an end names on this peer, null when it is not here.
+// The actor an end names on this peer, null when it is not here. A wire is here only with both its own actors.
 void* EndActor(const N::WireEnd& e);
 // Whether `wire` runs between the actors the two ends name.
 bool RunsBetween(void* wire, const N::WireEnd& a, const N::WireEnd& b);
