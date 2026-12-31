@@ -10,6 +10,7 @@
 //         the host refused), told exactly one change for the press, and the client's copy reads the host's state.
 //         `rig: VERDICT switch PASS|FAIL|INVALID`. Red: prop_switch_host_refuse.
 //   refuse, remote, remote_other, record, join   autotest_switch_join.cpp; oillamp   autotest_switch_oillamp.cpp.
+//   lamps   oillamp, remote and remote_other in one game, one verdict: `rig: VERDICT switch-lamps`.
 
 #include "harness/autotest.h"
 #include "disc_drills.h"      // co-located private headers (src tree, not include/)
@@ -21,6 +22,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_fails.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/registry.h"
@@ -169,6 +171,29 @@ std::string EidsText(const uint32_t (&eids)[kCastCount]) {
 
 // ---- the peers ----
 
+namespace {
+
+// The lamps series: its arm running, that arm's end, and in a red the arms that failed (the host's list).
+bool g_series = false, g_legPassed = false, g_seriesSaid = false;
+const char* g_leg = "";
+coop::dev::DrillFails g_fails;
+float g_side = 0.f;  // the series arm's props stand this far to the side
+
+bool LampsRed() {
+    namespace CF = coop::config;
+    namespace Rows = coop::config_registry::rows;
+    return CF::ResolveFlag(Rows::prop_switch_oil_lamp_off) || CF::ResolveFlag(Rows::prop_act_remote_reach_off) ||
+           CF::ResolveFlag(Rows::prop_act_remote_resend_off) || CF::ResolveFlag(Rows::prop_act_remote_key_off);
+}
+
+void SaySeries(RV::Outcome o, const char* why) {
+    g_seriesSaid = true;
+    if (g_fails.Any()) g_fails.Say(kTagLamps);
+    else RV::Say(kTagLamps, o, "%s", why);
+}
+
+}  // namespace
+
 void Decide(const char* tag, RV::Outcome o, const char* fmt, ...) {
     char text[352] = {};
     va_list args;
@@ -176,7 +201,15 @@ void Decide(const char* tag, RV::Outcome o, const char* fmt, ...) {
     std::vsnprintf(text, sizeof(text), fmt, args);
     va_end(args);
     PS::Mark("end", std::string(1, o == RV::Outcome::Pass ? 'P' : o == RV::Outcome::Fail ? 'F' : 'I') + " " + text);
-    RV::Say(tag, o, "%s", text);
+    if (!g_series) {
+        RV::Say(tag, o, "%s", text);
+    } else if (o == RV::Outcome::Pass) {
+        g_legPassed = true;  // the series says its PASS once every arm has passed
+    } else if (o == RV::Outcome::Fail && LampsRed()) {
+        if (!IsClientRole()) g_fails.Add(kTagLamps, g_leg, text);
+    } else {
+        SaySeries(o, text);
+    }
 }
 
 // The other peer's signal `name`, unless the run ended first (the other peer said its verdict, which is also this peer's
@@ -190,6 +223,9 @@ bool Await(const char* tag, const char* name, int seconds, std::string& text) {
         return have || ended;
     });
     if (!have && !ended) PS::Mark("end", std::string("I no '") + name + "' from the other peer (" + tag + ")");
+    // The client's failed arm in a red is the host's to record: the client's end word carries it.
+    if (ended && g_series && !IsClientRole() && !end.empty() && end[0] == 'F' && LampsRed())
+        g_fails.Add(kTagLamps, g_leg, end);
     return have;
 }
 
@@ -215,8 +251,9 @@ bool DropClass(const wchar_t* className, float ahead, float side, uint32_t& eid)
         ue_wrap::FVector at{};
         if (!me || !cls || !E::TryGetActorLocation(me, at)) return;
         const ue_wrap::FVector fwd = E::GetActorForwardVector(me);
-        const auto d = coop::dev::drill_props::DropOnFloor(me, cls, nullptr, at.X + fwd.X * ahead - fwd.Y * side,
-                                                           at.Y + fwd.Y * ahead + fwd.X * side, at.Z, 400.f, 50.f, 20.f,
+        const float right = side + g_side;
+        const auto d = coop::dev::drill_props::DropOnFloor(me, cls, nullptr, at.X + fwd.X * ahead - fwd.Y * right,
+                                                           at.Y + fwd.Y * ahead + fwd.X * right, at.Z, 400.f, 50.f, 20.f,
                                                            &actor);
         spawned = d == coop::dev::drill_props::Drop::Spawned && actor;
     });
@@ -440,6 +477,39 @@ void RunClient() {
     UE_LOGI("switch-drill: DONE on client");
 }
 
+// Both peers: the three lamp arms one after another, their signals apart and their props beside each other. A green ends
+// at its first failure; a red goes on and the host names every arm that failed.
+void RunLamps() {
+    struct LampArm {
+        const char* name;
+        Remote remote;
+        bool oil;
+    };
+    constexpr LampArm kArms[] = {{"oillamp", Remote::No, true}, {"remote", Remote::Linked, false},
+                                 {"remote_other", Remote::Other, false}};
+    g_series = true;
+    const bool client = IsClientRole();
+    int i = 0;
+    for (const LampArm& a : kArms) {
+        g_leg = a.name;
+        g_legPassed = false;
+        g_side = -2.f * kApartCm * static_cast<float>(i++);
+        PS::Leg(a.name);
+        const size_t failed = g_fails.steps.size();
+        if (client) {
+            if (a.oil) RunOilLampClient();
+            else RunRefuseClient(a.remote);
+        } else {
+            if (a.oil) RunOilLampHost();
+            else RunRefuseHost(a.remote);
+            if (!g_seriesSaid && !g_legPassed && g_fails.steps.size() == failed)
+                SaySeries(RV::Outcome::Invalid, "an arm ended with no verdict of its own");
+        }
+        if (g_seriesSaid) return;
+    }
+    if (!client) SaySeries(RV::Outcome::Pass, "the oil lamp, the linked remote and the unlinked remote arms passed");
+}
+
 }  // namespace harness::autotest::switch_drill
 
 namespace harness::autotest {
@@ -450,12 +520,14 @@ DWORD WINAPI SwitchDrillThread(LPVOID /*arg*/) {
     const bool join = arm == "join", refuse = arm == "refuse", record = arm == "record", smoke = arm == "smoke",
                toggle = arm == "toggle", level = arm == "level", bind = arm == "bindquiet", oil = arm == "oillamp";
     const D::Remote remote = arm == "remote" ? D::Remote::Linked : arm == "remote_other" ? D::Remote::Other : D::Remote::No;
-    if (smoke || remote != D::Remote::No) coop::dev::drill_marker::Enable();
+    const bool lamps = arm == "lamps";
+    if (smoke || lamps || remote != D::Remote::No) coop::dev::drill_marker::Enable();
     const char* const tag = join ? D::kTagJoin : refuse ? D::kTagRefuse : record ? D::kTagRecord : smoke ? D::kTagSmoke
                           : toggle ? D::kTagToggle : level ? D::kTagLevel : bind ? D::kTagBind : oil ? D::kTagOilLamp
                           : remote == D::Remote::Linked ? D::kTagRemote : remote == D::Remote::Other ? D::kTagRemoteOther
-                          : D::kTag;
+                          : lamps ? D::kTagLamps : D::kTag;
     if (!peer_signal::Begin(tag)) return 0;
+    if (lamps) return D::RunLamps(), 0;
     if (!IsClientRole()) {
         if (smoke) D::RunSmokeHost();
         else if (join) D::RunJoinHost();

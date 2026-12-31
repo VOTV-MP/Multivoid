@@ -28,6 +28,9 @@ bool Begin(const char* logTag);
 // The folder Begin read from VOTVCOOP_CAN_DIR; empty before Begin or when it is unset. For a drill's own log line.
 const std::string& Dir();
 
+// The names from here on carry `leg`, so a drill that runs several arms in one game never reads an earlier arm's mark.
+void Leg(const std::string& leg);
+
 // Leaves the signal `name` for the other peer.
 void Mark(const char* name);
 

@@ -4,7 +4,8 @@
 // config_registry_rows.inc's.
 
 CFG_ENUM(switch_drill, "switch_drill", "dev", "off",
-    "off|press|refuse|record|join|smoke|toggle|level|bindquiet|oillamp|remote|remote_other", "VOTVCOOP_SWITCH_DRILL",
+    "off|press|refuse|record|join|smoke|toggle|level|bindquiet|oillamp|remote|remote_other|lamps",
+    "VOTVCOOP_SWITCH_DRILL",
     "Drill, a light's and the hot plate's switch; set on BOTH peers, with VOTVCOOP_CAN_DIR on both. press: the host "
     "drops a desk lamp, a floor lamp, a wall light, a spotlight head, a hot plate, a beacon, a spotlight tripod and an arir lamp by "
     "the game's own spawn; the client walks to each with the director and presses its switch by the prop's own verb "
@@ -42,7 +43,9 @@ CFG_ENUM(switch_drill, "switch_drill", "dev", "off",
     "right click, which must be granted and light the host's lamp: rig: VERDICT switch-remote PASS|FAIL|INVALID; reds "
     "prop_act_remote_reach_off (host) and prop_act_remote_resend_off (client). remote_other: the remote linked to a SECOND wall "
     "light, and a forged ask for the first, which must be refused as out of reach: rig: VERDICT switch-remote-other "
-    "PASS|FAIL|INVALID; red prop_act_remote_key_off (host). It MUTATES "
+    "PASS|FAIL|INVALID; red prop_act_remote_key_off (host). lamps: oillamp, remote and remote_other in one game, "
+    "rig: VERDICT switch-lamps; a red of theirs, set on both peers, goes on past a failed arm and the FAIL names every "
+    "one. It MUTATES "
     "the world (props are dropped). Run it on a fresh host world.")
 CFG_FLAG(prop_switch_host_refuse, "prop_switch_host_refuse", "dev", false, "VOTVCOOP_PROP_SWITCH_HOST_REFUSE",
     "Developer red arm of the switch drill (switch_drill=press on both peers); the host. 1 refuses every ask of the "

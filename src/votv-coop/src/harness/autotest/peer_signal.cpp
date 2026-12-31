@@ -25,6 +25,7 @@ namespace {
 constexpr size_t kStampDigits = 16;  // a mark's file is `<name>.<stamp as 16 hex digits>`
 
 std::string g_dir;
+std::string g_leg;  // the arm's prefix of every name, set by Leg
 std::string g_tag;
 uint64_t g_start = 0;  // FILETIME from which a mark counts: the run's epoch, or this peer's own start
 
@@ -135,7 +136,7 @@ bool ParseStamp(const wchar_t* file, const std::wstring& prefix, uint64_t& stamp
 // whose last write is not before the start, highest stamp first, until one reads complete. A newer one still being
 // created is skipped this poll.
 bool ReadNewest(const char* name, std::string& out) {
-    const std::wstring dir = Widen(g_dir), base = Widen(name);
+    const std::wstring dir = Widen(g_dir), base = Widen(g_leg + name);
     if (dir.empty() || base.empty()) return false;
     const std::wstring prefix = base + L".";
     WIN32_FIND_DATAW fd{};
@@ -207,6 +208,8 @@ bool Begin(const char* logTag) {
 
 const std::string& Dir() { return g_dir; }
 
+void Leg(const std::string& leg) { g_leg = leg + "-"; }
+
 void Mark(const char* name) { Mark(name, "x"); }
 
 // Created in place, never over a file and never renamed: `<name>.<stamp>` is a name that does not exist yet (CREATE_NEW;
@@ -214,7 +217,7 @@ void Mark(const char* name) { Mark(name, "x"); }
 // in one write; a reader takes a file only once it ends with '\n'.
 void Mark(const char* name, const std::string& text) {
     std::lock_guard<std::mutex> lock(g_markLock);
-    const std::wstring base = Widen(g_dir + "\\" + name);
+    const std::wstring base = Widen(g_dir + "\\" + g_leg + name);
     if (base.empty()) {
         UE_LOGW("%hs: signal '%hs' could not be left (the path does not convert)", g_tag.c_str(), name);
         return;
