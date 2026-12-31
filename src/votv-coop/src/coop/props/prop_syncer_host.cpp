@@ -10,6 +10,7 @@
 #include "coop/building/building_nail.h"        // Pinned: a nail holds the prop to the world
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/config/list_knob.h"             // ListHas: ride_red's words
 #include "coop/dev/prop_syncer_drill.h"        // IsEnabled: the drills' views are written only while one is on
 #include "coop/dev/swinger_drill.h"            // IsEnabled: the swinger drill reads a dragged lid's parent count
 #include "coop/element/intent_authority.h"
@@ -356,19 +357,25 @@ void OnClaim(coop::net::Session& s, const coop::net::PropSyncClaimPayload& p, ui
     // A host verb or push in flight wins (MTA's persistent syncer); another client's row is not stolen (MTA steals
     // from a non-persistent syncer, :498-501, which would ping-pong two pushers here). The sender's own row is
     // refused the same way: the client never re-claims while it waits or syncs.
-    // A row that only coasts (no verb's claim) is not a persistent syncer: a client's body push takes it, as MTA's push
-    // overrides a non-persistent syncer (:498-501) and as a throw takes a coasting row (ElectClientRow), so the pusher's
-    // packet decides and a coast the host's own body opened first cannot refuse it.
-    const bool push = static_cast<coop::net::PropSyncReason>(p.reason) == coop::net::PropSyncReason::BodyPush;
+    // A row that only coasts (no verb's claim) is not a persistent syncer: a claim in which the guest's own player moves
+    // the prop (a body push, a ride, a tool's hold) takes it, as MTA's push overrides a non-persistent syncer (:498-501)
+    // and as a throw takes a coasting row (ElectClientRow), so that player's packet decides and a coast the host opened
+    // first cannot refuse it.
+    const auto reason = static_cast<coop::net::PropSyncReason>(p.reason);
+    const bool push = reason == coop::net::PropSyncReason::BodyPush;
+    // The ride drill's red: a coast refuses a ride's and a tool's claim.
+    static const bool s_redCoast =
+        coop::config::ListHas(coop::config::ResolveString(coop::config_registry::rows::ride_red), "coast");
+    const bool moves = push || (!s_redCoast && (reason == coop::net::PropSyncReason::Ride ||
+                                                reason == coop::net::PropSyncReason::Tool));
     const Driven* standing = coop::prop_drive_host::FindByEid(p.eid);
-    if (standing && !(push && standing->syncer == 0 && !standing->claimed))
+    if (standing && !(moves && standing->syncer == 0 && !standing->claimed))
         return Refuse(s, p, slot, standing->syncer == 0 ? PropSyncRefusal::HostAuthored : PropSyncRefusal::OtherSyncer, actor);
     // MTA tests the dimension here too (CUnoccupiedVehicleSync.cpp:492); VOTV has one level, so the reach stands in for
     // it. A body or a target the helper cannot read (a puppet that is dead, ragdolled or not yet posed) is Unknown, the
     // nearest analogue of a wrong-dimension player, and only a measured distance beyond reach is OutOfReach.
     // A physgun's hold is judged by the beam's own length, and only while the slot's hand has one.
-    const bool beam = static_cast<coop::net::PropSyncReason>(p.reason) == coop::net::PropSyncReason::Tool &&
-                      coop::ride_claim::HandHasBeam(slot);
+    const bool beam = reason == coop::net::PropSyncReason::Tool && coop::ride_claim::HandHasBeam(slot);
     const float reach = beam ? coop::ride_claim::kBeamUU + kReachUU : kReachUU;
     switch (EL::IntentTarget::ForClientIntent(s, slot, reach).Authorize(actor).outcome) {
         case EL::IntentOutcome::Ok:         break;
