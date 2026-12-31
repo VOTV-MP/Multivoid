@@ -50,6 +50,7 @@ void* ReadLivePtr(void* obj, int32_t off) {
 
 // The three rules of K2_DetachFromComponent (EDetachmentRule) and K2_AttachToComponent (EAttachmentRule).
 constexpr uint8_t kDetachKeepWorld = 1;
+constexpr uint8_t kAttachKeepRelative = 0;
 constexpr uint8_t kAttachKeepWorld = 1;
 constexpr uint8_t kAttachSnapToTarget = 2;
 
@@ -206,6 +207,18 @@ bool AttachComponentSnapToTarget(void* sceneComponent, void* parent) {
     f.Set<uint8_t>(L"RotationRule", kAttachSnapToTarget);
     f.Set<uint8_t>(L"ScaleRule", kAttachKeepWorld);
     f.Set<bool>(L"bWeldSimulatedBodies", false);
+    return Call(sceneComponent, f) && f.Get<bool>(L"ReturnValue");
+}
+
+bool AttachComponentKeepRelative(void* sceneComponent, void* parent, bool weld) {
+    void* fn = FnOn(sceneComponent, L"K2_AttachToComponent");
+    if (!fn || !parent || !R::IsLive(parent)) return false;
+    ParamFrame f(fn);
+    f.Set<void*>(L"Parent", parent);  // SocketName stays NAME_None (a zeroed frame)
+    f.Set<uint8_t>(L"LocationRule", kAttachKeepRelative);
+    f.Set<uint8_t>(L"RotationRule", kAttachKeepRelative);
+    f.Set<uint8_t>(L"ScaleRule", kAttachKeepRelative);
+    f.Set<bool>(L"bWeldSimulatedBodies", weld);
     return Call(sceneComponent, f) && f.Get<bool>(L"ReturnValue");
 }
 

@@ -303,6 +303,59 @@ std::string OwnFire() {
     return out;
 }
 
+size_t NewTvs() {
+    return NewSince(Kind::TvFloor, SeenOf(Kind::TvFloor)).size() + NewSince(Kind::TvFloor1, SeenOf(Kind::TvFloor1)).size();
+}
+
+// A second for a TV a spawner here would make a frame after its begin play.
+bool SecondTv(size_t want) {
+    bool more = false;
+    for (int i = 0; i < 10 && !more; ++i) {
+        ::Sleep(100);
+        OnGT([&] { more = NewTvs() > want; });
+    }
+    return more;
+}
+
+// The host's spawner left him one TV of the kind: here its copy, and nothing of this machine's own.
+std::string TvCopy(std::istringstream& args) {
+    uint32_t k = 0;
+    args >> k;
+    const Kind kind = static_cast<Kind>(k);
+    if (!Poll("the copy of the host's TV", 40, [&] {
+            for (void* const one : NewSince(kind, SeenOf(kind)))
+                if (HasElement(one)) return true;
+            return false;
+        }))
+        return "FAIL the guest has no copy of the host's TV";
+    if (SecondTv(1)) return "FAIL the host's spawner left the guest a TV of its own beside the host's";
+    return "ok";
+}
+
+// A spawner of the guest's own: its begin play is refused and it makes no TV.
+std::string OwnTv() {
+    std::string out;
+    void* spawner = nullptr;
+    size_t was = 0;
+    if (!OnGT([&] {
+            was = NewTvs();
+            const uint64_t refused = coop::spawn_authority::RefusalCount("tvSpawner.ReceiveBeginPlay");
+            FVector at{};
+            spawner = Near(300.f, 180.f, at) ? Stand(L"prop_tvSpawner_C", at) : nullptr;
+            if (!spawner)
+                out = "INVALID the guest's TV spawner could not be stood";
+            else if (coop::spawn_authority::RefusalCount("tvSpawner.ReceiveBeginPlay") == refused)
+                out = "unrefused";
+        }))
+        return "INVALID the spawner task faulted";
+    if (!out.empty() && out != "unrefused") return out;
+    const bool made = SecondTv(was);
+    if (made) return "FAIL the guest's own spawner made a TV";
+    if (!out.empty()) return "FAIL the guest's own spawner was not refused";
+    OnGT([&] { E::DestroyActor(spawner); });
+    return "ok";
+}
+
 // ---- the two private steps and the walk ----
 
 std::string Apart() {
@@ -454,7 +507,9 @@ std::string Run(const std::string& text) {
         if (what == "treehouse") return OwnTreehouse();
         if (what == "egg") return OwnEgg();
         if (what == "fire") return OwnFire();
+        if (what == "tv") return OwnTv();
     }
+    if (verb == "tv") return TvCopy(args);
     if (verb == "apart") return Apart();
     if (verb == "thief") return Thief();
     if (verb == "toolgun") return ToolGun(Kind::Zombie, L"zombie", 2);

@@ -46,6 +46,15 @@ it through the family's own `write`: a live open runs the chest's own `open()`, 
 fields the state owns of each class's save record are declared owned on every peer (`coop/props/prop_record_claims`), so no
 record writes them. A refusal the host decides reaches the asker as a hint with the line and the game's refusal cue, sent ahead of the reply; the asker's own chat line shows only when that hint did not come.
 
+An ask still at the head of its queue two seconds after it arrived is named in the host's log with what it waits for, once per
+cause for each player (not ready, another ask's reservation, no body, contents owed, a held key, the feedback seams, or not
+judged at all). A client whose ask got no answer in ten seconds logs how many messages the host has sent since: on the ordered
+lane, how many of those were the join's own snapshot, and on the fast lane `[?]`.
+
+The host queues two asks per player (a family may name more) and refuses the next. An ask a client gives up (ten seconds
+without an answer, or a newer wish for the same target) is withdrawn at once, by a `PropActCommit` of 0: the host takes it out
+of the queue, or ends the reservation of a grant that was on its way, so it stops counting against the player `[?]`.
+
 ## Ghezra/Multivoid's families
 
 Ghezra/Multivoid carried about forty more props on a lane of its own (#312-#349), with its own judge and a 250 ms host sweep
@@ -93,7 +102,7 @@ it), the reply's count for the drill, and the six-byte state.
 - **Touch** (`prop_act_touch`, family 30, HostRun): a spatula's flip (the asker holds a spatula), a spooky pumpkin's take, a food's slice, a
   safe's opening (the safe is locked on the host's copy and the ask carries the typed code, which the host compares with the safe's
   own, or none with a hacksaw in the asker's hand: what the game's entry and its hack require); and the host's bodies a client's
-  copy of a shared prop never runs (a dirty jar's wash, a soft physgun's tick and charge, an IGP's and a gravity gun's microwave,
+  copy of a shared prop never runs (a dirty jar's wash by either water entry, a soft physgun's tick and charge, an IGP's and a gravity gun's microwave,
   a gray boar's drive and punch, a popcorn bag's pops; a copy of the client's own keeps its body). A client's swing at a Tio is
   the hit lane's (`coop/player/hit_intent`).
 - **SafeLock** (`prop_act_touch`, family 32, state kind 15, state only): a safe's `locked` and `password`, which the host holds
@@ -102,7 +111,7 @@ it), the reply's count for the drill, and the six-byte state.
   state the host holds of that prop, whichever family was asked and wherever the refusal came from (the host's own checks, the
   family's judge, a run that did not land), so a safe's copy relocks.
 - **Self** (`prop_act_self`, family 31, HostRun): a verb whose target is the asker's own player (the judge reads a Player target
-  as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's or food box's leftover,
+  as its puppet's body and refuses one naming another): a bunny egg's last bite, an eaten banana's, food box's or coffee's leftover,
   the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check (the knife's own 20 cm test around
   the asker, against the altar's bounds, with 60 cm for the puppet's lag), and the held time clock's press (run on the host's
   mirror of the asker's clock). Each is a held item's own use: the judge asks the asker's hand for it (the egg and a hand's food
@@ -114,7 +123,9 @@ it), the reply's count for the drill, and the six-byte state.
   waking (the host's bodies alone, refused on a client's copy). A wake is the host's own overlap with each player's body, told when its hum starts. A pull is not synced yet (tracker OBELISK-PULL-DRILL): a client's tie hands the real hook to the host, which pulls natively, and no tell follows; a joiner takes an obelisk's looseness from the snapshot. [?]
 - **Critter** (`prop_act_critter`, family 34, state kind 17, HostRun): a duck's hops and quacks (counted on the host, quacked on every copy), a
   llama's scare, a dream plush's evil and its sphere (each machine's own player), a motion light, an argm's take, a radiant
-  argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size.
+  argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size, a crystal's ores left, a coal or iron vein's rolled scale and coals. A client's
+  pickaxe hit on a radiation crystal, a quartz crystal or a vein is asked with the struck point and run on the host's copy, so the ore is
+  the host's birth.
 - **PictureName** (`coop/custom_picture/custom_picture_names`, family 35, state kind 18, HostRun, wanted): the custom picture a frame, a held poster, a
   held rug or a flag shows. A client's pick (the picker's apply) is cancelled and asked as op 1 and the first 8 bytes of the picture's id (or op 2, the clear);
   the host judges it against the rows it announced for the piece's list, writes and paints its piece, and the paint's POST tells every peer. The state is the piece's

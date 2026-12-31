@@ -17,6 +17,7 @@
 #include <cstddef>
 #include <cstdint>
 #include <cstring>
+#include <limits>
 
 namespace coop::event_feed {
 namespace {
@@ -38,9 +39,9 @@ bool ImpactBoundOff() {
     return s;
 }
 
-bool PointOk(const float (&v)[3]) {
+bool PointOk(const float (&v)[3], float limit = net::kMaxCoord) {
     for (float c : v)
-        if (!std::isfinite(c) || std::fabs(c) > net::kMaxCoord) return false;
+        if (!std::isfinite(c) || std::fabs(c) > limit) return false;
     return true;
 }
 
@@ -48,6 +49,12 @@ bool PointOk(const float (&v)[3]) {
 bool DirOk(const float (&d)[3]) {
     const float len = std::sqrt(d[0] * d[0] + d[1] * d[1] + d[2] * d[2]);
     return len >= shots::kDirMinLen && len <= shots::kDirMaxLen;
+}
+
+bool RotationOk(const float (&rotation)[3]) {
+    for (float angle : rotation)
+        if (!std::isfinite(angle) || std::fabs(angle) > 180.f) return false;
+    return true;
 }
 
 bool PartOk(float v) { return std::isfinite(v) && std::fabs(v) <= kMaxHitValue; }
@@ -87,6 +94,7 @@ const char* ReadReport(const net::Session::ReliableMessage& msg, net::ShotReport
     const shots::Row* row = shots::FindRow(p.row);
     if (!row) return "ShotReport row not in the table";
     if (!PointOk(p.origin) || !PointOk(p.end)) return "ShotReport point out of range";
+    if (p.row == shots::kRpgRow && !RotationOk(p.end)) return "ShotReport invalid RPG rotation";
     if (!DirOk(p.dir)) return "ShotReport direction is not a unit vector";
     return EntriesRefusal(p.hits, p.nHits, row);
 }
@@ -115,11 +123,17 @@ const char* ReadHit(const net::Session::ReliableMessage& msg, net::ShotHitPayloa
 const char* ReadCue(const net::Session::ReliableMessage& msg, net::ShotCuePayload& p) {
     if (msg.payloadLen != sizeof(p)) return "ShotCue length is not its size";
     std::memcpy(&p, msg.payload, sizeof(p));
-    if ((p.flags & ~(net::kShotCueSpent | net::kShotCueAlt)) != 0) return "ShotCue reserved flags set";
+    if ((p.flags & ~(net::kShotCueSpent | net::kShotCueAlt | net::kShotCueRpgReplay)) != 0)
+        return "ShotCue reserved flags set";
+    if ((p.flags & net::kShotCueRpgReplay) && (p.row != shots::kRpgRow || p.flags != net::kShotCueRpgReplay))
+        return "ShotCue invalid RPG replay";
+    if (!(p.flags & net::kShotCueRpgReplay) && p.rpgSample != 0) return "ShotCue unexpected RPG sample";
     if (p.shotSeq == 0) return "ShotCue seq of 0";
     if (!shots::FindRow(p.row)) return "ShotCue row not in the table";
     if (p.slot >= net::kMaxPeers) return "ShotCue shooter slot out of range";
-    if (!PointOk(p.origin) || !PointOk(p.end)) return "ShotCue point out of range";
+    const float originLimit = (p.flags & net::kShotCueRpgReplay) ? std::numeric_limits<float>::max() : net::kMaxCoord;
+    if (!PointOk(p.origin, originLimit) || !PointOk(p.end)) return "ShotCue point out of range";
+    if (p.row == shots::kRpgRow && !RotationOk(p.end)) return "ShotCue invalid RPG rotation";
     if (!DirOk(p.dir)) return "ShotCue direction is not a unit vector";
     return nullptr;
 }

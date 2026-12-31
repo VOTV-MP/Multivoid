@@ -12,6 +12,8 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_physics.h"
 #include "ue_wrap/engine/engine_attach.h"  // SetActorSimulatePhysics: the mirror's root sphere
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
@@ -347,6 +349,87 @@ bool SetSackVisible(void* drone, bool visible) {
     if (!f.valid() || !f.Set<bool>(L"bNewVisibility", visible) || !f.Set<bool>(L"bPropagateToChildren", false))
         return false;
     return ue_wrap::Call(sack, f);
+}
+
+namespace {
+
+constexpr float kSackLostCm = 500.f;   // a take-off swings it a metre or so: past this the body was left behind
+
+struct SwayParts {
+    void* body = nullptr;
+    void* hook = nullptr;
+    char* anim = nullptr;
+    int32_t offsetOff = -1, angleOff = -1;
+};
+
+bool SwayPartsOf(void* drone, SwayParts& p) {
+    static int32_t s_body = -2, s_hook = -2, s_anim = -2, s_offset = -2, s_angle = -2;
+    if (!drone) return false;
+    if (s_body == -2) {
+        void* const cls = R::ClassOf(drone);
+        s_body = R::FindPropertyOffset(cls, L"sackPhys");
+        s_hook = R::FindPropertyOffset(cls, L"sackConstraint");
+        s_anim = R::FindPropertyOffset(cls, L"droneSackAnim");
+        if (s_body < 0 || s_hook < 0 || s_anim < 0)
+            UE_LOGW("drone: a part of the hanging sack is not on drone_C -- a copy's sack does not sway");
+    }
+    p.body = ReadComp(drone, s_body);
+    p.hook = ReadComp(drone, s_hook);
+    p.anim = static_cast<char*>(ReadComp(drone, s_anim));
+    if (!p.body || !p.hook || !p.anim) return false;
+    if (s_offset == -2) {
+        s_offset = R::FindPropertyOffset(R::ClassOf(p.anim), L"offset");
+        s_angle = R::FindPropertyOffset(R::ClassOf(p.anim), L"angle");
+        if (s_offset < 0 || s_angle < 0) UE_LOGW("drone: the sack's animation has no offset or angle -- a copy's sack does not sway");
+    }
+    p.offsetOff = s_offset;
+    p.angleOff = s_angle;
+    return s_offset >= 0 && s_angle >= 0;
+}
+
+bool BodySway(const SwayParts& p, SackSway& out, FVector& hookAt, FRotator& hookRot) {
+    FVector at;
+    FRotator rot;
+    if (!E::TryGetComponentLocation(p.body, at) || !E::TryGetComponentLocation(p.hook, hookAt) ||
+        !E::TryGetComponentWorldRotation(p.body, rot) || !E::TryGetComponentWorldRotation(p.hook, hookRot))
+        return false;
+    out.offset = {at.X - hookAt.X, at.Y - hookAt.Y, at.Z - hookAt.Z};
+    out.angle = rot.Yaw - hookRot.Yaw;
+    return true;
+}
+
+}  // namespace
+
+bool ReadSackBodySway(void* drone, SackSway& out) {
+    SwayParts p;
+    FVector hookAt;
+    FRotator hookRot;
+    return SwayPartsOf(drone, p) && BodySway(p, out, hookAt, hookRot);
+}
+
+bool ReadSackDrawnSway(void* drone, SackSway& out) {
+    SwayParts p;
+    if (!SwayPartsOf(drone, p)) return false;
+    out.offset = *reinterpret_cast<const FVector*>(p.anim + p.offsetOff);
+    out.angle = *reinterpret_cast<const float*>(p.anim + p.angleOff);
+    return true;
+}
+
+bool DriveSackSway(void* drone) {
+    SwayParts p;
+    SackSway s;
+    FVector hookAt;
+    FRotator hookRot;
+    if (!SwayPartsOf(drone, p) || !BodySway(p, s, hookAt, hookRot)) return false;
+    if (s.offset.X * s.offset.X + s.offset.Y * s.offset.Y + s.offset.Z * s.offset.Z > kSackLostCm * kSackLostCm) {
+        if (!E::SetComponentWorldLocationAndRotation(p.body, hookAt, hookRot)) return false;
+        E::SetComponentLinearVelocity(p.body, 0.f, 0.f, 0.f);
+        E::SetComponentAngularVelocity(p.body, 0.f, 0.f, 0.f);
+        s = SackSway{};
+    }
+    *reinterpret_cast<FVector*>(p.anim + p.offsetOff) = s.offset;
+    *reinterpret_cast<float*>(p.anim + p.angleOff) = s.angle;
+    return true;
 }
 
 bool DropSack(void* drone) {

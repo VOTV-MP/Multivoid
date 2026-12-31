@@ -4,10 +4,10 @@
 //
 // Which: every (list, name) a custom piece names (the session-start sweep, the POST of each piece's paint function, a picker's
 // pick at the queue's front), queued once; the host's own importAssets queues every announced one in use again. How: one readback
-// per 250 ms at most, and only while a connected or pending peer exists, and one encode in flight: the game thread draws the
-// list's texture over a render target of at most 1024 px (never up) and reads it; the bulk worker steps the size down, encodes the PNG and hashes it (coop/net/bulk/picture_encode.h). A finished
-// picture is announced to every client as a PictureId row, and to a joiner at its world-ready (MTA: CResource.cpp:3354,
-// CResourceStartPacket.cpp:81-114).
+// per 250 ms at most, only with a connected or pending peer, one encode in flight: the game thread draws the list's texture (at
+// most 1024 px, never up) and its alpha as colour side by side and reads both; the bulk worker folds the alpha back, steps the
+// size down, encodes and hashes the PNG (coop/net/bulk/picture_encode.h). A finished picture is announced to every client as a
+// PictureId row, and to a joiner at its world-ready (MTA: CResource.cpp:3354, CResourceStartPacket.cpp:81-114).
 //
 // A key is IN USE while a live piece names it; at none it RETIRES lazily: its row and bytes go COLD but stay, so a Want is
 // answered and a re-paint announces the same id with no read (MTA keeps a file's checksum for the resource's life,
@@ -348,8 +348,8 @@ void TargetSize(int32_t w, int32_t h, int32_t& tw, int32_t& th) {
     th = std::max<int32_t>(1, static_cast<int32_t>(std::lround(h * scale)));
 }
 
-// The one render target the readbacks share: made again only when the size changes or the held one is dead. DrawTexture's opaque
-// draw clears the whole target, so a reused one carries nothing of the last picture. Its pin is released when the world changes
+// The one render target the readbacks share: made again only when the size changes or the held one is dead. The two opaque draws of
+// DrawTextureWithMask cover the whole target, so a reused one carries nothing of the last picture. Its pin is released when the world changes
 // (Clear): a target's outer is the world it was made in.
 ue_wrap::GcPin g_target;
 int32_t        g_targetW = 0;
@@ -365,7 +365,8 @@ void* TargetFor(void* world, int32_t w, int32_t h) {
     return rt;
 }
 
-// The next queued picture: its list texture drawn over a render target and read back, in this frame, and handed to the worker.
+// The next queued picture: its list texture and alpha drawn side by side over a render target and read back, in this frame, and
+// handed to the worker.
 // With nobody connected or arriving the queue waits as it is (Tick calls this every tick, so it resumes by itself when a peer
 // comes); a pending peer counts, so a joiner's pictures warm while it downloads the save. A floor of kReadGapMs between two
 // readbacks bounds the hitch density whatever the encode takes.
@@ -389,16 +390,22 @@ void StartNext() {
     if (!WB::TextureSize(texture, sw, sh)) return Drop(job, "its texture's size did not read");
     TargetSize(sw, sh, w, h);
     g_lastReadMs = nowMs;
-    void* const rt = TargetFor(world, w, h);
+    void* const rt = TargetFor(world, w * 2, h);
     if (!rt) return Drop(job, "its render target was not made");
-    if (WB::DrawTexture(world, rt, texture, w, h, WB::Blend::Opaque) != WB::DrawResult::Drawn) return Drop(job, "the texture did not draw");
+    const auto drawFrom = std::chrono::steady_clock::now();
+    if (WB::DrawTextureWithMask(world, rt, texture, w, h) != WB::DrawResult::Drawn) return Drop(job, "the texture did not draw");
     WB::FlushRenderThread();
     B::EncodeJob encode;
     int32_t rw = 0, rh = 0;
     const char* why = nullptr;
     if (!WB::ReadTargetPixels(rt, encode.pixels, rw, rh, &why)) return Drop(job, "the render target did not read back");
-    encode.width = rw > 0 ? rw : w;
-    encode.height = rh > 0 ? rh : h;
+    if (g_drillArmed)   // [dev] what one picture costs the game thread
+        UE_LOGI("custom_picture: '%s' at %d x %d was drawn, flushed and read in %.2f ms", ue_wrap::log::Text(job.name).c_str(), w, h,
+                std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - drawFrom).count());
+    if (rw != w * 2 || rh != h) return Drop(job, "the render target read back at another size than its own");
+    encode.width = w;   // the picture's own: the mask lies beside it
+    encode.height = h;
+    encode.maskBeside = true;
     encode.tag = g_nextTag++;
     const uint64_t tag = encode.tag;
     if (!B::SubmitEncode(std::move(encode))) return Drop(job, "the worker is not running");

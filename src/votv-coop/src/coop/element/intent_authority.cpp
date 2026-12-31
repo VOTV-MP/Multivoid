@@ -23,6 +23,8 @@ namespace {
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 
+uint32_t g_devNoBody = 0;   // a bit per slot dev::HoldNoBody holds
+
 inline bool Finite3(const ue_wrap::FVector& v) {
     return std::isfinite(v.X) && std::isfinite(v.Y) && std::isfinite(v.Z);
 }
@@ -186,8 +188,18 @@ IntentSubject IntentTarget::Authorize(void* actor) const {
     return s;
 }
 
+namespace dev {
+
+void HoldNoBody(uint8_t slot, bool on) {
+    if (slot >= 32) return;
+    g_devNoBody = on ? g_devNoBody | (1u << slot) : g_devNoBody & ~(1u << slot);
+}
+
+}  // namespace dev
+
 bool IntentTarget::HasBody() const {
     if (slot_ == 0) return false;  // as in Authorize
+    if (slot_ < 32 && (g_devNoBody & (1u << slot_))) return false;
     UE_ASSERT_GAME_THREAD("intent_authority::HasBody");
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(slot_);
     void* puppet = (rp && rp->valid() && rp->HasPose()) ? rp->GetActor() : nullptr;  // as in Authorize

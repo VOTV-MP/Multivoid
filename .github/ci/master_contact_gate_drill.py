@@ -47,12 +47,18 @@ MUTANTS = [
     ("MayContact( removed from signaling_resolve.cpp", "coop/net/signaling_resolve.cpp",
      ("swap", "online_services::MayContact(", "online_services::Maybe("),
      "signaling_resolve.cpp: no longer calls online_services::MayContact("),
+    ("MayContact( removed from lobby_create.cpp", "coop/net/lobby_create.cpp",
+     ("swap", "online_services::MayContact(", "online_services::Maybe("),
+     "lobby_create.cpp: no longer calls online_services::MayContact("),
     ("On( removed from master_slots.cpp", "coop/net/master_slots.cpp",
      ("swap", "online_services::On(", "online_services::Maybe("),
      "master_slots.cpp: no longer calls online_services::On("),
     ("a new file asks /v1/new through http::Request", "coop/net/rogue.cpp",
      ("write", "void Rogue() { http::Request({\"rogue\"}, url, \"/v1/new\", \"GET\"); }\n"),
      "rogue.cpp: calls the master (/v1/new)"),
+    ("a second caller of relay_ping::Measure(", "coop/net/lobby_client.cpp",
+     ("append", "\nvoid MutantPing() { relay_ping::Measure({}, false, {}); }\n"),
+     "relay_ping::Measure callers are"),
 ]
 
 

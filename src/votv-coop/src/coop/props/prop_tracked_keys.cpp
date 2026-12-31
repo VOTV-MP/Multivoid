@@ -127,8 +127,8 @@ void EvictTrackedKeyIfStale(void* actor, const std::wstring& key) {
 size_t DrainDeadTrackedKeys() {
     // The collector for element-less keyed entries: a client's save-loaded keyed props live only
     // in this map (no registry row), so an actor dying without a destroy call (a mass purge, an
-    // engine teardown) leaves an entry the element reaper cannot see. Its owners: the post-purge
-    // world-change re-seed edge, cold, and the join sweep's per-entry evict. Snapshot under the leaf
+    // engine teardown) leaves an entry the element reaper cannot see. Its owners: the re-seed after
+    // a purge or a change of world, cold, and the join sweep's per-entry evict. Snapshot under the leaf
     // mutex, validate liveness outside it, erase under it with the same still-this-pair gate.
     std::vector<TrackedKeyEntry> snap;
     CollectTrackedKeyEntries(snap);

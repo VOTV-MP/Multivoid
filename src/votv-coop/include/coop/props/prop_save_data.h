@@ -89,6 +89,11 @@ bool OnBulkBody(coop::net::Session& s, const std::vector<uint8_t>& body, uint8_t
 // because a bound on memory is not a deadline on an identity.
 bool ApplyParked(void* actor, const std::wstring& key);
 
+// A take is about to end `actor` here (a pocket, a hold, a device's slot): a record that waited for the player to let go of it is
+// written first, so what the game carries off is the prop and not the class default it was born with. The game may refuse the take
+// after it: the prop then stays gripped, with the record's data on it. True when one was written.
+bool ApplyParkedBeforeTake(void* actor);
+
 // Per frame: spends a bounded apply budget on the park (an apply is a ProcessEvent into the prop's
 // own loadData, so a join's worth of them in one frame is a stall), and sweeps the chunk
 // assemblers at 1 Hz. The parked records are never swept -- only applied (see above).

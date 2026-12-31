@@ -74,7 +74,7 @@ enum class Count : uint8_t {
     AnswersDropped, RowsSent, RestEnds, HandEnds, Died, EchoSkipped, PendingExpired, kCount
 };
 uint32_t CountOf(Count c);
-// Refusals the host answered, by `refusal` (a PropSyncRefusal value; one beyond Paced reads 0).
+// Refusals the host answered, by `refusal` (a PropSyncRefusal value; one past the last reads 0).
 uint32_t RefusedBy(uint8_t refusal);
 }  // namespace dev
 

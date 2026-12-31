@@ -8,7 +8,7 @@
 #include "coop/dev/seams_drill.h"
 
 #include "coop/items/player_inventory_sync.h"
-#include "coop/save/save_transfer.h"
+#include "coop/save/world_lineage.h"
 
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -80,9 +80,10 @@ Judged JudgeSeams(const Row& row, coop::element::ElementId, const Baseline&, std
         *why = buf;
         return Judged::Fail;
     }
-    if (c.worldChanged != 1 || c.lastSerial != coop::save_transfer::HostSlotSerial()) {
+    const uint32_t serial = coop::world_lineage::Observe().serial;
+    if (c.worldChanged != 1 || c.lastSerial != serial) {
         std::snprintf(buf, sizeof buf, "%u world changes announced (last serial %u), 1 expected at the host's serial %u",
-                      c.worldChanged, c.lastSerial, coop::save_transfer::HostSlotSerial());
+                      c.worldChanged, c.lastSerial, serial);
         *why = buf;
         return Judged::Fail;
     }

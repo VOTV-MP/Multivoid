@@ -79,6 +79,7 @@ churn's level at its ready edge. A reservation ends with its holder's commit or 
 |---|---|---|
 | a lamp's, wall light's, spotlight's, beacon's, hot plate's or smoke alarm's switch, and the plate's heat level | the host | each change sent; a client's press is a request the host judges |
 | a butter churn's milk and butter | the host | a client's crank, pour and take are asked; a take is granted to one asker, and the level is told |
+| a battery charger's four slots and its plugged count | the host | a guest's put and take are asked; each is granted to one asker, whose copy replays its own action 4, and the slots are told at a put, a take and to a joiner `[V]`; every copy charges them itself `[?]` |
 | the cord's power under it | the cord lane | each peer's `upd` reads its own cord's plug, which the cord lane carries |
 | the food cooked on a hot plate | the host | its own food lane; the host's plate is on when any peer switched it on |
 
@@ -90,6 +91,7 @@ churn's level at its ready edge. A reservation ends with its holder's commit or 
 | `PropActState` (kind 3), `PropActReply` | the host to all, or a joiner or an asker alone; the host to the asker | the prop's id, whether it is on and the plate's heat level; the ask's grant or refusal |
 | `PropActRequest` (families 15 and 16), `PropActCommit` | a client to the host | the churn's id and the crank, the pour or the take; the commit of a granted pour or take |
 | `PropActState` (kinds 4 and 5) | the host to all, or a joiner or an asker alone | the crank event; the churn's milk (a float) and whether it holds butter |
+| `PropActRequest` (family 46), `PropActCommit`; `PropActState` (kind 23) | a client to the host; the host to all, or a joiner or an asker alone | the charger's id, put or take, the slot and a put's energy, and the commit of a granted one; the four slot energies and the plugged count |
 
 ## Late join
 
@@ -135,6 +137,7 @@ the neon sign and the motion light have no switch of their own and follow their 
 |---|---|
 | the switches | `coop/props/prop_act_switch` |
 | the butter churn | `coop/props/prop_act_churn` |
+| the battery charger | `coop/props/prop_act_charger` |
 
 ## Custom pictures
 

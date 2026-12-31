@@ -56,6 +56,8 @@ struct SlotCounts {
     uint32_t accepted = 0;
 };
 SlotCounts CountsFor(uint8_t slot);
+// The length of the longest string in the record this peer holds for `slot`, 0 when it holds none.
+size_t LongestStoredString(uint8_t slot);
 
 // The records the host refused from `slot` for `why`; and those it dropped as stale (a class the sender held a moment
 // ago, behind its hand: an honest race, not counted as a forgery). Host side. Game thread.

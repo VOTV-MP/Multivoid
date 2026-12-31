@@ -106,6 +106,11 @@ bool DevRawAppendActor(uint32_t eid, void* item, bool publish);
 // it without them. False for a prop that is no container. Game thread.
 bool OwedToSlot(uint32_t eid, int slot);
 
+namespace dev {   // called only from src/coop/dev/ (the drills); compiled always, inert unless called
+// While `on`, OwedToSlot answers true for the container `eid`, one at a time. Game thread.
+void HoldOwed(uint32_t eid, bool on);
+}  // namespace dev
+
 // Host: send this container's live contents to one slot, forced past the unchanged-hash guard -- the truth a refused
 // client converges on. False when this is not the host, the container is not live, or the send was refused; true
 // means the send was not refused, never a delivery. Unthrottled: for a send owed once (a put commit's, one per hold);
@@ -130,6 +135,8 @@ bool NoReadyRefusedEid(uint32_t eid);
 
 // Does the host hold a "what every peer has" hash for this container (a fan-out succeeded for it)?
 bool SentBaselineKnown(uint32_t eid);
+// Dev: whether that hash is of what `container`, the actor of that element, holds now.
+bool SentBaselineCurrent(uint32_t eid, void* container);
 
 // Dev: how often this lane touched the container: a local write (MarkHostWrite), an applied remote slice, a connect
 // seed's send. 0 when it never has. Game thread; reset at session end.

@@ -10,6 +10,7 @@
 #include "coop/dev/hotbar_icon_probe.h"
 #include "coop/dev/join_abort_drill.h"
 #include "coop/dev/load_reroll_watch.h"
+#include "coop/dev/ask_stuck_drill.h"
 #include "coop/dev/rehost_rejoin.h"
 #include "coop/dev/solo_tilde_drill.h"
 #include "coop/dev/world_cheats_drill.h"
@@ -108,6 +109,8 @@ void Run(coop::net::Session& session) {
         coop::dev::load_reroll_watch::Tick(session);
         // A client left at the menu by its host joins again when the rig says the host is back.
         coop::dev::rehost_rejoin::Tick(session);
+        // [dev] The ask-stuck drill's second session: the host hosts its save again and the guest dials back.
+        coop::dev::ask_stuck_drill::OnNoSession(session);
         // [dev] The join-abort proof judges the abort here (after the stop + teardown) and, for
         // the world and inventory arms, where the player ended; the world arm then dials the rejoin. A
         // single enum read when off.

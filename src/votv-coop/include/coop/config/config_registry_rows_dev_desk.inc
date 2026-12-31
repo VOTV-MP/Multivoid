@@ -229,3 +229,11 @@ CFG_FLAG(deskaudio_probe, "deskaudio_probe", "dev", false, "VOTVCOOP_DESKAUDIO_P
     "spatialized at the desk and holds the near falloff (full within 3 m, silent past 20 m), FAIL when it is not, "
     "overrides its attenuation, holds none or another reach, or sits away from the desk, INVALID when no replay came "
     "or a read failed. Red arm: deskaudio_att_off.")
+CFG_FLAG(deck_row_drill, "deck_row_drill", "dev", false, "VOTVCOOP_DECK_ROW_DRILL",
+    "Drill (BOTH peers; one client; the desk's deck on): a deck play that comes before its saved row waits for the row. The host "
+    "saves a signal and plays it at once, so the play leaves ahead of the row's next send; the client says whether its deck "
+    "sounded once the row was there. rig: VERDICT deck_row PASS when it did, FAIL when it did not, INVALID when the row came "
+    "first or a step ended on no event. Red: deck_row_wait_off (client).")
+CFG_FLAG(deck_row_wait_off, "deck_row_wait_off", "dev", false, "VOTVCOOP_DECK_ROW_WAIT_OFF",
+    "Developer red arm of the deck row drill (the CLIENT): never set. A deck play that comes before its saved row is dropped, "
+    "not held: the drill must say FAIL.")

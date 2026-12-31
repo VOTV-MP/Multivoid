@@ -37,6 +37,7 @@ bool HoldsReservation(int slot);
 // The reservation matching (slot, id, eid): true, and `*outActor` = its CachedObjRef's Get() (null when the actor
 // died); false when no reservation of that slot matches.
 bool Match(int slot, uint16_t id, uint32_t eid, void** outActor);
+bool HoldsId(int slot, uint16_t id);   // the slot's reservation was granted to the ask `id`
 void Release(int slot);
 int ReservationCount(int slot);  // 0 or 1
 uint32_t ReservedEid(int slot);  // the reservation's eid, 0 when none

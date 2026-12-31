@@ -59,6 +59,10 @@ bool GroupAt(size_t i, GroupView* out);
 // Red arm of coop/dev/class_ready_drill=unload: while on, `gone` is never called. Off by default. Game thread.
 void DebugSetGoneOff(bool on);
 
+// Red arm of coop/dev/class_ready_drill=travel: from now on this one group, the drill's own, hears no class go and keeps the
+// listings it has, so it stands ready on a class that ended. Never undone. Game thread.
+void DebugSetDeaf(Group* g);
+
 // Boot check of the groups on fake classes, names and listings (no engine): ready once every class is loaded, in the order of the
 // names, not again for a listing it holds, gone once for an unlisting and before the next ready (for a refused group too), a
 // listing replaced with no unlisting heard, a refused set asked again on a new listing, a repeat Watch, a bad argument, and no bound on the groups. Logs

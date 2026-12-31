@@ -27,7 +27,7 @@ bool Reaches(int slot, Key key) {
     if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
     if (slot == 0) return true;
     if (dev::Red().reachOff) return true;   // the drill's red (never set in play): every client is within reach
-    void* const paper = PaperOfKey(key);
+    void* const paper = PaperListed(key);
     if (!paper) return false;
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
     ue_wrap::FVector body, at;

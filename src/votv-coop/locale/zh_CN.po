@@ -245,6 +245,11 @@ msgstr "%1$s 睡着了——所有人都睡着后，时间才会加速"
 msgid "%1$s is connecting to the game..."
 msgstr "%1$s 正在连接游戏……"
 
+#: src/coop/session/player_handshake_prefs.cpp
+#, c-format
+msgid "%1$s is now known as %2$s"
+msgstr "%1$s 现在叫 %2$s"
+
 #: src/ui/settings_check_dialog.cpp
 #, c-format
 msgid "%1$s is set to '%2$s', which it does not accept. The default is in use."
@@ -1083,7 +1088,7 @@ msgstr "下次启动时：%s"
 msgid "Attach it to your issue on GitHub."
 msgstr "请将它附到你在 GitHub 上的问题中。"
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Automatic"
 msgstr "自动"
 
@@ -1811,6 +1816,10 @@ msgstr "Enter = 发送，Esc = 关闭，上/下 = 历史记录"
 msgid "Escape cannot be used here."
 msgstr "这里不能使用 Escape。"
 
+#: src/coop/config/setting_words.cpp
+msgid "Europe"
+msgstr "欧洲"
+
 #: src/ui/host_tools/host_tools_events.cpp
 msgid "Events"
 msgstr "事件"
@@ -2526,8 +2535,8 @@ msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr "Multivoid %1$s b%2$d%3$s%4$s"
 
 #: src/coop/net/end_reason.cpp
-msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
-msgstr "Multivoid 无法挂接到此游戏版本运行脚本的位置，因此无法在玩家之间匹配物体，也无法开始任何多人游戏。请查看是否有适配你游戏版本的 Multivoid 更新。"
+msgid "Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version."
+msgstr "Multivoid 与此游戏版本不兼容，因此无法开始任何多人游戏。请查看是否有适配你游戏版本的 Multivoid 更新。"
 
 #: src/coop/session/host_start.cpp
 msgid "Multivoid game"
@@ -2895,13 +2904,10 @@ msgstr "基地周围出现油渍。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
+"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr ""
-"开启：Multivoid 使用自己的主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不含谁在玩。\n"
-"\n"
-"关闭：Multivoid 不连接任何服务器，除非你设置了自己的主服务器，或打开了“皮肤”中的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
+msgstr "开启：Multivoid 使用官方主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不包括玩家是谁。\n\n关闭：Multivoid 不连接任何服务器。例外：你设置了自己的主服务器，或打开“皮肤”里的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -3297,6 +3303,10 @@ msgstr "刷新"
 #: src/ui/server_browser_actions.cpp
 msgid "Refreshing the server list..."
 msgstr "正在刷新服务器列表……"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Relay location"
+msgstr "中继地区"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Relay only (hides your IP)"
@@ -3724,6 +3734,10 @@ msgstr "别人拿着那个物品。"
 #: src/coop/object_content/kinds/whiteboard_lane.cpp
 msgid "Someone else is drawing on this board."
 msgstr "别人正在这块板子上画画。"
+
+#: src/coop/props/prop_act_lines.cpp
+msgid "Someone else is sitting there."
+msgstr "那里已经有人坐了。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Something crawls through the vents and bursts out; a keypad door may open."
@@ -4587,8 +4601,8 @@ msgid "The name and this mark are written into the file."
 msgstr "名称和此标记会写入文件。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
-msgid "The name other players see. Up to 20 characters. Applies when you next join or host."
-msgstr "其他玩家看到的名字。最多 20 个字符。下次加入或创建游戏时生效。"
+msgid "The name other players see. Up to 20 characters."
+msgstr "其他玩家看到的名字。最多 20 个字符。"
 
 #: src/ui/data_place_window.cpp
 msgid "The new folder is used from the next start of the game."
@@ -4646,6 +4660,10 @@ msgstr "你接收到的下一个信号显示两艘 Ariral 飞船和一条奇怪�
 msgid "The next signal you catch shows two ariral ships and alien writing."
 msgstr "你接收到的下一个信号显示两艘 Ariral 飞船和外星文字。"
 
+#: src/coop/comms/mute_notice.cpp
+msgid "The others will see your new name when the mute ends."
+msgstr "禁言结束后，其他人才会看到你的新名字。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The picnic is removed, along with every item lying within 30 m of it."
 msgstr "野餐点被移除，周围 30 米内的所有物品也一并消失。"
@@ -4686,6 +4704,10 @@ msgstr "无线电塔恢复工作，对讲机也可以用了。"
 msgid "The rain stops."
 msgstr "雨停了。"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
+msgstr "玩家之间无法直连时，游戏会走中继，同一局游戏里的所有人共用同一台。自动：你 ping 值最低的那台。创建游戏时，你的电脑会 ping 每台中继，因此它们都能看到你的 IP。仅适用于以“NAT 穿透 / 中继”模式创建的游戏；如果所选中继不可用，则按“自动”处理。从你创建的下一局游戏起生效。"
+
 #: src/coop/props/remover_request.cpp
 msgid "The remover cannot remove that in multiplayer"
 msgstr "多人游戏中移除工具不能移除那个"
@@ -4716,6 +4738,16 @@ msgstr "以 #RRGGBB 表示的同一颜色，例如 #FF8900。留空：不使用�
 
 #: src/coop/player/player_profile_store.cpp
 #, c-format
+msgid "The saved items of %1$s come from an older Multivoid, and the old file could not be copied first. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "%1$s 保存的物品来自旧版 Multivoid，但无法先备份旧文件。该玩家的物品将从头开始，本次游戏中携带的东西都不会保存。原文件未作改动。"
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "无法打开 %1$s 的物品文件。该玩家的物品将从头开始，本次游戏中携带的东西都不会保存。原文件未作改动。"
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
 msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
 msgstr "无法读取为 %1$s 保存的物品，旧文件也无法挪开。该玩家的物品将从头开始，本次游戏中携带的任何东西都不会保存。"
 
@@ -4723,6 +4755,11 @@ msgstr "无法读取为 %1$s 保存的物品，旧文件也无法挪开。该玩
 #, c-format
 msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
 msgstr "无法读取为 %1$s 保存的物品，因此该玩家的物品从头开始。旧文件保留在 Multivoid 文件夹中。"
+
+#: src/coop/player/player_profile_store.cpp
+#, c-format
+msgid "The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back."
+msgstr "%1$s 的物品由较新版本的 Multivoid 保存。该玩家的物品将从头开始，本次游戏中携带的东西都不会保存。请更新 Multivoid 以找回原有物品。"
 
 #: src/coop/net/end_reason.cpp
 msgid "The server is full."
@@ -4883,6 +4920,10 @@ msgstr "对讲机的电池没电了：它自动关闭了。"
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "The world clock is not available yet"
 msgstr "世界时钟暂不可用"
+
+#: src/coop/items/player_profile_notices.cpp
+msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
+msgstr "世界已保存，但访客的随身物品未能一并保存。正在重试。"
 
 #: src/ui/moderation_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
@@ -5076,6 +5117,11 @@ msgstr "路径太长。请选一个更短的。"
 msgid "This player is banned. Unban is on the Banned tab."
 msgstr "该玩家已被封禁。可在“已封禁”标签页解除封禁。"
 
+#: src/coop/items/player_profile_notices.cpp
+#, c-format
+msgid "This save had no stored inventories of its own. What your guests carry was taken from the save \"%s\"."
+msgstr "此存档没有单独的访客物品记录，访客的随身物品取自存档“%s”。"
+
 #: src/coop/net/end_reason.cpp
 msgid "This server admits only the Multivoid release build. Install it from the releases page (the whole zip)."
 msgstr "这个服务器只接受 Multivoid 正式版。请到发布页面下载完整压缩包并安装。"
@@ -5250,6 +5296,10 @@ msgid ""
 msgstr ""
 "UDP 端口 %1$u 正被%2$s占用。\n"
 "请关闭它，或在“设置 > 多人游戏：创建游戏”中更改端口。"
+
+#: src/coop/config/setting_words.cpp
+msgid "USA"
+msgstr "美国"
 
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Unban"
@@ -5514,6 +5564,10 @@ msgstr "你期望的结果"
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "这里授予的权限在你的服务器上对这位玩家一直有效，直到你收回。"
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "What your guests carry is stored now."
+msgstr "访客的随身物品现已保存。"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When a co-op rule is changed. The host always reads what a guest changed."
 msgstr "合作规则被更改时的消息。其他玩家所做的更改，房主总能看到。"
@@ -5523,8 +5577,8 @@ msgid "When hurt"
 msgstr "受伤时"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
-msgstr "开启时，Multivoid 会连接自己的服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助它的中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会显示在服务器列表中；你隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数（不含谁在玩）。关闭时，不会再与它们建立新的联系：可以在自己的网络或 Radmin 之类的 VPN 组网中通过 IP 加入，或取消勾选“显示在服务器列表中”后创建“端口转发（UDP）”游戏。正在进行的游戏会保持连接直到结束。"
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
+msgstr "开启时，Multivoid 会连接官方服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助官方中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会显示在服务器列表中；你隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数（但不包括玩家是谁）。关闭时，不会再与它们建立新的连接：可以在自己的网络或 Radmin 之类的 VPN 组网中通过 IP 加入，或取消勾选“显示在服务器列表中”后创建“端口转发（UDP）”游戏。正在进行的游戏会保持连接直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
@@ -5602,15 +5656,10 @@ msgstr "谁睡觉时黑夜才会快速过去。“仅房主睡觉”：只要房
 msgid ""
 "Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr ""
-"谁能看到你的 IP？服务器列表从不显示它，同一局游戏里的其他加入者也永远拿不到。\n"
-"\n"
-"优先直连：你加入的游戏的房主能看到它；你做房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”方式创建游戏时，只有我们的中继和服务器能看到它；此时你无法加入使用端口转发的游戏。你以“NAT 穿透 / 中继”方式创建的游戏需要连上服务器列表才能开始。\n"
-"\n"
-"如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。下次加入或创建游戏时生效。"
+msgstr "谁能看到你的 IP？服务器列表从不显示它，同一局游戏里除房主外的其他玩家也永远拿不到。\n\n优先直连：你加入的游戏的房主能看到你的 IP；你当房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”模式创建游戏时，只有官方中继服务器和官方主服务器能看到你的 IP；此时你无法加入使用端口转发的游戏，而你以“NAT 穿透 / 中继”模式创建的游戏也需要连上服务器列表才能开始。\n\n如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。此设置在下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."

@@ -27,6 +27,10 @@ using RevisionFn = uint32_t (*)(const wchar_t* key);
 // asks it in a grant, before the row changes. Game thread; it must not call back into the claim table.
 using ValidateFn = bool (*)(const wchar_t* key, uint8_t slot);
 
+// Whether this CLIENT's claim of `key` is not to be sent yet: the host does not know the object. Asked at the claim and then each
+// tick while it waits; the claim stands here meanwhile. Game thread; it must not call back into the claim table.
+using WaitsFn = bool (*)(const wchar_t* key);
+
 enum class Match : uint8_t {
     Exact,    // the key is the word
     Prefix,   // the key starts with the word and an underscore
@@ -48,6 +52,7 @@ struct Rule {
     uint32_t cooldownSec = 0;
     RevisionFn revisionOf = nullptr;   // the free of a row of this class carries its revision; null = zero
     ValidateFn validate = nullptr;     // a grant of a key it refuses is refused as an unknown class; null = no check
+    WaitsFn waits = nullptr;           // a client's claim of a key it holds back goes out later; null = at once
 };
 
 // Add the rule, or replace the rule of the same word and match.

@@ -28,10 +28,25 @@ namespace coop::save_time_retire_util {
 
 // 1 cm^2 -- exact. The save round-trip is bit-for-bit: both peers loaded the
 // SAME transferred save, so a save-loaded actor sits at the host's captured
-// save-time position to <1cm. Position uniqueness (no two forms share a save
-// position to <1cm) makes the match unambiguous in practice; the ambiguous->
-// skip guard below keeps it FAIL-SAFE if two ever sat <1cm apart.
+// save-time position to <1cm.
 constexpr float kExactMatchR2Cm = 1.0f;
+
+// 1 mm^2. Two piles do settle less than 1 cm apart (0.4 to 0.6 cm measured, three pairs in one save), and each peer
+// holds each at its own save position to well under a millimetre: among several within 1 cm, the one here is the key's.
+constexpr float kTwinR2Cm = 0.01f;
+
+// The one choice among the candidates within kExactMatchR2Cm of a key: the only one, or the only one within a millimetre.
+// Two that lie within a millimetre of the key cannot be told apart, and none is picked.
+struct ExactPick {
+    int count = 0, idx = -1;
+    int twins = 0, twinIdx = -1;
+    void Take(int i, float d2) {
+        ++count;
+        idx = i;
+        if (d2 <= kTwinR2Cm) { ++twins; twinIdx = i; }
+    }
+    int Index() const { return count == 1 ? idx : twins == 1 ? twinIdx : -1; }
+};
 
 // Silence the destroy seam, then destroy. Game-thread only.
 //
@@ -52,7 +67,7 @@ inline void UnmarkAndDestroy(void* actor) {
     ue_wrap::engine::DestroyActor(actor);
 }
 
-// Find the SINGLE unconsumed candidate within kExactMatchR2Cm of `key`.
+// Find the unconsumed candidate that is `key`'s (ExactPick) among those within kExactMatchR2Cm of it.
 //
 // `Cand` must expose float `.x .y .z`, `void* .actor`, reflection::SlotId `.idx`
 // (the SlotId captured at collect time, for the GC-robust
@@ -62,7 +77,7 @@ inline void UnmarkAndDestroy(void* actor) {
 // equality for pile; always-true for kerfur). `consumed` is parallel to
 // `cands` (same size); the CALLER marks the returned index consumed.
 //
-// Returns the matched index, or -1 if the match is ambiguous (>1) or absent
+// Returns the matched index, or -1 if the match is ambiguous or absent
 // (0) -- in BOTH cases the caller retires nothing (never the wrong one). This
 // function is PURE: it mutates nothing and destroys nothing -- the caller owns
 // the consume + the retire.
@@ -71,7 +86,7 @@ int FindExactMatch(const std::vector<Cand>& cands,
                    const std::vector<bool>& consumed,
                    const ue_wrap::FVector& key,
                    SecondaryMatch secondaryOk) {
-    int matchCount = 0, matchIdx = -1;
+    ExactPick pick;
     for (int i = 0; i < static_cast<int>(cands.size()); ++i) {
         if (consumed[i]) continue;
         // Distance FIRST -- three flops reject nearly every candidate -- and secondaryOk only for
@@ -82,13 +97,13 @@ int FindExactMatch(const std::vector<Cand>& cands,
         const float dx = cands[i].x - key.X;
         const float dy = cands[i].y - key.Y;
         const float dz = cands[i].z - key.Z;
-        if (dx * dx + dy * dy + dz * dz > kExactMatchR2Cm) continue;
+        const float d2 = dx * dx + dy * dy + dz * dz;
+        if (d2 > kExactMatchR2Cm) continue;
         if (!secondaryOk(cands[i])) continue;
         if (!ue_wrap::reflection::IsLiveAt(cands[i].actor, cands[i].idx)) continue;
-        ++matchCount;
-        matchIdx = i;
+        pick.Take(i, d2);
     }
-    return (matchCount == 1) ? matchIdx : -1;
+    return pick.Index();
 }
 
 }  // namespace coop::save_time_retire_util

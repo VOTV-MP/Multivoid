@@ -12,6 +12,8 @@
 
 namespace coop::shots {
 
+inline constexpr uint8_t kRpgRow = 5;
+
 // hitscan: the gun's own trace is the shot. spawn: a shot actor the gun spawns, whose hits are its own. launcher: a shot
 // actor whose damage is its blast, which the explosion request lane carries. hosted: a shot only the host makes, from the
 // origin and aim the report carries, once judged (coop/shots/shot_hosted.h): its actor's own begin play is its damage.
@@ -94,6 +96,7 @@ struct Row {
     const wchar_t* hostFlag;     // a hosted shot actor's bool its item's own spawn sets true before the finish, or null
     const wchar_t* hostVelocity; // a hosted shot actor's velocity field its item's spawn writes (the aim times speedCmS)
     const EffectSpec* effect = nullptr;   // an effect row's trace, gate and effect (HostedMode::Effect)
+    bool           beam = false; // its fire body draws a beam (eff_kavotiaShoot), drawn again where the body is cancelled
 
     // A bucket of `burst` shots refills 1.5 shots a reload: a gun fires 1 / reload shots a second, and the bucket
     // grants 1.5 times that, so a steady shooter never starves and an autoclicker still meets the class's pace.
@@ -163,7 +166,7 @@ inline constexpr Row kRows[] = {
      .maxFlightMs = 4000,
      .shotClass = L"crossbowBolt_C", .shotClassAlt = L"crossbowBolt_zeus_C", .blastSrc = 0,
      .blastModel = BlastModel::None},
-    {.id = 5, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
+    {.id = kRpgRow, .heldClass = L"prop_funGun_rpg_C", .seat = false, .kind = Kind::Launcher, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 16, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 5000.f, .entryLifeMs = 32000, .maxLifeMs = 32000,
      .maxFlightMs = 0,
@@ -206,12 +209,12 @@ inline constexpr Row kRows[] = {
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"kavotiaShot_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
-     .hosted = HostedMode::Cancel},
+     .hosted = HostedMode::Cancel, .beam = true},
     {.id = 10, .heldClass = L"prop_funGun_igetis_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = L"tentacleBallShot_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
-     .hosted = HostedMode::Cancel},
+     .hosted = HostedMode::Cancel, .beam = true},
     {.id = 11, .heldClass = L"prop_funGun_doohickey_C", .seat = false, .kind = Kind::Hosted, .fungunRule = true, .heldIsGun = true,
      .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,

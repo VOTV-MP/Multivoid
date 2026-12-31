@@ -4,8 +4,8 @@
 // Fstruct_equipment struct walk. The field offsets and the TArray element strides are named
 // constants in the .cpp, which is also where the stride's one trap is explained -- the stride
 // is the 16-ALIGNED struct size, not the dump's raw `Size:` line. No network logic here:
-// coop/inventory_wire serializes the POD below, and the host persistence and transport live
-// in coop/player_inventory_sync.
+// coop/items/inventory_wire serializes the POD below, and the host persistence and transport live
+// in coop/items/player_inventory_sync.
 //
 // An inventory item is DATA, not an actor -- an Fstruct_save record (class, transform, key,
 // typed key/value groups) -- so reading one means walking the nested TArrays. The value-group

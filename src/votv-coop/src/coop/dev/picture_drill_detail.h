@@ -4,7 +4,8 @@
 // reading of what its copies show, decided at the POST of each copy's paint; picture_drill_twolife.cpp the client's half of the
 // arms that come back to a server; picture_drill_clear.cpp the cached arm's press of Settings' Clear;
 // picture_drill_consent.cpp the client's half of the consent arms (its clicks are picture_drill_clear.cpp's press);
-// picture_drill_fixtures.cpp the host's picture files.
+// picture_drill_fixtures.cpp the host's picture files; picture_drill_pixels.cpp the client's check of a landed picture's pixels
+// against them.
 // content_button_drill.cpp makes its host offer a picture with the same files, frame spawn and pick.
 // Game thread only.
 
@@ -199,16 +200,19 @@ void ArmPaintWatch();
 bool PaintWatchReady();
 // The host's words are all here (kAllSent): the pieces it named are judged once for what they show now (a copy already painted
 // with its picture held says Yes, never a FAIL), and each later paint of one is judged at its POST: FAIL there, and only there, for
-// a held picture's piece painted with another texture. PASS at the POST that shows the last piece's.
+// a held picture's piece painted with another texture. PASS at the POST that shows the last piece's, once the pixels of each
+// shown piece are judged (PixelsRight).
 void JudgeBegin();
-// The bound: INVALID when a picture never landed on its copy. Never a verdict of PASS or FAIL.
+// Each tick: once every piece shows its picture, what waits for the pixels is judged again; else the bound, INVALID when a
+// picture never landed on its copy.
 void JudgeTick();
-// The refresh arms judge twice. The first look is done when the one piece shows the texture its store holds (no verdict is said then;
-// a two-life arm's first look is the same, over its three pieces).
+// The refresh arms judge twice. The first look is done when the one piece shows the texture its store holds and its pixels are
+// judged (no verdict is said then; a two-life arm's first look is the same, over its three pieces).
 // The second look (JudgeSecond, once the host's kRefreshed has come) judges the piece against the piece word and the id word the host
 // sent after its refresh: PASS at the POST that shows the texture the store holds for that id, FAIL at one that shows another after
 // the id landed. In clientrefresh the second look says no PASS: SecondLookDone says the piece shows the texture its store holds for the
-// announced id, and the client's tick goes on to its own import and the check of the held picture no piece shows.
+// announced id with its pixels judged, and the client's tick goes on to its own import and the check of the held picture no piece
+// shows.
 bool FirstLookDone();
 void JudgeSecond();
 bool SecondLookDone();
@@ -217,10 +221,25 @@ void JudgeDecided();
 // When the last piece was first seen to show its picture; 0 before any did.
 uint64_t LastShownAt();
 
+// ---- the pixels of a landed picture (picture_drill_pixels.cpp) ----
+
+// The file this client's store kept for `row` against the fixture of its name, `variant` 0 or the rewritten 1. True: every
+// texel is right and the arm goes on (also when the store keeps nothing, with no line). False: the file is not written yet,
+// so ask again on a later tick (the arm's PASS is held meanwhile), or a verdict was said (FAIL at a wrong texel, INVALID when
+// the file never comes).
+bool PixelsRight(const coop::custom_picture::dev::Row& row, int variant);
+
 // ---- the host's picture files (picture_drill_fixtures.cpp) ----
 namespace fixture {
 
 inline constexpr int kPerList = 3;   // pictures 0..2 in each list the arm needs
+inline constexpr int32_t kSide = 256;   // a fixture's width and height
+
+// The pixels of picture `n` of `list`, kSide x kSide of R, G, B, A: a see-through border with a colour of its own, four bands
+// of alpha inside, and the inside's colours shifted by `salt`, the writing host's SaltOf(process id). Variant 1 is the file
+// written again with another pattern.
+std::vector<uint8_t> Pixels(ue_wrap::main_gamemode_pictures::List list, int n, int variant, uint32_t salt);
+uint32_t SaltOf(uint32_t processId);
 
 // Picture `n` of this run: mvdrill_<process id>_<n>.png, the same in every list.
 std::wstring Name(int n);
@@ -231,7 +250,7 @@ void ArmWatch();
 bool WatchReady();
 uint32_t Posts();
 
-// Writes picture 0..2 into the folder of each list under `root`, the rig's asset folder (256 x 256 RGBA, a pattern of its own, made
+// Writes picture 0..2 into the folder of each list under `root`, the rig's asset folder (Pixels as a PNG, made
 // with miniz); first it removes the `mvdrill_*.png` a killed run left in every list's folder there. False, said, when a folder or a
 // file could not be made; what was written is removed by End.
 bool Write(const std::wstring& root, const std::vector<ue_wrap::main_gamemode_pictures::List>& lists);

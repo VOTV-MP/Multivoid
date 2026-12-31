@@ -23,6 +23,10 @@ bool SetComponentSimulatePhysics(void* component, bool simulate);
 // UPrimitiveComponent::SetEnableGravity: whether the body falls. True when the call ran.
 bool SetComponentEnableGravity(void* component, bool enabled);
 
+// UPrimitiveComponent::IsGravityEnabled, asked of a simulating component: the engine says false for one that
+// does not simulate. False too when the call did not resolve or run.
+bool IsComponentGravityEnabled(void* component);
+
 // SetPhysicsLinearVelocity (cm/s) and SetPhysicsAngularVelocityInDegrees, replacing the body's own
 // (bAddToCurrent false). A kinematic body ignores both: switch its simulation on first. True when the call ran.
 bool SetComponentLinearVelocity(void* component, float vx, float vy, float vz);

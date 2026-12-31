@@ -16,6 +16,8 @@ namespace coop::prop_act_lines {
 
 // CLIENT: the line of a PropActReason, for a refusal the host's hint did not carry; none for a reason that has no line.
 void ShowRefusal(uint8_t reason);
+// The line of a seat another player is on (coop/player/chair_seat); its refusal travels as Held, an item's reason.
+void ShowSeatTaken();
 void ShowBadReason();
 void ShowNotAsked();
 void ShowNotReady();

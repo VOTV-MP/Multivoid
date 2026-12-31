@@ -109,6 +109,12 @@
 #include "coop/config/config_registry_rows_dev_detector.inc"
 // The butter churn drill's red arms and its knob: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_churn.inc"
+// The battery charger drill, the guest's second life and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_charger.inc"
+// The drill of a prop placed again within one round trip and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_placed_end.inc"
+// The drill of the takes a guest's asks never get an answer to: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_ask_stuck.inc"
 // The state families' drill red arms (the treasure chest, the bee box): their own file, one concept.
 #include "coop/config/config_registry_rows_dev_prop_act_verb.inc"
 #include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file
@@ -304,5 +310,25 @@
 CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
     "Developer check of the player's chosen folders: the boot selftest also stops a change of place at every write and "
     "starts a second game beside each one, on scratch folders. Tens of seconds at boot, in a rig's game only.")
+// The break blast drill: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_break_blast.inc"
+// The drill of the sounds of a guest's acts on the host, and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_guest_act_sound.inc"
 // The model catalog's stand-in address: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_catalog.inc"
+// The poo drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_poo.inc"
+// The floppy fill drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_floppy.inc"
+// The jointed damage drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_jointed.inc"
+// The open container drill and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_open_container.inc"
+// The drill of guests' stored inventories beside the host's saves: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_guest_sets.inc"
+// The drill of a skin's body and the sounds behind it, and its red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_skin_muffle.inc"
+// The chair drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_chair.inc"
+// The drill of a name changed during a session, and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_rename.inc"

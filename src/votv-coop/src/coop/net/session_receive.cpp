@@ -4,6 +4,7 @@
 // The send paths and the net thread's loop stay in session.cpp.
 
 #include "coop/net/session.h"
+#include "coop/net/rpg_pose_receive.h"
 
 #include "coop/dev/traffic_census.h"
 #include "coop/dev/wire_census.h"
@@ -302,6 +303,16 @@ void Session::HandleMessage(int peerSlot, uint32_t hConn, const void* data, int 
     case MsgType::PropDrivePose:
         StoreRemotePropDriveBatch(routeSlot, data, len, seq);  // session_propdrive.cpp (parse + merge by eid)
         break;
+    case MsgType::RpgPose: {
+        const bool onHost = cfg_.role == Role::Host;
+        if (onHost && (routeSlot == 0 || !IsSlotWorldReady(routeSlot))) break;
+        RpgPosePacket packet{};
+        if (!ReadRpgPose(data, len, onHost, routeSlot, packet)) break;
+        std::lock_guard<std::mutex> lock(remoteMutex_);
+        if (onHost || originContext_.Accepts(routeSlot, packet.header.originContext))
+            OfferRpgPose(origin_[routeSlot].rpg[packet.body.group], seq, packet.body, !onHost && routeSlot == 0);
+        break;
+    }
     case MsgType::VoiceFrame:
         // Voice is a stream: every arrival is queued (no header-seq stale drop; the per-payload
         // voice seq orders at the jitter buffer). Store and relay in session_voice.cpp.

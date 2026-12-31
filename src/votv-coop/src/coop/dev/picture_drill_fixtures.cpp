@@ -1,5 +1,5 @@
 // coop/dev/picture_drill_fixtures.cpp -- the host's picture files for the picture drill: three PNGs (256 x 256 RGBA, a pattern of
-// their own) written into the rig's asset folder (the row rig_asset_folder, never the player's own) for each list an arm needs,
+// their own, with a see-through border and bands of alpha) written into the rig's asset folder (the row rig_asset_folder, never the player's own) for each list an arm needs,
 // named mvdrill_<process id>_<n>.png, which the game's importAssets lists. The arm's start sweeps the `mvdrill_*.png` a killed run
 // left in that folder; the drill's end removes the files this run wrote and the folders it made when they are empty, and the game
 // imports once more so its lists forget them. See coop/dev/picture_drill.h.
@@ -34,7 +34,9 @@ namespace SG  = ue_wrap::script_gate;
 namespace fs  = std::filesystem;
 
 constexpr int kTag = 0x50445249;   // 'PDRI'
-constexpr int32_t kSide = 256;
+constexpr int kBorder = 32;        // the see-through border's width, alpha 0
+constexpr uint8_t kBorderColour[3] = {200, 80, 140};   // the colour under it: a material that reads no alpha shows it
+constexpr uint8_t kBandAlpha[4] = {64, 128, 192, 255};   // the inside's four equal vertical bands, left to right
 
 bool g_armed = false;
 uint32_t g_posts = 0;
@@ -55,26 +57,6 @@ const wchar_t* FolderOf(MGP::List list) {
     case MGP::List::PicsT: return L"paintings\\t";
     }
     return L"";
-}
-
-// A solid colour of its own per (list, n, variant), with a stripe of the inverse across it, so no two pictures share a byte stream.
-// The host's process id shifts the colours, so no run's picture has the bytes, and so the id, of an earlier run's kept file.
-// Variant 1 is the same picture's file written again with another pattern (the refresh arms).
-std::vector<uint8_t> Pixels(MGP::List list, int n, int variant) {
-    const int k = static_cast<int>(list) * kPerList + n + variant * 40;
-    const uint32_t salt = static_cast<uint32_t>(::GetCurrentProcessId()) * 2654435761u;   // a multiplicative hash of the id
-    const uint8_t base[3] = {static_cast<uint8_t>(60 + k * 29 + (salt >> 8)), static_cast<uint8_t>(200 - k * 17 + (salt >> 16)),
-                             static_cast<uint8_t>(30 + k * 53 + (salt >> 24))};
-    std::vector<uint8_t> px(static_cast<size_t>(kSide) * kSide * 4);
-    for (int y = 0; y < kSide; ++y) {
-        for (int x = 0; x < kSide; ++x) {
-            const bool stripe = ((x + y) % 64) < 8;
-            uint8_t* const p = px.data() + (static_cast<size_t>(y) * kSide + x) * 4;
-            for (int c = 0; c < 3; ++c) p[c] = stripe ? static_cast<uint8_t>(255 - base[c]) : base[c];
-            p[3] = 255;
-        }
-    }
-    return px;
 }
 
 // The name a fixture has: mvdrill_<digits>_<digits>.png, whoever's process id it carries.
@@ -116,7 +98,7 @@ bool MakeFolder(const fs::path& root, const fs::path& dir) {
 }
 
 bool WritePng(const fs::path& path, MGP::List list, int n, int variant) {
-    const std::vector<uint8_t> px = Pixels(list, n, variant);
+    const std::vector<uint8_t> px = Pixels(list, n, variant, SaltOf(::GetCurrentProcessId()));
     size_t len = 0;
     void* const png = tdefl_write_image_to_png_file_in_memory(px.data(), kSide, kSide, 4, &len);
     if (!png || len == 0) {
@@ -132,6 +114,29 @@ bool WritePng(const fs::path& path, MGP::List list, int n, int variant) {
 }
 
 }  // namespace
+
+// A solid colour of its own per (list, n, variant), with a stripe of the inverse across it, so no two pictures share a byte stream.
+// The host's process id shifts the colours, so no run's picture has the bytes, and so the id, of an earlier run's kept file.
+// Variant 1 is the same picture's file written again with another pattern (the refresh arms). The alpha is the same in every one.
+std::vector<uint8_t> Pixels(MGP::List list, int n, int variant, uint32_t salt) {
+    const int k = static_cast<int>(list) * kPerList + n + variant * 40;
+    const uint8_t base[3] = {static_cast<uint8_t>(60 + k * 29 + (salt >> 8)), static_cast<uint8_t>(200 - k * 17 + (salt >> 16)),
+                             static_cast<uint8_t>(30 + k * 53 + (salt >> 24))};
+    std::vector<uint8_t> px(static_cast<size_t>(kSide) * kSide * 4);
+    for (int y = 0; y < kSide; ++y) {
+        for (int x = 0; x < kSide; ++x) {
+            const bool stripe = ((x + y) % 64) < 8;
+            const bool border = x < kBorder || y < kBorder || x >= kSide - kBorder || y >= kSide - kBorder;
+            uint8_t* const p = px.data() + (static_cast<size_t>(y) * kSide + x) * 4;
+            for (int c = 0; c < 3; ++c)
+                p[c] = border ? kBorderColour[c] : stripe ? static_cast<uint8_t>(255 - base[c]) : base[c];
+            p[3] = border ? 0 : kBandAlpha[(x - kBorder) / ((kSide - 2 * kBorder) / 4)];
+        }
+    }
+    return px;
+}
+
+uint32_t SaltOf(uint32_t processId) { return processId * 2654435761u; }   // a multiplicative hash of the id
 
 std::wstring Name(int n) {
     wchar_t buf[64];

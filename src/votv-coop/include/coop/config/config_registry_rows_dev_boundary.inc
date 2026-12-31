@@ -144,7 +144,8 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "target another ask reserved), one at a time, each after the host's reply to the one before; the host judges by the prop_act "
     "counters' exact deltas per reason, and the red judge (bucket_red) makes the first forged ask be granted. "
     "prefs_malformed: a client sends malformed player-choice packets (a nameplate and a nick colour one byte long, one byte "
-    "short and with a flag of 2; a skin one byte long, one byte short and with a name length of 49), then one well-formed "
+    "short and with a flag of 2; a skin one byte long, one byte short and with a name length of 49; a name one byte long, one "
+    "byte short and of 81 bytes), then one well-formed "
     "nameplate change; the host must refuse and count each malformed one, answer each with its own value for the client's "
     "slot, keep the stored values unchanged until the last one and apply it; red prefs_check_legacy. "
     "build_signature: a client whose claim carries a signature (build_claim_file) sends, ahead of its Join, a "
@@ -166,6 +167,10 @@ CFG_ENUM(prop_act_drill, "prop_act_drill", "dev", "off", "off|honest|race|depart
     "bomb box, each raw food, a cookie tray, a bread mold bread and the lantern prank's notepad is run on the host, and "
     "with --rejoin a joiner then sees what the host made (its verdict is the joiner's). Lines tagged [ACT-DRILL]; the "
     "host's PASS line ends the other phases.")
+CFG_FLAG(ask_withdraw_off, "ask_withdraw_off", "dev", false, "VOTVCOOP_ASK_WITHDRAW_OFF",
+    "Developer red arm of the ask drill and of the act drill's late step: never set (CLIENT). 1 makes the client send no "
+    "withdrawal for an ask it gives up, at its bound or when a newer wish supersedes it, so the host keeps counting the "
+    "ask and grants what nobody waits for: the ask drill must FAIL with a Q and the edge phase at its late step.")
 CFG_FLAG(d2a_snacks_off, "d2a_snacks_off", "dev", false, "VOTVCOOP_D2A_SNACKS_OFF",
     "Developer red arm of the act drill's snack phase: never set. The snack family is routed native: a client's action "
     "4 on a world snack is not asked of the host, so the copies' uses diverge and the phase must FAIL.")

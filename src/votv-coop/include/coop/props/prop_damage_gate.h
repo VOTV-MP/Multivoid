@@ -8,7 +8,7 @@
 //
 // This client authors a prop owner when it holds, threw or swung it (coop/props/prop_throw) or syncs it (prop_syncer,
 // a pending claim included): its copy is then the truth and its damage stands, except a lethal call while only a throw's
-// or swing's sequence is pending, which waits for the grant (below), and one on a container (coop/props/container_break).
+// or swing's sequence is pending, which waits for the grant (below), and one that container_break takes.
 // A caller is never read: a physics impact carries the struck prop as its actor, and a drill's call nests under our code.
 
 // The watches fail open: a dead one leaves that verb running on every copy, said in one ERROR line. Other owners (the

@@ -1,6 +1,6 @@
 // coop/dev/prop_act_port_drill_touch.cpp -- the Touch family's arm of the ported families' drill (coop/dev/prop_act_port_drill):
 // presses on props of no state family, each judged at the host's run; and a safe's opening by its typed code, by a wrong one and by
-// a hacksaw. See coop/props/prop_act_touch.
+// a hacksaw; and the gate arm of a dirty jar's wash (host-only, on a client's copy). See coop/props/prop_act_touch.
 
 #include "prop_act_port_drill_detail.h"
 
@@ -89,7 +89,13 @@ const Step kVerbs[] = {
      .action = 0, .fn = L"opened", .hold = L"hacksaw", .holdCls = L"prop_hacksaw_C", .state = false, .holds = &Unlocked},
 };
 
+// A dirty jar whose origin enters water becomes a clean one on the host alone: the asker's copy must stand.
+const Step kJarGate[] = {
+    {"a dirty jar's wash", L"prop_dirtyjar_C", kTouch, false, Press::Call, 0, L"enterWaterOrigin", nullptr, nullptr, false},
+};
+
 const ArmRegistrar kArms[] = {
+    ArmRegistrar(MakeArm("jargate", Kind::Gate, kJarGate)),
     ArmRegistrar(MakeArm("touch", Kind::Verbs, kVerbs)),
 };
 

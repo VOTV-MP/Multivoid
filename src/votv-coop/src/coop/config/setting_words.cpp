@@ -39,6 +39,12 @@ void PlayerLimit(const std::string&, std::vector<Choice>& out) {
     for (const char* n : {"2", "4", "8", "16"}) out.push_back({n, n});
 }
 
+void Relay(const std::string&, std::vector<Choice>& out) {
+    out.push_back({"auto", l10n::T("Automatic"), true});
+    out.push_back({"us", l10n::T("USA"), true});
+    out.push_back({"eu", l10n::T("Europe"), true});
+}
+
 void Cheats(const std::string&, std::vector<Choice>& out) {
     out.push_back({"by_mode", l10n::T("By game mode"), true});
     out.push_back({"yes", l10n::T("Yes"), true});
@@ -109,6 +115,7 @@ const Combo* FindCombo(const reg::Row* row) {
     // A function-local table: the registry's handles are another file's objects, read here only after boot.
     static const Combo kCombos[] = {
         {reg::rows::net_max_players.row, &PlayerLimit},
+        {reg::rows::net_relay.row, &Relay},
         {reg::rows::net_allow_player_cheats.row, &Cheats},
         {reg::rows::world_sleep_speedup.row, &Sleep},
         {reg::rows::voice_distance_cm.row, &Range},

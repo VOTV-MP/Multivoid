@@ -30,6 +30,8 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/session_worldactor.cpp
     src/coop/net/session_trashcarry.cpp
     src/coop/net/session_propdrive.cpp
+    src/coop/net/rpg_pose_receive.cpp
+    src/coop/net/session_rpg.cpp
     src/coop/net/session_start.cpp
     src/coop/net/session_serial.cpp
     src/coop/net/host_alone.cpp
@@ -51,6 +53,7 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/send_admission.cpp
     src/coop/net/send_backlog.cpp
     src/coop/net/snapshot_send_scope.cpp
+    src/coop/net/host_arrivals.cpp
     src/coop/net/send_rate_control.cpp
     src/coop/net/fake_link_steps.cpp
     src/coop/net/ice_config.cpp
@@ -69,6 +72,10 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/lobby_announcer.cpp
     src/coop/net/lobby_announcer_code.cpp
     src/coop/net/lobby_announcer_events.cpp
+    src/coop/net/lobby_create.cpp
+    src/coop/net/lobby_request.cpp
+    src/coop/net/relay_ping.cpp
+    src/coop/net/relay_ping_selftest.cpp
     src/coop/net/announce_body.cpp
     src/coop/net/endpoint_log.cpp
     src/coop/net/master_slots.cpp

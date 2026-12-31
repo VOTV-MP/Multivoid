@@ -65,6 +65,19 @@ public:
         }
     }
 
+    // Takes out the first entry `pred` accepts, wherever it stands; false when none does. A head that goes takes its count of
+    // having waited with it.
+    template <class Pred>
+    bool EraseFirst(Pred pred) {
+        for (auto it = q_.begin(); it != q_.end(); ++it) {
+            if (!pred(*it)) continue;
+            if (it == q_.begin()) headHeld_ = false;
+            q_.erase(it);
+            return true;
+        }
+        return false;
+    }
+
     // The head, or null when empty.
     const T* Front() const { return q_.empty() ? nullptr : &q_.front(); }
 
@@ -81,8 +94,8 @@ private:
     bool          headHeld_ = false;   // the present head is already counted
 };
 
-// The queue's arithmetic: the cap's refusal, no token serving nothing, Done and Wait, and a value-initialised
-// instance. Logs ALL PASS or each failure.
+// The queue's arithmetic: the cap's refusal, no token serving nothing, Done and Wait, an erase from the middle and of the
+// head, and a value-initialised instance. Logs ALL PASS or each failure.
 bool RunIntentQueueSelftest();
 
 }  // namespace coop::net

@@ -28,6 +28,11 @@ void Install(coop::net::Session* session);
 void OnAsk(int senderSlot, const coop::net::PhotoFlashAskPayload& p);  // HOST
 bool OnCue(const coop::net::EventCuePayload& p);                       // CLIENT: true when the cue was this lane's
 
+// HOST: told the slot of each client's photo that OnAsk accepted, after it is shown and sent on. One pointer, null by
+// default; a null clears it. Game thread.
+using AcceptedListener = void (*)(int slot);
+void SetAcceptedListener(AcceptedListener fn);
+
 void OnDisconnect();
 
 // What this peer has played of other players' photos, for the [dev] event cue drill: the shutters whose play call was made

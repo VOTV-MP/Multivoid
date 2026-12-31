@@ -1,7 +1,7 @@
 // coop/dev/prop_act_drill_edge.cpp -- the step table and the host's half of the act drill's phase `edge`: the windows
 // of the ask. A request that arrives before the previous commit, a target that dies at the reply or before the commit,
-// a take during the join window, a second act in the tick of the first, and a grant that comes after the client gave
-// up. See coop/dev/prop_act_drill.h; c1's half is in prop_act_drill_edge_client.cpp.
+// a take during the join window, a second act in the tick of the first, and an ask the client gives up while it waits.
+// See coop/dev/prop_act_drill.h; c1's half is in prop_act_drill_edge_client.cpp.
 //
 //   HOST -- spawns each step's target, says a ready line, kills the target where the step needs it dead (the host's
 //           own K2_DestroyActor, not a player verb), says a line at each point c1 waits on, and judges its own
@@ -36,7 +36,7 @@ const EdgeRow kEdgeRows[] = {
     {{"dead at the reply",     kCrowbar, L"prop_crowbar_C", Verb::Pocket, Ends::Stays,     nullptr},                  Kind::Dead},
     {{"target gone",           kCrowbar, L"prop_crowbar_C", Verb::Pocket, Ends::Inventory, nullptr},                  Kind::Gone},
     {{"second act",            kCrowbar, L"prop_crowbar_C", Verb::Pocket, Ends::Inventory, nullptr, Target::HostTwo}, Kind::Second},
-    {{"late grant",            kCrowbar, L"prop_crowbar_C", Verb::Pocket, Ends::Inventory, nullptr, Target::HostTwo}, Kind::Late},
+    {{"ask given up",          kCrowbar, L"prop_crowbar_C", Verb::Pocket, Ends::Inventory, nullptr, Target::HostTwo}, Kind::GivenUp},
 };
 const size_t kEdgeRowCount = sizeof(kEdgeRows) / sizeof(kEdgeRows[0]);
 
@@ -54,7 +54,7 @@ unsigned Wire(EL::ElementId eid) { return eid == EL::kInvalidId ? 0u : static_ca
 
 // The host's counters as the step begins.
 struct EBase {
-    uint32_t destroy = 0, abort = 0, answered = 0, waits = 0, targetGone = 0, destroyFailed = 0;
+    uint32_t destroy = 0, abort = 0, answered = 0, waits = 0, targetGone = 0, destroyFailed = 0, withdrawn = 0;
 };
 
 enum class HStage : uint8_t { Arm, Spawn, Announce, Act, AwaitDone, Judge, Done };
@@ -99,11 +99,12 @@ EBase TakeBase() {
     b.waits = PAH::WaitsOf(kSlot, PAH::WaitCause::Reservation);
     b.targetGone = PAH::TallyOf(Tally::TargetGone);
     b.destroyFailed = PAH::TallyOf(Tally::DestroyFailed);
+    b.withdrawn = PAH::TallyOf(Tally::Withdrawn);
     return b;
 }
 
 // What a step's requests are answered with, as its judge asserts: the window none, a request before the commit two, a
-// dead target's grant one, a gone target's grant one, the second act one, a late grant two.
+// dead target's grant one, a gone target's grant one, the second act one, an ask given up one (the first's grant alone).
 uint32_t AnswersOf(Kind k) {
     switch (k) {
     case Kind::Window: return 0;
@@ -111,7 +112,7 @@ uint32_t AnswersOf(Kind k) {
     case Kind::Dead:   return 1;
     case Kind::Gone:   return 1;
     case Kind::Second: return 1;
-    case Kind::Late:   return 2;
+    case Kind::GivenUp: return 1;
     }
     return 0;
 }
@@ -283,19 +284,34 @@ Judged Judge(const EdgeRow& r, std::string* why) {
         }
         *why = "only the first act was sent: answered +1, one destroy, the second prop alive";
         return Judged::Pass;
-    case Kind::Late:
-        if (answered < 2 || destroys == 0 || aborts == 0 || reserved) {
-            *why = std::to_string(answered) + " answers, " + std::to_string(destroys) + " destroys, " +
-                   std::to_string(aborts) + " aborts";
-            return Judged::Wait;
+    case Kind::GivenUp: {
+        // The withdrawal rides behind the first's commit and ahead of c1's done line, so it is counted by now.
+        const uint32_t withdrawn = Since(PAH::TallyOf(Tally::Withdrawn), b.withdrawn);
+        // The host may take the first's commit in one drain and the withdrawal in the next: the second is then granted in
+        // between, and the withdrawal ends that reservation.
+        if (answered == 2 && withdrawn == 0 && aborts == 1 && destroys == 1 && !reserved && !live1 && live2) {
+            *why = "the second request was granted ahead of its withdrawal, which ended the reservation: the second prop alive";
+            return Judged::Pass;
         }
-        if (answered != 2 || destroys != 1 || aborts != 1 || live1 || !live2) {
-            *why = std::to_string(answered) + " answers, " + std::to_string(destroys) + " destroys, " +
-                   std::to_string(aborts) + " aborts, or the first stands or the second is gone";
+        if (answered >= 2) {
+            *why = "the host answered the second request its sender had given up: " + std::to_string(answered) +
+                   " answers, " + std::to_string(withdrawn) + " withdrawn";
             return Judged::Fail;
         }
-        *why = "the late grant was answered with an abort: the second granted after the release, then one abort, the reservation back to 0, the second prop alive";
+        if (withdrawn == 0 || destroys == 0 || reserved) {
+            *why = std::to_string(withdrawn) + " withdrawn, " + std::to_string(destroys) + " destroys, or a reservation stands";
+            return Judged::Wait;
+        }
+        if (withdrawn != 1 || answered != 1 || destroys != 1 || aborts != 0 || live1 || !live2) {
+            *why = std::to_string(withdrawn) + " withdrawn, " + std::to_string(answered) + " answers, " +
+                   std::to_string(destroys) + " destroys, " + std::to_string(aborts) +
+                   " aborts, or the first stands or the second is gone";
+            return Judged::Fail;
+        }
+        *why = "the second request left the queue at its client's bound: one withdrawn, only the first answered, nothing "
+               "reserved, the second prop alive";
         return Judged::Pass;
+    }
     }
     return Judged::Fail;
 }
@@ -381,7 +397,7 @@ void HostStep(coop::net::Session* s) {
                 return;
             }
             // The whole phase's answers, from the first sight of the join: a request answered that no step sent (the
-            // second act's red) is a FAIL. No settle poll: the late-grant step spans more than the client's 10 s
+            // second act's red) is a FAIL. No settle poll: the given-up step spans more than the client's 10 s
             // expiry, so it outlasts any answer the second act's red could draw.
             if (const uint32_t sum = ExpectedAnswers(), got = Since(PAH::AnsweredTotal(kSlot), g_phaseAnswered); got != sum) {
                 HostFail(nullptr, "the host answered " + std::to_string(got) + " requests over the phase, its steps expect " +

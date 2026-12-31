@@ -234,6 +234,8 @@ inline bool IsPreWorldSendableKind(ReliableKind k) {
     case ReliableKind::NameplateChange:
     // The nick colour: the same family, a per-slot atomic store.
     case ReliableKind::NickColorChange:
+    // A new name: the same family, for the host's roster row; its receiver needs no world.
+    case ReliableKind::NickChange:
     case ReliableKind::SaveTransferRequest:
     // The bulk transfer's three kinds: its receiver judges each type's own pre-world rule at the Begin.
     case ReliableKind::BulkBegin:

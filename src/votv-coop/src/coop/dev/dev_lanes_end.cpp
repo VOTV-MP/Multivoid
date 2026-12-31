@@ -19,7 +19,9 @@
 #include "coop/dev/door_drill_dent.h"  // [dev] the door drill's dent arms
 #include "coop/dev/rack_birth_drill.h"  // [dev] a rack born holding rows reaches the client, which sends no op
 #include "coop/dev/burn_revive_drill.h"  // [dev] a client who dies burning is revived with no fire
+#include "coop/dev/rename_drill.h"  // [dev] a name changed during a session
 #include "coop/dev/gameover_drill.h"  // [dev] a revive after a Bad Sun's death leaves no game-over sequence
+#include "coop/dev/skin_muffle_drill.h"  // [dev] a skin's body muffles no sound
 #include "coop/dev/dead_body_drill.h"  // [dev] a dead player's body lies on the other screens
 #include "coop/dev/end_drill.h"  // [dev] the ends the engine tells four lanes
 #include "coop/dev/self_end_drill.h"  // [dev] the drill of the props that end themselves
@@ -89,6 +91,7 @@
 #include "coop/dev/message_places_drill.h"  // [dev] where the host's rules and the players' choices put the lines, three peers
 #include "coop/dev/message_colours_drill.h"  // [dev] where each kind of line goes by default and its colour in the chat, two peers
 #include "coop/dev/shots_drill.h"  // [dev] a client's shot judged by the host and shown to a watcher, three peers
+#include "coop/dev/rpg_guidance_drill.h"
 #include "coop/dev/helper_drill.h"  // [dev] what a helper of the host may do to another, on three peers
 #include "coop/dev/rights_drill.h"  // [dev] who may use the Sandbox menu and the cheats, on two peers
 #include "coop/dev/engine_holes_drill.h"  // [dev] the holes the engine's behaviour leaves, judged on two peers
@@ -115,10 +118,14 @@
 #include "coop/dev/hand_drop_selftest.h"  // [dev] a prop through a hand and back out, driven
 #include "coop/dev/hookdrag_selftest.h"  // [dev] a prop dragged by a hook, driven
 #include "coop/dev/kerfur_colour_drill.h"  // [dev] a guest sees the host's coloured kerfur and Omega
+#include "coop/dev/break_blast_drill.h"  // [dev] a guest breaks props that blast
+#include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
+#include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
 #include "coop/dev/kerfur_convert_drill.h"  // [dev] a kerfur turned off and on, by a client and by the host
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
 #include "coop/dev/kerfus_throw_drill.h"  // [dev] the host throws the Kerfus; the client watches its copy
+#include "coop/dev/zero_gravity_drill.h"  // [dev] the zero-gravity event on a host and a guest
 #include "coop/dev/kerfur_menu_drill.h"  // [dev] a kerfur turned on through its menu event, nested in a watched body
 #include "coop/dev/keypad_drill.h"  // [dev] whether a client's typing lands on the host's verdict on both copies
 #include "coop/dev/lid_drill.h"  // [dev] the portable PC's lid, opened on the host and closed on the client
@@ -171,7 +178,14 @@
 #include "coop/dev/pile_defer_drill.h"  // [dev] a joiner's real pile deferrals counted and their outcome checked, the host comparing poses
 #include "coop/dev/pile_orphan_drill.h"  // [dev] a pile and a clump the host loses after the capture must be gone from the joiner after its sweep
 #include "coop/dev/pile_take_drill.h"  // [dev] a take from a trash pile is the host's, its arms
+#include "coop/dev/floppy_fill_drill.h"  // [dev] a box full at first sight shows its discs
+#include "coop/dev/jointed_damage_drill.h"  // [dev] a client's swing breaks the secret wall for everyone
+#include "coop/dev/open_container_drill.h"  // [dev] what an open container holds rides it on every machine
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
+#include "coop/dev/child_release_drill.h"  // [dev] a let-go door on a prop that stands still
+#include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
+#include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
+#include "coop/dev/placed_end_drill.h"  // [dev] a prop placed again within one round trip keeps its contents
 #include "coop/dev/walkie_pair_drill.h"  // [dev] a voice over the walkie-talkies, judged by the other player
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
@@ -229,6 +243,7 @@ void EndSession() {
     coop::dev::kerfur_colour_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
     coop::dev::kerfus_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::kerfus_throw_drill::OnDisconnect();  // [dev] back to the first phase
+    coop::dev::zero_gravity_drill::OnDisconnect();  // [dev] back to the start
     coop::dev::kerfur_serve_drill::OnDisconnect();  // [dev] back to the first phase
     coop::dev::door_drill::OnDisconnect();  // [dev] the door list and readings belong to one world
     coop::dev::door_drill_dent::OnDisconnect();  // [dev] the dent arms' door and judging belong to one world
@@ -279,6 +294,9 @@ void EndSession() {
     coop::dev::server_upgrade_drill::OnDisconnect();  // [dev] the box and the legs belong to one world
     coop::dev::server_drill::OnDisconnect();  // [dev] the same for the server break drill
     coop::dev::camera_drill::OnDisconnect();  // [dev] a rejoin's client walks to the camera again
+    coop::dev::break_blast_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::charger_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
+    coop::dev::ask_stuck_drill::OnDisconnect();  // [dev] every held cause is let go, back to the first step
     coop::dev::sleepingbag_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::notebook_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::camera_state_drill::OnDisconnect();  // [dev] a rejoin's client reads the camera again
@@ -289,7 +307,9 @@ void EndSession() {
     coop::dev::download_drill::OnDisconnect();  // [dev] the same for the download drill
     coop::dev::rack_birth_drill::OnDisconnect();  // [dev] a rejoin's peers run the drill again
     coop::dev::burn_revive_drill::OnDisconnect();  // [dev] a rejoin's client runs the drill again
+    coop::dev::rename_drill::OnDisconnect();  // [dev] puts the name back
     coop::dev::gameover_drill::OnDisconnect();  // [dev] a rejoin's peers run the drill again
+    coop::dev::skin_muffle_drill::OnDisconnect();  // [dev] back to the first step, the player's own skin back on
     coop::dev::dead_body_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::end_drill::OnDisconnect();  // [dev] back to the first leg, its reds disarmed
     coop::dev::self_end_drill::OnDisconnect();  // [dev] back to the first leg, its guard, red and calendar put back
@@ -331,6 +351,7 @@ void EndSession() {
     coop::dev::message_places_drill::OnSessionEnd();  // [dev] an unended run says INVALID and puts its rows back
     coop::dev::hint_row_probe::OnSessionEnd();  // [dev] the watched rows are summed up and the totals said
     coop::dev::shots_drill::OnDisconnect();  // [dev] the steps and the guards start over
+    coop::dev::rpg_guidance_drill::Reset();  // [dev] the flight's steps start over
     coop::dev::bury_drill::OnDisconnect();  // [dev] the arm starts over for a rejoin's peers
     coop::dev::pause_quit_drill::OnDisconnect();  // [dev] a pending wait for the pause menu is dropped; the per-process latch stands
     coop::dev::solo_trip_drill::OnSessionStop();  // [dev] what stood when the session stopped
@@ -341,7 +362,14 @@ void EndSession() {
     coop::dev::pile_late_load::OnDisconnect();  // [dev] a clump still aside goes back to its saved pose
     coop::dev::pile_defer_drill::OnDisconnect();  // [dev] a rejoin's client counts and reports again
     coop::dev::pile_orphan_drill::OnDisconnect();  // [dev] a rejoin's client reads and judges again
+    coop::dev::floppy_fill_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::jointed_damage_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::open_container_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::chipscrap_drill::OnDisconnect();  // [dev] the walk is cancelled; a host that passed waits for the joiner
+    coop::dev::child_release_drill::OnDisconnect();  // [dev] the host's claim ends, the steps start over
+    coop::dev::disc_take_drill::OnDisconnect();  // [dev] the drill's steps start over
+    coop::dev::deck_row_drill::OnDisconnect();  // [dev] the drill's steps start over
+    coop::dev::placed_end_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::walkie_pair_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::craft_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that made the craft keeps it for the joiner
     coop::dev::vending_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that finished its legs keeps the machine for the joiner

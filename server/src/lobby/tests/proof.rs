@@ -1,7 +1,7 @@
 //! `h_host` and the announce proof: a handler-level test over a constructed `MasterState`, with the
 //! master's clock, names, floor and block list injected through `HostCtx`.
 
-use crate::lobby::host::{h_challenge, h_host, HostCtx};
+use crate::lobby::host::{h_challenge, h_host, HostCtx, NO_RELAYS};
 use crate::lobby::reach::mark_all_reached;
 use super::ctx_now;
 use crate::lobby::{build_rows, h_heartbeat, Lobby, MasterState, MAX_LOBBIES_GLOBAL, MAX_PLAYERS};
@@ -61,7 +61,7 @@ impl Env {
     }
 
     fn nonce(&self, state: &mut MasterState, ip: &str) -> String {
-        let (status, answer) = h_challenge(state, self.now, ip);
+        let (status, answer) = h_challenge(state, NO_RELAYS, self.now, ip);
         assert_eq!(status, 200, "the challenge was refused: {answer}");
         answer["nonce"].as_str().unwrap().to_string()
     }
@@ -246,7 +246,7 @@ fn a_flood_of_challenges_refuses_no_honest_create() {
     let (env, mut state, h) = (Env::new(), MasterState::new(), host());
     for n in 0..2000 {
         let ip = format!("203.0.{}.{}", n / 250, n % 250);
-        assert_eq!(h_challenge(&mut state, env.now, &ip).0, 200);
+        assert_eq!(h_challenge(&mut state, NO_RELAYS, env.now, &ip).0, 200);
     }
     let body = env.signed(&mut state, IP, &h, NEW, NAME);
     assert_eq!(env.create(&mut state, IP, &body).0, 200);

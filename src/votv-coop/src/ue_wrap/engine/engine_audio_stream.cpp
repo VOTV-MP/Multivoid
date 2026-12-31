@@ -103,7 +103,7 @@ bool AppendStreamingWavePcm(void* wave, const void* pcm, int32_t bytes, RawPcmFo
 }
 
 void* SpawnSoundAttached(void* sound, void* attachTo, const wchar_t* socket, float volume, float pitch, bool stopWithOwner, bool autoDestroy,
-                         SpawnSoundStage* stage) {
+                         SpawnSoundStage* stage, void* falloff) {
     static StaticCall s;
     SpawnSoundStage local = SpawnSoundStage::Spawned;
     SpawnSoundStage& why = stage ? *stage : local;
@@ -129,7 +129,7 @@ void* SpawnSoundAttached(void* sound, void* attachTo, const wchar_t* socket, flo
     f.Set<float>(L"VolumeMultiplier", volume);
     f.Set<float>(L"PitchMultiplier", pitch);
     f.Set<float>(L"StartTime", 0.f);
-    f.Set<void*>(L"AttenuationSettings", nullptr);
+    f.Set<void*>(L"AttenuationSettings", falloff);
     f.Set<void*>(L"ConcurrencySettings", nullptr);
     f.Set<bool>(L"bAutoDestroy", autoDestroy);
     why = SpawnSoundStage::NotDispatched;

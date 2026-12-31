@@ -38,6 +38,19 @@ Element::Element(ElementType type) : m_type(type) {
     // m_id stays kInvalidId until then.
 }
 
+const char* ElementTypeName(ElementType type) {
+    switch (type) {
+    case ElementType::Player:     return "player";
+    case ElementType::Prop:       return "prop";
+    case ElementType::Npc:        return "npc";
+    case ElementType::Kerfur:     return "kerfur";
+    case ElementType::WorldActor: return "world-actor";
+    case ElementType::Building:   return "building";
+    case ElementType::Decal:      return "decal";
+    default:                      return "unknown";
+    }
+}
+
 // Slot-validated actor read; see the header comment.
 void* Element::LiveActor() const {
     return ue_wrap::reflection::IsLiveAt(m_actor, m_slot) ? m_actor : nullptr;

@@ -1,0 +1,45 @@
+# The project's Discord bot: the open games, an error code, where bugs go. RULE 3: VPS infra,
+# never ships in the mod.
+# Its own crate and lock file, so the list server's build gains no library from it.
+[package]
+name = "coop-discord-bot"
+version = "0.1.0"
+edition = "2021"
+rust-version = "1.89"
+publish = false
+
+# Standalone: do not let cargo absorb this into any accidental parent workspace.
+[workspace]
+
+[[bin]]
+name = "coop-discord-bot"
+path = "src/main.rs"
+
+# Every version is exact, and every TLS choice is named: rustls on ring with the webpki roots
+# compiled in; no native TLS, no aws-lc, no compression.
+[dependencies]
+twilight-gateway = { version = "=0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
+twilight-http = { version = "=0.18.0", default-features = false, features = ["rustls-webpki-roots"] }
+twilight-model = { version = "=0.18.0", default-features = false }
+tokio = { version = "=1.55.0", default-features = false, features = ["macros", "net", "rt", "sync", "time"] }
+serde = { version = "=1.0.230", features = ["derive"] }
+serde_json = { version = "=1.0.157", features = ["raw_value"] }
+# The one crypto provider, installed by name at the start; twilight's TLS clients take it.
+rustls = { version = "=0.23.49", default-features = false, features = ["ring", "std", "tls12"] }
+# The list's GET, over the same HTTP stack twilight-http already brings.
+hyper = { version = "=1.13.1", default-features = false, features = ["client", "http1"] }
+hyper-util = { version = "=0.1.22", default-features = false, features = ["client-legacy", "http1", "tokio"] }
+hyper-rustls = { version = "=0.27.11", default-features = false, features = ["http1", "tls12", "webpki-tokio"] }
+http-body-util = "=0.1.5"
+
+# The false Discord the whole bot is tested against (tests/).
+[dev-dependencies]
+futures-util = { version = "=0.3.34", default-features = false, features = ["sink", "std"] }
+tokio = { version = "=1.55.0", default-features = false, features = ["io-util", "macros", "net", "rt", "sync", "time"] }
+tokio-websockets = { version = "=0.13.4", default-features = false, features = ["server"] }
+
+[profile.release]
+opt-level = 2
+lto = true
+codegen-units = 1
+# panic = "unwind" (the default) stays: a panic in one answer's task drops that answer only.

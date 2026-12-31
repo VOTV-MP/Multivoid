@@ -26,7 +26,14 @@ public:
 
 private:
     void* mutex_ = nullptr;
+    std::wstring name_;  // the mutex's name, while it is held
 };
+
+// Whether a lock of this process holds `slot`'s mutex, on any thread. Any thread.
+bool HeldHere(const std::wstring& scope, const std::wstring& slot);
+
+// The name of `slot`'s mutex, for a selftest that holds it as another game would.
+std::wstring MutexName(const std::wstring& scope, const std::wstring& slot);
 
 // The slot of the save a host start is made for, empty for a New Game with no file yet. Named on the
 // game thread when the start is made, read by the thread that starts the session.

@@ -580,6 +580,20 @@ void ConvergeStuck(void* actor, uint8_t physFlags) {
                 "forceStick ran at the host's pose", keyW.c_str());
 }
 
+StickPause::StickPause(void* actor) {
+    void* const comp = WallAttachCompOf(actor);
+    int32_t off = -1;
+    if (!comp || !R::FindBoolProperty(R::ClassOf(comp), L"doStick", off, mask_) || off < 0) return;
+    uint8_t* const byte = static_cast<uint8_t*>(comp) + off;
+    if ((*byte & mask_) == 0) return;
+    *byte = static_cast<uint8_t>(*byte & ~mask_);
+    byte_ = byte;
+}
+
+StickPause::~StickPause() {
+    if (byte_) *byte_ = static_cast<uint8_t>(*byte_ | mask_);
+}
+
 bool IsWallAttachable(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_stick_sync::IsWallAttachable");
     return WallAttachCompOf(actor) != nullptr;

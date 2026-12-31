@@ -419,41 +419,7 @@ the whole phase with a rejoin leaves the joiner none of the raw props, the box a
 
 ### Sounds played at a place
 
-`PlaySoundAtLocation` is a local one-shot, so a sound a Blueprint plays at a place on one machine is heard there alone:
-a player's melee hit (`mainPlayer_C::attack`, the struck material's impact sound) and the vent knocker's knocks
-(`kocker_C::knock`, an event actor on the host alone) reached no other player (Ghezra/Multivoid#41, #39). A pre hook on
-that call sends the sound when the calling function is on the lane's list: a player's own, from the machine whose
-player ran it, or the host's world, from the host (`SoundAt`). A sound crosses as an index into a table every peer
-builds the same way, never as a path: the distinct impact sounds of the game's `list_physSound` table (34 on this build),
-the knocker's knock, the church's bell, the analyzer's spark and the cleaning sounds, sorted by path (`coop/world/sound_catalog`), read through
-a verified walk of the table (`ue_wrap/world/physsound_table`). Each entry carries the callers that may play it, its attenuation and the
-volume and pitch its callers pass, so the wire holds the index, the place, the volume and pitch (clamped to the entry's
-range) and the sender's table digest; a receiver whose own digest differs drops the sound `[?]`. A table that cannot be
-read yet is tried again at the next need, and until it builds a peer sends nothing and drops what it receives.
-
-The cleaning sounds are two more callers on that table. A scrubbed grime decal's squelch (`grime_C::clean`'s `poop_Cue`)
-is sent by the machine whose player cleaned it, since another peer takes the clean's dirt from the grime lane and never
-runs `clean`. A cleaning item's use sounds are `PlaySound2D`, heard by its own player alone: the mop's and the sponge's
-dip, the bucket's scoop, its water thrown out and its fuel poured (`wade_Cue`, `water_splash_Cue`, `poop_Cue`, `fuel1`,
-the last found among the loaded sounds by its name). A second pre hook sends one the item in this player's hand played,
-placed at the player with the game's `att_default`. `[V]` on the fork's build of the same change: the host's five strokes
-of a decal played on slot 1 five times; before, none. The dip is `[?]`: the fork's drill's sponge never dipped.
-
-A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
-entry must be a player's own sound, its melee hit, its scrub or its cleaning item's use (a knock, a bell or a spark is refused
-whatever the client names), the sender needs a body
-on the host within a melee swing's reach of the place named (500 cm and the authority's allowance for the puppet's
-lag), and each client holds a budget of eight asks refilled at four a second. Each refusal is counted by reason. The
-host then plays the sound and sends it to every client but the asker; its own sounds go to every client. A client's own
-copy of the knocker or the church plays nothing, so the host's sound is the only one it hears, and its relayed play has no
-Blueprint caller, so nothing echoes `[?]`. The sparks a lightning analyzer throws over its point before it strikes are one
-more sound of the host's world (`lightningHeightAnalyzer_C`, fifty in seven seconds), and each log line about them is said
-at most once in ten seconds, the rest counted `[?]`. The wandering church (`church_C`) is on the list as the host's world: its tick
-moves it, unseen, to a random place on the navigation mesh and rings its bell there. Whether a client's puppet in the
-vent trips the host's knocker is not measured `[?]`. A sound is a one-shot, so a joining peer has nothing to be given: a
-sound it missed is gone, as it is for a player who was not near. The drill is `coop/dev/sound_drill` (`sound_drill`: a
-crowbar hit, the knock, a scrubbed decal's squelch, and a far, a church-bell and a past-the-table sound the host must refuse); its rig proof is owed
-`[?]`.
+The one-shot sounds that cross to the other players have their own page, [world-sounds.md](world-sounds.md).
 
 ### Emails and the daily task
 
@@ -537,7 +503,6 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 | `EmailAppend`, `EmailDelete`, `TaskNewState` | the host to all; either role; the host to all | an email; a deletion; the task |
 | `FloodState`, `FloodIntent` | the host to all; a client to the host | a pipe's `damaged` or the flood's level; a client's repair |
 | `DreamerState`, `DreamerClaim` | the host to all; a client to the host | the first dreamer's dream and day, or none; the dream a client's nightmare took |
-| `SoundAt` | either role; the host judges a client's and sends it to the other clients | a sound's index in the sound table, place, volume and pitch, and the sender's table digest |
 
 ## Late join
 
@@ -594,7 +559,6 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the garage Soltomia | `coop/world/soltomia_sync` |
 | the sixth week's flyovers | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum` |
 | the Cookier | `coop/world/cookier_sync` |
-| sounds played at a place | `coop/world/sound_relay`, `coop/world/sound_catalog`, `coop/world/sound_judge`, `ue_wrap/world/physsound_table`, `ue_wrap/core/object_path`; `coop/dev/sound_drill` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the lightning strike drill, `coop/dev/strike_drill` (`strike_drill`, red arms in `strike_red`; its rig proof is owed `[?]`); the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |

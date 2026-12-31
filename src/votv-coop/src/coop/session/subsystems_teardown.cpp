@@ -55,6 +55,7 @@
 #include "coop/voice/voice_chat.h"
 #include "coop/element/bind_wait.h"  // OnSlotLeft / Clear: the messages held for a deferred bind
 #include "coop/props/host_spawn_watcher.h"  // the host's queued births
+#include "coop/props/placed_end_wait.h"
 #include "coop/props/prop_drop_intent.h"  // client-place -> host-auth keyed-prop DROP INTENT
 #include "coop/props/self_end.h"  // a prop that ends by its own act ends on the host
 #include "coop/cheats/cheat_request.h"  // the host's cheat tools, and a player's request for one
@@ -77,9 +78,11 @@
 #include "coop/interactables/desk_short_sync.h"
 #include "coop/world/world_sound_sync.h"
 #include "coop/interactables/atv_passenger.h"
+#include "coop/player/chair_seat.h"
 #include "coop/interactables/atv_passenger_judge.h"
 #include "coop/interactables/atv_riders.h"
 #include "coop/interactables/garbage_bin_sync.h"
+#include "coop/interactables/garbage_sync.h"
 #include "coop/props/container_break.h"
 #include "coop/props/hacksaw_cut.h"
 #include "coop/props/prop_food_sync.h"
@@ -240,6 +243,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::kerfur_prop_adoption::OnSessionEnd();  // drop pending prop-form kerfur adoptions
     coop::dev::dev_lanes::EndSession();  // [dev] the probes' verdicts, before the prop seams reset below, then each drill back to its first step
     coop::rig_verdict::Rearm();  // a drill that restarts after this says its own verdict, after the probes said theirs
+    coop::props::placed_end_wait::Reset();  // no answer comes from an ended session
     coop::prop_drop_intent::Reset();  // clear the client park set + pending places
     coop::self_end::OnDisconnect();  // the waiting contacts and the open impostor questions
     coop::prop_spawn_authoring::Reset();  // drop the menu bracket + the resolved spawn verbs
@@ -276,6 +280,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::plant_sync::OnDisconnect();
     coop::media_device_sync::OnDisconnect();
     coop::world_sound_sync::OnDisconnect();
+    coop::garbage_sync::OnDisconnect();  // say the cancelled container ticks
     coop::garbage_bin_sync::OnDisconnect();
     coop::sleepingbag_sync::OnDisconnect();
     coop::item_activate::OnDisconnect();
@@ -292,6 +297,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::atv_riders::OnDisconnect(edge);  // after the lane's end, so the seat table's exits reached the riders' subscribers
     coop::atv_passenger_judge::OnDisconnect();  // the riders seen dead or fallen
     coop::atv_passenger::OnDisconnect(edge);  // a session end stands a seated rider up; on LastPeerLeft the host keeps its seat
+    coop::chair_seat::OnDisconnect(edge);  // who sat where; on LastPeerLeft the host keeps its own seat
     coop::drone_sync::OnDisconnect();
     coop::order_sync::OnDisconnect();
     coop::coingun_sync::OnDisconnect();  // dump the lane summary + drop the sold-set, the awaited asks and the cached gun

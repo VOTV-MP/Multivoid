@@ -1,13 +1,17 @@
-// coop/items/inventory_wire_selftest.cpp -- the profile codec's rows (coop/items/inventory_wire.h), on stated blobs.
+// coop/items/inventory_wire_selftest.cpp -- the profile codec's rows (coop/items/inventory_wire.h), on stated blobs, and
+// the host's wait on a profile it cannot read (coop/items/inventory_wait.h).
 
 #include "coop/items/inventory_wire.h"
 
+#include "coop/items/inventory_wait.h"  // the host's bound on a joiner's wait
 #include "player_profile_convert.h"  // FitBytes
 #include "coop/items/item_contents.h"  // AmendRoundTrips, the parse the profile store's amender stands on
 #include "coop/items/save_record_wire.h"
 
 #include "ue_wrap/core/log.h"
 
+#include <chrono>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -102,6 +106,68 @@ std::vector<uint8_t> Chain(int levels) {
     return b;
 }
 
+// A profile a newer build wrote is told apart by its version byte, before anything of it is read or kept.
+void NewerRow() {
+    namespace PC = coop::player_profile_convert;
+    std::vector<uint8_t> newer = Serialize(Profile{});
+    newer.front() = static_cast<uint8_t>(kVersion + 1);
+    const std::vector<uint8_t> was = newer;
+    int emptied = -1;
+    Check(PC::BringUp(std::string(32, 'a'), newer, emptied) == PC::Stored::Newer && newer == was && emptied == 0,
+          "a profile of a newer version");
+}
+
+// The host's wait on a profile that cannot be read, on a stated clock.
+void WaitRow() {
+    using std::chrono::seconds;
+    coop::inventory_wait::OpenWait open;
+    const coop::inventory_wait::OpenWait::Clock::time_point t0{std::chrono::hours(1)};
+    const bool early = open.Over(t0) || open.Over(t0 + seconds(9));
+    Check(!early && open.Started() && open.Over(t0 + seconds(10)), "the host's bound on an unreadable profile");
+    open.Clear();
+    Check(!open.Started() && !open.Over(t0 + seconds(20)), "a wait started afresh counts from nothing");
+}
+
+// The keeper that cannot copy.
+bool NoCopy(const std::string&) { return false; }
+
+// A profile whose old form cannot be copied first: its own answer, inside the gap before the next try and at its end, and
+// the host's count over it, which a profile merely found does not restart.
+void KeptRow() {
+    namespace PC = coop::player_profile_convert;
+    namespace PS = coop::player_profile_store;
+    using std::chrono::seconds;
+    const std::string guid(32, 'b');
+    const auto t0 = std::chrono::steady_clock::now();
+    Profile p;
+    const std::vector<uint8_t> was = Serialize(p);
+    std::vector<uint8_t> blob = was;
+    const PC::Taken none;
+    const std::vector<PC::Lost> lost{{L"prop_container_C", 1, false}};
+    int emptied = 0;
+    Check(PC::KeepThenWrite(guid, p, none, lost, blob, emptied, t0, &NoCopy) == PC::Stored::NotKept && blob == was &&
+              emptied == 0,
+          "a profile whose copy failed was not left as it was");
+    Check(PC::BringUp(guid, blob, emptied, t0 + seconds(4)) == PC::Stored::NotKept, "inside the gap after a failed copy");
+    Check(PC::BringUp(guid, blob, emptied, t0 + seconds(5)) == PC::Stored::Current, "the gap after a failed copy ends");
+
+    coop::inventory_wait::OpenWait open;
+    PS::Why why = PS::Why::CannotOpen;
+    const auto at = [&](int s, PS::Found found, PC::Stored stored) {
+        return PC::AfterAsk(open, found, stored, t0 + seconds(s), why);
+    };
+    Check(at(0, PS::Found::Yes, PC::Stored::NotKept) == PC::Step::Wait && why == PS::Why::NotKept,
+          "a copy that fails is waited for");
+    Check(at(5, PS::Found::Yes, PC::Stored::NotYet) == PC::Step::GoOn && open.Started(),
+          "a profile merely found leaves the count running");
+    Check(at(10, PS::Found::Yes, PC::Stored::NotKept) == PC::Step::HoldBack && why == PS::Why::NotKept,
+          "the count over a copy that fails reaches the bound");
+    Check(at(11, PS::Found::Yes, PC::Stored::Current) == PC::Step::GoOn && !open.Started(), "a usable profile ends it");
+    Check(at(12, PS::Found::Busy, PC::Stored::Current) == PC::Step::Wait && why == PS::Why::CannotOpen,
+          "a file that cannot be opened is waited for");
+    Check(at(13, PS::Found::Absent, PC::Stored::Current) == PC::Step::GoOn && !open.Started(), "no profile ends it");
+}
+
 void Run() {
     Profile p;
     p.items.inventory.push_back(Bag({Bag({Bag({SaveRecord{}})})}));
@@ -147,6 +213,9 @@ void Run() {
     Check(Deserialize(projection, back, &ver) && ver == kVersionProjection, "a version 1 asked for");
     DepthRow();
     FitRow();
+    NewerRow();
+    WaitRow();
+    KeptRow();
 }
 
 }  // namespace

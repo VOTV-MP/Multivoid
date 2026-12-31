@@ -1,5 +1,5 @@
 // coop/props/registry_reaper.cpp -- see coop/props/registry_reaper.h. The 4 s scan that reaps
-// dead local Prop elements, detects a mass purge (a world transition) and re-seeds the registry
+// dead local Prop elements, detects a mass purge inside a world and re-seeds the registry
 // at the episode's end, broadcasts the host's unannounced prop ends, and ends the session
 // when the local peer has quit to the menu.
 
@@ -46,13 +46,13 @@ void OnSessionStart() {
     g_everInGameplayThisSession = false;
 }
 
-// The dead-element reconciliation. A mass GC purge (a level transition, a save load) flags about
-// 2,000 props PendingKill at once without firing K2_DestroyActor, so the eviction observer never
-// runs and the dead shadows leak until the 16384 tracker caps exhaust and tracking breaks
-// silently. Once per 4 s and capped per call, so the steady cost is one bounded registry walk
-// and a backlog drains over a few scans. Regardless of connection state and on both roles (each
-// peer maintains its own local props). Game thread; the reaper enqueues to the deleter, flushed
-// at the top of the next tick.
+// The dead-element reconciliation. A mass GC purge (a save load) flags about 2,000 props
+// PendingKill at once without firing K2_DestroyActor, so the eviction observer never runs and the
+// dead shadows leak until the 16384 tracker caps exhaust and tracking breaks silently. A change of
+// world retires its rows at once (coop/element/world_end). Once per 4 s and capped per call, so the
+// steady cost is one bounded registry walk and a backlog drains over a few scans. On both roles
+// (each peer maintains its own local props). Game thread; the reaper enqueues to the deleter,
+// flushed at the top of the next tick.
 bool Tick(coop::net::Session& session, bool worldUp) {
     PP::Scope _s{PP::Bucket::Reaper};
     using ReapClock = std::chrono::steady_clock;
@@ -60,19 +60,18 @@ bool Tick(coop::net::Session& session, bool worldUp) {
     // The evictions per scan, bounding the per-flush destructor count; separate from the re-seed
     // threshold below.
     constexpr size_t kReapEvictCap = 256;
-    // The world-change re-seed trigger. The boot seed runs on the pre-travel world, and after the
-    // boot-time level travel (or any later one) the new level's placed props are live but
-    // untracked, since a placed prop fires no catchable Init, and the host once tracked a few dozen
-    // of thousands. The detector: the reaper only ever finds ends nobody announced (reaped is 0 in
-    // steady gameplay), so a scan reaping this many is a mass purge. Well below the
-    // eviction cap, so a small transition (leaving a cave purges only the cave's props) is caught
-    // too, and above any incidental GC.
+    // The purge re-seed trigger. A save load inside a world re-creates its props, and the new ones
+    // are live but untracked, since a placed prop fires no catchable Init. The detector: the reaper
+    // only ever finds ends nobody announced (reaped is 0 in steady gameplay), so a scan reaping this
+    // many is a mass purge. Well below the eviction cap, so a small purge (leaving a cave purges
+    // only the cave's props) is caught too, and above any incidental GC. A change of world starts no
+    // episode: its rows are gone at the change, and the companion branch below re-seeds.
     constexpr size_t kReseedPurge = 64;
     // The re-seed waits for the end of the purge episode, the scan where the drain catches up: a
     // re-seed against a fully drained registry has no recycled-address edge (a new prop reusing a
     // not-yet-drained dead prop's address would be skipped as already tracked). The episode flag,
-    // not a cooldown, gates re-arming: one purge drains over many scans as one episode, and a new
-    // transition starts a fresh one. The flag lives in prop_element_tracker so the snapshot's
+    // not a cooldown, gates re-arming: one purge drains over many scans as one episode, and the next
+    // purge starts a fresh one. The flag lives in prop_element_tracker so the snapshot's
     // coherence gate can read it; this module owns every write.
     const auto reapNow = ReapClock::now();
     if (g_scanAsk != 0 && coop::element::death_seam::Queued(coop::element::ElementType::Prop) >= g_scanAsk) {
@@ -83,11 +82,9 @@ bool Tick(coop::net::Session& session, bool worldUp) {
     // outside BeginDeferred; every pickup, drop and place expresses at its own seam.
     if (reapNow >= sNextReap) {
         sNextReap = reapNow + std::chrono::seconds(4);
-        // The gameplay-world gate: the reap and the re-seed run in gameplay only. After a
-        // gameplay-to-menu travel the tracker holds thousands of dead shadows, and reaping them at
-        // the menu and re-seeding on the menu's own actors is an allocating loop that ballooned RAM
-        // to OOM within a minute; at a non-gameplay world the shadows sit inert and the reaper
-        // cleans them on the next gameplay entry. The reader is world_identity's classification,
+        // The gameplay-world gate: the reap and the re-seed run in gameplay only. Reaping after a
+        // gameplay-to-menu travel and re-seeding on the menu's own actors was an allocating loop
+        // that ballooned RAM to OOM within a minute. The reader is world_identity's classification,
         // resolved through the immortal GameInstance chain, which the dying world cannot hold
         // alive: a cache revalidated by IsLiveAt kept answering with the dying world (not yet
         // flagged) and left the quit-to-menu flee unreachable, the body standing on the host. No
@@ -194,7 +191,7 @@ bool Tick(coop::net::Session& session, bool worldUp) {
         // The host's death-watch, for what no seam announced: an actor that never began play, or one
         // streamed out and later collected. An end the engine announces is told at its end (the destroy
         // seam, coop/props/prop_end). In steady state (not a mass purge, which is engine teardown the
-        // client does on its own travel) the host broadcasts an explicit PropDestroy per vanish, by
+        // client does on its own load) the host broadcasts an explicit PropDestroy per vanish, by
         // identity; the client resolves the host-range eid and drops its mirror. This assumes one
         // persistent gameplay world with no in-gameplay sublevel streaming: a partial cave unload
         // under this gate would destroy the unloaded sublevel's props on a peer still in it.
@@ -288,12 +285,15 @@ bool Tick(coop::net::Session& session, bool worldUp) {
         } else if (inGameplayWorld &&
                    coop::prop_element_tracker::HasSeededOnce() &&
                    !coop::prop_element_tracker::IsRegistrySeededForCurrentWorld()) {
-            // The small-travel companion: a travel purging fewer keyed elements than the threshold
-            // starts no episode, and the episode-end re-seed is the only post-travel stamp
-            // refresher, so the snapshot coherence gate would stay closed forever. The reap above
-            // already evicted the few dead this scan, so the re-seed runs against a drained
-            // registry. HasSeededOnce leaves the boot window to the boot seed; behind the episode
-            // branches, so a mass travel's first scan takes the episode path.
+            // The travel's re-seed: a change of world retires its rows at the change
+            // (coop/element/world_end), so it starts no episode, and this branch is its stamp
+            // refresher; without it the snapshot coherence gate would stay closed. The re-seed runs
+            // against a drained registry. HasSeededOnce leaves the boot window to the boot seed;
+            // behind the episode branches, so a purge in the new world takes the episode path. The old
+            // world's element-less keys have no row to retire: they are drained here, as after a purge.
+            const size_t keyDrained = coop::prop_element_tracker::DrainDeadTrackedKeys();
+            if (keyDrained > 0)
+                UE_LOGI("net_pump: the change of world drained %zu dead element-less keyed entr(ies)", keyDrained);
             const size_t added = coop::prop_element_tracker::ReSeedKnownKeyedProps();
             UE_LOGI("net_pump: world changed without a mass purge -- re-seeded (%zu new keyed)", added);
             coop::building_enrol::EnrolLivePieces();  // the new world's walls, nails, posters and rugs (the host's; a no-op elsewhere)

@@ -121,8 +121,9 @@ bool EncodeTarget(void* rt, uint8_t format, int32_t quality, std::vector<uint8_t
 enum class DrawResult : uint8_t { Drawn, Unavailable, NoCanvas, NoDecode, DrawFailed };
 
 // K2_DrawTexture's blend byte: Opaque (0) replaces what the target held; Masked (1) is the blend the game's paper redraws its saved
-// picture with; Additive (3) adds the colour to what is there.
-enum class Blend : uint8_t { Opaque = 0, Masked = 1, Additive = 3 };
+// picture with, a replace of the texels whose alpha is 128 or more and nothing of the others; Translucent (2) lays the colour over
+// what is there by the source's alpha and leaves the target's alpha; Additive (3) adds the colour to what is there.
+enum class Blend : uint8_t { Opaque = 0, Masked = 1, Translucent = 2, Additive = 3 };
 
 // Decodes a PNG with LowEntry's BytesToImage and draws it over the whole render target of `surface`, `width` x `height`
 // pixels, in one canvas (K2_DrawTexture, opaque blend: the picture replaces what the target held). The decoded texture is
@@ -138,9 +139,14 @@ DrawResult DrawImage(void* surface, const uint8_t* bytes, size_t len, int32_t wi
 // none needs a whiteboard class loaded (the board's own members do).
 void* DecodeImage(const uint8_t* bytes, size_t len);
 DrawResult DrawTexture(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, Blend blend);
+// The texture beside its own alpha, on a target of 2 * `width` x `height`, in one canvas: the left half is the texture as it is
+// (opaque), the right half white times one minus the texture's alpha (white, then the texture in black, translucent), stored with
+// the target's transfer curve. ReadTargetPixels answers every pixel opaque, so the alpha crosses as that colour. Results as
+// DrawTexture's.
+DrawResult DrawTextureWithMask(void* worldContext, void* rt, void* texture, int32_t width, int32_t height);
 // The texture times `keep` plus `add`, per channel, in one canvas: DrawTexture, opaque, in the colour `keep`, then an additive
-// K2_DrawTexture of no texture (which the engine draws white) in the colour `add`. Both alphas are 1. No translucent draw:
-// its blend writes the target's alpha, which a cut-out material reads.
+// K2_DrawTexture of no texture (which the engine draws white) in the colour `add`. Both alphas are 1. The additive draw writes
+// colour alone, so the target keeps the picture's alpha, which a cut-out material reads.
 DrawResult DrawTextureTinted(void* worldContext, void* rt, void* texture, int32_t width, int32_t height, const FLinearColor& keep,
                              const FLinearColor& add);
 

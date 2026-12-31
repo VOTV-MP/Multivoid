@@ -35,12 +35,18 @@ namespace E = ue_wrap::engine;
 // A copy is shown two of its stream's pose intervals behind its poses, as Source renders cl_interp_ratio (2) send
 // intervals behind (cdll_bounded_cvars.cpp:134), so one late or lost pose is ridden out. The interval is the one the
 // stream really has, averaged over its arrivals: poses leave on ticks and share a send's rows, so it is 17 ms for a
-// held prop and 50 ms for each of 24 rolling clumps. A gap past kStopGapMs is a stop, not a rate.
+// held prop and 50 ms for each of 24 rolling clumps. A gap past kStopGapMs is a stop, not a rate -- except on a drive
+// marked slowRate (the drive stream's): there a gap up to kSlowGapMaxMs after a pose that moved is the rate, for a few
+// hundred props that share the host's send and each get a few poses a second.
 constexpr float    kFirstIntervalMs = 1000.f / 60.f;  // until the arrivals say otherwise
 constexpr float    kIntervalWeight  = 0.05f;          // of one arrival's gap in the average
 constexpr uint64_t kStopGapMs       = 250;
 constexpr float    kMinDelayMs      = 35.f;           // two sends of 60 a second, rounded up
 constexpr float    kMaxDelayMs      = 200.f;
+constexpr uint64_t kSlowGapMinMs    = 100;            // a gap up to this keeps kIntervalWeight
+constexpr uint64_t kSlowGapMaxMs    = 1000;           // a longer one is a stop
+constexpr float    kSlowWeight      = 0.3f;           // of a slow gap once one has set the average (NoteGap)
+constexpr float    kSlowMaxDelayMs  = 1000.f;         // two gaps of 500 ms: some 480 props on the host's 960 rows a second
 constexpr int      kSlidePoses      = 8;       // seven gaps, more than the two the delay spans at a steady rate
 constexpr float    kSnapDist        = 500.f;   // 5 m: a pose further from the newest than this is set, not slid to
 constexpr float    kSnapDistSq      = kSnapDist * kSnapDist;
@@ -48,6 +54,9 @@ constexpr float    kSnapDistSq      = kSnapDist * kSnapDist;
 // carry over 12 cm/s moves on each frame.
 constexpr float    kLerpEpsLocSq  = 0.05f * 0.05f;  // 0.05 cm
 constexpr float    kLerpEpsRotDeg = 0.1f;           // the angle between the two orientations, degrees
+// The same gate where hundreds of copies move at once and the caller asks for it (crowded).
+constexpr float    kCrowdEpsLocSq  = 0.4f * 0.4f;   // 0.4 cm
+constexpr float    kCrowdEpsRotDeg = 0.4f;
 // Moved away: where the copy is, farther than either of these from where it was last written (MovedAway).
 constexpr float    kMovedAwaySq   = 1.f * 1.f;      // 1 cm
 constexpr float    kMovedAwayDeg  = 1.f;
@@ -57,6 +66,7 @@ struct PoseSample {
     uint64_t          ms = 0;
     ue_wrap::FVector  loc{};
     ue_wrap::FRotator rot{};
+    bool              moved = false;  // its author's copy was moving when it was read (read on a slowRate drive)
 };
 
 // The last kSlidePoses of them, 0 the oldest; no heap.
@@ -103,9 +113,13 @@ struct ActiveDrive {
     // explicit reliable edge (OnRelease throw / OnConvert ToPile / disconnect). Anything else
     // Aprop_C held item keeps the 500 ms timeout (no such reliable end-of-carry guarantee).
     bool         isTrashMirror = false;
+    bool         slowRate = false;    // the drive stream's: a slow run of moving poses is its rate (AddPose)
+    uint8_t      quickRun = 0;        // quick gaps in a row since the last slow one, up to 2 (NoteGap)
+    uint8_t      slowRun = 1;         // slow gaps in a row, up to 3; a fresh ring counts as after one (NoteGap)
     PoseRing          ring;           // empty: the next pose is set, not slid to
     float             intervalMs = kFirstIntervalMs;  // the pose interval, averaged over this ring's arrivals
     uint64_t          shownMs = 0;    // the moment last shown, which never goes back
+    uint64_t          shownAtMs = 0;  // when it was shown (a slowRate drive's clock runs from it)
     ue_wrap::FVector  renderedLoc{};  // the transform last written
     ue_wrap::FRotator renderedRot{};
 };
@@ -131,34 +145,65 @@ inline ue_wrap::FRotator TurnAt(const ue_wrap::FRotator& a, const ue_wrap::FRota
 
 // How far behind its poses the drive shows the copy.
 inline uint64_t SlideDelayMs(const ActiveDrive& d) {
-    return static_cast<uint64_t>(std::clamp(2.f * d.intervalMs, kMinDelayMs, kMaxDelayMs));
+    return static_cast<uint64_t>(std::clamp(2.f * d.intervalMs, kMinDelayMs, d.slowRate ? kSlowMaxDelayMs : kMaxDelayMs));
 }
 
 // The moment the drive shows at `nowMs`: the delay before it, and never one earlier than it has shown, so a delay that
-// grows holds the copy instead of stepping it back.
+// grows holds the copy instead of stepping it back. A slowRate drive's delay grows by hundreds of ms, which would be a
+// stand to see: its clock goes at half speed up to the newest pose instead, and at no more than double when it shrinks.
 inline uint64_t MomentAt(const ActiveDrive& d, uint64_t nowMs) {
     const uint64_t delay = SlideDelayMs(d);
-    return std::max(d.shownMs, nowMs > delay ? nowMs - delay : uint64_t{0});
+    const uint64_t moment = nowMs > delay ? nowMs - delay : uint64_t{0};
+    if (!d.slowRate || !d.shownMs || !d.ring.count || nowMs < d.shownAtMs) return std::max(d.shownMs, moment);
+    const uint64_t since = nowMs - d.shownAtMs;
+    const uint64_t least = std::max(d.shownMs, std::min(d.shownMs + since / 2, d.ring.Newest().ms));
+    return std::clamp(moment, least, std::max(least, d.shownMs + since * 2));
+}
+
+// The interval after a gap between two arrivals; `moved` says the pose before the gap was moving. One slow gap among
+// quick ones is a late or a lost pose and is weighed as on any drive; the second in a row, or a fresh ring's first, is
+// the stream's rate and sets the interval at once, and those after it move it by kSlowWeight. The second quick gap in a
+// row after a slow rate sets it back as fast: a prop that crept and then falls is not shown falling a second late.
+inline void NoteGap(ActiveDrive& d, uint64_t gap, bool moved) {
+    const float g = static_cast<float>(gap);
+    if (d.slowRate && moved && gap > kSlowGapMinMs && gap <= kSlowGapMaxMs) {
+        d.quickRun = 0;
+        if (d.slowRun < 3) ++d.slowRun;
+        if (d.slowRun == 2) d.intervalMs = g;
+        if (d.slowRun == 3) d.intervalMs += kSlowWeight * (g - d.intervalMs);
+        if (d.slowRun >= 2) return;
+    } else {
+        const bool quick = gap <= kSlowGapMinMs;
+        d.slowRun = quick ? 0 : 1;   // after a stop the ring is as good as fresh
+        d.quickRun = quick ? static_cast<uint8_t>(std::min(d.quickRun + 1, 2)) : 0;
+        if (d.slowRate && d.quickRun == 2 && d.intervalMs > static_cast<float>(kSlowGapMinMs)) {
+            d.intervalMs = g;
+            return;
+        }
+    }
+    if (gap <= kStopGapMs) d.intervalMs += kIntervalWeight * (g - d.intervalMs);
 }
 
 // Record a pose received at `nowMs`. The first of an empty ring starts the interval over; each later arrival moves it.
 // A copy that rests on the newest pose (the moment now shown is past it) gets that pose again as of that moment, so it
 // slides to the new one from where it stands.
-inline void AddPose(ActiveDrive& d, uint64_t nowMs, const ue_wrap::FVector& loc, const ue_wrap::FRotator& rot) {
+inline void AddPose(ActiveDrive& d, uint64_t nowMs, const ue_wrap::FVector& loc, const ue_wrap::FRotator& rot,
+                    bool moved = false) {
     PoseRing& ring = d.ring;
     if (!ring.count) {
         d.intervalMs = kFirstIntervalMs;
+        d.slowRun = 1;
+        d.quickRun = 0;
         d.shownMs = 0;
     } else {
-        const uint64_t gap = nowMs - ring.Newest().ms;
-        if (gap <= kStopGapMs) d.intervalMs += kIntervalWeight * (static_cast<float>(gap) - d.intervalMs);
+        NoteGap(d, nowMs - ring.Newest().ms, ring.Newest().moved);
         const uint64_t moment = MomentAt(d, nowMs);
         if (ring.Newest().ms < moment) {
             const PoseSample rest{moment, ring.Newest().loc, ring.Newest().rot};
             ring.Push(rest);
         }
     }
-    ring.Push(PoseSample{nowMs, loc, rot});
+    ring.Push(PoseSample{nowMs, loc, rot, moved});
 }
 
 // The pose of `moment` from a ring that holds at least one, between the two poses round it. Past the newest it is the
@@ -180,6 +225,7 @@ inline PoseSample SampleRing(const PoseRing& ring, uint64_t moment) {
 // The pose shown at `nowMs`, by a drive that holds at least one; the moment it is of is kept.
 inline PoseSample ShowAt(ActiveDrive& d, uint64_t nowMs) {
     d.shownMs = MomentAt(d, nowMs);
+    d.shownAtMs = nowMs;
     return SampleRing(d.ring, d.shownMs);
 }
 
@@ -193,6 +239,7 @@ inline void ResetDriveState(ActiveDrive& d) {
     d.lastKey.clear();
     d.lastEid    = 0;
     d.isTrashMirror = false;
+    d.slowRate = false;
     d.ring.Clear();   // a re-acquire sets its first pose
 }
 
@@ -200,7 +247,7 @@ inline void ResetDriveState(ActiveDrive& d) {
 // newest (a teleport, a gap across the map), is set at once; any other is slid to. Game thread. (Decoupled from any wire
 // struct so BOTH the PropPose receiver and the TrashCarryPose receiver feed it.)
 inline void BeginLerpToPose(ActiveDrive& d, const ue_wrap::FVector& nloc,
-                            const ue_wrap::FRotator& nrot, uint64_t nowMs) {
+                            const ue_wrap::FRotator& nrot, uint64_t nowMs, bool moved = false) {
     bool set = !d.ring.count;
     if (!set) {
         // From the newest pose received, not from the shown transform, which runs behind it.
@@ -209,7 +256,7 @@ inline void BeginLerpToPose(ActiveDrive& d, const ue_wrap::FVector& nloc,
         set = (dx * dx + dy * dy + dz * dz) > kSnapDistSq;
     }
     if (set) d.ring.Clear();
-    AddPose(d, nowMs, nloc, nrot);
+    AddPose(d, nowMs, nloc, nrot, moved);
     if (!set) return;
     d.renderedLoc = nloc;
     d.renderedRot = nrot;
@@ -220,9 +267,10 @@ inline void BeginLerpToPose(ActiveDrive& d, const ue_wrap::FVector& nloc,
 
 // Whether two transforms are within the write gate's epsilons of each other.
 inline bool WithinLerpEps(const ue_wrap::FVector& a, const ue_wrap::FRotator& ar, const ue_wrap::FVector& b,
-                          const ue_wrap::FRotator& br) {
+                          const ue_wrap::FRotator& br, bool crowded = false) {
     const float dl = (a.X - b.X) * (a.X - b.X) + (a.Y - b.Y) * (a.Y - b.Y) + (a.Z - b.Z) * (a.Z - b.Z);
-    return dl < kLerpEpsLocSq && E::RotatorAngleDeg(ar, br) < kLerpEpsRotDeg;
+    return dl < (crowded ? kCrowdEpsLocSq : kLerpEpsLocSq) &&
+           E::RotatorAngleDeg(ar, br) < (crowded ? kCrowdEpsRotDeg : kLerpEpsRotDeg);
 }
 
 // Whether the slide still has a way to go: a pose is held and the written transform is short of the newest one. It says
@@ -248,15 +296,15 @@ inline bool MovedAway(const ActiveDrive& d, void* actor) {
 enum class Astray { Leave, PutBack };
 
 // Write the copy where the delayed clock now stands (called EVERY tick and frame, not only on a new pose). No-op without
-// a pose or a live actor. Game thread.
-inline void AdvanceLerp(ActiveDrive& d, uint64_t nowMs, Astray astray) {
+// a pose or a live actor. `crowded` widens the write gate (kCrowdEpsLocSq). Game thread.
+inline void AdvanceLerp(ActiveDrive& d, uint64_t nowMs, Astray astray, bool crowded = false) {
     if (!d.ring.count) return;
     void* const a = d.LiveActor();
     if (!a) return;
     const PoseSample shown = ShowAt(d, nowMs);
     // Dirty-gate: skip the write (a ParamFrame heap alloc + ProcessEvent) when neither position nor orientation moved beyond
     // an epsilon since the LAST WRITTEN transform and the copy still stands there, or is not this drive's to put back.
-    if (WithinLerpEps(shown.loc, shown.rot, d.renderedLoc, d.renderedRot) &&
+    if (WithinLerpEps(shown.loc, shown.rot, d.renderedLoc, d.renderedRot, crowded) &&
         (astray == Astray::Leave || !MovedAway(d, a)))
         return;
     E::SetActorLocationAndRotation(a, shown.loc, shown.rot);
@@ -286,6 +334,7 @@ inline void SettleAtNewest(ActiveDrive& d) {
 // The boot selftest of the slide, on drives and rotators with no actor: a steady motion with uneven arrivals or a slow
 // rate neither stands nor steps back, a pose after a gap is slid to, a stopped stream is held, the ends are exact; a turn
 // past pitch 90 stays between its ends, a yaw across 180 goes through it, one orientation written two ways is no turn.
+// On a slowRate drive: a pose every 330 ms settles, a stop stays a stop, one lost pose is ridden out, the crowded gate.
 bool RunSlideSelftest();
 
 }  // namespace coop::active_drive

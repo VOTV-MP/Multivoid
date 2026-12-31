@@ -1,0 +1,72 @@
+name: Bug / Баг
+description: Something in Multivoid broke. / Что-то в Multivoid сломалось.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Any language is fine. One bug per issue. Please try the [latest build](https://github.com/VOTV-MP/Multivoid/releases) first: it may be fixed there.
+
+        Язык любой. Один баг на одно issue. Сначала попробуйте [последнюю сборку](https://github.com/VOTV-MP/Multivoid/releases): вдруг там уже исправлено.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened? / Что случилось?
+      description: What you did, what you expected and what you got. / Что делали, чего ждали и что вышло.
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: Report zip / Zip с отчётом
+      description: |
+        In the game: Settings > Multiplayer: Help > Report a bug > Save report. Drag the zip from `multivoid_reports` (beside the game's exe) in here. From both the host and the guest is best. Screenshots and clips fit here too. Please no raw `multivoid.log`: it can show IP addresses, the zip hides them.
+
+        В игре: Настройки > Мультиплеер: Справка > Сообщить об ошибке > Сохранить отчёт. Перетащите сюда zip из `multivoid_reports` (рядом с exe игры). Лучше всего и от хоста, и от гостя. Скриншоты и клипы тоже сюда. Только не голый `multivoid.log`: в нём бывают IP-адреса, а в zip они затёрты.
+  - type: input
+    id: build
+    attributes:
+      label: Build / Сборка
+      description: The main menu shows it. / Видна в главном меню.
+      placeholder: 0.9.0n b421
+    validations:
+      required: true
+  - type: dropdown
+    id: role
+    attributes:
+      label: Who saw it? / У кого?
+      options:
+        - Host / Хост
+        - Guest / Гость
+        - Both / У обоих
+        - Outside a session / Вне сетевой игры
+    validations:
+      required: true
+  - type: dropdown
+    id: mods
+    attributes:
+      label: Does it happen without other mods? / Без других модов тоже?
+      options:
+        - I have no other mods / Других модов нет
+        - Yes, without them too / Да, и без них
+        - No, only with them / Нет, только с ними
+        - Did not try / Не пробовали
+    validations:
+      required: true
+  - type: dropdown
+    id: again
+    attributes:
+      label: How often? / Как часто?
+      options:
+        - Every time / Каждый раз
+        - Sometimes / Иногда
+        - Once so far / Пока один раз
+    validations:
+      required: true
+  - type: dropdown
+    id: system
+    attributes:
+      label: System / Система
+      options:
+        - Windows
+        - Linux (Proton)

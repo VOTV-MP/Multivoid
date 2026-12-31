@@ -7,12 +7,16 @@
 // without saving reverts world and profiles together (docs/players.md).
 // MTA saves an account when it changed and 15 s have passed, and at quit (CAccountManager.cpp):
 // its world is not persisted, so its accounts have nothing to stay consistent WITH; ours has.
-// The file is coop_players/<save slot>/<guid>.json, keyed per save slot, in the mod's folder. The blob
-// is opaque here (coop/items/inventory_wire owns its layout), wrapped in a magic, an FNV hash, a nick
-// and a last-seen time. A GUID that is not exactly 32 hex characters never becomes a path component.
+// The file is coop_players/<save slot>/<guid>.json in the mod's folder; which save the live world stands in is
+// coop/save/world_lineage's answer. The first read or cut of a loaded world makes sure of that slot's set
+// (player_profile_sets::Resolve), and until that answers nothing is read or written. The blob is opaque here
+// (coop/items/inventory_wire owns its layout), wrapped in a magic, an FNV hash, a nick and a last-seen time. A GUID that is
+// not exactly 32 hex characters never becomes a path component.
 // Game thread: the memory half has no lock.
 
 #pragma once
+
+#include "coop/player/player_profile_types.h"  // Found, Why, Storage, SetFiles
 
 #include <cstddef>
 #include <cstdint>
@@ -26,24 +30,24 @@ namespace coop::player_profile_store {
 std::string NickForJson(const std::wstring& nick);
 
 // What a Put did with a blob. Stored: `blob` is now the newest profile of the GUID. Same: it was byte-identical to the one held,
-// which costs nothing at the next cut. Quarantined: the GUID's stored profile did not read and
-// could not be moved aside, so nothing of theirs is held.
+// which costs nothing at the next cut. Quarantined: the GUID is held back (HoldBack), so
+// nothing of theirs is held.
 // InvalidGuid: the GUID is not 32 hex characters.
 enum class PutOutcome : uint8_t { Stored, Same, Quarantined, InvalidGuid };
 
 // Keep `blob` as the newest profile of `guid` (taken by value: the caller moves its bytes in, or copies them first when a
 // later reader of them needs them). Held for as long as the
 // hosted world lives -- past the player's disconnect and past the last player's, so a rejoin gets what they left with and a
-// save made after they left still cuts their last state. Loading another world to host (save_transfer::SetHostSlot) drops
-// what is held: that world is as old as its save.
+// save made after they left still cuts their last state. Loading another world (a new serial of coop/save/world_lineage)
+// drops what is held: that world is as old as its save.
 PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson);
 
-// A consumer of the store's world. Called on the game thread, once per host-slot serial the store first sees (a process names
-// the slot once per world it loads to host, save_transfer::SetHostSlot), with that serial, from inside the store call that
-// first reads it (Put, Get, Quarantine, AnythingPending, MarkWorldGathered or CutToDisk), after the profiles and quarantines
-// of the world before are dropped and the store counts the serial as its own. Two serials between two store calls announce
-// once, with the newest; a world no store call follows announces nothing, and a late subscriber is told nothing of a world
-// before it (it reads save_transfer::HostSlotSerial() at its install). The list is called
+// A consumer of the store's world. Called on the game thread, once per lineage serial the store first sees, with that
+// serial, from inside the store call that first reads it (Tick, Put, Get, Quarantine, KeepOriginal, AnythingPending,
+// MarkWorldGathered or CutToDisk), after the profiles and quarantines of the world before are dropped and the store counts
+// the serial as its own. Two serials between two store calls announce once, with the newest; a mirror world announces
+// nothing, and a late subscriber is told nothing of a world before it (it reads world_lineage::Observe().serial at its
+// install). The list is called
 // in registration order; a subscriber is added once at install and never removed, and a second Subscribe of the same
 // function is a no-op. A subscriber only reads: it must not subscribe or unsubscribe inside a call, and must not call this
 // store back. False only for a null function.
@@ -59,10 +63,7 @@ using AmendFn = bool (*)(const std::string& guid, std::vector<uint8_t>& blob);
 bool SetAmender(AmendFn fn);
 
 // The newest profile of `guid`: the one held in memory, else the file (FNV-verified, falling back
-// to the .bak of the last good file). A corrupt file never yields unverified bytes, and it is NOT
-// the same answer as no file: Absent is the first-join test, Unreadable is a returning player
-// whose profile is still on disk.
-enum class Found { Yes, Absent, Unreadable };
+// to the .bak of the last good file when the file is bad or gone). A corrupt file never yields unverified bytes.
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 
 // This player's stored profile did not read, or was written by a build this one cannot parse.
@@ -74,10 +75,17 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 // there. Returns what the host is told of it, translated: a format whose %1$s is the player's name.
 const char* Quarantine(const std::string& guid);
 
+// Holds the GUID back until another world is hosted: nothing of theirs is held or written, Get answers HeldBack and their
+// files stay as they are, also once they can be read, so no item comes out twice. The first reason stands. Returns what
+// the host is told of it, translated: a format whose %1$s is the player's name. Quarantine of a held GUID answers the
+// same.
+const char* HoldBack(const std::string& guid, Why why);
+
 // Keeps the stored profile of `guid`, as it stands, beside the one about to replace it, as <guid>.v3.json, or, when that
 // name holds another profile or does not read, as <guid>.v3-<8 hex of the blob's hash>.json. A copy is never overwritten,
-// never read back as a profile, removed only by ForgetSlot, and taken along when the set moves to another slot. A world
-// with no file has none to keep: true. False when no copy holds it (said once per guid): nothing may replace the profile.
+// never read back as a profile, moved aside only by ForgetSlot, and taken along when the set moves to another slot. A
+// world with no file has none to keep: true. False when no copy holds it (said once per guid, or the loaded save's set is
+// not reachable yet): nothing may replace the profile.
 bool KeepOriginal(const std::string& guid);
 
 // At a host session start: notes once (coop/mod_data/legacy_note) that a `coop_players` folder an
@@ -86,16 +94,25 @@ bool KeepOriginal(const std::string& guid);
 void NoteLegacyFolder();
 
 // A save was just CREATED under `slot`. Its name was free, which the name of a deleted save is as
-// well, and the profile files such a save left behind belong to no world: they are removed, so a
-// returning player is a first joiner of the new world and not the owner of items it never held. Returns
-// how many files went. File work under the slot's lock, any thread. With the lock held elsewhere
-// (another game hosts the name) nothing is removed: the folder is set aside under another name. When an old file can
-// be neither removed nor set aside, this process neither reads nor writes the inventories under that name.
+// well, and the profile files such a save left behind belong to no world: they are moved into a
+// `<slot>.kept-<seconds>` folder and the folder is recorded empty, so a returning player is a first joiner of the new world
+// and not the owner of items it never held. Returns how many files moved. When the folder can be neither marked nor cleared,
+// this process neither reads nor writes the inventories under that name until a later new save of it clears it. Game thread.
 size_t ForgetSlot(const std::wstring& slot);
+
+// The game's save list copied the save `from` under the name `to`: what `from` is still owed is written first, its stored
+// inventories are made sure of and brought beside the copy, as a save to another slot takes them (sets::Duplicate), and
+// what has not landed is owed to the copy too. What a deleted save of the name `to` was owed ends. The live world's own
+// names do not move. Game thread.
+void DuplicateSlot(const std::wstring& from, const std::wstring& to);
 
 // The folder the profiles of the world under `slot` stand in (what ForgetSlot empties), empty when the slot name or the mod's data
 // folder does not resolve. For a drill that stands a stale file there. Any thread.
 std::wstring ProfileDirOf(const std::wstring& slot);
+
+// The sets a backup made while the save `slot` is hosted takes: that save's and its main save's, one without a file left
+// out. False when a folder could not be read to its end. Any thread.
+bool SetsForBackup(const std::wstring& slot, std::vector<SetFiles>& out);
 
 // Is any profile held that a gather or a save would have to do something with?
 bool AnythingPending();
@@ -108,16 +125,33 @@ bool AnythingPending();
 // inside that second cuts a profile one pickup behind its world.
 void MarkWorldGathered();
 
-// The host's world save was written to `writtenSlot`: bring the set beside that file if it stood
-// under another slot, then write what the last gather set aside (atomically, through
-// coop/atomic_file, keeping the previous file as .bak). Returns how many were written. A failed write
-// stays for the next cut; a profile that is on disk and unchanged since is let go of, because Get
-// gives it back from its file. One world is written under more than one name: a quicksave writes
-// a new <main>_SUB_<n> file, and a plain save made after loading a subsave writes the main slot.
-// So a cut to another slot first makes that slot's directory a copy of the set -- every player's file,
-// held or not, and nothing of what it held before -- and the set stands there from then on. Nothing is
-// removed until every copy has landed, and with no slot known nothing is removed.
+// The world was saved to `writtenSlot`: what the last gather set aside is owed to that name, as it stands now; then the set
+// is brought beside the file if it stood under another slot, the folder's new state recorded, and what is owed written
+// (atomically, through coop/atomic_file, keeping the previous file as .bak). Returns how many were written. One world is
+// written under more than one name: a quicksave writes a new <main>_SUB_<n> file, and a plain save made after loading a
+// subsave writes the main slot. So a cut to another slot first makes that slot's directory a copy of the set -- every
+// player's file, held or not, with what it held of another state moved aside -- and the set stands there from then on. A
+// step that fails leaves that directory marked as not a set; a save made while the loaded set is not reachable leaves only
+// that mark. What does not land keeps these bytes whatever a later gather holds, and Tick tries it again, under that name's
+// slot lock once the live world is elsewhere. It ends written, or when a new save takes the name, another world is saved
+// over it, this world is saved back to it after another name, or another game holds it. Get gives back what is owed to the
+// live world's slot.
 size_t CutToDisk(const std::wstring& writtenSlot);
+
+// Once a tick on the game thread: see a new world, make sure of its set, and every 2 s try again what did not reach a saved
+// file. Costs one comparison once the set stands and nothing is owed.
+void Tick();
+
+// Tries now what did not reach a saved file: at a session's stop and at the process's orderly end. Game thread.
+void Flush();
+
+// What the host has to be told of storing, each once.
+Storage TakeStorageNews();
+
+// The loaded save's set was taken from another save and the host has not been told. TakeAdoptionNews gives that save's name
+// once and records that it was told.
+bool HasAdoptionNews();
+bool TakeAdoptionNews(std::wstring& from);
 
 // Boot selftest: a set meeting a save name again, on scratch folders of made-up files in the mod's data
 // folder.

@@ -7,12 +7,13 @@
 // reserved. Gameplay layer (principle 7). Game thread.
 //
 // One act is pending at a time (a HostRun family keeps its asks in a table instead, below). An honest wait ends in milliseconds, since every host Wait ends on the client's own
-// event; the 10 s bound covers a transport that refused the reply. Every request whose wait ran out is kept until the
-// host answers it, and a grant that comes after the bound is answered with an abort, so the host's reservation never
-// outlives the client's wait.
+// event; the 10 s bound covers a transport that refused the reply. An ask given up (the bound ran out, or a newer wish
+// superseded it) is withdrawn at once with a commit of 0, so the host stops counting it and ends a reservation it may have
+// made for it; a reply already on its way replays nothing.
 
 #pragma once
 
+#include "coop/net/host_arrivals.h"
 #include "coop/net/protocol.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -74,6 +75,7 @@ struct Pending {
     uint8_t row = 0;                               // a Row
     ue_wrap::CachedObjRef target;
     uint64_t sentMs = 0;
+    coop::net::HostArrivals atSend;                // what the host's messages counted as the ask was sent
     bool noNotify = false;                         // kPocket
     ue_wrap::CachedObjRef hitComponent;            // the use rows and kSoap
     ue_wrap::FVector hitLocation{};
@@ -91,8 +93,8 @@ struct Pending {
 bool Ask(const Pending& filled, coop::net::PropActFamily family);
 
 // A wanted-state family (Family::wanted) has one pending ask for each target instead of one for the client: Ask sends it under a
-// new id, and one still pending for the same target is superseded (its reply is counted and ignored, and nothing is committed: a
-// HostRun verb reserved nothing). At most kMaxWanted asks are pending; one past it drops the oldest, said once. The newest
+// new id, and one still pending for the same target is superseded: withdrawn ahead of the new ask, its reply, if one is on the
+// way, counted and ignored. At most kMaxWanted asks are pending; one past it drops the oldest, said once. The newest
 // pending ask of `family` on `eid`, or null: the base of the next press, which asks for the state past the one pending.
 inline constexpr size_t kMaxWanted = 8;
 // A HostRun family that is no wanted state (a churn's crank) keeps its asks in the same table with none superseding another: each press is a
@@ -117,8 +119,7 @@ void HoldReplayUntilGone(bool on);   // a grant parks the replay; Tick aborts it
 void SetBeforeVerb(void (*fn)(void* target));   // called with the target right before the replay's verb runs; null by default
 uint32_t RefusedCount(coop::net::PropActReason reason);   // replies this client took as refused, per reason
 uint32_t HostCancels();              // the host's own takes and uses cancelled for a client's reservation
-uint32_t LateGrantsAborted();        // grants for an expired request, answered with an abort
-size_t ExpiredPending();             // requests whose wait ran out, or a wanted-state ask superseded, and whose reply has not come in
+size_t ExpiredPending();             // asks given up (the wait ran out, or superseded) and kept: no reply has come in
 bool NotReadyShown();                // the "Not ready yet" line has shown this session (its first show is never limited)
 }  // namespace dev
 

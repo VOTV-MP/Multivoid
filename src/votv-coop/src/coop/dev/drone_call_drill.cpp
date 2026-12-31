@@ -59,6 +59,7 @@ constexpr uint64_t kParkBoundMs     = 240000;  // a delivery in flight at the lo
 constexpr uint64_t kSettleBoundMs   = 30000;
 constexpr uint64_t kLidBoundMs      = 10000;
 constexpr uint64_t kTimerBoundMs    = 10000;  // the host's stream carries a flipped timer within a send interval
+constexpr double   kSackApartCm     = 60.0;   // a tick's swing of a drone in flight, at most
 constexpr uint64_t kClickBoundMs    = 2000;   // the click is posted a task after the press and must read playing by then
 constexpr uint64_t kOutcomeBoundMs  = 30000;
 
@@ -122,6 +123,27 @@ void Abandon(const char* why) {
 float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
     return std::sqrt(dx * dx + dy * dy + dz * dz);
+}
+
+// ---- the hanging sack ------------------------------------------------------------------------
+// The sack this copy draws bends by its own body's swing: drawn elsewhere, it is stretched into streaks. False said.
+bool SackFollows(void* drone) {
+    bool shown = false;
+    if (!DR::IsSackVisible(drone, shown) || !shown) {
+        UE_LOGI("[DRONE-CALL-DRILL] client: no sack drawn on the drone, so its sway is not judged");
+        return true;
+    }
+    DR::SackSway body, drawn;
+    if (!DR::ReadSackBodySway(drone, body) || !DR::ReadSackDrawnSway(drone, drawn)) {
+        UE_LOGW("[DRONE-CALL-DRILL] client: the sack's sway is unread -- INCONCLUSIVE");
+        return false;
+    }
+    const double off = Dist(body.offset, drawn.offset);
+    UE_LOGI("[DRONE-CALL-DRILL] client: the sack's body hangs (%.0f, %.0f, %.0f) from its hook, drawn at (%.0f, %.0f, %.0f)",
+            body.offset.X, body.offset.Y, body.offset.Z, drawn.offset.X, drawn.offset.Y, drawn.offset.Z);
+    if (off <= kSackApartCm) return true;
+    UE_LOGW("[DRONE-CALL-DRILL] FAIL on the client: the sack is drawn %.0f cm from where it hangs", off);
+    return false;
 }
 
 bool SackInWorld() { return WS::Find(kSackClass) != nullptr; }
@@ -360,6 +382,7 @@ void ClientTick(void* player) {
         // rest: either alone could be the stream's last catch-up or a word with no motion behind it.
         if (coop::drone_sync::HostActive() == 1 && drone && E::TryGetActorLocation(drone, at) &&
             Dist(at, g_droneRest) >= kFlewCm) {
+            if (!SackFollows(drone)) { g_step = Step::Done; return; }
             UE_LOGI("[DRONE-CALL-DRILL] client DONE in session %d: the drone flew on this copy, %.0f cm from its "
                     "rest after press #%d, the host's word active -- PASS", g_session, Dist(at, g_droneRest),
                     g_presses);
@@ -444,6 +467,9 @@ void HostTick() {
     if (g_host.restKnown && !g_host.flew && active && Dist(at, g_host.rest) >= kFlewCm) {
         g_host.flew = true;
         UE_LOGI("[DRONE-CALL-DRILL] host: the drone flew, %.0f cm from its rest", Dist(at, g_host.rest));
+        DR::SackSway sway;
+        if (DR::ReadSackDrawnSway(drone, sway))
+            UE_LOGI("[DRONE-CALL-DRILL] host: the sack is drawn (%.0f, %.0f, %.0f) from its hook", sway.offset.X, sway.offset.Y, sway.offset.Z);
     }
 }
 

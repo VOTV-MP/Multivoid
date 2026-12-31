@@ -10,13 +10,13 @@ use super::{
     MAX_WORLD, RL_CHALLENGE, RL_CREATE,
 };
 use crate::common::{identity_shape_ok, ip_bucket, log};
-use crate::ice::{ice_block, HostTurn, TURN_TTL_HOST};
+use crate::ice::{ice_block, pick_relay, pick_words, HostTurn, Relays, HOST_TURN_RENEW_AFTER, TURN_TTL_HOST};
 use crate::lobby_proof::judge;
 use crate::master_config::CFG;
 use crate::version_gate::{below_floor, version_gate_env};
 use serde_json::{json, Value};
 use std::net::IpAddr;
-use std::time::Instant;
+use std::time::{Duration, Instant};
 
 /// Make room for one more row: while the table is full, drop a row the master has not reached first, then
 /// the stalest UNPROVED row, and only when every row is proved the stalest proved one. A proved create is
@@ -72,15 +72,22 @@ pub fn lobbies_per_ip(state: &MasterState, ip: &str) -> usize {
 /// refuse an honest host either (`rate_table`). MTA's announce has no challenge
 /// (CMasterServerAnnouncer.h:235-267) and its server-side one is answered, not issued
 /// (CHTTPD.cpp:131-170): here the master issues it because it is the party that must be convinced.
-pub fn h_challenge(state: &mut MasterState, now: Instant, ip: &str) -> (u16, Value) {
+///
+/// With two relays or more the answer also lists them (`relays`, ids and addresses): the host measures
+/// each before its create.
+pub fn h_challenge(state: &mut MasterState, relays: &Relays, now: Instant, ip: &str) -> (u16, Value) {
     if !rate_ok(state, ip, "challenge", RL_CHALLENGE.0, RL_CHALLENGE.1) {
         return (429, json!({"error": "rate"}));
     }
-    (200, json!({"nonce": state.nonces.issue(&ip_bucket(ip), now)}))
+    let mut answer = json!({"nonce": state.nonces.issue(&ip_bucket(ip), now)});
+    if let Some(list) = relays.announced() {
+        answer["relays"] = list;
+    }
+    (200, answer)
 }
 
 /// What the handlers read from outside the request: the clock, this master's names, the floor, the block list,
-/// the TCP peer the request arrived from, and the join codes' secret and miss budget.
+/// the TCP peer the request arrived from, the join codes' secret and miss budget, and the TURN relays.
 pub struct HostCtx<'a> {
     pub now: Instant,
     pub names: &'a [String],
@@ -93,6 +100,10 @@ pub struct HostCtx<'a> {
     pub code_secret: &'a [u8],
     /// `COOP_JOIN_CODE_MISS_PER_MIN`: the master-wide budget of codes that match no lobby.
     pub code_miss_per_min: usize,
+    /// `COOP_TURN_RELAYS`: the relays a lobby is given one of.
+    pub relays: &'a Relays,
+    /// The age at which a beat mints a host's TURN credential anew.
+    pub turn_renew_after: Duration,
 }
 
 impl HostCtx<'static> {
@@ -105,6 +116,8 @@ impl HostCtx<'static> {
             peer,
             code_secret: &CFG.code_secret,
             code_miss_per_min: CFG.join_code_miss_per_min,
+            relays: Relays::live(),
+            turn_renew_after: HOST_TURN_RENEW_AFTER,
         }
     }
 }
@@ -112,6 +125,10 @@ impl HostCtx<'static> {
 /// The code secret a test context signs with.
 #[cfg(test)]
 pub const TEST_CODE_SECRET: [u8; 32] = [0x5c; 32];
+
+/// The relay list a test context holds unless it sets its own: none.
+#[cfg(test)]
+pub const NO_RELAYS: &Relays = &Relays(Vec::new());
 
 #[cfg(test)]
 impl<'a> HostCtx<'a> {
@@ -126,6 +143,8 @@ impl<'a> HostCtx<'a> {
             peer: IpAddr::from([192, 0, 2, 1]),
             code_secret: &TEST_CODE_SECRET,
             code_miss_per_min: crate::master_config::JOIN_CODE_MISS_PER_MIN_DEFAULT as usize,
+            relays: NO_RELAYS,
+            turn_renew_after: HOST_TURN_RENEW_AFTER,
         }
     }
 }
@@ -259,6 +278,10 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     lo.reached = inherits_reached;
     lo.check = CheckState::at_create(&lo, body, ctx.now);
     let told = reach::word(&lo);
+    let (relay_ms, relay_wish) = (body.get("relay_ms"), as_str(body, "relay_wish"));
+    // A DIRECT host never touches ICE, so it has no relay.
+    lo.relay = if lo.conn == "direct" { None } else { pick_relay(ctx.relays, relay_ms, relay_wish) };
+    let relay = lo.relay;
 
     let session_id = lo.session_id.clone();
     let lobby_id = lo.lobby_id.clone();
@@ -277,6 +300,9 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     state.code_index.insert(code.clone(), session_id.clone());
     state.lobbies.insert(session_id.clone(), lo);
     log(&format!("{said} ({} live)", state.lobbies.len()));
+    if let Some(picked) = relay {
+        log(&format!("host {lobby_id} {}", pick_words(ctx.relays, picked, relay_ms, relay_wish)));
+    }
 
     let mut resp = serde_json::Map::new();
     resp.insert("sessionId".into(), json!(session_id));
@@ -290,7 +316,7 @@ pub fn h_host(state: &mut MasterState, ctx: &HostCtx, ip: &str, body: &Value) ->
     // A DIRECT host never touches signaling/ICE -> no creds. P2P hosts get the block.
     // TURN cred is bound to the client's IP bucket (audit M2), not the host identity.
     if !is_direct {
-        let block = ice_block(&ip_bucket(ip), TURN_TTL_HOST);
+        let block = ice_block(ctx.relays.get(relay), &ip_bucket(ip), TURN_TTL_HOST);
         if let (Some(turn), Some(lo)) = (block.get("turn"), state.lobbies.get_mut(&session_id)) {
             lo.turn = HostTurn::minted_now(turn, Instant::now());
         }

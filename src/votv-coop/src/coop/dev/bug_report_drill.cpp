@@ -12,7 +12,7 @@
 #include "coop/net/session.h"
 #include "coop/net/end_reason.h"
 #include "coop/player/roster.h"
-#include "coop/save/save_transfer.h"
+#include "coop/save/world_lineage.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/text/utf8_codec.h"
 #include "coop/session/join_progress.h"
@@ -208,7 +208,7 @@ void TickNames(coop::net::Session* s) {
         if (g_nHost) {
             Need("lobby", coop::config::ResolveString(::coop::config_registry::rows::net_lobby_name));
             Need("desc", coop::config::ResolveString(::coop::config_registry::rows::net_description));
-            Need("slot", coop::text::ToUtf8(coop::save_transfer::HostSlot()));
+            Need("slot", coop::text::ToUtf8(coop::world_lineage::Observe().slot));
             Need("kick", kKickReason);
             Need("server", coop::config::ResolveString(::coop::config_registry::rows::net_server));
         }

@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Question or idea / Вопрос или идея
+    url: https://discord.gg/bA6tGBvGMN
+    about: Discord is the place for help, questions and ideas. / Помощь, вопросы и идеи на Discord.
+  - name: Security hole / Уязвимость
+    url: https://github.com/VOTV-MP/Multivoid/security/advisories/new
+    about: Report it privately, not in a public issue. / Сообщите закрыто, не в открытом issue.
