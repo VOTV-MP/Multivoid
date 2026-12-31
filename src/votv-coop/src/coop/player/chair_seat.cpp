@@ -1,4 +1,5 @@
 // coop/player/chair_seat.cpp -- see coop/player/chair_seat.h.
+// MTA confirms before the ped moves (CGame.cpp:3018, :3135, :3196). The game's sit cannot wait: a refusal undoes it.
 
 #include "coop/player/chair_seat.h"
 
@@ -18,6 +19,7 @@
 #include "coop/props/prop_hold.h"
 #include "coop/props/remote_prop.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -62,6 +64,7 @@ N::Session* g_session = nullptr;
 bool g_watched = false;
 Seat g_seats[kSlots];         // the host's word on each slot, on every peer
 Seat g_mine;                  // this player's own seat, as it was last told to the host
+ue_wrap::CachedObjRef g_mineActor;   // the player g_mine was read on; another one has told nothing
 bool g_standOwed = false;     // this player is to be stood up once the game's sit has placed it
 coop::roster_ledger::PerSlotState<PendingAsk> g_asks;
 N::RefusalTally g_refusals{"chair_seat"};
@@ -189,14 +192,16 @@ void Judge(int slot, const Seat& seat) {
     File(slot, seat);
 }
 
-// This player's own seat, read as it stands: the host files it, a client tells the host. The same seat again is no news.
+// This player's own seat, read as it stands: the host files it, a client tells the host. The same seat again is no news,
+// unless it is a sit of another player actor than the one last told of.
 // A host with nobody connected files it unjudged: there is no other sitter and no other hand to judge it against.
 void TellMine(void* me) {
     if (!g_session || !g_session->running()) return;
     const Seat now = Sitting(me);
-    if (now == g_mine) return;
+    if (now == g_mine && (!now.eid || g_mineActor.Is(me))) return;
     const Seat was = g_mine;
     g_mine = now;
+    g_mineActor.Set(me);
     g_standOwed = false;
     if (Red(dev::kTell)) return;
     if (Hosting()) {

@@ -189,13 +189,14 @@ coop::roster_ledger::PerSlotState<PendingNick>  g_pendingNick;
 
 net::Session* g_nameSession = nullptr;  // the session a mute's end gives a held name to
 
-// Host: `slot`'s newest name waits for the end of its mute. Its player is told once, as it begins to wait.
+// Host: `slot`'s newest name waits for the end of its mute. Its player is told as it begins to wait, at the pace of the
+// lane's answers: a sender that drops the name and takes it again is not told each time.
 void HoldName(net::Session& session, int slot) {
     PendingNick& pend = g_pendingNick[slot];
     pend.pace.Withdraw();
     if (pend.heldByMute) return;
     pend.heldByMute = true;
-    coop::moderation::mute::TellNameHeld(session, slot);
+    if (g_answerBucket[slot][kNick].Take(kPrefBudget, net::NowMs())) coop::moderation::mute::TellNameHeld(session, slot);
 }
 
 // Host: a mute that begins holds a name still waiting for its token; one that ends offers the held name at the pace.
