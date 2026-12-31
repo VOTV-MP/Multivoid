@@ -54,6 +54,11 @@ uint32_t ResolvedCount();
 // read it).
 uint32_t AppliedCount();
 
+// [dev] whether nothing of this lane waits on this peer: on the host no container is left to send and no joiner is owed
+// one, on a client no state is left to apply. A line the host says while idle reads behind every state it sent. Read-only,
+// for the open container drill. Game thread.
+bool Idle();
+
 // A peer left: what it was still owed goes.
 void OnPeerGone(uint8_t slot);
 

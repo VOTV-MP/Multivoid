@@ -5,8 +5,10 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_ground.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/interactables/garbage_bin_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -36,6 +38,7 @@ namespace {
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace DC = coop::dev::drill_chat;
+namespace DG = coop::dev::drill_ground;
 namespace RV = coop::rig_verdict;
 using ue_wrap::FVector;
 
@@ -48,14 +51,14 @@ constexpr const wchar_t* kClasses[] = {
     L"prop_openContainer_easterbasket_C", L"prop_openContainer_ffWdL_C",        L"prop_openContainer_ffWdLS_C",
     L"prop_openContainer_fridgeshelf1_C", L"prop_openContainer_fridgeshelf2_C", L"prop_openContainer_fridgeshelf3_C",
     L"prop_openContainer_plate_L_C",      L"prop_openContainer_plate_S_C",      L"prop_openContainer_scrapbox_C",
-    L"prop_openContainer_wastebasket_C",
+    L"prop_openContainer_wastebasket_C",  L"prop_bucket_C",
 };
 constexpr int      kN         = static_cast<int>(sizeof(kClasses) / sizeof(kClasses[0]));
 constexpr uint64_t kBoundMs   = 120000;  // any step to its event; past it the run says INVALID
 constexpr uint64_t kGlueMs    = 40000;  // the patties' glue: what is not glued by then is not glued
 constexpr uint64_t kNudgeMs   = 15000;  // a patty not glued by then is laid again, lower, at rest
 constexpr uint32_t kLandTicks = 180;    // laid containers to the patties: landed, their tick on (0.5 s after begin play)
-constexpr uint32_t kReadTicks = 240;    // the move to the client's read: the poses have crossed and settled
+constexpr int      kRestTicks = 90;     // a moved container at rest this long has run its own tick there since
 constexpr float    kGridCm    = 160.f;  // the containers' spacing
 constexpr float    kAheadCm   = 350.f;  // the grid's first row before the puppet
 constexpr float    kMoveCm    = 100.f;  // the host's move of each container
@@ -68,7 +71,8 @@ Arm Mode() {
     return arm;
 }
 
-enum class Step : uint8_t { Arm, Land, Glue, Read, Await, Done };
+enum class Step : uint8_t { Arm, Land, Glue, Settle, Read, Await, Done };
+DG::Settle g_settle[kN];  // HOST: each moved container's rest
 Step     g_step = Step::Arm;
 uint64_t g_stepMs = 0;
 uint32_t g_ticks = 0;
@@ -96,9 +100,24 @@ bool GluedTo(void* item, void* box) {
 }
 std::string Short(int i) {
     std::wstring w = kClasses[i];
-    if (w.size() <= 21) return "base";
-    std::string s(w.begin() + 19, w.end() - 2);  // past "prop_openContainer_", before "_C"
-    return s;
+    w = w.substr(5, w.size() - 7);  // past "prop_", before "_C"
+    if (w == L"openContainer") return "base";
+    if (w.rfind(L"openContainer_", 0) == 0) w.erase(0, 14);
+    return std::string(w.begin(), w.end());
+}
+
+// The kinds a run has to have judged: one of each, glued on the host. The names of those `glued` lacks.
+std::string Lacking(uint32_t glued) {
+    static constexpr struct { const char* kind; const wchar_t* part; } kNeed[] = {
+        {"a bowl", L"_bowl_"}, {"a plate", L"_plate_"}, {"a basket", L"basket"}, {"a bucket", L"prop_bucket_"}};
+    std::string out;
+    for (const auto& n : kNeed) {
+        bool has = false;
+        for (int i = 0; i < kN; ++i)
+            has = has || ((glued >> i & 1u) && std::wstring(kClasses[i]).find(n.part) != std::wstring::npos);
+        if (!has) out += (out.empty() ? "" : ", ") + std::string(n.kind);
+    }
+    return out;
 }
 
 void HostEnds(RV::Outcome o, const std::string& why) {
@@ -191,10 +210,27 @@ void HostTick(coop::net::Session* s) {
         for (int i = 0; i < kN; ++i)
             if (!(glued >> i & 1u)) none += (none.empty() ? "" : ",") + Short(i);
         UE_LOGI("%shost: glued mask=%x; not glued here: %s", kHead, glued, none.empty() ? "none" : none.c_str());
-        if (!glued) { HostEnds(RV::Outcome::Invalid, "no container glued its patty on the host"); return; }
+        const std::string lacking = Lacking(glued);
+        if (!lacking.empty()) { HostEnds(RV::Outcome::Invalid, "not glued on the host: " + lacking); return; }
         for (int i = 0; i < kN; ++i) {
             FVector p{};
             if (glued >> i & 1u && At(g_box[i], p)) E::SetActorLocation(g_box[i], FVector{p.X, p.Y + kMoveCm, p.Z + 2.f});
+        }
+        Next(Step::Settle);
+        return;
+    }
+    case Step::Settle: {
+        // What the move did here comes before the line: each moved container at rest, and every state of it sent.
+        bool rest = true;
+        for (int i = 0; i < kN; ++i) {
+            FVector p{};
+            if (g_hostGlued >> i & 1u && At(g_box[i], p))
+                rest = DG::Stable(g_settle[i], p, DG::Quiet(g_box[i]), kRestTicks) && rest;
+        }
+        if (!rest || !coop::garbage_bin_sync::Idle()) {
+            if (Since() > kBoundMs)
+                HostEnds(RV::Outcome::Invalid, "the moved containers never rested, or the lane still had one to send");
+            return;
         }
         std::string line = std::string(kHead) + "host moved eids=";
         for (int i = 0; i < kN; ++i)
@@ -227,7 +263,11 @@ void HostTick(coop::net::Session* s) {
             }
             if (!miss.empty()) why += "; lost on the client: " + miss;
             if (!more.empty()) why += "; glued on the client alone: " + more;
-            HostEnds(read && now && !lost && !extra ? RV::Outcome::Pass : RV::Outcome::Fail, why + " (" + rest + ")");
+            const std::string lacking = Lacking(now);
+            if (!lacking.empty()) why += "; not glued on the host after the move: " + lacking;
+            const RV::Outcome o = !read || lost || extra ? RV::Outcome::Fail
+                                  : lacking.empty() ? RV::Outcome::Pass : RV::Outcome::Invalid;
+            HostEnds(o, why + " (" + rest + ")");
         } else if (DC::SeenRestOf(std::string(kHead) + "c1 done ", &rest)) {
             HostEnds(RV::Outcome::Invalid, "client: " + rest);
         } else if (Since() > kBoundMs) {
@@ -249,22 +289,20 @@ void ClientTick() {
         Next(Step::Read);
         return;
     case Step::Read: {
+        // The host's line is behind every state it sent; one still waiting here for a prop is not applied yet.
         std::string eids;
-        if (g_ticks == 0 && !DC::SeenRestOf(std::string(kHead) + "host moved eids=", &eids)) {
+        if (!DC::SeenRestOf(std::string(kHead) + "host moved eids=", &eids) || !coop::garbage_bin_sync::Idle()) {
             if (Since() > kBoundMs * 2) {
-                ClientSays("done invalid the host never moved its containers");
+                ClientSays("done invalid the host never moved its containers, or a state of one still waits here");
                 Next(Step::Done);
             }
             return;
         }
-        if (g_ticks == 0) {
-            const char* c = eids.c_str();
-            for (int i = 0; i < kN && *c; ++i) {
-                g_eid[i] = static_cast<uint32_t>(std::strtoul(c, const_cast<char**>(&c), 10));
-                if (*c == ',') ++c;
-            }
+        const char* c = eids.c_str();
+        for (int i = 0; i < kN && *c; ++i) {
+            g_eid[i] = static_cast<uint32_t>(std::strtoul(c, const_cast<char**>(&c), 10));
+            if (*c == ',') ++c;
         }
-        if (++g_ticks < kReadTicks) return;
         uint32_t glued = 0, over = 0;
         const std::vector<void*> patties = R::FindObjectsByClass(kPatty);
         for (int i = 0; i < kN; ++i) {
@@ -306,6 +344,7 @@ void OnDisconnect() {
     for (int i = 0; i < kN; ++i) {
         g_box[i] = g_patty[i] = nullptr;
         g_eid[i] = 0;
+        g_settle[i] = DG::Settle{};
     }
 }
 

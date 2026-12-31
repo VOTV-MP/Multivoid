@@ -749,6 +749,13 @@ uint32_t ResolvedCount() { return g_resolved; }
 
 uint32_t AppliedCount() { return g_clientApplies; }
 
+bool Idle() {
+    if (!g_dirty.empty() || !g_wanted.empty()) return false;
+    for (int slot = 1; slot < g_joinOwed.size(); ++slot)
+        if (g_replayOwed[slot] || !g_joinOwed[slot].empty()) return false;
+    return true;
+}
+
 void OnPeerGone(uint8_t slot) {
     g_asm.ClearSlot(slot);
     if (slot < g_joinOwed.size()) {
