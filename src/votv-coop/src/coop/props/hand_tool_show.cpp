@@ -347,12 +347,11 @@ void Refuse(uint8_t slot, const char* why) {
     g_refusals.Note(slot, why, N::RefusalTally::Clock::now());
 }
 
-// HOST: a client's ask to fire the loose gun it names, which it threw or syncs. The gun fires as its own hard hit would, so
-// its beam's begin play names it to every peer.
+// HOST: a client's ask to fire the loose gun it names, which it threw or syncs, whether or not it is down or dead by the
+// blow, as in the single game. The gun fires as its own hard hit would, so its beam's begin play names it to every peer.
 void HostFireAsked(const N::HandToolShowPayload& p, uint8_t slot) {
     if (p.tool != N::kHandToolArir || p.what != N::kHandToolCue) return Refuse(slot, "a loose gun takes only a shot");
     if (!g_shots[slot].Take(kShotBudget, N::NowMs())) return Refuse(slot, "past the budget");
-    if (coop::players::Registry::Get().IsDown(slot)) return Refuse(slot, "the sender is dead or fallen");
     void* const gun = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
     if (!AG::IsGun(gun)) return Refuse(slot, "no gun of that id");
     if (!coop::prop_syncer_host::AuthorsOrJustDid(p.eid, slot)) return Refuse(slot, "the sender neither threw nor syncs that gun");

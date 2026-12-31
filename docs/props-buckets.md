@@ -284,7 +284,7 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   gun is open. A loose gun fired by a hard hit fires on the host, which names it by element id. A gun a
   client threw or syncs takes its hit on that client, whose fire is cancelled and asked of the host; the host fires its
   copy when the sender threw or syncs that gun, no hand holds it, and the shot budget has room. A struck player is hurt once,
-  by the host's beam. A dead or fallen sender fires nothing. A gun taken out of the pocket already open is said open after its hold. A gun fires from a hard hit
+  by the host's beam. A dead or fallen sender's hand fires nothing; a loose gun it threw or syncs still fires at its hard hit, as in the single game. A gun taken out of the pocket already open is said open after its hold. A gun fires from a hard hit
   once: the host sets its copy's `fired` when it fires on an ask and refuses a gun that has fired; a client's copy clears its
   own after a cancelled hit and the host's word sets it, so a hit that was not asked, or was refused, is taken again once
   the gun's `reload` runs out `[?]`.
