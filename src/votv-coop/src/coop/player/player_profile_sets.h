@@ -47,6 +47,11 @@ enum class Resolved : uint8_t { Ready, NoSet, Failed };
 // from the same main save's folders for a save that has none.
 Resolved Resolve(const Slots& at, const std::wstring& slot);
 
+// The game copied the save `from` under the name `to` (its save list's Duplicate): the source's set is made sure of
+// (Resolve) and then brought beside the copy. False: the source gives no set now, or `to` is left marked behind and is
+// finished when it is next loaded.
+bool Duplicate(const Slots& at, const std::wstring& from, const std::wstring& to);
+
 // The world was saved to `written` while the set of the loaded slot could not be resolved: only a record is written
 // beside the new file, naming where its set is to come from.
 bool MarkBehind(const Slots& at, const std::wstring& loaded, const std::wstring& written);

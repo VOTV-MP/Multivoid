@@ -8,10 +8,15 @@
 #include "coop/save/world_lineage.h"  // which save file the live world stands in, and whether it is this process's
 #include "coop/session/shutdown.h"    // the process's orderly end
 #include "ue_wrap/actors/inventory.h"   // ResolveSaveSlot, the live world's save object
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"       // FString
+#include "ue_wrap/core/reflection_props.h"  // ParamOffset
+#include "ue_wrap/core/script_gate.h"      // the watch on the save list's Duplicate
 #include "ue_wrap/engine/save_capture.h"  // the moment the world is gathered into the save object
 #include "ue_wrap/engine/save_to_slot_hook.h"  // the moment the world is saved
+#include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
 #include <chrono>
@@ -23,6 +28,84 @@ namespace coop::profile_world_saves {
 namespace {
 
 using Clock = std::chrono::steady_clock;
+namespace GT = ue_wrap::game_thread;
+namespace R  = ue_wrap::reflection;
+namespace sg = ue_wrap::script_gate;
+
+// The game's save list copies a save with saveSlot_C::duplicate(name): it loads the named save and writes that copy under
+// another name. The press of its button is what the event dispatcher sees.
+UE_FACT_FN(kRowDuplicate, "profile_world_saves", L"saveSlot_C", L"duplicate", Declared);
+UE_FACT_FN(kRowDuplicatePress, "profile_world_saves", L"ui_saveSlots_C",
+           L"BndEvt__umg_saveSlots_button_duplicate_K2Node_ComponentBoundEvent_12_OnButtonClickedEvent__DelegateSignature",
+           Declared);
+constexpr int kDuplicateTag = 0x44555053;  // 'DUPS'
+
+// The duplicate under way: its function, and the save it copies. Game thread.
+void* g_duplicateFn = nullptr;
+std::wstring g_duplicateSource;
+bool g_pressHolds = false;  // the press holds the script gate
+void* g_pressFn = nullptr;  // the stub the observers are registered on, to unregister it when the class is unlisted
+
+sg::Verdict OnDuplicatePre(const sg::Call& c) {
+    static R::ParamOffset sName{L"name"};
+    const int32_t off = sName.Of(c.function);
+    const auto* name = off >= 0 && c.locals ? reinterpret_cast<const R::FString*>(c.locals + off) : nullptr;
+    g_duplicateSource = name && name->Data && name->Num > 1 ? std::wstring(name->Data) : std::wstring();
+    g_duplicateFn = c.function;
+    return sg::Verdict::Run;
+}
+
+// The script gate runs only while something holds it, and the save list is mostly pressed with no session: the press
+// holds it for its own length, so the watch sees the duplicate inside it.
+void OnDuplicatePressPre(void*, void*, void*) {
+    if (g_pressHolds) return;
+    sg::Acquire("the save list's Duplicate");
+    g_pressHolds = true;
+}
+
+void OnDuplicatePressPost(void*, void*, void*) {
+    if (!g_pressHolds) return;
+    g_pressHolds = false;
+    sg::Release("the save list's Duplicate");
+}
+
+bool OnSaveListReady(void*, void* const* classes) {
+    const ue_wrap::facts::Resolved press = ue_wrap::facts::ResolveOn(kRowDuplicatePress, classes[0]);
+    if (!press || !GT::RegisterPreObserver(press, &OnDuplicatePressPre) ||
+        !GT::RegisterPostObserver(press, &OnDuplicatePressPost)) {
+        if (press) GT::UnregisterObservers(press.Fn(), &OnDuplicatePressPre);
+        UE_LOGE("player_inventory: the save list's Duplicate could not be observed -- the copy of a save gets no "
+                "stored inventories of its own until it is loaded");
+        return false;
+    }
+    g_pressFn = press.Fn();
+    return true;
+}
+
+void OnSaveListGone(void*) {
+    if (g_pressFn) {
+        GT::UnregisterObservers(g_pressFn, &OnDuplicatePressPre);
+        GT::UnregisterObservers(g_pressFn, &OnDuplicatePressPost);
+    }
+    g_pressFn = nullptr;
+    OnDuplicatePressPost(nullptr, nullptr, nullptr);
+}
+
+// The watch on the duplicate itself once the gate is up, and the press observers once the save list's class is listed.
+void InstallDuplicate() {
+    static bool s_watched = false;
+    if (!s_watched && sg::IsInstalled()) {
+        s_watched = true;
+        if (!sg::WatchName(kRowDuplicate, kDuplicateTag, &OnDuplicatePre, nullptr))
+            UE_LOGE("player_inventory: the watch on the game's duplicate was refused");
+    }
+    static bool s_observed = false;
+    if (!s_observed) {
+        static const wchar_t* const kNames[] = {L"ui_saveSlots_C"};
+        // Null when the index refused the listener this call: asked again from a later tick.
+        s_observed = ue_wrap::class_ready::Watch(kNames, 1, &OnSaveListReady, &OnSaveListGone, nullptr) != nullptr;
+    }
+}
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
@@ -43,7 +126,14 @@ void OnWorldGather() {
 // The save-slot menu writes regenerated and copied save objects, and the join capture writes the live one to a zcoop_
 // scratch slot; neither is a moment the world on disk changed.
 void OnWorldSaveWritten(void* saveObject, const wchar_t* slotName) {
-    if (std::wcsncmp(slotName, L"zcoop_", 6) == 0 || !coop::world_lineage::Observe().ours) return;
+    if (std::wcsncmp(slotName, L"zcoop_", 6) == 0) return;
+    // A write made inside the game's duplicate is a copy of the save it was given, under the name written now. The copy
+    // is no write of the live world, whose lineage does not move.
+    if (g_duplicateFn && sg::IsBodyActive(g_duplicateFn)) {
+        if (!g_duplicateSource.empty()) coop::player_profile_store::DuplicateSlot(g_duplicateSource, slotName);
+        return;
+    }
+    if (!coop::world_lineage::Observe().ours) return;
     if (void* live = ue_wrap::inventory::ResolveSaveSlot(); saveObject != live) {
         // The save-slot menu writes save objects of its own; a mismatch that is NOT that would be a
         // stale gamemode behind the resolver, and a cut skipped for it must be visible.
@@ -101,6 +191,7 @@ void Tick() {
         }
     }
 
+    InstallDuplicate();
     coop::player_profile_store::Tick();
 
     switch (coop::player_profile_store::TakeStorageNews()) {

@@ -1,7 +1,8 @@
 // coop/player/profile_world_saves.h -- what a world save does to the players' profiles, in single player as in a hosted
 // session: as the world is gathered into the save object the profiles are set aside as they stand, and when that save is
 // written they are cut to disk beside it (coop/player/player_profile_store), so items and world stay one state. A guest's
-// process counts no save: its world is a mirror (coop/save/world_lineage).
+// process counts no save: its world is a mirror (coop/save/world_lineage). A copy of a save made by the game's save list
+// takes the source's set with it.
 
 #pragma once
 

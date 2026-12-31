@@ -367,6 +367,10 @@ Resolved Resolve(const Slots& at, const std::wstring& slot) {
     return Adopt(at, slot);
 }
 
+bool Duplicate(const Slots& at, const std::wstring& from, const std::wstring& to) {
+    return Resolve(at, from) == Resolved::Ready && Bring(at, from, to, How::Follow, /*mine=*/false);
+}
+
 bool MarkBehind(const Slots& at, const std::wstring& loaded, const std::wstring& written) {
     if (!OneComponent(loaded) || !OneComponent(written) || at.folder.empty()) return false;
     if (SameSlot(loaded, written)) return true;

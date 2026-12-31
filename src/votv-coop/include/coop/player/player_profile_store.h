@@ -96,6 +96,11 @@ void NoteLegacyFolder();
 // this process neither reads nor writes the inventories under that name until a later new save of it clears it. Game thread.
 size_t ForgetSlot(const std::wstring& slot);
 
+// The game's save list copied the save `from` under the name `to`: the stored inventories of `from` are made sure of and
+// brought beside the copy, as a save to another slot takes them (sets::Duplicate). The live world's own names do not
+// move. Game thread.
+void DuplicateSlot(const std::wstring& from, const std::wstring& to);
+
 // The folder the profiles of the world under `slot` stand in (what ForgetSlot empties), empty when the slot name or the mod's data
 // folder does not resolve. For a drill that stands a stale file there. Any thread.
 std::wstring ProfileDirOf(const std::wstring& slot);

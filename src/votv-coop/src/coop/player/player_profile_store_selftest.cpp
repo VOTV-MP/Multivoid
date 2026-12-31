@@ -187,6 +187,47 @@ void Following(const fs::path& root, int& passed, int& total) {
     }
 }
 
+// A save copied by the game's save list.
+void Duplicating(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    {
+        Case c = Make(root, L"dup-twice");
+        c.PutSet(L"s", "live");
+        check(sets::Duplicate(c.at, L"s", L"s_0") && sets::Duplicate(c.at, L"s", L"s_1") &&
+                  c.All() == Files{"s/" + kName + "=live", "s_0/" + kName + "=live", "s_1/" + kName + "=live"} &&
+                  c.KindOf(L"s") == Kind::Whole && c.KindOf(L"s_1") == Kind::Whole,
+              "two duplicates in a row do not both take the set");
+    }
+    {
+        Case c = Make(root, L"dup-bare");
+        check(sets::Duplicate(c.at, L"s", L"s_0") && c.All().empty() && c.KindOf(L"s") == Kind::Whole &&
+                  c.KindOf(L"s_0") == Kind::Whole,
+              "a duplicate of a save with no set does not stand empty");
+    }
+    {
+        // The source has none of its own: it takes its main save's before it is copied.
+        Case c = Make(root, L"dup-unknown");
+        c.PutSet(L"M", "live");
+        c.Save(L"M", 2);
+        c.Save(L"M_SUB_0", 1);
+        check(sets::Duplicate(c.at, L"M_SUB_0", L"M_SUB_1") &&
+                  c.All() == Files{"M/" + kName + "=live", "M_SUB_0/" + kName + "=live", "M_SUB_1/" + kName + "=live"},
+              "a duplicate of a save with no set of its own copies nothing");
+    }
+    {
+        Case c = Make(root, L"dup-held");
+        c.PutSet(L"s", "new");
+        c.PutSet(L"s_0", "old");
+        const HANDLE held = Hold(c.Slot(L"s_0") / kGuidFile, FILE_SHARE_READ);
+        check(held != INVALID_HANDLE_VALUE && !sets::Duplicate(c.at, L"s", L"s_0") && c.KindOf(L"s_0") == Kind::Behind,
+              "a duplicate that could not be brought does not read behind");
+        if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+        check(sets::Resolve(c.at, L"s_0") == Resolved::Ready &&
+                  c.All() == Files{"s/" + kName + "=new", "s_0.kept-/" + kName + "=old", "s_0/" + kName + "=new"},
+              "a duplicate left behind is not finished at the next load");
+    }
+}
+
 // A loaded world's set: finished, taken from the same main save's folders, or left alone.
 void Loading(const fs::path& root, int& passed, int& total) {
     const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
@@ -482,6 +523,7 @@ bool RunSetSelftest() {
     const fs::path root = scratch::Make(dataDir, L"multivoid.selftest-sets.");
     int total = 0, passed = 0;
     Following(root, passed, total);
+    Duplicating(root, passed, total);
     Loading(root, passed, total);
     Saving(root, passed, total);
     Owing(root, passed, total);

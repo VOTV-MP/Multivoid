@@ -154,6 +154,14 @@ void AddMine(const std::wstring& slot) {
     if (!IsMine(slot)) g_world.mine.push_back(slot);
 }
 
+// The name's folder is no longer this world's own: its namesakes are moved aside, not replaced, from here on.
+void DropMine(const std::wstring& slot) {
+    for (auto it = g_world.mine.begin(); it != g_world.mine.end();) {
+        if (sets::SameSlot(*it, slot)) it = g_world.mine.erase(it);
+        else ++it;
+    }
+}
+
 // Whether the loaded slot's set is made sure of (sets::Resolve), tried the first time it is asked for and then when the
 // retry is due, or at once when `now`. False: nothing is read or written for this world yet.
 bool Ready(bool now) {
@@ -450,11 +458,17 @@ size_t ForgetSlot(const std::wstring& slot) {
                 ue_wrap::log::Text(slot).c_str(), ended);
     }
     const size_t moved = sets::Forget(Stored(), slot);
-    for (auto it = g_world.mine.begin(); it != g_world.mine.end();) {
-        if (sets::SameSlot(*it, slot)) it = g_world.mine.erase(it);  // the name's folder is another world's now
-        else ++it;
-    }
+    DropMine(slot);
     return moved;
+}
+
+void DuplicateSlot(const std::wstring& from, const std::wstring& to) {
+    UE_ASSERT_GAME_THREAD("player_profile::DuplicateSlot");
+    if (Stored().folder.empty()) return;  // the mod has no folder
+    DropMine(to);
+    if (!sets::Duplicate(StoredBySaves(/*quiet=*/false), from, to))
+        UE_LOGW("player_profile: the stored inventories of the save '%s' did not go beside its copy '%s'",
+                ue_wrap::log::Text(from).c_str(), ue_wrap::log::Text(to).c_str());
 }
 
 void Tick() {
