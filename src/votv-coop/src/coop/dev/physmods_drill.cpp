@@ -8,13 +8,14 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_ground.h"  // Settle, Stable, Quiet
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/drill_waits.h"
 #include "coop/interactables/physmods_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/hand_give.h"
-#include "coop/session/net_pump.h"
+#include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
 #include "physmods_drill_detail.h"
 
@@ -98,6 +99,16 @@ coop::net::Session* g_session = nullptr;
 const char* Name() { return kSteps[static_cast<size_t>(g.step)]; }
 void* Me() { return coop::players::Registry::Get().Local(); }
 
+coop::dev::DrillWaits g_waits{"MODULES-DRILL"};
+
+// The host's own waits. A late one says where the run stands.
+void Waits(const char* why) {
+    if (g_waits.For(why))
+        UE_LOGI("[MODULES-DRILL] at '%s', phase %u, sub %d: words open %d and %d, the slots read A %d B %d C %d D %d E %d "
+                "F %d R %d", Name(), static_cast<unsigned>(g.phase), g.sub, g.c[1].pending, g.c[2].pending, SlotByte(kA),
+                SlotByte(kB), SlotByte(kC), SlotByte(kD), SlotByte(kE), SlotByte(kF), SlotByte(kR));
+}
+
 std::string RedList(uint32_t reds) {
     std::string names;
     for (size_t i = 0; i < std::size(kRedNames); ++i)
@@ -145,6 +156,7 @@ bool Ready() { return !g.c[1].pending && !g.c[2].pending; }
 
 void Send(int slot, Word word, uint32_t value) {
     ++g.c[slot].pending;
+    g_waits.Over();
     SayTo(*g_session, slot, word, value);
 }
 
@@ -170,7 +182,9 @@ bool Shown(int slot, int byte) {
 // ---- staging -------------------------------------------------------------------------------------------------------
 bool Body(int slot, ue_wrap::FVector& at) {
     coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slot);
-    return rp.valid() && E::TryGetActorLocation(rp.GetActor(), at);
+    if (rp.valid() && E::TryGetActorLocation(rp.GetActor(), at)) return true;
+    End(RV::Outcome::Invalid, "%s: the host has no body of client %d to set a module down at", Name(), slot);
+    return false;
 }
 
 void EnsureEmpty(int slot) {
@@ -484,7 +498,7 @@ void Solo() {
         Arm(kActMs);
         return;
     }
-    if (SlotByte(kF) != 0 || Carried() <= g.carried[0]) return;
+    if (SlotByte(kF) != 0 || Carried() <= g.carried[0]) return Waits("the module taken out of F, in the host's hand or bag");
     if (Judge(0, true, "F is empty and its module is in the host's hand or bag")) Next();
 }
 
@@ -501,13 +515,14 @@ void HostTick(coop::net::Session& s) {
         return;
     }
     if (g.step == Step::Join) {
-        if (!s.IsSlotWorldReady(1) || !s.IsSlotWorldReady(2) || !g.c[1].redsIn || !g.c[2].redsIn) return;
+        if (!s.IsSlotWorldReady(1) || !s.IsSlotWorldReady(2)) return Waits("both clients' worlds to be ready");
+        if (!g.c[1].redsIn || !g.c[2].redsIn) return Waits("both clients' first word");
         g.armed = LocalReds() | g.c[1].reds | g.c[2].reds;
         UE_LOGI("[MODULES-DRILL] red arms: %s", g.armed ? RedList(g.armed).c_str() : "none");
         Next();
         return;
     }
-    if (!Ready()) return;
+    if (!Ready()) return Waits(!g.c[1].pending ? "client 2's word" : !g.c[2].pending ? "client 1's word" : "both clients' words");
     switch (g.phase) {
     case Phase::Stage:
         if (!Stage()) return;
@@ -535,7 +550,7 @@ void HostTick(coop::net::Session& s) {
         Arm(g.step == Step::Rejoin ? kJoinMs : kActMs);
         return;
     case Phase::Acted:
-        if (!Acted()) return;
+        if (!Acted()) return Waits(g.step == Step::Throw ? "the thrown module's rest" : "a client to leave and be back");
         SendBoth(Word::Report, static_cast<uint32_t>(StepSlot()));
         g.phase = Phase::After;
         Arm(kActMs);
@@ -568,9 +583,10 @@ void Tick(coop::net::Session* session) {
         GuestTick(*session);
         return;
     }
-    if (g.ended || !coop::net_pump::IsWorldSettled() || !Me() || !ue_wrap::phys_mods::EnsureResolved() ||
-        !ue_wrap::console_desk::Instance())
-        return;
+    if (g.ended) return;
+    if (!coop::host_world_settle::Settled()) return Waits("the host's world to settle");
+    if (!Me() || !ue_wrap::phys_mods::EnsureResolved() || !ue_wrap::console_desk::Instance())
+        return Waits("the host's body and desk");
     if (!g.started) {
         g.started = true;
         DM::Enable();

@@ -6,6 +6,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/drill_waits.h"
 #include "coop/dev/sat_console_drill_holds.h"  // TickEnterTail: a console entered as the game's panel enters it
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -68,6 +69,7 @@ struct Run {
     uint32_t word = 0;            // that word
 };
 Run g_run;
+coop::dev::DrillWaits g_waits{"CONSOLE-DRILL"};
 coop::net::Session* g_session = nullptr;
 
 // The parts of this launch, in the order the row writes them; none: the drill is off.
@@ -157,7 +159,10 @@ void End(RV::Outcome o, const char* fmt, ...) {
 bool KnowReds(coop::net::Session& s) {
     if (g_run.armedKnown) return true;
     if (!g_run.deadline) {
-        if (!s.IsSlotWorldReady(1) || !s.IsSlotWorldReady(2)) return false;
+        if (!s.IsSlotWorldReady(1) || !s.IsSlotWorldReady(2)) {
+            g_waits.For("both guests' worlds to be ready");
+            return false;
+        }
         detail::Enter("the two guests' first words");
     }
     if (!detail::Have(Word::Reds, 1) || !detail::Have(Word::Reds, 2)) return false;
@@ -197,6 +202,7 @@ void HostTick(coop::net::Session& s) {
     }
     if (g_run.deadline && ::GetTickCount64() > g_run.deadline)
         return End(RV::Outcome::Invalid, "no event in time: %s", g_run.step);
+    if (*g_run.step) g_waits.For(g_run.step);
     if (!KnowReds(s) || g_run.at >= Parts().size()) return;
     switch (Parts()[g_run.at]) {
     case Part::Box: detail::box::Host(s); break;
@@ -231,18 +237,29 @@ void GuestTick(coop::net::Session& s) {
         detail::box::Reset();   // a walk still going is let go
         return;
     }
-    if (g_run.stuck || !coop::net_pump::HasAnnouncedWorldReady() ||
+    if (g_run.stuck) return;
+    if (!coop::net_pump::HasAnnouncedWorldReady() ||
         coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle ||
-        !coop::players::Registry::Get().Local())
+        !coop::players::Registry::Get().Local()) {
+        g_waits.For("this guest's body and world");
         return;
+    }
     if (!g_run.redsSent) {
         g_run.redsSent = true;
         detail::Say(s, Word::Reds, LocalReds());
     }
-    if (g_run.read >= count) return;
+    if (g_run.read >= count) {
+        g_waits.For("the host's next word");
+        return;
+    }
     const uint32_t t = DM::TokenAt(DM::Tag::kConsole, g_run.read);
     g_run.word = t >> 24;
-    if (!Do(s, static_cast<Word>(g_run.word), t & 0xFFFFu)) return;
+    if (!Do(s, static_cast<Word>(g_run.word), t & 0xFFFFu)) {
+        if (!g_run.stuck && g_waits.For("the end of the host's word"))
+            UE_LOGI("[CONSOLE-DRILL] at word %u (value %u), its step %d", g_run.word, t & 0xFFFFu, g_run.sub);
+        return;
+    }
+    g_waits.Over();
     g_run.sub = 0;
     ++g_run.read;
 }

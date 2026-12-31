@@ -9,6 +9,7 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_hand.h"  // PressFire
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/drill_waits.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/physmods_ask.h"
 #include "coop/interactables/physmods_panels.h"
@@ -64,6 +65,7 @@ struct Guest {
     Act act;
 };
 Guest g;
+coop::dev::DrillWaits g_waits{"MODULES-DRILL"};
 
 uint64_t Now() { return ::GetTickCount64(); }
 int MySlot() { return static_cast<int>(coop::players::Registry::Get().LocalPeerId()); }
@@ -334,17 +336,32 @@ void GuestTick(coop::net::Session& s) {
         return;
     }
     void* const me = coop::players::Registry::Get().Local();
-    if (g.ended || g.stuck || !me || !coop::net_pump::HasAnnouncedWorldReady() ||
-        coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle)
+    if (g.ended || g.stuck) return;
+    if (!me || !coop::net_pump::HasAnnouncedWorldReady() ||
+        coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle) {
+        g_waits.For("this client's body and world");
         return;
+    }
     if (!g.redsSent) {
         g.redsSent = true;
         Say(s, Word::Reds, LocalReds());
     }
-    if (g.read >= count) return;
+    if (g.read >= count) {
+        g_waits.For("the host's next word");
+        return;
+    }
     const uint32_t token = DM::TokenAt(DM::Tag::kModules, g.read);
     int slot = kA;
-    if (!Do(s, me, static_cast<Word>(token >> 24), token & 0xFFFFu, slot)) return;
+    if (!Do(s, me, static_cast<Word>(token >> 24), token & 0xFFFFu, slot)) {
+        if (!g.stuck && g_waits.For("the end of the host's word")) {
+            const Ask::Asks now = Ask::Read();
+            UE_LOGI("[MODULES-DRILL] at word %u (value %u), sub %d: the slot reads %d, the hand %u, the grip %p, asks %u "
+                    "sent and %u answered", token >> 24, token & 0xFFFFu, g.act.sub, SlotByte(slot), HandByte(me), Grip(me),
+                    static_cast<unsigned>(now.asked), static_cast<unsigned>(now.answered));
+        }
+        return;
+    }
+    g_waits.Over();
     Report(s, me, slot, g.act.flags);
     g.act = Act{};
     ++g.read;

@@ -7,13 +7,14 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_peer.h"
 #include "coop/dev/drill_props.h"
+#include "coop/dev/drill_waits.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/mic_repeater_gate.h"
 #include "coop/props/prop_drop_intent.h"
 #include "coop/props/prop_save_data.h"
-#include "coop/session/net_pump.h"
+#include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/mic_repeater.h"
@@ -21,8 +22,8 @@
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -118,14 +119,22 @@ int RecordStreaming(const SR::SaveRecord& rec) {
     return rec.bools.size() > 1 && !rec.bools[1].empty() ? (rec.bools[1][0] != 0 ? 1 : 0) : -1;
 }
 
+coop::dev::DrillWaits g_waits{"MIC-TOY-DRILL"};
+
+// The toy's class, loaded when no toy of this world has brought it.
+void* ToyClass() {
+    namespace CR = ue_wrap::class_resolve;
+    return CR::ResolveClass(MR::kClassName, CR::AnyFamily(), CR::Load::Immediate).cls;
+}
+
 // Why this machine may not act yet; null when it may. The first reason never mends.
 const char* NotReady() {
     if (!Gate::GuardLive()) return "the guard is not set, or the startStreaming watch is not live";
     if (!SG::IsEnabled()) return "the script gate is not running";
     if (!SG::NameWatchLive(kRowTick, kTagTick) || !SG::NameWatchLive(kRowGraph, kTagGraph))
         return "the drill's own watches are not live";
-    void* const cls = ue_wrap::object_index::ClassByName(MR::kClassName);
-    if (!cls) return "the toy's class is not loaded";
+    void* const cls = ToyClass();
+    if (!cls) return "the toy's class does not load";
     if (!R::FindDispatchFunctionCached(cls, L"startStreaming")) return "the toy's class declares no startStreaming";
     return nullptr;
 }
@@ -135,6 +144,11 @@ uint32_t Token(Word word, uint32_t value) { return (static_cast<uint32_t>(word) 
 // ---- the host ----------------------------------------------------------------------------------------------------
 
 enum class Step : uint8_t { Guest, Stage, Toys, Refused, Pressed, OwnRecord, Record, Left, Back, Checked, Over };
+constexpr const char* kStepWaits[] = {
+    "the guest", "the host's body", "the two toys' ids and key", "the guest's call outside a press", "the guest's press",
+    "the guest's own record", "the guest's drop and its toy's birth here", "the guest's leaving", "the guest's return",
+    "the guest's loaded copy", "nothing"};
+static_assert(sizeof(kStepWaits) / sizeof(*kStepWaits) == static_cast<size_t>(Step::Over) + 1);
 struct Host {
     Step step = Step::Guest;
     uint64_t since = 0;
@@ -254,11 +268,19 @@ void HostTick(coop::net::Session& s) {
         return;
     }
     uint32_t value = 0;
+    if (h.step != Step::Guest) g_waits.For(kStepWaits[static_cast<size_t>(h.step)]);
     switch (h.step) {
-    case Step::Guest:
-        if (!coop::net_pump::IsWorldSettled() || NotReady() || !s.IsSlotWorldReady(kGuestSlot)) return;
+    case Step::Guest: {
+        const char* why = coop::host_world_settle::Settled() ? NotReady() : "the host's world to settle";
+        if (!why && !s.IsSlotWorldReady(kGuestSlot)) why = "the guest's world to be ready";
+        if (why) {
+            g_waits.For(why);
+            return;
+        }
         if (Heard(s, Word::Ready, value)) Next(Step::Stage);
+        else if (h.step == Step::Guest) g_waits.For("the guest's ready word");
         return;
+    }
     case Step::Stage: {
         void* const me = coop::players::Registry::Get().Local();
         if (!me) return;
@@ -266,7 +288,7 @@ void HostTick(coop::net::Session& s) {
             End(s, RV::Outcome::Invalid, "the game's save switch could not be held off");
             return;
         }
-        if (!SpawnToys(me, ue_wrap::object_index::ClassByName(MR::kClassName))) {
+        if (!SpawnToys(me, ToyClass())) {
             End(s, RV::Outcome::Invalid, "the two toys could not be set down beside the host");
             return;
         }
@@ -440,9 +462,14 @@ void Stuck(coop::net::Session& s, const char* why) {
 // The copy of the host's toy `eid`, once it has ticked here since it was first found. Null while it has not.
 void* Copy(uint32_t eid) {
     void* const toy = coop::element::LivePropActor(eid);
-    if (!toy || !MR::Is(toy)) return nullptr;
+    if (!toy || !MR::Is(toy)) {
+        g_waits.For("the copy of the host's toy");
+        return nullptr;
+    }
     if (g.proof.toy.Get() != toy) Mark(g.proof, toy);
-    return Proven(g.proof) ? toy : nullptr;
+    if (Proven(g.proof)) return toy;
+    g_waits.For("the copy's own ticks");
+    return nullptr;
 }
 
 // The guest's call of `startStreaming` on its copy, outside any press: what the rule refuses. True once said. The body
@@ -585,7 +612,11 @@ bool CheckJoin(coop::net::Session& s, uint32_t eid) {
 
 void GuestTick(coop::net::Session& s) {
     void* const me = coop::players::Registry::Get().Local();
-    if (g.done || !me || !coop::dev::drill_peer::ClientSettled()) return;
+    if (g.done) return;
+    if (!me || !coop::dev::drill_peer::ClientSettled()) {
+        g_waits.For("this guest's body and world to settle");
+        return;
+    }
     if (!g.since) g.since = ::GetTickCount64();
     if (!g.ready) {
         if (!Gate::GuardLive()) {  // never mends: the host, told, says the verdict
@@ -593,6 +624,7 @@ void GuestTick(coop::net::Session& s) {
             return;
         }
         if (const char* const why = NotReady()) {
+            g_waits.For(why);
             if (::GetTickCount64() - g.since > kStepBoundMs) Stuck(s, why);
             return;
         }
@@ -601,6 +633,7 @@ void GuestTick(coop::net::Session& s) {
         Say(s, Word::Ready, 0);
     }
     if (g.read >= DM::Count(DM::Tag::kMicToy)) {
+        g_waits.For("the host's next word");
         g.since = ::GetTickCount64();  // the host's turn: its bounds are its own
         return;
     }
@@ -625,7 +658,12 @@ void GuestTick(coop::net::Session& s) {
         ++g.read;
         g.since = ::GetTickCount64();
         g.sub = 0;
-    } else if (!g.done && ::GetTickCount64() - g.since > kStepBoundMs) {
+        return;
+    }
+    // The take, the look and the drop's intent; Copy says its own reasons.
+    if (!g.done && g.sub > 0 && g_waits.For("the take and drop of the toy"))
+        UE_LOGI("[MIC-TOY-DRILL] guest: the take and drop stand at sub %d", g.sub);
+    if (!g.done && ::GetTickCount64() - g.since > kStepBoundMs) {
         Stuck(s, "an act never ended");
     }
 }

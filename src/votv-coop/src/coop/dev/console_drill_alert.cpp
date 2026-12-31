@@ -148,7 +148,7 @@ void Break() {
     if (SS::LaneCounts().alertsRangHere == g_rang) return Invalid("the host broke a server and its own alarm did not ring");
     SayAlarmSound();
     Enter("the ROOT console's lines on their way to the guests");
-    g_step = 2;
+    g_step = 3;
 }
 
 // HOST: both guests' two answers.
@@ -184,20 +184,22 @@ void Host(coop::net::Session& s) {
     case 1: {
         void* const root = SC::RootPanel();
         if (!root || !Have(Word::AlertReady, 1) || !Have(Word::AlertReady, 2) || !CD::HoldsConsole(root, 1)) return;
-        Break();
+        Enter("the host's desk, modules and servers to resolve");
+        g_step = 2;
         break;
     }
-    case 2: {
+    case 2: Break(); break;
+    case 3: {
         // Each guest is told the ROOT console's lines; the host's word goes behind them.
         if (coop::sat_console_sync::LaneCounts().linesReturned < g_returned + kGuests) return;
         Say(s, Word::AlertBroken);
         const int own = Lines() - g_lines;
         if (!Judge(Check::AlertLine, own == 1, "the host's terminal holds the server alert %d time(s)", own)) return;
         Enter("each guest's two answers");
-        g_step = 3;
+        g_step = 4;
         break;
     }
-    case 3: JudgeGuests(); break;
+    case 4: JudgeGuests(); break;
     }
 }
 
