@@ -30,6 +30,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/component_template.h"  // Has
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_audio.h"
@@ -45,6 +46,7 @@
 namespace coop::velocity_stick {
 namespace {
 
+namespace CT = ue_wrap::component_template;
 namespace DS = coop::element::death_seam;
 namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
@@ -65,10 +67,11 @@ constexpr float kAskNearCm = 600.f;
 constexpr N::IntentBudget kBudget{4.0f, 2.0f};
 constexpr size_t kMaxPending = 8;
 
-enum class Why : uint8_t { NoProp, Dead, NotDriver, Far, Frozen, Unstick, QueueFull };
+enum class Why : uint8_t { NoProp, NoBlade, Dead, NotDriver, Far, Frozen, Unstick, QueueFull };
 const char* WhyName(Why w) {
     switch (w) {
     case Why::NoProp:    return "the key names no live prop on the host";
+    case Why::NoBlade:   return "the prop carries no velocityStuck component";
     case Why::Dead:      return "the sender's player is dead";
     case Why::NotDriver: return "the sender does not drive the prop";
     case Why::Far:       return "the stick lies far from the host's copy";
@@ -304,6 +307,8 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
         E::TryGetActorLocation(prop, at);
         const float dx = p.x - at.X, dy = p.y - at.Y, dz = p.z - at.Z;
         if (p.stuck != N::kVelocityStuck) why = Why::Unstick;
+        // Only what the game can stick: an ask naming any other prop would hang it in mid-air for everyone and in the save.
+        else if (CT::Has(prop, L"velocityStuck_C") != CT::Presence::Present) why = Why::NoBlade;
         else if (coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead) why = Why::Dead;
         else if (!judgeOff && !coop::prop_syncer_host::AuthorsOrJustDid(EidOf(prop), slot)) why = Why::NotDriver;
         else if (!judgeOff && dx * dx + dy * dy + dz * dz > kAskNearCm * kAskNearCm) why = Why::Far;
