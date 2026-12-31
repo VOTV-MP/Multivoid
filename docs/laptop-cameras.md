@@ -23,6 +23,8 @@ A camera renamed on the laptop has that name for everybody, on its look-at text 
 muted player's new name is refused with the chat's notice, and the old name comes back; that player's picks and turns
 still pass `[?]`. A camera bought in the store, and the cursed camera after its night roll, carry the host's name `[?]`.
 
+A TV set to one of these cameras shows it on everybody's TV `[?]` ([radio-and-tv.md](radio-and-tv.md)).
+
 ## Who decides
 
 The host. The PC has one user at a time, and the host knows who it is (the "laptop" claim of the device occupancy). The
@@ -74,8 +76,8 @@ camera's name can be longer than the wire carries; the others see its first 16 c
 
 ## How to check it
 
-There is no drill yet. The red arms are the rows `camera_light_off`, `camera_join_off`, `camera_aim_off` and
-`camera_name_off`, all the host's.
+There is no drill yet. The red arms are the rows `camera_light_off`, `camera_join_off`, `camera_aim_off`,
+`camera_name_off` and `tv_camera_off`, all the host's.
 
 ## Code map
 

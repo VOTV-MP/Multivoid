@@ -9,6 +9,8 @@
 // unmarked. A mark names no edit: one that arrives after a newer pick ends that pick's prediction too. A track crosses as a
 // hash, and a peer without it in its own catalog, or with the Custom Content rule off, stays silent and says why to a
 // player there. The sound stays each peer's own. The shape follows Watchers of the Void's radio lane.
+// A TV's screen set to a security camera crosses as the camera lane's key for it, empty for none, and each peer binds
+// its own camera of that key by the interface's two calls. A key that names no camera here holds the screen alone.
 
 #pragma once
 
@@ -69,6 +71,8 @@ struct Held {
     bool settled = false;     // the copy has come to the state, or this peer cannot open it
     uint32_t refusals = 0;    // refusals of this client's own edits taken
     bool silentSaid = false;  // the silent line was said, and the copy has not played since
+    std::wstring camera;      // the key of the camera the held state's screen shows, empty for none
+    uint32_t binds = 0;       // the camera binds the lane itself made on this device
 };
 bool HeldFor(const std::wstring& key, Held& out);
 
@@ -87,6 +91,7 @@ struct SentRecord {
     ue_wrap::media_device::State state;
     uint32_t number = 0;
     bool keptBack = false;
+    std::wstring camera;  // the screen's camera key decided with the state
 };
 bool LastSent(const std::wstring& key, SentRecord& out);
 

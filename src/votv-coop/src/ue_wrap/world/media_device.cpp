@@ -5,10 +5,12 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflected_offset.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/devices/security_camera.h"
 #include "ue_wrap/world/votv_lib.h"
 
 #include <cmath>
@@ -58,6 +60,7 @@ Field g_squeezeX{L"squeeze_x"};
 Field g_squeezeY{L"squeeze_y"};
 Field g_gamemode{L"gamemode"};
 Field g_interface{L"interface"};
+Field g_camera{L"bindedCamera"};
 
 void* g_layoutClass[2] = {nullptr, nullptr};
 int32_t g_stride = 0, g_link = -1;
@@ -155,6 +158,29 @@ bool Powered(void* actor) {
     uint8_t mask = 0;
     if (!R::FindBoolProperty(R::ClassOf(actor), L"powered", off, mask) || off < 0 || !mask) return false;
     return (static_cast<const uint8_t*>(actor)[off] & mask) != 0;
+}
+
+// A TV's isSecurity, its place kept for the class last asked.
+bool ShowsCamera(void* actor) {
+    static void* s_cls = nullptr;
+    static int32_t s_off = -1;
+    static uint8_t s_mask = 0;
+    void* const cls = R::ClassOf(actor);
+    if (cls != s_cls) {
+        s_cls = cls;
+        if (!R::FindBoolProperty(cls, L"isSecurity", s_off, s_mask)) s_off = -1;
+    }
+    return s_off >= 0 && (static_cast<const uint8_t*>(actor)[s_off] & s_mask) != 0;
+}
+
+// The interface's own bind: the game takes the first camera of that name, and `valid` says whether it has one. False when
+// the call did not run.
+bool BindCamera(void* actor, const std::wstring& name, bool& valid) {
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"bindCamera");
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && f.Set<R::FName>(L"name", fname_utils::StringToFName(name)) && Call(actor, f) &&
+           f.GetRaw(L"validCamera", &valid, sizeof(valid));
 }
 
 // The catalog row of `track` this peer can open, or null: not in its catalog, or its Custom Content rule is off.
@@ -266,6 +292,7 @@ bool Read(void* actor, State& out) {
         value.brightness = Value<float>(actor, g_brightness, 0.f);
         value.squeezeX = Value<float>(actor, g_squeezeX, 0.f);
         value.squeezeY = Value<float>(actor, g_squeezeY, 0.f);
+        ReadScreen(actor, value);
     }
     void* const player = Object(actor, g_player);
     if (!player) {
@@ -284,6 +311,30 @@ bool Read(void* actor, State& out) {
     out = value;
     return true;
 }
+
+bool ReadScreen(void* actor, State& out) {
+    if (KindOf(actor) != Kind::Tv || !IsReady(actor)) return false;
+    out.isSecurity = ShowsCamera(actor);
+    out.camera = out.isSecurity ? Object(actor, g_camera) : nullptr;
+    return true;
+}
+
+bool ApplyScreen(void* actor, const State& state) {
+    State now;
+    if (!ReadScreen(actor, now)) return false;
+    bool security = state.isSecurity, bound = false;
+    if (security) {  // a name the game does not find leaves no camera bound, and the screen goes back, as in its interface
+        std::wstring name;
+        if (!state.camera || !security_camera::ReadName(state.camera, name) || !BindCamera(actor, name, security)) return false;
+        bound = true;
+    }
+    if (security == now.isSecurity) return bound;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(actor), L"setAsSecurity");
+    if (!fn) return bound;
+    ParamFrame f(fn);
+    return (f.valid() && f.Set<bool>(L"isSecurity", security) && Call(actor, f)) || bound;
+}
+
 bool IsReady(void* actor) {
     const Kind kind = KindOf(actor);
     // A TV makes its dynamic material, takes its channel and sets its interface in its BeginPlay, 0.2 s after it is born. A

@@ -1342,11 +1342,11 @@ enum class ReliableKind : uint16_t {
     // for it (op 6, with a request id). Never relayed, never relayable; the host judges it on the game thread, writes its
     // own copy and answers every request. AtvHostPayload. The syncer's horn is no message: it rides AtvState's stateBits.
     AtvRequest = 239,
-    // HOST->ALL: a placed radio's or TV's track, time, play state and mode, and a TV's channel and picture, on a change and
-    // every few seconds while it plays. A track is a hash a peer looks up in its own catalog. CLIENT->HOST: what this
-    // client's player changed through its interface; never relayed, the host's next state answers, and an edit the host
-    // refuses is answered to that client alone, marked `refused`. Not pre-world. Late join: every device again at the ready
-    // edge. MediaDeviceStatePayload.
+    // HOST->ALL: a placed radio's or TV's track, time, play state and mode, and a TV's channel, picture and the camera on
+    // its screen, on a change and every few seconds while it plays. A track is a hash a peer looks up in its own catalog.
+    // CLIENT->HOST: what this client's player changed through its interface; never relayed, the host's next state answers,
+    // and an edit the host refuses is answered to that client alone, marked `refused`. Not pre-world. Late join: every
+    // device again at the ready edge. MediaDeviceStatePayload.
     MediaDeviceState = 304,
 
     // CLIENT->HOST: this client pressed a coffee vending machine or a coffee maker (action 4), which its own copy
@@ -2890,8 +2890,9 @@ struct MediaDeviceStatePayload {
     float    brightness;  // 4  -- a TV's
     float    squeezeX;    // 4  -- a TV's
     float    squeezeY;    // 4  -- a TV's
+    WireKey  camera;      // 32 -- a TV's: the camera lane's key of the camera on its screen, empty for none
 };
-static_assert(sizeof(MediaDeviceStatePayload) == 72, "MediaDeviceStatePayload must be 72 bytes");
+static_assert(sizeof(MediaDeviceStatePayload) == 104, "MediaDeviceStatePayload must be 104 bytes");
 
 // A client's bite of a world food (FoodBite).
 struct FoodBitePayload {

@@ -16,3 +16,6 @@ CFG_FLAG(camera_aim_off, "camera_aim_off", "dev", false, "VOTVCOOP_CAMERA_AIM_OF
 CFG_FLAG(camera_name_off, "camera_name_off", "dev", false, "VOTVCOOP_CAMERA_NAME_OFF",
     "Developer red arm of the laptop cameras (the host): never set. The host judges a changed camera name and holds its "
     "word back, so a check that the name is the same on all must FAIL.")
+CFG_FLAG(tv_camera_off, "tv_camera_off", "dev", false, "VOTVCOOP_TV_CAMERA_OFF",
+    "Developer red arm of the laptop cameras (the host): never set. The host judges a TV's screen set to a camera and "
+    "sends the TV's state without the camera, so a check that every TV shows it must FAIL.")

@@ -26,6 +26,10 @@ struct State {
     float    brightness = 0.f;
     float    squeezeX = 0.f;
     float    squeezeY = 0.f;
+    // A TV's screen: whether it shows a security camera, and that camera, null when it is gone. The actor is this
+    // peer's own, good for the call it is read or written in, never kept.
+    bool     isSecurity = false;
+    void*    camera = nullptr;
 };
 
 Kind KindOf(void* actor);
@@ -46,8 +50,18 @@ enum class Apply : uint8_t { Done, Waiting, NoSuchTrack };
 // later, then its time, play or pause and mode. NoSuchTrack when this peer cannot open it, and then its player is closed:
 // its catalog has no such track, or its Custom Content rule is off, which openLink refuses with a hint on every call, so it
 // is never called then. A state with no track leaves the player and `data` as they are (ClearTrack). `opened`, when given,
-// is set when this call ran the device's openLink or changed a TV's channel.
+// is set when this call ran the device's openLink or changed a TV's channel. The screen is ApplyScreen's.
 Apply ApplyState(void* actor, const State& state, bool* opened = nullptr);
+
+// A TV's screen alone, into isSecurity and camera: readable while a track opens. False for a radio, or a TV that has not
+// run its BeginPlay, and `out` is left as it was.
+bool ReadScreen(void* actor, State& out);
+
+// The screen moved by the interface's own two calls: bindCamera with the name of `state.camera`, then setAsSecurity when
+// the kind of screen changes. A security screen with no camera given is left alone. Neither call bears repeating (a bind
+// makes a new render target, an unchanged switch shows a hint), and the game binds the first camera of a name, so the
+// caller decides when a screen is to be moved. True when a call ran.
+bool ApplyScreen(void* actor, const State& state);
 
 // For a copy that follows a device with no track: its player is closed, as the game closes one it empties, and its `data`
 // names no track, as on a device that never had one. Nothing while a track of its own is opening.
