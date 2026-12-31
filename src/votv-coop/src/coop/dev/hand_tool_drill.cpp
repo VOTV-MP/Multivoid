@@ -105,8 +105,10 @@ void HostTick(N::Session& s, Arm arm) {
         return;
     case Step::Release:
         if (!DC::SeenHas("htool c1 flame off") || !FlameCopy(active)) break;
-        if (active)
-            return End(RV::Outcome::Fail, "the client let its flamethrower go and the host's copy still burns");
+        if (HT::Lit(1, N::kHandToolFlame))
+            return End(RV::Outcome::Fail, "the client let its flamethrower go and the host still holds its flame lit");
+        // A particle component stays active until its last particles die.
+        if (active) break;
         DC::Say("htool saw flame off");
         Next(Step::Crank);
         return;
