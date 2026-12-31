@@ -17,6 +17,7 @@
 #include "coop/props/prop_damage_gate.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/remote_prop.h"
+#include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
@@ -206,11 +207,15 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
     const bool moves = IsBucket(bucket) && (coop::remote_prop::IsDrivenBy(bucket, senderSlot) ||
                                             coop::prop_drive_host::ClientSyncerOf(p.eid) == senderSlot);
     ue_wrap::FVector at{};
-    if (!IsBucket(bucket) || !moves || !E::TryGetActorLocation(bucket, at)) {
+    ue_wrap::bucket::Plain water;
+    if (!IsBucket(bucket) || !moves || !E::TryGetActorLocation(bucket, at) || !ue_wrap::bucket::ReadPlain(bucket, water)) {
         Refused(senderSlot, p.eid, p.count,
                 !IsBucket(bucket) ? "no bucket" : !moves ? "the bucket is not in the sender's grab" : "unread");
         return;
     }
+    // A running pour's blobs come before the fall that owes them (the next level ask waits for the last answer), so a
+    // sender may take as many ahead as the water standing in the host's bucket pours.
+    const int mayOwe = static_cast<int>(water.height / 2.f) + 1;
     Budget& bg = g_budget[senderSlot];
     const uint64_t now = NowMs();
     bg.tokens = std::fmin(kBurst, bg.tokens + static_cast<double>(now - bg.at) / 1000.0 * kBlobsPerSec);
@@ -222,9 +227,9 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
         const N::BucketPourBlob& b = p.blobs[i];
         const ue_wrap::FVector pos{b.px, b.py, b.pz};
         const float speed2 = b.vx * b.vx + b.vy * b.vy + b.vz * b.vz;
-        // The fall the host granted (coop/props/bucket_level_judge) owes the blobs; the water itself is not touched here.
+        // Owed by a fall the host grants (coop/props/bucket_level_judge); the water itself is not touched here.
         if (!rc.cls || !Finite(b) || Dist2(pos, at) > kHostNearCm * kHostNearCm || speed2 > kMaxSpeed * kMaxSpeed ||
-            bg.tokens < 1.0 || !coop::bucket_own_water::SpendBlobCredit(senderSlot, p.eid)) {
+            bg.tokens < 1.0 || !coop::bucket_own_water::SpendBlobCredit(senderSlot, p.eid, mayOwe)) {
             ++refused;
             continue;
         }
@@ -238,7 +243,7 @@ void OnAsk(int senderSlot, const N::BucketPourAskPayload& p) {
         ++spawned;
     }
     g_counts.spawned += static_cast<unsigned>(spawned);
-    if (refused) Refused(senderSlot, p.eid, refused, "a blob out of bounds, past the budget or owed by no fall");
+    if (refused) Refused(senderSlot, p.eid, refused, "a blob out of bounds, past the budget or past the water it could pour");
     if (spawned)
         UE_LOGI("bucket_pour: HOST slot %d poured %d blobs from bucket eid %u, the first at (%.0f,%.0f,%.0f) going "
                 "(%.0f,%.0f,%.0f)", senderSlot, spawned, p.eid, p.blobs[0].px, p.blobs[0].py, p.blobs[0].pz, p.blobs[0].vx,

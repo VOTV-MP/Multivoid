@@ -7,9 +7,9 @@
 //   CLIENT -- a blob born near a bucket this client moves, after the copy lost water on its own (coop/props/bucket_own_water),
 //             and not a host blob's copy (bound to an element by the next frame), is sent with its place and velocity and
 //             removed here; one born with no such fall is removed and not sent.
-//   HOST   -- judges it (the bucket in the sender's grab, the blob within 3 m of the host's copy, sixty a second, owed by a
-//             fall the host granted) and spawns the blob itself with that velocity. The water is the level's to carry
-//             (coop/props/bucket_level_judge).
+//   HOST   -- judges it (the bucket in the sender's grab, the blob within 3 m of the host's copy, sixty a second, owed by
+//             a fall the host grants or ahead of one as far as its water goes) and spawns it with that velocity. The water
+//             is the level's to carry (coop/props/bucket_level_judge).
 // The host's blobs cross to every peer as the host's own pours always have; their cleaning is the host's. Game thread.
 
 #pragma once

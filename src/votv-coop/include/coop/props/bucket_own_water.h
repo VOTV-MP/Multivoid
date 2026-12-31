@@ -3,8 +3,8 @@
 // The copy's own tick changes its `height` where this player carries it: it fills in standing water and it cuts the water to
 // what the tipped rim holds. The host's row, written into the copy at its next tick (coop/props/bucket_pin), took the change
 // back. So the change is asked of the host (BucketLevelAsk), one ask open per bucket, and the copy keeps its own water until
-// the answer, the host's row with kBucketAnswer. The host side's one fact kept here too is the blobs a granted fall is owed,
-// which coop/props/bucket_level_judge adds and coop/props/bucket_pour spends. This file includes nothing from coop/props.
+// the answer, the host's row with kBucketAnswer. The host side's one fact kept here too is the balance of pour blobs per sender,
+// which coop/props/bucket_level_judge adds to and coop/props/bucket_pour takes from. This file includes nothing from coop/props.
 // Game thread.
 
 #pragma once
@@ -40,9 +40,12 @@ void Forget();
 // CLIENT: when the copy of `eid` last lost water on its own (GetTickCount64), 0 for never.
 uint64_t FellAt(uint32_t eid);
 
-// HOST: `blobs` pour blobs are owed to slot `slot` for bucket `eid`, spent one at a time within 2 s of the last grant.
+// HOST: a fall of bucket `eid` granted to slot `slot` owes it `blobs` pour blobs. They pay off first what was taken ahead of
+// it; what is left over lapses 2 s after the last fall.
 void AddBlobCredit(int slot, uint32_t eid, int blobs);
-bool SpendBlobCredit(int slot, uint32_t eid);
+// HOST: one blob of slot `slot` from that bucket: taken from what its falls owe it, or ahead of them while fewer than `mayOwe`
+// are. A blob taken ahead stays owed until a fall pays it, the element ends or the session does.
+bool SpendBlobCredit(int slot, uint32_t eid, int mayOwe);
 
 // The drill's readings: asks sent, answers that closed one, and whether nothing is open or waiting for `eid`.
 uint64_t Asks();

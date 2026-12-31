@@ -43,8 +43,8 @@ struct Own {
 };
 
 struct Credit {
-    int blobs = 0;
-    uint64_t until = 0;
+    int balance = 0;     // the blobs its falls still owe; under zero, blobs taken ahead of the fall that will tell of them
+    uint64_t until = 0;  // a balance over zero lapses then
 };
 
 std::atomic<N::Session*> g_session{nullptr};
@@ -55,6 +55,11 @@ uint64_t g_asks = 0, g_answers = 0;
 uint64_t Now() { return ::GetTickCount64(); }
 
 uint64_t CreditKey(int slot, uint32_t eid) { return (static_cast<uint64_t>(static_cast<uint32_t>(slot)) << 32) | eid; }
+
+// What is owed to a sender lapses; what it has taken ahead does not.
+void Lapse(Credit& c, uint64_t now) {
+    if (c.balance > 0 && now > c.until) c.balance = 0;
+}
 
 }  // namespace
 
@@ -156,15 +161,16 @@ uint64_t FellAt(uint32_t eid) {
 void AddBlobCredit(int slot, uint32_t eid, int blobs) {
     Credit& c = g_credit[CreditKey(slot, eid)];
     const uint64_t now = Now();
-    if (now > c.until) c.blobs = 0;
-    c.blobs += blobs;
+    Lapse(c, now);
+    c.balance += blobs;
     c.until = now + kCreditMs;
 }
 
-bool SpendBlobCredit(int slot, uint32_t eid) {
-    const auto it = g_credit.find(CreditKey(slot, eid));
-    if (it == g_credit.end() || it->second.blobs <= 0 || Now() > it->second.until) return false;
-    --it->second.blobs;
+bool SpendBlobCredit(int slot, uint32_t eid, int mayOwe) {
+    Credit& c = g_credit[CreditKey(slot, eid)];
+    Lapse(c, Now());
+    if (c.balance <= -mayOwe) return false;
+    --c.balance;
     return true;
 }
 
