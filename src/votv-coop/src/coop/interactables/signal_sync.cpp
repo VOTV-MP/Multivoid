@@ -14,9 +14,11 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/world_load_episode.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/desk/saved_signals.h"
 #include "ue_wrap/desk/signal_dynamic.h"
+#include "ue_wrap/world/world_singleton.h"
 
 #include <atomic>
 #include <chrono>
@@ -44,6 +46,7 @@ struct ShadowRow {
 };
 std::vector<ShadowRow> g_shadow;
 bool g_primed = false;
+ue_wrap::CachedObjRef g_primedIn;  // the gamemode whose list the shadow was read from
 uint32_t g_nextSeq = 1;
 Clock::time_point g_nextPoll{};
 uint64_t g_appendsSent = 0;   // rows the poll broadcast as new, over all sessions
@@ -58,11 +61,14 @@ bool ReadsAway() { return coop::dev::row_pen_hold::Away(coop::dev::row_pen_hold:
 int32_t Listed() { return ReadsAway() ? -1 : UE::Count(); }
 bool SeedOwed();
 
+// Whether the shadow is this world's: read, and from the gamemode that is here now.
+bool Primed() { return g_primed && g_primedIn.Alive(); }
+
 // An incoming row waits while the list is away or not read yet, while a joiner is owed its seed (the session
 // has relayed the row to that joiner, and a seed that read it in the list would send it again), or while a
 // drill holds the lane.
 bool Unsettled() {
-    return !g_primed || Listed() < 0 || SeedOwed() ||
+    return !Primed() || Listed() < 0 || SeedOwed() ||
            coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Signals);
 }
 
@@ -263,7 +269,7 @@ bool Replay(RP::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, cons
 // --- the ready-edge join seed (shared helper + this lane's adapter) ---
 
 // A seed reads the list once it can be read and the lane has read it.
-bool SeedHere() { return UE::EnsureResolved() && Listed() >= 0 && g_primed; }
+bool SeedHere() { return UE::EnsureResolved() && Listed() >= 0 && Primed(); }
 
 // The rows the shadow holds that no peer has been told of: the next poll broadcasts them.
 void SeedUntold(std::map<uint64_t, int32_t>& out) {
@@ -410,6 +416,26 @@ void Install(coop::net::Session* session) {
 
 namespace {
 
+void Unprime() {
+    if (!g_primed) return;
+    g_primed = false;
+    g_primedIn.Reset();
+    g_shadow.clear();
+    g_applied.clear();
+}
+
+void LeaveWorld() {
+    if (!g_primed) return;
+    Unprime();
+    if (g_pen.Parked() == 0) g_pen.Clear();  // the held deletes of the world that went
+}
+
+// The list lives in the gamemode, and the lane does not run between two worlds: a shadow read from a gamemode
+// that is gone is no shadow of this one's list, and a diff against it would tell every peer to drop each row.
+void LeaveGoneWorld() {
+    if (!Primed()) LeaveWorld();
+}
+
 // One pass over the list: the shadow meets it, what is new or gone goes to the peers ready now, a held delete
 // that finds its row applies, and an owed seed runs. The 1 Hz poll, and the flush before a slot is ready.
 void Poll(coop::net::Session* s, Clock::time_point now) {
@@ -420,11 +446,7 @@ void Poll(coop::net::Session* s, Clock::time_point now) {
     // deletes its content-identical real rows. A host delete arriving mid-load waits in the pen and
     // lands after the post-load re-prime. The host never arms the episode.
     if (coop::world_load_episode::InEpisode()) {
-        if (g_primed) {
-            g_primed = false;
-            g_shadow.clear();
-            g_applied.clear();
-        }
+        Unprime();
         return;
     }
 
@@ -437,12 +459,7 @@ void Poll(coop::net::Session* s, Clock::time_point now) {
     const int32_t n = Listed();
     if (n < 0) {
         // World down: fresh allocations at world-up -- never diff across it.
-        if (g_primed) {
-            g_primed = false;
-            g_shadow.clear();
-            g_applied.clear();
-            if (g_pen.Parked() == 0) g_pen.Clear();  // the held deletes of the world that went
-        }
+        LeaveWorld();
         return;
     }
 
@@ -457,6 +474,7 @@ void Poll(coop::net::Session* s, Clock::time_point now) {
             g_shadow.push_back(srow);
         }
         g_primed = true;
+        g_primedIn.Set(ue_wrap::world_singleton::Gamemode());
         UE_LOGI("signal_sync: shadow primed at %d saved signal(s)", n);
     } else {
         std::vector<UE::RowKey> cur(static_cast<size_t>(n));
@@ -573,6 +591,7 @@ void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     if (!UE::EnsureResolved()) return;
+    LeaveGoneWorld();
     // The pen drains FIRST, every tick and not at 1 Hz: its lines are already-delivered state waiting only on
     // the lane, whose own settle predicate is the anchor, not a bare engine resolve -- after a mid-session
     // travel the array resolves while still filling. A held delete's append may be among the lines, so the
@@ -590,6 +609,7 @@ void Tick() {
 int32_t Flush() {
     auto* s = g_session.load(std::memory_order_acquire);
     g_rowsMetInFlush = g_removalsMetInFlush = 0;
+    LeaveGoneWorld();
     if (!s || !s->running() || !SeedHere()) return -1;
     CountUnmet();
     if (!coop::dev::row_pen_hold::FlushOffRed()) Poll(s, Clock::now());
@@ -618,6 +638,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_applied.clear();
     g_shadow.clear();
     g_primed = false;
+    g_primedIn.Reset();
     g_nextSeq = 1;
     g_nextPoll = {};
     // A host whose last guest left keeps the pen: its lines apply once the lane has primed again. A session's
