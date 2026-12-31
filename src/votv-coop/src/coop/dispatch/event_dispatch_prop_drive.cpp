@@ -14,6 +14,7 @@
 #include "coop/items/item_contents.h"      // the host's count of a held item, set on its holder
 #include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle, the host's
 #include "coop/props/bucket_pour.h"  // a client's tipped bucket's pour, the host's to spawn
+#include "coop/props/bucket_fill.h"  // a client's carried bucket's fill, the host's to judge
 #include "coop/world/plant_edit_gate.h"
 #include "coop/world/plant_sync.h"
 #include "coop/props/printer_sync.h"
@@ -368,7 +369,7 @@ bool HandlePropDriveEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::BucketFillAsk: {
-        // CLIENT->HOST (coop/props/bucket_sync). Exact length.
+        // CLIENT->HOST (coop/props/bucket_fill). Exact length.
         net::BucketFillAskPayload p{};
         if (session.role() != net::Role::Host || msg.payloadLen != sizeof(p)) {
             UE_LOGW("event_feed: a bucket fill the wrong way or of %zu bytes from slot %d -- dropping",
@@ -380,7 +381,7 @@ bool HandlePropDriveEvent(net::Session& session,
             UE_LOGW("event_feed: a bucket fill malformed -- dropping");
             break;
         }
-        ::coop::bucket_sync::OnFillAsk(msg.senderPeerSlot, p.eid, p.level);
+        ::coop::bucket_fill::OnFillAsk(msg.senderPeerSlot, p.eid, p.level);
         break;
     }
     case net::ReliableKind::FloodState:

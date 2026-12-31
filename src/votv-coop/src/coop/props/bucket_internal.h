@@ -1,5 +1,6 @@
-// coop/props/bucket_internal.h -- what the bucket lane's files share: bucket_sync (the rows), bucket_pin (the client copies'
-// tick) and bucket_record_gate (a client's drop record). Nothing outside coop/props includes it.
+// coop/props/bucket_internal.h -- what the bucket lane's files share: bucket_sync (the rows), bucket_fill (a carried
+// bucket's fill), bucket_pin (the client copies' tick) and bucket_record_gate (a client's drop record). Nothing outside
+// coop/props includes it.
 
 #pragma once
 

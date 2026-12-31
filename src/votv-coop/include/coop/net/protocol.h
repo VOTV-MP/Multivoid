@@ -1552,7 +1552,7 @@ enum class ReliableKind : uint16_t {
 
     // CLIENT->HOST: water a client's bucket took on its own -- the game's own fill while the bucket is carried,
     // where the host's rows pin the copy and the client's change would otherwise be overwritten within a tick
-    // (coop/props/bucket_sync, from the pin). The host judges the sender (its body within reach of its copy) and
+    // (coop/props/bucket_fill, from the pin). The host judges the sender (its body within reach of its copy) and
     // writes the level on its own bucket, which goes out as a BucketState row. Never relayed; not pre-world.
     BucketFillAsk = 330,
 

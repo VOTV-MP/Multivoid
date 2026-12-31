@@ -105,7 +105,7 @@ water fell to 0 on every peer, and the stain fell from 100 to 56.8 on the host, 
 ## A carried bucket's fill
 
 A bucket a client carries into water fills from the game's tick on the client's copy, and the host's row, written at that
-copy's next tick, took the water back. Now (`coop/props/bucket_sync`, `BucketFillAsk`) the pin reads the copy before it writes:
+copy's next tick, took the water back. Now (`coop/props/bucket_fill`, `BucketFillAsk`) the pin reads the copy before it writes:
 a rise past the host's last row is asked of the host with the level reached, and the copy keeps its water until the host's
 answer, its row, which ends the ask; only a further rise asks again. A refused bucket waits 1 s before its next ask,
 doubling to 8 s on each refusal in a row (a copy floating in water fills at every tick of its own), and an ask with no
