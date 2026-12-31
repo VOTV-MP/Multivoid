@@ -58,6 +58,7 @@ messages, the late-join answer, the known limits with their evidence, and the co
 |---|---|
 | [join.md](join.md) | Joining a game: admission, the save transfer, the connect replay, the join window, and the late-join rule every lane answers |
 | [players.md](players.md) | The remote player: the puppet, the pose stream, names, skins, damage, death, sleep, inventory |
+| [names.md](names.md) | A player's name, its colour and the plate over the head: who decides a name, and how a change reaches everyone |
 | [seats.md](seats.md) | A player on a chair or a sofa: who sits where, one player to a seat, and how the others see it |
 | [motion.md](motion.md) | Smooth motion: the three clocks, the window and the delayed ring, what a jump or a silence shows, what still moves 60 times a second |
 | [moderation.md](moderation.md) | The roster, kick and ban, the host's commands, the rights a friend is given, the cheats |

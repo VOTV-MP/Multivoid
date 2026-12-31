@@ -3,9 +3,10 @@
 ## Purpose
 
 The other players as each peer sees them: the body and its motion, what it holds and toggles,
-its name, colour and skin; the state that belongs to one player (vitals, damage, death, sleep,
+its skin; the state that belongs to one player (vitals, damage, death, sleep,
 inventory) and who owns it. The roster and the host's moderation of it are on
-[moderation.md](moderation.md); chat and voice have their own page; the props a player carries are on the props page; a player on a chair or a sofa is on [seats.md](seats.md).
+[moderation.md](moderation.md); chat and voice have their own page; the props a player carries are on the props page; a player on a chair or a sofa is on [seats.md](seats.md);
+a player's name, its colour and the plate over the head are on [names.md](names.md).
 
 ## How it works
 
@@ -165,44 +166,6 @@ start and end carry the hand's charge, the host drains its own count at the game
 never above the hand's word, and sends it twice a second and at the end, so the hand, every mirror of
 it and a drop carry it `[V]` (`VOTVCOOP_ITEM_TRIP_ITEM=ext` of the item trip probe: six seconds' spray
 read 0.900 in the hand, on the host and on both copies after the drop, either player spraying).
-
-### Name, colour and nameplate
-
-The host is the canonical namer. Two clients typing the same name each believe they are unique,
-so the one peer that sees every name assigns the display name (a duplicate becomes the name with
-a number) and every peer, the named one included, adopts what it is handed
-(`coop/player/nickname_arbiter`). Arbitration keys on the roster's occupied rows, so a
-reconnecting peer is never renamed for colliding with its own not-yet-reaped ghost.
-
-A name changed in Settings during a session is changed for everyone at once. A client asks the host
-(`NickChange`); the host checks the ask, gives the name out as it does at a join, no more often than a
-skin change, and sends the player's roster row to every client, the asker among them. The asker shows
-its new name when that row arrives, so an older row still on the way cannot put the old name back. A
-refused ask is answered with the asker's own row `[?]`. The host changes its own name the same way, and a number it takes
-because a guest holds the name is not kept in its ini `[?]`. A muted player's new name waits for the mute's end
-([voice-and-chat.md](voice-and-chat.md#the-mute)). `[V]` `rename_drill`: three peers read three changes alike.
-
-A name may be written in any script. One place owns the encoding (`coop/text/utf8_codec`), and
-two different caps are stated separately: the display policy counts codepoints, the wire and the
-buffers count bytes at four times that, so a name that satisfies the policy fits whatever script
-it is written in. A single byte cap would give ASCII twenty characters, Cyrillic ten and CJK six.
-Bytes arriving from another peer are decoded strictly and a malformed field is refused whole
-rather than repaired, because a repair invents a name nobody chose.
-
-Uniqueness is decided on what the name LOOKS like, not on its bytes. Names are drawn by the
-game's fonts, and a letter no face has comes out as one box, so two names sharing no character at
-all can appear identical; the arbiter folds every character the game's fonts do not draw to a
-single sentinel before comparing, so those names collide and one of them takes the number. The set
-of drawn characters is baked at build time (`coop/text/drawn_set`), never read from the local
-machine, so every host answers the same whichever Windows fonts it has. A name is stored composed
-(NFC), so a letter typed with a loose accent is the same name as the letter typed whole. `[?]`
-
-The nameplate is a widget of the game's own UI at the projected head, faded with distance (`coop/player/nameplate`,
-`ui/nameplate_widget`), drawn in the viewer's own style: four presets, Custom rows, or Off for no plate at all
-(`coop/player/plate_style`, `ui/nameplate_compose`), a machine setting that changes only what this viewer draws, with
-nothing sent `[?]`. A per-player preference hides your own plate from others; the host can deny one player that
-(`multivoid.plate.hide`, granted by default), and that plate then shows `[?]`. A nickname colour is a per-player preference every
-surface (plate, chat, the Players page) reads from one store (`coop/player/nick_color`). The Players page renders a game-thread snapshot of the roster (`coop/player/roster`, `ui/pause_players/pause_players_model`).
 
 ### Skins
 
@@ -539,7 +502,6 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | State | Owner | Shape |
 |---|---|---|
 | pose, vitals, ragdoll | that peer | a sender-authored stream, never gated on receive |
-| the display name | the host | assigned for uniqueness; every peer adopts it |
 | nameplate visibility, colour, skin | that peer | a preference, relayed to all |
 | the hand item, the flashlight | that peer | on change, mirrored for display |
 | damage from contact | the victim's machine | other bodies' impact entries are cancelled |
@@ -557,7 +519,6 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | `RagdollPose` (stream) | each peer, while ragdolled | pelvis transform and velocity; a velocity over its cap is scaled down to it and the pose kept |
 | `Join`, `RosterRow` | each peer; the host | identity, nickname, skin, preferences; who occupies each slot |
 | `SkinChange`, `NameplateChange`, `NickColorChange` | each peer, relayed | the three preferences |
-| `NickChange` | a client to the host | a new name asked for during the session; the answer is the `RosterRow` |
 | `HandRecord` | each peer to the host; the host to all | a held item's own save record, chunked, for its hand mirrors |
 | `HandItem`, `ItemActivate` | each peer, relayed | the held item's class, its actor's name and its hold slot's item name (the key of the game's item tables); the flashlight state |
 | `FireExtState`, `FireExtIntent` | the host to all; a client to the host | a world extinguisher's thrust and charge, a player's spray; a client's spray on or off, and its damage to a copy asked of the host |
@@ -594,7 +555,6 @@ dead peer from its next pose, the fall from the ragdoll bit and the death from i
 | the per-slot puppet lifecycle and drive | `coop/player/puppet_drive`, `coop/player/puppet_body_yaw`, `coop/player/puppet_footsteps`, `coop/player/puppet_carry_drive` |
 | the local player's outbound streams | `coop/player/local_streams`, `coop/player/movement_ledger` |
 | identity and the roster | `coop/player/players_registry`, `coop/player/roster_ledger`, `coop/player/roster`, `coop/player/nickname_arbiter` |
-| name, colour, nameplate | `coop/player/nameplate`, `coop/player/nick_color`, `ui/nameplate_widget` |
 | skins | `coop/player/client_model`, `coop/player/skin_registry`, `coop/skin_file/`, `coop/player/file_skin_source`, `coop/player/skin_shown`, `coop/net/skin_record`, `coop/player/skin_effects`, `coop/player/local_body`, `coop/player/skin_preview`, `ui/skin_thumbs`, `ui/mod_settings/mod_settings_profile`, `assets/paks/` |
 | held and toggled items | `coop/player/hand_item`, `coop/player/item_activate`, `coop/player/flashlight_click_sound` |
 | a held item's record on its mirrors, and what the host counts of the player's items | `coop/player/hand_record_sync`, `coop/items/item_contents` ([fuel-machines.md](fuel-machines.md)), `coop/player/player_profile_store` (the amender) |
