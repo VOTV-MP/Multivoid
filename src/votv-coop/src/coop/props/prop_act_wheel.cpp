@@ -77,7 +77,8 @@ void WriteDirt(void* wheel, float& dirt, float to) {
     ue_wrap::component_calls::CallParamlessNamed(wheel, L"updDirt");
 }
 
-// CLIENT: what is owed of this wheel, once it passes the step or the wheel is clean here; one ask in flight, the rest at its answer.
+// CLIENT: what is owed of this wheel, once it passes the step or the wheel is clean here; one ask in flight for all wheels, the
+// rest at its answer.
 void AskOwed(void* wheel, uint32_t eid) {
     const auto it = g_owed.find(eid);
     const float* const dirt = DirtOf(wheel);
@@ -112,14 +113,19 @@ void PostWash(const sg::Call& c) {
     AskOwed(c.object, static_cast<uint32_t>(eid));
 }
 
+// The one ask is free again: an owed wheel takes it, whichever wheel the reply was about.
+void AskAnyOwed() {
+    for (auto it = g_owed.begin(); it != g_owed.end() && !coop::prop_act_request::InFlight(kFamilyId);) {
+        const uint32_t eid = (it++)->first;   // AskOwed erases only the entry it sends
+        EL::Element* const e = EL::Registry::Get().Get(static_cast<EL::ElementId>(eid));
+        if (e && e->GetActor()) AskOwed(e->GetActor(), eid);
+    }
+}
+
 void OnReply(uint32_t eid, const PF::Verb& verb, bool granted) {
     K::OnReply(eid, verb, granted);
-    if (!granted) {
-        g_owed.erase(eid);   // its copy takes the host's dirt back
-        return;
-    }
-    EL::Element* const e = EL::Registry::Get().Get(static_cast<EL::ElementId>(eid));
-    if (e && e->GetActor()) AskOwed(e->GetActor(), eid);
+    if (!granted) g_owed.erase(eid);   // its copy takes the host's dirt back
+    AskAnyOwed();
 }
 
 bool FallOf(const N::PropActRequestPayload& req, float& fall) {
