@@ -77,17 +77,17 @@ constexpr float kLegSideCm[] = {0.f, 150.f, -150.f};   // each leg's props besid
 constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
 constexpr float       kTakeCm = 100.f;     // the second blade's, within the use key's reach
-constexpr float       kOnRayDeg = 6.f;     // the held blade this near the camera's ray to the rock is on it
+constexpr float       kOnRayDeg = 6.f;     // the held blade this near the camera's ray to the crystal is on it
 constexpr float       kGiveReachCm = 300.f;   // the thrown blade within a claim's reach of its thrower
 constexpr float       kGiveStandCm = 150.f;   // the walk to one that lies farther stops this short of it
 constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
 constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
-constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy's frozen flag rides its own row, its attach is the lane's
+constexpr const wchar_t* kTarget = L"prop_crystal_C";   // the struck prop: a copy's frozen flag rides its own row, its attach is the lane's
 
 // ThrowName onward is the client arm's second blade, thrown by the game's own throw, and then its end, the client
-// pocketing the rock: the host runs ThrowName, Thrown, Ending and Ended, the client ThrowName, Grab, Fire, Watch, Approach,
-// Give, Stick, Pocket and Report. Whether a thrown blade meets the rock tip first is the throw's luck, so one that rests
-// unstuck is given its Hit on the rock by the drill, as the first blade is: the client walks to it if it lies past a claim's
+// pocketing the crystal: the host runs ThrowName, Thrown, Ending and Ended, the client ThrowName, Grab, Fire, Watch, Approach,
+// Give, Stick, Pocket and Report. Whether a thrown blade meets the crystal tip first is the throw's luck, so one that rests
+// unstuck is given its Hit on the crystal by the drill, as the first blade is: the client walks to it if it lies past a claim's
 // reach, claims it, and calls the component's Hit once the host has granted.
 enum class Step {
     Wait, Lay, Bind, Act, Read, ThrowName, Grab, Fire, Watch, Approach, Give, Stick, Thrown, Pocket, Report, Ending, Ended,
@@ -98,13 +98,14 @@ uint64_t g_stepMs = 0;
 void* g_blade = nullptr;
 void* g_target = nullptr;
 ue_wrap::CachedObjRef g_thrown;                    // the second blade
-uint32_t g_teid = 0;                               // the rock's element id
+uint32_t g_teid = 0;                               // the crystal's element id
 std::unique_ptr<coop::director::AimedGrab> g_grab;   // CLIENT: its grab of the second blade
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its walk to a thrown blade that lies far
 bool g_given = false;                              // HOST: the thrown blade rested unstuck and is given its Hit
 bool g_rowSeen = false;                            // CLIENT: the thrown blade's synced row has been open
 uint32_t g_revokedBase = 0, g_restEndBase = 0;     // CLIENT: its rows revoked, and ended at rest, by the throw
-float g_nearestDeg = 180.f;                        // CLIENT: the nearest the held blade came to the view ray to the rock
+uint32_t g_refusedBase = 0;                        // CLIENT: ActsRefused before the pocket
+float g_nearestDeg = 180.f;                        // CLIENT: the nearest the held blade came to the view ray to the crystal
 float g_releaseDot = 2.f;                          // CLIENT: AxisDot of the blade at its throw
 VS::Counts g_base{};
 bool g_named2 = false;
@@ -212,17 +213,17 @@ float AxisDot(void* prop, const FVector& to) {
 
 // What the wait for the thrown blade has seen: whether its Hit ran, how it was turned at the release, where it lies now.
 void SayThrow(const char* when) {
-    void* const rock = CopyOf(g_teid);
+    void* const crystal = CopyOf(g_teid);
     FVector at{}, rockAt{};
     float away = -1.f;
-    if (rock && g_thrown.Get() && E::TryGetActorLocation(rock, rockAt) && E::TryGetActorLocation(g_thrown.Get(), at))
+    if (crystal && g_thrown.Get() && E::TryGetActorLocation(crystal, rockAt) && E::TryGetActorLocation(g_thrown.Get(), at))
         away = std::sqrt((at.X - rockAt.X) * (at.X - rockAt.X) + (at.Y - rockAt.Y) * (at.Y - rockAt.Y));
-    UE_LOGI("%sclient: the thrown blade %s: %.0f cm from the rock, its Hit ran %d (0 never, 1 ran), its axis at the release "
-            "%.2f to the line to the rock, its row granted %d", kHead, when, away, VS::dev::WatchedHit(), g_releaseDot,
+    UE_LOGI("%sclient: the thrown blade %s: %.0f cm from the crystal, its Hit ran %d (0 never, 1 ran), its axis at the release "
+            "%.2f to the line to the crystal, its row granted %d", kHead, when, away, VS::dev::WatchedHit(), g_releaseDot,
             g_rowSeen ? 1 : 0);
 }
 
-// A second blade in front of slot 1 on its line to the rock, for it to take and throw.
+// A second blade in front of slot 1 on its line to the crystal, for it to take and throw.
 bool LaySecondBlade() {
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
     FVector at{}, rockAt{};
@@ -236,11 +237,19 @@ bool LaySecondBlade() {
     return g_thrown.Get() != nullptr;
 }
 
-// CLIENT: the second blade taken by the use key's grab and thrown at the rock by the fire key, as a player does.
+// CLIENT: the asks of this peer's own hand the host has refused, of any reason.
+uint32_t ActsRefused() {
+    uint32_t n = 0;
+    for (size_t i = 0; i < N::kPropActReasons; ++i)
+        n += coop::prop_act_request::dev::RefusedCount(static_cast<N::PropActReason>(i));
+    return n;
+}
+
+// CLIENT: the second blade taken by the use key's grab and thrown at the crystal by the fire key, as a player does.
 void ThrowTick() {
     if (Expired()) {   // the host's bound says INVALID
         if (g_step == Step::Fire)
-            UE_LOGI("%sclient: the held blade never came within %.0f deg of the ray to the rock, nearest %.1f", kHead,
+            UE_LOGI("%sclient: the held blade never came within %.0f deg of the ray to the crystal, nearest %.1f", kHead,
                     kOnRayDeg, g_nearestDeg);
         if (g_step == Step::Watch || g_step == Step::Give || g_step == Step::Stick) SayThrow("was still waited for at its bound");
         return Next(Step::Done);
@@ -264,9 +273,9 @@ void ThrowTick() {
             DC::Say(std::string("vstick c1 nograb ") + g_grab->Why());
             return Next(Step::Done);
         }
-        void* const rock = CopyOf(g_teid);
+        void* const crystal = CopyOf(g_teid);
         FVector at{};
-        if (!rock || !E::TryGetActorLocation(rock, at)) return Next(Step::Done);
+        if (!crystal || !E::TryGetActorLocation(crystal, at)) return Next(Step::Done);
         E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), at));
         g_nearestDeg = 180.f;
         Next(Step::Fire);   // the throw waits for the held blade to swing onto the view
@@ -274,10 +283,10 @@ void ThrowTick() {
     }
     case Step::Fire: {
         // The held body swings to the view after the turn, and a throw flies from where the body is: fired off the ray to
-        // the rock, it passes beside it.
-        void* const rock = CopyOf(g_teid);
+        // the crystal, it passes beside it.
+        void* const crystal = CopyOf(g_teid);
         FVector at{}, centre{}, extent{};
-        if (!rock || !E::TryGetActorLocation(rock, at) || !g_thrown.Get() ||
+        if (!crystal || !E::TryGetActorLocation(crystal, at) || !g_thrown.Get() ||
             !E::GetActorBounds(g_thrown.Get(), true, centre, extent))
             return;
         const FVector eye = E::GetCameraLocation();
@@ -358,13 +367,13 @@ void ThrowTick() {
         if (st == coop::prop_syncer::dev::EntryState::None)
             coop::prop_syncer::Claim(g_thrown.Get(), N::PropSyncReason::DevDrill);
         if (st != coop::prop_syncer::dev::EntryState::Syncing) return;
-        void* const rock = CopyOf(g_teid);
+        void* const crystal = CopyOf(g_teid);
         VS::dev::WatchHit(g_thrown.Get());
-        if (!rock || !HardHit(g_thrown.Get(), rock)) {
+        if (!crystal || !HardHit(g_thrown.Get(), crystal)) {
             DC::Say("vstick c1 nograb the drill's Hit on the thrown blade did not run");
             return Next(Step::Done);
         }
-        UE_LOGI("%sclient: the drill gave the thrown blade its Hit on the rock", kHead);
+        UE_LOGI("%sclient: the drill gave the thrown blade its Hit on the crystal", kHead);
         Next(Step::Stick);
         return;
     }
@@ -380,9 +389,10 @@ void ThrowTick() {
         return;
     case Step::Pocket: {
         if (!DC::SeenHas("vstick endit")) return;
-        void* const rock = CopyOf(g_teid);
+        void* const crystal = CopyOf(g_teid);
+        g_refusedBase = ActsRefused();
         // A mirror's pocket is cancelled and asked of the host: false at once, with the act pending.
-        if (!rock || (!DV::Pocket(player, rock) && coop::prop_act_request::dev::PendingId() == 0)) {
+        if (!crystal || (!DV::Pocket(player, crystal) && coop::prop_act_request::dev::PendingId() == 0)) {
             DC::Say("vstick c1 nopocket");
             return Next(Step::Done);
         }
@@ -390,8 +400,12 @@ void ThrowTick() {
         return;
     }
     case Step::Report:
-        // This copy of the rock went before the host's did, and the host's freed row is ahead of its word "gone".
-        if (!DC::SeenHas("vstick gone")) return;
+        // This copy of the crystal went before the host's did, and the host's freed row is ahead of its word "gone".
+        if (!DC::SeenHas("vstick gone")) {
+            if (ActsRefused() == g_refusedBase) return;
+            DC::Say("vstick c1 nopocket");   // the host's log names the term that refused it
+            return Next(Step::Done);
+        }
         DC::Say(std::string("vstick c1 loose=") + (Frozen(g_blade) ? "0" : "1"));
         Next(Step::Done);
         return;
@@ -416,9 +430,9 @@ void HostTick(N::Session& s, Arm arm) {
         const float side = ArmOf() == Arm::All ? kLegSideCm[g_leg] : 0.f;
         const FVector spot{at.X + f.X * kAheadCm - f.Y * side, at.Y + f.Y * kAheadCm + f.X * side, at.Z + 20.f};
         g_blade = ue_wrap::item_spawn::Spawn(kBlade, spot);
-        const bool rock = arm != Arm::Forged;
-        if (rock) g_target = ue_wrap::item_spawn::Spawn(kTarget, FVector{spot.X, spot.Y + 60.f, spot.Z});
-        if (!g_blade || (rock && !g_target)) return End(RV::Outcome::Invalid, "the drill's props did not spawn");
+        const bool crystal = arm != Arm::Forged;
+        if (crystal) g_target = ue_wrap::item_spawn::Spawn(kTarget, FVector{spot.X, spot.Y + 60.f, spot.Z});
+        if (!g_blade || (crystal && !g_target)) return End(RV::Outcome::Invalid, "the drill's props did not spawn");
         Next(Step::Bind);
         return;
     }
@@ -431,7 +445,7 @@ void HostTick(N::Session& s, Arm arm) {
         g_base = VS::GetCounts();
         g_teid = teid;
         DC::Say(Word("armed") + std::to_string(eid) + " " + std::to_string(teid));
-        UE_LOGI("%shost: laid the blade (eid %u)%s", kHead, eid, teid ? " and the rock it will stick into" : "");
+        UE_LOGI("%shost: laid the blade (eid %u)%s", kHead, eid, teid ? " and the crystal it will stick into" : "");
         Next(Step::Act);
         return;
     }
@@ -462,7 +476,7 @@ void HostTick(N::Session& s, Arm arm) {
             void* parent = nullptr;
             const bool host = Frozen(g_blade) && E::GetAttachParentActor(g_blade, parent) && parent == g_target;
             return End(host && rest == "1 attached=1" ? RV::Outcome::Pass : RV::Outcome::Fail,
-                       std::string("a hard hit on the host's blade into a rock: the host's copy stuck and hung=") +
+                       std::string("a hard hit on the host's blade into a crystal: the host's copy stuck and hung=") +
                            (host ? "1" : "0") + ", the client's frozen=" + rest);
         }
         if (arm == Arm::Client) {
@@ -471,11 +485,11 @@ void HostTick(N::Session& s, Arm arm) {
             if (c.asked == g_base.asked)
                 return End(RV::Outcome::Fail, "the client's blade stuck on its own copy and the host was never asked");
             if (c.granted == g_base.granted && c.refused == g_base.refused) break;   // queued, not judged yet
-            // The frozen flag rides the client's own rows; the hang from the rock is the granted stick's alone.
+            // The frozen flag rides the client's own rows; the hang from the crystal is the granted stick's alone.
             void* parent = nullptr;
             const bool host = Frozen(g_blade) && E::GetAttachParentActor(g_blade, parent) && parent == g_target;
             if (!host || c.granted == g_base.granted)
-                return End(RV::Outcome::Fail, std::string("the client's stick of the blade it drives into a rock: the host "
+                return End(RV::Outcome::Fail, std::string("the client's stick of the blade it drives into a crystal: the host "
                                                           "granted ") +
                                                   std::to_string(c.granted - g_base.granted) +
                                                   ", the host's copy stuck and hung=" + (host ? "1" : "0"));
@@ -497,12 +511,12 @@ void HostTick(N::Session& s, Arm arm) {
             DC::Say("vstick armed2 " + std::to_string(EidOf(g_blade)) + " " + std::to_string(EidOf(g_target)));
             g_named2 = true;
         }
-        // The joiner's copy hangs from its copy of the rock, as the host's does.
+        // The joiner's copy hangs from its copy of the crystal, as the host's does.
         if (!DC::SeenRestOf("vstick c2 joined ", &rest)) break;
         void* parent = nullptr;
         const bool hostOn = E::GetAttachParentActor(g_blade, parent) && parent == g_target && Frozen(g_blade);
         return End(hostOn && rest == "frozen=1 attached=1" ? RV::Outcome::Pass : RV::Outcome::Fail,
-                   std::string("the host's blade stuck in the rock before the join (host attached=") + (hostOn ? "1" : "0") +
+                   std::string("the host's blade stuck in the crystal before the join (host attached=") + (hostOn ? "1" : "0") +
                        "): the joiner's copy " + rest);
     }
     case Step::ThrowName: {
@@ -530,23 +544,23 @@ void HostTick(N::Session& s, Arm arm) {
         if (c.granted == g_base.granted && c.refused == g_base.refused) break;   // queued, not judged yet
         const bool stuck = Frozen(g_thrown.Get());
         if (!stuck || c.granted == g_base.granted)
-            return End(RV::Outcome::Fail, std::string("the client's blades, one driven into a rock and one thrown at it: of the "
+            return End(RV::Outcome::Fail, std::string("the client's blades, one driven into a crystal and one thrown at it: of the "
                                                       "thrown one the host granted ") +
                                               std::to_string(c.granted - g_base.granted) + ", the host's copy stuck=" +
                                               (stuck ? "1" : "0"));
         void* parent = nullptr;
         if (!Frozen(g_blade) || !E::GetAttachParentActor(g_blade, parent) || parent != g_target)
-            return End(RV::Outcome::Invalid, "the first blade no longer hung from the rock before the rock's end");
+            return End(RV::Outcome::Invalid, "the first blade no longer hung from the crystal before the crystal's end");
         DC::Say("vstick endit");
         Next(Step::Ending);
         return;
     }
     case Step::Ending:
-        if (DC::SeenHas("vstick c1 nopocket")) return End(RV::Outcome::Invalid, "the client could not pocket the rock");
-        if (CopyOf(g_teid)) break;   // the pocket's grant has not ended the host's rock yet
-        // The lane frees the blade ahead of the rock's destroy, in the same call: what it is now it stays.
+        if (DC::SeenHas("vstick c1 nopocket")) return End(RV::Outcome::Invalid, "the client could not pocket the crystal");
+        if (CopyOf(g_teid)) break;   // the pocket's grant has not ended the host's crystal yet
+        // The lane frees the blade ahead of the crystal's destroy, in the same call: what it is now it stays.
         if (Frozen(g_blade))
-            return End(RV::Outcome::Fail, "the client pocketed the rock its blade hung from, and the host's blade stayed "
+            return End(RV::Outcome::Fail, "the client pocketed the crystal its blade hung from, and the host's blade stayed "
                                           "frozen in the air");
         DC::Say("vstick gone");
         Next(Step::Ended);
@@ -558,7 +572,7 @@ void HostTick(N::Session& s, Arm arm) {
                    std::string("both of the client's blades stuck as it asked (") +
                        (g_given ? "the thrown one on a Hit the drill gave it after its throw rested unstuck"
                                 : "the thrown one on its own Hit") +
-                       "), and with the rock in its pocket the host's blade came loose and the client's loose=" + loose);
+                       "), and with the crystal in its pocket the host's blade came loose and the client's loose=" + loose);
     }
     default:
         return;
@@ -599,12 +613,12 @@ void ClientTick(N::Session& s, uint8_t me) {
     g_teid = teid;
     g_blade = CopyOf(eid);
     if (!g_blade) return;
-    if (arm == Arm::Join) {   // slot 2 alone, the joiner: its copy and its copy of the rock, once its world is up
+    if (arm == Arm::Join) {   // slot 2 alone, the joiner: its copy and its copy of the crystal, once its world is up
         if (me != 2) return;   // the host's replay of its stick is ahead of the word that named the blade again
-        void* const rock = CopyOf(teid);
-        if (!rock) return;   // the row waits for both copies, so nothing is said before both are here
+        void* const crystal = CopyOf(teid);
+        if (!crystal) return;   // the row waits for both copies, so nothing is said before both are here
         void* parent = nullptr;
-        const bool attached = E::GetAttachParentActor(g_blade, parent) && parent == rock;
+        const bool attached = E::GetAttachParentActor(g_blade, parent) && parent == crystal;
         DC::Say(std::string("vstick c2 joined frozen=") + (Frozen(g_blade) ? "1" : "0") + " attached=" + (attached ? "1" : "0"));
         Next(Step::Done);
         return;
@@ -626,8 +640,8 @@ void ClientTick(N::Session& s, uint8_t me) {
                 if (Expired()) Next(Step::Done);
                 return;
             }
-            void* const rock = CopyOf(teid);
-            if (!rock || !HardHit(g_blade, rock)) { Next(Step::Done); return; }
+            void* const crystal = CopyOf(teid);
+            if (!crystal || !HardHit(g_blade, crystal)) { Next(Step::Done); return; }
             Next(Step::Read);
             return;
         }
@@ -650,9 +664,9 @@ void ClientTick(N::Session& s, uint8_t me) {
             if (Expired()) Next(Step::Done);
             return;
         }
-        void* const rock = CopyOf(teid);
+        void* const crystal = CopyOf(teid);
         void* parent = nullptr;
-        const bool hung = rock && E::GetAttachParentActor(g_blade, parent) && parent == rock;
+        const bool hung = crystal && E::GetAttachParentActor(g_blade, parent) && parent == crystal;
         DC::Say(std::string("vstick c1 frozen=") + (Frozen(g_blade) ? "1" : "0") + " attached=" + (hung ? "1" : "0"));
     }
     else if (Frozen(g_blade)) {
