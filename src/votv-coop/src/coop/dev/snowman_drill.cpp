@@ -509,7 +509,8 @@ void DeckedStep(N::Session& s) {
     Answer(s, kDone);
 }
 
-// A rock used on the snowman and put in the pocket before the host's answer can be here.
+// A rock used on the snowman and put in the pocket before the host's answer takes effect: the answer is held until the pocket
+// has the rock, so no race decides which came first.
 void SwapStep(N::Session& s, void* me) {
     void* const man = Man(g_arg);
     if (!man) return;
@@ -518,13 +519,26 @@ void SwapStep(N::Session& s, void* me) {
         return Part(1);
     }
     void* const hand = coop::hand_item::LocalHandActor();
-    if (!hand || Now() - g_partAt < 1000) return;
-    g_asked0 = Asked();
-    if (!UseHeldOn(me, man)) return Missed(s, "the rock's use on the snowman did not run");
-    if (Asked() == g_asked0) return Fail(s, "the guest's decoration was not asked of the host");
+    if (g_part == 1) {
+        if (!hand || Now() - g_partAt < 1000) return;
+        coop::prop_act_snowman::dev::HoldAnswer();
+        g_asked0 = Asked();
+        if (!UseHeldOn(me, man)) return Missed(s, "the rock's use on the snowman did not run");
+        if (Asked() == g_asked0) return Fail(s, "the guest's decoration was not asked of the host");
+        return Part(2);
+    }
+    if (!coop::prop_act_snowman::dev::AnswerHeld()) return;
+    // The game's pocket verb takes a prop that is frozen or simulating, and the hand's own copy is neither (it is attached,
+    // its collision off), so it is marked frozen for this press; the hand is then emptied, as a put-away leaves it.
+    uint8_t mask = 0;
+    uint8_t* const frozen = hand ? BoolAt(hand, L"frozen", mask) : nullptr;
+    if (!frozen) return Missed(s, "the rock was not in the hand at its answer");
+    *frozen = static_cast<uint8_t>(*frozen | mask);
     bool taken = false;
     if (!E::CallPutObjectInventory2(me, hand, true, taken) || !taken || InPocket(kSwapKey) != 1)
         return Missed(s, "the rock did not go to the pocket before the answer");
+    if (!coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr)) return Missed(s, "the hand did not empty after the pocket");
+    coop::prop_act_snowman::dev::ReleaseAnswer();
     g_step = 0;
 }
 

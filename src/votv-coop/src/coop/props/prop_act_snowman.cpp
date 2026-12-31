@@ -317,7 +317,23 @@ void EndItem(const AskedDeco& a) {
     UE_LOGW("prop_act_snowman: CLIENT the item the snowman took is not in the hand, the pocket or the world -- it stays");
 }
 
+// [dev] The drill's hold of one decoration's answer.
+struct HeldAnswer {
+    uint32_t eid = 0;
+    PF::Verb verb{};
+    bool granted = false;
+};
+bool g_holdAnswer = false;
+std::optional<HeldAnswer> g_heldAnswer;
+
 void OnReply(uint32_t eid, const PF::Verb& verb, bool granted) {
+    if (g_holdAnswer && static_cast<uint8_t>(verb[0]) == kOpDecorate) {
+        g_holdAnswer = false;
+        HeldAnswer held{eid, {}, granted};
+        std::memcpy(held.verb, verb, sizeof(held.verb));
+        g_heldAnswer = held;
+        return;
+    }
     K::OnReply(eid, verb, granted);
     const uint8_t op = static_cast<uint8_t>(verb[0]);
     if (op == kOpGrow) g_growAsked.erase(eid);
@@ -438,6 +454,8 @@ void OnDisconnect() {
     g_broken.clear();
     g_growAsked.clear();
     g_askedDecos.clear();
+    g_holdAnswer = false;
+    g_heldAnswer.reset();
 }
 
 // ---- the look: two bytes, the stage and the decorations' bits ----
@@ -529,6 +547,17 @@ void Tick(N::Session& session) {
 
 namespace dev {
 bool StandingWalked() { return g_standingEnrolled; }
+void HoldAnswer() {
+    g_holdAnswer = true;
+    g_heldAnswer.reset();
+}
+bool AnswerHeld() { return g_heldAnswer.has_value(); }
+void ReleaseAnswer() {
+    if (!g_heldAnswer) return;
+    const HeldAnswer held = *g_heldAnswer;
+    g_heldAnswer.reset();
+    OnReply(held.eid, held.verb, held.granted);
+}
 }  // namespace dev
 
 }  // namespace coop::prop_act_snowman

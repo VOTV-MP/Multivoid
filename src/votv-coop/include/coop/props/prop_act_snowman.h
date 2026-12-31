@@ -16,6 +16,11 @@ void Tick(coop::net::Session& session);
 
 namespace dev {   // called only from src/coop/dev/
 bool StandingWalked();   // HOST: this session's walk of what stood has run. Game thread.
+// GUEST: the next decoration's answer is kept and its effects wait, so that the drill acts between the ask and the answer;
+// AnswerHeld says it is in and ReleaseAnswer runs it. Game thread.
+void HoldAnswer();
+bool AnswerHeld();
+void ReleaseAnswer();
 }  // namespace dev
 
 }  // namespace coop::prop_act_snowman
