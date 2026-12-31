@@ -208,7 +208,6 @@
 #include "coop/world/fridge_knock_sync.h"  // the basement fridge's knocks are the host's
 #include "coop/world/flesh_rain_sync.h"    // the host's flesh rain on every player
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
-#include "coop/creatures/wisp_zap_sync.h"   // the Thunder Wisp's zap for every player
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
@@ -431,7 +430,6 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::fridge_knock_sync::OnDisconnect();
     coop::flesh_rain_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();
-    coop::wisp_zap_sync::OnDisconnect();
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
     coop::door_dent_sync::OnDisconnect();
