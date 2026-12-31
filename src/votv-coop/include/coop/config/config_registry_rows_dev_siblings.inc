@@ -346,5 +346,7 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_flesh_rain.inc"
 // The SAT consoles' drill and the red arms of what it judges: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_console.inc"
+// The drill of a guest's walk into the gray cut-outs' box: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_gray_box.inc"
 // The drill of a failed thread or mutex call under Wine: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_wine.inc"

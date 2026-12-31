@@ -2,6 +2,7 @@
 // starts and the ticks.
 
 #include "coop/dev/console_drill.h"  // [dev] the SAT consoles' drill
+#include "coop/dev/gray_box_drill.h"  // [dev] a guest's walk into the gray cut-outs' box
 #include "coop/dev/dev_lanes.h"
 #include "coop/dev/director/director.h"  // EndWalks: a drill's walks end with their session
 #include "coop/dev/sleep_speedup_drill.h"  // [dev] whose sleep speeds the world up, one arm per value of the host's row
@@ -306,6 +307,7 @@ void EndSession() {
     coop::dev::notebook_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::camera_state_drill::OnDisconnect();  // [dev] a rejoin's client reads the camera again
     coop::dev::console_drill::OnDisconnect();  // [dev] it starts over with its session
+    coop::dev::gray_box_drill::OnDisconnect();  // [dev] it starts over with its session
     coop::dev::sat_console_drill::OnDisconnect();  // [dev] the steps and the host's counts belong to one session
     coop::dev::calib_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::drive_drill::OnDisconnect();  // [dev] the same for the drive drill

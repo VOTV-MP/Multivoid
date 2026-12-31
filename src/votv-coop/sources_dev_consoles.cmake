@@ -20,6 +20,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/dish_server_drill_repair_guest.cpp
     src/coop/dev/dish_server_drill_stage.cpp
     src/coop/dev/dish_server_drill_table.cpp
+    src/coop/dev/gray_box_drill.cpp
     src/coop/dev/laptop_drill.cpp
     src/coop/dev/laptop_power_drill.cpp
     src/coop/dev/laptop_power_drill_arms.cpp
