@@ -436,6 +436,28 @@ void Recording(const fs::path& root, int& passed, int& total) {
         check(owed && released && holds(c, L"A", kNew) && !world.Pending() && world.TakeStorageNews() == Storage::Quiet,
               "a record still owed is told to the host, or not written again");
     }
+    {
+        // The game's copy of the save, a backup of it and a new save under its name: the record goes where the profiles go.
+        Case c = Make(root, L"w-record-save");
+        PutWhole(c, L"A", kNew);
+        put(c, L"A", kOld);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A");
+        world.Duplicate(c.at, L"A", L"A_0", true);
+        check(loaded && holds(c, L"A_0", kOld) && holds(c, L"A", kOld), "a copy of the save does not take the record");
+        std::vector<SetFiles> taken;
+        bool listed = false;
+        if (sets::ForBackup(c.at, L"A", taken))
+            for (const SetFiles& set : taken)
+                for (const fs::path& file : set.files) listed = listed || file == c.Slot(L"A") / name;
+        check(listed, "a backup does not list the record");
+        const size_t moved = world.Forget(c.at, L"A");
+        std::error_code ec;
+        bool aside = false;
+        for (const std::string& line : c.All()) aside = aside || line.find("A.kept-/" + id + ".json=") == 0;
+        check(moved == 2 && aside && lacks(c, L"A") && !fs::exists(c.Slot(L"A") / kGuidFile, ec) && !ec,
+              "a new save under the name starts with the record, or loses it");
+    }
 }
 
 }  // namespace
