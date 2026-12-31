@@ -12,7 +12,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_carry.h"          // Pledge: the bill the client's hand holds until the host's word
 #include "coop/player/hand_item.h"           // HeldItem: the host's record of the asker's hand
-#include "coop/player/hand_spend.h"          // one hold of a bill pays once
+#include "coop/player/hand_spend.h"          // one hold of a bill pays once, charged at the asker's word
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"       // PerSlotState
@@ -28,6 +28,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/devices/atm.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/world_identity.h"   // a grant ends with its world
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/economy.h"
 
@@ -59,7 +60,6 @@ constexpr int kTagWithdraw = 0x41544D31, kTagUsedOn = 0x41544D32, kTagDebit = 0x
 constexpr float kReachUU = 300.0f;
 constexpr float kFindCm = 150.0f;            // the asker's ATM is the host's nearest one within this of where it said
 constexpr size_t kMaxPendingBills = 8;
-constexpr uint64_t kPendingMaxAgeMs = 20000;
 // A use of an ATM is a click and a withdrawal takes seconds, so the bound is only felt by a flooding client.
 constexpr N::IntentBudget kBudget{2.0f, 2.0f};
 constexpr size_t kMaxQueued = 8;
@@ -68,14 +68,13 @@ std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;           // the one attempt at the watches, made at Install
 Counts g_counts;
 
-// Why the host refused an ask, counted and said through the tally; the asker is answered with the host's state.
+// Why the host refused an ask, or ended one unpaid, counted and said through the tally.
 enum class Why : uint8_t {
-    NotWorldReady, Dead, BadOp, NoAtm, NotAuthorized, NoScreen, NoBill, NoBalance, ListMismatch, CountPast, NoneCounted,
-    Busy, Short, ScreenWrite, PriceTake, VerbNotRun, PaidNothing, QueueFull, Count
+    Dead, BadOp, NoAtm, NotAuthorized, NoScreen, NoBill, NoBalance, ListMismatch, CountPast, NoneCounted,
+    Busy, Short, ScreenWrite, PriceTake, VerbNotRun, PaidNothing, QueueFull, StrayWord, NewWorld, PayFailed, Count
 };
 const char* WhyName(Why w) {
     switch (w) {
-    case Why::NotWorldReady: return "the asker's world is not ready";
     case Why::Dead:          return "the asker's player is not alive";
     case Why::BadOp:         return "an op or a field out of its range";
     case Why::NoAtm:         return "no ATM stands there";
@@ -91,8 +90,11 @@ const char* WhyName(Why w) {
     case Why::ScreenWrite:   return "the screen's list could not be written";
     case Why::PriceTake:     return "the price could not be taken";
     case Why::VerbNotRun:    return "the ATM's own verb did not run";
-    case Why::PaidNothing:   return "the ATM's own verb paid nothing";
+    case Why::PaidNothing:   return "the bill pays nothing";
     case Why::QueueFull:     return "the asker's queue is full";
+    case Why::StrayWord:     return "a word for no open grant";
+    case Why::NewWorld:      return "the world changed under a grant";
+    case Why::PayFailed:     return "a destroyed bill could not be paid";
     case Why::Count:         break;
     }
     return "?";
@@ -100,18 +102,39 @@ const char* WhyName(Why w) {
 N::RefusalTally g_tally{"atm_intent"};
 uint32_t g_refused[static_cast<size_t>(Why::Count)] = {};
 
-// One asker: its queued asks with their bucket, and the latch that clears with its occupant.
+// The asker's hand as the host held it when its deposit arrived.
+struct HandAt {
+    std::wstring item, cls;   // the name the hold slot holds it under, and its class; both empty for an empty hand
+    uint32_t gen = 0;         // the hold's number (hand_item::HoldGeneration)
+};
+struct Asked {
+    N::AtmAskPayload p{};
+    HandAt hand;              // a deposit's
+};
+// A deposit agreed and not yet paid: paid, or not, at the asker's word.
+struct Grant {
+    bool open = false;
+    uint32_t nonce = 0;
+    ue_wrap::CachedObjRef atm;
+    std::wstring item;
+    uint32_t gen = 0;
+    int32_t price = 0;
+    uint32_t world = 0;       // world_identity::Generation at the grant: in another world it ends unpaid
+};
+
+// One asker: its queued asks with their bucket, its open grant, and the latch. All clear with its occupant.
 struct Slot {
-    N::IntentQueue<N::AtmAskPayload> queue;
+    N::IntentQueue<Asked> queue;
+    Grant grant;
     bool waitSaid = false;
 };
 coop::roster_ledger::PerSlotState<Slot> g_slots;
 
-// A deposit asked: the hand_carry pledge of the bill in hand, which the host's grant consumes through hand_carry.
+// A deposit asked: the hand_carry pledge of the bill in hand, which the host's grant consumes through hand_carry. It ends at
+// its answer or with the session.
 struct PendingBill {
     uint32_t nonce;
     coop::hand_carry::Pledge pledge;
-    uint64_t atMs;
 };
 std::vector<PendingBill> g_pending;
 uint32_t g_nextNonce = 0;
@@ -151,10 +174,11 @@ uint32_t NamesHash(const std::vector<A::Bill>& bills) {
     return h;
 }
 
-bool InList(const std::vector<A::Bill>& bills, const std::wstring& name) {
-    for (const A::Bill& b : bills)
-        if (_wcsicmp(R::ToString(b.name).c_str(), name.c_str()) == 0) return true;
-    return false;
+// The index of the bill named `name` in the screen's list, -1 when it lists none.
+int32_t IndexIn(const std::vector<A::Bill>& bills, const std::wstring& name) {
+    for (size_t i = 0; i < bills.size(); ++i)
+        if (R::NameEquals(bills[i].name, name.c_str())) return static_cast<int32_t>(i);
+    return -1;
 }
 
 void Locate(void* atm, N::AtmAskPayload& p) {
@@ -166,6 +190,15 @@ void Locate(void* atm, N::AtmAskPayload& p) {
 }
 
 bool Send(N::Session& s, const N::AtmAskPayload& p) { return s.SendReliableToSlot(0, N::ReliableKind::AtmAsk, &p, sizeof(p)); }
+
+// CLIENT: the word that ends a grant: whether the bill was destroyed here.
+void SendWord(N::Session& s, uint32_t nonce, bool destroyed) {
+    N::AtmAskPayload p{};
+    p.op = static_cast<uint8_t>(N::AtmOp::Spent);
+    p.billCount = destroyed ? 1 : 0;
+    p.nonce = nonce;
+    if (!Send(s, p)) UE_LOGW("atm_intent: CLIENT the word for grant #%u was not sent", nonce);
+}
 
 // ---- the client's gates ----
 
@@ -198,7 +231,8 @@ sg::Verdict OnWithdrawPre(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
-// A bill of the screen's list used on an ATM is asked of the host and stays in hand until it answers.
+// A bill of the screen's list used on an ATM is asked of the host and stays in hand until it answers; on a grant this peer
+// destroys it and says so.
 sg::Verdict OnUsedOnPre(const sg::Call& c) {
     N::Session* const s = Client();
     if (!s || !c.locals || !A::IsAtm(c.object)) return sg::Verdict::Run;
@@ -207,15 +241,9 @@ sg::Verdict OnUsedOnPre(const sg::Call& c) {
     if (on < 0 || oo < 0) return sg::Verdict::Run;
     const std::wstring name = R::ToString(*reinterpret_cast<const R::FName*>(c.locals + on));
     std::vector<A::Bill> bills;
-    if (!A::ReadScreenBills(A::Screen(c.object), bills, N::kAtmMaxBills) || !InList(bills, name)) return sg::Verdict::Run;
+    if (!A::ReadScreenBills(A::Screen(c.object), bills, N::kAtmMaxBills) || IndexIn(bills, name) < 0) return sg::Verdict::Run;
     void* const bill = *reinterpret_cast<void* const*>(c.locals + oo);
     if (!bill || !R::IsLive(bill)) return sg::Verdict::Run;
-    const uint64_t now = N::NowMs();
-    for (size_t i = 0; i < g_pending.size();) {
-        if (now - g_pending[i].atMs > kPendingMaxAgeMs || !g_pending[i].pledge.actor.Alive())
-            g_pending.erase(g_pending.begin() + static_cast<std::ptrdiff_t>(i));
-        else ++i;
-    }
     for (const PendingBill& p : g_pending)
         if (p.pledge.actor.Is(bill)) return sg::Verdict::Cancel;   // asked already
     if (g_pending.size() >= kMaxPendingBills) return sg::Verdict::Cancel;
@@ -225,7 +253,7 @@ sg::Verdict OnUsedOnPre(const sg::Call& c) {
     p.op = static_cast<uint8_t>(N::AtmOp::Deposit);
     p.nonce = g_nextNonce;
     if (!Send(*s, p)) return sg::Verdict::Cancel;
-    g_pending.push_back(PendingBill{g_nextNonce, {}, now});
+    g_pending.push_back(PendingBill{g_nextNonce, {}});
     g_pending.back().pledge.actor.Set(bill);
     g_pending.back().pledge.cls = R::ClassNameOf(bill);
     g_pending.back().pledge.name = name;
@@ -239,7 +267,7 @@ sg::Verdict OnUsedOnPre(const sg::Call& c) {
 // never starts the new one, and its debit would otherwise stay on this client's mirror, asked of no one.
 sg::Verdict OnDebitPre(const sg::Call& c) {
     if (!Client() || !c.callerObject || !c.locals) return sg::Verdict::Run;
-    if (R::ToString(R::NameOf(R::ClassOf(c.callerObject))) != L"ui_atm_C") return sg::Verdict::Run;
+    if (!R::NameEquals(R::NameOf(R::ClassOf(c.callerObject)), L"ui_atm_C")) return sg::Verdict::Run;
     static R::ParamOffset sAdd{L"Add"};
     const int32_t oa = sAdd.Of(c.function);
     int32_t add = 0;
@@ -288,38 +316,88 @@ void Answer(N::Session& s, uint8_t slot, uint32_t nonce, bool granted) {
     s.SendReliableToSlot(slot, N::ReliableKind::AtmAnswer, &a, sizeof(a));
 }
 
-// Counted, said through the tally, and answered with the host's state: a deposit's refusal (the bill stays in hand), or
-// a withdrawal's balance, which undoes the debit the asker's screen may have made.
-void Refuse(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, Why why) {
+// Counted and said through the tally.
+void Drop(uint8_t slot, Why why) {
     ++g_counts.refused;
     ++g_refused[static_cast<size_t>(why)];
     g_tally.Note(slot, WhyName(why), std::chrono::steady_clock::now());
+}
+
+// Drop, and the asker is answered with the host's state: a deposit's refusal (the bill stays in hand), or a withdrawal's
+// balance, which undoes the debit the asker's screen may have made.
+void Refuse(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, Why why) {
+    Drop(slot, why);
     if (p.op == static_cast<uint8_t>(N::AtmOp::Deposit)) Answer(s, slot, p.nonce, false);
     else coop::balance_sync::SendCurrentToSlot(slot);
 }
 
-void Deposit(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, void* atm, void* body) {
-    coop::hand_item::ApplyOwedNow(s, slot);
-    const std::wstring held = coop::hand_item::HeldItem(slot);
-    std::vector<A::Bill> bills;
-    if (!A::ReadScreenBills(A::Screen(atm), bills, N::kAtmMaxBills)) return Refuse(s, slot, p, Why::NoScreen);
-    // One hold pays once: an ask that overtakes the client's empty hand would be paid again.
-    const std::wstring cls = coop::hand_item::HeldClass(slot);
-    if (!InList(bills, held) || (!SpendOff() && coop::hand_spend::Left(slot, 1) == 0)) return Refuse(s, slot, p, Why::NoBill);
+// The asker destroyed the bill: its hold is charged, and the ATM's own deposit runs for the asker's puppet.
+void Pay(uint8_t slot, const Grant& g) {
+    if (!SpendOff() && !coop::hand_spend::SpendOf(slot, g.gen, 1)) return Drop(slot, Why::NoBill);
+    void* const atm = g.atm.Get();
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
+    void* const body = rp ? rp->GetActor() : nullptr;
     int32_t before = 0, after = 0;
-    if (!ue_wrap::economy::ReadPoints(&before)) return Refuse(s, slot, p, Why::NoBalance);
-    bool ran = false;
-    {
-        coop::requester_feedback::Scope scope(slot, 0);
-        ran = A::DepositAs(atm, body, held);
+    bool rose = false;
+    if (atm && body && ue_wrap::economy::ReadPoints(&before)) {
+        {
+            coop::requester_feedback::Scope scope(slot, 0);
+            A::DepositAs(atm, body, g.item);
+        }
+        rose = ue_wrap::economy::ReadPoints(&after) && after > before;
     }
-    if (!ran) return Refuse(s, slot, p, Why::VerbNotRun);
-    if (!ue_wrap::economy::ReadPoints(&after) || after <= before) return Refuse(s, slot, p, Why::PaidNothing);
-    coop::hand_spend::Spend(slot, cls.c_str(), 1);
+    // The bill is destroyed already: a deposit that could not run is credited by the agreed price.
+    if (!rose && !ue_wrap::economy::AddPoints(g.price)) {
+        UE_LOGW("atm_intent: HOST slot %u's destroyed bill '%ls' could not be paid its %d", static_cast<unsigned>(slot),
+                g.item.c_str(), g.price);
+        return Drop(slot, Why::PayFailed);
+    }
+    const int32_t paid = rose ? after - before : g.price;
     ++g_counts.depositsPaid;
-    g_counts.depositedPoints += after - before;
-    UE_LOGI("atm_intent: HOST slot %u's bill '%ls' paid %+d", static_cast<unsigned>(slot), held.c_str(), after - before);
-    Answer(s, slot, p.nonce, true);
+    g_counts.depositedPoints += paid;
+    UE_LOGI("atm_intent: HOST slot %u's bill '%ls' paid %+d (%ls)", static_cast<unsigned>(slot), g.item.c_str(), paid,
+            rose ? L"by the ATM" : L"by the agreed price");
+}
+
+// A deposit's judge: the noted bill of the screen's list, its hold unspent. Nothing is charged or paid before the asker's
+// word; the grant is kept until then.
+void Agree(N::Session& s, uint8_t slot, const Asked& a, void* atm) {
+    void* const screen = A::Screen(atm);
+    std::vector<A::Bill> bills;
+    if (!A::ReadScreenBills(screen, bills, N::kAtmMaxBills)) return Refuse(s, slot, a.p, Why::NoScreen);
+    const int32_t at = IndexIn(bills, a.hand.item);
+    if (at < 0 || coop::hand_spend::LeftOf(slot, a.hand.gen, 1) == 0) return Refuse(s, slot, a.p, Why::NoBill);
+    int32_t price = 0;
+    if (!A::BillCost(screen, at, price)) return Refuse(s, slot, a.p, Why::NoScreen);
+    if (price <= 0) return Refuse(s, slot, a.p, Why::PaidNothing);
+    Grant& g = g_slots[slot].grant;
+    g.open = true;
+    g.nonce = a.p.nonce;
+    g.atm.Set(atm);
+    g.item = a.hand.item;
+    g.gen = a.hand.gen;
+    g.price = price;
+    g.world = ue_wrap::world_identity::Generation();
+    ++g_counts.granted;
+    UE_LOGI("atm_intent: HOST slot %u's bill '%ls' (%ls) agreed at %d (#%u) -- paid on its word", static_cast<unsigned>(slot),
+            g.item.c_str(), a.hand.cls.c_str(), price, g.nonce);
+    Answer(s, slot, g.nonce, true);
+}
+
+// The asker's word on a grant, taken as it arrives: the grant ends here whatever follows.
+void OnWord(uint8_t slot, const N::AtmAskPayload& p) {
+    Grant& open = g_slots[slot].grant;
+    if (p.billCount > 1 || !open.open || open.nonce != p.nonce) return Drop(slot, Why::StrayWord);
+    const Grant g = open;
+    open = Grant{};
+    if (g.world != ue_wrap::world_identity::Generation()) return Drop(slot, Why::NewWorld);
+    if (p.billCount == 0) {
+        ++g_counts.keptBills;
+        UE_LOGI("atm_intent: HOST slot %u kept its bill '%ls' (#%u) -- nothing charged, nothing paid", static_cast<unsigned>(slot),
+                g.item.c_str(), g.nonce);
+        return;
+    }
+    Pay(slot, g);
 }
 
 void Withdraw(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, void* atm) {
@@ -368,10 +446,21 @@ void Withdraw(N::Session& s, uint8_t slot, const N::AtmAskPayload& p, void* atm)
     UE_LOGI("atm_intent: HOST ran slot %u's withdrawal of %d bill(s) for %d points", static_cast<unsigned>(slot), total, cost);
 }
 
-// False keeps the ask at its asker's queue head: the host has no body for the asker yet (its first pose has not arrived),
-// so its reach cannot be measured. Everything else is run or refused, and consumed.
-bool Execute(N::Session& s, const N::AtmAskPayload& p, uint8_t slot) {
-    if (!s.IsSlotWorldReady(slot)) return Refuse(s, slot, p, Why::NotWorldReady), true;
+// False keeps the ask at its asker's queue head: the asker's world is not ready, a deposit waits on the word of the one
+// before it, or the host has no body for the asker yet (its first pose has not arrived), so its reach cannot be measured.
+// Everything else is run, agreed or refused, and consumed. A refusal is never sent to a world that is not ready: it is lost.
+bool Execute(N::Session& s, const Asked& a, uint8_t slot) {
+    const N::AtmAskPayload& p = a.p;
+    if (!s.IsSlotWorldReady(slot)) return false;
+    const bool deposit = p.op == static_cast<uint8_t>(N::AtmOp::Deposit);
+    if (deposit) {
+        Grant& g = g_slots[slot].grant;
+        if (g.open && g.world != ue_wrap::world_identity::Generation()) {
+            g = Grant{};
+            Drop(slot, Why::NewWorld);
+        }
+        if (g.open) return false;
+    }
     // A dead asker is refused; one the host has no puppet for yet waits, as for its body below.
     const coop::players::PuppetLife life = coop::players::Registry::Get().LifeOf(slot);
     if (life == coop::players::PuppetLife::Dead) return Refuse(s, slot, p, Why::Dead), true;
@@ -387,14 +476,8 @@ bool Execute(N::Session& s, const N::AtmAskPayload& p, uint8_t slot) {
         return false;
     }
     if (!sub) return Refuse(s, slot, p, Why::NotAuthorized), true;
-    if (p.op == static_cast<uint8_t>(N::AtmOp::Withdraw)) {
-        Withdraw(s, slot, p, atm);
-        return true;
-    }
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
-    void* const body = rp ? rp->GetActor() : nullptr;
-    if (!body) return Refuse(s, slot, p, Why::NotAuthorized), true;
-    Deposit(s, slot, p, atm, body);
+    if (deposit) Agree(s, slot, a, atm);
+    else Withdraw(s, slot, p, atm);
     return true;
 }
 
@@ -414,8 +497,8 @@ void Tick(N::Session& session) {
     if (!session.running() || session.role() != N::Role::Host) return;
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
         Slot& sl = g_slots[slot];
-        sl.queue.Serve(kBudget, N::NowMs, [&](const N::AtmAskPayload& p) {
-            if (!Execute(session, p, slot)) return N::Served::Wait;
+        sl.queue.Serve(kBudget, N::NowMs, [&](const Asked& a) {
+            if (!Execute(session, a, slot)) return N::Served::Wait;
             sl.waitSaid = false;
             return N::Served::Done;
         });
@@ -426,6 +509,8 @@ void Tick(N::Session& session) {
 void OnAsk(N::Session& session, const N::AtmAskPayload& p, uint8_t senderSlot) {
     UE_ASSERT_GAME_THREAD("atm_intent::OnAsk");
     if (session.role() != N::Role::Host || senderSlot < 1 || senderSlot >= N::kMaxPeers) return;
+    // A word is never queued: it would stand behind the deposit that waits for it.
+    if (p.op == static_cast<uint8_t>(N::AtmOp::Spent)) return OnWord(senderSlot, p);
     // Every ranged field before the queue: the op, the list's length, each count and the place.
     const bool deposit = p.op == static_cast<uint8_t>(N::AtmOp::Deposit);
     const bool withdraw = p.op == static_cast<uint8_t>(N::AtmOp::Withdraw);
@@ -434,11 +519,20 @@ void OnAsk(N::Session& session, const N::AtmAskPayload& p, uint8_t senderSlot) {
     if ((!deposit && !withdraw) || (withdraw && (p.billCount == 0 || p.billCount > N::kAtmMaxBills)) ||
         (deposit && p.billCount != 0) || !countsOk || !std::isfinite(p.atX) || !std::isfinite(p.atY) || !std::isfinite(p.atZ))
         return Refuse(session, senderSlot, p, Why::BadOp);
-    N::AtmAskPayload copy = p;
-    if (!g_slots[senderSlot].queue.Push(std::move(copy), kMaxQueued)) Refuse(session, senderSlot, p, Why::QueueFull);
+    Slot& sl = g_slots[senderSlot];
+    if (sl.queue.size() >= kMaxQueued) return Refuse(session, senderSlot, p, Why::QueueFull);
+    Asked a{p, {}};
+    if (deposit) {
+        // The hand is noted with the ask: the hold announced ahead of it on the one ordered lane.
+        coop::hand_item::ApplyOwedNow(session, senderSlot);
+        a.hand = HandAt{coop::hand_item::HeldItem(senderSlot), coop::hand_item::HeldClass(senderSlot),
+                        coop::hand_item::HoldGeneration(senderSlot)};
+    }
+    sl.queue.Push(std::move(a), kMaxQueued);   // room was checked above
 }
 
 void OnAnswer(const N::AtmAnswerPayload& p) {
+    N::Session* const s = Client();
     for (auto it = g_pending.begin(); it != g_pending.end(); ++it) {
         if (it->nonce != p.nonce) continue;
         const coop::hand_carry::Pledge pledge = it->pledge;
@@ -448,20 +542,30 @@ void OnAnswer(const N::AtmAnswerPayload& p) {
             UE_LOGI("atm_intent: CLIENT the host refused the bill -- it stays in hand");
             return;
         }
-        // The host's grant is the consumed word: hand_carry destroys the pledged bill if the hand still holds it.
+        // Agreed: hand_carry destroys the pledged bill if the hand still holds it, and the host hears which.
         const bool spent = coop::hand_carry::OnConsumed(pledge);
         if (spent) ++g_counts.billsSpent;
-        UE_LOGI("atm_intent: CLIENT the host paid the bill -- spent here %d", spent ? 1 : 0);
+        else ++g_counts.keptBills;
+        if (s) SendWord(*s, p.nonce, spent);
+        UE_LOGI("atm_intent: CLIENT the host agreed to the bill -- destroyed here %d", spent ? 1 : 0);
         return;
     }
-    UE_LOGW("atm_intent: CLIENT an ATM answer #%u matches no bill asked", p.nonce);
+    // Every grant is met by a word, or the host would wait on this peer's grant for ever.
+    if (p.granted) {
+        ++g_counts.strayGrants;
+        if (s) SendWord(*s, p.nonce, false);
+    } else {
+        ++g_counts.strayRefusals;
+    }
+    UE_LOGW("atm_intent: CLIENT an ATM answer #%u (granted %d) matches no bill asked", p.nonce, p.granted ? 1 : 0);
 }
 
 void OnDisconnect() {
     if (g_counts.withdrawsAsked || g_counts.depositsAsked || g_counts.withdrawsRun || g_counts.depositsPaid || g_counts.refused)
-        UE_LOGI("atm_intent: session end -- withdrawals asked %u run %u (%d points), deposits asked %u paid %u, bills spent %u, refused %u",
-                g_counts.withdrawsAsked, g_counts.withdrawsRun, g_counts.withdrawnPoints, g_counts.depositsAsked,
-                g_counts.depositsPaid, g_counts.billsSpent, g_counts.refused);
+        UE_LOGI("atm_intent: session end -- withdrawals asked %u run %u (%d points), deposits asked %u agreed %u paid %u, "
+                "bills spent %u kept %u, refused %u",
+                g_counts.withdrawsAsked, g_counts.withdrawsRun, g_counts.withdrawnPoints, g_counts.depositsAsked, g_counts.granted,
+                g_counts.depositsPaid, g_counts.billsSpent, g_counts.keptBills, g_counts.refused);
     g_counts = Counts{};
     g_pending.clear();
     g_nextNonce = 0;

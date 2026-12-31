@@ -255,20 +255,23 @@ next balance put the points back, and depositing those bills paid the shared bal
 money. Both verbs are the host's now (`coop/items/atm_intent`). The ATM's own withdraw is cancelled on a
 client, so its copy is never busy and spawns no bill, and its `list` (the screen's counts) is asked of the
 host (`AtmAsk`); the screen's own debit on the client is cancelled, since the host takes the price. A client's
-bill used on the ATM is cancelled and asked too, and stays in its hand until the host answers (`AtmAnswer`); a
-grant is `hand_carry`'s consumed word on the bill's pledge. The host serves each asker's asks from a bounded
-queue: the asker's world is ready, its player alive and the ATM within reach (`IntentTarget`). A withdrawal is
-priced with the host's own screen against its own balance, and the list must be the host's (its length and a
-hash of its names); the host takes the price and runs the ATM's withdraw, so the bills are the host's props.
-The game's ATM pockets each bill for a player standing at it; a client's puppet has no game mode and pockets
-none, so a client's bills stand by the ATM for it to take.
+bill used on the ATM is cancelled and asked too, and stays in its hand until the host answers (`AtmAnswer`).
+The host serves each asker's asks from a bounded queue: the asker's world is ready (an ask that comes before
+it waits), its player alive and the ATM within reach (`IntentTarget`). A withdrawal is priced with the host's
+own screen against its own balance, and the list must be the host's (its length and a hash of its names); the
+host takes the price and runs the ATM's withdraw, so the bills are the host's props. The game's ATM pockets
+each bill for a player standing at it; a client's puppet has no game mode and pockets none, so a client's
+bills stand by the ATM for it to take.
 
-A deposit's bill is read from the host's record of the asker's hand; the host runs the ATM's own deposit for
-the asker's puppet and grants only when its balance rose, once for each hold. A refusal is counted by reason
-and answered with the host's balance, or with a deposit's refusal. Like the vending coin, a deposit trusts the
-hand lane's record, which a modified client states.
+A deposit is agreed, then destroyed, then paid. The host judges the bill its record of the asker's hand held as
+the ask arrived, once for each hold, and only agrees. The guest destroys that bill if its hand still holds it
+and says which (`AtmAsk` `Spent`); a bill put away or dropped meanwhile is kept and pays nothing. On a
+destroyed bill the host runs the ATM's own deposit for the guest's puppet, and credits the agreed price if the
+ATM or the body is gone or the balance did not rise. A guest who leaves between destroying a bill and the host
+hearing of it loses that bill's points. A refusal is counted by reason and answered with the host's balance, or
+with a deposit's refusal.
 
-`[V]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|twice|forge`, `rig: VERDICT atm`; reds `atm_intent_off`,
+`[?]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|twice|forge`, `rig: VERDICT atm`; reds `atm_intent_off`,
 `atm_spend_off`, `atm_list_check_off`).
 
 ### The loose parts
@@ -317,7 +320,7 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 | an achievement's or advancement's award | the host | a client claims the entry by name; the host pays its own table's award once per save |
 | an order | the client names the row; the host performs and prices | an intent |
 | a coin gun sale | the client names the prop; the host prices, mints and destroys | an ask; the client sells nothing itself |
-| an ATM withdrawal or deposit | the host prices, takes or pays, and runs the ATM | an intent; a deposit is answered |
+| an ATM withdrawal or deposit | the host prices, takes or pays, and runs the ATM | an intent; a deposit is agreed, then paid on the asker's word |
 | a device's floppy slot | the host | a 1 Hz digest-gated poll; a peer claims the outcome of its own insert or eject, and the host's canonical is the answer |
 | the reset of the computer's loose parts | the host | a client asks, the host performs; the parts it moved stream until they rest |
 
@@ -335,7 +338,7 @@ with its holder (`coop/interactables/laptop_parts_reset`) `[V]` by the drills `p
 | `OrderRequest`, `OrderRefused` | a client to the host; the host to one client | the items by row; a refusal and its reason |
 | `OrderQueue` | the host to all | a change to the delivery queue: a reset, an order queued (its items by row or by class), the first one taken off |
 | `CoinGunSell`, `CoinGunResult`, `CoinCollect` | a client to the host; the host to one client; a client to the host | the prop's key and the ask's number; the outcome; a coin the client tripped |
-| `AtmAsk`, `AtmAnswer` | a client to the host; the host to one client | an ATM's place and a deposit's number or a withdrawal's counts; a deposit's grant or refusal |
+| `AtmAsk`, `AtmAnswer` | a client to the host; the host to one client | an ATM's place and a deposit's number or a withdrawal's counts, or the word that a bill was destroyed; a deposit's grant or refusal |
 | `FloppySlotState` | a peer to the host with a claim; the host to all with the canonical | one device's slot, or a set of them -- the server boxes' and the laptop's: the type, the writes, the rows and the save JSON, and the laptop's generation |
 
 ## Late join
