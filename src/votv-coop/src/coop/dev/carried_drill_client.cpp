@@ -39,7 +39,7 @@ namespace RV = coop::rig_verdict;
 namespace DC = coop::dev::drill_chat;
 
 
-enum class Step : uint8_t { Settle, HandShown, HandGone, Find, Arm, Wear, Pocket, PocketWait, Read, Send, Flush, Back, Done };
+enum class Step : uint8_t { Settle, HandShown, HandGone, Find, Arm, Wear, Worn, Pocket, PocketWait, Read, Send, Flush, Back, Done };
 Step     g_step = Step::Settle;
 uint64_t g_stepMs = 0;
 uint64_t g_nextMs = 0;
@@ -251,8 +251,8 @@ void StepFind() {
             found.worn ? "found" : "not found", found.pocket ? "found" : "not found");
 }
 
-// The pack's own `equip`: getData, the gamemode's AddEquipment, and the actor gone when that took it. All inside the call,
-// so the equipment is read right after.
+// The pack's own `equip`. The host's copy of a pack is asked of the host (coop/props/pack_handover), so the equipment holds
+// it a round trip later.
 void StepWear() {
     void* pack = g_worn.Get();
     if (!pack) { End(RV::Outcome::Invalid, "the backpack's mirror died before it was worn"); return; }
@@ -260,9 +260,15 @@ void StepWear() {
         End(RV::Outcome::Invalid, "the pack's own equip did not run");
         return;
     }
+    Next(Step::Worn);
+}
+
+void StepWorn() {
     ue_wrap::inventory::PlayerInventory now;
-    if (!ue_wrap::inventory::ReadAll(now)) { End(RV::Outcome::Invalid, "the equipment did not read after the equip"); return; }
-    if (!WornPack(now)) {
+    const bool read = ue_wrap::inventory::ReadAll(now);
+    if (!read || !WornPack(now)) {
+        if (!Expired(kStepBoundMs)) return;
+        if (!read) { End(RV::Outcome::Invalid, "the equipment did not read after the equip"); return; }
         int empty = 0;
         for (const auto& e : now.equipment)
             if (e.data.className.empty()) ++empty;
@@ -385,6 +391,7 @@ void ClientTick(coop::net::Session* s) {
     case Step::Find:       StepFind(); return;
     case Step::Arm:        TakeClientTick(); return;
     case Step::Wear:       StepWear(); return;
+    case Step::Worn:       StepWorn(); return;
     case Step::Pocket:     StepPocket(); return;
     case Step::PocketWait:
         if (coop::prop_act_request::dev::PendingId() == 0) Next(Step::Read);
