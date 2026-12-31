@@ -143,7 +143,7 @@ sg::Verdict OnCrowbarPre(const sg::Call& c) {
 
 // CLIENT: a host prop's copy takes no damage of its own: the host's health breaks it, and its joints arrive as PryState.
 sg::Verdict OnDoDamagePre(const sg::Call& c) {
-    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::jointed_damage_off);  // the red
+    static const bool off = coop::config::ResolveEnum(coop::config_registry::rows::jointed_damage_off) == "1";  // the red
     auto* s = LaneSession();
     if (off || !s || s->role() != coop::net::Role::Client || !PP::HasJoints(PP::KindOf(c.object)) || KeyOf(c.object).empty())
         return sg::Verdict::Run;

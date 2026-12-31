@@ -25,6 +25,7 @@
 #include "ue_wrap/engine/engine.h"
 
 #include <cstdint>
+#include <string>
 
 namespace coop::hit_target_prop {
 namespace {
@@ -125,9 +126,11 @@ bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& ju
     // whose break reaches every copy as its joints (coop/props/prop_pry_sync), and no copy is elected. Only that one:
     // doDamage does nothing for a piece already loose, and a radiator or a security TV override it with an empty body,
     // so a swing at any of those moves the prop like any other and takes the election below.
-    static const bool fixtureOff = coop::config::ResolveFlag(coop::config_registry::rows::jointed_damage_off);
-    if (!fixtureOff && ue_wrap::prop_pry::KindOf(prop) == ue_wrap::prop_pry::Kind::Fixture &&
-        ue_wrap::prop::IsStatic(prop)) {
+    // [dev] the jointed damage drill's reds: 1 leaves the branch out, forced puts every jointed prop in it.
+    static const std::string red = coop::config::ResolveEnum(coop::config_registry::rows::jointed_damage_off);
+    const ue_wrap::prop_pry::Kind kind = ue_wrap::prop_pry::KindOf(prop);
+    const bool fixture = kind == ue_wrap::prop_pry::Kind::Fixture && ue_wrap::prop::IsStatic(prop);
+    if (red != "1" && (fixture || (red == "forced" && ue_wrap::prop_pry::HasJoints(kind)))) {
         const bool ran = ue_wrap::prop_pry::CallDoDamage(prop, judged.damage);
         UE_LOGI("hit_target_prop: slot %u's swing at jointed eid=%u: %.1f damage on the host's copy (ran=%d)",
                 static_cast<unsigned>(slot), static_cast<unsigned>(eid), judged.damage, ran ? 1 : 0);
