@@ -7,6 +7,7 @@
 
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/drill_ground.h"  // Settle, Stable, Quiet
 #include "coop/dev/drill_hand.h"  // PressFire
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_waits.h"
@@ -14,7 +15,9 @@
 #include "coop/interactables/physmods_ask.h"
 #include "coop/interactables/physmods_panels.h"
 #include "coop/interactables/physmods_sync.h"
+#include "coop/net/protocol.h"  // ModuleReason
 #include "coop/player/players_registry.h"
+#include "coop/props/hand_give.h"  // dev::KeepInGrip
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
 
@@ -36,6 +39,7 @@ namespace coop::dev::physmods_drill::detail {
 namespace {
 
 namespace D   = coop::director;
+namespace DG  = coop::dev::drill_ground;
 namespace DM  = coop::dev::drill_marker;
 namespace E   = ue_wrap::engine;
 namespace R   = ue_wrap::reflection;
@@ -45,7 +49,9 @@ constexpr uint64_t kAimMs = 700;       // the view turns and the look's trace fo
 constexpr uint64_t kBagReadMs = 200;   // the hand and bag are walked this often while waiting on them
 constexpr float kGripReachCm = 600.f;  // the module the host set down for this client
 constexpr float kStandReachCm = 50.f;
+constexpr uint64_t kThrowAimMs = 3000;  // a held body that still sways is thrown all the same
 constexpr float kApartCm = 80.f;       // the two clients stand this far apart
+constexpr float kOpenCm = 50.f;        // a stand is on a slot's open side when it is at least this far out of the desk
 
 // One word being done.
 struct Act {
@@ -57,11 +63,15 @@ struct Act {
     Ask::Asks before;
     int carried = 0;
     uint32_t flags = 0;
+    uint32_t calls = 0;       // the slot's plug calls here before the act
+    float nearest = 1.e9f;    // the thrown module's nearest to the slot, in cm
+    DG::Settle settle;
 };
 
 struct Guest {
     bool redsSent = false, ended = false, stuck = false;
     uint32_t read = 0, scanned = 0;
+    uint32_t abandon = 0;  // the marker behind the host's last Abandon: every word before it is over
     Act act;
 };
 Guest g;
@@ -85,27 +95,47 @@ void Report(coop::net::Session& s, void* me, int slot, uint32_t flags) {
     Say(s, Word::Done, flags);
 }
 
-// A walk to a stand `distCm` from the slot, on this client's side of it; the second client's stands beside the first's.
+// A walk to a stand `distCm` from the slot, the second client's beside the first's. A desk's slot opens to the back of the
+// desk, so the stand is there, where a drop and a throw can reach it. With no floor or no way there it is on this client's
+// side: the desk is then between the player and the slot, and a throw does not reach.
 bool Stand(coop::net::Session& s, void* me, int slot, float distCm) {
     Act& a = g.act;
     if (!a.walk) {
-        ue_wrap::FVector at{}, mine{}, stand{};
+        ue_wrap::FVector at{}, mine{}, stand{}, facing{};
         if (!SlotAt(slot, at) || !E::TryGetActorLocation(me, mine)) return false;
-        float dx = mine.X - at.X, dy = mine.Y - at.Y;
+        const bool open = a.sub == 0 && SlotFacing(slot, facing);
+        float dx = open ? facing.X : mine.X - at.X, dy = open ? facing.Y : mine.Y - at.Y;
         const float len = std::sqrt(dx * dx + dy * dy);
-        if (len > 1.f) { dx /= len; dy /= len; } else { dx = 1.f; dy = 0.f; }
+        if (len > 1.e-3f) { dx /= len; dy /= len; } else { dx = 1.f; dy = 0.f; }
         const float side = MySlot() == 2 ? kApartCm : 0.f;
         const ue_wrap::FVector want{at.X + dx * distCm - dy * side, at.Y + dy * distCm + dx * side, at.Z};
-        if (!E::ProjectToNav(me, want, ue_wrap::FVector{150.f, 150.f, 250.f}, &stand)) {
-            Stuck(s, Word::Stand, "no NavMesh stand before the desk");
+        const bool floor = E::ProjectToNav(me, want, ue_wrap::FVector{150.f, 150.f, 250.f}, &stand);
+        if (!floor || (open && (stand.X - at.X) * dx + (stand.Y - at.Y) * dy < kOpenCm)) {
+            if (open) {
+                UE_LOGW("[MODULES-DRILL] no floor on the open side of slot %d: the stand is on this client's side", slot);
+                a.sub = 1;
+            } else {
+                Stuck(s, Word::Stand, "no NavMesh stand before the desk");
+            }
             return false;
         }
+        UE_LOGI("[MODULES-DRILL] the stand for slot %d at (%.1f, %.1f, %.1f) is (%.1f, %.1f, %.1f), %hs", slot, at.X, at.Y,
+                at.Z, stand.X, stand.Y, stand.Z, open ? "on its open side" : "on this client's side");
         a.walk = D::StartBackgroundWalk(stand, kStandReachCm, 180);
         return false;
     }
     const int state = a.walk->state.load();
-    if (state == 2) Stuck(s, Word::Stand, a.walk->goal.failReason);
-    return state == 1;
+    if (state != 2) return state == 1;
+    ue_wrap::FVector facing{};
+    if (a.sub == 0 && SlotFacing(slot, facing)) {
+        UE_LOGW("[MODULES-DRILL] no way to the open side of slot %d (%hs): the stand is on this client's side", slot,
+                a.walk->goal.failReason);
+        a.walk.reset();
+        a.sub = 1;
+        return false;
+    }
+    Stuck(s, Word::Stand, a.walk->goal.failReason);
+    return false;
 }
 
 // The host's set-down module of `type` taken into the grip: false while it is not yet here or the grab still works.
@@ -138,6 +168,14 @@ bool Aimed(void* me, int slot) {
     return Now() - a.since >= kAimMs;
 }
 
+// The flags of an ask the host refused.
+uint32_t Refusal(uint8_t reason) {
+    using Why = coop::net::ModuleReason;
+    UE_LOGI("[MODULES-DRILL] the host refused this client's ask, reason %u", reason);
+    const Why why = static_cast<Why>(reason);
+    return why == Why::Filled || why == Why::Gone ? kRefused : kRefused | kUnfit;
+}
+
 // A module let go at a slot is done with when the host answered its ask, or when it can no longer be asked for: it got
 // its id and no ask went, it ended while it waited for its id, or the slot filled with no ask of this client's.
 bool LetGoDone(int slot, bool timed) {
@@ -148,7 +186,7 @@ bool LetGoDone(int slot, bool timed) {
     const bool noId = item && coop::element::Registry::Get().EidForActor(item) == coop::element::kInvalidId;
     if (now.answered > a.before.answered) {
         if (noId) a.flags |= kLeftBehind;
-        if (now.reason != 0) a.flags |= kRefused;
+        if (now.reason != 0) a.flags |= Refusal(now.reason);
         if (timed && a.filled && a.emptied && now.reason == 0)
             UE_LOGI("[MODULES-DRILL] use from the hand on slot %d: filled %llu ms after the press; the hand was empty "
                     "%llu ms before it", slot, static_cast<unsigned long long>(a.filled - a.pressed),
@@ -169,7 +207,20 @@ bool LetGoDone(int slot, bool timed) {
     return true;
 }
 
-// The hand's module used on the slot (`use`), or dropped by the game's drop with the player looking at it.
+// Where the dropped module stands, how far from its slot, and whether the slot's touch reached the plug. False when it
+// never did: the touch is reported inside the move, so it is over once the drop has returned.
+bool Touched(int slot, void* item, uint32_t calls, uint32_t waited) {
+    ue_wrap::FVector at{}, stands{};
+    const bool read = SlotAt(slot, at) && item && E::TryGetActorLocation(item, stands);
+    const float dx = stands.X - at.X, dy = stands.Y - at.Y, dz = stands.Z - at.Z;
+    UE_LOGI("[MODULES-DRILL] drop onto slot %d at (%.1f, %.1f, %.1f): the module stands at (%.1f, %.1f, %.1f), %.1f cm "
+            "from it; the plug ran %u time(s) here, %u wait(s) for an id",
+            slot, at.X, at.Y, at.Z, stands.X, stands.Y, stands.Z,
+            read ? std::sqrt(dx * dx + dy * dy + dz * dz) : -1.f, calls, waited);
+    return calls != 0;
+}
+
+// The hand's module used on the slot (`use`), or dropped into the slot's trigger.
 bool LetGo(coop::net::Session& s, void* me, int slot, bool use) {
     Act& a = g.act;
     const Word word = use ? Word::Use : Word::Drop;
@@ -184,28 +235,56 @@ bool LetGo(coop::net::Session& s, void* me, int slot, bool use) {
         }
         a.before = Ask::Read();
         a.pressed = Now();
-        if (!(use ? UseHeld(slot, me) : DropHeld(me))) {
+        const uint32_t calls = coop::physmods_sync::dev::PlugCalls(slot);
+        if (!(use ? UseHeld(slot, me) : DropInto(me, slot))) {
             Stuck(s, word, "the call did not run");
             return false;
         }
         if (!HandByte(me)) a.emptied = Now();
         a.item.Set(E::ReadMainPlayerDroppedItem(me));
+        if (!use && !Touched(slot, a.item.Get(), coop::physmods_sync::dev::PlugCalls(slot) - calls,
+                             Ask::Read().waited - a.before.waited)) {
+            Stuck(s, word, "the module dropped into the slot never touched it");
+            return false;
+        }
         a.sub = 1;
         return false;
     }
     return LetGoDone(slot, use);
 }
 
-// The gripped module put to the slot: the call the slot's overlap makes for what touches it.
+// The grip taken, with what stood before it: the held module can touch a slot by itself from then on.
+bool TakenUp(coop::net::Session& s, void* me, int slot, uint8_t type, Word word) {
+    Act& a = g.act;
+    if (!a.grab) {
+        a.before = Ask::Read();
+        a.calls = coop::physmods_sync::dev::PlugCalls(slot);
+    }
+    return Gripped(s, me, type, word);
+}
+
+// An ask of this act went for a touch of another slot than the one meant.
+bool AskedElsewhere(int slot) {
+    return Ask::Read().asked != g.act.before.asked && coop::physmods_sync::dev::PlugCalls(slot) == g.act.calls;
+}
+
+// The gripped module put to the slot. On the slot's open side the grip holds it into the trigger, and that touch is the
+// act; where it does not, the call the slot's overlap makes for what touches it.
 bool Carry(coop::net::Session& s, void* me, int slot, uint8_t type) {
     Act& a = g.act;
     if (a.sub == 0) {
-        if (Gripped(s, me, type, Word::Carry)) a.sub = 1;
+        if (TakenUp(s, me, slot, type, Word::Carry)) a.sub = 1;
         return false;
     }
     if (a.sub == 1) {
+        if (Ask::Read().asked != a.before.asked) {
+            if (AskedElsewhere(slot)) a.flags |= kAstray;
+            UE_LOGI("[MODULES-DRILL] carry into slot %d: the held module touched %hs and asked", slot,
+                    (a.flags & kAstray) ? "another slot" : "it by itself");
+            a.sub = 2;
+            return false;
+        }
         if (!Aimed(me, slot)) return false;
-        a.before = Ask::Read();
         if (!PlugModuleInto(a.item.Get(), slot, me)) {
             Stuck(s, Word::Carry, "the slot's plug did not run on the gripped module");
             return false;
@@ -215,28 +294,93 @@ bool Carry(coop::net::Session& s, void* me, int slot, uint8_t type) {
     }
     const Ask::Asks now = Ask::Read();
     if (now.answered <= a.before.answered) return false;
-    if (now.reason != 0) a.flags |= kRefused;
+    if (now.reason != 0) a.flags |= Refusal(now.reason);
     if (a.item.Get() && Grip(me) == a.item.Get()) D::CallOnPlayer(me, L"dropGrabObject");
     return true;
 }
 
-// The gripped module thrown at the slot by the fire key, the player looking at it.
+// The gripped module thrown at the slot by the fire key. The game throws along the view and the held body hangs below
+// the eye, so the view is turned along the line from the body to the slot until the body hangs still. The act ends on
+// the host's answer, on a touch no ask went for, or on the module's rest with the slot never touched.
 bool Throw(coop::net::Session& s, void* me, int slot, uint8_t type) {
     Act& a = g.act;
     if (a.sub == 0) {
-        if (Gripped(s, me, type, Word::Throw)) a.sub = 1;
+        if (TakenUp(s, me, slot, type, Word::Throw)) a.sub = 1;
         return false;
     }
-    if (!Aimed(me, slot)) return false;
-    if (!coop::dev::drill_hand::PressFire(me) || (a.item.Get() && Grip(me) == a.item.Get())) {
-        Stuck(s, Word::Throw, "the fire key did not throw it");
+    void* const item = a.item.Get();
+    ue_wrap::FVector at{}, stands{};
+    const bool read = item && SlotAt(slot, at) && E::TryGetActorLocation(item, stands);
+    if (a.sub == 1) {
+        if (!read || Ask::Read().asked != a.before.asked) {
+            Stuck(s, Word::Throw, "the module was gone or had touched a slot before it was thrown");
+            return false;
+        }
+        const ue_wrap::FVector eye = E::GetCameraLocation();
+        LookAtPoint(me, ue_wrap::FVector{eye.X + at.X - stands.X, eye.Y + at.Y - stands.Y, eye.Z + at.Z - stands.Z});
+        if (!a.since) a.since = Now();
+        const bool still = DG::Stable(a.settle, stands, /*bodyAtRest=*/true);
+        if (Now() - a.since < (still ? kAimMs : kThrowAimMs)) return false;
+        if (!coop::dev::drill_hand::PressFire(me) || Grip(me) == item) {
+            Stuck(s, Word::Throw, "the fire key did not throw it");
+            return false;
+        }
+        UE_LOGI("[MODULES-DRILL] thrown at slot %d at (%.1f, %.1f, %.1f) from (%.1f, %.1f, %.1f), the body %hs", slot, at.X,
+                at.Y, at.Z, stands.X, stands.Y, stands.Z, still ? "hung still" : "still swayed");
+        DG::Restart(a.settle);
+        a.sub = 2;
         return false;
     }
+    if (read) {
+        const float dx = stands.X - at.X, dy = stands.Y - at.Y, dz = stands.Z - at.Z;
+        a.nearest = (std::min)(a.nearest, std::sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    const Ask::Asks now = Ask::Read();
+    const uint32_t calls = coop::physmods_sync::dev::PlugCalls(slot) - a.calls;
+    const bool asked = now.asked != a.before.asked;
+    if (asked && now.answered <= a.before.answered) return false;  // the answer is on its way
+    if (AskedElsewhere(slot)) a.flags |= kAstray;
+    else if (asked && now.reason != 0) a.flags |= Refusal(now.reason);
+    else if (!asked && calls) a.flags |= kBoundNoAsk;
+    else if (!asked && read) {
+        if (!DG::Stable(a.settle, stands, DG::Quiet(item))) return false;
+        a.flags |= kAstray;
+    }
+    UE_LOGI("[MODULES-DRILL] the module thrown at slot %d came within %.1f cm; the plug ran %u time(s) here, asks %u, "
+            "answers %u, the last reason %u", slot, a.nearest, calls, now.asked - a.before.asked,
+            now.answered - a.before.answered, now.reason);
     return true;
 }
 
-// This player's E on the slot: the module comes to the hand, or the host refuses and nothing comes.
-bool Take(coop::net::Session& s, void* me, int slot) {
+// The module just taken, still in the grip as a full bag or a refused hold leaves it, touches the slot it came out of: the
+// slot is held for this player, so nothing is asked and it goes on into the hand.
+bool TouchTaken(coop::net::Session& s, void* me, int slot) {
+    Act& a = g.act;
+    void* const item = Grip(me);
+    if (!item) return false;
+    coop::hand_give::dev::KeepInGrip(false);
+    const uint32_t calls = coop::physmods_sync::dev::PlugCalls(slot), asked = Ask::Read().asked;
+    const bool put = PutBefore(item, slot);
+    const bool again = Ask::Read().asked != asked;
+    UE_LOGI("[MODULES-DRILL] the taken module, in the grip, put back to slot %d: the plug ran %u time(s) here, asked %d",
+            slot, coop::physmods_sync::dev::PlugCalls(slot) - calls, again ? 1 : 0);
+    if (!put || coop::physmods_sync::dev::PlugCalls(slot) == calls) {
+        Stuck(s, Word::Take, "the gripped module did not touch the slot it came out of");
+        return false;
+    }
+    bool took = false;
+    if (!again && !E::CallMainPlayerHoldObject(me, item, took)) {
+        Stuck(s, Word::Take, "the taken module's hold did not run");
+        return false;
+    }
+    a.sub = 2;
+    a.since = Now();
+    return false;
+}
+
+// This player's E on the slot: the module comes to the hand, or the host refuses and nothing comes. With `touch` the
+// module touches the slot again on its way.
+bool Take(coop::net::Session& s, void* me, int slot, bool touch) {
     Act& a = g.act;
     if (a.sub == 0) {
         if (SlotByte(slot) == 0) {
@@ -245,6 +389,7 @@ bool Take(coop::net::Session& s, void* me, int slot) {
         }
         a.before = Ask::Read();
         a.carried = Carried();
+        coop::hand_give::dev::KeepInGrip(touch);
         if (!PressSlot(slot, me)) {
             Stuck(s, Word::Take, "the press did not run");
             return false;
@@ -259,10 +404,11 @@ bool Take(coop::net::Session& s, void* me, int slot) {
             if (now.asked == a.before.asked) Stuck(s, Word::Take, "the press sent no ask");
             return false;
         }
-        a.sub = now.reason == 0 && now.eid ? 2 : 3;
+        a.sub = now.reason == 0 && now.eid ? touch ? 4 : 2 : 3;
         a.since = Now();
         return false;
     }
+    if (a.sub == 4) return TouchTaken(s, me, slot);
     if (a.sub == 2) {
         // The give ends with the module in the hand or bag and nothing gripped, with the slot filled again, or with
         // the answer to an ask after the take's own: the module was asked into a slot.
@@ -307,6 +453,21 @@ bool Clear(coop::net::Session& s, void* me) {
     return !HandByte(me);
 }
 
+// The act under way given up: true once its walk is cancelled, nothing is gripped and every ask of this client is
+// answered, so a late answer is not taken for the next act's.
+bool GivenUp(void* me) {
+    if (g.act.walk) D::CancelBackgroundWalk(*g.act.walk);
+    g.act.walk.reset();
+    g.act.grab.reset();
+    coop::hand_give::dev::KeepInGrip(false);
+    if (Grip(me)) {
+        D::CallOnPlayer(me, L"dropGrabObject");
+        return false;
+    }
+    const Ask::Asks now = Ask::Read();
+    return now.answered >= now.asked;
+}
+
 // One of the host's words: true once it is done. `slot` is left the wire slot the report speaks of.
 bool Do(coop::net::Session& s, void* me, Word word, uint32_t value, int& slot) {
     slot = static_cast<int>(value & 0xFFu);
@@ -319,7 +480,7 @@ bool Do(coop::net::Session& s, void* me, Word word, uint32_t value, int& slot) {
     case Word::Drop: return LetGo(s, me, slot, false);
     case Word::Carry: return Carry(s, me, slot, static_cast<uint8_t>(high));
     case Word::Throw: return Throw(s, me, slot, static_cast<uint8_t>(high));
-    case Word::Take: return Take(s, me, slot);
+    case Word::Take: return Take(s, me, slot, high != 0);
     case Word::Clear: slot = kA; return Clear(s, me);
     default: return true;
     }
@@ -330,13 +491,15 @@ bool Do(coop::net::Session& s, void* me, Word word, uint32_t value, int& slot) {
 void GuestTick(coop::net::Session& s) {
     const uint32_t count = DM::Count(DM::Tag::kModules);
     for (; g.scanned < count; ++g.scanned) {
-        if (static_cast<Word>(DM::TokenAt(DM::Tag::kModules, g.scanned) >> 24) != Word::Ended) continue;
+        const Word word = static_cast<Word>(DM::TokenAt(DM::Tag::kModules, g.scanned) >> 24);
+        if (word == Word::Abandon) g.abandon = g.scanned + 1;
+        if (word != Word::Ended) continue;
         g.ended = true;  // the run's end wins over the word being done
         if (g.act.walk) D::CancelBackgroundWalk(*g.act.walk);
         return;
     }
     void* const me = coop::players::Registry::Get().Local();
-    if (g.ended || g.stuck) return;
+    if (g.ended) return;
     if (!me || !coop::net_pump::HasAnnouncedWorldReady() ||
         coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle) {
         g_waits.For("this client's body and world");
@@ -345,6 +508,22 @@ void GuestTick(coop::net::Session& s) {
     if (!g.redsSent) {
         g.redsSent = true;
         Say(s, Word::Reds, LocalReds());
+    }
+    if (g.abandon > g.read) {
+        if (!GivenUp(me)) {
+            g_waits.For("the end of the act given up");
+            return;
+        }
+        g_waits.Over();
+        Report(s, me, kA, kAbandoned);
+        g.act = Act{};
+        g.stuck = false;
+        g.read = g.abandon;
+        return;
+    }
+    if (g.stuck) {
+        g_waits.For("the host to give up the step");
+        return;
     }
     if (g.read >= count) {
         g_waits.For("the host's next word");
@@ -369,6 +548,7 @@ void GuestTick(coop::net::Session& s) {
 
 void GuestReset(uint32_t fromMarker) {
     if (g.act.walk) D::CancelBackgroundWalk(*g.act.walk);
+    coop::hand_give::dev::KeepInGrip(false);
     g = Guest{};
     g.read = g.scanned = fromMarker;
 }

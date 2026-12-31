@@ -13,8 +13,10 @@
 
 #include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/desk/analog_desk.h"
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/phys_mods.h"
 #include "ue_wrap/engine/engine.h"
@@ -23,6 +25,7 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
 
+#include <cmath>
 #include <set>
 #include <string>
 
@@ -33,6 +36,7 @@ namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
 namespace PM = ue_wrap::phys_mods;
 namespace CD = ue_wrap::console_desk;
+namespace AD = ue_wrap::analog_desk;
 namespace DM = coop::dev::drill_marker;
 
 constexpr int kTypeProbe = 64;  // the game's module types lie below this
@@ -101,7 +105,9 @@ uint8_t HandByte(void* player) {
 
 void* Grip(void* player) {
     E::MainPlayerGrabState hands{};
-    return player && E::ReadMainPlayerGrabState(player, hands) ? hands.grabbingActor : nullptr;
+    // The game's own pointer outlives a module the host ended, until the collector clears it.
+    if (!player || !E::ReadMainPlayerGrabState(player, hands) || !hands.grabbingActor) return nullptr;
+    return R::IsLive(hands.grabbingActor) ? hands.grabbingActor : nullptr;
 }
 
 int Carried() {
@@ -156,6 +162,15 @@ bool SlotAt(int slot, ue_wrap::FVector& at) {
     return component && E::TryGetComponentLocation(component, at);
 }
 
+bool SlotFacing(int slot, ue_wrap::FVector& out) {
+    void* const component = slot < PM::kSlots ? ComponentOf(slot) : nullptr;
+    ue_wrap::FRotator turn{};
+    if (!component || !E::TryGetComponentWorldRotation(component, turn)) return false;
+    const float yaw = turn.Yaw * 3.14159265f / 180.f;
+    out = ue_wrap::FVector{std::cos(yaw), std::sin(yaw), 0.f};
+    return true;
+}
+
 void KeepDeskCold() {
     void* const desk = CD::Instance();
     int32_t off = -1;
@@ -202,6 +217,38 @@ bool UseHeld(int slot, void* player) {
 bool DropHeld(void* player) {
     return player && E::InvokeMainPlayerSimulateDrop(player, /*dontWakeup=*/false, /*place=*/true,
                                                      /*dontCollect=*/true);
+}
+
+// The module moved before the slot, turned as the slot is, so it touches no neighbour. The engine reports the touch
+// inside the move, and the game's own overlap plugs it.
+bool PutBefore(void* module, int slot) {
+    constexpr float kBeforeCm = 20.f;  // the slot's trigger and the module are one mesh, 47 cm deep
+    void* const component = ComponentOf(slot);
+    ue_wrap::FVector at{}, facing{};
+    ue_wrap::FRotator turn{};
+    return module && component && SlotAt(slot, at) && SlotFacing(slot, facing) &&
+           E::TryGetComponentWorldRotation(component, turn) &&
+           E::SetActorLocationAndRotation(
+               module, ue_wrap::FVector{at.X + facing.X * kBeforeCm, at.Y + facing.Y * kBeforeCm, at.Z}, turn);
+}
+
+// What a player's drop or throw does when it reaches the slot before the module has its id: the hand's own drop, a new
+// actor, touching the slot's trigger while no peer knows it. The flight from the hand to the slot is what is cut short.
+bool DropInto(void* player, int slot) {
+    return DropHeld(player) && !HandByte(player) && PutBefore(E::ReadMainPlayerDroppedItem(player), slot);
+}
+
+// Before anyone joins, so each joiner reads it as the host's: a slot behind its plate is out of every module's reach.
+bool TakePlatesOff() {
+    void* const desk = AD::Find();
+    uint8_t bits = 0;
+    if (!AD::ReadPlates(desk, bits)) return false;
+    constexpr uint8_t kTwo = 0x3;  // the top left and the bottom left: on in the low half, unbolted in the high
+    const uint8_t now = static_cast<uint8_t>((bits & ~kTwo) | (kTwo << 4));
+    const bool ok = AD::WritePlateArrays(desk, now) && AD::CallUpdPanels(desk);
+    UE_LOGI("[MODULES-DRILL] the desk's plates were on=0x%x unbolted=0x%x, the two before its slots are off now (ok=%d)",
+            bits & 0xFu, bits >> 4, ok ? 1 : 0);
+    return ok;
 }
 
 uint32_t LocalReds() {

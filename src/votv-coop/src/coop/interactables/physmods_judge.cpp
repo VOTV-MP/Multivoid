@@ -15,8 +15,10 @@
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/hand_give.h"
+#include "coop/props/prop_drive_host.h"  // ClientSyncerOf
 #include "coop/props/prop_echo_suppress.h"  // MarkIncomingDestroy
 #include "coop/props/prop_hold.h"
+#include "coop/props/prop_syncer_host.h"  // AuthorsOrJustDid, kSyncerDistanceCm
 
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
@@ -36,7 +38,7 @@ namespace PS = coop::physmods_panels;
 namespace N  = coop::net;
 using Why = N::ModuleReason;
 
-constexpr float kReachCm = 400.f;  // a client's ask, from its eye to the slot, and to the prop
+constexpr float kReachCm = 400.f;  // a client's ask, from its eye to the slot, and to the prop; a flight's, prop to slot
 constexpr N::IntentBudget kAskBudget{4.f, 2.f};  // a sender's asks: four at once, two a second
 
 using Queue = coop::BodyAskQueue<N::PhysModsStatePayload>;
@@ -60,12 +62,31 @@ bool EyeOf(int sender, ue_wrap::FVector& eye) {
     return rp.valid() && rp.TryGetEyePosition(eye);
 }
 
-bool SeesSlot(int sender, const PS::Panel& panel, int i) {
-    ue_wrap::FVector eye{}, at{};
+bool SlotInReach(const ue_wrap::FVector& from, const PS::Panel& panel, int i) {
+    ue_wrap::FVector at{};
     void* const component = panel.component(i);
-    if (!component || !EyeOf(sender, eye) || !E::TryGetComponentLocation(component, at)) return false;
-    const float dx = eye.X - at.X, dy = eye.Y - at.Y, dz = eye.Z - at.Z;
+    if (!component || !E::TryGetComponentLocation(component, at)) return false;
+    const float dx = from.X - at.X, dy = from.Y - at.Y, dz = from.Z - at.Z;
     return dx * dx + dy * dy + dz * dz <= kReachCm * kReachCm;
+}
+
+bool SeesSlot(int sender, const PS::Panel& panel, int i) {
+    ue_wrap::FVector eye{};
+    return EyeOf(sender, eye) && SlotInReach(eye, panel, i);
+}
+
+// Whether the prop and the slot are the sender's to bring together. A module in the flight the sender's own throw or
+// kick gave it is measured where it flies, the host's copy at the last admitted row, and the sender may stand as far off
+// as a syncer may (coop/props/container_break judges a syncer's own break so). Any other by what a player reaches.
+bool InReach(const Ask& a, void* prop, const PS::Panel& panel, int i) {
+    const auto sender = static_cast<uint8_t>(a.slot);
+    const bool flies = coop::prop_syncer_host::AuthorsOrJustDid(a.p.eid, sender);
+    ue_wrap::FVector at{};
+    if (flies ? !E::TryGetActorLocation(prop, at) || !SlotInReach(at, panel, i) : !SeesSlot(a.slot, panel, i))
+        return false;
+    const float reach = flies ? coop::prop_syncer_host::kSyncerDistanceCm : kReachCm;
+    return coop::element::IntentTarget::ForClientIntent(*PS::Session(), sender, reach).Authorize(prop).outcome ==
+           coop::element::IntentOutcome::Ok;
 }
 
 // All reads first; then the slot is filled and the prop ended in one step. The type is read from the prop.
@@ -78,11 +99,10 @@ Why JudgePlug(const Ask& a) {
     void* const prop = coop::element::LivePropActor(static_cast<coop::element::ElementId>(a.p.eid));
     const uint8_t byte = PM::ModuleByte(prop);
     if (!byte || !panel->takes(byte)) return Why::Gone;
-    if (!SeesSlot(a.slot, *panel, i) ||
-        coop::element::IntentTarget::ForClientIntent(*PS::Session(), static_cast<uint8_t>(a.slot), kReachCm)
-                .Authorize(prop).outcome != coop::element::IntentOutcome::Ok)
-        return Why::OutOfReach;
-    if (coop::prop_hold::WhoHolds(prop, a.slot) != coop::prop_hold::Holder::None) return Why::Held;
+    if (!InReach(a, prop, *panel, i)) return Why::OutOfReach;
+    const uint8_t syncer = coop::prop_drive_host::ClientSyncerOf(a.p.eid);  // another client's flight is that client's
+    if (coop::prop_hold::WhoHolds(prop, a.slot) != coop::prop_hold::Holder::None || (syncer && syncer != a.slot))
+        return Why::Held;
     if (arr[i]) return Why::Filled;
     if (panel->hot()) return Why::Busy;
     uint8_t before[PS::kWireSlots];

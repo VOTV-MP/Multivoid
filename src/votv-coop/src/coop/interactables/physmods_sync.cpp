@@ -103,17 +103,17 @@ void* PluggedInto(const sg::Call& call) { return ObjectParam(call, call.tag == k
 sg::Verdict OnEditPre(const sg::Call& call) {
     auto* s = Session();
     const bool plug = call.tag == kTagPlug || call.tag == kTagRadarPlug;
+    if (plug) {
+        const int slot = SlotOfComponent(PluggedInto(call));
+        if (slot >= 0) ++g_plugCalls[slot];
+    }
     if (s && s->role() == N::Role::Client) {
         if (!s->connected()) return sg::Verdict::Run;
         if (!plug) return coop::physmods_ask::OnPress(call);
         return coop::physmods_ask::OnPlug(ObjectParam(call, call.tag == kTagPlug ? L"holdActor" : L"upgrade"),
                                           PluggedInto(call));
     }
-    if (plug) {
-        const int slot = SlotOfComponent(PluggedInto(call));
-        if (slot >= 0) ++g_plugCalls[slot];
-        if (coop::physmods_judge::MakingModule::Active()) return sg::Verdict::Cancel;
-    }
+    if (plug && coop::physmods_judge::MakingModule::Active()) return sg::Verdict::Cancel;
     DropFrom(call.depth);
     InFlight f{call.depth, call.stack, {}};
     if (ReadPanels(f.before)) g_inFlight.push_back(f);

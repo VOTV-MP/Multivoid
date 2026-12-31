@@ -39,7 +39,7 @@ bool IsUnpanelledModuleClass(void* cls);
 namespace dev {   // the module drill reads these; counted always
 // The canonical arrays written into this peer's desk.
 uint64_t CanonicalsAdopted();
-// HOST: the calls of a panel's plug function that ran here on wire slot `slot`.
+// The calls of a panel's plug function that reached this peer on wire slot `slot`, whatever was answered to them.
 uint32_t PlugCalls(int slot);
 }  // namespace dev
 

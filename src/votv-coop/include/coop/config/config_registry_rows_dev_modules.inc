@@ -21,7 +21,7 @@ CFG_FLAG(module_birth_touch, "module_birth_touch", "dev", false, "VOTVCOOP_MODUL
     "it is being born, before it has an id, so the client's own module is ended with no ask and the drill must FAIL.")
 CFG_FLAG(module_ask_off, "module_ask_off", "dev", false, "VOTVCOOP_MODULE_ASK_OFF",
     "Developer red arm of the module drill (the clients): never set. A module let go at a slot is not asked for when it "
-    "gets its id, so the slot stays empty and the drill must FAIL.")
+    "gets its id, and one thrown or kicked into it is not either, so the slot stays empty and the drill must FAIL.")
 CFG_FLAG(module_guard_off, "module_guard_off", "dev", false, "VOTVCOOP_MODULE_GUARD_OFF",
     "Developer red arm of the module drill (the clients): never set. A slot just emptied is not held for the player who "
     "takes its module, so a grip that touches it asks to plug it back and the drill must FAIL. A run whose grip never "

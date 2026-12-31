@@ -51,6 +51,7 @@ std::vector<Owed> g_owed;                    // HOST: gives waiting for their pr
 std::vector<N::HandGivePayload> g_ready;     // CLIENT: given props bound here, not yet taken
 uint32_t g_lastGiveEid = 0;
 dev::Found g_lastFound;
+bool g_keepInGrip = false;  // [dev] the module drill's
 
 // The pile take drill reads how the copy was found; no other take pays for the reading.
 bool DrillArmed() {
@@ -134,7 +135,7 @@ bool Take(void* local, uint32_t eid, Into into) {
         return false;
     }
     UE_LOGI("hand_give: eid=%u taken into the hand", eid);
-    if (into == Into::Hand) IntoHand(local, actor, eid);
+    if (into == Into::Hand && !g_keepInGrip) IntoHand(local, actor, eid);
     return true;
 }
 
@@ -225,9 +226,11 @@ void OnDisconnect() {
     g_ready.clear();
     g_lastGiveEid = 0;
     g_lastFound = {};
+    g_keepInGrip = false;
 }
 
 namespace dev {
+void KeepInGrip(bool on) { g_keepInGrip = on; }
 uint32_t LastGiveEid() { return g_lastGiveEid; }
 size_t Waiting() { return g_owed.size(); }
 Found LastFound() { return g_lastFound; }

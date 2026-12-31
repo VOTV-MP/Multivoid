@@ -1,8 +1,8 @@
 // coop/interactables/physmods_ask.cpp -- see coop/interactables/physmods_ask.h.
 //
 // A module that touches a slot in the world is the host's to decide, by the game's own overlap in its world. A
-// client asks for three things its own player does: a module used from the hand, one it carries into a slot, and
-// one it has just let go of that has no id yet.
+// client asks for four things its own player does: a module used from the hand, one it carries into a slot, one it
+// has just let go of that has no id yet, and one in the flight its own throw or kick gave it.
 
 #include "coop/interactables/physmods_ask.h"
 
@@ -18,6 +18,8 @@
 #include "coop/props/prop_drop_intent.h"  // DropWouldBeSuppressed
 #include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn
 #include "coop/props/prop_lifecycle.h"  // ClientDestroyWindowOpen
+#include "coop/props/prop_syncer.h"  // AuthorsActorHere
+#include "coop/props/prop_throw.h"  // IsPending
 #include "coop/props/remote_prop.h"
 #include "l10n/l10n.h"
 
@@ -156,6 +158,12 @@ void DropForSlot(void* player, int slot) {
     Wait(item, slot);
 }
 
+// [dev] the red: a module let go, thrown or kicked is not asked for.
+bool AskOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::module_ask_off);
+    return s;
+}
+
 }  // namespace
 
 sg::Verdict OnPlug(void* module, void* component) {
@@ -177,11 +185,17 @@ sg::Verdict OnPlug(void* module, void* component) {
     const bool letGo = !inHand && eid == coop::element::kInvalidId &&
                        !coop::prop_echo_suppress::IsMirrorSpawn(module) &&
                        !coop::prop_drop_intent::DropWouldBeSuppressed();
+    // A module this player threw or kicked: the copy here is the one that flies. The host's is parked from the first row
+    // on, so its own touch comes only before that, and the ask is then refused as gone. A throw counts before its grant
+    // too, which a short flight overtakes. A flight that brushes two slots asks once (AskPlug goes by the id).
+    const bool flies = !inHand && !carried && eid != coop::element::kInvalidId &&
+                       (coop::prop_syncer::AuthorsActorHere(module) || coop::prop_throw::IsPending(module));
     // A hot panel's explosion is the game's for this player's own module; a copy moved by others hurts nobody here.
-    if (panel->hot()) return inHand || carried || letGo ? sg::Verdict::Run : sg::Verdict::Cancel;
+    if (panel->hot()) return inHand || carried || letGo || flies ? sg::Verdict::Run : sg::Verdict::Cancel;
     if (inHand) DropForSlot(player, slot);
     else if (letGo) Wait(module, slot);
-    else if (carried && eid != coop::element::kInvalidId) AskPlug(slot, static_cast<uint32_t>(eid));
+    else if ((carried && eid != coop::element::kInvalidId) || (flies && !AskOff()))
+        AskPlug(slot, static_cast<uint32_t>(eid));
     return sg::Verdict::Cancel;
 }
 
@@ -202,12 +216,11 @@ sg::Verdict OnPress(const sg::Call& call) {
 }
 
 void OnBound(uint32_t eid, void* actor) {
-    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::module_ask_off);  // [dev] the red
     for (size_t i = 0; i < g_waiting.size(); ++i) {
         if (!g_waiting[i].actor.Is(actor)) continue;
         const int slot = g_waiting[i].slot;
         g_waiting.erase(g_waiting.begin() + static_cast<std::ptrdiff_t>(i));
-        if (!s_off) AskPlug(slot, eid);
+        if (!AskOff()) AskPlug(slot, eid);
         return;
     }
 }
