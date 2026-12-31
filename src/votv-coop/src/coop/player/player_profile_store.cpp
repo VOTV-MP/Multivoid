@@ -35,7 +35,6 @@ using Clock = std::chrono::steady_clock;
 using files::FileText;
 using files::Keep;
 using files::KeepOriginalIn;
-using files::ParseBlobFile;
 using files::Slurp;
 
 // The newest profile per GUID this host session has been handed, and the copy of it taken the last
@@ -50,7 +49,7 @@ struct Held {
     bool                 uncut = false;     // gathered, no save has taken it yet
 };
 std::unordered_map<std::string, Held> g_held;
-std::unordered_set<std::string> g_quarantined;  // stored profile unreadable and not movable: never written over
+std::unordered_map<std::string, Why> g_quarantined;  // held back (HoldBack): never written over
 std::unordered_set<std::string> g_keepSaid;     // the copy of their old profile failed: said once
 
 // What the store knows of the world it keeps. What is held belongs to ONE loaded world: a new serial of the lineage means
@@ -96,6 +95,21 @@ AmendFn g_amender = nullptr;
 void Amended(const std::string& guid, std::vector<uint8_t>& blob) {
     if (!g_amender || g_quarantined.count(guid) || !coop::player_handshake::IsValidGuid(guid)) return;
     g_amender(guid, blob);
+}
+
+// What the host is told of a player held back; %1$s is the player's name.
+const char* HeldBackLine(Why why) {
+    switch (why) {
+    case Why::CannotOpen:
+        return l10n::T("The saved items of %1$s could not be opened. They start again, and nothing they carry will be "
+                       "saved in this session. The stored file is untouched.");
+    case Why::Newer:
+        return l10n::T("The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they "
+                       "carry will be saved in this session. Update Multivoid to get the items back.");
+    case Why::NotSetAside: break;
+    }
+    return l10n::T("The saved items of %1$s could not be read, and the old file could not be set aside. They start "
+                   "again, and nothing they carry will be saved in this session.");
 }
 
 // Whether the live world is one the store keeps sets for (not a mirror of another's). The first call that sees a new
@@ -203,17 +217,13 @@ fs::path PlayerFilePath(const std::string& guid) {
     return dir / (std::wstring(guid.begin(), guid.end()) + L".json");
 }
 
-bool ReadFile(const std::string& guid, std::vector<uint8_t>& outBlob) {
+files::Read ReadFile(const std::string& guid, std::vector<uint8_t>& outBlob) {
     const fs::path file = PlayerFilePath(guid);
-    if (file.empty()) return false;
-    if (ParseBlobFile(file, outBlob)) return true;
-    const fs::path bak = fs::path(file).concat(L".bak");
-    if (ParseBlobFile(bak, outBlob)) {
-        UE_LOGW("player_profile: recovered guid=%s inventory from .bak (primary corrupt)",
-                guid.c_str());
-        return true;
-    }
-    return false;
+    fs::path from;
+    const files::Read read = files::ReadProfile(file, outBlob, &from);
+    if (read == files::Read::Ok && from != file)
+        UE_LOGW("player_profile: recovered guid=%s inventory from .bak (the primary is bad or gone)", guid.c_str());
+    return read;
 }
 
 // The set goes where the world was saved (sets::Bring), and stands there from then on. Two names: `written` is the file
@@ -361,22 +371,34 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
         return Found::Yes;
     }
     if (!Ready(false)) return Found::Busy;
-    if (ReadFile(guid, outBlob)) {
-        Amended(guid, outBlob);
-        return Found::Yes;
+    switch (ReadFile(guid, outBlob)) {
+    case files::Read::Ok: Amended(guid, outBlob); return Found::Yes;
+    case files::Read::CannotOpen: return Found::Busy;
+    case files::Read::Bad: return Found::Unreadable;
+    case files::Read::Absent: break;
     }
-    const fs::path file = PlayerFilePath(guid);
-    std::error_code ec;
-    const bool onDisk = !file.empty() &&
-                        (fs::exists(file, ec) || fs::exists(fs::path(file).concat(L".bak"), ec));
-    return onDisk ? Found::Unreadable : Found::Absent;
+    return Found::Absent;
+}
+
+const char* HoldBack(const std::string& guid, Why why) {
+    See();
+    g_held.erase(guid);
+    const auto [held, first] = g_quarantined.emplace(guid, why);
+    if (first)
+        UE_LOGE("player_profile: guid=%s is held back for the rest of this hosted world (%s) -- nothing of this player "
+                "is held or written; its files stay as they are", guid.c_str(),
+                why == Why::Newer ? "a newer version wrote its profile"
+                : why == Why::CannotOpen ? "its stored profile cannot be opened"
+                                         : "its stored profile did not read and could not be moved aside");
+    return HeldBackLine(held->second);
 }
 
 const char* Quarantine(const std::string& guid) {
     See();
+    if (const auto held = g_quarantined.find(guid); held != g_quarantined.end()) return HeldBackLine(held->second);
     g_held.erase(guid);
     const fs::path file = PlayerFilePath(guid);
-    if (!file.empty() && !g_quarantined.count(guid)) {
+    if (!file.empty()) {
         // The name no longer ends in .json or .bak, so the set's copies and removals leave the files alone.
         const std::wstring aside = L".unread-" + std::to_wstring(
             std::chrono::duration_cast<std::chrono::seconds>(std::chrono::system_clock::now().time_since_epoch()).count());
@@ -404,12 +426,7 @@ const char* Quarantine(const std::string& guid) {
                            "the Multivoid folder.");
         }
     }
-    if (g_quarantined.insert(guid).second)
-        UE_LOGE("player_profile: the stored profile of guid=%s did NOT read and could not be moved aside -- "
-                "nothing of this player is held or written for the rest of this hosted world; its files stay "
-                "for recovery", guid.c_str());
-    return l10n::T("The saved items of %1$s could not be read, and the old file could not be set aside. They start "
-                   "again, and nothing they carry will be saved in this session.");
+    return HoldBack(guid, Why::NotSetAside);
 }
 
 bool KeepOriginal(const std::string& guid) {
@@ -423,10 +440,9 @@ bool KeepOriginal(const std::string& guid) {
         blob = held->second.blob;
         text = FileText(blob, held->second.nick);
     } else {
-        // The file that reads, as it stands: the primary, else its .bak.
-        fs::path source = file;
-        if (!ParseBlobFile(source, blob) && !ParseBlobFile(source.concat(L".bak"), blob)) source.clear();
-        if (!source.empty() && !Slurp(source, text)) text.clear();
+        // The file that reads, as it stands (files::ReadProfile).
+        fs::path source;
+        if (files::ReadProfile(file, blob, &source) == files::Read::Ok && !Slurp(source, text)) text.clear();
     }
     if (!file.empty() && !text.empty()) {
         fs::path kept;

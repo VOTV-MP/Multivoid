@@ -156,6 +156,7 @@ bool FitBytes(coop::player_profile::Profile& p, size_t bound, Taken& taken, std:
 
 Stored BringUp(const std::string& guid, std::vector<uint8_t>& blob, int& emptied) {
     emptied = 0;
+    if (!blob.empty() && blob.front() > W::kVersion) return Stored::Newer;  // the first byte is the version
     const auto retry = g_keepRetry.find(guid);
     if (retry != g_keepRetry.end() && std::chrono::steady_clock::now() < retry->second) return Stored::NotYet;
     coop::player_profile::Profile p;

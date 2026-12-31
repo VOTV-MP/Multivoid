@@ -21,6 +21,7 @@ enum class Stored {
     Converted,   // the bytes are now the current version
     NotYet,      // the hosted world has not listed its containers, or the old file could not be kept: ask again
     Unreadable,  // no version this build reads, or past the byte bound even with every container empty
+    Newer,       // written by a newer build: its files are to stay as they are
 };
 
 // The GObjStack slot each converted container of a profile took.

@@ -63,13 +63,15 @@ Clock::time_point g_lastHostTick{};
 
 // Host: the count a reader waits on rising (ProfilesReceived). Game thread.
 uint32_t g_profilesReceived  = 0;
-// Host: since when each slot's stored profile has waited for its conversion, and whether that was said.
+// Host: since when each slot's stored profile has waited for its conversion, and whether that was said; and since when it
+// has waited to be opened at all, past kOpenBound of which the joiner starts with the kit.
 struct Waiting {
     Clock::time_point since{};
     bool said = false;
-    bool busySaid = false;
+    Clock::time_point busySince{};
 };
 Waiting g_waiting[coop::net::kMaxPeers];
+constexpr auto kOpenBound = std::chrono::seconds(30);
 
 // The consumers of the received profiles (SubscribeProfileArrived); added once at install, game thread.
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
@@ -608,13 +610,20 @@ bool SendInventoryToSlot(int peerSlot) {
     namespace PS = coop::player_profile_store;
     namespace PC = coop::player_profile_convert;
     const PS::Found found = PS::Get(guid, blob);
-    if (found == PS::Found::Busy) {  // the loaded save's set is not reachable yet: asked again next second
-        Waiting& w = g_waiting[peerSlot];
-        if (!w.busySaid)
-            UE_LOGI("player_inventory: slot %d guid=%s -- the save's stored inventories are not reachable yet, waiting",
-                    peerSlot, guid.c_str());
-        w.busySaid = true;
-        return false;
+    // The loaded save's set is not reachable yet, or this player's file cannot be opened: the joiner waits, asked again by
+    // the next second's push; past the bound they are held back for this world and start with the kit.
+    Clock::time_point& busySince = g_waiting[peerSlot].busySince;
+    if (found == PS::Found::Busy) {
+        const Clock::time_point now = Clock::now();
+        if (busySince == Clock::time_point{}) {
+            busySince = now;
+            UE_LOGI("player_inventory: slot %d guid=%s -- the stored inventory cannot be opened yet, waiting", peerSlot,
+                    guid.c_str());
+        }
+        if (now - busySince < kOpenBound) return false;
+        PS::HoldBack(guid, PS::Why::CannotOpen);
+    } else {
+        busySince = {};
     }
     bool usable = false;
     if (found == PS::Found::Yes) {
@@ -649,6 +658,9 @@ bool SendInventoryToSlot(int peerSlot) {
             break;
         }
         case PC::Stored::Unreadable:
+            break;
+        case PC::Stored::Newer:
+            PS::HoldBack(guid, PS::Why::Newer);  // the line below says it, and moves no file
             break;
         }
     }
@@ -717,6 +729,7 @@ void OnDisconnect() {
     // fresh host push and never applies a stale inventory to a new world.
     coop::player_profile_store::Flush();
     PST::OnDisconnect();
+    for (Waiting& w : g_waiting) w = {};
     g_saidHash = 0;
     g_sentBytes = 0;
     PN::Reset();

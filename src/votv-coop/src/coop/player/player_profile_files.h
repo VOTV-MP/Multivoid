@@ -31,10 +31,21 @@ bool Slurp(const std::filesystem::path& file, std::string& bytes);
 // cut short is not the set, and a caller that removes what is "not in the set" must not act on one.
 bool ProfileFilesIn(const std::filesystem::path& dir, std::vector<std::filesystem::path>& out);
 
-// Parse one stored file into `outBlob`. Defensive against a hand edit: requires the magic, a
-// parseable hex blob and a matching FNV. False on any failure (the caller tries the .bak); never
-// throws, never returns unverified bytes.
+// What a read of a stored file came to. CannotOpen: it is there, or may be, and gives no bytes now. Bad: it opens and
+// is not a profile.
+enum class Read : uint8_t { Absent, Ok, CannotOpen, Bad };
+
+// Reads one stored file into `outBlob`. Defensive against a hand edit: requires the magic, a
+// parseable hex blob and a matching FNV. Never throws, never returns unverified bytes.
+Read ReadBlobFile(const std::filesystem::path& file, std::vector<uint8_t>& outBlob);
+
+// ReadBlobFile answered Ok.
 bool ParseBlobFile(const std::filesystem::path& file, std::vector<uint8_t>& outBlob);
+
+// The profile stored as `file`: the file itself, else its .bak when the file is bad or absent, never when it cannot be
+// opened. `readFrom`, when given, is the one that gave the blob.
+Read ReadProfile(const std::filesystem::path& file, std::vector<uint8_t>& outBlob,
+                 std::filesystem::path* readFrom = nullptr);
 
 // The text of a profile file holding `blob`.
 std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson);

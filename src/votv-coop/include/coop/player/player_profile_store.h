@@ -61,10 +61,11 @@ using AmendFn = bool (*)(const std::string& guid, std::vector<uint8_t>& blob);
 bool SetAmender(AmendFn fn);
 
 // The newest profile of `guid`: the one held in memory, else the file (FNV-verified, falling back
-// to the .bak of the last good file). A corrupt file never yields unverified bytes, and it is NOT
-// the same answer as no file: Absent is the first-join test, Unreadable is a returning player
-// whose profile is still on disk. Busy: the set of the loaded save is not reachable yet, ask again. HeldBack: this
-// player's file was found unreadable in this world and could not be moved aside; nothing of theirs is held or written.
+// to the .bak of the last good file when the file is bad or gone). A corrupt file never yields unverified bytes, and it
+// is NOT the same answer as no file: Absent is the first-join test, Unreadable is a returning player
+// whose profile is still on disk. Busy: the set of the loaded save is not reachable yet, or this player's file is there
+// and cannot be opened: ask again. HeldBack: this player was held back in this world (HoldBack, or a file that did not
+// read and could not be moved aside); nothing of theirs is held or written.
 enum class Found { Yes, Absent, Unreadable, Busy, HeldBack };
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 
@@ -76,6 +77,15 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob);
 // held or written for the rest of this hosted world: a starter kit streamed back must not overwrite what is
 // there. Returns what the host is told of it, translated: a format whose %1$s is the player's name.
 const char* Quarantine(const std::string& guid);
+
+// Why nothing of a player's is held or written for the rest of this hosted world.
+enum class Why : uint8_t { NotSetAside, CannotOpen, Newer };
+
+// Holds the GUID back until another world is hosted: nothing of theirs is held or written, Get answers HeldBack and their
+// files stay as they are, also once they can be read, so no item comes out twice. The first reason stands. Returns what
+// the host is told of it, translated: a format whose %1$s is the player's name. Quarantine of a held GUID answers the
+// same.
+const char* HoldBack(const std::string& guid, Why why);
 
 // Keeps the stored profile of `guid`, as it stands, beside the one about to replace it, as <guid>.v3.json, or, when that
 // name holds another profile or does not read, as <guid>.v3-<8 hex of the blob's hash>.json. A copy is never overwritten,

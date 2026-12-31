@@ -187,6 +187,24 @@ void Following(const fs::path& root, int& passed, int& total) {
     }
 }
 
+// What the read of a stored profile comes to.
+void Reading(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    Case c = Make(root, L"reading");
+    const fs::path file = c.Slot(L"s") / kGuidFile, bak = fs::path(file).concat(L".bak");
+    const std::vector<uint8_t> want{1, 2, 3};
+    std::vector<uint8_t> blob;
+    check(files::ReadProfile(file, blob) == files::Read::Absent, "no file does not read absent");
+    Put(file, "junk");
+    check(files::ReadProfile(file, blob) == files::Read::Bad, "a file that is no profile does not read bad");
+    Put(bak, files::FileText(want, "n").c_str());
+    check(files::ReadProfile(file, blob) == files::Read::Ok && blob == want, "a bad file does not give its .bak");
+    const HANDLE held = Hold(file, 0);
+    check(held != INVALID_HANDLE_VALUE && files::ReadProfile(file, blob) == files::Read::CannotOpen,
+          "a file that cannot be opened is read as its .bak");
+    if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+}
+
 // A save copied by the game's save list.
 void Duplicating(const fs::path& root, int& passed, int& total) {
     const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
@@ -524,6 +542,7 @@ bool RunSetSelftest() {
     int total = 0, passed = 0;
     Following(root, passed, total);
     Duplicating(root, passed, total);
+    Reading(root, passed, total);
     Loading(root, passed, total);
     Saving(root, passed, total);
     Owing(root, passed, total);

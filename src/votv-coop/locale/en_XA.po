@@ -3552,12 +3552,20 @@ msgid "The same colour as #RRGGBB, such as #FF8900. Empty: no colour of your own
 msgstr "[[The same colour as #RRGGBB, such as #FF8900. Empty: no colour of your own. Any other text is not saved.]]"
 
 #, c-format
+msgid "The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched."
+msgstr "[[The saved items of %1$s could not be opened. They start again, and nothing they carry will be saved in this session. The stored file is untouched.]]"
+
+#, c-format
 msgid "The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session."
 msgstr "[[The saved items of %1$s could not be read, and the old file could not be set aside. They start again, and nothing they carry will be saved in this session.]]"
 
 #, c-format
 msgid "The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder."
 msgstr "[[The saved items of %1$s could not be read, so they start again. The old file is kept in the Multivoid folder.]]"
+
+#, c-format
+msgid "The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back."
+msgstr "[[The saved items of %1$s were written by a newer Multivoid. They start again, and nothing they carry will be saved in this session. Update Multivoid to get the items back.]]"
 
 msgid "The server is full."
 msgstr "[[The server is full.]]"

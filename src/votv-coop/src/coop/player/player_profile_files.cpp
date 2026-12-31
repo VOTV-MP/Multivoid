@@ -152,23 +152,24 @@ bool ProfileFilesIn(const fs::path& dir, std::vector<fs::path>& out) {
     return everyEntryAnswered && !ec;
 }
 
-bool ParseBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob) {
+Read ReadBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob) {
+    if (file.empty()) return Read::Absent;
     std::error_code ec;
-    if (file.empty() || !fs::exists(file, ec)) return false;
-    std::ifstream f(file, std::ios::binary);
-    if (!f) return false;
-    std::string doc((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    const fs::file_type type = fs::status(file, ec).type();
+    if (type == fs::file_type::not_found) return Read::Absent;
+    std::string doc;
+    if (type != fs::file_type::regular || !Slurp(file, doc)) return Read::CannotOpen;
     std::string magic;
     if (!JsonStr(doc, "magic", magic) || magic != "VCPI") {
         UE_LOGW("player_profile: '%ls' missing/bad magic -- treating as corrupt", file.c_str());
-        return false;
+        return Read::Bad;
     }
     std::string blobHex, fnvHex;
-    if (!JsonStr(doc, "blob", blobHex) || !JsonStr(doc, "fnv", fnvHex)) return false;
+    if (!JsonStr(doc, "blob", blobHex) || !JsonStr(doc, "fnv", fnvHex)) return Read::Bad;
     std::vector<uint8_t> blob;
     if (!UnHex(blobHex, blob)) {
         UE_LOGW("player_profile: '%ls' blob hex unparseable -- corrupt", file.c_str());
-        return false;
+        return Read::Bad;
     }
     char want[17] = {};
     std::snprintf(want, sizeof(want), "%016llx",
@@ -176,10 +177,25 @@ bool ParseBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob) {
     if (fnvHex != want) {
         UE_LOGW("player_profile: '%ls' FNV mismatch (have %s, stored %s) -- corrupt/tampered",
                 file.c_str(), want, fnvHex.c_str());
-        return false;
+        return Read::Bad;
     }
     outBlob = std::move(blob);
-    return true;
+    return Read::Ok;
+}
+
+bool ParseBlobFile(const fs::path& file, std::vector<uint8_t>& outBlob) {
+    return ReadBlobFile(file, outBlob) == Read::Ok;
+}
+
+Read ReadProfile(const fs::path& file, std::vector<uint8_t>& outBlob, fs::path* readFrom) {
+    const Read primary = ReadBlobFile(file, outBlob);
+    if (primary == Read::Ok && readFrom) *readFrom = file;
+    if (primary == Read::Ok || primary == Read::CannotOpen || file.empty()) return primary;
+    const fs::path bak = fs::path(file).concat(L".bak");
+    const Read kept = ReadBlobFile(bak, outBlob);
+    if (kept == Read::Ok && readFrom) *readFrom = bak;
+    if (kept == Read::Ok || kept == Read::CannotOpen) return kept;
+    return primary == Read::Bad || kept == Read::Bad ? Read::Bad : Read::Absent;
 }
 
 std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson) {
