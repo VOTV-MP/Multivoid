@@ -1,11 +1,11 @@
 // coop/interactables/atv_part_intent.h -- a client's work on an ATV's wheels and spare
 // (AtvPartIntent), run by the host.
 //
-// Which tyres are on and whether the spare is are presence, taken from the host's own copy only
-// (atv_condition_sync), and a client's births do not cross. So the bodies that change them are
+// Which tyres are on and whether the spare is are presence, the host's own copy's alone on every peer, whoever
+// syncs the ATV (atv_condition_sync), and a client's births do not cross. So the bodies that change them are
 // cancelled on a client at the script gate and asked of the host: unscrewPanel (a wheel unbolted),
-// putTire (the held wheel fitted), playerUsedOn's spare-stow branch, and actionOptionIndex's spare
-// take. A fit or stow destroys the held wheel on the client as the body would and carries its
+// putTire (the held wheel fitted), playerUsedOn's spare-stow branch, actionOptionIndex's spare take, and
+// ejectWheel (a hit wore a wheel out on the copy the client syncs). A fit or stow destroys the held wheel on the client as the body would and carries its
 // scalars. The host judges the sender and the ATV, runs the game's own unscrew or writes the fields
 // the body writes, and the part's birth and the presence in AtvState cross as the host's; a refused
 // fit or stow is refunded as a prop beside the sender, and a taken spare is born there too.
@@ -22,7 +22,7 @@ struct AtvPartIntentPayload;
 
 namespace coop::atv_part_intent {
 
-// Idempotent: caches `session` and registers the four script-gate watches on ATV_C, once.
+// Idempotent: caches `session` and registers the five script-gate watches on ATV_C, once.
 void Install(coop::net::Session* session);
 
 // HOST: a client's AtvPartIntent (router: event_dispatch_atv_part.cpp). Game thread.

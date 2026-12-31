@@ -1557,9 +1557,9 @@ enum class ReliableKind : uint16_t {
     BucketLevelAsk = 330,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
-    // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
-    // (world ready, the ATV known and synced by the host, within reach, the tool or the part in its hand, the ATV's own
-    // state) and runs the change on its copy, so the part's birth and the presence in AtvState cross as the host's. A
+    // fitted or stowed as the spare, the spare taken, a wheel a hit knocked off the copy this client syncs. The client's
+    // own body is cancelled; the host judges the sender (world ready, the ATV known, within reach, the tool or the part in
+    // its hand, the ATV's own state; for a wheel knocked off, that it syncs the ATV) and runs the change on its copy, so the part's birth and the presence in AtvState cross as the host's. A
     // refused fit or stow is refunded as a prop beside the sender. Never relayed; not pre-world. Late join: none, a
     // request is an act. AtvPartIntentPayload.
     AtvPartIntent = 274,
@@ -5090,9 +5090,9 @@ struct AtvStatePayload {
     uint8_t  passengerSlot[3];  // 3 -- seats 1, 2 and 3; the condition block below stays the struct's tail
     // The condition block: the tires' and dirt's accumulators travel from the syncer (fuel and health are the host
     // copy's absolute, a client syncer's burn taken only under its ack, see ackSeq); a mirror's own accrual is held at
-    // zero, so overwriting never races an irreversible act. Presence (tiresMask, hasSpare) is consumed
-    // from the host's own copy only: a client's eject ships a mask bit whose wheel-prop birth
-    // cannot travel, and applying it would turn a divergence into persisted item loss.
+    // zero, so overwriting never races an irreversible act. Presence (tiresMask, hasSpare) is the
+    // host's own copy's on every block the host sends, its re-send of a syncer's block included; a client's block
+    // carries what its copy holds, which the host only compares: every change of a part is run by the host (AtvPartIntent).
     float    tiresDurability[4];  // 16 -- 0..100 per wheel (order: the game's tires[] index order)
     float    tiresDirt[4];        // 16 -- 0..1 per wheel
     float    bodyDirt;            // 4  -- ATV_C `dirt` (body scalar; updDirt writes it to the mesh)
@@ -5231,23 +5231,24 @@ static_assert(sizeof(AtvAnswerPayload) == 40, "AtvAnswerPayload must be 40 bytes
 static_assert(sizeof(AtvAnswerPayload) <= 256 - 20 - 8, "AtvAnswerPayload must fit in one reliable datagram");
 
 // A client's work on an ATV's wheels or spare (AtvPartIntent). The scalars are the wheel the sender's hand held, read
-// on its machine as it sent: a fitted or stowed wheel's three. The host clamps them to the game's domains. The
+// on its machine as it sent: a fitted or stowed wheel's three; or the worn-out wheel's on the copy it syncs. The host clamps them to the game's domains. The
 // battery is not here: its fit and unscrew are AtvRequest's (atv_host_op::kBatteryIn, kBatteryOut).
 namespace atv_part {
 constexpr uint8_t kRemoveWheel = 0;    // the wrench's last step on a fitted wheel: `index`
 constexpr uint8_t kFitWheel = 1;       // the held wheel into the empty socket `index`
 constexpr uint8_t kStowSpare = 2;      // the held wheel into the spare box
 constexpr uint8_t kTakeSpare = 3;      // the spare out of its box
-constexpr uint8_t kOpCount = 4;
+constexpr uint8_t kEjectWheel = 4;     // a hit wore the fitted wheel `index` out on the copy the sender syncs: it flies off
+constexpr uint8_t kOpCount = 5;
 }  // namespace atv_part
 struct AtvPartIntentPayload {
     WireKey key;         // 32 -- the ATV's Key
     uint8_t op;          // 1  -- an atv_part op; anything else is malformed
-    uint8_t index;       // 1  -- kRemoveWheel, kFitWheel: the wheel, 0..3; else 0
-    int8_t  fixes;       // 1  -- kFitWheel, kStowSpare: the wheel's repair countdown; else 0
+    uint8_t index;       // 1  -- kRemoveWheel, kFitWheel, kEjectWheel: the wheel, 0..3; else 0
+    int8_t  fixes;       // 1  -- kFitWheel, kStowSpare, kEjectWheel: the wheel's repair countdown; else 0
     uint8_t pad;         // 1  -- zero
-    float   durability;  // 4  -- kFitWheel, kStowSpare: the wheel's durability; else 0
-    float   dirt;        // 4  -- kFitWheel, kStowSpare: the wheel's dirt; else 0
+    float   durability;  // 4  -- kFitWheel, kStowSpare: the wheel's durability; else 0 (a worn-out wheel's is 0)
+    float   dirt;        // 4  -- kFitWheel, kStowSpare, kEjectWheel: the wheel's dirt; else 0
 };
 static_assert(sizeof(AtvPartIntentPayload) == 44, "AtvPartIntentPayload must be 44 bytes");
 static_assert(sizeof(AtvPartIntentPayload) <= 256 - 20 - 8, "AtvPartIntentPayload must fit in one reliable datagram");
