@@ -8,7 +8,8 @@
 //   - a guest's hit of a shared snowball on its copy, its use of a held item on it, and its `broken` by its own blow are asked
 //     (HostRun). The host checks its own copy (the stage, the snowball's size and place, its record of the asker's hand, a free
 //     decoration), writes the result and runs `upd`, or runs `broken` and destroys the snowman; the parts are the host's births.
-//     A granted decoration ends the asker's held item and, with all six on, pays the asker its achievement.
+//     A granted decoration ends the item the asker asked with, in its hand or its pocket, and with all six on pays it the
+//     achievement.
 // A snowman of no element id is that player's own and runs the game's verbs. Game thread.
 
 #include "coop/props/prop_act_snowman.h"
@@ -25,6 +26,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/hand_spend.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/container_writer_watch.h"  // TakeObjInFlight
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_state.h"
@@ -32,7 +34,9 @@
 #include "coop/session/host_world_settle.h"
 #include "coop/world/world_actor_sync.h"
 
+#include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/miner.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
@@ -43,6 +47,7 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <algorithm>
 #include <cstring>
 #include <optional>
 #include <string>
@@ -142,7 +147,14 @@ bool IsHostSnowman(void* actor) {
 
 // ---- the guest's half ----
 
-ue_wrap::CachedObjRef g_askedHeld;          // the held item a decoration's ask carried, ended at its grant
+// The items this client's decoration asks carried, oldest first, as the answers come.
+struct AskedDeco {
+    uint32_t eid = 0;
+    uint8_t kind = 0;
+    std::wstring key;               // the item's prop key, empty for none
+    ue_wrap::CachedObjRef held;     // the item in the hand at the ask
+};
+std::vector<AskedDeco> g_askedDecos;
 // The snowmen whose growth is asked and not yet answered, by when: an ask whose answer never came may be made again.
 std::unordered_map<uint32_t, uint64_t> g_growAsked;
 constexpr uint64_t kGrowAgainMs = 10000;
@@ -181,7 +193,12 @@ sg::Verdict PreUsedOn(const sg::Call& c) {
         if (::_wcsicmp(name.c_str(), kDecos[i].item) == 0) kind = static_cast<uint8_t>(i + 1);
     if (!kind) return sg::Verdict::Run;   // an item it does not take: nothing happens
     coop::hand_item::AnnounceHeldNow(*s, local, held);
-    if (K::Ask(c.object, EL::ElementType::WorldActor, N::PropActFamily::Snowman, kOpDecorate, &kind, 1)) g_askedHeld.Set(held);
+    if (K::Ask(c.object, EL::ElementType::WorldActor, N::PropActFamily::Snowman, kOpDecorate, &kind, 1)) {
+        std::wstring key = ue_wrap::prop::GetKeyString(held);
+        AskedDeco a{static_cast<uint32_t>(eid), kind, key == L"None" ? std::wstring() : std::move(key), {}};
+        a.held.Set(held);
+        g_askedDecos.push_back(std::move(a));
+    }
     return sg::Verdict::Cancel;
 }
 
@@ -230,15 +247,33 @@ sg::Verdict PreBroken(const sg::Call& c) {
     return sg::Verdict::Cancel;
 }
 
+// The item a granted decoration spent, ended where it is now: in the hand, or in the pocket's record.
+void EndItem(const AskedDeco& a) {
+    void* const hand = coop::hand_item::LocalHandActor();
+    if (hand && (hand == a.held.Get() || (!a.key.empty() && ue_wrap::prop::GetKeyString(hand) == a.key))) {
+        E::DestroyActor(hand);   // the game's updDelete ends the held item; the host spent the hold
+        return;
+    }
+    if (!a.key.empty() && ue_wrap::inventory::TakeByKey(a.key)) {
+        coop::props::container_writer_watch::TakeObjInFlight();   // a take with no spawn: the extract latch is not for it
+        return;
+    }
+    UE_LOGW("prop_act_snowman: CLIENT the item the snowman took is in neither the hand nor the pocket -- it stays");
+}
+
 void OnReply(uint32_t eid, const PF::Verb& verb, bool granted) {
     K::OnReply(eid, verb, granted);
     const uint8_t op = static_cast<uint8_t>(verb[0]);
     if (op == kOpGrow) g_growAsked.erase(eid);
     if (op != kOpDecorate) return;
-    void* const held = g_askedHeld.Get();
-    g_askedHeld.Set(nullptr);
-    if (!granted || !held || held != coop::hand_item::LocalHandActor()) return;
-    E::DestroyActor(held);   // the game's updDelete ends the held item; the host spent the hold
+    const uint8_t kind = static_cast<uint8_t>(verb[1]);
+    const auto it = std::find_if(g_askedDecos.begin(), g_askedDecos.end(),
+                                 [&](const AskedDeco& a) { return a.eid == eid && a.kind == kind; });
+    if (it == g_askedDecos.end()) return;
+    const AskedDeco asked = std::move(*it);
+    g_askedDecos.erase(it);
+    if (!granted) return;
+    EndItem(asked);
     if (void* const local = coop::players::Registry::Get().Local()) K::Play2D(local, L"foot_snow_cue", 1.0f, 1.5f);
     void* const copy = EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::WorldActor);
     if (copy && DecoBits(copy) == kAllDecos) ue_wrap::profile::ProgressAchievement(L"snowman");   // the look came before this answer
@@ -324,7 +359,7 @@ void OnDisconnect() {
     g_standingEnrolled = false;
     g_broken.clear();
     g_growAsked.clear();
-    g_askedHeld.Set(nullptr);
+    g_askedDecos.clear();
 }
 
 // ---- the look: two bytes, the stage and the decorations' bits ----

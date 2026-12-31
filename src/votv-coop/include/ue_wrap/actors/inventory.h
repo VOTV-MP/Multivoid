@@ -95,6 +95,10 @@ int32_t LivePersonalStoreCount();
 // The record of the live personal store whose key is `key`, copied into `out`. False when none holds it. Game thread.
 bool ReadByKey(const std::wstring& key, ue_wrap::save_record::SaveRecord& out);
 
+// Takes the record whose key is `key` out of the live personal store by the container's own takeObj with no spawn, and has
+// the container derive its names and volume again. False when no record holds it or the call did not run. Game thread.
+bool TakeByKey(const std::wstring& key);
+
 // WRITES BY KEY, to the live personal store (the same address assertions as the reader above): the record whose key is `key`
 // gets one float or int written in place at floats[outer][first] or ints[outer][first]. A key the store does not hold is no
 // error: false, nothing written. Game thread.
