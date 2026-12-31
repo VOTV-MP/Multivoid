@@ -12,6 +12,7 @@
 #include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns
 #include "coop/dev/births_red.h"
 #include "coop/dev/director/director.h"
+#include "coop/element/class_load_wait.h"
 #include "coop/element/registry.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/hit_intent.h"
@@ -46,6 +47,7 @@ namespace coop::dev::hexpillar_drill {
 namespace {
 
 namespace CF = coop::config;
+namespace DM = coop::dev::drill_marker;
 namespace DS = coop::dev::drill_stage;
 namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
@@ -68,6 +70,7 @@ constexpr float kStandCm = 130.f;       // the guest's stand from the pillar's a
 constexpr float kStandReachCm = 20.f;
 constexpr int   kWalkS = 60;
 constexpr float kAimCos = 0.99619f;     // the host's newest aim of the guest is within 5 degrees of the asked one
+constexpr uint32_t kSwings = 30;        // applied swings that leave the pillar standing are a FAIL
 
 // What one machine sees of a pillar.
 struct Seen {
@@ -126,10 +129,13 @@ std::string Read(uint32_t eid) {
     return there ? TU::Text("ok %.4f %.1f %d", seen.growth, seen.meshZ, seen.count) : "ok none";
 }
 
-std::string See(uint32_t eid) {
-    if (!TU::Poll("the pillar's copy", 30, [&] { return PillarOf(eid) != nullptr; }))
-        return TU::Text("FAIL the host's pillar %u never stood on the guest", eid);
-    ::Sleep(kSettleMs);  // a second copy, and the index, have come by then
+// The guest's view behind the host's marker `mark`. A spawn that waits for its class is still on its way.
+std::string ReadBehind(uint32_t eid, uint32_t mark) {
+    if (!TU::AwaitMark(DM::Tag::kHexPillar, mark)) return "INVALID the host's marker never came";
+    if (!TU::Poll("the pillar's class", 30, [&] {
+            return PillarOf(eid) != nullptr || !coop::element::class_load_wait::IsParked("WorldActorSpawn", eid);
+        }))
+        return "INVALID the pillar's class never loaded on the guest";
     return Read(eid);
 }
 
@@ -215,53 +221,55 @@ std::string LookUp(uint32_t eid) {
     return TU::Text("ok %.2f %.2f %.2f %.2f %.2f %.2f", point.X, point.Y, point.Z, cam.X, cam.Y, cam.Z);
 }
 
-// One swing of the guest's axe at `point` on its copy of the pillar, the look there.
-std::string SwingAt(uint32_t eid, const FVector& point) {
-    bool struck = false;
+// The guest looks at a point of its copy's side near the foot; the answer is as LookUp's.
+std::string Aim(uint32_t eid) {
+    bool found = false;
+    FVector point{}, cam{};
     TU::OnGT([&] {
         void* const pillar = PillarOf(eid);
         void* const me = PL::Registry::Get().Local();
         void* const ctrl = me ? E::GetController(me) : nullptr;
-        ue_wrap::weapon_catalog::Swing sw;
-        if (!pillar || !ctrl || !ue_wrap::weapon_catalog::Lookup(DS::kAxeItem, sw) || !sw.canSwing) return;
-        E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), point));
-        struck = ue_wrap::int_objects::InvokeAddDamage(pillar, me, sw.maxDamage, point, FVector{});
+        if (!pillar || !ctrl || !SeenPoint(pillar, 40.f, point)) return;
+        cam = E::GetCameraLocation();
+        E::SetControlRotation(ctrl, coop::director::LookAt(cam, point));
+        found = true;
     });
-    return struck ? "ok" : "INVALID the swing did not run";
+    if (!found) return "INVALID the guest's camera sees no side of the pillar";
+    return TU::Text("ok %.2f %.2f %.2f %.2f %.2f %.2f", point.X, point.Y, point.Z, cam.X, cam.Y, cam.Z);
 }
 
-std::string Strike(uint32_t eid) {
-    bool gone = false, struck = false;
-    const auto aim = [&](FVector& at) {
+// One swing of the guest's axe at `point` on its copy of the pillar, the look there: `sent` when it asked the host, `unsent`
+// when it did not, `gone` when the guest holds no copy.
+std::string SwingAt(uint32_t eid, const FVector& point) {
+    bool gone = false, struck = false, sent = false;
+    TU::OnGT([&] {
         void* const pillar = PillarOf(eid);
         void* const me = PL::Registry::Get().Local();
         void* const ctrl = me ? E::GetController(me) : nullptr;
-        gone = !pillar;
-        if (!pillar || !ctrl || !SeenPoint(pillar, 40.f, at)) return false;
-        E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), at));
-        return true;
-    };
-    TU::OnGT([&] { FVector at{}; aim(at); });
-    ::Sleep(kSettleMs);  // the pose stream carries the aim the host judges by
-    TU::OnGT([&] {
-        FVector at{};
         ue_wrap::weapon_catalog::Swing sw;
-        if (aim(at) && ue_wrap::weapon_catalog::Lookup(DS::kAxeItem, sw) && sw.canSwing)
-            struck = ue_wrap::int_objects::InvokeAddDamage(PillarOf(eid), PL::Registry::Get().Local(), sw.maxDamage, at,
-                                                           FVector{});
+        gone = !pillar;
+        if (!pillar || !ctrl || !ue_wrap::weapon_catalog::Lookup(DS::kAxeItem, sw) || !sw.canSwing) return;
+        E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), point));
+        const uint32_t before = coop::hit_intent::dev::SentCount();
+        struck = ue_wrap::int_objects::InvokeAddDamage(pillar, me, sw.maxDamage, point, FVector{});
+        sent = coop::hit_intent::dev::SentCount() > before;
     });
     if (gone) return "ok gone";
-    return struck ? "ok" : "INVALID the swing did not run";
+    if (!struck) return "INVALID the swing did not run";
+    return sent ? "ok sent" : "ok unsent";
 }
 
 std::string RunCommand(int, const std::string& command) {
     const size_t gap = command.find(' ');
     const std::string verb = command.substr(0, gap);
     const uint32_t eid = gap == std::string::npos ? 0u : static_cast<uint32_t>(std::strtoul(command.c_str() + gap, nullptr, 10));
-    if (verb == "see") return See(eid);
-    if (verb == "read") return Read(eid);
+    if (verb == "read") {
+        uint32_t id = 0, mark = 0;
+        if (std::sscanf(command.c_str() + gap, "%u %u", &id, &mark) != 2) return "INVALID the read's marker did not read";
+        return ReadBehind(id, mark);
+    }
     if (verb == "blast") return Blast(eid);
-    if (verb == "strike") return Strike(eid);
+    if (verb == "aim") return Aim(eid);
     if (verb == "lookup") return LookUp(eid);
     if (verb == "swingat") {
         uint32_t id = 0;
@@ -281,36 +289,38 @@ std::string RunCommand(int, const std::string& command) {
 
 // ---- the host ----
 
-// The guest's view of the pillar. False with the verdict said; `there` false when it holds no copy.
-bool AskSeen(const char* verb, uint32_t eid, Seen& out, bool& there) {
+// The guest's view of the pillar, read behind a marker the host sends now. False with the verdict said; `there` false when
+// it holds no copy.
+bool AskSeen(uint32_t eid, Seen& out, bool& there) {
+    const uint32_t mark = TU::Mark(DM::Tag::kHexPillar);
     std::string text;
-    if (TU::Ask(TU::Text("%s %u", verb, eid), 60, text) != TU::Answer::Ok) return false;
+    if (!mark || TU::Ask(TU::Text("read %u %u", eid, mark), 150, text) != TU::Answer::Ok) return false;
     there = std::sscanf(text.c_str(), "%f %f %d", &out.growth, &out.meshZ, &out.count) == 3;
     return true;
 }
 
-bool SameHeight(const Seen& host, const Seen& guest) {
-    return std::fabs(host.growth - guest.growth) <= kNear && std::fabs(guest.meshZ - kMeshCm * guest.growth) <= 2.f;
+// Until the host's growth rounds have reached `due`, as GrowDue gave it when the growth was read.
+bool Sent(uint32_t due) {
+    if (TU::Poll("the host to send the growth", 30, [&] { return HS::dev::GrowRounds() >= due; })) return true;
+    TU::Invalid("the host never sent its growth");
+    return false;
 }
 
-// Until the guest's copy stands as tall as the host's pillar, which is at least `least`.
+// The guest's copy, read behind the host's marker, stands at `least` or higher: a growth the host had sent ahead of it.
 bool Matches(uint32_t eid, float least, const char* when) {
     Seen host, guest;
-    for (int i = 0; i < 15; ++i) {
-        bool mine = false, there = false;
-        TU::OnGT([&] { mine = Look(PillarOf(eid), host); });
-        if (!mine) return TU::Invalid("the host's own pillar is gone %s", when), false;
-        if (!AskSeen("read", eid, guest, there)) return false;
-        if (there && host.growth >= least && guest.growth >= least - kNear && SameHeight(host, guest)) {
-            UE_LOGI("hexpillar: %hs the host's pillar is at %.4f, the guest's at %.4f with its mesh at %.0f cm; pillars %d and "
-                    "%d", when, host.growth, guest.growth, guest.meshZ, host.count, guest.count);
-            return true;
-        }
-        ::Sleep(1000);
+    bool mine = false, there = false;
+    TU::OnGT([&] { mine = Look(PillarOf(eid), host); });
+    if (!mine) return TU::Invalid("the host's own pillar is gone %s", when), false;
+    if (!AskSeen(eid, guest, there)) return false;
+    if (!there || !(guest.growth >= least - kNear) || !(std::fabs(guest.meshZ - kMeshCm * guest.growth) <= 2.f)) {
+        TU::Fail("%s the host had sent %.4f and the guest's copy stands at %.4f (mesh %.0f cm)", when, least, guest.growth,
+                 guest.meshZ);
+        return false;
     }
-    TU::Fail("%s the host's pillar is at %.4f and the guest's stayed at %.4f (mesh %.0f cm)", when, host.growth,
-             guest.growth, guest.meshZ);
-    return false;
+    UE_LOGI("hexpillar: %hs the host's pillar is at %.4f, the guest's at %.4f with its mesh at %.0f cm; pillars %d and %d", when,
+            host.growth, guest.growth, guest.meshZ, host.count, guest.count);
+    return true;
 }
 
 // A stone laid before the guest and dug up, as a hole on it does. The pillar's id, or 0 with the verdict said.
@@ -336,8 +346,8 @@ uint32_t Dig() {
         coop::npc_world_enum::DrainPendingExSpawns();
     });
     TU::Poll("the dug pillar", 10, [] { return Standing() > 0; });
-    ::Sleep(kSettleMs);
     TU::OnGT([&] {
+        coop::npc_world_enum::DrainPendingExSpawns();  // the birth catch has what stands: with no id now it is not shared
         void* found = nullptr;
         after = ue_wrap::world_instances::ForEach(
             HP::kClass, [](void* ctx, void* pillar) { *static_cast<void**>(ctx) = pillar; }, &found);
@@ -347,8 +357,9 @@ uint32_t Dig() {
     if (!eid) return TU::Fail("the pillar the host dug up is not shared: no guest sees it"), 0;
     Seen guest;
     bool there = false;
-    if (!AskSeen("see", eid, guest, there)) return 0;
-    if (!there || guest.count != 1) return TU::Fail("the guest has %d pillar(s) after one dig", guest.count), 0;
+    if (!AskSeen(eid, guest, there)) return 0;
+    if (!there) return TU::Fail("the host's pillar %u is not on the guest behind the host's marker", eid), 0;
+    if (guest.count != 1) return TU::Fail("the guest has %d pillar(s) after one dig", guest.count), 0;
     TU::StepPassed();
     return eid;
 }
@@ -356,15 +367,21 @@ uint32_t Dig() {
 bool Grow(uint32_t eid) {
     TU::StepIs("grow");
     bool set = false;
-    TU::OnGT([&] { set = SetTall(PillarOf(eid), kTall, true); });
+    uint32_t due = 0;
+    TU::OnGT([&] {
+        set = SetTall(PillarOf(eid), kTall, true);
+        due = HS::dev::GrowDue(eid);
+    });
     if (!set) return TU::Invalid("the host's pillar could not be set tall"), false;
-    if (!Matches(eid, kTall, "set tall")) return false;
+    if (!Sent(due) || !Matches(eid, kTall, "set tall")) return false;
+    float grown = 0.f;
     if (!TU::Poll("the pillar's own steps", 120, [&] {
-            float a = 0.f;
-            return HP::ReadGrowth(PillarOf(eid), a) && a >= kTall + 2.f * kNear;
+            if (!HP::ReadGrowth(PillarOf(eid), grown) || grown < kTall + 2.f * kNear) return false;
+            due = HS::dev::GrowDue(eid);
+            return true;
         }))
         return TU::Invalid("the host's pillar never grew by itself"), false;
-    if (!Matches(eid, kTall + 2.f * kNear, "grown by itself")) return false;
+    if (!Sent(due) || !Matches(eid, grown, "grown by itself")) return false;
     TU::StepPassed();
     return true;
 }
@@ -390,7 +407,7 @@ bool AxeInHand() {
     return true;
 }
 
-// The host's word on the guest's swing high up the pillar: applied, or refused with `g_why`. Game thread.
+// The host's word on a swing of the guest's at the pillar: applied, or refused with `g_why`. Game thread.
 uint32_t    g_struckEid = 0;
 int         g_served = 0;  // 0 none yet, 1 applied, 2 refused
 const char* g_why = "";
@@ -401,77 +418,113 @@ void OnServed(uint32_t eid, bool served, const char* reason) {
     if (reason) g_why = reason;
 }
 
-// The pillar stood tall, and one swing of the guest's at a point of its side high over the foot, from a stand the director
-// walked it to, is applied by the host.
-bool High(uint32_t eid) {
-    TU::StepIs("high");
-    bool set = false;
-    TU::OnGT([&] { set = SetTall(PillarOf(eid), kHigh, false); });
-    if (!set) return TU::Invalid("the host's pillar could not be set tall"), false;
-    if (!Matches(eid, kHigh, "set high")) return false;
-    if (!AxeInHand()) return false;
+// The guest looks by `verb` at a point of its copy, and the host's newest aim of it follows: a swing is judged by the aim
+// held as it arrives. False with the verdict said.
+bool AskLook(const char* verb, uint32_t eid, FVector& point) {
     std::string reply;
-    if (TU::Ask(TU::Text("lookup %u", eid), 120, reply) != TU::Answer::Ok) return false;
-    FVector point{}, cam{};
+    if (TU::Ask(TU::Text("%s %u", verb, eid), 120, reply) != TU::Answer::Ok) return false;
+    FVector cam{};
     if (std::sscanf(reply.c_str(), "%f %f %f %f %f %f", &point.X, &point.Y, &point.Z, &cam.X, &cam.Y, &cam.Z) != 6)
         return TU::Invalid("the guest's point did not read: '%hs'", reply.c_str()), false;
-    // The swing is judged against the aim the host holds as it arrives, so the guest's look up must be there first.
     const float dx = point.X - cam.X, dy = point.Y - cam.Y, dz = point.Z - cam.Z;
     const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
-    if (!TU::Poll("the host to see the guest look up at the pillar", 10, [&] {
+    if (!TU::Poll("the host to see the guest look at the pillar", 10, [&] {
             coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
             if (!rp || !rp->valid()) return false;
             const FVector aim = rp->GetLatestAimDirection();
             return len > 0.f && (aim.X * dx + aim.Y * dy + aim.Z * dz) / len >= kAimCos;
         }))
-        return TU::Invalid("the host never saw the guest look up at the point"), false;
-    float over = 0.f;
+        return TU::Invalid("the host never saw the guest look at the point"), false;
+    return true;
+}
+
+enum class Swung { Applied, Gone, Said };
+
+// One swing of the guest's at `point` and the host's word on it. Gone: the guest held no copy to swing at. Said: the
+// verdict is said, FAIL for a swing that asked the host nothing and for one the host refused.
+Swung SwingOnce(uint32_t eid, const FVector& point) {
     TU::OnGT([&] {
-        FVector foot{};
-        if (E::TryGetActorLocation(PillarOf(eid), foot)) over = point.Z - foot.Z;
         g_struckEid = eid;
         g_served = 0;
         g_why = "";
         coop::hit_intent::dev::SetServedObserver(&OnServed);
     });
-    const bool asked = TU::Asked(TU::Text("swingat %u %.2f %.2f %.2f", eid, point.X, point.Y, point.Z), 60);
-    const bool judged = asked && TU::Poll("the host's word on the swing", 10, [] { return g_served != 0; });
+    std::string reply;
+    const bool answered =
+        TU::Ask(TU::Text("swingat %u %.2f %.2f %.2f", eid, point.X, point.Y, point.Z), 60, reply) == TU::Answer::Ok;
+    const bool judged =
+        answered && reply == "sent" && TU::Poll("the host's word on the swing", 30, [] { return g_served != 0; });
     int served = 0;
     const char* why = "";
-    bool stands = false;
     TU::OnGT([&] {
         coop::hit_intent::dev::SetServedObserver(nullptr);
         served = g_served;
         why = g_why;
-        stands = PillarOf(eid) != nullptr;
     });
-    if (!asked) return false;
-    if (!judged) return TU::Invalid("the host never judged the guest's swing"), false;
-    if (served != 1) return TU::Fail("the host refused a swing %.0f cm over the pillar's foot: %hs", over, why), false;
-    UE_LOGI("hexpillar: a swing %.0f cm over the pillar's foot was applied, the pillar %hs", over,
-            stands ? "still stands" : "broke by it");
+    if (!answered) return Swung::Said;
+    if (reply == "gone") return Swung::Gone;
+    if (reply != "sent") return TU::Fail("the guest's swing asked the host nothing"), Swung::Said;
+    if (!judged) return TU::Invalid("the host never judged the guest's swing"), Swung::Said;
+    if (served != 1) return TU::Fail("the host refused the guest's swing: %hs", why), Swung::Said;
+    return Swung::Applied;
+}
+
+// The pillar stood tall, and one swing of the guest's at a point of its side high over the foot, from a stand the director
+// walked it to, is applied by the host.
+bool High(uint32_t eid) {
+    TU::StepIs("high");
+    bool set = false;
+    uint32_t due = 0;
+    TU::OnGT([&] {
+        set = SetTall(PillarOf(eid), kHigh, false);
+        due = HS::dev::GrowDue(eid);
+    });
+    if (!set) return TU::Invalid("the host's pillar could not be set tall"), false;
+    if (!Sent(due) || !Matches(eid, kHigh, "set high")) return false;
+    FVector point{};
+    if (!AxeInHand() || !AskLook("lookup", eid, point)) return false;
+    float over = 0.f;
+    TU::OnGT([&] {
+        FVector foot{};
+        if (E::TryGetActorLocation(PillarOf(eid), foot)) over = point.Z - foot.Z;
+    });
+    UE_LOGI("hexpillar: the guest swings %.0f cm over the pillar's foot", over);
+    const Swung swung = SwingOnce(eid, point);
+    if (swung == Swung::Gone) TU::Invalid("the guest held no copy to swing at");
+    if (swung != Swung::Applied) return false;
     TU::StepPassed();
     return true;
 }
 
+// The guest's swings are applied until the host's pillar breaks, and the copy goes with it.
 bool Hit(uint32_t eid) {
     TU::StepIs("hit");
-    if (!AxeInHand()) return false;
-    uint32_t before = 0, applied = 0;
-    TU::OnGT([&] { before = coop::hit_intent::AppliedCount(); });
+    FVector point{};
+    if (!AxeInHand() || !AskLook("aim", eid, point)) return false;
+    uint32_t applied = 0;
     bool gone = false;
-    for (int i = 0; i < 30 && !gone; ++i) {
-        if (!TU::Asked(TU::Text("strike %u", eid), 60)) return false;
+    // The host's element is retired and its end sent in one call: once it is gone the marker is behind the end.
+    const auto ended = [&] { return EL::Registry::Get().Get(static_cast<EL::ElementId>(eid)) == nullptr; };
+    while (!gone && applied < kSwings) {
+        const Swung swung = SwingOnce(eid, point);
+        if (swung == Swung::Said) return false;
+        if (swung == Swung::Gone) {
+            bool stands = false;
+            TU::OnGT([&] { stands = !ended(); });
+            if (stands) return TU::Fail("the guest's copy is gone while the host's pillar stands"), false;
+            break;
+        }
+        ++applied;
         gone = TU::Poll("the host's pillar to break", 1, [&] { return PillarOf(eid) == nullptr; });
     }
-    TU::OnGT([&] { applied = coop::hit_intent::AppliedCount() - before; });
-    if (!gone) return TU::Fail("30 swings of the guest's left the host's pillar standing (%u applied)", applied), false;
+    if (!TU::Poll("the host's pillar element to end", 10, ended)) {
+        if (applied >= kSwings) TU::Fail("%u applied swings of the guest's left the host's pillar standing", applied);
+        else TU::Invalid("the host's pillar did not end after %u applied swing(s)", applied);
+        return false;
+    }
     Seen guest;
     bool there = true;
-    for (int i = 0; i < 10 && there; ++i) {
-        if (!AskSeen("read", eid, guest, there)) return false;
-        if (there) ::Sleep(500);
-    }
+    if (!AskSeen(eid, guest, there)) return false;
     if (there) return TU::Fail("the guest's copy outlived the host's broken pillar"), false;
     UE_LOGI("hexpillar: the guest's axe broke the pillar with %u applied hit(s)", applied);
     TU::StepPassed();
@@ -512,14 +565,17 @@ void Join() {
     if (!TU::Poll("the standing pillar in the index", 10, [] { return Standing() > 0; }))
         return TU::Invalid("the standing pillar is not in the object index");
     TU::OnGT([] { HS::dev::WalkAgain(); });
+    if (!TU::Poll("the walk over what stands", 30, [] { return HS::dev::Walked(); }))
+        return TU::Invalid("the walk over the standing pillars never ran");
     uint32_t eid = 0;
-    TU::Poll("the walk to share the standing pillar", 10, [&] { return (eid = EidOf(pillar.Get())) != 0; });
+    TU::OnGT([&] { eid = EidOf(pillar.Get()); });
     if (!eid) return TU::Fail("the pillar that stood before the session is not shared");
     if (!DS::GuestAlive()) return;
     Seen guest;
     bool there = false;
-    if (!AskSeen("see", eid, guest, there)) return;
-    if (!there || guest.count != 1) return TU::Fail("the guest came to %d pillar(s) where the host has one", guest.count);
+    if (!AskSeen(eid, guest, there)) return;
+    if (!there) return TU::Fail("the host's pillar %u is not on the guest behind the host's marker", eid);
+    if (guest.count != 1) return TU::Fail("the guest came to %d pillar(s) where the host has one", guest.count);
     std::string refused;
     if (TU::Ask("refused", 30, refused) != TU::Answer::Ok) return;
     if (std::atoi(refused.c_str()) == 0) return TU::Invalid("the guest's save held no pillar to refuse");

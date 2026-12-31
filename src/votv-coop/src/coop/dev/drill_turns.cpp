@@ -2,8 +2,10 @@
 
 #include "drill_turns.h"
 
+#include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/rig_verdict.h"
+#include "harness/session_runtime.h"
 #include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/engine/engine_player_verbs.h"
 
@@ -13,8 +15,13 @@
 namespace coop::dev::drill_turns {
 namespace {
 
+namespace DM = coop::dev::drill_marker;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
+
+constexpr int kMarkS = 60;  // the bound of a marker on its way; past it, INVALID
+
+uint32_t g_marks = 0;  // HOST: the tokens sent
 
 const char* g_tag = "";
 const char* g_stem = "";
@@ -41,6 +48,7 @@ std::string Numbered(const char* what, int n) { return std::string(g_stem) + wha
 }  // namespace
 
 void Open(const char* tag, const char* stem) {
+    DM::Enable();
     g_tag = tag;
     g_stem = stem;
 }
@@ -71,6 +79,24 @@ std::vector<std::string> Split(const std::string& list) {
         }
     }
     return out;
+}
+
+uint32_t Mark(DM::Tag tag) {
+    const uint32_t token = ++g_marks;
+    bool sent = false;
+    OnGT([&] { sent = DM::Send(harness::session_runtime::Session(), tag, token); });
+    if (sent) return token;
+    Invalid("the host's marker was not sent");
+    return 0;
+}
+
+bool AwaitMark(DM::Tag tag, uint32_t token) {
+    bool came = false;
+    return token != 0 && Poll("the host's marker", kMarkS, [&] {
+        if (came) return true;
+        came = DM::Last(tag) >= token;
+        return false;
+    });
 }
 
 void Heal() {

@@ -1,13 +1,15 @@
 // coop/dev/oil_drill.cpp -- see coop/dev/oil_drill.h.
 //
-// The spill lane's word for a stain, its element's bind and a marker ride one ordered stream, so a marker sent once the
-// lane holds nothing back is behind the stain's own word. A bound only says INVALID.
+// The spill lane's word for a stain, its element's bind, its end and a marker ride one ordered stream, so a marker sent once
+// the lane holds nothing back is behind the stain's own word, and one sent once the element is gone is behind its end.
+// Slot 1 judges at the mark. A bound only says INVALID.
 
 #include "coop/dev/oil_drill.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/interactables/grime_decal_host.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_snapshot.h"
@@ -21,6 +23,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
@@ -51,7 +54,7 @@ enum class Arm : uint8_t { Off, Live, Join };
 constexpr uint32_t kEnded = 1, kStainAt = 2, kAllSaid = 3, kEndedAt = 4, kHeld = 5, kGone = 6;
 constexpr uint32_t kNone = 0xFFFFFFFFu;
 constexpr uint64_t kBoundMs = 120000;
-constexpr uint64_t kLookMs = 5000;  // slot 1 looks this long before it answers short: a word is applied a tick after it came
+constexpr uint64_t kRefireMs = 5000;  // a prank that has left nothing by now is asked for again
 constexpr size_t kWant = 3, kMost = 64;
 
 coop::net::Session* g_session = nullptr;
@@ -62,6 +65,7 @@ uint64_t g_stepAt = 0, g_firedAt = 0;
 std::vector<uint32_t> g_before;   // HOST: the places that held a stain before the prank
 std::vector<uint32_t> g_places;   // the prank's stains
 ue_wrap::CachedObjRef g_first;    // HOST: the stain it ends
+coop::element::ElementId g_firstEid = coop::element::kInvalidId;  // HOST: that stain's element
 
 Arm CurrentArm() {
     static const Arm arm = [] {
@@ -167,7 +171,7 @@ void HostTick(coop::net::Session& s) {
             if (g_places.empty()) g_first.Set(st.actor);
             g_places.push_back(st.place);
         }
-        if (g_places.empty() && !SpawnerWaits() && ::GetTickCount64() - g_firedAt > kLookMs) RunPrank();
+        if (g_places.empty() && !SpawnerWaits() && ::GetTickCount64() - g_firedAt > kRefireMs) RunPrank();
         if (g_places.size() < kWant || waiting) {
             if (Past(kBoundMs)) End(RV::Outcome::Invalid, "the prank left %zu stain(s) here in two minutes", g_places.size());
             return;
@@ -190,11 +194,20 @@ void HostTick(coop::net::Session& s) {
             return End(RV::Outcome::Fail, "slot 1 holds exactly one stain at %u of the host's %zu places", held, g_places.size());
         void* const first = g_first.Get();
         if (!first) return End(RV::Outcome::Invalid, "the host's own stain ended before the drill ended it");
+        g_firstEid = coop::grime_decal_host::EidOf(first);
+        if (g_firstEid == coop::element::kInvalidId)
+            return End(RV::Outcome::Invalid, "the host's own stain has no element to end");
         E::DestroyActor(first);
-        Say(kEndedAt, g_places.front());
         return Go(4);
     }
-    case 4: {
+    case 4:  // the element goes once its end has been sent, so a mark sent then is behind it
+        if (coop::grime_decal_host::Has(g_firstEid)) {
+            if (Past(kBoundMs)) End(RV::Outcome::Invalid, "the end of the host's stain never went out");
+            return;
+        }
+        Say(kEndedAt, g_places.front());
+        return Go(5);
+    case 5: {
         const uint32_t gone = Heard(kGone);
         if (gone == kNone) {
             if (Past(kBoundMs)) End(RV::Outcome::Invalid, "slot 1 did not answer for the ended stain");
@@ -216,13 +229,15 @@ void ClientTick() {
             Go(1);
         return;
     }
+    // Steps 1 and 3 judge one tick after the host's mark was first seen: the spill lane applies what came ahead of a mark at
+    // its own tick, later in that same pass.
     if (g_step == 1) {
         g_places.clear();
         Heard(kStainAt, &g_places);
+        ue_wrap::object_index::DrainAll();
         const std::vector<Stain> stains = Stains();
         uint32_t held = 0;
         for (const uint32_t place : g_places) held += CountAt(stains, place) == 1 ? 1 : 0;
-        if (held < Heard(kAllSaid) && !Past(kLookMs)) return;
         UE_LOGI("[OIL-DRILL] [C] %zu stain(s) here, exactly one at %u of the host's %zu places", stains.size(), held,
                 g_places.size());
         Say(kHeld, held);
@@ -230,9 +245,8 @@ void ClientTick() {
     }
     if (g_step == 2 && Heard(kEndedAt) != kNone) return Go(3);
     if (g_step == 3) {
-        const bool gone = CountAt(Stains(), Heard(kEndedAt)) == 0;
-        if (!gone && !Past(kLookMs)) return;
-        Say(kGone, gone ? 1 : 0);
+        ue_wrap::object_index::DrainAll();
+        Say(kGone, CountAt(Stains(), Heard(kEndedAt)) == 0 ? 1 : 0);
         Go(4);
     }
 }

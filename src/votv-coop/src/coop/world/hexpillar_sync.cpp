@@ -48,6 +48,7 @@ bool g_watchTried = false;
 
 bool     g_standingEnrolled = false;       // HOST: this session's standing pillars are on the world-actor lane
 uint64_t g_sentAtMs = 0;
+uint32_t g_rounds = 0;                     // HOST: the growth rounds gone out, read by the drill
 std::unordered_set<uint32_t> g_grown;      // HOST: the pillars drawn since the last send
 std::unordered_map<uint32_t, float> g_early;  // CLIENT: growths whose mirror is not made yet
 
@@ -76,9 +77,13 @@ void SendGrown(N::Session& s) {
     const uint64_t now = N::NowMs();
     if (now - g_sentAtMs < kSendEveryMs) return;
     g_sentAtMs = now;
+    const bool muted = dev::Red("grow");  // [dev] the round goes by and sends nothing
     N::HexPillarGrowPayload p{};
     const auto send = [&] {
-        if (p.count == 0) return;
+        if (p.count == 0 || muted) {
+            p = {};
+            return;
+        }
         const int len = static_cast<int>(offsetof(N::HexPillarGrowPayload, rows) + p.count * sizeof(p.rows[0]));
         if (!s.SendReliable(N::ReliableKind::HexPillarGrow, &p, len))
             UE_LOGW("hexpillar_sync: the growth of %u pillar(s) was not sent", p.count);
@@ -93,6 +98,7 @@ void SendGrown(N::Session& s) {
     }
     send();
     g_grown.clear();
+    ++g_rounds;
 }
 
 // What stood before the session (the save's, or born before hosting) was never seen by the birth catch. It is enrolled
@@ -133,7 +139,6 @@ void Tick() {
     N::Session* const s = RunningAs(N::Role::Host);
     if (!s) return;
     EnrollStanding();
-    if (dev::Red("grow")) g_grown.clear();
     SendGrown(*s);
 }
 
@@ -205,6 +210,12 @@ bool Red(const char* arm) {
 }
 
 void WalkAgain() { g_standingEnrolled = false; }
+
+bool Walked() { return g_standingEnrolled; }
+
+uint32_t GrowRounds() { return g_rounds; }
+
+uint32_t GrowDue(uint32_t eid) { return g_rounds + (g_grown.count(eid) ? 1u : 0u); }
 
 }  // namespace dev
 

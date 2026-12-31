@@ -35,6 +35,7 @@
 namespace coop::dev::rod_strike_drill {
 namespace {
 
+namespace DM = coop::dev::drill_marker;
 namespace N  = coop::net;
 namespace OI = ue_wrap::object_index;
 namespace PS = harness::autotest::peer_signal;
@@ -147,6 +148,9 @@ std::string GuestRun(int n, const std::string& command) {
     if (word == "fire") return Fire();
     if (word == "forge") return Forge(in);
     if (word == "strikes") {
+        uint32_t mark = 0;
+        in >> mark;
+        if (!TU::AwaitMark(DM::Tag::kRodStrike, mark)) return Bad("the host's marker never came");
         size_t count = 0;
         TU::OnGT([&] {
             TU::Heal();
@@ -216,7 +220,9 @@ bool LegStrike(std::string& facts) {
         made = strikesThere();
         blastsNow = coop::explosion_sync::GetCounters().captured;
     });
-    if (!RD::Cmd("strikes", reply)) return false;
+    // The host's echo, if it sent one, went out inside its own strike: the guest counts behind a marker sent now.
+    const uint32_t mark = TU::Mark(DM::Tag::kRodStrike);
+    if (!mark || !RD::Cmd(TU::Text("strikes %u", mark), reply)) return false;
     std::istringstream(reply) >> guestNow;
     if (made != 1 || blastsNow <= blasts) {
         TU::Fail("the host's world had %zu strikes and %u blasts of the guest's one", made, blastsNow - blasts);

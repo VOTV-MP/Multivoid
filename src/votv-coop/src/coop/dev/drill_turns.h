@@ -3,9 +3,11 @@
 // and `<stem>_hello` (harness/autotest/peer_signal), numbered, so a guest relaunched for a rejoin takes up where its first
 // life stopped. An answer begins with `ok`, `FAIL <why>`, `INVALID <why>` or `GONE` (the host said the thing watched is
 // gone). One drill runs per process, so the state is per process. Every wait ends on an event; a bound only says INVALID.
+// What the host's messages were to bring is judged behind a drill marker sent after them (Mark, AwaitMark).
 
 #pragma once
 
+#include "coop/dev/drill_marker.h"
 #include "harness/autotest/peer_signal.h"
 
 #include "ue_wrap/core/game_thread.h"
@@ -55,6 +57,16 @@ std::vector<std::string> Split(const std::string& list);  // parted by `,` or `+
 
 // This machine's own player: health full, any fire out. Game thread.
 void Heal();
+
+// ---- the marker ----
+
+// HOST: sends the drill's marker behind all the host has sent so far, on the same ordered lane, and gives its token, which a
+// command hands to the guest. 0, with INVALID said, when it was not sent.
+uint32_t Mark(coop::dev::drill_marker::Tag tag);
+
+// GUEST: waits for the host's marker `token`, then for one more look of the poll, so what came ahead of it has been applied.
+// False when it never came: the answer is INVALID.
+bool AwaitMark(coop::dev::drill_marker::Tag tag, uint32_t token);
 
 // ---- the host ----
 

@@ -89,7 +89,11 @@ enum class Tag : uint16_t {
     kEcho = 73,        // the echo drill: the host's tone, clip and end words and the client's answers, the word in the top byte
     kToyVoice = 74,    // the toy voice drill: a word in the top byte, its value below it
     kOil = 75,           // the oil stains' drill: a step's word in the top byte, a stain's place hash or a count below it
-    kCount = 76,
+    kHexPillar = 76,     // the basalt pillars' drill: the host's mark behind what the guest is then asked about
+    kGhostCar = 77,      // the ghost car's drill: the host's mark behind its car's birth and behind its strike
+    kChamber = 78,       // the teleport chamber's drill: the host's two marks behind its chamber's and gun's births, each the id
+    kRodStrike = 79,     // the lightning rod's drill: the host's mark behind its strikes
+    kCount = 80,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

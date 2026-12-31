@@ -50,6 +50,9 @@ void* HostPillar(uint32_t eid);
 namespace dev {
 bool Red(const char* arm);  // [dev] the drill's red arm (the row hexpillar_red)
 void WalkAgain();           // [dev] HOST: what stands is enrolled once more at the next tick
+bool Walked();              // [dev] HOST: that walk over what stands has run
+uint32_t GrowRounds();      // [dev] HOST: the growth rounds gone out; the red `grow` counts them and sends nothing
+uint32_t GrowDue(uint32_t eid);  // [dev] HOST: the round count by which what pillar `eid` has drawn so far has gone out
 }  // namespace dev
 
 }  // namespace coop::hexpillar_sync

@@ -5,8 +5,12 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_marker.h"
+#include "coop/element/class_load_wait.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/host_spawn_watcher.h"
+#include "coop/props/prop_element_tracker.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
@@ -14,6 +18,7 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 
@@ -28,6 +33,8 @@ namespace {
 
 namespace R  = ue_wrap::reflection;
 namespace DC = coop::dev::drill_chat;
+namespace DM = coop::dev::drill_marker;
+namespace HSW = coop::host_spawn_watcher;
 namespace RV = coop::rig_verdict;
 
 constexpr const char* kVerdict = "chamber";
@@ -37,7 +44,7 @@ constexpr const wchar_t* kChamber = L"prop_teleportChamber_C";
 constexpr const wchar_t* kGun     = L"prop_gravgun_C";
 constexpr uint64_t kTickMs  = 200;      // between two ticks: each walks the classes above
 constexpr uint64_t kBoundMs = 120000;   // a step's bound; past it, INVALID
-constexpr int      kLast    = 25;       // CLIENT: ticks past the last arrival, in which a second chamber would show
+constexpr uint32_t kNoEid   = static_cast<uint32_t>(coop::element::kInvalidId);
 
 bool On() {
     static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::chamber_drill) == "run";
@@ -51,6 +58,7 @@ Step g_step = Step::Arm;
 uint64_t g_stepMs = 0;
 int g_ticks = 0;
 int g_guns0 = 0;            // the gravity guns here before the event
+uint32_t g_markBase = 0;    // CLIENT: the host's marks already here before the event
 uint32_t g_refused0 = 0;
 
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); g_ticks = 0; }
@@ -58,6 +66,7 @@ bool Expired() { return ::GetTickCount64() - g_stepMs > kBoundMs; }
 std::string W(const std::string& s) { return kHead + s; }
 
 void HostEnds(RV::Outcome o, const std::string& why) {
+    HSW::dev::ArmSpawnRecord(false);
     UE_LOGI("%shost: %s", kHead, why.c_str());
     RV::Say(kVerdict, o, "%s", why.c_str());
     Next(Step::Done);
@@ -77,6 +86,17 @@ int CountOf(const wchar_t* cls, void** first = nullptr) {
         ++n;
     }
     return n;
+}
+
+// HOST: the element id of a `cls` whose spawn has gone out to the peers since the record was armed, or kNoEid.
+uint32_t SentOne(const wchar_t* cls) {
+    for (void* o : R::FindObjectsByClass(cls)) {
+        if (!o || !R::IsLive(o)) continue;
+        const coop::element::ElementId id = coop::prop_element_tracker::GetPropElementIdForActor(o);
+        if (id != coop::element::kInvalidId && HSW::dev::SpawnSent(static_cast<uint32_t>(id)))
+            return static_cast<uint32_t>(id);
+    }
+    return kNoEid;
 }
 
 // The trigger's own run, as the event box calls it: owner the player who walked in, index 0.
@@ -108,17 +128,22 @@ void HostTick(coop::net::Session* s) {
         }
         if (CountOf(kChamber)) return HostEnds(RV::Outcome::Invalid, "the save has a chamber already");
         g_guns0 = CountOf(kGun);
+        HSW::dev::ArmSpawnRecord(true);
         if (!RunTrigger()) return HostEnds(RV::Outcome::Invalid, "the host's trigger could not be run");
         DC::Say(W("host go"));
         Next(Step::Shown);
         return;
-    case Step::Shown:
-        if (!Shown() || !CountOf(kChamber)) {
-            if (Expired()) HostEnds(RV::Outcome::Invalid, "the host's run made no chamber");
+    case Step::Shown: {
+        const uint32_t chamber = SentOne(kChamber), gun = SentOne(kGun);
+        if (!Shown() || chamber == kNoEid || gun == kNoEid) {
+            if (Expired()) HostEnds(RV::Outcome::Invalid, "the host's run made no chamber and gun, or never sent them");
             return;
         }
+        if (!DM::Send(*s, DM::Tag::kChamber, chamber) || !DM::Send(*s, DM::Tag::kChamber, gun))
+            return HostEnds(RV::Outcome::Invalid, "the host's mark was not sent");
         Next(Step::Report);
         return;
+    }
     case Step::Report: {
         if (!DC::SeenRestOf(W("c1 read="), &rest)) {
             if (Expired()) HostEnds(RV::Outcome::Invalid, "slot 1 never read its world");
@@ -145,6 +170,7 @@ void ClientTick(uint8_t me) {
     switch (g_step) {
     case Step::Arm:
         if (!coop::net_pump::HasAnnouncedWorldReady()) return;
+        g_markBase = DM::Count(DM::Tag::kChamber);
         g_guns0 = CountOf(kGun);
         g_refused0 = coop::event_box_authority::DevChamberRefusals();
         DC::Say(W("c1 ready"));
@@ -163,13 +189,18 @@ void ClientTick(uint8_t me) {
         Next(Step::Read);
         return;
     case Step::Read: {
-        const int chambers = CountOf(kChamber), guns = CountOf(kGun) - g_guns0;
-        if (chambers < 1 || guns < 1) {
-            if (Expired()) ClientEnds("c1 read=" + std::to_string(chambers) + " " + std::to_string(guns) + " 0");
+        // The host's chamber and gun are ahead of its two marks, each mark the element id of one; a spawn that waits for
+        // its class is still on its way. The count is taken one tick past that, after what the arrival queued has run.
+        bool behind = DM::Count(DM::Tag::kChamber) >= g_markBase + 2;
+        for (uint32_t i = 0; behind && i < 2; ++i)
+            behind = !coop::element::class_load_wait::IsParked("PropSpawn", DM::TokenAt(DM::Tag::kChamber, g_markBase + i));
+        if (!behind) {
+            if (Expired()) ClientEnds("c1 void=the host's marks never came, or a class of its spawns never loaded");
             return;
         }
-        if (++g_ticks < kLast) return;
-        ClientEnds("c1 read=" + std::to_string(chambers) + " " + std::to_string(guns) + " " +
+        if (++g_ticks < 2) return;
+        ue_wrap::object_index::DrainAll();
+        ClientEnds("c1 read=" + std::to_string(CountOf(kChamber)) + " " + std::to_string(CountOf(kGun) - g_guns0) + " " +
                    std::to_string(coop::event_box_authority::DevChamberRefusals() - g_refused0));
         return;
     }
@@ -182,6 +213,7 @@ void ClientTick(uint8_t me) {
 
 void Tick(coop::net::Session* s) {
     if (!On() || !s || !s->running() || !s->connected() || g_step == Step::Done) return;
+    DM::Enable();
     static uint64_t s_next = 0;
     if (::GetTickCount64() < s_next) return;
     s_next = ::GetTickCount64() + kTickMs;
