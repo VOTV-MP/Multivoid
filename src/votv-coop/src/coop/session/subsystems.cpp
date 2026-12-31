@@ -288,6 +288,7 @@
 #include "coop/items/hook_anchor.h"
 #include "coop/items/hook_sync.h"  // the hook lane: owner-phase stream, mirrors, the tick park
 #include "coop/world/ground_hose_sync.h"
+#include "coop/world/light_string_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/world/weather_sync.h"
 
@@ -521,6 +522,7 @@ void Install(coop::net::Session& session) {
     coop::balance_sync::SetSession(&session);  // shared host-authoritative balance
     coop::spill_sync::Install(&session);  // the host's spilled liquids
     coop::ground_hose_sync::Install(&session);  // the host's garden hoses
+    coop::light_string_sync::Install(&session);  // the host's hung strings of lights
     // The client world-save block: registers its gate on the one save detour, in every
     // role (the gate reads the role when a save fires; a host's save passes and is reported).
     coop::save_block::Install(&session);
@@ -630,6 +632,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::sleep_sync::OnDisconnectForSlot(slot);  // the leaver's rest state back to awake, told to every client
     coop::owner_entity_sync::OnPeerLeftSlot(slot);  // destroy the leaver's owner-entity mirrors (its eyer dies with it)
     coop::ground_hose_sync::OnPeerLeftSlot(slot);  // the leaver's half-sent hoses
+    coop::light_string_sync::OnPeerLeftSlot(slot);  // what the leaver still asked or was owed
     coop::hook_sync::OnPeerLeftSlot(slot);  // the leaver's OWNER-PHASE hook mirrors; anchored ones are the host's and stay
     coop::player_inventory_sync::OnDisconnectForSlot(slot);  // re-arm the on-join push; the leaver's profile stays held
     coop::detector_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // its detector's check budget and what was last heard of it
@@ -788,6 +791,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; coop::spill_sync::Tick(); }  // the spills the hook saw
     { PP::Scope _s{PP::Bucket::Interactable}; coop::creature_show_host::Tick(); }  // HOST: creature states that did not go
     { PP::Scope _s{PP::Bucket::Interactable}; coop::ground_hose_sync::Tick(); }  // the hoses' drains, and the waiting states' poll
+    { PP::Scope _s{PP::Bucket::Interactable}; coop::light_string_sync::Tick(); }  // the hung strings of lights: what was finished, what is owed
     coop::subsystems::world_events::Tick(session);  // events, trees, fixtures, spawner rolls, each with its perf scope
     { PP::Scope _s{PP::Bucket::TrashWatch};    coop::prop_tool_flags::Tick(); }  // the init watch's settle, once a second until it is live; HOST: each sender's queued properties-tool press, judged and paced; CLIENT: the states parked behind a hold
     { PP::Scope _s{PP::Bucket::Balance};       coop::balance_sync::Tick(); }  // host broadcasts once addPoints has run; client retries the pending mirror apply

@@ -7,6 +7,7 @@
 #include "coop/dev/building_state_drill.h"
 #include "coop/dev/craft_drill.h"  // [dev] the craft drill's host crafts after the cut, on the rejoin
 #include "coop/dev/erie_drill.h"  // [dev] the Erie drill's join arms act after the cut
+#include "coop/dev/light_string_drill.h"
 #include "coop/dev/host_keep_drill.h"  // [dev] the host-keeps drill's host ends a hook after the cut, on the rejoin
 #include "coop/dev/pile_orphan_drill.h"  // [dev] the orphan drill's host half, right after the capture
 #include "coop/dev/pile_twin_drill.h"  // [dev] the twin drill leaves its pair for the joiner at the cut
@@ -33,6 +34,7 @@ void TakeAtCut(int peerSlot) {
     coop::dev::building_state_drill::NoteCaptured(peerSlot);  // [dev] the host builds and damages a wall after the cut, on the rejoin (a latched read when off)
     coop::dev::craft_drill::NoteCaptured(peerSlot);  // [dev] the host crafts a second recipe after the cut, on the rejoin (a latched enum read when off)
     coop::dev::vending_drill::NoteCaptured(peerSlot);  // [dev] the host changes a vending machine after the cut, on the rejoin (a latched enum read when off)
+    coop::dev::light_string_drill::NoteCaptured(peerSlot);  // [dev] the host takes a string down and hangs one after the cut (a flag nobody reads when off)
     coop::dev::erie_drill::NoteCaptured(peerSlot);  // [dev] the Erie drill's join arms act after the cut (latched off)
     // The meadow-DB content-hash multiset; the ready-edge seed diffs it against the
     // then-live store. The stale fallback leaves it invalid, so no seed.

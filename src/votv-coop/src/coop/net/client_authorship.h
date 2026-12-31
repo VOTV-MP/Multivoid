@@ -193,6 +193,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SpillPourIntent:
     case ReliableKind::SpawnerRollIntent:
     case ReliableKind::GroundHoseIntent:
+    case ReliableKind::LightStringAsk:
     case ReliableKind::CameraToggleIntent:
     case ReliableKind::LaptopTabReport:
     case ReliableKind::PropDriveEnd:
@@ -358,6 +359,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::BuildingSnapshot:
     case ReliableKind::BuildingState:
     case ReliableKind::GroundHoseState:
+    case ReliableKind::LightString:
     case ReliableKind::ItemContentState:
     case ReliableKind::ShotCue:
     case ReliableKind::DecalBind:

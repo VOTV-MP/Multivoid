@@ -296,6 +296,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/world/game_rules_list.cpp
     src/ue_wrap/engine/spawn_menu.cpp
     src/ue_wrap/actors/ground_hose.cpp
+    src/ue_wrap/actors/light_string.cpp
     src/ue_wrap/actors/grime_spill.cpp
     src/ue_wrap/actors/whiteboard.cpp
     src/ue_wrap/chat/emoji_brush.cpp

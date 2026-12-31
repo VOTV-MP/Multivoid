@@ -1968,6 +1968,15 @@ enum class ReliableKind : uint16_t {
     // client's copy is refused; never relayed; on the props' reliable lane; not pre-world. Late join: the table at the
     // joiner's world-ready. ToyVoiceStatePayload.
     ToyVoiceState = 654,
+    // HOST->CLIENTS: a hung string of lights (coop/world/light_string_sync): one that stands, as its key, points and whether it
+    // has no light; one that is gone, with the player whose copy gives the item; the two ends of a joiner's set; a take that was
+    // refused. Host authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world. Late join:
+    // the whole set at the joiner's world-ready. BlobChunkPayload.
+    LightString = 707,
+    // CLIENT->HOST: a string this client's player hung, or one it takes down. The host judges the sender's reach, pace and the
+    // points and makes or ends its own; the outcome is LightString. Never relayed; not pre-world. Late join: none, an ask is an
+    // act. BlobChunkPayload.
+    LightStringAsk = 708,
 };
 
 #pragma pack(push, 1)

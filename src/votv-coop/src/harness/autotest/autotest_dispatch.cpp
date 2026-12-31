@@ -11,6 +11,7 @@
 #include "coop/session/join_seed.h"  // the inline seed selftest
 #include "coop/config/config.h"
 #include "coop/dev/atv_gate_drill.h"
+#include "coop/dev/light_string_drill.h"
 #include "coop/dev/guest_act_sound_drill.h"
 #include "coop/dev/atv_cut_drill.h"
 #include "coop/dev/atv_engine_drill.h"
@@ -401,6 +402,9 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The skin file the host wears, given to its guests.
     SpawnIfEnum(coop::config_registry::rows::server_skin_drill, "server skin drill",
                 &coop::dev::server_skin_drill::Thread, role);
+    // The hung string of lights: hung and taken down by either player, and what a joiner finds.
+    SpawnIfEnum(coop::config_registry::rows::light_string_drill, "light string drill", &coop::dev::light_string_drill::Thread,
+                role);
     // A guest's lift, lever and bolt sound at the device, not in the host's ear.
     SpawnIfEnum(coop::config_registry::rows::guest_act_sound_drill, "guest act sound drill",
                 &coop::dev::guest_act_sound_drill::Thread, role);

@@ -134,6 +134,8 @@ rig by `build_place_drill`.
 | `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, however it ended, and whose pickup it was |
 | `BuildPlaceAsk` | a client to the host | a wall or a nail its own tool placed: the verb, the place, the wall's shape or which nail |
 | `BuildPlaceRefused` | the host to that client | why its ask made nothing, and the ask's verb and nail |
+| `LightString` | the host to all, and to a joiner at its world-ready | a hung string of lights: its key, points and lights; one that is gone and who gets the item; the ends of a joiner's set; a refused ask |
+| `LightStringAsk` | a client to the host | a string its player hung, or the key of one to take down |
 | `GroundHoseState` | the host to all | a finished hose's own record, or its key when it went; chunked |
 | `GroundHoseIntent` | a client to the host | a hose its player finished or changed, as its record, or took up; chunked |
 
@@ -156,6 +158,19 @@ built reach a joiner only through the save.
 | The drill lays hoses by their records and runs the cut by the hose's own `detachSprinkler`; a hose walked out with a coil, and a cut by grabbing the sprinkler, are not driven on the rig | `[?]` `harness/autotest/autotest_ground_hose.cpp` |
 | A client's hook into the ATV ties the host's ATV against the client's puppet; whether the ATV lane's corrector carries that pull back to the client's copy is not measured | `[?]` `coop/items/hook_constraint` ties any keyed actor the bite resolves; `coop/interactables/atv_sync` corrects rather than parks |
 
+## The string of lights
+
+A hung string (`xmaslight_C`) is made point by point by the item in a player's hand and is a save actor from its end on.
+A guest's own `finish` made one on its machine alone, and a guest's take left the host's hanging, so a string was doubled or
+came back with the next load. The host owns every finished string (`coop/world/light_string_sync`). A guest that hangs one
+asks for it with its points; the host judges the reach, the step between points and their number (128 at most, 256 strings in
+a world), makes its own, and every peer has it under the host's save key. A take is asked too: the first asker the host grants
+runs the game's own take on its copy and gets the item, and a refused hanging gives the item back the same way. A joiner is
+sent the whole set at its world-ready and drops a string of its save that the set does not name. The game has no switch for
+the lights; whether a string has any (`noLight`) crosses with it. `[V]`
+(`light_string_drill`, two peers): strings hung by either player, taken down by either and by both at once, and a joiner whose
+save held one since taken down; `[?]` a string without lights.
+
 ## Code map
 
 | Concept | Files |
@@ -166,4 +181,5 @@ built reach a joiner only through the save.
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
 | a guest's walls and nails | `coop/building/build_place`; a guest's act on a standing wall `coop/building/wall_act` |
+| the hung string of lights | `coop/world/light_string_sync`; the string itself `ue_wrap/actors/light_string` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
