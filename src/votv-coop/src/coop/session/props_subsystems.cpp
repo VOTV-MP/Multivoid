@@ -6,6 +6,7 @@
 
 #include "coop/dev/cleanup_trace.h"  // each call named as it runs when the row is set
 #include "coop/photo/album_host.h"
+#include "coop/dev/perf_probe.h"
 #include "coop/props/bracket_position_wait.h"
 #include "coop/props/container_birth.h"
 #include "coop/props/container_act_host.h"
@@ -62,8 +63,26 @@
 #include "coop/props/trash_roll.h"
 #include "coop/props/dingus_sync.h"
 #include "coop/props/bucket_sync.h"
+#include "ue_wrap/core/walk_timer.h"  // per-sync [WALK-TIME] attribution (diagnostic)
 
 namespace coop::subsystems::props {
+
+void Install(coop::net::Session& session) {
+    coop::child_prop_break::Install(&session);  // a bunkhouse door's break: the broken and fireDamage watches
+    coop::prop_pry_sync::Install(&session);  // a pried plank or radiator: the crowbarOpen watch
+    coop::velocity_stick::Install(&session);  // a thrown blade's stick: the velocityStuck watches
+    coop::garbage_gun_sync::Install(&session);  // a client's garbage gun clump is made by the host
+    coop::hand_tool_show::Install(&session);  // a held tool's verbs watched, its state and cues shown on the mirrors
+}
+
+void Tick(coop::net::Session& session) {
+    namespace PP = coop::dev::perf_probe;
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_pry"}; coop::prop_pry_host::Tick(session); }  // HOST: judges one queued pry ask a tick a client (an empty queue costs one size check)
+    coop::velocity_stick::Tick(session);  // HOST: judges the queued blade-stick asks (an empty queue costs one size check)
+    coop::garbage_gun_sync::Tick(session);  // HOST: judges the queued garbage gun shots (an empty queue costs one size check)
+    coop::hand_tool_show::Tick();  // a lit tool shown on a mirror built since (none lit costs one compare a slot)
+    coop::child_prop_break::Tick();  // HOST: serves one queued swing a tick a client (an empty queue costs one size check)
+}
 
 void OnPeerLeft(int slot) {
     // Abort any snapshot drain to this slot, so it does not iterate every candidate into a dead
