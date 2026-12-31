@@ -77,14 +77,19 @@ constexpr float kLegSideCm[] = {0.f, 150.f, -150.f};   // each leg's props besid
 constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
 constexpr float       kTakeCm = 100.f;     // the second blade's, within the use key's reach
+constexpr float       kOnRayDeg = 6.f;     // the held blade this near the camera's ray to the rock is on it
+constexpr float       kStepAsideCm = 90.f; // the new stand after a miss
+constexpr int         kThrows = 3;         // misses past it say INVALID
 constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
 constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
 constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy's frozen flag rides its own row, its attach is the lane's
 
 // ThrowName onward is the client arm's second blade, thrown by the game's own throw, and then its end, the client
-// pocketing the rock: the host runs ThrowName, Thrown, Ending and Ended, the client ThrowName, Grab, Fire, Watch, Pocket
-// and Report.
-enum class Step { Wait, Lay, Bind, Act, Read, ThrowName, Grab, Fire, Watch, Thrown, Pocket, Report, Ending, Ended, Done };
+// pocketing the rock: the host runs ThrowName, Thrown, Ending and Ended, the client ThrowName, Grab, Fire, Watch, Restand,
+// Pocket and Report. A throw that lands unstuck is thrown again, the client walking a step aside and the host laying anew.
+enum class Step {
+    Wait, Lay, Bind, Act, Read, ThrowName, Grab, Fire, Watch, Restand, Thrown, Pocket, Report, Ending, Ended, Done
+};
 Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
 void* g_blade = nullptr;
@@ -92,6 +97,10 @@ void* g_target = nullptr;
 ue_wrap::CachedObjRef g_thrown;                    // the second blade
 uint32_t g_teid = 0;                               // the rock's element id
 std::unique_ptr<coop::director::AimedGrab> g_grab;   // CLIENT: its grab of the second blade
+std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its step to a new stand after a miss
+int g_throw = 1;                                   // the throw under way, the same count on host and client
+bool g_rowSeen = false;                            // CLIENT: the thrown blade's synced row has been open
+float g_nearestDeg = 180.f;                        // CLIENT: the nearest the held blade came to the view ray to the rock
 VS::Counts g_base{};
 bool g_named2 = false;
 bool g_saidStuck = false;   // the host arm: the host's copy is stuck and the client has been told
@@ -194,13 +203,18 @@ bool LaySecondBlade() {
 
 // CLIENT: the second blade taken by the use key's grab and thrown at the rock by the fire key, as a player does.
 void ThrowTick() {
-    if (Expired()) return Next(Step::Done);   // the host's bound says INVALID
+    if (Expired()) {   // the host's bound says INVALID
+        if (g_step == Step::Fire)
+            UE_LOGI("%sclient: the held blade never came within %.0f deg of the ray to the rock, nearest %.1f", kHead,
+                    kOnRayDeg, g_nearestDeg);
+        return Next(Step::Done);
+    }
     void* const player = coop::players::Registry::Get().Local();
     if (!player) return;
     switch (g_step) {
     case Step::ThrowName: {
         std::string eid;
-        if (!DC::SeenRestOf("vstick throwit ", &eid)) return;
+        if (!DC::SeenRestOf("vstick throwit-" + std::to_string(g_throw) + " ", &eid)) return;
         g_thrown.Set(CopyOf(std::strtoul(eid.c_str(), nullptr, 10)));
         if (!g_thrown.Get()) return;
         g_grab = std::make_unique<coop::director::AimedGrab>(player, g_thrown.Get());
@@ -218,26 +232,81 @@ void ThrowTick() {
         FVector at{};
         if (!rock || !E::TryGetActorLocation(rock, at)) return Next(Step::Done);
         E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), at));
-        Next(Step::Fire);   // the throw is a tick after the turn
+        g_nearestDeg = 180.f;
+        Next(Step::Fire);   // the throw waits for the held blade to swing onto the view
         return;
     }
-    case Step::Fire:
+    case Step::Fire: {
+        // The held body swings to the view after the turn, and a throw flies from where the body is: fired off the ray to
+        // the rock, it passes beside it.
+        void* const rock = CopyOf(g_teid);
+        FVector at{}, centre{}, extent{};
+        if (!rock || !E::TryGetActorLocation(rock, at) || !g_thrown.Get() ||
+            !E::GetActorBounds(g_thrown.Get(), true, centre, extent))
+            return;
+        const FVector eye = E::GetCameraLocation();
+        const float off = E::RotatorAngleDeg(coop::director::LookAt(eye, centre), coop::director::LookAt(eye, at));
+        g_nearestDeg = off < g_nearestDeg ? off : g_nearestDeg;
+        if (off > kOnRayDeg) return;
         if (!coop::dev::drill_hand::PressFire(player) || coop::director::Grabbing(player) == g_thrown.Get()) {
             DC::Say("vstick c1 nograb the fire key did not throw the held blade");
             return Next(Step::Done);
         }
         VS::dev::WatchHit(g_thrown.Get());
+        g_rowSeen = false;
         Next(Step::Watch);
         return;
-    case Step::Watch:
+    }
+    case Step::Watch: {
         if (Frozen(g_thrown.Get())) {
             DC::Say("vstick c1 threw stuck");
             return Next(Step::Pocket);
         }
-        if (VS::dev::WatchedHit() >= 0) return;
-        DC::Say("vstick c1 threw skipped");
-        Next(Step::Done);
+        if (VS::dev::WatchedHit() < 0) {
+            DC::Say("vstick c1 threw skipped");
+            return Next(Step::Done);
+        }
+        // The thrown blade's synced row is open from the host's grant to its rest: closed with the copy free, it missed.
+        if (coop::prop_syncer::dev::EntryOf(EidOf(g_thrown.Get())).state != coop::prop_syncer::dev::EntryState::None) {
+            g_rowSeen = true;
+            return;
+        }
+        if (!g_rowSeen) return;
+        UE_LOGI("%sclient: throw %d came to rest unstuck", kHead, g_throw);
+        if (g_throw >= kThrows) {   // the last one: the host says INVALID
+            DC::Say("vstick c1 missed-" + std::to_string(g_throw));
+            return Next(Step::Done);
+        }
+        FVector rockAt{}, me{};
+        void* const rock = CopyOf(g_teid);
+        if (!rock || !E::TryGetActorLocation(rock, rockAt) || !E::TryGetActorLocation(player, me)) {
+            DC::Say("vstick c1 nograb no stand beside the rock could be read after a miss");
+            return Next(Step::Done);
+        }
+        // A step to the right of the line to the rock.
+        const float dx = rockAt.X - me.X, dy = rockAt.Y - me.Y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        const float scale = len > 1.f ? kStepAsideCm / len : 0.f;
+        g_walk = coop::director::StartBackgroundWalk(FVector{me.X - dy * scale, me.Y + dx * scale, me.Z}, 40.f, 20,
+                                                     /*carry=*/false, nullptr, /*straight=*/true);
+        Next(Step::Restand);
         return;
+    }
+    case Step::Restand: {
+        const int state = g_walk ? g_walk->state.load() : 2;
+        if (state == 0) return;
+        g_walk.reset();
+        if (state != 1) {
+            DC::Say("vstick c1 nograb the walk to a new stand failed");
+            return Next(Step::Done);
+        }
+        DC::Say("vstick c1 missed-" + std::to_string(g_throw));   // the host lays the next blade from here
+        ++g_throw;
+        g_grab.reset();
+        g_thrown.Reset();
+        Next(Step::ThrowName);
+        return;
+    }
     case Step::Pocket: {
         if (!DC::SeenHas("vstick endit")) return;
         void* const rock = CopyOf(g_teid);
@@ -369,7 +438,7 @@ void HostTick(N::Session& s, Arm arm) {
         const uint32_t eid = EidOf(g_thrown.Get());
         if (!eid) break;
         g_base = VS::GetCounts();
-        DC::Say("vstick throwit " + std::to_string(eid));
+        DC::Say("vstick throwit-" + std::to_string(g_throw) + " " + std::to_string(eid));
         Next(Step::Thrown);
         return;
     }
@@ -379,6 +448,14 @@ void HostTick(N::Session& s, Arm arm) {
             return End(RV::Outcome::Invalid, "the client could not take and throw the second blade: " + why);
         if (DC::SeenHas("vstick c1 threw skipped"))
             return End(RV::Outcome::Fail, "the client's own thrown blade hit, and its Hit did not run on the client");
+        if (DC::SeenHas("vstick c1 missed-" + std::to_string(g_throw) + " ")) {
+            if (g_throw >= kThrows)
+                return End(RV::Outcome::Invalid, "missed: every one of the client's throws at the rock landed unstuck");
+            ++g_throw;
+            if (!LaySecondBlade()) return End(RV::Outcome::Invalid, "the next blade did not spawn");
+            Next(Step::ThrowName);
+            return;
+        }
         if (!DC::SeenHas("vstick c1 threw stuck")) break;
         const VS::Counts c = VS::GetCounts();
         if (c.asked == g_base.asked)
@@ -439,7 +516,7 @@ void ClientTick(N::Session& s, uint8_t me) {
         return;
     }
     if (g_step == Step::ThrowName || g_step == Step::Grab || g_step == Step::Fire || g_step == Step::Watch ||
-        g_step == Step::Pocket || g_step == Step::Report)
+        g_step == Step::Restand || g_step == Step::Pocket || g_step == Step::Report)
         return ThrowTick();
     if (g_step != Step::Bind && g_step != Step::Act && g_step != Step::Read) return;
     if (!DC::SeenRestOf(arm == Arm::Join ? "vstick armed2 " : Word("armed"), &armed)) {
