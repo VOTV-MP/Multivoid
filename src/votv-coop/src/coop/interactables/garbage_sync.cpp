@@ -3,7 +3,7 @@
 // baskets, fridge shelves, buckets), at the script gate, so it also meets the call a subclass's own tick makes to that
 // body (prop_bucket_C's), which no ProcessEvent hook sees; the subclass's own body still runs.
 //
-// Read from the cook: upright and not held, that body walks a fresh Box.GetOverlappingActors query every 0.25 s and
+// Read from the cook: upright and not held, that body walks a fresh Box.GetOverlappingActors query on each tick and
 // APPENDS each accepted prop to itemsInside, calling setPropProps and K2_AttachToActor on it; propAwoken then unfreezes
 // every prop in the array and writes the container's own velocities into it, most often when a player grabs one of them.
 // So the cancel stops a real second author (on a client those props are mirrors); the client learns its contents from
@@ -57,11 +57,12 @@ constexpr int kTagContainerTick = 0x47535443;   // 'GSTC'
 // The garbage container bodies cancelled (the rejoin drill counts them), and the class as the install found it (read by
 // the red garbage_match_pointer alone).
 std::atomic<uint64_t> g_containerCancels{0};
+std::atomic<uint64_t> g_cancelled{0};   // every open container's cancel of this session, said at its end
 std::atomic<void*> g_latchedClass{nullptr};
 
 // Whether `self` is of exactly the class whose name is given: by name, since a class held by pointer from one world matches
 // nothing in the next. The callers keep the engine's own name, which outlives a world, so the compare is two integers: the
-// container body runs at 4 Hz for every open container. EXACT, so a future
+// container body is asked about on every open container's tick. EXACT, so a future
 // subclass would not be caught and would need a descendant test here. The container guard asks it for its drills alone.
 bool IsExactly(void* self, const R::FName& className) {
     void* const cls = R::ClassOf(self);
@@ -91,12 +92,10 @@ sg::Verdict OnOpenContainerReceiveTickPre(const sg::Call& c) {
                                        : IsExactly(self, s_container);
     if ((s_binsOnly || s_byPointer) && !isGarbage) return sg::Verdict::Run;
     if (isGarbage) g_containerCancels.fetch_add(1, std::memory_order_relaxed);
-    // A throttled cancel log, so the path proves it fires the first few times while a 4 Hz tick
-    // (the class's own TickInterval is 0.25 s) over many open containers does not drown the
-    // log. The same throttle policy as the grab observer's per-tick logs.
-    static std::atomic<uint64_t> sCount{0};
-    const uint64_t n = sCount.fetch_add(1, std::memory_order_relaxed) + 1;
-    if (n <= 3 || (n % 300) == 0) {
+    // The first three cancels are said, so the path shows it fires; the session's total is said at its end. A bucket ticks
+    // every frame while it is drawn, so a line per so many cancels would flood the log.
+    const uint64_t n = g_cancelled.fetch_add(1, std::memory_order_relaxed) + 1;
+    if (n <= 3) {
         UE_LOGI("garbage_sync[ReceiveTick PRE]: cancelling BP body on client open container %p (call #%llu)",
                 self, static_cast<unsigned long long>(n));
     }
@@ -256,6 +255,11 @@ void SetSession(coop::net::Session* session) {
 }
 
 uint64_t ContainerCancels() { return g_containerCancels.load(std::memory_order_relaxed); }
+
+void OnDisconnect() {
+    const uint64_t n = g_cancelled.exchange(0, std::memory_order_relaxed);
+    if (n) UE_LOGI("garbage_sync: %llu open-container tick bodies cancelled this session", static_cast<unsigned long long>(n));
+}
 
 void Install() {
     // The two halves settle independently, each on the classes the other does not resolve; a class

@@ -81,6 +81,7 @@
 #include "coop/interactables/atv_passenger_judge.h"
 #include "coop/interactables/atv_riders.h"
 #include "coop/interactables/garbage_bin_sync.h"
+#include "coop/interactables/garbage_sync.h"
 #include "coop/props/container_break.h"
 #include "coop/props/hacksaw_cut.h"
 #include "coop/props/prop_food_sync.h"
@@ -278,6 +279,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::plant_sync::OnDisconnect();
     coop::media_device_sync::OnDisconnect();
     coop::world_sound_sync::OnDisconnect();
+    coop::garbage_sync::OnDisconnect();  // say the cancelled container ticks
     coop::garbage_bin_sync::OnDisconnect();
     coop::sleepingbag_sync::OnDisconnect();
     coop::item_activate::OnDisconnect();

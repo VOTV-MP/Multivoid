@@ -39,6 +39,9 @@ void Install();
 // without touching engine state.
 void SetSession(coop::net::Session* session);
 
+// The session ended: says how many open-container tick bodies it cancelled, and counts the next from zero.
+void OnDisconnect();
+
 // The garbage container bodies cancelled in this process, for coop/dev/garbage_rejoin_drill.
 uint64_t ContainerCancels();
 
