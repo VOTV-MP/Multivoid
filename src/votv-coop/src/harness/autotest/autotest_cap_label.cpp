@@ -40,6 +40,7 @@
 #include <windows.h>
 
 #include <atomic>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <string>
@@ -56,6 +57,8 @@ using PS::Await;
 using PS::AwaitText;
 using PS::Mark;
 using PS::WaitFor;
+
+constexpr float kAtDeskCm = 300.f;  // the client's walk ends within 200 cm of the first slot
 
 template <class Fn>
 void OnGameThread(Fn&& fn) {
@@ -228,17 +231,43 @@ bool UnplugModule() {
     return any;
 }
 
-// HOST: an Auto Processing module made at the client's body and given to its hand.
-void HandClientModule() {
+// HOST: where this machine's body of the client stands, once it is at the desk. The body comes with the client's first
+// pose, which can be later than the client's first word, and is made elsewhere.
+bool ClientAtDesk(ue_wrap::FVector& at) {
+    coop::RemotePlayer& client = coop::puppet_drive::Puppet(1);
+    void* const desk = CD::Instance();
+    void* const component = desk ? PM::SlotComponent(desk, 0) : nullptr;
+    ue_wrap::FVector slot{};
+    if (!component || !E::TryGetComponentLocation(component, slot) || !client.valid() ||
+        !E::TryGetActorLocation(client.GetActor(), at))
+        return false;
+    return std::hypot(at.X - slot.X, at.Y - slot.Y) <= kAtDeskCm;
+}
+
+// HOST: an Auto Processing module made at the client's body and given to its hand. False with the verdict said.
+bool HandClientModule() {
+    if (!WaitFor("the host's body of the client at the desk", 30, [] {
+            bool there = false;
+            OnGameThread([&] {
+                ue_wrap::FVector at{};
+                there = ClientAtDesk(at);
+            });
+            return there;
+        }))
+        return false;
+    bool given = false;
     OnGameThread([&] {
-        coop::RemotePlayer& client = coop::puppet_drive::Puppet(1);
         void* const cls = PM::ClassForByte(PM::kAutoProcessing);
         ue_wrap::FVector at{};
-        if (!cls || !client.valid() || !E::TryGetActorLocation(client.GetActor(), at)) return;
+        if (!cls || !ClientAtDesk(at)) return;
         void* const module = E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{});
-        if (module && E::FinishDeferredSpawn(module, at, ue_wrap::FRotator{}))
-            coop::hand_give::Give(1, module, coop::hand_give::Into::Hand);
+        if (!module || !E::FinishDeferredSpawn(module, at, ue_wrap::FRotator{})) return;
+        coop::hand_give::Give(1, module, coop::hand_give::Into::Hand);
+        given = true;
     });
+    if (given) UE_LOGI("cap-label: a module made for the client's hand");
+    else coop::rig_verdict::Say("cap-label", coop::rig_verdict::Outcome::Invalid, "the client's module could not be made");
+    return given;
 }
 
 // CLIENT: the module the host handed it, used on the first empty slot as a player's use does.
@@ -366,7 +395,7 @@ bool RunSteps(bool host) {
         } else {
             const bool clientEdits = host && st.act != Act::Press;
             const bool wasOn = clientEdits && HoldDeskCold(true, false);
-            if (host && st.act == Act::Plug) HandClientModule();
+            if (host && st.act == Act::Plug && !HandClientModule()) return false;
             std::string theirs;
             if (!AwaitText(st.name, theirs)) return false;
             if (clientEdits) HoldDeskCold(false, wasOn);
