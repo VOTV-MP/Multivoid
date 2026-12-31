@@ -397,6 +397,35 @@ N::Served Serve(uint8_t slot, const N::BuildPlaceAskPayload& p) {
     return N::Served::Done;
 }
 
+// A side of the builder's cube, in its scales of 100 cm: its two pivots stand on a 12.5 cm grid, and a side of no length
+// takes one of the tool's three thin floors. The tool has no greatest length.
+bool GridSide(float s) {
+    constexpr float kSlack = 0.002f;
+    for (const float thin : {0.04f, 0.05f, 0.06f})
+        if (std::fabs(s - thin) <= kSlack) return true;
+    return s >= 0.125f - kSlack && std::fabs(s - std::round(s / 0.125f) * 0.125f) <= kSlack;
+}
+
+// An axis of the wall as the builder turns it: a direction of components -1, 0 or 1, made from the struck face's rounded normal.
+bool GridAxis(float x, float y, float z) {
+    constexpr float kCosSlack = 0.99939f;   // two degrees
+    const float half = 0.5f * (std::max)({std::fabs(x), std::fabs(y), std::fabs(z)});
+    const auto side = [half](float c) { return std::fabs(c) < half ? 0.f : (c < 0.f ? -1.f : 1.f); };
+    const float gx = side(x), gy = side(y), gz = side(z);
+    const float len = std::sqrt(gx * gx + gy * gy + gz * gz);
+    return len > 0.f && x * gx + y * gy + z * gz >= kCosSlack * len;
+}
+
+// The wall's sides and turn are ones the builder's own run makes: its forward and up axes, from the rotator's degrees.
+bool WallShaped(const N::BuildPlaceAskPayload& p) {
+    if (!std::all_of(std::begin(p.scale), std::end(p.scale), &GridSide)) return false;
+    constexpr float kDegToRad = 0.017453292f;
+    const float sp = std::sin(p.rot[0] * kDegToRad), cp = std::cos(p.rot[0] * kDegToRad);
+    const float sy = std::sin(p.rot[1] * kDegToRad), cy = std::cos(p.rot[1] * kDegToRad);
+    const float sr = std::sin(p.rot[2] * kDegToRad), cr = std::cos(p.rot[2] * kDegToRad);
+    return GridAxis(cp * cy, cp * sy, sp) && GridAxis(-(cr * sp * cy + sr * sy), cy * sr - cr * sp * sy, cr * cp);
+}
+
 bool WellFormed(const N::BuildPlaceAskPayload& p) {
     const auto within = [](const float (&v)[3], float most) {
         return std::all_of(std::begin(v), std::end(v), [&](float f) { return std::isfinite(f) && std::fabs(f) <= most; });
@@ -407,7 +436,7 @@ bool WellFormed(const N::BuildPlaceAskPayload& p) {
     if (!within(p.loc, N::kMaxCoord) || !within(p.rot, 360.f) || !within(p.scale, kMaxScale)) return false;
     if (std::any_of(std::begin(p.scale), std::end(p.scale), [](float f) { return f <= 0.f; })) return false;
     const auto verb = static_cast<BuildPlaceVerb>(p.verb);
-    if (!IsNail(verb)) return p.nail == 0;
+    if (!IsNail(verb)) return p.nail == 0 && WallShaped(p);
     return p.shape == 0 && (p.nail == kPinNail) == (verb == BuildPlaceVerb::Pin);
 }
 
