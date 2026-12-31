@@ -76,6 +76,7 @@ struct State {
     uint32_t wordBase = 0;               // markers of the tag from earlier sessions of this process
     uint32_t word = 0;                   // slot 1's word on the host, 0 until it is in
     std::string ownSkin;                 // the player's own choice, empty while it is worn
+    std::string ownBackup;               // and its backup skin, which a shipped pick writes over
     ue_wrap::CachedObjRef meshBefore;    // the mesh the host's body showed before the skin was asked for
     bool wore = false;                   // the host wore the skin already
     ue_wrap::CachedObjRef atv;
@@ -114,11 +115,18 @@ void Go(Step step, uint64_t now) {
     g.since = now;
 }
 
+// The player's own two choices put back, in this order: a shipped pick is written as the backup too.
+void TakeOwnSkinBack() {
+    if (g.ownSkin.empty()) return;
+    coop::local_body::RequestSkin(g.ownSkin);
+    if (!g.ownBackup.empty()) coop::local_body::RequestBackupSkin(g.ownBackup);
+    g.ownSkin.clear();
+}
+
 // The host's one verdict, at every ending: it gets off and takes its own skin back first.
 void Over(RV::Outcome outcome, const std::string& why) {
     if (void* const seat = coop::atv_sync::ActorSeatedBy(0)) ue_wrap::atv::Dismount(seat);
-    if (!g.ownSkin.empty()) coop::local_body::RequestSkin(g.ownSkin);
-    g.ownSkin.clear();
+    TakeOwnSkinBack();
     RV::Say(kTag, outcome, "%s", why.c_str());
     g.step = Step::Over;
 }
@@ -182,6 +190,7 @@ void HostTick(coop::net::Session& session, void* me, uint64_t now) {
         g.meshBefore.Set(mesh);
         g.wore = coop::local_body::BodySkin() == kSkin;
         g.ownSkin = coop::local_body::LocalSkinName();
+        g.ownBackup = coop::local_body::LocalBackupSkinCopy();
         coop::local_body::RequestSkin(kSkin);
         if (!AnyAtv()) {
             ue_wrap::FVector at{};
@@ -304,7 +313,7 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnDisconnect() {
-    if (!g.ownSkin.empty()) coop::local_body::RequestSkin(g.ownSkin);
+    TakeOwnSkinBack();
     g = {};
 }
 

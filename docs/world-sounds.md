@@ -64,7 +64,7 @@ the rest counted `[?]`. The wandering church (`church_C`) is on the list as the 
 to a random place on the navigation mesh and rings its bell there. The drill is `coop/dev/sound_drill` (`sound_drill`, a
 list of parts run in one launch: a crowbar hit, the knock, a scrubbed decal's squelch, a saw's stroke, a small sound at
 the near falloff, a drowning breath, a struck crystal, and a far, a church-bell and a past-the-table sound the host must
-refuse); the row `sound_table_red` changes a peer's table for its reds. On the fork's build the hit, the breath and the
+refuse); the row `sound_table_red` changes a peer's table for its reds. On the fork's build the hit, the saw, the breath and the
 crystal have run; the drill of parts has not run on our rig `[?]`.
 
 ## Who owns what

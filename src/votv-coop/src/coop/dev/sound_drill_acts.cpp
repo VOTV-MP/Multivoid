@@ -75,16 +75,6 @@ bool Heard(int slot, std::string& text) {
     return PS::Peek(PartMark("heard", slot).c_str(), text);
 }
 
-// A listener's half: the first sound a peer played here in the part is said to the host, once.
-void SayHeard(int slot) {
-    if (g_heardSaid) return;
-    const SR::Counts c = PartCounts();
-    if (c.played == 0) return;
-    g_heardSaid = true;
-    PS::Mark(PartMark("heard", slot).c_str(), "index " + std::to_string(c.lastPlayed));
-    UE_LOGI("%sclient %d played index %u from the relay", kHead, slot, static_cast<unsigned>(c.lastPlayed));
-}
-
 // A refusal the part did not ask for, read at the host: the first one decides.
 const char* RefusalOtherThan(SR::Refusal want, SR::Refusal& got) {
     const SR::Counts c = PartCounts();
@@ -94,6 +84,23 @@ const char* RefusalOtherThan(SR::Refusal want, SR::Refusal& got) {
         return SR::RefusalName(got);
     }
     return nullptr;
+}
+
+// A listener's half: the first sound a peer played here in the part is said to the host, once. One this peer refused
+// ends the part.
+void SayHeard(int slot) {
+    if (g_heardSaid) return;
+    SR::Refusal why{};
+    if (const char* const refused = RefusalOtherThan(SR::Refusal::kCount, why)) {
+        Decide(why == SR::Refusal::NotReady ? RV::Outcome::Invalid : RV::Outcome::Fail, "client %d refused the part's sound as '%s'",
+               slot, refused);
+        return;
+    }
+    const SR::Counts c = PartCounts();
+    if (c.played == 0) return;
+    g_heardSaid = true;
+    PS::Mark(PartMark("heard", slot).c_str(), "index " + std::to_string(c.lastPlayed));
+    UE_LOGI("%sclient %d played index %u from the relay", kHead, slot, static_cast<unsigned>(c.lastPlayed));
 }
 
 // ---- hit -------------------------------------------------------------------------------------
@@ -410,6 +417,10 @@ void DeviceActor() {
         if (!SC::Ready() || !PathsHold(SC::kDevice, "device")) return;   // the table is tried again on the next tick
         const bool taken = coop::dev::drill_hand::TakeIntoHandNow(L"pickaxe", L"prop_pickaxe_C");
         UE_LOGI("%sclient 1: a pickaxe in the hand (%d)", kHead, taken ? 1 : 0);
+        if (!taken) {   // another item's blow plays another sound
+            Decide(RV::Outcome::Invalid, "client 1's hand did not take the pickaxe");
+            return;
+        }
         g_stage = 1;
         g_nextTryAt = Now() + kTryEveryMs;
         return;
