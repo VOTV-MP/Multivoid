@@ -1,10 +1,11 @@
 // coop/dev/atm_drill.h -- [dev] a client's ATM use is the host's (coop/items/atm_intent). atm_drill=<arm> on the host and
 // client 1: slot 1 walks to the nearest ATM and acts; the host says `rig: VERDICT atm`. A step bound says INVALID only.
-//   withdraw  two 100-point bills from the screen: run on the host, its price taken, both bills stand by the ATM (red
-//             atm_intent_off: it runs on the client's copy alone).
-//   deposit   the screen's first bill, held and used on the ATM: the host pays it (red atm_intent_off).
+//   withdraw  two 100-point bills from the screen: run on the host, their price taken once, the screen's own debit cancelled
+//             on the client, both bills stand by the ATM (red atm_intent_off: it runs on the client's copy alone).
+//   deposit   the screen's first bill, held and used on the ATM: the ATM's own deposit pays it on the host (red
+//             atm_intent_off).
 //   twice     the same, asked a second time under a number of its own: paid once, the second refused (red atm_spend_off).
-//   forge     a withdrawal whose bill list is not the host's: refused (red atm_list_check_off: it runs).
+//   forge     a withdrawal whose bill list is not the host's: refused for that, and no other (red atm_list_check_off: it runs).
 //   stow      the bill is put away in the tick it is used: agreed, told kept, nothing paid, the bill in slot 1's pockets
 //             (red atm_pay_at_grant: paid).
 //   busy      two presses in one tick: one run, one refused as busy, the price taken once (red atm_busy_off).

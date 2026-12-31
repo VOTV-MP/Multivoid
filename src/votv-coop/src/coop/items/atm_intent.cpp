@@ -378,6 +378,7 @@ void Pay(uint8_t slot, const Grant& g) {
     }
     const int32_t paid = rose ? after - before : g.price;
     ++g_counts.depositsPaid;
+    if (rose) ++g_counts.paidByAtm;
     g_counts.depositedPoints += paid;
     UE_LOGI("atm_intent: HOST slot %u's bill '%ls' paid %+d (%ls)", static_cast<unsigned>(slot), g.item.c_str(), paid,
             rose ? L"by the ATM" : L"by the agreed price");
@@ -614,6 +615,7 @@ Counts Read() {
     Counts c = g_counts;
     c.refusedBusy = g_refused[static_cast<size_t>(Why::Busy)];
     c.refusedShort = g_refused[static_cast<size_t>(Why::Short)];
+    c.refusedList = g_refused[static_cast<size_t>(Why::ListMismatch)];
     return c;
 }
 

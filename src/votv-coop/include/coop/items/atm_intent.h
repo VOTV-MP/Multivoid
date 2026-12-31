@@ -54,10 +54,12 @@ struct Counts {
     int32_t withdrawnPoints = 0;   // the points those took off
     uint32_t granted = 0;          // a deposit agreed
     uint32_t depositsPaid = 0;     // a destroyed bill paid
+    uint32_t paidByAtm = 0;        // of those, the ATM's own deposit paid, not the agreed price in its place
     int32_t depositedPoints = 0;   // the points those added
     uint32_t refused = 0;          // an ask refused, or ended unpaid
     uint32_t refusedBusy = 0;      // of those, the ATM was busy
     uint32_t refusedShort = 0;     // of those, the balance was short
+    uint32_t refusedList = 0;      // of those, the bill list was not the host's
     // EITHER
     uint32_t keptBills = 0;        // an agreement whose bill was not destroyed: said (client), heard (host)
 };

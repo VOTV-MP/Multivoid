@@ -295,7 +295,8 @@ void ClientTick(N::Session& s, void* me) {
             if (Expired()) Ends(RV::Outcome::Invalid, "this copy's ATM neither asked nor ran the withdrawal");
             return;
         }
-        Say(kC, "idle asked " + std::to_string(c.withdrawsAsked - g_base.withdrawsAsked));
+        Say(kC, "idle asked " + std::to_string(c.withdrawsAsked - g_base.withdrawsAsked) + " debits " +
+                    std::to_string(c.debitsCancelled - g_base.debitsCancelled));
         return Next(9);
     }
     case 4: {   // the deposit: the held bill used on the ATM
@@ -401,18 +402,25 @@ void HostJudge() {
     };
     const auto judge = [&why](bool pass) { Ends(pass ? RV::Outcome::Pass : RV::Outcome::Fail, why); };
     switch (TheMode()) {
-    case Mode::Forge:
-        if (run) return Ends(RV::Outcome::Fail, "the host ran a withdrawal whose bill list is not its own");
-        if (refused) return Ends(RV::Outcome::Pass, "the host refused a withdrawal whose bill list is not its own");
-        return waits("the forged ask was neither run nor refused");
+    case Mode::Forge: {
+        const uint32_t list = c.refusedList - g_base.refusedList;
+        std::snprintf(why, sizeof(why), "a withdrawal whose bill list is not the host's: run %u, refused %u (for the list %u)",
+                      run, refused, list);
+        if (run) return judge(false);
+        if (!refused) return waits("the forged ask was neither run nor refused");
+        return judge(list == 1 && refused == 1);
+    }
     case Mode::Withdraw: {
         if (refused) return Ends(RV::Outcome::Fail, "the host refused slot 1's withdrawal");
         if (!DC::SeenRestOf(std::string(kC) + "idle asked ", &rest)) return waits("slot 1 never finished its act");
+        int asked = -1, debits = -1;
+        if (std::sscanf(rest.c_str(), "%d debits %d", &asked, &debits) != 2)
+            return Ends(RV::Outcome::Invalid, "slot 1's word on its act does not read");
         // An asked withdrawal runs on the host when its ask arrives: the arm is judged once it ran.
-        if (!run && rest != "0") return waits("slot 1 asked a withdrawal and the host never ran it");
-        std::snprintf(why, sizeof(why), "withdrawals run %u (%d points), balance %d from %d, slot 1 asked %s", run, taken, now,
-                      g_points, rest.c_str());
-        if (!run || now != g_points - taken) return judge(false);
+        if (!run && asked != 0) return waits("slot 1 asked a withdrawal and the host never ran it");
+        std::snprintf(why, sizeof(why), "withdrawals run %u (%d points), balance %d from %d, slot 1 asked %d, debits cancelled %d",
+                      run, taken, now, g_points, asked, debits);
+        if (!run || taken != 2 * kBillPrice || now != g_points - taken || debits != 1) return judge(false);
         UE_LOGI("%shost: %s", kHead, why);
         return Next(2);
     }
@@ -436,9 +444,10 @@ void HostJudge() {
         const uint32_t kept = c.keptBills - g_base.keptBills;
         const bool unasked = DC::SeenRestOf(std::string(kC) + "done asked ", &rest) && rest == "0";
         if (!paid && !kept && !refused && !unasked) return waits("the host never paid, refused or heard of the bill");
-        std::snprintf(why, sizeof(why), "deposits paid %u (%d points), balance %d from %d, kept %u, refused %u, asked nothing %d",
-                      paid, gained, now, g_points, kept, refused, unasked ? 1 : 0);
-        return judge(paid == 1 && gained > 0 && now == g_points + gained);
+        const uint32_t byAtm = c.paidByAtm - g_base.paidByAtm;
+        std::snprintf(why, sizeof(why), "deposits paid %u (%u by the ATM, %d points), balance %d from %d, kept %u, refused %u, "
+                      "asked nothing %d", paid, byAtm, gained, now, g_points, kept, refused, unasked ? 1 : 0);
+        return judge(paid == 1 && byAtm == 1 && gained > 0 && now == g_points + gained);
     }
     case Mode::Twice: {
         if (!DC::SeenRestOf(std::string(kC) + "second ", &rest)) {
@@ -446,9 +455,10 @@ void HostJudge() {
                 return Ends(RV::Outcome::Fail, "nothing was asked of the host: the bill never went through the lane");
             return waits("slot 1 never told the second ask's answer");
         }
-        std::snprintf(why, sizeof(why), "one held bill asked twice: the second ask was %s, paid %u (%d points), balance %d from %d",
-                      rest.c_str(), paid, gained, now, g_points);
-        return judge(rest == "refused" && paid == 1 && now == g_points + gained);
+        const uint32_t byAtm = c.paidByAtm - g_base.paidByAtm;
+        std::snprintf(why, sizeof(why), "one held bill asked twice: the second ask was %s, paid %u (%u by the ATM, %d points), "
+                      "balance %d from %d", rest.c_str(), paid, byAtm, gained, now, g_points);
+        return judge(rest == "refused" && paid == 1 && byAtm == 1 && now == g_points + gained);
     }
     case Mode::Stow: {
         const uint32_t agreed = c.granted - g_base.granted, kept = c.keptBills - g_base.keptBills;
