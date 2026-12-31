@@ -89,6 +89,7 @@ struct Entry {
     uint64_t              claimSentMs = 0;         // Pending: when the claim went out
     uint64_t              nextProbeMs = 0;         // Syncing: the copy is not read before this
     uint64_t              lastInteractMs = 0;      // the feeder's last Claim
+    bool                  holdOver = false;        // Syncing: the last look at the rest test found that Claim's hold over
     uint64_t              epochMs = 0;             // Syncing: the clock the rows' sendTimeMs counts from (the grant; a throw: the throw)
 };
 
@@ -152,6 +153,7 @@ bool ClientClaim(void* actor, coop::net::PropSyncReason reason) {
     const uint64_t now = coop::active_drive::NowMs();
     if (const auto open = g_table.find(eid); open != g_table.end()) {
         open->second.lastInteractMs = now;   // an open episode: the interaction goes on, no send and no token
+        open->second.holdOver = false;
         return false;
     }
     if (const auto b = g_backoff.find(eid); b != g_backoff.end()) {
@@ -330,14 +332,19 @@ bool StepSyncing(coop::net::Session& s, uint32_t eid, Entry& e, void* actor, uin
     // tie, a player beside it). A prop a player stands by may stay awake as long as they stand there, and an open row keeps
     // the host's copy parked and refuses every other peer's claim. A thrown prop's row waits for sleep. A body that keeps
     // creeping moves past the send epsilons and keeps streaming, and nothing forces an End on a timer.
+    // A feeder claims after this lane's tick, so one look after a stall finds a live claim's hold over: the end beside a
+    // player takes two looks in a row, the feeder's turn between them.
     // The still-time is not redundant: the awake flag is a dispatch, read only once the pose has stopped moving, so a moving
     // body costs it nothing; a body whose sleep cannot be read rests by the still-time alone. The engine announces the sleep
     // (UPrimitiveComponent::OnComponentSleep, a multicast no seam of ours sees), so it is polled here, for this one prop and
     // only while this row is open (the board's PHYSICS-HIT-SEAM package owns the announced form).
-    const bool still = now - e.lastMoveMs >= rules::kRestMs && now - e.lastInteractMs >= kInteractionHoldMs;
+    const bool holdOver = now - e.lastInteractMs >= kInteractionHoldMs;
+    const bool holdOverTwice = holdOver && e.holdOver;
+    e.holdOver = holdOver;
+    const bool still = now - e.lastMoveMs >= rules::kRestMs && holdOver;
     bool rested = still && coop::prop_drive_host::BodyAsleepForEnd(actor);
     bool beside = false;
-    if (still && !rested && !e.thrown) {
+    if (still && holdOverTwice && !rested && !e.thrown) {
         static const bool s_red =   // the ride drill's red: a synced row waits for sleep alone
             coop::config::ListHas(coop::config::ResolveString(::coop::config_registry::rows::ride_red), "still_end");
         rested = beside = !s_red && coop::prop_drive_host::EndsBesidePlayer(actor, loc);

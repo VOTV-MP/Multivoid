@@ -75,7 +75,9 @@ wait for sleep (`CoastCause::Pried`, `Woken`) `[?]`. When a client's rest End is
 on the prop, since a cable or a neighbour can move the host's copy on (`prop_drive_host::CoastAfterClientEnd`) `[?]`; it
 ends by the same rule. A client that syncs a prop sends its End by that rule too, once no verb of its own has claimed the
 prop for a quarter second: its body has stood still and is asleep, or is awake beside a player with no constraint tying it
-(`prop_drive_host::EndsBesidePlayer`; a thrown prop waits for sleep) `[?]`. The sleep is read from the engine's awake flag
+(`prop_drive_host::EndsBesidePlayer`; a thrown prop waits for sleep) `[?]`. The end beside a player waits for the second
+look in a row that finds that quarter second over, so that a claim renewed each tick is not taken for a gone one after a
+stall `[?]`. The sleep is read from the engine's awake flag
 for that one prop while its row is open (the engine's sleep notification is a multicast no seam of ours sees), and a body
 still creeping past the send epsilons keeps streaming: no timer forces an End. The body-push
 drill has the pusher step back 150 cm after each End before it marks the rest, so a prop is
