@@ -176,7 +176,8 @@ bool KnowReds(coop::net::Session& s) {
         return false;
     }
     if ((g_run.armed & detail::kRedMute) && (g_run.armed & detail::kRedPrint)) {
-        // With the lines that only print kept where they were typed, no muted line comes to the gate.
+        // With the lines that only print kept where they were typed, the muted line no command names never comes to
+        // the gate.
         End(RV::Outcome::Invalid, "the reds 'sat_print_off' and 'sat_mute_off' cannot be shown in one run");
         return false;
     }

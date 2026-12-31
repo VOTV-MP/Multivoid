@@ -8,7 +8,9 @@ CFG_STRING(console_drill, "console_drill", "dev", "off", "VOTVCOOP_CONSOLE_DRILL
     "keeps its console's name and slot 1's shows the console it stands at. print -- slot 1 and then the host type a line "
     "that only prints at one console, and slot 2 at that console reads both; slot 1 also types a command of its own, "
     "steps to the other console and back, and reads its answer there still; muted by the host, slot 1 types a line no "
-    "command names and then time, is told of the first, and slot 2 reads only the second. alert -- MUTATES the world: the host fits the "
+    "command names, sv.ping and a bare sd.cal with words of the drill's own, sv.check with a server's name and then time, "
+    "is told of each of the first three, and slot 2 reads none of those words and reads sv.check's answer. alert -- "
+    "MUTATES the world: the host fits the "
     "desk's Server Alert module and breaks a server; every terminal holds its line once and both clients' consoles ring. "
     "The host says the one verdict, rig: VERDICT console. Reds: sat_box_off, sat_print_off, console_view_off, "
     "sat_mute_off, alert_terminal_off, server_alert_cue_off, server_alert_ring_off.")

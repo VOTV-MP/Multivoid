@@ -28,10 +28,10 @@ enum class Word : uint32_t {
     PrintLeave,   // host to slot 1
     PrintView,    // host to slot 1: type an own command, step to the other console and back
     PrintViewed,  // slot 1: whether the answer stands there still
-    PrintMutedType,  // host to slot 1, muted: a line no command names, then `time`
-    PrintTold,       // slot 1: whether it was told its line was refused
+    PrintMutedType,  // host to slot 1, muted: its lines, `time` last
+    PrintTold,       // slot 1: how many refusals it was told of
     PrintMutedRead,  // host to slot 2
-    PrintMutedSeen,  // slot 2: whether the muted line stands on its terminal
+    PrintMutedSeen,  // slot 2: which of the drill's words, and sv.check's answer, stand on its terminal
     AlertBegin,   // host to both
     AlertReady,   // guest
     AlertBroken,  // host to both, sent behind the alert
