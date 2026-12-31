@@ -82,7 +82,7 @@ bool EnsureResolved() {
     if (g_cls && OI::ClassListingId(g_cls) == g_clsId) return true;
     g_cls = nullptr;
     // [dev] open_container_off, the open container drill's red arm: the garbage container alone, as before.
-    static const bool s_binsOnly = coop::config::ResolveFlag(coop::config_registry::rows::open_container_off);
+    static const bool s_binsOnly = coop::config::ResolveEnum(coop::config_registry::rows::open_container_off) == "1";
     void* cls = OI::ClassByName(s_binsOnly ? L"prop_garbageContainer_C" : L"prop_openContainer_C");
     if (!cls) return false;
     const uint64_t id = OI::ClassListingId(cls);

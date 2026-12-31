@@ -5,8 +5,9 @@
 // apply, and says per container whether a patty hangs on it and stands over it. run: the containers are laid before slot 1.
 // join: they are laid and their patties glued before slot 1 is in. PASS: each patty glued on the host is glued to the
 // client's copy too and moved with it, none is glued on the client alone, and a bowl, a plate, a basket and a bucket were
-// among them. The host says `rig: VERDICT open_container PASS|FAIL|INVALID`; a bound says INVALID only. Red:
-// open_container_off. Dev layer.
+// among them. The host says `rig: VERDICT open_container PASS|FAIL|INVALID`; a bound says INVALID only. Slot 1 says FAIL
+// at once when the container's tick body ran on a bucket of its own after its drill started (prop_bucket_C's tick calls it).
+// Reds: open_container_off=1|bucket. Dev layer.
 #pragma once
 
 namespace coop::net { class Session; }

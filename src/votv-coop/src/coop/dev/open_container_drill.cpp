@@ -20,11 +20,14 @@
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/facts/function_row.h"
 
 #include <windows.h>
 
+#include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -40,7 +43,13 @@ namespace E  = ue_wrap::engine;
 namespace DC = coop::dev::drill_chat;
 namespace DG = coop::dev::drill_ground;
 namespace RV = coop::rig_verdict;
+namespace sg = ue_wrap::script_gate;
 using ue_wrap::FVector;
+
+// The witness: a bucket's own tick calls the container's body, which a client's copy must not run.
+UE_FACT_FN(kRowRanTick, "dev.open_container_drill", L"prop_openContainer_C", L"ReceiveTick", Declared);
+constexpr int            kTagRanTick = 0x4F434454;   // 'OCDT'
+constexpr const wchar_t* kBucket = L"prop_bucket_C";
 
 constexpr const char*    kVerdict = "open_container";
 constexpr const char*    kHead    = "[OC-DRILL] ";
@@ -80,6 +89,16 @@ void*    g_box[kN] = {};
 void*    g_patty[kN] = {};
 uint32_t g_eid[kN] = {};  // CLIENT: the host's containers, by element id
 bool     g_nudged = false;
+bool     g_watched = false;                 // CLIENT: the witness's watch is in
+std::atomic<bool>     g_count{false};       // CLIENT: from the drill's start, a bucket's run bodies are counted
+std::atomic<uint32_t> g_bucketRan{0};
+
+// The script gate skips every post of a cancelled body, so a call here is a body that ran.
+void OnTickRan(const sg::Call& c) {
+    if (!g_count.load(std::memory_order_relaxed) || !c.object) return;
+    void* const cls = R::ClassOf(c.object);
+    if (cls && R::NameEquals(R::NameOf(cls), kBucket)) g_bucketRan.fetch_add(1, std::memory_order_relaxed);
+}
 
 void Next(Step s) {
     g_step = s;
@@ -285,6 +304,17 @@ void ClientTick() {
     switch (g_step) {
     case Step::Arm:
         if (!coop::net_pump::HasAnnouncedWorldReady() || !me || coop::world_load_episode::InReconcileWindow()) return;
+        if (!g_watched) {
+            g_watched = sg::WatchName(kRowRanTick, kTagRanTick, nullptr, &OnTickRan) &&
+                        sg::NameWatchLive(kRowRanTick, kTagRanTick);
+            if (!g_watched) {
+                ClientSays("done invalid the script gate took no watch on the container's tick");
+                Next(Step::Done);
+                return;
+            }
+        }
+        g_bucketRan.store(0, std::memory_order_relaxed);
+        g_count.store(true, std::memory_order_relaxed);
         ClientSays("ready");
         Next(Step::Read);
         return;
@@ -329,12 +359,22 @@ void ClientTick() {
 }  // namespace
 
 void Tick(coop::net::Session* s) {
-    if (Mode() == Arm::Off || !s || !s->running() || g_step == Step::Done) return;
+    if (Mode() == Arm::Off || !s || !s->running()) return;
+    // The witness holds to the run's end: a bucket's body that ran here since the drill's start is a failure at once.
+    if (g_count.load(std::memory_order_relaxed) && s->connected() && g_bucketRan.load(std::memory_order_relaxed)) {
+        g_count.store(false, std::memory_order_relaxed);
+        UE_LOGI("%sclient FAIL: a bucket's tick ran on this client's copy", kHead);
+        RV::Say(kVerdict, RV::Outcome::Fail, "a bucket's tick ran the container's body on the client's copy");
+        Next(Step::Done);
+        return;
+    }
+    if (g_step == Step::Done) return;
     if (s->role() == coop::net::Role::Host) HostTick(s);
     else if (s->connected() && coop::players::Registry::Get().LocalPeerId() == 1) ClientTick();
 }
 
 void OnDisconnect() {
+    g_count.store(false, std::memory_order_relaxed);
     if (g_step == Step::Done) return;
     g_step = Step::Arm;
     g_stepMs = 0;

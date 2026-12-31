@@ -78,11 +78,15 @@ sg::Verdict OnOpenContainerReceiveTickPre(const sg::Call& c) {
     // keeps cancelling in solo play after a client session ends.
     if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
     void* const self = c.object;
-    // [dev] open_container_off, the open container drill's red arm: the garbage container alone, as before. The rejoin
-    // drill's red arm, garbage_match_pointer, narrows it to that class as the first world held it.
-    static const bool s_binsOnly = coop::config::ResolveFlag(coop::config_registry::rows::open_container_off);
+    // [dev] open_container_off, the open container drill's reds: 1 the garbage container alone, bucket a bucket's tick
+    // alone runs as before. The rejoin drill's red arm, garbage_match_pointer, narrows it to that class as the first
+    // world held it.
+    static const std::string s_off = coop::config::ResolveEnum(coop::config_registry::rows::open_container_off);
+    static const bool s_binsOnly = s_off == "1";
     static const bool s_byPointer = coop::config::ResolveFlag(coop::config_registry::rows::garbage_match_pointer);
     static const R::FName s_container = ue_wrap::fname_utils::StringToFName(L"prop_garbageContainer_C");
+    static const R::FName s_bucket = ue_wrap::fname_utils::StringToFName(L"prop_bucket_C");
+    if (s_off == "bucket" && IsExactly(self, s_bucket)) return sg::Verdict::Run;
     const bool isGarbage = s_byPointer ? R::ClassOf(self) == g_latchedClass.load(std::memory_order_acquire)
                                        : IsExactly(self, s_container);
     if ((s_binsOnly || s_byPointer) && !isGarbage) return sg::Verdict::Run;
