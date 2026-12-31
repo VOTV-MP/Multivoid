@@ -358,14 +358,16 @@ Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) 
     const uint8_t bit = CallerOf2D(me, source);
     if (!bit) return Verdict::Run;
     void* const sound = *reinterpret_cast<void* const*>(parms + g_off2DSound);
-    ue_wrap::FVector where{};
-    // A device's sound is placed at the device, or at this player when the device's place does not read.
-    if (!sound || ((bit != C::kDevice || !ue_wrap::engine::TryGetActorLocation(source, where)) &&
-                   !ue_wrap::engine::TryGetActorLocation(me, where)))
-        return Verdict::Run;
-    const float at[3] = {where.X, where.Y, where.Z};
+    if (!sound) return Verdict::Run;
+    // Asked before the place is read, an engine call: the player's own steps end here.
     const R::FName name = R::NameOf(sound);
     if (KnownNotListed(sound, name, bit)) return Verdict::Run;
+    ue_wrap::FVector where{};
+    // A device's sound is placed at the device, or at this player when the device's place does not read.
+    if ((bit != C::kDevice || !ue_wrap::engine::TryGetActorLocation(source, where)) &&
+        !ue_wrap::engine::TryGetActorLocation(me, where))
+        return Verdict::Run;
+    const float at[3] = {where.X, where.Y, where.Z};
     if (SendSound(*s, sound, bit, at, g_off2DVol >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DVol) : 1.f,
                   g_off2DPitch >= 0 ? *reinterpret_cast<const float*>(parms + g_off2DPitch) : 1.f,
                   bit == C::kBody ? L"(the body)" : bit == C::kHand ? L"(the hand's item)" : L"(a device)", L"PlaySound2D")) {
