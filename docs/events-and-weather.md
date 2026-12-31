@@ -322,6 +322,7 @@ car, body, boar or Firetank's box it drops is the host's (the boar, `grayboar_C`
 `firetankDeploy_C`, a listed world actor), the falling body (`fallingBody_C`) as a listed world actor whose copy the
 host's pose moves and whose landing a guest does not hear (`falling_body_drill`, red `falling_body_off`). A client ends a saucer it loaded from its save where the host's copy
 stands or the host has none (116: the host's saucers, sent to a joiner at its world-ready, then an end marker).
+A joiner is told of a saucer already lowering behind its copy, whose timeline starts there `[?]`.
 `[V]` on the fork's build of the same change: before, slot 1 had none of the four;
 with the lane off, its mothership stood at alpha 0 and its saucers never showed; after, its mothership tracked the host's
 alpha, its UFO showed and flew, its saucers showed and blinked its lights, and the host's car reached it.

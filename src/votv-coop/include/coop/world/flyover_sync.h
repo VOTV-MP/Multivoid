@@ -9,7 +9,8 @@
 //     blinks the base's lights, drops its load and ends. HOST: the deploy is sent (114). CLIENT: the copy's
 //     begin play, box, deploy, drop and end refused; at 114 it shows and plays its timeline, its tick on for the blink.
 //     A saucer loaded from a client's own save ends where the host's copy stands or the host has none (the host's
-//     saucers' places, to a joiner at its world-ready, 116, then an end marker; a shown peeping UFO's show again, 113). Game thread.
+//     saucers' places, to a joiner at its world-ready, 116, then an end marker; one already lowering is deployed
+//     again, 114, its copy's timeline from the start; a shown peeping UFO's show again, 113). Game thread.
 
 #pragma once
 

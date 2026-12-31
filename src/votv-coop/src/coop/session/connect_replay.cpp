@@ -242,7 +242,6 @@ void ConnectReplayForSlot(int slot) {
     coop::host_event_presence::SendJoin(slot);                   // and a host-only event, while one runs
     coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
     coop::zero_gravity_show::SendJoin(slot);                     // and the zero gravity event's ship, while it runs
-    coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
     coop::hole_sync::SendJoin(slot);                             // and the Igetis's walk to the device, while it walks
     coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
@@ -298,6 +297,7 @@ void ConnectReplayForSlot(int slot) {
     coop::kerfur_dress_sync::SendJoin(slot);  // and every Omega's outfit, dressed or not: its copies are told by eid first, and a copy not bound yet holds the word
     coop::firetank_sync::EnrolStanding();  // a Firetank from the host's save is on the lane before the next line reads it
     coop::world_actor_sync::QueueConnectBroadcastForSlot(slot);  // existing event WorldActors -> joiner
+    coop::flyover_sync::SendJoin(slot);  // the drop saucers the host has and what of them and the UFO is shown: found by the copies just sent
     coop::balance_sync::SendCurrentToSlot(slot);  // host's current balance
     coop::upgrade_sync::SendCurrentToSlot(slot);  // and the upgrade levels: the joiner's save was taken at the handshake
     coop::daily_task_sync::SendCurrentToSlot(slot);  // and the daily task: a change in its load window was hashed but never sent to it

@@ -24,6 +24,7 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -139,14 +140,15 @@ void Send(uint32_t cue, float x, float y, float z) {
     s->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p));
 }
 
-// The live actor of `cls` nearest `at` on this machine.
-void* NearestOf(const wchar_t* cls, const ue_wrap::FVector& at, float& best) {
+// The live actor of `cls` nearest `at` on this machine, of the host's copies alone when `copies`.
+void* NearestOf(const wchar_t* cls, const ue_wrap::FVector& at, float& best, bool copies) {
     void* found[16];
     const int32_t n = ue_wrap::world_instances::Find(cls, found, 16);
     void* pick = nullptr;
     for (int32_t i = 0; i < n; ++i) {
         ue_wrap::FVector p{};
         if (!found[i] || !R::IsLive(found[i]) || !ue_wrap::engine::TryGetActorLocation(found[i], p)) continue;
+        if (copies && !coop::world_actor_sync::IsMirroredActor(found[i])) continue;
         const float dx = p.X - at.X, dy = p.Y - at.Y, dz = p.Z - at.Z;
         const float d = dx * dx + dy * dy + dz * dz;
         if (d < best) {
@@ -238,7 +240,7 @@ bool Near(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
 
 void ShowMorning(const N::EventCuePayload& p) {
     float d = 3.4e38f;
-    void* const ufo = NearestOf(kMorning, {p.x, p.y, p.z}, d);
+    void* const ufo = NearestOf(kMorning, {p.x, p.y, p.z}, d, /*copies=*/false);
     if (!ufo) {
         UE_LOGW("flyover: the host's peeping UFO shows, and this world has no copy of it");
         return;
@@ -284,10 +286,15 @@ void EndLoadedTwins(uint64_t now) {
 }
 
 void Deploy(const N::EventCuePayload& p) {
-    float d = 3.4e38f;
+    // The host's copy first: one of this machine's own save beside it is about to end. Its own shows it only where the
+    // host's stands on no lane.
     void* saucer = nullptr;
-    for (const wchar_t* k : kDropperKinds)
-        if (void* o = NearestOf(k, {p.x, p.y, p.z}, d)) saucer = o;
+    for (const bool copies : {true, false}) {
+        float d = 3.4e38f;
+        for (const wchar_t* k : kDropperKinds)
+            if (void* o = NearestOf(k, {p.x, p.y, p.z}, d, copies)) saucer = o;
+        if (saucer) break;
+    }
     if (!saucer) {
         UE_LOGW("flyover: the host's drop saucer deploys, and this world has no copy of it");
         return;
@@ -367,6 +374,7 @@ void SendJoin(int slot) {
         s->SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
     };
     int n = 0;
+    std::vector<ue_wrap::FVector> deployed;
     for (const wchar_t* k : kDropperKinds) {
         void* found[16];
         const int32_t m = ue_wrap::world_instances::Find(k, found, 16);
@@ -375,9 +383,12 @@ void SendJoin(int slot) {
             if (found[i] && R::IsLive(found[i]) && ue_wrap::engine::TryGetActorLocation(found[i], at)) {
                 send(kCueDropperLive, at.X, at.Y, at.Z);
                 ++n;
+                if (ReadBool(found[i], L"bHidden") == 0) deployed.push_back(at);
             }
     }
     send(kCueDropperLive, 0.f, 0.f, kListEndZ);
+    // A saucer already lowering is deployed to the joiner too; its copy's timeline starts there, behind the host's.
+    for (const ue_wrap::FVector& at : deployed) send(kCueDropperDeploy, at.X, at.Y, at.Z);
     // A peeping UFO the host has shown is shown to the joiner as its box showed it: its copy, found by place, flies.
     int ufos = 0;
     void* shown[8];
@@ -390,7 +401,8 @@ void SendJoin(int slot) {
             ++ufos;
         }
     }
-    UE_LOGI("flyover: slot %d's world is ready -- its list of the host's %d saucer(s) and %d shown UFO(s) sent", slot, n, ufos);
+    UE_LOGI("flyover: slot %d's world is ready -- its list of the host's %d saucer(s), %d lowering, and %d shown UFO(s) sent", slot, n,
+            static_cast<int>(deployed.size()), ufos);
 }
 
 void OnMirrorMaterialized(void* actor) {
@@ -424,9 +436,14 @@ bool OnCue(const N::EventCuePayload& p) {
                     g_live.size());
         }
     }
-    else if (p.cueId == kCueMorningShow) ShowMorning(p);
-    else if (p.cueId == kCueDropperDeploy) Deploy(p);
-    else TakeAlpha(p.x);
+    else if (p.cueId == kCueBorgAlpha) TakeAlpha(p.x);
+    else
+        // The copy is made in a posted task (event_dispatch_entity's WorldActorSpawn), so the look for it is posted behind it.
+        ue_wrap::game_thread::Post([p] {
+            if (!IsRole(N::Role::Client)) return;
+            if (p.cueId == kCueMorningShow) ShowMorning(p);
+            else Deploy(p);
+        });
     return true;
 }
 
