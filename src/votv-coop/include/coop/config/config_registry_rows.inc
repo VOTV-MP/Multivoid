@@ -45,7 +45,7 @@
 
 // The [net] section.
 CFG_FLAG(net_online_services, "net.online_services", "net", true, "VOTVCOOP_NET_ONLINE_SERVICES",
-    L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for "
+    L10N_MARK("When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for "
     "joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, "
     "the game's name and version, and how many are playing (not who). When off, no new "
     "contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding "
@@ -136,6 +136,14 @@ CFG_PLACE(net_port, Settings)
 CFG_ROWFLAGS(net_port, kRowServer)
 CFG_LABEL(net_port, L10N_MARK("Port (UDP)"))
 CFG_FILE_NOTE(net_port, "A test launch over lan listens on it too.")
+CFG_ENUM(net_relay, "net.relay", "net", "auto", "auto|us|eu", "VOTVCOOP_NET_RELAY",
+    L10N_MARK("The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the "
+              "lowest ping to you. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does "
+              "not answer, Automatic is used. Applies to the next game you host."))
+CFG_SCOPE(net_relay, Host)
+CFG_PLACE(net_relay, Settings)
+CFG_ROWFLAGS(net_relay, kRowServer)
+CFG_LABEL(net_relay, L10N_MARK("Relay location"))
 CFG_ENUM(net_topology, "net.topology", "net", "lan", "lan|p2p", "VOTVCOOP_NET_TOPOLOGY",
     "Transport shape: lan = direct UDP, p2p = internet session via the signaling server "
     "(NAT traversal, no port forwarding needed).")

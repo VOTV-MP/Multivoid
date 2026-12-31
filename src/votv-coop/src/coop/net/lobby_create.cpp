@@ -128,6 +128,8 @@ bool MeasureRelays(AnnounceRequest& r, const std::vector<relay_ping::Relay>& sen
     choice.relays = relay_ping::Accept(sent);
     if (choice.relays.size() >= 2 &&
         online_services::MayContact(master_slots::OriginOf(r.masterUrl), {"relay ping"})) {
+        if (const std::string wish = coop::config::ResolveEnum(::coop::config_registry::rows::net_relay); wish != "auto")
+            choice.wish = wish;
         const relay_ping::Result measured = relay_ping::Measure(
             choice.relays, http::IsLoopbackLiteral(http::HostName(r.masterUrl)), [&stop] { return stop.Now(); });
         if (measured.stopped) return false;

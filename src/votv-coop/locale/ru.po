@@ -1101,7 +1101,7 @@ msgstr "При следующем запуске: %s"
 msgid "Attach it to your issue on GitHub."
 msgstr "Приложите его к своему сообщению об ошибке на GitHub."
 
-#: src/ui/mod_settings/mod_settings_rows.cpp
+#: src/coop/config/setting_words.cpp src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Automatic"
 msgstr "Автоматически"
 
@@ -1808,6 +1808,10 @@ msgstr "Enter = отправить, Esc = закрыть, Вверх/Вниз = 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Escape cannot be used here."
 msgstr "Escape здесь использовать нельзя."
+
+#: src/coop/config/setting_words.cpp
+msgid "Europe"
+msgstr "Европа"
 
 #: src/ui/host_tools/host_tools_events.cpp
 msgid "Events"
@@ -2867,13 +2871,10 @@ msgstr "Вокруг базы появляются масляные пятна."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid ""
-"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relay, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
+"On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr ""
-"Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наш TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно регистрирует ваш IP, название и версию игры и число игроков, но не то, кто играет.\n"
-"\n"
-"Выключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; это работает и по LAN, и через VPN вроде Radmin. В уже идущей игре соединения сохранятся до её конца."
+msgstr "Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы запускаете, попадают в список; скрытая игра всё равно регистрирует ваш IP, название и версию игры и число игроков, но не то, кто играет.\n\nВыключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; это работает и по LAN, и через VPN вроде Radmin. В уже идущей игре соединения сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -3261,6 +3262,10 @@ msgstr "Обновить"
 #: src/ui/server_browser_actions.cpp
 msgid "Refreshing the server list..."
 msgstr "Обновление списка серверов..."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Relay location"
+msgstr "Расположение relay"
 
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Relay only (hides your IP)"
@@ -4620,6 +4625,10 @@ msgstr "Инструмент свойств не может изменить э�
 msgid "The rain stops."
 msgstr "Дождь прекращается."
 
+#: include/coop/config/config_registry_rows.inc
+msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
+msgstr "Relay, через который идёт ваша игра, когда игроки не могут соединиться напрямую, общий для всех в ней. «Автоматически»: relay с наименьшим ping до вас. Только для игр в режиме «NAT traversal / relay»; если выбранного relay нет или он не отвечает, действует «Автоматически». Применяется к следующей созданной игре."
+
 #: src/coop/props/remover_request.cpp
 msgid "The remover cannot remove that in multiplayer"
 msgstr "Инструмент удаления не может удалить это в мультиплеере"
@@ -5173,6 +5182,10 @@ msgstr ""
 "UDP-порт %1$u уже занят (%2$s).\n"
 "Закройте эту программу или смените порт: Настройки > Мультиплеер: Создание игры."
 
+#: src/coop/config/setting_words.cpp
+msgid "USA"
+msgstr "США"
+
 #: src/ui/pause_players/pause_players_records.cpp
 msgid "Unban"
 msgstr "Разбанить"
@@ -5415,8 +5428,8 @@ msgid "When hurt"
 msgstr "При ранении"
 
 #: include/coop/config/config_registry_rows.inc
-msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relay for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
-msgstr "Когда включено, Multivoid связывается с нашим списком серверов (открытые игры, проверка обновлений, список благодарностей) и с нашим relay (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш IP, название и версию игры и число играющих (но не то, кто играет). Когда выключено, новых обращений к ним нет: играйте в своей сети или через VPN вроде Radmin, подключаясь «По IP», или создайте игру в режиме «Проброс порта (UDP)», сняв галочку «Показывать в списке серверов». В уже идущей игре соединения сохранятся до её конца."
+msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
+msgstr "Когда включено, Multivoid связывается с нашим списком серверов (открытые игры, проверка обновлений, список благодарностей) и с нашими relay (подключение через интернет без проброса портов). Ваша игра попадает в список; скрытая тоже регистрирует ваш IP, название и версию игры и число играющих (но не то, кто играет). Когда выключено, новых обращений к ним нет: играйте в своей сети или через VPN вроде Radmin, подключаясь «По IP», или создайте игру в режиме «Проброс порта (UDP)», сняв галочку «Показывать в списке серверов». В уже идущей игре соединения сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
@@ -5494,15 +5507,10 @@ msgstr "Кто должен спать, чтобы ночь прошла быс�
 msgid ""
 "Who sees your IP. The game list never shows it, and the other guests in a game never get it.\n"
 "\n"
-"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relay and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
+"Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr ""
-"Кто видит ваш IP. В списке серверов его никогда нет, и другие гости игры никогда его не получают.\n"
-"\n"
-"«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или запускаете её в режиме «NAT traversal / relay», ваш IP видят только наш relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Свою игру в режиме «NAT traversal / relay» тогда можно запустить, только если доступен список серверов.\n"
-"\n"
-"Если вы запускаете игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
+msgstr "Кто видит ваш IP. В списке серверов его никогда нет, и другие гости игры никогда его не получают.\n\n«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру запускаете вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или запускаете её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Свою игру в режиме «NAT traversal / relay» тогда можно запустить, только если доступен список серверов.\n\nЕсли вы запускаете игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Действует со следующей игры, в которую вы войдёте или которую запустите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."

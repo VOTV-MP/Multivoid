@@ -63,6 +63,7 @@ the players live by.
 | Show the players of my game in the list | `net.list_names` | Whether the server list shows who is playing. A password-locked server never shows names. |
 | Server description | `net.description` | A few words shown in the server list, up to 240 bytes. |
 | Port (UDP) | `net.port` | The UDP port a port forwarding host listens on, and the one to forward in the router. Applies to the next game you host. |
+| Relay location | `net.relay` | The relay your game uses when players cannot connect directly, for everyone in it: `auto` (the one with the lowest ping to you, the default), `us` (USA) or `eu` (Europe). Only for games hosted with NAT traversal / relay; if the chosen relay is missing or does not answer, `auto` is used. Applies to the next game you host. |
 | Password (Host this game window) | `net.lobby_password` | The password of the sessions you host. Empty, or nothing but spaces, means nobody is asked for one. While you host, **Change** on the pause menu's Players page changes it for the next player who joins; players already in the game stay, and the next game you host starts with it. |
 | Session name (Host this game window) | `net.lobby_name` | The name the server list shows for the sessions you host. Empty means your display name plus 's game, or Multivoid game with Show my name in server lists off. `[?]` |
 | Show in the server browser (Host this game window) | `net.lobby_listed` | Whether a game you host shows in the server browser. A game that is not shown is found by its join code only: it still registers your IP, the game's name and version, and how many are playing (not who) with the server list. |
@@ -140,7 +141,7 @@ The row's description says who hears each channel of the choice shown. `[?]`
   - Profile: your name, skin, name colour, whether your own name shows above your head, and whether server
     lists show your name. `[?]`
   - Connection: Master server and relay, Route (ICE), Connection type, Custom master server.
-  - Hosting (the host's): Player limit, Server description, Port (UDP), Show the players of my game in the
+  - Hosting (the host's): Player limit, Server description, Port (UDP), Relay location, Show the players of my game in the
     list, Allow other mod builds.
   - Co-op rules (the host's): Cheats, Let players use cheats (shown while Cheats is on, and in a loaded Sandbox
     game `[?]`), Time speeds up while sleeping, Slower hunger in larger groups, Holidays, Allow the backrooms, Fallen
