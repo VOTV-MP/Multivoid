@@ -36,7 +36,7 @@ namespace R  = ue_wrap::reflection;
 namespace SC = ue_wrap::sat_console;
 
 constexpr float kReachCm = 50.f;
-constexpr int kWalkS = 150;
+constexpr int kWalkS = 240;
 constexpr uint32_t kShowsFirst = 1, kShowsSecond = 2;  // slot 1's answer; 0: neither console
 
 int g_step = 0;                // HOST
@@ -58,10 +58,12 @@ bool FindBoxes(void*& firstPanel, void*& secondPanel) {
     return g_first.Get() && g_second.Get();
 }
 
-bool WalkInto(void* boxComponent, bool fromHere) {
+// The director's stage stands the walker a few metres short of a far console, which takes it out of the box it is in: the
+// walk itself is the step into this one.
+bool WalkInto(void* boxComponent) {
     ue_wrap::FVector at{};
     if (!E::TryGetComponentLocation(boxComponent, at)) return false;
-    g_walk = DR::StartBackgroundWalk(at, kReachCm, kWalkS, false, nullptr, false, fromHere);
+    g_walk = DR::StartBackgroundWalk(at, kReachCm, kWalkS);
     return true;
 }
 
@@ -113,7 +115,7 @@ bool Guest(coop::net::Session& s, Word, uint32_t, int& step) {
     if (step == 0) {
         void* first = nullptr;
         void* second = nullptr;
-        if (FindBoxes(first, second) && WalkInto(g_first.Get(), false)) step = 1;
+        if (FindBoxes(first, second) && WalkInto(g_first.Get())) step = 1;
         return false;
     }
     if (step == 1) {
@@ -123,6 +125,7 @@ bool Guest(coop::net::Session& s, Word, uint32_t, int& step) {
                 return false;
             }
             DR::CancelBackgroundWalk(*g_walk);
+            UE_LOGI("[CONSOLE-DRILL] stands in the first box; the second is next");
             step = 2;
         } else if (g_walk->state.load() != 0) {
             Stuck(s, "the walk ended outside the first console's box");
@@ -130,7 +133,7 @@ bool Guest(coop::net::Session& s, Word, uint32_t, int& step) {
         return false;
     }
     if (step == 2) {   // the second walk starts once the first has let go of the keys
-        if (g_walk->state.load() != 0 && WalkInto(g_second.Get(), true)) step = 3;
+        if (g_walk->state.load() != 0 && WalkInto(g_second.Get())) step = 3;
         return false;
     }
     if (!E::IsOverlappingActor(g_second.Get(), me)) {

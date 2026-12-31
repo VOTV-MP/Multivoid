@@ -42,7 +42,7 @@ enum class Word : uint32_t {
 enum class Check : uint8_t { Box, PrintGuest, Mute, View, PrintHost, AlertLine, Siren, Count };
 
 constexpr uint32_t kRedBox = 1, kRedPrint = 2, kRedAlert = 4, kRedCue = 8, kRedRing = 16, kRedView = 32, kRedMute = 64;
-constexpr uint64_t kStepMs = 180000, kWalkStepMs = 360000;  // INVALID bounds of the host's steps
+constexpr uint64_t kStepMs = 180000, kWalkStepMs = 540000;  // INVALID bounds of the host's steps
 
 void Say(coop::net::Session& s, Word word, uint32_t value = 0);              // host: to both guests; guest: to the host
 void SayTo(coop::net::Session& s, int slot, Word word, uint32_t value = 0);  // host only
