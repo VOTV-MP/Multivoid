@@ -46,7 +46,7 @@ bool ReadWriteToLogArgs(const uint8_t* locals, std::wstring& text, uint8_t& brac
 bool  ReadProcessing(void* term, bool& out);
 bool  WriteProcessing(void* term, bool busy);
 bool  WritePanel(void* term, void* desk);
-void* ReadUsed(void* term);                  // the panel the player last used, or null
+void* ReadUsed(void* term);                  // the panel the player last walked up to or used, or null
 bool  WriteUsed(void* term, void* panel);
 void* ReadActiveDish(void* term);            // the dish init pointed it at, or null (ROOT)
 bool  ReadName(void* term, std::wstring& out);

@@ -505,7 +505,9 @@ bool OnCue(const coop::net::EventCuePayload& p) {
     if (!ClientSession() || s_off) return true;
     // The desk's root console: the one whose Server Alert the game's break_type calls.
     void* const comp = ServerDown(ue_wrap::sat_console::RootPanel());
-    if (comp && ue_wrap::component_calls::Activate(comp) && ++g_counts.alertsRung <= 3)
+    bool rang = false;  // as at the host: it rang when its sound is active after the call
+    if (comp && ue_wrap::component_calls::Activate(comp) && ue_wrap::component_calls::IsActive(comp, rang) && rang &&
+        ++g_counts.alertsRung <= 3)
         UE_LOGI("serverbox_sync: CLIENT the host's server alarm rang this console's");
     return true;
 }

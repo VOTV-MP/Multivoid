@@ -181,7 +181,7 @@ void HostTick(coop::net::Session& s) {
     case Step::HostWalk: {
         std::string rest;
         if (DC::SeenRestOf(kCannot, &rest)) return End(RV::Outcome::Invalid, "slot 1: " + rest);
-        if (!DC::SeenRestOf(kInside, &rest) || std::sscanf(rest.c_str(), "%d %d;", &g.x, &g.y) != 2) return;
+        if (!DC::SeenRestOf(kInside, &rest) || sscanf_s(rest.c_str(), "%d %d;", &g.x, &g.y) != 2) return;
         Enter(Step::HostArrive, "the host's body of slot 1 where slot 1 stands");
         return;
     }
@@ -310,7 +310,9 @@ void Tick(coop::net::Session* session) {
     }
     if (!host) return GuestTick();
     if (g.deadline && ::GetTickCount64() > g.deadline)
-        return End(RV::Outcome::Invalid, std::string("no event in time: ") + g.waits);
+        return End(RV::Outcome::Invalid,
+                   g.step == Step::HostCopy ? std::string("the box ran on the host; the guest's copy did not show it in time")
+                                            : std::string("no event in time: ") + g.waits);
     HostTick(*session);
 }
 
