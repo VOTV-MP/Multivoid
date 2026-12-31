@@ -14,7 +14,8 @@
 // every class_ready group, ends the session, travels through the game mode's own transition and loads the save again as [dev]
 // menu_autoload does; at the second world-ready it logs one line per group (unlisted, made ready again, stale) and what became of
 // each Blueprint class and of the functions our wrappers keep (class_trip_census). `rig: VERDICT classready-travel PASS|FAIL`:
-// FAIL when a group is stale; INVALID when the trip does not complete.
+// FAIL when a group is stale or a kept function is dead (reds: class_trip_red); INVALID when the trip does not complete or no class
+// went.
 #pragma once
 
 namespace coop::net { class Session; }

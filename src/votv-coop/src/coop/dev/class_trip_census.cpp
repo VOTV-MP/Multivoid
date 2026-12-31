@@ -51,6 +51,10 @@ constexpr Row kRows[] = {
     {L"mainGamemode_C", L"getObjectFromKey"},
     {L"save_main_C", L"progressAchievement"},
 };
+// The red: a function of a class that every new world loads anew, kept as if a wrapper kept it. Last, and noted only when asked.
+constexpr Row kRedRow = {kRedClass, L"driveDetached"};
+constexpr size_t kNotes = std::size(kRows) + 1;
+const Row& RowAt(size_t i) { return i < std::size(kRows) ? kRows[i] : kRedRow; }
 
 struct ClassNote {
     std::wstring name;
@@ -63,7 +67,7 @@ struct FnNote {
 };
 
 std::vector<ClassNote> g_classes;
-FnNote                 g_fns[std::size(kRows)];
+FnNote                 g_fns[kNotes];
 
 enum Answer { kSame, kAnewSameAddress, kAnewElsewhere, kGone, kAnswers };
 const char* const kAnswerText[kAnswers] = {"same", "anew at the old address", "anew elsewhere", "gone"};
@@ -81,7 +85,7 @@ Answer Judge(const ClassNote& c) {
 
 }  // namespace
 
-void Before() {
+void Before(bool keepRed) {
     UE_ASSERT_GAME_THREAD("class_trip_census::Before");
     g_classes.clear();
     for (size_t i = 0, n = OI::ClassLogSize(); i < n; ++i) {
@@ -90,12 +94,13 @@ void Before() {
         const wchar_t* const name = cls && loaded ? OI::ClassListedName(cls) : nullptr;
         if (name && IsBlueprint(name)) g_classes.push_back({name, cls, OI::ClassListingId(cls)});
     }
-    for (size_t i = 0; i < std::size(kRows); ++i) {
+    for (size_t i = 0; i < kNotes; ++i) {
         g_fns[i] = FnNote{};
-        void* const cls = OI::ClassByName(kRows[i].cls);
-        void* const fn = cls ? R::FindFunction(cls, kRows[i].fn) : nullptr;
+        if (i == std::size(kRows) && !keepRed) continue;
+        void* const cls = OI::ClassByName(RowAt(i).cls);
+        void* const fn = cls ? R::FindFunction(cls, RowAt(i).fn) : nullptr;
         if (!fn) {
-            UE_LOGW("class-trip: before: %ls::%ls not found (class %p)", kRows[i].cls, kRows[i].fn, cls);
+            UE_LOGW("class-trip: before: %ls::%ls not found (class %p)", RowAt(i).cls, RowAt(i).fn, cls);
             continue;
         }
         g_fns[i].fn = fn;
@@ -104,18 +109,21 @@ void Before() {
     UE_LOGI("class-trip: before: %zu Blueprint classes loaded", g_classes.size());
 }
 
-void After() {
+size_t After(std::wstring& deadNames) {
     UE_ASSERT_GAME_THREAD("class_trip_census::After");
     size_t dead = 0, noted = 0;
-    for (size_t i = 0; i < std::size(kRows); ++i) {
+    for (size_t i = 0; i < kNotes; ++i) {
         const FnNote& f = g_fns[i];
         if (!f.fn) continue;
         ++noted;
         const bool  held = R::IsLiveAt(f.fn, f.slot);
-        void* const cls = OI::ClassByName(kRows[i].cls);
-        void* const now = cls ? R::FindFunction(cls, kRows[i].fn) : nullptr;
-        dead += held ? 0 : 1;
-        UE_LOGI("class-trip: %ls::%ls a kept pointer is %s (%p slot %d serial %d -> found now %p)", kRows[i].cls, kRows[i].fn,
+        void* const cls = OI::ClassByName(RowAt(i).cls);
+        void* const now = cls ? R::FindFunction(cls, RowAt(i).fn) : nullptr;
+        if (!held) {
+            ++dead;
+            deadNames += std::wstring(L" ") + RowAt(i).cls + L"::" + RowAt(i).fn;
+        }
+        UE_LOGI("class-trip: %ls::%ls a kept pointer is %s (%p slot %d serial %d -> found now %p)", RowAt(i).cls, RowAt(i).fn,
                 held ? "ALIVE" : now == f.fn ? "DEAD, a new one stands at its address" : "DEAD", f.fn, f.slot.index,
                 f.slot.serial, now);
     }
@@ -139,6 +147,7 @@ void After() {
     UE_LOGI("class-trip: totals: %zu classes: %zu same, %zu anew at the old address, %zu anew elsewhere, %zu gone; %zu of %zu "
             "kept functions dead", g_classes.size(), count[kSame], count[kAnewSameAddress], count[kAnewElsewhere], count[kGone],
             dead, noted);
+    return dead;
 }
 
 }  // namespace coop::dev::class_trip_census
