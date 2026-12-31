@@ -1,7 +1,8 @@
 // coop/dev/garbage_gun_drill.cpp -- see coop/dev/garbage_gun_drill.h.
 //   Slot 1 takes a garbage gun into its hand; once the host sees it there, slot 1 fires the gun's own left use twice and
 //   says how many clumps those uses left of its own (red garbage_gun_own_birth: one each). The host fails at a refused
-//   shot (red garbage_gun_hand_blind) or at a clump of the client's own; it passes when it has made two clumps, two
+//   shot (step blind, red garbage_gun_hand_blind) or at a clump of the client's own (step birth), with both reds in one
+//   game it names both; it passes when it has made two clumps, two
 //   clumps or the piles they became stand more than before, and slot 1 sees exactly two more. A bound says INVALID only.
 
 #include "coop/dev/garbage_gun_drill.h"
@@ -98,10 +99,16 @@ void HostTick(N::Session& s) {
         return;
     }
     const GG::Counts c = GG::GetCounts();
-    if (c.refused > g_base.refused) return End(RV::Outcome::Fail, "the host refused a shot of the gun in slot 1's hand");
+    // With the host's blind red on, a refusal waits for slot 1's word on its own clumps, so one game names both faults.
+    const bool blindRed = coop::config::ResolveFlag(coop::config_registry::rows::garbage_gun_hand_blind);
     std::string rest;
-    if (DC::SeenRestOf("ggun c1 fired own=", &rest) && rest != "0")
-        return End(RV::Outcome::Fail, "slot 1's own shots left clumps of its own: " + rest);
+    const bool fired = DC::SeenRestOf("ggun c1 fired own=", &rest);
+    const bool own = fired && rest != "0", refused = c.refused > g_base.refused;
+    if ((refused && (fired || !blindRed)) || (own && (refused || !blindRed))) {
+        const std::string steps = own ? (refused ? "birth, blind" : "birth") : "blind";
+        return End(RV::Outcome::Fail, "steps: " + steps + "; slot 1's own clumps " + (fired ? rest : "unsaid") +
+                                          ", the host refused " + std::to_string(c.refused - g_base.refused));
+    }
     if (c.made - g_base.made >= kShots && DC::SeenRestOf("ggun c1 sees ", &rest)) {
         const int here = CountTrash() - g_trash0;
         return End(here >= kShots && std::atoi(rest.c_str()) == kShots ? RV::Outcome::Pass : RV::Outcome::Fail,
