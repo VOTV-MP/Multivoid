@@ -112,13 +112,13 @@ void End(RV::Outcome o, const std::string& why) {
     Next(Step::Done);
 }
 
-// Whether slot 1's hand copy is a flamethrower, and whether its flame's effect is active.
-bool FlameCopy(bool& active) {
+// Whether slot 1's hand copy is a flamethrower, and whether its flame's part `name` is active: the effect, or its sound.
+bool FlameCopy(bool& active, const wchar_t* name = L"eff_flamethrower") {
     void* const m = coop::hand_item::MirrorActorForSlot(1);
     if (!m || R::ToString(R::NameOf(R::ClassOf(m))) != kFlameCls) return false;
-    const int32_t off = R::FindPropertyOffset(R::ClassOf(m), L"eff_flamethrower");
-    void* const eff = off >= 0 ? *reinterpret_cast<void**>(static_cast<uint8_t*>(m) + off) : nullptr;
-    return eff && CC::IsActive(eff, active);
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(m), name);
+    void* const part = off >= 0 ? *reinterpret_cast<void**>(static_cast<uint8_t*>(m) + off) : nullptr;
+    return part && CC::IsActive(part, active);
 }
 
 // The local hand's own verb, as the player's input runs it. `player` null for a verb that takes none.
@@ -218,7 +218,10 @@ void HostTick(N::Session& s, Arm arm) {
         if (!DC::SeenHas("htool c1 flame off") || !FlameCopy(active)) break;
         if (HT::Lit(1, N::kHandToolFlame))
             return End(RV::Outcome::Fail, "the client let its flamethrower go and the host still holds its flame lit");
-        // A particle component stays active until its last particles die.
+        // The off ran on the copy ahead of the client's word, and a sound stops at once: one still playing is a flame
+        // that was not put out. The effect stays active until its last particles die.
+        if (bool sounding = false; FlameCopy(sounding, L"Audio") && sounding)
+            return End(RV::Outcome::Fail, "the client let its flamethrower go and the flame on the host's copy of its hand still sounds");
         if (active) break;
         DC::Say("htool saw flame off");
         Next(Step::Crank);

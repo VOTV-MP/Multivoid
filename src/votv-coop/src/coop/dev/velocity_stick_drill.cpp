@@ -260,8 +260,9 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
     if (arm == Arm::Join) {   // slot 2 alone, the joiner: its copy and its copy of the rock, once its world is up
         if (me != 2) return;   // the host's replay of its stick is ahead of the word that named the blade again
         void* const rock = CopyOf(teid);
+        if (!rock) return;   // the row waits for both copies, so nothing is said before both are here
         void* parent = nullptr;
-        const bool attached = rock && E::GetAttachParentActor(g_blade, parent) && parent == rock;
+        const bool attached = E::GetAttachParentActor(g_blade, parent) && parent == rock;
         DC::Say(std::string("vstick c2 joined frozen=") + (Frozen(g_blade) ? "1" : "0") + " attached=" + (attached ? "1" : "0"));
         Next(Step::Done);
         return;
