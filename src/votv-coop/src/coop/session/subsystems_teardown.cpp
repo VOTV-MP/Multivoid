@@ -381,7 +381,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::player_inventory_sync::OnDisconnect();  // client: clear the send-dedup and any pending apply; host: nothing
     coop::email_sync::OnDisconnect();
     coop::signal_sync::OnDisconnect();
-    coop::meadow_db_sync::OnDisconnect();  // shadow + pending + tombstones + seed snapshots
+    coop::meadow_db_sync::OnDisconnect(edge);  // shadow, pending, seed snapshots; LastPeerLeft keeps the host's pen
     coop::comp_sync::OnDisconnect();
     coop::voice_chat::OnDisconnect();
     coop::window_sync::OnDisconnect();

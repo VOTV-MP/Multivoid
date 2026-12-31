@@ -11,6 +11,7 @@
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
 #include "coop/player/slot_mask.h"
+#include "coop/player/row_author.h"
 #include "coop/row_pen/row_pen.h"
 
 #include "ue_wrap/core/log.h"
@@ -42,13 +43,13 @@ coop::players::SlotMask g_seedOwed;
 size_t   g_owedUpTo[coop::net::kMaxPeers] = {};
 
 // The pen's lines a joiner's seed forwards: those the session relayed to the peers ready when they came,
-// before this joiner was one of them. A client's own lines never go back to it, and the session never
-// relays an order line.
-struct Forward { coop::net::Session* s; int slot; int appends; int deletes; };
+// before this joiner was one of them. A client's own lines never go back to it (the slot's last occupant's
+// do), and the session never relays an order line.
+struct Forward { coop::net::Session* s; int slot; row_pen::Author joiner; int appends; int deletes; };
 void ForwardParked(void* ctx, row_pen::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash,
-                   uint8_t senderSlot) {
+                   const row_pen::Author& author) {
     auto* f = static_cast<Forward*>(ctx);
-    if (senderSlot == f->slot || senderSlot == 0) return;
+    if (!author.client || author == f->joiner) return;
     if (kind == row_pen::Kind::Append) {
         if (coop::blob_chunks::SendBlobToSlot(f->s, f->slot, coop::net::ReliableKind::MeadowAppend, I::NextSeq(),
                                               blob))
@@ -163,7 +164,7 @@ void SeedSlot(int peerSlot, size_t forwardUpTo) {
     }
     // The pen's lines the session skipped for this joiner follow the delta: without them the joiner would
     // never hold the rows the host has yet to drain into its own database.
-    Forward fwd{s, peerSlot, 0, 0};
+    Forward fwd{s, peerSlot, coop::players::RowAuthorOf(static_cast<uint8_t>(peerSlot)), 0, 0};
     I::Pen().ForEachParked(forwardUpTo, &ForwardParked, &fwd);
     sentA += fwd.appends;
     sentD += fwd.deletes;

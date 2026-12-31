@@ -10,6 +10,7 @@
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session.h"
 #include "coop/player/slot_mask.h"
+#include "coop/player/row_author.h"
 #include "coop/row_pen/row_pen.h"
 #include "coop/interactables/meadow_db_hash.h"
 #include "coop/interactables/meadow_db_internal.h"
@@ -41,7 +42,7 @@ using Clock = std::chrono::steady_clock;
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 constexpr auto kRetryInterval = std::chrono::milliseconds(1000);
-// Parked lines replayed per tick: an order line re-reads the whole database, so a long pen drains over frames.
+// Parked lines replayed at a stretch's first tick, that many more at each next: an order line re-reads the database.
 constexpr size_t kDrainPerTick = 16;
 constexpr auto kAssemblyTTL   = std::chrono::seconds(20);
 
@@ -102,7 +103,8 @@ size_t g_drained = 0;       // parked lines replayed since the pen last emptied,
 
 // The lane's pen. Its lines wait out a travel between gamemodes, the database or the laptop widget away; a
 // travel's worth of edits is a handful, far inside the pen's bounds.
-coop::row_pen::RowPen g_pen{"meadow_db"};
+const char* WhyWaits() { return "the database is away"; }
+coop::row_pen::RowPen g_pen{"meadow_db", &WhyWaits};
 
 coop::blob_chunks::Assembler g_assembler;
 uint32_t g_nextSeq = 1;
@@ -212,8 +214,8 @@ bool Away() {
 
 // An inbound line into the pen, while the database is away or lines already wait there, so none overtakes
 // another.
-void ParkLine(row_pen::Kind kind, std::vector<uint8_t>&& blob, uint64_t hash, uint8_t senderSlot) {
-    if (!g_pen.Park(kind, std::move(blob), hash, senderSlot)) return;
+void ParkLine(row_pen::Kind kind, std::vector<uint8_t>&& blob, uint64_t hash, const row_pen::Author& author) {
+    if (!g_pen.Park(kind, std::move(blob), hash, author)) return;
     if (g_awaySaid) return;
     g_awaySaid = true;
     UE_LOGI("meadow_db: the database is away -- the lane's inbound lines wait for it");
@@ -487,7 +489,7 @@ void ApplyAppendBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
 
 // True when the delete resolved and applied, the shadow decremented.
 bool ApplyDeleteByHash(uint64_t hash) {
-    if (Away()) return false;
+    if (Away() || g_shadow.count(hash) == 0) return false;  // the store's own look below hashes every row
     const int32_t idx = MH::IndexOf(hash);
     if (idx < 0) return false;
     bool removed;
@@ -576,17 +578,18 @@ void ApplyOrderBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
 }
 
 // A delete that found no row waits in the pen for its row's append (the pen says a refusal).
-void DeleteOrHold(uint64_t hash, uint8_t senderSlot) {
-    if (!ApplyDeleteByHash(hash)) g_pen.HoldDelete(hash, senderSlot, Clock::now());
+void DeleteOrHold(uint64_t hash, const row_pen::Author& author) {
+    if (!ApplyDeleteByHash(hash)) g_pen.HoldDelete(hash, author, Clock::now());
 }
 
 // A parked line back to its apply, in the order it came; false while the database is still away.
-bool ReplayParked(row_pen::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, uint8_t senderSlot) {
+bool ReplayParked(row_pen::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash,
+                  const row_pen::Author& author) {
     if (Away()) return false;
     switch (kind) {
-    case row_pen::Kind::Append: ApplyAppendBlob(blob, senderSlot); break;
-    case row_pen::Kind::Delete: DeleteOrHold(hash, senderSlot); break;
-    case row_pen::Kind::Order:  ApplyOrderBlob(blob, senderSlot); break;
+    case row_pen::Kind::Append: ApplyAppendBlob(blob, author.slot); break;
+    case row_pen::Kind::Delete: DeleteOrHold(hash, author); break;
+    case row_pen::Kind::Order:  ApplyOrderBlob(blob, author.slot); break;
     }
     return true;
 }
@@ -625,7 +628,7 @@ void Tick() {
     if (!s || !s->running()) return;
     const auto now = Clock::now();
     LogTotals(now);
-    // Lines that waited for the database go back, in order, once it is here again, a bounded few a tick.
+    // Lines that waited for the database go back, in order, once it is here again, a few more each tick.
     // A held delete's append may be among them, or still on its way, so the held deletes keep no clock while
     // anything is parked or the database is away, and get a full hold again when it is back. Away() is read
     // only while one of the two waits.
@@ -677,7 +680,7 @@ void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     if (!g_assembler.OnChunk(p, senderSlot, blob)) return;
     if (Parking()) {
         const uint64_t hash = coop::signal_wire::ContentHash(blob);
-        ParkLine(row_pen::Kind::Append, std::move(blob), hash, senderSlot);
+        ParkLine(row_pen::Kind::Append, std::move(blob), hash, coop::players::RowAuthorOf(senderSlot));
     } else {
         ApplyAppendBlob(blob, senderSlot);
     }
@@ -686,8 +689,9 @@ void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
 void OnDelete(const coop::net::ContentHashPayload& p, uint8_t senderSlot) {
     if (senderSlot >= coop::net::kMaxPeers) return;
     if (p.contentHash == 0) return;
-    if (Parking()) ParkLine(row_pen::Kind::Delete, {}, p.contentHash, senderSlot);
-    else DeleteOrHold(p.contentHash, senderSlot);
+    const row_pen::Author author = coop::players::RowAuthorOf(senderSlot);
+    if (Parking()) ParkLine(row_pen::Kind::Delete, {}, p.contentHash, author);
+    else DeleteOrHold(p.contentHash, author);
 }
 
 void OnOrderChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
@@ -696,7 +700,7 @@ void OnOrderChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     if (!g_orderAsm.OnChunk(p, senderSlot, blob)) return;
     // A client's line waits only when it can apply: the host's (a client drops any other).
     if ((IsHost() || senderSlot == 0) && Parking())
-        ParkLine(row_pen::Kind::Order, std::move(blob), 0, senderSlot);
+        ParkLine(row_pen::Kind::Order, std::move(blob), 0, coop::players::RowAuthorOf(senderSlot));
     else
         ApplyOrderBlob(blob, senderSlot);
 }
@@ -725,21 +729,24 @@ void SetApplyObserver(ApplyObserver fn) {
     g_applyObserver = fn;
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_assembler.Clear();
     g_orderAsm.Clear();
     g_shadow.clear();
     g_pending.clear();
-    g_pen.Clear();
     g_orderBase.clear();
     g_orderPending = false;
     g_owedAll = false;
     g_owedSlots.ClearAll();
     g_debugHoldAppends = false;
     g_debugAway = false;
-    g_awaySaid = false;
-    g_wasParking = false;
-    g_drained = 0;
+    // A host whose last guest left keeps the pen: its lines apply once the shadow is taken again.
+    if (edge == coop::subsystems::DisconnectEdge::SessionEnd) {
+        g_pen.Clear();
+        g_awaySaid = false;
+        g_wasParking = false;
+        g_drained = 0;
+    }
     internal::ResetJoinSeeds();
     g_primed = false;
     g_primeMissed = false;

@@ -558,6 +558,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/meadow_db_writers.cpp
     src/coop/interactables/meadow_db_hash.cpp
     src/coop/row_pen/row_pen.cpp
+    src/coop/player/row_author.cpp
     src/coop/row_pen/row_pen_selftest.cpp
     src/coop/interactables/signal_sync.cpp
     src/coop/interactables/comp_sync.cpp
