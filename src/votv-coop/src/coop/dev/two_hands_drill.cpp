@@ -143,13 +143,15 @@ bool ReadWord() {
 bool PickLid(void* player, const char*& why) {
     ue_wrap::FVector me{};
     if (!E::TryGetActorLocation(player, me)) { why = "the player's location could not be read"; return false; }
-    why = "no steady lid among the nearest few that a route reaches";
+    why = "no steady door that turns only by hand among the nearest few that a route reaches";
     std::vector<std::pair<float, void*>> found;
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* const o = R::ObjectAt(i);
         if (!o || !R::IsLive(o) || !coop::dev::toggle_drill::IsSteadyLid(o)) continue;
         if (R::NameStartsWith(R::NameOf(o), L"Default__") || !PR::GetStaticMesh(o)) continue;   // a lid has a mesh
+        bool byHand = false;
+        if (!SW::TryReadTurnsOnlyByHand(o, byHand) || !byHand) continue;
         ue_wrap::FVector at{};
         if (coop::interactable_sync::ContainerKey(o).empty() || !E::TryGetActorLocation(o, at)) continue;
         found.emplace_back(std::hypot(at.X - me.X, at.Y - me.Y, at.Z - me.Z), o);

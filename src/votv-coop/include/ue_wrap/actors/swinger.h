@@ -30,6 +30,11 @@ bool TryReadOpen(void* swinger, bool& on);
 // itself at rest, and refuses open() while `locked`. False if the read could not be made. Game thread.
 bool TryReadLockable(void* swinger, bool& lockable);
 
+// Read whether a held lid turns only as the mouse pulls it: not `isVertical` (a bin's cap, which falls by its own weight),
+// not `isHeavy` (a grab opens it and it takes no mouse) and with no `spring` that pushes it open. False if the read could
+// not be made. Game thread.
+bool TryReadTurnsOnlyByHand(void* swinger, bool& byHand);
+
 // Read the lid's StaticMesh component's RelativeRotation (the member of USceneComponent, at the fixed offset
 // sdk_profile.h names): the angle the hinge holds against the lid's parent while the mesh is attached, or the
 // stale value the engine keeps once the mesh simulates detached. False for a lid with no live mesh. Game thread.

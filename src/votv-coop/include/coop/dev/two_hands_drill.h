@@ -2,7 +2,7 @@
 //   ini two_hands_drill=off|run / env VOTVCOOP_TWO_HANDS_DRILL; two_hands_red=off|put_back is its red.
 // A host and two clients. Two players hold one door only when both take it at nearly the same moment: the drive of one
 // parks the other's copy, and the game's grab refuses a body that does not simulate. So the run needs net.fakelag_ms,
-// 150 on every peer. Slot 2 (the still hand) aims at a steady lid its NavMesh reaches, slot 1 (the moving hand) at the
+// 150 on every peer. Slot 2 (the still hand) aims at a steady door its NavMesh reaches, slot 1 (the moving hand) at the
 // same lid, and both take it on the host's "go". Slot 2 holds it without dragging; slot 1 drags it until it has turned
 // (swinger_feed.h). Slot 2 is the higher slot, so its drive is the last to run on the host each tick.
 // The host judges: once the drag has turned the door and 30 more poses of slot 1 are in, it samples its copy up to 60

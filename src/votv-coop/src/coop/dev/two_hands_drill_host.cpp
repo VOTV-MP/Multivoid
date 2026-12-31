@@ -30,6 +30,7 @@ using Clock = std::chrono::steady_clock;
 
 constexpr uint32_t kMorePoses  = 30;    // the poses waited for past an edge
 constexpr float    kApartDeg   = 15.f;  // the two hands this far apart can be told apart in the copy
+constexpr float    kStillDeg   = 5.f;   // the still hand's door turned this far since it was taken: it does not stand still
 constexpr int      kSamples    = 60;
 constexpr int      kCloseTicks = 600;   // ticks in a row the two hands stand too close to tell apart
 constexpr auto     kRunBound   = std::chrono::seconds(900);   // both guests in the world and no verdict: INVALID
@@ -38,7 +39,7 @@ constexpr auto     kLegBound   = std::chrono::seconds(60);    // the leg after a
 enum class Phase : uint8_t { Lid, Aimed, Swing, Gather, Sample, MovingOff, StillOff, Done };
 
 struct Hand {
-    ue_wrap::FRotator rot{};   // the newest pose of the held lid
+    ue_wrap::FRotator first{}, rot{};   // the first and the newest pose of the held lid
     uint32_t          poses = 0;
     float             maxStep = 0.f;   // the largest turn between two poses in a row while sampling
 };
@@ -101,6 +102,10 @@ void TickSample() {
     const Hand& moving = g.hand[kMovingSlot];
     const Hand& still = g.hand[kStillSlot];
     if (!moving.poses || !still.poses) return;
+    if (const float turned = E::RotatorAngleDeg(still.first, still.rot); turned > kStillDeg) {
+        Invalid("the still hand's door turned " + std::to_string(static_cast<int>(turned)) + " deg by itself");
+        return;
+    }
     if (E::RotatorAngleDeg(moving.rot, still.rot) < kApartDeg) {
         if (++g.closeTicks >= kCloseTicks) Invalid("the two hands stood within 15 deg of each other for 600 ticks");
         return;
@@ -226,6 +231,7 @@ void HostNotePose(int slot, const ue_wrap::FRotator& rot, void* actor) {
     if ((slot != kMovingSlot && slot != kStillSlot) || !actor || actor != g.lid.Raw()) return;
     Hand& hand = g.hand[slot];
     if (g.phase == Phase::Sample && hand.poses) hand.maxStep = std::max(hand.maxStep, E::RotatorAngleDeg(hand.rot, rot));
+    if (!hand.poses) hand.first = rot;
     hand.rot = rot;
     ++hand.poses;
 }
