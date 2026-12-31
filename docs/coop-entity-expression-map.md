@@ -144,8 +144,7 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
   A shot actor of the shots lane (the rocket, the sticky bomb, the crossbow's bolt) is excluded:
   its flight stays the shooter's, watchers see a show copy, and its blast is the host's on
   request. Its mid-join answer is that a fired prop is a prop element like any other, so the
-  join snapshot carries it; a shot actor is a seconds-long show copy that is never replayed.
-  `[?]`
+  join snapshot carries it; a shot actor is a seconds-long show copy that is never replayed. `[?]`
 - **The prop's own save record, beside its birth.** A class that keeps save state of its own --
   a reel's progress, a disc's files -- has that state serialized by the game's own `getData` and
   carried on its own message, addressed by Key and sent behind the spawn row on the same lane, so

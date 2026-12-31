@@ -2,6 +2,9 @@
 
 #include "coop/props/mic_repeater_gate.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/mic_toy_drill.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_record_claims.h"
 #include "coop/world/spawn_authority.h"
@@ -40,6 +43,11 @@ uintptr_t g_pressBit = 0;   // the scope mark of this machine's player's press
 uint64_t g_presses = 0, g_refused = 0, g_loadsSetOff = 0, g_records = 0;
 bool g_unwrittenSaid = false;
 
+// [dev] The drill's hold: null and false as shipped. Read by the PREs on the game thread.
+dev::StartGuard g_guard = nullptr;
+bool g_ruleOff = false, g_recordRuleOff = false;
+uint32_t g_recordsSeen = 0;
+
 // A parameter of the running body: a reference parameter's storage is the caller's.
 const uint8_t* Param(const SG::Call& c, R::ParamOffset& off) {
     const int32_t o = off.Of(c.function);
@@ -63,18 +71,20 @@ SG::Verdict OnActionPre(const SG::Call& c) {
 }
 
 SG::Verdict OnStartPre(const SG::Call& c) {
-    if (coop::spawn_authority::IsActiveClientSession() && SG::FindMarkedScope(c.object, g_pressBit, nullptr) == 0) {
+    if (!g_ruleOff && coop::spawn_authority::IsActiveClientSession() &&
+        SG::FindMarkedScope(c.object, g_pressBit, nullptr) == 0) {
         const uint64_t n = ++g_refused;
         if ((n & (n - 1)) == 0)
             UE_LOGI("mic_repeater_gate: client-refuse %p (call #%llu) -- no press of this player started it", c.object,
                     static_cast<unsigned long long>(n));
         return SG::Verdict::Cancel;
     }
+    if (g_guard && g_guard(c.object)) return SG::Verdict::Cancel;   // [dev] asked last: no drill's run starts a stream
     return SG::Verdict::Run;
 }
 
 void OnLoadPost(const SG::Call& c) {
-    if (!coop::spawn_authority::IsActiveClientSession()) return;
+    if (g_ruleOff || g_recordRuleOff || !coop::spawn_authority::IsActiveClientSession()) return;
     bool loaded = false, active = false;
     const bool read = MR::ReadStreaming(c.object, loaded);
     MR::ReadCaptureActive(c.object, active);   // false when it does not read
@@ -89,7 +99,8 @@ void OnLoadPost(const SG::Call& c) {
 }
 
 void OnGetPost(const SG::Call& c) {
-    if (!coop::spawn_authority::IsActiveClientSession()) return;
+    ++g_recordsSeen;
+    if (g_ruleOff || g_recordRuleOff || !coop::spawn_authority::IsActiveClientSession()) return;
     static R::ParamOffset sData{L"data"};
     const int32_t off = sData.Of(c.function);
     uint8_t* const data = off >= 0 ? SG::OutParamPtr(c, off) : nullptr;
@@ -130,6 +141,14 @@ void Install() {
     static bool s_installed = false;   // game thread
     if (s_installed) return;
     s_installed = true;
+    // [dev] The drill's guard stands before the watches do, and a rule is turned off only behind it.
+    if (coop::dev::mic_toy_drill::IsEnabled()) dev::SetStartGuard(&coop::dev::mic_toy_drill::StopStart);
+    g_ruleOff = g_guard && coop::config::ResolveFlag(coop::config_registry::rows::mic_toy_rule_off);
+    g_recordRuleOff = g_guard && coop::config::ResolveFlag(coop::config_registry::rows::mic_toy_own_record_off);
+    if (g_guard)
+        UE_LOGW("mic_repeater_gate: [dev] the drill's guard is set -- no toy's stream body runs on this machine%s%s",
+                g_ruleOff ? "; the rule is off (red)" : "",
+                g_recordRuleOff ? "; a guest's two rules on the record are off" : "");
     g_pressBit = SG::ScopeBitFor(&g_pressBit);
     if (g_pressBit == 0)
         UE_LOGE("mic_repeater_gate: no scope mark left -- a client's press cannot start the toy's stream");
@@ -142,9 +161,11 @@ void Install() {
                     w.row->Class(), w.row->Name());
         }
     }
-    coop::prop_record_claims::DeclareFieldsOwnedElsewhere(
-        MR::kClassName, {{SR::RecordGroup::Bools, static_cast<uint8_t>(kStreamOuter), static_cast<uint8_t>(kStreamFirst), 1}},
-        coop::prop_record_claims::KeepScope::HostOnly, &JudgeStream);
+    if (!g_ruleOff)
+        coop::prop_record_claims::DeclareFieldsOwnedElsewhere(
+            MR::kClassName,
+            {{SR::RecordGroup::Bools, static_cast<uint8_t>(kStreamOuter), static_cast<uint8_t>(kStreamFirst), 1}},
+            coop::prop_record_claims::KeepScope::HostOnly, &JudgeStream);
     UE_LOGI("mic_repeater_gate: %d/%d watches registered by class and name; they act only on an active client session",
             watched, static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0])));
 }
@@ -158,5 +179,13 @@ void OnDisconnect() {
     g_presses = g_refused = g_loadsSetOff = g_records = 0;
     g_unwrittenSaid = false;
 }
+
+namespace dev {
+void SetStartGuard(StartGuard guard) { g_guard = guard; }
+bool GuardLive() { return g_guard && SG::NameWatchLive(kRowStart, kTagStart); }
+bool RuleOff() { return g_ruleOff; }
+bool RecordRuleOff() { return g_recordRuleOff; }
+uint32_t RecordsSeen() { return g_recordsSeen; }
+}  // namespace dev
 
 }  // namespace coop::mic_repeater_gate

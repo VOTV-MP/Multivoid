@@ -84,7 +84,8 @@ enum class Tag : uint16_t {
     kPileTwin = 68,      // the pile twin drill: each peer's step word, the word in the top byte, a count below it
     kConsole = 69,       // the console drill: a step's word in the top byte, the sender's slot below it, a value in the low half
     kModules = 70,      // the module drill: a step's word in the top byte, the sender's slot below it, a value in the low half
-    kCount = 71,
+    kMicToy = 71,       // the repeater toy's drill: a word in the top byte, a value below it
+    kCount = 72,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

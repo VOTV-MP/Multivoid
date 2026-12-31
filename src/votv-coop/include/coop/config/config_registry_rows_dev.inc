@@ -487,6 +487,8 @@ CFG_ENUM(kerfur_serve_disc, "kerfur_serve_disc", "dev", "off", "off|on|swap|wh|b
 #include "coop/config/config_registry_rows_dev_power_doors.inc"
 // The module drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_modules.inc"
+// The repeater toy's drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_mic_toy.inc"
 CFG_FLAG(log_drill, "log_drill", "dev", false, "VOTVCOOP_LOG_DRILL",
     "Drill (one install, two processes): at boot each process says whose log it writes; one that found the usual "
     "log held passes when that log names another process. Run with mp.py twolog.")

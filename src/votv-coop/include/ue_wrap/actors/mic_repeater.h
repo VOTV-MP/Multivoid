@@ -20,4 +20,8 @@ bool WriteStreaming(void* toy, bool streaming);
 // component field or the component's active bit does not resolve, and `active` is then false.
 bool ReadCaptureActive(void* toy, bool& active);
 
+// The toy's `startStreaming`, called by reflection. Its body activates the stream's capture: the one caller is a drill
+// whose guard stops that body. False when the function does not resolve or the call fails.
+bool CallStartStreaming(void* toy);
+
 }  // namespace ue_wrap::mic_repeater

@@ -12,6 +12,8 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::mic_repeater_gate {
 
 // Register the watches and declare the claim, once. From the load-window installs (subsystems::InstallLoadWatchers): the
@@ -20,5 +22,17 @@ void Install();
 
 // The session's end: its counts said and zeroed.
 void OnDisconnect();
+
+// [dev] The drill's hold on this lane (coop/dev/mic_toy_drill).
+namespace dev {
+// Asked last in the PRE of `startStreaming`, on every machine and role, for every call the rule lets run; true stops the
+// body, so the stream's capture never starts. Install sets it, before the watches stand, when the drill's row is on.
+using StartGuard = bool (*)(void* toy);
+void SetStartGuard(StartGuard guard);
+bool GuardLive();        // the guard is set and the `startStreaming` watch is live
+bool RuleOff();          // the drill's red: the rule is off; in force only with the guard set
+bool RecordRuleOff();    // the drill's arm: a guest's two rules on the record are off; in force only with the guard set
+uint32_t RecordsSeen();  // the `getData` calls the watch has been handed, on any role
+}  // namespace dev
 
 }  // namespace coop::mic_repeater_gate

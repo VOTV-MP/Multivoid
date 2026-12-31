@@ -68,6 +68,7 @@
 #include "coop/dev/host_keep_drill.h"  // the host-keeps drill's signal clock, started at boot
 #include "coop/dev/building_state_drill.h"  // the building state drill's signal clock and mark op
 #include "coop/dev/seams_drill.h"  // the seams drill's subscribers, taken at boot
+#include "coop/dev/mic_toy_drill.h"
 #include "coop/dev/spawn_npc.h"
 #include "coop/dev/world_first_check.h"
 #include "coop/session/teleport_client.h"
@@ -606,6 +607,8 @@ void Start() {
     // The seams drill's five subscribers, on the first game-thread task, after the startup world's tick and before any
     // save loads, so the profile store's first call in the host's world is counted (a no-op unless seams_drill is set).
     GT::Post([] { coop::dev::seams_drill::Subscribe(); });
+    // The repeater toy drill's guard and watches, before any save loads (a no-op unless mic_toy_drill is set).
+    GT::Post([] { coop::dev::mic_toy_drill::Arm(); });
 
     // The building join drill's peer-signal clock, at boot, for the same reason: the host leaves its signal when the
     // rejoiner's world is cut.

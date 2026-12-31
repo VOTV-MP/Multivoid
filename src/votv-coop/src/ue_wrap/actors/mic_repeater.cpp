@@ -2,6 +2,7 @@
 
 #include "ue_wrap/actors/mic_repeater.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -53,6 +54,13 @@ bool ReadCaptureActive(void* toy, bool& active) {
     std::memcpy(&capture, static_cast<const uint8_t*>(toy) + off, sizeof(capture));
     if (!capture || !R::IsLive(capture)) return true;
     return ue_wrap::component_calls::IsActive(capture, active);
+}
+
+bool CallStartStreaming(void* toy) {
+    void* const fn = toy ? R::FindDispatchFunctionCached(R::ClassOf(toy), L"startStreaming") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame frame(fn);
+    return frame.valid() && ue_wrap::Call(toy, frame);
 }
 
 }  // namespace ue_wrap::mic_repeater
