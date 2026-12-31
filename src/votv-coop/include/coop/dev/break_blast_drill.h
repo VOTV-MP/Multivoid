@@ -1,5 +1,6 @@
 // coop/dev/break_blast_drill.h -- [dev] a guest breaks props whose break is a blast (row break_blast_drill, both peers):
-// the host must make each blast, once, and the guest must see it (coop/props/container_break).
+// the host must make each blast, once, and the guest must see it (coop/props/container_break), one of them a gas can the
+// guest took 15 m from itself under a push's row. A break the host refuses is a FAIL; a bound says INVALID only.
 
 #pragma once
 
