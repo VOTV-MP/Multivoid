@@ -1926,8 +1926,8 @@ enum class ReliableKind : uint16_t {
     // which every client reads. A refused one is answered with the sender's own row. Never relayed; pre-world sendable. Late
     // join: none, the joiner's roster carries the name.
     NickChange = 556,
-    // CLIENT->HOST: a guest's own tool placed a wall or drove in a nail (coop/building/build_place): the verb and the place, never
-    // what the piece is made of. Queued per sender, judged by the sender's reach and the tool in its hand; the piece then goes out
+    // CLIENT->HOST: a guest's own tool placed a wall or drove in a nail (coop/building/build_place): the verb, the place, and for
+    // a nail which of the nail classes it is, never a wall's make. Queued per sender, judged by the sender's reach and the tool in its hand; the piece then goes out
     // as any of the host's (BuildingState). Never relayed; not pre-world. Late join: none, a request is an act.
     // BuildPlaceAskPayload.
     BuildPlaceAsk = 558,

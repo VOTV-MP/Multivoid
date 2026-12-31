@@ -103,8 +103,9 @@ A guest's own tool never builds on its machine. The wall builder's `addWall`, an
 the guest's hand nail, pin, nailgun or hammer has just spawned (told by the calling object, so the nails an event makes are
 left alone), are cancelled at the script gate and asked of the host (`coop/building/build_place`). The host checks that the
 sender lives, is in reach and holds the tool, or put it away in the last ten seconds, since a nailgun's nail lands later;
-it reads what the piece is made of from the tool's class and never from the ask, makes the piece with the game's own
-bodies, and tells it to everyone as any piece of its own. A refused hand, gun or hammer nail, one that struck nothing or one
+it takes what the piece is made of from the tool's class, a hand nail's kind with it, while which nail a nailgun or a
+hammer drives is the guest's word, one of the game's nail classes. It makes the piece with the game's own bodies, and
+tells it to everyone as any piece of its own. A refused hand, gun or hammer nail, one that struck nothing or one
 in a thing that a hand holds among them, comes back to the sender's inventory with a line, and the host drops no loose nail
 [?]; a thing a guest has set moving, as its nailgun's own shot does, becomes the host's with the nail in it. A wallfixer's stroke and the builder's run and press on an
 unfinished wall are the same ask on a standing piece (`coop/building/wall_act`, a family of the prop acts). `[V]` on the
