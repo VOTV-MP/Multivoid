@@ -70,7 +70,8 @@ enum class Tag : uint16_t {
     kDeckRow = 53,       // the deck row drill: the client's ready word, the host's play by its generation, the client's answer
     kPlacedEnd = 54,     // the placed end drill: each side's words, the word in the top byte, an element id below it
     kBreakBlast = 55,    // the break blast drill: a step's word in the top byte, an element id or a count below it
-    kCount = 56,
+    kZeroGravity = 56,   // the zero gravity event's drill: a step's word in the top byte, its value below it
+    kCount = 57,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

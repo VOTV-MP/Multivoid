@@ -37,4 +37,8 @@ void Tick();
 // Session end: forget pushes not yet handed on and report the tally. Game thread.
 void OnDisconnect();
 
+// [dev] HOST, for the zero gravity drill: the base trasher's push has opened or re-timed a row on `prop` this
+// session. Game thread.
+bool TrasherCoasted(void* prop);
+
 }  // namespace coop::broom_push

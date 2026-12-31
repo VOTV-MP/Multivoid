@@ -1,10 +1,13 @@
-// coop/dev/agrav_probe.cpp -- see coop/dev/agrav_probe.h.
+// coop/dev/zero_gravity_drill.cpp -- the zero gravity drill's frame: each peer's stand, the noted places and the
+// [AGRAV] lines, and the `look` arm. The arms with a verdict are in zero_gravity_drill_arms.cpp and
+// zero_gravity_drill_join.cpp. See coop/dev/zero_gravity_drill.h.
 
-#include "coop/dev/agrav_probe.h"
+#include "coop/dev/zero_gravity_drill.h"
+
+#include "zero_gravity_drill_detail.h"
 
 #include "coop/config/config.h"
-#include "coop/element/element.h"
-#include "coop/element/registry.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -41,10 +44,15 @@
 #include <utility>
 #include <vector>
 
-namespace coop::dev::agrav_probe {
+namespace coop::dev::zero_gravity_drill {
 namespace {
 
-namespace EL = coop::element;
+using detail::Arm;
+using detail::Dist;
+using detail::EachProp;
+using detail::Event;
+using detail::ReadEvent;
+
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
 
@@ -61,12 +69,14 @@ constexpr uint64_t kSettleMs   = 5000;     // from the arrival to the note of th
 constexpr uint64_t kWindowMs   = 240000;   // from the fire
 constexpr size_t   kPerLine    = 10;
 constexpr int      kShots      = 40;
+constexpr float    kFarCm      = 20000.f;  // the circle arm's host: at least this far from the bed
 
-enum class Step : uint8_t { Go, Arrive, Note, Wait, Look, Over };
+enum class Step : uint8_t { Go, Arrive, Note, Wait, Look, Arms, Over };
 Step g_step = Step::Go;
 std::atomic<coop::net::Session*> g_session{nullptr};
 coop::shelter_spot::Target g_spot;   // the bed, the middle of what is watched
-ue_wrap::FVector g_stand{}, g_look{};    // where this player stands, and (agrav_shots) what it faces
+ue_wrap::FVector g_stand{}, g_look{};    // where this player stands, and (look, with pictures) what it faces
+uint64_t g_arrivedMs = 0;                // when it stood there
 
 struct Place { ue_wrap::FVector lay{}, last{}; };
 std::map<uint32_t, Place> g_places;
@@ -76,13 +86,17 @@ int g_still = 0;
 int g_shots = 0;
 uint64_t g_overAt = 0;
 
-bool IsEnabled_() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::agrav_probe);
+Arm ArmNow() {
+    static const Arm s = [] {
+        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::zero_gravity_drill);
+        return v == "look" ? Arm::Look : v == "join" ? Arm::Join : v == "circle" ? Arm::Circle
+               : v == "alone" ? Arm::Alone : Arm::Off;
+    }();
     return s;
 }
 
 bool Shots() {
-    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::agrav_shots);
+    static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::zero_gravity_shots);
     return s;
 }
 
@@ -109,11 +123,6 @@ void AddSample(void* actor, const ue_wrap::FVector& at, uint64_t ms) {
     for (const Sample& s : g_samples)
         if (s.actor == actor) return;
     g_samples.push_back(Sample{actor, R::SlotOf(actor), at, at, ms, ms, 0});
-}
-
-float Dist(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
-    const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
-    return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
 void WatchSamples(uint64_t ms) {
@@ -150,45 +159,8 @@ void WatchSamples(uint64_t ms) {
 void Invalid(const char* who, const char* why) {
     g_step = Step::Over;
     UE_LOGW("[AGRAV] INVALID (%s) -- %s", who, why);
-}
-
-// A component the trigger holds in the member at `off`; null when it did not resolve or the component is gone.
-void* PartAt(const void* trig, int32_t off) {
-    void* const part = off < 0 ? nullptr : *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(trig) + off);
-    return part && R::IsLive(part) ? part : nullptr;
-}
-
-// The placed trigger's own words: how far the ship is shown (`aa`, 0 to 1), how many props it gathered, whether its
-// light is visible and whether its hum is active.
-struct Event { bool read = false; float shown = 0.f; int props = 0; bool light = false, hum = false; };
-Event ReadEvent() {
-    Event ev;
-    void* trig = nullptr;
-    if (ue_wrap::world_instances::Find(L"trigger_agrav_C", &trig, 1) < 1 || !trig) return ev;
-    void* const cls = R::ClassOf(trig);
-    static const int32_t shown = R::FindPropertyOffset(cls, L"aa");
-    static const int32_t props = R::FindPropertyOffset(cls, L"props");
-    if (shown < 0 || props < 0) return ev;
-    auto* const at = static_cast<uint8_t*>(trig);
-    ev.read = true;
-    ev.shown = *reinterpret_cast<const float*>(at + shown);
-    ev.props = *reinterpret_cast<const int32_t*>(at + props + 8);  // TArray: data, count, room
-    static const int32_t light = R::FindPropertyOffset(cls, L"PointLight");
-    static const int32_t hum = R::FindPropertyOffset(cls, L"arirHover_Cue");
-    bool visible = false, active = false;
-    if (void* const part = PartAt(trig, light)) ev.light = E::ReadComponentVisible(part, visible) && visible;
-    if (void* const part = PartAt(trig, hum)) ev.hum = ue_wrap::component_calls::IsActive(part, active) && active;
-    return ev;
-}
-
-template <class Fn>
-void EachProp(Fn&& fn) {
-    static std::vector<EL::Registry::ActorIdPair> rows;
-    EL::Registry::Get().SnapshotActorsByType(EL::ElementType::Prop, rows);
-    for (const auto& row : rows) {
-        ue_wrap::FVector at{};
-        if (row.Live() && E::TryGetActorLocation(row.actor, at)) fn(static_cast<uint32_t>(row.id), row.actor, at);
-    }
+    auto* const s = g_session.load(std::memory_order_acquire);
+    if (s && ArmNow() != Arm::Look) detail::FrameInvalid(*s, ArmNow(), s->role() == coop::net::Role::Host, why);
 }
 
 void NotePlaces(const char* who) {
@@ -296,12 +268,59 @@ bool ClientStands(coop::net::Session& s) {
 
 }  // namespace
 
+namespace detail {
+namespace {
+
+// A component the trigger holds in the member at `off`; null when it did not resolve or the component is gone.
+void* PartAt(const void* trig, int32_t off) {
+    void* const part = off < 0 ? nullptr : *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(trig) + off);
+    return part && R::IsLive(part) ? part : nullptr;
+}
+
+}  // namespace
+
+void* Trigger() {
+    void* one = nullptr;
+    return ue_wrap::world_instances::Find(L"trigger_agrav_C", &one, 1) > 0 ? one : nullptr;
+}
+
+Event ReadEvent() {
+    Event ev;
+    void* const trig = Trigger();
+    if (!trig) return ev;
+    void* const cls = R::ClassOf(trig);
+    static const int32_t shown = R::FindPropertyOffset(cls, L"aa");
+    static const int32_t props = R::FindPropertyOffset(cls, L"props");
+    if (shown < 0 || props < 0) return ev;
+    auto* const at = static_cast<uint8_t*>(trig);
+    ev.read = true;
+    ev.shown = *reinterpret_cast<const float*>(at + shown);
+    ev.props = *reinterpret_cast<const int32_t*>(at + props + 8);  // TArray: data, count, room
+    static const int32_t light = R::FindPropertyOffset(cls, L"PointLight");
+    static const int32_t hum = R::FindPropertyOffset(cls, L"arirHover_Cue");
+    bool visible = false, active = false;
+    if (void* const part = PartAt(trig, light)) ev.light = E::ReadComponentVisible(part, visible) && visible;
+    if (void* const part = PartAt(trig, hum)) ev.hum = ue_wrap::component_calls::IsActive(part, active) && active;
+    return ev;
+}
+
+bool Noted(uint32_t id) { return g_places.count(id) != 0; }
+
+}  // namespace detail
+
 void Install(coop::net::Session* session) {
-    if (IsEnabled_()) g_session.store(session, std::memory_order_release);
+    if (ArmNow() == Arm::Off) return;
+    g_session.store(session, std::memory_order_release);
+    static bool s_arms = false;
+    if (!s_arms && ArmNow() != Arm::Look) {
+        s_arms = true;
+        detail::ArmsInstall();
+    }
 }
 
 void Tick() {
-    if (!IsEnabled_() || g_step == Step::Over) return;
+    const Arm arm = ArmNow();
+    if (arm == Arm::Off || g_step == Step::Over) return;
     auto* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     const bool host = s->role() == coop::net::Role::Host;
@@ -312,7 +331,7 @@ void Tick() {
     if (!me || !E::TryGetActorLocation(me, at)) return;
     const uint64_t ms = ::GetTickCount64();
     WatchSamples(ms);
-    if (Shots() && g_step > Step::Arrive)
+    if (arm == Arm::Look && Shots() && g_step > Step::Arrive)
         if (void* const ctrl = ue_wrap::world_identity::LocalController())
             E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), g_look));
     switch (g_step) {
@@ -320,7 +339,13 @@ void Tick() {
         g_spot = coop::shelter_spot::Choose(me);
         if (g_spot.kind != coop::shelter_spot::Kind::Bed) return Invalid(who, "no spot at the bed");
         g_stand = ue_wrap::FVector{g_spot.x, g_spot.y, g_spot.z};
-        if (Shots() && !StandAtTheThickest(me, host)) return Invalid(who, "no stand among the props");
+        if (arm == Arm::Circle && host) {   // it stays where a fresh game starts
+            if (Dist(at, g_stand) < kFarCm) return Invalid(who, "the host starts under 200 m from the bed");
+            g_since = ms;
+            g_step = Step::Note;
+            return;
+        }
+        if (arm == Arm::Look && Shots() && !StandAtTheThickest(me, host)) return Invalid(who, "no stand among the props");
         if (!coop::teleport_client::ApplyLocally({g_stand.X, g_stand.Y, g_stand.Z, 0.f, 0.f, 0.f}))
             return Invalid(who, "the teleport to the stand did not run");
         g_since = ms;
@@ -328,17 +353,17 @@ void Tick() {
         return;
     case Step::Arrive:
         if (Dist(at, g_stand) <= kArrivedCm) {
-            g_since = ms;
+            g_since = g_arrivedMs = ms;
             g_step = Step::Note;
         } else if (ms - g_since >= kWindowMs) {
             Invalid(who, "the teleport did not bring me to the stand");
         }
         return;
     case Step::Note:
-        if (ms - g_since < kSettleMs || (host && !ClientStands(*s))) return;
+        if (ms - g_since < kSettleMs || (arm == Arm::Look && host && !ClientStands(*s))) return;
         NotePlaces(who);
         g_since = ms;
-        g_step = host ? Step::Wait : Step::Look;
+        g_step = arm != Arm::Look ? Step::Arms : host ? Step::Wait : Step::Look;
         return;
     case Step::Wait:
         // The client notes its places kSettleMs after its own arrival; twice that is past it.
@@ -362,6 +387,12 @@ void Tick() {
             Invalid(who, g_floated ? "the props did not come to rest" : "no shared prop floated here");
         }
         return;
+    case Step::Arms: {
+        Look(who, ms);
+        const detail::Tick t{s, arm, host, me, at, {g_spot.x, g_spot.y, g_spot.z}, ms, g_arrivedMs};
+        if (detail::ArmTick(t)) g_step = Step::Over;
+        return;
+    }
     case Step::Over:
         return;
     }
@@ -370,7 +401,7 @@ void Tick() {
 void OnDisconnect() {
     g_step = Step::Go;
     g_places.clear();
-    g_since = g_lookedAt = g_saidAt = 0;
+    g_since = g_lookedAt = g_saidAt = g_arrivedMs = 0;
     g_floated = false;
     g_still = 0;
     g_shots = 0;
@@ -378,6 +409,7 @@ void OnDisconnect() {
     g_samples.clear();
     g_stands = 0;
     g_longestStand = g_motionMs = 0;
+    if (ArmNow() != Arm::Off && ArmNow() != Arm::Look) detail::ArmsReset();
 }
 
-}  // namespace coop::dev::agrav_probe
+}  // namespace coop::dev::zero_gravity_drill

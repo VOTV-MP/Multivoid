@@ -56,6 +56,7 @@ size_t   g_turn   = 0;
 Phase    g_phase  = Phase::Quiet;
 bool     g_taken  = false;   // the running event's props are on the list
 uint64_t g_saidMs = 0;
+Seen     g_seen;             // [dev] the begins and ends, for the drill
 
 bool HostSession() {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -120,6 +121,7 @@ sg::Verdict OnCloakPre(const sg::Call& call) {
     g_phase = begins ? Phase::Running : Phase::Ended;
     UE_LOGI("zero_gravity: the event %s (%zu prop(s) listed)", begins ? "began" : "ended", g_list.size());
     coop::zero_gravity_show::OnHostCloak(begins);
+    ++(begins ? g_seen.begins : g_seen.ends);
     return sg::Verdict::Run;
 }
 
@@ -199,6 +201,16 @@ void Tick() {
     }
     HoldSome();
     Say(coop::active_drive::NowMs());
+}
+
+Seen SeenCounts() { return g_seen; }
+
+bool ReadGathered(std::vector<Gathered>& out) {
+    out.clear();
+    if (g_phase != Phase::Running || !g_taken) return false;
+    for (const Listed& e : g_list)
+        if (void* const prop = e.prop.Get()) out.push_back(Gathered{prop, e.eid});
+    return true;
 }
 
 void OnDisconnect(coop::subsystems::DisconnectEdge edge) {

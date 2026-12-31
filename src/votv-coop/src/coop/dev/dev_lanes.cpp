@@ -151,7 +151,7 @@
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
 #include "coop/dev/kerfus_throw_drill.h"  // [dev] the host throws the Kerfus; the client watches its copy
-#include "coop/dev/agrav_probe.h"  // [dev] what a client sees of the zero-gravity event
+#include "coop/dev/zero_gravity_drill.h"  // [dev] the zero-gravity event on a host and a guest
 #include "coop/dev/kerfur_menu_drill.h"  // [dev] a kerfur turned on through its menu event, nested in a watched body
 #include "coop/dev/keypad_drill.h"  // [dev] whether a client's typing lands on the host's verdict on both copies
 #include "coop/dev/keypad_probe.h"
@@ -313,7 +313,7 @@ void Install(coop::net::Session& session) {
     coop::dev::charger_drill::Install();  // [dev] the battery charger drill (no-op when charger_drill=0)
     coop::dev::kerfus_drill::Install(&session);  // [dev] the Kerfus drill (no-op unless kerfus_drill=1)
     coop::dev::kerfus_throw_drill::Install(&session);  // [dev] the Kerfus throw drill (kerfus_throw_drill=1)
-    coop::dev::agrav_probe::Install(&session);  // [dev] the zero-gravity probe (agrav_probe=1)
+    coop::dev::zero_gravity_drill::Install(&session);  // [dev] the zero-gravity drill (no-op when off)
     coop::dev::kerfur_serve_drill::Install(&session);  // [dev] the Omega serve drill (kerfur_serve_drill=1)
     coop::dev::container_selftest::Install(&session);  // [dev] the container-lane e2e circle (no-op unless container_selftest=1)
     coop::dev::drive_selftest::Install(&session);  // [dev] rack-lane e2e circles (no-op unless drive_selftest=1)
@@ -377,7 +377,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::kerfur_colour_drill::Tick();  // [dev] the kerfur colour drill's steps (a single bool read when off)
     coop::dev::kerfus_drill::Tick();  // [dev] the Kerfus drill's phases (a single bool read when off)
     coop::dev::kerfus_throw_drill::Tick();  // [dev] the Kerfus throw drill's phases (a single bool read when off)
-    coop::dev::agrav_probe::Tick();  // [dev] the zero-gravity probe (a single bool read when off)
+    coop::dev::zero_gravity_drill::Tick();  // [dev] the zero-gravity drill (a latched enum read when off)
     coop::dev::kerfur_serve_drill::Tick();  // [dev] the Omega serve drill's phases (a single bool read when off)
     coop::dev::prop_birth_key_probe::Tick();  // [dev] periodic seam totals (a single bool read when off)
     coop::dev::host_settle_drill::Tick(session);  // [dev] the host settle drill's verdict (a single bool read when off)

@@ -40,6 +40,7 @@ bool g_seamRefused   = false;
 struct Pushed { void* actor; R::SlotId idx; bool trasher = false; };
 std::vector<Pushed> g_pushed;
 int g_seen = 0;
+std::vector<Pushed> g_trasherRows;   // what the trasher's push got a row for: the drill's question
 
 // The finish of a deferred spawn, armed while a dispenser pile's `broomed` body runs, the pile whose
 // body it is, and the props that pile's own bytecode finished spawning there.
@@ -135,6 +136,13 @@ void InstallDispenseSeam() {
             "own spawns -- the trash a host's broom knocks out streams its fall", P::name::FinishSpawningActorFn);
 }
 
+// Once for each prop: the trasher pushes the same one again every second.
+void NoteTrasherRow(const Pushed& p) {
+    for (const Pushed& had : g_trasherRows)
+        if (had.actor == p.actor && had.idx == p.idx) return;
+    g_trasherRows.push_back(p);
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
@@ -176,8 +184,9 @@ void Tick() {
             coop::trash_roll::NotePushed(p.actor);
         else if (!p.trasher)
             coop::prop_drive_host::Coast(p.actor, "broom push");
-        else if (!coop::prop_drive_host::CoastCapReached(p.actor, "trasher push"))
-            coop::prop_drive_host::Coast(p.actor, "trasher push");   // once a second for minutes: capped
+        else if (!coop::prop_drive_host::CoastCapReached(p.actor, "trasher push") &&   // once a second: capped
+                 coop::prop_drive_host::Coast(p.actor, "trasher push"))
+            NoteTrasherRow(p);
     }
     g_pushed.clear();
     // What the same stroke both dispensed and pushed is coasting already; this starts its rest clock
@@ -195,8 +204,15 @@ void OnDisconnect() {
         UE_LOGI("[BROOM-PUSH] session tally -- %d push(es), %d dispensed prop(s) seen", g_seen, g_dispenseSeen);
     g_pushed.clear();
     g_dispensed.clear();
+    g_trasherRows.clear();
     g_seen = 0;
     g_dispenseSeen = 0;
+}
+
+bool TrasherCoasted(void* prop) {
+    for (const Pushed& p : g_trasherRows)
+        if (p.actor == prop && R::IsLiveAt(p.actor, p.idx)) return true;
+    return false;
 }
 
 }  // namespace coop::broom_push

@@ -10,6 +10,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_physics.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
@@ -106,6 +107,38 @@ bool CallOnPlayer(void* player, const wchar_t* fnName) {
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
     return f.valid() && ue_wrap::Call(player, f);
+}
+
+bool ThrowGrabbed(void* player, void* item, Throw& out, const char*& why) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(player), L"grabbing_component");
+    void* comp = nullptr;
+    if (off >= 0) comp = *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(player) + off);
+    if (!comp || !R::IsLive(comp) || !E::GetComponentCenterOfMass(comp, out.from)) {
+        why = "the grab's component or its centre of mass does not read";
+        return false;
+    }
+    void* traceFn = R::FindDispatchFunctionCached(R::ClassOf(player), L"traceThrow");
+    ue_wrap::ParamFrame trace(traceFn);
+    if (!traceFn || !trace.valid() || !trace.Set<bool>(L"debug", false) ||
+        !trace.Set<ue_wrap::FVector>(L"weaponLocation", out.from) ||
+        !trace.Set<ue_wrap::FVector>(L"cameraLocation", out.from) || !ue_wrap::Call(player, trace) ||
+        !trace.GetRaw(L"velocity_fromCamera", &out.velocity, sizeof(out.velocity))) {
+        why = "traceThrow did not run or its velocity_fromCamera does not read";
+        return false;
+    }
+    void* shitFn = R::FindDispatchFunctionCached(R::ClassOf(player), L"throwShit");
+    ue_wrap::ParamFrame shit(shitFn);
+    if (!shitFn || !shit.valid() || !shit.Set<void*>(L"InputPin", comp) ||
+        !shit.Set<ue_wrap::FVector>(L"NewVel", out.velocity) || !ue_wrap::Call(player, shit)) {
+        why = "throwShit did not run";
+        return false;
+    }
+    out.thrownCalled = CallWithPlayer(item, L"thrown", player);
+    if (!CallOnPlayer(player, L"dropGrabObject")) {
+        why = "dropGrabObject did not run";
+        return false;
+    }
+    return true;
 }
 
 GrabState AimedGrab::TickUseKey(void* player, void* prop) {

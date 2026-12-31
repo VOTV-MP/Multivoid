@@ -14,6 +14,9 @@
 
 #include "coop/session/disconnect_edge.h"
 
+#include <cstdint>
+#include <vector>
+
 namespace coop::net { class Session; }
 
 namespace coop::zero_gravity {
@@ -27,5 +30,15 @@ void Tick();
 
 // The last guest leaving keeps the list for the next one; the session's end drops everything.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
+
+// [dev] HOST, for the drill: how often the event's cloak has gone up and come down in this process. An end
+// counted here has had its cue sent.
+struct Seen { uint32_t begins = 0, ends = 0; };
+Seen SeenCounts();
+
+// [dev] HOST, for the drill: the running event's listed props. False, `out` empty, before the lane has taken
+// them and once the event has ended.
+struct Gathered { void* prop = nullptr; uint32_t eid = 0; };
+bool ReadGathered(std::vector<Gathered>& out);
 
 }  // namespace coop::zero_gravity
