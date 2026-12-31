@@ -6,7 +6,7 @@
 // unplug. The host checks the ask, fills the slot and ends that very prop in one step, or empties the slot, makes
 // the module once and gives it to that hand. The host's own edits run in the game, and at their verbs' exit the
 // canonical array goes to every client, which adopts it, re-runs the panels' consumers and plays the slot's sound. The
-// wire numbers the desk's twelve slots and then the radar's four (physmods_shared.h).
+// wire numbers the desk's twelve slots and then the radar's four (physmods_panels.h).
 // The save load's setData is not an edit. A joiner gets the canonical array in the connect replay; a module not
 // plugged is a prop like any other. The client's half is physmods_ask.cpp, the host's judge physmods_judge.cpp.
 
@@ -39,8 +39,6 @@ bool IsUnpanelledModuleClass(void* cls);
 namespace dev {   // the module drill reads these; counted always
 // The canonical arrays written into this peer's desk.
 uint64_t CanonicalsAdopted();
-// The slot sounds this peer was told to play.
-uint64_t SoundsAsked();
 // HOST: the calls of a panel's plug function that ran here on wire slot `slot`.
 uint32_t PlugCalls(int slot);
 }  // namespace dev

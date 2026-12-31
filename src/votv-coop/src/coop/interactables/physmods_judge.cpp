@@ -8,7 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
-#include "coop/interactables/physmods_shared.h"
+#include "coop/interactables/physmods_panels.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/body_ask_queue.h"
@@ -32,7 +32,7 @@ namespace {
 
 namespace E  = ue_wrap::engine;
 namespace PM = ue_wrap::phys_mods;
-namespace PS = coop::physmods_sync;
+namespace PS = coop::physmods_panels;
 namespace N  = coop::net;
 using Why = N::ModuleReason;
 

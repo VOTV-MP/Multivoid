@@ -11,6 +11,7 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/physmods_ask.h"
+#include "coop/interactables/physmods_panels.h"
 #include "coop/interactables/physmods_sync.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/join_progress.h"
@@ -77,7 +78,7 @@ void Report(coop::net::Session& s, void* me, int slot, uint32_t flags) {
     const int byte = SlotByte(slot);
     Say(s, Word::Tally, (static_cast<uint32_t>(HandByte(me)) << 8) | static_cast<uint32_t>((std::min)(Carried(), 255)));
     Say(s, Word::Seen, (static_cast<uint32_t>(slot) << 8) | static_cast<uint32_t>(byte < 0 ? 0xFF : byte));
-    Say(s, Word::Sounds, static_cast<uint32_t>(coop::physmods_sync::dev::SoundsAsked()));
+    Say(s, Word::Sounds, static_cast<uint32_t>(coop::physmods_panels::dev::SoundsAsked()));
     Say(s, Word::Canon, static_cast<uint32_t>(coop::physmods_sync::dev::CanonicalsAdopted()));
     Say(s, Word::Done, flags);
 }

@@ -9,7 +9,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
-#include "coop/interactables/physmods_shared.h"
+#include "coop/interactables/physmods_panels.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
@@ -38,7 +38,7 @@ namespace {
 
 namespace E  = ue_wrap::engine;
 namespace PM = ue_wrap::phys_mods;
-namespace PS = coop::physmods_sync;
+namespace PS = coop::physmods_panels;
 namespace R  = ue_wrap::reflection;
 namespace N  = coop::net;
 namespace sg = ue_wrap::script_gate;
