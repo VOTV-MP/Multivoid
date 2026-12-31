@@ -62,6 +62,7 @@
 #include "coop/object_content/content.h"  // the object-content lane
 #include "coop/save/save_transfer_selftest.h"
 #include "coop/dev/pile_orphan_drill.h"  // the orphan drill's signal clock, started at boot
+#include "coop/dev/pile_twin_drill.h"  // the pile twin drill's clock and red, set at boot
 #include "coop/dev/building_join_drill.h"  // the building join drill's signal clock, started at boot
 #include "coop/dev/wa_keep_drill.h"  // the keep drill's signal clock, started at boot
 #include "coop/dev/host_keep_drill.h"  // the host-keeps drill's signal clock, started at boot
@@ -601,6 +602,7 @@ void Start() {
     // The pile orphan drill's peer-signal clock, at boot: the host writes its staging signal when the joiner's
     // world is cut, before the joiner has a pawn, and the helper takes only a signal written after its Begin.
     coop::dev::pile_orphan_drill::Init();
+    coop::dev::pile_twin_drill::Init();  // [dev] the same clock for the pile twin drill, and its red
     // The seams drill's five subscribers, on the first game-thread task, after the startup world's tick and before any
     // save loads, so the profile store's first call in the host's world is counted (a no-op unless seams_drill is set).
     GT::Post([] { coop::dev::seams_drill::Subscribe(); });

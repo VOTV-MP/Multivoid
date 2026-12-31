@@ -177,6 +177,7 @@
 #include "coop/dev/pile_late_load.h"   // [dev] the late-load seam: one save-loaded clump kept aside until its row defers
 #include "coop/dev/pile_defer_drill.h"  // [dev] a joiner's real pile deferrals counted and their outcome checked, the host comparing poses
 #include "coop/dev/pile_orphan_drill.h"  // [dev] a pile and a clump the host loses after the capture must be gone from the joiner after its sweep
+#include "coop/dev/pile_twin_drill.h"  // [dev] a joiner binds each of two piles a few millimetres apart to its own element
 #include "coop/dev/pile_take_drill.h"  // [dev] a take from a trash pile is the host's, its arms
 #include "coop/dev/floppy_fill_drill.h"  // [dev] a box full at first sight shows its discs
 #include "coop/dev/jointed_damage_drill.h"  // [dev] a client's swing breaks the secret wall for everyone
@@ -363,6 +364,7 @@ void EndSession() {
     coop::dev::pile_late_load::OnDisconnect();  // [dev] a clump still aside goes back to its saved pose
     coop::dev::pile_defer_drill::OnDisconnect();  // [dev] a rejoin's client counts and reports again
     coop::dev::pile_orphan_drill::OnDisconnect();  // [dev] a rejoin's client reads and judges again
+    coop::dev::pile_twin_drill::OnDisconnect();  // [dev] a rejoin's client judges again
     coop::dev::floppy_fill_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::jointed_damage_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::open_container_drill::OnDisconnect();  // [dev] back to the first step
