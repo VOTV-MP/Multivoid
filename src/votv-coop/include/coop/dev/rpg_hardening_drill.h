@@ -7,7 +7,7 @@
 // Without the red: PASS "every arm passed (N)" once every listed arm has, else the first that did not ends it, FAIL "arm <a>
 // failed" or INVALID "arm <a> could not be measured". With the red every arm must fail: FAIL "every arm failed (N)", else
 // INVALID "arm <a> passed under the red" or "could not be measured". INVALID "arms still owed after 180 s: <a>,<b>" is
-// counted from the host's own last arm.
+// counted from the host's own last arm; before it, a guest not world-ready for 60 s once the arms began is INVALID too.
 
 #pragma once
 

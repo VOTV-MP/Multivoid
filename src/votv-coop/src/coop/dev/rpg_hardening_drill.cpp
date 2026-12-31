@@ -632,6 +632,7 @@ void Tick(net::Session& session) {
     const auto& arms = Listed();
     static size_t next = 0;
     static uint64_t ownOverMs = 0;  // HOST: when its own last arm was over
+    static uint64_t awayMs = 0;     // HOST: since when the guest has not been world-ready, with arms still to run
     if (arms.empty() || !session.running()) return;
     const bool host = session.role() == net::Role::Host;
     if (host) {
@@ -649,7 +650,20 @@ void Tick(net::Session& session) {
         else if (now - ownOverMs > kOwedBoundMs) SayOwed();
         return;
     }
-    if (host ? !session.IsSlotWorldReady(kShooter) : !net_pump::IsWorldSettled()) return;
+    if (host ? !session.IsSlotWorldReady(kShooter) : !net_pump::IsWorldSettled()) {
+        // HOST: a guest gone after the arms began leaves them unrun, the running one too.
+        if (!host || (!next && g_current.load() == static_cast<uint8_t>(Fault::Off))) return;
+        const uint64_t now = net::NowMs();
+        if (!awayMs) {
+            awayMs = now;
+        } else if (now - awayMs > kBoundMs) {
+            g_over = true;
+            RV::Say(kTag, RV::Outcome::Invalid, "the guest was not world-ready for 60 s with arm %s to run",
+                    NameOf(arms[next]));
+        }
+        return;
+    }
+    awayMs = 0;
     const Fault fault = arms[next];
     if (fault != Fault::LaserReach && OnHost(fault) != host) {
         ++next;
