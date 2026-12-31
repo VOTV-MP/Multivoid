@@ -103,6 +103,7 @@ std::unique_ptr<coop::director::AimedGrab> g_grab;   // CLIENT: its grab of the 
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its walk to a thrown blade that lies far
 bool g_given = false;                              // HOST: the thrown blade rested unstuck and is given its Hit
 bool g_rowSeen = false;                            // CLIENT: the thrown blade's synced row has been open
+uint32_t g_revokedBase = 0, g_restEndBase = 0;     // CLIENT: its rows revoked, and ended at rest, by the throw
 float g_nearestDeg = 180.f;                        // CLIENT: the nearest the held blade came to the view ray to the rock
 float g_releaseDot = 2.f;                          // CLIENT: AxisDot of the blade at its throw
 VS::Counts g_base{};
@@ -290,6 +291,8 @@ void ThrowTick() {
         }
         VS::dev::WatchHit(g_thrown.Get());
         g_rowSeen = false;
+        g_revokedBase = coop::prop_syncer::dev::CountOf(coop::prop_syncer::dev::Count::Revoked);
+        g_restEndBase = coop::prop_syncer::dev::CountOf(coop::prop_syncer::dev::Count::RestEnds);
         Next(Step::Watch);
         return;
     }
@@ -309,7 +312,20 @@ void ThrowTick() {
             return;
         }
         if (!g_rowSeen) return;
-        SayThrow("came to rest unstuck, and is given its Hit by the drill");
+        // The row is closed. Only this client's own rest End says at rest, and the drill gives a Hit only to a blade whose own
+        // Hit its watch has seen.
+        SayThrow("closed its row unstuck");
+        namespace CS = coop::prop_syncer::dev;
+        const char* const why =
+            CS::CountOf(CS::Count::Revoked) != g_revokedBase    ? "the host revoked the thrown blade's row"
+            : CS::CountOf(CS::Count::RestEnds) == g_restEndBase ? "the thrown blade's row closed with no rest End"
+            : VS::dev::WatchedHit() == 0                        ? "the thrown blade's own Hit was never seen"
+                                                                : nullptr;
+        if (why) {
+            DC::Say(std::string("vstick c1 nograb ") + why);
+            return Next(Step::Done);
+        }
+        UE_LOGI("%sclient: it rests unstuck, and the drill gives it its Hit", kHead);
         DC::Say("vstick c1 given");
         FVector at{}, me{};
         if (!E::TryGetActorLocation(g_thrown.Get(), at) || !E::TryGetActorLocation(player, me)) {

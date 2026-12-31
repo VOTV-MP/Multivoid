@@ -25,7 +25,7 @@ CFG_ENUM(velocity_stick_drill, "velocity_stick_drill", "dev", "off", "off|host|c
     "the blade sticks its copy into a rock, and slot 1's copy must be frozen and hang from its copy of the rock (red "
     "velocity_stick_off on both). client: slot 1 claims the blade's sync, sticks its own copy into its copy of a rock and asks "
     "the host, which must grant it and hang its copy from its rock; then slot 1 takes a second blade by the use key, throws it at the rock "
-    "by the fire key (a throw that rests unstuck is given its Hit on the rock by the drill, and the lines say so), and the host "
+    "by the fire key (a throw that rests unstuck is given its Hit on the rock by the drill, and the lines say so; INVALID when its row did not end at rest or its own Hit was never seen), and the host "
     "must grant that stick too; then slot 1 pockets the rock, and the host's first blade and "
     "slot 1's copy of it must be loose (reds velocity_stick_ask_off on the client, velocity_stick_hung_off on the host). forged: slot 1 sends a raw "
     "VelocityStickAsk for the host's blade, which it does not drive; the host must refuse it and keep its copy free (red "
