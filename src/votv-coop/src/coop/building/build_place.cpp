@@ -80,7 +80,7 @@ constexpr float kGunNailLength = 30.f;          // what nailProjectile_C writes 
 constexpr float kMaxScale = 100.f;              // a wall's record is refused past it (building_state)
 constexpr int   kShapes = 4;                    // the tool's editShape goes round 0..3
 constexpr uint64_t kToolMemoryMs = 10000;       // a tool put away this long ago may still have a nail in flight
-constexpr size_t   kMaxTools = 6;
+constexpr size_t   kMaxTools = 8;
 constexpr N::IntentBudget kBudget{8.0f, 4.0f};  // a burst of nails, then four a second
 constexpr size_t kMaxPending = 16;
 
@@ -92,6 +92,7 @@ constexpr ToolRow kTools[] = {{L"prop_wallbuilder_C", BuildPlaceVerb::Wall}, {L"
                               {L"prop_pin_C", BuildPlaceVerb::Pin},          {L"prop_nailgun_C", BuildPlaceVerb::GunNail},
                               {L"prop_hammer_C", BuildPlaceVerb::HammerNail}, {L"prop_hammertool_C", BuildPlaceVerb::HammerNail}};
 constexpr uint8_t kPinNail = 6;  // nail_pin_C's place in kNailClasses
+constexpr const wchar_t* kStrokeTool = L"prop_wallfixer_C";  // makes no piece: remembered for HeldLately alone
 
 // A building tool a slot's hand held: `leftMs` 0 while it is in the hand.
 struct Tool {
@@ -239,10 +240,17 @@ void NoteHand(uint8_t slot) {
     const uint64_t now = N::NowMs();
     for (Tool& t : tools)
         if (t.leftMs == 0 && t.cls != held) t.leftMs = now;
-    if (std::none_of(std::begin(kTools), std::end(kTools), [&](const ToolRow& r) { return HI::ClassNameIsA(held, r.base); })) return;
+    if (!HI::ClassNameIsA(held, kStrokeTool) &&
+        std::none_of(std::begin(kTools), std::end(kTools), [&](const ToolRow& r) { return HI::ClassNameIsA(held, r.base); }))
+        return;
     tools.erase(std::remove_if(tools.begin(), tools.end(), [&](const Tool& t) { return t.cls == held; }), tools.end());
     if (tools.size() >= kMaxTools) tools.erase(tools.begin());
     tools.push_back(Tool{held, 0});
+}
+
+// In the hand now, or put away no longer ago than an ask made with it may take.
+bool InWindow(const Tool& t, uint64_t now) {
+    return t.leftMs == 0 || (!dev::RedIs(dev::Red::MemoryOff) && now - t.leftMs <= kToolMemoryMs);
 }
 
 // The default object of the tool class `slot` used for this ask, or null when it held none that makes it. A hand nail's tool is
@@ -253,7 +261,7 @@ void* ToolOf(uint8_t slot, const N::BuildPlaceAskPayload& p) {
     const std::vector<Tool>& tools = g_slots[slot].tools;
     for (size_t i = tools.size(); i-- > 0;) {
         const Tool& t = tools[i];
-        if (t.leftMs != 0 && (dev::RedIs(dev::Red::MemoryOff) || now - t.leftMs > kToolMemoryMs)) continue;
+        if (!InWindow(t, now)) continue;
         if (std::none_of(std::begin(kTools), std::end(kTools),
                          [&](const ToolRow& r) { return r.verb == verb && HI::ClassNameIsA(t.cls, r.base); }))
             continue;
@@ -404,6 +412,13 @@ bool WellFormed(const N::BuildPlaceAskPayload& p) {
 }
 
 }  // namespace
+
+bool HeldLately(uint8_t slot, const wchar_t* base) {
+    if (slot >= N::kMaxPeers) return false;
+    const uint64_t now = N::NowMs();
+    const std::vector<Tool>& tools = g_slots[slot].tools;
+    return std::any_of(tools.begin(), tools.end(), [&](const Tool& t) { return InWindow(t, now) && HI::ClassNameIsA(t.cls, base); });
+}
 
 void Install(N::Session* session) {
     g_session = session;

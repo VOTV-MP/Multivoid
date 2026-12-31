@@ -6,13 +6,15 @@
 // below its `maxHealth` gains 5 and answers `isFine` false, and the tool spends one concrete; a whole wall says the game's
 // line. prop_wallbuilder_C::playerHandUse_LMB with `input_run` held traces the player's arm over what stands or moves and
 // destroys the customWall_unfinished_C it meets. The concrete is the guest's own tool's: a stroke the host refuses is spent.
+// The host judges an ask by the tool window a building ask is judged by (build_place::HeldLately), and a take-down by Custom
+// Content too, without which the tool's own press does nothing.
 // MTA's server judges an act on an element by its own copy of it (CGame.cpp:2529-2563). Game thread.
 
-#include "coop/building/build_place.h"     // the reds
+#include "coop/building/build_place.h"     // HeldLately, the reds
 #include "coop/building/building_inert.h"  // ClientMustCancel
 #include "coop/building/building_state.h"  // kHealthWallClasses
 #include "coop/net/protocol.h"
-#include "coop/player/hand_item.h"
+#include "coop/player/players_registry.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_host.h"
 #include "coop/props/prop_act_judge.h"
@@ -30,6 +32,7 @@
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/votv_lib.h"
 
 #include <algorithm>
 #include <cmath>
@@ -150,8 +153,10 @@ std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPay
         return Refuse(slot, req, Tally::FitFamilyArg, "a malformed ask");
     if ((op == kOpDismantle) != IsA(wall, kUnfinished)) return Refuse(slot, req, Tally::FitFamilyRule, "not a wall of that act");
     if (!coop::build_place::dev::RedIs(coop::build_place::dev::Red::ToolOff) &&
-        !coop::hand_item::LastHeldClassIsA(slot, op == kOpFix ? kFixer : kBuilder))
-        return Refuse(slot, req, Tally::FitFamilyRule, "no tool in the sender's hand does it");
+        !coop::build_place::HeldLately(slot, op == kOpFix ? kFixer : kBuilder))
+        return Refuse(slot, req, Tally::FitFamilyRule, "no tool of the sender's does it");
+    if (op == kOpDismantle && !ue_wrap::votv_lib::CustomContent(coop::players::Registry::Get().Local(), false))
+        return Refuse(slot, req, Tally::FitFamilyRule, "Custom Content is off");
     if (!coop::prop_act_judge::TakeBudget(kFamily, slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
 }
@@ -190,6 +195,9 @@ const PF::Family kWallFamily = {
     .budget = {4.0f, 3.0f},   // a held wallfixer strokes twice a second
     .applyHostRun = &Apply,
     .targetClasses = kClasses,
+    .onReply = &OnReply,
+    .notesHand = true,   // the hand's owed state applied as the ask arrives, as a building ask's is
+    .onRefused = &OnRefused,
 };
 const PF::Registrar kRegister(kWallFamily);
 

@@ -29,6 +29,10 @@ namespace coop::build_place {
 void Install(coop::net::Session* session);
 void Tick();   // the host serves the queued asks
 
+// HOST: `slot` holds a building tool of class `base` (or a subclass of it) now, or held one a moment ago: the one window an ask
+// made with a tool is judged by, the wall family's too (coop/building/wall_act). Game thread.
+bool HeldLately(uint8_t slot, const wchar_t* base);
+
 void OnAsk(int senderSlot, const coop::net::BuildPlaceAskPayload& p);      // HOST
 void OnRefused(const coop::net::BuildPlaceRefusedPayload& p);              // CLIENT
 
