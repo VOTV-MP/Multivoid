@@ -43,6 +43,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
 #include <vector>
 
 namespace coop::dev::bucket_fill_drill {
@@ -67,6 +68,7 @@ constexpr uint32_t kStrays = 6;  // client: the blobs born with no fall of its o
 constexpr uint32_t kAfter = 7;   // client: its level after the host's row
 constexpr uint32_t kFailed = 8;  // client: what failed, as a Why
 constexpr uint32_t kStuck = 9;   // client: the step it could not go on from
+constexpr uint32_t kPoured = 10; // client: its bucket is poured out and the splashes have stopped
 enum Why : uint32_t { kNoRise = 1, kNotAsked = 2, kDrained = 3 };
 
 constexpr uint64_t kBoundMs = 90000;      // a wait that ends on no event says INVALID after this
@@ -75,7 +77,9 @@ constexpr int kRollTicks = 20;            // ticks a tilt is held before the nex
 constexpr int kAfterTicks = 120;          // ticks after the host's row, so a blob its difference would pour is born
 constexpr float kRollStepDeg = 2.f;
 constexpr float kRollMaxDeg = 100.f;
-constexpr float kRunDegPerTick = 1.f;    // on a long link the tilt runs on, so water falls while an ask is out
+constexpr float kRunDegPerTick = 1.f;    // the pour leg tips the bucket on without stopping
+constexpr float kPourToCm = 11.f;         // and down to this, just over the rim height the game calls empty
+constexpr int kHeldBlobs = 6;             // the pour leg's asks for a fall wait for this many blobs
 constexpr float kKeptCm = 5.f;            // water a copy still holds
 constexpr float kHalf = 0.6f;             // the tilt ends once the level is under this share of the risen one
 constexpr float kTakeCm = 3.f;            // what the host takes
@@ -93,18 +97,12 @@ uint64_t g_asks = 0, g_answers = 0;
 uint64_t g_asksAt = 0, g_answersAt = 0;   // CLIENT: the counts at the grip
 unsigned g_strayBase = 0;
 unsigned g_spawnedAt = 0, g_refusedAt = 0;   // HOST: the pour blobs counted before the client's pour
+uint64_t g_aheadAt = 0;                       // HOST: and those of them taken ahead of any credit
 float g_risen = 0.f, g_roll = 0.f, g_hostLevel = 0.f;
 ue_wrap::CachedObjRef g_bucket;   // HOST: the bucket it stood
 ue_wrap::FVector g_dip{};         // CLIENT: the dip point on the water's surface
 
 uint64_t Now() { return ::GetTickCount64(); }
-
-// The arm set a long link (net.fakelag_ms): the half roll is then a running pour, not one held step at a time.
-bool LongLink() {
-    static const bool on = coop::config::ResolveInt(::coop::config_registry::rows::net_fakelag_ms) > 0;
-    return on;
-}
-
 bool Past(uint64_t ms) { return Now() - g_stepAt > ms; }
 
 void Go(int step) {
@@ -139,10 +137,13 @@ std::vector<uint32_t> Heard(uint32_t word) {
 uint32_t Centi(float v) { return static_cast<uint32_t>(std::lround((v < 0.f ? 0.f : v) * 100.f)); }
 float Back(uint32_t v) { return static_cast<float>(v) / 100.f; }
 
-bool On() {
-    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::bucket_fill_drill);
-    return on;
+// The drill's leg: off, on (the carried water both ways) or pour (the splashes that run ahead of their fall).
+const std::string& LegName() {
+    static const std::string leg = coop::config::ResolveEnum(::coop::config_registry::rows::bucket_fill_drill);
+    return leg;
 }
+bool On() { return LegName() != "off"; }
+bool Pouring() { return LegName() == "pour"; }
 
 float Water(void* bucket) {
     B::Plain p;
@@ -243,6 +244,11 @@ void HostTick(coop::net::Session& s) {
         return End(RV::Outcome::Fail, "%s", failed[0] == kNoRise ? "the client's bucket did not keep the water it took"
                                    : failed[0] == kNotAsked ? "the client's bucket lost water and none was asked of the host"
                                                             : "the client's bucket drained to nothing in a tilt of about half");
+    // The pour leg's red refuses the first blob ahead of its fall: said at once.
+    if (Pouring() && g_step >= 2) {
+        if (const unsigned refused = coop::bucket_pour::RefusedBlobs() - g_refusedAt)
+            return End(RV::Outcome::Fail, "%u blobs of the pour were refused", refused);
+    }
     if (g_step > 0 && Past(kBoundMs)) return End(RV::Outcome::Invalid, "no end of the host's step %d", g_step);
     switch (g_step) {
     case 0: {
@@ -282,11 +288,20 @@ void HostTick(coop::net::Session& s) {
         g_eid = static_cast<uint32_t>(e);
         g_spawnedAt = coop::bucket_pour::SpawnedBlobs();
         g_refusedAt = coop::bucket_pour::RefusedBlobs();
+        g_aheadAt = OW::Ahead();
         Say(kName, g_eid);
         return Go(2);
     }
     case 2:   // the dip: both read the same risen level
-    case 3: { // the tilt: both read the same lower level
+    case 3: { // the tilt: both read the same lower level; the pour leg judges the blobs instead
+        if (g_step == 3 && Pouring()) {
+            if (Heard(kPoured).empty()) return;
+            const unsigned spawned = coop::bucket_pour::SpawnedBlobs() - g_spawnedAt;
+            const unsigned ahead = static_cast<unsigned>(OW::Ahead() - g_aheadAt);
+            UE_LOGI("[BUCKET-FILL] the pour: %u blobs spawned on the host, %u taken ahead of their fall", spawned, ahead);
+            if (!ahead) return End(RV::Outcome::Invalid, "no splash came ahead of its fall");
+            return End(RV::Outcome::Pass, "a pour that runs ahead of its fall loses no blob: %u spawned, %u ahead", spawned, ahead);
+        }
         const auto heard = Heard(g_step == 2 ? kRisen : kTilted);
         if (heard.empty()) return;
         void* const b = g_bucket.Get();
@@ -422,22 +437,35 @@ void ClientTick() {
         g_asks = OW::Asks();
         g_answers = OW::Answers();
         g_roll = 0.f;
+        if (Pouring()) OW::dev::HoldFallAsks(g_eid, kHeldBlobs);
         return Go(3);
     }
     case 3: {   // tilted step by step until about half is left, over three answers at least
         Pose(b, g_dip.Z - kDipCm, g_roll);
         const float level = Water(b);
+        if (Pouring()) {
+            if (level > kPourToCm) {
+                g_ticks = 0;
+                g_roll += kRunDegPerTick;
+                if (g_roll > kRollMaxDeg) return Stuck("the rim never poured the bucket out");
+                return;
+            }
+            // The game bursts while the drawn level stands over 1 cm from the water; the ticks after send the last burst.
+            B::Plain w;
+            if (!B::ReadPlain(b, w)) return Stuck("its bucket did not read");
+            if (std::fabs(w.heightInterp - w.height) > 1.f) {
+                g_ticks = 0;
+                return;
+            }
+            if (++g_ticks < kStableTicks) return;
+            UE_LOGI("[BUCKET-FILL] poured out: tipped by %.0f degrees the client's copy holds %.1f", g_roll, level);
+            Say(kPoured);
+            return Go(99);
+        }
         if (level < g_risen - kNearCm && OW::Asks() == g_asks && OW::Settled(g_eid)) return Failed(kNotAsked);
         if (level <= kKeptCm) return Failed(kDrained);
-        if (LongLink() && level > kHalf * g_risen) {
-            g_ticks = 0;
-            g_roll += kRunDegPerTick;
-            if (g_roll > kRollMaxDeg) return Stuck("the rim never cut the water to half");
-            return;
-        }
         if (!Stable(kRollTicks)) return;
-        // A running pour is answered fewer times: its first ask and the one that carries what fell meanwhile.
-        if (OW::Answers() >= g_answers + (LongLink() ? 2 : 3) && level <= kHalf * g_risen) return Go(4);
+        if (OW::Answers() >= g_answers + 3 && level <= kHalf * g_risen) return Go(4);
         g_ticks = 0;
         g_roll += kRollStepDeg;
         if (g_roll > kRollMaxDeg) return Stuck("the rim never cut the water to half");
@@ -502,6 +530,7 @@ void OnDisconnect() {
     g_step = g_ticks = 0;
     g_eid = g_seq = 0;
     g_strayBase = g_spawnedAt = g_refusedAt = 0;
+    g_aheadAt = 0;
     g_risen = g_roll = g_hostLevel = 0.f;
     g_bucket.Set(nullptr);
 }

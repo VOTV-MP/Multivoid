@@ -49,10 +49,21 @@ bool SpendBlobCredit(int slot, uint32_t eid, int mayOwe);
 // HOST: a slot left: its balances go, so the next to take the slot neither owes nor is owed.
 void OnSlotLeft(int slot);
 
-// The drill's readings: asks sent, answers that closed one, and whether nothing is open or waiting for `eid`.
+// CLIENT: `blobs` pour blobs of the copy of `eid` went to the host.
+void NoteBlobsSent(uint32_t eid, int blobs);
+
+// The drill's readings: asks sent, answers that closed one, whether nothing is open or waiting for `eid`, and the blobs the
+// host took ahead of any credit.
 uint64_t Asks();
 uint64_t Answers();
 bool Settled(uint32_t eid);
+uint64_t Ahead();
+
+namespace dev {
+// CLIENT: the drill's slow link. An ask for a fall of `eid` waits until `blobs` pour blobs have gone since the last answer,
+// then goes as it would have. Cleared with the rest (Forget).
+void HoldFallAsks(uint32_t eid, int blobs);
+}  // namespace dev
 
 // Session end: the counts are said and everything dropped.
 void OnDisconnect();

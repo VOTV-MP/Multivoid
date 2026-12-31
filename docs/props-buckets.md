@@ -122,8 +122,9 @@ or any loaded subclass of it, not frozen, its box and surface widened by 40 cm, 
 stands where the puppet's hand is. A fall is granted to who moves the bucket, its grab or its syncer row, down to empty. A
 level written is repainted (`upd`, which a copy in a client's hand does not tick) and sent as a row. A row that lowers a
 copy's `height` lowers its drawn `height_interp` with it, so the copy pours nothing of the difference, and a fall the host
-writes into its own copy lowers it the same way `[?]`. The drill is `bucket_fill_drill` (reds `bucket_red=pin`, `level` and
-`debt`; the last lends no blob ahead and has not been seen to fail `[?]`).
+writes into its own copy lowers it the same way `[?]`. The drill is `bucket_fill_drill`: `on` (reds `bucket_red=pin` and
+`level`) and `pour`, where the client pours its bucket out and holds each ask for a fall until six blobs have gone, so they
+run ahead of the fall as on a slow link (red `bucket_red=debt`, the host takes none ahead; not yet seen to fail `[?]`).
 
 ## A soap bar's uses
 

@@ -135,7 +135,10 @@ void SendBorn() {
     N::BucketPourAskPayload p{};
     auto flush = [&]() {
         if (!p.count) return;
-        if (g_session->SendReliable(N::ReliableKind::BucketPourAsk, &p, sizeof(p))) g_counts.asked += p.count;
+        if (g_session->SendReliable(N::ReliableKind::BucketPourAsk, &p, sizeof(p))) {
+            g_counts.asked += p.count;
+            coop::bucket_own_water::NoteBlobsSent(p.eid, p.count);
+        }
         p.count = 0;
     };
     const uint64_t now = NowMs();

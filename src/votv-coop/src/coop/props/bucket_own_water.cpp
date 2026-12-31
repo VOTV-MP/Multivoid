@@ -40,6 +40,7 @@ struct Own {
     uint64_t waitUntil = 0;  // refused: no ask before then
     bool open = false;       // an ask is waiting on its answer
     bool newer = false;      // the copy holds water newer than what was asked, to ask next
+    int sent = 0;            // pour blobs gone to the host since the last answer
 };
 
 struct Credit {
@@ -50,7 +51,9 @@ struct Credit {
 std::atomic<N::Session*> g_session{nullptr};
 std::unordered_map<uint32_t, Own> g_own;
 std::unordered_map<uint64_t, Credit> g_credit;   // by slot and element
-uint64_t g_asks = 0, g_answers = 0;
+uint64_t g_asks = 0, g_answers = 0, g_ahead = 0;
+uint32_t g_heldEid = 0;   // [dev] the drill's slow link: the bucket whose asks for a fall wait, and for how many blobs
+int g_heldFor = 0;
 
 uint64_t Now() { return ::GetTickCount64(); }
 
@@ -97,6 +100,10 @@ bool Note(uint32_t eid, float ownLevel, float hostLevel, bool mine) {
         a.newer = true;
         return true;
     }
+    if (eid == g_heldEid && diff < 0.f && a.sent < g_heldFor) {   // [dev] the pour runs ahead of its fall
+        a.newer = true;
+        return true;
+    }
     N::Session* const s = g_session.load(std::memory_order_acquire);
     N::BucketLevelAskPayload p{};
     p.eid = eid;
@@ -127,6 +134,7 @@ bool Answered(uint32_t eid, float level) {
     Own& a = it->second;
     if (!a.open) return !a.newer;
     a.open = false;
+    a.sent = 0;
     ++g_answers;
     if (std::fabs(level - a.asked) > kEps) {   // refused, or granted only in part: the copy takes the host's level
         a.waitUntil = Now() + kRefusedWaitMs;
@@ -151,6 +159,7 @@ void Ended(uint32_t eid) {
 void Forget() {
     g_own.clear();
     g_credit.clear();
+    g_heldEid = 0;
 }
 
 uint64_t FellAt(uint32_t eid) {
@@ -170,9 +179,24 @@ bool SpendBlobCredit(int slot, uint32_t eid, int mayOwe) {
     Credit& c = g_credit[CreditKey(slot, eid)];
     Lapse(c, Now());
     if (c.balance <= -mayOwe) return false;
+    if (c.balance <= 0) ++g_ahead;
     --c.balance;
     return true;
 }
+
+void NoteBlobsSent(uint32_t eid, int blobs) {
+    const auto it = g_own.find(eid);
+    if (it != g_own.end()) it->second.sent += blobs;
+}
+
+uint64_t Ahead() { return g_ahead; }
+
+namespace dev {
+void HoldFallAsks(uint32_t eid, int blobs) {
+    g_heldEid = eid;
+    g_heldFor = blobs;
+}
+}  // namespace dev
 
 void OnSlotLeft(int slot) {
     for (auto it = g_credit.begin(); it != g_credit.end();)
