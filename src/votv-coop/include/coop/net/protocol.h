@@ -3248,12 +3248,18 @@ struct DeskShortPayload {
 static_assert(sizeof(DeskShortPayload) == 4, "DeskShortPayload must be 4 bytes");
 
 // An open container's state (GarbageBinState), a chunked blob (blob_chunks) on the Default lane, little-endian:
-// [u8 version][u8 key length][key][u8 flags][u16 count][count x ([u8 length][key])]. The container's key and each listed
-// prop's key are ASCII, 1 to 31 chars; the list is every keyed prop its itemsInside holds, in its order. A receiver reads
-// every length from the body and refuses what does not add up to it exactly, a version it does not know, a flag outside
-// the two, a listed key equal to the container's own, and a key listed twice.
-inline constexpr uint8_t kGarbageBinVersion = 1;
+// [u8 version][u8 key length][key][u8 flags][u16 count][count x entry], an entry [u8 length][key][u8 placed]
+// [3 x f32 location][3 x i16 rotation, 65536 a turn]. The container's key and each listed prop's key are ASCII, 1 to 31
+// chars; the list is every keyed prop its itemsInside holds, in its order, each with its place in the container's own
+// frame as the host read it when it packed (placed 1), or zeros (placed 0: not attached to the container there). A
+// receiver reads every length from the body and refuses what does not add up to it exactly, a version it does not know,
+// a flag outside the two, a listed key equal to the container's own, a key listed twice, placed outside 0 and 1, and a
+// location not finite or past kGarbageBinPlaceBoundCm on an axis. A refused message changes nothing.
+inline constexpr uint8_t kGarbageBinVersion = 2;
 inline constexpr uint8_t kGarbageBinCanHold = 0x01, kGarbageBinCanCollect = 0x02;
+// The widest container's overlap box (the garbage container's) reaches 165 cm to a side of its origin and 204 cm up, and
+// a prop's own origin lies its size past what the box overlaps: 10 m is far beyond any such place.
+inline constexpr float kGarbageBinPlaceBoundCm = 1000.f;
 
 // A client's break of a container or a blasting prop it authors, or its saw's cut of a prop (ContainerBreakRequest, op 1), and the host's
 // refusal of it (op 2) or its word that the cut is made (op 3).

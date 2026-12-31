@@ -14,6 +14,7 @@
 #include "coop/props/prop_key_index.h"
 #include "coop/session/net_pump.h"
 
+#include "ue_wrap/actors/nail.h"         // AttachToWithRelative, ReadRelativeTransform: they take any actor
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_flags.h"   // CallSetPropProps
 #include "ue_wrap/actors/save_record.h"
@@ -33,6 +34,7 @@
 #include <algorithm>
 #include <atomic>
 #include <chrono>
+#include <cmath>
 #include <cstring>
 #include <string>
 #include <unordered_map>
@@ -51,6 +53,7 @@ namespace BC = coop::blob_chunks;
 using coop::garbage_bin_state::Body;
 using coop::garbage_bin_state::kMaxKeyChars;
 using coop::garbage_bin_state::Pack;
+using coop::garbage_bin_state::Place;
 using coop::garbage_bin_state::State;
 using coop::garbage_bin_state::Unpack;
 
@@ -174,12 +177,14 @@ bool CallProp(void* prop, const wchar_t* fn, void (*fill)(ue_wrap::ParamFrame&))
     return ue_wrap::Call(prop, pf);
 }
 
-// The container's own glue (glueInside): the prop frozen by its setPropProps, then attached where it stands. The first few
-// are said with what each call answered and the parent the prop reads back, so the rig shows a glue that did not hold.
-void Glue(void* bin, void* item) {
+// The container's own glue (glueInside): the prop frozen by its setPropProps, then attached -- at the host's place in the
+// container's frame, or where it stands when the host said none. The first few are said with what each call answered and
+// the parent the prop reads back, so the rig shows a glue that did not hold.
+void Glue(void* bin, void* item, const Place& at) {
     coop::copy_lock::Unlock(item, "a bin glues it");
     const bool frozen = ue_wrap::prop::CallSetPropProps(item, false, true, false, false);
-    const bool attached = ue_wrap::engine::AttachActorToActorKeepWorld(item, bin, true);
+    const bool attached = at.placed ? ue_wrap::nail::AttachToWithRelative(item, bin, at.loc, at.rot)
+                                    : ue_wrap::engine::AttachActorToActorKeepWorld(item, bin, true);
     static int s_said = 0;
     if (s_said >= 5) return;
     ++s_said;
@@ -187,6 +192,22 @@ void Glue(void* bin, void* item) {
     ue_wrap::engine::GetAttachParentActor(item, parent);
     UE_LOGI("garbage_bin: glued %p into %p: setPropProps %s, attach %s, the prop's parent now %p", item, bin,
             frozen ? "ok" : "FAILED", attached ? "ok" : "FAILED", parent);
+}
+
+// A prop the copy's list already holds is glued again only when it stands on this container more than kPlaceSlackCm from
+// the host's place in the container's frame. One not on it is left alone: a player here may have just taken it out, and the
+// host's state still lists it until the take arrives there.
+constexpr float kPlaceSlackCm = 5.f;
+bool Astray(void* bin, void* item, const Place& at) {
+    if (!at.placed) return false;
+    void* parent = nullptr;
+    ue_wrap::FVector loc{};
+    ue_wrap::FRotator rot{};
+    if (!ue_wrap::engine::GetAttachParentActor(item, parent) || parent != bin ||
+        !ue_wrap::nail::ReadRelativeTransform(item, loc, rot))
+        return false;
+    const float dx = loc.X - at.loc.X, dy = loc.Y - at.loc.Y, dz = loc.Z - at.loc.Z;
+    return std::sqrt(dx * dx + dy * dy + dz * dz) > kPlaceSlackCm;
 }
 
 // The container's own release (propAwoken): the prop detached and woken by its awakeUnfreeze.
@@ -321,8 +342,27 @@ State ReadState(void* bin) {
 // carries, said here and never cut; the clients keep the last state they were told.
 enum class Send { Sent, Refused, TooBig };
 
-// `slot` < 0 is every client with a world; else that slot alone.
-Send SendState(coop::net::Session& s, int slot, const std::wstring& key, const State& st) {
+// Each listed prop's place in the container's frame: the relative transform of one attached to it, none for another.
+std::vector<Place> ReadPlaces(void* bin, const std::vector<void*>& items) {
+    std::vector<Place> out(items.size());
+    for (size_t i = 0; i < items.size(); ++i) {
+        Place& at = out[i];
+        void* parent = nullptr;
+        at.placed = ue_wrap::engine::GetAttachParentActor(items[i], parent) && parent == bin &&
+                    ue_wrap::nail::ReadRelativeTransform(items[i], at.loc, at.rot);
+        if (at.placed && !coop::garbage_bin_state::Fits(at)) {
+            UE_LOGW("garbage_bin: a prop %.0f, %.0f, %.0f cm off its container %p cannot be said -- sent with no place",
+                    at.loc.X, at.loc.Y, at.loc.Z, bin);
+            at = Place{};
+        }
+    }
+    return out;
+}
+
+// `slot` < 0 is every client with a world; else that slot alone. The places are read here, so nothing is read for a state
+// that is not sent.
+Send SendState(coop::net::Session& s, int slot, const std::wstring& key, void* bin, State& st) {
+    st.places = ReadPlaces(bin, st.actors);
     const std::vector<uint8_t> blob = Pack(key, st);
     if (blob.empty() || blob.size() > BC::MaxBlobBytes()) {
         UE_LOGW("garbage_bin: '%ls' lists %zu prop(s), a state past what one message carries (%zu B, the ceiling is %zu) -- "
@@ -374,7 +414,7 @@ void Flush(coop::net::Session& s) {
         const bool same = known != g_sent.end() && known->second.valid && known->second.flags == st.flags &&
                           known->second.count == st.count && known->second.keys == st.keys;
         if (!same && peers) {
-            const Send sent = SendState(s, -1, *it, st);
+            const Send sent = SendState(s, -1, *it, bin, st);
             if (sent == Send::Refused) {
                 ++it;
                 continue;
@@ -406,7 +446,8 @@ void ReplayTo(coop::net::Session& s, int slot) {
     for (const std::wstring& key : keys) {
         void* bin = Resolve(key);
         if (!bin) continue;
-        switch (SendState(s, slot, key, ReadState(bin))) {
+        State st = ReadState(bin);
+        switch (SendState(s, slot, key, bin, st)) {
         case Send::Sent:    ++sent; break;
         case Send::TooBig:  break;
         case Send::Refused: g_joinOwed[slot].push_back(key); g_joinOwedAny = true; break;
@@ -434,7 +475,8 @@ void RetryJoin(coop::net::Session& s) {
         for (const std::wstring& key : owed) {
             void* bin = Resolve(key);
             if (!bin) continue;
-            if (SendState(s, slot, key, ReadState(bin)) == Send::Refused) still.push_back(key);
+            State st = ReadState(bin);
+            if (SendState(s, slot, key, bin, st) == Send::Refused) still.push_back(key);
         }
         owed.swap(still);
         if (!owed.empty()) g_joinOwedAny = true;
@@ -474,6 +516,7 @@ void RegisterWatch() {
 struct Wanted {
     uint8_t flags = 0;
     std::vector<std::wstring> keys;
+    std::vector<Place> places;         // one per key
     bool waitSaid = false;
 };
 std::unordered_map<std::wstring, Wanted> g_wanted;
@@ -521,14 +564,14 @@ bool TryApply(const std::wstring& binKey, Wanted& w) {
     }
     WriteFlags(bin, w.flags);
     // Against what the copy's own list holds now, not a ledger of ours: let go of what it holds that the host does not
-    // list, glue what the host lists that it lacks, then make the list the host's.
+    // list, glue what the host lists that it lacks or holds off the host's place, then make the list the host's.
     const std::vector<void*> actual = ReadItems(bin);
     const std::unordered_set<void*> wantSet(want.begin(), want.end());
     const std::unordered_set<void*> actualSet(actual.begin(), actual.end());
     for (void* a : actual)
         if (!wantSet.count(a)) Release(a);
-    for (void* a : want)
-        if (!actualSet.count(a)) Glue(bin, a);
+    for (size_t i = 0; i < want.size(); ++i)   // one actor per key, in the keys' order
+        if (!actualSet.count(want[i]) || Astray(bin, want[i], w.places[i])) Glue(bin, want[i], w.places[i]);
     WriteItems(bin, want);
     ++g_clientApplies;
     ++g_resolved;
@@ -574,7 +617,7 @@ void OnBody(const std::vector<uint8_t>& blob, int senderPeerSlot) {
     if (gen != g_wantedGen) { g_wanted.clear(); g_wantedGen = gen; }
     ++g_received;
     Wanted& w = g_wanted[b.binKey];
-    w = Wanted{b.flags, std::move(b.keys), false};
+    w = Wanted{b.flags, std::move(b.keys), std::move(b.places), false};
     g_walked = kWalkNext;
 }
 
