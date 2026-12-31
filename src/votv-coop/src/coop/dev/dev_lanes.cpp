@@ -96,6 +96,7 @@
 #include "coop/dev/pi2_selftest.h"  // [dev] the call locals, the puppet-count listener, the puppet-body query
 #include "coop/dev/pi3_drill.h"  // [dev] a creature spawned at a still peer's puppet is not served as this machine's player
 #include "coop/dev/wisp_drill.h"  // [dev] the coloured wisps' drill
+#include "coop/dev/lake_glow_drill.h"  // [dev] the lake glow is the host's roll
 #include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
 #include "coop/dev/births_drill.h"  // [dev] the creature births drill
 #include "coop/dev/show_census.h"  // [dev] the census of what creatures show
@@ -547,6 +548,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::puppet_gravgun_drill::Tick(&session);  // [dev] the puppet gravity gun drill (a latched read when off)
     coop::dev::detector_drill::Tick(&session);  // [dev] the metal detector drill (a latched enum read when off)
     coop::dev::vending_drill::Tick(&session);  // [dev] the vending machine drill (a latched enum read when off)
+    coop::dev::lake_glow_drill::Tick(&session);  // [dev] the lake glow drill (a latched enum read when off)
     coop::dev::cremator_fuel_drill::Tick(&session);  // [dev] the cremator fuel drill (a latched enum read when off)
     coop::dev::erie_drill::Tick(&session);  // [dev] the Erie drill (a latched enum read when off)
     coop::dev::state_events_drill::Tick(&session);  // [dev] the state events drill (a latched enum read when off)

@@ -112,6 +112,9 @@ UE_FACT_FN(kRowUfoBooGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_boo",
 UE_FACT_FN(kRowUfoPillGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_pill", Declared);
 UE_FACT_FN(kRowUfoJoelGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_joel", Declared);
 UE_FACT_FN(kRowUfoMidasGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_midas", Declared);
+// The gamemode's lake glow roll; the host's glow crosses on coop/world/lake_glow_sync. It re-arms its own timer, so a
+// refused roll is not asked again.
+UE_FACT_FN(kRowLakeGlowGamemode, "spawn_authority", L"mainGamemode_C", L"ticker_lakemonsert", Declared);
 UE_FACT_FN(kRowTickerBodyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerBody", Declared);
 UE_FACT_FN(kRowTickerFunguyGamemode, "spawn_authority", L"mainGamemode_C", L"tickerFunguy", Declared);
 UE_FACT_FN(kRowGenImpostorPropsMaster, "spawn_authority", L"impostorPropsMaster_C", L"gen", Declared);
@@ -257,6 +260,7 @@ constexpr Row kRows[] = {
     {&kRowUfoPillGamemode,                "gamemode.ufo_pill"},
     {&kRowUfoJoelGamemode,                "gamemode.ufo_joel"},
     {&kRowUfoMidasGamemode,               "gamemode.ufo_midas"},
+    {&kRowLakeGlowGamemode,               "gamemode.ticker_lakemonsert"},
     // The Body and the Mushroom Duende: two more timers of the gamemode, each rolling a random map point, minting there
     // and re-arming itself. The host's cross by the spawn catch.
     {&kRowTickerBodyGamemode,             "gamemode.tickerBody"},
@@ -373,6 +377,8 @@ bool LeftOutByRedArm(const char* tag) {
     const bool mannequinRow = std::strcmp(tag, "mannequinSpawner.ReceiveTick") == 0;
     const bool mushroomSpawnerRow = std::strcmp(tag, "mushroomSpawner.Spawn") == 0;
     const bool mushroomSporeRow = std::strcmp(tag, "mushroomSpore.SphereHit") == 0;
+    static const bool lakeGlowArm = coop::config::ResolveFlag(::coop::config_registry::rows::lake_glow_roll_off);
+    if (lakeGlowArm && std::strcmp(tag, "gamemode.ticker_lakemonsert") == 0) return true;
     const bool cookierRow = std::strncmp(tag, "cookier.", 8) == 0;
     static const bool cookierArm = coop::config::ResolveEnum(::coop::config_registry::rows::cookier_red) == "rows";
     const bool tardisRow = std::strcmp(tag, "tardis.sphere") == 0;
