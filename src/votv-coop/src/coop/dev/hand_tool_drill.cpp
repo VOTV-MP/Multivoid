@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"  // hand_tool_drill
 #include "coop/dev/director/director.h"   // LookAt
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_fails.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -59,11 +60,12 @@ namespace HT = coop::hand_tool_show;
 namespace DG = coop::props::prop_damage_gate;
 using ue_wrap::FVector;
 
-enum class Arm { Off, Play, Join, Throw };
+enum class Arm { Off, Play, Join, Throw, All };
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::hand_tool_drill);
-        return v == "play" ? Arm::Play : v == "join" ? Arm::Join : v == "throw" ? Arm::Throw : Arm::Off;
+        return v == "play" ? Arm::Play : v == "join" ? Arm::Join : v == "throw" ? Arm::Throw : v == "all" ? Arm::All
+             : Arm::Off;
     }();
     return a;
 }
@@ -89,13 +91,14 @@ constexpr float kClearCm = 1200.f;
 constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 
 // The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold after Release; the client
-// TakeGun, Open, Opening, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold after Crank.
+// TakeGun, Open, Opening, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold after Crank. all runs play and then
+// throw's steps in one game.
 enum class Step {
     Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Joiner, Done,
     PlayerAim, PlayerShot, PlayerTold,
-    // The throw arm: the host lays the gun, names it, waits for the client clear, then for its hit; the client takes the
-    // gun's syncing, walks away and hits.
-    LooseName, LooseClear, LooseHit, LooseSync, LooseWalk, LooseFire
+    // The throw arm: the host lays the gun (LooseLay), names it, waits for the client clear, then for its hit; the
+    // client takes the gun's syncing, walks away and hits.
+    LooseLay, LooseName, LooseClear, LooseHit, LooseSync, LooseWalk, LooseFire
 };
 Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
@@ -109,12 +112,28 @@ ue_wrap::CachedObjRef g_loose;           // HOST: the throw arm's gun
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its walk away from that gun
 int g_walkTurn = 0;
 
+coop::dev::DrillFails g_fails;  // HOST, a red of the play or throw faults: the steps it has failed
+
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
 void End(RV::Outcome o, const std::string& why) {
     UE_LOGI("%s%s", kHead, why.c_str());
-    RV::Say(kTag, o, "%s", why.c_str());
+    if (g_fails.Any()) g_fails.Say(kTag);
+    else RV::Say(kTag, o, "%s", why.c_str());
     Next(Step::Done);
+}
+// The reds whose faults one game shows side by side; hand_tool_show_off hides the others, so it ends at its first.
+bool GoingOn() {
+    namespace CF = coop::config;
+    namespace Rows = coop::config_registry::rows;
+    return CF::ResolveFlag(Rows::hand_tool_beam_twice) || CF::ResolveFlag(Rows::hand_tool_beam_delivery_off) ||
+           CF::ResolveFlag(Rows::hand_tool_ask_off);
+}
+// A step a red fails is recorded and the drill goes on (true); any other run ends on it (false).
+bool Failed(const char* step, const std::string& why) {
+    if (!GoingOn()) return End(RV::Outcome::Fail, why), false;
+    g_fails.Add(kTag, step, why);
+    return true;
 }
 
 // Whether slot 1's hand copy is a flamethrower, and whether its flame's part `name` is active: the effect, or its sound.
@@ -181,9 +200,10 @@ void HostTick(N::Session& s, Arm arm) {
     case Step::Wait: {
         if (!coop::host_world_settle::Settled() || !s.IsSlotWorldReady(1) || !DC::SeenHas("htool c1 ready")) return;
         g_base = HT::GetCounts();
-        if (arm != Arm::Throw) return Next(Step::Use);
+        return Next(arm == Arm::Throw ? Step::LooseLay : Step::Use);
+    }
+    case Step::LooseLay: {
         FVector at{}, spot{};
-        if (!g_stepMs) g_stepMs = ::GetTickCount64();
         if (!rp || !rp->valid() || !rp->HasPose() || !E::TryGetActorLocation(rp->GetActor(), at)) break;
         if (!ClearSpot(rp->GetActor(), at, E::GetActorForwardVector(rp->GetActor()), kLooseCm, spot))
             return End(RV::Outcome::Invalid, "no spot beside the client takes the drill's gun");
@@ -213,9 +233,10 @@ void HostTick(N::Session& s, Arm arm) {
             return End(RV::Outcome::Invalid, "the client's hit did not run: it no longer synced the gun, or the gun was not ready to fire");
         // The client's ask left ahead of its word on the same lane, so the host has fired by now or refused.
         const HT::Counts now = HT::GetCounts();
-        if (now.asked == g_base.asked)
-            return End(RV::Outcome::Fail, "the client's gun hit hard and the host fired nothing, refused " +
-                                              std::to_string(now.refused - g_base.refused));
+        if (now.asked == g_base.asked &&
+            !Failed("throw", "the client's gun hit hard and the host fired nothing, refused " +
+                                 std::to_string(now.refused - g_base.refused)))
+            return;
         return End(RV::Outcome::Pass, "a gun the client syncs hit hard there, and the host fired it");
     }
     case Step::Use:
@@ -289,8 +310,11 @@ void HostTick(N::Session& s, Arm arm) {
     case Step::Shot: {
         std::string gate;
         if (!DC::SeenRestOf("htool c1 shot gate=", &gate)) break;
-        if (gate != "0")
-            return End(RV::Outcome::Fail, "the client's own beam ran its hits on the client: damage calls refused there " + gate);
+        if (gate != "0") {
+            if (!Failed("shot", "the client's own beam ran its hits on the client: damage calls refused there " + gate)) return;
+            DC::Say("htool saw shot");
+            return Next(Step::Stow);
+        }
         // The client's cue left ahead of its word on the same lane, so the host has fired by now or refused.
         if (HT::GetCounts().cues == g_base.cues)
             return End(RV::Outcome::Fail, "the client fired its arir gun and the host fired nothing");
@@ -352,9 +376,11 @@ void HostTick(N::Session& s, Arm arm) {
         std::string hurt;
         if (!DC::SeenRestOf("htool c1 hurt=", &hurt)) break;
         const uint32_t sent = coop::player_damage::DeliveredCount() - g_delivered;
-        if (hurt != "1" || sent != 1)
-            return End(RV::Outcome::Fail, "the client stands within the beam's reach: hurt=" + hurt +
-                                              ", hits delivered to it=" + std::to_string(sent) + " (wanted 1 and 1)");
+        if ((hurt != "1" || sent != 1) &&
+            !Failed("player", "the client stands within the beam's reach: hurt=" + hurt +
+                                  ", hits delivered to it=" + std::to_string(sent) + " (wanted 1 and 1)"))
+            return;
+        if (arm == Arm::All) return Next(Step::LooseLay);
         return End(RV::Outcome::Pass, "the client's flame, crank, open gun and shot were shown, the shots' hits were the "
                                       "host's alone, the gun taken out open was shown open, and a shot at the host's player "
                                       "hurt it and, once, the client beside it");
@@ -476,7 +502,8 @@ void ClientTick(Arm arm, uint8_t me) {
         Next(Step::Done);
         return;
     }
-    if (arm == Arm::Throw) return LooseClientTick(player);
+    if (g_step == Step::LooseSync || g_step == Step::LooseWalk || g_step == Step::LooseFire)
+        return LooseClientTick(player);
     switch (g_step) {
     case Step::Take:
         if (!coop::dev::drill_hand::TakeIntoHandNow(kFlameRow, kFlameCls)) return Next(Step::Done);
@@ -586,7 +613,7 @@ void ClientTick(Arm arm, uint8_t me) {
         if (!DC::SeenHas("htool saw hurt")) return;
         float health = 0.f;
         DC::Say(std::string("htool c1 hurt=") + (OwnHealth(health) && health < g_health ? "1" : "0"));
-        Next(Step::Done);
+        Next(arm == Arm::All ? Step::LooseSync : Step::Done);
         return;
     }
     default:

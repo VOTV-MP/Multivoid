@@ -17,7 +17,7 @@ CFG_FLAG(hand_tool_beam_delivery_off, "hand_tool_beam_delivery_off", "dev", fals
 CFG_FLAG(hand_tool_join_off, "hand_tool_join_off", "dev", false, "VOTVCOOP_HAND_TOOL_JOIN_OFF",
     "Developer red arm of the held tool drill's join arm (the HOST): never set. A joiner is told of no held tool's state, so "
     "its copy of the lit flamethrower shows no flame and the drill must say FAIL.")
-CFG_ENUM(hand_tool_drill, "hand_tool_drill", "dev", "off", "off|play|join|throw", "VOTVCOOP_HAND_TOOL_DRILL",
+CFG_ENUM(hand_tool_drill, "hand_tool_drill", "dev", "off", "off|play|join|throw|all", "VOTVCOOP_HAND_TOOL_DRILL",
     "Drill (every peer, the same value): a client's held tool is seen by everyone. The host's verdict is 'rig: VERDICT htool "
     "PASS|FAIL|INVALID'. play (a host and one client): slot 1 takes a flamethrower, lights and releases it, takes a crank "
     "flashlight and cranks it, then takes an arir gun, opens it, fires it at a rock the host lays 16 m from it, puts it away "
@@ -27,5 +27,7 @@ CFG_ENUM(hand_tool_drill, "hand_tool_drill", "dev", "off", "off|play|join|throw"
     "slot 1's own, which stands beside it. join (a host and two clients): slot 1 "
     "keeps its flame lit and slot 2, joining after, must see it on its copy. throw (a host and one client): slot 1 takes the "
     "syncing of an arir gun the host lays ahead of it, walks away and runs the gun's hard hit, and the host must fire it. "
+    "all: play and then throw, in one game. With beam_twice, beam_delivery_off or ask_off set (on every peer), a "
+    "failed step is recorded, the drill goes on, and the verdict names every one (steps shot, player, throw). "
     "Reds: hand_tool_show_off, hand_tool_beam_twice, hand_tool_ask_off (throw) on slot 1, hand_tool_beam_delivery_off and hand_tool_join_off (join) on the host. It MUTATES the world (the flame burns and the beam breaks what they reach). Lines tagged "
     "[HTOOL-DRILL].")
