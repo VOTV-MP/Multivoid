@@ -64,12 +64,13 @@ constexpr float    kNearBedCm = 5000.f;
 constexpr float    kPushedCmS = 200.f;     // the float moves a prop far slower than the trasher throws it
 constexpr float    kTrasherNearCm = 5000.f;  // its trash() returns with player 0 this near
 constexpr float    kFloorPitch = -75.f;
+constexpr uint32_t kAimAway = 9;           // Word::Aim's value for "turn your back to the ship"; the others are photos
 constexpr float    kPhotoGain = 15.f;      // the game's addAriralRep(15) for the ship's photo
 
 // The circle arm's and the alone arm's steps.
 enum class Step : uint8_t {
     First,
-    WaitGuest, Gather, AimPhoto, Photo, Trash, TrashCheck,   // the host, circle
+    WaitGuest, Gather, TurnAway, AimPhoto, Photo, Trash, TrashCheck,   // the host, circle
     Run, Fade,                                               // the host, alone
     Watch                                                    // the guest, circle
 };
@@ -167,8 +168,20 @@ void StartPhoto(const Tick& t, int n) {
     Send(Word::Aim, static_cast<uint32_t>(n));
 }
 
-// HOST: the guest's streamed aim is where photo `n` wants it: 1 at the floor along the ship's bearing, else at
-// the ship.
+// HOST: how squarely the guest's body faces the ship, -1 to 1, level; false when it does not read.
+bool BodyFacing(const Tick& t, float& out) {
+    coop::RemotePlayer* const rp = Guest(*t.session);
+    ue_wrap::FVector eye{}, ship{};
+    if (!rp || !ShipPlace(ship) || !rp->TryGetEyePosition(eye)) return false;
+    const ue_wrap::FVector body = E::GetActorForwardVector(rp->GetActor());
+    const float dx = ship.X - eye.X, dy = ship.Y - eye.Y, flat = std::sqrt(dx * dx + dy * dy);
+    if (flat < 1.f) return false;
+    out = (body.X * dx + body.Y * dy) / flat;
+    return true;
+}
+
+// HOST: the guest's streamed aim is where photo `n` wants it: 1 at the floor along the ship's bearing, its body turned
+// there too (a standing body follows its head late), else at the ship.
 bool GuestAims(const Tick& t, int n) {
     coop::RemotePlayer* const rp = Guest(*t.session);
     ue_wrap::FVector eye{}, ship{};
@@ -179,7 +192,9 @@ bool GuestAims(const Tick& t, int n) {
     if (d < 1.f) return false;
     if (n != 1) return (aim.X * dx + aim.Y * dy + aim.Z * dz) / d >= 0.98f;
     const float flat = std::sqrt(dx * dx + dy * dy) * std::sqrt(aim.X * aim.X + aim.Y * aim.Y);
-    return aim.Z <= -0.8f && flat > 0.f && (aim.X * dx + aim.Y * dy) / flat >= 0.9f;
+    float body = 0.f;
+    return aim.Z <= -0.8f && flat > 0.f && (aim.X * dx + aim.Y * dy) / flat >= 0.9f &&
+           BodyFacing(t, body) && body >= 0.5f;
 }
 
 void JudgePhoto(const Tick& t, bool took) {
@@ -198,6 +213,11 @@ void JudgePhoto(const Tick& t, bool took) {
     UE_LOGI("[AGRAV] host: photo %d %s, reputation %.2f to %.2f", n, kWhere[n - 1], before, rep);
     if (std::fabs(rose - want) > (n == 2 ? 0.5f : 0.01f))
         return Fail(t, "photo %d %s: the reputation rose by %.2f, expected %.2f", n, kWhere[n - 1], rose, want);
+    if (n == 1) {   // the photo of the ship is taken fresh from a turn: its body may still face away
+        g_run.sinceMs = t.ms;
+        g.step = Step::TurnAway;
+        return Send(Word::Aim, kAimAway);
+    }
     if (n < 3) return StartPhoto(t, n + 1);
     g.step = Step::Trash;
 }
@@ -277,6 +297,12 @@ void HostCircle(const Tick& t) {
         if (!g_run.over) StartPhoto(t, 1);
         return;
     }
+    case Step::TurnAway: {
+        float body = 0.f;
+        if (t.ms - g.shotMs >= kShotGapMs && BodyFacing(t, body) && body <= -0.5f) return StartPhoto(t, 2);
+        if (t.ms - g_run.sinceMs >= kAnswerMs) InvalidArm(t.arm, "the guest's body never turned away from the ship");
+        return;
+    }
     case Step::AimPhoto:
         if (t.ms - g.shotMs >= kShotGapMs && GuestAims(t, g.photo)) {
             if (!Reputation(g.repBefore)) return InvalidArm(t.arm, "the reputation did not read");
@@ -321,6 +347,7 @@ void GuestCircle() {
     if (!g.photo || !ctrl || !ShipPlace(ship)) return;
     ue_wrap::FRotator view = DR::LookAt(E::GetCameraLocation(), ship);
     if (g.photo == 1) view.Pitch = kFloorPitch;
+    if (g.photo == static_cast<int>(kAimAway)) view = ue_wrap::FRotator{0.f, view.Yaw + 180.f, 0.f};
     E::SetControlRotation(ctrl, view);
 }
 

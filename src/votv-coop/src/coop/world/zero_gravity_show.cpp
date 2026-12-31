@@ -127,8 +127,7 @@ bool Send(N::Session& s, bool begins, int slot) {
 }
 
 // HOST: a guest's photo the host accepted. The game's photoTaken asks whether the camera faces the ship and then gives
-// 15 reputation, once per loaded world, shared with the host's own photo. The puppet that answers for the camera stands
-// level, so the guest's aim, pitch included, is judged here first.
+// 15 reputation, once per loaded world, shared with the host's own photo. It is asked with the guest's place and aim.
 void OnGuestPhoto(int slot) {
     if (!g_running) return;
     void* const trigger = Trigger();
@@ -143,16 +142,13 @@ void OnGuestPhoto(int slot) {
     const float dx = ship.X - eye.X, dy = ship.Y - eye.Y, dz = ship.Z - eye.Z;
     const float d = std::sqrt(dx * dx + dy * dy + dz * dz);
     const float dot = d > 0.f ? (aim.X * dx + aim.Y * dy + aim.Z * dz) / d : 0.f;
-    static const bool s_aimOff = coop::config::ResolveFlag(coop::config_registry::rows::zero_gravity_aim_off);
-    if (!s_aimOff && dot <= 0.f) {
-        UE_LOGI("zero_gravity_show: slot %d's photo, dot %.2f to the ship -- refused: it faces away", slot, dot);
-        return;
-    }
+    const ue_wrap::FVector body = E::GetActorForwardVector(rp->GetActor());
+    const float bodyDot = d > 0.f ? (body.X * dx + body.Y * dy + body.Z * dz) / d : 0.f;
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(trigger), L"photoTaken"));
-    const bool called = f.valid() && coop::zero_gravity_camera::ArmForPhoto(trigger, rp->GetActor()) &&
+    const bool called = f.valid() && coop::zero_gravity_camera::ArmForPhoto(trigger, rp->GetActor(), aim) &&
                         ue_wrap::Call(trigger, f);
     coop::zero_gravity_camera::Disarm();
-    UE_LOGI("zero_gravity_show: slot %d's photo, dot %.2f to the ship -- %s", slot, dot,
+    UE_LOGI("zero_gravity_show: slot %d's photo, aim %.2f and body %.2f to the ship -- %s", slot, dot, bodyDot,
             called ? "the trigger's photoTaken called" : "refused: its photoTaken could not be called for this guest");
 }
 

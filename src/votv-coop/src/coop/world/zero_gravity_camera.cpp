@@ -29,16 +29,20 @@ namespace R  = ue_wrap::reflection;
 namespace UH = ue_wrap::ufunction_hook;
 
 UE_FACT_FN(kRowCameraManager, "zero_gravity", L"GameplayStatics", L"GetPlayerCameraManager", Declared);
+UE_FACT_FN(kRowForward, "zero_gravity", L"Actor", L"GetActorForwardVector", Declared);
 
 bool  g_installed = false;
 bool  g_refused   = false;
 bool  g_armed     = false;
 void* g_cameraFn  = nullptr;
+void* g_forwardFn = nullptr;
 // What the answer is matched on: the function whose frame reads the camera and the trigger that runs it.
 void* g_caller  = nullptr;
 void* g_trigger = nullptr;
 // Who answers: a photo's taker, or null for the gather, whose circle is chosen at the read.
 void* g_body = nullptr;
+// Where the photo's taker aims, the answer to the test's "which way does the camera face".
+ue_wrap::FVector g_aim{};
 
 R::InstanceOffset g_bounds(L"bounds");
 
@@ -78,17 +82,26 @@ void* GuestInTheBox(void* trigger, int& slot, const char*& why) {
     return nullptr;
 }
 
-// The post hook on the native, game thread, called back only while armed. The puppet's actor stands in the camera's
+// The photo test's other read, on the puppet that stands for the camera: a standing puppet holds its body while its head
+// turns and never pitches, so its own forward is not where the guest looks.
+void OnForwardPost(void* context, void* source, void* /*result*/) {
+    if (context != g_body || source != g_trigger || UH::CurrentCallerFrame().function != g_caller) return;
+    void* const result = UH::CurrentResult();
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::zero_gravity_aim_off);
+    if (result && !s_off) *static_cast<ue_wrap::FVector*>(result) = g_aim;
+}
+
+// The post hook on the camera read, game thread, called back only while armed. The puppet's actor stands in the camera's
 // place: gaher asks it for its location, the photo's test for its location and its forward vector.
 void OnCameraManagerPost(void* /*context*/, void* source, void* /*result*/) {
     if (UH::CurrentCallerFrame().function != g_caller || source != g_trigger) return;
     void* const result = UH::CurrentResult();
     if (!result) return;
-    Disarm();
-    if (g_body) {
+    if (g_body) {   // a photo: the forward read follows, so the caller disarms
         *static_cast<void**>(result) = g_body;
         return;
     }
+    Disarm();
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::zero_gravity_circle_off);
     int slot = PL::kPeerIdHost;
     const char* why = "";
@@ -119,11 +132,14 @@ void Install() {
     if (!R::FindClass(P::name::GameplayStaticsClass)) return;   // an engine class, asked again next pass until then
     const ue_wrap::facts::Resolved native = ue_wrap::facts::Resolve(kRowCameraManager);
     g_cameraFn = native.Fn();
-    if (!native || !UH::InstallPostHook(native, &OnCameraManagerPost, /*armed=*/false)) {
+    const ue_wrap::facts::Resolved forward = ue_wrap::facts::Resolve(kRowForward);
+    g_forwardFn = forward.Fn();
+    if (!native || !forward || !UH::InstallPostHook(native, &OnCameraManagerPost, /*armed=*/false) ||
+        !UH::InstallPostHook(forward, &OnForwardPost, /*armed=*/false)) {
         g_refused = true;
         UE_LOGE("zero_gravity_camera: the camera manager seam did NOT install (%s) -- the event gathers round the "
                 "host's camera and judges no guest's photo for the rest of this process",
-                g_cameraFn ? "native hook table full" : "the function is not on the class in this build");
+                g_cameraFn && g_forwardFn ? "native hook table full" : "a function is not on its class in this build");
         return;
     }
     g_installed = true;
@@ -131,13 +147,18 @@ void Install() {
 
 void ArmForGather(void* trigger) { Arm(trigger, L"gaher", nullptr); }
 
-bool ArmForPhoto(void* trigger, void* body) {
-    return body && Arm(trigger, L"ExecuteUbergraph_trigger_agrav", body);
+bool ArmForPhoto(void* trigger, void* body, const ue_wrap::FVector& aim) {
+    if (!body || !Arm(trigger, L"ExecuteUbergraph_trigger_agrav", body)) return false;
+    g_aim = aim;
+    if (UH::SetArmed(g_forwardFn, &OnForwardPost, true)) return true;
+    Disarm();
+    return false;
 }
 
 void Disarm() {
     if (!g_armed) return;
     UH::SetArmed(g_cameraFn, &OnCameraManagerPost, false);
+    UH::SetArmed(g_forwardFn, &OnForwardPost, false);
     g_armed = false;
 }
 

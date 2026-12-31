@@ -83,8 +83,8 @@ CFG_FLAG(zero_gravity_circle_off, "zero_gravity_circle_off", "dev", false, "VOTV
     "Developer red arm (host): never set. The zero gravity event always gathers round the host's camera, so with only "
     "a guest in its box it floats the props round a host who is away.")
 CFG_FLAG(zero_gravity_aim_off, "zero_gravity_aim_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_AIM_OFF",
-    "Developer red arm (host): never set. A guest's photo during the zero gravity event is not judged by the guest's "
-    "own aim, so one taken looking at the floor still counts when the body faces the ship.")
+    "Developer red arm (host): never set. A guest's photo during the zero gravity event is judged by where the guest's "
+    "body faces, not by its aim, so one taken looking at the floor still counts when the body faces the ship.")
 CFG_FLAG(trasher_push_off, "trasher_push_off", "dev", false, "VOTVCOOP_TRASHER_PUSH_OFF",
     "Developer red arm (host): never set. The prop the base trasher throws gets no row, so it flies on the host alone "
     "and every guest's copy stays where it lay.")
