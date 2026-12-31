@@ -8,6 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"   // LookAt
+#include "coop/dev/director/routes.h"     // RouteInLegs
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_fails.h"
 #include "coop/dev/drill_hand.h"          // PressFire
@@ -78,7 +79,8 @@ constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
 constexpr float       kTakeCm = 100.f;     // the second blade's, within the use key's reach
 constexpr float       kOnRayDeg = 6.f;     // the held blade this near the camera's ray to the rock is on it
-constexpr float       kStepAsideCm = 90.f; // the new stand after a miss
+constexpr float       kStepAsideCm = 90.f; // the new stand after a miss: a step right, left or back
+constexpr float       kStepDetour = 1.5f;  // a route to it longer than this many steps goes round something
 constexpr int         kThrows = 3;         // misses past it say INVALID
 constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
 constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
@@ -86,7 +88,8 @@ constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy'
 
 // ThrowName onward is the client arm's second blade, thrown by the game's own throw, and then its end, the client
 // pocketing the rock: the host runs ThrowName, Thrown, Ending and Ended, the client ThrowName, Grab, Fire, Watch, Restand,
-// Pocket and Report. A throw that lands unstuck is thrown again, the client walking a step aside and the host laying anew.
+// Pocket and Report. A throw that lands unstuck is thrown again, the client walking a step to a stand its route reaches and
+// the host laying anew.
 enum class Step {
     Wait, Lay, Bind, Act, Read, ThrowName, Grab, Fire, Watch, Restand, Thrown, Pocket, Report, Ending, Ended, Done
 };
@@ -191,14 +194,41 @@ bool HardHit(void* prop, void* struck) {
 }
 
 // ---- THE CLIENT ARM'S THROW ----
-// A second blade ahead of slot 1's puppet, for slot 1 to take and throw.
+// A second blade in front of slot 1 on its line to the rock, for it to take and throw: that line a throw has flown, which
+// the way its body faces after a walked step is not.
 bool LaySecondBlade() {
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
-    FVector at{};
-    if (!rp || !rp->valid() || !E::TryGetActorLocation(rp->GetActor(), at)) return false;
-    const FVector f = E::GetActorForwardVector(rp->GetActor());
-    g_thrown.Set(ue_wrap::item_spawn::Spawn(kBlade, FVector{at.X + f.X * kTakeCm, at.Y + f.Y * kTakeCm, at.Z + 20.f}));
+    FVector at{}, rockAt{};
+    if (!rp || !rp->valid() || !E::TryGetActorLocation(rp->GetActor(), at) || !g_target ||
+        !E::TryGetActorLocation(g_target, rockAt))
+        return false;
+    const float dx = rockAt.X - at.X, dy = rockAt.Y - at.Y;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len <= 1.f) return false;
+    g_thrown.Set(ue_wrap::item_spawn::Spawn(kBlade, FVector{at.X + dx / len * kTakeCm, at.Y + dy / len * kTakeCm, at.Z + 20.f}));
     return g_thrown.Get() != nullptr;
+}
+
+// CLIENT: the new stand after a miss: a step right of the line to the rock, then left, then back, the first the director's
+// route reaches without going round something.
+bool PickStand(void* player, const FVector& me, const FVector& rockAt, FVector& stand) {
+    const float dx = rockAt.X - me.X, dy = rockAt.Y - me.Y;
+    const float len = std::sqrt(dx * dx + dy * dy);
+    if (len <= 1.f) return false;
+    const float ux = dx / len * kStepAsideCm, uy = dy / len * kStepAsideCm;
+    const struct { const char* side; FVector at; } tries[] = {{"to the right", {me.X - uy, me.Y + ux, me.Z}},
+                                                              {"to the left", {me.X + uy, me.Y - ux, me.Z}},
+                                                              {"behind", {me.X - ux, me.Y - uy, me.Z}}};
+    for (const auto& t : tries) {
+        float route = 0.f;
+        const bool reached = coop::director::RouteInLegs(player, me, t.at, 40.f, &route);
+        if (reached && route <= kStepDetour * kStepAsideCm) {
+            stand = t.at;
+            return true;
+        }
+        UE_LOGI("%sclient: no stand %s: %s %.0f cm", kHead, t.side, reached ? "the route goes round," : "no route,", route);
+    }
+    return false;
 }
 
 // CLIENT: the second blade taken by the use key's grab and thrown at the rock by the fire key, as a player does.
@@ -277,18 +307,18 @@ void ThrowTick() {
             DC::Say("vstick c1 missed-" + std::to_string(g_throw));
             return Next(Step::Done);
         }
-        FVector rockAt{}, me{};
+        FVector rockAt{}, me{}, stand{};
         void* const rock = CopyOf(g_teid);
         if (!rock || !E::TryGetActorLocation(rock, rockAt) || !E::TryGetActorLocation(player, me)) {
             DC::Say("vstick c1 nograb no stand beside the rock could be read after a miss");
             return Next(Step::Done);
         }
-        // A step to the right of the line to the rock.
-        const float dx = rockAt.X - me.X, dy = rockAt.Y - me.Y;
-        const float len = std::sqrt(dx * dx + dy * dy);
-        const float scale = len > 1.f ? kStepAsideCm / len : 0.f;
-        g_walk = coop::director::StartBackgroundWalk(FVector{me.X - dy * scale, me.Y + dx * scale, me.Z}, 40.f, 20,
-                                                     /*carry=*/false, nullptr, /*straight=*/true);
+        if (!PickStand(player, me, rockAt, stand)) {
+            DC::Say("vstick c1 nograb no stand was reachable after a miss");
+            return Next(Step::Done);
+        }
+        g_walk = coop::director::StartBackgroundWalk(stand, 40.f, 20, /*carry=*/false, nullptr, /*straight=*/false,
+                                                     /*walkFromHere=*/true);
         Next(Step::Restand);
         return;
     }
