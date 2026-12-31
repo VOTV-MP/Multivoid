@@ -5,7 +5,6 @@
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_birth.h"  // IsFamilyPiece
 #include "coop/building/building_join.h"   // DestroyPiece
-#include "coop/building/building_lifecycle.h"
 #include "coop/building/building_nail.h"
 #include "coop/building/building_state.h"
 #include "coop/building/laid_candle.h"

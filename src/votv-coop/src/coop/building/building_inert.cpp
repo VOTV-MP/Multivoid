@@ -3,7 +3,7 @@
 #include "coop/building/building_inert.h"
 
 #include "coop/building/building_apply.h"
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/building/building_watch.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/notice/hint_feed.h"
@@ -108,7 +108,7 @@ SG::Verdict OnBuildWallPre(const SG::Call&) { return ActVerdict("customWall_unfi
 // A laid candle's answer to its support's end, which spawns a prop_candle in its place: the host's candle does it, and its
 // prop reaches the client. Cancelled inside the apply too, whose destroy of a support fires the same delegate.
 SG::Verdict OnCandleDestPre(const SG::Call&) {
-    return coop::building_lifecycle::ActiveSession(coop::net::Role::Client) ? SG::Verdict::Cancel : SG::Verdict::Run;
+    return coop::building_session::ActiveSession(coop::net::Role::Client) ? SG::Verdict::Cancel : SG::Verdict::Run;
 }
 
 // A wallfixer's loop is cancelled only when the tool is the cheat one: its direct `health = 99` is a write no host op
@@ -154,7 +154,7 @@ uint32_t HintRequested() { return g_requested; }
 }  // namespace dev
 
 bool ClientMustCancel() {
-    if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Client)) return false;
+    if (!coop::building_session::ActiveSession(coop::net::Role::Client)) return false;
     if (coop::building_apply::InApply()) return false;
     if (BSD::CurrentArm() == BSD::Arm::InertOff || BSD::CurrentArm() == BSD::Arm::NailInertOff) {
         static bool sSaid = false;

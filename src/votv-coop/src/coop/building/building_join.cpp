@@ -3,7 +3,7 @@
 #include "coop/building/building_join.h"
 
 #include "coop/building/building_enrol.h"
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/building/building_snapshot.h"
 #include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
@@ -183,7 +183,7 @@ void CaptureJoinPieces(int slot) {
 
 void SendJoinGone(int slot) {
     if (!ue_wrap::game_thread::IsGameThread() || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
-    if (g_cut[slot].empty() || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return;
+    if (g_cut[slot].empty() || !coop::building_session::ActiveSession(coop::net::Role::Host)) return;
     ue_wrap::world_identity::CurrentWorld();  // refreshes the generation: a change of world is observed on a read
     if (g_cutGen[slot] != ue_wrap::world_identity::Generation()) {
         UE_LOGW("building_join: the world changed between slot %d's save cut and its connect replay -- no piece is named "

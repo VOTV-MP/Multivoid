@@ -239,10 +239,9 @@
 #include "coop/player/player_hit.h"
 #include "coop/session/player_handshake.h"  // TickSkinConverge
 #include "coop/net/session.h"
-#include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
 #include "coop/building/roll_ask.h"  // a guest's lay and take-up of a rug or poster
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
-#include "coop/building/building_lifecycle.h"  // the building lane's session
+#include "coop/building/building_lifecycle.h"  // the building lane's install and tick
 #include "coop/world/shared_births.h"  // a guest's game bears no shared birth of its own
 #include "coop/creatures/creature_show_copy.h"  // what a host creature showed, on its mirror
 #include "coop/creatures/creature_show_host.h"  // what a host creature shows, sent
@@ -705,7 +704,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:fireext"}; coop::fireext_sync::Tick(); }  // the host's sprays' counts, every peer's rays and display of the other players' sprays
     coop::miner_sync::Tick();  // the host's owed states, the client's waiting ones
     coop::plant_sync::Tick();  // the plants' poll
-    coop::building_adopt::Tick();  // a piece the key index could not answer for is asked again (a counter compare while none waits)
+    coop::building_lifecycle::Tick();  // the building lane's retries, a joiner's waiting pieces too (counter compares while none waits)
     coop::roll_act::Tick();  // a guest's lay of a roll from its hand (one test while none is under way)
     coop::media_device_sync::Tick();  // the radios' poll
     coop::moderation::cremate::Tick();  // HOST: the begin-overlap watch until registered, then the trips' recorded events

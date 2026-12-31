@@ -171,7 +171,7 @@
 #include "coop/player/local_body.h"  // the once-a-session skin line, said again in the next session
 #include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
-#include "coop/building/building_lifecycle.h"  // the building lane's session
+#include "coop/building/building_lifecycle.h"  // the building lane's session end
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_prop_adoption.h"
 #include "coop/creatures/npc_ride.h"  // the ATV rides it holds end with the session

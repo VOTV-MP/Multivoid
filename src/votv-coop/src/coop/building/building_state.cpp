@@ -3,7 +3,7 @@
 #include "coop/building/building_state.h"
 
 #include "coop/building/building_enrol.h"  // WireableKey
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/building/laid_candle.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/registry.h"
@@ -384,7 +384,7 @@ void SetMarkReceiver(ReceiveFn fn) { g_markReceiver = fn; }
 
 void OnChunk(const N::BlobChunkPayload& chunk, int senderPeerSlot) {
     UE_ASSERT_GAME_THREAD("building_state::OnChunk");
-    if (senderPeerSlot != 0 || !coop::building_lifecycle::ActiveSession(N::Role::Client)) {
+    if (senderPeerSlot != 0 || !coop::building_session::ActiveSession(N::Role::Client)) {
         Refuse("not the host's word to a client", 0);
         return;
     }

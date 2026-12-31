@@ -3,7 +3,7 @@
 #include "coop/building/building_birth.h"
 
 #include "coop/building/building_enrol.h"
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/building/building_nail.h"
 #include "coop/building/building_watch.h"
 #include "coop/building/laid_candle.h"
@@ -145,7 +145,7 @@ BW::Row g_rows[] = {
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_birth"};
 
 void OnBirth(void* actor) {
-    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    if (!actor || !coop::building_session::ActiveSession(N::Role::Host)) return;
     Enqueue(g_births, actor, false);
 }
 
@@ -353,7 +353,7 @@ bool IsFamilyPiece(void* cls) {
 }
 
 void MarkChanged(void* actor, bool damaged) {
-    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    if (!actor || !coop::building_session::ActiveSession(N::Role::Host)) return;
     if (!IsFamilyPiece(R::ClassOf(actor))) return;
     Enqueue(g_dirty, actor, damaged);
 }
@@ -365,7 +365,7 @@ void Install() {
 
 void OnPieceEnd(const coop::element::death_seam::Death& death) {
     if (death.mirror || death.streamedOut) return;  // a stream-out comes back as a new actor: nothing is said of it
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s) return;
     const coop::element::Building* row = coop::element::BuildingMirrors().Get(death.eid);
     if (!row || !BS::IsFamilyName(Widen(row->GetTypeName())) || !s->AnyWorldReadyPeer()) return;
@@ -419,7 +419,7 @@ namespace dev {
 SentFn& SentHook() { return g_sentHook; }
 
 bool SendMark(uint32_t eid, const coop::building_state::Mark& mark) {
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s || BSD::CurrentArm() == BSD::Arm::Off) return false;
     std::vector<uint8_t> blob;
     if (!BS::EncodeMark(eid, mark, blob)) return false;
@@ -427,7 +427,7 @@ bool SendMark(uint32_t eid, const coop::building_state::Mark& mark) {
 }
 
 bool SendNailMark(const coop::building_state::NailMark& mark) {
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s || BSD::CurrentArm() == BSD::Arm::Off) return false;
     std::vector<uint8_t> blob;
     if (!BS::EncodeNailMark(mark, blob)) return false;

@@ -342,6 +342,7 @@ set(VOTVCOOP_SOURCES
     src/coop/bug_report/report_bundle.cpp
     src/coop/bug_report/report_files.cpp
     src/coop/building/building_lifecycle.cpp
+    src/coop/building/building_session.cpp
     src/coop/building/building_enrol.cpp
     src/coop/building/building_snapshot.cpp
     src/coop/building/building_adopt.cpp
