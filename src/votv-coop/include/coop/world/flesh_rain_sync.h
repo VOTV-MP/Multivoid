@@ -1,18 +1,16 @@
 // coop/world/flesh_rain_sync.h -- the flesh rain is the host's roll, and it rains on every player.
 //
 // The day cycle rolls the rain on each machine's own hour pulse (ue_wrap/world/flesh_rain). A client refuses every rain its
-// own game begins, and the host's rain is the one that falls.
+// own game begins, a loaded one included, and the host's rain is the one that falls.
 // HOST: a rain's begin play sends EventCue kCueFleshRain to every world-ready client, and begins a rain for each who stands
 // beyond 150 m (a rain's reach) of the host and of every client already rained on: its camera reads answer that client's
 // puppet (coop/creatures/served_player), its 2D sounds are not heard on the host, its clumps cross on the clump lane
 // (coop/props/clump_birth). A client who leaves, or a session that ends, ends its rains at once, the intro included, by the
 // lane's own record, so nothing of one turns to the host's camera; a host alone has the game's own rain and no other.
-// CLIENT: the cue begins a rain with no clumps, which plays the intro there: the event on, the sounds and the shake.
-// Every rain this lane begins is kept out of the save; the host's own is the game's and is saved as the game saves it.
-// A player who joins during a rain gets the cue at its world-ready edge. Its puppet's first pose (coop/player/puppet_events),
-// which follows seconds later, is the event the host takes: while a rain of its own falls, a joiner with none begun for it,
-// beyond reach of the host and of every guest rained on, gets one with the clumps the host's has left. A returning player is
-// a new joiner. Game thread.
+// CLIENT: the cue begins a rain with no clumps, which plays the intro there. This lane's rains are kept out of the save.
+// While a rain of the host's own falls, one beyond reach of every player rained on gets a rain with the clumps it has left: a
+// joiner at its puppet's first pose (its cue came at world-ready), the others at a guest's leave, and a guest back from a
+// nightmare or a visited map, during which it is no place in this world (coop/player/puppet_hide). Game thread.
 
 #pragma once
 

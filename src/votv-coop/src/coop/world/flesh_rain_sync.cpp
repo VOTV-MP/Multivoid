@@ -9,6 +9,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_events.h"
+#include "coop/player/puppet_hide.h"
 #include "coop/player/remote_player.h"
 #include "coop/world/creature_event_relay.h"
 #include "coop/world/sound_relay.h"
@@ -53,8 +54,8 @@ struct GuestRain {
     int slot = 0;
 };
 std::vector<GuestRain> g_guestRains;
-// The slots whose puppet was placed since the last Tick: the listener records, Tick takes them.
-std::bitset<N::kMaxPeers> g_placed;
+// The slots to judge at the next Tick: a puppet placed, a guest back in this world, the others at a leave.
+std::bitset<N::kMaxPeers> g_toJudge;
 
 bool Off() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::flesh_rain_off);   // [dev] red
@@ -72,10 +73,12 @@ N::Session* HostSession() {
     return s && s->connected() && s->role() == N::Role::Host ? s : nullptr;
 }
 
-// Where a player stands on this host: slot 0 its own body, a client its puppet once that took a pose.
+// Where a player stands on this host: slot 0 its own body, a client its puppet once that took a pose. A client in a
+// nightmare or a visited map (its copy hidden) is no place in this world.
 bool PlaceOf(int slot, FVector& at) {
     auto& reg = coop::players::Registry::Get();
     if (slot == 0) return reg.Local() && E::TryGetActorLocation(reg.Local(), at);
+    if (coop::puppet_hide::Hidden(static_cast<uint8_t>(slot))) return false;
     coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
     return rp && rp->valid() && rp->HasPose() && E::TryGetActorLocation(rp->GetActor(), at);
 }
@@ -154,10 +157,10 @@ void EndGuestRains(int slot) {
     });
 }
 
-void OnPlaced(uint8_t slot) { g_placed.set(slot); }
+void MarkToJudge(uint8_t slot) { g_toJudge.set(slot); }
 
-// HOST: a player placed while a rain of the host's own still has clumps to drop, with none begun for it, gets one with that
-// count. The places rained on are those of the host and of every guest a rain was begun for, now.
+// HOST: a player judged again while a rain of the host's own still has clumps to drop, with none begun for it, gets one with
+// that count. The places rained on are those of the host and of every guest a rain was begun for, now.
 void RainJoiner(N::Session& s, int slot) {
     if (Red("joiner") || !s.IsSlotWorldReady(slot)) return;
     if (std::any_of(g_guestRains.begin(), g_guestRains.end(),
@@ -199,7 +202,8 @@ void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (g_asked || Off()) return;
     g_asked = true;
-    coop::puppet_events::AddPlacedListener(&OnPlaced);
+    coop::puppet_events::AddPlacedListener(&MarkToJudge);
+    coop::puppet_hide::AddBackListener(&MarkToJudge);
     if (!sg::WatchName(kRowBeginPlay, kTagBeginPlay, &OnBeginPlayPre, nullptr))
         UE_LOGE("flesh_rain_sync: the script gate took no watch on the rain's begin play -- each machine rolls its own rain");
 }
@@ -219,29 +223,34 @@ void SendJoin(int slot) {
     const std::vector<void*> rains = FR::Live();
     if (std::none_of(rains.begin(), rains.end(), [](void* r) { return FR::Left(r) > 0; })) return;
     SendCue(*s, slot);
-    if (FVector at{}; PlaceOf(slot, at)) g_placed.set(slot);   // placed before this edge: RainJoiner refused it then
+    if (FVector at{}; PlaceOf(slot, at)) g_toJudge.set(slot);   // placed before this edge: RainJoiner refused it then
 }
 
 void Tick() {
-    if (g_placed.none()) return;
-    const std::bitset<N::kMaxPeers> placed = g_placed;
-    g_placed.reset();
+    if (g_toJudge.none()) return;
+    const std::bitset<N::kMaxPeers> marked = g_toJudge;
+    g_toJudge.reset();
     N::Session* const s = HostSession();
     if (Off() || !s) return;
     for (int slot = 1; slot < N::kMaxPeers; ++slot)
-        if (placed.test(slot)) RainJoiner(*s, slot);
+        if (marked.test(slot)) RainJoiner(*s, slot);
 }
 
-// Not HostSession: the last guest's departure has set the session to Disconnected before this runs. Only a host has a
-// record. The drill's red `lastleave` asks a connected session after all, and the last guest's rain stays.
+// The end does not ask HostSession: the last guest's departure has set the session to Disconnected before this runs, and only
+// a host has a record. With guests left, they are judged again: one who stood under the leaver's rain is under none now.
+// The drill's red `lastleave` asks a connected session after all, and the last guest's rain stays.
 void OnPeerLeft(int slot) {
     if (slot < 1) return;
-    g_placed.reset(slot);
-    if (!Red("lastleave") || HostSession()) EndGuestRains(slot);
+    g_toJudge.reset(slot);
+    const bool others = HostSession() != nullptr;
+    if (!Red("lastleave") || others) EndGuestRains(slot);
+    if (!others) return;
+    for (int other = 1; other < N::kMaxPeers; ++other)
+        if (FVector at{}; other != slot && PlaceOf(other, at)) g_toJudge.set(other);
 }
 
 void OnDisconnect() {
-    g_placed.reset();
+    g_toJudge.reset();
     if (!Red("lastleave")) EndGuestRains(0);
     g_session.store(nullptr, std::memory_order_release);
 }
