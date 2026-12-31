@@ -2,8 +2,12 @@
 //
 // Slot 1 speaks only of a copy that has stood still, so the host compares two rests. The host latches the first tick its
 // copy is there and says so; slot 1 lets go once it has heard it, or its row has carried the rest kBeats times, or it has no
-// row, and says done once its row has ended. A FAIL is decided on that word, behind the row's End; a bound only says
-// INVALID.
+// row, and says done once its row has ended. A FAIL of a rest is decided on that word, behind the row's End; a bound only
+// says INVALID.
+//
+// The hung seat does not come to rest of itself: slot 1 sits on it while the host still coasts it, so its claim has to take
+// that row over. A refused claim is a FAIL the moment it is answered; a coast that had ended first is INVALID, since nothing
+// was taken over.
 
 #include "coop/dev/ride_drill.h"
 
@@ -16,6 +20,7 @@
 #include "coop/dev/director/director.h"     // LookAt
 #include "coop/dev/director/stand_check.h"  // CheckedStand
 #include "coop/element/registry.h"
+#include "coop/net/protocol.h"            // PropSyncRefusal
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
@@ -72,9 +77,11 @@ enum class Arm : uint8_t { Off, Ride, Beam, All };
 // Host to slot 1: kEid, one per prop; kSeen, its copy is where slot 1's last rest said. Slot 1 to the host, per rest: kX,
 // kY, kZ, kYaw, then kRest with how far (cm, or degrees for the swivel seat) its own copy had moved, and kDone once it has
 // let go and its row has ended; kOutlived before that kDone when the row did not end; kStuck with a step when it could not
-// go on; kOther with the element id of what its beam holds in the box's place (0 for no prop).
+// go on; kOther with the element id of what its beam holds in the box's place (0 for no prop). Of the hung seat: kRefused,
+// its claim over the coast was refused; kLate, the coast had ended before it could sit; kUnclaimed, it sits and claimed
+// nothing.
 constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8, kSeen = 9, kDone = 10, kOutlived = 11,
-                   kOther = 12;
+                   kOther = 12, kRefused = 13, kLate = 14, kUnclaimed = 15;
 constexpr int32_t  kZero = 0x800000;       // a coordinate in cm crosses in 24 bits, from here
 constexpr uint64_t kBoundMs = 240000;
 constexpr uint64_t kGuestBoundMs = 40000;
@@ -118,6 +125,10 @@ float g_turned = 0.f, g_lastYaw = 0.f;
 bool g_matched = false;          // HOST: its copy has been at slot 1's last rest
 bool g_holding = false;          // SLOT 1: it sits on the prop, or its beam holds it
 int g_copyState = -1;            // SLOT 1: what SayCopy said last
+uint32_t g_refusedBase = 0;      // SLOT 1: the claims refused as host_authored when it sat on the hung seat
+int g_takeover = -1;             // HOST, the hung seat: slot 1's row was taken from the coast (1), opened after it (0)
+bool g_coasting = false;         // HOST, the hung seat: the host coasted it at the last tick
+size_t g_unclaimed = 0;          // HOST: the sits without a claim it has judged
 size_t g_said = 0;               // SLOT 1: the rests it has said
 uint32_t g_rowsAt = 0;           // SLOT 1: its row's count when it said the last one
 uint32_t g_restRows = 0;         // SLOT 1: its row's count when the prop it let go of was found at rest
@@ -213,9 +224,9 @@ bool TakeSpot(void* me, const ue_wrap::FVector& around) {
             return false;
         g_taken.push_back(g_spot);
         if (!Beam()) {
-            // The host ends a new prop's coast for a player within 1.5 m of it, counted from the middle of the body, some
-            // 0.9 m over a seat: a hung seat's guest stands 1 m off, or that coast never ends and its sit is refused.
-            g_stand = {g_spot.X - (Now().hangs ? 100.f : 130.f), g_spot.Y, g_spot.Z + 100.f};
+            // Beside the seat, inside its cleared ground, and past the 1.5 m, counted from the body's middle, that would
+            // end a new prop's coast: the hung seat is sat on while the host still coasts it.
+            g_stand = {g_spot.X - 130.f, g_spot.Y, g_spot.Z + 100.f};
             return true;
         }
         if (BoxStand(me, g_spot, g_stand)) return true;
@@ -223,7 +234,33 @@ bool TakeSpot(void* me, const ue_wrap::FVector& around) {
     return false;
 }
 
+// HOST, the hung seat: whether the row slot 1 got was taken from the host's coast of it, or opened after that had ended.
+void WatchCoast(void* prop) {
+    const auto eid = static_cast<uint32_t>(coop::prop_element_tracker::GetPropElementIdForActor(prop));
+    coop::prop_drive_host::CoastCause cause{};
+    const bool coast = coop::prop_drive_host::OpenCoastCause(eid, cause);
+    if (!coast && g_takeover < 0 && coop::prop_drive_host::IsDriven(prop)) {
+        g_takeover = g_coasting ? 1 : 0;
+        UE_LOGI("[RIDE-DRILL] [H] %s: slot 1's row is %s", Now().name,
+                g_takeover ? "taken from the coast" : "opened after the coast had ended");
+    }
+    g_coasting = coast;
+}
+
 void HostTick(coop::net::Session& s) {
+    if (Now().hangs && g_step >= 3 && g_prop.Get()) WatchCoast(g_prop.Get());
+    if (!Heard(kRefused).empty())
+        return End(RV::Outcome::Fail, "the %s: the host refused slot 1's claim over its own coast (host_authored)", Now().name);
+    if (!Heard(kLate).empty())
+        return End(RV::Outcome::Invalid, "the host's coast of the %s had ended before slot 1 could sit on it", Now().name);
+    if (Heard(kUnclaimed).size() > g_unclaimed) {
+        ++g_unclaimed;
+        const char* const why = "slot 1 sat on it while the host drove it and claimed nothing";
+        if (!GoingOn()) return End(RV::Outcome::Fail, "the %s: %s", Now().name, why);
+        g_fails.Add(kTag, Now().name, why);
+        if (++g_case < Cases()) return Go(0);
+        return End(RV::Outcome::Fail, "the %s: %s", Now().name, why);
+    }
     if (const auto other = Heard(kOther); !other.empty()) {
         void* const held = other[0] ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(other[0])) : nullptr;
         const std::wstring cls = held ? R::ClassNameOf(held) : std::wstring(L"no prop");
@@ -248,6 +285,8 @@ void HostTick(coop::net::Session& s) {
         void* const prop = Lay(Now().cls, {g_spot.X, g_spot.Y, g_spot.Z + 40.f});
         if (!prop) return End(RV::Outcome::Invalid, "no %s could be laid", Now().name);
         g_prop.Set(prop);
+        g_takeover = -1;
+        g_coasting = false;
         return Go(2);
     }
     case 2: {
@@ -309,6 +348,8 @@ void HostTick(coop::net::Session& s) {
             if (!GoingOn()) return End(RV::Outcome::Fail, "%s", why);
             g_fails.Add(kTag, Now().name, why);
         }
+        if (Now().hangs && g_matched && g_takeover != 1)
+            return End(RV::Outcome::Invalid, "the host's coast of the %s was not what slot 1's claim took over", Now().name);
         ++g_rests;
         if (++g_caseRests < RestsPerCase()) return Go(3);
         g_caseRests = 0;
@@ -423,18 +464,37 @@ void ClientTick() {
     void* const prop = g_prop.Get();
     if (g_step > 1 && !prop) return Stuck("its copy is gone");
     if (g_step > 1) SayCopy(prop, false);
+    const auto refused = [] {
+        return coop::prop_syncer::dev::RefusedBy(static_cast<uint8_t>(coop::net::PropSyncRefusal::HostAuthored));
+    };
+    if (g_holding && !beam && Now().hangs && refused() > g_refusedBase) {
+        UE_LOGW("[RIDE-DRILL] [C] %s: the host refused the claim as host_authored, its stream %d on slot 1's copy", Now().name,
+                coop::prop_drive_stream::IsParked(prop) ? 1 : 0);
+        Say(kRefused);
+        Go(99);
+        return;
+    }
     switch (g_step) {
     case 0:
         if (eids.size() > g_case) Go(1);
         return;
-    case 1: {   // its copy is here, at rest, and slot 1 stands by it
+    case 1: {   // its copy is here and slot 1 stands by it
         void* const copy = coop::element::LivePropActor(static_cast<coop::element::ElementId>(eids[g_case]));
         ue_wrap::FVector at{}, mine{};
-        if (!copy || !Past(4000) || !E::TryGetActorLocation(copy, at) || !E::TryGetActorLocation(me, mine)) return;
+        // The hung seat waits for no time: it is sat on the moment slot 1 stands by it, while the host's stream drives it.
+        const bool hung = !beam && Now().hangs;
+        if (!copy || (!hung && !Past(4000)) || !E::TryGetActorLocation(copy, at) || !E::TryGetActorLocation(me, mine)) return;
         if (DG::Dist(at, mine) > (beam ? kBeamCm + 200.f : 300.f)) return;
-        // A new seat is sat on once the host's coast of it has ended: until then the host refuses the rider's claim.
         SayCopy(copy, false);
-        if (!beam && coop::prop_drive_stream::IsParked(copy)) return;
+        const bool driven = coop::prop_drive_stream::IsParked(copy);
+        if (hung && !driven) {
+            UE_LOGW("[RIDE-DRILL] [C] %s: the host's stream has left its copy before slot 1 could sit", Now().name);
+            Say(kLate);
+            Go(99);
+            return;
+        }
+        if (!beam && !hung && driven) return;   // every other seat is sat on once the host's coast of it has ended
+        if (hung) g_refusedBase = refused();
         g_prop.Set(copy);
         g_from = at;
         g_turned = 0.f;
@@ -467,6 +527,15 @@ void ClientTick() {
     }
     case 2: {
         if (!Past(1500)) return;
+        // The claim is made every tick slot 1 sits, so by now the hung seat is authored here or its claim was answered.
+        if (!beam && Now().hangs && !coop::prop_syncer::AuthorsActorHere(prop)) {
+            UE_LOGW("[RIDE-DRILL] [C] %s: slot 1 sits on it and claimed nothing", Now().name);
+            Say(kUnclaimed);
+            PS::Unsit(me);
+            g_holding = false;
+            ++g_case;
+            return Go(0);
+        }
         if (!CallOn(beam ? coop::hand_item::LocalHandActor() : prop, beam ? L"playerHandUse_LMB" : Now().key, beam ? nullptr : &down,
                     beam ? me : nullptr))
             return Stuck("the key did not run");

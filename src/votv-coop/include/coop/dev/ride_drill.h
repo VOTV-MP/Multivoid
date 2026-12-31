@@ -3,8 +3,10 @@
 // sits on a sled, a swing seat and a swivel seat in turn and drives each by its own key (the drill slides the first two, as snow would); beam: slot 1 grabs a box 15 m away
 // by its physgun's own press, aimed at it (a beam that takes anything else says INVALID), lifts it, holds it, and lets go. Each time its copy is still it says where, and the host's must
 // have been there by the time slot 1 has let go and its row has ended: that word decides a FAIL, a bound says INVALID. The
-// host says `rig: VERDICT ride PASS|FAIL|INVALID`. all: ride's three, then beam's box, in one game. Reds: ride_red (a list; a
-// red goes on past a failed case and names them all). MUTATES the world. Game thread.
+// swing seat is sat on while the host still coasts it, so its claim has to take that row over: a refusal is a FAIL at once,
+// a coast that had ended first INVALID. The host says `rig: VERDICT ride PASS|FAIL|INVALID`. all: ride's three, then beam's
+// box, in one game. Reds: ride_red (a list of ride, tool, still_end, reach, coast; a red goes on past a failed case and
+// names them all, but a refusal over the coast ends the run). MUTATES the world. Game thread.
 
 #pragma once
 
