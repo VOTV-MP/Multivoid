@@ -107,11 +107,19 @@ bool Holds(const fs::path& dir, const std::string& bytes) {
     return !dir.empty() && files::Slurp(dir / GuestFile(), there) && there == bytes;
 }
 
-bool HoldsAnyProfile(const fs::path& dir) {
+std::optional<std::wstring> OtherBackupWithProfiles(const std::wstring& main, const std::wstring& backup) {
+    const fs::path root = SlotDir(main).parent_path();
+    if (main.empty() || root.empty()) return std::nullopt;
     std::error_code ec;
-    for (fs::directory_iterator it(dir, ec), end; !ec && it != end; it.increment(ec))
-        if (::_wcsicmp(it->path().extension().c_str(), L".json") == 0) return true;
-    return false;
+    if (!fs::exists(root, ec)) return ec ? std::nullopt : std::optional<std::wstring>(L"");
+    for (fs::directory_iterator it(root, ec), end; !ec && it != end; it.increment(ec)) {
+        const std::wstring name = it->path().filename().wstring();
+        if (!StartsWith(name, main + L"_SUB_") || ::_wcsicmp(name.c_str(), backup.c_str()) == 0) continue;
+        for (fs::directory_iterator file(it->path(), ec), last; !ec && file != last; file.increment(ec))
+            if (::_wcsicmp(file->path().extension().c_str(), L".json") == 0) return name;
+        if (ec) break;
+    }
+    return ec ? std::nullopt : std::optional<std::wstring>(L"");
 }
 
 bool StillStands(const std::wstring& main, const std::string& bytes) {

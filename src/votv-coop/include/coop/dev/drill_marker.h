@@ -75,7 +75,14 @@ enum class Tag : uint16_t {
     kChair = 59,         // the chair drill: a step's word in the top byte, its value below it
     kSkinMuffle = 60,  // the skin muffle drill: slot 1's word of what the host's body answers the sound channel
     kRpgHard = 61,     // the RPG fault drill: the guest's result of one arm, the arm in the high byte and the result in the low
-    kCount = 62,
+    kBucketFill = 62,    // the bucket fill drill: a step's word in the top byte, an element id, a level or a count below it
+    kAtvWash = 63,       // the ATV wash drill: a step's word in the top byte, its value below it
+    kWheelWash = 64,       // the wheel wash drill: a step's word in the top byte, its value below it
+    kFixtureWash = 65,       // the fixture wash drill: a step's word in the top byte, its value below it
+    kSoap = 66,          // the soap drill: the host's bar eid and go, the client's count after each use (its number in the top byte)
+    kNotebookDrop = 67,  // the notebook drill's drop arm: both peers' step words, the word in the top byte
+    kPileTwin = 68,      // the pile twin drill: each peer's step word, the word in the top byte, a count below it
+    kCount = 69,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

@@ -6,7 +6,7 @@ CFG_FLAG(seams_drill, "seams_drill", "dev", false, "VOTVCOOP_SEAMS_DRILL",
     "VOTVCOOP_SEAMS_DRILL_REJOIN=1): the five announces of the held-item lane, each counted by its own subscriber and judged "
     "against the client's own acts at its done line of each step. The client takes a trowel into its hand (a judged destroy of the "
     "hold family), drops it (an accepted birth of its key), takes it again, pockets a second trowel (the pocket family; its "
-    "grab chain throws the first trowel from the hand, a second birth of that key), uses a soap and eats a snack to its last use "
+    "grab chain throws the first trowel from the hand, a second birth of that key), eats a food's last use and a snack to its last use "
     "(the use family twice); a stored profile must have arrived by the drop and the store's world change must have been "
     "announced once. Then the client leaves and rejoins (--rejoin-marker \"[ACT-DRILL] CLIENT LIFE DONE\"): at its first line "
     "the slot's departure must have been announced once with the client's GUID, and a profile of the rejoined client must "

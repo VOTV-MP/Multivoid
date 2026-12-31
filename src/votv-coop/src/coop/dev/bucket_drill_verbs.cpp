@@ -254,6 +254,7 @@ void DipHost(coop::net::Session& s) {
             return Fail("the client's copy of the bucket reads %.2f cm at the row past the commit, the host's reads %.2f cm",
                         static_cast<double>(v[0]) / 100.0, static_cast<double>(p.height));
         if (v[2] != 0) return Fail("the client's sponge carries soap %d after a water dip", v[2]);
+        if (!Seen("c-off 0")) return Fail("the client's replayed dip left its copy off the host's row: it changed before the host's dip came");
         // The soap branch needs soap in the bucket: the host's own use of a soap puts it there.
         void* const soap = SpawnBefore(L"prop_food_soap", Local(), 150.f, 0.f);
         if (!soap) return Invalid("the host's soap did not spawn");
@@ -415,6 +416,7 @@ void DipClient() {
         float sponge = 0.f;
         if (!B::ReadPlain(ClientBucket(0), p) || !PU::ReadSpongeSoap(HB::LocalHandActor(), sponge))
             return Invalid("this client's copy or sponge cannot be read");
+        Say("c-off " + std::to_string(BS::CountOf(BS::Count::DipOffRow)));   // before c-r1, so the host has it when it judges
         Say("c-r1 " + Ints({Centi(p.height), p.soap, static_cast<int>(sponge)}));
         a.cph = 5;
         Go();

@@ -195,13 +195,6 @@ bool RunVerb(void* target, void* local) {
     case kSnack:
         return PU::CallActionOptionIndex(target, local, g_rec.hitComponent.Get(), g_rec.hitLocation, g_rec.action,
                                          g_rec.lookAt.Get());
-    case kSoap: {
-        // The CURRENT hand view: the sponge the player holds now, not the one it held when it pressed.
-        E::MainPlayerGrabState g{};
-        if (!E::ReadMainPlayerGrabState(local, g)) return false;
-        return PU::CallPlayerUsedOn(target, local, g_rec.hitComponent.Get(), g_rec.hitLocation, g_rec.lookAt.Get(),
-                                    g.holdingActor, g_rec.holdPropName);
-    }
     case kFamily: {
         const auto* fam = coop::prop_act_families::Find(g_rec.family);
         return fam && fam->runVerb && fam->runVerb(target, local, g_rec.verb);

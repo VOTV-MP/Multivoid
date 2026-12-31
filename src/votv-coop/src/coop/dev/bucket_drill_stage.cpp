@@ -473,9 +473,9 @@ bool StageStep(coop::net::Session& s) {
         float top = 0.f;
         const WaterRead found = NearestWater(anchor, water, top, g_waterBottom);
         if (found.what != WaterRead::Case::Found) {
-            // A frozen volume thaws on its own: the gamemode holds no holiday now (CalendarForce), and Update Season's 1 s loop writes
-            // the season again. Only frozen water is waited on, from the first frozen read, until the step's own bound; any other case
-            // can never change, so it says INVALID at once.
+            // The gamemode holds no holiday now (CalendarForce), so the season update thaws a frozen volume (CalendarThaw). Only frozen
+            // water is waited on, from the first frozen read, until the step's own bound; any other case can never change, so it says
+            // INVALID at once.
             if (found.what != WaterRead::Case::AllRejected || found.frozen == 0) {
                 Invalid(("no bucket can be filled by the game's tick: " + WaterWhy(found)).c_str());
                 return false;
@@ -484,6 +484,7 @@ bool StageStep(coop::net::Session& s) {
                 g_thawWaiting = true;
                 Go();
                 Fact("waiting for the water to thaw: %s", WaterWhy(found).c_str());
+                CalendarThaw();
             }
             Late(("the water never thawed within the step's bound: " + WaterWhy(found)).c_str());
             return false;

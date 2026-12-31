@@ -31,6 +31,7 @@ struct List {
 List<LifeFn> g_life;
 List<PoseFn> g_pose;
 List<FallFn> g_fall;
+List<PlacedFn> g_placed;
 
 std::array<Seen, coop::players::kMaxPeers> g_seen{};
 std::array<bool, coop::players::kMaxPeers> g_heldSaid{};  // a slot's first held (pre-ready) pose was logged
@@ -56,6 +57,17 @@ void AnnounceFall(uint8_t slot) {
 bool AddPoseListener(PoseFn fn) {
     UE_ASSERT_GAME_THREAD("puppet_events::AddPoseListener");
     return fn != nullptr && g_pose.Add(fn);
+}
+
+bool AddPlacedListener(PlacedFn fn) {
+    UE_ASSERT_GAME_THREAD("puppet_events::AddPlacedListener");
+    return fn != nullptr && g_placed.Add(fn);
+}
+
+void AnnouncePlaced(uint8_t slot) {
+    UE_ASSERT_GAME_THREAD("puppet_events::AnnouncePlaced");
+    if (slot >= coop::players::kMaxPeers) return;
+    for (size_t i = 0; i < g_placed.fn.size(); ++i) g_placed.fn[i](slot);
 }
 
 LifeStep StepLife(Seen was, uint8_t healthFrac, bool worldReady) {

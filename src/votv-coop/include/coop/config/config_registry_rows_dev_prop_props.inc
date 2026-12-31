@@ -276,14 +276,18 @@ CFG_ENUM(bucket_drill, "bucket_drill", "dev", "off", "off|soap|dip|mix|trowel|tr
     "bucket before the client joins; the joiner's copies match after the host's join send (run it with the rig's client-after "
     "set to the host's bucket_drill join STAGED line). mop: the base's mop bucket is told like a plain one. alc: a client copy's "
     "deleteAlc is refused. brew: its own run of about ten minutes, the host's brew reaches the client and a jar is filled from it.")
-CFG_ENUM(bucket_red, "bucket_red", "dev", "off", "off|apply|pin|tick|ctick|gate|snapshot|exact|alc|judge", "VOTVCOOP_BUCKET_RED",
+CFG_ENUM(bucket_red, "bucket_red", "dev", "off", "off|apply|pin|tick|ctick|gate|snapshot|exact|alc|judge|dip|level|debt", "VOTVCOOP_BUCKET_RED",
     "Developer red arm of the bucket drill (both peers): never set. Each value withholds one effect of the lane, so the arm that "
     "judges it must say FAIL. apply: the host writes nothing at a family's commit (arms soap, dip, mix, trowel, transfer, brew). "
-    "pin: a client copy's water is not put back to the host's at its tick (arm pin). tick: a client's plain bucket copy has its "
+    "pin: a client copy's water is not put back to the host's at its tick, and a lowering row leaves the drawn level (arm pin, "
+    "bucket_fill_drill). tick: a client's plain bucket copy has its "
     "own tick refused (arm visuals). ctick: a client's concrete bucket copy runs its own tick (arm ctick). gate: a client's drop "
     "record for a bucket is taken without the gate (arm drop). snapshot: the host sends a joiner no bucket row (arm join). exact: "
     "the host sends rows for the plain bucket class alone, not the mop bucket under it (arm mop). alc: a client copy's deleteAlc "
-    "is not refused (arm alc). judge: a family's own check on the host is skipped (the hostile arm bucket_ask).")
+    "is not refused (arm alc). judge: a family's own check on the host is skipped (the hostile arm bucket_ask). "
+    "dip: a replayed dip's own drop stays on the client's copy until its next tick (arm dip). level: water a client's carried "
+    "bucket loses on its own is not asked of the host (bucket_fill_drill). debt: the host spawns no pour blob ahead of the fall "
+    "that owes it (the host; bucket_fill_drill=pour).")
 CFG_FLAG(disc_take_drill, "disc_take_drill", "dev", false, "VOTVCOOP_DISC_TAKE_DRILL",
     "Drill (BOTH peers; one client): a disc gripped before its files arrive keeps them in the pocket. The host stands a blank disc "
     "and names it; the client grips its copy; the host then writes three rows, whose record waits for the grip; the client pockets "
@@ -292,6 +296,14 @@ CFG_FLAG(disc_take_drill, "disc_take_drill", "dev", false, "VOTVCOOP_DISC_TAKE_D
 CFG_FLAG(disc_take_red, "disc_take_red", "dev", false, "VOTVCOOP_DISC_TAKE_RED",
     "Developer red arm of the disc take drill (the CLIENT): never set. A record that waits for a grip is not written before the "
     "take, so the drill must say FAIL.")
+CFG_ENUM(bucket_fill_drill, "bucket_fill_drill", "dev", "off", "off|on|pour", "VOTVCOOP_BUCKET_FILL_DRILL",
+    "Drill (BOTH peers; one client): the water of a client's carried bucket is one with the host's. The host sends the client to "
+    "a floor by unfrozen water and stands an empty bucket; the client dips it and lifts it out. on: it rolls it until half is left, "
+    "then the host takes 3 cm from it; PASS when both copies agree after each and the take falls once, FAIL when they do not or "
+    "the host spawned none of the pour's blobs or refused one. pour: it pours the bucket out without stopping and holds each ask "
+    "for a fall until six blobs have gone, as on a slow link; FAIL at the first blob the host refuses, INVALID when none came "
+    "ahead of its fall, else PASS. The host says rig: VERDICT bucket_fill, INVALID too when a step could not be made or a wait "
+    "ended on no event. Reds: bucket_red=pin and level (on, the client), bucket_red=debt (pour, the host).")
 CFG_FLAG(craft_ask_off, "craft_ask_off", "dev", false, "VOTVCOOP_CRAFT_ASK_OFF",
     "Developer red arm of the craft drill (the CLIENT): never set. A client's craft at a workbench is not cancelled and "
     "not asked of the host, so it runs on the client's copy alone and the host runs no craft for it: the drill must say FAIL "
