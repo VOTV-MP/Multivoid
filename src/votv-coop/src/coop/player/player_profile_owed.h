@@ -66,11 +66,12 @@ public:
     // The bytes owed for `guid` under `slot`, null for none. Valid until the next call that changes the book.
     const std::vector<uint8_t>* Find(const std::wstring& slot, const std::string& guid) const;
 
-    bool Empty() const { return slots_.empty(); }  // no profile and no line
+    bool Empty() const { return slots_.empty(); }  // nothing owed and no line
     bool Owing() const;                            // a profile, for any slot
-    bool Owes(const std::wstring& slot) const;     // a profile, for this one
+    bool Owes(const std::wstring& slot) const;     // a profile or the save record, for this one
 
-    // Writes what is owed for `slot` into its folder, under a new record id. What is not written stays.
+    // Writes what is owed for `slot` into its folder, under a new record id. What is not written stays. Returns how
+    // many profiles were written; the save record is written and not counted, as in Claim, Forget and Drop.
     size_t Drain(const sets::Slots& at, const std::wstring& slot);
 
     // One try at everything owed: the live world's slot when its set stands there; any other under that name's lock,
@@ -93,6 +94,7 @@ private:
         std::wstring source;  // where the set the line speaks of is
     };
 
+    static size_t Profiles(const Slot& slot);  // its entries but the save record
     Slot* At(const std::wstring& slot);
     const Slot* At(const std::wstring& slot) const;
     Slot& Named(const std::wstring& slot);

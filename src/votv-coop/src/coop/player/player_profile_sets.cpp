@@ -11,6 +11,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cwchar>
 #include <mutex>
@@ -23,6 +24,7 @@ namespace {
 namespace fs = std::filesystem;
 using files::IsKeptOriginal;
 using files::IsProfile;
+using files::IsSaveRecord;
 using files::IsUnreadAside;
 using files::Keep;
 using files::KeepOriginalIn;
@@ -309,12 +311,14 @@ bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, Ho
         return false;
     }
     if (at.stopAfter == 2) return false;
+    // An adoption takes no save record: the other save's may name awards this balance never got.
+    if (how == How::Adoption) set.erase(std::remove_if(set.begin(), set.end(), &IsSaveRecord), set.end());
 
-    // 3: every profile there that is not the set's own is moved aside.
+    // 3: every profile and save record there that is not the set's own is moved aside.
     const bool replace = !ownCut.empty() && was.kind == Kind::Whole && was.record.cut == ownCut;
     std::vector<fs::path> others;
     for (const fs::path& file : there) {
-        if (!IsProfile(file)) continue;
+        if (!IsProfile(file) && !IsSaveRecord(file)) continue;
         const fs::path* const same = Namesake(set, file);
         if (same && (replace || SameBytes(*same, file))) continue;
         others.push_back(file);

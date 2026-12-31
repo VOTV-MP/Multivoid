@@ -5,6 +5,7 @@
 #include "coop/mod_data/data_place.h"
 #include "coop/mod_data/place_move.h"
 #include "coop/moderation/ban_list.h"
+#include "coop/player/player_profile_store.h"  // kPaidAwardsId, the save record's id
 #include "coop/text/utf8_codec.h"
 #include "l10n/l10n.h"
 #include "ui/native_dialog.h"
@@ -14,6 +15,7 @@
 #endif
 #include <windows.h>
 
+#include <algorithm>
 #include <set>
 #include <utility>
 #include <vector>
@@ -39,15 +41,15 @@ bool Ends(const std::wstring& text, const wchar_t* tail) {
 }
 
 // The stem of `coop_players\<slot>\<32 hex>.json`; "" for any other file. A backup, a set-aside copy or a version
-// beside an inventory is not a guest of its own.
+// beside an inventory is not a guest of its own, and the save's record is nobody's.
 std::wstring GuestOf(const std::wstring& rel) {
     if (rel.compare(0, 13, L"coop_players\\") != 0 || !Ends(rel, L".json") || rel.find(L".unread-") != std::wstring::npos ||
         rel.find(L".kept-") != std::wstring::npos)
         return {};
     const size_t sep = rel.find_last_of(L'\\');
     const std::wstring stem = rel.substr(sep + 1, rel.size() - sep - 1 - 5);
-    return stem.size() == 32 && stem.find_first_not_of(L"0123456789abcdefABCDEF") == std::wstring::npos ? stem
-                                                                                                        : std::wstring();
+    if (stem.size() != 32 || stem.find_first_not_of(L"0123456789abcdefABCDEF") != std::wstring::npos) return {};
+    return std::equal(stem.begin(), stem.end(), coop::player_profile_store::kPaidAwardsId) ? std::wstring() : stem;
 }
 
 unsigned long long BansIn(const std::wstring& file) {

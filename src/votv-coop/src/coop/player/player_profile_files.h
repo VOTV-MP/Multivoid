@@ -16,8 +16,12 @@ namespace coop::player_profile_store::files {
 // A profile of an older version kept beside its conversion (KeepOriginal). Never read as anyone's profile.
 bool IsKeptOriginal(const std::filesystem::path& file);
 
-// A profile: <32 hex>.json or the .bak of one.
+// A profile: <32 hex>.json or the .bak of one. The save's record is none.
 bool IsProfile(const std::filesystem::path& file);
+
+// The record of the save itself (kPaidAwardsId, player_profile_store.h): that file or the .bak of one. It goes where the
+// set goes and is no player's profile.
+bool IsSaveRecord(const std::filesystem::path& file);
 
 // A profile that did not read, set aside for a person to rescue: <32 hex>.json or its .bak, then
 // .unread-<digits>. It goes where the set goes, is never counted as one, written over or removed.

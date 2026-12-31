@@ -116,7 +116,8 @@ std::optional<std::wstring> OtherBackupWithProfiles(const std::wstring& main, co
         const std::wstring name = it->path().filename().wstring();
         if (!StartsWith(name, main + L"_SUB_") || ::_wcsicmp(name.c_str(), backup.c_str()) == 0) continue;
         for (fs::directory_iterator file(it->path(), ec), last; !ec && file != last; file.increment(ec))
-            if (::_wcsicmp(file->path().extension().c_str(), L".json") == 0) return name;
+            if (::_wcsicmp(file->path().extension().c_str(), L".json") == 0 && !files::IsSaveRecord(file->path()))
+                return name;
         if (ec) break;
     }
     return ec ? std::nullopt : std::optional<std::wstring>(L"");

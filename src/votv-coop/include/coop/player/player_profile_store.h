@@ -25,6 +25,12 @@
 
 namespace coop::player_profile_store {
 
+// The id a record of the save itself is kept under, beside its players' profiles: 32 zeros, while the host computes a
+// player's id from their key (peer_identity::GuidForPublicKey). Put, Get and the cut treat its bytes as a profile's, so it
+// keeps step with the world as they do. It is no player's: never amended, no set and no adoption source by itself, left
+// behind by an adoption, and nothing is told for it.
+inline constexpr const char* kPaidAwardsId = "00000000000000000000000000000000";
+
 // A nick as it may stand inside the file's JSON string field: UTF-8, capped, with the two JSON
 // metacharacters dropped.
 std::string NickForJson(const std::wstring& nick);

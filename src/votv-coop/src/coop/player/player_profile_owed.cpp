@@ -3,6 +3,7 @@
 #include "player_profile_owed.h"
 #include "player_profile_files.h"  // co-located: how a profile is written
 
+#include "coop/player/player_profile_store.h"  // kPaidAwardsId, the save record's id
 #include "coop/save/slot_lock.h"
 #include "ue_wrap/core/log.h"
 
@@ -53,14 +54,21 @@ void Book::Freeze(const std::wstring& slot, uint32_t serial, const std::string& 
     Set(slot, Entry{guid, std::move(blob), std::move(nick), serial, ++order_});
 }
 
+size_t Book::Profiles(const Slot& slot) {
+    size_t n = 0;
+    for (const Entry& e : slot.entries)
+        if (e.guid != kPaidAwardsId) ++n;
+    return n;
+}
+
 size_t Book::Claim(const std::wstring& slot, uint32_t serial) {
     Slot* const s = At(slot);
     if (!s) return 0;
-    const size_t before = s->entries.size();
+    const size_t before = Profiles(*s);
     s->entries.erase(std::remove_if(s->entries.begin(), s->entries.end(),
                                     [serial](const Entry& e) { return e.serial != serial; }),
                      s->entries.end());
-    const size_t ended = before - s->entries.size();
+    const size_t ended = before - Profiles(*s);
     Prune();
     return ended;
 }
@@ -109,7 +117,7 @@ size_t Book::Forget(const std::wstring& slot) {
 size_t Book::Drop(const std::wstring& slot) {
     Slot* const s = At(slot);
     if (!s) return 0;
-    const size_t ended = s->entries.size();
+    const size_t ended = Profiles(*s);
     s->entries.clear();
     Prune();
     return ended;
@@ -151,7 +159,7 @@ const std::vector<uint8_t>* Book::Find(const std::wstring& slot, const std::stri
 
 bool Book::Owing() const {
     for (const Slot& s : slots_)
-        if (!s.entries.empty()) return true;
+        if (Profiles(s)) return true;
     return false;
 }
 
@@ -169,8 +177,8 @@ size_t Book::Drain(const sets::Slots& at, const std::wstring& slot) {
         std::string why;
         const fs::path file = dir / (std::wstring(it->guid.begin(), it->guid.end()) + L".json");
         if (files::WriteProfile(file, it->blob, it->nick, why)) {
+            if (it->guid != kPaidAwardsId) ++written;
             it = s->entries.erase(it);
-            ++written;
             continue;
         }
         if (!at.quiet)

@@ -43,8 +43,9 @@ enum class How : uint8_t { Follow, Adoption };
 
 // Makes `to` hold the set of `from`, which is a whole set's folder, or "" for a world with no set yet. What `to` held of
 // another state is moved aside. `ownCut` is the record id the loaded world left in `to` when it last brought or cut it,
-// "" for none: only while the folder still has that id are its namesakes replaced without a kept copy. False leaves `to`
-// marked as behind (or untouched), and the same call later does the rest.
+// "" for none: only while the folder still has that id are its namesakes replaced without a kept copy. An Adoption leaves
+// the source's save record behind. False leaves `to` marked as behind (or untouched), and the same call later does the
+// rest.
 bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, How how, const std::string& ownCut);
 
 // Ready: the folder of `slot` is a whole set now. NoSet: nothing is read or written there in this run. Failed: not now,

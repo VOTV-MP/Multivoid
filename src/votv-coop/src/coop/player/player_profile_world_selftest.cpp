@@ -1,10 +1,13 @@
 // coop/player/player_profile_world_selftest.cpp -- the boot selftest of the store's own rules (player_profile_world.h):
 // the order of a counted save's cut, the follow and what it leaves behind, a new save and a copy taking a name, a player
-// held back. On scratch folders of made-up profiles and a world the case names; the store's own world is not touched.
+// held back, the save's own record. On scratch folders of made-up profiles and a world the case names; the store's own
+// world is not touched.
 
 #include "player_profile_files.h"     // co-located: a profile file's text
 #include "player_profile_selftest.h"  // co-located: a case's folder, a held file and the count
 #include "player_profile_world.h"     // co-located: what is under test
+
+#include "coop/player/player_profile_store.h"  // kPaidAwardsId, the save record's id
 
 #include <string>
 #include <system_error>
@@ -365,6 +368,76 @@ void HoldingBack(const fs::path& root, int& passed, int& total) {
           "a player held back stays so in another world");
 }
 
+// The save's own record (kPaidAwardsId) beside the profiles: it keeps step with the world and is no player's.
+void Recording(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    const std::string id = kPaidAwardsId;
+    const fs::path name = std::wstring(id.begin(), id.end()) + L".json";
+    const auto put = [&](const Case& c, const wchar_t* slot, const std::vector<uint8_t>& blob) {
+        coop::atomic_file::scratch::Put(c.Slot(slot) / name, files::FileText(blob, "").c_str());
+    };
+    const auto holds = [&](const Case& c, const wchar_t* slot, const std::vector<uint8_t>& blob) {
+        std::vector<uint8_t> there;
+        return files::ParseBlobFile(c.Slot(slot) / name, there) && there == blob;
+    };
+    const auto lacks = [&](const Case& c, const wchar_t* slot) {
+        std::error_code ec;
+        return !fs::exists(c.Slot(slot) / name, ec) && !ec;
+    };
+    const auto cuts = [&](const std::vector<uint8_t>& blob) { return std::vector<Frozen>{Frozen{id, blob, ""}}; };
+    {
+        Case c = Make(root, L"w-record");
+        c.PutRecord(L"A", "state=whole\ncut=1\n");
+        put(c, L"A", kOld);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A");
+        world.Cut(c.at, L"A_SUB_0", cuts(kMid));
+        const bool followed = holds(c, L"A_SUB_0", kMid);
+        world.Cut(c.at, L"A", {});
+        check(loaded && followed && holds(c, L"A", kMid), "a set of the record alone does not go to a quicksave and back");
+    }
+    {
+        Case c = Make(root, L"w-record-alone");
+        put(c, L"L", kOld);
+        c.PutRecord(L"M", "state=whole\ncut=1\n");
+        put(c, L"M", kOld);
+        c.Save(L"M", 2);
+        c.Save(L"M_SUB_0", 1);
+        check(c.KindOf(L"L") == Kind::Unknown, "a folder of the record alone is read as an older build's set");
+        check(sets::Resolve(c.at, L"M_SUB_0") == sets::Resolved::Ready && sets::Untold(c.at, L"M_SUB_0").empty() &&
+                  lacks(c, L"M_SUB_0"),
+              "a set of the record alone is taken by a save that has none");
+    }
+    {
+        // An adoption at once, and one finished at a later load.
+        Case c = Make(root, L"w-record-adopt");
+        PutWhole(c, L"M", kNew);
+        put(c, L"M", kOld);
+        c.PutRecord(L"M_SUB_1", "state=behind\nfrom=M\ncut=1\nadopt=1\n");
+        c.Save(L"M", 3);
+        c.Save(L"M_SUB_0", 2);
+        const bool adopted = sets::Resolve(c.at, L"M_SUB_0") == sets::Resolved::Ready && Holds(c, L"M_SUB_0", kNew) &&
+                             sets::Resolve(c.at, L"M_SUB_1") == sets::Resolved::Ready && Holds(c, L"M_SUB_1", kNew);
+        check(adopted && lacks(c, L"M_SUB_0") && lacks(c, L"M_SUB_1") && holds(c, L"M", kOld),
+              "an adoption takes the other save's record");
+    }
+    {
+        // A record that cannot be written is owed and tried again, with no line to the host.
+        Case c = Make(root, L"w-record-owed");
+        c.PutRecord(L"A", "state=whole\ncut=1\n");
+        put(c, L"A", kOld);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A");
+        const HANDLE held = Hold(c.Slot(L"A") / name, FILE_SHARE_READ);
+        world.Cut(c.at, L"A", cuts(kNew));
+        const bool owed = loaded && world.Pending() && holds(c, L"A", kOld) && world.TakeStorageNews() == Storage::Quiet;
+        const bool released = Release(held);
+        world.Retry(c.at, true);
+        check(owed && released && holds(c, L"A", kNew) && !world.Pending() && world.TakeStorageNews() == Storage::Quiet,
+              "a record still owed is told to the host, or not written again");
+    }
+}
+
 }  // namespace
 
 void Worlds(const fs::path& root, int& passed, int& total) {
@@ -373,6 +446,7 @@ void Worlds(const fs::path& root, int& passed, int& total) {
     Copying(root, passed, total);
     Replacing(root, passed, total);
     HoldingBack(root, passed, total);
+    Recording(root, passed, total);
 }
 
 }  // namespace coop::player_profile_store::selftest

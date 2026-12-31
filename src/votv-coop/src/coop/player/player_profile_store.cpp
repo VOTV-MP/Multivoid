@@ -63,9 +63,9 @@ std::vector<WorldChangedFn> g_worldSubs;
 // The amender (SetAmender), applied at the places bytes leave the store.
 AmendFn g_amender = nullptr;
 
-// A copy of `blob` as it leaves the store: amended when an amender is set and the GUID is one the store may hold.
+// A copy of `blob` as it leaves the store: amended when an amender is set and the GUID is a player's the store may hold.
 void Amended(const std::string& guid, std::vector<uint8_t>& blob) {
-    if (!g_amender || g_world.HeldBack(guid) || !coop::player_handshake::IsValidGuid(guid)) return;
+    if (!g_amender || guid == kPaidAwardsId || g_world.HeldBack(guid) || !coop::player_handshake::IsValidGuid(guid)) return;
     g_amender(guid, blob);
 }
 

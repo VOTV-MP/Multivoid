@@ -4,6 +4,7 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/net/blob_chunks.h"  // Fnv64, the file's integrity hash
+#include "coop/player/player_profile_store.h"  // kPaidAwardsId, the save record's id
 #include "coop/session/player_handshake.h"  // IsValidGuid
 #include "ue_wrap/core/log.h"
 
@@ -11,6 +12,7 @@
 #define NOMINMAX
 #include <windows.h>
 
+#include <algorithm>
 #include <chrono>
 #include <cstdio>
 #include <cwctype>
@@ -40,8 +42,15 @@ bool IsGuidNamed(const std::wstring& name, std::wstring_view suffix) {
     return coop::player_handshake::IsValidGuid(guid);
 }
 
-// Is this one of the set's files: a profile or a kept original?
-bool IsSetFile(const fs::path& file) { return IsProfile(file) || IsKeptOriginal(file); }
+// Is this one of the set's files: a profile, a kept original or the save's record?
+bool IsSetFile(const fs::path& file) { return IsProfile(file) || IsKeptOriginal(file) || IsSaveRecord(file); }
+
+// The name of `file` without the .bak it may end in.
+std::wstring WithoutBak(const fs::path& file) {
+    std::wstring name = file.filename().wstring();
+    if (name.size() > 4 && name.compare(name.size() - 4, 4, L".bak") == 0) name.resize(name.size() - 4);
+    return name;
+}
 
 // The files that go with a set: its own, and the unreadable ones set aside.
 bool Travels(const fs::path& file) { return IsSetFile(file) || IsUnreadAside(file); }
@@ -134,10 +143,11 @@ bool IsKeptOriginal(const fs::path& file) {
     return IsGuidNamed(name.substr(0, 32), L"");
 }
 
-bool IsProfile(const fs::path& file) {
-    std::wstring name = file.filename().wstring();
-    if (name.size() > 4 && name.compare(name.size() - 4, 4, L".bak") == 0) name.resize(name.size() - 4);
-    return IsGuidNamed(name, L".json");
+bool IsProfile(const fs::path& file) { return !IsSaveRecord(file) && IsGuidNamed(WithoutBak(file), L".json"); }
+
+bool IsSaveRecord(const fs::path& file) {
+    const std::wstring name = WithoutBak(file);
+    return IsGuidNamed(name, L".json") && std::equal(name.begin(), name.begin() + 32, kPaidAwardsId);
 }
 
 bool IsUnreadAside(const fs::path& file) {
