@@ -104,6 +104,7 @@ std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its step to
 int g_throw = 1;                                   // the throw under way, the same count on host and client
 bool g_rowSeen = false;                            // CLIENT: the thrown blade's synced row has been open
 float g_nearestDeg = 180.f;                        // CLIENT: the nearest the held blade came to the view ray to the rock
+float g_releaseDot = 2.f;                          // CLIENT: AxisDot of the blade at its throw
 VS::Counts g_base{};
 bool g_named2 = false;
 bool g_saidStuck = false;   // the host arm: the host's copy is stuck and the client has been told
@@ -194,6 +195,31 @@ bool HardHit(void* prop, void* struck) {
 }
 
 // ---- THE CLIENT ARM'S THROW ----
+// The blade's axis (its component's vec) against the line from it to `to`, 1 along it; 2 when either does not read. The
+// game's own test sticks it for a dot of the axis and the struck face's normal from its `threshold` up.
+float AxisDot(void* prop, const FVector& to) {
+    void* const vs = StuckOf(prop);
+    void** const comp = vs ? FieldOf<void*>(vs, L"comp") : nullptr;
+    const FVector* const vec = vs ? FieldOf<FVector>(vs, L"vec") : nullptr;
+    FRotator rot{};
+    FVector at{};
+    if (!comp || !*comp || !vec || !E::TryGetComponentWorldRotation(*comp, rot) || !E::TryGetActorLocation(prop, at)) return 2.f;
+    const FVector n = Rotate(rot, *vec), d{to.X - at.X, to.Y - at.Y, to.Z - at.Z};
+    const float len = std::sqrt((n.X * n.X + n.Y * n.Y + n.Z * n.Z) * (d.X * d.X + d.Y * d.Y + d.Z * d.Z));
+    return len > 0.f ? (n.X * d.X + n.Y * d.Y + n.Z * d.Z) / len : 2.f;
+}
+
+// What the wait for the thrown blade has seen: whether its Hit ran, how it was turned at the release, where it lies now.
+void SayThrow(const char* when) {
+    void* const rock = CopyOf(g_teid);
+    FVector at{}, rockAt{};
+    float away = -1.f;
+    if (rock && g_thrown.Get() && E::TryGetActorLocation(rock, rockAt) && E::TryGetActorLocation(g_thrown.Get(), at))
+        away = std::sqrt((at.X - rockAt.X) * (at.X - rockAt.X) + (at.Y - rockAt.Y) * (at.Y - rockAt.Y));
+    UE_LOGI("%sclient: throw %d %s: %.0f cm from the rock, its Hit ran %d (0 never, 1 ran), its axis at the release %.2f to the "
+            "line to the rock, its row seen %d", kHead, g_throw, when, away, VS::dev::WatchedHit(), g_releaseDot,
+            g_rowSeen ? 1 : 0);
+}
 // A second blade in front of slot 1 on its line to the rock, for it to take and throw: that line a throw has flown, which
 // the way its body faces after a walked step is not.
 bool LaySecondBlade() {
@@ -237,6 +263,7 @@ void ThrowTick() {
         if (g_step == Step::Fire)
             UE_LOGI("%sclient: the held blade never came within %.0f deg of the ray to the rock, nearest %.1f", kHead,
                     kOnRayDeg, g_nearestDeg);
+        if (g_step == Step::Watch) SayThrow("was still waited for at its bound");
         return Next(Step::Done);
     }
     void* const player = coop::players::Registry::Get().Local();
@@ -278,6 +305,7 @@ void ThrowTick() {
         const float off = E::RotatorAngleDeg(coop::director::LookAt(eye, centre), coop::director::LookAt(eye, at));
         g_nearestDeg = off < g_nearestDeg ? off : g_nearestDeg;
         if (off > kOnRayDeg) return;
+        g_releaseDot = AxisDot(g_thrown.Get(), at);
         if (!coop::dev::drill_hand::PressFire(player) || coop::director::Grabbing(player) == g_thrown.Get()) {
             DC::Say("vstick c1 nograb the fire key did not throw the held blade");
             return Next(Step::Done);
@@ -302,7 +330,7 @@ void ThrowTick() {
             return;
         }
         if (!g_rowSeen) return;
-        UE_LOGI("%sclient: throw %d came to rest unstuck", kHead, g_throw);
+        SayThrow("came to rest unstuck");
         if (g_throw >= kThrows) {   // the last one: the host says INVALID
             DC::Say("vstick c1 missed-" + std::to_string(g_throw));
             return Next(Step::Done);
