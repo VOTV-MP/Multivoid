@@ -23,6 +23,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine_audio.h"
 #include "ue_wrap/engine/hit_result.h"
+#include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
@@ -200,12 +201,20 @@ void MakeBorn(const N::WireBornPayload& in) {
     for (const N::WireBornPayload& p : chained) MakeBorn(p);
 }
 
+// Everything here names the old world's actors, or its elements' ids.
+void OnWorldChange() noexcept {
+    g_drawing.clear();
+    g_onWire.clear();
+    ForgetBook();
+}
+
 }  // namespace
 
 void Install(N::Session* session) {
     g_session = session;
     if (g_watched) return;
     g_watched = true;
+    ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
     const bool ok = SG::WatchName(kRowAttachA, kTag, &OnAttachAPre, nullptr) &
                     SG::WatchName(kRowAttachB, kTag, &OnAttachBPre, &OnAttachBPost) &
                     SG::WatchName(kRowCut, kTag, &OnCutPre, nullptr);

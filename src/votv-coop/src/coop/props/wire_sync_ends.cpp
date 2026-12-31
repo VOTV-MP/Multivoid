@@ -62,8 +62,9 @@ void Attach(void* wire, const wchar_t* fn, void* actor, void* comp, const FVecto
 
 constexpr size_t kMaxBorn = 4096;  // the wires made this session a joiner is told of, and the keys cut
 struct Born { std::string key; N::WireEnd a, b; };
-// Every wire drawn in this process's world with its ends, one drawn before anyone came or the session began included: a
-// joiner's save cannot tie them. Outlives a session, as the wires do; one that is gone is dropped when the list is read.
+// Every wire drawn in this world with its ends since the watches went in (a session's first tick), one drawn with no one
+// else there included: a joiner's save cannot tie them. Outlives a session, as the wires do; a world change clears it, and
+// one that is gone is dropped when the list is read.
 std::vector<Born> g_born;
 std::unordered_set<std::string> g_cutKeys;   // the keys cut this session: HOST for a joiner, CLIENT against a held birth
 
@@ -154,6 +155,11 @@ void NoteWire(const std::string& key, void* wire) { g_byKey[key].Set(wire); }
 void ForgetWires() {
     g_byKey.clear();
     g_cutKeys.clear();
+}
+
+void ForgetBook() {
+    g_born.clear();
+    ForgetWires();
 }
 
 void Destroy(void* wire) {

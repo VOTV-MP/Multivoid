@@ -53,6 +53,8 @@ void* FindWire(const std::string& key);
 void NoteWire(const std::string& key, void* wire);
 // The session's end: the wires found and the keys cut.
 void ForgetWires();
+// The world's change: the rows of the drawn wires too, which name the old world's elements.
+void ForgetBook();
 void Destroy(void* wire);
 // The end a hit names: false for an actor no peer can name (the level's own geometry, a creature).
 bool EndOfHit(void* actor, void* component, const ue_wrap::FVector& at, N::WireEnd& e);
