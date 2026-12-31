@@ -61,6 +61,8 @@ using ue_wrap::FVector;
 
 constexpr float kTall = 0.30f;     // the growth the host sets: a mesh 600 cm up
 constexpr float kNear = 0.012f;    // two growths this close are one: a few of the pillar's own steps
+constexpr float kOwnGrowth = 0.003f;  // what the pillar is waited for to grow by itself: some 15 s of its steps
+constexpr float kExact = 0.0002f;  // the wire carries the growth whole, so its own steps are compared this closely
 constexpr float kMeshCm = 2000.f;  // the mesh's height at a growth of 1
 constexpr DWORD kSettleMs = 500;
 constexpr float kHigh = 0.50f;          // the growth of the high step: a mesh 10 m up
@@ -307,13 +309,13 @@ bool Sent(uint32_t due) {
 }
 
 // The guest's copy, read behind the host's marker, stands at `least` or higher: a growth the host had sent ahead of it.
-bool Matches(uint32_t eid, float least, const char* when) {
+bool Matches(uint32_t eid, float least, const char* when, float slack = kNear) {
     Seen host, guest;
     bool mine = false, there = false;
     TU::OnGT([&] { mine = Look(PillarOf(eid), host); });
     if (!mine) return TU::Invalid("the host's own pillar is gone %s", when), false;
     if (!AskSeen(eid, guest, there)) return false;
-    if (!there || !(guest.growth >= least - kNear) || !(std::fabs(guest.meshZ - kMeshCm * guest.growth) <= 2.f)) {
+    if (!there || !(guest.growth >= least - slack) || !(std::fabs(guest.meshZ - kMeshCm * guest.growth) <= 2.f)) {
         TU::Fail("%s the host had sent %.4f and the guest's copy stands at %.4f (mesh %.0f cm)", when, least, guest.growth,
                  guest.meshZ);
         return false;
@@ -376,12 +378,12 @@ bool Grow(uint32_t eid) {
     if (!Sent(due) || !Matches(eid, kTall, "set tall")) return false;
     float grown = 0.f;
     if (!TU::Poll("the pillar's own steps", 120, [&] {
-            if (!HP::ReadGrowth(PillarOf(eid), grown) || grown < kTall + 2.f * kNear) return false;
+            if (!HP::ReadGrowth(PillarOf(eid), grown) || grown < kTall + kOwnGrowth) return false;
             due = HS::dev::GrowDue(eid);
             return true;
         }))
         return TU::Invalid("the host's pillar never grew by itself"), false;
-    if (!Sent(due) || !Matches(eid, grown, "grown by itself")) return false;
+    if (!Sent(due) || !Matches(eid, grown, "grown by itself", kExact)) return false;
     TU::StepPassed();
     return true;
 }
