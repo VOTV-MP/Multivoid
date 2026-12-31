@@ -83,6 +83,7 @@ Arm CurrentArm() {
         if (v == "nail_guard") return Arm::NailGuard;
         if (v == "nail_guard_host") return Arm::NailGuardHost;
         if (v == "nail_guard_off") return Arm::NailGuardOff;
+        if (v == "nail_guard_swing_off") return Arm::NailGuardSwingOff;
         if (v == "nail_guard_hold_off") return Arm::NailGuardHoldOff;
         return Arm::Off;
     }();

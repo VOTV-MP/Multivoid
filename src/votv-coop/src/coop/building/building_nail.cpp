@@ -575,8 +575,11 @@ bool WalkPinned(void* prop) {
 }
 }  // namespace
 
-bool Pinned(void* prop) {
-    if (!prop || !R::IsLive(prop) || Red(BSD::Arm::NailGuardOff, "nail_guard_off")) return false;
+bool Pinned(void* prop, bool election) {
+    if (!prop || !R::IsLive(prop)) return false;
+    // [dev] the nail drill's two reds: the election's guard has its own, so the claim's can be reached with it on.
+    if (election ? Red(BSD::Arm::NailGuardSwingOff, "nail_guard_swing_off") : Red(BSD::Arm::NailGuardOff, "nail_guard_off"))
+        return false;
     if (g_pinAt != g_pinGen) {
         g_pinEdges.clear();
         g_pinAnswers.clear();

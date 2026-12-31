@@ -301,7 +301,7 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "wall_hit|wall_hit_end|wall_hit_far|wall_hit_air|hit_off|"
     "nail|nail_birth_off|nail_unconstrain_off|nail_attach_off|nail_state_off|nail_inert_off|nail_dcancel_off|nail_destroy_off|"
     "nail_pin_break|nail_hold_off|nail_replay_state_off|nail_hit|nail_hit_wall|nail_hit_off|nail_hit_single|nail_hit_far|nail_hit_air|"
-    "nail_guard|nail_guard_host|nail_guard_off|nail_guard_hold_off",
+    "nail_guard|nail_guard_host|nail_guard_off|nail_guard_swing_off|nail_guard_hold_off",
     "VOTVCOOP_BUILDING_STATE_DRILL",
     "Drill (the host and BOTH clients, the same value, the peers' folder VOTVCOOP_CAN_DIR absolute; run on a fresh host "
     "world with mp.py smoke --clients 2, the second client rejoining): the host's walls and posters are born, changed and "
@@ -332,7 +332,7 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "no birth for a nail, n1 FAILs. nail_unconstrain_off: the copy keeps its constraint, n1 FAILs. nail_attach_off: the copy "
     "is not attached as the host's, n1 FAILs. nail_state_off: no state for a nail, n4 FAILs. nail_inert_off: a client's "
     "nail bodies run, n5 FAILs. nail_dcancel_off: d1 and d2 run on a client, n6 FAILs. nail_destroy_off: no destroy for a "
-    "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_guard (ONE client): n8's box on the Landscape alone; the client's crowbar swing, its push claim and its grab must all be refused (the swing for the pin, the box standing), and then the host's own grab of the box must be kept. nail_guard_host: the same with the client's own check off, so the host must end the hold. nail_guard_off: no peer reads a nail, the swing elects the client (FAIL). nail_guard_hold_off: the holds skip the nail, the host drives the box for the client (FAIL). nail_hold_off: the link "
+    "nail, n6 FAILs. nail_pin_break: a nail pinned to the world is unconstrained too, n8 FAILs. nail_guard (ONE client): n8's box on the Landscape alone; the client's crowbar swing, its push claim and its grab must all be refused (the swing for the pin, the box standing), and then the host's own grab of the box must be kept. nail_guard_host: the same with the client's own check off, so the host must end the hold. nail_guard_off: no peer reads a nail but the election, so the swing is refused and the claim is granted (FAIL). nail_guard_swing_off: the election alone reads no nail, and the swing elects the client (FAIL). nail_guard_hold_off: the holds skip the nail, the host drives the box for the client (FAIL). nail_hold_off: the link "
     "does not wait for its ends, the boot selftest FAILs (no rig arm). nail_replay_state_off: the join replay sends no "
     "state, n9 FAILs. The nail hit arms measure what a client's swing at a nail strikes and what the host's judge says of it, with "
     "ONE client and VOTVCOOP_BODY_PUSH_OFF=1 on both peers: nail_hit nails a pair of boxes (n1's) and nail_hit_wall nails a box to the "

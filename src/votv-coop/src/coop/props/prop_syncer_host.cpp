@@ -403,7 +403,7 @@ bool ElectSyncer(void* actor, uint8_t slot, uint16_t throwSeq, const float relea
         return false;
     }
     // A nail pins it to the world: no player moves it, by a swing or a throw, as OnClaim refuses a push.
-    if (coop::building_nail::Pinned(actor)) {
+    if (coop::building_nail::Pinned(actor, /*election=*/true)) {
         ++g_electPinned;
         Tally(g_electRefused, "election refused: a nail pins the prop", eid, slot);
         return false;

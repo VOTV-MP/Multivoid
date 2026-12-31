@@ -32,8 +32,9 @@ namespace coop::dev::building_state_drill {
 // Landscape and then a box pinned to a wall the host builds (its B end is a building element, bound before the nail)
 // hold still; the second client rejoins with 40 loose boxes in the world and a pair nailed in its join window
 // and judges n9. nail_birth_off (n1), nail_unconstrain_off (n1), nail_attach_off (n1), nail_state_off (n4), nail_inert_off
-// (n5), nail_dcancel_off (n6), nail_destroy_off (n6), nail_pin_break (n8), nail_guard_off (n8), nail_replay_state_off (n9) each skip one step of
-// the lane; nail_hold_off is the boot selftest's red (building_nail_selftest), no rig arm.
+// (n5), nail_dcancel_off (n6), nail_destroy_off (n6), nail_pin_break (n8), nail_guard_off and nail_guard_swing_off (n8),
+// nail_replay_state_off (n9) each skip one step of the lane; nail_hold_off is the boot selftest's red
+// (building_nail_selftest), no rig arm.
 
 // The drill's setting, read once: Off, Green (judge the lane as built), or a red that skips one step of it.
 enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, InertOff, DestroyOff, ReplayStateOff,
@@ -43,7 +44,7 @@ enum class Arm : uint8_t { Off, Green, BirthOff, XformOff, RecordOff, CrackOff, 
                            Nail, NailBirthOff, NailUnconstrainOff, NailAttachOff, NailStateOff, NailInertOff,
                            NailDcancelOff, NailDestroyOff, NailPinBreak, NailHoldOff, NailReplayStateOff,
                            NailHit, NailHitWall, NailHitOff, NailHitSingle, NailHitFar, NailHitAir,
-                           NailGuard, NailGuardHost, NailGuardOff, NailGuardHoldOff,
+                           NailGuard, NailGuardHost, NailGuardOff, NailGuardSwingOff, NailGuardHoldOff,
                            Count };
 inline constexpr size_t kArmCount = static_cast<size_t>(Arm::Count);
 Arm CurrentArm();
@@ -76,12 +77,13 @@ bool ForgeHitPoint(ue_wrap::FVector& hitLoc);
 // the crowbar's reach and a point 30 cm to the side of the nail, and the host must refuse them ("out of reach", "not on target").
 bool IsNailArm();
 
-// The nail guard arms (nail_guard, _host, _off, _hold_off; ONE client): the nail steps start at n8, a box nailed to the
+// The nail guard arms (nail_guard, _host, _off, _swing_off, _hold_off; ONE client): the nail steps start at n8, a box nailed to the
 // Landscape, and end with it. The client swings a crowbar at the box, claims a push of it and then grabs it, and all three
 // must be refused, the swing's election for the pin with the box standing where it did; then the host's player grabs it and
 // must keep it. nail_guard: its own copy's nail lets the client's grab go. nail_guard_host: that own check is off, so the
-// host's refusal must end the hold. nail_guard_off: no peer reads a nail, and the host elects the swing's syncer (FAIL).
-// nail_guard_hold_off: only the holds skip the nail, and the host drives the box for the client (FAIL).
+// host's refusal must end the hold. nail_guard_off: no peer reads a nail but the election, so the swing is refused and the
+// host grants the claim (FAIL). nail_guard_swing_off: the election alone reads none, and the host elects the swing's
+// syncer (FAIL). nail_guard_hold_off: only the holds skip the nail, and the host drives the box for the client (FAIL).
 bool IsNailGuardArm();
 
 // The dupe_on_rejoin red, on the rejoined client only: the host's replay pieces are answered as lacking with no lookup, so
