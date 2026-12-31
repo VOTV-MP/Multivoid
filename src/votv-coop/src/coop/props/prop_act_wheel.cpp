@@ -90,6 +90,7 @@ void AskOwed(void* wheel, uint32_t eid) {
 
 sg::Verdict PreWash(const sg::Call& c) {
     g_washing = nullptr;
+    if (K::IsClient() && coop::washer_reach::IsHostsDrop(c)) return sg::Verdict::Cancel;
     const float* const dirt = K::Linked() && c.object ? DirtOf(c.object) : nullptr;
     if (dirt) {
         g_before = *dirt;

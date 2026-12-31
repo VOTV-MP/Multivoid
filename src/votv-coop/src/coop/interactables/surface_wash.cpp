@@ -137,6 +137,8 @@ sg::Verdict OnPre(const sg::Call& call) {
     g_running = nullptr;
     coop::net::Session* const s = g_session.load(std::memory_order_acquire);
     const float* const clean = s && call.object ? CleanOf(call.object) : nullptr;
+    if (clean && s->connected() && s->role() == coop::net::Role::Client && coop::washer_reach::IsHostsDrop(call))
+        return sg::Verdict::Cancel;
     if (clean) {
         g_before = *clean;
         g_running = call.object;
