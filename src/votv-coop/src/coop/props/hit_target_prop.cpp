@@ -121,10 +121,13 @@ bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& ju
         why = "the struck point is off the prop";
         return false;
     }
-    // A jointed prop (a radiator, a TV, a fixture such as the secret wall) breaks by its health: the swing's damage runs on
-    // the host's copy, whose break reaches every copy as its joints (coop/props/prop_pry_sync). No copy is elected.
+    // A fixture piece still static (the secret wall) breaks by its health: the swing's damage runs on the host's copy,
+    // whose break reaches every copy as its joints (coop/props/prop_pry_sync), and no copy is elected. Only that one:
+    // doDamage does nothing for a piece already loose, and a radiator or a security TV override it with an empty body,
+    // so a swing at any of those moves the prop like any other and takes the election below.
     static const bool fixtureOff = coop::config::ResolveFlag(coop::config_registry::rows::jointed_damage_off);
-    if (!fixtureOff && ue_wrap::prop_pry::HasJoints(ue_wrap::prop_pry::KindOf(prop))) {
+    if (!fixtureOff && ue_wrap::prop_pry::KindOf(prop) == ue_wrap::prop_pry::Kind::Fixture &&
+        ue_wrap::prop::IsStatic(prop)) {
         const bool ran = ue_wrap::prop_pry::CallDoDamage(prop, judged.damage);
         UE_LOGI("hit_target_prop: slot %u's swing at jointed eid=%u: %.1f damage on the host's copy (ran=%d)",
                 static_cast<unsigned>(slot), static_cast<unsigned>(eid), judged.damage, ran ? 1 : 0);

@@ -42,7 +42,8 @@ namespace PP = ue_wrap::prop_pry;
 UE_FACT_FN(kRowCrowbarOpen, "prop_pry_sync", nullptr, L"crowbarOpen", AnyClass);
 constexpr int kTagPry = 0x50505259;  // 'PPRY'
 // A jointed prop's damage: its health and its break are the host's. A client's copy runs none of it; a client's swing
-// reaches the host as a hit intent, whose host half runs this on the host's copy (coop/props/hit_target_prop).
+// reaches the host as a hit intent, whose host half runs this on the host's copy of a static fixture piece alone
+// (coop/props/hit_target_prop).
 UE_FACT_FN(kRowDoDamage, "prop_pry_sync", L"prop_asologoPiece_C", L"doDamage", Declared);
 constexpr int kTagDamage = 0x50504447;  // 'PPDG'
 
