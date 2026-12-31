@@ -68,7 +68,7 @@ namespace SW = ue_wrap::swinger;
 namespace RV = coop::rig_verdict;
 namespace D  = coop::director;
 
-constexpr int   kPickRoutes      = 6;      // the nearest lids whose route is asked
+constexpr int   kPickRoutes      = 24;     // routes asked at most; a New Game's guest stands far off, so near says little
 constexpr float kRouteEndReachCm = 160.f;  // a route that ends further from the lid reaches no lid
 constexpr float kReachCm         = 130.f;  // the director's stop distance from the lid, level
 constexpr int   kWalkDeadlineS   = 300;    // a long first walk from a New Game start
@@ -139,24 +139,27 @@ bool ReadWord() {
     return true;
 }
 
-// The steady lid with a lane key whose NavMesh route is shortest among the nearest few: one walk of the object array.
+// The steady lid with a lane key whose NavMesh route is shortest: one walk of the object array, a line per lid.
 bool PickLid(void* player, const char*& why) {
     ue_wrap::FVector me{};
     if (!E::TryGetActorLocation(player, me)) { why = "the player's location could not be read"; return false; }
-    why = "no steady door that turns only by hand among the nearest few that a route reaches";
+    why = "a route reaches no steady door that turns only by hand";
     std::vector<std::pair<float, void*>> found;
+    int notByHand = 0, noKey = 0;
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* const o = R::ObjectAt(i);
         if (!o || !R::IsLive(o) || !coop::dev::toggle_drill::IsSteadyLid(o)) continue;
         if (R::NameStartsWith(R::NameOf(o), L"Default__") || !PR::GetStaticMesh(o)) continue;   // a lid has a mesh
         bool byHand = false;
-        if (!SW::TryReadTurnsOnlyByHand(o, byHand) || !byHand) continue;
+        if (!SW::TryReadTurnsOnlyByHand(o, byHand) || !byHand) { ++notByHand; continue; }
         ue_wrap::FVector at{};
-        if (coop::interactable_sync::ContainerKey(o).empty() || !E::TryGetActorLocation(o, at)) continue;
+        if (coop::interactable_sync::ContainerKey(o).empty() || !E::TryGetActorLocation(o, at)) { ++noKey; continue; }
         found.emplace_back(std::hypot(at.X - me.X, at.Y - me.Y, at.Z - me.Z), o);
     }
     std::sort(found.begin(), found.end());
+    UE_LOGI("[TWO-HANDS] still sees %d steady door(s) that turn only by hand; left out: %d that turn otherwise, %d without a key",
+            static_cast<int>(found.size()), notByHand, noKey);
     if (static_cast<int>(found.size()) > kPickRoutes) found.resize(kPickRoutes);
     float best = 1e30f;
     for (const auto& f : found) {
@@ -165,7 +168,10 @@ bool PickLid(void* player, const char*& why) {
             !E::TryGetActorLocation(f.second, centre))
             continue;
         float len = 0.f;
-        if (!D::RouteInLegs(player, me, centre, kRouteEndReachCm, &len) || len >= best) continue;
+        const bool routed = D::RouteInLegs(player, me, centre, kRouteEndReachCm, &len);
+        UE_LOGI("[TWO-HANDS] still asks lid at (%.0f, %.0f, %.0f), %.0f cm off: %s, %.0f cm", centre.X, centre.Y, centre.Z,
+                f.first, routed ? "a route" : "no route", len);
+        if (!routed || len >= best) continue;
         best = len;
         g_lid.Set(f.second);
     }
