@@ -107,6 +107,7 @@ FAMILY_FILES = [
     "src/coop/dispatch/event_dispatch_cheat.cpp",
     "src/coop/dispatch/event_dispatch_kerfur_command.cpp",
     "src/coop/dispatch/event_dispatch_atv_part.cpp",
+    "src/coop/dispatch/event_dispatch_wash.cpp",
     "src/coop/dispatch/event_dispatch_shots.cpp",
     "src/coop/dispatch/event_dispatch_bury.cpp",
     "src/coop/dispatch/event_dispatch_wisp.cpp",
