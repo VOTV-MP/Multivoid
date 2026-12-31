@@ -21,15 +21,14 @@
 
 namespace coop::element {
 
-// The readable portable identity of `actor`, or "" when it has none. Diagnosis-facing: this is what
-// goes in the log beside the wire token. THE RULE is recursive, total and structural:
+// The readable portable identity of `actor`, or "" when it has none: what goes in the log beside the wire token. THE RULE
+// is recursive, total and structural (the key wins the name: a level-placed anchor is replaced by its save-loaded twin):
 //
 //   portable(a) = a is a CHILD ACTOR -> portable(parent(a)) + "/" + <component name>
 //                 Key(a) != None     -> "k:" + <Key>              // tried FIRST; save-persisted
 //                 RF_WasLoaded(a)    -> "n:" + <UObject name>     // baked into the cooked level
+//                 a synced creature  -> "e:" + <element id>       // for its child actors only, never for itself
 //                 otherwise          -> ""                        // NO identity; never a guess
-//
-// The key wins the name because a level-placed anchor is replaced by its save-loaded twin mid-load.
 //
 // Uniqueness is STRUCTURAL rather than measured: UE requires component names to be unique within an
 // actor, so two children of one parent differ by component and two children of different parents
@@ -39,10 +38,10 @@ namespace coop::element {
 std::wstring PortableIdentity(void* actor);
 
 // The wire form: "mv_" + 16 lowercase hex of FNV-1a-64 over the readable identity. 19 characters,
-// so it fits the 31-char WireKey with room to spare, and it is derived by pure computation: two
-// peers with the same world produce the same token without exchanging anything. "" when the actor
-// has no portable identity. Game thread, like PortableIdentity, whose `ParentActorOf` resolves a
-// weak pointer against GUObjectArray and so needs the engine held still.
+// so it fits the 31-char WireKey with room to spare, and it is derived by computation: two peers with
+// the same world produce the same token from nothing exchanged, but for the element id of a synced
+// creature, which the host hands out. "" when the actor has no portable identity. Game thread, like
+// PortableIdentity, whose `ParentActorOf` resolves a weak pointer against GUObjectArray and so needs the engine held still.
 //
 // The prefix is deliberate and diagnosable: a `mv_` key in a log is OURS, an `rk_` or `cs_` key is
 // prop_synth_key's, and anything else is the game's. Note the contrast with prop_synth_key's `rk_`,

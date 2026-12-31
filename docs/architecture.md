@@ -153,8 +153,9 @@ Keyed devices need a second name. The game persists a `Key` on the objects the s
 mints a random one per process for the rest, so a door both peers loaded can carry two different
 keys. The interactable lanes address those by a **portable identity** both peers derive
 independently (`coop/element/portable_identity`): a child actor is its parent's identity plus its
-component name, a level-baked actor is its object name, a top-level runtime actor is its key. The
-game's own key is never written.
+component name, a level-baked actor is its object name, a top-level runtime actor is its key. A synced
+creature with no key and no loaded name lends its children its element id `[?]`. The game's own key is
+never written.
 
 ## The join
 

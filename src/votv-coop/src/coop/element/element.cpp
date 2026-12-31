@@ -12,7 +12,9 @@
 
 #include "coop/element/element.h"
 
+#include "coop/element/object_scan_hub.h"
 #include "coop/element/registry.h"
+#include "ue_wrap/actors/kerfur.h"
 #include "ue_wrap/core/reflection.h"
 
 #include <atomic>
@@ -70,6 +72,11 @@ void Element::SetActor(void* a, ue_wrap::reflection::SlotId slot) {
         !g_registryShuttingDown.load(std::memory_order_acquire)) {
         Registry::Get().NoteActorRebind(m_id, old, a, m_slot);
     }
+    // A creature's child actor is keyed by the creature's element id (portable_identity), and an index reads a key again
+    // only at a full pass: one is asked for as a kerfur, whose camera an index holds, takes its actor. The request is a
+    // flag the next pass start takes, so many binds are one pass, and a mirror bound here is registered by then.
+    if (m_type == ElementType::Npc && a && (old != a || oldSerial != m_slot.serial) && ue_wrap::kerfur::IsKerfurActor(a))
+        scan_hub::RequestFullPass();
 }
 
 Element::~Element() {

@@ -3,6 +3,10 @@
 
 #include "coop/element/portable_identity.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/element/element.h"
+#include "coop/element/registry.h"
 #include "ue_wrap/actors/prop.h"        // GetInteractableKeyString (the generic Key read)
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -38,6 +42,17 @@ bool WasLoaded(void* obj) {
             kRfWasLoaded) != 0;
 }
 
+// The anchor of a synced creature that has neither a key nor a loaded name: its element id, which the host hands out
+// and every peer binds. Empty for any other actor. [dev] kerfur_camera_key_off takes this anchor away.
+std::wstring CreatureAnchor(void* actor) {
+    static const bool off = coop::config::ResolveFlag(::coop::config_registry::rows::kerfur_camera_key_off);
+    if (off) return std::wstring();
+    const ElementId eid = Registry::Get().EidForActor(actor);
+    const Element* const element = Registry::Get().Get(eid);
+    if (!element || element->GetType() != ElementType::Npc) return std::wstring();
+    return L"e:" + std::to_wstring(eid);
+}
+
 }  // namespace
 
 std::wstring PortableIdentity(void* actor) {
@@ -67,7 +82,10 @@ std::wstring PortableIdentity(void* actor) {
                 anchor = L"k:" + key;
             } else if (WasLoaded(cur)) {
                 anchor = L"n:" + R::ToString(R::NameOf(cur));
-            } else {
+            } else if (!suffix.empty()) {
+                anchor = CreatureAnchor(cur);   // a creature's child only, never the creature itself
+            }
+            if (anchor.empty()) {
                 // NO IDENTITY -- and say so loudly ONCE per class rather than returning a guess.
                 // Two different things land here and the log must not hide either: an actor whose
                 // Key really is None, and an actor of a class `ue_wrap::prop::GetInteractableKey`

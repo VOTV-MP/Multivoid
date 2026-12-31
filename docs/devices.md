@@ -38,8 +38,8 @@ applied as a `SHADOW MISS`, and sends nothing. A door is sent again where its sw
 The key is the game's own for the save-persisted instances and a portable identity computed
 by both peers for the rest (`coop/element/portable_identity`): the game mints a random key per
 process for anything the save does not keep, so a child actor is named by its parent plus its
-component name and a level-baked actor by its object name. Before that, half the doors, lights
-and containers in a world were addressable only by the peer that loaded them.
+component name (a synced creature with no key lends its element id, as a kerfur does its camera, `[?]`) and
+a level-baked actor by its object name. Before that, half the doors, lights and containers in a world were addressable only by the peer that loaded them.
 
 Two modes. A device that reverts on its own, a door that auto-closes or a light group the game
 re-derives, is host-authoritative: the host's copy is the one that moves, and a client renders it.

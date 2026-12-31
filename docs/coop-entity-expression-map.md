@@ -359,7 +359,7 @@ at its spawn through the gate's window. A captured conversion prop is tracked bu
 broadcast is suppressed, so exactly one lane expresses it; the conversion's disc is an ordinary
 keyed prop, expressed where every fresh prop is. The eye camera both forms carry is a child actor,
 which the game itself excludes from its world-object universe; the identity layer excludes child
-actors at every surface for the same reason. `[V]`
+actors at every surface for the same reason. `[V]` The camera lanes still key it as a device: the walking form's by the creature's element id and `cam` (`e:<eid>/cam`, hashed; `coop/element/portable_identity`) `[?]`.
 
 The id is RELEASED when the kerfur dies for good rather than converts, at the seams that can
 decide that: the conversion converge, on each branch where the verb destroyed the old form and no
@@ -565,7 +565,7 @@ Every place two seams can express one actor, and what deduplicates it:
 | the creature and world actor lanes on one birth | disjoint allowlists; one spawn catch parts them at its drain `[?]` |
 | a nested deferred spawn stealing a pending id in the post observer | correlation on the parameter pointer `[V]` |
 | a client's own conversion of a kerfur, and the host's | none of a client's exists: its gate refuses the verb and asks, so the host's is the one conversion `[V]` (`kerfur_convert_drill`); for a gamer or coloured kerfur's box the verb is its own `actionOptionIndex` at the turn-on action `[?]` |
-| the kerfur's eye camera and the whole prop identity universe | child actors are excluded at six surfaces `[V]`; the base computer's five loose parts alone are not: each machine writes the same key on its own five and the host enrols them (`coop/props/named_child`) `[V]` (`pc_parts_drill`), its own destroy of one crosses as any prop's does, a guest's does not, and a joiner's that no row claimed goes with the sweep `[V]` (`=gone`) |
+| the kerfur's eye camera and the whole prop identity universe | its key in the camera lanes on the walking form is `e:<eid>/cam`, hashed, the same on every peer `[?]`; child actors are excluded at six surfaces `[V]`; the base computer's five loose parts alone are not: each machine writes the same key on its own five and the host enrols them (`coop/props/named_child`) `[V]` (`pc_parts_drill`), its own destroy of one crosses as any prop's does, a guest's does not, and a joiner's that no row claimed goes with the sweep `[V]` (`=gone`) |
 | a joiner's save-loaded anchored hook and the host's replay of the same hook | the host mints the save key, and the joiner skips a key the game already resolves `[V]` |
 | a level-placed hook variant, which attaches itself on every peer | it is not in the lane's class table, and the owner's own field can never name it `[V]` |
 | a conversion's fresh prop and the generic spawn seams | the captured form is tracked and its broadcast suppressed `[V]` |
