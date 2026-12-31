@@ -519,6 +519,8 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
 
 uint32_t AppliedCanonicals() { return g_canonicalsApplied; }
 
+bool Told(uint32_t eid) { return g_shadow.count(eid) && !g_canonRetry.count(eid); }
+
 void OnDisconnect() {
     g_canonicalsApplied = 0;
     g_shadow.clear();

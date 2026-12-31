@@ -5,7 +5,9 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/element/bind_wait.h"
 #include "coop/element/registry.h"
+#include "coop/interactables/floppybox_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/host_world_settle.h"
@@ -41,22 +43,21 @@ constexpr const char* kHead    = "[FLOPPYFILL-DRILL] ";
 constexpr int      kDiscs     = 2;
 constexpr uint64_t kTickMs    = 200;
 constexpr uint64_t kBoundMs   = 60000;   // a step's bound; past it, INVALID
-constexpr int      kReadTicks = 30;      // CLIENT: ticks its copy stands before it is read, six of the lane's sweeps
 
 bool On() {
     static const bool on = coop::config::ResolveEnum(::coop::config_registry::rows::floppy_fill_drill) == "run";
     return on;
 }
 
-// HOST: Arm, Bound (its box has an eid), Report, Done. CLIENT: Arm, Bound (its copy stands), Read, Done.
-enum class Step : uint8_t { Arm, Bound, Read, Report, Done };
+// HOST: Arm, Bound (its box has an eid), Told (the lane has sent its discs), Report, Done.
+// CLIENT: Arm, Bound (its copy stands), Read (the host's told line, and no canonical of the box held back), Done.
+enum class Step : uint8_t { Arm, Bound, Told, Read, Report, Done };
 Step g_step = Step::Arm;
 uint64_t g_stepMs = 0;
-int g_ticks = 0;
 void* g_box = nullptr;      // HOST: the box, unbound until its eid stands
 uint32_t g_eid = coop::element::kInvalidId;
 
-void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); g_ticks = 0; }
+void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return ::GetTickCount64() - g_stepMs > kBoundMs; }
 std::string W(const std::string& s) { return kHead + s; }
 
@@ -114,6 +115,15 @@ void HostTick(coop::net::Session* s) {
         }
         UE_LOGI("%shost: box eid=%u holds %s", kHead, g_eid, Discs(g_box).c_str());
         DC::Say(W("host box=" + std::to_string(g_eid)));
+        Next(Step::Told);
+        return;
+    case Step::Told:
+        if (!coop::floppybox_sync::Told(g_eid)) {
+            if (Expired()) HostEnds(RV::Outcome::Invalid, "the host's lane never told its box");
+            return;
+        }
+        // The canonical of its first sight, if the lane sends one, is ahead of this line on the same lane.
+        DC::Say(W("host told=" + std::to_string(g_eid)));
         Next(Step::Report);
         return;
     case Step::Report: {
@@ -157,8 +167,17 @@ void ClientTick(uint8_t me) {
         Next(Step::Read);
         return;
     case Step::Read: {
-        if (++g_ticks < kReadTicks) return;
-        const std::string mine = Discs(coop::element::LivePropActor(g_eid));
+        // The host's line is behind the canonical; one that came before the box bound here is held until it has.
+        void* const box = coop::element::LivePropActor(g_eid);
+        if (!DC::SeenRestOf(W("host told="), &rest) || !box ||
+            coop::element::bind_wait::Holds(g_eid, static_cast<uint16_t>(coop::net::ReliableKind::FloppyBoxState))) {
+            if (Expired()) {
+                DC::Say(W("c1 void=the host's box was never told or bound"));
+                Next(Step::Done);
+            }
+            return;
+        }
+        const std::string mine = Discs(box);
         UE_LOGI("%sclient: its copy eid=%u holds %s", kHead, g_eid, mine.c_str());
         DC::Say(W("c1 read=" + mine));
         Next(Step::Done);

@@ -41,4 +41,8 @@ void OnDisconnect();
 // question for the late-join drill. Game thread.
 uint32_t AppliedCanonicals();
 
+// [dev] HOST: whether the lane holds box `eid` as told: it has seen it, and no refused canonical waits to be sent again.
+// A line said after this reads behind the box's canonical on the same lane. Read-only, for the fill drill. Game thread.
+bool Told(uint32_t eid);
+
 }  // namespace coop::floppybox_sync
