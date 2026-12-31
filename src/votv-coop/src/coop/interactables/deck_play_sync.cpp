@@ -6,7 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/interactables/desk_input_sync.h"
 #include "coop/interactables/desk_snd_fx.h"
-#include "coop/interactables/signal_sync.h"  // RowIdentity
+#include "coop/interactables/signal_sync.h"  // RowIdentity, SetRowAppliedListener
 #include "coop/net/session.h"
 
 #include "ue_wrap/desk/console_desk.h"
@@ -213,6 +213,7 @@ void ApplyPlay(const coop::net::PlayDeckEventPayload& p, int32_t index, uint8_t 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    coop::signal_sync::SetRowAppliedListener(&OnSignalAppended);
 }
 
 void Tick() {

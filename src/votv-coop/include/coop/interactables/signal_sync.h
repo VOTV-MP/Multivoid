@@ -46,6 +46,10 @@ bool Settled();
 // may not hash to on this one; its own content's when it was not received. 0 when there is no such row. Game thread.
 uint64_t RowIdentity(int32_t index);
 
+// Called after each row from another peer the game took, in the same call; one listener, the deck's play that waits for its
+// row (coop/interactables/deck_play_sync). Game thread.
+void SetRowAppliedListener(void (*fn)());
+
 // Slot teardown (roster row transition): drop the leaver's half-assemblies +
 // seed bracket so a recycled occupant can never inherit them.
 void OnDisconnectSlot(int peerSlot);
