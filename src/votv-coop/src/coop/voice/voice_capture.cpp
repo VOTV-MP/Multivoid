@@ -23,6 +23,7 @@ constexpr int kPttReleaseFrames = 5;          // ~100 ms (SVC)
 constexpr int kVoiceDeactivationFrames = 25;  // ~500 ms (SVC)
 constexpr float kLowestDb = -127.0f;
 constexpr float kVoiceLikely = 0.5f;          // the suppressor's voice probability that may open the open mic
+constexpr size_t kSourceRecord = 30000;       // [dev] how many frames of a testSource are recorded
 static_assert(NoiseSuppressor::kSamples == kFrameSamples);
 
 float PeakDb(const int16_t* s, int n) {
@@ -92,12 +93,18 @@ bool Capture::Start(const CaptureConfig& cfg) {
         toneCarryMs_ = 0.0;
         toneFrames_ = 0;
         testRecord_.clear();
-        if (!cfg.testSamples.empty()) {   // [dev] a clip is taken as a microphone is, so it needs the model
+        if (cfg.testSource) {   // [dev] a source's frames are taken as a microphone's are, so they need the model
+            testRecord_.reserve(kSourceRecord);
+            LoadSuppressor(cfg.noiseSuppression);
+        } else if (!cfg.testSamples.empty()) {   // [dev] a clip is taken as a microphone is, so it needs the model
             testRecord_.reserve((cfg.testSamples.size() + kFrameSamples - 1) / kFrameSamples);
             LoadSuppressor(cfg.noiseSuppression);
         }
         running_ = true;
-        UE_LOGI("voice_capture: TONE mode (%d Hz synth, %d ms on %d ms off; no device)", cfg.toneHz, cfg.toneOnMs, cfg.toneOffMs);
+        if (cfg.testSource)
+            UE_LOGI("voice_capture: TONE mode (a drill's source in the sine's place; no device)");
+        else
+            UE_LOGI("voice_capture: TONE mode (%d Hz synth, %d ms on %d ms off; no device)", cfg.toneHz, cfg.toneOnMs, cfg.toneOffMs);
         return true;
     }
 
@@ -255,7 +262,7 @@ void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
     // would be taken for the room.
     int16_t samples[kFrameSamples];
     std::memcpy(samples, mic, sizeof(samples));
-    const bool sine = toneMode_ && cfg_.testSamples.empty();
+    const bool sine = toneMode_ && cfg_.testSamples.empty() && !cfg_.testSource;
     const bool suppressing = !sine && suppressor_.Running() && suppress_.load(std::memory_order_relaxed);
     const float voiceLikely = suppressing ? suppressor_.Process(samples) : 1.0f;
     if (record) {
@@ -387,6 +394,11 @@ void Capture::TickTone() {
     while (elapsed >= 20.0) {
         elapsed -= 20.0;
         int16_t buf[kFrameSamples];
+        if (cfg_.testSource) {   // [dev] the source fills the frame in the sine's place
+            cfg_.testSource(buf);
+            ProcessFrame(buf, testRecord_.size() < kSourceRecord ? &testRecord_.emplace_back() : nullptr);
+            continue;
+        }
         if (!cfg_.testSamples.empty()) {   // [dev] the clip in place of the sine, its last frame padded, then silence
             const std::vector<int16_t>& clip = cfg_.testSamples;
             const size_t at = static_cast<size_t>(toneFrames_++) * kFrameSamples;

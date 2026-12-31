@@ -12,7 +12,7 @@
 // Threading: the miniaudio callback produces ENCODED frames into a fixed SPSC ring and the game
 // thread (voice_chat::Tick) consumes them. No engine access, no session access, no allocation
 // after Start. Test-tone mode skips the device: the game thread synthesizes and encodes at the
-// same cadence (a machine with no microphone), a drill's clip in place of the sine if given one.
+// same cadence (a machine with no microphone), a drill's clip or source function in place of the sine if given one.
 
 #pragma once
 
@@ -21,6 +21,7 @@
 
 #include <atomic>
 #include <cstdint>
+#include <functional>
 #include <string>
 #include <vector>
 
@@ -42,9 +43,12 @@ struct CaptureConfig {
     // dev: the noise drill's clip (coop/dev/noise_drill), with testTone: TickTone feeds these samples in place of the sine, once,
     // then silence, and the suppressor takes them as it takes a microphone. Empty: the sine.
     std::vector<int16_t> testSamples;
+    // dev: with testTone, fills one 20 ms frame (960 samples) in place of the sine and of testSamples. TickTone calls it on its
+    // thread for each frame, and the suppressor takes the frames as it takes a microphone's. Empty: none.
+    std::function<void(int16_t* frame)> testSource;
 };
 
-// [dev] What became of one 20 ms frame of CaptureConfig::testSamples.
+// [dev] What became of one 20 ms frame of CaptureConfig::testSamples or testSource.
 struct TestFrame {
     bool  sent = false;   // an audio frame left for it (the stop marker is none)
     float outRms = 0.f;   // the RMS of what the suppressor gave out for it, in int16 units (of the samples as they came with it off)
@@ -75,7 +79,8 @@ public:
     // Tone mode only: synthesize+encode pending 20 ms frames (20 ms cadence
     // accumulator). No-op when a real device is running.
     void TickTone();
-    // [dev] With testSamples: one entry for each frame of the clip fed so far, in order. TickTone's thread.
+    // [dev] One entry for each frame fed so far, in order: of testSamples' clip, or of testSource (its first 30000, ten
+    // minutes). TickTone's thread.
     const std::vector<TestFrame>& TestRecord() const { return testRecord_; }
     // [dev] Whether the noise model is loaded, in tone mode or with the device open. The starting thread.
     bool SuppressorRunning() const { return suppressor_.Running(); }
@@ -142,7 +147,7 @@ private:
     int64_t toneFrames_ = 0;  // 20 ms frames synthesized: where the burst cycle stands
     int64_t toneLastMs_ = 0;
     double  toneCarryMs_ = 0.0;
-    std::vector<TestFrame> testRecord_;   // [dev] sized at Start for the clip, filled by TickTone
+    std::vector<TestFrame> testRecord_;   // [dev] sized at Start for the clip or the source, filled by TickTone
 
     // SPSC ring (callback producer -> game-thread consumer).
     static constexpr uint32_t kRingSize = 16;  // power of two
