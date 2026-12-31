@@ -406,9 +406,9 @@ void HostTick(coop::net::Session& s) {
         if (!Settled(seated)) return Wait("no settled look at slot 1 standing");
         if (!Judge(Check::StandSeen, g_reading == 0, "slot 1 stands, and the host still sees it seated")) return;
         if (!g_sofa.Get() || !E::TryGetActorLocation(g_sofa.Get(), at)) return End(RV::Outcome::Invalid, "the sofa is gone");
-        void* const far = LayNear(me, at);
-        if (!far) return End(RV::Outcome::Invalid, "no second sofa could be laid far off");
-        g_far.Set(far);
+        void* const other = LayNear(me, at);
+        if (!other) return End(RV::Outcome::Invalid, "no second sofa could be laid far off");
+        g_far.Set(other);
         DG::Restart(g_settle);
         return Go(Step::FarRest);
     }
