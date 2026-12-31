@@ -1,6 +1,7 @@
 // coop/items/player_inventory_sync.cpp -- see coop/items/player_inventory_sync.h.
 
 #include "coop/items/player_inventory_sync.h"
+#include "coop/items/inventory_wait.h"  // the bound of a joiner's wait
 
 #include "player_profile_convert.h"
 #include "coop/items/player_profile_notices.h"
@@ -63,15 +64,19 @@ Clock::time_point g_lastHostTick{};
 
 // Host: the count a reader waits on rising (ProfilesReceived). Game thread.
 uint32_t g_profilesReceived  = 0;
-// Host: since when each slot's stored profile has waited for its conversion, and whether that was said; and since when it
-// has waited to be opened at all, past kOpenBound of which the joiner starts with the kit.
+// Host: since when each slot's stored profile has waited for its conversion, and whether that was said; and its wait to
+// be read at all, past the bound of which (coop/items/inventory_wait) the joiner starts with the kit.
 struct Waiting {
     Clock::time_point since{};
     bool said = false;
-    Clock::time_point busySince{};
+    coop::inventory_wait::OpenWait open;
 };
 Waiting g_waiting[coop::net::kMaxPeers];
-constexpr auto kOpenBound = std::chrono::seconds(30);
+
+// Another world is hosted: a wait counts from nothing again.
+void ForgetWaits(uint32_t) {
+    for (Waiting& w : g_waiting) w = {};
+}
 
 // The consumers of the received profiles (SubscribeProfileArrived); added once at install, game thread.
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
@@ -281,7 +286,8 @@ void HostPersistTick(coop::net::Session* s) {
     g_lastHostTick = now;
     // Added here, on the game thread, ahead of the first conversion.
     static const bool s_worlds =
-        coop::player_profile_store::SubscribeWorldChanged(&coop::player_profile_convert::ForgetWorld);
+        coop::player_profile_store::SubscribeWorldChanged(&coop::player_profile_convert::ForgetWorld) &&
+        coop::player_profile_store::SubscribeWorldChanged(&ForgetWaits);
     (void)s_worlds;
     for (int slot = 1; slot < coop::net::kMaxPeers; ++slot) {
         // The connect-edge push: once a slot is connected and its GUID has arrived (carried in the join), send it its
@@ -612,18 +618,15 @@ bool SendInventoryToSlot(int peerSlot) {
     const PS::Found found = PS::Get(guid, blob);
     // The loaded save's set is not reachable yet, or this player's file cannot be opened: the joiner waits, asked again by
     // the next second's push; past the bound they are held back for this world and start with the kit.
-    Clock::time_point& busySince = g_waiting[peerSlot].busySince;
+    coop::inventory_wait::OpenWait& open = g_waiting[peerSlot].open;
     if (found == PS::Found::Busy) {
-        const Clock::time_point now = Clock::now();
-        if (busySince == Clock::time_point{}) {
-            busySince = now;
+        if (!open.Started())
             UE_LOGI("player_inventory: slot %d guid=%s -- the stored inventory cannot be opened yet, waiting", peerSlot,
                     guid.c_str());
-        }
-        if (now - busySince < kOpenBound) return false;
+        if (!open.Over(Clock::now())) return false;
         PS::HoldBack(guid, PS::Why::CannotOpen);
     } else {
-        busySince = {};
+        open.Clear();
     }
     bool usable = false;
     if (found == PS::Found::Yes) {
