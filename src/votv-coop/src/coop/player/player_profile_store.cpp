@@ -50,6 +50,7 @@ struct Held {
 };
 std::unordered_map<std::string, Held> g_held;
 std::unordered_set<std::string> g_keepSaid;     // the copy of their old profile failed: said once
+bool g_holdRecordBusy = false;   // [dev] a drill's hold on the save's record
 
 // The world kept: what is held belongs to ONE loaded world, and a new serial of the lineage means another world took
 // this one's place, as old as its save, so the profiles to go with it are the files', not the ones held before.
@@ -205,6 +206,7 @@ bool SetAmender(AmendFn fn) {
 
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
     const bool ours = See();
+    if (g_holdRecordBusy && guid == kPaidAwardsId) return Found::Busy;
     const auto it = g_held.find(guid);
     const std::vector<uint8_t>* const held = it != g_held.end() ? &it->second.blob : nullptr;
     const Found found = g_world.Get(StoredBySaves(/*quiet=*/false), ours, guid, held, outBlob);
@@ -322,6 +324,8 @@ bool DropHeld(const std::string& id) {
     if (it != g_held.end()) g_held.erase(it);
     return true;
 }
+
+void HoldRecordBusy(bool on) { g_holdRecordBusy = on; }
 
 }  // namespace dev
 

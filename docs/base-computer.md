@@ -44,8 +44,8 @@ As a pay joins that record while a guest is connected, everyone reads in the hin
 achievement's or advancement's name as each player's own game shows it, and the points. A duplicate, a host alone and a
 player who has left say nothing, and a joiner gets no earlier line.
 
-`[V]` `coop/dev/award_drill` (arms `achievement`, `advancement`, `save`; reds `award_share_off`,
-`award_table_off`, `award_record_off`, `award_save_off`).
+`[?]` `coop/dev/award_drill` (arms `achievement`, `advancement`, `save`, `busy`; reds `award_share_off`,
+`award_table_off`, `award_record_off`, `award_save_off`, `award_owed_off`).
 
 ### The upgrades
 

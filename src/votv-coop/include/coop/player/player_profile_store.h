@@ -174,6 +174,8 @@ bool ReadFile(const std::string& id, std::vector<uint8_t>& out, bool* setStands)
 // [dev] Drops what is held of `id`, so the next Get reads the file; false, and nothing dropped, while bytes of it have
 // still to be written. Game thread.
 bool DropHeld(const std::string& id);
+// [dev] While on, Get of kPaidAwardsId answers Busy. Game thread.
+void HoldRecordBusy(bool on);
 }  // namespace dev
 
 }  // namespace coop::player_profile_store

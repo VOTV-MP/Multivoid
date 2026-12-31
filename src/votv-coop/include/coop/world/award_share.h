@@ -57,6 +57,7 @@ struct Counts {
     uint32_t duplicates = 0;  // HOST: an award already paid in this save, not paid again
     uint32_t refused = 0;     // HOST: a claim of no entry of the game's
     uint32_t claimed = 0;     // CLIENT: an award claimed of the host
+    uint32_t shown = 0;       // lines of who earned one, said on this machine
 };
 Counts Read();
 
@@ -67,6 +68,13 @@ bool InFile(ue_wrap::awards::Kind kind, const std::wstring& name, bool* setBesid
 // [dev] The parsed record and the held blob are dropped, so the next pay or claim reads the file; false while something of
 // the record has still to be written or to join it.
 bool Drop();
+// [dev] What waits for the record: the host's own pays, and the claims.
+void Waiting(int* own, int* claims);
+// [dev] The record has answered for this world, and whether the parsed list holds the award's line.
+bool Answered();
+bool Listed(ue_wrap::awards::Kind kind, const std::wstring& name);
+// [dev] The last line of who earned one that this machine said.
+std::string LastShown();
 }  // namespace dev
 
 }  // namespace coop::award_share

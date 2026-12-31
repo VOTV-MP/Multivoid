@@ -7,7 +7,9 @@
 #include "coop/dev/drill_chat.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/player/player_profile_store.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/profile_world_saves.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/award_share.h"
 
@@ -22,32 +24,35 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
+#include <cstdlib>
 #include <string>
 #include <vector>
 
 namespace coop::dev::award_drill {
 namespace {
 
-namespace AS = coop::award_share;
-namespace AW = ue_wrap::awards;
-namespace DC = coop::dev::drill_chat;
-namespace N  = coop::net;
-namespace R  = ue_wrap::reflection;
-namespace RV = coop::rig_verdict;
+namespace AS  = coop::award_share;
+namespace AW  = ue_wrap::awards;
+namespace DC  = coop::dev::drill_chat;
+namespace N   = coop::net;
+namespace PS  = coop::player_profile_store;
+namespace PWS = coop::profile_world_saves;
+namespace R   = ue_wrap::reflection;
+namespace RV  = coop::rig_verdict;
 
 constexpr const char* kVerdict = "award";
 constexpr const char* kHead = "[AWARD-DRILL] ";
 constexpr const char* kC = "[AWARD-DRILL] C ";
 constexpr const char* kH = "[AWARD-DRILL] H ";
-constexpr uint64_t kStepBoundMs = 120000;
-constexpr uint64_t kSettleMs = 5000;     // a claim the host has not paid by then was refused or never made
-constexpr int kMaxTarget = 200;          // an entry of more steps is not picked
+constexpr uint64_t kStepBoundMs = 120000;   // an event that never comes: INVALID, never a verdict of the lane
+constexpr int kMaxTarget = 200;             // an entry of more steps is not picked
 
-enum class Mode : uint8_t { Off, Achievement, Advancement, Save };
+enum class Mode : uint8_t { Off, Achievement, Advancement, Save, Busy };
 Mode TheMode() {
     static const Mode m = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::award_drill);
-        return v == "achievement" ? Mode::Achievement : v == "advancement" ? Mode::Advancement : v == "save" ? Mode::Save : Mode::Off;
+        return v == "achievement" ? Mode::Achievement : v == "advancement" ? Mode::Advancement : v == "save" ? Mode::Save
+               : v == "busy" ? Mode::Busy : Mode::Off;
     }();
     return m;
 }
@@ -56,17 +61,21 @@ AW::Kind TheKind() { return TheMode() == Mode::Advancement ? AW::Kind::Advanceme
 std::atomic<N::Session*> g_session{nullptr};
 int g_step = 0;
 uint64_t g_stepAt = 0;
-AW::Entry g_pick;
+bool g_linesSaid = false;   // client: answered the host's question about its lines
+AW::Entry g_pick;           // the entry slot 1 completes; in the busy arm, the host's
+AW::Entry g_pickClaim;      // busy: the entry slot 1 completes
 AS::Counts g_base{};
+uint32_t g_moved = 0;       // the claims' ends counted when the last completion was asked
+uint32_t g_written = 0;     // the world's saves before ours
 int32_t g_points = 0;
 
 void Next(int step) {
     g_step = step;
     g_stepAt = N::NowMs();
 }
-uint64_t InStep() { return N::NowMs() - g_stepAt; }
-bool Expired() { return InStep() > kStepBoundMs; }
+bool Expired() { return N::NowMs() - g_stepAt > kStepBoundMs; }
 void Ends(RV::Outcome o, const char* why) {
+    PS::dev::HoldRecordBusy(false);
     if (o == RV::Outcome::Pass) UE_LOGI("%sPASS: %s", kHead, why);
     else UE_LOGW("%s%s: %s", kHead, o == RV::Outcome::Fail ? "FAIL" : "INVALID", why);
     RV::Say(kVerdict, o, "%s", why);
@@ -92,32 +101,46 @@ bool Complete(void* me, const std::wstring& name) {
     return false;
 }
 
-// ---- the client: completes what the host names, once per line the host says ----
+std::string Narrow(const std::wstring& name) {
+    std::string s;
+    for (const wchar_t ch : name) s.push_back(static_cast<char>(ch));
+    return s;
+}
+
+// ---- the client: completes what the host names, once per line the host says, then says how many lines it showed ----
 
 void ClientTick(void* me) {
+    if (!g_linesSaid && DC::SeenHas(std::string(kH) + "ask lines")) {
+        g_linesSaid = true;
+        const uint32_t shown = AS::Read().shown;
+        UE_LOGI("%sclient: %u line(s) of who earned an award shown, the last: '%s'", kHead, shown, AS::dev::LastShown().c_str());
+        Say(kC, "lines " + std::to_string(shown));
+        return;
+    }
     std::string rest;
     if (!DC::SeenRestOf(std::string(kH) + "complete " + std::to_string(g_step + 1) + " ", &rest)) return;
     const std::wstring name(rest.begin(), rest.end());
+    const uint32_t before = AS::Read().claimed;
     const bool ok = AW::dev::Reopen(TheKind(), name) && Complete(me, name);
-    UE_LOGI("%sclient: '%s' completed (%d), claims so far %u", kHead, rest.c_str(), ok ? 1 : 0, AS::Read().claimed);
+    const bool claimed = AS::Read().claimed != before;
+    UE_LOGI("%sclient: '%s' completed (%d), claimed (%d)", kHead, rest.c_str(), ok ? 1 : 0, claimed ? 1 : 0);
     ++g_step;
-    Say(kC, "done " + std::to_string(g_step) + (ok ? " ok" : " no"));
+    Say(kC, "done " + std::to_string(g_step) + (!ok ? " no" : claimed ? " claimed" : " unclaimed"));
 }
 
 // ---- the host ----
 
-// Whether the record's file holds `name`.
-bool FileHolds(const std::wstring& name) { return AS::dev::InFile(TheKind(), name, nullptr); }
-
 // The entry of the fewest steps that pays, that this host has made no progress on and that its record's file does not hold
-// (an earlier run's record can stand beside the save).
-bool Pick() {
+// (an earlier run's record can stand beside the save); not `other`.
+bool Pick(AW::Entry& pick, const std::wstring& other) {
     std::vector<AW::Entry> all;
     if (!AW::Entries(TheKind(), all)) return false;
     bool found = false;
     for (const AW::Entry& e : all) {
-        if (e.award <= 0 || e.target <= 0 || e.target > kMaxTarget || e.listed || (found && e.target >= g_pick.target) || FileHolds(e.name)) continue;
-        g_pick = e;
+        if (e.award <= 0 || e.target <= 0 || e.target > kMaxTarget || e.listed || e.name == other ||
+            (found && e.target >= pick.target) || AS::dev::InFile(TheKind(), e.name, nullptr))
+            continue;
+        pick = e;
         found = true;
     }
     return found;
@@ -132,73 +155,166 @@ bool CallSave() {
            f.Set<bool>(L"overwriteSubsave", false) && ue_wrap::Call(gm, f);
 }
 
-// Slot 1's completion number `n`: 1 done, 0 not yet, -1 the arm is over.
-int ClientDone(int n) {
-    std::string rest;
-    if (!DC::SeenRestOf(std::string(kC) + "done " + std::to_string(n) + " ", &rest)) {
-        if (Expired()) return Ends(RV::Outcome::Invalid, "slot 1 never answered"), -1;
-        return 0;
-    }
-    if (rest != "ok") return Ends(RV::Outcome::Invalid, "slot 1 could not complete the entry"), -1;
-    return 1;
+// How many claims and pays have ended one way or the other since the run began.
+uint32_t Moved() {
+    const AS::Counts c = AS::Read();
+    return (c.paid - g_base.paid) + (c.duplicates - g_base.duplicates) + (c.refused - g_base.refused);
 }
 
-std::string PickName() {
-    std::string s;
-    for (const wchar_t ch : g_pick.name) s.push_back(static_cast<char>(ch));
-    return s;
-}
-
-// The verdict: one pay of the award in all, and `duplicates` more completions that paid nothing.
-void Judge() {
+// The counts as they stand, in words.
+std::string Told() {
     int32_t now = 0;
     ue_wrap::economy::ReadPoints(&now);
     const AS::Counts c = AS::Read();
     char why[240];
-    std::snprintf(why, sizeof(why), "'%s' paid %u, not paid again %u, refused %u, balance %d from %d (the award %d)", PickName().c_str(),
-                  c.paid - g_base.paid, c.duplicates - g_base.duplicates, c.refused - g_base.refused, now, g_points, g_pick.award);
-    const bool pass = c.paid - g_base.paid == 1 && c.duplicates - g_base.duplicates == 1 && now == g_points + g_pick.award;
-    Ends(pass ? RV::Outcome::Pass : RV::Outcome::Fail, why);
+    std::snprintf(why, sizeof(why), "'%s' paid %u, not paid again %u, refused %u, balance %d from %d (the award %d)",
+                  Narrow(g_pick.name).c_str(), c.paid - g_base.paid, c.duplicates - g_base.duplicates,
+                  c.refused - g_base.refused, now, g_points, g_pick.award);
+    return why;
+}
+
+// `paid` pays, `duplicates` completions that paid nothing, none refused, and the balance up by `points`. Else FAIL at once.
+bool CountsHold(uint32_t paid, uint32_t duplicates, int32_t points) {
+    int32_t now = 0;
+    ue_wrap::economy::ReadPoints(&now);
+    const AS::Counts c = AS::Read();
+    if (c.paid - g_base.paid == paid && c.duplicates - g_base.duplicates == duplicates && c.refused == g_base.refused &&
+        now == g_points + points)
+        return true;
+    Ends(RV::Outcome::Fail, Told().c_str());
+    return false;
+}
+
+// Slot 1 is asked how many lines it showed once the pays are in: each pay's word left ahead of this question, in order.
+void AskLines() {
+    Say(kH, "ask lines");
+    Next(8);
+}
+
+// Slot 1's completion number `n`: true once it has completed and claimed. Ends the run when it did not.
+bool ClientDone(int n) {
+    std::string rest;
+    if (!DC::SeenRestOf(std::string(kC) + "done " + std::to_string(n) + " ", &rest)) {
+        if (Expired()) Ends(RV::Outcome::Invalid, "slot 1 never answered");
+        return false;
+    }
+    if (rest == "claimed") return true;
+    if (rest == "unclaimed") Ends(RV::Outcome::Fail, "slot 1 completed the entry and claimed nothing of the host");
+    else Ends(RV::Outcome::Invalid, "slot 1 could not complete the entry");
+    return false;
+}
+
+void Begin(N::Session& s, void* me) {
+    if (!s.IsSlotWorldReady(1)) {
+        if (Expired()) Ends(RV::Outcome::Invalid, "slot 1's world was never ready");
+        return;
+    }
+    if (!Pick(g_pick, L"")) return Ends(RV::Outcome::Invalid, "no entry pays that this host has made no progress on");
+    ue_wrap::economy::ReadPoints(&g_points);
+    g_base = AS::Read();
+    g_moved = 0;
+    UE_LOGI("%shost: '%s' named (%d points, %d step(s)), balance %d", kHead, Narrow(g_pick.name).c_str(), g_pick.award,
+            g_pick.target, g_points);
+    if (TheMode() != Mode::Busy) {
+        Say(kH, "complete 1 " + Narrow(g_pick.name));
+        return Next(1);
+    }
+    if (!Pick(g_pickClaim, g_pick.name)) return Ends(RV::Outcome::Invalid, "no second entry pays for slot 1");
+    if (!AS::dev::Drop()) return Ends(RV::Outcome::Invalid, "the record was owed something as the run began");
+    PS::dev::HoldRecordBusy(true);
+    if (!Complete(me, g_pick.name)) return Ends(RV::Outcome::Invalid, "the host could not complete the entry");
+    int own = 0, claims = 0;
+    AS::dev::Waiting(&own, &claims);
+    if (own != 1 || claims != 0) return Ends(RV::Outcome::Fail, "the host's own pay did not wait for the record");
+    Say(kH, "complete 1 " + Narrow(g_pickClaim.name));
+    Next(1);
 }
 
 void HostTick(N::Session& s, void* me) {
     switch (g_step) {
-    case 0:
-        if (!s.IsSlotWorldReady(1)) {
-            if (Expired()) Ends(RV::Outcome::Invalid, "slot 1's world was never ready");
+    case 0: return Begin(s, me);
+    case 1:   // slot 1 has completed and claimed
+        if (ClientDone(1)) Next(TheMode() == Mode::Busy ? 6 : 2);
+        return;
+    case 2: {   // the first claim has ended: its counter moved
+        if (Moved() == g_moved) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "the claim never reached an end");
             return;
         }
-        if (!Pick()) return Ends(RV::Outcome::Invalid, "no entry pays that this host has made no progress on");
-        ue_wrap::economy::ReadPoints(&g_points);
-        g_base = AS::Read();
-        UE_LOGI("%shost: '%s' named (%d points, %d step(s)), balance %d", kHead, PickName().c_str(), g_pick.award, g_pick.target, g_points);
-        Say(kH, "complete 1 " + PickName());
-        return Next(1);
-    case 1:
-        if (ClientDone(1) == 1) Next(2);
-        return;
-    case 2:   // the claim is on its way or paid
-        if (AS::Read().paid == g_base.paid && AS::Read().refused == g_base.refused && InStep() < kSettleMs) return;
-        if (AS::Read().paid == g_base.paid) return Judge();
+        if (!CountsHold(1, 0, g_pick.award)) return;
         if (TheMode() != Mode::Save) {
             if (!Complete(me, g_pick.name)) return Ends(RV::Outcome::Invalid, "the host could not complete the entry");
-            return Next(5);
+            if (CountsHold(1, 1, g_pick.award)) AskLines();
+            return;
         }
-        if (FileHolds(g_pick.name)) return Ends(RV::Outcome::Fail, "the record's file holds the award before the world was saved");
+        if (AS::dev::InFile(TheKind(), g_pick.name, nullptr))
+            return Ends(RV::Outcome::Fail, "the record's file holds the award before the world was saved");
+        g_written = PWS::Written();
         if (!CallSave()) return Ends(RV::Outcome::Invalid, "the game's save could not be called");
         return Next(3);
-    case 3:   // the save written: the record read again, and the entry completed a second time
-        if (InStep() < kSettleMs) return;
-        UE_LOGI("%shost: the world saved, the record's file holds the award: %d", kHead, FileHolds(g_pick.name) ? 1 : 0);
+    }
+    case 3: {   // the save written: the record's file read, what is held of it dropped, the entry completed again
+        if (PWS::Written() == g_written) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "the world was never saved");
+            return;
+        }
+        bool setBeside = false;
+        const bool inFile = AS::dev::InFile(TheKind(), g_pick.name, &setBeside);
+        UE_LOGI("%shost: the world saved, the record's file holds the award: %d, the set's record beside it: %d", kHead,
+                inFile ? 1 : 0, setBeside ? 1 : 0);
+        // The red writes no file and goes on: it has to fail at the second pay.
+        static const bool s_saveOff = coop::config::ResolveFlag(::coop::config_registry::rows::award_save_off);
+        if (!s_saveOff && (!inFile || !setBeside))
+            return Ends(RV::Outcome::Fail, "the saved world's set does not hold the award's line");
         if (!AS::dev::Drop()) return Ends(RV::Outcome::Invalid, "the record was not yet written");
-        Say(kH, "complete 2 " + PickName());
+        g_moved = Moved();
+        Say(kH, "complete 2 " + Narrow(g_pick.name));
         return Next(4);
+    }
     case 4:
-        if (ClientDone(2) == 1) Next(5);
+        if (ClientDone(2)) Next(5);
         return;
-    case 5:
-        if (InStep() >= kSettleMs) Judge();
+    case 5:   // the second claim has ended
+        if (Moved() == g_moved) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "the second claim never reached an end");
+            return;
+        }
+        if (CountsHold(1, 1, g_pick.award)) AskLines();
         return;
+    case 6: {   // busy: both stand waiting for the record; the hold ends then
+        if (AS::dev::Answered()) return Ends(RV::Outcome::Invalid, "the record was held back before both stood waiting");
+        if (Moved() != 0) return Ends(RV::Outcome::Fail, "a claim was judged while the record did not answer");
+        int own = 0, claims = 0;
+        AS::dev::Waiting(&own, &claims);
+        if (own != 1 || claims != 1) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "slot 1's claim never stood waiting");
+            return;
+        }
+        PS::dev::HoldRecordBusy(false);
+        return Next(7);
+    }
+    case 7: {   // busy: the record has answered
+        int own = 0, claims = 0;
+        AS::dev::Waiting(&own, &claims);
+        if (!AS::dev::Answered() || own || claims) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "the record never answered");
+            return;
+        }
+        if (!AS::dev::Listed(TheKind(), g_pick.name) || !AS::dev::Listed(TheKind(), g_pickClaim.name))
+            return Ends(RV::Outcome::Fail, "what waited for the record is not on its list");
+        if (CountsHold(2, 0, g_pick.award + g_pickClaim.award)) AskLines();
+        return;
+    }
+    case 8: {   // slot 1's lines: one for each pay told
+        std::string rest;
+        if (!DC::SeenRestOf(std::string(kC) + "lines ", &rest)) {
+            if (Expired()) Ends(RV::Outcome::Invalid, "slot 1 never said what it showed");
+            return;
+        }
+        const unsigned long shown = std::strtoul(rest.c_str(), nullptr, 10);
+        const std::string why = Told() + ", lines shown by slot 1: " + rest;
+        return Ends(shown == (TheMode() == Mode::Busy ? 2u : 1u) ? RV::Outcome::Pass : RV::Outcome::Fail, why.c_str());
+    }
     default: return;
     }
 }
@@ -220,11 +336,16 @@ void Tick() {
 }
 
 void OnDisconnect() {
+    PS::dev::HoldRecordBusy(false);
     g_session.store(nullptr, std::memory_order_release);
     g_step = 0;
     g_stepAt = 0;
+    g_linesSaid = false;
     g_pick = AW::Entry{};
+    g_pickClaim = AW::Entry{};
     g_base = AS::Counts{};
+    g_moved = 0;
+    g_written = 0;
     g_points = 0;
 }
 

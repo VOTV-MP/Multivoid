@@ -50,6 +50,7 @@ constexpr auto kAskEvery = std::chrono::seconds(1);   // how often a record that
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;   // the one attempt at the watch, made at Install
 Counts g_counts;
+std::string g_lastShown;   // the last line of who earned one that was said here
 
 // HOST: the awards this save has paid, as the record's lines ("a:<name>" / "v:<name>", lowercase).
 using Record = std::set<std::string>;
@@ -171,7 +172,10 @@ bool SayPaid(uint8_t slot, AW::Kind kind, const std::string& name, int32_t point
                                   : l10n::T("%1$s earned the advancement \"%2$s\": %3$d points for everyone");
     char line[256];
     l10n::Fmt(line, sizeof(line), words, nick.c_str(), what.c_str(), points);
-    coop::hint_feed::Say(line, coop::hint_feed::Kind::SharedWork);
+    if (coop::hint_feed::Say(line, coop::hint_feed::Kind::SharedWork)) {
+        ++g_counts.shown;
+        g_lastShown = line;
+    }
     return true;
 }
 
@@ -289,6 +293,9 @@ bool Judge(const Owed& o) {
 void Settle() {
     std::vector<Owed> owed;
     owed.swap(g_owed);
+    // The drill's red: what waited is dropped as the record answers, never judged.
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::award_owed_off);
+    if (s_off) return;
     bool changed = false;
     for (const Owed& o : owed) {
         if (o.claim) continue;
@@ -394,6 +401,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
         UE_LOGI("award_share: session end -- paid %u, paid before %u, refused %u, claimed %u", g_counts.paid, g_counts.duplicates,
                 g_counts.refused, g_counts.claimed);
     g_counts = Counts{};
+    g_lastShown.clear();
     g_tally.Clear();
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) Forget();
 }
@@ -416,6 +424,18 @@ bool Drop() {
     g_have = false;
     return true;
 }
+
+void Waiting(int* own, int* claims) {
+    *own = 0;
+    *claims = 0;
+    for (const Owed& o : g_owed) ++*(o.claim ? claims : own);
+}
+
+bool Answered() { return g_have; }
+
+bool Listed(AW::Kind kind, const std::wstring& name) { return g_paid.count(Line(kind, Ascii(name))) != 0; }
+
+std::string LastShown() { return g_lastShown; }
 
 }  // namespace dev
 
