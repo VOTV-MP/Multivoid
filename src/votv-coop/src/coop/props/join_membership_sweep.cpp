@@ -12,6 +12,7 @@
 #include "coop/dev/force_overdestroy_test.h"
 #include "coop/dev/join_window_pos_trace.h"  // the keyed-prop join-window position trace
 #include "coop/dev/pile_orphan_drill.h"      // [dev] the orphan drill reads the world at the sweep's two edges
+#include "coop/dev/pile_twin_drill.h"        // [dev] the twin drill judges the two bindings at the same edges
 #include "coop/dev/spawn_order_probe.h"
 #include "coop/element/element.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors, the dead-actor mirror-row census
@@ -169,6 +170,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
     }
     TakeComputerParts();
     coop::dev::pile_orphan_drill::NoteSweepBegin();  // [dev] the orphan drill's precondition (a latched bool read when off)
+    coop::dev::pile_twin_drill::NoteSweepBegin();    // [dev] the twin drill reads the bindings (a latched bool read when off)
     // The universe is what the host snapshot can express a binding for: keyed interactables and the
     // keyless trash lineage (a chip pile or a garbage clump at rest, eid-expressed). Any other
     // keyless actor (a pre-Init Aprop_C) is outside it and never swept.
@@ -501,6 +503,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
         g_claimTrackingActive = false;
         coop::pile_spawn_bind::Reset();
         coop::dev::pile_orphan_drill::NoteSweepDone(/*aborted=*/true);  // [dev] the orphans survive an aborted sweep
+        coop::dev::pile_twin_drill::NoteSweepDone();     // [dev] the twin drill starts its cleaning
         return;
     }
 
@@ -527,6 +530,7 @@ static void RunDivergenceSweep_(void* localPlayer) {
             "per-player state), %d unclaimed locals destroyed (client adopts host world)",
             inClass, claimedCount, sparedCount, static_cast<int>(doomed.size()));
     coop::dev::pile_orphan_drill::NoteSweepDone(/*aborted=*/false);  // [dev] the orphan drill's verdict (a latched bool read when off)
+    coop::dev::pile_twin_drill::NoteSweepDone();     // [dev] the twin drill starts its cleaning
     if (!heldUnbound.empty())
         UE_LOGI("join_membership_sweep:   %zu of them held natives the host never bound (past the completeness floor)",
                 heldUnbound.size());
@@ -617,6 +621,7 @@ void TickClientReconcile() {
             // The flake also shortens the reconcile window to the bound the header promises.
             coop::world_load_episode::NoteBracketFlake();
             coop::dev::pile_orphan_drill::NoteNoSweep();  // [dev] the orphan drill's INVALID: no sweep to judge (a latched bool read when off)
+            coop::dev::pile_twin_drill::NoteNoSweep();       // [dev] the twin drill's INVALID
         }
         return;  // zero cost when disarmed (the steady state)
     }

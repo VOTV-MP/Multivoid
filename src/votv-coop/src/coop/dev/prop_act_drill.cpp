@@ -271,7 +271,7 @@ const char* FirstWord(const Fit& f) { return f.fits ? "none" : PAH::TallyName(f.
 std::string CensusCheck(const Row& row, void* actor) {
     using coop::net::PropActFamily;
     const Fit pocket = CensusOf(actor, PropActFamily::Pocket), hold = CensusOf(actor, PropActFamily::Hold);
-    const bool useRow = row.verb == Verb::Use || row.verb == Verb::Soap;
+    const bool useRow = row.verb == Verb::Use;
     const Fit use = useRow ? CensusOf(actor, PropActFamily::Use) : Fit{};
     char buf[320];
     int n = std::snprintf(buf, sizeof buf, "census %s pocket=%d pocket_first=%s hold=%d hold_first=%s", row.name,

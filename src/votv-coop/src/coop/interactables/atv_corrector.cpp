@@ -178,6 +178,22 @@ void SetAxle(AtvEntry& e, const FVector& at, const FRotator& rot, bool leave) {
     if (DE::On()) DE::Note(DE::kAxle, ue_wrap::reflection::SlotIndexOf(e.actor), 1, before, 0.f, 0.f, 0.f, static_cast<int32_t>(Rig::AxleOffBrake(e.actor)));
 }
 
+// [dev] What the eject drill reads of the watched rig: each check of its parked mirror, kept for the last one.
+const void* g_watched = nullptr;
+dev::RestCheck g_restCheck;
+
+void NoteRestCheck(const AtvEntry& e, float dist, const FVector& at, const FRotator& rot, bool placed, bool past) {
+    if (!g_watched || e.actor != g_watched) return;
+    ++g_restCheck.seq;
+    if (placed) ++g_restCheck.places;
+    g_restCheck.placed = placed;
+    g_restCheck.pastEpisode = past;
+    g_restCheck.spent = e.restReplaces >= kRestMaxReplaces;
+    g_restCheck.distCm = dist;
+    g_restCheck.at = at;
+    g_restCheck.rot = rot;
+}
+
 }  // namespace
 
 // The corrector, called only on packet arrival for an ATV this peer does not author; there is
@@ -263,13 +279,24 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         e.stepping     = false;
         e.lastErrCm    = -1.f;
         if (braked && !e.axleSet) SetAxle(e, cur, curRot, axleRest);
-        if (dist <= kCorrDeadbandCm) return;  // in band and nobody moving it: touch nothing. The episode counter is not cleared here, since landing in band is the expected result of a re-place
-        if (now - e.lastRestPlaceMs > kRestEpisodeMs && (e.restReplaces < kRestMaxReplaces || dist > kRestSagCm)) e.restReplaces = 0;  // a new episode
-        if (e.restReplaces >= kRestMaxReplaces) return;   // already said our piece, below
+        if (dist <= kCorrDeadbandCm) {  // in band and nobody moving it: touch nothing. The episode counter is not cleared here, since landing in band is the expected result of a re-place
+            NoteRestCheck(e, dist, wirePos, wireRot, false, false);
+            return;
+        }
+        const bool past = now - e.lastRestPlaceMs > kRestEpisodeMs;
+        // [dev] atv_eject_after_red: a sagging copy starts a new episode like any other.
+        static const std::string s_after = coop::config::ResolveEnum(::coop::config_registry::rows::atv_eject_after_red);
+        static const bool s_limitRed = s_after == "limit" || s_after == "both";
+        if (past && (e.restReplaces < kRestMaxReplaces || dist > kRestSagCm || s_limitRed)) e.restReplaces = 0;  // a new episode
+        if (e.restReplaces >= kRestMaxReplaces) {   // already said our piece, below
+            NoteRestCheck(e, dist, wirePos, wireRot, false, past);
+            return;
+        }
         ++e.restReplaces;
         e.lastRestPlaceMs = now;
         if (!Cut(e.actor, wirePos, wireRot, FVector{}, FVector{}, braked)) return;   // put down still, as its author stands
         ++g_restPlaces;
+        NoteRestCheck(e, dist, wirePos, wireRot, true, past);
         if (e.restReplaces >= kRestMaxReplaces) {
             // The line names the class, not a subsystem, and points at the cheapest discriminator
             // first: ride height, the body's Z above the mean of its own rig bodies in the probe
@@ -366,6 +393,17 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
     WriteMirrorVelocity(e.actor, lin, wireAng, linAtRest);
     ++g_corrs;
 }
+
+namespace dev {
+
+void WatchRest(const void* actor) {
+    g_watched = actor;
+    g_restCheck = RestCheck{};
+}
+
+RestCheck LastRestCheck() { return g_restCheck; }
+
+}  // namespace dev
 
 Counters ReadCounters() {
     return Counters{ g_corrs, g_warps, g_stallWarps, g_restPlaces, g_slowSteps };

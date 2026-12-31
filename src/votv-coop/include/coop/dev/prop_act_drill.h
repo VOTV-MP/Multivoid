@@ -77,9 +77,9 @@ inline constexpr uint64_t kJudgeBoundMs = 30000;    // HOST: the done line to th
 inline constexpr const wchar_t* kCrowbar = L"/Game/objects/prop_crowbar.prop_crowbar_C";
 inline constexpr const wchar_t* kFood    = L"/Game/objects/prop_food.prop_food_C";
 
-// putObjectInventory2, Hold Object, actionOptionIndex 4, playerUsedOn, simulateDrop (the game's own drop of the hand's item,
-// as the drop key calls it: a native call that opens no request).
-enum class Verb : uint8_t { Pocket, Hold, Use, Soap, Drop };
+// putObjectInventory2, Hold Object, actionOptionIndex 4, simulateDrop (the game's own drop of the hand's item, as the drop
+// key calls it: a native call that opens no request).
+enum class Verb : uint8_t { Pocket, Hold, Use, Drop };
 
 // Where a consumed target ends, on the client's own copies: the inventory gains one of its class, the hand holds one
 // of its class, or nowhere (an eaten or used-up prop). Stays: the take bails (a full inventory) and the mirror and the
@@ -193,7 +193,7 @@ const Phase& Honest();   // prop_act_drill_honest.cpp
 const Phase& Snack();    // prop_act_drill_snack.cpp
 const Phase& Convert();  // prop_act_drill_convert.cpp
 // The phase of the seams drill, named by ini seams_drill=1 and not by this drill's row (coop/dev/seams_drill.h): one client's
-// take, drop, retake, pocket, soap and snack, with the host judging the held-item lane's five announces at each done line.
+// take, drop, retake, pocket, food and snack, with the host judging the held-item lane's five announces at each done line.
 const Phase& Seams();    // seams_drill.cpp
 
 // A row of the honest or snack table by its name, for a phase that runs the same act (prop_act_drill_honest.cpp,

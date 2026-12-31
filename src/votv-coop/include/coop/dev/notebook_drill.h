@@ -9,10 +9,10 @@
 //               word, then writes a last page and closes with the editor's own quit, and requires the release
 //               to have ended on the host's answer. A client that finds that page written only reads it.
 //   OBSERVER -- a further client reads the last page as it crosses, or from the snapshot.
-// Lines tagged [NOTE-DRILL]: a PASS line per leg and judging peer; "[NOTE-DRILL] FAIL" is the lane failing a step
-// (--fail-marker), "[NOTE-DRILL] ABANDONED" the drill unable to do its part (--dead-marker); "host DONE", "client
-// DONE" and "observer DONE" end each peer; "client LIFE DONE" ends a first life a rejoin follows. Ini:
-// notebook_drill=run on every peer; rejoin when the client comes back; red closes with the game's discard.
+// Lines tagged [NOTE-DRILL]: a PASS per leg and judging peer; "FAIL" is the lane failing a step, "ABANDONED" the drill
+// unable to do its part; "<peer> DONE" ends each peer, "client LIFE DONE" a first life a rejoin follows. Ini:
+// notebook_drill=run on every peer; rejoin when the client comes back; red closes with the game's discard. drop and
+// drop_red are the drop arm (notebook_drill_drop.cpp, client with drop_record_withheld=1): `rig: VERDICT notebook-drop`.
 
 #pragma once
 

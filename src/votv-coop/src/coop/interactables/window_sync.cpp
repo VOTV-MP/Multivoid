@@ -9,10 +9,12 @@
 // setClean, never the verb, so it is never heard back. The host's connect snapshot is an adopt: the
 // joiner takes the host's world unchanged. The Key->actor index rides the shared scan hub, and a
 // value for a window this peer has not indexed yet waits in a pending entry until a pass finds it.
+// A client refuses the wipe of the host's copy of a drop (coop/interactables/washer_reach.h).
 
 #include "coop/interactables/window_sync.h"
 
 #include "coop/config/config.h"
+#include "coop/interactables/washer_reach.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/net/wire_key_util.h"  // WireKeyFromString / StringFromWireKey / FnvKey (shared)
@@ -192,6 +194,9 @@ float g_before = 0.f;
 
 sg::Verdict OnWipePre(const sg::Call& call) {
     g_wiping = nullptr;
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (s && s->connected() && s->role() == coop::net::Role::Client && coop::washer_reach::IsHostsDrop(call))
+        return sg::Verdict::Cancel;
     if (call.object && BW::ReadClean(call.object, g_before)) g_wiping = call.object;
     return sg::Verdict::Run;
 }

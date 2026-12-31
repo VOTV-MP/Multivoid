@@ -131,6 +131,7 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_dev.cpp
     src/coop/dispatch/event_dispatch_requester_feedback.cpp
     src/coop/dispatch/event_dispatch_atv_part.cpp
+    src/coop/dispatch/event_dispatch_wash.cpp
     src/coop/dispatch/event_dispatch_wisp.cpp
     src/coop/dispatch/event_dispatch_kerfur_command.cpp
     src/coop/dispatch/event_dispatch_signal.cpp
@@ -146,6 +147,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/woodchipper_sync.cpp
     src/coop/creatures/kerfur_dress_sync.cpp
     src/coop/props/scoop.cpp
+    src/coop/props/bucket_pour.cpp
     src/coop/interactables/generator_sync.cpp
     src/coop/interactables/woodchipper_gate.cpp
     src/coop/interactables/generator_gate.cpp
@@ -199,6 +201,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/atv_spawn_ask.cpp
     src/coop/interactables/atv_condition_sync.cpp
     src/coop/interactables/atv_part_intent.cpp
+    src/coop/interactables/atv_wash.cpp
     src/coop/interactables/atv_corrector.cpp
     src/coop/interactables/atv_hit_guard.cpp
     src/coop/interactables/atv_damage_gate.cpp
@@ -212,6 +215,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/sat_console_screen.cpp
     src/coop/interactables/sat_console_terminals.cpp
     src/coop/interactables/sat_console_sync.cpp
+    src/coop/interactables/surface_wash.cpp
     src/coop/interactables/window_sync.cpp
     src/coop/interactables/window_draw_hook.cpp
     src/coop/interactables/window_draw_stream.cpp

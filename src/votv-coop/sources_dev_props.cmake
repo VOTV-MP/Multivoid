@@ -18,6 +18,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/disc_take_drill.cpp
     src/coop/dev/deck_row_drill.cpp
     src/coop/dev/placed_end_drill.cpp
+    src/coop/dev/soap_drill.cpp
     src/coop/dev/poo_drill.cpp
     src/coop/dev/floppy_fill_drill.cpp
     src/coop/dev/jointed_damage_drill.cpp
@@ -26,4 +27,25 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/sound_drill.cpp
     src/coop/dev/sound_drill_acts.cpp
     src/coop/dev/locker_contents_drill.cpp
+# votv-coop/sources_dev_props.cmake -- the drills of the ported prop_act families and of single props (src/coop/dev/). One per
+# line. Split from sources_dev.cmake at the 800-line cap; it includes this one.
+    src/coop/dev/prop_act_port_drill.cpp
+    src/coop/dev/prop_act_port_drill_host.cpp
+    src/coop/dev/prop_act_port_drill_peers.cpp
+    src/coop/dev/prop_act_port_drill_consume.cpp
+    src/coop/dev/prop_act_port_drill_kitchen.cpp
+    src/coop/dev/prop_act_port_drill_stock.cpp
+    src/coop/dev/prop_act_port_drill_usedon.cpp
+    src/coop/dev/prop_act_port_drill_hostact.cpp
+    src/coop/dev/prop_act_port_drill_gadget.cpp
+    src/coop/dev/prop_act_port_drill_touch.cpp
+    src/coop/dev/prop_act_port_drill_self.cpp
+    src/coop/dev/prop_act_port_drill_curio.cpp
+    src/coop/dev/prop_act_port_drill_critter.cpp
+    src/coop/dev/bucket_fill_drill.cpp
+    src/coop/dev/atv_wash_drill.cpp
+    src/coop/dev/wheel_wash_drill.cpp
+    src/coop/dev/fixture_wash_drill.cpp
+    src/coop/dev/notebook_drill_drop.cpp
+    src/coop/dev/pile_twin_drill.cpp
 )

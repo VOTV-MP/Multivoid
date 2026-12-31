@@ -14,6 +14,7 @@
 #include "coop/player/skin_registry.h"
 #include "coop/player/skin_effects.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_events.h"
 #include "coop/player/puppet_seat.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/engine/engine.h"
@@ -319,6 +320,7 @@ void RemotePlayer::SetTargetPose(const coop::net::PoseSnapshot& snap) {
         hasPose_ = true;
         ApplyToEngine();
         dirty_ = false;  // just pushed it
+        coop::puppet_events::AnnouncePlaced(slot_);
         return;
     }
 

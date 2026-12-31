@@ -67,6 +67,7 @@
 #include "coop/props/printer_sync.h"
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/screen_visit_sync.h"
+#include "coop/world/flesh_rain_sync.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/craft_sync.h"
@@ -77,6 +78,7 @@
 #include "coop/world/power_grid.h"
 #include "coop/world/power_panel.h"
 #include "coop/world/sky_sync.h"
+#include "coop/interactables/surface_wash.h"  // how clean a sink, a toilet and a shower are
 #include "coop/interactables/window_sync.h"
 #include "coop/interactables/garbage_bin_sync.h"
 #include "coop/props/prop_food_sync.h"  // every world food's condition again
@@ -197,6 +199,7 @@ void ConnectReplayForSlot(int slot) {
     coop::printer_sync::SendJoin(slot);                          // and every printed object
     coop::screen_visit_sync::SendJoin(slot);                     // and the main desk's visitors that stand
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
+    coop::flesh_rain_sync::SendJoin(slot);                       // and a flesh rain, while one falls
     coop::fridge_knock_sync::SendJoin(slot);                     // and the basement fridge, while it is mid-knock
     coop::craft_sync::SendJoin(slot);                            // and every recipe the host's save learned
     coop::atv_host_sync::QueueConnectBroadcastForSlot(slot);  // every ATV's host state again
@@ -235,6 +238,7 @@ void ConnectReplayForSlot(int slot) {
     coop::comp_sync::QueueConnectBroadcastForSlot(slot);  // the refiner's seed (CompState + CompData)
     coop::voice_chat::ReplayPeerStatesToSlot(slot);  // voice mute/disabled states and the radios' jam -> joiner
     coop::window_sync::QueueConnectBroadcastForSlot(slot);  // base-window clean (adopt=1)
+    coop::surface_wash::QueueConnectBroadcastForSlot(slot);  // the sinks, toilets and showers changed since this world began
     coop::npc_world_enum::RegisterExistingWorldNpcs(slot);  // pre-existing/level-load NPCs (the save's kerfur) -> the peers already in; the joiner (slot) is skipped, its connect broadcast below sends it and it adopts its twin
     coop::building_enrol::EnrolLivePieces();  // the level's and the save's walls, nails, posters and rugs get rows (after the join's deletes above, which read the world, never rows)
     coop::building_snapshot::SendPiecesToSlot(slot);  // and every piece with a row goes to the joiner, then the replay's end: held behind the prop snapshot's spawns

@@ -34,7 +34,7 @@
 #include "coop/props/prop_act_state.h"  // Retry: a state family copy bound after the host sent its state
 #include "coop/props/roomba_sync.h"  // OnBound: a cleaner copy bound after the host sent its state takes the state here
 #include "coop/props/miner_sync.h"  // OnBound: a mining rig copy bound after the host sent its state takes the state here
-#include "coop/props/bucket_sync.h"  // OnBound: a bucket or bag copy bound after the host sent its row takes the row here
+#include "coop/props/bucket_sync.h"  // OnBound: a late-bound bucket or bag copy takes its row; OnSlotLeft: a leaver's pour balances go
 #include "coop/props/dingus_sync.h"  // OnBound: a dingus copy bound under a found key is marked found
 #include "coop/world/bury/bury_client.h"  // OnPropBound: a grab mound waits for its prop's copy
 #include "coop/props/prop_drive_host.h"    // OverrideClientSyncer: a release that writes the copy ends a client's row on it
@@ -758,6 +758,7 @@ void OnDisconnectForSlot(int peerSlot) {
     UE_ASSERT_GAME_THREAD("g_drives (remote_prop::OnDisconnectForSlot)");
     if (peerSlot < 0 || peerSlot >= static_cast<int>(coop::players::kMaxPeers)) return;
     coop::prop_hold_claim::OnSlotLeft(peerSlot);
+    coop::bucket_sync::OnSlotLeft(peerSlot);
     // Ledger rows are keyed by slot and slots recycle lowest-free, so the leaver's counts must not
     // reach the next occupant; cleared before the early return, since a slot can have rows without
     // a drive.
