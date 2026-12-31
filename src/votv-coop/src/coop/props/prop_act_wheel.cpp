@@ -13,6 +13,7 @@
 #include "coop/element/element.h"
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
+#include "coop/interactables/washer_reach.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -51,7 +52,6 @@ constexpr uint8_t kOpWash = 1;
 constexpr uint8_t kFamilyId = static_cast<uint8_t>(N::PropActFamily::Wheel);
 constexpr float kSendStep = 0.01f;          // a smaller fall does not show
 constexpr float kSpongeReachUU = 400.0f;    // as the ATV's own wash (coop/interactables/atv_wash)
-constexpr float kSprayReachUU = 1500.0f;
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
 constexpr const wchar_t* kSprayCls = L"prop_waterShooter_C";
 constexpr const wchar_t* kClasses[] = {L"prop_atvWheel_C", nullptr};
@@ -207,7 +207,7 @@ const PF::Family kFamily = {
     .onDisconnect = &OnDisconnect,
     .budget = {30.0f, 30.0f},
     .applyHostRun = &ApplyHostRun,
-    .reachUU = kSprayReachUU,
+    .reachUU = coop::washer_reach::kDropReachCm,
     .ignoresReservation = true,
     .ignoresHold = true,
     .onReply = &OnReply,

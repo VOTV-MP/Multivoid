@@ -7,6 +7,7 @@
 #include "coop/element/intent_authority.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/interactables/atv_sync_internal.h"  // the row's expressed baseline, reseeded after a wash here
+#include "coop/interactables/washer_reach.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -39,9 +40,8 @@ constexpr int kTagWash = 0x41545753;  // 'ATWS'
 // The condition block's own dirt step (atv_condition_sync, kDirtEps): a smaller fall would show on no other copy.
 constexpr float kSendStep = 0.01f;
 // A sponge's reach is the look-at trace's 200; twice that, as the ATV's other asks use. A washer's drop lands where it
-// flies: the grime judge's provisional 15 m (grime_judge.cpp, kSprayReachCm).
+// flies (coop/interactables/washer_reach.h).
 constexpr float kSpongeReachUU = 400.0f;
-constexpr float kSprayReachUU = 1500.0f;
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
 constexpr const wchar_t* kSprayCls = L"prop_waterShooter_C";
 // One message is at least a kSendStep, so a spray held on an ATV sends a few a second.
@@ -159,7 +159,8 @@ void OnWash(coop::net::Session& session, const coop::net::AtvWashPayload& payloa
         const bool spray = !sponge && HI::HeldClassIsA(senderSlot, kSprayCls);
         if (!sponge && !spray && RedArm() != Red::Judge)
             why = "nothing in hand that washes";
-        else if (!(subject = coop::element::IntentTarget::ForClientIntent(session, senderSlot, spray ? kSprayReachUU : kSpongeReachUU)
+        else if (!(subject = coop::element::IntentTarget::ForClientIntent(
+                                 session, senderSlot, spray ? coop::washer_reach::kDropReachCm : kSpongeReachUU)
                                  .Authorize(view.actor)))
             why = coop::element::OutcomeName(subject.outcome);
         else if (view.syncerSlot == senderSlot)

@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
+#include "coop/interactables/washer_reach.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -49,9 +50,9 @@ constexpr float kSendStep = 0.01f;   // a smaller change does not show
 constexpr float kApplyEps = 0.0005f;
 // The toilet's own roll is 0.1..0.15; the slack takes in a stroke's leftover sent with it.
 constexpr float kUseMost = 0.16f;
-// A sponge's reach and a washer's, as the ATV's wash uses them (atv_wash.cpp); a use is the look-at trace's, doubled the same way.
+// A sponge's reach, as the ATV's wash uses it (atv_wash.cpp); a use is the look-at trace's, doubled the same way. A
+// washer's is coop/interactables/washer_reach.h.
 constexpr float kHandReachUU = 400.0f;
-constexpr float kSprayReachUU = 1500.0f;
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
 constexpr const wchar_t* kSprayCls = L"prop_waterShooter_C";
 constexpr coop::net::IntentBudget kWashBudget{30.0f, 30.0f};
@@ -186,7 +187,9 @@ void OnClientsChange(coop::net::Session& session, const std::wstring& key, float
             why = "only a toilet gets dirty";
         else if (!use && !spray && !HI::HeldClassIsA(slot, kSpongeCls) && RedArm() != Red::Judge)
             why = "nothing in hand that washes";
-        else if (!(subject = coop::element::IntentTarget::ForClientIntent(session, slot, spray ? kSprayReachUU : kHandReachUU).Authorize(actor)))
+        else if (!(subject = coop::element::IntentTarget::ForClientIntent(
+                                 session, slot, spray ? coop::washer_reach::kDropReachCm : kHandReachUU)
+                                 .Authorize(actor)))
             why = coop::element::OutcomeName(subject.outcome);
     }
     if (why) {

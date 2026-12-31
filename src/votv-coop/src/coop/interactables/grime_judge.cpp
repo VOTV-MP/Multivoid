@@ -8,6 +8,7 @@
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_decal_drain.h"
 #include "coop/interactables/grime_decal_host.h"
+#include "coop/interactables/washer_reach.h"
 #include "coop/net/intent_bucket.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/refusal_tally.h"
@@ -58,10 +59,9 @@ constexpr float kFixerRadiusCm = 5.0f;
 // The pressure washer (prop_waterShooter_C) cleans with no stroke of its own: held down, its tick throws prop_sponge_p_C drops
 // from its holder's camera at 5000 uu/s (prop_waterShooter dump, ReceiveTick), and a drop that hits overlaps a sphere of 20
 // and calls cleansponge with `strength * (speed / 50000) / mass` (prop_sponge_p dump, lines 28-38). That is far below a
-// soaped sponge's stroke, so the sponge's step bounds a drop too; only the reach differs: a drop lands where it flies.
-// Provisional: the throw's range is not read from the game; the rig's spray stood 3 m off, and every grant logs its distance.
+// soaped sponge's stroke, so the sponge's step bounds a drop too; only the reach differs: a drop lands where it flies, as
+// far as coop/interactables/washer_reach.h works out from the throw.
 constexpr float kSprayRadiusCm = 20.0f;
-constexpr float kSprayReachCm = 1500.0f;
 // One call's fall of a sponge: grime_C::clean takes `Sub * cleanStrength * 1.2` (lines 220-222 of the grime_C dump); the sponge's Sub is
 // getStrength * 4 (prop_sponge.cpp:134), and getStrength is the sponge's `strength` and double that with soap
 // (prop_sponge.cpp:756-761). `strength` is read from the held class's default object (ue_wrap/actors/prop_use): 1.5 on the base
@@ -231,7 +231,7 @@ Route ToolRoute(coop::net::Session& s, uint8_t slot, void* decal, const ue_wrap:
         }
     }
     const float overlap = crack ? kFixerRadiusCm : spray ? kSprayRadiusCm : kSpongeRadiusCm;
-    const float reach = (spray ? kSprayReachCm : kArmLengthCm) + overlap + halfDiag + kReachSlackCm;
+    const float reach = (spray ? coop::washer_reach::kDropReachCm : kArmLengthCm) + overlap + halfDiag + kReachSlackCm;
     const coop::element::IntentSubject subject =
         coop::element::IntentTarget::ForClientIntent(s, slot, reach).AuthorizeSegment(centre, centre);
     r.dist = subject.distUU;
