@@ -110,6 +110,16 @@ void SendCue(N::Session& s, int slot) {
     UE_LOGI("flesh_rain_sync: slot %d told of the rain (ok=%d)", slot, sent ? 1 : 0);
 }
 
+// Ends a rain now, as its own script ends one: its event off, the actor gone. A counter at 0 would still play an intro under
+// way at the camera it reads, which is the host's when no guest is served. Where the event cannot be taken back, the counter
+// is zeroed and its own script ends it. True when the event went off here.
+bool EndRain(void* rain) {
+    const bool off = coop::creature_event_relay::RetractEntryOf(rain);
+    if (off) ue_wrap::engine::DestroyActor(rain);
+    else FR::SetLeft(rain, 0);
+    return off;
+}
+
 // HOST: a rain of `clumps` (below 0: the game's own count) for `slot`, standing at `at`, unless it stands under one of
 // `rainedOn`, which then gains its place.
 void RainAbout(int slot, const FVector& at, std::vector<FVector>& rainedOn, int32_t clumps) {
@@ -127,22 +137,18 @@ void RainAbout(int slot, const FVector& at, std::vector<FVector>& rainedOn, int3
         mine.slot = slot;
         g_guestRains.push_back(mine);
     } else if (rain) {
-        FR::SetLeft(rain, 0);   // unserved, it would rain about the host a second time
+        EndRain(rain);   // unserved, it would rain about the host a second time
     }
     UE_LOGI("flesh_rain_sync: a rain for slot %d (begun %d)", slot, served ? 1 : 0);
 }
 
-// HOST: ends the rains begun for `slot`, or for every guest (slot 0), now, as the rain's own script ends one: its event off,
-// the actor gone. A counter at 0 would still play an intro under way at the camera it reads, which is the host's once the
-// served record is gone. Where the event cannot be taken back, the counter is zeroed and its own script ends it.
+// HOST: ends the rains begun for `slot`, or for every guest (slot 0).
 void EndGuestRains(int slot) {
     std::erase_if(g_guestRains, [slot](const GuestRain& g) {
         void* const rain = g.rain.Get();
         if (!rain) return true;   // ended by its own script, or its world is gone
         if (slot != 0 && g.slot != slot) return false;
-        const bool off = coop::creature_event_relay::RetractEntryOf(rain);
-        if (off) ue_wrap::engine::DestroyActor(rain);
-        else FR::SetLeft(rain, 0);
+        const bool off = EndRain(rain);
         UE_LOGI("flesh_rain_sync: the rain begun for slot %d ends (event off %d)", g.slot, off ? 1 : 0);
         return true;
     });
@@ -214,7 +220,9 @@ void SendJoin(int slot) {
     N::Session* const s = HostSession();
     if (Off() || !s || slot < 1 || slot >= N::kMaxPeers) return;
     const std::vector<void*> rains = FR::Live();
-    if (std::any_of(rains.begin(), rains.end(), [](void* r) { return FR::Left(r) > 0; })) SendCue(*s, slot);
+    if (std::none_of(rains.begin(), rains.end(), [](void* r) { return FR::Left(r) > 0; })) return;
+    SendCue(*s, slot);
+    if (FVector at{}; PlaceOf(slot, at)) g_placed.set(slot);   // placed before this edge: RainJoiner refused it then
 }
 
 void Tick() {
