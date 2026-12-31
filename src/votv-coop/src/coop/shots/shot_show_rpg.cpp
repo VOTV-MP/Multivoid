@@ -149,6 +149,9 @@ bool PlayRpg(const net::ShotCuePayload& p) {
     return true;  // The cue is retained even if its actor could not be made.
 }
 
+// A copy is set to each sample and not interpolated. Samples come at the send rate, near a frame apart, and a SPENT ends
+// the copy the moment it lands, so a window of interpolation would show the rocket behind its own blast. MTA interpolates
+// vehicles (reference/mtasa-blue/Client/mods/deathmatch/logic/CClientVehicle.cpp:3716-3775), sent about ten times a second.
 void ApplyRpgPose(uint8_t shooter, uint32_t sample, const net::RpgRocketPose& pose) {
     if (copies::KinematicOff()) return;
     if (dev::rpg_guidance_drill::Measuring() && dev::rpg_guidance_drill::HoldForSpent(shooter, sample, pose))

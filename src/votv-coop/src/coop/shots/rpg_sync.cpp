@@ -42,6 +42,8 @@ using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
 constexpr uint64_t kAimLeaseMs = 1000;
+// A mirror whose laser write failed is not written again before this, as a rocket's copy waits after a failed move.
+constexpr uint64_t kAimRetryMs = 1000;
 constexpr uint64_t kWarningIntervalMs = 5000;
 constexpr int kHostSlot = 0;
 static_assert(registry::kCap <= net::kRpgPoseGroups * net::kRpgPoseRowsPerGroup);
@@ -60,6 +62,7 @@ struct Aim {
     bool shown = false;
     bool dirty = false;
     bool rebind = true;  // a hand mirror was made for the slot (or none was looked for yet)
+    uint64_t retryAtMs = 0;  // a write to this mirror failed: none before then
 };
 
 std::array<Aim, net::kMaxPeers> g_aim;
@@ -130,6 +133,7 @@ void Rebind(int slot, Aim& aim) {
     aim.mirror.Reset();
     aim.shown = false;
     aim.dirty = true;
+    aim.retryAtMs = 0;
     if (Gun::IsLauncher(mirror)) aim.mirror.Set(mirror);
 }
 
@@ -144,8 +148,12 @@ void WriteAim(int slot, Aim& aim, uint64_t now) {
         aim.dirty = false;
         return;
     }
+    if (now < aim.retryAtMs) return;
     const bool changed = show != aim.shown || aim.dirty;
-    if (!WriteAimState(mirror, aim, show)) return ReportReadFailure(kMirrorAim);
+    if (!WriteAimState(mirror, aim, show)) {
+        aim.retryAtMs = now + kAimRetryMs;
+        return ReportReadFailure(kMirrorAim);
+    }
     if (changed && dev::rpg_guidance_drill::Measuring()) dev::rpg_guidance_drill::ObserveAim(mirror, show, aim.point);
 }
 
@@ -163,6 +171,9 @@ void OnSlotReplaced(int slot, const roster_ledger::Row& old, const roster_ledger
     if (slot != kHostSlot) g_viewerWorld[slot] = 0;
 }
 
+// Every viewer gets every pose. MTA relays a projectile only to cameras within 400 m
+// (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:86) and thins its player streams by zone; here a rocket is
+// seen from far, lives 30 s at most and there are few of them.
 SlotMask Viewers(net::Session& session, int shooter) {
     SlotMask viewers;
     if (shooter != kHostSlot) viewers.Set(kHostSlot);

@@ -154,7 +154,8 @@ void RpgWire::Store(Session& s, int shooter, const void* data, int len, uint32_t
     }
     static std::atomic<uint32_t> malformed{0};
     const uint32_t count = ++malformed;
-    if (count == 1 || count % 100 == 0)
+    // Said at the first and then at each doubling.
+    if ((count & (count - 1)) == 0)
         UE_LOGW("rpg: refused malformed pose from slot %d (#%u)", shooter, count);
 }
 

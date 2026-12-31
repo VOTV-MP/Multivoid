@@ -67,9 +67,10 @@ struct LaneCounters {
     // kinematic red's evidence, counted only while that red is on), cues of a hitscan shot with no mirror to play on, and
     // the sounds the mirror's own audio set could not play, show copies destroyed at once because their tick, physics or
     // collision would not turn off, show copies that could not be made at all (no class here, a spawn that returned nothing,
-    // a spawn that did not finish, or one that would not turn off: each of them counted once), SPENT cues that reached a
-    // watcher after their copy ended on its own within the last 10 s (impact, life, evicted: not a refusal, only counted),
-    // and SPENT cues of a shot that never had a copy (the sticky bomb's): counted, no refusal either.
+    // a spawn that did not finish, one that would not turn off, or the display full of flying rockets: each of them counted
+    // once), SPENT cues that reached a watcher after their copy ended on its own within the last 10 s (impact, life,
+    // evicted: not a refusal, only counted), and SPENT cues of a shot that never had a copy (the sticky bomb's): counted,
+    // no refusal either.
     uint64_t    showsSpawned = 0;
     uint64_t    showsEnded = 0;
     uint64_t    showTicked = 0;

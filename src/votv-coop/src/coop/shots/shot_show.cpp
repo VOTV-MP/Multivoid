@@ -55,6 +55,10 @@ constexpr int kTagTick = 0x53485453;  // 'SHTS'
 
 // Keep flying RPG actors ahead of ordinary copies when the display is full.
 constexpr size_t kCopyCap = 64;
+bool             g_fullSaid = false;  // a display full of flying rockets is said once a world
+
+// A beam asset that did not load is asked for again no sooner than this.
+constexpr uint64_t kBeamRetryMs = 1000;
 
 // The first lines of a session of each kind are said; every one is counted (shot_counters.h).
 constexpr uint32_t kSaidCap = 20;
@@ -226,7 +230,15 @@ bool SpawnCopy(const coop::net::ShotCuePayload& p, const Row& row) {
             for (size_t i = 0; victim == g_n && i < g_n; ++i)
                 if (g_copies[i].row->id != kRpgRow) victim = i;
         }
-        if (victim == g_n) return false;
+        if (victim == g_n) {
+            ++detail::MutCounters().showFailed;
+            if (!g_fullSaid) {
+                g_fullSaid = true;
+                UE_LOGW("shots: show copy not made shooter=%u seq=%u: all %zu copies are flying rockets; counted from here on",
+                        static_cast<unsigned>(p.slot), static_cast<unsigned>(p.shotSeq), kCopyCap);
+            }
+            return false;
+        }
     }
     const bool     alt  = (p.flags & coop::net::kShotCueAlt) != 0;
     const wchar_t* name = alt ? row.shotClassAlt : row.shotClass;
@@ -554,10 +566,16 @@ void InstallTickWatches() {
 bool PlayBeam(void* gun, const float origin[3], const float dir[3]) {
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::shots_beam_off);
     if (s_off) return false;   // the drill's red: no beam drawn
-    static void* s_beam = nullptr;
+    // Held by slot and serial: the collector may take the asset with the last gun class that names it.
+    static ue_wrap::CachedObjRef s_beam;
+    static uint64_t s_beamRetryAt = 0;
     static bool s_beamSaid = false;
-    if (!s_beam) s_beam = ue_wrap::asset_load::LoadObjectByPath(L"/Game/particles/eff_kavotiaShoot.eff_kavotiaShoot");
-    if (!s_beam) {
+    if (const uint64_t now = coop::net::NowMs(); !s_beam.Alive() && now >= s_beamRetryAt) {
+        s_beam.Set(ue_wrap::asset_load::LoadObjectByPath(L"/Game/particles/eff_kavotiaShoot.eff_kavotiaShoot"));
+        if (!s_beam.Alive()) s_beamRetryAt = now + kBeamRetryMs;
+    }
+    void* const beam = s_beam.Get();
+    if (!beam) {
         if (!s_beamSaid) UE_LOGW("shots: the fun guns' beam asset did not load -- their shots show no beam");
         s_beamSaid = true;
         return false;
@@ -574,7 +592,7 @@ bool PlayBeam(void* gun, const float origin[3], const float dir[3]) {
     if (!f.valid()) return false;
     const FVector none{0.f, 0.f, 0.f}, one{1.f, 1.f, 1.f};
     const FRotator noRot{};
-    f.Set<void*>(L"EmitterTemplate", s_beam);
+    f.Set<void*>(L"EmitterTemplate", beam);
     f.Set<void*>(L"AttachToComponent", comp);
     f.SetRaw(L"Location", &none, sizeof(none));
     f.SetRaw(L"Rotation", &noRot, sizeof(noRot));
@@ -704,6 +722,7 @@ void OnWorldChange() {
     std::memset(g_noClass, 0, sizeof(g_noClass));
     std::memset(g_rpgClassRetryMs, 0, sizeof(g_rpgClassRetryMs));
     for (Ended& e : g_ended) e = Ended{};
+    g_fullSaid = false;
 }
 
 void OnDisconnect() {
@@ -730,6 +749,7 @@ void OnDisconnect() {
     for (Ended& e : g_ended) e = Ended{};
     g_endedNext    = 0;
     g_audiosetSaid = false;
+    g_fullSaid     = false;
 }
 
 namespace copies {
