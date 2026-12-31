@@ -180,10 +180,11 @@ coop::dev::DrillFails g_fails;
 float g_side = 0.f;  // the series arm's props stand this far to the side
 
 bool LampsRed() {
-    namespace CF = coop::config;
-    namespace Rows = coop::config_registry::rows;
-    return CF::ResolveFlag(Rows::prop_switch_oil_lamp_off) || CF::ResolveFlag(Rows::prop_act_remote_reach_off) ||
-           CF::ResolveFlag(Rows::prop_act_remote_resend_off) || CF::ResolveFlag(Rows::prop_act_remote_key_off);
+    using coop::config::ResolveFlag;
+    return ResolveFlag(coop::config_registry::rows::prop_switch_oil_lamp_off) ||
+           ResolveFlag(coop::config_registry::rows::prop_act_remote_reach_off) ||
+           ResolveFlag(coop::config_registry::rows::prop_act_remote_resend_off) ||
+           ResolveFlag(coop::config_registry::rows::prop_act_remote_key_off);
 }
 
 void SaySeries(RV::Outcome o, const char* why) {

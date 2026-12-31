@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"  // rows::wire_red
+#include "coop/config/list_knob.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/wire_sync_types.h"

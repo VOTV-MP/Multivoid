@@ -10,6 +10,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/config/list_knob.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/element/bind_wait.h"

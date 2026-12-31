@@ -124,10 +124,10 @@ void End(RV::Outcome o, const std::string& why) {
 }
 // The reds whose faults one game shows side by side; hand_tool_show_off hides the others, so it ends at its first.
 bool GoingOn() {
-    namespace CF = coop::config;
-    namespace Rows = coop::config_registry::rows;
-    return CF::ResolveFlag(Rows::hand_tool_beam_twice) || CF::ResolveFlag(Rows::hand_tool_beam_delivery_off) ||
-           CF::ResolveFlag(Rows::hand_tool_ask_off);
+    using coop::config::ResolveFlag;
+    return ResolveFlag(coop::config_registry::rows::hand_tool_beam_twice) ||
+           ResolveFlag(coop::config_registry::rows::hand_tool_beam_delivery_off) ||
+           ResolveFlag(coop::config_registry::rows::hand_tool_ask_off);
 }
 // A step a red fails is recorded and the drill goes on (true); any other run ends on it (false).
 bool Failed(const char* step, const std::string& why) {
