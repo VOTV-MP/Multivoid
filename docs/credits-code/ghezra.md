@@ -555,3 +555,5 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **A picked kerfur colour everyone sees** ([#189](https://github.com/VOTV-MP/Multivoid/pull/189)): a gamer or coloured kerfur would not turn on for a guest, and a colour one
   player picked stayed on that screen. Kept: the finding for all three, the Omega, its box and the older coloured robot. Done otherwise: a guest's
   pick is asked of the host, whose colour is told to everyone and to a joiner.
+- **A kerfur beside the ATV** ([#573](https://github.com/VOTV-MP/Multivoid/pull/573)): the game's sit traces from the player to the seat and ignores the ATV alone, so a kerfur standing there
+  made the seat unreachable. Kept as written, with its drill: the kerfurs beside the seat do not collide while that one call runs.
