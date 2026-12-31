@@ -12,6 +12,8 @@
 
 #include "wire_sync_detail.h"
 
+#include "coop/props/wire_sync_types.h"  // WhyName, defined here
+
 #include "coop/element/intent_authority.h"
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
