@@ -116,6 +116,7 @@ bool Capture::Start(const CaptureConfig& cfg) {
         delete ctx;
         opus_encoder_destroy(enc);
         encoder_ = nullptr;
+        suppressor_.Stop();
         return false;
     }
     context_ = ctx;
