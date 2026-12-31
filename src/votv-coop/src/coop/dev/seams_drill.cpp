@@ -1,6 +1,6 @@
 // coop/dev/seams_drill.cpp -- the rows of the act drill's phase `seams` and the host's judge of the four signals the rows
 // move. One client takes a trowel into its hand, drops it, takes it again, pockets a second trowel (the grab chain throws
-// the first from the hand), uses a soap and eats a snack to its last use; the host's counters (coop/dev/seams_drill.h) are compared to what each act
+// the first from the hand), eats a food's last use and a snack to its last use; the host's counters (coop/dev/seams_drill.h) are compared to what each act
 // makes happen at the client's done line. The leave and rejoin that follow are seams_drill_finale.cpp. See
 // coop/dev/prop_act_drill.h.
 
@@ -48,7 +48,7 @@ constexpr Expect kExpect[] = {
     /* drop A     */ {{0, 0, 1}, 1, true},
     /* retake A   */ {{0, 0, 2}, 1, true},
     /* pocket B   */ {{1, 0, 2}, 2, true},   // the grab chain empties the hand first: A, held since the retake, is thrown
-    /* soap       */ {{1, 1, 2}, 2, true},
+    /* last food  */ {{1, 1, 2}, 2, true},
     /* last chips */ {{1, 2, 2}, 2, true},
 };
 
@@ -143,7 +143,7 @@ const Phase& Seams() {
         {"drop A",  nullptr,    kFixerLeaf, Verb::Drop,   Ends::Dropped,   nullptr, Target::Client, false, false, &MakeHeld},
         {"retake A", kFixerPath, kFixerLeaf, Verb::Hold,  Ends::Hand,      nullptr, Target::Dropped},
         {"pocket B", kFixerPath, kFixerLeaf, Verb::Pocket, Ends::Inventory, nullptr},
-        Borrowed(HonestRow("soap"), "soap"),
+        Borrowed(HonestRow("eat last use"), "eat last use"),
         Borrowed(SnackRow("last chips"), "last chips"),
     };
     static const Phase p{.name = "seams", .rows = kRows, .count = sizeof(kRows) / sizeof(kRows[0]), .judge = &JudgeSeams,

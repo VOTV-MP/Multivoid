@@ -235,6 +235,7 @@
 #include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
 #include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
 #include "coop/dev/placed_end_drill.h"  // [dev] a prop placed again within one round trip keeps its contents
+#include "coop/dev/soap_drill.h"  // [dev] a soap bar's uses are the host's
 #include "coop/dev/bucket_fill_drill.h"  // [dev] water a client's carried bucket takes is the host's
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_measure.h"  // [dev] the whiteboard measure drill: the stroke facts a picture lane stands on
@@ -489,6 +490,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::disc_take_drill::Tick(&session);  // [dev] the disc take drill (a latched read when off)
     coop::dev::deck_row_drill::Tick(&session);  // [dev] the deck row drill (a latched read when off)
     coop::dev::placed_end_drill::Tick(&session);  // [dev] the placed end drill (a latched read when off)
+    coop::dev::soap_drill::Tick(&session);  // [dev] the soap drill (a latched read when off)
     coop::dev::content_measure::Tick(&session);  // [dev] the whiteboard measure drill (a latched enum read when off)
     coop::dev::content_proof::Tick(&session);  // [dev] the whiteboard proof legs (a latched enum read when off)
     coop::dev::download_drill::Tick(&session);  // [dev] the download drill (two short string compares when off)

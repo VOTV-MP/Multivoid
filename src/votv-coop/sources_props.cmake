@@ -114,6 +114,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_bucket_concrete.cpp
     src/coop/props/prop_act_bucket_bag.cpp
     src/coop/props/prop_act_wheel.cpp
+    src/coop/props/prop_act_soap.cpp
     src/coop/props/prop_can_state.cpp
     src/coop/props/pack_trash_intent.cpp
     src/coop/props/prop_drop_intent.cpp

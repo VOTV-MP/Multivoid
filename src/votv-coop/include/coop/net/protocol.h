@@ -4161,7 +4161,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      Charger = 46,
                                      // Wheel (coop/props/prop_act_wheel): a wash of a loose ATV wheel, op 1, what it took off
                                      // its dirt (float, above 0, at most 1); state, the dirt (float).
-                                     Wheel = 61 };
+                                     Wheel = 61,
+                                     // Soap (a client's use of a soap bar on a held dry sponge, coop/props/prop_act_soap)
+                                     // carries op 1 in verb[0]; its state kind is 62, the uses left on the bar.
+                                     Soap = 62 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
