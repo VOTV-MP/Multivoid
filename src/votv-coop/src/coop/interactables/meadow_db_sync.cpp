@@ -657,7 +657,7 @@ void Tick() {
     g_orderAsm.Sweep(now, kAssemblyTTL);
     if (!EnsurePrimed()) return;
     g_pen.RetryDeletes(&ApplyDeleteByHash);
-    RetryPending(s);
+    if (!internal::JoinSeeder().HasOwed()) RetryPending(s);  // the owed seed leaves out what still waits
     if ((g_orderPending || g_owedAll || g_owedSlots.Any()) && g_pending.empty() && g_pen.Parked() == 0) {
         std::map<uint64_t, int32_t> cur;
         std::vector<uint64_t> seq;
