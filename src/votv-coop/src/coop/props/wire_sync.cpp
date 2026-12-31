@@ -96,8 +96,6 @@ SG::Verdict OnAttachAPre(const SG::Call& c) {
     return SG::Verdict::Run;
 }
 
-// The draw's end. A client's wire is taken down before its second end attaches, and its two ends are asked of the host,
-// whose WireBorn makes this machine's copy as every other's. The wire tool forgets its wire here either way.
 // The game's refusal sound, for a drawing this machine itself takes down unasked.
 void DenyHere() {
     void* const me = coop::players::Registry::Get().Local();
@@ -105,6 +103,8 @@ void DenyHere() {
     if (cue) ue_wrap::engine::PlaySound2D(me, cue, 1.f, 1.f, 0.f, true);
 }
 
+// The draw's end. A client's wire is taken down before its second end attaches, and its two ends are asked of the host,
+// whose WireBorn makes this machine's copy as every other's. The wire tool forgets its wire here either way.
 SG::Verdict OnAttachBPre(const SG::Call& c) {
     if (!Watches(c)) return SG::Verdict::Run;
     g_namedB = EndOfCall(c, g_endB);
