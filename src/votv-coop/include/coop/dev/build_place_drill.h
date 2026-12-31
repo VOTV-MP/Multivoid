@@ -6,9 +6,10 @@
 //   wall: a wall drawn with the wall builder stands on both, once. dismantle: the builder's run and press takes it down.
 //   fix: a wallfixer's stroke mends the host's wall. nail, pin, gun, hammer: each tool's nail stands on both, once, with no
 //   loose nail left. switch: a nailgun's nail whose shooter has put the gun away. held: a nail in a box the guest carries is
-//   refused. pushed: a nail in a box the guest has just set moving stands. far, notool, junk: an ask sent past the guest's own tools is refused.
+//   refused. pushed: a nail in a box the guest has just set moving stands. missed: a nail asked for in open air comes back to the
+//   guest's pocket once, and no loose nail lies. far, notool, junk: an ask sent past the guest's own tools is refused.
 // Reds (build_place_red on the peer it names): ask_off (guest: wall, dismantle, fix, nail), tool_off (host: notool), reach_off
-// (host: far), held_off (host: held), push_off (host: pushed), memory_off (host: switch).
+// (host: far), held_off (host: held), push_off (host: pushed), memory_off (host: switch), drop_scope_off (host: missed).
 
 #pragma once
 

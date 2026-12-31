@@ -4546,6 +4546,10 @@ msgstr "Модель появится на вкладке «Мои скины».
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём 0,74 от обычной скорости, вчетвером 0,54, ввосьмером 0,40."
 
+#: src/coop/building/build_place.cpp
+msgid "The nail struck nothing."
+msgstr "Гвоздь ни во что не попал."
+
 #: src/ui/skins_screen/convert_pane.cpp
 msgid "The name and this mark are written into the file."
 msgstr "Название и эта отметка записываются в файл."

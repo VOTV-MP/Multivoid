@@ -15,6 +15,7 @@
 #include "coop/props/prop_act_request.h"
 #include "coop/props/prop_syncer.h"
 #include "harness/session_runtime.h"
+#include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -341,6 +342,19 @@ std::string GuestRun(int n, const std::string& command) {
             }))
             return RD::Bad(TU::Text("the guest's copy has health %.1f, not %.1f", now, want));
         return Ok();
+    }
+    if (word == "nails" || word == "nailback") {   // the hand nails in the pocket; `nailback <had>`: one more than it had
+        int had = 0, now = -1;
+        in >> had;
+        TU::OnGT([&] {
+            ue_wrap::inventory::LivePersonalStore store;
+            if (!ue_wrap::inventory::ReadLivePersonalStore(store)) return;
+            now = 0;
+            for (const auto& record : store.records) now += record.className == L"prop_nail_C" ? 1 : 0;
+        });
+        if (now < 0) return Bad("the guest's pocket did not read");
+        if (word == "nails") return Ok(std::to_string(now));
+        return now == had + 1 ? Ok() : RD::Fail(TU::Text("the guest has %d nails in its pocket, %d before the refused one", now, had));
     }
     if (word == "own") {   // whether the guest's copy changed by its own body, with no ask of it open: gone, or mended
         std::string what;

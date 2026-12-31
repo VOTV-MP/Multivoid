@@ -5,7 +5,8 @@
 // 0.9.0n. prop_wallfixer_C::fixing calls customWall_C::fix on the wall looked at, every half second of a held press: a wall
 // below its `maxHealth` gains 5 and answers `isFine` false, and the tool spends one concrete; a whole wall says the game's
 // line. prop_wallbuilder_C::playerHandUse_LMB with `input_run` held traces the player's arm over what stands or moves and
-// destroys the customWall_unfinished_C it meets. The concrete is the guest's own tool's: a stroke the host refuses is spent.
+// destroys the customWall_unfinished_C it meets. The concrete is the guest's own tool's, spent at the stroke: a stroke the host
+// refuses gives its unit back to the same tool while that tool is held or in the inventory, and else the unit is lost.
 // The host judges an ask by the tool window a building ask is judged by (build_place::HeldLately), and a take-down by Custom
 // Content too, without which the tool's own press does nothing.
 // MTA's server judges an act on an element by its own copy of it (CGame.cpp:2529-2563). Game thread.
@@ -16,6 +17,7 @@
 #include "coop/building/building_inert.h"  // ClientMustCancel
 #include "coop/building/building_state.h"  // kHealthWallClasses
 #include "coop/net/protocol.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_host.h"
@@ -23,7 +25,11 @@
 #include "coop/props/prop_act_lines.h"
 #include "coop/props/prop_act_request.h"
 
+#include "ue_wrap/actors/inventory.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -40,11 +46,15 @@
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <string>
+#include <utility>
+#include <vector>
 
 namespace coop::wall_act {
 namespace {
 
 namespace BS = coop::building_state;
+namespace CC = ue_wrap::component_calls;
 namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace N  = coop::net;
@@ -70,6 +80,60 @@ bool MustAsk() {
 }
 
 // ---- GUEST ----
+
+// A stroke asked of the host and not yet answered: the piece, and the tool that paid its unit of concrete.
+struct Stroke {
+    EL::ElementId eid = EL::kInvalidId;
+    ue_wrap::CachedObjRef tool;
+    std::wstring key;
+};
+std::vector<Stroke> g_strokes;
+constexpr size_t kMaxStrokes = 16;
+constexpr int32_t kFixerFull = 5;   // the units the wallfixer takes from a bucket
+
+void NoteStroke(EL::ElementId eid, void* tool) {
+    if (!IsA(tool, kFixer)) return;
+    Stroke s;
+    s.eid = eid;
+    s.tool.Set(tool);
+    s.key = ue_wrap::prop::GetKeyString(tool);
+    if (s.key == L"None") s.key.clear();
+    if (g_strokes.size() >= kMaxStrokes) g_strokes.erase(g_strokes.begin());
+    g_strokes.push_back(std::move(s));
+}
+
+// The unit a refused stroke took, back into the tool that paid it: the one in the hand, or the record of its key in the
+// inventory. A tool that went elsewhere keeps the loss.
+void GiveUnitBack(const Stroke& s) {
+    void* const hand = coop::hand_item::LocalHandActor();
+    if (hand && (hand == s.tool.Get() || (!s.key.empty() && ue_wrap::prop::GetKeyString(hand) == s.key))) {
+        const int32_t off = R::FindPropertyOffset(R::ClassOf(hand), L"concrete");
+        int32_t units = 0;
+        if (off < 0) return;
+        std::memcpy(&units, static_cast<const uint8_t*>(hand) + off, sizeof(units));
+        if (units >= kFixerFull) return;
+        ++units;
+        std::memcpy(static_cast<uint8_t*>(hand) + off, &units, sizeof(units));
+        CC::CallParamlessNamed(hand, L"updConcrete");
+        return;
+    }
+    ue_wrap::save_record::SaveRecord rec;   // the tool's own units are ints[0][0] of its record
+    if (!s.key.empty() && ue_wrap::inventory::ReadByKey(s.key, rec) && !rec.ints.empty() && !rec.ints[0].empty() &&
+        (rec.ints[0][0] >= kFixerFull || ue_wrap::inventory::WriteIntByKey(s.key, 0, 0, rec.ints[0][0] + 1)))
+        return;
+    UE_LOGI("wall_act: CLIENT the unit of a refused stroke is lost: its tool is neither held nor in the inventory");
+}
+
+void OnReply(uint32_t eid, const PF::Verb& verb, bool granted) {
+    if (static_cast<uint8_t>(verb[0]) != kOpFix) return;
+    const auto it = std::find_if(g_strokes.begin(), g_strokes.end(), [eid](const Stroke& s) { return s.eid == eid; });
+    if (it == g_strokes.end()) return;
+    const Stroke stroke = std::move(*it);
+    g_strokes.erase(it);
+    if (!granted) GiveUnitBack(stroke);
+}
+
+void OnDisconnect() { g_strokes.clear(); }
 
 // The act asked of the host. False when it was not: the copy is not the host's yet, or an ask on this piece is on its way.
 bool Ask(void* wall, uint8_t op) {
@@ -103,6 +167,8 @@ SG::Verdict OnFixPre(const SG::Call& c) {
         if (health >= most) return SG::Verdict::Run;
     }
     const bool asked = Ask(c.object, kOpFix);
+    EL::ElementId eid = EL::kInvalidId;
+    if (asked && PF::SharedTarget(c.object, EL::ElementType::Building, eid)) NoteStroke(eid, c.callerObject);
     const int32_t off = g_isFineOff.Of(c.function);
     if (uint8_t* out = off >= 0 ? SG::OutParamPtr(c, off) : nullptr) *out = asked ? 0 : 1;
     return SG::Verdict::Cancel;
@@ -199,9 +265,9 @@ const PF::Family kWallFamily = {
     .watches = kWatches,
     .watchCount = sizeof(kWatches) / sizeof(kWatches[0]),
     .judge = &Judge,
+    .onDisconnect = &OnDisconnect,
     .budget = {4.0f, 3.0f},   // a held wallfixer strokes twice a second
     .applyHostRun = &Apply,
-    .onRefused = &OnRefused,
     .targetClasses = kClasses,
     .onReply = &OnReply,
     .notesHand = true,   // the hand's owed state applied as the ask arrives, as a building ask's is

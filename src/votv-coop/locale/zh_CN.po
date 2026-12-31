@@ -4512,6 +4512,10 @@ msgstr "模型会添加到“我的皮肤”。"
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "玩家越多，每个人饿得越慢：两人时为正常速度的 0.74 倍，四人时 0.54 倍，八人时 0.40 倍。"
 
+#: src/coop/building/build_place.cpp
+msgid "The nail struck nothing."
+msgstr "钉子没有钉到任何东西。"
+
 #: src/ui/skins_screen/convert_pane.cpp
 msgid "The name and this mark are written into the file."
 msgstr "名称和此标记会写入文件。"

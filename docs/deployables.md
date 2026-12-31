@@ -104,9 +104,9 @@ the guest's hand nail, pin, nailgun or hammer has just spawned (told by the call
 left alone), are cancelled at the script gate and asked of the host (`coop/building/build_place`). The host checks that the
 sender lives, is in reach and holds the tool, or put it away in the last ten seconds, since a nailgun's nail lands later;
 it reads what the piece is made of from the tool's class and never from the ask, makes the piece with the game's own
-bodies, and tells it to everyone as any piece of its own. A nail in a thing that a hand holds is taken out again as a
-loose nail, and the sender gets a line; a thing a guest has set moving, as its nailgun's own shot does, becomes the host's
-with the nail in it. A wallfixer's stroke and the builder's run and press on an
+bodies, and tells it to everyone as any piece of its own. A refused hand, gun or hammer nail, one that struck nothing or one
+in a thing that a hand holds among them, comes back to the sender's inventory with a line, and the host drops no loose nail
+[?]; a thing a guest has set moving, as its nailgun's own shot does, becomes the host's with the nail in it. A wallfixer's stroke and the builder's run and press on an
 unfinished wall are the same ask on a standing piece (`coop/building/wall_act`, a family of the prop acts). `[V]` on the
 rig by `build_place_drill`.
 
@@ -132,7 +132,7 @@ rig by `build_place_drill`.
 | `HookAnchored` | the host to all | an anchored hook exists, as the same record |
 | `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, however it ended, and whose pickup it was |
 | `BuildPlaceAsk` | a client to the host | a wall or a nail its own tool placed: the verb, the place, the wall's shape or which nail |
-| `BuildPlaceRefused` | the host to that client | why its ask made nothing |
+| `BuildPlaceRefused` | the host to that client | why its ask made nothing, and the ask's verb and nail |
 | `GroundHoseState` | the host to all | a finished hose's own record, or its key when it went; chunked |
 | `GroundHoseIntent` | a client to the host | a hose its player finished or changed, as its record, or took up; chunked |
 
@@ -149,7 +149,7 @@ built reach a joiner only through the save.
 | Limit | Evidence |
 |---|---|
 | The deployables other than the hook, the rope, the garden hose, the nails and the walls (explosives, fishing rod, physgun) are not synced | `[V]` no lane under `coop/props` catches them |
-| A nail or a stroke of concrete the host refuses is spent, except a nail in a held thing, which comes back loose; which nail a nailgun or a hammer spends is the guest's word, and a cheat wallfixer changes no wall on a guest | `[V]` `coop/building/build_place`, `coop/building/wall_act` |
+| A stroke of concrete the host refuses goes back into its tool while that tool is held or in the inventory, and else is lost [?]; which nail a nailgun or a hammer spends is the guest's word, and a cheat wallfixer changes no wall on a guest | `[V]` `coop/building/build_place`, `coop/building/wall_act` |
 | A hook whose save key the wire cannot carry (over 31 characters), or that has none, is not taken on a client: the press is refused there. The lane's hooks carry 23; the game's own keys and the level's hook were not measured | `[?]` `coop/items/hook_retrieve` |
 | A garden hose reaches the others only once it is finished: while one player lays it, the others see the faucet without it. A sprinkler a hose ties is made static by the coil on the laying peer only | `[V]` `coop/world/ground_hose_sync` sends no laying hose; `prop_sprinkler_C`'s `connectHose` calls `setPropProps`, which the lane does not replay |
 | The drill lays hoses by their records and runs the cut by the hose's own `detachSprinkler`; a hose walked out with a coil, and a cut by grabbing the sprinkler, are not driven on the rig | `[?]` `harness/autotest/autotest_ground_hose.cpp` |

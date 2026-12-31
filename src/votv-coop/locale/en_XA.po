@@ -3468,6 +3468,9 @@ msgstr "[[The model is added to \"My skins\".]]"
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight.]]"
 
+msgid "The nail struck nothing."
+msgstr "[[The nail struck nothing.]]"
+
 msgid "The name and this mark are written into the file."
 msgstr "[[The name and this mark are written into the file.]]"
 

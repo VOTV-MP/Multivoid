@@ -9,7 +9,7 @@
 #include "coop/building/build_place.h"
 
 #include "coop/building/building_inert.h"  // ClientMustCancel
-#include "coop/building/building_join.h"   // DestroyPiece: a nail gone with no loose nail left
+#include "coop/building/building_join.h"   // DestroyPiece, NailDropScope: a nail gone with no loose nail left
 #include "coop/building/building_state.h"  // kNailClasses
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -25,9 +25,12 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/prop_drive_host.h"  // InAHand, ClientSyncerOf
+#include "coop/props/prop_drop_intent.h"  // NoteClientKeyedDestroy
 #include "l10n/l10n.h"
 
+#include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/nail.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
@@ -39,12 +42,14 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/votv_lib.h"
 
 #include <algorithm>
 #include <cmath>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <utility>
 #include <vector>
@@ -143,6 +148,15 @@ bool PutNum(void* obj, const wchar_t* name, T v) {
 
 bool IsNail(BuildPlaceVerb v) { return v != BuildPlaceVerb::Wall; }
 
+// A verb and a nail that go together, the two bytes an ask names and its refusal echoes.
+bool KnownPiece(uint8_t verb, uint8_t nail) {
+    if (verb < static_cast<uint8_t>(BuildPlaceVerb::Wall) || verb > static_cast<uint8_t>(BuildPlaceVerb::HammerNail) ||
+        nail >= std::size(BS::kNailClasses))
+        return false;
+    const auto v = static_cast<BuildPlaceVerb>(verb);
+    return IsNail(v) ? (nail == kPinNail) == (v == BuildPlaceVerb::Pin) : nail == 0;
+}
+
 // ---- GUEST ----
 
 void Fill(float (&to)[3], float a, float b, float c) {
@@ -161,6 +175,24 @@ void Ask(const N::BuildPlaceAskPayload& p, const char* what) {
 }
 
 bool MustAsk() { return coop::building_inert::ClientMustCancel() && !dev::RedIs(dev::Red::AskOff); }
+
+// The refused nail's item back to this player, into its inventory by the game's own verb. A full one leaves it at the
+// player's feet, its key parked, so that it crosses to the host as the player's own drop does.
+void GiveNailBack(uint8_t nail) {
+    const std::wstring cls = std::wstring(L"prop_") + BS::kNailClasses[nail];
+    void* const local = coop::players::Registry::Get().Local();
+    FVector at{};
+    void* const item = local && E::TryGetActorLocation(local, at) ? ue_wrap::item_spawn::Spawn(cls.c_str(), at) : nullptr;
+    if (!item) {
+        UE_LOGW("build_place: CLIENT the refused nail's %ls could not be made -- it is lost", cls.c_str());
+        return;
+    }
+    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(item);
+    bool taken = false;
+    const bool pocketed = E::CallPutObjectInventory2(local, item, true, taken) && taken;
+    if (!pocketed) coop::prop_drop_intent::NoteClientKeyedDestroy(key);
+    UE_LOGI("build_place: CLIENT the refused nail is back, %ls %s", cls.c_str(), pocketed ? "in the inventory" : "at the feet");
+}
 
 // The release's own body goes on after the cancelled call: it hides the preview and ends the tool's `editing`.
 SG::Verdict OnAddWallPre(const SG::Call& c) {
@@ -254,7 +286,8 @@ bool InWindow(const Tool& t, uint64_t now) {
 }
 
 // The default object of the tool class `slot` used for this ask, or null when it held none that makes it. A hand nail's tool is
-// the one whose own `nailclass` the ask names.
+// the one whose own `nailclass` the ask names. A nailgun's or a hammer's nail class stays the guest's word, its pockets being
+// its own, bounded by the six nail classes those verbs may name and by the asks' budget.
 void* ToolOf(uint8_t slot, const N::BuildPlaceAskPayload& p) {
     const auto verb = static_cast<BuildPlaceVerb>(p.verb);
     const uint64_t now = N::NowMs();
@@ -288,16 +321,17 @@ const char* Text(BuildPlaceReason r) {
     case BuildPlaceReason::Full:   return "queue full";
     case BuildPlaceReason::Failed: return "the piece could not be made";
     case BuildPlaceReason::Dead:   return "the sender is dead";
+    case BuildPlaceReason::Missed: return "the nail struck nothing";
     case BuildPlaceReason::Count:  break;
     }
     return "?";
 }
 
-void Refuse(uint8_t slot, BuildPlaceReason reason) {
+void Refuse(uint8_t slot, const N::BuildPlaceAskPayload& ask, BuildPlaceReason reason) {
     ++g_counts.refused;
     g_counts.reason = static_cast<uint8_t>(reason);
     g_tally.Note(slot, Text(reason), N::RefusalTally::Clock::now());
-    const N::BuildPlaceRefusedPayload p{g_counts.reason};
+    const N::BuildPlaceRefusedPayload p{g_counts.reason, ask.verb, ask.nail};
     g_session->SendReliableToSlot(slot, N::ReliableKind::BuildPlaceRefused, &p, sizeof(p));
 }
 
@@ -337,9 +371,15 @@ bool Held(void* end) {
 }
 
 // The nail as the guest's tool made it, ended by the same body, whose traces find the ends in the host's world. A nail that
-// struck nothing destroys itself, as the game has it, and that is no refusal; one that found no second end stays where it is.
-bool MakeNail(const N::BuildPlaceAskPayload& p, const FVector& at, const FRotator& turn, bool& held) {
+// struck nothing destroys itself (`missed`), and one tied to a thing in a hand is ended here (`held`): both asks are refused,
+// and the refusal is the one way the nail goes back, so no loose nail drops at either. One that found no second end stays.
+bool MakeNail(const N::BuildPlaceAskPayload& p, const FVector& at, const FRotator& turn, bool& held, bool& missed) {
     const auto verb = static_cast<BuildPlaceVerb>(p.verb);
+    std::optional<coop::building_join::NailDropScope> noDrop;
+    if (!dev::RedIs(dev::Red::DropScopeOff)) {
+        noDrop.emplace();
+        if (!noDrop->Holds()) return false;   // a nail that could not go back exactly once is not made
+    }
     void* const cls = OI::ClassByName(BS::kNailClasses[p.nail]);
     void* const nail = cls ? E::BeginDeferredSpawn(cls, at, turn) : nullptr;
     if (!nail) return false;
@@ -351,10 +391,11 @@ bool MakeNail(const N::BuildPlaceAskPayload& p, const FVector& at, const FRotato
     }
     void* a = nullptr;
     void* b = nullptr;
-    if (!R::IsLive(nail) || !ue_wrap::nail::EndActors(nail, a, b)) return true;
+    missed = !R::IsLive(nail);
+    if (missed || !ue_wrap::nail::EndActors(nail, a, b)) return true;
     held = Held(a) || Held(b);
     if (held) {
-        E::DestroyActor(nail);   // with its loose nail, so the guest can take it back
+        E::DestroyActor(nail);
         return true;
     }
     // A thing a guest set moving, as the nailgun's own shot does, is the host's from here: the tie is the host's body.
@@ -365,7 +406,7 @@ bool MakeNail(const N::BuildPlaceAskPayload& p, const FVector& at, const FRotato
 
 N::Served Serve(uint8_t slot, const N::BuildPlaceAskPayload& p) {
     const auto refuse = [&](BuildPlaceReason why) {
-        Refuse(slot, why);
+        Refuse(slot, p, why);
         return N::Served::Done;
     };
     if (!g_session->IsSlotWorldReady(slot)) return N::Served::Wait;
@@ -383,14 +424,15 @@ N::Served Serve(uint8_t slot, const N::BuildPlaceAskPayload& p) {
         tool = cls ? R::DefaultObjectOf(cls) : nullptr;
     }
     if (!tool) return refuse(BuildPlaceReason::Tool);
-    bool held = false;
+    bool held = false, missed = false;
     if (!IsNail(verb)) {
         if (!ue_wrap::votv_lib::CustomContent(coop::players::Registry::Get().Local(), false)) return refuse(BuildPlaceReason::Rule);
         if (!MakeWall(tool, p, at, turn)) return refuse(BuildPlaceReason::Failed);
-    } else if (!MakeNail(p, at, turn, held)) {
+    } else if (!MakeNail(p, at, turn, held, missed)) {
         return refuse(BuildPlaceReason::Failed);
     }
     if (held) return refuse(BuildPlaceReason::Held);
+    if (missed) return refuse(BuildPlaceReason::Missed);
     ++g_counts.made;
     UE_LOGI("build_place: HOST slot %u's %s made at (%.0f,%.0f,%.0f)", static_cast<unsigned>(slot), IsNail(verb) ? "nail" : "wall",
             at.X, at.Y, at.Z);
@@ -430,14 +472,11 @@ bool WellFormed(const N::BuildPlaceAskPayload& p) {
     const auto within = [](const float (&v)[3], float most) {
         return std::all_of(std::begin(v), std::end(v), [&](float f) { return std::isfinite(f) && std::fabs(f) <= most; });
     };
-    if (p.verb < static_cast<uint8_t>(BuildPlaceVerb::Wall) || p.verb > static_cast<uint8_t>(BuildPlaceVerb::HammerNail) ||
-        p._pad != 0 || p.shape >= kShapes || p.nail >= std::size(BS::kNailClasses))
-        return false;
+    if (!KnownPiece(p.verb, p.nail) || p._pad != 0 || p.shape >= kShapes) return false;
     if (!within(p.loc, N::kMaxCoord) || !within(p.rot, 360.f) || !within(p.scale, kMaxScale)) return false;
     if (std::any_of(std::begin(p.scale), std::end(p.scale), [](float f) { return f <= 0.f; })) return false;
     const auto verb = static_cast<BuildPlaceVerb>(p.verb);
-    if (!IsNail(verb)) return p.nail == 0 && WallShaped(p);
-    return p.shape == 0 && (p.nail == kPinNail) == (verb == BuildPlaceVerb::Pin);
+    return IsNail(verb) ? p.shape == 0 : WallShaped(p);
 }
 
 }  // namespace
@@ -488,11 +527,16 @@ void OnAsk(int senderSlot, const N::BuildPlaceAskPayload& p) {
     // The hold the ask was sent from is ahead of it on the one ordered lane, and may still wait for its pacing.
     HI::ApplyOwedNow(*g_session, slot);
     N::BuildPlaceAskPayload q = p;
-    if (!g_slots[senderSlot].queue.Push(std::move(q), kMaxPending)) Refuse(slot, BuildPlaceReason::Full);
+    if (!g_slots[senderSlot].queue.Push(std::move(q), kMaxPending)) Refuse(slot, p, BuildPlaceReason::Full);
 }
 
 void OnRefused(const N::BuildPlaceRefusedPayload& p) {
-    if (!Is(N::Role::Client) || p.reason >= static_cast<uint8_t>(BuildPlaceReason::Count)) return;
+    if (!Is(N::Role::Client) || p.reason >= static_cast<uint8_t>(BuildPlaceReason::Count) || !KnownPiece(p.verb, p.nail)) return;
+    // The refusal is the host's word, and what it gives is this guest's own: one item of the nail its ask named, for the verbs
+    // whose tool spends the nail before the ask. The wall builder and the pin spend nothing.
+    const auto verb = static_cast<BuildPlaceVerb>(p.verb);
+    if (verb == BuildPlaceVerb::HandNail || verb == BuildPlaceVerb::GunNail || verb == BuildPlaceVerb::HammerNail)
+        GiveNailBack(p.nail);
     g_counts.reason = p.reason;
     ++g_counts.refused;
     const char* line = l10n::T("The host could not build that.");
@@ -501,6 +545,7 @@ void OnRefused(const N::BuildPlaceRefusedPayload& p) {
     case BuildPlaceReason::Held:   line = l10n::T("You can't nail something that is being held."); break;
     case BuildPlaceReason::Full:   line = l10n::T("Too many actions at once, try again."); break;
     case BuildPlaceReason::Dead:   line = l10n::T("You can't do that while you are down."); break;
+    case BuildPlaceReason::Missed: line = l10n::T("The nail struck nothing."); break;
     default: break;
     }
     coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Refusal);
@@ -519,7 +564,8 @@ Counts Read() { return g_counts; }
 
 bool RedIs(Red red) {
     static const Red armed = [] {
-        constexpr const char* kArms[] = {"off", "ask_off", "tool_off", "reach_off", "held_off", "push_off", "memory_off"};
+        constexpr const char* kArms[] = {"off",      "ask_off",  "tool_off",   "reach_off",
+                                         "held_off", "push_off", "memory_off", "drop_scope_off"};
         const std::string value = coop::config::ResolveEnum(::coop::config_registry::rows::build_place_red);
         for (size_t i = 0; i < std::size(kArms); ++i)
             if (value == kArms[i]) return static_cast<Red>(i);

@@ -11,8 +11,9 @@
 // from the tool class's default object, never from the ask. The piece then reaches every peer as any of the host's
 // (coop/building/building_birth).
 // MTA's server creates the projectile and the object a client asks for, within a range of that player (CGame.cpp:2529-2563).
-// Limits: a nail whose ask is refused is spent, since the game's tool takes it before the ask; which nail a nailgun or a hammer
-// spends is the guest's word, its pockets being its own. Game thread.
+// The game's tool takes a nail before the ask, so a refused hand, gun or hammer nail comes back to the guest as one item of
+// the class the ask named. A malformed ask is unanswered. Limits: which nail a nailgun or a hammer spends is the guest's word,
+// its pockets being its own. Game thread.
 
 #pragma once
 
@@ -47,7 +48,7 @@ struct Counts {
     uint8_t  reason = 0;     // the last refusal's BuildPlaceReason: the host's own, or the one a guest was told
 };
 Counts Read();
-enum class Red : uint8_t { Off, AskOff, ToolOff, ReachOff, HeldOff, PushOff, MemoryOff };
+enum class Red : uint8_t { Off, AskOff, ToolOff, ReachOff, HeldOff, PushOff, MemoryOff, DropScopeOff };
 bool RedIs(Red red);
 }  // namespace dev
 

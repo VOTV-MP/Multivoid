@@ -362,7 +362,7 @@ bool LegHeld(std::string& facts) {
     FVector at{}, extent{};
     TU::OnGT([&] { E::GetActorBounds(box, true, at, extent); });
     const std::string words = "forge 2 0 " + RD::Vec({at.X, at.Y, at.Z + extent.Z + 1.f}) + " -90 0 0";
-    const bool passed = RD::Cmd(words) && JudgeRefused(b, BuildPlaceReason::Held, 1, facts);
+    const bool passed = RD::Cmd(words) && JudgeRefused(b, BuildPlaceReason::Held, 0, facts);
     if (passed) RD::Cmd("ungrip");
     TU::OnGT([&] { E::DestroyActor(box); });
     return passed && !TU::Over();
@@ -386,6 +386,18 @@ bool Refused(const char* tool, const std::string& words, BuildPlaceReason why, s
     std::string lines;
     if (!RD::Cmd(tool) || !RD::Cmd("lines", lines) || !Look(b) || !RD::Cmd(words) || !JudgeRefused(b, why, 0, facts)) return false;
     return RD::Cmd("oneline " + lines);
+}
+
+// A hand nail asked for in open air, pointed at the sky: it strikes nothing, the guest gets it back once and no loose nail
+// lies. The guest's line is said after the give-back, so its pocket is read at once.
+bool LegMissed(std::string& facts) {
+    std::string had;
+    FVector floor{};
+    TU::OnGT([&] { RD::FloorAt(RD::H().feet, RD::H().yaw, 100.f, floor); });
+    const std::string words = TU::Text("forge %d 0 ", static_cast<int>(coop::net::BuildPlaceVerb::HandNail)) +
+                              RD::Vec({floor.X, floor.Y, floor.Z + 160.f}) + " 90 0 0";
+    return RD::Cmd("nails", had) && Refused("tool prop_nail_C", words, BuildPlaceReason::Missed, facts) &&
+           RD::Cmd("nailback " + had);
 }
 
 bool LegFar(std::string& facts) {
@@ -422,8 +434,8 @@ struct Leg {
 };
 const Leg kLegs[] = {{"wall", &LegWall},     {"dismantle", &LegDismantle}, {"fix", &LegFix},       {"nail", &LegNail},
                      {"pin", &LegPin},       {"gun", &LegGun},             {"hammer", &LegHammer}, {"switch", &LegSwitch},
-                     {"held", &LegHeld},     {"pushed", &LegPushed},       {"far", &LegFar},       {"notool", &LegNoTool},
-                     {"junk", &LegJunk}};
+                     {"held", &LegHeld},     {"pushed", &LegPushed},       {"missed", &LegMissed}, {"far", &LegFar},
+                     {"notool", &LegNoTool}, {"junk", &LegJunk}};
 
 bool Run(const Leg& leg) {
     TU::StepIs(leg.name);

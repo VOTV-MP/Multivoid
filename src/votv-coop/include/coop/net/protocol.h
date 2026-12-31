@@ -2436,11 +2436,15 @@ struct BuildPlaceAskPayload {
 };
 static_assert(sizeof(BuildPlaceAskPayload) == 40, "BuildPlaceAskPayload must be 40 bytes");
 
-enum class BuildPlaceReason : uint8_t { Tool = 0, Reach = 1, Rule = 2, Held = 3, Full = 4, Failed = 5, Dead = 6, Count };
+enum class BuildPlaceReason : uint8_t { Tool = 0, Reach = 1, Rule = 2, Held = 3, Full = 4, Failed = 5, Dead = 6, Missed = 7,
+                                        Count };
+// `verb` and `nail` are the refused ask's own bytes, so the guest that keeps nothing per ask knows what its tool gave up.
 struct BuildPlaceRefusedPayload {
     uint8_t reason;     // 1 -- BuildPlaceReason
+    uint8_t verb;       // 1 -- BuildPlaceVerb
+    uint8_t nail;       // 1
 };
-static_assert(sizeof(BuildPlaceRefusedPayload) == 1, "BuildPlaceRefusedPayload must be 1 byte");
+static_assert(sizeof(BuildPlaceRefusedPayload) == 3, "BuildPlaceRefusedPayload must be 3 bytes");
 
 // A client's dig with a shovel or a rake (ScoopAsk), `what` naming what it dug. A trash pile: its element id
 // (element::kInvalidId, 0xFFFFFFFF, for a pile with none) and its place; an id the host cannot resolve to a live pile

@@ -4505,6 +4505,10 @@ msgstr ""
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr ""
 
+#: src/coop/building/build_place.cpp
+msgid "The nail struck nothing."
+msgstr ""
+
 #: src/ui/skins_screen/convert_pane.cpp
 msgid "The name and this mark are written into the file."
 msgstr ""

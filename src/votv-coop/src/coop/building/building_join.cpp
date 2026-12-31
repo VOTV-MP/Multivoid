@@ -63,7 +63,7 @@ std::vector<Spot> g_cut[coop::players::kMaxPeers];
 // src/coop/items/hook_retrieve.cpp).
 uint32_t g_cutGen[coop::players::kMaxPeers] = {};
 
-// Destroys under way inside DestroyPiece: while any is, a nail's destroy body is refused.
+// Scopes standing, DestroyPiece's and NailDropScope's: while any does, a nail's destroy body is refused.
 int g_dropScope = 0;
 
 std::wstring Widen(const std::string& s) {
@@ -147,7 +147,8 @@ bool EnsureWatch() {
     if (!g_nailTried) {
         g_nailTried = true;
         if (!SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr))
-            UE_LOGE("building_join: the watch on the nail's destroy was refused -- a nail the host names gone is left standing");
+            UE_LOGE("building_join: the watch on the nail's destroy was refused -- a nail the host names gone is left standing, "
+                    "and a host makes no nail for a guest");
     }
     return SG::NameWatchLive(kRowNailDestroyed, kTag);
 }
@@ -158,6 +159,14 @@ bool EnsureWatch() {
 bool MayRunNailBody(void* actor) { return ue_wrap::nail::IsNailClass(R::ClassOf(actor)); }
 
 }  // namespace
+
+NailDropScope::NailDropScope() : holds_(EnsureWatch()) {
+    if (holds_) ++g_dropScope;
+}
+
+NailDropScope::~NailDropScope() {
+    if (holds_) --g_dropScope;
+}
 
 void CaptureJoinPieces(int slot) {
     if (!ue_wrap::game_thread::IsGameThread() || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
