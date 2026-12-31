@@ -3695,6 +3695,10 @@ msgstr "Этот предмет у кого-то другого."
 msgid "Someone else is drawing on this board."
 msgstr "На этой доске уже кто-то рисует."
 
+#: src/coop/props/prop_act_lines.cpp
+msgid "Someone else is sitting there."
+msgstr "Там уже сидит другой игрок."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Something crawls through the vents and bursts out; a keypad door may open."
 msgstr "Что-то ползает по вентиляции и вырывается наружу; может открыться дверь с кодовым замком."

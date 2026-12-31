@@ -3665,6 +3665,10 @@ msgstr "别人拿着那个物品。"
 msgid "Someone else is drawing on this board."
 msgstr "别人正在这块板子上画画。"
 
+#: src/coop/props/prop_act_lines.cpp
+msgid "Someone else is sitting there."
+msgstr "那里已经有人坐了。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Something crawls through the vents and bursts out; a keypad door may open."
 msgstr "有东西在通风管道里爬行并冲出来；带密码锁的门可能会打开。"

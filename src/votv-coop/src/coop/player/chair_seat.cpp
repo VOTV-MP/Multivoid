@@ -159,13 +159,20 @@ void StandMe() {
     UE_LOGI("chair_seat: this player is stood up (ran=%d)", ran ? 1 : 0);
 }
 
+// The line this player reads when its sit is refused. Held is the reason both for a seat another is on and for a prop in
+// another's hand, so the seat table tells them apart: the other sitter's word comes ahead of the refusal on one lane.
+void SayRefused(const Seat& seat, uint8_t reason) {
+    if (reason == static_cast<uint8_t>(PropActReason::Held) && TakenByOther(seat, Me())) coop::prop_act_lines::ShowSeatTaken();
+    else coop::prop_act_lines::ShowRefusal(reason);
+}
+
 // HOST: `slot` may not sit, or sit on, at `seat`. Said once: the host's own by a log line, a guest's by the tally.
 void Refuse(int slot, const Seat& seat, PropActReason why, const char* told) {
     File(slot, Seat{});
     if (slot == Me()) {
         UE_LOGI("chair_seat: HOST slot %d may not sit on prop eid=%u, seat %u: %s", slot, seat.eid,
                 static_cast<unsigned>(seat.box), told);
-        coop::prop_act_lines::ShowRefusal(static_cast<uint8_t>(why));
+        SayRefused(seat, static_cast<uint8_t>(why));
         StandMe();
         return;
     }
@@ -230,7 +237,7 @@ sg::Verdict OnSitPre(const sg::Call& c) {
     const Seat seat = SeatAt(prop, box);
     if (!seat.eid || !TakenByOther(seat, Me())) return sg::Verdict::Run;
     UE_LOGI("chair_seat: this player's press on prop eid=%u, seat %u refused, another sits there", seat.eid, static_cast<unsigned>(seat.box));
-    coop::prop_act_lines::ShowRefusal(static_cast<uint8_t>(PropActReason::Held));
+    coop::prop_act_lines::ShowSeatTaken();
     return sg::Verdict::Cancel;
 }
 
@@ -291,7 +298,7 @@ void OnState(const N::ChairSeatPayload& p) {
     if (p.slot != Me() || !(g_mine == seat)) return;   // it has left that seat since
     // g_mine stays, so the stand is told like any other: it withdraws a later sit still waiting at the host, or frees
     // one the host has filed since.
-    coop::prop_act_lines::ShowRefusal(p.reason);
+    SayRefused(seat, p.reason);
     StandMe();
 }
 

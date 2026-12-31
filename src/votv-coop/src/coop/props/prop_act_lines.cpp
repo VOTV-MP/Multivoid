@@ -23,7 +23,7 @@ namespace {
 // A line is shown at most once per kind per window (D1's shape, remover_request.cpp): the hint feed's own dedupe holds only while
 // its row stands, and a player whose popups are off reads these in the chat, which has none.
 enum Line : size_t { kLineGone, kLineWrongFamily, kLineHeld, kLineReach, kLineQueueFull, kLineBadReason,
-                     kLineNotAsked, kLineNotReady, kLineBusy, kLineDead, kLineCount };
+                     kLineNotAsked, kLineNotReady, kLineBusy, kLineDead, kLineSeatTaken, kLineCount };
 constexpr uint64_t kShowEveryMs = 5000;
 uint64_t g_shownAt[kLineCount] = {};
 bool g_shown[kLineCount] = {};
@@ -84,6 +84,7 @@ void HostRefuse(coop::net::Session& session, uint8_t slot, uint16_t requestId, u
 void ShowBadReason() { Show(kLineBadReason, l10n::T("That can't be done right now.")); }
 void ShowNotAsked() { Show(kLineNotAsked, l10n::T("The host could not be asked; try again.")); }
 void ShowNotReady() { Show(kLineNotReady, l10n::T("Not ready yet, try again in a moment.")); }
+void ShowSeatTaken() { Show(kLineSeatTaken, l10n::T("Someone else is sitting there.")); }
 void ShowBusy() { Show(kLineBusy, l10n::T("Another player is using that item.")); }
 
 void Forget() {

@@ -2825,6 +2825,9 @@ msgstr "[[Someone else has that item.]]"
 msgid "Someone else is drawing on this board."
 msgstr "[[Someone else is drawing on this board.]]"
 
+msgid "Someone else is sitting there."
+msgstr "[[Someone else is sitting there.]]"
+
 msgid "Something crawls through the vents and bursts out; a keypad door may open."
 msgstr "[[Something crawls through the vents and bursts out; a keypad door may open.]]"
 

@@ -3656,6 +3656,10 @@ msgstr ""
 msgid "Someone else is drawing on this board."
 msgstr ""
 
+#: src/coop/props/prop_act_lines.cpp
+msgid "Someone else is sitting there."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "Something crawls through the vents and bursts out; a keypad door may open."
 msgstr ""
