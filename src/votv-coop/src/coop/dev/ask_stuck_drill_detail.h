@@ -194,7 +194,7 @@ void AgainGuestTick(coop::net::Session& session);
 void AgainNoSession(coop::net::Session& session);   // every frame no session runs
 void AgainSessionEnded(coop::net::Session* session);
 
-// ---- the arms of the receive pause (ask_stuck_drill_pause.cpp) ----
+// ---- the arms of the waiting rows (ask_stuck_drill_pause.cpp) ----
 void PauseHostTick(coop::net::Session& session);
 void PauseGuestTick(coop::net::Session& session);
 void PauseLetGo();                                  // both lanes' holds go

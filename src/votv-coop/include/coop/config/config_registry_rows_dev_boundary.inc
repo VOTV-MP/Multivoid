@@ -42,8 +42,8 @@ CFG_ENUM(hostile_drill, "hostile_drill", "dev", "off",
     "dingus_report|kdress_ask|bucket_ask|prefs_malformed|build_signature",
     "VOTVCOOP_HOSTILE_DRILL",
     "Receive-boundary drill (BOTH peers). signal_park: a client floods refused saved-signal rows "
-    "(size 0, so the game's own gate rejects each) and the host must keep them from filling the apply "
-    "park and pausing the receive loop, while an honest saved signal sent behind them still applies. "
+    "(size 0, so the game's own gate rejects each) and the host must let none of them wait in its "
+    "signal lane, while an honest saved signal sent behind them still applies. "
     "chat_ill_formed: a client sends an ill-formed UTF-8 chat line; the host must refuse it and keep a "
     "well-formed one sent behind it at the drills' chat spacing. prop_convert: a client sends a trash re-skin, which only the host "
     "authors, then an honest trash spawn behind it on the same lane; the host must not apply the re-skin, "

@@ -31,9 +31,9 @@ void Seeder::Cancel(int peerSlot) {
     seededOnce_[peerSlot] = false;
 }
 
-void Seeder::SeedForSlot(coop::net::Session* s, int peerSlot) {
-    if (peerSlot <= 0 || peerSlot >= coop::players::kMaxPeers) return;
-    if (!s || !s->connected()) return;
+bool Seeder::SeedForSlot(coop::net::Session* s, int peerSlot) {
+    if (peerSlot <= 0 || peerSlot >= coop::players::kMaxPeers) return false;
+    if (!s || !s->connected()) return false;
     SlotSnap& snap = snaps_[peerSlot];
     if (!snap.valid) {
         // No snapshot = no save-baseline knowledge; seeding the full array would
@@ -42,7 +42,7 @@ void Seeder::SeedForSlot(coop::net::Session* s, int peerSlot) {
         // re-announce, where a consumed snapshot is normal).
         if (!seededOnce_[peerSlot])
             UE_LOGW("%s: no join snapshot for slot %d -- seed skipped", a_.name, peerSlot);
-        return;
+        return false;
     }
     seededOnce_[peerSlot] = true;
 
@@ -50,7 +50,7 @@ void Seeder::SeedForSlot(coop::net::Session* s, int peerSlot) {
     if (!a_.HashArray(cur)) {
         snap.valid = false;
         UE_LOGW("%s: array unreadable at seed time for slot %d -- no seed", a_.name, peerSlot);
-        return;
+        return false;
     }
 
     // seedDelta(h) = cur - snap, per hash over the union. No pending-mask term:
@@ -67,6 +67,7 @@ void Seeder::SeedForSlot(coop::net::Session* s, int peerSlot) {
     if (sentA || sentD)
         UE_LOGI("%s: seed slot=%d +%d/-%d rows", a_.name, peerSlot, sentA, sentD);
     snap.valid = false;  // consume-once
+    return true;
 }
 
 void Seeder::Reset() {

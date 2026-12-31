@@ -60,8 +60,8 @@ public:
     // MarkSlotWorldReady, so no game-thread-authored broadcast can interleave. seedDelta(h) =
     // cur(h) - snap(h) over the union of hashes: d>0 sends d append copies, d<0 sends -d hash-keyed
     // deletes. The no-snapshot warning fires once per slot, because a cave-travel re-announce
-    // re-runs the replay with no snapshot.
-    void SeedForSlot(coop::net::Session* s, int peerSlot);
+    // re-runs the replay with no snapshot. True when the delta of a valid snapshot was sent.
+    bool SeedForSlot(coop::net::Session* s, int peerSlot);
 
     // Whether `peerSlot`'s snapshot is taken and not yet seeded: a row authored now reaches that joiner by the
     // seed, not in its save.

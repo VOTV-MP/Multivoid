@@ -6,7 +6,6 @@
 
 #pragma once
 
-#include "coop/net/apply_pause.h"          // which receive lanes hold the receive loop paused
 #include "coop/net/eid_pose_lane.h"        // the trash-carry and driven-prop pose lanes
 #include "coop/net/end_reason.h"           // the code a close carries to the peer
 #include "coop/net/link_kind.h"            // how a player's traffic reaches the session
@@ -234,12 +233,10 @@ public:
     // thread. `skipSlot` leaves a slot out, as SendReliable's does: one gate for both.
     bool AnyWorldReadyPeer(int skipSlot = -1) const;
 
-    // A receive lane parked at its flood bound pauses this session's receive loop, keyed by the kind it
-    // parks (coop/net/apply_pause.h); true when the call changed it. Set on the game thread.
-    bool SetApplyPause(ReliableKind kind, bool on) { return applyPause_.Set(kind, on); }
-    bool ApplyPausedBy(ReliableKind kind) const { return applyPause_.Has(kind); }
-    bool ApplyPaused() const { return applyPause_.Any(); }
-    uint64_t ApplyPauseRaises() const { return applyPause_.Raises(); }
+    // Host: a reliable to every peer the relay would forward its kind to (session_relay.cpp), one that has
+    // announced but is not yet marked world-ready included: what follows a relayed line goes where it went.
+    // Not for a paced kind. Game thread.
+    void SendReliableWhereRelayed(ReliableKind kind, const void* payload, int len);
 
     // Game thread: pop one delivered reliable message (a FIFO of arrivals across peers).
     bool TryGetReliable(ReliableMessage& out);
@@ -409,6 +406,9 @@ private:
     bool StartP2P(bool relayOnly);  // rungs 1-3: signaling + CreateListenSocketP2P / Connect
 
     void NetThread();
+    // The send behind SendReliableToSlot's gate, which SendReliableWhereRelayed's own gate leads to as well.
+    bool SendReliableOnConn_(int peerSlot, uint32_t hConn, ReliableKind kind, const void* payload, int len,
+                             uint8_t senderSlot);
     // The paced path's two refusals (the send buffer's headroom, the time bound), each counted when it refuses:
     // TrySendReliableToSlot's and the bulk sender's pre-copy test both ask it. `totalBytes` is the whole message.
     bool AdmitsPaced_(int peerSlot, int totalBytes);
@@ -731,8 +731,6 @@ private:
     std::unique_ptr<BulkHub> bulk_;
     // Per-slot world-ready flags (see MarkSlotWorldReady).
     std::array<std::atomic<bool>, kMaxPeers> slotWorldReady_{};
-    // The receive lanes holding the receive loop paused (see SetApplyPause); reset by Start.
-    ApplyPauseSet applyPause_;
     // The receive edge's refusals of a kind no client may author (client_authorship.h): the first of each value
     // in a session said with its number, the rest summed. Net thread; reset by the stop, after the join.
     std::array<bool, kReliableKindSpace> saidHostKind_{};

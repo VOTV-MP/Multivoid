@@ -379,8 +379,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::wisp_tear_mirror::OnDisconnect();  // clear any armed victim-death deadline
     coop::wisp_grab_hold::OnDisconnect();  // release a live self-grab (un-strand MOVE_None) and drop the holds
     coop::player_inventory_sync::OnDisconnect();  // client: clear the send-dedup and any pending apply; host: nothing
-    coop::email_sync::OnDisconnect();
-    coop::signal_sync::OnDisconnect();
+    coop::email_sync::OnDisconnect(edge);  // the two libraries' lanes likewise keep their pens at LastPeerLeft
+    coop::signal_sync::OnDisconnect(edge);
     coop::meadow_db_sync::OnDisconnect(edge);  // shadow, pending, seed snapshots; LastPeerLeft keeps the host's pen
     coop::comp_sync::OnDisconnect();
     coop::voice_chat::OnDisconnect();

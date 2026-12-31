@@ -8,6 +8,8 @@
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
 #include "coop/interactables/signal_wire.h"
+#include "coop/player/row_author.h"
+#include "coop/row_pen/row_pen.h"
 #include "coop/session/join_seed.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/world_load_episode.h"
@@ -18,7 +20,6 @@
 
 #include <atomic>
 #include <chrono>
-#include <deque>
 #include <map>
 #include <vector>
 
@@ -27,13 +28,14 @@ namespace {
 
 namespace UE = ue_wrap::saved_signals;
 namespace SD = ue_wrap::signal_dynamic;
+namespace RP = coop::row_pen;
 using Clock = std::chrono::steady_clock;
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 
 constexpr auto kPollInterval = std::chrono::milliseconds(1000);
 constexpr auto kAssemblyTTL  = std::chrono::seconds(20);
-constexpr auto kTombstoneTTL = std::chrono::seconds(20);
+constexpr size_t kDrainPerTick = 16;  // parked lines replayed at a stretch's first tick, 16 more at each next
 
 struct ShadowRow {
     UE::RowKey key;
@@ -62,24 +64,25 @@ std::vector<AppliedMark> g_applied;
 
 void (*g_rowApplied)() = nullptr;   // SetRowAppliedListener
 
-std::map<uint64_t, Clock::time_point> g_tombstones;
-
-// The receive-side apply PARK, for the rows that arrive while the lane cannot ask the game at all:
-// unsettled (a join load, a world travel, the array still filling) or with no gamemode. "Not yet" is
-// the lane's state and never a row's, so a row is tried once the lane settles and then leaves the
-// park, applied or refused; nothing is retried. FIFO-ONCE-NONEMPTY: while non-empty, every newly
-// completed blob appends behind it, so a live row can never apply ahead of a still-parked one.
-// Event-anchored on our own world-up, with NO wall-clock TTL -- a timer here would be a drop one level
-// up. Reaching kParkCap raises the session's receive pause: pause, not drop. MTA keeps no such park:
-// a packet it cannot apply yet is a protocol error
-// (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:760-765); ours exists because
+// The lane's pen (coop/row_pen): the rows and deletes that arrive while the lane cannot ask the game at all --
+// unsettled (a join load, a world travel, the array still filling) or with no gamemode -- or behind others
+// that already wait, in the order they came. "Not yet" is the lane's state and never a row's, so a row is
+// tried once the lane settles and then leaves, applied or refused; nothing is retried. No wall-clock TTL: a
+// timer here would be a drop one level up. MTA keeps no such pen: a packet it cannot apply yet is a protocol
+// error (reference/mtasa-blue/Client/mods/deathmatch/logic/CPacketHandler.cpp:760-765); ours exists because
 // our world loads after the link is up and travels mid-session.
-struct ParkedRow {
-    std::vector<uint8_t> blob;
-    uint8_t senderSlot = 0;
-};
-std::deque<ParkedRow> g_applyPark;
-constexpr size_t kParkCap = 256;
+const char* WhyWaits() {
+    if (!UE::EnsureResolved()) return "the class is not resolved";
+    if (coop::world_load_episode::InEpisode()) return "the join's world is loading";
+    if (UE::Count() < 0) return "there is no list to read";
+    if (!g_primed) return "the list has not been read yet";
+    if (coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Signals)) return "a drill holds the lane";
+    return "the game answers not now";
+}
+RP::RowPen g_pen{"signal_sync", &WhyWaits};
+bool Parking() { return Unsettled() || g_pen.Parked() > 0; }
+bool g_wasParking = false;   // last tick rows waited or the lane could take none: held deletes stood still
+bool g_refusedSaid = false;  // a relayed row refused at the pen's bound was said; unsaid once the pen empties
 
 coop::net::RefusalTally g_refusals{"signal_sync"};
 
@@ -170,17 +173,15 @@ void CheckStored(int32_t index, uint64_t sentHash, const SD::Row& sent) {
             field ? field : "none", storedHash == sentHash ? " (case only; same identity)" : "", said, kSayMax);
 }
 
-// The apply core. Terminal: the row is correctly dead (a tombstone won), unreadable, or refused by
+// The apply core. Terminal: the row is correctly dead (a held delete won), unreadable, or refused by
 // the game -- each final, since the same row would meet the same answer again. NotNow: the game
 // cannot be asked yet, which the caller parks.
 enum class ApplyVerdict { Applied, Terminal, NotNow };
 
 ApplyVerdict ApplyRowBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
     const uint64_t hash = coop::signal_wire::ContentHash(blob);
-    auto t = g_tombstones.find(hash);
-    if (t != g_tombstones.end()) {
-        g_tombstones.erase(t);
-        UE_LOGI("signal_sync: append from slot %u dropped -- tombstoned delete won the race",
+    if (g_pen.ConsumeDelete(hash)) {
+        UE_LOGI("signal_sync: append from slot %u dropped -- a held delete won the race",
                 static_cast<unsigned>(senderSlot));
         return ApplyVerdict::Terminal;
     }
@@ -208,53 +209,41 @@ ApplyVerdict ApplyRowBlob(const std::vector<uint8_t>& blob, uint8_t senderSlot) 
     return ApplyVerdict::Applied;
 }
 
-// The session's receive pause for this lane: raised at the flood bound, lowered once the park is half
-// drained. The session holds the state (coop/net/apply_pause.h) and resets it when it starts, so no
-// copy here can outlive the session that raised it.
-void UpdateParkPause() {
+// A row into the pen. A client's row the pen refuses was already relayed to the other peers, so a host has
+// them delete it: then every list agrees with its own. A refused delete is only said, by the pen.
+void ParkRow(std::vector<uint8_t>&& blob, const RP::Author& author) {
+    const uint64_t hash = coop::signal_wire::ContentHash(blob);
+    if (g_pen.Park(RP::Kind::Append, std::move(blob), hash, author)) return;
+    if (g_pen.ConsumeDelete(hash)) return;  // its delete came first and went to every peer with it: they are even
     auto* s = g_session.load(std::memory_order_acquire);
-    if (!s) return;
-    constexpr auto kKind = coop::net::ReliableKind::SavedSignalAppend;
-    const size_t depth = g_applyPark.size();
-    if (depth >= kParkCap) {
-        if (s->SetApplyPause(kKind, true))
-            UE_LOGW("signal_sync: apply park BACKPRESSURE ON (depth %zu)", depth);
-    } else if (depth < kParkCap / 2 && s->ApplyPausedBy(kKind)) {  // a load, not a write, each tick
-        if (s->SetApplyPause(kKind, false))
-            UE_LOGW("signal_sync: apply park drained (depth %zu)", depth);
+    if (!s || !author.client || !IsHostRole()) return;
+    coop::net::ContentHashPayload p{hash};
+    s->SendReliableWhereRelayed(coop::net::ReliableKind::SavedSignalDelete, &p, sizeof(p));
+    if (g_refusedSaid) return;
+    g_refusedSaid = true;
+    UE_LOGI("signal_sync: a row from slot %u was refused after its relay -- the peers are told to delete it",
+            static_cast<unsigned>(author.slot));
+}
+
+void CompleteAssembly(std::vector<uint8_t>&& blob, uint8_t senderSlot) {
+    // While rows wait, a newly completed blob goes behind them, never ahead, and an unsettled lane takes none,
+    // so the pen is the one ordering point for the whole unsettled window.
+    if (Parking() || ApplyRowBlob(blob, senderSlot) == ApplyVerdict::NotNow)
+        ParkRow(std::move(blob), coop::players::RowAuthorOf(senderSlot));
+}
+
+// A delete that finds no row waits in the pen for its row's append (the pen says a refusal).
+void DeleteOrHold(uint64_t hash, const RP::Author& author) {
+    if (!ApplyDeleteByHash(hash)) g_pen.HoldDelete(hash, author, Clock::now());
+}
+
+// A parked line back to its apply, in the order it came; false while the game cannot be asked.
+bool Replay(RP::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash, const RP::Author& author) {
+    if (kind == RP::Kind::Delete) {
+        DeleteOrHold(hash, author);
+        return true;
     }
-}
-
-void ParkRow(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
-    g_applyPark.push_back({blob, senderSlot});
-    UpdateParkPause();
-}
-
-void CompleteAssembly(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
-    // FIFO-once-nonempty: while rows are parked, a newly completed blob must apply BEHIND them,
-    // never ahead. An UNSETTLED lane (not primed -- join load, world travel, array still filling)
-    // parks every arrival too, so the park is the ONE ordering point for the whole unsettled
-    // window.
-    if (!g_applyPark.empty() || Unsettled()) { ParkRow(blob, senderSlot); return; }
-    if (ApplyRowBlob(blob, senderSlot) == ApplyVerdict::NotNow)
-        ParkRow(blob, senderSlot);
-}
-
-// Drain the park in arrival order (called every Tick once resolve succeeds).
-void DrainApplyPark() {
-    // The drain anchor is the lane's OWN settle predicate -- g_primed -- and not a bare
-    // engine-resolve: after a mid-session world travel the array RESOLVES while still filling, and
-    // applying into that window is the loss class one level down. While unprimed the park only
-    // absorbs, in FIFO order, exactly like the join episode. Settled, each row is tried once and
-    // leaves; the first that meets NotNow keeps its place, since the lane went unsettled under it,
-    // and is tried again next tick (NotNow is decided before any call into the game).
-    if (Unsettled()) return;
-    while (!g_applyPark.empty()) {
-        const ParkedRow& front = g_applyPark.front();
-        if (ApplyRowBlob(front.blob, front.senderSlot) == ApplyVerdict::NotNow) break;
-        g_applyPark.pop_front();
-    }
-    UpdateParkPause();
+    return ApplyRowBlob(blob, author.slot) != ApplyVerdict::NotNow;
 }
 
 // --- the ready-edge join seed (shared helper + this lane's adapter) ---
@@ -306,6 +295,24 @@ constexpr coop::join_seed::LaneAdapter kSeedAdapter{
     "signal_sync", &SeedHashArray, &SeedSendAppendToSlot, &SeedSendDeleteToSlot};
 coop::join_seed::Seeder g_seeder{kSeedAdapter};
 
+// The pen's lines a joiner's seed forwards: the session relayed a client's line to the peers ready when it
+// came, before this joiner was one of them. The joiner's own never go back to it; the slot's last occupant's do.
+struct Forward { coop::net::Session* s; int slot; RP::Author joiner; int appends; int deletes; };
+void ForwardParked(void* ctx, RP::Kind kind, const std::vector<uint8_t>& blob, uint64_t hash,
+                   const RP::Author& author) {
+    auto* f = static_cast<Forward*>(ctx);
+    if (!author.client || author == f->joiner) return;
+    if (kind == RP::Kind::Append) {
+        if (coop::blob_chunks::SendBlobToSlot(f->s, f->slot, coop::net::ReliableKind::SavedSignalAppend,
+                                              g_nextSeq++, blob))
+            ++f->appends;
+    } else if (kind == RP::Kind::Delete) {
+        coop::net::ContentHashPayload p{hash};
+        if (f->s->SendReliableToSlot(f->slot, coop::net::ReliableKind::SavedSignalDelete, &p, sizeof(p)))
+            ++f->deletes;
+    }
+}
+
 }  // namespace
 
 void CaptureJoinSnapshot(int peerSlot) {
@@ -326,7 +333,9 @@ bool JoinSnapshotCaptured(int peerSlot) { return g_seeder.Captured(peerSlot); }
 
 bool Settled() { return g_primed; }
 
-size_t WaitingRows() { return g_applyPark.size(); }
+size_t WaitingRows() { return g_pen.Parked(); }
+
+uint64_t RowsEverWaited() { return g_pen.EverParked(); }
 
 uint64_t AppendsSent() { return g_appendsSent; }
 
@@ -346,7 +355,13 @@ uint64_t RowIdentity(int32_t index) {
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;
-    g_seeder.SeedForSlot(g_session.load(std::memory_order_acquire), peerSlot);
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!g_seeder.SeedForSlot(s, peerSlot)) return;
+    // This runs in the drain case that marks the slot ready: every line in the pen came before it, none goes twice.
+    Forward fwd{s, peerSlot, coop::players::RowAuthorOf(static_cast<uint8_t>(peerSlot)), 0, 0};
+    g_pen.ForEachParked(g_pen.Parked(), &ForwardParked, &fwd);
+    if (fwd.appends || fwd.deletes)
+        UE_LOGI("signal_sync: seed slot=%d +%d/-%d lines from the pen", peerSlot, fwd.appends, fwd.deletes);
 }
 
 void OnDisconnectSlot(int peerSlot) {
@@ -366,10 +381,16 @@ void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     if (!UE::EnsureResolved()) return;
-    // Drain the apply park FIRST, every tick and not at 1 Hz: parked rows are already-delivered
-    // state waiting only on appliability.
-    DrainApplyPark();
+    // The pen drains FIRST, every tick and not at 1 Hz: its lines are already-delivered state waiting only on
+    // the lane, whose own settle predicate is the anchor, not a bare engine resolve -- after a mid-session
+    // travel the array resolves while still filling. A held delete's append may be among the lines, so the
+    // held deletes keep no clock while any waits or the lane can take none, and get a full hold again after.
+    if (!Unsettled()) g_pen.Drain(&Replay, kDrainPerTick);
+    if (g_pen.Parked() == 0) g_refusedSaid = false;
     const auto now = Clock::now();
+    const bool parking = Parking();
+    if (g_wasParking && !parking) g_pen.RestampDeletes(now);
+    g_wasParking = parking;
     g_refusals.Flush(now);  // a burst's summed line once its window has passed
     if (now < g_nextPoll) return;
     g_nextPoll = now + kPollInterval;
@@ -378,9 +399,8 @@ void Tick() {
     // being torn down and re-materialized by the LOAD, not by any player verb -- so the shadow must
     // never prime against that window nor diff across it, or the mid-load positional diff
     // broadcasts a FALSE SavedSignalDelete for save rows the load then replaces, and the host
-    // deletes its content-identical real rows. Placed BEFORE the TTL sweeps so a host delete
-    // arriving mid-load parks in g_tombstones un-swept and lands after the post-load re-prime. The
-    // host never arms the episode.
+    // deletes its content-identical real rows. A host delete arriving mid-load waits in the pen and
+    // lands after the post-load re-prime. The host never arms the episode.
     if (coop::world_load_episode::InEpisode()) {
         if (g_primed) {
             g_primed = false;
@@ -391,17 +411,7 @@ void Tick() {
     }
 
     g_assembler.Sweep(now, kAssemblyTTL);
-    // A NON-EMPTY apply park is a live cross-dependency: a parked append's tombstone must not
-    // wall-clock-expire before the park drains, the TTL being a leak-guard only. Expiry resumes
-    // once the park is empty; entries merely age while it waits.
-    if (g_applyPark.empty())
-    for (auto it = g_tombstones.begin(); it != g_tombstones.end();) {
-        if (now - it->second > kTombstoneTTL) {
-            UE_LOGW("signal_sync: delete for hash %016llx expired unmatched",
-                    static_cast<unsigned long long>(it->first));
-            it = g_tombstones.erase(it);
-        } else ++it;
-    }
+    if (!g_wasParking) g_pen.ExpireDeletes(now);
     for (auto it = g_applied.begin(); it != g_applied.end();) {
         if (now - it->at > kAssemblyTTL) it = g_applied.erase(it);
         else ++it;
@@ -414,7 +424,7 @@ void Tick() {
             g_primed = false;
             g_shadow.clear();
             g_applied.clear();
-            g_tombstones.clear();
+            if (g_pen.Parked() == 0) g_pen.Clear();  // the held deletes of the world that went
         }
         return;
     }
@@ -492,10 +502,7 @@ void Tick() {
         }
     }
 
-    for (auto it = g_tombstones.begin(); it != g_tombstones.end();) {
-        if (ApplyDeleteByHash(it->first)) it = g_tombstones.erase(it);
-        else ++it;
-    }
+    g_pen.RetryDeletes(&ApplyDeleteByHash);
 
     if (s->connected() && CanSend()) {
         for (size_t i = 0; i < g_shadow.size(); ++i) {
@@ -527,27 +534,31 @@ void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot) {
     if (senderSlot >= coop::net::kMaxPeers) return;
     std::vector<uint8_t> blob;
     if (g_assembler.OnChunk(p, senderSlot, blob))
-        CompleteAssembly(blob, senderSlot);
+        CompleteAssembly(std::move(blob), senderSlot);
 }
 
 void OnDelete(const coop::net::ContentHashPayload& p, uint8_t senderSlot) {
     if (senderSlot >= coop::net::kMaxPeers) return;
-    if (!ApplyDeleteByHash(p.contentHash))
-        g_tombstones[p.contentHash] = Clock::now();
+    if (p.contentHash == 0) return;  // 0 marks hash-unknown shadow rows, never a row's key
+    const RP::Author author = coop::players::RowAuthorOf(senderSlot);
+    if (Parking()) g_pen.Park(RP::Kind::Delete, {}, p.contentHash, author);
+    else DeleteOrHold(p.contentHash, author);
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_assembler.Clear();
-    g_tombstones.clear();
     g_applied.clear();
     g_shadow.clear();
     g_primed = false;
     g_nextSeq = 1;
     g_nextPoll = {};
-    // Parks and seed brackets are session-scoped: an aborted joiner's parked rows must never drain
-    // into a new session's world.
-    g_applyPark.clear();
-    UpdateParkPause();
+    // A host whose last guest left keeps the pen: its lines apply once the lane has primed again. A session's
+    // end clears it, so an aborted joiner's rows never drain into a new session's world.
+    if (edge == coop::subsystems::DisconnectEdge::SessionEnd) {
+        g_pen.Clear();
+        g_wasParking = false;
+        g_refusedSaid = false;
+    }
     g_refusals.Clear();
     g_seeder.Reset();
 }

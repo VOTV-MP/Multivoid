@@ -11,12 +11,13 @@
 // hashes (SavedSignalDelete) and receivers resolve their own index by hash, then call deleteSignal;
 // that covers the plain delete and the list side of the export-to-drive MOVE, while the drive's
 // CONTENT is a known gap. A wire apply registers a key-to-hash mark the next poll adopts as sent,
-// so an apply never echoes, and tombstones close delete-beats-append. World-down drops the shadow;
-// it re-primes silently at world-up.
+// so it never echoes. What the lane cannot take yet waits in its pen (coop/row_pen), as does a delete
+// ahead of its append. World-down drops the shadow; it re-primes silently at world-up.
 
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/session/disconnect_edge.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -43,8 +44,10 @@ bool JoinSnapshotCaptured(int peerSlot);
 // not parked for the settle. Game thread.
 bool Settled();
 
-// The rows from other peers that wait in this lane's park. Game thread.
+// The lines from other peers, rows and deletes, that wait in this lane's pen. Game thread.
 size_t WaitingRows();
+// The lines that ever waited in this lane's pen, over the process. Game thread.
+uint64_t RowsEverWaited();
 // The rows this process's poll has broadcast as new, over all its sessions. Game thread.
 uint64_t AppendsSent();
 
@@ -60,7 +63,8 @@ void SetRowAppliedListener(void (*fn)());
 // seed bracket so a recycled occupant can never inherit them.
 void OnDisconnectSlot(int peerSlot);
 
-// Per-tick: apply-park drain, throttled resolve, the 1 Hz shadow poll and the tombstone retry.
+// Per-tick: the pen's drain, a few lines a tick, throttled resolve, the 1 Hz shadow poll and the held
+// deletes' retry.
 //
 // A user RENAME (the slot widget's edit box) reallocates the row's name FString, so its instance
 // key changes and the diff re-broadcasts the row as a delete plus an append. Renames converge; the
@@ -74,7 +78,8 @@ void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 // Wire ingest: one content-keyed delete.
 void OnDelete(const coop::net::ContentHashPayload& p, uint8_t senderSlot);
 
-// Aggregate teardown.
-void OnDisconnect();
+// Aggregate teardown. Everything goes at either edge but the pen: a host whose last guest left keeps what
+// waits there.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::signal_sync

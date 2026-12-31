@@ -13,6 +13,7 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/session/disconnect_edge.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -40,15 +41,15 @@ void QueueConnectBroadcastForSlot(int peerSlot);
 // this world and not one the load is still filling in. Game thread.
 bool Settled();
 
-// The rows from other peers that wait in this lane's park. Game thread.
+// The lines from other peers, rows and deletes, that wait in this lane's pen (coop/row_pen). Game thread.
 size_t WaitingRows();
 
 // Slot teardown (roster row transition): drop the leaver's half-assemblies +
 // seed bracket so a recycled occupant can never inherit them.
 void OnDisconnectSlot(int peerSlot);
 
-// Per-tick: the throttled resolve, the 1 Hz shadow poll (append broadcast + delete diff) and the
-// tombstone retry.
+// Per-tick: the pen's drain, a few lines a tick, the throttled resolve, the 1 Hz shadow poll (append
+// broadcast + delete diff) and the held deletes' retry.
 //
 // The shadow holds one entry per row: the POD instance key read raw off the array bytes (zero
 // reflected calls at cadence, `ue_wrap::email::RowKey`) and the row's cross-peer identity, FNV-1a
@@ -77,11 +78,12 @@ void Tick();
 void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 
 // Wire ingest: one content-keyed delete, applied through the native `ui_laptop.delEmail`. A
-// delete for a hash not yet present tombstones briefly: it lands when the row's chunked append
-// completes -- the delete-beats-append race -- or it TTLs out.
+// delete for a hash not yet present is held briefly: it lands when the row's chunked append
+// completes -- the delete-beats-append race -- or it expires.
 void OnDelete(const coop::net::ContentHashPayload& p, uint8_t senderSlot);
 
-// Aggregate teardown: drop shadow/assemblies/tombstones + reset seq.
-void OnDisconnect();
+// Aggregate teardown: drop shadow/assemblies and reset seq at either edge; the pen goes at a session's end
+// alone, so a host whose last guest left keeps what waits there.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::email_sync

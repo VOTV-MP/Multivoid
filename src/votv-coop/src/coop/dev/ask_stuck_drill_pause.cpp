@@ -1,11 +1,11 @@
-// coop/dev/ask_stuck_drill_pause.cpp -- the ask-stuck drill's arms of the receive pause: do the saved signals or mails
+// coop/dev/ask_stuck_drill_pause.cpp -- the ask-stuck drill's arms of the waiting rows: do the saved signals or mails
 // that wait in an unsettled lane stop the session from taking anything? The guest takes its baseline crowbar; then one
 // peer holds the lane's incoming rows (coop/dev/row_pen_hold) and the other makes rows by the game's own append. Once
 // 256 wait in the held lane the guest takes four crowbars in turn. A take not answered is a FAIL, said by the guest at
-// once, since under its hold nothing from the host reaches it. Four granted, the hold let go and no row left waiting is
-// a PASS. `pause_signals`, `pause_mails`: the guest holds, the host makes 300 rows, the guest judges. `pause_host`:
-// the host holds its signal lane, the guest makes 257 (the last two one row twice) and judges its takes; the host says
-// PASS.
+// once, since a lane that stops the receive lets nothing from the host reach it. Four granted, the hold let go and no
+// row left waiting is a PASS. `pause_signals`, `pause_mails`: the guest holds, the host makes 300 rows, the guest
+// judges. `pause_host`: the host holds its signal lane, the guest makes 257 (the last two one row twice) and judges its
+// takes; the host says PASS.
 
 #include "ask_stuck_drill_detail.h"
 
@@ -24,7 +24,7 @@ namespace {
 
 namespace Hold = coop::dev::row_pen_hold;
 
-constexpr size_t kPauseRows = 256;     // the park depth at which a lane pauses the receive
+constexpr size_t kPauseRows = 256;     // the waiting rows at which a lane says why they wait
 constexpr int kHostRows = 300;         // made by the host under the guest's hold
 constexpr int kGuestRows = 257;        // made by the guest under the host's hold
 constexpr uint64_t kRowEveryMs = 63;   // under 16 a second
