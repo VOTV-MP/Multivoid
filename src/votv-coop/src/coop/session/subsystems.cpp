@@ -224,6 +224,8 @@
 #include "coop/interactables/verb_lanes.h"  // the interactable lanes on a device's own verbs, at the script gate
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
+#include "coop/props/gclock_join.h"         // a grandfather clock does not strike at a join
+#include "coop/items/erie_hand.h"           // a lone hand of Erie goes to a bed at the host
 #include "coop/world/storm_target.h"       // one lightning roll, one player
 #include "coop/world/weather_lightning.h"  // one strike for every player, a show only on a client
 #include "coop/items/broom_push.h"
@@ -487,6 +489,8 @@ void Install(coop::net::Session& session) {
     coop::kerfur_entity::SetSession(&session);  // the stable-KerfurId authority table: the session for the host id-allocation role gate and the broadcasts
     coop::kerfur_convert::Install(&session);  // host-authoritative kerfur on/off conversion (a client's verb refused -> request; the host's verb converges at its return)
     coop::served_player::Install(&session);  // HOST: the player-0 read seams the next two lanes serve through
+    coop::gclock_join::Install(&session);  // CLIENT: a joiner's grandfather clocks wait for the next hour
+    coop::erie_hand::Install(&session);  // HOST: Erie's lone hand goes to the bed of the player nearest it
     coop::storm_target::Install(&session);  // HOST: each lightning roll around one player
     coop::kerfus_lanes::Install(session);  // the plain kerfur: a client refuses its brain and its verbs, the host sends its state
     coop::kerfur_command::Install(&session);  // host-authoritative kerfur menu relay, serving the requester

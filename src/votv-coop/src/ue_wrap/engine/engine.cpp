@@ -434,6 +434,13 @@ bool SetActorLifeSpan(void* actor, float seconds) {
     return f.Set<float>(L"InLifespan", seconds) && Call(actor, f);
 }
 
+float ActorLifeSpanLeft(void* actor) {
+    void* const fn = actor ? R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetLifeSpan") : nullptr;
+    if (!fn) return 0.f;
+    ParamFrame f(fn);
+    return f.valid() && Call(actor, f) ? f.Get<float>(L"ReturnValue") : 0.f;
+}
+
 bool TryGetComponentWorldRotation(void* component, FRotator& out) {
     if (!component || !R::IsLive(component)) return false;
     static void* fn = nullptr;

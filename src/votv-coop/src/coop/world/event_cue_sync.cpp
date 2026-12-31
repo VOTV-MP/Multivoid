@@ -73,7 +73,8 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 //   ParticleSystemComponent at its birth (the object index's create listener), reads its template at the
 //   next tick, and sends the component's own world place. stolasHeal: growthArea_C.ReceiveTick spawns
 //   eff_stolasHeal (SpawnEmitterAtLocation, no pooling) at the plant it fertilizes, and no other
-//   Blueprint spawns that template.
+//   Blueprint spawns that template. erieFireBurst: fireball_mini_C's tick spawns eff_exp_fire at half its size
+//   where it struck, and no other Blueprint spawns that template.
 struct CueDef {
     const char* name;             // log label, and the list_events row that fires it
     const wchar_t* row;           // ROW: the runEvent row name; BORN: nullptr
@@ -81,10 +82,12 @@ struct CueDef {
     const wchar_t* assetPath;     // that template's asset, which a client loads when the game has not (the replay needs it)
     ue_wrap::FVector loc;         // ROW: where the body spawns it; BORN: unused, the component's place is sent
     bool born;
+    float scale = 1.f;            // the size the body gives the emitter
 };
 constexpr CueDef kCues[] = {
     { "starRain", L"starRain", L"eff_shootingStar_rain", L"/Game/particles/eff_shootingStar_rain.eff_shootingStar_rain", { 0.f, 0.f, 6000.f }, false },  // Meteor Shower / Shooting Star
     { "stolasHeal", nullptr, L"eff_stolasHeal", L"/Game/particles/eff_stolasHeal.eff_stolasHeal", { 0.f, 0.f, 0.f }, true },  // the growth area's glow at the plant it fertilizes
+    { "erieFireBurst", nullptr, L"eff_exp_fire", L"/Game/particles/eff_exp_fire.eff_exp_fire", { 0.f, 0.f, 0.f }, true, 0.5f },  // an evil Erie hold's small fireball struck
 };
 constexpr int kCueCount = static_cast<int>(sizeof(kCues) / sizeof(kCues[0]));
 
@@ -330,7 +333,8 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (!worldCtx) return;  // no local pawn yet -> can't resolve the world
 
     ue_wrap::FVector loc{ payload.x, payload.y, payload.z };
-    ue_wrap::FVector scale{ 1.f, 1.f, 1.f };
+    const float size = kCues[payload.cueId].scale;
+    ue_wrap::FVector scale{ size, size, size };
     ue_wrap::FRotator rot{ 0.f, 0.f, 0.f };
     ue_wrap::ParamFrame f(g_spawnEmitterFn);
     f.Set<void*>(L"WorldContextObject", worldCtx);

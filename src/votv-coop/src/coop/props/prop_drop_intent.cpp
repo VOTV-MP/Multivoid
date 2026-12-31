@@ -252,6 +252,12 @@ void OnClientFinishSpawn(void* /*context*/, void* /*srcObj*/, void* result) {
 // spawn-by-key (deferred begin, set the key, write the parity identity, finish) but does not
 // mark it a mirror, so the host's own finish-spawn watcher catches it and broadcasts the
 // authoritative spawn to every peer. Returns the spawned actor, or null.
+// A nerf gun's dart, a plain prop of the row `nerfdart`, and the life prop_funGun_nerfgun_C gives one it fires.
+constexpr float kDartLifeS = 300.f;
+bool IsDart(const coop::net::PropDropIntentPayload& p) {
+    return WireToWide(p.propName.len, p.propName.data, sizeof(p.propName.data)) == L"nerfdart";
+}
+
 void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::wstring& cls,
                           const std::wstring& key, uint8_t authorSlot) {
     // Host resolving a CLIENT's placed-prop class: lookup only, so a client's name never makes the host load and an
@@ -586,6 +592,8 @@ void Tick(coop::net::Session* session) {
         // drawing the next save would lose: no record goes, and the host's copy takes a place of the host's own.
         const bool recordless = isNewPaper && !coop::object_content::dev::Red().newRecordSent;
         if (recordless) p.birthFlags |= coop::net::drop_birth::kNoRecord;
+        // The gun gives its dart its life after the spawn, and the host ends the prop for all: its copy takes the same life.
+        if (IsDart(p) && ue_wrap::engine::ActorLifeSpanLeft(e.actor) > 0.f) p.birthFlags |= coop::net::drop_birth::kShotDart;
         const bool sent = session->SendReliable(freshBirth ? coop::net::ReliableKind::ReelEjectIntent
                                                            : coop::net::ReliableKind::PropDropIntent,
                                                 &p, sizeof(p));
@@ -697,6 +705,7 @@ void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPay
         return;
     }
     void* actor = HostSpawnPlacedProp(p, cls, key, senderSlot);
+    if (actor && (p.birthFlags & coop::net::drop_birth::kShotDart) && IsDart(p)) E::SetActorLifeSpan(actor, kDartLifeS);
     // A data drive the client brought in: its row, which only that client has, is the one the host takes for it.
     if (actor) coop::drive_payload_sync::NoteClientBrought(actor, senderSlot);
     // A drive box the client placed (taken out of its inventory, its key parked at the pocket): the rack lane's restore.

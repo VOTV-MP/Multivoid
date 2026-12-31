@@ -49,6 +49,10 @@ using Verdict = ue_wrap::script_gate::Verdict;
 
 UE_FACT_FN(kRowPlaySoundAt, "sound_relay", L"GameplayStatics", L"PlaySoundAtLocation", Dispatch);
 UE_FACT_FN(kRowPlaySound2D, "sound_relay", L"GameplayStatics", L"PlaySound2D", Dispatch);
+// A trampoline throws the player that lands on it and plays its own spring, an audio component's Play no hook here sees; the
+// landing runs on the player's machine alone.
+UE_FACT_FN(kRowLandedOn, "sound_relay", L"prop_trampoline_C", L"landedOn", Declared);
+constexpr int kLandedTag = 0x53524C44;  // 'SRLD'
 
 constexpr uint64_t kRepeatSayMs = 10000;  // how often a repeating line is said
 
@@ -62,7 +66,7 @@ struct Caller {
     const wchar_t* cls;
     const wchar_t* fn;
     From from;
-    uint8_t bit;
+    uint16_t bit;
 };
 constexpr Caller kCallers[] = {
     {L"mainPlayer_C", L"attack", From::kOwnPlayer, C::kAttack},   // a melee hit's impact sound
@@ -73,6 +77,10 @@ constexpr Caller kCallers[] = {
     {L"grime_C", L"ExecuteUbergraph_grime", From::kGrime, C::kGrime},   // a scrubbed decal's squelch (its clean's Sound)
     // The sparks a lightning analyzer throws over its point before it strikes; the host's roll bears it.
     {L"lightningHeightAnalyzer_C", L"ExecuteUbergraph_lightningHeightAnalyzer", From::kHostWorld, C::kSpark},
+    // The small fireball of an evil Erie hold's swing (coop/shots/shot_hosted), where it strikes on the host.
+    {L"fireball_mini_C", L"ExecuteUbergraph_fireball_mini", From::kHostWorld, C::kIgnite},
+    // The thud of a thing the following Ariral threw, on the player it crosses: the host's trace alone.
+    {L"propThrown_C", L"ExecuteUbergraph_propThrown", From::kHostWorld, C::kThrown},
 };
 constexpr int kCallerCount = static_cast<int>(sizeof(kCallers) / sizeof(kCallers[0]));
 
@@ -177,7 +185,7 @@ void Refuse(int senderSlot, Refusal why, unsigned index) {
 }
 
 // True when the table does not hold the sound for that caller (said once per path); the caller may then skip it by name.
-bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
+bool SendSound(N::Session& s, void* sound, uint16_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
                const wchar_t* fn);
 
 Verdict OnPlaySoundAtPre(void* /*context*/, void* source, const uint8_t* parms) {
@@ -211,7 +219,7 @@ Verdict OnPlaySoundAtPre(void* /*context*/, void* source, const uint8_t* parms) 
 }
 
 // A sound this machine played for a listed caller, sent by its index when the table holds it for that caller.
-bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
+bool SendSound(N::Session& s, void* sound, uint16_t bit, const float at[3], float volume, float pitch, const wchar_t* cls,
                const wchar_t* fn) {
     // Until this peer's table is built it sends nothing (the next sound tries again), and says so once.
     if (!C::Ready()) {
@@ -264,8 +272,8 @@ bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
 // effect item's fire sound), so another player never heard them. One the hand's item plays goes out placed at this player, by its
 // index, when the table holds it for a hand item; the receiver plays it with the entry's attenuation (att_default, which
 // the items' own placed sounds use), or with the near falloff for a small sound. This player's body plays a fall, a hurt, a
-// drowning breath and a burn so, and those go out the same way, as the table's kBody. A vein or a crystal this player mines
-// and a safe's dial it turns play so too, and theirs go out placed at the thing itself, or at this player when its last
+// drowning breath and a burn so, and those go out the same way, as the table's kBody. A vein or a crystal this player mines,
+// a safe's dial it turns and a salt lamp it licks play so too, and theirs go out placed at the thing itself, or at this player when its last
 // blow destroyed it.
 void* g_fn2D = nullptr;
 bool g_armed2D = false, g_install2DFailed = false;
@@ -277,13 +285,13 @@ int32_t g_off2DSound = -1, g_off2DVol = -1, g_off2DPitch = -1;
 struct NotListed {
     void* sound = nullptr;
     R::FName name{};
-    uint8_t bit = 0;
+    uint16_t bit = 0;
 };
 constexpr int kNotListedKept = 32;
 NotListed g_notListed[kNotListedKept];
 int g_notListedNext = 0;
 
-bool KnownNotListed(void* sound, const R::FName& name, uint8_t bit) {
+bool KnownNotListed(void* sound, const R::FName& name, uint16_t bit) {
     for (const NotListed& n : g_notListed)
         if (n.sound == sound && n.bit == bit && n.name.ComparisonIndex == name.ComparisonIndex && n.name.Number == name.Number)
             return true;
@@ -316,6 +324,7 @@ DeviceClass g_deviceClasses[] = {
     {L"prop_radCrystal_C", {}},
     {L"prop_radCrystal_quartz_C", {}},
     {L"prop_safeDoor_C", {}},
+    {L"prop_saltLamp_C", {}},
 };
 bool g_deviceNamesResolved = false;
 
@@ -334,7 +343,7 @@ bool IsDevice(void* source) {
 }
 
 // Whose 2D sound this is: this player's body, the item in its hand, or a thing it works on; 0 for any other.
-uint8_t CallerOf2D(void* me, void* source) {
+uint16_t CallerOf2D(void* me, void* source) {
     if (source == me) return C::kBody;   // a puppet is a mainPlayer_C too, and is never this machine's player
     ue_wrap::engine::MainPlayerGrabState gs{};
     if (ue_wrap::engine::ReadMainPlayerGrabState(me, gs) && gs.holdingActor == source) return C::kHand;
@@ -371,7 +380,7 @@ Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) 
     if (!s || !s->connected() || !source) return Verdict::Run;
     void* const me = coop::players::Registry::Get().Local();
     if (!me) return Verdict::Run;
-    const uint8_t bit = CallerOf2D(me, source);
+    const uint16_t bit = CallerOf2D(me, source);
     if (!bit) return Verdict::Run;
     void* const sound = *reinterpret_cast<void* const*>(parms + g_off2DSound);
     if (!sound) return Verdict::Run;
@@ -391,6 +400,21 @@ Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) 
         g_notListedNext = (g_notListedNext + 1) % kNotListedKept;
     }
     return Verdict::Run;
+}
+
+// The spring's last test, the speed of the fall, is a local of the body: true, the player was thrown.
+void OnLandedOnPost(const ue_wrap::script_gate::Call& c) {
+    static R::ParamOffset s_player(L"player");
+    static R::LocalOffset s_thrown(L"CallFunc_Greater_FloatFloat_ReturnValue");
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    void* const me = coop::players::Registry::Get().Local();
+    const int32_t who = s_player.Of(c.function), thrown = s_thrown.Of(c.function);
+    ue_wrap::FVector where{};
+    if (!s || !s->connected() || !me || !c.object || who < 0 || thrown < 0 || !c.locals[thrown] ||
+        *reinterpret_cast<void* const*>(c.locals + who) != me || !ue_wrap::engine::TryGetActorLocation(c.object, where))
+        return;
+    const float at[3] = {where.X, where.Y, where.Z};
+    if (void* const boing = Asset(C::kSpringPath)) SendSound(*s, boing, C::kDevice, at, 1.f, 1.f, L"prop_trampoline_C", L"landedOn");
 }
 
 void Install2DHook() {
@@ -477,6 +501,12 @@ void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
     InstallHook();
     Install2DHook();
+    static bool s_landed = false;
+    if (!s_landed) {
+        s_landed = true;
+        if (!ue_wrap::script_gate::WatchName(kRowLandedOn, kLandedTag, nullptr, &OnLandedOnPost))
+            UE_LOGE("sound_relay: the watch on a trampoline's landing did not register -- its spring is heard by its jumper alone");
+    }
     const bool want = session && session->connected();
     if (g_fn && want != g_armed && H::SetArmed(g_fn, &OnPlaySoundAtPre, want)) g_armed = want;
     if (g_fn2D && want != g_armed2D && H::SetArmed(g_fn2D, &OnPlaySound2DPre, want)) g_armed2D = want;

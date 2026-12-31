@@ -300,6 +300,7 @@
 #include "coop/dev/skin_load_drill.h"  // [dev] what custom skins cost: making, frame time, memory
 #include "coop/dev/ragdoll_body_drill.h"  // [dev] how a viewer shows a fallen peer: rises, ends, recovers, joins, the receive caps
 #include "coop/dev/connwords_drill.h"  // [dev] the connection words: the browser rows and pane, and the Players page's link words
+#include "coop/dev/small_things_drill.h"  // [dev] small shared things, both worlds compared
 #include "coop/net/session.h"
 
 #include "ue_wrap/core/walk_timer.h"
@@ -630,6 +631,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::damage_probe::Tick();  // [dev] every player damage verb call: whose body, source, caller (latched read when off)
     coop::dev::hand_record_drill::Tick(&session);  // [dev] the held item's record drill (a latched read when off)
     coop::dev::vitals_keepalive::Tick();  // [dev] long-exposure keepalive: the host's broadcast refill and each peer's own food and sleep (latched reads when off)
+    coop::dev::small_things_drill::Tick(&session);  // [dev] small shared things (a latched read when off)
 }
 
 void TickInventory(coop::net::Session& session) {

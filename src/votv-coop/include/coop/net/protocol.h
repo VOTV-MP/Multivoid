@@ -3563,6 +3563,7 @@ inline constexpr uint8_t kPropNametagBusy       = 7;   // an earlier request of 
 // PropDropIntentPayload::birthFlags.
 namespace drop_birth {
 inline constexpr uint8_t kNoRecord = 0x01;   // a new drawable paper: no save record follows, the host's own is the one
+inline constexpr uint8_t kShotDart = 0x02;   // a nerf gun's dart that dies by its gun's timer: the host's copy takes that life
 }  // namespace drop_birth
 
 // A placement intent (PropDropIntent), client to host: the identity the host needs to spawn the
@@ -3973,19 +3974,28 @@ struct CoffeeActionIntentPayload {
 static_assert(sizeof(CoffeeActionIntentPayload) == 32, "CoffeeActionIntentPayload must be 32 bytes");
 static_assert(sizeof(CoffeeActionIntentPayload) <= 256 - 20 - 8, "CoffeeActionIntentPayload must fit one datagram");
 
-// A client's press of the tool gun's remover (RemoverRequest): the element it hit, the camera point it looked
+// Which of the tool gun's tools a RemoverRequest is of.
+enum class RemoverTool : uint8_t {
+    Remove = 0,  // the remover: the host destroys the prop
+    Cook   = 1,  // the food cooker: the host cooks the food, whose dish it bears
+    Count  = 2,
+};
+
+// A client's press of the tool gun's remover or food cooker (RemoverRequest): the element it hit, the camera point it looked
 // from and the point its shot struck, in world centimetres. The host judges all three; none is trusted.
 struct RemoverRequestPayload {
     uint32_t elementId;  // 4  -- the hit actor's Element id on the sender
     float    origin[3];  // 12 -- the sender's camera location at the press
     float    hit[3];     // 12 -- the impact point of the shot
+    uint8_t  tool;       // 1  -- RemoverTool
+    uint8_t  _pad[3];    // 3  -- zeroed
 };
-static_assert(sizeof(RemoverRequestPayload) == 28, "RemoverRequestPayload must be 28 bytes");
+static_assert(sizeof(RemoverRequestPayload) == 32, "RemoverRequestPayload must be 32 bytes");
 
 // Why the host did what it did with a RemoverRequest (RemoverResult). Removed, NotReady and Gone are not shown to the
 // player; NoRight, Unsupported, Held, OutOfSight and Failed are.
 enum class RemoverReason : uint8_t {
-    Removed     = 0,  // the host removed the prop
+    Removed     = 0,  // the host removed the prop, or cooked the food
     NotReady    = 1,  // the sender, its body or the host's classes were not ready; nothing was judged
     Gone        = 2,  // the element is no longer live (a second press, or another player's)
     Unsupported = 3,  // the element is not a prop the remover removes in multiplayer
@@ -4161,8 +4171,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/props/prop_act_usedon) carries its kind in verb[0], 1..8; TorchTake (a client's take
                                      // of a holder's torch, coop/props/prop_act_torch) nothing. Neither keeps a state kind.
                                      UsedOn = 26, TorchTake = 28,
-                                     // HostAction (a client's action 4 on a bandage bag, scuba mask, toilet roll or brick stack,
-                                     // coop/props/prop_act_hostact) carries its kind in verb[0], 1..4, and no state kind.
+                                     // HostAction (a client's action 4 on a bandage bag, scuba mask, toilet roll, brick stack or
+                                     // bait box, coop/props/prop_act_hostact) carries its kind in verb[0], 1..5, and no state kind.
                                      HostAction = 27,
                                      // Gadget (a tripod's turn, a table clock's alarm, coop/props/prop_act_gadget) carries the
                                      // state it wants after its op; its state kind is 14.
@@ -4180,8 +4190,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // runs on its own copy; they take no argument. It tells an obelisk's waking, its looseness to a joiner, and
                                      // the other curios' state, as state kind 16.
                                      Curio = 33,
-                                     // Critter (a duck's quack, an argm's take, a mining hit, coop/props/prop_act_critter) takes
-                                     // no argument but the hit's struck point, three floats in verb[1..12];
+                                     // Critter (a duck's quack, an argm's take, a mining hit, a Mynet's sparks, coop/props/prop_act_critter) takes
+                                     // no argument but a hit's struck point, three floats in verb[1..12];
                                      // its state kind is 17.
                                      Critter = 34,
                                      // PictureName (a client's pick of a picture on a frame, held poster, held rug or flag,
@@ -4456,6 +4466,7 @@ static_assert(sizeof(HookDestroyPayload) == 4, "HookDestroyPayload must be 4 byt
 inline constexpr uint8_t kHookRetrieveRequest = 0;   // CLIENT->HOST: my player took this hook
 inline constexpr uint8_t kHookRetrieveGone    = 1;   // HOST->ALL: this hook is gone
 inline constexpr uint8_t kHookRetrieveRefused = 2;   // HOST->the requester: its request for this hook was refused
+inline constexpr uint8_t kHookRetrieveSnapped = 3;   // HOST->ALL: this rope broke under its load
 inline constexpr uint8_t kHookRetrieveNoTaker = 0xFF;
 struct HookRetrievePayload {
     WireKey key;     // 32 -- the hook's save key

@@ -103,6 +103,12 @@ bool TryReadActive(void* root, bool& on) {
     return true;
 }
 
+bool TryWriteActive(void* root, bool on) {
+    if (!root || g_isActiveOff < 0) return false;
+    *reinterpret_cast<bool*>(reinterpret_cast<char*>(root) + g_isActiveOff) = on;
+    return true;
+}
+
 // --- The light SWITCH (Alightswitch_C) ---
 
 bool EnsureSwitchResolved() {

@@ -97,6 +97,7 @@ struct Row {
     const wchar_t* hostVelocity; // a hosted shot actor's velocity field its item's spawn writes (the aim times speedCmS)
     const EffectSpec* effect = nullptr;   // an effect row's trace, gate and effect (HostedMode::Effect)
     bool           beam = false; // its fire body draws a beam (eff_kavotiaShoot), drawn again where the body is cancelled
+    bool           shotOwned = false; // a dissolve row of no gun whose item spawns its shot owned by the shooter, whose own trace leaves it out
 
     // A bucket of `burst` shots refills 1.5 shots a reload: a gun fires 1 / reload shots a second, and the bucket
     // grants 1.5 times that, so a steady shooter never starves and an autoclicker still meets the class's pace.
@@ -237,6 +238,15 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = kHeldLifeMs, .maxFlightMs = 0,
      .shotClass = L"erieDrag_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Dissolve, .hostFlag = L"followVelocity"},
+    // The evil Erie hold's swing at nothing: a small fireball from the swing's own start, along the aim at 1500 cm/s, owned by the
+    // shooter. The same body as row 13's, told apart by the class it bears (shot_fire_body.cpp, RowOfBirth). bulletReload is a
+    // press floor under the swing's own pace.
+    // Join: a world actor in flight, re-sent to a joiner; the fire it lights is the fire lane's, its flash and sound instants.
+    {.id = 19, .heldClass = L"prop_erieHold_evil_C", .seat = false, .kind = Kind::Hosted, .fungunRule = false, .heldIsGun = false,
+     .bulletReload = 0.5f, .burst = 4, .reachCm = 400.f, .rangeCm = 0.f, .coneDeg = 0.f,
+     .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 1500.f, .entryLifeMs = 500, .maxLifeMs = kHeldLifeMs, .maxFlightMs = 0,
+     .shotClass = L"fireball_mini_C", .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
+     .hosted = HostedMode::Dissolve, .hostFlag = nullptr, .hostVelocity = L"Velocity", .shotOwned = true},
     // A thrown plunger: its right use spawns a plungerProjectile_C at the plunger, leaving along the aim at 2500 cm/s (its
     // `vel`), and the plunger is gone from the hand; the projectile flies and, landed, leaves a frozen plunger where it
     // struck. The projectile is the host's, a world actor every peer mirrors; the frozen plunger is the host's prop.

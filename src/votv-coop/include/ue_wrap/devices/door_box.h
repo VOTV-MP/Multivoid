@@ -55,8 +55,9 @@ bool CallAction(void* actor, void* player, uint8_t action);
 // Apply `want` natively: locker -> the BP verb Open(want); console -> write
 // opened + setButtonsCollision() + Timeline Play/Reverse. Registers the actor
 // in the verify queue (force-snap if the swing froze out of tick range).
-// Game thread.
-bool ApplyOpened(void* actor, bool want);
+// A locker wired to a trigger (triggerOnOpen) fires it only with `runTrigger`; without, its door is
+// snapped and the trigger left alone. Game thread.
+bool ApplyOpened(void* actor, bool want, bool runTrigger = false);
 
 // Drain the verify queue: swings that completed are dropped; swings frozen past
 // their deadline are force-snapped (alpha + direction write + a__UpdateFunc +

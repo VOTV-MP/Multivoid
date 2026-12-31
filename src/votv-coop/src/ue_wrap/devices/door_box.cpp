@@ -194,19 +194,17 @@ bool TryReadOpened(void* actor, bool& out) {
     return true;
 }
 
-bool ApplyOpened(void* actor, bool want) {
+bool ApplyOpened(void* actor, bool want, bool runTrigger) {
     const ClassDesc* d = DescOf(actor);
     if (!d) return false;
     const bool isLocker = (d == &g_locker);
-    // Trigger-wired locker (locker_davyJones: triggerOnOpen -> a batchSpawner): the native Open
-    // verb FIRES the trigger -- correct on the OPENER, where it runs once, and wrong on a MIRROR
-    // apply, where the spawner would run a second time on this peer and double-spawn. Targeted
-    // per-site fix (principle 4): a trigger-wired locker mirrors via the SNAP path (opened write +
-    // ForceSnap swing), so door state mirrors and the trigger fires only where the player actually
-    // opened it. The test is per instance, on this locker's own triggerOnOpen: a locker whose
-    // trigger is null keeps the full native verb.
+    // Trigger-wired locker (locker_davyJones: triggerOnOpen -> a batchSpawner): the native Open verb
+    // FIRES the trigger, which makes shared props, so it runs on one peer: the one whose caller passes
+    // `runTrigger`. Every other apply mirrors the door via the SNAP path (opened write + ForceSnap
+    // swing). The test is per instance, on this locker's own triggerOnOpen: a locker whose trigger is
+    // null keeps the full native verb.
     const bool triggerWired =
-        isLocker && d->offTrigger >= 0 &&
+        !runTrigger && isLocker && d->offTrigger >= 0 &&
         *reinterpret_cast<void* const*>(reinterpret_cast<const char*>(actor) + d->offTrigger) != nullptr;
     void* const verb = Verb(actor, d->verb);
     if (isLocker && verb && !triggerWired) {
@@ -220,7 +218,7 @@ bool ApplyOpened(void* actor, bool want) {
         *reinterpret_cast<bool*>(reinterpret_cast<char*>(actor) + d->offOpened) = want;
         ForceSnap(actor, *d, want);
         UE_LOGI("door_box: trigger-wired locker mirrored via snap (want=%d) -- "
-                "triggerOnOpen left to the opening peer", want ? 1 : 0);
+                "triggerOnOpen left to the host", want ? 1 : 0);
         return true;  // snapped synchronously -- no verify entry needed
     } else {
         // Console (no public verb) -- the garage write+refresh precedent:

@@ -15,6 +15,7 @@
 #include "ue_wrap/actors/prop.h"              // GetActorSaveKeyString, ReadActorSaveKey
 #include "ue_wrap/actors/prop_use.h"          // CallActionOptionIndex: the granted pickup's replay
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -51,6 +52,12 @@ using coop::net::HookRetrievePayload;
 // and coin lanes already watch: the callback keeps hooks alone.
 UE_FACT_FN(kRowActionOptionIndex, "hook_retrieve", nullptr, L"actionOptionIndex", AnyClass);
 constexpr int kTag = 0x484B5254;  // 'HKRT'
+// A rope breaks under its load on the host alone, a client's copy having no live tie (coop/items/hook_constraint): the event
+// drops its two ends, each hung on what the rope was tied to, and ends the rope. A client's copy runs the same body.
+UE_FACT_FN(kRowRopeBroke, "hook_retrieve", L"rope_C",
+           L"BndEvt__rope_PhysicsConstraint_K2Node_ComponentBoundEvent_1_ConstraintBrokenSignature__DelegateSignature", Declared);
+constexpr int kBrokeTag = 0x484B4252;        // 'HKBR'
+constexpr uint64_t kRopeEndsLifeMs = 60000;  // rope_broken_C's InitialLifeSpan
 // The look that offers the pickup is the player's interaction trace, armLength long (200); the pads for the puppet's
 // lag are the authority's own. Either end within it is enough: a player takes a hook by whichever sphere it looks at.
 constexpr float kReachUU = 200.0f;
@@ -77,6 +84,8 @@ struct Cut {
     std::vector<std::wstring> ended;
 };
 Cut g_cut[coop::players::kMaxPeers];
+// HOST: the ropes that broke while their ends still hang, by save key, for a joiner whose save holds the rope whole.
+std::unordered_map<std::wstring, uint64_t> g_snapped;
 
 // The latch is per world: an answer owed by a world that has since changed is never coming.
 uint32_t g_inFlightGen = 0;
@@ -148,11 +157,12 @@ uint64_t ReadHookKeyNote(void* hook) {
     return note;
 }
 
-// `slot` < 0: every client; else that one.
-void SendGone(coop::net::Session& s, const std::wstring& key, uint8_t taker, int slot = -1) {
+// `slot` < 0: every client; else that one. `op` is Gone, or Snapped for a rope that broke.
+void SendGone(coop::net::Session& s, const std::wstring& key, uint8_t taker, int slot = -1,
+              uint8_t op = coop::net::kHookRetrieveGone) {
     HookRetrievePayload g{};
     coop::net::WireKeyFromString(key, g.key);
-    g.op    = coop::net::kHookRetrieveGone;
+    g.op    = op;
     g.taker = taker;
     const bool sent = slot < 0 ? s.SendReliable(coop::net::ReliableKind::HookRetrieve, &g, sizeof(g))
                                : s.SendReliableToSlot(slot, coop::net::ReliableKind::HookRetrieve, &g, sizeof(g));
@@ -296,6 +306,35 @@ void OnGone(const std::wstring& key, uint8_t taker) {
             "grants)", key.c_str(), static_cast<unsigned long long>(g_noItem));
 }
 
+// HOST, before the body: the end that follows sends its own Gone, which finds no copy.
+sg::Verdict OnRopeBrokePre(const sg::Call& c) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != coop::net::Role::Host || !c.object) return sg::Verdict::Run;
+    const std::wstring key = KeyOf(c.object);
+    if (key.empty()) return sg::Verdict::Run;
+    const uint64_t now = D::NowMs();
+    std::erase_if(g_snapped, [now](const auto& r) { return now - r.second > kRopeEndsLifeMs; });
+    g_snapped[key] = now;
+    SendGone(*s, key, coop::net::kHookRetrieveNoTaker, -1, coop::net::kHookRetrieveSnapped);
+    UE_LOGI("hook_retrieve: rope '%ls' broke on the host -- the clients break theirs", key.c_str());
+    return sg::Verdict::Run;
+}
+
+// CLIENT: the rope broke on the host. The copy's own break leaves the two ends and destroys it.
+void OnSnapped(const std::wstring& key) {
+    void* const copy = D::FindHookByKey(key);
+    if (!copy) return;
+    ue_wrap::CachedObjRef ref;
+    ref.Set(copy);
+    const ue_wrap::facts::Resolved broke = ue_wrap::facts::Resolve(kRowRopeBroke);
+    if (H::KindOf(copy) == H::Kind::Rope && broke) {
+        ue_wrap::ParamFrame f(broke.Fn());
+        if (f.valid()) ue_wrap::Call(copy, f);
+    }
+    if (ref.Alive()) E::DestroyActor(copy);
+    UE_LOGI("hook_retrieve: rope '%ls' broke here as on the host", key.c_str());
+}
+
 // HOST: a hook's end of play, handed out by the death seam's drain, its save key noted as it went. Whatever ended it (a
 // granted pickup, the host player's own, a lifespan, its anchor's destroy), every client is told it is gone, and each
 // joiner between its save's cut and its replay keeps the key. A grant's end says a second Gone after the taker's, which
@@ -324,6 +363,8 @@ void Install(coop::net::Session* session) {
     if (!s_endsHeard) s_endsHeard = DS::Install() && DS::SubscribeClass(L"hook_C", &OnHookEnd, &ReadHookKeyNote);
     if (g_watchTried) return;
     g_watchTried = true;
+    if (!sg::WatchName(kRowRopeBroke, kBrokeTag, &OnRopeBrokePre, nullptr))
+        UE_LOGE("hook_retrieve: the gate took no watch on a rope's break -- a broken rope just vanishes for the clients");
     if (!sg::WatchName(kRowActionOptionIndex, kTag, &OnActionPre, nullptr))
         UE_LOGE("hook_retrieve: the gate took no watch on %ls -- a client's pickup of an anchored hook stays on "
                 "its own screen", kRowActionOptionIndex.Name());
@@ -358,6 +399,11 @@ void OnMsg(const HookRetrievePayload& p, int senderPeerSlot) {
         UE_LOGI("hook_retrieve: the host refused this client's pickup of hook '%ls' -- the copy stays", key.c_str());
         return;
     }
+    if (p.op == coop::net::kHookRetrieveSnapped) {
+        Release(key);
+        if (H::EnsureResolved()) OnSnapped(key);
+        return;
+    }
     if (p.op == coop::net::kHookRetrieveGone) {
         Release(key);   // before anything that can return: the answer has come
         if (!H::EnsureResolved()) return;
@@ -385,7 +431,12 @@ void SendJoinGone(int slot) {
     const Cut cut = std::move(g_cut[slot]);
     g_cut[slot] = Cut{};
     if (!s || s->role() != coop::net::Role::Host || !cut.open) return;
-    for (const std::wstring& key : cut.ended) SendGone(*s, key, coop::net::kHookRetrieveNoTaker, slot);
+    for (const std::wstring& key : cut.ended) {
+        const auto snap = g_snapped.find(key);
+        const bool hangs = snap != g_snapped.end() && D::NowMs() - snap->second < kRopeEndsLifeMs;
+        SendGone(*s, key, coop::net::kHookRetrieveNoTaker, slot,
+                 hangs ? coop::net::kHookRetrieveSnapped : coop::net::kHookRetrieveGone);
+    }
     UE_LOGI("hook_retrieve: slot %d world-ready -- told gone %zu hook(s) that ended since its save was cut", slot,
             cut.ended.size());
 }
@@ -411,6 +462,7 @@ void OnDisconnect() {
     g_sent = g_refused = g_taken = g_refusedAnswers = g_goneCopies = g_noItem = 0;
     for (Cut& cut : g_cut) cut = Cut{};
     g_inFlight.clear();
+    g_snapped.clear();
     g_replay = nullptr;
     g_hookClass.clear();
     g_hookBase.Reset();

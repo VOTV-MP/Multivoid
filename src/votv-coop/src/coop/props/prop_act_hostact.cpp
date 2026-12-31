@@ -5,7 +5,8 @@
 // spawns a bandage where it stood; a scuba mask with a tank (`fuel` 0 or more) spawns the tank with that fuel and empties itself
 // (`fuel` -1); a toilet paper roll spawns a paper sheet and takes one from `sheets`, at none spawning the empty roll and ending
 // itself; a brick stack takes one from `bricks`, spawns a `brick` at its socket `a` and puts it in the player's hands
-// (pickupObjectDirect), ending itself at none. On a client each made its props on that client alone, its copy's count moved
+// (pickupObjectDirect), ending itself at none; a bought fishing bait box (prop_ubaitBox_C, its four kinds one class's children)
+// spawns four baits of its `type` around itself and ends itself. On a client each made its props on that client alone, its copy's count moved
 // alone, and a stack or a mask could give the same brick or tank twice. Now a client's action 4 is cancelled and asked
 // (Apply::HostRun): the host runs the prop's own action 4 with the asker's body as its player, or, for the brick stack, counts
 // the brick off, spawns it at the socket, ends the stack at none and gives the brick to the asker's hand
@@ -55,24 +56,26 @@ UE_FACT_FN(kRowBag, "prop_act_hostact", L"prop_bandageBag_C", L"actionOptionInde
 UE_FACT_FN(kRowMask, "prop_act_hostact", L"prop_equipment_scuba_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowRoll, "prop_act_hostact", L"prop_toiletPaperRoll_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowStack, "prop_act_hostact", L"prop_container_brickstack_C", L"actionOptionIndex", Declared);
-constexpr int kTagBag = 0x50484130, kTagMask = 0x50484131, kTagRoll = 0x50484132, kTagStack = 0x50484133;   // "PHA0".."PHA3"
-constexpr const char* kDead = "a client's action 4 on a bandage bag, scuba mask, toilet roll or brick stack runs on its copy alone";
+UE_FACT_FN(kRowBait, "prop_act_hostact", L"prop_ubaitBox_C", L"actionOptionIndex", Declared);
+constexpr int kTagBag = 0x50484130, kTagMask = 0x50484131, kTagRoll = 0x50484132, kTagStack = 0x50484133,
+              kTagBait = 0x50484134;   // "PHA0".."PHA4"
+constexpr const char* kDead = "a client's action 4 on a bandage bag, scuba mask, toilet roll, brick stack or bait box runs on its copy alone";
 constexpr uint8_t kAction = 4;
 
-enum Kind : uint8_t { kBag = 1, kMask = 2, kRoll = 3, kStack = 4 };
+enum Kind : uint8_t { kBag = 1, kMask = 2, kRoll = 3, kStack = 4, kBait = 5 };
 const wchar_t* const kClasses[] = {L"prop_bandageBag_C", L"prop_equipment_scuba_C", L"prop_toiletPaperRoll_C",
-                                   L"prop_container_brickstack_C", nullptr};
+                                   L"prop_container_brickstack_C", L"prop_ubaitBox_C", nullptr};
 const char* const kWhat[] = {"", "a bandage bag opened", "a scuba mask's tank taken off", "a sheet torn off a toilet roll",
-                             "a brick taken off a brick stack"};
+                             "a brick taken off a brick stack", "a bait box opened"};
 
-uint8_t KindOf(void* o) { return static_cast<uint8_t>(K::KindIndex(o, kClasses) + 1); }   // 0: none of the four
+uint8_t KindOf(void* o) { return static_cast<uint8_t>(K::KindIndex(o, kClasses) + 1); }   // 0: none of the five
 // Whether the prop's action 4 gives anything now: a mask with a tank, a roll with sheets, a stack with bricks.
 bool Gives(uint8_t kind, void* o) {
     switch (kind) {
     case kMask: { const float* f = K::FloatAt(o, L"fuel"); return f && *f >= 0.f; }
     case kRoll: { const int32_t* n = K::IntAt(o, L"sheets"); return n && *n > 0; }
     case kStack: { const int32_t* n = K::IntAt(o, L"bricks"); return n && *n > 0; }
-    default: return kind == kBag;
+    default: return kind == kBag || kind == kBait;
     }
 }
 
@@ -105,7 +108,7 @@ sg::Verdict PreAction(const sg::Call& c) {
 
 std::optional<Tally> Judge(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* target) {
     const uint8_t kind = static_cast<uint8_t>(req.verb[0]);
-    if (kind < kBag || kind > kStack || !K::ZeroFrom(req.verb, 1) || KindOf(target) != kind) return Tally::FitFamilyArg;
+    if (kind < kBag || kind > kBait || !K::ZeroFrom(req.verb, 1) || KindOf(target) != kind) return Tally::FitFamilyArg;
     if (!Gives(kind, target)) return Tally::FitFamilyRule;
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::HostAction), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
@@ -139,7 +142,8 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, vo
 const PF::WatchDef kWatches[] = {{kRowBag, kTagBag, &PreAction, "a bandage bag opened", kDead},
                                  {kRowMask, kTagMask, &PreAction, "a scuba mask's tank taken off", kDead},
                                  {kRowRoll, kTagRoll, &PreAction, "a sheet torn off a toilet roll", kDead},
-                                 {kRowStack, kTagStack, &PreAction, "a brick taken off a stack", kDead}};
+                                 {kRowStack, kTagStack, &PreAction, "a brick taken off a stack", kDead},
+                                 {kRowBait, kTagBait, &PreAction, "a bait box opened", kDead}};
 const PF::Family kFamily = {
     .id = static_cast<uint8_t>(N::PropActFamily::HostAction),
     .name = "host action",

@@ -33,6 +33,8 @@
 #include <string>
 #include <vector>
 
+#include "ue_wrap/engine/engine.h"  // SetActorLifeSpan
+
 namespace coop::remote_prop {
 
 using coop::element::PropMirrors;   // canonical accessor (coop/element/mirror_managers.h)
@@ -55,6 +57,9 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::pile_look::OnBound(static_cast<uint32_t>(eid), actor);
         coop::roll_bound::OnBound(static_cast<uint32_t>(eid), actor);  // a guest's lay under way learns its dropped roll's id
         coop::drive_payload_sync::OnBound(static_cast<uint32_t>(eid), actor, senderSlot);  // a data drive's row, by its author
+        // A burst's burning debris gives itself its life at its begin play, by a fuel the burst rolled and no peer else has: the host
+        // ends it for all.
+        if (cls == L"burningDebris_C") ue_wrap::engine::SetActorLifeSpan(actor, 0.f);
         coop::family_prop::Bound(eid, actor);  // the brain-off copy's set-up; no-op for every other prop
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
         coop::dingus_sync::OnBound(actor, key);  // a dingus copy under a found key goes quiet at its bind, on every role

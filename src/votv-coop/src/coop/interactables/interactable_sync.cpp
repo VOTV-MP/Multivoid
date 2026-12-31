@@ -186,6 +186,9 @@ const Adapter g_ovenAdapter = {
     nullptr,
     &ue_wrap::appliance::ResolvedClassCount,
 };
+// A door box another peer moved. A locker wired to a trigger (Davy Jones' one, whose batchSpawner throws bones) runs it on
+// the host alone, whose props reach every peer; a client's own open has it refused (coop/world/spawn_authority).
+bool ApplyDoorBox(void* a, bool on);
 // The hinged-door boxes: the lockers (locker_C and its two subclasses) and the drone-console box.
 // Symmetric: nothing auto-reverts `opened` but the player toggle and the locker's own open().
 // Identity is the level-export FName (neither class has a save Key; placed-actor names are
@@ -197,7 +200,7 @@ const Adapter g_doorBoxAdapter = {
     &ue_wrap::door_box::IsDoorBox,
     &ue_wrap::door_box::GetNameKey,
     &ue_wrap::door_box::TryReadOpened,
-    [](void* a, bool on) -> bool { return ue_wrap::door_box::ApplyOpened(a, on); },
+    &ApplyDoorBox,
     nullptr,
     &ue_wrap::door_box::ResolvedFamilyCount,
 };
@@ -268,6 +271,10 @@ Channel g_container{g_containerAdapter};
 Channel g_garage{g_garageAdapter};  // no auto-revert: symmetric
 Channel g_appliance{g_applianceAdapter};  // no auto-revert: symmetric
 Channel g_doorBox{g_doorBoxAdapter};  // no auto-revert: symmetric
+bool ApplyDoorBox(void* a, bool on) {
+    const coop::net::Session* const s = g_doorBox.GetSession();
+    return ue_wrap::door_box::ApplyOpened(a, on, s && s->role() == coop::net::Role::Host);
+}
 Channel g_oven{g_ovenAdapter};  // one way: whoever repairs it
 Channel g_cameraActive{g_cameraActiveAdapter, Channel::Mode::HostAuth};
 Channel g_cameraLight{g_cameraLightAdapter, Channel::Mode::HostAuth};

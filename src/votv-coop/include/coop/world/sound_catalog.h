@@ -2,9 +2,9 @@
 // same way, so the wire names a sound by its place in the table and never by a path.
 //
 // An entry is every distinct sound the game's `list_physSound` table names in its impact column (what a melee hit plays for
-// the struck material), plus the vent knocker's knock, the church's bell, a lightning analyzer's spark and the players'
-// own sounds: a scrubbed grime decal's squelch and what the game plays to one player alone (a held item's, the body's, a
-// mined vein's or crystal's and a safe's dial's). A sound's name is compared without case everywhere (`key`), since each
+// the struck material), plus the vent knocker's knock, the church's bell, a lightning analyzer's spark, a small
+// fireball's burst and the players' own sounds: a scrubbed grime decal's squelch and what the game plays to one player alone (a held item's, the body's, a
+// mined vein's or crystal's, a safe's dial's, a salt lamp's and a trampoline's). A sound's name is compared without case everywhere (`key`), since each
 // machine's game keeps the spelling it met first: the entries are sorted by key, so the order is the same on every peer
 // whatever order the game's table stores its rows in, and a peer's table is identified by a digest of the keys (FNV-1a
 // over the sorted keys joined by newlines): a receiver whose own digest differs drops the sound. Each entry carries what
@@ -22,7 +22,7 @@
 namespace coop::sound_catalog {
 
 // The Blueprint callers a sound may come from, as bits.
-enum Caller : uint8_t {
+enum Caller : uint16_t {
     kAttack = 1,   // mainPlayer_C::attack: the struck material's impact sound, from the player's own machine
     kKnock  = 2,   // kocker_C::knock: the vent knocker, an actor of the host's world
     kBell   = 4,   // church_C's bell, an actor of the host's world
@@ -30,12 +30,15 @@ enum Caller : uint8_t {
     kHand   = 16,  // a held item's PlaySound2D (cleaning, a tool's use, a gun's fire), sent placed at its player, from its machine
     kSpark  = 32,  // lightningHeightAnalyzer_C's sparks, an actor of the host's world
     kBody   = 64,  // the player's own body's PlaySound2D, sent placed at the player, from its machine
-    kDevice = 128, // a mined vein's, a crystal's or a safe's dial's PlaySound2D, sent placed at it, from the machine at it
+    kDevice = 128, // a mined vein's, a crystal's, a safe's dial's or a salt lamp's PlaySound2D or a trampoline's spring, sent placed at
+                   // it, from the machine at it
+    kIgnite = 256, // fireball_mini_C's burst, an actor of the host's world
+    kThrown = 512, // propThrown_C's hit: the struck material's impact sound, of the host's world
 };
 
 struct Entry {
     std::wstring   path;         // the sound's object path (ue_wrap::object_path::Of): what is loaded and logged
-    uint8_t        callers;      // the Caller bits allowed to play it
+    uint16_t       callers;      // the Caller bits allowed to play it
     const wchar_t* attenuation;  // the attenuation asset's path, or nullptr: none, or the near falloff (nearOnly)
     float          volumeMin, volumeMax;
     float          pitchMin, pitchMax;
@@ -43,9 +46,11 @@ struct Entry {
     std::wstring   key;          // `path` without case: what entries are sorted, digested and found by
 };
 
+inline constexpr const wchar_t* kSpringPath = L"/Game/audio/boing.boing";   // a trampoline's
+
 // [dev] What the row sound_table_red changes in this peer's table, read once; the drill reads it for its reds.
 struct TableRed {
-    uint8_t callersOff = 0;   // Caller bits taken off every players' sound; one left with none is not added
+    uint16_t callersOff = 0;   // Caller bits taken off every players' sound; one left with none is not added
     bool    nearOff = false;  // no sound takes the near falloff
     bool    spelling = false; // the impact sounds' paths in capitals: another machine's spelling, the same table
     bool    digest = false;   // their keys in capitals too: a table of another digest
@@ -70,7 +75,7 @@ uint16_t IndexOf(const std::wstring& path);
 const Entry* Find(uint16_t index);
 
 // The first index whose entry allows `caller`, in table order; 0 when none (or not built).
-uint16_t FirstFor(uint8_t caller);
+uint16_t FirstFor(uint16_t caller);
 
 // What a peer's SoundAt names, checked against this table.
 enum class Resolve : uint8_t {

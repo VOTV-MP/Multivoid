@@ -14,12 +14,14 @@
 
 #include "coop/props/prop_act_critter.h"
 
-#include "prop_act_kit.h"  // co-located private header
+#include "mynet_spark.h"  // co-located private headers
+#include "prop_act_kit.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -28,6 +30,8 @@
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_run.h"
 #include "coop/props/prop_act_state.h"
+#include "coop/props/prop_drive_host.h"  // ClientSyncerOf: who moves a Mynet let go
+#include "coop/props/remote_prop.h"      // IsDrivenBy: whose hand one is in
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
@@ -57,6 +61,7 @@ namespace sg = ue_wrap::script_gate;
 namespace PF = coop::prop_act_families;
 namespace K  = coop::prop_act_kit;
 namespace CC = ue_wrap::component_calls;
+namespace MS = coop::mynet_spark;
 using coop::prop_act_host::Tally;
 
 UE_FACT_FN(kRowDucGraph, "prop_act_critter", L"prop_duc_C", L"ExecuteUbergraph_prop_duc", Declared);
@@ -93,19 +98,24 @@ UE_FACT_FN(kRowMineQuartz, "prop_act_critter", L"prop_radCrystal_quartz_C", L"da
 UE_FACT_FN(kRowMineVein, "prop_act_critter", L"prop_coalVein_C", L"damageByPlayer", Declared);
 UE_FACT_FN(kRowArg2Hit, "prop_act_critter", L"prop_arg2_C",
            L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
+// A switched-off Mynet struck hard sparks at the point struck and bounces: the machine that moves its body alone feels the hit.
+UE_FACT_FN(kRowMynetHit, "prop_act_critter", L"prop_kerfurOmega_mynet_C",
+           L"BndEvt__prop_kerfurOmega_mynet_StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
 constexpr int kTagBase = 0x504D4B00;   // "PMK" + the watch's place
 
 // The classes of the state, in the order a prop's kind byte names them. The argem and the arir are found before the argm: a class
 // beneath the argm that is one of them is theirs.
-enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVein, kCrystal, kQuartz, kKinds };
+enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVein, kCrystal, kQuartz, kMynet, kKinds };
 constexpr const wchar_t* kClasses[] = {L"prop_duc_C", L"prop_llama_C", L"prop_dreamplush_C", L"prop_motionLight_C",
                                        L"prop_radArgem_C", L"prop_unwiseArir_C", L"prop_emptyFillablePot_C", L"prop_argm_C",
-                                       L"prop_arg2_C", L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C", nullptr};
+                                       L"prop_arg2_C", L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C",
+                                       L"prop_kerfurOmega_mynet_C", nullptr};
 bool IsMined(int kind) { return kind == kVein || kind == kCrystal || kind == kQuartz; }
 constexpr const wchar_t* kPickaxe = L"prop_pickaxe_C";
 constexpr const wchar_t* kPickaxeRow = L"pickaxe";   // the `holding_name` the mined bodies ask for
-enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpMine, kOpEnd };   // verb[0]; a mining hit's struck point follows (three floats)
-constexpr const char* kOpName[] = {"", "duck quack", "argm take", "mining hit"};
+// verb[0]; a mining hit's and a Mynet's struck point follows (three floats)
+enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpMine, kOpSpark, kOpEnd };
+constexpr const char* kOpName[] = {"", "duck quack", "argm take", "mining hit", "Mynet sparks"};
 constexpr uint8_t kActUse = 4;
 constexpr uint8_t kOn = 1;              // a llama's `h`, a plush's `isevil`, a motion light shown, an argm taken
 constexpr int32_t kRadShown = 1 << 30;  // a hidden argem's reveal, in the radiant argem's value
@@ -113,6 +123,7 @@ constexpr uint8_t kPotFull = 5;         // the dirt level at which a pot turns i
 constexpr int32_t kMaxSize = 0xFFFF;    // an Arg2's size, bounded for the receive check
 constexpr float kScaleUnit = 10000.f;   // a vein's scale in 1/10000ths: its X in the value's top 16 bits, its Y (and Z) in the low
 constexpr float kMineCm = 300.f;        // a mining hit strikes this near the prop's own place (a vein stands up to 2.5 times its size)
+constexpr uint64_t kSparkMs = 300;      // a Mynet scraping along a wall sparks for the others this often at most
 constexpr float kSlapCm = 200.f;        // an unwise arir's slap reaches a body this near
 constexpr const char* kDead = "a client's verb on a critter runs on its own copy alone, unasked, and the copies diverge";
 constexpr const char* kTellDead = "a critter's own change on the host is told to no client, and a joiner's copy keeps the class default";
@@ -141,6 +152,8 @@ std::unordered_map<uint32_t, uint8_t> g_quacks;   // HOST: each duck's quacks; C
 std::unordered_map<uint32_t, bool> g_quacking;    // HOST: each duck's quack as its last body left it
 std::unordered_map<uint32_t, uint8_t> g_feeds;    // HOST: an unwise arir's feeds; CLIENT: as last shown
 std::unordered_map<uint32_t, int32_t> g_slaps;    // HOST: an unwise arir's slaps; CLIENT: as last shown
+std::unordered_map<uint32_t, int32_t> g_sparkAt;  // HOST: where each Mynet's last sparks flew (mynet_spark::Pack)
+std::unordered_map<uint32_t, uint64_t> g_sparkMs; // either: when its last were told or asked
 int32_t g_unwiseBefore = 0;                       // HOST: an unwise arir's `i` before the hit it is running
 void* g_applying = nullptr;                       // CLIENT: the copy a host's state is written onto
 
@@ -155,6 +168,13 @@ bool ReadKv(void* prop, K::Kv& kv) {
     case kDuc: {
         const auto it = g_quacks.find(eid);
         kv.flags = it == g_quacks.end() ? 0 : it->second;
+        return true;
+    }
+    case kMynet: {
+        const auto it = g_quacks.find(eid);
+        const auto at = g_sparkAt.find(eid);
+        kv.flags = it == g_quacks.end() ? 0 : it->second;
+        kv.value = at == g_sparkAt.end() ? 0 : at->second;
         return true;
     }
     case kLlama:   kv.flags = K::GetBool(prop, L"h") ? kOn : 0; return true;
@@ -220,7 +240,8 @@ bool Valid(const uint8_t* buf, uint8_t len) {
     switch (kv.kind) {
     case kDuc:    return kv.value == 0;   // its quacks, as a byte counts them
     case kRad:    return kv.value >= 0 && kv.flags == static_cast<uint8_t>((kv.value & 0x7F) | ((kv.value & kRadShown) ? 0x80 : 0));
-    case kUnwise: return kv.value >= 0;
+    case kUnwise:
+    case kMynet:  return kv.value >= 0;
     case kPot:    return kv.flags <= kPotFull && kv.value == 0;
     case kArg2:   return kv.value >= 0 && kv.value <= kMaxSize && kv.flags == static_cast<uint8_t>(kv.value & 0xFF);
     case kVein:   return (static_cast<uint32_t>(kv.value) >> 16) != 0 && (kv.value & 0xFFFF) != 0;
@@ -263,6 +284,13 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         const bool fresh = !join && (it == g_quacks.end() ? kv.flags != 0 : it->second != kv.flags);
         g_quacks[eid] = kv.flags;
         if (fresh) CC::Activate(K::Comp(prop, L"qwak"));
+        break;
+    }
+    case kMynet: {
+        const auto it = g_quacks.find(eid);
+        const bool fresh = !join && (it == g_quacks.end() ? kv.flags != 0 : it->second != kv.flags);
+        g_quacks[eid] = kv.flags;
+        if (fresh && !MS::InMyHand(prop)) MS::Show(prop, kv.value);   // the player that struck it saw its own
         break;
     }
     case kLlama:
@@ -404,6 +432,26 @@ sg::Verdict PreDream(const sg::Call& c) {
     return !other || other == coop::players::Registry::Get().Local() ? sg::Verdict::Run : sg::Verdict::Cancel;
 }
 
+// A Mynet's hit. This client's own body runs while its player holds it, and is asked for the others; a copy nobody here moves
+// sparks by the host's word alone.
+bool SparkDue(uint32_t eid) {
+    const uint64_t now = N::NowMs();
+    uint64_t& last = g_sparkMs[eid];
+    if (now - last < kSparkMs) return false;
+    last = now;
+    return true;
+}
+sg::Verdict PreMynet(const sg::Call& c) {
+    if (!ClientOwn(c) || GateOff()) return sg::Verdict::Run;
+    if (!MS::InMyHand(c.object)) return sg::Verdict::Cancel;
+    ue_wrap::FVector at{};
+    if (MS::HardHit(c, at) && SparkDue(EidOf(c.object))) {
+        const float point[3] = {at.X, at.Y, at.Z};
+        AskHost(c.object, kOpSpark, point, sizeof(point));
+    }
+    return sg::Verdict::Run;
+}
+
 // ---- the host's watches: a body that moved the state tells it ----
 
 void Tell(void* prop) {
@@ -421,6 +469,15 @@ void PostDuc(const sg::Call& c) {
     bool& was = g_quacking[eid];
     if (on && !was) ++g_quacks[eid];
     was = on;
+    Tell(c.object);
+}
+
+void PostMynet(const sg::Call& c) {
+    ue_wrap::FVector at{};
+    const uint32_t eid = K::IsHost() && c.object ? EidOf(c.object) : 0;
+    if (!eid || !MS::HardHit(c, at) || !SparkDue(eid)) return;
+    g_sparkAt[eid] = MS::Pack(c.object, at);
+    ++g_quacks[eid];
     Tell(c.object);
 }
 
@@ -472,7 +529,8 @@ bool Mine(void* prop, void* body, const ue_wrap::FVector& at) {
 
 std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* prop) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
-    if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, op == kOpMine ? 1 + 3 * sizeof(float) : 1)) return Tally::FitFamilyArg;
+    if (op == 0 || op >= kOpEnd || !K::ZeroFrom(req.verb, op == kOpMine || op == kOpSpark ? 1 + 3 * sizeof(float) : 1))
+        return Tally::FitFamilyArg;
     if (op == kOpMine) {
         ue_wrap::FVector own{};
         if (!IsMined(KindOf(prop)) || !E::TryGetActorLocation(prop, own)) return Tally::FitFamilyArg;
@@ -481,7 +539,12 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
         if (!(dx * dx + dy * dy + dz * dz <= kMineCm * kMineCm)) return Tally::FitFamilyArg;   // false for a NaN too
         coop::hand_item::ApplyOwedNow(session, slot);
         if (!coop::hand_item::HeldClassIsA(slot, kPickaxe)) return Tally::FitFamilyHand;
-    } else if (KindOf(prop) != (op == kOpQuack ? kDuc : kArgm)) return Tally::FitFamilyArg;
+    } else if (KindOf(prop) != (op == kOpQuack ? kDuc : op == kOpSpark ? kMynet : kArgm)) return Tally::FitFamilyArg;
+    if (op == kOpSpark) {
+        if (!MS::Near(prop, StruckPoint(req))) return Tally::FitFamilyArg;
+        if (!coop::remote_prop::IsDrivenBy(prop, slot) && coop::prop_drive_host::ClientSyncerOf(EidOf(prop)) != slot)
+            return Tally::FitFamilyHand;   // neither in its hand nor thrown by it
+    }
     if (op == kOpArgm && K::GetBool(prop, L"taken")) return Tally::FitFamilyRule;   // taken already
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Critter), slot)) return Tally::FitFamilyBudget;
     return std::nullopt;
@@ -496,6 +559,11 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
         const uint32_t eid = EidOf(prop);
         ++g_quacks[eid];
         g_quacking[eid] = true;
+    } else if (op == kOpSpark) {
+        const uint32_t eid = EidOf(prop);
+        g_sparkAt[eid] = MS::Pack(prop, StruckPoint(req));
+        ++g_quacks[eid];
+        MS::Show(prop, g_sparkAt[eid]);
     } else if (op == kOpMine) {
         const bool ran = Mine(prop, coop::prop_act_run::BodyOf(slot), StruckPoint(req));
         UE_LOGI("prop_act_critter: HOST slot %u's %s ran (ok=%d)", static_cast<unsigned>(slot), kOpName[op], ran ? 1 : 0);
@@ -511,6 +579,8 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
 void OnDisconnect() {
     g_quacks.clear();
     g_quacking.clear();
+    g_sparkAt.clear();
+    g_sparkMs.clear();
     g_feeds.clear();
     g_slaps.clear();
     g_unwiseBefore = 0;
@@ -541,6 +611,7 @@ const PF::WatchDef kWatches[] = {
     {kRowMineQuartz, kTagBase + 19, &PreMine, "quartz mining", kDead, &PostTell},
     {kRowMineVein, kTagBase + 20, &PreMine, "vein mining", kDead, &PostTell},
     {kRowArg2Hit, kTagBase + 17, &PreHostOnly, "Arg2 feed", kGateDead, &PostTell},
+    {kRowMynetHit, kTagBase + 28, &PreMynet, "Mynet sparks", kDead, &PostMynet},
 };
 
 const PF::Family kFamily = {
