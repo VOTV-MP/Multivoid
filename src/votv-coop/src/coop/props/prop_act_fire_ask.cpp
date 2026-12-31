@@ -55,6 +55,8 @@ UE_FACT_FN(kRowFlare, "prop_act_fire_ask", L"prop_flare_C",
 UE_FACT_FN(kRowSauce, "prop_act_fire_ask", L"prop_sauce_C", L"ReceiveTick", Declared);
 // A laid candle's other light verb: the lighter's, and that of a flame standing beside it (another candle's tick).
 UE_FACT_FN(kRowCandleAttempt, "prop_act_fire_ask", L"candle_C", L"attemptIgnite", Declared);
+// The party demon's own hit: its addDamage calls its own ignite (detail::kHitLights).
+UE_FACT_FN(kRowDemonHit, "prop_act_fire_ask", L"prop_partydemon_C", L"addDamage", Declared);
 
 constexpr int kTagIgnite = 0x53524947;  // 'SRIG'
 constexpr int kTagCandle = 0x50464108;  // 'PFA' 8
@@ -62,6 +64,9 @@ constexpr int kTagCandle = 0x50464108;  // 'PFA' 8
 constexpr int kToolTags[detail::kToolCount] = {0x50464101, 0x50464102, 0x50464103, 0x50464104, 0x50464105, 0x50464106};
 
 constexpr uint8_t kNoTool = 0xFF;
+// A hit's light in the client's queue: one past the tools, with no hand announce to wait for.
+constexpr uint8_t kHitTool = static_cast<uint8_t>(detail::kToolCount);
+constexpr int kTagHit = 0x50464107;   // 'PFA' 7
 
 // A light waits in the client's queue for the hand announce of its tool, and for the target to be the host's: eight
 // clicks, each at most two intents, twice the eight the host serves a sender in its first second.
@@ -85,6 +90,9 @@ uint64_t g_statsAtMs = 0;
 // the hand's own: the tool itself, or for the toolgun's ignite tool the toolgun it was made by.
 void* g_toolFn[detail::kToolCount] = {};
 void* g_toolObj[detail::kToolCount] = {};
+// The hit body that last ran and its prop, as its watch saw them: identity alone, rewritten by each PRE.
+void* g_hitFn = nullptr;
+void* g_hitObj = nullptr;
 
 struct Pending {
     ue_wrap::CachedObjRef target;
@@ -102,7 +110,7 @@ struct Sent {
     void*    target = nullptr;
     uint64_t atMs = 0;
 };
-Sent g_lastSent[detail::kToolCount][2];
+Sent g_lastSent[detail::kToolCount + 1][2];   // the tools and a hit
 constexpr uint64_t kRepeatMs = static_cast<uint64_t>(1000.0f / detail::kBudget.perSecond);
 int g_pendHead = 0;
 int g_pendCount = 0;
@@ -130,6 +138,16 @@ bool CandleOff() {
     return s;
 }
 bool LaidCandle(void* actor) { return !CandleOff() && coop::laid_candle::IsPiece(actor); }
+
+// The red of the fire drill's firehit arm (the CLIENT): never set. A prop's own hit is not taken as the player's light: its ignite
+// is a world fire, cancelled on the copy and asked of no one, so the drill must say FAIL (the hit was not taken as the player's).
+bool HitOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::fire_hit_off);
+    return s;
+}
+
+// Whether `prop`'s own hit body is running on this thread: its ignite is then the hit's.
+bool HitRunning(void* prop) { return g_hitFn && g_hitObj == prop && sg::IsBodyActive(g_hitFn); }
 
 // The tool the local player's own verb is running on: the body is active on this thread and its object is the
 // engine's hold (the hand actor), not the announce latch.
@@ -204,6 +222,13 @@ sg::Verdict OnToolPre(const sg::Call& c) {
     return sg::Verdict::Run;
 }
 
+// A prop's own hit runs: its body and its prop, for the ignite inside it.
+sg::Verdict OnHitPre(const sg::Call& c) {
+    g_hitFn = c.function;
+    g_hitObj = c.object;
+    return sg::Verdict::Run;
+}
+
 // The owner's own light verb on an active client session does not run: the host performs the light. A refusal the local
 // player's own tool caused is queued for the host; any other is a world fire on this client.
 sg::Verdict OnIgnitePre(const sg::Call& c) {
@@ -231,6 +256,7 @@ constexpr WatchDef kWatches[] = {
     {&kRowToolIgnite, kToolTags[3], &OnToolPre},
     {&kRowFlare, kToolTags[4], &OnToolPre},
     {&kRowSauce, kToolTags[5], &OnToolPre},
+    {&kRowDemonHit, kTagHit, &OnHitPre},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
@@ -272,7 +298,7 @@ void TickClient() {
         // (coop/shots/shot_outbox.cpp). Source sends them in one command
         // (reference/source-sdk-2013/src/game/client/in_main.cpp:1176); VOTV's hand lane is a separate stream, so the
         // client waits.
-        if (!coop::hand_item::OwnAnnounced(detail::kTools[h.tool].handClass)) {
+        if (h.tool != kHitTool && !coop::hand_item::OwnAnnounced(detail::kTools[h.tool].handClass)) {
             if (coop::hand_item::OwnHandLookSeq() == h.lookSeq) return;
             ++g_counters.notAnnounced;
             PopPending();
@@ -321,11 +347,10 @@ void SayCounters(const char* when) {
         if (w > 0) n += static_cast<size_t>(w);
     }
     const Counters& c = g_counters;
-    UE_LOGI("[SALT] ignite lane %s: client playerRefused=%u worldRefused=%u pendingFull=%u pendingDead=%u "
-            "notAnnounced=%u unspawned=%u askOff=%u repeated=%u sent=%u; host waited=%u performed=%u/%u refused%s", when,
-            c.playerRefused, c.worldRefused, c.pendingFull, c.pendingDead, c.notAnnounced, c.unspawned, c.askOff, c.repeated, c.sent,
-            c.waited,
-            c.performed[0], c.performed[1], refused);
+    UE_LOGI("[SALT] ignite lane %s: client playerRefused=%u hitAsked=%u worldRefused=%u pendingFull=%u pendingDead=%u "
+            "notAnnounced=%u unspawned=%u askOff=%u repeated=%u sent=%u; host waited=%u performed=%u/%u/%u refused%s", when,
+            c.playerRefused, c.hitAsked, c.worldRefused, c.pendingFull, c.pendingDead, c.notAnnounced, c.unspawned, c.askOff,
+            c.repeated, c.sent, c.waited, c.performed[0], c.performed[1], c.performed[2], refused);
 }
 
 // A new world: every slot's queue and the client's queue are forgotten (they name props of the world that ended).
@@ -333,6 +358,7 @@ void OnWorldChange() {
     detail::HostReset();
     ClearPending();
     for (uint8_t k = 0; k < detail::kToolCount; ++k) g_toolFn[k] = g_toolObj[k] = nullptr;
+    g_hitFn = g_hitObj = nullptr;
 }
 
 }  // namespace
@@ -357,6 +383,7 @@ const char* RefusalName(Refusal r) {
         case Refusal::Reach:         return "reach";
         case Refusal::NoTool:        return "no_tool";
         case Refusal::SenderDead:    return "sender_dead";
+        case Refusal::NotHitLit:     return "not_hit_lit";
         case Refusal::Count:         break;
     }
     return "unknown";
@@ -372,6 +399,13 @@ bool AskLight(const sg::Call& c, uint8_t verb, bool always) {
     const uint8_t tool = RunningTool();
     // A flame beside a burning candle only holds its time up, on every machine alike: nothing to ask or refuse.
     if (candle && tool == kNoTool && coop::laid_candle::TimeOf(c.object) > 0.f) return false;
+    // A prop's own hit lit it: the player's light, with no tool in the hand.
+    if (verb == 1 && tool == kNoTool && HitRunning(c.object) && !HitOff()) {
+        PushPending(c.object, detail::kVerbHit, kHitTool);
+        ++g_counters.playerRefused;
+        ++g_counters.hitAsked;
+        return true;
+    }
     // The lighter calls both verbs, every other tool only ignite.
     if (tool != kNoTool && (verb == 1 || detail::kTools[tool].attempts)) {
         PushPending(c.object, verb, tool);

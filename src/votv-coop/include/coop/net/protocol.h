@@ -1188,7 +1188,8 @@ enum class ReliableKind : uint16_t {
     SwingerRestPose = 192,
 
     // CLIENT->HOST: this client's player lit a prop with an igniting tool (the lighter's ignite, the torch's, the flamethrower's, the
-    // toolgun's, a flare's, the sauce's; for a salt rocket also the lighter's attemptIgnite), which the client's own copy refused to run. The host judges the sender's reach and the tool its hand
+    // toolgun's, a flare's, the sauce's; for a salt rocket also the lighter's attemptIgnite), or by a hit on a prop its own hit
+    // lights (verb 2), which the client's own copy refused to run. The host judges the sender's reach and the tool its hand
     // held, then runs the same verb on its own copy; the rocket's fire() then claims the flight and EX-1 applies the
     // blast. Never relayed; not pre-world; a running client's own, never parked. Late join: a rocket lit before the
     // joiner's world is ready is a claimed row on the host, which the drive lane's world-ready answer replays.
@@ -6844,11 +6845,12 @@ static_assert(sizeof(AtvExplodeRequestPayload) == 36, "AtvExplodeRequestPayload 
 static_assert(sizeof(AtvExplodeRequestPayload) <= 256 - 20 - 8, "AtvExplodeRequestPayload must fit in one reliable datagram");
 
 // A client's light on a prop (PropIgniteIntent): the prop by its prop key, or by its host eid when it has
-// none, and which verb ran (a salt rocket's attemptIgnite is verb 0, every prop's ignite verb 1). The tool's fuel is not on the wire.
+// none, and which verb ran (a salt rocket's attemptIgnite is verb 0, every prop's ignite verb 1, the ignite a prop's own hit
+// made verb 2). The fuel is not on the wire.
 struct PropIgniteIntentPayload {
     WireKey  key;         // len 0 = keyless: the eid names the rocket
     uint32_t elementId;   // the host's eid of the rocket
-    uint8_t  verb;        // 0 attemptIgnite, 1 ignite
+    uint8_t  verb;        // 0 attemptIgnite, 1 ignite, 2 a prop's own hit
     uint8_t  pad[3];      // zero
 };
 static_assert(sizeof(PropIgniteIntentPayload) == 40, "PropIgniteIntentPayload must be 40 bytes");

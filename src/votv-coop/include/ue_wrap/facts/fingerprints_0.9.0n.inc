@@ -812,6 +812,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_orderbox_c", L"player_use", L"prop_orderbox_c.player_use", 0xe87a23146f2bd561ull, 0xe13d68f68ae185b1ull},
     {L"prop_paper_drawable_c", L"setrt", L"prop_paper_drawable_c.setrt", 0x6a2d5d90ab51fa2dull, 0xd032fcd9fcda7308ull},
     {L"prop_photo_c", L"loadimage", L"prop_photo_c.loadimage", 0x6a2d5d90ab51fa2dull, 0xfff000ed1825a3a3ull},
+    {L"prop_partydemon_c", L"adddamage", L"prop_partydemon_c.adddamage", 0xe50b54b843ee9d53ull, 0xaa0ba090bffca487ull},
     {L"prop_physgun_soft_c", L"microwaveelec", L"prop_physgun_soft_c.microwaveelec", 0x6a2d5d90ab51fa2dull, 0x3f6c3f84fb986ab6ull},
     {L"prop_physgun_soft_c", L"receivetick", L"prop_physgun_soft_c.receivetick", 0x6082ffdfa2cda429ull, 0xd13122f5a04fa25bull},
     {L"prop_picture_h_c", L"intcoms_texturepickerapply", L"prop_picture_h_c.intcoms_texturepickerapply", 0x9cae09fff7d3c9f8ull, 0x42d7704ab7c01e8cull},
