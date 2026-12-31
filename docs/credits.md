@@ -96,7 +96,7 @@ fixes; every other tester is thanked here, with their evidence.
 This file (with credits-reports.md and the pages in credits-code/) and the two short tables move
 together: anything that lands a row **here** lands a line in both short tables, the README's credits
 table and the website's credits section. A code contributor's new entry goes at the end of their page
-in credits-code/; a new contributor gets a page and a line in the index above.
+in credits-code/, or of the page that page names for its subject; a new contributor gets a page and a line in the index above.
 
 Kinds are `code`, `report`, `review` and `community`. A person can hold more than one — give
 them one row with both, never two rows.
