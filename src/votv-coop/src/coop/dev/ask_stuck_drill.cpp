@@ -34,12 +34,12 @@ const char* Text(detail::Miss m) {
     static const char* const kText[] = {
         "nothing",
         "the guest's world and body never stood ready",
-        "a crowbar or the box could not be put in front of the guest",
+        "a crowbar, the box or a lamp could not be put in front of the guest",
         "a spawned prop never took an element id",
         "the box could not be filled",
         "the box's contents never went out to the guest",
         "a guest's copy never stood ready to be taken",
-        "the game's take could not run",
+        "the game's take or a lamp's use could not run",
         "a take ran on the guest's copy without asking",
         "an ask never closed",
         "an ask closed with no refusal, no expired wait and the copy still there",
@@ -48,6 +48,9 @@ const char* Text(detail::Miss m) {
         "a peer did not answer",
         "the host's ask queue never emptied after the cause was let go",
         "the cause did not happen",
+        "a lamp's use asked nothing of the host",
+        "the host did not hold both lamp asks in its queue",
+        "no beacon reached the guest while the gate was open",
         "the host serves no save slot to load again",
         "the second session's world did not load",
         "the second session could not be started",
@@ -67,7 +70,7 @@ Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ask_stuck_drill);
         for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again, Arm::Swap,
-                      Arm::Turns})
+                      Arm::Turns, Arm::Switches})
             if (v == ArmName(a)) return a;
         return Arm::Off;
     }();
@@ -84,6 +87,7 @@ const char* ArmName(Arm arm) {
     case Arm::Again:       return "again";
     case Arm::Swap:        return "swap";
     case Arm::Turns:       return "turns";
+    case Arm::Switches:    return "switches";
     case Arm::Off:         break;
     }
     return "off";
@@ -155,6 +159,7 @@ void InvalidHere(Miss what) {
 void Verdict(bool pass, const char* letters) {
     if (g_over) return;
     g_over = true;
+    HostLetGo(g_session);   // a verdict said before the let-go leaves no cause held
     coop::rig_verdict::Say(kTag, pass ? coop::rig_verdict::Outcome::Pass : coop::rig_verdict::Outcome::Fail,
                            "%s: %s", ArmName(CurrentArm()), letters);
 }

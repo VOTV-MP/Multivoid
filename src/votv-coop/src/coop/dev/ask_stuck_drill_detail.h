@@ -12,9 +12,10 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::ask_stuck_drill::detail {
 
-// The host-side cause an arm holds, or later sessions of the same processes: `again` by the same host, `swap` with the
-// two processes' places changed, `turns` as `swap` and then changed back. The row's words are ArmName's.
-enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again, Swap, Turns };
+// The host-side cause an arm holds (`switches` holds `body`'s and asks of a HostRun family first), or later sessions of
+// the same processes: `again` by the same host, `swap` with the two processes' places changed, `turns` as `swap` and then
+// changed back. The row's words are ArmName's.
+enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again, Swap, Turns, Switches };
 Arm CurrentArm();               // resolved once
 const char* ArmName(Arm arm);
 inline bool ChangesPlaces(Arm arm) { return arm == Arm::Swap || arm == Arm::Turns; }
@@ -28,8 +29,16 @@ inline constexpr int kLastAsk = 5;
 inline constexpr int kAsks = kLastAsk - kFirstAsk + 1;
 inline constexpr int kAfterAsk = 6;
 inline constexpr int kBoxIndex = 0;       // the filled box's index in the words; in the arms that put one
+inline constexpr int kLamps = 2;          // the desk lamps of the switches arm, past the crowbars in the indices
+inline constexpr int kFirstLamp = kProps + 1;
+inline constexpr int kSlots = kFirstLamp + kLamps;
 inline constexpr uint64_t kBoundMs = 60000;    // a wait past this is not measured
 inline constexpr uint64_t kJoinBoundMs = 600000;
+
+// The switches arm makes one take under its cause, the others four.
+inline int LastAskOf(Arm arm) { return arm == Arm::Switches ? kFirstAsk : kLastAsk; }
+// The box is the first ask of the contents arm; every other ask is of the crowbar of its own index.
+inline int SlotOfAsk(int index) { return CurrentArm() == Arm::Contents && index == kFirstAsk ? kBoxIndex : index; }
 
 // How an ask ended. The letter is the summary's. The last three are a copy with no element id, which no ask can name:
 // refused as not ready, taken by the guest while the host's stands, and taken with the host's ended by its key.
@@ -61,7 +70,15 @@ enum class Word : uint32_t {
     Missed = 22,    // a Miss the guest could not measure
     StandsAsk = 23, // does the host's prop of this index stand
     Refusals = 24,  // how many times the guest's registry has refused a mirror
+    LampsAsked = 25,  // both lamps are pressed, so two asks of a HostRun family are sent
+    // The gate arm, after a given-up ask: its index in bits 20..23, then what the host sent since the ask, ten bits each
+    // (saturated): the ordered lane's messages beside a join snapshot's own, and below them the fast lane's.
+    Arrived = 26,
 };
+
+inline uint32_t ArrivedArg(int index, uint32_t other, uint32_t fast) {
+    return (static_cast<uint32_t>(index) << 20) | ((other > 0x3FFu ? 0x3FFu : other) << 10) | (fast > 0x3FFu ? 0x3FFu : fast);
+}
 
 inline uint32_t AskEndArg(int index, End end, uint64_t ms) {
     return (static_cast<uint32_t>(index) << 20) | (static_cast<uint32_t>(end) << 16) |
@@ -72,7 +89,8 @@ inline uint32_t AskEndArg(int index, End end, uint64_t ms) {
 enum class Miss : uint32_t {
     None = 0,
     GuestNeverReady, Spawn, NoEid, Fill, ContentsNeverSent, NoCopy, VerbDidNotRun, RanUnasked, AskNeverClosed,
-    ClosedBlind, Baseline, BaselineLeft, GuestSilent, QueueNeverDrained, CauseAbsent,
+    ClosedBlind, Baseline, BaselineLeft, GuestSilent, QueueNeverDrained, CauseAbsent, LampNotAsked, LampsNotQueued,
+    NoBeacon,
     // the arms of many sessions
     NoSaveSlot, ReloadFailed, HostRefused, NeverHostedAgain, NeverJoinedAgain, Count,
 };
@@ -93,10 +111,11 @@ inline void SendPair(Word low, int index, uint32_t value) {
     Send(low, (static_cast<uint32_t>(index) << 16) | (value & 0xFFFFu));
     Send(static_cast<Word>(static_cast<uint32_t>(low) + 1), (static_cast<uint32_t>(index) << 16) | (value >> 16));
 }
-inline bool ReadPair(Word low, Word word, uint32_t arg, uint32_t (&values)[kProps + 1]) {
+template <size_t N>
+inline bool ReadPair(Word low, Word word, uint32_t arg, uint32_t (&values)[N]) {
     const uint32_t index = (arg >> 16) & 0xFFu;
     const bool isLow = word == low;
-    if ((!isLow && static_cast<uint32_t>(word) != static_cast<uint32_t>(low) + 1) || index > kProps) return false;
+    if ((!isLow && static_cast<uint32_t>(word) != static_cast<uint32_t>(low) + 1) || index >= N) return false;
     if (isLow) values[index] = arg & 0xFFFFu;
     else values[index] |= (arg & 0xFFFFu) << 16;
     return true;
@@ -113,6 +132,9 @@ size_t LocalRows();                           // the registry's own (not mirrore
 // further along that line. Null when there is no floor there or nothing spawned.
 void* SpawnCrowbar(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int index);
 void* SpawnBox(const ue_wrap::FVector& me, const ue_wrap::FVector& guest);
+// HOST: a desk lamp of the switches arm, `lamp` 0 or 1, past the crowbars on the side away from the box.
+void* SpawnLamp(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int lamp);
+bool PressLamp(void* lamp);                   // GUEST: the lamp's own use from its action menu
 // HOST: one step towards a box the guest can hold: its id, its slot bound, one floppy disc put in by its own addObject,
 // and the disc gone out to the guest. Miss::None once all stand; else what it still lacks, `failed` when waiting cannot
 // help.

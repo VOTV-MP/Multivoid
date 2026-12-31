@@ -2,9 +2,11 @@
 // (`[dev] ask_stuck_drill=<arm>`, env VOTVCOOP_ASK_STUCK_DRILL; BOTH peers, the same value). The host puts six crowbars
 // in front of the guest; the guest pockets one (the baseline), then, with one cause held, asks for four more and says
 // how each ask ended and after how long; the cause is let go and a fifth ask follows. The causes: `ready`,
-// `reservation`, `body`, `contents`, `gate`. The host's summary gives `asks=`, a letter for each of the four, and
-// `after=`, the fifth's (G granted, Q queue full, R another refusal, N not asked by the guest's wait, S not asked at
-// once), and the run ends on `rig: VERDICT ask-stuck PASS|FAIL|INVALID`. A fresh host world: the drill spawns into it.
+// `reservation`, `body`, `contents`, `gate`; `switches` holds `body`'s, presses two desk lamps and takes once both asks
+// are given up. The host's summary gives `asks=`, a letter for each take under the cause, and `after=`, the last one's
+// (G granted, Q queue full, R another refusal, N given up by the guest's wait, S not asked at once), and the run ends on
+// `rig: VERDICT ask-stuck PASS|FAIL|INVALID`: no Q, every ask given up taken back by the host and
+// after=G passes. A fresh host world: the drill spawns into it.
 //
 // `again` holds nothing: the guest takes one crowbar, the host leaves to the menu and hosts its save again, and the
 // guest joins again and takes two more. `swap` changes the places: the guest's process hosts a New Game, and the first

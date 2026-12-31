@@ -1,5 +1,5 @@
-// coop/dev/ask_stuck_drill_world.cpp -- what the ask-stuck drill puts into the world, and the things it has the guest
-// watch while a cause is held: a chat line and a light switch's group.
+// coop/dev/ask_stuck_drill_world.cpp -- what the ask-stuck drill puts into the world and presses there, and the things it
+// has the guest watch while a cause is held: a chat line and a light switch's group.
 
 #include "ask_stuck_drill_detail.h"
 
@@ -15,8 +15,10 @@
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/prop_element_tracker.h"  // the tracked keys
 
+#include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/devices/lightswitch.h"
 
@@ -37,6 +39,8 @@ namespace CF = coop::dev::container_fixture;
 constexpr float kAheadCm = 125.f;       // from the guest towards the host
 constexpr float kPropGapCm = 60.f;      // crowbars side by side across that line
 constexpr float kBoxAsideCm = 240.f;    // the box, past the last crowbar
+constexpr float kLampAsideCm = 240.f;   // the lamps, past the first crowbar, one kPropGapCm from each other
+constexpr uint8_t kLampUse = 5;         // the number of the desk lamp's action menu that flips it
 constexpr float kFloorDownCm = 400.f;   // how far under the guest's middle the floor is looked for
 constexpr float kMinColumnCm = 20.f;    // a floor nearer than this to the column's start is inside geometry
 constexpr float kDropCm = 40.f;         // above the floor, so the prop settles
@@ -133,6 +137,25 @@ void* SpawnBox(const ue_wrap::FVector& me, const ue_wrap::FVector& guest) {
     void* box = nullptr;
     return CF::Spawn(coop::dev::drill_packs::kBoxPath, {at.X, at.Y, floorZ + kDropCm}, box) == CF::Spawned::Ok ? box
                                                                                                            : nullptr;
+}
+
+void* SpawnLamp(const ue_wrap::FVector& me, const ue_wrap::FVector& guest, int lamp) {
+    void* const cls = ue_wrap::item_spawn::LoadedClass(L"prop_deskLamp_C");
+    if (!cls) return nullptr;
+    const ue_wrap::FVector at = Beside(me, guest, -(kLampAsideCm + static_cast<float>(lamp) * kPropGapCm));
+    void* out = nullptr;
+    return DP::DropOnFloor(Me(), cls, nullptr, at.X, at.Y, at.Z, kFloorDownCm, kMinColumnCm, kDropCm, &out) ==
+                   DP::Drop::Spawned
+               ? out
+               : nullptr;
+}
+
+bool PressLamp(void* lamp) {
+    if (!lamp || !R::IsLive(lamp)) return false;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(lamp), L"actionOptionIndex"));
+    if (!f.valid()) return false;
+    f.Set<uint8_t>(L"action", kLampUse);
+    return ue_wrap::Call(lamp, f);
 }
 
 Miss StepBox(void* box, bool& filled, uint32_t& eid, bool& failed) {

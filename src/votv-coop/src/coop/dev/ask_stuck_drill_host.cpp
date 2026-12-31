@@ -1,6 +1,8 @@
 // coop/dev/ask_stuck_drill_host.cpp -- the host's steps, each started by the guest's word or by the host's own event: it
 // puts the crowbars in front of the guest, sends their ids, holds the arm's cause when the guest says it is ready, logs
-// what the judge did for every ask, lets the cause go and judges the letters. A bound only says what was not measured.
+// what the judge did for every ask, lets the cause go and judges the letters. An ask given up is N, and the host
+// must have taken back as many as were given up. A queue full fails the run at once, and so does an ask after the cause
+// that is not granted. A bound only says what was not measured.
 //
 // The drill ticks ahead of the take judge (coop/prop_act_host) in the pump, and the guest's ready word travels ahead of
 // its first ask on the same ordered lane, so the cause is held before that ask is judged.
@@ -16,6 +18,7 @@
 #include "coop/props/prop_hold.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/save/join_window_baseline.h"
+#include "coop/session/join_beacon.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/engine/engine.h"
@@ -43,14 +46,15 @@ enum class St { Arm, Eids, Baseline, BaselineGone, Ready, Held, Released, After 
 
 St g_st = St::Arm;
 uint64_t g_since = 0;                             // the step's start, for its bound
-ue_wrap::CachedObjRef g_prop[kProps + 1];         // [0] is the box
-uint32_t g_eid[kProps + 1] = {};
+ue_wrap::CachedObjRef g_prop[kSlots];             // [0] is the box, the last two the lamps
+uint32_t g_eid[kSlots] = {};
 ue_wrap::CachedObjRef g_switch;
 uint32_t g_switchHash = 0;
 bool g_filled = false, g_released = false;
 bool g_holding = false;                           // the arm's cause is held now
 uint32_t g_waitsBase[static_cast<int>(PAH::WaitCause::kCount)] = {};
 uint32_t g_answersBase = 0;
+uint32_t g_takenBackBase = 0;
 char g_letters[kAsks + 1] = {};                   // the four asks' letters, in order
 
 void Go(St st) {
@@ -59,6 +63,21 @@ void Go(St st) {
 }
 
 bool Late(uint64_t bound = kBoundMs) { return g_since && Now() - g_since > bound; }
+
+// The highest index this arm puts a prop at.
+int LastProp() { return CurrentArm() == Arm::Switches ? kSlots - 1 : kProps; }
+
+// The guest's asks the host took back: out of the queue, or out of the reservation a grant had made.
+uint32_t TakenBack() {
+    return PAH::TallyOf(PAH::Tally::Withdrawn) + PAH::CommitsOf(kGuestSlot, PAH::internal::CommitStep::Abort);
+}
+
+// The takes the guest reported as given up, while the cause was held.
+uint32_t GivenUp() {
+    uint32_t n = 0;
+    for (const char l : g_letters) n += l == Letter(End::Waited) ? 1 : 0;
+    return n;
+}
 
 uint32_t Waited(PAH::WaitCause c) {
     return PAH::WaitsOf(kGuestSlot, c) - g_waitsBase[static_cast<int>(c)];
@@ -79,15 +98,22 @@ void Setup(coop::net::Session& session) {
         g_prop[kBoxIndex].Set(SpawnBox(me, guest));
         if (!g_prop[kBoxIndex].Get()) return Invalid(Miss::Spawn);
     }
+    for (int i = kFirstLamp; i <= LastProp(); ++i) {
+        g_prop[i].Set(SpawnLamp(me, guest, i - kFirstLamp));
+        if (!g_prop[i].Get()) return Invalid(Miss::Spawn);
+    }
     g_switch.Set(PickSwitch(g_switchHash));
-    Fact("host: arm %s, %d crowbars in front of the guest%s, light switch %s", ArmName(CurrentArm()), kProps,
-         CurrentArm() == Arm::Contents ? " and a gem box" : "", g_switch.Get() ? "picked" : "none (unread)");
+    const char* const also = CurrentArm() == Arm::Contents   ? " and a gem box"
+                             : CurrentArm() == Arm::Switches ? " and two desk lamps"
+                                                             : "";
+    Fact("host: arm %s, %d crowbars in front of the guest%s, light switch %s", ArmName(CurrentArm()), kProps, also,
+         g_switch.Get() ? "picked" : "none (unread)");
     Go(St::Eids);
 }
 
 // Every prop has its id; the box is filled by its own addObject and its contents have gone out. Then the guest is told.
 void Publish() {
-    for (int i = 1; i <= kProps; ++i) {
+    for (int i = 1; i <= LastProp(); ++i) {
         g_eid[i] = EidOf(g_prop[i].Get());
         if (!g_eid[i]) {
             if (Late()) Invalid(Miss::NoEid);
@@ -102,7 +128,7 @@ void Publish() {
             return;
         }
     }
-    for (int i = kBoxIndex; i <= kProps; ++i) {
+    for (int i = kBoxIndex; i <= LastProp(); ++i) {
         if (!g_eid[i]) continue;
         SendPair(Word::PropLow, i, g_eid[i]);
     }
@@ -115,9 +141,11 @@ void Hold(coop::net::Session& session) {
     for (int c = 0; c < static_cast<int>(PAH::WaitCause::kCount); ++c)
         g_waitsBase[c] = PAH::WaitsOf(kGuestSlot, static_cast<PAH::WaitCause>(c));
     g_answersBase = PAH::AnsweredTotal(kGuestSlot);
+    g_takenBackBase = TakenBack();
     switch (CurrentArm()) {
     case Arm::Ready:    session.MarkSlotWorldReady(kGuestSlot, false); break;
-    case Arm::Body:     coop::element::dev::HoldNoBody(kGuest, true); break;
+    case Arm::Body:
+    case Arm::Switches: coop::element::dev::HoldNoBody(kGuest, true); break;
     case Arm::Contents: CC::dev::HoldOwed(g_eid[kBoxIndex], true); break;
     case Arm::Gate:     session.OpenJoinGateForSnapshot(kGuestSlot); break;
     case Arm::Reservation:   // the guest holds its own commit
@@ -135,7 +163,8 @@ bool CauseHappened(coop::net::Session& session) {
     switch (CurrentArm()) {
     case Arm::Ready:       return Waited(PAH::WaitCause::NotReady) > 0;
     case Arm::Reservation: return Waited(PAH::WaitCause::Reservation) > 0;
-    case Arm::Body:        return Waited(PAH::WaitCause::NoBody) > 0;
+    case Arm::Body:
+    case Arm::Switches:    return Waited(PAH::WaitCause::NoBody) > 0;
     case Arm::Contents:    return Waited(PAH::WaitCause::Contents) > 0;
     case Arm::Gate:        return !session.SlotBacklogClear(kGuestSlot);
     case Arm::Again:
@@ -154,14 +183,13 @@ void SayAsk(int index, End end, uint32_t ms) {
          PAH::AnsweredTotal(kGuestSlot) - g_answersBase);
 }
 
-void Judge(End after) {
-    bool answered = true;
-    for (const char l : g_letters)
-        if (l == Letter(End::Waited) || l == Letter(End::AtOnce)) answered = false;
-    char text[64];
-    std::snprintf(text, sizeof(text), "asks=%s after=%c", g_letters, Letter(after));
+// The verdict with the letters so far: `after` is None before the ask after the cause, `why` names a failure the letters
+// do not show.
+void Judge(bool pass, End after, const char* why = "") {
+    char text[128];
+    std::snprintf(text, sizeof(text), "asks=%s after=%c%s", g_letters, Letter(after), why);
     Fact("%s: %s", ArmName(CurrentArm()), text);
-    Verdict(answered && after == End::Granted, text);
+    Verdict(pass, text);
 }
 
 void OnAskEnd(uint32_t arg) {
@@ -171,9 +199,20 @@ void OnAskEnd(uint32_t arg) {
     if (g_st == St::Held && index >= kFirstAsk && index <= kLastAsk) {
         g_letters[index - kFirstAsk] = Letter(end);
         g_since = Now();
+        if (end == End::QueueFull) Judge(false, End::None);
     } else if (g_st == St::After && index == kAfterAsk) {
-        Judge(end);
+        Judge(end == End::Granted, end);
     }
+}
+
+// The gate arm: what the host sent the guest between an ask and its giving up. The join gate holds the ordered lane, so
+// nothing beside a snapshot's own comes on it, and the beacons come on the fast lane or nothing was measured.
+void OnArrived(uint32_t arg) {
+    const uint32_t other = (arg >> 10) & 0x3FFu, fast = arg & 0x3FFu;
+    Fact("host: ask %u was given up with %u ordered messages beside the join's own since it, %u on the fast lane",
+         arg >> 20, other, fast);
+    if (other) Judge(false, End::None, ", the ordered lane brought more than the join's own");
+    else if (!fast) Invalid(Miss::NoBeacon);
 }
 
 // The guest's second ask is made: what else it misses while the cause is held.
@@ -207,9 +246,32 @@ void Drain(coop::net::Session& session) {
             if (static_cast<int>(a) == kFirstAsk) SayTheRest();
             break;
         case Word::AskEnd: OnAskEnd(a); break;
+        case Word::Arrived:
+            if (g_st == St::Held) OnArrived(a);
+            break;
+        case Word::LampsAsked:
+            // The lamps' requests went out ahead of this word on the same lane; under the cause none of them is served.
+            if (g_st != St::Held) break;
+            g_since = Now();
+            Fact("host: both lamps are asked, queued %zu", PAH::QueuedOf(kGuestSlot));
+            if (PAH::QueuedOf(kGuestSlot) < static_cast<size_t>(kLamps)) Invalid(Miss::LampsNotQueued);
+            break;
         case Word::AsksDone:
             if (g_st != St::Held) break;
             if (!CauseHappened(session)) {
+                Invalid(Miss::CauseAbsent);
+                break;
+            }
+            // Every withdrawal came ahead of this word: each ask given up is one the host took back. The guest makes
+            // the switches arm's take only once both lamp asks were given up, so they count as well.
+            if (const uint32_t takes = GivenUp(), given = takes + (CurrentArm() == Arm::Switches ? kLamps : 0),
+                back = TakenBack() - g_takenBackBase;
+                given != back) {
+                char why[64];
+                std::snprintf(why, sizeof(why), ", %u given up and %u taken back", given, back);
+                Judge(false, End::None, why);
+                break;
+            } else if (takes == 0) {
                 Invalid(Miss::CauseAbsent);
                 break;
             }
@@ -231,6 +293,9 @@ void Drain(coop::net::Session& session) {
 void HostTick(coop::net::Session& session) {
     Drain(session);
     if (Over()) return;
+    // While the gate is held open the host says a join's beacon, once a second as a host that streams a snapshot does.
+    if (g_holding && CurrentArm() == Arm::Gate)
+        coop::join_beacon::NotePhase(kGuestSlot, coop::net::HostJoinPhase::StreamingSnapshot, 0, 0);
     switch (g_st) {
     case St::Arm:
         if (!g_since) g_since = Now();
@@ -255,6 +320,12 @@ void HostTick(coop::net::Session& session) {
             if (Late()) Invalid(g_released ? Miss::QueueNeverDrained : Miss::GuestSilent);
             return;
         }
+        // Nobody holds the first asked prop: an ask that ended short of a grant left it standing on the host.
+        if (g_letters[0] != Letter(End::Granted)) {
+            if (!CopyOf(g_eid[SlotOfAsk(kFirstAsk)]))
+                return Judge(false, End::None, ", the first asked prop is gone after the release");
+            Fact("host: after the release the first asked prop stands and no take is reserved");
+        }
         Send(Word::After);
         return Go(St::After);
     case St::After:
@@ -270,7 +341,8 @@ void HostLetGo(coop::net::Session* session) {
     case Arm::Ready:
         if (session && session->IsSlotConnected(kGuestSlot)) session->MarkSlotWorldReady(kGuestSlot, true);
         break;
-    case Arm::Body:     coop::element::dev::HoldNoBody(kGuest, false); break;
+    case Arm::Body:
+    case Arm::Switches: coop::element::dev::HoldNoBody(kGuest, false); break;
     case Arm::Contents: CC::dev::HoldOwed(g_eid[kBoxIndex], false); break;
     case Arm::Gate:
         if (session) session->CloseJoinGate(kGuestSlot);
