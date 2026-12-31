@@ -10,8 +10,8 @@
 # (sources_cheats.cmake), the props lanes (sources_props.cmake), the world lanes (sources_world.cmake), the items
 # lanes (sources_items.cmake), the object-content lane (sources_object_content.cmake), the commands with their
 # rights and moderation (sources_commands.cmake), the shot mechanism (sources_shots.cmake), the printer model
-# (sources_printer_model.cmake) and the server's skins (sources_server_skins.cmake), appended at the end. The net
-# library's units are a list of their own too
+# (sources_printer_model.cmake), the server's skins (sources_server_skins.cmake) and the voice chat
+# (sources_voice.cmake), appended at the end. The net library's units are a list of their own too
 # (sources_net.cmake), included last and appended to nothing.
 # The src/ue_wrap/ lines are two lists in sources_ue_wrap.cmake, expanded in place.
 
@@ -567,18 +567,6 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/signal_sync.cpp
     src/coop/interactables/comp_sync.cpp
     src/coop/interactables/door_dent_sync.cpp
-    src/coop/voice/voice_chat.cpp
-    src/coop/voice/voice_capture.cpp
-    src/coop/voice/voice_keys.cpp
-    src/coop/voice/voice_engine_play.cpp
-    src/coop/voice/voice_gain.cpp
-    src/coop/voice/echo_canceller.cpp
-    src/coop/voice/noise_suppressor.cpp
-    src/coop/voice/noise_model.cpp
-    src/coop/voice/voice_walls.cpp
-    src/coop/voice/voice_playback.cpp
-    src/coop/voice/radio_fx.cpp
-    src/coop/voice/jam.cpp
   src/coop/dev/floppy_selftest.cpp
     src/coop/input/clipboard.cpp
     src/coop/input/game_window_proc.cpp
@@ -795,5 +783,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_printer_model.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PRINTER_MODEL_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_server_skins.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_SERVER_SKINS_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_voice.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_VOICE_SOURCES})
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_net.cmake)
