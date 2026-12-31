@@ -9,6 +9,7 @@
 #include "coop/commands/moderation_commands.h"
 #include "coop/moderation/bring_limit.h"
 #include "coop/player/firm_ground.h"
+#include "coop/player/level_visit.h"  // kVisitFloorZ
 
 #include <string>
 #include <string_view>
@@ -118,7 +119,7 @@ void FirmGroundCases(Checker& check) {
     const auto falls = [](float cm) { return FG::Drop{true, false, true, cm}; };
     check(Ruled(l, falls(30.f), true, -40000.f, 85.f, &stand) == FG::Refusal::Seated && l.asked == 0,
           "floor: a seated caller is refused first, and the level is not asked");
-    check(Ruled(l, falls(30.f), false, -30001.f, 85.f, &stand) == FG::Refusal::OtherMap && l.asked == 0,
+    check(Ruled(l, falls(30.f), false, coop::level_visit::kVisitFloorZ - 1.f, 85.f, &stand) == FG::Refusal::OtherMap && l.asked == 0,
           "floor: below the visited maps' line is refused before the level is asked");
     check(Ruled(l, {}, false, 1085.f, 85.f, &stand) == FG::Refusal::Untraced, "floor: a level that cannot be asked is refused");
     check(Ruled(l, falls(30.f), false, 1085.f, 0.f, &stand) == FG::Refusal::Untraced && l.asked == 0,

@@ -50,8 +50,10 @@ namespace coop::net { class Session; }
 
 namespace coop::level_visit {
 
-// A pose below this height is a player in a visited map: its copy is hidden while its pose stays below it.
-inline constexpr float kVisitFloorZ = -30000.f;
+// A pose below this height is a player in a visited map: its copy is hidden while its pose stays below it. The maps stand at
+// -60000, with nothing placed higher than -54300; the deepest place of the world itself, the room at the bottom of the Hole,
+// is at -34210.
+inline constexpr float kVisitFloorZ = -45000.f;
 
 // Cache the session, register the watches (lib_C::loadLevel, lib_C::End and canBackrooms), the QuitGame hook, the
 // world.backrooms follower and the pose listener. Idempotent; safe every tick. Game thread.
