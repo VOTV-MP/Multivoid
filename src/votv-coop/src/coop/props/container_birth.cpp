@@ -14,6 +14,7 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <chrono>
 #include <map>
 #include <vector>
@@ -195,6 +196,10 @@ void OnPeerGone(uint8_t slot) {
 
 uint32_t EndedGone() { return g_endedGone; }
 uint32_t EndedExpired() { return g_endedExpired; }
+
+bool WaitKept(void* actor) {
+    return std::any_of(g_awaited.begin(), g_awaited.end(), [actor](const Birth& b) { return b.actor.Is(actor); });
+}
 
 // The host never publishes an awaited container, so nothing a slice could have been based on exists.
 bool Awaited(void* actor, uint8_t authorSlot) {

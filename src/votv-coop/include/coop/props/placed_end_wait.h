@@ -38,4 +38,10 @@ bool OnElementEnded(uint32_t eid);
 
 void Reset();
 
+namespace dev {   // called only from src/coop/dev/placed_end_drill
+// The spawns that met an unanswered end of their key since the process began: the kept ones, and under the red arm
+// (placed_end_red=key) those that would have been.
+uint32_t Met();
+}  // namespace dev
+
 }  // namespace coop::props::placed_end_wait

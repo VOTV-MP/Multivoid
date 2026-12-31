@@ -1,5 +1,7 @@
 #include "coop/props/placed_end_wait.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 
 #include "ue_wrap/core/hot_path_guard.h"
@@ -16,6 +18,7 @@ struct Waiting {
     std::vector<coop::net::PropSpawnPayload> spawns;
 };
 std::unordered_map<std::string, Waiting> g_waiting;
+uint32_t g_met = 0;   // dev::Met
 
 std::string KeyOf(const coop::net::WireKey& key) {
     return std::string(key.data, std::min<size_t>(key.len, sizeof(key.data)));
@@ -32,6 +35,14 @@ bool Hold(const coop::net::PropSpawnPayload& spawn) {
     if (g_waiting.empty()) return false;
     const auto it = g_waiting.find(KeyOf(spawn.key));
     if (it == g_waiting.end()) return false;
+    ++g_met;
+    // [dev] the placed_end drill's red arm (never set): the spawn is not kept, and binds by its key.
+    static const bool s_red = coop::config::ResolveEnum(coop::config_registry::rows::placed_end_red) == "key";
+    if (s_red) {
+        UE_LOGW("placed_end_wait: DRILL -- the spawn of eid=%u under key '%s' is not kept (dev.placed_end_red)",
+                spawn.elementId, it->first.c_str());
+        return false;
+    }
     it->second.spawns.push_back(spawn);
     UE_LOGI("placed_end_wait: the spawn of eid=%u under key '%s' waits for the host's answer to this client's end of the key",
             spawn.elementId, it->first.c_str());
@@ -70,5 +81,9 @@ bool OnElementEnded(uint32_t eid) {
 }
 
 void Reset() { g_waiting.clear(); }
+
+namespace dev {
+uint32_t Met() { return g_met; }
+}  // namespace dev
 
 }  // namespace coop::props::placed_end_wait

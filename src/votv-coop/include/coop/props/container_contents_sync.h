@@ -130,6 +130,8 @@ bool NoReadyRefusedEid(uint32_t eid);
 
 // Does the host hold a "what every peer has" hash for this container (a fan-out succeeded for it)?
 bool SentBaselineKnown(uint32_t eid);
+// Dev: whether that hash is of what `container`, the actor of that element, holds now.
+bool SentBaselineCurrent(uint32_t eid, void* container);
 
 // Dev: how often this lane touched the container: a local write (MarkHostWrite), an applied remote slice, a connect
 // seed's send. 0 when it never has. Game thread; reset at session end.
