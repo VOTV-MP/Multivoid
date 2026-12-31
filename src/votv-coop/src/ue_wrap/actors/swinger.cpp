@@ -26,8 +26,8 @@ std::atomic<bool> g_resolved{false};
 
 int32_t g_openedOff  = -1;       // Aprop_swinger_C::opened
 int32_t g_lockableOff = -1;      // Aprop_swinger_C::isLockable (optional: only a drill reads it)
-// Aprop_swinger_C::isVertical, isHeavy and spring (optional: only a drill reads them)
-int32_t g_verticalOff = -1, g_heavyOff = -1, g_springOff = -1;
+// Aprop_swinger_C::isVertical, isHeavy, spring and locked (optional: only a drill reads them)
+int32_t g_verticalOff = -1, g_heavyOff = -1, g_springOff = -1, g_lockedOff = -1;
 
 // A swinger class whose `opened` or verbs did not resolve: said once, asked again only for another
 // class object.
@@ -76,6 +76,7 @@ bool EnsureResolved() {
     g_verticalOff = R::FindPropertyOffset(cls, L"isVertical");
     g_heavyOff = R::FindPropertyOffset(cls, L"isHeavy");
     g_springOff = R::FindPropertyOffset(cls, L"spring");
+    g_lockedOff = R::FindPropertyOffset(cls, L"locked");
     g_resolved.store(true, std::memory_order_release);
     UE_LOGI("swinger: resolved prop_swinger_C=%p opened@0x%04X Open=%p Close=%p",
             cls, openedOff, openFn, closeFn);
@@ -96,10 +97,10 @@ bool TryReadLockable(void* swinger, bool& lockable) {
 }
 
 bool TryReadTurnsOnlyByHand(void* swinger, bool& byHand) {
-    if (!swinger || g_verticalOff < 0 || g_heavyOff < 0 || g_springOff < 0) return false;
+    if (!swinger || g_verticalOff < 0 || g_heavyOff < 0 || g_springOff < 0 || g_lockedOff < 0) return false;
     const char* const at = reinterpret_cast<const char*>(swinger);
     byHand = !*reinterpret_cast<const bool*>(at + g_verticalOff) && !*reinterpret_cast<const bool*>(at + g_heavyOff) &&
-             *reinterpret_cast<const float*>(at + g_springOff) == 0.f;
+             !*reinterpret_cast<const bool*>(at + g_lockedOff) && *reinterpret_cast<const float*>(at + g_springOff) == 0.f;
     return true;
 }
 

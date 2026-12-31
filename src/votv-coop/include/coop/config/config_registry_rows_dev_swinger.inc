@@ -32,7 +32,7 @@ CFG_FLAG(child_still_off, "child_still_off", "dev", false, "VOTVCOOP_CHILD_STILL
 CFG_ENUM(two_hands_drill, "two_hands_drill", "dev", "off", "off|run", "VOTVCOOP_TWO_HANDS_DRILL",
     "Drill (host and two clients): what a door two players pull shows on the host. Two players hold one door only when "
     "both take it at nearly the same moment, so the run needs net.fakelag_ms (150 on every peer). The client of slot 2 "
-    "walks to a non-lockable door that turns only by hand and aims at it, the client of slot 1 aims at the same one, and both "
+    "walks to an unlocked door that turns only by hand and aims at it, the client of slot 1 aims at the same one, and both "
     "take it through the player's own grab chain on the host's go; slot 2 drags nothing, slot 1 drags it until it has "
     "turned 15 degrees. Grabs that did not cross, or a resting hand's door that turned 5 degrees, are INVALID. The "
     "host then samples its copy up to 60 times while both drive it and their poses are 15 degrees or more apart: FAIL "

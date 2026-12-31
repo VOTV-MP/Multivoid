@@ -12,7 +12,6 @@
 #include "coop/dev/director/routes.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/swinger_feed.h"
-#include "coop/dev/toggle_drill.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -139,17 +138,17 @@ bool ReadWord() {
     return true;
 }
 
-// The steady lid with a lane key whose NavMesh route is shortest: one walk of the object array, a line per lid.
+// The lid that turns only by hand, with a lane key, whose NavMesh route is shortest: one walk of the object array, a line per lid.
 bool PickLid(void* player, const char*& why) {
     ue_wrap::FVector me{};
     if (!E::TryGetActorLocation(player, me)) { why = "the player's location could not be read"; return false; }
-    why = "a route reaches no steady door that turns only by hand";
+    why = "a route reaches no door that turns only by hand";
     std::vector<std::pair<float, void*>> found;
     int notByHand = 0, noKey = 0;
     const int32_t n = R::NumObjects();
     for (int32_t i = 0; i < n; ++i) {
         void* const o = R::ObjectAt(i);
-        if (!o || !R::IsLive(o) || !coop::dev::toggle_drill::IsSteadyLid(o)) continue;
+        if (!o || !R::IsLive(o) || !SW::IsSwinger(o)) continue;
         if (R::NameStartsWith(R::NameOf(o), L"Default__") || !PR::GetStaticMesh(o)) continue;   // a lid has a mesh
         bool byHand = false;
         if (!SW::TryReadTurnsOnlyByHand(o, byHand) || !byHand) { ++notByHand; continue; }
@@ -158,7 +157,7 @@ bool PickLid(void* player, const char*& why) {
         found.emplace_back(std::hypot(at.X - me.X, at.Y - me.Y, at.Z - me.Z), o);
     }
     std::sort(found.begin(), found.end());
-    UE_LOGI("[TWO-HANDS] still sees %d steady door(s) that turn only by hand; left out: %d that turn otherwise, %d without a key",
+    UE_LOGI("[TWO-HANDS] still sees %d door(s) that turn only by hand; left out: %d that turn otherwise, %d without a key",
             static_cast<int>(found.size()), notByHand, noKey);
     if (static_cast<int>(found.size()) > kPickRoutes) found.resize(kPickRoutes);
     float best = 1e30f;

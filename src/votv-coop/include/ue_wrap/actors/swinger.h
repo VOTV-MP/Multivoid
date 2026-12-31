@@ -31,8 +31,9 @@ bool TryReadOpen(void* swinger, bool& on);
 bool TryReadLockable(void* swinger, bool& lockable);
 
 // Read whether a held lid turns only as the mouse pulls it: not `isVertical` (a bin's cap, which falls by its own weight),
-// not `isHeavy` (a grab opens it and it takes no mouse) and with no `spring` that pushes it open. False if the read could
-// not be made. Game thread.
+// not `isHeavy` (a grab opens it and it takes no mouse), not `locked` (it refuses the grab) and with no `spring` that
+// pushes it open. A lockable lid counts: it closes itself only once it was swung out and is back at its closed place.
+// False if the read could not be made. Game thread.
 bool TryReadTurnsOnlyByHand(void* swinger, bool& byHand);
 
 // Read the lid's StaticMesh component's RelativeRotation (the member of USceneComponent, at the fixed offset
