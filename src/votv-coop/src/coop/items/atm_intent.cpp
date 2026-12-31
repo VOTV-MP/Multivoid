@@ -270,6 +270,9 @@ sg::Verdict OnUsedOnPre(const sg::Call& c) {
     Locate(c.object, p);
     p.op = static_cast<uint8_t>(N::AtmOp::Deposit);
     p.nonce = g_nextNonce;
+    // The hold goes on the one ordered lane ahead of the ask: a bill taken up and used within one tick is known to the host.
+    if (coop::hand_item::IsLocalHandViewActor(bill))
+        coop::hand_item::AnnounceHeldNow(*s, coop::players::Registry::Get().Local(), bill);
     if (!Send(*s, p)) return sg::Verdict::Cancel;
     g_pending.push_back(PendingBill{g_nextNonce, {}});
     g_pending.back().pledge.actor.Set(bill);
