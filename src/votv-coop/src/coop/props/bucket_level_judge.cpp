@@ -253,9 +253,10 @@ void OnAsk(int senderSlot, uint32_t eid, float level) {
         if (coop::remote_prop::IsDrivenBy(bucket, senderSlot) || coop::prop_drive_host::ClientSyncerOf(eid) == senderSlot) {
             want = (std::max)(level, 0.f);
             // What the fall pours: `height_interp` eases to `height` at 10 a second, and every 0.1 s that they differ by
-            // more than 1 the game spawns trunc((drawn - height) / 2) + 1 blobs (prop_bucket_C's tick). So a fall owes at
-            // most about 0.8 of its cm (half of each burst's gap, the gap a third of the one before) and one per burst:
-            // its cm here, and four bursts of pouring between two answers.
+            // more than 1 the game spawns trunc((drawn - height) / 2) + 1 blobs (prop_bucket_C's tick). A steady pour comes
+            // to at most about one blob a centimetre and a sudden drop to fewer, so a fall owes its centimetres, and four
+            // more for the first bursts of a pour still running. The four are per fall told: what bounds them is the host's
+            // water, of which each told fall takes half a centimetre or more, and sixty blobs a second.
             coop::bucket_own_water::AddBlobCredit(senderSlot, eid, static_cast<int>(now.height - want) + 4);
             WriteLevel(bucket, eid, now, want);
             ++g_counts.falls;

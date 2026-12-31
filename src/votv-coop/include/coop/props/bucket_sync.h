@@ -48,6 +48,9 @@ void OnElementEnded(uint32_t eid);
 // type and float) and each row is applied or kept for its bind; a refusal is counted and said once per sender and cause.
 void OnStateWire(const uint8_t* bytes, size_t len, int senderSlot);
 
+// HOST: a slot left: what the lane keeps of it goes.
+void OnSlotLeft(int slot);
+
 // Session end.
 void OnDisconnect();
 

@@ -44,8 +44,10 @@ uint64_t FellAt(uint32_t eid);
 // it; what is left over lapses 2 s after the last fall.
 void AddBlobCredit(int slot, uint32_t eid, int blobs);
 // HOST: one blob of slot `slot` from that bucket: taken from what its falls owe it, or ahead of them while fewer than `mayOwe`
-// are. A blob taken ahead stays owed until a fall pays it, the element ends or the session does.
+// are. A blob taken ahead stays owed until a fall pays it, or the element, the slot's stay or the session ends.
 bool SpendBlobCredit(int slot, uint32_t eid, int mayOwe);
+// HOST: a slot left: its balances go, so the next to take the slot neither owes nor is owed.
+void OnSlotLeft(int slot);
 
 // The drill's readings: asks sent, answers that closed one, and whether nothing is open or waiting for `eid`.
 uint64_t Asks();

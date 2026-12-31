@@ -174,6 +174,11 @@ bool SpendBlobCredit(int slot, uint32_t eid, int mayOwe) {
     return true;
 }
 
+void OnSlotLeft(int slot) {
+    for (auto it = g_credit.begin(); it != g_credit.end();)
+        it = static_cast<int>(it->first >> 32) == slot ? g_credit.erase(it) : std::next(it);
+}
+
 uint64_t Asks() { return g_asks; }
 uint64_t Answers() { return g_answers; }
 

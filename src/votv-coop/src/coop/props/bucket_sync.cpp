@@ -680,6 +680,8 @@ void OnStateWire(const uint8_t* bytes, size_t len, int senderSlot) {
     }
 }
 
+void OnSlotLeft(int slot) { coop::bucket_own_water::OnSlotLeft(slot); }
+
 void OnDisconnect() {
     coop::bucket_own_water::OnDisconnect();
     if (CountOf(Count::RowsSent) || CountOf(Count::RowsApplied))
