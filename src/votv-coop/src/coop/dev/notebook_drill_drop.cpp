@@ -5,6 +5,9 @@
 //             waited for. Judged by the client, on the lane's count at the quit.
 //   owed   -- the host reads the notebook, the client takes it and drops it with a page: the host's new copy reads it.
 //   reload -- the host opens the new copy before the record lands, then closes: the page is on it and stays.
+// In play: a player puts down a notebook whose page the host has not got, while another reads it (owed) or opens it
+// right after (reload). The drill writes that page into the copy at the take's own verb instead of typing it, so
+// that no record that waited for the copy is applied over it.
 // The client runs with drop_record_withheld=1, so the record goes when the drill publishes it: after the host has seen
 // the new copy, and in step reload after the host's editor stands open. A step ends on a state or a word; a bound says
 // INVALID only. Verdict: the host's `rig: VERDICT notebook-drop`; a failed step also prints "STEP FAIL <step>". With the
@@ -27,6 +30,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_act_request.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
@@ -160,6 +164,7 @@ bool Due(State& st) {
 }
 
 void Invalid(State& st, const std::string& why) {
+    coop::prop_act_request::dev::SetBeforeVerb(nullptr);
     UE_LOGW("[NOTE-DRILL] ABANDONED drop: %s", why.c_str());
     RV::Say("notebook-drop", RV::Outcome::Invalid, "%s", why.c_str());
     NS::dev::SetRed(0);
@@ -376,6 +381,28 @@ void OnSeeded(void* ctx, void* obj, int32_t) {
     if (!f.found && FirstPage(obj) == kSeedPage) f.found = obj;
 }
 
+// The page the leg's drop carries: none on the first, whose page the hand step types.
+const wchar_t* LegPage(int leg) { return leg == 2 ? kOwedPage : leg == 3 ? kReloadPage : nullptr; }
+
+// At the replayed take's verb, after a record that waited for the copy was applied to it: the leg's page goes on last.
+void WritePageAtTake(void* target) {
+    const wchar_t* const page = LegPage(g_c.leg);
+    if (page && target == g_c.book.Get()) N::WritePages(target, {std::wstring(page)});
+}
+
+// False, the drill's INVALID said, when `book` does not read the leg's page: what it carries on is not the drill's.
+bool CarriesLegPage(State& st, void* book, int leg, const char* what) {
+    const wchar_t* const page = LegPage(leg);
+    if (!page) return true;
+    const std::wstring read = FirstPage(book);
+    if (read == page) return true;
+    UE_LOGW("[NOTE-DRILL] the %s of leg %d reads '%ls'", what, leg, read.c_str());
+    Invalid(st, std::string("the ") + what + " carries no " + (leg == 2 ? "owed" : "reload") +
+                    " page: its first page has " + std::to_string(read.size()) + " characters, not " +
+                    std::to_string(std::wstring(page).size()));
+    return false;
+}
+
 void ClientTick(coop::net::Session& s, void* me, bool red) {
     Client& c = g_c;
     State& st = c.st;
@@ -414,14 +441,12 @@ void ClientTick(coop::net::Session& s, void* me, bool red) {
         return CEnter(C::Take);
     }
     case C::Take: {
-        // The page this drop carries is written first, into the world copy the take reads its record from.
-        void* const book = c.book.Get();
-        const wchar_t* const page = c.leg == 2 ? kOwedPage : c.leg == 3 ? kReloadPage : nullptr;
         // A guest's take of a world prop is asked of the host and replayed on its grant, so this call answers
         // `collected` false: the hand holding the notebook (Held) is what says the take happened.
+        void* const book = c.book.Get();
+        coop::prop_act_request::dev::SetBeforeVerb(&WritePageAtTake);
         bool collected = false;
-        if (!book || (page && !N::WritePages(book, {std::wstring(page)})) ||
-            !E::CallMainPlayerHoldObject(me, book, collected))
+        if (!book || !E::CallMainPlayerHoldObject(me, book, collected))
             return Invalid(st, "the game's take of the notebook did not run");
         return CEnter(C::Held);
     }
@@ -431,6 +456,8 @@ void ClientTick(coop::net::Session& s, void* me, bool red) {
             if (Expired(st, kLegBoundMs)) Invalid(st, "the hand never held the notebook");
             return;
         }
+        coop::prop_act_request::dev::SetBeforeVerb(nullptr);
+        if (!CarriesLegPage(st, held, c.leg, "hand's sheet")) return;
         return CEnter(c.leg == 1 ? C::HandOpen : C::Drop);
     }
     case C::HandOpen: {
@@ -485,6 +512,7 @@ void ClientTick(coop::net::Session& s, void* me, bool red) {
             return;
         }
         void* const book = BookOfKey(c.key, nullptr);
+        if (book && !CarriesLegPage(st, book, c.leg, "dropped copy")) return;
         if (!book || !coop::prop_save_data::Publish(&s, book, c.key))
             return Invalid(st, "the dropped notebook's record could not be published");
         c.book.Set(book);
@@ -521,6 +549,7 @@ void DropArmTick(coop::net::Session& s, bool red) {
 
 void DropArmReset() {
     if (g_c.walk && g_c.walk->state.load() == 0) D::CancelBackgroundWalk(*g_c.walk);
+    coop::prop_act_request::dev::SetBeforeVerb(nullptr);
     g_h = Host{};
     g_c = Client{};
     g_read = 0;
