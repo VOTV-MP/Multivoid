@@ -598,14 +598,14 @@ msgstr ""
 msgid "%s is dead now."
 msgstr ""
 
-#: src/ui/pause_players/pause_players_band.cpp
-#, c-format
-msgid "%s is not in this world now."
-msgstr ""
-
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
 msgid "%s is muted"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is not in this world now."
 msgstr ""
 
 #: src/coop/voice/toy_voice_words.cpp
@@ -1251,6 +1251,11 @@ msgstr ""
 msgid "By the date"
 msgstr ""
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Call off the lightning (%d)"
+msgstr ""
+
 #: src/ui/data_place_window.cpp
 msgid "Cancel the change"
 msgstr ""
@@ -1797,6 +1802,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Dream"
+msgstr ""
+
+#: include/coop/moderation/feather_watch.h
+msgid "Duping is forbidden!"
 msgstr ""
 
 #: src/coop/config/setting_words.cpp
@@ -2355,6 +2364,24 @@ msgstr ""
 msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
 msgstr ""
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Lightning for duping feathers"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Lightning struck %s."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Lightning will strike %s 10 times after a minute under the open sky."
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "Lightning x10 when outside"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Lime"
 msgstr ""
@@ -2901,6 +2928,10 @@ msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: a player who dupes feathers is struck by lightning ten times, the host too. Off: nobody is."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
@@ -3813,6 +3844,10 @@ msgstr ""
 
 #: src/coop/voice/toy_voice_words.cpp
 msgid "Streaming. Players near the toy hear you while you talk"
+msgstr ""
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "Strike with lightning"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc

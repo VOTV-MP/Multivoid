@@ -6,6 +6,8 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/moderation/ban_list_selftest.cpp
     src/coop/moderation/bring_limit.cpp
     src/coop/moderation/cremate.cpp
+    src/coop/moderation/feather_watch.cpp
+    src/coop/moderation/feather_watch_selftest.cpp
     src/coop/moderation/lightning_list.cpp
     src/coop/moderation/lightning_verdict.cpp
     src/coop/moderation/moderation.cpp

@@ -26,6 +26,7 @@
 #include "coop/dev/director/spot_save.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/cremate.h"
+#include "coop/moderation/feather_watch.h"
 #include "coop/moderation/moderation.h"
 #include "coop/moderation/mute.h"
 #include "coop/moderation/mute_list.h"
@@ -440,7 +441,7 @@ std::wstring Worded(std::string_view line, const std::wstring& asItCame) {
     for (const std::string_view whole :
          {coop::commands::kCheatsOff, coop::commands::kGetOutFirst, coop::commands::kNoFirmGround,
           coop::permissions::rights::kOnlyHostGives, coop::permissions::kSealFailedRefusal,
-          coop::permissions::kSealUnjudgedRefusal})
+          coop::permissions::kSealUnjudgedRefusal, std::string_view(coop::feather_watch::kWhy)})
         if (line == whole) return Shown(whole);
     std::string_view subject;
     if (!coop::commands::NotGivenSubject(line, subject)) return asItCame;

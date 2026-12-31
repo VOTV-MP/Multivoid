@@ -59,6 +59,7 @@ PSEUDO = MOD / "locale" / "en_XA.po"
 # sheet; a file outside it may not extract.
 ALLOWLIST = [
     "include/coop/commands/command_dispatcher.h",
+    "include/coop/moderation/feather_watch.h",
     "include/coop/config/config_registry_rows.inc",
     "include/coop/net/lobby_code.h",
     "include/coop/net/master_slots.h",

@@ -11,24 +11,29 @@
 
 #include "coop/cheats/world_cheats.h"
 #include "coop/commands/command_sync.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/dev/director/director.h"  // LookAt
+#include "coop/dev/drill_hand.h"
+#include "coop/moderation/feather_watch.h"
 #include "coop/moderation/lightning_list.h"
 #include "coop/moderation/lightning_verdict.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/player/sightline.h"
 #include "coop/session/player_handshake.h"
 #include "coop/session/teleport_client.h"
 #include "coop/text/utf8_codec.h"
 #include "ui/pause_players/pause_players_dev.h"
 
 #include "ue_wrap/actors/vitals.h"
+#include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/engine_player_verbs.h"
 #include "ue_wrap/engine/ui_menu.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/lightning_strike.h"
@@ -51,7 +56,7 @@ namespace LV = coop::lightning_verdict;
 namespace PS = harness::autotest::peer_signal;
 namespace R  = ue_wrap::reflection;
 namespace SG = ue_wrap::script_gate;
-namespace SL = coop::sightline;
+constexpr float kBodyRadius = 36.f, kBodyHalf = 92.f;   // the player's standing capsule
 namespace TU = coop::dev::drill_turns;
 using ue_wrap::FVector;
 
@@ -65,7 +70,10 @@ constexpr float kDropCm = 4000.f;
 constexpr float kAtCm = 1000.f;   // a strike this near the guest is one at them
 constexpr int kGuest = 1;
 
-int g_struck = 0;   // the strikes at the guest in this world; game thread
+// Game thread, all of these.
+int g_struck = 0;     // the strikes at the guest in this world
+int g_struckMe = 0;   // and at this machine's player
+int g_told = 0;       // the lines that said what the lightning is for
 
 void* Me() { return coop::players::Registry::Get().Local(); }
 
@@ -76,15 +84,22 @@ bool GuestAt(FVector& at) {
 }
 
 void OnStrikePost(const SG::Call& c) {
-    FVector at{}, guest{};
-    if (ue_wrap::lightning_strike::ReadLocation(c.object, at) && GuestAt(guest) &&
-        std::hypot(at.X - guest.X, at.Y - guest.Y, at.Z - guest.Z) <= kAtCm)
-        ++g_struck;
+    FVector at{}, guest{}, me{};
+    if (!ue_wrap::lightning_strike::ReadLocation(c.object, at)) return;
+    const auto beside = [&](const FVector& p) { return std::hypot(at.X - p.X, at.Y - p.Y, at.Z - p.Z) <= kAtCm; };
+    if (GuestAt(guest) && beside(guest)) ++g_struck;
+    if (Me() && E::TryGetActorLocation(Me(), me) && beside(me)) ++g_struckMe;
+}
+
+void OnReplyLine(std::string_view line) {
+    if (line == coop::feather_watch::kWhy) ++g_told;
 }
 
 bool Watch() {
     bool on = false;
-    TU::OnGT([&] { on = SG::WatchName(kRowStrikeBeginPlay, kWatchTag, nullptr, &OnStrikePost); });
+    TU::OnGT([&] {
+        on = SG::WatchName(kRowStrikeBeginPlay, kWatchTag, nullptr, &OnStrikePost) && coop::command_sync::AddReplyObserver(&OnReplyLine);
+    });
     return on;
 }
 
@@ -94,13 +109,35 @@ int Struck() {
     return n;
 }
 
+void WriteBool(void* obj, const wchar_t* name, bool to) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!obj || !R::FindBoolProperty(R::ClassOf(obj), name, off, mask)) return;
+    uint8_t& byte = *(static_cast<uint8_t*>(obj) + off);
+    byte = static_cast<uint8_t>(to ? byte | mask : byte & ~mask);
+}
+
+// A blast knocks a player down, and one who lies there is not moved by a teleport: they stand up where they lay.
+void StayUp(bool on) {
+    TU::OnGT([&] { WriteBool(Me(), L"canRagdoll", !on); });
+}
+
+bool OnTheirFeet() {
+    return TU::Poll("this player on their feet", 30, [] {
+        bool down = true, dead = false;
+        return E::ReadMainPlayerRagdollState(Me(), down, dead) && !down;
+    });
+}
+
 // By the game's own teleport, which a plain move of the body would be undone by; `over` a place outdoors, onto the ground there.
 bool PutAt(FVector at, bool toGround) {
+    StayUp(true);
+    if (!OnTheirFeet()) return false;
     bool done = false;
     TU::OnGT([&] {
         if (toGround) {
             ue_wrap::trace::Hit ground;
-            if (!ue_wrap::trace::CapsuleDrop(Me(), at, SL::kBodyRadius, SL::kBodyHalf, kDropCm, nullptr, 0, &ground) || !ground.blocked ||
+            if (!ue_wrap::trace::CapsuleDrop(Me(), at, kBodyRadius, kBodyHalf, kDropCm, nullptr, 0, &ground) || !ground.blocked ||
                 ground.startInside)
                 return;
             at.Z -= ground.distance - 4.f;
@@ -109,19 +146,17 @@ bool PutAt(FVector at, bool toGround) {
         to.locX = at.X, to.locY = at.Y, to.locZ = at.Z;
         done = coop::teleport_client::ApplyLocally(to);
     });
+    ::Sleep(500);
+    TU::OnGT([&] {
+        FVector now{};
+        done = done && E::TryGetActorLocation(Me(), now) && std::hypot(now.X - at.X, now.Y - at.Y) < 300.f;
+    });
     return done;
 }
 
 // The game's white flash, which would be all a picture shows.
 void Flash(bool on) {
-    TU::OnGT([&] {
-        void* const gamemode = ue_wrap::world_singleton::Gamemode();
-        int32_t off = -1;
-        uint8_t mask = 0;
-        if (!gamemode || !R::FindBoolProperty(R::ClassOf(gamemode), L"debugLight_noFlash", off, mask)) return;
-        uint8_t& byte = *(static_cast<uint8_t*>(gamemode) + off);
-        byte = static_cast<uint8_t>(on ? byte & ~mask : byte | mask);
-    });
+    TU::OnGT([&] { WriteBool(ue_wrap::world_singleton::Gamemode(), L"debugLight_noFlash", !on); });
 }
 
 void LookAt(const FVector& at) {
@@ -132,12 +167,38 @@ void LookAt(const FVector& at) {
     });
 }
 
-// The bolt stands for a third of a second.
+// The bolt stands for a third of a second. A rig whose window gives no pixels to a capture takes the screen itself, on the line said here.
 void Picture(const wchar_t* file) {
     ::Sleep(70);
     bool saved = false;
     TU::OnGT([&] { saved = harness::screenshot::CaptureNamed(file); });
     UE_LOGI("lightning-verdict: picture %ls %s", file, saved ? "written" : "NOT written");
+}
+
+int Told() {
+    int n = 0;
+    TU::OnGT([&] { n = g_told; });
+    return n;
+}
+
+// Lays out `n` nests here, one after another, by the game's own drop of what the hand holds. False when a hand took none.
+bool LayNests(int n) {
+    static int s_laid = 0;
+    if (!OnTheirFeet()) return false;
+    for (int i = 0; i < n; ++i) {
+        const std::wstring key = (harness::autotest::IsClientRole() ? L"drillNestG" : L"drillNestH") + std::to_wstring(++s_laid);
+        bool ok = false;
+        TU::OnGT([&] {
+            ok = Me() && ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/prop_birdnest.prop_birdnest_C") &&
+                 coop::dev::drill_hand::TakeIntoHandNow(L"birdnest", L"prop_birdnest_C", nullptr, key.c_str());
+        });
+        ::Sleep(600);
+        TU::OnGT([&] { ok = ok && E::InvokeMainPlayerSimulateDrop(Me(), false, false, true); });
+        if (!ok) return false;
+        ::Sleep(600);
+    }
+    ::Sleep(1500);   // the last one's way to the host
+    return true;
 }
 
 float Health() {
@@ -149,6 +210,7 @@ float Health() {
 // ---- the guest ----
 
 std::string Shoot() {
+    StayUp(false);
     FVector at{};
     TU::OnGT([&] {
         TU::Heal();
@@ -179,6 +241,8 @@ std::string GuestRun(int, const std::string& command) {
     if (command == "out") return PutAt(kOutside, true) ? "ok" : "INVALID the guest found no ground outside";
     if (command == "strikes") return "ok " + std::to_string(Struck());
     if (command == "shoot") return Shoot();
+    if (command == "nests5" || command == "nests1" || command == "nests6")
+        return LayNests(command.back() - '0') ? "ok " + std::to_string(Told()) : "INVALID the guest could not lay a nest out";
     const std::string staged = DS::GuestCommand(command);
     return staged.empty() ? "INVALID an unknown command" : staged;
 }
@@ -302,6 +366,68 @@ bool StepPress() {
     return true;
 }
 
+int OwedMe() {
+    int n = 0;
+    TU::OnGT([&] { n = LV::OwedTo(0); });
+    return n;
+}
+
+void Rule(bool on) {
+    TU::OnGT([&] {
+        if (on) coop::config::ResetValue(::coop::config_registry::rows::world_feather_lightning);
+        else coop::config::SetValue(::coop::config_registry::rows::world_feather_lightning, "0");
+    });
+}
+
+bool StepFeathers() {
+    TU::StepIs("feathers");
+    std::string told;
+    if (TU::Ask("nests5", 60, told) != TU::Answer::Ok) return false;
+    if (Left() || told != "0") return TU::Fail("five nests: %d owed, the guest was told %s time(s)", Left(), told.c_str()), false;
+    if (TU::Ask("nests1", 30, told) != TU::Answer::Ok) return false;
+    if (Left() != LL::kMost || told != "1")
+        return TU::Fail("the sixth nest: %d owed, the guest was told %s time(s)", Left(), told.c_str()), false;
+    TU::OnGT([] { LV::Owe(kGuest, 0); });
+    Rule(false);
+    const TU::Answer off = TU::Ask("nests6", 60, told);
+    const int owedOff = Left();
+    Rule(true);
+    if (off != TU::Answer::Ok) return false;
+    if (owedOff || told != "1") return TU::Fail("with the rule off six nests owe %d", owedOff), false;
+    TU::StepPassed();
+    return true;
+}
+
+// The host is a player like the others: owed by the same count, sheltered by a roof, struck after a minute outside.
+bool StepHost() {
+    TU::StepIs("host");
+    if (!LayNests(5)) return TU::Invalid("the host could not lay a nest out"), false;
+    if (OwedMe()) return TU::Fail("the host's five nests owe %d", OwedMe()), false;
+    if (!LayNests(1)) return TU::Invalid("the host could not lay a nest out"), false;
+    if (OwedMe() != LL::kMost || Told() != 1) return TU::Fail("the host's sixth nest owes %d, told %d time(s)", OwedMe(), Told()), false;
+    bool open = false;
+    TU::OnGT([&] { open = LV::dev::UnderOpenSky(0); });
+    if (!open) return TU::Fail("no open sky is found over the host, who stands outside"), false;
+    const ULONGLONG from = ::GetTickCount64();
+    if (!TU::Poll("a strike at the host", 80, [] { return g_struckMe > 0; })) return TU::Fail("the host is not struck"), false;
+    const double waited = static_cast<double>(::GetTickCount64() - from) / 1000.0;
+    if (!PutAt(kInside, false)) return TU::Invalid("the host was not put in the bedroom"), false;
+    ::Sleep(3000);
+    int struck = 0;
+    TU::OnGT([&] {
+        struck = g_struckMe;
+        open = LV::dev::UnderOpenSky(0);
+    });
+    const int left = OwedMe();
+    TU::OnGT([] { LV::Owe(0, 0); });
+    if (open || waited < 50.0 || left != LL::kMost - struck)
+        return TU::Fail("the host: first strike after %.0f s, %d struck, %d left, %s indoors", waited, struck, left,
+                        open ? "open sky" : "a roof"), false;
+    UE_LOGI("lightning-verdict: the host is struck %.0f s after the sixth nest", waited);
+    TU::StepPassed();
+    return true;
+}
+
 // The host's page, the guest picked: the second button owes ten and calls them off, and its label says which. The picture is with
 // cheats on, when every row of buttons stands.
 bool StepPage() {
@@ -338,6 +464,7 @@ bool StepPage() {
     });
     ::Sleep(1500);
     Picture(L"lightning-page.png");
+    ::Sleep(1500);
     TU::OnGT([&] {
         Page::PressBand(kBoltOwed);
         if (!cheats) coop::command_sync::Submit("set net.cheats no");
@@ -351,8 +478,9 @@ void Lead() {
     if (!PS::Begin(TU::Tag()) || !DS::HostUp() || !DS::GuestAlive()) return;
     if (!Watch()) return TU::Invalid("the host's strikes cannot be watched");
     TU::OnGT([] { DS::GuardSelf(true); });
-    if (StepFile() && StepRoof() && StepOut() && StepRest() && StepPress() && StepPage()) TU::PassAll();
+    if (StepFile() && StepRoof() && StepOut() && StepRest() && StepPress() && StepFeathers() && StepHost() && StepPage()) TU::PassAll();
     TU::OnGT([] { DS::GuardSelf(false); });
+    StayUp(false);
 }
 
 }  // namespace

@@ -592,15 +592,15 @@ msgstr "%s 现在无法使用。"
 msgid "%s is dead now."
 msgstr "%s 现在已死亡。"
 
-#: src/ui/pause_players/pause_players_band.cpp
-#, c-format
-msgid "%s is not in this world now."
-msgstr "%s 现在不在这个世界里。"
-
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
 msgid "%s is muted"
 msgstr "%s 已被禁言"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is not in this world now."
+msgstr "%s 现在不在这个世界里。"
 
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
@@ -1245,6 +1245,11 @@ msgstr ""
 msgid "By the date"
 msgstr "按日期"
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Call off the lightning (%d)"
+msgstr "取消闪电（%d）"
+
 #: src/ui/data_place_window.cpp
 msgid "Cancel the change"
 msgstr "取消更改"
@@ -1792,6 +1797,10 @@ msgstr "正在下载……"
 #: src/coop/dev/event_trigger.cpp
 msgid "Dream"
 msgstr "梦境"
+
+#: include/coop/moderation/feather_watch.h
+msgid "Duping is forbidden!"
+msgstr "禁止刷物品！"
 
 #: src/coop/config/setting_words.cpp
 msgid "Easter"
@@ -2358,6 +2367,24 @@ msgstr "让对方管理游戏"
 msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
 msgstr "允许正式版与未签名版本的玩家一起联机。游戏版本和构建号仍须一致。"
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Lightning for duping feathers"
+msgstr "刷羽毛会遭雷劈"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Lightning struck %s."
+msgstr "闪电击中了 %s。"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Lightning will strike %s 10 times after a minute under the open sky."
+msgstr "%s 在露天待满一分钟后将被闪电击中 10 次。"
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "Lightning x10 when outside"
+msgstr "到户外后闪电 ×10"
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Lime"
 msgstr "青柠绿"
@@ -2908,6 +2935,10 @@ msgstr ""
 "开启：Multivoid 使用官方主服务器（服务器列表、加入码、NAT 穿透、检查更新）和 TURN 中继，好友无需端口转发就能加入。你创建的游戏会显示在服务器列表中；隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数，但不包括玩家是谁。\n"
 "\n"
 "关闭：Multivoid 不连接任何服务器。例外：你设置了自己的主服务器，或打开“皮肤”里的模型目录。“通过 IP 加入”仍然可用，取消勾选“显示在服务器列表中”后也仍可创建“端口转发（UDP）”游戏，在局域网和 Radmin 之类的 VPN 上同样适用。进行中的游戏会保持连接，直到结束。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: a player who dupes feathers is struck by lightning ten times, the host too. Off: nobody is."
+msgstr "开启：刷羽毛的玩家会被闪电劈十次，房主也不例外。关闭：谁都不会。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -3826,6 +3857,10 @@ msgstr "从远处三个方向传来奇怪的外星叫声。"
 #: src/coop/voice/toy_voice_words.cpp
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "正在实时传声。你说话时，玩具附近的玩家会听到你的声音"
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "Strike with lightning"
+msgstr "用闪电劈"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"

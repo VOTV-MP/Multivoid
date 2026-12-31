@@ -1,5 +1,5 @@
 // coop/moderation/lightning_verdict.h -- the host strikes a player with lightning: once at a press, or as many times as the list
-// owes them (coop/moderation/lightning_list), whenever they stand under the open sky.
+// owes them (coop/moderation/lightning_list), whenever they stand under the open sky. Slot 0 is the host, a player like the others.
 //
 // Each strike is the game's own lightningStrike_C, borne in the host's world at the player's feet
 // (coop/world/weather_lightning::StrikeFor): its blast and damage are the host's, and every player sees and hears it. An owed

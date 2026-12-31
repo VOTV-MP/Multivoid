@@ -657,6 +657,12 @@ CFG_SCOPE(world_backrooms, Server)
 CFG_PLACE(world_backrooms, Settings)
 CFG_ROWFLAGS(world_backrooms, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(world_backrooms, L10N_MARK("Allow the backrooms"))
+CFG_FLAG(world_feather_lightning, "world.feather_lightning", "world", true, "VOTVCOOP_WORLD_FEATHER_LIGHTNING",
+    L10N_MARK("On: a player who dupes feathers is struck by lightning ten times, the host too. Off: nobody is."))
+CFG_SCOPE(world_feather_lightning, Server)
+CFG_PLACE(world_feather_lightning, Settings)
+CFG_ROWFLAGS(world_feather_lightning, kRowServer | kRowReplicated | kRowLive | kRowNotify)
+CFG_LABEL(world_feather_lightning, L10N_MARK("Lightning for duping feathers"))
 // The value is auto (the host's own date decides, as in single player), none, or a comma-separated set of halloween,
 // christmas, easter and april1st. A joiner takes the host's set for the world's holiday decorations, the witch broom, the
 // winter and the ATV's April Fools look; things the host's world decided when it loaded keep the date-based holidays, and

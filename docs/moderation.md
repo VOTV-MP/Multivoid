@@ -68,7 +68,12 @@ no right of a friend's. Each strike is the game's own, borne at the player's fee
 strikes at once, under a roof too. The second owes the player ten strikes: they first spend a whole minute under the open sky, counted anew when they go in before it is over, then are struck
 every second and a half, two owed players in turn. Dead, under a roof or gone, what is left waits and goes on outside; the button then reads **Call off the lightning (n)**. What is owed
 lies in `multivoid-lightning.txt` in the [mod's folder](install.md#your-files), a line per player, `<nick> <strikes>`, the nick in any case and no number meaning ten; the host may write
-it by hand while the game is closed (`coop/moderation/lightning_list`). A nick is no proof of who somebody is: whoever joins under it is struck `[?]` (`lightning_verdict_drill`).
+it by hand while the game is closed (`coop/moderation/lightning_list`). A nick is no proof of who somebody is: whoever joins under it is struck. `[V]` (`lightning_verdict_drill`)
+
+With the rule `world.feather_lightning` on (the default) the host also notices the feather dupe, one player pocketing a bird's nest and laying it out again and again, each time for a new roll of
+feathers (`coop/moderation/feather_watch`). It counts the nests a player lays out as the drops pass, a guest's where the host accepts it and its own at the game's drop, and polls nothing. A sixth
+within ten minutes owes that player, the host too, ten strikes as above, never more than ten at once, and tells them "Duping is forbidden!" `[V]` (`lightning_verdict_drill`) A nest a
+guest spawns by a menu counts as laid out: the drop does not say where it came from.
 
 The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv user <who> permission set <node> [true|false]`, `/mv user <who> parent add <group>`,
 `/mv group <name> permission set ...`, `/mv creategroup <name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them all. The host can run every
@@ -170,6 +175,6 @@ grant bits, so the rights they were given while away are in force from the join.
 | Concept | Files |
 |---|---|
 | the roster | `coop/player/roster_ledger`, `coop/player/roster` |
-| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/lightning_verdict`, `coop/moderation/lightning_list`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
+| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/lightning_verdict`, `coop/moderation/feather_watch`, `coop/moderation/lightning_list`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
 | rights | `coop/permissions/permission_host`, `coop/permissions/rights_lines`, `coop/permissions/rights_view`, `coop/permissions/rights_told`, `coop/commands/mv_rights`, `ui/pause_players/pause_players_rights` |
 | cheats | `coop/cheats/cheat_rights`, `coop/cheats/cheat_request`, `coop/cheats/sandbox_gate` |

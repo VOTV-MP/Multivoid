@@ -487,12 +487,12 @@ msgid "%s is dead now."
 msgstr "[[%s is dead now.]]"
 
 #, c-format
-msgid "%s is not in this world now."
-msgstr "[[%s is not in this world now.]]"
-
-#, c-format
 msgid "%s is muted"
 msgstr "[[%s is muted]]"
+
+#, c-format
+msgid "%s is not in this world now."
+msgstr "[[%s is not in this world now.]]"
 
 #, c-format
 msgid "%s is recording"
@@ -988,6 +988,10 @@ msgstr ""
 msgid "By the date"
 msgstr "[[By the date]]"
 
+#, c-format
+msgid "Call off the lightning (%d)"
+msgstr "[[Call off the lightning (%d)]]"
+
 msgid "Cancel the change"
 msgstr "[[Cancel the change]]"
 
@@ -1402,6 +1406,9 @@ msgstr "[[Downloading...]]"
 
 msgid "Dream"
 msgstr "[[Dream]]"
+
+msgid "Duping is forbidden!"
+msgstr "[[Duping is forbidden!]]"
 
 msgid "Easter"
 msgstr "[[Easter]]"
@@ -1834,6 +1841,20 @@ msgstr "[[Let them run the game]]"
 msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
 msgstr "[[Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match.]]"
 
+msgid "Lightning for duping feathers"
+msgstr "[[Lightning for duping feathers]]"
+
+#, c-format
+msgid "Lightning struck %s."
+msgstr "[[Lightning struck %s.]]"
+
+#, c-format
+msgid "Lightning will strike %s 10 times after a minute under the open sky."
+msgstr "[[Lightning will strike %s 10 times after a minute under the open sky.]]"
+
+msgid "Lightning x10 when outside"
+msgstr "[[Lightning x10 when outside]]"
+
 msgid "Lime"
 msgstr "[[Lime]]"
 
@@ -2250,6 +2271,9 @@ msgstr ""
 "[[On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends.]]"
+
+msgid "On: a player who dupes feathers is struck by lightning ten times, the host too. Off: nobody is."
+msgstr "[[On: a player who dupes feathers is struck by lightning ten times, the host too. Off: nobody is.]]"
 
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
 msgstr "[[On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body.]]"
@@ -2946,6 +2970,9 @@ msgstr "[[Strange alien cries are heard from three directions far away.]]"
 
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "[[Streaming. Players near the toy hear you while you talk]]"
+
+msgid "Strike with lightning"
+msgstr "[[Strike with lightning]]"
 
 msgid "Style"
 msgstr "[[Style]]"

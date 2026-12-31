@@ -179,6 +179,7 @@
 #include "coop/comms/ping.h"
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/cremate.h"  // the /cremate trips: listeners, the pump, a leaver, the session end
+#include "coop/moderation/feather_watch.h"  // the feather dupe, noticed at the host
 #include "coop/moderation/lightning_verdict.h"  // the host's own strikes at a player
 #include "coop/player/puppet_events.h"  // RunSelftest
 #include "coop/interactables/upgrade_sync.h"
@@ -320,6 +321,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::explosion_parking::Install(&session);  // the explosion copy's parking watches: the four verbs, the rune check, the force narrowing (client session only)
     coop::weather_lightning::Install(&session);  // a strike a joiner's own load bears must not run whole: the mute, from the load window on
     coop::lightning_verdict::Install(&session);  // the host's own strikes at a player
+    coop::feather_watch::Install(&session);  // HOST: who dupes feathers is owed them
     coop::world_load_episode::InstallReplayWatch(session);
     coop::trash_native_hold::Install(&session);  // the join load's clumps held still at their spawn: a catch installed with the world would arm after the load
     coop::spawner_roll_intent::Install(&session);  // a client's spawner rolls refused at birth, from the load window on

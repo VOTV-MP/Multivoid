@@ -89,6 +89,7 @@ MS_SERVER_ENUM(world_sleep_speedup, kCoopRules, OptionsSleep)
 MS_SERVER_CHECK(net_hunger_shared, kCoopRules)
 MS_SERVER_PICK(world_holidays, kCoopRules, OptionsHolidays)
 MS_SERVER_CHECK(world_backrooms, kCoopRules)
+MS_SERVER_CHECK(world_feather_lightning, kCoopRules)
 MS_SERVER_CHECK(world_ragdoll_plush, kCoopRules)
 // MS_SERVER_OWNED(ident, section, label, desc, options, read, write): a server rule kept outside the config, a combo that
 // stages like a row through its own read and write, which Reset leaves. MS_SERVER_ACTION: an act a guest does not see.

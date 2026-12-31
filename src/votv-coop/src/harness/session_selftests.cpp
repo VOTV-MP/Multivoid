@@ -34,6 +34,7 @@
 #include "coop/items/inventory_wire.h"
 #include "coop/items/player_profile_stream.h"
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/feather_watch.h"
 #include "coop/moderation/mute_list.h"
 #include "coop/net/bulk/bulk_selftest.h"
 #include "coop/net/connect_history.h"
@@ -240,6 +241,8 @@ void RunAll() {
     // And the mute store: an end read wrong leaves a player silenced for good or not at all, and a file it
     // cannot read must stay as it is.
     coop::mute_list::RunSelftest();
+    // How many nests laid out are the feather dupe: a count too eager strikes a player who only moved a nest.
+    coop::feather_watch::RunSelftest();
     // And the words a muted player is told: the message's bytes, and the edges where seconds become minutes,
     // hours and days.
     coop::mute_notice::RunSelftest();

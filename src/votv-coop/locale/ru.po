@@ -614,15 +614,15 @@ msgstr "%s сейчас нельзя использовать."
 msgid "%s is dead now."
 msgstr "Игрок %s сейчас мёртв."
 
-#: src/ui/pause_players/pause_players_band.cpp
-#, c-format
-msgid "%s is not in this world now."
-msgstr "Игрока %s сейчас нет в этом мире."
-
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
 msgid "%s is muted"
 msgstr "Игрок %s заглушён"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "%s is not in this world now."
+msgstr "Игрока %s сейчас нет в этом мире."
 
 #: src/coop/voice/toy_voice_words.cpp
 #, c-format
@@ -1273,6 +1273,11 @@ msgstr ""
 msgid "By the date"
 msgstr "По дате"
 
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Call off the lightning (%d)"
+msgstr "Отменить молнии (%d)"
+
 #: src/ui/data_place_window.cpp
 msgid "Cancel the change"
 msgstr "Отменить смену"
@@ -1820,6 +1825,10 @@ msgstr "Скачивается..."
 #: src/coop/dev/event_trigger.cpp
 msgid "Dream"
 msgstr "Сон"
+
+#: include/coop/moderation/feather_watch.h
+msgid "Duping is forbidden!"
+msgstr "Дюп запрещен!"
 
 #: src/coop/config/setting_words.cpp
 msgid "Easter"
@@ -2388,6 +2397,24 @@ msgstr "Доверить вести игру"
 msgid "Lets in players with an unsigned build of the mod when yours is a release build, or the other way round. The game version and build number must still match."
 msgstr "Пускает игроков со сборкой мода без подписи, когда у вас релизная, и наоборот. Версия игры и номер сборки всё равно должны совпадать."
 
+#: include/coop/config/config_registry_rows.inc
+msgid "Lightning for duping feathers"
+msgstr "Молнии за дюп перьев"
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Lightning struck %s."
+msgstr "Молния ударила: %s."
+
+#: src/ui/pause_players/pause_players_band.cpp
+#, c-format
+msgid "Lightning will strike %s 10 times after a minute under the open sky."
+msgstr "Молния ударит 10 раз после минуты под открытым небом: %s."
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "Lightning x10 when outside"
+msgstr "10 молний, когда выйдет"
+
 #: src/ui/mod_settings/mod_settings_profile.cpp
 msgid "Lime"
 msgstr "Салатовый"
@@ -2938,6 +2965,10 @@ msgstr ""
 "Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n"
 "\n"
 "Выключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: a player who dupes feathers is struck by lightning ten times, the host too. Off: nobody is."
+msgstr "Включено: в игрока, который дюпает перья, десять раз бьёт молния, в хоста тоже. Выключено: ни в кого."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -3856,6 +3887,10 @@ msgstr "Издалека с трёх сторон доносятся стран�
 #: src/coop/voice/toy_voice_words.cpp
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "Идёт трансляция. Пока вы говорите, вас слышат игроки рядом с игрушкой"
+
+#: src/ui/pause_players/pause_players_band.cpp
+msgid "Strike with lightning"
+msgstr "Ударить молнией"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"

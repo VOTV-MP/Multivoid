@@ -1,18 +1,16 @@
 // ui/pause_players/pause_players_band.cpp -- the Players page's action buttons and its reply line. See ui/pause_players/pause_players.h.
 //
-// Nine buttons in five rows: I am stuck (its own row, on the viewer's own row alone); Teleport to them | Bring them here;
-// Restore vitals | Send to the crematorium... (host only); Strike with lightning | Lightning x10 when outside (host only);
-// Kick | Ban.... A hidden button leaves its cell empty, a row with
-// nothing shown collapses, and with nothing picked those another player's row could offer show greyed. A press sends a
-// command line through command_sync::Submit (the vitals refill and I am stuck are direct calls), aimed at the picked
-// player's number read from the model's current row. The UI judges nothing: the host's check decides and its reply comes
-// to the reply line; nobody judges I am stuck, a player's own body being its machine's to place.
-// While cheats are off the cheat buttons collapse (Teleport to them by its bit, Restore vitals and the two buttons for
-// everyone by the switch); a change of the switch reaches the standing page as a change of the viewer's grants.
-// Ban... opens the ban window (ui/moderation_window), which asks first. The crematorium needs two presses: the first arms
-// the picked player's number; any other press, a pick change, the close, or that row going or changing hands drops the arm,
-// a change of its ping or mic does not. The second lightning button owes the picked player ten strikes, or calls off what they are
-// still owed (coop/moderation/lightning_verdict), and its label follows the list on the standing page. The host's Ban and Unban, from here or the record lists, are told on the reply line.
+// Nine buttons in five rows: I am stuck (its own row, on the viewer's own row alone); Teleport to them | Bring them here; Restore
+// vitals | Send to the crematorium...; Strike with lightning | Lightning x10 when outside (both rows host only); Kick | Ban.... A
+// hidden button leaves its cell empty, a row with nothing shown collapses, and with nothing picked those another player's row could
+// offer show greyed. A press sends a command line through command_sync::Submit (the vitals refill and I am stuck are direct calls),
+// aimed at the picked player's number read from the model's current row. The UI judges nothing: the host's check decides and its reply
+// comes to the reply line; nobody judges I am stuck, a player's own body being its machine's to place. While cheats are off the cheat
+// buttons collapse (Teleport to them by its bit, Restore vitals and the two buttons for everyone by the switch); a change of the
+// switch reaches the standing page as a change of the viewer's grants. Ban... opens the ban window (ui/moderation_window), which asks
+// first. The crematorium needs two presses: the first arms the picked player's number; any other press, a pick change, the close, or
+// that row going or changing hands drops the arm, a change of its ping or mic does not. The host's Ban and Unban, from here or the
+// record lists, are told on the reply line.
 // A host's page also has Bring everyone here and Restore everyone's vitals under a divider, enabled while another player is
 // in the list.
 
@@ -72,6 +70,8 @@ namespace WCh = coop::cheats::world_cheats;
 namespace LL = coop::lightning_list;
 namespace LV = coop::lightning_verdict;
 
+// kBoltOwed owes the picked player ten strikes, or calls off what they are still owed (coop/moderation/lightning_verdict); its label
+// follows the list on the standing page.
 // The numbers BandButtonOf takes. In the layout, kBtnCount is the empty half of a row.
 enum Btn { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck, kBolt, kBoltOwed, kBtnCount };
 constexpr int kRows = 5;

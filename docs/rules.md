@@ -8,7 +8,7 @@ is not in that table is not covered here. Developer-only rows are left out.
 
 | Kind | Who changes it | What it reaches | Rows |
 |---|---|---|---|
-| Server rule | the host | everyone in the session, the same for all | 13 |
+| Server rule | the host | everyone in the session, the same for all | 14 |
 | Host setting | the host | the host's own machine and who may get in | 16 |
 | Your player choices | each player, for their own player | what other players see or hear of you | 9 |
 | Your own machine | each player | only your own screen, sound, input and connection | 69 |
@@ -33,6 +33,7 @@ player.
 | Tell everyone when the host sleeps or saves | `chat.host_rest` | Whether players see the lines of the host sleeping or saving. Off, nobody sees them, the host included; a save that failed is always told. |
 | Tell everyone when a player uses cheats | `chat.player_cheats` | Whether the other players are told who spawned what, added points or started an event. Off, the default, only the host is told. Nobody is told of their own cheats, and the host's are not announced. `[?]` |
 | Allow the backrooms | `world.backrooms` | Whether a clip through the world takes a player to the backrooms and the two secret maps. Off, the clip does nothing for anyone. |
+| Lightning for duping feathers | `world.feather_lightning` | On, the default, a player who lays out more than five bird's nests within ten minutes, the host too, is owed ten of the game's lightning strikes ([moderation](moderation.md)) and reads why. The dupe itself is left as the game has it. Off, nobody is struck for it. `[V]` |
 | Holidays | `world.holidays` | The holidays the world is in: `auto` (by the host's date), `none`, or a list of `halloween`, `christmas`, `easter`, `april1st`. Joiners take the set the host's world came to whatever their own date is; a change is told in chat like the other rules. `[?]` |
 | Slower hunger in larger groups | `net.hunger_shared` | Each player gets hungry more slowly the more players are in the game. Off by default. |
 | Time speeds up while sleeping | `world.sleep_speedup` | Whose sleep speeds the world up: `host` (only the host's), `everyone` (only while every player sleeps) or `never`. |
