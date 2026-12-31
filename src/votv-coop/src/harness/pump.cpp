@@ -22,6 +22,7 @@
 #include "coop/dev/hint_row_probe.h"
 #include "coop/dev/netstats_drill.h"
 #include "coop/dev/solo_trip_drill.h"
+#include "coop/dev/guest_sets_drill.h"
 #include "coop/dev/picture_drill_line.h"
 #include "coop/dev/voice_lines_drill.h"
 #include "coop/dev/hurt_tint_drill.h"
@@ -286,6 +287,7 @@ void TickFrameTail() {
     coop::dev::hint_row_probe::Tick();   // [dev] where each row of the game's hint feed stands (a no-op when off)
     coop::dev::netstats_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the stats lines' own tick (a no-op when off)
     coop::dev::solo_trip_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the owed line's own turn (a no-op when off)
+    coop::dev::guest_sets_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] a latched read when off
     coop::dev::voice_lines_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the voice lines own tick (a no-op when off)
     coop::dev::hurt_tint_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the puppets' own drive (a no-op when off)
     coop::dev::ping_drill::Tick(g_session.load(std::memory_order_acquire));   // [dev] after the marks' own tick (a no-op when off)

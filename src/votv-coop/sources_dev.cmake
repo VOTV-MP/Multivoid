@@ -1,8 +1,7 @@
-# votv-coop/sources_dev.cmake -- the developer drills and probes (src/coop/dev/), one per line.
-# Split from sources.cmake when that list passed the 800-line cap: these are the instruments a
-# run arms by a [dev] row or a drill name, not the mod's own lanes, and they grow with every
-# drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The lists included at its end
-# hold the drills of the mod's screens, custom content, creatures, building pieces, sleep events, props' lanes and loaded classes.
+# votv-coop/sources_dev.cmake -- the developer drills and probes (src/coop/dev/), one per line. Split from sources.cmake when
+# that list passed the 800-line cap: these are the instruments a run arms by a [dev] row or a drill name, not the mod's own
+# lanes, and they grow with every drill. sources.cmake includes this and appends VOTVCOOP_DEV_SOURCES to VOTVCOOP_SOURCES. The
+# lists included at its end hold the drills of the mod's screens, content, creatures, building, sleep, props, classes and saves.
 
 set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/force_overdestroy_test.cpp
@@ -788,6 +787,7 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_building.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_sleep.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_props.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_classes.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_saves.cmake)
 # Per-developer local sources: a gitignored file on this box may append its own entries to
 # VOTVCOOP_DEV_SOURCES and add its own include root. Absent from the public tree; a no-op without it.
 include(${CMAKE_CURRENT_SOURCE_DIR}/../../ignore_folder/local_dev/local/sources.local.cmake OPTIONAL)

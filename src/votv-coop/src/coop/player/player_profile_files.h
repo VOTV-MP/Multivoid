@@ -2,7 +2,7 @@
 // written as text, and how a profile of an older version is kept for good. On paths the caller names. Defined in
 // player_profile_files.cpp.
 //
-// Co-located with the two units that use it.
+// Co-located with the units that use it: the store, its sets and the drill of guests' sets.
 
 #pragma once
 
