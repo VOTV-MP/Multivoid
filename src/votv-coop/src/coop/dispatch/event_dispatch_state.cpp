@@ -15,6 +15,8 @@
 #include "coop/world/email_sync.h"
 #include "coop/world/decal_inbox.h"
 #include "coop/voice/jam.h"  // HOST->CLIENT whether the radios are jammed
+#include "coop/voice/toy_voice_client.h"  // HOST->CLIENT a repeater toy's voice entry
+#include "coop/voice/toy_voice_host.h"  // CLIENT->HOST a press of a repeater toy's voice button
 #include "coop/voice/voice_chat.h"
 #include "coop/interactables/drone_sync.h"
 #include "coop/interactables/grime_decal_wire.h"  // the grime decal wire's receive boundary
@@ -593,6 +595,22 @@ bool HandleStateEvent(net::Session& session,
                 ? static_cast<uint8_t>(msg.senderPeerSlot)
                 : static_cast<uint8_t>(0xFF);
         coop::voice_chat::OnVoiceState(vp, slot);
+        break;
+    }
+    case net::ReliableKind::ToyVoiceAsk: {
+        // CLIENT->HOST: a press of a repeater toy's voice button, or the speaker's word. coop::voice::toy::host.
+        net::ToyVoiceAskPayload ap{};
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(ap)) break;
+        std::memcpy(&ap, msg.payload, sizeof(ap));
+        coop::voice::toy::host::OnAsk(ap, msg.senderPeerSlot);
+        break;
+    }
+    case net::ReliableKind::ToyVoiceState: {
+        // HOST->CLIENT: one toy's voice entry, with a refused press's reason. Host authored. coop::voice::toy::client.
+        net::ToyVoiceStatePayload sp{};
+        if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(sp)) break;
+        std::memcpy(&sp, msg.payload, sizeof(sp));
+        coop::voice::toy::client::OnState(sp);
         break;
     }
     case net::ReliableKind::RadioJam: {

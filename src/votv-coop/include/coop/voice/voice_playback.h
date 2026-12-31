@@ -97,6 +97,12 @@ public:
     // Game thread: the frames of `channel` that still wait for their order are not to be played.
     void DropHeld(int channel);
 
+    // Game thread: while on, what `slot`'s mouth decodes is said by their toy channel too, never as radio
+    // (coop/voice/toy_voice_client, for a stream).
+    void SetStreamed(int slot, bool on) { streamed_[slot] = on; }
+    // Game thread: the RMS of the last 100 ms `channel` handed to its output, 0..1; 0 when nothing came for 100 ms.
+    float LevelOf(int channel) const;
+
     // Game thread: sound of this machine's own making on `channel`, heard as radio (voice_chat's jam static, on the player's own
     // mouth). EndLocal ends the channel's engine voice; the device's rings run dry by themselves.
     void PlayLocal(int channel, const int16_t* samples, int count);
@@ -144,6 +150,9 @@ private:
         RadioFx fx;
         bool fxOn = false;
         ChannelCounts counts;   // the drill's: the game thread's alone
+        float power[5] = {};    // the mean square of the last five chunks handed on, for LevelOf; game thread
+        int powerAt = 0;
+        int64_t powerMs = 0;
 
         // Mixer position (GT writes, callback reads; per-component atomics --
         // a torn read across components misplaces one 10 ms block, inaudible).
@@ -164,6 +173,7 @@ private:
 
     Channel channels_[kChannels];
     std::atomic<float> personVolume_[coop::players::kMaxPeers];   // by slot, read as PersonOf(channel)
+    bool streamed_[coop::players::kMaxPeers] = {};               // the mouths whose toy channel says them too
     std::string deviceName_;
     bool throughGame_ = false;
 

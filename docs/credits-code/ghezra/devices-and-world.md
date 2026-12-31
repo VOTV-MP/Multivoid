@@ -215,6 +215,9 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   stood. Kept as written: they sound at the device. Added: the drill looks at the guest's copy in place of a sleep.
 - **The flesh rain** ([#523](https://github.com/VOTV-MP/Multivoid/pull/523)): each machine rolled its own, and the host's fell about the host alone. Kept: the host's roll, the intro for everyone and a rain about each far guest.
   Added: a joiner's own rain, one that ends with its guest, and none of these in the host's save.
+- **The repeater toy's voice** ([#291](https://github.com/VOTV-MP/Multivoid/pull/291)): the toy recorded and played on one
+  machine alone. Kept: the player's voice as the recording, heard by everyone from the toy. Changed: it stays on its
+  speaker's computer, and the host decides who holds the toy.
 - **A joiner in a flesh rain** ([#527](https://github.com/VOTV-MP/Multivoid/pull/527)): the others did not see them until the rain ended. Kept: what the host streams no longer delays them. Added: what their own save still loads does.
 - **Another player at a console** ([#501](https://github.com/VOTV-MP/Multivoid/pull/501)): anybody's step up to one turned your terminal to it. Kept: only your own step counts. Added: a console
   remembers what your terminal showed at it, and a step is told apart the same way after the session's end.

@@ -40,6 +40,7 @@
 #include "coop/player/sleep_sync.h"
 #include "coop/world/sleep_events.h"
 #include "coop/session/rig_ready.h"
+#include "coop/voice/toy_voice_host.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
 #include "coop/interactables/interactable_sync.h"
@@ -311,6 +312,8 @@ void ConnectReplayForSlot(int slot) {
     coop::cremator_fuel::SendJoinSnapshotForSlot(slot);
     // Every treasure chest's and bee box's state, as a snapshot.
     coop::prop_act_state::SendJoinSnapshotForSlot(slot);
+    // Every repeater toy's voice: whose recording it holds, who plays or streams.
+    coop::voice::toy::host::SendJoin(slot);
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.

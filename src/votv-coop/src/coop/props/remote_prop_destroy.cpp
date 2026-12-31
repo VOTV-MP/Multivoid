@@ -26,6 +26,7 @@
 #include "coop/element/quiescence_drain.h"    // ArmPendingDestroy (destroy-before-load capture)
 #include "coop/props/join_membership_sweep.h" // HasLoadTailQuiesced (steady-state vs load-tail gate for the defer)
 #include "coop/creatures/kerfur_entity.h"     // ForgetKerfurPropMirror (mirror teardown), ReleaseKerfurForEid (EndJudged)
+#include "coop/voice/toy_voice_client.h"       // OnElementEnded: a repeater toy's voice entry
 #include "coop/net/session.h"                  // SendReliable (EndJudged)
 #include "coop/net/wire_key_util.h"
 #include "coop/player/players_registry.h"     // players::Registry::Get().Local() (TryApplyDestroy)
@@ -261,6 +262,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
     coop::physmods_ask::OnTaken(payload.elementId, false);  // a module that ended holds no slot
     coop::bucket_sync::OnElementEnded(payload.elementId);   // a bucket's row that waited for a bind that will not come
     coop::bury_client::OnPropEnded(payload.elementId);      // a grab mound parked for a prop that will not come
+    coop::voice::toy::client::OnElementEnded(payload.elementId);  // the mirror goes now, so the death seam cannot name it
     UnregisterPropMirror(payload.elementId);
     if (!actor) {
         if (keyW.empty() &&

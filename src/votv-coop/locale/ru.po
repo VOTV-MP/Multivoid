@@ -609,10 +609,25 @@ msgstr "%s тоже включает и выключает. WASD -- движен
 msgid "%s can't be used now."
 msgstr "%s сейчас нельзя использовать."
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is muted"
+msgstr "Игрок %s заглушён"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is recording"
+msgstr "%s записывает"
+
 #: src/ui/host_tools/spawn_menu_strip.cpp
 #, c-format
 msgid "%s is still loading."
 msgstr "%s ещё загружается."
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is streaming"
+msgstr "%s ведёт трансляцию"
 
 #: src/coop/config/setting_words.cpp
 #, c-format
@@ -629,10 +644,20 @@ msgstr "Адрес мастер-сервера %s недействителен"
 msgid "%s now helps run the game."
 msgstr "%s теперь помогает вести игру."
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s plays your recording"
+msgstr "Игрок %s включил вашу запись"
+
 #: src/coop/session/host_start.cpp
 #, c-format
 msgid "%s's game"
 msgstr "Игра игрока %s"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s's voice is on another toy"
+msgstr "Голос игрока %s сейчас звучит из другой игрушки"
 
 #: src/ui/server_browser_pane.cpp
 #, c-format
@@ -1258,6 +1283,10 @@ msgstr "Отменено. Выход после загрузки мира."
 #, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "Не удаётся связаться со списком серверов %s. Попробуйте другой список выше или проверьте подключение."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Cannot record or play while streaming"
+msgstr "Во время трансляции нельзя записывать и воспроизводить"
 
 #: src/coop/interactables/atv_passenger.cpp
 msgid "Cannot sit"
@@ -2680,7 +2709,7 @@ msgstr "Свой мастер-сервер не задан. Укажите ег�
 msgid "No game with this code on the selected server list."
 msgstr "В выбранном списке серверов нет игры с таким кодом."
 
-#: src/ui/voice_lines.cpp
+#: src/coop/voice/toy_voice_words.cpp src/ui/voice_lines.cpp
 msgid "No microphone"
 msgstr "Нет микрофона"
 
@@ -2845,6 +2874,10 @@ msgstr "Ничего не хранится."
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "Сразу ничего не происходит: особый сон приснится вам позже."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Nothing was recorded"
+msgstr "Ничего не записано"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Now"
 msgstr "Сейчас"
@@ -2938,6 +2971,10 @@ msgstr "Выбрать можно папку, где уже есть ваши ф
 msgid "Only the first 200 skin files are shown."
 msgstr "Показаны только первые 200 файлов со скинами."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only the host can hear this recording"
+msgstr "Эту запись слышит только хост"
+
 #: src/coop/interactables/world_repair.cpp
 msgid "Only the host can use this button."
 msgstr "Эта кнопка доступна только хосту."
@@ -2957,6 +2994,10 @@ msgstr "Спит только хост"
 #: src/coop/cheats/birth_press.cpp
 msgid "Only the host's game can make this here."
 msgstr "Это может создать только игра хоста."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only you can hear this recording"
+msgstr "Эту запись слышите только вы"
 
 #: include/coop/permissions/rights_lines.h
 msgid "Only you can lift a ban."
@@ -3155,6 +3196,11 @@ msgstr "Без мода с этим скином видят ваш запасн�
 msgid "Playing"
 msgstr "В игре"
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Playing %s's recording"
+msgstr "Играет запись игрока %s"
+
 #: src/coop/bug_report/report_form.cpp
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "Опишите, что произошло (не менее 20 символов)."
@@ -3261,6 +3307,24 @@ msgstr "Получение изменений от хоста..."
 #: src/coop/session/host_code.cpp
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "Переподключаемся к списку серверов, попробуйте чуть позже"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recorded, %d s. Anyone can play it"
+msgstr "Записано: %d с. Включить может любой"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recording by %1$s, %2$d s"
+msgstr "Запись игрока %1$s, %2$d с"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Hold your talk key and speak"
+msgstr "Идёт запись. Потом её сможет включить любой. Зажмите клавишу разговора и говорите"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Speak"
+msgstr "Идёт запись. Потом её сможет включить любой. Говорите"
 
 #: src/coop/player/vidcam_hint.cpp
 msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
@@ -3702,6 +3766,10 @@ msgstr "Снег"
 msgid "Somebody is connecting"
 msgstr "Подключение игрока"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Somebody was quicker"
+msgstr "Вас опередили"
+
 #: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "Someone else has that item."
 msgstr "Этот предмет у кого-то другого."
@@ -3774,6 +3842,10 @@ msgstr "Сюжетный"
 #: src/coop/dev/event_trigger.cpp
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "Издалека с трёх сторон доносятся странные инопланетные крики."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Streaming. Players near the toy hear you while you talk"
+msgstr "Идёт трансляция. Пока вы говорите, вас слышат игроки рядом с игрушкой"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
@@ -4382,6 +4454,10 @@ msgstr[0] "У хоста %d файл, которого у вас нет. Без 
 msgstr[1] "У хоста %d файла, которых у вас нет. Без них вместо моделей серые ящики, картинок не видно, а хост виден в запасном скине."
 msgstr[2] "У хоста %d файлов, которых у вас нет. Без них вместо моделей серые ящики, картинок не видно, а хост виден в запасном скине."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host has muted you"
+msgstr "Вас заглушил хост"
+
 #: src/coop/net/end_reason.cpp
 msgid "The host has no randomness to challenge with."
 msgstr "У хоста нет случайных данных для проверочного запроса."
@@ -4414,6 +4490,10 @@ msgstr "Хост печатает вашу модель."
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host is still busy with your last use."
 msgstr "Хост ещё обрабатывает ваше прошлое действие."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host is using it"
+msgstr "Игрушку занял хост"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
@@ -4836,6 +4916,10 @@ msgstr "Текстура уменьшена."
 msgid "The textures are missing: %sT.mdl must lie beside the model."
 msgstr "Нет текстур: рядом с моделью должен лежать файл %sT.mdl."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The toy is recording or playing"
+msgstr "Игрушка занята: идёт запись или воспроизведение"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
 msgstr "Домик на дереве в дальнем лесу: сразу стадия постройки 1 из 6."
@@ -4909,6 +4993,10 @@ msgstr "Нет папки для скачанных файлов."
 #: src/ui/data_place_found.cpp
 msgid "There is no player key here: hosts will see you as a new player."
 msgstr "Здесь нет ключа игрока: хосты увидят вас как нового игрока."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "There is no recording"
+msgstr "Записи нет"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -5160,6 +5248,10 @@ msgstr "Чтобы создать игру снова, выйдите в гла�
 msgid "To use this, turn on 3D voice through the game's audio."
 msgstr "Чтобы эхоподавление работало, включите «3D-голос через звук игры»."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Too far away"
+msgstr "Слишком далеко"
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "Слишком далеко, чтобы это разместить."
@@ -5266,6 +5358,10 @@ msgstr "После разбана этот игрок снова сможет з
 msgid "Unlimited"
 msgstr "Без ограничений"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Unmute yourself first"
+msgstr "Сначала включите микрофон"
+
 #: src/ui/game_build_dialog.cpp
 msgid "Untested game version"
 msgstr "Непроверенная версия игры"
@@ -5336,6 +5432,10 @@ msgstr "Порог активации голоса (дБ)"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
 msgstr "Голосовой чат"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Voice chat is off"
+msgstr "Голосовой чат выключен"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice icon"
@@ -6121,6 +6221,10 @@ msgstr "чат"
 msgid "checking..."
 msgstr "проверка..."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "clear"
+msgstr "стёрто"
+
 #: src/ui/chat/chat_editor_preview.cpp
 msgid "come here, look at this"
 msgstr "иди сюда, глянь"
@@ -6358,6 +6462,10 @@ msgstr "пинг"
 msgid "player key"
 msgstr "ключ игрока"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "playing"
+msgstr "воспроизведение"
+
 #: src/ui/host_tools/event_words.cpp
 msgid "push-to-talk"
 msgstr "нажми и говори"
@@ -6393,6 +6501,10 @@ msgstr "отправлять игроков в крематорий"
 #: src/ui/data_place_found.cpp
 msgid "settings"
 msgstr "настройки"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "streaming finished"
+msgstr "трансляция окончена"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"

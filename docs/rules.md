@@ -103,6 +103,15 @@ about skin changes, and the voice keys and the ping key in the game's own key bi
 only your own screen, sound, input or connection; some of it lives only in `multivoid.ini`. These
 rows are not listed one by one here.
 
+## Fixed rules
+
+No setting changes these.
+
+- The repeater toy takes only the voice of the player who presses it, only what their voice chat sends, and keeps a
+  recording on that player's computer: at most 60 seconds, gone when they leave. A player the host has muted can neither
+  record, stream nor be played. A host with no guests has the game's toy unchanged, except that a toy still holding a
+  recording made with guests keeps play and clear for it `[?]`.
+
 ## The chat's channels
 
 Who hears what players write is a server rule too, but no line of the config: it is kept in the hosted server's

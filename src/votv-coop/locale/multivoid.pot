@@ -593,9 +593,24 @@ msgstr ""
 msgid "%s can't be used now."
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is muted"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is recording"
+msgstr ""
+
 #: src/ui/host_tools/spawn_menu_strip.cpp
 #, c-format
 msgid "%s is still loading."
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is streaming"
 msgstr ""
 
 #: src/coop/config/setting_words.cpp
@@ -613,9 +628,19 @@ msgstr ""
 msgid "%s now helps run the game."
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s plays your recording"
+msgstr ""
+
 #: src/coop/session/host_start.cpp
 #, c-format
 msgid "%s's game"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s's voice is on another toy"
 msgstr ""
 
 #: src/ui/server_browser_pane.cpp
@@ -1235,6 +1260,10 @@ msgstr ""
 #: src/ui/server_browser_panels.cpp
 #, c-format
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Cannot record or play while streaming"
 msgstr ""
 
 #: src/coop/interactables/atv_passenger.cpp
@@ -2647,7 +2676,7 @@ msgstr ""
 msgid "No game with this code on the selected server list."
 msgstr ""
 
-#: src/ui/voice_lines.cpp
+#: src/coop/voice/toy_voice_words.cpp src/ui/voice_lines.cpp
 msgid "No microphone"
 msgstr ""
 
@@ -2812,6 +2841,10 @@ msgstr ""
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Nothing was recorded"
+msgstr ""
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Now"
 msgstr ""
@@ -2899,6 +2932,10 @@ msgstr ""
 msgid "Only the first 200 skin files are shown."
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only the host can hear this recording"
+msgstr ""
+
 #: src/coop/interactables/world_repair.cpp
 msgid "Only the host can use this button."
 msgstr ""
@@ -2917,6 +2954,10 @@ msgstr ""
 
 #: src/coop/cheats/birth_press.cpp
 msgid "Only the host's game can make this here."
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only you can hear this recording"
 msgstr ""
 
 #: include/coop/permissions/rights_lines.h
@@ -3114,6 +3155,11 @@ msgstr ""
 msgid "Playing"
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Playing %s's recording"
+msgstr ""
+
 #: src/coop/bug_report/report_form.cpp
 msgid "Please describe what happened (at least 20 characters)."
 msgstr ""
@@ -3219,6 +3265,24 @@ msgstr ""
 
 #: src/coop/session/host_code.cpp
 msgid "Reconnecting to the server list, try again in a moment"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recorded, %d s. Anyone can play it"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recording by %1$s, %2$d s"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Hold your talk key and speak"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Speak"
 msgstr ""
 
 #: src/coop/player/vidcam_hint.cpp
@@ -3660,6 +3724,10 @@ msgstr ""
 msgid "Somebody is connecting"
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Somebody was quicker"
+msgstr ""
+
 #: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "Someone else has that item."
 msgstr ""
@@ -3731,6 +3799,10 @@ msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Strange alien cries are heard from three directions far away."
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Streaming. Players near the toy hear you while you talk"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -4339,6 +4411,10 @@ msgid_plural "The host has %d files you have not downloaded. Without them, model
 msgstr[0] ""
 msgstr[1] ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host has muted you"
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "The host has no randomness to challenge with."
 msgstr ""
@@ -4370,6 +4446,10 @@ msgstr ""
 
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host is still busy with your last use."
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host is using it"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
@@ -4792,6 +4872,10 @@ msgstr ""
 msgid "The textures are missing: %sT.mdl must lie beside the model."
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The toy is recording or playing"
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
 msgstr ""
@@ -4864,6 +4948,10 @@ msgstr ""
 
 #: src/ui/data_place_found.cpp
 msgid "There is no player key here: hosts will see you as a new player."
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "There is no recording"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -5116,6 +5204,10 @@ msgstr ""
 msgid "To use this, turn on 3D voice through the game's audio."
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Too far away"
+msgstr ""
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr ""
@@ -5220,6 +5312,10 @@ msgstr ""
 msgid "Unlimited"
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Unmute yourself first"
+msgstr ""
+
 #: src/ui/game_build_dialog.cpp
 msgid "Untested game version"
 msgstr ""
@@ -5289,6 +5385,10 @@ msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Voice chat is off"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
@@ -6067,6 +6167,10 @@ msgstr ""
 msgid "checking..."
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "clear"
+msgstr ""
+
 #: src/ui/chat/chat_editor_preview.cpp
 msgid "come here, look at this"
 msgstr ""
@@ -6304,6 +6408,10 @@ msgstr ""
 msgid "player key"
 msgstr ""
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "playing"
+msgstr ""
+
 #: src/ui/host_tools/event_words.cpp
 msgid "push-to-talk"
 msgstr ""
@@ -6338,6 +6446,10 @@ msgstr ""
 
 #: src/ui/data_place_found.cpp
 msgid "settings"
+msgstr ""
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "streaming finished"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp

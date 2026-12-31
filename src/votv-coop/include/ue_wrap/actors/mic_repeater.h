@@ -1,6 +1,6 @@
 // ue_wrap/actors/mic_repeater.h -- the repeater toy (prop_micRepeater_C): its `isStreaming`, which its record carries at
-// bools[1][0] and its label shows, and whether its capture component `audioStream` runs. Engine-wrapper layer
-// (principle 7). Game thread.
+// bools[1][0] and its label shows, whether its capture component `audioStream` runs, and the game's own recording
+// and use of it. Engine-wrapper layer (principle 7). Game thread.
 
 #pragma once
 
@@ -20,8 +20,23 @@ bool WriteStreaming(void* toy, bool streaming);
 // component field or the component's active bit does not resolve, and `active` is then false.
 bool ReadCaptureActive(void* toy, bool& active);
 
+// The toy's own game use: `runs` when its stream stands, its playback (`Audio`) or its capture (`audioStream`, or
+// the recording's own capture) runs; `recorded` when a recording of the game lies there. False when a field does not
+// resolve, and both are then false.
+bool ReadGameUse(void* toy, bool& runs, bool& recorded);
+
+// Whether a recording of the game lies there, from the field alone, with no engine call: the label asks it at every look.
+// False when the field does not resolve.
+bool ReadRecorded(void* toy);
+
+// Lets the game's recording go (`recorded` empty), as the toy's own record and clear do.
+bool ClearRecorded(void* toy);
+
 // The toy's `startStreaming`, called by reflection. Its body activates the stream's capture: the one caller is a drill
 // whose guard stops that body. False when the function does not resolve or the call fails.
 bool CallStartStreaming(void* toy);
+
+// The toy's `setFace`: its face and glow for a voice of that volume, 0..1; 0 rests it.
+bool CallSetFace(void* toy, float volume);
 
 }  // namespace ue_wrap::mic_repeater

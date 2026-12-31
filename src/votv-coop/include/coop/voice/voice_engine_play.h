@@ -1,8 +1,8 @@
 // coop/voice/voice_engine_play.h -- a remote speaker's voice played by the engine's own audio (the voice.through_game setting), beside
 // voice_playback's miniaudio mix. Per voice channel (coop/voice/voice_channel), per TALK SPURT: a streaming sound wave (48 kHz mono
 // Float32, pinned) and an audio component, attached to the speaker's puppet (its mesh, the `head` bone) with the engine's panning on
-// and its distance term off, or a 2D one when there is no puppet: a toy channel has no place yet. The camcorder records the master
-// submix, so it records these voices, and not the miniaudio mix, which is outside the game's.
+// and its distance term off, or a 2D one for a speaker with no puppet. A toy channel attaches to its toy's root and opens no spurt with
+// no toy standing. The camcorder records the master submix, so these voices too, and not the miniaudio mix, outside the game's.
 //
 // A spurt opens on the first decoded frame that is not silence and ends on 300 ms of silent frames, 300 ms with no frame (checked after
 // the tick's drain, so a late tick cannot end a live burst), the stop frame, its puppet's end (or birth: the next spurt opens attached)

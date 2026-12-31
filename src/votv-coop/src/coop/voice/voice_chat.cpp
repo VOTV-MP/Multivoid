@@ -9,6 +9,9 @@
 #include "coop/player/players_registry.h"
 #include "coop/session/join_progress.h"  // Active: the join's cover is up
 #include "coop/voice/jam.h"
+#include "coop/voice/toy_stands.h"
+#include "coop/voice/toy_voice_client.h"
+#include "coop/voice/toy_voice_host.h"
 #include "coop/voice/voice_capture.h"
 #include "coop/voice/voice_channel.h"
 #include "coop/voice/voice_engine_play.h"
@@ -398,6 +401,9 @@ void SubscribeRows(coop::net::Session& session) {
 void Install(coop::net::Session* session) {
     // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
     coop::voice::jam::Install(session);
+    // The repeater toy's table is the host's session's too, and every machine presses and plays it.
+    coop::voice::toy::host::Install(session, &coop::voice::toy::client::OnState);
+    coop::voice::toy::client::Install(session);
     // Everything below is session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
     g_installed = true;
@@ -423,6 +429,8 @@ void Install(coop::net::Session* session) {
 void Tick() {
     // Before the early return: a peer's talking flag falls on a clock whatever this process's own voice does.
     if (g_micObserver) PollTalkingEdges();
+    // With voice off too: a play of this player's recording is answered.
+    coop::voice::toy::client::Tick(g_playback, {Enabled(), Muted(), MicrophoneOpen()});
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || !g_started || !g_enabled) return;
 
@@ -453,6 +461,7 @@ void Tick() {
         f.opusLen = ef.len;
         f.seq = g_sendSeq++;
         if (ef.len) std::memcpy(f.opus, ef.opus, ef.len);
+        coop::voice::toy::client::OwnFrame(f, g_playback);  // a toy's recording takes it, with nobody connected too
         if (s->connected()) s->SendVoiceFrame(f);
         if (g_loopback)
             g_playback.OnFrame(coop::voice::MouthOf(localSlot != coop::players::kPeerIdUnknown ? localSlot : 0), f);
@@ -460,14 +469,22 @@ void Tick() {
 
     // Inbound: the session voice inbox into the jitter buffers. One batch drain is one lock per
     // tick, and the buffer is sized so every ring can be full.
-    coop::net::Session::VoiceFrameMsg
-        inbox[coop::net::kMaxPeers * coop::net::Session::kVoiceRingPerSlot];
-    const int got = s->DrainVoiceFrames(inbox, static_cast<int>(coop::net::kMaxPeers) *
-                                                   coop::net::Session::kVoiceRingPerSlot);
+    static coop::net::Session::VoiceFrameMsg  // two rings a sender; static: too large for a tick's stack
+        inbox[2 * coop::net::kMaxPeers * coop::net::Session::kVoiceRingPerSlot];
+    const int got = s->DrainVoiceFrames(inbox, static_cast<int>(std::size(inbox)));
     // A radio frame with audio from a player in another level is dropped ahead of everything: it loses its sender, and
-    // neither loop below takes it. A stop marker passes, so a burst heard before still ends.
+    // neither loop below takes it. A stop marker passes, so a burst heard before still ends. A toy's frame goes to the
+    // toy channel, taken only while that toy sounds here (a stop marker always), and is not the mouth's.
     for (int i = 0; i < got; ++i) {
         auto& vm = inbox[i];
+        if ((vm.frame.flags & coop::net::kVoiceFlagToy) != 0) {
+            const int from = vm.senderSlot;
+            if (from >= 0 && from < coop::net::kMaxPeers && from != localSlot &&
+                ((vm.frame.flags & coop::net::kVoiceFlagStop) != 0 || coop::voice::toy::stands::ActorOf(from)))
+                g_playback.OnFrame(coop::voice::ToyOf(from), vm.frame);
+            vm.senderSlot = -1;
+            continue;
+        }
         const bool radioAudio = (vm.frame.flags & coop::net::kVoiceFlagRadio) != 0 &&
                                 (vm.frame.flags & coop::net::kVoiceFlagStop) == 0 && vm.frame.opusLen != 0;
         if (!radioAudio || vm.senderSlot < 0 || vm.senderSlot >= coop::net::kMaxPeers || !RadioApart(vm.senderSlot)) continue;
@@ -559,6 +576,7 @@ void OnDisconnectSlot(int slot) {
     g_playback.SetPersonVolume(slot, 1.0f);
     g_peerState[slot] = WireState{};
     NotifyMic(slot);
+    coop::voice::toy::host::OnPeerLeft(slot);  // the leaver's toy recordings and stream go
 }
 
 void OnDisconnect() {

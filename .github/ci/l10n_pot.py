@@ -224,6 +224,7 @@ ALLOWLIST = [
     "src/ui/server_browser_panels.cpp",
     "src/ui/server_browser_table.cpp",
     "src/coop/player/skin_label.cpp",
+    "src/coop/voice/toy_voice_words.cpp",
     "src/coop/dev/turn_on_drill.cpp",
     "src/coop/dev/turn_on_drill_fit.cpp",
     "src/coop/dev/skins_screen_drill_press.cpp",

@@ -8,6 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/remote_player.h"
 #include "coop/voice/radio_fx.h"
+#include "coop/voice/toy_stands.h"
 #include "coop/voice/voice_gain.h"
 #include "coop/voice/voice_playback.h"
 
@@ -17,6 +18,7 @@
 #include "ue_wrap/core/gc_pin.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_audio_stream.h"
 #include "ue_wrap/world/profile.h"
 
@@ -94,11 +96,14 @@ float RmsOf(const int16_t* s, int n) {
     return n > 0 ? static_cast<float>(std::sqrt(sum / n) / 32768.0) : 0.f;
 }
 
-// The speaker's puppet mesh to attach to, or null when there is none to attach to (the voice is heard in 2D then). A toy channel
-// has none: a puppet is its player's mouth.
+// What the spurt attaches to, or null when there is nothing: a mouth's puppet mesh (heard in 2D without one), a toy
+// channel's toy (not heard at all without one).
 void* AttachTargetOf(int channel, void*& actorOut) {
     actorOut = nullptr;
-    if (IsToy(channel)) return nullptr;
+    if (IsToy(channel)) {
+        actorOut = coop::voice::toy::stands::ActorOf(PersonOf(channel));
+        return actorOut ? ue_wrap::engine::RootComponentOf(actorOut) : nullptr;
+    }
     coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(PersonOf(channel)));
     void* const actor = rp ? rp->GetActor() : nullptr;
     if (!actor || !R::IsLive(actor)) return nullptr;
@@ -192,6 +197,7 @@ bool OpenSpurt(const Playback& playback, int channel, double now, bool radio) {
     Voice& v = g_voices[channel];
     void* actor = nullptr;
     void* const mesh = radio ? nullptr : AttachTargetOf(channel, actor);
+    if (IsToy(channel) && !mesh) return false;   // a toy's voice is never heard in 2D
     void* const wave = ES::CreateStreamingSoundWave();
     if (!wave) {
         UE_LOGW("voice_engine: %sslot %d: CreateStreamingSoundWave returned null", Whose(channel), PersonOf(channel));
@@ -204,7 +210,7 @@ bool OpenSpurt(const Playback& playback, int channel, double now, bool radio) {
     ES::SpawnSoundStage stage = ES::SpawnSoundStage::Spawned;
     void* comp = nullptr;
     if (mesh) {
-        comp = ES::SpawnSoundAttached(wave, mesh, kHeadSocket, gain, 1.f, true, true, &stage);
+        comp = ES::SpawnSoundAttached(wave, mesh, IsToy(channel) ? nullptr : kHeadSocket, gain, 1.f, true, true, &stage);
         if (comp) {
             // The engine's panning on and its distance term off, and the falloff the engine would use left at the session's range (unused with
             // the term off). The component takes the override at its next Play: it was started by the spawn, so it is stopped and played once.
@@ -253,7 +259,7 @@ bool OpenSpurt(const Playback& playback, int channel, double now, bool radio) {
     v.lastFrameMs = now;
     ++v.spurtsOpened;
     UE_LOGI("voice_engine: %sslot %d spurt %u opened (%s%s, gain %.3f)", Whose(channel), PersonOf(channel), v.spurtsOpened,
-            radio ? "radio, " : "", v.attached ? "attached to the puppet's head" : "2D", gain);
+            radio ? "radio, " : "", !v.attached ? "2D" : IsToy(channel) ? "on the toy" : "attached to the puppet's head", gain);
     return true;
 }
 

@@ -7,7 +7,7 @@
 // first write to the end of the process the host holds the game's save switch off: no toy of the drill's is ever saved.
 //
 // Parts, each said as it is known: refuse (the guest calls `startStreaming` outside a press: 0 reach the capture),
-// press (its stream button: 1), own-record (the record it captures of a toy set streaming says false), record (that toy
+// press (its stream button: 0, a guest's press is the toy voice's), own-record (the record it captures of a toy set streaming says false), record (that toy
 // taken and dropped reads false on the host), join (the host's own streaming toy loads into the rejoined guest's world
 // not streaming and unstarted). One verdict, rig: VERDICT mic-toy; a failed part ends the run at once. The red
 // (mic_toy_rule_off) needs every part but press to FAIL, runs them all, and then says FAIL (INVALID names one that did

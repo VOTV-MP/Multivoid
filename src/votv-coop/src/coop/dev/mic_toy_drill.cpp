@@ -328,9 +328,9 @@ void HostTick(coop::net::Session& s) {
         return;
     case Step::Pressed:
         if (!Heard(s, Word::Pressed, value)) return;
-        Part("press", value >= 1, value >= 1 ? "an own press reaches the capture" : "the guest's own press was refused");
-        if (value < 1) {
-            End(s, RV::Outcome::Fail, "press: the guest's own press did not reach the capture");
+        Part("press", value == 0, value == 0 ? "an own press reaches no capture" : "the guest's own press opened it");
+        if (value != 0) {
+            End(s, RV::Outcome::Fail, "press: the guest's own press reached the capture");
             return;
         }
         if (!h.a.Get()) {
@@ -426,7 +426,7 @@ void HostTick(coop::net::Session& s) {
             return;
         if (!Gate::RuleOff())
             End(s, RV::Outcome::Pass,
-                "a call outside a press is refused and an own press is not; the host and the joiner keep their own value");
+                "a guest's call and press both reach no capture; the host and the joiner keep their own value");
         else if (h.stood)
             End(s, RV::Outcome::Invalid, (std::string("the red did not fail part ") + h.stood).c_str());
         else

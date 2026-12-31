@@ -148,7 +148,14 @@ The player's own voice shows as a line in the lower left corner, above the vital
 opened, or `You are muted: nobody hears you` while a player the host has muted talks. Nothing shows with nobody connected, under the pause menu or while nothing is said. In push-to-talk a machine
 with no microphone has no capture thread to read the key, so the game thread reads it (`coop/voice/voice_chat`).
 
-As a guest, the repeater toy opens your microphone only when you press its button yourself.
+The repeater toy records and plays a player's voice for everyone (`coop/voice/toy_voice_table` holds the rules, the host
+decides). Only the player who presses is recorded, and only what their voice chat sends: a whisper stays quiet, a radio
+line is kept as a normal voice. Anyone at the toy can play the recording. It is kept in memory on that player's own
+computer until it is cleared, is at most 60 seconds, and is gone when they leave. Each computer keeps eight at most, the
+oldest going first. The stream button has the toy say the player's voice as they speak. A guest's toy never opens the
+game's own microphone, and a host with no guests has the game's toy unchanged, except that a toy still holding a
+recording made with guests keeps play and clear for it. The toy's label and a hint say what it is
+doing and why a press was refused. A player the host has muted cannot record, stream or be played `[?]`.
 
 A player whose microphone did not open, or whose sound output did not (only the own-device path, with
 `voice.through_game` off, can fail so), is told in the feed, each once per run of the game `[?]`.
@@ -283,6 +290,8 @@ new identity is a new player, and the tool against that is a ban.
 | the radios' jam | the host | its game's own event count, read at each edge; the clients are told which side of zero it stands on |
 | the radio between levels | each listener | dropped from its own visit and the speaker's pose; no message carries it |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
+| a repeater toy's voice entry | the host | who holds the toy and how; sent to all on each change and to a joiner |
+| a toy's recording | its speaker | in memory on their machine; never written or sent except while it plays |
 
 ## Wire messages
 
@@ -294,7 +303,9 @@ new identity is a new player, and the tool against that is a ban.
 | `ChatAnswer` | the host to one client | why a line was not taken, or that nobody near heard it, with the metres |
 | `PingAsk` | a client to the host | the point its view ray hit |
 | `Ping` | the host to all | the pinging player's slot and the point |
-| `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
+| `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop, radio and toy |
+| `ToyVoiceAsk` | a client to the host | a press of a repeater toy's voice button, or the speaker's word about its recording |
+| `ToyVoiceState` | the host to all, or to one | a toy's voice entry: its mode, speaker, streamer, length, and why a press was refused |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
 | `RadioJam` | the host to its clients | whether the radios are jammed |
 | `MuteNotice` | the host to one client | their own mute: muted, a line refused, lifted, or a new name held; the seconds left and the reason |
@@ -314,6 +325,8 @@ The reach rule reaches a joiner in the settings snapshot, by key, and a host's s
 before a joiner's row has come the host still applies the rule to what it relays `[?]`.
 A ping is transient: a joiner gets none of the live ones. A muted player who joins is refused from their first line and
 frame and told when their world is up; everyone else who joins reads the mute in the first roster rows.
+A joiner gets the repeater toys' entries as their world is ready: it can play a held recording, and hears a play or a
+stream from then on `[?]`.
 
 ## Known limits
 
@@ -339,7 +352,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_channel`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_channel`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/voice/toy_voice_table`, `coop/voice/toy_voice_host`, `coop/voice/toy_voice_client`, `coop/voice/toy_voice_words`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |

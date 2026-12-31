@@ -52,6 +52,8 @@
 #include "coop/creatures/wisp_tear_mirror.h"  // Killer Wisp coop: victim kill + tear mirror
 #include "coop/items/player_inventory_sync.h"  // per-player inventory (host file scaffold)
 #include "coop/player/stat_orders.h"  // an admin's orders to a player's stats: the kept session, the tokens answered Left
+#include "coop/voice/toy_voice_client.h"
+#include "coop/voice/toy_voice_host.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/element/bind_wait.h"  // OnSlotLeft / Clear: the messages held for a deferred bind
 #include "coop/props/host_spawn_watcher.h"  // the host's queued births
@@ -384,6 +386,9 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::meadow_db_sync::OnDisconnect(edge);  // shadow, pending, seed snapshots; LastPeerLeft keeps the host's pen
     coop::comp_sync::OnDisconnect();
     coop::voice_chat::OnDisconnect();
+    // The toys' voices go with the session, not with its last guest: the host's own recordings stay.
+    if (edge == DisconnectEdge::SessionEnd) coop::voice::toy::host::OnSessionEnd();
+    if (edge == DisconnectEdge::SessionEnd) coop::voice::toy::client::OnSessionEnd();  // and every recording kept here
     coop::window_sync::OnDisconnect();
     coop::surface_wash::OnDisconnect();  // the changes not yet sent
     coop::window_draw_stream::OnDisconnect();

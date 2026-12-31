@@ -8,6 +8,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/remote_prop.h"
+#include "coop/voice/toy_stands.h"
 #include "coop/voice/voice_gain.h"
 #include "coop/voice/voice_playback.h"
 #include "coop/voice/voice_walls.h"
@@ -45,7 +46,9 @@ void Place(Playback& playback, const bool (&speaks)[kChannels], uint8_t localSlo
     bool any = loopback;
     bool heard[kChannels] = {};
     for (int channel = 0; channel < kChannels; ++channel) {
-        heard[channel] = channel != MouthOf(localSlot) && (speaks[channel] || playback.IsTalking(channel));
+        // A toy that sounds is placed from the start, its own player's too.
+        heard[channel] = channel != MouthOf(localSlot) && (speaks[channel] || playback.IsTalking(channel) ||
+                         (IsToy(channel) && coop::voice::toy::stands::ActorOf(PersonOf(channel))));
         any = any || heard[channel];
     }
     if (!any) return;
@@ -57,23 +60,33 @@ void Place(Playback& playback, const bool (&speaks)[kChannels], uint8_t localSlo
         playback.SetSpeaker(MouthOf(localSlot), ear.X, ear.Y, ear.Z, true);
 
     const bool walls = playback.Walls();
-    void* bodies[coop::net::kMaxPeers] = {};
-    ue_wrap::FVector heads[coop::net::kMaxPeers] = {};
-    // Every heard mouth is placed; `heard` stays set only for those a wall can matter for.
-    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
-        const int channel = MouthOf(slot);
+    void* bodies[kChannels] = {};
+    ue_wrap::FVector heads[kChannels] = {};
+    // Every heard voice is placed; `heard` stays set only for those a wall can matter for.
+    for (int channel = 0; channel < kChannels; ++channel) {
         if (!heard[channel]) continue;
-        coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
-        if (!rp || !rp->GetActor()) {
-            playback.SetSpeaker(channel, 0, 0, 0, false);
-            coop::voice::walls::Reset(channel);
-            heard[channel] = false;
-            continue;
-        }
+        void* body = nullptr;
         ue_wrap::FVector head{};
-        if (!rp->TryGetHeadPosition(head)) {
-            heard[channel] = false;
-            continue;
+        if (IsToy(channel)) {   // a toy that sounds no more keeps its last place: what it took plays out there
+            body = coop::voice::toy::stands::ActorOf(PersonOf(channel));
+            if (!coop::voice::toy::stands::PlaceOf(PersonOf(channel), head)) {
+                coop::voice::walls::Reset(channel);
+                heard[channel] = false;
+                continue;
+            }
+        } else {
+            coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(PersonOf(channel)));
+            if (!rp || !rp->GetActor()) {
+                playback.SetSpeaker(channel, 0, 0, 0, false);
+                coop::voice::walls::Reset(channel);
+                heard[channel] = false;
+                continue;
+            }
+            if (!rp->TryGetHeadPosition(head)) {
+                heard[channel] = false;
+                continue;
+            }
+            body = rp->GetActor();
         }
         playback.SetSpeaker(channel, head.X, head.Y, head.Z, true);
         const float dx = head.X - ear.X, dy = head.Y - ear.Y, dz = head.Z - ear.Z;
@@ -87,31 +100,32 @@ void Place(Playback& playback, const bool (&speaks)[kChannels], uint8_t localSlo
             heard[channel] = false;
             continue;
         }
-        bodies[slot] = rp->GetActor();
-        heads[slot] = head;
+        bodies[channel] = body;
+        heads[channel] = head;
     }
-    // A toy has no place yet, so no wall is asked about it: left in `heard`, it would take the turn and never use it.
-    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) heard[ToyOf(slot)] = false;
-    // One speaker is traced a tick (coop/voice/voice_walls); the others ease toward their last answer.
+    // One voice is traced a tick (coop/voice/voice_walls); the others ease toward their last answer.
     const int due = coop::voice::walls::Due(heard);
-    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
-        const int channel = MouthOf(slot);
+    for (int channel = 0; channel < kChannels; ++channel) {
         if (!heard[channel]) continue;
+        const int slot = PersonOf(channel);
         void* ignore[7];
         int n = 0;
-        if (channel == due) {   // what either player holds or drives is not between them
-            ignore[n++] = bodies[slot];
-            if (void* held = coop::remote_prop::DrivenActorOf(slot)) ignore[n++] = held;
-            ue_wrap::engine::MainPlayerGrabState theirs{};   // the host carries a client's clump in the hand of its puppet
-            if (ue_wrap::engine::ReadMainPlayerGrabState(bodies[slot], theirs) && theirs.grabbingActor) ignore[n++] = theirs.grabbingActor;
-            if (void* seat = coop::atv_sync::ActorSeatedBy(static_cast<uint8_t>(slot))) ignore[n++] = seat;
+        if (channel == due) {   // the voice's own body or toy, and what either player holds or drives, are not between
+            ignore[n++] = bodies[channel];
+            if (!IsToy(channel)) {
+                if (void* held = coop::remote_prop::DrivenActorOf(slot)) ignore[n++] = held;
+                ue_wrap::engine::MainPlayerGrabState theirs{};   // the host carries a client's clump in its puppet's hand
+                if (ue_wrap::engine::ReadMainPlayerGrabState(bodies[channel], theirs) && theirs.grabbingActor)
+                    ignore[n++] = theirs.grabbingActor;
+                if (void* seat = coop::atv_sync::ActorSeatedBy(static_cast<uint8_t>(slot))) ignore[n++] = seat;
+            }
             if (void* held = coop::hand_carry::LocalHeld()) ignore[n++] = held;
             ue_wrap::engine::MainPlayerGrabState grab{};
             if (ue_wrap::engine::ReadMainPlayerGrabState(local, grab) && grab.grabbingActor) ignore[n++] = grab.grabbingActor;
             if (localSlot != coop::players::kPeerIdUnknown)
                 if (void* seat = coop::atv_sync::ActorSeatedBy(localSlot)) ignore[n++] = seat;
         }
-        playback.SetObstruction(channel, coop::voice::walls::Update(channel, local, ear, heads[slot], ignore, n, channel == due));
+        playback.SetObstruction(channel, coop::voice::walls::Update(channel, local, ear, heads[channel], ignore, n, channel == due));
     }
 }
 

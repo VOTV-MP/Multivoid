@@ -327,7 +327,9 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
     if ((f.flags & coop::net::kVoiceFlagStop) != 0 || f.opusLen == 0) {
         // Burst end: reset stream state; the decoder starts the next burst fresh.
         ++ch.counts.stops;
-        if (throughGame_) coop::voice::engine_play::OnStop(static_cast<int>(&ch - channels_));
+        const int channel = static_cast<int>(&ch - channels_);
+        if (throughGame_) coop::voice::engine_play::OnStop(channel);
+        if (throughGame_ && !IsToy(channel) && streamed_[channel]) coop::voice::engine_play::OnStop(ToyOf(channel));
         ch.lastSeq = -1;
         if (ch.decoder)
             opus_decoder_ctl(static_cast<OpusDecoder*>(ch.decoder), OPUS_RESET_STATE);
@@ -379,6 +381,13 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
     ch.lastFrameMs.store(NowMs(), std::memory_order_relaxed);
 }
 
+float Playback::LevelOf(int channel) const {
+    if (!InRange(channel) || NowMs() - channels_[channel].powerMs > 100) return 0.0f;
+    float sum = 0.0f;
+    for (const float p : channels_[channel].power) sum += p;
+    return std::sqrt(sum / 5.0f);
+}
+
 void Playback::DropHeld(int channel) {
     if (!InRange(channel)) return;
     channels_[channel].bufCount = 0;
@@ -399,8 +408,19 @@ void Playback::PushPcm(Channel& ch, const int16_t* samples, int count, uint8_t f
     // The one seam where decoded audio leaves for an output: the game's own sound (voice.through_game) or the device's rings. The
     // frame's flags go with it: the engine voice's mode is decided by them, on this frame, not on the one before.
     ++((flags & coop::net::kVoiceFlagRadio) != 0 ? ch.counts.radioFrames : ch.counts.otherFrames);
+    double square = 0.0;
+    for (int i = 0; i < count; ++i) square += static_cast<double>(samples[i]) * samples[i];
+    ch.power[ch.powerAt++ % 5] = static_cast<float>(square / count / (32768.0 * 32768.0));
+    ch.powerMs = NowMs();
+    const int channel = static_cast<int>(&ch - channels_);
+    if (!IsToy(channel) && streamed_[channel]) {   // a stream: the toy says what the mouth does, as a normal voice
+        Channel& toy = channels_[ToyOf(channel)];
+        toy.whispering.store((flags & coop::net::kVoiceFlagWhisper) != 0, std::memory_order_relaxed);
+        toy.lastFrameMs.store(NowMs(), std::memory_order_relaxed);
+        PushPcm(toy, samples, count, static_cast<uint8_t>(flags & ~coop::net::kVoiceFlagRadio));
+    }
     if (throughGame_) {
-        coop::voice::engine_play::Feed(*this, static_cast<int>(&ch - channels_), samples, count, flags);
+        coop::voice::engine_play::Feed(*this, channel, samples, count, flags);
         return;
     }
     const uint64_t write = ch.ringWrite.load(std::memory_order_relaxed);
@@ -465,6 +485,8 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             gainL *= g;
             gainR *= g;
             cutoffHz = WallCutoffHz(obstruction);
+        } else if (IsToy(channel) && !ch.posValid.load(std::memory_order_relaxed)) {
+            gainL = gainR = 0.0f;   // a toy not placed yet is never heard from nowhere
         }
         const float vol = master * personVolume_[PersonOf(channel)].load(std::memory_order_relaxed);
         gainL *= vol;

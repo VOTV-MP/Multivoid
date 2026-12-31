@@ -88,6 +88,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::SavedSignalAppend:
     case ReliableKind::SavedSignalDelete:
     case ReliableKind::VoiceState:
+    case ReliableKind::ToyVoiceAsk:       // a press of a toy's voice button: the host judges it
     case ReliableKind::KerfurConvertRequest:
     case ReliableKind::PropStickState:
     case ReliableKind::DeskLogLine:
@@ -366,6 +367,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::ShotEffect:
     case ReliableKind::ChildPropBreak:
     case ReliableKind::ChairSeatState:
+    case ReliableKind::ToyVoiceState:  // what each toy's voice is: a client authors none
         return ClientAuthorship::Host;
     }
     return ClientAuthorship::NotAKind;  // a value that names no kind: refused like Host

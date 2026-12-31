@@ -1960,6 +1960,14 @@ enum class ReliableKind : uint16_t {
     // count crosses zero, both ways, and to one client at its world-ready, jammed or not. Host authored: a client's copy is
     // refused at the host's receive edge; never relayed; not pre-world. RadioJamPayload.
     RadioJam = 640,
+    // CLIENT->HOST: a player's press of a repeater toy's voice button, or a word of the speaker's machine about its
+    // recording. Never relayed; not pre-world. Late join: none, a press before the world is ready is not sent.
+    // ToyVoiceAskPayload.
+    ToyVoiceAsk = 653,
+    // HOST->CLIENTS: one toy's voice entry, to all, or to one player with why their press was refused. Host authored: a
+    // client's copy is refused; never relayed; on the props' reliable lane; not pre-world. Late join: the table at the
+    // joiner's world-ready. ToyVoiceStatePayload.
+    ToyVoiceState = 654,
 };
 
 #pragma pack(push, 1)
@@ -2341,11 +2349,14 @@ static_assert(sizeof(DeskCursorPosePacket) == 28, "DeskCursorPosePacket must be 
 // attenuation radius. Radio (bit 2) is heard by every player in the speaker's level, all alike, with no distance or pan, over static. The
 // host clears it, sent or relayed, while the server rule voice.radio_reach_all is off, so the frame is a normal voice, and
 // drops a frame that carries it while its game runs an event (coop/net/radio_relay); a stop marker carries no radio bit and
-// always passes. The speaker is the header's senderSlot.
+// always passes. Toy (bit 3) is a repeater toy's voice, on a sequence of its own per speaker and on the toy's
+// channel; it never carries the radio bit, and the host takes one only from a player whose toy plays. The speaker is the
+// header's senderSlot.
 inline constexpr int kVoiceMaxOpusBytes = 200;  // encoder hard cap (48 kbps VOIP ~ 120 B typical)
 inline constexpr uint8_t kVoiceFlagWhisper = 0x01;
 inline constexpr uint8_t kVoiceFlagStop    = 0x02;
 inline constexpr uint8_t kVoiceFlagRadio   = 0x04;
+inline constexpr uint8_t kVoiceFlagToy     = 0x08;
 struct VoiceFramePayload {
     uint8_t  flags;     // kVoiceFlag*
     uint8_t  _pad;
@@ -2377,6 +2388,29 @@ struct RadioJamPayload {
     uint8_t _pad[3];
 };
 static_assert(sizeof(RadioJamPayload) == 4, "RadioJamPayload must be 4 bytes");
+
+// The repeater toy's voice (ReliableKind::ToyVoiceAsk, ToyVoiceState): the ops, modes and reasons are those of
+// coop/voice/toy_voice_table.h.
+struct ToyVoiceAskPayload {
+    uint32_t eid;       // the toy's element
+    uint32_t serial;    // the entry's serial the sender saw; 0 = no entry
+    uint8_t  op;        // toy::Op
+    uint8_t  _pad;
+    uint16_t length;    // with Done: the recording's, tenths of a second
+};
+static_assert(sizeof(ToyVoiceAskPayload) == 12, "ToyVoiceAskPayload must be 12 bytes");
+struct ToyVoiceStatePayload {
+    uint32_t eid;
+    uint32_t serial;    // 0 = no entry
+    uint8_t  mode;      // toy::Mode; Empty ends the entry
+    uint8_t  speaker;   // toy::kNobody when none
+    uint8_t  streamer;
+    uint8_t  reason;    // toy::Reason, in the answer to one press
+    uint16_t length;    // the recording's, tenths of a second
+    uint8_t  presser;   // whose press made this state or is answered by it (a peer slot); toy::kNobody when none
+    uint8_t  _pad;
+};
+static_assert(sizeof(ToyVoiceStatePayload) == 16, "ToyVoiceStatePayload must be 16 bytes");
 
 // A wall-attach component's stick or unstick (PropStickState): the prop by key (eid as fallback)
 // and which field the Blueprint set (bit 0 frozen, bit 1 static), or 0 for an unstick. A stick

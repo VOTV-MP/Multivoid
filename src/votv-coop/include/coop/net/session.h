@@ -254,7 +254,7 @@ public:
     int  SendIntervalMs() const;  // between two samples of a stream
 
     // One received voice frame. A per-sender FIFO, not newest-wins: ordering and loss live in the
-    // payload's voice seq. senderSlot is the relay-rewritten origin.
+    // payload's voice seq. senderSlot is the relay-rewritten origin; the frame's flags say which voice.
     struct VoiceFrameMsg {
         int8_t senderSlot = -1;
         VoiceFramePayload frame{};
@@ -717,14 +717,14 @@ private:
     // the net-diag block; net thread only.
     std::atomic<uint32_t> reliableInboxPeak_{0};
 
-    // The voice inbox: per-slot fixed rings (no net-thread allocation, per-sender fairness),
-    // drop-oldest on overflow; head/tail are monotonic, tail - head <= kVoiceRingPerSlot.
+    // The voice inbox: two fixed rings a sender, the mouth's and the toy's (no net-thread allocation, per-sender
+    // fairness), drop-oldest on overflow; head/tail are monotonic, tail - head <= kVoiceRingPerSlot.
     struct VoiceSlotRing {
         VoiceFrameMsg ring[kVoiceRingPerSlot];
         uint32_t head = 0, tail = 0;
     };
     std::mutex voiceInboxMutex_;
-    VoiceSlotRing voiceRings_[kMaxPeers];
+    VoiceSlotRing voiceRings_[2 * kMaxPeers];  // [slot] the mouth's, [kMaxPeers + slot] the toy's
     RadioRelay radioRelay_;
 
     struct BulkHub;  // the bulk transfer's worker, receiver and sender across Start and Stop (session_bulk.h)
