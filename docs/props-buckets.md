@@ -274,7 +274,8 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
 - **Flamethrower** (`prop_flamethrower_C`), a state: burning from the left press to its release or a change of the hand. A
   copy sets `eff_flamethrower` and `Audio` active and leaves its tick off, so it casts no `fireRay`; the holder's ignites are
   the fire lane's.
-- **Crank flashlight** (`prop_equipment_flashlight_c_C`), a cue: each `crank` runs `crank` on the copy.
+- **Crank flashlight** (`prop_equipment_flashlight_c_C`), a cue: each `crank` turns the copy's two lamps on and plays its
+  crank fade from the start, whose end puts them out; `crank` itself would open a name tag on the viewer's screen.
 - **Judged.** A client's word goes to the host, which takes it when that slot's hand holds the tool's class, at most 8 a
   second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
 - **A joiner** is sent every lit state at its world-ready; a cue is not replayed.

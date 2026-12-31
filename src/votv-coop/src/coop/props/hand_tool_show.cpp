@@ -2,7 +2,8 @@
 //
 // prop_flamethrower_C, from its bytecode (0.9.0n): playerHandUse_LMB sets `eff_flamethrower` and `Audio` active and the
 // actor's tick on, playerHandRelease_LMB all three off; the tick runs fireRay, which ignites what it reaches.
-// prop_equipment_flashlight_c_C: each step of its held right use runs `crank`, which shows its lamp and plays a short fade.
+// prop_equipment_flashlight_c_C: each step of its held right use runs `crank`, which shows its lamps and plays a short fade,
+// then goes on to open a name tag on this screen; a mirror is given the flash's own three calls, never `crank`.
 
 #include "coop/props/hand_tool_show.h"
 
@@ -21,6 +22,8 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_timeline.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <cstdint>
@@ -59,7 +62,12 @@ void ShowFlame(void* mirror, bool on) {
         if (void* const c = Component(mirror, name)) CC::SetActive(c, on, false);
 }
 
-void ShowCrank(void* mirror) { CC::CallParamlessNamed(mirror, L"crank"); }
+// The lamps on and the fade from its start, whose own end puts them out.
+void ShowCrank(void* mirror) {
+    for (const wchar_t* name : {L"light_R", L"PointLight"})
+        if (void* const c = Component(mirror, name)) ue_wrap::engine::SetComponentVisible(c, true, false);
+    ue_wrap::engine_timeline::PlayFromStart(Component(mirror, L"timelineCrank"));
+}
 
 // The tools, by their wire id: the class, how a mirror shows the state (null: the tool has none) and how it shows a cue
 // (null: none).

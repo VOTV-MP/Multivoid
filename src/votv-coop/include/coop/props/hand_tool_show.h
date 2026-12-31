@@ -22,8 +22,8 @@ namespace coop::hand_tool_show {
 // Keep the session and register the watches on the tools' verbs and on this player's hold change. Idempotent.
 void Install(coop::net::Session* session);
 
-// A lit state is shown on a mirror built since; the host closes its window of refusals. Per frame; a peer with no state lit
-// pays one compare a slot.
+// A lit state is shown on a mirror built since, looked for each frame because nothing announces a hand copy's birth on a
+// client; the host closes its window of refusals. A peer with no state lit pays one compare a slot.
 void Tick();
 
 // A state or a cue, checked for role and length by the dispatch: the HOST's from the client in `senderSlot`, a CLIENT's from
