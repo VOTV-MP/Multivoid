@@ -305,6 +305,11 @@ well, leaving that client a gun of its own beside the host's. A client's own cop
 `coop/world/event_box_authority` is refused, so only the host's runs. `[V]` on the fork's build of the same change:
 slot 1's walk-in into its own garage box left it a gun nobody else had; after, its box was refused and it had none.
 
+Two of these boxes, `TB_event_bigmRoar` and `TB_event_paperGray`, have one key in the game's map, and the game finds an
+object by its key: both events armed one box, and a load wrote both boxes' states and targets into it. In a session every
+peer parts them once in each world, a client after its load: each activator is pointed at the box of its own name, and
+each box gets the state of its own target (`coop/world/event_box_twin`).
+
 The sixth week's flyovers, the peeping UFO (`morningUfo_C`), the Rozital mothership (`rozitBorg_C`) and the drop
 saucers (`ufoDropper_body_C`, `ufoDropper_car_C`), are spawned by the dispatcher on the host alone, and reached no
 client. They are now among its mirrored outputs, and `coop/world/flyover_sync` carries what the actor pose does not.

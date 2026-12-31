@@ -10,6 +10,7 @@
 #include "coop/world/creature_event_relay.h"  // the host's creature events, carried to every client's count
 #include "coop/world/event_active_sync.h"  // the native activeEvents registry probe
 #include "coop/world/event_box_authority.h"  // a shared event box fires on the host alone
+#include "coop/world/event_box_twin.h"  // two event boxes under one key
 #include "coop/world/event_cue_sync.h"
 #include "coop/world/event_fire_sync.h"
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
@@ -45,6 +46,7 @@ void Install(coop::net::Session& session) {
 
 void Tick(coop::net::Session& session) {
     namespace PP = coop::dev::perf_probe;
+    coop::event_box_twin::Tick(session);  // once in each world
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
       coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); coop::zero_gravity::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity
