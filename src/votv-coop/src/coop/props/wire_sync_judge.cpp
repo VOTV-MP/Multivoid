@@ -3,7 +3,8 @@
 //
 // Each ask waits in its sender's queue (one per kind, in the sender's PerSlotState, so it clears with the occupant) and is
 // served one head a frame at the lane's budget, as coop/props/prop_switch_sync does. The judge checks that the sender is
-// alive, that the wire or the ends resolve, and the sender's reach (IntentTarget::ForClientIntent): a sender with no body
+// alive, that the wire or the ends resolve, that a draw's sender holds the wire tool (a cut needs none: it is the wire's own
+// menu action), and the sender's reach (IntentTarget::ForClientIntent): a sender with no body
 // here yet waits at its queue head, every other miss refuses. The host runs the verb inside the asker's
 // requester-feedback scope, and its result reaches every peer by the lane's own words (WireBorn, WireCut). A refusal is
 // counted by reason and said once per sender per kRefusalSayMs; a cut of a wire the host no longer has is answered with
@@ -17,6 +18,7 @@
 #include "coop/net/intent_queue.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_history.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 #include "coop/requester_feedback/requester_feedback.h"
@@ -32,8 +34,13 @@ namespace RF = coop::requester_feedback;
 
 // The lane's reach: the use trace's length, mainPlayer's armLength, 200 by default; the authority adds the target's bounds
 // and its allowance for a puppet's pose lagging its sender. A wire is drawn at the release's aim, so its second end is
-// the one within reach; the first was within reach at the press, which the host did not see.
+// the one within reach; the first was within reach at the press, which the host did not see, and it keeps no distance
+// bound: the game's tool has none, and the player walks between the press and the release.
 constexpr float kReachUU = 200.f;
+// The hand a draw needs: the wire tool in the sender's hand, or put away within build_place's window for a tool whose act
+// may still be in flight.
+constexpr const wchar_t* kWireTool = L"prop_wire_C";
+constexpr uint64_t kToolWindowMs = 10000;
 // A release or a cut is a few a second at the most from an honest sender: the bound is felt only by a stalled or flooding
 // client, and past it an ask waits in its queue.
 constexpr N::IntentBudget kBudget{6.0f, 6.0f};
@@ -58,7 +65,7 @@ void Refuse(uint8_t slot, Why why) {
         UE_LOGW("wire_sync: HOST slot %u's ask refused -- %s (#%u this session)", static_cast<unsigned>(slot), WhyName(why),
                 g_counts.refused);
     }
-    if (why == Why::OutOfReach || why == Why::NoPlace || why == Why::NotMade) RF::Deny(*g_session, slot);
+    if (why == Why::OutOfReach || why == Why::NoPlace || why == Why::NotMade || why == Why::NoTool) RF::Deny(*g_session, slot);
 }
 
 // The sender's reach to an actor its ask named: Ok, a wait (no body yet), or the refusal it is.
@@ -82,6 +89,7 @@ N::Served ServeAsk(uint8_t slot, const N::WireAskPayload& p) {
     if (IsDead(slot)) return Refused(slot, Why::Dead);
     void* const last = EndActor(p.b);
     if (!EndActor(p.a) || !last) return Refused(slot, Why::NoEnd);
+    if (!coop::hand_history::HeldWithin(slot, kWireTool, kToolWindowMs, N::NowMs())) return Refused(slot, Why::NoTool);
     const Reach r = ReachOf(slot, last);
     if (r != Reach::Ok) return r == Reach::Wait ? N::Served::Wait : N::Served::Done;
     void* wire = nullptr;

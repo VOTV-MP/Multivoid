@@ -10,9 +10,11 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_hand.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/save_key.h"
 #include "coop/props/wire_sync.h"
@@ -113,6 +115,18 @@ bool Cut(void* wire) {
 
 // ---- the guest ----
 
+// The wire tool into the guest's hand, which the host asks of a draw: `ok held` once the take is announced, `ok empty` for
+// the red arm, which draws with an empty hand.
+std::string GuestTool() {
+    if (CF::ResolveEnum(coop::config_registry::rows::wire_red) == "hand") return "ok empty";
+    bool taken = false;
+    TU::OnGT([&] { taken = coop::dev::drill_hand::TakeIntoHandNow(L"wire", L"prop_wire_C"); });
+    if (!taken) return "INVALID the guest could not take the wire tool";
+    if (!TU::Poll("the guest's wire tool to be announced", 30, [] { return coop::hand_item::OwnAnnounced(L"prop_wire_C"); }))
+        return "INVALID the guest's wire tool was never announced";
+    return "ok held";
+}
+
 std::string GuestDraw(uint32_t fromA, uint32_t a, uint32_t b) {
     if (!TU::Poll("the copies of the ends", 30, [&] { return PropOf(a) && PropOf(b) && (!fromA || WiresOf(fromA, a).wire); }))
         return "INVALID the copies of the ends never stood on the guest";
@@ -173,6 +187,7 @@ std::string RunCommand(int, const std::string& command) {
     unsigned a = 0, b = 0, c = 0;
     sscanf_s(command.c_str(), "%15s %u %u %u", verb, static_cast<unsigned>(sizeof(verb)), &a, &b, &c);
     const std::string v = verb;
+    if (v == "tool") return GuestTool();
     if (v == "draw") return GuestDraw(0, a, b);
     if (v == "chain") return GuestDraw(a, b, c);
     if (v == "holds") return Holds(a, b, static_cast<int>(c));
@@ -279,6 +294,11 @@ void Play() {
     Ends e;
     if (!StandAll(&DS::Puppet, e)) return;
     ::Sleep(2 * kSettleMs);  // they come to rest on both games
+    std::string hand;
+    if (TU::Ask("tool", 60, hand) != TU::Answer::Ok) return;
+    if (hand == "held" && !TU::Poll("the guest's wire tool in the host's view", 30,
+                                    [] { return coop::hand_item::HeldClassIs(1, L"prop_wire_C"); }))
+        return TU::Invalid("the guest's wire tool never reached the host");
     if (!GuestDraws("draw", TU::Text("draw %u %u", e.battery, e.one), e.battery, e.one)) return;
 
     TU::StepIs("host-draw");

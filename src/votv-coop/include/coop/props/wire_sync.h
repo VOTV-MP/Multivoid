@@ -2,9 +2,9 @@
 // A wire (wire_C, an actor_save keyed actor, not a prop) is drawn with the wire tool between two props, a building
 // piece or another wire's end. The host makes every wire: a client's drawing is taken down where it ends and asked
 // (WireAsk), the host's own and every granted one go to all as WireBorn with the save key, and a client's cut is refused
-// on its copy and asked (WireCut). The host judges each ask per sender: alive, the wire or the ends here, the reach. A
-// joiner gets every wire drawn in the host's world and every cut of this session at its world-ready. The circuit a wire carries still runs on each
-// machine by itself.
+// on its copy and asked (WireCut). The host judges each ask per sender: alive, the wire or the ends here, the reach, and
+// for a draw the wire tool in the sender's hand (a cut is anyone's). A joiner gets every wire drawn in the host's world
+// and every cut of this session at its world-ready. The circuit a wire carries still runs on each machine by itself.
 
 #pragma once
 
@@ -40,6 +40,7 @@ enum class Why : uint8_t {
     OutOfReach,  // the target is out of the sender's reach
     NoPlace,     // the target's place does not read, so its reach cannot be measured
     NotMade,     // the wire's own attach took it down
+    NoTool,      // a draw, and the sender's hand holds no wire tool and held none within the window
     Count
 };
 const char* WhyName(Why w);

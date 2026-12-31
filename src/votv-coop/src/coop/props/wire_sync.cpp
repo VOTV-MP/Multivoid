@@ -333,6 +333,7 @@ const char* WhyName(Why w) {
     case Why::QueueFull:  return "the sender's queue is full";
     case Why::BadField:   return "a field is out of its range";
     case Why::NoEnd:      return "a wire's end names nothing here";
+    case Why::NoTool:     return "the sender's hand holds no wire tool";
     case Why::NoWire:     return "no wire answers to the key";
     case Why::OutOfReach: return "the target is out of the sender's reach";
     case Why::NoPlace:    return "the target's place does not read, so its reach cannot be measured";

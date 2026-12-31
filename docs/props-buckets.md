@@ -255,7 +255,8 @@ one on the drawer's machine alone, and a cut ended one there alone. Now (`coop/p
 - **Cut.** Every action of a wire's menu destroys it. A client's is refused on its copy and asked (`WireCut`, 572); the host's
   cut goes to all. A wire whose end is destroyed ends itself on every machine, so nothing is sent.
 - **Judged.** Per sender: alive, both ends or the wire here, and the second end or the wire within the use trace's reach (200 cm,
-  the authority's allowances on top). The first end was in reach at the press, which the host did not see.
+  the authority's allowances on top). A draw also asks the wire tool in the sender's hand, or put away in the last 10 s; a cut
+  is anyone's. The first end keeps no distance bound: the game has none, and the player walks between the ends.
 - **A joiner.** A save keeps a wire's class, place and key, and neither of its ends, so a joiner loads every wire loose. The host
   keys and keeps each wire as it is drawn, before anyone comes too. At its world-ready a joiner is told every key cut this session
   and every wire that stands: its loose copy is made again on the host's ends. A wire the host itself loaded from a save is loose
