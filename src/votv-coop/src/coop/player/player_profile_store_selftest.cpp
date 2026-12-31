@@ -51,7 +51,7 @@ void Following(const fs::path& root, int& passed, int& total) {
         Case c = Make(root, L"reused");
         c.PutSet(L"M", "live");
         c.PutSet(L"M_SUB_0", "stranger");
-        check(sets::Bring(c.at, L"M", L"M_SUB_0", How::Follow, false) &&
+        check(sets::Bring(c.at, L"M", L"M_SUB_0", How::Follow, {}) &&
                   c.All() == Files{"M/" + kName + "=live", "M_SUB_0.kept-/" + kName + "=stranger",
                                    "M_SUB_0/" + kName + "=live"} &&
                   c.KindOf(L"M") == Kind::Whole && c.KindOf(L"M_SUB_0") == Kind::Whole,
@@ -61,17 +61,17 @@ void Following(const fs::path& root, int& passed, int& total) {
         Case c = Make(root, L"empty");
         c.PutRecord(L"s1", "state=whole\ncut=1\n");
         c.PutSet(L"s2", "stranger");
-        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) &&
                   c.All() == Files{"s2.kept-/" + kName + "=stranger"} && c.KindOf(L"s2") == Kind::Whole,
               "an empty old folder does not stop a follow, or loses what was there");
     }
     {
         Case c = Make(root, L"no-file");
         c.PutSet(L"s2", "there");
-        check(!sets::Bring(c.at, L"nowhere", L"s2", How::Follow, false) && c.All() == Files{"s2/" + kName + "=there"} &&
+        check(!sets::Bring(c.at, L"nowhere", L"s2", How::Follow, {}) && c.All() == Files{"s2/" + kName + "=there"} &&
                   c.KindOf(L"s2") == Kind::Legacy,
               "a folder that is no set is copied from");
-        check(sets::Bring(c.at, L"", L"s2", How::Follow, false) && c.All() == Files{"s2.kept-/" + kName + "=there"} &&
+        check(sets::Bring(c.at, L"", L"s2", How::Follow, {}) && c.All() == Files{"s2.kept-/" + kName + "=there"} &&
                   c.KindOf(L"s2") == Kind::Whole,
               "a world with no file yet does not clear the name it is saved to");
     }
@@ -80,7 +80,7 @@ void Following(const fs::path& root, int& passed, int& total) {
         c.PutSet(L"s1", "v2");
         c.PutRecord(L"s2", "state=whole\ncut=1\n");
         c.PutSet(L"s2", "v1");
-        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, true) &&
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, "1") &&
                   c.All() == Files{"s1/" + kName + "=v2", "s2/" + kName + "=v2"},
               "the world's own folder is not updated in place");
     }
@@ -89,7 +89,7 @@ void Following(const fs::path& root, int& passed, int& total) {
         c.PutSet(L"s1", "v2");
         c.PutRecord(L"s2", "state=whole\ncut=1\n");
         c.PutSet(L"s2", "v1");
-        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) &&
                   c.All() == Files{"s1/" + kName + "=v2", "s2.kept-/" + kName + "=v1", "s2/" + kName + "=v2"},
               "another world's file is written over");
     }
@@ -101,7 +101,7 @@ void Following(const fs::path& root, int& passed, int& total) {
         const std::string original = files::FileText({1, 2, 3}, "n");  // a kept original is a profile file
         Put(c.Slot(L"s1") / kOriginalFile, original.c_str());
         Put(c.Slot(L"s2") / kUnread, "theirs");
-        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) &&
                   c.All() == Files{"s1/" + kUnreadBak + "=mine-bak", "s1/" + kUnread + "=mine", "s1/" + kName + "=live",
                                    "s1/" + kOriginal + "=" + original, "s2/" + kUnreadBak + "=mine-bak",
                                    "s2/" + kUnread + "=theirs", "s2/" + kName + "=live", "s2/" + kOriginal + "=" + original},
@@ -113,9 +113,9 @@ void Following(const fs::path& root, int& passed, int& total) {
         c.PutSet(L"s1", "live");
         c.PutSet(L"s2", "stranger");
         c.at.stopAfter = step;
-        const bool stopped = !sets::Bring(c.at, L"s1", L"s2", How::Follow, false) && c.KindOf(L"s2") == Kind::Behind;
+        const bool stopped = !sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) && c.KindOf(L"s2") == Kind::Behind;
         c.at.stopAfter = 0;
-        check(stopped && sets::Bring(c.at, L"s1", L"s2", How::Follow, false) && c.KindOf(L"s2") == Kind::Whole &&
+        check(stopped && sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) && c.KindOf(L"s2") == Kind::Whole &&
                   c.All() == Files{"s1/" + kName + "=live", "s2.kept-/" + kName + "=stranger", "s2/" + kName + "=live"},
               "a set brought in two goes does not end as in one");
     }
@@ -126,9 +126,9 @@ void Following(const fs::path& root, int& passed, int& total) {
         c.PutRecord(L"s2", "state=whole\ncut=9\n");
         c.PutSet(L"s2", "branch");
         c.at.stopAfter = 1;
-        const bool stopped = !sets::Bring(c.at, L"s1", L"s2", How::Follow, true);
+        const bool stopped = !sets::Bring(c.at, L"s1", L"s2", How::Follow, "9");
         c.at.stopAfter = 0;
-        check(stopped && sets::Bring(c.at, L"s1", L"s2", How::Follow, true) &&
+        check(stopped && sets::Bring(c.at, L"s1", L"s2", How::Follow, "9") &&
                   c.All() == Files{"s1/" + kName + "=live", "s2.kept-/" + kName + "=branch", "s2/" + kName + "=live"},
               "a try made again writes over a set that was not this world's");
     }
@@ -138,11 +138,11 @@ void Following(const fs::path& root, int& passed, int& total) {
         c.PutRecord(L"s2", "state=whole\ncut=1\n");
         c.PutSet(L"s2", "old");
         const HANDLE held = Hold(c.Slot(L"s2") / kGuidFile, FILE_SHARE_READ);
-        check(held != INVALID_HANDLE_VALUE && !sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+        check(held != INVALID_HANDLE_VALUE && !sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) &&
                   c.KindOf(L"s2") == Kind::Behind && c.All() == Files{"s1/" + kName + "=new", "s2/" + kName + "=old"},
               "a file another program holds does not leave the folder marked behind");
         if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
-        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, false) && c.KindOf(L"s2") == Kind::Whole &&
+        check(sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) && c.KindOf(L"s2") == Kind::Whole &&
                   c.All() == Files{"s1/" + kName + "=new", "s2.kept-/" + kName + "=old", "s2/" + kName + "=new"},
               "a folder left behind is not finished by the next try");
     }
@@ -298,7 +298,7 @@ void Loading(const fs::path& root, int& passed, int& total) {
         c.PutSet(L"s2", "there");
         const HANDLE held = Hold(c.Slot(L"s2") / record::kFileName, 0);
         check(held != INVALID_HANDLE_VALUE && sets::Resolve(c.at, L"s2") == Resolved::Failed &&
-                  !sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
+                  !sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) &&
                   c.All() == Files{"s1/" + kName + "=live", "s2/" + kName + "=there"},
               "a folder whose record cannot be opened is read or written");
         if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
@@ -374,8 +374,8 @@ void Saving(const fs::path& root, int& passed, int& total) {
         check(held != INVALID_HANDLE_VALUE && sets::Forget(c.at, L"s1") == 0 && sets::LeftAlone(c.at, L"s1") &&
                   sets::Dir(c.at, L"s1").empty() && c.KindOf(L"s1") == Kind::Strangers,
               "a set a new save cannot move is still read under its name");
-        check(!sets::Bring(c.at, L"s1", L"s2", How::Follow, false) &&
-                  !sets::Bring(c.at, L"", L"s1", How::Follow, false) && sets::Resolve(c.at, L"s1") == Resolved::NoSet &&
+        check(!sets::Bring(c.at, L"s1", L"s2", How::Follow, {}) &&
+                  !sets::Bring(c.at, L"", L"s1", How::Follow, {}) && sets::Resolve(c.at, L"s1") == Resolved::NoSet &&
                   c.All() == old,
               "a folder left alone is copied from or written into");
         if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);

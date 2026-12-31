@@ -1,7 +1,8 @@
 // coop/player/player_profile_world.cpp -- see player_profile_world.h.
 
 #include "player_profile_world.h"
-#include "player_profile_files.h"  // co-located: what a profile file is
+#include "player_profile_files.h"   // co-located: what a profile file is
+#include "player_profile_record.h"  // co-located: what a folder says about itself
 
 #include "ue_wrap/core/log.h"
 
@@ -46,20 +47,29 @@ void World::Enter(uint32_t serial, const std::wstring& loaded) {
     if (!loaded.empty()) owed_.Adopt(loaded, serial);  // what is owed to the loaded file is this world's
 }
 
-bool World::IsMine(const std::wstring& slot) const {
-    for (const std::wstring& one : mine_)
-        if (sets::SameSlot(one, slot)) return true;
-    return false;
+std::string World::CutOf(const std::wstring& slot) const {
+    for (const Mine& one : mine_)
+        if (sets::SameSlot(one.slot, slot)) return one.cut;
+    return {};
 }
 
-void World::AddMine(const std::wstring& slot) {
-    if (!IsMine(slot)) mine_.push_back(slot);
+bool World::Vouches(const sets::Slots& at, const std::wstring& slot) const {
+    const std::string cut = CutOf(slot);
+    if (cut.empty()) return false;
+    const record::Folder folder = record::Look(sets::Dir(at, slot), at.quiet);
+    return folder.kind == record::Kind::Whole && folder.record.cut == cut;
+}
+
+void World::Vouch(const sets::Slots& at, const std::wstring& slot) {
+    DropMine(slot);
+    const record::Folder folder = record::Look(sets::Dir(at, slot), at.quiet);
+    if (folder.kind == record::Kind::Whole) mine_.push_back(Mine{slot, folder.record.cut});
 }
 
 // The name's folder is no longer this world's own: its namesakes are moved aside, not replaced, from here on.
 void World::DropMine(const std::wstring& slot) {
     for (auto it = mine_.begin(); it != mine_.end();) {
-        if (sets::SameSlot(*it, slot)) it = mine_.erase(it);
+        if (sets::SameSlot(it->slot, slot)) it = mine_.erase(it);
         else ++it;
     }
 }
@@ -85,7 +95,8 @@ bool World::Ready(const sets::Slots& at, bool now) {
         }
         if (done == sets::Resolved::Ready) {
             setSlot_ = loaded_;
-            AddMine(loaded_);
+            sets::BeginCut(asked, loaded_, /*writesProfiles=*/false);  // an older build's folder gets its record
+            Vouch(asked, loaded_);
             news_ = sets::Untold(at, loaded_);
         }
     }
@@ -97,13 +108,13 @@ bool World::Ready(const sets::Slots& at, bool now) {
 // last written, setSlot_ moves to it only when the whole set is there.
 bool World::Follow(const sets::Slots& at, const std::wstring& written) {
     if (!sets::SameSlot(written, setSlot_)) {
-        if (!sets::Bring(at, setSlot_, written, sets::How::Follow, IsMine(written))) {
+        if (!sets::Bring(at, setSlot_, written, sets::How::Follow, CutOf(written))) {
             followOwed_ = true;
             Mark(at, setSlot_, written);
             return false;
         }
         setSlot_ = written;
-        AddMine(written);
+        Vouch(at, written);
     }
     owed_.Unmark(written);
     followOwed_ = false;
@@ -160,7 +171,12 @@ void World::Retry(const sets::Slots& at, bool ours) {
             now.live = last_;
             now.ready = resolved_ && !followOwed_ && sets::SameSlot(setSlot_, last_);
         }
+        // A write of ours gives a folder a new id: what was this world's before the write stays so after it.
+        std::vector<std::wstring> own;
+        for (const Mine& one : mine_)
+            if (Vouches(quiet, one.slot)) own.push_back(one.slot);
         if (owed_.Retry(quiet, now).ended) lost_ = true;
+        for (const std::wstring& slot : own) Vouch(quiet, slot);
     }
     Settle();
 }
@@ -215,10 +231,11 @@ size_t World::Cut(const sets::Slots& at, const std::wstring& written, std::vecto
     } else {
         // The folder's record stands beside every counted save, one with nothing to cut among them; profiles go under a
         // new id, so no state of the folder passes for the one before.
+        const bool own = Vouches(at, setSlot_);  // a folder another has written since is not taken back by writing into it
         const bool due = owed_.Owes(written);
         if (due) done = owed_.Drain(at, written);
         const bool recorded = due ? !owed_.Owes(written) : sets::BeginCut(at, setSlot_, false);
-        if (recorded || done) AddMine(setSlot_);
+        if (own) Vouch(at, setSlot_);
         if (!recorded) {
             nextOwedTry_ = Clock::now() + kRetryAfter;
             if (!sets::Dir(at, setSlot_).empty())

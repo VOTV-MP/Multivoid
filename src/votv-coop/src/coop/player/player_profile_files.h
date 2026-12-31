@@ -50,8 +50,9 @@ Read ReadProfile(const std::filesystem::path& file, std::vector<uint8_t>& outBlo
 // The text of a profile file holding `blob`.
 std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJson);
 
-// Writes the profile `blob` as `file`: the last file there that reads is first kept as its .bak (one that does not read
-// must not take the good copy's place), both written atomically and to disk. `why` says a failure.
+// Writes the profile `blob` as `file`: the file there is first kept as its .bak, or, when it does not read, moved to a
+// .unread- name (it must not take the good copy's place, and is not written over); both writes are atomic and to disk.
+// Fails, with `why`, when the file there cannot be opened, or its copy or its move cannot be made.
 bool WriteProfile(const std::filesystem::path& file, const std::vector<uint8_t>& blob, const std::string& nickJson,
                   std::string& why);
 

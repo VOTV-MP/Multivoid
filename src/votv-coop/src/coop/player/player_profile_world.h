@@ -82,8 +82,11 @@ private:
     // The name holds another save's folder from here on.
     void Release(const std::wstring& slot);
     void Settle();
-    bool IsMine(const std::wstring& slot) const;
-    void AddMine(const std::wstring& slot);
+    // The record id this world left in the folder of `slot`, "" for none; whether the folder still has it; taking the id
+    // it has now as this world's own; and forgetting it.
+    std::string CutOf(const std::wstring& slot) const;
+    bool Vouches(const sets::Slots& at, const std::wstring& slot) const;
+    void Vouch(const sets::Slots& at, const std::wstring& slot);
     void DropMine(const std::wstring& slot);
 
     const std::wstring lockScope_;
@@ -98,7 +101,13 @@ private:
     bool followOwed_ = false;   // the set did not reach the file last written
     bool followHasSet_ = false; // and there are stored profiles that did not go with it
     std::chrono::steady_clock::time_point nextTry_{};
-    std::vector<std::wstring> mine_;  // the folders this world brought or cut: their namesakes are its own to replace
+    // The folders this world brought or cut, each with the record id it left there. While a folder has that id its
+    // namesakes are this world's own to replace.
+    struct Mine {
+        std::wstring slot;
+        std::string cut;
+    };
+    std::vector<Mine> mine_;
     std::wstring news_;               // the save the set was taken from, not yet told to the host
 
     // What a counted save froze that has not reached its file.

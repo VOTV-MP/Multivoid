@@ -7,6 +7,10 @@
 #include "coop/session/player_handshake.h"  // IsValidGuid
 #include "ue_wrap/core/log.h"
 
+#define WIN32_LEAN_AND_MEAN
+#define NOMINMAX
+#include <windows.h>
+
 #include <chrono>
 #include <cstdio>
 #include <cwctype>
@@ -95,6 +99,25 @@ Keep KeepAs(const fs::path& kept, const std::string& text, const std::vector<uin
     if (ParseBlobFile(kept, there) && there == blob) return Keep::Already;
     why = "its name holds another profile, or a file that does not read";
     return Keep::Other;
+}
+
+// Moves a file that did not read to <name>.unread-<seconds>, a name nothing has: its bytes stay for a person to rescue,
+// and the profile is written beside them, never over them.
+bool SetUnread(const fs::path& file, std::string& why) {
+    long long stamp = std::chrono::duration_cast<std::chrono::seconds>(
+        std::chrono::system_clock::now().time_since_epoch()).count();
+    for (int tries = 0; tries < 100; ++tries, ++stamp) {
+        const fs::path aside = fs::path(file).concat(L".unread-" + std::to_wstring(stamp));
+        if (::MoveFileExW(file.c_str(), aside.c_str(), 0)) {  // no replace: a name in use is left alone
+            UE_LOGW("player_profile: '%s' did not read -- kept as '%s', a new one is written",
+                    ue_wrap::log::Text(file.wstring()).c_str(), ue_wrap::log::Text(aside.wstring()).c_str());
+            return true;
+        }
+        const DWORD e = ::GetLastError();
+        if (e != ERROR_ALREADY_EXISTS && e != ERROR_FILE_EXISTS) break;
+    }
+    why = "the file there does not read and could not be moved aside";
+    return false;
 }
 
 }  // namespace
@@ -218,9 +241,25 @@ std::string FileText(const std::vector<uint8_t>& blob, const std::string& nickJs
 
 bool WriteProfile(const fs::path& file, const std::vector<uint8_t>& blob, const std::string& nickJson, std::string& why) {
     std::vector<uint8_t> good;
-    std::string last;
-    if (ParseBlobFile(file, good) && Slurp(file, last))
-        atomic_file::Write(fs::path(file).concat(L".bak"), last, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
+    const Read there = ReadBlobFile(file, good);
+    if (there == Read::CannotOpen) {
+        why = "the file there cannot be opened";  // never replaced: nobody knows what it holds
+        return false;
+    }
+    if (there == Read::Bad && !SetUnread(file, why)) return false;
+    if (there == Read::Ok) {
+        std::string last;
+        if (!Slurp(file, last)) {
+            why = "the file there cannot be opened";
+            return false;
+        }
+        const atomic_file::Result kept =
+            atomic_file::Write(fs::path(file).concat(L".bak"), last, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
+        if (!kept.ok()) {
+            why = "the copy of the file there could not be made: " + atomic_file::Describe(kept);
+            return false;
+        }
+    }
     const atomic_file::Result r =
         atomic_file::Write(file, FileText(blob, nickJson), atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
     if (!r.ok()) why = atomic_file::Describe(r);

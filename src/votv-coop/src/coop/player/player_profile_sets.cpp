@@ -219,7 +219,7 @@ Resolved Adopt(const Slots& at, const std::wstring& slot) {
         if (walk) return Resolved::Failed;
     }
     const std::wstring& from = older.empty() ? newer : older;
-    if (!Bring(at, from, slot, from.empty() ? How::Follow : How::Adoption, false)) return Resolved::Failed;
+    if (!Bring(at, from, slot, from.empty() ? How::Follow : How::Adoption, {})) return Resolved::Failed;
     if (!from.empty() && !at.quiet)
         UE_LOGI("player_profile: the save '%s' had no stored inventories of its own -- they were taken from '%s'",
                 ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(from).c_str());
@@ -262,7 +262,7 @@ bool LeftAlone(const Slots& at, const std::wstring& slot) {
 // A save name's file now holds THIS world, so the folder beside it has to hold this world's set and nothing else. The
 // record says `behind` from before the first file is touched until the last one is on disk, so a failure or a kill at any
 // point leaves a folder that is read as nobody's set, and the same steps run again.
-bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, How how, bool mine) {
+bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, How how, const std::string& ownCut) {
     if (SameSlot(from, to)) return true;
     if (!OneComponent(to) || at.folder.empty() || (!from.empty() && !OneComponent(from))) return false;
     const fs::path toDir = at.folder / to;
@@ -310,7 +310,7 @@ bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, Ho
     if (at.stopAfter == 2) return false;
 
     // 3: every profile there that is not the set's own is moved aside.
-    const bool replace = mine && IsSet(was.kind);
+    const bool replace = !ownCut.empty() && was.kind == Kind::Whole && was.record.cut == ownCut;
     std::vector<fs::path> others;
     for (const fs::path& file : there) {
         if (!IsProfile(file)) continue;
@@ -360,14 +360,14 @@ Resolved Resolve(const Slots& at, const std::wstring& slot) {
             same = source.kind == Kind::Whole && source.record.cut == r.cut;
         }
         if (same)
-            return Bring(at, r.from, slot, r.adopt ? How::Adoption : How::Follow, false) ? Resolved::Ready
+            return Bring(at, r.from, slot, r.adopt ? How::Adoption : How::Follow, {}) ? Resolved::Ready
                                                                                         : Resolved::Failed;
     }
     return Adopt(at, slot);
 }
 
 bool Duplicate(const Slots& at, const std::wstring& from, const std::wstring& to) {
-    return Resolve(at, from) == Resolved::Ready && Bring(at, from, to, How::Follow, /*mine=*/false);
+    return Resolve(at, from) == Resolved::Ready && Bring(at, from, to, How::Follow, /*ownCut=*/{});
 }
 
 record::Record LineFor(const Slots& at, const std::wstring& source) {
