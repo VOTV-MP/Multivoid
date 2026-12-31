@@ -70,8 +70,6 @@
 #include "coop/config/config_registry_rows_dev_ufo.inc"
 // The killer wisp hunt's drill and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_wisp_hunt.inc"
-// The device alerts' drill and red arm: their own file, one concept.
-#include "coop/config/config_registry_rows_dev_alert.inc"
 // The coloured wisps' drill and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_wisp.inc"
 // The creature births' drill and red arms: their own file, one concept.
@@ -346,9 +344,7 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_join_pose.inc"
 // The flesh rain drill and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_flesh_rain.inc"
-// The drill of the box before a SAT console, and its red: their own file, one concept.
-#include "coop/config/config_registry_rows_dev_sat_box.inc"
-// The drill of the SAT console lines that only print, and its red: their own file, one concept.
-#include "coop/config/config_registry_rows_dev_sat_print.inc"
+// The SAT consoles' drill and the red arms of what it judges: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_console.inc"
 // The drill of a failed thread or mutex call under Wine: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_wine.inc"

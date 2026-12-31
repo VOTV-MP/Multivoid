@@ -2,7 +2,10 @@
 # per line. Included by sources_dev.cmake, whose VOTVCOOP_DEV_SOURCES they join.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
-    src/coop/dev/alert_drill.cpp
+    src/coop/dev/console_drill.cpp
+    src/coop/dev/console_drill_alert.cpp
+    src/coop/dev/console_drill_box.cpp
+    src/coop/dev/console_drill_print.cpp
     src/coop/dev/desk_crossing_drill.cpp
     src/coop/dev/desk_dial_drill.cpp
     src/coop/dev/desk_ping_drill.cpp
@@ -25,11 +28,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/laptop_tab_drill.cpp
     src/coop/dev/laptop_tab_drill_steps.cpp
     src/coop/dev/physmods_drill.cpp
-    src/coop/dev/sat_box_drill.cpp
     src/coop/dev/sat_console_drill.cpp
     src/coop/dev/sat_console_drill_holds.cpp
-    src/coop/dev/sat_print_drill.cpp
-    src/coop/dev/server_alert_drill.cpp
     src/coop/dev/server_drill.cpp
     src/coop/dev/server_upgrade_drill.cpp
 )

@@ -344,8 +344,8 @@ or used (`coop/interactables/sat_console_box`; another player's step before a co
 this machine, where the game would name that console on this terminal): that console's lines, then
 whatever this machine prints itself after them; moving to another console shows that console's lines
 and state. The world's broken-device alerts are the host's: each prints once on every player's
-terminal, whichever console it shows, and stays in the ROOT console's lines (`alert_drill`; red
-`alert_terminal_off`).
+terminal, whichever console it shows, and stays in the ROOT console's lines (`console_drill`, its
+alert part; red `alert_terminal_off`).
 A line runs only once its console's terminal is idle and set to the dish, name and panel the line
 carried; a busy console answers it busy, and a dish or a named panel the host cannot resolve, or an
 init that fails, answers it err rather than running it against another context. A line is never

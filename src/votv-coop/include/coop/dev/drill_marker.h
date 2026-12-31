@@ -82,7 +82,7 @@ enum class Tag : uint16_t {
     kSoap = 66,          // the soap drill: the host's bar eid and go, the client's count after each use (its number in the top byte)
     kNotebookDrop = 67,  // the notebook drill's drop arm: both peers' step words, the word in the top byte
     kPileTwin = 68,      // the pile twin drill: each peer's step word, the word in the top byte, a count below it
-    kServerAlert = 69,   // the server alert drill: the host's word behind its cue, each client's word on its console's alarm
+    kConsole = 69,       // the console drill: a step's word in the top byte, the sender's slot below it, a value in the low half
     kCount = 70,
 };
 
