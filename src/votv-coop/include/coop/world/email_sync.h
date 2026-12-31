@@ -37,6 +37,8 @@ void Install(coop::net::Session* session);
 void CaptureJoinSnapshot(int peerSlot);
 void CancelJoinSnapshot(int peerSlot);
 void QueueConnectBroadcastForSlot(int peerSlot);
+// HOST: `peerSlot`'s snapshot is taken and its seed still to come, so a row added now rides the seed.
+bool JoinSnapshotCaptured(int peerSlot);
 // Whether the lane has settled against a count-stable email array, so a row added now is a row of
 // this world and not one the load is still filling in. Game thread.
 bool Settled();
@@ -45,6 +47,15 @@ bool Settled();
 size_t WaitingRows();
 // The deletes this lane's pen holds for a row that has not come. Game thread.
 size_t HeldDeletes();
+// The polls that ran to their end with no send refused, over the process: once it rises on the host, what the list
+// held is on the wire. Game thread.
+uint64_t PollsSent();
+// Whether a joiner's seed waits for the list. Game thread.
+bool SeedOwedToAny();
+// The rows the list held that the shadow had not met when the last flush ran, and the rows gone from it that the
+// shadow still held; 0 for a flush that found the list away. Game thread.
+int32_t RowsMetInFlush();
+int32_t RemovalsMetInFlush();
 
 // Slot teardown (roster row transition): drop the leaver's half-assemblies +
 // seed bracket so a recycled occupant can never inherit them.

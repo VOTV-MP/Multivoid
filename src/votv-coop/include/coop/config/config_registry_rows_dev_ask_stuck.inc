@@ -4,7 +4,7 @@
 
 CFG_ENUM(ask_stuck_drill, "ask_stuck_drill", "dev", "off",
     "off|ready|reservation|body|contents|gate|again|swap|turns|switches|pause_signals|pause_mails|pause_host|"
-    "pause_rejoin",
+    "pause_rejoin|seed",
     "VOTVCOOP_ASK_STUCK_DRILL",
     "Drill, which host-side cause leaves a guest's asks to take without an answer; set on BOTH peers, to the same value. "
     "The host puts six crowbars in front of the guest, the guest pockets one, then asks for four more while the cause is "
@@ -30,8 +30,14 @@ CFG_ENUM(ask_stuck_drill, "ask_stuck_drill", "dev", "off",
     "row_pen_edge_off is the red of pause_host. pause_rejoin: as pause_host until the guest leaves; the host keeps the "
     "rows, the guest joins it again and waits for rows 1..256 once each, the host lets go, and PASS is both lists "
     "still 1..256 once each; row_pen_forward_off is its red. again also saves three signals in the host's "
-    "loaded slot before it leaves, and the host says what its lane sent as new after the load. Ends on rig: "
-    "VERDICT ask-stuck PASS|FAIL|INVALID. On a fresh host world: it MUTATES it.")
+    "loaded slot before it leaves, and the host says what its lane sent as new after the load. seed: what a joiner is "
+    "told of the host's lists, with no crowbar. The host makes 256 signals and 60 mails, the guest leaves and joins "
+    "again, and rows are made and removed (every number ending in 3) from its cut until four polls after it is ready: "
+    "the guest must hold each row once and no removed one. Then the guest's own signals and a removed mail wait on the "
+    "host, it leaves and joins again, and between its cut and its ready the host changes its lists and holds them "
+    "away: the guest must get everything once the lists are back, the meadow database too; join_seed_flush_off and "
+    "join_seed_owed_off are its reds. Ends on rig: VERDICT ask-stuck PASS|FAIL|INVALID. On a fresh host world: it "
+    "MUTATES it.")
 CFG_FLAG(row_pen_edge_off, "row_pen_edge_off", "dev", false, "VOTVCOOP_ROW_PEN_EDGE_OFF",
     "Developer red arm of the ask drill's pause_host: never set (HOST). 1 makes the signal lane clear its pen when the "
     "host's last guest leaves too, as at a session's end, so the guest's rows are lost and the arm must FAIL with "
@@ -44,6 +50,13 @@ CFG_FLAG(row_pen_not_now, "row_pen_not_now", "dev", false, "VOTVCOOP_ROW_PEN_NOT
     "Developer red arm of the hostile drill's signal_park: never set (HOST). 1 makes the signal lane answer \"not now\" "
     "where the game refused a row, so the refused row waits in the lane and the drill must FAIL with "
     "\"a refused row waited in the lane\".")
+CFG_FLAG(join_seed_flush_off, "join_seed_flush_off", "dev", false, "VOTVCOOP_JOIN_SEED_FLUSH_OFF",
+    "Developer red arm of the ask drill's seed arm: never set (HOST). 1 makes the signal and mail lanes tell the ready "
+    "peers nothing before a joiner's slot is ready, so a row younger than the last poll reaches the joiner twice and "
+    "the leg once must FAIL with rows doubled.")
+CFG_FLAG(join_seed_owed_off, "join_seed_owed_off", "dev", false, "VOTVCOOP_JOIN_SEED_OWED_OFF",
+    "Developer red arm of the ask drill's seed arm: never set (HOST). 1 makes a list that is away when a joiner is "
+    "ready drop the joiner's snapshot and send nothing later, so the leg owed must FAIL with rows missing.")
 CFG_FLAG(element_world_end_off, "element_world_end_off", "dev", false, "VOTVCOOP_ELEMENT_WORLD_END_OFF",
     "Red of the ask-stuck drill's swap and turns arms: a world's end keeps its local prop rows and grime decal rows, so "
     "a later session of the same process collides with their ids. Set on BOTH peers.")

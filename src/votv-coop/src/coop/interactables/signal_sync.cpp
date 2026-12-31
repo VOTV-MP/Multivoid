@@ -49,9 +49,13 @@ Clock::time_point g_nextPoll{};
 uint64_t g_appendsSent = 0;   // rows the poll broadcast as new, over all sessions
 uint64_t g_pollsSent = 0;     // polls that left no row of the list unsent, over the process
 size_t g_linesForwarded = 0;  // the pen's lines sent to joiners, over the process
+int32_t g_rowsMetInFlush = 0;      // what the last flush found new on the list
+int32_t g_removalsMetInFlush = 0;  // and gone from it
+
+bool ReadsAway() { return coop::dev::row_pen_hold::Away(coop::dev::row_pen_hold::Lane::Signals); }
 
 // The list's row count, or -1 while it cannot be read: what the poll and a joiner's seed go by.
-int32_t Listed() { return UE::Count(); }
+int32_t Listed() { return ReadsAway() ? -1 : UE::Count(); }
 bool SeedOwed();
 
 // An incoming row waits while the list is away or not read yet, while a joiner is owed its seed (the session
@@ -268,7 +272,7 @@ void SeedUntold(std::map<uint64_t, int32_t>& out) {
 }
 
 bool SeedHashArray(std::map<uint64_t, int32_t>& out) {
-    if (!UE::EnsureResolved()) return false;
+    if (!UE::EnsureResolved() || ReadsAway()) return false;
     const int32_t n = UE::Count();
     if (n < 0) return false;
     for (int32_t i = 0; i < n; ++i) {
@@ -365,6 +369,12 @@ uint64_t AppendsSent() { return g_appendsSent; }
 uint64_t PollsSent() { return g_pollsSent; }
 
 size_t LinesForwarded() { return g_linesForwarded; }
+
+bool SeedOwedToAny() { return g_seeder.HasOwed(); }
+
+int32_t RowsMetInFlush() { return g_rowsMetInFlush; }
+
+int32_t RemovalsMetInFlush() { return g_removalsMetInFlush; }
 
 void SetRowAppliedListener(void (*fn)()) { g_rowApplied = fn; }
 
@@ -544,6 +554,19 @@ void Poll(coop::net::Session* s, Clock::time_point now) {
     }
 }
 
+// [dev] What a flush finds the shadow has not met, new rows and gone ones, by the poll's own walk: the seed
+// drill's measure of what it put there.
+void CountUnmet() {
+    const int32_t n = Listed();
+    int32_t met = 0;
+    for (const ShadowRow& srow : g_shadow) {
+        UE::RowKey key;
+        if (met < n && UE::ReadRowKey(met, key) && key == srow.key) ++met;
+    }
+    g_rowsMetInFlush = n - met;
+    g_removalsMetInFlush = static_cast<int32_t>(g_shadow.size()) - met;
+}
+
 }  // namespace
 
 void Tick() {
@@ -566,8 +589,10 @@ void Tick() {
 
 int32_t Flush() {
     auto* s = g_session.load(std::memory_order_acquire);
+    g_rowsMetInFlush = g_removalsMetInFlush = 0;
     if (!s || !s->running() || !SeedHere()) return -1;
-    Poll(s, Clock::now());
+    CountUnmet();
+    if (!coop::dev::row_pen_hold::FlushOffRed()) Poll(s, Clock::now());
     return Listed();
 }
 

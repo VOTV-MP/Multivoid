@@ -57,6 +57,12 @@ uint64_t AppendsSent();
 uint64_t PollsSent();
 // The pen's lines this process has sent to joiners, rows and deletes, over all its sessions. Game thread.
 size_t LinesForwarded();
+// Whether a joiner's seed waits for the list. Game thread.
+bool SeedOwedToAny();
+// The rows the list held that the shadow had not met when the last flush ran, and the rows gone from it that the
+// shadow still held; 0 for a flush that found the list away. Game thread.
+int32_t RowsMetInFlush();
+int32_t RemovalsMetInFlush();
 
 // The hash that names the row standing at `index` on every peer: the one it was sent under, which the game's own copy of the row
 // may not hash to on this one; its own content's when it was not received. 0 when there is no such row. Game thread.

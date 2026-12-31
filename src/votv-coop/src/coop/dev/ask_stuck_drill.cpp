@@ -64,6 +64,11 @@ const char* Text(detail::Miss m) {
         "the refused row was not taken back here",
         "the waiting rows never came to the guest that joined again",
         "the signal lane's poll never ran",
+        "the joiner's save was never seen cut with its lists",
+        "no row was younger than the last poll at the flush",
+        "the guest was ready before the lists were away",
+        "the lists never came back and were seeded",
+        "the game took no meadow row, or kept one",
     };
     static_assert(sizeof(kText) / sizeof(kText[0]) == static_cast<size_t>(detail::Miss::Count));
     const auto i = static_cast<size_t>(m);
@@ -78,7 +83,8 @@ Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ask_stuck_drill);
         for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again, Arm::Swap,
-                      Arm::Turns, Arm::Switches, Arm::PauseSignals, Arm::PauseMails, Arm::PauseHost, Arm::PauseRejoin})
+                      Arm::Turns, Arm::Switches, Arm::PauseSignals, Arm::PauseMails, Arm::PauseHost, Arm::PauseRejoin,
+                      Arm::Seed})
             if (v == ArmName(a)) return a;
         return Arm::Off;
     }();
@@ -100,6 +106,7 @@ const char* ArmName(Arm arm) {
     case Arm::PauseMails:  return "pause_mails";
     case Arm::PauseHost:   return "pause_host";
     case Arm::PauseRejoin: return "pause_rejoin";
+    case Arm::Seed:        return "seed";
     case Arm::Off:         break;
     }
     return "off";
@@ -202,12 +209,15 @@ void Tick(coop::net::Session* session) {
     if (g_over) return;
     const bool many = detail::ManySessions(detail::CurrentArm());
     const bool pauses = detail::Pauses(detail::CurrentArm());
+    const bool seeds = detail::CurrentArm() == detail::Arm::Seed;
     if (g_hostPeer) {
-        if (pauses) detail::PauseHostTick(*session);
+        if (seeds) detail::SeedHostTick(*session);
+        else if (pauses) detail::PauseHostTick(*session);
         else if (many) detail::AgainHostTick(*session);
         else detail::HostTick(*session);
     } else if (session->connected()) {
-        if (pauses) detail::PauseGuestTick(*session);
+        if (seeds) detail::SeedGuestTick(*session);
+        else if (pauses) detail::PauseGuestTick(*session);
         else if (many) detail::AgainGuestTick(*session);
         else detail::GuestTick(*session);
     }
@@ -215,10 +225,12 @@ void Tick(coop::net::Session* session) {
 
 void OnNoSession(coop::net::Session& session) {
     const detail::Arm arm = detail::CurrentArm();
-    const bool rejoins = arm == detail::Arm::PauseRejoin;
+    const bool seeds = arm == detail::Arm::Seed;
+    const bool rejoins = arm == detail::Arm::PauseRejoin || seeds;
     if ((!detail::ManySessions(arm) && !rejoins) || g_over) return;
     g_session = &session;
-    if (rejoins) detail::PauseNoSession();
+    if (seeds) detail::SeedNoSession();
+    else if (rejoins) detail::PauseNoSession();
     else detail::AgainNoSession(session);
 }
 
@@ -232,13 +244,14 @@ void OnDisconnect() {
         return;
     }
     // A session that still runs: a host's last guest has left. The arm that waits for that keeps its steps and hold.
-    if (g_session && g_session->running() && detail::PauseGuestGone()) return;
-    // pause_rejoin's guest keeps its steps over its own session's end, to join the same host again.
-    if (detail::PauseGuestRejoins()) return;
+    if (g_session && g_session->running() && (detail::PauseGuestGone() || detail::SeedGuestGone())) return;
+    // The guest of pause_rejoin and of seed keeps its steps over its own session's end, to join the same host again.
+    if (detail::PauseGuestRejoins() || detail::SeedGuestRejoins()) return;
     detail::HostLetGo(g_session);
     detail::HostReset();
     detail::GuestReset();
     detail::PauseReset();
+    detail::SeedReset();
     g_over = false;
 }
 

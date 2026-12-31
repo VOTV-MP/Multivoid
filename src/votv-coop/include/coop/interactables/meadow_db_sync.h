@@ -74,6 +74,9 @@ void CaptureJoinSnapshot(int peerSlot);
 // the pen drains, forwarding only the lines parked before this joiner was ready.
 void QueueConnectBroadcastForSlot(int peerSlot);
 
+// HOST: whether a joiner's seed waits for the database. Game thread.
+bool SeedOwedToAny();
+
 // HOST: a join stream was cancelled / the slot disconnected -- drop the slot's
 // snapshot and clear its slot out of every pending exclude set (slot reuse).
 void CancelJoinSnapshot(int peerSlot);

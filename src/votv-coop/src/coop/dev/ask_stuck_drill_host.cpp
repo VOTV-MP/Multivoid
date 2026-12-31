@@ -156,6 +156,7 @@ void Hold(coop::net::Session& session) {
     case Arm::PauseMails:
     case Arm::PauseHost:
     case Arm::PauseRejoin:
+    case Arm::Seed:          // and so does the seed's
     case Arm::Off:
         break;
     }
@@ -178,6 +179,7 @@ bool CauseHappened(coop::net::Session& session) {
     case Arm::PauseMails:
     case Arm::PauseHost:
     case Arm::PauseRejoin:
+    case Arm::Seed:
     case Arm::Off:         break;
     }
     return false;
@@ -344,6 +346,7 @@ void HostTick(coop::net::Session& session) {
 
 void HostLetGo(coop::net::Session* session) {
     PauseLetGo();   // a lane's hold is on whichever peer set it
+    SeedLetGo();
     if (!g_holding) return;
     g_holding = false;
     switch (CurrentArm()) {
@@ -364,6 +367,7 @@ void HostLetGo(coop::net::Session* session) {
     case Arm::PauseMails:
     case Arm::PauseHost:
     case Arm::PauseRejoin:
+    case Arm::Seed:
     case Arm::Off:
         break;
     }

@@ -18,6 +18,7 @@
 #include "coop/session/disconnect_edge.h"
 
 #include <cstddef>
+#include <cstdint>
 
 namespace coop::net { class Session; }
 
@@ -39,6 +40,13 @@ void ConnectReplayForSlot(int slot);
 // poll tell the peers ready now what it holds, so the joiner gets it by the seed of the replay above and
 // nothing twice. Game thread, on the reliable drain. Lives in connect_replay.cpp.
 void BeforeSlotReady();
+
+// The longest a lane's part of BeforeSlotReady has run over the process, and the rows its list stood at then.
+struct FlushCost {
+    double ms = 0.0;
+    int32_t rows = 0;
+};
+void LongestBeforeSlotReady(FlushCost& signals, FlushCost& mails);
 
 // CLIENT -> HOST (slot 0) connect edge: announce LOCAL flashlight state so
 // the host can show it on our puppet; send the save-transfer request if this

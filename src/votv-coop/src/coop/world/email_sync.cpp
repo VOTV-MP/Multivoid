@@ -70,8 +70,14 @@ int     g_primeStable    = 0;
 uint32_t g_nextSeq = 1;  // per-sender email id
 Clock::time_point g_nextPoll{};
 
+uint64_t g_pollsSent = 0;          // polls that left no row of the list unsent, over the process
+int32_t g_rowsMetInFlush = 0;      // what the last flush found new on the list
+int32_t g_removalsMetInFlush = 0;  // and gone from it
+
+bool ReadsAway() { return coop::dev::row_pen_hold::Away(coop::dev::row_pen_hold::Lane::Mails); }
+
 // The list's row count, or -1 while it cannot be read: what the poll and a joiner's seed go by.
-int32_t Listed() { return UE::EmailCount(); }
+int32_t Listed() { return ReadsAway() ? -1 : UE::EmailCount(); }
 bool SeedOwed();
 
 // An incoming row waits while the list is away or not read yet, while a joiner is owed its seed (the session
@@ -311,7 +317,7 @@ void SeedUntold(std::map<uint64_t, int32_t>& out) {
 }
 
 bool SeedHashArray(std::map<uint64_t, int32_t>& out) {
-    if (!UE::EnsureResolved()) return false;
+    if (!UE::EnsureResolved() || ReadsAway()) return false;
     const int32_t n = UE::EmailCount();
     if (n < 0) return false;
     for (int32_t i = 0; i < n; ++i) {
@@ -387,11 +393,21 @@ void CaptureJoinSnapshot(int peerSlot) {
 
 void CancelJoinSnapshot(int peerSlot) { g_seeder.Cancel(peerSlot); }
 
+bool JoinSnapshotCaptured(int peerSlot) { return g_seeder.Captured(peerSlot); }
+
 bool Settled() { return g_primed; }
 
 size_t WaitingRows() { return g_pen.Parked(); }
 
 size_t HeldDeletes() { return g_pen.HeldDeletes(); }
+
+uint64_t PollsSent() { return g_pollsSent; }
+
+bool SeedOwedToAny() { return g_seeder.HasOwed(); }
+
+int32_t RowsMetInFlush() { return g_rowsMetInFlush; }
+
+int32_t RemovalsMetInFlush() { return g_removalsMetInFlush; }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;
@@ -606,6 +622,7 @@ void Poll(coop::net::Session* s, Clock::time_point now) {
     // the send is gated, and its locally authored rows stay pending. Delete stays symmetric: a
     // client's user delete must propagate. Host rows stay pending while disconnected; dropping
     // them would skip rows produced before the first connect.
+    bool refused = false;
     if (s->connected() && s->role() == coop::net::Role::Host) {
         for (size_t i = 0; i < g_shadow.size(); ++i) {
             ShadowRow& srow = g_shadow[i];
@@ -623,10 +640,27 @@ void Poll(coop::net::Session* s, Clock::time_point now) {
                 srow.sent = true;  // unreadable: skip past it (prime parity)
                 continue;
             }
-            if (!SendRow(s, r)) break;  // refused with a live audience: retry next poll
+            if (!SendRow(s, r)) {   // refused with a live audience: retry next poll
+                refused = true;
+                break;
+            }
             srow.sent = true;
         }
     }
+    if (s->connected() && CanSend() && !refused) ++g_pollsSent;
+}
+
+// [dev] What a flush finds the shadow has not met, new rows and gone ones, by the poll's own walk: the seed
+// drill's measure of what it put there.
+void CountUnmet() {
+    const int32_t n = Listed();
+    int32_t met = 0;
+    for (const ShadowRow& srow : g_shadow) {
+        UE::RowKey key;
+        if (met < n && UE::ReadRowKey(met, key) && key == srow.key) ++met;
+    }
+    g_rowsMetInFlush = n - met;
+    g_removalsMetInFlush = static_cast<int32_t>(g_shadow.size()) - met;
 }
 
 }  // namespace
@@ -650,8 +684,10 @@ void Tick() {
 
 int32_t Flush() {
     auto* s = g_session.load(std::memory_order_acquire);
+    g_rowsMetInFlush = g_removalsMetInFlush = 0;
     if (!s || !s->running() || !SeedHere()) return -1;
-    Poll(s, Clock::now());
+    CountUnmet();
+    if (!coop::dev::row_pen_hold::FlushOffRed()) Poll(s, Clock::now());
     return Listed();
 }
 

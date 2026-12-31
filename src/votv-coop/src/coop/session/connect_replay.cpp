@@ -134,6 +134,21 @@
 
 namespace coop::subsystems {
 
+namespace {
+
+FlushCost g_longestSignals, g_longestMails;   // over the process
+
+void Keep(FlushCost& longest, double ms, int32_t rows) {
+    if (ms >= longest.ms) longest = {ms, rows};
+}
+
+}  // namespace
+
+void LongestBeforeSlotReady(FlushCost& signals, FlushCost& mails) {
+    signals = g_longestSignals;
+    mails = g_longestMails;
+}
+
 void BeforeSlotReady() {
     UE_ASSERT_GAME_THREAD("subsystems::BeforeSlotReady");
     using Clock = std::chrono::steady_clock;
@@ -146,6 +161,8 @@ void BeforeSlotReady() {
     from = Clock::now();
     const int32_t mails = coop::email_sync::Flush();
     const double mailsMs = msSince(from);
+    Keep(g_longestSignals, signalsMs, signals);
+    Keep(g_longestMails, mailsMs, mails);
     UE_LOGI("net: lists told before a slot is ready -- signal_sync %.2f ms (%d row(s)), email_sync %.2f ms (%d row(s)); "
             "-1 is a list not read",
             signalsMs, signals, mailsMs, mails);

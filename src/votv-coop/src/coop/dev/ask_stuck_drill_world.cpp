@@ -233,31 +233,36 @@ bool ChatHere() {
     return here;
 }
 
-const char* MakeSignal(int n) {
+const char* MakeSignal(int n) { return MakeSignalNamed(RowName(n)); }
+
+const char* MakeMail(int n) { return MakeMailNamed(RowName(n)); }
+
+bool DeleteRow(bool mail, int n) { return DeleteNamed(mail, RowName(n)); }
+
+const char* MakeSignalNamed(const std::wstring& name) {
     namespace SS = ue_wrap::saved_signals;
     if (!SS::EnsureResolved()) return "the saved-signal verbs are not resolved";
     ue_wrap::signal_dynamic::Row row;
     if (!SS::FirstOrdinarySignalName(row.signal)) return "no ordinary signal name to make a row of";
-    row.name = row.id = RowName(n);
+    row.name = row.id = name;
     row.level = 2;
     row.size = row.decoded = 10.f;
-    row.date = 1;   // fixed: at the epoch the game would stamp the time, and one n would not be one content
+    row.date = 1;   // fixed: at the epoch the game would stamp the time, and one name would not be one content
     row.hasData = true;
     const ue_wrap::RowApply r = SS::ApplySaveSignal(row);
     return r.result == ue_wrap::RowApplyResult::Applied ? nullptr : r.why;
 }
 
-const char* MakeMail(int n) {
+const char* MakeMailNamed(const std::wstring& name) {
     if (!ue_wrap::email::EnsureResolved()) return "the email verbs are not resolved";
     ue_wrap::email::Row row;
-    row.topic = RowName(n);
+    row.topic = name;
     row.text = L"ask-stuck drill";
     const ue_wrap::RowApply r = ue_wrap::email::AddEmail(row);
     return r.result == ue_wrap::RowApplyResult::Applied ? nullptr : r.why;
 }
 
-bool DeleteRow(bool mail, int n) {
-    const std::wstring name = RowName(n);
+bool DeleteNamed(bool mail, const std::wstring& name) {
     const int32_t count = RowCount(mail);
     for (int32_t i = 0; i < count; ++i) {
         if (NameAt(mail, i) != name) continue;
@@ -278,6 +283,12 @@ size_t RowsHere(bool mail, std::vector<int>& byN) {
         if (n < byN.size()) ++byN[n];
     }
     return all;
+}
+
+void NamesHere(bool mail, std::vector<std::wstring>& out) {
+    out.clear();
+    const int32_t count = RowCount(mail);
+    for (int32_t i = 0; i < count; ++i) out.push_back(NameAt(mail, i));
 }
 
 bool SaveHostWorld() {

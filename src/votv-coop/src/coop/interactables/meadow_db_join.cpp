@@ -114,6 +114,8 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     g_seeder.SeedForSlot(I::SessionPtr(), peerSlot, !I::DatabaseAway());
 }
 
+bool SeedOwedToAny() { return g_seeder.HasOwed(); }
+
 void CancelJoinSnapshot(int peerSlot) {
     if (peerSlot <= 0 || peerSlot >= coop::net::kMaxPeers) return;
     g_seeder.Cancel(peerSlot);

@@ -2,6 +2,7 @@
 
 #include "coop/session/join_seed.h"
 
+#include "coop/dev/row_pen_hold.h"  // [dev] the seed drill's red
 #include "coop/net/session.h"
 #include "coop/player/row_author.h"
 
@@ -89,6 +90,11 @@ void Seeder::SeedForSlot(coop::net::Session* s, int peerSlot, bool listHere) {
     seededOnce_[peerSlot] = true;
     if (owed_.Has(peerSlot)) return;  // a second announce: the pen's length at the first stands
     if (!listHere) {
+        if (coop::dev::row_pen_hold::OwedOffRed()) {   // [dev] the red: no seed, now or later
+            snaps_[peerSlot].valid = false;
+            UE_LOGW("%s: [dev] the seed for slot %d is dropped, the list is away", a_.name, peerSlot);
+            return;
+        }
         owed_.Set(peerSlot);
         owedUpTo_[peerSlot] = a_.Pen().Parked();
         UE_LOGI("%s: the seed for slot %d waits, the list is away (%zu line(s) parked)", a_.name, peerSlot,
