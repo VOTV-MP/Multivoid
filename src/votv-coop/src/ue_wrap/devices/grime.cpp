@@ -253,13 +253,8 @@ bool ReadBox(void* grime, FVector& centre, float& halfDiagonalCm) {
     const int32_t o = sBox.Of(grime);
     if (o < 0) return false;
     void* box = *reinterpret_cast<void* const*>(reinterpret_cast<const char*>(grime) + o);
-    if (!box || !R::IsLive(box)) return false;
-    void* cls = R::ClassOf(box);
-    void* fn = cls ? R::FindDispatchFunctionCached(cls, L"GetScaledBoxExtent") : nullptr;
-    if (!fn) return false;
-    ParamFrame f(fn);
-    if (!f.valid() || !Call(box, f)) return false;
-    const FVector half = f.Get<FVector>(L"ReturnValue");
+    FVector half{};
+    if (!E::TryGetScaledBoxExtent(box, half)) return false;
     centre = E::GetComponentLocation(box);
     halfDiagonalCm = std::sqrt(half.X * half.X + half.Y * half.Y + half.Z * half.Z);
     return std::isfinite(halfDiagonalCm);

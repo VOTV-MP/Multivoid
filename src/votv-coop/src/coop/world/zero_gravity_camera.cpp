@@ -11,10 +11,12 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <cstdint>
 
 namespace coop::zero_gravity_camera {
@@ -40,23 +42,34 @@ void* g_body = nullptr;
 
 R::InstanceOffset g_bounds(L"bounds");
 
+constexpr uint8_t kPawn[1] = {2};   // lib_obj.obj_pawn: the one object type the event asks its box for
+constexpr int32_t kMaxPawns = 256;  // creatures are pawns too, and the answer is not filtered by class
+
 // The guest the event gathers round: the puppet of the lowest slot in the trigger's box, while the host's own player is
-// not in it. Null leaves the camera answer, the host's, and `why` says why.
+// not in it. The box is asked as the event asks it before it starts (BoxOverlapActors over the box's place and extent):
+// the component keeps no overlaps of its own. Null leaves the camera's answer, the host's, and `why` says why.
 void* GuestInTheBox(void* trigger, int& slot, const char*& why) {
     const int32_t off = g_bounds.Of(trigger);
     void* const box = off < 0 ? nullptr : *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(trigger) + off);
-    if (!box || !R::IsLive(box)) {
-        why = "the trigger's box not found";
+    ue_wrap::FVector at{}, half{};
+    if (!box || !E::TryGetComponentLocation(box, at) || !E::TryGetScaledBoxExtent(box, half)) {
+        why = "the trigger's box did not read";
         return nullptr;
     }
-    void* const me = PL::Registry::Get().Local();
-    if (me && E::IsOverlappingActor(box, me)) {
+    void* found[kMaxPawns] = {};
+    int32_t count = 0;
+    if (!ue_wrap::trace::BoxOverlapActors(trigger, at, half, kPawn, 1, nullptr, 0, found, kMaxPawns, &count)) {
+        why = "the trigger's box was not asked";
+        return nullptr;
+    }
+    const auto inside = [&](void* actor) { return actor && std::find(found, found + count, actor) != found + count; };
+    if (inside(PL::Registry::Get().Local())) {
         why = "the host's stands in its box";
         return nullptr;
     }
     for (int i = 1; i < PL::kMaxPeers; ++i) {
         coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(static_cast<uint8_t>(i));
-        if (!rp || !rp->valid() || !rp->HasPose() || !E::IsOverlappingActor(box, rp->GetActor())) continue;
+        if (!rp || !rp->valid() || !rp->HasPose() || !inside(rp->GetActor())) continue;
         slot = i;
         why = "the host's is not in its box";
         return rp->GetActor();

@@ -653,6 +653,15 @@ bool TryGetComponentBounds(void* component, FVector& outOrigin, FVector& outBoxE
     return true;
 }
 
+bool TryGetScaledBoxExtent(void* box, FVector& outHalfExtent) {
+    if (!box || !R::IsLive(box)) return false;
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(box), L"GetScaledBoxExtent");
+    ParamFrame f(fn);
+    if (!fn || !f.valid() || !Call(box, f)) return false;
+    outHalfExtent = f.Get<FVector>(L"ReturnValue");
+    return true;
+}
+
 bool SetComponentWorldLocationAndRotation(void* component, const FVector& location, const FRotator& rotation) {
     if (!component || !R::IsLive(component)) return false;
     void* const fn = R::FindDispatchFunctionCached(R::ClassOf(component), P::name::SetWorldLocationAndRotationFn);
