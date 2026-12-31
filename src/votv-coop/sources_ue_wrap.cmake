@@ -188,6 +188,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/toolgun.cpp
     src/ue_wrap/actors/fire_extinguisher.cpp
     src/ue_wrap/actors/miner.cpp
+    src/ue_wrap/actors/mic_repeater.cpp
     src/ue_wrap/actors/bucket.cpp
     src/ue_wrap/actors/dingus.cpp
     src/ue_wrap/actors/item_spawn.cpp

@@ -40,6 +40,7 @@
 #include "coop/interactables/floppy_slot_sync.h"
 #include "coop/interactables/floppybox_sync.h"  // the disc crate LIFO lane
 #include "coop/props/container_contents_sync.h"  // the world-container GObjStack slice
+#include "coop/props/mic_repeater_gate.h"     // the repeater toy's stream is each machine's own
 #include "coop/props/prop_save_data.h"            // the record lane
 #include "coop/props/record_bulk_sink.h"          // the bulk transfer's record type
 #include "coop/props/record_feeder.h"            // the per-peer feeder of a key too big for the blob lane
@@ -327,6 +328,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::printer_sync::Install(&session);  // a 3D print: a client's press, its parked printer and the host's job, watched from the load window on
     coop::holiday_sync::Install(&session);  // a client's setJolly takes the host's holidays, and its ATV's april1st: watched from the load window on
     coop::flesh_rain_sync::Install(&session);  // a joiner's save holds the host's own rain: its game refuses it at its begin play, from the load window on
+    coop::mic_repeater_gate::Install();  // the repeater toy: a guest's microphone opens by their own press alone, from the load window on
 }
 
 void Install(coop::net::Session& session) {

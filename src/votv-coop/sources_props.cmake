@@ -101,6 +101,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/miner_state.cpp
     src/coop/props/miner_judge.cpp
     src/coop/props/miner_record.cpp
+    src/coop/props/mic_repeater_gate.cpp
     src/coop/props/food_tick_gate.cpp
     src/coop/props/mirror_gate.cpp
     src/coop/props/prop_record_refresh.cpp

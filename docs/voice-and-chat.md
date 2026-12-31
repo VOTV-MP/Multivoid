@@ -142,6 +142,9 @@ The player's own voice shows as a line in the lower left corner, above the vital
 `Your microphone is muted`, `No microphone` while a talk key is held and no microphone
 opened, or `You are muted: nobody hears you` while a player the host has muted talks. Nothing shows with nobody connected, under the pause menu or while nothing is said. In push-to-talk a machine
 with no microphone has no capture thread to read the key, so the game thread reads it (`coop/voice/voice_chat`).
+
+As a guest, the repeater toy opens your microphone only when you press its button yourself.
+
 A player whose microphone did not open, or whose sound output did not (only the own-device path, with
 `voice.through_game` off, can fail so), is told in the feed, each once per run of the game `[?]`.
 
