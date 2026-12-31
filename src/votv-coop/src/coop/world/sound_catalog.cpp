@@ -9,11 +9,13 @@
 #include "ue_wrap/world/physsound_table.h"
 
 #include <algorithm>
+#include <cctype>
 #include <chrono>
 #include <cmath>
 #include <iterator>
 #include <string>
 #include <unordered_map>
+#include <utility>
 #include <vector>
 
 namespace coop::sound_catalog {
@@ -28,98 +30,73 @@ constexpr const wchar_t* kAttDefaultNoAo = L"/Game/audio/misc/att_default_noAO.a
 // The lightning analyzer's spark, with what lightningHeightAnalyzer_C's call passes: volume 1, pitch 0.75.
 constexpr const wchar_t* kSparkPath = L"/Game/audio/newsounds/effects/sparksZaps/spark_shortArc_Cue.spark_shortArc_Cue";
 constexpr const wchar_t* kAttFarNoAo = L"/Game/audio/misc/att_far_noAO.att_far_noAO";
-// The cleaning sounds (grime_C's clean; prop_mop_C's, prop_sponge_C's and prop_bucket_C's PlaySound2D calls), with the
-// volume and pitch ranges those calls pass. The bucket's fuel pour is `fuel1`, named by its full path like the rest, so the
-// table is the same on every peer and builds without waiting for any of these sounds to be loaded.
-constexpr const wchar_t* kWadePath = L"/Game/audio/effects/physics/footsteps/wade_Cue.wade_Cue";
-constexpr const wchar_t* kSplashPath = L"/Game/audio/effects/physics/water/water_splash_Cue.water_splash_Cue";
-constexpr const wchar_t* kPoopPath = L"/Game/audio/effects/poop_Cue.poop_Cue";
-constexpr const wchar_t* kFuelPath = L"/Game/audio/effects/fuel1.fuel1";
-// The effect items' fire sound (prop_zerogun_C: volume 1, pitch 1; prop_arirDisint_C: 1, 2; prop_inator_C, the cookinator's left use:
-// 0.25, 2): one sound, three PlaySound2D calls, so one entry holding all three ranges.
-constexpr const wchar_t* kArirFirePath = L"/Game/audio/effects/arirGunFire1.arirGunFire1";
-
-// What every other tool or item plays to the player holding it, with the volume and pitch ranges its PlaySound2D calls pass:
-// the welder, the hacksaw, the toolbox and the tape, the toolgun, the soft gravity gun, the comet rifle, the sonic gun, the
-// garbage gun's eight, a grenade's pin, the yeeter, the Erie gun, the crank flashlight, batteries, a vaccine, coal, the car
-// keys, the metal detector's two, a drink, a pour, a tin. The coin gun's coin is not here: a client's sale is the host's.
-struct ToolSound {
+// The players' own sounds: what the game plays 2D to one player alone, and a scrubbed decal's squelch, with the callers
+// that play each and the volume and pitch ranges their calls pass. One row a path; a path two callers play holds both.
+// kHand: a held item's (a mop's or a sponge's dip, a bucket's scoop, water and fuel, the effect items' fire, the welder,
+// the saw, the toolbox and tape, the guns, a grenade's pin, a drink, a tin and the rest). kBody: the player's own body's
+// (a fall, a knock-down, a drowning breath, a burn, a blow the armour took); its controls and steps stay its own. kDevice:
+// a mined vein's or crystal's blows and a safe's dial. The coin gun's coin is not here: a client's sale is the host's. No
+// volume is above 1, whatever its own player hears, so none reaches others louder than the game's normal loudness.
+// nearOnly: a small sound, played with the near falloff, since att_default carries past the building.
+struct PlayerSound {
     const wchar_t* path;
+    uint8_t callers;
     float volumeMin, volumeMax;
     float pitchMin, pitchMax;
+    bool nearOnly;
 };
-constexpr ToolSound kToolSounds[] = {
-    {L"/Game/audio/effects/weld_A.weld_A", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/weld_B.weld_B", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/sawSaw_Cue.sawSaw_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/toolboxFix_Cue.toolboxFix_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/newsounds/effects/ductTapeTear_Cue.ductTapeTear_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/atvgunshoot-01.atvgunshoot-01", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/atvgunshoot-02.atvgunshoot-02", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/gravigun_object_grab.gravigun_object_grab", 1.f, 1.f, 1.25f, 1.25f},
-    {L"/Game/audio/effects/gravigun_object_release.gravigun_object_release", 1.f, 1.f, 1.25f, 1.25f},
-    {L"/Game/audio/effects/gravigun_object_throw_Cue.gravigun_object_throw_Cue", 1.f, 1.f, 1.9f, 2.f},
-    {L"/Game/audio/effects/sonicGun.sonicGun", 10.f, 10.f, 0.1f, 4.f},
-    {L"/Game/audio/effects/physics/break/break_metal_cue.break_metal_cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/physics/break/break_paper_cue.break_paper_cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/physics/break/break_plastic_Cue.break_plastic_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/physics/break/break_wood_Cue.break_wood_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/physics/break/break_drive_cue.break_drive_cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/break_flesh_Cue.break_flesh_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/physics/impact/impact_bodyH_slap_Cue.impact_bodyH_slap_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/physics/impact/impact_rubber_Cue.impact_rubber_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/tick1.tick1", 0.5f, 1.f, 0.5f, 2.f},
-    {L"/Game/audio/effects/SUPERBOOM.SUPERBOOM", 1.f, 1.f, 0.95f, 2.f},
-    {L"/Game/audio/effects/qwak.qwak", 1.f, 1.f, 2.f, 2.f},
-    {L"/Game/audio/ui/crankFlashlight.crankFlashlight", 0.5f, 0.5f, 1.f, 1.5f},
-    {L"/Game/audio/effects/fleshlightReload.fleshlightReload", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/physics/impact/flesh_impact_Cue.flesh_impact_Cue", 0.5f, 0.5f, 2.f, 2.f},
-    {L"/Game/audio/effects/physics/impact/impact_concrete_Cue.impact_concrete_Cue", 0.5f, 0.5f, 1.25f, 1.25f},
-    {L"/Game/audio/sort/buttonshort12.buttonshort12", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/sort/buttonlong6.buttonlong6", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/sort/buttonlong7.buttonlong7", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/ui/eat_drink_Cue.eat_drink_Cue", 1.f, 1.f, 1.f, 1.f},
-    {L"/Game/audio/effects/fuel1.fuel1", 0.5f, 1.f, 0.5f, 1.f},
-    {L"/Game/audio/effects/eat.eat", 0.5f, 1.f, 1.f, 1.1f},
-    {L"/Game/audio/effects/physics/damage/damage_metal_0.damage_metal_0", 0.2f, 0.2f, 2.f, 2.f},
-};
-
-// What mainPlayer_C plays of its own body, to its player alone, with the volume and pitch its PlaySound2D calls pass: a fall
-// that hurts, one that kills, a knock-down, a drowning breath, a burn, a blow the armour took. Its other 2D sounds are the
-// player's own controls and its steps, which every puppet makes itself (coop/player/puppet_footsteps); the snowball's is
-// left out, being the snow's step sound.
-struct BodySound {
-    const wchar_t* path;
-    float pitch;
-};
-constexpr BodySound kBodySounds[] = {
-    {L"/Game/audio/falldamage.falldamage", 1.f},
-    {L"/Game/audio/effects/pl_fallDeath.pl_fallDeath", 1.f},
-    {L"/Game/audio/effects/player_hurt_Cue.player_hurt_Cue", 1.f},
-    {L"/Game/audio/effects/player_drowning_Cue.player_drowning_Cue", 1.f},
-    {L"/Game/audio/ui/pain_fire_Cue.pain_fire_Cue", 1.f},
-    {L"/Game/audio/effects/physics/impact/impact_plastic_Cue.impact_plastic_Cue", 1.25f},
-};
-
-// What a thing in the world plays to the player working on it alone, with the volume and pitch its PlaySound2D calls pass:
-// prop_coalVein_C's damageByPlayer (a pick's blow, a piece broken off, the vein spent), prop_radCrystal_C's and
-// prop_radCrystal_quartz_C's (a blow, the crystal spent) and prop_safeDoor_C's dial (its two ticks, a number kept, a code
-// right and wrong). Each runs on the machine of the player who did it and no lane runs it again on another.
-struct DeviceSound {
-    const wchar_t* path;
-    float volumeMin, volumeMax;
-    float pitchMin, pitchMax;
-};
-constexpr DeviceSound kDeviceSounds[] = {
-    {L"/Game/audio/effects/physics/impact/concrete_damage_Cue.concrete_damage_Cue", 0.8f, 0.8f, 1.2f, 1.2f},
-    {L"/Game/audio/effects/concrete_break_Cue.concrete_break_Cue", 1.f, 1.f, 0.8f, 0.8f},
-    {L"/Game/audio/effects/concrete_break2.concrete_break2", 1.f, 1.f, 1.2f, 1.2f},
-    {L"/Game/audio/effects/physics/impact/glass_impact_Cue.glass_impact_Cue", 1.f, 1.f, 2.f, 2.f},
-    {L"/Game/audio/effects/physics/break/break_glass_Cue.break_glass_Cue", 1.f, 1.f, 2.f, 2.f},
-    {L"/Game/audio/effects/tick1.tick1", 0.4f, 0.6f, 1.7f, 2.f},
-    {L"/Game/audio/sort/mechanicalssmaller1.mechanicalssmaller1", 0.3f, 0.3f, 2.f, 2.f},
-    {L"/Game/audio/sort/mechanicalssmaller2.mechanicalssmaller2", 0.5f, 0.5f, 1.5f, 1.5f},
-    {L"/Game/audio/sort/mechanicalssmaller4.mechanicalssmaller4", 0.5f, 0.5f, 1.5f, 1.5f},
+constexpr PlayerSound kPlayerSounds[] = {
+    {L"/Game/audio/effects/poop_Cue.poop_Cue", kGrime | kHand, 0.1f, 1.f, 0.75f, 1.5f, false},
+    {L"/Game/audio/effects/physics/footsteps/wade_Cue.wade_Cue", kHand, 0.5f, 1.f, 1.f, 1.5f, false},
+    {L"/Game/audio/effects/physics/water/water_splash_Cue.water_splash_Cue", kHand, 0.5f, 0.5f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/fuel1.fuel1", kHand, 0.5f, 1.f, 0.5f, 1.f, false},
+    {L"/Game/audio/effects/arirGunFire1.arirGunFire1", kHand, 0.25f, 1.f, 1.f, 2.f, false},
+    {L"/Game/audio/effects/weld_A.weld_A", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/weld_B.weld_B", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/sawSaw_Cue.sawSaw_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/toolboxFix_Cue.toolboxFix_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/newsounds/effects/ductTapeTear_Cue.ductTapeTear_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/atvgunshoot-01.atvgunshoot-01", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/atvgunshoot-02.atvgunshoot-02", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/gravigun_object_grab.gravigun_object_grab", kHand, 1.f, 1.f, 1.25f, 1.25f, false},
+    {L"/Game/audio/effects/gravigun_object_release.gravigun_object_release", kHand, 1.f, 1.f, 1.25f, 1.25f, false},
+    {L"/Game/audio/effects/gravigun_object_throw_Cue.gravigun_object_throw_Cue", kHand, 1.f, 1.f, 1.9f, 2.f, false},
+    {L"/Game/audio/effects/sonicGun.sonicGun", kHand, 1.f, 1.f, 0.8f, 0.8f, false},
+    {L"/Game/audio/effects/physics/break/break_metal_cue.break_metal_cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/physics/break/break_paper_cue.break_paper_cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/physics/break/break_plastic_Cue.break_plastic_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/physics/break/break_wood_Cue.break_wood_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/physics/break/break_drive_cue.break_drive_cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/break_flesh_Cue.break_flesh_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/physics/impact/impact_bodyH_slap_Cue.impact_bodyH_slap_Cue", kHand, 1.f, 1.f, 0.7f, 1.f, false},
+    {L"/Game/audio/effects/physics/impact/impact_rubber_Cue.impact_rubber_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/tick1.tick1", kHand | kDevice, 0.4f, 1.f, 0.5f, 2.f, true},
+    {L"/Game/audio/effects/SUPERBOOM.SUPERBOOM", kHand, 1.f, 1.f, 0.95f, 2.f, false},
+    {L"/Game/audio/effects/qwak.qwak", kHand, 1.f, 1.f, 2.f, 2.f, false},
+    {L"/Game/audio/ui/crankFlashlight.crankFlashlight", kHand, 0.5f, 0.5f, 1.f, 1.5f, true},
+    {L"/Game/audio/effects/fleshlightReload.fleshlightReload", kHand, 1.f, 1.f, 1.f, 1.f, true},
+    {L"/Game/audio/effects/physics/impact/flesh_impact_Cue.flesh_impact_Cue", kHand, 0.5f, 1.f, 1.f, 2.f, false},
+    {L"/Game/audio/effects/physics/impact/impact_concrete_Cue.impact_concrete_Cue", kHand, 0.5f, 1.f, 0.5f, 1.25f, false},
+    {L"/Game/audio/sort/buttonshort12.buttonshort12", kHand, 1.f, 1.f, 1.f, 1.f, true},
+    {L"/Game/audio/sort/buttonlong6.buttonlong6", kHand, 1.f, 1.f, 1.f, 1.f, true},
+    {L"/Game/audio/sort/buttonlong7.buttonlong7", kHand, 1.f, 1.f, 1.f, 1.f, true},
+    {L"/Game/audio/ui/eat_drink_Cue.eat_drink_Cue", kHand, 1.f, 1.f, 1.f, 1.f, true},
+    {L"/Game/audio/effects/eat.eat", kHand, 0.5f, 1.f, 1.f, 1.1f, true},
+    {L"/Game/audio/effects/physics/damage/damage_metal_0.damage_metal_0", kHand, 0.2f, 0.2f, 2.f, 2.f, false},
+    {L"/Game/audio/falldamage.falldamage", kBody, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/pl_fallDeath.pl_fallDeath", kBody, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/player_hurt_Cue.player_hurt_Cue", kBody, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/player_drowning_Cue.player_drowning_Cue", kBody, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/ui/pain_fire_Cue.pain_fire_Cue", kBody, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/physics/impact/impact_plastic_Cue.impact_plastic_Cue", kBody, 1.f, 1.f, 1.25f, 1.25f, false},
+    {L"/Game/audio/effects/physics/impact/concrete_damage_Cue.concrete_damage_Cue", kDevice, 0.8f, 0.8f, 1.2f, 1.2f, false},
+    {L"/Game/audio/effects/concrete_break_Cue.concrete_break_Cue", kDevice, 1.f, 1.f, 0.8f, 0.8f, false},
+    {L"/Game/audio/effects/concrete_break2.concrete_break2", kDevice, 1.f, 1.f, 1.2f, 1.2f, false},
+    {L"/Game/audio/effects/physics/impact/glass_impact_Cue.glass_impact_Cue", kDevice, 1.f, 1.f, 2.f, 2.f, false},
+    {L"/Game/audio/effects/physics/break/break_glass_Cue.break_glass_Cue", kDevice, 1.f, 1.f, 2.f, 2.f, false},
+    {L"/Game/audio/sort/mechanicalssmaller1.mechanicalssmaller1", kHand | kDevice, 0.3f, 1.f, 1.f, 2.f, true},
+    {L"/Game/audio/sort/mechanicalssmaller2.mechanicalssmaller2", kDevice, 0.5f, 0.5f, 1.5f, 1.5f, true},
+    {L"/Game/audio/sort/mechanicalssmaller4.mechanicalssmaller4", kDevice, 0.5f, 0.5f, 1.5f, 1.5f, true},
 };
 
 constexpr uint64_t kRetryMs = 3000;
@@ -137,55 +114,52 @@ uint64_t NowMs() {
         std::chrono::steady_clock::now().time_since_epoch()).count());
 }
 
-// FNV-1a over the sorted paths, ASCII, joined by newlines.
+// FNV-1a over the sorted keys, ASCII, joined by newlines.
 uint32_t DigestOf(const std::vector<Entry>& entries) {
     uint32_t h = 2166136261u;
     for (size_t i = 0; i < entries.size(); ++i) {
         if (i) h = (h ^ static_cast<uint8_t>('\n')) * 16777619u;
-        for (const wchar_t c : entries[i].path) h = (h ^ static_cast<uint8_t>(c)) * 16777619u;
+        for (const wchar_t c : entries[i].key) h = (h ^ static_cast<uint8_t>(c)) * 16777619u;
     }
     return h;
 }
 
-// `e` into the table: a sound the table holds already takes the new callers, and its ranges widen to hold both.
-void Add(std::vector<Entry>& entries, const Entry& e) {
-    for (Entry& have : entries) {
-        if (have.path != e.path) continue;
-        have.callers |= e.callers;
-        if (!have.attenuation) have.attenuation = e.attenuation;
-        have.volumeMin = std::min(have.volumeMin, e.volumeMin);
-        have.volumeMax = std::max(have.volumeMax, e.volumeMax);
-        have.pitchMin = std::min(have.pitchMin, e.pitchMin);
-        have.pitchMax = std::max(have.pitchMax, e.pitchMax);
-        return;
-    }
-    entries.push_back(e);
-}
-
-// An object's name keeps the spelling the engine met first, whatever case the asset's own path is written in, so a sound
-// is looked up without case.
+// An object's name keeps the spelling the engine met first, whatever case the asset's own path is written in, and that
+// differs between machines: a sound's name is compared without case everywhere, by this key.
 std::wstring Folded(std::wstring path) {
     for (wchar_t& c : path)
         if (c >= L'A' && c <= L'Z') c = static_cast<wchar_t>(c + (L'a' - L'A'));
     return path;
 }
 
-// The drill's red arm: the tools' sounds are left out of the table.
-bool ToolsOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_tools_off);
-    return s;
+// The drill's red arm: another machine's spelling of a name.
+std::wstring Capitals(std::wstring path) {
+    for (wchar_t& c : path)
+        if (c >= L'a' && c <= L'z') c = static_cast<wchar_t>(c - (L'a' - L'A'));
+    return path;
 }
 
-// The drill's red arm: the body's sounds are left out of the table.
-bool BodyOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_body_off);
-    return s;
+Entry Keyed(Entry e) {
+    e.key = Folded(e.path);
+    return e;
 }
 
-// The drill's red arm: the devices' sounds are left out of the table.
-bool DevicesOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::sound_devices_off);
-    return s;
+// `e` into the table: a sound the table holds already takes the new callers, and its ranges widen to hold both. A small
+// sound that another caller plays too is not small for it.
+void Add(std::vector<Entry>& entries, Entry e) {
+    e = Keyed(std::move(e));
+    for (Entry& have : entries) {
+        if (have.key != e.key) continue;
+        have.callers |= e.callers;
+        if (!have.attenuation) have.attenuation = e.attenuation;
+        have.nearOnly = have.nearOnly && e.nearOnly;
+        have.volumeMin = std::min(have.volumeMin, e.volumeMin);
+        have.volumeMax = std::max(have.volumeMax, e.volumeMax);
+        have.pitchMin = std::min(have.pitchMin, e.pitchMin);
+        have.pitchMax = std::max(have.pitchMax, e.pitchMax);
+        return;
+    }
+    entries.push_back(std::move(e));
 }
 
 bool IndexCheckOff() {
@@ -194,6 +168,26 @@ bool IndexCheckOff() {
 }
 
 }  // namespace
+
+const TableRed& DevRed() {
+    static const TableRed s = [] {
+        std::string words = ",";
+        for (const char c : coop::config::ResolveString(coop::config_registry::rows::sound_table_red))
+            if (!std::isspace(static_cast<unsigned char>(c)))
+                words += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+        words += ',';
+        const auto has = [&words](const char* w) { return words.find(',' + std::string(w) + ',') != std::string::npos; };
+        TableRed red;
+        if (has("tools")) red.callersOff |= kHand;
+        if (has("body")) red.callersOff |= kBody;
+        if (has("devices")) red.callersOff |= kDevice;
+        red.nearOff = has("near");
+        red.spelling = has("spelling");
+        red.digest = has("digest");
+        return red;
+    }();
+    return s;
+}
 
 bool Ready() {
     if (g_built || g_mismatch) return g_built;
@@ -218,29 +212,28 @@ bool Ready() {
         }
         return false;
     }
+    const TableRed& red = DevRed();
     std::vector<Entry> entries;
-    entries.reserve(cues.size() + 8 + std::size(kToolSounds) + std::size(kDeviceSounds));
-    for (const std::wstring& c : cues) entries.push_back({c, kAttack, kAttDefault, 1.f, 1.f, 1.f, 1.f});
-    entries.push_back({kKnockPath, kKnock, kAttDefaultNoAo, 1.f, 1.f, 0.5f, 0.5f});
-    entries.push_back({kBellPath, kBell, nullptr, 1.f, 1.f, 0.8f, 1.f});
+    entries.reserve(cues.size() + 3 + std::size(kPlayerSounds));
+    for (const std::wstring& c : cues)
+        entries.push_back(Keyed({red.spelling || red.digest ? Capitals(c) : c, kAttack, kAttDefault, 1.f, 1.f, 1.f, 1.f}));
+    entries.push_back(Keyed({kKnockPath, kKnock, kAttDefaultNoAo, 1.f, 1.f, 0.5f, 0.5f}));
+    entries.push_back(Keyed({kBellPath, kBell, nullptr, 1.f, 1.f, 0.8f, 1.f}));
     Add(entries, {kSparkPath, kSpark, kAttFarNoAo, 1.f, 1.f, 0.75f, 0.75f});
-    // A path the impact column names already takes the cleaning callers on its one entry.
-    Add(entries, {kPoopPath, static_cast<uint8_t>(kGrime | kHand), kAttDefault, 0.1f, 1.f, 0.75f, 1.5f});
-    Add(entries, {kWadePath, kHand, kAttDefault, 0.5f, 1.f, 1.f, 1.5f});
-    Add(entries, {kSplashPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
-    Add(entries, {kFuelPath, kHand, kAttDefault, 0.5f, 0.5f, 1.f, 1.f});
-    Add(entries, {kArirFirePath, kHand, kAttDefault, 0.25f, 1.f, 1.f, 2.f});
-    if (!ToolsOff())
-        for (const ToolSound& t : kToolSounds)
-            Add(entries, {t.path, kHand, kAttDefault, t.volumeMin, t.volumeMax, t.pitchMin, t.pitchMax});
-    if (!BodyOff())
-        for (const BodySound& b : kBodySounds) Add(entries, {b.path, kBody, kAttDefault, 1.f, 1.f, b.pitch, b.pitch});
-    if (!DevicesOff())
-        for (const DeviceSound& d : kDeviceSounds)
-            Add(entries, {d.path, kDevice, kAttDefault, d.volumeMin, d.volumeMax, d.pitchMin, d.pitchMax});
-    std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path < b.path; });
+    // A path the impact column names too takes the players' callers on its one entry.
+    for (const PlayerSound& p : kPlayerSounds) {
+        const uint8_t callers = static_cast<uint8_t>(p.callers & ~red.callersOff);
+        if (!callers) continue;
+        const bool nearOnly = p.nearOnly && !red.nearOff;
+        Add(entries, {p.path, callers, nearOnly ? nullptr : kAttDefault, p.volumeMin, p.volumeMax, p.pitchMin, p.pitchMax,
+                      nearOnly});
+    }
+    if (red.digest)
+        for (Entry& e : entries)
+            if (e.callers & kAttack) e.key = Capitals(e.path);
+    std::sort(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.key < b.key; });
     // A path named twice would give one sound two indexes: not a table to speak by.
-    if (std::adjacent_find(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.path == b.path; }) !=
+    if (std::adjacent_find(entries.begin(), entries.end(), [](const Entry& a, const Entry& b) { return a.key == b.key; }) !=
         entries.end()) {
         g_mismatch = true;
         UE_LOGE("sound_catalog: a sound is named twice in the game's table; no sound is relayed by this peer");
@@ -248,10 +241,10 @@ bool Ready() {
     }
     g_entries = std::move(entries);
     g_index.clear();
-    for (size_t i = 0; i < g_entries.size(); ++i) g_index.emplace(Folded(g_entries[i].path), static_cast<uint16_t>(i + 1));
+    for (size_t i = 0; i < g_entries.size(); ++i) g_index.emplace(g_entries[i].key, static_cast<uint16_t>(i + 1));
     g_digest = DigestOf(g_entries);
     g_built = true;
-    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark, the held items' sounds, the body's sounds and the devices' sounds)",
+    UE_LOGI("sound_catalog: n=%zu digest=0x%08X (%zu impact sounds, the knock, the bell, the spark and the players' own sounds)",
             g_entries.size(), g_digest, cues.size());
     return true;
 }

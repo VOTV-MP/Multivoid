@@ -8,7 +8,8 @@
 // the host) -- and sends its index, its place, volume and pitch (SoundAt): a client to the host, which judges it
 // (coop/world/sound_judge), plays it and sends it to the other clients; the host to all. A client's own copy of a
 // host-world actor plays nothing: the host's sound is the one it hears. A receiver plays the table's sound at the same
-// place with the table's attenuation. The relayed play has no Blueprint caller, so it is never sent again. Game thread.
+// place with the table's attenuation, a small sound with the near falloff. The relayed play has no Blueprint caller, so it
+// is never sent again. Game thread.
 
 #pragma once
 
@@ -42,6 +43,7 @@ struct Counts {
     uint32_t notReadyHere = 0;    // a listed caller's sound this peer's table was not built for: nothing sent
     uint32_t played = 0;          // a peer's sound played here
     uint32_t playedSparks = 0;    // of those, a lightning analyzer's spark
+    uint32_t playedNear = 0;      // of those, played with the near falloff (prop_sound::NearFieldAttenuation)
     uint32_t actsPlaced = 0;      // a 2D sound of an act run for another player, played at its device (RunForOther)
     uint32_t watchedInEar = 0;    // [dev] a 2D sound of the watched actor (Watch2D) let through to this player's ear
     uint16_t lastPlayedHere = 0;  // the index of the last of the first

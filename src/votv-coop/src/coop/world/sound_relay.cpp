@@ -7,12 +7,14 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/prop_sound.h"        // ScopedSuppress2D::PlaceAt plays a cancelled sound at its actor
+#include "coop/props/prop_sound.h"        // the near falloff, and ScopedSuppress2D::PlaceAt
+#include "coop/requester_feedback/requester_feedback.h"  // a guest's act the host runs is not the host's own sound
 #include "coop/world/sound_catalog.h"
 #include "coop/world/sound_judge.h"
 
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_path.h"
 #include "ue_wrap/core/reflection.h"
@@ -259,9 +261,10 @@ bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
 // hand plays its use's sounds so (the mop's and the sponge's dip, a bucket's scoop, its water thrown out, its fuel poured, an
 // effect item's fire sound), so another player never heard them. One the hand's item plays goes out placed at this player, by its
 // index, when the table holds it for a hand item; the receiver plays it with the entry's attenuation (att_default, which
-// the items' own placed sounds use). This player's body plays a fall, a hurt, a drowning breath and a burn so, and those go
-// out the same way, as the table's kBody. A vein or a crystal this player mines and a safe's dial it turns play so too, and
-// theirs go out placed at the thing itself, or at this player when its last blow destroyed it.
+// the items' own placed sounds use), or with the near falloff for a small sound. This player's body plays a fall, a hurt, a
+// drowning breath and a burn so, and those go out the same way, as the table's kBody. A vein or a crystal this player mines
+// and a safe's dial it turns play so too, and theirs go out placed at the thing itself, or at this player when its last
+// blow destroyed it.
 void* g_fn2D = nullptr;
 bool g_armed2D = false, g_install2DFailed = false;
 int32_t g_off2DSound = -1, g_off2DVol = -1, g_off2DPitch = -1;
@@ -300,11 +303,31 @@ constexpr int kKeptCancelled = 8;
 CancelledSound g_kept[kKeptCancelled];
 int g_keptCount = 0;
 
-// The classes whose 2D sounds are of this player's own work on them (sound_catalog's kDeviceSounds).
+// The classes whose 2D sounds are of this player's own work on them (the table's kDevice sounds). Their names are made
+// once: every 2D sound this player hears is asked.
+struct DeviceClass {
+    const wchar_t* name;
+    R::FName fname;
+};
+DeviceClass g_deviceClasses[] = {
+    {L"prop_coalVein_C", {}},
+    {L"prop_radCrystal_C", {}},
+    {L"prop_radCrystal_quartz_C", {}},
+    {L"prop_safeDoor_C", {}},
+};
+bool g_deviceNamesResolved = false;
+
 bool IsDevice(void* source) {
-    const R::FName cls = R::NameOf(R::ClassOf(source));
-    for (const wchar_t* name : {L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C", L"prop_safeDoor_C"})
-        if (R::NameEquals(cls, name)) return true;
+    if (!g_deviceNamesResolved) {
+        for (DeviceClass& c : g_deviceClasses) {
+            c.fname = ue_wrap::fname_utils::StringToFName(c.name);
+            if (c.fname.ComparisonIndex == 0 && c.fname.Number == 0) return false;
+        }
+        g_deviceNamesResolved = true;
+    }
+    const R::FName& n = R::NameOf(R::ClassOf(source));
+    for (const DeviceClass& c : g_deviceClasses)
+        if (n.ComparisonIndex == c.fname.ComparisonIndex && n.Number == c.fname.Number) return true;
     return false;
 }
 
@@ -326,6 +349,8 @@ Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) 
         return Verdict::Cancel;
     }
     if (source && source == g_watched2D.Get()) ++g_counts.watchedInEar;
+    // Inside a requester_feedback::Scope the sound is of a guest's act the host runs: that lane sends it to the asker.
+    if (coop::requester_feedback::CurrentSlot() != 0xFF) return Verdict::Run;
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || !source) return Verdict::Run;
     void* const me = coop::players::Registry::Get().Local();
@@ -460,17 +485,22 @@ void OnSoundAt(int senderSlot, const N::SoundAtPayload& p) {
     if (!std::isfinite(p.loc[0]) || !std::isfinite(p.loc[1]) || !std::isfinite(p.loc[2])) return;
     void* const sound = Asset(entry->path.c_str());
     if (!sound) return;
-    void* const att = entry->attenuation ? Asset(entry->attenuation) : nullptr;
     N::SoundAtPayload out = p;
     C::Clamp(*entry, out.volume, out.pitch);
-    ue_wrap::engine::PlaySoundAtLocation(local, sound, {out.loc[0], out.loc[1], out.loc[2]}, att, out.volume, out.pitch);
-    ++g_counts.played;
-    if (entry->callers & C::kSpark) ++g_counts.playedSparks;
-    g_counts.lastPlayed = p.sound;
-    unsigned held = 0;
-    if (SayNow(*entry, g_sparkPlayed, held))
-        UE_LOGI("sound_relay: slot %d's index %u played '%ls' at (%.0f,%.0f,%.0f) (%u unsaid before it)", senderSlot,
-                static_cast<unsigned>(p.sound), entry->path.c_str(), p.loc[0], p.loc[1], p.loc[2], held);
+    // A small sound is played with the near falloff or not at all; the host sends it on either way.
+    void* const nearFalloff = entry->nearOnly ? coop::prop_sound::NearFieldAttenuation() : nullptr;
+    if (!entry->nearOnly || nearFalloff) {
+        void* const att = nearFalloff ? nearFalloff : entry->attenuation ? Asset(entry->attenuation) : nullptr;
+        ue_wrap::engine::PlaySoundAtLocation(local, sound, {out.loc[0], out.loc[1], out.loc[2]}, att, out.volume, out.pitch);
+        ++g_counts.played;
+        if (entry->callers & C::kSpark) ++g_counts.playedSparks;
+        if (nearFalloff) ++g_counts.playedNear;
+        g_counts.lastPlayed = p.sound;
+        unsigned held = 0;
+        if (SayNow(*entry, g_sparkPlayed, held))
+            UE_LOGI("sound_relay: slot %d's index %u played '%ls' at (%.0f,%.0f,%.0f) (%u unsaid before it)", senderSlot,
+                    static_cast<unsigned>(p.sound), entry->path.c_str(), p.loc[0], p.loc[1], p.loc[2], held);
+    }
     // The host sends a client's judged sound to every other client, with the digest and the values it played.
     if (host) s->SendReliable(N::ReliableKind::SoundAt, &out, sizeof(out), senderSlot);
 }

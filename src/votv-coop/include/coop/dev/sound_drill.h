@@ -5,9 +5,9 @@
 //   knock     The host fires the vent knocker and runs its knock: PASS when both clients have played it.
 //   grime     The host scrubs a grime decal with a sponge, by the game's own clean: PASS as for knock.
 //   tool      Client 1 loads every held item's sound of the table (FAIL when one does not load, or its path is not found at
-//             its place), then saws the floor with the hacksaw's sawSound: PASS as for hit (red sound_tools_off).
-//   body      As tool, with the body's sounds, then runs breathTimer with no air (red sound_body_off).
-//   device    As tool, with the devices' sounds, then strikes a crystal (red sound_devices_off).
+//             its place), then saws the floor with the hacksaw's sawSound: PASS as for hit (red sound_table_red=tools).
+//   body      As tool, with the body's sounds, then runs breathTimer with no air (red sound_table_red=body).
+//   device    As tool, with the devices' sounds, then strikes a crystal (red sound_table_red=devices).
 //   far       Client 1 sends a sound far beyond its reach: PASS at the host's `reach` refusal.
 //   hostworld Client 1 sends the church's bell: PASS at the host's `caller` refusal.
 //   index     Client 1 sends an index past the table: PASS at the host's `index` refusal.
