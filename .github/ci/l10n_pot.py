@@ -60,6 +60,7 @@ PSEUDO = MOD / "locale" / "en_XA.po"
 ALLOWLIST = [
     "include/coop/commands/command_dispatcher.h",
     "include/coop/config/config_registry_rows.inc",
+    "include/coop/config/config_registry_rows_haunts.inc",
     "include/coop/net/lobby_code.h",
     "include/coop/net/master_slots.h",
     "include/coop/permissions/permission_files.h",

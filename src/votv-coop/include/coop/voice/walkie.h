@@ -28,6 +28,8 @@ bool TowerWorks();
 bool Works();
 // The rule is on and this player's radio works: its walkie-talkie is on the air.
 bool OnAir();
+// This player has a walkie-talkie that is switched on and charged, whatever the rule and the tower say.
+bool SwitchedOn();
 // The rule is on and can be met.
 bool Needed();
 // The tower, the fence and the working signal modules (coop/items/signal_module) as this world has them, while the rule is on; not

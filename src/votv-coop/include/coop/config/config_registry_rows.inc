@@ -587,6 +587,8 @@ CFG_SCOPE(voice_radio_walkie, Server)
 CFG_PLACE(voice_radio_walkie, Settings)
 CFG_ROWFLAGS(voice_radio_walkie, kRowServer | kRowReplicated | kRowLive | kRowNotify)
 CFG_LABEL(voice_radio_walkie, L10N_MARK("Radio needs a walkie-talkie"))
+// The strange things on the radio and the far doubles: their own file, one concept.
+#include "coop/config/config_registry_rows_haunts.inc"
 CFG_FLAG(chat_joins, "chat.joins", "ui", true, nullptr,
     L10N_MARK("When other players connect, join and leave. Off: nobody in your game sees them, you included."))
 CFG_SCOPE(chat_joins, Server)

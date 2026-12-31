@@ -268,6 +268,39 @@ them in, so whoever leaves in the middle has them the next time. `[V]` `coop/dev
 `pair` a trip to another map ended by a death and a nightmare on a client, judged at both ends, with a red arm for each.
 
 
+### What the radio plays by itself
+
+While the server rule `voice.radio_haunts` is on, as it is by default, a walkie-talkie now and then plays what nobody is saying
+(`coop/voice/radio_haunt`): an old phrase of another player's, a crackle, an answer, or a minute without any static. The host chooses
+when and for whom, each by a clock of its own in the game's day (`coop/world/rare_roll`), never two within four minutes for one player,
+and never in a dream, a bed or a visited map. What is chosen goes to the players it is for as `RadioHaunt`, and each machine makes the sound
+itself from a seed (`haunt_sound`), into one voice channel after the players' (`voice_playback`, `kGhostSlot`).
+
+For the old phrase each peer keeps the radio frames it heard, whole phrases of 0.8 to 4.4 seconds, in memory and nowhere else
+(`echo_store`), and lets go of them after eighty minutes, at the end of the session, with a player who leaves, and when the rule is
+turned off. The message names the phrase by its speaker and its first frame, and no sound is sent. A player's own setting `voice.no_echo` is told in `RadioState`, and
+nobody keeps the phrases of one who set it, or of one whose `RadioState` has not come; a changed client can keep them all the same. The
+speaker never hears their own.
+
+`RadioState` also says whose walkie-talkie is switched on. `radio_peers::Of(slot)` answers for any player on any peer: known, on, the
+tower works, and the loss from 0 to 1 where they stand.
+`coop/dev/radio_haunt_drill` (`radio_haunt_drill=pair`, red `pair_red`) sends each of the four between two peers.
+
+### The double
+
+While the server rule `world.doubles` is on, as it is by default, a player may see a friend far off who is somewhere else
+(`coop/player/far_double`). The host rolls for it by day, from the second day on, on a clock of the shape the game's own rare happenings
+have: a roll every 100 to 200 minutes of the game's day, which the selftest runs over 6000 days and counts once in about four
+(`far_double_watch`, `coop/world/rare_roll`). It rolls only while there is someone to show: two players awake in the common world and at least 80 m apart.
+It is no event of the game's, so it jams no radio, stops no sleep and no save, and takes no other happening's turn.
+
+`FarDouble` goes to the one player who will see it, and their machine finds the place: 55 to 95 m off, on dry level ground, a clear
+line to it, outside the picture, at least 45 degrees off the way to the real friend and 60 m from them. The body is a puppet of this
+machine's alone in the friend's skin, with no collision, no name and no slot. It goes at once when it was seen and is then out of the
+picture or behind something, and after five to eight seconds of a look held on it; never before that while it is in the picture.
+`FarDoubleReport` tells the host whether it was seen; when no place was found the host may ask again for twenty minutes.
+`coop/dev/far_double_drill` (`far_double_drill=pair`, red `pair_red`).
+
 ### The mute
 
 A mute silences one player for everyone. From that moment their chat lines and their voice reach nobody, the host
@@ -330,6 +363,8 @@ new identity is a new player, and the tool against that is a ban.
 | the radios' jam | the host | its game's own event count, read at each edge; the clients are told which side of zero it stands on |
 | the radio between levels | each listener | dropped from its own visit and the speaker's pose; no message carries it |
 | a radio voice's loss on its way | each listener | from the places it has for itself and the speaker, the tower and the fence; no message carries it |
+| whose walkie-talkie is on, and who forbids their old phrases | each player | an edge, relayed and replayed to a joiner |
+| what the radio plays by itself | the host | its choice, sent to the players it is for |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
 
 ## Wire messages
@@ -345,6 +380,8 @@ new identity is a new player, and the tool against that is a ban.
 | `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
 | `RadioJam` | the host to its clients | whether the radios are jammed |
+| `RadioState` | each peer, relayed | the walkie-talkie is on; the old phrases are allowed |
+| `RadioHaunt` | the host to one client | which of the four, the seed of its sound, the phrase |
 | `MuteNotice` | the host to one client | their own mute: muted, a line refused, lifted, or a new name held; the seconds left and the reason |
 
 ## Late join
@@ -354,7 +391,8 @@ its ready edge; nearby lines are in no record, so a joiner gets none of them. Th
 rather than replayed across the screen: the feed is clear on arrival and the history is there
 under T. Live chat toward a slot starts only after its seed has been sent, so the history arrives
 before anything said after it. A client knows each line by its number and shows it once, so a seed
-sent again adds nothing. Voice presence states are replayed. The radios' jam is enforced on the host, whose count is the
+sent again adds nothing. Voice presence states are replayed, and so is every player's `RadioState`. What the radio plays by itself is a
+moment and is not. The radios' jam is enforced on the host, whose count is the
 game's own, so a joiner's radio is dropped like anyone's while an event runs, and a host that starts hosting during an
 event reads its count at its first tick (`coop/voice/jam`). The joiner is told whether the radios are jammed as it reaches
 its world, and hears no radio before that. Its level is known from its first pose.

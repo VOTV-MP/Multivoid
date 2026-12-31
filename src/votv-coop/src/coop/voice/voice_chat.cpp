@@ -14,6 +14,8 @@
 #include "coop/session/join_progress.h"  // Active: the join's cover is up
 #include "coop/voice/jam.h"
 #include "coop/voice/voice_capture.h"
+#include "coop/voice/radio_haunt.h"
+#include "coop/voice/radio_peers.h"
 #include "coop/voice/voice_engine_play.h"
 #include "coop/voice/voice_keys.h"
 #include "coop/voice/voice_playback.h"
@@ -473,6 +475,7 @@ void Install(coop::net::Session* session) {
     // So is the tower's state on a host, for the same reason.
     if (coop::voice::walkie::Tick(g_started && g_capture.IsTransmitting())) ApplyRadioReach();
     g_playback.SetRadioField(coop::voice::walkie::Field());
+    coop::voice::radio_peers::Tick(*session);
     // Everything below is session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
     g_installed = true;
@@ -527,6 +530,7 @@ void Tick() {
         f.seq = g_sendSeq++;
         if (ef.len) std::memcpy(f.opus, ef.opus, ef.len);
         if (s->connected()) s->SendVoiceFrame(f);
+        coop::voice::radio_haunt::OnFrame(localSlot, f);
         if (g_loopback)
             g_playback.OnFrame(localSlot != coop::players::kPeerIdUnknown ? localSlot : 0, f);
     }
@@ -556,10 +560,13 @@ void Tick() {
     for (int i = 0; i < got; ++i) {
         const auto& vm = inbox[i];
         if (vm.senderSlot >= 0 && vm.senderSlot < coop::net::kMaxPeers &&
-            vm.senderSlot != localSlot)  // own relayed echo never plays (host never relays back, belt+braces)
+            vm.senderSlot != localSlot) {  // own relayed echo never plays (host never relays back, belt+braces)
+            coop::voice::radio_haunt::OnFrame(vm.senderSlot, vm.frame);
             g_playback.OnFrame(vm.senderSlot, vm.frame);
+        }
     }
     g_playback.TickDecode();
+    coop::voice::radio_haunt::Tick(*s, g_playback);
     coop::voice::engine_play::Tick(g_playback);
     TickJamStatic(localSlot);
 
@@ -624,6 +631,7 @@ void OnDisconnectSlot(int slot) {
     if (slot < 0 || slot >= coop::net::kMaxPeers) return;
     g_playback.ResetSlot(slot);
     coop::voice::walls::Reset(slot);
+    coop::voice::radio_peers::OnDisconnectSlot(slot);
     // The local player's volume for the person in this slot leaves with them; not in ResetSlot,
     // which also runs at a device reopen (Tick) for people who stay.
     g_playback.SetSlotVolume(slot, 1.0f);
@@ -633,6 +641,9 @@ void OnDisconnectSlot(int slot) {
 
 void OnDisconnect() {
     coop::voice::jam::OnDisconnect();
+    coop::voice::radio_haunt::OnDisconnect();
+    coop::voice::radio_peers::OnDisconnect();
+    g_playback.SetHushed(false);
     coop::voice::walkie::OnDisconnect();
     coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
     g_capture.Stop();
@@ -719,6 +730,7 @@ void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
 float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
 coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
 uint64_t DrillRefusedApart(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_refusedApart[slot] : 0; }
+bool DrillHushed() { return g_playback.Hushed(); }
 float DrillRadioLoss(int slot) { return g_playback.RadioLoss(slot); }
 void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }

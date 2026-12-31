@@ -191,6 +191,7 @@ constexpr bool IsClientRelayableReliableKind(ReliableKind k) {
     case ReliableKind::SavedSignalAppend: // producer-symmetric
     case ReliableKind::SavedSignalDelete: // player-symmetric
     case ReliableKind::VoiceState:        // player-symmetric
+    case ReliableKind::RadioState:        // player-symmetric
     // SoundAt is not relayable: a client's sound is an ask the host judges (sound_judge), and the host sends the sound
     // itself to every client but the asker.
     // PictureId is not relayable: the host's picture table is the host's alone, and a client's copy is refused at the host's

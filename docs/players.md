@@ -524,6 +524,7 @@ The roster, kick and ban, the host's commands, the rights a friend is given and 
 | `FireExtState`, `FireExtIntent` | the host to all; a client to the host | a world extinguisher's thrust and charge, a player's spray; a client's spray on or off, and its damage to a copy asked of the host |
 | `PlayerHit` | host to the hit peer | a parked creature's hit on the peer's puppet: the verb (addDamage, punch or `Add Player Damage`) to run on its own player |
 | `SleepState` | a client to the host; the host to all | a rest state with its bed (awake, resting, dreaming) and the sleeper's life; the host's sleeping flag; one peer's rest state relayed |
+| `FarDouble`, `FarDoubleReport` | the host to one client; that client to the host | whose double is to stand; whether it was seen |
 | `BulkBegin`, `BulkChunk`, `BulkEnd` (the Profile type) | both | the per-player profile (items, what its containers hold, vitals, standing spot), pre-world |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare, which the host judges and runs on its copy ([vehicles.md](vehicles.md)) |
 

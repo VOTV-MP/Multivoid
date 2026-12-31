@@ -29,6 +29,8 @@ public:
     void SetReachAll(bool all) { reachAll_.store(all, std::memory_order_relaxed); }
     uint32_t Unflagged() const { return unflagged_.load(std::memory_order_relaxed); }  // radio flags cleared
     void SetCount(int32_t n) { count_.store(n, std::memory_order_relaxed); }
+    // An event of the game's runs: nobody hears a radio. Any thread.
+    bool Jammed() const { return count_.load(std::memory_order_relaxed) > 0; }
     // The radio is a walkie-talkie (server rule voice.radio_walkie): a jam clears the flag, and drops nothing.
     void SetJamClears(bool clears) { jamClears_.store(clears, std::memory_order_relaxed); }
     int32_t Count() const { return count_.load(std::memory_order_relaxed); }

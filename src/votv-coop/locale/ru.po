@@ -1764,6 +1764,10 @@ msgstr "Сначала напрямую"
 msgid "Disconnected"
 msgstr "Соединение разорвано"
 
+#: include/coop/config/config_registry_rows_haunts.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Don't repeat my voice"
+msgstr "Не повторять мой голос"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show"
 msgstr "Не показывать"
@@ -1775,6 +1779,10 @@ msgstr "Не показывать пользовательский контен�
 #: src/coop/cheats/cheat_request.cpp
 msgid "Done."
 msgstr "Готово."
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "Doubles"
+msgstr "Двойники"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Download"
@@ -2937,7 +2945,10 @@ msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr "Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n\nВыключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
+msgstr ""
+"Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n"
+"\n"
+"Выключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -2961,9 +2972,21 @@ msgstr ""
 "\n"
 "Выкл.: найти её смогут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш IP-адрес, название и версия игры и число играющих (но не то, кто играет). Если «Мастер-сервер и relay» выключены, в список серверов не передаётся ничего, но тогда нет и кода."
 
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr "Включено: изредка игрок может увидеть вдали друга, который на самом деле в другом месте. Проверить можно по рации. Только когда игроков двое или больше."
+
 #: include/coop/config/config_registry_rows.inc
 msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
 msgstr "Включено: радио работает только с включённой рацией и только пока работает радиовышка. Всё, что вы говорите, по клавише или с открытым микрофоном, тогда идёт в эфир. Рации продаются в магазине. Выключено: клавиша радио работает у всех."
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr "Включено: в рации изредка слышно то, чего сейчас никто не говорит. Например, старая фраза друга: голоса хранятся только в памяти и только до конца игры. Выключено: ничего не хранится и не звучит."
+
+#: include/coop/config/config_registry_rows_haunts.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "On: what you say on the radio is never kept by the others and never played again."
+msgstr "Включено: другие игроки не хранят то, что вы говорите в рацию, и ваши слова больше никогда не прозвучат."
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -3829,6 +3852,10 @@ msgstr "Сюжетный"
 #: src/coop/dev/event_trigger.cpp
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "Издалека с трёх сторон доносятся странные инопланетные крики."
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "Strange things on the radio"
+msgstr "Странности в рации"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
@@ -5693,7 +5720,12 @@ msgid ""
 "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr "Кто видит ваш IP. В списке серверов его никогда нет, и другие гости той же игры никогда его не получают.\n\n«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру создаёте вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или создаёте её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Тогда для создания своей игры в режиме «NAT traversal / relay» нужен доступ к списку серверов.\n\nЕсли вы создаёте игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Настройка действует со следующей игры, в которую вы войдёте или которую создадите."
+msgstr ""
+"Кто видит ваш IP. В списке серверов его никогда нет, и другие гости той же игры никогда его не получают.\n"
+"\n"
+"«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру создаёте вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или создаёте её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Тогда для создания своей игры в режиме «NAT traversal / relay» нужен доступ к списку серверов.\n"
+"\n"
+"Если вы создаёте игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Настройка действует со следующей игры, в которую вы войдёте или которую создадите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."

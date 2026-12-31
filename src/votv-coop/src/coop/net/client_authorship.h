@@ -175,6 +175,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::CoffeeActionIntent:
     case ReliableKind::CrematorIntent:
     case ReliableKind::CargoLiftIntent:
+    case ReliableKind::RadioState:
+    case ReliableKind::FarDoubleReport:
     case ReliableKind::RemoverRequest:
     case ReliableKind::HitIntent:
     case ReliableKind::ExplosionRequest:
@@ -336,6 +338,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::AmbientFixtureState:
     case ReliableKind::CrematorState:
     case ReliableKind::CargoLiftState:
+    case ReliableKind::RadioHaunt:
+    case ReliableKind::FarDouble:
     case ReliableKind::CrematorHit:
     case ReliableKind::RequesterFeedback:
     case ReliableKind::KerfurCommandAnswer:
