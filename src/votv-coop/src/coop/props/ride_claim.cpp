@@ -63,6 +63,8 @@ void* Ridden(void* me, void* hand) {
     return hand && sPaddle.IsOneOf(hand, {L"prop_paddle_C"}) ? seat : nullptr;
 }
 
+}  // namespace
+
 void* BeamHeld(void* hand) {
     static LastClass sGun;
     if (!hand || !sGun.IsOneOf(hand, {kGuns[0]})) return nullptr;
@@ -71,8 +73,6 @@ void* BeamHeld(void* hand) {
     void* const held = off >= 0 ? *reinterpret_cast<void**>(static_cast<uint8_t*>(hand) + off) : nullptr;
     return held && R::IsLive(held) && ue_wrap::prop::IsDescendantOfProp(held) ? held : nullptr;
 }
-
-}  // namespace
 
 void Tick(ClaimFn claim) {
     void* const me = coop::players::Registry::Get().Local();

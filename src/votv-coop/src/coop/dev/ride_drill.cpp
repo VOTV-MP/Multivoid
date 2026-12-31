@@ -13,6 +13,8 @@
 #include "coop/dev/drill_ground.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/director/director.h"     // LookAt
+#include "coop/dev/director/stand_check.h"  // CheckedStand
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -22,6 +24,7 @@
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_syncer.h"
+#include "coop/props/ride_claim.h"         // BeamHeld
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/join_progress.h"
@@ -36,10 +39,12 @@
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv_passenger_seat.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/engine_pawn.h"
 
 #include <windows.h>
 
@@ -66,8 +71,9 @@ enum class Arm : uint8_t { Off, Ride, Beam, All };
 // Host to slot 1: kEid, one per prop; kSeen, its copy is where slot 1's last rest said. Slot 1 to the host, per rest: kX,
 // kY, kZ, kYaw, then kRest with how far (cm, or degrees for the swivel seat) its own copy had moved, and kDone once it has
 // let go and its row has ended; kOutlived before that kDone when the row did not end; kStuck with a step when it could not
-// go on.
-constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8, kSeen = 9, kDone = 10, kOutlived = 11;
+// go on; kOther with the element id of what its beam holds in the box's place (0 for no prop).
+constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8, kSeen = 9, kDone = 10, kOutlived = 11,
+                   kOther = 12;
 constexpr int32_t  kZero = 0x800000;       // a coordinate in cm crosses in 24 bits, from here
 constexpr uint64_t kBoundMs = 240000;
 constexpr uint64_t kGuestBoundMs = 40000;
@@ -81,6 +87,8 @@ constexpr float kSwayCm = 15.f, kSwayDeg = 5.f;   // a box in the beam sways wit
 constexpr float kBeamSlackCm = 40.f;
 constexpr float kHangCm = 60.f;
 constexpr float kShoveCmS = 100.f;         // a sled slides by its keys on snow alone: the drill slides it, as a slope would
+constexpr int   kSpotTries = 8;            // the box's spots asked for one whose stand and beam line are clear
+constexpr float kEyeUp = 64.f, kBoxUp = 30.f;   // the camera over the capsule's centre; the box's centre over the floor
 
 struct Case {
     const wchar_t* cls;
@@ -102,7 +110,8 @@ coop::dev::DrillFails g_fails;  // HOST, a red: the cases it has failed
 uint32_t g_markBase = 0;
 uint64_t g_stepAt = 0, g_stillAt = 0;
 ue_wrap::CachedObjRef g_prop;
-ue_wrap::FVector g_from{}, g_stillLoc{}, g_spot{};
+ue_wrap::FVector g_from{}, g_stillLoc{}, g_spot{}, g_stand{};
+std::vector<ue_wrap::FVector> g_taken;   // HOST: the spots cases have stood on or were refused: none is used again
 ue_wrap::FRotator g_fromRot{};
 float g_turned = 0.f, g_lastYaw = 0.f;
 bool g_matched = false;          // HOST: its copy has been at slot 1's last rest
@@ -178,7 +187,44 @@ void* Lay(const wchar_t* name, const ue_wrap::FVector& at) {
     return E::FinishDeferredSpawn(a, at, rot) ? a : nullptr;
 }
 
+// Whether slot 1 can stand kBeamCm short of `spot` (the director's own stand test) with an open line from its eye to the box.
+bool BoxStand(void* walker, const ue_wrap::FVector& spot, ue_wrap::FVector& stand) {
+    const char* why = "";
+    if (!coop::director::CheckedStand(walker, {spot.X - kBeamCm, spot.Y, spot.Z}, spot.Z, nullptr, &stand, &why)) {
+        UE_LOGI("[RIDE-DRILL] [H] spot (%.0f,%.0f) refused: no stand %.0f cm short of it: %s", spot.X, spot.Y, kBeamCm, why);
+        return false;
+    }
+    ue_wrap::trace::Hit h;
+    if (!ue_wrap::trace::LineHitStatDyn(walker, {stand.X, stand.Y, stand.Z + kEyeUp}, {spot.X, spot.Y, spot.Z + kBoxUp}, &h) ||
+        h.blocked) {
+        UE_LOGI("[RIDE-DRILL] [H] spot (%.0f,%.0f) refused: the beam's line from its stand is not open", spot.X, spot.Y);
+        return false;
+    }
+    return true;
+}
+
+// This case's ground: open, none that an earlier case stood on, and for the box one slot 1 can reach by its beam.
+bool TakeSpot(void* me, const ue_wrap::FVector& around) {
+    for (int i = 0; i < kSpotTries; ++i) {
+        if (!DG::FindSpot(me, around, 300.f, Now().cls, 1000.f, "RIDE-DRILL", g_spot, g_taken.data(),
+                          static_cast<int>(g_taken.size())))
+            return false;
+        g_taken.push_back(g_spot);
+        if (!Beam()) {
+            g_stand = {g_spot.X - 130.f, g_spot.Y, g_spot.Z + 100.f};   // beside the seat, inside its cleared ground
+            return true;
+        }
+        if (BoxStand(me, g_spot, g_stand)) return true;
+    }
+    return false;
+}
+
 void HostTick(coop::net::Session& s) {
+    if (const auto other = Heard(kOther); !other.empty()) {
+        void* const held = other[0] ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(other[0])) : nullptr;
+        const std::wstring cls = held ? R::ClassNameOf(held) : std::wstring(L"no prop");
+        return End(RV::Outcome::Invalid, "slot 1's beam holds %ls (eid %u), not the %s", cls.c_str(), other[0], Now().name);
+    }
     if (const auto stuck = Heard(kStuck); !stuck.empty())
         return End(RV::Outcome::Invalid, "slot 1 could not go on with the %s, at its step %u", Now().name, stuck[0]);
     switch (g_step) {
@@ -187,8 +233,11 @@ void HostTick(coop::net::Session& s) {
         void* const me = coop::players::Registry::Get().Local();
         ue_wrap::FVector at{};
         if (!me || !E::TryGetActorLocation(me, at)) return;
-        if (!DG::FindSpot(me, at, 300.f, Now().cls, 1000.f, "RIDE-DRILL", g_spot))
-            return End(RV::Outcome::Invalid, "no open ground near the host");
+        // The earlier case's prop leaves every peer's world before this one's is laid.
+        if (void* const earlier = g_prop.Get(); earlier && !E::DestroyActor(earlier))
+            return End(RV::Outcome::Invalid, "the earlier case's prop did not leave");
+        g_prop.Reset();
+        if (!TakeSpot(me, at)) return End(RV::Outcome::Invalid, "no open ground near the host for the %s", Now().name);
         return Go(1);
     }
     case 1: {
@@ -203,9 +252,8 @@ void HostTick(coop::net::Session& s) {
             if (Past(kBoundMs)) End(RV::Outcome::Invalid, "the %s got no element id", Now().name);
             return;
         }
-        // Slot 1 stands beside a seat, or 8 m from the box and faces it.
-        const float off = Beam() ? kBeamCm : 130.f;
-        if (!coop::teleport_client::OrderToPose(s, 1, {g_spot.X - off, g_spot.Y, g_spot.Z + 100.f}, {0.f, 0.f, 0.f}))
+        // Slot 1 stands beside a seat, or 15 m from the box and faces it.
+        if (!coop::teleport_client::OrderToPose(s, 1, g_stand, {0.f, 0.f, 0.f}))
             return End(RV::Outcome::Invalid, "slot 1 could not be sent to the %s", Now().name);
         UE_LOGI("[RIDE-DRILL] [H] %s eid=%u laid at (%.0f,%.0f,%.0f)", Now().name, static_cast<unsigned>(eid), g_spot.X, g_spot.Y, g_spot.Z);
         Say(kEid, static_cast<uint32_t>(eid));
@@ -337,10 +385,13 @@ bool RowOutlived(void* prop, uint32_t eid) {
            coop::prop_drive_host::EndsBesidePlayer(prop, at);
 }
 
-// The view turned by `pitch`, the body where it stands.
-bool Look(void* me, float pitch) {
-    ue_wrap::FVector at{};
-    return E::TryGetActorLocation(me, at) && coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, pitch, 0.f, 0.f});
+// The view lifted to `pitch`, the bearing it has kept.
+bool Lift(void* me, float pitch) {
+    void* const controller = E::GetController(me);
+    if (!controller) return false;
+    const ue_wrap::FRotator view = E::GetControlRotation(controller);
+    E::SetControlRotation(controller, {pitch, view.Yaw, 0.f});
+    return true;
 }
 
 void ClientTick() {
@@ -368,10 +419,11 @@ void ClientTick() {
         E::TryGetActorRotation(copy, g_fromRot);
         g_lastYaw = g_fromRot.Yaw;
         if (beam) {
-            const float drop = mine.Z + 60.f - at.Z;   // the camera stands about this much above the body's middle
-            if (!coop::dev::drill_hand::TakeIntoHandNow(L"physgun", L"prop_physgun_C") ||
-                !Look(me, -std::atan2(drop, DG::Dist(at, mine)) * 57.29578f))
-                return Stuck("no physgun in its hand");
+            ue_wrap::FVector centre{}, extent{};
+            void* const controller = E::GetController(me);
+            if (!controller || !E::GetActorBounds(copy, true, centre, extent)) return Stuck("its bounds did not read");
+            if (!coop::dev::drill_hand::TakeIntoHandNow(L"physgun", L"prop_physgun_C")) return Stuck("no physgun in its hand");
+            E::SetControlRotation(controller, coop::director::LookAt(E::GetCameraLocation(), centre));
         } else {
             // A swing hangs: with its seat on the ground the sit's own trace strikes the floor. It is sat on from a lift.
             if (Now().hangs) E::SetActorLocation(copy, {at.X, at.Y, at.Z + kHangCm});
@@ -401,7 +453,20 @@ void ClientTick() {
     case 3: {
         ue_wrap::FVector at{};
         if (beam && !Past(500)) return;
-        if (beam && !Look(me, 20.f)) return Stuck("the view did not turn");
+        if (beam) {
+            // What the beam took is asked before the lift: a prop behind the box is not the box.
+            void* const held = coop::ride_claim::BeamHeld(coop::hand_item::LocalHandActor());
+            if (held != prop) {
+                const auto eid = held ? coop::element::Registry::Get().EidForActor(held) : coop::element::kInvalidId;
+                const uint32_t id = eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+                const std::wstring cls = held ? R::ClassNameOf(held) : std::wstring(L"no prop");
+                UE_LOGW("[RIDE-DRILL] [C] the beam holds %ls (eid %u), not the %s", cls.c_str(), id, Now().name);
+                Say(kOther, id);
+                Go(99);
+                return;
+            }
+        }
+        if (beam && !Lift(me, 20.f)) return Stuck("the view did not turn");
         if (!beam && !Past(kDriveMs)) {
             if (!Now().turns) E::SetComponentLinearVelocity(ue_wrap::prop::GetStaticMesh(prop), kShoveCmS, 0.f, 0.f);
             CameToRest(prop);   // the turn is summed as it goes

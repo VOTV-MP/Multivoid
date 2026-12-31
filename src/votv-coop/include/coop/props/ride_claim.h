@@ -23,6 +23,9 @@ inline constexpr float kBeamUU = 10000.f;
 // prop_syncer::Claim's shape.
 using ClaimFn = bool (*)(void* actor, coop::net::PropSyncReason reason);
 
+// The prop `hand`'s beam holds; null when `hand` is not the plain physgun or holds no prop. Game thread.
+void* BeamHeld(void* hand);
+
 // Every machine, ahead of the other feeders: this player's own seat and own hand, claimed through `claim`.
 void Tick(ClaimFn claim);
 
