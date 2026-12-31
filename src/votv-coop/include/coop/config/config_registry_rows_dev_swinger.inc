@@ -30,12 +30,14 @@ CFG_FLAG(child_still_off, "child_still_off", "dev", false, "VOTVCOOP_CHILD_STILL
     "Developer red arm of the child release drill (the CLIENT): never set. A let-go door does not go when the prop it hangs on "
     "stands still, only with that prop's stream or at the bound: the drill must say FAIL.")
 CFG_ENUM(two_hands_drill, "two_hands_drill", "dev", "off", "off|run", "VOTVCOOP_TWO_HANDS_DRILL",
-    "Drill (host and two clients): what a door two players pull shows on the host. The client of slot 2 walks to a "
-    "non-lockable lid its NavMesh reaches, takes it through the player's own grab chain and drags nothing; the client "
-    "of slot 1 takes the same lid and drags it until it has turned 15 degrees. The host then samples its copy 60 times "
-    "while both drive it and their poses are 15 degrees or more apart: PASS when every sample is nearer the moving "
-    "hand, FAIL at the fifth that is not. After the verdict slot 1 lets go, then slot 2, and the host logs where the "
-    "copy stands and whether it simulates. Lines tagged [TWO-HANDS]; the host's \"host DONE\" ends it.")
+    "Drill (host and two clients): what a door two players pull shows on the host. Two players hold one door only when "
+    "both take it at nearly the same moment, so the run needs net.fakelag_ms (150 on every peer). The client of slot 2 "
+    "walks to a non-lockable lid its NavMesh reaches and aims at it, the client of slot 1 aims at the same lid, and both "
+    "take it through the player's own grab chain on the host's go; slot 2 drags nothing, slot 1 drags it until it has "
+    "turned 15 degrees. Grabs that did not cross are INVALID. The host then samples its copy up to 60 times while both "
+    "drive it and their poses are 15 degrees or more apart: FAIL at the first sample not nearer the moving hand, PASS "
+    "when all 60 are. After a PASS slot 1 lets go, then slot 2, and the host logs where the copy stands and whether it "
+    "simulates. Lines tagged [TWO-HANDS]; the host's \"host DONE\" ends it.")
 CFG_ENUM(two_hands_red, "two_hands_red", "dev", "off", "off|put_back", "VOTVCOOP_TWO_HANDS_RED",
     "Developer red arm: never set. put_back (the host): a door two drives write is put back by the hand at rest as "
     "before, so the two-hands drill must FAIL.")

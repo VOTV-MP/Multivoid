@@ -1,5 +1,6 @@
-// coop/dev/two_hands_drill_host.cpp -- see coop/dev/two_hands_drill.h: the host's judge. It keeps the two hands' newest
-// poses of the held lid, samples its own copy against them, and after the verdict reads the copy as each hand lets go.
+// coop/dev/two_hands_drill_host.cpp -- see coop/dev/two_hands_drill.h: the host's judge. It says "go" once both hands
+// have aimed, keeps their newest poses of the held lid, samples its own copy against them, and after a PASS reads the
+// copy as each hand lets go.
 
 #include "two_hands_drill_detail.h"  // co-located private header (src tree, not include/)
 
@@ -14,6 +15,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_physics.h"
 
+#include <algorithm>
 #include <chrono>
 #include <cstdint>
 #include <string>
@@ -29,29 +31,29 @@ using Clock = std::chrono::steady_clock;
 constexpr uint32_t kMorePoses  = 30;    // the poses waited for past an edge
 constexpr float    kApartDeg   = 15.f;  // the two hands this far apart can be told apart in the copy
 constexpr int      kSamples    = 60;
-constexpr int      kAgainstMax = 5;     // this many samples not nearer the moving hand fail the run at once
 constexpr int      kCloseTicks = 600;   // ticks in a row the two hands stand too close to tell apart
 constexpr auto     kRunBound   = std::chrono::seconds(900);   // both guests in the world and no verdict: INVALID
-constexpr auto     kLegBound   = std::chrono::seconds(60);    // the leg after the verdict is left unmeasured
+constexpr auto     kLegBound   = std::chrono::seconds(60);    // the leg after a PASS is left unmeasured
 
-enum class Phase : uint8_t { Hold, Swing, Gather, Sample, MovingOff, StillOff, Done };
+enum class Phase : uint8_t { Lid, Aimed, Swing, Gather, Sample, MovingOff, StillOff, Done };
 
 struct Hand {
     ue_wrap::FRotator rot{};   // the newest pose of the held lid
     uint32_t          poses = 0;
+    float             maxStep = 0.f;   // the largest turn between two poses in a row while sampling
 };
 
 struct Angles { float moving = 0.f, still = 0.f; };   // the copy's angle to each hand's newest pose
 
 struct State {
-    Phase                 phase = Phase::Hold;
+    Phase                 phase = Phase::Lid;
     ue_wrap::CachedObjRef lid;
     Hand                  hand[kStillSlot + 1];   // by slot
     bool                  joined[kStillSlot + 1] = {};
     bool                  bounded = false, marked = false;
     Clock::time_point     since{};                // what the running bound counts from
     uint32_t              mark = 0;               // the pose count a wait began at
-    int                   samples = 0, against = 0, closeTicks = 0;
+    int                   samples = 0, closeTicks = 0;
     Angles                first, worst, last;
     unsigned              tick = 0;
 };
@@ -70,20 +72,27 @@ void Decide(RV::Outcome outcome, const std::string& why, bool tell) {
         g.phase = Phase::Done;
         return;
     }
-    Say(outcome == RV::Outcome::Pass ? "verdict PASS" : "verdict FAIL");
+    if (outcome == RV::Outcome::Fail) {
+        Say("verdict FAIL");   // no leg after a FAIL: both hands let go on this word
+        Done();
+        return;
+    }
+    Say("verdict PASS");
     g.phase = Phase::MovingOff;
     g.since = Clock::now();
 }
 
 void Invalid(const std::string& why) { Decide(RV::Outcome::Invalid, why, /*tell=*/true); }
 
-void JudgeSamples() {
+// `against`: the last sample is not nearer the moving hand.
+void JudgeSamples(bool against) {
     UE_LOGI("[TWO-HANDS] host %d sample(s), angle to the moving / the still hand: first %.1f / %.1f, worst %.1f / %.1f, "
-            "last %.1f / %.1f deg", g.samples, g.first.moving, g.first.still, g.worst.moving, g.worst.still,
-            g.last.moving, g.last.still);
-    const std::string count = std::to_string(g.against) + " of " + std::to_string(g.samples) + " samples";
-    if (g.against == 0) Decide(RV::Outcome::Pass, "every sample is nearer the moving hand (" + count + " were not)", false);
-    else Decide(RV::Outcome::Fail, count + " are not nearer the moving hand", false);
+            "last %.1f / %.1f deg; the largest turn between two poses in a row while sampling: moving %.2f, still %.2f deg",
+            g.samples, g.first.moving, g.first.still, g.worst.moving, g.worst.still, g.last.moving, g.last.still,
+            g.hand[kMovingSlot].maxStep, g.hand[kStillSlot].maxStep);
+    const std::string count = std::to_string(g.samples);
+    if (against) Decide(RV::Outcome::Fail, "sample " + count + " is not nearer the moving hand", false);
+    else Decide(RV::Outcome::Pass, "all " + count + " samples are nearer the moving hand", false);
 }
 
 void TickSample() {
@@ -104,11 +113,11 @@ void TickSample() {
     else if (a.moving - a.still > g.worst.moving - g.worst.still) g.worst = a;
     g.last = a;
     ++g.samples;
-    if (!(a.moving < a.still)) ++g.against;
-    if (g.against >= kAgainstMax || g.samples >= kSamples) JudgeSamples();
+    const bool against = !(a.moving < a.still);
+    if (against || g.samples >= kSamples) JudgeSamples(against);
 }
 
-// The leg after the verdict, with no verdict of its own: the moving hand has let go, then the still one.
+// The leg after a PASS, with no verdict of its own: the moving hand has let go, then the still one.
 void TickLeg() {
     void* const lid = g.lid.Get();
     const bool late = Clock::now() - g.since > kLegBound;
@@ -171,24 +180,30 @@ void HostTick(coop::net::Session& session) {
         return;
     }
     switch (g.phase) {
-    case Phase::Hold: {
+    case Phase::Lid: {
         std::string key;
-        if (!polled || !HeardRest("hold ", &key)) return;
+        if (!polled || !HeardRest("lid ", &key)) return;
         g.lid.Set(coop::interactable_sync::ContainerActor(std::wstring(key.begin(), key.end())));
-        if (!g.lid.Raw()) { Invalid("the held lid is not in the host's world"); return; }
+        if (!g.lid.Raw()) { Invalid("the aimed lid is not in the host's world"); return; }
         UE_LOGI("[TWO-HANDS] host judges lid key='%s'", key.c_str());
-        g.phase = Phase::Swing;
+        g.phase = Phase::Aimed;
         return;
     }
+    case Phase::Aimed:
+        if (!polled || !Heard("aimed")) return;
+        UE_LOGI("[TWO-HANDS] host says go: both hands are aimed");
+        Say("go");
+        g.phase = Phase::Swing;
+        return;
     case Phase::Swing:
-        if (!polled || !Heard("swung")) return;
+        if (!polled || !Heard("held") || !Heard("swung")) return;
         g.mark = g.hand[kMovingSlot].poses;
         g.phase = Phase::Gather;
         return;
     case Phase::Gather:
         if (g.hand[kMovingSlot].poses >= g.mark + kMorePoses) g.phase = Phase::Sample;
         return;
-    case Phase::Sample: TickSample(); return;
+    case Phase::Sample:   // HostAfterDrives: the sample follows this tick's drive writes
     case Phase::MovingOff:
     case Phase::StillOff:
     case Phase::Done:
@@ -196,12 +211,23 @@ void HostTick(coop::net::Session& session) {
     }
 }
 
-void HostReset() { g = State{}; }
+void HostAfterDrives() {
+    if (g.phase == Phase::Sample) TickSample();
+}
+
+void HostReset() {
+    // The last guest leaving ends the session before HostTick can say it, so a run still judged says it here.
+    if ((g.joined[kMovingSlot] || g.joined[kStillSlot]) && g.phase < Phase::MovingOff)
+        RV::Say(kTag, RV::Outcome::Invalid, "the session ended before the verdict");
+    g = State{};
+}
 
 void HostNotePose(int slot, const ue_wrap::FRotator& rot, void* actor) {
     if ((slot != kMovingSlot && slot != kStillSlot) || !actor || actor != g.lid.Raw()) return;
-    g.hand[slot].rot = rot;
-    ++g.hand[slot].poses;
+    Hand& hand = g.hand[slot];
+    if (g.phase == Phase::Sample && hand.poses) hand.maxStep = std::max(hand.maxStep, E::RotatorAngleDeg(hand.rot, rot));
+    hand.rot = rot;
+    ++hand.poses;
 }
 
 }  // namespace coop::dev::two_hands_drill::detail

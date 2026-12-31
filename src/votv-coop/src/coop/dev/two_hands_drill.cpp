@@ -28,6 +28,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <algorithm>
@@ -50,6 +51,8 @@ void Say(const std::string& rest) { coop::dev::drill_chat::Say(kChat + rest); }
 
 bool Heard(const char* rest) { return coop::dev::drill_chat::SeenHas(std::string(kChat) + rest); }
 
+bool HeardNow(const char* rest) { return coop::dev::drill_chat::ChatHasLive(std::string(kChat) + rest); }
+
 bool HeardRest(const char* rest, std::string* out) {
     return coop::dev::drill_chat::SeenRestOf(std::string(kChat) + rest, out);
 }
@@ -70,7 +73,7 @@ constexpr float kRouteEndReachCm = 160.f;  // a route that ends further from the
 constexpr float kReachCm         = 130.f;  // the director's stop distance from the lid, level
 constexpr int   kWalkDeadlineS   = 300;    // a long first walk from a New Game start
 
-enum class Step : uint8_t { Start, Walk, Grab, Hold, Drag, AwaitLetGo, Done };
+enum class Step : uint8_t { Start, Walk, Aim, Grab, Hold, Drag, AwaitLetGo, Done };
 
 Step                               g_step = Step::Start;
 ue_wrap::CachedObjRef              g_lid;
@@ -80,6 +83,7 @@ std::shared_ptr<D::BackgroundWalk> g_walk;
 std::unique_ptr<D::AimedGrab>      g_grab;
 SwingerFeed                        g_feed{"[TWO-HANDS] moving"};
 bool                               g_saidReady = false, g_saidAgain = false, g_saidSwung = false;
+bool                               g_saidAimed = false, g_go = false;
 unsigned                           g_tick = 0;
 
 bool Enabled() {
@@ -112,8 +116,8 @@ void Invalid(const std::string& why) {
     End();
 }
 
-// The host's word ends this hand's part: at once, except that the still hand holds its lid on a verdict until the host
-// has read the copy with the moving hand gone.
+// The host's word ends this hand's part: at once, except that on a PASS the still hand holds its lid until the host has
+// read the copy with the moving hand gone.
 bool ReadWord() {
     std::string why;
     if (detail::HeardRest("invalid ", &why)) {
@@ -130,7 +134,7 @@ bool ReadWord() {
     if (!pass && !detail::Heard("verdict FAIL")) return false;
     RV::Say(detail::kTag, pass ? RV::Outcome::Pass : RV::Outcome::Fail, "the host's verdict, heard by the %s hand",
             Role());
-    if (g_step == Step::Hold) g_step = Step::AwaitLetGo;
+    if (pass && g_step == Step::Hold) g_step = Step::AwaitLetGo;
     else End();
     return true;
 }
@@ -195,14 +199,40 @@ void TickStart(void* player, bool moving, bool polled) {
         g_saidReady = true;
         detail::Say("ready");
     }
-    if (!polled || !detail::HeardRest("hold ", &g_key)) return;
+    if (!polled || !detail::HeardRest("lid ", &g_key)) return;
     g_lid.Set(coop::interactable_sync::ContainerActor(std::wstring(g_key.begin(), g_key.end())));
     if (!g_lid.Raw()) {
-        Invalid("the lid the still hand holds is not in this world");
+        Invalid("the lid the still hand aims at is not in this world");
         return;
     }
     UE_LOGI("[TWO-HANDS] moving goes to lid key='%s'", g_key.c_str());
     WalkToLid();
+}
+
+// Held at the aim until the host's "go", so both hands take the lid at one moment. The wait has no clock: nobody has
+// the lid yet, and a peer that leaves ends the run.
+void TickAim(void* player, bool moving, bool polled) {
+    void* const lid = g_lid.Get();
+    if (!lid) { Invalid("the lid died before the grab"); return; }
+    if (g_saidAimed && !g_go) g_go = detail::HeardNow("go");
+    // A trace that drifted off the lid (the other player walking up) aims again, so the grab acts on the lid.
+    if (g_grab->Aimed() && E::ReadMainPlayerHitActor(player) != lid) g_grab->Reaim();
+    if (!g_grab->Aimed()) {
+        if (g_grab->Tick() == D::GrabState::Failed) Invalid(std::string("no aim at the lid: ") + g_grab->Why());
+        return;
+    }
+    if (!g_saidAimed) {
+        g_saidAimed = true;
+        detail::Say(moving ? std::string("aimed") : "lid " + g_key);
+    }
+    // The moving hand may have entered the world after the still hand's line was said: it is said once more.
+    if (!moving && polled && !g_saidAgain && detail::Heard("ready")) {
+        g_saidAgain = true;
+        detail::Say("lid " + g_key);
+    }
+    if (!g_go) return;
+    g_grab->Fire();
+    g_step = Step::Grab;
 }
 
 void TickGrab(bool moving) {
@@ -211,12 +241,15 @@ void TickGrab(bool moving) {
     if (gs == D::GrabState::Working) return;
     UE_LOGI("[TWO-HANDS] %s grab: %d fan pose(s), playerGrabbed_pre=%d useAction=%d playerGrabbed=%d", Role(),
             g_grab->AimPoses(), g_grab->ChainPre() ? 1 : 0, g_grab->ChainUse() ? 1 : 0, g_grab->ChainPost() ? 1 : 0);
-    if (gs == D::GrabState::Failed) { Invalid(std::string("the grab failed: ") + g_grab->Why()); return; }
+    if (gs == D::GrabState::Failed) {
+        Invalid(std::string("the grabs did not cross (net.fakelag_ms?): ") + g_grab->Why());
+        return;
+    }
     if (moving) {
         g_feed.Start(g_lid.Raw());
         g_step = Step::Drag;
     } else {
-        detail::Say("hold " + g_key);
+        detail::Say("held");
         g_step = Step::Hold;
     }
 }
@@ -255,18 +288,14 @@ void GuestTick() {
         if (st == 0) return;
         if (st == 2) { Invalid("the walk to the lid did not arrive"); return; }
         g_grab = std::make_unique<D::AimedGrab>(player, g_lid.Get());
-        g_step = Step::Grab;
+        g_grab->HoldAtAim();
+        g_step = Step::Aim;
         return;
     }
+    case Step::Aim: TickAim(player, moving, polled); return;
     case Step::Grab: TickGrab(moving); return;
-    case Step::Hold:
-        // The moving hand may have entered the world after the line was said: it is said once more.
-        if (polled && !g_saidAgain && detail::Heard("ready")) {
-            g_saidAgain = true;
-            detail::Say("hold " + g_key);
-        }
-        return;
     case Step::Drag: TickDrag(player); return;
+    case Step::Hold:
     case Step::AwaitLetGo:
     case Step::Done:
         return;
@@ -287,6 +316,10 @@ void Tick(coop::net::Session* session) {
     else GuestTick();
 }
 
+void AfterDrives() {
+    if (Enabled()) detail::HostAfterDrives();
+}
+
 void OnDisconnect() {
     if (!Enabled()) return;
     detail::HostReset();
@@ -296,6 +329,7 @@ void OnDisconnect() {
     g_walk.reset();
     g_grab.reset();
     g_saidReady = g_saidAgain = g_saidSwung = false;
+    g_saidAimed = g_go = false;
     g_tick = 0;
 }
 
