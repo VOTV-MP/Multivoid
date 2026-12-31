@@ -10,8 +10,6 @@
 // counted by reason and said once per sender per kRefusalSayMs; a cut of a wire the host no longer has is answered with
 // that cut, and what the asker could not foresee with the game's use_deny.
 
-#include "coop/props/wire_sync.h"
-
 #include "wire_sync_detail.h"
 
 #include "coop/element/intent_authority.h"
@@ -25,6 +23,26 @@
 #include "ue_wrap/core/log.h"
 
 #include <utility>
+
+namespace coop::wire_sync {
+
+const char* WhyName(Why w) {
+    switch (w) {
+    case Why::Dead:       return "the sender is dead";
+    case Why::QueueFull:  return "the sender's queue is full";
+    case Why::BadField:   return "a field is out of its range";
+    case Why::NoEnd:      return "a wire's end names nothing here";
+    case Why::NoTool:     return "the sender's hand holds no wire tool";
+    case Why::NoWire:     return "no wire answers to the key";
+    case Why::OutOfReach: return "the target is out of the sender's reach";
+    case Why::NoPlace:    return "the target's place does not read, so its reach cannot be measured";
+    case Why::NotMade:    return "the wire's own attach took it down";
+    case Why::Count:      break;
+    }
+    return "?";
+}
+
+}  // namespace coop::wire_sync
 
 namespace coop::wire_sync::detail {
 namespace {

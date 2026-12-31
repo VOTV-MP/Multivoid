@@ -1,5 +1,5 @@
-// coop/props/wire_sync_ends.cpp -- a wire's two ends, and this peer's copy of a wire made from them.
-// See coop/props/wire_sync.h.
+// coop/props/wire_sync_ends.cpp -- a wire's two ends, this peer's copy of a wire made from them, and the book of the wires
+// drawn and the keys cut. See coop/props/wire_sync.h.
 
 #include "wire_sync_detail.h"
 
@@ -11,6 +11,7 @@
 #include "ue_wrap/actors/item_spawn.h"  // the wire class, loaded when this process has not
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/hit_result.h"
@@ -19,6 +20,8 @@
 #include <cmath>
 #include <cstring>
 #include <unordered_map>
+#include <unordered_set>
+#include <vector>
 
 namespace coop::wire_sync::detail {
 namespace {
@@ -54,6 +57,29 @@ void Attach(void* wire, const wchar_t* fn, void* actor, void* comp, const FVecto
     if (f.valid() && HR::Write(f, L"hit", actor, comp, at) && f.Set<void*>(L"player", player)) ue_wrap::Call(wire, f);
 }
 
+// ---- the book: the host's wires and cuts, for a joiner ----
+
+constexpr size_t kMaxBorn = 4096;  // the wires made this session a joiner is told of, and the keys cut
+struct Born { std::string key; N::WireEnd a, b; };
+// Every wire drawn in this process's world with its ends, one drawn before anyone came or the session began included: a
+// joiner's save cannot tie them. Outlives a session, as the wires do; one that is gone is dropped when the list is read.
+std::vector<Born> g_born;
+std::unordered_set<std::string> g_cutKeys;   // the keys cut this session: HOST for a joiner, CLIENT against a held birth
+
+void SendBorn(const Born& w, int toSlot) {
+    N::WireBornPayload p{};
+    CopyKey(p.key, w.key);
+    p.a = w.a;
+    p.b = w.b;
+    if (toSlot >= 0) g_session->SendReliableToSlot(toSlot, N::ReliableKind::WireBorn, &p, sizeof(p));
+    else g_session->SendReliable(N::ReliableKind::WireBorn, &p, sizeof(p));
+}
+
+// Drops the wires that went with an end of theirs.
+void DropGone() {
+    std::erase_if(g_born, [](const Born& w) { return !FindWire(w.key); });
+}
+
 }  // namespace
 
 bool IsWire(void* o) { return o && R::IsLive(o) && R::NameEquals(R::NameOf(R::ClassOf(o)), kWireClass); }
@@ -87,7 +113,10 @@ void* FindWire(const std::string& key) {
 }
 
 void NoteWire(const std::string& key, void* wire) { g_byKey[key].Set(wire); }
-void ForgetWires() { g_byKey.clear(); }
+void ForgetWires() {
+    g_byKey.clear();
+    g_cutKeys.clear();
+}
 
 void Destroy(void* wire) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(wire), L"K2_DestroyActor"));
@@ -155,6 +184,49 @@ void* MakeWire(const N::WireEnd& a, const N::WireEnd& b) {
     if (R::IsLive(wire)) Attach(wire, L"attach_b", ab, cb, lb, me);
     g_applying = false;
     return R::IsLive(wire) ? wire : nullptr;
+}
+
+void HostRecord(void* wire, const N::WireEnd& a, const N::WireEnd& b) {
+    const std::string key = coop::save_key::AssignKey(wire, "mvwire");  // saved with the wire, so a joiner's copy has it
+    if (key.empty() || key.size() >= N::kWireKeyChars) {
+        UE_LOGW("wire_sync: HOST a wire with no key that travels -- it stays the host's alone");
+        return;
+    }
+    if (g_born.size() >= kMaxBorn) DropGone();
+    if (g_born.size() < kMaxBorn) g_born.push_back({key, a, b});
+    NoteWire(key, wire);
+    if (IsHost() && !Red("told")) SendBorn({key, a, b}, -1);
+    if (++g_counts.made <= 8) UE_LOGI("wire_sync: HOST wire %s made", key.c_str());
+}
+
+void HostCut(const std::string& key, int slot) {
+    N::WireCutPayload p{};
+    CopyKey(p.key, key);
+    if (slot >= 0) {
+        g_session->SendReliableToSlot(slot, N::ReliableKind::WireCut, &p, sizeof(p));
+        return;
+    }
+    for (size_t i = 0; i < g_born.size(); ++i)
+        if (g_born[i].key == key) {
+            g_born.erase(g_born.begin() + static_cast<ptrdiff_t>(i));
+            break;
+        }
+    NoteCut(key);
+    g_session->SendReliable(N::ReliableKind::WireCut, &p, sizeof(p));
+    if (++g_counts.cuts <= 8) UE_LOGI("wire_sync: HOST wire %s cut -- sent", key.c_str());
+}
+
+void NoteCut(const std::string& key) {
+    if (g_cutKeys.size() < kMaxBorn) g_cutKeys.insert(key);
+}
+
+bool WasCut(const std::string& key) { return g_cutKeys.count(key) != 0; }
+
+void TellJoiner(int slot) {
+    for (const std::string& key : g_cutKeys) HostCut(key, slot);
+    DropGone();
+    for (const Born& w : g_born) SendBorn(w, slot);
+    UE_LOGI("wire_sync: HOST joining slot %d told %zu cuts and %zu wires", slot, g_cutKeys.size(), g_born.size());
 }
 
 }  // namespace coop::wire_sync::detail

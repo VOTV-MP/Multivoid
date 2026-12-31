@@ -25,6 +25,10 @@ void DestroyEchoSuppressed(void* actor);
 // calls it; the watch is the destroy TU's state).
 void ResetWireDestroys();
 
+// Tells SetElementListener's lane that `eid`'s copy bound here. Defined in remote_prop_destroy.cpp, which holds the pair;
+// called by remote_prop.cpp's bind.
+void NoteElementBound(uint32_t eid, void* actor);
+
 // Says the summed line of the destroy TU's refusal log once its window is over. Called by Tick, in remote_prop.cpp.
 void FlushDestroyRefusals();
 

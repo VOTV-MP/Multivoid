@@ -1,4 +1,4 @@
-// coop/props/wire_sync.cpp -- see coop/props/wire_sync.h. The watches, the client's asks, and the host's words.
+// coop/props/wire_sync.cpp -- see coop/props/wire_sync.h. The watches, the client's asks, and what each wire message does.
 //
 // 0.9.0n. prop_wire_C's playerHandUse_LMB spawns a wire_C and runs its attach_a on the player's aim; its
 // playerHandRelease_LMB runs attach_b on the aim, or destroys the wire on no hit, and forgets the wire either way.
@@ -11,8 +11,6 @@
 
 #include "wire_sync_detail.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // rows::wire_red
 #include "coop/element/bind_wait.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -28,24 +26,7 @@
 #include <cstring>
 #include <string>
 #include <unordered_map>
-#include <unordered_set>
 #include <vector>
-
-namespace coop::wire_sync::detail {
-
-N::Session* g_session = nullptr;
-bool g_applying = false;
-Counts g_counts;
-
-bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
-bool IsClient() { return g_session && g_session->running() && g_session->role() == N::Role::Client && g_session->connected(); }
-
-bool Red(const char* arm) {
-    static const std::string s_arm = coop::config::ResolveEnum(coop::config_registry::rows::wire_red);
-    return s_arm == arm;
-}
-
-}  // namespace coop::wire_sync::detail
 
 namespace coop::wire_sync {
 namespace {
@@ -61,36 +42,9 @@ UE_FACT_FN(kRowCut, "wire_sync", L"wire_C", L"actionOptionIndex", Declared);
 
 constexpr int kTag = 0x57495231;  // 'WIR1'
 constexpr uint16_t kBornKind = static_cast<uint16_t>(N::ReliableKind::WireBorn);
-constexpr size_t kMaxBorn = 4096;  // the wires made this session a joiner is told of, and the keys cut
 constexpr size_t kMaxDrawing = 16;
 
 bool g_watched = false;
-
-// ---- the host's wires and cuts, for a joiner ----
-
-struct Born { std::string key; N::WireEnd a, b; };
-// Every wire drawn in this process's world with its ends, one drawn before anyone came or the session began included: a
-// joiner's save cannot tie them. Outlives a session, as the wires do; one that is gone is dropped when the list is read.
-std::vector<Born> g_born;
-std::unordered_set<std::string> g_cutKeys;   // the keys cut this session: HOST for a joiner, CLIENT against a held birth
-
-void SendBorn(const Born& w, int toSlot) {
-    N::WireBornPayload p{};
-    CopyKey(p.key, w.key);
-    p.a = w.a;
-    p.b = w.b;
-    if (toSlot >= 0) g_session->SendReliableToSlot(toSlot, N::ReliableKind::WireBorn, &p, sizeof(p));
-    else g_session->SendReliable(N::ReliableKind::WireBorn, &p, sizeof(p));
-}
-
-// Drops the wires that went with an end of theirs.
-void DropGone() {
-    std::erase_if(g_born, [](const Born& w) { return !FindWire(w.key); });
-}
-
-void NoteCut(const std::string& key) {
-    if (g_cutKeys.size() < kMaxBorn) g_cutKeys.insert(key);
-}
 
 // ---- the drawing ----
 
@@ -211,7 +165,7 @@ void HoldFor(const N::WireEnd& e, const N::WireBornPayload& in) {
 
 void MakeBorn(const N::WireBornPayload& in) {
     const std::string key = KeyText(in.key);
-    if (g_cutKeys.count(key)) return;  // cut while it waited
+    if (WasCut(key)) return;  // cut while it waited
     for (const N::WireEnd* e : {&in.a, &in.b})
         if (!EndActor(*e)) return HoldFor(*e, in);
     if (void* const have = FindWire(key)) {
@@ -236,42 +190,6 @@ void MakeBorn(const N::WireBornPayload& in) {
 }
 
 }  // namespace
-
-// ---- the host's words ----
-
-namespace detail {
-
-void HostRecord(void* wire, const N::WireEnd& a, const N::WireEnd& b) {
-    const std::string key = coop::save_key::AssignKey(wire, "mvwire");  // saved with the wire, so a joiner's copy has it
-    if (key.empty() || key.size() >= N::kWireKeyChars) {
-        UE_LOGW("wire_sync: HOST a wire with no key that travels -- it stays the host's alone");
-        return;
-    }
-    if (g_born.size() >= kMaxBorn) DropGone();
-    if (g_born.size() < kMaxBorn) g_born.push_back({key, a, b});
-    NoteWire(key, wire);
-    if (IsHost() && !Red("told")) SendBorn({key, a, b}, -1);
-    if (++g_counts.made <= 8) UE_LOGI("wire_sync: HOST wire %s made", key.c_str());
-}
-
-void HostCut(const std::string& key, int slot) {
-    N::WireCutPayload p{};
-    CopyKey(p.key, key);
-    if (slot >= 0) {
-        g_session->SendReliableToSlot(slot, N::ReliableKind::WireCut, &p, sizeof(p));
-        return;
-    }
-    for (size_t i = 0; i < g_born.size(); ++i)
-        if (g_born[i].key == key) {
-            g_born.erase(g_born.begin() + static_cast<ptrdiff_t>(i));
-            break;
-        }
-    NoteCut(key);
-    g_session->SendReliable(N::ReliableKind::WireCut, &p, sizeof(p));
-    if (++g_counts.cuts <= 8) UE_LOGI("wire_sync: HOST wire %s cut -- sent", key.c_str());
-}
-
-}  // namespace detail
 
 void Install(N::Session* session) {
     g_session = session;
@@ -318,30 +236,10 @@ void OnCut(int senderSlot, const N::WireCutPayload& in) {
 
 void SendJoinSnapshotForSlot(int slot) {
     if (!IsHost() || slot <= 0 || slot >= static_cast<int>(N::kMaxPeers) || Red("join")) return;
-    for (const std::string& key : g_cutKeys) HostCut(key, slot);
-    DropGone();
-    for (const Born& w : g_born) SendBorn(w, slot);
-    UE_LOGI("wire_sync: HOST joining slot %d told %zu cuts and %zu wires", slot, g_cutKeys.size(),
-            g_born.size());
+    TellJoiner(slot);
 }
 
 Counts Read() { return g_counts; }
-
-const char* WhyName(Why w) {
-    switch (w) {
-    case Why::Dead:       return "the sender is dead";
-    case Why::QueueFull:  return "the sender's queue is full";
-    case Why::BadField:   return "a field is out of its range";
-    case Why::NoEnd:      return "a wire's end names nothing here";
-    case Why::NoTool:     return "the sender's hand holds no wire tool";
-    case Why::NoWire:     return "no wire answers to the key";
-    case Why::OutOfReach: return "the target is out of the sender's reach";
-    case Why::NoPlace:    return "the target's place does not read, so its reach cannot be measured";
-    case Why::NotMade:    return "the wire's own attach took it down";
-    case Why::Count:      break;
-    }
-    return "?";
-}
 
 void OnDisconnect() {
     const Counts& c = g_counts;
@@ -349,7 +247,6 @@ void OnDisconnect() {
         UE_LOGI("wire_sync: session end -- wires made %u, cuts %u, asked %u, asks refused %u", c.made, c.cuts, c.asked,
                 c.refused);
     g_counts = Counts{};
-    g_cutKeys.clear();
     g_drawing.clear();
     g_onWire.clear();
     ForgetWires();

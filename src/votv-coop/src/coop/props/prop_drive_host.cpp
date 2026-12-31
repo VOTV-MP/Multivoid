@@ -718,7 +718,7 @@ void FollowWoken(void* part) {
 
 void Pump(coop::net::Session& s, bool isHost) {
     coop::prop_syncer::Tick(s, isHost);   // first: the role for a feeder's Claim, and a client's rows of the props it syncs
-    coop::ride_claim::Tick();   // a feeder, ahead of the push: the prop this player rides or its physgun holds
+    coop::ride_claim::Tick(&coop::prop_syncer::Claim);   // a feeder, ahead of the push: the prop this player rides or holds
     coop::props::body_push::Tick(s, isHost);   // a feeder: the props a player's body walks into
     if (isHost) {
         // The order is the point: a client's rows are judged first, so the row's turn in Tick publishes what

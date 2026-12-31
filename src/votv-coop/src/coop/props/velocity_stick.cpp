@@ -308,36 +308,8 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
     s.SendReliableToSlot(slot, N::ReliableKind::VelocityStick, &mine, sizeof(mine));
 }
 
-}  // namespace
-
-void Install(N::Session* session) {
-    g_session = session;
-    if (g_installed) return;
-    g_installed = true;
-    ue_wrap::world_identity::AddWorldChangeListener(&ForgetParked);
-    // [dev] velocity_stick_off, the stick drill's first red: no watch, so each copy sticks on its own as before.
-    if (coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_off)) {
-        UE_LOGI("[VSTICK] off (velocity_stick_off): each copy sticks on its own");
-        return;
-    }
-    if (!SG::WatchName(kRowHit, kTag, &OnHitPre, nullptr) || !SG::WatchName(kRowUber, kTag, nullptr, &OnUberPost) ||
-        !SG::WatchName(kRowAwake, kTag, nullptr, &OnAwakePost))
-        UE_LOGW("velocity_stick: a watch did not register; a blade's stick stays each copy's own");
-}
-
-void OnState(const N::VelocityStickPayload& p) {
-    if (!g_session) return;
-    void* const prop = Resolve(p.key, p.eid);
-    // A row that must wait has an element id to wait under; one without it is applied as far as this peer can.
-    if (prop && !(p.eid && AwaitsStruck(p, StruckOf(p)))) {
-        g_parked.erase(p.eid);   // a row applied now is newer than one that waited
-        Apply(prop, p);
-        ++g_counts.applied;
-    } else if (p.eid) {
-        Park(p);
-    }
-}
-
+// A prop element's copy bound here, told by remote_prop: a row that waited for it, as its prop or as the struck one, is
+// applied once both are here.
 void OnBound(uint32_t eid, void* actor) {
     if (g_parked.empty() || !g_session || IsHost() || !actor) return;
     const std::wstring key = ue_wrap::prop::GetInteractableKeyString(actor);
@@ -362,7 +334,39 @@ void OnBound(uint32_t eid, void* actor) {
     }
 }
 
+// The element ended: a row that waited for its bind goes with it.
 void OnElementEnded(uint32_t eid) { g_parked.erase(eid); }
+
+}  // namespace
+
+void Install(N::Session* session) {
+    g_session = session;
+    if (g_installed) return;
+    g_installed = true;
+    ue_wrap::world_identity::AddWorldChangeListener(&ForgetParked);
+    coop::remote_prop::SetElementListener(&OnBound, &OnElementEnded);
+    // [dev] velocity_stick_off, the stick drill's first red: no watch, so each copy sticks on its own as before.
+    if (coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_off)) {
+        UE_LOGI("[VSTICK] off (velocity_stick_off): each copy sticks on its own");
+        return;
+    }
+    if (!SG::WatchName(kRowHit, kTag, &OnHitPre, nullptr) || !SG::WatchName(kRowUber, kTag, nullptr, &OnUberPost) ||
+        !SG::WatchName(kRowAwake, kTag, nullptr, &OnAwakePost))
+        UE_LOGW("velocity_stick: a watch did not register; a blade's stick stays each copy's own");
+}
+
+void OnState(const N::VelocityStickPayload& p) {
+    if (!g_session) return;
+    void* const prop = Resolve(p.key, p.eid);
+    // A row that must wait has an element id to wait under; one without it is applied as far as this peer can.
+    if (prop && !(p.eid && AwaitsStruck(p, StruckOf(p)))) {
+        g_parked.erase(p.eid);   // a row applied now is newer than one that waited
+        Apply(prop, p);
+        ++g_counts.applied;
+    } else if (p.eid) {
+        Park(p);
+    }
+}
 
 void OnAsk(const N::VelocityStickPayload& p, uint8_t senderSlot) {
     if (senderSlot < 1 || senderSlot >= N::kMaxPeers) return;

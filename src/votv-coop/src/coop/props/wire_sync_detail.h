@@ -1,19 +1,21 @@
 // coop/props/wire_sync_detail.h -- IMPLEMENTATION-PRIVATE (src tree, not include/): what the wire lane's files share.
-// wire_sync.cpp holds the watches, the client's asks and the host's words; wire_sync_judge.cpp the host's judge of a
-// client's asks; wire_sync_ends.cpp a wire's ends and this peer's copy of a wire. Game thread only.
+// wire_sync.cpp holds the watches, the client's asks and what the wire messages do; wire_sync_judge.cpp the host's judge of
+// a client's asks; wire_sync_ends.cpp a wire's ends, this peer's copy of a wire and the book of the wires and cuts. The state
+// all three read is defined here, so that none of them uses another for it. Game thread only.
 
 #pragma once
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // rows::wire_red
 #include "coop/net/protocol.h"
-#include "coop/props/wire_sync.h"
+#include "coop/net/session.h"
+#include "coop/props/wire_sync_types.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
 #include <string>
-
-namespace coop::net { class Session; }
 
 namespace coop::wire_sync::detail {
 
@@ -22,15 +24,20 @@ namespace R = ue_wrap::reflection;
 
 inline constexpr const wchar_t* kWireClass = L"wire_C";
 
-extern N::Session* g_session;
-extern bool g_applying;  // a wire this lane makes or destroys
-extern Counts g_counts;
+inline N::Session* g_session = nullptr;
+inline bool g_applying = false;  // a wire this lane makes or destroys
+inline Counts g_counts;
 
-bool IsHost();
-bool IsClient();
+inline bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
+inline bool IsClient() {
+    return g_session && g_session->running() && g_session->role() == N::Role::Client && g_session->connected();
+}
 
 // The [dev] red arm of the wire drill (wire_red), read once.
-bool Red(const char* arm);
+inline bool Red(const char* arm) {
+    static const std::string s_arm = coop::config::ResolveEnum(coop::config_registry::rows::wire_red);
+    return s_arm == arm;
+}
 
 // ---- wire_sync_ends.cpp ----
 
@@ -44,6 +51,7 @@ std::string KeyText(const char (&src)[N::kWireKeyChars]);
 // This peer's wire under `key`, null for none. A miss walks the wires once to find it (a message's, never a tick's).
 void* FindWire(const std::string& key);
 void NoteWire(const std::string& key, void* wire);
+// The session's end: the wires found and the keys cut.
 void ForgetWires();
 void Destroy(void* wire);
 // The end a hit names: false for an actor no peer can name (the level's own geometry, a creature).
@@ -58,12 +66,15 @@ bool RunsBetween(void* wire, const N::WireEnd& a, const N::WireEnd& b);
 // wire's own attach took it down.
 void* MakeWire(const N::WireEnd& a, const N::WireEnd& b);
 
-// ---- wire_sync.cpp: the host's words ----
-
 // The owner of a world: a wire its world made, given its key, kept for a joiner and sent to every peer.
 void HostRecord(void* wire, const N::WireEnd& a, const N::WireEnd& b);
 // HOST: the wire under `key` is gone: to every peer (`slot` -1) or one.
 void HostCut(const std::string& key, int slot);
+// A key cut this session.
+void NoteCut(const std::string& key);
+bool WasCut(const std::string& key);
+// HOST: the keys cut and the wires that stand, to the joiner in `slot`.
+void TellJoiner(int slot);
 
 // ---- wire_sync_judge.cpp ----
 

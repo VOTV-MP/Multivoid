@@ -55,6 +55,12 @@ void OnRelease(int senderSlot, const coop::net::PropReleasePayload& payload, voi
 using ReleaseListener = void (*)(uint32_t eid, uint8_t slot);
 void SetReleaseListener(ReleaseListener fn);
 
+// A prop element's copy bound here, and a destroy's end of one, told to the lane that holds a row waiting for it. One
+// pair, set at that lane's install. Game thread.
+using ElementBoundFn = void (*)(uint32_t eid, void* actor);
+using ElementEndedFn = void (*)(uint32_t eid);
+void SetElementListener(ElementBoundFn bound, ElementEndedFn ended);
+
 // Close hold `holdGen` of the peer in `slot` (PropPoseSnapshot::holdGen): a pose of it that
 // arrives later is the tail of an ended stream and starts no drive. The release closes its own
 // hold, the stick lane the hold its stick ended, a slot's insert the hold on the drive it took,

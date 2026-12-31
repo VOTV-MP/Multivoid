@@ -25,7 +25,6 @@
 #include "coop/props/roomba_sync.h"  // OnBound: a cleaner copy bound after the host sent its state takes the state here
 #include "coop/props/miner_sync.h"  // OnBound: a mining rig copy bound after the host sent its state takes the state here
 #include "coop/props/bucket_sync.h"  // OnBound: a bucket or bag copy bound after the host sent its row takes the row here
-#include "coop/props/velocity_stick.h"  // OnBound: a blade copy bound after the host sent its stick takes it here
 #include "coop/props/dingus_sync.h"  // OnBound: a dingus copy bound under a found key is marked found
 #include "coop/world/bury/bury_client.h"  // OnPropBound: a grab mound waits for its prop's copy
 #include "coop/element/identity_create.h"  // CreateOrAdoptPropMirror, the prop-mirror bind
@@ -65,7 +64,7 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::chair_seat::OnBound(static_cast<uint32_t>(eid));  // a chair copy takes the players the host said sit on it
         coop::physmods_ask::OnBound(static_cast<uint32_t>(eid), actor);  // a module let go at a module slot is asked now
         coop::bucket_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a bucket or bag copy takes the row sent before it
-        coop::velocity_stick::OnBound(static_cast<uint32_t>(eid), actor);  // a blade copy takes the stick sent before it
+        NoteElementBound(static_cast<uint32_t>(eid), actor);  // a blade copy takes the stick sent before it
         coop::bury_client::OnPropBound(static_cast<uint32_t>(eid), actor);  // a grab mound parked for this prop buries it, once
         coop::kerfur_held::OnPropBound(static_cast<uint32_t>(eid), actor);  // a kerfur copy that waits for it holds it
         coop::element::bind_wait::OnBound(static_cast<uint32_t>(eid));  // messages held for this eid replay at the next Pump

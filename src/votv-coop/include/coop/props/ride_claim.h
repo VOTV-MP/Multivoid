@@ -3,21 +3,28 @@
 // A sled's keys, a swivel seat's turn, a swing seat's push and a physgun's pull are forces and places its own player's machine
 // puts on its own copy. Nothing carried them, so the host's copy stayed where it was. While it lasts, that player's machine
 // claims the prop (coop/props/prop_syncer: the host judges the claim, then every other copy follows that player's).
-// A feeder of prop_syncer::Claim, which wants a call a tick: the claim is a hold, fed like a grab's. It lasts while it is
-// fed, and ends once nobody feeds it and the copy has come to rest. A tick costs two reads of the local player.
+// A feeder of prop_syncer::Claim, which wants a call a tick and is handed in by the pump, so this file stands under it: the
+// claim is a hold, fed like a grab's. It lasts while it is fed, and ends once nobody feeds it and the copy has come to rest. A tick costs two reads of the local player.
 // A physgun reaches far past a hand, so the host judges that claim by the beam's own length. Game thread.
 
 #pragma once
 
 #include <cstdint>
 
+namespace coop::net {
+enum class PropSyncReason : uint8_t;
+}  // namespace coop::net
+
 namespace coop::ride_claim {
 
 // The physgun's own line trace, from its player's camera.
 inline constexpr float kBeamUU = 10000.f;
 
-// Every machine, ahead of the other feeders: this player's own seat and own hand.
-void Tick();
+// prop_syncer::Claim's shape.
+using ClaimFn = bool (*)(void* actor, coop::net::PropSyncReason reason);
+
+// Every machine, ahead of the other feeders: this player's own seat and own hand, claimed through `claim`.
+void Tick(ClaimFn claim);
 
 // HOST: slot `slot`'s hand has a physgun.
 bool HandHasBeam(uint8_t slot);

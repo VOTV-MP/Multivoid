@@ -15,7 +15,6 @@
 #include "coop/config/config.h"                // the seams drill's red arm
 #include "coop/config/config_registry.h"
 #include "coop/element/bind_wait.h"            // GiveUp: a destroyed eid's held messages are dropped
-#include "coop/props/velocity_stick.h"  // OnElementEnded: a stick row waiting for a bind
 #include "coop/props/bucket_sync.h"           // OnElementEnded: a bucket's state, a row waiting for its bind included
 #include "coop/world/bury/bury_client.h"      // OnPropEnded: a grab mound parked for this prop
 #include "coop/element/mirror_manager.h"
@@ -71,6 +70,8 @@ std::vector<DestroyHeardFn> g_destroyHeard;
 // Unbounded, as the object index keeps its listeners (Source's entity list, entitylist.h:82): a fixed table refuses its
 // next consumer at boot.
 std::vector<JudgedDestroyFn> g_judgedSubs;
+ElementBoundFn g_elementBound = nullptr;   // SetElementListener's pair
+ElementEndedFn g_elementEnded = nullptr;
 
 // The dev drills' watch on the PropDestroy messages that reach OnDestroy: one sender slot and up to
 // two eids, each counted on its own, so the receive path allocates nothing and truncates nothing.
@@ -262,7 +263,7 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
     coop::element::bind_wait::GiveUp(payload.elementId, "the prop was destroyed before its bind");
     coop::physmods_ask::OnTaken(payload.elementId, false);  // a module that ended holds no slot
     coop::bucket_sync::OnElementEnded(payload.elementId);   // a bucket's row that waited for a bind that will not come
-    coop::velocity_stick::OnElementEnded(payload.elementId);   // and a blade's stick row
+    if (g_elementEnded) g_elementEnded(payload.elementId);   // and a blade's stick row
     coop::bury_client::OnPropEnded(payload.elementId);      // a grab mound parked for a prop that will not come
     coop::voice::toy::client::OnElementEnded(payload.elementId);  // the mirror goes now, so the death seam cannot name it
     UnregisterPropMirror(payload.elementId);
@@ -347,6 +348,16 @@ uint32_t WireDestroysNaming(coop::element::ElementId eid) {
     return 0;
 }
 }  // namespace dev
+
+void SetElementListener(ElementBoundFn bound, ElementEndedFn ended) {
+    UE_ASSERT_GAME_THREAD("remote_prop::SetElementListener");
+    g_elementBound = bound;
+    g_elementEnded = ended;
+}
+
+void NoteElementBound(uint32_t eid, void* actor) {
+    if (g_elementBound) g_elementBound(eid, actor);
+}
 
 void AddDestroyListener(DestroyHeardFn fn) {
     if (fn && std::find(g_destroyHeard.begin(), g_destroyHeard.end(), fn) == g_destroyHeard.end())

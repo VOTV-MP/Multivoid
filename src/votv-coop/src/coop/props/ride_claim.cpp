@@ -7,7 +7,6 @@
 #include "coop/net/protocol.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/prop_syncer.h"
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/reflection.h"
@@ -74,12 +73,12 @@ void* BeamHeld(void* hand) {
 
 }  // namespace
 
-void Tick() {
+void Tick(ClaimFn claim) {
     void* const me = coop::players::Registry::Get().Local();
     if (!me) return;
     void* const hand = coop::hand_item::LocalHandActor();
-    if (void* const seat = Ridden(me, hand); seat && !Red("ride")) coop::prop_syncer::Claim(seat, coop::net::PropSyncReason::Ride);
-    if (void* const held = BeamHeld(hand); held && !Red("tool")) coop::prop_syncer::Claim(held, coop::net::PropSyncReason::Tool);
+    if (void* const seat = Ridden(me, hand); seat && !Red("ride")) claim(seat, coop::net::PropSyncReason::Ride);
+    if (void* const held = BeamHeld(hand); held && !Red("tool")) claim(held, coop::net::PropSyncReason::Tool);
 }
 
 bool HandHasBeam(uint8_t slot) {
