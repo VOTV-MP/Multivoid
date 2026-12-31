@@ -8,13 +8,17 @@ CFG_FLAG(hand_tool_show_off, "hand_tool_show_off", "dev", false, "VOTVCOOP_HAND_
 CFG_FLAG(hand_tool_beam_twice, "hand_tool_beam_twice", "dev", false, "VOTVCOOP_HAND_TOOL_BEAM_TWICE",
     "Developer red arm of the held tool drill (the CLIENT): never set. This client's own arir gun beam keeps its body, so its "
     "hits run on this machine too and the drill must say FAIL.")
-CFG_ENUM(hand_tool_drill, "hand_tool_drill", "dev", "off", "off|play|join", "VOTVCOOP_HAND_TOOL_DRILL",
+CFG_FLAG(hand_tool_ask_off, "hand_tool_ask_off", "dev", false, "VOTVCOOP_HAND_TOOL_ASK_OFF",
+    "Developer red arm of the held tool drill's throw arm (the CLIENT): never set. This client does not ask the host to fire "
+    "a gun it syncs when it hits hard, so the host fires nothing and the drill must say FAIL.")
+CFG_ENUM(hand_tool_drill, "hand_tool_drill", "dev", "off", "off|play|join|throw", "VOTVCOOP_HAND_TOOL_DRILL",
     "Drill (every peer, the same value): a client's held tool is seen by everyone. The host's verdict is 'rig: VERDICT htool "
     "PASS|FAIL|INVALID'. play (a host and one client): slot 1 takes a flamethrower, lights and releases it, takes a crank "
     "flashlight and cranks it, then takes an arir gun, opens it, fires it at a rock the host lays 16 m from it, puts it away "
     "and takes it out again still open; the host's copy of its hand must show the flame active, then not, the crank and the "
     "open gun, the host must fire the shot and hit the rock, slot 1's own machine must have refused no damage for that "
     "beam, and the gun taken out open must be open on the host. join (a host and two clients): slot 1 "
-    "keeps its flame lit and slot 2, joining after, must see it on its copy. Reds (slot 1): hand_tool_show_off, "
-    "hand_tool_beam_twice. It MUTATES the world (the flame burns and the beam breaks what they reach). Lines tagged "
+    "keeps its flame lit and slot 2, joining after, must see it on its copy. throw (a host and one client): slot 1 takes the "
+    "syncing of an arir gun the host lays ahead of it, walks away and runs the gun's hard hit, and the host must fire it. "
+    "Reds (slot 1): hand_tool_show_off, hand_tool_beam_twice, hand_tool_ask_off (throw). It MUTATES the world (the flame burns and the beam breaks what they reach). Lines tagged "
     "[HTOOL-DRILL].")

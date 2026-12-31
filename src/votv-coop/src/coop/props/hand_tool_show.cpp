@@ -7,12 +7,13 @@
 // prop_arirGun_C: playerHandUse_RMB and actionOptionIndex flip `opened`; an opened gun's left use spawns arirGun_shoot_C from
 // its `fire` arrow (so does `fireBeam`, which only its hard-hit event calls), and that actor's begin play traces, pushes,
 // damages and then draws itself. A beam's hits are the host's alone: everywhere else its begin play is cancelled and only
-// its look drawn, so the sounds of the hits are lost for a client; the gun's own shot sound stays.
+// its look drawn, so the sounds of the hits are lost for a client; the gun's own shot sound stays. A thrown gun's hard hit
+// runs where its copy simulates: the client that authors it asks the host, whose copy fires and tells the others.
 
 #include "coop/props/hand_tool_show.h"
 
 #include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // hand_tool_show_off, hand_tool_beam_twice
+#include "coop/config/config_registry.h"  // hand_tool_show_off, hand_tool_beam_twice, hand_tool_ask_off
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
@@ -24,6 +25,10 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
+#include "coop/props/prop_drive_host.h"   // InAHand
+#include "coop/props/prop_syncer.h"
+#include "coop/props/prop_syncer_host.h"  // AuthorsOrJustDid
+#include "coop/props/prop_throw.h"        // SeqFor
 #include "ue_wrap/actors/arir_gun.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
@@ -163,6 +168,12 @@ bool BeamTwice() {
     return on;
 }
 
+// [dev] hand_tool_ask_off, the thrown gun's red: a client's hard hit on a gun it authors is not asked of the host.
+bool AskOff() {
+    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::hand_tool_ask_off);
+    return off;
+}
+
 // A word about `slot`'s hand, or about the loose gun `eid`: to one peer when `toSlot` is not negative, else to every peer
 // but `skip`. A client's reaches the host.
 void Send(uint8_t slot, uint8_t tool, uint8_t what, int toSlot, int skip, uint32_t eid = 0) {
@@ -241,9 +252,18 @@ SG::Verdict OnBeamPre(const SG::Call& c) {
     return SG::Verdict::Cancel;
 }
 
-// CLIENT: a copy's own hard hit fires nothing; the host's gun fires, and its word fires this copy.
-SG::Verdict OnGunFirePre(const SG::Call&) {
+// CLIENT: the hard hit of a gun this peer threw or syncs, asked of the host by the gun's element id.
+void AskLoose(void* gun) {
+    if (!gun || (!coop::prop_throw::SeqFor(gun) && !coop::prop_syncer::AuthorsActorHere(gun)) || AskOff()) return;
+    const EL::ElementId e = EL::Registry::Get().EidForActor(gun);
+    if (EL::Registry::IsAllowedHostAllocatedEid(e))
+        Send(Me(), N::kHandToolArir, N::kHandToolCue, -1, -1, static_cast<uint32_t>(e));
+}
+
+// CLIENT: a copy's own hard hit fires nothing here; the host's gun fires, and its word fires this copy.
+SG::Verdict OnGunFirePre(const SG::Call& c) {
     if (!g_session || !g_session->connected() || IsHost() || g_firing) return SG::Verdict::Run;
+    AskLoose(c.object);
     return SG::Verdict::Cancel;
 }
 
@@ -324,9 +344,23 @@ void Refuse(uint8_t slot, const char* why) {
     g_refusals.Note(slot, why, N::RefusalTally::Clock::now());
 }
 
-// HOST: a client's word about its own hand. An off takes no token and asks no hand: a dropped one would leave the state on.
+// HOST: a client's ask to fire the loose gun it names, which it threw or syncs. The gun fires as its own hard hit would, so
+// its beam's begin play names it to every peer.
+void HostFireAsked(const N::HandToolShowPayload& p, uint8_t slot) {
+    if (p.tool != N::kHandToolArir || p.what != N::kHandToolCue) return Refuse(slot, "a loose gun takes only a shot");
+    if (!g_shots[slot].Take(kShotBudget, N::NowMs())) return Refuse(slot, "past the budget");
+    void* const gun = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::Prop);
+    if (!AG::IsGun(gun)) return Refuse(slot, "no gun of that id");
+    if (!coop::prop_syncer_host::AuthorsOrJustDid(p.eid, slot)) return Refuse(slot, "the sender neither threw nor syncs that gun");
+    if (coop::prop_drive_host::InAHand(gun)) return Refuse(slot, "the gun is in a hand");
+    AG::Fire(gun);
+    ++g_counts.asked;
+}
+
+// HOST: a client's word about its own hand, or about a loose gun. An off takes no token and asks no hand: a dropped one would
+// leave the state on.
 void HostTake(const N::HandToolShowPayload& p, uint8_t slot) {
-    if (p.eid) return Refuse(slot, "a client names no loose gun");
+    if (p.eid) return HostFireAsked(p, slot);
     if (p.what == N::kHandToolOff) {
         if (g_slots[slot].lit != p.tool) return;
         Unlight(slot);
@@ -429,9 +463,9 @@ Counts GetCounts() { return g_counts; }
 bool Lit(uint8_t slot, uint8_t tool) { return slot < N::kMaxPeers && g_slots[slot].lit == tool; }
 
 void OnDisconnect() {
-    if (g_counts.sent || g_counts.shown || g_counts.cues || g_counts.refused)
-        UE_LOGI("hand_tool_show: session end -- sent %u, states shown %u, cues shown %u, refused %u", g_counts.sent,
-                g_counts.shown, g_counts.cues, g_counts.refused);
+    if (g_counts.sent || g_counts.shown || g_counts.cues || g_counts.asked || g_counts.refused)
+        UE_LOGI("hand_tool_show: session end -- sent %u, states shown %u, cues shown %u, loose shots asked %u, refused %u",
+                g_counts.sent, g_counts.shown, g_counts.cues, g_counts.asked, g_counts.refused);
     for (Slot& s : g_slots) s = Slot{};
     g_refusals.Clear();
     g_counts = Counts{};

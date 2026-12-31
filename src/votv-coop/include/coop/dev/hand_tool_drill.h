@@ -1,6 +1,7 @@
 // coop/dev/hand_tool_drill.h -- the held tools' drill (coop/props/hand_tool_show), on every peer with the same
-// hand_tool_drill value: play (a host and one client: a flame, a crank, and an arir gun opened and fired at a rock) and
-// join (a host and two clients, the second joining while the first's flame is lit). The host says
+// hand_tool_drill value: play (a host and one client: a flame, a crank, and an arir gun opened, fired at a rock and taken
+// out again open), join (a host and two clients, the second joining while the first's flame is lit) and throw (a host and
+// one client: a gun the client syncs hits hard and the host fires it). The host says
 // `rig: VERDICT htool PASS|FAIL|INVALID`.
 #pragma once
 

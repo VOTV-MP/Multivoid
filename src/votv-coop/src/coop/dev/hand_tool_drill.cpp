@@ -16,6 +16,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/props/hand_tool_show.h"
 #include "coop/props/prop_damage_gate.h"
+#include "coop/props/prop_syncer.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
@@ -28,6 +29,7 @@
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"  // BoolOffset
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -38,6 +40,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstdlib>
+#include <memory>
 #include <string>
 
 namespace coop::dev::hand_tool_drill {
@@ -55,11 +58,11 @@ namespace HT = coop::hand_tool_show;
 namespace DG = coop::props::prop_damage_gate;
 using ue_wrap::FVector;
 
-enum class Arm { Off, Play, Join };
+enum class Arm { Off, Play, Join, Throw };
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::hand_tool_drill);
-        return v == "play" ? Arm::Play : v == "join" ? Arm::Join : Arm::Off;
+        return v == "play" ? Arm::Play : v == "join" ? Arm::Join : v == "throw" ? Arm::Throw : Arm::Off;
     }();
     return a;
 }
@@ -75,12 +78,21 @@ constexpr const wchar_t* kGunRow = L"arirGun_0";   // the row of the gun that fi
 constexpr const wchar_t* kGunCls = L"prop_arirGun_weapon_C";
 constexpr const wchar_t* kRockCls = L"prop_rock_C";
 constexpr float kRockCm = 1600.f;    // the rock's distance from the client's puppet: a beam hurts within 10 m of its hit
-constexpr float kAimDot = 0.95f;     // the puppet's synced view looks at the rock
+constexpr float kAimDot = 0.998f;    // the puppet's synced view looks at the rock
+// The throw arm: the gun's place ahead of the client's puppet (within a claim's reach), the walk away from it and the least
+// distance from it the client hits at.
+constexpr float kLooseCm = 200.f;
+constexpr float kWalkCm = 1500.f;
+constexpr float kClearCm = 1200.f;
+constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 
 // The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake after Release; the client TakeGun, Open, Opening, Aim, Shot,
 // Stow, Retake after Crank.
 enum class Step {
-    Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Joiner, Done
+    Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Joiner, Done,
+    // The throw arm: the host lays the gun, names it, waits for the client clear, then for its hit; the client takes the
+    // gun's syncing, walks away and hits.
+    LooseName, LooseClear, LooseHit, LooseSync, LooseWalk, LooseFire
 };
 Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
@@ -89,6 +101,9 @@ ue_wrap::CachedObjRef g_rock;   // HOST
 float g_health = 0.f;
 FVector g_rockAt{};
 ue_wrap::inventory::EquipRecord g_gun;   // CLIENT: its open gun's hand record, to take it out again
+ue_wrap::CachedObjRef g_loose;           // HOST: the throw arm's gun
+std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its walk away from that gun
+int g_walkTurn = 0;
 
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
@@ -148,11 +163,46 @@ void HostTick(N::Session& s, Arm arm) {
     bool active = false;
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
     switch (g_step) {
-    case Step::Wait:
+    case Step::Wait: {
         if (!coop::host_world_settle::Settled() || !s.IsSlotWorldReady(1) || !DC::SeenHas("htool c1 ready")) return;
         g_base = HT::GetCounts();
-        Next(Step::Use);
+        if (arm != Arm::Throw) return Next(Step::Use);
+        FVector at{}, spot{};
+        if (!g_stepMs) g_stepMs = ::GetTickCount64();
+        if (!rp || !rp->valid() || !rp->HasPose() || !E::TryGetActorLocation(rp->GetActor(), at)) break;
+        if (!ClearSpot(rp->GetActor(), at, E::GetActorForwardVector(rp->GetActor()), kLooseCm, spot))
+            return End(RV::Outcome::Invalid, "no spot beside the client takes the drill's gun");
+        g_loose.Set(ue_wrap::item_spawn::Spawn(kGunCls, spot));
+        if (!g_loose.Get()) return End(RV::Outcome::Invalid, "the drill's gun did not spawn");
+        Next(Step::LooseName);
         return;
+    }
+    case Step::LooseName: {
+        const EL::ElementId eid = EL::Registry::Get().EidForActor(g_loose.Get());
+        if (eid == EL::kInvalidId) break;
+        DC::Say("htool gun " + std::to_string(static_cast<uint32_t>(eid)));
+        Next(Step::LooseClear);
+        return;
+    }
+    case Step::LooseClear:
+        if (DC::SeenHas("htool c1 stuck")) return End(RV::Outcome::Invalid, "the client found no way clear of the gun");
+        if (!DC::SeenHas("htool c1 clear")) break;
+        g_base = HT::GetCounts();
+        DC::Say("htool hit");
+        Next(Step::LooseHit);
+        return;
+    case Step::LooseHit: {
+        std::string hit;
+        if (!DC::SeenRestOf("htool c1 hit=", &hit)) break;
+        if (hit != "1")
+            return End(RV::Outcome::Invalid, "the client's hit did not run: it no longer synced the gun, or the gun had fired");
+        // The client's ask left ahead of its word on the same lane, so the host has fired by now or refused.
+        const HT::Counts now = HT::GetCounts();
+        if (now.asked == g_base.asked)
+            return End(RV::Outcome::Fail, "the client's gun hit hard and the host fired nothing, refused " +
+                                              std::to_string(now.refused - g_base.refused));
+        return End(RV::Outcome::Pass, "a gun the client syncs hit hard there, and the host fired it");
+    }
     case Step::Use:
         // The client's state left ahead of its word on the same lane.
         if (!DC::SeenHas("htool c1 flame on") || !FlameCopy(active)) break;
@@ -271,13 +321,79 @@ void HostTick(N::Session& s, Arm arm) {
     if (Expired()) End(RV::Outcome::Invalid, "the other side's word, or its hand's copy, never came");
 }
 
+// ---- THE THROW ARM, CLIENT ----
+ue_wrap::reflection::BoolOffset g_firedBool{L"fired"};
+bool Fired(void* gun) {
+    int32_t at = 0;
+    uint8_t mask = 0;
+    return g_firedBool.Of(gun, at, mask) && (static_cast<uint8_t*>(gun)[at] & mask) != 0;
+}
+
+// The gun's own hard hit, run as its mesh's hit event with an impulse well past its threshold. Whether the gun took it.
+bool HardHit(void* gun) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gun), kHitFn));
+    return f.valid() && f.Set<FVector>(L"NormalImpulse", FVector{50000.f, 0.f, 0.f}) && ue_wrap::Call(gun, f) && Fired(gun);
+}
+
+// A walk away from `gun`: behind its fire arrow (its own forward) first, then turned.
+void WalkAway(void* gun, const FVector& me) {
+    constexpr float kTurns[] = {0.f, 90.f, -90.f, 180.f};
+    FVector at{};
+    E::TryGetActorLocation(gun, at);
+    const FVector fwd = E::GetActorForwardVector(gun);
+    const float a = std::atan2(fwd.Y, fwd.X) + kTurns[g_walkTurn] * 3.14159265f / 180.f;
+    g_walk = coop::director::StartBackgroundWalk(FVector{at.X + std::cos(a) * kWalkCm, at.Y + std::sin(a) * kWalkCm, me.Z},
+                                                 150.f, 60, false, gun);
+}
+
+// The gun is this client's to hit only while it syncs it, so the claim is renewed each tick as a lasting interaction is.
+void LooseClientTick(void* player) {
+    std::string eid;
+    if (!DC::SeenRestOf("htool gun ", &eid)) return;
+    const uint32_t id = static_cast<uint32_t>(std::strtoul(eid.c_str(), nullptr, 10));
+    void* const gun = EL::LiveActorOfType(static_cast<EL::ElementId>(id), EL::ElementType::Prop);
+    if (!AG::IsGun(gun)) return;
+    coop::prop_syncer::Claim(gun, N::PropSyncReason::DevDrill);
+    const bool syncing = coop::prop_syncer::dev::EntryOf(id).state == coop::prop_syncer::dev::EntryState::Syncing;
+    FVector me{}, at{};
+    if (!E::TryGetActorLocation(player, me) || !E::TryGetActorLocation(gun, at)) return;
+    const float dx = me.X - at.X, dy = me.Y - at.Y;
+    switch (g_step) {
+    case Step::LooseSync:
+        if (!syncing) return;
+        WalkAway(gun, me);
+        Next(Step::LooseWalk);
+        return;
+    case Step::LooseWalk:
+        if (!g_walk || g_walk->state.load() == 0) return;
+        if (g_walk->state.load() == 1 && dx * dx + dy * dy >= kClearCm * kClearCm) {
+            DC::Say("htool c1 clear");
+            Next(Step::LooseFire);
+        } else if (++g_walkTurn < 4) {
+            WalkAway(gun, me);
+            Next(Step::LooseWalk);
+        } else {
+            DC::Say("htool c1 stuck");
+            Next(Step::Done);
+        }
+        return;
+    case Step::LooseFire:
+        if (!DC::SeenHas("htool hit")) return;
+        DC::Say(std::string("htool c1 hit=") + (syncing && !Fired(gun) && HardHit(gun) ? "1" : "0"));
+        Next(Step::Done);
+        return;
+    default:
+        return;
+    }
+}
+
 // ---- CLIENTS ----
 void ClientTick(Arm arm, uint8_t me) {
     void* const player = coop::players::Registry::Get().Local();
     if (g_step == Step::Wait) {
         if (!coop::net_pump::HasAnnouncedWorldReady() || !player) return;
         if (me == 1) DC::Say("htool c1 ready");
-        Next(me == 1 ? Step::Take : Step::Joiner);
+        Next(me != 1 ? Step::Joiner : arm == Arm::Throw ? Step::LooseSync : Step::Take);
         return;
     }
     if (g_step == Step::Joiner) {   // slot 2 alone, the join arm's joiner
@@ -301,6 +417,7 @@ void ClientTick(Arm arm, uint8_t me) {
         Next(Step::Done);
         return;
     }
+    if (arm == Arm::Throw) return LooseClientTick(player);
     switch (g_step) {
     case Step::Take:
         if (!coop::dev::drill_hand::TakeIntoHandNow(kFlameRow, kFlameCls)) return Next(Step::Done);
@@ -407,6 +524,8 @@ void OnDisconnect() {
     if (g_step == Step::Done) return;
     g_step = Step::Wait;
     g_stepMs = 0;
+    g_walk.reset();
+    g_walkTurn = 0;
 }
 
 }  // namespace coop::dev::hand_tool_drill

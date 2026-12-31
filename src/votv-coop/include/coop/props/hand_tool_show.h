@@ -7,7 +7,8 @@
 // within a per-slot budget (an off is always taken), and sends it on with the slot filled in. A mirror casts nothing of its
 // own: the flame's effect and sound are set active without the tick that runs fireRay, so the holder's ignites stay the fire
 // lane's (coop/props/prop_act_fire_ask). An arir beam's hits run on the host alone: a client cancels every beam's begin play
-// and draws its look, and a loose gun's hard hit fires on the host, which names the gun by element id. hand_item builds a
+// and draws its look, and a loose gun's hard hit fires on the host, which names the gun by element id; a gun a client threw
+// or syncs hits on that client, which asks the host to fire it. hand_item builds a
 // mirror in its own tick and announces none, so while a state is lit Tick compares the slot's mirror and shows the state on
 // a new one. A joiner is sent every lit state at its world-ready; a cue is a moment. Game thread.
 #pragma once
@@ -42,9 +43,10 @@ void OnPeerLeft(int slot);
 // the session did.
 void OnDisconnect();
 
-// What this peer did, for the drill: the words it sent, the states and cues it put on a mirror, and the words it refused.
+// What this peer did, for the drill: the words it sent, the states and cues it put on a mirror, the loose guns a host fired
+// on a client's ask, and the words it refused.
 struct Counts {
-    uint32_t sent = 0, shown = 0, cues = 0, refused = 0;
+    uint32_t sent = 0, shown = 0, cues = 0, asked = 0, refused = 0;
 };
 Counts GetCounts();
 // Whether `tool`'s state is lit for `slot`'s hand, as this peer was told.
