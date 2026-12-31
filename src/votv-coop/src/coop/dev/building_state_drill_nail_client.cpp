@@ -471,12 +471,12 @@ bool JudgeHammer(const Held& h) {
 uint32_t g_claimGranted0 = 0, g_claimRefused0 = 0, g_claimPinned0 = 0;
 bool g_claimSent = false;
 std::shared_ptr<coop::director::BackgroundWalk> g_claimWalk;
-constexpr uint64_t kGrabKeptMs = 5000;    // a grab of the box still held this long was refused by nobody
 std::unique_ptr<coop::director::AimedGrab> g_pinGrab;
 uint32_t g_letGos0 = 0;
-uint64_t g_grabbedMs = 0;
+bool g_grabbed = false;
 
-// The claim refused, this client grabs the box: its own copy's nail, or the host, must take it out of the hand.
+// The claim refused, this client grabs the box: its own copy's nail, or the host, must take it out of the hand. A grab
+// nobody refuses ends in the host driving the box for this client, and the host says that FAIL (the nail steps' host file).
 bool JudgePinnedGrab(const char* step, const char* signal, void* box) {
     using coop::director::GrabState;
     if (!g_pinGrab) {
@@ -489,14 +489,9 @@ bool JudgePinnedGrab(const char* step, const char* signal, void* box) {
         PS::Mark(Named(signal).c_str());
         return true;
     }
-    if (g_grabbedMs != 0) {
-        if (coop::net::NowMs() - g_grabbedMs < kGrabKeptMs) return false;
-        End(Outcome::Fail, "%s: this client still holds the box nailed to the Landscape %llu s after its grab", step,
-            static_cast<unsigned long long>(kGrabKeptMs / 1000));
-        return true;
-    }
+    if (g_grabbed) return false;
     const GrabState st = g_pinGrab->Tick();
-    if (st == GrabState::Grabbed) g_grabbedMs = coop::net::NowMs();
+    g_grabbed = st == GrabState::Grabbed;
     if (st != GrabState::Failed) return false;
     End(Outcome::Invalid, "%s: the grab of the pinned box could not be made: %s", step, g_pinGrab->Why());
     return true;

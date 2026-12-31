@@ -11,12 +11,16 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/building_state_drill.h"
+#include "coop/dev/director/aimed_grab.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/death_seam.h"
+#include "coop/player/local_streams.h"
+#include "coop/player/players_registry.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_drive_host.h"
+#include "coop/props/prop_hold_claim.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/remote_prop.h"
 #include "coop/save/join_window_baseline.h"
@@ -53,13 +57,18 @@ enum class Phase : uint8_t {
     N4Wait, N4Told,
     N6Start, N6Rest, N6Nailed, N6Linked, N6Destroyed, N6Told,
     N7Start, N7Rest, N7Carry, N7Told, N7Box2, N7Hammer, N7Told2,
-    N8Start, N8Rest, N8Nailed, N8Told,
+    N8Start, N8Rest, N8Nailed, N8Told, N8HostWalk, N8HostGrab,
     N8WallStart, N8WallBorn, N8WallRest, N8WallNailed, N8WallTold,
     N9Start, N9Rest, N9Capture, N9Again, N9AgainRest, N9Nailed, N9Ready, N9Told
 };
 
 
 Phase g_phase = Phase::WaitClients;
+constexpr int kHostWalkS = 120;
+std::shared_ptr<coop::director::BackgroundWalk> g_hostWalk;
+std::unique_ptr<coop::director::AimedGrab> g_hostGrab;
+uint32_t g_hostLetGos0 = 0;
+bool g_hostGrabbed = false;
 
 void Enter(Phase p) {
     g_phase = p;
@@ -406,16 +415,69 @@ void HostTick(N::Session& session) {
         if (SayNail(kStepPinned, g.nail.Get(), g.nailEid, g.box[0].ref.Get(), g.nail.Get())) Enter(Phase::N8Told);
         return;
     case Phase::N8Told:
+        // A client's grab of the pinned box that nobody refuses ends in the host's drive of it for that client.
+        if (void* const box = g.box[0].ref.Get(); box && coop::remote_prop::DrivingSlotOf(box) == 1) {
+            End(Outcome::Fail, "n8: the host took slot 1's grab of the box nailed to the ground and drives it");
+            return;
+        }
         if (!PeerSaid("bsd-n8", 1)) {
             Bounded(now, "n8: no word of the first client judging the mark");
             return;
         }
         if (IsNailGuardArm()) {
-            End(Outcome::Pass, "a client's push and grab of a box nailed to the ground were both refused");
+            Enter(Phase::N8HostWalk);
             return;
         }
         Enter(Phase::N8WallStart);
         return;
+
+    // ---- the guard arms' last leg: the host's own hand takes the nailed box and keeps it ----
+    case Phase::N8HostWalk: {
+        void* const box = g.box[0].ref.Get();
+        if (!box) {
+            End(Outcome::Invalid, "n8: the nailed box is gone before the host's grab");
+            return;
+        }
+        if (!g_hostWalk) {
+            FVector at{};   // the side the client does not stand on
+            if (!CJ::StandOf(box, FVector{1.f, 0.f, 0.f}, at) ||
+                !(g_hostWalk = coop::director::StartBackgroundWalk(at, CJ::kStandReachCm, kHostWalkS, false, box)))
+                End(Outcome::Invalid, "n8: the host's walk to the nailed box did not start");
+            return;
+        }
+        const int ws = g_hostWalk->state.load();   // 0 running, 1 arrived, 2 failed
+        if (ws == 0) return;
+        if (ws != 1) {
+            End(Outcome::Invalid, "n8: the host's walk to the nailed box did not arrive");
+            return;
+        }
+        g_hostLetGos0 = coop::prop_hold_claim::DrillLetGos();
+        g_hostGrab = std::make_unique<coop::director::AimedGrab>(coop::players::Registry::Get().Local(), box);
+        Enter(Phase::N8HostGrab);
+        return;
+    }
+    case Phase::N8HostGrab: {
+        // The new-held edge is where a grab is let go; past it the pose stream holds the box as the held prop.
+        if (coop::prop_hold_claim::DrillLetGos() > g_hostLetGos0) {
+            End(Outcome::Fail, "n8: the host's own grab of the box nailed to the ground was taken out of its hand");
+            return;
+        }
+        if (coop::local_streams::LastHeldActor() == g.box[0].ref.Get()) {
+            End(Outcome::Pass, "a client's push and grab of a box nailed to the ground were both refused, and the host's own "
+                               "grab of it was kept");
+            return;
+        }
+        if (!g_hostGrabbed) {
+            const coop::director::GrabState st = g_hostGrab->Tick();
+            g_hostGrabbed = st == coop::director::GrabState::Grabbed;
+            if (st == coop::director::GrabState::Failed) {
+                End(Outcome::Invalid, "n8: the host's grab of the nailed box could not be made: %s", g_hostGrab->Why());
+                return;
+            }
+        }
+        Bounded(now, "n8: the host's grab of the nailed box reaching its hold stream");
+        return;
+    }
 
     // ---- n8's wall half: a box pinned to a wall the host builds ----
     case Phase::N8WallStart:

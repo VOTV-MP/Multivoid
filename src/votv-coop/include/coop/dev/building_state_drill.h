@@ -77,10 +77,10 @@ bool ForgeHitPoint(ue_wrap::FVector& hitLoc);
 bool IsNailArm();
 
 // The nail guard arms (nail_guard, _host, _off, _hold_off; ONE client): the nail steps start at n8, a box nailed to the
-// Landscape, and end with it. The client claims a push of the box and then grabs it, and both must be refused. nail_guard:
-// its own copy's nail lets the grab go. nail_guard_host: that own check is off, so the host's refusal must end the hold.
-// nail_guard_off: no peer reads a nail, and the host grants the claim (FAIL). nail_guard_hold_off: only the holds skip the
-// nail, and the grab is kept (FAIL).
+// Landscape, and end with it. The client claims a push of the box and then grabs it, and both must be refused; then the
+// host's player grabs it and must keep it. nail_guard: its own copy's nail lets the client's grab go. nail_guard_host: that
+// own check is off, so the host's refusal must end the hold. nail_guard_off: no peer reads a nail, and the host grants the
+// claim (FAIL). nail_guard_hold_off: only the holds skip the nail, and the host drives the box for the client (FAIL).
 bool IsNailGuardArm();
 
 // The dupe_on_rejoin red, on the rejoined client only: the host's replay pieces are answered as lacking with no lookup, so
