@@ -1,6 +1,7 @@
 // coop/dev/hand_tool_drill.cpp -- see coop/dev/hand_tool_drill.h.
 
 #include "coop/dev/hand_tool_drill.h"
+#include "drive_drill_verbs.h"  // TakeOut, Hold: the player's own verbs (co-located private header)
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"  // hand_tool_drill
@@ -18,6 +19,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/hand_tool_show.h"
+#include "coop/props/prop_act_request.h"  // PendingId: a shared prop's pickup is asked of the host
 #include "coop/props/prop_damage_gate.h"
 #include "coop/props/prop_syncer.h"
 #include "coop/session/host_world_settle.h"
@@ -38,6 +40,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/engine_player_verbs.h"  // InvokeMainPlayerSimulateDrop
 
 #include <windows.h>
 
@@ -60,6 +63,7 @@ namespace DC = coop::dev::drill_chat;
 namespace RV = coop::rig_verdict;
 namespace HT = coop::hand_tool_show;
 namespace DG = coop::props::prop_damage_gate;
+namespace DV = coop::dev::drive_drill_verbs;
 using ue_wrap::FVector;
 
 enum class Arm { Off, Play, Join, Throw, All };
@@ -93,10 +97,11 @@ constexpr float kClearCm = 1200.f;
 constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 
 // The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold, Shut, Rewritten after
-// Release; the client TakeGun, Open, Opening, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold, Close, Closing
-// after Crank. all runs play and then throw's steps in one game.
+// Release; the client TakeGun, Open, Opening, Aim, Shot, Stow, Retake, Regrip, Regripped, PlayerAim, PlayerShot, PlayerTold,
+// Close, Closing after Crank. all runs play and then throw's steps in one game.
 enum class Step {
-    Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Joiner, Done,
+    Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Retake, Regrip,
+    Regripped, Joiner, Done,
     PlayerAim, PlayerShot, PlayerTold,
     Close, Closing, Shut, Rewritten,   // the closed gun whose record says open
     // The throw arm: the host lays the gun (LooseLay), names it, waits for the client clear, then for its hit; the
@@ -111,7 +116,8 @@ bool g_shut = false;            // HOST: the open gun's copy read closed and sti
 float g_health = 0.f;           // the rock's (host), then this peer's own player's
 uint32_t g_delivered = 0;       // HOST: hits delivered to guests before the shot at its own player
 FVector g_rockAt{};
-ue_wrap::inventory::EquipRecord g_gun;   // CLIENT: its open gun's hand record, to take it out again
+std::wstring g_gunKey;                   // CLIENT: the key its open gun is filed under in its inventory
+ue_wrap::CachedObjRef g_taken;           // CLIENT: that gun taken out, for the hand
 ue_wrap::CachedObjRef g_loose;           // HOST: the throw arm's gun
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT: its walk away from that gun
 int g_walkTurn = 0;
@@ -198,7 +204,48 @@ bool RockHit() {
     return dx * dx + dy * dy + dz * dz > 25.f;
 }
 
+// One of the pair an arir gun's record files, [opened, fired]; -1 when the record has none.
+int PairAt(const ue_wrap::save_record::SaveRecord& r, size_t i) {
+    return r.bools.size() > 1 && r.bools[1].size() > i ? static_cast<int>(r.bools[1][i]) : -1;
+}
+
+// CLIENT: the gun's record in the inventory: its key, and whether it says open.
+bool StoredGun(std::wstring& key, int& opened, int& fired) {
+    ue_wrap::inventory::LivePersonalStore store;
+    if (!ue_wrap::inventory::ReadLivePersonalStore(store)) return false;
+    for (const auto& rec : store.records) {
+        if (rec.className != kGunCls) continue;
+        key = rec.key;
+        opened = PairAt(rec, 0);
+        fired = PairAt(rec, 1);
+        return true;
+    }
+    return false;
+}
+
+// CLIENT: the hand's record and the actor in the hand, as the game's own pickup left them.
+void LogHand() {
+    ue_wrap::inventory::EquipRecord r;
+    const bool read = ue_wrap::inventory::ReadHold(r);
+    const std::wstring first = !r.data.names.empty() && !r.data.names[0].empty() ? r.data.names[0][0] : std::wstring();
+    void* const hand = coop::hand_item::LocalHandActor();
+    const std::wstring held = hand ? R::ClassNameOf(hand) : std::wstring(L"none");
+    UE_LOGI("%sclient: the hand's record read %d: name %ls class %ls first name %ls opened %d fired %d; in the hand %ls", kHead,
+            read ? 1 : 0, r.propName.c_str(), r.data.className.c_str(), first.c_str(), PairAt(r.data, 0), PairAt(r.data, 1),
+            held.c_str());
+}
+
+// CLIENT: the game's own verbs left no gun where one was due: said apart from a gun that came out shut.
+void NoGun(const char* why) {
+    UE_LOGW("%sclient: no gun: %s", kHead, why);
+    DC::Say(std::string("htool c1 nogun ") + why);
+    Next(Step::Done);
+}
+
 void HostTick(N::Session& s, Arm arm) {
+    std::string nogun;
+    if (g_step != Step::Done && DC::SeenRestOf("htool c1 nogun ", &nogun))
+        return End(RV::Outcome::Invalid, "no gun came out of the game's own put-away and take-out: " + nogun);
     bool active = false;
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
     switch (g_step) {
@@ -349,7 +396,7 @@ void HostTick(N::Session& s, Arm arm) {
     case Step::Retake: {
         std::string open;
         if (!DC::SeenRestOf("htool c1 retaken open=", &open)) break;
-        if (open != "1") return End(RV::Outcome::Invalid, "the client's gun came out of its record shut");
+        if (open != "1") return End(RV::Outcome::Invalid, "the client's gun came out of its inventory shut");
         if (!HT::Lit(1, N::kHandToolArir))
             return End(RV::Outcome::Fail, "the client took its arir gun out open and the host holds no open state for it");
         bool opened = false, moving = false;
@@ -616,22 +663,34 @@ void ClientTick(Arm arm, uint8_t me) {
     }
     case Step::Stow: {
         if (!DC::SeenHas("htool saw shot")) return;
-        // The open gun's record as the game would file it, kept to take that gun out again; another item takes the hand.
-        if (!ue_wrap::inventory::ReadHold(g_gun) ||
-            !ue_wrap::save_record::CaptureOwnRecord(coop::hand_item::LocalHandActor(), g_gun.data) ||
-            !coop::dev::drill_hand::TakeIntoHandNow(kCrankRow, kCrankCls))
-            return Next(Step::Done);
+        // The game's own put-away of the open gun: dropped and collected into the inventory in one call.
+        int opened = -1, fired = -1;
+        if (!E::InvokeMainPlayerSimulateDrop(player, false, false, false) || !StoredGun(g_gunKey, opened, fired))
+            return NoGun("the put-away filed no gun");
+        UE_LOGI("%sclient: the gun filed away under key %ls: opened %d fired %d", kHead, g_gunKey.c_str(), opened, fired);
         DC::Say("htool c1 stowed");
         Next(Step::Retake);
         return;
     }
-    case Step::Retake: {
+    case Step::Retake:
         if (!DC::SeenHas("htool saw stowed")) return;
-        if (!ue_wrap::inventory::WriteHold(g_gun) || !ue_wrap::engine::CallMainPlayerUpdateHold(player))
-            return Next(Step::Done);
+        // The inventory screen's take-out of that record, then the hand's pickup.
+        g_taken.Set(DV::TakeOut(kGunCls, g_gunKey));
+        if (!g_taken.Get()) return NoGun("the inventory gave no gun back");
+        Next(Step::Regrip);
+        return;
+    case Step::Regrip:
+        if (!DV::Hold(player, g_taken.Get()) && coop::prop_act_request::dev::PendingId() == 0)
+            return NoGun("the pickup refused the gun");
+        Next(Step::Regripped);
+        return;
+    case Step::Regripped: {
+        if (coop::prop_act_request::dev::PendingId() != 0) return;   // a shared gun's pickup is the host's to answer
+        LogHand();
+        void* const hand = coop::hand_item::LocalHandActor();
+        if (!hand || R::ClassNameOf(hand) != kGunCls) return NoGun("the hand holds no gun after the pickup");
         bool opened = false, moving = false;
-        const bool open = AG::ReadOpen(coop::hand_item::LocalHandActor(), opened, moving) && opened;
-        DC::Say(std::string("htool c1 retaken open=") + (open ? "1" : "0"));
+        DC::Say(std::string("htool c1 retaken open=") + (AG::ReadOpen(hand, opened, moving) && opened ? "1" : "0"));
         Next(Step::PlayerAim);
         return;
     }
