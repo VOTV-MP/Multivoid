@@ -12,10 +12,13 @@
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_apply.h"
 #include "coop/building/building_nail.h"
+#include "coop/dev/building_state_drill.h"  // IsNailGuardArm
 #include "coop/dev/drill_ground.h"
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
 #include "coop/dev/director/aimed_grab.h"
+#include "coop/dev/director/director.h"  // LookAt
+#include "coop/dev/drill_hand.h"
 #include "coop/net/net_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/constraint_ties.h"
@@ -31,6 +34,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
+#include "ue_wrap/engine/engine_pawn.h"
 
 #include <windows.h>
 
@@ -498,6 +502,42 @@ bool JudgePinnedGrab(const char* step, const char* signal, void* box) {
 }
 constexpr int kClaimWalkS = 120;
 
+// n8's guard arms, ahead of the claim: the client swings a crowbar at the pinned box, so the host elects no syncer for it;
+// the host judges that and marks `bsd-n8swung` (the nail steps' host file). The hand empties again for the grab.
+constexpr int kSwingAimTicks = 60;  // the aim and the crowbar are on the pose stream before the swing reaches the host
+int  g_swingTicks = 0;
+bool g_swung = false;
+
+bool SwingAtPinned(const char* step, void* box) {
+    void* const me = coop::players::Registry::Get().Local();
+    void* const controller = me ? E::GetController(me) : nullptr;
+    FVector middle{}, extent{};
+    if (!controller || !E::GetActorBounds(box, /*onlyColliding=*/true, middle, extent)) {
+        End(Outcome::Invalid, "%s: no aim at the pinned box for the swing", step);
+        return false;
+    }
+    if (g_swingTicks == 0) {
+        if (!coop::dev::drill_hand::TakeIntoHandNow(L"crowbar", L"prop_crowbar_C")) {
+            End(Outcome::Invalid, "%s: the crowbar could not be taken into the hand", step);
+            return false;
+        }
+        E::SetControlRotation(controller, coop::director::LookAt(E::GetCameraLocation(), middle));
+    }
+    if (++g_swingTicks < kSwingAimTicks) return false;
+    if (!g_swung) {
+        g_swung = coop::dev::drill_hand::SwingAt(box, middle);
+        if (!g_swung) End(Outcome::Invalid, "%s: the swing at the pinned box did not run", step);
+        return false;
+    }
+    std::string unused;
+    if (!PS::Peek("bsd-n8swung", unused)) return false;
+    if (!coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr)) {
+        End(Outcome::Invalid, "%s: the hand did not empty after the swing", step);
+        return false;
+    }
+    return true;
+}
+
 bool JudgePinnedClaim(Held& h, const char* step, const char* signal, void* box) {
     namespace SY = coop::prop_syncer;
     const auto pinned = static_cast<uint8_t>(coop::net::PropSyncRefusal::Pinned);
@@ -517,6 +557,7 @@ bool JudgePinnedClaim(Held& h, const char* step, const char* signal, void* box) 
             End(Outcome::Invalid, "%s: the walk to the pinned box did not arrive", step);
             return true;
         }
+        if (IsNailGuardArm() && !SwingAtPinned(step, box)) return Done();
         g_claimGranted0 = SY::dev::CountOf(SY::dev::Count::Granted);
         g_claimRefused0 = SY::dev::CountOf(SY::dev::Count::Refused);
         g_claimPinned0 = SY::dev::RefusedBy(pinned);

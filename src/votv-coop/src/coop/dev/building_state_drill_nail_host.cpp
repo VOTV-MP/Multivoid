@@ -16,12 +16,14 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/death_seam.h"
+#include "coop/player/hit_intent.h"
 #include "coop/player/local_streams.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_hold_claim.h"
 #include "coop/props/prop_snapshot.h"
+#include "coop/props/prop_syncer_host.h"
 #include "coop/props/remote_prop.h"
 #include "coop/save/join_window_baseline.h"
 #include "harness/autotest/peer_signal.h"
@@ -69,6 +71,59 @@ std::shared_ptr<coop::director::BackgroundWalk> g_hostWalk;
 std::unique_ptr<coop::director::AimedGrab> g_hostGrab;
 uint32_t g_hostLetGos0 = 0;
 bool g_hostGrabbed = false;
+
+// n8's guard arms: the first client's swing at the pinned box, as the host served it.
+struct GuardSwing {
+    bool seen = false, served = false;
+    std::string why;
+} g_swing;
+bool     g_swingJudged = false;
+uint32_t g_pinRefused0 = 0;
+FVector  g_pinnedAt{};
+constexpr float kPlaceCm = 1.f;   // a box that moved more than this under the refused swing did not stand
+
+void OnGuardSwing(uint32_t eid, bool served, const char* reason) {
+    if (g_swing.seen || eid != g.box[0].eid) return;
+    g_swing.seen = true;
+    g_swing.served = served;
+    g_swing.why = reason ? reason : "";
+}
+
+// The swing comes ahead of the claim: the election refuses it for the pin, and the box stands where it stood once the
+// row that converges the client's copy has closed. True once judged; `bsd-n8swung` lets the client go on.
+bool JudgeGuardSwing(uint64_t now) {
+    if (!g_swing.seen) {
+        Bounded(now, "n8: no swing of the first client's reached the host");
+        return false;
+    }
+    coop::hit_intent::dev::SetServedObserver(nullptr);
+    if (g_swing.served) {
+        End(Outcome::Fail, "n8: the host elected slot 1 to sync the box nailed to the ground on its swing");
+        return false;
+    }
+    if (coop::prop_syncer_host::dev::PinnedElectionRefusals() == g_pinRefused0) {
+        End(Outcome::Invalid, "n8: the host refused slot 1's swing at the box short of the pin: %s", g_swing.why.c_str());
+        return false;
+    }
+    void* const box = g.box[0].ref.Get();
+    FVector at{};
+    if (!box || !E::TryGetActorLocation(box, at)) {
+        End(Outcome::Invalid, "n8: the pinned box is gone under the swing");
+        return false;
+    }
+    if (PD::ContextOf(box, g.box[0].eid).open) {
+        Bounded(now, "n8: the refused swing's row to close");
+        return false;
+    }
+    const float moved = DG::Dist(at, g_pinnedAt);
+    if (moved > kPlaceCm) {
+        End(Outcome::Fail, "n8: the nailed box moved %.1f cm under the refused swing", static_cast<double>(moved));
+        return false;
+    }
+    UE_LOGI("%s n8: election refused: a nail pins the prop, and the box stood (%.2f cm)", kLog, static_cast<double>(moved));
+    PS::Mark("bsd-n8swung");
+    return true;
+}
 
 void Enter(Phase p) {
     g_phase = p;
@@ -412,9 +467,22 @@ void HostTick(N::Session& session) {
             Bounded(now, "n8: the box at rest after the nail");
             return;
         }
+        if (IsNailGuardArm()) {
+            void* const box = g.box[0].ref.Get();
+            if (!box || !E::TryGetActorLocation(box, g_pinnedAt)) {
+                End(Outcome::Invalid, "n8: the pinned box's place did not read");
+                return;
+            }
+            g_pinRefused0 = coop::prop_syncer_host::dev::PinnedElectionRefusals();
+            coop::hit_intent::dev::SetServedObserver(&OnGuardSwing);
+        }
         if (SayNail(kStepPinned, g.nail.Get(), g.nailEid, g.box[0].ref.Get(), g.nail.Get())) Enter(Phase::N8Told);
         return;
     case Phase::N8Told:
+        if (IsNailGuardArm() && !g_swingJudged) {
+            g_swingJudged = JudgeGuardSwing(now);
+            if (!g_swingJudged) return;
+        }
         // A client's grab of the pinned box that nobody refuses ends in the host's drive of it for that client.
         if (void* const box = g.box[0].ref.Get(); box && coop::remote_prop::DrivingSlotOf(box) == 1) {
             End(Outcome::Fail, "n8: the host took slot 1's grab of the box nailed to the ground and drives it");

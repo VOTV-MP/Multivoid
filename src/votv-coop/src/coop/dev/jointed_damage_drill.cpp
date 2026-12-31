@@ -31,13 +31,11 @@
 #include "ue_wrap/actors/prop_flags.h"
 #include "ue_wrap/actors/prop_pry.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_physics.h"
-#include "ue_wrap/engine/hit_result.h"
 
 #include <windows.h>
 
@@ -138,15 +136,6 @@ bool Stand(void* wall) {
 bool Middle(void* target, FVector& out) {
     FVector extent{};
     return E::GetActorBounds(target, /*onlyColliding=*/true, out, extent);
-}
-
-// The swing's end as the game's attack makes it: addDamage on what the crowbar met, at `at`, by the player.
-bool SwingAt(void* target, const FVector& at) {
-    void* const me = coop::players::Registry::Get().Local();
-    if (!me) return false;
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(target), L"addDamage"));
-    return f.valid() && f.Set<void*>(L"actor", me) && f.Set<float>(L"damage", 1000.f) &&
-           ue_wrap::hit_result::Write(f, L"hit", target, E::RootComponentOf(target), at) && ue_wrap::Call(target, f);
 }
 
 // A refusal of HostApply's own is the election or the damage this drill tests; the judge's (reach, facing, sight, not
@@ -352,7 +341,7 @@ void ClientOneTick() {
         }
         if (++g_ticks < kHeld) return;
         FVector wallAt{};
-        const bool ran = E::TryGetActorLocation(wall, wallAt) && SwingAt(wall, wallAt);
+        const bool ran = E::TryGetActorLocation(wall, wallAt) && coop::dev::drill_hand::SwingAt(wall, wallAt);
         UE_LOGI("%sclient: the swing at its copy ran=%d", kHead, ran ? 1 : 0);
         if (!ran) return ClientEnds("the swing did not run");
         Next(Step::Break);
@@ -391,7 +380,7 @@ void ClientOneTick() {
         if (++g_ticks < kHeld) return;   // the aim is on the pose stream before the swing reaches the host
         void* const rad = g_rad.Get();
         FVector seen{};
-        if (!rad || !Middle(rad, seen) || !SwingAt(rad, seen) || !Push(rad))
+        if (!rad || !Middle(rad, seen) || !coop::dev::drill_hand::SwingAt(rad, seen) || !Push(rad))
             return ClientEnds("the swing at the radiator or its push did not run");
         UE_LOGI("%sclient: it hit its radiator and pushed it", kHead);
         Next(Step::RadRest);

@@ -86,6 +86,7 @@ uint32_t g_endsAdmitted = 0, g_endsNotSyncer = 0, g_endsStale = 0, g_endsOutOfBo
 uint32_t g_nonSyncerAdmitted = 0;
 uint32_t g_snapped = 0;   // refused claims answered with the host's pose (a host coast: one pose, then the rested End)
 uint32_t g_elected = 0, g_electRefused = 0, g_rowsFailed = 0, g_thrownAdmitted = 0, g_jitRows = 0, g_rowsClamped = 0;
+uint32_t g_electPinned = 0;   // elections refused because a nail pins the prop, for the nail drill's swing leg
 int64_t  g_jitMax = 0;   // the largest (sender dt - host arrival dt) of an elected row's later rows, ms
 std::unordered_map<uint32_t, dev::Admitted> g_admittedBy;   // eid -> rows admitted, for the drill's judge
 dev::ThrowView g_tv;   // the throw arms' view of the elected rows
@@ -404,6 +405,7 @@ bool ElectSyncer(void* actor, uint8_t slot, uint16_t throwSeq, const float relea
     }
     // A nail pins it to the world: no player moves it, by a swing or a throw, as OnClaim refuses a push.
     if (coop::building_nail::Pinned(actor)) {
+        ++g_electPinned;
         Tally(g_electRefused, "election refused: a nail pins the prop", eid, slot);
         return false;
     }
@@ -656,6 +658,7 @@ void OnDisconnect() {
     g_nonSyncerAdmitted = 0;
     g_snapped = 0;
     g_elected = g_electRefused = g_rowsFailed = g_thrownAdmitted = g_jitRows = g_rowsClamped = 0;
+    g_electPinned = 0;
     g_jitMax = 0;
     g_admittedBy.clear();
     g_tv = dev::ThrowView{};
@@ -669,6 +672,8 @@ Admitted AdmittedOf(uint32_t eid) {
     const auto it = g_admittedBy.find(eid);
     return it == g_admittedBy.end() ? Admitted{} : it->second;
 }
+
+uint32_t PinnedElectionRefusals() { return g_electPinned; }
 
 uint32_t NotSyncerCount() { return g_notSyncer; }
 

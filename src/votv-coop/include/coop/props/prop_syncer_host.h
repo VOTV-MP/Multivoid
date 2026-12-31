@@ -69,6 +69,8 @@ struct Admitted {
     uint32_t rows = 0;    // rows admitted in that generation, kept after the row ends
 };
 Admitted AdmittedOf(uint32_t eid);
+// Elections this session refused because a nail pins the prop.
+uint32_t PinnedElectionRefusals();
 // Rows refused because their sender is no syncer of the prop (no row, or another slot's).
 uint32_t NotSyncerCount();
 // Rows admitted from a sender that is no syncer of the prop: only the drill's red arm can make this nonzero.
