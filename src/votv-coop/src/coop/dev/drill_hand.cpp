@@ -2,6 +2,7 @@
 
 #include "coop/dev/drill_hand.h"
 
+#include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/actors/inventory.h"
@@ -18,6 +19,9 @@ namespace coop::dev::drill_hand {
 
 bool TakeIntoHandNow(const wchar_t* item, const wchar_t* cls, const float* fuel, const wchar_t* key) {
     void* p = coop::players::Registry::Get().Local();
+    // A full hand is emptied first, as a player's is: the game clears the hand's record when the held item ends
+    // (equipDestroyed), so a swap in place would leave the new item in the hand with no record to drop or file it by.
+    if (p && cls && coop::hand_item::LocalHandActor() && !TakeIntoHandNow(L"None", nullptr, nullptr, nullptr)) return false;
     return p && ue_wrap::inventory::WriteHeldItem(item, cls, fuel, key) && ue_wrap::engine::CallMainPlayerUpdateHold(p);
 }
 
