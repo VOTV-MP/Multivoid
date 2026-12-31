@@ -14,7 +14,8 @@ CFG_FLAG(velocity_stick_judge_off, "velocity_stick_judge_off", "dev", false, "VO
 CFG_FLAG(velocity_stick_join_off, "velocity_stick_join_off", "dev", false, "VOTVCOOP_VELOCITY_STICK_JOIN_OFF",
     "Developer red arm of the stick drill's join arm (the HOST): never set. A joiner is sent no stuck blade at its world-ready, "
     "so its copy is frozen by its row but hangs from nothing and the drill must say FAIL (the joiner's copy is not attached).")
-CFG_ENUM(velocity_stick_drill, "velocity_stick_drill", "dev", "off", "off|host|client|forged|join", "VOTVCOOP_VELOCITY_STICK_DRILL",
+CFG_ENUM(velocity_stick_drill, "velocity_stick_drill", "dev", "off", "off|host|client|forged|join|all",
+    "VOTVCOOP_VELOCITY_STICK_DRILL",
     "Drill (every peer, the same value; host, slot 1 and, for join, slot 2 joining after slot 1's join window): a thrown blade's "
     "stick is the host's. The host lays a screwdriver 1.5 m before slot 1's puppet; the verdict is 'rig: VERDICT vstick "
     "PASS|FAIL|INVALID' on the host, at the word it judges, a bound passing says INVALID. host: the host's own hard hit along "
@@ -24,4 +25,7 @@ CFG_ENUM(velocity_stick_drill, "velocity_stick_drill", "dev", "off", "off|host|c
     "by the fire key, and the host must grant that stick too (red velocity_stick_ask_off on the client). forged: slot 1 sends a raw "
     "VelocityStickAsk for the host's blade, which it does not drive; the host must refuse it and keep its copy free (red "
     "velocity_stick_judge_off on the host). join: the host sticks the blade into a rock before slot 2 joins; slot 2's copy must "
-    "be frozen and hang from its copy of the rock (red velocity_stick_join_off on the host). Lines tagged [VSTICK-DRILL].")
+    "be frozen and hang from its copy of the rock (red velocity_stick_join_off on the host). all: client, host and forged "
+    "in one game; with velocity_stick_ask_off or "
+    "velocity_stick_judge_off set on every peer a failed leg is recorded and the next runs, and the verdict names every one. "
+    "Lines tagged [VSTICK-DRILL].")

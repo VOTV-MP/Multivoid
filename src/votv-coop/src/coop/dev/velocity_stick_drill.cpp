@@ -7,6 +7,7 @@
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"   // LookAt
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_fails.h"
 #include "coop/dev/drill_hand.h"          // PressFire
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -38,6 +39,7 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <iterator>
 #include <memory>
 #include <string>
 
@@ -53,17 +55,21 @@ namespace VS = coop::velocity_stick;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
-enum class Arm { Off, Host, Client, Forged, Join };
+enum class Arm { Off, Host, Client, Forged, Join, All };
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::velocity_stick_drill);
         return v == "host" ? Arm::Host : v == "client" ? Arm::Client : v == "forged" ? Arm::Forged : v == "join" ? Arm::Join
-             : Arm::Off;
+             : v == "all" ? Arm::All : Arm::Off;
     }();
     return a;
 }
 
 constexpr const char* kTag     = "vstick";
+// all runs these arms in one game, in this order: the client arm first, in an untouched world, for its grab and throw.
+constexpr Arm kLegs[] = {Arm::Client, Arm::Host, Arm::Forged};
+constexpr const char* kLegNames[] = {"client", "host", "forged"};
+constexpr float kLegSideCm[] = {0.f, 150.f, -150.f};   // each leg's props beside the others'
 constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
 constexpr float       kTakeCm = 100.f;     // the second blade's, within the use key's reach
@@ -85,11 +91,34 @@ VS::Counts g_base{};
 bool g_named2 = false;
 bool g_saidStuck = false;   // the host arm: the host's copy is stuck and the client has been told
 
+int g_leg = 0;                     // all: the arm running
+coop::dev::DrillFails g_fails;     // HOST, all: the legs a red has failed
+
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
+Arm Leg() { return ArmOf() == Arm::All ? kLegs[g_leg] : ArmOf(); }
+// The words that name a leg's props, apart from the other legs' in all.
+std::string Word(const char* what) {
+    return std::string("vstick ") + what + (ArmOf() == Arm::All ? "-" + std::to_string(g_leg) : std::string()) + " ";
+}
+// An all red's failed leg is recorded and the next runs; a green, or velocity_stick_off, which hides the others, ends here.
+bool GoingOn() {
+    return coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_ask_off) ||
+           coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_judge_off);
+}
 void End(RV::Outcome o, const std::string& why) {
     UE_LOGI("%s%s", kHead, why.c_str());
-    RV::Say(kTag, o, "%s", why.c_str());
+    if (ArmOf() == Arm::All && (o == RV::Outcome::Pass || (o == RV::Outcome::Fail && GoingOn()))) {
+        if (o == RV::Outcome::Fail) g_fails.Add(kTag, kLegNames[g_leg], why);
+        if (g_leg + 1 < static_cast<int>(std::size(kLegs))) {
+            ++g_leg;
+            g_blade = g_target = nullptr;
+            g_saidStuck = false;
+            return Next(Step::Wait);
+        }
+    }
+    if (g_fails.Any()) g_fails.Say(kTag);
+    else RV::Say(kTag, o, "%s", why.c_str());
     Next(Step::Done);
 }
 
@@ -218,7 +247,8 @@ void HostTick(N::Session& s, Arm arm) {
             return;
         }
         const FVector f = E::GetActorForwardVector(rp->GetActor());
-        const FVector spot{at.X + f.X * kAheadCm, at.Y + f.Y * kAheadCm, at.Z + 20.f};
+        const float side = ArmOf() == Arm::All ? kLegSideCm[g_leg] : 0.f;
+        const FVector spot{at.X + f.X * kAheadCm - f.Y * side, at.Y + f.Y * kAheadCm + f.X * side, at.Z + 20.f};
         g_blade = ue_wrap::item_spawn::Spawn(kBlade, spot);
         const bool rock = arm != Arm::Forged;
         if (rock) g_target = ue_wrap::item_spawn::Spawn(kTarget, FVector{spot.X, spot.Y + 60.f, spot.Z});
@@ -233,7 +263,7 @@ void HostTick(N::Session& s, Arm arm) {
             return;
         }
         g_base = VS::GetCounts();
-        DC::Say("vstick armed " + std::to_string(eid) + " " + std::to_string(teid));
+        DC::Say(Word("armed") + std::to_string(eid) + " " + std::to_string(teid));
         UE_LOGI("%shost: laid the blade (eid %u)%s", kHead, eid, teid ? " and the rock it will stick into" : "");
         Next(Step::Act);
         return;
@@ -244,7 +274,7 @@ void HostTick(N::Session& s, Arm arm) {
             Next(Step::Read);
             return;
         }
-        if (!DC::SeenHas("vstick c1 seen")) {
+        if (!DC::SeenHas(Word("c1 seen"))) {
             if (Expired()) End(RV::Outcome::Invalid, "the client never saw its copy");
             return;
         }
@@ -340,7 +370,16 @@ void HostTick(N::Session& s, Arm arm) {
 }
 
 // ---- CLIENTS ----
-void ClientTick(N::Session& s, Arm arm, uint8_t me) {
+void ClientTick(N::Session& s, uint8_t me) {
+    if (ArmOf() == Arm::All && g_leg + 1 < static_cast<int>(std::size(kLegs)) &&
+        DC::SeenHas("vstick armed-" + std::to_string(g_leg + 1) + " ")) {
+        ++g_leg;
+        g_blade = nullptr;
+        g_grab.reset();
+        g_thrown.Reset();
+        Next(Step::Bind);
+    }
+    const Arm arm = Leg();
     std::string armed;
     if (g_step == Step::Wait) {
         if (!coop::net_pump::HasAnnouncedWorldReady()) return;
@@ -350,7 +389,7 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
     }
     if (g_step == Step::ThrowName || g_step == Step::Grab || g_step == Step::Fire || g_step == Step::Watch) return ThrowTick();
     if (g_step != Step::Bind && g_step != Step::Act && g_step != Step::Read) return;
-    if (!DC::SeenRestOf(arm == Arm::Join ? "vstick armed2 " : "vstick armed ", &armed)) {
+    if (!DC::SeenRestOf(arm == Arm::Join ? "vstick armed2 " : Word("armed"), &armed)) {
         if (Expired()) Next(Step::Done);
         return;
     }
@@ -372,7 +411,7 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
     }
     if (me != 1) return;
     if (g_step == Step::Bind) {
-        DC::Say("vstick c1 seen");
+        DC::Say(Word("c1 seen"));
         Next(Step::Act);
         return;
     }
@@ -428,9 +467,11 @@ void ClientTick(N::Session& s, Arm arm, uint8_t me) {
 
 void Tick(N::Session* s) {
     const Arm arm = ArmOf();
-    if (arm == Arm::Off || !s || !s->running() || !s->connected() || g_step == Step::Done) return;
-    if (s->role() == N::Role::Host) HostTick(*s, arm);
-    else ClientTick(*s, arm, coop::players::Registry::Get().LocalPeerId());
+    if (arm == Arm::Off || !s || !s->running() || !s->connected()) return;
+    const bool host = s->role() == N::Role::Host;
+    if (g_step == Step::Done && (host || arm != Arm::All)) return;   // a client of all waits for the next leg
+    if (host) HostTick(*s, Leg());
+    else ClientTick(*s, coop::players::Registry::Get().LocalPeerId());
 }
 
 void OnDisconnect() {
@@ -442,6 +483,7 @@ void OnDisconnect() {
     g_grab.reset();
     g_named2 = false;
     g_saidStuck = false;
+    g_leg = 0;
 }
 
 }  // namespace coop::dev::velocity_stick_drill
