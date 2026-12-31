@@ -224,3 +224,8 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **A quiet end under Wine** ([#503](https://github.com/VOTV-MP/Multivoid/pull/503)): a failed thread call ended the game without a word. Kept: it becomes an error that can be caught.
   Done otherwise: only the game's and the loader's own calls are taken.
 - **Two drills that read too early** ([#384](https://github.com/VOTV-MP/Multivoid/pull/384)): they now wait for what they read. Kept as written.
+- **Washing the ATV and its wheels** ([#554](https://github.com/VOTV-MP/Multivoid/pull/554), [#555](https://github.com/VOTV-MP/Multivoid/pull/555)):
+  the dirt came back, or went for one player only. Kept, with both drills. Added: a refused wash gives the dirt back.
+- **Sinks, showers and toilets** ([#557](https://github.com/VOTV-MP/Multivoid/pull/557)): a wash was one player's. Kept as written.
+- **The zero gravity event** ([#261](https://github.com/VOTV-MP/Multivoid/pull/261), [#549](https://github.com/VOTV-MP/Multivoid/pull/549)): a guest
+  saw nothing of it. Ghezra had it working for guests first; main has a version of its own.
