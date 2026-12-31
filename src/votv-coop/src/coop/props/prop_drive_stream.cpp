@@ -29,6 +29,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"      // IsActorRootBodyAtRest: whether the sleep took
+#include "ue_wrap/engine/engine_skel_physics.h"  // GetComponentAttachParent
 #include "ue_wrap/engine/world_identity.h"     // AddWorldChangeListener: a pending yield belongs to one world
 
 #include <windows.h>
@@ -63,6 +64,13 @@ struct Drive {
 // A park whose copy the game switches back to simulating this many times is being fought every
 // tick, not nudged once: said loudly, once, as the held-prop drive says it (remote_prop).
 constexpr uint32_t kRelatchLoud = 60;
+
+// Whether the copy's own body simulates. A prop lying in an open crate is welded to it, and the engine answers a welded
+// component's question with the crate's body; a component whose simulation is switched on leaves its parent first.
+bool BodySimulates(void* mesh) {
+    return mesh && ue_wrap::engine::IsComponentSimulatingPhysics(mesh) && !ue_wrap::engine::GetComponentAttachParent(mesh);
+}
+
 std::unordered_map<uint32_t, Drive>   g_drives;    // eid -> drive
 std::unordered_map<uint32_t, uint8_t> g_endedGen;  // eid -> the generation its end edge closed
 // eid -> the generation whose END pose ApplyEnd wrote, and onto which actor: captured with its slot
@@ -508,7 +516,7 @@ void TickApplyAndDrive(coop::net::Session& s) {
         // kinematic when the game here switches its simulation back on. That includes a copy parked
         // frozen, which the park left as it was, and which an unstick or an unfreeze here has since
         // freed: it is parked kinematic from then on, and the end edge hands its physics back.
-        if (!dr.locked && dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) {
+        if (!dr.locked && BodySimulates(dr.d.mesh)) {
             coop::prop_park::Park(actor, dr.d.mesh);
             dr.physicsParked = true;
             AD::WriteShown(dr.d);   // back from where the game's physics took it
@@ -542,7 +550,7 @@ void StepDrives() {
         void* actor = dr.d.LiveActor();
         // Whatever the tick has to judge (a dead actor, a hand that took it, simulation switched back on) is left to it.
         if (!actor || coop::prop_drive_host::InAHand(actor)) continue;
-        if (!dr.locked && dr.d.mesh && ue_wrap::engine::IsComponentSimulatingPhysics(dr.d.mesh)) continue;
+        if (!dr.locked && BodySimulates(dr.d.mesh)) continue;
         if (dr.locked) coop::copy_lock::MeasureSlip(actor);
         AD::AdvanceLerp(dr.d, nowMs, AD::Astray::Leave, crowded);   // a pose is ahead: the write comes anyway
         LockAfterWrite(dr, actor);
