@@ -9,7 +9,8 @@
 //     (HostRun). The host checks its own copy (the stage, the snowball's size and place, its record of the asker's hand, a free
 //     decoration), writes the result and runs `upd`, or runs `broken` and destroys the snowman; the parts are the host's births.
 //     A granted decoration ends the item the asker asked with, in its hand or its pocket, and with all six on pays it the
-//     achievement.
+//     achievement. A decoration and a break are held to the act lane's reach, a break by a prop the asker authors to a
+//     thrown break's; a refused break is answered with the snowman's birth again, the asker's copy having gone with it.
 // A snowman of no element id is that player's own and runs the game's verbs. Game thread.
 
 #include "coop/props/prop_act_snowman.h"
@@ -19,6 +20,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
+#include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -26,6 +28,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/hand_spend.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/container_break.h"         // Authors, kBreakReachUU
 #include "coop/props/container_writer_watch.h"  // TakeObjInFlight
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
@@ -234,8 +237,11 @@ sg::Verdict PreImpact(const sg::Call& c) {
 sg::Verdict PreBroken(const sg::Call& c) {
     EL::ElementId eid = EL::kInvalidId;
     if (!Shared(c.object, eid)) return sg::Verdict::Run;
-    if (OwnBlow(StrikerOf(c))) {
-        K::Ask(c.object, EL::ElementType::WorldActor, N::PropActFamily::Snowman, kOpBreak);
+    void* const striker = StrikerOf(c);
+    if (OwnBlow(striker)) {
+        // A blow by a prop names it: the host judges that break's reach by who authors the prop.
+        const uint32_t by = striker == coop::players::Registry::Get().Local() ? 0u : EidOf(striker);
+        K::Ask(c.object, EL::ElementType::WorldActor, N::PropActFamily::Snowman, kOpBreak, &by, sizeof(by));
     } else {
         static bool s_said = false;
         if (!s_said) {
@@ -290,6 +296,10 @@ std::unordered_set<uint32_t> g_broken;   // HOST: the snowmen a guest broke, so 
 
 bool g_standingEnrolled = false;         // HOST: the snowmen from before the session were enrolled
 
+bool Reaches(N::Session& session, uint8_t slot, void* snowman, float reach) {
+    return static_cast<bool>(EL::IntentTarget::ForClientIntent(session, slot, reach).Authorize(snowman));
+}
+
 std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRequestPayload& req, void* target) {
     if (!K::IsKind(target, kSnowman)) return Tally::FitFamilyArg;
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
@@ -311,10 +321,18 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
         const std::wstring item = coop::hand_item::HeldItem(slot);
         if (coop::hand_item::HeldClass(slot).empty() || ::_wcsicmp(item.c_str(), kDecos[kind - 1].item) != 0)
             return Tally::FitFamilyHand;
-        if (FreeDeco(target, item) < 0) return Tally::FitFamilyRule;
+        if (FreeDeco(target, item) < 0 || !Reaches(session, slot, target, coop::prop_act_judge::kActReachUU))
+            return Tally::FitFamilyRule;
     } else if (op == kOpBreak) {
-        if (!K::ZeroFrom(req.verb, 1)) return Tally::FitFamilyArg;
+        uint32_t by = 0;
+        std::memcpy(&by, req.verb + 1, sizeof(by));
+        if (!K::ZeroFrom(req.verb, 1 + sizeof(by))) return Tally::FitFamilyArg;
         if (g_broken.count(EidOf(target))) return Tally::FitFamilyRule;
+        void* const thrown = by ? EL::LiveActorOfType(static_cast<EL::ElementId>(by), EL::ElementType::Prop) : nullptr;
+        const bool authored = thrown && coop::props::container_break::Authors(thrown, slot);
+        if (!Reaches(session, slot, target,
+                     authored ? coop::props::container_break::kBreakReachUU : coop::prop_act_judge::kActReachUU))
+            return Tally::FitFamilyRule;
     } else {
         return Tally::FitFamilyArg;
     }
@@ -353,6 +371,15 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload& req
     E::DestroyActor(target);
     UE_LOGI("prop_act_snowman: HOST slot %u's break of eid %u ran", static_cast<unsigned>(slot), eid);
     return true;
+}
+
+// HOST: a refused break leaves its asker without the snowman, which its game's impact component destroyed: the birth and
+// the look go to it again.
+void OnRefused(uint8_t slot, const N::PropActRequestPayload& req, uint8_t /*reason*/) {
+    if (static_cast<uint8_t>(req.verb[0]) != kOpBreak) return;
+    void* const man = EL::LiveActorOfType(static_cast<EL::ElementId>(req.eid), EL::ElementType::WorldActor);
+    if (man && K::IsKind(man, kSnowman) && coop::world_actor_sync::SendBirthToSlot(req.eid, slot))
+        coop::prop_act_state::SendStateTo(slot, man, kLookKind);
 }
 
 void OnDisconnect() {
@@ -413,9 +440,10 @@ const PF::Family kFamily = {
     .budget = {4.0f, 2.0f},
     .serveBudget = {4.0f, 2.0f},   // the judge's own pace: a faster ask waits in the queue and is not refused
     .applyHostRun = &ApplyHostRun,
-    .reachUU = 5000.0f,    // a break lands where a throw or a blast reached it, near its breaker
+    .reachUU = 5000.0f,    // a growth's: the judge holds a decoration and a break nearer
     .ignoresHold = true,
     .onReply = &OnReply,
+    .onRefused = &OnRefused,
 };
 const PF::Registrar kRegister(kFamily);
 
