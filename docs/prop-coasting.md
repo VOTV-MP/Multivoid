@@ -14,7 +14,9 @@ save's and the level's own -- fed by the hook lane rather than by a per-frame wa
 it moves (`coop/props/prop_drive_host`). Every hook's constraint exists on the host and nowhere else
 ([deployables.md](deployables.md)), so this one set is every prop any hook can move. A broom's push is the set's
 second feeder: every stroke is the host's ([piles.md](piles.md)), and each prop a stroke pushes coasts under the
-stream until it rests, while a prop a verb already holds stays that verb's (`coop/items/broom_push`). The trash a
+stream until it rests, while a prop a verb already holds stays that verb's (`coop/items/broom_push`). The prop the
+base trasher throws once a second is caught at the same seam and coasts the same way, under the coast cap; the clump
+the trasher spawns in the same run is a birth and is not taken there [?]. The trash a
 stroke knocks out of a dispenser pile coasts too, from its spawn: the host catches the finish of each spawn the pile's
 own `broomed` body makes, and the streams open after the tick's spawns are named, so each has its id by then. The
 third feeder is the host's own births: a prop it spawns simulating -- a spawn-menu barrel in mid-air, a forage drop, a

@@ -2,11 +2,14 @@
 
 #include "coop/items/broom_push.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/trash_roll.h"
 #include "ue_wrap/actors/broom.h"          // IsBroom
 #include "ue_wrap/actors/prop.h"           // IsGarbageClump / IsDescendantOfProp
+#include "ue_wrap/core/class_ready.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -31,9 +34,10 @@ std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_seamInstalled = false;
 bool g_seamRefused   = false;
 
-// The actors pushed since the last tick, each once, by pointer and the index it had when pushed.
-// The seam fires inside the stroke, on the game thread; the streams open on the tick, outside it.
-struct Pushed { void* actor; R::SlotId idx; };
+// The actors pushed since the last tick, each once, by pointer and the index it had when pushed, and
+// whether the base trasher alone pushed it. The seam fires inside the push, on the game thread; the
+// streams open on the tick, outside it.
+struct Pushed { void* actor; R::SlotId idx; bool trasher = false; };
 std::vector<Pushed> g_pushed;
 int g_seen = 0;
 
@@ -47,17 +51,49 @@ void* g_dispensePile      = nullptr;
 std::vector<Pushed> g_dispensed;
 int g_dispenseSeen = 0;
 
-// Every Blueprint call of the velocity setter arrives here; only the broom's is a push. A
-// component's outer is the actor that owns it.
+// The base trasher's class while it is loaded (arirTrasher_C, spawned by the game's `trashBase` event):
+// kept, so every other caller of the velocity setter is told from it by one load and one compare.
+std::atomic<void*> g_trasherClass{nullptr};
+ue_wrap::class_ready::Group* g_trasherGroup = nullptr;
+
+bool OnTrasherClass(void* /*ctx*/, void* const* classes) {
+    g_trasherClass.store(classes[0], std::memory_order_release);
+    return true;
+}
+
+void OnTrasherGone(void* /*ctx*/) { g_trasherClass.store(nullptr, std::memory_order_release); }
+
+void WatchTrasherClass() {
+    if (g_trasherGroup) return;
+    static const wchar_t* const kNames[] = {L"arirTrasher_C"};
+    g_trasherGroup = ue_wrap::class_ready::Watch(kNames, 1, &OnTrasherClass, &OnTrasherGone, nullptr);
+}
+
+bool TrasherPushOff() {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::trasher_push_off);  // red arm
+    return s_off;
+}
+
+// Every Blueprint call of the velocity setter arrives here; the broom's and the base trasher's are
+// pushes. A component's outer is the actor that owns it.
 void OnSetLinearVelocityPost(void* component, void* sourceObject, void* /*result*/) {
-    if (!component || !ue_wrap::broom::IsBroom(sourceObject)) return;
+    if (!component) return;
+    void* const trasherClass = g_trasherClass.load(std::memory_order_acquire);
+    const bool trasher = trasherClass && sourceObject && R::ClassOf(sourceObject) == trasherClass;
+    if (!trasher && !ue_wrap::broom::IsBroom(sourceObject)) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || s->role() != coop::net::Role::Host) return;
     void* owner = R::OuterOf(component);
     if (!owner) return;
-    for (const Pushed& p : g_pushed)
-        if (p.actor == owner) return;
-    g_pushed.push_back(Pushed{owner, R::SlotOf(owner)});
+    // From the trasher a prop alone is taken. Its second call of the setter throws the clump it has
+    // just spawned: that is a birth, not a push.
+    if (trasher && (TrasherPushOff() || !ue_wrap::prop::IsDescendantOfProp(owner))) return;
+    for (Pushed& p : g_pushed) {
+        if (p.actor != owner) continue;
+        p.trasher = p.trasher && trasher;   // a prop the broom pushed too stays the broom's
+        return;
+    }
+    g_pushed.push_back(Pushed{owner, R::SlotOf(owner), trasher});
     ++g_seen;
 }
 
@@ -106,6 +142,7 @@ void Install(coop::net::Session* session) {
     // A dispense is caught for a host alone, so a peer that never hosts never patches the finish of
     // every deferred spawn in the game.
     if (session && session->connected() && session->role() == coop::net::Role::Host) InstallDispenseSeam();
+    WatchTrasherClass();
     if (g_seamInstalled || g_seamRefused) return;
     void* cls = R::FindClass(P::name::PrimitiveComponentClass);
     if (!cls) return;   // an engine class: present from boot, asked again next pass until then
@@ -137,8 +174,10 @@ void Tick() {
         // driven-prop channel until it rests; one a verb holds stays that verb's.
         if (ue_wrap::prop::IsGarbageClump(p.actor))
             coop::trash_roll::NotePushed(p.actor);
-        else
+        else if (!p.trasher)
             coop::prop_drive_host::Coast(p.actor, "broom push");
+        else if (!coop::prop_drive_host::CoastCapReached(p.actor, "trasher push"))
+            coop::prop_drive_host::Coast(p.actor, "trasher push");   // once a second for minutes: capped
     }
     g_pushed.clear();
     // What the same stroke both dispensed and pushed is coasting already; this starts its rest clock

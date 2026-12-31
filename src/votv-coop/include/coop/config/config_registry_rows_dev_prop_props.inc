@@ -85,6 +85,9 @@ CFG_FLAG(zero_gravity_circle_off, "zero_gravity_circle_off", "dev", false, "VOTV
 CFG_FLAG(zero_gravity_aim_off, "zero_gravity_aim_off", "dev", false, "VOTVCOOP_ZERO_GRAVITY_AIM_OFF",
     "Developer red arm (host): never set. A guest's photo during the zero gravity event is not judged by the guest's "
     "own aim, so one taken looking at the floor still counts when the body faces the ship.")
+CFG_FLAG(trasher_push_off, "trasher_push_off", "dev", false, "VOTVCOOP_TRASHER_PUSH_OFF",
+    "Developer red arm (host): never set. The prop the base trasher throws gets no row, so it flies on the host alone "
+    "and every guest's copy stays where it lay.")
 CFG_INT(letgo_release_delay_ms, "letgo_release_delay_ms", "dev", 0, 0, 400, "VOTVCOOP_LETGO_RELEASE_DELAY_MS",
     "Developer knob of the coast drill's letgo arm (a client; 0 = off): the client holds each reliable prop release it "
     "receives for this many milliseconds before applying it, so the host's let-go row reaches the copy while the hand "
