@@ -88,7 +88,8 @@ bool Movable(const fs::path& file) {
 }
 
 // Moves `files` of `dir` into one new kept folder, file by file, trying every one. True when all went. With none that
-// can move no folder is made, so a try made again and again leaves no empty ones behind.
+// can move no folder is made, so a try made again and again leaves no empty ones behind. What moved is always said;
+// `quiet` keeps a failure that was already said from being said again.
 bool SetAside(const fs::path& dir, const std::vector<fs::path>& files, bool quiet, size_t* moved = nullptr) {
     if (moved) *moved = 0;
     if (files.empty()) return true;
@@ -111,7 +112,7 @@ bool SetAside(const fs::path& dir, const std::vector<fs::path>& files, bool quie
             UE_LOGW("player_profile: '%s' could not be moved aside (%s)", ue_wrap::log::Text(file.wstring()).c_str(),
                     ec.message().c_str());
     }
-    if (went && !quiet)
+    if (went)
         UE_LOGI("player_profile: %zu file(s) of '%s' are kept in '%s'", went, ue_wrap::log::Text(dir.wstring()).c_str(),
                 ue_wrap::log::Text(kept.wstring()).c_str());
     if (moved) *moved = went;
@@ -220,7 +221,7 @@ Resolved Adopt(const Slots& at, const std::wstring& slot) {
     }
     const std::wstring& from = older.empty() ? newer : older;
     if (!Bring(at, from, slot, from.empty() ? How::Follow : How::Adoption, {})) return Resolved::Failed;
-    if (!from.empty() && !at.quiet)
+    if (!from.empty())
         UE_LOGI("player_profile: the save '%s' had no stored inventories of its own -- they were taken from '%s'",
                 ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(from).c_str());
     return Resolved::Ready;
@@ -232,7 +233,7 @@ bool ClearForNewWorld(const Slots& at, const fs::path& dir, size_t* moved) {
     std::vector<fs::path> held;
     const bool listed = ProfileFilesIn(dir, held);  // a listing cut short still names files that are there
     const bool gone = SetAside(dir, held, at.quiet, moved);
-    return listed && gone && record::Write(dir, record::NewWhole());
+    return listed && gone && record::Write(dir, record::NewWhole(), at.quiet);
 }
 
 }  // namespace
@@ -277,7 +278,7 @@ bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, Ho
         source = Look(fromDir, at.quiet);
         if (source.kind == Kind::Legacy) {
             source.record = record::NewWhole();
-            if (!record::Write(fromDir, source.record)) return false;
+            if (!record::Write(fromDir, source.record, at.quiet)) return false;
         } else if (source.kind != Kind::Whole) {
             return false;
         }
@@ -297,7 +298,7 @@ bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, Ho
     behind.from = from;
     behind.cut = source.record.cut;
     behind.adopt = how == How::Adoption;
-    if (!record::Write(toDir, behind) || at.stopAfter == 1) return false;
+    if (!record::Write(toDir, behind, at.quiet) || at.stopAfter == 1) return false;
 
     // 2: both listings, whole or not at all.
     std::vector<fs::path> set, there;
@@ -329,11 +330,10 @@ bool Bring(const Slots& at, const std::wstring& from, const std::wstring& to, Ho
     Record whole = record::NewWhole();
     if (how == How::Adoption) whole.adopted = from;
     else if (!source.record.told) whole.adopted = source.record.adopted;  // an adoption not told yet goes with its set
-    if (!record::Write(toDir, whole)) return false;
-    if (!at.quiet)
-        UE_LOGI("player_profile: the profiles stored under '%s' now stand under '%s' too -- %zu file(s) of the set, %zu "
-                "of another state moved aside", ue_wrap::log::Text(from).c_str(), ue_wrap::log::Text(to).c_str(),
-                set.size(), others.size());
+    if (!record::Write(toDir, whole, at.quiet)) return false;
+    UE_LOGI("player_profile: the profiles stored under '%s' now stand under '%s' too -- %zu file(s) of the set, %zu "
+            "of another state moved aside", ue_wrap::log::Text(from).c_str(), ue_wrap::log::Text(to).c_str(),
+            set.size(), others.size());
     return true;
 }
 
@@ -344,7 +344,7 @@ Resolved Resolve(const Slots& at, const std::wstring& slot) {
     if (folder.kind == Kind::Unanswered) return Resolved::Failed;
     if (folder.kind == Kind::Strangers) {
         const bool cleared = ClearForNewWorld(at, dir, nullptr);
-        if (SetLeft(dir, !cleared) && !at.quiet)
+        if (SetLeft(dir, !cleared))
             UE_LOGW("player_profile: '%s' holds the files of another world and they cannot be moved aside -- this run of "
                     "the game reads and writes nothing there", ue_wrap::log::Text(dir.wstring()).c_str());
         return cleared ? Resolved::Ready : Resolved::NoSet;
@@ -381,7 +381,7 @@ record::Record LineFor(const Slots& at, const std::wstring& source) {
         line.cut = own.record.cut;
     } else if (own.kind == Kind::Legacy) {  // gets its record first, as a source does (Bring)
         const Record whole = record::NewWhole();
-        if (record::Write(at.folder / source, whole)) line.cut = whole.cut;
+        if (record::Write(at.folder / source, whole, at.quiet)) line.cut = whole.cut;
     }
     return line;
 }
@@ -400,7 +400,7 @@ bool Mark(const Slots& at, const std::wstring& written, const record::Record& li
         return true;
     std::error_code ec;
     fs::create_directories(toDir, ec);
-    return !ec && record::Write(toDir, line);
+    return !ec && record::Write(toDir, line, at.quiet);
 }
 
 bool MarkBehind(const Slots& at, const std::wstring& loaded, const std::wstring& written) {
@@ -422,7 +422,7 @@ bool BeginCut(const Slots& at, const std::wstring& slot, bool writesProfiles) {
         whole.adopted = folder.record.adopted;
         whole.told = folder.record.told;
     }
-    return record::Write(dir, whole);
+    return record::Write(dir, whole, at.quiet);
 }
 
 std::wstring Untold(const Slots& at, const std::wstring& slot) {
@@ -435,7 +435,7 @@ void Told(const Slots& at, const std::wstring& slot) {
     Folder folder = Look(dir, at.quiet);
     if (folder.kind != Kind::Whole || folder.record.told || folder.record.adopted.empty()) return;
     folder.record.told = true;  // the id stays: the set is the same
-    record::Write(dir, folder.record);
+    record::Write(dir, folder.record, at.quiet);
 }
 
 size_t Forget(const Slots& at, const std::wstring& slot) {
@@ -448,13 +448,13 @@ size_t Forget(const Slots& at, const std::wstring& slot) {
     if (!ec) {
         Record strangers;
         strangers.state = Kind::Strangers;
-        record::Write(dir, strangers);  // a kill from here on leaves a folder nobody reads
+        record::Write(dir, strangers, at.quiet);  // a kill from here on leaves a folder nobody reads
         cleared = ClearForNewWorld(at, dir, &moved);
     }
-    if (moved && !at.quiet)
+    if (moved)
         UE_LOGI("player_profile: the save '%s' is new -- %zu stored file(s) a deleted save of that name had left beside "
                 "it moved aside", ue_wrap::log::Text(slot).c_str(), moved);
-    if (SetLeft(dir, !cleared) && !at.quiet)
+    if (SetLeft(dir, !cleared))
         UE_LOGW("player_profile: the save '%s' is new, and what an older save of that name left could be neither marked "
                 "nor moved aside (%s) -- this run of the game reads and writes no stored inventories under that name",
                 ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(dir.wstring()).c_str());

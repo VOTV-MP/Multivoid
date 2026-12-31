@@ -32,7 +32,11 @@ bool HoldsProfiles(const sets::Slots& at, const std::wstring& slot) {
 
 void World::Enter(uint32_t serial, const std::wstring& loaded) {
     // The set of the world before is left to its records: this run did not store it.
-    if (followOwed_ && followHasSet_) lost_ = true;
+    if (followOwed_ && followHasSet_) {
+        lost_ = true;
+        UE_LOGW("player_profile: another world is loaded before the stored inventories reached the save '%s' -- left as "
+                "its folder says", ue_wrap::log::Text(last_).c_str());
+    }
     serial_ = serial;
     loaded_ = loaded;
     last_ = loaded;
@@ -139,10 +143,14 @@ void World::Mark(const sets::Slots& at, const std::wstring& source, const std::w
 void World::Release(const std::wstring& slot) {
     DropMine(slot);
     // A follow that goes there, or starts there, would carry one world's set into the other's folder.
-    if (sets::SameSlot(slot, last_) || sets::SameSlot(slot, setSlot_) || (!resolved_ && sets::SameSlot(slot, loaded_))) {
-        followOwed_ = false;
-        followHasSet_ = false;
-    }
+    const bool touched = sets::SameSlot(slot, last_) || sets::SameSlot(slot, setSlot_) ||
+                         (!resolved_ && sets::SameSlot(slot, loaded_));
+    if (!touched || !followOwed_) return;
+    if (followHasSet_) lost_ = true;
+    UE_LOGW("player_profile: the save '%s' holds another world from here -- the stored inventories no longer go to '%s' "
+            "until this world's next save", ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(last_).c_str());
+    followOwed_ = false;
+    followHasSet_ = false;
 }
 
 // What the host has to be told of storing, after a save or a try: once when a run of failures begins, once when nothing is

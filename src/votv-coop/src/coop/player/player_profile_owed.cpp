@@ -185,9 +185,8 @@ Retried Book::Retry(const sets::Slots& at, const Now& now) {
         if (!coop::slot_lock::HeldHere(now.lockScope, name) && !lock.Acquire(now.lockScope, name, 0)) {
             const size_t ended = Forget(name);
             done.ended += ended;
-            if (!at.quiet)
-                UE_LOGW("player_profile: the save '%s' is held by another game -- %zu profile(s) owed to it are given up, "
-                        "that game's own are newer", ue_wrap::log::Text(name).c_str(), ended);
+            UE_LOGW("player_profile: the save of '%s' is held by another game -- what is owed there is given up (%zu "
+                    "profile(s)), that game's own is newer", ue_wrap::log::Text((at.folder / name).wstring()).c_str(), ended);
             continue;
         }
         // The line first: until the folder says it, it reads as a set it is not.

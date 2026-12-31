@@ -110,7 +110,7 @@ Folder Look(const fs::path& dir, bool quiet) {
     return f;
 }
 
-bool Write(const fs::path& dir, const Record& record) {
+bool Write(const fs::path& dir, const Record& record, bool quiet) {
     if (dir.empty()) return false;
     std::string text;
     if (record.state == Kind::Whole) {
@@ -127,7 +127,7 @@ bool Write(const fs::path& dir, const Record& record) {
     }
     const atomic_file::Result r =
         atomic_file::Write(dir / kFileName, text, atomic_file::Mode::Replace, atomic_file::Sync::ToDisk);
-    if (!r.ok())
+    if (!r.ok() && !quiet)
         UE_LOGW("player_profile: the record of '%s' could not be written (%s)", ue_wrap::log::Text(dir.wstring()).c_str(),
                 atomic_file::Describe(r).c_str());
     return r.ok();

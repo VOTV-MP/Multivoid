@@ -40,8 +40,9 @@ inline bool IsSet(Kind kind) { return kind == Kind::Whole || kind == Kind::Legac
 // Reads `dir`. A record that opens and is not one is taken as no record, and said unless `quiet`.
 Folder Look(const std::filesystem::path& dir, bool quiet);
 
-// Writes `record` as the record of `dir`, which must exist: atomically, on disk when this returns true.
-bool Write(const std::filesystem::path& dir, const Record& record);
+// Writes `record` as the record of `dir`, which must exist: atomically, on disk when this returns true. A failure is
+// said unless `quiet`, which a try made again passes.
+bool Write(const std::filesystem::path& dir, const Record& record, bool quiet);
 
 // A new id for a state of a folder: the time in milliseconds and a count.
 std::string NewCut();

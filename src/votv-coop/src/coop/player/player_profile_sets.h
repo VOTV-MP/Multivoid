@@ -20,7 +20,7 @@ namespace coop::player_profile_store::sets {
 struct Slots {
     std::filesystem::path folder;  // "" = the mod has no folder
     std::filesystem::path saves;   // the game's folder of save files, asked for their times
-    bool quiet = false;            // nothing is logged: a selftest, or a try that was already said
+    bool quiet = false;            // a failure is not said: a selftest, or a try that was already said
     int stopAfter = 0;             // a selftest's: Bring answers false once this many of its steps have run; 0 = all
 };
 
