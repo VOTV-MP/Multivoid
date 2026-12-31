@@ -2,7 +2,8 @@
 // while its guest's join is held, then moves and drops the laser; the guest compares its copy with each pose. The host says
 // the one verdict `rig: VERDICT rpg-flight`: PASS once the guest has said its copy's laser went off after it moved; FAIL or
 // INVALID with the reason, the host's own or the guest's; INVALID "step <name> waited past 180 s". red leaves a received pose
-// unapplied on the watcher and ends FAIL "rocket transform". manual equips a launcher on each peer and says no verdict.
+// unapplied on the watcher and ends FAIL "rocket transform". manual equips a launcher on each peer and says no verdict. After
+// its verdict the drill does not run again in this process.
 
 #pragma once
 

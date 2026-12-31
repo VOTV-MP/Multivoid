@@ -90,6 +90,7 @@ struct Run {
 };
 Run g;
 bool g_host = false;
+bool g_said = false;  // HOST: the verdict is said; a later session starts no second run
 constexpr auto kNormal = L"prop_funGun_rpg_C";
 float Distance(const FVector& a, const FVector& b) {
     return D::Len({a.X-b.X, a.Y-b.Y, a.Z-b.Z});
@@ -101,7 +102,10 @@ std::string Mark(const char* phase) {
 void End(RV::Outcome outcome, const char* why) {
     UE_LOGW("[RPG-DRILL] %s %s shot=%u", outcome == RV::Outcome::Fail ? "FAIL" : "INVALID", why, unsigned(g.shot));
     g.step = Step::Done;
-    if (g_host && Measuring()) RV::Say(kTag, outcome, "%s", why);
+    if (g_host && Measuring()) {
+        RV::Say(kTag, outcome, "%s", why);
+        g_said = true;
+    }
 }
 void Invalid(const char* why) { End(RV::Outcome::Invalid, why); }
 // A reading of the copy stopped the run: the guest says which, for the host's verdict.
@@ -253,7 +257,7 @@ void ObserveAim(void* launcher, bool wanted, const FVector& target) {
 
 void Tick(net::Session& session) {
     rpg_hardening_drill::Tick(session);
-    if (Config() == Mode::Off || !session.running() || g.step == Step::Done) return;
+    if (Config() == Mode::Off || !session.running() || g.step == Step::Done || g_said) return;
     const bool manual = Config() == Mode::Manual;
     const bool host = session.role() == net::Role::Host;
     g_host = host;
@@ -370,6 +374,7 @@ void Tick(net::Session& session) {
     case Step::Off:
         if (!drill_chat::SeenHas(Mark("off"))) return;
         RV::Say(kTag, RV::Outcome::Pass, "the guest's copy flew as the rocket did and its laser went off after it moved");
+        g_said = true;
         g.step = Step::Done;
         break;
     case Step::Done: break;
