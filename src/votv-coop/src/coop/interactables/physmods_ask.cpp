@@ -6,6 +6,8 @@
 
 #include "coop/interactables/physmods_ask.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/physmods_shared.h"
 #include "coop/net/protocol.h"
@@ -22,7 +24,6 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
-#include "ue_wrap/core/reflection_props.h"  // FindParamOffset
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/desk/analog_desk.h"  // LookingAtPanel
 #include "ue_wrap/desk/desk_press.h"  // Pressed
@@ -66,6 +67,7 @@ struct Held {
 Held g_held[PS::kWireSlots];
 
 int g_dropping = -1;  // the slot a module in the hand is being dropped for, inside that drop
+dev::Asks g_asks;     // the drill's read
 
 void* Local() { return coop::players::Registry::Get().Local(); }
 
@@ -89,7 +91,10 @@ void AskPlug(int slot, uint32_t eid) {
         std::find(g_plugAsked.begin(), g_plugAsked.end(), eid) != g_plugAsked.end())
         return;
     const bool sent = Send(N::ModulesOp::PlugAsk, slot, 0, eid);
-    if (sent) g_plugAsked.push_back(eid);
+    if (sent) {
+        g_plugAsked.push_back(eid);
+        ++g_asks.asked;
+    }
     UE_LOGI("physmods: asked the host to plug eid=%u into slot=%d (sent=%d)", eid, slot, sent ? 1 : 0);
 }
 
@@ -105,6 +110,7 @@ void Wait(void* actor, int slot) {
                 g_waiting.size(), g_waiting.front().slot);
         g_waiting.erase(g_waiting.begin());
     }
+    ++g_asks.waited;
     g_waiting.emplace_back();
     g_waiting.back().actor.Set(actor);
     g_waiting.back().slot = slot;
@@ -151,21 +157,13 @@ void DropForSlot(void* player, int slot) {
     Wait(item, slot);
 }
 
-// An object parameter, from the caller's storage when it is passed by reference.
-void* ObjectParam(const sg::Call& call, const wchar_t* name) {
-    const int32_t off = R::FindParamOffset(call.function, name);
-    if (off < 0 || !call.locals) return nullptr;
-    const uint8_t* const ref = sg::OutParamPtr(call, off);
-    return *reinterpret_cast<void* const*>(ref ? ref : call.locals + off);
-}
-
 }  // namespace
 
 sg::Verdict OnPlug(const sg::Call& call) {
     if (g_dropping >= 0) return sg::Verdict::Cancel;
     if (!PM::EnsureResolved()) return sg::Verdict::Run;
-    void* const module = ObjectParam(call, L"holdActor");
-    const int slot = PS::SlotOfComponent(ObjectParam(call, L"slot"));
+    void* const module = PS::ObjectParam(call, L"holdActor");
+    const int slot = PS::SlotOfComponent(PS::ObjectParam(call, L"slot"));
     const PS::Panel* const panel = PS::PanelAt(slot);
     const uint8_t byte = PM::ModuleByte(module);
     uint8_t there = 0;
@@ -200,17 +198,19 @@ sg::Verdict OnPress(const sg::Call& call) {
         return sg::Verdict::Run;
     if (!g_unplugAsked[slot]) {
         g_unplugAsked[slot] = Send(N::ModulesOp::UnplugAsk, slot, byte, 0);
+        if (g_unplugAsked[slot]) ++g_asks.asked;
         UE_LOGI("physmods: asked the host to unplug slot=%d byte=%u (sent=%d)", slot, byte, g_unplugAsked[slot] ? 1 : 0);
     }
     return sg::Verdict::Cancel;
 }
 
 void OnBound(uint32_t eid, void* actor) {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::module_ask_off);  // [dev] the red
     for (size_t i = 0; i < g_waiting.size(); ++i) {
         if (!g_waiting[i].actor.Is(actor)) continue;
         const int slot = g_waiting[i].slot;
         g_waiting.erase(g_waiting.begin() + static_cast<std::ptrdiff_t>(i));
-        AskPlug(slot, eid);
+        if (!s_off) AskPlug(slot, eid);
         return;
     }
 }
@@ -218,12 +218,16 @@ void OnBound(uint32_t eid, void* actor) {
 void OnAnswer(const N::PhysModsStatePayload& p) {
     const auto why = static_cast<N::ModuleReason>(p.reason);
     const bool unplug = p.byte == static_cast<uint8_t>(N::ModulesOp::UnplugAsk);
+    static const bool s_noGuard = coop::config::ResolveFlag(coop::config_registry::rows::module_guard_off);  // [dev] red
+    ++g_asks.answered;
+    g_asks.eid = p.eid;
+    g_asks.reason = p.reason;
     if (!unplug) {
         g_plugAsked.erase(std::remove(g_plugAsked.begin(), g_plugAsked.end(), p.eid), g_plugAsked.end());
     } else if (p.slot < PS::kWireSlots) {
         g_unplugAsked[p.slot] = false;
         // The module's give is behind this answer on the same lane: the slot is held before the grip begins.
-        if (why == N::ModuleReason::Ok && p.eid) g_held[p.slot] = Held{p.eid};
+        if (why == N::ModuleReason::Ok && p.eid && !s_noGuard) g_held[p.slot] = Held{p.eid};
     }
     UE_LOGI("physmods: the host answered the %hs of slot=%u eid=%u: reason=%u", unplug ? "unplug" : "plug", p.slot,
             p.eid, p.reason);
@@ -278,5 +282,10 @@ void OnDisconnect() {
     g_waiting.clear();
     g_dropping = -1;
 }
+
+namespace dev {
+Asks Read() { return g_asks; }
+bool Held(int slot) { return slot >= 0 && slot < PS::kWireSlots && g_held[slot].eid != 0; }
+}  // namespace dev
 
 }  // namespace coop::physmods_ask

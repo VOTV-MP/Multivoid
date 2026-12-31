@@ -4,6 +4,8 @@
 
 #include "coop/interactables/physmods_judge.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
 #include "coop/interactables/physmods_shared.h"
@@ -88,7 +90,8 @@ Why JudgePlug(const Ask& a) {
     arr[i] = byte;
     if (!panel->write(arr)) return Why::Busy;
     panel->repaint(before, arr);
-    ue_wrap::component_calls::CallParamlessNamed(prop, L"K2_DestroyActor");
+    static const bool s_keep = coop::config::ResolveFlag(coop::config_registry::rows::module_end_off);  // [dev] the red
+    if (!s_keep) ue_wrap::component_calls::CallParamlessNamed(prop, L"K2_DestroyActor");
     PS::PlaySlotSound(a.p.slot, true);
     PS::SendCanonical(-1, true);
     Answer(a.slot, a.p.op, a.p.slot, Why::Ok, a.p.eid);
@@ -130,8 +133,9 @@ Why JudgeUnplug(const Ask& a) {
     std::memcpy(before, arr, sizeof(arr));
     arr[i] = 0;
     if (!panel->write(arr)) return Why::Busy;
-    void* const module = MakeAtBody(a.slot, a.p.byte);
-    if (!module) {
+    static const bool s_none = coop::config::ResolveFlag(coop::config_registry::rows::module_make_off);  // [dev] the red
+    void* const module = s_none ? nullptr : MakeAtBody(a.slot, a.p.byte);
+    if (!module && !s_none) {
         panel->write(before);
         UE_LOGW("physmods: the module of byte=%u was not made -- slot=%u keeps it", a.p.byte, a.p.slot);
         return Why::Busy;
@@ -139,7 +143,10 @@ Why JudgeUnplug(const Ask& a) {
     panel->repaint(before, arr);
     PS::PlaySlotSound(a.p.slot, false);
     PS::SendCanonical(-1, true);
-    coop::hand_give::Give(static_cast<uint8_t>(a.slot), module, coop::hand_give::Into::Hand, &AnswerUnplug, a.p.slot);
+    if (module)
+        coop::hand_give::Give(static_cast<uint8_t>(a.slot), module, coop::hand_give::Into::Hand, &AnswerUnplug, a.p.slot);
+    else
+        AnswerUnplug(static_cast<uint8_t>(a.slot), 0, a.p.slot);
     return Why::Ok;
 }
 
@@ -156,7 +163,10 @@ void Judge(const Ask& a) {
 
 }  // namespace
 
-MakingModule::MakingModule(bool on) : on_(on) { if (on_) ++g_making; }
+MakingModule::MakingModule(bool on)
+    : on_(on && !coop::config::ResolveFlag(coop::config_registry::rows::module_birth_touch)) {  // [dev] the red
+    if (on_) ++g_making;
+}
 MakingModule::~MakingModule() { if (on_) --g_making; }
 bool MakingModule::Active() { return g_making > 0; }
 

@@ -1,299 +1,529 @@
-// coop/dev/physmods_drill.cpp -- see coop/dev/physmods_drill.h.
+// coop/dev/physmods_drill.cpp -- see coop/dev/physmods_drill.h. The host's script: its steps, the count of every module
+// after each, the red arms and the one verdict. The clients' half is physmods_drill_guest.cpp, the reads and the staging
+// physmods_drill_world.cpp.
 
 #include "coop/dev/physmods_drill.h"
 
 #include "coop/config/config.h"
-#include "coop/interactables/physmods_sync.h"  // CanonicalsAdopted
+#include "coop/config/config_registry.h"
+#include "coop/dev/drill_ground.h"  // Settle, Stable, Quiet
+#include "coop/dev/drill_marker.h"
+#include "coop/interactables/physmods_sync.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/session/net_pump.h"  // HasAnnouncedWorldReady
+#include "coop/player/puppet_drive.h"
+#include "coop/player/remote_player.h"
+#include "coop/props/hand_give.h"
+#include "coop/session/net_pump.h"
+#include "coop/session/rig_verdict.h"
+#include "physmods_drill_detail.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/phys_mods.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_pawn.h"  // DestroyActor
 
-#include <cstdint>
+#include <windows.h>
+
+#include <cstdarg>
 #include <cstdio>
-#include <cstring>
+#include <iterator>
 #include <string>
 
 namespace coop::dev::physmods_drill {
 namespace {
 
-namespace R  = ue_wrap::reflection;
-namespace PM = ue_wrap::phys_mods;
-namespace CD = ue_wrap::console_desk;
+namespace DM = coop::dev::drill_marker;
+namespace DG = coop::dev::drill_ground;
+namespace RV = coop::rig_verdict;
 namespace E  = ue_wrap::engine;
+namespace R  = ue_wrap::reflection;
+using namespace detail;
 
-// The host's legs, once per process.
-enum class Host : uint8_t { Start, Plugged, Unplugged, Done };
-Host    g_host = Host::Start;
-int     g_hostSlot = -1;   // leg 1's slot
-uint8_t g_hostType = 0;    // leg 1's module type, of which leg 2 plugs a second
-// The client's legs, once per session.
-enum class Client : uint8_t { Arm, Waiting, Plugged, Acking, Done };
-Client   g_client = Client::Arm;
-int      g_theirSlot = -1;  // where the host's module arrived
-int      g_mySlot = -1;     // leg 2's slot
-uint8_t  g_myType = 0;
-uint64_t g_adoptsAtLeg4 = 0;
-uint8_t  g_afterLeg4[PM::kSlots] = {};  // this peer's array once its leg-4 ops ran
-// Set before a lifted call and cleared after it. An engine fault inside the call is absorbed at its own
-// dispatch and the call returns false, so the put-back runs in the same tick; a fault in this file's code
-// between the two would skip it, and the next tick puts back the coldswap it left lifted.
-bool g_liftOut = false;
+constexpr const char* kTag = "modules";
+constexpr uint64_t kActMs = 60000;      // a client's word or an outcome; INVALID only
+constexpr uint64_t kWalkMs = 240000;    // a step's staging, its walks among it; INVALID only
+constexpr uint64_t kJoinMs = 600000;    // the two clients' boot and join, and the rejoin; INVALID only
+constexpr uint32_t kNear = 15, kFar = 20;  // a client's stand from a slot, in tenths of a metre
+constexpr float kAboveCm = 200.f;       // a module the host plugs itself is made this far above its slot, out of its trigger
 
-int CountModules(const uint8_t arr[PM::kSlots]) {
-    int n = 0;
-    for (int i = 0; i < PM::kSlots; ++i) n += arr[i] ? 1 : 0;
-    return n;
+constexpr const char* kRedNames[] = {"module_end_off", "module_make_off", "module_birth_touch", "module_ask_off",
+                                     "module_guard_off"};
+
+enum class Step : uint8_t { Solo, Join, Stand, Use, Carry, Drop, Throw, TakeOne, UseBoth, TakeBoth, HostUse, HostTake, Rejoin, Count };
+constexpr const char* kSteps[] = {"the host alone", "the clients' join", "the stand at the desk", "use from the hand on A",
+                                  "carry into B", "drop onto C", "throw at D", "take A out", "both use on A",
+                                  "both take A out", "the host uses on E", "the host takes E out", "F changed and a rejoin"};
+static_assert(std::size(kSteps) == static_cast<size_t>(Step::Count), "one name a step");
+
+// A step runs: its stage, the counts before, its act, the outcome's event, the counts after and its one check.
+enum class Phase : uint8_t { Stage, Before, Acted, After };
+
+// What one client last reported.
+struct Client {
+    int pending = 0;  // words sent that it has not done
+    bool redsIn = false;
+    uint32_t reds = 0, sounds = 0, canon = 0, flags = 0;
+    uint8_t hand = 0, seenSlot = 0, seen = 0xFF;
+    int carried = 0;
+};
+
+struct Run {
+    bool started = false, ended = false, clientStarted = false;
+    uint32_t read = 0;
+    Step step = Step::Solo;
+    Phase phase = Phase::Stage;
+    int sub = 0;
+    uint64_t deadline = 0;
+    Client c[3];  // the two clients' slots, 1 and 2
+    uint32_t armed = 0, seen = 0;
+    // the step's own
+    int before = 0;                 // modules counted before the act
+    uint8_t held[3] = {};           // the types in the peers' hands, the host's at 0
+    uint32_t sounds[3] = {};
+    int carried[3] = {};
+    uint32_t plugCalls = 0;
+    ue_wrap::CachedObjRef thrown;   // the module set down to be thrown
+    DG::Settle settle;
+    int gone = 0;                   // the client that left to rejoin
+    uint8_t changed = 0;            // the type F was given while it was away
+};
+Run g;
+coop::net::Session* g_session = nullptr;
+
+const char* Name() { return kSteps[static_cast<size_t>(g.step)]; }
+void* Me() { return coop::players::Registry::Get().Local(); }
+
+std::string RedList(uint32_t reds) {
+    std::string names;
+    for (size_t i = 0; i < std::size(kRedNames); ++i)
+        if (reds & (1u << i)) names += (names.empty() ? "" : ", ") + std::string(kRedNames[i]);
+    return names;
 }
 
-int FirstEmpty(const uint8_t arr[PM::kSlots]) {
-    for (int i = 0; i < PM::kSlots; ++i)
-        if (!arr[i]) return i;
-    return -1;
+// The run's one verdict, and the word that ends the clients.
+void End(RV::Outcome o, const char* fmt, ...) {
+    if (g.ended) return;
+    char text[400] = {};
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    RV::Say(kTag, o, "%s", text);
+    Say(*g_session, Word::Ended, 0);
+    g.ended = true;
 }
 
-int FirstFilled(const uint8_t arr[PM::kSlots]) {
-    for (int i = 0; i < PM::kSlots; ++i)
-        if (arr[i]) return i;
-    return -1;
-}
-
-// The slot holding `byte`, other than `skip`, or -1.
-int SlotOf(const uint8_t arr[PM::kSlots], uint8_t byte, int skip) {
-    for (int i = 0; i < PM::kSlots; ++i)
-        if (i != skip && arr[i] == byte) return i;
-    return -1;
-}
-
-// "{slot:byte ...}" for the filled slots.
-std::string Describe(const uint8_t arr[PM::kSlots]) {
-    std::string out = "{";
-    char buf[16];
-    for (int i = 0; i < PM::kSlots; ++i) {
-        if (!arr[i]) continue;
-        std::snprintf(buf, sizeof(buf), out.size() > 1 ? " %d:%u" : "%d:%u", i, arr[i]);
-        out += buf;
+// A step's one check. `explains`: the reds whose damage a failure like this is. False when the run has ended.
+bool Judge(uint32_t explains, bool ok, const char* fmt, ...) {
+    if (g.ended) return false;
+    char text[320] = {};
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    UE_LOGI("[MODULES-DRILL] %s, %s: %s", Name(), ok ? "as it must be" : "not as it must be", text);
+    if (ok) return true;
+    const uint32_t shown = explains & g.armed;
+    if (!shown) {
+        End(RV::Outcome::Fail, "%s: %s", Name(), text);
+        return false;
     }
-    return out + "}";
+    g.seen |= shown;
+    UE_LOGW("[MODULES-DRILL] FAIL under the red %s, %s: %s", RedList(shown).c_str(), Name(), text);
+    if (g.seen != g.armed) return true;
+    End(RV::Outcome::Fail, "every red was seen (%s); the last, %s: %s", RedList(g.armed).c_str(), Name(), text);
+    return false;
 }
 
-bool ReadDeskBool(void* desk, const wchar_t* name) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    return R::FindBoolProperty(R::ClassOf(desk), name, off, mask) &&
-           (reinterpret_cast<const uint8_t*>(desk)[off] & mask) != 0;
+void Arm(uint64_t boundMs) { g.deadline = ::GetTickCount64() + boundMs; }
+bool Ready() { return !g.c[1].pending && !g.c[2].pending; }
+
+void Send(int slot, Word word, uint32_t value) {
+    ++g.c[slot].pending;
+    SayTo(*g_session, slot, word, value);
 }
 
-void WriteDeskBool(void* desk, const wchar_t* name, bool on) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    if (!R::FindBoolProperty(R::ClassOf(desk), name, off, mask)) return;
-    uint8_t& b = reinterpret_cast<uint8_t*>(desk)[off];
-    b = on ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
+void SendBoth(Word word, uint32_t value) {
+    Send(1, word, value);
+    Send(2, word, value);
 }
 
-// plugInModule and the press's unplug both explode on a hot desk: a console active with coldswap on.
-bool WouldExplode(void* desk) {
-    const bool active = ReadDeskBool(desk, L"active_console") || ReadDeskBool(desk, L"active_comp") ||
-                        ReadDeskBool(desk, L"active_coords") || ReadDeskBool(desk, L"active_download") ||
-                        ReadDeskBool(desk, L"active_play");
-    return active && ReadDeskBool(desk, L"coldswapEnabled");
+uint32_t At(int slot, uint32_t high) { return static_cast<uint32_t>(slot) | (high << 8); }
+
+// Every module there is: the desk's slots, this world's module actors, the host's hand and bag, and each client's.
+int Modules() {
+    return FilledSlots() + static_cast<int>(WorldModules().size()) + Carried() + g.c[1].carried + g.c[2].carried;
 }
 
-void PutBack(void* desk) {
-    if (g_liftOut && desk) WriteDeskBool(desk, L"coldswapEnabled", true);
-    g_liftOut = false;
+// Both clients show `byte` in `slot`, by their last report.
+bool Shown(int slot, int byte) {
+    for (int i = 1; i <= 2; ++i)
+        if (g.c[i].seenSlot != slot || g.c[i].seen != byte) return false;
+    return true;
 }
 
-// The drill's own call, on a desk that would explode it, runs with coldswap lifted, so it is the call
-// a cold desk takes.
-template <class F>
-bool Lifted(void* desk, F call) {
-    g_liftOut = WouldExplode(desk);
-    if (g_liftOut) WriteDeskBool(desk, L"coldswapEnabled", false);
-    const bool ok = call();
-    PutBack(desk);
-    return ok;
+// ---- staging -------------------------------------------------------------------------------------------------------
+bool Body(int slot, ue_wrap::FVector& at) {
+    coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slot);
+    return rp.valid() && E::TryGetActorLocation(rp.GetActor(), at);
 }
 
-// A module of `byte` into empty slot `slot`: one spawned at the desk and handed to plugInModule, as a
-// carried one arrives there. One the desk refuses (a type off its list) is destroyed, not left lying
-// at the desk. True when the slot holds `byte` after.
-bool Plug(void* desk, void* pawn, int slot, uint8_t byte) {
-    void* cls = PM::ClassForByte(byte);
+void EnsureEmpty(int slot) {
+    if (SlotByte(slot) > 0) PressSlot(slot, Me());
+}
+
+void EnsureFilled(int slot, uint8_t type) {
     ue_wrap::FVector at{};
-    if (!cls || !E::TryGetActorLocation(desk, at)) return false;
-    void* module = E::SpawnActor(cls, {at.X, at.Y, at.Z + 120.f});
-    if (!module) return false;
-    uint8_t arr[PM::kSlots];
-    const bool took = Lifted(desk, [&] { return PM::CallPlugInModule(desk, module, slot, pawn); }) &&
-                      PM::ReadArray(arr) && arr[slot] == byte;
-    if (!took && R::IsLive(module)) E::DestroyActor(module);
-    return took;
+    if (SlotByte(slot) != 0 || !SlotAt(slot, at)) return;
+    at.Z += kAboveCm;
+    PlugModuleInto(MakeModule(type, at), slot, Me());
 }
 
-// The lowest module type the desk takes, other than `avoid`, plugged into `slot`; 0 when none took.
-uint8_t PlugAnyType(void* desk, void* pawn, int slot, uint8_t avoid) {
-    for (int b = 1; b < 64; ++b) {
-        const uint8_t byte = static_cast<uint8_t>(b);
-        if (byte == avoid || !PM::ClassForByte(byte)) continue;
-        if (Plug(desk, pawn, slot, byte)) return byte;
-    }
-    return 0;
+// A module of `type` for the client's hand when it holds none, and the word it is done with once it holds one.
+void HandTo(int slot, uint8_t type) {
+    ue_wrap::FVector at{};
+    if (!g.c[slot].hand && Body(slot, at))
+        coop::hand_give::Give(static_cast<uint8_t>(slot), MakeModule(type, at), coop::hand_give::Into::Hand);
+    Send(slot, Word::Hand, 0);
 }
 
-// A player's E on `slot`: the slot empty after, the press made and the slot still full, or no press made
-// (the desk wrapper's log names the step).
-enum class Out : uint8_t { Emptied, StillFull, NoPress };
-Out Unplug(void* desk, void* pawn, int slot) {
-    if (!Lifted(desk, [&] { return PM::CallPressSlot(desk, pawn, slot); })) return Out::NoPress;
-    uint8_t arr[PM::kSlots];
-    return PM::ReadArray(arr) && !arr[slot] ? Out::Emptied : Out::StillFull;
+void* SetDown(int slot, uint8_t type) {
+    ue_wrap::FVector at{};
+    return Body(slot, at) ? MakeModule(type, at) : nullptr;
 }
 
-const char* Say(Out o) {
-    switch (o) {
-    case Out::Emptied:   return "the slot is empty";
-    case Out::StillFull: return "the press ran and the slot still holds it";
-    case Out::NoPress:   return "no press was made";
-    }
-    return "?";
-}
-
-// A leg that cannot go on (the desk refused the drill's own plug or press, or it did not start empty)
-// ends on a line a run passes as its --dead-marker, "[PHYSMODS-DRILL] ABANDONED": nothing was measured.
-// A lane that measured wrong ends on one a run passes as its --fail-marker, "[PHYSMODS-DRILL] FAIL".
-// Either way the run dies with its phase instead of waiting out its clock.
-void Abandon(const char* side, const std::string& why) {
-    UE_LOGW("[PHYSMODS-DRILL] ABANDONED on the %s: %s", side, why.c_str());
-}
-
-void Fail(const char* side, const std::string& why) {
-    UE_LOGW("[PHYSMODS-DRILL] FAIL on the %s: %s", side, why.c_str());
-}
-
-void HostTick(void* desk, void* pawn, const uint8_t arr[PM::kSlots]) {
-    switch (g_host) {
-    case Host::Start: {
-        g_host = Host::Done;
-        if (CountModules(arr)) {
-            Abandon("host", "the desk holds " + Describe(arr) + " at the drill's start; the drill needs an empty "
-                    "desk, since its rejoin leg reads a module at the joiner's world-ready as the joiner's own load");
-            return;
+// Each step's stage, run while no client's word is open: true once its scene stands.
+bool Stage() {
+    const int sub = g.sub++;
+    switch (g.step) {
+    case Step::Stand:
+        SendBoth(Word::Stand, At(kA, kNear));
+        return true;
+    case Step::Use:
+        if (sub == 0) { EnsureEmpty(kA); HandTo(1, Type(0)); return false; }
+        Send(1, Word::Aim, kA);
+        return true;
+    case Step::Carry:
+        EnsureEmpty(kB);
+        SetDown(1, Type(1));
+        Send(1, Word::Aim, kB);
+        return true;
+    case Step::Drop:
+        if (sub == 0) { EnsureEmpty(kC); HandTo(1, Type(2)); return false; }
+        Send(1, Word::Aim, kC);
+        return true;
+    case Step::Throw:
+        if (sub == 0) { EnsureEmpty(kD); Send(1, Word::Stand, At(kD, kFar)); return false; }
+        g.thrown.Set(SetDown(1, Type(3)));
+        return true;
+    case Step::TakeOne:
+        // B is empty: a neighbour the module taken out of A could go into.
+        if (sub == 0) { EnsureEmpty(kB); Send(1, Word::Stand, At(kA, kNear)); Send(1, Word::Clear, 0); return false; }
+        if (SlotByte(kB) != 0) {
+            End(RV::Outcome::Invalid, "B was not empty before A was to be taken");
+            return false;
         }
-        g_hostSlot = 0;
-        g_hostType = PlugAnyType(desk, pawn, g_hostSlot, 0);
-        if (!g_hostType) {
-            Abandon("host", "leg 1 landed no module in slot 0");
-            return;
+        EnsureFilled(kA, Type(0));
+        Send(1, Word::Aim, kA);
+        return true;
+    case Step::UseBoth:
+        if (sub == 0) { EnsureEmpty(kA); HandTo(1, Type(0)); HandTo(2, Type(4)); return false; }
+        SendBoth(Word::Aim, kA);
+        return true;
+    case Step::TakeBoth:
+        if (sub == 0) { SendBoth(Word::Clear, 0); return false; }
+        EnsureFilled(kA, Type(0));
+        SendBoth(Word::Aim, kA);
+        return true;
+    case Step::HostUse:
+        EnsureEmpty(kE);
+        if (!HandByte(Me())) {
+            EnsureFilled(kF, Type(0));
+            PressSlot(kF, Me());
         }
-        UE_LOGI("[PHYSMODS-DRILL] host leg 1 plugged byte=%u into slot=%d through plugInModule", g_hostType, g_hostSlot);
-        g_host = Host::Plugged;
-        return;
-    }
-    case Host::Plugged: {
-        const int theirs = SlotOf(arr, g_hostType, g_hostSlot);
-        if (theirs < 0) return;  // the client's second module of this type has not arrived
-        g_host = Host::Done;
-        const Out out = Unplug(desk, pawn, g_hostSlot);
-        if (out != Out::Emptied) {
-            Abandon("host", std::string("leg 3, its own slot 0 through the E press: ") + Say(out));
-            return;
-        }
-        UE_LOGI("[PHYSMODS-DRILL] host leg 3 saw the client's second byte=%u in slot=%d and unplugged its own "
-                "slot=%d through the E press", g_hostType, theirs, g_hostSlot);
-        g_host = Host::Unplugged;
-        return;
-    }
-    case Host::Unplugged: {
-        // Both modules of the type gone, and the client's other one in.
-        if (SlotOf(arr, g_hostType, -1) >= 0 || !CountModules(arr)) return;
-        g_host = Host::Done;
-        if (CountModules(arr) != 1) {
-            Fail("host", "the array is " + Describe(arr) + ": both modules of byte " + std::to_string(g_hostType) +
-                 " are gone, but not one module of another type alone");
-            return;
-        }
-        UE_LOGI("[PHYSMODS-DRILL] host DONE the array is %s: both modules of byte=%u are gone and the client's "
-                "module of another type is in -- PASS", Describe(arr).c_str(), g_hostType);
-        return;
-    }
-    case Host::Done:
-        return;
+        return true;
+    case Step::Rejoin:
+        SendBoth(Word::Clear, 0);
+        return true;
+    default:
+        return true;
     }
 }
 
-void ClientTick(void* desk, void* pawn, const uint8_t arr[PM::kSlots]) {
-    switch (g_client) {
-    case Client::Arm: {
-        if (const int n = CountModules(arr)) {
-            g_client = Client::Done;
-            UE_LOGI("[PHYSMODS-DRILL] client REJOIN DONE its load wrote %d module(s) %s and this session plugged "
-                    "nothing", n, Describe(arr).c_str());
-            return;
+// The slot a step's reports speak of.
+int StepSlot() {
+    switch (g.step) {
+    case Step::Carry: return kB;
+    case Step::Drop: return kC;
+    case Step::Throw: return kD;
+    case Step::HostUse:
+    case Step::HostTake: return kE;
+    case Step::Rejoin: return kF;
+    default: return kA;
+    }
+}
+
+void Act() {
+    switch (g.step) {
+    case Step::Use: Send(1, Word::Use, kA); return;
+    case Step::Carry: Send(1, Word::Carry, At(kB, Type(1))); return;
+    case Step::Drop: Send(1, Word::Drop, kC); return;
+    case Step::Throw:
+        g.plugCalls = coop::physmods_sync::dev::PlugCalls(kD);
+        DG::Restart(g.settle);
+        Send(1, Word::Throw, At(kD, Type(3)));
+        return;
+    case Step::TakeOne:
+        g.held[1] = static_cast<uint8_t>(SlotByte(kA));
+        Send(1, Word::Take, kA);
+        return;
+    case Step::UseBoth: SendBoth(Word::Use, kA); return;
+    case Step::TakeBoth: SendBoth(Word::Take, kA); return;
+    case Step::HostUse:
+        g.held[0] = HandByte(Me());
+        if (!g.held[0] || !UseHeld(kE, Me())) End(RV::Outcome::Invalid, "the host holds no module to use");
+        return;
+    case Step::HostTake: PressSlot(kE, Me()); return;
+    case Step::Rejoin: UE_LOGI("[MODULES-DRILL] the away client may leave now"); return;
+    default: return;
+    }
+}
+
+// The outcome's event past the clients' own: a thrown module at rest, a client gone and back.
+bool Acted() {
+    if (g.step == Step::Throw) {
+        void* const thrown = g.thrown.Get();
+        ue_wrap::FVector at{};
+        if (SlotByte(kD) > 0 || !thrown || !E::TryGetActorLocation(thrown, at)) return true;
+        return DG::Stable(g.settle, at, DG::Quiet(thrown));
+    }
+    if (g.step != Step::Rejoin) return true;
+    if (!g.gone) {
+        for (int i = 1; i <= 2; ++i)
+            if (!g_session->IsSlotConnected(i)) g.gone = i;
+        if (!g.gone) return false;
+        g.c[g.gone].pending = 0;
+        g.c[g.gone].redsIn = false;
+        g.c[g.gone].canon = 0;
+        if (SlotByte(kF) != 0) {
+            End(RV::Outcome::Invalid, "F was not empty before it was to change");
+            return false;
         }
-        g_client = Client::Waiting;
+        EnsureFilled(kF, Type(2));
+        g.changed = static_cast<uint8_t>(SlotByte(kF));
+        g.before = Modules();
+        UE_LOGI("[MODULES-DRILL] F changed while the client is away (slot %d, byte %u)", g.gone, g.changed);
+        return false;
+    }
+    return g_session->IsSlotWorldReady(g.gone) && g.c[g.gone].redsIn;
+}
+
+void JudgeStep() {
+    const int slot = StepSlot();
+    const int byte = SlotByte(slot);
+    const int delta = Modules() - g.before;
+    const uint32_t flags = g.c[1].flags | g.c[2].flags;
+    if (flags & kLate) {
+        End(RV::Outcome::Invalid, "%s: a client acted after the slot had changed, not in one step", Name());
         return;
     }
-    case Client::Waiting: {
-        g_theirSlot = FirstFilled(arr);
-        if (g_theirSlot < 0) return;  // the host's module arrives through its canonical
-        g_myType = arr[g_theirSlot];
-        g_mySlot = FirstEmpty(arr);
-        g_client = Client::Done;
-        if (g_mySlot < 0 || !Plug(desk, pawn, g_mySlot, g_myType)) {
-            Abandon("client", "leg 2 landed no second module of byte " + std::to_string(g_myType));
-            return;
-        }
-        UE_LOGI("[PHYSMODS-DRILL] client leg 2 saw the host's byte=%u in slot=%d and plugged a second byte=%u into "
-                "slot=%d through plugInModule", g_myType, g_theirSlot, g_myType, g_mySlot);
-        g_client = Client::Plugged;
+    // A slot the host's own overlap filled, with no ask answered Ok, says nothing about the ask.
+    const bool oneUser = g.step == Step::Use || g.step == Step::Carry || g.step == Step::Drop || g.step == Step::Radar;
+    const uint32_t refused = oneUser ? flags : g.step == Step::UseBoth ? g.c[1].flags & g.c[2].flags : 0;
+    if ((refused & kRefused) && byte > 0) {
+        End(RV::Outcome::Invalid, "%s: the host's own overlap took it", Name());
         return;
     }
-    case Client::Plugged: {
-        if (arr[g_theirSlot]) return;  // the host's unplug has not arrived
-        g_client = Client::Done;
-        const Out out = Unplug(desk, pawn, g_mySlot);
-        if (out != Out::Emptied) {
-            Abandon("client", std::string("leg 4, its own slot through the E press: ") + Say(out));
-            return;
-        }
-        uint8_t now[PM::kSlots];
-        const int slot = PM::ReadArray(now) ? FirstEmpty(now) : -1;
-        const uint8_t other = slot >= 0 ? PlugAnyType(desk, pawn, slot, g_myType) : 0;
-        if (!other || !PM::ReadArray(g_afterLeg4)) {
-            Abandon("client", "leg 4 landed no module of another type");
-            return;
-        }
-        g_adoptsAtLeg4 = coop::physmods_sync::CanonicalsAdopted();
-        UE_LOGI("[PHYSMODS-DRILL] client leg 4 saw the host's slot=%d empty, unplugged its own slot=%d through the "
-                "E press and plugged byte=%u into slot=%d", g_theirSlot, g_mySlot, other, slot);
-        g_client = Client::Acking;
+    const uint32_t counted = delta > 0 ? kRedEnd : delta < 0 ? kRedMake : 0;
+    const uint32_t explains = counted | ((flags & kEndedNoAsk) ? kRedBirth : 0) | ((flags & kBoundNoAsk) ? kRedAsk : 0);
+    const char* const left = (flags & kLeftBehind) ? "; the client's own module is left behind with no id" : "";
+    const char* const noAsk = (flags & kBoundNoAsk) ? "; the module got its id and no ask went"
+                              : (flags & kEndedNoAsk) ? "; the client's module ended and no ask went" : "";
+    switch (g.step) {
+    case Step::Use:
+    case Step::Drop:
+    case Step::Carry: {
+        const int want = g.step == Step::Carry ? Type(1) : g.held[1];
+        Judge(explains, byte == want && want && Shown(slot, byte) && !flags && !delta,
+              "the slot holds %d (want %d), the clients show %u and %u, modules %+d%s%s", byte, want, g.c[1].seen,
+              g.c[2].seen, delta, left, noAsk);
         return;
     }
-    case Client::Acking: {
-        // The host sends its canonical after each op, applied or denied, so a count alone cannot tell the two
-        // apart: the ops were applied when, two canonicals on, this peer's array is still the one its own
-        // leg-4 ops left.
-        const uint64_t back = coop::physmods_sync::CanonicalsAdopted() - g_adoptsAtLeg4;
-        if (back < 2) return;
-        g_client = Client::Done;
-        if (std::memcmp(arr, g_afterLeg4, PM::kSlots) != 0) {
-            Fail("client", "two canonicals after leg 4 the array is " + Describe(arr) + ", not the " +
-                 Describe(g_afterLeg4) + " its own ops left (an op was denied)");
+    case Step::Throw:
+        if (byte == 0 && coop::physmods_sync::dev::PlugCalls(kD) == g.plugCalls) {
+            End(RV::Outcome::Invalid, "the thrown module was never seen touching D on the host");
             return;
         }
-        UE_LOGI("[PHYSMODS-DRILL] client ACKED the host's canonical came back %llu time(s) after leg 4 and the array "
-                "is still %s", static_cast<unsigned long long>(back), Describe(arr).c_str());
+        Judge(explains, byte == Type(3) && Shown(kD, byte) && !delta, "D holds %d (want %u), the clients show %u and %u, "
+              "modules %+d", byte, Type(3), g.c[1].seen, g.c[2].seen, delta);
+        return;
+    case Step::TakeOne: {
+        const int beside = SlotByte(kB);
+        const bool held = byte == 0 && beside == 0 && Shown(kA, 0) && g.c[1].hand == g.held[1];
+        Judge(counted | (!held && !delta ? kRedGuard : 0), held && !delta,
+              "A holds %d and B %d, the taker's hand %u (taken %u), modules %+d", byte, beside, g.c[1].hand, g.held[1],
+              delta);
         return;
     }
-    case Client::Done:
+    case Step::UseBoth:  // one of the two is refused, the slot being filled by then
+        Judge(explains, byte > 0 && (byte == g.held[1] || byte == g.held[2]) && Shown(kA, byte) && !g.c[1].hand &&
+                            !g.c[2].hand && !(flags & ~kRefused) && !delta,
+              "A holds %d (used %u and %u), the hands %u and %u, modules %+d%s%s", byte, g.held[1], g.held[2],
+              g.c[1].hand, g.c[2].hand, delta, left, noAsk);
+        return;
+    case Step::TakeBoth: {
+        const int one = g.c[1].carried - g.carried[1], two = g.c[2].carried - g.carried[2];
+        const bool taken = byte == 0 && Shown(kA, 0) && one + two == 1 && (one == 0 || two == 0);
+        Judge(counted | (!taken && !delta ? kRedGuard : 0), taken && !delta,
+              "A holds %d, the clients gained %+d and %+d, modules %+d", byte, one, two, delta);
+        return;
+    }
+    case Step::HostUse:
+    case Step::HostTake: {
+        const int want = g.step == Step::HostUse ? g.held[0] : 0;
+        const uint32_t one = g.c[1].sounds - g.sounds[1], two = g.c[2].sounds - g.sounds[2];
+        Judge(explains, byte == want && Shown(kE, byte) && one == 1 && two == 1 && !delta,
+              "E holds %d (want %d), the sound asked %u and %u times, modules %+d", byte, want, one, two, delta);
+        return;
+    }
+    case Step::Rejoin:
+        Judge(explains, byte == g.changed && byte > 0 && Shown(kF, byte) && g.c[g.gone].canon > 0 && !delta,
+              "F holds %d (changed to %u), the clients show %u and %u, the rejoined one adopted %u canonicals, modules "
+              "%+d", byte, g.changed, g.c[1].seen, g.c[2].seen, g.c[g.gone].canon, delta);
+        return;
+    default:
+        return;
+    }
+}
+
+// ---- the run -------------------------------------------------------------------------------------------------------
+void Read() {
+    while (g.read < DM::Count(DM::Tag::kModules)) {
+        const uint32_t t = DM::TokenAt(DM::Tag::kModules, g.read++);
+        const uint32_t slot = (t >> 16) & 0xFFu, value = t & 0xFFFFu;
+        if (slot < 1 || slot > 2) continue;
+        Client& c = g.c[slot];
+        switch (static_cast<Word>(t >> 24)) {
+        case Word::Reds: c.redsIn = true; c.reds = value; break;
+        case Word::Tally: c.hand = static_cast<uint8_t>(value >> 8); c.carried = static_cast<int>(value & 0xFFu); break;
+        case Word::Seen: c.seenSlot = static_cast<uint8_t>(value >> 8); c.seen = static_cast<uint8_t>(value); break;
+        case Word::Sounds: c.sounds = value; break;
+        case Word::Canon: c.canon = value; break;
+        case Word::Done:
+            c.flags |= value;
+            if (c.pending) --c.pending;
+            break;
+        case Word::Stuck: End(RV::Outcome::Invalid, "%s: client %u could not go on at word %u", Name(), slot, value); break;
+        default: break;
+        }
+    }
+}
+
+void Next() {
+    g.step = static_cast<Step>(static_cast<int>(g.step) + 1);
+    g.phase = Phase::Stage;
+    g.sub = 0;
+    if (g.step != Step::Count) {
+        Arm(g.step == Step::Join ? kJoinMs : kWalkMs);
+        return;
+    }
+    const uint32_t unseen = g.armed & ~g.seen;
+    if (unseen)
+        End(RV::Outcome::Invalid, "the red '%s' was not seen%s", RedList(unseen).c_str(),
+            (unseen & kRedGuard) ? " (the grip never touched the slot)" : "");
+    else
+        End(RV::Outcome::Pass, "every step held and the modules stayed as many as they were");
+}
+
+// Before any client joins: the host plugs a module into F and takes it out again.
+void Solo() {
+    for (int i = 1; i <= 2; ++i)
+        if (g_session->IsSlotConnected(i)) {
+            End(RV::Outcome::Invalid, "a client joined before the host's legs alone");
+            return;
+        }
+    if (g.sub == 0) {
+        ue_wrap::FVector at{};
+        if (SlotByte(kF) != 0 || !SlotAt(kF, at) || !Type(0)) {
+            End(RV::Outcome::Invalid, "slot F is not empty, or the desk or its types did not read, at the start");
+            return;
+        }
+        at.Z += kAboveCm;
+        void* const module = MakeModule(Type(0), at);
+        ue_wrap::CachedObjRef ref;
+        ref.Set(module);
+        PlugModuleInto(module, kF, Me());
+        if (!Judge(0, SlotByte(kF) == Type(0) && !ref.Get(), "F holds %d (plugged %u), the module's actor %s", SlotByte(kF),
+                   Type(0), ref.Get() ? "still here" : "gone"))
+            return;
+        g.carried[0] = Carried();
+        PressSlot(kF, Me());
+        g.sub = 1;
+        Arm(kActMs);
+        return;
+    }
+    if (SlotByte(kF) != 0 || Carried() <= g.carried[0]) return;
+    if (Judge(0, true, "F is empty and its module is in the host's hand or bag")) Next();
+}
+
+void HostTick(coop::net::Session& s) {
+    Read();
+    if (g.ended) return;
+    if (g.deadline && ::GetTickCount64() > g.deadline) {
+        End(RV::Outcome::Invalid, "no event in time: %s (phase %u)", Name(), static_cast<unsigned>(g.phase));
+        return;
+    }
+    if (g.step == Step::Solo) {
+        if (!g.deadline) Arm(kActMs);
+        Solo();
+        return;
+    }
+    if (g.step == Step::Join) {
+        if (!s.IsSlotWorldReady(1) || !s.IsSlotWorldReady(2) || !g.c[1].redsIn || !g.c[2].redsIn) return;
+        g.armed = LocalReds() | g.c[1].reds | g.c[2].reds;
+        UE_LOGI("[MODULES-DRILL] red arms: %s", g.armed ? RedList(g.armed).c_str() : "none");
+        Next();
+        return;
+    }
+    if (!Ready()) return;
+    switch (g.phase) {
+    case Phase::Stage:
+        if (!Stage()) return;
+        g.phase = Phase::Before;
+        g.sub = 0;
+        return;
+    case Phase::Before:
+        // The stage's words are done; a first Ready asks for the counts, the next one has them.
+        if (g.sub++ == 0) {
+            SendBoth(Word::Report, static_cast<uint32_t>(StepSlot()));
+            Arm(kActMs);
+            return;
+        }
+        g.before = Modules();
+        for (int i = 1; i <= 2; ++i) {
+            g.held[i] = g.c[i].hand;
+            g.sounds[i] = g.c[i].sounds;
+            g.carried[i] = g.c[i].carried;
+            g.c[i].flags = 0;
+        }
+        Act();
+        if (g.ended) return;
+        g.phase = Phase::Acted;
+        g.sub = 0;
+        Arm(g.step == Step::Rejoin ? kJoinMs : kActMs);
+        return;
+    case Phase::Acted:
+        if (!Acted()) return;
+        SendBoth(Word::Report, static_cast<uint32_t>(StepSlot()));
+        g.phase = Phase::After;
+        Arm(kActMs);
+        return;
+    case Phase::After:
+        JudgeStep();
+        if (!g.ended) Next();
         return;
     }
 }
@@ -305,26 +535,36 @@ bool IsEnabled() {
     return s;
 }
 
-void Tick(coop::net::Session* s) {
-    if (!IsEnabled()) return;
-    if (g_liftOut) PutBack(CD::Instance());  // a lifted call that faulted
-    if (!s || !s->connected()) return;
-    const bool host = s->role() == coop::net::Role::Host;
-    if (host ? g_host == Host::Done : g_client == Client::Done) return;
-    if (host ? !s->IsSlotWorldReady(1) : !coop::net_pump::HasAnnouncedWorldReady()) return;
-    if (!PM::EnsureResolved()) return;
-    void* desk = CD::Instance();
-    void* pawn = coop::players::Registry::Get().Local();
-    uint8_t arr[PM::kSlots];
-    if (!desk || !pawn || !PM::ReadArray(arr)) return;
-    if (host)
-        HostTick(desk, pawn, arr);
-    else
-        ClientTick(desk, pawn, arr);
+void Tick(coop::net::Session* session) {
+    if (!IsEnabled() || !session || !session->running()) return;
+    g_session = session;
+    KeepDeskCold();
+    if (session->role() != coop::net::Role::Host) {
+        if (!session->connected()) return;
+        if (!g.clientStarted) {
+            g.clientStarted = true;
+            DM::Enable();
+            GuestReset(DM::Count(DM::Tag::kModules));
+        }
+        GuestTick(*session);
+        return;
+    }
+    if (g.ended || !coop::net_pump::IsWorldSettled() || !Me() || !ue_wrap::phys_mods::EnsureResolved() ||
+        !ue_wrap::console_desk::Instance())
+        return;
+    if (!g.started) {
+        g.started = true;
+        DM::Enable();
+        g.read = DM::Count(DM::Tag::kModules);
+    }
+    HostTick(*session);
 }
 
 void OnDisconnect() {
-    g_client = Client::Arm;
+    if (!IsEnabled()) return;
+    GuestReset(0);
+    g = Run{};
+    g_session = nullptr;
 }
 
 }  // namespace coop::dev::physmods_drill

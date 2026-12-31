@@ -30,4 +30,15 @@ void Tick();
 void OnClientWorldReady();
 void OnDisconnect();
 
+namespace dev {   // the module drill reads these; counted always
+struct Asks {
+    uint32_t waited = 0;               // modules let go at a slot that waited for their id
+    uint32_t asked = 0, answered = 0;  // asks sent to the host, answers received
+    uint32_t eid = 0;                  // the last answer's
+    uint8_t reason = 0;                // the last answer's ModuleReason
+};
+Asks Read();
+bool Held(int slot);  // the wire slot is still held for a module just taken from it
+}  // namespace dev
+
 }  // namespace coop::physmods_ask

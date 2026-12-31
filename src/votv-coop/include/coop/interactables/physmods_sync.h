@@ -35,8 +35,14 @@ void QueueConnectBroadcastForSlot(int slot);
 // game, so the drop lane's birth row keeps it. Game thread.
 bool IsUnpanelledModuleClass(void* cls);
 
-// [dev] The drill's read: the canonical arrays written into this peer's desk.
+namespace dev {   // the module drill reads these; counted always
+// The canonical arrays written into this peer's desk.
 uint64_t CanonicalsAdopted();
+// The slot sounds this peer was told to play.
+uint64_t SoundsAsked();
+// HOST: the calls of a panel's plug function that ran here on wire slot `slot`.
+uint32_t PlugCalls(int slot);
+}  // namespace dev
 
 // CLIENT: the asks and held slots of the world left behind go.
 void OnClientWorldReady();

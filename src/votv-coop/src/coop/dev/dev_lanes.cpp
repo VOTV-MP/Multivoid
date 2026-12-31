@@ -244,7 +244,7 @@
 #include "coop/dev/content_measure.h"  // [dev] the whiteboard measure drill: the stroke facts a picture lane stands on
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
-#include "coop/dev/physmods_drill.h"  // [dev] a module plug and unplug are sent at their verbs, and a rejoin's load sends none
+#include "coop/dev/physmods_drill.h"  // [dev] the host takes the module that is used, on every peer and after a rejoin
 #include "coop/dev/host_settle_drill.h"  // [dev] a join in the host's start-up waits for it
 #include "coop/dev/impact_damage_probe.h"  // [dev] what impactDamage receives, logged per call
 #include "coop/dev/build_probe.h"  // [dev] the nail, wall and poster measured: damage routes, brick overlap
@@ -450,7 +450,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pr64_drill::Tick(&session);  // [dev] the pr64 drill (a latched enum read when off)
     coop::dev::container_route_census::Tick(&session);  // [dev] the route census (a latched string read when off)
     coop::dev::container_route_drill::Tick(&session);  // [dev] the census drill (a latched bool read when off)
-    coop::dev::physmods_drill::Tick(&session);  // [dev] the module-plug drill (a single bool read when off)
+    coop::dev::physmods_drill::Tick(&session);  // [dev] the module drill (a single bool read when off)
     coop::dev::throw_drill::Tick(&session);  // [dev] the throw drill (latched string compares when off)
     coop::dev::garbage_rejoin_drill::Tick(&session);  // [dev] the garbage rejoin drill (a latched bool read when off)
     coop::dev::atv_spawn_drill::Tick(&session);  // [dev] the ATV spawn drill (latched string compares when off)

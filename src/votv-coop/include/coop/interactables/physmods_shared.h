@@ -8,6 +8,7 @@
 #include <cstdint>
 
 namespace coop::net { class Session; }
+namespace ue_wrap::script_gate { struct Call; }
 
 namespace coop::physmods_sync {
 
@@ -39,5 +40,8 @@ void PlaySlotSound(int slot, bool in);
 void SendCanonical(int onlySlot, bool live);
 
 coop::net::Session* Session();
+
+// An object parameter of a watched call, from the caller's storage when it is passed by reference.
+void* ObjectParam(const ue_wrap::script_gate::Call& call, const wchar_t* name);
 
 }  // namespace coop::physmods_sync

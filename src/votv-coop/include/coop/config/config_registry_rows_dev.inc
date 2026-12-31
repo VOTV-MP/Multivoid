@@ -485,13 +485,8 @@ CFG_ENUM(kerfur_serve_disc, "kerfur_serve_disc", "dev", "off", "off|on|swap|wh|b
     "step that could not run or an answer that did not come).")
 // The door, blackout, light and keypad drills: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_power_doors.inc"
-CFG_FLAG(physmods_drill, "physmods_drill", "dev", false, "VOTVCOOP_PHYSMODS_DRILL",
-    "Drill (BOTH peers), on an empty desk: the host plugs a module through the desk's plugInModule, the "
-    "client plugs a second of that type into another slot, the host unplugs its own through the desk's E "
-    "press, then the client unplugs its own the same way and plugs one of another type; the host's DONE "
-    "line says whether its array holds that one module alone. A joiner whose desk already holds modules at "
-    "its world-ready (a rejoin into the drill's world) plugs nothing and says what it loaded. Lines tagged "
-    "[PHYSMODS-DRILL].")
+// The module drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_modules.inc"
 CFG_FLAG(log_drill, "log_drill", "dev", false, "VOTVCOOP_LOG_DRILL",
     "Drill (one install, two processes): at boot each process says whose log it writes; one that found the usual "
     "log held passes when that log names another process. Run with mp.py twolog.")

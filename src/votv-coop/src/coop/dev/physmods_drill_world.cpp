@@ -1,0 +1,195 @@
+// coop/dev/physmods_drill_world.cpp -- see coop/dev/physmods_drill.h. What a peer reads of its desk, its world and its
+// hands, and the calls the drill makes on them.
+
+#include "physmods_drill_detail.h"
+
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"  // LookAt
+#include "coop/dev/drill_marker.h"
+#include "coop/net/session.h"
+#include "coop/player/hand_item.h"  // IsHandAxisActor
+#include "coop/player/players_registry.h"
+
+#include "ue_wrap/actors/inventory.h"
+#include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/core/object_index.h"
+#include "ue_wrap/core/reflection.h"
+#include "ue_wrap/desk/console_desk.h"
+#include "ue_wrap/desk/phys_mods.h"
+#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/engine_player_verbs.h"
+
+#include <set>
+#include <string>
+
+namespace coop::dev::physmods_drill::detail {
+namespace {
+
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
+namespace PM = ue_wrap::phys_mods;
+namespace CD = ue_wrap::console_desk;
+namespace DM = coop::dev::drill_marker;
+
+constexpr int kTypeProbe = 64;  // the game's module types lie below this
+
+// The names of the classes a module of any type is, as a save record names them.
+const std::set<std::wstring>& ModuleClassNames() {
+    static std::set<std::wstring> s;
+    if (s.empty())
+        for (int b = 1; b < kTypeProbe; ++b)
+            if (void* const cls = PM::ClassForByte(static_cast<uint8_t>(b))) s.insert(R::ToString(R::NameOf(cls)));
+    return s;
+}
+
+bool IsModuleOfAnyKind(void* cls, void* /*anyInstance*/) { return PM::IsModuleClass(cls); }
+
+}  // namespace
+
+uint32_t Token(Word word, int senderSlot, uint32_t value) {
+    return (static_cast<uint32_t>(word) << 24) | ((static_cast<uint32_t>(senderSlot) & 0xFFu) << 16) | (value & 0xFFFFu);
+}
+
+void Say(coop::net::Session& s, Word word, uint32_t value) {
+    const int me = s.role() == coop::net::Role::Host ? 0
+                       : static_cast<int>(coop::players::Registry::Get().LocalPeerId());
+    DM::Send(s, DM::Tag::kModules, Token(word, me, value));
+}
+
+void SayTo(coop::net::Session& s, int slot, Word word, uint32_t value) {
+    DM::SendToSlot(s, slot, DM::Tag::kModules, Token(word, 0, value));
+}
+
+int SlotByte(int slot) {
+    uint8_t arr[PM::kSlots];
+    if (slot < 0 || slot >= PM::kSlots || !PM::EnsureResolved() || !PM::ReadArray(arr)) return -1;
+    return arr[slot];
+}
+
+int FilledSlots() {
+    uint8_t arr[PM::kSlots];
+    if (!PM::EnsureResolved() || !PM::ReadArray(arr)) return 0;
+    int n = 0;
+    for (const uint8_t b : arr) n += b ? 1 : 0;
+    return n;
+}
+
+uint8_t HandByte(void* player) {
+    E::MainPlayerGrabState hands{};
+    if (!player || !E::ReadMainPlayerGrabState(player, hands) || !hands.holdingActor || !R::IsLive(hands.holdingActor))
+        return 0;
+    return PM::ModuleByte(hands.holdingActor);
+}
+
+void* Grip(void* player) {
+    E::MainPlayerGrabState hands{};
+    return player && E::ReadMainPlayerGrabState(player, hands) ? hands.grabbingActor : nullptr;
+}
+
+int Carried() {
+    ue_wrap::inventory::PlayerInventory inv;
+    if (!ue_wrap::inventory::ReadAll(inv)) return 0;
+    const std::set<std::wstring>& modules = ModuleClassNames();
+    int n = 0;
+    for (const auto& record : inv.inventory) n += modules.count(record.className) ? 1 : 0;
+    for (const auto& held : inv.hold) n += modules.count(held.data.className) ? 1 : 0;
+    return n;
+}
+
+std::vector<void*> WorldModules() {
+    std::vector<void*> out;
+    for (void* const actor : ue_wrap::object_index::InstancesWhere(&IsModuleOfAnyKind))
+        if (R::IsLive(actor) && !coop::hand_item::IsHandAxisActor(actor)) out.push_back(actor);
+    return out;
+}
+
+void* NearestModule(uint8_t byte, const ue_wrap::FVector& at, float maxCm) {
+    void* best = nullptr;
+    float bestSq = maxCm * maxCm;
+    for (void* const actor : WorldModules()) {
+        ue_wrap::FVector p{};
+        if (PM::ModuleByte(actor) != byte || !E::TryGetActorLocation(actor, p)) continue;
+        const float dx = p.X - at.X, dy = p.Y - at.Y, dz = p.Z - at.Z;
+        const float sq = dx * dx + dy * dy + dz * dz;
+        if (sq < bestSq) { bestSq = sq; best = actor; }
+    }
+    return best;
+}
+
+uint8_t Type(int n) {
+    static std::vector<uint8_t> s;
+    if (s.empty() && PM::EnsureResolved())
+        for (int b = 1; b < kTypeProbe; ++b)
+            if (PM::IsModuleAllowed(static_cast<uint8_t>(b)) && PM::ClassForByte(static_cast<uint8_t>(b)))
+                s.push_back(static_cast<uint8_t>(b));
+    return s.empty() ? 0 : s[static_cast<size_t>(n) % s.size()];
+}
+
+bool SlotAt(int slot, ue_wrap::FVector& at) {
+    void* const desk = CD::Instance();
+    void* const component = desk && PM::EnsureResolved() ? PM::SlotComponent(desk, slot) : nullptr;
+    return component && E::TryGetComponentLocation(component, at);
+}
+
+void KeepDeskCold() {
+    void* const desk = CD::Instance();
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!desk || !R::FindBoolProperty(R::ClassOf(desk), L"coldswapEnabled", off, mask)) return;
+    uint8_t& b = reinterpret_cast<uint8_t*>(desk)[off];
+    if (b & mask) b = static_cast<uint8_t>(b & ~mask);
+}
+
+void LookAtPoint(void* player, const ue_wrap::FVector& at) {
+    if (void* const controller = player ? E::GetController(player) : nullptr)
+        E::SetControlRotation(controller, coop::director::LookAt(E::GetCameraLocation(), at));
+}
+
+void* MakeModule(uint8_t byte, const ue_wrap::FVector& at) {
+    void* const cls = PM::ClassForByte(byte);
+    if (!cls) return nullptr;
+    void* const module = E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{});
+    return module && E::FinishDeferredSpawn(module, at, ue_wrap::FRotator{}) ? module : nullptr;
+}
+
+bool PlugModuleInto(void* module, int slot, void* player) {
+    void* const desk = CD::Instance();
+    return desk && module && player && PM::CallPlugInModule(desk, module, slot, player);
+}
+
+bool PressSlot(int slot, void* player) {
+    void* const desk = CD::Instance();
+    return desk && player && PM::CallPressSlot(desk, player, slot);
+}
+
+bool UseHeld(int slot, void* player) {
+    void* const desk = CD::Instance();
+    E::MainPlayerGrabState hands{};
+    ue_wrap::FVector at{};
+    if (!desk || !player || !SlotAt(slot, at) || !E::ReadMainPlayerGrabState(player, hands) || !hands.holdingActor)
+        return false;
+    void* const component = PM::SlotComponent(desk, slot);
+    return ue_wrap::prop_use::CallPlayerUsedOn(desk, player, component, at, component, hands.holdingActor,
+                                               R::FName{});
+}
+
+bool DropHeld(void* player) {
+    return player && E::InvokeMainPlayerSimulateDrop(player, /*dontWakeup=*/false, /*place=*/true,
+                                                     /*dontCollect=*/true);
+}
+
+uint32_t LocalReds() {
+    uint32_t reds = 0;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::module_end_off)) reds |= kRedEnd;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::module_make_off)) reds |= kRedMake;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::module_birth_touch)) reds |= kRedBirth;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::module_ask_off)) reds |= kRedAsk;
+    if (coop::config::ResolveFlag(coop::config_registry::rows::module_guard_off)) reds |= kRedGuard;
+    return reds;
+}
+
+}  // namespace coop::dev::physmods_drill::detail

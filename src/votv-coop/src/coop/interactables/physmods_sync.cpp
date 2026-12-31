@@ -14,6 +14,7 @@
 #include "ue_wrap/desk/phys_mods.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection_props.h"  // FindParamOffset
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -42,7 +43,11 @@ Clock::time_point g_nextParkedTry{};
 uint8_t g_pendingCanon[kWireSlots] = {};
 bool    g_havePendingCanon = false;
 
-uint64_t g_adopted = 0;  // canonical arrays written into this peer's desk, game thread
+// The drill's reads, game thread: canonical arrays written into this peer's desk, the slot sounds this peer was
+// told to play, and on the host the calls of a panel's plug function by wire slot.
+uint64_t g_adopted = 0;
+uint64_t g_sounds = 0;
+uint32_t g_plugCalls[kWireSlots] = {};
 
 // The refiner's cap label reads the Auto Processing module's presence, and the game repaints it from neither a plug
 // nor an unplug (updPhysMods leaves it), so every peer repaints it whenever that presence changes, by any writer.
@@ -133,7 +138,11 @@ sg::Verdict OnEditPre(const sg::Call& call) {
         if (!s->connected()) return sg::Verdict::Run;
         return call.tag == kTagPlug ? coop::physmods_ask::OnPlug(call) : coop::physmods_ask::OnPress(call);
     }
-    if (call.tag == kTagPlug && coop::physmods_judge::MakingModule::Active()) return sg::Verdict::Cancel;
+    if (call.tag == kTagPlug) {
+        const int slot = SlotOfComponent(ObjectParam(call, L"slot"));
+        if (slot >= 0) ++g_plugCalls[slot];
+        if (coop::physmods_judge::MakingModule::Active()) return sg::Verdict::Cancel;
+    }
     DropFrom(call.depth);
     InFlight f{call.depth, call.stack, {}};
     if (DeskRead(f.before)) g_inFlight.push_back(f);
@@ -158,6 +167,13 @@ void OnEditPost(const sg::Call& call) {
 }  // namespace
 
 N::Session* Session() { return g_session.load(std::memory_order_acquire); }
+
+void* ObjectParam(const sg::Call& call, const wchar_t* name) {
+    const int32_t off = ue_wrap::reflection::FindParamOffset(call.function, name);
+    if (off < 0 || !call.locals) return nullptr;
+    const uint8_t* const ref = sg::OutParamPtr(call, off);
+    return *reinterpret_cast<void* const*>(ref ? ref : call.locals + off);
+}
 
 const Panel* PanelAt(int slot) {
     for (const Panel& panel : kPanels)
@@ -184,7 +200,9 @@ bool ReadSlot(int slot, uint8_t& byte) {
 void PlaySlotSound(int slot, bool in) {
     const Panel* const panel = PanelAt(slot);
     void* const component = panel ? panel->component(slot - panel->first) : nullptr;
-    if (component) panel->sound(component, in);
+    if (!component) return;
+    ++g_sounds;
+    panel->sound(component, in);
 }
 
 void SendCanonical(int onlySlot, bool live) {
@@ -278,7 +296,11 @@ bool IsUnpanelledModuleClass(void* cls) {
     return true;
 }
 
+namespace dev {
 uint64_t CanonicalsAdopted() { return g_adopted; }
+uint64_t SoundsAsked() { return g_sounds; }
+uint32_t PlugCalls(int slot) { return slot >= 0 && slot < kWireSlots ? g_plugCalls[slot] : 0; }
+}  // namespace dev
 
 void OnClientWorldReady() { coop::physmods_ask::OnClientWorldReady(); }
 

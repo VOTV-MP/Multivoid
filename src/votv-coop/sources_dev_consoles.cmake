@@ -29,6 +29,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/laptop_tab_drill.cpp
     src/coop/dev/laptop_tab_drill_steps.cpp
     src/coop/dev/physmods_drill.cpp
+    src/coop/dev/physmods_drill_guest.cpp
+    src/coop/dev/physmods_drill_world.cpp
     src/coop/dev/sat_console_drill.cpp
     src/coop/dev/sat_console_drill_holds.cpp
     src/coop/dev/server_drill.cpp

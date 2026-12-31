@@ -2,26 +2,30 @@
 // Auto Processing module.
 //
 // The label is the cap button's tag ("Cap level [N]", or the line asking for the module) and the screen's cap text
-// ("[N]", or "NaN"); only the cap press and the desk's upgraded_pcUpgrades write them. The host plugs the module and
-// presses the cap to its third level before the client joins; the joiner must show that label. Then each peer in
-// turn plugs, pulls or presses, through the desk's own verbs, and both peers must show the actor's label. Each step
-// logs `cap-label: STATE <step> ...`. The first failed check says `rig: VERDICT cap-label FAIL` and no later step
-// runs; a wait that ends on its bound says INVALID. The receiver waits for the actor's level and module, which its
-// apply writes in one game-thread task with the repaint, and reads its label once. Armed by the row cap_label_drill
-// on both peers (VOTVCOOP_CAN_DIR). Red: cap_label_repaint_off. The driver launches the client once the host logs
-// `STATE 0-before-join`. The saved arm (cap_label_drill=saved, the host on the rig's own save, no --host-fresh) skips
-// the steps: the host's loaded desk must show its saved level and module's label, which only the lane's install
-// repaint gives it, and the joiner the same one; both are read once the joiner has applied the host's state. Its red
-// is cap_label_install_repaint_off.
+// ("[N]", or "NaN"). The host plugs the module and presses the cap to its third level before the client joins; the joiner
+// must show that label. Then each peer in turn plugs, pulls or presses, and both peers must show the actor's label. The
+// client walks to the desk first; its plug uses a module the host hands it, and its plug and pull are asked of the host,
+// whose desk is kept cold for them. Each step logs `cap-label: STATE <step> ...`. The first failed check says
+// `rig: VERDICT cap-label FAIL` and no later step runs; a wait that ends on its bound says INVALID. The receiver waits for
+// the actor's level and module, which its apply writes in one game-thread task with the repaint, and reads its label once.
+// Armed by the row cap_label_drill on both peers (VOTVCOOP_CAN_DIR); red cap_label_repaint_off. The driver launches the
+// client once the host logs `STATE 0-before-join`. The saved arm (cap_label_drill=saved, the host on the rig's own save)
+// skips the steps: the host's loaded desk must show its saved level and module's label, which only the lane's install
+// repaint gives it, and the joiner the same one. Its red is cap_label_install_repaint_off.
 
 #include "harness/autotest.h"
 #include "disc_drills.h"   // co-located private header (src tree, not include/)
+#include "harness/autotest/meet.h"
 #include "harness/autotest/peer_signal.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_drive.h"
+#include "coop/player/remote_player.h"
+#include "coop/props/hand_give.h"
 #include "coop/session/rig_verdict.h"
+#include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -29,6 +33,8 @@
 #include "ue_wrap/desk/desk_press.h"
 #include "ue_wrap/desk/phys_mods.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <windows.h>
@@ -222,6 +228,83 @@ bool UnplugModule() {
     return any;
 }
 
+// HOST: an Auto Processing module made at the client's body and given to its hand.
+void HandClientModule() {
+    OnGameThread([&] {
+        coop::RemotePlayer& client = coop::puppet_drive::Puppet(1);
+        void* const cls = PM::ClassForByte(PM::kAutoProcessing);
+        ue_wrap::FVector at{};
+        if (!cls || !client.valid() || !E::TryGetActorLocation(client.GetActor(), at)) return;
+        void* const module = E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{});
+        if (module && E::FinishDeferredSpawn(module, at, ue_wrap::FRotator{}))
+            coop::hand_give::Give(1, module, coop::hand_give::Into::Hand);
+    });
+}
+
+// CLIENT: the module the host handed it, used on the first empty slot as a player's use does.
+bool UseHandedModule() {
+    if (!WaitFor("the module the host handed this player", 30, [] {
+            bool held = false;
+            OnGameThread([&] {
+                E::MainPlayerGrabState hands{};
+                void* const pawn = coop::players::Registry::Get().Local();
+                held = pawn && E::ReadMainPlayerGrabState(pawn, hands) && hands.holdingActor &&
+                       PM::ModuleByte(hands.holdingActor) == PM::kAutoProcessing;
+            });
+            return held;
+        }))
+        return false;
+    bool used = false;
+    OnGameThread([&] {
+        void* const desk = CD::Instance();
+        void* const pawn = coop::players::Registry::Get().Local();
+        E::MainPlayerGrabState hands{};
+        uint8_t arr[PM::kSlots];
+        if (!desk || !pawn || !E::ReadMainPlayerGrabState(pawn, hands) || !PM::ReadArray(arr)) return;
+        for (int slot = 0; slot < PM::kSlots; ++slot) {
+            if (arr[slot]) continue;
+            void* const component = PM::SlotComponent(desk, slot);
+            ue_wrap::FVector at{};
+            if (!component || !E::TryGetComponentLocation(component, at)) return;
+            used = Cold(desk, [&] {
+                return ue_wrap::prop_use::CallPlayerUsedOn(desk, pawn, component, at, component, hands.holdingActor,
+                                                           R::FName{});
+            });
+            return;
+        }
+    });
+    return used;
+}
+
+// CLIENT: to the desk's first slot, within the reach the host's judge measures.
+bool WalkToDesk() {
+    ue_wrap::FVector at{};
+    bool read = false;
+    OnGameThread([&] {
+        void* const desk = CD::Instance();
+        void* const component = desk && PM::EnsureResolved() ? PM::SlotComponent(desk, 0) : nullptr;
+        read = component && E::TryGetComponentLocation(component, at);
+    });
+    if (read && meet::WalkToPoint("cap-label", at, 200.f, "the signal desk")) return true;
+    coop::rig_verdict::Say("cap-label", coop::rig_verdict::Outcome::Invalid, "the client could not walk to the desk");
+    return false;
+}
+
+// HOST: the desk's coldswap switch, off while a client's plug or pull is judged; returns whether it was on.
+bool HoldDeskCold(bool cold, bool wasOn) {
+    OnGameThread([&] {
+        void* const desk = CD::Instance();
+        if (!desk) return;
+        if (cold) {
+            wasOn = ReadDeskBool(desk, L"coldswapEnabled");
+            WriteDeskBool(desk, L"coldswapEnabled", false);
+        } else if (wasOn) {
+            WriteDeskBool(desk, L"coldswapEnabled", true);
+        }
+    });
+    return wasOn;
+}
+
 // This player's press of the cap button, its body's (level + 1) % 3 and the label it writes.
 bool PressCap() {
     bool ok = false;
@@ -265,7 +348,7 @@ bool RunSteps(bool host) {
             const Label was = Read();
             bool did = false;
             switch (st.act) {
-            case Act::Plug:   did = PlugModule(); break;
+            case Act::Plug:   did = host ? PlugModule() : UseHandedModule(); break;
             case Act::Unplug: did = UnplugModule(); break;
             case Act::Press:  did = PressCap(); break;
             }
@@ -281,8 +364,12 @@ bool RunSteps(bool host) {
             Mark(st.name, Format(now));
             if (!Await(seen.c_str())) return false;
         } else {
+            const bool clientEdits = host && st.act != Act::Press;
+            const bool wasOn = clientEdits && HoldDeskCold(true, false);
+            if (host && st.act == Act::Plug) HandClientModule();
             std::string theirs;
             if (!AwaitText(st.name, theirs)) return false;
+            if (clientEdits) HoldDeskCold(false, wasOn);
             if (!WaitFor("this peer's level and module to be the actor's", 15, [&] {
                     const Label l = Read();
                     return l.ok && StateOf(Format(l)) == StateOf(theirs);
@@ -380,7 +467,7 @@ void RunClient() {
                       "1: expected the host's label '" + hostLabel + "', got '" + Format(joined) + "'"))
         return;
     Mark("client_joined");
-    if (Arm() != "saved" && !RunSteps(false)) return;
+    if (Arm() != "saved" && (!WalkToDesk() || !RunSteps(false))) return;
     UE_LOGI("cap-label: DONE");
 }
 
