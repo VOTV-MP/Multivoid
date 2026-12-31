@@ -50,7 +50,7 @@ constexpr auto kAskEvery = std::chrono::seconds(1);   // how often a record that
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;   // the one attempt at the watch, made at Install
 Counts g_counts;
-std::string g_lastShown;   // the last line of who earned one that was said here
+dev::Said g_lastSaid;   // the last line of who earned one that was said here
 
 // HOST: the awards this save has paid, as the record's lines ("a:<name>" / "v:<name>", lowercase).
 using Record = std::set<std::string>;
@@ -179,10 +179,12 @@ bool SayPaid(uint8_t slot, AW::Kind kind, const std::string& name, int32_t point
                                   : l10n::T("%1$s earned the advancement \"%2$s\": +%3$d points to the shared balance");
     char line[256];
     l10n::Fmt(line, sizeof(line), words, nick.c_str(), what.c_str(), points);
-    if (coop::hint_feed::Say(line, coop::hint_feed::Kind::SharedWork)) {
-        ++g_counts.shown;
-        g_lastShown = line;
-    }
+    constexpr coop::hint_feed::Kind kKind = coop::hint_feed::Kind::SharedWork;
+    const coop::hint_feed::KindTally before = coop::hint_feed::Read().byKind[static_cast<size_t>(kKind)];
+    const bool told = coop::hint_feed::Say(line, kKind);
+    if (told) ++g_counts.shown;
+    const coop::hint_feed::KindTally after = coop::hint_feed::Read().byKind[static_cast<size_t>(kKind)];
+    g_lastSaid = dev::Said{slot, points, name, told && after.hidden == before.hidden && after.silenced == before.silenced};
     return true;
 }
 
@@ -419,7 +421,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
         UE_LOGI("award_share: session end -- paid %u, paid before %u, refused %u, claimed %u", g_counts.paid, g_counts.duplicates,
                 g_counts.refused, g_counts.claimed);
     g_counts = Counts{};
-    g_lastShown.clear();
+    g_lastSaid = dev::Said{};
     g_tally.Clear();
     if (edge == coop::subsystems::DisconnectEdge::SessionEnd) Forget();
 }
@@ -453,7 +455,7 @@ bool Answered() { return g_have; }
 
 bool Listed(AW::Kind kind, const std::wstring& name) { return g_paid.count(Line(kind, Ascii(name))) != 0; }
 
-std::string LastShown() { return g_lastShown; }
+Said LastSaid() { return g_lastSaid; }
 
 }  // namespace dev
 

@@ -39,9 +39,18 @@ bool Find(Kind kind, const std::wstring& name, Entry& out);
 bool Title(Kind kind, const std::wstring& name, std::wstring& title);
 
 namespace dev {
+// [dev] Where THIS machine's listed entry stands.
+struct Standing {
+    bool completed = false;
+    int32_t progress = 0;
+};
+// [dev] False when the entry named `name` is not listed here or does not read.
+bool Stands(Kind kind, const std::wstring& name, Standing& out);
 // [dev] The drill's fixture: THIS machine's listed entry named `name` made open again (not completed, no progress), in
 // memory. True for an entry not listed yet, which is open.
 bool Reopen(Kind kind, const std::wstring& name);
+// [dev] The listed entry put back as `was`, in memory. False when it is not listed here or does not read.
+bool PutBack(Kind kind, const std::wstring& name, const Standing& was);
 }  // namespace dev
 
 }  // namespace ue_wrap::awards

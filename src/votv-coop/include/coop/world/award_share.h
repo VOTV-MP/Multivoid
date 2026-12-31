@@ -73,8 +73,15 @@ void Waiting(int* own, int* claims);
 // [dev] The record has answered for this world, and whether the parsed list holds the award's line.
 bool Answered();
 bool Listed(ue_wrap::awards::Kind kind, const std::wstring& name);
-// [dev] The last line of who earned one that this machine said.
-std::string LastShown();
+// [dev] The last line of who earned one that this machine said: what it was made of, and whether the feed showed it (not held
+// as hidden or silenced). Slot 0xFF while none was said.
+struct Said {
+    uint8_t slot = 0xFF;
+    int32_t points = 0;
+    std::string name;   // the table's row name
+    bool shown = false;
+};
+Said LastSaid();
 }  // namespace dev
 
 }  // namespace coop::award_share

@@ -24,7 +24,7 @@
 #include <atomic>
 #include <cstdint>
 #include <cstdio>
-#include <cstdlib>
+#include <cstring>
 #include <string>
 #include <vector>
 
@@ -56,7 +56,7 @@ Mode TheMode() {
     }();
     return m;
 }
-AW::Kind TheKind() { return TheMode() == Mode::Advancement ? AW::Kind::Advancement : AW::Kind::Achievement; }
+AW::Kind TheKind() { return TheMode() == Mode::Achievement ? AW::Kind::Achievement : AW::Kind::Advancement; }
 
 std::atomic<N::Session*> g_session{nullptr};
 int g_step = 0;
@@ -102,27 +102,52 @@ bool Complete(void* me, const std::wstring& name) {
     return false;
 }
 
+// `name` completed once more on this machine, leaving no achievement earned. An advancement is the test save's: it is opened
+// and completed as a player completes it. An achievement is this PC's own profile's: only one already completed is taken,
+// opened and completed again in the same tick, and put back as it stood. False when it could not be completed.
+bool CompleteAs(void* me, const std::wstring& name) {
+    if (TheKind() == AW::Kind::Advancement) return AW::dev::Reopen(TheKind(), name) && Complete(me, name);
+    AW::dev::Standing was;
+    if (!AW::dev::Stands(TheKind(), name, was) || !was.completed) return false;
+    const bool ran = AW::dev::Reopen(TheKind(), name) && Complete(me, name);
+    const bool back = AW::dev::PutBack(TheKind(), name, was);
+    return ran && back;
+}
+
 std::string Narrow(const std::wstring& name) {
     std::string s;
     for (const wchar_t ch : name) s.push_back(static_cast<char>(ch));
     return s;
 }
 
-// ---- the client: completes what the host names, once per line the host says, then says how many lines it showed ----
+// The last line of who earned one that a machine said, as the drill judges it: slot 1's, the entry and its points, shown.
+std::string SaidText(unsigned slot, int points, bool shown, const std::string& name) {
+    char why[160];
+    std::snprintf(why, sizeof(why), "slot %u, %d points, shown %d, '%s'", slot, points, shown ? 1 : 0, name.c_str());
+    return why;
+}
+bool SaidRight(unsigned slot, int points, bool shown, const std::string& name, const AW::Entry& paid) {
+    return slot == 1 && points == paid.award && shown && _stricmp(name.c_str(), Narrow(paid.name).c_str()) == 0;
+}
+
+// ---- the client: completes what the host names, once per line the host says, then says what it showed ----
 
 void ClientTick(void* me) {
     if (!g_linesSaid && DC::SeenHas(std::string(kH) + "ask lines")) {
         g_linesSaid = true;
         const uint32_t shown = AS::Read().shown;
-        UE_LOGI("%sclient: %u line(s) of who earned an award shown, the last: '%s'", kHead, shown, AS::dev::LastShown().c_str());
-        Say(kC, "lines " + std::to_string(shown));
+        const AS::dev::Said last = AS::dev::LastSaid();
+        UE_LOGI("%sclient: %u line(s) of who earned an award, the last: %s", kHead, shown,
+                SaidText(last.slot, last.points, last.shown, last.name).c_str());
+        Say(kC, "lines " + std::to_string(shown) + " last " + std::to_string(static_cast<unsigned>(last.slot)) + " " +
+                    std::to_string(last.points) + " " + std::to_string(last.shown ? 1 : 0) + " " + last.name);
         return;
     }
     std::string rest;
     if (!DC::SeenRestOf(std::string(kH) + "complete " + std::to_string(g_step + 1) + " ", &rest)) return;
     const std::wstring name(rest.begin(), rest.end());
     const uint32_t before = AS::Read().claimed;
-    const bool ok = AW::dev::Reopen(TheKind(), name) && Complete(me, name);
+    const bool ok = CompleteAs(me, name);
     const bool claimed = AS::Read().claimed != before;
     UE_LOGI("%sclient: '%s' completed (%d), claimed (%d)", kHead, rest.c_str(), ok ? 1 : 0, claimed ? 1 : 0);
     ++g_step;
@@ -131,14 +156,17 @@ void ClientTick(void* me) {
 
 // ---- the host ----
 
-// The entry of the fewest steps that pays, that this host has made no progress on and that its record's file does not hold
-// (an earlier run's record can stand beside the save); not `other`.
+// The entry of the fewest steps that pays and that the record's file does not hold (an earlier run's record can stand beside
+// the save), not `other`: an achievement this profile has completed (CompleteAs), an advancement this host has made no
+// progress on.
 bool Pick(AW::Entry& pick, const std::wstring& other) {
     std::vector<AW::Entry> all;
     if (!AW::Entries(TheKind(), all)) return false;
+    const bool completedOnly = TheKind() == AW::Kind::Achievement;
     bool found = false;
     for (const AW::Entry& e : all) {
-        if (e.award <= 0 || e.target <= 0 || e.target > kMaxTarget || e.listed || e.name == other ||
+        const bool open = completedOnly ? e.completed : !e.listed;
+        if (e.award <= 0 || e.target <= 0 || e.target > kMaxTarget || !open || e.name == other ||
             (found && e.target >= pick.target) || AS::dev::InFile(TheKind(), e.name, nullptr))
             continue;
         pick = e;
@@ -210,7 +238,10 @@ void Begin(N::Session& s, void* me) {
         if (Expired()) Ends(RV::Outcome::Invalid, "slot 1's world was never ready");
         return;
     }
-    if (!Pick(g_pick, L"")) return Ends(RV::Outcome::Invalid, "no entry pays that this host has made no progress on");
+    if (!Pick(g_pick, L""))
+        return Ends(RV::Outcome::Invalid, TheKind() == AW::Kind::Achievement
+                                              ? "no achievement this profile has completed pays and is off the record"
+                                              : "no advancement pays that this host has made no progress on");
     ue_wrap::economy::ReadPoints(&g_points);
     g_base = AS::Read();
     g_moved = 0;
@@ -244,7 +275,7 @@ void HostTick(N::Session& s, void* me) {
         }
         if (!CountsHold(1, 0, g_pick.award)) return;
         if (TheMode() != Mode::Save) {
-            if (!Complete(me, g_pick.name)) return Ends(RV::Outcome::Invalid, "the host could not complete the entry");
+            if (!CompleteAs(me, g_pick.name)) return Ends(RV::Outcome::Invalid, "the host could not complete the entry");
             if (CountsHold(1, 1, g_pick.award)) AskLines();
             return;
         }
@@ -306,15 +337,30 @@ void HostTick(N::Session& s, void* me) {
         if (CountsHold(2, 0, g_pick.award + g_pickClaim.award)) AskLines();
         return;
     }
-    case 8: {   // slot 1's lines: one for each pay told
+    case 8: {   // the lines: one on slot 1 for each pay told, and the last one right there and on the host
         std::string rest;
         if (!DC::SeenRestOf(std::string(kC) + "lines ", &rest)) {
             if (Expired()) Ends(RV::Outcome::Invalid, "slot 1 never said what it showed");
             return;
         }
-        const unsigned long shown = std::strtoul(rest.c_str(), nullptr, 10);
-        const std::string why = Told() + ", lines shown by slot 1: " + rest;
-        return Ends(shown == (TheMode() == Mode::Busy ? 2u : 1u) ? RV::Outcome::Pass : RV::Outcome::Fail, why.c_str());
+        unsigned long shown = 0;
+        unsigned slot = 0;
+        int points = 0, seen = 0, at = 0;
+        if (std::sscanf(rest.c_str(), "%lu last %u %d %d %n", &shown, &slot, &points, &seen, &at) != 4)
+            return Ends(RV::Outcome::Invalid, "slot 1's word of its lines does not read");
+        const std::string name = rest.substr(static_cast<size_t>(at));
+        // Claims are told after the host's own pay, so the last line is of slot 1's claim.
+        const AW::Entry& paid = TheMode() == Mode::Busy ? g_pickClaim : g_pick;
+        const AS::dev::Said own = AS::dev::LastSaid();
+        const bool theirs = SaidRight(slot, points, seen != 0, name, paid);
+        const bool ours = SaidRight(own.slot, own.points, own.shown, own.name, paid);
+        UE_LOGI("%shost: the last line wanted: %s", kHead, SaidText(1, paid.award, true, Narrow(paid.name)).c_str());
+        UE_LOGI("%shost: slot 1's: %s", kHead, SaidText(slot, points, seen != 0, name).c_str());
+        UE_LOGI("%shost: its own: %s", kHead, SaidText(own.slot, own.points, own.shown, own.name).c_str());
+        const std::string why = Told() + ", lines on slot 1: " + std::to_string(shown) + ", the last right there: " +
+                                std::to_string(theirs ? 1 : 0) + ", here: " + std::to_string(ours ? 1 : 0);
+        const bool pass = shown == (TheMode() == Mode::Busy ? 2u : 1u) && theirs && ours;
+        return Ends(pass ? RV::Outcome::Pass : RV::Outcome::Fail, why.c_str());
     }
     default: return;
     }

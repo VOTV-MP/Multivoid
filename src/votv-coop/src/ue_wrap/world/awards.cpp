@@ -125,23 +125,61 @@ bool Title(Kind kind, const std::wstring& name, std::wstring& title) {
 }
 
 namespace dev {
+namespace {
 
-bool Reopen(Kind kind, const std::wstring& name) {
+// A listed entry's completed flag and progress in this machine's own list. False when it is not listed or does not read;
+// `listed` then says which.
+struct Cell {
+    uint8_t* done = nullptr;
+    uint8_t* progress = nullptr;
+};
+bool Locate(Kind kind, const std::wstring& name, Cell& out, bool* listed) {
+    if (listed) *listed = false;
     void* const owner = Owner(kind);
     void* const table = Table(kind);
     void* const row = table ? DT::RowStruct(table) : nullptr;
     if (!owner || !row) return false;
     const int32_t i = ListedAt(kind, owner, name);
-    if (i < 0) return true;
+    if (i < 0) return false;
+    if (listed) *listed = true;
     const ArrayHead* const entries = ArrayAt(owner, EntriesField(kind));
     const ArrayHead* const done = ArrayAt(owner, DoneField(kind));
     // An array's element is the struct padded to its 8-byte alignment.
     const int32_t size = (R::StructSize(row) + 7) & ~7;
     const int32_t progress = R::FindPropertyOffsetByPrefix(row, L"progress_");
     if (!entries || !done || i >= entries->num || i >= done->num || size <= 0 || progress < 0) return false;
-    done->data[i] = 0;
+    out.done = done->data + i;
+    out.progress = entries->data + static_cast<size_t>(i) * static_cast<size_t>(size) + progress;
+    return true;
+}
+
+}  // namespace
+
+bool Stands(Kind kind, const std::wstring& name, Standing& out) {
+    Cell cell;
+    if (!Locate(kind, name, cell, nullptr)) return false;
+    out.completed = *cell.done != 0;
+    std::memcpy(&out.progress, cell.progress, sizeof(out.progress));
+    return true;
+}
+
+bool Reopen(Kind kind, const std::wstring& name) {
+    void* const table = Table(kind);
+    if (!Owner(kind) || !table || !DT::RowStruct(table)) return false;
+    Cell cell;
+    bool listed = false;
+    if (!Locate(kind, name, cell, &listed)) return !listed;   // not listed yet is open; a listed one that does not read is not
+    *cell.done = 0;
     const int32_t zero = 0;
-    std::memcpy(entries->data + static_cast<size_t>(i) * static_cast<size_t>(size) + progress, &zero, sizeof(zero));
+    std::memcpy(cell.progress, &zero, sizeof(zero));
+    return true;
+}
+
+bool PutBack(Kind kind, const std::wstring& name, const Standing& was) {
+    Cell cell;
+    if (!Locate(kind, name, cell, nullptr)) return false;
+    *cell.done = was.completed ? 1 : 0;
+    std::memcpy(cell.progress, &was.progress, sizeof(was.progress));
     return true;
 }
 
