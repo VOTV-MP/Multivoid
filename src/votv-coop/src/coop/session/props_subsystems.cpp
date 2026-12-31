@@ -36,6 +36,7 @@
 #include "coop/props/prop_pry_host.h"
 #include "coop/props/prop_pry_sync.h"
 #include "coop/props/prop_record_refresh.h"
+#include "coop/props/velocity_stick.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/record_bulk_sink.h"   // the bulk transfer's record type
 #include "coop/props/record_feeder.h"   // the per-peer feeder of a key too big for the blob lane
@@ -99,6 +100,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::props::hacksaw_cut::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::prop_stick_sync::OnDisconnect());  // drop commit-pending stick records
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_sync::OnDisconnect());  // the session's pry counters and its pried-keys record
+    COOP_CLEANUP_STEP("disconnect", coop::velocity_stick::OnDisconnect());  // the stuck blades known and the stick counters
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_host::OnDisconnect());  // the host's pry counters (a sender's queue goes with its slot)
     COOP_CLEANUP_STEP("disconnect", coop::child_prop_break::OnDisconnect());  // the refusals; the broken doors go with the world
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_state::OnDisconnect());  // the states held, the told states and the tallies

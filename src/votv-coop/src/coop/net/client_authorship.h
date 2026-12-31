@@ -215,6 +215,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::AtvSpawnAsk:
     case ReliableKind::SurfaceWash:  // and the host's value (surface_wash)
     case ReliableKind::PryAsk:
+    case ReliableKind::VelocityStickAsk:
     case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChairSeatAsk:  // a client's player sat down or stood up
     case ReliableKind::BuildPlaceAsk:
@@ -365,6 +366,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::CheatNotice:   // the host's word on a guest's cheats: a client authors none
     case ReliableKind::AwardPaid:     // the host's word on who earned an award's points: a client authors none
     case ReliableKind::PryState:
+    case ReliableKind::VelocityStick:
     case ReliableKind::DingusFound:
     case ReliableKind::BucketState:
     case ReliableKind::DoorDentState:

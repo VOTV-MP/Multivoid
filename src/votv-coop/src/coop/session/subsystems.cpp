@@ -141,6 +141,7 @@
 #include "coop/props/child_prop_break.h"  // a level building's own prop breaks on every machine
 #include "coop/props/prop_pry_host.h"  // the host's judge of a client's pry
 #include "coop/props/prop_pry_sync.h"  // a crowbar's pry of a prop with no wall-attach component
+#include "coop/props/velocity_stick.h"  // a thrown blade's stick, the host's
 #include "coop/dev/cleanup_trace.h"  // the props clean-up calls, named as each runs when the row is set
 #include "coop/dev/dev_lanes.h"  // the developer drills, probes and selftests, wired in one place
 #include "coop/dev/perf_probe.h"
@@ -506,6 +507,7 @@ void Install(coop::net::Session& session) {
     coop::level_visit::Install(&session);  // a clip's trip to another map is the clipping player's alone
     coop::child_prop_break::Install(&session);  // a bunkhouse door's break: the broken and fireDamage watches
     coop::prop_pry_sync::Install(&session);  // a pried plank or radiator: the crowbarOpen watch
+    coop::velocity_stick::Install(&session);  // a thrown blade's stick: the velocityStuck watches
     coop::sleep_events::Install(&session);  // the eventer's sleep events: a client's wake and nightmare take them too
     coop::sleep_sync::Install(&session);  // who rests: each peer's rest state (client -> host -> clients) and the host's sleeping flag
     coop::sleep_rest::Install(&session);  // a rest at the native rate (a client's, or the host's by world.sleep_speedup): the sleep watches, and the factor on the body and effects
@@ -692,6 +694,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:container_break"}; coop::props::container_break::Tick(); }  // a client's break and cut requests, and the host's judgments
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:hacksaw_cut"}; coop::props::hacksaw_cut::Tick(); }  // a saw's cut is forgotten at a world change
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_pry"}; coop::prop_pry_host::Tick(session); }  // HOST: judges one queued pry ask a tick a client (an empty queue costs one size check)
+    coop::velocity_stick::Tick(session);  // HOST: judges the queued blade-stick asks (an empty queue costs one size check)
     coop::child_prop_break::Tick();  // HOST: serves one queued swing a tick a client (an empty queue costs one size check)
     coop::vent_crawler_sync::Tick();  // a client's crawl sounds as their times come
     coop::bucket_sync::Tick();  // the host's rows of the buckets that changed, a client's asks
