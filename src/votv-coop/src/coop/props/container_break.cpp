@@ -48,7 +48,7 @@ namespace R  = ue_wrap::reflection;
 namespace ci = ue_wrap::container_inventory;
 using Payload = coop::net::ContainerBreakPayload;
 
-constexpr float kReachCm = 1000.f;     // a break's sender from its container, on the host (a throw carries it away)
+constexpr float kReachCm = 1000.f;     // a break's sender from a container it holds in its hand, on the host
 // A cut's reach. The saw takes its target from the player's own `hitResult`, a trace along the camera as long as
 // mainPlayer's `armLength`, which is 200 cm when the hand holds no weapon row (a saw is none: mainPlayer.offsets.txt
 // :11130). The surface point it hits lies within that, plus the slack the host allows a pose it holds a moment behind
@@ -180,13 +180,18 @@ bool InReach(int slot, void* prop, float reachCm) {
     return dx * dx + dy * dy + dz * dz <= reachCm * reachCm;
 }
 
-// Whether `slot` authors the container: a row of its own stands on it (it threw it, or syncs it), or its held-pose stream
-// moves it. The two are separate tables (prop_drive_host's rows, remote_prop's drives), and an elected throw's row ends
-// at rest, so a break that arrives after the host took the throw back is refused (the client logs it).
-bool Authors(void* container, int slot) {
+// Whether a row of `slot`'s own stands on the container, by the host's election (a throw, a push): its copy is where the
+// prop is, however far it flew.
+bool SyncsIt(void* container, int slot) {
     const coop::element::ElementId eid = coop::prop_element_tracker::GetPropElementIdForActor(container);
-    if (eid != coop::element::kInvalidId && coop::prop_drive_host::ClientSyncerOf(eid) == slot) return true;
-    return coop::remote_prop::IsDrivenBy(container, slot);
+    return eid != coop::element::kInvalidId && coop::prop_drive_host::ClientSyncerOf(eid) == slot;
+}
+
+// Whether `slot` authors the container: it syncs it (it threw it, or pushes it), or its held-pose stream moves it. The two
+// are separate tables (prop_drive_host's rows, remote_prop's drives), and an elected throw's row ends at rest, so a
+// break that arrives after the host took the throw back is refused (the client logs it).
+bool Authors(void* container, int slot) {
+    return SyncsIt(container, slot) || coop::remote_prop::IsDrivenBy(container, slot);
 }
 
 const char* ReasonName(uint8_t reason) {
@@ -315,7 +320,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
             Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
             return;
         }
-    } else if (!InReach(slot, c, kReachCm)) {
+    } else if (!SyncsIt(c, slot) && !InReach(slot, c, kReachCm)) {   // the host's own election stands for the reach
         Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
         return;
     }

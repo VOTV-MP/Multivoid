@@ -4,7 +4,8 @@
 // when the client authors it, and its spill would be the client's own births, which never reach the host, while its destroy
 // does. So the damage gate (coop/props/prop_damage_gate) cancels a lethal impact or fire on a container the client authors
 // and hands it here: the host breaks its own copy by the same lethal call, when the sender authors the container (a row of
-// its own stands on it, or its held-pose stream moves it) and it is in reach; a sender has a budget and a queue of its own.
+// its own stands on it, or its held-pose stream moves it) and it is in reach of the sender's body, which is not asked of
+// a sender whose row stands on it; a sender has a budget and a queue of its own.
 // A prop whose break is a blast (ue_wrap/world/explosion_source, BlastsWhenBroken) goes the same way: a client's own blast
 // is dissolved, so its break left no blast anywhere, and the host's copy makes one for every player.
 // A hacksaw's cut (coop/props/hacksaw_cut) is asked before it completes, and the host makes it: with the asker alive, a saw
