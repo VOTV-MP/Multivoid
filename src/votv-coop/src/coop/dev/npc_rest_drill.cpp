@@ -6,6 +6,7 @@
 #include "harness/autotest/peer_signal.h"
 #include "harness/session_runtime.h"
 
+#include "coop/creatures/npc_mirror_pace.h"
 #include "coop/creatures/npc_pose_rest.h"
 #include "coop/dev/spawn_npc.h"
 #include "coop/element/mirror_managers.h"
@@ -34,13 +35,16 @@ namespace coop::dev::npc_rest_drill {
 namespace {
 
 namespace E  = ue_wrap::engine;
+namespace PC = coop::npc_mirror_pace;
 namespace PR = coop::npc_pose_rest;
 namespace PS = harness::autotest::peer_signal;
 namespace RV = coop::rig_verdict;
 
 constexpr const char* kTag      = "npc-rest";
 constexpr int         kStepSec  = 120;    // a bound on the other peer's step: INVALID only
-constexpr int         kJudgeSec = 5;      // the time the copy is given to follow the step, then it is judged
+constexpr int         kPoseSec  = 30;     // a bound on the step's pose reaching the copy: INVALID only
+constexpr uint32_t    kApplyBy  = 300;    // the frames by which the step is on a copy: its repeats last 0.3 s at any rate
+constexpr uint32_t    kSilent   = 30;     // the poses offered after the step by which one is due
 constexpr int         kSettleMs = 3000;   // the stopped creature's last blends run out
 constexpr int         kCountMs  = 10000;
 constexpr float       kStepCm   = 300.f;  // the one move, under the drive's snap
@@ -136,15 +140,57 @@ void RunHost() {
         RV::Say(kTag, RV::Outcome::Invalid, "the kerfur was not moved (%d) or its poses were not offered (%u)", moved ? 1 : 0, offered);
         return;
     }
+    if (due * 3 >= offered) {
+        RV::Say(kTag, RV::Outcome::Fail, "a kerfur standing still: %u of %u poses due", due, offered);
+        return;
+    }
     char text[128];
     std::snprintf(text, sizeof(text), "%u %.1f %.1f %.1f", eid, to.X, to.Y, to.Z);
     PS::Mark("stepped", text);
-    std::string word;
-    if (!PS::AwaitText("followed", word, kStepSec)) return;
-    const bool quiet = due * 3 < offered, followed = word == "ok";
-    RV::Say(kTag, quiet && followed ? RV::Outcome::Pass : RV::Outcome::Fail,
-            "a kerfur standing still: %u of %u poses due; the client's copy %s its step", due, offered,
-            followed ? "followed" : "did not follow");
+    // The client's word on its copy, or this side's own fault: the step's pose is never due.
+    std::string word, over;
+    uint32_t unsent = 0;
+    if (!PS::WaitFor("the client's word on its copy", 2 * kStepSec, [&] {
+            if (PS::Peek("followed", word) || PS::Peek("client_over", over)) return true;
+            PR::Counts now;
+            OnGT([&] { now = PR::CountsOf(eid); });
+            unsent = now.due == after.due ? now.offered - after.offered : 0;
+            return unsent >= kSilent;
+        }))
+        return;
+    if (!PS::Peek("followed", word)) {
+        if (unsent >= kSilent)
+            RV::Say(kTag, RV::Outcome::Fail, "the step was not sent: none of %u poses offered since it was due",
+                    unsent);
+        return;  // else the client ended with its own verdict
+    }
+    RV::Say(kTag, word == "ok" ? RV::Outcome::Pass : RV::Outcome::Fail,
+            "a kerfur standing still: %u of %u poses due; after its step, %s", due, offered,
+            word == "ok"        ? "the client's copy stands at the new place"
+            : word == "skipped" ? "a skipped move never landed on the client's copy"
+                                : "the client's copy does not stand at the new place");
+}
+
+// CLIENT: what became of the copy, decided by its own drive: once the step's pose is its target, it has either
+// arrived, or a move a frame skipped never landed. Null when a bound said INVALID.
+const char* Followed(uint32_t eid, const ue_wrap::FVector& to) {
+    if (!WaitGT("the step's pose on the copy", kPoseSec, [&] {
+            coop::element::Npc* const el = coop::element::NpcMirrors().Get(eid);
+            return el && Near(el->TargetPosition(), to);
+        }))
+        return nullptr;
+    OnGT([&] { PC::Watch(eid); });
+    bool arrived = false, there = false;
+    const bool decided = WaitGT("the copy's frames after the step", kStepSec, [&] {
+        coop::element::Npc* const el = coop::element::NpcMirrors().Get(eid);
+        ue_wrap::FVector at{};
+        arrived = el && el->Reached() && PlaceOf(eid, at);
+        if (arrived) there = Near(at, to);
+        return arrived || PC::Watched().offered >= kApplyBy;
+    });
+    OnGT([&] { PC::Watch(0); });
+    if (!decided) return nullptr;
+    return there ? "ok" : arrived ? "elsewhere" : "skipped";
 }
 
 void RunClient() {
@@ -154,31 +200,36 @@ void RunClient() {
         }))
         return;
     PS::Mark("client_ready");
-    std::string text;
-    if (!PS::AwaitText("stepped", text, 2 * kStepSec)) return;
+    std::string text, over;
+    bool hostOver = false;
+    if (!PS::WaitFor("stepped", 2 * kStepSec, [&] {
+            if (PS::Peek("stepped", text)) return true;
+            hostOver = PS::Peek("host_over", over);
+            return hostOver;
+        }) || hostOver)
+        return;
     unsigned eid = 0;
     ue_wrap::FVector to{};
     if (std::sscanf(text.c_str(), "%u %f %f %f", &eid, &to.X, &to.Y, &to.Z) != 4) {
         RV::Say(kTag, RV::Outcome::Invalid, "the host's step did not read");
         return;
     }
-    const bool followed = WaitGT("the copy at the host's place", kJudgeSec, [&] {
-        ue_wrap::FVector at{};
-        return PlaceOf(eid, at) && Near(at, to);
-    }, true);
-    ue_wrap::FVector at{};
-    OnGT([&] { PlaceOf(eid, at); });
-    UE_LOGI("npc-rest-drill: CLIENT copy eid=%u at (%.0f,%.0f,%.0f), the host's at (%.0f,%.0f,%.0f)", eid, at.X, at.Y, at.Z,
-            to.X, to.Y, to.Z);
-    PS::Mark("followed", followed ? "ok" : "-");
+    const char* const word = Followed(eid, to);
+    if (word) PS::Mark("followed", word);
 }
 
 }  // namespace
 
 DWORD WINAPI Thread(LPVOID /*arg*/) {
     if (!PS::Begin(kTag)) return 0;
-    if (harness::autotest::IsClientRole()) RunClient();
-    else RunHost();
+    // Each peer says when it has ended, however it ended: the other waits out no bound after it.
+    if (harness::autotest::IsClientRole()) {
+        RunClient();
+        PS::Mark("client_over");
+    } else {
+        RunHost();
+        PS::Mark("host_over");
+    }
     return 0;
 }
 

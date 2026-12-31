@@ -35,7 +35,6 @@ namespace RV = coop::rig_verdict;
 constexpr const char* kVerdict = "fallbody";
 constexpr const char* kHead    = "[FALLBODY-DRILL] ";
 constexpr const wchar_t* kBody = L"fallingBody_C";
-constexpr uint32_t kSettle     = 180;      // ticks from the host's last word to slot 1's report: the end has crossed
 constexpr uint64_t kBoundMs    = 300000;   // any wait; past it, INVALID
 constexpr float kFellCm        = 500.0f;   // a copy that fell less than this did not follow the host's
 
@@ -47,7 +46,6 @@ bool On() {
 enum class Step : uint8_t { Arm, Deploy, Fall, Read, Done };
 Step g_step = Step::Arm;
 uint64_t g_stepMs = 0;
-uint32_t g_ticks = 0;
 
 // What this peer saw of the body: the most that stood at once, and the heights the first one passed.
 struct Watch {
@@ -56,7 +54,7 @@ struct Watch {
 };
 Watch g_watch;
 
-void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); g_ticks = 0; }
+void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs; }
 std::string W(const char* s) { return std::string(kHead) + s; }
 
@@ -87,6 +85,7 @@ bool Deploy() {
 void HostEnds(RV::Outcome o, const std::string& why) {
     UE_LOGI("%shost: %s", kHead, why.c_str());
     RV::Say(kVerdict, o, "%s", why.c_str());
+    DC::Say(W("over"));
     Next(Step::Done);
 }
 
@@ -145,6 +144,7 @@ void HostTick(coop::net::Session* s) {
 
 void ClientTick(uint8_t me) {
     if (me != 1) return;
+    if (DC::SeenHas(W("over"))) return Next(Step::Done);  // the host has its verdict
     if (g_step == Step::Arm) {
         if (!coop::net_pump::HasAnnouncedWorldReady()) return;
         DC::Say(W("c1 ready"));
@@ -153,7 +153,8 @@ void ClientTick(uint8_t me) {
     }
     if (g_step != Step::Read) return;
     Look();
-    if (!DC::SeenHas(W("host ended")) || ++g_ticks < kSettle) return;
+    // The copy's destroy went ahead of the host's line down the same ordered lane: a copy still here never got its end.
+    if (!DC::SeenHas(W("host ended"))) return;
     char said[96];
     std::snprintf(said, sizeof(said), "c1 most=%d left=%d fell=%.0f", g_watch.most, g_watch.now, g_watch.top - g_watch.low);
     UE_LOGI("%sslot 1: %s", kHead, said);
@@ -174,7 +175,6 @@ void OnDisconnect() {
     if (g_step == Step::Done) return;
     g_step = Step::Arm;
     g_stepMs = 0;
-    g_ticks = 0;
     g_watch = {};
 }
 

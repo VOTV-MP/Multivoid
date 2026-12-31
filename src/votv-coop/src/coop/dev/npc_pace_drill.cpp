@@ -41,7 +41,9 @@ namespace RV = coop::rig_verdict;
 
 constexpr const char* kTag      = "npc-pace";
 constexpr int         kStepSec  = 120;      // a bound on the other peer's step: INVALID only
-constexpr int         kJudgeSec = 5;        // the time the copy is given to reach the last place, then it is judged
+constexpr int         kPoseSec  = 30;       // a bound on the host's last pose reaching the copy: INVALID only
+constexpr uint32_t    kApplyBy  = 300;      // the frames by which the last pose is on a copy: its repeats last 0.3 s at any rate
+constexpr uint32_t    kFewest   = 50;       // the fewest frames a walk is judged on
 constexpr int         kSettleMs = 1000;     // the walk is on its way before its frames are counted
 constexpr int         kCountMs  = 5000;
 constexpr int         kWalkSec  = 30;       // a walk's bound; it ends when the client has counted
@@ -92,7 +94,8 @@ ue_wrap::FVector InGroup(const ue_wrap::FVector& first, size_t i) {
     return {first.X + kApartCm * static_cast<float>(i / 5), first.Y + kApartCm * static_cast<float>(i % 5), first.Z};
 }
 
-// HOST: walk the kerfurs to and fro from `from`, until the client has counted. False on the client's silence.
+// HOST: walk the kerfurs to and fro from `from`, until the client has counted. False once the client has its verdict,
+// and on its silence.
 bool WalkUntil(const char* mark, const std::vector<void*>& actors, const ue_wrap::FVector& from) {
     std::string word;
     ue_wrap::FVector at = from;
@@ -101,6 +104,7 @@ bool WalkUntil(const char* mark, const std::vector<void*>& actors, const ue_wrap
         if (std::fabs(at.Y - from.Y) > 300.f) step = at.Y > from.Y ? -kStepCm : kStepCm;
         at.Y += step;
         OnGT([&] { for (size_t i = 0; i < actors.size(); ++i) E::SetActorLocation(actors[i], InGroup(at, i)); });
+        if (PS::Peek("judged", word)) return false;
         if (PS::Peek(mark, word)) return true;
     }
     RV::Say(kTag, RV::Outcome::Invalid, "no '%s' from the client while the kerfurs walked", mark);
@@ -159,14 +163,24 @@ void RunHost() {
     char text[96];
     std::snprintf(text, sizeof(text), "%.1f %.1f %.1f", end.X, end.Y, end.Z);
     PS::Mark("stopped", text);
+    PS::Await("judged", kStepSec);
+}
+
+// CLIENT: the host's signal `mark`. False when the host has ended without leaving it, or left nothing within the bound.
+bool AwaitHost(const char* mark, std::string& text) {
+    bool over = false;
     std::string word;
-    if (PS::AwaitText("judged", word, kStepSec)) UE_LOGI("npc-pace-drill: HOST the client has judged: %s", word.c_str());
+    return PS::WaitFor(mark, 2 * kStepSec, [&] {
+        if (PS::Peek(mark, text)) return true;
+        over = PS::Peek("host_over", word);
+        return over;
+    }) && !over;
 }
 
 // CLIENT: the frames the copy was offered and moved on, over kCountMs of the walk `mark` names.
 bool CountWalk(const char* mark, const char* done, uint32_t& eid, PC::Counts& out) {
     std::string text;
-    if (!PS::AwaitText(mark, text, 2 * kStepSec)) return false;
+    if (!AwaitHost(mark, text)) return false;
     eid = static_cast<uint32_t>(std::strtoul(text.c_str(), nullptr, 10));
     if (!WaitGT("the kerfurs' copies", kStepSec, [&] {
             std::vector<coop::element::Npc*> all;
@@ -190,6 +204,51 @@ bool CountWalk(const char* mark, const char* done, uint32_t& eid, PC::Counts& ou
     return true;
 }
 
+// CLIENT: one walk's verdict, where its counts are in. False when it ends the drill.
+bool Judged(const char* walk, const PC::Counts& c, bool held) {
+    if (c.offered >= kFewest && held) return true;
+    RV::Say(kTag, c.offered < kFewest ? RV::Outcome::Invalid : RV::Outcome::Fail,
+            "on the %s walk the copy was moved on %u of %u frames", walk, c.due, c.offered);
+    return false;
+}
+
+// CLIENT: the player's own view back on every way out.
+struct ViewBack {
+    ~ViewBack() {
+        OnGT([] {
+            void* const me = coop::players::Registry::Get().Local();
+            void* const pc = E::GetController(me);
+            E::SetLockedFov(pc, 0.f);
+            E::SetViewTargetWithBlend(pc, me, 0.f);
+        });
+    }
+};
+
+// CLIENT: whether the copy ends at the host's place `to`, decided by its own drive: once the newest pose is its target,
+// it has either arrived, or a move a frame skipped never landed.
+void JudgeStand(uint32_t eid, const ue_wrap::FVector& to, const char* walks) {
+    if (!WaitGT("the host's last pose on the copy", kPoseSec, [&] {
+            coop::element::Npc* const el = coop::element::NpcMirrors().Get(eid);
+            return el && Near(el->TargetPosition(), to);
+        }))
+        return;
+    OnGT([&] { PC::Watch(eid); });
+    bool arrived = false, there = false;
+    const bool decided = WaitGT("the copy's frames after the last pose", kStepSec, [&] {
+        coop::element::Npc* const el = coop::element::NpcMirrors().Get(eid);
+        ue_wrap::FVector at{};
+        arrived = el && el->Reached() && PlaceOf(eid, at);
+        if (arrived) there = Near(at, to);
+        return arrived || PC::Watched().offered >= kApplyBy;
+    });
+    OnGT([&] { PC::Watch(0); });
+    if (!decided) return;
+    RV::Say(kTag, there ? RV::Outcome::Pass : RV::Outcome::Fail, "%s, and %s", walks,
+            there      ? "the copy stands at the host's last place"
+            : arrived  ? "the copy does not stand at the host's last place"
+                       : "a skipped move never landed");
+}
+
 void RunClient() {
     if (!WaitGT("this client's join complete", 480, [] {
             return harness::session_runtime::Session().connected() && coop::net_pump::HasAnnouncedWorldReady() &&
@@ -198,57 +257,59 @@ void RunClient() {
         return;
     PS::Mark("client_ready");
     uint32_t eid = 0;
-    PC::Counts close, distant;
-    if (!CountWalk("near", "near_counted", eid, close) || !CountWalk("far", "far_counted", eid, distant)) return;
-    PC::Counts zoomed, through;
-    bool looked = false;
-    OnGT([&] { looked = E::SetLockedFov(E::GetController(coop::players::Registry::Get().Local()), kZoomDeg); });
-    const bool zoomRead = looked && CountWalk("zoom", "zoom_counted", eid, zoomed);
-    OnGT([&] {
-        void* const me = coop::players::Registry::Get().Local();
-        void* const pc = E::GetController(me);
-        coop::element::Npc* const el = coop::element::NpcMirrors().Get(eid);
-        looked = E::SetLockedFov(pc, 0.f) && el && E::SetViewTargetWithBlend(pc, el->LiveActor(), 0.f);
-    });
-    const bool throughRead = zoomRead && looked && CountWalk("through", "through_counted", eid, through);
-    OnGT([&] {
-        void* const me = coop::players::Registry::Get().Local();
-        E::SetViewTargetWithBlend(E::GetController(me), me, 0.f);
-    });
-    if (!throughRead || zoomed.offered < 50 || through.offered < 50) {
-        RV::Say(kTag, RV::Outcome::Invalid, "the view was not changed or its frames did not read (%u zoomed, %u from the copy)",
-                zoomed.offered, through.offered);
-        PS::Mark("judged", "invalid");
+    PC::Counts close, distant, zoomed, through;
+    if (!CountWalk("near", "near_counted", eid, close) || !Judged("near", close, close.due == close.offered)) return;
+    if (!CountWalk("far", "far_counted", eid, distant) || !Judged("far", distant, distant.due * 3 <= distant.offered))
         return;
+    {
+        const ViewBack viewBack;
+        bool looked = false;
+        OnGT([&] { looked = E::SetLockedFov(E::GetController(coop::players::Registry::Get().Local()), kZoomDeg); });
+        if (!looked) {
+            RV::Say(kTag, RV::Outcome::Invalid, "the view could not be zoomed");
+            return;
+        }
+        if (!CountWalk("zoom", "zoom_counted", eid, zoomed) || !Judged("zoom", zoomed, zoomed.due == zoomed.offered))
+            return;
+        OnGT([&] {
+            void* const pc = E::GetController(coop::players::Registry::Get().Local());
+            coop::element::Npc* const el = coop::element::NpcMirrors().Get(eid);
+            looked = E::SetLockedFov(pc, 0.f) && el && E::SetViewTargetWithBlend(pc, el->LiveActor(), 0.f);
+        });
+        if (!looked) {
+            RV::Say(kTag, RV::Outcome::Invalid, "the view could not be taken to the copy's place");
+            return;
+        }
+        if (!CountWalk("through", "through_counted", eid, through) ||
+            !Judged("through", through, through.due == through.offered))
+            return;
     }
     std::string text;
     ue_wrap::FVector to{};
-    if (!PS::AwaitText("stopped", text, kStepSec)) return;
-    if (std::sscanf(text.c_str(), "%f %f %f", &to.X, &to.Y, &to.Z) != 3 || close.offered < 50 || distant.offered < 50) {
-        RV::Say(kTag, RV::Outcome::Invalid, "the host's last place or the frames (%u near, %u far) did not read", close.offered,
-                distant.offered);
-        PS::Mark("judged", "invalid");
+    if (!AwaitHost("stopped", text)) return;
+    if (std::sscanf(text.c_str(), "%f %f %f", &to.X, &to.Y, &to.Z) != 3) {
+        RV::Say(kTag, RV::Outcome::Invalid, "the host's last place did not read");
         return;
     }
-    const bool there = WaitGT("the copy at the host's place", kJudgeSec, [&] {
-        ue_wrap::FVector at{};
-        return PlaceOf(eid, at) && Near(at, to);
-    }, true);
-    const bool ok = close.due == close.offered && distant.due * 3 <= distant.offered && there &&
-                    zoomed.due == zoomed.offered && through.due == through.offered;
-    RV::Say(kTag, ok ? RV::Outcome::Pass : RV::Outcome::Fail,
-            "the near copy was moved on %u of %u frames, the far one on %u of %u, on %u of %u through a zoom and on %u "
-            "of %u seen from its place, and it %s at the host's last place", close.due, close.offered, distant.due,
-            distant.offered, zoomed.due, zoomed.offered, through.due, through.offered, there ? "stands" : "does not stand");
-    PS::Mark("judged", ok ? "pass" : "fail");
+    char walks[192];
+    std::snprintf(walks, sizeof(walks), "the near copy was moved on %u of %u frames, the far one on %u of %u, on %u of "
+                  "%u through a zoom and on %u of %u seen from its place", close.due, close.offered, distant.due,
+                  distant.offered, zoomed.due, zoomed.offered, through.due, through.offered);
+    JudgeStand(eid, to, walks);
 }
 
 }  // namespace
 
 DWORD WINAPI Thread(LPVOID /*arg*/) {
     if (!PS::Begin(kTag)) return 0;
-    if (harness::autotest::IsClientRole()) RunClient();
-    else RunHost();
+    // Each peer says when it has ended, however it ended: the other waits out no bound after it.
+    if (harness::autotest::IsClientRole()) {
+        RunClient();
+        PS::Mark("judged");
+    } else {
+        RunHost();
+        PS::Mark("host_over");
+    }
     return 0;
 }
 

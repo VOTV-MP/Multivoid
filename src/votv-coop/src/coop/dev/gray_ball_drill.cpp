@@ -7,6 +7,8 @@
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/restore_vitals.h"
 #include "coop/dev/spawn_npc.h"
+#include "coop/element/mirror_managers.h"
+#include "coop/element/npc.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -30,6 +32,7 @@
 #include <cstdint>
 #include <cstdio>
 #include <string>
+#include <vector>
 
 namespace coop::dev::gray_ball_drill {
 namespace {
@@ -48,8 +51,10 @@ constexpr int kTagTalk = 0x4742544B;   // 'GBTK'
 
 constexpr const char* kVerdict = "gray-ball";
 constexpr const char* kHead    = "[GRAY-BALL-DRILL] ";
-constexpr uint64_t kWatchMs = 40000;    // past the ball's 30 s, the longest wait between two sounds
 constexpr uint64_t kEarlyMs = 3000;    // under the shortest wait, 5 s: a sound by then was made at the birth
+// The host's own hums at which a copy still short of its sounds is judged: a hum waits 5 to 10 s, so the seventh is past
+// 35 s, later than any copy's second hum (20 s) and first chatter (30 s). The host's ball chatters from its brain too.
+constexpr unsigned kHostHums = 7;
 constexpr float kBeside     = 2500.f;   // cm from slot 1, one creature on each side
 constexpr float kUp         = 150.f;
 constexpr uint64_t kBoundMs = 240000;   // any wait; past it the run says INVALID
@@ -64,6 +69,7 @@ Step g_step = Step::Arm;
 uint64_t g_stepMs = 0, g_vitalsMs = 0;
 unsigned g_hums = 0, g_talks = 0;   // the sound events that ran on this machine
 int g_early = -1;                   // CLIENT: how many of them by kEarlyMs
+bool g_toldEnough = false;          // HOST: its own counts have been said
 bool g_watchTried = false;
 
 void Next(Step s) { g_step = s; g_stepMs = ::GetTickCount64(); }
@@ -79,6 +85,15 @@ void* One(const wchar_t* cls) {
 }
 void* Gray() { return One(name::NpcClass_GrayTest); }
 void* Ball() { return One(name::NpcClass_TentacleBall); }
+
+// CLIENT: whether this copy is installed. A copy's set-up runs within its install, so an installed one is set up.
+bool Mirrored(void* actor) {
+    static std::vector<coop::element::Npc*> all;
+    coop::element::NpcMirrors().Snapshot(all);
+    for (coop::element::Npc* el : all)
+        if (el && el->GetActor() == actor) return true;
+    return false;
+}
 
 bool OnArm(void* creature) {
     void* const mesh = ue_wrap::creature_body::ComponentOf(creature, L"Mesh");
@@ -145,7 +160,20 @@ void HostTick(coop::net::Session* s) {
         return;
     }
     if (DC::SeenRestOf(W("c1 saw="), &rest)) return HostJudges(rest);
+    if (!g_toldEnough && g_hums >= kHostHums) {
+        g_toldEnough = true;
+        DC::Say(W("host heard enough"));
+    }
     if (InStep() > kBoundMs) HostEnds(RV::Outcome::Invalid, "the client never reported");
+}
+
+// CLIENT: what stands and was heard goes to the host, which judges it.
+void Report() {
+    if (g_early < 0) g_early = static_cast<int>(g_hums + g_talks);
+    const std::string seen = Seen() + " " + std::to_string(g_early);
+    UE_LOGI("%sclient: gray on arm, hums, ball on arm, talks, at birth = %s", kHead, seen.c_str());
+    DC::Say(W("c1 saw=" + seen));
+    Next(Step::Done);
 }
 
 void ClientTick(uint8_t me) {
@@ -155,16 +183,19 @@ void ClientTick(uint8_t me) {
         s_said = true;
         DC::Say(W("c1 ready"));
     }
+    void* const g = Gray();
+    void* const b = Ball();
     if (g_step == Step::Arm) {
-        if (Gray() && Ball()) Next(Step::Watch);
+        if (!g || !b || !Mirrored(g) || !Mirrored(b)) return;
+        Next(Step::Watch);
+        if (!OnArm(g) || !OnArm(b)) Report();   // off its arm after its set-up: nothing later changes that
         return;
     }
+    // The first kEarlyMs are the birth: a sound in them is said at once.
+    if (g_early < 0 && InStep() < kEarlyMs && g_hums + g_talks > 0) return Report();
     if (g_early < 0 && InStep() >= kEarlyMs) g_early = static_cast<int>(g_hums + g_talks);
-    if (InStep() < kWatchMs) return;
-    const std::string seen = Seen() + " " + std::to_string(g_early);
-    UE_LOGI("%sclient: gray on arm, hums, ball on arm, talks, at birth = %s", kHead, seen.c_str());
-    DC::Say(W("c1 saw=" + seen));
-    Next(Step::Done);
+    const bool heard = g_early == 0 && g_hums >= 2 && g_talks >= 1;
+    if (heard || !g || !b || DC::SeenHas(W("host heard enough"))) Report();
 }
 
 }  // namespace
@@ -189,6 +220,7 @@ void OnDisconnect() {
     g_stepMs = 0;
     g_hums = g_talks = 0;
     g_early = -1;
+    g_toldEnough = false;
 }
 
 }  // namespace coop::dev::gray_ball_drill

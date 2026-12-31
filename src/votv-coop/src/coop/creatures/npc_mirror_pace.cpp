@@ -4,7 +4,9 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/player/players_registry.h"
 
+#include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <chrono>
@@ -27,6 +29,12 @@ bool Off() {
     return off;
 }
 
+// The drill's second red arm: the pace is measured from this player's body, and a zoom counts for nothing.
+bool FromBody() {
+    static const bool fromBody = coop::config::ResolveFlag(coop::config_registry::rows::npc_pace_from_body);
+    return fromBody;
+}
+
 uint32_t EveryFor(const ue_wrap::FVector& at) {
     if (!g_haveView || Off()) return 1;
     const float dx = at.X - g_eye.X, dy = at.Y - g_eye.Y, dz = at.Z - g_eye.Z;
@@ -46,6 +54,12 @@ void BeginFrame() {
         const float t = std::tan(fov * kHalfToRad), nearer = t < 1.f ? t * t : 1.f;
         g_near2 = kNearCm * kNearCm / nearer;
         g_far2 = kFarCm * kFarCm / nearer;
+    }
+    if (FromBody()) {
+        void* const body = coop::players::Registry::Get().Local();
+        g_haveView = body && ue_wrap::engine::TryGetActorLocation(body, g_eye);
+        g_near2 = kNearCm * kNearCm;
+        g_far2 = kFarCm * kFarCm;
     }
     if (g_watched) g_began = std::chrono::steady_clock::now();
 }

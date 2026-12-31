@@ -33,6 +33,7 @@
 #include <cmath>
 #include <sstream>
 #include <string>
+#include <utility>
 
 namespace coop::dev::rows_drill::detail {
 namespace {
@@ -127,6 +128,16 @@ std::string See() {
     });
 }
 
+// One read of whether `mesh` was drawn of late, this player then turned to `at` for the next. False when it did not
+// run.
+bool ReadDrawnAndFace(void* control, void* mesh, const FVector& at, bool& drawn) {
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(mesh), L"WasRecentlyRendered"));
+    if (!f.valid() || !f.Set<float>(L"Tolerance", 0.2f) || !ue_wrap::Call(mesh, f)) return false;
+    drawn = f.Get<bool>(L"ReturnValue");
+    E::SetControlRotation(control, coop::director::LookAt(E::GetCameraLocation(), at));
+    return true;
+}
+
 // This player looks at the Krampus's copy until its mesh is drawn on this screen. The mesh shows to its owner alone, so one
 // faced for 50 reads and never drawn is a FAIL while this player is not its owner, and else was only out of sight.
 std::string Drawn() {
@@ -139,11 +150,10 @@ std::string Drawn() {
         void* const control = me ? E::GetController(me) : nullptr;
         FVector at{};
         if (!mesh || !control || !E::TryGetActorLocation(copy, at)) return std::string();
-        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(mesh), L"WasRecentlyRendered"));
-        if (!f.valid() || !f.Set<float>(L"Tolerance", 0.2f) || !ue_wrap::Call(mesh, f))
+        bool drawn = false;
+        if (!ReadDrawnAndFace(control, mesh, at, drawn))
             return std::string("INVALID the mesh's WasRecentlyRendered did not run");
-        if (faced > 0 && f.Get<bool>(L"ReturnValue")) return std::string("ok");
-        E::SetControlRotation(control, coop::director::LookAt(E::GetCameraLocation(), at));
+        if (faced > 0 && drawn) return std::string("ok");
         if (++faced > kReads && Property(copy, L"Owner") != me)
             return TU::Text("FAIL the guest faced the krampus for %d reads and it was never drawn: it is not its owner", kReads);
         return std::string();
@@ -381,8 +391,26 @@ bool Joined() {
     return ST::GuestReady() && coop::npc_adoption::GhostSweepDone();
 }
 
+// Whether `copy` is drawn on this screen by now, `me` turned to it since the first read (`faced`).
+bool DrawnByNow(void* copy, void* me, bool& faced) {
+    void* const mesh = Property(copy, L"Mesh");
+    void* const control = me ? E::GetController(me) : nullptr;
+    FVector at{};
+    bool drawn = false;
+    if (!mesh || !control || !E::TryGetActorLocation(copy, at) || !ReadDrawnAndFace(control, mesh, at, drawn))
+        return false;
+    return std::exchange(faced, true) && drawn;
+}
+
+// The joiner's Krampus stands, its set-up has run, and it is another player's: that cannot change any more.
+bool KrampusIsAnothers() {
+    void* const krampus = ST::MirrorOf(kClass[kKrampus].cls);
+    return krampus && NB::SetUps(kClass[kKrampus].row) > 0 &&
+           Property(krampus, L"Owner") != coop::players::Registry::Get().Local();
+}
+
 // What a joiner must have of the four creatures that stood before it joined: empty once all of it holds.
-std::string Missing() {
+std::string Missing(bool& faced) {
     std::string out;
     bool hidden = true, inGround = false;
     void* const funguy = ST::MirrorOf(kClass[kFunguy].cls);
@@ -391,7 +419,12 @@ std::string Missing() {
     int32_t type = -2;
     if (!ReadInt(ST::MirrorOf(kClass[kAntibreather].cls), L"mouthshroomType", type) || type != kMushroom)
         out += " the antibreather's mushroom;";
-    if (!ST::MirrorOf(kClass[kKrampus].cls) || !SawKrampusHint()) out += " the Krampus and its hint;";
+    void* const krampus = ST::MirrorOf(kClass[kKrampus].cls);
+    void* const me = coop::players::Registry::Get().Local();
+    if (!krampus || !SawKrampusHint())
+        out += " the Krampus and its hint;";
+    else if (!DrawnByNow(krampus, me, faced))
+        out += " the Krampus on this screen;";
     if (!ST::MirrorOf(kClass[kSlither].cls)) out += " the goreSlither;";
     for (const Cls c : {kKrampus, kFunguy, kSlither, kAntibreather})
         if (NB::SetUps(kClass[c].row) == 0) out += TU::Text(" %ls set up;", kClass[c].cls);
@@ -445,8 +478,10 @@ void RunThird() {
         return;
     }
     std::string missing;
+    bool faced = false;
     const std::string said = Watched("", 120, [&] {
-        missing = Missing();
+        if (KrampusIsAnothers()) return std::string("FAIL the joiner's Krampus is another player's");
+        missing = Missing(faced);
         return missing.empty() ? std::string("ok") : std::string();
     });
     const std::string answer = said == "INVALID " ? "INVALID the joiner never had:" + missing : said;

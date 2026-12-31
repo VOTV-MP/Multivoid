@@ -43,6 +43,9 @@ public:
     // The newest pose's position, where the mirror is heading.
     const ue_wrap::FVector& TargetPosition() const { return targetPos_; }
 
+    // CLIENT mirror: the interpolation has arrived and no change waits for a frame that applies it.
+    bool Reached() const { return !dirty_ && !window_.IsOpen(); }
+
     // CLIENT mirror: the place this copy is shown at, as its drive last advanced it. False before its first pose. Game
     // thread only.
     bool TryGetShownPosition(ue_wrap::FVector& out) const {
