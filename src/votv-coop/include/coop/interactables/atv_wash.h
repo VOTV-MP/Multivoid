@@ -5,9 +5,10 @@
 // lowers it in one body, ATV_C::cleanSponge. A machine that does not sync the ATV sends what that body took off: a client
 // asks the host, which judges the sender (its world, the tool in its hand, its reach) and lowers its own copy, or hands the
 // fall to the client that syncs the ATV; the host's own wash of an ATV a client syncs goes to that client the same way.
-// The syncer's block then carries the result to all. A client whose wash the host refuses is told the dirt the host's copy
-// holds and writes it back. Falls add up until they pass the block's own dirt step, so a spray's many small drops are a few
-// messages, and no timer runs. docs/vehicles.md carries the lane.
+// The syncer's block then carries the result to all. A client whose wash the host judges and refuses is told the dirt the
+// host's copy holds and writes it back; a malformed or over-budget ask gets no answer, and a client that took the ATV over
+// while the answer was on its way keeps its own lowered dirt. Falls add up until they pass the block's own dirt step, so a
+// spray's many small drops are a few messages, and no timer runs. docs/vehicles.md carries the lane.
 
 #pragma once
 

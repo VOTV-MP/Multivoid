@@ -96,8 +96,8 @@ turn a divergence into an item loss the host persists. The mirror's own accrual 
 overwrite never races an irreversible act. A wash is the one act of a player that lowers the body's dirt
 (`ATV_C::cleanSponge`: a sponge's stroke, a pressure washer's drop), so a machine that does not sync the ATV sends what its
 body took off (`AtvWash`, `coop/interactables/atv_wash`): the host judges a client's by the tool in its hand and its reach and
-lowers its own copy, or hands the fall to the client that syncs the ATV. A client whose wash the host refuses is told the
-dirt of the host's copy and writes it back, unless it syncs that ATV itself. The battery is the host's (below), and its
+lowers its own copy, or hands the fall to the client that syncs the ATV. A client whose wash the host judges and refuses is
+told the dirt of the host's copy and writes it back, unless it syncs that ATV itself. The battery is the host's (below), and its
 charge rides the condition block, up to the next tenth, under fuel's rule: the driver's copy alone drains by driving, the host
 takes its lower charge from an acked block and re-sends its own copy's charge, and a block neither fits a battery nor takes one out.
 
@@ -333,7 +333,7 @@ copy and returns with the next block. `[?]` Read from the code, not measured.
 | `AtvAnswer` | the host to the asking client | the verdict on one request, with the seat and the syncer the host holds and, for a passenger request, its seat |
 | `AtvExplodeRequest` | a client to the host | the ATV the client syncs that exploded, by key, and whether the story event's trap fell in that frame; the host blasts at the ATV's own `tp` |
 | `AtvPartIntent` | a client to the host | one piece of work on an ATV's wheels or spare: a wheel unbolted, a held wheel fitted or stowed as the spare, the spare taken; with the held wheel's scalars |
-| `AtvWash` | a client to the host; the host to the ATV's syncer or to a refused asker | what a sponge or a pressure washer took off an ATV's body dirt, by key; to a refused asker, the dirt the host's copy holds |
+| `AtvWash` | a client to the host; the host to the ATV's syncer or to a refused asker | what a sponge or a pressure washer took off an ATV's body dirt, by key; to an asker it judged and refused, the dirt the host's copy holds |
 | `AtvSpawnAsk` | a client to the host | the place and yaw of the ATV the client's spawn menu made, and whether it is the witch broom |
 | `AtvSpawn`, `AtvDestroy` | the host to all | an ATV's key, class and pose; its teardown |
 | `AtvSetComplete` | the host to a joiner | the count of distinct keys its connect snapshot named |

@@ -1666,8 +1666,8 @@ enum class ReliableKind : uint16_t {
 
     // CLIENT->HOST: what this client's sponge or pressure washer took off the dirt of an ATV it does not sync
     // (coop/interactables/atv_wash). The host judges it and lowers its own copy; HOST->CLIENT, to the ATV's syncer alone,
-    // when a client syncs it: a client's wash the host passed, or the host's own; to a client whose wash it refused, the
-    // dirt its own copy holds. Not pre-world. AtvWashPayload.
+    // when a client syncs it: a client's wash the host passed, or the host's own; to a client whose wash it judged and
+    // refused, the dirt its own copy holds. Not pre-world. AtvWashPayload.
     AtvWash = 641,
     // How clean a sink, a toilet or a shower is (coop/interactables/surface_wash). CLIENT->HOST: what this client's own body
     // changed, above 0 a wash, below 0 a toilet's use, which the host judges; HOST->CLIENT: the value the host holds. Never

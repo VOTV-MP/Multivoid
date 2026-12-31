@@ -183,6 +183,7 @@ void OnWash(coop::net::Session& session, const coop::net::AtvWashPayload& payloa
     const std::wstring key = coop::net::StringFromWireKey(payload.key);
     if (!host && payload.what == coop::net::kAtvWashDirt) return TakeHostDirt(key, payload.fall);
     const char* why = nullptr;
+    bool judged = false;   // HOST: the ask got past its shape and its pace, to be judged
     float left = 0.f;
     coop::element::IntentSubject subject{};
     coop::atv_sync::TableView view{};
@@ -193,6 +194,7 @@ void OnWash(coop::net::Session& session, const coop::net::AtvWashPayload& payloa
     } else if (!coop::atv_sync::ReadTable(key, view) || !view.actor) {
         why = "no live ATV by that key";
     } else if (host) {
+        judged = true;
         coop::hand_item::ApplyOwedNow(session, senderSlot);  // the hand the wash was made with
         const bool sponge = HI::HeldClassIsA(senderSlot, kSpongeCls);
         const bool spray = !sponge && HI::HeldClassIsA(senderSlot, kSprayCls);
@@ -218,7 +220,7 @@ void OnWash(coop::net::Session& session, const coop::net::AtvWashPayload& payloa
     }
     if (!why && !Lower(view.actor, key, payload.fall, left)) why = "the ATV's condition does not read or write";
     if (why) {
-        if (host) TellDirt(session, senderSlot, key);
+        if (judged) TellDirt(session, senderSlot, key);
         const uint32_t n = ++g_refused;
         if ((n & (n - 1)) == 0)
             UE_LOGI("atv_wash: DENY slot=%u '%ls' -- %s (%.0f uu of %.0f, #%u)", static_cast<unsigned>(senderSlot), key.c_str(), why,
