@@ -18,6 +18,8 @@
 #include "coop/session/world_load_episode.h"
 
 #include "ue_wrap/actors/item_spawn.h"
+#include "ue_wrap/actors/nail.h"         // ReadRelativeTransform: it takes any actor
+#include "ue_wrap/actors/prop_flags.h"   // CallSetPropProps
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
@@ -66,12 +68,18 @@ constexpr int      kN         = static_cast<int>(sizeof(kClasses) / sizeof(kClas
 constexpr uint64_t kBoundMs   = 120000;  // any step to its event; past it the run says INVALID
 constexpr uint64_t kGlueMs    = 40000;  // the patties' glue: what is not glued by then is not glued
 constexpr uint64_t kNudgeMs   = 15000;  // a patty not glued by then is laid again, lower, at rest
-constexpr uint32_t kLandTicks = 180;    // laid containers to the patties: landed, their tick on (0.5 s after begin play)
+constexpr uint32_t kLandTicks = 180;    // laid containers to the patties: their tick on (0.5 s after begin play)
 constexpr int      kRestTicks = 90;     // a moved container at rest this long has run its own tick there since
 constexpr float    kGridCm    = 160.f;  // the containers' spacing
 constexpr float    kAheadCm   = 350.f;  // the grid's first row before the puppet
 constexpr float    kMoveCm    = 100.f;  // the host's move of each container
 constexpr float    kOverCm    = 45.f;   // a patty this near its container's centre (in plan) lies in it
+constexpr float    kPlaceCm   = 10.f;   // a client's patty this near the host's place, in the container's frame, is on it
+// One patty is laid this far off its container and teleported in with the nudge, a move nothing streams: its copy on the
+// client stays behind, so the client has it in place only by the host's word.
+constexpr int      kFar       = 12;     // the scrapbox, the widest of them
+constexpr float    kFarCm     = 300.f;
+constexpr int      kPlacesPerLine = 6;  // a chat line holds this many places
 
 enum class Arm : uint8_t { Off, Run, Join };
 Arm Mode() {
@@ -89,6 +97,7 @@ void*    g_box[kN] = {};
 void*    g_patty[kN] = {};
 uint32_t g_eid[kN] = {};  // CLIENT: the host's containers, by element id
 bool     g_nudged = false;
+FVector  g_off{};                           // HOST: from the far patty's container to where it is laid
 bool     g_watched = false;                 // CLIENT: the witness's watch is in
 std::atomic<bool>     g_count{false};       // CLIENT: from the drill's start, a bucket's run bodies are counted
 std::atomic<uint32_t> g_bucketRan{0};
@@ -164,6 +173,57 @@ bool Over(void* item, void* box) {
            std::sqrt((q.X - b.X) * (q.X - b.X) + (q.Y - b.Y) * (q.Y - b.Y)) <= kOverCm;
 }
 
+// A glued patty's place in its container's frame: its root's relative location.
+bool PlaceOf(void* patty, FVector& out) {
+    ue_wrap::FRotator rot{};
+    return ue_wrap::nail::ReadRelativeTransform(patty, out, rot);
+}
+
+// HOST: the places of the patties glued now, a few to a line.
+void SayPlaces() {
+    std::string line;
+    int said = 0;
+    for (int i = 0; i < kN; ++i) {
+        FVector p{};
+        if (!GluedTo(g_patty[i], g_box[i]) || !PlaceOf(g_patty[i], p)) continue;
+        char one[48];
+        std::snprintf(one, sizeof(one), "%d:%.0f,%.0f,%.0f;", i, p.X, p.Y, p.Z);
+        line += one;
+        if (++said % kPlacesPerLine == 0) {
+            DC::Say(std::string(kHead) + "host places " + line);
+            line.clear();
+        }
+    }
+    if (!line.empty()) DC::Say(std::string(kHead) + "host places " + line);
+}
+
+// CLIENT: the mask of the containers whose patty, glued here, stands on none of the host's places said for it; `compared`
+// gets the ones a place was said for at all.
+uint32_t Astray(uint32_t glued, void* const (&boxes)[kN], const std::vector<void*>& patties, uint32_t& compared) {
+    std::vector<std::string> lines;
+    DC::SeenRestsOf(std::string(kHead) + "host places ", &lines);
+    uint32_t off = 0;
+    for (const std::string& l : lines) {
+        for (const char* c = l.c_str(); *c;) {
+            int i = -1, used = 0;
+            FVector at{};
+            if (std::sscanf(c, "%d:%f,%f,%f;%n", &i, &at.X, &at.Y, &at.Z, &used) != 4 || used == 0) break;
+            c += used;
+            if (i < 0 || i >= kN || !(glued >> i & 1u)) continue;
+            compared |= 1u << i;
+            bool on = false;
+            for (void* p : patties) {
+                FVector q{};
+                if (!GluedTo(p, boxes[i]) || !PlaceOf(p, q)) continue;
+                const float dx = q.X - at.X, dy = q.Y - at.Y, dz = q.Z - at.Z;
+                on = on || std::sqrt(dx * dx + dy * dy + dz * dz) <= kPlaceCm;
+            }
+            if (!on) off |= 1u << i;
+        }
+    }
+    return off;
+}
+
 // The glued set as a mask; the client says its own as "glued=<mask>".
 uint32_t g_hostGlued = 0;
 
@@ -191,7 +251,11 @@ void HostTick(coop::net::Session* s) {
             const FVector p{at.X + fx * ahead - fy * side, at.Y + fy * ahead + fx * side, at.Z + 20.f};
             g_box[i] = ue_wrap::item_spawn::Spawn(kClasses[i], p);
             laid += g_box[i] ? 1 : 0;
+            // Held where it is laid: a container that rolls away costs the run the time it coasts.
+            if (g_box[i] && !ue_wrap::prop::CallSetPropProps(g_box[i], false, true, false, false))
+                UE_LOGW("%shost: container %s could not be held", kHead, Short(i).c_str());
         }
+        g_off = FVector{fx * kFarCm, fy * kFarCm, 0.f};
         UE_LOGI("%shost: laid %d of %d containers before %s", kHead, laid, kN, join ? "the host" : "slot 1");
         if (laid == 0) { HostEnds(RV::Outcome::Invalid, "no container spawned"); return; }
         Next(Step::Land);
@@ -203,7 +267,8 @@ void HostTick(coop::net::Session* s) {
         for (int i = 0; i < kN; ++i) {
             FVector o{}, ext{};
             if (!g_box[i] || !R::IsLive(g_box[i]) || !E::GetActorBounds(g_box[i], true, o, ext)) continue;
-            g_patty[i] = ue_wrap::item_spawn::Spawn(kPatty, FVector{o.X, o.Y, o.Z + ext.Z + 8.f});
+            const FVector off = i == kFar ? g_off : FVector{};
+            g_patty[i] = ue_wrap::item_spawn::Spawn(kPatty, FVector{o.X + off.X, o.Y + off.Y, o.Z + ext.Z + 8.f});
             dropped += g_patty[i] ? 1 : 0;
         }
         UE_LOGI("%shost: a patty dropped over %d containers", kHead, dropped);
@@ -238,6 +303,10 @@ void HostTick(coop::net::Session* s) {
         UE_LOGI("%shost: glued mask=%x; not glued here: %s", kHead, glued, none.empty() ? "none" : none.c_str());
         const std::string lacking = Lacking(glued);
         if (!lacking.empty()) { HostEnds(RV::Outcome::Invalid, "not glued on the host: " + lacking); return; }
+        if (!(glued >> kFar & 1u)) {
+            HostEnds(RV::Outcome::Invalid, "the patty brought from 3 m off is not glued on the host");
+            return;
+        }
         for (int i = 0; i < kN; ++i) {
             FVector p{};
             if (glued >> i & 1u && At(g_box[i], p)) E::SetActorLocation(g_box[i], FVector{p.X, p.Y + kMoveCm, p.Z + 2.f});
@@ -276,6 +345,7 @@ void HostTick(coop::net::Session* s) {
             }
             line += (i ? "," : "") + std::to_string(eid);
         }
+        SayPlaces();   // ahead of the eids, so the client has them when it reads
         DC::Say(line);
         Next(Step::Await);
         return;
@@ -283,8 +353,9 @@ void HostTick(coop::net::Session* s) {
     case Step::Await: {
         std::string rest;
         if (DC::SeenRestOf(std::string(kHead) + "c1 exit ", &rest)) {
-            unsigned cg = 0, cn = 0;
-            const bool read = std::sscanf(rest.c_str(), "glued=%x over=%x", &cg, &cn) == 2;
+            unsigned cg = 0, cn = 0, ca = 0, cp = 0;
+            const bool read =
+                std::sscanf(rest.c_str(), "glued=%x over=%x astray=%x compared=%x", &cg, &cn, &ca, &cp) == 4;
             // Judged against the host's glue as it stands now: a container the move woke let go on the host too.
             uint32_t now = 0, over = 0;
             for (int i = 0; i < kN; ++i)
@@ -292,22 +363,29 @@ void HostTick(coop::net::Session* s) {
                     now |= 1u << i;
                     if (Over(g_patty[i], g_box[i])) over |= 1u << i;
                 }
-            const uint32_t lost = (now & ~cg) | (over & ~cn), extra = cg & ~now;
+            const uint32_t lost = (now & ~cg) | (over & ~cn), extra = cg & ~now, astray = now & ca;
             std::string why = "host glued " + std::to_string(Count(g_hostGlued)) + " of " + std::to_string(kN) + ", " +
                               std::to_string(Count(now)) + " after the move (" + std::to_string(Count(over)) +
                               " over their middle); the client's copies: " + std::to_string(Count(now & cg)) +
                               " glued, " + std::to_string(Count(over & cn)) + " over their middle";
-            std::string miss, more;
+            std::string miss, more, off;
             for (int i = 0; i < kN; ++i) {
                 if (lost >> i & 1u) miss += (miss.empty() ? "" : ",") + Short(i);
                 if (extra >> i & 1u) more += (more.empty() ? "" : ",") + Short(i);
+                if (astray >> i & 1u) off += (off.empty() ? "" : ",") + Short(i);
             }
+            if (!off.empty()) why += "; off the host's place on the client: " + off;
             if (!miss.empty()) why += "; lost on the client: " + miss;
             if (!more.empty()) why += "; glued on the client alone: " + more;
             const std::string lacking = Lacking(now);
             if (!lacking.empty()) why += "; not glued on the host after the move: " + lacking;
-            const RV::Outcome o = !read || lost || extra ? RV::Outcome::Fail
-                                  : lacking.empty() ? RV::Outcome::Pass : RV::Outcome::Invalid;
+            const bool far3m = (now >> kFar & 1u) != 0;   // without the far patty no place was proven
+            if (!far3m) why += "; the patty brought from 3 m off let go on the host";
+            const uint32_t unsaid = now & cg & ~cp;
+            if (unsaid) why += "; the client compared no place for " + std::to_string(Count(unsaid)) + " of them";
+            const bool proven = far3m && !unsaid;
+            const RV::Outcome o = !read || lost || extra || astray ? RV::Outcome::Fail
+                                  : lacking.empty() && proven ? RV::Outcome::Pass : RV::Outcome::Invalid;
             HostEnds(o, why + " (" + rest + ")");
         } else if (DC::SeenRestOf(std::string(kHead) + "c1 done ", &rest)) {
             HostEnds(RV::Outcome::Invalid, "client: " + rest);
@@ -373,7 +451,9 @@ void ClientTick() {
                 if (Over(p, boxes[i])) over |= 1u << i;
             }
         char line[64];
-        std::snprintf(line, sizeof(line), "exit glued=%x over=%x", glued, over);
+        uint32_t compared = 0;
+        const uint32_t astray = Astray(glued, boxes, patties, compared);
+        std::snprintf(line, sizeof(line), "exit glued=%x over=%x astray=%x compared=%x", glued, over, astray, compared);
         ClientSays(line);
         Next(Step::Done);
         return;

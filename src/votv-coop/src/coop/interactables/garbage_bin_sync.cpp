@@ -177,13 +177,19 @@ bool CallProp(void* prop, const wchar_t* fn, void (*fill)(ue_wrap::ParamFrame&))
     return ue_wrap::Call(prop, pf);
 }
 
+// [dev] garbage_bin_place_off, the open container drill's red: a copy is glued where it stands, as with no place said.
+bool PlaceOff() {
+    static const bool v = coop::config::ResolveFlag(coop::config_registry::rows::garbage_bin_place_off);
+    return v;
+}
+
 // The container's own glue (glueInside): the prop frozen by its setPropProps, then attached -- at the host's place in the
 // container's frame, or where it stands when the host said none. The first few are said with what each call answered and
 // the parent the prop reads back, so the rig shows a glue that did not hold.
 void Glue(void* bin, void* item, const Place& at) {
     coop::copy_lock::Unlock(item, "a bin glues it");
     const bool frozen = ue_wrap::prop::CallSetPropProps(item, false, true, false, false);
-    const bool attached = at.placed ? ue_wrap::nail::AttachToWithRelative(item, bin, at.loc, at.rot)
+    const bool attached = at.placed && !PlaceOff() ? ue_wrap::nail::AttachToWithRelative(item, bin, at.loc, at.rot)
                                     : ue_wrap::engine::AttachActorToActorKeepWorld(item, bin, true);
     static int s_said = 0;
     if (s_said >= 5) return;
@@ -199,7 +205,7 @@ void Glue(void* bin, void* item, const Place& at) {
 // host's state still lists it until the take arrives there.
 constexpr float kPlaceSlackCm = 5.f;
 bool Astray(void* bin, void* item, const Place& at) {
-    if (!at.placed) return false;
+    if (!at.placed || PlaceOff()) return false;
     void* parent = nullptr;
     ue_wrap::FVector loc{};
     ue_wrap::FRotator rot{};
