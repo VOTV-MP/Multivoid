@@ -3,9 +3,9 @@
 //
 // Each ask waits in its sender's queue (one per kind, in the sender's PerSlotState, so it clears with the occupant) and is
 // served one head a frame at the lane's budget, as coop/props/prop_switch_sync does. The judge checks that the sender is
-// alive, that the wire or the ends resolve, that a draw's sender holds the wire tool (a cut needs none: it is the wire's own
-// menu action), and the sender's reach (IntentTarget::ForClientIntent): a sender with no body
-// here yet waits at its queue head, every other miss refuses. The host runs the verb inside the asker's
+// alive, that the wire or the ends resolve, that a draw's ends lie on their actors and its sender holds the wire tool (a
+// cut needs none: it is the wire's own menu action), and the sender's reach (IntentTarget::ForClientIntent): a sender with
+// no body here yet waits at its queue head, every other miss refuses. The host runs the verb inside the asker's
 // requester-feedback scope, and its result reaches every peer by the lane's own words (WireBorn, WireCut). A refusal is
 // counted by reason and said once per sender per kRefusalSayMs; a cut of a wire the host no longer has is answered with
 // that cut, and every other but a field out of range with the game's use_deny.
@@ -21,9 +21,12 @@
 #include "coop/player/hand_history.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
+#include "coop/props/actor_frame.h"
 #include "coop/requester_feedback/requester_feedback.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/engine/engine.h"
 
+#include <cmath>
 #include <utility>
 
 namespace coop::wire_sync {
@@ -49,14 +52,16 @@ const char* WhyName(Why w) {
 namespace coop::wire_sync::detail {
 namespace {
 
+namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace RF = coop::requester_feedback;
 
-// The lane's reach: the use trace's length, mainPlayer's armLength, 200 by default; the authority adds the target's bounds
-// and its allowance for a puppet's pose lagging its sender. A wire is drawn at the release's aim, so its second end is
-// the one within reach; the first was within reach at the press, which the host did not see, and it keeps no distance
+// The lane's reach: the use trace's length, mainPlayer's armLength, 200 by default; the authority adds its allowance for a
+// puppet's pose lagging its sender. A wire is drawn at the release's aim, so its second end's place is the one within reach; the first was within reach at the press, which the host did not see, and it keeps no distance
 // bound: the game's tool has none, and the player walks between the press and the release.
 constexpr float kReachUU = 200.f;
+// An end lies on its actor: the hit is on a colliding part, and the pad is for a copy's pose that is not quite the drawer's.
+constexpr float kBoundsPadCm = 50.f;
 // The hand a draw needs: the wire tool in the sender's hand, or put away within build_place's window for a tool whose act
 // may still be in flight.
 constexpr const wchar_t* kWireTool = L"prop_wire_C";
@@ -90,14 +95,33 @@ void Refuse(uint8_t slot, Why why) {
     if (why != Why::BadField && why != Why::NoWire) RF::Deny(*g_session, slot);
 }
 
-// The sender's reach to an actor its ask named: Ok, a wait (no body yet), or the refusal it is.
+// The world place of an end on its actor, which must lie within the actor's colliding bounds and kBoundsPadCm; false with
+// the refusal in `why`.
+bool PlaceOf(const N::WireEnd& e, void* actor, ue_wrap::FVector& at, Why& why) {
+    ue_wrap::FVector origin{}, extent{};
+    why = Why::NoPlace;
+    if (!coop::actor_frame::ToWorld(actor, e.rel, at) || !E::GetActorBounds(actor, /*onlyColliding=*/true, origin, extent))
+        return false;
+    if (extent.X == 0.f && extent.Y == 0.f && extent.Z == 0.f && !E::TryGetActorLocation(actor, origin)) return false;
+    why = Why::BadField;
+    return std::fabs(at.X - origin.X) <= extent.X + kBoundsPadCm && std::fabs(at.Y - origin.Y) <= extent.Y + kBoundsPadCm &&
+           std::fabs(at.Z - origin.Z) <= extent.Z + kBoundsPadCm;
+}
+
+// The sender's reach to what its ask named: Ok, a wait (no body yet), or the refusal it is.
 enum class Reach : uint8_t { Ok, Wait, Refused };
-Reach ReachOf(uint8_t slot, void* actor) {
-    const EL::IntentSubject s = EL::IntentTarget::ForClientIntent(*g_session, slot, kReachUU).Authorize(actor);
+Reach Verdict(uint8_t slot, const EL::IntentSubject& s) {
     if (s.outcome == EL::IntentOutcome::NoBody) return Reach::Wait;
     if (s || Red("judge")) return Reach::Ok;
     Refuse(slot, s.outcome == EL::IntentOutcome::NoTarget ? Why::NoPlace : Why::OutOfReach);
     return Reach::Refused;
+}
+Reach ReachOf(uint8_t slot, void* actor) {
+    return Verdict(slot, EL::IntentTarget::ForClientIntent(*g_session, slot, kReachUU).Authorize(actor));
+}
+// The reach to a place: the end of a wire is drawn where the release aimed, not at the actor's centre.
+Reach ReachTo(uint8_t slot, const ue_wrap::FVector& at) {
+    return Verdict(slot, EL::IntentTarget::ForClientIntent(*g_session, slot, kReachUU).AuthorizeSegment(at, at));
 }
 
 bool IsDead(uint8_t slot) { return coop::players::Registry::Get().LifeOf(slot) == coop::players::PuppetLife::Dead; }
@@ -109,10 +133,14 @@ N::Served Refused(uint8_t slot, Why why) {
 
 N::Served ServeAsk(uint8_t slot, const N::WireAskPayload& p) {
     if (IsDead(slot)) return Refused(slot, Why::Dead);
+    void* const first = EndActor(p.a);
     void* const last = EndActor(p.b);
-    if (!EndActor(p.a) || !last) return Refused(slot, Why::NoEnd);
+    if (!first || !last) return Refused(slot, Why::NoEnd);
+    ue_wrap::FVector from{}, to{};
+    Why why{};
+    if (!PlaceOf(p.a, first, from, why) || !PlaceOf(p.b, last, to, why)) return Refused(slot, why);
     if (!coop::hand_history::HeldWithin(slot, kWireTool, kToolWindowMs, N::NowMs())) return Refused(slot, Why::NoTool);
-    const Reach r = ReachOf(slot, last);
+    const Reach r = ReachTo(slot, to);
     if (r != Reach::Ok) return r == Reach::Wait ? N::Served::Wait : N::Served::Done;
     void* wire = nullptr;
     {
