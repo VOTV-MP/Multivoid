@@ -21,6 +21,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_drive_host.h"   // BodyAsleepForEnd, EndsBesidePlayer: the rest rule's own two tests
 #include "coop/props/prop_drive_rules.h"  // MovedPastEps
+#include "coop/props/prop_drive_stream.h"  // IsParked: the host's stream still moves a copy
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_syncer.h"
@@ -116,6 +117,7 @@ ue_wrap::FRotator g_fromRot{};
 float g_turned = 0.f, g_lastYaw = 0.f;
 bool g_matched = false;          // HOST: its copy has been at slot 1's last rest
 bool g_holding = false;          // SLOT 1: it sits on the prop, or its beam holds it
+int g_copyState = -1;            // SLOT 1: what SayCopy said last
 size_t g_said = 0;               // SLOT 1: the rests it has said
 uint32_t g_rowsAt = 0;           // SLOT 1: its row's count when it said the last one
 uint32_t g_restRows = 0;         // SLOT 1: its row's count when the prop it let go of was found at rest
@@ -211,7 +213,9 @@ bool TakeSpot(void* me, const ue_wrap::FVector& around) {
             return false;
         g_taken.push_back(g_spot);
         if (!Beam()) {
-            g_stand = {g_spot.X - 130.f, g_spot.Y, g_spot.Z + 100.f};   // beside the seat, inside its cleared ground
+            // The host ends a new prop's coast for a player within 1.5 m of it, counted from the middle of the body, some
+            // 0.9 m over a seat: a hung seat's guest stands 1 m off, or that coast never ends and its sit is refused.
+            g_stand = {g_spot.X - (Now().hangs ? 100.f : 130.f), g_spot.Y, g_spot.Z + 100.f};
             return true;
         }
         if (BoxStand(me, g_spot, g_stand)) return true;
@@ -316,6 +320,17 @@ void HostTick(coop::net::Session& s) {
     }
 }
 
+// What slot 1's steps wait on, said at each change: whether the host's stream moves its copy, and whether it authors it.
+void SayCopy(void* copy, bool atBound) {
+    const bool driven = copy && coop::prop_drive_stream::IsParked(copy);
+    const bool authored = copy && coop::prop_syncer::AuthorsActorHere(copy);
+    const int state = (copy ? 4 : 0) | (driven ? 2 : 0) | (authored ? 1 : 0);
+    if (!atBound && state == g_copyState) return;
+    g_copyState = state;
+    UE_LOGI("[RIDE-DRILL] [C] %s step %d%s: its copy %d, driven by the host %d, authored here %d", Now().name, g_step,
+            atBound ? " at its bound" : "", copy ? 1 : 0, driven ? 1 : 0, authored ? 1 : 0);
+}
+
 // Slot 1 cannot go on: the host says so.
 void Stuck(const char* what) {
     UE_LOGW("[RIDE-DRILL] [C] %s: %s", Now().name, what);
@@ -400,10 +415,14 @@ void ClientTick() {
     void* const me = coop::players::Registry::Get().Local();
     if (!me || g_step == 99 || g_case >= Cases()) return;
     const bool beam = Beam();
-    if (g_step > 0 && Past(kGuestBoundMs)) return Stuck("no way on in time");
+    if (g_step > 0 && Past(kGuestBoundMs)) {
+        SayCopy(g_step == 1 ? coop::element::LivePropActor(static_cast<coop::element::ElementId>(eids[g_case])) : g_prop.Get(), true);
+        return Stuck("no way on in time");
+    }
     const bool down = true, up = false;
     void* const prop = g_prop.Get();
     if (g_step > 1 && !prop) return Stuck("its copy is gone");
+    if (g_step > 1) SayCopy(prop, false);
     switch (g_step) {
     case 0:
         if (eids.size() > g_case) Go(1);
@@ -413,6 +432,9 @@ void ClientTick() {
         ue_wrap::FVector at{}, mine{};
         if (!copy || !Past(4000) || !E::TryGetActorLocation(copy, at) || !E::TryGetActorLocation(me, mine)) return;
         if (DG::Dist(at, mine) > (beam ? kBeamCm + 200.f : 300.f)) return;
+        // A new seat is sat on once the host's coast of it has ended: until then the host refuses the rider's claim.
+        SayCopy(copy, false);
+        if (!beam && coop::prop_drive_stream::IsParked(copy)) return;
         g_prop.Set(copy);
         g_from = at;
         g_turned = 0.f;
