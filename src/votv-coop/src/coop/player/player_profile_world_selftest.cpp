@@ -7,6 +7,7 @@
 #include "player_profile_world.h"     // co-located: what is under test
 
 #include <string>
+#include <system_error>
 #include <vector>
 
 namespace coop::player_profile_store::selftest {
@@ -47,6 +48,132 @@ bool Load(World& world, const Case& c, uint32_t serial, const wchar_t* slot) {
 
 // Closes a held file; false when it could not be held in the first place.
 bool Release(HANDLE held) { return held != INVALID_HANDLE_VALUE && ::CloseHandle(held); }
+
+// What a counted save leaves under the names it takes and passes by.
+void Following(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    {
+        // Owed to the main save, then a quicksave takes a newer state, then the main save again: to the byte.
+        Case c = Make(root, L"w-newer");
+        PutWhole(c, L"A", kOld);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A");
+        const HANDLE held = Hold(c.Slot(L"A") / kGuidFile, FILE_SHARE_READ);
+        world.Cut(c.at, L"A", Cuts(kMid));
+        const bool owed = loaded && world.Owed(kGuid) && Holds(c, L"A", kOld);
+        world.Cut(c.at, L"A_SUB_0", Cuts(kNew));
+        world.Cut(c.at, L"A", {});
+        const bool released = Release(held);
+        world.Retry(c.at, true);
+        check(owed && released && Holds(c, L"A", kNew) && Holds(c, L"A_SUB_0", kNew) && !world.Pending(),
+              "bytes owed from an earlier save are written over the newer set followed to the same name");
+    }
+    {
+        // The follow stops before its first step: the folder it did not reach may not stay whole with its older set.
+        Case c = Make(root, L"w-early");
+        PutWhole(c, L"A", kOld);
+        PutWhole(c, L"A_SUB_1", kNew);
+        c.Save(L"A_SUB_1", 2);
+        c.Save(L"A", 1);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A_SUB_1");
+        const HANDLE held = Hold(c.Slot(L"A_SUB_1") / record::kFileName, 0);
+        world.Cut(c.at, L"A", {});
+        const bool behind = loaded && c.KindOf(L"A") == Kind::Behind;
+        const bool released = Release(held);
+        World again(Scope());
+        const bool reloaded = Load(again, c, 2, L"A");
+        check(behind && released && reloaded && Holds(c, L"A", kNew),
+              "a save the set did not reach is read with its older set");
+    }
+    {
+        // The folder cannot even be marked: the mark is owed past the world, and the save is not read before it stands.
+        Case c = Make(root, L"w-mark");
+        PutWhole(c, L"A", kOld);
+        PutWhole(c, L"A_SUB_1", kNew);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A_SUB_1");
+        const HANDLE source = Hold(c.Slot(L"A_SUB_1") / record::kFileName, 0);
+        const HANDLE target = Hold(c.Slot(L"A") / record::kFileName, FILE_SHARE_READ);
+        world.Cut(c.at, L"A", {});
+        const bool stale = loaded && c.KindOf(L"A") == Kind::Whole && world.Pending();
+        const bool waits = !Load(world, c, 2, L"A");
+        const bool elsewhere = Load(world, c, 3, L"other");
+        const bool released = Release(target);
+        world.Retry(c.at, true);
+        const bool marked = c.KindOf(L"A") == Kind::Behind && !world.Pending();
+        check(stale && released && Release(source) && waits && elsewhere && marked,
+              "a mark that could not be written is given up, or its folder is read before it");
+    }
+    {
+        // A new save takes the name a follow was still going to.
+        Case c = Make(root, L"w-new-name");
+        PutWhole(c, L"A_SUB_0", kOld);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"A_SUB_0");
+        const HANDLE held = Hold(c.Slot(L"A_SUB_0") / record::kFileName, 0);
+        world.Cut(c.at, L"A", {});
+        const bool owed = loaded && world.Pending();
+        world.Forget(c.at, L"A");
+        const bool released = Release(held);
+        world.Retry(c.at, true);
+        std::error_code ec;
+        check(owed && released && c.KindOf(L"A") == Kind::Whole && !fs::exists(c.Slot(L"A") / kGuidFile, ec) && !ec &&
+                  !world.Pending(),
+              "a follow still owed fills a new save's folder with the old world's set");
+    }
+    {
+        // Another game writes a folder this world had brought: its files are kept when the set goes there again.
+        Case c = Make(root, L"w-foreign");
+        PutWhole(c, L"s1", kOld);
+        World world(Scope());
+        const bool loaded = Load(world, c, 1, L"s1");
+        world.Cut(c.at, L"s2", {});
+        const std::string theirs = files::FileText(kMid, "n");
+        c.PutRecord(L"s1", "state=whole\ncut=99\n");
+        c.PutSet(L"s1", theirs.c_str());
+        world.Cut(c.at, L"s1", {});
+        bool kept = false;
+        for (const std::string& line : c.All()) kept = kept || line == "s1.kept-/" + kName + "=" + theirs;
+        check(loaded && kept && Holds(c, L"s1", kOld), "a file another game wrote is replaced without a kept copy");
+    }
+}
+
+// What a write of a profile does with the file that is there.
+void Writing(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    Case c = Make(root, L"w-write");
+    const fs::path file = c.Slot(L"s") / kGuidFile, bak = fs::path(file).concat(L".bak");
+    std::string why;
+    {
+        c.PutSet(L"s", files::FileText(kOld, "n").c_str());
+        coop::atomic_file::scratch::Put(bak, files::FileText(kMid, "n").c_str());
+        const HANDLE held = Hold(bak, FILE_SHARE_READ);
+        const bool refused = !files::WriteProfile(file, kNew, "n", why);
+        const bool stayed = Holds(c, L"s", kOld);
+        check(Release(held) && refused && stayed, "a profile is replaced though its copy cannot be made");
+        std::vector<uint8_t> copy;
+        check(files::WriteProfile(file, kNew, "n", why) && Holds(c, L"s", kNew) && files::ParseBlobFile(bak, copy) &&
+                  copy == kOld,
+              "a write does not keep the generation before it");
+    }
+    {
+        // Opens for nobody: what it holds is not known.
+        const HANDLE held = Hold(file, FILE_SHARE_DELETE);
+        const bool refused = !files::WriteProfile(file, kMid, "n", why);
+        check(Release(held) && refused && Holds(c, L"s", kNew), "a profile that cannot be opened is replaced");
+    }
+    {
+        c.PutSet(L"s", "junk");
+        const bool written = files::WriteProfile(file, kMid, "n", why);
+        const std::string start = "s/" + kName + ".unread-", end = "=junk";
+        bool kept = false;
+        for (const std::string& line : c.All())
+            kept = kept || (line.rfind(start, 0) == 0 && line.size() > end.size() &&
+                            line.compare(line.size() - end.size(), end.size(), end) == 0);
+        check(written && kept && Holds(c, L"s", kMid), "a file that does not read is written over");
+    }
+}
 
 // The game's save list copies a save.
 void Copying(const fs::path& root, int& passed, int& total) {
@@ -101,6 +228,8 @@ void Copying(const fs::path& root, int& passed, int& total) {
 }  // namespace
 
 void Worlds(const fs::path& root, int& passed, int& total) {
+    Following(root, passed, total);
+    Writing(root, passed, total);
     Copying(root, passed, total);
 }
 

@@ -386,9 +386,9 @@ void Saving(const fs::path& root, int& passed, int& total) {
 }
 
 // Runs `work` while another thread holds the lock of `slot`: as another game does (`ours` false), or as this process's
-// hosted session does.
+// hosted session does. False when the other thread could not take the lock, and `work` did not run.
 template <class Work>
-void WhileHeld(const std::wstring& scope, const wchar_t* slot, bool ours, Work work) {
+bool WhileHeld(const std::wstring& scope, const wchar_t* slot, bool ours, Work work) {
     std::atomic<bool> holding{false}, done{false};
     std::thread other([&] {
         coop::slot_lock::SlotLock lock;
@@ -401,9 +401,11 @@ void WhileHeld(const std::wstring& scope, const wchar_t* slot, bool ours, Work w
         if (raw) ::CloseHandle(raw);
     });
     while (!holding.load() && !done.load()) ::Sleep(1);
-    if (holding.load()) work();
+    const bool ran = holding.load();
+    if (ran) work();
     done.store(true);
     other.join();
+    return ran;
 }
 
 // What a counted save froze and could not write.
@@ -442,6 +444,12 @@ void Owing(const fs::path& root, int& passed, int& total) {
         check(holds(book, L"B", c), "carried bytes replace newer ones");
     }
     {
+        owed::Book book;
+        book.Freeze(L"A", 1, guid, a, "n");
+        book.Carry(L"A", L"B", 2);
+        check(!book.Owes(L"B") && book.Owes(L"A"), "bytes another world froze are carried to this world's save");
+    }
+    {
         Case k = Make(root, L"owed-behind");
         k.PutRecord(L"s1", "state=behind\nfrom=s0\ncut=1\nadopt=0\n");
         owed::Book book;
@@ -476,18 +484,20 @@ void Owing(const fs::path& root, int& passed, int& total) {
         owed::Book book;
         book.Freeze(L"s1", 1, guid, a, "n");
         book.Freeze(L"s2", 1, guid, a, "n");
-        WhileHeld(now.lockScope, L"s2", /*ours=*/false, [&] {
+        const bool foreign = WhileHeld(now.lockScope, L"s2", /*ours=*/false, [&] {
             const owed::Retried done = book.Retry(k.at, now);
             check(done.written == 0 && done.ended == 1 && book.Owes(L"s1") && !book.Owes(L"s2") && k.All().empty(),
                   "a save another game holds is written, or the live world's before its set stands");
         });
+        check(foreign, "the lock of a save could not be held as another game holds it");
         now.ready = true;
         check(book.Retry(k.at, now).written == 1 && book.Empty() && k.KindOf(L"s1") == Kind::Whole,
               "the live world's owed bytes are not written once its set stands");
         book.Freeze(L"s3", 1, guid, a, "n");
-        WhileHeld(now.lockScope, L"s3", /*ours=*/true, [&] {
+        const bool hosted = WhileHeld(now.lockScope, L"s3", /*ours=*/true, [&] {
             check(book.Retry(k.at, now).written == 1 && book.Empty(), "the hosted save's own lock ends what is owed there");
         });
+        check(hosted, "the lock of a save could not be held as the hosted session holds it");
     }
 }
 
