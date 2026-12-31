@@ -129,9 +129,9 @@ writes it into its mirror through the item's own `loadData`, the leaf state only
 record names to load, inside the per-tick budget), and again when the mirror is made anew (`coop/player/hand_record_sync`) `[?]` (a state changed in the hand of another class, an
 extinguisher's charge, is not announced and shows the record of the hold). A prop's own `loadData` turns its physics back on,
 which also detaches it, so each write leaves the mirror held again (`hand_item::HoldCopy`, the one the mirror's spawn uses too) `[?]`.
-The two-peer drill is `coop/dev/hand_record_drill`
-(`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|longtext|box|display`, the host's one verdict, five
-red arms: `display`'s is `hand_display_redo_off`, `longtext`'s, a 3000-char page the host must store, is `hand_record_long_text_off`).
+The two-peer drill is `coop/dev/hand_record_drill` (`hand_record_drill=can|hand|joiner|forge|hostile|keyless|oversize|bounds|nonfinite|longtext|box|display`,
+the host's one verdict, five red arms: `display`'s is `hand_display_redo_off`, `longtext`'s is `hand_record_long_text_off`).
+`[V]` longtext and bounds: a 3000-char page was stored, a string past the bounds was not.
 
 A fire extinguisher (`prop_fireExt_C`) sprays from the hand: its `fire`, the hand's LMB press and
 release, turns its spray effect and sound on, and its tick aims the spray along that machine's camera,
@@ -178,9 +178,9 @@ A name changed in Settings during a session is changed for everyone at once. A c
 (`NickChange`); the host checks the ask, gives the name out as it does at a join, no more often than a
 skin change, and sends the player's roster row to every client, the asker among them. The asker shows
 its new name when that row arrives, so an older row still on the way cannot put the old name back. A
-refused ask is answered with the asker's own row. The host changes its own name the same way, and a
-number it takes because a guest holds the name is not kept in its ini. A muted player's new name waits for the
-mute's end ([voice-and-chat.md](voice-and-chat.md#the-mute)). `[?]`
+refused ask is answered with the asker's own row `[?]`. The host changes its own name the same way, and a number it takes
+because a guest holds the name is not kept in its ini `[?]`. A muted player's new name waits for the mute's end
+([voice-and-chat.md](voice-and-chat.md#the-mute)). `[V]` `rename_drill`: three peers read three changes alike.
 
 A name may be written in any script. One place owns the encoding (`coop/text/utf8_codec`), and
 two different caps are stated separately: the display policy counts codepoints, the wire and the
@@ -209,7 +209,7 @@ surface (plate, chat, the Players page) reads from one store (`coop/player/nick_
 Every player carries a body-skin name and a backup, one of the shipped skins, kept in the ini,
 announced as one record in the Join and on change (`coop/net/skin_record`), and
 applied through one path to both body slots of a pawn (`coop/player/client_model`), which also makes both ignore the
-game's sound occlusion channel: no body muffles a sound, the wearer's own or another's. A skin is a
+game's sound occlusion channel: no body muffles a sound, the wearer's own or another's `[V]` (`skin_muffle_drill`). A skin is a
 cooked skeletal mesh on the game's own anthro skeleton, so the animation Blueprint drives any
 skin unchanged; only the mesh and one texture parameter swap. Three sources
 (`coop/player/skin_registry`): the stock body; the game's own kerfur-robot bodies, loaded by

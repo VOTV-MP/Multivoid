@@ -251,7 +251,8 @@ world coming up, and the earliest end of a mute, which the host's tick compares 
 
 A new name is text too. While a player is muted the host keeps the newest name they ask for and gives it out when the
 mute ends; they are told so when the name begins to wait. A joiner meanwhile sees the name the others see, and a muted
-player who leaves and joins again is named as their Join asks. A slot with no proved id is refused a new name while
+player who leaves and joins again is named as their Join asks. `[V]` the late arm of `rename_drill`: a player who
+joined during the mute read the old name, and the new one after it. A slot with no proved id is refused a new name while
 anybody is muted. `[?]`
 
 The mute covers chat, voice and a new name asked for during it, and nothing else. It does not stop commands, pings, a
