@@ -476,4 +476,8 @@ void Tick(N::Session& session) {
     if (enrolled) UE_LOGI("prop_act_snowman: HOST %d snowmen from before the session enrolled", enrolled);
 }
 
+namespace dev {
+bool StandingWalked() { return g_standingEnrolled; }
+}  // namespace dev
+
 }  // namespace coop::prop_act_snowman

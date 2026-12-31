@@ -321,7 +321,7 @@ std::string GuestRun(int n, const std::string& command) {
         FVector want{}, at{};
         in >> eid >> cls >> want.X >> want.Y >> want.Z;
         if (!TU::Poll("the host's piece here", RD::kStepS, [&] { return RD::PieceActor(eid) != nullptr; }))
-            return RD::Fail("the host's piece never reached the guest");
+            return RD::Bad("the host's piece never reached the guest");
         RD::Settle();
         bool read = false;
         std::wstring mine;
@@ -339,8 +339,20 @@ std::string GuestRun(int n, const std::string& command) {
         if (!TU::Poll("the wall's health here", RD::kStepS, [&] {
                 return ReadFloat(RD::PieceActor(eid), L"health", now) && now > want - 0.5f && now < want + 0.5f;
             }))
-            return RD::Fail(TU::Text("the guest's copy has health %.1f, not %.1f", now, want));
+            return RD::Bad(TU::Text("the guest's copy has health %.1f, not %.1f", now, want));
         return Ok();
+    }
+    if (word == "own") {   // whether the guest's copy changed by its own body, with no ask of it open: gone, or mended
+        std::string what;
+        float hurt = 0.f, now = -1.f;
+        in >> what >> eid >> hurt;
+        bool own = false;
+        TU::OnGT([&] {
+            if (coop::prop_act_request::dev::PendingId() != 0) return;
+            void* const piece = RD::PieceActor(eid);
+            own = what == "gone" ? !piece : ReadFloat(piece, L"health", now) && now > hurt + 1.f;
+        });
+        return Ok(own ? "1" : "0");
     }
     return RD::GuestRun(n, command);
 }

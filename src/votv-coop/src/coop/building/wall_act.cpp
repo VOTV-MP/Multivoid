@@ -10,6 +10,8 @@
 // Content too, without which the tool's own press does nothing.
 // MTA's server judges an act on an element by its own copy of it (CGame.cpp:2529-2563). Game thread.
 
+#include "coop/building/wall_act.h"
+
 #include "coop/building/build_place.h"     // HeldLately, the reds
 #include "coop/building/building_inert.h"  // ClientMustCancel
 #include "coop/building/building_state.h"  // kHealthWallClasses
@@ -140,6 +142,8 @@ SG::Verdict OnBuilderPressPre(const SG::Call& c) {
 
 // ---- HOST ----
 
+dev::Counts g_counts;
+
 std::optional<Tally> Refuse(uint8_t slot, const N::PropActRequestPayload& req, Tally why, const char* what) {
     UE_LOGW("wall_act: HOST slot %u's ask (op %u) on eid %u refused: %s", static_cast<unsigned>(slot),
             static_cast<unsigned>(static_cast<uint8_t>(req.verb[0])), static_cast<unsigned>(req.eid), what);
@@ -168,10 +172,13 @@ bool Apply(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void*
         ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(wall), L"fix"));
         if (!f.valid() || !ue_wrap::Call(wall, f)) return false;
     }
+    ++g_counts.ran;
     UE_LOGI("wall_act: HOST slot %u's %s of eid %u ran", static_cast<unsigned>(slot),
             static_cast<uint8_t>(req.verb[0]) == kOpFix ? "fix" : "dismantle", static_cast<unsigned>(req.eid));
     return true;
 }
+
+void OnRefused(uint8_t, const N::PropActRequestPayload&, uint8_t) { ++g_counts.refused; }
 
 UE_FACT_FN(kRowFix, "wall_act", L"customWall_C", L"fix", Declared);
 UE_FACT_FN(kRowBuilderPress, "wall_act", L"prop_wallbuilder_C", L"playerHandUse_LMB", Declared);
@@ -194,6 +201,7 @@ const PF::Family kWallFamily = {
     .judge = &Judge,
     .budget = {4.0f, 3.0f},   // a held wallfixer strokes twice a second
     .applyHostRun = &Apply,
+    .onRefused = &OnRefused,
     .targetClasses = kClasses,
     .onReply = &OnReply,
     .notesHand = true,   // the hand's owed state applied as the ask arrives, as a building ask's is
@@ -202,4 +210,8 @@ const PF::Family kWallFamily = {
 const PF::Registrar kRegister(kWallFamily);
 
 }  // namespace
+
+namespace dev {
+Counts Read() { return g_counts; }
+}  // namespace dev
 }  // namespace coop::wall_act

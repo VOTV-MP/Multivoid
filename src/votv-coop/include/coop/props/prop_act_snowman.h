@@ -14,4 +14,8 @@ namespace coop::prop_act_snowman {
 // HOST: what stands is enrolled, once a session. Game thread, once a tick.
 void Tick(coop::net::Session& session);
 
+namespace dev {   // called only from src/coop/dev/
+bool StandingWalked();   // HOST: this session's walk of what stood has run. Game thread.
+}  // namespace dev
+
 }  // namespace coop::prop_act_snowman

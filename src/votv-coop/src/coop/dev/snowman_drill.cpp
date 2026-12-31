@@ -15,15 +15,18 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_act_port_dev.h"
+#include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_snowman.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_syncer.h"
-#include "coop/session/host_world_settle.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/session/teleport_client.h"
 #include "coop/session/world_load_episode.h"
 #include "coop/world/world_actor_sync.h"
 
+#include "ue_wrap/actors/inventory.h"
 #include "ue_wrap/actors/item_spawn.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
@@ -32,6 +35,7 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_physics.h"
 
 #include <windows.h>
@@ -60,15 +64,17 @@ constexpr const wchar_t* kRollHit =
     L"BndEvt__prop_snowballRoll_StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 constexpr const wchar_t* kManHit = L"BndEvt__snowman_body_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 constexpr uint64_t kBoundMs = 60000, kJoinBoundMs = 420000;   // a wait that ends on no event says INVALID past these
-constexpr uint64_t kStandMs = 15000;      // HOST: a standing snowman of no element id this long after is not shared
 constexpr uint64_t kSettleMs = 4000;      // HOST: from the guest standing by the spot to the first word
 constexpr uint64_t kBlowMs = 1500;        // GUEST: how long the copy is watched after the blow that must not break it
 constexpr float kHostSize = 1.2f, kGuestSize = 1.4f;   // the first snowball's, by the host's roll and then the guest's
 constexpr float kBigSize = 1.7f;          // the second's: over twice the snowman the first makes (0.7)
+constexpr float kClampedMax = 5.0f;       // the third's: past one report's growth at most, far under what it says
+constexpr const wchar_t* kSwapKey = L"drill-face";   // the rock whose hand changes before the host's answer
 
 // The words (tag kSnowman): the word in the top byte, an element id below it. Each of the host's starts a step of the guest's, which
 // answers with kDone, kFail or kMissed (their value the step's own word).
-enum Word : uint8_t { kLook = 1, kSize, kPress, kMade, kBig, kGrown, kDeck, kDecked, kBreak, kBroken, kDone, kFail, kMissed };
+enum Word : uint8_t { kLook = 1, kSize, kPress, kMade, kBig, kGrown, kDeck, kDecked, kBreak, kBroken, kDone, kFail, kMissed,
+                      kSwap, kSwapped, kHuge };
 
 bool Enabled() {
     static const bool on = coop::config::ResolveFlag(coop::config_registry::rows::snowman_drill);
@@ -172,11 +178,19 @@ bool UseHeldOn(void* me, void* man) {
            ue_wrap::Call(man, f);
 }
 uint32_t Asked() { return coop::prop_act_kit::dev::Read().asked; }
+// Whether the pocket holds the record of `key`: 1 or 0, -1 when it does not read.
+int InPocket(const wchar_t* key) {
+    ue_wrap::inventory::LivePersonalStore store;
+    if (!ue_wrap::inventory::ReadLivePersonalStore(store)) return -1;
+    for (const auto& record : store.records)
+        if (record.key == key) return 1;
+    return 0;
+}
 
 // ---- the host ----
 
 enum class H : uint8_t { Place, Stand, Join, Settle, Look, Size, Rolled, Made, MadeSeen, BigBorn, Grown, GrownSeen, Decked, DeckedSeen,
-                         Broken, BrokenSeen };
+                         Swapped, SwappedSeen, Broken, BrokenSeen, HugeBorn, HugeRolled };
 H g_h = H::Place;
 uint64_t g_hAt = 0;
 FVector g_spot{};             // the middle of the drill's ground, at its floor
@@ -268,7 +282,7 @@ void HostTick(N::Session& s) {
             Fact("host: the standing snowman is shared (eid %u)", g_first);
             return HGo(H::Join);
         }
-        if (in > kStandMs && coop::world_actor_sync::IsInstalled() && coop::host_world_settle::Settled())
+        if (coop::prop_act_snowman::dev::StandingWalked())   // the walk enrols in the same call, so no id is to come
             Finish(RV::Outcome::Fail, "the snowman that stood before the session took no element id: a joiner has none");
         return;
     case H::Join:
@@ -338,6 +352,15 @@ void HostTick(N::Session& s) {
         return HGo(H::DeckedSeen);
     case H::DeckedSeen:
         if (!done) return;
+        Send(s, kSwap, g_first);
+        return HGo(H::Swapped);
+    case H::Swapped:
+        if (!Has(first, L"has_face")) return;
+        Fact("host: the rock the guest put away before the answer is the host's snowman's face");
+        Send(s, kSwapped, g_first);
+        return HGo(H::SwappedSeen);
+    case H::SwappedSeen:
+        if (!done) return;
         Send(s, kBreak, g_first);
         return HGo(H::Broken);
     case H::Broken:
@@ -346,8 +369,26 @@ void HostTick(N::Session& s) {
         Send(s, kBroken, g_first);
         return HGo(H::BrokenSeen);
     case H::BrokenSeen:
-        if (done) Finish(RV::Outcome::Pass, "the look at a join, both rolls, the make, the growth, the buttons and the break are one on both sides");
+        if (!done) return;
+        g_ballActor = SpawnBall(-200.f, kHostSize);
+        if (!g_ballActor) return HostInvalid("no third snowball was born");
+        return HGo(H::HugeBorn);
+    case H::HugeBorn:
+        if ((g_ball = EidOf(g_ballActor)) == 0 || in < 1500) return;
+        if (!RollTo(Ball(g_ball), kHostSize)) return HostInvalid("the host's third snowball did not roll");
+        Send(s, kHuge, g_ball);
+        return HGo(H::HugeRolled);
+    case H::HugeRolled: {
+        if (!done) return;
+        // The guest's report came before its word, on the one ordered stream.
+        const float size = SizeOf(Ball(g_ball));
+        if (!(size > kHostSize + 0.05f) || size > kClampedMax)
+            return Finish(RV::Outcome::Fail, "the guest said its snowball was %.1f and the host's is %.2f, from %.2f", kHostSize * 10.f,
+                          size, kHostSize);
+        Finish(RV::Outcome::Pass, "the look at a join, the rolls, the make, the growth, both decorations, the break and the clamped report "
+                                  "are one on both sides");
         return;
+    }
     }
 }
 
@@ -387,7 +428,7 @@ void LookStep(N::Session& s) {
     Answer(s, kDone);
 }
 
-void SizeStep(N::Session& s) {
+void SizeStep(N::Session& s, float to) {
     using C = SY::dev::Count;
     void* const ball = Ball(g_arg);
     if (!ball) return;
@@ -406,8 +447,8 @@ void SizeStep(N::Session& s) {
         SY::Claim(ball, N::PropSyncReason::BodyPush);   // the push goes on until its answer
         return;
     }
-    if (!RollTo(ball, kGuestSize)) return Missed(s, "the guest's snowball did not roll");
-    if (!IsSize(ball, kGuestSize)) return Fail(s, "the guest moves the snowball and its roll did not grow it");
+    if (!RollTo(ball, to)) return Missed(s, "the guest's snowball did not roll");
+    if (!IsSize(ball, to)) return Fail(s, "the guest moves the snowball and its roll did not grow it");
     Answer(s, kDone);
 }
 
@@ -465,6 +506,37 @@ void DeckedStep(N::Session& s) {
     Answer(s, kDone);
 }
 
+// A rock used on the snowman and put in the pocket before the host's answer can be here.
+void SwapStep(N::Session& s, void* me) {
+    void* const man = Man(g_arg);
+    if (!man) return;
+    if (g_part == 0) {
+        if (!coop::dev::drill_hand::TakeIntoHandNow(L"rock", L"prop_C", nullptr, kSwapKey)) return Missed(s, "the rock was not taken in hand");
+        return Part(1);
+    }
+    void* const hand = coop::hand_item::LocalHandActor();
+    if (!hand || Now() - g_partAt < 1000) return;
+    g_asked0 = Asked();
+    if (!UseHeldOn(me, man)) return Missed(s, "the rock's use on the snowman did not run");
+    if (Asked() == g_asked0) return Fail(s, "the guest's decoration was not asked of the host");
+    bool taken = false;
+    if (!E::CallPutObjectInventory2(me, hand, true, taken) || !taken || InPocket(kSwapKey) != 1)
+        return Missed(s, "the rock did not go to the pocket before the answer");
+    g_step = 0;
+}
+
+void SwappedStep(N::Session& s) {
+    if (coop::prop_act_request::dev::PendingId() != 0) return;   // the host's answer ends the asked rock
+    if (!Has(Man(g_arg), L"has_face")) return Fail(s, "the guest's copy did not take its face");
+    const int pocket = InPocket(kSwapKey);
+    if (pocket < 0) return Missed(s, "the pocket did not read");
+    void* const hand = coop::hand_item::LocalHandActor();
+    if (pocket == 1 || (hand && ue_wrap::prop::GetKeyString(hand) == kSwapKey))
+        return Fail(s, "the rock the snowman took is still the guest's");
+    Fact("guest: the face is on and the rock put away before the answer is gone");
+    Answer(s, kDone);
+}
+
 void BreakStep(N::Session& s, void* me) {
     void* const man = Man(g_arg);
     if (g_part == 0) {
@@ -502,7 +574,8 @@ void GuestTick(N::Session& s) {
     if (Now() - g_stepAt > kBoundMs - 10000) return Missed(s, "it never ended");
     switch (g_step) {
     case kLook:   return LookStep(s);
-    case kSize:   return SizeStep(s);
+    case kSize:   return SizeStep(s, kGuestSize);
+    case kHuge:   return SizeStep(s, kHostSize * 10.f);
     case kPress:  return PressStep(s, me);
     case kMade:   return MadeStep(s);
     case kBig:    return BigStep(s);
@@ -511,6 +584,8 @@ void GuestTick(N::Session& s) {
         return Answer(s, kDone);
     case kDeck:   return DeckStep(s, me);
     case kDecked: return DeckedStep(s);
+    case kSwap:   return SwapStep(s, me);
+    case kSwapped: return SwappedStep(s);
     case kBreak:  return BreakStep(s, me);
     case kBroken:
         if (!Man(g_arg) && LiveSnowmen() == 1) Answer(s, kDone);

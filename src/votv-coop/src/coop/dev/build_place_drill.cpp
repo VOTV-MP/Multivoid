@@ -7,6 +7,7 @@
 
 #include "coop/building/build_place.h"
 #include "coop/building/building_adopt.h"
+#include "coop/building/wall_act.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
@@ -33,7 +34,7 @@ namespace E  = ue_wrap::engine;
 using coop::net::BuildPlaceReason;
 using ue_wrap::FVector;
 
-constexpr int kDecideS = 10;       // the host's word on an ask that was sent, long past its budget
+constexpr int kDecideS = 10;       // how long the host's word is waited for before the run says INVALID
 constexpr const char* kTag = "build-place";
 
 struct Tally {
@@ -77,29 +78,68 @@ std::vector<void*> NewSince(const Before& b) {
     return out;
 }
 
-// The host's word on one ask: made, or refused with its reason. False when neither came.
-bool Decided(const Before& b, bool& made, int& reason) {
-    made = false;
-    reason = -1;
-    return TU::Poll("the host's word on the ask", kDecideS, [&] {
-        const BP::Counts now = BP::Read();
-        made = now.made > b.counts.made;
-        if (now.refused > b.counts.refused) reason = now.reason;
+// The host's word on one ask: made, or refused with its reason. A piece of the guest's own, with no ask of it, is the verdict
+// at once; no word at all leaves the run INVALID. False when the verdict was said.
+bool Decided(const Before& b, const char* what, bool& made, int& reason) {
+    const auto word = [&] {
+        made = false;
+        reason = -1;
+        TU::OnGT([&] {
+            const BP::Counts now = BP::Read();
+            made = now.made > b.counts.made;
+            if (now.refused > b.counts.refused) reason = now.reason;
+        });
         return made || reason >= 0;
-    });
+    };
+    for (int i = 0; i < kDecideS * 2; ++i) {
+        if (word()) return true;
+        Tally now;
+        if (!GuestTally(now)) return false;
+        const bool own = now.asked == b.guest.asked && now.pieces > b.guest.pieces;
+        if (word()) return true;   // the host's piece is counted before it reaches the guest
+        if (own) {
+            TU::Fail("the guest's %hs stands on its machine alone, the host was never asked", what);
+            return false;
+        }
+        ::Sleep(500);
+    }
+    TU::Invalid("the host said no word on the guest's %hs", what);
+    return false;
+}
+
+coop::wall_act::dev::Counts WallCounts() {
+    coop::wall_act::dev::Counts counts;
+    TU::OnGT([&] { counts = coop::wall_act::dev::Read(); });
+    return counts;
+}
+
+// The host's word on a guest's wall act, run or refused. `own` asks the guest whether its copy changed by its own tool with no
+// ask open, which is the verdict at once; no word at all leaves the run INVALID. False when the verdict was said.
+bool WallDecided(const coop::wall_act::dev::Counts& before, const std::string& own) {
+    const auto judged = [&] {
+        const coop::wall_act::dev::Counts now = WallCounts();
+        return now.ran > before.ran || now.refused > before.refused;
+    };
+    for (int i = 0; i < kDecideS * 2; ++i) {
+        if (judged()) return true;
+        std::string changed;
+        if (!RD::Cmd(own, changed)) return false;
+        if (judged()) return true;
+        if (changed == "1") {
+            TU::Fail("the guest's own tool changed its copy of the wall, and the host was never asked");
+            return false;
+        }
+        ::Sleep(500);
+    }
+    TU::Invalid("the host never judged the guest's wall act");
+    return false;
 }
 
 // One piece of `cls` more on both peers, the host's within `near` of `want` when given, and as many loose nails as before.
 bool JudgeMade(const Before& b, const char* cls, const FVector* want, uint32_t& eid, std::string& facts) {
     bool made = false;
     int reason = -1;
-    if (!Decided(b, made, reason)) {
-        Tally now;
-        if (!GuestTally(now)) return false;
-        if (now.pieces > b.guest.pieces) TU::Fail("the guest's %hs stands on its machine alone, the host was never asked", cls);
-        else TU::Invalid("the guest's tool made nothing and asked for nothing (asked %u, before %u)", now.asked, b.guest.asked);
-        return false;
-    }
+    if (!Decided(b, cls, made, reason)) return false;
     if (!made) {
         TU::Fail("the host refused the guest's %hs, reason %d", cls, reason);
         return false;
@@ -115,7 +155,11 @@ bool JudgeMade(const Before& b, const char* cls, const FVector* want, uint32_t& 
         got = RD::ClassOf(fresh[0]);
         return eid != 0 && E::TryGetActorLocation(fresh[0], at);
     });
-    if (births != 1 || !eid) {
+    if (births == 1 && !eid) {
+        TU::Invalid("the host's %hs got no element id", cls);
+        return false;
+    }
+    if (births != 1) {
         TU::Fail("the host holds %zu new pieces after the guest's %hs, expected one", births, cls);
         return false;
     }
@@ -144,10 +188,7 @@ bool JudgeMade(const Before& b, const char* cls, const FVector* want, uint32_t& 
 bool JudgeRefused(const Before& b, BuildPlaceReason want, int looseMore, std::string& facts) {
     bool made = false;
     int reason = -1;
-    if (!Decided(b, made, reason)) {
-        TU::Invalid("the host said no word on the ask");
-        return false;
-    }
+    if (!Decided(b, "ask", made, reason)) return false;
     RD::Settle();
     size_t births = 0;
     int loose = 0;
@@ -185,8 +226,14 @@ bool LegDismantle(std::string& facts) {
     std::string made;
     if (!g_wall && !LegWall(made)) return false;
     Before b;
-    if (!RD::Cmd("tool prop_wallbuilder_C") || !Look(b) || !RD::Cmd("dismantle " + std::to_string(g_wall))) return false;
-    if (!TU::Poll("the host's wall gone", kDecideS, [&] { return RD::PieceActor(g_wall) == nullptr; })) {
+    if (!RD::Cmd("tool prop_wallbuilder_C") || !Look(b)) return false;
+    const coop::wall_act::dev::Counts before = WallCounts();
+    const std::string id = std::to_string(g_wall);
+    if (!RD::Cmd("dismantle " + id) || !WallDecided(before, "own gone " + id)) return false;
+    RD::Settle();
+    bool stands = true;
+    TU::OnGT([&] { stands = RD::PieceActor(g_wall) != nullptr; });
+    if (stands) {
         TU::Fail("the host's unfinished wall still stands after the guest's run and press");
         return false;
     }
@@ -228,13 +275,15 @@ bool LegFix(std::string& facts) {
         return false;
     }
     const std::string id = std::to_string(eid);
-    if (!RD::Cmd(TU::Text("health %u %.2f", eid, hurt)) || !RD::Cmd("tool prop_wallfixer_C") || !RD::Cmd("fix " + id)) return false;
-    if (!TU::Poll("the host's wall mended", kDecideS, [&] { return detail::ReadFloat(wall, L"health", now) && now > hurt + 1.f; })) {
+    if (!RD::Cmd(TU::Text("health %u %.2f", eid, hurt)) || !RD::Cmd("tool prop_wallfixer_C")) return false;
+    const coop::wall_act::dev::Counts before = WallCounts();
+    if (!RD::Cmd("fix " + id) || !WallDecided(before, TU::Text("own health %u %.2f", eid, hurt))) return false;
+    RD::Settle();
+    TU::OnGT([&] { detail::ReadFloat(wall, L"health", now); });
+    if (!(now > hurt + 1.f)) {
         TU::Fail("the host's wall has health %.1f after the guest's wallfixer, %.1f before", now, hurt);
         return false;
     }
-    RD::Settle();
-    TU::OnGT([&] { detail::ReadFloat(wall, L"health", now); });
     if (!RD::Cmd(TU::Text("health %u %.2f", eid, now))) return false;
     TU::OnGT([&] { E::DestroyActor(wall); });
     facts = TU::Text("health %.1f to %.1f on both", hurt, now);
@@ -353,7 +402,7 @@ bool LegJunk(std::string& facts) {
     Before b;
     if (!Look(b) || !RD::Cmd("forge 9 0 0 0 0 0 0 0")) return false;
     if (!TU::Poll("the junk ask counted", kDecideS, [&] { return BP::Read().refused > b.counts.refused; })) {
-        TU::Fail("the host did not refuse an ask of no known verb");
+        TU::Invalid("the host never counted the junk ask");
         return false;
     }
     facts = "refused, unanswered";

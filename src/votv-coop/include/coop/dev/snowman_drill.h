@@ -7,7 +7,9 @@
 //   make   the guest's press makes the host's snowman, one on both sides;
 //   grow   a bigger snowball hits the guest's copy, and the host's snowman grows, the snowball gone;
 //   deck   the guest uses a held rock on the finished snowman, and it has buttons on both sides;
-//   break  a blow by the host's puppet leaves the guest's copy whole, the guest's own breaks the host's snowman.
+//   swap   the guest uses a second rock and pockets it before the answer: the face is on and the rock is spent;
+//   break  a blow by the host's puppet leaves the guest's copy whole, the guest's own breaks the host's snowman;
+//   huge   the guest says a third snowball is ten times its size: the host's grows by no more than a roll could.
 // The host says rig: VERDICT snowman. A wait that ends on no event says INVALID. Reds: snowman_ask_off, snowball_report_off, snowman_standing_off,
 // prop_act_state_off (the size), prop_act_snapshot_off and births_red=brings (the look). Game thread.
 

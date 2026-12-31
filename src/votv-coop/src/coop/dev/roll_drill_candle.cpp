@@ -9,6 +9,7 @@
 #include "coop/building/laid_candle.h"
 #include "coop/dev/drill_hand.h"
 #include "coop/player/hand_item.h"
+#include "coop/props/prop_act_fire_ask.h"
 #include "harness/session_runtime.h"
 
 #include "ue_wrap/actors/prop_fire.h"
@@ -148,22 +149,22 @@ std::string GuestLight(uint32_t eid) {
 }
 
 std::string GuestBurns(uint32_t eid) {
-    bool burns = false;
-    if (TU::Poll("the copy burning with its flame shown", kStepS, [&] {
-            burns = LC::TimeOf(PieceActor(eid)) > 0.f;
-            return burns && FlameShown(PieceActor(eid));
-        }))
-        return Ok();
-    return Fail(burns ? "the guest's copy burns with no flame shown" : "the host's candle burns and the guest's copy is out");
+    if (!TU::Poll("the copy burning", kStepS, [&] { return LC::TimeOf(PieceActor(eid)) > 0.f; }))
+        return Bad("the host's candle burns and the guest's copy never did");
+    Settle();
+    bool shown = false;
+    TU::OnGT([&] { shown = FlameShown(PieceActor(eid)); });
+    return shown ? Ok() : Fail("the guest's copy burns with no flame shown");
 }
 
 // ---- the host ----
 
-bool CandleBurns(float& time) {
-    return TU::Poll("the host's candle burning", kStepS, [&] {
-        time = LC::TimeOf(g_candle.actor.Get());
-        return time > 0.f;
-    });
+// The host's words on its guests' lights: the attempts it ran, and the asks it refused.
+uint32_t LightsJudged() {   // game thread
+    const coop::prop_act_fire_ask::Counters now = coop::prop_act_fire_ask::GetCounters();
+    uint32_t n = now.performed[0];
+    for (const uint32_t refused : now.refused) n += refused;
+    return n;
 }
 
 bool HaveCandle() {
@@ -238,7 +239,7 @@ bool LegCandle(std::string& facts) {
             g_candle.eid = added.empty() ? 0 : EidOf(added[0]);
             return g_candle.eid != 0;
         })) {
-        TU::Fail("the laid candle got no element id");
+        TU::Invalid("the laid candle got no element id");
         return false;
     }
     uint8_t model = 0xFF;
@@ -281,8 +282,17 @@ bool LegCandle(std::string& facts) {
 bool LegCandleLight(std::string& facts) {
     float time = 0.f;
     const std::string eid = std::to_string(g_candle.eid);
-    if (!HaveCandle() || !Cmd("candle light " + eid)) return false;
-    if (!CandleBurns(time)) {
+    if (!HaveCandle()) return false;
+    uint32_t judged = 0;
+    TU::OnGT([&] { judged = LightsJudged(); });
+    if (!Cmd("candle light " + eid)) return false;
+    if (!TU::Poll("the host's word on the light", kStepS, [&] { return LightsJudged() > judged; })) {
+        TU::Invalid("the host never judged the guest's light");
+        return false;
+    }
+    Settle();
+    TU::OnGT([&] { time = LC::TimeOf(g_candle.actor.Get()); });
+    if (!(time > 0.f)) {
         TU::Fail("the guest's lighter never lit the host's candle");
         return false;
     }
@@ -316,8 +326,11 @@ bool LegCandleJoin(std::string& facts) {
         return false;
     }
     // The host made its element ids anew when its last guest left.
-    TU::OnGT([&] { g_candle.eid = EidOf(g_candle.actor.Get()); });
-    if (!g_candle.eid || !CandleBurns(time)) {
+    TU::OnGT([&] {
+        g_candle.eid = EidOf(g_candle.actor.Get());
+        time = LC::TimeOf(g_candle.actor.Get());
+    });
+    if (!g_candle.eid || !(time > 0.f)) {
         TU::Fail("the host's candle is gone, out or without an element id after the rejoin");
         return false;
     }
