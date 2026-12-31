@@ -506,7 +506,7 @@ bool RouteShotCall(const SG::Call& c, SG::Verdict& verdict) {
         verdict = SG::Verdict::Cancel;
         return true;
     }
-    verdict = byProp ? SG::Verdict::Run : SG::Verdict::Cancel;
+    verdict = byProp && !coop::hit_target_prop::HostRuns(c.object) ? SG::Verdict::Run : SG::Verdict::Cancel;
     ++g_counters.claimed;
     const coop::net::ShotHitEntry hit = EntryOf(eid, swing, byProp);
     if (body)

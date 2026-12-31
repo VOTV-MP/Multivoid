@@ -23,7 +23,14 @@ bool IsCreature(void* actor) {
     return el && coop::npc_mirror_brain::CarriesFamily(*el);  // an Npc, or a family's own prop
 }
 
+bool IsGrayBoar(void* actor) {
+    if (!actor) return false;
+    const R::FName& cls = R::NameOf(R::ClassOf(actor));
+    return R::NameEquals(cls, L"grayboar_C") || R::NameEquals(cls, L"grayboar_overcharged_C");
+}
+
 bool IsDelivered(void* actor) {
+    if (IsGrayBoar(actor)) return true;  // a prop, and its copy neither bites nor rams (coop/world/spawn_authority)
     if (ue_wrap::ambient_creature::IsWalker(actor)) return true;  // a prop, not an Npc, and its copy's timers are off
     // The Thunder Wisp's zap, which its mirror on a client never makes (its tick is parked there).
     if (actor && R::ClassNameOf(actor) == L"hoelUfoAttack_C") return true;

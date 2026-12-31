@@ -85,6 +85,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/nickname_arbiter.cpp
     src/coop/player/hand_item.cpp
     src/coop/player/hand_item_applied.cpp
+    src/coop/player/client_sight.cpp
     src/coop/player/hand_spend.cpp
     src/coop/player/hand_history.cpp
     src/coop/player/hand_history_selftest.cpp

@@ -19,7 +19,9 @@
 
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_pry.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
@@ -55,6 +57,23 @@ bool WithholdsChildAsk() {
     return s;
 }
 
+// A prop whose hits the host alone runs: the log that gives a present for every fifty, six a day, and the gray boars, whose
+// health is the host's (coop/world/spawn_authority).
+bool CountsHits(void* prop) {
+    namespace R = ue_wrap::reflection;
+    const R::FName& cls = R::NameOf(R::ClassOf(prop));
+    return R::NameEquals(cls, L"prop_shitlog_C") || R::NameEquals(cls, L"grayboar_C") || R::NameEquals(cls, L"grayboar_overcharged_C");
+}
+
+// CLIENT: the thud the present log makes at a hit, which its own refused body would have played.
+void PlayThud(void* prop) {
+    const int32_t off = ue_wrap::reflection::FindPropertyOffset(ue_wrap::reflection::ClassOf(prop), L"shitlog");
+    void* const audio = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const uint8_t*>(prop) + off) : nullptr;
+    if (!audio || !ue_wrap::reflection::IsLive(audio)) return;
+    ue_wrap::ParamFrame f(ue_wrap::reflection::FindDispatchFunctionCached(ue_wrap::reflection::ClassOf(audio), L"Play"));
+    if (f.valid() && f.Set<float>(L"StartTime", 0.f)) ue_wrap::Call(audio, f);
+}
+
 // The live prop an element id names, whatever the developer red arm says.
 void* LiveProp(uint32_t eid) {
     void* actor = EL::LivePropActor(static_cast<EL::ElementId>(eid));
@@ -83,6 +102,10 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing, bool swu
         }
         return coop::hit_intent::kClaimedUnsent;
     }
+    if (CountsHits(c.object)) {   // nothing moves here: no lock, no sequence
+        PlayThud(c.object);
+        return static_cast<uint32_t>(eid);
+    }
     // The hit's own call runs next, on a free body. Under a row that moves the copy a hit moves nothing, as with a parked
     // copy, and the row keeps its lock.
     if (!coop::prop_drive_stream::IsParked(c.object)) coop::copy_lock::Unlock(c.object, "a hit of this player's");
@@ -96,6 +119,8 @@ void NoteSent(uint32_t eid, float damage, uint16_t seq) {
     UE_LOGI("hit_target_prop: sent eid=%u seq=%u dmg=%.1f", static_cast<unsigned>(eid), static_cast<unsigned>(seq),
             static_cast<double>(damage));
 }
+
+bool HostRuns(void* actor) { return actor && CountsHits(actor); }
 
 void NoteUnsent(void* actor) { coop::prop_throw::Abandon(actor); }
 
@@ -121,6 +146,11 @@ bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& ju
     if (!(dx * dx + dy * dy + dz * dz <= kPropTargetRadiusCm * kPropTargetRadiusCm)) {   // false for a NaN too
         why = "the struck point is off the prop";
         return false;
+    }
+    if (CountsHits(prop)) {
+        ue_wrap::ParamFrame f(ue_wrap::reflection::FindDispatchFunctionCached(ue_wrap::reflection::ClassOf(prop), L"addDamage"));
+        why = "the host's copy took no hit";
+        return f.valid() && f.Set<float>(L"damage", judged.damage) && ue_wrap::Call(prop, f);
     }
     // A fixture piece still static (the secret wall) breaks by its health: the swing's damage runs on the host's copy,
     // whose break reaches every copy as its joints (coop/props/prop_pry_sync), and no copy is elected. Only that one:

@@ -5,15 +5,20 @@
 // tp and, at 10 % and while not rendered, sets its place and turn. gost_C: its Teleport timer sets its place at a
 // random traced point, and its SetVisibility timer hides it at 50 %. goat_C: its tick, past day 6 and while `cantp`,
 // runs lookPlace, which at 10 % and while not rendered sets its `goatstand` at a random grass point and hides its
-// `goat` (visibility and collision off).
+// `goat` (visibility and collision off). TheDoor_C, the red door: each hour `tp` picks a random grass point, at 10 % the
+// door closes, its Billboard goes there, and 0.2 s on, while neither is rendered, the door follows; each 10 s, while shut, at
+// 10 % it opens at 3 in the night (never with a pawn within 10 m) and closes else. Anyone coming near closes it.
 
 #include "coop/world/wanderer_sync.h"
 
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/client_sight.h"
 #include "coop/world/event_cue_sync.h"   // RefusalsOff: the drill's red arm
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
+#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -48,10 +53,19 @@ UE_FACT_FN(kRowBoothTimer, "wanderer_sync", L"teleBooth_C", L"Timer", Declared);
 UE_FACT_FN(kRowGhostTeleport, "wanderer_sync", L"gost_C", L"Teleport", Declared);
 UE_FACT_FN(kRowGhostHide, "wanderer_sync", L"gost_C", L"SetVisibility", Declared);
 UE_FACT_FN(kRowGoatLook, "wanderer_sync", L"goat_C", L"lookPlace", Declared);
+UE_FACT_FN(kRowDoorGraph, "wanderer_sync", L"TheDoor_C", L"ExecuteUbergraph_TheDoor", Declared);
 
 constexpr int kTagRefuse = 0x574E4452;  // 'WNDR'
 constexpr int kTagVanish = 0x574E4456;  // 'WNDV'
+constexpr int kTagDoor = 0x574E4444;    // 'WNDD'
 constexpr uint64_t kCheckMs = 500;
+constexpr float kDoorSeenCm = 15000.f;   // past it the door is a few pixels of a dark hill
+
+// ExecuteUbergraph_TheDoor's entries: the follow to the Billboard's place, the 10 s and the hourly rolls, and the two
+// spheres' overlaps. A client's tick still swings its leaf.
+constexpr int32_t kDoorFollow = 30;
+constexpr int32_t kDoorRolls[] = {167, 560};
+constexpr int32_t kDoorNear[] = {1866, 2567};
 
 // The moved part: the actor itself, or (the goat) its stand; `shown` is a part whose visibility is carried.
 struct Wanderer {
@@ -59,12 +73,14 @@ struct Wanderer {
     const wchar_t* moved;   // null: the actor
     const wchar_t* shown;   // null: none
     bool hidden;            // the actor's own hidden flag is carried
+    const wchar_t* opens = nullptr;   // a flag of the actor its own `open` raises and `close` lowers
 };
 constexpr Wanderer kWanderers[] = {
     {L"log_C", nullptr, nullptr, false},
     {L"teleBooth_C", nullptr, nullptr, true},
     {L"gost_C", nullptr, nullptr, true},
     {L"goat_C", L"goatstand", L"goat", false},
+    {L"TheDoor_C", nullptr, nullptr, false, L"moveDir"},
 };
 constexpr int kCount = static_cast<int>(sizeof(kWanderers) / sizeof(kWanderers[0]));
 
@@ -122,6 +138,7 @@ bool Read(int i, void* a, State& out) {
     out.flags = 0;
     if (w.hidden && Bit(a, L"bHidden") == 1) out.flags |= 1;
     if (w.shown && Bit(Field(a, w.shown), L"bVisible") == 1) out.flags |= 2;
+    if (w.opens && Bit(a, w.opens) == 1) out.flags |= 4;
     return true;
 }
 
@@ -154,6 +171,41 @@ sg::Verdict OnRefusePre(const sg::Call& call) {
     return call.tag == kTagRefuse && IsClient() && !coop::event_cue_sync::RefusalsOff() ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
+// The door's graph. CLIENT: its rolls, its follow and what comes near it are the host's; `open` and `close` enter elsewhere, so
+// they run when this lane calls them. HOST: the door does not jump while a client looks at it or at where it goes.
+sg::Verdict OnDoorPre(const sg::Call& call) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    if (call.tag != kTagDoor || !s || !s->running() || coop::event_cue_sync::RefusalsOff()) return sg::Verdict::Run;
+    static sg::EntryReader s_entry;
+    const int32_t entry = s_entry.Of(call);
+    if (s->role() == N::Role::Client) {
+        if (entry == kDoorFollow) return sg::Verdict::Cancel;
+        for (const int32_t e : kDoorRolls)
+            if (entry == e) return sg::Verdict::Cancel;
+        for (const int32_t e : kDoorNear)
+            if (entry == e) return sg::Verdict::Cancel;
+        return sg::Verdict::Run;
+    }
+    if (entry != kDoorFollow || !s->connected()) return sg::Verdict::Run;
+    ue_wrap::FVector here{}, there{};
+    void* const mark = Field(call.object, L"Billboard");
+    const bool seen = (E::TryGetActorLocation(call.object, here) && coop::client_sight::AnyLooksAt(here, kDoorSeenCm)) ||
+                      (mark && E::TryGetComponentLocation(mark, there) && coop::client_sight::AnyLooksAt(there, kDoorSeenCm));
+    return seen ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
+// CLIENT: the door opens or closes as the host's does, by its own body, for its sounds and its light. Its `open` refuses with
+// a pawn near, which the host has judged already: what it would have set is set then.
+void SwingDoor(void* a, bool open) {
+    if (Bit(a, L"moveDir") == (open ? 1 : 0)) return;
+    ue_wrap::component_calls::CallParamlessNamed(a, open ? L"open" : L"close");
+    if (!open || Bit(a, L"moveDir") == 1) return;
+    ue_wrap::field_io::WriteBoolProperty(a, L"moveDir", true);
+    ue_wrap::field_io::WriteFloatProperty(a, L"speed", 0.3f);
+    for (const wchar_t* part : {L"door2_frame", L"RectLight"})
+        if (void* const c = Field(a, part)) E::SetComponentVisible(c, true, false);
+}
+
 // HOST: the log's vanish, sent as it starts.
 sg::Verdict OnVanishPre(const sg::Call& call) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -174,10 +226,11 @@ void Watch() {
     bool all = true;
     for (const ue_wrap::facts::Function* row : refuse) all = sg::WatchName(*row, kTagRefuse, &OnRefusePre, nullptr) && all;
     all = sg::WatchName(kRowLogVanish, kTagVanish, &OnVanishPre, nullptr) && all;
+    all = sg::WatchName(kRowDoorGraph, kTagDoor, &OnDoorPre, nullptr) && all;
     if (all)
-        UE_LOGI("wanderer: the watches on the ghost log's, booth's, sheet ghost's and William's rolls are registered");
+        UE_LOGI("wanderer: the watches on the ghost log's, booth's, sheet ghost's, William's and the red door's rolls are registered");
     else
-        UE_LOGE("wanderer: a watch on the ghost log's, booth's, sheet ghost's or William's rolls was refused -- a client's own roll runs");
+        UE_LOGE("wanderer: a watch on the ghost log's, booth's, sheet ghost's, William's or the red door's rolls was refused -- a client's own roll runs");
 }
 
 // MTA streams an object's pose continuously, sequenced (MTA's CObjectSyncPacket);
@@ -220,6 +273,7 @@ void Apply(int i, const ue_wrap::FVector& at) {
         E::SetActorRotation(a, g_turn);
     }
     if (w.hidden) E::SetActorHiddenInGame(a, (g_flags & 1) != 0);
+    if (w.opens) SwingDoor(a, (g_flags & 4) != 0);
     if (w.shown) {
         void* const part = Field(a, w.shown);
         const bool shown = (g_flags & 2) != 0;

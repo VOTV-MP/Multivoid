@@ -27,6 +27,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/floppy_fill_drill.cpp
     src/coop/dev/jointed_damage_drill.cpp
     src/coop/dev/mic_toy_drill.cpp
+    src/coop/dev/night_events_drill.cpp
     src/coop/dev/open_container_drill.cpp
     src/coop/dev/guest_act_sound_drill.cpp
     src/coop/dev/sound_drill.cpp
