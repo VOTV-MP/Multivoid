@@ -66,8 +66,9 @@ public:
     // A new save took the name. Returns the files moved aside.
     size_t Forget(const sets::Slots& at, const std::wstring& slot);
 
-    // The game copied the save `from` under the name `to`.
-    void Duplicate(const sets::Slots& at, const std::wstring& from, const std::wstring& to);
+    // The game copied the save `from` under the name `to`: what the source is owed is written first, the set is brought
+    // beside the copy, and what still has not landed is owed to the copy too.
+    void Duplicate(const sets::Slots& at, const std::wstring& from, const std::wstring& to, bool ours);
 
     Storage TakeStorageNews();
 
@@ -76,6 +77,10 @@ public:
 
 private:
     bool Follow(const sets::Slots& at, const std::wstring& written);
+    // The set of `source` did not reach `written`: the folder says so, or the saying of it is owed.
+    void Mark(const sets::Slots& at, const std::wstring& source, const std::wstring& written);
+    // The name holds another save's folder from here on.
+    void Release(const std::wstring& slot);
     void Settle();
     bool IsMine(const std::wstring& slot) const;
     void AddMine(const std::wstring& slot);

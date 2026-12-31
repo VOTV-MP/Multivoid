@@ -26,12 +26,14 @@ const Book::Slot* Book::At(const std::wstring& slot) const {
     return nullptr;
 }
 
+Book::Slot& Book::Named(const std::wstring& slot) {
+    if (Slot* const s = At(slot)) return *s;
+    slots_.push_back(Slot{slot});
+    return slots_.back();
+}
+
 void Book::Set(const std::wstring& slot, Entry entry) {
-    Slot* s = At(slot);
-    if (!s) {
-        slots_.push_back(Slot{slot, {}});
-        s = &slots_.back();
-    }
+    Slot* const s = &Named(slot);
     for (Entry& e : s->entries) {
         if (e.guid != entry.guid) continue;
         e = std::move(entry);
@@ -41,7 +43,8 @@ void Book::Set(const std::wstring& slot, Entry entry) {
 }
 
 void Book::Prune() {
-    slots_.erase(std::remove_if(slots_.begin(), slots_.end(), [](const Slot& s) { return s.entries.empty(); }),
+    slots_.erase(std::remove_if(slots_.begin(), slots_.end(),
+                                [](const Slot& s) { return s.entries.empty() && !s.marked; }),
                  slots_.end());
 }
 
@@ -83,13 +86,50 @@ void Book::Carry(const std::wstring& from, const std::wstring& to, uint32_t seri
     for (Entry& e : carried) Set(to, std::move(e));
 }
 
+void Book::Share(const std::wstring& from, const std::wstring& to) {
+    if (sets::SameSlot(from, to)) return;
+    const Slot* const source = At(from);
+    if (!source || source->entries.empty()) return;
+    const std::vector<Entry> copies = source->entries;  // copied first: the insert moves the slots
+    // In front: the copy's folder is finished from its source before the source's own write moves it on.
+    if (!At(to)) slots_.insert(slots_.begin(), Slot{to});
+    for (const Entry& e : copies) Set(to, e);
+}
+
 size_t Book::Forget(const std::wstring& slot) {
     Slot* const s = At(slot);
     if (!s) return 0;
     const size_t ended = s->entries.size();
     s->entries.clear();
+    s->marked = false;
     Prune();
     return ended;
+}
+
+void Book::Mark(const std::wstring& slot, const record::Record& line) {
+    Slot& s = Named(slot);
+    s.marked = true;
+    s.line = line;
+}
+
+void Book::Unmark(const std::wstring& slot) {
+    if (Slot* const s = At(slot)) {
+        s->marked = false;
+        Prune();
+    }
+}
+
+const record::Record* Book::MarkOf(const std::wstring& slot) const {
+    const Slot* const s = At(slot);
+    return s && s->marked ? &s->line : nullptr;
+}
+
+bool Book::WriteMark(const sets::Slots& at, const std::wstring& slot) {
+    const record::Record* const line = MarkOf(slot);
+    if (!line) return true;
+    if (!sets::Mark(at, slot, *line)) return false;
+    Unmark(slot);
+    return true;
 }
 
 const std::vector<uint8_t>* Book::Find(const std::wstring& slot, const std::string& guid) const {
@@ -99,7 +139,16 @@ const std::vector<uint8_t>* Book::Find(const std::wstring& slot, const std::stri
     return nullptr;
 }
 
-bool Book::Owes(const std::wstring& slot) const { return At(slot) != nullptr; }
+bool Book::Owing() const {
+    for (const Slot& s : slots_)
+        if (!s.entries.empty()) return true;
+    return false;
+}
+
+bool Book::Owes(const std::wstring& slot) const {
+    const Slot* const s = At(slot);
+    return s && !s->entries.empty();
+}
 
 size_t Book::Drain(const sets::Slots& at, const std::wstring& slot) {
     Slot* const s = At(slot);
@@ -128,7 +177,7 @@ Retried Book::Retry(const sets::Slots& at, const Now& now) {
     for (const Slot& s : slots_) names.push_back(s.name);
     for (const std::wstring& name : names) {
         if (!now.live.empty() && sets::SameSlot(name, now.live)) {
-            if (now.ready) done.written += Drain(at, name);
+            if (WriteMark(at, name) && now.ready) done.written += Drain(at, name);
             continue;
         }
         // A name this process holds already (a hosted session's) needs no second lock.
@@ -141,7 +190,9 @@ Retried Book::Retry(const sets::Slots& at, const Now& now) {
                         "that game's own are newer", ue_wrap::log::Text(name).c_str(), ended);
             continue;
         }
-        if (sets::Resolve(at, name) == sets::Resolved::Ready) done.written += Drain(at, name);
+        // The line first: until the folder says it, it reads as a set it is not.
+        if (WriteMark(at, name) && Owes(name) && sets::Resolve(at, name) == sets::Resolved::Ready)
+            done.written += Drain(at, name);
     }
     return done;
 }

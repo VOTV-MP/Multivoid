@@ -9,6 +9,7 @@ list(APPEND VOTVCOOP_SOURCES
     src/coop/player/player_profile_owed.cpp
     src/coop/player/player_profile_world.cpp
     src/coop/player/player_profile_store_selftest.cpp
+    src/coop/player/player_profile_world_selftest.cpp
     src/coop/save/save_guard.cpp
     src/coop/save/save_guard_selftest.cpp
     src/harness/host_slot_gate.cpp

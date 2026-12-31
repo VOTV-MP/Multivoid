@@ -74,6 +74,8 @@ bool World::Ready(const sets::Slots& at, bool now) {
     if (!loaded_.empty()) {
         sets::Slots asked = at;
         asked.quiet = at.quiet || again;
+        // A save of this name whose folder could not be marked yet: it is not read before it says so.
+        if (!owed_.WriteMark(asked, loaded_)) return false;
         const sets::Resolved done = sets::Resolve(asked, loaded_);
         if (done == sets::Resolved::Failed) {
             if (!again)
@@ -97,19 +99,45 @@ bool World::Follow(const sets::Slots& at, const std::wstring& written) {
     if (!sets::SameSlot(written, setSlot_)) {
         if (!sets::Bring(at, setSlot_, written, sets::How::Follow, IsMine(written))) {
             followOwed_ = true;
+            Mark(at, setSlot_, written);
             return false;
         }
         setSlot_ = written;
         AddMine(written);
     }
+    owed_.Unmark(written);
     followOwed_ = false;
     return true;
+}
+
+// Wherever the set stops short of a written name, that folder must not stay whole with an older set: a guest would get
+// back what has since gone into the world. A source whose own line is still owed passes that line on.
+void World::Mark(const sets::Slots& at, const std::wstring& source, const std::wstring& written) {
+    const record::Record* const owedLine = owed_.MarkOf(source);
+    const record::Record line = owedLine ? *owedLine : sets::LineFor(at, source);
+    if (sets::Mark(at, written, line)) {
+        owed_.Unmark(written);
+        return;
+    }
+    owed_.Mark(written, line);
+    if (!at.quiet)
+        UE_LOGW("player_profile: the folder of the save '%s' could not be marked as not holding its set -- tried again",
+                ue_wrap::log::Text(written).c_str());
+}
+
+void World::Release(const std::wstring& slot) {
+    DropMine(slot);
+    // A follow that goes there, or starts there, would carry one world's set into the other's folder.
+    if (sets::SameSlot(slot, last_) || sets::SameSlot(slot, setSlot_) || (!resolved_ && sets::SameSlot(slot, loaded_))) {
+        followOwed_ = false;
+        followHasSet_ = false;
+    }
 }
 
 // What the host has to be told of storing, after a save or a try: once when a run of failures begins, once when nothing is
 // owed any more and all of it was written.
 void World::Settle() {
-    const bool owing = !owed_.Empty() || (followOwed_ && followHasSet_);
+    const bool owing = owed_.Owing() || (followOwed_ && followHasSet_);
     if (owing && !failing_) {
         failing_ = true;
         storage_ = Storage::NotStored;
@@ -130,7 +158,7 @@ void World::Retry(const sets::Slots& at, bool ours) {
         now.lockScope = lockScope_;
         if (ours) {
             now.live = last_;
-            now.ready = resolved_ && !followOwed_;
+            now.ready = resolved_ && !followOwed_ && sets::SameSlot(setSlot_, last_);
         }
         if (owed_.Retry(quiet, now).ended) lost_ = true;
     }
@@ -164,12 +192,20 @@ size_t World::Cut(const sets::Slots& at, const std::wstring& written, std::vecto
         UE_LOGW("player_profile: the save '%s' is written by another world -- %zu profile(s) an earlier one owed it are "
                 "given up", ue_wrap::log::Text(written).c_str(), ended);
     }
+    // Under another name than the last, the set and what is carried bring the newer state: bytes still owed here from an
+    // earlier save of this world would be written over it.
+    if (!sets::SameSlot(previous, written)) {
+        if (const size_t stale = owed_.Forget(written))
+            UE_LOGI("player_profile: %zu profile(s) still owed to the save '%s' give way to the newer ones its set brings",
+                    stale, ue_wrap::log::Text(written).c_str());
+    }
+    owed_.Unmark(written);  // this save says anew what the folder is
     for (Frozen& one : cuts) owed_.Freeze(written, serial_, one.guid, std::move(one.blob), std::move(one.nick));
     if (!previous.empty()) owed_.Carry(previous, written, serial_);
 
     size_t done = 0;
     if (!ready) {
-        sets::MarkBehind(at, loaded_, written);
+        if (!sets::SameSlot(loaded_, written)) Mark(at, loaded_, written);
         followOwed_ = true;  // the set goes there once it is resolved
         followHasSet_ = HoldsProfiles(at, loaded_);
         nextOwedTry_ = Clock::now() + kRetryAfter;
@@ -201,15 +237,27 @@ size_t World::Forget(const sets::Slots& at, const std::wstring& slot) {
                 ue_wrap::log::Text(slot).c_str(), ended);
     }
     const size_t moved = sets::Forget(at, slot);
-    DropMine(slot);
+    Release(slot);
     return moved;
 }
 
-void World::Duplicate(const sets::Slots& at, const std::wstring& from, const std::wstring& to) {
-    DropMine(to);
-    if (!sets::Duplicate(at, from, to))
+void World::Duplicate(const sets::Slots& at, const std::wstring& from, const std::wstring& to, bool ours) {
+    // The copy is another save than a deleted one of its name.
+    if (const size_t ended = owed_.Forget(to)) {
+        lost_ = true;
+        UE_LOGW("player_profile: the save '%s' is a new copy -- %zu profile(s) a deleted save of the name was owed are "
+                "given up", ue_wrap::log::Text(to).c_str(), ended);
+    }
+    Release(to);
+    Retry(at, ours);  // what the source is owed is written before the copy is made
+    if (owed_.MarkOf(from)) {
+        Mark(at, from, to);  // the source's own folder does not say yet that it is behind
+    } else if (!sets::Duplicate(at, from, to)) {
         UE_LOGW("player_profile: the stored inventories of the save '%s' did not go beside its copy '%s'",
                 ue_wrap::log::Text(from).c_str(), ue_wrap::log::Text(to).c_str());
+    }
+    owed_.Share(from, to);  // what still has not landed: the copy never holds an older state than its source
+    Settle();
 }
 
 Storage World::TakeStorageNews() {

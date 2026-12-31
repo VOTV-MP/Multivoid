@@ -9,6 +9,7 @@
 #include "player_profile_files.h"   // co-located: a profile file's text
 #include "player_profile_owed.h"    // co-located: what a save froze that did not reach its file
 #include "player_profile_record.h"  // co-located: what a folder says about itself
+#include "player_profile_selftest.h"  // co-located: a case's folder, a held file and the count
 #include "player_profile_sets.h"    // co-located: a set meeting a save name, on a named folder
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
@@ -28,60 +29,20 @@ namespace scratch = coop::atomic_file::scratch;
 
 using record::Kind;
 using scratch::Put;
-using scratch::Tree;
+using selftest::Case;
+using selftest::Files;
+using selftest::Hold;
+using selftest::kGuidFile;
+using selftest::kName;
+using selftest::Make;
+using selftest::Verdict;
 using sets::How;
 using sets::Resolved;
-using Files = std::vector<std::string>;
 
-// A profile's name is 32 hex digits; its bytes here are any text, which is copied as it is.
-constexpr const wchar_t* kGuidFile = L"0123456789abcdef0123456789abcdef.json";
 constexpr const wchar_t* kOriginalFile = L"0123456789abcdef0123456789abcdef.v3.json";
-const std::string kName = "0123456789abcdef0123456789abcdef.json";
 const std::string kOriginal = "0123456789abcdef0123456789abcdef.v3.json";
 // Profiles set aside as unreadable, both name forms: they go where the set goes and are no set.
 const std::string kUnread = kName + ".unread-100", kUnreadBak = kName + ".bak.unread-100";
-
-struct Case {
-    sets::Slots at;
-    fs::path Slot(const wchar_t* slot) const { return at.folder / slot; }
-    void PutSet(const wchar_t* slot, const char* text) const { Put(Slot(slot) / kGuidFile, text); }
-    void PutRecord(const wchar_t* slot, const char* text) const { Put(Slot(slot) / record::kFileName, text); }
-    // A save file of the slot, written `hoursAgo`.
-    void Save(const wchar_t* slot, int hoursAgo) const {
-        const fs::path file = at.saves / (std::wstring(slot) + L".sav");
-        Put(file, "w");
-        std::error_code ec;
-        fs::last_write_time(file, fs::file_time_type::clock::now() - std::chrono::hours(hoursAgo), ec);
-    }
-    record::Folder Look(const wchar_t* slot) const { return record::Look(Slot(slot), /*quiet=*/true); }
-    Kind KindOf(const wchar_t* slot) const { return Look(slot).kind; }
-    // Every file of the sets but the records, whose ids are new each time.
-    Files All() const {
-        Files out;
-        for (std::string& line : Tree(at.folder))
-            if (line.find("/set.txt=") == std::string::npos) out.push_back(std::move(line));
-        return out;
-    }
-};
-
-Case Make(const fs::path& root, const wchar_t* name) {
-    Case c;
-    c.at.folder = root / name;
-    c.at.saves = root / (std::wstring(name) + L"-saves");
-    c.at.quiet = true;
-    return c;
-}
-
-// A file or folder held by another program; a folder held so cannot be listed.
-HANDLE Hold(const fs::path& path, DWORD share) {
-    return ::CreateFileW(path.c_str(), GENERIC_READ, share, nullptr, OPEN_EXISTING, FILE_FLAG_BACKUP_SEMANTICS, nullptr);
-}
-
-void Verdict(bool ok, const char* what, int& passed, int& total) {
-    ++total;
-    if (ok) ++passed;
-    else UE_LOGE("player_profile selftest FAIL: %s", what);
-}
 
 // A set brought to another name (a followed save).
 void Following(const fs::path& root, int& passed, int& total) {
@@ -546,6 +507,7 @@ bool RunSetSelftest() {
     Loading(root, passed, total);
     Saving(root, passed, total);
     Owing(root, passed, total);
+    selftest::Worlds(root, passed, total);
     std::error_code ec;
     fs::remove_all(root, ec);
     if (passed == total) UE_LOGI("player_profile selftest: ALL PASS (%d checks)", total);

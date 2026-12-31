@@ -357,7 +357,7 @@ size_t ForgetSlot(const std::wstring& slot) { return g_world.Forget(Stored(), sl
 void DuplicateSlot(const std::wstring& from, const std::wstring& to) {
     UE_ASSERT_GAME_THREAD("player_profile::DuplicateSlot");
     if (Stored().folder.empty()) return;  // the mod has no folder
-    g_world.Duplicate(StoredBySaves(/*quiet=*/false), from, to);
+    g_world.Duplicate(StoredBySaves(/*quiet=*/false), from, to, g_liveOurs);
 }
 
 void Tick() {

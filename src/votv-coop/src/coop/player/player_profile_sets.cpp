@@ -370,25 +370,42 @@ bool Duplicate(const Slots& at, const std::wstring& from, const std::wstring& to
     return Resolve(at, from) == Resolved::Ready && Bring(at, from, to, How::Follow, /*mine=*/false);
 }
 
-bool MarkBehind(const Slots& at, const std::wstring& loaded, const std::wstring& written) {
-    if (!OneComponent(loaded) || !OneComponent(written) || at.folder.empty()) return false;
-    if (SameSlot(loaded, written)) return true;
-    const fs::path toDir = at.folder / written;
-    if (IsLeft(toDir) || Look(toDir, at.quiet).kind == Kind::Unanswered) return false;
-    const Folder own = Look(at.folder / loaded, at.quiet);
-    Record behind;
-    if (own.kind == Kind::Behind) {
-        behind = own.record;
-    } else {
-        behind.state = Kind::Behind;
-        behind.from = loaded;
-        if (own.kind == Kind::Whole) behind.cut = own.record.cut;
+record::Record LineFor(const Slots& at, const std::wstring& source) {
+    Record line;
+    line.state = Kind::Behind;
+    line.from = source;
+    if (!OneComponent(source) || at.folder.empty() || IsLeft(at.folder / source)) return line;
+    const Folder own = Look(at.folder / source, at.quiet);
+    if (own.kind == Kind::Behind) return own.record;
+    if (own.kind == Kind::Whole) {
+        line.cut = own.record.cut;
+    } else if (own.kind == Kind::Legacy) {  // gets its record first, as a source does (Bring)
+        const Record whole = record::NewWhole();
+        if (record::Write(at.folder / source, whole)) line.cut = whole.cut;
     }
+    return line;
+}
+
+bool Mark(const Slots& at, const std::wstring& written, const record::Record& line) {
+    if (!OneComponent(written) || at.folder.empty()) return false;
     // The line names the written slot itself: its folder already holds that set, and stays as it says.
-    if (SameSlot(behind.from, written)) return true;
+    if (SameSlot(line.from, written)) return true;
+    const fs::path toDir = at.folder / written;
+    if (IsLeft(toDir)) return false;
+    const Folder there = Look(toDir, at.quiet);
+    if (there.kind == Kind::Unanswered) return false;
+    // A line already there is not traded for one that could not read its source's id.
+    if (there.kind == Kind::Behind && SameSlot(there.record.from, line.from) &&
+        (line.cut.empty() || there.record.cut == line.cut))
+        return true;
     std::error_code ec;
     fs::create_directories(toDir, ec);
-    return !ec && record::Write(toDir, behind);
+    return !ec && record::Write(toDir, line);
+}
+
+bool MarkBehind(const Slots& at, const std::wstring& loaded, const std::wstring& written) {
+    if (!OneComponent(loaded)) return false;
+    return SameSlot(loaded, written) || Mark(at, written, LineFor(at, loaded));
 }
 
 bool BeginCut(const Slots& at, const std::wstring& slot, bool writesProfiles) {

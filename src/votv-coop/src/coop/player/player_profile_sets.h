@@ -7,6 +7,8 @@
 
 #pragma once
 
+#include "player_profile_record.h"  // co-located: the line a `behind` folder carries
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -54,6 +56,14 @@ Resolved Resolve(const Slots& at, const std::wstring& slot);
 // (Resolve) and then brought beside the copy. False: the source gives no set now, or `to` is left marked behind and is
 // finished when it is next loaded.
 bool Duplicate(const Slots& at, const std::wstring& from, const std::wstring& to);
+
+// The `behind` line that a save of the set standing at `source` ("" for an empty set) writes beside its file while the
+// set cannot go there: the state of `source` as it stands, and `source`'s own line while that is behind itself.
+record::Record LineFor(const Slots& at, const std::wstring& source);
+
+// Writes `line` as the record of the folder of `written`. True when the folder says it now, said it already, or holds the
+// very set the line names.
+bool Mark(const Slots& at, const std::wstring& written, const record::Record& line);
 
 // The world was saved to `written` while the set of the loaded slot could not be resolved: only a record is written
 // beside the new file, naming where its set is to come from.
