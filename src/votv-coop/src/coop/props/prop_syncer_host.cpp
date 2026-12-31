@@ -402,6 +402,11 @@ bool ElectSyncer(void* actor, uint8_t slot, uint16_t throwSeq, const float relea
         Tally(g_electRefused, "election refused: the request carries no sequence", eid, slot);
         return false;
     }
+    // A nail pins it to the world: no player moves it, by a swing or a throw, as OnClaim refuses a push.
+    if (coop::building_nail::Pinned(actor)) {
+        Tally(g_electRefused, "election refused: a nail pins the prop", eid, slot);
+        return false;
+    }
     // The grant is answered to the thrower alone, on a lane a slot that is not world-ready drops.
     if (!g_session->IsSlotWorldReady(slot)) {
         Tally(g_electRefused, "election refused: the thrower is not world-ready", eid, slot);
