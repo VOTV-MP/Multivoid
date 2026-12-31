@@ -1,10 +1,13 @@
 // coop/dev/flesh_rain_drill.h -- the host's flesh rain falls on every player (coop/world/flesh_rain_sync).
-// flesh_rain_drill=run on every peer, three players, slot 2 joining last, a fresh game: the host sends slot 1 400 m off,
-// begins a rain as the day cycle does and goes to the base's bed. Every guest's rain must be left out of the save and the
-// host's own kept, by the game's ignoreSave. Slot 1 must have the intro and clumps within 150 m of it, and a rain its own game
-// begins must end at once; slot 2, joining during the rain far from the host, must have both about it. Then slot 1 leaves,
-// slot 2 after it, and the rains left must be the host's own alone. The host says `rig: VERDICT flesh_rain
-// PASS|FAIL|INVALID` at the first failed reading; a bound only INVALID. Reds flesh_rain_off, flesh_rain_red. Dev layer.
+// Set on every peer of a fresh game: the guests stand at the KPP gate, the host goes to the base's bed and, once they are beyond
+// a rain's reach, begins a rain as the day cycle does. The guest's rain is left out of the save, the host's kept (ignoreSave).
+// flesh_rain_drill=run, one guest, which the rig kills and starts again (--rejoin): 60 clumps into its rain it has 10 or more
+// within reach, one intro and no rain of its own; a rain its own game begins ends at once; with it gone the host's own rain
+// alone is left and alone holds its event; a tick after its first pose on its return a rain for it lives, read the same way.
+// flesh_rain_drill=share, two guests: the second, under the first's rain, gets none; the first leaves, and a tick later a rain
+// for the second lives, read the same way. The host says `rig: VERDICT flesh_rain PASS|FAIL|INVALID` at the first failed
+// reading; a bound says INVALID only. Reds flesh_rain_off, flesh_rain_red. The rig's marks: HOST HOLDS LIFE 1, HOST ALONE
+// JUDGED. Dev layer.
 #pragma once
 
 namespace coop::net { class Session; }

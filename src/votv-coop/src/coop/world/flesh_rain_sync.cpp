@@ -179,7 +179,7 @@ void RainJoiner(N::Session& s, int slot) {
 
 sg::Verdict OnBeginPlayPre(const sg::Call& c) {
     if (!c.object || c.object == g_ours) return sg::Verdict::Run;
-    if (coop::spawn_authority::IsActiveClientSession()) {
+    if (coop::spawn_authority::IsActiveClientSession() && !Red("own")) {
         ue_wrap::engine::DestroyActor(c.object);
         UE_LOGI("flesh_rain_sync: this client's own flesh rain is refused -- the roll is the host's");
         return sg::Verdict::Cancel;
@@ -244,7 +244,7 @@ void OnPeerLeft(int slot) {
     g_toJudge.reset(slot);
     const bool others = HostSession() != nullptr;
     if (!Red("lastleave") || others) EndGuestRains(slot);
-    if (!others) return;
+    if (!others || Red("share")) return;
     for (int other = 1; other < N::kMaxPeers; ++other)
         if (FVector at{}; other != slot && PlaceOf(other, at)) g_toJudge.set(other);
 }
