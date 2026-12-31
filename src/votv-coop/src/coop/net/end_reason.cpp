@@ -60,7 +60,7 @@ constexpr Row kRows[] = {
         L10N_MARK("This is a port forwarding game: joining it shows the host your IP. Set Route (ICE) to Direct first "
                   "to join it.")}},
     {EndReason::WorldNotLeft,          {"MV-J31", L10N_MARK("Your game could not leave this world for the main menu.")}},
-    {EndReason::ScriptHooksUnavailable, {"MV-J32", L10N_MARK("Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version.")}},
+    {EndReason::ScriptHooksUnavailable, {"MV-J32", L10N_MARK("Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version.")}},
     {EndReason::HostJoinUnreadable,    {"MV-J33", L10N_MARK("The host sent join data this game could not read. Make sure you both run the same Multivoid build.")}},
     {EndReason::OnlineServicesOff,     {"MV-J34",
         L10N_MARK("Master server and relay are off. Turn them on in Settings > Multiplayer: Connection > Master server and "

@@ -2477,7 +2477,7 @@ msgid "Multivoid %1$s b%2$d%3$s%4$s"
 msgstr ""
 
 #: src/coop/net/end_reason.cpp
-msgid "Multivoid could not hook this game version where its scripts run, so it cannot match objects between players and no session can start. Check for a Multivoid update made for your game version."
+msgid "Multivoid could not hook into this game version, so no multiplayer session can start. Check for a Multivoid update made for your game version."
 msgstr ""
 
 #: src/coop/session/host_start.cpp
