@@ -6,12 +6,15 @@
 // only on a copy it authors (its own throw, from the throw on) and is asked of the host (VelocityStickAsk); the host judges
 // the ask (the sender alive and the prop's author there, the stick near the host's copy; a hand throw's waits for the row
 // elected at the prop's birth) and sticks its copy. The host's Hit sticks the host's copy unless a client's row drives it. A
-// granted blade hung from a prop comes loose on the host when that prop ends. A stick or unstick made on the host goes to
-// every client (VelocityStick, with the struck prop's key); a receiver freezes, attaches and plays the cue, or unfreezes. A
-// joiner is sent every stuck prop at its world-ready, without the cue. A row whose prop, or struck prop, is not here yet
+// granted blade hung from a prop comes loose on the host when that prop ends, whoever ended it, and also once the last
+// guest has left. A stick or unstick made on the host goes to every client (VelocityStick, with the struck prop's key); a
+// receiver freezes, attaches and plays the cue, or unfreezes. A joiner is sent every stuck prop at its world-ready,
+// without the cue. A row whose prop, or struck prop, is not here yet
 // waits until both have bound (told by remote_prop); the blade element's end, a new world and a disconnect drop it. A prop
 // loaded stuck from the save is no stick made here: only a component whose Hit ran on this peer commits one. Game thread.
 #pragma once
+
+#include "coop/session/disconnect_edge.h"
 
 #include <cstdint>
 
@@ -52,7 +55,7 @@ void WatchHit(void* prop);
 int  WatchedHit();
 }  // namespace dev
 
-// Session teardown.
-void OnDisconnect();
+// A disconnect edge. The stuck props and what hangs from what go only with the session, not with the last guest.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::velocity_stick

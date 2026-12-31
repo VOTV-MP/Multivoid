@@ -10,13 +10,15 @@
 
 #pragma once
 
+#include "coop/session/disconnect_edge.h"
+
 namespace coop::subsystems::props {
 
 // A peer left: what each props lane held for its slot is dropped. Game thread only.
 void OnPeerLeft(int slot);
 
-// The session's end: each props lane's state, tallies and latches are dropped, in the fan-out's
-// order. Game thread only.
-void OnDisconnect();
+// A disconnect edge: each props lane's state, tallies and latches are dropped, in the fan-out's order; a lane
+// that keeps the world's state while a host plays on alone reads the edge. Game thread only.
+void OnDisconnect(DisconnectEdge edge);
 
 }  // namespace coop::subsystems::props

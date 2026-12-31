@@ -350,11 +350,10 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
     s.SendReliableToSlot(slot, N::ReliableKind::VelocityStick, &mine, sizeof(mine));
 }
 
-// HOST: the prop a blade was hung from ended its play: the blade comes loose here and on every copy.
-void OnStruckEnd(const DS::Death& death) {
-    if (death.streamedOut || !IsHost()) return;
+// HOST: the prop a blade was hung from ended: the blade comes loose here and on every copy.
+void FreeHungOn(uint32_t on) {
     for (auto it = g_hung.begin(); it != g_hung.end();) {
-        if (it->on != static_cast<uint32_t>(death.eid)) {
+        if (it->on != on) {
             ++it;
             continue;
         }
@@ -366,6 +365,12 @@ void OnStruckEnd(const DS::Death& death) {
         g_session->SendReliable(N::ReliableKind::VelocityStick, &p, sizeof(p));
         UE_LOGI("[VSTICK] host: eid=%u freed, what it stuck in is gone", p.eid);
     }
+}
+
+// The death seam hears the host's own destroy. One applied from the wire (a client's, a judged act) drops its element
+// ahead of the actor, so that one comes through OnElementEnded.
+void OnStruckEnd(const DS::Death& death) {
+    if (!death.streamedOut && IsHost()) FreeHungOn(static_cast<uint32_t>(death.eid));
 }
 
 // The death seam, taken once; a refused subscription is retried on every 120th tick.
@@ -404,7 +409,10 @@ void OnBound(uint32_t eid, void* actor) {
 }
 
 // The element ended: a row that waited for its bind goes with it.
-void OnElementEnded(uint32_t eid) { g_parked.erase(eid); }
+void OnElementEnded(uint32_t eid) {
+    g_parked.erase(eid);
+    if (IsHost()) FreeHungOn(eid);
+}
 
 }  // namespace
 
@@ -485,14 +493,17 @@ void WatchHit(void* prop) {
 int WatchedHit() { return g_watchHit; }
 }  // namespace dev
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_refusals.Clear();
-    g_stuck.clear();
+    // What is stuck and what hangs from what are the world's: a host that plays on after its last guest keeps both.
+    if (edge == coop::subsystems::DisconnectEdge::SessionEnd) {
+        g_stuck.clear();
+        g_hung.clear();
+    }
     g_hitRan.clear();
     g_watched.Reset();
     g_watchHit = 0;
     g_parked.clear();
-    g_hung.clear();
     g_stickCue.Reset();
     g_cueMissed = false;
     g_counts = Counts{};

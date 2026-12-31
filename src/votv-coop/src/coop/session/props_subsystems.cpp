@@ -82,7 +82,7 @@ void OnPeerLeft(int slot) {
     COOP_CLEANUP_STEP("peer-left", coop::hand_tool_show::OnPeerLeft(slot));  // its held tool's state ends
 }
 
-void OnDisconnect() {
+void OnDisconnect(DisconnectEdge edge) {
     COOP_CLEANUP_STEP("disconnect", coop::remover_request::OnDisconnect());  // drop the remover queues and the shown notices
     COOP_CLEANUP_STEP("disconnect", coop::props::prop_damage_gate::OnDisconnect());  // say the cancelled counts, forget the once-per-class latches
     COOP_CLEANUP_STEP("disconnect", coop::props::container_act_host::OnDisconnect());  // restore the records held in escrow, drop the tallies and refusals
@@ -103,7 +103,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::props::hacksaw_cut::OnDisconnect());
     COOP_CLEANUP_STEP("disconnect", coop::prop_stick_sync::OnDisconnect());  // drop commit-pending stick records
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_sync::OnDisconnect());  // the session's pry counters and its pried-keys record
-    COOP_CLEANUP_STEP("disconnect", coop::velocity_stick::OnDisconnect());  // the stuck blades known and the stick counters
+    COOP_CLEANUP_STEP("disconnect", coop::velocity_stick::OnDisconnect(edge));  // the stuck blades known and the stick counters
     COOP_CLEANUP_STEP("disconnect", coop::garbage_gun_sync::OnDisconnect());  // the birth hook disarmed, the shot counters
     COOP_CLEANUP_STEP("disconnect", coop::hand_tool_show::OnDisconnect());  // the others' lit tools and the counters
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_host::OnDisconnect());  // the host's pry counters (a sender's queue goes with its slot)

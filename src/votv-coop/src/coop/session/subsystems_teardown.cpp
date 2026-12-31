@@ -276,7 +276,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::kerfur_command_seat::OnDisconnect();  // drop the cached session (the watch stays registered)
     coop::kerfur_dress_sync::OnDisconnect();  // the words held for unbound Omegas, the pat budgets
     coop::requester_feedback::OnDisconnect();  // say the routed counts, close the scope
-    coop::subsystems::props::OnDisconnect();  // the props lanes' state, tallies and latches (from the remover queues to the driven props)
+    coop::subsystems::props::OnDisconnect(edge);  // the props lanes' state, tallies and latches (from the remover queues to the driven props)
     coop::module_hand::Clear();  // both edges: with no client left, no module is a client's
     coop::cheats::OnDisconnect();  // forget the last cheat's status
     coop::cheats::sandbox_gate::OnDisconnect();  // a client's menu watches are retired
