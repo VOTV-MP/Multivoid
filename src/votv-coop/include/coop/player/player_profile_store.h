@@ -18,6 +18,7 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
 #include <string>
 #include <vector>
 
@@ -114,6 +115,16 @@ void DuplicateSlot(const std::wstring& from, const std::wstring& to);
 // The folder the profiles of the world under `slot` stand in (what ForgetSlot empties), empty when the slot name or the mod's data
 // folder does not resolve. For a drill that stands a stale file there. Any thread.
 std::wstring ProfileDirOf(const std::wstring& slot);
+
+// The files of one save's stored inventories that a backup takes: its profile files and its record.
+struct SetFiles {
+    std::wstring slot;
+    std::vector<std::filesystem::path> files;
+};
+
+// The sets a backup made while the save `slot` is hosted takes: that save's and its main save's, one without a file left
+// out. False when a folder could not be read to its end. Any thread.
+bool SetsForBackup(const std::wstring& slot, std::vector<SetFiles>& out);
 
 // Is any profile held that a gather or a save would have to do something with?
 bool AnythingPending();

@@ -25,6 +25,9 @@ struct Slots {
 // Whether two slot names are one, as the file system compares them.
 bool SameSlot(const std::wstring& a, const std::wstring& b);
 
+// The main save of a slot name: what stands before a trailing _SUB_<digits>, else the whole name.
+std::wstring MainOf(const std::wstring& slot);
+
 // The folder of one slot's set, empty when the name is not one folder's, the mod has no folder, or the folder is
 // left alone.
 std::filesystem::path Dir(const Slots& at, const std::wstring& slot);

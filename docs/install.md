@@ -210,6 +210,9 @@ address when you open the tab; what it downloads is kept in `catalog` beside `co
 
 Outside it are the logs and reports beside the game's executable and, among the game's saves, the
 backups a host takes (`coop_backup`) and the transfer saves whose names begin with `zcoop_`.
+A backup also holds, in `multivoid-inventories`, what your guests carried beside the save you hosted
+and its main save, with their ids and names: to restore such a save, put those folders back into
+`coop_players` together with it `[?]`.
 
 - **Do not send the `Mods\Multivoid` folder to anyone**: it holds your lobby password, the
   addresses of players, your bans and your key. To share a world, send the one `.sav` file.

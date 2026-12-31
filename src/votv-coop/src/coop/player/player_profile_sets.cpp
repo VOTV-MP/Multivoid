@@ -164,16 +164,6 @@ bool CopyOne(const Slots& at, const fs::path& file, const fs::path& toDir) {
     return IsUnreadAside(file);
 }
 
-// The main save of a slot name: what stands before a trailing _SUB_<digits>, else the whole name.
-std::wstring MainOf(const std::wstring& slot) {
-    size_t digits = slot.size();
-    while (digits > 0 && slot[digits - 1] >= L'0' && slot[digits - 1] <= L'9') --digits;
-    constexpr size_t kMark = 5;  // _SUB_
-    if (digits == slot.size() || digits <= kMark || ::_wcsnicmp(slot.c_str() + digits - kMark, L"_SUB_", kMark) != 0)
-        return slot;
-    return slot.substr(0, digits - kMark);
-}
-
 // A save that has no set of its own takes one: of the whole folders of the same main save that hold a profile and whose
 // save file stands, the newest that is not newer than this slot's file, else the oldest of the newer ones. With none the
 // folder is recorded whole and empty. A listing cut short, or a folder or file that does not answer, is a failure and
@@ -248,6 +238,15 @@ bool ClearForNewWorld(const Slots& at, const fs::path& dir, size_t* moved) {
 }  // namespace
 
 bool SameSlot(const std::wstring& a, const std::wstring& b) { return ::_wcsicmp(a.c_str(), b.c_str()) == 0; }
+
+std::wstring MainOf(const std::wstring& slot) {
+    size_t digits = slot.size();
+    while (digits > 0 && slot[digits - 1] >= L'0' && slot[digits - 1] <= L'9') --digits;
+    constexpr size_t kMark = 5;  // _SUB_
+    if (digits == slot.size() || digits <= kMark || ::_wcsnicmp(slot.c_str() + digits - kMark, L"_SUB_", kMark) != 0)
+        return slot;
+    return slot.substr(0, digits - kMark);
+}
 
 fs::path Dir(const Slots& at, const std::wstring& slot) {
     if (!OneComponent(slot) || at.folder.empty()) return {};

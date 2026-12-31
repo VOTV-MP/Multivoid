@@ -39,6 +39,7 @@
 #include "coop/props/trash_morph_gate.h"
 #include "coop/save/save_guard.h"
 #include "coop/save/save_transfer.h"
+#include "coop/save/world_lineage.h"
 #include "coop/session/join_beacon.h"
 #include "coop/session/host_access.h"
 #include "coop/session/host_start.h"
@@ -155,6 +156,27 @@ void SpawnSecondPlayerWhenReady() {
     UE_LOGW("play: gave up waiting for local mainPlayer_C");
 }
 
+namespace {
+
+// The save file the live world stands in, asked on the game thread and waited for; "" for a world with no file, one that
+// is not this process's, or a process that is ending.
+std::wstring LiveSaveSlot() {
+    struct Answer {
+        std::atomic<bool> done{false};
+        std::wstring slot;
+    };
+    const auto answer = std::make_shared<Answer>();
+    ue_wrap::game_thread::Post([answer] {
+        const coop::world_lineage::State& live = coop::world_lineage::Observe();
+        if (live.ours) answer->slot = live.slot;
+        answer->done.store(true, std::memory_order_release);
+    });
+    while (!answer->done.load(std::memory_order_acquire) && !coop::shutdown::IsShuttingDown()) ::Sleep(5);
+    return answer->done.load(std::memory_order_acquire) ? answer->slot : std::wstring();
+}
+
+}  // namespace
+
 // Bring up a session on g_session: reset the per-session edge state, wire every subsystem,
 // (host) back the save up and load the ban list on every topology, then Start. The one path for
 // "start a coop session", from the env boot and from a browser action; on the TimelineThread,
@@ -245,7 +267,7 @@ bool StartCoopSession(const coop::net::Config& netCfg, coop::net::Refusal* why) 
         coop::net::announce_facts::BeginHosting();
         // Snapshot the canonical save before coop injects state (host only; clients are
         // save-blocked); synchronous, so it completes before Start.
-        coop::save_guard::BackupSaveOnSessionStart();
+        coop::save_guard::BackupSaveOnSessionStart(LiveSaveSlot());
         // The players' profile folder of an older build, said once: the store reaches a path only
         // at a new-game forget, a world save or a join.
         coop::player_profile_store::NoteLegacyFolder();

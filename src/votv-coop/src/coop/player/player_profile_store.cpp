@@ -16,6 +16,7 @@
 #include "ue_wrap/engine/save_browser.h"   // SaveGamesDir, whose files' times pick a set to take
 #include "player_profile_sets.h"  // co-located: a set meeting a save name, on a named folder
 #include "player_profile_files.h"  // co-located: what a profile file is
+#include "player_profile_record.h"  // co-located: the record's file name
 #include "player_profile_owed.h"   // co-located: what a save froze that did not reach its file
 
 #include <algorithm>
@@ -466,6 +467,25 @@ void NoteLegacyFolder() {
 }
 
 std::wstring ProfileDirOf(const std::wstring& slot) { return SlotDir(slot).wstring(); }
+
+bool SetsForBackup(const std::wstring& slot, std::vector<SetFiles>& out) {
+    out.clear();
+    std::vector<std::wstring> names{slot};
+    if (const std::wstring main = sets::MainOf(slot); !sets::SameSlot(main, slot)) names.push_back(main);
+    bool whole = true;
+    for (const std::wstring& name : names) {
+        const fs::path dir = SlotDir(name);
+        std::error_code ec;
+        if (dir.empty() || fs::status(dir, ec).type() == fs::file_type::not_found) continue;
+        SetFiles set{name, {}};
+        whole = files::ProfileFilesIn(dir, set.files) && whole;
+        const fs::path noted = dir / record::kFileName;
+        if (fs::exists(noted, ec)) set.files.push_back(noted);
+        else if (ec) whole = false;
+        if (!set.files.empty()) out.push_back(std::move(set));
+    }
+    return whole;
+}
 
 size_t ForgetSlot(const std::wstring& slot) {
     if (const size_t ended = g_owed.Forget(slot)) {

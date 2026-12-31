@@ -11,6 +11,8 @@
 // the backup. The caller gates on role.
 #pragma once
 
+#include "coop/player/player_profile_store.h"  // SetFiles, the stored inventories a backup takes
+
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
@@ -20,14 +22,23 @@
 namespace coop::save_guard {
 
 // Snapshot the SaveGames directory (the one the engine names, ue_wrap/engine/save_browser's SaveGamesDir) into a timestamped
-// SaveGames\coop_backup\<YYYYMMDD_HHMMSS>\ directory, pruning to the newest three. The directory is named <stamp>_partial
-// until every entry is in it, and keeps that name when one could not be copied or the process died in the copy; partial
-// backups are pruned apart, the newest three of them too, so they never push a complete one out.
+// SaveGames\coop_backup\<YYYYMMDD_HHMMSS>\ directory, with the stored inventories of the save `slot` and its main save
+// under multivoid-inventories\<save>\ ("" for a world with no file: none), then prune (ToPrune). The directory is named
+// <stamp>_partial until every entry is in it, and keeps that name when one could not be copied or the process died in
+// the copy. Nothing is made when the newest complete backup already holds every file as it stands.
 // Idempotent per process (first call wins). Synchronous filesystem work; call it
 // off the game thread (the harness bringup thread) BEFORE the coop session starts
 // injecting state, so the snapshot reflects the pre-coop save. No-op (logged) if
 // the save dir is absent (e.g. a brand-new game).
-void BackupSaveOnSessionStart();
+void BackupSaveOnSessionStart(const std::wstring& slot);
+
+// What one backup came to.
+enum class Made : uint8_t { Whole, Partial, Unchanged, Failed };
+
+// One backup of `saves` and of the stored inventories `sets` under `root`, named `stamp`, then the prune of `root`.
+// `setsListed` false says a folder of `sets` could not be read to its end, so the backup is not whole.
+Made BackUp(const std::filesystem::path& saves, const std::vector<coop::player_profile_store::SetFiles>& sets,
+            bool setsListed, const std::filesystem::path& root, const std::wstring& stamp, bool quiet = false);
 
 // The copy itself, from `saves` into the existing folder `into`: every top-level entry but the
 // backups and a folder named `multivoid` (build 397 left the password and the bans in one). At any
@@ -38,10 +49,18 @@ void BackupSaveOnSessionStart();
 bool CopySaves(const std::filesystem::path& saves, const std::filesystem::path& into, size_t& files,
                uintmax_t& bytes, bool quiet = false);
 
-// Which of the backup directories `names` go.
-std::vector<std::wstring> ToPrune(std::vector<std::wstring> names);
+// A backup directory and the bytes it holds.
+struct Backup {
+    std::wstring name;
+    uint64_t bytes = 0;
+};
 
-// Selftest: the prune on fixed names, and CopySaves on a scratch tree of made-up files in the mod's data folder.
+// Which of the backup directories go. Only a name of ours, <YYYYMMDD_HHMMSS> or that with _partial, is counted or given
+// back. Kept: the newest three complete ones; the newest of each of the last seven days that have any, the oldest of
+// those going first while all the kept complete ones exceed 2 GiB; and the newest three partial ones.
+std::vector<std::wstring> ToPrune(std::vector<Backup> backups);
+
+// Selftest: the prune on fixed names, and the copy and BackUp on scratch trees of made-up files in the mod's data folder.
 bool RunSelftest();
 
 }  // namespace coop::save_guard

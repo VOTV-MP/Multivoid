@@ -276,10 +276,14 @@ menu and may rejoin. The host owns the save throughout. A client cannot write th
 native detour at the engine's one write chokepoint cancels the world-save container on a client
 (`coop/save/save_block`), the pause-menu Save button is greyed out to say so
 (`coop/save/save_button_disable`), and the host's save directory is backed up before a session
-because the game's in-place writes leave no other recovery (`coop/save/save_guard`; the newest three
-complete backups are kept, and apart from them the newest three named `_partial`, which lack a file
-that could not be copied or could not take their final name; a backup never holds the player key
-`[?]`). Every player
+because the game's in-place writes leave no other recovery (`coop/save/save_guard`). A backup holds the
+game's saves and, in `multivoid-inventories`, the guests' inventories stored beside the save being
+hosted and beside its main save, with the guests' ids and names; a restored save goes back together
+with that folder. Kept are the newest three complete backups and the newest of each of the last seven
+days that have one, the daily ones going while all of them exceed 2 GiB, and apart from them the newest
+three named `_partial`, which lack a file that could not be copied or could not take their final name.
+None is made when the newest complete one already holds every file as it is, only folders named as
+these are counted or removed, and a backup never holds the player key `[?]`. Every player
 still learns of a save (`coop/save/save_notice`): when the engine writes the hosted world's save
 object under a slot of the game's own -- the player's save or the autosave, not a join's scratch
 capture or the save-slot menu's own writes -- the host puts "<host> saved the game" in its chat feed
