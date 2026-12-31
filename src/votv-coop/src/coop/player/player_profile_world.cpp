@@ -196,23 +196,23 @@ void World::Say(const sets::Slots& at, const std::wstring& written, record::Reco
 
 void World::Release(const sets::Slots& at, const std::wstring& slot) {
     DropMine(slot);
-    if (resolved_ && sets::SameSlot(slot, setSlot_)) {
-        // This world's set stood there. From here on it is another world's: no later save brings anything from it, and
-        // the next one gets what it cuts and no more.
+    if (sets::SameSlot(slot, resolved_ ? setSlot_ : loaded_)) {
+        // This world's set stood there, reached or not yet. From here on it is another world's: no later save brings
+        // anything from it, and the next one gets what it cuts and no more.
         if (followHasSet_ || HoldsProfiles(at, slot)) {
             lost_ = true;
             UE_LOGW("player_profile: the save '%s' holds another world from here -- the stored inventories that stood "
                     "beside it are kept in a '%s.kept-' folder, and this world goes on without them",
                     ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(slot).c_str());
         }
+        if (!resolved_) loaded_.clear();
         setSlot_.clear();
         followOwed_ = false;  // it would have started there
         followHasSet_ = false;
         return;
     }
-    // A follow that goes there, or starts there, would carry one world's set into the other's folder.
-    const bool touched = sets::SameSlot(slot, last_) || (!resolved_ && sets::SameSlot(slot, loaded_));
-    if (!touched || !followOwed_) return;
+    // A follow that goes there would carry this world's set into the other's folder.
+    if (!followOwed_ || !sets::SameSlot(slot, last_)) return;
     if (followHasSet_) lost_ = true;
     UE_LOGW("player_profile: the save '%s' holds another world from here -- the stored inventories no longer go to '%s' "
             "until this world's next save", ue_wrap::log::Text(slot).c_str(), ue_wrap::log::Text(last_).c_str());

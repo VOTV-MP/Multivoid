@@ -186,17 +186,21 @@ void Following(const fs::path& root, int& passed, int& total) {
     }
 }
 
-// The save the world's own set stands under is replaced by another: by a new one, or by a copy of a third.
+// The save the world's own set stands under is replaced by another: by a new one, by a copy of a third, or by a new one
+// before the set there was reached.
 void Replacing(const fs::path& root, int& passed, int& total) {
     const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
     const std::string mine = files::FileText(kOld, "n");
-    for (const bool copied : {false, true}) {
-        Case c = Make(root, copied ? L"w-replaced-copy" : L"w-replaced");
+    enum class By { New, Copy, NewUnreached };
+    for (const By by : {By::New, By::Copy, By::NewUnreached}) {
+        const bool copied = by == By::Copy, unreached = by == By::NewUnreached;
+        Case c = Make(root, copied ? L"w-replaced-copy" : unreached ? L"w-replaced-unreached" : L"w-replaced");
         c.PutRecord(L"A", "state=whole\ncut=1\n");
         c.PutSet(L"A", mine.c_str());
         PutWhole(c, L"B", kNew);
         World world(Scope());
-        const bool loaded = Load(world, c, 1, L"A");
+        const HANDLE held = unreached ? Hold(c.Slot(L"A") / record::kFileName, 0) : INVALID_HANDLE_VALUE;
+        const bool loaded = Load(world, c, 1, L"A") != unreached && Release(held) == unreached;
         if (copied) {
             world.Duplicate(c.at, L"B", L"A", true);
         } else {
@@ -208,8 +212,9 @@ void Replacing(const fs::path& root, int& passed, int& total) {
         for (const std::string& line : c.All()) kept = kept || line == "A.kept-/" + kName + "=" + mine;
         std::error_code ec;
         check(loaded && kept && Holds(c, L"A", kNew) && !fs::exists(c.Slot(L"S") / kGuidFile, ec) && !ec,
-              copied ? "a copy that took the name of the world's own set is brought on with its next save"
-                     : "a new save that took the name of the world's own set is brought on with its next save");
+              copied      ? "a copy that took the name of the world's own set is brought on with its next save"
+              : unreached ? "a new save that took the name before the world's set was reached is brought on"
+                          : "a new save that took the name of the world's own set is brought on with its next save");
     }
 }
 
