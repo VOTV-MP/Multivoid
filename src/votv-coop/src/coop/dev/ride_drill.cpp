@@ -17,6 +17,8 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drive_host.h"   // BodyAsleepForEnd, EndsBesidePlayer: the rest rule's own two tests
+#include "coop/props/prop_drive_rules.h"  // MovedPastEps
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/props/prop_syncer.h"
@@ -63,8 +65,9 @@ enum class Arm : uint8_t { Off, Ride, Beam, All };
 
 // Host to slot 1: kEid, one per prop; kSeen, its copy is where slot 1's last rest said. Slot 1 to the host, per rest: kX,
 // kY, kZ, kYaw, then kRest with how far (cm, or degrees for the swivel seat) its own copy had moved, and kDone once it has
-// let go and its row has ended; kStuck with a step when it could not go on.
-constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8, kSeen = 9, kDone = 10;
+// let go and its row has ended; kOutlived before that kDone when the row did not end; kStuck with a step when it could not
+// go on.
+constexpr uint32_t kEnded = 1, kEid = 2, kX = 3, kY = 4, kZ = 5, kYaw = 6, kRest = 7, kStuck = 8, kSeen = 9, kDone = 10, kOutlived = 11;
 constexpr int32_t  kZero = 0x800000;       // a coordinate in cm crosses in 24 bits, from here
 constexpr uint64_t kBoundMs = 240000;
 constexpr uint64_t kGuestBoundMs = 40000;
@@ -106,6 +109,11 @@ bool g_matched = false;          // HOST: its copy has been at slot 1's last res
 bool g_holding = false;          // SLOT 1: it sits on the prop, or its beam holds it
 size_t g_said = 0;               // SLOT 1: the rests it has said
 uint32_t g_rowsAt = 0;           // SLOT 1: its row's count when it said the last one
+uint32_t g_restRows = 0;         // SLOT 1: its row's count when the prop it let go of was found at rest
+bool g_resting = false;          // SLOT 1: it is at rest at g_restLoc, and g_restRows holds
+ue_wrap::FVector g_restLoc{};
+ue_wrap::FRotator g_restRot{};
+size_t g_outlived = 0;           // HOST: the outlived rows it has judged
 
 Arm CurrentArm() {
     static const Arm arm = [] {
@@ -233,6 +241,12 @@ void HostTick(coop::net::Session& s) {
             if (Past(kBoundMs)) End(RV::Outcome::Invalid, "slot 1 never was done with the %s", Now().name);
             return;
         }
+        if (Heard(kOutlived).size() > g_outlived) {
+            g_outlived = Heard(kOutlived).size();
+            const char* const why = "the row outlived its rest: still, awake, a player beside it, and no End";
+            if (!GoingOn()) return End(RV::Outcome::Fail, "the %s: %s", Now().name, why);
+            g_fails.Add(kTag, Now().name, why);
+        }
         const uint32_t moved = Heard(kRest)[g_rests];
         const char* const when = inBeam ? "in the beam" : "at rest";
         if (!g_matched) {
@@ -301,6 +315,26 @@ void SayRest(void* prop) {
     Say(kYaw, Coord(rot.Yaw));
     Say(kRest, static_cast<uint32_t>(moved));
     g_from = at;
+}
+
+// Whether the row of the prop let go of has outlived its rest. A row goes out from a still body only after that step's
+// rest test said no, so three rows sent since the prop was found at rest, unmoved by the row's own epsilons, with the body
+// awake and the host's rule holding, are the row's own word that it stays open.
+bool RowOutlived(void* prop, uint32_t eid) {
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator rot{};
+    if (!CameToRest(prop) || !E::TryGetActorLocation(prop, at) || !E::TryGetActorRotation(prop, rot)) {
+        g_resting = false;
+        return false;
+    }
+    if (!g_resting || coop::prop_drive_rules::MovedPastEps(at, rot, g_restLoc, g_restRot)) {
+        g_resting = true;
+        g_restRows = Rows(eid);
+        g_restLoc = at;
+        g_restRot = rot;
+    }
+    return Rows(eid) >= g_restRows + 3 && !coop::prop_drive_host::BodyAsleepForEnd(prop) &&
+           coop::prop_drive_host::EndsBesidePlayer(prop, at);
 }
 
 // The view turned by `pitch`, the body where it stands.
@@ -393,7 +427,12 @@ void ClientTick() {
         return Go(6);
     }
     case 6: {   // its row has ended: the End is ahead of this word on the ordered lane
-        if (coop::prop_syncer::AuthorsActorHere(prop)) return;
+        if (coop::prop_syncer::AuthorsActorHere(prop)) {
+            if (!RowOutlived(prop, eids[g_case])) return;
+            UE_LOGW("[RIDE-DRILL] [C] %s: its row beat on at rest, awake and beside a player", Now().name);
+            Say(kOutlived);
+        }
+        g_resting = false;
         Say(kDone);
         const bool boxDown = beam && g_holding;
         g_holding = false;

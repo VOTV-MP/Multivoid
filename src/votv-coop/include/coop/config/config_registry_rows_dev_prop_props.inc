@@ -61,7 +61,8 @@ CFG_FLAG(client_end_coast_off, "client_end_coast_off", "dev", false, "VOTVCOOP_C
     "Developer red arm (host): never set. The host opens no row of its own on a prop a client brought to rest, so a move "
     "of the host's copy reaches nobody, and the body-push drill must say FAIL at the push it shoves the copy after.")
 CFG_FLAG(still_end_off, "still_end_off", "dev", false, "VOTVCOOP_STILL_END_OFF",
-    "Developer red arm (host): never set. A still, awake prop's coast waits for the body's sleep even with a player beside it, "
+    "Developer red arm (either peer): never set. A still, awake prop's row, the host's coast or a client's synced one, waits "
+    "for the body's sleep even with a player beside it, "
     "which a figure against it can prevent, so the set-down drill, and the body-push drill with body_push_lean, must say "
     "FAIL.")
 CFG_FLAG(still_again_off, "still_again_off", "dev", false, "VOTVCOOP_STILL_AGAIN_OFF",

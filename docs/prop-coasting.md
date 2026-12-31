@@ -73,11 +73,11 @@ cable can draw it on slowly. A figure against a prop may keep its body awake `[?
 it. A pried body, which may start to move later, and a woken computer part, which would be opened again at its next read,
 wait for sleep (`CoastCause::Pried`, `Woken`) `[?]`. When a client's rest End is applied, the host opens its own coast row
 on the prop, since a cable or a neighbour can move the host's copy on (`prop_drive_host::CoastAfterClientEnd`) `[?]`; it
-ends by the same rule. A client that syncs a prop sends its End only when its own body has stood still and is
-asleep, read from the engine's awake flag for that one prop while its row is open (the engine's sleep notification is a
-multicast no seam of ours sees), so a body still creeping on a support keeps streaming and no timer forces an End. The
-cost is bounded: an awake prop in contact with a pawn costs its syncer one 1 Hz beat (the row stays open), since a prop
-leaning on a player is not at rest, its support moves with the player; the row ends when the body sleeps. The body-push
+ends by the same rule. A client that syncs a prop sends its End by that rule too, once no verb of its own has claimed the
+prop for a quarter second: its body has stood still and is asleep, or is awake beside a player with no constraint tying it
+(`prop_drive_host::EndsBesidePlayer`; a thrown prop waits for sleep) `[?]`. The sleep is read from the engine's awake flag
+for that one prop while its row is open (the engine's sleep notification is a multicast no seam of ours sees), and a body
+still creeping past the send epsilons keeps streaming: no timer forces an End. The body-push
 drill has the pusher step back 150 cm after each End before it marks the rest, so a prop is
 not held awake by the pawn it was measured against; a dev row (`open_row_trace`, default off) says each open row's awake flag
 and pose delta once a second. While the host's row is open on a body that stands still, the host says its pose again

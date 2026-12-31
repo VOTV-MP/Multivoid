@@ -19,6 +19,8 @@
 #include <cstddef>
 #include <cstdint>
 
+#include "ue_wrap/core/types.h"   // FVector
+
 namespace coop::net { class Session; }
 
 namespace coop::prop_drive_host {
@@ -32,7 +34,7 @@ namespace coop::prop_drive_host {
 // claimed or coasting: hundreds may stand, so CoastingCount leaves it out and a still one says its pose again more seldom.
 //
 // A coasting row rests when the prop has stood still for kRestMs and its body sleeps. A still body that is awake also rests
-// once a player stands beside it (body_push::PlayerBeside) and no constraint ties it: an open row would keep the prop from
+// once a player stands beside it and no constraint ties it (EndsBesidePlayer): an open row would keep the prop from
 // being pushed. Not so a Pried body, which may start to move later, nor a Woken computer part, which would be opened again
 // at its next read: both wait for sleep, also on a row they only re-time. [dev] still_end_off: every row does.
 enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined, Pried, Woken, Event };
@@ -58,10 +60,16 @@ struct DriveContext { uint8_t gen = 0; bool open = false; };
 DriveContext ContextOf(void* actor, uint32_t eid);
 
 // Whether `actor`'s body lets a drive's author end it: true when the engine reports the body asleep, false when it reads awake
-// (it keeps streaming, but for the host's coast beside a player, CoastCause), and true when the sleep cannot be read at all,
+// (it keeps streaming, unless EndsBesidePlayer), and true when the sleep cannot be read at all,
 // so such a body rests by the still-time alone and holds no row open for ever. The unreadable case is counted and said once
 // per class: `<class> rest by still-time: the body's sleep could not be read (#n)`. Game thread.
 bool BodyAsleepForEnd(void* actor);
+
+// Whether a still body that is still awake rests anyway, because the prop at `at` is a player's to push: no constraint ties
+// it on and a player stands beside it (body_push::PlayerBeside). The host's coast and a client's synced row both ask it,
+// after the sleep. The player is asked last: the push lane's judge walks the class list, and a tied prop can stay awake for
+// minutes. [dev] still_end_off: never, on either peer. Game thread.
+bool EndsBesidePlayer(void* actor, const ue_wrap::FVector& at);
 
 // A hand holds `actor`: this player's grab slot, a peer's held-prop stream, or the hotbar hand axis.
 // Game thread.

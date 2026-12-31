@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/config/list_knob.h"          // ListHas: ride_red's words
 #include "coop/dev/end_trace.h"          // NoteOpenRow: a dev line for each open row
 #include "coop/dev/prop_syncer_drill.h"     // IsEnabled: the last-grant record is kept only while the drill is on
 #include "coop/element/registry.h"
@@ -324,14 +325,24 @@ bool StepSyncing(coop::net::Session& s, uint32_t eid, Entry& e, void* actor, uin
     if (!E::TryGetActorLocation(actor, loc) || !E::TryGetActorRotation(actor, rot)) return false;
     const bool moved = !e.everSent || rules::MovedPastEps(loc, rot, e.sentLoc, e.sentRot);
     if (moved) e.lastMoveMs = now;
-    // The author's rest is the engine's: the End goes when the body has stood still for kRestMs AND is asleep. A body that
-    // keeps creeping (a prop leaning on a pawn settles for seconds) keeps streaming, and nothing forces an End on a timer.
+    // The author's rest: the End goes when the body has stood still for kRestMs, no feeder has claimed it for
+    // kInteractionHoldMs, and either it is asleep or the host's rule for a still, awake coast holds (EndsBesidePlayer: no
+    // tie, a player beside it). A prop a player stands by may stay awake as long as they stand there, and an open row keeps
+    // the host's copy parked and refuses every other peer's claim. A thrown prop's row waits for sleep. A body that keeps
+    // creeping moves past the send epsilons and keeps streaming, and nothing forces an End on a timer.
     // The still-time is not redundant: the awake flag is a dispatch, read only once the pose has stopped moving, so a moving
     // body costs it nothing; a body whose sleep cannot be read rests by the still-time alone. The engine announces the sleep
     // (UPrimitiveComponent::OnComponentSleep, a multicast no seam of ours sees), so it is polled here, for this one prop and
     // only while this row is open (the board's PHYSICS-HIT-SEAM package owns the announced form).
-    if (now - e.lastMoveMs >= rules::kRestMs && now - e.lastInteractMs >= kInteractionHoldMs &&
-        coop::prop_drive_host::BodyAsleepForEnd(actor)) {
+    const bool still = now - e.lastMoveMs >= rules::kRestMs && now - e.lastInteractMs >= kInteractionHoldMs;
+    bool rested = still && coop::prop_drive_host::BodyAsleepForEnd(actor);
+    bool beside = false;
+    if (still && !rested && !e.thrown) {
+        static const bool s_red =   // the ride drill's red: a synced row waits for sleep alone
+            coop::config::ListHas(coop::config::ResolveString(::coop::config_registry::rows::ride_red), "still_end");
+        rested = beside = !s_red && coop::prop_drive_host::EndsBesidePlayer(actor, loc);
+    }
+    if (rested) {
         const coop::net::PropDriveEndPayload end = coop::prop_drive_host::EndFromBody(actor, eid, e.gen, loc, rot);
         if (!s.SendReliable(coop::net::ReliableKind::PropDriveEnd, &end, sizeof(end))) {
             Tally(Count::SendFailed, "rest End not sent: the reliable lane refused it", eid);
@@ -339,8 +350,9 @@ bool StepSyncing(coop::net::Session& s, uint32_t eid, Entry& e, void* actor, uin
         }
         coop::prop_drive_stream::CloseGen(eid, e.gen);   // the host's echo of this End and any late pose are dropped
         ++CountRef(Count::RestEnds);
-        UE_LOGI("[PROP-SYNC] CLIENT rest End eid=%u gen=%u -> (%.1f,%.1f,%.1f) after %u rows (#%u)", eid,
-                static_cast<unsigned>(e.gen), loc.X, loc.Y, loc.Z, e.rowsSent, CountRef(Count::RestEnds));
+        UE_LOGI("[PROP-SYNC] CLIENT rest End eid=%u gen=%u -> (%.1f,%.1f,%.1f) after %u rows (#%u)%s", eid,
+                static_cast<unsigned>(e.gen), loc.X, loc.Y, loc.Z, e.rowsSent, CountRef(Count::RestEnds),
+                beside ? ", awake beside a player" : "");
         return true;
     }
     // A thrown prop's syncer streams every row at the pace until its rest End, still or not: the host reads any gap in a

@@ -9,5 +9,6 @@ CFG_ENUM(ride_drill, "ride_drill", "dev", "off", "off|ride|beam|all", "VOTVCOOP_
 CFG_STRING(ride_red, "ride_red", "dev", "off", "VOTVCOOP_RIDE_RED", false,
     "Red arms of the ride drill, off or words parted by `+`, set on both peers: "
     "ride, on slot 1, a ridden prop is not claimed; tool, on slot 1, a physgun's hold is not; "
+    "still_end, on slot 1, a synced prop's row waits for the body's sleep even with a player beside it; "
     "reach, on the host, that hold is judged by a hand's reach. The verdict is 'rig: VERDICT ride FAIL -- steps: ' and "
     "the cases whose copy was not where slot 1's was.")

@@ -152,16 +152,6 @@ bool KeptOnSleep(CoastCause cause) {
     return cause == CoastCause::Pried || cause == CoastCause::Woken;
 }
 
-// Whether the row of a still, awake coast ends now, because the prop is a player's to push: its cause lets it, no tie draws
-// it on and a player stands beside it. The player is asked last: the push lane's judge walks the class list, and a tied prop
-// can stay awake for minutes. [dev] still_end_off: never.
-bool EndsBesidePlayer(const Driven& d, void* actor, const ue_wrap::FVector& at) {
-    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::still_end_off);   // the red arm
-    if (s_off || d.toSleep) return false;
-    void* tied[kTiesAsked];
-    return coop::constraint_ties::TiesOf(actor, tied, kTiesAsked) == 0 && coop::props::body_push::PlayerBeside(actor, at);
-}
-
 // The End of a tied prop's coast says that a tie held its row to the sleep rule.
 void SayTied(const Driven& d, void* actor) {
     void* tied[kTiesAsked];
@@ -424,6 +414,14 @@ bool BodyAsleepForEnd(void* actor) {
     return true;
 }
 
+bool EndsBesidePlayer(void* actor, const ue_wrap::FVector& at) {
+    UE_ASSERT_GAME_THREAD("prop_drive_host::EndsBesidePlayer");
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::still_end_off);   // the red arm
+    if (s_off) return false;
+    void* tied[kTiesAsked];
+    return coop::constraint_ties::TiesOf(actor, tied, kTiesAsked) == 0 && coop::props::body_push::PlayerBeside(actor, at);
+}
+
 bool IsDriven(void* actor) {
     UE_ASSERT_GAME_THREAD("prop_drive_host::IsDriven");
     return actor && Find(actor) != nullptr;
@@ -681,10 +679,10 @@ static void Tick(coop::net::Session& s) {
             // A coast ends when the body has stood still AND is asleep, as a client author's does (prop_syncer_client
             // StepSyncing): a body that keeps creeping keeps streaming. A still body a player stands beside may stay awake
             // for as long as they stand there, and an open row keeps anyone from pushing it, so it ends there too
-            // (EndsBesidePlayer). An unread pose still ends at the last pose sent.
+            // (EndsBesidePlayer; not a row toSleep keeps). An unread pose still ends at the last pose sent.
             bool beside = false;
             if (!d.claimed && poseRead && !BodyAsleepForEnd(actor)) {
-                beside = EndsBesidePlayer(d, actor, loc);
+                beside = !d.toSleep && EndsBesidePlayer(actor, loc);
                 if (!beside) {
                     d.nextProbeMs = now + kRestProbeMs;
                     continue;
