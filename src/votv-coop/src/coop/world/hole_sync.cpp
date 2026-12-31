@@ -10,6 +10,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hit_judge.h"
@@ -21,7 +22,6 @@
 #include "coop/world/world_actor_sync.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -30,6 +30,7 @@
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
+#include "ue_wrap/engine/creature_presenter.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_anim.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -41,12 +42,14 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 #include <vector>
 
 namespace coop::hole_sync {
 namespace {
 
+namespace CP = ue_wrap::creature_presenter;
 namespace N  = coop::net;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
@@ -67,12 +70,21 @@ constexpr int kTagDamage = 0x484F4C44;     // 'HOLD'
 constexpr const wchar_t* kGuard = L"kavotia_C";
 constexpr const wchar_t* kShot = L"kavotiaShot_C";
 constexpr const wchar_t* kIgetis = L"igetis_C";
+constexpr const wchar_t* kBody = L"igetis1_animHole7";  // the Igetis's mesh, which plays its one montage
+constexpr const wchar_t* kWalkMontage = L"igetis1_animHole7_Skeleton_Montage";
 constexpr const wchar_t* kStanding[] = {L"holeBottom_C", kIgetis};
 constexpr float kSenseCm = 5000.f, kCalmCm = 500.f;  // sensePawns' own numbers
 constexpr float kStayCm = 10000.f;                   // checkVisible's
 constexpr float kShotCm = 50000.f;                   // the shot's own trace
 constexpr float kBodyCm = 70.f;
 constexpr float kWireCm = 1e6f;
+constexpr float kWalkMaxS = 600.f;  // the longest a walk's cue may say it stands into
+
+// CLIENT: a walk heard of and not yet played here.
+struct Walk {
+    float from;     // where the host's montage stood, s
+    uint64_t atMs;  // when that was heard
+};
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watched = false, g_hooked = false, g_standingEnrolled = false;
@@ -81,6 +93,7 @@ std::vector<ue_wrap::CachedObjRef> g_shots;          // HOST: born since the las
 std::array<ue_wrap::CachedObjRef, 16> g_copies;      // CLIENT: the last copies fired
 size_t g_nextCopy = 0;
 FRotator g_turn{};                                   // CLIENT: the next copy's turn
+std::optional<Walk> g_walk;                          // CLIENT: held until a copy of the Igetis can play it
 
 N::Session* As(N::Role role) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -191,10 +204,14 @@ void OnBirth(void* /*context*/, void* source, void* spawned) {
 
 // HOST: the Igetis starts its montage, the only one it has.
 void OnMontage(void* /*context*/, void* source, void* /*result*/) {
-    FVector at{};
-    if (!IsA(source, kIgetis) || !As(N::Role::Host) || !E::TryGetActorLocation(source, at)) return;
+    if (!IsA(source, kIgetis) || !As(N::Role::Host)) return;
     UE_LOGI("hole_sync: HOST the Igetis goes to the device");
-    if (!Red("igetis")) Send(kCueIgetisPlay, at.X, at.Y, at.Z);
+    if (!Red("igetis")) Send(kCueIgetisPlay, 0.f, 0.f, 0.f);
+}
+
+void* StandingIgetis() {
+    void* one[1];
+    return ue_wrap::world_instances::Find(kIgetis, one, 1) > 0 ? one[0] : nullptr;
 }
 
 // HOST: the shot strikes what stops its trace, and a guest's body does not: the first guest on its line, with no wall
@@ -273,18 +290,24 @@ sg::Verdict OnDamagePre(const sg::Call& c) {
     return sg::Verdict::Run;
 }
 
-void PlayIgetis() {
-    void* one[1];
-    void* const igetis = ue_wrap::world_instances::Find(kIgetis, one, 1) > 0 ? one[0] : nullptr;
-    void* const anim = ue_wrap::anim::AnimInstanceOf(Field(igetis, L"igetis1_animHole7"));
-    void* const montage = R::FindObject(L"igetis1_animHole7_Skeleton_Montage", L"AnimMontage");
-    void* const fn = anim ? R::FindDispatchFunctionCached(R::ClassOf(anim), L"Montage_Play") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    const bool ran = montage && f.valid() && f.Set<void*>(L"MontageToPlay", montage) && f.Set<float>(L"InPlayRate", 1.f) &&
-                     ue_wrap::Call(anim, f);
-    if (ran) ++g_seen.plays;
-    UE_LOGI("hole_sync: CLIENT the Igetis goes to the device (copy %d, montage %d, played %d)", anim ? 1 : 0, montage ? 1 : 0,
-            ran ? 1 : 0);
+// CLIENT: the held walk is played on the Igetis's copy from where it stands by now. Once played, or once it is over,
+// it is dropped; with no copy yet it stays held. The montage is named by the Igetis's own graph, so loaded with it.
+void PlayWalk(void* igetis) {
+    if (!g_walk || !igetis) return;
+    void* const montage = R::FindObject(kWalkMontage, L"AnimMontage");
+    const float elapsed = static_cast<float>(N::NowMs() - g_walk->atMs) * 0.001f;
+    CP::MontageWalk walk{false, g_walk->from + elapsed};
+    if (CP::WalkMontage(montage, -1, g_walk->from, elapsed, walk) && walk.ended) {
+        UE_LOGI("hole_sync: CLIENT the Igetis's walk is over before its copy could play it");
+        g_walk.reset();
+        return;
+    }
+    const bool ran = CP::PlayMontage(Field(igetis, kBody), montage, 1.f, walk.position, R::FName{});
+    UE_LOGI("hole_sync: CLIENT the Igetis goes to the device (montage %d, from %.1f s, played %d)", montage ? 1 : 0,
+            walk.position, ran ? 1 : 0);
+    if (!ran) return;
+    if (g_seen.plays++ == 0) g_seen.playedFrom = walk.position;
+    g_walk.reset();
 }
 
 // The save's room, or a Hole opened before hosting: the birth catch never saw them.
@@ -323,23 +346,43 @@ void Tick() {
     if (!g_shots.empty()) SendShots();
 }
 
+void SendJoin(int slot) {
+    N::Session* const s = As(N::Role::Host);
+    if (!s) return;
+    CP::PlayingMontage walk{};
+    if (!CP::ActiveMontage(Field(StandingIgetis(), kBody), walk) || Red("walkjoin")) return;
+    N::EventCuePayload p{};
+    p.cueId = kCueIgetisPlay;
+    p.x = walk.position;
+    if (!s->SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p))) return;
+    g_seen.joinFrom = walk.position;
+    UE_LOGI("hole_sync: HOST slot %u joins into the Igetis's walk, %.1f s into it", static_cast<unsigned>(slot),
+            walk.position);
+}
+
 bool OnCue(const N::EventCuePayload& p) {
     if (p.cueId != kCueShotTurn && p.cueId != kCueShotAt && p.cueId != kCueIgetisPlay) return false;
     if (!As(N::Role::Client)) return true;
-    const float bound = p.cueId == kCueShotTurn ? 360.f : kWireCm;
+    const float bound = p.cueId == kCueShotTurn ? 360.f : p.cueId == kCueShotAt ? kWireCm : kWalkMaxS;
     if (!(std::fabs(p.x) <= bound && std::fabs(p.y) <= bound && std::fabs(p.z) <= bound)) return true;  // a NaN too
     if (p.cueId == kCueShotTurn) g_turn = FRotator{p.x, p.y, p.z};
     else if (p.cueId == kCueShotAt) FireCopy(FVector{p.x, p.y, p.z});
-    else PlayIgetis();
+    else if (p.x >= 0.f) {
+        g_walk = Walk{p.x, N::NowMs()};
+        PlayWalk(StandingIgetis());
+    }
     return true;
 }
 
 void OnMirrorMaterialized(void* actor) {
-    if (IsA(actor, kIgetis)) E::SetActorTickEnabled(actor, true);
+    if (!IsA(actor, kIgetis)) return;
+    E::SetActorTickEnabled(actor, true);
+    PlayWalk(actor);
 }
 
 void OnDisconnect() {
     g_shots.clear();
+    g_walk.reset();
     for (ue_wrap::CachedObjRef& copy : g_copies) copy.Reset();
     g_standingEnrolled = false;
     g_session.store(nullptr, std::memory_order_release);

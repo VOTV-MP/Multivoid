@@ -226,8 +226,8 @@ it and its guards, as the host does. The Igetis's walk to the device is the host
 capsule it throws is the host's alone. The game ends the event once the host's screen has lost a calmed Igetis: it stays
 while a living guest is within 100 m of it.
 
-A guest who joins during the Igetis's walk sees it stand. The grate, the fence and the controller's box are not covered
-here.
+A guest who joins during the Igetis's walk is sent where the walk stands and plays it from there; beams that began before
+it came are not shown `[?]`. The grate, the fence and the controller's box are not covered here.
 
 ### Roaches
 

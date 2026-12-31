@@ -60,6 +60,7 @@
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/flyover_sync.h"
+#include "coop/world/hole_sync.h"
 #include "coop/world/sirenpost_sync.h"
 #include "coop/world/wanderer_sync.h"
 #include "coop/creatures/kerfur_dress_sync.h"
@@ -231,6 +232,7 @@ void ConnectReplayForSlot(int slot) {
     coop::arir_tower_ship_sync::SendJoin(slot);                  // and the tower's Ariral ship, while it is up
     coop::zero_gravity_show::SendJoin(slot);                     // and the zero gravity event's ship, while it runs
     coop::flyover_sync::SendJoin(slot);                          // and the drop saucers the host has
+    coop::hole_sync::SendJoin(slot);                             // and the Igetis's walk to the device, while it walks
     coop::sirenpost_sync::SendJoin(slot);                        // and the siren post's place
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
     coop::printer_sync::SendJoin(slot);                          // and every printed object

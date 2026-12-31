@@ -8,7 +8,7 @@
 //     skeleton, which the host keeps posed far from its own view.
 //   - A guard's shot is an instant. The HOST sends its turn and its place, each guest fires a copy for the beam, and the
 //     guest whose body the line crosses first takes the shot's damage on its own machine (coop/player/player_hit).
-//   - The Igetis's walk to the device is one montage: the HOST sends its start, and the copy's notifies run the beams.
+//   - The Igetis's walk is one montage: the HOST sends where it stands, at its start and to a joiner; notifies run beams.
 //   - The event ends once the host is far from a calmed Igetis: HOLD it while a living guest is still there.
 // Game thread.
 
@@ -26,17 +26,21 @@ namespace coop::hole_sync {
 // The EventCue ids; the cue registry's ids are append-only.
 inline constexpr uint32_t kCueShotTurn = 187;    // a guard's shot: its pitch, yaw and roll, ahead of its place
 inline constexpr uint32_t kCueShotAt = 188;      // its place: the copy is fired
-inline constexpr uint32_t kCueIgetisPlay = 189;  // the Igetis's montage started
+inline constexpr uint32_t kCueIgetisPlay = 189;  // x = where the Igetis's montage stands, s (0 at its start); y, z = 0
 
 void Install(coop::net::Session* session);
 
 // HOST: what stood before the session is enrolled once, and the shots born since the last tick are sent.
 void Tick();
 
+// HOST: where the Igetis's walk stands, while it walks, to a joiner at its world-ready (coop/session/connect_replay).
+void SendJoin(int slot);
+
 // CLIENT, from event_cue_sync: true when the cue is this lane's.
 bool OnCue(const coop::net::EventCuePayload& payload);
 
-// CLIENT, from the world-actor lane: the Igetis's copy keeps its tick, which carries its beams' ends.
+// CLIENT, from the world-actor lane: the Igetis's copy keeps its tick, which carries its beams' ends, and plays a walk
+// that was waiting for it.
 void OnMirrorMaterialized(void* actor);
 
 void OnDisconnect();
@@ -52,6 +56,8 @@ struct Counts {
     uint32_t copyHits = 0;   // CLIENT: such a copy's own hit on this player, refused
     uint32_t copyHurts = 0;  // CLIENT: ... and let through (the red arm)
     uint32_t plays = 0;      // CLIENT: the Igetis's montage played here
+    float joinFrom = -1.f;   // HOST: where the walk stood in the last cue sent to a joiner, s; -1 none sent
+    float playedFrom = -1.f;  // CLIENT: where the first walk played here started, s; -1 none played
 };
 const Counts& Seen();
 
