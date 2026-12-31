@@ -56,7 +56,8 @@ constexpr const char* kHead = "[EVENT-CUE-DRILL] ";
 constexpr float kMoveCm = 2000.f;            // how far the host moves the siren post or the booth
 constexpr float kAtCm = 300.f;               // a copy stands "there" within this of the host's place
 constexpr float kBorgFromAlpha = 0.006f;     // the mothership's heartbeat is told once it has flown about three seconds
-constexpr const wchar_t* kDropperKinds[] = {L"ufoDropper_body_C", L"ufoDropper_car_C", L"ufoDropper_tank_C"};
+constexpr const wchar_t* kDropperKinds[] = {L"ufoDropper_body_C", L"ufoDropper_car_C", L"ufoDropper_tank_C",
+                                            L"ufoDropper_pig_C"};
 constexpr const wchar_t* kUfoBoxFn =
     L"BndEvt__morningUfo_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
 constexpr const wchar_t* kEventBoxFn =

@@ -311,14 +311,18 @@ a chamber and a gun of its own beside the host's. A client's run keeps its show 
 (`event_box_authority`; drill `chamber_drill`, red `chamber_refuse_off`). `[V]`
 
 The sixth week's flyovers, the peeping UFO (`morningUfo_C`), the Rozital mothership (`rozitBorg_C`) and the drop
-saucers (`ufoDropper_body_C`, `ufoDropper_car_C`, `ufoDropper_tank_C`), are spawned by the dispatcher on the host alone, and reached no
-client. They are now among its mirrored outputs, and `coop/world/flyover_sync` carries what the actor pose does not.
+saucers (`ufoDropper_body_C`, `ufoDropper_car_C`, `ufoDropper_tank_C`, `ufoDropper_pig_C`), are spawned by the
+dispatcher on the host alone, and reached no client. They are now among its mirrored outputs, and
+`coop/world/flyover_sync` carries what the actor pose does not.
 The mothership's copy runs its own tick, which flies its ships, and takes the host's `alpha` every 2 s (`EventCue` 115).
 The UFO's box is refused on a client, and the host sends its show (113); the UFO's look at player 0 is served the
 nearest player, so a client's player can scare it off. A saucer copy's begin play, box, deploy, drop and end are refused;
 at the host's deploy (114) it shows and plays its timeline, which lowers it and blinks this machine's lights, and the
-car or body it drops is the host's, the falling body (`fallingBody_C`) as a listed world actor whose copy the host's pose moves and whose landing a guest does not hear (`falling_body_drill`, red `falling_body_off`). A client ends a saucer it loaded from its save where the host's copy stands or the
-host has none (116: the host's saucers, sent to a joiner at its world-ready, then an end marker). `[V]` on the fork's build of the same change: before, slot 1 had none of the four;
+car, body or boar it drops is the host's (the boar, `grayboar_C`, a prop of the prop lane), the falling body
+(`fallingBody_C`) as a listed world actor whose copy the host's pose moves and whose landing a guest does not hear
+(`falling_body_drill`, red `falling_body_off`). A client ends a saucer it loaded from its save where the host's copy
+stands or the host has none (116: the host's saucers, sent to a joiner at its world-ready, then an end marker).
+`[V]` on the fork's build of the same change: before, slot 1 had none of the four;
 with the lane off, its mothership stood at alpha 0 and its saucers never showed; after, its mothership tracked the host's
 alpha, its UFO showed and flew, its saucers showed and blinked its lights, and the host's car reached it.
 

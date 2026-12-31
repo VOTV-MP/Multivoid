@@ -87,7 +87,8 @@ const NoReplayRow kNoReplayRows[] = {
     { "morningGay", "world-actor lane (eventer EX-catch); its show and look ride flyover_sync (EventCue 113)" },
     { "borgRozital", "world-actor lane (eventer EX-catch); its alpha rides flyover_sync (EventCue 115)" },
     { "graysforest", "npc lane (controller EX-catch)" },
-    { "graystank", "world-actor lane (the saucer, its box and the Firetank, firetank_sync); the deploy rides flyover_sync (EventCue 114)" },
+    { "graystank", "world-actor lane (combat on: the saucer, its box and the Firetank, firetank_sync; off: the saucer "
+                   "and its boar, a prop); the deploy rides flyover_sync (EventCue 114)" },
     { "arirBuster", "creature spawn (no lane yet)" },
     { "eggvasion", "npc and world-actor lanes (eventer and egger EX-catch)" },
     { "boarwar", "creature spawn (no lane yet)" },

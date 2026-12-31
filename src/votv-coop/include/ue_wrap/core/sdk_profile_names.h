@@ -166,6 +166,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"ufoDropper_body_C",          // ufoDropper delivery saucer body (the gray "drop pod")
     L"ufoDropper_car_C",           // ufoDropper car variant
     L"ufoDropper_tank_C",          // the saucer that drops the Firetank's box (graystank)
+    L"ufoDropper_pig_C",           // the saucer that drops the boar (graystank with combat off)
     L"rozitBorg_C",                // Rozital mothership (borgRozital event)
     L"jellyfish_C",                // space jellyfish
     L"morningUfo_C",               // morningGay event UFO
