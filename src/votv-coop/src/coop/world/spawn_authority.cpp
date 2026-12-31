@@ -144,6 +144,24 @@ UE_FACT_FN(kRowErieRiseDone, "spawn_authority", L"erieRise_C", L"OnCompleted_748
 UE_FACT_FN(kRowErieRiseNotify, "spawn_authority", L"erieRise_C", L"OnNotifyBegin_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 UE_FACT_FN(kRowEriePlushTurn, "spawn_authority", L"prop_eriePlush_C", L"fuck", Declared);
 
+// The level's own rolls that make, move or end what every peer shares: each ran on every peer, so a client had a second
+// roll of its own, and a prop it bore reached nobody. The two rune places turn a rock that enters their box into a rune; the shrimp
+// eater takes a shrimp each 15 s; the two arg places join what lies at them; the mannequins' mover shifts them all; the
+// spooker shoves a prop; the Christmas tree bears gifts, fills boots and lets its gnomes out; the sugarcane grower plants;
+// the 3 am altar puts a mound.
+UE_FACT_FN(kRowAirRune, "spawn_authority", L"airRuneBox_C", L"BndEvt__airRuneBox_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowWaterRune, "spawn_authority", L"waterRuneTrigger_C", L"BndEvt__waterRuneTrigger_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowShrimpEat, "spawn_authority", L"shrimpEaterMaster_C", L"eat", Declared);
+UE_FACT_FN(kRowArgCheck, "spawn_authority", L"argc_spawn_C", L"check", Declared);
+UE_FACT_FN(kRowArgWhBegin, "spawn_authority", L"arg_whspawn_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowMannequinMove, "spawn_authority", L"mannequinTp_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowSpookerLaunch, "spawn_authority", L"spooker_C", L"launch", Declared);
+UE_FACT_FN(kRowTreeGifts, "spawn_authority", L"prop_xmastree_C", L"spawnGifts", Declared);
+UE_FACT_FN(kRowTreeBoots, "spawn_authority", L"prop_xmastree_C", L"fillBoots", Declared);
+UE_FACT_FN(kRowTreeWoken, "spawn_authority", L"prop_xmastree_C", L"woken", Declared);
+UE_FACT_FN(kRowSugarcane, "spawn_authority", L"sugarcaneGrower_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowAltarMound, "spawn_authority", L"furfurAltarSpawner_C", L"ReceiveTick", Declared);
+
 // One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
 // for the host's copy, and a client's own actor runs it. A row on an ubergraph names the one entry it refuses; every
 // other entry of that graph runs.
@@ -338,6 +356,19 @@ constexpr Row kRows[] = {
     {&kRowErieRiseDone,                   "erieRise.OnCompleted"},
     {&kRowErieRiseNotify,                 "erieRise.OnNotifyBegin"},
     {&kRowEriePlushTurn,                  "eriePlush.fuck"},
+    // The level's own rolls over what every peer shares.
+    {&kRowAirRune,                        "airRuneBox.overlap"},
+    {&kRowWaterRune,                      "waterRuneTrigger.overlap"},
+    {&kRowShrimpEat,                      "shrimpEater.eat"},
+    {&kRowArgCheck,                       "argcSpawn.check"},
+    {&kRowArgWhBegin,                     "argWhSpawn.ReceiveBeginPlay"},
+    {&kRowMannequinMove,                  "mannequinTp.ReceiveTick"},
+    {&kRowSpookerLaunch,                  "spooker.launch"},
+    {&kRowTreeGifts,                      "xmasTree.spawnGifts"},
+    {&kRowTreeBoots,                      "xmasTree.fillBoots"},
+    {&kRowTreeWoken,                      "xmasTree.woken"},
+    {&kRowSugarcane,                      "sugarcaneGrower.ReceiveTick"},
+    {&kRowAltarMound,                     "furfurAltarSpawner.ReceiveTick"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row

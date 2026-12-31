@@ -223,6 +223,7 @@
 #include "coop/dev/skin_load_drill.h"  // [dev] what custom skins cost: making, frame time, memory
 #include "coop/dev/ragdoll_body_drill.h"  // [dev] how a viewer shows a fallen peer: rises, ends, recovers, joins, the receive caps
 #include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
+#include "coop/dev/own_roll_drill.h"  // [dev] the level's own rolls are the host's
 #include "coop/net/session.h"
 
 namespace coop::dev::dev_lanes {
@@ -448,6 +449,7 @@ void EndSession() {
     coop::dev::floppy_selftest::EmitVerdict();  // [dev] which disc episodes fired, and which never did
     coop::dev::hookdrag_selftest::EmitVerdict();  // [dev] how far the dragged prop moved here
     coop::dev::hand_drop_selftest::EmitVerdict();  // [dev] which hand episodes fired, and what each peer counted
+    coop::dev::own_roll_drill::OnDisconnect();  // [dev] back to the first step
 }
 
 void RearmSelftests() {

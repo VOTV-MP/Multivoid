@@ -77,13 +77,16 @@ std::unordered_map<uint64_t, uint32_t> g_refused;
 uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
 // A client's copy of a murder kerfur's grave plays the host's climb to its end; the kerfur and the dirt hole it would
-// bear there are props the host's own grave bears, and they cross on the prop lane.
+// bear there are props the host's own grave bears, and they cross on the prop lane. So do the blasts and
+// the stone the green fire's ending bears (coop/world/greenfire_sync).
 bool BornByAGraveCopy(void* source) {
     if (!source || coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Birth)) return false;
-    static R::FName s_grave{};
+    static R::FName s_grave{}, s_green{};
     if (s_grave.ComparisonIndex == 0) s_grave = ue_wrap::fname_utils::StringToFName(L"murderKerfuroDig_C");
+    if (s_green.ComparisonIndex == 0) s_green = ue_wrap::fname_utils::StringToFName(L"greenfire_C");
     const R::FName& by = R::NameOf(R::ClassOf(source));
-    return s_grave.ComparisonIndex != 0 && by.ComparisonIndex == s_grave.ComparisonIndex && by.Number == s_grave.Number;
+    const auto is = [&by](const R::FName& n) { return n.ComparisonIndex != 0 && by.ComparisonIndex == n.ComparisonIndex && by.Number == n.Number; };
+    return is(s_grave) || is(s_green);
 }
 
 // What the host's snapshot brings to a joiner: a guest's save load of these is refused like any other birth, so its world

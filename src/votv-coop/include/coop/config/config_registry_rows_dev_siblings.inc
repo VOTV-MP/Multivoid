@@ -356,3 +356,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_wine.inc"
 // The toy voice drill and its reds: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_toy_voice.inc"
+// The drill of the level's own rolls: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_own_roll.inc"

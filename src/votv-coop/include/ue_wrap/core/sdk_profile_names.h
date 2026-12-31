@@ -111,6 +111,8 @@ inline constexpr const wchar_t* NpcClass_GeomOcta     = L"geomOcta_C";
 inline constexpr const wchar_t* NpcClass_Deer         = L"deer_C";
 inline constexpr const wchar_t* NpcClass_WalkingTree  = L"walkingTree_C";
 inline constexpr const wchar_t* NpcClass_ErieLive     = L"eriePlushLive_C";  // its evil and good forms are its subclasses
+// The Christmas tree's gnomes, which it lets out as its owner wakes (coop/world/spawn_authority): the host's.
+inline constexpr const wchar_t* NpcClass_Tomtenisse   = L"tomtenisse_C";
 // A prop that walks and hunts (the murder kerfur): a creature family on the prop lanes, its copy's brain off.
 inline constexpr const wchar_t* PropClass_MurderKerfur = L"murderKerfur_C";
 
@@ -148,6 +150,7 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_Deer,
     NpcClass_WalkingTree,
     NpcClass_ErieLive,          // the living Erie, born of an Erie hold or a plush; the host's
+    NpcClass_Tomtenisse,        // the Christmas tree's gnomes
 };
 inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcAllowlist[0]);
 

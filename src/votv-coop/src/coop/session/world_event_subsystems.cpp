@@ -20,6 +20,7 @@
 #include "coop/world/spawner_roll_intent.h"
 #include "coop/world/wanderer_sync.h"  // the ghost log, booth, sheet ghost and William in one place
 #include "coop/world/zero_gravity.h"  // the zero gravity event's props float on every machine
+#include "coop/world/greenfire_sync.h"  // the green fire is put out for every player at once
 #include "ue_wrap/core/walk_timer.h"  // per-sync [WALK-TIME] attribution (diagnostic)
 
 namespace coop::subsystems::world_events {
@@ -41,11 +42,13 @@ void Install(coop::net::Session& session) {
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
     coop::zero_gravity::Install(&session);  // the zero gravity event's props float on every machine
+    coop::greenfire_sync::Install(&session);  // the green fire is put out for every player at once
 }
 
 void Tick(coop::net::Session& session) {
     namespace PP = coop::dev::perf_probe;
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
+      coop::greenfire_sync::Tick();
       coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); coop::zero_gravity::Tick(); }  // the events' lanes: the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
@@ -71,6 +74,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::flyover_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
     coop::zero_gravity::OnDisconnect(edge);  // on LastPeerLeft the host's list of floating props stays
+    coop::greenfire_sync::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

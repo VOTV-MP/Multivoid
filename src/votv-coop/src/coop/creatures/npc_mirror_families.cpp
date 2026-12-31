@@ -69,6 +69,7 @@ UE_FACT_FN(kRowWispG, "npc_mirror_brain", L"wisp_g_C", L"ExecuteUbergraph_wisp_g
 UE_FACT_FN(kRowWispBlu, "npc_mirror_brain", L"wisp_blu_C", L"ExecuteUbergraph_wisp_blu", Declared);
 UE_FACT_FN(kRowWispRed, "npc_mirror_brain", L"wisp_red_C", L"ExecuteUbergraph_wisp_red", Declared);
 UE_FACT_FN(kRowWispB, "npc_mirror_brain", L"wisp_b_C", L"ExecuteUbergraph_wisp_b", Declared);
+UE_FACT_FN(kRowTomtenisse, "npc_mirror_brain", L"tomtenisse_C", L"ExecuteUbergraph_tomtenisse", Declared);
 UE_FACT_FN(kRowEyer, "npc_mirror_brain", L"eyer_C", L"ExecuteUbergraph_eyer", Declared);
 UE_FACT_FN(kRowKrampus, "npc_mirror_brain", L"npc_krampus_C", L"ExecuteUbergraph_npc_krampus", Declared);
 UE_FACT_FN(kRowFunguy, "npc_mirror_brain", L"npc_funguy_C", L"ExecuteUbergraph_npc_funguy", Declared);
@@ -211,6 +212,13 @@ constexpr int32_t kGeomOcta[] = {
 constexpr int32_t kKrampus[] = {
     // step: the footstep notify. It plays a sound at the creature and nothing more.
     8937,
+};
+
+// tomtenisse_C, the Christmas tree's gnome. Refused with the rest: BeginPlay (the mesh's parent is set up for the copy; its
+// gift is a prop the host's bears), the walk, the doors, the thieving, the voice, its own addDamage and ReceiveDestroyed (the event count).
+constexpr int32_t kTomtenisse[] = {
+    // step: the footstep notify. It plays the floor's step sound at the creature.
+    9919,
 };
 
 // npc_funguy_C, the Duende. Refused with the rest: the event count's begin and end (10589, 10695) and
@@ -438,6 +446,7 @@ constexpr size_t kOmegaBaseLooks = std::size(kOmegaLooks) - 1;
 // which are KeepWorld.
 constexpr MeshParent kHoundMesh{L"SpringArm"};
 constexpr MeshParent kKrampusMesh{L"lag"};
+constexpr MeshParent kTomtenisseMesh{L"lag", {1, 1, 1}};
 constexpr MeshParent kFunguyMesh{L"SpringArm"};
 constexpr MeshParent kGoreSlitherMesh{L"SpringArm"};
 constexpr MeshParent kAntibreatherMesh{L"SpringArm", {1, 0, 1}};
@@ -593,6 +602,8 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_Eyer, &kRowEyer, kEyer, std::size(kEyer), nullptr, 0, nullptr, false, nullptr},
     {P::name::NpcClass_Krampus, &kRowKrampus, kKrampus, std::size(kKrampus), nullptr, 0, &SetUpKrampus, false, nullptr,
      false, nullptr, 0, kKrampusMesh},
+    {P::name::NpcClass_Tomtenisse, &kRowTomtenisse, kTomtenisse, std::size(kTomtenisse), nullptr, 0, nullptr, false,
+     nullptr, false, nullptr, 0, kTomtenisseMesh},
     {P::name::NpcClass_Funguy, &kRowFunguy, kFunguy, std::size(kFunguy), nullptr, 0, &SetUpFunguy, false, nullptr,
      false, kFunguyLooks, std::size(kFunguyLooks), kFunguyMesh},
     {P::name::NpcClass_GoreSlither, &kRowGoreSlither, kGoreSlither, std::size(kGoreSlither), nullptr, 0,
