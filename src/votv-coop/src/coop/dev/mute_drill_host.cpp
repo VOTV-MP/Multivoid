@@ -39,7 +39,7 @@ constexpr int kBanButton = 5;   // the Players page's band: the Ban button's pla
 struct Host {
     std::string             guidA, guidB;
     MU::GateCounts          gates;     // A's gate counts when the leg began
-    coop::voice::SlotCounts heard;     // A's voice heard when the leg began
+    coop::voice::ChannelCounts heard;  // A's voice heard when the leg began
     std::string             replies;   // the replies of the command asked last, a line each
 };
 Host h;
@@ -89,7 +89,7 @@ bool Leg0() {
         g.sub = 1;
         return false;
     }
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(kSlotA);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(kSlotA);
     if (!Finished(Role::A, L0) || c.stops == h.heard.stops || !Seen(kLine0)) return false;
     const uint64_t frames = c.otherFrames - h.heard.otherFrames;
     UE_LOGI("mute_drill: H leg 0: A's line is in the record, %llu of %d voice frames heard",
@@ -124,7 +124,7 @@ bool MuteA() {
         return false;
     }
     if (Seen(kLine1)) return Fail("the mute gate is removed: a muted player's line reached the host's chat");
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(kSlotA);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(kSlotA);
     const uint64_t heard = c.otherFrames - h.heard.otherFrames;
     if (heard) return Fail("the mute gate is removed: " + std::to_string(heard) + " voice frames of a muted player were heard");
     const MU::GateCounts now = MU::CountsFor(kSlotA);
@@ -211,7 +211,7 @@ bool Lift() {
         g.sub = 3;
         return false;
     }
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(kSlotA);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(kSlotA);
     if (!Finished(Role::A, L4) || !Finished(Role::B, L4) || c.stops == h.heard.stops || !Seen(kLine4)) return false;
     const uint64_t frames = c.otherFrames - h.heard.otherFrames;
     UE_LOGI("mute_drill: H leg 4: unmuted A's line and %llu of %d voice frames reach H and B",

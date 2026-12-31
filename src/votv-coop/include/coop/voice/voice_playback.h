@@ -1,14 +1,14 @@
-// coop/voice/voice_playback.h -- receive-side voice: a per-slot jitter buffer, PLC and opus decode on the game thread, then one of two
-// outputs chosen by voice.through_game: per-slot PCM rings that a miniaudio callback mixes and pans (off), or voice_engine_play, the
-// game's own audio (on; no device is opened). A faithful Simple Voice Chat port, summarised in docs/voice-and-chat.md; the numbers that
-// make it faithful are a jitter threshold of 3 frames (in order delivers at once, out of order sorts, an overflow pops the oldest, a stop
-// marker flushes the buffer and resets lastSeq and the decoder), a gap of up to 5 frames covered by opus PLC and a wider one resetting
-// the decoder, dupes dropped, ~100 ms of prebuffer (5 frames) before a ring channel plays again after silence, the distance gain of
-// voice_gain.h with its pan and walls, talking = decoded <250 ms.
-// Threading: OnFrame, TickDecode, SetListener, SetSpeaker, SlotGain and SetThroughGame are GAME THREAD; the miniaudio callback touches
-// only the PCM rings (SPSC), the position atomics, the range and walls atomics (distanceCm_, walls_) and the row's default
-// (DefaultRangeCm(), a constant read), and makes no engine access. No allocation after Start beyond the lazily created per-slot
-// opus decoders.
+// coop/voice/voice_playback.h -- receive-side voice: a jitter buffer, PLC and opus decode per voice channel (coop/voice/voice_channel)
+// on the game thread, then one of two outputs chosen by voice.through_game: per-channel PCM rings that a miniaudio callback mixes and
+// pans (off), or voice_engine_play, the game's own audio (on; no device is opened). A faithful Simple Voice Chat port, summarised in
+// docs/voice-and-chat.md; the numbers that make it faithful are a jitter threshold of 3 frames (in order delivers at once, out of
+// order sorts, an overflow pops the oldest, a stop marker flushes the buffer and resets lastSeq and the decoder), a gap of up to 5
+// frames covered by opus PLC and a wider one resetting the decoder, dupes dropped, ~100 ms of prebuffer (5 frames) before a ring
+// channel plays again after silence, the distance gain of voice_gain.h with its pan and walls, talking = decoded <250 ms.
+// Threading: OnFrame, TickDecode, SetListener, SetSpeaker, ChannelGain and SetThroughGame are GAME THREAD; the miniaudio callback
+// touches only the PCM rings (SPSC), the position atomics, the person volumes, the range and walls atomics (distanceCm_, walls_) and
+// the row's default (DefaultRangeCm(), a constant read), and makes no engine access. No allocation after Start beyond the lazily
+// created per-channel opus decoders.
 
 #pragma once
 
@@ -16,6 +16,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
 #include "coop/voice/radio_fx.h"
+#include "coop/voice/voice_channel.h"
 #include "coop/voice/voice_gain.h"
 
 #include <atomic>
@@ -34,9 +35,9 @@ struct PlaybackConfig {
     bool  throughGame = true;    // voice.through_game: the game's audio plays the voices and no device is opened
 };
 
-// [dev] What a slot's voice has been handed on as, for the voice engine drill: the frames pushed to the output (PLC fills too) by their
-// radio flag, and the stop markers. Cumulative over the process. Game thread.
-struct SlotCounts {
+// [dev] What a channel's voice has been handed on as, for the voice engine drill: the frames pushed to the output (PLC fills too) by
+// their radio flag, and the stop markers. Cumulative over the process. Game thread.
+struct ChannelCounts {
     uint64_t radioFrames = 0;
     uint64_t otherFrames = 0;
     uint64_t stops = 0;
@@ -44,6 +45,10 @@ struct SlotCounts {
 
 class Playback {
 public:
+    Playback() {
+        for (auto& v : personVolume_) v.store(1.0f, std::memory_order_relaxed);
+    }
+
     // False when the output device failed to open (never in through-game mode, which opens none).
     bool Start(const PlaybackConfig& cfg);
     void Stop();
@@ -55,46 +60,47 @@ public:
     bool SetThroughGame(bool on);
     bool ThroughGame() const { return throughGame_; }
 
-    // Game thread: `slot`'s volume multiplier for the engine voice: the shared distance gain (when `positional` and the speaker's
-    // position was snapshotted) with its walls' loss, times the master and per-player volumes, with no pan. True when the position was used.
-    bool SlotGain(int slot, bool positional, float& gain) const;
+    // Game thread: `channel`'s volume multiplier for the engine voice: the shared distance gain (when `positional` and the speaker's
+    // position was snapshotted) with its walls' loss, times the master volume and the person's, with no pan. True when the position was
+    // used.
+    bool ChannelGain(int channel, bool positional, float& gain) const;
 
-    // Game thread: one wire frame for `slot` (jitter-buffer insert).
-    void OnFrame(int slot, const coop::net::VoiceFramePayload& f);
+    // Game thread: one wire frame for `channel` (jitter-buffer insert).
+    void OnFrame(int channel, const coop::net::VoiceFramePayload& f);
 
     // Game thread: drain jitter buffers -> decode/PLC -> PCM rings.
     void TickDecode();
 
-    // Game thread: what stands between `slot` and the listener (voice_walls: 0 open, 1 a wall, 2 several).
-    void SetObstruction(int slot, float obstruction);
-    // Game thread: the low-pass a wall puts on `slot`'s voice, as a cutoff.
-    float SlotCutoffHz(int slot) const;
+    // Game thread: what stands between `channel` and the listener (voice_walls: 0 open, 1 a wall, 2 several).
+    void SetObstruction(int channel, float obstruction);
+    // Game thread: the low-pass a wall puts on `channel`'s voice, as a cutoff.
+    float ChannelCutoffHz(int channel) const;
     // The newest frame was whispered (the radius it is heard in). Any thread.
-    bool Whispering(int slot) const;
+    bool Whispering(int channel) const;
 
     // Game thread: position snapshots for the mixer (atomics).
     void SetListener(float x, float y, float z, float yawDeg);
-    void SetSpeaker(int slot, float x, float y, float z, bool valid);
+    void SetSpeaker(int channel, float x, float y, float z, bool valid);
 
-    // Game thread: drop a channel's stream state -- when its peer left, and for every slot at Stop,
+    // Game thread: drop a channel's stream state -- when its peer left, and for every channel at Stop,
     // which also runs at a device reopen while everyone stays. The per-person volume is not stream
     // state: voice_chat resets it where the person leaves.
-    void ResetSlot(int slot);
+    void ResetChannel(int channel);
 
     // Icon surface (any thread). True if a frame decoded < 250 ms ago.
-    bool IsTalking(int slot, bool* whispering = nullptr) const;
-    // Whether `slot`'s voice is coming over the radio (its newest frame's flag, decoded < 250 ms ago). Any thread.
-    bool IsOnRadio(int slot) const;
-    // [dev] The voice engine drill's counts of `slot`'s voice. Game thread.
-    SlotCounts CountsOf(int slot) const;
+    bool IsTalking(int channel, bool* whispering = nullptr) const;
+    // Whether `channel`'s voice is coming over the radio (its newest frame's flag, decoded < 250 ms ago). Any thread.
+    bool IsOnRadio(int channel) const;
+    // [dev] The voice engine drill's counts of `channel`'s voice. Game thread.
+    ChannelCounts CountsOf(int channel) const;
 
-    // Game thread: the frames of `slot` that still wait for their order are not to be played.
-    void DropHeld(int slot);
+    // Game thread: the frames of `channel` that still wait for their order are not to be played.
+    void DropHeld(int channel);
 
-    // Game thread: sound of this machine's own making on `slot`'s channel, heard as radio (voice_chat's jam static, on the
-    // player's own channel). EndLocal ends the channel's engine voice; the device's rings run dry by themselves.
-    void PlayLocal(int slot, const int16_t* samples, int count);
-    void EndLocal(int slot);
+    // Game thread: sound of this machine's own making on `channel`, heard as radio (voice_chat's jam static, on the player's own
+    // mouth). EndLocal ends the channel's engine voice; the device's rings run dry by themselves.
+    void PlayLocal(int channel, const int16_t* samples, int count);
+    void EndLocal(int channel);
 
     // Live-tunable.
     void SetMasterVolume(float v) { masterVolume_.store(v, std::memory_order_relaxed); }
@@ -106,8 +112,9 @@ public:
     // Whether walls muffle voices: the session's voice.walls, applied live by the row's subscriber; the mixer thread reads it.
     void SetWalls(bool on) { walls_.store(on, std::memory_order_relaxed); }
     bool Walls() const { return walls_.load(std::memory_order_relaxed); }
-    void SetSlotVolume(int slot, float v);
-    float SlotVolume(int slot) const;
+    // A player's volume, by slot: it reaches every channel of theirs.
+    void SetPersonVolume(int slot, float v);
+    float PersonVolume(int slot) const;
 
     static std::vector<std::string> EnumerateDevices();
 
@@ -136,7 +143,7 @@ private:
         // The radio's sound for this channel: the audio callback's alone, started as each transmission starts.
         RadioFx fx;
         bool fxOn = false;
-        SlotCounts counts;   // the drill's: the game thread's alone
+        ChannelCounts counts;   // the drill's: the game thread's alone
 
         // Mixer position (GT writes, callback reads; per-component atomics --
         // a torn read across components misplaces one 10 ms block, inaudible).
@@ -147,8 +154,6 @@ private:
         float gainL = 0, gainR = 0;
         bool  gainSet = false;
         WallFilter wall;
-
-        std::atomic<float> volume{1.0f};
     };
 
     void DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f);
@@ -157,7 +162,8 @@ private:
     bool OpenDevice();
     void CloseDevice();
 
-    Channel channels_[coop::players::kMaxPeers];
+    Channel channels_[kChannels];
+    std::atomic<float> personVolume_[coop::players::kMaxPeers];   // by slot, read as PersonOf(channel)
     std::string deviceName_;
     bool throughGame_ = false;
 

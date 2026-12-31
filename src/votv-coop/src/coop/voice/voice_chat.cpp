@@ -10,6 +10,7 @@
 #include "coop/session/join_progress.h"  // Active: the join's cover is up
 #include "coop/voice/jam.h"
 #include "coop/voice/voice_capture.h"
+#include "coop/voice/voice_channel.h"
 #include "coop/voice/voice_engine_play.h"
 #include "coop/voice/voice_keys.h"
 #include "coop/voice/voice_places.h"
@@ -94,7 +95,7 @@ void NotifyLocalMic() {
 void PollTalkingEdges() {
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         bool whisper = false;
-        const bool talking = g_playback.IsTalking(slot, &whisper);
+        const bool talking = g_playback.IsTalking(coop::voice::MouthOf(slot), &whisper);
         if (talking == g_lastTalking[slot] && whisper == g_lastWhispering[slot]) continue;
         g_lastTalking[slot] = talking;
         g_lastWhispering[slot] = whisper;
@@ -219,7 +220,7 @@ bool RadioApart(int slot) {
     return !off && (coop::level_visit::CurrentLevel() != nullptr || coop::level_visit::SlotBelow(slot));
 }
 
-// The radio key held while nobody hears it: static on this player's own voice channel, which is free for it but under the
+// The radio key held while nobody hears it: static on this player's own mouth channel, which is free for it but under the
 // developer loopback. It passes the radio's sound like any radio voice. Samples are made only while it plays, as many as
 // the clock says are due, 100 ms ahead. What the capture sends is still sent; it is dropped where it arrives.
 constexpr int kStaticMaxSamples = 4800;   // 100 ms at 48 kHz
@@ -235,7 +236,7 @@ void TickJamStatic(uint8_t localSlot) {
     if (on != g_staticOn) {
         g_staticOn = on;
         UE_LOGI("voice_chat: the radio key %s", on ? "is held in a jam: static here, nobody hears it" : "let go of the jam");
-        if (!on) g_playback.EndLocal(localSlot);
+        if (!on) g_playback.EndLocal(coop::voice::MouthOf(localSlot));
         g_staticAt = now - kStaticAhead;
     }
     if (!on) return;
@@ -252,7 +253,7 @@ void TickJamStatic(uint8_t localSlot) {
         g_noise ^= g_noise << 13, g_noise ^= g_noise >> 17, g_noise ^= g_noise << 5;   // xorshift, white
         pcm[i] = static_cast<int16_t>(static_cast<int32_t>(g_noise) / 2147483648.0f * 0.05f * 32767.0f);
     }
-    g_playback.PlayLocal(localSlot, pcm, static_cast<int>(due));
+    g_playback.PlayLocal(coop::voice::MouthOf(localSlot), pcm, static_cast<int>(due));
 }
 
 // Each said once the player stands in a world he can see: a joiner has a player long before the join's cover lifts, and a row
@@ -454,7 +455,7 @@ void Tick() {
         if (ef.len) std::memcpy(f.opus, ef.opus, ef.len);
         if (s->connected()) s->SendVoiceFrame(f);
         if (g_loopback)
-            g_playback.OnFrame(localSlot != coop::players::kPeerIdUnknown ? localSlot : 0, f);
+            g_playback.OnFrame(coop::voice::MouthOf(localSlot != coop::players::kPeerIdUnknown ? localSlot : 0), f);
     }
 
     // Inbound: the session voice inbox into the jitter buffers. One batch drain is one lock per
@@ -471,19 +472,20 @@ void Tick() {
                                 (vm.frame.flags & coop::net::kVoiceFlagStop) == 0 && vm.frame.opusLen != 0;
         if (!radioAudio || vm.senderSlot < 0 || vm.senderSlot >= coop::net::kMaxPeers || !RadioApart(vm.senderSlot)) continue;
         ++g_refusedApart[vm.senderSlot];
-        g_playback.DropHeld(vm.senderSlot);   // those before it would else play 100 ms on
+        g_playback.DropHeld(coop::voice::MouthOf(vm.senderSlot));   // those before it would else play 100 ms on
         vm.senderSlot = -1;
     }
-    bool speaks[coop::net::kMaxPeers] = {};
+    bool speaks[coop::voice::kChannels] = {};
     for (int i = 0; i < got; ++i)
-        if (inbox[i].senderSlot >= 0 && inbox[i].senderSlot < coop::net::kMaxPeers) speaks[inbox[i].senderSlot] = true;
+        if (inbox[i].senderSlot >= 0 && inbox[i].senderSlot < coop::net::kMaxPeers)
+            speaks[coop::voice::MouthOf(inbox[i].senderSlot)] = true;
     // Before the frames are decoded: a voice that starts now takes its loudness, its side and its walls from where its speaker is.
     coop::voice::places::Place(g_playback, speaks, localSlot, g_loopback);
     for (int i = 0; i < got; ++i) {
         const auto& vm = inbox[i];
         if (vm.senderSlot >= 0 && vm.senderSlot < coop::net::kMaxPeers &&
             vm.senderSlot != localSlot)  // own relayed echo never plays (host never relays back, belt+braces)
-            g_playback.OnFrame(vm.senderSlot, vm.frame);
+            g_playback.OnFrame(coop::voice::MouthOf(vm.senderSlot), vm.frame);
     }
     g_playback.TickDecode();
     coop::voice::engine_play::Tick(g_playback);
@@ -512,7 +514,7 @@ void SetMicObserver(void (*fn)(int slot)) {
     // The baseline of the talking edge is what is true now, so the first Tick tells nothing stale.
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         bool whisper = false;
-        g_lastTalking[slot] = g_playback.IsTalking(slot, &whisper);
+        g_lastTalking[slot] = g_playback.IsTalking(coop::voice::MouthOf(slot), &whisper);
         g_lastWhispering[slot] = whisper;
     }
 }
@@ -548,11 +550,13 @@ void ReplayPeerStatesToSlot(int peerSlot) {
 
 void OnDisconnectSlot(int slot) {
     if (slot < 0 || slot >= coop::net::kMaxPeers) return;
-    g_playback.ResetSlot(slot);
-    coop::voice::walls::Reset(slot);
-    // The local player's volume for the person in this slot leaves with them; not in ResetSlot,
+    for (const int channel : {coop::voice::MouthOf(slot), coop::voice::ToyOf(slot)}) {
+        g_playback.ResetChannel(channel);
+        coop::voice::walls::Reset(channel);
+    }
+    // The local player's volume for the person in this slot leaves with them; not in ResetChannel,
     // which also runs at a device reopen (Tick) for people who stay.
-    g_playback.SetSlotVolume(slot, 1.0f);
+    g_playback.SetPersonVolume(slot, 1.0f);
     g_peerState[slot] = WireState{};
     NotifyMic(slot);
 }
@@ -564,7 +568,7 @@ void OnDisconnect() {
     g_playback.Stop();
     g_staticOn = false;
     // A session's volumes end with it (Stop returns early when playback never ran, so it cannot be the place).
-    for (int i = 0; i < coop::net::kMaxPeers; ++i) g_playback.SetSlotVolume(i, 1.0f);
+    for (int i = 0; i < coop::net::kMaxPeers; ++i) g_playback.SetPersonVolume(i, 1.0f);
     g_started = false;
     g_installed = false;   // the next session's Install must decide again
     g_sentOnce = false;
@@ -582,7 +586,7 @@ PeerVoiceState PeerVoiceStateFor(int slot) {
     PeerVoiceState out;
     if (slot < 0 || slot >= coop::net::kMaxPeers) return out;
     bool whisper = false;
-    out.talking = g_playback.IsTalking(slot, &whisper);
+    out.talking = g_playback.IsTalking(coop::voice::MouthOf(slot), &whisper);
     out.whispering = whisper;
     out.micMuted = g_peerState[slot].micMuted;
     out.voiceDisabled = g_peerState[slot].voiceDisabled;
@@ -613,7 +617,9 @@ VoiceIcon LocalHudIcon() {
 
 bool Enabled() { return g_enabled && g_started; }
 bool HeardOnRadio(int slot) {
-    return g_started && slot != coop::players::Registry::Get().LocalPeerId() && g_playback.IsOnRadio(slot);
+    // The slot is checked here: one past the last player's would be a toy's channel.
+    return g_started && slot >= 0 && slot < coop::net::kMaxPeers && slot != coop::players::Registry::Get().LocalPeerId() &&
+           g_playback.IsOnRadio(coop::voice::MouthOf(slot));
 }
 bool RadioJammed() {
     // With the reach rule off no frame is on the radio. With nobody connected the voice lines are hidden, and a static
@@ -641,9 +647,12 @@ float MicLevelDb() { return g_capture.MicLevelDb(); }
 float MasterVolume() { return g_playback.MasterVolume(); }
 uint32_t Reopens() { return g_reopens.load(); }
 
-void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
-float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
-coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
+void SetSlotVolume(int slot, float v) { g_playback.SetPersonVolume(slot, v); }
+float SlotVolume(int slot) { return g_playback.PersonVolume(slot); }
+coop::voice::ChannelCounts DrillCountsOf(int slot) {
+    if (slot < 0 || slot >= coop::net::kMaxPeers) return {};
+    return g_playback.CountsOf(coop::voice::MouthOf(slot));
+}
 uint64_t DrillRefusedApart(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_refusedApart[slot] : 0; }
 void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }

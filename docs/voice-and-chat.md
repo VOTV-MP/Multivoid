@@ -123,7 +123,7 @@ clicks over pink noise (`noise_drill`, red `noise_drill_red=suppress`), `[?]` fo
 milliseconds, in which it takes any room for a voice. A voice key (talk, whisper, radio or mute) is taken at its press, and only when that press
 is not typed into a text field, the game's or ours: an open screen with no focused field leaves the key to the voice
 (`coop/voice/voice_keys`) `[V]`. Frames stream unreliable through the host, sequence-stamped
-(`coop/voice/voice_chat`). On receive, a per-slot jitter buffer delivers in-order frames at once
+(`coop/voice/voice_chat`). On receive, each voice's jitter buffer delivers in-order frames at once
 and sorts the rest, a small gap is concealed by the decoder and a large one resets it, a channel
 prebuffers about a hundred milliseconds after silence (`coop/voice/voice_playback`). The decoded
 voice then goes one of two ways, by the setting `voice.through_game` (a checkbox in Settings > Multiplayer: Voice chat,
@@ -131,7 +131,7 @@ on by default). On, the game's own audio plays it (`coop/voice/voice_engine_play
 sound wave and one audio component per talk spurt, attached to the speaker's head, panned by the
 engine, with our distance gain as the component's volume. The game's video camera records the
 master mix, so with this on it records other players' voices `[?]`. Off, a playback callback of
-ours mixes the slots to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
+ours mixes the voices to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
 (`coop/voice/voice_gain`): linear distance attenuation and a vertical fade; with the walls rule on the fade by height is left out.
 Within 1.5 metres the side a voice comes from fades out, its loudness does not. Whispering halves the radius. The listener is the camera, where the engine
@@ -339,7 +339,7 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_channel`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |

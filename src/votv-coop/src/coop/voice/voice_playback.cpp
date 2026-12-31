@@ -121,7 +121,7 @@ void Playback::Stop() {
     if (!running_) return;
     running_ = false;
     CloseDevice();
-    for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
+    for (int i = 0; i < kChannels; ++i) ResetChannel(i);
     coop::voice::engine_play::EndAll();   // the drained components too: nothing of this session plays on
 }
 
@@ -135,17 +135,17 @@ bool Playback::SetThroughGame(bool on) {
     coop::voice::engine_play::EndAll();
     if (on) {
         CloseDevice();   // joins the callback: the rings are safe to reset after
-        for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
+        for (int i = 0; i < kChannels; ++i) ResetChannel(i);
         return true;
     }
-    for (int i = 0; i < coop::players::kMaxPeers; ++i) ResetSlot(i);
+    for (int i = 0; i < kChannels; ++i) ResetChannel(i);
     return OpenDevice();
 }
 
-bool Playback::SlotGain(int slot, bool positional, float& gain) const {
+bool Playback::ChannelGain(int channel, bool positional, float& gain) const {
     gain = 0.f;
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
-    const Channel& ch = channels_[slot];
+    if (!InRange(channel)) return false;
+    const Channel& ch = channels_[channel];
     float g = 1.0f;
     const bool positioned = positional && ch.posValid.load(std::memory_order_relaxed);
     if (positioned) {
@@ -156,22 +156,22 @@ bool Playback::SlotGain(int slot, bool positional, float& gain) const {
                          ch.whispering.load(std::memory_order_relaxed), Walls()) *
             NearFieldMakeup(std::sqrt(dx * dx + dy * dy + dz * dz)) * WallGain(ch.obstruction.load(std::memory_order_relaxed));
     }
-    gain = g * masterVolume_.load(std::memory_order_relaxed) * ch.volume.load(std::memory_order_relaxed);
+    gain = g * masterVolume_.load(std::memory_order_relaxed) * personVolume_[PersonOf(channel)].load(std::memory_order_relaxed);
     return positioned;
 }
 
-void Playback::SetObstruction(int slot, float obstruction) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
-    channels_[slot].obstruction.store(obstruction, std::memory_order_relaxed);
+void Playback::SetObstruction(int channel, float obstruction) {
+    if (!InRange(channel)) return;
+    channels_[channel].obstruction.store(obstruction, std::memory_order_relaxed);
 }
 
-float Playback::SlotCutoffHz(int slot) const {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return WallCutoffHz(0.0f);
-    return WallCutoffHz(channels_[slot].obstruction.load(std::memory_order_relaxed));
+float Playback::ChannelCutoffHz(int channel) const {
+    if (!InRange(channel)) return WallCutoffHz(0.0f);
+    return WallCutoffHz(channels_[channel].obstruction.load(std::memory_order_relaxed));
 }
 
-bool Playback::Whispering(int slot) const {
-    return slot >= 0 && slot < coop::players::kMaxPeers && channels_[slot].whispering.load(std::memory_order_relaxed);
+bool Playback::Whispering(int channel) const {
+    return InRange(channel) && channels_[channel].whispering.load(std::memory_order_relaxed);
 }
 
 void Playback::CloseDevice() {
@@ -189,10 +189,10 @@ void Playback::CloseDevice() {
     }
 }
 
-void Playback::ResetSlot(int slot) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
-    coop::voice::engine_play::EndSlot(slot);
-    Channel& ch = channels_[slot];
+void Playback::ResetChannel(int channel) {
+    if (!InRange(channel)) return;
+    coop::voice::engine_play::EndChannel(channel);
+    Channel& ch = channels_[channel];
     ch.bufCount = 0;
     ch.flushing = false;
     ch.lastSeq = -1;
@@ -217,54 +217,54 @@ void Playback::SetListener(float x, float y, float z, float yawDeg) {
     listenerYaw_.store(yawDeg, std::memory_order_relaxed);
 }
 
-void Playback::SetSpeaker(int slot, float x, float y, float z, bool valid) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
-    Channel& ch = channels_[slot];
+void Playback::SetSpeaker(int channel, float x, float y, float z, bool valid) {
+    if (!InRange(channel)) return;
+    Channel& ch = channels_[channel];
     ch.posX.store(x, std::memory_order_relaxed);
     ch.posY.store(y, std::memory_order_relaxed);
     ch.posZ.store(z, std::memory_order_relaxed);
     ch.posValid.store(valid, std::memory_order_relaxed);
 }
 
-void Playback::SetSlotVolume(int slot, float v) {
+void Playback::SetPersonVolume(int slot, float v) {
     if (slot < 0 || slot >= coop::players::kMaxPeers) return;
-    channels_[slot].volume.store(v, std::memory_order_relaxed);
+    personVolume_[slot].store(v, std::memory_order_relaxed);
 }
 
-float Playback::SlotVolume(int slot) const {
+float Playback::PersonVolume(int slot) const {
     if (slot < 0 || slot >= coop::players::kMaxPeers) return 1.0f;
-    return channels_[slot].volume.load(std::memory_order_relaxed);
+    return personVolume_[slot].load(std::memory_order_relaxed);
 }
 
-bool Playback::IsTalking(int slot, bool* whispering) const {
+bool Playback::IsTalking(int channel, bool* whispering) const {
     // `whispering` is written on EVERY return, not only the talking one: an out-param the caller
     // has to pre-initialise to read it safely is one a future caller will not.
     if (whispering) *whispering = false;
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
-    const Channel& ch = channels_[slot];
+    if (!InRange(channel)) return false;
+    const Channel& ch = channels_[channel];
     const int64_t last = ch.lastFrameMs.load(std::memory_order_relaxed);
     if (last == 0 || NowMs() - last >= kTalkTimeoutMs) return false;
     if (whispering) *whispering = ch.whispering.load(std::memory_order_relaxed);
     return true;
 }
 
-bool Playback::IsOnRadio(int slot) const {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return false;
-    const Channel& ch = channels_[slot];
+bool Playback::IsOnRadio(int channel) const {
+    if (!InRange(channel)) return false;
+    const Channel& ch = channels_[channel];
     const int64_t last = ch.lastFrameMs.load(std::memory_order_relaxed);
     return ch.radio.load(std::memory_order_relaxed) && last != 0 && NowMs() - last < kTalkTimeoutMs;
 }
 
-SlotCounts Playback::CountsOf(int slot) const {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return SlotCounts{};
-    return channels_[slot].counts;
+ChannelCounts Playback::CountsOf(int channel) const {
+    if (!InRange(channel)) return ChannelCounts{};
+    return channels_[channel].counts;
 }
 
 // ---- jitter buffer (the SVC AudioPacketBuffer port; GT only) ----
 
-void Playback::OnFrame(int slot, const coop::net::VoiceFramePayload& f) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers || !running_) return;
-    Channel& ch = channels_[slot];
+void Playback::OnFrame(int channel, const coop::net::VoiceFramePayload& f) {
+    if (!InRange(channel) || !running_) return;
+    Channel& ch = channels_[channel];
 
     if (jitterThreshold_ <= 0) {
         DeliverInOrder(ch, f);
@@ -305,8 +305,8 @@ void Playback::TickDecode() {
     // The jitter buffer delivers eagerly from OnFrame; this drain covers the
     // threshold residue when a burst pauses (deliver aged frames so a short
     // utterance under the threshold still plays out).
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
-        Channel& ch = channels_[slot];
+    for (int channel = 0; channel < kChannels; ++channel) {
+        Channel& ch = channels_[channel];
         if (ch.bufCount == 0) continue;
         const int64_t last = ch.lastFrameMs.load(std::memory_order_relaxed);
         // No new frame for ~100 ms but residue buffered: drain it.
@@ -379,20 +379,20 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
     ch.lastFrameMs.store(NowMs(), std::memory_order_relaxed);
 }
 
-void Playback::DropHeld(int slot) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers) return;
-    channels_[slot].bufCount = 0;
-    channels_[slot].flushing = false;
+void Playback::DropHeld(int channel) {
+    if (!InRange(channel)) return;
+    channels_[channel].bufCount = 0;
+    channels_[channel].flushing = false;
 }
 
-void Playback::PlayLocal(int slot, const int16_t* samples, int count) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers || !running_ || !samples || count <= 0) return;
-    channels_[slot].radio.store(true, std::memory_order_relaxed);
-    PushPcm(channels_[slot], samples, count, coop::net::kVoiceFlagRadio);
+void Playback::PlayLocal(int channel, const int16_t* samples, int count) {
+    if (!InRange(channel) || !running_ || !samples || count <= 0) return;
+    channels_[channel].radio.store(true, std::memory_order_relaxed);
+    PushPcm(channels_[channel], samples, count, coop::net::kVoiceFlagRadio);
 }
 
-void Playback::EndLocal(int slot) {
-    if (slot >= 0 && slot < coop::players::kMaxPeers && running_ && throughGame_) coop::voice::engine_play::OnStop(slot);
+void Playback::EndLocal(int channel) {
+    if (InRange(channel) && running_ && throughGame_) coop::voice::engine_play::OnStop(channel);
 }
 
 void Playback::PushPcm(Channel& ch, const int16_t* samples, int count, uint8_t flags) {
@@ -431,8 +431,8 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
     const float range = distanceCm_.load(std::memory_order_relaxed);
     const bool walls = Walls();
 
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
-        Channel& ch = channels_[slot];
+    for (int channel = 0; channel < kChannels; ++channel) {
+        Channel& ch = channels_[channel];
         if (!ch.primed.load(std::memory_order_acquire)) {
             ch.fxOn = false;   // whoever speaks here next starts anew, not from the last one's gains
             ch.gainSet = false;
@@ -466,7 +466,7 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
             gainR *= g;
             cutoffHz = WallCutoffHz(obstruction);
         }
-        const float vol = master * ch.volume.load(std::memory_order_relaxed);
+        const float vol = master * personVolume_[PersonOf(channel)].load(std::memory_order_relaxed);
         gainL *= vol;
         gainR *= vol;
 
@@ -476,7 +476,7 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
         if (!radio) {
             ch.fxOn = false;
         } else if (!ch.fxOn) {
-            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(slot));
+            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(channel));
             ch.fxOn = true;
         }
         const float hiss = radio ? kRadioStatic * vol : 0.0f;
