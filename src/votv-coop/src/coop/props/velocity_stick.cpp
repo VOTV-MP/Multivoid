@@ -5,6 +5,7 @@
 #include "prop_drive_rows.h"  // FindByEid: whose row drives the prop on the host
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"  // velocity_stick_off, velocity_stick_judge_off, velocity_stick_join_off
+#include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/intent_bucket.h"
@@ -38,10 +39,13 @@
 #include <cmath>
 #include <string>
 #include <unordered_map>
+#include <utility>
+#include <vector>
 
 namespace coop::velocity_stick {
 namespace {
 
+namespace DS = coop::element::death_seam;
 namespace N  = coop::net;
 namespace R  = ue_wrap::reflection;
 namespace E  = ue_wrap::engine;
@@ -91,6 +95,10 @@ struct Stuck {
     N::WireKey struck{};
 };
 std::unordered_map<void*, Stuck> g_stuck;
+// HOST: a client's granted blade and the element id of the prop it is hung from. The asker's component frees its own copy
+// when that prop ends (its `dd`, bound by its own Hit), and the host's component ran no Hit, so the host frees it itself.
+struct Hung { uint32_t on = 0; ue_wrap::CachedObjRef blade; };
+std::vector<Hung> g_hung;
 // Components whose Hit ran here and has not committed yet: only their ubergraph's frozen prop is a stick made here. A
 // prop loaded stuck from the save is frozen too (measured: the host told nine sticks at load, a client asked of them).
 std::unordered_map<void*, ue_wrap::CachedObjRef> g_hitRan;
@@ -107,7 +115,9 @@ bool KnownStuck(void* prop) {
     return it != g_stuck.end() && it->second.prop.Is(prop);
 }
 
+// A new stick: whatever the prop was hung from before no longer holds it.
 void NoteStuck(void* prop, const N::WireKey& struck) {
+    std::erase_if(g_hung, [prop](const Hung& h) { return h.blade.Is(prop); });
     Stuck& s = g_stuck[prop];
     s.prop.Set(prop);
     s.struck = struck;
@@ -200,8 +210,11 @@ void Apply(void* prop, const N::VelocityStickPayload& p, void* struck = nullptr)
     g_applying = false;
 }
 
-// A level change announces no element's end: the rows that waited belong to the world that ended.
-void ForgetParked() noexcept { g_parked.clear(); }
+// A level change announces no element's end: what waited and what hung belong to the world that ended.
+void ForgetParked() noexcept {
+    g_parked.clear();
+    g_hung.clear();
+}
 
 void Park(const N::VelocityStickPayload& p) {
     if (g_parked.size() >= kMaxParked && !g_parked.count(p.eid)) {
@@ -302,6 +315,12 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
                               kAskNearCm * kAskNearCm))
             take.struckKey = N::WireKey{};
         Apply(prop, take);
+        if (take.struckKey.len)
+            if (const uint32_t on = EidOf(struck)) {
+                Hung h{on, {}};
+                h.blade.Set(prop);
+                g_hung.push_back(std::move(h));
+            }
         ++g_counts.granted;
         s.SendReliable(N::ReliableKind::VelocityStick, &take, sizeof(take), slot);   // every client but the asker, whose copy stuck
         UE_LOGI("[VSTICK] host: eid=%u stuck as slot %u asked", p.eid, static_cast<unsigned>(slot));
@@ -313,6 +332,33 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
     const N::VelocityStickPayload mine =
         Build(prop, ue_wrap::prop::IsFrozen(prop) ? N::kVelocityStuckQuiet : N::kVelocityFreed, nullptr);
     s.SendReliableToSlot(slot, N::ReliableKind::VelocityStick, &mine, sizeof(mine));
+}
+
+// HOST: the prop a blade was hung from ended its play: the blade comes loose here and on every copy.
+void OnStruckEnd(const DS::Death& death) {
+    if (death.streamedOut || !IsHost()) return;
+    for (auto it = g_hung.begin(); it != g_hung.end();) {
+        if (it->on != static_cast<uint32_t>(death.eid)) {
+            ++it;
+            continue;
+        }
+        void* const blade = it->blade.Get();
+        it = g_hung.erase(it);
+        if (!blade || !KnownStuck(blade) || !ue_wrap::prop::IsFrozen(blade)) continue;
+        const N::VelocityStickPayload p = Build(blade, N::kVelocityFreed, nullptr);
+        Apply(blade, p);
+        g_session->SendReliable(N::ReliableKind::VelocityStick, &p, sizeof(p));
+        UE_LOGI("[VSTICK] host: eid=%u freed, what it stuck in is gone", p.eid);
+    }
+}
+
+// The death seam, taken once; a refused subscription is retried on every 120th tick.
+void SubscribeDeaths() {
+    static bool s_done = false;
+    static int s_wait = 0;
+    if (s_done || (s_wait > 0 && --s_wait)) return;
+    s_done = DS::Install() && DS::Subscribe(coop::element::ElementType::Prop, &OnStruckEnd);
+    if (!s_done) s_wait = 120;
 }
 
 // A prop element's copy bound here, told by remote_prop: a row that waited for it, as its prop or as the struck one, is
@@ -387,6 +433,7 @@ void OnAsk(const N::VelocityStickPayload& p, uint8_t senderSlot) {
 
 void Tick(N::Session& session) {
     if (session.role() != N::Role::Host) return;
+    SubscribeDeaths();
     g_refusals.Flush(N::RefusalTally::Clock::now());
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot)
         g_slots[slot].queue.Serve(kBudget, N::NowMs, [&](const N::VelocityStickPayload& p) {
@@ -419,6 +466,7 @@ void OnDisconnect() {
     g_stuck.clear();
     g_hitRan.clear();
     g_parked.clear();
+    g_hung.clear();
     g_stickCue.Reset();
     g_counts = Counts{};
 }
