@@ -8,11 +8,10 @@
 //   - a guest's hit of a shared snowball on its copy, its use of a held item on it, and its `broken` by its own blow are asked
 //     (HostRun). The host checks its own copy (the stage, the snowball's size and place, its record of the asker's hand, a free
 //     decoration), writes the result and runs `upd`, or runs `broken` and destroys the snowman; the parts are the host's births.
-//     A granted decoration ends the item the asker asked with, in its hand, its pocket or put down since, and with all six
-//     on pays it the achievement. A decoration, and a break by the asker's body, are held to the act lane's reach, a break by a prop the
-//     asker authors to that of a container it breaks (container_break); a refused break is answered with the snowman's
-//     birth again, the asker's copy having gone with it, and a break that could not be asked has the asker bear its copy
-//     again itself.
+//     A granted decoration ends the item asked with, in hand, pocket or put down since, and with all six on pays the asker
+//     the achievement. A decoration or a body break is held to the act lane's reach, a break by a prop the asker authors to
+//     a container's (container_break). A refused break gets the snowman's birth again, the copy having gone with it; one
+//     that could not be asked has the asker bear its copy again.
 // A snowman of no element id is that player's own and runs the game's verbs. Game thread.
 
 #include "coop/props/prop_act_snowman.h"
