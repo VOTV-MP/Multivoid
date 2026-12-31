@@ -7,13 +7,12 @@
 // while the victim's own machine computes the same contact natively. The same refusal covers the
 // four verbs a hit runs on a puppet -- `Add Player Damage`, `addDamage`, `punch` and `ragdollMode` --
 // on every machine, whoever the caller is. On the host, a cancelled `addDamage` or `punch` whose caller
-// is a creature of a parked family (coop/creatures/creature_hit.h), or a hosted shot's actor or an arir gun's beam for
-// `addDamage`, is delivered to the puppet's peer
-// (coop/player/player_hit.h), which runs the same verb on its own player; so is a cancelled `Add Player Damage` whose
-// caller is a walker or a creature family's own prop (the murder kerfur), and a cancelled `addDamage` or `ignite`
-// whose caller is a cremator, or an `ignite` whose caller is a fire's flammable component or a parked creature (the host's
-// fire reaching the body), as a CrematorHit (coop/player/cremator_hit.h), and the host does not earn the cremator
-// achievement for a puppet's burn.
+// is a creature of a parked family (coop/creatures/creature_hit.h), or for `addDamage` a hosted shot's actor or an arir
+// gun's beam, is delivered to the puppet's peer (coop/player/player_hit.h), which runs the same verb on its own player; so
+// is a cancelled `Add Player Damage` whose caller is a walker or a creature family's own prop (the murder kerfur), and a
+// cancelled `addDamage` or `ignite` whose caller is a cremator, or an `ignite` whose caller is a fire's flammable component
+// or a parked creature (the host's fire reaching the body), as a CrematorHit (coop/player/cremator_hit.h), and the host
+// does not earn the cremator achievement for a puppet's burn.
 
 #pragma once
 

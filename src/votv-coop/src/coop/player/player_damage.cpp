@@ -181,10 +181,9 @@ sg::Verdict OnIgnitePre(const sg::Call& c) {
 //   - HOST, a cancelled addDamage or punch whose caller is a creature of a parked family is delivered to the
 //     puppet's peer, rebuilt from the call's parameters. A parked family's mirror makes no hit of its own, so
 //     this is the creatures' only one; any other caller, and a call routed through ProcessEvent (no caller object), is
-//     only refused. A shot actor the host made for a judged hosted report (coop/shots/shot_hosted, IsMadeActor) is
-//     the one other caller of an addDamage delivered, as a nameless hit, beside an arir gun's beam. A cremator's
-//     addDamage and ignite are delivered the same way, as a CrematorHit (DeliverMachineHit). Source's delivery with MTA's
-//     ownership: Source's NPC runs and hits on the server
+//     only refused. A shot actor the host made for a judged hosted report (coop/shots/shot_hosted, IsMadeActor) and an arir
+//     gun's beam are delivered too, as nameless hits. A cremator's addDamage and ignite are delivered the same way, as a
+//     CrematorHit (DeliverMachineHit). Source's delivery with MTA's ownership: Source's NPC runs and hits on the server
 //     (reference/source-sdk-2013/src/game/server/hl2/npc_BaseZombie.cpp:1267), MTA's player owns its health
 //     on its own client (reference/mtasa-blue/Client/mods/deathmatch/logic/CNetAPI.cpp:1189).
 //   - CLIENT, a call on this machine's own player whose caller is a parked creature's mirror, outside the
