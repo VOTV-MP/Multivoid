@@ -41,6 +41,7 @@ const char* WhyName(Why w) {
     case Why::NoWire:     return "no wire answers to the key";
     case Why::OutOfReach: return "the target is out of the sender's reach";
     case Why::NoPlace:    return "the target's place does not read, so its reach cannot be measured";
+    case Why::Outside:    return "an end lies outside its actor's bounds";
     case Why::NotMade:    return "the wire's own attach took it down";
     case Why::Count:      break;
     }
@@ -103,7 +104,7 @@ bool PlaceOf(const N::WireEnd& e, void* actor, ue_wrap::FVector& at, Why& why) {
     if (!coop::actor_frame::ToWorld(actor, e.rel, at) || !E::GetActorBounds(actor, /*onlyColliding=*/true, origin, extent))
         return false;
     if (extent.X == 0.f && extent.Y == 0.f && extent.Z == 0.f && !E::TryGetActorLocation(actor, origin)) return false;
-    why = Why::BadField;
+    why = Why::Outside;
     return std::fabs(at.X - origin.X) <= extent.X + kBoundsPadCm && std::fabs(at.Y - origin.Y) <= extent.Y + kBoundsPadCm &&
            std::fabs(at.Z - origin.Z) <= extent.Z + kBoundsPadCm;
 }

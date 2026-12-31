@@ -16,6 +16,7 @@ enum class Why : uint8_t {
     NoWire,      // no wire under the key
     OutOfReach,  // the target is out of the sender's reach
     NoPlace,     // the target's place does not read, so its reach cannot be measured
+    Outside,     // an end lies outside its actor's bounds: a part that stands differently on the two games can
     NotMade,     // the wire's own attach took it down
     NoTool,      // a draw, and the sender's hand holds no wire tool and held none within the window
     Count
