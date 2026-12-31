@@ -5,10 +5,11 @@
 // client's in arm host, the host's in arm client), the other peer's line says only that its own act ran.
 //   arm host:   the host fires on its idle, host-synced ATV; the client's live copy must lose the wheel, updTires +1.
 //   arm client: the client sits, becomes the syncer and fires on its copy; the host must keep the wheel and count the
-//               client's presence as skipped. That is the known divergence of atv_condition_sync (the wheel prop a client
-//               births does not travel), asserted contained.
-// The bounds below only say INVALID and are never waits: every phase leaves on its edge. The verdict of arm client's judge
-// is decided on the host's own receipt of the client's eject (kApplyBlocks); a bound there only says INVALID.
+//               client's presence as skipped (the wheel prop a client births does not travel), asserted contained. Then
+//               the client gets out and judges two steps: wheel (the host's next block puts it back on the copy) and park
+//               (its copy, set off the parked author, is re-placed three times and then left). It says the verdict.
+// The bounds below only say INVALID and are never waits: every phase leaves on its edge. The host's judgement of arm
+// client is decided on its own receipt of the client's eject (kApplyBlocks); the park step counts the corrector's checks.
 
 #include "coop/dev/atv_eject_drill.h"
 
@@ -19,6 +20,7 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/interactables/atv_condition_sync.h"
+#include "coop/interactables/atv_corrector.h"
 #include "coop/interactables/atv_host_sync.h"
 #include "coop/interactables/atv_sync.h"
 #include "coop/net/session.h"
@@ -34,6 +36,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/devices/atv.h"
 #include "ue_wrap/devices/atv_condition.h"
+#include "ue_wrap/devices/atv_rig.h"
 
 #include <chrono>
 #include <cstdint>
@@ -45,6 +48,7 @@ namespace coop::dev::atv_eject_drill {
 namespace {
 
 namespace AC = ue_wrap::atv_condition;
+namespace CD = coop::atv_corrector::dev;
 namespace CS = coop::atv_condition_sync;
 namespace DC = coop::dev::drill_chat;
 namespace R  = ue_wrap::reflection;
@@ -74,6 +78,11 @@ constexpr uint64_t       kApplyBlocks = 20;
 constexpr float          kCharge = 50.f, kSpent = 5.f;
 
 constexpr const char* kFiredLine = "ATVEJ client fired";
+constexpr const char* kKeptLine = "ATVEJ host kept";
+
+// The park step: the copy set this far off its author along X, inside the band the corrector must leave after three.
+constexpr float kOffCm = 6.f, kBandCm = 5.f, kLeftCm = 10.f;
+constexpr int   kLeftChecks = 2;
 
 Arm ArmOf() {
     static const Arm a = [] {
@@ -115,6 +124,8 @@ long long Ms(Clock::time_point from, Clock::time_point to) {
 void Fail(const char* role, Arm a, Run& r, const std::string& what, const std::string& got, const std::string& want) {
     UE_LOGW("[ATV-EJECT-DRILL] FAIL %s arm=%s phase=%s: %s, got %s, want %s", role, NameOf(a), r.name, what.c_str(),
             got.c_str(), want.c_str());
+    coop::rig_verdict::Say("atv-eject-drill", coop::rig_verdict::Outcome::Fail, "%s arm=%s phase=%s: %s", role,
+                           NameOf(a), r.name, what.c_str());
     r.done = true;
 }
 
@@ -309,6 +320,7 @@ void HostJudgeClient(Arm a, const TableView& t) {
         std::snprintf(nums, sizeof(nums), "skipped %s, mask %02X kept, charge %.1f", Plus(skipped).c_str(),
                       static_cast<unsigned>(now), charge);
         Pass("host", a, h.run, nums);
+        DC::Say(kKeptLine);
         return;
     }
     const uint64_t blocks = c.applied - h.appliedAtFired;
@@ -345,7 +357,7 @@ void HostTick(coop::net::Session* s, Arm a) {
 
 // ---- the client ----
 
-enum class CPh : int { Ready, Walk, Sit, Owned, Judge };
+enum class CPh : int { Ready, Walk, Sit, Owned, Judge, Kept, GotOut, Park };
 
 struct ClientState {
     Run                                             run;
@@ -355,6 +367,11 @@ struct ClientState {
     Clock::time_point                               readyAt{};
     std::shared_ptr<coop::director::BackgroundWalk> walk;
     atv_seat::SitTry                                sit;
+    uint64_t                                        appliedAtLeave = 0;   // the lane's applied blocks at the get-out
+    uint32_t                                        seenCheck = 0, placesAtSpent = 0;
+    bool                                            spent = false;
+    int                                             held = 0;
+    std::string                                     failed;   // the steps that failed
 } g_c;
 
 void ClientPhase(Arm a, CPh p, const char* name) { Enter(g_c.run, "client", a, static_cast<int>(p), name); }
@@ -465,20 +482,133 @@ void ClientOwned(Arm a, const TableView& t, uint8_t self) {
     ClientPhase(a, CPh::Judge, "fired");
 }
 
-// arm client: the client's own wheel is gone; the line goes out, and the client stays seated until the host's verdict.
+// arm client: the client's own wheel is gone; the line goes out, and the client stays seated until the host has judged.
 void ClientJudgeClient(Arm a, const TableView& t) {
     ClientState& c = g_c;
     uint8_t now = 0;
     if (ReadMask(t.actor, &now) && !(now & kWheelBit)) {
         DC::Say(kFiredLine);
-        char nums[64];
-        std::snprintf(nums, sizeof(nums), "mask %02X -> %02X", static_cast<unsigned>(c.before),
-                      static_cast<unsigned>(now));
-        Pass("client", a, c.run, nums);
+        UE_LOGI("[ATV-EJECT-DRILL] client fired: mask %02X -> %02X", static_cast<unsigned>(c.before),
+                static_cast<unsigned>(now));
+        ClientPhase(a, CPh::Kept, "kept");
         return;
     }
     if (Past(c.run.at, kFailBound))
         ClientInvalid(a, "the client's damageWheel did not eject the wheel", "mask " + Hex(now), "bit 2 clear");
+}
+
+// The host has judged that it kept its wheel: the client gets out through the ATV's own dismount.
+void ClientKept(Arm a, const TableView& t) {
+    ClientState& c = g_c;
+    if (DC::PollDue() && DC::ChatHasLive(kKeptLine)) {
+        c.appliedAtLeave = CS::ReadCounters().applied;
+        if (!ue_wrap::atv::Dismount(t.actor))
+            return ClientInvalid(a, "the game's dismount did not run", "no call", "dismount");
+        ClientPhase(a, CPh::GotOut, "got-out");
+        return;
+    }
+    if (Past(c.run.at, kFailBound)) ClientInvalid(a, "the host never said it kept its wheel", "no line", kKeptLine);
+}
+
+// A step that failed is said at once; with the drill's red row on, the drill goes on to the next step.
+bool GoesOn() {
+    static const bool on = coop::config::ResolveEnum(coop::config_registry::rows::atv_eject_after_red) != "off";
+    return on;
+}
+
+void StepFailed(const char* step, const std::string& what) {
+    UE_LOGW("[ATV-EJECT-DRILL] STEP FAIL %s: %s", step, what.c_str());
+    if (!g_c.failed.empty()) g_c.failed += ", ";
+    g_c.failed += step;
+}
+
+void ClientEnd() {
+    ClientState& c = g_c;
+    CD::WatchRest(nullptr);
+    c.run.done = true;
+    namespace RV = coop::rig_verdict;
+    if (c.failed.empty())
+        RV::Say("atv-eject-drill", RV::Outcome::Pass, "the wheel came back and the parked copy was left after three");
+    else
+        RV::Say("atv-eject-drill", RV::Outcome::Fail, "steps: %s", c.failed.c_str());
+}
+
+void ParkBegin(Arm a, const TableView& t) {
+    CD::WatchRest(t.actor);
+    g_c.seenCheck = g_c.placesAtSpent = 0;
+    g_c.spent = false;
+    g_c.held = 0;
+    ClientPhase(a, CPh::Park, "park");
+}
+
+// Step wheel: the host's block that follows the get-out must put the wheel back on this copy. A block applied since
+// the get-out with the ATV the host's and the wheel still off is the failure.
+void ClientGotOut(Arm a, const TableView& t) {
+    ClientState& c = g_c;
+    uint8_t now = 0;
+    const bool read = ReadMask(t.actor, &now);
+    if (read && (now & kWheelBit)) {
+        UE_LOGI("[ATV-EJECT-DRILL] client STEP PASS wheel: the host's block put it back, mask %02X",
+                static_cast<unsigned>(now));
+        return ParkBegin(a, t);
+    }
+    const uint64_t applied = CS::ReadCounters().applied - c.appliedAtLeave;
+    if (read && t.syncerSlot == 0 && applied > 0) {
+        StepFailed("wheel", "a block of the host's was applied after the get-out and the mask is " + Hex(now));
+        if (!GoesOn()) return ClientEnd();
+        // The park step is judged on a whole copy.
+        AC::Snapshot have;
+        if (!AC::Read(t.actor, have) || !AC::WritePresence(t.actor, have.mask | kWheelBit, have.hasSpare) ||
+            !AC::CallVerb(t.actor, AC::Verb::UpdTires))
+            return ClientInvalid(a, "the wheel could not be put back on this copy", "no write", "mask bit 2");
+        return ParkBegin(a, t);
+    }
+    if (Past(c.run.at, kFailBound))
+        ClientInvalid(a, "no block of the host's was applied after the get-out", "applied " + Plus(applied),
+                      "applied >= +1");
+}
+
+// The whole rig set beside the author's pose, at rest.
+bool SetOff(void* actor, const CD::RestCheck& r) {
+    const ue_wrap::FVector to{r.at.X + kOffCm, r.at.Y, r.at.Z};
+    return ue_wrap::atv_rig::TeleportRig(actor, to, r.rot) &&
+           ue_wrap::atv_rig::SetRigVelocity(actor, ue_wrap::FVector{}, ue_wrap::FVector{});
+}
+
+// Step park: until the episode's three re-places are used the copy is set off again after each check; from then on it
+// is left alone, and the corrector must leave it through two checks past the episode.
+void ClientPark(Arm a, const TableView& t) {
+    ClientState& c = g_c;
+    const CD::RestCheck r = CD::LastRestCheck();
+    if (r.seq == c.seenCheck) {
+        if (Past(c.run.at, kFailBound))
+            ClientInvalid(a, "the corrector's checks of the parked copy stopped", Plus(r.seq) + " checks",
+                          "three re-places, then two checks past the episode");
+        return;
+    }
+    c.seenCheck = r.seq;
+    if (!c.spent) {
+        if (r.spent) {
+            c.spent = true;
+            c.placesAtSpent = r.places;
+        }
+        if (!SetOff(t.actor, r))
+            ClientInvalid(a, "the copy could not be set off its author", "no write", "6 cm off");
+        return;
+    }
+    const std::string dist = std::to_string(r.distCm) + " cm";
+    if (r.places > c.placesAtSpent) {
+        if (r.distCm > kLeftCm)
+            return ClientInvalid(a, "the copy was past the band when it was re-placed", dist, "5 to 10 cm");
+        StepFailed("park", "a fourth re-place of a copy " + dist + " off");
+        return ClientEnd();
+    }
+    if (r.distCm <= kBandCm || r.distCm > kLeftCm)
+        return ClientInvalid(a, "the copy did not stay in the sag band", dist, "5 to 10 cm");
+    if (!r.pastEpisode || ++c.held < kLeftChecks) return;
+    UE_LOGI("[ATV-EJECT-DRILL] client STEP PASS park: left %.1f cm off after three re-places, %d checks past the episode",
+            r.distCm, c.held);
+    ClientEnd();
 }
 
 void ClientTick(Arm a) {
@@ -508,6 +638,9 @@ void ClientTick(Arm a) {
     case CPh::Sit:    return ClientSit(a, t, player, self);
     case CPh::Owned:  return ClientOwned(a, t, self);
     case CPh::Judge:  return a == Arm::Host ? ClientJudgeHost(a, t) : ClientJudgeClient(a, t);
+    case CPh::Kept:   return ClientKept(a, t);
+    case CPh::GotOut: return ClientGotOut(a, t);
+    case CPh::Park:   return ClientPark(a, t);
     case CPh::Ready:  return;
     }
 }
@@ -522,6 +655,7 @@ void Tick(coop::net::Session* s) {
 }
 
 void OnDisconnect() {
+    CD::WatchRest(nullptr);
     WalkCancel();
     g_h = HostState{};
     g_c = ClientState{};

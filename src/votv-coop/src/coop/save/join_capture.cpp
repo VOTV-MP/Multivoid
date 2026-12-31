@@ -9,6 +9,7 @@
 #include "coop/dev/erie_drill.h"  // [dev] the Erie drill's join arms act after the cut
 #include "coop/dev/host_keep_drill.h"  // [dev] the host-keeps drill's host ends a hook after the cut, on the rejoin
 #include "coop/dev/pile_orphan_drill.h"  // [dev] the orphan drill's host half, right after the capture
+#include "coop/dev/pile_twin_drill.h"  // [dev] the twin drill leaves its pair for the joiner at the cut
 #include "coop/dev/vending_drill.h"  // [dev] the vending drill's host changes the machine after the cut, on the rejoin
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
@@ -25,6 +26,7 @@ namespace coop::join_capture {
 void TakeAtCut(int peerSlot) {
     coop::join_window_baseline::CaptureForSlot(peerSlot);  // keyed keys + save-time xforms
     coop::dev::pile_orphan_drill::NoteCaptured(peerSlot);  // [dev] the host loses a pile and a clump after the cut (a latched bool read when off)
+    coop::dev::pile_twin_drill::NoteCaptured(peerSlot);  // [dev] the laid pair's ids and places (a latched bool read when off)
     coop::hook_retrieve::CaptureJoinHooks(peerSlot);  // the hooks that end from here are kept for the join's removes
     coop::dev::host_keep_drill::NoteCaptured(peerSlot);  // [dev] the host takes a hook down after the cut (a latched read when off)
     coop::building_join::CaptureJoinPieces(peerSlot);  // the walls, nails, posters and rugs this blob holds, for the join's removes

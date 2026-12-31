@@ -25,6 +25,11 @@ void Set(uint8_t slot, Reason reason, bool on);
 // Whether any reason holds for the slot: its copy is hidden from everyone, a body spawned or not yet.
 bool Hidden(uint8_t slot);
 
+// Told when a Set clears a slot's last reason: its player is back in this world. A leave or a session's end says nothing.
+// A listener only records. The same function again is a no-op.
+using BackFn = void (*)(uint8_t slot);
+void AddBackListener(BackFn fn);
+
 // The slot's body was just spawned: it starts shown, so a held reason hides it now.
 void OnPuppetSpawned(uint8_t slot);
 

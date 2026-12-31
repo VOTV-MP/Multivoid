@@ -34,6 +34,8 @@ constexpr float kExactMatchR2Cm = 1.0f;
 // 1 mm^2. Two piles do settle less than 1 cm apart (0.4 to 0.6 cm measured, three pairs in one save), and each peer
 // holds each at its own save position to well under a millimetre: among several within 1 cm, the one here is the key's.
 constexpr float kTwinR2Cm = 0.01f;
+// [dev] pile_twin_drill's red (pile_twin_red), set once at boot: the millimetre rule off.
+inline bool g_twinRuleOff = false;
 
 // The one choice among the candidates within kExactMatchR2Cm of a key: the only one, or the only one within a millimetre.
 // Two that lie within a millimetre of the key cannot be told apart, and none is picked.
@@ -45,7 +47,7 @@ struct ExactPick {
         idx = i;
         if (d2 <= kTwinR2Cm) { ++twins; twinIdx = i; }
     }
-    int Index() const { return count == 1 ? idx : twins == 1 ? twinIdx : -1; }
+    int Index() const { return count == 1 ? idx : twins == 1 && !g_twinRuleOff ? twinIdx : -1; }
 };
 
 // Silence the destroy seam, then destroy. Game-thread only.

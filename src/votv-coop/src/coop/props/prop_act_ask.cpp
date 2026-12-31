@@ -1,7 +1,7 @@
 // coop/props/prop_act_ask.cpp -- the client's ask of the host and its pending table; see coop/props/prop_act_request.h.
 //
 // The watches cancel a client's verb on a shared prop at its PRE and open the one pending record; Ask sends it. What the host
-// answers is prop_act_replay.cpp's.
+// answers is prop_act_replay.cpp's. A soap bar's use is its own family's (prop_act_soap).
 
 #include "coop/props/prop_act_request.h"
 #include "prop_act_request_detail.h"
@@ -21,7 +21,6 @@
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -67,7 +66,6 @@ UE_FACT_FN(kRowMre,    "prop_act", L"prop_food_mre_C",   L"actionOptionIndex",  
 UE_FACT_FN(kRowPills,  "prop_act", L"prop_sleeppills_C", L"actionOptionIndex",   Declared);
 // The batteries' action 4 puts them into the asker's flashlight: the pills row, its replay run on the asker's machine.
 UE_FACT_FN(kRowBatts,  "prop_act", L"prop_batts_C",      L"actionOptionIndex",   Declared);
-UE_FACT_FN(kRowSoap,   "prop_act", L"prop_food_soap_C",  L"playerUsedOn",        Declared);
 // The snack family: prop_snack_C's body is the candy, chips, milk, sushi and soda's; the beer's own body (the wine
 // inherits it) calls the parent's first.
 UE_FACT_FN(kRowSnack,  "prop_act", L"prop_snack_C",      L"actionOptionIndex",   Declared);
@@ -91,8 +89,8 @@ UE_FACT_FN(kRowBusterNote, "prop_act", L"prop_notebook_busterSpawner_C", L"actio
 constexpr int kTagConvert = 0x50414341;   // "PACA".."PACH", one per conversion row
 constexpr int kBusterNote = static_cast<int>(kBusterNoteIndex);   // its conversion row, whatever the action
 constexpr int kTagPocket = 0x50414331, kTagHold = 0x50414332, kTagFood = 0x50414333,
-              kTagMre = 0x50414334, kTagPills = 0x50414335, kTagSoap = 0x50414336,
-              kTagSnack = 0x50414337, kTagBeer = 0x50414338, kTagKit = 0x50414339;   // "PAC1".."PAC9"
+              kTagMre = 0x50414334, kTagPills = 0x50414335,
+              kTagSnack = 0x50414337, kTagBeer = 0x50414338, kTagKit = 0x50414339;   // "PAC1".."PAC9", no "PAC6"
 constexpr int kTagBatts = 0x50414349;   // "PACI", past the conversion rows'
 
 // The action index of eating, opening a food or a first aid kit, taking pills and using batteries.
@@ -116,20 +114,6 @@ struct ActionParams {
 };
 ActionParams g_foodParams, g_mreParams, g_pillsParams, g_snackParams, g_beerParams, g_kitParams, g_battsParams;
 ActionParams g_convertParams[kConvertCount];
-
-struct SoapParams {
-    R::ParamOffset holdObject{L"holdObject"};
-    R::ParamOffset lookAt{L"lookAtComponent"};
-    R::ParamOffset holdPropName{L"holdPropName"};
-};
-SoapParams g_soapParams;
-
-// prop_sponge_C, found again when a world reload has re-created it.
-ue_wrap::CachedObjRef g_spongeClass;
-void* SpongeClass() {
-    if (!g_spongeClass.Alive()) g_spongeClass.Set(ue_wrap::object_index::ClassByName(L"prop_sponge_C"));
-    return g_spongeClass.Raw();
-}
 
 // Does the call end in a destroy of its prop? Read on the client's copy. A call the prediction cannot read asks the
 // host anyway: its grant or its refusal is safe either way, and a needless ask aborts.
@@ -157,20 +141,6 @@ bool BattsDestroys(const sg::Call& c) { return IsEat(g_battsParams, c); }
 // predicts.
 bool SnackAsks(const sg::Call& c) { return IsEat(g_snackParams, c); }
 bool BeerAsks(const sg::Call& c) { return IsEat(g_beerParams, c); }
-
-// The soap's last use on a dry sponge in the hand: the body returns unless the hand holds a sponge with no soap.
-bool SoapDestroys(const sg::Call& c) {
-    void* hold = nullptr;
-    if (!ReadParam(g_soapParams.holdObject, c, hold)) return true;
-    if (!hold) return false;
-    void* const sponge = SpongeClass();
-    if (!sponge) return true;
-    if (!ue_wrap::prop::WalksToBase(R::ClassOf(hold), sponge)) return false;
-    float spongeSoap = 0.0f;
-    if (PU::ReadSpongeSoap(hold, spongeSoap) && spongeSoap > 0.0f) return false;
-    int32_t soap = 0;
-    return !PU::ReadSoapAmount(c.object, soap) || soap == 1;
-}
 
 enum class Gate : uint8_t { Run, Cancel, Ask };
 sg::Verdict ToVerdict(Gate g) { return g == Gate::Cancel ? sg::Verdict::Cancel : sg::Verdict::Run; }
@@ -200,7 +170,7 @@ struct HitParam {
     ue_wrap::CachedObjRef sizeFn;
     int32_t size = -1;
 };
-HitParam g_foodHit, g_mreHit, g_pillsHit, g_soapHit, g_snackHit, g_beerHit, g_kitHit, g_battsHit;
+HitParam g_foodHit, g_mreHit, g_pillsHit, g_snackHit, g_beerHit, g_kitHit, g_battsHit;
 HitParam g_convertHit[kConvertCount];
 
 // The hit of a use, as the replay writes it back: only its component and place matter.
@@ -361,27 +331,6 @@ void PostSnackUse(const sg::Call& c, ActionParams& params) {
 void PostSnack(const sg::Call& c) { PostSnackUse(c, g_snackParams); }
 void PostBeer(const sg::Call& c) { PostSnackUse(c, g_beerParams); }
 
-// The replay passes the hand it finds then, not the one captured here: only the hit and the hand item's name travel.
-sg::Verdict PreSoap(const sg::Call& c) {
-    coop::net::Session* const s = LinkedSession();
-    if (!s) return sg::Verdict::Run;
-    if (s->role() == coop::net::Role::Host) return HostPre(c.object);
-    EL::ElementId eid = EL::kInvalidId;
-    const Gate g = ClientGate(c, c.object, &SoapDestroys, eid);
-    if (g != Gate::Ask) return ToVerdict(g);
-    Pending p;
-    p.eid = eid;
-    p.row = kSoap;
-    p.target.Set(c.object);
-    void* lookAt = nullptr;
-    ReadParam(g_soapParams.lookAt, c, lookAt);
-    p.lookAt.Set(lookAt);
-    ReadParam(g_soapParams.holdPropName, c, p.holdPropName);
-    CaptureHit(c, g_soapHit, p);
-    Ask(p, PropActFamily::Use);
-    return sg::Verdict::Cancel;
-}
-
 enum class WatchState : uint8_t { Pending, Registered, Refused, Settled };
 struct Watch {
     const ue_wrap::facts::Function& row;
@@ -398,7 +347,6 @@ std::vector<Watch> g_watches = {
     {kRowFood,   kTagFood,   &PreFood,   "use",  WatchState::Pending},
     {kRowMre,    kTagMre,    &PreMre,    "use",  WatchState::Pending},
     {kRowPills,  kTagPills,  &PrePills,  "use",  WatchState::Pending},
-    {kRowSoap,   kTagSoap,   &PreSoap,   "use",  WatchState::Pending},
     {kRowSnack,  kTagSnack,  &PreSnack,  "use",  WatchState::Pending, &PostSnack, kSnackDead},
     {kRowBeer,   kTagBeer,   &PreBeer,   "use",  WatchState::Pending, &PostBeer,  kSnackDead},
     {kRowKit,    kTagKit,    &PreKit,    "use",  WatchState::Pending},

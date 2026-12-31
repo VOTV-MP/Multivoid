@@ -1546,6 +1546,15 @@ enum class ReliableKind : uint16_t {
     // can the pour filled travels as its own record (prop_save_data), not here. Never relayed; not pre-world.
     // CrematorFuelPayload.
     CrematorFuel = 349,
+    // CLIENT->HOST: the pour blobs this client's tipped bucket spawned in its world, their place and velocity, which the
+    // host spawns itself (coop/props/bucket_pour). Never relayed; not pre-world. BucketPourAskPayload.
+    BucketPourAsk = 329,
+
+    // CLIENT->HOST: water a client's bucket copy took or lost on its own -- the game's fill while the bucket is carried,
+    // the tipped rim's cut -- which the host's rows would otherwise overwrite within a tick (coop/props/bucket_own_water).
+    // The host judges it (coop/props/bucket_level_judge) and answers the sender alone with its row flagged kBucketAnswer.
+    // Never relayed; not pre-world. BucketLevelAskPayload.
+    BucketLevelAsk = 330,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -1654,6 +1663,16 @@ enum class ReliableKind : uint16_t {
     // body, one ask per 3 s), spawns the ATV there, which the ATV lane's AtvSpawn brings to every peer, the asker's
     // included. Never relayed. Not pre-world. Late join: none, an ask is an act. AtvSpawnAskPayload.
     AtvSpawnAsk = 305,
+
+    // CLIENT->HOST: what this client's sponge or pressure washer took off the dirt of an ATV it does not sync
+    // (coop/interactables/atv_wash). The host judges it and lowers its own copy; HOST->CLIENT, to the ATV's syncer alone,
+    // when a client syncs it: a client's wash the host passed, or the host's own; to a client whose wash it judged and
+    // refused, the dirt its own copy holds. Not pre-world. AtvWashPayload.
+    AtvWash = 641,
+    // How clean a sink, a toilet or a shower is (coop/interactables/surface_wash). CLIENT->HOST: what this client's own body
+    // changed, above 0 a wash, below 0 a toilet's use, which the host judges; HOST->CLIENT: the value the host holds. Never
+    // relayed; not pre-world. SurfaceWashPayload.
+    SurfaceWash = 642,
     // An Omega's outfit and its pat (coop/creatures/kerfur_dress_sync). HOST->ALL (272): an Omega's whole `drip` outfit, at
     // each change of it and to a joiner for every Omega (none at a registration: no game route dresses an Omega before it
     // registers), and a pat to show (flags bit 0, the outfit riding along). CLIENT->HOST (273): this client's player patted an Omega; a client's put-on and
@@ -2983,6 +3002,28 @@ struct CrematorFuelPayload {
 static_assert(sizeof(CrematorFuelPayload) == 40, "CrematorFuelPayload must be 40 bytes");
 static_assert(sizeof(CrematorFuelPayload) <= 256 - 20 - 8, "CrematorFuelPayload must fit in one reliable datagram");
 
+// One pour blob of a client's tipped bucket (BucketPourAsk): where it was born and its velocity, cm and cm/s.
+struct BucketPourBlob {
+    float px, py, pz;
+    float vx, vy, vz;
+};
+inline constexpr uint8_t kBucketPourMaxBlobs = 8;
+struct BucketPourAskPayload {
+    uint32_t       eid;     // the bucket's element id
+    uint8_t        count;   // 1..kBucketPourMaxBlobs
+    uint8_t        pad[3];  // zero
+    BucketPourBlob blobs[kBucketPourMaxBlobs];
+};
+static_assert(sizeof(BucketPourAskPayload) == 200, "BucketPourAskPayload must be 200 bytes");
+
+// The water a client's bucket copy holds after its own tick changed it (BucketLevelAsk): the bucket by element id and its
+// `height`, up or down.
+struct BucketLevelAskPayload {
+    uint32_t eid;    // the bucket's element id
+    float    level;  // the client's copy's `height`, cm
+};
+static_assert(sizeof(BucketLevelAskPayload) == 8, "BucketLevelAskPayload must be 8 bytes");
+
 // FloodState / FloodIntent. A burst pipe (burstWaterPipe_C) or a flood volume (waterVolume_basementFlooder_C), both placed in
 // the level, is named by its object name. op 0 a pipe's state (`damaged`), op 1 a volume's level (getLevel's units), op 2
 // a client's repair of a pipe.
@@ -3005,6 +3046,13 @@ struct AtvSpawnAskPayload {
     uint8_t _pad[3];   // 3 -- zero; the host refuses an ask whose padding is not
 };
 static_assert(sizeof(AtvSpawnAskPayload) == 20, "AtvSpawnAskPayload must be 20 bytes");
+
+// SurfaceWash: a sink's, a toilet's or a shower's cleanliness, 0 dirty to 1 clean.
+struct SurfaceWashPayload {
+    WireKey key;    // 32 -- the fixture's Key
+    float   value;  // 4  -- a client's: the change, -0.16..1 and not 0; the host's: the value, 0..1
+};
+static_assert(sizeof(SurfaceWashPayload) == 36, "SurfaceWashPayload must be 36 bytes");
 // KerfurDressState (272): an Omega's outfit, by its NPC element id. `names` holds `count` rows of list_kerfurDrip, each
 // 1..kKerfurDressMaxRowChars printable ASCII characters followed by one NUL, back to back from names[0]; every byte past
 // the last NUL is zero. `flags` bit 0 says a pat plays on the Omega; the other bits and `pad` are zero. A pat carries the
@@ -3990,10 +4038,11 @@ static_assert(sizeof(DingusReportPayload) == 32, "DingusReportPayload must be 32
 // (prop_cementBag_C): `count` its units. `seq` numbers the element's rows, rising by one per row the host sends for it.
 inline constexpr uint8_t kBucketPlain = 0, kBucketConcrete = 1, kBucketBag = 2;
 inline constexpr uint8_t kBucketAlcohol = 1, kBucketAlcReady = 2, kBucketDry = 4;
+inline constexpr uint8_t kBucketAnswer = 8;   // the host's row to one asker: the answer to its BucketLevelAsk
 struct BucketRow {
     uint32_t eid;       // 4
     uint8_t  type;      // 1 -- kBucketPlain, kBucketConcrete, kBucketBag
-    uint8_t  flags;     // 1 -- kBucketAlcohol | kBucketAlcReady | kBucketDry
+    uint8_t  flags;     // 1 -- kBucketAlcohol | kBucketAlcReady | kBucketDry | kBucketAnswer
     int16_t  count;     // 2
     float    level;     // 4
     float    progress;  // 4
@@ -4126,7 +4175,13 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // (put) or 2 (take) in verb[0], the slot in verb[1] and, for a put, the battery's
                                      // energy as a float in verb[2..5]; its state kind is 23, the four slots and the plugged
                                      // count. 45 is not used.
-                                     Charger = 46 };
+                                     Charger = 46,
+                                     // Wheel (coop/props/prop_act_wheel): a wash of a loose ATV wheel, op 1, what it took off
+                                     // its dirt (float, above 0, at most 1); state, the dirt (float).
+                                     Wheel = 61,
+                                     // Soap (a client's use of a soap bar on a held dry sponge, coop/props/prop_act_soap)
+                                     // carries op 1 in verb[0]; its state kind is 62, the uses left on the bar.
+                                     Soap = 62 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -5126,6 +5181,17 @@ struct AtvPartIntentPayload {
 };
 static_assert(sizeof(AtvPartIntentPayload) == 44, "AtvPartIntentPayload must be 44 bytes");
 static_assert(sizeof(AtvPartIntentPayload) <= 256 - 20 - 8, "AtvPartIntentPayload must fit in one reliable datagram");
+
+// A wash of an ATV's body (AtvWash): what ATV_C::cleanSponge took off, summed to at least the condition block's dirt step.
+// The host's answer to a wash it refused carries the dirt its copy holds instead, for the asker to write back.
+constexpr uint8_t kAtvWashFall = 0;
+constexpr uint8_t kAtvWashDirt = 1;
+struct AtvWashPayload {
+    WireKey key;   // 32 -- the ATV's Key
+    float   fall;  // 4  -- a fall: above 0, at most 1 (the whole of an ATV's dirt); the dirt itself: 0 to 1
+    uint8_t what;  // 1  -- kAtvWashFall, or (host to client only) kAtvWashDirt
+};
+static_assert(sizeof(AtvWashPayload) == 37, "AtvWashPayload must be 37 bytes");
 
 // The drone's state (DroneState): transform, activity, effect bits and the dust anchor.
 struct DroneStatePayload {

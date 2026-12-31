@@ -49,6 +49,8 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PhotoFlashAsk:
     case ReliableKind::CraftAsk:
     case ReliableKind::DetectorPulse:  // a client's own detector; the host's passes them on
+    case ReliableKind::BucketPourAsk:
+    case ReliableKind::BucketLevelAsk:
     case ReliableKind::CoverIntent:
     case ReliableKind::FireExtIntent:
     case ReliableKind::PrintAsk:
@@ -204,7 +206,9 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PropSelfEnd:   // a client's contact and answer; the client checks the host's question itself
     case ReliableKind::CheatRequest:
     case ReliableKind::AtvPartIntent:
+    case ReliableKind::AtvWash:  // and the host's, to the ATV's syncer or a refused asker (atv_wash)
     case ReliableKind::AtvSpawnAsk:
+    case ReliableKind::SurfaceWash:  // and the host's value (surface_wash)
     case ReliableKind::PryAsk:
     case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChairSeatAsk:  // a client's player sat down or stood up

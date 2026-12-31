@@ -110,6 +110,7 @@
 #include "coop/session/join_beacon.h"
 #include "coop/interactables/interactable_sync.h"
 #include "coop/interactables/atv_part_intent.h"  // a client's work on an ATV's wheels and spare
+#include "coop/interactables/atv_wash.h"  // a wash of an ATV another machine syncs
 #include "coop/interactables/atv_sync.h"
 #include "coop/interactables/drone_sync.h"
 #include "coop/items/coingun_sync.h"
@@ -152,6 +153,7 @@
 #include "coop/world/sky_sync.h"
 #include "coop/world/time_sync.h"
 #include "coop/interactables/window_draw_stream.h"
+#include "coop/interactables/surface_wash.h"  // how clean a sink, a toilet and a shower are
 #include "coop/interactables/window_sync.h"
 #include "coop/session/rig_verdict.h"  // Rearm: after DisconnectAll the connection says its own verdicts
 #include "coop/props/pile_look.h"
@@ -204,12 +206,15 @@
 #include "coop/world/spill_sync.h"
 #include "coop/world/weather_sync.h"
 #include "coop/world/fridge_knock_sync.h"  // the basement fridge's knocks are the host's
+#include "coop/world/flesh_rain_sync.h"    // the host's flesh rain on every player
 #include "coop/world/skele_chair_sync.h"   // the skeleton in the centre chair for every player
 #include "coop/interactables/woodchipper_chip_sync.h"
 #include "coop/props/photo_flash_sync.h"
 #include "coop/props/craft_sync.h"  // a workbench's crafting is the host's
 #include "coop/props/detector_sync.h"  // a metal detector's beep and pulse, every player's
 #include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle are the host's
+#include "coop/props/bucket_level_judge.h"  // a client's carried bucket's water level, the host's to judge
+#include "coop/props/bucket_pour.h"  // a client's tipped bucket pours on the host
 
 namespace coop::subsystems {
 
@@ -298,6 +303,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::sky_sync::OnDisconnect();
     coop::subsystems::power::OnDisconnect();
     coop::atv_part_intent::OnDisconnect();  // the session's part counters, the senders' budgets
+    coop::atv_wash::OnDisconnect();  // the falls not yet sent, the senders' budgets
     coop::atv_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its index and seat rows
     coop::atv_riders::OnDisconnect(edge);  // after the lane's end, so the seat table's exits reached the riders' subscribers
     coop::atv_passenger_judge::OnDisconnect();  // the riders seen dead or fallen
@@ -382,6 +388,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::comp_sync::OnDisconnect();
     coop::voice_chat::OnDisconnect();
     coop::window_sync::OnDisconnect();
+    coop::surface_wash::OnDisconnect();  // the changes not yet sent
     coop::window_draw_stream::OnDisconnect();
     coop::broom_stroke::OnDisconnect();  // with no session the game's broom sweeps as written
     coop::verb_lanes::OnDisconnect();  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
@@ -415,6 +422,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::content_policy::host_list::OnDisconnect();  // the joiners owed the end of the list
     coop::save_notice::OnDisconnect();  // drop the save count and the once-said latch
     coop::fridge_knock_sync::OnDisconnect();
+    coop::flesh_rain_sync::OnDisconnect();
     coop::skele_chair_sync::OnDisconnect();
     coop::woodchipper_chip_sync::OnDisconnect();
     coop::photo_flash_sync::OnDisconnect();
@@ -427,6 +435,8 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::craft_sync::OnDisconnect();
     coop::detector_sync::OnDisconnect();
     coop::cremator_fuel::OnDisconnect();  // the values sent and known
+    coop::bucket_pour::OnDisconnect();  // the blobs held, the budgets
+    coop::bucket_level_judge::OnDisconnect();  // the level judge's counts and budgets
     coop::element::Registry::Get().ReportBandPeaksAtSessionEnd();  // the drains above freed their ids: say each id band's peak
     // Every pin on a world-scoped object is session-scoped, so after a full teardown the
     // world-scoped pin count must be zero. A non-zero answer names the module still anchoring the

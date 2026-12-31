@@ -1,5 +1,5 @@
 // coop/props/prop_act_request.h -- the client's half of a take or use of a shared prop: a watch on each verb cancels
-// a client's call on a shared prop and asks the host (a food, soap, MRE or pills row asks only for a call the client's copy
+// a client's call on a shared prop and asks the host (a food, MRE or pills row asks only for a call the client's copy
 // predicts will destroy the prop; a batteries row asks for every action 4, and a press that ends in the game's hint aborts at
 // the replay; a snack row asks for every eat, sip or open: coop/props/snack_act), the host's reply is taken (a refusal shows
 // a line unless the host's hint came ahead of it, a grant replays the verb under a latch and sends the commit) and the destroy
@@ -59,7 +59,7 @@ ue_wrap::script_gate::Verdict HostPre(void* target);
 // kConvert is a use the host runs on its own copy and whose births reach every peer (prop_act_host's kConverts): a cooking
 // food's own action 4 that turns it into another, a cookie tray's and a bread mold bread's (each into what it holds), the
 // Arirals' bomb box's action 4 (its blast), and the lantern prank's notepad, whatever the action.
-enum Row : uint8_t { kPocket = 1, kHold, kFood, kUnpack, kPills, kSoap, kSnack, kFamily, kConvert };
+enum Row : uint8_t { kPocket = 1, kHold, kFood, kUnpack, kPills, kSnack, kFamily, kConvert };
 
 // The convertible classes, in the order of prop_act_host's kConverts and of the watch rows built from them: the four foods,
 // the bomb box, the cookie tray, the bread mold bread, then the notepad, last. prop_act_host static_asserts its table
@@ -77,11 +77,10 @@ struct Pending {
     uint64_t sentMs = 0;
     coop::net::HostArrivals atSend;                // what the host's messages counted as the ask was sent
     bool noNotify = false;                         // kPocket
-    ue_wrap::CachedObjRef hitComponent;            // the use rows and kSoap
+    ue_wrap::CachedObjRef hitComponent;            // the use rows
     ue_wrap::FVector hitLocation{};
     uint8_t action = 0;
-    ue_wrap::CachedObjRef lookAt;                  // the four action rows and kSoap
-    ue_wrap::reflection::FName holdPropName{};     // kSoap
+    ue_wrap::CachedObjRef lookAt;                  // the four action rows
     uint8_t family = 0;                            // kFamily: the registered family's wire byte
     char verb[coop::net::kPropActVerbBytes] = {};  // kFamily: the family's argument (the wire's verb field)
     bool replayHeld = false;                       // dev: HoldReplayUntilGone parked the replay of a grant

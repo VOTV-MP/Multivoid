@@ -10,8 +10,10 @@
 #include "coop/session/save_replay_watch.h"
 
 #include "coop/creatures/creature_class.h"    // IsCreature (the NPC load tail)
+#include "coop/element/registry.h"            // a host mirror is no part of this machine's load
 #include "coop/props/prop_element_tracker.h"  // HasSeededOnce / InPurgeEpisode (purge-aware progress)
 #include "coop/props/prop_lifecycle.h"        // IsPerPlayerPropClass
+#include "coop/props/trash_mirror.h"          // WeMade: a mirror actor the host's stream made
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"           // UE_ASSERT_GAME_THREAD (probe fields are GT-owned)
 #include "ue_wrap/core/log.h"
@@ -136,11 +138,29 @@ bool SettleIgnoresPieceKey_() {
 // What a class counts as in the census: an allowlisted NPC, a keyed interactable, or a building piece.
 enum class TailKind : uint8_t { Npc, Keyed, Piece };
 
+// The sweep gate's session runs while the host streams what is born in its world: a flesh rain's five clumps a second, with
+// no key and landing as piles, kept the count moving for as long as it fell, and the joiner's pose waits on the latch. That
+// session leaves out every mirror but those of this machine's own load that carry the save-native mark (trash piles, off
+// kerfurs): they still count, so the gate does not latch in the middle of a late load. A load's own session counts every
+// actor: no snapshot has been taken, and the old world's mirrors must be seen to go. Red join_settle_mirrors.
+bool g_skipMirrors = false;
+bool IsHostMirror_(void* obj) {
+    static const bool s_red = coop::config::ResolveFlag(coop::config_registry::rows::join_settle_mirrors);
+    if (!g_skipMirrors || s_red) return false;
+    const auto& reg = coop::element::Registry::Get();
+    const coop::element::ElementId eid = reg.EidForActor(obj);
+    const coop::element::Element* const el = eid != coop::element::kInvalidId ? reg.Get(eid) : nullptr;
+    if (!el || !el->IsMirror()) return false;
+    // A trash mirror the host's stream made carries the save-native mark too, so who made the actor is asked as well.
+    return !coop::prop_element_tracker::IsBoundMirrorNative(obj) || coop::trash_mirror::WeMade(obj);
+}
+
 // One object's term of the census, its class already told: (a) an allowlisted NPC, (b) a keyed interactable, or (c) a
 // building piece, settled once its actor_save key reads (a piece is not an Aprop_C).
 int TailTerm_(void* obj, TailKind kind) {
     if (!R::IsLive(obj)) return 0;
     if (R::NameStartsWith(R::NameOf(obj), L"Default__")) return 0;  // CDO (alloc-free)
+    if (IsHostMirror_(obj)) return 0;
     if (kind == TailKind::Npc) return 1;
     if (kind == TailKind::Piece) {
         if (SettleIgnoresPieceKey_()) return 1;
@@ -207,6 +227,7 @@ int CountLoadTailUnsettled_() {
 void OpenProbeSession_(const char* reason, bool forRequest) {
     g_probeOpen = true;
     g_everOpened = true;
+    g_skipMirrors = !forRequest;
     g_quiesced = false;
     g_probeArmedAt = std::chrono::steady_clock::now();
     g_lastScanAt = {};

@@ -6,6 +6,7 @@
 #pragma once
 
 #include <filesystem>
+#include <optional>
 #include <string>
 
 namespace coop::dev::guest_sets_drill::detail {
@@ -25,8 +26,9 @@ bool Plant(const std::wstring& slot, const std::string& text, bool* madeDir = nu
 // Whether the guest's file in `dir` holds exactly `bytes`.
 bool Holds(const std::filesystem::path& dir, const std::string& bytes);
 
-// Whether any guest's file stands in `dir`.
-bool HoldsAnyProfile(const std::filesystem::path& dir);
+// The backup of `main`, other than `backup`, whose profile folder holds a guest's file: its name, "" when there is none, and
+// nothing when the folders could not be read. It asks the profile folders, which can be read at boot, before the saves' can.
+std::optional<std::wstring> OtherBackupWithProfiles(const std::wstring& main, const std::wstring& backup);
 
 // Whether `bytes` stand under the main slot, or in a folder its files were set aside to.
 bool StillStands(const std::wstring& main, const std::string& bytes);

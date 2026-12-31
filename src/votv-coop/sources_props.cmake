@@ -112,12 +112,16 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_record_refresh.cpp
     src/coop/props/prop_record_wire.cpp
     src/coop/props/bucket_sync.cpp
+    src/coop/props/bucket_own_water.cpp
+    src/coop/props/bucket_level_judge.cpp
     src/coop/props/bucket_pin.cpp
     src/coop/props/bucket_record_gate.cpp
     src/coop/props/prop_act_bucket_soap.cpp
     src/coop/props/prop_act_bucket_dip.cpp
     src/coop/props/prop_act_bucket_concrete.cpp
     src/coop/props/prop_act_bucket_bag.cpp
+    src/coop/props/prop_act_wheel.cpp
+    src/coop/props/prop_act_soap.cpp
     src/coop/props/prop_can_state.cpp
     src/coop/props/pack_trash_intent.cpp
     src/coop/props/prop_drop_intent.cpp
