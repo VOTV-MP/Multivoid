@@ -1,5 +1,6 @@
-// coop/dev/ask_stuck_drill_world.cpp -- what the ask-stuck drill puts into the world and presses there, and the things it
-// has the guest watch while a cause is held: a chat line and a light switch's group.
+// coop/dev/ask_stuck_drill_world.cpp -- what the ask-stuck drill puts into the world and presses there, the saved
+// signals, mails and save it has the game make, and the things it has the guest watch while a cause is held: a chat
+// line and a light switch's group.
 
 #include "ask_stuck_drill_detail.h"
 
@@ -15,12 +16,16 @@
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/prop_element_tracker.h"  // the tracked keys
 
+#include "ue_wrap/actors/inventory.h"  // the live save object
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/desk/saved_signals.h"
+#include "ue_wrap/desk/signal_dynamic.h"
 #include "ue_wrap/devices/lightswitch.h"
+#include "ue_wrap/world/email.h"
 
 #include <cmath>
 #include <string>
@@ -210,6 +215,40 @@ bool ChatHere() {
         if (row.line.find(kChatMark) != std::string_view::npos) here = true;
     });
     return here;
+}
+
+const char* MakeSignal(int n) {
+    namespace SS = ue_wrap::saved_signals;
+    if (!SS::EnsureResolved()) return "the saved-signal verbs are not resolved";
+    ue_wrap::signal_dynamic::Row row;
+    if (!SS::FirstOrdinarySignalName(row.signal)) return "no ordinary signal name to make a row of";
+    row.name = row.id = L"askstuck_pause_" + std::to_wstring(n);
+    row.level = 2;
+    row.size = row.decoded = 10.f;
+    row.date = 1;   // fixed: at the epoch the game would stamp the time, and one n would not be one content
+    row.hasData = true;
+    const ue_wrap::RowApply r = SS::ApplySaveSignal(row);
+    return r.result == ue_wrap::RowApplyResult::Applied ? nullptr : r.why;
+}
+
+const char* MakeMail(int n) {
+    if (!ue_wrap::email::EnsureResolved()) return "the email verbs are not resolved";
+    ue_wrap::email::Row row;
+    row.topic = L"askstuck_pause_" + std::to_wstring(n);
+    row.text = L"ask-stuck drill";
+    const ue_wrap::RowApply r = ue_wrap::email::AddEmail(row);
+    return r.result == ue_wrap::RowApplyResult::Applied ? nullptr : r.why;
+}
+
+bool SaveHostWorld() {
+    void* const slot = ue_wrap::inventory::ResolveSaveSlot();
+    void* const fn = slot ? R::FindFunction(R::ClassOf(slot), L"save") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    f.Set<bool>(L"quicksave", false);
+    f.Set<bool>(L"overwriteSubsave", true);   // with quicksave false: the loaded slot as named
+    f.Set<bool>(L"isForcedSave", true);
+    return f.valid() && ue_wrap::Call(slot, f);
 }
 
 }  // namespace coop::dev::ask_stuck_drill::detail

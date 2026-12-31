@@ -14,6 +14,7 @@
 
 #include "coop/net/protocol.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net { class Session; }
@@ -38,6 +39,9 @@ void QueueConnectBroadcastForSlot(int peerSlot);
 // Whether the lane has settled against a count-stable email array, so a row added now is a row of
 // this world and not one the load is still filling in. Game thread.
 bool Settled();
+
+// The rows from other peers that wait in this lane's park. Game thread.
+size_t WaitingRows();
 
 // Slot teardown (roster row transition): drop the leaver's half-assemblies +
 // seed bracket so a recycled occupant can never inherit them.

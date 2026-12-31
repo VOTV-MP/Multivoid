@@ -6,6 +6,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/ask_stuck_drill_again.cpp
     src/coop/dev/ask_stuck_drill_guest.cpp
     src/coop/dev/ask_stuck_drill_host.cpp
+    src/coop/dev/ask_stuck_drill_pause.cpp
     src/coop/dev/ask_stuck_drill_take.cpp
     src/coop/dev/ask_stuck_drill_world.cpp
     src/coop/dev/break_blast_drill.cpp
@@ -48,4 +49,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/fixture_wash_drill.cpp
     src/coop/dev/notebook_drill_drop.cpp
     src/coop/dev/pile_twin_drill.cpp
+    src/coop/dev/row_pen_hold.cpp
 )

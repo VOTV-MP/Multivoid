@@ -14,12 +14,16 @@ namespace coop::dev::ask_stuck_drill::detail {
 
 // The host-side cause an arm holds (`switches` holds `body`'s and asks of a HostRun family first), or later sessions of
 // the same processes: `again` by the same host, `swap` with the two processes' places changed, `turns` as `swap` and then
-// changed back. The row's words are ArmName's.
-enum class Arm : uint8_t { Off, Ready, Reservation, Body, Contents, Gate, Again, Swap, Turns, Switches };
+// changed back; or a lane's incoming rows held, on the guest (`pause_signals`, `pause_mails`) or on the host
+// (`pause_host`, the signal lane). The row's words are ArmName's.
+enum class Arm : uint8_t {
+    Off, Ready, Reservation, Body, Contents, Gate, Again, Swap, Turns, Switches, PauseSignals, PauseMails, PauseHost,
+};
 Arm CurrentArm();               // resolved once
 const char* ArmName(Arm arm);
 inline bool ChangesPlaces(Arm arm) { return arm == Arm::Swap || arm == Arm::Turns; }
 inline bool ManySessions(Arm arm) { return arm == Arm::Again || ChangesPlaces(arm); }
+inline bool Pauses(Arm arm) { return arm == Arm::PauseSignals || arm == Arm::PauseMails || arm == Arm::PauseHost; }
 bool FirstHost();               // this process was the host at the drill's first tick
 
 inline constexpr int kGuestSlot = 1;
@@ -34,6 +38,7 @@ inline constexpr int kFirstLamp = kProps + 1;
 inline constexpr int kSlots = kFirstLamp + kLamps;
 inline constexpr uint64_t kBoundMs = 60000;    // a wait past this is not measured
 inline constexpr uint64_t kJoinBoundMs = 600000;
+inline constexpr uint64_t kRowsBoundMs = 120000;   // the pause arms' rows, about 20 s of them
 
 // The switches arm makes one take under its cause, the others four.
 inline int LastAskOf(Arm arm) { return arm == Arm::Switches ? kFirstAsk : kLastAsk; }
@@ -60,6 +65,7 @@ enum class Word : uint32_t {
     KeyHigh = 9,    // the same, the high half
     Stands = 10,    // the prop index in bits 8..15, 1 in the low byte when the host's prop still stands
     Leave = 11,     // the guest leaves the session
+    PausePress = 12,  // pause_host: the host's lane holds its rows, take now; the number waiting there
     // the guest's
     Baseline = 16,  // the baseline take's End
     Ready = 17,     // the asks begin behind this word
@@ -74,6 +80,8 @@ enum class Word : uint32_t {
     // The gate arm, after a given-up ask: its index in bits 20..23, then what the host sent since the ask, ten bits each
     // (saturated): the ordered lane's messages beside a join snapshot's own, and below them the fast lane's.
     Arrived = 26,
+    PauseHeld = 27,   // pause_signals, pause_mails: the guest holds its lane, make the rows
+    PauseSaid = 28,   // a pause arm's guest has said the verdict: the host's steps end
 };
 
 inline uint32_t ArrivedArg(int index, uint32_t other, uint32_t fast) {
@@ -92,7 +100,9 @@ enum class Miss : uint32_t {
     ClosedBlind, Baseline, BaselineLeft, GuestSilent, QueueNeverDrained, CauseAbsent, LampNotAsked, LampsNotQueued,
     NoBeacon,
     // the arms of many sessions
-    NoSaveSlot, ReloadFailed, HostRefused, NeverHostedAgain, NeverJoinedAgain, Count,
+    NoSaveSlot, ReloadFailed, HostRefused, NeverHostedAgain, NeverJoinedAgain,
+    // the pause arms
+    RowRefused, RowsNeverWaited, OddEnd, RowsStayed, Count,
 };
 
 // ---- words and the verdict (ask_stuck_drill.cpp) ----
@@ -101,8 +111,8 @@ void Fact(const char* fmt, ...);
 void Send(Word word, uint32_t arg = 0);
 bool NextWord(Word& word, uint32_t& arg);     // the next unread word of this session
 void Invalid(Miss what);                      // the host says the verdict; the guest tells the host
-void InvalidHere(Miss what);                  // this peer says the verdict: no session carries a word
-void Verdict(bool pass, const char* letters); // host: PASS or FAIL with the letters
+void InvalidHere(Miss what, const char* why = nullptr);   // this peer says the verdict: no session carries a word
+void Verdict(bool pass, const char* letters); // PASS or FAIL with the letters: the host's, or a pause arm's guest's
 bool Over();                                  // a verdict was said or sent: no later step runs
 
 // A 32-bit value of one prop as two words, the index in the arguments' top byte. ReadPair is true when `word` was one of
@@ -147,6 +157,11 @@ int GroupOn(void* sw);
 bool PressSwitch(void* sw);                   // the switch's own use
 void SayChat();                               // the host's line
 bool ChatHere();                              // the line is in this peer's chat store
+// One saved signal or mail named "askstuck_pause_<n>", made by the game's own append; one `n` makes the same content
+// each time. Null when the game took it, else why not.
+const char* MakeSignal(int n);
+const char* MakeMail(int n);
+bool SaveHostWorld();                         // HOST: the game's own save of the loaded slot; false when not run
 
 // ---- one take of the guest's (ask_stuck_drill_take.cpp) ----
 struct Ended {
@@ -178,5 +193,11 @@ void AgainHostTick(coop::net::Session& session);
 void AgainGuestTick(coop::net::Session& session);
 void AgainNoSession(coop::net::Session& session);   // every frame no session runs
 void AgainSessionEnded(coop::net::Session* session);
+
+// ---- the arms of the receive pause (ask_stuck_drill_pause.cpp) ----
+void PauseHostTick(coop::net::Session& session);
+void PauseGuestTick(coop::net::Session& session);
+void PauseLetGo();                                  // both lanes' holds go
+void PauseReset();
 
 }  // namespace coop::dev::ask_stuck_drill::detail

@@ -18,6 +18,7 @@
 
 #include "coop/net/protocol.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net { class Session; }
@@ -41,6 +42,11 @@ bool JoinSnapshotCaptured(int peerSlot);
 // Whether the lane has settled against its saved-signal array: rows that arrive now are tried at once,
 // not parked for the settle. Game thread.
 bool Settled();
+
+// The rows from other peers that wait in this lane's park. Game thread.
+size_t WaitingRows();
+// The rows this process's poll has broadcast as new, over all its sessions. Game thread.
+uint64_t AppendsSent();
 
 // The hash that names the row standing at `index` on every peer: the one it was sent under, which the game's own copy of the row
 // may not hash to on this one; its own content's when it was not received. 0 when there is no such row. Game thread.

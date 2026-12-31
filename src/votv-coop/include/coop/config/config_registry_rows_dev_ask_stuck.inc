@@ -3,7 +3,8 @@
 // so the rows keep their place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(ask_stuck_drill, "ask_stuck_drill", "dev", "off",
-    "off|ready|reservation|body|contents|gate|again|swap|turns|switches", "VOTVCOOP_ASK_STUCK_DRILL",
+    "off|ready|reservation|body|contents|gate|again|swap|turns|switches|pause_signals|pause_mails|pause_host",
+    "VOTVCOOP_ASK_STUCK_DRILL",
     "Drill, which host-side cause leaves a guest's asks to take without an answer; set on BOTH peers, to the same value. "
     "The host puts six crowbars in front of the guest, the guest pockets one, then asks for four more while the cause is "
     "held and for one after it is let go; every ask says how it ended and after how long. An ask given up (N) must "
@@ -18,7 +19,12 @@ CFG_ENUM(ask_stuck_drill, "ask_stuck_drill", "dev", "off",
     "again, but the guest's process starts a New Game and hosts it, and the other joins, takes two and holds a box. "
     "turns: as swap, then the first host starts a New Game and hosts it in a third session, the other takes two, and "
     "leaves while the host counts its rows. A copy that stands by its key with no element id is taken anyway and "
-    "said as U (refused as not ready), D (taken here alone) or K (the host's copy ended with it). Ends on rig: "
+    "said as U (refused as not ready), D (taken here alone) or K (the host's copy ended with it). pause_signals and "
+    "pause_mails: after the first crowbar the guest holds that lane's incoming rows (a HELD line), the host makes 300 "
+    "rows, and at 256 waiting the guest takes four crowbars in turn; a take not answered is a FAIL, and four granted "
+    "with no row left waiting after the let-go is a PASS. pause_host: the host holds its signal lane, the guest makes "
+    "257 signals, the last two equal, and takes when the host says so. again also saves three signals in the host's "
+    "loaded slot before it leaves, and the host says what its lane sent as new after the load. Ends on rig: "
     "VERDICT ask-stuck PASS|FAIL|INVALID. On a fresh host world: it MUTATES it.")
 CFG_FLAG(element_world_end_off, "element_world_end_off", "dev", false, "VOTVCOOP_ELEMENT_WORLD_END_OFF",
     "Red of the ask-stuck drill's swap and turns arms: a world's end keeps its local prop rows and grime decal rows, so "

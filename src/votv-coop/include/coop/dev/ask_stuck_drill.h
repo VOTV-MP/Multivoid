@@ -15,6 +15,10 @@
 
 #pragma once
 
+// `pause_signals`, `pause_mails` and `pause_host` hold a lane's incoming rows on one peer while the other makes
+// hundreds of them: once 256 wait, the guest's takes must still be answered (ask_stuck_drill_pause.cpp). `again` also
+// saves three signals in the host's loaded slot and says what the signal lane sent as new after the load.
+
 namespace coop::net { class Session; }
 
 namespace coop::dev::ask_stuck_drill {

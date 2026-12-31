@@ -4,6 +4,7 @@
 #include "coop/world/email_sync.h"
 
 #include "coop/config/config.h"  // ReadEnv (drill mutate knob)
+#include "coop/dev/row_pen_hold.h"  // [dev] a drill's hold on the incoming rows
 #include "coop/net/blob_chunks.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
@@ -66,6 +67,11 @@ int32_t g_primeLastCount = -1;
 int     g_primeStable    = 0;
 uint32_t g_nextSeq = 1;  // per-sender email id
 Clock::time_point g_nextPoll{};
+
+// An incoming row waits while the lane is unsettled, or while a drill holds it there.
+bool Unsettled() {
+    return !g_primed || coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Mails);
+}
 
 // Receiver assembly: (sender slot, blob seq) to blob, the shared transport.
 coop::blob_chunks::Assembler g_assembler;
@@ -279,7 +285,7 @@ void CompleteAssembly(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
     // ahead. An unsettled lane (not primed: a join load, a world travel, the array still filling)
     // parks every arrival too, so the park is the one ordering point for the whole unsettled
     // window.
-    if (!g_applyPark.empty() || !g_primed) { ParkRow(blob, senderSlot); return; }
+    if (!g_applyPark.empty() || Unsettled()) { ParkRow(blob, senderSlot); return; }
     if (ApplyRowBlob(blob, senderSlot) == ApplyVerdict::NotNow)
         ParkRow(blob, senderSlot);
 }
@@ -290,7 +296,7 @@ void DrainApplyPark() {
     // asynchronously, and applying into that window loses rows. While unprimed the park only
     // absorbs. Settled, each row is tried once and leaves; the first that meets NotNow keeps its
     // place and is tried again next tick (NotNow is decided before any call into the game).
-    if (!g_primed) return;
+    if (Unsettled()) return;
     while (!g_applyPark.empty()) {
         const ParkedRow& front = g_applyPark.front();
         if (ApplyRowBlob(front.blob, front.senderSlot) == ApplyVerdict::NotNow) break;
@@ -365,6 +371,8 @@ void CaptureJoinSnapshot(int peerSlot) {
 void CancelJoinSnapshot(int peerSlot) { g_seeder.Cancel(peerSlot); }
 
 bool Settled() { return g_primed; }
+
+size_t WaitingRows() { return g_applyPark.size(); }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;

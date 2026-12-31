@@ -3,6 +3,7 @@
 #include "coop/interactables/signal_sync.h"
 
 #include "coop/config/config.h"  // ReadEnv (drill mutate knob)
+#include "coop/dev/row_pen_hold.h"  // [dev] a drill's hold on the incoming rows
 #include "coop/net/blob_chunks.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
@@ -43,6 +44,12 @@ std::vector<ShadowRow> g_shadow;
 bool g_primed = false;
 uint32_t g_nextSeq = 1;
 Clock::time_point g_nextPoll{};
+uint64_t g_appendsSent = 0;   // rows the poll broadcast as new, over all sessions
+
+// An incoming row waits while the lane is unsettled, or while a drill holds it there.
+bool Unsettled() {
+    return !g_primed || coop::dev::row_pen_hold::Holds(coop::dev::row_pen_hold::Lane::Signals);
+}
 
 coop::blob_chunks::Assembler g_assembler;
 
@@ -225,10 +232,10 @@ void ParkRow(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
 
 void CompleteAssembly(const std::vector<uint8_t>& blob, uint8_t senderSlot) {
     // FIFO-once-nonempty: while rows are parked, a newly completed blob must apply BEHIND them,
-    // never ahead. An UNSETTLED lane (!g_primed -- join load, world travel, array still filling)
+    // never ahead. An UNSETTLED lane (not primed -- join load, world travel, array still filling)
     // parks every arrival too, so the park is the ONE ordering point for the whole unsettled
     // window.
-    if (!g_applyPark.empty() || !g_primed) { ParkRow(blob, senderSlot); return; }
+    if (!g_applyPark.empty() || Unsettled()) { ParkRow(blob, senderSlot); return; }
     if (ApplyRowBlob(blob, senderSlot) == ApplyVerdict::NotNow)
         ParkRow(blob, senderSlot);
 }
@@ -241,7 +248,7 @@ void DrainApplyPark() {
     // absorbs, in FIFO order, exactly like the join episode. Settled, each row is tried once and
     // leaves; the first that meets NotNow keeps its place, since the lane went unsettled under it,
     // and is tried again next tick (NotNow is decided before any call into the game).
-    if (!g_primed) return;
+    if (Unsettled()) return;
     while (!g_applyPark.empty()) {
         const ParkedRow& front = g_applyPark.front();
         if (ApplyRowBlob(front.blob, front.senderSlot) == ApplyVerdict::NotNow) break;
@@ -318,6 +325,10 @@ void CancelJoinSnapshot(int peerSlot) { g_seeder.Cancel(peerSlot); }
 bool JoinSnapshotCaptured(int peerSlot) { return g_seeder.Captured(peerSlot); }
 
 bool Settled() { return g_primed; }
+
+size_t WaitingRows() { return g_applyPark.size(); }
+
+uint64_t AppendsSent() { return g_appendsSent; }
 
 void SetRowAppliedListener(void (*fn)()) { g_rowApplied = fn; }
 
@@ -504,6 +515,7 @@ void Tick() {
                 continue;
             }
             if (!SendRowBlob(s, r)) break;  // refused with a live audience: retry next poll
+            ++g_appendsSent;
             srow.sent = true;
         }
     }
