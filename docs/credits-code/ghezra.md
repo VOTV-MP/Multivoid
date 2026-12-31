@@ -590,3 +590,6 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   Added: a muted player's new name waits for the end of the mute.
 - **The RPG's rocket and aim laser** ([#570](https://github.com/VOTV-MP/Multivoid/pull/570)): the others saw neither the guided turns nor the laser. Kept: both, the host's checks and the
   joiner's view of a rocket in flight, six commits in one. Added: a rocket whose end got lost leaves the others' screens after five seconds.
+- **The flesh rain** ([#523](https://github.com/VOTV-MP/Multivoid/pull/523)): each machine rolled its own, and the host's fell about the host alone. Kept: the host's roll, the intro for everyone and a rain about each far guest.
+  Added: a joiner's own rain, one that ends with its guest, and none of these in the host's save.
+- **A joiner in a flesh rain** ([#527](https://github.com/VOTV-MP/Multivoid/pull/527)): the others did not see them until the rain ended. Kept: what the host streams no longer delays them. Added: what their own save still loads does.
