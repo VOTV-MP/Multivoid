@@ -2,6 +2,8 @@
 
 #include "coop/dev/velocity_stick_drill.h"
 
+#include "drive_drill_verbs.h"  // Pocket: the player's own verb (co-located private header)
+
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/aimed_grab.h"
@@ -16,6 +18,7 @@
 #include "coop/net/wire_key_util.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_act_request.h"  // PendingId: a mirror's pocket is asked of the host
 #include "coop/props/prop_syncer.h"
 #include "coop/props/velocity_stick.h"
 #include "coop/session/host_world_settle.h"
@@ -52,6 +55,7 @@ namespace N  = coop::net;
 namespace DC = coop::dev::drill_chat;
 namespace RV = coop::rig_verdict;
 namespace VS = coop::velocity_stick;
+namespace DV = coop::dev::drive_drill_verbs;
 using ue_wrap::FRotator;
 using ue_wrap::FVector;
 
@@ -77,15 +81,16 @@ constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INV
 constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
 constexpr const wchar_t* kTarget = L"prop_rock_C";   // the struck prop: a copy's frozen flag rides its own row, its attach is the lane's
 
-// ThrowName onward is the client arm's second blade, thrown by the game's own throw: the host runs ThrowName and Thrown,
-// the client ThrowName, Grab, Fire and Watch.
-enum class Step { Wait, Lay, Bind, Act, Read, ThrowName, Grab, Fire, Watch, Thrown, Done };
+// ThrowName onward is the client arm's second blade, thrown by the game's own throw, and then its end, the client
+// pocketing the rock: the host runs ThrowName, Thrown, Ending and Ended, the client ThrowName, Grab, Fire, Watch, Pocket
+// and Report.
+enum class Step { Wait, Lay, Bind, Act, Read, ThrowName, Grab, Fire, Watch, Thrown, Pocket, Report, Ending, Ended, Done };
 Step g_step = Step::Wait;
 uint64_t g_stepMs = 0;
 void* g_blade = nullptr;
 void* g_target = nullptr;
 ue_wrap::CachedObjRef g_thrown;                    // the second blade
-uint32_t g_teid = 0;                               // CLIENT: the rock's element id
+uint32_t g_teid = 0;                               // the rock's element id
 std::unique_ptr<coop::director::AimedGrab> g_grab;   // CLIENT: its grab of the second blade
 VS::Counts g_base{};
 bool g_named2 = false;
@@ -104,7 +109,8 @@ std::string Word(const char* what) {
 // An all red's failed leg is recorded and the next runs; a green, or velocity_stick_off, which hides the others, ends here.
 bool GoingOn() {
     return coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_ask_off) ||
-           coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_judge_off);
+           coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_judge_off) ||
+           coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_hung_off);
 }
 void End(RV::Outcome o, const std::string& why) {
     UE_LOGI("%s%s", kHead, why.c_str());
@@ -224,9 +230,29 @@ void ThrowTick() {
         Next(Step::Watch);
         return;
     case Step::Watch:
-        if (Frozen(g_thrown.Get())) DC::Say("vstick c1 threw stuck");
-        else if (VS::dev::WatchedHit() < 0) DC::Say("vstick c1 threw skipped");
-        else return;
+        if (Frozen(g_thrown.Get())) {
+            DC::Say("vstick c1 threw stuck");
+            return Next(Step::Pocket);
+        }
+        if (VS::dev::WatchedHit() >= 0) return;
+        DC::Say("vstick c1 threw skipped");
+        Next(Step::Done);
+        return;
+    case Step::Pocket: {
+        if (!DC::SeenHas("vstick endit")) return;
+        void* const rock = CopyOf(g_teid);
+        // A mirror's pocket is cancelled and asked of the host: false at once, with the act pending.
+        if (!rock || (!DV::Pocket(player, rock) && coop::prop_act_request::dev::PendingId() == 0)) {
+            DC::Say("vstick c1 nopocket");
+            return Next(Step::Done);
+        }
+        Next(Step::Report);
+        return;
+    }
+    case Step::Report:
+        // This copy of the rock went before the host's did, and the host's freed row is ahead of its word "gone".
+        if (!DC::SeenHas("vstick gone")) return;
+        DC::Say(std::string("vstick c1 loose=") + (Frozen(g_blade) ? "0" : "1"));
         Next(Step::Done);
         return;
     default:
@@ -263,6 +289,7 @@ void HostTick(N::Session& s, Arm arm) {
             return;
         }
         g_base = VS::GetCounts();
+        g_teid = teid;
         DC::Say(Word("armed") + std::to_string(eid) + " " + std::to_string(teid));
         UE_LOGI("%shost: laid the blade (eid %u)%s", kHead, eid, teid ? " and the rock it will stick into" : "");
         Next(Step::Act);
@@ -358,10 +385,34 @@ void HostTick(N::Session& s, Arm arm) {
             return End(RV::Outcome::Fail, "the client's thrown blade stuck on its own copy and the host was never asked");
         if (c.granted == g_base.granted && c.refused == g_base.refused) break;   // queued, not judged yet
         const bool stuck = Frozen(g_thrown.Get());
-        return End(stuck && c.granted > g_base.granted ? RV::Outcome::Pass : RV::Outcome::Fail,
-                   std::string("the client's blades, one driven into a rock and one thrown at it: of the thrown one the host "
-                               "granted ") +
-                       std::to_string(c.granted - g_base.granted) + ", the host's copy stuck=" + (stuck ? "1" : "0"));
+        if (!stuck || c.granted == g_base.granted)
+            return End(RV::Outcome::Fail, std::string("the client's blades, one driven into a rock and one thrown at it: of the "
+                                                      "thrown one the host granted ") +
+                                              std::to_string(c.granted - g_base.granted) + ", the host's copy stuck=" +
+                                              (stuck ? "1" : "0"));
+        void* parent = nullptr;
+        if (!Frozen(g_blade) || !E::GetAttachParentActor(g_blade, parent) || parent != g_target)
+            return End(RV::Outcome::Invalid, "the first blade no longer hung from the rock before the rock's end");
+        DC::Say("vstick endit");
+        Next(Step::Ending);
+        return;
+    }
+    case Step::Ending:
+        if (DC::SeenHas("vstick c1 nopocket")) return End(RV::Outcome::Invalid, "the client could not pocket the rock");
+        if (CopyOf(g_teid)) break;   // the pocket's grant has not ended the host's rock yet
+        // The lane frees the blade ahead of the rock's destroy, in the same call: what it is now it stays.
+        if (Frozen(g_blade))
+            return End(RV::Outcome::Fail, "the client pocketed the rock its blade hung from, and the host's blade stayed "
+                                          "frozen in the air");
+        DC::Say("vstick gone");
+        Next(Step::Ended);
+        return;
+    case Step::Ended: {
+        std::string loose;
+        if (!DC::SeenRestOf("vstick c1 loose=", &loose)) break;
+        return End(loose == "1" ? RV::Outcome::Pass : RV::Outcome::Fail,
+                   "both of the client's blades stuck as it asked, and with the rock in its pocket the host's blade came "
+                   "loose and the client's loose=" + loose);
     }
     default:
         return;
@@ -387,7 +438,9 @@ void ClientTick(N::Session& s, uint8_t me) {
         Next(Step::Bind);
         return;
     }
-    if (g_step == Step::ThrowName || g_step == Step::Grab || g_step == Step::Fire || g_step == Step::Watch) return ThrowTick();
+    if (g_step == Step::ThrowName || g_step == Step::Grab || g_step == Step::Fire || g_step == Step::Watch ||
+        g_step == Step::Pocket || g_step == Step::Report)
+        return ThrowTick();
     if (g_step != Step::Bind && g_step != Step::Act && g_step != Step::Read) return;
     if (!DC::SeenRestOf(arm == Arm::Join ? "vstick armed2 " : Word("armed"), &armed)) {
         if (Expired()) Next(Step::Done);

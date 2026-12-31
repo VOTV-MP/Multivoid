@@ -4,7 +4,7 @@
 
 #include "prop_drive_rows.h"  // FindByEid: whose row drives the prop on the host
 #include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // velocity_stick_off, velocity_stick_judge_off, velocity_stick_join_off
+#include "coop/config/config_registry.h"  // the velocity_stick_* red rows
 #include "coop/element/death_seam.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
@@ -352,6 +352,9 @@ void Judge(N::Session& s, const N::VelocityStickPayload& p, uint8_t slot) {
 
 // HOST: the prop a blade was hung from ended: the blade comes loose here and on every copy.
 void FreeHungOn(uint32_t on) {
+    // [dev] velocity_stick_hung_off, the drill's end red: what hung from the ended prop stays frozen.
+    static const bool hungOff = coop::config::ResolveFlag(coop::config_registry::rows::velocity_stick_hung_off);
+    if (hungOff) return;
     for (auto it = g_hung.begin(); it != g_hung.end();) {
         if (it->on != on) {
             ++it;
