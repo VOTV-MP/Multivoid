@@ -141,18 +141,26 @@ void TickPoseStream() {
     static std::vector<coop::net::EntityPoseSnapshot> batch;
     batch.clear();
 
-    // Fair-share rotation for >kMaxNpcBatchEntries NPCs due (the 32-wisp swarm
-    // overflows the 31-entry MTU cap). Without it Snapshot's stable order starves the SAME tail
-    // NPCs every tick (frozen mirrors); rotating the start index spreads the loss evenly
-    // (~31/N of ticks each -- the MTA far-sync rotation shape). No wire change.
-    static size_t s_rotateCursor = 0;
+    // More than kMaxNpcBatchEntries creatures tracked (the 32-wisp swarm): at most that many are READ in a tick, so
+    // the host's reads stay bounded. The first one read moves on by the golden ratio of the list each tick, not by what
+    // was read: the send and a client's take each keep the newest batch alone, so a client that takes every second or
+    // third batch would get the same part of the crowd for ever from a plain rotation (the MTA far-sync shape), while
+    // these places never fall into a cycle. One read and not due takes no entry; each one read and due fits the
+    // datagram. No wire change.
+    constexpr double kGoldenPart = 0.6180339887498949;
+    static double s_place = 0.0;   // 0..1 of the list
     const size_t total = elems.size();
-    const size_t start = (total > static_cast<size_t>(coop::net::kMaxNpcBatchEntries))
-                             ? (s_rotateCursor++ % total) : 0;
+    size_t start = 0;
+    if (total > static_cast<size_t>(coop::net::kMaxNpcBatchEntries)) {
+        s_place += kGoldenPart;
+        if (s_place >= 1.0) s_place -= 1.0;
+        start = static_cast<size_t>(s_place * static_cast<double>(total)) % total;
+    }
 
-    int truncated = 0;
-    for (size_t k = 0; k < total; ++k) {
-        coop::element::Npc* el = elems[(start + k) % total];
+    size_t visited = 0;
+    int read = 0;
+    for (; visited < total && read < coop::net::kMaxNpcBatchEntries; ++visited) {
+        coop::element::Npc* el = elems[(start + visited) % total];
         if (!el) continue;
         void* actor = el->GetActor();
         if (!actor) continue;  // never bound (POST pending): nothing to read
@@ -160,6 +168,7 @@ void TickPoseStream() {
         // play (npc_sync's handler), not here.
         if (!el->HoldsLive(actor)) continue;
         if (!connected) continue;  // no peers: no batch to build
+        ++read;
         coop::net::EntityPoseSnapshot snap{};
         snap.elementId = static_cast<uint32_t>(el->GetId());
         ue_wrap::FVector loc{};
@@ -209,20 +218,18 @@ void TickPoseStream() {
             snap.kerfFace  = kFace;
             snap.stateBits |= coop::net::kEntityPoseBitHasKerfurState;
         }
-        // A creature standing still takes no entry; only those due share the datagram.
+        // A creature standing still takes no entry.
         if (!coop::npc_pose_rest::Due(snap)) continue;
-        if (static_cast<int>(batch.size()) >= coop::net::kMaxNpcBatchEntries) { ++truncated; continue; }
         batch.push_back(snap);
     }
     coop::npc_pose_rest::Trim(total);
     if (!connected) return;  // publish is peer-dependent
-    if (truncated > 0) {
+    if (visited < total) {
         static bool s_warnedTrunc = false;
         if (!s_warnedTrunc) { s_warnedTrunc = true;
-            UE_LOGW("npc-pose: >%d NPCs this tick -- %d rotated out of this batch (fair-share "
-                    "rotation active: each NPC streams ~%d/N of ticks; a persistent count this "
-                    "high may warrant multi-datagram batches)",
-                    coop::net::kMaxNpcBatchEntries, truncated, coop::net::kMaxNpcBatchEntries); }
+            UE_LOGW("npc-pose: >%d NPCs tracked -- %zu not visited this tick: they are read in turns (a persistent "
+                    "count this high may warrant multi-datagram batches)",
+                    coop::net::kMaxNpcBatchEntries, total - visited); }
     }
     static bool s_loggedFirst = false;
     if (!batch.empty() && !s_loggedFirst) { s_loggedFirst = true;

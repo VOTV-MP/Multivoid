@@ -5,7 +5,8 @@
 // are shifted by its id), so a slow host skips none. A mirror with no new pose holds its last target (npc_pose_drive),
 // so a skipped tick changes nothing on a client. The poses are unreliable and the net thread sends the newest batch
 // alone, so a change goes for a stretch of time and never for one tick: the pose a creature stops at arrives though a
-// batch was replaced before its send or a datagram was lost. Game thread.
+// batch was replaced before its send or a datagram was lost. In a crowd that is read in turns a stretch can be one read;
+// a stop that was lost is told again in the next second. Game thread.
 
 #pragma once
 
