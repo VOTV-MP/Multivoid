@@ -31,6 +31,7 @@
 #include <chrono>
 #include <cmath>
 #include <cstdint>
+#include <unordered_map>
 #include <vector>
 
 namespace coop::props::body_push {
@@ -62,15 +63,24 @@ struct Watched {
     bool rebase = false;      // a write of this peer's own moved it: the next read re-anchors and is no push (Rebase)
 };
 std::vector<Watched> g_list;
+// The props whose row ended awake beside a player, by element id (MarkBeside). Empty costs the tick nothing.
+struct Mark {
+    ue_wrap::CachedObjRef ref;
+    FVector loc{};
+    FRotator rot{};
+    bool rebase = true;   // the next read takes the pose as the anchor: a new mark, or a pose this peer did not move
+};
+std::unordered_map<uint32_t, Mark> g_marks;
 // The prop classes, found again only when the class set changes, as the food and roomba lanes keep theirs.
 std::vector<void*> g_classes;
 uint64_t g_classVersion = ~0ull;
 Clock::time_point g_nextList{}, g_nextRead{};
 uint32_t g_pushes = 0;
 uint64_t g_cut = 0;   // the refreshes that found more props in reach than the list holds
+uint32_t g_falls = 0; // the marked props that moved down
 
-// Why a move of a prop within this player's reach was not taken as a push: counted per reason and said at the first three
-// and each doubling, so a push that opened no claim or row names the test that stopped it.
+// Why a move of a prop, within this player's reach or a marked one's, was not taken as a push: counted per reason and said
+// at the first three and each doubling, so a push that opened no claim or row names the test that stopped it.
 enum class Skip : uint8_t { NotPushable, Parked, ClaimNotSent, Driven, Capped, NotCoasted, kCount };
 constexpr const char* kSkipName[] = {"not a prop this lane pushes (unkeyed, held, a vehicle's or on one)",
                                      "a stream moves the copy", "no claim was sent (held off, open or refused)",
@@ -81,7 +91,7 @@ void NoteSkip(Skip why, void* actor) {
     uint32_t& n = g_skips[static_cast<size_t>(why)];
     ++n;
     if (n <= 3 || (n & (n - 1)) == 0)
-        UE_LOGI("body_push: a move of '%ls' %p within reach of this player was not taken as a push: %s (#%u)",
+        UE_LOGI("body_push: a move of '%ls' %p was not taken as a push: %s (#%u)",
                 R::ClassNameOf(actor).c_str(), actor, kSkipName[static_cast<size_t>(why)], n);
 }
 
@@ -172,6 +182,10 @@ bool Fell(const FVector& from, const FVector& to) {
     return dz < 0.f && dz * dz > dx * dx + dy * dy;
 }
 
+bool Moved(const FVector& from, const FRotator& fromRot, const FVector& to, const FRotator& toRot) {
+    return Dist2(to, from) > kMoveCm * kMoveCm || ue_wrap::engine::RotatorAngleDeg(toRot, fromRot) > kTurnDeg;
+}
+
 // The body-push drill's host red arm: a push is seen and never streamed by the host. Resolved once.
 bool PushOff() {
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::body_push_off);
@@ -195,6 +209,78 @@ void KeepNearest(std::vector<Watched>& fresh) {
                 fresh.size(), kListCm, kListCap, static_cast<unsigned long long>(n));
     fresh.resize(kListCap);
 }
+
+// The push itself: the host coasts the prop, a client claims its syncing. A prop a row already streams has its source, and a
+// client's claim for it is judged by prop_syncer_host::OnClaim, which takes a row that only coasts.
+void TakeAsPush(bool isHost, void* actor, const FVector& at) {
+    if (isHost) {
+        if (coop::prop_drive_host::IsDriven(actor)) { NoteSkip(Skip::Driven, actor); return; }
+        if (!Pushable(actor, at)) { NoteSkip(Skip::NotPushable, actor); return; }
+        if (PushOff()) return;
+        if (coop::prop_drive_host::CoastCapReached(actor, "body push")) { NoteSkip(Skip::Capped, actor); return; }
+        if (!coop::prop_drive_host::Coast(actor, "body push", coop::prop_drive_host::CoastCause::BodyPush)) {
+            NoteSkip(Skip::NotCoasted, actor);
+            return;
+        }
+        ++g_pushes;
+        if (g_pushes == 1 || (g_pushes % 50) == 0)
+            UE_LOGI("body_push: a body pushed '%ls' %p -- the host coasts it (#%u)", R::ClassNameOf(actor).c_str(), actor,
+                    g_pushes);
+    } else {
+        // This client's own player walked into it: the player who bumps an unsynced prop syncs it (MTA's push, the
+        // server's CUnoccupiedVehicleSync.cpp:476-509); the host judges the claim.
+        if (!Pushable(actor, at)) { NoteSkip(Skip::NotPushable, actor); return; }
+        if (coop::prop_drive_stream::IsParked(actor)) { NoteSkip(Skip::Parked, actor); return; }
+        if (ClaimOff()) return;
+        if (!coop::prop_syncer::Claim(actor, coop::net::PropSyncReason::BodyPush)) {
+            NoteSkip(Skip::ClaimNotSent, actor);   // held off, open or refused
+            return;
+        }
+        ++g_pushes;
+        if (g_pushes == 1 || (g_pushes % 50) == 0)
+            UE_LOGI("body_push: this player pushed '%ls' %p -- this peer syncs it (#%u)", R::ClassNameOf(actor).c_str(),
+                    actor, g_pushes);
+    }
+}
+
+// Each mark read once. A sleeping body wakes when the player's body that touched it leaves, so sleep drops a mark only
+// with no player beside the prop.
+void ReadMarks(bool isHost) {
+    for (auto it = g_marks.begin(); it != g_marks.end();) {
+        Mark& m = it->second;
+        void* const actor = m.ref.Get();
+        FVector loc{};
+        FRotator rot{};
+        if (!actor || !E::TryGetRootPoseRaw(actor, loc, rot)) {
+            it = g_marks.erase(it);
+            continue;
+        }
+        if (isHost ? coop::prop_drive_host::IsDriven(actor) : coop::prop_drive_stream::IsParked(actor)) {
+            m.rebase = true;   // a row moves it, not its own body
+        } else if (m.rebase) {
+            m.loc = loc;
+            m.rot = rot;
+            m.rebase = false;
+        } else if (Moved(m.loc, m.rot, loc, rot)) {
+            const bool fell = Fell(m.loc, loc);
+            const uint32_t eid = it->first;
+            it = g_marks.erase(it);
+            if (!fell) continue;
+            const uint32_t n = ++g_falls;
+            if (n <= 3 || (n & (n - 1)) == 0)
+                UE_LOGI("body_push: '%ls' eid=%u that ended beside a player moved down (#%u)", R::ClassNameOf(actor).c_str(),
+                        eid, n);
+            TakeAsPush(isHost, actor, loc);
+            continue;
+        } else if (E::ReadActorRootBodyAwake(actor) == 0 && !PlayerBeside(actor, loc)) {
+            it = g_marks.erase(it);
+            continue;
+        }
+        ++it;
+    }
+}
+
+void OnWorldChange() noexcept { g_marks.clear(); }
 
 }  // namespace
 
@@ -236,6 +322,7 @@ void Tick(coop::net::Session& s, bool isHost) {
     // ours sees, and NotifyHit is native. The body-push drill's HITS lines carry the counts.
     if (now < g_nextRead) return;
     g_nextRead = now + kReadEvery;
+    if (!g_marks.empty()) ReadMarks(isHost);
     if (!read) ReadBody(body);
     for (Watched& w : g_list) {
         void* actor = w.ref.Get();
@@ -251,46 +338,25 @@ void Tick(coop::net::Session& s, bool isHost) {
         }
         // The move is from an anchor, not from the last read: a prop slid at under 3 cm per read (a heavy one a pawn shoves)
         // would otherwise never be a push. The anchor follows a prop that no body is near and is re-set by each move read.
-        const bool moved = Dist2(loc, w.loc) > kMoveCm * kMoveCm || ue_wrap::engine::RotatorAngleDeg(rot, w.rot) > kTurnDeg;
+        const bool moved = Moved(w.loc, w.rot, loc, rot);
         const bool fell = moved && Fell(w.loc, loc);
         if (moved || BodyCm2(body, loc) > kTouchCm * kTouchCm) {
             w.loc = loc;
             w.rot = rot;
         }
         if (!moved || fell) continue;
-        if (isHost) {
-            // The host's own body: a prop a row already streams (a let-go's, a verb's, a client's) has its source, and a
-            // client's claim for it is judged by prop_syncer_host::OnClaim, which takes a row that only coasts.
-            if (BodyCm2(body, loc) > kTouchCm * kTouchCm) continue;
-            if (coop::prop_drive_host::IsDriven(actor)) { NoteSkip(Skip::Driven, actor); continue; }
-            if (!Pushable(actor, loc)) { NoteSkip(Skip::NotPushable, actor); continue; }
-            if (PushOff()) continue;
-            if (coop::prop_drive_host::CoastCapReached(actor, "body push")) { NoteSkip(Skip::Capped, actor); continue; }
-            if (!coop::prop_drive_host::Coast(actor, "body push", coop::prop_drive_host::CoastCause::BodyPush)) {
-                NoteSkip(Skip::NotCoasted, actor);
-                continue;
-            }
-            ++g_pushes;
-            if (g_pushes == 1 || (g_pushes % 50) == 0)
-                UE_LOGI("body_push: a body pushed '%ls' %p -- the host coasts it (#%u)", R::ClassNameOf(actor).c_str(), actor,
-                        g_pushes);
-        } else {
-            // This client's own player walked into it: the player who bumps an unsynced prop syncs it (MTA's push, the
-            // server's CUnoccupiedVehicleSync.cpp:476-509); the host judges the claim.
-            if (BodyCm2(body, loc) > kTouchCm * kTouchCm) continue;
-            if (!Pushable(actor, loc)) { NoteSkip(Skip::NotPushable, actor); continue; }
-            if (coop::prop_drive_stream::IsParked(actor)) { NoteSkip(Skip::Parked, actor); continue; }
-            if (ClaimOff()) continue;
-            if (!coop::prop_syncer::Claim(actor, coop::net::PropSyncReason::BodyPush)) {
-                NoteSkip(Skip::ClaimNotSent, actor);   // held off, open or refused
-                continue;
-            }
-            ++g_pushes;
-            if (g_pushes == 1 || (g_pushes % 50) == 0)
-                UE_LOGI("body_push: this player pushed '%ls' %p -- this peer syncs it (#%u)", R::ClassNameOf(actor).c_str(),
-                        actor, g_pushes);
-        }
+        if (BodyCm2(body, loc) > kTouchCm * kTouchCm) continue;   // this peer's own body alone pushes
+        TakeAsPush(isHost, actor, loc);
     }
+}
+
+void MarkBeside(uint32_t eid, void* actor) {
+    UE_ASSERT_GAME_THREAD("body_push::MarkBeside");
+    static const bool s_listening = ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
+    if (!s_listening) return;
+    Mark& m = g_marks[eid];
+    m.ref.Set(actor);
+    m.rebase = true;
 }
 
 bool PlayerBeside(void* actor, const FVector& at) {
@@ -316,6 +382,8 @@ bool PlayerBeside(void* actor, const FVector& at) {
 }
 
 void Rebase(void* actor) {
+    for (auto& row : g_marks)
+        if (row.second.ref.Raw() == actor) row.second.rebase = true;
     for (Watched& w : g_list)
         if (w.ref.Raw() == actor) {
             w.rebase = true;
@@ -327,7 +395,9 @@ void OnDisconnect() {
     if (g_pushes) UE_LOGI("body_push: session end -- %u pushes taken", g_pushes);
     g_pushes = 0;
     g_cut = 0;
+    g_falls = 0;
     for (uint32_t& n : g_skips) n = 0;
+    g_marks.clear();
     g_list.clear();
     g_classes.clear();
     g_classVersion = ~0ull;

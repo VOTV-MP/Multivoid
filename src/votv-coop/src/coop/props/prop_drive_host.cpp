@@ -693,6 +693,7 @@ static void Tick(coop::net::Session& s) {
                 if (poseRead && !beside) SayTied(d, actor);
                 if (poseRead)        SendEnd(s, d, actor, loc, rot, why);
                 else if (d.everSent) SendEnd(s, d, actor, d.sentLoc, d.sentRot, why);
+                if (beside) coop::props::body_push::MarkBeside(d.eid, actor);
                 d.dead = true;
                 continue;
             }

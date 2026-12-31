@@ -12,10 +12,13 @@
 // body (a list refreshed once a second, nearest 64) and ten times a second compares their poses; a move over 3 cm or
 // 3 degrees, more sideways than down, with the body within 1.5 m, is a push once prop_syncer or prop_drive_host judges the
 // prop (a keyed one, in no hand, on no driven vehicle, with no row of its own). Game thread.
+// One move down is taken too: a prop's that a row left awake against a player (MarkBeside).
 
 #pragma once
 
 #include "ue_wrap/core/types.h"
+
+#include <cstdint>
 
 namespace coop::net {
 class Session;
@@ -23,8 +26,14 @@ class Session;
 
 namespace coop::props::body_push {
 
-// The nearby list and the pose compare, from the driven-prop pump, on both roles.
+// The nearby list, the pose compare and the marks, from the driven-prop pump, on both roles.
 void Tick(coop::net::Session& s, bool isHost);
+
+// The row of element `eid` just ended on `actor` awake beside a player: a guest's synced row, or the host's coast. Its body
+// wakes when the player's leaves it, and falls, which no push reads. So the next move of the prop is judged: a move down is
+// taken as a push, once. The mark goes with that move, with the actor, when the body sleeps with no player beside it, and
+// with the world and the session. A row moving the prop meanwhile is no move of it. Game thread.
+void MarkBeside(uint32_t eid, void* actor);
 
 // This peer's own write has just put `actor` in a new place (an End, a correction snap): the next read takes that pose as
 // the anchor and reads no push from it. A prop not in the list is ignored. Game thread.
@@ -34,7 +43,7 @@ void Rebase(void* actor);
 // body or a puppet's that has a pose, neither dead nor lying as a ragdoll. Both roles. Game thread.
 bool PlayerBeside(void* actor, const ue_wrap::FVector& at);
 
-// The session ended: the count is said and the list forgotten.
+// The session ended: the count is said, and the list and the marks forgotten.
 void OnDisconnect();
 
 }  // namespace coop::props::body_push

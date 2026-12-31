@@ -14,6 +14,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/active_drive.h"        // NowMs
+#include "coop/props/body_push.h"           // MarkBeside
 #include "coop/props/copy_lock.h"           // Unlock: a prop this peer authors is free
 #include "coop/props/prop_drive_host.h"     // Claim (the host's), InAHand
 #include "coop/props/prop_drive_rules.h"    // the epsilons, the rest rule, the send pace
@@ -356,6 +357,7 @@ bool StepSyncing(coop::net::Session& s, uint32_t eid, Entry& e, void* actor, uin
             return false;   // the next tick tries again; the entry stays
         }
         coop::prop_drive_stream::CloseGen(eid, e.gen);   // the host's echo of this End and any late pose are dropped
+        if (beside) coop::props::body_push::MarkBeside(eid, actor);
         ++CountRef(Count::RestEnds);
         UE_LOGI("[PROP-SYNC] CLIENT rest End eid=%u gen=%u -> (%.1f,%.1f,%.1f) after %u rows (#%u)%s", eid,
                 static_cast<unsigned>(e.gen), loc.X, loc.Y, loc.Z, e.rowsSent, CountRef(Count::RestEnds),
