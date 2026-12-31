@@ -1,18 +1,17 @@
 // coop/interactables/garbage_sync.cpp -- a client's open container runs no brain of its own.
-// ONE body is cancelled, prop_openContainer_C::ReceiveTick, on every open container: the garbage container, the bowls,
-// the plates, the baskets, the fridge shelves, the compost bucket.
+// ONE body is cancelled, prop_openContainer_C::ReceiveTick, on every open container (garbage containers, bowls, plates,
+// baskets, fridge shelves, buckets), at the script gate, so it also meets the call a subclass's own tick makes to that
+// body (prop_bucket_C's), which no ProcessEvent hook sees; the subclass's own body still runs.
 //
-// Read from the cook: upright and not held, that body walks a fresh Box.GetOverlappingActors query
-// every 0.25 s and APPENDS each accepted prop to itemsInside, calling setPropProps and
-// K2_AttachToActor on it; propAwoken then unfreezes every prop in the array and writes the
-// container's own velocities into it, most often when a player grabs one of them rather than on a
-// tip-over. So the cancel stops a real second author (on a client those props are mirrors); the client learns its
-// contents from the host (coop/interactables/garbage_bin_sync).
+// Read from the cook: upright and not held, that body walks a fresh Box.GetOverlappingActors query every 0.25 s and
+// APPENDS each accepted prop to itemsInside, calling setPropProps and K2_AttachToActor on it; propAwoken then unfreezes
+// every prop in the array and writes the container's own velocities into it, most often when a player grabs one of them.
+// So the cancel stops a real second author (on a client those props are mirrors); the client learns its contents from
+// the host (coop/interactables/garbage_bin_sync).
 //
-// checkPickup is not hooked here: its three callers are EX_LocalVirtualFunction inside
-// the ubergraph, invisible to a ProcessEvent interceptor (docs/coop-dispatch-visibility.md).
-// The host's copy is watched through the script gate (coop/interactables/garbage_bin_sync); a client's canHold/canCollect
-// are written from the host's state, since the tick that reaches them is cancelled.
+// checkPickup is not hooked here: its three callers are EX_LocalVirtualFunction inside the ubergraph, invisible to a
+// ProcessEvent interceptor (docs/coop-dispatch-visibility.md). The host's copy is watched through the script gate
+// (garbage_bin_sync); a client's canHold/canCollect are written from the host's state, as that tick is cancelled.
 
 #include "coop/interactables/garbage_sync.h"
 
@@ -25,6 +24,7 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
 #include <atomic>
@@ -34,6 +34,7 @@ namespace coop::garbage_sync {
 
 namespace R = ue_wrap::reflection;
 namespace GT = ue_wrap::game_thread;
+namespace sg = ue_wrap::script_gate;
 
 namespace {
 
@@ -45,10 +46,13 @@ coop::net::Session* LoadSession() {
 }
 
 // Installer state, one-shot per process: set once the open-container half has settled, installed or
-// refused for good. The functions hooked are declared on classes loaded at the main menu that live for the
-// process (coop/dev/class_lifetime_probe measures it), so the registrations hold across a world change.
+// refused for good. The container watch is keyed on names, so it matches every incarnation of its class, and the
+// spawners' functions are declared on classes loaded at the main menu that live for the process
+// (coop/dev/class_lifetime_probe measures it), so their registrations hold across a world change.
 // prop_garbageContainer_C itself does not: it is unloaded with a world and comes back at another address.
 std::atomic<bool> g_installed{false};
+
+constexpr int kTagContainerTick = 0x47535443;   // 'GSTC'
 
 // The garbage container bodies cancelled (the rejoin drill counts them), and the class as the install found it (read by
 // the red garbage_match_pointer alone).
@@ -66,13 +70,14 @@ bool IsExactly(void* self, const R::FName& className) {
     return own.ComparisonIndex == className.ComparisonIndex && own.Number == className.Number;
 }
 
-// The interceptor: a client returns true (cancel the blueprint body); the host returns false (run normally).
-bool OnOpenContainerReceiveTickPre(void* self, void* /*params*/) {
+// The watch: a connected client's copy skips the blueprint body; every other peer's runs it. The session and the role
+// are asked before any class work, since the tick runs for every open container.
+sg::Verdict OnOpenContainerReceiveTickPre(const sg::Call& c) {
     auto* s = LoadSession();
-    // Gated on running, not a bare role: the role is the config's, and the stop never resets it,
-    // so a bare role gate keeps cancelling in solo play after a client session ends. A
-    // function-body cancel self-restores once gated on running.
-    if (!s || !s->running() || s->role() != coop::net::Role::Client) return false;
+    // Gated on connected, not a bare role: the role is the config's, and the stop never resets it, so a bare role gate
+    // keeps cancelling in solo play after a client session ends.
+    if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
+    void* const self = c.object;
     // [dev] open_container_off, the open container drill's red arm: the garbage container alone, as before. The rejoin
     // drill's red arm, garbage_match_pointer, narrows it to that class as the first world held it.
     static const bool s_binsOnly = coop::config::ResolveFlag(coop::config_registry::rows::open_container_off);
@@ -80,7 +85,7 @@ bool OnOpenContainerReceiveTickPre(void* self, void* /*params*/) {
     static const R::FName s_container = ue_wrap::fname_utils::StringToFName(L"prop_garbageContainer_C");
     const bool isGarbage = s_byPointer ? R::ClassOf(self) == g_latchedClass.load(std::memory_order_acquire)
                                        : IsExactly(self, s_container);
-    if ((s_binsOnly || s_byPointer) && !isGarbage) return false;
+    if ((s_binsOnly || s_byPointer) && !isGarbage) return sg::Verdict::Run;
     if (isGarbage) g_containerCancels.fetch_add(1, std::memory_order_relaxed);
     // A throttled cancel log, so the path proves it fires the first few times while a 4 Hz tick
     // (the class's own TickInterval is 0.25 s) over many open containers does not drown the
@@ -91,7 +96,7 @@ bool OnOpenContainerReceiveTickPre(void* self, void* /*params*/) {
         UE_LOGI("garbage_sync[ReceiveTick PRE]: cancelling BP body on client open container %p (call #%llu)",
                 self, static_cast<unsigned long long>(n));
     }
-    return true;
+    return sg::Verdict::Cancel;
 }
 
 // Host-authoritative spawner suppression. Three spawners whose output is in the trash and
@@ -157,7 +162,7 @@ UE_FACT_FN(kRowTrashPilesOverlap, "garbage_sync", L"event_trashPiles_C",
            Dispatch);
 UE_FACT_FN(kRowArirTrasherTrash, "garbage_sync", L"arirTrasher_C", L"trash", Dispatch);
 UE_FACT_FN(kRowTrashBitsBeginPlay, "garbage_sync", L"baseCleaner_trashBits_C", L"ReceiveBeginPlay", Dispatch);
-UE_FACT_FN(kRowReceiveTick, "garbage_sync", L"prop_garbageContainer_C", L"ReceiveTick", Dispatch);
+UE_FACT_FN(kRowReceiveTick, "garbage_sync", L"prop_openContainer_C", L"ReceiveTick", Declared);
 
 bool InstallSpawnerSuppressors() {
     if (g_spawnersInstalled.load(std::memory_order_acquire)) return true;
@@ -253,35 +258,20 @@ void Install() {
     // lookup is one index probe, so both run on every call until they have.
     InstallSpawnerSuppressors();
     if (g_installed.load(std::memory_order_acquire)) return;
-    // The filter class is also the resolve subject: ask it which body ITS instances run, so a cook
-    // that ever gives the garbage container its own ReceiveTick is hooked on that one instead of on
-    // the base it would override (the R-11 rule; the declarer is logged when it is not this class).
+    // Waits for the garbage container's class, which the red garbage_match_pointer holds by pointer.
     void* garbageCls = ue_wrap::object_index::ClassByName(L"prop_garbageContainer_C");
     if (!garbageCls) return;
     // Settled from here, as a spawner row is above.
     g_latchedClass.store(garbageCls, std::memory_order_release);
     g_installed.store(true, std::memory_order_release);
-    const ue_wrap::facts::Resolved tickFn = ue_wrap::facts::ResolveOn(kRowReceiveTick, garbageCls);
-    if (!tickFn) {
-        UE_LOGW("garbage_sync: ReceiveTick not found on prop_garbageContainer_C or its supers -- "
-                "BP class loaded but missing the expected name; the container runs on a client");
+    if (!sg::WatchName(kRowReceiveTick, kTagContainerTick, &OnOpenContainerReceiveTickPre, nullptr) ||
+        !sg::NameWatchLive(kRowReceiveTick, kTagContainerTick)) {
+        UE_LOGE("garbage_sync: the script-body gate took no watch on %ls::%ls -- the containers run on a client",
+                kRowReceiveTick.Class(), kRowReceiveTick.Name());
         return;
     }
-    void* const declarer = R::OuterOf(tickFn.Fn());  // the class the dispatch climb stopped on
-    if (declarer != garbageCls) {
-        UE_LOGI("garbage_sync: ReceiveTick is declared on %ls -- one object for that family, so the "
-                "callback filters on the instance",
-                R::ToString(R::NameOf(declarer)).c_str());
-    }
-    const bool okTick = GT::RegisterInterceptor(tickFn, &OnOpenContainerReceiveTickPre);
-    if (!okTick) {
-        UE_LOGE("garbage_sync: RegisterInterceptor(ReceiveTick) failed (the interceptor table is "
-                "full) -- the container runs on a client");
-        return;
-    }
-    UE_LOGI("garbage_sync: installed -- ReceiveTick PRE-interceptor (client-side, garbageContainer "
-            "UClass=%p, declared on %ls)",
-            garbageCls, R::ToString(R::NameOf(declarer)).c_str());
+    UE_LOGI("garbage_sync: installed -- ReceiveTick watched at the script gate (client-side, garbageContainer "
+            "UClass=%p)", garbageCls);
 }
 
 }  // namespace coop::garbage_sync
