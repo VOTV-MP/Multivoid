@@ -338,7 +338,7 @@ stand-in for an element datum (MTA keeps it on the element and sends it whole at
 dingus, and carving it out of the food claim would move a food class's ownership off the food lane. Not shared: a dingus
 found while in a hand, and the hand mirror of a held found dingus.
 
-What a player does with a found one is shared too (`coop/props/prop_act_dingus`, families 47 and 48 of `prop_act`). The switch of its music
+What a player does with a found one is shared too (`coop/props/prop_act_dingus`, families 51 and 52 of `prop_act`). The switch of its music
 is asked of the host, whose copy runs the game's own action, and the music, on or off and how loud, is the state every copy and a
 joiner's takes. A petting runs on the presser's copy as in the game, and its sound is played on every other copy; what a dingus does past
 enough of them stays the presser's. `dingus_drill=music`, red `dingus_red=music` `[?]`.
