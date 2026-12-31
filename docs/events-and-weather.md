@@ -311,7 +311,7 @@ a chamber and a gun of its own beside the host's. A client's run keeps its show 
 (`event_box_authority`; drill `chamber_drill`, red `chamber_refuse_off`). `[V]`
 
 The sixth week's flyovers, the peeping UFO (`morningUfo_C`), the Rozital mothership (`rozitBorg_C`) and the drop
-saucers (`ufoDropper_body_C`, `ufoDropper_car_C`), are spawned by the dispatcher on the host alone, and reached no
+saucers (`ufoDropper_body_C`, `ufoDropper_car_C`, `ufoDropper_tank_C`), are spawned by the dispatcher on the host alone, and reached no
 client. They are now among its mirrored outputs, and `coop/world/flyover_sync` carries what the actor pose does not.
 The mothership's copy runs its own tick, which flies its ships, and takes the host's `alpha` every 2 s (`EventCue` 115).
 The UFO's box is refused on a client, and the host sends its show (113); the UFO's look at player 0 is served the

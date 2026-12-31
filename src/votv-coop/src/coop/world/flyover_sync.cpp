@@ -8,7 +8,8 @@
 // play registers its save entry and a 10 s timer on `killKerfur` (a random kerfurOmega_C drops what it holds); its box,
 // or `forceDeploy`, once, shows it, sets its event, starts its particles and plays `Timeline_0`, whose update lowers
 // `grayUfoSk` and sets the `weight` its tick blinks the ceiling lights and the lamp posts by, whose `drop` spawns its
-// `drop` class at its billboard, and whose end clears its event and ends it.
+// `drop` class at its billboard, and whose end clears its event and ends it. ufoDropper_tank_C's own begin play runs that one
+// and breaks the gamemode's first generator.
 
 #include "coop/world/flyover_sync.h"
 
@@ -57,6 +58,8 @@ UE_FACT_FN(kRowMorningBox, "flyover_sync", L"morningUfo_C",
            L"BndEvt__morningUfo_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
 UE_FACT_FN(kRowDropBegin, "flyover_sync", L"ufoDropper_C", L"ReceiveBeginPlay", Declared);
+// The tank saucer's own begin play, which also breaks the first generator of the world it stands in.
+UE_FACT_FN(kRowTankBegin, "flyover_sync", L"ufoDropper_tank_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowDropBox, "flyover_sync", L"ufoDropper_C",
            L"BndEvt__ufoDropper_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
@@ -65,6 +68,7 @@ UE_FACT_FN(kRowDropDrop, "flyover_sync", L"ufoDropper_C", L"Timeline_0__drop__Ev
 UE_FACT_FN(kRowDropEnd, "flyover_sync", L"ufoDropper_C", L"Timeline_0__FinishedFunc", Declared);
 constexpr int kTagMorningBox = 0x464C4D42;  // 'FLMB'
 constexpr int kTagDropBegin = 0x464C4442;   // 'FLDB'
+constexpr int kTagTankBegin = 0x464C5442;   // 'FLTB'
 constexpr int kTagDropBox = 0x464C4458;     // 'FLDX'
 constexpr int kTagDropForce = 0x464C4446;   // 'FLDF'
 constexpr int kTagDropDrop = 0x464C4444;    // 'FLDD'
@@ -177,8 +181,8 @@ uint8_t NearestPlayer(const ue_wrap::FVector& at) {
 sg::Verdict OnClientRefusePre(const sg::Call& call) {
     if (!IsRole(N::Role::Client) || coop::event_cue_sync::RefusalsOff()) return sg::Verdict::Run;
     switch (call.tag) {
-        case kTagMorningBox: case kTagDropBegin: case kTagDropBox: case kTagDropForce: case kTagDropDrop:
-        case kTagDropEnd: return sg::Verdict::Cancel;
+        case kTagMorningBox: case kTagDropBegin: case kTagTankBegin: case kTagDropBox: case kTagDropForce:
+        case kTagDropDrop: case kTagDropEnd: return sg::Verdict::Cancel;
         default: return sg::Verdict::Run;
     }
 }
@@ -318,6 +322,7 @@ void Install(N::Session* session) {
     g_watchesTried = true;
     WatchOnce(kRowMorningBox, kTagMorningBox, &OnClientRefusePre, &OnShowPost, "the peeping UFO's box");
     WatchOnce(kRowDropBegin, kTagDropBegin, &OnClientRefusePre, nullptr, "the drop saucer's begin play");
+    WatchOnce(kRowTankBegin, kTagTankBegin, &OnClientRefusePre, nullptr, "the tank saucer's begin play");
     WatchOnce(kRowDropBox, kTagDropBox, &OnClientRefusePre, &OnShowPost, "the drop saucer's box");
     WatchOnce(kRowDropForce, kTagDropForce, &OnClientRefusePre, &OnShowPost, "the drop saucer's deploy");
     WatchOnce(kRowDropDrop, kTagDropDrop, &OnClientRefusePre, nullptr, "the drop saucer's drop");
