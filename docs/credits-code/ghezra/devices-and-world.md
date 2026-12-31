@@ -216,3 +216,11 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **The flesh rain** ([#523](https://github.com/VOTV-MP/Multivoid/pull/523)): each machine rolled its own, and the host's fell about the host alone. Kept: the host's roll, the intro for everyone and a rain about each far guest.
   Added: a joiner's own rain, one that ends with its guest, and none of these in the host's save.
 - **A joiner in a flesh rain** ([#527](https://github.com/VOTV-MP/Multivoid/pull/527)): the others did not see them until the rain ended. Kept: what the host streams no longer delays them. Added: what their own save still loads does.
+- **Another player at a console** ([#501](https://github.com/VOTV-MP/Multivoid/pull/501)): anybody's step up to one turned your terminal to it. Kept: only your own step counts. Added: a console
+  remembers what your terminal showed at it, and a step is told apart the same way after the session's end.
+- **One console, one screen** ([#502](https://github.com/VOTV-MP/Multivoid/pull/502)): help, jokes and errors stayed with the player who typed. Kept. Added: a muted player's words are not shown.
+- **A broken device's alert** ([#491](https://github.com/VOTV-MP/Multivoid/pull/491)): it was missed by whoever had another console up. Kept as written: a line on every terminal.
+- **The server alarm** ([#538](https://github.com/VOTV-MP/Multivoid/pull/538)): only the host's game rang it. Kept. Added: the drill asks each guest's own sound whether it started.
+- **A quiet end under Wine** ([#503](https://github.com/VOTV-MP/Multivoid/pull/503)): a failed thread call ended the game without a word. Kept: it becomes an error that can be caught.
+  Done otherwise: only the game's and the loader's own calls are taken.
+- **Two drills that read too early** ([#384](https://github.com/VOTV-MP/Multivoid/pull/384)): they now wait for what they read. Kept as written.
