@@ -10,9 +10,9 @@
 //
 // The host queues a client's intents (cap 8, a pace of 4 then 2 a second), captures the sender's eye and newest
 // aim from its puppet at arrival, and serves one head a tick through coop/player/hit_judge: the held item, the sender
-// alive, the reach, the facing, the sight and the point on the target (a creature's and a prop's: near its origin; a piece's:
-// the swing's own line trace strikes it there). A creature's or a piece's pass runs its own addDamage with a null damager; a
-// refused swing at a prop makes the host stream the prop's own pose back. A refusal is counted and said once. Game thread.
+// alive, the reach, the facing, the sight and the point on the target (a creature's and a prop's: near its origin, a tall
+// pillar's near its body; a piece's: the swing's own line strikes it there). A creature's or a piece's pass runs its own
+// addDamage with a null damager; a refused swing at a prop has the host stream its pose back. Refusals are said once.
 
 #pragma once
 

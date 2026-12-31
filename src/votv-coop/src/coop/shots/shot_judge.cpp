@@ -313,11 +313,14 @@ const char* CheckEntry(uint8_t slot, const Row& row, const ring::Entry& sh, cons
     // lag compensation and a radius for the body; Source rewinds players only (player_lagcompensation.cpp:345).
     const FVector hitLoc{e.hitLoc[0], e.hitLoc[1], e.hitLoc[2]};
     const char*   why = nullptr;
-    if (!coop::hit_judge::TargetNear(slot, target, hitLoc,
-                                     isCreature ? coop::hit_judge::kTargetRadiusCm
-                                                : coop::hit_target_prop::kPropTargetRadiusCm,
-                                     why))
-        return why;
+    const bool onTarget =
+        isCreature && coop::hit_target_creature::JudgedByBody(target)
+            ? coop::hit_judge::NearBody(slot, look.eye, hitLoc, target, why)
+            : coop::hit_judge::TargetNear(slot, target, hitLoc,
+                                          isCreature ? coop::hit_judge::kTargetRadiusCm
+                                                     : coop::hit_target_prop::kPropTargetRadiusCm,
+                                          why);
+    if (!onTarget) return why;
 
     const float to[3] = {e.hitLoc[0] - sh.origin[0], e.hitLoc[1] - sh.origin[1], e.hitLoc[2] - sh.origin[2]};
     if (row.kind == Kind::Hitscan) {

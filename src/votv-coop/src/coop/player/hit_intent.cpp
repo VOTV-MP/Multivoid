@@ -231,9 +231,12 @@ bool Serve(coop::net::Session& s, int slot, const Queued& q) {
     const FVector hitLoc{p.hitLoc[0], p.hitLoc[1], p.hitLoc[2]};
     float damage = 0.f;
     const char* why = nullptr;
-    // A wall's origin can lie metres from the point struck, so a piece is judged by the swing's own line, not by the origin.
+    // A wall's origin can lie metres from the point struck, so a piece is judged by the swing's own line, not by the origin;
+    // a tall pillar's origin is at its foot, so it is judged by its body.
     const coop::hit_judge::OnTargetFn onTarget =
-        kind == TargetKind::Piece ? &coop::hit_judge::OnPiece : &coop::hit_judge::NearOrigin;
+        kind == TargetKind::Piece ? &coop::hit_judge::OnPiece
+        : kind == TargetKind::Creature && coop::hit_target_creature::JudgedByBody(target) ? &coop::hit_judge::NearBody
+                                                                                           : &coop::hit_judge::NearOrigin;
     if (!coop::hit_judge::JudgeHit(slot, q.eye, q.aim, hitLoc, target, onTarget, p.damage, damage, why)) {
         // The copy the swinger shoved is converged.
         if (kind == TargetKind::Prop) coop::hit_target_prop::OnRefused(p.targetEid);

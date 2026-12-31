@@ -38,6 +38,10 @@ void SetActOfSwing(ActOfSwing act);
 // HOST: the live parked-family creature the element id names (an Npc's, or a family's own prop's), else null.
 void* HostTarget(uint32_t eid);
 
+// HOST: whether a struck point on this target is judged to its body (hit_judge::NearBody) instead of its origin: a basalt
+// pillar, which stands up to 20 m over its origin.
+bool JudgedByBody(void* target);
+
 // HOST: run the creature's own addDamage with a null damager, with the damage the judge allowed. `swinger` is the guest
 // the host's copy of the blow's own look is held back from, -1 for none. False when the call did not run.
 bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged, int swinger);

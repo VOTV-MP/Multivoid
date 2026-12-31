@@ -130,6 +130,28 @@ bool NearOrigin(int slot, const FVector& /*eye*/, const FVector& hitLoc, void* t
     return TargetNear(slot, target, hitLoc, kTargetRadiusCm, why);
 }
 
+bool NearBody(int /*slot*/, const FVector& /*eye*/, const FVector& hitLoc, void* target, const char*& why) {
+    FVector centre{}, half{};
+    if (!E::GetActorBounds(target, /*onlyColliding=*/true, centre, half) ||
+        (half.X == 0.f && half.Y == 0.f && half.Z == 0.f)) {
+        why = "target unreadable";
+        return false;
+    }
+    // How far the point stands outside the box on each axis; a NaN stays one, so it fails below.
+    float dx = std::fabs(hitLoc.X - centre.X) - half.X;
+    float dy = std::fabs(hitLoc.Y - centre.Y) - half.Y;
+    float dz = std::fabs(hitLoc.Z - centre.Z) - half.Z;
+    if (dx < 0.f) dx = 0.f;
+    if (dy < 0.f) dy = 0.f;
+    if (dz < 0.f) dz = 0.f;
+    if (!(std::sqrt(dx * dx + dy * dy + dz * dz) <= kTargetRadiusCm)) {
+        why = "not on target";
+        return false;
+    }
+    why = nullptr;
+    return true;
+}
+
 bool OnPiece(int slot, const FVector& eye, const FVector& hitLoc, void* target, const char*& why) {
     const coop::RemotePlayer* rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
     void* puppet = rp ? rp->GetActor() : nullptr;

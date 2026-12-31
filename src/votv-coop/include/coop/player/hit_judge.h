@@ -6,9 +6,9 @@
 // swings and has reach data and is alive (its streamed health above 0); whether the struck point lies within that
 // reach of the eye the host holds for the slot (plus the pose's latency) and in front of the swinger's aim; whether nothing
 // static stands between the eye and the point (a block within the slack of the point is not cover); and whether the point
-// lies on the target, by the test the caller hands in (a creature or a prop: near its origin; a building piece or a
-// building's own prop: the swing's own line trace, since the origin can lie far from the point struck). It cuts the
-// claimed damage to what the held item can deal and has no notion of what the target is.
+// lies on the target, by the caller's test (a creature or a prop: near its origin, or near its body when it is taller
+// than that rule, as a basalt pillar; a building piece or a building's own prop: the swing's own line trace, since the
+// origin can lie far from the point struck). It cuts the damage to what the item can deal and knows no target kind.
 // Source takes the swing's origin from the server's own eye, never the client's
 // (reference/source-sdk-2013/src/game/shared/baseplayer_shared.cpp:817); MTA bounds a claimed origin to its copy of
 // the player (reference/mtasa-blue/Server/mods/deathmatch/logic/packets/CBulletsyncPacket.cpp:167-191). This takes the
@@ -85,6 +85,11 @@ using OnTargetFn = bool (*)(int slot, const ue_wrap::FVector& eye, const ue_wrap
 
 // A creature's, and a prop's, test: TargetNear at kTargetRadiusCm from the target's origin. Game thread.
 bool NearOrigin(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& hitLoc, void* target, const char*& why);
+
+// A tall target's test (a basalt pillar, which grows to 20 m from its origin at the foot): `hitLoc` lies within
+// kTargetRadiusCm of the box of the target's colliding components, a point inside it being 0 away. False with `why`
+// "target unreadable" (no bounds, or nothing colliding) or "not on target". A NaN fails. Game thread.
+bool NearBody(int slot, const ue_wrap::FVector& eye, const ue_wrap::FVector& hitLoc, void* target, const char*& why);
 
 // A building piece's test, and a building's own prop's: the origin of a wide wall can lie far from the point struck, and a
 // point merely near a door can be named through a wall, so the host replays the swing's own line. A line trace on the

@@ -21,6 +21,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/world/hexpillar.h"
 
 #include <cstdint>
 #include <cwchar>
@@ -108,6 +109,11 @@ uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing, bool swu
 void SetActOfSwing(ActOfSwing act) { g_actOfSwing = act; }
 
 void* HostTarget(uint32_t eid) { return CreatureOf(eid); }
+
+bool JudgedByBody(void* target) {
+    // [dev] red foot: the pillar is judged by its origin again, as a creature.
+    return target && ue_wrap::hexpillar::IsClass(R::ClassOf(target)) && !coop::hexpillar_sync::dev::Red("foot");
+}
 
 bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged, int swinger) {
     void* creature = CreatureOf(eid);

@@ -5,8 +5,9 @@
 // (coop/world/shared_births, a save load's included), and the host's are mirrored with their tick off. This lane adds:
 //   * the growth: in the birth blob, for a new pillar and a joiner; then one HexPillarGrow a second for those that grew;
 //   * the pillars that stood before the session, enrolled once;
-//   * the end: a client's swing or shot at its copy is asked of the host (coop/creatures/hit_target_creature), and nothing
-//     else hurts the copy (coop/props/prop_damage_gate). The host's own break ends every copy.
+//   * the end: a client's swing or shot at its copy is asked of the host (coop/creatures/hit_target_creature), which
+//     judges the struck point to the pillar's body, not its foot (hit_judge::NearBody), and nothing else hurts the copy
+//     (coop/props/prop_damage_gate). The host's own break ends every copy.
 // Growth only rises, so of two values the higher is the newer. Game thread.
 
 #pragma once

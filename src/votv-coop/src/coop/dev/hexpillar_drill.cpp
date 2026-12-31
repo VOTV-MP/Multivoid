@@ -13,8 +13,10 @@
 #include "coop/dev/births_red.h"
 #include "coop/dev/director/director.h"
 #include "coop/element/registry.h"
+#include "coop/player/hand_item.h"
 #include "coop/player/hit_intent.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/world/hexpillar_sync.h"
 #include "coop/world/shared_births.h"
 
@@ -24,6 +26,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/dirthole_item.h"
@@ -35,6 +38,7 @@
 #include <cstdio>
 #include <cstdlib>
 #include <cstring>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -57,6 +61,13 @@ constexpr float kTall = 0.30f;     // the growth the host sets: a mesh 600 cm up
 constexpr float kNear = 0.012f;    // two growths this close are one: a few of the pillar's own steps
 constexpr float kMeshCm = 2000.f;  // the mesh's height at a growth of 1
 constexpr DWORD kSettleMs = 500;
+constexpr float kHigh = 0.50f;          // the growth of the high step: a mesh 10 m up
+constexpr float kHighLeast = 320.f;     // the struck point stands this far over the foot at least,
+constexpr float kHighMost = 380.f;      // and no farther than this
+constexpr float kStandCm = 130.f;       // the guest's stand from the pillar's axis, its side some 60 cm off
+constexpr float kStandReachCm = 20.f;
+constexpr int   kWalkS = 60;
+constexpr float kAimCos = 0.99619f;     // the host's newest aim of the guest is within 5 degrees of the asked one
 
 // What one machine sees of a pillar.
 struct Seen {
@@ -91,14 +102,14 @@ bool Look(void* pillar, Seen& out) {
 }
 
 // The pillar set at a growth, as its own steps would leave it; `ticking` off, it grows no more.
-bool SetTall(void* pillar, bool grows) {
+bool SetTall(void* pillar, float growth, bool grows) {
     static R::BoolOffset s_ticking(L"ticking");
     int32_t at = -1;
     uint8_t mask = 0;
     if (!pillar || !s_ticking.Of(pillar, at, mask)) return false;
     uint8_t& byte = static_cast<uint8_t*>(pillar)[at];
     byte = static_cast<uint8_t>(grows ? byte | mask : byte & ~mask);
-    return HP::WriteGrowth(pillar, kTall) && HP::Draw(pillar);
+    return HP::WriteGrowth(pillar, growth) && HP::Draw(pillar);
 }
 
 uint32_t EidOf(void* actor) {
@@ -140,6 +151,85 @@ std::string Blast(uint32_t eid) {
     return stands ? "ok" : "FAIL an explosion on the guest's screen alone broke its copy";
 }
 
+// A point on the pillar's mesh this player's camera sees: the first hit on the Visibility channel, the one the swing's own
+// line traces, toward the axis `aboveCm` over the foot. False when that line does not strike this pillar. Game thread.
+bool SeenPoint(void* pillar, float aboveCm, FVector& out) {
+    void* const me = PL::Registry::Get().Local();
+    FVector foot{};
+    if (!me || !pillar || !E::TryGetActorLocation(pillar, foot)) return false;
+    ue_wrap::trace::Hit hit;
+    if (!ue_wrap::trace::LineHitChannel(me, E::GetCameraLocation(), {foot.X, foot.Y, foot.Z + aboveCm}, 0, nullptr, 0,
+                                        &hit) ||
+        !hit.blocked || hit.actor != pillar)
+        return false;
+    out = hit.point;
+    return true;
+}
+
+// The guest walks to a stand beside the pillar and looks up at a point of its side more than 3.2 m over the foot and within
+// the axe's reach of its eye; the answer is the point, then the camera's place.
+std::string LookUp(uint32_t eid) {
+    std::shared_ptr<coop::director::BackgroundWalk> walk;
+    TU::OnGT([&] {
+        void* const pillar = PillarOf(eid);
+        void* const me = PL::Registry::Get().Local();
+        FVector foot{}, mine{};
+        if (!pillar || !me || !E::TryGetActorLocation(pillar, foot) || !E::TryGetActorLocation(me, mine)) return;
+        const float dx = mine.X - foot.X, dy = mine.Y - foot.Y;
+        const float len = std::sqrt(dx * dx + dy * dy);
+        if (!(len > 1.f)) return;
+        const FVector stand{foot.X + dx / len * kStandCm, foot.Y + dy / len * kStandCm, mine.Z};
+        walk = coop::director::StartBackgroundWalk(stand, kStandReachCm, kWalkS, /*carry=*/true, pillar);
+    });
+    if (!walk) return "INVALID the stand beside the pillar could not be read";
+    if (!TU::Poll("the walk to the pillar", kWalkS + 10, [&] { return walk->state.load() != 0; }) ||
+        walk->state.load() != 1) {
+        coop::director::CancelBackgroundWalk(*walk);
+        return "INVALID the director's walk to the pillar did not arrive";
+    }
+    bool found = false;
+    FVector point{}, cam{};
+    TU::OnGT([&] {
+        void* const pillar = PillarOf(eid);
+        void* const me = PL::Registry::Get().Local();
+        void* const ctrl = me ? E::GetController(me) : nullptr;
+        FVector foot{};
+        ue_wrap::weapon_catalog::Swing sw;
+        if (!pillar || !ctrl || !E::TryGetActorLocation(pillar, foot) ||
+            !ue_wrap::weapon_catalog::Lookup(DS::kAxeItem, sw) || !sw.canSwing)
+            return;
+        cam = E::GetCameraLocation();
+        // Up the axis until the line's hit on the side stands high enough, and no farther than the swing's own line goes.
+        for (float above = kHighLeast; above <= 900.f && !found; above += 10.f) {
+            FVector at{};
+            if (!SeenPoint(pillar, above, at)) continue;
+            const float dx = at.X - cam.X, dy = at.Y - cam.Y, dz = at.Z - cam.Z;
+            if (at.Z - foot.Z < kHighLeast || at.Z - foot.Z > kHighMost || !(std::sqrt(dx * dx + dy * dy + dz * dz) <= sw.length))
+                continue;
+            point = at;
+            found = true;
+        }
+        if (found) E::SetControlRotation(ctrl, coop::director::LookAt(cam, point));
+    });
+    if (!found) return "INVALID no point of the pillar's side stands high over the foot within the axe's reach";
+    return TU::Text("ok %.2f %.2f %.2f %.2f %.2f %.2f", point.X, point.Y, point.Z, cam.X, cam.Y, cam.Z);
+}
+
+// One swing of the guest's axe at `point` on its copy of the pillar, the look there.
+std::string SwingAt(uint32_t eid, const FVector& point) {
+    bool struck = false;
+    TU::OnGT([&] {
+        void* const pillar = PillarOf(eid);
+        void* const me = PL::Registry::Get().Local();
+        void* const ctrl = me ? E::GetController(me) : nullptr;
+        ue_wrap::weapon_catalog::Swing sw;
+        if (!pillar || !ctrl || !ue_wrap::weapon_catalog::Lookup(DS::kAxeItem, sw) || !sw.canSwing) return;
+        E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), point));
+        struck = ue_wrap::int_objects::InvokeAddDamage(pillar, me, sw.maxDamage, point, FVector{});
+    });
+    return struck ? "ok" : "INVALID the swing did not run";
+}
+
 std::string Strike(uint32_t eid) {
     bool gone = false, struck = false;
     const auto aim = [&](FVector& at) {
@@ -147,8 +237,7 @@ std::string Strike(uint32_t eid) {
         void* const me = PL::Registry::Get().Local();
         void* const ctrl = me ? E::GetController(me) : nullptr;
         gone = !pillar;
-        if (!pillar || !ctrl || !E::TryGetActorLocation(pillar, at)) return false;
-        at.Z += 40.f;
+        if (!pillar || !ctrl || !SeenPoint(pillar, 40.f, at)) return false;
         E::SetControlRotation(ctrl, coop::director::LookAt(E::GetCameraLocation(), at));
         return true;
     };
@@ -173,6 +262,14 @@ std::string RunCommand(int, const std::string& command) {
     if (verb == "read") return Read(eid);
     if (verb == "blast") return Blast(eid);
     if (verb == "strike") return Strike(eid);
+    if (verb == "lookup") return LookUp(eid);
+    if (verb == "swingat") {
+        uint32_t id = 0;
+        FVector p{};
+        if (std::sscanf(command.c_str() + gap, "%u %f %f %f", &id, &p.X, &p.Y, &p.Z) != 4)
+            return "INVALID the swing's point did not read";
+        return SwingAt(id, p);
+    }
     if (verb == "refused") {
         uint32_t n = 0;
         TU::OnGT([&] { n = coop::shared_births::RefusalsOf(HP::kClass); });
@@ -259,7 +356,7 @@ uint32_t Dig() {
 bool Grow(uint32_t eid) {
     TU::StepIs("grow");
     bool set = false;
-    TU::OnGT([&] { set = SetTall(PillarOf(eid), true); });
+    TU::OnGT([&] { set = SetTall(PillarOf(eid), kTall, true); });
     if (!set) return TU::Invalid("the host's pillar could not be set tall"), false;
     if (!Matches(eid, kTall, "set tall")) return false;
     if (!TU::Poll("the pillar's own steps", 120, [&] {
@@ -282,10 +379,84 @@ bool Blasted(uint32_t eid) {
     return true;
 }
 
+// The guest holds the axe, and the host's copy of its hand shows it.
+bool AxeInHand() {
+    bool held = false;
+    TU::OnGT([&] { held = coop::hand_item::HeldItem(1) == DS::kAxeItem; });
+    if (held) return true;
+    if (!TU::Asked("axe", 90)) return false;
+    if (!TU::Poll("the host to see the guest's axe", 60, [] { return coop::hand_item::HeldItem(1) == DS::kAxeItem; }))
+        return TU::Invalid("the host never saw the axe in the guest's hand"), false;
+    return true;
+}
+
+// The host's word on the guest's swing high up the pillar: applied, or refused with `g_why`. Game thread.
+uint32_t    g_struckEid = 0;
+int         g_served = 0;  // 0 none yet, 1 applied, 2 refused
+const char* g_why = "";
+
+void OnServed(uint32_t eid, bool served, const char* reason) {
+    if (eid != g_struckEid || g_served) return;
+    g_served = served ? 1 : 2;
+    if (reason) g_why = reason;
+}
+
+// The pillar stood tall, and one swing of the guest's at a point of its side high over the foot, from a stand the director
+// walked it to, is applied by the host.
+bool High(uint32_t eid) {
+    TU::StepIs("high");
+    bool set = false;
+    TU::OnGT([&] { set = SetTall(PillarOf(eid), kHigh, false); });
+    if (!set) return TU::Invalid("the host's pillar could not be set tall"), false;
+    if (!Matches(eid, kHigh, "set high")) return false;
+    if (!AxeInHand()) return false;
+    std::string reply;
+    if (TU::Ask(TU::Text("lookup %u", eid), 120, reply) != TU::Answer::Ok) return false;
+    FVector point{}, cam{};
+    if (std::sscanf(reply.c_str(), "%f %f %f %f %f %f", &point.X, &point.Y, &point.Z, &cam.X, &cam.Y, &cam.Z) != 6)
+        return TU::Invalid("the guest's point did not read: '%hs'", reply.c_str()), false;
+    // The swing is judged against the aim the host holds as it arrives, so the guest's look up must be there first.
+    const float dx = point.X - cam.X, dy = point.Y - cam.Y, dz = point.Z - cam.Z;
+    const float len = std::sqrt(dx * dx + dy * dy + dz * dz);
+    if (!TU::Poll("the host to see the guest look up at the pillar", 10, [&] {
+            coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
+            if (!rp || !rp->valid()) return false;
+            const FVector aim = rp->GetLatestAimDirection();
+            return len > 0.f && (aim.X * dx + aim.Y * dy + aim.Z * dz) / len >= kAimCos;
+        }))
+        return TU::Invalid("the host never saw the guest look up at the point"), false;
+    float over = 0.f;
+    TU::OnGT([&] {
+        FVector foot{};
+        if (E::TryGetActorLocation(PillarOf(eid), foot)) over = point.Z - foot.Z;
+        g_struckEid = eid;
+        g_served = 0;
+        g_why = "";
+        coop::hit_intent::dev::SetServedObserver(&OnServed);
+    });
+    const bool asked = TU::Asked(TU::Text("swingat %u %.2f %.2f %.2f", eid, point.X, point.Y, point.Z), 60);
+    const bool judged = asked && TU::Poll("the host's word on the swing", 10, [] { return g_served != 0; });
+    int served = 0;
+    const char* why = "";
+    bool stands = false;
+    TU::OnGT([&] {
+        coop::hit_intent::dev::SetServedObserver(nullptr);
+        served = g_served;
+        why = g_why;
+        stands = PillarOf(eid) != nullptr;
+    });
+    if (!asked) return false;
+    if (!judged) return TU::Invalid("the host never judged the guest's swing"), false;
+    if (served != 1) return TU::Fail("the host refused a swing %.0f cm over the pillar's foot: %hs", over, why), false;
+    UE_LOGI("hexpillar: a swing %.0f cm over the pillar's foot was applied, the pillar %hs", over,
+            stands ? "still stands" : "broke by it");
+    TU::StepPassed();
+    return true;
+}
+
 bool Hit(uint32_t eid) {
     TU::StepIs("hit");
-    if (!TU::Asked("axe", 90)) return false;
-    ::Sleep(4 * kSettleMs);  // the axe shows in the host's copy of the guest's hand
+    if (!AxeInHand()) return false;
     uint32_t before = 0, applied = 0;
     TU::OnGT([&] { before = coop::hit_intent::AppliedCount(); });
     bool gone = false;
@@ -312,10 +483,11 @@ void Play() {
     const uint32_t eid = Dig();
     if (!eid) return;
     // A red's arm runs its own step after the dig, so an earlier step cannot say the verdict for it.
-    const bool blast = HS::dev::Red("gate"), hit = HS::dev::Red("claim");
-    if (!blast && !hit && !Grow(eid)) return;
-    if (!hit && !Blasted(eid)) return;
-    if (!blast && !Hit(eid)) return;
+    const bool blast = HS::dev::Red("gate"), hit = HS::dev::Red("claim"), foot = HS::dev::Red("foot");
+    if (!blast && !hit && !foot && !Grow(eid)) return;
+    if (!hit && !foot && !Blasted(eid)) return;
+    if (!blast && !hit && !High(eid)) return;
+    if (!blast && !foot && !Hit(eid)) return;
     TU::PassAll();
 }
 
@@ -330,7 +502,7 @@ void Join() {
         if (!early || !DS::PlaceAhead(PL::Registry::Get().Local(), 300.f, at)) return;
         const coop::dev::births_red::InStep step;
         pillar.Set(ue_wrap::item_spawn::Spawn(HP::kClass, at));
-        set = SetTall(pillar.Get(), false);
+        set = SetTall(pillar.Get(), kTall, false);
         coop::npc_world_enum::DrainPendingExSpawns();
         shared = EidOf(pillar.Get()) != 0;
     });

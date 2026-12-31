@@ -371,8 +371,10 @@ random steps, to 20 m at most, and seeds more on the gravel and grass beside it.
 from its save load, and the host's are mirrored with their tick off. The host's `upd` marks what it draws, and the pillars
 that grew go in one `HexPillarGrow` a second; a new pillar's growth and a joiner's are in the birth blob. The pillars that
 stood before the session are enrolled once, when the host's world has settled. A client's swing or shot at a pillar is a
-`HitIntent`; every other damage to its copy is refused (`coop/props/prop_damage_gate`), so an explosion only its own screen
-has does not end it. The host's break ends every copy, without the break's sound and dust on a client. `[V]`
+`HitIntent`; the host judges the struck point to the pillar's body, within 300 cm of its mesh, since the origin is at its
+foot and it grows to 20 m `[?]` (the drill's high step has not run). Every other damage to its copy is refused
+(`coop/props/prop_damage_gate`), so an explosion only its own screen has does not end it. The host's break ends every copy,
+without the break's sound and dust on a client. `[V]`
 (`coop/dev/hexpillar_drill`, arms `play` and `join`; reds `hexpillar_red`, `births_red=host` and `births_red=brings`).
 
 ## Who owns what
