@@ -8,7 +8,8 @@
 //   - a guest's action 4 is cancelled and asked (family Snowball, HostRun): the host runs the body on its own snowball, so the
 //     snowman is the host's birth (coop/props/prop_act_snowman) and the snowball's end the host's destroy;
 //   - the size is an aspect (family SnowballSize): the machine that moves the snowball grows it, the host or the guest that rolls
-//     it, and tells it in steps of 0.01; the host judges a guest's report. A hit on any other copy leaves its size alone.
+//     it, and tells it in steps of 0.01; the host judges a guest's report, and clamps one that grew faster than the game's rule
+//     can. A hit on any other copy leaves its size alone.
 // A snowball of no element id is that player's own and runs the game's verbs. Game thread.
 
 #include "prop_act_kit.h"  // co-located private header
@@ -17,6 +18,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_act_families.h"
@@ -38,9 +40,11 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <algorithm>
 #include <cmath>
 #include <cstring>
 #include <optional>
+#include <unordered_map>
 
 namespace coop::prop_act_snowball {
 namespace {
@@ -65,7 +69,10 @@ constexpr uint8_t kAction = 4, kOpPress = 1;
 constexpr uint8_t kSizeKind = 24;                 // the size's state kind
 constexpr float kStep = 0.01f;                    // the size is told each time it passes one of these
 constexpr float kMinSize = 0.01f, kMaxSize = 100.f;
-constexpr float kReportGrowth = 0.5f;             // HOST: the most one report may add; a guest's reports come at each kStep
+// The game's rule: a hit on snow adds speed/500000 per second of frame time, speed being (the velocity of the roll) x (its spin,
+// degrees per second) / 2. The bound takes a generous 15 m/s rolled without slip (the mesh's radius is 50 uu at size 1) and
+// the engine's greatest spin.
+constexpr float kRollSpeed = 1500.0f, kRadiusAtOne = 50.0f, kMaxSpin = 3600.0f, kDegPerRad = 57.29578f;
 constexpr const char* kDeadPress = "a guest's snowman is refused by its own game, and its snowball goes on its copy alone";
 constexpr const char* kDeadHit = "each player's copy of a rolling snowball keeps a size of its own";
 
@@ -182,16 +189,59 @@ uint64_t SizeStep(const uint8_t* buf, uint8_t len) {
     return SizeFrom(buf, len, v) ? static_cast<uint64_t>(v / kStep) : 0u;
 }
 
+// The most size a ball of `size` gains in a second.
+float GrowthPerSecond(float size) {
+    const float spin = (std::min)(kMaxSpin, kRollSpeed / (kRadiusAtOne * size) * kDegPerRad);
+    return kRollSpeed * spin / 1000000.0f;
+}
+
+// HOST: the growth each rolled snowball may still be told, a budget over time of at most one second's worth, never per report.
+struct Growth {
+    float left = 0.f;
+    uint64_t atMs = 0;
+};
+std::unordered_map<uint32_t, Growth> g_growth;   // by eid
+
+// The part of `want` the ball's budget grants now.
+float TakeGrowth(uint32_t eid, float size, float want) {
+    const float rate = GrowthPerSecond(size);
+    const uint64_t at = N::NowMs();
+    Growth& g = g_growth[eid];
+    g.left = g.atMs == 0 ? rate : (std::min)(rate, g.left + rate * static_cast<float>(at - g.atMs) / 1000.0f);
+    g.atMs = at;
+    const float granted = (std::min)(want, g.left);
+    g.left -= granted;
+    return granted;
+}
+
 // HOST: a guest's report of the snowball it rolls: only its mover's, never smaller than the host's own beyond a step (only the
-// press takes size, and the host runs that), and no further ahead than a run of lost steps.
+// press takes size, and the host runs that), and a growth past the ball's budget is clamped, its sender told what stands.
 PF::Family::ReportVerdict AcceptReport(uint8_t slot, void* ball, uint8_t* buf, uint8_t len) {
     using Verdict = PF::Family::ReportVerdict;
     float v = 0.f;
     if (!K::IsKind(ball, kRoll) || !SizeFrom(buf, len, v)) return Verdict::Refused;
-    if (coop::prop_drive_host::ClientSyncerOf(EidOf(ball)) != slot && !coop::remote_prop::IsDrivenBy(ball, slot)) return Verdict::Refused;
+    const uint32_t eid = EidOf(ball);
+    if (coop::prop_drive_host::ClientSyncerOf(eid) != slot && !coop::remote_prop::IsDrivenBy(ball, slot)) return Verdict::Refused;
     const float now = E::GetActorScale3D(ball).X;
-    if (v < now - 2.f * kStep || v > now + kReportGrowth) return Verdict::Refused;
-    return E::SetActorScale3D(ball, ue_wrap::FVector{v, v, v}) ? Verdict::Relay : Verdict::Refused;
+    if (v < now - 2.f * kStep) return Verdict::Refused;
+    bool clamped = false;
+    if (v > now) {
+        const float want = v - now, granted = TakeGrowth(eid, now, want);
+        if (granted < want) {
+            clamped = true;
+            v = now + granted;
+            std::memcpy(buf, &v, sizeof(v));
+        }
+    }
+    if (!E::SetActorScale3D(ball, ue_wrap::FVector{v, v, v})) return Verdict::Refused;
+    if (clamped) {
+        static bool s_said = false;
+        if (!s_said) UE_LOGW("prop_act_snowball: HOST slot %u's snowball grew faster than the game's rule -- clamped to %.2f "
+                             "(said once)", static_cast<unsigned>(slot), v);
+        s_said = true;
+        coop::prop_act_state::SendStateTo(slot, ball, kSizeKind);   // the relay skips the sender
+    }
+    return Verdict::Relay;
 }
 
 struct Emit {
@@ -207,7 +257,10 @@ void SnapshotSize(void (*emit)(void* ctx, void* actor), void* ctx) {
     }, &e);
 }
 
-void OnDisconnect() { g_hitOn = nullptr; }
+void OnDisconnect() {
+    g_hitOn = nullptr;
+    g_growth.clear();
+}
 
 // ---- the registry's entries ----
 
