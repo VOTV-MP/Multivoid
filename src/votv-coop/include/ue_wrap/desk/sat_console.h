@@ -65,6 +65,10 @@ bool ConsumeInput(void* term);
 // The panel's own last step of entering a console: the terminal's Enter, which panel_SATconsole_C calls three frames after
 // it enters the interface (a drill that enters the interface itself makes the same call).
 bool CallEnter(void* term);
+// The terminal's own lookups of a name, as its commands make them: a server's (findServer) and a dish's (findDish),
+// the case not compared. Both read the terminal's panel, so it needs one. False also when the call cannot be made.
+bool FindsServer(void* term, const std::wstring& name);
+bool FindsDish(void* term, const std::wstring& name);
 
 // The panels, named by the placed actor's name, which the map gives every machine alike: a panel's
 // name, and this machine's panel of that name in the desk's list, or null.

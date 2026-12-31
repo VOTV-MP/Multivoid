@@ -79,6 +79,18 @@ bool IsTerminal(void* obj) {
 
 void* TerminalFn(void* term, const wchar_t* name) { return R::FindDispatchFunctionCached(R::ClassOf(term), name); }
 
+// findServer and findDish share a shape: the name in B, the answer in return.
+bool Finds(void* term, const wchar_t* lookup, const std::wstring& name) {
+    if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;
+    if (name.find(L'\0') != std::wstring::npos) return false;  // the game compares up to a zero alone, and no name holds one
+    ParamFrame f(TerminalFn(term, lookup));
+    if (!f.valid()) return false;
+    // The frame's string may point at our buffer for the call: a lookup only compares it.
+    FStringView v{const_cast<wchar_t*>(name.c_str()), static_cast<int32_t>(name.size() + 1),
+                  static_cast<int32_t>(name.size() + 1)};
+    return f.SetRaw(L"B", &v, sizeof(v)) && Call(term, f) && f.Get<bool>(L"return");
+}
+
 // The terminal, the atlas, the desk and the engine's text box and widget library are loaded, and again each time any is
 // listed anew (class_ready). The widget library's default object comes from the index. Refused, with the missing parts
 // named, when the terminal class lacks a member: no offset fallbacks, since a guessed offset would write into whatever lives
@@ -277,6 +289,9 @@ bool CallEnter(void* term) {
     ParamFrame f(TerminalFn(term, L"Enter"));
     return f.valid() && Call(term, f);
 }
+
+bool FindsServer(void* term, const std::wstring& name) { return Finds(term, L"findServer", name); }
+bool FindsDish(void* term, const std::wstring& name) { return Finds(term, L"findDish", name); }
 
 bool ConsumeInput(void* term) {
     if (!class_ready::IsReady(g_group) || !IsTerminal(term)) return false;

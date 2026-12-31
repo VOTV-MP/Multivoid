@@ -434,6 +434,21 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         AnswerRefused(slot, line, kErrLine);
         return;
     }
+    // A muted player's line goes to the others only when every word of it is the game's own: a command alone, or one
+    // whose argument names a server or a dish of this world. sd.cal alone prints the console's name, so that name must
+    // be a dish's. Any other line is answered to them alone. The lookups read the terminal's panel.
+    if (slot != 0 && s && !s_muteOff) {
+        std::wstring arg;
+        const T::Takes takes = T::ArgumentOf(line, arg);
+        bool usable = false;
+        if (takes == T::Takes::Dish) usable = SC::FindsDish(t->pin.Raw(), arg.empty() ? name : arg);
+        else if (arg.empty()) usable = true;
+        else if (takes == T::Takes::Server) usable = SC::FindsServer(t->pin.Raw(), arg);
+        if (!usable && coop::moderation::mute::RefuseLine(*s, slot)) {
+            AnswerRefused(slot, line, kErrLine);
+            return;
+        }
+    }
     if (spawns) ty.nextSpawnOk = now + kSpawnEvery;
     UE_LOGI("sat_console: HOST runs '%s' for slot %u at console '%ls' (dish %d)", ue_wrap::log::Text(Printable(line)).c_str(),
             static_cast<unsigned>(slot), used.c_str(), dish);

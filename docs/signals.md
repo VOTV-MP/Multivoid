@@ -324,8 +324,9 @@ own player included, and run on the host with the terminal's context: its dish o
 and the panel last used, which names the console. The host keeps a terminal of the game's own class
 for each console, never shown, and runs every line typed at that console there, so a command happens
 once, in the host's world, at its own console's dish and server, and its results cross by their own
-lanes. A muted player's line that the console does not know is answered to that player alone, who is told
-so (`console_drill`, its print part; red `sat_mute_off`). A console that is busy holds only itself: another console takes a line at the same time. One
+lanes. A muted player's line reaches the others only when every word of it is the game's own, a command with a real
+server's or dish's name included; any other is answered to that player alone, who is told so (`console_drill`, its print
+part; red `sat_mute_off`). A console that is busy holds only itself: another console takes a line at the same time. One
 player at a time uses a console: the occupancy claim is that console's, `sat_` and its panel's name
 (`coop/interactables/device_occupancy`), so a second player is refused with "<player> is using the
 SAT console <dish>" while players use different consoles at once. A long calibration that writes

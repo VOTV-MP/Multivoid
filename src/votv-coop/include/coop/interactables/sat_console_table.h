@@ -21,6 +21,13 @@ Runs Classify(const std::wstring& line);
 // nothing more. A muted player's line outside these is read by nobody.
 bool Known(const std::wstring& line);
 
+// What a command of the table takes from the words typed after it: nothing, a server's name or a dish's.
+enum class Takes { Nothing, Server, Dish };
+
+// What the command of a line the table knows takes, with the words typed for it in `arg`. `arg` is empty for a line
+// with no space, and for one the table matched as a whole name: a debug row, a print-only line.
+Takes ArgumentOf(const std::wstring& line, std::wstring& arg);
+
 // A host-run command that spawns into the shared world on every call, with no limit of its own (a gift
 // box, a rufus, a thiccfus): the host holds a typist to its own budget of these.
 bool SpawnsEveryCall(const std::wstring& line);

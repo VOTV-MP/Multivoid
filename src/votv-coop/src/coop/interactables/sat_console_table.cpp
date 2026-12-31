@@ -54,6 +54,11 @@ const wchar_t* const kPrintCommands[] = {
     L"impulse", L"noclip", L"sogga", L"sv.cheats", L"vargfren", L"debug help",
 };
 
+// The commands of kHostCommands that take a name of the world: a server's (the terminal's findServer), a dish's
+// (its findDish).
+const wchar_t* const kServerCommands[] = {L"sv.ping", L"sv.check", L"sv.upgrades"};
+const wchar_t* const kDishCommands[] = {L"sd.cal"};
+
 bool EqualsNoCase(const std::wstring& a, const wchar_t* b) {
     size_t i = 0;
     for (; i < a.size() && b[i]; ++i)
@@ -104,6 +109,16 @@ bool Known(const std::wstring& line) {
     std::wstring command, arg;
     Split(line, command, arg);
     return NamedForHost(command, arg) || Listed(line, kPrintCommands);
+}
+
+Takes ArgumentOf(const std::wstring& line, std::wstring& arg) {
+    std::wstring command, rest;
+    Split(line, command, rest);
+    const bool wholeName = line.find(L' ') == std::wstring::npos || Listed(line, kPrintCommands) ||
+                           (EqualsNoCase(command, L"debug") && Listed(rest, kHostDebugRows));
+    arg = wholeName ? std::wstring() : rest;
+    if (Listed(command, kServerCommands)) return Takes::Server;
+    return Listed(command, kDishCommands) ? Takes::Dish : Takes::Nothing;
 }
 
 bool SpawnsEveryCall(const std::wstring& line) {
