@@ -8,7 +8,7 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/props/bucket_internal.h"
+#include "bucket_internal.h"  // co-located private header (src tree, not include/)
 #include "coop/props/bucket_own_water.h"
 #include "coop/props/bucket_sync.h"
 #include "coop/props/prop_drive_host.h"
