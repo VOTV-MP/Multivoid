@@ -145,14 +145,16 @@ void Enter(Step step) {
     g_stepAt = Clock::now();
 }
 
-// HOST: a check a red can show; false once the run has ended. Without a red a FAIL ends it. With one, each FAIL is noted
-// and the run goes on, ending when every armed red was seen, or at a red's only check when it did not show.
+// HOST: a check a red can show; false once the run has ended. A FAIL no armed red can show ends it at once, so without a
+// red the first FAIL does. An armed red's FAIL is noted and the run goes on, ending when every armed red was seen, or at a
+// red's only check when it did not show.
 bool Judge(uint32_t shows, bool ok, const std::string& why) {
     const uint32_t armed = ArmedReds();
-    if (!armed) {
-        if (!ok) End(RV::Outcome::Fail, why);
-        return ok;
+    if (!ok && !(armed & shows)) {   // no red at all, or a fault no armed red accounts for
+        End(RV::Outcome::Fail, why);
+        return false;
     }
+    if (!armed) return true;
     if (!ok) {
         g_seen |= armed & shows;
         UE_LOGI("[RENAME-DRILL] a red run notes a FAIL: %s", why.c_str());
@@ -171,7 +173,7 @@ bool Judge(uint32_t shows, bool ok, const std::string& why) {
 // HOST, late arm: slot 1 is muted and then told to take a new name.
 void MuteOne(coop::net::Session& s) {
     const std::string id = s.ProvedGuidForSlot(1);
-    const long long until = coop::permissions::host::NowSeconds() + 3600;
+    const long long until = coop::permissions::host::NowSeconds() + 900;   // a run killed mid-way leaves it no longer
     if (id.empty() || MU::MuteOffline(id.c_str(), nullptr, until, "rename drill", "") != coop::moderation::ModResult::Done) {
         End(RV::Outcome::Invalid, "slot 1 could not be muted");
         return;
@@ -206,6 +208,11 @@ bool SlotOneIs(int n, const char* want) {
 }
 
 void HostTick(coop::net::Session& s) {
+    if (g_stepAt == Clock::time_point{}) g_stepAt = Clock::now();   // the wait for the peers' worlds is bound too
+    if (Clock::now() - g_stepAt > kStepBound) {
+        End(RV::Outcome::Invalid, "no end in 300 s of step " + std::to_string(static_cast<int>(g_step)));
+        return;
+    }
     if (g_step == Step::Ready) {
         if (!s.IsSlotWorldReady(1) || (ArmOf() == Arm::Trio && !s.IsSlotWorldReady(2))) return;
         if (ArmOf() == Arm::Late) {   // an earlier run that died left its mute in the store
@@ -214,10 +221,6 @@ void HostTick(coop::net::Session& s) {
         }
         DC::Say(HostWord(1));
         Enter(Step::ToldOne);
-        return;
-    }
-    if (Clock::now() - g_stepAt > kStepBound) {
-        End(RV::Outcome::Invalid, "no end in 300 s of step " + std::to_string(static_cast<int>(g_step)));
         return;
     }
     switch (g_step) {
@@ -250,7 +253,7 @@ void HostTick(coop::net::Session& s) {
         End(RV::Outcome::Pass, "three changes read alike by the host and slots 1 and 2; the clash became " + NameOf(1));
         return;
     case Step::ToldMuted: {   // slot 1's chat is refused now, so the host reads its own side
-        const bool waits = coop::player_handshake::NameWaits(1);
+        const bool waits = coop::player_handshake::NameWaitsFor(1) == coop::player_handshake::NameWait::Mute;
         const bool came = NameOf(1) != g_nameBefore;
         if (!waits && !came) return;
         if (!Judge(kRedGate, !came, "slot 1 is muted and its new name is in its row, '" + NameOf(1) + "'")) return;
@@ -267,11 +270,22 @@ void HostTick(coop::net::Session& s) {
         Lift();
         Enter(Step::Lifting);
         return;
-    case Step::Lifting:   // the held name goes out at its pace, its roster row ahead of the line that follows
+    case Step::Lifting: {   // the held name goes out at its pace, its roster row ahead of the line that follows
+        namespace PH = coop::player_handshake;
+        const PH::NameWait wait = PH::NameWaitsFor(1);
+        if (wait == PH::NameWait::Mute) {
+            End(RV::Outcome::Fail, "slot 1's new name is still held after its mute was lifted");
+            return;
+        }
+        if (wait == PH::NameWait::Nothing && NameOf(1) == g_nameBefore) {
+            End(RV::Outcome::Fail, "slot 1's held name was dropped at the lift: its row reads '" + NameOf(1) + "'");
+            return;
+        }
         if (NameOf(1) != kNameQuiet) return;
         DC::Say(HostWord(6));
         Enter(Step::ReadLifted);
         return;
+    }
     case Step::ReadLifted:
         if (!Agrees(2, "read lifted") || g_step == Step::Over) return;
         End(RV::Outcome::Pass,

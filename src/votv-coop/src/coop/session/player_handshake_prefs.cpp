@@ -340,7 +340,11 @@ void InstallNameHold(net::Session* session) {
     coop::roster_ledger::SubscribeMutedOnServer(&OnNameMute);
 }
 
-bool NameWaits(int slot) { return slot >= 1 && slot < net::kMaxPeers && g_pendingNick[slot].heldByMute; }
+NameWait NameWaitsFor(int slot) {
+    if (slot < 1 || slot >= net::kMaxPeers) return NameWait::Nothing;
+    const PendingNick& pend = g_pendingNick[slot];
+    return pend.heldByMute ? NameWait::Mute : pend.pace.Owed() ? NameWait::Pace : NameWait::Nothing;
+}
 
 namespace {
 int FamOf(net::ReliableKind kind) {

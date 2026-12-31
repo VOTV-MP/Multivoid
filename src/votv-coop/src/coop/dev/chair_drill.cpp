@@ -75,11 +75,12 @@ constexpr uint64_t kBoundMs = 180000;
 constexpr uint64_t kSteadyMs = 1500;
 constexpr float kBeforeCm = 170.f, kThereCm = 100.f, kSlackCm = 15.f;
 
-// The checks, in the order the host reaches them, and the reds each one can show.
+// The checks, in the order the host reaches them, and the reds each one can show. tell and show break the later looks too.
 enum class Check : uint8_t { Alone, JoinSee, GuestSit, Taken, Beside, GuestSees, StandSeen, FarAsk, Burst, Third, Hand, Count };
+constexpr uint32_t kBlind = CS::dev::kTell | CS::dev::kShow;
 constexpr uint32_t kShows[static_cast<int>(Check::Count)] = {
-    0, CS::dev::kJoin | CS::dev::kBind | CS::dev::kTell | CS::dev::kShow, CS::dev::kTell | CS::dev::kShow, CS::dev::kTaken, 0,
-    CS::dev::kShow, CS::dev::kStand, CS::dev::kReach, CS::dev::kPace, CS::dev::kBox, CS::dev::kHand};
+    0, CS::dev::kJoin | CS::dev::kBind | kBlind, kBlind, CS::dev::kTaken, 0, kBlind, CS::dev::kStand, CS::dev::kReach,
+    CS::dev::kPace, CS::dev::kBox | kBlind, CS::dev::kHand | CS::dev::kTell};
 
 enum class Step : int { Lay, Rest, Alone, Join, Arrive, GuestSit, Stand, Taken, Unseat, Beside, Sees, BothUp, FarRest,
                         FarAsk, Burst, BurstUp, Third, Hand, Answer };
@@ -162,8 +163,9 @@ std::string Names(uint32_t mask) {
     return names;
 }
 
-// HOST: one check's answer; false once the run has ended. Without a red the first FAIL ends it. With one, each FAIL is
-// noted, and the run ends when every armed red has been seen, or at the last check that could show one and did not.
+// HOST: one check's answer; false once the run has ended. A FAIL no armed red can show ends it at once, so without a red
+// the first FAIL does. An armed red's FAIL is noted, and the run ends when every armed red has been seen, or at the last
+// check that could show one and did not.
 bool Judge(Check c, bool ok, const char* fmt, ...) {
     char text[256] = {};
     va_list args;
@@ -171,11 +173,12 @@ bool Judge(Check c, bool ok, const char* fmt, ...) {
     std::vsnprintf(text, sizeof(text), fmt, args);
     va_end(args);
     const uint32_t armed = CS::dev::ArmedReds() | g_guestReds;
-    if (!armed) {
-        if (!ok) End(RV::Outcome::Fail, "%s", text);
-        return ok;
-    }
     const int at = static_cast<int>(c);
+    if (!ok && !(armed & kShows[at])) {   // no red at all, or a fault no armed red accounts for
+        End(RV::Outcome::Fail, "%s", text);
+        return false;
+    }
+    if (!armed) return true;
     if (!ok) {
         g_seen |= armed & kShows[at];
         UE_LOGI("[CHAIR-DRILL] a red run notes a FAIL: %s", text);
@@ -303,7 +306,7 @@ void HostTick(coop::net::Session& s) {
     uint32_t v = 0;
     switch (static_cast<Step>(g_step)) {
     case Step::Lay: {
-        if (!coop::host_world_settle::Settled()) return;
+        if (!coop::host_world_settle::Settled()) return Wait("the host's world did not settle");
         if (s.IsSlotWorldReady(1)) return End(RV::Outcome::Invalid, "slot 1 was in before the host had sat");
         if (!E::TryGetActorLocation(me, at)) return;
         void* const sofa = LayNear(me, at);

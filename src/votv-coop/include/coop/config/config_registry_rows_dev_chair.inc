@@ -10,5 +10,5 @@ CFG_STRING(chair_red, "chair_red", "dev", "off", "VOTVCOOP_CHAIR_RED", false,
     "copy seats nobody; tell (either), its sits reach nobody; show (either), a sitter's body is left standing; taken (host), a "
     "taken cushion seats another; stand (client), its stand is not told; reach (host), a far ask is granted; pace (host), an "
     "ask past the sender's pace is dropped; box (client), every seat is a prop's first; hand (host), a prop in another's hand "
-    "keeps its sitter. With any red the drill notes each FAIL and goes on, ending FAIL 'every red was seen', or INVALID naming "
-    "the red not seen.")
+    "keeps its sitter. With reds armed the drill notes each FAIL one of them can show and goes on, ending FAIL 'every red was "
+    "seen', or INVALID naming the red not seen; any other FAIL ends it at once.")
