@@ -568,7 +568,7 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy joins the brush list and takes its held state
         coop::miner_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a mining rig copy takes the state the host sent before it was here
         coop::chair_seat::OnBound(static_cast<uint32_t>(eid));  // a chair copy takes the players the host said sit on it
-        coop::physmods_ask::OnBound(static_cast<uint32_t>(eid), actor);  // a module let go at a desk slot is asked now
+        coop::physmods_ask::OnBound(static_cast<uint32_t>(eid), actor);  // a module let go at a module slot is asked now
         coop::bucket_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a bucket or bag copy takes the row the host sent before it was here
         coop::dingus_sync::OnBound(actor, key);  // a dingus copy under a found key goes quiet at its bind, on every role
         coop::bury_client::OnPropBound(static_cast<uint32_t>(eid), actor);  // a grab mound parked for this prop buries it, once

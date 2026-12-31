@@ -233,7 +233,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::kerfur_prop_adoption::OnClientWorldReady();  // drop the stale prop-kerfur pending set
                 coop::prop_act_state::OnClientWorldReady();  // the prop states held for the old world go
                 coop::hand_give::OnClientWorldReady();  // and the props waiting for a hand there
-                coop::physmods_sync::OnClientWorldReady();  // and the module asks and held desk slots
+                coop::physmods_sync::OnClientWorldReady();  // and the module asks and held module slots
                 coop::content_policy::offer::OnWorldReady();  // one of the facts the custom-content window waits for
                 coop::roomba_sync::OnClientWorldReady();  // the cleaners bound and the states held for the old world go
                 coop::peer_ragdoll_asset::PrepareForSession();  // the fallen peer's body asset: loaded, checked, patched and pinned for this world

@@ -24,6 +24,7 @@ struct Panel {
     bool (*takes)(uint8_t byte);
     void* (*component)(int i);         // the primitive a module is put into
     bool (*hot)();                     // an edit now would explode it
+    bool (*onScreen)(void* actor);     // a press on it goes to the screen the player looks at, not to a slot
     void (*sound)(void* component, bool in);
 };
 

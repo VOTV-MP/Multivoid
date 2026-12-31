@@ -289,7 +289,7 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
     }
     const ue_wrap::FVector  loc{p.locX, p.locY, p.locZ};
     const ue_wrap::FRotator rot{p.rotPitch, p.rotYaw, p.rotRoll};
-    // A module made here may touch a desk slot inside this spawn, before it has an id.
+    // A module made here may touch a module slot inside this spawn, before it has an id.
     const coop::physmods_judge::MakingModule making(ue_wrap::phys_mods::EnsureResolved() &&
                                                     ue_wrap::phys_mods::IsModuleClass(clsObj));
     void* actor = E::BeginDeferredSpawn(clsObj, loc, rot);

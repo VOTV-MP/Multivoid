@@ -280,12 +280,13 @@ another's eject leaves the unfreeze to that grab's own hold, which reaches the d
 lane: its first pose unfreezes the copy, and its release leaves the holder's flags
 ([props.md](props.md)). An insert ends the hold of whoever carried the drive in, so a late pose of it
 cannot pull the drive back out; a drive a conflicting line ejects is unfrozen with the eject, since
-no hold follows it. The desk's physical modules sit in slots, and a type
+no hold follows it. The desk's physical modules sit in slots, its radar panel's four among them, so the
+radar's colours, alarm, drawing, radius and sweep modules are every player's. A type
 may sit in more than one, so a plug and an unplug each name their slot. The host takes the module
 that is used: a client's game writes nothing and asks, naming the module's own prop for a plug and
-the slot with its type for an unplug. The host judges the ask on its own desk; it fills the slot and
+the slot with its type for an unplug. The host judges the ask on its own panel; it fills the slot and
 ends that prop, or empties the slot, makes the module and gives it to the asker's hand, and sends the
-whole array to every client, which plays the slot's sound. Every ask is answered, and a module that
+desk's and the radar's arrays to every client, which plays the slot's sound. Every ask is answered, and a module that
 touches a slot in the world is the host's game's to take (`coop/interactables/physmods_sync`,
 `physmods_ask`, `physmods_judge`) `[?]`. The four back plates over those slots are the host's: a
 client's unbolt or bolt, its take-off and its plate set back on its lid are refused and asked of the

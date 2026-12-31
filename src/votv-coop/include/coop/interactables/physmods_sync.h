@@ -1,11 +1,12 @@
-// coop/interactables/physmods_sync.h -- the desk's PHYSICAL MODULES (PhysModsState): the host takes the module
-// that is used.
+// coop/interactables/physmods_sync.h -- the PHYSICAL MODULES of the desk and of its radar panel (PhysModsState): the
+// host takes the module that is used.
 //
-// The slots' array is the host's. A client's game writes nothing: at the script gate its own plugInModule and E
+// The slots' arrays are the host's. A client's game writes nothing: at the script gate its own plug call and E
 // press are cancelled and asked of the host, naming the module's prop for a plug and the slot with its type for an
 // unplug. The host checks the ask, fills the slot and ends that very prop in one step, or empties the slot, makes
 // the module once and gives it to that hand. The host's own edits run in the game, and at their verbs' exit the
-// canonical array goes to every client, which adopts it, re-runs the desk's consumers and plays the slot's sound.
+// canonical array goes to every client, which adopts it, re-runs the panels' consumers and plays the slot's sound. The
+// wire numbers the desk's twelve slots and then the radar's four (physmods_shared.h).
 // The save load's setData is not an edit. A joiner gets the canonical array in the connect replay; a module not
 // plugged is a prop like any other. The client's half is physmods_ask.cpp, the host's judge physmods_judge.cpp.
 

@@ -162,6 +162,7 @@ bool PlugModuleInto(void* module, int slot, void* player) {
 }
 
 bool PressSlot(int slot, void* player) {
+    if (slot >= PM::kSlots) return player && PM::CallRadarPressSlot(player, slot - PM::kSlots);  // the radar's follow
     void* const desk = CD::Instance();
     return desk && player && PM::CallPressSlot(desk, player, slot);
 }

@@ -25,7 +25,6 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/script_gate.h"
-#include "ue_wrap/desk/analog_desk.h"  // LookingAtPanel
 #include "ue_wrap/desk/desk_press.h"  // Pressed
 #include "ue_wrap/desk/phys_mods.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -159,11 +158,10 @@ void DropForSlot(void* player, int slot) {
 
 }  // namespace
 
-sg::Verdict OnPlug(const sg::Call& call) {
+sg::Verdict OnPlug(void* module, void* component) {
     if (g_dropping >= 0) return sg::Verdict::Cancel;
     if (!PM::EnsureResolved()) return sg::Verdict::Run;
-    void* const module = PS::ObjectParam(call, L"holdActor");
-    const int slot = PS::SlotOfComponent(PS::ObjectParam(call, L"slot"));
+    const int slot = PS::SlotOfComponent(component);
     const PS::Panel* const panel = PS::PanelAt(slot);
     const uint8_t byte = PM::ModuleByte(module);
     uint8_t there = 0;
@@ -193,8 +191,7 @@ sg::Verdict OnPress(const sg::Call& call) {
     const PS::Panel* const panel = PS::PanelAt(slot);
     uint8_t byte = 0;
     // A press with a panel under the eye is that panel's; an empty slot and a hot panel are the game's.
-    if (!panel || ue_wrap::analog_desk::LookingAtPanel(call.object) >= 0 || !PS::ReadSlot(slot, byte) || !byte ||
-        panel->hot())
+    if (!panel || panel->onScreen(call.object) || !PS::ReadSlot(slot, byte) || !byte || panel->hot())
         return sg::Verdict::Run;
     if (!g_unplugAsked[slot]) {
         g_unplugAsked[slot] = Send(N::ModulesOp::UnplugAsk, slot, byte, 0);

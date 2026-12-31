@@ -569,7 +569,7 @@ enum class ReliableKind : uint16_t {
     // From the presser, relayed: deck playback play or stop, generation-guarded. PlayDeckEventPayload.
     PlayDeckEvent = 107,
 
-    // Client to host: an ask, to plug a module prop into a named desk slot or to take that slot's module out.
+    // Client to host: an ask, to plug a module prop into a named desk or radar slot or to take that slot's module out.
     // Host to all: the canonical array. Host to one client: the answer to its ask. PhysModsStatePayload.
     PhysModsState = 108,
 
@@ -6178,7 +6178,7 @@ struct PlayDeckEventPayload {
 };
 static_assert(sizeof(PlayDeckEventPayload) == 24, "PlayDeckEventPayload must be 24 bytes");
 
-// The desk modules lane (PhysModsState).
+// The modules lane (PhysModsState): the desk's slots and its radar panel's.
 enum class ModulesOp : uint8_t { PlugAsk = 0, UnplugAsk = 1, Canonical = 2, Answer = 3 };
 
 // The host's verdict on an ask. Gone and Filled say nothing to the player beyond the slot now seen.
@@ -6186,13 +6186,13 @@ enum class ModuleReason : uint8_t { Ok = 0, Gone, Filled, OutOfReach, Held, Busy
 
 struct PhysModsStatePayload {
     uint8_t op;         // 1 -- ModulesOp
-    uint8_t slot;       // 1 -- asks and answers: the desk slot; canonical: 0
+    uint8_t slot;       // 1 -- asks and answers: the slot, the desk's 0..11 then its radar's 12..15; canonical: 0
     uint8_t byte;       // 1 -- UnplugAsk: the module byte; Answer: the asked op; Canonical: 1 for a change (heard)
     uint8_t reason;     // 1 -- Answer: ModuleReason
     uint32_t eid;       // 4 -- PlugAsk: the module prop; Answer: that prop, or the module an unplug made (0 none)
-    uint8_t bytes[12];  // 12 -- Canonical: the slots' module bytes; else zero
+    uint8_t bytes[16];  // 16 -- Canonical: the slots' module bytes; else zero
 };
-static_assert(sizeof(PhysModsStatePayload) == 20, "PhysModsStatePayload must be 20 bytes");
+static_assert(sizeof(PhysModsStatePayload) == 24, "PhysModsStatePayload must be 24 bytes");
 
 // The steps of an oven's repair before its wiring (OvenProgressState): the oven by key, and a mask with
 // bits 0..3 for the top-left, top-right, bottom-left and bottom-right screws out and bit 4 for the lid off.

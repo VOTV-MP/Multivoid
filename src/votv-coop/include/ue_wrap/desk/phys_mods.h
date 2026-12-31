@@ -1,4 +1,4 @@
-// ue_wrap/desk/phys_mods.h -- engine access for the desk's PHYSICAL MODULES array. Principle-7
+// ue_wrap/desk/phys_mods.h -- engine access for the PHYSICAL MODULES of the desk and of its radar panel. Principle-7
 // engine-wrapper layer: no network logic; coop::physmods_sync drives the mirror through here.
 //
 // physMods is a TArray<TEnumAsByte<enum_physicalModules>> on AanalogDScreenTest_C, fixed at 12 slots
@@ -94,5 +94,23 @@ bool IsModuleAllowed(uint8_t byte);
 // byte... NOT AVAILABLE statically-cheap; instead the reverse map is built by
 // probing ClassForByte over the enum range once (cached). 0 = unknown.
 uint8_t ByteForClass(void* cls);
+
+// The radar panel (panel_radar_C, the desk's `radar`) holds four module slots of its own, `upgrades`, of the same enum:
+// setUpgSlot writes a module in and ends its prop, its actionOptionIndex unplugs, the desk's setData writes the array on
+// a save load, and updModules re-runs the consumers (the slot meshes, the radar's colours, alarm, drawing, radius and
+// sweep). No edit of it explodes. Each function below answers as the desk's does, for the radar's slot `i`.
+inline constexpr int kRadarSlots = 4;
+
+void* Radar();  // the desk's radar panel, or null
+bool ReadRadar(uint8_t out[kRadarSlots]);
+bool WriteRadar(const uint8_t in[kRadarSlots]);
+bool CallUpdRadarModules();
+bool IsRadarModuleAllowed(uint8_t byte);  // the radar's own allowedModules
+void* RadarSlotComponent(int i);
+bool CallRadarSoundPlug(const FVector& at, bool in);
+
+// A player's E on the radar's slot `i`: its getActionOptions with the player's hit on the slot, as the game asks first
+// and which names the slot, then the press. True when both dispatched. Game thread.
+bool CallRadarPressSlot(void* player, int i);
 
 }  // namespace ue_wrap::phys_mods

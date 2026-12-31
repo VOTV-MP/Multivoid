@@ -172,7 +172,7 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
   so it would take the disc through the same overlap the insert uses. A disc is therefore marked IN
   TRANSIT at its own spawn and no device swallows one on any peer while the mark holds. The disc
   itself travels as an ordinary prop birth, on the whitelist a client's fresh spawn needs to reach
-  the host at all. `[V]` A desk module is the host's: the host ends the plugged prop, and makes the one an unplug gives back
+  the host at all. `[V]` A desk or radar module is the host's: the host ends the plugged prop, and makes the one an unplug gives back
   at the asker's body and gives it to that hand. A client's own birth is listed only for a module no panel takes. `[?]`
   **A disc consumed by a host verb** (a client's `get_reports`, which the Omega answers by reading the hand and
   destroying the disc): the disc is not a world entity here. It travels with the command as its record; the host

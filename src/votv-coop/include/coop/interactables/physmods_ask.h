@@ -10,8 +10,8 @@ namespace ue_wrap::script_gate { struct Call; enum class Verdict : uint8_t; }
 
 namespace coop::physmods_ask {
 
-// A connected client's plugInModule and actionOptionIndex, at their entry.
-ue_wrap::script_gate::Verdict OnPlug(const ue_wrap::script_gate::Call& call);
+// A connected client's plug call (`module` into the slot `component`) and its actionOptionIndex, at their entry.
+ue_wrap::script_gate::Verdict OnPlug(void* module, void* component);
 ue_wrap::script_gate::Verdict OnPress(const ue_wrap::script_gate::Call& call);
 
 // A prop bound to its element id here (the prop mirror funnel): a module let go at a slot is asked now.

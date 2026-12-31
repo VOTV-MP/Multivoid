@@ -304,7 +304,7 @@ bool Clear(coop::net::Session& s, void* me) {
     return !HandByte(me);
 }
 
-// One of the host's words: true once it is done. `slot` is left the desk slot the report speaks of.
+// One of the host's words: true once it is done. `slot` is left the wire slot the report speaks of.
 bool Do(coop::net::Session& s, void* me, Word word, uint32_t value, int& slot) {
     slot = static_cast<int>(value & 0xFFu);
     const uint32_t high = value >> 8;

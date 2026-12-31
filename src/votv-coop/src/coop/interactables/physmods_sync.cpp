@@ -1,5 +1,5 @@
-// coop/interactables/physmods_sync.cpp -- see coop/interactables/physmods_sync.h. The panels, the watches on the
-// desk's two verbs, the canonical array and the join.
+// coop/interactables/physmods_sync.cpp -- see coop/interactables/physmods_sync.h. The panels, the watches on each
+// panel's two verbs, the canonical array and the join.
 
 #include "coop/interactables/physmods_sync.h"
 
@@ -10,6 +10,7 @@
 #include "coop/interactables/physmods_shared.h"
 #include "coop/net/session.h"
 
+#include "ue_wrap/desk/analog_desk.h"  // LookingAtPanel
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/phys_mods.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -34,12 +35,12 @@ using Clock = std::chrono::steady_clock;
 
 std::atomic<N::Session*> g_session{nullptr};
 
-// The parked canonical's wait for the desk instance: nothing announces its placing, so it is read once a second.
+// The parked canonical's wait for the desk and its radar: nothing announces their placing, so they are read once a second.
 constexpr auto kParkedRetry = std::chrono::milliseconds(1000);
 Clock::time_point g_nextParkedTry{};
 
-// A canonical array that arrived before the desk resolved (a joiner's replay
-// racing its world load) parks here and applies at resolve.
+// A canonical array that arrived before every panel could take it (a joiner's replay
+// racing its world load) parks here and applies when they can.
 uint8_t g_pendingCanon[kWireSlots] = {};
 bool    g_havePendingCanon = false;
 
@@ -78,10 +79,42 @@ void DeskSound(void* component, bool in) {
     PM::CallSoundPlug(ue_wrap::engine::GetComponentLocation(component), in);
 }
 
+bool DeskOnScreen(void* desk) { return ue_wrap::analog_desk::LookingAtPanel(desk) >= 0; }
+
+bool RadarRead(uint8_t* out) { return PM::EnsureResolved() && PM::ReadRadar(out); }
+
+bool RadarWrite(const uint8_t* in) {
+    coop::desk_snd_fx::ScopedWireApply guard;
+    return PM::WriteRadar(in);
+}
+
+void RadarRepaint(const uint8_t* /*before*/, const uint8_t* /*now*/) {
+    coop::desk_snd_fx::ScopedWireApply guard;
+    PM::CallUpdRadarModules();
+}
+
+bool RadarHot() { return false; }
+bool RadarOnScreen(void* /*radar*/) { return false; }
+
+void RadarSound(void* component, bool in) {
+    PM::CallRadarSoundPlug(ue_wrap::engine::GetComponentLocation(component), in);
+}
+
+// The desk's row is first: the cap label reads the start of the wire array as the desk's.
 constexpr Panel kPanels[] = {
-    {0, PM::kSlots, &DeskRead, &DeskWrite, &DeskRepaint, &PM::IsModuleAllowed, &DeskComponent, &PM::IsHot, &DeskSound},
+    {0, PM::kSlots, &DeskRead, &DeskWrite, &DeskRepaint, &PM::IsModuleAllowed, &DeskComponent, &PM::IsHot, &DeskOnScreen,
+     &DeskSound},
+    {PM::kSlots, PM::kRadarSlots, &RadarRead, &RadarWrite, &RadarRepaint, &PM::IsRadarModuleAllowed,
+     &PM::RadarSlotComponent, &RadarHot, &RadarOnScreen, &RadarSound},
 };
-static_assert(PM::kSlots <= kWireSlots, "the canonical array holds every panel's slots");
+static_assert(PM::kSlots + PM::kRadarSlots == kWireSlots, "the canonical array holds every panel's slots");
+
+// Every panel's array in wire order. False when one does not read.
+bool ReadPanels(uint8_t* out) {
+    for (const Panel& panel : kPanels)
+        if (!panel.read(out + panel.first)) return false;
+    return true;
+}
 
 bool AdoptCanonical(const uint8_t* bytes, bool live) {
     bool all = true;
@@ -102,26 +135,30 @@ bool AdoptCanonical(const uint8_t* bytes, bool live) {
 }
 
 // ---- the watches ---------------------------------------------------------------------------------------------------
-// The edits from play are the desk's two verbs that write the array (its ubergraph's control flow):
-// plugInModule, a module into an empty slot, which the in-hand use (playerUsedOn) and a module dropped
-// onto a slot (the slots' overlap events) both run; and actionOptionIndex, the E press, whose one write
-// is the unplug: the slot's module is reborn into the hand and the slot goes to 0. playerHitWith is an
-// empty body on the desk. setData writes the array wholesale on a save load and is not an edit, so a
-// joiner's load sends nothing; nor are this lane's own applies, which write the array and run
-// updPhysMods, never a verb. A connected client's verb is judged at its entry (physmods_ask). The host's
-// runs: its body snapshots the array at entry, and a change sends the canonical at exit. Neither verb runs
-// the other; a module reborn onto a slot's trigger would plug inside the press, so after a send every
-// enclosing body's snapshot moves to the array as sent, and a change is sent once.
+// The edits from play are each panel's two verbs that write its array (its ubergraph's control flow): the
+// plug (the desk's plugInModule, the radar's setUpgSlot), a module into an empty slot, which the in-hand use
+// (playerUsedOn) and a module dropped onto a slot (the slots' overlap events) both run; and
+// actionOptionIndex, the E press, whose one write is the unplug: the slot's module is reborn into the hand
+// and the slot goes to 0. setData writes the arrays wholesale on a save load and is not an edit, so a
+// joiner's load sends nothing; nor are this lane's own applies, which write an array and run its consumers,
+// never a verb. A connected client's verb is judged at its entry (physmods_ask). The host's runs: its body
+// snapshots every array at entry, and a change sends the canonical at exit. Neither verb runs the other; a
+// module reborn onto a slot's trigger would plug inside the press, so after a send every enclosing body's
+// snapshot moves to the arrays as sent, and a change is sent once.
 UE_FACT_FN(kRowPlugInModule, "physmods_sync", L"analogDScreenTest_C", L"plugInModule", Declared);
 UE_FACT_FN(kRowActionOptionIndex, "physmods_sync", L"analogDScreenTest_C", L"actionOptionIndex", Declared);
+UE_FACT_FN(kRowRadarSetUpgSlot, "physmods_sync", L"panel_radar_C", L"setUpgSlot", Declared);
+UE_FACT_FN(kRowRadarActionOptionIndex, "physmods_sync", L"panel_radar_C", L"actionOptionIndex", Declared);
 constexpr int kTagPlug  = 0x504C5547;  // 'PLUG'
 constexpr int kTagPress = 0x50505253;  // 'PPRS'
+constexpr int kTagRadarPlug  = 0x52504C47;  // 'RPLG'
+constexpr int kTagRadarPress = 0x52505253;  // 'RPRS'
 bool g_watchTried = false;
 
 struct InFlight {
     int     depth;  // the body's place on the gate's chain of watched bodies
     void*   stack;
-    uint8_t before[PM::kSlots];
+    uint8_t before[kWireSlots];
 };
 std::vector<InFlight> g_inFlight;  // game thread only
 
@@ -132,20 +169,26 @@ void DropFrom(int depth) {
     while (!g_inFlight.empty() && g_inFlight.back().depth >= depth) g_inFlight.pop_back();
 }
 
+// A plug call's slot component; the two panels name their parameters differently.
+void* PluggedInto(const sg::Call& call) { return ObjectParam(call, call.tag == kTagPlug ? L"slot" : L"slotComponent"); }
+
 sg::Verdict OnEditPre(const sg::Call& call) {
     auto* s = g_session.load(std::memory_order_acquire);
+    const bool plug = call.tag == kTagPlug || call.tag == kTagRadarPlug;
     if (s && s->role() == N::Role::Client) {
         if (!s->connected()) return sg::Verdict::Run;
-        return call.tag == kTagPlug ? coop::physmods_ask::OnPlug(call) : coop::physmods_ask::OnPress(call);
+        if (!plug) return coop::physmods_ask::OnPress(call);
+        return coop::physmods_ask::OnPlug(ObjectParam(call, call.tag == kTagPlug ? L"holdActor" : L"upgrade"),
+                                          PluggedInto(call));
     }
-    if (call.tag == kTagPlug) {
-        const int slot = SlotOfComponent(ObjectParam(call, L"slot"));
+    if (plug) {
+        const int slot = SlotOfComponent(PluggedInto(call));
         if (slot >= 0) ++g_plugCalls[slot];
         if (coop::physmods_judge::MakingModule::Active()) return sg::Verdict::Cancel;
     }
     DropFrom(call.depth);
     InFlight f{call.depth, call.stack, {}};
-    if (DeskRead(f.before)) g_inFlight.push_back(f);
+    if (ReadPanels(f.before)) g_inFlight.push_back(f);
     return sg::Verdict::Run;
 }
 
@@ -153,15 +196,15 @@ void OnEditPost(const sg::Call& call) {
     DropFrom(call.depth + 1);
     if (g_inFlight.empty() || g_inFlight.back().depth != call.depth || g_inFlight.back().stack != call.stack)
         return;  // its entry read no array
-    uint8_t before[PM::kSlots];
-    std::memcpy(before, g_inFlight.back().before, PM::kSlots);
+    uint8_t before[kWireSlots];
+    std::memcpy(before, g_inFlight.back().before, kWireSlots);
     g_inFlight.pop_back();
-    uint8_t live[PM::kSlots];
-    if (!PM::ReadArray(live) || std::memcmp(before, live, PM::kSlots) == 0) return;
+    uint8_t live[kWireSlots] = {};
+    if (!ReadPanels(live) || std::memcmp(before, live, kWireSlots) == 0) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (s && s->connected()) SendCanonical(-1, true);
     RepaintCapLabelIfModuleChanged(before, live);
-    for (InFlight& outer : g_inFlight) std::memcpy(outer.before, live, PM::kSlots);
+    for (InFlight& outer : g_inFlight) std::memcpy(outer.before, live, kWireSlots);
 }
 
 }  // namespace
@@ -211,8 +254,12 @@ void SendCanonical(int onlySlot, bool live) {
     N::PhysModsStatePayload p{};
     p.op = static_cast<uint8_t>(N::ModulesOp::Canonical);
     p.byte = live ? 1 : 0;
-    for (const Panel& panel : kPanels)
-        if (!panel.read(p.bytes + panel.first)) return;
+    if (!ReadPanels(p.bytes)) {
+        static bool said = false;
+        if (!said) UE_LOGW("physmods: a panel's module array does not read -- no canonical is sent");
+        said = true;
+        return;
+    }
     if (onlySlot >= 0)
         s->SendReliableToSlot(onlySlot, N::ReliableKind::PhysModsState, &p, sizeof(p));
     else
@@ -225,11 +272,13 @@ void Install(N::Session* session) {
     g_watchTried = true;
     const bool plug = sg::WatchName(kRowPlugInModule, kTagPlug, &OnEditPre, &OnEditPost);
     const bool press = sg::WatchName(kRowActionOptionIndex, kTagPress, &OnEditPre, &OnEditPost);
-    if (plug && press)
-        UE_LOGI("physmods_sync: the plug-in and press watches are registered");
+    const bool radarPlug = sg::WatchName(kRowRadarSetUpgSlot, kTagRadarPlug, &OnEditPre, &OnEditPost);
+    const bool radarPress = sg::WatchName(kRowRadarActionOptionIndex, kTagRadarPress, &OnEditPre, &OnEditPost);
+    if (plug && press && radarPlug && radarPress)
+        UE_LOGI("physmods_sync: the plug-in and press watches of the desk and its radar are registered");
     else
-        UE_LOGE("physmods_sync: a watch was refused (plug=%d press=%d) -- a client's module edit runs on the client", plug ? 1 : 0,
-                press ? 1 : 0);
+        UE_LOGE("physmods_sync: a watch was refused (desk plug=%d press=%d, radar plug=%d press=%d) -- a client's module "
+                "edit runs on the client", plug ? 1 : 0, press ? 1 : 0, radarPlug ? 1 : 0, radarPress ? 1 : 0);
 }
 
 void Tick() {
@@ -242,11 +291,9 @@ void Tick() {
     if (now < g_nextParkedTry) return;
     g_nextParkedTry = now + kParkedRetry;
     if (!PM::EnsureResolved() || !CD::Instance()) return;
+    if (!AdoptCanonical(g_pendingCanon, false)) return;  // a panel is not there yet: the next try writes both again
     g_havePendingCanon = false;
-    if (AdoptCanonical(g_pendingCanon, false))
-        UE_LOGI("physmods: parked canonical applied at desk resolve");
-    else
-        UE_LOGW("physmods: parked canonical not written at desk resolve (WriteArray refused it)");
+    UE_LOGI("physmods: parked canonical applied");
 }
 
 void OnPhysMods(const N::PhysModsStatePayload& p, uint8_t senderSlot) {
@@ -269,15 +316,16 @@ void OnPhysMods(const N::PhysModsStatePayload& p, uint8_t senderSlot) {
         return;
     }
     if (op != N::ModulesOp::Canonical) return;
-    if (!PM::EnsureResolved() || !CD::Instance()) {
-        std::memcpy(g_pendingCanon, p.bytes, kWireSlots);
-        g_havePendingCanon = true;
-        UE_LOGI("physmods: canonical parked (desk unresolved)");
+    // A client's own verbs write nothing, so adopting the canonical eats nothing. One that a panel did not take (the
+    // desk or its radar is not there yet) is parked whole, the newest in place of an older one.
+    if (PM::EnsureResolved() && CD::Instance() && AdoptCanonical(p.bytes, p.byte != 0)) {
+        g_havePendingCanon = false;
+        if ((g_adopted % 8) == 1) UE_LOGI("physmods: canonical adopted (n=%llu)", (unsigned long long)g_adopted);
         return;
     }
-    // A client's own verbs write nothing, so adopting the canonical eats nothing.
-    if (AdoptCanonical(p.bytes, p.byte != 0) && (g_adopted % 8) == 1)
-        UE_LOGI("physmods: canonical adopted (n=%llu)", (unsigned long long)g_adopted);
+    if (!g_havePendingCanon) UE_LOGI("physmods: canonical parked, a panel is not there yet");
+    std::memcpy(g_pendingCanon, p.bytes, kWireSlots);
+    g_havePendingCanon = true;
 }
 
 void QueueConnectBroadcastForSlot(int slot) {
