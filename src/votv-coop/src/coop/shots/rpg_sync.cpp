@@ -1,4 +1,6 @@
 // The gun owns the aim particle and the firing peer owns its simulated rockets. Host judgement gates display only.
+// MTA relays only a projectile's birth (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:2953-3015) and lets each
+// client fly it. A rocket steered by its shooter cannot be flown elsewhere, so its pose is streamed, as MTA streams a ped's.
 #include "coop/shots/rpg_sync.h"
 #include "coop/dev/rpg_guidance_drill.h"
 #include "coop/dev/rpg_hardening_drill.h"
@@ -278,6 +280,8 @@ void SampleOwn(net::Session& session, uint64_t now) {
     if (now < g_nextSampleMs) return;
     g_nextSampleMs = now + static_cast<uint64_t>(coop::net::RpgWire::SampleIntervalMs(session));
     const bool host = session.role() == net::Role::Host;
+    // A rocket's end is found by this sample's walk of the registry, not by a destroy listener (coop/element/death_seam):
+    // the sample walks the flying rockets for their places anyway while one flies.
     if (registry::WatchingRpgs()) {
         uint16_t retired[registry::kCap];
         const size_t n = registry::TakeRetiredRpgs(retired, registry::kCap);
@@ -290,6 +294,8 @@ void SampleOwn(net::Session& session, uint64_t now) {
 
     OwnFlight frame;
     registry::VisitFlyingRpgs(&SampleRocket, &frame);
+    // Read at each sample: the launcher's tick writes the aim point and nothing announces it. The laser's switch is read
+    // with it.
     bool visible = false;
     FVector point{};
     void* launcher = hand_item::LocalHandActor();
