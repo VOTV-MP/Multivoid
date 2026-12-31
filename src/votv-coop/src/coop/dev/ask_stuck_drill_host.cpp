@@ -155,6 +155,7 @@ void Hold(coop::net::Session& session) {
     case Arm::PauseSignals:  // the pause arms tick in their own unit too
     case Arm::PauseMails:
     case Arm::PauseHost:
+    case Arm::PauseRejoin:
     case Arm::Off:
         break;
     }
@@ -176,6 +177,7 @@ bool CauseHappened(coop::net::Session& session) {
     case Arm::PauseSignals:
     case Arm::PauseMails:
     case Arm::PauseHost:
+    case Arm::PauseRejoin:
     case Arm::Off:         break;
     }
     return false;
@@ -361,6 +363,7 @@ void HostLetGo(coop::net::Session* session) {
     case Arm::PauseSignals:
     case Arm::PauseMails:
     case Arm::PauseHost:
+    case Arm::PauseRejoin:
     case Arm::Off:
         break;
     }

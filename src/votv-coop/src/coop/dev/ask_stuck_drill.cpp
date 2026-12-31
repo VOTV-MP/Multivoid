@@ -62,6 +62,8 @@ const char* Text(detail::Miss m) {
         "rows still waited after the hold was let go",
         "the game did not delete a row the drill made",
         "the refused row was not taken back here",
+        "the waiting rows never came to the guest that joined again",
+        "the signal lane's poll never ran",
     };
     static_assert(sizeof(kText) / sizeof(kText[0]) == static_cast<size_t>(detail::Miss::Count));
     const auto i = static_cast<size_t>(m);
@@ -76,7 +78,7 @@ Arm CurrentArm() {
     static const Arm arm = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::ask_stuck_drill);
         for (Arm a : {Arm::Ready, Arm::Reservation, Arm::Body, Arm::Contents, Arm::Gate, Arm::Again, Arm::Swap,
-                      Arm::Turns, Arm::Switches, Arm::PauseSignals, Arm::PauseMails, Arm::PauseHost})
+                      Arm::Turns, Arm::Switches, Arm::PauseSignals, Arm::PauseMails, Arm::PauseHost, Arm::PauseRejoin})
             if (v == ArmName(a)) return a;
         return Arm::Off;
     }();
@@ -97,6 +99,7 @@ const char* ArmName(Arm arm) {
     case Arm::PauseSignals: return "pause_signals";
     case Arm::PauseMails:  return "pause_mails";
     case Arm::PauseHost:   return "pause_host";
+    case Arm::PauseRejoin: return "pause_rejoin";
     case Arm::Off:         break;
     }
     return "off";
@@ -211,9 +214,12 @@ void Tick(coop::net::Session* session) {
 }
 
 void OnNoSession(coop::net::Session& session) {
-    if (!detail::ManySessions(detail::CurrentArm()) || g_over) return;
+    const detail::Arm arm = detail::CurrentArm();
+    const bool rejoins = arm == detail::Arm::PauseRejoin;
+    if ((!detail::ManySessions(arm) && !rejoins) || g_over) return;
     g_session = &session;
-    detail::AgainNoSession(session);
+    if (rejoins) detail::PauseNoSession();
+    else detail::AgainNoSession(session);
 }
 
 void OnDisconnect() {
@@ -227,6 +233,8 @@ void OnDisconnect() {
     }
     // A session that still runs: a host's last guest has left. The arm that waits for that keeps its steps and hold.
     if (g_session && g_session->running() && detail::PauseGuestGone()) return;
+    // pause_rejoin's guest keeps its steps over its own session's end, to join the same host again.
+    if (detail::PauseGuestRejoins()) return;
     detail::HostLetGo(g_session);
     detail::HostReset();
     detail::GuestReset();

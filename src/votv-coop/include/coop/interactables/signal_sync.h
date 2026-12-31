@@ -52,6 +52,11 @@ size_t HeldDeletes();
 uint64_t RowsEverWaited();
 // The rows this process's poll has broadcast as new, over all its sessions. Game thread.
 uint64_t AppendsSent();
+// The polls that left no row of the list unsent, over the process: once it rises, what the list held is on the wire.
+// Game thread.
+uint64_t PollsSent();
+// The pen's lines this process has sent to joiners, rows and deletes, over all its sessions. Game thread.
+size_t LinesForwarded();
 
 // The hash that names the row standing at `index` on every peer: the one it was sent under, which the game's own copy of the row
 // may not hash to on this one; its own content's when it was not received. 0 when there is no such row. Game thread.

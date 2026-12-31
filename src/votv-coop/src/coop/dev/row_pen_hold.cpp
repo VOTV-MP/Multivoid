@@ -33,6 +33,11 @@ bool EdgeOffRed() {
     return on;
 }
 
+bool ForwardOffRed() {
+    static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::row_pen_forward_off);
+    return on;
+}
+
 bool NotNowRed() {
     static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::row_pen_not_now);
     return on;

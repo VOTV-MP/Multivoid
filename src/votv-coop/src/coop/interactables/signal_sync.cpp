@@ -47,6 +47,8 @@ bool g_primed = false;
 uint32_t g_nextSeq = 1;
 Clock::time_point g_nextPoll{};
 uint64_t g_appendsSent = 0;   // rows the poll broadcast as new, over all sessions
+uint64_t g_pollsSent = 0;     // polls that left no row of the list unsent, over the process
+size_t g_linesForwarded = 0;  // the pen's lines sent to joiners, over the process
 
 // An incoming row waits while the lane is unsettled, or while a drill holds it there.
 bool Unsettled() {
@@ -342,6 +344,10 @@ uint64_t RowsEverWaited() { return g_pen.EverParked(); }
 
 uint64_t AppendsSent() { return g_appendsSent; }
 
+uint64_t PollsSent() { return g_pollsSent; }
+
+size_t LinesForwarded() { return g_linesForwarded; }
+
 void SetRowAppliedListener(void (*fn)()) { g_rowApplied = fn; }
 
 uint64_t RowIdentity(int32_t index) {
@@ -360,9 +366,11 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     if (!IsHostRole()) return;
     auto* s = g_session.load(std::memory_order_acquire);
     if (!g_seeder.SeedForSlot(s, peerSlot)) return;
+    if (coop::dev::row_pen_hold::ForwardOffRed()) return;   // [dev] the red: the joiner gets none of the pen's lines
     // This runs in the drain case that marks the slot ready: every line in the pen came before it, none goes twice.
     Forward fwd{s, peerSlot, coop::players::RowAuthorOf(static_cast<uint8_t>(peerSlot)), 0, 0};
     g_pen.ForEachParked(g_pen.Parked(), &ForwardParked, &fwd);
+    g_linesForwarded += static_cast<size_t>(fwd.appends + fwd.deletes);
     if (fwd.appends || fwd.deletes)
         UE_LOGI("signal_sync: seed slot=%d +%d/-%d lines from the pen", peerSlot, fwd.appends, fwd.deletes);
 }
@@ -508,6 +516,7 @@ void Tick() {
     g_pen.RetryDeletes(&ApplyDeleteByHash);
 
     if (s->connected() && CanSend()) {
+        bool refused = false;
         for (size_t i = 0; i < g_shadow.size(); ++i) {
             ShadowRow& srow = g_shadow[i];
             if (srow.sent) continue;
@@ -524,10 +533,14 @@ void Tick() {
                 srow.sent = true;
                 continue;
             }
-            if (!SendRowBlob(s, r)) break;  // refused with a live audience: retry next poll
+            if (!SendRowBlob(s, r)) {   // refused with a live audience: retry next poll
+                refused = true;
+                break;
+            }
             ++g_appendsSent;
             srow.sent = true;
         }
+        if (!refused) ++g_pollsSent;
     }
 }
 

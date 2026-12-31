@@ -17,8 +17,9 @@
 
 // `pause_signals`, `pause_mails` and `pause_host` hold a lane's incoming rows on one peer while the other makes
 // hundreds of them: once 256 wait, the guest's takes must still be answered, and once let go the rows that stand must be
-// the ones made and not deleted or refused (ask_stuck_drill_pause.cpp). `again` also saves three signals in the host's
-// loaded slot and says what the signal lane sent as new after the load.
+// the ones made and not deleted or refused (ask_stuck_drill_pause.cpp). `pause_rejoin` is `pause_host` with the guest
+// joining the host again while the rows wait, which must reach it once each. `again` also saves three signals in the
+// host's loaded slot and says what the signal lane sent as new after the load.
 
 namespace coop::net { class Session; }
 
@@ -30,13 +31,13 @@ void Install();
 // Every frame, ahead of the take judge's tick: the host's and the guest's steps. Game thread; a latched read when off.
 void Tick(coop::net::Session* session);
 
-// Every frame no session runs: an arm of many sessions loads the next world and hosts it, or dials the host.
-// Game thread; a latched read otherwise.
+// Every frame no session runs: an arm of many sessions loads the next world and hosts it, or dials the host; so does
+// `pause_rejoin`'s guest. Game thread; a latched read otherwise.
 void OnNoSession(coop::net::Session& session);
 
 // The session ended, or a host's last guest left: every cause is let go and the drill goes back to its first step,
-// except an arm of many sessions, which goes on, and `pause_host` when its guest leaves on the host's word, which keeps
-// its steps and hold. Game thread.
+// except an arm of many sessions, which goes on, and `pause_host` and `pause_rejoin` when the guest leaves on the
+// host's word: the host keeps its steps and hold, and `pause_rejoin`'s guest its steps. Game thread.
 void OnDisconnect();
 
 }  // namespace coop::dev::ask_stuck_drill

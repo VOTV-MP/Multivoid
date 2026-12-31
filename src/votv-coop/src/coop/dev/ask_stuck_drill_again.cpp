@@ -361,6 +361,16 @@ void OnGuestDeparted(int slot, const std::string&) {
 
 }  // namespace
 
+void DialTheHost(uint64_t& nextMs, int& dials) {
+    if (WI::CurrentWorldKind() != WI::WorldKind::Other || coop::join_progress::Active() || Now() < nextMs) return;
+    nextMs = Now() + kDialEveryMs;
+    const std::string addr =
+        coop::config::ResolveString(::coop::config_registry::rows::net_peer) + ":" +
+        std::to_string(coop::config::ResolveInt(::coop::config_registry::rows::net_port));
+    const bool accepted = coop::session_manager::ConnectDirect(addr);
+    Fact("guest: dialling %s (dial %d, accepted=%d)", ue_wrap::log::Addr(addr).c_str(), ++dials, accepted ? 1 : 0);
+}
+
 void AgainInstall() {
     if (CurrentArm() == Arm::Turns) coop::net_pump::SubscribeSlotDeparted(&OnGuestDeparted);
 }
@@ -522,16 +532,7 @@ void AgainNoSession(coop::net::Session& session) {
     if (g_session > 1 && !HostsSession(g_session)) {
         if (g_guest == Guest::Done) return;   // its part is over
         if (Now() - g_dialingSinceMs > kJoinBoundMs) return InvalidHere(Miss::NeverJoinedAgain);
-        if (WI::CurrentWorldKind() != WI::WorldKind::Other || coop::join_progress::Active() || Now() < g_nextDialMs)
-            return;
-        g_nextDialMs = Now() + kDialEveryMs;
-        const std::string addr =
-            coop::config::ResolveString(::coop::config_registry::rows::net_peer) + ":" +
-            std::to_string(coop::config::ResolveInt(::coop::config_registry::rows::net_port));
-        const bool accepted = coop::session_manager::ConnectDirect(addr);
-        Fact("guest: dialling %s (dial %d, accepted=%d)", ue_wrap::log::Addr(addr).c_str(), ++g_dials,
-             accepted ? 1 : 0);
-        return;
+        return DialTheHost(g_nextDialMs, g_dials);
     }
     switch (g_host) {
     case Host::Menu:

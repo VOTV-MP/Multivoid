@@ -3,7 +3,8 @@
 // so the rows keep their place in every expansion of the list. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(ask_stuck_drill, "ask_stuck_drill", "dev", "off",
-    "off|ready|reservation|body|contents|gate|again|swap|turns|switches|pause_signals|pause_mails|pause_host",
+    "off|ready|reservation|body|contents|gate|again|swap|turns|switches|pause_signals|pause_mails|pause_host|"
+    "pause_rejoin",
     "VOTVCOOP_ASK_STUCK_DRILL",
     "Drill, which host-side cause leaves a guest's asks to take without an answer; set on BOTH peers, to the same value. "
     "The host puts six crowbars in front of the guest, the guest pockets one, then asks for four more while the cause is "
@@ -26,13 +27,19 @@ CFG_ENUM(ask_stuck_drill, "ask_stuck_drill", "dev", "off",
     "and PASS is nothing left waiting with rows 2..299 here once each. pause_host: the host holds its signal lane, the "
     "guest makes 257 signals, the last two equal, and takes when the host says so; the host refuses the 257th and has "
     "the guest delete it, the guest leaves, the host lets go alone, and PASS is rows 1..256 there once each. "
-    "row_pen_edge_off is the red of pause_host. again also saves three signals in the host's "
+    "row_pen_edge_off is the red of pause_host. pause_rejoin: as pause_host until the guest leaves; the host keeps the "
+    "rows, the guest joins it again and waits for rows 1..256 once each, the host lets go, and PASS is both lists "
+    "still 1..256 once each; row_pen_forward_off is its red. again also saves three signals in the host's "
     "loaded slot before it leaves, and the host says what its lane sent as new after the load. Ends on rig: "
     "VERDICT ask-stuck PASS|FAIL|INVALID. On a fresh host world: it MUTATES it.")
 CFG_FLAG(row_pen_edge_off, "row_pen_edge_off", "dev", false, "VOTVCOOP_ROW_PEN_EDGE_OFF",
     "Developer red arm of the ask drill's pause_host: never set (HOST). 1 makes the signal lane clear its pen when the "
     "host's last guest leaves too, as at a session's end, so the guest's rows are lost and the arm must FAIL with "
     "\"0 rows here\".")
+CFG_FLAG(row_pen_forward_off, "row_pen_forward_off", "dev", false, "VOTVCOOP_ROW_PEN_FORWARD_OFF",
+    "Developer red arm of the ask drill's pause_rejoin: never set (HOST). 1 makes the signal lane forward none of its "
+    "pen's lines to a joiner, so the guest that joins again gets none of the waiting rows and the arm must FAIL with "
+    "\"the lines were not forwarded\".")
 CFG_FLAG(row_pen_not_now, "row_pen_not_now", "dev", false, "VOTVCOOP_ROW_PEN_NOT_NOW",
     "Developer red arm of the hostile drill's signal_park: never set (HOST). 1 makes the signal lane answer \"not now\" "
     "where the game refused a row, so the refused row waits in the lane and the drill must FAIL with "
