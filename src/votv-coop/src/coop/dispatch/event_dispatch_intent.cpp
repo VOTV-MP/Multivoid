@@ -30,7 +30,7 @@
 #include "coop/props/remover_request.h"  // CLIENT->HOST the tool gun's remover; HOST->CLIENT its answer
 #include "coop/items/broom_stroke.h"
 #include "coop/comms/ping.h"  // CLIENT->HOST mark a spot; HOST->CLIENTS the mark
-#include "coop/world/rod_strike.h"  // CLIENT->HOST where a guest's lightning rod struck
+#include "coop/world/rod_strike.h"  // CLIENT->HOST the line a guest used its lightning rod along
 #include "coop/world/explosion_request.h"  // CLIENT->HOST a shot and an explosion request, strictly checked and queued
 #include "coop/props/prop_act_fire_ask.h"  // CLIENT->HOST a light on a salt rocket, judged and performed on the host
 #include "coop/props/trash_channel.h"
@@ -269,7 +269,7 @@ bool HandleIntentEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::RodStrikeAsk: {
-        // CLIENT->HOST: where this client's lightning rod struck. Never relayed; coop/world/rod_strike judges it.
+        // CLIENT->HOST: the line this client used its lightning rod along. Never relayed; coop/world/rod_strike judges it.
         net::RodStrikeAskPayload p{};
         if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
             msg.payloadLen != sizeof(p)) {

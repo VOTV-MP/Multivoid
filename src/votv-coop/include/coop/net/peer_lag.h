@@ -31,6 +31,12 @@ inline constexpr float kMaxRttMs        = 1000.0f;
 inline constexpr float kMaxPlayerSpeedCmS = 4000.0f;
 inline constexpr float kMaxCarSpeedCmS    = 3000.0f;
 
+// A session's measured round trip as a bound is widened by it: kUnmeasuredRttMs before its first sample, at most kMaxRttMs.
+inline float BoundedRttMs(int sessionRttMs) {
+    const float ms = sessionRttMs < 0 ? kUnmeasuredRttMs : static_cast<float>(sessionRttMs);
+    return ms > kMaxRttMs ? kMaxRttMs : ms;
+}
+
 inline float Dist(const ue_wrap::FVector& a, const float b[3]) {
     const float dx = a.X - b[0], dy = a.Y - b[1], dz = a.Z - b[2];
     return std::sqrt(dx * dx + dy * dy + dz * dz);

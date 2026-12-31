@@ -49,9 +49,7 @@ constexpr float kStickyReachCm = 20000.0f;
 
 float RttMs(uint8_t slot) {
     coop::net::Session* s = SessionPtr();
-    const int rtt = s ? s->rttMsForSlot(slot) : -1;
-    const float ms = rtt < 0 ? PL::kUnmeasuredRttMs : static_cast<float>(rtt);
-    return ms > PL::kMaxRttMs ? PL::kMaxRttMs : ms;
+    return PL::BoundedRttMs(s ? s->rttMsForSlot(slot) : -1);
 }
 
 // The slot's puppet and its location, or null.

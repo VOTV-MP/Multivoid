@@ -64,7 +64,7 @@ graphs, so the script-body gate watches the strike's own begin play on both role
 (`coop/world/weather_lightning`). The host sends where its begin play put it. On a client every
 strike, the host's copy or one the client's own game bore, begins with the game's two switches for
 a strike's damage and blast written (`ue_wrap/world/lightning_strike`), so it is bolt, light,
-sound and flash only; the client takes the blast once, from the host's explosion `[?]`. A guest's lightning rod asks the host to strike where it did (`coop/world/rod_strike`) `[V]` by `rod_strike_drill`. The outside
+sound and flash only; the client takes the blast once, from the host's explosion `[?]`. A guest's lightning rod names the camera it was used from, and the host runs the rod's line itself and bears the strike where it lands (`coop/world/rod_strike`) `[?]` (the rod drill has not run against this). The outside
 church's roll that throws a storm's strikes is the host's too, and it is thrown around one player
 picked per roll, so the rate stays one world's (`coop/world/storm_target`); a client's own roll is
 refused `[?]`. A player in a visited map (the backrooms) is not picked, and with no player in the
@@ -499,7 +499,7 @@ and taken by each peer; a client's press on a crop takes and sends the ask, the 
 |---|---|---|
 | `ClockPose` (stream), `SkyState` | the host to all | the clock and the day number; the dome, the moon, the eye and the black hole |
 | `WeatherState`, `LightningStrike`, `RedSky`, `BadSun` | the host to all | the state fields; a strike location; the red sky's edge; whether a Bad Sun exists |
-| `FireflySpawn`; `RodStrikeAsk` | each peer, relayed; a client to the host | one spawn; where its lightning rod struck |
+| `FireflySpawn`; `RodStrikeAsk` | each peer, relayed; a client to the host | one spawn; the place and forward its lightning rod was used from |
 | `EventFire`, `EventSnapshot`, `EventCue` | the host to all; the host to one joiner; the host to all | a fired row; an in-flight event; an emitter cue |
 | `WorldActorSpawn`, `WorldActorDestroy`, `WorldActorPose` (stream) | the host to all | an event actor's birth with scale and blob; its death; full-rotation poses |
 | `PyramidGather` | the host to all | the gather commit |
@@ -545,6 +545,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | A joiner's UFO copy starts its flight from the beginning, so it trails the host's by the time the UFO had flown | `[?]` `coop/world/ufo_sync` |
 | Trigger-volume fires (a bed event, a scare a player walks into) run per peer, as the single-player design intends | `[V]` by design, not a gap |
 | A strike a client's own game bears (a zeus bolt, the lightning tool, the stolas protection volume) is a show for that client alone: it does no damage there and no other player sees it | `[?]` `coop/world/weather_lightning` |
+| A guest's own lightning rod bolt is its game's alone: where a prop or a body stands elsewhere on the host, the host's strike lands elsewhere, and the guest is not shown it | `[?]` `coop/world/rod_strike` |
 | Only the pyramid and the alarm have had the one-event-at-a-time pass; every other event rides the generic lanes on the per-row replay policy | `[V]` `coop/world/event_fire_sync`, the replay allowlist |
 
 ## Code map

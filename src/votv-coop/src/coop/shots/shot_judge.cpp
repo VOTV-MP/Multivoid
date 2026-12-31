@@ -165,9 +165,7 @@ void SayRefused(uint8_t slot, SlotState& st, uint16_t seq, const char* why) {
 
 float RttMs(uint8_t slot) {
     coop::net::Session* s = SessionPtr();
-    const int rtt = s ? s->rttMsForSlot(slot) : -1;
-    const float ms = rtt < 0 ? PL::kUnmeasuredRttMs : static_cast<float>(rtt);
-    return ms > PL::kMaxRttMs ? PL::kMaxRttMs : ms;
+    return PL::BoundedRttMs(s ? s->rttMsForSlot(slot) : -1);
 }
 
 // The slot's puppet's location, or false when it has none to read.

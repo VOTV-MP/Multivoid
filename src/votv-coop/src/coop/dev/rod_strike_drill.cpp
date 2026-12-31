@@ -10,6 +10,8 @@
 #include "coop/dev/drill_hand.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/world/explosion_sync.h"
 #include "coop/world/rod_strike.h"
 #include "harness/autotest.h"  // IsClientRole
@@ -19,11 +21,13 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/lightning_strike.h"
 
+#include <cmath>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -46,10 +50,13 @@ using ue_wrap::FVector;
 UE_FACT_FN(kRowStrikeBeginPlay, "dev.rod_strike_drill", L"lightningStrike_C", L"ReceiveBeginPlay", Declared);
 constexpr int kWatchTag = 0x524F4444;  // 'RODD'
 
-constexpr int   kDecideS = 10;    // the host's word on an ask that was sent, long past its budget
-constexpr float kSameCm = 200.f;  // the host's trace from the guest's place meets the same ground
+constexpr int   kDecideS = 10;    // the bound of the host's word on an ask that was sent, long past its budget
+constexpr float kSameCm = 200.f;  // the host's run of the guest's line meets the same ground
 constexpr int   kBurst = 16;
 constexpr int   kBurstMost = 14;  // the queue's eight, the burst's four, and what a second gives back
+constexpr float kFarCm = 6000.f;  // a forged strike lands this far from both players at least: its blast reaches 25 m
+constexpr float kAimCos = 0.99619f;  // the host's newest aim of the guest is within 5 degrees of the asked one
+constexpr float kDegToRad = 3.14159265358979f / 180.f;
 
 std::vector<FVector> g_strikes;  // where each strike of this world began, in order; game thread
 
@@ -98,28 +105,32 @@ std::string Fire() {
     if (!aimed) return Bad("no floor in sight to aim the rod at");
     RD::Settle();
     size_t before = 0;
+    uint32_t asked = 0;
     bool pressed = false;
     TU::OnGT([&] {
         TU::Heal();
         before = g_strikes.size();
+        asked = RS::Read().asked;
         pressed = RD::PressFire();
     });
     if (!pressed) return Bad("the fire key's handlers did not run");
     FVector at{};
+    bool sent = false;  // the ask goes out inside the strike's own begin play, so it is counted once the strike is seen
     if (!TU::Poll("the rod's own strike", kDecideS, [&] {
             if (g_strikes.size() <= before) return false;
             at = g_strikes[before];
+            sent = RS::Read().asked > asked;
             return true;
         }))
         return Bad("the rod struck nothing");
-    return Ok(RD::Vec(at) + " " + std::to_string(before));
+    return Ok(RD::Vec(at) + " " + std::to_string(before) + (sent ? " 1" : " 0"));
 }
 
 // `n` asks in one call, past the guest's own rod.
 std::string Forge(std::istringstream& in) {
     int n = 0;
     N::RodStrikeAskPayload p{};
-    in >> n >> p.loc[0] >> p.loc[1] >> p.loc[2];
+    in >> n >> p.origin[0] >> p.origin[1] >> p.origin[2] >> p.dir[0] >> p.dir[1] >> p.dir[2];
     int sent = 0;
     TU::OnGT([&] {
         for (int i = 0; i < n; ++i)
@@ -153,16 +164,23 @@ bool LegStrike(std::string& facts) {
     if (!RD::Cmd("take prop_lightningRod_C")) return false;
     size_t before = 0;
     uint32_t blasts = 0;
+    RS::Counts base;
     TU::OnGT([&] {
         before = g_strikes.size();
         blasts = coop::explosion_sync::GetCounters().captured;
+        base = RS::Read();
     });
     if (!RD::Cmd("fire", reply)) return false;
     std::istringstream in(reply);
     FVector seen{}, at{};
     size_t guestBefore = 0, guestNow = 0;
-    if (!(in >> seen.X >> seen.Y >> seen.Z >> guestBefore)) {
+    int asked = 0;
+    if (!(in >> seen.X >> seen.Y >> seen.Z >> guestBefore >> asked)) {
         TU::Invalid("the guest's strike did not read: '%hs'", reply.c_str());
+        return false;
+    }
+    if (!asked) {
+        TU::Fail("the guest's rod struck at %hs and asked the host nothing", RD::Vec(seen).c_str());
         return false;
     }
     const auto strikesThere = [&] {
@@ -171,8 +189,23 @@ bool LegStrike(std::string& facts) {
             if (RD::Dist(g_strikes[i], seen) <= kSameCm) at = g_strikes[i], ++n;
         return n;
     };
-    if (!TU::Poll("the host's strike", kDecideS, [&] { return strikesThere() > 0; })) {
-        TU::Fail("the guest's strike at %hs never came in the host's world", RD::Vec(seen).c_str());
+    size_t there = 0;
+    bool refused = false;
+    float elsewhere = -1.f;
+    if (!TU::Poll("the host's word on the ask", kDecideS, [&] {
+            const RS::Counts now = RS::Read();
+            there = strikesThere();
+            refused = now.refused > base.refused;
+            // The host counts a strike after it has borne it, so a counted one that is not here stands elsewhere.
+            if (!there && now.made > base.made && g_strikes.size() > before) elsewhere = RD::Dist(g_strikes.back(), seen);
+            return there > 0 || refused || elsewhere >= 0.f;
+        })) {
+        TU::Invalid("the host never judged the guest's ask");
+        return false;
+    }
+    if (!there) {
+        if (refused) TU::Fail("the host refused the guest's ask");
+        else TU::Fail("the host's strike came %.0f cm from the guest's", elsewhere);
         return false;
     }
     RD::Settle(20);
@@ -197,18 +230,61 @@ bool LegStrike(std::string& facts) {
     return true;
 }
 
-// A point in the air some way off: a strike there harms no one.
-std::string Sky() {
-    FVector at = RD::Ahead(RD::H().feet, RD::H().yaw, 5000.f);
-    at.Z += 3000.f;
-    return RD::Vec(at);
+// The line a forged ask names: from the eye of the guest's puppet, far from both players where it ends.
+struct Line {
+    FVector origin{}, dir{};
+};
+
+// The first of sixteen bearings from the guest's stand, at a slight down pitch and then shallower ones, whose line, traced
+// as the lane traces it, ends far enough from both players for a strike there to harm no one.
+bool PickLine(Line& out) {
+    bool found = false;
+    TU::OnGT([&] {
+        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+        FVector eye{}, guest{}, host{};
+        if (!rp || !rp->valid() || !rp->TryGetEyePosition(eye) || !rp->TryGetLocation(guest) ||
+            !ue_wrap::engine::TryGetActorLocation(RD::LocalPlayer(), host))
+            return;
+        for (const float pitch : {-5.f, -2.f, 0.f}) {
+            for (int step = 0; step < 16 && !found; ++step) {
+                const float yaw = (RD::H().yaw + 22.5f * step) * kDegToRad;
+                const float cp = std::cos(pitch * kDegToRad);
+                const FVector dir{cp * std::cos(yaw), cp * std::sin(yaw), std::sin(pitch * kDegToRad)};
+                ue_wrap::trace::Hit hit;
+                if (coop::rod_strike::TraceLine(1, eye, dir, hit) && hit.blocked && RD::Dist(hit.point, host) >= kFarCm &&
+                    RD::Dist(hit.point, guest) >= kFarCm) {
+                    out = {eye, dir};
+                    found = true;
+                }
+            }
+        }
+    });
+    if (!found) TU::Invalid("no line from the guest's eye ends 60 m or more from both players");
+    return found;
+}
+
+// The guest turns to look along `dir` from `origin`, and the host's newest aim of it follows.
+bool TurnGuest(const FVector& origin, const FVector& dir) {
+    const FVector at{origin.X + dir.X * 10000.f, origin.Y + dir.Y * 10000.f, origin.Z + dir.Z * 10000.f};
+    if (!RD::Cmd("look " + RD::Vec(at))) return false;
+    if (TU::Poll("the host to see the guest's aim", kDecideS, [&] {
+            coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
+            if (!rp || !rp->valid()) return false;
+            const FVector aim = rp->GetLatestAimDirection();
+            return aim.X * dir.X + aim.Y * dir.Y + aim.Z * dir.Z >= kAimCos;
+        }))
+        return true;
+    TU::Invalid("the host never saw the guest look where it was turned");
+    return false;
 }
 
 // `n` asks sent past the guest's rod, each made or refused.
-bool Judged(int n, const std::string& at, RS::Counts& out) {
+bool Judged(int n, const Line& line, RS::Counts& out) {
     RS::Counts before, now;
     TU::OnGT([&] { before = RS::Read(); });
-    if (!RD::Cmd(TU::Text("forge %d ", n) + at)) return false;
+    if (!RD::Cmd(TU::Text("forge %d %.2f %.2f %.2f %.5f %.5f %.5f", n, line.origin.X, line.origin.Y, line.origin.Z,
+                          line.dir.X, line.dir.Y, line.dir.Z)))
+        return false;
     const auto done = [&] {
         now = RS::Read();
         return now.made + now.refused - before.made - before.refused >= static_cast<uint32_t>(n);
@@ -222,9 +298,14 @@ bool Judged(int n, const std::string& at, RS::Counts& out) {
     return true;
 }
 
-bool LegRefused(const char* item, const std::string& at, std::string& facts) {
+// One forged ask the host must refuse, the guest holding `item` and looking along the line it names, or with `away` the
+// other way from it.
+bool LegRefused(const char* item, bool away, std::string& facts) {
+    Line line;
     RS::Counts c;
-    if (!RD::Cmd(std::string("take ") + item) || !Judged(1, at, c)) return false;
+    if (!RD::Cmd(std::string("take ") + item) || !PickLine(line)) return false;
+    const FVector look = away ? FVector{-line.dir.X, -line.dir.Y, line.dir.Z} : line.dir;
+    if (!TurnGuest(line.origin, look) || !Judged(1, line, c)) return false;
     if (c.made) {
         TU::Fail("the host made a strike it must refuse");
         return false;
@@ -233,12 +314,15 @@ bool LegRefused(const char* item, const std::string& at, std::string& facts) {
     return true;
 }
 
-bool LegNoTool(std::string& facts) { return LegRefused("prop_crowbar_C", Sky(), facts); }
-bool LegBelow(std::string& facts) { return LegRefused("prop_lightningRod_C", "0 0 -40000", facts); }
+bool LegNoTool(std::string& facts) { return LegRefused("prop_crowbar_C", false, facts); }
+bool LegAside(std::string& facts) { return LegRefused("prop_lightningRod_C", true, facts); }
 
 bool LegBurst(std::string& facts) {
+    Line line;
     RS::Counts c;
-    if (!RD::Cmd("take prop_lightningRod_C") || !Judged(kBurst, Sky(), c)) return false;
+    if (!RD::Cmd("take prop_lightningRod_C") || !PickLine(line) || !TurnGuest(line.origin, line.dir) ||
+        !Judged(kBurst, line, c))
+        return false;
     if (c.made < 1 || c.made > kBurstMost) {
         TU::Fail("of %d asks at once the host made %u, expected 1 to %d", kBurst, c.made, kBurstMost);
         return false;
@@ -260,7 +344,7 @@ struct Leg {
     const char* name;
     bool (*run)(std::string& facts);
 };
-const Leg kLegs[] = {{"strike", &LegStrike}, {"notool", &LegNoTool}, {"below", &LegBelow}, {"burst", &LegBurst},
+const Leg kLegs[] = {{"strike", &LegStrike}, {"notool", &LegNoTool}, {"aside", &LegAside}, {"burst", &LegBurst},
                      {"third", &LegThird}};
 
 bool Run(const Leg& leg) {
