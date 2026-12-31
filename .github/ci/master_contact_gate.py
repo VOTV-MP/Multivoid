@@ -52,9 +52,10 @@ ROOT = pathlib.Path(__file__).resolve().parents[2]
 # is downstream of an action the player took; see b349de42's message for the
 # lane-by-lane reasoning.
 ALLOWED_HTTP = {
-    # `/v1/host/challenge` is the nonce a create signs: the same host action as `/v1/host`, one call
-    # earlier, so it is sent only when the player hosts through a master.
-    "coop/net/lobby_announcer.cpp": {"/v1/host/challenge", "/v1/host", "/v1/heartbeat", "/v1/visibility", "/v1/leave"},
+    "coop/net/lobby_announcer.cpp": {"/v1/heartbeat", "/v1/visibility", "/v1/leave"},
+    # The create of a lobby, made only when the player hosts through a master (and by that lobby's own
+    # re-announce). `/v1/host/challenge` is the nonce the create signs, the same action one call earlier.
+    "coop/net/lobby_create.cpp": {"/v1/host/challenge", "/v1/host"},
     # `/v1/code/renew` is the host's New code button on the Players page: the host asked for it, and it is the running
     # lobby's own request, as the heartbeat is.
     "coop/net/lobby_announcer_code.cpp": {"/v1/code/renew"},
