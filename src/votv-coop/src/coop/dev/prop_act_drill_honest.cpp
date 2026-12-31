@@ -12,7 +12,6 @@
 #include "coop/dev/flashlight_setup.h"
 #include "coop/element/registry.h"
 #include "coop/props/prop_act_host.h"
-#include "coop/props/prop_act_request.h"
 #include "coop/props/host_spawn_watcher.h"
 #include "coop/props/prop_food_sync.h"
 #include "coop/props/remote_prop.h"
@@ -58,9 +57,7 @@ constexpr const wchar_t* kMre     = L"/Game/objects/prop_food_mre.prop_food_mre_
 constexpr const wchar_t* kKit     = L"/Game/objects/prop_medkit_pack.prop_medkit_pack_C";
 constexpr const wchar_t* kPills   = L"/Game/objects/prop_sleeppills.prop_sleeppills_C";
 constexpr const wchar_t* kBatts   = L"/Game/objects/prop_batts.prop_batts_C";
-constexpr const wchar_t* kSoap    = L"/Game/objects/prop_food_soap.prop_food_soap_C";
 constexpr const wchar_t* kPlush   = L"/Game/objects/prop_eriePlush.prop_eriePlush_C";
-constexpr const wchar_t* kSponge  = L"/Game/objects/prop_sponge.prop_sponge_C";
 constexpr const wchar_t* kDingus  = L"/Game/objects/prop_dingus.prop_dingus_C";
 constexpr const wchar_t* kMreAB   = L"/Game/objects/prop_food_mre_AB.prop_food_mre_AB_C";
 constexpr const wchar_t* kBin     = L"/Game/objects/prop_openContainer_wastebasket.prop_openContainer_wastebasket_C";
@@ -106,25 +103,6 @@ bool WriteField(R::InstanceOffset& field, void* obj, T value) {
 const char* SetTwoUses(void*, void* mirror) {
     static R::InstanceOffset sUses{L"uses"};
     return WriteField<int32_t>(sUses, mirror, 2) ? nullptr : "the copy's uses could not be written";
-}
-
-// The soap's last use on a dry sponge in the hand: this client spawns its own sponge and holds it natively (no request,
-// since a client's own spawn is its own), writes the hand's sponge dry and the soap copy to one use.
-const char* SetUpSoap(void* player, void* mirror) {
-    static R::InstanceOffset sSpongeSoap{L"soapAmount"};
-    static R::InstanceOffset sSoapAmount{L"soapAmount"};
-    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kSponge);
-    FVector at{};
-    if (!cls || !E::TryGetActorLocation(player, at)) return "the sponge class did not load or the player's place is unread";
-    void* const sponge = E::SpawnActor(cls, {at.X, at.Y, at.Z + 60.f});
-    bool collected = false;
-    if (!sponge || !E::CallMainPlayerHoldObject(player, sponge, collected) || !collected)
-        return "this client's own sponge could not be spawned and held";
-    if (coop::prop_act_request::dev::PendingId() != 0) return "the hold of this client's own sponge opened a request";
-    E::MainPlayerGrabState hand{};
-    if (!E::ReadMainPlayerGrabState(player, hand) || !hand.holdingActor) return "the hand holds no sponge";
-    if (!WriteField<float>(sSpongeSoap, hand.holdingActor, 0.f)) return "the sponge's soapAmount could not be written";
-    return WriteField<int32_t>(sSoapAmount, mirror, 1) ? nullptr : "the soap copy's soapAmount could not be written";
 }
 
 // The batteries' press reads the asker's own flashlight. A plain one, no crank one, with its charge topped: the press puts
@@ -314,7 +292,6 @@ constexpr Row kRows[] = {
     {"eat last use", kFood,    L"prop_food_C",        Verb::Use,    Ends::Gone,      &SetLastUse},
     {"mre",          kMre,     L"prop_food_mre_C",    Verb::Use,    Ends::Unpacked,  nullptr, Target::Host, true, false,
      nullptr, nullptr, false, PAH::Tally::kCount, &PoisonMre, nullptr, true},
-    {"soap",         kSoap,    L"prop_food_soap_C",   Verb::Soap,   Ends::Gone,      &SetUpSoap},
     {"pills",        kPills,   L"prop_sleeppills_C",  Verb::Use,    Ends::Gone,      nullptr},
     // The plush offers no option, so its last use is asked and refused. Then the classes the judge reads by their own
     // data: a food subclass, a loaded bin, a prop the client drags, and last a frozen heavy prop (its hold leaves a

@@ -2,6 +2,8 @@
 
 #include "coop/dev/notebook_drill.h"
 
+#include "notebook_drill_detail.h"  // what the two files share (src-local)
+
 #include "coop/comms/chat_feed.h"
 #include "coop/comms/chat_sync.h"
 #include "coop/config/config.h"
@@ -92,12 +94,13 @@ constexpr uint64_t kSeenBoundMs      = 120000;  // CLIENT: the host's notebook a
 constexpr uint64_t kClientLegBoundMs = 480000;  // HOST: the client's walk (300 s) and its press; OBSERVER: the same
 constexpr uint64_t kLegBoundMs       = 60000;   // one change crossing, or the other peer's word
 
-enum class Mode : uint8_t { Off, Run, Rejoin, Red };
+enum class Mode : uint8_t { Off, Run, Rejoin, Red, Drop, DropRed };
 
 Mode ModeOf() {
     static const Mode mode = [] {
         const std::string v = coop::config::ResolveString(::coop::config_registry::rows::notebook_drill);
-        return v == "run" ? Mode::Run : v == "rejoin" ? Mode::Rejoin : v == "red" ? Mode::Red : Mode::Off;
+        return v == "run" ? Mode::Run : v == "rejoin" ? Mode::Rejoin : v == "red" ? Mode::Red
+             : v == "drop" ? Mode::Drop : v == "drop_red" ? Mode::DropRed : Mode::Off;
     }();
     return mode;
 }
@@ -660,17 +663,24 @@ void ClientTick() {
 
 }  // namespace
 
+namespace detail {
+
+const char* DropBook(void* player, void** out) { return SpawnBook(player, out); }
+
+}  // namespace detail
+
 void Tick(coop::net::Session* s) {
-    if (ModeOf() == Mode::Off || !s) return;
-    if (s->role() == coop::net::Role::Host) {
-        if (s->running()) HostTick(*s);
-    } else if (s->connected()) {
-        ClientTick();
-    }
+    const Mode mode = ModeOf();
+    if (mode == Mode::Off || !s) return;
+    if (s->role() == coop::net::Role::Host ? !s->running() : !s->connected()) return;
+    if (mode == Mode::Drop || mode == Mode::DropRed) return detail::DropArmTick(*s, mode == Mode::DropRed);
+    if (s->role() == coop::net::Role::Host) HostTick(*s);
+    else ClientTick();
 }
 
 void OnDisconnect() {
     if (ModeOf() == Mode::Off) return;
+    detail::DropArmReset();
     if (g_walk && g_walk->state.load() == 0) D::CancelBackgroundWalk(*g_walk);
     g_walk.reset();
     g_c = CStep::Arm;

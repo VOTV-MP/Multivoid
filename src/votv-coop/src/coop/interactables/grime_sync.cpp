@@ -15,6 +15,7 @@
 #include "coop/interactables/grime_decal_host.h"
 #include "coop/interactables/grime_decal_wire.h"
 #include "coop/interactables/grime_judge.h"
+#include "coop/interactables/washer_reach.h"
 #include "coop/net/session.h"
 #include "coop/player/item_activate.h"  // HashClassName
 
@@ -202,6 +203,7 @@ float g_before = 0.f;
 
 sg::Verdict OnLowerPre(const sg::Call& call) {
     g_lowering = nullptr;
+    if (IsClient() && call.object && G::IsGrime(call.object) && coop::washer_reach::IsHostsDrop(call)) return sg::Verdict::Cancel;
     if (call.object && G::IsGrime(call.object) && G::ReadProcess(call.object, g_before)) {
         g_lowering = call.object;
         // The body carries the judge's scope bit: on a client a destroy the seam holds inside it is told from any other by

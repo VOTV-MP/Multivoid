@@ -11,6 +11,7 @@
 #pragma once
 
 #include "coop/interactables/atv_sync_internal.h"
+#include "ue_wrap/core/types.h"
 
 // Forward-declared rather than including protocol.h: this header needs only the NAME for a
 // by-const-ref parameter, and protocol.h is the tree's largest constants header.
@@ -37,5 +38,24 @@ struct Counters {
     unsigned long long slowSteps = 0;   // steps of the whole rig after a slow author
 };
 Counters ReadCounters();
+
+// What only the eject drill reads (coop/dev/atv_eject_drill): the checks of one mirrored ATV whose author is parked, one
+// per packet of its author.
+namespace dev {
+
+struct RestCheck {
+    uint32_t seq = 0;          // checks since the watch began
+    uint32_t places = 0;       // re-places since the watch began
+    bool     placed = false;   // the last check put the rig back on the author's pose
+    bool     pastEpisode = false;  // the last check came after the episode of re-places ran out
+    bool     spent = false;    // the episode's re-places are all used
+    float    distCm = 0.f;     // how far the copy stood from the author's pose at the last check, before any re-place
+    ue_wrap::FVector at;       // the author's pose at the last check
+    ue_wrap::FRotator rot;
+};
+void WatchRest(const void* actor);   // null stops
+RestCheck LastRestCheck();
+
+}  // namespace dev
 
 }  // namespace coop::atv_corrector

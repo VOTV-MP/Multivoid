@@ -86,10 +86,18 @@ CFG_ENUM(atv_eject_drill, "atv_eject_drill", "dev", "off", "off|host|client",
     "Drill, the ATV lane's wheel presence; set on BOTH peers, on a fresh host world. host: the host knocks a rear wheel "
     "off its own idle ATV with the game's own damage path, and the client's copy must lose that wheel once. client: the "
     "client walks to the ATV with the director, sits and knocks the wheel off its copy; the host must keep its wheel and "
-    "count the client's claim as skipped. Each peer prints one DONE line on a pass; only the client in slot 1 acts.")
+    "count the client's claim as skipped. Then the client gets out: the host's next block must put the wheel back on its "
+    "copy, and its copy, set 6 cm off the parked author, must be re-placed three times and then left (rig: VERDICT "
+    "atv-eject-drill). Only the client in slot 1 acts.")
 CFG_FLAG(atv_eject_red, "atv_eject_red", "dev", false, "VOTVCOOP_ATV_EJECT_RED",
     "Developer red arm: never set. The receiving copy inverts its wheel presence rule (the host's own presence is "
     "skipped, a client syncer's is consumed), so both arms of the ATV eject drill must fail.")
+CFG_ENUM(atv_eject_after_red, "atv_eject_after_red", "dev", "off", "off|copy|limit|both", "VOTVCOOP_ATV_EJECT_AFTER_RED",
+    "Developer red of the ATV eject drill's steps after the eject (arm client, set on the CLIENT): never set. copy: an "
+    "applied wheel presence is held against the last expressed block alone, not against the copy, so a wheel the client's "
+    "copy lost does not come back when it gets out. limit: a parked mirror a few centimetres off its author starts a new "
+    "episode of re-places, so it is put back a fourth time. both: the two. With the row on, the drill goes on after its "
+    "first failed step.")
 CFG_ENUM(atv_gate_drill, "atv_gate_drill", "dev", "off",
     "off|green|atv_gate_off|atv_ack_off|atv_judge_off|atv_dup_module|atv_refund_off|atv_publish_off|atv_joiner_rows_off|"
     "atv_bits_off|atv_gate_hold_off|atv_park_off|battery_refund_off|battery_spawn_off|local_destroy_off|battery_in_off|"

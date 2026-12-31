@@ -471,6 +471,7 @@ void Update(net::Session& session, void* localPlayer) {
             if (HandleRequesterFeedbackEvent(session, msg)) break;
             if (HandleCheatEvent(session, msg)) break;
             if (HandleAtvPartEvent(session, msg)) break;
+            if (HandleWashEvent(session, msg)) break;
             if (HandleWispEvent(session, msg)) break;
             if (HandleKerfurCommandEvent(session, msg)) break;
             if (HandleShotsEvent(session, msg)) break;

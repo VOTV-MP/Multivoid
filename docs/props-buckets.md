@@ -7,8 +7,8 @@ on them are asked of the host. The identity, birth and drop of the props themsel
 
 A water bucket (`prop_bucket_C`, and the base's mop bucket `prop_bucket_mop_C`, a bucket with nothing of its own) holds
 `height` of water up to `maxHeight`, with `soap` and a brewing `alcoholP` that turns `alcohol` on at 1. Its tick eases
-`height_interp` toward `height` and redraws the water; tipped, it pours; under water, it fills. A held soap adds its amount
-to `soap`, a sponge dipped takes 2 cm of water or one soap, a clean jar takes a part of a brewed bucket's water. A cement bag
+`height_interp` toward `height` and redraws the water; tipped, it pours; upright and in the water float list (`waterFloatMaster`'s `actorsInWater`, which a `waterVolume_C` overlap fills), it rises to the water's surface (`depth_w`) less its bottom point (`calcPoints`), inside `maxHeight`. A held soap adds its amount
+to `soap`, a sponge or mop dipped takes 2 cm of water or one soap (a mop's dip names no tool), a clean jar takes a part of a brewed bucket's water. A cement bag
 on a bucket with water makes it (`lib.replaceProp`) a concrete bucket (`prop_concreteBucket_C`) of
 round(`height` / `maxHeight` * 20) `units`; a trowel takes one unit, the last turns the bucket back into a water bucket, and 600 s
 dry it. A bag gives or takes one unit of another bag. Before the lane, each peer ran all of it on its own copies.
@@ -19,7 +19,8 @@ dry it. A bag gives or takes one unit of another bag. Before the lane, each peer
   `dry` and `dryTimer`, and a world bag's `units`. A held item is its holder's own and reaches the host in its drop's record.
 - A client's water bucket copy runs its own tick, for the water's look. At the tick's entry the host's last row is written
   into it (`coop/props/bucket_pin`), so what the copy's own code changed since lasts at most one tick and the water drawn is
-  the host's. A client's concrete bucket copy never runs its tick, and no peer's copy runs `deleteAlc`, which destroys the bread
+  the host's, but for water the copy took or lost where the client carries it, which is asked of the host (below). A client's
+  concrete bucket copy never runs its tick, and no peer's copy runs `deleteAlc`, which destroys the bread
   and sugar of a brew: the host's own brew destroys them and the destroy lane relays it.
 - A copy is a peer's by one rule (`coop/props/mirror_gate`): on a client every world copy but the one in the local hand, on
   the host the copy shown in a client's hand.
@@ -44,14 +45,17 @@ Six families of `PropActRequest` (`coop/props/prop_act_bucket*`; the registry is
 |---|---|---|---|
 | 6 | a held soap on a bucket without alcohol | the held class, the amount 0 to 10 | `soap` plus the amount, the soap's use spent |
 | 7 | a clean jar on a brewed bucket | the held jar, alcohol and more than a third of the water | the water down by `maxHeight` / 2.4, the jar's use spent |
-| 8 | a held sponge dipped | water above 10 cm, the branch (soap or water) equals the host's | one soap, or 2 cm of water |
+| 8 | a held sponge or mop dipped | water above 10 cm, the branch (soap or water) equals the host's | one soap, or 2 cm of water |
 | 9 | a held cement bag on a bucket | `canConcrete`, the units the water makes equal the client's | a concrete bucket of that many units replaces the bucket |
 | 10 | a held trowel in a concrete bucket | the concrete is not dry | `takeConcrete` on the host's copy |
 | 11 | a unit between the held bag and a world bag | the world bag can give or take | the world bag's units, one more or less |
 
 A client's watch lets the game refuse where the Blueprint would refuse or do nothing; otherwise it announces the hold, asks and
 cancels. A grant reserves the target for the sender until its commit; the client replays its half (the game's own verb, or for
-9, 10 and 11 a spend of the held item) and commits 0 or 1. At 1 the host reads the judge's condition again and writes the
+9, 10 and 11 a spend of the held item) and commits 0 or 1. A dip's replay is the item's own click, which traces from the player's view at that moment: a player who looked
+away from the bucket in the round trip misses it, so the replay then runs the granted bucket's `dipped` itself (a mop's
+names no tool) and, when it dips, the item's own tail: wet, and the wade sound, without the click's arm swing. A replayed dip's own drop is put back
+to the host's row at once, so the copy falls once, with the dip's row. At 1 the host reads the judge's condition again and writes the
 recorded value; when its own player or tick changed the target in the round trip the apply is counted, not written, and the
 asker's copy gets the host's row, sent to the asker alone. At 0 the asker's copy gets the host's row. A verb the client cannot
 form from what it reads (the copy, the hold, the amount) is cancelled and said once, never run unasked on the shared copy. The
@@ -90,42 +94,50 @@ velocity and a scatter. The tipped pour reads neither `soap` nor the brew, so pl
 blob that lands cleans the grime whose box holds its hit point (`cleanSponge`), puts out fires near it and shorts a screen.
 A client's pour was its own world's (Ghezra/Multivoid issue 44): its blobs never crossed, its cleaning was a fall the host's
 judge refuses for want of a sponge (`coop/interactables/grime_judge`), and the host's copy, moved by the client's grab,
-never poured. Now (`coop/props/bucket_pour`, `BucketPourAsk`) a blob born near a bucket the client moves, and not a host
-blob's copy (bound to an element by the next frame), is sent to the host with its place and velocity and the copy's level
-after the pour, and removed on the client. The host takes it when the bucket is in the sender's grab, the blob within 3 m
-of its copy and the sender within sixty blobs a second: it spawns the blob itself, so every peer sees it and its cleaning,
-fire and short are the host's, and takes its water to the client's level, at least 2 and at most 6 a blob, refusing blobs
-once it is empty. `[V]` (`coop/dev/entity_probe`, `VOTVCOOP_ENTITY_PROBE=pour`, three peers on build 357): slot 1 grabbed
-a full bucket (36.6) and held it turned over a blood stain; the host spawned its 8 blobs and refused 3 past empty, its
-water fell to 0 on every peer, and the stain fell from 100 to 56.8 on the host, on slot 1 and on a slot that joined after.
+never poured. Now (`coop/props/bucket_pour`, `BucketPourAsk`) a blob born near a bucket the client moves, within half a
+second of water its copy lost on its own, and not a host blob's copy (bound to an element by the next frame), is sent to the
+host with its place and velocity and removed on the client; one born with no such fall is removed and not sent. The host
+takes it when the bucket is in the sender's grab, the blob within 3 m of its copy, the sender within sixty blobs a second and
+the sender's balance for that bucket allows it: it spawns the blob itself, so every peer sees it and its cleaning, fire and
+short are the host's. Each fall the host grants adds its centimetres and four more to the balance, and what is left over
+lapses 2 s after the last fall. A running pour's blobs come ahead of the fall that will tell of them, so a sender may take
+them ahead, up to half the host's water in centimetres plus one: a debt the next falls pay, which ends with the bucket, the
+sender's leaving or the session. The water is the level's to carry, below `[?]`. `[V]`
+(`coop/dev/entity_probe`, `VOTVCOOP_ENTITY_PROBE=pour`, three peers on build 357, before the level lane): slot 1 grabbed a
+full bucket (36.6) and held it turned over a blood stain; the host spawned its 8 blobs, and the stain fell from 100 to 56.8
+on the host, on slot 1 and on a slot that joined after.
 
-## A carried bucket's fill
+## A carried bucket's water
 
-A bucket a client carries into water fills from the game's tick on the client's copy, and the host's row, written at that
-copy's next tick, took the water back. Now (`coop/props/bucket_sync`, `BucketFillAsk`) the pin reads the copy before it writes:
-a rise past the host's last row is asked of the host with the level reached, and the copy keeps its water until the host's
-answer, its row, which ends the ask; only a further rise asks again. A refused bucket waits 1 s before its next ask,
-doubling to 8 s on each refusal in a row (a copy floating in water fills at every tick of its own), and an ask with no
-answer in 3 s is given up. The host
-judges it on its own copy, by the game's own fill rule: the sender's body within 3 m of it, the copy upright, a water volume's
-box holding its bottom point, and the level no higher than that water's surface less its bottom point, nor `maxHeight`. Both
-the box and the surface are widened by 40 cm, as the host's copy of a carried bucket is its holder's hand mirror, which stands
-where the puppet's hand is. A fill is written, repainted (`upd`, which a copy in a client's hand does not tick) and sent as a
-row; a refusal sends the host's row to the sender, which puts its copy back.
+A bucket a client carries changes by the game's tick on the client's copy, up in standing water and down where the tipped rim
+cuts it, and the host's row, written at that copy's next tick, took the change back. Now (`coop/props/bucket_own_water`,
+`BucketLevelAsk`) the pin reads the copy: a rise past the host's last row, or a fall past it on a copy the player moves, is
+asked of the host with the level reached, one ask open per bucket, and the copy keeps its water until the host's answer, its
+row flagged `kBucketAnswer`; a level the copy has moved on to is asked next, 100 ms after the last at the soonest. A level
+the host did not take is put back and no change asked for 1 s, and an ask with no answer in 3 s is given up `[?]`. The host
+(`coop/props/bucket_level_judge`) reads twelve asks a second of a sender and judges each on its own copy. A rise is judged
+by the game's own fill rule: the sender's body within 3 m, the copy upright, a water volume's box holding its bottom point,
+and the level no higher than that water's surface less its bottom point, nor `maxHeight`; a water volume is `waterVolume_C`
+or any loaded subclass of it, not frozen, its box and surface widened by 40 cm, as the host's copy of a carried bucket
+stands where the puppet's hand is. A fall is granted to who moves the bucket, its grab or its syncer row, down to empty. A
+level written is repainted (`upd`, which a copy in a client's hand does not tick) and sent as a row. A row that lowers a
+copy's `height` lowers its drawn `height_interp` with it, so the copy pours nothing of the difference, and a fall the host
+writes into its own copy lowers it the same way `[?]`. The drill is `bucket_fill_drill`: `on` (reds `bucket_red=pin` and
+`level`) and `pour`, where the client pours its bucket out and holds each ask for a fall until six blobs have gone, so they
+run ahead of the fall as on a slow link (red `bucket_red=debt`, the host takes none ahead; not yet seen to fail `[?]`).
 
 ## A soap bar's uses
 
-A soap bar (`prop_food_soap_C`) used on a held dry sponge takes one of its `soapamount`, which its record keeps, and soaps
-the sponge; at none it goes. A client's use took one from its own copy alone, so the host's bar and the other copies kept
-the full count. Now (`coop/props/soap_sync`) a client's use that took one asks the host (`SoapUseAsk`, the bar's element
-id); the host judges it (a sponge in the sender's hand, its body within 6 m of the bar, four a second), takes one from its
-own bar while more than one is left, and sends the count to every client (`SoapCount`), as it does after its own use; a
-refused ask sends the host's count, which puts the asker's copy back. The last use, which destroys the bar, stays the prop
-lane's ask. A sponge's own soap is not shared, as the game keeps it in the hand: a held item is a view actor the hand
-respawns at every switch and its record has no soap, so the soap lasts while one player holds the sponge and every effect
-of it is that player's `[V]` (`coop/dev/entity_probe`, `soap`, three peers: slot 1's copy read 10 against the host's 5 and
-took the host's count at its first use, slot 1's two uses took the host's bar from 5 to 3, and the host's own use reached
-slot 1 at 2; slot 2 joined after the uses and is not read).
+A soap bar (`prop_food_soap_C`) used on a held dry sponge takes one of its `soapAmount`, which its record keeps, and soaps
+the sponge; at none it goes. The count is the host's (`coop/props/prop_act_soap`, a family of the prop-verb lane): every use
+of a shared bar with a dry sponge in a client's hand is cancelled and asked, not only the last. The host judges it (a sponge
+in the sender's hand, the lane's usual reach, a burst of four asks and then two a second), the asker's copy replays the
+game's own `playerUsedOn` on its sponge, and at its commit the host takes one from its own bar; at none the bar is
+destroyed, which reaches every player as any destroy of the host's does. The count left is the family's state, sent to every
+client and to a joiner; a refusal or an abort sends the asker the host's count, which puts its copy back. The host's own use
+runs the game's body and the count is told after it. A sponge's own soap is not shared: the sponge's record keeps its
+`power` and no soap `[RD]`, so the soap is that of the player who holds it. `[dev] soap_drill` drives the two uses, with
+`soap_red=ask` as its red; it has not been run `[?]`.
 
 ## A workbench's craft
 
@@ -231,8 +243,7 @@ host's copy has an element id `[?]`.
 
 ## Open
 
-- The pour props a dip or a tip births (`prop_sponge_bucketpour_C`) come from every peer's own tick, the client's matched to
-  the host's births `[?]`.
+- The pour props a sponge's dip births (`prop_sponge_bucketpour_C`, the bucket's `getFromWater`) come from its own peer `[?]`.
 - A soap's and a sponge's own amounts are not in their drop records: the host's copies read the class defaults `[?]`.
 - A watered plant from a held bucket and a trowel's wall repair belong to other lanes.
 - Every behaviour above is `[?]` until the lane's drill has run on the rig.
@@ -289,3 +300,14 @@ host's coal gone. `[?]` after: slot 1's craft runs on the host, which loses its 
 does; the host's save learns coalToSmall and slot 1's takes it; a joiner's save holds the host's book, a recipe learned
 between the capture and its world-ready included, and finds the same coals; each craft plays its sound once at the bench on every peer, the host's 2D play refused. The craft drill's craft
 and join arms prove the craft, the book and the joiner's save on the rig.
+
+## Sinks, toilets and showers
+
+Each keeps one saved value, `clean`, 0 dirty to 1 clean. A sponge's stroke or a pressure washer's drop raises it
+(`cleanSponge`), and a use of a toilet lowers it by a roll of 0.1 to 0.15. The value is the host's
+(`coop/interactables/surface_wash`). A client's body still runs at once on its own copy, and what it changed is asked of the
+host (`SurfaceWash`), small changes summed to a hundredth: the host judges the sender's world, the tool in its hand and its
+reach, changes its own copy and tells every client the value. The host's own washes and uses are told the same way. A refused
+sender is told the value the host holds. A joiner loads the values in the host's save, and is told again those that changed
+since the world began, for they may have moved while it loaded. The fixture is named by its save key. The drill is
+`coop/dev/fixture_wash_drill`.

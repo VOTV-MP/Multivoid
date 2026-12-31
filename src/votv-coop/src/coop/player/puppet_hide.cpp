@@ -9,6 +9,9 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <algorithm>
+#include <vector>
+
 namespace coop::puppet_hide {
 namespace {
 
@@ -17,6 +20,7 @@ constexpr int kSlots = coop::players::kMaxPeers;
 uint8_t g_reasons[kSlots] = {};         // bit set of Reason per slot
 bool g_hidden[kSlots] = {};             // the flag as last written on g_body
 void* g_body[kSlots] = {};              // the body the latch describes: compared, never dereferenced
+std::vector<BackFn> g_back;
 
 const char* Why(uint8_t reasons) {
     if ((reasons & static_cast<uint8_t>(Reason::Dream)) && (reasons & static_cast<uint8_t>(Reason::Visit)))
@@ -52,8 +56,16 @@ void Set(uint8_t slot, Reason reason, bool on) {
     UE_ASSERT_GAME_THREAD("puppet_hide::Set");
     if (slot >= kSlots) return;
     const uint8_t bit = static_cast<uint8_t>(reason);
-    g_reasons[slot] = static_cast<uint8_t>(on ? (g_reasons[slot] | bit) : (g_reasons[slot] & ~bit));
+    const uint8_t was = g_reasons[slot];
+    g_reasons[slot] = static_cast<uint8_t>(on ? (was | bit) : (was & ~bit));
     Apply(slot);
+    if (was != 0 && g_reasons[slot] == 0)
+        for (BackFn fn : g_back) fn(slot);
+}
+
+void AddBackListener(BackFn fn) {
+    UE_ASSERT_GAME_THREAD("puppet_hide::AddBackListener");
+    if (fn && std::find(g_back.begin(), g_back.end(), fn) == g_back.end()) g_back.push_back(fn);
 }
 
 bool Hidden(uint8_t slot) {

@@ -1,5 +1,6 @@
 // coop/props/bucket_internal.h -- what the bucket lane's files share: bucket_sync (the rows), bucket_pin (the client copies'
-// tick) and bucket_record_gate (a client's drop record). Nothing outside coop/props includes it.
+// tick), bucket_record_gate (a client's drop record) and bucket_level_judge (the host's write of a level). Nothing outside
+// coop/props includes it.
 
 #pragma once
 
@@ -35,6 +36,13 @@ const coop::net::BucketRow* HostRow(uint32_t eid);
 
 // bucket_pin.cpp: registers the watches on the water and concrete buckets' ticks and deleteAlc, once.
 void RegisterPinWatches();
+
+// bucket_pin.cpp: a plain bucket's row written into its copy; a level lowered takes the drawn level down with it. False when
+// the copy took no write.
+bool WriteRowWater(void* copy, const coop::net::BucketRow& row);
+
+// bucket_pin.cpp: after `level` is written into a copy that held `heightBefore`, a lower one takes the drawn level down too.
+void LowerDrawn(void* copy, float level, float heightBefore);
 
 // bucket_record_gate.cpp: registers the class gate on a client's drop record of a bucket, a bag or a trowel. Once.
 void RegisterRecordGate();

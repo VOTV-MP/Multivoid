@@ -131,6 +131,7 @@ const LaneOwned kLaneOwnedClasses[] = {
     { "ufo_joel_C", "ufo_sync" },
     { "midasufotest_C", "ufo_sync" },
     { "newsky_C", "sky_sync" },
+    { "event_fleshRain_C", "flesh_rain_sync" },
     { "murderKerfur_C", "creature_event_relay" },  // a creature on the prop lanes: its count crosses, no replay
 };
 const char* LaneFor(const std::string& className) {
