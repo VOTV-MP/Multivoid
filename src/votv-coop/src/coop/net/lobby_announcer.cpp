@@ -125,16 +125,9 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
         UE_LOGI("lobby: host announce -- the session ended before it began; nothing asked");
         return info;
     }
-    // What this hosting already measured, for an announce made again within it: Stop() below drops it, as it does the code.
-    RelayChoice relay;
-    {
-        std::lock_guard<std::mutex> lk(mu_);
-        relay = request_.relay;
-    }
     Stop();  // retire any prior lobby first (sends /leave, joins) -- on a worker, safe
 
     AnnounceRequest req{masterUrl, name, world, locked, timeoutMs, directPort};
-    req.relay = std::move(relay);
     const BuildClaim claim = ReadBuildClaim();
     if (claim.present)
         UE_LOGI("lobby: announcing the build claim key=%u sha=%.8s", claim.key, claim.sha.c_str());
@@ -150,12 +143,6 @@ HostInfo LobbyAnnouncer::Host(const std::string& masterUrl, const std::string& n
     info.gen = gen;
     const http::Response resp =
         CreateLobby(req, listed, claim, CreateStop{nullptr, &gen_, gen}, CurrentFacts(), false);
-    // Kept whatever the create came to, so a retry of this hosting says the same numbers and measures nothing again.
-    {
-        std::lock_guard<std::mutex> tl(threadMu_);
-        std::lock_guard<std::mutex> lk(mu_);
-        if (gen_.load() == gen) request_.relay = req.relay;
-    }
     // No master address in these lines: they reach the console, and which master was asked is the
     // caller's to name (master_slots::LogName).
     if (!resp.ok) { UE_LOGW("lobby: host announce -- master unreachable"); return info; }

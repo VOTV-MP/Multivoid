@@ -98,8 +98,7 @@ bool LobbyAnnouncer::KeepTrying(const std::string& masterUrl, const std::string&
     StopHeartbeatLocked();   // join anything that snuck in since the announce failed
     {
         std::lock_guard<std::mutex> lk(mu_);
-        const RelayChoice relay = request_.relay;   // of the announce that failed: the same hosting's
-        request_ = AnnounceRequest{masterUrl, name, world, locked, timeoutMs, directPort, std::string(), std::string(), relay};
+        request_ = AnnounceRequest{masterUrl, name, world, locked, timeoutMs, directPort, std::string(), std::string()};
         sessionId_.clear(); token_.clear(); lobbyId_.clear(); turnCur_.clear(); turnPrev_.clear(); turnUri_.clear();
         codeless_ = false;
         listed_ = listed;

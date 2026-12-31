@@ -115,7 +115,9 @@ std::vector<relay_ping::Relay> ReadRelays(const J::Json& answer) {
     const auto list = answer.find("relays");
     if (list == answer.end() || !list->is_array()) return out;
     for (const J::Json& entry : *list)
-        if (entry.is_object()) out.push_back({J::Str(entry, "id"), J::Str(entry, "addr")});
+        // An id is cut one byte past its limit, so a longer one is dropped instead of becoming another relay's.
+        if (entry.is_object())
+            out.push_back({J::StrN(entry, "id", relay_ping::kMaxIdLen + 1), J::StrN(entry, "addr", 256)});
     return out;
 }
 

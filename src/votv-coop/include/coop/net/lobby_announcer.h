@@ -64,8 +64,8 @@ struct HostInfo {
     TurnCredential turn;         // the relay credential minted for this host, or empty
 };
 
-// What a hosting knows of its master's TURN relays: asked and measured once, then carried by every retry and re-announce of
-// the same hosting, so a game keeps its relay and a running lobby makes no new contact.
+// What a hosting knows of its master's TURN relays: asked and measured by its create, then said again by every re-announce of
+// the lobby, so a game keeps its relay and a running lobby makes no new contact.
 struct RelayChoice {
     bool asked = false;                           // a challenge was answered: the list is as known as it will be
     std::vector<relay_ping::Relay> relays;        // the master's list, as far as it is taken (relay_ping::Accept)

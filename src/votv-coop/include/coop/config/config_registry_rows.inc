@@ -138,8 +138,9 @@ CFG_LABEL(net_port, L10N_MARK("Port (UDP)"))
 CFG_FILE_NOTE(net_port, "A test launch over lan listens on it too.")
 CFG_ENUM(net_relay, "net.relay", "net", "auto", "auto|us|eu", "VOTVCOOP_NET_RELAY",
     L10N_MARK("The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the "
-              "lowest ping to you. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does "
-              "not answer, Automatic is used. Applies to the next game you host."))
+              "lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games "
+              "hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. "
+              "Applies to the next game you host."))
 CFG_SCOPE(net_relay, Host)
 CFG_PLACE(net_relay, Settings)
 CFG_ROWFLAGS(net_relay, kRowServer)

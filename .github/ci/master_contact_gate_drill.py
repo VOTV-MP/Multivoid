@@ -56,6 +56,9 @@ MUTANTS = [
     ("a new file asks /v1/new through http::Request", "coop/net/rogue.cpp",
      ("write", "void Rogue() { http::Request({\"rogue\"}, url, \"/v1/new\", \"GET\"); }\n"),
      "rogue.cpp: calls the master (/v1/new)"),
+    ("a second caller of relay_ping::Measure(", "coop/net/lobby_client.cpp",
+     ("append", "\nvoid MutantPing() { relay_ping::Measure({}, false, {}); }\n"),
+     "relay_ping::Measure callers are"),
 ]
 
 

@@ -4585,7 +4585,7 @@ msgid "The rain stops."
 msgstr ""
 
 #: include/coop/config/config_registry_rows.inc
-msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
+msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
 msgstr ""
 
 #: src/coop/props/remover_request.cpp

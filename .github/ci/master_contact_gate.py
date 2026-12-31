@@ -22,7 +22,8 @@ WHAT IT HOLDS:
      surface. This is the fix of b349de42 held in place: the update check used to
      fire at boot and on every main-menu entrance, so the master learned the
      player's address before they had made any multiplayer decision at all. The
-     thanks list's `RefreshFromMaster()` is held to the same single caller.
+     thanks list's `RefreshFromMaster()` is held to the same single caller, and `relay_ping::Measure()`,
+     which tells every listed relay the player's address, to the lobby create.
 
   3. Raw socket connects live only in the signaling client, and the STUN/TURN
      config writes only in ice_config. Either spreading is a new class of contact
@@ -78,9 +79,10 @@ ALLOWED_HTTP = {
 }
 
 # --- class 2: the lanes that must stay player-triggered ----------------------
-# Both fire when the player opens the server browser and nowhere else: opening it is a request
-# to talk to the master, entering the title screen is not. name -> (call pattern, the file that
-# defines it, the one file that may call it).
+# The two master lanes fire when the player opens the server browser and nowhere else: opening it is
+# a request to talk to the master, entering the title screen is not. The relay measure fires while
+# the player's game is being listed. name -> (call pattern, the file that defines it, the one file
+# that may call it).
 REFRESH_CALLER = "ui/server_browser_surface.cpp"
 PLAYER_TRIGGERED = {
     "RefreshLatestVersion": (
@@ -89,6 +91,9 @@ PLAYER_TRIGGERED = {
     "thanks_list::RefreshFromMaster": (
         re.compile(r"\bthanks_list::RefreshFromMaster\s*\(\s*\)"),
         "coop/thanks/thanks_list.cpp", REFRESH_CALLER),
+    "relay_ping::Measure": (
+        re.compile(r"\brelay_ping::Measure\s*\("),
+        "coop/net/relay_ping.cpp", "coop/net/lobby_create.cpp"),
 }
 
 # --- classes 3 and 4: the raw socket and the ICE credentials -----------------
@@ -224,10 +229,9 @@ def main() -> int:
     for name, (_pattern, definer, caller) in PLAYER_TRIGGERED.items():
         callers = lane_callers[name] - {definer}
         if callers != {caller}:
-            fails.append(f"{name} callers are {sorted(callers) or '[]'}; it must be triggered "
-                         f"from {caller} and nowhere else (b349de42: the update check used to "
-                         f"fire at boot and on every menu entrance, so the master learned the "
-                         f"player's address before they asked it anything).")
+            fails.append(f"{name} callers are {sorted(callers) or '[]'}; it must be called "
+                         f"from {caller} and nowhere else: it gives an outside server the "
+                         f"player's address, which only what the player did may ask for.")
 
     for rel, calls in PRESENT_CALLS.items():
         for pattern, label in calls:
