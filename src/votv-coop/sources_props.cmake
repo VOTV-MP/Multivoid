@@ -157,6 +157,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_pry_sync.cpp
     src/coop/props/velocity_stick.cpp
     src/coop/props/garbage_gun_sync.cpp
+    src/coop/props/hand_tool_show.cpp
     src/coop/props/prop_pry_host.cpp
     src/coop/props/child_prop_break.cpp
     src/coop/props/prop_synth_key.cpp

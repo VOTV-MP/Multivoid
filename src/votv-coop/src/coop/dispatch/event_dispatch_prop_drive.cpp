@@ -29,6 +29,7 @@
 #include "coop/props/prop_pry_host.h"      // a client's pry ask, judged by the host
 #include "coop/props/prop_pry_sync.h"      // the host's pried-prop state, applied by a client
 #include "coop/props/velocity_stick.h"     // a blade's stick: the host's state, a client's ask
+#include "coop/props/hand_tool_show.h"     // what a held tool does, to be seen
 #include "coop/player/hand_record_sync.h"  // a held item's own record on its hand mirrors
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors
 #include "coop/props/prop_syncer.h"        // the client's answer receiver
@@ -691,6 +692,19 @@ bool HandlePropDriveEvent(net::Session& session,
         }
         if (ask) coop::velocity_stick::OnAsk(p, static_cast<uint8_t>(msg.senderPeerSlot));
         else coop::velocity_stick::OnState(p);
+        break;
+    }
+    case net::ReliableKind::HandToolShow: {
+        // A client's is its own hand's, taken by the link's slot; the host's names the holder.
+        const bool fromOk = session.role() == net::Role::Host ? msg.senderPeerSlot > 0 : msg.senderPeerSlot == 0;
+        if (!fromOk || msg.payloadLen != sizeof(net::HandToolShowPayload)) {
+            UE_LOGW("event_feed: HandToolShow dropped (role, sender slot %d or length %zu)", msg.senderPeerSlot,
+                    static_cast<size_t>(msg.payloadLen));
+            break;
+        }
+        net::HandToolShowPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        coop::hand_tool_show::OnWire(p, msg.senderPeerSlot);
         break;
     }
     case net::ReliableKind::BucketState:

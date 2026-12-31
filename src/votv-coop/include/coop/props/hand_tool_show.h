@@ -1,0 +1,49 @@
+// coop/props/hand_tool_show.h -- what a held tool does is seen by every player.
+//
+// A tool in a player's hand runs its own verbs on that player's machine alone; every other peer holds a display mirror of it
+// (coop/player/hand_item) that runs none. This lane says the tool's STATE (a flamethrower burning) or a CUE (one crank of a
+// crank flashlight) and shows it on each peer's mirror of that hand. The holder's own verbs are watched. A client's word goes
+// to the host, which takes it only when that slot's hand holds the tool's class, within a per-slot budget (an off is always
+// taken), and sends it on with the slot filled in. A mirror casts nothing of its own: the flame's effect and sound are set
+// active without the tick that runs fireRay, so the holder's ignites stay the fire lane's (coop/props/prop_act_fire_ask).
+// hand_item builds a mirror in its own tick and announces none, so while a state is lit Tick compares the slot's mirror and
+// shows the state on a new one. A joiner is sent every lit state at its world-ready; a cue is a moment. Game thread.
+#pragma once
+
+#include <cstdint>
+
+namespace coop::net {
+class Session;
+struct HandToolShowPayload;
+}  // namespace coop::net
+
+namespace coop::hand_tool_show {
+
+// Keep the session and register the watches on the tools' verbs and on this player's hold change. Idempotent.
+void Install(coop::net::Session* session);
+
+// A lit state is shown on a mirror built since; the host closes its window of refusals. Per frame; a peer with no state lit
+// pays one compare a slot.
+void Tick();
+
+// A state or a cue, checked for role and length by the dispatch: the HOST's from the client in `senderSlot`, a CLIENT's from
+// the host with the holder's slot in it.
+void OnWire(const coop::net::HandToolShowPayload& p, int senderSlot);
+
+// HOST, at a joiner's world-ready edge: every lit state, to that slot.
+void OnPeerWorldReady(int slot);
+
+// A peer left: its state ends here and, on the host, is said off to everyone.
+void OnPeerLeft(int slot);
+
+// Session end: the other players' states and the counters go. This player's own state stays: its hand is lit or not whatever
+// the session did.
+void OnDisconnect();
+
+// What this peer did, for the drill: the words it sent, the states and cues it put on a mirror, and the words it refused.
+struct Counts {
+    uint32_t sent = 0, shown = 0, cues = 0, refused = 0;
+};
+Counts GetCounts();
+
+}  // namespace coop::hand_tool_show

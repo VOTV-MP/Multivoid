@@ -126,6 +126,7 @@
 #include "coop/props/prop_act_state.h"  // every prop of the state families (a chest, a hive)
 #include "coop/props/roomba_sync.h"  // every robot cleaner's switch
 #include "coop/props/velocity_stick.h"
+#include "coop/props/hand_tool_show.h"
 #include "coop/world/ground_hose_sync.h"
 #include "coop/world/light_string_sync.h"
 #include "coop/interactables/grime_decal_drain.h"
@@ -208,6 +209,7 @@ void ConnectReplayForSlot(int slot) {
     coop::dish_hashcode_sync::QueueConnectBroadcastForSlot(slot);
     coop::prop_snapshot::TriggerForSlot(slot);
     coop::velocity_stick::OnPeerWorldReady(slot);  // every stuck blade's pose and what it hangs from
+    coop::hand_tool_show::OnPeerWorldReady(slot);  // every held tool lit now
     coop::child_prop_break::OnPeerWorldReady(static_cast<uint8_t>(slot));  // every bunkhouse door broken in this world
     coop::bucket_sync::OnPeerWorldReady(slot);  // every bucket's water and concrete
     coop::argy_spawner::OnPeerWorldReady(slot);  // the shrimp ritual's spawner reads the player nearest it

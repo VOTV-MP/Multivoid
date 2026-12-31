@@ -143,6 +143,7 @@
 #include "coop/props/prop_pry_sync.h"  // a crowbar's pry of a prop with no wall-attach component
 #include "coop/props/velocity_stick.h"  // a thrown blade's stick, the host's
 #include "coop/props/garbage_gun_sync.h"  // a client's garbage gun, asked of the host
+#include "coop/props/hand_tool_show.h"  // a held tool's flame and crank, seen by all
 #include "coop/dev/cleanup_trace.h"  // the props clean-up calls, named as each runs when the row is set
 #include "coop/dev/dev_lanes.h"  // the developer drills, probes and selftests, wired in one place
 #include "coop/dev/perf_probe.h"
@@ -510,6 +511,7 @@ void Install(coop::net::Session& session) {
     coop::prop_pry_sync::Install(&session);  // a pried plank or radiator: the crowbarOpen watch
     coop::velocity_stick::Install(&session);  // a thrown blade's stick: the velocityStuck watches
     coop::garbage_gun_sync::Install(&session);  // a client's garbage gun clump is made by the host
+    coop::hand_tool_show::Install(&session);  // a held tool's verbs watched, its state and cues shown on the mirrors
     coop::sleep_events::Install(&session);  // the eventer's sleep events: a client's wake and nightmare take them too
     coop::sleep_sync::Install(&session);  // who rests: each peer's rest state (client -> host -> clients) and the host's sleeping flag
     coop::sleep_rest::Install(&session);  // a rest at the native rate (a client's, or the host's by world.sleep_speedup): the sleep watches, and the factor on the body and effects
@@ -698,6 +700,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_pry"}; coop::prop_pry_host::Tick(session); }  // HOST: judges one queued pry ask a tick a client (an empty queue costs one size check)
     coop::velocity_stick::Tick(session);  // HOST: judges the queued blade-stick asks (an empty queue costs one size check)
     coop::garbage_gun_sync::Tick(session);  // HOST: judges the queued garbage gun shots (an empty queue costs one size check)
+    coop::hand_tool_show::Tick();  // a lit tool shown on a mirror built since (none lit costs one compare a slot)
     coop::child_prop_break::Tick();  // HOST: serves one queued swing a tick a client (an empty queue costs one size check)
     coop::vent_crawler_sync::Tick();  // a client's crawl sounds as their times come
     coop::bucket_sync::Tick();  // the host's rows of the buckets that changed, a client's asks

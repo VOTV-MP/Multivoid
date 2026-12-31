@@ -217,6 +217,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PryAsk:
     case ReliableKind::VelocityStickAsk:
     case ReliableKind::GarbageShot:
+    case ReliableKind::HandToolShow:  // and the host's word, with the holder's slot (hand_tool_show)
     case ReliableKind::ChildPropHitAsk:
     case ReliableKind::ChairSeatAsk:  // a client's player sat down or stood up
     case ReliableKind::BuildPlaceAsk:

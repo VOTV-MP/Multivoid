@@ -402,3 +402,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_velocity_stick.inc"
 // The garbage gun drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_garbage_gun.inc"
+// The held tool lane's drill and red arm: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_hand_tool.inc"

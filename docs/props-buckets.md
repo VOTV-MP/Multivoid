@@ -266,6 +266,22 @@ A wire to the level's own geometry or to a creature has no name another peer kno
 taken down. What runs through a wire (a battery's pass, a button, a switch, a spark) is each machine's own still `[?]`.
 Drill `wire_drill` (`play`, `join`), reds `wire_red`.
 
+## A held tool
+
+A tool in a player's hand ran its verbs on that player's machine alone: the others held a display copy that showed nothing.
+Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is shown on every peer's copy of that hand:
+
+- **Flamethrower** (`prop_flamethrower_C`), a state: burning from the left press to its release or a change of the hand. A
+  copy sets `eff_flamethrower` and `Audio` active and leaves its tick off, so it casts no `fireRay`; the holder's ignites are
+  the fire lane's.
+- **Crank flashlight** (`prop_equipment_flashlight_c_C`), a cue: each `crank` runs `crank` on the copy.
+- **Judged.** A client's word goes to the host, which takes it when that slot's hand holds the tool's class, at most 8 a
+  second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
+- **A joiner** is sent every lit state at its world-ready; a cue is not replayed.
+
+Drill `hand_tool_drill`, red `hand_tool_show_off`; not run yet `[?]`. The arir gun's opening and shot are still the holder's
+alone.
+
 ## Open
 
 - The pour props a sponge's dip births (`prop_sponge_bucketpour_C`, the bucket's `getFromWater`) come from its own peer `[?]`.

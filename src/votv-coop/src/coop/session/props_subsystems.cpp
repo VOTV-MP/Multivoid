@@ -38,6 +38,7 @@
 #include "coop/props/prop_record_refresh.h"
 #include "coop/props/velocity_stick.h"
 #include "coop/props/garbage_gun_sync.h"
+#include "coop/props/hand_tool_show.h"
 #include "coop/props/prop_save_data.h"
 #include "coop/props/record_bulk_sink.h"   // the bulk transfer's record type
 #include "coop/props/record_feeder.h"   // the per-peer feeder of a key too big for the blob lane
@@ -78,6 +79,7 @@ void OnPeerLeft(int slot) {
     COOP_CLEANUP_STEP("peer-left", coop::prop_act_host::OnPeerGone(static_cast<uint8_t>(slot)));  // a take or use it had reserved
     COOP_CLEANUP_STEP("peer-left", coop::hand_give::OnPeerLeft(static_cast<uint8_t>(slot)));  // a prop it was owed for its hand
     COOP_CLEANUP_STEP("peer-left", coop::album_host::OnPeerLeft(slot));  // the photo album's ledger for it
+    COOP_CLEANUP_STEP("peer-left", coop::hand_tool_show::OnPeerLeft(slot));  // its held tool's state ends
 }
 
 void OnDisconnect() {
@@ -103,6 +105,7 @@ void OnDisconnect() {
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_sync::OnDisconnect());  // the session's pry counters and its pried-keys record
     COOP_CLEANUP_STEP("disconnect", coop::velocity_stick::OnDisconnect());  // the stuck blades known and the stick counters
     COOP_CLEANUP_STEP("disconnect", coop::garbage_gun_sync::OnDisconnect());  // the birth hook disarmed, the shot counters
+    COOP_CLEANUP_STEP("disconnect", coop::hand_tool_show::OnDisconnect());  // the others' lit tools and the counters
     COOP_CLEANUP_STEP("disconnect", coop::prop_pry_host::OnDisconnect());  // the host's pry counters (a sender's queue goes with its slot)
     COOP_CLEANUP_STEP("disconnect", coop::child_prop_break::OnDisconnect());  // the refusals; the broken doors go with the world
     COOP_CLEANUP_STEP("disconnect", coop::prop_act_state::OnDisconnect());  // the states held, the told states and the tallies
