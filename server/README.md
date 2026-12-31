@@ -33,7 +33,7 @@ stops the master at start.
 
 `COOP_TURN_RELAYS` names the relays, comma separated, each `id|address|secret`: the id is 1 to 8 of
 `a-z` and `0-9` and unique, the address is `host:port` (an IPv4 literal or a DNS name, `turn:` in front
-is allowed), the secret is that coturn's `static-auth-secret` (it may hold `|`, never `,`). At most 8;
+is allowed), the secret is that coturn's `static-auth-secret` (it may hold `|`, never `,` or white space). At most 8;
 the first is the default. Unset or empty is a master with no relay, said once at start. An entry that
 cannot be read stops the master, named by its number.
 

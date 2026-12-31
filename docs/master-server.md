@@ -67,7 +67,7 @@ per request.
 ### The Public master and a Custom one
 
 There is one official master, and a player may run one of their own; the two do not know about
-each other: each box has its own lobby list, its own signaling relay and TURN server, its own
+each other: each box has its own lobby list, its own signaling relay and TURN relays (a master may have several), its own
 secrets and its own certificate. The client has exactly two slots, both always shown as tabs above
 the list: Public, the official master compiled into the build (`kOfficialMaster`), and Custom,
 whose address is the ini row `net.master_custom` (empty by default; read at start). The Custom tab

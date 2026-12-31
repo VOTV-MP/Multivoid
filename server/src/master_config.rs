@@ -3,6 +3,8 @@
 
 use crate::common::{canon_host_name, env_int, env_str, identity_shape_ok, log};
 use crate::ice::{Relays, TurnRelay};
+use std::ffi::OsStr;
+use std::net::Ipv4Addr;
 use std::sync::LazyLock;
 
 pub struct Config {
@@ -187,10 +189,20 @@ pub fn blocked_faults(spec: &str) -> Vec<String> {
 pub const MAX_TURN_RELAYS: usize = 8;
 pub const MAX_RELAY_ID: usize = 8;
 
-/// Whether `s` is `host:port`: an IPv4 literal or a DNS name, and a port of 1 to 65535.
+/// Whether `s` is `host:port`: an IPv4 literal or a DNS name, and a port of 1 to 65535. A host of digits and
+/// dots alone is read as a literal; a name is labels of letters, digits and inner hyphens.
 fn relay_address_ok(s: &str) -> bool {
     let Some((host, port)) = s.rsplit_once(':') else { return false };
-    let host_ok = !host.is_empty() && host.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-');
+    let host_ok = if host.bytes().all(|b| b.is_ascii_digit() || b == b'.') {
+        host.parse::<Ipv4Addr>().is_ok()
+    } else {
+        host.split('.').all(|label| {
+            !label.is_empty()
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
+        })
+    };
     let port_ok = !port.is_empty() && port.bytes().all(|b| b.is_ascii_digit()) && port.parse::<u16>().is_ok_and(|p| p > 0);
     host_ok && port_ok
 }
@@ -225,6 +237,9 @@ pub fn parse_turn_relays(spec: &str) -> (Vec<TurnRelay>, Vec<String>) {
             Some("has an address that is not host:port")
         } else if secret.is_empty() {
             Some("has no secret")
+        } else if secret.contains(char::is_whitespace) {
+            // A forgotten comma reads the next entry into this one's secret.
+            Some("has white space in its secret")
         } else {
             None
         };
@@ -239,19 +254,22 @@ pub fn parse_turn_relays(spec: &str) -> (Vec<TurnRelay>, Vec<String>) {
     (relays, faults)
 }
 
-/// What is wrong with the TURN settings, one line each; empty when the master may start. `relays` is
-/// `COOP_TURN_RELAYS` (None when it is not in the environment at all); `old_set` says whether
-/// `COOP_TURN_URI` or `COOP_TURN_SECRET`, which it replaces, is. An old setting alone refuses the start:
-/// ignoring it would take a relay away without a word.
-pub fn turn_faults(relays: Option<&str>, old_set: bool) -> Vec<String> {
-    match relays {
-        Some(spec) => parse_turn_relays(spec).1,
+/// What the start makes of the TURN settings: what is wrong, one line each (empty when the master may
+/// start), and the warning to say when it does. `relays` is `COOP_TURN_RELAYS` as read (None when it is not
+/// in the environment at all); `old_set` says whether `COOP_TURN_URI` or `COOP_TURN_SECRET`, which it
+/// replaces, is. An old setting alone refuses the start: ignoring it would take a relay away without a word.
+pub fn turn_start(relays: Option<&OsStr>, old_set: bool) -> (Vec<String>, Option<&'static str>) {
+    let faults = match relays.map(OsStr::to_str) {
+        Some(Some(spec)) => parse_turn_relays(spec).1,
+        Some(None) => vec!["COOP_TURN_RELAYS is not valid Unicode".to_string()],
         None if old_set => vec!["COOP_TURN_URI and COOP_TURN_SECRET are replaced by one setting: write \
              COOP_TURN_RELAYS=us|<the address in COOP_TURN_URI>|<the value of COOP_TURN_SECRET> and take \
              the two out"
             .to_string()],
         None => Vec::new(),
-    }
+    };
+    let warning = old_set.then_some("COOP_TURN_URI and COOP_TURN_SECRET are not read; COOP_TURN_RELAYS is");
+    (faults, warning)
 }
 
 impl Config {
@@ -283,8 +301,23 @@ pub static CFG: LazyLock<Config> = LazyLock::new(Config::from_env);
 mod tests {
     use super::{
         blocked_faults, code_secret_faults, config_faults, is_loopback_name, parse_blocked_identities, parse_code_secret,
-        parse_public_names, parse_turn_relays, turn_faults,
+        parse_public_names, parse_turn_relays, turn_start,
     };
+    use std::ffi::{OsStr, OsString};
+
+    fn relay_faults(written: Option<&str>, old_set: bool) -> Vec<String> {
+        turn_start(written.map(OsStr::new), old_set).0
+    }
+
+    #[cfg(windows)]
+    fn not_unicode() -> OsString {
+        std::os::windows::ffi::OsStringExt::from_wide(&[0xd800])
+    }
+
+    #[cfg(unix)]
+    fn not_unicode() -> OsString {
+        std::os::unix::ffi::OsStringExt::from_vec(vec![0xff])
+    }
 
     #[test]
     fn the_relay_list_is_read_entry_by_entry_and_keeps_its_order() {
@@ -316,26 +349,45 @@ mod tests {
             "eu|[2001:db8::1]:3478|hunter2",
             "eu|192.0.2.1:3478?transport=udp|hunter2",
             "eu|192.0.2.1:3478|",
+            "eu|999.0.2.1:3478|hunter2",
+            "eu|192.0.2:3478|hunter2",
+            "eu|relay..example:3478|hunter2",
+            "eu|relay.example.:3478|hunter2",
+            "eu|-relay.example:3478|hunter2",
+            "eu|relay-.example:3478|hunter2",
+            "eu|192.0.2.1:3478|hunter2 as|192.0.2.1:3478|hunter2",
+            "eu|192.0.2.1:3478|hunter2\tmore",
         ] {
-            let faults = turn_faults(Some(&format!("{good},{bad}").replace("us|", "de|")), false);
+            let faults = relay_faults(Some(&format!("{good},{bad}").replace("us|", "de|")), false);
             assert_eq!(faults.len(), 1, "'{bad}' was accepted: {faults:?}");
             assert!(faults[0].contains("entry 2 "), "{}", faults[0]);
             assert!(!faults[0].contains("hunter2") && !faults[0].contains("192.0.2"), "the fault printed the entry");
         }
-        assert_eq!(turn_faults(Some(&format!("{good},{good}")), false), vec!["COOP_TURN_RELAYS entry 2 repeats an id"]);
+        assert_eq!(relay_faults(Some(&format!("{good},{good}")), false), vec!["COOP_TURN_RELAYS entry 2 repeats an id"]);
         let nine: Vec<String> = (0..9).map(|i| format!("r{i}|192.0.2.1:3478|k")).collect();
-        assert!(turn_faults(Some(&nine[..8].join(",")), false).is_empty());
-        assert_eq!(turn_faults(Some(&nine.join(",")), false).len(), 1, "nine relays were accepted");
+        assert!(relay_faults(Some(&nine[..8].join(",")), false).is_empty());
+        assert_eq!(relay_faults(Some(&nine.join(",")), false).len(), 1, "nine relays were accepted");
     }
 
     #[test]
     fn an_old_relay_setting_alone_refuses_the_start_and_beside_the_new_one_does_not() {
-        let faults = turn_faults(None, true);
+        let faults = relay_faults(None, true);
         assert_eq!(faults.len(), 1);
         assert!(faults[0].contains("COOP_TURN_RELAYS=us|"), "{}", faults[0]);
-        assert!(turn_faults(None, false).is_empty());
-        assert!(turn_faults(Some(""), true).is_empty(), "set but empty is still set");
-        assert!(turn_faults(Some("us|192.0.2.1:3478|k"), true).is_empty());
+        assert!(relay_faults(None, false).is_empty());
+        assert!(relay_faults(Some(""), true).is_empty(), "set but empty is still set");
+        assert!(relay_faults(Some("us|192.0.2.1:3478|k"), true).is_empty());
+    }
+
+    #[test]
+    fn the_start_refuses_a_relay_setting_it_cannot_read_and_warns_of_an_old_one() {
+        let good = Some(OsStr::new("us|192.0.2.1:3478|k"));
+        assert_eq!(turn_start(good, false), (Vec::new(), None));
+        let (faults, warning) = turn_start(good, true);
+        assert!(faults.is_empty() && warning.is_some_and(|w| w.contains("are not read")));
+        assert_eq!(turn_start(Some(OsStr::new("hunter2")), false).0.len(), 1, "a malformed entry started");
+        let faults = turn_start(Some(&not_unicode()), false).0;
+        assert_eq!(faults, vec!["COOP_TURN_RELAYS is not valid Unicode"]);
     }
 
     #[test]

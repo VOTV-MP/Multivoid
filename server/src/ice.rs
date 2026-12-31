@@ -109,8 +109,8 @@ pub fn turn_password(turn_secret: &str, username: &str) -> String {
 /// A coturn REST time-limited credential (design 7), byte-for-byte identical to the
 /// Python `turn_creds()`:
 ///   username = "<unixExpiry>:<label>"
-///   password = base64( HMAC-SHA1( TURN_SECRET, username ) )
-/// coturn validates it via `use-auth-secret` / `static-auth-secret=TURN_SECRET`.
+///   password = base64( HMAC-SHA1( secret, username ) )
+/// coturn validates it via `use-auth-secret` / `static-auth-secret=<secret>`.
 /// **Byte-exact spot:** the HMAC digest, the base64 alphabet (STANDARD, with `=`
 /// padding), and the `"exp:label"` username format must all match or coturn auth
 /// fails. Returns `None` (→ omitted from the JSON, same as the Python empty dict)
@@ -236,7 +236,7 @@ mod tests {
     #[test]
     fn a_host_credential_is_minted_anew_once_half_spent() {
         let t0 = Instant::now();
-        let half = HOST_TURN_RENEW_AFTER;
+        let half = Duration::from_secs(TURN_TTL_HOST / 2);
         let r = record(t0);
         assert_eq!(host_turn_answer(&r, &r.username, t0, HALF), HostTurnAnswer::Nothing);
         assert_eq!(host_turn_answer(&r, &r.username, t0 + half - Duration::from_millis(1), HALF), HostTurnAnswer::Nothing);
@@ -318,6 +318,8 @@ mod tests {
             // A tie goes by list order.
             (json!({"eu": 50, "as": 50}), None, 1),
             (json!({"us": 0, "eu": 0}), None, 0),
+            // A round trip under one millisecond is an answer.
+            (json!({"us": 5, "eu": 0}), None, 1),
             // Nothing that counts: the first. Junk is ignored, never a refusal.
             (json!({}), Some("eu"), 0),
             (json!({"eu": -1, "as": 2001, "mars": 1}), None, 0),

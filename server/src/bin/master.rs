@@ -23,7 +23,7 @@ use coop_server::lobby::{
     dispatch_post, h_browse, latest_answer, lock_state, parse_latest_games, resolve_client_ip, sweeper, LATEST_URL,
     STATE,
 };
-use coop_server::master_config::{blocked_faults, code_secret_faults, config_faults, turn_faults, CFG};
+use coop_server::master_config::{blocked_faults, code_secret_faults, config_faults, turn_start, CFG};
 use coop_server::thanks::{thanks_answer, Answer};
 use coop_server::tls;
 use serde_json::{json, Value};
@@ -179,17 +179,18 @@ async fn main() {
     // Without the secret no join code's tag can be signed or checked, and a code could not outlive a restart.
     faults.extend(code_secret_faults(&env_str("COOP_CODE_SECRET", "")));
     // A relay entry that cannot be read, or an old relay setting nobody reads, would lose a relay in silence.
-    let relays_written = std::env::var("COOP_TURN_RELAYS").ok();
+    let relays_written = std::env::var_os("COOP_TURN_RELAYS");
     let old_relay_set = ["COOP_TURN_URI", "COOP_TURN_SECRET"].iter().any(|k| std::env::var_os(k).is_some());
-    faults.extend(turn_faults(relays_written.as_deref(), old_relay_set));
+    let (relay_faults, relay_warning) = turn_start(relays_written.as_deref(), old_relay_set);
+    faults.extend(relay_faults);
     for fault in &faults {
         log(&format!("FATAL: {fault}"));
     }
     if !faults.is_empty() {
         std::process::exit(1);
     }
-    if old_relay_set {
-        log("WARN: COOP_TURN_URI and COOP_TURN_SECRET are not read; COOP_TURN_RELAYS is");
+    if let Some(warning) = relay_warning {
+        log(&format!("WARN: {warning}"));
     }
     if CFG.turn_relays.0.is_empty() {
         log("no TURN relay: COOP_TURN_RELAYS names none");
