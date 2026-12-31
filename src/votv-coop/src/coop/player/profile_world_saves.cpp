@@ -2,11 +2,13 @@
 
 #include "coop/player/profile_world_saves.h"
 
-#include "coop/items/player_profile_notices.h"  // the host's line about a set taken from another save
+#include "coop/items/player_profile_notices.h"  // the host's lines about the stored inventories
 #include "coop/net/session.h"
 #include "coop/player/player_profile_store.h"
 #include "coop/save/world_lineage.h"  // which save file the live world stands in, and whether it is this process's
+#include "coop/session/shutdown.h"    // the process's orderly end
 #include "ue_wrap/actors/inventory.h"   // ResolveSaveSlot, the live world's save object
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/save_capture.h"  // the moment the world is gathered into the save object
 #include "ue_wrap/engine/save_to_slot_hook.h"  // the moment the world is saved
@@ -68,6 +70,12 @@ void OnWorldSaveWritten(void* saveObject, const wchar_t* slotName) {
     ++g_worldSavesWritten;
 }
 
+// The process's orderly end: what a save froze and could not write is tried once more. An end that starts off the game
+// thread leaves it, the store being that thread's.
+void OnProcessEnd() {
+    if (ue_wrap::game_thread::IsGameThread()) coop::player_profile_store::Flush();
+}
+
 }  // namespace
 
 void Install(coop::net::Session* session) {
@@ -75,6 +83,7 @@ void Install(coop::net::Session* session) {
     coop::world_lineage::Install(session);
     ue_wrap::save_to_slot_hook::AddWritten(&OnWorldSaveWritten);
     ue_wrap::save_capture::SetWorldGatherHook(&OnWorldGather);
+    coop::shutdown::AtProcessEnd(&OnProcessEnd);
 }
 
 void Tick() {
@@ -93,6 +102,12 @@ void Tick() {
     }
 
     coop::player_profile_store::Tick();
+
+    switch (coop::player_profile_store::TakeStorageNews()) {
+    case coop::player_profile_store::Storage::NotStored: coop::player_profile_notices::SayNotStored(); break;
+    case coop::player_profile_store::Storage::Stored: coop::player_profile_notices::SayStored(); break;
+    case coop::player_profile_store::Storage::Quiet: break;
+    }
 
     // A set taken from another save is told once a host session runs, in whatever run it was taken.
     if (!coop::player_profile_store::HasAdoptionNews()) return;

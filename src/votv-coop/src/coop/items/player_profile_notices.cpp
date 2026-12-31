@@ -57,6 +57,15 @@ void SayAdopted(const std::wstring& from) {
         coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::HostNotice);
 }
 
+void SayNotStored() {
+    coop::hint_feed::Say(l10n::T("The world is saved, but what your guests carry could not be stored with it. Trying again."),
+                         coop::hint_feed::Kind::HostNotice);
+}
+
+void SayStored() {
+    coop::hint_feed::Say(l10n::T("What your guests carry is stored now."), coop::hint_feed::Kind::HostNotice);
+}
+
 void Tick() {
     if ((g_emptied == 0 && !g_unfilledOwed && !g_stoppedOwed) || !coop::net_pump::IsWorldSettled()) return;
     if (g_emptied != 0) {

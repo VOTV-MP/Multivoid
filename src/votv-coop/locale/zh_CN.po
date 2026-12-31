@@ -4785,6 +4785,10 @@ msgstr "音量和静音只对你生效：%s 和其他人听不到任何变化。
 msgid "The world clock is not available yet"
 msgstr "世界时钟暂不可用"
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
+msgstr ""
+
 #: src/ui/moderation_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
 msgstr "这里无法获知该玩家的地址，因此只按玩家 ID 拒绝。"
@@ -5389,6 +5393,10 @@ msgstr "你期望的结果"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "这里授予的权限在你的服务器上对这位玩家一直有效，直到你收回。"
+
+#: src/coop/items/player_profile_notices.cpp
+msgid "What your guests carry is stored now."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When a co-op rule is changed. The host always reads what a guest changed."

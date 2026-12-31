@@ -711,11 +711,11 @@ void OnDisconnectForSlot(int peerSlot) {
 }
 
 void OnDisconnect() {
-    // Host: nothing to do. This edge is "the last client left", not "the hosted world ended": what
-    // is held stays for a rejoin and for the next save (the store drops it when another world is
-    // loaded).
+    // Host: what is held stays for a rejoin and for the next save (the store drops it when another world is loaded): this
+    // edge is "the last client left" as well as the session's end. What a save froze and could not write is tried here.
     // Client: forget what was sent so a reconnect re-streams, and drop any pending apply blob, so a rejoin waits for a
     // fresh host push and never applies a stale inventory to a new world.
+    coop::player_profile_store::Flush();
     PST::OnDisconnect();
     g_saidHash = 0;
     g_sentBytes = 0;

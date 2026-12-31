@@ -1,8 +1,8 @@
 // coop/items/player_profile_notices.h -- what is said about a player's profile. A client is told of its own: the bags the
 // host's conversion left empty, a bag the join could not fill, and that what it carries is not being saved. Each is a
-// notice kept in the chat history, said once the world has settled. The host is told of a guest's that did not read, and of
-// a set of stored inventories taken from another save. coop/items/player_inventory_sync drives it,
-// coop/player/profile_world_saves the last. Game thread.
+// notice kept in the chat history, said once the world has settled. The host is told of a guest's that did not read, of a
+// set of stored inventories taken from another save, and of a save that could not store them.
+// coop/items/player_inventory_sync drives it, coop/player/profile_world_saves the last two. Game thread.
 
 #pragma once
 
@@ -27,6 +27,10 @@ void SayUnread(int slot, const char* told);
 
 // The host's line when the loaded save had no stored inventories of its own and took those of the save `from`.
 void SayAdopted(const std::wstring& from);
+
+// The host's lines when what the guests carry did not go with a save and is tried again, and when it is stored after that.
+void SayNotStored();
+void SayStored();
 
 // Says what is owed, once the world is settled.
 void Tick();

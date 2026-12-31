@@ -4819,6 +4819,10 @@ msgstr "Громкость и заглушение меняют только т�
 msgid "The world clock is not available yet"
 msgstr "Мировые часы пока недоступны"
 
+#: src/coop/items/player_profile_notices.cpp
+msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
+msgstr ""
+
 #: src/ui/moderation_window.cpp
 msgid "Their address is not known here, so only their player id is refused."
 msgstr "Адрес этого игрока здесь неизвестен, поэтому блокируется только его ID."
@@ -5423,6 +5427,10 @@ msgstr "Чего вы ожидали"
 #: src/ui/pause_players/pause_players_rights.cpp
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "Выданное здесь действует для этого игрока на вашем сервере, пока вы это не заберёте."
+
+#: src/coop/items/player_profile_notices.cpp
+msgid "What your guests carry is stored now."
+msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "When a co-op rule is changed. The host always reads what a guest changed."

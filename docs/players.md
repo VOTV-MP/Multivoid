@@ -508,7 +508,8 @@ one writes the main slot), so a save to another name brings the whole set beside
 under a name is moved into a `<save>.kept-<time>` folder when another state takes the name, a New game under an old name included. A save with no set of its own (an
 older build's, or a file copied in) takes one from the folders of the same main save, the newest not newer than it, and the host is told from which. While the set
 cannot be reached or finished, nothing is read or written for that world and a joiner waits for it. When the old files under a name can be neither marked nor moved,
-that run of the game reads and writes no profile under it `[?]`. A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind.
+that run of the game reads and writes no profile under it. What a save could not store keeps the bytes it had at that save and is tried again every two seconds, at a
+session's end and at the game's exit; the host is told when that begins and when it is stored `[?]`. A profile reaches the host up to a second after its pickup, so a save inside that second holds one a pickup behind.
 Two games cannot start hosting the same save; a save written under another save's name while that one is hosted elsewhere replaces it, as in the game itself. The identity a set is filed under is a key in each player's own mod folder, sealed to the
 Windows install: a copy of that folder is useless on another PC (a running program is not stopped), and each mod folder is one player `[?]` (`coop/net/peer_identity`; [install.md](install.md#your-player-key)). The world-side effect of a pickup or a drop is on the props lane.
 

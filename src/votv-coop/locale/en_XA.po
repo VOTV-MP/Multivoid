@@ -3675,6 +3675,9 @@ msgstr "[[The volume and the mute are yours alone: %s and the others hear no cha
 msgid "The world clock is not available yet"
 msgstr "[[The world clock is not available yet]]"
 
+msgid "The world is saved, but what your guests carry could not be stored with it. Trying again."
+msgstr "[[The world is saved, but what your guests carry could not be stored with it. Trying again.]]"
+
 msgid "Their address is not known here, so only their player id is refused."
 msgstr "[[Their address is not known here, so only their player id is refused.]]"
 
@@ -4132,6 +4135,9 @@ msgstr "[[What you expected]]"
 
 msgid "What you give here holds for this player on your server until you take it back."
 msgstr "[[What you give here holds for this player on your server until you take it back.]]"
+
+msgid "What your guests carry is stored now."
+msgstr "[[What your guests carry is stored now.]]"
 
 msgid "When a co-op rule is changed. The host always reads what a guest changed."
 msgstr "[[When a co-op rule is changed. The host always reads what a guest changed.]]"

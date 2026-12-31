@@ -5,15 +5,19 @@
 #include "coop/player/player_profile_store.h"
 
 #include "coop/atomic_file/scratch_tree.h"
+#include "coop/save/slot_lock.h"
 #include "player_profile_files.h"   // co-located: a profile file's text
+#include "player_profile_owed.h"    // co-located: what a save froze that did not reach its file
 #include "player_profile_record.h"  // co-located: what a folder says about itself
 #include "player_profile_sets.h"    // co-located: a set meeting a save name, on a named folder
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/paths.h"
 
+#include <atomic>
 #include <chrono>
 #include <string>
 #include <system_error>
+#include <thread>
 #include <vector>
 
 namespace coop::player_profile_store {
@@ -361,6 +365,112 @@ void Saving(const fs::path& root, int& passed, int& total) {
     }
 }
 
+// Runs `work` while another thread holds the lock of `slot`: as another game does (`ours` false), or as this process's
+// hosted session does.
+template <class Work>
+void WhileHeld(const std::wstring& scope, const wchar_t* slot, bool ours, Work work) {
+    std::atomic<bool> holding{false}, done{false};
+    std::thread other([&] {
+        coop::slot_lock::SlotLock lock;
+        const HANDLE raw = ours ? nullptr
+                                : ::CreateMutexW(nullptr, FALSE, coop::slot_lock::MutexName(scope, slot).c_str());
+        const bool got = ours ? lock.Acquire(scope, slot, 0) : raw && ::WaitForSingleObject(raw, 0) == WAIT_OBJECT_0;
+        (got ? holding : done).store(true);
+        while (!done.load()) ::Sleep(1);
+        if (raw && got) ::ReleaseMutex(raw);
+        if (raw) ::CloseHandle(raw);
+    });
+    while (!holding.load() && !done.load()) ::Sleep(1);
+    if (holding.load()) work();
+    done.store(true);
+    other.join();
+}
+
+// What a counted save froze and could not write.
+void Owing(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    const std::string guid = kName.substr(0, 32);
+    const std::vector<uint8_t> a{1}, b{2}, c{3};
+    const auto holds = [&](const owed::Book& book, const wchar_t* slot, const std::vector<uint8_t>& bytes) {
+        const std::vector<uint8_t>* const found = book.Find(slot, guid);
+        return found && *found == bytes;
+    };
+    {
+        owed::Book book;
+        book.Freeze(L"A", 1, guid, a, "n");
+        book.Adopt(L"B", 2);  // another world is loaded
+        check(holds(book, L"a", a) && book.Claim(L"B", 2) == 0 && book.Owes(L"A"),
+              "what is owed to a save does not last past the load of another");
+        check(book.Claim(L"A", 1) == 0 && book.Claim(L"A", 2) == 1 && book.Empty(),
+              "a save of another world to the name does not end what was owed there");
+    }
+    {
+        owed::Book book;
+        book.Freeze(L"A", 1, guid, a, "n");
+        book.Adopt(L"A", 2);  // the file is loaded again
+        check(book.Claim(L"A", 2) == 0 && holds(book, L"A", a), "what is owed to the loaded file is not its world's own");
+        check(book.Forget(L"A") == 1 && book.Empty(), "a new save does not end what a deleted one was owed");
+    }
+    {
+        owed::Book book;
+        book.Freeze(L"B", 1, guid, a, "n");
+        book.Freeze(L"A", 1, guid, b, "n");
+        book.Carry(L"A", L"B", 1);
+        check(holds(book, L"B", b) && holds(book, L"A", b), "newer bytes are not carried to the next save, or move there");
+        book.Freeze(L"B", 1, guid, c, "n");
+        book.Carry(L"A", L"B", 1);
+        check(holds(book, L"B", c), "carried bytes replace newer ones");
+    }
+    {
+        Case k = Make(root, L"owed-behind");
+        k.PutRecord(L"s1", "state=behind\nfrom=s0\ncut=1\nadopt=0\n");
+        owed::Book book;
+        book.Freeze(L"s1", 1, guid, a, "n");
+        check(book.Drain(k.at, L"s1") == 0 && book.Owes(L"s1"), "profiles are written into a folder left behind");
+        k.PutRecord(L"s1", "state=whole\ncut=1\n");
+        std::vector<uint8_t> back;
+        check(book.Drain(k.at, L"s1") == 1 && book.Empty() && files::ParseBlobFile(k.Slot(L"s1") / kGuidFile, back) &&
+                  back == a && k.Look(L"s1").record.cut != "1",
+              "what is owed is not written under a new id of the folder");
+    }
+    {
+        Case k = Make(root, L"owed-held");
+        k.PutRecord(L"s1", "state=whole\ncut=1\n");
+        k.PutSet(L"s1", files::FileText(a, "n").c_str());
+        owed::Book book;
+        book.Freeze(L"s1", 1, guid, b, "n");
+        const HANDLE held = Hold(k.Slot(L"s1") / kGuidFile, FILE_SHARE_READ);
+        std::vector<uint8_t> back;
+        check(held != INVALID_HANDLE_VALUE && book.Drain(k.at, L"s1") == 0 && holds(book, L"s1", b),
+              "a write that failed is not owed any more");
+        if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+        check(book.Drain(k.at, L"s1") == 1 && book.Empty() && files::ParseBlobFile(k.Slot(L"s1") / kGuidFile, back) &&
+                  back == b,
+              "a write that failed is not made again");
+    }
+    {
+        Case k = Make(root, L"owed-retry");
+        owed::Now now;
+        now.live = L"s1";
+        now.lockScope = L"selftest.owed." + std::to_wstring(::GetCurrentProcessId()) + L".";
+        owed::Book book;
+        book.Freeze(L"s1", 1, guid, a, "n");
+        book.Freeze(L"s2", 1, guid, a, "n");
+        WhileHeld(now.lockScope, L"s2", /*ours=*/false, [&] {
+            const owed::Retried done = book.Retry(k.at, now);
+            check(done.written == 0 && done.ended == 1 && book.Owes(L"s1") && !book.Owes(L"s2") && k.All().empty(),
+                  "a save another game holds is written, or the live world's before its set stands");
+        });
+        now.ready = true;
+        check(book.Retry(k.at, now).written == 1 && book.Empty() && k.KindOf(L"s1") == Kind::Whole,
+              "the live world's owed bytes are not written once its set stands");
+        book.Freeze(L"s3", 1, guid, a, "n");
+        WhileHeld(now.lockScope, L"s3", /*ours=*/true, [&] {
+            check(book.Retry(k.at, now).written == 1 && book.Empty(), "the hosted save's own lock ends what is owed there");
+        });
+    }
+}
+
 }  // namespace
 
 bool RunSetSelftest() {
@@ -374,6 +484,7 @@ bool RunSetSelftest() {
     Following(root, passed, total);
     Loading(root, passed, total);
     Saving(root, passed, total);
+    Owing(root, passed, total);
     std::error_code ec;
     fs::remove_all(root, ec);
     if (passed == total) UE_LOGI("player_profile selftest: ALL PASS (%d checks)", total);

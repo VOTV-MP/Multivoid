@@ -16,6 +16,7 @@
 #include "ue_wrap/engine/save_browser.h"   // SaveGamesDir, whose files' times pick a set to take
 #include "player_profile_sets.h"  // co-located: a set meeting a save name, on a named folder
 #include "player_profile_files.h"  // co-located: what a profile file is
+#include "player_profile_owed.h"   // co-located: what a save froze that did not reach its file
 
 #include <algorithm>
 #include <chrono>
@@ -46,7 +47,7 @@ struct Held {
     bool                 changed = false;   // since the last gather
     std::vector<uint8_t> atGather;          // valid while `uncut`
     std::string          nickAtGather;
-    bool                 uncut = false;     // gathered, not yet on disk
+    bool                 uncut = false;     // gathered, no save has taken it yet
 };
 std::unordered_map<std::string, Held> g_held;
 std::unordered_set<std::string> g_quarantined;  // stored profile unreadable and not movable: never written over
@@ -58,15 +59,27 @@ std::unordered_set<std::string> g_keepSaid;     // the copy of their old profile
 struct World {
     uint32_t serial = 0;       // the lineage's serial of this world
     std::wstring loaded;       // the slot it was loaded from, "" for a world with no file yet
+    std::wstring last;         // the slot it was loaded from, then the one it was last written to
     std::wstring setSlot;      // where its whole set stands: the loaded slot, then each save's that the set reached
     bool resolved = false;     // the loaded slot's set has been made sure of; nothing is read or written before
     bool tried = false;
     bool followOwed = false;   // the set did not reach the file last written
+    bool followHasSet = false; // and there are stored profiles that did not go with it
     Clock::time_point nextTry{};
     std::vector<std::wstring> mine;  // the folders this world brought or cut: their namesakes are its own to replace
     std::wstring news;               // the save the set was taken from, not yet told to the host
 };
 World g_world;
+bool g_liveOurs = false;  // the world seen last is this process's own, not a mirror of another's
+
+// What a counted save froze that has not reached its file: it outlives its world, being that file's.
+owed::Book g_owed;
+Clock::time_point g_nextOwedTry{};
+
+// Storing as the host is told of it: a run of failures, whether it lost anything, and the line not yet taken.
+bool g_failing = false;
+bool g_lost = false;
+Storage g_storage = Storage::Quiet;
 
 // A try that failed is made again after this long.
 constexpr auto kRetryAfter = std::chrono::seconds(2);
@@ -90,6 +103,7 @@ void Amended(const std::string& guid, std::vector<uint8_t>& blob) {
 bool See() {
     UE_ASSERT_GAME_THREAD("player_profile::See");
     const lineage::State& live = lineage::Observe();
+    g_liveOurs = live.ours;
     if (!live.ours) return false;
     if (live.serial == g_world.serial) return true;
     if (!g_held.empty())
@@ -98,9 +112,13 @@ bool See() {
     g_held.clear();
     g_quarantined.clear();
     g_keepSaid.clear();
+    // That world's set is left to its records: this run did not store it.
+    if (g_world.followOwed && g_world.followHasSet) g_lost = true;
     g_world = World{};
     g_world.serial = live.serial;
     g_world.loaded = live.slot;
+    g_world.last = live.slot;
+    if (!live.slot.empty()) g_owed.Adopt(live.slot, live.serial);  // what is owed to the loaded file is this world's
     // The seams drill's red arm (never set): the new world is not announced.
     static const bool redSkips = coop::config::ResolveEnum(coop::config_registry::rows::seams_red) == "world";
     if (redSkips) return true;
@@ -116,6 +134,13 @@ sets::Slots Stored(bool quiet = false) {
     sets::Slots at;
     at.quiet = quiet;
     if (!base.empty()) at.folder = fs::path(base) / kFolder;
+    return at;
+}
+
+// The same with the game's save folder, by whose files' times a set to take is picked.
+sets::Slots StoredBySaves(bool quiet) {
+    sets::Slots at = Stored(quiet);
+    if (!at.folder.empty()) at.saves = fs::path(ue_wrap::save_browser::SaveGamesDir());
     return at;
 }
 
@@ -139,9 +164,7 @@ bool Ready(bool now) {
     g_world.tried = true;
     g_world.nextTry = t + kRetryAfter;
     if (!g_world.loaded.empty()) {
-        sets::Slots at = Stored(again);
-        if (!at.folder.empty()) at.saves = fs::path(ue_wrap::save_browser::SaveGamesDir());
-        const sets::Resolved done = sets::Resolve(at, g_world.loaded);
+        const sets::Resolved done = sets::Resolve(StoredBySaves(again), g_world.loaded);
         if (done == sets::Resolved::Failed) {
             if (!again)
                 UE_LOGW("player_profile: the stored inventories of the save '%s' are not reachable yet -- nothing is "
@@ -185,22 +208,12 @@ bool ReadFile(const std::string& guid, std::vector<uint8_t>& outBlob) {
     return false;
 }
 
-bool WriteFile(const std::string& guid, const std::vector<uint8_t>& blob, const std::string& nickJson) {
-    const fs::path file = PlayerFilePath(guid);
-    if (file.empty()) return false;
-    std::string why;
-    if (files::WriteProfile(file, blob, nickJson, why)) return true;
-    UE_LOGE("player_profile: write of '%ls' failed (%s)", file.c_str(), why.c_str());
-    return false;
-}
-
 // The set goes where the world was saved (sets::Bring), and stands there from then on. Two names: `written` is the file
 // last written, setSlot moves to it only when the whole set is there.
 bool Follow(const std::wstring& written, bool quiet) {
     if (!sets::SameSlot(written, g_world.setSlot)) {
         if (!sets::Bring(Stored(quiet), g_world.setSlot, written, sets::How::Follow, IsMine(written))) {
             g_world.followOwed = true;
-            g_world.nextTry = Clock::now() + kRetryAfter;
             return false;
         }
         g_world.setSlot = written;
@@ -208,6 +221,72 @@ bool Follow(const std::wstring& written, bool quiet) {
     }
     g_world.followOwed = false;
     return true;
+}
+
+// Whether the folder of `slot` holds a profile.
+bool HoldsProfiles(const std::wstring& slot) {
+    const fs::path dir = SlotDir(slot);
+    if (dir.empty()) return false;
+    std::vector<fs::path> found;
+    files::ProfileFilesIn(dir, found);  // a listing cut short still names files that are there
+    for (const fs::path& file : found)
+        if (files::IsProfile(file)) return true;
+    return false;
+}
+
+// What the host has to be told of storing, after a save or a try: once when a run of failures begins, once when nothing is
+// owed any more and all of it was written.
+void Settle() {
+    const bool owing = !g_owed.Empty() || (g_world.followOwed && g_world.followHasSet);
+    if (owing && !g_failing) {
+        g_failing = true;
+        g_storage = Storage::NotStored;
+    } else if (!owing && g_failing) {
+        g_failing = false;
+        g_storage = g_lost ? Storage::Quiet : Storage::Stored;
+        g_lost = false;
+    }
+}
+
+// One try at what did not reach a saved file: the live world's follow, then what is owed.
+void RetryOwed() {
+    g_nextOwedTry = Clock::now() + kRetryAfter;
+    if (g_liveOurs && g_world.followOwed && g_world.resolved) Follow(g_world.last, /*quiet=*/true);
+    if (!g_owed.Empty()) {
+        owed::Now now;
+        if (g_liveOurs) {
+            now.live = g_world.last;
+            now.ready = g_world.resolved && !g_world.followOwed;
+        }
+        if (g_owed.Retry(StoredBySaves(/*quiet=*/true), now).ended) g_lost = true;
+    }
+    Settle();
+}
+
+// What a counted save owes the written name: the bytes set aside at the gather, as they leave the store (the host's
+// numbers, the held bytes untouched).
+void Freeze(const std::wstring& previous, const std::wstring& written) {
+    const uint32_t serial = g_world.serial;
+    if (const size_t ended = g_owed.Claim(written, serial)) {
+        g_lost = true;
+        UE_LOGW("player_profile: the save '%s' is written by another world -- %zu profile(s) an earlier one owed it are "
+                "given up", ue_wrap::log::Text(written).c_str(), ended);
+    }
+    for (auto it = g_held.begin(); it != g_held.end();) {
+        Held& h = it->second;
+        if (h.uncut) {
+            std::vector<uint8_t> cut = std::move(h.atGather);
+            Amended(it->first, cut);
+            g_owed.Freeze(written, serial, it->first, std::move(cut), h.nickAtGather);
+            h.uncut = false;
+            h.atGather = {};
+        }
+        // What is frozen and unchanged since is owed or on disk, and Get gives it back from there, so it need not be held:
+        // a host meets new identities for as long as its world lives.
+        if (!h.changed) it = g_held.erase(it);
+        else ++it;
+    }
+    if (!previous.empty()) g_owed.Carry(previous, written, serial);
 }
 
 }  // namespace
@@ -268,6 +347,11 @@ Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
         return Found::Yes;
     }
     if (!ours) return Found::Absent;  // a mirror of another's world has no set here
+    if (const std::vector<uint8_t>* const owedBytes = g_owed.Find(g_world.last, guid)) {  // newer than its file
+        outBlob = *owedBytes;
+        Amended(guid, outBlob);
+        return Found::Yes;
+    }
     if (!Ready(false)) return Found::Busy;
     if (ReadFile(guid, outBlob)) {
         Amended(guid, outBlob);
@@ -360,6 +444,11 @@ void NoteLegacyFolder() {
 std::wstring ProfileDirOf(const std::wstring& slot) { return SlotDir(slot).wstring(); }
 
 size_t ForgetSlot(const std::wstring& slot) {
+    if (const size_t ended = g_owed.Forget(slot)) {
+        g_lost = true;
+        UE_LOGW("player_profile: the save '%s' is new -- %zu profile(s) a deleted save of the name was owed are given up",
+                ue_wrap::log::Text(slot).c_str(), ended);
+    }
     const size_t moved = sets::Forget(Stored(), slot);
     for (auto it = g_world.mine.begin(); it != g_world.mine.end();) {
         if (sets::SameSlot(*it, slot)) it = g_world.mine.erase(it);  // the name's folder is another world's now
@@ -369,12 +458,22 @@ size_t ForgetSlot(const std::wstring& slot) {
 }
 
 void Tick() {
-    if (!See()) return;
-    if (!g_world.resolved) {
-        Ready(false);
+    if (See() && !g_world.resolved) Ready(false);
+    if (g_owed.Empty() && !g_world.followOwed) {
+        if (g_failing) Settle();  // what was owed ended without a try: a new save took its name, or its world is gone
         return;
     }
-    if (g_world.followOwed && Clock::now() >= g_world.nextTry) Follow(lineage::Observe().slot, /*quiet=*/true);
+    if (Clock::now() >= g_nextOwedTry) RetryOwed();
+}
+
+void Flush() {
+    if (!g_owed.Empty() || g_world.followOwed) RetryOwed();
+}
+
+Storage TakeStorageNews() {
+    const Storage news = g_storage;
+    g_storage = Storage::Quiet;
+    return news;
 }
 
 bool HasAdoptionNews() { return !g_world.news.empty(); }
@@ -409,42 +508,35 @@ void MarkWorldGathered() {
 size_t CutToDisk(const std::wstring& writtenSlot) {
     if (!See()) return 0;
     const bool ready = Ready(true);  // before the name moves: the set to make sure of is the loaded slot's
+    const std::wstring previous = g_world.last;
     lineage::NoteWritten(writtenSlot);
+    g_world.last = writtenSlot;
+    if (Stored().folder.empty()) return 0;  // the mod has no folder: what is held stays held
+    Freeze(previous, writtenSlot);
+    size_t written = 0;
     if (!ready) {
         sets::MarkBehind(Stored(), g_world.loaded, writtenSlot);
         g_world.followOwed = true;  // the set goes there once it is resolved
-        return 0;
-    }
-    if (!Follow(writtenSlot, /*quiet=*/false)) return 0;
-    if (sets::LeftAlone(Stored(), g_world.setSlot)) return 0;  // nothing is written there; what is held stays held
-    bool due = false;
-    for (const auto& [guid, h] : g_held) due = due || h.uncut;
-    // The folder's record first, a new id when profiles follow, so no state of it passes for the one before. It is
-    // written beside every counted save, one with nothing to cut among them.
-    if (!sets::BeginCut(Stored(), g_world.setSlot, due)) {
-        if (!SlotDir(g_world.setSlot).empty())
-            UE_LOGW("player_profile: the profile directory of '%s' cannot be written into -- nothing cut, everything "
-                    "stays for the next save", ue_wrap::log::Text(g_world.setSlot).c_str());
-        return 0;
-    }
-    AddMine(g_world.setSlot);
-    size_t written = 0;
-    for (auto it = g_held.begin(); it != g_held.end();) {
-        Held& h = it->second;
-        if (h.uncut) {
-            std::vector<uint8_t> cut = h.atGather;   // the copy that leaves: the host's numbers, the held bytes untouched
-            Amended(it->first, cut);
-            if (WriteFile(it->first, cut, h.nickAtGather)) {
-                h.uncut = false;
-                h.atGather = {};
-                ++written;
-            }  // else: stays for the next cut
+        g_world.followHasSet = HoldsProfiles(g_world.loaded);
+        g_nextOwedTry = Clock::now() + kRetryAfter;
+    } else if (!Follow(writtenSlot, /*quiet=*/false)) {
+        g_world.followHasSet = HoldsProfiles(g_world.setSlot);
+        g_nextOwedTry = Clock::now() + kRetryAfter;
+    } else {
+        // The folder's record stands beside every counted save, one with nothing to cut among them; profiles go under a
+        // new id, so no state of the folder passes for the one before.
+        const bool due = g_owed.Owes(writtenSlot);
+        if (due) written = g_owed.Drain(Stored(), writtenSlot);
+        const bool recorded = due ? !g_owed.Owes(writtenSlot) : sets::BeginCut(Stored(), g_world.setSlot, false);
+        if (recorded || written) AddMine(g_world.setSlot);
+        if (!recorded) {
+            g_nextOwedTry = Clock::now() + kRetryAfter;
+            if (!SlotDir(g_world.setSlot).empty())
+                UE_LOGW("player_profile: the profile directory of '%s' could not be written whole%s",
+                        ue_wrap::log::Text(g_world.setSlot).c_str(), due ? " -- what is owed there is tried again" : "");
         }
-        // What is on disk and unchanged since is the file's to give back (Get reads it), so it
-        // need not be held: a host meets new identities for as long as its world lives.
-        if (!h.uncut && !h.changed) it = g_held.erase(it);
-        else ++it;
     }
+    Settle();
     return written;
 }
 

@@ -111,19 +111,29 @@ bool AnythingPending();
 // inside that second cuts a profile one pickup behind its world.
 void MarkWorldGathered();
 
-// The world was saved to `writtenSlot`: bring the set beside that file if it stood under another slot, record the folder's
-// new state, then write what the last gather set aside (atomically, through coop/atomic_file, keeping the previous file as
-// .bak). Returns how many were written. A failed write stays for the next cut; a profile that is on disk and unchanged
-// since is let go of, because Get gives it back from its file. One world is written under more than one name: a quicksave
-// writes a new <main>_SUB_<n> file, and a plain save made after loading a subsave writes the main slot. So a cut to another
-// slot first makes that slot's directory a copy of the set -- every player's file, held or not, with what it held of
-// another state moved aside -- and the set stands there from then on. A step that fails leaves that directory marked as
-// not a set and is tried again from Tick; a save made while the loaded set is not reachable leaves only that mark.
+// The world was saved to `writtenSlot`: what the last gather set aside is owed to that name, as it stands now; then the set
+// is brought beside the file if it stood under another slot, the folder's new state recorded, and what is owed written
+// (atomically, through coop/atomic_file, keeping the previous file as .bak). Returns how many were written. One world is
+// written under more than one name: a quicksave writes a new <main>_SUB_<n> file, and a plain save made after loading a
+// subsave writes the main slot. So a cut to another slot first makes that slot's directory a copy of the set -- every
+// player's file, held or not, with what it held of another state moved aside -- and the set stands there from then on. A
+// step that fails leaves that directory marked as not a set; a save made while the loaded set is not reachable leaves only
+// that mark. What does not land keeps these bytes whatever a later gather holds, and Tick tries it again, under that name's
+// slot lock once the live world is elsewhere. It ends written, or when a new save takes the name, another world is saved
+// over it or another game holds it. Get gives back what is owed to the live world's slot.
 size_t CutToDisk(const std::wstring& writtenSlot);
 
-// Once a tick on the game thread: see a new world, make sure of its set, and try again what did not reach a saved file.
-// Costs one comparison once the set stands.
+// Once a tick on the game thread: see a new world, make sure of its set, and every 2 s try again what did not reach a saved
+// file. Costs one comparison once the set stands and nothing is owed.
 void Tick();
+
+// Tries now what did not reach a saved file: at a session's stop and at the process's orderly end. Game thread.
+void Flush();
+
+// What the host has to be told of storing, each once: what the guests carry did not go with a save and is tried again, or
+// is stored now after that. Quiet: nothing to say.
+enum class Storage : uint8_t { Quiet, NotStored, Stored };
+Storage TakeStorageNews();
 
 // The loaded save's set was taken from another save and the host has not been told. TakeAdoptionNews gives that save's name
 // once and records that it was told.
