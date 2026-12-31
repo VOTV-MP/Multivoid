@@ -8,6 +8,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/puppet_events.h"
 #include "coop/player/remote_player.h"
 #include "coop/world/creature_event_relay.h"
 #include "coop/world/sound_relay.h"
@@ -22,6 +23,7 @@
 
 #include <algorithm>
 #include <atomic>
+#include <bitset>
 #include <cstdint>
 #include <vector>
 
@@ -50,6 +52,8 @@ struct GuestRain {
     int slot = 0;
 };
 std::vector<GuestRain> g_guestRains;
+// The slots whose puppet was placed since the last Tick: the listener records, Tick takes them.
+std::bitset<N::kMaxPeers> g_placed;
 
 bool Off() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::flesh_rain_off);   // [dev] red
@@ -99,13 +103,14 @@ void SendCue(N::Session& s, int slot) {
     UE_LOGI("flesh_rain_sync: slot %d told of the rain (ok=%d)", slot, sent ? 1 : 0);
 }
 
-// HOST: a rain for `slot`, standing at `at`, unless it stands under one of `rainedOn`, which then gains its place.
-void RainAbout(int slot, const FVector& at, std::vector<FVector>& rainedOn) {
+// HOST: a rain of `clumps` (below 0: the game's own count) for `slot`, standing at `at`, unless it stands under one of
+// `rainedOn`, which then gains its place.
+void RainAbout(int slot, const FVector& at, std::vector<FVector>& rainedOn, int32_t clumps) {
     if (Under(at, rainedOn)) {
         UE_LOGI("flesh_rain_sync: slot %d stands under a rain already", slot);
         return;
     }
-    void* const rain = SP::SeamsReady(SP::kPlayerCamera) ? BeginOurs(/*clumps=*/-1) : nullptr;
+    void* const rain = SP::SeamsReady(SP::kPlayerCamera) ? BeginOurs(clumps) : nullptr;
     const bool served = rain && SP::Serve(rain, static_cast<uint8_t>(slot), SP::kPlayerCamera);
     if (served) {
         coop::sound_relay::Mute2DFrom(rain);
@@ -136,6 +141,26 @@ void EndGuestRains(int slot) {
     });
 }
 
+void OnPlaced(uint8_t slot) { g_placed.set(slot); }
+
+// HOST: a player placed while a rain of the host's own still has clumps to drop, with none begun for it, gets one with that
+// count. The places rained on are those of the host and of every guest a rain was begun for, now.
+void RainJoiner(N::Session& s, int slot) {
+    if (!s.IsSlotWorldReady(slot)) return;
+    if (std::any_of(g_guestRains.begin(), g_guestRains.end(),
+                    [slot](const GuestRain& g) { return g.slot == slot && g.rain.Get(); })) return;
+    int32_t left = 0;
+    for (void* r : FR::Live())
+        if (std::none_of(g_guestRains.begin(), g_guestRains.end(), [r](const GuestRain& g) { return g.rain.Is(r); }))
+            left = std::max(left, FR::Left(r));
+    if (left <= 0) return;
+    std::vector<FVector> rainedOn;
+    if (FVector me{}; PlaceOf(0, me)) rainedOn.push_back(me);
+    for (const GuestRain& g : g_guestRains)
+        if (FVector at{}; g.rain.Get() && PlaceOf(g.slot, at)) rainedOn.push_back(at);
+    if (FVector at{}; PlaceOf(slot, at)) RainAbout(slot, at, rainedOn, left);
+}
+
 sg::Verdict OnBeginPlayPre(const sg::Call& c) {
     if (!c.object || c.object == g_ours) return sg::Verdict::Run;
     if (coop::spawn_authority::IsActiveClientSession()) {
@@ -150,7 +175,7 @@ sg::Verdict OnBeginPlayPre(const sg::Call& c) {
     for (int slot = 1; slot < N::kMaxPeers; ++slot)
         if (s->IsSlotWorldReady(slot)) {
             SendCue(*s, slot);
-            if (FVector at{}; PlaceOf(slot, at)) RainAbout(slot, at, rainedOn);
+            if (FVector at{}; PlaceOf(slot, at)) RainAbout(slot, at, rainedOn, /*clumps=*/-1);
         }
     return sg::Verdict::Run;
 }
@@ -161,6 +186,7 @@ void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (g_watched || Off()) return;
     g_watched = sg::WatchName(kRowBeginPlay, kTagBeginPlay, &OnBeginPlayPre, nullptr);
+    coop::puppet_events::AddPlacedListener(&OnPlaced);
     static bool s_said = false;
     if (!g_watched && !s_said) {
         s_said = true;
@@ -184,13 +210,26 @@ void SendJoin(int slot) {
     if (std::any_of(rains.begin(), rains.end(), [](void* r) { return FR::Left(r) > 0; })) SendCue(*s, slot);
 }
 
+void Tick() {
+    if (g_placed.none()) return;
+    const std::bitset<N::kMaxPeers> placed = g_placed;
+    g_placed.reset();
+    N::Session* const s = HostSession();
+    if (Off() || !s) return;
+    for (int slot = 1; slot < N::kMaxPeers; ++slot)
+        if (placed.test(slot)) RainJoiner(*s, slot);
+}
+
 // Not HostSession: the last guest's departure has set the session to Disconnected before this runs. Only a host has a
 // record.
 void OnPeerLeft(int slot) {
-    if (slot >= 1) EndGuestRains(slot);
+    if (slot < 1) return;
+    g_placed.reset(slot);
+    EndGuestRains(slot);
 }
 
 void OnDisconnect() {
+    g_placed.reset();
     EndGuestRains(0);
     g_session.store(nullptr, std::memory_order_release);
 }

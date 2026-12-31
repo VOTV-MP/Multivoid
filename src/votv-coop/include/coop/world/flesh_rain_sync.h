@@ -9,9 +9,10 @@
 // lane's own record, so nothing of one turns to the host's camera; a host alone has the game's own rain and no other.
 // CLIENT: the cue begins a rain with no clumps, which plays the intro there: the event on, the sounds and the shake.
 // Every rain this lane begins is kept out of the save; the host's own is the game's and is saved as the game saves it.
-// A player who joins during a rain gets the cue at its world-ready edge and the clumps that fall, but no rain of its own:
-// a joiner streams no pose until its world's population holds still (net_pump), which it does not while a rain drops
-// clumps, so the host learns where it stands only once the rain is over. Game thread.
+// A player who joins during a rain gets the cue at its world-ready edge. Its puppet's first pose (coop/player/puppet_events),
+// which follows seconds later, is the event the host takes: while a rain of its own falls, a joiner with none begun for it,
+// beyond reach of the host and of every guest rained on, gets one with the clumps the host's has left. A returning player is
+// a new joiner. Game thread.
 
 #pragma once
 
@@ -29,6 +30,7 @@ inline constexpr uint32_t kCueFleshRain = 163;  // no place: the intro plays at 
 void Install(coop::net::Session* session);
 bool OnCue(const coop::net::EventCuePayload& p);
 void SendJoin(int slot);     // HOST: a joiner whose world is ready
+void Tick();                 // HOST: the rain of a joiner whose puppet was placed; a test of an empty set otherwise
 void OnPeerLeft(int slot);   // HOST: the rains begun for the leaver end, with the session Disconnected too
 void OnDisconnect();         // every rain still begun for a guest ends
 
