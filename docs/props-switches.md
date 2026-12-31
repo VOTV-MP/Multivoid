@@ -52,7 +52,8 @@ shape is MTA's: the server judges a client's change to a synced element and send
 
 The oil lamp (`prop_lamp_C`) is one of the family's switches: its action 4 flips `active` and runs `upd` while its `fuel`
 lasts, and the host refuses an ask to light a dry lamp. A copy's `fuel` is not carried after its birth, so a copy that
-is dry goes out again by itself `[?]`. The switch drill's `oillamp` arm, with its red
+is dry goes out again by itself `[?]`. The blinking lamp (`prop_lamp_blinker_C`), of the same class, is left to its own
+timer. The switch drill's `oillamp` arm, with its red
 `prop_switch_oil_lamp_off`, is its proof, not run yet `[?]`.
 
 A TV remote (`prop_tvremote_C`) runs the action of the prop it is linked to from anywhere. The link is the remote's own
@@ -60,7 +61,8 @@ A TV remote (`prop_tvremote_C`) runs the action of the prop it is linked to from
 host takes a switch press from out of reach when the sender's hand holds a remote whose record names the target's key. The
 link is the guest's word: a false one gains a switch used from afar. A spotlight head on a tripod is asked as the tripod,
 whose key the head's link does not name, so such a press stays within reach. The `remote` and `remote_other` arms of the
-switch drill, with their red `prop_act_remote_reach_off`, are its proof, not run yet `[?]`.
+switch drill, with their reds `prop_act_remote_reach_off`, `prop_act_remote_resend_off` and `prop_act_remote_key_off`, are
+its proof, not run yet `[?]`.
 
 A client refuses the smoke detector's own `check`, since the fires are the host's (each refusal is counted, the first is
 said), and may only ask it silenced: a press asks it off whatever the copy reads, and an ask to sound it is refused.

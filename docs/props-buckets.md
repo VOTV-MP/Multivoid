@@ -251,11 +251,12 @@ one on the drawer's machine alone, and a cut ended one there alone. Now (`coop/p
   its save key and its two ends, each the actor's element id (or another wire's key and which of its ends) and the place in that
   actor's own frame. A client's wire is taken down where `attach_b` would run and its ends are asked (`WireAsk`, 570); the host
   makes the wire by the same two calls and every peer gets the birth. A birth whose end has no actor yet waits for it: a prop's or
-  a piece's bind (`bind_wait`), or the birth of the wire it is on.
+  a piece's bind (`bind_wait`), or the birth of the wire it is on, and by that wire's own ends.
 - **Cut.** Every action of a wire's menu destroys it. A client's is refused on its copy and asked (`WireCut`, 572); the host's
-  cut goes to all. A wire whose end is destroyed ends itself on every machine, so nothing is sent.
-- **Judged.** Per sender: alive, both ends or the wire here, and the second end or the wire within the use trace's reach (200 cm,
-  the authority's allowances on top). A draw also asks the wire tool in the sender's hand, or put away in the last 10 s; a cut
+  cut goes to all. A wire whose end is destroyed ends itself on every machine, so nothing is sent. A wire drawn from a cut
+  wire's end is told anew on the prop that end stood on.
+- **Judged.** Per sender: alive, both ends or the wire here, each end's place within its actor's bounds (50 cm over), and the
+  second end's place or the wire within the use trace's reach (200 cm, the authority's allowances on top). A draw also asks the wire tool in the sender's hand, or put away in the last 10 s; a cut
   is anyone's. The first end keeps no distance bound: the game has none, and the player walks between the ends.
 - **A joiner.** A save keeps a wire's class, place and key, and neither of its ends, so a joiner loads every wire loose. The host
   keys and keeps each wire as it is drawn, before anyone comes too. At its world-ready a joiner is told every key cut this session
@@ -283,7 +284,7 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   gun is open. A loose gun fired by a hard hit fires on the host, which names it by element id. A gun a
   client threw or syncs takes its hit on that client, whose fire is cancelled and asked of the host; the host fires its
   copy when the sender threw or syncs that gun, no hand holds it, and the shot budget has room. A struck player is hurt once,
-  by the host's beam. A gun taken out of the pocket already open is said open after its hold. A gun fires from a hard hit
+  by the host's beam. A dead or fallen sender fires nothing. A gun taken out of the pocket already open is said open after its hold. A gun fires from a hard hit
   once: the host sets its copy's `fired` when it fires on an ask and refuses a gun that has fired; a client's copy clears its
   own after a cancelled hit and the host's word sets it, so a hit that was not asked, or was refused, is taken again once
   the gun's `reload` runs out `[?]`.
@@ -291,8 +292,8 @@ Now (`coop/props/hand_tool_show`, kind `HandToolShow`, 646) its state or cue is 
   second for each sender; an off is always taken. A refusal is counted and said once per 10 s.
 - **A joiner** is sent every lit state at its world-ready; a cue is not replayed.
 
-Drill `hand_tool_drill` (`play`, `join`, `throw`), reds `hand_tool_show_off`, `hand_tool_beam_twice` and
-`hand_tool_ask_off`; not run yet `[?]`. While the host's copy of a client's gun follows that client, its physics is off, so
+Drill `hand_tool_drill` (`play`, `join`, `throw`), reds `hand_tool_show_off`, `hand_tool_beam_twice`,
+`hand_tool_beam_delivery_off`, `hand_tool_join_off` and `hand_tool_ask_off`; not run yet `[?]`. While the host's copy of a client's gun follows that client, its physics is off, so
 only a simulating body striking it raises a hit of its own `[?]`.
 
 ## Open
