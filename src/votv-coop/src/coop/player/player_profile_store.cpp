@@ -16,7 +16,6 @@
 #include "ue_wrap/engine/save_browser.h"   // SaveGamesDir, whose files' times pick a set to take
 #include "player_profile_sets.h"  // co-located: a set meeting a save name, on a named folder
 #include "player_profile_files.h"  // co-located: what a profile file is
-#include "player_profile_record.h"  // co-located: the record's file name
 #include "player_profile_world.h"  // co-located: the store's world, its set and what it is owed
 
 #include <algorithm>
@@ -49,7 +48,6 @@ struct Held {
     bool                 uncut = false;     // gathered, no save has taken it yet
 };
 std::unordered_map<std::string, Held> g_held;
-std::unordered_map<std::string, Why> g_quarantined;  // held back (HoldBack): never written over
 std::unordered_set<std::string> g_keepSaid;     // the copy of their old profile failed: said once
 
 // The world kept: what is held belongs to ONE loaded world, and a new serial of the lineage means another world took
@@ -67,7 +65,7 @@ AmendFn g_amender = nullptr;
 
 // A copy of `blob` as it leaves the store: amended when an amender is set and the GUID is one the store may hold.
 void Amended(const std::string& guid, std::vector<uint8_t>& blob) {
-    if (!g_amender || g_quarantined.count(guid) || !coop::player_handshake::IsValidGuid(guid)) return;
+    if (!g_amender || g_world.HeldBack(guid) || !coop::player_handshake::IsValidGuid(guid)) return;
     g_amender(guid, blob);
 }
 
@@ -98,7 +96,6 @@ bool See() {
         UE_LOGI("player_profile: another world was loaded -- %zu held profile(s) of the previous one dropped",
                 g_held.size());
     g_held.clear();
-    g_quarantined.clear();
     g_keepSaid.clear();
     g_world.Enter(live.serial, live.slot);
     // The seams drill's red arm (never set): the new world is not announced.
@@ -128,26 +125,6 @@ sets::Slots StoredBySaves(bool quiet) {
 
 // The folder of one slot's set, empty if a piece is missing.
 fs::path SlotDir(const std::wstring& slot) { return sets::Dir(Stored(), slot); }
-
-// <the slot's folder>/<guid>.json, empty if any piece is missing.
-fs::path PlayerFilePath(const std::string& guid) {
-    // Defence in depth (the wire boundary already validates): only a GUID of exactly 32 hex characters becomes a path
-    // component; for any other the path is empty and every write a no-op.
-    if (!coop::player_handshake::IsValidGuid(guid)) return {};
-    if (!g_world.Resolved()) return {};
-    const fs::path dir = SlotDir(g_world.SetSlot());
-    if (dir.empty()) return {};
-    return dir / (std::wstring(guid.begin(), guid.end()) + L".json");
-}
-
-files::Read ReadFile(const std::string& guid, std::vector<uint8_t>& outBlob) {
-    const fs::path file = PlayerFilePath(guid);
-    fs::path from;
-    const files::Read read = files::ReadProfile(file, outBlob, &from);
-    if (read == files::Read::Ok && from != file)
-        UE_LOGW("player_profile: recovered guid=%s inventory from .bak (the primary is bad or gone)", guid.c_str());
-    return read;
-}
 
 // What a counted save takes of what was set aside at the gather, as it leaves the store (the host's numbers, the held
 // bytes untouched).
@@ -199,7 +176,7 @@ bool SubscribeWorldChanged(WorldChangedFn fn) {
 PutOutcome Put(const std::string& guid, std::vector<uint8_t> blob, const std::string& nickJson) {
     if (!coop::player_handshake::IsValidGuid(guid)) return PutOutcome::InvalidGuid;
     See();
-    if (g_quarantined.count(guid)) return PutOutcome::Quarantined;
+    if (g_world.HeldBack(guid)) return PutOutcome::Quarantined;
     const uint64_t hash = coop::blob_chunks::Fnv64(blob);
     Held& h = g_held[guid];
     if (h.hash == hash && h.blob == blob) return PutOutcome::Same;
@@ -223,47 +200,31 @@ bool SetAmender(AmendFn fn) {
 
 Found Get(const std::string& guid, std::vector<uint8_t>& outBlob) {
     const bool ours = See();
-    if (g_quarantined.count(guid)) return Found::HeldBack;
     const auto it = g_held.find(guid);
-    if (it != g_held.end()) {
-        outBlob = it->second.blob;
-        Amended(guid, outBlob);
-        return Found::Yes;
-    }
-    if (!ours) return Found::Absent;  // a mirror of another's world has no set here
-    if (const std::vector<uint8_t>* const owedBytes = g_world.Owed(guid)) {  // newer than its file
-        outBlob = *owedBytes;
-        Amended(guid, outBlob);
-        return Found::Yes;
-    }
-    if (!Ready(false)) return Found::Busy;
-    switch (ReadFile(guid, outBlob)) {
-    case files::Read::Ok: Amended(guid, outBlob); return Found::Yes;
-    case files::Read::CannotOpen: return Found::Busy;
-    case files::Read::Bad: return Found::Unreadable;
-    case files::Read::Absent: break;
-    }
-    return Found::Absent;
+    const std::vector<uint8_t>* const held = it != g_held.end() ? &it->second.blob : nullptr;
+    const Found found = g_world.Get(StoredBySaves(/*quiet=*/false), ours, guid, held, outBlob);
+    if (found == Found::Yes) Amended(guid, outBlob);
+    return found;
 }
 
 const char* HoldBack(const std::string& guid, Why why) {
     See();
     g_held.erase(guid);
-    const auto [held, first] = g_quarantined.emplace(guid, why);
+    const auto [held, first] = g_world.HoldBack(guid, why);
     if (first)
         UE_LOGE("player_profile: guid=%s is held back for the rest of this hosted world (%s) -- nothing of this player "
                 "is held or written; its files stay as they are", guid.c_str(),
                 why == Why::Newer ? "a newer version wrote its profile"
                 : why == Why::CannotOpen ? "its stored profile cannot be opened"
                                          : "its stored profile did not read and could not be moved aside");
-    return HeldBackLine(held->second);
+    return HeldBackLine(held);
 }
 
 const char* Quarantine(const std::string& guid) {
     See();
-    if (const auto held = g_quarantined.find(guid); held != g_quarantined.end()) return HeldBackLine(held->second);
+    if (const auto why = g_world.HeldBack(guid)) return HeldBackLine(*why);
     g_held.erase(guid);
-    const fs::path file = PlayerFilePath(guid);
+    const fs::path file = g_world.FilePath(Stored(), guid);
     if (!file.empty()) {
         // The name no longer ends in .json or .bak, so the set's copies and removals leave the files alone.
         const std::wstring aside = L".unread-" + std::to_wstring(
@@ -298,7 +259,7 @@ const char* Quarantine(const std::string& guid) {
 bool KeepOriginal(const std::string& guid) {
     if (See() && !Ready(false)) return false;  // nothing may replace a profile that cannot be kept yet
     if (g_world.SetSlot().empty()) return true;  // a world with no file (a New Game not saved yet) has no profile file
-    const fs::path file = PlayerFilePath(guid);
+    const fs::path file = g_world.FilePath(Stored(), guid);
     std::vector<uint8_t> blob;
     std::string text, why = "no profile file that reads";
     const auto held = g_held.find(guid);
@@ -334,22 +295,7 @@ void NoteLegacyFolder() {
 std::wstring ProfileDirOf(const std::wstring& slot) { return SlotDir(slot).wstring(); }
 
 bool SetsForBackup(const std::wstring& slot, std::vector<SetFiles>& out) {
-    out.clear();
-    std::vector<std::wstring> names{slot};
-    if (const std::wstring main = sets::MainOf(slot); !sets::SameSlot(main, slot)) names.push_back(main);
-    bool whole = true;
-    for (const std::wstring& name : names) {
-        const fs::path dir = SlotDir(name);
-        std::error_code ec;
-        if (dir.empty() || fs::status(dir, ec).type() == fs::file_type::not_found) continue;
-        SetFiles set{name, {}};
-        whole = files::ProfileFilesIn(dir, set.files) && whole;
-        const fs::path noted = dir / record::kFileName;
-        if (fs::exists(noted, ec)) set.files.push_back(noted);
-        else if (ec) whole = false;
-        if (!set.files.empty()) out.push_back(std::move(set));
-    }
-    return whole;
+    return sets::ForBackup(Stored(), slot, out);
 }
 
 size_t ForgetSlot(const std::wstring& slot) { return g_world.Forget(Stored(), slot); }

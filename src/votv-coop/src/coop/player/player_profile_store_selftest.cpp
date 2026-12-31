@@ -1,5 +1,5 @@
 // coop/player/player_profile_store_selftest.cpp -- the boot selftest of a set meeting a save name (player_profile_sets.h
-// and player_profile_record.h), on scratch folders of made-up files and save files. No real set is read and the store's
+// and player_profile_record.h) and of what a backup takes of the sets, on scratch folders of made-up files and save files. No real set is read and the store's
 // own state is not touched.
 
 #include "coop/player/player_profile_store.h"
@@ -501,6 +501,24 @@ void Owing(const fs::path& root, int& passed, int& total) {
     }
 }
 
+// What a backup takes of the stored sets: the hosted save's and its main save's, profiles and records.
+void BackingUp(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    Case c = Make(root, L"backup-sets");
+    c.PutRecord(L"s", "state=whole\ncut=1\n");
+    c.PutSet(L"s", "main");
+    c.PutSet(L"s_SUB_1", "quick");
+    std::vector<SetFiles> taken;
+    check(sets::ForBackup(c.at, L"s_SUB_1", taken) && taken.size() == 2 && taken[0].slot == L"s_SUB_1" &&
+              taken[0].files.size() == 1 && taken[1].slot == L"s" && taken[1].files.size() == 2,
+          "a backup does not take the hosted save's set and its main save's, profiles and record");
+    check(sets::ForBackup(c.at, L"none", taken) && taken.empty(), "a save without a set gives a backup something");
+    const HANDLE held = Hold(c.Slot(L"s"), 0);
+    check(held != INVALID_HANDLE_VALUE && !sets::ForBackup(c.at, L"s", taken),
+          "a folder of stored inventories that cannot be listed is said to be whole");
+    if (held != INVALID_HANDLE_VALUE) ::CloseHandle(held);
+}
+
 }  // namespace
 
 bool RunSetSelftest() {
@@ -517,6 +535,7 @@ bool RunSetSelftest() {
     Loading(root, passed, total);
     Saving(root, passed, total);
     Owing(root, passed, total);
+    BackingUp(root, passed, total);
     selftest::Worlds(root, passed, total);
     std::error_code ec;
     fs::remove_all(root, ec);

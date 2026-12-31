@@ -29,8 +29,8 @@ namespace coop::player_profile_store {
 std::string NickForJson(const std::wstring& nick);
 
 // What a Put did with a blob. Stored: `blob` is now the newest profile of the GUID. Same: it was byte-identical to the one held,
-// which costs nothing at the next cut. Quarantined: the GUID's stored profile did not read and
-// could not be moved aside, so nothing of theirs is held.
+// which costs nothing at the next cut. Quarantined: the GUID is held back (HoldBack), so
+// nothing of theirs is held.
 // InvalidGuid: the GUID is not 32 hex characters.
 enum class PutOutcome : uint8_t { Stored, Same, Quarantined, InvalidGuid };
 
@@ -147,7 +147,7 @@ void MarkWorldGathered();
 // step that fails leaves that directory marked as not a set; a save made while the loaded set is not reachable leaves only
 // that mark. What does not land keeps these bytes whatever a later gather holds, and Tick tries it again, under that name's
 // slot lock once the live world is elsewhere. It ends written, or when a new save takes the name, another world is saved
-// over it or another game holds it. Get gives back what is owed to the live world's slot.
+// over it, this world is saved back to it after another name, or another game holds it. Get gives back what is owed to the live world's slot.
 size_t CutToDisk(const std::wstring& writtenSlot);
 
 // Once a tick on the game thread: see a new world, make sure of its set, and every 2 s try again what did not reach a saved

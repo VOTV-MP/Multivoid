@@ -1,7 +1,7 @@
 // coop/player/player_profile_world.h -- what the store knows of the world it keeps, and what a save of it still owes its
-// file: where the world's set stands, which folders it brought or cut, the order a counted save goes in, and the
-// retries. On a folder and a world the caller names, so the boot selftest runs it on scratch ones. Defined in
-// player_profile_world.cpp.
+// file: where the world's set stands, which folders it brought or cut, who is held back in it, the order a counted save
+// goes in, and the retries. On a folder and a world the caller names, so the boot selftest runs it on scratch ones.
+// Defined in player_profile_world.cpp.
 //
 // Co-located with the units that use it: the store and its selftest.
 
@@ -14,7 +14,10 @@
 #include <chrono>
 #include <cstddef>
 #include <cstdint>
+#include <filesystem>
+#include <optional>
 #include <string>
+#include <unordered_map>
 #include <utility>
 #include <vector>
 
@@ -47,6 +50,19 @@ public:
 
     // The bytes owed for `guid` to the slot this world was loaded from or last written to, null for none.
     const std::vector<uint8_t>* Owed(const std::string& guid) const { return owed_.Find(last_, guid); }
+
+    // The players held back in this world: nothing of theirs is read, held or written until another is loaded. The first
+    // reason stands; `second` is true for the call that made it.
+    std::pair<Why, bool> HoldBack(const std::string& guid, Why why);
+    std::optional<Why> HeldBack(const std::string& guid) const;
+
+    // The newest profile of `guid` as the store's Get answers, before the host's numbers go in: held back; else the copy
+    // held in memory (`held`, null for none); else, in a world of this process's own, the owed bytes, else the file.
+    Found Get(const sets::Slots& at, bool ours, const std::string& guid, const std::vector<uint8_t>* held,
+              std::vector<uint8_t>& out);
+
+    // <the set's folder>/<guid>.json, empty while a piece is missing.
+    std::filesystem::path FilePath(const sets::Slots& at, const std::string& guid) const;
 
     // A counted save wrote the world to `written` with these profiles. Returns how many were written beside it.
     size_t Cut(const sets::Slots& at, const std::wstring& written, std::vector<Frozen> cuts);
@@ -111,6 +127,7 @@ private:
     };
     std::vector<Mine> mine_;
     std::wstring news_;               // the save the set was taken from, not yet told to the host
+    std::unordered_map<std::string, Why> heldBack_;  // never written over
 
     // What a counted save froze that has not reached its file.
     owed::Book owed_;

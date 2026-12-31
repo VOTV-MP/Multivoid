@@ -109,6 +109,10 @@ bool PruneHolds() {
            ToPrune({{L"20270101_000000", kBig}, {L"20270102_000000", kBig}, {L"20270103_000000", kBig},
                     {L"20260101_000000", kBig}},
                    L"20260101_000000")
+               .empty() &&
+           ToPrune({{L"20270101_000000_partial", 1}, {L"20270102_000000_partial", 1}, {L"20270103_000000_partial", 1},
+                    {L"20260101_000000_partial", 1}},
+                   L"20260101_000000_partial")
                .empty();
 }
 
@@ -131,13 +135,53 @@ bool BackUpHolds(const fs::path& scratch) {
     fs::last_write_time(set, past, ec);
     if (back(L"20260101_000002") != Made::Whole) return false;
     fs::last_write_time(saves / L"a.sav", past - std::chrono::hours(1), ec);
-    if (back(L"20260101_000003") != Made::Whole || !fs::is_regular_file(root / L"my saves" / L"a.sav", ec)) return false;
+    return back(L"20260101_000003") == Made::Whole && fs::is_regular_file(root / L"my saves" / L"a.sav", ec);
+}
+
+// What does not count as unchanged: a file gone, the same file with another size at the same write time. A copy that
+// fails leaves only a partial backup, a partial one is nothing to be unchanged from, and the backup just made stays.
+bool BackUpRefuses(const fs::path& scratch) {
+    const fs::path saves = scratch / L"saves-refused", root = scratch / L"root-refused", last = saves / L"z.sav";
+    std::error_code ec;
+    if (!Put(saves / L"a.sav")) return false;
+    const auto back = [&](const fs::path& into, const wchar_t* stamp, bool setsListed) {
+        return BackUp(saves, {}, setsListed, into, stamp, /*quiet=*/true);
+    };
+    // The file that goes sorts last, so a listing cut short at it would still match.
+    if (back(root, L"20260101_000000", true) != Made::Whole || !Put(last) ||
+        back(root, L"20260101_000001", true) != Made::Whole)
+        return false;
+    fs::rename(last, scratch / L"z-gone.sav", ec);
+    if (ec || back(root, L"20260101_000002", true) != Made::Whole) return false;
+
+    const auto time = fs::last_write_time(saves / L"a.sav", ec);
+    bool longer = false;
+    {
+        std::ofstream out(saves / L"a.sav", std::ios::binary);
+        out << "made up, and longer";
+        longer = out.good();
+    }
+    fs::last_write_time(saves / L"a.sav", time, ec);
+    if (!longer || ec || back(root, L"20260101_000003", true) != Made::Whole) return false;
+
+    const fs::path cut = scratch / L"root-held";
+    const HANDLE held = ::CreateFileW((saves / L"a.sav").c_str(), GENERIC_READ, 0, nullptr, OPEN_EXISTING,
+                                      FILE_ATTRIBUTE_NORMAL, nullptr);
+    const Made made = back(cut, L"20260101_000000", true);
+    if (held == INVALID_HANDLE_VALUE || !::CloseHandle(held) || made != Made::Partial ||
+        fs::exists(cut / L"20260101_000000", ec) || !fs::is_directory(cut / L"20260101_000000_partial", ec))
+        return false;
+
+    const fs::path unlisted = scratch / L"root-unlisted";
+    if (back(unlisted, L"20260101_000000", false) != Made::Partial ||
+        back(unlisted, L"20260101_000001", true) != Made::Whole)
+        return false;
+
     // Seven days of backups dated after this one, as a clock once ahead leaves them: the one just made stays.
     const fs::path ahead = scratch / L"root-ahead";
     for (wchar_t day = L'1'; day <= L'7'; ++day)
         if (!Put(ahead / (std::wstring(L"2027010") + day + L"_000000") / L"old.sav")) return false;
-    return BackUp(saves, sets, true, ahead, L"20260101_000000", /*quiet=*/true) == Made::Whole &&
-           fs::is_directory(ahead / L"20260101_000000", ec);
+    return back(ahead, L"20260101_000000", true) == Made::Whole && fs::is_directory(ahead / L"20260101_000000", ec);
 }
 
 }  // namespace
@@ -182,7 +226,7 @@ bool RunSelftest() {
     fs::create_directories(blocked / L"a.sav", ec);
     const bool partSaid = !CopySaves(saves, blocked, files, bytes, true) &&
                           fs::is_regular_file(blocked / L"_bin/b.sav", ec);
-    const bool again = BackUpHolds(scratch);
+    const bool again = BackUpHolds(scratch) && BackUpRefuses(scratch);
 
     const std::vector<std::wstring> want = {L"_bin/b.sav", L"a.sav", L"multivoid.old/coop_players/slot/guid.json"};
     const std::vector<std::wstring> got = FilesUnder(into);

@@ -1,6 +1,6 @@
 // coop/player/player_profile_world_selftest.cpp -- the boot selftest of the store's own rules (player_profile_world.h):
-// the order of a counted save's cut, the follow and what it leaves behind, a new save and a copy taking a name. On
-// scratch folders of made-up profiles and a world the case names; the store's own world is not touched.
+// the order of a counted save's cut, the follow and what it leaves behind, a new save and a copy taking a name, a player
+// held back. On scratch folders of made-up profiles and a world the case names; the store's own world is not touched.
 
 #include "player_profile_files.h"     // co-located: a profile file's text
 #include "player_profile_selftest.h"  // co-located: a case's folder, a held file and the count
@@ -242,12 +242,36 @@ void Copying(const fs::path& root, int& passed, int& total) {
     }
 }
 
+// A player held back stays so for the world, whatever their file does next.
+void HoldingBack(const fs::path& root, int& passed, int& total) {
+    const auto check = [&](bool ok, const char* what) { Verdict(ok, what, passed, total); };
+    Case c = Make(root, L"w-held-back");
+    PutWhole(c, L"A", kNew);
+    World world(Scope());
+    const bool loaded = Load(world, c, 1, L"A");
+    std::vector<uint8_t> out;
+    const HANDLE held = Hold(c.Slot(L"A") / kGuidFile, 0);
+    const bool busy = loaded && world.Get(c.at, true, kGuid, nullptr, out) == Found::Busy;
+    const bool first = world.HoldBack(kGuid, Why::CannotOpen).second;
+    const std::pair<Why, bool> again = world.HoldBack(kGuid, Why::Newer);
+    const bool released = Release(held);
+    check(busy, "a profile another program holds is not waited for");
+    check(first && !again.second && again.first == Why::CannotOpen, "a later reason takes the first one's place");
+    check(released && world.Get(c.at, true, kGuid, nullptr, out) == Found::HeldBack && Holds(c, L"A", kNew),
+          "a player held back is read once their file opens");
+    const bool next = Load(world, c, 2, L"A");
+    out.clear();
+    check(next && world.Get(c.at, true, kGuid, nullptr, out) == Found::Yes && out == kNew,
+          "a player held back stays so in another world");
+}
+
 }  // namespace
 
 void Worlds(const fs::path& root, int& passed, int& total) {
     Following(root, passed, total);
     Writing(root, passed, total);
     Copying(root, passed, total);
+    HoldingBack(root, passed, total);
 }
 
 }  // namespace coop::player_profile_store::selftest

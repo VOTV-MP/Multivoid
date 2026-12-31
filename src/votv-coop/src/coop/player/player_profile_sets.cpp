@@ -461,4 +461,23 @@ size_t Forget(const Slots& at, const std::wstring& slot) {
     return moved;
 }
 
+bool ForBackup(const Slots& at, const std::wstring& slot, std::vector<SetFiles>& out) {
+    out.clear();
+    std::vector<std::wstring> names{slot};
+    if (const std::wstring main = MainOf(slot); !SameSlot(main, slot)) names.push_back(main);
+    bool whole = true;
+    for (const std::wstring& name : names) {
+        const fs::path dir = Dir(at, name);
+        std::error_code ec;
+        if (dir.empty() || fs::status(dir, ec).type() == fs::file_type::not_found) continue;
+        SetFiles set{name, {}};
+        whole = files::ProfileFilesIn(dir, set.files) && whole;
+        const fs::path noted = dir / record::kFileName;
+        if (fs::exists(noted, ec)) set.files.push_back(noted);
+        else if (ec) whole = false;
+        if (!set.files.empty()) out.push_back(std::move(set));
+    }
+    return whole;
+}
+
 }  // namespace coop::player_profile_store::sets

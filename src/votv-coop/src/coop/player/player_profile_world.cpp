@@ -4,6 +4,8 @@
 #include "player_profile_files.h"   // co-located: what a profile file is
 #include "player_profile_record.h"  // co-located: what a folder says about itself
 
+#include "coop/session/player_handshake.h"  // IsValidGuid
+
 #include "ue_wrap/core/log.h"
 
 #include <filesystem>
@@ -41,6 +43,7 @@ void World::Enter(uint32_t serial, const std::wstring& loaded) {
     loaded_ = loaded;
     last_ = loaded;
     setSlot_.clear();
+    heldBack_.clear();
     resolved_ = false;
     tried_ = false;
     followOwed_ = false;
@@ -76,6 +79,53 @@ void World::DropMine(const std::wstring& slot) {
         if (sets::SameSlot(it->slot, slot)) it = mine_.erase(it);
         else ++it;
     }
+}
+
+std::pair<Why, bool> World::HoldBack(const std::string& guid, Why why) {
+    const auto [held, first] = heldBack_.emplace(guid, why);
+    return {held->second, first};
+}
+
+std::optional<Why> World::HeldBack(const std::string& guid) const {
+    const auto held = heldBack_.find(guid);
+    if (held == heldBack_.end()) return std::nullopt;
+    return held->second;
+}
+
+fs::path World::FilePath(const sets::Slots& at, const std::string& guid) const {
+    // Defence in depth (the wire boundary already validates): only a GUID of exactly 32 hex characters becomes a path
+    // component; for any other the path is empty and every write a no-op.
+    if (!coop::player_handshake::IsValidGuid(guid) || !resolved_) return {};
+    const fs::path dir = sets::Dir(at, setSlot_);
+    if (dir.empty()) return {};
+    return dir / (std::wstring(guid.begin(), guid.end()) + L".json");
+}
+
+Found World::Get(const sets::Slots& at, bool ours, const std::string& guid, const std::vector<uint8_t>* held,
+                 std::vector<uint8_t>& out) {
+    if (heldBack_.count(guid)) return Found::HeldBack;
+    if (held) {
+        out = *held;
+        return Found::Yes;
+    }
+    if (!ours) return Found::Absent;  // a mirror of another's world has no set here
+    if (const std::vector<uint8_t>* const owedBytes = Owed(guid)) {  // newer than its file
+        out = *owedBytes;
+        return Found::Yes;
+    }
+    if (!resolved_ && !Ready(at, false)) return Found::Busy;
+    const fs::path file = FilePath(at, guid);
+    fs::path from;
+    switch (files::ReadProfile(file, out, &from)) {
+    case files::Read::Ok:
+        if (from != file)
+            UE_LOGW("player_profile: recovered guid=%s inventory from .bak (the primary is bad or gone)", guid.c_str());
+        return Found::Yes;
+    case files::Read::CannotOpen: return Found::Busy;
+    case files::Read::Bad: return Found::Unreadable;
+    case files::Read::Absent: break;
+    }
+    return Found::Absent;
 }
 
 bool World::Ready(const sets::Slots& at, bool now) {

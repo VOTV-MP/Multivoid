@@ -7,12 +7,14 @@
 
 #pragma once
 
+#include "coop/player/player_profile_store.h"  // SetFiles, what a backup takes of a set
 #include "player_profile_record.h"  // co-located: the line a `behind` folder carries
 
 #include <cstddef>
 #include <cstdint>
 #include <filesystem>
 #include <string>
+#include <vector>
 
 namespace coop::player_profile_store::sets {
 
@@ -82,5 +84,9 @@ void Told(const Slots& at, const std::wstring& slot);
 // world's, empty. A folder that can be neither marked nor cleared is left alone from then on, until a later new save of
 // the name clears it. Returns the files moved.
 size_t Forget(const Slots& at, const std::wstring& slot);
+
+// What a backup made while the save `slot` is hosted takes: that save's set and its main save's, the profile files and
+// the record of each, one without a file left out. False when a folder could not be read to its end.
+bool ForBackup(const Slots& at, const std::wstring& slot, std::vector<SetFiles>& out);
 
 }  // namespace coop::player_profile_store::sets
