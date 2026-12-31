@@ -57,8 +57,9 @@ struct Backup {
 
 // Which of the backup directories go. Only a name of ours, <YYYYMMDD_HHMMSS> or that with _partial, is counted or given
 // back. Kept: the newest three complete ones; the newest of each of the last seven days that have any, the oldest of
-// those going first while all the kept complete ones exceed 2 GiB; and the newest three partial ones.
-std::vector<std::wstring> ToPrune(std::vector<Backup> backups);
+// those going first while all the kept complete ones exceed 2 GiB; and the newest three partial ones. `made`, the backup
+// just written, is never given back, whatever later dates a clock once ahead left.
+std::vector<std::wstring> ToPrune(std::vector<Backup> backups, const std::wstring& made = {});
 
 // Selftest: the prune on fixed names, and the copy and BackUp on scratch trees of made-up files in the mod's data folder.
 bool RunSelftest();

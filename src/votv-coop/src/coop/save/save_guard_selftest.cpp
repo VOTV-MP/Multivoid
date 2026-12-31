@@ -104,7 +104,12 @@ bool PruneHolds() {
            goes({L"20260101_000000", L"20260102_000000", L"20260103_000000", L"20260104_000000", L"20260105_000000"},
                 kBig) == Names{L"20260101_000000", L"20260102_000000"} &&
            goes({L"20260101_000000", L"20260102_000000", L"20260103_000000", L"20260104_000000", L"20260105_000000"},
-                500ull << 20) == Names{L"20260101_000000"};
+                500ull << 20) == Names{L"20260101_000000"} &&
+           // The one just made stays with a clock once ahead: not among the newest three, and past the cap.
+           ToPrune({{L"20270101_000000", kBig}, {L"20270102_000000", kBig}, {L"20270103_000000", kBig},
+                    {L"20260101_000000", kBig}},
+                   L"20260101_000000")
+               .empty();
 }
 
 // BackUp on a scratch tree: a whole backup with the inventories and the files' write times; the same files again make
@@ -126,7 +131,13 @@ bool BackUpHolds(const fs::path& scratch) {
     fs::last_write_time(set, past, ec);
     if (back(L"20260101_000002") != Made::Whole) return false;
     fs::last_write_time(saves / L"a.sav", past - std::chrono::hours(1), ec);
-    return back(L"20260101_000003") == Made::Whole && fs::is_regular_file(root / L"my saves" / L"a.sav", ec);
+    if (back(L"20260101_000003") != Made::Whole || !fs::is_regular_file(root / L"my saves" / L"a.sav", ec)) return false;
+    // Seven days of backups dated after this one, as a clock once ahead leaves them: the one just made stays.
+    const fs::path ahead = scratch / L"root-ahead";
+    for (wchar_t day = L'1'; day <= L'7'; ++day)
+        if (!Put(ahead / (std::wstring(L"2027010") + day + L"_000000") / L"old.sav")) return false;
+    return BackUp(saves, sets, true, ahead, L"20260101_000000", /*quiet=*/true) == Made::Whole &&
+           fs::is_directory(ahead / L"20260101_000000", ec);
 }
 
 }  // namespace

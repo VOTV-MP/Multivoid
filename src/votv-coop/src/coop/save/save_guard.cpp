@@ -101,7 +101,8 @@ bool Same(std::vector<Item>& a, std::vector<Item>& b) {
     });
 }
 
-void PruneOld(const fs::path& backupRoot) {
+// `made` is the backup just written, which stays.
+void PruneOld(const fs::path& backupRoot, const std::wstring& made) {
     std::error_code ec;
     std::vector<Backup> found;
     for (auto it = fs::directory_iterator(backupRoot, ec);
@@ -115,7 +116,7 @@ void PruneOld(const fs::path& backupRoot) {
         for (const Item& item : held) one.bytes += item.bytes;
         found.push_back(std::move(one));
     }
-    for (const std::wstring& name : ToPrune(std::move(found))) {
+    for (const std::wstring& name : ToPrune(std::move(found), made)) {
         std::error_code rec;
         fs::remove_all(backupRoot / name, rec);
     }
@@ -267,7 +268,7 @@ void CopySets(const std::vector<coop::player_profile_store::SetFiles>& sets, con
 
 // Names of ours are zero-padded timestamps, so lexicographic sort == chronological. Complete and partial backups are
 // counted apart: a run of partial backups never pushes a complete one out.
-std::vector<std::wstring> ToPrune(std::vector<Backup> backups) {
+std::vector<std::wstring> ToPrune(std::vector<Backup> backups, const std::wstring& made) {
     std::erase_if(backups, [](const Backup& b) { return !IsOurName(b.name); });
     std::sort(backups.begin(), backups.end(), [](const Backup& a, const Backup& b) { return a.name > b.name; });
     std::vector<std::wstring> gone;
@@ -276,8 +277,9 @@ std::vector<std::wstring> ToPrune(std::vector<Backup> backups) {
     size_t complete = 0, partial = 0, days = 0;
     uint64_t total = 0;
     for (const Backup& b : backups) {
+        const bool justMade = b.name == made;  // names are local time: a clock once ahead leaves later ones than it
         if (IsPartial(b.name)) {
-            if (++partial > kKeepPartial) gone.push_back(b.name);
+            if (++partial > kKeepPartial && !justMade) gone.push_back(b.name);
             continue;
         }
         const std::wstring day = b.name.substr(0, 8);
@@ -286,7 +288,7 @@ std::vector<std::wstring> ToPrune(std::vector<Backup> backups) {
             lastDay = day;
             ++days;
         }
-        if (++complete <= kKeepComplete) {
+        if (++complete <= kKeepComplete || justMade) {
             total += b.bytes;
         } else if (newestOfDay && days <= kKeepDays) {
             total += b.bytes;
@@ -353,7 +355,7 @@ Made BackUp(const fs::path& saves, const std::vector<coop::player_profile_store:
     if (!quiet)
         UE_LOGI("save_guard: pre-session save backup%s -> '%ls' (%zu file(s), %.1f MB)", copy.whole ? "" : " NOT COMPLETE",
                 dst.c_str(), files, static_cast<double>(bytes) / (1024.0 * 1024.0));
-    PruneOld(root);
+    PruneOld(root, dst.filename().wstring());
     return copy.whole ? Made::Whole : Made::Partial;
 }
 
