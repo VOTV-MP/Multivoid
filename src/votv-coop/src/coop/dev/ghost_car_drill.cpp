@@ -10,7 +10,6 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
-#include "coop/dev/director/stand_check.h"
 #include "coop/element/class_load_wait.h"
 #include "coop/net/session.h"
 #include "coop/player/player_damage.h"
@@ -25,6 +24,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_physics.h"
@@ -57,6 +57,7 @@ constexpr float kDownCm = 600.f;    // the guest stands this far down the road f
 constexpr float kSlope = 0.24f;     // the road falls this much a centimetre there
 constexpr float kSpeed = 600.f;     // a car that drove past is turned back at this; it knocks a player down above 250
 constexpr float kThereCm = 250.f;   // a body this near the stand is on it
+constexpr float kLevelCm = 150.f;   // the road is found within this of the height reckoned from the box
 
 // This world's instances of `cls`, the first in `one`. Game thread.
 int Count(const wchar_t* cls, void*& one) {
@@ -143,8 +144,24 @@ bool Fallen() {
     return guest && guest->IsRagdollDisplayed();
 }
 
+// Where a body let down over `reckoned` comes to stand on the road: its centre. The road is no part of the navigation mesh, so
+// what holds a player up is asked instead. False with `why`. Game thread.
+bool RoadStand(void* puppet, const FVector& reckoned, FVector& out, const char*& why) {
+    const float half = E::GetActorCharacterHalfHeight(puppet), radius = E::GetActorCharacterRadius(puppet);
+    if (!(half > 0.f) || !(radius > 0.f)) return why = "the guest's capsule could not be read", false;
+    const FVector from{reckoned.X, reckoned.Y, reckoned.Z + half + kLevelCm};
+    void* const ignore[1] = {puppet};
+    ue_wrap::trace::Hit hit;
+    if (!ue_wrap::trace::CapsuleDrop(puppet, from, radius, half, 2.f * kLevelCm, ignore, 1, &hit))
+        return why = "the road could not be traced", false;
+    if (hit.startInside) return why = "something solid stands over the road there", false;
+    if (!hit.blocked) return why = "no road within 1.5 m of the reckoned height", false;
+    out = {from.X, from.Y, from.Z - hit.distance};
+    return true;
+}
+
 // The guest stood on the road below the box, before the car comes. No walk leads there, so it is sent by the game's own
-// teleport to a stand the director accepts, and is there once its own body and the host's puppet of it are.
+// teleport, and is there once its own body and the host's puppet of it are.
 bool StandGuest() {
     FVector to{};
     bool sent = false;
@@ -154,8 +171,7 @@ bool StandGuest() {
         void* const puppet = DS::Puppet();
         FVector at{};
         if (!puppet || Count(kBoxClass, box) == 0 || !E::TryGetActorLocation(box, at)) return;
-        const float floorZ = at.Z - kDownCm * kSlope;
-        if (!coop::director::CheckedStand(puppet, {at.X, at.Y - kDownCm, floorZ}, floorZ, nullptr, &to, &why)) return;
+        if (!RoadStand(puppet, {at.X, at.Y - kDownCm, at.Z - kDownCm * kSlope}, to, why)) return;
         sent = coop::teleport_client::OrderToPose(harness::session_runtime::Session(), 1, to, {});
         why = "the order was not sent";
     });
