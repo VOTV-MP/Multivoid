@@ -9,8 +9,9 @@
 //     (HostRun). The host checks its own copy (the stage, the snowball's size and place, its record of the asker's hand, a free
 //     decoration), writes the result and runs `upd`, or runs `broken` and destroys the snowman; the parts are the host's births.
 //     A granted decoration ends the item the asker asked with, in its hand or its pocket, and with all six on pays it the
-//     achievement. A decoration and a break are held to the act lane's reach, a break by a prop the asker authors to a
-//     thrown break's; a refused break is answered with the snowman's birth again, the asker's copy having gone with it.
+//     achievement. A decoration, and a break by the asker's body, are held to the act lane's reach, a break by a prop the
+//     asker authors to that of a container it breaks (container_break); a refused break is answered with the snowman's
+//     birth again, the asker's copy having gone with it.
 // A snowman of no element id is that player's own and runs the game's verbs. Game thread.
 
 #include "coop/props/prop_act_snowman.h"
@@ -28,11 +29,12 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/hand_spend.h"
 #include "coop/player/players_registry.h"
-#include "coop/props/container_break.h"         // Authors, kBreakReachUU
+#include "coop/props/container_break.h"         // Authors, BreakReach
 #include "coop/props/container_writer_watch.h"  // TakeObjInFlight
 #include "coop/props/prop_act_families.h"
 #include "coop/props/prop_act_judge.h"
 #include "coop/props/prop_act_state.h"
+#include "coop/props/prop_syncer_host.h"        // kSyncerDistanceCm: the widest reach a break has
 #include "coop/props/remote_prop.h"  // IsOwnedHere: a prop this player holds or threw
 #include "coop/session/host_world_settle.h"
 #include "coop/world/world_actor_sync.h"
@@ -88,6 +90,7 @@ constexpr uint8_t kOpGrow = 1, kOpDecorate = 2, kOpBreak = 3;
 constexpr uint8_t kLookKind = 25;   // the look's state kind
 constexpr int32_t kTopStage = 2;
 constexpr float kRollReachUU = 600.0f;   // how far the host's copy of the snowball may stand from the snowman at a growth
+constexpr float kGrowReachUU = 5000.0f;  // how far a growth's asker, whose snowball rolled ahead of it, may stand
 constexpr const char* kDead = "a guest's growth, decoration or break of a shared snowman stays on its own copy";
 
 // The decorations, by bit: the field each is, and the held item's row name that puts it on (a rock is the buttons and then
@@ -312,7 +315,8 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
         ue_wrap::FVector a{}, b{};
         if (!E::TryGetActorLocation(target, a) || !E::TryGetActorLocation(roll, b)) return Tally::FitFamilyUnread;
         const float dx = a.X - b.X, dy = a.Y - b.Y, dz = a.Z - b.Z;
-        if (dx * dx + dy * dy + dz * dz > kRollReachUU * kRollReachUU) return Tally::FitFamilyRule;
+        if (dx * dx + dy * dy + dz * dz > kRollReachUU * kRollReachUU || !Reaches(session, slot, target, kGrowReachUU))
+            return Tally::FitFamilyRule;
     } else if (op == kOpDecorate) {
         const uint8_t kind = static_cast<uint8_t>(req.verb[1]);
         if (kind < 1 || kind > kDecoCount || !K::ZeroFrom(req.verb, 2)) return Tally::FitFamilyArg;
@@ -331,7 +335,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
         void* const thrown = by ? EL::LiveActorOfType(static_cast<EL::ElementId>(by), EL::ElementType::Prop) : nullptr;
         const bool authored = thrown && coop::props::container_break::Authors(thrown, slot);
         if (!Reaches(session, slot, target,
-                     authored ? coop::props::container_break::kBreakReachUU : coop::prop_act_judge::kActReachUU))
+                     authored ? coop::props::container_break::BreakReach(thrown, slot) : coop::prop_act_judge::kActReachUU))
             return Tally::FitFamilyRule;
     } else {
         return Tally::FitFamilyArg;
@@ -440,7 +444,7 @@ const PF::Family kFamily = {
     .budget = {4.0f, 2.0f},
     .serveBudget = {4.0f, 2.0f},   // the judge's own pace: a faster ask waits in the queue and is not refused
     .applyHostRun = &ApplyHostRun,
-    .reachUU = 5000.0f,    // a growth's: the judge holds a decoration and a break nearer
+    .reachUU = coop::prop_syncer_host::kSyncerDistanceCm,   // the widest, a thrown break's: the judge holds each op to its own
     .ignoresHold = true,
     .onReply = &OnReply,
     .onRefused = &OnRefused,

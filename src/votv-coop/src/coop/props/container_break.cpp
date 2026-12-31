@@ -56,6 +56,7 @@ using Payload = coop::net::ContainerBreakPayload;
 constexpr float kSawArmCm = 200.f;
 constexpr float kSawReachCm = kSawArmCm + coop::hit_judge::kReachSlackCm;
 constexpr float kLethal = 1000000.f;   // a damage past any container's health and resistance
+constexpr float kBreakReachUU = 1000.f;   // from the thing broken to its sender, for a break with no row: a throw's carry
 // A client's requests wait in a queue of its own: one sender's flood cannot drop another's (the nametag lane's shape).
 constexpr size_t kSlotQueue = 4;
 constexpr size_t kOutboxCap = 16;
@@ -195,6 +196,10 @@ bool Authors(void* prop, int slot) {
     return SyncsIt(prop, slot) || coop::remote_prop::IsDrivenBy(prop, slot);
 }
 
+float BreakReach(void* prop, int slot) {
+    return SyncsIt(prop, slot) ? coop::prop_syncer_host::kSyncerDistanceCm : kBreakReachUU;
+}
+
 namespace {
 
 const char* ReasonName(uint8_t reason) {
@@ -323,7 +328,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
             Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
             return;
         }
-    } else if (!InReach(slot, c, SyncsIt(c, slot) ? coop::prop_syncer_host::kSyncerDistanceCm : kBreakReachUU)) {
+    } else if (!InReach(slot, c, BreakReach(c, slot))) {
         // A syncer's copy may have flown far, so its reach is the distance a syncer may stand at. A false claim on a prop
         // it syncs gains a break, or a blast, at most that far from its own puppet, whose place is the sender's own pose.
         Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);

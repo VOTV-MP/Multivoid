@@ -33,11 +33,12 @@ using CutFn = uint8_t (*)(coop::net::Session& session, int slot, void* prop, con
 // request without knowing what a cut does. Idempotent; called every load tick.
 void Install(coop::net::Session* session, CutFn cut);
 
-// The reach, from the thing broken to the sender, of a break its sender authors: a throw carries the sender's hand away.
-inline constexpr float kBreakReachUU = 1000.f;
 // HOST: whether `slot` authors `prop`: a row of its own stands on it (it threw it, or syncs it), or its held-pose stream
 // moves it. Game thread.
 bool Authors(void* prop, int slot);
+// HOST: how far the thing broken may stand from the body of `slot`, whose break `prop` authors: as far as a syncer may
+// stand when a row of the slot's own stands on the prop, however far it flew, else a throw's carry of the hand. Game thread.
+float BreakReach(void* prop, int slot);
 
 // CLIENT: whether `owner` is a container or a blasting prop this lane breaks on the host; when it is, the request is
 // queued and the caller cancels the local call. `fire` names a fireDamage. Game thread.
