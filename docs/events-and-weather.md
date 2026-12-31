@@ -318,9 +318,9 @@ The mothership's copy runs its own tick, which flies its ships, and takes the ho
 The UFO's box is refused on a client, and the host sends its show (113); the UFO's look at player 0 is served the
 nearest player, so a client's player can scare it off. A saucer copy's begin play, box, deploy, drop and end are refused;
 at the host's deploy (114) it shows and plays its timeline, which lowers it and blinks this machine's lights, and the
-car, body or boar it drops is the host's (the boar, `grayboar_C`, a prop of the prop lane), the falling body
-(`fallingBody_C`) as a listed world actor whose copy the host's pose moves and whose landing a guest does not hear
-(`falling_body_drill`, red `falling_body_off`). A client ends a saucer it loaded from its save where the host's copy
+car, body, boar or Firetank's box it drops is the host's (the boar, `grayboar_C`, a prop of the prop lane; the box,
+`firetankDeploy_C`, a listed world actor), the falling body (`fallingBody_C`) as a listed world actor whose copy the
+host's pose moves and whose landing a guest does not hear (`falling_body_drill`, red `falling_body_off`). A client ends a saucer it loaded from its save where the host's copy
 stands or the host has none (116: the host's saucers, sent to a joiner at its world-ready, then an end marker).
 `[V]` on the fork's build of the same change: before, slot 1 had none of the four;
 with the lane off, its mothership stood at alpha 0 and its saucers never showed; after, its mothership tracked the host's
