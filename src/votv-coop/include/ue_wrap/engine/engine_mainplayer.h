@@ -91,8 +91,9 @@ bool MainPlayerHasSelectedAction(void* mainPlayer);
 
 // The player's own pickup of `target`: `Hold Object` with `manual` set, which it takes before whatever the
 // player looks at, ending in the hand slot's equip (addEquip writes hold[0], updateHold spawns the hand item
-// as holding_actor) with the world actor destroyed. `collected` is the verb's own answer, false on each of
-// its refusals. False when the function does not resolve or the call fails. Game thread.
+// as holding_actor) with the world actor destroyed. `collected` is this call's answer, false on each of its
+// refusals and also when the call was held back to be run later (a guest's take, on the host's grant): the hand
+// says whether a held-back take happened. False when the function does not resolve or the call fails. Game thread.
 bool CallMainPlayerHoldObject(void* mainPlayer, void* target, bool& collected);
 
 // mainPlayer_C's putObjectInventory2(InputPin, noNotify) on `target`; `taken` is its return. False when the call could

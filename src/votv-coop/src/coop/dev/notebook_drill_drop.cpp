@@ -417,10 +417,12 @@ void ClientTick(coop::net::Session& s, void* me, bool red) {
         // The page this drop carries is written first, into the world copy the take reads its record from.
         void* const book = c.book.Get();
         const wchar_t* const page = c.leg == 2 ? kOwedPage : c.leg == 3 ? kReloadPage : nullptr;
+        // A guest's take of a world prop is asked of the host and replayed on its grant, so this call answers
+        // `collected` false: the hand holding the notebook (Held) is what says the take happened.
         bool collected = false;
         if (!book || (page && !N::WritePages(book, {std::wstring(page)})) ||
-            !E::CallMainPlayerHoldObject(me, book, collected) || !collected)
-            return Invalid(st, "the client could not take the notebook into its hand");
+            !E::CallMainPlayerHoldObject(me, book, collected))
+            return Invalid(st, "the game's take of the notebook did not run");
         return CEnter(C::Held);
     }
     case C::Held: {
