@@ -179,6 +179,14 @@ msgid "%1$s deleted an email"
 msgstr "[[%1$s deleted an email]]"
 
 #, c-format
+msgid "%1$s earned the achievement \"%2$s\": +%3$d points to the shared balance"
+msgstr "[[%1$s earned the achievement \"%2$s\": +%3$d points to the shared balance]]"
+
+#, c-format
+msgid "%1$s earned the advancement \"%2$s\": +%3$d points to the shared balance"
+msgstr "[[%1$s earned the advancement \"%2$s\": +%3$d points to the shared balance]]"
+
+#, c-format
 msgid "%1$s is Multivoid's own key for %2$s."
 msgstr "[[%1$s is Multivoid's own key for %2$s.]]"
 

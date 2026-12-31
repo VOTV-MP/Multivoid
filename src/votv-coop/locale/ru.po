@@ -222,6 +222,16 @@ msgstr "Игрок %1$s не смог это продать: у хоста эт�
 msgid "%1$s deleted an email"
 msgstr "Игрок %1$s удалил письмо"
 
+#: src/coop/world/award_share.cpp
+#, c-format
+msgid "%1$s earned the achievement \"%2$s\": +%3$d points to the shared balance"
+msgstr "%1$s: получено достижение «%2$s». Очков на общий баланс: +%3$d"
+
+#: src/coop/world/award_share.cpp
+#, c-format
+msgid "%1$s earned the advancement \"%2$s\": +%3$d points to the shared balance"
+msgstr "%1$s: достигнута цель «%2$s». Очков на общий баланс: +%3$d"
+
 #: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "%1$s is Multivoid's own key for %2$s."

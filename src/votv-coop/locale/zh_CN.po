@@ -220,6 +220,16 @@ msgstr "%1$s 没能卖掉那件物品：房主那里没有它"
 msgid "%1$s deleted an email"
 msgstr "%1$s 删除了一封邮件"
 
+#: src/coop/world/award_share.cpp
+#, c-format
+msgid "%1$s earned the achievement \"%2$s\": +%3$d points to the shared balance"
+msgstr "%1$s 达成了成就“%2$s”：共享余额 +%3$d 点数"
+
+#: src/coop/world/award_share.cpp
+#, c-format
+msgid "%1$s earned the advancement \"%2$s\": +%3$d points to the shared balance"
+msgstr "%1$s 取得了进度“%2$s”：共享余额 +%3$d 点数"
+
 #: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "%1$s is Multivoid's own key for %2$s."

@@ -140,6 +140,7 @@ ALLOWLIST = [
     "src/coop/session/session_join.cpp",
     "src/coop/session/session_manager.cpp",
     "src/coop/session/session_update_check.cpp",
+    "src/coop/world/award_share.cpp",
     "src/coop/world/bury/bury_dig_client.cpp",
     "src/coop/world/cover_sync.cpp",
     "src/coop/world/media_device_sync.cpp",
