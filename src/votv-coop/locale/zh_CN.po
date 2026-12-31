@@ -4593,7 +4593,7 @@ msgstr "雨停了。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "The relay your game uses when players cannot connect directly, for everyone in it. Automatic: the one with the lowest ping to you. When you host, your PC pings every relay, so each of them sees your IP. Only for games hosted with NAT traversal / relay; if the relay you chose is missing or does not answer, Automatic is used. Applies to the next game you host."
-msgstr "玩家之间无法直连时，游戏会走中继，所有人共用同一台。自动：你 ping 值最低的那台。创建游戏时，你的电脑会 ping 每台中继，因此它们都能看到你的 IP。仅适用于以“NAT 穿透 / 中继”模式创建的游戏；如果所选中继不可用，则按“自动”处理。从你创建的下一局游戏起生效。"
+msgstr "玩家之间无法直连时，游戏会走中继，同一局游戏里的所有人共用同一台。自动：你 ping 值最低的那台。创建游戏时，你的电脑会 ping 每台中继，因此它们都能看到你的 IP。仅适用于以“NAT 穿透 / 中继”模式创建的游戏；如果所选中继不可用，则按“自动”处理。从你创建的下一局游戏起生效。"
 
 #: src/coop/props/remover_request.cpp
 msgid "The remover cannot remove that in multiplayer"
@@ -5395,7 +5395,7 @@ msgstr "受伤时"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When on, Multivoid contacts its server list for public games and for update and credits checks, and its relays for joining across the internet without port forwarding. It lists your hosted game; a game you hide still registers your IP, the game's name and version, and how many are playing (not who). When off, no new contact starts: play on your own network or over a VPN LAN such as Radmin, with Join by IP, or host with Port forwarding (UDP) with Show in the server browser unticked. A game already in progress keeps its connections until it ends."
-msgstr "开启时，Multivoid 会连接官方服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助官方中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会显示在服务器列表中；你隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数（但不包括玩家是谁）。关闭时，不会再与它们建立新的联系：可以在自己的网络或 Radmin 之类的 VPN 组网中通过 IP 加入，或取消勾选“显示在服务器列表中”后创建“端口转发（UDP）”游戏。正在进行的游戏会保持连接直到结束。"
+msgstr "开启时，Multivoid 会连接官方服务器列表（用于获取公开游戏和鸣谢名单、检查更新），并借助官方中继服务器，让你无需端口转发即可通过互联网加入。你创建的游戏会显示在服务器列表中；你隐藏的游戏仍会登记你的 IP、游戏名称和版本以及玩家人数（但不包括玩家是谁）。关闭时，不会再与它们建立新的连接：可以在自己的网络或 Radmin 之类的 VPN 组网中通过 IP 加入，或取消勾选“显示在服务器列表中”后创建“端口转发（UDP）”游戏。正在进行的游戏会保持连接直到结束。"
 
 #: include/coop/config/config_registry_rows.inc
 msgid "When other players connect, join and leave. Off: nobody in your game sees them, you included."
@@ -5476,7 +5476,7 @@ msgid ""
 "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr "谁能看到你的 IP？服务器列表从不显示它，同一局游戏里除房主外的其他玩家也永远拿不到。\n\n优先直连：你加入的游戏的房主能看到你的 IP；你当房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”模式创建游戏时，只有官方中继服务器和官方主服务器能看到它；此时你无法加入使用端口转发的游戏。此时，你以“NAT 穿透 / 中继”模式创建的游戏需要连上服务器列表才能开始。\n\n如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。此设置在下次加入或创建游戏时生效。"
+msgstr "谁能看到你的 IP？服务器列表从不显示它，同一局游戏里除房主外的其他玩家也永远拿不到。\n\n优先直连：你加入的游戏的房主能看到你的 IP；你当房主时，任何尝试加入的人也能看到，即使对方不知道密码。仅中继：当你加入游戏，或以“NAT 穿透 / 中继”模式创建游戏时，只有官方中继服务器和官方主服务器能看到你的 IP；此时你无法加入使用端口转发的游戏，而你以“NAT 穿透 / 中继”模式创建的游戏也需要连上服务器列表才能开始。\n\n如果你用端口转发创建游戏，无论这里怎么选，任何尝试加入的人都能得知你的 IP。此设置在下次加入或创建游戏时生效。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
