@@ -112,6 +112,9 @@ void InstallNickRow(coop::net::Session* session);
 bool HandleNickChange(coop::net::Session& session,
                       const coop::net::Session::ReliableMessage& msg);
 
+// Host: true while `slot`'s newest name waits for the end of its mute. Game thread.
+bool NameWaits(int slot);
+
 // Reset the per-slot caches; called from event_feed's session start, so a stop and start in one
 // process sees clean state.
 void Reset();

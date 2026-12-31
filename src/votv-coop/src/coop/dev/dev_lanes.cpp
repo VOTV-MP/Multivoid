@@ -181,7 +181,7 @@
 #include "coop/dev/dingus_drill.h"   // [dev] the dingus drill: a dingus found on one peer is found on every peer
 #include "coop/dev/flood_drill.h"   // [dev] the basement flood is the host's on every peer: burst, mend, far, join
 #include "coop/dev/pyramid_drill.h"   // [dev] the walking pyramid's brain is the host's and its gather reaches the client
-#include "coop/dev/chair_drill.h"   // [dev] players on one sofa: sit, join
+#include "coop/dev/chair_drill.h"   // [dev] players on one sofa
 #include "coop/dev/soltomia_drill.h"   // [dev] the garage Soltomia on every machine: show, join
 #include "coop/dev/printer_drill.h"   // [dev] a 3D print is the host's job and every peer draws it: host-print, client-print, stand-in, join-mid
 #include "coop/dev/printer_model_drill.h"  // [dev] a printer model the guest lacks crosses, shows and is refused when broken

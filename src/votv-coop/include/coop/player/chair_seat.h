@@ -41,8 +41,18 @@ struct Seat {
 Seat SeatOf(int slot);
 
 namespace dev {
-// CLIENT: asks the host for `seat` with no sit made, as a forged ask would.
-bool Ask(const Seat& seat);
+// chair_red's words as bits; a peer's row holds some of them joined by '+'.
+enum Red : uint32_t {
+    kTell = 1u << 0, kShow = 1u << 1, kBox = 1u << 2, kTaken = 1u << 3, kHand = 1u << 4,
+    kReach = 1u << 5, kStand = 1u << 6, kJoin = 1u << 7, kBind = 1u << 8, kPace = 1u << 9,
+};
+inline constexpr int kRedWords = 10;
+// The word of bit `i`, or "".
+const char* RedWord(int i);
+// This peer's armed reds, read once.
+uint32_t ArmedReds();
+// CLIENT: asks the host for `seat`, or to be stood from it, with no sit or stand made, as a forged ask would.
+bool Ask(const Seat& seat, bool stand = false);
 }  // namespace dev
 
 }  // namespace coop::chair_seat

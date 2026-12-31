@@ -36,8 +36,8 @@ its prop. A seat the host took while it was alone is among them `[?]`.
 
 ## How to check it
 
-The drill is `coop/dev/chair_drill` (`chair_drill=sit` or `join` on the host and slot 1; the host lays the sofa), and the host
-says `rig: VERDICT chair`. Its reds are the row `chair_red`. It has not run on our rig `[?]`.
+The drill is `coop/dev/chair_drill` (`chair_drill=on` on the host and slot 1; the host lays the sofas), and the host
+says `rig: VERDICT chair`. Its reds are the row `chair_red`, words joined by `+`. It has not run on our rig `[?]`.
 
 ## Code map
 

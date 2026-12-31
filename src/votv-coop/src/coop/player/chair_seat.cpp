@@ -31,6 +31,7 @@
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <cctype>
 #include <cstring>
 #include <cwchar>
 #include <string>
@@ -66,10 +67,7 @@ coop::roster_ledger::PerSlotState<PendingAsk> g_asks;
 N::RefusalTally g_refusals{"chair_seat"};
 
 // [dev] the chair drill's red arms (chair_red).
-bool Red(const char* arm) {
-    static const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::chair_red);
-    return v == arm;
-}
+bool Red(uint32_t bit) { return (dev::ArmedReds() & bit) != 0; }
 
 bool Connected() { return g_session && g_session->running() && g_session->connected(); }
 bool Hosting() { return g_session && g_session->role() == N::Role::Host; }
@@ -88,7 +86,7 @@ Seat SeatAt(void* prop, void* box) {
     if (!prop || !box || ue_wrap::atv::IsAtv(prop)) return s;
     const int index = SB::IndexOf(prop, box);
     if (index < 0 || (s.eid = EidOf(prop)) == 0) return Seat{};
-    s.box = Red("box") ? uint8_t{0} : static_cast<uint8_t>(index);
+    s.box = Red(dev::kBox) ? uint8_t{0} : static_cast<uint8_t>(index);
     return s;
 }
 
@@ -99,7 +97,7 @@ Seat Sitting(void* me) {
 }
 
 bool TakenByOther(const Seat& seat, int slot) {
-    if (Red("taken")) return false;
+    if (Red(dev::kTaken)) return false;
     for (int i = 0; i < kSlots; ++i)
         if (i != slot && g_seats[i] == seat) return true;
     return false;
@@ -116,7 +114,7 @@ bool Resolve(const std::wstring& key, uint8_t box, void*& prop, R::SlotId& propI
 // Seats `slot`'s body here, when this peer has the prop; OnBound tries again for a copy that comes later.
 void Show(int slot) {
     const Seat& s = g_seats[slot];
-    if (slot != Me() && ActorOf(s.eid) && !Red("show")) coop::puppet_seat::Set(static_cast<uint8_t>(slot), KeyOf(s.eid), s.box);
+    if (slot != Me() && ActorOf(s.eid) && !Red(dev::kShow)) coop::puppet_seat::Set(static_cast<uint8_t>(slot), KeyOf(s.eid), s.box);
 }
 
 void Note(int slot, const Seat& now) {
@@ -185,7 +183,7 @@ void Judge(int slot, const Seat& seat) {
         const auto s = static_cast<uint8_t>(slot);
         if (coop::players::Registry::Get().LifeOf(s) == coop::players::PuppetLife::Dead)
             return Refuse(slot, seat, PropActReason::Dead, "the player is dead");
-        if (!Red("reach") && !coop::element::IntentTarget::ForClientIntent(*g_session, s, kReachCm).Authorize(prop))
+        if (!Red(dev::kReach) && !coop::element::IntentTarget::ForClientIntent(*g_session, s, kReachCm).Authorize(prop))
             return Refuse(slot, seat, PropActReason::Reach, "out of reach");
     }
     File(slot, seat);
@@ -200,13 +198,13 @@ void TellMine(void* me) {
     const Seat was = g_mine;
     g_mine = now;
     g_standOwed = false;
-    if (Red("tell")) return;
+    if (Red(dev::kTell)) return;
     if (Hosting()) {
         if (now.eid && Connected()) Judge(Me(), now);
         else File(Me(), now);
         return;
     }
-    if (!now.eid && Red("stand")) return;
+    if (!now.eid && Red(dev::kStand)) return;
     const N::ChairSeatPayload p = Message(now.eid ? N::kChairSit : N::kChairStand, Me(), now.eid ? now : was);
     if (Connected()) g_session->SendReliable(N::ReliableKind::ChairSeatAsk, &p, sizeof(p));
 }
@@ -261,7 +259,7 @@ void Tick() {
         // tick; the prop is looked up for that test anyway, so its end needs no listener.
         void* const prop = ActorOf(s.eid);
         if (!prop) File(i, Seat{});   // the game's own stand-up runs where the sitter is
-        else if (!Red("hand") && coop::prop_hold::HeldByOther(prop, i)) Refuse(i, s, PropActReason::Held, "another took the prop in hand");
+        else if (!Red(dev::kHand) && coop::prop_hold::HeldByOther(prop, i)) Refuse(i, s, PropActReason::Held, "another took the prop in hand");
     }
 }
 
@@ -277,6 +275,7 @@ void OnAsk(int slot, const N::ChairSeatPayload& p) {
     }
     ask.seat = seat;
     if (ask.pace.Offer(kBudget, N::NowMs())) Judge(slot, seat);
+    else if (Red(dev::kPace)) ask.pace.Withdraw();   // [dev] the drill's red: an ask past the pace is dropped
 }
 
 void OnState(const N::ChairSeatPayload& p) {
@@ -292,13 +291,13 @@ void OnState(const N::ChairSeatPayload& p) {
 }
 
 void OnBound(uint32_t eid) {
-    if (!eid || Red("bind")) return;
+    if (!eid || Red(dev::kBind)) return;
     for (int i = 0; i < kSlots; ++i)
         if (g_seats[i].eid == eid) Show(i);
 }
 
 void SendJoin(int slot) {
-    if (!Hosting() || Red("join")) return;
+    if (!Hosting() || Red(dev::kJoin)) return;
     TellMine(coop::players::Registry::Get().Local());   // a host that sat down before anyone could be told
     for (int i = 0; i < kSlots; ++i) {
         if (!g_seats[i].eid || i == slot) continue;
@@ -331,8 +330,36 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
 Seat SeatOf(int slot) { return slot >= 0 && slot < kSlots ? g_seats[slot] : Seat{}; }
 
 namespace dev {
-bool Ask(const Seat& seat) {
-    const N::ChairSeatPayload p = Message(N::kChairSit, Me(), seat);
+namespace {
+constexpr const char* kRedWordNames[kRedWords] = {"tell",  "show", "box",   "taken", "hand",
+                                                  "reach", "stand", "join", "bind",  "pace"};
+}  // namespace
+
+const char* RedWord(int i) { return i >= 0 && i < kRedWords ? kRedWordNames[i] : ""; }
+
+uint32_t ArmedReds() {
+    static const uint32_t mask = [] {
+        uint32_t bits = 0;
+        std::string word;
+        for (const char c : coop::config::ResolveString(::coop::config_registry::rows::chair_red) + "+") {
+            if (c != '+') {
+                if (!std::isspace(static_cast<unsigned char>(c)))
+                    word += static_cast<char>(std::tolower(static_cast<unsigned char>(c)));
+                continue;
+            }
+            int i = 0;
+            while (i < kRedWords && word != kRedWordNames[i]) ++i;
+            if (i < kRedWords) bits |= 1u << i;
+            else if (!word.empty() && word != "off") UE_LOGW("chair_seat: chair_red names no red '%s'", word.c_str());
+            word.clear();
+        }
+        return bits;
+    }();
+    return mask;
+}
+
+bool Ask(const Seat& seat, bool stand) {
+    const N::ChairSeatPayload p = Message(stand ? N::kChairStand : N::kChairSit, Me(), seat);
     return Connected() && !Hosting() && g_session->SendReliable(N::ReliableKind::ChairSeatAsk, &p, sizeof(p));
 }
 }  // namespace dev

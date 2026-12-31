@@ -1,6 +1,7 @@
 // coop/dev/chair_drill.cpp -- see coop/dev/chair_drill.h.
 //
-// A FAIL is decided on a seat or a body looked at for kLookMs. A bound on anything else only says INVALID.
+// A look is decided by a reading that has not changed for kSteadyMs, right or wrong alike; "no body or no prop yet" is
+// waited out. A bound on anything only says INVALID.
 
 #include "coop/dev/chair_drill.h"
 
@@ -41,7 +42,9 @@
 
 #include <windows.h>
 
+#include <cstdarg>
 #include <cstdint>
+#include <cstdio>
 #include <string>
 #include <vector>
 
@@ -59,39 +62,57 @@ using ue_wrap::FVector;
 
 constexpr const char* kTag = "chair";
 constexpr const wchar_t* kSofa = L"prop_sitCouchL_C";
-enum class Arm : uint8_t { Off, Sit, Join };
 
-// Host to slot 1: kEid, then what to do: kPress a cushion, kLook at the host on one, kAskFar, kStand. Slot 1 to the host: kSat
-// on a cushion, kSaw or kNot (kWhat) of the host's body, kUp each time it is off the sofa, kAsked, and kStuck at a step.
-constexpr uint32_t kEnded = 1, kEid = 2, kPress = 3, kLook = 4, kAskFar = 5, kStand = 6, kSat = 7, kSaw = 8, kNot = 9, kUp = 10,
-                   kAsked = 11, kStuck = 12;
+// A token is a word in the top byte and a value below it. Host to slot 1: the sofa's id, then what to do, one at a time.
+// Slot 1 to the host: its reds first, then the answers; kUp also at each time it gets off the sofa.
+enum Word : uint32_t { kEnded = 1, kReds, kEid, kPress, kLook, kFar, kBurst, kStandAsk, kStand, kReport, kSat, kSaw, kUp,
+                       kStill, kAsked, kStuck, kWords };
+
+// What is wrong with a sitter's body. kNotYet: no body or no prop yet, which is waited out.
+constexpr uint32_t kNotYet = 0xFFu;
 constexpr const char* kWhat[] = {"is on its cushion", "is not seated on the sofa", "is on another cushion", "has no seat pose"};
 constexpr uint64_t kBoundMs = 180000;
-constexpr uint64_t kLookMs = 10000;
 constexpr uint64_t kSteadyMs = 1500;
-constexpr float kFarCm = 3000.f, kSlackCm = 15.f;
+constexpr float kBeforeCm = 170.f, kThereCm = 100.f, kSlackCm = 15.f;
+
+// The checks, in the order the host reaches them, and the reds each one can show.
+enum class Check : uint8_t { Alone, JoinSee, GuestSit, Taken, Beside, GuestSees, StandSeen, FarAsk, Burst, Third, Hand, Count };
+constexpr uint32_t kShows[static_cast<int>(Check::Count)] = {
+    0, CS::dev::kJoin | CS::dev::kBind | CS::dev::kTell | CS::dev::kShow, CS::dev::kTell | CS::dev::kShow, CS::dev::kTaken, 0,
+    CS::dev::kShow, CS::dev::kStand, CS::dev::kReach, CS::dev::kPace, CS::dev::kBox, CS::dev::kHand};
+
+enum class Step : int { Lay, Rest, Alone, Join, Arrive, GuestSit, Stand, Taken, Unseat, Beside, Sees, BothUp, FarRest,
+                        FarAsk, Burst, BurstUp, Third, Hand, Answer };
 
 coop::net::Session* g_session = nullptr;
-bool g_started = false, g_ended = false, g_wasOn = false;
-int g_step = 0;
-uint32_t g_markBase = 0, g_done = 0;
+bool g_started = false, g_ended = false;
+int g_step = 0;               // the host's Step
+bool g_sent = false;          // the step's one action is done
+uint32_t g_markBase = 0;
 uint64_t g_stepAt = 0, g_steadyAt = 0;
-CS::Seat g_seat;
-ue_wrap::CachedObjRef g_sofa;
+uint32_t g_reading = 0;
+uint32_t g_taken[kWords] = {};   // how many of each word the host has consumed
+uint32_t g_guestReds = 0, g_seen = 0;
+CS::Seat g_seat;                 // the near sofa's id; its box is not used
+uint32_t g_farEid = 0;
+ue_wrap::CachedObjRef g_sofa, g_far;
+DG::Settle g_settle;
+FVector g_goal{};               // where the body being walked to the sofa was sent
 
-Arm CurrentArm() {
-    static const Arm arm = [] {
-        const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::chair_drill);
-        return v == "sit" ? Arm::Sit : v == "join" ? Arm::Join : Arm::Off;
-    }();
-    return arm;
+bool g_wasOn = false, g_redsSent = false, g_stuck = false;   // the guest's
+uint32_t g_next = 0, g_running = ~0u, g_eid = 0;            // which of the host's words the guest is on
+
+bool Armed() {
+    return coop::config::ResolveEnum(::coop::config_registry::rows::chair_drill) == "on";
 }
 
 void Go(int step) {
     g_step = step;
     g_stepAt = ::GetTickCount64();
     g_steadyAt = 0;
+    g_sent = false;
 }
+void Go(Step step) { Go(static_cast<int>(step)); }
 bool Past(uint64_t ms) { return ::GetTickCount64() - g_stepAt > ms; }
 
 void Say(uint32_t word, uint32_t value = 0) {
@@ -100,9 +121,13 @@ void Say(uint32_t word, uint32_t value = 0) {
     else DM::Send(*g_session, DM::Tag::kChair, token);
 }
 
-template <class... A>
-void End(RV::Outcome o, const char* fmt, A... args) {
-    RV::Say(kTag, o, fmt, args...);
+void End(RV::Outcome o, const char* fmt, ...) {
+    char text[352] = {};
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    RV::Say(kTag, o, "%s", text);
     Say(kEnded);
     g_ended = true;
 }
@@ -117,6 +142,61 @@ std::vector<uint32_t> Heard(uint32_t word) {
     return all;
 }
 
+// HOST: the next unread word of `word`, if it has arrived.
+bool Take(uint32_t word, uint32_t& value) {
+    const std::vector<uint32_t> all = Heard(word);
+    if (all.size() <= g_taken[word]) return false;
+    value = all[g_taken[word]++];
+    return true;
+}
+// HOST: what has arrived of `word` so far is read.
+void Skip(uint32_t word) { g_taken[word] = static_cast<uint32_t>(Heard(word).size()); }
+
+std::string Names(uint32_t mask) {
+    std::string names;
+    for (int i = 0; i < CS::dev::kRedWords; ++i) {
+        if (!(mask & (1u << i))) continue;
+        if (!names.empty()) names += ", ";
+        names += CS::dev::RedWord(i);
+    }
+    return names;
+}
+
+// HOST: one check's answer; false once the run has ended. Without a red the first FAIL ends it. With one, each FAIL is
+// noted, and the run ends when every armed red has been seen, or at the last check that could show one and did not.
+bool Judge(Check c, bool ok, const char* fmt, ...) {
+    char text[256] = {};
+    va_list args;
+    va_start(args, fmt);
+    std::vsnprintf(text, sizeof(text), fmt, args);
+    va_end(args);
+    const uint32_t armed = CS::dev::ArmedReds() | g_guestReds;
+    if (!armed) {
+        if (!ok) End(RV::Outcome::Fail, "%s", text);
+        return ok;
+    }
+    const int at = static_cast<int>(c);
+    if (!ok) {
+        g_seen |= armed & kShows[at];
+        UE_LOGI("[CHAIR-DRILL] a red run notes a FAIL: %s", text);
+        if (!(armed & ~g_seen)) {
+            End(RV::Outcome::Fail, "every red was seen (%s); the last: %s", Names(armed).c_str(), text);
+            return false;
+        }
+    }
+    for (int i = 0; i < CS::dev::kRedWords; ++i) {
+        const uint32_t bit = 1u << i;
+        if (!(armed & bit) || (g_seen & bit)) continue;
+        bool later = false;
+        for (int k = at + 1; k < static_cast<int>(Check::Count); ++k) later = later || (kShows[k] & bit);
+        if (!later) {
+            End(RV::Outcome::Invalid, "the red '%s' was not seen", CS::dev::RedWord(i));
+            return false;
+        }
+    }
+    return true;
+}
+
 void* On(void* me) {
     void* on = nullptr;
     return E::ReadMainPlayerSittingOn(me, on) ? on : nullptr;
@@ -125,34 +205,56 @@ void* On(void* me) {
 // The cushion's own use, as a press on it runs it.
 bool Press(void* me, int cushion) { return coop::director::CallWithPlayer(SB::At(g_sofa.Get(), cushion), L"actionOptionIndex", me); }
 
-// A place to stand, before that cushion or `cm` from it.
-bool Before(int cushion, float cm, FVector& at, FRotator& rot) {
+// A place to stand before that cushion.
+bool Before(int cushion, FVector& at, FRotator& rot) {
     if (!SB::CapsuleAt(SB::At(g_sofa.Get(), cushion), at, rot)) return false;
-    at = ue_wrap::root_frame::FromRootFrame({cm, 0.f, 60.f}, at, FRotator{0.f, rot.Yaw, 0.f});
+    at = ue_wrap::root_frame::FromRootFrame({kBeforeCm, 0.f, 60.f}, at, FRotator{0.f, rot.Yaw, 0.f});
     rot = FRotator{0.f, rot.Yaw + 180.f, 0.f};
     return true;
 }
 
-// What is wrong with the body of `slot`, which sits on that cushion (kWhat); 0 = nothing.
+// The same, over floor measured clear.
+bool BeforeOnGround(void* me, int cushion, FVector& at, FRotator& rot) {
+    FVector floor{};
+    return Before(cushion, at, rot) && DG::ClearFloorAt(me, at, 40.f, "CHAIR-DRILL", floor);
+}
+
+float Flat(const FVector& a, const FVector& b) { return DG::Dist({a.X, a.Y, 0.f}, {b.X, b.Y, 0.f}); }
+
+void* Body(int slot) {
+    coop::RemotePlayer* const p = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
+    return p && p->valid() ? p->actor() : nullptr;
+}
+
+// What is wrong with the body of `slot`, which sits on that cushion (kWhat); 0 = nothing, kNotYet = nothing to look at.
 uint32_t Wrong(int slot, int cushion) {
     void* const sofa = g_sofa.Get();
-    coop::RemotePlayer* const p = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(slot));
-    void *const body = p && p->valid() ? p->actor() : nullptr, *parent = nullptr;
+    void* const body = Body(slot);
+    void* parent = nullptr;
     FVector at{}, want{};
     FRotator rot{};
     bool pose = false;
-    if (!body || !E::GetAttachParentActor(body, parent) || parent != sofa) return 1;
+    if (!body || !sofa) return kNotYet;
+    if (!E::GetAttachParentActor(body, parent) || parent != sofa) return 1;
     if (!E::TryGetActorLocation(body, at) || !SB::BodyAt(SB::At(sofa, cushion), want, rot) || DG::Dist(at, want) > kSlackCm) return 2;
     return ue_wrap::puppet::GetOnAtv(body, pose) && pose ? 0u : 3u;
 }
+const char* What(uint32_t wrong) { return kWhat[wrong & 3u]; }
 
-// The same for kSteadyMs on end, or wrong for kLookMs: true once it is settled, with the last thing wrong.
-bool Settled(uint32_t wrong) {
-    if (wrong) {
+// The presser's own sit: 0 on the near sofa, 1 off it.
+uint32_t OwnSeat(void* me) { return !g_sofa.Get() ? kNotYet : On(me) == g_sofa.Get() ? 0u : 1u; }
+
+// True once `reading` has not changed for kSteadyMs.
+bool Settled(uint32_t reading) {
+    if (reading == kNotYet) {
         g_steadyAt = 0;
-        return Past(kLookMs);
+        return false;
     }
-    if (!g_steadyAt) g_steadyAt = ::GetTickCount64();
+    if (!g_steadyAt || reading != g_reading) {
+        g_reading = reading;
+        g_steadyAt = ::GetTickCount64();
+        return false;
+    }
     return ::GetTickCount64() - g_steadyAt > kSteadyMs;
 }
 
@@ -164,12 +266,6 @@ bool GuestIn(coop::net::Session& s) {
     return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
 }
 
-bool SendGuest(coop::net::Session& s, int cushion, float cm) {
-    FVector at{};
-    FRotator rot{};
-    return Before(cushion, cm, at, rot) && coop::teleport_client::OrderToPose(s, 1, at, rot);
-}
-
 void* Lay(const FVector& at) {
     namespace CR = ue_wrap::class_resolve;
     void* const cls = CR::ResolveClass(kSofa, CR::AnyFamily(), CR::Load::Immediate).cls;
@@ -179,193 +275,309 @@ void* Lay(const FVector& at) {
     return E::FinishDeferredSpawn(a, at, FRotator{}) ? a : nullptr;
 }
 
+// A sofa on open ground round `around`.
+void* LayNear(void* me, const FVector& around) {
+    FVector spot{};
+    if (!DG::FindSpot(me, around, 300.f, kSofa, 1000.f, "CHAIR-DRILL", spot)) return nullptr;
+    return Lay({spot.X, spot.Y, spot.Z + 40.f});
+}
+
+// The element id of a laid sofa that has come to rest, else 0.
+uint32_t RestedEid(void* sofa) {
+    const auto eid = coop::prop_element_tracker::GetPropElementIdForActor(sofa);
+    FVector at{};
+    if (eid == coop::element::kInvalidId || eid == 0u || !E::TryGetActorLocation(sofa, at) ||
+        !DG::Stable(g_settle, at, DG::Quiet(sofa)))
+        return 0u;
+    return static_cast<uint32_t>(eid);
+}
+
 void HostTick(coop::net::Session& s) {
     void* const me = coop::players::Registry::Get().Local();
     if (!me) return;
     if (const auto stuck = Heard(kStuck); !stuck.empty())
-        return End(RV::Outcome::Invalid, "slot 1 could not go on at its step %u (the host's %d)", stuck[0], g_step);
-    if (const auto wrong = Heard(kNot); !wrong.empty())
-        return End(RV::Outcome::Fail, "slot 1 sees the host, who sits, and its body %s", kWhat[wrong[0] & 3u]);
-    const bool join = CurrentArm() == Arm::Join;
+        return End(RV::Outcome::Invalid, "slot 1 could not go on at its word %u (the host's step %d)", stuck[0], g_step);
+    if (const auto reds = Heard(kReds); !reds.empty()) g_guestReds = reds[0];
     FVector at{};
     FRotator rot{};
-    switch (g_step) {
-    case 0: {
-        if (!coop::host_world_settle::Settled() || (!join && !GuestIn(s))) return;
-        if (join && s.IsSlotWorldReady(1)) return End(RV::Outcome::Invalid, "slot 1 was in before the host sat");
+    uint32_t v = 0;
+    switch (static_cast<Step>(g_step)) {
+    case Step::Lay: {
+        if (!coop::host_world_settle::Settled()) return;
+        if (s.IsSlotWorldReady(1)) return End(RV::Outcome::Invalid, "slot 1 was in before the host had sat");
         if (!E::TryGetActorLocation(me, at)) return;
-        FVector spot{};
-        if (!DG::FindSpot(me, at, 300.f, kSofa, 1000.f, "CHAIR-DRILL", spot)) return End(RV::Outcome::Invalid, "no open ground near the host");
-        void* const sofa = Lay({spot.X, spot.Y, spot.Z + 40.f});
-        if (!sofa) return End(RV::Outcome::Invalid, "no sofa could be laid");
+        void* const sofa = LayNear(me, at);
+        if (!sofa) return End(RV::Outcome::Invalid, "no sofa could be laid near the host");
         g_sofa.Set(sofa);
-        return Go(1);
+        DG::Restart(g_settle);
+        return Go(Step::Rest);
     }
-    case 1: {
-        const auto eid = coop::prop_element_tracker::GetPropElementIdForActor(g_sofa.Get());
-        if (eid == coop::element::kInvalidId || eid == 0u || !Past(3000)) return Wait("the sofa got no element id");
-        g_seat.eid = static_cast<uint32_t>(eid);
+    case Step::Rest: {
+        const uint32_t eid = g_sofa.Get() ? RestedEid(g_sofa.Get()) : 0u;
+        if (!eid) return Wait("the sofa got no element id or did not rest");
+        g_seat.eid = eid;
         if (!SB::At(g_sofa.Get(), 2)) return End(RV::Outcome::Invalid, "the sofa has not three cushions");
-        if (!Before(1, 170.f, at, rot) || !coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, 0.f, rot.Yaw, 0.f}))
+        if (!BeforeOnGround(me, 1, at, rot) || !coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, 0.f, rot.Yaw, 0.f}))
             return End(RV::Outcome::Invalid, "the host could not go to the sofa");
-        return Go(join ? 20 : 2);
+        g_goal = at;
+        return Go(Step::Alone);
     }
-    case 2:
-        if (!Past(500)) return;
-        if (!SendGuest(s, 0, 170.f)) return End(RV::Outcome::Invalid, "slot 1 could not be sent to the sofa");
-        Say(kEid, g_seat.eid);
+    case Step::Alone:   // the host alone
+        if (s.IsSlotWorldReady(1)) return End(RV::Outcome::Invalid, "slot 1 was in before the host had sat");
+        if (!g_sent) {
+            FVector here{};
+            if (!E::TryGetActorLocation(me, here) || Flat(here, g_goal) > kThereCm) return Wait("the host did not arrive");
+            if (!Press(me, 1)) return End(RV::Outcome::Invalid, "the host's press did not run");
+            g_sent = true;
+            return;
+        }
+        if (!Settled(OwnSeat(me))) return Wait("the host's own sit did not settle");
+        if (!Judge(Check::Alone, g_reading == 0, "the host, alone, was not left on its seat")) return;
+        return Go(Step::Join);
+    case Step::Join:
+        if (!g_sent) {
+            if (!GuestIn(s)) return Wait("slot 1 did not come in");
+            Say(kEid, g_seat.eid);
+            Say(kLook, 1);
+            g_sent = true;
+            return;
+        }
+        if (!Take(kSaw, v)) return Wait("slot 1 said nothing of the host's body");
+        if (!Judge(Check::JoinSee, v == 0, "slot 1 joins and sees the host, who sits, and its body %s", What(v))) return;
+        if (!BeforeOnGround(me, 0, g_goal, rot) || !coop::teleport_client::OrderToPose(s, 1, g_goal, rot))
+            return End(RV::Outcome::Invalid, "slot 1 could not be sent beside the sofa");
+        return Go(Step::Arrive);
+    case Step::Arrive: {   // the host's own puppet of slot 1 is beside the sofa: reach is judged on that body
+        void* const body = Body(1);
+        FVector here{};
+        if (!body || !E::TryGetActorLocation(body, here) || Flat(here, g_goal) > kThereCm)
+            return Wait("slot 1 did not arrive beside the sofa");
         Say(kPress, 0);
-        return Go(3);
-    case 3: {
-        if (Heard(kSat).empty()) return Wait("slot 1 did not sit");
-        const uint32_t wrong = Wrong(1, 0);
-        if (!Settled(wrong)) return;
-        if (wrong) return End(RV::Outcome::Fail, "slot 1 sits, and the host sees its body: it %s", kWhat[wrong]);
-        if (!Press(me, 0)) return End(RV::Outcome::Invalid, "the host's press did not run");
-        return Go(4);
+        return Go(Step::GuestSit);
     }
-    case 4:
-        if (!Past(kSteadyMs)) return;
-        if (On(me)) return End(RV::Outcome::Fail, "the host sat down on slot 1's cushion");
-        if (!Press(me, 1)) return End(RV::Outcome::Invalid, "the host's second press did not run");
-        return Go(5);
-    case 5:
-        if (On(me) != g_sofa.Get() || !Past(kSteadyMs)) return Past(kLookMs) ? End(RV::Outcome::Fail, "the host could not sit beside slot 1") : void();
-        Say(kLook, 1);
-        return Go(join ? 21 : 6);
-    case 6:
-        if (Heard(kSaw).empty()) return Wait("slot 1 said nothing of the host's body");
+    case Step::GuestSit: {
+        if (!g_sent) {
+            if (!Take(kSat, v)) return Wait("slot 1 did not sit");
+            g_sent = true;
+        }
+        if (!Settled(Wrong(1, 0))) return Wait("no settled look at slot 1's body");
+        if (!Judge(Check::GuestSit, g_reading == 0, "slot 1 sits, and the host sees its body: it %s", What(g_reading))) return;
         ue_wrap::atv_passenger_seat::Unsit(me);
-        g_done = static_cast<uint32_t>(Heard(kUp).size());
-        Say(kStand);
-        return Go(7);
-    case 7: {
-        if (Heard(kUp).size() == g_done) return Wait("slot 1 did not stand");
-        const bool seated = Wrong(1, 0) != 1 || CS::SeatOf(1).eid;
-        if (!Settled(seated ? 1u : 0u)) return;
-        if (seated) return End(RV::Outcome::Fail, "slot 1 stands, and the host still sees it seated");
-        if (!SendGuest(s, 2, kFarCm)) return End(RV::Outcome::Invalid, "slot 1 could not be sent away");
-        return Go(8);
+        return Go(Step::Stand);
     }
-    case 8:
-        if (!Past(3000)) return;
-        Say(kAskFar, 2);
-        return Go(9);
-    case 9:   // the ask came before this word on the same stream
-        if (Heard(kAsked).empty()) return Wait("slot 1 asked nothing");
-        if (CS::SeatOf(1).eid) return End(RV::Outcome::Fail, "the host seated slot 1 from %.0f m away", kFarCm / 100.f);
-        if (!SendGuest(s, 2, 170.f)) return End(RV::Outcome::Invalid, "slot 1 could not be sent back");
-        return Go(10);
-    case 10:
-        if (!Past(3000)) return;
+    case Step::Stand:
+        if (!Settled(On(me) ? 1u : 0u)) return Wait("the host did not stand");
+        if (g_reading) return End(RV::Outcome::Invalid, "the host could not stand up");
+        if (!Press(me, 0)) return End(RV::Outcome::Invalid, "the host's press on slot 1's cushion did not run");
+        return Go(Step::Taken);
+    case Step::Taken:
+        if (!Settled(On(me) ? 1u : 0u)) return Wait("the host's press did not settle");
+        if (!Judge(Check::Taken, g_reading == 0, "the host sat down on slot 1's cushion")) return;
+        if (g_reading) {
+            ue_wrap::atv_passenger_seat::Unsit(me);
+            return Go(Step::Unseat);
+        }
+        if (!Press(me, 1)) return End(RV::Outcome::Invalid, "the host's second press did not run");
+        return Go(Step::Beside);
+    case Step::Unseat:
+        if (!Settled(On(me) ? 1u : 0u)) return Wait("the host did not stand");
+        if (g_reading) return End(RV::Outcome::Invalid, "the host could not stand up");
+        if (!Press(me, 1)) return End(RV::Outcome::Invalid, "the host's second press did not run");
+        return Go(Step::Beside);
+    case Step::Beside:
+        if (!Settled(OwnSeat(me))) return Wait("the host's sit beside slot 1 did not settle");
+        if (!Judge(Check::Beside, g_reading == 0, "the host could not sit beside slot 1")) return;
+        Say(kLook, 1);
+        return Go(Step::Sees);
+    case Step::Sees:
+        if (!Take(kSaw, v)) return Wait("slot 1 said nothing of the host's body");
+        if (!Judge(Check::GuestSees, v == 0, "slot 1 sees the host, who sits, and its body %s", What(v))) return;
+        ue_wrap::atv_passenger_seat::Unsit(me);
+        Skip(kUp);
+        Say(kStand);
+        return Go(Step::BothUp);
+    case Step::BothUp: {
+        if (!g_sent) {
+            if (!Take(kUp, v)) return Wait("slot 1 did not stand");
+            g_sent = true;
+        }
+        const uint32_t wrong = Wrong(1, 0);
+        const uint32_t seated = wrong == kNotYet ? kNotYet : (wrong != 1 || CS::SeatOf(1).eid) ? 1u : 0u;
+        if (!Settled(seated)) return Wait("no settled look at slot 1 standing");
+        if (!Judge(Check::StandSeen, g_reading == 0, "slot 1 stands, and the host still sees it seated")) return;
+        if (!g_sofa.Get() || !E::TryGetActorLocation(g_sofa.Get(), at)) return End(RV::Outcome::Invalid, "the sofa is gone");
+        void* const far = LayNear(me, at);
+        if (!far) return End(RV::Outcome::Invalid, "no second sofa could be laid far off");
+        g_far.Set(far);
+        DG::Restart(g_settle);
+        return Go(Step::FarRest);
+    }
+    case Step::FarRest:
+        g_farEid = g_far.Get() ? RestedEid(g_far.Get()) : 0u;
+        if (!g_farEid) return Wait("the second sofa got no element id or did not rest");
+        if (!SB::At(g_far.Get(), 2)) return End(RV::Outcome::Invalid, "the second sofa has not three cushions");
+        Say(kFar, g_farEid);
+        return Go(Step::FarAsk);
+    case Step::FarAsk: {   // the ask came before this word on the same stream
+        if (!Take(kAsked, v)) return Wait("slot 1 asked nothing");
+        void* const body = Body(1);
+        FVector sitter{}, sofa{};
+        if (!body || !g_far.Get() || !E::TryGetActorLocation(body, sitter) || !E::TryGetActorLocation(g_far.Get(), sofa))
+            return End(RV::Outcome::Invalid, "no distance to the second sofa");
+        if (!Judge(Check::FarAsk, !(CS::SeatOf(1) == CS::Seat{g_farEid, 2}), "the host seated slot 1 from %.0f m away",
+                   Flat(sitter, sofa) / 100.f))
+            return;
+        Say(kBurst);
+        return Go(Step::Burst);
+    }
+    case Step::Burst: {
+        if (!g_sent) {
+            if (!Take(kAsked, v)) return Wait("slot 1 sent no burst");
+            g_sent = true;
+        }
+        const CS::Seat now = CS::SeatOf(1);
+        if (!Settled((now.eid << 8) | now.box)) return Wait("slot 1's seat did not settle after the burst");
+        if (!Judge(Check::Burst, now == CS::Seat{g_seat.eid, 2},
+                   "after ten asks in one tick the host has slot 1 on eid=%u, cushion %u, not the third cushion", now.eid,
+                   static_cast<unsigned>(now.box)))
+            return;
+        Say(kStandAsk, now.box);
+        return Go(Step::BurstUp);
+    }
+    case Step::BurstUp:
+        if (!Settled(CS::SeatOf(1).eid ? 1u : 0u)) return Wait("slot 1's stand did not settle");
+        if (g_reading) return End(RV::Outcome::Invalid, "slot 1's stand after the burst was not taken");
         Say(kPress, 2);
-        return Go(11);
-    case 11: {
-        if (Heard(kSat).size() < 2) return Wait("slot 1 did not sit again");
-        const uint32_t wrong = Wrong(1, 2);
-        if (!Settled(wrong)) return;
-        if (wrong) return End(RV::Outcome::Fail, "slot 1 sits on the third cushion, and the host sees its body: it %s", kWhat[wrong]);
-        g_done = static_cast<uint32_t>(Heard(kUp).size());
+        return Go(Step::Third);
+    case Step::Third: {
+        if (!g_sent) {
+            if (!Take(kSat, v)) return Wait("slot 1 did not sit again");
+            g_sent = true;
+        }
+        if (!Settled(Wrong(1, 2))) return Wait("no settled look at slot 1's body");
+        if (!Judge(Check::Third, g_reading == 0, "slot 1 sits on the third cushion, and the host sees its body: it %s",
+                   What(g_reading)))
+            return;
         // The game's strong hand: a sofa is heavy, and a plain one only drags it from the spot it looks at.
         const bool strong = ue_wrap::field_io::WriteBoolProperty(me, L"hulkMode", true);
         const bool held = strong && ue_wrap::player_grab::PickUpIntoHand(me, g_sofa.Get());
         ue_wrap::field_io::WriteBoolProperty(me, L"hulkMode", false);
         if (!held || !coop::prop_hold::HeldByOther(g_sofa.Get(), 1))
             return End(RV::Outcome::Invalid, "the host could not take the sofa in hand (strong=%d held=%d)", strong ? 1 : 0, held ? 1 : 0);
-        return Go(12);
+        return Go(Step::Hand);
     }
-    case 12:
-        if (Heard(kUp).size() == g_done) {
-            if (!Past(kLookMs)) return;
-            return End(RV::Outcome::Fail, "the host has the sofa in hand and slot 1 still sits on it");
-        }
+    case Step::Hand:   // the host's own table has settled before slot 1 is asked
+        if (!Settled(CS::SeatOf(1).eid ? 1u : 0u)) return Wait("slot 1's seat did not settle with the sofa in hand");
+        Skip(kUp);
+        Skip(kStill);
+        Say(kReport);
+        return Go(Step::Answer);
+    case Step::Answer: {
+        const bool up = Take(kUp, v);
+        if (!up && !Take(kStill, v)) return Wait("slot 1 did not say whether it still sits");
         coop::director::CallOnPlayer(me, L"dropGrabObject");
+        if (!Judge(Check::Hand, up, "the host has the sofa in hand and slot 1 still sits on it")) return;
         return End(RV::Outcome::Pass, "both saw each other on a cushion of their own; a taken one, a far ask and a sofa in hand were refused");
-    case 20:   // the join arm: the host sits alone
-        if (!Past(500)) return;
-        if (!Press(me, 1)) return End(RV::Outcome::Invalid, "the host's press did not run");
-        return Go(22);
-    case 22:
-        if (!Past(kSteadyMs)) return;
-        if (On(me) != g_sofa.Get() || s.IsSlotWorldReady(1)) return End(RV::Outcome::Invalid, "the host did not sit before slot 1 was in");
-        return Go(23);
-    case 23:
-        if (!GuestIn(s)) return Wait("slot 1 did not come in");
-        Say(kEid, g_seat.eid);
-        Say(kLook, 1);
-        return Go(21);
-    case 21:
-        if (Heard(kSaw).empty()) return Wait("slot 1 said nothing of the host's body");
-        return End(RV::Outcome::Pass, "slot 1 joined and saw the host on its cushion");
-    default:
-        return;
+    }
     }
 }
 
-void Stuck(const char* what) {
-    UE_LOGW("[CHAIR-DRILL] [C] step %d: %s", g_step, what);
-    Say(kStuck, static_cast<uint32_t>(g_step));
-    Go(99);
+void Stuck(uint32_t word, const char* what) {
+    UE_LOGW("[CHAIR-DRILL] [C] word %u: %s", word, what);
+    Say(kStuck, word);
+    g_stuck = true;
 }
 
+// The guest does the host's words one at a time, in their order.
 void ClientTick() {
-    if (g_step == 99 || !coop::net_pump::HasAnnouncedWorldReady() ||
+    if (g_stuck || !coop::net_pump::HasAnnouncedWorldReady() ||
         coop::join_progress::CurrentPhase() != coop::join_progress::Phase::Idle)
         return;
     void* const me = coop::players::Registry::Get().Local();
-    const auto eids = Heard(kEid);
-    if (!me || eids.empty()) return;
-    if (!g_sofa.Get()) {
-        void* const copy = coop::element::LivePropActor(static_cast<coop::element::ElementId>(eids[0]));
-        if (copy && SB::At(copy, 2)) g_sofa.Set(copy);
-        else if (Past(kBoundMs / 2)) Stuck("it has no copy of the sofa");
-        return;
+    if (!me) return;
+    if (!g_redsSent) {
+        g_redsSent = true;
+        Say(kReds, CS::dev::ArmedReds());
     }
     const bool on = On(me) != nullptr;
     if (g_wasOn && !on) Say(kUp);
     g_wasOn = on;
-    const auto presses = Heard(kPress), looks = Heard(kLook);
-    static size_t s_pressed = 0;
-    static bool s_looked = false, s_asked = false, s_stood = false;
-    switch (g_step) {
-    case 0:
-        if (presses.size() > s_pressed) return Go(1);
-        if (!looks.empty() && !s_looked) return Go(3);
-        if (!Heard(kAskFar).empty() && !s_asked) {
-            s_asked = true;
-            if (!CS::dev::Ask({eids[0], 2})) return Stuck("the ask was not sent");
-            Say(kAsked);
-        }
-        if (!Heard(kStand).empty() && !s_stood) {
-            s_stood = true;
-            ue_wrap::atv_passenger_seat::Unsit(me);
-        }
-        return;
-    case 1:   // it stands before the cushion by now
-        if (!Past(3000)) return;
-        if (!Press(me, static_cast<int>(presses[s_pressed]))) return Stuck("the press did not run");
-        return Go(2);
-    case 2:
-        if (!on) return Past(kLookMs) ? Stuck("the press did not seat it") : void();
-        Say(kSat, presses[s_pressed++]);
-        return Go(0);
-    case 3: {
-        const uint32_t wrong = Wrong(0, static_cast<int>(looks[0]));
-        if (!Settled(wrong)) return;
-        s_looked = true;
-        UE_LOGI("[CHAIR-DRILL] [C] the host's body %s", kWhat[wrong]);
-        Say(wrong ? kNot : kSaw, wrong);
-        return Go(0);
+    if (g_next >= DM::Count(DM::Tag::kChair) - g_markBase) return;
+    const uint32_t token = DM::TokenAt(DM::Tag::kChair, g_markBase + g_next);
+    const uint32_t word = token >> 24, value = token & 0xFFFFFFu;
+    if (g_running != g_next) {
+        g_running = g_next;
+        Go(0);
     }
+    switch (word) {
+    case kEid: {
+        void* const copy = coop::element::LivePropActor(static_cast<coop::element::ElementId>(value));
+        if (!copy || !SB::At(copy, 2)) {
+            if (Past(kBoundMs / 2)) Stuck(word, "it has no copy of the sofa");
+            return;
+        }
+        g_sofa.Set(copy);
+        g_eid = value;
+        break;
+    }
+    case kLook: {
+        if (!Settled(Wrong(0, static_cast<int>(value)))) {
+            if (Past(kBoundMs)) Stuck(word, "no settled look at the host's body");
+            return;
+        }
+        UE_LOGI("[CHAIR-DRILL] [C] the host's body %s", What(g_reading));
+        Say(kSaw, g_reading);
+        break;
+    }
+    case kPress:
+        if (!g_sent) {
+            if (!Press(me, static_cast<int>(value))) return Stuck(word, "the press did not run");
+            g_sent = true;
+            return;
+        }
+        if (!Settled(OwnSeat(me))) {
+            if (Past(kBoundMs)) Stuck(word, "the press did not settle");
+            return;
+        }
+        if (g_reading) return Stuck(word, "the press did not seat it");
+        Say(kSat, value);
+        break;
+    case kStand:
+        ue_wrap::atv_passenger_seat::Unsit(me);
+        break;
+    case kFar:
+        if (!CS::dev::Ask({value, 2})) return Stuck(word, "the far ask was not sent");
+        Say(kAsked);
+        break;
+    case kBurst: {
+        bool sent = true;
+        for (int i = 0; i < 9; ++i) sent = CS::dev::Ask({g_eid, 0}) && sent;
+        sent = CS::dev::Ask({g_eid, 2}) && sent;
+        if (!sent) return Stuck(word, "the burst was not sent");
+        Say(kAsked);
+        break;
+    }
+    case kStandAsk:
+        if (!CS::dev::Ask({g_eid, static_cast<uint8_t>(value)}, /*stand=*/true)) return Stuck(word, "the stand was not sent");
+        break;
+    case kReport:
+        if (!Settled(on ? 1u : 0u)) {
+            if (Past(kBoundMs)) Stuck(word, "its own sit did not settle");
+            return;
+        }
+        Say(g_reading ? kStill : kUp);
+        break;
     default:
-        return;
+        break;
     }
+    ++g_next;
 }
 
 }  // namespace
 
 void Tick(coop::net::Session* session) {
-    if (!session || CurrentArm() == Arm::Off || g_ended) return;
+    static const bool armed = Armed();
+    if (!session || !armed || g_ended) return;
     g_session = session;
     if (!g_started) {
         g_started = true;
