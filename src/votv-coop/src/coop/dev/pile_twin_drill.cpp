@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/drill_props.h"
 #include "coop/element/element.h"
@@ -12,9 +13,12 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/pile_spawn_bind.h"
 #include "coop/props/prop_element_tracker.h"
+#include "coop/props/remote_prop.h"  // the eid a use press reads off a bound pile
 #include "coop/props/save_time_retire_util.h"  // kExactMatchR2Cm, kTwinR2Cm and the red's switch
+#include "coop/props/trash_channel.h"
 #include "coop/session/rig_verdict.h"
 #include "harness/autotest/peer_signal.h"
+#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -22,7 +26,10 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 
+#include <windows.h>
+
 #include <cstdio>
+#include <memory>
 #include <sstream>
 #include <string>
 #include <vector>
@@ -30,6 +37,7 @@
 namespace coop::dev::pile_twin_drill {
 namespace {
 
+namespace D  = coop::director;
 namespace DM = coop::dev::drill_marker;
 namespace DP = coop::dev::drill_props;
 namespace E  = ue_wrap::engine;
@@ -47,6 +55,9 @@ constexpr float kApartCm = 0.3f;    // under the 1 cm the bind matches by, over 
 constexpr float kIsolateCm = 30.f;  // no other trash this close to the laid pair
 constexpr int kSettleTicks = 30;    // behind an ordered destroy, before what is left is counted
 constexpr int kLayEveryTicks = 60;  // a lay attempt walks the objects, so not every tick
+constexpr float kReachCm = 150.f;   // the walk to the second pile ends this near it
+constexpr int kWalkDeadlineS = 120;
+constexpr uint64_t kTakeBoundMs = 60000;   // a failure bound only: the take ends on the carry the host confirms
 
 // The words of the two peers: the word in the top byte, its value below it.
 enum class Word : uint32_t { None, ClientCleaned, HostCleaned, ClientCount };
@@ -57,7 +68,7 @@ struct Spot {
 };
 
 enum class HStep : uint8_t { Lay, Laid, AwaitClient, Clean, AwaitCount, Done };
-enum class CStep : uint8_t { Sweep, Clean, AwaitHost, Count, Done };
+enum class CStep : uint8_t { Sweep, Clean, Walk, Take, AwaitHost, Count, Done };
 
 bool g_tried = false;               // peer_signal::Begin ran
 HStep g_h = HStep::Lay;
@@ -68,6 +79,8 @@ bool g_judged = false;              // CLIENT: both bound to their own elements
 bool g_swept = false;               // CLIENT: the sweep has run
 int g_ticks = 0;
 uint32_t g_read = 0;                // markers of this peer's inbox taken so far
+std::shared_ptr<D::BackgroundWalk> g_walk;   // CLIENT: to the second pile
+uint64_t g_sentMs = 0;              // CLIENT: when the take was asked
 
 bool Armed() {
     static const bool on = coop::config::ResolveFlag(::coop::config_registry::rows::pile_twin_drill);
@@ -97,12 +110,12 @@ bool Take(Word& w, uint32_t& value) {
     return true;
 }
 
-// The trash actors within 1 cm of either of the pair's spots.
+// The chip piles within 1 cm of either of the pair's spots. A clump the take put in a hand is none of them.
 int Left(const std::vector<void*>& natives) {
     int n = 0;
     for (void* a : natives) {
         FVector p{};
-        if (!E::TryGetActorLocation(a, p)) continue;
+        if (!ue_wrap::prop::IsChipPile(a) || !E::TryGetActorLocation(a, p)) continue;
         if (Dist2(p, g_spot[0].at) <= SR::kExactMatchR2Cm || Dist2(p, g_spot[1].at) <= SR::kExactMatchR2Cm) ++n;
     }
     return n;
@@ -116,19 +129,29 @@ int LeftNow() {
 
 // The actor within a millimetre of spot `i`, preferring the one bound to that spot's element; `bound` says it is.
 void* NativeOf(const std::vector<void*>& natives, int i, bool& bound) {
-    void* near = nullptr;
+    void* closest = nullptr;
     bound = false;
     for (void* a : natives) {
         FVector p{};
         if (!E::TryGetActorLocation(a, p) || Dist2(p, g_spot[i].at) > SR::kTwinR2Cm) continue;
-        near = a;
+        closest = a;
         if (coop::prop_element_tracker::IsBoundMirrorNative(a) &&
             EL::Registry::Get().EidForActor(a) == static_cast<EL::ElementId>(g_spot[i].eid)) {
             bound = true;
             return a;
         }
     }
-    return near;
+    return closest;
+}
+
+// Whether a chip pile lies within a millimetre of spot `i`.
+bool PileOn(const std::vector<void*>& natives, int i) {
+    for (void* a : natives) {
+        FVector p{};
+        if (ue_wrap::prop::IsChipPile(a) && E::TryGetActorLocation(a, p) && Dist2(p, g_spot[i].at) <= SR::kTwinR2Cm)
+            return true;
+    }
+    return false;
 }
 
 // ---- HOST ---------------------------------------------------------------------------------------
@@ -190,8 +213,17 @@ void HostTick(coop::net::Session& s) {
         return;
     case HStep::Clean: {
         if (++g_ticks < kSettleTicks) return;
+        // The joiner took the pile its second copy names: the host's second must be the one gone.
+        std::vector<void*> natives;
+        coop::pile_spawn_bind::CollectLiveTrashNatives(natives);
+        const bool firstLies = PileOn(natives, 0), secondLies = PileOn(natives, 1);
         void* const first = g_laid[0].Get();
-        if (!first) return Invalid("the host's first pile died before the host cleaned it");
+        if (!firstLies || secondLies || !first) {
+            V::Say(kTag, V::Outcome::Fail, "the joiner's take of its second pile left the host's first %s, second %s",
+                   firstLies ? "lying" : "gone", secondLies ? "lying" : "gone");
+            g_h = HStep::Done;
+            return;
+        }
         E::DestroyActor(first);
         Send(s, Word::HostCleaned, 0);
         g_h = HStep::AwaitCount;
@@ -228,11 +260,36 @@ void ClientTick(coop::net::Session& s) {
         bool bound = false;
         void* const second = NativeOf(natives, 1, bound);
         if (!second || !bound) return Invalid("the client's bound second pile was gone before it cleaned it");
-        E::DestroyActor(second);
+        g_walk = D::StartBackgroundWalk(g_spot[1].at, kReachCm, kWalkDeadlineS);
+        g_c = CStep::Walk;
+        return;
+    }
+    case CStep::Walk: {
+        const int state = g_walk ? g_walk->state.load() : 2;
+        if (state == 0) return;
+        if (state == 2) return Invalid("the walk to the second pile did not arrive");
+        std::vector<void*> natives;
+        coop::pile_spawn_bind::CollectLiveTrashNatives(natives);
+        bool bound = false;
+        void* const second = NativeOf(natives, 1, bound);
+        const EL::ElementId eid = second && bound ? coop::remote_prop::ResolveMirrorEidByActor(second) : EL::kInvalidId;
+        if (eid == EL::kInvalidId) return Invalid("the client's bound second pile was gone before it took it");
+        // What a use press on this copy sends (trash_use_intercept): the host takes the pile into the guest's hand. The
+        // two lie too close for an aim to choose between them.
+        coop::trash_channel::SendGrabIntent(s, static_cast<uint32_t>(eid));
+        g_sentMs = ::GetTickCount64();
+        g_c = CStep::Take;
+        return;
+    }
+    case CStep::Take:
+        if (coop::trash_channel::ClientCarryEid() != static_cast<EL::ElementId>(g_spot[1].eid)) {
+            if (::GetTickCount64() - g_sentMs > kTakeBoundMs)
+                Invalid("the host did not give the joiner its second pile (see the [GRAB-INTENT] lines)");
+            return;
+        }
         Send(s, Word::ClientCleaned, 0);
         g_c = CStep::AwaitHost;
         return;
-    }
     case CStep::AwaitHost:
         if (!Take(w, value) || w != Word::HostCleaned) return;
         g_ticks = 0;
@@ -242,7 +299,7 @@ void ClientTick(coop::net::Session& s) {
         if (++g_ticks < kSettleTicks) return;
         const int left = LeftNow();
         Send(s, Word::ClientCount, static_cast<uint32_t>(left));
-        if (left != 0) V::Say(kTag, V::Outcome::Fail, "%d trash actors are left on the joiner's spots", left);
+        if (left != 0) V::Say(kTag, V::Outcome::Fail, "%d chip piles are left on the joiner's spots", left);
         UE_LOGI("pile-twin: client counts %d left after the two cleanings", left);
         g_c = CStep::Done;
         return;
@@ -273,6 +330,8 @@ void Tick(coop::net::Session* s) {
 
 void OnDisconnect() {
     if (!Armed()) return;
+    if (g_walk && g_walk->state.load() == 0) D::CancelBackgroundWalk(*g_walk);
+    g_walk.reset();
     g_c = CStep::Sweep;
     g_judged = g_swept = false;
     g_read = 0;
@@ -318,7 +377,7 @@ void NoteSweepBegin() {
     if (!a || !b) return Invalid("the joiner's world holds no pile at one of the two spots");
     const int here = Left(natives);
     if (!boundA || !boundB || here != 2) {
-        V::Say(kTag, V::Outcome::Fail, "the joiner bound %d of the two piles (%d trash actors on the spots)",
+        V::Say(kTag, V::Outcome::Fail, "the joiner bound %d of the two piles (%d chip piles on the spots)",
                (boundA ? 1 : 0) + (boundB ? 1 : 0), here);
         g_c = CStep::Done;
         return;

@@ -66,8 +66,9 @@ CFG_FLAG(pile_orphan_drill, "pile_orphan_drill", "dev", false, "VOTVCOOP_PILE_OR
 CFG_FLAG(pile_twin_drill, "pile_twin_drill", "dev", false, "VOTVCOOP_PILE_TWIN_DRILL",
     "Drill (BOTH peers, with VOTVCOOP_CAN_DIR set to one folder for both; run it on a fresh host world, one client): "
     "the host lays two chip piles 0.3 cm apart before the joiner's world is cut; as its join sweep begins the joiner "
-    "requires each pile there bound to that pile's element (rig: VERDICT pile-twin FAIL if not), then cleans the "
-    "second and the host the first, and each counts what is left: PASS when both count none. Red: pile_twin_red.")
+    "requires each pile there bound to that pile's element (rig: VERDICT pile-twin FAIL if not), then takes the "
+    "second into its hand by the press's own intent and the host destroys the first, and each counts the piles left: "
+    "PASS when both count none. Red: pile_twin_red.")
 
 CFG_FLAG(pile_twin_red, "pile_twin_red", "dev", false, "VOTVCOOP_PILE_TWIN_RED",
     "Drill red (the joining client, with pile_twin_drill=1 on both peers): 1 takes the nearest-within-a-millimetre "

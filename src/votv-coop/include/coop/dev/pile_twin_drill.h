@@ -5,9 +5,10 @@
 //
 // The HOST lays the pair 0.3 cm apart before any client's world is cut and, at the cut, leaves each pile's element id
 // and position for the joiner. The CLIENT, as its join sweep begins (the binds done), requires a native at each spot
-// bound to that spot's element: `rig: VERDICT pile-twin FAIL` there when it is not. Then the client destroys the
-// second, the host the first, and each counts what is left on the spots: PASS when both count none. The red is
-// pile_twin_red on the client (the nearest-within-a-millimetre rule off). Game thread.
+// bound to that spot's element: `rig: VERDICT pile-twin FAIL` there when it is not. Then the client walks to the
+// second and sends what its use press would send for it (GrabIntent with its copy's id); the host, seeing the second
+// pile gone and the first lying, destroys the first; each counts the piles left on the spots: PASS when both count
+// none. The red is pile_twin_red on the client (the nearest-within-a-millimetre rule off). Game thread.
 
 #pragma once
 
