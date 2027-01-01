@@ -11,6 +11,9 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/save/join_window_baseline.h"
+#include "coop/save/save_transfer.h"
 #include "coop/world/arir_rep_sync.h"
 #include "harness/autotest.h"  // IsClientRole
 #include "harness/autotest/peer_signal.h"
@@ -28,6 +31,7 @@
 namespace coop::dev::arir_rep_drill {
 namespace {
 
+namespace DM = coop::dev::drill_marker;
 namespace N  = coop::net;
 namespace PS = harness::autotest::peer_signal;
 namespace RD = coop::dev::roll_drill::detail;
@@ -41,6 +45,9 @@ using ue_wrap::FVector;
 constexpr const wchar_t* kFollower = ue_wrap::profile::name::NpcClass_ArirFollower;
 constexpr wchar_t kFollowerPath[] = L"/Game/objects/npc/npc_arirFollower.npc_arirFollower_C";
 constexpr int   kDecideS = 10;     // the host's word on what was sent
+constexpr int   kJoinS = 600;      // the third player's join: its bound only says INVALID
+constexpr const char* kThirdMark = "arrep_third_mark";  // the host's marker token the third player is to judge at
+constexpr const char* kThirdHolds = "arrep_third";      // the value the third player holds then
 constexpr float kSame = 0.01f;
 constexpr float kBesideCm = 350.f;  // inside the swing's hearing, outside the Ariral's own reach for a player
 constexpr float kFloorArmCm = 400.f;  // past the camera's height, so a swing looking down meets the floor
@@ -111,7 +118,10 @@ std::string GuestRun(int n, const std::string& command) {
     std::string word;
     in >> word;
     if (word == "value") {
+        uint32_t token = 0;
         float v = NAN;
+        in >> token;
+        if (!TU::AwaitMark(DM::Tag::kArirRep, token)) return Bad("the host's marker never came");
         TU::OnGT([&] { v = Value(); });
         return std::isnan(v) ? Bad("the reputation does not read") : Ok(std::to_string(v));
     }
@@ -134,17 +144,16 @@ std::string GuestRun(int n, const std::string& command) {
 
 // ---- the host ----
 
-// Both hold `want` within the bound.
+// Both hold `want`, judged once: the guest answers behind a marker the host sends after all it had to say, so nothing is
+// still on its way to it.
 bool BothHold(float want, const char* what) {
     float host = NAN, guest = NAN;
-    for (int i = 0; i < kDecideS; ++i) {
-        std::string reply;
-        if (!RD::Cmd("value", reply)) return false;
-        std::istringstream(reply) >> guest;
-        TU::OnGT([&] { host = Value(); });
-        if (std::fabs(host - want) <= kSame && std::fabs(guest - want) <= kSame) return true;
-        ::Sleep(500);
-    }
+    const uint32_t token = TU::Mark(DM::Tag::kArirRep);
+    std::string reply;
+    if (!token || !RD::Cmd(TU::Text("value %u", token), reply)) return false;
+    std::istringstream(reply) >> guest;
+    TU::OnGT([&] { host = Value(); });
+    if (std::fabs(host - want) <= kSame && std::fabs(guest - want) <= kSame) return true;
     TU::Fail("after %s the host holds %.2f and the guest %.2f, expected %.2f", what, host, guest, want);
     return false;
 }
@@ -174,7 +183,6 @@ bool LegValue(std::string& facts) {
         return false;
     }
     if (!BothHold(now, "the host's change") || !RD::Cmd(now > 0.f ? "add -20" : "add 20")) return false;
-    RD::Settle(20);
     if (!BothHold(now, "the guest's own change")) return false;
     facts = TU::Text("%.2f to %.2f on both, the guest's own refused", was, now);
     return true;
@@ -216,8 +224,27 @@ bool LegSwing(std::string& facts) {
     float want = NAN;
     if (!Measure(base, -2.f, want) || !Stand(kBesideCm) || !Axe() || !RD::Cmd("mirror") || !Stand(kBesideCm)) return false;
     RD::Settle(5);
+    RS::Counts before, now;
+    TU::OnGT([&] { before = RS::Read(); });
     std::string reply;
-    if (!RD::Cmd("swing", reply) || !BothHold(want, "the guest's swing")) return false;
+    if (!RD::Cmd("swing", reply)) return false;
+    if (reply == "0") {
+        TU::Fail("the guest's swing told the host nothing");
+        return false;
+    }
+    const auto judged = [&] {
+        now = RS::Read();
+        return now.swings + now.refused > before.swings + before.refused;
+    };
+    if (!TU::Poll("the host's word on the swing", kDecideS * 2, judged)) {
+        TU::Invalid("the host never judged the swing told");
+        return false;
+    }
+    if (now.swings == before.swings) {
+        TU::Fail("the host refused the guest's swing");
+        return false;
+    }
+    if (!BothHold(want, "the guest's swing")) return false;
     facts = TU::Text("%.2f to %.2f on both, %hs told", base, want, reply.c_str());
     return true;
 }
@@ -274,19 +301,70 @@ bool LegBurst(std::string& facts) {
     return true;
 }
 
-// The host's value moves while no third player is there yet, so only the join can tell it.
+bool Slot2Ready() { return harness::session_runtime::Session().IsSlotWorldReady(2); }
+
+bool Slot2Joined() {
+    return Slot2Ready() && coop::prop_snapshot::IsBracketClosed(2) && !coop::join_window_baseline::IsLateWindowOpen(2);
+}
+
+// The host's value moves after it has taken the third player's world and before that player is ready in it, so only the
+// join can tell it; the third player judges behind the host's marker, once its join has closed.
 bool LegThird(std::string& facts) {
-    float now = NAN;
-    TU::OnGT([] { RS::Set(33.f); });
-    if (!BothHold(33.f, "the staging")) return false;
-    if (!TU::Poll("a third player in the world", 400, [] { return harness::session_runtime::Session().IsSlotWorldReady(2); })) {
-        TU::Invalid("no third player came into the world");
+    if (!TU::Poll("the third player's world taken", kJoinS, [] { return coop::save_transfer::WorldTakenFor(2); })) {
+        TU::Invalid("no third player asked for the world");
         return false;
     }
-    RD::Settle(50);
-    TU::OnGT([&] { now = Value(); });
-    facts = TU::Text("the third player joined at %.2f", now);
+    bool ready = false;
+    float want = NAN;
+    TU::OnGT([&] {
+        ready = Slot2Ready();
+        want = Value() == 33.f ? -33.f : 33.f;
+        if (!ready) RS::Set(want);
+    });
+    if (ready) {
+        TU::Invalid("the third player was in the world before the value moved");
+        return false;
+    }
+    if (!ST::GuestAlive()) return false;
+    if (!TU::Poll("the guest's join closed", kJoinS, [] { return RD::GuestJoined(); })) {
+        TU::Invalid("the guest's join never closed");
+        return false;
+    }
+    if (!BothHold(want, "the staging")) return false;
+    if (!TU::Poll("the third player's join closed", kJoinS, &Slot2Joined)) {
+        TU::Invalid("the third player's join never closed");
+        return false;
+    }
+    const uint32_t token = TU::Mark(DM::Tag::kArirRep);
+    if (!token) return false;
+    PS::Mark(kThirdMark, std::to_string(token));
+    std::string held;
+    if (!TU::Poll("the third player's word", kJoinS, [&] { return PS::Peek(kThirdHolds, held); })) {
+        TU::Invalid("the third player never said what it holds");
+        return false;
+    }
+    float third = NAN;
+    std::istringstream(held) >> third;
+    if (!(std::fabs(third - want) <= kSame)) {
+        TU::Fail("the third player joined holding %.2f, the host %.2f", third, want);
+        return false;
+    }
+    facts = TU::Text("the third player joined holding %.2f", third);
     return true;
+}
+
+// The third player runs no turns: once the host's marker is behind its join, it says what it holds.
+void RunThird() {
+    std::string text;
+    if (!PS::WaitFor("the host's marker for the third player", kJoinS, [&] { return PS::Peek(kThirdMark, text); }))
+        return;
+    uint32_t token = 0;
+    std::istringstream(text) >> token;
+    if (!TU::AwaitMark(DM::Tag::kArirRep, token)) return;
+    float v = NAN;
+    TU::OnGT([&] { v = Value(); });
+    UE_LOGI("arir-rep: the third player holds %.2f", v);
+    PS::Mark(kThirdHolds, std::to_string(v));
 }
 
 struct Leg {
@@ -309,9 +387,13 @@ bool Run(const Leg& leg) {
 void RunHost(const std::string& arm) {
     if (!PS::Begin(TU::Tag())) return;
     TU::StepIs("start");
-    if (!ST::HostUp() || !ST::GuestAlive()) return;
-    if (!TU::Poll("the guest's join closed", 600, [] { return RD::GuestJoined(); }))
-        return TU::Invalid("the guest's join never closed");
+    if (!ST::HostUp()) return;
+    // The third leg acts before the guests' joins close, and waits for them itself.
+    if (arm != "third") {
+        if (!ST::GuestAlive()) return;
+        if (!TU::Poll("the guest's join closed", 600, [] { return RD::GuestJoined(); }))
+            return TU::Invalid("the guest's join never closed");
+    }
     for (const Leg& leg : kLegs)
         if ((arm == leg.name || (arm == "green" && leg.run != &LegThird)) && !Run(leg)) return;
     TU::PassAll();
@@ -319,13 +401,30 @@ void RunHost(const std::string& arm) {
 
 void NoRejoin() {}
 
+// A client: the first takes the host's commands, a third player only says what its join brought it.
+void RunClient() {
+    if (!PS::Begin(TU::Tag())) return;
+    uint8_t slot = 0;
+    if (!PS::WaitFor("this guest's join complete", kJoinS, [&] {
+            bool done = false;
+            TU::OnGT([&] {
+                done = ST::GuestReady();
+                slot = coop::players::Registry::Get().LocalPeerId();
+            });
+            return done;
+        }))
+        return;
+    if (slot == 2) return RunThird();
+    TU::RunGuest(&ST::GuestReady, "leave", &NoRejoin, &GuestRun);
+}
+
 }  // namespace
 
 DWORD WINAPI Thread(LPVOID) {
     const std::string arm = coop::config::ResolveEnum(::coop::config_registry::rows::arir_rep_drill);
     if (arm == "off") return 0;
     TU::Open("arir-rep", "arrep");
-    if (harness::autotest::IsClientRole()) TU::RunGuest(&ST::GuestReady, "leave", &NoRejoin, &GuestRun);
+    if (harness::autotest::IsClientRole()) RunClient();
     else RunHost(arm);
     return 0;
 }

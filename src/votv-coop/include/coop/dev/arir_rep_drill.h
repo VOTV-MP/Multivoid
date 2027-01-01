@@ -5,10 +5,10 @@
 //   value: a change the host makes is on the guest; one the guest's own game makes moves neither. swing: the guest swings
 //   an axe beside the following Ariral, and both hold the two off. notool: a swing told with an empty hand is refused.
 //   far: one beside an Ariral out of reach is refused. burst: of sixteen told at once some run and the rest are refused.
-//   third: once a third player (no drill row set) is in the world its log must say `the host's reputation` was written in,
-//   with the host's value.
+//   third: the host's value moves after it has taken a third player's world (the drill row set there too, three peers) and
+//   before that player is ready, and the third player, which runs no turns, must then hold it.
 // Reds (arir_rep_red on the peer it names): own (guest: value), ask_off (guest: swing), hand_off (host: notool),
-// reach_off (host: far), pace_off (host: burst).
+// reach_off (host: far), pace_off (host: burst), join (host: third).
 
 #pragma once
 

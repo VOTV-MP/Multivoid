@@ -108,7 +108,8 @@ enum class Tag : uint16_t {
     kLocker = 99,        // the lockers drill: the host's round marks behind its cues, the guest's step words
     kDropper = 100,       // the saucer drill: the host's mark behind what a returning guest is told
     kMadness = 101,       // the combat event's drill: the host's mark behind a guest's shots, and the guest's back
-    kCount = 102,
+    kArirRep = 102,      // the reputation drill: the host's marker behind what a guest is then asked for
+    kCount = 103,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
