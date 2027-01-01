@@ -221,6 +221,25 @@ bool Lifted(void* player, void* crate) {
     return off >= kHeldOffCm;
 }
 
+// The held crate has stopped: it stayed within a centimetre for longer than body_push takes between two reads, so its release
+// is no body's push. A player fixes what it holds still; one fixed while it still rises gets a row by that push.
+constexpr float    kStillCm = 1.f;
+constexpr uint64_t kStillMs = 1000;
+
+bool HeldStill(void* crate) {
+    static RC::Pose s_mark;
+    static uint64_t s_markMs = 0;
+    const uint64_t now = ::GetTickCount64();
+    RC::Pose pose;
+    if (!RC::Read(crate, pose)) return false;
+    if (s_markMs == 0 || RC::Cm(s_mark, pose) > kStillCm) {
+        s_mark = pose;
+        s_markMs = now;
+        return false;
+    }
+    return now - s_markMs >= kStillMs;
+}
+
 // The crate in the hand is let go: a plain release, no throw. A hanging arm does what the game's lockObject does after its
 // own test of the ground: the drop, then the body put to sleep where it stands.
 void Drop(void* player) {
@@ -422,6 +441,11 @@ void HostTick(coop::net::Session& s) {
         if (!Lifted(player, g_crate.Get())) {
             Wait("the held crate to come off the floor");
             if (Expired()) InvalidWaiting("the held crate to come off the floor");
+            return;
+        }
+        if (Hangs() && !HeldStill(g_crate.Get())) {
+            Wait("the held crate to hang still in the hand");
+            if (Expired()) InvalidWaiting("the held crate to hang still in the hand");
             return;
         }
         if (Joins()) { Next(Step::WaitJoiner); return; }
@@ -639,6 +663,11 @@ void ClientTick(coop::net::Session& /*s*/) {
         if (!Lifted(player, g_crate.Get())) {
             Wait("the held crate to come off the floor");
             if (Expired()) InvalidWaiting("the held crate to come off the floor");
+            return;
+        }
+        if (Hangs() && !HeldStill(g_crate.Get())) {
+            Wait("the held crate to hang still in the hand");
+            if (Expired()) InvalidWaiting("the held crate to hang still in the hand");
             return;
         }
         Drop(player);

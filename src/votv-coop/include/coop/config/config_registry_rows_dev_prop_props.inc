@@ -58,9 +58,9 @@ CFG_ENUM(coast_drill, "coast_drill", "dev", "off", "off|letgo|unelected|join|fix
     "a joiner loads, freed: nails it in the hand, then takes the nail away, and the crate must fall alike on both. "
     "rig: VERDICT coast-<arm> PASS, FAIL or INVALID.")
 CFG_FLAG(hung_off, "hung_off", "dev", false, "VOTVCOOP_HUNG_OFF",
-    "Developer red arm of the coast drill's fixed_guest arm: never set outside a drill's run. A prop let go asleep is not put "
-    "to sleep on the other copies and the host follows no hanging prop (coop/props/hung_props), so the host's copy falls and "
-    "the drill must say FAIL at the copies' gap. Arm fixed passes with it: there the host's own row still ends at its pose.")
+    "Developer red arm of the coast drill's fixed, fixed_guest, fixed_join and pinned_join arms: never set outside a drill's "
+    "run. A prop let go asleep is not put to sleep on the other copies and the host follows no hanging prop "
+    "(coop/props/hung_props), so the other copy falls and the drill must say FAIL at the copies' gap.")
 CFG_FLAG(hung_wake_off, "hung_wake_off", "dev", false, "VOTVCOOP_HUNG_WAKE_OFF",
     "Developer red arm of the coast drill's freed arm: never set outside a drill's run. The host does not read whether a "
     "hanging prop woke (coop/props/hung_props), so the client's crate falls by its own physics and the drill must say FAIL "
