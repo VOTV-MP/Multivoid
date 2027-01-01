@@ -76,8 +76,9 @@ constexpr int kTagFire = 0x53484652;  // 'SHFR'
 constexpr int kBodies = 15;
 
 // One watched body, every per-body fact in one place (kDefs, below): its function row, the class name the log says, the row
-// it fires for by id (0 where the gun's class names it: the base body is the pistol's, the shotgun's and the minigun's; a
-// launcher's body is one row's, and a rapid rpg runs the rpg's body), and the pre and post of its instantiation.
+// it fires for by id (0 where the gun's class names it: the base body is the pistol's, the shotgun's, the minigun's, the
+// automatic gun's and the event's fun gun's; a launcher's body is one row's, and a rapid rpg runs the rpg's body), and the
+// pre and post of its instantiation.
 struct BodyDef {
     const ue_wrap::facts::Function* row;
     const wchar_t*                  name;

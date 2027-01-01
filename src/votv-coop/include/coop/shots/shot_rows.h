@@ -133,7 +133,9 @@ inline constexpr EffectSpec kEffectDisintegrate = {
 // Reload and burst are the class defaults: the pistol 0.05 s and a 16 round magazine, the shotgun 0.5 s and 2, the
 // minigun 0.0333 s and 400 rounds capped at 30. The plain rpg reloads in 1 s and the rapid one in 0.5 s: one row covers
 // both through the class-or-below match, so it takes the faster. The crossbow, the sticky launcher and the witch car
-// carry a press floor where their Blueprint has no refire field of its own (the crossbow 1 s, the car 0.5 s).
+// carry a press floor where their Blueprint has no refire field of its own (the crossbow 1 s, the car 0.5 s). The madness
+// event's fun gun reloads in 1 s on a magazine of 1 and takes a burst of 2; it has no spread, so its cone is 1. The
+// automatic gun (0.06 s, 64 rounds capped at 30) spreads 750, 4.3 degrees, so 5.
 //
 // A cone is the gun's own spread over its 10000 cm trace, as an angle, plus 5 degrees: the pistol's 250 and the
 // minigun's 1000 are atan(250 / 10000) = 1.4 and 5.7 degrees, the shotgun's 2000 is 11.3, so 2, 6 and 12.
@@ -272,6 +274,18 @@ inline constexpr Row kRows[] = {
      .hitsPerShot = 0, .damageCap = 0.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0, .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None,
      .hosted = HostedMode::Effect, .hostFlag = nullptr, .hostVelocity = nullptr, .effect = &kEffectDisintegrate},
+    // The madness event's fun gun, and the automatic gun with the event's own below it. The plain prop_funGun_C has no row:
+    // a class-or-below match would make it the row of every gun.
+    {.id = 19, .heldClass = L"prop_funGun_mc_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true, .heldIsGun = true,
+     .bulletReload = 1.0f, .burst = 2, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 1.f,
+     .hitsPerShot = 1, .damageCap = 51.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
+    {.id = 20, .heldClass = L"prop_funGun_auto_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true, .heldIsGun = true,
+     .bulletReload = 0.06f, .burst = 30, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 5.f,
+     .hitsPerShot = 1, .damageCap = 5.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
+     .maxFlightMs = 0,
+     .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
 };
 inline constexpr size_t kRowCount = sizeof(kRows) / sizeof(kRows[0]);
 
