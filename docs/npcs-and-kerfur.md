@@ -243,22 +243,19 @@ plush's own life, the Erie hook and the angry flesh are still each machine's.
 
 ### The Easter event
 
-Seven carrots in the old well launch the ominous bunny out of it (`easterZone_C`). After its first talk it has an egg laid
-at each egg place, takes them back one by one, and goes after its goodbye; an eaten egg brings the angry bunny instead. All
-of it is the host's: the bunnies are listed world actors (`coop/world/world_actor_sync`), the eggs and gifts are the host's
-props, and a client's own zone, egg places and bunnies lay nothing (`coop/world/spawn_authority`). A talk heard out on a
-client and an egg given there are asked of the host (`PropActFamily::EasterBunny`, `coop/props/prop_act_easter`), which runs
-the bunny's own body for them; an act already done is granted and runs nothing. A given egg is in the client's hand, so the
-host judges what that hand held as the ask arrived and carries a copy of it to the bunny; the egg leaves the hand when the
-host answers that it was taken. Each step goes to every player, naming its bunny (`EventCue` 180, `coop/world/easter_sync`),
-and a joiner is told where the bunny stands. A reply to an egg is spoken to a player within 15 m, and every player gets the
-achievement at the goodbye. `[RD]`
+Seven carrots in the old well launch the ominous bunny out of it (`easterZone_C`). After its first talk it has an egg laid at each egg place, takes them back one by one,
+and goes after its goodbye; an eaten egg brings the angry bunny instead. All of it is the host's: the bunnies are listed world actors (`coop/world/world_actor_sync`), the
+eggs and gifts are the host's props, and a client's own zone, egg places and bunnies lay nothing (`coop/world/spawn_authority`). A talk heard out on a client and an egg
+given there are asked of the host (`PropActFamily::EasterBunny`, `coop/props/prop_act_easter`), which runs the bunny's own body for them; an act already done is granted
+and runs nothing. A given egg is in the client's hand, so the host judges what that hand held as the ask arrived and carries a copy of it to the bunny; the egg leaves the
+hand when the host answers that it was taken. Each step goes to every player, naming its bunny (`EventCue` 180, `coop/world/easter_sync`), and a joiner is told where the
+bunny stands. A reply to an egg is spoken to a player within 15 m; on a host farther off no talk of it starts, since a talk stopped counts as heard out. Every player gets
+the achievement at the goodbye. `[RD]`
 
-The angry bunny (`superHolyShitAngryBunny_C`) flies at the living player nearest it and shoots there: the host serves it
-that player (`coop/creatures/served_player`, its `GetPlayerPawn(0)` reads), measured from where the bunny is at each read.
-Its red lasers are each machine's own actors: only the host's fire, their hits go to the client they strike, with no source
-since no client holds a copy (`coop/creatures/creature_hit`), and each first beam is shown on every client with its sound
-(`EventCue` 216 and 217, `coop/world/easter_laser_show`). `[RD]`
+The angry bunny (`superHolyShitAngryBunny_C`) flies at the living player nearest it and shoots there: the host serves it that player (`coop/creatures/served_player`, its
+`GetPlayerPawn(0)` reads), measured from where the bunny is at each read. Its red lasers are each machine's own actors: only the host's fire, their hits go to the client
+they strike, with no source since no client holds a copy (`coop/creatures/creature_hit`), and each first beam is shown on every client with its sound (`EventCue` 216 and
+217, `coop/world/easter_laser_show`). `[RD]`
 
 ### The Hole Repair
 
@@ -547,7 +544,7 @@ stands with its eggs and whether an eaten egg hid it; one who joins during the l
 | The cave spawner puts its creature away by day unless the host's screen has drawn it lately, or the player nearest the spawner is within 50 m of the spawner or 25 m of the creature. No guest's screen is asked, and only the player nearest the cave is measured, so it can go while another player, host included, farther from the cave, runs from it | `[RD]` `antibreatherSPawner_C`'s 10 s loop; `coop/world/cave_rock_sync` |
 | The horde's saucer aims its missiles and its lightning at the host's player, and a guest sees no missile in flight. The Ariral ship it calls is a listed world actor since the flyby is, so a guest should see it; not tried | `[RD]` their graphs read camera 0, and `artilleryMissle_C` is no listed world actor; `[?]` the ship |
 | The combat event: whether a guest's shots with its guns count on the host is not measured, and a plain `prop_funGun_C`, which is none of the event's, has no shot row: a class-or-below row for it would be every gun's. A guest that leaves holding one of the guns and comes back gets no second set; what becomes of that gun is not measured | `[?]` |
-| A client is shown no bounce of the angry Easter bunny's lasers, though a bounced one can hurt it | `[RD]` `coop/world/easter_laser_show` |
+| A client hears the angry Easter bunny's lasers but not its gun, and is shown no bounce of a laser, though a bounced one can hurt it | `[RD]` `coop/world/easter_laser_show` |
 | A client's ominous bunny does not turn to it, the hint of an egg being eaten shows on the host, and the gifts' sound on a client's talk is heard by that client alone | `[RD]` `coop/world/easter_sync`, `coop/props/prop_act_easter` |
 | Only one stalker class is owned per peer so far | `[V]` `coop/creatures/owner_entity_sync`, the member table |
 | A guest a Rufus holds is hurt and can still walk: the pull into its arms is not sent. No guest sees its "HIDE" text, or the blood and flesh sounds of its hold, which are its graph's. A copy stands upright on a slope: the mesh's turn is sent without its tilt. A dead Rufus's corpse (`rufusCorpse_C`) stands on the host alone | `[V]` `coop/creatures/rufus_hunt`; no lane carries the corpse |
@@ -574,7 +571,7 @@ stands with its eggs and whether an eaten egg hid it; one who joins during the l
 | the Hole Repair | `coop/world/hole_sync`; the guards' row in `coop/creatures/npc_mirror_families`; `coop/dev/hole_drill` |
 | the Arirals' reputation | `coop/world/arir_rep_sync`; `coop/dev/arir_rep_drill`, reds in `arir_rep_red` |
 | the living Erie | `coop/creatures/npc_mirror_families` (its row), `coop/props/prop_act_erie`; a guest's carry in `coop/creatures/erie_carry`; its drags, chop and rises in `coop/world/world_actor_sync`; its refusal rows in `coop/world/spawn_authority`, its births in `coop/creatures/npc_world_enum`; `coop/dev/erie_drill` |
-| the Easter event | `coop/world/easter_sync`, `coop/world/easter_laser_show`, `coop/props/prop_act_easter`; `ue_wrap/actors/ominous_bunny`, `ue_wrap/actors/red_laser`; its refusal rows in `coop/world/spawn_authority` |
+| the Easter event | `coop/world/easter_sync`, `coop/world/easter_laser_show`, `coop/props/prop_act_easter`; `ue_wrap/actors/ominous_bunny`, `ue_wrap/actors/red_laser`; its refusal rows in `coop/world/spawn_authority`; `coop/dev/easter_drill` |
 | the basalt pillars | `coop/world/hexpillar_sync`; `ue_wrap/world/hexpillar`; `coop/dev/hexpillar_drill` |
 | the shrimp ritual's spawner | `coop/world/argy_spawner`, `coop/creatures/served_player` (its nearest record); `coop/dev/argy_drill` |
 | Wolfgang | `coop/creatures/npc_mirror_families` (its row); `coop/dev/wolfgang_drill` |

@@ -276,3 +276,6 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **The Halloween pumpkins** ([#486](https://github.com/VOTV-MP/Multivoid/pull/486)): each machine hid its own pumpkins and kept its own count. Kept:
   one set with one count, the host's, and a guest's take run on the host. Added: each guest's game hints and laughs at a
   take, and the horde is the host's.
+- **The Easter event** ([#556](https://github.com/VOTV-MP/Multivoid/pull/556)): each machine ran its own rocket, ominous
+  bunny and egg hunt. Kept: one bunny, the host's, and a guest's talk and eggs asked of it. Added: the angry bunny goes
+  for the nearest player, its lasers hurt a guest and are seen, and a hit whose hitter a guest has no copy of lands.

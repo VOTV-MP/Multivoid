@@ -29,4 +29,10 @@ bool OnCue(const coop::net::EventCuePayload& p);
 
 void OnDisconnect();
 
+// [dev] A drill's hold on the host's send, and its counts: on the host the first segments its lasers have drawn, held or
+// not; on a client the shots shown there. Game thread.
+void DevHold(bool held);
+uint32_t DevFired();
+uint32_t DevShown();
+
 }  // namespace coop::easter_laser_show

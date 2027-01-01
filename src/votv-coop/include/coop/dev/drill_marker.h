@@ -113,6 +113,7 @@ enum class Tag : uint16_t {
     kVirusScreens = 101,  // the virus screens' drill: the host's mark behind what the guest is then asked to judge
     kGoose = 102,        // the goose drill: a step's word in the top byte, an element id or a count below it
     kStory = 103,        // the story events' drill: the host's mark behind what the guest is then asked about
+    kEaster = 104,       // the Easter event's drill: the host's mark behind what the guest is then asked about
     kCount = 110,
 };
 

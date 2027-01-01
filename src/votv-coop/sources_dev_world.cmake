@@ -13,4 +13,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/story_drill_events.cpp
     src/coop/dev/story_drill_ship.cpp
     src/coop/dev/story_drill_halloween.cpp
+    src/coop/dev/easter_drill.cpp
+    src/coop/dev/easter_drill_talk.cpp
+    src/coop/dev/easter_drill_angry.cpp
 )
