@@ -71,15 +71,19 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/remote_prop.cpp
     src/coop/props/remote_prop_drive.cpp
     src/coop/props/unresolved_pose_ledger.cpp
+    src/coop/props/remote_prop_bind.cpp
     src/coop/props/remote_prop_convert.cpp
     src/coop/props/remote_prop_destroy.cpp
     src/coop/props/roomba_sync.cpp
     src/coop/props/prop_act_churn.cpp
     src/coop/props/prop_act_charger.cpp
+    src/coop/props/prop_act_snowball.cpp
+    src/coop/props/prop_act_snowman.cpp
     src/coop/props/fireext_thrust_sync.cpp
     src/coop/props/fireext_sync.cpp
     src/coop/props/fireext_runaway_ask.cpp
     src/coop/props/dingus_sync.cpp
+    src/coop/props/prop_act_dingus.cpp
     src/coop/props/dingus_judge.cpp
     src/coop/props/grab_observer.cpp
     src/coop/props/constraint_ties.cpp
@@ -107,6 +111,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/miner_state.cpp
     src/coop/props/miner_judge.cpp
     src/coop/props/miner_record.cpp
+    src/coop/props/mic_repeater_gate.cpp
     src/coop/props/food_tick_gate.cpp
     src/coop/props/mirror_gate.cpp
     src/coop/props/prop_record_refresh.cpp

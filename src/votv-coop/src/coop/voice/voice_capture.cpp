@@ -23,7 +23,9 @@ constexpr int kPttReleaseFrames = 5;          // ~100 ms (SVC)
 constexpr int kVoiceDeactivationFrames = 25;  // ~500 ms (SVC)
 constexpr float kLowestDb = -127.0f;
 constexpr float kVoiceLikely = 0.5f;          // the suppressor's voice probability that may open the open mic
+constexpr size_t kSourceRecord = 30000;       // [dev] how many frames of a testSource are recorded
 static_assert(NoiseSuppressor::kSamples == kFrameSamples);
+static_assert(EchoCanceller::kSamples == kFrameSamples);
 
 float PeakDb(const int16_t* s, int n) {
     int peak = 0;
@@ -92,16 +94,24 @@ bool Capture::Start(const CaptureConfig& cfg) {
         toneCarryMs_ = 0.0;
         toneFrames_ = 0;
         testRecord_.clear();
-        if (!cfg.testSamples.empty()) {   // [dev] a clip is taken as a microphone is, so it needs the model
+        if (cfg.testSource) {   // [dev] a source's frames are taken as a microphone's are, so they need the model
+            testRecord_.reserve(kSourceRecord);
+            LoadSuppressor(cfg.noiseSuppression);
+        } else if (!cfg.testSamples.empty()) {   // [dev] a clip is taken as a microphone is, so it needs the model
             testRecord_.reserve((cfg.testSamples.size() + kFrameSamples - 1) / kFrameSamples);
             LoadSuppressor(cfg.noiseSuppression);
         }
+        if (cfg.echoReference) echo_.Start(*cfg.echoReference);
         running_ = true;
-        UE_LOGI("voice_capture: TONE mode (%d Hz synth, %d ms on %d ms off; no device)", cfg.toneHz, cfg.toneOnMs, cfg.toneOffMs);
+        if (cfg.testSource)
+            UE_LOGI("voice_capture: TONE mode (a drill's source in the sine's place; no device)");
+        else
+            UE_LOGI("voice_capture: TONE mode (%d Hz synth, %d ms on %d ms off; no device)", cfg.toneHz, cfg.toneOnMs, cfg.toneOffMs);
         return true;
     }
 
     LoadSuppressor(cfg.noiseSuppression);
+    if (cfg.echoReference) echo_.Start(*cfg.echoReference);
 
     auto* ctx = new ma_context();
     if (ma_context_init(nullptr, 0, nullptr, ctx) != MA_SUCCESS) {
@@ -109,6 +119,8 @@ bool Capture::Start(const CaptureConfig& cfg) {
         delete ctx;
         opus_encoder_destroy(enc);
         encoder_ = nullptr;
+        suppressor_.Stop();
+        echo_.Stop();
         return false;
     }
     context_ = ctx;
@@ -153,6 +165,7 @@ bool Capture::Start(const CaptureConfig& cfg) {
         context_ = nullptr;
         opus_encoder_destroy(enc);
         encoder_ = nullptr;
+        echo_.Stop();
         return false;
     }
     if (ma_device_start(dev) != MA_SUCCESS) {
@@ -164,12 +177,14 @@ bool Capture::Start(const CaptureConfig& cfg) {
         context_ = nullptr;
         opus_encoder_destroy(enc);
         encoder_ = nullptr;
+        echo_.Stop();
         return false;
     }
     device_ = dev;
     running_ = true;
-    UE_LOGI("voice_capture: capture running (48 kHz mono, %s mode, noise suppression %s)", cfg.activationMode ? "activation" : "PTT",
-            !suppressor_.Running() ? "unavailable" : cfg.noiseSuppression ? "on" : "off");
+    UE_LOGI("voice_capture: capture running (48 kHz mono, %s mode, noise suppression %s, echo cancellation %s)",
+            cfg.activationMode ? "activation" : "PTT",
+            !suppressor_.Running() ? "unavailable" : cfg.noiseSuppression ? "on" : "off", echo_.Running() ? "on" : "off");
     return true;
 }
 
@@ -202,6 +217,9 @@ void Capture::Stop() {
         encoder_ = nullptr;
     }
     suppressor_.Stop();
+    if (echo_.Running())
+        UE_LOGI("voice_capture: the speakers' echo was %d ms behind the game's mix (-1: none was found)", echo_.DelayMs());
+    echo_.Stop();
     transmitting_.store(false, std::memory_order_relaxed);
     whispering_.store(false, std::memory_order_relaxed);
     onRadio_.store(false, std::memory_order_relaxed);
@@ -251,11 +269,13 @@ bool Capture::TalkKeyHeld() const {
 }
 
 void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
-    // The room goes first: the gain, the activation level and the meter then see the voice alone. The drills' sine is no voice and
+    // The echo and the room go first: the gain, the activation level and the meter then see the voice alone. The echo goes ahead of
+    // the room, and its filter hears every frame, so that it learns with the talk key up too. The drills' sine is no voice and
     // would be taken for the room.
     int16_t samples[kFrameSamples];
     std::memcpy(samples, mic, sizeof(samples));
-    const bool sine = toneMode_ && cfg_.testSamples.empty();
+    const bool sine = toneMode_ && cfg_.testSamples.empty() && !cfg_.testSource;
+    if (!sine && !cfg_.echoWireOff) echo_.Process(samples);
     const bool suppressing = !sine && suppressor_.Running() && suppress_.load(std::memory_order_relaxed);
     const float voiceLikely = suppressing ? suppressor_.Process(samples) : 1.0f;
     if (record) {
@@ -387,6 +407,11 @@ void Capture::TickTone() {
     while (elapsed >= 20.0) {
         elapsed -= 20.0;
         int16_t buf[kFrameSamples];
+        if (cfg_.testSource) {   // [dev] the source fills the frame in the sine's place
+            cfg_.testSource(buf);
+            ProcessFrame(buf, testRecord_.size() < kSourceRecord ? &testRecord_.emplace_back() : nullptr);
+            continue;
+        }
         if (!cfg_.testSamples.empty()) {   // [dev] the clip in place of the sine, its last frame padded, then silence
             const std::vector<int16_t>& clip = cfg_.testSamples;
             const size_t at = static_cast<size_t>(toneFrames_++) * kFrameSamples;

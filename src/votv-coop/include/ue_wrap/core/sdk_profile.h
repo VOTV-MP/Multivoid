@@ -91,6 +91,16 @@ inline constexpr size_t  kActor_BegunPlayByte = 0x5C;  // EActorBeginPlayState i
 inline constexpr uint8_t kActor_BegunPlayMask = 0xC0;
 inline constexpr uint8_t kActor_HasBegunPlay  = 0x80;  // HasBegunPlay (2) in those bits
 
+// The audio device's submix buffer listener calls, register and unregister: two bodies share these bytes and no third does.
+// The function each calls at kSubmixListenerCallOff loads that call's ASCII name, which tells them apart, and the device's
+// table holds the two at these entries (ue_wrap/engine/game_mix_tap proves all of it before a call). Matched on 0.9.0n.
+inline constexpr const char* kSigSubmixListenerBody =
+    "48 89 5C 24 10 48 89 74 24 18 57 48 81 EC 80 00 00 00 48 8B FA 48 8B D9 49 8B D0 48 8D 8C 24 90 00 00 00 "
+    "49 8B F0 E8 ?? ?? ?? ??";
+inline constexpr size_t kSubmixListenerCallOff = 0x58;
+inline constexpr size_t kFAudioDevice_RegisterSubmixListener_VtblOff = 0x80;
+inline constexpr size_t kFAudioDevice_UnregisterSubmixListener_VtblOff = 0x88;
+
 // FD3D11Viewport::PresentChecked(int32 SyncInterval): the DirectX 11 present, the once-per-frame
 // choke point both Present paths funnel through (it reads the swapchain at this+0x70 and calls
 // IDXGISwapChain::Present at vtbl[8]). Hooked here, upstream of the DXGI vtable RTSS and OBS

@@ -4,10 +4,10 @@
 // host, so these two methods forward A's packets to the OTHER clients and peers can see each other.
 // MTA has the same shape: its server relays puresync and RPC as they arrive.
 //
-// Both are Session member functions, declared in coop/net/session.h and defined here, and they are
-// called only from Session::HandleMessage, on the net thread, host role only.
+// Session members, host role only. Session::HandleMessage calls the two relays on the net thread;
+// SendReliableWhereRelayed is the host's own send to a reliable relay's receivers, on the game thread.
 //
-// The header rewrite is common to both. The forwarded datagram's senderEpoch is replaced with the
+// The header rewrite is common to both relays. The forwarded datagram's senderEpoch is replaced with the
 // HOST's own epoch, because from the receiving client's point of view the packet rides ITS host
 // connection, whose epoch it latched, so the relayed copy must carry the host epoch to pass that
 // connection-keyed latch. senderSlot is set to the true ORIGIN connection slot, so the receiver
@@ -108,6 +108,22 @@ void Session::RelayReliableToOtherClients(int originSlot, ReliableKind kind,
         coop::net::WriteStateTimeMs24(*h, 0);  // the origin's state time is not the relayer's -- scrub (no client-side reader)
         if (backlog_.SendOrQueue(i, laneIdx, hConn, wire, len, admission_) == SendOutcome::Streamed)
             rateControl_.NoteReliableQueued(i, len);
+    }
+}
+
+void Session::SendReliableWhereRelayed(ReliableKind kind, const void* payload, int len) {
+    if (cfg_.role != Role::Host) return;
+    if (len < 0 || len > kMaxReliablePayload) {
+        UE_LOGW("net: SendReliableWhereRelayed rejected (len=%d > %d)", len, kMaxReliablePayload);
+        return;
+    }
+    for (int i = 1; i < kMaxPeers; ++i) {
+        const uint32_t hConn = peerConns_[i].load();
+        if (hConn == 0) continue;
+        // The relay's own test of who receives, above.
+        if (!IsSlotWorldReady(i) && !IsRelayEligible(i, hConn) &&
+            !IsPreWorldSendableKind(kind)) continue;
+        SendReliableOnConn_(i, hConn, kind, payload, len, /*senderSlot*/0);
     }
 }
 

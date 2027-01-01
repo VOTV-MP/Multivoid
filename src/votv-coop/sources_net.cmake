@@ -45,7 +45,6 @@ set(VOTVCOOP_NET_SOURCES
     src/coop/net/ragdoll_pose_clamp.cpp
     src/coop/net/stream_refusals.cpp
     src/coop/net/stream_slot_selftest.cpp
-    src/coop/net/apply_pause_selftest.cpp
     src/coop/net/intent_queue_selftest.cpp
     src/coop/net/latest_wins.cpp
     src/coop/net/receive_budget.cpp

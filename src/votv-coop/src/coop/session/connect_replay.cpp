@@ -42,6 +42,7 @@
 #include "coop/player/sleep_sync.h"
 #include "coop/world/sleep_events.h"
 #include "coop/session/rig_ready.h"
+#include "coop/voice/toy_voice_host.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/save/join_window_baseline.h"  // the connect edge's removes and position corrections
 #include "coop/interactables/interactable_sync.h"
@@ -128,9 +129,47 @@
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
 #include "coop/world/zero_gravity_show.h"
+#include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
 
+#include <chrono>
+#include <cstdint>
+
 namespace coop::subsystems {
+
+namespace {
+
+FlushCost g_longestSignals, g_longestMails;   // over the process
+
+void Keep(FlushCost& longest, double ms, int32_t rows) {
+    if (ms >= longest.ms) longest = {ms, rows};
+}
+
+}  // namespace
+
+void LongestBeforeSlotReady(FlushCost& signals, FlushCost& mails) {
+    signals = g_longestSignals;
+    mails = g_longestMails;
+}
+
+void BeforeSlotReady() {
+    UE_ASSERT_GAME_THREAD("subsystems::BeforeSlotReady");
+    using Clock = std::chrono::steady_clock;
+    const auto msSince = [](Clock::time_point from) {
+        return std::chrono::duration<double, std::milli>(Clock::now() - from).count();
+    };
+    Clock::time_point from = Clock::now();
+    const int32_t signals = coop::signal_sync::Flush();
+    const double signalsMs = msSince(from);
+    from = Clock::now();
+    const int32_t mails = coop::email_sync::Flush();
+    const double mailsMs = msSince(from);
+    Keep(g_longestSignals, signalsMs, signals);
+    Keep(g_longestMails, mailsMs, mails);
+    UE_LOGI("net: lists told before a slot is ready -- signal_sync %.2f ms (%d row(s)), email_sync %.2f ms (%d row(s)); "
+            "-1 is a list not read",
+            signalsMs, signals, mailsMs, mails);
+}
 
 // ConnectReplayForSlot is the host's response to ClientWorldReady, which a client re-fires on
 // every world-change re-seed (the join double-load and a mid-session level travel), so the host
@@ -277,6 +316,8 @@ void ConnectReplayForSlot(int slot) {
     coop::cremator_fuel::SendJoinSnapshotForSlot(slot);
     // Every treasure chest's and bee box's state, as a snapshot.
     coop::prop_act_state::SendJoinSnapshotForSlot(slot);
+    // Every repeater toy's voice: whose recording it holds, who plays or streams.
+    coop::voice::toy::host::SendJoin(slot);
     // The desk's back plates and every transformer station's door.
     coop::cover_sync::SendJoinSnapshotForSlot(slot);
     // Every spray, every thrusting extinguisher and every partly spent charge.

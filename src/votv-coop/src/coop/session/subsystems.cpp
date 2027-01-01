@@ -45,6 +45,7 @@
 #include "coop/interactables/floppy_slot_sync.h"
 #include "coop/interactables/floppybox_sync.h"  // the disc crate LIFO lane
 #include "coop/props/container_contents_sync.h"  // the world-container GObjStack slice
+#include "coop/props/mic_repeater_gate.h"     // the repeater toy's stream is each machine's own
 #include "coop/props/prop_save_data.h"            // the record lane
 #include "coop/props/record_bulk_sink.h"          // the bulk transfer's record type
 #include "coop/props/record_feeder.h"            // the per-peer feeder of a key too big for the blob lane
@@ -105,6 +106,7 @@
 #include "coop/props/container_act_host.h"  // a client's take of a record out of a world container, judged and held on the host
 #include "coop/props/container_act_request.h"  // a client's take of a record out of a world container, asked of the host first
 #include "coop/props/pack_handover.h"  // a backpack a guest put on, filed from the host's news
+#include "coop/props/prop_act_snowman.h"  // the snowmen that stood before the host's session
 #include "coop/props/prop_act_erie.h"  // a client's unanswered feed of the Erie gives its item back
 #include "coop/props/prop_act_host.h"  // a client's take or use of a shared prop, judged and committed on the host
 #include "coop/props/prop_act_request.h"  // a client's take or use of a shared prop, asked first and replayed on a grant
@@ -242,10 +244,9 @@
 #include "coop/player/player_hit.h"
 #include "coop/session/player_handshake.h"  // TickSkinConverge
 #include "coop/net/session.h"
-#include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
 #include "coop/building/roll_ask.h"  // a guest's lay and take-up of a rug or poster
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
-#include "coop/building/building_lifecycle.h"  // the building lane's session
+#include "coop/building/building_lifecycle.h"  // the building lane's install and tick
 #include "coop/world/shared_births.h"  // a guest's game bears no shared birth of its own
 #include "coop/creatures/creature_show_copy.h"  // what a host creature showed, on its mirror
 #include "coop/creatures/creature_show_host.h"  // what a host creature shows, sent
@@ -332,6 +333,7 @@ void InstallLoadWatchers(coop::net::Session& session) {
     coop::printer_sync::Install(&session);  // a 3D print: a client's press, its parked printer and the host's job, watched from the load window on
     coop::holiday_sync::Install(&session);  // a client's setJolly takes the host's holidays, and its ATV's april1st: watched from the load window on
     coop::flesh_rain_sync::Install(&session);  // a joiner's save holds the host's own rain: its game refuses it at its begin play, from the load window on
+    coop::mic_repeater_gate::Install();  // the repeater toy: a guest's microphone opens by their own press alone, from the load window on
 }
 
 void Install(coop::net::Session& session) {
@@ -679,7 +681,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:turbine"}; coop::turbine_sync::Tick(); }  // wind turbines: host ~1 Hz driver-float poll / client deferred-apply retry
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:woodchipper"}; coop::woodchipper_sync::Tick(); coop::soltomia_sync::Tick(); coop::kerfur_dress_sync::Tick(); }  // woodchippers: the host's intents and its changed chippers, the burn read once a second / the client's held states; the Omega outfit lane flushes its refusal log
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:generator"}; coop::generator_sync::Tick(); }  // portable generators: the host serves its senders' intents and sends the changes its watches announced / the client retries the states it holds
-    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:scoop"}; coop::scoop::Tick(); coop::erie_sync::Tick(); }  // a shovel's or rake's scoop: the host judges one queued ask a sender; the Erie family's standing world actors are enrolled once
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:scoop"}; coop::scoop::Tick(); coop::erie_sync::Tick(); coop::prop_act_snowman::Tick(session); }  // a shovel's or rake's scoop: the host judges one queued ask a sender; the standing world actors of the Erie family and the snowmen are enrolled once
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:glowstick"}; coop::glowstick_sync::Tick(); }  // a glowstick's stick: the sticks a player ended published, the waits for a struck prop retried
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:atv_host"}; coop::atv_host_sync::Tick(); }  // the ATVs' fuel, health and modules
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:alarm"}; coop::alarm_sync::Tick(); }  // base radar alarm, BOTH roles: host broadcasts changes, client forwards its own
@@ -687,6 +689,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:server_upgrade"}; coop::server_upgrade_sync::Tick(); }  // a parked canonical, applied once the servers resolve
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:slot"}; coop::floppy_slot_sync::Tick(); }  // device slots: 1 Hz digest-gated poll -> HOST canonical, CLIENT claim
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"puppet_identity.settle"}; coop::puppet_identity::Tick(); coop::orb_authority::Tick(); coop::ufo_sync::Tick(); coop::roomba_sync::Tick(); coop::prop_act_switch::Tick(); coop::prop_act_vending::Tick(); coop::prop_act_curio::Tick(); }  // the per-world pointers follow the class set
+    coop::dingus_sync::Tick();  // the class table; the host's dingus births read (a read of one atomic while none is queued); before the states below, so a found dingus is quiet before its music is read
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_act_state"}; coop::prop_act_state::Tick(); }  // the state families: HOST tells the props it expressed with a state past the class default
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_act_fire"}; coop::prop_act_fire::Tick(); coop::prop_act_fire_ask::Tick(); }  // a client's lights go out, the host serves each sender's queue
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:prop_act_health"}; coop::prop_act_health::Tick(); }  // the health watches settle; the props marked since the last tick are read once and sent by their author
@@ -712,9 +715,8 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:cover"}; coop::cover_sync::Tick(); }  // the host's asks and fresh plate prop, the client's put-back touch
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:fireext"}; coop::fireext_sync::Tick(); }  // the host's sprays' counts, every peer's rays and display of the other players' sprays
     coop::miner_sync::Tick();  // the host's owed states, the client's waiting ones
-    coop::dingus_sync::Tick();  // the class table; the host's dingus births read (a read of one atomic while none is queued)
     coop::plant_sync::Tick();  // the plants' poll
-    coop::building_adopt::Tick();  // a piece the key index could not answer for is asked again (a counter compare while none waits)
+    coop::building_lifecycle::Tick();  // the building lane's retries, a joiner's waiting pieces too (counter compares while none waits)
     coop::roll_act::Tick();  // a guest's lay of a roll from its hand (one test while none is under way)
     coop::media_device_sync::Tick();  // the radios' poll
     coop::moderation::cremate::Tick();  // HOST: the begin-overlap watch until registered, then the trips' recorded events

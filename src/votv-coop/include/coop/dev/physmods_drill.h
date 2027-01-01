@@ -1,18 +1,16 @@
-// coop/dev/physmods_drill.h -- [dev] the physical-modules drill: every edit of the desk's module array is
-// sent at its verb, slot by slot, and a joiner's load sends none.
-//   HOST   -- once per process, when the joiner's world is ready and the desk is empty: plugs a module
-//             (leg 1); when the client's second of that type is in, unplugs its own through the desk's E
-//             press (leg 3); when both are gone and the client's other module is in, its DONE line says
-//             the array holds that one module and no other.
-//   CLIENT -- once the host's module is in its array, plugs a second of that type into another slot
-//             (leg 2); when the host's has left, unplugs its own through the E press and plugs another
-//             type (leg 4), then waits for the host's canonical array to come back once for each, still
-//             the array its ops left: its ACKED line. A joiner whose desk holds modules plugs nothing.
-// A plug is a module spawned at the desk and handed to plugInModule; an unplug is the desk's lookAt and
-// actionOptionIndex on a hit at the slot, a player's E. A console active with coldswap on would explode
-// either, so coldswap is lifted around the drill's own call and put back. "[PHYSMODS-DRILL] ABANDONED"
-// is a leg that cannot go on (--dead-marker), "[PHYSMODS-DRILL] FAIL" a lane that measured wrong
-// (--fail-marker). Run with physmods_drill=1.
+// coop/dev/physmods_drill.h -- [dev] the physical-modules drill on the desk's slots and one of the radar panel's: the
+// host takes the module that is used, on the host and two clients, one of which leaves and rejoins.
+//   HOST    -- alone, takes off the two plates that shut the slots, plugs a module into F and takes it out. Then each
+//              step (physmods_drill.cpp, kSteps). After each, every peer must show the slot, and the count of every
+//              module (slots, world, the host's hand and bag, each client's) must be what it was.
+//   CLIENTS -- do the host's words as a player does (the director's walk, the grab, the game's use, drop, fire and E)
+//              and report what they read. A use from the hand logs how long the slot took to fill.
+// One verdict, `rig: VERDICT modules`, said by the host; a time bound only says INVALID. A step that could not be
+// measured is given up and the next one runs: the end is then INVALID and names each. Red arms: module_end_off,
+// module_make_off, module_birth_touch (host; a client's module ends with no ask), module_ask_off, module_guard_off
+// (clients); armed reds must all be seen, and each is said in FAIL wording as it shows.
+// Every peer keeps its desk cold, so no plug or take explodes it. Run: physmods_drill=1 on all three (--clients 2), with
+// --rejoin --rejoin-marker "the away client may leave now" --rejoin-when "F changed while the client is away".
 
 #pragma once
 
@@ -25,7 +23,7 @@ bool IsEnabled();
 // Game thread, once per pump tick; a single bool read when off.
 void Tick(coop::net::Session* session);
 
-// The per-session half: the client arms again, so a rejoin says its line.
+// The session's end: the run starts over in the next.
 void OnDisconnect();
 
 }  // namespace coop::dev::physmods_drill

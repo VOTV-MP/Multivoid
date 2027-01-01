@@ -133,6 +133,13 @@ are the game's own widgets, so they draw on whatever the game renders with, Dire
 DirectX 12 or Vulkan `[?]`; if the chat, the name tags or another part of the mod's screen are
 missing, tell us in an issue.
 
+Wine's C++ library has only a stub where a failed thread or mutex call is reported, and that stub
+ends the game with nothing written, whoever calls it. Under Wine or Proton the mod points that call
+of the two binaries that are patched, the game's exe and `UE4SS.dll`, at its own copy. The failure is
+then thrown as an error and named in the log; where nothing catches it, the game still ends, now with
+that line. `RadeonRays.dll` in the game's Phonon folder imports the call too and is not patched;
+whether the game loads it was not measured. `[?]`
+
 ## Upgrading from an old (pre-mod-folder) install
 
 Older Multivoid builds were two DLLs sitting next to the game's executable.

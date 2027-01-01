@@ -81,11 +81,11 @@ bool SubscribeBirthAccepted(BirthAcceptedFn fn);
 
 // HOST handler for ReliableKind::ReelEjectIntent -- a CLIENT's device eject birthed a prop that a
 // client Aprop_C spawn never broadcasts, so the host authors it through the SAME HostSpawnPlacedProp
-// path. CLASS-WHITELISTED to FOUR lineages, not a general client-spawn door: the reel (caddy and
-// reelbox), the desk module, the drive and the floppy disc. The kind's name predates the other
-// three and now understates it; the receiver gate and the client's own fresh-birth gate name the
-// same four. The kSleep flag makes the host copy spawn inert until the client's held-prop pose
-// stream drives it, and the birth adds it for the three born INTO A HAND. A disc is dropped at its
+// path. CLASS-WHITELISTED to a few lineages, not a general client-spawn door: the reel (caddy and
+// reelbox), a module no panel takes, the drive, the floppy disc and a server upgrade. The kind's name
+// predates the others and now understates it; the receiver gate and the client's own fresh-birth gate
+// name the same ones. The kSleep flag makes the host copy spawn inert until the client's held-prop pose
+// stream drives it, and the birth adds it for those born INTO A HAND. A disc is dropped at its
 // device's mouth with nobody holding it, so the birth does not add it and the disc falls on the
 // host -- unless the prop's own physics already reads asleep, which the transform block above
 // reports for any prop and is the truer answer. The prop's own state follows on PropSaveDataIntent

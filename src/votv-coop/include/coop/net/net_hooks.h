@@ -40,6 +40,9 @@ struct NetHooks {
     // neither stored nor relayed. A stop marker is never dropped; the ask only counts it. Null drops nothing. Net
     // thread.
     bool (*voiceMuted)(Session& session, int slot, bool stopMarker) = nullptr;
+    // The host: whether this player's repeater toy plays, asked of each toy frame a client sent that carries audio;
+    // false drops it. Null drops nothing. Net thread.
+    bool (*toyPlays)(int slot) = nullptr;
 };
 
 }  // namespace coop::net

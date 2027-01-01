@@ -201,6 +201,13 @@ bool WriteIntAt(void* base, size_t outer, size_t first, int32_t value) {
     return true;
 }
 
+bool WriteBoolAt(void* base, size_t outer, size_t first, bool value) {
+    uint8_t* const at = GroupElement(base, kSave_bools, outer, first, 1);
+    if (!at) return false;
+    *at = value ? 1 : 0;
+    return true;
+}
+
 void ReadSaveRecord(const void* base, SaveRecord& rec, bool withImage) {
     rec.className = ReadClassNameAt(base, kSave_class);
     rec.xform     = ReadXformAt(base, kSave_transform);

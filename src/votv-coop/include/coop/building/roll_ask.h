@@ -16,6 +16,7 @@ inline constexpr uint8_t kOpLayHere = 1;   // Roll: lay on the floor under the r
 inline constexpr uint8_t kOpLayAt = 2;     // Roll: lay at a place: six floats after the op, location then pitch, yaw, roll
 inline constexpr uint8_t kOpTake = 1;      // Piece: take up
 inline constexpr size_t kLayAtBytes = 1 + 6 * sizeof(float);
+inline constexpr size_t kLayCandleBytes = kLayAtBytes + 1;  // a candle's lay: its model after the place
 
 // Per tick, either role: the guest's lay under way (a role with none returns at once).
 void Tick();

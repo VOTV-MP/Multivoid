@@ -7,8 +7,8 @@
 // terminal of the game's class for each console, never shown, and runs every line typed at that console there,
 // the host's own included, so a command happens once, in the host's world, at its own console's dish and server,
 // and a busy console holds only itself. Each console's printed lines and busy flag go to every peer, and a
-// machine's terminal shows the console its player last used: that console's lines, then its own as they come.
-// The world's broken-device alerts are the ROOT console's alone.
+// machine's terminal shows the console its player last walked up to or used: its lines, then its own as they come.
+// The world's broken-device alerts print on every terminal, and stay in the ROOT console's lines.
 #pragma once
 
 #include "coop/session/disconnect_edge.h"

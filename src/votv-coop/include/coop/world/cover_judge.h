@@ -9,9 +9,6 @@ struct CoverPayload;
 
 namespace coop::cover_judge {
 
-// HOST, once: the queued asks of a slot that leaves are dropped.
-void Install();
-
 // HOST, per frame: the fresh plate props tended, the queued asks judged.
 void Tick();
 

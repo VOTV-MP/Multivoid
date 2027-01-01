@@ -49,7 +49,6 @@ namespace R  = ue_wrap::reflection;
 namespace ci = ue_wrap::container_inventory;
 using Payload = coop::net::ContainerBreakPayload;
 
-constexpr float kReachCm = 1000.f;     // a break's sender from a container it holds in its hand, on the host
 // A cut's reach. The saw takes its target from the player's own `hitResult`, a trace along the camera as long as
 // mainPlayer's `armLength`, which is 200 cm when the hand holds no weapon row (a saw is none: mainPlayer.offsets.txt
 // :11130). The surface point it hits lies within that, plus the slack the host allows a pose it holds a moment behind
@@ -57,6 +56,7 @@ constexpr float kReachCm = 1000.f;     // a break's sender from a container it h
 constexpr float kSawArmCm = 200.f;
 constexpr float kSawReachCm = kSawArmCm + coop::hit_judge::kReachSlackCm;
 constexpr float kLethal = 1000000.f;   // a damage past any container's health and resistance
+constexpr float kBreakReachUU = 1000.f;   // from the thing broken to its sender, for a break with no row: a throw's carry
 // A client's requests wait in a queue of its own: one sender's flood cannot drop another's (the nametag lane's shape).
 constexpr size_t kSlotQueue = 4;
 constexpr size_t kOutboxCap = 16;
@@ -181,19 +181,26 @@ bool InReach(int slot, void* prop, float reachCm) {
     return dx * dx + dy * dy + dz * dz <= reachCm * reachCm;
 }
 
-// Whether a row of `slot`'s own stands on the container, by the host's election (a throw, a push): its copy is where the
-// prop is, however far it flew.
-bool SyncsIt(void* container, int slot) {
-    const coop::element::ElementId eid = coop::prop_element_tracker::GetPropElementIdForActor(container);
+// Whether a row of `slot`'s own stands on the prop, by the host's election (a throw, a push): its copy is where the prop
+// is, however far it flew.
+bool SyncsIt(void* prop, int slot) {
+    const coop::element::ElementId eid = coop::prop_element_tracker::GetPropElementIdForActor(prop);
     return eid != coop::element::kInvalidId && coop::prop_drive_host::ClientSyncerOf(eid) == slot;
 }
 
-// Whether `slot` authors the container: it syncs it (it threw it, or pushes it), or its held-pose stream moves it. The two
-// are separate tables (prop_drive_host's rows, remote_prop's drives), and an elected throw's row ends at rest, so a
-// break that arrives after the host took the throw back is refused (the client logs it).
-bool Authors(void* container, int slot) {
-    return SyncsIt(container, slot) || coop::remote_prop::IsDrivenBy(container, slot);
+}  // namespace
+
+// The two are separate tables (prop_drive_host's rows, remote_prop's drives), and an elected throw's row ends at rest, so
+// a break that arrives after the host took the throw back is refused (the client logs it).
+bool Authors(void* prop, int slot) {
+    return SyncsIt(prop, slot) || coop::remote_prop::IsDrivenBy(prop, slot);
 }
+
+float BreakReach(void* prop, int slot) {
+    return SyncsIt(prop, slot) ? coop::prop_syncer_host::kSyncerDistanceCm : kBreakReachUU;
+}
+
+namespace {
 
 const char* ReasonName(uint8_t reason) {
     switch (reason) {
@@ -321,7 +328,7 @@ void Judge(coop::net::Session& s, int slot, const Payload& p) {
             Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);
             return;
         }
-    } else if (!InReach(slot, c, SyncsIt(c, slot) ? coop::prop_syncer_host::kSyncerDistanceCm : kReachCm)) {
+    } else if (!InReach(slot, c, BreakReach(c, slot))) {
         // A syncer's copy may have flown far, so its reach is the distance a syncer may stand at. A false claim on a prop
         // it syncs gains a break, or a blast, at most that far from its own puppet, whose place is the sender's own pose.
         Refuse(s, slot, key, p, coop::net::kContainerBreakOutOfReach);

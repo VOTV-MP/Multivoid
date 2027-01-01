@@ -21,6 +21,7 @@
 #include "coop/dev/drive_box_drill.h"
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
+#include "coop/dev/build_place_drill.h"
 #include "coop/dev/roll_drill.h"
 #include "coop/dev/rows_drill.h"
 #include "coop/dev/access_drill.h"
@@ -383,7 +384,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
         UE_LOGI("harness: rows_drill set (%s) -- spawning rows drill thread", RoleStr(role));
         if (HANDLE h = ::CreateThread(nullptr, 0, &coop::dev::rows_drill::Thread, nullptr, 0, nullptr)) ::CloseHandle(h);
     }
-    // A guest's lay and take-up of rugs and posters: the host leads and judges.
+    // A guest's walls and nails, and its lay and take-up of rugs and posters: the host leads and judges.
+    SpawnIfEnum(coop::config_registry::rows::build_place_drill, "build place drill", &coop::dev::build_place_drill::Thread, role);
     SpawnIfEnum(coop::config_registry::rows::roll_drill, "roll drill", &coop::dev::roll_drill::Thread, role);
     // A password changed while the game runs: who the host admits, who stays, what the list says.
     SpawnIfRow(coop::config_registry::rows::access_drill, "access drill", &coop::dev::access_drill::Thread, role);

@@ -5,7 +5,6 @@
 #include <rnnoise.h>
 
 #include <algorithm>
-#include <xmmintrin.h>
 
 namespace coop::voice {
 namespace {
@@ -17,19 +16,6 @@ constexpr int   kHoldFrames = 30;       // 300 ms: a pause between words does no
 constexpr float kShut = 0.06f;          // -24 dB: the residue goes down, not to a dead line
 constexpr float kOpenStep = 1.0f / 96;  // open in 2 ms, so a word keeps its first consonant
 constexpr float kShutStep = 1.0f / 4800;  // shut over 100 ms
-
-// Exact silence (a muted headset) leaves the network's filters on denormal numbers, which are many times slower to compute with: they
-// are taken as zero here, and the thread gets its own mode back.
-class DenormalsAreZero {
-public:
-    DenormalsAreZero() : was_(_mm_getcsr()) { _mm_setcsr(was_ | 0x8040); }
-    ~DenormalsAreZero() { _mm_setcsr(was_); }
-    DenormalsAreZero(const DenormalsAreZero&) = delete;
-    DenormalsAreZero& operator=(const DenormalsAreZero&) = delete;
-
-private:
-    unsigned was_;
-};
 
 }  // namespace
 
