@@ -11,7 +11,9 @@
 // host the one syncer (reference/mtasa-blue/Server/mods/deathmatch/logic/CUnoccupiedVehicleSync.cpp:171,194).
 // Late join (principle 8): a joiner's transferred save sets the three fields through loadData, its
 // world-ready gets every Kerfus's state again, and the drive re-sends a moving Kerfus's pose at the
-// same edge. A state for a Kerfus not bound yet is held in bind_wait, the latest winning. Game thread.
+// same edge. A state for a Kerfus not bound yet is held in bind_wait, the latest winning. A record of the Kerfus writes
+// none of on/off, searching or energy on either side (prop_record_claims, EveryPeer): the state kind is their one writer
+// on a client, so a record that lands late, after a hold or a drive, switches nothing. Game thread.
 
 #pragma once
 
@@ -34,9 +36,6 @@ void OnPeerWorldReady(int slot);
 // HOST: whether the tick watch has entered the Kerfus with this eid in its table, which a connect seed
 // reads; a read-only question for the drills. Game thread.
 bool HostKnows(uint32_t eid);
-
-// CLIENT, each tick of a Kerfus's copy: its on/off is the host's last word, whatever turned it here.
-void KeepHostsWord(void* kerfus);
 
 // CLIENT: the host's state for one Kerfus. From the event feed, game thread.
 void OnState(const coop::net::KerfusStatePayload& payload);

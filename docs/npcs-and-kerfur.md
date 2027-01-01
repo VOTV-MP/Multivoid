@@ -309,7 +309,9 @@ host's `[V]` (`coop/creatures/roach_sync`).
 
 There are two robots. The regular one, the kerfus, is a corded prop with three radial actions: its
 brain runs on the host alone, a client shows the host's state and drive, its verbs are asked of the
-host, and one a client turns on follows that client (`coop/creatures/kerfus_lanes`). Its wheel is an actor
+host, and one a client turns on follows that client (`coop/creatures/kerfus_lanes`). The prop's save record writes no
+copy's on/off, search or energy: on a client the state from the host alone does, so a record that lands late switches
+nothing `[?]`. Its wheel is an actor
 of each machine's own: a hold of it is a hold of the kerfus, and one left behind is set back on its slot
 (`coop/creatures/kerfus_wheel`; drill `kerfus_wheel_drill`). The colour picked for a coloured one
 is the host's, as a coloured kerfur box's is (`coop/props/prop_act_kerfur_colour`)

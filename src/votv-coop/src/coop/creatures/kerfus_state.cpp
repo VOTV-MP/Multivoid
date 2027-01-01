@@ -114,15 +114,6 @@ void OnTickPost(const sg::Call& c) {
 
 // ---- client --------------------------------------------------------------------------------------
 
-// The host's last on/off for each Kerfus here. Something of the game's own may turn a copy on by itself (seen in a
-// session's log, its writer not found), and the host, whose state did not change, says nothing to undo it.
-struct ClientRec {
-    R::SlotId idx;
-    bool      active = false;
-};
-std::unordered_map<void*, ClientRec> g_client;
-unsigned g_heldBack = 0;
-
 std::set<uint32_t> g_wrongClassSaid;  // eids a state named that are no Kerfus here (said once a session)
 
 // False while the Kerfus's mirror is not bound here: the state is held in bind_wait for its bind.
@@ -137,7 +128,6 @@ bool Apply(const coop::net::KerfusStatePayload& p) {
         return true;
     }
     const bool active = (p.flags & KF::kActive) != 0;
-    g_client[k] = ClientRec{R::SlotOf(k), active};
     UK::WriteActive(k, active);
     UK::WriteCharging(k, (p.flags & KF::kCharging) != 0);
     UK::WriteEnergy(k, p.energy);
@@ -153,12 +143,13 @@ bool Apply(const coop::net::KerfusStatePayload& p) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    // A client's record intent for a Kerfus never writes what the host's own brain and tick own: bools[1] = [active,
-    // searching] and floats[1] = [energy] (the class's Blueprint: getData :2031-2035,
-    // loadData :1992-2008). `searching` is the host brain's, which loadData reads to start a search.
+    // No record writes what the host's own brain and tick own, on either side: bools[1] = [active, searching] and
+    // floats[1] = [energy] (the class's Blueprint: getData :2031-2035, loadData :1992-2008). The state kind carries
+    // `active` and the energy to a client; `searching` is the host brain's alone, which loadData reads to start a search.
     coop::prop_record_claims::DeclareFieldsOwnedElsewhere(
-        L"p_kerfus_C", {{ue_wrap::save_record::RecordGroup::Bools, 1, 0, 2},
-                        {ue_wrap::save_record::RecordGroup::Floats, 1, 0, 1}});
+        L"p_kerfus_C",
+        {{ue_wrap::save_record::RecordGroup::Bools, 1, 0, 2}, {ue_wrap::save_record::RecordGroup::Floats, 1, 0, 1}},
+        coop::prop_record_claims::KeepScope::EveryPeer);
     if (g_watchTried) return;
     g_watchTried = true;
     if (sg::WatchName(kRowReceiveTick, kTagTick, nullptr, &OnTickPost))
@@ -204,17 +195,6 @@ void OnState(const coop::net::KerfusStatePayload& payload) {
         coop::element::bind_wait::NoteNeverBound(kStateKind, payload.elementId);
 }
 
-void KeepHostsWord(void* k) {
-    const auto it = g_client.find(k);
-    bool active = false;
-    if (it == g_client.end() || !R::IsLiveAt(k, it->second.idx) || !UK::ReadActive(k, active) || active == it->second.active) return;
-    UK::WriteActive(k, it->second.active);
-    UK::RunUpd(k, false);
-    if (++g_heldBack <= 3 || g_heldBack % 100 == 0)
-        UE_LOGI("kerfus_state: CLIENT Kerfus %p was %s by itself -- put back to the host's (#%u)", k, active ? "on" : "off",
-                g_heldBack);
-}
-
 bool HostKnows(uint32_t eid) {
     for (const auto& kv : g_host)
         if (kv.second.eid == eid) return true;
@@ -223,7 +203,6 @@ bool HostKnows(uint32_t eid) {
 
 void OnDisconnect() {
     g_host.clear();
-    g_client.clear();
     g_wrongClassSaid.clear();
 }
 
