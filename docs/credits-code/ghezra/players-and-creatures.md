@@ -181,3 +181,6 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **The Gray and the scout ball** ([#544](https://github.com/VOTV-MP/Multivoid/pull/544)): a guest's copies hung wrong and made no sound. Kept as written, with their drill.
 - **Creatures at rest and far off** ([#543](https://github.com/VOTV-MP/Multivoid/pull/543), [#542](https://github.com/VOTV-MP/Multivoid/pull/542)): a standing creature no longer sends its place on every tick, and a far copy is
   moved every 2nd or 4th frame. Kept: both rules. Added: the distance is the view's, zoom included, and a crowd past 31 is read in fair turns.
+- **A run that ends by closing the game** ([#524](https://github.com/VOTV-MP/Multivoid/pull/524), [#504](https://github.com/VOTV-MP/Multivoid/pull/504)). Kept: in a session a
+  creature's catch is a revive, the super physgun stays a Sandbox item and a line says why, and both drills' steps. Changed: one table for both, a host alone keeps the game's own end, and the
+  creature that clears the screen is stopped before it does.
