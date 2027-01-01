@@ -28,7 +28,10 @@ void Install(coop::net::Session* session);
 // must not run; the revive is owed, once for the End and the QuitGame of one ending.
 bool Refuse(void* author, const wchar_t* via);
 
-// The endings refused since the game started, each counted once. For the drill.
-unsigned long long EndingsRefused();
+// [dev] The drill's eye: told of each ending answered (`refused`, once an ending) and of each other ask of the game to
+// close itself. True for one of the latter cuts it, so a drill can see what was decided without losing the game. One
+// listener; null clears. Game thread.
+using DrillView = bool (*)(void* author, bool refused);
+void SetDrillView(DrillView view);
 
 }  // namespace coop::player::run_end_quit

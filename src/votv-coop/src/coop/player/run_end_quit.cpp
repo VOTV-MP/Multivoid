@@ -74,7 +74,7 @@ Red TheRed() {
 }
 
 std::atomic<coop::net::Session*> g_session{nullptr};
-unsigned long long g_refused = 0;
+DrillView g_view = nullptr;  // [dev] the drill's eye
 // The author whose End was refused: the QuitGame it asks for next belongs to the same ending.
 void*      g_ended = nullptr;
 R::SlotId  g_endedId{};
@@ -160,7 +160,6 @@ void EndAuthor(void* author, After after) {
 
 // Refused: the player is revived, or for the gun told why, and the author is ended once its script has returned.
 void Answer(void* author, const wchar_t* via, After after) {
-    ++g_refused;
     g_ended = author;
     g_endedId = R::SlotOf(author);
     const std::wstring cls = R::ClassNameOf(author);
@@ -174,6 +173,7 @@ void Answer(void* author, const wchar_t* via, After after) {
                 "session, so it stays open and the player is revived", via, cls.c_str());
         coop::death_revive::NoteRunEndCancelled(author, cls.c_str(), /*authorIsLocalPawn=*/false);
     }
+    if (g_view) g_view(author, /*refused=*/true);
     EndAuthor(author, after);
 }
 
@@ -265,7 +265,7 @@ bool Refuse(void* author, const wchar_t* via) {
         }
     }
     SayGoesOn(author, via);
-    return false;
+    return g_view && author && g_view(author, /*refused=*/false);
 }
 
 void Install(coop::net::Session* session) {
@@ -284,6 +284,6 @@ void Install(coop::net::Session* session) {
                 tick ? 1 : 0);
 }
 
-unsigned long long EndingsRefused() { return g_refused; }
+void SetDrillView(DrillView view) { g_view = view; }
 
 }  // namespace coop::player::run_end_quit
