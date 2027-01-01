@@ -4251,7 +4251,12 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // volume, a float of 0 to 1, in verb[0..3]; its state kind is 26: on or off, and the volume.
                                      // DingusPet carries the pitch of the sound its own copy made, 1 to 2.1; its state kind, an event, is
                                      // 27: the presser's slot and the pitch.
-                                     DingusMusic = 51, DingusPet = 52 };
+                                     DingusMusic = 51, DingusPet = 52,
+                                     // CarCharger (a client's clip put on a car battery's pin or taken off, coop/props/prop_act_car_charger)
+                                     // carries op 1 in verb[0], the clip (0 red, 1 blue) in verb[1], 1 for the red pin in verb[2] and the
+                                     // battery's element id, 0 for none, in verb[3..6]; its state kind is 66: a byte of flags, the two
+                                     // clips' batteries and the charge.
+                                     CarCharger = 66 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 

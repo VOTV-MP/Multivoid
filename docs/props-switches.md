@@ -73,6 +73,16 @@ churn's level (its milk and whether it holds butter) is the pour and take family
 butter edge of the host's own tick; a client's copy keeps the host's milk and butter across its own tick. A joiner gets every
 churn's level at its ready edge. A reservation ends with its holder's commit or its leaving.
 
+## The car battery charger
+
+The car battery charger (`prop_carBatteryCharger_C`) charges an ATV's battery that lies beside it: a player drags its two clips onto
+the battery's pins, and with the cord in and both clips on, the charger's tick adds a sixtieth of a percent a second. Each peer kept its own clips and
+its own charge, so the battery charged for the one who clipped it. They are the host's, as a family of prop_act
+(`coop/props/prop_act_car_charger`, family 66, state kind 66). A drag is the player's own; the release is asked, and the host
+puts the clip on its copy. The host's tick alone charges, or blows up clips put on wrong. The clips, the full mark and the charge
+are told at each clip, at each whole percent and to a joiner. A clip in a player's hand is left there by a told state. A clip
+whose battery has no copy on that peer yet stays where it is, and the state is held and written again when the battery binds.
+
 ## Who owns what
 
 | State | Owner | How it crosses |
@@ -80,6 +90,7 @@ churn's level at its ready edge. A reservation ends with its holder's commit or 
 | a lamp's, wall light's, spotlight's, beacon's, hot plate's or smoke alarm's switch, and the plate's heat level | the host | each change sent; a client's press is a request the host judges |
 | a butter churn's milk and butter | the host | a client's crank, pour and take are asked; a take is granted to one asker, and the level is told |
 | a battery charger's four slots and its plugged count | the host | a guest's put and take are asked; each is granted to one asker, whose copy replays its own action 4, and the slots are told at a put, a take and to a joiner `[V]`; every copy charges them itself `[?]` |
+| a car battery charger's clips and its battery's charge | the host | a client's clip is asked at its release; told at each clip and each percent |
 | the cord's power under it | the cord lane | each peer's `upd` reads its own cord's plug, which the cord lane carries |
 | the food cooked on a hot plate | the host | its own food lane; the host's plate is on when any peer switched it on |
 

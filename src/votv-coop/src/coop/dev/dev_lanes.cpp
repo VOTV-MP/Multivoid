@@ -238,6 +238,7 @@
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
 #include "coop/dev/child_release_drill.h"  // [dev] a let-go door on a prop that stands still
 #include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
+#include "coop/dev/car_charger_drill.h"  // [dev] a car battery charger's clips are the host's
 #include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
 #include "coop/dev/placed_end_drill.h"  // [dev] a prop placed again within one round trip keeps its contents
 #include "coop/dev/soap_drill.h"  // [dev] a soap bar's uses are the host's
@@ -508,6 +509,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::craft_drill::Tick(&session);  // [dev] the workbench craft drill (a latched enum read when off)
     coop::dev::child_release_drill::Tick(&session);  // [dev] the child release drill (a latched read when off)
     coop::dev::disc_take_drill::Tick(&session);  // [dev] the disc take drill (a latched read when off)
+    coop::dev::car_charger_drill::Tick(&session);  // [dev] the car charger drill
     coop::dev::deck_row_drill::Tick(&session);  // [dev] the deck row drill (a latched read when off)
     coop::dev::placed_end_drill::Tick(&session);  // [dev] the placed end drill (a latched read when off)
     coop::dev::soap_drill::Tick(&session);  // [dev] the soap drill (a latched read when off)

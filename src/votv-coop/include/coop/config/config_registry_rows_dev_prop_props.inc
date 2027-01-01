@@ -305,6 +305,14 @@ CFG_ENUM(bucket_fill_drill, "bucket_fill_drill", "dev", "off", "off|on|pour", "V
     "for a fall until six blobs have gone, as on a slow link; FAIL at the first blob the host refuses, INVALID when none came "
     "ahead of its fall, else PASS. The host says rig: VERDICT bucket_fill, INVALID too when a step could not be made or a wait "
     "ended on no event. Reds: bucket_red=pin and level (on, the client), bucket_red=debt (pour, the host).")
+CFG_FLAG(car_charger_drill, "car_charger_drill", "dev", false, "VOTVCOOP_CAR_CHARGER_DRILL",
+    "Drill (BOTH peers; one client): a car battery charger's clips and charge are the host's. The host stands a charger and a "
+    "battery and puts the blue clip on; the client sees it and the charge, and puts the red one on; the host powers its copy and "
+    "the client sees the battery full. rig: VERDICT car_charger PASS when each step showed on the other peer, FAIL when one did "
+    "not, INVALID when the scene could not be made. Red: car_charger_gate_off (client).")
+CFG_FLAG(car_charger_gate_off, "car_charger_gate_off", "dev", false, "VOTVCOOP_CAR_CHARGER_GATE_OFF",
+    "Developer red arm of the car charger drill (the CLIENT): never set. A client's clip on a car battery is not asked of the "
+    "host and its copy charges alone: the drill must say FAIL.")
 CFG_FLAG(craft_ask_off, "craft_ask_off", "dev", false, "VOTVCOOP_CRAFT_ASK_OFF",
     "Developer red arm of the craft drill (the CLIENT): never set. A client's craft at a workbench is not cancelled and "
     "not asked of the host, so it runs on the client's copy alone and the host runs no craft for it: the drill must say FAIL "

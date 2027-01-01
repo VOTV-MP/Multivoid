@@ -21,6 +21,7 @@
 #include "coop/creatures/family_prop.h"  // Bound: a creature on the prop lanes gets its copy's set-up at its bind
 #include "coop/creatures/kerfur_held.h"  // OnPropBound: a kerfur copy waits for the prop it holds
 #include "coop/creatures/walker_state_client.h"  // OnBound: a walker copy bound after the host sent its state takes the state here
+#include "coop/props/prop_act_car_charger.h"  // OnBound: a charger's clips wait for their battery's copy
 #include "coop/props/prop_act_state.h"  // Retry: a state family copy bound after the host sent its state
 #include "coop/props/roomba_sync.h"  // OnBound: a cleaner copy bound after the host sent its state takes the state here
 #include "coop/props/miner_sync.h"  // OnBound: a mining rig copy bound after the host sent its state takes the state here
@@ -59,6 +60,7 @@ void RegisterPropMirror(coop::element::ElementId eid,
         coop::walker_state_client::OnBound(actor, key);  // a walker copy takes the host's held pose and hunt
         coop::dingus_sync::OnBound(actor, key);  // a dingus copy under a found key goes quiet at its bind, on every role
         coop::prop_act_state::Retry(actor, static_cast<uint32_t>(eid));  // a state family copy takes the state held for it
+        coop::prop_act_car_charger::OnBound(actor);  // a charger whose clips wait for this battery takes its state
         coop::roomba_sync::OnBound(static_cast<uint32_t>(eid), actor, cls.c_str());  // a cleaner copy takes its held state
         coop::miner_sync::OnBound(static_cast<uint32_t>(eid), actor);  // a mining rig copy takes the state sent before it
         coop::chair_seat::OnBound(static_cast<uint32_t>(eid));  // a chair copy takes the players the host said sit on it

@@ -88,7 +88,8 @@ enum class Tag : uint16_t {
     kSnowman = 72,       // the snowman drill: a step's word in the top byte, an element id or the step below it
     kEcho = 73,        // the echo drill: the host's tone, clip and end words and the client's answers, the word in the top byte
     kToyVoice = 74,    // the toy voice drill: a word in the top byte, its value below it
-    kCount = 75,
+    kCarCharger = 75,  // the car charger drill: the charger the host names, the client's step words
+    kCount = 76,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

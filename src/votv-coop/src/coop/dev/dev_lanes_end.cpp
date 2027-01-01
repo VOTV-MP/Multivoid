@@ -189,6 +189,7 @@
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
 #include "coop/dev/child_release_drill.h"  // [dev] a let-go door on a prop that stands still
 #include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
+#include "coop/dev/car_charger_drill.h"  // [dev] a car battery charger's clips are the host's
 #include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
 #include "coop/dev/placed_end_drill.h"  // [dev] a prop placed again within one round trip keeps its contents
 #include "coop/dev/soap_drill.h"  // [dev] a soap bar's uses are the host's
@@ -382,6 +383,7 @@ void EndSession() {
     coop::dev::chipscrap_drill::OnDisconnect();  // [dev] the walk is cancelled; a host that passed waits for the joiner
     coop::dev::child_release_drill::OnDisconnect();  // [dev] the host's claim ends, the steps start over
     coop::dev::disc_take_drill::OnDisconnect();  // [dev] the drill's steps start over
+    coop::dev::car_charger_drill::OnDisconnect();  // [dev] the car charger drill
     coop::dev::deck_row_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::placed_end_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::soap_drill::OnDisconnect();  // [dev] the drill's steps start over
