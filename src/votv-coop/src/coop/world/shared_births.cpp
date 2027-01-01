@@ -80,9 +80,11 @@ uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
 // A client's copy of a murder kerfur's grave plays the host's climb to its end; the kerfur and the dirt hole it would
 // bear there are props the host's own grave bears, and they cross on the prop lane. A corpse in a locker the same: its begin
-// play lets loose remains fall and stains the floor, and the host's cross on the prop and spill lanes.
+// play lets loose remains fall and stains the floor, and the host's cross on the prop and spill lanes. The combat event's
+// copy bears its guns, which are the host's.
 bool BornByAHostsCopy(void* source) {
     if (!source) return false;
+    if (coop::madness_sync::IsCopy(source)) return true;
     static R::FName s_grave{}, s_corpse{};
     if (s_grave.ComparisonIndex == 0) s_grave = ue_wrap::fname_utils::StringToFName(L"murderKerfuroDig_C");
     if (s_corpse.ComparisonIndex == 0) s_corpse = ue_wrap::fname_utils::StringToFName(L"lockerCorpse_C");
@@ -161,8 +163,8 @@ SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
     if (!coop::spawn_authority::IsActiveClientSession() || coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
-    // Before the class filter, which lets every prop through. The madness event's copy bears its guns, which are the host's.
-    if (BornByAHostsCopy(source) || coop::madness_sync::IsCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {
+    // Before the class filter, which lets every prop through.
+    if (BornByAHostsCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {
         CountRefusal(cls, source);
         return SG::Verdict::Cancel;
     }
