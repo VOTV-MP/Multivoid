@@ -12,6 +12,7 @@
 
 #include "coop/building/building_inert.h"
 #include "coop/building/laid_candle.h"
+#include "coop/building/laid_stars.h"
 #include "coop/building/roll_ask.h"
 #include "coop/building/roll_bound.h"
 #include "coop/config/config.h"
@@ -334,6 +335,7 @@ sg::Verdict OnPieceActionPre(const sg::Call& c) {
     // A laid candle's body takes it up whatever the action; its menu offers the take alone.
     const int action = c.object && IsA(c.object, coop::laid_candle::kPieceClass) ? kActionTake : ActionParam(c, sAction);
     if ((action != kActionTake && action != kActionLay) || !c.object || !MustCancel()) return sg::Verdict::Run;
+    if (action == kActionLay && IsA(c.object, coop::laid_stars::kPieceClass)) return sg::Verdict::Run;  // the game does nothing
     if (action == kActionLay) {   // the picker: the host alone changes a laid piece's picture
         ++g_counts.hints;
         Say(l10n::T("Take it up first, then choose the picture."));

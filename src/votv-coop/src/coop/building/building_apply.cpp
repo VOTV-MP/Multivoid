@@ -93,11 +93,11 @@ std::string Narrow(const std::wstring& w) {
 
 bool AcceptsClass(void* cls) { return coop::building_birth::IsFamilyPiece(cls); }
 
-// What a client loads for a wire class name: the seventeen wall, poster, rug, candle and nail classes, judged before a load from the
-// registry's own parent tags and again on the class the load yields.
+// What a client loads for a wire class name: the eighteen wall, poster, rug, candle, stars and nail classes, judged before a
+// load from the registry's own parent tags and again on the class the load yields.
 const CR::Family& BuildingFamily() {
     static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"rug_C",
-                                                L"candle_C", L"nail_C"};
+                                                L"candle_C", L"ceilingstars_C", L"nail_C"};
     static const CR::Family family{L"a building piece", kBases, sizeof(kBases) / sizeof(kBases[0]), &AcceptsClass};
     return family;
 }

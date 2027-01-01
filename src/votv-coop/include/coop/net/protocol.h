@@ -2504,9 +2504,9 @@ struct ChildPropHitAskPayload {
 };
 static_assert(sizeof(ChildPropHitAskPayload) == 80, "ChildPropHitAskPayload must be 80 bytes");
 
-// A guest's wall or nail (BuildPlaceAsk), as its tool placed it. `nail` is the class's place in building_state's kNailClasses, 0
-// for a wall; `shape` the wall builder's own shape, 0 for a nail; a nail's scale is 1.
-enum class BuildPlaceVerb : uint8_t { Wall = 1, HandNail = 2, Pin = 3, GunNail = 4, HammerNail = 5 };
+// A guest's wall, nail or ceiling stars (BuildPlaceAsk), as its tool placed it. `nail` is the class's place in building_state's
+// kNailClasses, 0 for the others; `shape` the wall builder's own shape, 0 for the others; the scale is 1 but for a wall.
+enum class BuildPlaceVerb : uint8_t { Wall = 1, HandNail = 2, Pin = 3, GunNail = 4, HammerNail = 5, Stars = 6 };
 struct BuildPlaceAskPayload {
     uint8_t verb;       // 1 -- BuildPlaceVerb
     uint8_t nail;       // 1

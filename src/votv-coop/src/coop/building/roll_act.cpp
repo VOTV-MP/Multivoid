@@ -8,6 +8,7 @@
 #include "roll_act_detail.h"
 
 #include "coop/building/laid_candle.h"
+#include "coop/building/laid_stars.h"
 #include "coop/building/roll_act.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
@@ -391,9 +392,10 @@ UE_FACT_FN(kRowRugAction, "roll_act", L"rug_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowPosterAction, "roll_act", L"poster_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowCandleUse, "roll_act", L"prop_candle_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowCandleAction, "roll_act", L"candle_C", L"actionOptionIndex", Declared);
-constexpr int kTagRollAction = 0x524F4C01, kTagPlaceHand = 0x524F4C02, kTagPlaceGround = 0x524F4C03,   // "ROL" 1..8
+UE_FACT_FN(kRowStarsAction, "roll_act", L"ceilingstars_C", L"actionOptionIndex", Declared);
+constexpr int kTagRollAction = 0x524F4C01, kTagPlaceHand = 0x524F4C02, kTagPlaceGround = 0x524F4C03,   // "ROL" 1..9
               kTagPosterPut = 0x524F4C04, kTagRugAction = 0x524F4C05, kTagPosterAction = 0x524F4C06,
-              kTagCandleUse = 0x524F4C07, kTagCandleAction = 0x524F4C08;
+              kTagCandleUse = 0x524F4C07, kTagCandleAction = 0x524F4C08, kTagStarsAction = 0x524F4C09;
 constexpr const char* kDeadLay = "a guest's lay of a rug, a poster or a candle runs on its own copy alone, unasked";
 constexpr const char* kDeadTake = "a guest's take-up and picker of a laid piece run on its own copy alone, unasked";
 
@@ -406,9 +408,11 @@ const PF::WatchDef kRollWatches[] = {
 const PF::WatchDef kPieceWatches[] = {
     {kRowRugAction, kTagRugAction, &detail::OnPieceActionPre, "rug taken up", kDeadTake},
     {kRowPosterAction, kTagPosterAction, &detail::OnPieceActionPre, "poster taken down", kDeadTake},
-    {kRowCandleAction, kTagCandleAction, &detail::OnPieceActionPre, "candle taken up", kDeadTake}};
+    {kRowCandleAction, kTagCandleAction, &detail::OnPieceActionPre, "candle taken up", kDeadTake},
+    {kRowStarsAction, kTagStarsAction, &detail::OnPieceActionPre, "ceiling stars taken down", kDeadTake}};
 constexpr const wchar_t* kRollClasses[] = {L"prop_rug_C", L"prop_poster_C", coop::laid_candle::kItemClass, nullptr};
-constexpr const wchar_t* kPieceClasses[] = {L"rug_C", L"poster_C", coop::laid_candle::kPieceClass, nullptr};
+constexpr const wchar_t* kPieceClasses[] = {L"rug_C", L"poster_C", coop::laid_candle::kPieceClass, coop::laid_stars::kPieceClass,
+                                            nullptr};
 
 const PF::Family kRollFamily = {
     .id = static_cast<uint8_t>(N::PropActFamily::Roll),

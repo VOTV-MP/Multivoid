@@ -1,11 +1,11 @@
-// coop/building/build_place.h -- a guest places walls and nails: its own tool runs on its machine, and the piece the tool
-// would make there is asked of the host, which makes it (ReliableKind::BuildPlaceAsk, answered by BuildPlaceRefused alone
-// when the host makes none).
+// coop/building/build_place.h -- a guest places walls, nails and ceiling stars: its own tool runs on its machine, and the
+// piece the tool would make there is asked of the host, which makes it (ReliableKind::BuildPlaceAsk, answered by
+// BuildPlaceRefused alone when the host makes none).
 //
 // GUEST: the wall builder's addWall, and the nailNail or attach of a nail the guest's own tool has just spawned, are cancelled
 // at the script gate. The ask names the verb, the place, and for a nail which of the family's nails it is; the guest's nail ends
 // at the next task of the game thread with no loose nail left. A nail another actor makes (alienJump_C, hillRollerSpawner_C)
-// is told by the calling object and runs as it did.
+// is told by the calling object and runs as it did. A star spawner's click is asked with the place its look gives.
 // HOST: judges the sender (living, in reach, the tool in its hand now or within kToolMemoryMs: a nailgun's nail is asked when
 // it lands, a hand nail ends as it is used) and makes the piece as the tool does, from the default object of the tool's class,
 // a hand nail's kind being that tool's own. The piece then reaches every peer as any of the host's (building_birth).
@@ -46,7 +46,7 @@ struct Counts {
     uint8_t  reason = 0;     // the last refusal's BuildPlaceReason: the host's own, or the one a guest was told
 };
 Counts Read();
-enum class Red : uint8_t { Off, AskOff, ToolOff, ReachOff, HeldOff, PushOff, MemoryOff, DropScopeOff, DismantleOff };
+enum class Red : uint8_t { Off, AskOff, ToolOff, ReachOff, HeldOff, PushOff, MemoryOff, DropScopeOff, DismantleOff, SurfaceOff };
 bool RedIs(Red red);
 }  // namespace dev
 
