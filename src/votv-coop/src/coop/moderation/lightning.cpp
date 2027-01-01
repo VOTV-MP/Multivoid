@@ -3,6 +3,8 @@
 #include "coop/moderation/lightning.h"
 
 #include "coop/cheats/world_cheats.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
 #include "coop/player/level_visit.h"
@@ -31,6 +33,13 @@ struct Run {
 
 std::array<Run, PL::kMaxPeers> g_runs;
 int g_running = 0;
+dev::Ended g_ended;
+
+// [dev] the drill's red (lightning_red=once): a run ends after its first strike.
+bool RedOnce() {
+    static const bool once = coop::config::ResolveEnum(::coop::config_registry::rows::lightning_red) == "once";
+    return once;
+}
 
 // Whether the token's player still holds the seat.
 bool Seated(const coop::net::Session& s, const PlayerToken& t) {
@@ -66,6 +75,8 @@ const char* Broken(const Run& r) {
 void End(Run& r, const char* why) {
     UE_LOGI("lightning: #%u (slot %d) ended after %d of %d strike(s): %s", static_cast<unsigned>(r.target.playerNo),
             r.target.slot, r.struck, r.count, why);
+    ++g_ended.runs;
+    g_ended.struck = r.struck;
     r = Run{};
     --g_running;
 }
@@ -103,6 +114,7 @@ Result Start(const PlayerToken& target, int count) {
     UE_LOGI("lightning: #%u (slot %d) is to be struck %d time(s)", static_cast<unsigned>(target.playerNo), target.slot,
             count);
     SayStrike(r);
+    if (RedOnce()) End(r, "the red arm's one strike");
     return Result::Started;
 }
 
@@ -140,5 +152,9 @@ void OnDisconnect() {
         End(r, why ? why : "the session ended");
     }
 }
+
+namespace dev {
+Ended LastEnded() { return g_ended; }
+}  // namespace dev
 
 }  // namespace coop::moderation::lightning

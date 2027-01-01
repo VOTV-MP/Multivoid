@@ -31,4 +31,13 @@ void Tick();
 // The session ended, or the last guest left: every run ends with its line.
 void OnDisconnect();
 
+// [dev] what coop/dev/lightning_drill reads. Game thread.
+namespace dev {
+struct Ended {
+    uint32_t runs = 0;    // the runs that have ended
+    int      struck = 0;  // the strikes the last of them made
+};
+Ended LastEnded();
+}  // namespace dev
+
 }  // namespace coop::moderation::lightning

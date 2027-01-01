@@ -30,6 +30,7 @@
 #include "coop/dev/quit_drill.h"
 #include "coop/dev/roll_drill.h"
 #include "coop/dev/rod_strike_drill.h"
+#include "coop/dev/lightning_drill.h"
 #include "coop/dev/rows_drill.h"
 #include "coop/dev/wolfgang_drill.h"
 #include "coop/dev/access_drill.h"
@@ -378,6 +379,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::ufo_drill, "UFO drill", &UfoDrillThread, role);
     // A guest's lightning rod: the host leads and judges.
     SpawnIfEnum(coop::config_registry::rows::rod_strike_drill, "rod strike drill", &coop::dev::rod_strike_drill::Thread, role);
+    // /lightning and the host's notice: the host leads and judges.
+    SpawnIfEnum(coop::config_registry::rows::lightning_drill, "lightning drill", &coop::dev::lightning_drill::Thread, role);
     // The black orb: the host judges each encounter, a client's copy runs its part.
     SpawnIfEnum(coop::config_registry::rows::orb_drill, "orb drill", &OrbDrillThread, role);
     if (!cfg::ResolveString(coop::config_registry::rows::wisp_drill).empty()) {

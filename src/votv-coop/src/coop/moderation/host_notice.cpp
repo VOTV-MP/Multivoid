@@ -2,6 +2,8 @@
 
 #include "coop/moderation/host_notice.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/moderation/moderation.h"
 #include "coop/net/net_clock.h"
 #include "coop/notice/hint_feed.h"
@@ -18,6 +20,13 @@ namespace coop::moderation::host_notice {
 namespace {
 
 Counter g_counter;
+uint32_t g_told = 0;
+
+// [dev] the drill's red (lightning_red=notice): the row's count is not taken.
+bool RedNotice() {
+    static const bool red = coop::config::ResolveEnum(::coop::config_registry::rows::lightning_red) == "notice";
+    return red;
+}
 
 // The row's line on the host's screen, and the same fact in the log with the player's proved id.
 void Tell(int slot, Kind kind, int n) {
@@ -33,7 +42,10 @@ void Tell(int slot, Kind kind, int n) {
                             minutes);
         break;
     }
-    if (written >= 0) coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Notice);
+    if (written >= 0) {
+        coop::hint_feed::Say(std::string(line), coop::hint_feed::Kind::Notice);
+        ++g_told;
+    }
     UE_LOGI("host_notice: %s (slot %d, id %s) reached %d of row %u in %d minutes", ue_wrap::log::Name(nick).c_str(), slot,
             id.empty() ? "unproved" : id.c_str(), n, static_cast<unsigned>(kind), minutes);
 }
@@ -59,9 +71,13 @@ void Install() {
 
 void Count(int slot, Kind kind) {
     UE_ASSERT_GAME_THREAD("moderation::host_notice::Count");
-    if (slot <= 0 || !HostedSession()) return;
+    if (slot <= 0 || !HostedSession() || RedNotice()) return;
     int n = 0;
     if (g_counter.Count(slot, kind, coop::net::NowMs(), n)) Tell(slot, kind, n);
 }
+
+namespace dev {
+uint32_t Told() { return g_told; }
+}  // namespace dev
 
 }  // namespace coop::moderation::host_notice

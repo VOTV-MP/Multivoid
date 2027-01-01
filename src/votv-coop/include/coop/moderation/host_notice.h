@@ -14,4 +14,9 @@ void Install();
 // One more of `kind` by the guest in `slot`. The host's own slot 0 is not counted.
 void Count(int slot, Kind kind);
 
+// [dev] what coop/dev/lightning_drill reads: how many times the host was told since the process began. Game thread.
+namespace dev {
+uint32_t Told();
+}  // namespace dev
+
 }  // namespace coop::moderation::host_notice
