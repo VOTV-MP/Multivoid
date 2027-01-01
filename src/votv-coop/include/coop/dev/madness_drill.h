@@ -6,7 +6,9 @@
 //         comes at the guest; a kill counts on both; the track's end ends the event and its grunts on both.
 //   join  the event begins before the guest's save is taken, with a kill: the guest comes into the event with its track, its
 //         kills, the host's five guns and five of its own.
-// Reds (madness_red): start, guns, served, score, end, join (the host), copy (the guest).
+//   return  the guest takes the event's pistol into its hand, leaves and comes back during the event: it is given no second
+//         set, and the log says what became of the gun. The rig relaunches it at 'madness: guest ready to rejoin'.
+// Reds (madness_red): start, guns, served, score, end, join, again (the host), copy (the guest).
 
 #pragma once
 

@@ -12,7 +12,9 @@
 #include "coop/config/config_registry.h"
 #include "coop/creatures/served_player.h"
 #include "coop/net/session.h"
+#include "coop/player/hand_item.h"  // LocalHandActor
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/save/save_transfer.h"  // WorldTakenFor
 #include "coop/session/teleport_client.h"
 #include "coop/world/shared_births.h"  // RefusalsOf
@@ -25,6 +27,7 @@
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_mainplayer.h"  // CallMainPlayerHoldObject
 #include "ue_wrap/engine/engine_nav.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/world_instances.h"
@@ -139,7 +142,53 @@ Shown Here() {
     return s;
 }
 
+// The actor of `cls` nearest `at` within `cm`, or null.
+void* Nearest(const wchar_t* cls, const FVector& at, float cm) {
+    struct Best { FVector at; float cm; void* found = nullptr; } best{at, cm};
+    WI::ForEach(
+        cls,
+        [](void* ctx, void* obj) {
+            Best& b = *static_cast<Best*>(ctx);
+            FVector p{};
+            if (!E::TryGetActorLocation(obj, p) || Flat(p, b.at) >= b.cm) return;
+            b.cm = Flat(p, b.at);
+            b.found = obj;
+        },
+        &best);
+    return best.found;
+}
+
+// The class of what this player's hand holds, empty when it holds nothing. Game thread.
+std::wstring HeldClass() {
+    void* const held = coop::hand_item::LocalHandActor();
+    return held ? R::ClassNameOf(held) : std::wstring();
+}
+
+// The guest takes into its hand the event's gun of `cls` nearest it, by the hand key's own verb.
+std::string Take(const std::wstring& cls) {
+    bool ran = false;
+    TU::OnGT([&] {
+        void* const me = PL::Registry::Get().Local();
+        FVector at{};
+        if (!me || !E::TryGetActorLocation(me, at)) return;
+        void* const gun = Nearest(cls.c_str(), at, kGunsCm);
+        bool collected = false;
+        ran = gun && E::CallMainPlayerHoldObject(me, gun, collected);
+    });
+    if (!ran) return "INVALID no gun of the event's could be taken";
+    if (!TU::Poll("the gun in the hand", 15, [&] { return HeldClass() == cls; }))
+        return "INVALID the hand never showed the gun";
+    return "ok";
+}
+
 std::string RunCommand(int, const std::string& command) {
+    if (command.compare(0, 5, "take ") == 0) return Take(std::wstring(command.begin() + 5, command.end()));
+    if (command == "held") {
+        std::wstring held;
+        TU::OnGT([&] { held = HeldClass(); });
+        return "ok " + (held.empty() ? std::string("nothing") : std::string(held.begin(), held.end()));
+    }
+    if (command == "rejoin") return "ok";
     if (command == "shown") {
         Shown s;
         TU::OnGT([&] { s = Here(); });
@@ -403,6 +452,69 @@ void Join() {
     TU::PassAll();
 }
 
+// How many of each of the event's guns stand in this world.
+struct GunCounts { int n[kGunCount] = {}; };
+GunCounts CountGuns() {
+    GunCounts c;
+    for (int i = 0; i < kGunCount; ++i) {
+        Tally t{{}, 0.f};
+        Count(kGuns[i], t);
+        c.n[i] = t.all;
+    }
+    return c;
+}
+
+void Return() {
+    if (!PS::Begin(TU::Tag()) || !DS::HostUp() || !DS::GuestAlive()) return;
+    TU::StepIs("stage");
+    TU::OnGT([] { DS::GuardSelf(true); });
+    if (!TU::Asked("guard", 30) || !SendGuestAway()) return;
+
+    TU::StepIs("guns");
+    if (!Begin() || !GuestBegan() || !HostCounts() || !GunsMatch()) return;
+    TU::StepPassed();
+
+    // One of the guns goes with the guest in its hand. A second set would grow every class of gun here; the gun in the
+    // hand, dropped or lost, moves one class at most.
+    TU::StepIs("return");
+    if (!TU::Asked("take prop_funGun_pistol_mc_C", 60)) return;
+    GunCounts before{}, after{};
+    uint32_t left = 0;
+    TU::OnGT([&] {
+        before = CountGuns();
+        left = harness::session_runtime::Session().peerGenerationForSlot(1);
+    });
+    if (!TU::Asked("rejoin", 60)) return;
+    if (!TU::Poll("the guest to leave and come back", 600, [&] {
+            const auto& s = harness::session_runtime::Session();
+            const uint32_t now = s.peerGenerationForSlot(1);
+            return now != 0 && now != left && s.IsSlotWorldReady(1);
+        }))
+        return TU::Invalid("the guest never came back");
+    if (!DS::GuestAlive() || !TU::Asked("guard", 30) || !GuestBegan()) return;
+    if (!TU::Poll("the returned guest's pose", 60, [] {
+            coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
+            return rp && rp->HasPose();
+        }))
+        return TU::Invalid("the returned guest never showed a pose");
+    ::Sleep(kSettleMs);  // a second set would be given at the first tick that places the guest
+    std::string held;
+    if (TU::Ask("held", 30, held) != TU::Answer::Ok) return;
+    TU::OnGT([&] { after = CountGuns(); });
+    int grew = 0;
+    for (int i = 0; i < kGunCount; ++i) {
+        if (after.n[i] > before.n[i]) ++grew;
+        UE_LOGI("madness: %ls: %d here before the guest left, %d after it came back", kGuns[i], before.n[i], after.n[i]);
+    }
+    UE_LOGI("madness: the returned guest's hand holds %hs (it held the pistol when it left)", held.c_str());
+    if (grew >= kGunCount - 1)
+        return TU::Fail("the returned guest was given a second set: %d of the %d classes of gun grew", grew, kGunCount);
+    TU::StepPassed();
+    TU::PassAll();
+}
+
+void SayReadyToRejoin() { UE_LOGI("madness: guest ready to rejoin"); }
+
 }  // namespace
 
 DWORD WINAPI Thread(LPVOID) {
@@ -410,9 +522,11 @@ DWORD WINAPI Thread(LPVOID) {
     if (arm == "off") return 0;
     TU::Open("madness", "madness");
     if (harness::autotest::IsClientRole())
-        TU::RunGuest(&DS::GuestReady, "", [] {}, &RunCommand);
+        TU::RunGuest(&DS::GuestReady, "rejoin", &SayReadyToRejoin, &RunCommand);
     else if (arm == "play")
         Play();
+    else if (arm == "return")
+        Return();
     else
         Join();
     return 0;
