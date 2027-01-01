@@ -77,14 +77,13 @@ Stats g_stats{};
 // HOST, per sender: its budget. The part a fit or stow spends is counted by hand_spend, one use per hold.
 coop::net::IntentBucket g_buckets[coop::net::kMaxPeers];
 
-// CLIENT: the last unbolt, knock-off or spare take asked, so a body the game re-runs every tick asks once.
+// CLIENT: the last unbolt, knock-off or spare take asked of each wheel, so a body the game re-runs every tick asks once.
+// Each wheel has its own: one hit can wear out several, and a late repeat could knock off a wheel fitted since.
 struct LastAsk {
     std::wstring key;
-    uint8_t  what = 0xFF;
-    uint8_t  index = 0;
     uint64_t ms = 0;
 };
-LastAsk g_lastAsk;
+LastAsk g_lastAsk[op::kEjectWheel + 1][kWheels];
 
 const char* OpName(uint8_t o) {
     switch (o) {
@@ -157,9 +156,9 @@ bool Ask(coop::net::Session& s, const std::wstring& key, uint8_t what, uint8_t i
 void AskOnce(coop::net::Session& s, const std::wstring& key, uint8_t what, uint8_t index,
              const AP::Wheel* wheel = nullptr) {
     const uint64_t now = coop::atv_sync::NowMs();
-    if (g_lastAsk.what == what && g_lastAsk.index == index && g_lastAsk.key == key && now - g_lastAsk.ms < kRepeatMs)
-        return;
-    if (Ask(s, key, what, index, wheel)) g_lastAsk = LastAsk{key, what, index, now};
+    LastAsk& last = g_lastAsk[what][index];
+    if (last.key == key && now - last.ms < kRepeatMs) return;
+    if (Ask(s, key, what, index, wheel)) last = LastAsk{key, now};
 }
 
 // The wrench's last step on a looked-at wheel leaves through the host; the body's own resetUnscrew, which a
@@ -499,7 +498,8 @@ void OnDisconnect() {
                 static_cast<unsigned long long>(g_stats.asked), static_cast<unsigned long long>(g_stats.ran),
                 static_cast<unsigned long long>(g_stats.refused), static_cast<unsigned long long>(g_stats.refunded));
     g_stats = Stats{};
-    g_lastAsk = LastAsk{};
+    for (auto& wheels : g_lastAsk)
+        for (LastAsk& last : wheels) last = LastAsk{};
     for (auto& b : g_buckets) b.Reset();
 }
 
