@@ -66,6 +66,10 @@ public:
     // materialization for the classes whose row says so.
     void MarkFloorMirror() { refreshesFloor_ = true; }
 
+    // A killer wisp's copy: its parked tick is what puts the ends of its beams at its limbs, so the pose drive runs that
+    // step (ue_wrap::wisp::PlaceBeamEnds) in each frame that applies the pose. Armed by its row, as the two above.
+    void MarkBeamMirror() { placesBeams_ = true; }
+
     // A class whose graph turns its mesh apart from the actor (the meshTurns column of npc_mirror_families): the host
     // streams the mesh's world yaw of such an element, and the copy's drive writes it to the mesh. Said once, at the bind.
     void MarkMeshTurns() { meshTurns_ = true; }
@@ -100,6 +104,7 @@ private:
     bool             dirty_          = true;   // unapplied change to push to the engine
     bool             isWispMirror_   = false;  // wisp mirror: replay the landing edge (fade-in)
     bool             wispLanded_     = false;  //   ... one-shot latch (drive succeeded)
+    bool             placesBeams_    = false;  // killer wisp mirror: its beams' ends follow its limbs
     bool             refreshesFloor_ = false;  // floor mirror: CurrentFloor is asked for as the pose moves it
     bool             hasFloorAt_     = false;  //   ... a refresh has taken, at floorAt_
     ue_wrap::FVector floorAt_{};               //   ... the place of the last refresh that took

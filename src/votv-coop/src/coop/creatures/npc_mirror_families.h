@@ -115,7 +115,7 @@ inline bool HasPresentation(const Family& family) {
     return family.meshParent.component || family.animClass || family.setUp;
 }
 
-inline constexpr size_t kFamilyCount = 36;
+inline constexpr size_t kFamilyCount = 38;
 extern const Family kFamilies[];  // kFamilyCount rows
 
 // centipedeHead_C's entries that its copy's body hangs on, which the red arms of wolfgang_drill refuse.

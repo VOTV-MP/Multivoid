@@ -128,6 +128,11 @@ void ArmWispLanding(coop::element::ElementId eid) {
     }
 }
 
+// A killer wisp's beams: its parked tick is what puts their ends at its limbs, so the pose drive does.
+void ArmBeams(coop::element::ElementId eid) {
+    if (coop::element::Npc* el = NpcMirrors().Get(eid)) el->MarkBeamMirror();
+}
+
 // The deer's floor: its ReceiveTick turns the mesh's SpringArm by the floor under it (CharacterMovement's
 // CurrentFloor), which a parked movement tick never refreshes, so the pose drive asks the engine for it as the mirror
 // moves.

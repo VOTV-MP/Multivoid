@@ -7,8 +7,9 @@ CFG_STRING(wisp_drill, "wisp_drill", "dev", "", "VOTVCOOP_WISP_DRILL", false,
     "coop/dev/wisp_drill.h. The host says `rig: VERDICT wisps PASS|FAIL|INVALID`; a w before another step needs the "
     "rig's --rejoin at the line `wisps: the guest is at the menu, ready to rejoin`.")
 CFG_ENUM(wisp_red, "wisp_red", "dev", "off",
-    "off|no_fade|no_order|no_spend|no_fire",
+    "off|no_fade|no_order|no_spend|no_fire|no_beams",
     "VOTVCOOP_WISP_RED",
     "Developer red arm of wisp_drill: never set. no_fade: a guest's copy of a wisp is never landed, so it stays dark. "
     "no_order: the host does not send its touch word. no_spend: the host keeps the white or black wisp whose guest "
-    "left. no_fire: the host does not deliver a parked creature's ignite on a guest.")
+    "left. no_fire: the host does not deliver a parked creature's ignite on a guest. "
+    "no_beams: a guest's copy of a killer wisp never has its beams' ends placed (wisp_beam_drill).")

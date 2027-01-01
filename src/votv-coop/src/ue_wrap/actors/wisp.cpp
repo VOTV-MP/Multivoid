@@ -42,6 +42,7 @@ int32_t g_playerDmgOff  = -1;       // playerDamaged (0x0635, bool)
 int32_t g_harmlessOff   = -1;       // harmless      (0x0658, bool)
 int32_t g_targetOff     = -1;       // Target        (0x0610, APawn*)
 void*   g_moveFn        = nullptr;  // moveToTarg() -- the walk to Target
+void*   g_beamsFn       = nullptr;  // beamsEnds()
 void*   g_walkFn        = nullptr;  // Walk() -- to Target, or to a random point with none
 
 // Documented Alpha 0.9.0-n fallbacks (CXXHeaderDump/killerwisp.hpp).
@@ -111,6 +112,8 @@ bool ResolveFromClass(void* cls) {
     g_targetOff    = targetOff;
     g_moveFn       = moveFn;
     g_walkFn       = walkFn;
+    g_beamsFn      = R::FindFunction(cls, L"beamsEnds");
+    if (!g_beamsFn) UE_LOGW("wisp: beamsEnds not found -- a guest's copy draws its beams as straight lines");
     g_resolved.store(true, std::memory_order_release);
     UE_LOGI("wisp: resolved killerwisp_C (grab@0x%X killed@0x%X playerDamaged@0x%X Target@0x%X "
             "moveToTarg=%p)", static_cast<unsigned>(grabOff), static_cast<unsigned>(killedOff),
@@ -331,6 +334,7 @@ bool CallVerb(void* wisp, void* fn) {
 }  // namespace
 
 bool MoveToTarget(void* wisp) { return EnsureResolved() && CallVerb(wisp, g_moveFn); }
+bool PlaceBeamEnds(void* wisp) { return EnsureResolved() && CallVerb(wisp, g_beamsFn); }
 bool Walk(void* wisp) { return EnsureResolved() && CallVerb(wisp, g_walkFn); }
 
 // ---- tear-mirror substrate -----------------------------------------------------------

@@ -105,6 +105,10 @@ bool ReleaseGrabOnLocalPlayer(void* localPlayer);
 bool MoveToTarget(void* wisp);
 bool Walk(void* wisp);
 
+// The ends of the wisp's three beams, put at its limbs by its own beamsEnds, which its tick runs first each frame. A
+// beam whose end nothing sets is drawn as the effect's default straight line. False on null or unresolved. Game thread.
+bool PlaceBeamEnds(void* wisp);
+
 // The tear-mirror substrate. On a peer that is not the victim, the mirrored wisp is a
 // kinematic puppet (npc_sync parked its actor and movement tick), so it never plays the
 // fatality montage itself; the tear mirror drives the visual explicitly through these.
