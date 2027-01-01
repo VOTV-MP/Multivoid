@@ -1,7 +1,7 @@
 // coop/creatures/furfur_toilet.h -- the toilet's Furfur at 03:33, one on every screen with whoever sat down.
 //
-// A use of a toilet at 3:33 bears a `onetime` Furfur at it, which stands and fades (toilet_C). The host's own use is the
-// game's own. A guest's game is refused that birth (coop/world/shared_births) and the refusal asks the host
+// A use of a toilet at 3:33 bears a `onetime` Furfur at it, which stands and fades (toilet_C). The host's own use is
+// the game's own. A guest's game is refused that birth (coop/world/shared_births) and the refusal asks the host
 // (ToiletScareAsk), which judges the sender and bears it with that player haunted; every copy is shown fading by the
 // host's FurfurState. Game thread.
 
@@ -32,5 +32,13 @@ void OnPeerLeft(uint8_t slot);
 
 // Session end: every budget is full again.
 void OnDisconnect();
+
+// For the drill, HOST: the scares born and refused, the last refusal's reason, the last Furfur born, and a slot's
+// budget filled so a second ask is judged on its own.
+uint32_t DevBorn();
+uint32_t DevRefused();
+const char* DevWhy();
+void* DevLast();
+void DevRefill(uint8_t slot);
 
 }  // namespace coop::furfur_toilet

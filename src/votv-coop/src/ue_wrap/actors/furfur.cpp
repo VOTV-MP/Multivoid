@@ -46,7 +46,8 @@ bool EnsureResolved() {
     if (g_offVis < 0 || g_offHidden < 0) {
         if (!g_failSaid) {
             g_failSaid = true;
-            UE_LOGE("furfur: wendussy_C's vis timeline or bHidden did not resolve -- a guest's copy shows and fades nothing");
+            UE_LOGE("furfur: wendussy_C's vis timeline or bHidden did not resolve -- a guest's copy shows and fades "
+                    "nothing");
         }
         return false;
     }
@@ -140,6 +141,43 @@ void* AnimOf(void* actor) {
 
 void* Graph(void* actor) {
     return IsFurfur(actor) ? R::FindDispatchFunctionCached(R::ClassOf(actor), L"ExecuteUbergraph_wendussy") : nullptr;
+}
+
+bool Tune(void* actor, float chance, float delay, float maxTimer) {
+    if (!IsFurfur(actor)) return false;
+    const int32_t offChance = R::FindPropertyOffset(g_cls, L"chance");
+    const int32_t offDelay = R::FindPropertyOffset(g_cls, L"delay");
+    if (offChance < 0 || offDelay < 0 || g_offMaxTimer < 0) return false;
+    char* const at = static_cast<char*>(actor);
+    *reinterpret_cast<float*>(at + offChance) = chance;
+    *reinterpret_cast<float*>(at + offDelay) = delay;
+    *reinterpret_cast<float*>(at + g_offMaxTimer) = maxTimer;
+    return true;
+}
+
+bool Radius(void* actor, FVector& out) {
+    if (!IsFurfur(actor)) return false;
+    const int32_t off = R::FindPropertyOffset(g_cls, L"radius");
+    if (off < 0) return false;
+    out = *reinterpret_cast<const FVector*>(static_cast<const char*>(actor) + off);
+    return true;
+}
+
+bool SetRadius(void* actor, const FVector& radius) {
+    if (!IsFurfur(actor)) return false;
+    const int32_t off = R::FindPropertyOffset(g_cls, L"radius");
+    if (off < 0) return false;
+    *reinterpret_cast<FVector*>(static_cast<char*>(actor) + off) = radius;
+    return true;
+}
+
+bool AnimLookAt(void* actor, FVector& out) {
+    void* const anim = AnimOf(actor);
+    if (!anim) return false;
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(anim), L"lookAt");
+    if (off < 0) return false;
+    out = *reinterpret_cast<const FVector*>(static_cast<const char*>(anim) + off);
+    return true;
 }
 
 }  // namespace ue_wrap::furfur

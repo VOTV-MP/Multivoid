@@ -4,6 +4,7 @@
 
 #include "coop/creatures/served_player.h"
 #include "coop/creatures/walker_graph.h"  // FindCalls: a native's call ends in an event graph
+#include "coop/dev/furfur_red.h"         // [dev] reds
 #include "coop/net/net_clock.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -25,6 +26,7 @@ namespace coop::furfur_gaze {
 namespace {
 
 namespace F = ue_wrap::furfur;
+namespace RD = coop::dev::furfur_red;
 namespace R = ue_wrap::reflection;
 namespace SP = coop::served_player;
 namespace UH = ue_wrap::ufunction_hook;
@@ -38,6 +40,12 @@ struct Watched {
     uint64_t sawMs = 0;  // the last time the guest's aim was on it, 0 for never
 };
 std::unordered_map<void*, Watched> g_watched;
+
+struct SensTally {  // the drill's read: each watched showing's `sens` answers
+    uint32_t answers = 0;
+    bool last = false;
+};
+std::unordered_map<void*, SensTally> g_sens;
 
 void* g_rendered = nullptr;  // the native, once hooked
 bool g_refused = false;      // the hook or the graph's reads are not there, for this process
@@ -98,7 +106,15 @@ void OnRenderedPost(void* /*context*/, void* source, void* /*result*/) {
     const auto it = g_watched.find(source);
     if (it == g_watched.end() || !it->second.furfur.Is(source)) return;
     auto* const answer = static_cast<uint8_t*>(UH::CurrentResult());
-    if (answer) *answer = sens && Sample(it->second, source) ? 1 : 0;
+    if (!answer) return;
+    if (!sens) {
+        *answer = RD::Is(RD::Red::DreamAll) ? 1 : 0;
+        return;
+    }
+    if (!RD::Is(RD::Red::GazeOff)) *answer = Sample(it->second, source) ? 1 : 0;
+    SensTally& t = g_sens[source];
+    ++t.answers;
+    t.last = *answer != 0;
 }
 
 }  // namespace
@@ -124,6 +140,7 @@ void Watch(void* furfur, uint8_t slot) {
     w.furfur.Set(furfur);
     w.slot = slot;
     w.sawMs = 0;
+    g_sens[furfur] = SensTally{};
     Arm();
 }
 
@@ -154,13 +171,22 @@ bool Armed() { return g_armed; }
 void LookAt(void* furfur, uint8_t slot) {
     void* const anim = F::AnimOf(furfur);
     if (!anim) return;
-    if (slot == coop::players::Registry::Get().LocalPeerId()) SP::Unlook(anim);
+    if (slot == coop::players::Registry::Get().LocalPeerId() || RD::Is(RD::Red::LookOff)) SP::Unlook(anim);
     else SP::Look(anim, slot, SP::kPlayerPawn | SP::kPlayerCamera);
 }
 
 void Clear() {
     g_watched.clear();
+    g_sens.clear();
     Arm();
+}
+
+bool DevSens(void* furfur, uint32_t& answers, bool& last) {
+    const auto it = g_sens.find(furfur);
+    if (it == g_sens.end()) return false;
+    answers = it->second.answers;
+    last = it->second.last;
+    return true;
 }
 
 }  // namespace coop::furfur_gaze

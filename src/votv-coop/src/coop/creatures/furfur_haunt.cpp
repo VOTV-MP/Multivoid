@@ -5,6 +5,7 @@
 #include "coop/creatures/furfur_copy.h"
 #include "coop/creatures/furfur_gaze.h"
 #include "coop/creatures/served_player.h"
+#include "coop/dev/furfur_red.h"  // [dev] reds
 #include "coop/element/death_seam.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -50,6 +51,9 @@ namespace R = ue_wrap::reflection;
 namespace SG = ue_wrap::script_gate;
 namespace SP = coop::served_player;
 namespace GZ = coop::furfur_gaze;
+namespace RD = coop::dev::furfur_red;
+
+bool Red(RD::Red red) { return RD::Is(red); }
 
 constexpr int kTagAppear = 0x46480001;     // 'FH' 1
 constexpr int kTagMove = 0x46480002;       // 'FH' 2
@@ -59,7 +63,7 @@ constexpr int kTagDisappear = 0x46480005;  // 'FH' 5
 constexpr uint64_t kBurnMs = 60000;        // a skull's ten are met within this of its burning
 constexpr float kBurnCm = 1000.f;          // and within this of it
 constexpr uint64_t kMicrowaveMs = 10000;   // its microwave's roll lights it a second after the run ends
-constexpr uint64_t kReleasedMs = 300000;   // the client whose release last put a skull down, this long: who put it in the fire
+constexpr uint64_t kReleasedMs = 300000;   // the client who last released a skull, this long: who put it in the fire
 
 std::atomic<N::Session*> g_session{nullptr};
 
@@ -75,7 +79,10 @@ struct Haunt {
     bool showing = false;           // from its `appear` to the end of its `disappear`: its player is kept
     bool vanished = false;          // this showing's vanishing is sent
     bool gone = false;              // its player left
+    bool forced = false;            // the drill's pick: not chosen anew while its player is here
     bool toldUnserved = false;
+    uint32_t appears = 0, vanishes = 0;  // its calls, and the last vanishing's sight: the drill's reads
+    bool lastSeen = false;
 };
 std::unordered_map<void*, Haunt> g_haunts;
 
@@ -170,8 +177,8 @@ void Apply(void* f, Haunt& h) {
     GZ::LookAt(f, h.slot);
 }
 
-// HOST: a wend skull's end of play (the death seam, by class): a skull that burned up before its ten were met leaves its
-// last place, where they are born.
+// HOST: a wend skull's end of play (the death seam, by class): a skull that burned up before its ten were met leaves
+// its last place, where they are born.
 void OnSkullEnd(const coop::element::death_seam::ActorEnd& end) {
     for (Burn& b : g_burns) {
         if (b.skull.Raw() != end.actor || b.skull.Slot() != end.slot) continue;
@@ -185,8 +192,8 @@ void OnSkullEnd(const coop::element::death_seam::ActorEnd& end) {
 bool g_skullEndSubscribed = false;
 uint64_t g_classSetAsked = 0;
 
-// HOST: the skull that burned lately where a Furfur was born, or null. The Halloween master sets the same flag as a skull
-// does on the one it bears by the host's player, so the flag alone names no skull.
+// HOST: the skull that burned lately where a Furfur was born, or null. The Halloween master sets the same flag as a
+// skull does on the one it bears by the host's player, so the flag alone names no skull.
 const Burn* BurnAt(const ue_wrap::FVector& at, uint64_t now) {
     for (auto it = g_burns.rbegin(); it != g_burns.rend(); ++it) {
         if (void* const skull = it->skull.Get()) ue_wrap::engine::TryGetActorLocation(skull, it->at);
@@ -208,15 +215,18 @@ void Choose(void* f, Haunt& h, const char* why) {
     ue_wrap::engine::TryGetActorLocation(f, at);
     const uint8_t was = h.slot;
     uint8_t burner = 0;
-    const bool lit = h.skull && BurnerOf(at, N::NowMs(), burner);
+    const bool lit = h.skull && !Red(RD::Red::BurnerOff) && BurnerOf(at, N::NowMs(), burner);
     // A graph this build cannot answer haunts the host.
-    h.slot = h.own || !GZ::CanServe(f) ? 0 : !h.skull ? RandomSlot() : lit ? burner : NearestSlot(at);
+    h.slot = h.own || Red(RD::Red::HauntOff) || !GZ::CanServe(f) ? 0
+             : !h.skull ? RandomSlot() : lit ? burner : NearestSlot(at);
     if (h.skull && !lit) why = "its burner unknown: the nearest player";
     h.shownSinceChoose = false;
     h.gone = false;
+    h.forced = false;
     Apply(f, h);
-    UE_LOGI("furfur_haunt: the %s Furfur %p haunts %s%u (%s; was %u)", h.own ? "host's own" : h.skull ? "skull's" : "natural", f,
-            h.slot ? "slot " : "the host ", h.slot, why, was);
+    const char* const kind = h.own ? "host's own" : h.skull ? "skull's" : "natural";
+    UE_LOGI("furfur_haunt: the %s Furfur %p haunts %s%u (%s; was %u)", kind, f, h.slot ? "slot " : "the host ", h.slot,
+            why, was);
 }
 
 // HOST: the record of `f`, made (and its player chosen) at the first meeting. A record whose slot now holds another
@@ -258,6 +268,7 @@ void Send(void* f, uint8_t haunted, bool shown, bool seen, int slot) {
     p.y = at.Y;
     p.z = at.Z;
     p.yaw = rot.Yaw;
+    if (Red(RD::Red::StateOne) && slot < 0 && haunted > 0) slot = haunted;
     if (slot >= 0) s->SendReliableToSlot(slot, N::ReliableKind::FurfurState, &p, sizeof(p));
     else s->SendReliable(N::ReliableKind::FurfurState, &p, sizeof(p));
 }
@@ -270,7 +281,7 @@ SG::Verdict OnMovePre(const SG::Call& call) {
     if (!Live(N::Role::Host) || !F::IsFurfur(call.object)) return SG::Verdict::Run;
     Haunt& h = Meet(call.object);
     if (h.showing) return SG::Verdict::Run;  // a showing keeps its player
-    const bool natural = !h.skull && !h.own && !h.toilet;
+    const bool natural = !h.skull && !h.own && !h.toilet && !h.forced;
     if (h.gone || Dead(h.slot) || (h.slot != 0 && !BodyOf(h.slot))) Choose(call.object, h, "its player is gone");
     else if (natural && h.shownSinceChoose && F::IsHidden(call.object)) Choose(call.object, h, "it hid");
     else if (natural && !Awake(h.slot)) Choose(call.object, h, "its player sleeps");
@@ -292,20 +303,23 @@ void OnAppearPost(const SG::Call& call) {
     h.shown = true;
     h.showing = true;
     h.vanished = false;
+    ++h.appears;
     if (h.slot != 0) GZ::Watch(call.object, h.slot);
     GZ::LookAt(call.object, h.slot);
     Send(call.object, h.slot, true, false, -1);
 }
 
-// HOST: the graph's `disappear`, its one a showing; the toilet's comes with no `appear` before it. The state goes out with
-// the sight of it at this moment: the guest's view, or for the host's own the game's rendered read.
+// HOST: the graph's `disappear`, its one a showing; the toilet's comes with no `appear` before it. The state goes out
+// with the sight of it at this moment: the guest's view, or for the host's own the game's rendered read.
 SG::Verdict OnDisappearPre(const SG::Call& call) {
     if (!Live(N::Role::Host) || !F::IsFurfur(call.object)) return SG::Verdict::Run;
     Haunt& h = Meet(call.object);
     h.shown = false;
+    ++h.vanishes;
     if (h.vanished) return SG::Verdict::Run;
     h.vanished = true;
     const bool seen = !F::IsOneTime(call.object) && (h.slot != 0 ? GZ::Sees(call.object) : F::WasSeen(call.object));
+    h.lastSeen = seen;
     Send(call.object, h.slot, false, seen, -1);
     return SG::Verdict::Run;
 }
@@ -336,7 +350,8 @@ SG::Verdict OnMicrowavePre(const SG::Call& call) {
 }
 
 // HOST: a client let go of a held skull: the host's birth of it is that player's release.
-void OnBirth(uint8_t slot, coop::prop_drop_intent::BirthSource, const std::wstring&, const std::wstring& cls, void* actor) {
+void OnBirth(uint8_t slot, coop::prop_drop_intent::BirthSource, const std::wstring&, const std::wstring& cls,
+             void* actor) {
     if (actor && _wcsicmp(cls.c_str(), L"prop_wendSkull_C") == 0) g_released[actor] = {slot, N::NowMs()};
 }
 
@@ -381,13 +396,14 @@ SG::Verdict OnIgnitePre(const SG::Call& call) {
     return SG::Verdict::Run;
 }
 
-// HOST: a showing that cannot go on is ended by its own graph: its timer is run out until its `disappear` runs, each tick
-// because the fade-in's end sets the timer back to 0. Its player left, died, or has no body here that can be served (the
-// camera read would be the host's).
+// HOST: a showing that cannot go on is ended by its own graph: its timer is run out until its `disappear` runs, each
+// tick because the fade-in's end sets the timer back to 0. Its player left, died, or has no body here that can be
+// served (the camera read would be the host's).
 void LetGo() {
     for (auto& [f, h] : g_haunts) {
         if (!h.shown || !h.furfur.Alive()) continue;
-        if (h.gone || (h.slot != 0 && (Dead(h.slot) || !BodyOf(h.slot) || SP::ServedSlot(f) != h.slot))) F::EndShowing(f);
+        const bool unserved = h.slot != 0 && (Dead(h.slot) || !BodyOf(h.slot) || SP::ServedSlot(f) != h.slot);
+        if (h.gone || unserved) F::EndShowing(f);
     }
 }
 
@@ -467,6 +483,32 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_burned.clear();
     g_microwaved.clear();
     g_released.clear();
+}
+
+void DevHaunt(void* furfur, uint8_t slot) {
+    if (!F::IsFurfur(furfur)) return;
+    Haunt& h = Meet(furfur);
+    h.slot = Red(RD::Red::HauntOff) ? 0 : slot;
+    h.forced = true;
+    h.gone = false;
+    Apply(furfur, h);
+}
+
+bool DevRead(void* furfur, DevView& out) {
+    const auto it = g_haunts.find(furfur);
+    if (it == g_haunts.end() || !it->second.furfur.Is(furfur)) return false;
+    const Haunt& h = it->second;
+    out = DevView{h.slot, h.shown, h.appears, h.vanishes, h.lastSeen};
+    return true;
+}
+
+void DevSkulls(uint8_t slot, int& met, int& onSlot) {
+    met = onSlot = 0;
+    for (auto& [f, h] : g_haunts) {
+        if (!h.skull || !h.furfur.Alive()) continue;
+        ++met;
+        if (h.slot == slot) ++onSlot;
+    }
 }
 
 }  // namespace coop::furfur_haunt

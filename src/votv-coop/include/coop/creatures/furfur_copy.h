@@ -1,9 +1,10 @@
 // coop/creatures/furfur_copy.h -- a guest's copies of the Furfurs: shown and faded at the host's word.
 //
-// The host runs every Furfur (coop/creatures/furfur_haunt). A guest's copy runs no `move` or `appear` of its own, so the
-// map's own Furfur and a joiner's copies stay hidden; the host's FurfurState shows one (this machine's player its owner,
-// its place, its `appear`) or fades it, and sets whom its eyes look at (coop/creatures/furfur_gaze). A state whose copy
-// is not here yet waits, one a Furfur, the newest winning, until the world-actor lane announces the copy. Game thread.
+// The host runs every Furfur (coop/creatures/furfur_haunt). A guest's copy runs no `move` or `appear` of its own, so
+// the map's own Furfur and a joiner's copies stay hidden; the host's FurfurState shows one (this machine's player its
+// owner, its place, its `appear`) or fades it, and sets whom its eyes look at (coop/creatures/furfur_gaze). A state
+// whose copy is not here yet waits, one a Furfur, the newest winning, until the world-actor lane announces the copy.
+// Game thread.
 
 #pragma once
 
@@ -30,5 +31,13 @@ void OnMirrorEnded(uint32_t eid);
 
 // Session end: everything waiting goes.
 void OnDisconnect();
+
+// For the drill: the vanishings the host has told this guest, and the last one's haunted slot and sight.
+struct DevStates {
+    uint32_t vanishes = 0;
+    uint8_t slot = 0;
+    bool seen = false;
+};
+DevStates DevRead();
 
 }  // namespace coop::furfur_copy

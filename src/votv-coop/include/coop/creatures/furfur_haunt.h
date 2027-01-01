@@ -2,11 +2,11 @@
 //
 // The Furfur (wendussy_C) runs on the host; its graph reads "the player" through player 0's camera (where it may stand,
 // where its cover line ends, where its totem goes). The HOST haunts a chosen player with each one, met at its first
-// `move`, `appear` or `disappear`, and its camera reads answer that player's body (coop/creatures/served_player). A wend
-// skull's ten haunt its burner: the client whose light the host ran on it, the player whose press started the microwave
-// it burned in, the player holding or dragging it, or the client whose release last put it down; the nearest living
-// player when none is known. The natural one haunts a random living player who is awake, chosen again each time it hides,
-// and at a `move` when its player sleeps. A guest's toilet bears its own with the sitter haunted
+// `move`, `appear` or `disappear`, and its camera reads answer that player's body (coop/creatures/served_player). A
+// wend skull's ten haunt its burner: the client whose light the host ran on it, the player whose press started the
+// microwave it burned in, the player holding or dragging it, or the client whose release last put it down; the nearest
+// living player when none is known. The natural one haunts a random living player who is awake, chosen again each time
+// it hides, and at a `move` when its player sleeps. A guest's toilet bears its own with the sitter haunted
 // (coop/creatures/furfur_toilet); the nightmare after a guest's is coop/creatures/furfur_dream's.
 //
 // A showing that haunts a guest is ended by that guest's sight alone (coop/creatures/furfur_gaze). The host sends every
@@ -44,5 +44,21 @@ void OnPeerLeft(uint8_t slot);
 
 // SessionEnd drops everything; on LastPeerLeft the Furfurs' records stay and a showing ends as any other.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
+
+// For the drill (coop/dev/furfur_drill), HOST. `furfur` haunts `slot` from here, no longer chosen anew until its player
+// is gone.
+void DevHaunt(void* furfur, uint8_t slot);
+
+struct DevView {
+    uint8_t slot = 0;
+    bool shown = false;
+    uint32_t appears = 0;   // its `appear` calls
+    uint32_t vanishes = 0;  // its `disappear` calls
+    bool lastSeen = false;  // what the last vanishing's state said
+};
+bool DevRead(void* furfur, DevView& out);
+
+// For the drill: the wend skulls' Furfurs met and alive, and those of them that haunt `slot`.
+void DevSkulls(uint8_t slot, int& met, int& onSlot);
 
 }  // namespace coop::furfur_haunt

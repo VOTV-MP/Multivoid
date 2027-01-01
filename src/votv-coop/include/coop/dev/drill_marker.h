@@ -101,7 +101,7 @@ enum class Tag : uint16_t {
     kPhotoAlbum = 84,   // the photo album drill: a word in the top byte, the sender's slot below it, a value in the low half
     kRide = 85,          // the ride drill: a step's word in the top byte, its value below it
     kWire = 86,          // the wire drill: the host's running number, sent behind what the guest is then asked about
-    kFurfur = 87,       // the Furfur drill: the eid the host names, the clients' words on their copies, the host's end
+    kFurfur = 87,       // the Furfur drill: the host's order to a slot, the guest's one answer (coop/dev/furfur_drill)
     kLightning = 89,    // the lightning drill: the host's mark behind its strikes
     kStoryTrigger = 95,  // the story triggers' drill: the host's word (top byte) sent behind each cue it caused
     kSkullzone = 96,     // the skull ritual's drill: the host's word (top byte) behind each cue it caused

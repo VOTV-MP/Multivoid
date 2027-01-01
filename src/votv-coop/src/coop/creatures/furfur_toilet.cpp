@@ -3,6 +3,7 @@
 #include "coop/creatures/furfur_toilet.h"
 
 #include "coop/creatures/furfur_haunt.h"
+#include "coop/dev/furfur_red.h"  // [dev] reds
 #include "coop/element/intent_authority.h"
 #include "coop/interactables/surface_wash.h"  // a use's reach, and a toilet's key
 #include "coop/net/intent_bucket.h"
@@ -38,6 +39,9 @@ constexpr N::IntentBudget kBudget{1.0f, 1.0f / 180.0f};
 
 std::atomic<N::Session*> g_session{nullptr};
 N::IntentBucket g_asks[N::kMaxPeers];
+uint32_t g_born = 0, g_refused = 0;
+const char* g_why = "";
+void* g_last = nullptr;  // the drill's read, checked by its own reference there
 
 bool IsToilet(void* actor) {
     void* base[1] = {ue_wrap::object_index::ClassByName(L"toilet_C")};
@@ -60,6 +64,7 @@ bool Bear(void* toilet, uint8_t slot) {
     coop::furfur_haunt::HauntToilet(f, slot);
     if (!E::FinishDeferredSpawn(f, at, rot, &scale)) return false;
     E::SetActorHiddenInGame(f, false);
+    g_last = f;
     return F::Vanish(f);
 }
 
@@ -100,21 +105,23 @@ void OnAsk(N::Session& session, const N::ToiletScareAskPayload& p, uint8_t sende
                                                                        coop::surface_wash::kHandReachUU)
                                .Authorize(toilet))) {
         why = coop::element::OutcomeName(subject.outcome);
-    } else if (!ue_wrap::daynightcycle::ReadTimeZ(hour, minute, day) ||
-               std::abs(hour * 60 + minute - kScareMinute) > 1) {
+    } else if (!coop::dev::furfur_red::Is(coop::dev::furfur_red::Red::ToiletHourOff) &&
+               (!ue_wrap::daynightcycle::ReadTimeZ(hour, minute, day) ||
+                std::abs(hour * 60 + minute - kScareMinute) > 1)) {
         why = "the clock is not at 3:33";
     } else if (!g_asks[senderSlot].Take(kBudget, N::NowMs())) {
         why = "one scare in 180 s";
     }
     if (why) {
-        static uint32_t s_refused = 0;
-        const uint32_t n = ++s_refused;
+        g_why = why;
+        const uint32_t n = ++g_refused;
         if ((n & (n - 1)) == 0)
             UE_LOGI("furfur_toilet: DENY slot=%u '%ls' -- %s (clock %d:%02d, #%u)", senderSlot, key.c_str(), why, hour,
                     minute, n);
         return;
     }
     const bool born = Bear(toilet, senderSlot);
+    if (born) ++g_born;
     UE_LOGI("furfur_toilet: slot %u's scare at '%ls' %s", senderSlot, key.c_str(),
             born ? "stands and fades" : "could not be born");
 }
@@ -125,6 +132,13 @@ void OnPeerLeft(uint8_t slot) {
 
 void OnDisconnect() {
     for (N::IntentBucket& b : g_asks) b.Reset();
+    g_last = nullptr;
 }
+
+uint32_t DevBorn() { return g_born; }
+uint32_t DevRefused() { return g_refused; }
+const char* DevWhy() { return g_why; }
+void* DevLast() { return g_last; }
+void DevRefill(uint8_t slot) { OnPeerLeft(slot); }
 
 }  // namespace coop::furfur_toilet

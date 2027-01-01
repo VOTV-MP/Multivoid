@@ -7,6 +7,7 @@
 #include "coop/creatures/furfur_toilet.h"   // a refused toilet's Furfur asks the host
 #include "coop/creatures/roach_consume.h"   // TakesHusk
 #include "coop/dev/births_red.h"            // [dev] the drill's red arms
+#include "coop/dev/furfur_red.h"            // [dev] reds: the dreamer's row, the toilet's own birth
 #include "coop/dev/murderfur_red.h"         // [dev] red: a grave copy bears
 #include "coop/dev/sleep_events_red.h"      // [dev] red: a guest bears the sleep events' actors
 #include "coop/dev/rng_roll_census.h"       // channel (a): the guest's deferred spawns the rule leaves alone
@@ -233,8 +234,14 @@ Own OwnOf(void* source, void* cls, const UH::CallerFrame& frame) {
     if (!source) return Own::Hosts;
     const R::FName& born = R::NameOf(cls);
     const size_t rows = coop::dev::births_red::TableStruck() ? kCreatureRows : std::size(kEach);
+    namespace FR = coop::dev::furfur_red;
+    if (FR::Is(FR::Red::ToiletOwn) && R::NameEquals(born, L"wendussy_C") &&
+        R::NameEquals(R::NameOf(R::ClassOf(source)), L"toilet_C"))
+        return Own::EachPlayers;  // [dev] red: the guest's own toilet bears
+    const bool noDreamer = FR::Is(FR::Red::DreamRowOff);
     for (size_t i = 0; i < rows; ++i) {
         const Each& e = kEach[i];
+        if (noDreamer && R::NameEquals(born, L"wendigoDreamer_C")) break;  // [dev] red: the dreamer's row is not there
         if (!R::NameEquals(born, e.born) || !R::NameEquals(R::NameOf(R::ClassOf(source)), e.source)) continue;
         if (!e.within || (frame.function && R::NameEquals(R::NameOf(frame.function), e.within))) return e.own;
     }

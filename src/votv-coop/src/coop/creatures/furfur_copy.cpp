@@ -25,6 +25,7 @@ namespace F = ue_wrap::furfur;
 namespace R = ue_wrap::reflection;
 
 bool g_appearing = false;  // the host's showing is running a copy's `appear`
+DevStates g_told;
 
 // The copies this lane has set fading: one of them still drawn is on its way out, and a new showing starts it again.
 std::unordered_map<void*, R::SlotId> g_fading;
@@ -58,8 +59,8 @@ void Apply(void* f, const N::FurfurStatePayload& p) {
         g_appearing = true;
         const bool ran = F::AppearAt(f, at, p.yaw);
         g_appearing = false;
-        UE_LOGI("furfur_copy: the Furfur eid=%u that haunts slot %u shows at %.0f %.0f %.0f (ran %d)", p.eid, p.slot, p.x,
-                p.y, p.z, ran ? 1 : 0);
+        UE_LOGI("furfur_copy: the Furfur eid=%u that haunts slot %u shows at %.0f %.0f %.0f (ran %d)", p.eid, p.slot,
+                p.x, p.y, p.z, ran ? 1 : 0);
         return;
     }
     if (F::IsHidden(f)) {  // one that never appeared here (a toilet's): placed and drawn to be faded
@@ -90,6 +91,7 @@ bool RefusesOwn(void* furfur, bool appear) {
 }
 
 void OnState(const N::FurfurStatePayload& p) {
+    if (!p.shown) g_told = DevStates{g_told.vanishes + 1, p.slot, p.seen != 0};
     // The nightmare is the haunted player's alone, and rests on the word, not on the copy.
     if (!p.shown && p.seen && p.slot == coop::players::Registry::Get().LocalPeerId())
         coop::furfur_dream::Note(ue_wrap::FVector{p.x, p.y, p.z});
@@ -119,6 +121,9 @@ void OnDisconnect() {
     g_pending.clear();
     g_fading.clear();
     g_appearing = false;
+    g_told = DevStates{};
 }
+
+DevStates DevRead() { return g_told; }
 
 }  // namespace coop::furfur_copy

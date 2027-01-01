@@ -295,6 +295,7 @@
 #include "coop/dev/shrimp_eater_drill.h"  // [dev] the Arirals' shrimp judged when it is eaten
 #include "coop/dev/skullzone_drill.h"  // [dev] the skull ritual on every player
 #include "coop/dev/world_speed_drill.h"  // [dev] a time clock's world speed on every player
+#include "coop/dev/furfur_drill.h"   // [dev] the Furfur haunts one player, and stands on every screen
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
 #include "coop/dev/wisp_zap_drill.h"  // [dev] the Thunder Wisp's zap on the clients
 #include "coop/dev/velocity_stick_drill.h"  // [dev] a thrown blade's stick, judged from the host
@@ -678,6 +679,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::puppet_gravgun_drill::Tick(&session);  // [dev] the puppet gravity gun drill (a latched read when off)
     coop::dev::detector_drill::Tick(&session);  // [dev] the metal detector drill (a latched enum read when off)
     coop::dev::vending_drill::Tick(&session);  // [dev] the vending machine drill (a latched enum read when off)
+    coop::dev::furfur_drill::Tick(&session);  // [dev] the Furfur drill (a latched enum read when off)
     coop::dev::cremator_fuel_drill::Tick(&session);  // [dev] the cremator fuel drill (a latched enum read when off)
     coop::dev::erie_drill::Tick(&session);  // [dev] the Erie drill (a latched enum read when off)
     coop::dev::state_events_drill::Tick(&session);  // [dev] the state events drill (a latched enum read when off)

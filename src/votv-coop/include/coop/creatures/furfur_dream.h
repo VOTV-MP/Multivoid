@@ -2,8 +2,8 @@
 //
 // In single player a Furfur that fades in sight bears a wendigoDreamer, and the next nightmare is its dream. For a
 // Furfur that haunts the host that dreamer is the game's own and stays the host's (coop/world/shared_births). For one
-// that haunts a guest the host bears none: the guest notes where the Furfur faded in its sight (the host's FurfurState),
-// and its own roll (coop/player/nightmare_roll) asks here. Game thread.
+// that haunts a guest the host bears none: the guest notes where the Furfur faded in its sight (the host's
+// FurfurState), and its own roll (coop/player/nightmare_roll) asks here. Game thread.
 
 #pragma once
 
