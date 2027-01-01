@@ -12,6 +12,7 @@
 #include "coop/player/skin_effects.h"
 #include "coop/session/rig_verdict.h"
 
+#include "harness/autotest.h"
 #include "ue_wrap/actors/puppet.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/scs_rig.h"
@@ -64,6 +65,17 @@ int BodyWears() {
 }
 
 }  // namespace
+
+void StageAtBoot() {
+    if (!On()) return;
+    if (coop::config::ReadEnv("VOTVCOOP_CAN_EPOCH").empty()) {
+        UE_LOGW("skin_rig_drill: no skin is picked outside a process the test rig started");
+        return;
+    }
+    const char* const skin = harness::autotest::IsClientRole() ? "kerfur_omega" : "kerfur_ariral_suit";
+    const bool kept = coop::config::WriteIniValue(::coop::config_registry::rows::player_skin, skin);
+    UE_LOGI("skin_rig_drill: this player wears %s (written %d)", skin, kept ? 1 : 0);
+}
 
 void TickLoad() {
     static bool s_forced = false;

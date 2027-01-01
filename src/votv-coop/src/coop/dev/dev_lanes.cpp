@@ -63,6 +63,10 @@
 #include "coop/dev/server_upgrade_drill.h"  // [dev] a client's install and take-out at a server box
 #include "coop/dev/console_drill.h"  // [dev] the SAT consoles: the box, the printed lines, the server alert
 #include "coop/dev/gray_box_drill.h"  // [dev] a guest's walk into the gray cut-outs' box
+#include "coop/dev/backup_skin_drill.h"  // [dev] the skin drills: each stages its pick before the skin is read
+#include "coop/dev/own_skin_drill.h"
+#include "coop/dev/server_skin_drill.h"
+#include "coop/dev/skin_import_drill.h"
 #include "coop/dev/skin_rig_drill.h"  // [dev] a kerfur skin's rig reads only scene templates
 #include "coop/dev/server_drill.h"  // [dev] a server box's break is the host's; a client's repair runs there
 #include "coop/dev/camera_drill.h"  // [dev] a picked-up camera: does it stick to its wall again, and by whose hand
@@ -374,6 +378,14 @@ void Install(coop::net::Session& session) {
     coop::dev::printer_model_forge::Install();  // [dev] the broken model files (a latched read unless prn_forge=1)
     coop::dev::skin_rig_drill::Install(&session);  // [dev] the skin rig drill (no-op unless skin_rig_drill=1)
     coop::dev::pc_parts_drill::Install(session);  // [dev] the loose parts' drill (no-op unless pc_parts_drill is set)
+}
+
+void StageSkinsAtBoot() {
+    coop::dev::backup_skin_drill::StageAtBoot();  // writes the drill's pick
+    coop::dev::own_skin_drill::StageAtBoot();     // puts the drill's files and pick there
+    coop::dev::server_skin_drill::StageAtBoot();  // the same for the server skin drill's
+    coop::dev::skin_import_drill::StageAtBoot();  // a shipped pick for the skin import drill
+    coop::dev::skin_rig_drill::StageAtBoot();     // a kerfur skin on the host and on a client
 }
 
 void TickLoadWindow(coop::net::Session& session) {

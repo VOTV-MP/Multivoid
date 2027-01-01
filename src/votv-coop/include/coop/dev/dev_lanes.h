@@ -10,6 +10,9 @@ namespace coop::net { class Session; }
 
 namespace coop::dev::dev_lanes {
 
+// At boot, before the chosen skin is read: each skin drill puts its own pick and files there.
+void StageSkinsAtBoot();
+
 // At the session's install, after the garbage lane and before the host spawn watcher.
 void Install(coop::net::Session& session);
 
