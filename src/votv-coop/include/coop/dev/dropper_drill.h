@@ -8,12 +8,10 @@
 //     `host power` line and sets VOTVCOOP_DROPPER_REJOIN for the returned process. It shows that a returned guest is healed
 //     by the standing steps, not that the host's record outlived the leave: the joiner's function reads down and power
 //     from the saucer itself.
-// The dropper's own graph runs at its own pace. The drill keeps the missiles, the pyramid and the zombies off the host, and
-// spends the dropper's zombies early so it leaves.
+// The dropper's graph runs at its own pace; the drill keeps missiles, pyramid and zombies off the host and spends them early.
 // The client judges behind a drill marker the host sends after what it was told, once its copy's saucer has stopped and
-// its health is back; wrong droppers or hints fail at once, a saucer stopped elsewhere than the host's says INVALID, as
-// a bound does. The host says `rig: VERDICT dropper PASS|FAIL|INVALID`. Reds: dropper_red, and births_red=brings (a
-// joiner's save bears a saucer of its own).
+// its health is back. Wrong droppers or hints FAIL; a saucer stopped elsewhere than the host's, or a bound, says INVALID.
+// The host says `rig: VERDICT dropper ...`. Reds: dropper_red, and births_red=brings (a joiner's save bears its own saucer).
 #pragma once
 
 namespace coop::net { class Session; }
