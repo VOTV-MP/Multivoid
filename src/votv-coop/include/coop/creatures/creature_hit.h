@@ -18,4 +18,14 @@ bool IsCreature(void* actor);
 // crosses as a prop with its copy's damage timer off, a Firetank's flame, or the Thunder Wisp's zap, which its parked mirror never makes?
 bool IsDelivered(void* actor);
 
+// Does a guest ever hold a copy of `actor` that a delivered hit could name as its source? Answered by its class: false
+// for a hitter no machine but the host's ever has (the Thunder Wisp's zap), true for every other, so that a creature not
+// enrolled yet or still adopting keeps its name. A hit of no copy travels nameless: the victim's addDamage takes its null
+// branch, which costs the same, lights the damage marker on all four sides instead of the hitter's, and gives no knock,
+// which only a hit above 25 has. Game thread.
+bool HasCopy(void* actor);
+
+// [dev] A drill's red: while `on`, every delivered hit keeps its hitter's name. Game thread.
+void DevNameAll(bool on);
+
 }  // namespace coop::creature_hit

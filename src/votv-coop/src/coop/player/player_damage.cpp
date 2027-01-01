@@ -461,9 +461,10 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
     if (!punch && DeliverMachineHit(c, coop::net::kCrematorHitVerbDamage)) return;
     // A shot actor the host made for a judged report (coop/shots/shot_hosted) is a hitter beside the creatures: its own
     // begin play calls addDamage on what it traces, and a puppet it strikes is a peer's body. Its `actor` is itself, which
-    // no mirror resolves, so the hit travels as a nameless one (a null source), as the walker's does. An arir gun's beam is
-    // one too, whoever fired it: its body runs on the host alone (coop/props/hand_tool_show), so this delivery is the
-    // struck player's only hit. Any other caller of a shot class, the host's own gun's, is refused as every non-creature is.
+    // no mirror resolves, so the hit travels as a nameless one (a null source), as the walker's does and as the hit of
+    // every hitter a guest holds no copy of (creature_hit::HasCopy). An arir gun's beam is one too, whoever fired it: its
+    // body runs on the host alone (coop/props/hand_tool_show), so this delivery is the struck player's only hit. Any other
+    // caller of a shot class, the host's own gun's, is refused as every non-creature is.
     // [dev] hand_tool_beam_delivery_off, the held tool drill's host red: a beam is no hitter here, so a struck guest is
     // never told.
     static const bool s_noBeam = coop::config::ResolveFlag(coop::config_registry::rows::hand_tool_beam_delivery_off);
@@ -475,7 +476,7 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
     if (WalkerSparesPuppet(c.callerObject, slot)) return;
     coop::net::PlayerHitPayload p = punch ? BuildPunch(c) : BuildAddDamage(c);
     p.cue = cue;
-    if (hostedShot) p.sourceEid = 0;
+    if (hostedShot || !coop::creature_hit::HasCopy(c.callerObject)) p.sourceEid = 0;
     if (!coop::player_hit::Deliver(slot, p)) return;   // not sent: not delivered (Deliver says and counts it)
     ++g_delivered;
     void* const cls = R::ClassOf(c.callerObject);
