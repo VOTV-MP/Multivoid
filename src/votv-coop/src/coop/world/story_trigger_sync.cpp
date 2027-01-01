@@ -1,8 +1,10 @@
 // coop/world/story_trigger_sync.cpp -- see coop/world/story_trigger_sync.h.
 //
 // 0.9.0n. trigger_bloodSkeleton_C.runTrigger spawns a bloodSkeletonSpawner_C, which leaves a decal_skeletonBlood_C, and
-// destroys itself. stepper_C.runTrigger sets `walking` and walks `walkPath` from its first point. roz_anim_C.runTrigger
-// does nothing once wound up, active or gone; its sphere's overlap by a mainPlayer_C waits 3 s and plays the attack.
+// destroys itself. stepper_C.runTrigger sets `walking` and walks `walkPath` from its first point; the path is saved with
+// the stepper and setPath has no caller in the level's dumps, so its first point names a stepper on every machine.
+// roz_anim_C.runTrigger does nothing once wound up, active or gone; its sphere's overlap by a mainPlayer_C waits 3 s and
+// only then turns the sphere off and plays the attack, so the entry itself leaves no mark on the ship.
 
 #include "coop/world/story_trigger_sync.h"
 
@@ -11,6 +13,8 @@
 #include "coop/player/players_registry.h"
 #include "coop/world/event_cue_sync.h"
 
+#include "ue_wrap/actors/stepper.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -41,14 +45,14 @@ UE_FACT_FN(kRowRozAttack, "story_trigger_sync", L"roz_anim_C",
            L"BndEvt__Sphere_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 
 constexpr int   kTagBase = 0x53545247;   // 'STRG', then the row
-constexpr float kMatchCm = 500.f;        // a stepper is the one nearest the host's; both stand where their last walk ended
+constexpr float kMatchCm = 100.f;        // a stepper is the one whose name point is nearest the host's, this near
 constexpr int32_t kMaxOfClass = 64;
 
 struct Watched {
     const ue_wrap::facts::Function* row;
     const wchar_t* cls;
     uint32_t cue;
-    bool several;   // the level places more than one: matched by place
+    bool several;   // the level places more than one: matched by its name point
 };
 const Watched kWatched[] = {
     {&kRowBlood, L"trigger_bloodSkeleton_C", kCueBloodSkeleton, false},
@@ -61,6 +65,7 @@ constexpr int kCount = static_cast<int>(sizeof(kWatched) / sizeof(kWatched[0]));
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;
 bool g_replaying = false;   // CLIENT: the run is the cue's own
+ue_wrap::CachedObjRef g_entered;  // HOST: the ship a player came into, kept for a joiner until the session's end
 uint32_t g_sent = 0, g_ran = 0, g_refused = 0;
 
 N::Session* Running(N::Role role) {
@@ -68,7 +73,12 @@ N::Session* Running(N::Role role) {
     return s && s->running() && s->role() == role ? s : nullptr;
 }
 
-// The object of `w` this machine holds: the one nearest `at` within the match, or the only one.
+// The point that names `object` on every machine: a stepper's walk's first point, else where it stands.
+bool NamePoint(const Watched& w, void* object, ue_wrap::FVector& out) {
+    return (w.several && ue_wrap::stepper::PathStart(object, out)) || E::TryGetActorLocation(object, out);
+}
+
+// The object of `w` this machine holds: the one named nearest `at` within the match, or the only one.
 void* Mine(const Watched& w, const ue_wrap::FVector& at) {
     void* found[kMaxOfClass];
     const int32_t n = ue_wrap::world_instances::Find(w.cls, found, kMaxOfClass);
@@ -77,7 +87,7 @@ void* Mine(const Watched& w, const ue_wrap::FVector& at) {
     float bestSq = kMatchCm * kMatchCm;
     for (int32_t i = 0; i < n; ++i) {
         ue_wrap::FVector p{};
-        if (!E::TryGetActorLocation(found[i], p)) continue;
+        if (!NamePoint(w, found[i], p)) continue;
         const float dx = p.X - at.X, dy = p.Y - at.Y, dz = p.Z - at.Z, sq = dx * dx + dy * dy + dz * dz;
         if (sq > bestSq) continue;
         bestSq = sq;
@@ -118,8 +128,10 @@ sg::Verdict OnRunPre(const sg::Call& c) {
         return sg::Verdict::Cancel;
     }
     N::Session* const s = Running(N::Role::Host);
+    if (!s) return sg::Verdict::Run;
+    if (w.cue == kCueRozAttack) g_entered.Set(c.object);
     ue_wrap::FVector at{};
-    if (!s || !s->connected() || !E::TryGetActorLocation(c.object, at)) return sg::Verdict::Run;
+    if (!s->connected() || !NamePoint(w, c.object, at)) return sg::Verdict::Run;
     Send(*s, w.cue, at, -1);
     UE_LOGI("story_trigger: HOST %ls runs at (%.0f, %.0f, %.0f) -- cue %u sent to every client", w.cls, at.X, at.Y, at.Z, w.cue);
     return sg::Verdict::Run;
@@ -181,10 +193,13 @@ void SendJoin(int slot) {
     }
     Roz::State st;
     if (ue_wrap::world_instances::Find(L"roz_anim_C", one, 1) == 0 || !Roz::Read(one[0], st) ||
-        !E::TryGetActorLocation(one[0], at) || (!st.gone && !st.active && st.windup <= 0.f))
+        !E::TryGetActorLocation(one[0], at))
         return;
-    Send(*s, st.gone ? kCueRozAttack : kCueRozShip, at, slot);
-    UE_LOGI("story_trigger: HOST the Rozital ship (%s) sent to the joiner in slot %d", st.gone ? "gone" : "wound up", slot);
+    const bool attacked = st.gone || g_entered.Is(one[0]);
+    if (!attacked && !st.active && st.windup <= 0.f) return;
+    Send(*s, attacked ? kCueRozAttack : kCueRozShip, at, slot);
+    UE_LOGI("story_trigger: HOST the Rozital ship (%s) sent to the joiner in slot %d",
+            st.gone ? "gone" : attacked ? "attacking" : "wound up", slot);
 }
 
 void OnDisconnect() {
@@ -192,6 +207,7 @@ void OnDisconnect() {
         UE_LOGI("story_trigger: session end -- sent %u, run here %u, own runs refused %u", g_sent, g_ran, g_refused);
     g_sent = g_ran = g_refused = 0;
     g_replaying = false;
+    g_entered.Reset();
     g_session.store(nullptr, std::memory_order_release);
 }
 

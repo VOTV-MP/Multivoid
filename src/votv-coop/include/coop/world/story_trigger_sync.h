@@ -4,9 +4,10 @@
 // is left on the floor), a level box runs a stepper_C (footsteps walk its path), and a refiner's completion runs the
 // Rozital ship (roz_anim_C), which attacks and vanishes when a player comes into its sphere. The host runs the desk and
 // the refiner for everyone, so a client saw none of it, and a client's own box ran a stepper no other player heard.
-//   HOST   -- each run is sent to every client (EventCue 200 to 203, at the object's place). Its boxes and the ship's
-//             sphere see a client's puppet as they see its own player. A joiner is sent what stands: the blood, the
-//             ship's wind-up and its end. A stepper's walk under way is not sent to it.
+//   HOST   -- each run is sent to every client (EventCue 200 to 203, at the object's place, a stepper's at its walk's
+//             first point). Its boxes and the ship's sphere see a client's puppet as they see its own player. A joiner is
+//             sent what stands: the blood, the ship's wind-up, its attack and its end. A stepper's walk under way is not
+//             sent to it.
 //   CLIENT -- its own run is refused; on the cue it runs its own object, unless the blood stands or the ship is gone here.
 // Game thread.
 
