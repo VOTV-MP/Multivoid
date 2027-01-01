@@ -1,8 +1,7 @@
-// coop/world/light_string_internal.h -- the parts of the string-of-lights lane and what they share: the blob's grammar
-// (light_string_wire.cpp), the host's judge of a guest's lay (light_string_judge.cpp), the host's half
-// (light_string_host.cpp), the guest's half (light_string_client.cpp) and the lane's core, which watches the game
-// (light_string_sync.cpp). Not for any other file. It does not include the lane's public header: the parts that need it
-// include it themselves, so the include graph runs one way.
+// coop/world/light_string_internal.h -- the parts of the string-of-lights lane, from the bottom up: the blob's grammar
+// (light_string_wire.cpp), what the halves share (light_string_state.cpp), the host's judge of a guest's lay
+// (light_string_judge.cpp), the host's half (light_string_host.cpp) and the guest's (light_string_client.cpp). On top stands
+// the lane itself, which watches the game (light_string_sync.cpp): no part below uses it. Not for any other file.
 
 #pragma once
 
@@ -10,7 +9,9 @@
 #include "coop/net/blob_chunks.h"
 #include "coop/net/session_config.h"  // Role
 #include "coop/session/disconnect_edge.h"
+#include "coop/world/light_string_rules.h"
 
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
 
@@ -22,11 +23,6 @@
 namespace coop::net {
 class Session;
 }  // namespace coop::net
-
-namespace coop::light_string_sync {
-struct Counters;
-enum class Refusal : uint8_t;
-}  // namespace coop::light_string_sync
 
 namespace coop::light_string_sync::detail {
 
@@ -64,9 +60,13 @@ std::vector<uint8_t> GoneBlob(const std::wstring& key, uint8_t taker);
 enum class Body : uint8_t { Ok, TooMany, Bad };
 Body ReadString(const std::vector<uint8_t>& b, size_t& o, size_t most, String& s);
 
-// ---- the core (light_string_sync.cpp) --------------------------------------------------------------------------------
+// ---- what the halves share (light_string_state.cpp) -------------------------------------------------------------------
 
 extern Counters g_counters;
+extern std::vector<ue_wrap::CachedObjRef> g_finished;   // strings a player finished, read at the lane's next tick
+extern int g_building;                            // the lane's own finish is running
+void SetSession(coop::net::Session* session);
+coop::net::Session* Bound();                      // the session last set, running or not
 coop::net::Session* Live(coop::net::Role role);   // the running session of that role, or null
 uint32_t NextSeq();
 void ListNow(std::vector<void*>& out);            // every string of this world, one built earlier in this frame too

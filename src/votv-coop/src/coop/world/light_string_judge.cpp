@@ -5,7 +5,7 @@
 // (Packet_Vehicle_InOut, CGame.cpp:3018). Here the request is the points and whether the string has no light; the host
 // builds the string itself from the checked values.
 
-#include "coop/world/light_string_sync.h"  // Refusal
+#include "coop/world/light_string_rules.h"  // Refusal
 
 #include "light_string_internal.h"
 

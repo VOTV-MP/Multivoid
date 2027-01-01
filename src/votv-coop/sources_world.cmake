@@ -84,6 +84,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/ground_hose_host.cpp
     src/coop/world/ground_hose_client.cpp
     src/coop/world/light_string_sync.cpp
+    src/coop/world/light_string_state.cpp
     src/coop/world/light_string_judge.cpp
     src/coop/world/light_string_wire.cpp
     src/coop/world/light_string_host.cpp

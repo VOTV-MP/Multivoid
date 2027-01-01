@@ -2,7 +2,7 @@
 // this player asked of the host and has not been answered, and the item that comes back. See
 // coop/world/light_string_sync.h.
 
-#include "coop/world/light_string_sync.h"  // Counters, the red arms
+#include "coop/world/light_string_rules.h"  // Counters, the red arms
 
 #include "light_string_internal.h"
 

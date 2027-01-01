@@ -1,7 +1,7 @@
 // coop/world/light_string_host.cpp -- the host's half of the string-of-lights lane: what it takes of a guest, what it
 // answers, what it tells everybody, and which player hung each standing string. See coop/world/light_string_sync.h.
 
-#include "coop/world/light_string_sync.h"  // Refusal, its name
+#include "coop/world/light_string_rules.h"  // Refusal, its name
 
 #include "light_string_internal.h"
 

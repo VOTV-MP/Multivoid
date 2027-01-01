@@ -1,5 +1,5 @@
 // coop/config/config_registry_rows_dev_light_string.inc -- the [dev] rows of the drill of the hung strings of lights
-// (coop/dev/light_string_drill.h) and of the lane's red arms (coop/world/light_string_sync.h). Included by
+// (coop/dev/light_string_drill.h) and of the lane's red arms (coop/world/light_string_rules.h). Included by
 // config_registry_rows_dev_siblings.inc. The entry forms are config_registry_rows.inc's.
 
 CFG_ENUM(light_string_red, "light_string_red", "dev", "off", "off|silent|held|reach|step|share|key|pending|budget|keep|drain",
