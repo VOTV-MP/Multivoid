@@ -69,28 +69,31 @@ constexpr size_t kSettle = 250, kMeasure = 250; // 5 s each, in frames of the ca
 constexpr uint64_t kBinFrames = 9600;           // the ring's last 200 ms
 constexpr uint64_t kLate = 2880, kLateLeast = 960, kLateMost = 7680;  // the host's source behind the ring: 60 ms
 constexpr float kRoomGain = 0.251f;             // -12 dB
+constexpr float kOwnGain = 0.355f;              // the host's own voice, -9 dB: some 10 dB over the echo
 constexpr double kSpeechRms = 3276.8;           // -20 dBFS
 constexpr int64_t kPeerBoundMs = 300000, kStepBoundMs = 60000, kFilterBoundMs = 180000;  // each may only say INVALID
 constexpr const char* kThroughGameWhy = "To use this, turn on 3D voice through the game's audio.";
 
-enum class Step { Peer, Filter, Count, Tone, Off, On, Gone, Back };
+enum class Step { Peer, Filter, Count, Tone, Off, On, Over, Gone, Back };
 constexpr const char* kStepWaits[] = {
     "the voice played through the game", "A: the filter's own run", "B: five seconds of the mix",
     "B: the client's tone in the mix, and its end", "C: the echo measured with the row off",
-    "C: the echo measured with the row on", "C: the devices' new start with the through-game row off",
+    "C: the echo measured with the row on", "C: the host speaking over the echo",
+    "C: the devices' new start with the through-game row off",
     "C: the devices' new start with the through-game row on"};
 static_assert(sizeof(kStepWaits) / sizeof(*kStepWaits) == static_cast<size_t>(Step::Back) + 1);
 coop::dev::DrillWaits g_waits{"ECHO-DRILL"};
 
 // What the host's source handed out over the frames of the measure in hand: those after the next `skip`, kMeasure of them.
-// Game thread, as the source is.
+// `own` is the host's voice alone, before the echo is added. Game thread, as the source is.
 struct Fed {
     size_t skip = 0, frames = 0;
-    double energy = 0.0;
-    double Dbfs() const {
+    double energy = 0.0, own = 0.0;
+    double Dbfs(double of) const {
         const double samples = static_cast<double>(frames) * coop::voice::EchoCanceller::kSamples;
-        return 10.0 * std::log10(energy / (samples + 1e-9) / (32768.0 * 32768.0) + 1e-20);
+        return 10.0 * std::log10(of / (samples + 1e-9) / (32768.0 * 32768.0) + 1e-20);
     }
+    double Dbfs() const { return Dbfs(energy); }
 };
 
 struct Host {
@@ -98,7 +101,7 @@ struct Host {
     bool over = false;
     int64_t since = 0;        // when the step began
     uint32_t seen = 0;        // markers read
-    bool hello = false, talking = false, tapHeld = false;
+    bool hello = false, talking = false;
     uint32_t toneHz = 0;
     std::shared_ptr<const Clips> clips;
     std::shared_ptr<detail::FilterRun> filter;
@@ -108,12 +111,15 @@ struct Host {
     bool stands = false;      // part B held; the next step waits for the tone's end
     uint32_t reopens = 0;     // the devices' count when this step asked for a new start
     size_t from = 0;          // the capture record's first frame to measure
-    double off = 0.0, on = 0.0;
+    double off = 0.0, on = 0.0, spoken = 0.0;
     std::shared_ptr<Fed> fed;  // part C's source
     double sourceOff = 0.0;    // its level in the arm with the row off
     bool rowsSaved = false, echo0 = false, game0 = true;
-    bool loud = false;        // the engine's muting of a window that is not in front is off for this run
 } g_h;
+
+// The drill's hold of the mix, begun once and kept to the end of the process. With the window not in front the engine takes the
+// sound down again only some time after it is told to, and until then nothing but the blanking listener keeps it from the speakers.
+bool g_mixHeld = false;
 
 struct Client {
     bool hello = false, awaiting = false, source = false;
@@ -169,9 +175,10 @@ std::shared_ptr<const Clips> LoadClips(std::string& why) {
 }
 
 // The host's microphone: the game's own mix, 60 ms late and 12 dB down. The lambda's state is its own, so each start of the
-// capture, which takes a fresh copy, finds its place in the ring anew.
-std::function<void(int16_t*)> TapSource(std::shared_ptr<Fed> fed) {
-    return [fed, read = uint64_t{0}, placed = false, moved = false](int16_t* frame) mutable {
+// capture, which takes a fresh copy, finds its place in the ring anew. With `own`, the host's voice (clip N) is added to it after
+// the first kSettle frames, in which the filter learns the echo alone.
+std::function<void(int16_t*)> TapSource(std::shared_ptr<Fed> fed, std::shared_ptr<const Clips> own = nullptr) {
+    return [fed, own, learn = kSettle, at = size_t{0}, read = uint64_t{0}, placed = false, moved = false](int16_t* frame) mutable {
         const Tap::Ring& ring = Tap::Mix();
         const uint64_t written = ring.written.load(std::memory_order_acquire);
         const int64_t lag = static_cast<int64_t>(written - read);
@@ -188,9 +195,20 @@ std::function<void(int16_t*)> TapSource(std::shared_ptr<Fed> fed) {
             frame[i] = static_cast<int16_t>(std::clamp(0.5f * (f[0] + f[1]) * kRoomGain * 32767.f, -32768.f, 32767.f));
         }
         read += coop::voice::EchoCanceller::kSamples;
+        double voice = 0.0;
+        if (own && learn) {
+            --learn;
+        } else if (own) {
+            for (int i = 0; i < coop::voice::EchoCanceller::kSamples; ++i) {
+                const float x = own->voice[at++ % own->voice.size()] * kOwnGain;
+                voice += static_cast<double>(x) * x;
+                frame[i] = static_cast<int16_t>(std::clamp(frame[i] + x, -32768.f, 32767.f));
+            }
+        }
         if (fed->skip) {
             --fed->skip;
         } else if (fed->frames < kMeasure) {
+            fed->own += voice;
             for (int i = 0; i < coop::voice::EchoCanceller::kSamples; ++i) fed->energy += static_cast<double>(frame[i]) * frame[i];
             ++fed->frames;
         }
@@ -246,14 +264,6 @@ void Restore() {
         else CF::SetValue(CR::rows::voice_through_game, "0");
         g_h.rowsSaved = false;
     }
-    if (g_h.loud) {
-        ue_wrap::engine::ExecuteConsoleCommand(L"au.DisableAppVolume 0");
-        g_h.loud = false;
-    }
-    if (g_h.tapHeld) {
-        Tap::Release();
-        g_h.tapHeld = false;
-    }
 }
 
 void Say(coop::net::Session& session, RV::Outcome outcome, const char* fmt, ...) {
@@ -279,19 +289,20 @@ void Go(Step step) {
 // A step of part C that asked for a new start of the devices goes on once it is made.
 bool Reopened() { return VC::Reopens() > g_h.reopens; }
 
-// The drill's own hold of the mix, for parts B and C. The listener blanks what goes to the device before it is on the mix, and
+// Takes the drill's hold of the mix, for parts B and C. The listener blanks what goes to the device before it is on the mix, and
 // only then is the engine's muting taken off: a rig's window is not the one in front, and the engine takes such a window's sound
 // down to nothing before the mix. False with the verdict said.
 bool HoldMix(coop::net::Session& session, const char* part) {
-    if (g_h.tapHeld) return true;
+    if (g_mixHeld) return true;
     Tap::DrillBlankOutput();
-    if (!(g_h.tapHeld = Tap::Acquire())) {
+    if (!Tap::Acquire()) {
         Say(session, RV::Outcome::Fail, "%s: the tap was refused", part);
         return false;
     }
-    g_h.loud = ue_wrap::engine::ExecuteConsoleCommand(L"au.DisableAppVolume 1");
-    if (!g_h.loud) Say(session, RV::Outcome::Invalid, "%s: the engine's console took no command: the mix may be muted", part);
-    return g_h.loud;
+    g_mixHeld = true;
+    if (ue_wrap::engine::ExecuteConsoleCommand(L"au.DisableAppVolume 1")) return true;
+    Say(session, RV::Outcome::Invalid, "%s: the engine's console took no command: the mix may be muted", part);
+    return false;
 }
 
 // Part C's beginning, and the red run's whole: the drill's own hold of the tap, the row off, the mix as the host's microphone, and
@@ -451,6 +462,25 @@ void StepOn(coop::net::Session& session) {
     if (g_h.on > g_h.off - 12.0)
         return Say(session, RV::Outcome::Fail, "C: the row on took %.1f dB off the echo (%.1f to %.1f dBFS), under 12",
                    g_h.off - g_h.on, g_h.off, g_h.on);
+    if (!g_h.clips) return Say(session, RV::Outcome::Invalid, "C: the host has no speech of its own to say over the echo");
+    g_h.reopens = VC::Reopens();
+    g_h.fed = std::make_shared<Fed>();
+    VC::DrillCaptureSource(TapSource(g_h.fed, g_h.clips));
+    Go(Step::Over);
+}
+
+// The host speaks while the client is heard: what is sent is the host's voice, not closed off with the echo.
+void StepOver(coop::net::Session& session) {
+    constexpr double kKept = 6.0;
+    if (NowMs() - g_h.since > kStepBoundMs) return Say(session, RV::Outcome::Invalid, "C: the host's voice was not measured in time");
+    if (!Reopened() || !ArmMeasured(session, g_h.spoken)) return;
+    const double own = g_h.fed->Dbfs(g_h.fed->own);
+    Info("C: the host speaking over the echo is sent at %.1f dBFS; its voice was at %.1f dBFS, with the echo %.1f dBFS", g_h.spoken,
+         own, g_h.fed->Dbfs());
+    if (own < -45.0) return Say(session, RV::Outcome::Invalid, "C: the host's own voice was at %.1f dBFS, not over -45", own);
+    if (std::fabs(g_h.spoken - own) > kKept)
+        return Say(session, RV::Outcome::Fail, "C: the host's voice over the echo was %.1f dBFS and was sent at %.1f: over %.0f dB apart",
+                   own, g_h.spoken, kKept);
     g_h.reopens = VC::Reopens();
     if (!SetRow(CR::rows::voice_through_game, false))
         return Say(session, RV::Outcome::Invalid, "C: the through-game row did not take off");
@@ -491,8 +521,9 @@ void StepBack(coop::net::Session& session) {
     if (!Reopened() || !RowClosed(session, closed)) return;
     if (!VC::DrillEchoRunning() || closed)
         return Say(session, RV::Outcome::Fail, "C: 3D voice through the game is on again and the filter or its row did not come back");
-    Say(session, RV::Outcome::Pass, "the echo sent at %.1f dBFS with the row off and %.1f with it on, %.1f dB under; %s", g_h.off,
-        g_h.on, g_h.off - g_h.on, g_h.filter ? "parts A, B and C held" : "part C held");
+    Say(session, RV::Outcome::Pass,
+        "the echo sent at %.1f dBFS with the row off and %.1f with it on, the host's voice over it at %.1f; %s",
+        g_h.off, g_h.on, g_h.spoken, g_h.filter ? "parts A, B and C held" : "part C held");
 }
 
 void HostTick(coop::net::Session& session) {
@@ -517,6 +548,7 @@ void HostTick(coop::net::Session& session) {
     case Step::Tone:   StepTone(session); break;
     case Step::Off:    StepOff(session); break;
     case Step::On:     StepOn(session); break;
+    case Step::Over:   StepOver(session); break;
     case Step::Gone:   StepGone(session); break;
     case Step::Back:   StepBack(session); break;
     }

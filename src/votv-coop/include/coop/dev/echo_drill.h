@@ -6,7 +6,8 @@
 //      is followed.
 //   B  the tap on the game's mix: it counts 48000 frames a second and holds the client's tone while the client sends one.
 //   C  the wiring: the host's microphone is the mix itself, 60 ms late, while the client sends F. Turning echo cancellation on takes
-//      12 dB or more off what would be sent; with 3D voice through the game's audio off the filter is gone and the row says why.
+//      12 dB or more off what would be sent; the host's own voice over the echo (N) is sent within 6 dB of what it was; with 3D
+//      voice through the game's audio off the filter is gone and the row says why.
 // The red run adds `echo_wire_off=1` on the host: the capture passes the filter by, the drill starts at C and FAILs there.
 
 #pragma once

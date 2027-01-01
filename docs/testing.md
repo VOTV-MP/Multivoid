@@ -57,8 +57,9 @@ printer-model-drill`.
 
 `echo_drill=1` on both peers of a two-player smoke, with `noise_drill_wav` naming a file of speech, judges echo cancellation:
 the filter alone on made echoes, the tap on the game's mix, and the wiring, where the host's microphone is the mix itself 60 ms
-late. Neither peer opens a capture device. The host's window need not be in front and nothing is heard: the drill reads the mix
-and blanks what goes to the device `[?]`. `echo_wire_off=1` on the host is its red and must fail. Its verdict is `rig: VERDICT
+late. It also has the host speak over the echo, and its voice must be sent `[?]`. Neither peer opens a capture device. The
+host's window need not be in front and nothing is heard: the drill reads the mix and blanks what goes to the device, to
+the end of the process `[?]`. `echo_wire_off=1` on the host is its red and must fail. Its verdict is `rig: VERDICT
 echo`.
 
 `ctakerace` is the shape a concurrency test takes here: the host and a client both walk to the
