@@ -44,6 +44,9 @@ int SlotOfComponent(void* component);
 bool ReadSlot(int slot, uint8_t& byte);
 void PlaySlotSound(int slot, bool in);
 
+// Whether this machine's desk is on so that a module blasts: its panel's hot.
+bool DeskHot();
+
 // The refiner's cap label reads the Auto Processing module's presence, and the game repaints it from neither a plug
 // nor an unplug (updPhysMods leaves it), so every peer repaints it whenever that presence changes, by any writer.
 void RepaintCapLabelIfModuleChanged(const uint8_t* before, const uint8_t* after);

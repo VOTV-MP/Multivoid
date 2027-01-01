@@ -21,6 +21,7 @@
 #include "coop/props/prop_drive_stream.h"  // IsParked: the host's channel owns a parked copy
 #include "coop/props/prop_drive_join.h"  // Owe: what a constraint ties to a prop a client takes joins the host's drive
 #include "coop/props/prop_park.h"  // Park / Unpark: a held prop, and a Character welded on it
+#include "coop/props/module_hand.h"  // NoteClient: a client's hold of a desk module
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_hold_claim.h"  // AdmitRemoteHold: one hold per keyed prop
 #include "coop/props/prop_key_index.h"  // a key on the wire to a live actor
@@ -370,6 +371,7 @@ void ResolveAndStartDrive(int slot, const coop::net::PropPoseSnapshot& pose) {
     coop::prop_park::Park(prop, mesh);
     coop::swinger_join_pose::Forget(keyW);   // the stream is newer than a connect pose parked for this lid
     g_drives[slot].actor = prop;
+    if (coop::prop_element_tracker::SessionIsHost()) coop::module_hand::NoteClient(prop);  // here a drive is a client's
     g_drives[slot].actorIdx = R::SlotOf(prop);  // live here; cache for LiveActor()
     g_drives[slot].mesh  = mesh;
     g_drives[slot].lastKey.assign(pose.key.data, pose.key.len);

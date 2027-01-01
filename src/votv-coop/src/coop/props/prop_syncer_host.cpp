@@ -20,6 +20,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/active_drive.h"          // NowMs
+#include "coop/props/module_hand.h"           // NoteClient: a desk module a client syncs
 #include "coop/props/prop_drive_host.h"       // InAHand, Coast
 #include "coop/props/prop_drive_rules.h"      // kClientDriveSendMs
 #include "coop/props/prop_drive_stream.h"     // FeedAdmitted, ReleaseHost
@@ -383,6 +384,7 @@ void OnClaim(coop::net::Session& s, const coop::net::PropSyncClaimPayload& p, ui
         row->startMs  = coop::active_drive::NowMs();
     }
     row->claimSeq = p.seq;
+    coop::module_hand::NoteClient(actor);
     ++g_granted;
     UE_LOGI("[PROP-SYNC] HOST granted eid=%u gen=%u to slot %u (reason %u, seq %u) (#%u)", p.eid,
             static_cast<unsigned>(row->gen), static_cast<unsigned>(slot), static_cast<unsigned>(p.reason),
@@ -453,6 +455,7 @@ bool ElectSyncer(void* actor, uint8_t slot, uint16_t throwSeq, const float relea
     row->passVel    = ue_wrap::FVector{};
     row->maxGapMs   = 0;
     row->claimSeq   = throwSeq;   // the grant, and a Revoked after it, echo the throw
+    coop::module_hand::NoteClient(actor);
     ++g_tv.elected;
     g_tv.lastEid = row->eid;
     g_tv.lastGen = row->gen;

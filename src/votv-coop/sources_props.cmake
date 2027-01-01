@@ -176,6 +176,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/active_drive_selftest.cpp
     src/coop/props/prop_drive_stream.cpp
     src/coop/props/prop_syncer_host.cpp
+    src/coop/props/module_hand.cpp
     src/coop/props/prop_syncer_client.cpp
     src/coop/props/prop_child_release.cpp
     src/coop/props/copy_lock.cpp

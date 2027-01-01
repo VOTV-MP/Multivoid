@@ -41,27 +41,6 @@ bool Finite3(const float v[3]) { return std::isfinite(v[0]) && std::isfinite(v[1
 
 bool Zero3(const float v[3]) { return v[0] == 0.0f && v[1] == 0.0f && v[2] == 0.0f; }
 
-// A kind with the source classes that cause it, the ids it carries, and the fields it leaves zero. A projectile's shotId
-// is its ShotReport's number, a u16 that is never 0; the shot's row must have this srcClass as its blast, which the judge
-// reads from the row once it has found the shot.
-bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p) {
-    if (!std::isfinite(p.pillLevel) || !Finite3(p.loc)) return false;
-    const XS::Kind src = RC::KindOfSrcClass(p.srcClass);
-    switch (static_cast<RC::RequestKind>(p.kind)) {
-        case RC::RequestKind::Projectile:
-            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky) && p.shotId != 0 &&
-                   p.shotId <= detail::kMaxShotId && p.pillLevel == 0.0f;
-        case RC::RequestKind::Hand:
-            return (src == XS::Kind::Grenade || src == XS::Kind::Pipebomb || src == XS::Kind::PoopGrenade ||
-                    src == XS::Kind::SoapGrenade) && p.shotId == 0 && p.pillLevel == 0.0f;
-        case RC::RequestKind::Self:
-            return src == XS::Kind::Player && p.shotId == 0 && Zero3(p.loc);
-        case RC::RequestKind::Atv:  // its own wire kind (AtvExplodeRequest), never this one
-            return false;
-    }
-    return false;
-}
-
 }  // namespace
 
 const char* RefusalName(Refusal r) {
@@ -81,6 +60,7 @@ const char* RefusalName(Refusal r) {
         case Refusal::Blown:         return "blown";
         case Refusal::UnknownAtv:    return "unknown_atv";
         case Refusal::NoTp:          return "no_tp";
+        case Refusal::NotHot:        return "not_hot";
         case Refusal::Count:         break;
     }
     return "unknown";
@@ -89,6 +69,29 @@ const char* RefusalName(Refusal r) {
 Counters GetCounters() { return g_counters; }
 
 namespace detail {
+
+// A kind with the source classes that cause it, the ids it carries, and the fields it leaves zero. A projectile's shotId
+// is its ShotReport's number, a u16 that is never 0; the shot's row must have this srcClass as its blast, which the judge
+// reads from the row once it has found the shot. Self is a blast at the sender's body: the pilled burn's, or the desk's,
+// which has no pill level.
+bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p) {
+    if (!std::isfinite(p.pillLevel) || !Finite3(p.loc)) return false;
+    const XS::Kind src = RC::KindOfSrcClass(p.srcClass);
+    switch (static_cast<RC::RequestKind>(p.kind)) {
+        case RC::RequestKind::Projectile:
+            return (src == XS::Kind::Rocket || src == XS::Kind::Sticky) && p.shotId != 0 &&
+                   p.shotId <= kMaxShotId && p.pillLevel == 0.0f;
+        case RC::RequestKind::Hand:
+            return (src == XS::Kind::Grenade || src == XS::Kind::Pipebomb || src == XS::Kind::PoopGrenade ||
+                    src == XS::Kind::SoapGrenade) && p.shotId == 0 && p.pillLevel == 0.0f;
+        case RC::RequestKind::Self:
+            return (src == XS::Kind::Player || (src == XS::Kind::Desk && p.pillLevel == 0.0f)) && p.shotId == 0 &&
+                   Zero3(p.loc);
+        case RC::RequestKind::Atv:  // its own wire kind (AtvExplodeRequest), never this one
+            return false;
+    }
+    return false;
+}
 
 void Refuse(uint8_t slot, Refusal r) {
     ++g_counters.refused[static_cast<int>(r)];
@@ -179,7 +182,7 @@ void OnRequestReceived(int senderSlot, const uint8_t* bytes, uint16_t len) {
     if (!detail::SenderWorldReady(slot)) return detail::Refuse(slot, Refusal::NotWorldReady);
     if (!bytes || len != sizeof(p)) return detail::Refuse(slot, Refusal::Malformed);
     std::memcpy(&p, bytes, sizeof(p));
-    if (!RequestWellFormed(p)) return detail::Refuse(slot, Refusal::Malformed);
+    if (!detail::RequestWellFormed(p)) return detail::Refuse(slot, Refusal::Malformed);
     detail::Slot& sl = detail::SlotOf(slot);
     const bool projectile = p.kind == static_cast<uint8_t>(RC::RequestKind::Projectile);
     auto& queue = projectile ? sl.shotBlast : sl.bodyBlast;

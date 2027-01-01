@@ -1,16 +1,17 @@
-// ue_wrap/world/explosion_source.h -- the VOTV classes whose own Blueprint spawns an explosion_C when
-// its fuse, flight or burn ends, named by kind. Engine facts only: which class each kind is.
+// ue_wrap/world/explosion_source.h -- the VOTV classes whose own Blueprint spawns an explosion_C (when
+// its fuse, flight or burn ends; for the desk, when a module meets it while it is on), named by kind. Engine
+// facts only: which class each kind is.
 #pragma once
 
 #include <cstdint>
 
 namespace ue_wrap::explosion_source {
 
-// Seven classes that spawn an explosion_C of their own.
-enum class Kind : uint8_t { None, Rocket, Sticky, Grenade, Pipebomb, Player, PoopGrenade, SoapGrenade };
+// Eight classes that spawn an explosion_C of their own.
+enum class Kind : uint8_t { None, Rocket, Sticky, Grenade, Pipebomb, Player, PoopGrenade, SoapGrenade, Desk };
 
 // prop_rocket_C, prop_stickybomb_C, prop_grenade_C, prop_pipebomb_C, mainPlayer_C, prop_grenade_poop_C,
-// prop_grenade_soap_C; null for None.
+// prop_grenade_soap_C, analogDScreenTest_C; null for None.
 const wchar_t* ClassName(Kind k);
 
 // The kind whose class is exactly `cls`, never a subclass (prop_moabRocket_C derives from prop_rocket_C and is not

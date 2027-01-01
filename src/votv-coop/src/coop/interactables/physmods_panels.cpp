@@ -99,6 +99,8 @@ N::Session* Session() { return g_session.load(std::memory_order_acquire); }
 
 const Panel (&Panels())[kPanelCount] { return kPanels; }
 
+bool DeskHot() { return kPanels[0].hot(); }  // the desk's row is first
+
 void* ObjectParam(const sg::Call& call, const wchar_t* name) {
     const int32_t off = ue_wrap::reflection::FindParamOffset(call.function, name);
     if (off < 0 || !call.locals) return nullptr;

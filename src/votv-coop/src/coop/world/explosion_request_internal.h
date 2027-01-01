@@ -41,6 +41,9 @@ inline constexpr uint32_t kMaxShotId = 0xFFFF;
 // The slot of a request kind in the counters' per-kind arrays.
 constexpr size_t KindSlot(coop::explosion_recipe::RequestKind k) { return static_cast<size_t>(k) - 1; }
 
+// The receive boundary's format check of an ExplosionRequest, in explosion_request.cpp; the recipe's selftest asks it.
+bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p);
+
 // One refusal from `slot`: the tally's note (steady clock) and the counter.
 void Refuse(uint8_t slot, Refusal r);
 

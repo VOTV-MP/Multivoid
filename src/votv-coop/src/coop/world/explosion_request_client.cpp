@@ -8,6 +8,8 @@
 
 #include "explosion_request_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -97,7 +99,7 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
     const XS::Kind kind = XS::KindOfClass(R::ClassOf(sourceObject));
     coop::net::ExplosionRequestPayload p{};
     p.srcClass = RC::SrcClassOf(kind);
-    bool atSource = true;  // the blast's place is the source's; a pilled burn sends none
+    bool atSource = true;  // the blast's place is the source's; a blast at the sender's body sends none
     RC::RequestKind rk{};  // set by every case that goes on; the wire byte is made from it below
     switch (kind) {
         case XS::Kind::Rocket:
@@ -132,6 +134,15 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
             if (!ue_wrap::vitals::Read(ue_wrap::vitals::Field::GasolinePilled, &level))
                 return NoteDropped("the pill level did not read");
             p.pillLevel = level;
+            rk       = RC::RequestKind::Self;
+            atSource = false;
+            break;
+        }
+        case XS::Kind::Desk: {
+            // The desk blasts at the player who handled the module: a blast at the sender's body, with no pill level.
+            // [dev] the module drill's red: the blast is not asked.
+            static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::desk_blast_off);
+            if (s_off) return;
             rk       = RC::RequestKind::Self;
             atSource = false;
             break;

@@ -6,10 +6,18 @@
 #include "coop/interactables/physmods_ask.h"
 #include "coop/interactables/physmods_judge.h"
 #include "coop/interactables/physmods_panels.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+#include "coop/element/element.h"
 #include "coop/net/session.h"
+#include "coop/props/module_hand.h"
+#include "coop/props/prop_element_tracker.h"  // GetPropElementIdForActor
+#include "coop/props/prop_hold.h"             // WhoHolds
+#include "coop/props/prop_syncer_host.h"      // AuthorsOrJustDid
 
 #include "ue_wrap/desk/console_desk.h"
 #include "ue_wrap/desk/phys_mods.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
@@ -69,7 +77,8 @@ bool AdoptCanonical(const uint8_t* bytes, bool live) {
 // actionOptionIndex, the E press, whose one write is the unplug: the slot's module is reborn into the hand
 // and the slot goes to 0. setData writes the arrays wholesale on a save load and is not an edit, so a
 // joiner's load sends nothing; nor are this lane's own applies, which write an array and run its consumers,
-// never a verb. A connected client's verb is judged at its entry (physmods_ask). The host's runs: its body
+// never a verb. A connected client's verb is judged at its entry (physmods_ask). The host's runs, but for a plug
+// that is a guest's to make (LeftToGuest, and a module being made): its body
 // snapshots every array at entry, and a change sends the canonical at exit. Neither verb runs the other; a
 // module reborn onto a slot's trigger would plug inside the press, so after a send every enclosing body's
 // snapshot moves to the arrays as sent, and a change is sent once.
@@ -97,23 +106,65 @@ void DropFrom(int depth) {
     while (!g_inFlight.empty() && g_inFlight.back().depth >= depth) g_inFlight.pop_back();
 }
 
-// A plug call's slot component; the two panels name their parameters differently.
+// A plug call's slot component and module; the two panels name their parameters differently.
 void* PluggedInto(const sg::Call& call) { return ObjectParam(call, call.tag == kTagPlug ? L"slot" : L"slotComponent"); }
+void* Plugged(const sg::Call& call) { return ObjectParam(call, call.tag == kTagPlug ? L"holdActor" : L"upgrade"); }
+
+// ---- the host's own touch of a guest's module ----------------------------------------------------------------------
+// A desk that is on blasts at the player a plug names, and a slot's own touch names the machine's own player: on the
+// host, a guest's module brought to a slot by this machine's world would blast at the host. Such a touch is
+// cancelled; what the guest does itself at a slot blasts from the guest's machine (physmods_ask). A cold desk, a
+// press and a module of the host's own run the game.
+
+// The module last said cancelled at each slot, so the overlaps of one lying module are one line. A plug the game runs
+// at the slot forgets it.
+ue_wrap::CachedObjRef g_saidTouch[kWireSlots];
+
+// Why `module` is a client's, or null when it is not: someone else holds it, a client syncs it or just did, or a
+// client moved it last.
+const char* ClientsModule(void* module) {
+    if (!PM::ModuleByte(module)) return nullptr;
+    if (coop::prop_hold::WhoHolds(module, 0) != coop::prop_hold::Holder::None) return "a guest holds it";
+    const coop::element::ElementId eid = coop::prop_element_tracker::GetPropElementIdForActor(module);
+    for (int slot = 1; eid != coop::element::kInvalidId && slot < N::kMaxPeers; ++slot)
+        if (coop::prop_syncer_host::AuthorsOrJustDid(static_cast<uint32_t>(eid), static_cast<uint8_t>(slot)))
+            return "a guest syncs it";
+    return coop::module_hand::ClientMovedLast(module) ? "a guest moved it last" : nullptr;
+}
+
+// Whether this machine, the host with a client connected, leaves a plug at `slot` undone. A cold desk costs nothing
+// past the panel's own test.
+bool LeftToGuest(const sg::Call& call, int slot) {
+    // [dev] the module drill's red: the rule is not asked.
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::desk_touch_off);
+    const Panel* const panel = PanelAt(slot);
+    if (s_off || !panel) return false;
+    void* const module = panel->hot() ? Plugged(call) : nullptr;
+    const char* const why = module ? ClientsModule(module) : nullptr;
+    if (!why) {
+        g_saidTouch[slot].Reset();
+        return false;
+    }
+    if (!g_saidTouch[slot].Is(module)) {
+        g_saidTouch[slot].Set(module);
+        UE_LOGI("physmods: slot %d -- this machine's touch of a module at a desk that is on is left undone (%s)", slot,
+                why);
+    }
+    return true;
+}
 
 sg::Verdict OnEditPre(const sg::Call& call) {
     auto* s = Session();
     const bool plug = call.tag == kTagPlug || call.tag == kTagRadarPlug;
-    if (plug) {
-        const int slot = SlotOfComponent(PluggedInto(call));
-        if (slot >= 0) ++g_plugCalls[slot];
-    }
+    const int slot = plug ? SlotOfComponent(PluggedInto(call)) : -1;
+    if (slot >= 0) ++g_plugCalls[slot];
     if (s && s->role() == N::Role::Client) {
         if (!s->connected()) return sg::Verdict::Run;
         if (!plug) return coop::physmods_ask::OnPress(call);
-        return coop::physmods_ask::OnPlug(ObjectParam(call, call.tag == kTagPlug ? L"holdActor" : L"upgrade"),
-                                          PluggedInto(call));
+        return coop::physmods_ask::OnPlug(Plugged(call), PluggedInto(call));
     }
     if (plug && coop::physmods_judge::MakingModule::Active()) return sg::Verdict::Cancel;
+    if (s && s->connected() && LeftToGuest(call, slot)) return sg::Verdict::Cancel;
     DropFrom(call.depth);
     InFlight f{call.depth, call.stack, {}};
     if (ReadPanels(f.before)) g_inFlight.push_back(f);
@@ -225,6 +276,7 @@ void OnClientWorldReady() { coop::physmods_ask::OnClientWorldReady(); }
 void OnDisconnect() {
     g_havePendingCanon = false;
     g_inFlight.clear();
+    for (ue_wrap::CachedObjRef& said : g_saidTouch) said.Reset();
     g_nextParkedTry = {};
     coop::physmods_ask::OnDisconnect();
     coop::physmods_judge::OnDisconnect();

@@ -26,3 +26,9 @@ CFG_FLAG(module_guard_off, "module_guard_off", "dev", false, "VOTVCOOP_MODULE_GU
     "Developer red arm of the module drill (the clients): never set. A slot just emptied is not held for the player who "
     "takes its module, so a grip that touches it asks to plug it back and the drill must FAIL. A run whose grip never "
     "touched it says so and proves nothing.")
+CFG_FLAG(desk_blast_off, "desk_blast_off", "dev", false, "VOTVCOOP_DESK_BLAST_OFF",
+    "Developer red arm of the module drill (the clients): never set. The blast a desk that is on makes at this player is "
+    "not asked of the host, so a module this player brings to it blasts nobody.")
+CFG_FLAG(desk_touch_off, "desk_touch_off", "dev", false, "VOTVCOOP_DESK_TOUCH_OFF",
+    "Developer red arm of the module drill (the host): never set. The host's own touch of a guest's module at a desk that "
+    "is on is not left undone, so the host's player is blasted as well.")

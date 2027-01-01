@@ -16,6 +16,8 @@
 #include "coop/props/prop_lifecycle.h"      // ExpressSpawnedProp (reuse the keyed broadcast)
 #include "coop/props/prop_save_data.h"      // PublishHostBirth (the record behind the express)
 #include "coop/props/container_birth.h"  // NoteHostBirth (a container's contents behind it)
+#include "coop/props/module_hand.h"              // NoteClient: a desk module a client let go or threw
+#include "coop/props/prop_drop_intent.h"         // SubscribeBirthAccepted
 #include "coop/props/prop_drive_host.h"          // Coast (a falling birth's pose until it rests)
 #include "coop/props/prop_syncer_host.h"          // ElectFromMark: a thrown birth is its thrower's to sync
 #include "coop/props/prop_wire_parity.h"         // PhysFlagsOf (frozen, static and sleep)
@@ -190,6 +192,12 @@ void Install(coop::net::Session* session) {
     if (s_retry > 0) { --s_retry; return; }
     if (!R::FindClass(P::name::GameplayStaticsClass)) { s_retry = 60; return; }
     g_installDone = true;  // one attempt with the class there: a miss past this point is permanent
+
+    // A client's accepted drop or throw is a client's move of a desk module; only a host takes an intent.
+    coop::prop_drop_intent::SubscribeBirthAccepted([](uint8_t, coop::prop_drop_intent::BirthSource, const std::wstring&,
+                                                      const std::wstring&, void* actor) {
+        coop::module_hand::NoteClient(actor);
+    });
 
     const ue_wrap::facts::Resolved finishFn = ue_wrap::facts::Resolve(kRowFinishSpawningActor);
     if (!finishFn || R::FindParamOffset(finishFn.Fn(), L"ReturnValue") < 0) {

@@ -12,6 +12,7 @@
 #include "ue_wrap/core/log.h"
 
 #include "coop/props/trash_mirror.h"
+#include "coop/props/module_hand.h"  // which desk modules a client moved last
 #include "coop/session/desk_subsystems.h"
 #include "coop/session/power_subsystems.h"
 #include "coop/session/props_subsystems.h"
@@ -273,6 +274,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::kerfur_dress_sync::OnDisconnect();  // the words held for unbound Omegas, the pat budgets
     coop::requester_feedback::OnDisconnect();  // say the routed counts, close the scope
     coop::subsystems::props::OnDisconnect();  // the props lanes' state, tallies and latches (from the remover queues to the driven props)
+    coop::module_hand::Clear();  // both edges: with no client left, no module is a client's
     coop::cheats::OnDisconnect();  // forget the last cheat's status
     coop::cheats::sandbox_gate::OnDisconnect();  // a client's menu watches are retired
     coop::hit_intent::OnDisconnect();  // forget the once-per-session log latches

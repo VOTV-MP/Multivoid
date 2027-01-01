@@ -9,6 +9,7 @@
 #include "coop/net/wire_key_util.h"           // StringFromWireKey
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/module_hand.h"  // NoteClient: a desk module a client's hook is tied to
 #include "coop/props/prop_element_tracker.h"
 #include "coop/props/prop_key_index.h"      // Find: every live keyed prop by key
 
@@ -251,6 +252,7 @@ BiteResult BiteMirror(void* mirror, uint8_t ownerSlot, const coop::net::HookStat
             "thrown=%d -- the constraint runs here, against the owner's puppet",
             (unsigned)ownerSlot, (unsigned)p.seq, key.c_str(), how, p.biteEid, compName.c_str(),
             head.X, head.Y, head.Z, thrown ? 1 : 0);
+    coop::module_hand::NoteClient(actor);
     return BiteResult::Tied;
 }
 

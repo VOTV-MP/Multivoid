@@ -30,6 +30,7 @@
 #include "coop/props/prop_drive_join.h"    // Owe: what a constraint ties to a prop the host takes joins its drive
 #include "coop/props/prop_drive_stream.h"  // IsParked: a parent a stream moves is not claimed
 #include "coop/props/prop_hold_claim.h"    // AdmitLocalGrab, IsOwnHoldRefused: one hold per keyed prop
+#include "coop/props/module_hand.h"        // NoteHost: the host takes a desk module up
 #include "coop/props/prop_syncer.h"        // Claim: a dragged swinger's parent prop
 #include "coop/props/prop_throw.h"        // ThrowSeqFor: a release of a prop the game's throw launched
 #include "coop/props/prop_wire_parity.h"  // PhysFlagsOf, the flags a release carries
@@ -558,6 +559,7 @@ void Tick(coop::net::Session& session, void* local, void* controller) {
         if (heldActor != g_lastHeldProp.Raw()) {
             static const bool s_handOff = coop::config::ResolveEnum(coop::config_registry::rows::constraint_join_off) == "hand";
             if (!s_handOff) coop::prop_drive_join::Owe(heldActor, "host hand");  // host only; once per take; red arm: constraint_join_off
+            if (session.role() == coop::net::Role::Host) coop::module_hand::NoteHost(heldActor);
             // A swinger let go and still coasting (or held) when another item is taken: its release goes
             // out now, with its own hold's generation, key and eid, before this edge replaces them.
             if (g_heldSwinger && g_lastHeldProp.Raw()) SendHeldRelease(session);

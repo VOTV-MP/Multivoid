@@ -1,12 +1,14 @@
-// coop/world/explosion_recipe_selftest.cpp -- the un-gated selftest of the explosion recipe table, run
-// once per process (shape: coop/player/hand_history_selftest.cpp). No engine and no wire: a source
-// whose numbers are off, or a level that is not clamped, lets a request blast with parameters its
-// Blueprint never uses.
+// coop/world/explosion_recipe_selftest.cpp -- the un-gated selftest of the explosion recipe table and of the
+// request's format check for the desk, run once per process (shape: coop/player/hand_history_selftest.cpp).
+// No engine and nothing sent: a source whose numbers are off, or a level that is not clamped, lets a request
+// blast with parameters its Blueprint never uses.
 //
 // Red arm: with the dev row selftest_break_explosion_recipe the player's rows read the unclamped
 // level, so the clamp checks must fail and the run must fail.
 
 #include "coop/world/explosion_recipe.h"
+
+#include "explosion_request_internal.h"  // co-located private header: RequestWellFormed
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -41,20 +43,20 @@ struct Leveler {
 
 void RunSrcClass(Tally& check) {
     bool roundTrip = true;
-    for (uint8_t c = 1; c <= 7; ++c) {
+    for (uint8_t c = 1; c <= 8; ++c) {
         const Kind k = KindOfSrcClass(c);
         roundTrip = roundTrip && k != Kind::None && SrcClassOf(k) == c;
     }
-    check(roundTrip, "srcClass: a value 1-7 does not round-trip");
+    check(roundTrip, "srcClass: a value 1-8 does not round-trip");
     check(KindOfSrcClass(0) == Kind::None, "srcClass: 0 does not map to None");
-    check(KindOfSrcClass(8) == Kind::None, "srcClass: 8 does not map to None");
+    check(KindOfSrcClass(9) == Kind::None, "srcClass: 9 does not map to None");
     check(KindOfSrcClass(255) == Kind::None, "srcClass: 255 does not map to None");
     check(SrcClassOf(Kind::None) == 0, "srcClass: None does not map to 0");
 }
 
 void RunNames(Tally& check) {
     bool named = true;
-    for (uint8_t c = 1; c <= 7; ++c) {
+    for (uint8_t c = 1; c <= 8; ++c) {
         named = named && ue_wrap::explosion_source::ClassName(KindOfSrcClass(c)) != nullptr;
     }
     check(named, "class name: a kind has no class name");
@@ -68,12 +70,13 @@ void RunClamp(Tally& check, const Leveler& level) {
     check(Near(level(250.0f), 200.0f), "clamp: 250 is not cut to 200");
 }
 
-bool Row(Kind k, float force, float damage, float radius) {
+bool Row(Kind k, float force, float damage, float radius, float scaleWant = 1.0f) {
     Params p{};
     float scale[3];
     RecipeFor(k, 0.0f, p, scale);
     return Near(p.force, force) && Near(p.damage, damage) && Near(p.radius, radius) && Near(p.fireStrength, 0.0f) &&
-           Near(p.fireFuel, 0.0f) && Near(scale[0], 1.0f) && Near(scale[1], 1.0f) && Near(scale[2], 1.0f);
+           Near(p.fireFuel, 0.0f) && Near(scale[0], scaleWant) && Near(scale[1], scaleWant) &&
+           Near(scale[2], scaleWant);
 }
 
 void RunRows(Tally& check) {
@@ -83,6 +86,22 @@ void RunRows(Tally& check) {
     check(Row(Kind::Pipebomb, 2500, 100, 1500), "row: pipe bomb");
     check(Row(Kind::PoopGrenade, 2000, 25, 1000), "row: poop grenade");
     check(Row(Kind::SoapGrenade, 2000, 25, 1000), "row: soap grenade");
+    check(Row(Kind::Desk, 1000, 5, 200, 0.5f), "row: desk");
+}
+
+// A desk's request with `level`, as `kind`.
+bool DeskRequest(RequestKind kind, float level) {
+    coop::net::ExplosionRequestPayload p{};
+    p.kind = static_cast<uint8_t>(kind);
+    p.srcClass = SrcClassOf(Kind::Desk);
+    p.pillLevel = level;
+    return coop::explosion_request::detail::RequestWellFormed(p);
+}
+
+void RunDeskRequest(Tally& check) {
+    check(DeskRequest(RequestKind::Self, 0.0f), "request: the desk's self blast is refused");
+    check(!DeskRequest(RequestKind::Self, 50.0f), "request: a desk with a pill level is taken");
+    check(!DeskRequest(RequestKind::Hand, 0.0f), "request: a desk as a hand blast is taken");
 }
 
 void RunDefaults(Tally& check) {
@@ -121,6 +140,7 @@ bool RunSelftestBody() {
     RunNames(check);
     RunClamp(check, level);
     RunRows(check);
+    RunDeskRequest(check);
     RunDefaults(check);
     RunPlayer(check, level);
     if (check.pass == check.total) {

@@ -424,13 +424,11 @@ registry recycled that id. `[V]`
 
 ## Explosions
 
-- **Birth.** The host's own game spawns every explosion that exists: its capture watch on `explosion_C`'s
-  begin-play reads the class, the transform and the blast parameters. A client's game spawns none: the
-  deferred-spawn post nulls the result of every explosion birth and destroys the actor by a posted task
-  (`coop/world/explosion_sync`). `[V]`
-- **Identity: none.** No element, key or id is made for an explosion. The one name the wire carries is the
-  actor the blast must not hurt, as an element id or a server box's id, so a copy spares the same actor
-  the host's did. `[V]`
+- **Birth.** The host's own game spawns every explosion that exists: its capture watch on `explosion_C`'s begin-play
+  reads the class, the transform and the blast parameters. A client's game spawns none: the deferred-spawn post nulls the
+  result of every explosion birth and destroys the actor by a posted task (`coop/world/explosion_sync`). `[V]`
+- **Identity: none.** No element, key or id is made for an explosion. The one name the wire carries is the actor the blast
+  must not hurt, as an element id or a server box's id, so a copy spares the same actor the host's did. `[V]`
 - **Expression: the host's spawn, fanned out.** The capture is sent as `ExplosionSpawn` to every
   world-ready client, and each spawns its own copy natively at the host's place inside the lane's own spawn
   scope, which the birth seam leaves alone. What a copy may still move is
@@ -443,6 +441,9 @@ registry recycled that id. `[V]`
   is the client's hand view, the point read from the hand item) and SELF (the client's gasoline-pilled body: no point on the
   wire, the host blasts at the sender's puppet with the pill level). A request has no identity of its own: a shot is the shots
   judge's record (its ring of 128) until its blast spends it, its life ends or the ring's cap evicts it. `[V]`
+  SELF also carries the desk's cold swap blast at a player (no point and no pill level), which the host performs while its
+  own desk is on. At a desk that is on, the host cancels its own plug of a module that a guest holds, syncs or moved last
+  (`coop/props/module_hand`); a guest's game asks only for what its own player does at a slot. `[?]`
 - **An ATV a client syncs.** The ATV's own `explode` runs on its syncer's copy, which ejects the driver and
   spawns a blast that the client's birth seam dissolves; the client sends `AtvExplodeRequest` (the ATV's key and
   whether the story event's trap fell in that frame), and the host judges that the sender is the ATV's syncer
@@ -450,10 +451,9 @@ registry recycled that id. `[V]`
   (`coop/world/explosion_request_atv`), which the capture above carries. The ATV is blown until its syncer's
   health is back at 0 or above, the game's own re-arm. A host-synced ATV's death runs natively and needs no
   request. `[?]`
-- **Not requested here.** Every other source (a prop broken, a device run, a prop lit) is its trigger's lane, whose
-  host copy explodes natively and so reaches the capture; a break by its author is asked of the host
-  (`coop/props/container_break`). A projectile of the client's with no shot sent is not requested and is counted.
-  `[V]`
+- **Not requested here.** Every other source (a prop broken, a device run but the desk's, a prop lit) is its trigger's
+  lane, whose host copy explodes natively and so reaches the capture; a break by its author is asked of the host
+  (`coop/props/container_break`). A projectile of the client's with no shot sent is not requested and is counted. `[V]`
 - **A cord a player plugs.** A cord's link (its prop's `socket`, the cord's `socket`, the socket's `cord`) is
   the host's: a client's own press and release run the game's verbs, and their outcome goes to the host as a
   `CordLinkState` claim (`coop/interactables/cord_sync`); the host checks the sender, reach and its own drag, applies

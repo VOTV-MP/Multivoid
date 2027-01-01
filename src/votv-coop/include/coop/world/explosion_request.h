@@ -4,8 +4,8 @@
 // the ShotReport the client's gun body sent (coop/shots): the shot is judged there, the blast here. An ATV the client
 // syncs that exploded (explosion_request_atv.cpp) is its own kind, AtvExplodeRequest.
 //   - CLIENT (explosion_request_client.cpp): the dissolved birth of an explosion whose source the player owns (a
-//     projectile, a grenade, the pilled body, an ATV) is its request. A projectile's goes through the shots outbox, behind
-//     its shot's report; the outbox tells this lane, through hooks, what became of each.
+//     projectile, a grenade, the pilled body, a desk's blast over a module, an ATV) is its request. A projectile's goes
+//     through the shots outbox, behind its shot's report; the outbox tells this lane, through hooks, what became of each.
 //   - HOST: each is checked strictly -- length, the source classes the game's Blueprints produce, a shot number in
 //     1..0xFFFF, finite floats, a field the kind does not use zero -- and queued on its sender's slot, then judged one
 //     per token of its queue's own bucket (explosion_request_host.cpp; an ATV's sender must be its syncer) and spawned
@@ -31,14 +31,14 @@ enum class Refusal : uint8_t {
     Malformed, QueueFull, NotWorldReady,
     UnknownShot, Reach, NoExplosive, HandBound, NoPuppet, PuppetDead,
     Unresolved, SpawnFailed,
-    NotSyncer, Blown, UnknownAtv, NoTp,
+    NotSyncer, Blown, UnknownAtv, NoTp, NotHot,
     Count
 };
 
 // Snake case: "malformed", "queue_full", "not_world_ready", "unknown_shot", "reach", "no_explosive", "hand_bound",
-// "no_puppet", "puppet_dead", "unresolved", "spawn_failed", "not_syncer", "blown", "unknown_atv", "no_tp".
+// "no_puppet", "puppet_dead", "unresolved", "spawn_failed", "not_syncer", "blown", "unknown_atv", "no_tp", "not_hot".
 // unknown_shot: a projectile's request named a shot that was never judged, was refused, is past its life, was evicted, or
-// has blasted already.
+// has blasted already. not_hot: the desk's blast was asked for while the host's own desk is not on.
 const char* RefusalName(Refusal r);
 
 // What this process's half of the lane has counted since the session began. The per-kind arrays are indexed by the

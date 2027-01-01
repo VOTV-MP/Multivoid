@@ -5,6 +5,7 @@
 
 #include "explosion_request_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/interactables/physmods_panels.h"  // DeskHot
 #include "coop/net/peer_lag.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_history.h"
@@ -170,7 +171,8 @@ Served JudgeBody(uint8_t slot, Slot&, const RequestItem& it) {
     coop::RemotePlayer* rp = nullptr;
 
     // MTA marks no player's explosion once and checks no weapon (CGame.cpp:2831-2932); here a hand blast needs its
-    // explosive in the hand within its fuse, and a self blast needs a living puppet and the bucket's pace.
+    // explosive in the hand within its fuse, and a self blast needs a living puppet and the bucket's pace; the desk's
+    // also needs the host's desk on.
     if (p.kind == static_cast<uint8_t>(RC::RequestKind::Hand)) {
         const uint64_t fuse = src == XS::Kind::Pipebomb ? kPipebombFuseMs : kGrenadeFuseMs;
         if (!coop::hand_history::HeldWithin(slot, XS::ClassName(src), fuse + kFuseSlackMs, it.recvMs)) {
@@ -199,6 +201,11 @@ Served JudgeBody(uint8_t slot, Slot&, const RequestItem& it) {
         // The same alive test as the hit judge (Registry::LifeOf).
         if (coop::players::Registry::Get().LifeOf(slot) != coop::players::PuppetLife::Alive) {
             Refuse(slot, Refusal::PuppetDead);
+            return Served::Done;
+        }
+        // No reach test for the desk: the game blasts at the player however far a thrown module flew.
+        if (src == XS::Kind::Desk && !coop::physmods_panels::DeskHot()) {
+            Refuse(slot, Refusal::NotHot);
             return Served::Done;
         }
         const float loc[3] = {at.X, at.Y, at.Z};

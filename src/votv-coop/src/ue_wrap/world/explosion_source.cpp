@@ -6,13 +6,14 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/desk/comp_pane.h"  // kDeskClass
 
 namespace ue_wrap::explosion_source {
 namespace {
 
-// The seven kinds that name a class, as indices 0..6 (Kind::None is 0 in the enum, so a kind's slot is its value
+// The eight kinds that name a class, as indices 0..7 (Kind::None is 0 in the enum, so a kind's slot is its value
 // less one).
-constexpr int kCount = static_cast<int>(Kind::SoapGrenade);
+constexpr int kCount = static_cast<int>(Kind::Desk);
 
 void*    g_cls[kCount] = {};
 uint64_t g_unlistVersion = ~0ull;
@@ -45,6 +46,7 @@ const wchar_t* ClassName(Kind k) {
         case Kind::Player:      return L"mainPlayer_C";
         case Kind::PoopGrenade: return L"prop_grenade_poop_C";
         case Kind::SoapGrenade: return L"prop_grenade_soap_C";
+        case Kind::Desk:        return comp_pane::kDeskClass;
         case Kind::None:        break;
     }
     return nullptr;
