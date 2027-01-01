@@ -309,7 +309,7 @@ void HostTick(N::Session& s, Arm arm) {
         std::string hit;
         if (!DC::SeenRestOf("htool c1 hit=", &hit)) break;
         if (hit != "1")
-            return End(RV::Outcome::Invalid, "the client's hit did not run: it no longer synced the gun, or the gun was not ready to fire");
+            return End(RV::Outcome::Invalid, "the client's hit did not run: " + hit);
         // The client's ask left ahead of its word on the same lane, so the host has fired by now or refused.
         const HT::Counts now = HT::GetCounts();
         if (now.asked == g_base.asked &&
@@ -524,20 +524,20 @@ void HostTick(N::Session& s, Arm arm) {
 }
 
 // ---- THE THROW ARM, CLIENT ----
-// Whether a hard hit would fire `gun` now.
-bool Ready(void* gun) {
-    bool fired = true;
-    float wait = 1.f;
-    return AG::ReadFired(gun, fired) && !fired && AG::ReadReload(gun, wait) && wait <= 0.f;
+// The seconds `gun` still waits before a hit can fire it: a copy's landing, which fires nothing, starts that wait too.
+float WaitOf(void* gun) {
+    float wait = 0.f;
+    return AG::ReadReload(gun, wait) ? wait : 0.f;
 }
 
 // The gun's own hard hit, run as its mesh's hit event with an impulse well past its threshold. Whether the gun took it: its
 // hit path starts the wait after its fire.
-bool HardHit(void* gun) {
+const char* HardHit(void* gun) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gun), kHitFn));
-    float wait = 0.f;
+    bool fired = true;
+    if (!AG::ReadFired(gun, fired) || fired) return "0, it had fired already";
     return f.valid() && f.Set<FVector>(L"NormalImpulse", FVector{50000.f, 0.f, 0.f}) && ue_wrap::Call(gun, f) &&
-           AG::ReadReload(gun, wait) && wait > 0.f;
+                   WaitOf(gun) > 0.f ? "1" : "0, the gun did not take it";
 }
 
 // A walk away from `gun`: behind its fire arrow (its own forward) first, then turned.
@@ -583,8 +583,8 @@ void LooseClientTick(void* player) {
         }
         return;
     case Step::LooseFire:
-        if (!DC::SeenHas("htool hit")) return;
-        DC::Say(std::string("htool c1 hit=") + (syncing && Ready(gun) && HardHit(gun) ? "1" : "0"));
+        if (!DC::SeenHas("htool hit") || (syncing && WaitOf(gun) > 0.f)) return;
+        DC::Say(std::string("htool c1 hit=") + (syncing ? HardHit(gun) : "0, it no longer synced the gun"));
         Next(Step::Done);
         return;
     default:
