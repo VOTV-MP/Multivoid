@@ -676,7 +676,10 @@ void OnConsumedIntent(const coop::net::RoachConsumedPayload& payload, int sender
         UE_LOGW("roach_sync: RoachConsumed from slot=%d (not a client) -- dropping", senderPeerSlot);
         return;
     }
-    if (payload.husk > 1 || payload._pad[0] || payload._pad[1] || payload._pad[2]) return;
+    if (payload.husk > 1 || payload._pad[0] || payload._pad[1] || payload._pad[2]) {
+        UE_LOGW("roach_sync: malformed RoachConsumed, slot %d, husk %u -- dropping", senderPeerSlot, payload.husk);
+        return;
+    }
     ResolvePass();
     if (!Resolved()) return;
     void* master = Master();

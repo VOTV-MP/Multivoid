@@ -16,6 +16,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_echo_suppress.h"  // IsMirrorSpawn: a husk that came as the host's copy
 #include "coop/session/host_world_settle.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/net_pump.h"
@@ -105,9 +106,10 @@ bool ClientJoined() {
     });
 }
 
-// The dead roaches lying here, and the longest-lived one's lifespan.
+// The dead roaches lying here, how many of them are copies of another peer's, and the longest-lived one's lifespan.
 struct Husks {
     int count = 0;
+    int copies = 0;
     float lifeS = 0.f;
 };
 float LifeSpanLeft(void* actor) {
@@ -125,6 +127,7 @@ Husks ReadHusks() {
             if (!ue_wrap::reflection::IsLive(o)) return;
             Husks& to = *static_cast<Husks*>(ctx);
             ++to.count;
+            if (coop::prop_echo_suppress::IsMirrorSpawn(o)) ++to.copies;
             to.lifeS = (std::max)(to.lifeS, LifeSpanLeft(o));
         },
         &h);
@@ -470,11 +473,11 @@ void RunClientStomp(const char* tag) {
     RS::DevReading base, after;
     uint32_t asked0 = 0, asked1 = 0;
     bool stepped = false;
-    int husks0 = 0, husks = 0;
+    Husks husks0, husks;
     OnGT([&] {
         base = RS::DevRead();
         asked0 = coop::roach_consume::DevAsksSent();
-        husks0 = ReadHusks().count;
+        husks0 = ReadHusks();
         stepped = coop::roach_consume::DevStomp(coop::players::Registry::Get().Local());
         asked1 = coop::roach_consume::DevAsksSent();
         after = RS::DevRead();
@@ -512,15 +515,16 @@ void RunClientStomp(const char* tag) {
                 r.rebuilds - base.rebuilds, asked2 - asked0, seen ? "had fallen" : "had not fallen");
         return;
     }
-    // Two snapshots after the step, so a husk of this client's own has long been listed beside the host's.
-    if (!WaitGT("the host's husk of the crushed roach on this client", kStepSec, [&] {
-            husks = ReadHusks().count;
-            return husks > husks0;
+    // Judged once the host's husk is here as a copy; one of this client's own is born at its step, long before.
+    if (!WaitGT("the host's husk of the crushed roach on this client as a copy", kStepSec, [&] {
+            husks = ReadHusks();
+            return husks.copies > husks0.copies;
         }))
         return;
-    if (husks != husks0 + 1) {
+    if (husks.count != husks0.count + 1) {
         PS::Mark("client_done", "F");
-        RV::Say(tag, RV::Outcome::Fail, "the roach the client crushed left %d husks there, not the host's alone", husks - husks0);
+        RV::Say(tag, RV::Outcome::Fail, "the roach the client crushed left %d husks there, not the host's alone",
+                husks.count - husks0.count);
         return;
     }
     PS::Mark("client_done", "P");
