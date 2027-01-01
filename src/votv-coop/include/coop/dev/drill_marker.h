@@ -109,6 +109,7 @@ enum class Tag : uint16_t {
     kDropper = 107,       // the saucer drill: the host's mark behind what a returning guest is told
     kMadness = 108,       // the combat event's drill: the host's mark behind a guest's shots, and the guest's back
     kArirRep = 109,      // the reputation drill: the host's marker behind what a guest is then asked for
+    kOwnRoll = 99,       // the own-roll drill: the host's mark behind each of its acts, and the one that ends a guest's walk or spray
     kCount = 110,
 };
 

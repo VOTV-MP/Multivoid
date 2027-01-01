@@ -2,8 +2,8 @@
 // input reaches it: the pocket, the take-out from the inventory, the hand's pickup and throw. A private header of
 // coop/dev/drive_drill.cpp, coop/dev/throw_drill.cpp, coop/dev/prop_act_drill_client.cpp,
 // coop/dev/explosion_drill_source.cpp, coop/dev/item_contents_drill_refile.cpp, coop/dev/carried_drill_client.cpp,
-// coop/dev/self_end_drill_acts.cpp, coop/dev/velocity_stick_drill.cpp and coop/dev/hand_tool_drill.cpp (src tree, not
-// include/).
+// coop/dev/self_end_drill_acts.cpp, coop/dev/velocity_stick_drill.cpp, coop/dev/hand_tool_drill.cpp and
+// coop/dev/own_roll_drill_guest.cpp (src tree, not include/).
 
 #pragma once
 

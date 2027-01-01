@@ -42,4 +42,10 @@ bool OnCue(const coop::net::EventCuePayload& p);
 // record is kept past the session's end: what such a copy bears stays the host's to bring.
 bool IsEndingCopy(void* source);
 
+// [dev] The drill's counters, since the process began. Game thread.
+namespace dev {
+uint32_t RefusedTouches();  // CLIENT: this player's touches refused on its copy
+uint32_t EndedByItself();   // CLIENT: copies whose own ending removed them
+}  // namespace dev
+
 }  // namespace coop::greenfire_sync

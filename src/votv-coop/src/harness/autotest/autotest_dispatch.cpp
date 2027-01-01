@@ -50,6 +50,7 @@
 #include "coop/dev/skins_screen_drill.h"
 #include "coop/dev/catalog_drill.h"
 #include "coop/dev/hexpillar_drill.h"
+#include "coop/dev/own_roll_drill.h"
 #include "coop/dev/server_skin_drill.h"
 #include "coop/dev/wisp_drill.h"
 #include "coop/dev/dish_server_drill.h"
@@ -437,6 +438,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
                 &coop::dev::guest_act_sound_drill::Thread, role);
     // The basalt pillars: dug, grown, struck and joined.
     SpawnIfEnum(coop::config_registry::rows::hexpillar_drill, "hexpillar drill", &coop::dev::hexpillar_drill::Thread, role);
+    // The level's own rolls and the green fire, on both games.
+    SpawnIfEnum(coop::config_registry::rows::own_roll_drill, "own roll drill", &coop::dev::own_roll_drill::Thread, role);
     // The ghost car: one for every player, and its hit reaches the player it hit.
     SpawnIfEnum(coop::config_registry::rows::ghost_car_drill, "ghost car drill", &coop::dev::ghost_car_drill::Thread, role);
     // Wolfgang: its body, its hunt, a cave of the guest's own, its young and its end.

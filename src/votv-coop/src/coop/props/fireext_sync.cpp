@@ -213,6 +213,7 @@ struct Spray {
 };
 Spray g_spray[N::kMaxPeers];
 uint32_t g_rays[N::kMaxPeers] = {};  // the rays this peer cast for a slot's spray, logged as it ends
+uint32_t g_raysCast[N::kMaxPeers] = {};  // [dev] the same rays, never reset: a drill counts from its own mark
 // This peer's own hand's spray, as its `fire` last left it, and the hand actor it was read from: a latch of a hand that
 // is gone or another says nothing of the one in hand. Kept with or without a session and across one: a host that sprays
 // before any client connects still owes a joiner its spray, and its release to everyone.
@@ -295,7 +296,9 @@ void CastRays() {
         const float k = len > 1e-3f ? scatter(Rng()) / len : 0.f;
         const ue_wrap::FVector end{eye.X + dir.X * kRayLengthCm + r.X * k, eye.Y + dir.Y * kRayLengthCm + r.Y * k,
                                    eye.Z + dir.Z * kRayLengthCm + r.Z * k};
-        if (FX::CastExtinguishRay(mirror, eye, end, radius(Rng()))) ++g_rays[s];
+        if (!FX::CastExtinguishRay(mirror, eye, end, radius(Rng()))) continue;
+        ++g_rays[s];
+        ++g_raysCast[s];
     }
 }
 
@@ -605,6 +608,10 @@ Applied LastThrustApplied(uint32_t eid) {
 }
 
 bool SprayToldOn(uint8_t slot) { return slot < N::kMaxPeers && g_spray[slot].on; }
+
+namespace dev {
+uint32_t RaysCast(uint8_t slot) { return slot < N::kMaxPeers ? g_raysCast[slot] : 0; }
+}  // namespace dev
 
 bool ThrustWaits(uint32_t eid) { return eid != 0 && PendingOf(eid) != nullptr; }
 

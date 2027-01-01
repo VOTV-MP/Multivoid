@@ -75,6 +75,11 @@ bool SprayToldOn(uint8_t slot);
 bool ThrustWaits(uint32_t eid);
 float HostSprayCount(uint8_t slot);
 
+namespace dev {
+// HOST, a drill's: the extinguishing rays cast from `slot`'s puppet since the process began. Game thread.
+uint32_t RaysCast(uint8_t slot);
+}  // namespace dev
+
 // A peer left: its spray ends here and, on the host, is said off to everyone; its tallies are printed.
 void OnPeerLeft(uint8_t slot);
 

@@ -59,6 +59,7 @@ bool g_endSubscribed = false;
 int32_t g_before = -1;        // HOST: the touches left as the running extinguishFire found them
 bool g_ourTouch = false;      // CLIENT: the touch running now is this lane's own
 uint32_t g_refused = 0;       // CLIENT: this player's touches refused on its copy
+uint32_t g_endedByItself = 0; // CLIENT: copies whose own ending removed them
 std::unordered_map<uint32_t, int32_t> g_held;  // CLIENT: the lowest count of a copy not made yet
 std::vector<Ending> g_ending;                  // CLIENT
 
@@ -106,6 +107,7 @@ void OnFireEnd(const EL::death_seam::ActorEnd& end) {
     for (auto it = g_ending.begin(); it != g_ending.end(); ++it) {
         if (it->fire.Slot() != end.slot) continue;
         g_ending.erase(it);
+        ++g_endedByItself;
         UE_LOGI("greenfire_sync: the copy %p has ended by its own ending", end.actor);
         return;
     }
@@ -229,5 +231,10 @@ bool IsEndingCopy(void* source) {
         if (e.fire.Is(source)) return true;
     return false;
 }
+
+namespace dev {
+uint32_t RefusedTouches() { return g_refused; }
+uint32_t EndedByItself() { return g_endedByItself; }
+}  // namespace dev
 
 }  // namespace coop::greenfire_sync
