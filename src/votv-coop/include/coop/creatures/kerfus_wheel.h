@@ -5,11 +5,15 @@
 
 #pragma once
 
+#include <cstdint>
+
 namespace coop::kerfus_wheel {
 
 // One Kerfus's tick, on the host and on a client (kerfus_state, kerfus_brain).
+// On the tick: the physics step leaves the wheel behind and nothing announces it.
 void OnTick(void* kerfus);
 
-bool Red(const char* arm);  // [dev] kerfus_wheel_red
+enum class Red : uint8_t { Off, Hold, Seat };  // [dev] kerfus_wheel_red
+bool Is(Red arm);                              // whether the row names `arm`; it is read once
 
 }  // namespace coop::kerfus_wheel

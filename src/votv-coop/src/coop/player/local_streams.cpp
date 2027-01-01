@@ -519,7 +519,7 @@ void Tick(coop::net::Session& session, void* local, void* controller) {
     // A Kerfus taken by its wheel is the Kerfus taken: the wheel is this machine's own actor and has no identity on the
     // wire, and the body hangs on it, so the body's pose and release are the hold's.
     const bool grabbed = heldActor && heldActor == gs.grabbingActor;
-    if (void* const body = grabbed && !kerfus_wheel::Red("hold") ? ue_wrap::kerfus::BodyOfWheel(heldActor) : nullptr)
+    if (void* const body = grabbed && !kerfus_wheel::Is(kerfus_wheel::Red::Hold) ? ue_wrap::kerfus::BodyOfWheel(heldActor) : nullptr)
         heldActor = body;
     // The garbage-pickup probe (ini garbage_pickup_probe=1): which of grabbing_actor and
     // holding_actor a clump pickup sets, plus the held class, key and keyed verdict; while

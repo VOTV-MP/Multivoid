@@ -21,13 +21,16 @@ unsigned g_seated = 0;
 
 }  // namespace
 
-bool Red(const char* arm) {
-    static const std::string s_arm = coop::config::ResolveEnum(coop::config_registry::rows::kerfus_wheel_red);
+bool Is(Red arm) {
+    static const Red s_arm = [] {
+        const std::string v = coop::config::ResolveEnum(coop::config_registry::rows::kerfus_wheel_red);
+        return v == "hold" ? Red::Hold : v == "seat" ? Red::Seat : Red::Off;
+    }();
     return s_arm == arm;
 }
 
 void OnTick(void* kerfus) {
-    if (!kerfus || Red("seat")) return;
+    if (!kerfus || Is(Red::Seat)) return;
     void* const me = coop::players::Registry::Get().Local();
     if (me && ue_wrap::engine::IsMainPlayerGrabbing(me, kerfus)) return;  // the hand drags it: the game's own physics
     if (!ue_wrap::kerfus::SeatWheel(kerfus, kFarCm)) return;
