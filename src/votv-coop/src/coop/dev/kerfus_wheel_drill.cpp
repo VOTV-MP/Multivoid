@@ -23,6 +23,7 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 
 #include <windows.h>
@@ -49,9 +50,11 @@ namespace TU  = coop::dev::drill_turns;
 namespace UK  = ue_wrap::kerfus;
 using ue_wrap::FVector;
 
-constexpr FVector kField{-37695.f, 69978.f, 6470.f};  // where a new guest stands, open ground
 constexpr float   kWalkCm = 400.f;
-constexpr float   kWalkRiseCm = 120.f;   // the walk's goal is this much higher: on its level flat or up the slope
+constexpr int     kBearings = 16;        // the ways looked at for a walk with the wheel
+constexpr float   kRoomBallCm = 45.f;    // a player's width, swept along a way
+constexpr float   kRoomUpCm = 90.f;      // the sweep's height, and a player's centre, above the ground
+constexpr float   kGroundCm = 600.f;     // how far down the ground at a way's end is looked for
 constexpr float   kWalkReachCm = 50.f;
 constexpr int     kWalkS = 60;
 constexpr float   kStandCm = 150.f;      // the ring of stands a take is made from
@@ -131,6 +134,44 @@ bool Walked(const FVector& to, int seconds, bool carry, void* k) {
     return walk->state.load() == 1;
 }
 
+// The way a walk with the wheel takes: where no static thing stands from the Kerfus to the walk's end, and the ground there
+// is the nearest to its level.
+struct Way {
+    bool    found = false;
+    float   x = 0.f, y = 0.f;
+    float   rise = 0.f;
+    FVector to{};
+};
+Way g_way;   // the drill's own thread, or the game thread while that one waits
+
+// Game thread.
+Way FindWay(void* k) {
+    static constexpr uint8_t kStatic[] = {0};   // WorldStatic
+    namespace T = ue_wrap::trace;
+    Way best;
+    FVector at{};
+    if (!k || !E::TryGetActorLocation(k, at)) return best;
+    const FVector from{at.X, at.Y, at.Z + kRoomUpCm};
+    for (int i = 0; i < kBearings; ++i) {
+        const float a = 6.2831853f * static_cast<float>(i) / kBearings;
+        Way w;
+        w.x = std::cos(a);
+        w.y = std::sin(a);
+        const float cm = kStandCm + kWalkCm;
+        const FVector end{from.X + w.x * cm, from.Y + w.y * cm, from.Z};
+        T::Hit wall{}, ground{};
+        if (!T::SphereHitForObjects(k, from, end, kRoomBallCm, kStatic, 1, nullptr, 0, &wall) || wall.blocked) continue;
+        if (!T::LineHitForObjects(k, end, FVector{end.X, end.Y, end.Z - kGroundCm}, kStatic, 1, nullptr, 0, &ground) ||
+            !ground.blocked)
+            continue;
+        w.rise = std::fabs(ground.point.Z - at.Z);
+        w.to = FVector{end.X, end.Y, ground.point.Z + kRoomUpCm};
+        w.found = true;
+        if (!best.found || w.rise < best.rise) best = w;
+    }
+    return best;
+}
+
 // This player walks to a stand beside `k` and takes it by its wheel. Empty when the hand has it, or why not.
 std::string Take(void* k) {
     // The director's reachable points of a ring about the Kerfus; the farthest along the walk with the wheel goes
@@ -140,6 +181,7 @@ std::string Take(void* k) {
     std::string trace;
     TU::OnGT([&] {
         FVector at{};
+        g_way = FindWay(k);
         if (k && E::TryGetActorLocation(k, at))
             stands = DR::ReachableStandpoints(Me(), at, kStandCm, kStandPoints, kWalkReachCm, &at.Z, &trace);
     });
@@ -147,7 +189,12 @@ std::string Take(void* k) {
         UE_LOGW("kerfus_wheel: no stand: %s", trace.c_str());
         return "no route reaches a stand beside the Kerfus";
     }
-    std::stable_sort(stands.begin(), stands.end(), [](const FVector& a, const FVector& b) { return a.Y > b.Y; });
+    if (g_way.found)
+        UE_LOGI("kerfus_wheel: the way with the wheel leads to (%.0f, %.0f, %.0f), its ground %.0f cm off the Kerfus's "
+                "level", g_way.to.X, g_way.to.Y, g_way.to.Z, g_way.rise);
+    std::stable_sort(stands.begin(), stands.end(), [](const FVector& a, const FVector& b) {
+        return a.X * g_way.x + a.Y * g_way.y > b.X * g_way.x + b.Y * g_way.y;
+    });
     bool there = false;
     for (size_t i = 0; !there && i < stands.size() && i < kStandTries; ++i)
         there = Walked(stands[i], kStandS, false, k);
@@ -161,14 +208,10 @@ std::string Take(void* k) {
     return held ? "" : "the wheel was not taken";
 }
 
-// Walks kWalkCm with the wheel in the hand, a straight walk of the director. Empty when it arrived, or why not.
+// Walks the way Take found with the wheel in the hand, a straight walk of the director. Empty when it arrived, or why not.
 std::string Walk(void* k) {
-    FVector at{};
-    bool read = false;
-    TU::OnGT([&] { read = E::TryGetActorLocation(Me(), at); });
-    if (!read) return "the player's place did not read";
-    const FVector to{at.X, at.Y + kWalkCm, at.Z + kWalkRiseCm};
-    return Walked(to, kWalkS, true, k) ? "" : "the walk with the wheel did not arrive";
+    if (!g_way.found) return "no way without a wall leads from the Kerfus";
+    return Walked(g_way.to, kWalkS, true, k) ? "" : "the walk with the wheel did not arrive";
 }
 
 // This player takes `k` by its wheel and walks kWalkCm with it. Empty when the hand has it at the end, or why not.
@@ -392,7 +435,6 @@ void Lead() {
     TU::OnGT([] {
         // The game may take a drill's step for a clip through the world, and take the player off to another map.
         coop::config::SetValue(coop::config_registry::rows::world_backrooms, "0");
-        E::SetActorLocation(Me(), FVector{kField.X - 600.f, kField.Y, kField.Z});
     });
     if (!DS::GuestAlive()) return;
     TU::Asked("guard", 30);
