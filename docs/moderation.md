@@ -31,8 +31,8 @@ name and reason the close carries apart. `[?]` Beside the ban check, the accept 
 connections one address may open in a window (sixteen per thirty seconds by default, a host
 setting), the shape of MTA's join-flood protection (`coop/net/connect_history`).
 
-The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate` -- which the Players page runs for the host, as it does `/mute` and `/unmute`
-([voice-and-chat.md](voice-and-chat.md#the-mute)). A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere` or the two mute commands by a line in the server's permission files
+The host's moderation is a set of commands -- `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/cremate`, `/lightning` -- which the Players page runs for the host, as it does `/mute` and `/unmute`
+([voice-and-chat.md](voice-and-chat.md#the-mute)). A friend can be given `/kick`, `/ban`, `/banid`, `/unban`, `/tp`, `/tphere`, `/lightning` or the two mute commands by a line in the server's permission files
 (`multivoid_servers\<server>\permissions\users\<their player id>.json` in the [mod's folder](install.md#your-files), LuckPerms' format, e.g. `{"permissions": ["multivoid.kick"]}`; a player's id shows when you pick them on the
 Players page's Seen before or Banned tab `[?]`). `/tp <who>` (also `/goto`) takes you to a player, `/tphere <who>` brings one to you; neither works on a player still joining or sitting in a seat, and
 each trusts the position the other game reports, with one test `[?]`: when a friend (not the host) brings somebody, the host looks in its own world at the place the friend's game names. It refuses a
@@ -41,8 +41,8 @@ puts the player on the floor it found; a hollow inside a thin shell passes, for 
 them ("<name> was brought to somebody 12 s ago. Wait 18 s."); a refused bring does not count, and the host has no limit. A command's reason keeps the characters a nickname may hold: invisible and direction-changing ones are dropped, letters written
 right to left stay. A player who has the cheats right (below) has `/tp` and the free camera with it. The host can allow everyone `/tp` with `/mv group default permission set multivoid.tp true`, keep
 it from one player who has the cheats with the same line set `false` on that player, or deny itself a command in a file named by its own id. A player whose file sets `multivoid.kick.exempt`
-(`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`) is safe from a friend. Nobody but the host acts on a moderator: a player whose own file gives kick, ban, mute or the crematorium,
-whatever `default` gives, or to whom another group gives one of these that a player the host said nothing about lacks. A friend's kick, ban, mute, bring or crematorium against such a player, here or
+(`.ban.exempt`, `.tphere.exempt`, `.mute.exempt`, `.lightning.exempt`) is safe from a friend. Nobody but the host acts on a moderator: a player whose own file gives kick, ban, mute or the crematorium,
+whatever `default` gives, or to whom another group gives one of these that a player the host said nothing about lacks. A friend's kick, ban, mute, bring, crematorium or lightning against such a player, here or
 not, is refused: "<name> helps the host run this game: only the host can do that." A right that comes from the `default` group alone protects nobody.
 
 Every mute and ban keeps who made it, and one the host made stays the host's. A friend can neither lift, replace nor shorten it ("The host did this: only the host can change it."); a friend can do all
@@ -63,6 +63,13 @@ the door is left open and the order is never repeated), the cremator would not s
 but the host. It refuses the host, the caller itself, a player who is still joining or not alive, one already on the way, a cremator another trip holds (the refusal names whom it waits for or is busy
 with), and a cremator whose burn volume cannot be watched yet. Other admins holding `multivoid.cremate.notify` are told what was done and how it ended.
 
+`/lightning <who> [count]` strikes a player with the game's own lightning while cheats are on, once or up to ten times, 1.5 s apart, and the Players page has one strike as **Strike with lightning**. The blast hurts whoever stands near, the host and a player safe from being named
+(`.lightning.exempt`, a moderator) included. The
+struck player and every other player read who strikes whom, and the act is recorded. A friend needs the node `multivoid.lightning`, which the cheats right does not give. `[?]`
+
+The host is told, on their own screen alone, when one friend lays out twenty bird nests inside ten minutes (`coop/moderation/host_notice`), and not again for that friend for the next ten. Nobody else
+sees it and nothing is done to the friend; a nest spawned from a menu counts as well, since the drop does not say where it came from. `[?]`
+
 The same files can be edited in game with `/mv`, in LuckPerms' `/lp` shape: `/mv user <who> permission set <node> [true|false]`, `/mv user <who> parent add <group>`,
 `/mv group <name> permission set ...`, `/mv creategroup <name>`, `/mv user <who> info`, `/mv listgroups`, and `/mv reload` after editing a file by hand; `/help` lists them all. The host can run every
 one; a friend runs the ones the host granted (`multivoid.mv.user.permission.set` and its siblings; editing a player who is not online also needs that node's `.offline`), and no friend can take one of
@@ -73,7 +80,7 @@ change is written to the files at once. Every admin action that changes somethin
 notes elsewhere, not as extra keys in a permission file.
 
 For the rights a host usually hands a friend there is one shorter command: `/mv user <who> rights <line> yes|no|default`, with the lines `kick`, `ban`, `mute`, `cremate`, `bring`, `print`,
-`tool-remove`, `tool-change`, `rules` (change the co-op rules), `cheats-switch` (turn cheats on and off for everyone) and `cheats`; `rights run` gives `rules` and the first five, which help run the
+`tool-remove`, `tool-change`, `rules` (change the co-op rules), `cheats-switch` (turn cheats on and off for everyone), `lightning` (strike players with lightning) and `cheats`; `rights run` gives `rules` and the first five, which help run the
 game, and `rights clear` removes the permanent yes entries of all of them. Only the host can use it,
 whatever nodes anyone holds. `<who>` is a number (`#2`) or a full id, never a name: a stranger can take a friend's name. The reply says when a timed,
 group, context or wildcard entry still decides otherwise.
@@ -108,11 +115,11 @@ prop is an ordinary host spawn, expressed to every client by the prop lane; a cr
 
 For a guest the host has picked, under the voice part, and under "Player id" on Seen before, the host's page shows
 "What <name> may do in your game" (`ui/pause_players/pause_players_rights`): a check per line of the rights table
-(`coop/permissions/rights_lines`) in two columns, Running the game (kick, ban, mute, the crematorium, bring) beside In the
+(`coop/permissions/rights_lines`) in two columns, Running the game (kick, ban, mute, the crematorium, bring, the lightning) beside In the
 world (the 3D printer, removing and changing with the tool gun) and Co-op rules (change them, the cheats switch), the cheats row, and two buttons. A check shows what is
 in force for that player, read by their id; a press asks for the other answer through `mv user <who> rights`, writing
 `default` when the answer without the player's own entry is already the wanted one (`coop/permissions/rights_view`).
-"Let them run the game" is pressed twice and gives the first column and the right to change the co-op rules; "Take back what I gave" removes what the host gave
+"Let them run the game" is pressed twice and gives the first column, the lightning excepted, and the right to change the co-op rules; "Take back what I gave" removes what the host gave
 that player for good, the permanent yes entries, cheats included, and leaves a no and the timed, context and wildcard
 entries. The reply line under the page says the outcome, or the command's own lines where a group, a context, a
 wildcard or a timed entry still decides; after a take-back those lines stand in place of "Taken back" and name the
@@ -163,6 +170,6 @@ grant bits, so the rights they were given while away are in force from the join.
 | Concept | Files |
 |---|---|
 | the roster | `coop/player/roster_ledger`, `coop/player/roster` |
-| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
+| moderation | `coop/moderation/moderation`, `coop/moderation/ban_list`, `coop/moderation/seen_players`, `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/moderation/lightning`, `coop/moderation/host_notice`, `coop/moderation/host_notice_core`, `coop/commands/moderation_commands`, `coop/commands/mute_commands` |
 | rights | `coop/permissions/permission_host`, `coop/permissions/rights_lines`, `coop/permissions/rights_view`, `coop/permissions/rights_told`, `coop/commands/mv_rights`, `ui/pause_players/pause_players_rights` |
 | cheats | `coop/cheats/cheat_rights`, `coop/cheats/cheat_request`, `coop/cheats/sandbox_gate` |
