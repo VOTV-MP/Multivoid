@@ -249,3 +249,6 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **An award's points** ([#560](https://github.com/VOTV-MP/Multivoid/pull/560)): a guest's achievement or advancement pays into the shared balance, once per
   save. Kept: the claim, the host's own table and the once. Changed: the list of paid ones is a file of the save's own,
   written once an award is paid. Added: everyone reads who earned it.
+- **A sled, a seat and the physgun** ([#550](https://github.com/VOTV-MP/Multivoid/pull/550)): what a guest rode or held in the beam moved on
+  one screen. Kept: the player who rides or holds it moves it for all. Added: a settling seat can be taken over, and the host lets go when
+  its own ride ends.

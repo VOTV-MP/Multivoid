@@ -224,3 +224,19 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   Added: a snowball grows no faster than the game lets it, and a refused blow leaves the snowman standing.
 - **An arir crate's sparks** ([#533](https://github.com/VOTV-MP/Multivoid/pull/533)): only the one who pressed it saw them. Kept. Changed: they play
   once for that player too.
+- **Wires** ([#571](https://github.com/VOTV-MP/Multivoid/pull/571)): a drawn or cut wire stayed on one screen. Kept: the wire is the host's,
+  and a joiner is told every wire. Added: a guest draws with the wire tool in hand, each end lies on what it is tied to, and a wire drawn
+  from a cut one keeps its hold.
+- **An oil lamp and a TV remote** ([#371](https://github.com/VOTV-MP/Multivoid/pull/371)): a guest's lamp lit on one screen, and the remote
+  was refused from afar. Kept. Changed: a remote reaches only the lamp it is linked to; the blinking lamp is left alone.
+- **A party demon** ([#373](https://github.com/VOTV-MP/Multivoid/pull/373)): a guest's hit lit nothing. Kept. Added: only the player's own
+  hit is asked of the host.
+- **A thrown blade** ([#416](https://github.com/VOTV-MP/Multivoid/pull/416)): it stuck on one screen and flew on or fell on the others.
+  Kept: the stick is the host's. Added: a throw that lands early still sticks, a joiner waits for what was struck, and a blade comes loose
+  with it.
+- **A garbage gun** ([#307](https://github.com/VOTV-MP/Multivoid/pull/307)): a guest's clump stayed on its own screen. Kept: the host makes
+  it. Changed: the guest's own clump is never made, and the host looks for the gun in that hand.
+- **Held tools** ([#294](https://github.com/VOTV-MP/Multivoid/pull/294), [#308](https://github.com/VOTV-MP/Multivoid/pull/308),
+  [#296](https://github.com/VOTV-MP/Multivoid/pull/296)): a flamethrower's flame, a crank flashlight's flash and an arir gun's opening and
+  shots showed to their holder alone. Kept: every player sees them. Changed: the three share one path; a copy lights without the crank's
+  name tag; the arir beam's hits run on the host, a thrown gun's too.
