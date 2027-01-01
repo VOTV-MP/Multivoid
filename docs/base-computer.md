@@ -38,7 +38,8 @@ host that quits without saving loses the points and the record together, a quick
 record along, a new save under a deleted save's name starts without it, and a save that takes another save's stored
 players does not take it. While the record cannot be read the host's own award is paid and a client's claim waits; after
 ten seconds claims and the host's own are paid from a list that lives for this session, and the file is left as it is. A
-host alone pays and records its awards as ever.
+host alone pays and records its awards as ever, but for an award a guest has earned in that save: that one is paid
+already.
 
 As a pay joins that record while a guest is connected, everyone reads in the hint feed who earned it: the player's name, the
 achievement's or advancement's name as each player's own game shows it, and the points. A duplicate, a host alone and a
@@ -257,9 +258,8 @@ disc under another peer's hold on every peer; the holder's own insert is the one
 
 ### The ATM
 
-A client's ATM withdrawal used to take the points off its own copy only, while its bills were real: the host's
-next balance put the points back, and depositing those bills paid the shared balance, so a client could print
-money. Both verbs are the host's now (`coop/items/atm_intent`). The ATM's own withdraw is cancelled on a
+A client's ATM used to work on its own copy of the balance only, so the shared balance and the bills did not
+agree. Both verbs are the host's now (`coop/items/atm_intent`). The ATM's own withdraw is cancelled on a
 client, so its copy is never busy and spawns no bill, and its `list` (the screen's counts) is asked of the
 host (`AtmAsk`); the screen's own debit on the client is cancelled, since the host takes the price. A client's
 bill used on the ATM is cancelled and asked too, and stays in its hand until the host answers (`AtmAnswer`).
