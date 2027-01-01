@@ -6,6 +6,8 @@
 // runs Spawn, which makes the rolling props (the prop lane carries them), and then its `Audio` component is activated.
 // alienJump_C: its box shows it and sets canJump; its 0.1 s timer runs spawn (which throws the props, each with
 // SpawnSoundAttached(outsideAlien-08, volume 3, att_default)) once the player is in sight, then hides it.
+// arirShipAppear_C: placed in the level; its box runs appear(true), which fades it in, lights its radar point and counts
+// an active event; its own tick runs appear(false) for a player who has looked at it, or by daylight.
 
 #include "coop/world/event_show_sync.h"
 
@@ -20,6 +22,7 @@
 #include "coop/session/host_world_settle.h"
 #include "coop/world/world_actor_sync.h"
 #include "ue_wrap/actors/alien_jump.h"
+#include "ue_wrap/actors/arir_ship.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/game_thread.h"
@@ -44,6 +47,7 @@ namespace coop::event_show_sync {
 namespace {
 
 namespace AJ = ue_wrap::alien_jump;
+namespace AS = ue_wrap::arir_ship;
 namespace N  = coop::net;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
@@ -58,6 +62,7 @@ UE_FACT_FN(kRowAlienBox, "event_show_sync", L"alienJump_C",
            L"BndEvt__hillRollerSpawner_Box_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
 UE_FACT_FN(kRowAlienSpawn, "event_show_sync", L"alienJump_C", L"spawn", Declared);
+UE_FACT_FN(kRowShipAppear, "event_show_sync", L"arirShipAppear_C", L"appear", Declared);
 
 constexpr int32_t kBoarResume = 69;   // the first Delay's resume in the boar war's graph
 constexpr float kBoarShakeRadius = 10000.f;
@@ -119,6 +124,12 @@ bool FillAlienUp(const sg::Call& c, N::EventCuePayload& p) {
 
 bool FillAlienGone(const sg::Call& c, N::EventCuePayload& p) { return FillElement(c.object, p); }
 
+// The ship's `appear` runs for its coming and its going; only the coming is sent.
+bool FillShipUp(const sg::Call& c, N::EventCuePayload&) {
+    bool visible = false;
+    return AS::ReadVisible(c.object, visible) && visible;
+}
+
 // ---- What the guest plays: the jumping alien
 
 // The element id a cutout's cue names: a whole one in the host's range before it is cast, else 0.
@@ -176,6 +187,21 @@ bool PlayAlienGone(const N::EventCuePayload& p) {
     return played && hid;
 }
 
+// ---- What the guest plays: the Ariral ship
+
+// The guest's own level ship runs the game's own appear, unless it is up already. The end of its fade would add the
+// sixteen mails that the host's end already sends to every inbox, so spawn_authority refuses it here.
+bool PlayShipUp(const N::EventCuePayload&) {
+    void* const ship = AS::Find();
+    bool visible = false;
+    if (!AS::ReadVisible(ship, visible)) return false;
+    if (visible) return true;
+    if (!AS::Appear(ship)) return false;
+    ++g_counts.shipUps;
+    UE_LOGI("event_show: CLIENT the Ariral ship appears");
+    return true;
+}
+
 // ---- What the guest plays: the rumbles
 
 // The game shakes at its own camera 0 wherever that player stands, so the guest shakes at its own.
@@ -222,6 +248,7 @@ constexpr Row kRows[] = {
     {kCueHillRoller, &kRowHillRoller, -1, true, &FillPlace, &PlayHillRoller},
     {kCueAlienUp, &kRowAlienBox, -1, true, &FillAlienUp, &PlayAlienUp},
     {kCueAlienGone, &kRowAlienSpawn, -1, true, &FillAlienGone, &PlayAlienGone},
+    {kCueShipUp, &kRowShipAppear, -1, true, &FillShipUp, &PlayShipUp},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 bool g_held[kRowCount] = {};   // [dev] a drill's hold on a row's send
@@ -325,6 +352,16 @@ void JoinAlien(void* slot, void* actor) {
     if (FillElement(actor, p)) Send(*s, p, *static_cast<const int*>(slot));
 }
 
+// A joiner's world: the Ariral ship that is up is told to it.
+void JoinShip(int slot) {
+    N::Session* const s = Running(N::Role::Host);
+    bool visible = false;
+    if (!s || Held(kCueShipUp) || !AS::ReadVisible(AS::Find(), visible) || !visible) return;
+    N::EventCuePayload p{};
+    p.cueId = kCueShipUp;
+    Send(*s, p, slot);
+}
+
 void Enrol(void* count, void* actor) {
     if (coop::world_actor_sync::HostEnroll(actor)) ++*static_cast<int*>(count);
 }
@@ -365,6 +402,7 @@ void OnPeerWorldReady(int slot) {
     const int aliens = ue_wrap::world_instances::ForEach(L"alienJump_C", &JoinAlien, &slot);
     if (walkers || aliens)
         UE_LOGI("event_show: slot %d's world is ready -- standing walkers %d, jumping aliens %d", slot, walkers, aliens);
+    JoinShip(slot);
 }
 
 bool OnCue(const N::EventCuePayload& p) {

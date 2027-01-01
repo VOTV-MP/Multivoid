@@ -113,6 +113,7 @@ UE_FACT_FN(kRowBeginPlayAlienJump, "spawn_authority", L"alienJump_C", L"ReceiveB
 UE_FACT_FN(kRowBoxAlienJump, "spawn_authority", L"alienJump_C",
            L"BndEvt__hillRollerSpawner_Box_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
            Declared);
+UE_FACT_FN(kRowFadeEndArirShip, "spawn_authority", L"arirShipAppear_C", L"a__FinishedFunc", Declared);
 UE_FACT_FN(kRowReceiveTickBlackballSpawner, "spawn_authority", L"blackballSpawner_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowUfoBallGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_ball", Declared);
 UE_FACT_FN(kRowUfoBooGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_boo", Declared);
@@ -382,6 +383,9 @@ constexpr Row kRows[] = {
     // box shows it for whoever this machine sees in it. The host's cutout crosses (coop/world/event_show_sync).
     {&kRowBeginPlayAlienJump,             "alienJump.ReceiveBeginPlay"},
     {&kRowBoxAlienJump,                   "alienJump.box"},
+    // The Ariral ship's fade, forward, ends in sixteen mails, which the host's own end sends to every inbox; a guest's
+    // ship appears by the host's word (coop/world/event_show_sync), and its fade's end adds none of its own.
+    {&kRowFadeEndArirShip,                "arirShipAppear.fadeEnd"},
     {&kRowTickArgySpawner,                "argySpawner.ReceiveTick"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane

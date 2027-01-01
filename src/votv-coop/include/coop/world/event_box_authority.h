@@ -1,10 +1,12 @@
-// coop/world/event_box_authority.h -- an event box whose walk-in makes shared props fires on the host alone.
+// coop/world/event_box_authority.h -- an event box whose walk-in makes what every peer shares fires on the host alone.
 //
 // A story event's trigger_box_N_C runs its targets when a player of its class list walks in. The host's own copy sees a
 // client's puppet, a mainPlayer_C, as it sees its own player, so a client's walk-in already runs the host's box and
-// what it makes reaches every peer. A box whose row is replayed on clients was armed on the client too, and its walk-in
-// ran the client's copy as well: the dropped Ariral gun (TB_event_arirToe) then stood on that client twice, the host's
-// and its own. CLIENT: the overlap of each listed box is refused, so only the host's box runs.
+// what it makes reaches every peer. A client's copy of a box can be armed too, by a replayed row or the save it joined
+// with, and its walk-in ran the client's copy as well: the dropped Ariral gun (TB_event_arirToe) then stood on that
+// client twice, the host's and its own. The Ariral ship's box (TB_event_arirAppear) raises the level's ship, which a
+// guest gets from the host (coop/world/event_show_sync). CLIENT: the overlap of each listed box is refused, so only the
+// host's box runs.
 //
 // The teleport chamber's box runs on every machine that sees a player walk in, and its trigger (trigger_tpChamberSpawn_C)
 // shows each player the flash, the shake and the power going down, then makes the chamber with its gravity gun. CLIENT: the

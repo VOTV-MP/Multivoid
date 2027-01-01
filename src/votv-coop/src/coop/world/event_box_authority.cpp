@@ -31,9 +31,10 @@ UE_FACT_FN(kRowBeginDeferred, "event_box_authority", L"GameplayStatics", L"Begin
 constexpr const wchar_t* kChamberTrigger = L"trigger_tpChamberSpawn_C";
 constexpr const wchar_t* kChamber = L"prop_teleportChamber_C";
 
-// The boxes whose walk-in makes props every peer shares, by the name the level gives each.
+// The boxes whose walk-in makes what every peer shares, by the name the level gives each.
 constexpr const wchar_t* kShared[] = {
-    L"TB_event_arirToe",   // the dropped Ariral gun (toeStab, day 24)
+    L"TB_event_arirToe",     // the dropped Ariral gun (toeStab, day 24)
+    L"TB_event_arirAppear",  // the Ariral ship outside the signal lab (coop/world/event_show_sync)
 };
 
 std::atomic<coop::net::Session*> g_session{nullptr};
