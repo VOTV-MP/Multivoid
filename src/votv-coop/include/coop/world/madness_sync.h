@@ -37,7 +37,8 @@ void Install(coop::net::Session* session);
 // HOST: the guns still owed. CLIENT: a count that came before the copy's own stood. Nothing to do while no event runs.
 void Tick();
 
-// A client's receiver: true when the cue was this lane's.
+// A client's receiver: true when the cue was this lane's. A start at 0 s is a master's birth and replaces a standing
+// copy, so the screen counts the running master's kills; the cue names no master, so a later start keeps the copy.
 bool OnCue(const coop::net::EventCuePayload& p);
 
 // HOST: the running event, to a joiner at its world-ready, ahead of the prop snapshot (coop/session/connect_replay).

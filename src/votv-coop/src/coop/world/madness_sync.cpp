@@ -29,6 +29,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
+#include "ue_wrap/engine/engine_widget.h"  // RemoveWidgetFromViewport
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
@@ -176,8 +177,21 @@ void ApplyScore() {
     }
 }
 
+// The copy taken down without its end: no score is shown, and the grunts, the running master's, stand.
+void DropCopy() {
+    if (void* const copy = g_copy.Get()) {
+        if (void* const widget = CountWidget(copy)) ue_wrap::engine::RemoveWidgetFromViewport(widget);
+        E::DestroyActor(copy);
+    }
+    g_copy.Reset();
+}
+
 void StartCopy(float played) {
-    if (g_copy.Alive()) return;
+    // 0 s is a master's birth, so a standing copy is of one before it; more is a join's word of the master it is of.
+    if (g_copy.Alive()) {
+        if (played > 0.f) return;
+        DropCopy();
+    }
     void* const me = PL::Registry::Get().Local();
     ue_wrap::FVector at{};
     if (!me || !E::TryGetActorLocation(me, at)) {
