@@ -23,6 +23,7 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"   // RootComponentOf
 #include "ue_wrap/engine/engine_mainplayer.h"
@@ -49,6 +50,9 @@ constexpr int kWalkDeadlineS = 120;
 constexpr int kWalks = 5;               // the Erie wanders
 constexpr uint8_t kActionPickUp = 7;
 constexpr float kHoldCm = 150.f;        // the game's hold distance from the camera
+constexpr float kSwingCm = 25.f;      // the drag's own ball of 11 cm, and how far it swings past the hold
+constexpr float kClearCm = 600.f;     // how far ahead the room is looked at
+constexpr int kTurnSteps = 9;         // the looks over a quarter round
 constexpr float kFollowCm = 60.f;       // how far off the point it looks at the drag may hang once both are at rest
 constexpr uint64_t kRestMs = 1500;      // a view and a drag that have not moved for this long are at rest
 constexpr float kRestCm = 3.f;
@@ -218,12 +222,38 @@ void PickUp(void* copy, void* me) {
     ClientGo(CSt::WaitCarry);
 }
 
+// How far ahead of this player's eye at `yaw` no static thing stands, up to kClearCm; -1 when it could not be traced.
+float ClearAhead(void* me, const ue_wrap::FVector& eye, float yaw) {
+    static constexpr uint8_t kStatic[] = {0};   // WorldStatic: what the drag's own tick traces against
+    const float y = yaw * kRadPerDeg;
+    const ue_wrap::FVector to{eye.X + std::cos(y) * kClearCm, eye.Y + std::sin(y) * kClearCm, eye.Z};
+    ue_wrap::trace::Hit hit{};
+    if (!ue_wrap::trace::SphereHitForObjects(me, eye, to, kSwingCm, kStatic, 1, nullptr, 0, &hit)) return -1.f;
+    return hit.blocked ? hit.distance : kClearCm;
+}
+
+// A carried drag that meets a wall is an Erie again, as in the game. So the view turns to the side whose whole quarter is
+// free as far as the drag hangs, and of two free sides to the one with more room ahead, which a throw needs.
 void Turn(void* me) {
     void* const pc = E::GetController(me);
     if (!pc) return Invalid("the guest has no controller to turn");
     const ue_wrap::FRotator now = E::GetControlRotation(pc);
-    E::SetControlRotation(pc, ue_wrap::FRotator{0.f, now.Yaw + 90.f, 0.f});
-    Fact("carrying the drag eid %u; the view turns a quarter round", g_drag);
+    const ue_wrap::FVector eye = E::GetCameraLocation();
+    float best = 0.f, side = 0.f;
+    for (const float turn : {90.f, -90.f}) {
+        float ahead = 0.f;
+        for (int step = 0; step <= kTurnSteps; ++step) {
+            ahead = ClearAhead(me, eye, now.Yaw + turn * static_cast<float>(step) / kTurnSteps);
+            if (ahead < 0.f) return Invalid("the room about the guest could not be traced");
+            if (ahead < kHoldCm + kSwingCm) break;
+        }
+        if (ahead < kHoldCm + kSwingCm || ahead <= best) continue;
+        best = ahead;
+        side = turn;
+    }
+    if (side == 0.f) return Invalid("no quarter turn of the guest's view has room for the drag");
+    E::SetControlRotation(pc, ue_wrap::FRotator{0.f, now.Yaw + side, 0.f});
+    Fact("carrying the drag eid %u; the view turns %.0f degrees, %.0f cm free ahead there", g_drag, side, best);
     g_rest = Rest{};
     ClientGo(CSt::Hold);
 }
