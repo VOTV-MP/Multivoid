@@ -2007,6 +2007,14 @@ enum class ReliableKind : uint16_t {
     // client, the one who earned it too; a joiner gets no earlier one. Host authored: a client's copy is refused at the
     // host's receive edge; never relayed; not pre-world. AwardPaidPayload.
     AwardPaid = 569,
+    // HOST->CLIENTS: a hung string of lights (coop/world/light_string_sync): one that stands, as its key, points and whether
+    // it has no light; one that is gone, with the player whose ask ended it; the two ends of a joiner's set; one the set
+    // names by its key alone; a take the host refused. Host authored: a client's copy is refused at the host's receive edge;
+    // never relayed; not pre-world. Late join: the whole set at the joiner's world-ready. BlobChunkPayload.
+    LightString = 660,
+    // CLIENT->HOST: a string this client's player hung, or the key of one it takes down. The host judges it and makes or ends
+    // its own; the outcome is LightString. Never relayed; not pre-world. Late join: none, an ask is an act. BlobChunkPayload.
+    LightStringAsk = 661,
 };
 
 #pragma pack(push, 1)

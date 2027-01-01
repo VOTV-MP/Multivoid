@@ -134,6 +134,8 @@ rig by `build_place_drill`.
 | `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, however it ended, and whose pickup it was |
 | `BuildPlaceAsk` | a client to the host | a wall or a nail its own tool placed: the verb, the place, the wall's shape or which nail |
 | `BuildPlaceRefused` | the host to that client | why its ask made nothing, and the ask's verb and nail |
+| `LightString` | the host to all, and the whole set to a joiner at its world-ready | a hung string of lights: its key, points and whether it has no light; one that is gone and whose ask ended it; the ends of a joiner's set; a key alone; a refused take; chunked |
+| `LightStringAsk` | a client to the host | a string its player hung, or the key of one to take down; chunked |
 | `GroundHoseState` | the host to all | a finished hose's own record, or its key when it went; chunked |
 | `GroundHoseIntent` | a client to the host | a hose its player finished or changed, as its record, or took up; chunked |
 
@@ -142,19 +144,33 @@ rig by `build_place_drill`.
 A hook its thrower still owns reaches a joiner on its keepalive. An anchored hook is a save actor
 of the host's and arrives with the save, and the game's own load re-resolves both of its attach
 keys in the joiner's world, and its pickup goes through the host like any other copy's. A garden hose arrives with the save and again from the host at the ready edge,
-which re-ties it in the joiner's world and carries what changed after the save was taken. The deployables that are not
-built reach a joiner only through the save.
+which re-ties it in the joiner's world and carries what changed after the save was taken. A hung string of lights arrives
+with the save and again in the host's set at the ready edge. The deployables that are not built reach a joiner only through
+the save.
 
 ## Known limits
 
 | Limit | Evidence |
 |---|---|
-| The deployables other than the hook, the rope, the garden hose, the nails and the walls (explosives, fishing rod, physgun) are not synced | `[V]` no lane under `coop/props` catches them |
+| The deployables other than the hook, the rope, the garden hose, the string of lights, the nails and the walls (explosives, fishing rod, physgun) are not synced | `[V]` no lane under `coop/props` catches them |
+| A guest that leaves between hanging a string of lights and the host's answer may keep or lose one item | `[?]` `coop/world/light_string_client` |
+| A string of lights of more than 4504 points is not sent: a joiner keeps its save's copy of it, and one hung while guests are connected reaches none of them | `[?]` `coop/world/light_string_sync` |
 | A stroke of concrete the host refuses goes back into its tool while that tool is held or in the inventory, and else is lost [?]; which nail a nailgun or a hammer spends is the guest's word, and a cheat wallfixer changes no wall on a guest | `[V]` `coop/building/build_place`, `coop/building/wall_act` |
 | A hook whose save key the wire cannot carry (over 31 characters), or that has none, is not taken on a client: the press is refused there. The lane's hooks carry 23; the game's own keys and the level's hook were not measured | `[?]` `coop/items/hook_retrieve` |
 | A garden hose reaches the others only once it is finished: while one player lays it, the others see the faucet without it. A sprinkler a hose ties is made static by the coil on the laying peer only | `[V]` `coop/world/ground_hose_sync` sends no laying hose; `prop_sprinkler_C`'s `connectHose` calls `setPropProps`, which the lane does not replay |
 | The drill lays hoses by their records and runs the cut by the hose's own `detachSprinkler`; a hose walked out with a coil, and a cut by grabbing the sprinkler, are not driven on the rig | `[?]` `harness/autotest/autotest_ground_hose.cpp` |
 | A client's hook into the ATV ties the host's ATV against the client's puppet; whether the ATV lane's corrector carries that pull back to the client's copy is not measured | `[?]` `coop/items/hook_constraint` ties any keyed actor the bite resolves; `coop/interactables/atv_sync` corrects rather than parks |
+
+## The string of lights
+
+A hung string (`xmaslight_C`) is made point by point by the item in a player's hand, and from its finish on it is a save
+actor that never changes. The host owns every finished string (`coop/world/light_string_sync`), and each stands on every peer
+under one save key. A guest that hangs one asks the host, with its points and whether it has lights. The host takes a string
+of 2 to 128 points, each step at most 520 cm, hung from an unspent hold of that item, its nearest point within 30 m of the
+player, up to 32 standing strings of one player and 256 in all; it builds its own and sends it to everybody. A guest's take is
+asked too: its copy stands until the host answers, and a granted take gives that player the item; a refused hanging gives back
+the item it was hung from. A joiner is sent the whole set at its world-ready, builds what its save lacks and drops a string
+the set does not name. With no guest the strings are the game's own. `[V]` with one guest (`light_string_drill`).
 
 ## Code map
 
@@ -167,3 +183,4 @@ built reach a joiner only through the save.
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
 | a guest's walls and nails | `coop/building/build_place`; a guest's act on a standing wall `coop/building/wall_act` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
+| the hung string of lights | `coop/world/light_string_sync`; the string itself `ue_wrap/actors/light_string` |

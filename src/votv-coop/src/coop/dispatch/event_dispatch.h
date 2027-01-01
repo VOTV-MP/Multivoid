@@ -162,6 +162,8 @@ bool HandleEconomyEvent(net::Session& session,
 // roll for the host to make, dropped on a client; ScoopAsk a client's shovel or rake dig (a trash pile or a grave), for the host
 // to judge and run; GroundHoseState a laid garden hose's record or its end, host to all, and GroundHoseIntent a
 // client's hose route or take-up for the host to judge (both chunked blobs, the wrong way dropped here);
+// LightString the host's word on a hung string of lights, and LightStringAsk a client's hung string or take for the
+// host to judge (the same);
 // ItemContentState what the host counts of one item a player owns, host to that player, applied to its held item and
 // its inventory record.
 bool HandlePropDriveEvent(net::Session& session,

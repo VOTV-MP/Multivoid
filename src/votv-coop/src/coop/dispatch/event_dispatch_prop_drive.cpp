@@ -38,6 +38,7 @@
 #include "coop/interactables/door_dent_sync.h"  // a hit door's leaves, the host's
 #include "coop/props/container_break.h"
 #include "coop/world/ground_hose_sync.h"
+#include "coop/world/light_string_sync.h"
 #include "coop/world/spill_sync.h"
 #include "coop/props/craft_sync.h"
 #include "coop/props/scoop.h"
@@ -679,6 +680,21 @@ bool HandlePropDriveEvent(net::Session& session,
         std::memcpy(&c, msg.payload, sizeof(c));
         if (intent) ::coop::ground_hose_sync::OnIntentChunk(c, msg.senderPeerSlot);
         else ::coop::ground_hose_sync::OnStateChunk(c, msg.senderPeerSlot);
+        break;
+    }
+    case net::ReliableKind::LightString:
+    case net::ReliableKind::LightStringAsk: {
+        // LightString HOST->ALL, LightStringAsk CLIENT->HOST; both chunked blobs.
+        const bool ask = msg.kind == net::ReliableKind::LightStringAsk;
+        if (ask != (session.role() == net::Role::Host)) {
+            UE_LOGW("event_feed: a string-of-lights message the wrong way from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        if (msg.payloadLen < sizeof(net::BlobChunkPayload)) break;
+        net::BlobChunkPayload c{};
+        std::memcpy(&c, msg.payload, sizeof(c));
+        if (ask) ::coop::light_string_sync::OnAskChunk(c, msg.senderPeerSlot);
+        else ::coop::light_string_sync::OnStateChunk(c, msg.senderPeerSlot);
         break;
     }
     case net::ReliableKind::ItemContentState: {
