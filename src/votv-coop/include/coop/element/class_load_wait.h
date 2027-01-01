@@ -42,6 +42,9 @@ size_t CancelIf(const char* site, const std::function<bool(uint32_t)>& match);
 // Whether a retry of `site` waits under `key`: a caller that ran its spawn again asks whether it parked anew.
 bool IsParked(const char* site, uint32_t key);
 
+// Whether any retry of `site` waits: a reader that does not know the keys asks whether all of them have run.
+bool AnyParked(const char* site);
+
 // Once per frame, after ue_wrap::class_resolve::Tick has renewed the load budget: while the budget has room each class's
 // first waiter runs once (a class past the budget waits for the next tick untouched), and
 // the rest of its class once it no longer waits. A world change drops every wait. Idle: nothing. Game thread.

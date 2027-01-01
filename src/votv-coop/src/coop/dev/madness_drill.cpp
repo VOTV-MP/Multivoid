@@ -14,9 +14,11 @@
 #include "coop/config/config_registry.h"
 #include "coop/creatures/served_player.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/element/class_load_wait.h"  // AnyParked
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"  // LocalHandActor
 #include "coop/player/players_registry.h"
+#include "coop/props/host_spawn_watcher.h"  // IsPendingSpawn
 #include "coop/save/save_transfer.h"  // WorldTakenFor
 #include "coop/session/teleport_client.h"
 #include "coop/world/madness_sync.h"   // IsCopy, dev::GunsDecided
@@ -163,17 +165,18 @@ bool Read(const std::string& text, Shown& s) {
     return false;
 }
 
-// The guest's answer once the host's marker `token` is behind what it was told; with `counted`, once its copy's count
-// stands too and the lane has applied the score it owed.
+// The guest's answer once the host's marker `token` is behind what it was told and no birth it was told waits for its
+// class; with `counted`, once its copy's count stands too and the lane has applied the score it owed.
 std::string AtMark(uint32_t token, bool counted) {
     if (!TU::AwaitMark(DM::Tag::kMadness, token)) return "INVALID the host's marker never came";
     bool stood = false;
-    if (counted && !TU::Poll("the copy's count", 30, [&] {
-            if (stood) return true;
+    if (!TU::Poll("the births told and the copy's count", 30, [&] {
+            if (coop::element::class_load_wait::AnyParked("PropSpawn")) return false;
+            if (!counted || stood) return true;
             stood = Kills() >= 0;
             return false;
         }))
-        return "INVALID the guest's copy never showed its count";
+        return "INVALID a birth still waited for its class, or the guest's copy never showed its count";
     Shown s;
     TU::OnGT([&] { s = Here(); });
     return Answer(s);
@@ -283,11 +286,25 @@ bool GuestAtMark(Shown& s, bool counted) {
     return token && TU::Ask(TU::Text("atmark %u %d", token, counted ? 1 : 0), 120, text) == TU::Answer::Ok && Read(text, s);
 }
 
-// The host decides a ready guest's guns once its event's count stands.
+// A finished gun whose spawn has not gone out yet: the spawn watcher sends it at its next drain.
+bool GunBirthPending() {
+    bool pending = false;
+    for (const wchar_t* gun : kGuns)
+        WI::ForEach(
+            gun,
+            [](void* ctx, void* obj) {
+                if (coop::host_spawn_watcher::IsPendingSpawn(obj)) *static_cast<bool*>(ctx) = true;
+            },
+            &pending);
+    return pending;
+}
+
+// The host decides a ready guest's guns once its event's count stands. The guns it gave are sent before a marker is.
 bool HostDecided() {
-    if (TU::Poll("the host's decision on the guest's guns", 60, [] { return coop::madness_sync::dev::GunsDecided(1); }))
+    if (TU::Poll("the host's decision on the guest's guns", 60,
+                 [] { return coop::madness_sync::dev::GunsDecided(1) && !GunBirthPending(); }))
         return true;
-    TU::Invalid("the host never decided the guest's guns");
+    TU::Invalid("the host never decided the guest's guns, or never sent them");
     return false;
 }
 

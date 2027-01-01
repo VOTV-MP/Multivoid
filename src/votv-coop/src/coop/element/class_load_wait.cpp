@@ -114,6 +114,13 @@ bool IsParked(const char* site, uint32_t key) {
     return false;
 }
 
+bool AnyParked(const char* site) {
+    for (const Group& g : g_groups)
+        for (const Waiter& w : g.waiters)
+            if (std::strcmp(w.site, site) == 0) return true;
+    return false;
+}
+
 void Tick() {
     if (g_groups.empty()) return;  // an idle frame does nothing
     SyncWorld();
