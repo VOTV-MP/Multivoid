@@ -244,7 +244,7 @@ void Tick() {
 }
 
 void SendJoin(int slot) {
-    if (!Is(N::Role::Host) || Red("join")) return;
+    if (!Is(N::Role::Host) || (Red("join") && slot == 2)) return;  // the red: the drill's third player is told none
     const float* const rep = Field();
     if (rep && std::isfinite(*rep)) SendValue(*rep, slot);
     else UE_LOGW("arir_rep: HOST the reputation does not read -- slot %d keeps its save's", slot);

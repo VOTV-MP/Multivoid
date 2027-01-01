@@ -2,7 +2,7 @@
 CFG_ENUM(arir_rep_red, "arir_rep_red", "dev", "off", "off|own|ask_off|hand_off|reach_off|pace_off|join", "VOTVCOOP_ARIR_REP_RED",
     "Developer red arms of the Arirals' reputation: never set. own: a client's own changes run on its copy. ask_off: a "
     "client tells no swing. hand_off: the host asks for no tool in the sender's hand. reach_off: every following Ariral, "
-    "however far, hears a swing told. pace_off: it runs every swing told, at once. join: a joiner is told no value.")
+    "however far, hears a swing told. pace_off: it runs every swing told, at once. join: the third player is told no value.")
 CFG_ENUM(arir_rep_drill, "arir_rep_drill", "dev", "off", "off|green|value|swing|notool|far|burst|third", "VOTVCOOP_ARIR_REP_DRILL",
     "Drill (BOTH peers, a host and one guest, VOTVCOOP_CAN_DIR absolute): the Arirals' reputation must be the host's on "
     "both, moved by a guest's swing, and asks the host must refuse are refused. It MUTATES the world. green runs "
