@@ -89,6 +89,7 @@ constexpr const wchar_t* kRockCls = L"prop_rock_C";
 constexpr float kRockCm = 1600.f;    // the rock's distance from the client's puppet: a beam hurts within 10 m of its hit
 constexpr float kAimDot = 0.998f;    // the puppet's synced view looks at what it fires at
 constexpr float kPairCm = 600.f;     // the two players' farthest apart for one beam to hurt both
+constexpr float kFeetCm = 80.f;      // below a body's middle: the beam leaves beside the camera and may pass a body, not its ground
 // The throw arm: the gun's place ahead of the client's puppet (within a claim's reach), the walk away from it and the least
 // distance from it the client hits at.
 constexpr float kLooseCm = 200.f;
@@ -441,11 +442,10 @@ void HostTick(N::Session& s, Arm arm) {
         const float dx = me.X - them.X, dy = me.Y - them.Y, dz = me.Z - them.Z;
         if (dx * dx + dy * dy + dz * dz > kPairCm * kPairCm)
             return End(RV::Outcome::Invalid, "the two players stand too far apart for one beam to hurt both");
-        if (!LooksAt(*rp, me)) break;
+        if (!LooksAt(*rp, FVector{me.X, me.Y, me.Z - kFeetCm})) break;
         if (!OwnHealth(g_health)) return End(RV::Outcome::Invalid, "the host's own health does not read");
         g_base = HT::GetCounts();
-        g_delivered = coop::player_damage::DeliveredCount();
-        g_refused = coop::player_damage::RefusedDamage();
+        g_delivered = coop::player_damage::DeliveredCount(), g_refused = coop::player_damage::RefusedDamage();
         DC::Say("htool fire at me");
         Next(Step::PlayerShot);
         return;
@@ -456,8 +456,8 @@ void HostTick(N::Session& s, Arm arm) {
         if (HT::GetCounts().cues == g_base.cues)
             return End(RV::Outcome::Fail, "the client fired at the host's player and the host fired nothing");
         float health = 0.f;
-        if (!OwnHealth(health) || health >= g_health)
-            return End(RV::Outcome::Invalid, "the host's beam left the host's player unhurt");
+        if (!OwnHealth(health) || health >= g_health || coop::player_damage::RefusedDamage() == g_refused)
+            return End(RV::Outcome::Invalid, "the host's beam met nothing near the two players");   // a wound bleeds on by itself
         DC::Say("htool saw hurt");
         Next(Step::PlayerTold);
         return;
@@ -744,7 +744,7 @@ void ClientTick(Arm arm, uint8_t me) {
         coop::RemotePlayer* const host = coop::players::Registry::Get().Puppet(0);
         FVector at{};
         if (!host || !host->valid() || !E::TryGetActorLocation(host->GetActor(), at)) return;
-        E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), at));
+        E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), FVector{at.X, at.Y, at.Z - kFeetCm}));
         DC::Say("htool c1 on host");
         Next(Step::PlayerShot);
         return;
