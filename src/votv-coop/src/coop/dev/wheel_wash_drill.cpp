@@ -68,8 +68,12 @@ constexpr float kLeast = 0.05f;    // an act must have changed the value by this
 constexpr float kSame = 0.02f;     // two copies this near are the same
 constexpr float kStrength = 30.f;  // a sponge's own is 1.5: a wash then takes a few strokes
 
-// Slot 1 washes with a sponge; slot 1 runs the wash with an empty hand, which the host must refuse; the host's own act.
-enum class Act : uint8_t { Wash, Bare, Host };
+// Slot 1 washes with a sponge; slot 1 runs the wash with an empty hand, which the host must refuse; the host's own act. Then the same
+// of the repair, the refused one first: the host judges it by the last thing slot 1 held, which is the sponge until it takes the toolbox.
+enum class Act : uint8_t { Wash, Bare, Host, BareFix, Fix, HostFix };
+constexpr bool IsFix(Act a) { return a == Act::BareFix || a == Act::Fix || a == Act::HostFix; }
+constexpr bool IsBare(Act a) { return a == Act::Bare || a == Act::BareFix; }
+constexpr bool IsHosts(Act a) { return a == Act::Host || a == Act::HostFix; }
 struct Case {
     Act act;
     const wchar_t* cls;
@@ -78,7 +82,10 @@ struct Case {
 };
 constexpr Case kCases[] = {{Act::Wash, L"prop_atvWheel_C", 0.95f, "a guest's wash of the wheel"},
                            {Act::Bare, L"prop_atvWheel_C", 0.95f, "a guest's wash with an empty hand"},
-                           {Act::Host, L"prop_atvWheel_C", 0.95f, "the host's wash of the wheel"}};
+                           {Act::Host, L"prop_atvWheel_C", 0.95f, "the host's wash of the wheel"},
+                           {Act::BareFix, L"prop_atvWheel_C", 0.3f, "a guest's repair with no toolbox"},
+                           {Act::Fix, L"prop_atvWheel_C", 0.3f, "a guest's repair of the wheel"},
+                           {Act::HostFix, L"prop_atvWheel_C", 0.3f, "the host's repair of the wheel"}};
 
 coop::net::Session* g_session = nullptr;
 bool g_started = false, g_ended = false;
@@ -131,16 +138,28 @@ float* FloatOf(void* obj, const wchar_t* name) {
     const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
     return off >= 0 ? reinterpret_cast<float*>(static_cast<char*>(obj) + off) : nullptr;
 }
+// What the case is about: the dirt (0 to 1), or the durability as a part of its 100.
 float Value() {
-    const float* const v = FloatOf(g_thing.Get(), L"dirt");
-    return v ? *v : -1.f;
+    const bool wear = IsFix(kCases[g_case].act);
+    const float* const v = FloatOf(g_thing.Get(), wear ? L"durability" : L"dirt");
+    return v ? (wear ? *v / 100.f : *v) : -1.f;
 }
 void SetValue(float to) {
     void* const thing = g_thing.Get();
-    float* const v = FloatOf(thing, L"dirt");
+    const bool wear = IsFix(kCases[g_case].act);
+    float* const v = FloatOf(thing, wear ? L"durability" : L"dirt");
     if (!v) return;
-    *v = to;
+    *v = wear ? to * 100.f : to;
+    const int32_t fixes = wear ? R::FindPropertyOffset(R::ClassOf(thing), L"fixes") : -1;
+    if (fixes >= 0) *reinterpret_cast<int32_t*>(static_cast<char*>(thing) + fixes) = 2;   // a wheel with none left takes no repair
     ue_wrap::component_calls::CallParamlessNamed(thing, L"updDirt");
+}
+
+// The wheel's own toolboxFix, as a finished repair runs it.
+bool Repair(void* toolbox) {
+    void* const thing = g_thing.Get();
+    ue_wrap::ParamFrame f(thing ? R::FindDispatchFunctionCached(R::ClassOf(thing), L"toolboxFix") : nullptr);
+    return f.valid() && (!toolbox || f.Set<void*>(L"toolbox", toolbox)) && ue_wrap::Call(thing, f) && f.Get<bool>(L"return");
 }
 
 // The thing's own cleanSponge, as a sponge calls it, with no sponge.
@@ -186,12 +205,12 @@ void* HostThing(void* me, const Case& c) {
     return DG::Stable(s_rest, at, /*bodyAtRest*/true, 60) && ::GetTickCount64() - s_at > 5000 ? thing : nullptr;
 }
 
-// The dirt set by hand is told as the wheel's state.
+// The value set by hand is told as the wheel's state.
 void HostStart(const Case& c) {
     SetValue(c.start);
     coop::prop_act_state::Changed(g_thing.Get());
 }
-bool HostAct(void*) { return Clean(nullptr, 20.f); }
+bool HostAct(const Case& c) { return IsFix(c.act) ? Repair(nullptr) : Clean(nullptr, 20.f); }
 void* GuestThing(const Case& c, const ue_wrap::FVector& mine) { return coop::dev::drill_ground::NearestOf(c.cls, mine, 500.f); }
 void GuestStart(const Case&) {}
 bool GuestReady(void*, const Case&) { return true; }
@@ -253,8 +272,8 @@ void HostTick(coop::net::Session& s) {
     case 1:   // slot 1 stands by its copy, which shows the start
         if (Heard(kReady).size() <= g_case || std::fabs(Value() - c.start) > kSame) return;
         g_before = Value();
-        if (c.act == Act::Host) {
-            if (!HostAct(me) || std::fabs(Value() - g_before) < kLeast)
+        if (IsHosts(c.act)) {
+            if (!HostAct(c) || std::fabs(Value() - g_before) < kLeast)
                 return End(RV::Outcome::Invalid, "the host's own act on the %s changed nothing (%.3f)", c.name, Value());
         }
         return Go(2);
@@ -266,7 +285,7 @@ void HostTick(coop::net::Session& s) {
         if (Heard(kDone).size() <= g_case) return;
         const float theirs = Back(Heard(kDone)[g_case]), now = Value();
         const bool changed = std::fabs(now - g_before) >= kLeast;
-        const bool ok = std::fabs(theirs - now) <= kSame && changed == (c.act != Act::Bare);
+        const bool ok = std::fabs(theirs - now) <= kSame && changed == !IsBare(c.act);
         UE_LOGI("[WHEEL-WASH-DRILL] [H] %s: the host's %.3f -> %.3f, slot 1's %.3f", c.name, g_before, now, theirs);
         if (!ok) return End(RV::Outcome::Fail, "%s: the host's went %.3f -> %.3f and slot 1's shows %.3f", c.name, g_before, now, theirs);
         if (++g_case < std::size(kCases)) return Go(0);
@@ -316,7 +335,9 @@ void ClientTick() {
         if (!thing) return;
         g_thing.Set(thing);
         GuestStart(c);
-        if (!coop::dev::drill_hand::TakeIntoHandNow(c.act == Act::Wash ? L"sponge" : L"None", c.act == Act::Wash ? L"prop_sponge_C" : nullptr))
+        const wchar_t* const item = c.act == Act::Wash ? L"sponge" : c.act == Act::Fix ? L"toolbox" : L"None";
+        const wchar_t* const cls = c.act == Act::Wash ? L"prop_sponge_C" : c.act == Act::Fix ? L"prop_toolbox_C" : nullptr;
+        if (!coop::dev::drill_hand::TakeIntoHandNow(item, cls))
             return Stuck("its hand did not take what the act needs");
         return Go(2);
     }
@@ -336,12 +357,18 @@ void ClientTick() {
         return Go(5);
     case 4:
         if (c.act == Act::Bare && (!Clean(me, 20.f) || std::fabs(Value() - g_before) < kLeast)) return Stuck("its bare wash did not run");
+        if (c.act == Act::BareFix && !Repair(nullptr)) return Stuck("its repair with no toolbox did not run");
+        if (c.act == Act::Fix) {
+            void* const toolbox = coop::hand_item::LocalHandActor();
+            if (!toolbox || !Repair(toolbox)) return Stuck("its repair did not run");
+            coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr);
+        }
         return Go(5);
     case 5: {   // every ask of its act is out and answered: one is open at a time, and a reply asks what is still owed
         if (coop::prop_act_request::InFlight(static_cast<uint8_t>(coop::net::PropActFamily::Wheel))) return;
         const KD::Seen seen = KD::Read();   // an ask closed by its time bound is none of the answers
         if (seen.replies - g_seenAt.replies < seen.asked - g_seenAt.asked)
-            return Stuck("an ask of its wash ended by its time bound, unanswered");
+            return Stuck("an ask of its act ended by its time bound, unanswered");
         Say(kActed, static_cast<uint32_t>(g_case));
         return Go(6);
     }
