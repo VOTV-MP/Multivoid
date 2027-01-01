@@ -197,21 +197,6 @@ void RunGrabIntentTest() {
             coop::element::ElementId eid = coop::remote_prop::ResolveMirrorEidByActor(pile);
             if (eid == coop::element::kInvalidId) {
                 UE_LOGW("grab_intent_test: the picked pile %p has no resolvable eid", pile); d.store(2); return; }
-            // The refusal leg's target: the FARTHEST pile with an eid. Nobody moves for it.
-            ue_wrap::FVector at{};
-            if (!E::TryGetActorLocation(p, at)) {
-                UE_LOGW("grab_intent_test: the player's location could not be read"); d.store(2); return; }
-            for (void* o : R::FindObjectsByClass(L"actorChipPile_C")) {
-                if (!o || !R::IsLive(o) || o == pile) continue;
-                ue_wrap::FVector op{};
-                if (!E::TryGetActorLocation(o, op)) continue;   // unreadable: never the far target
-                const float dx = op.X - at.X, dy = op.Y - at.Y, dz = op.Z - at.Z;
-                const float cm = std::sqrt(dx * dx + dy * dy + dz * dz);
-                if (cm <= pk->farCm) continue;
-                const coop::element::ElementId fe = coop::remote_prop::ResolveMirrorEidByActor(o);
-                if (fe == coop::element::kInvalidId) continue;
-                pk->farCm = cm; pk->farEid = static_cast<uint32_t>(fe);
-            }
             // The E-press UFunction, so the real recognition path runs rather than only the debug
             // bypass.
             void* cls = R::FindClass(P::name::MainPlayerClass);
@@ -219,27 +204,12 @@ void RunGrabIntentTest() {
             pk->player = p; pk->pile = pile; pk->eid = static_cast<uint32_t>(eid);
             pk->pilePos = goal->targetPos;
             pk->useFn = fn; pk->useFrame = fn ? R::FunctionFrameSize(fn) : 0;
-            UE_LOGI("grab_intent_test: picked pile=%p eid=%u pos=(%.0f,%.0f,%.0f) useFn=%p; far pile eid=%u at %.0f cm",
-                    pile, pk->eid, pk->pilePos.X, pk->pilePos.Y, pk->pilePos.Z, fn, pk->farEid, pk->farCm);
+            UE_LOGI("grab_intent_test: picked pile=%p eid=%u pos=(%.0f,%.0f,%.0f) useFn=%p", pile, pk->eid, pk->pilePos.X,
+                    pk->pilePos.Y, pk->pilePos.Z, fn);
             d.store(1);
         }) != 1) {
         coop::rig_verdict::Say("clump_fire", coop::rig_verdict::Outcome::Invalid, "no pile could be picked");
         return;
-    }
-
-    // 1a. The refusal leg: a grab for a pile that is already far away, sent from where the client
-    // stands. The host must refuse it for reach AND answer -- its DENIED line, then this client's
-    // own 'grab REFUSED ... pending grab cleared'.
-    if (pk->farEid != 0 && pk->farCm > 3000.f) {
-        RunGT([pk](std::atomic<int>& d) {
-            const bool sent = coop::trash_collect_sync::DebugSendGrabIntent(pk->farEid);
-            UE_LOGI("grab_intent_test: >>> FAR GRAB eid=%u from %.0f cm sent=%d -- the host must refuse it and say so <<<",
-                    pk->farEid, pk->farCm, sent ? 1 : 0);
-            d.store(1);
-        });
-        ::Sleep(1500);
-    } else {
-        UE_LOGW("grab_intent_test: refusal leg SKIPPED -- no mirrored pile farther than 3000 cm (farthest %.0f)", pk->farCm);
     }
 
     // 2. WALK to the pile: the director's route over the NavMesh, driven at the input seam, so the
@@ -255,6 +225,38 @@ void RunGrabIntentTest() {
             return;
         }
     }
+    // 2b. The refusal leg: a grab for the FARTHEST pile with an eid, sent from where the client stands now, which the
+    // host's puppet of it has walked to. The host must refuse it for reach AND answer -- its DENIED line, then this client's
+    // own 'grab REFUSED ... pending grab cleared'.
+    RunGT([pk](std::atomic<int>& d) {
+        ue_wrap::FVector at{};
+        if (!E::TryGetActorLocation(pk->player, at)) {
+            UE_LOGW("grab_intent_test: the player's location could not be read"); d.store(2); return; }
+        for (void* o : R::FindObjectsByClass(L"actorChipPile_C")) {
+            if (!o || !R::IsLive(o) || o == pk->pile) continue;
+            ue_wrap::FVector op{};
+            if (!E::TryGetActorLocation(o, op)) continue;   // unreadable: never the far target
+            const float dx = op.X - at.X, dy = op.Y - at.Y, dz = op.Z - at.Z;
+            const float cm = std::sqrt(dx * dx + dy * dy + dz * dz);
+            if (cm <= pk->farCm) continue;
+            const coop::element::ElementId fe = coop::remote_prop::ResolveMirrorEidByActor(o);
+            if (fe == coop::element::kInvalidId) continue;
+            pk->farCm = cm; pk->farEid = static_cast<uint32_t>(fe);
+        }
+        d.store(1);
+    });
+    if (pk->farEid != 0 && pk->farCm > 3000.f) {
+        RunGT([pk](std::atomic<int>& d) {
+            const bool sent = coop::trash_collect_sync::DebugSendGrabIntent(pk->farEid);
+            UE_LOGI("grab_intent_test: >>> FAR GRAB eid=%u from %.0f cm sent=%d -- the host must refuse it and say so <<<",
+                    pk->farEid, pk->farCm, sent ? 1 : 0);
+            d.store(1);
+        });
+        ::Sleep(1500);
+    } else {
+        UE_LOGW("grab_intent_test: refusal leg SKIPPED -- no mirrored pile farther than 3000 cm (farthest %.0f)", pk->farCm);
+    }
+
     // Aim from the CAMERA, not from the capsule: the camera sits a head above the actor origin, so
     // a rotation computed at the origin points over the pile, and the trace misses.
     RunGT([pk](std::atomic<int>& d) {
