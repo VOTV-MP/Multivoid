@@ -173,6 +173,7 @@
 #include "coop/comms/ping.h"
 #include "coop/commands/command_sync.h"
 #include "coop/moderation/cremate.h"  // the /cremate trips: listeners, the pump, a leaver, the session end
+#include "coop/moderation/lightning.h"  // the /lightning runs
 #include "coop/player/puppet_events.h"  // RunSelftest
 #include "coop/interactables/upgrade_sync.h"
 #include "coop/interactables/turbine_sync.h"
@@ -703,6 +704,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::roll_act::Tick();  // a guest's lay of a roll from its hand (one test while none is under way)
     coop::media_device_sync::Tick();  // the radios' poll
     coop::moderation::cremate::Tick();  // HOST: the begin-overlap watch until registered, then the trips' recorded events
+    coop::moderation::lightning::Tick();  // HOST: the strikes of a run that have come due (one compare while none runs)
     coop::dev::dev_lanes::TickDrills(session);  // [dev] the drills' and censuses' legs (a single read each when off)
     coop::player_damage::Tick();  // impact-entry PRE cancels lazy install (non-local bodies)
     coop::player_handshake::TickSkinConverge();  // heal a join-window deferred skin apply (~2 s throttle)

@@ -6,6 +6,7 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/moderation/ban_list_selftest.cpp
     src/coop/moderation/bring_limit.cpp
     src/coop/moderation/cremate.cpp
+    src/coop/moderation/lightning.cpp
     src/coop/moderation/moderation.cpp
     src/coop/moderation/mute.cpp
     src/coop/moderation/mute_list.cpp
