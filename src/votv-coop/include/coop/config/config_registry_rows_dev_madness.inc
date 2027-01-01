@@ -5,8 +5,8 @@ CFG_ENUM(madness_drill, "madness_drill", "dev", "off", "off|play|join|return|sho
     "Drill of the madness combat event (the host and client 1; `rig: VERDICT madness`). play -- the event begins, gives its "
     "guns, sends a grunt at each of two players 300 m apart, counts a kill and ends, on both games. join -- a guest that "
     "comes into it has its track, kills and guns. return -- a guest that leaves with a gun in the hand and comes back "
-    "gets no second set (the rig relaunches it). shots -- a guest shoots the host's grunts by the fire key; each gun "
-    "passes when the host's count rose. It MUTATES the world.")
+    "gets no second set (the rig relaunches it). shots -- a guest shoots the host's grunts by the fire key; a gun "
+    "passes on a hit seen and sent, the grunt ended and the count up. It MUTATES the world.")
 CFG_ENUM(madness_red, "madness_red", "dev", "off", "off|start|guns|served|score|end|join|copy|again|count", "VOTVCOOP_MADNESS_RED",
     "Developer red arm of the madness event's drill (FAIL). On the host: start, score, end -- that word is not sent; guns -- "
     "a guest gets none; served -- the grunts are the host's alone; join (the join arm) -- a joiner is told nothing; again -- "

@@ -161,11 +161,33 @@ void CountedBy(void* grunt, void* master) {
     if (off >= 0) std::memcpy(static_cast<uint8_t*>(grunt) + off, &widget, sizeof(widget));
 }
 
+// The master's tick and points as they stood before the leg's first change, put back when the leg ends, however it
+// ends. It dies on the drill's thread.
+struct MasterWas {
+    ue_wrap::CachedObjRef master;
+    bool    tick = false;
+    int32_t points = 0;
+    ~MasterWas() {
+        TU::OnGT([this] {
+            void* const m = master.Get();
+            const int32_t off = m ? R::FindPropertyOffset(R::ClassOf(m), L"points") : -1;
+            if (off < 0) return;
+            E::SetActorTickEnabled(m, tick);
+            std::memcpy(static_cast<uint8_t*>(m) + off, &points, sizeof(points));
+        });
+    }
+};
+
 // The host's master rolls no grunt of its own in this leg: its tick off, and its fourth-kill count far from a bonus.
-bool QuietMaster() {
+bool QuietMaster(MasterWas& was) {
     void* const master = Master();
     const int32_t off = master ? R::FindPropertyOffset(R::ClassOf(master), L"points") : -1;
     if (off < 0) return false;
+    if (!was.master.Raw()) {
+        was.master.Set(master);
+        was.tick = E::IsActorTickEnabled(master);
+        std::memcpy(&was.points, static_cast<const uint8_t*>(master) + off, sizeof(was.points));
+    }
     E::SetActorTickEnabled(master, false);
     const int32_t low = -1000000;
     std::memcpy(static_cast<uint8_t*>(master) + off, &low, sizeof(low));
@@ -198,11 +220,11 @@ int OtherGrunts(void* mine) {
 // One gun's measure: a grunt of the event's count stands ahead of the guest, which shoots it with `cls` by the fire key,
 // and the host's count says whether the shots reached the host. No other grunt may stand at its start or its verdict.
 // False on an answer that ends the run; `passed` is the gun's.
-bool Measure(const wchar_t* cls, const char* name, bool& passed) {
+bool Measure(const wchar_t* cls, const char* name, MasterWas& was, bool& passed) {
     TU::StepIs(name);
     bool quiet = false;
     TU::OnGT([&] {
-        quiet = QuietMaster();
+        quiet = QuietMaster(was);
         if (quiet) ClearGrunts();
     });
     if (!quiet) return TU::Invalid("the host's master could not be kept from rolling grunts"), false;
@@ -268,7 +290,7 @@ bool Measure(const wchar_t* cls, const char* name, bool& passed) {
 
 }  // namespace
 
-// The guest's shots with the guns the event gives, by the fire key: each counts only when the host's count rose by one.
+// The guest's shots with the guns the event gives, by the fire key, judged by the host's grunt and count.
 void Shots() {
     if (!PS::Begin(TU::Tag()) || !DS::HostUp() || !DS::GuestAlive()) return;
     TU::StepIs("stage");
@@ -279,19 +301,17 @@ void Shots() {
     if (!Begin() || !GuestBegan() || !HostCounts() || !GunsMatch()) return;
     TU::StepPassed();
 
-    // Every gun is measured and said at once, so one launch tells all three; the run's verdict follows the last.
     struct Measured { const wchar_t* cls; const char* name; };
     constexpr Measured kMeasured[] = {{L"prop_funGun_pistol_mc_C", "pistol_mc"},
                                       {L"prop_funGun_mc_C", "funGun_mc"},
                                       {L"prop_funGun_auto_mc_C", "auto_mc"}};
-    std::string failed;
+    MasterWas was;
     for (const Measured& gun : kMeasured) {
         bool passed = false;
-        if (!Measure(gun.cls, gun.name, passed)) return;
-        if (passed) TU::StepPassed();
-        else failed += std::string(" ") + gun.name;
+        if (!Measure(gun.cls, gun.name, was, passed)) return;
+        if (!passed) return TU::Fail("the guest's shots did not count on the host with %s", gun.name);
+        TU::StepPassed();
     }
-    if (!failed.empty()) return TU::Fail("the guest's shots did not count on the host with%s", failed.c_str());
     TU::PassAll();
 }
 
