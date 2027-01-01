@@ -240,3 +240,6 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   the basalt pillars and the ghost car were each machine's own, or the host's alone. Kept, with their drills. Added: a tall pillar can be struck anywhere along its height.
 - **The lightning rod** ([#520](https://github.com/VOTV-MP/Multivoid/pull/520)): a guest's strike stayed on its own screen. Kept: the ask to the host. Changed: the host traces the line itself.
 - **The radar panel's modules** ([#412](https://github.com/VOTV-MP/Multivoid/pull/412)): first to share them. `main` has them by [#516](https://github.com/VOTV-MP/Multivoid/pull/516).
+- **The cameras of the base's laptop** ([#285](https://github.com/VOTV-MP/Multivoid/pull/285)): a camera's light, aim and name, and
+  the camera on a TV, were one player's. Ghezra found all four and had each working. Kept: what is shared, and that the
+  host decides. Changed: one lane in place of three, and only the player at the laptop may ask.
