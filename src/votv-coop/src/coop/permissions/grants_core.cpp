@@ -40,6 +40,8 @@ const Entry kProjected[static_cast<size_t>(Projected::Count)] = {
     {"multivoid.set", nullptr, false, Origin::Command},
     {kCheatsSwitchNode, "Turn cheats on and off, and choose who may use them. A wildcard does not give it.", false,
      Origin::Right},
+    // The strike with lightning, a cheat command's own node: the cheats right does not give it.
+    {"multivoid.lightning", nullptr, false, Origin::Command},
 };
 
 CheatRow CheatRowOfToken(std::string_view token) {

@@ -19,7 +19,7 @@ namespace coop::permissions::grants {
 // the lowest bit.
 enum class Projected : uint8_t {
     Freecam, Hud, Overlay, Cheats, Tp, Tphere, Kick, Ban, SandboxMenu, Mute, PlateHide, Cremate, Print, ToolRemove,
-    ToolChange, Rules, CheatsSwitch, Count
+    ToolChange, Rules, CheatsSwitch, Lightning, Count
 };
 
 static_assert(static_cast<size_t>(Projected::Count) <= 32, "the bits travel in a uint32_t");

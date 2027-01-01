@@ -98,7 +98,7 @@ struct Fakes {
         return coop::moderation::cremate::TripStands::Yes;
     }
     static bool Hosted() { return R().hosted; }
-    static bool CheatsOn() { return R().cheatsOn; }
+    static bool CheatsOn(const char*) { return R().cheatsOn; }
     static std::vector<std::string> IdsWithPrefix(std::string_view prefix) {
         R().prefixAsked = std::string(prefix);
         return R().prefixIds;
@@ -734,7 +734,7 @@ void ModerationCases(Checker& check) {
     bob.playerId = Repeat("b", 32);
 
     Registry reg;
-    check(moderation::Register(reg, Fakes<1>::MakePorts()), "moderation: the seven roots register");
+    check(moderation::Register(reg, Fakes<1>::MakePorts()), "moderation: the roots register");
     check(reg.FindRoot("kick", nullptr) != nullptr && reg.FindRoot("ban", nullptr) != nullptr &&
               reg.FindRoot("banid", nullptr) != nullptr && reg.FindRoot("unban", nullptr) != nullptr &&
               reg.FindRoot("tphere", nullptr) != nullptr && reg.FindRoot("cremate", nullptr) != nullptr,

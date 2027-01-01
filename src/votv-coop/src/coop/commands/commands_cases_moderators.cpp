@@ -48,7 +48,7 @@ moderation::Ports ModerationPorts() {
         return coop::moderation::cremate::Result::Started;
     };
     p.hosted = [] { return true; };
-    p.cheatsOn = [] { return true; };
+    p.cheatsOn = [](const char*) { return true; };
     p.recordNick = [](std::string_view) { return std::string(); };
     p.notify = [](const Caller&, std::string_view) {};
     return p;

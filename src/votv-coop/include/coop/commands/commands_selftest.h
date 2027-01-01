@@ -28,6 +28,9 @@ void ProjectedCases(Checker& check);
 // The moderation commands over fake ports (commands_cases_moderation.cpp), called by RunSelftest.
 void ModerationCases(Checker& check);
 
+// /lightning over fake ports (commands_cases_lightning.cpp), called by RunSelftest.
+void LightningCases(Checker& check);
+
 // /mute and /unmute over fake ports, the word `forever` and the completion of the muted
 // (commands_cases_mute.cpp), called by RunSelftest.
 void MuteCases(Checker& check);

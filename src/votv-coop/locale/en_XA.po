@@ -2947,6 +2947,9 @@ msgstr "[[Strange alien cries are heard from three directions far away.]]"
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "[[Streaming. Players near the toy hear you while you talk]]"
 
+msgid "Strike with lightning"
+msgstr "[[Strike with lightning]]"
+
 msgid "Style"
 msgstr "[[Style]]"
 
@@ -4378,6 +4381,9 @@ msgstr "[[With the Funny rule on, walk to a certain spot: a following ariral app
 msgid "With the game's own icons."
 msgstr "[[With the game's own icons.]]"
 
+msgid "Works only while cheats are on. The blast hurts whoever stands near."
+msgstr "[[Works only while cheats are on. The blast hurts whoever stands near.]]"
+
 msgid "World"
 msgstr "[[World]]"
 
@@ -4974,6 +4980,9 @@ msgstr "[[settings]]"
 
 msgid "streaming finished"
 msgstr "[[streaming finished]]"
+
+msgid "strike players with lightning"
+msgstr "[[strike players with lightning]]"
 
 msgid "talking"
 msgstr "[[talking]]"

@@ -24,6 +24,7 @@ set(VOTVCOOP_COMMANDS_SOURCES
     src/coop/commands/commands_cases_split.cpp
     src/coop/commands/config_scope_selftest.cpp
     src/coop/commands/commands_cases_moderation.cpp
+    src/coop/commands/commands_cases_lightning.cpp
     src/coop/commands/commands_cases_projected.cpp
     src/coop/commands/commands_cases_settings.cpp
     src/coop/commands/commands_cases_complete.cpp

@@ -64,6 +64,10 @@ inline constexpr Line kLines[] = {
     {"cheats-switch", kCheatsSwitchNode, Part::Rules, Usual::No, false, grants::Projected::CheatsSwitch,
      L10N_MARK("Turn cheats on and off"), L10N_MARK("turn cheats on and off"),
      L10N_MARK("They can then turn cheats on for everyone, themselves included, and choose who may use them."), nullptr},
+    // Not part of `run`: a cheat that hurts, given by name.
+    {"lightning", "multivoid.lightning", Part::Moderation, Usual::No, false, grants::Projected::Lightning,
+     L10N_MARK("Strike with lightning"), L10N_MARK("strike players with lightning"),
+     L10N_MARK("Works only while cheats are on. The blast hurts whoever stands near."), nullptr},
     {"print", gameplay_nodes::kPrinterUse.node, Part::World, Usual::Yes, false, grants::Projected::Print,
      L10N_MARK("Use the 3D printer"), L10N_MARK("use the 3D printer"), nullptr, nullptr},
     {"tool-remove", gameplay_nodes::kToolgunRemove.node, Part::World, Usual::Yes, false, grants::Projected::ToolRemove,

@@ -48,7 +48,7 @@ moderation::Ports MakePorts() {
         return G().teleport;
     };
     p.hosted = [] { return true; };
-    p.cheatsOn = [] { return true; };
+    p.cheatsOn = [](const char*) { return true; };
     p.now = [] { return G().now; };
     p.notify = [](const Caller&, std::string_view) {};
     return p;

@@ -3815,6 +3815,10 @@ msgstr ""
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Strike with lightning"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
 msgstr ""
@@ -5691,6 +5695,10 @@ msgstr ""
 msgid "With the game's own icons."
 msgstr ""
 
+#: include/coop/permissions/rights_lines.h
+msgid "Works only while cheats are on. The blast hurts whoever stands near."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp src/ui/server_browser_pane.cpp
 msgid "World"
 msgstr ""
@@ -6472,6 +6480,10 @@ msgstr ""
 
 #: src/coop/voice/toy_voice_words.cpp
 msgid "streaming finished"
+msgstr ""
+
+#: include/coop/permissions/rights_lines.h
+msgid "strike players with lightning"
 msgstr ""
 
 #: src/ui/pause_players/pause_players_pool.cpp

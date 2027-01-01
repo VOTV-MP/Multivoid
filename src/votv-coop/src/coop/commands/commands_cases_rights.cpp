@@ -395,7 +395,7 @@ void WhoCases(Checker& check, const Registry& reg) {
 void WordCases(Checker& check, const Registry& reg) {
     const std::string usage =
         "Cy #5 (cccccccc): use rights <line> yes|no|default, rights run or rights clear. Lines: kick, ban, mute, "
-        "cremate, bring, rules, cheats-switch, print, tool-remove, tool-change, cheats.";
+        "cremate, bring, rules, cheats-switch, lightning, print, tool-remove, tool-change, cheats.";
     S() = Store{};
     for (const char* words : {"kik yes", "kick", "kick maybe", "run yes", "clear no"})
         check(Only(Run(reg, std::string("mv user #5 rights ") + words), usage) && S().applies == 0,

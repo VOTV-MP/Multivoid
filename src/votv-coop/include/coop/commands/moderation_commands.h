@@ -1,5 +1,5 @@
 // coop/commands/moderation_commands.h -- the moderation verbs as commands: /kick, /ban, /banid,
-// /unban, /tp, /tphere, /cremate.
+// /unban, /tp, /tphere, /cremate, /lightning.
 //
 // A domain's command bindings: this file registers the roots into a Registry and the handlers
 // call the domain through the PORTS handed in, captured by value, so no file static holds them.
@@ -16,6 +16,7 @@
 #include "coop/commands/command_registry.h"
 #include "coop/commands/command_targets.h"
 #include "coop/moderation/cremate.h"
+#include "coop/moderation/lightning.h"
 #include "coop/moderation/moderation.h"
 #include "coop/permissions/action_log.h"
 
@@ -44,8 +45,10 @@ struct Ports {
     bool (*hosted)() = nullptr;
     // Unix seconds, which a guest's /tphere is limited by (coop/moderation/bring_limit). Null: no limit.
     long long (*now)() = nullptr;
-    // net.cheats: /tp asks it before it looks for anyone.
-    bool (*cheatsOn)() = nullptr;
+    // Starts a run of lightning strikes at a player.
+    mod::lightning::Result (*strike)(const mod::PlayerToken& target, int count) = nullptr;
+    // net.cheats: /tp and /lightning ask it before they look at their target; `verb` names the refused line in the log.
+    bool (*cheatsOn)(const char* verb) = nullptr;
     // The banned ids that start with a prefix of an id.
     std::vector<std::string> (*idsWithPrefix)(std::string_view hexPrefix) = nullptr;
     // The nick a seen-players record holds for an id, to name an offline target in the reply;
@@ -57,7 +60,7 @@ struct Ports {
     void (*log)(const coop::permissions::Action& action) = nullptr;
 };
 
-// Registers /kick, /ban, /banid, /unban, /tp, /tphere, /cremate into `reg`, in that order. False (and the
+// Registers /kick, /ban, /banid, /unban, /tp, /tphere, /cremate, /lightning into `reg`, in that order. False (and the
 // registry as it was after the last root that registered) when a root is refused.
 bool Register(Registry& reg, const Ports& p);
 

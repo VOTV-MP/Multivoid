@@ -75,6 +75,7 @@ void RunGrantsCases(CheckSink& sink) {
                    !CR::DefaultUnderCheats("multivoid.dev.local.freecam", false, false),
                "grants: the teleport and the camera are a player's by default exactly with the cheats");
     sink.Check(!CR::DefaultUnderCheats("multivoid.tphere", true, false) &&
+                   !CR::DefaultUnderCheats("multivoid.lightning", true, false) &&
                    !CR::DefaultUnderCheats("multivoid.dev.local.hud", true, false) &&
                    CR::DefaultUnderCheats("multivoid.command.help", false, true),
                "grants: every other node keeps its declared default");

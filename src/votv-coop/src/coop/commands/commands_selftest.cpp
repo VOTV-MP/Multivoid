@@ -727,6 +727,7 @@ bool RunSelftest() {
     QualifierCases(check);
     ProjectedCases(check);
     ModerationCases(check);
+    LightningCases(check);
     MuteCases(check);
     MakerCases(check);
     ModeratorStepCases(check);

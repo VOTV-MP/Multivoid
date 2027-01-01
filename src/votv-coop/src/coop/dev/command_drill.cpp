@@ -103,6 +103,7 @@ constexpr const char* kHostLines[] = {
     "protects, kick.exempt does not.",
     kHelpLine,
     "/kick <who> [reason...] -- Disconnects a player.",
+    "/lightning <who> [count] -- Strikes a player with lightning, up to 10 times.",
     "/mute <who> [duration] [reason...] -- Silences a player's chat and voice for everyone.",
     "/mv user <who> permission set <node> [value] [contexts...] -- Sets a permission on a player.",
     "/mv user <who> permission unset <node> [contexts...] -- Removes a permission from a player.",

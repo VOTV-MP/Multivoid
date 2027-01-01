@@ -26,6 +26,7 @@
 #include "coop/dev/director/spot_save.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/cremate.h"
+#include "coop/moderation/lightning.h"
 #include "coop/moderation/moderation.h"
 #include "coop/moderation/mute.h"
 #include "coop/moderation/mute_list.h"
@@ -179,10 +180,10 @@ coop::moderation::cremate::Result StartCremate(const coop::moderation::cremate::
     return coop::moderation::cremate::Start(order, &CremateReply, &LogAction, &holder);
 }
 
-// /tp's question of net.cheats, with the one line of its refusal.
-bool TeleportCheatsOn() {
+// A cheat command's question of net.cheats, with the one line of its refusal.
+bool CheatCommandAllowed(const char* verb) {
     if (coop::cheats::world_cheats::On()) return true;
-    coop::cheats::world_cheats::Refuse("/tp");
+    coop::cheats::world_cheats::Refuse(verb);
     return false;
 }
 
@@ -198,7 +199,8 @@ coop::commands::moderation::Ports RealModerationPorts() {
     p.stillMay = &CremateStillMay;
     p.hosted = &coop::moderation::HostedSessionRunning;
     p.now = &coop::permissions::host::NowSeconds;
-    p.cheatsOn = &TeleportCheatsOn;
+    p.strike = &coop::moderation::lightning::Start;
+    p.cheatsOn = &CheatCommandAllowed;
     p.idsWithPrefix = &coop::ban_list::IdsWithPrefix;
     p.recordNick = &RecordNick;
     p.notify = &ReplyTo;

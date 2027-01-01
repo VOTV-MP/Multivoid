@@ -3827,6 +3827,10 @@ msgstr "从远处三个方向传来奇怪的外星叫声。"
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "正在实时传声。你说话时，玩具附近的玩家会听到你的声音"
 
+#: include/coop/permissions/rights_lines.h
+msgid "Strike with lightning"
+msgstr "用闪电劈"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
 msgstr "样式"
@@ -5710,6 +5714,10 @@ msgstr "开启“趣味”设置后，走到某个地点：楼上会出现一个
 msgid "With the game's own icons."
 msgstr "使用游戏自带的图标。"
 
+#: include/coop/permissions/rights_lines.h
+msgid "Works only while cheats are on. The blast hurts whoever stands near."
+msgstr "仅在开启作弊时有效。爆炸会伤到站在附近的人。"
+
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp src/ui/server_browser_pane.cpp
 msgid "World"
 msgstr "世界"
@@ -6491,6 +6499,10 @@ msgstr "设置"
 #: src/coop/voice/toy_voice_words.cpp
 msgid "streaming finished"
 msgstr "实时传声结束"
+
+#: include/coop/permissions/rights_lines.h
+msgid "strike players with lightning"
+msgstr "用闪电劈玩家"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"

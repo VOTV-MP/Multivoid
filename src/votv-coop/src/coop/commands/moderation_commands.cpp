@@ -145,7 +145,7 @@ bool TeleportPair(Context& ctx, const PlayerView** named, const PlayerView** cal
 Handler TpHandler(const Ports& p) {
     return [p](Context& ctx) {
         if (!p.hosted()) { ctx.Reply(kNoSession); return; }
-        if (!p.cheatsOn()) { ctx.Reply(std::string(kCheatsOff)); return; }
+        if (!p.cheatsOn("/tp")) { ctx.Reply(std::string(kCheatsOff)); return; }
         const PlayerView *v = nullptr, *caller = nullptr;
         if (!TeleportPair(ctx, &v, &caller)) return;
         const ModResult r = p.teleport(EndOf(*caller), EndOf(*v));
@@ -265,6 +265,47 @@ Handler CremateHandler(const Ports& p) {
     };
 }
 
+// /lightning: one to ten strikes at a player (coop/moderation/lightning). The target and every other player read who
+// strikes whom, as anyone struck by another is never struck silently.
+Handler LightningHandler(const Ports& p) {
+    return [p](Context& ctx) {
+        if (!p.hosted()) { ctx.Reply(kNoSession); return; }
+        if (!p.cheatsOn("/lightning")) { ctx.Reply(std::string(kCheatsOff)); return; }
+        const PlayerView* v = TargetView(ctx, 0);
+        if (v == nullptr) { ctx.Reply("Could not find that player."); return; }
+        if (!v->worldReady) { ctx.Reply(v->nick + " is still joining."); return; }
+        const long long count = ctx.given[1] ? ctx.integers[1] : 1;
+        if (count < 1 || count > mod::lightning::kMost) { ctx.Reply("Give 1 to 10 strikes."); return; }
+        using mod::lightning::Result;
+        switch (p.strike(TokenOf(*v), static_cast<int>(count))) {
+            case Result::Started: {
+                const std::string times = count > 1 ? " " + std::to_string(count) + " times" : std::string();
+                ctx.Reply("Striking " + v->nick + " with lightning" + times + ".");
+                const PlayerView* callerView = ViewOf(ctx.players, ctx.caller.slot);
+                const std::string by = callerView != nullptr ? callerView->nick : std::string("The host");
+                for (const PlayerView& other : ctx.players) {
+                    if (other.slot == ctx.caller.slot) continue;
+                    Caller to;
+                    to.slot = other.slot;
+                    to.generation = other.generation;
+                    p.notify(to, by + " strikes " + (other.slot == v->slot ? std::string("you") : v->nick) +
+                                     " with lightning.");
+                }
+                Record(p.log, ctx, v->playerId, v->nick,
+                       "/lightning " + IdOrUnproved(v->playerId) + " " + std::to_string(count));
+                break;
+            }
+            case Result::Gone: ctx.Reply(v->nick + " already left."); break;
+            case Result::NoSession: ctx.Reply(kNoSession); break;
+            case Result::Joining: ctx.Reply(v->nick + " is still joining."); break;
+            case Result::NotHere: ctx.Reply(v->nick + " is not in this world now."); break;
+            case Result::NotAlive: ctx.Reply(v->nick + " is not alive."); break;
+            case Result::Busy: ctx.Reply(v->nick + " is already being struck."); break;
+            case Result::NoStrike: ctx.Reply("The game made no lightning."); break;
+        }
+    };
+}
+
 CommandSpec KickSpec(const Ports& p) {
     CommandSpec c;
     c.name = "kick";
@@ -347,13 +388,26 @@ CommandSpec CremateSpec(const Ports& p) {
     return c;
 }
 
+// A cheat, so the cheats right alone never gives its node (coop/cheats/cheat_rights). A player holding
+// multivoid.lightning.exempt cannot be named by a friend. The handler tells every player, so there is no notify node.
+CommandSpec LightningSpec(const Ports& p) {
+    CommandSpec c;
+    c.name = "lightning";
+    c.description = "Strikes a player with lightning, up to 10 times.";
+    c.pastTense = "struck";
+    c.args = {{"who", ArgKind::Player, false, true}, {"count", ArgKind::Integer, true}};
+    c.qualifiers = {{"exempt", QualKind::Exempt}};
+    c.handler = LightningHandler(p);
+    return c;
+}
+
 }  // namespace
 
 bool Register(Registry& reg, const Ports& p) {
     return reg.Register(KickSpec(p), nullptr) && reg.Register(BanSpec(p, true), nullptr) &&
            reg.Register(BanSpec(p, false), nullptr) && reg.Register(UnbanSpec(p), nullptr) &&
            reg.Register(TpSpec(p), nullptr) && reg.Register(TphereSpec(p), nullptr) &&
-           reg.Register(CremateSpec(p), nullptr);
+           reg.Register(CremateSpec(p), nullptr) && reg.Register(LightningSpec(p), nullptr);
 }
 
 }  // namespace coop::commands::moderation
