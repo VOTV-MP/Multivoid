@@ -322,4 +322,14 @@ bool WriteTextMember(void* obj, const wchar_t* prop, const wchar_t* member, cons
     return true;
 }
 
+bool WriteBoolMember(void* obj, const wchar_t* prop, const wchar_t* member, bool v) {
+    Place p;
+    if (!member || !FindPlace(obj, prop, member, p) || p.size != 1) {
+        UE_LOGW("field_io: bool member %ls* of %ls not written", member ? member : L"", prop);
+        return false;
+    }
+    static_cast<uint8_t*>(obj)[p.off] = v ? 1 : 0;
+    return true;
+}
+
 }  // namespace ue_wrap::field_io

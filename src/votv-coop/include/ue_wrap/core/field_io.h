@@ -71,5 +71,7 @@ bool WriteKeyProperty(void* obj, const wchar_t* prop, const wchar_t* member, con
 // The text of an FText member of the struct property `prop` (the first member whose name starts with `member`): minted fresh and
 // left to the engine, as WriteTextProperty does.
 bool WriteTextMember(void* obj, const wchar_t* prop, const wchar_t* member, const wchar_t* s);
+// A bool member (a whole byte, as a Blueprint struct keeps it) of the struct property `prop`, found as above.
+bool WriteBoolMember(void* obj, const wchar_t* prop, const wchar_t* member, bool v);
 
 }  // namespace ue_wrap::field_io

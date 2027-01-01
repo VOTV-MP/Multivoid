@@ -31,6 +31,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"skullzone_c", L"activate", L"skullzone_c.activate", 0x6a2d5d90ab51fa2dull, 0x5b7daeb472dd2e74ull},
     {L"skullzone_c", L"bhole", L"skullzone_c.bhole", 0x6a2d5d90ab51fa2dull, 0xaf0add42698b3238ull},
     {L"skullzone_c", L"receivetick", L"skullzone_c.receivetick", 0x6082ffdfa2cda429ull, 0x127ad1fbe4647807ull},
+    {L"skullzone_c", L"succin", L"skullzone_c.succin", 0x6a2d5d90ab51fa2dull, 0xdbe34b3aab742058ull},
+    {L"skullzone_c", L"void__finishedfunc", L"skullzone_c.void__finishedfunc", 0x6a2d5d90ab51fa2dull, 0xd97f5cdbe7fdeb45ull},
     {L"tentacleball_prot_skeleton_animblueprint1_c", L"blueprintupdateanimation", L"tentacleball_prot_skeleton_animblueprint1_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0xf253073b0390594dull},
     {L"tomtenisse1_skeleton_animblueprint_c", L"blueprintupdateanimation", L"tomtenisse1_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x092f0f854cd6a61cull},
     {L"wallpcunit_tapes_anim_skeleton_animblueprint_c", L"blueprintupdateanimation", L"wallpcunit_tapes_anim_skeleton_animblueprint_c.blueprintupdateanimation", 0x86ca63c8a831a98full, 0x6f8572ea8b9ec959ull},

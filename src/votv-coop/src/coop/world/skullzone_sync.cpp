@@ -6,9 +6,11 @@
 #include "coop/config/config_registry.h"  // skullzone_off, skullzone_join_off: the skull ritual drill's reds
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/players_registry.h"
 
 #include "ue_wrap/actors/skullzone.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
@@ -23,23 +25,38 @@ namespace coop::skullzone_sync {
 namespace {
 
 namespace N  = coop::net;
+namespace R  = ue_wrap::reflection;
 namespace sg = ue_wrap::script_gate;
 namespace SZ = ue_wrap::skullzone;
 
 UE_FACT_FN(kRowTick, "skullzone_sync", L"skullzone_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowActivate, "skullzone_sync", L"skullzone_C", L"Activate", Declared);
 UE_FACT_FN(kRowBhole, "skullzone_sync", L"skullzone_C", L"bhole", Declared);
+UE_FACT_FN(kRowSuccIn, "skullzone_sync", L"skullzone_C", L"succIn", Declared);
+UE_FACT_FN(kRowFinish, "skullzone_sync", L"skullzone_C", L"void__FinishedFunc", Declared);
+UE_FACT_FN(kRowFall, "skullzone_sync", L"skullzone_C",
+           L"BndEvt__dest_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 constexpr int kTagTick = 0x534B5A30;      // 'SKZ0'
 constexpr int kTagActivate = 0x534B5A31;  // 'SKZ1'
 constexpr int kTagBhole = 0x534B5A32;     // 'SKZ2'
+constexpr int kTagSuccIn = 0x534B5A33;    // 'SKZ3'
+constexpr int kTagFinish = 0x534B5A34;    // 'SKZ4'
+constexpr int kTagFall = 0x534B5A35;      // 'SKZ5'
 constexpr uint64_t kWaitMs = 20000;       // a cue owed while the zone is not here, kept this long
+
+// The zone's states in order, each a cue: kCueSkullzoneActive + state - 1.
+constexpr uint8_t kActive = 1, kPortal = 2, kClosing = 3, kEnded = 4;
+static_assert(kCueSkullzonePortal == kCueSkullzoneActive + 1 && kCueSkullzoneClosing == kCueSkullzoneActive + 2 &&
+              kCueSkullzoneEnd == kCueSkullzoneActive + 3, "the four cue ids stand in state order");
+constexpr const char* kStateName[] = {"", "ritual activated", "portal opened", "zone closing", "zone ended"};
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchedTried = false;
-bool g_applying = false;   // CLIENT: the zone's own Activate or bhole runs for the host's cue
-uint8_t g_hostState = 0;   // HOST: the edge last sent this session: 0 none, 1 active, 2 the portal open
-uint8_t g_hereState = 0;   // CLIENT: what the host's cues have run on this zone
-uint8_t g_owed = 0;        // CLIENT: the state a cue named while the zone was not here
+bool g_applying = false;    // CLIENT: the zone's own edges run for the host's cue
+bool g_rampSpent = false;   // CLIENT: the portal stands and the zone's tick only damps
+uint8_t g_hostState = 0;    // HOST: the state last sent this session, 0 none
+uint8_t g_hereState = 0;    // CLIENT: the state the host's cues have run on this zone
+uint8_t g_owed = 0;         // CLIENT: the state a cue named while the zone was not here
 uint64_t g_owedUntil = 0;
 uint32_t g_sent = 0, g_ran = 0, g_refused = 0;
 
@@ -49,13 +66,12 @@ N::Session* Running() {
 }
 bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
 
-void Send(N::Session& s, uint8_t state, int slot) {
-    void* const zone = SZ::Find();
+void Send(N::Session& s, void* zone, uint8_t state, int slot) {
     ue_wrap::FVector at{};
     if (!zone || !ue_wrap::engine::TryGetActorLocation(zone, at)) return;
-    for (uint8_t st = slot < 0 ? state : 1; st <= state; ++st) {   // a joiner takes the activation before the portal
+    for (uint8_t st = slot < 0 ? state : kActive; st <= state; ++st) {   // a joiner takes the activation before the portal
         N::EventCuePayload p{};
-        p.cueId = st == 2 ? kCueSkullzonePortal : kCueSkullzoneActive;
+        p.cueId = kCueSkullzoneActive + st - 1;
         p.x = at.X;
         p.y = at.Y;
         p.z = at.Z;
@@ -65,36 +81,62 @@ void Send(N::Session& s, uint8_t state, int slot) {
     }
 }
 
-// CLIENT: the zone here decides nothing; the host's cues run it.
-sg::Verdict OnClientPre(const sg::Call&) {
-    if (!IsClient() || g_applying) return sg::Verdict::Run;
+sg::Verdict Refuse() {
     if (++g_refused == 1) UE_LOGI("skullzone_sync: this client's own skull ritual refused -- the host's zone decides");
     return sg::Verdict::Cancel;
+}
+
+// CLIENT: the zone here decides nothing; the host's cues run it. Once the portal stands here its tick only damps.
+sg::Verdict OnClientPre(const sg::Call& c) {
+    if (!IsClient() || g_applying || (c.tag == kTagTick && g_rampSpent)) return sg::Verdict::Run;
+    return Refuse();
+}
+
+// CLIENT: the fall into the portal is this player's own; anything else in it is the host's to take or end.
+sg::Verdict OnFallPre(const sg::Call& c) {
+    if (!IsClient()) return sg::Verdict::Run;
+    static R::ParamOffset sOther{L"OtherActor"};
+    const int32_t off = sOther.Of(c.function);
+    void* const other = off >= 0 && c.locals ? *reinterpret_cast<void* const*>(c.locals + off) : nullptr;
+    if (other && other == coop::players::Registry::Get().Local()) return sg::Verdict::Run;
+    return Refuse();
 }
 
 void OnHostPost(const sg::Call& c) {
     N::Session* const s = Running();
     if (!s || s->role() != N::Role::Host) return;
-    const uint8_t state = c.tag == kTagBhole ? 2 : 1;
+    const uint8_t state = c.tag == kTagBhole ? kPortal : c.tag == kTagSuccIn ? kClosing : c.tag == kTagFinish ? kEnded : kActive;
     if (state <= g_hostState) return;
     g_hostState = state;
     if (!s->connected()) return;   // a joiner takes it from SendJoin
-    Send(*s, state, -1);
-    UE_LOGI("skullzone_sync: the host's %s -- sent to every client", state == 2 ? "portal opened" : "ritual activated");
+    Send(*s, c.object, state, -1);
+    UE_LOGI("skullzone_sync: the host's %s -- sent to every client", kStateName[state]);
 }
 
-// CLIENT: the zone's own edges up to `state`, each once. False while the zone is not here.
+// CLIENT: the zone's own edges up to `state`, each once; the end alone runs no edge before it. False while the zone is not
+// here.
 bool RunHere(uint8_t state) {
     void* const zone = SZ::Find();
     if (!zone) return false;
     g_applying = true;
-    if (state >= 1 && g_hereState < 1 && !SZ::IsActive(zone)) SZ::CallActivate(zone);
-    if (state >= 2 && g_hereState < 2) SZ::CallBhole(zone);
+    if (state == kEnded) {
+        SZ::EndWithoutReward(zone);
+    } else {
+        if (g_hereState < kActive) {
+            if (!SZ::IsActive(zone)) SZ::CallActivate(zone);
+            UE_LOGI("skullzone_sync: %d skulls in the sphere held as the activation holds them", SZ::HoldSkulls(zone));
+        }
+        if (state >= kPortal && g_hereState < kPortal) {
+            SZ::CallBhole(zone);
+            g_rampSpent = SZ::SpendRamp(zone);
+        }
+        if (state >= kClosing && g_hereState < kClosing) SZ::CallSuccIn(zone);
+    }
     g_applying = false;
     if (state > g_hereState) {
         g_hereState = state;
         ++g_ran;
-        UE_LOGI("skullzone_sync: the host's %s here", state == 2 ? "portal opened" : "ritual activated");
+        UE_LOGI("skullzone_sync: the host's %s here", kStateName[state]);
     }
     return true;
 }
@@ -113,19 +155,27 @@ void Install(N::Session* session) {
     // A refusal is final for this game build: one attempt, the outcome said once.
     if (!sg::WatchName(kRowTick, kTagTick, &OnClientPre, nullptr) ||
         !sg::WatchName(kRowActivate, kTagActivate, &OnClientPre, &OnHostPost) ||
-        !sg::WatchName(kRowBhole, kTagBhole, &OnClientPre, &OnHostPost))
+        !sg::WatchName(kRowBhole, kTagBhole, &OnClientPre, &OnHostPost) ||
+        !sg::WatchName(kRowSuccIn, kTagSuccIn, &OnClientPre, &OnHostPost) ||
+        !sg::WatchName(kRowFinish, kTagFinish, &OnClientPre, &OnHostPost) ||
+        !sg::WatchName(kRowFall, kTagFall, &OnFallPre, nullptr))
         UE_LOGE("skullzone_sync: a watch on skullzone_C was refused -- the skull ritual stays each copy's own");
 }
 
 void Tick() {
     if (!g_owed || !IsClient()) return;
-    if (RunHere(g_owed) || ::GetTickCount64() > g_owedUntil) g_owed = 0;
+    if (RunHere(g_owed)) {
+        g_owed = 0;
+    } else if (::GetTickCount64() > g_owedUntil) {
+        UE_LOGI("skullzone_sync: zone not here -- the host's %s dropped", kStateName[g_owed]);
+        g_owed = 0;
+    }
 }
 
 bool OnCue(const N::EventCuePayload& p) {
-    if (p.cueId != kCueSkullzoneActive && p.cueId != kCueSkullzonePortal) return false;
+    if (p.cueId < kCueSkullzoneActive || p.cueId > kCueSkullzoneEnd) return false;
     if (!IsClient() || !std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) return true;
-    const uint8_t state = p.cueId == kCueSkullzonePortal ? 2 : 1;
+    const uint8_t state = static_cast<uint8_t>(p.cueId - kCueSkullzoneActive + 1);
     if (!RunHere(state) && state > g_owed) {
         g_owed = state;
         g_owedUntil = ::GetTickCount64() + kWaitMs;
@@ -138,12 +188,12 @@ void SendJoin(int slot) {
     if (!s || s->role() != N::Role::Host || slot < 1 || slot >= static_cast<int>(N::kMaxPeers)) return;
     // The state is read off the host's zone, not remembered: a world load starts a zone of its own.
     void* const zone = SZ::Find();
-    const uint8_t state = !zone ? 0 : SZ::PortalOpen(zone) ? 2 : SZ::IsActive(zone) ? 1 : 0;
+    const uint8_t state = !zone ? 0 : SZ::PortalOpen(zone) ? kPortal : SZ::IsActive(zone) ? kActive : 0;
     if (!state) return;
     // [dev] skullzone_join_off, the drill's join red: the joiner is sent nothing and its zone stays idle.
     static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::skullzone_join_off);
     if (off) return;
-    Send(*s, state, slot);
+    Send(*s, zone, state, slot);
     UE_LOGI("skullzone_sync: slot %d's world is ready -- the ritual's state %u sent to it", slot, static_cast<unsigned>(state));
 }
 
@@ -152,7 +202,7 @@ void OnDisconnect() {
         UE_LOGI("skullzone_sync: session end -- cues sent %u, run here %u, own runs refused %u", g_sent, g_ran, g_refused);
     g_sent = g_ran = g_refused = 0;
     g_hostState = g_hereState = g_owed = 0;
-    g_applying = false;
+    g_applying = g_rampSpent = false;
 }
 
 }  // namespace coop::skullzone_sync

@@ -1,15 +1,14 @@
 // coop/world/skullzone_sync.h -- the skull ritual is the host's on every player's machine.
 //
-// skullzone_C (ue_wrap/actors/skullzone) decides its ritual from its own copies of the skulls: every 10 s its
-// gatherSkulls counts the SIMULATING prop_sskull in its sphere, and at 7 its Activate sets the event, marks it `active`
-// and makes the skulls heavy, damped and past interaction; its tick then spirals them, and once its `al` fills, bhole
-// shows the hell portal, plays its sound, starts the void timeline and a second later progresses the hellportal
-// achievement. A client whose copies of the skulls were parked never activated, and one whose copies simulated
-// activated on its own. HOST: its zone's Activate and bhole are sent (EventCue kCueSkullzoneActive, then
-// kCueSkullzonePortal, at the zone). CLIENT: the zone's tick, Activate and bhole are cancelled unless this lane runs
-// them; the cues run the zone's own Activate and bhole, so the skulls, the portal, its sound, the void timeline and the
-// achievement are this player's as the game makes them. The host's skulls' spiral crosses as their poses. Late join: at
-// the joiner's world-ready the host sends the cues of the state its zone has reached. Game thread.
+// skullzone_C (ue_wrap/actors/skullzone) decides its ritual from its own copies of the skulls: at 7 SIMULATING
+// prop_sskull its Activate makes them heavy and past interaction, its tick spirals them, bhole opens the hell portal and a
+// void timeline whose finish bears a reward and destroys the zone; succIn jumps that timeline to its end.
+//   HOST   -- the four edges of its zone are sent (EventCue 204 to 207): activation, portal, closing (succIn), end.
+//   CLIENT -- its zone's tick, Activate, bhole, succIn and timeline finish are refused, and anything but this player's own
+//             fall into the portal. The cues run the zone's own edges; the end gives the running event back and destroys
+//             the zone, bearing nothing (the host's reward crosses as a prop). The skulls in the sphere are held as the
+//             activation holds them. Once the portal stands the tick runs again and only damps.
+// Late join: at the joiner's world-ready the host sends the activation and the portal its zone has reached. Game thread.
 #pragma once
 
 #include <cstdint>
@@ -24,6 +23,8 @@ namespace coop::skullzone_sync {
 // The EventCue ids; the cue registry's ids are append-only.
 inline constexpr uint32_t kCueSkullzoneActive = 204;   // the host's zone activated, at x, y, z
 inline constexpr uint32_t kCueSkullzonePortal = 205;   // the host's zone opened the portal
+inline constexpr uint32_t kCueSkullzoneClosing = 206;  // the host's zone took every offering (succIn)
+inline constexpr uint32_t kCueSkullzoneEnd = 207;      // the host's zone finished and is destroyed
 
 // The watches on skullzone_C. Idempotent; caches the session.
 void Install(coop::net::Session* session);

@@ -105,6 +105,15 @@ bool AddGloss(const std::wstring& name, int32_t level, void* worldContext) {
            f.Set<void*>(L"__WorldContext", worldContext) && ue_wrap::Call(g_libCdo.Raw(), f);
 }
 
+bool SetEvent(bool isEventActive, bool deactivateAmbientTrack, void* sender) {
+    void* fn = sender ? Fn(L"setEvent") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    return f.valid() && f.Set<bool>(L"isEventActive", isEventActive) &&
+           f.Set<bool>(L"deactivateAmbientTrack", deactivateAmbientTrack) && f.Set<void*>(L"__WorldContext", sender) &&
+           ue_wrap::Call(g_libCdo.Raw(), f);
+}
+
 bool AddHint(const std::wstring& text, uint8_t type, void* worldContext) {
     void* fn = !text.empty() && worldContext ? Fn(L"addHint") : nullptr;
     if (!fn) return false;

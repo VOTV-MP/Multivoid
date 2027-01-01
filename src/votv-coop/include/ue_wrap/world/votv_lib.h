@@ -38,6 +38,11 @@ bool CustomContent(void* worldContext, bool sayWhenOff);
 // resolves, or when the name does not convert. Game thread (ProcessEvent).
 bool AddGloss(const std::wstring& name, int32_t level, void* worldContext);
 
+// Dispatch lib_C::setEvent(isEventActive, deactivateAmbientTrack, sender): the gamemode's running-event count and its
+// senders list (ue_wrap/world/active_events.h) gain or give back `sender`. A false call takes one from the count
+// whoever makes it, so only a listed sender makes it. False until lib_C resolves, or when the call fails. Game thread.
+bool SetEvent(bool isEventActive, bool deactivateAmbientTrack, void* sender);
+
 // Dispatch lib_C::addHint(text, type, false, worldContext): the hint widget on the machine's own HUD, its sound and
 // icon picked by `type` (enum_notifyType) in ui_hint's begin; the machine's own enablePopups setting decides whether
 // it shows (lib.cpp:1616). The new row is laid out before the game reads its width (ue_wrap/world/hint_rows.h). False
