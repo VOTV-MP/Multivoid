@@ -484,6 +484,12 @@ void HostTick(coop::net::Session& s) {
             Invalid("the crate did not move from where it stood: nothing was let go");
             return;
         }
+        if (ArmOf() == Arm::FixedGuest && g_hostRest.loc.Z - g_before.loc.Z < kHangCm) {
+            coop::rig_verdict::Say(Tag(), coop::rig_verdict::Outcome::Fail, "the crate the client fixed in the air fell in the "
+                                   "host's world");
+            Next(Step::Done);
+            return;
+        }
         if (Hangs() && g_hostRest.loc.Z - g_before.loc.Z < kHangCm) {
             Invalid("the host's own crate did not stay in the air: nothing hangs");
             return;
