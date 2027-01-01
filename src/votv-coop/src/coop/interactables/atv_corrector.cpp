@@ -315,7 +315,10 @@ void ApplyCorrection(AtvEntry& e, const coop::net::AtvStatePayload& p, bool snap
         }
         return;
     }
-    if (!linAtRest || crawls) e.restReplaces = 0;   // the episode ended because the author moved
+    if (!linAtRest || crawls) {   // the episode ended because the author moved
+        e.restReplaces = 0;
+        if (g_watched && e.actor == g_watched) ++g_restCheck.moves;
+    }
 
     // Is the correction working? Count packets where the error stayed outside the deadband and
     // refused to shrink; past the limit, cut instead of nudging.

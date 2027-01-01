@@ -46,6 +46,7 @@ namespace dev {
 struct RestCheck {
     uint32_t seq = 0;          // checks since the watch began
     uint32_t places = 0;       // re-places since the watch began
+    uint32_t moves = 0;        // packets since the watch began that said the author moved, which ends an episode
     bool     placed = false;   // the last check put the rig back on the author's pose
     bool     pastEpisode = false;  // the last check came after the episode of re-places ran out
     bool     spent = false;    // the episode's re-places are all used

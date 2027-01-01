@@ -416,7 +416,7 @@ struct ClientState {
     std::shared_ptr<coop::director::BackgroundWalk> walk;
     atv_seat::SitTry                                sit;
     uint64_t                                        appliedAtLeave = 0;   // the blocks applied at the get-out, then at the loss
-    uint32_t                                        seenCheck = 0, placesAtSpent = 0;
+    uint32_t                                        seenCheck = 0, placesAtSpent = 0, seenMoves = 0;
     bool                                            spent = false;
     int                                             held = 0;
     std::string                                     failed;   // the steps that failed
@@ -616,7 +616,7 @@ void ClientEnd() {
 
 void ParkBegin(Arm a, const TableView& t) {
     CD::WatchRest(t.actor);
-    g_c.seenCheck = g_c.placesAtSpent = 0;
+    g_c.seenCheck = g_c.placesAtSpent = g_c.seenMoves = 0;
     g_c.spent = false;
     g_c.held = 0;
     ClientPhase(a, CPh::Park, "park");
@@ -675,7 +675,8 @@ bool SetOff(void* actor, const CD::RestCheck& r) {
 }
 
 // Step park: until the episode's three re-places are used the copy is set off again after each check; from then on it
-// is left alone, and the corrector must leave it through two checks past the episode.
+// is left alone, and the corrector must leave it through two checks past the episode. A parked author holds still: one that
+// moves starts the count again, and the bound then says INVALID.
 void ClientPark(Arm a, const TableView& t) {
     ClientState& c = g_c;
     const CD::RestCheck r = CD::LastRestCheck();
@@ -686,6 +687,14 @@ void ClientPark(Arm a, const TableView& t) {
         return;
     }
     c.seenCheck = r.seq;
+    // An author that moved ended the episode, and the copy is re-placed anew by design: the step is counted from here.
+    if (r.moves != c.seenMoves) {
+        UE_LOGI("[ATV-EJECT-DRILL] client park: the host's ATV moved (%u packets), the re-places are counted again",
+                static_cast<unsigned>(r.moves - c.seenMoves));
+        c.seenMoves = r.moves;
+        c.spent = false;
+        c.held = 0;
+    }
     if (!c.spent) {
         if (r.spent) {
             c.spent = true;
