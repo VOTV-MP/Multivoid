@@ -10,11 +10,25 @@
 
 #pragma once
 
+#include <cstdint>
+
+#include "ue_wrap/core/types.h"
+
 namespace coop::net { class Session; }
 
 namespace coop::shrimp_eater {
 
 // The session, and the watch on the eat: asked once.
 void Install(coop::net::Session* session);
+
+// The shrimp an eat from `spot` would take: the nearest of the gamemode's shrimps, as the game picks it; or null.
+void* NearestShrimp(const ue_wrap::FVector& spot);
+
+// Why an eat was refused: on a client every eat (the host's Arirals eat), on the host a client's player near the
+// spot or with the shrimp in view.
+enum class Refusal : uint8_t { ClientsOwn, Near, InView, kCount };
+
+// How many eats this process refused for `why`, since it started. Game thread.
+uint64_t Refusals(Refusal why);
 
 }  // namespace coop::shrimp_eater

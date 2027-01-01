@@ -408,3 +408,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_hand_tool.inc"
 // The drill of /lightning and the host's notice, and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_lightning.inc"
+// The Arirals' shrimp eater's drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_shrimp.inc"

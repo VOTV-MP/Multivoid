@@ -217,6 +217,7 @@
 #include "coop/dev/join_pose_drill.h"  // [dev] a joiner seen at once under a flesh rain
 #include "coop/dev/flesh_rain_drill.h"  // [dev] the host's flesh rain falls on every player
 #include "coop/dev/argy_drill.h"  // [dev] the shrimp ritual's spawner, set off by a client
+#include "coop/dev/shrimp_eater_drill.h"  // [dev] the Arirals' shrimp judged when it is eaten
 #include "coop/dev/pried_drill.h"  // [dev] a plank, a radiator and a security TV pried, judged from the host
 #include "coop/dev/wisp_zap_drill.h"  // [dev] the Thunder Wisp's zap on the clients
 #include "coop/dev/velocity_stick_drill.h"  // [dev] a thrown blade's stick, judged from the host
@@ -462,6 +463,7 @@ void EndSession() {
     coop::dev::join_pose_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::flesh_rain_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::argy_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::shrimp_eater_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::pried_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::wisp_zap_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::velocity_stick_drill::OnDisconnect();  // [dev] back to the first step

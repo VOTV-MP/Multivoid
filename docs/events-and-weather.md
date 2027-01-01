@@ -483,7 +483,8 @@ and 300 m), asked as the eat is about to run; the host's own player stays the ga
 game's 5 s window: a guest who has just turned away no longer keeps the shrimp. `[?]` the contributor's own run of the
 first form, which kept a shrimp seen in the last 5 s: a shrimp beside slot 1 was eaten within 15 s before and kept after,
 one 150 m from every player was eaten once, by the host, and all three peers ended on the same 2 shrimps and 9 empty
-packs, where before they ended on 10 and 11.
+packs, where before they ended on 10 and 11. The two-player drill is `coop/dev/shrimp_eater_drill`
+(`shrimp_eater_drill`, reds `shrimp_keep_off` and `shrimp_client_eats`); not run yet `[?]`.
 
 ## Who owns what
 
@@ -588,5 +589,5 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the Cookier | `coop/world/cookier_sync` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
-| the Arirals' shrimp | `coop/world/shrimp_eater` |
+| the Arirals' shrimp | `coop/world/shrimp_eater`; `coop/dev/shrimp_eater_drill` |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the lightning strike drill, `coop/dev/strike_drill` (`strike_drill`, red arms in `strike_red`; its rig proof is owed `[?]`); the lightning rod drill, `coop/dev/rod_strike_drill` (reds in `rod_strike_red`); the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |

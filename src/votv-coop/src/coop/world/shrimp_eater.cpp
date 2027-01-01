@@ -7,6 +7,8 @@
 
 #include "coop/world/shrimp_eater.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // shrimp_keep_off, shrimp_client_eats: the shrimp eater drill's reds
 #include "coop/net/session.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
@@ -42,6 +44,12 @@ constexpr float kViewCm = 30000.f;   // how far a client's player is taken to se
 constexpr float kViewCos = 0.5f;     // within 60 degrees of its aim
 
 std::atomic<N::Session*> g_session{nullptr};
+uint64_t g_refusals[static_cast<int>(Refusal::kCount)] = {};   // game thread, as the gate's callbacks are
+
+sg::Verdict Refuse(Refusal why) {
+    ++g_refusals[static_cast<int>(why)];
+    return sg::Verdict::Cancel;
+}
 
 bool IsHost() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -67,7 +75,58 @@ bool ReadVec(void* obj, const wchar_t* field, ue_wrap::FVector& out) {
     return true;
 }
 
-// The shrimp an eat from `spot` would take: the nearest of the gamemode's, as lib.closestActor picks it.
+// HOST: the shrimp this eat would take, and why a client's player keeps it (`which`), or null.
+const char* KeptByClient(void* master, void*& shrimp, Refusal& which) {
+    ue_wrap::FVector last{}, at{};
+    shrimp = ReadVec(master, L"lastloc", last) ? NearestShrimp(last) : nullptr;
+    if (!shrimp || !ue_wrap::engine::TryGetActorLocation(shrimp, at)) return nullptr;
+    bool inView = false;
+    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
+        coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slot);
+        ue_wrap::FVector eye{};
+        if (!rp.valid() || !rp.TryGetEyePosition(eye)) continue;
+        if (Dist(eye, last) < kNearCm) {
+            which = Refusal::Near;
+            return "a client's player is near";
+        }
+        const float d = Dist(at, eye);
+        if (d > kViewCm || d < 1.f) continue;
+        const ue_wrap::FVector aim = rp.GetLatestAimDirection();
+        const float dot = (aim.X * (at.X - eye.X) + aim.Y * (at.Y - eye.Y) + aim.Z * (at.Z - eye.Z)) / d;
+        inView = inView || dot > kViewCos;
+    }
+    if (!inView) return nullptr;
+    which = Refusal::InView;
+    return "a client's player has it in view";
+}
+
+sg::Verdict OnEatPre(const sg::Call& call) {
+    if (call.tag != kTag) return sg::Verdict::Run;
+    if (coop::spawn_authority::IsActiveClientSession()) {   // the host's Arirals eat
+        // [dev] shrimp_client_eats, the drill's guest red: this client's eat runs as the game makes it.
+        static const bool eats = coop::config::ResolveFlag(::coop::config_registry::rows::shrimp_client_eats);
+        return eats ? sg::Verdict::Run : Refuse(Refusal::ClientsOwn);
+    }
+    if (!IsHost()) return sg::Verdict::Run;
+    // [dev] shrimp_keep_off, the drill's host red: the host's eat is never refused.
+    static const bool keepOff = coop::config::ResolveFlag(::coop::config_registry::rows::shrimp_keep_off);
+    if (keepOff) return sg::Verdict::Run;
+    void* shrimp = nullptr;
+    Refusal which = Refusal::Near;
+    const char* why = KeptByClient(call.object, shrimp, which);
+    if (!why) return sg::Verdict::Run;
+    static R::SlotId s_lastShrimp;
+    static const char* s_lastWhy = nullptr;
+    const R::SlotId id = R::SlotOf(shrimp);
+    if (!(id == s_lastShrimp) || why != s_lastWhy)   // said once a shrimp and reason, not at every 15 s eat
+        UE_LOGI("shrimp_eater: the Arirals leave shrimp %d.%d -- %s", id.index, id.serial, why);
+    s_lastShrimp = id;
+    s_lastWhy = why;
+    return Refuse(which);
+}
+
+}  // namespace
+
 void* NearestShrimp(const ue_wrap::FVector& spot) {
     const Arr* a = Shrimps();
     if (!a || !a->data) return nullptr;
@@ -83,44 +142,7 @@ void* NearestShrimp(const ue_wrap::FVector& spot) {
     return nearest;
 }
 
-// HOST: the shrimp this eat would take, and why a client's player keeps it, or null.
-const char* KeptByClient(void* master, void*& shrimp) {
-    ue_wrap::FVector last{}, at{};
-    shrimp = ReadVec(master, L"lastloc", last) ? NearestShrimp(last) : nullptr;
-    if (!shrimp || !ue_wrap::engine::TryGetActorLocation(shrimp, at)) return nullptr;
-    bool inView = false;
-    for (int slot = 1; slot < coop::players::kMaxPeers; ++slot) {
-        coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slot);
-        ue_wrap::FVector eye{};
-        if (!rp.valid() || !rp.TryGetEyePosition(eye)) continue;
-        if (Dist(eye, last) < kNearCm) return "a client's player is near";
-        const float d = Dist(at, eye);
-        if (d > kViewCm || d < 1.f) continue;
-        const ue_wrap::FVector aim = rp.GetLatestAimDirection();
-        const float dot = (aim.X * (at.X - eye.X) + aim.Y * (at.Y - eye.Y) + aim.Z * (at.Z - eye.Z)) / d;
-        inView = inView || dot > kViewCos;
-    }
-    return inView ? "a client's player has it in view" : nullptr;
-}
-
-sg::Verdict OnEatPre(const sg::Call& call) {
-    if (call.tag != kTag) return sg::Verdict::Run;
-    if (coop::spawn_authority::IsActiveClientSession()) return sg::Verdict::Cancel;   // the host's Arirals eat
-    if (!IsHost()) return sg::Verdict::Run;
-    void* shrimp = nullptr;
-    const char* why = KeptByClient(call.object, shrimp);
-    if (!why) return sg::Verdict::Run;
-    static R::SlotId s_lastShrimp;
-    static const char* s_lastWhy = nullptr;
-    const R::SlotId id = R::SlotOf(shrimp);
-    if (!(id == s_lastShrimp) || why != s_lastWhy)   // said once a shrimp and reason, not at every 15 s eat
-        UE_LOGI("shrimp_eater: the Arirals leave shrimp %d.%d -- %s", id.index, id.serial, why);
-    s_lastShrimp = id;
-    s_lastWhy = why;
-    return sg::Verdict::Cancel;
-}
-
-}  // namespace
+uint64_t Refusals(Refusal why) { return g_refusals[static_cast<int>(why)]; }
 
 void Install(N::Session* session) {
     g_session.store(session, std::memory_order_release);
