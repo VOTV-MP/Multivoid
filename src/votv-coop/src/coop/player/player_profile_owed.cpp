@@ -3,7 +3,7 @@
 #include "player_profile_owed.h"
 #include "player_profile_files.h"  // co-located: how a profile is written
 
-#include "coop/player/player_profile_store.h"  // kPaidAwardsId, the save record's id
+#include "coop/player/player_profile_types.h"  // kPaidAwardsId, the save record's id
 #include "coop/save/slot_lock.h"
 #include "ue_wrap/core/log.h"
 

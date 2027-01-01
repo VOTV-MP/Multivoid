@@ -19,7 +19,7 @@ bool IsKeptOriginal(const std::filesystem::path& file);
 // A profile: <32 hex>.json or the .bak of one. The save's record is none.
 bool IsProfile(const std::filesystem::path& file);
 
-// The record of the save itself (kPaidAwardsId, player_profile_store.h): that file or the .bak of one. It goes where the
+// The record of the save itself (kPaidAwardsId, player_profile_types.h): that file or the .bak of one. It goes where the
 // set goes and is no player's profile.
 bool IsSaveRecord(const std::filesystem::path& file);
 

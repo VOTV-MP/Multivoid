@@ -4,7 +4,7 @@
 
 #include "coop/atomic_file/atomic_file.h"
 #include "coop/net/blob_chunks.h"  // Fnv64, the file's integrity hash
-#include "coop/player/player_profile_store.h"  // kPaidAwardsId, the save record's id
+#include "coop/player/player_profile_types.h"  // kPaidAwardsId, the save record's id
 #include "coop/session/player_handshake.h"  // IsValidGuid
 #include "ue_wrap/core/log.h"
 
