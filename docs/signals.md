@@ -290,15 +290,16 @@ desk's and the radar's arrays to every client, which plays the slot's sound. Eve
 just threw or kicked asks for the slot it touches in its flight; any other that touches a slot by itself is the host's game's to take
 (`coop/interactables/physmods_sync`, `physmods_ask`, `physmods_judge`). With the save's cold swap rule on, a module that meets a slot
 of a desk that is on blasts at the player who puts it there, by hand, by a throw or by a kick, once for
-each touch as in the game, and every player sees the blast `[?]`. The host decides: a guest asks it
+each touch as in the game, and every player sees the blast `[V]`. The host decides: a guest asks it
 for the blast at their own body, which it performs while its own desk is on (`coop/world/explosion_request`), and it leaves to the
-guest a touch of a module that a guest holds, syncs or moved last (`coop/props/module_hand`) `[?]`. A
+guest a touch of a module that a guest holds, syncs or moved last (`coop/props/module_hand`) `[V]`. A
 host with no guest runs the game as it is `[?]`. The limits: a module that a guest carried, let go and
-that falls into a slot by itself blasts nobody `[?]`, and neither does one a guest had last that the
+that falls into a slot by itself blasts nobody `[V]`, and neither does one a guest had last that the
 host moves without taking it in hand (a kick, the hook, a swing, the broom) `[?]`; a module a guest's
 broom pushes in blasts at the host's player, unless a guest had moved it before `[?]`; one module can
 blast two players when the host takes it up before a guest's first pose of it has arrived, or when no pose of a very short hold arrives
-`[?]`. The four back plates over those slots are the host's: a
+`[?]`. A three-peer drill counts the blasts of a press, a use, a drop, a throw, a module that falls in and the host's own
+put (`coop/dev/desk_blast_drill`, see [testing](testing.md); passed with two guests) `[V]`. The four back plates over those slots are the host's: a
 client's unbolt or bolt, its take-off and its plate set back on its lid are refused and asked of the
 host (`CoverIntent`), which judges the reach and its own desk and runs the change there. A take-off's
 plate is the host's prop, spawned where the plate was and given to the asker's hand

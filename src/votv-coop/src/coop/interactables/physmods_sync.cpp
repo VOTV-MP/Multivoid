@@ -135,7 +135,7 @@ const char* ClientsModule(void* module) {
 // Whether this machine, the host with a client connected, leaves a plug at `slot` undone. A cold desk costs nothing
 // past the panel's own test.
 bool LeftToGuest(const sg::Call& call, int slot) {
-    // [dev] the module drill's red: the rule is not asked.
+    // [dev] the desk blast drill's red: the rule is not asked.
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::desk_touch_off);
     const Panel* const panel = PanelAt(slot);
     if (s_off || !panel) return false;

@@ -140,7 +140,7 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
         }
         case XS::Kind::Desk: {
             // The desk blasts at the player who handled the module: a blast at the sender's body, with no pill level.
-            // [dev] the module drill's red: the blast is not asked.
+            // [dev] the desk blast drill's red: the blast is not asked.
             static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::desk_blast_off);
             if (s_off) return;
             rk       = RC::RequestKind::Self;

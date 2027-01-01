@@ -80,6 +80,7 @@ Served Wait() {
 // A blast of one of the three judged families was spawned: the kind's accept count and the accept line.
 void NoteAccepted(uint8_t slot, RC::RequestKind kind, XS::Kind src, const float loc[3]) {
     ++MutCounters().requestsAccepted[KindSlot(kind)];
+    MutCounters().lastAccepted = {slot, RC::SrcClassOf(src), {loc[0], loc[1], loc[2]}};
     UE_LOGI("[EXPLOSION] request accepted kind=%s class=%ls slot=%u at (%.0f,%.0f,%.0f)", KindName(kind),
             XS::ClassName(src), static_cast<unsigned>(slot), loc[0], loc[1], loc[2]);
 }

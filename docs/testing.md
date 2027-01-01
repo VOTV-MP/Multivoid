@@ -69,6 +69,12 @@ output; it needs `voice.test_tone=1`, `voice.through_game=1` and `noise_drill_wa
 `toy_voice_mute_off=1` with `toy_voice_person_off=1` is its red and must fail. Its verdict is `rig: VERDICT toy-voice`. The run
 line is in `coop/dev/toy_voice_drill.h`.
 
+`desk_blast_drill=1` on all three peers of a `smoke --host-fresh --clients 2` run, with the world rule
+`enableColdSwapUpgrades` left on, judges the blasts of a desk that is on: one guest presses, uses, drops and throws modules at
+the desk's slots and lets one go that the host then puts before a slot, takes up and puts there again, and each step counts the blasts on
+every peer and the modules `[V]`. `desk_blast_off=1` on the guests with `desk_touch_off=1` on the host is one red (it fails `[V]`), `module_hand_keep=1` on the
+host the other, which must fail too `[?]`. Its verdict is `rig: VERDICT desk-blast`.
+
 `ctakerace` is the shape a concurrency test takes here: the host and a client both walk to the
 same container and take the same item at one GO barrier (a future-timestamp sentinel file, which
 gives sub-millisecond simultaneity on one machine); each peer counts the item afterwards and the

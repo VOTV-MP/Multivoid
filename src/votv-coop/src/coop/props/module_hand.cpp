@@ -2,6 +2,9 @@
 
 #include "coop/props/module_hand.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
+
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/reflection.h"
@@ -37,7 +40,9 @@ void NoteClient(void* actor) {
 
 void NoteHost(void* actor) {
     UE_ASSERT_GAME_THREAD("module_hand::NoteHost");
-    if (!IsModule(actor)) return;
+    // [dev] the desk blast drill's red: what the host takes up stays the client's.
+    static const bool s_keep = coop::config::ResolveFlag(coop::config_registry::rows::module_hand_keep);
+    if (s_keep || !IsModule(actor)) return;
     Drop(actor);
 }
 

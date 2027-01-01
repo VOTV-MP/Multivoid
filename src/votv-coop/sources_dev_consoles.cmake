@@ -6,6 +6,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/console_drill_alert.cpp
     src/coop/dev/console_drill_box.cpp
     src/coop/dev/console_drill_print.cpp
+    src/coop/dev/desk_blast_drill.cpp
+    src/coop/dev/desk_blast_drill_guest.cpp
     src/coop/dev/desk_crossing_drill.cpp
     src/coop/dev/desk_dial_drill.cpp
     src/coop/dev/desk_ping_drill.cpp

@@ -1,6 +1,6 @@
-// coop/config/config_registry_rows_dev_modules.inc -- the [dev] rows of the module drill (coop/dev/physmods_drill) and of
-// the red arms in the code it judges. Included by config_registry_rows_dev.inc. The entry forms are
-// config_registry_rows.inc's.
+// coop/config/config_registry_rows_dev_modules.inc -- the [dev] rows of the module drill (coop/dev/physmods_drill), of the
+// desk blast drill (coop/dev/desk_blast_drill) and of the red arms in the code they judge. Included by
+// config_registry_rows_dev.inc. The entry forms are config_registry_rows.inc's.
 
 CFG_FLAG(physmods_drill, "physmods_drill", "dev", false, "VOTVCOOP_PHYSMODS_DRILL",
     "Drill of the desk's physical modules; set on the host and BOTH clients (the rig's --clients 2), with a client that "
@@ -26,9 +26,18 @@ CFG_FLAG(module_guard_off, "module_guard_off", "dev", false, "VOTVCOOP_MODULE_GU
     "Developer red arm of the module drill (the clients): never set. A slot just emptied is not held for the player who "
     "takes its module, so a grip that touches it asks to plug it back and the drill must FAIL. A run whose grip never "
     "touched it says so and proves nothing.")
+CFG_FLAG(desk_blast_drill, "desk_blast_drill", "dev", false, "VOTVCOOP_DESK_BLAST_DRILL",
+    "Drill of the blasts of a desk that is on; set on the host and BOTH clients (the rig's --host-fresh --clients 2), with "
+    "the save's cold swap rule left on. One client presses, uses, drops and throws modules at desk slots and lets one go "
+    "that the host then puts before a slot; the host takes it up and puts it there. The host counts every blast and module and "
+    "says the one verdict, rig: VERDICT desk-blast. MUTATES the world. Reds: desk_blast_off (clients), desk_touch_off "
+    "and module_hand_keep (host).")
 CFG_FLAG(desk_blast_off, "desk_blast_off", "dev", false, "VOTVCOOP_DESK_BLAST_OFF",
-    "Developer red arm of the module drill (the clients): never set. The blast a desk that is on makes at this player is "
-    "not asked of the host, so a module this player brings to it blasts nobody.")
+    "Developer red arm of the desk blast drill (the clients): never set. The blast a desk that is on makes at this player "
+    "is not asked of the host, so a module this player brings to it blasts nobody.")
 CFG_FLAG(desk_touch_off, "desk_touch_off", "dev", false, "VOTVCOOP_DESK_TOUCH_OFF",
-    "Developer red arm of the module drill (the host): never set. The host's own touch of a guest's module at a desk that "
-    "is on is not left undone, so the host's player is blasted as well.")
+    "Developer red arm of the desk blast drill (the host): never set. The host's own touch of a guest's module at a desk "
+    "that is on is not left undone, so the host's player is blasted as well.")
+CFG_FLAG(module_hand_keep, "module_hand_keep", "dev", false, "VOTVCOOP_MODULE_HAND_KEEP",
+    "Developer red arm of the desk blast drill (the host): never set. A module the host takes up still counts as a guest's, "
+    "so the host's own put to a desk that is on blasts nobody.")

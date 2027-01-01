@@ -201,6 +201,7 @@
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
 #include "coop/dev/physmods_drill.h"  // [dev] the host takes the module that is used, on every peer and after a rejoin
+#include "coop/dev/desk_blast_drill.h"  // [dev] the blasts of a desk that is on
 #include "coop/dev/laptop_camera_drill.h"  // [dev] the laptop's cameras: picks, aim, names, a TV, a kerfur, a rejoin
 #include "coop/dev/impact_damage_probe.h"  // [dev] what impactDamage receives, logged per call
 #include "coop/dev/build_probe.h"  // [dev] the nail, wall and poster measured: damage routes, brick overlap
@@ -284,6 +285,7 @@ void EndSession() {
     coop::dev::container_route_drill::OnDisconnect();  // [dev] the fixtures and the steps belong to one session
     coop::dev::container_route_census::OnDisconnect();  // [dev] the census reports and starts over
     coop::dev::physmods_drill::OnDisconnect();  // [dev] the module drill starts over in the next session
+    coop::dev::desk_blast_drill::OnDisconnect();  // [dev] the desk blast drill starts over in the next session
     coop::dev::laptop_camera_drill::OnDisconnect();  // [dev] starts over; a host whose last guest left keeps its run
     coop::dev::throw_drill::OnDisconnect();  // [dev] the backpack and its copy belong to one session
     coop::dev::garbage_rejoin_drill::OnDisconnect();  // [dev] the second join is what it judges

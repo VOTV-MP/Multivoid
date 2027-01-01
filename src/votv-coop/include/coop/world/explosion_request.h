@@ -51,6 +51,9 @@ struct Counters {
     // at health 0 re-arms on the killer's next report, so a reader counts marks instead of polling the mark).
     uint64_t refused[static_cast<int>(Refusal::Count)];
     uint64_t requestsAccepted[4], waited, lateAccepted, atvBlownMarked;
+    // The host: the latest blast the shot, hand and body judges accepted (its sender's slot, its srcClass and its
+    // place), read by a developer's drill.
+    struct Accepted { uint8_t slot, srcClass; float at[3]; } lastAccepted;
     // The client: requests sent, messages dropped unsent (a location that did not read, a send that failed, a queue that shed
     // a request or its shot), projectiles other than a host's copy that exploded with no shot sent, and ATV explosions born
     // while the hit guard's owned set was not published (a tick's early return, a world change in flight): no request could
