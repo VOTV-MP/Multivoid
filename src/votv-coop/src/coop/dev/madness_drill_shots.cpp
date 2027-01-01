@@ -14,6 +14,7 @@
 #include "coop/dev/drill_hand.h"         // the fire key's press and release
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/frame_gaps.h"
+#include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"  // LocalHandActor
 #include "coop/player/players_registry.h"
@@ -28,6 +29,7 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -41,6 +43,7 @@ namespace CF = coop::config;
 namespace DM = coop::dev::drill_marker;
 namespace DS = coop::dev::drill_stage;
 namespace E  = ue_wrap::engine;
+namespace EL = coop::element;
 namespace PL = coop::players;
 namespace PS = harness::autotest::peer_signal;
 namespace R  = ue_wrap::reflection;
@@ -92,11 +95,11 @@ bool FireOnce(int& shots, int& hits) {
 
 }  // namespace
 
-// The gun in the hand fired at the copy of the grunt at `spot`, until the copy ends or kShots have left it.
-std::string Shoot(const FVector& spot) {
+// The gun in the hand fired at the copy of the host's grunt `eid`, until the copy ends or kShots have left it.
+std::string Shoot(uint32_t eid) {
     coop::dev::frame_gaps::Start();
     if (!TU::Poll("a copy of the host's grunt", 15, [&] {
-            g_target.Set(Nearest(kGrunt, spot, 500.f));
+            g_target.Set(EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop));
             return g_target.Get() != nullptr;
         }))
         return "INVALID no copy of the host's grunt came";
@@ -138,6 +141,7 @@ std::string Fence(uint32_t token) {
 namespace {
 
 constexpr float kShotCm = 800.f;  // past the hand's reach, so the fire key shoots
+constexpr float kStrayCm = 200.f;  // how far the stood grunt may be from its spot at the verdict
 
 // The grunts standing on the host are ended, so the line holds the one grunt. Each is a kill, counted before the judged one.
 void ClearGrunts() {
@@ -154,31 +158,81 @@ void CountedBy(void* grunt, void* master) {
     if (off >= 0) std::memcpy(static_cast<uint8_t*>(grunt) + off, &widget, sizeof(widget));
 }
 
+// The host's master rolls no grunt of its own in this leg: its tick off, and its fourth-kill count far from a bonus.
+bool QuietMaster() {
+    void* const master = Master();
+    const int32_t off = master ? R::FindPropertyOffset(R::ClassOf(master), L"points") : -1;
+    if (off < 0) return false;
+    E::SetActorTickEnabled(master, false);
+    const int32_t low = -1000000;
+    std::memcpy(static_cast<uint8_t*>(master) + off, &low, sizeof(low));
+    return true;
+}
+
+// The stood grunt takes no jump: a grunt moves by its mesh's hit event, which returns at once while it reads as jumped.
+bool HoldStill(void* grunt) {
+    static R::BoolOffset jumped{L"jumped"};
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!jumped.Of(grunt, off, mask)) return false;
+    static_cast<uint8_t*>(grunt)[off] |= mask;
+    return true;
+}
+
+// The grunts standing on the host besides `mine`.
+int OtherGrunts(void* mine) {
+    struct Others { void* mine; int n = 0; } o{mine};
+    WI::ForEach(
+        kGrunt,
+        [](void* ctx, void* obj) {
+            Others& others = *static_cast<Others*>(ctx);
+            if (obj != others.mine) ++others.n;
+        },
+        &o);
+    return o.n;
+}
+
 // One gun's measure: a grunt of the event's count stands ahead of the guest, which shoots it with `cls` by the fire key,
-// and the host's count says whether the shots reached the host. False on an answer that ends the run; `passed` is the gun's.
+// and the host's count says whether the shots reached the host. No other grunt may stand at its start or its verdict.
+// False on an answer that ends the run; `passed` is the gun's.
 bool Measure(const wchar_t* cls, const char* name, bool& passed) {
     TU::StepIs(name);
-    TU::OnGT([] { ClearGrunts(); });
+    bool quiet = false;
+    TU::OnGT([&] {
+        quiet = QuietMaster();
+        if (quiet) ClearGrunts();
+    });
+    if (!quiet) return TU::Invalid("the host's master could not be kept from rolling grunts"), false;
     ::Sleep(kSettleMs);
     const std::wstring wide(cls);
     if (!TU::Asked("take " + std::string(wide.begin(), wide.end()), 60)) return false;
     const bool uncounted = CF::ResolveEnum(coop::config_registry::rows::madness_red) == "count";
     ue_wrap::CachedObjRef grunt;
     FVector spot{};
-    int     count0 = -1;
+    int     count0 = -1, others = 0;
     TU::OnGT([&] {
+        others = OtherGrunts(nullptr);
         void* const puppet = DS::Puppet();
-        if (!puppet || !DS::PlaceAhead(puppet, kShotCm, spot)) return;
+        if (others || !puppet || !DS::PlaceAhead(puppet, kShotCm, spot)) return;
         void* const stood = ue_wrap::item_spawn::Spawn(kGrunt, spot);
-        if (!stood) return;
-        E::SetActorTickEnabled(stood, false);  // its run is its tick's: it stands where the line is
+        if (!stood || !HoldStill(stood)) return;
+        E::SetActorTickEnabled(stood, false);
         if (!uncounted) CountedBy(stood, Master());
         count0 = Kills();
         grunt.Set(stood);
     });
+    if (others) return TU::Invalid("%d grunt(s) besides the shot one stood at the start", others), false;
     if (!grunt.Raw()) return TU::Invalid("the host could stand no grunt ahead of the guest"), false;
+    uint32_t eid = 0;
+    if (!TU::Poll("the stood grunt's element", 15, [&] {
+            const EL::ElementId id = EL::Registry::Get().EidForActor(grunt.Get());
+            if (id == EL::kInvalidId) return false;
+            eid = static_cast<uint32_t>(id);
+            return true;
+        }))
+        return TU::Invalid("the stood grunt got no element"), false;
     std::string answer;
-    if (TU::Ask(TU::Text("shoot %.0f %.0f %.0f", spot.X, spot.Y, spot.Z), 120, answer) != TU::Answer::Ok) return false;
+    if (TU::Ask(TU::Text("shoot %u", eid), 120, answer) != TU::Answer::Ok) return false;
     int                shots = 0, hits = 0, endedAtShots = 0;
     unsigned long long msgs = 0;
     if (sscanf_s(answer.c_str(), "%d %d %llu %d", &shots, &hits, &msgs, &endedAtShots) != 4)
@@ -190,13 +244,19 @@ bool Measure(const wchar_t* cls, const char* name, bool& passed) {
     if (!TU::Poll("the guest's mark back", 60, [&] { return DM::Last(DM::Tag::kMadness) >= token; }))
         return TU::Invalid("the guest's mark never came back"), false;
     ::Sleep(kSettleMs);  // the hits ahead of the mark are judged, and a grunt they ended is gone
-    int  count = -1;
-    bool gone = false;
+    int   count = -1;
+    bool  gone = false;
+    float strayed = 0.f;
     TU::OnGT([&] {
         count = Kills();
         gone = !grunt.Alive();
+        others = OtherGrunts(grunt.Get());
+        FVector at{};
+        if (!gone && E::TryGetActorLocation(grunt.Get(), at)) strayed = std::hypot(at.X - spot.X, at.Y - spot.Y);
     });
-    passed = gone && count == count0 + 1;
+    if (others) return TU::Invalid("%d grunt(s) besides the shot one stood at the verdict", others), false;
+    if (strayed > kStrayCm) return TU::Invalid("the host's grunt left the line: %.0f cm from its spot", strayed), false;
+    passed = gone && count == count0 + 1 && msgs > 0 && hits > 0;
     UE_LOGI("madness: %hs: %d shot(s) fired by the guest, %d hit(s) seen on its copy, %llu hit message(s) sent, its copy "
             "ended=%hs; the host's grunt ended=%d, its count %d -> %d -- %hs",
             name, shots, hits, msgs, ended.c_str(), gone ? 1 : 0, count0, count, passed ? "PASS" : "FAIL");

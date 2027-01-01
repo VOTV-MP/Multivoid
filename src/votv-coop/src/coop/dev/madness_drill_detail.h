@@ -30,7 +30,7 @@ bool GuestBegan();
 bool GunsMatch();
 
 // madness_drill_shots.cpp: the guest's two commands, and the host's arm.
-std::string Shoot(const ue_wrap::FVector& spot);
+std::string Shoot(uint32_t eid);
 std::string Fence(uint32_t token);
 void Shots();
 
