@@ -14,6 +14,8 @@
 
 #include "coop/session/disconnect_edge.h"
 
+#include <cstdint>
+
 namespace coop::net {
 class Session;
 }  // namespace coop::net
@@ -33,5 +35,10 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 // HOST: a Rufus's hurt reached `puppet`, the body of `slot`. Writes on the body whether its player is dead, which the
 // Rufus reads to let go, and answers whether the hurt is to be sent. Game thread.
 bool HurtReaches(void* puppet, unsigned char slot);
+
+// [dev] The goose drill's counts, since the process started: the polls run by a Rufus that holds nobody, and the hurts
+// on a guest's body that HurtReaches was asked about, the red arm's too. Game thread.
+uint32_t IdlePolls();
+uint32_t HurtsAsked();
 
 }  // namespace coop::rufus_hunt

@@ -65,6 +65,7 @@ struct Hunter {
 };
 std::unordered_map<void*, Hunter> g_hunters;
 uint32_t g_switches = 0;
+uint32_t g_idlePolls = 0, g_hurtsAsked = 0;  // [dev] the goose drill's counts
 
 // The bodies on which this module wrote their player's death. By slot.
 ue_wrap::CachedObjRef g_deadBody[PL::kMaxPeers];
@@ -151,6 +152,7 @@ sg::Verdict OnGraphPre(const sg::Call& c) {
         return entry == kEntryTick ? sg::Verdict::Cancel : sg::Verdict::Run;
     }
     if (entry != kEntryBeginPlay && entry != kEntryPoll && entry != kEntryWalk) return sg::Verdict::Run;
+    if (entry == kEntryPoll) ++g_idlePolls;
     ue_wrap::FVector at{};
     if (!E::TryGetActorLocation(c.object, at)) return sg::Verdict::Run;
     const uint8_t slot = Pick(at);
@@ -202,6 +204,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
 
 bool HurtReaches(void* puppet, unsigned char slot) {
     if (slot == PL::kPeerIdHost || slot >= PL::kMaxPeers) return false;
+    ++g_hurtsAsked;
     if (coop::dev::goose_red::Is(coop::dev::goose_red::Red::Hit)) return false;  // [dev] red hit
     if (PL::Registry::Get().LifeOf(slot) == PL::PuppetLife::Alive) return true;
     if (!g_deadBody[slot].Is(puppet) && E::WriteMainPlayerDead(puppet, true)) {
@@ -210,5 +213,9 @@ bool HurtReaches(void* puppet, unsigned char slot) {
     }
     return false;
 }
+
+uint32_t IdlePolls() { return g_idlePolls; }
+
+uint32_t HurtsAsked() { return g_hurtsAsked; }
 
 }  // namespace coop::rufus_hunt
