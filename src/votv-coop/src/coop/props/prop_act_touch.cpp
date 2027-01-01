@@ -7,17 +7,18 @@
 // machine that did it: the flip moved one copy the host's drive put back, the pieces and the loot stood there alone. Now a client's
 // press is cancelled and asked (Apply::HostRun): the host runs it on its copy for the asker's body, inside its feedback scope, and
 // what it makes is its birth. A client's swing at a Tio is the hit lane's (coop/player/hit_intent), not asked here. A client's
-// copy of a shared prop also runs none of the host's bodies below (a dirty jar's wash by either water entry, a soft physgun's tick and
-// charge, an IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops): the host's result crosses as its births,
-// destroys and poses, and a copy of the client's own keeps its body. The host asks of a press what the game's own body asks of its caller: a flip's asker holds a
-// spatula, a safe is locked and its typed code is the safe's `password` (a hack types none: the asker holds a hacksaw). An
-// armed grenade, lemonade or pipe bomb of the host's ends on the host alone: a client's copy counts down and is held one
-// step short until the host's destroy (a throw not yet answered ends untold). Ported from Ghezra/Multivoid's prop verb lane.
+// copy of a shared prop also runs none of the host's bodies below (a dirty jar's wash, a soft physgun's tick and charge, an
+// IGP's and a gravity gun's microwave, a gray boar's drive and punch, a popcorn bag's pops): what the host's makes crosses by
+// itself, and a copy of the client's own keeps its body. The host asks of a press what the game's own body asks of its caller:
+// a spatula in the hand for a flip, a safe's `password` for a typed code, a hacksaw for a hack. One
+// machine counts an explosive's fuse: its holder's while it is held, the host's once it stands in the world; every other copy
+// counts down and is held one step short (a client's throw not yet answered ends untold). Ported from Ghezra/Multivoid.
 
 #include "prop_act_kit.h"  // co-located private header
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/hand_blast_red.h"  // [dev] a held explosive's red
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -106,7 +107,7 @@ constexpr float kFlipUp = 300.f;     // cm/s added up
 constexpr float kFlipSpin = 300.f;   // deg/s added about the asker's facing
 constexpr const char* kDead = "a client's press on a prop runs on its own copy alone, unasked, and what it makes stands there alone";
 constexpr const char* kGateDead = "a client's copy runs a body that is the host's, and makes or moves what the host's copy made";
-constexpr const char* kFuseDead = "a client's copy of an explosive ends by its own fuse, and can take the host's copy before it blasts";
+constexpr const char* kFuseDead = "a copy of an explosive that another machine counts ends by its own fuse, and blasts a second time or takes the host's copy first";
 
 bool AskOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_port_ask_off);
@@ -248,13 +249,19 @@ sg::Verdict PreHostOnly(const sg::Call& c) {
 constexpr float kFuseNear = 1.0f;                 // s: the world's step is asked only for a counter under this
 constexpr float kFrameFallback = 1.0f / 30.0f;    // s: the step taken when the world's cannot be read
 
-// CLIENT: before the step that would end a copy. A copy in a hand takes it (its blast crosses as a request). A shared prop's
-// copy and a throw still queued here are held one step short of it, for the host to end: the step is refilled, not cancelled,
-// so the countdown goes on and asks again. A throw sent and not yet answered takes the step without telling the host, since a
-// held copy would stay armed for ever if the host refused the throw.
+// Before the step that would end a copy. A copy in another player's hand is that player's to end: it is held one step short, on
+// the host and on every other client. On the host nothing else is held. A client's own hand item takes the step (its blast
+// crosses as a request); a shared prop's copy and a throw still queued here are held for the host to end. The step is refilled,
+// not cancelled, so the countdown goes on and asks again. A throw sent and not yet answered takes the step without telling the
+// host, since a held copy would stay armed for ever if the host refused the throw.
 void LastStep(void* prop, float& counter, float step) {
     using coop::prop_drop_intent::ThrowState;
-    if (coop::hand_item::IsHandAxisActor(prop)) return;
+    if (coop::hand_item::SlotOfHandActor(prop) >= 0) {
+        // [dev] red copy: the host lets the copy in another player's hand run its fuse out.
+        if (K::IsClient() || !coop::dev::hand_blast_red::Is(coop::dev::hand_blast_red::Red::Copy)) counter = 2.f * step;
+        return;
+    }
+    if (!K::IsClient() || coop::hand_item::IsLocalHandViewActor(prop)) return;
     EL::ElementId eid = EL::kInvalidId;
     const bool shared = PF::SharedTarget(prop, EL::ElementType::Prop, eid);
     const ThrowState state = shared ? ThrowState::None : coop::prop_drop_intent::StateOf(prop);
@@ -266,11 +273,11 @@ void LastStep(void* prop, float& counter, float step) {
     }
 }
 
-// CLIENT: the step of a grenade's or a lemonade's fuse that would end the copy. Their graphs take the world's delta off
-// `timer` and blast at zero. Their other entries run on into that step, see a timer of zero or more than a step, or are a
-// press of the item in hand.
+// The step of a grenade's or a lemonade's fuse that would end the copy. Their graphs take the world's delta off `timer` and
+// blast at zero. Their other entries run on into that step, see a timer of zero or more than a step, or are a press of the item
+// in hand. GateOff is a client's red: it never switches off the host's hold.
 sg::Verdict PreFuse(const sg::Call& c) {
-    if (!K::IsClient() || GateOff()) return sg::Verdict::Run;
+    if (K::IsClient() && GateOff()) return sg::Verdict::Run;
     float* const timer = K::FloatAt(c.object, L"timer");
     if (!timer || !(*timer > 0.f && *timer < kFuseNear)) return sg::Verdict::Run;
     float step = 0.f;
@@ -281,7 +288,7 @@ sg::Verdict PreFuse(const sg::Call& c) {
 
 // The same for the pipe bomb, whose tick takes its own DeltaSeconds off `time`.
 sg::Verdict PreFusePipe(const sg::Call& c) {
-    if (!K::IsClient() || GateOff() || !c.locals) return sg::Verdict::Run;
+    if ((K::IsClient() && GateOff()) || !c.locals) return sg::Verdict::Run;
     static R::ParamOffset s_delta(L"DeltaSeconds");
     const int32_t at = s_delta.Of(c.function);
     float* const time = K::FloatAt(c.object, L"time");

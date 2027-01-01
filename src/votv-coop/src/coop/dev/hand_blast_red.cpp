@@ -12,7 +12,7 @@ namespace coop::dev::hand_blast_red {
 bool Is(Red r) {
     static const Red s_red = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::hand_blast_red);
-        return v == "ask" ? Red::Ask : v == "judge" ? Red::Judge : Red::Off;
+        return v == "ask" ? Red::Ask : v == "judge" ? Red::Judge : v == "copy" ? Red::Copy : Red::Off;
     }();
     return s_red == r;
 }

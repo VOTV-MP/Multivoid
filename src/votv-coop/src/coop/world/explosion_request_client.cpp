@@ -127,6 +127,7 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
         case XS::Kind::SoapGrenade:
         case XS::Kind::Rifle:
         case XS::Kind::Lemonade:
+        case XS::Kind::AntiqueGrenade:
             if (coop::dev::hand_blast_red::Is(coop::dev::hand_blast_red::Red::Ask)) return;  // [dev] red ask
             if (!coop::hand_item::IsLocalHandViewActor(sourceObject)) return;
             rk = RC::RequestKind::Hand;
@@ -164,6 +165,10 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
     }
     // A projectile's blast leaves behind its shot's report, so the host has the shot first.
     if (rk == RC::RequestKind::Projectile) return coop::shots::outbox::QueueBlastAsk(p);
+    // A held item's ask rests on the hand the host knows: one taken and used within a tick is announced first, ahead of the
+    // ask on the one ordered lane (a hold already announced sends nothing).
+    if (rk == RC::RequestKind::Hand)
+        coop::hand_item::AnnounceHeldNow(*s, coop::players::Registry::Get().Local(), sourceObject);
     Send(*s, p, rk);
 }
 

@@ -40,10 +40,11 @@ CFG_ENUM(explosion_drill, "explosion_drill", "dev", "off", "off|dissolve|apply|c
     "the host holds each copy's fuse 0.5 s longer (the third's at 0.5 s). 'rig: VERDICT explosion-fuse' is PASS from "
     "the client once every throw had a blast of the host's applied there and left no copy, FAIL from the host at the "
     "first that ended with no blast, INVALID on a bound. Its red is the client's prop_act_port_gate_off.")
-CFG_ENUM(hand_blast_red, "hand_blast_red", "dev", "off", "off|ask|judge", "VOTVCOOP_HAND_BLAST_RED",
+CFG_ENUM(hand_blast_red, "hand_blast_red", "dev", "off", "off|ask|judge|copy", "VOTVCOOP_HAND_BLAST_RED",
     "Red arms of explosion_drill's request_hand arms. ask (on the CLIENT): the blast of an item in its hand is not asked of "
     "the host, FAIL from the client. judge (on the HOST): the hand is asked for an item it never holds, FAIL from the host "
-    "at the refusal (no_explosive).")
+    "at the refusal (no_explosive). copy (on the HOST): a copy in another player's hand runs its fuse out; with "
+    "request_hand_relit, FAIL at the second blast.")
 CFG_FLAG(explosion_birth_log, "explosion_birth_log", "dev", false, "VOTVCOOP_EXPLOSION_BIRTH_LOG",
     "Off by default. When on, a host or single-player game logs one line per explosion born, naming the class of "
     "the Blueprint that spawned it (the client already logs this when it dissolves one, and adds where the "

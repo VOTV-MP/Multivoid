@@ -36,13 +36,16 @@ using ue_wrap::FVector;
 using coop::net::Served;
 namespace PL = coop::net::peer_lag;
 
-// A grenade, a lemonade or a pipe bomb is held to its fuse, a rifle blasts at the press; this much more is allowed on top.
+// A grenade, a lemonade, a pipe bomb or an antique grenade is held to its fuse, a rifle blasts at the press; this much more is
+// allowed on top. The antique grenade counts 5 s from 0.2 s after its birth.
 constexpr uint64_t kFuseSlackMs = 2000;
 constexpr uint64_t kGrenadeFuseMs  = 3000;
 constexpr uint64_t kPipebombFuseMs = 6000;
+constexpr uint64_t kAntiqueFuseMs  = 5200;
 
 uint64_t FuseMs(XS::Kind src) {
     if (src == XS::Kind::Rifle) return 0;
+    if (src == XS::Kind::AntiqueGrenade) return kAntiqueFuseMs;
     return src == XS::Kind::Pipebomb ? kPipebombFuseMs : kGrenadeFuseMs;
 }
 

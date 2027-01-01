@@ -42,6 +42,7 @@ Kind KindOfSrcClass(uint8_t srcClass) {
         case 8: return Kind::Desk;
         case 9: return Kind::Rifle;
         case 10: return Kind::Lemonade;
+        case 11: return Kind::AntiqueGrenade;
         default: return Kind::None;
     }
 }
@@ -58,6 +59,7 @@ uint8_t SrcClassOf(Kind k) {
         case Kind::Desk:        return 8;
         case Kind::Rifle:       return 9;
         case Kind::Lemonade:    return 10;
+        case Kind::AntiqueGrenade: return 11;
         case Kind::None:        break;
     }
     return 0;
@@ -70,7 +72,8 @@ bool IsHandSource(Kind k) {
         case Kind::PoopGrenade:
         case Kind::SoapGrenade:
         case Kind::Rifle:
-        case Kind::Lemonade: return true;
+        case Kind::Lemonade:
+        case Kind::AntiqueGrenade: return true;
         case Kind::Rocket:
         case Kind::Sticky:
         case Kind::Player:
@@ -93,7 +96,10 @@ void RecipeFor(Kind k, float clampedLevel, ue_wrap::explosion::Params& out, floa
         case Kind::Rocket:      Over(out, 5000.0f, 80.0f, 1000.0f); break;
         case Kind::Sticky:      Over(out, 4000.0f, 20.0f, 500.0f); break;
         case Kind::Grenade:     Over(out, 10000.0f, 50.0f, 1000.0f); break;
-        case Kind::Pipebomb:    Over(out, 2500.0f, 100.0f, 1500.0f); break;
+        case Kind::Pipebomb:
+            Over(out, 2500.0f, 100.0f, 1500.0f);
+            out.debris = 10;
+            break;
         case Kind::PoopGrenade: Over(out, 2000.0f, 25.0f, 1000.0f); break;
         case Kind::SoapGrenade: Over(out, 2000.0f, 25.0f, 1000.0f); break;
         case Kind::Desk:
@@ -103,6 +109,7 @@ void RecipeFor(Kind k, float clampedLevel, ue_wrap::explosion::Params& out, floa
         case Kind::Lemonade:
             out.fireStrength = 30.0f;
             out.fireFuel     = 1.0f;
+            out.debris       = 4;
             break;
         case Kind::Player: {
             const float t = clampedLevel / 100.0f;
@@ -112,7 +119,8 @@ void RecipeFor(Kind k, float clampedLevel, ue_wrap::explosion::Params& out, floa
             scale[0] = scale[1] = scale[2] = Lerp(0.2f, 1.0f, t);
             break;
         }
-        case Kind::Rifle:  // explosion_C's own defaults
+        case Kind::Rifle:           // explosion_C's own defaults
+        case Kind::AntiqueGrenade:  // the same
         case Kind::None: break;
     }
 }

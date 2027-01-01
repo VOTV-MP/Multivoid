@@ -50,6 +50,7 @@ struct Params {
     float   damage, radius, force, fireStrength, fireFuel, innerShake, outerShake;
     int32_t objType;
     bool    ignoreWalls, skipSetting;
+    int32_t debris = 0;  // the burning pieces the explosion's own loop spawns; ReadParams leaves it 0
 };
 
 // A new explosion of class `c` at a full transform (rotation = pitch, yaw, roll in degrees; the scale included, which
