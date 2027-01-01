@@ -41,17 +41,19 @@ namespace CD = ue_wrap::console_desk;
 namespace DC = coop::dev::drill_chat;
 using coop::rig_verdict::Outcome;
 
-enum class Arm : uint8_t { Off, Turn, Same };
+enum class Arm : uint8_t { Off, Turn, Same, Left };
 
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::desk_dial_drill);
-        return v == "turn" ? Arm::Turn : v == "same" ? Arm::Same : Arm::Off;
+        return v == "turn" ? Arm::Turn : v == "same" ? Arm::Same : v == "left" ? Arm::Left : Arm::Off;
     }();
     return a;
 }
 
-const char* Tag() { return ArmOf() == Arm::Turn ? "desk-dial-turn" : "desk-dial-same"; }
+const char* Tag() {
+    return ArmOf() == Arm::Turn ? "desk-dial-turn" : ArmOf() == Arm::Same ? "desk-dial-same" : "desk-dial-left";
+}
 
 constexpr int      kNotches = 6;           // one turn: this many notches of kStep, and as many back
 constexpr float    kStep = 300.f;          // degrees a second one notch adds to the speed
@@ -63,12 +65,18 @@ constexpr float    kSpeedEps = 0.5f;       // a speed this near the holder's is 
 constexpr float    kOffsetEps = 0.5f;      // an offset this near the stopped one is where the dial stopped (degrees)
 constexpr uint64_t kBoundMs = 300000;      // INVALID's bound: no verdict said by then
 constexpr float    kHolderSpeed = kStep * kNotches;
+constexpr float    kNudge = 0.25f;         // `same`: the holder's small notches while it holds the dial; under kSpeedEps
+constexpr uint64_t kLeftMs = 4000;         // `left`: how long a dial is left turning before the second client takes it
 
 // The lines the peers say to each other in the lobby chat. Each is unique in a session, since the chat's echo is
 // matched by its text.
 constexpr const char* kLineStart = "desk-dial: start";
 constexpr const char* kLineAUp = "desk-dial: a up";
 constexpr const char* kLineBOk = "desk-dial: b ok";
+constexpr const char* kLineHostTurned = "desk-dial: host turned";
+constexpr const char* kPrefixBTook = "desk-dial: b took it speed=";
+constexpr const char* kPrefixBTook2 = "desk-dial: b took it again speed=";
+constexpr const char* kPrefixASees = "desk-dial: a sees speed=";
 constexpr const char* kPrefixBTurned = "desk-dial: b turned speed=";
 constexpr const char* kPrefixAStopped = "desk-dial: a stopped po=";
 constexpr const char* kPrefixBSettled = "desk-dial: b settled speed=";
@@ -148,7 +156,7 @@ void CheckBound(const char* who) {
 
 // ---- the host ---------------------------------------------------------------------------------------------------
 
-enum class HPh : uint8_t { Setup, Cycle, BTurned, AStopped, BSettled };
+enum class HPh : uint8_t { Setup, Cycle, BTurned, AStopped, BSettled, BTook, ASees, HostTurn, BTook2 };
 HPh g_hph = HPh::Setup;
 int g_cycle = 0;
 bool g_filtersAsked = false;
@@ -162,7 +170,7 @@ void HostEnd(Outcome outcome, const char* fmt, double a = 0.0, double b = 0.0) {
 
 // The host's dial and its filters ready: it says `start`. False until it did.
 bool HostSetup(coop::net::Session& s) {
-    const int clients = ArmOf() == Arm::Same ? 2 : 1;
+    const int clients = ArmOf() == Arm::Turn ? 1 : 2;
     for (int slot = 1; slot <= clients; ++slot)
         if (!s.IsSlotWorldReady(slot)) return false;
     if (!g_armedChat) {
@@ -265,16 +273,51 @@ void HostSameTick() {
     }
 }
 
+// `left`: the first client left the dial at kHolderSpeed and the second turned it down to half; then the host leaves it
+// one step faster and the second turns it back to rest.
+void HostLeftTick() {
+    static uint64_t s_turnAt = 0;
+    if (g_hph == HPh::HostTurn) {   // the second client's hold has ended by then, or the host's own turn is refused
+        if (NowMs() < s_turnAt) return;
+        Notch(kStep);
+        DC::Say(kLineHostTurned);
+        g_hph = HPh::BTook2;
+        return;
+    }
+    CD::Scalars sc;
+    std::string rest;
+    float v = 0.f;
+    const char* const line = g_hph == HPh::BTook ? kPrefixBTook : g_hph == HPh::ASees ? kPrefixASees : kPrefixBTook2;
+    if (!DC::SeenRestOf(line, &rest) || !ParseFloat(rest, v) || !ReadDesk(sc)) return;
+    const float want = g_hph == HPh::BTook2 ? 0.f : kHolderSpeed * 0.5f;
+    UE_LOGI("[DESK-DIAL] %s%.1f; the host's dial reads speed=%.1f, wanted %.1f", line, static_cast<double>(v),
+            static_cast<double>(sc.dlPoFilterSpeed), static_cast<double>(want));
+    if (std::fabs(sc.dlPoFilterSpeed - want) > kSpeedEps || std::fabs(v - want) > kSpeedEps) {
+        HostEnd(Outcome::Fail, "a dial left turning could not be turned by another player: the host's reads %.1f, the "
+                "client's %.1f", sc.dlPoFilterSpeed, v);
+        return;
+    }
+    if (g_hph == HPh::BTook) {
+        g_hph = HPh::ASees;
+    } else if (g_hph == HPh::ASees) {
+        s_turnAt = NowMs() + kLeftMs;
+        g_hph = HPh::HostTurn;
+    } else {
+        HostEnd(Outcome::Pass, "a dial a client left turning, and one the host did, were each turned by another player");
+    }
+}
+
 void HostTick(coop::net::Session& s) {
     if (g_over) return;
     CheckBound("host");
     if (g_hph == HPh::Setup) {
         if (!HostSetup(s)) return;
-        g_hph = ArmOf() == Arm::Turn ? HPh::Cycle : HPh::BTurned;
+        g_hph = ArmOf() == Arm::Turn ? HPh::Cycle : ArmOf() == Arm::Same ? HPh::BTurned : HPh::BTook;
         return;
     }
     if (!DC::PollDue()) return;
     if (ArmOf() == Arm::Turn) HostTurnTick();
+    else if (ArmOf() == Arm::Left) HostLeftTick();
     else HostSameTick();
 }
 
@@ -286,6 +329,7 @@ CPh      g_afterReport = CPh::Done;
 std::string g_reportLine;
 int      g_ccycle = 0;
 uint64_t g_holdUntil = 0;
+bool     g_nudged = false;
 
 // This client's own dial, stopped: its offset is where the stop handed it over, read now. The line is said one tick
 // later: the desk lane runs after the drills in a pump tick and sends the stop's speed and offset there, and the chat's
@@ -385,7 +429,14 @@ void ClientSameTick(uint8_t slot) {
             g_cph = CPh::WaitOk;  // held until the second client has turned against it
             return;
         case CPh::WaitOk:
+            if (NowMs() >= g_holdUntil) {   // a hold ends without notches: this hand keeps nudging the dial, and ends where it began
+                g_holdUntil = NowMs() + kHoldMs;
+                Notch(g_nudged ? -kNudge : kNudge);
+                g_nudged = !g_nudged;
+            }
             if (!DC::PollDue() || !DC::SeenHas(kLineBOk)) return;
+            if (g_nudged) Notch(-kNudge);
+            g_nudged = false;
             g_turn.Begin(-kStep);
             g_cph = CPh::Down;
             return;
@@ -433,6 +484,57 @@ void ClientSameTick(uint8_t slot) {
     }
 }
 
+// `left`: slot 1 leaves the dial turning and says what it reads once slot 2 took it; slot 2 waits as a player who walks up
+// does, turns it down to half, and later, when the host left it turning, back to rest.
+void ClientLeftTick(uint8_t slot) {
+    CD::Scalars sc;
+    char line[96];
+    if (slot == 1) {
+        if (g_cph == CPh::WaitStart) {
+            if (!ClientReady(sc, true) || !DC::PollDue() || !DC::SeenHas(kLineStart)) return;
+            g_turn.Begin(kStep);
+            g_cph = CPh::Up;
+        } else if (g_cph == CPh::Up) {
+            if (!g_turn.Tick()) return;
+            DC::Say(kLineAUp);
+            g_cph = CPh::WaitOk;
+        } else if (g_cph == CPh::WaitOk) {
+            if (!DC::PollDue() || !DC::SeenHas(std::string(kPrefixBTook)) || !ReadDesk(sc)) return;
+            std::snprintf(line, sizeof line, "%s%.1f", kPrefixASees, static_cast<double>(sc.dlPoFilterSpeed));
+            DC::Say(line);
+            g_cph = CPh::Done;
+        }
+        return;
+    }
+    const bool second = g_ccycle == 1;
+    switch (g_cph) {
+    case CPh::WaitStart:
+        if (!ClientReady(sc, false) || !DC::PollDue() || !DC::SeenHas(second ? kLineHostTurned : kLineAUp)) return;
+        g_holdUntil = NowMs() + kLeftMs;
+        g_cph = CPh::Hold;
+        return;
+    case CPh::Hold:
+        if (NowMs() < g_holdUntil) return;
+        g_turn.Begin(second ? -(kHolderSpeed * 0.5f + kStep) / kNotches : -kStep * 0.5f);
+        g_cph = CPh::Down;
+        return;
+    case CPh::Down:
+        if (!g_turn.Tick()) return;
+        g_holdUntil = NowMs() + kHoldMs;   // the desk lane puts a refused notch back after the drills ran
+        g_cph = CPh::Settle;
+        return;
+    case CPh::Settle:
+        if (NowMs() < g_holdUntil || !ReadDesk(sc)) return;
+        std::snprintf(line, sizeof line, "%s%.1f", second ? kPrefixBTook2 : kPrefixBTook, static_cast<double>(sc.dlPoFilterSpeed));
+        DC::Say(line);
+        g_cph = second ? CPh::Done : CPh::WaitStart;
+        ++g_ccycle;
+        return;
+    default:
+        return;
+    }
+}
+
 }  // namespace
 
 void Tick(coop::net::Session* session) {
@@ -449,7 +551,9 @@ void Tick(coop::net::Session* session) {
         return;
     }
     const uint8_t slot = coop::players::Registry::Get().LocalPeerId();
-    if (slot == 1 || slot == 2) ClientSameTick(slot);
+    if (slot != 1 && slot != 2) return;
+    if (ArmOf() == Arm::Left) ClientLeftTick(slot);
+    else ClientSameTick(slot);
 }
 
 void OnDisconnect() {
@@ -464,6 +568,7 @@ void OnDisconnect() {
     g_reportLine.clear();
     g_ccycle = 0;
     g_holdUntil = 0;
+    g_nudged = false;
     g_armedChat = false;
 }
 

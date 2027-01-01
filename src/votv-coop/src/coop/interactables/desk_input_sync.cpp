@@ -47,16 +47,17 @@ DialOwn g_dial[2];
 // The dial lock: one player turns a dial at a time. The host gives a free dial to the first player whose speed reaches it
 // and says so (DeskInputField::DialHolder); every peer then applies only the holder's speeds and stopped offset for that
 // dial, and a notch of any other player's own is put back on its desk at once, with the deny click and a line. The
-// holder lets go with its stopped offset, its leave, or kDialHoldIdleMs stopped without one; a holder that leaves also
-// leaves the dial at rest, so it keeps no speed nobody turns. The shape is MTA's object syncer: the server picks who
+// holder lets go with its stopped offset, its leave, or kDialHoldIdleMs without a notch, whatever speed the dial keeps: the
+// game leaves a dial's speed as it was when a match switches its filter off, and a player who walked away must not keep it.
+// A holder that leaves the session also leaves the dial at rest. The shape is MTA's object syncer: the server picks who
 // syncs an element, tells the former one to stop, and the element keeps its state when the syncer leaves
 // (MTA's CObjectSync: OverrideSyncer and StopSync, then the syncer's quit). A joiner is told the holders at its
 // world-ready (SendDialHoldersToSlot). Game thread.
 constexpr uint8_t kNoHolder = 0xFF;
-constexpr uint64_t kDialHoldIdleMs = 3000;
+constexpr uint64_t kDialHoldIdleMs = 1500;
 constexpr uint64_t kDialDenyLineMs = 3000;
 uint8_t g_holder[2] = {kNoHolder, kNoHolder};
-uint64_t g_holderStoppedAt[2] = {};   // HOST: when the holder's speed came to 0 with no offset yet; 0 while it turns
+uint64_t g_holderMovedAt[2] = {};   // HOST: when the holder's last notch reached the dial
 float g_lastSpeedFrom[coop::players::kMaxPeers][2] = {};  // each slot's newest speed for each dial, for a put-back
 uint64_t g_lastDenyLineMs = 0;
 uint32_t g_sentBy[static_cast<int>(DeskInputField::Count)] = {};       // dev::Counts
@@ -64,13 +65,17 @@ uint32_t g_receivedBy[static_cast<int>(DeskInputField::Count)] = {};
 
 // The dial drill's reds, each a default-off [dev] row that drops one half of the dial lane: the stop's handoff (no
 // stopped offset is sent, and the turner lets its own offset go at the stop), the one-holder rule (the host holds no
-// dial for anyone, so every player's turn applies).
+// dial for anyone, so every player's turn applies), the idle end (a dial left turning stays its last turner's).
 bool DialHandoffOff() {
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::dial_handoff_off);
     return s_off;
 }
 bool DialHolderOff() {
     static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::dial_holder_off);
+    return s_off;
+}
+bool DialIdleOff() {
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::dial_idle_off);
     return s_off;
 }
 constexpr uint64_t kDialHandoffMs = 1500;   // the longest a stopped dial waits for the host's stream to show its offset
@@ -213,7 +218,7 @@ void SendHolder(coop::net::Session* s, int dial, uint8_t slot, float speed, int 
 void HostSetHolder(coop::net::Session* s, int dial, uint8_t slot, float speed = 0.f) {
     if (DialHolderOff() || g_holder[dial] == slot) return;
     g_holder[dial] = slot;
-    g_holderStoppedAt[dial] = 0;
+    g_holderMovedAt[dial] = NowMs();
     UE_LOGI("desk_input: %ls is %s%u", DialName(dial), slot == kNoHolder ? "free" : "held by slot ",
             slot == kNoHolder ? 0u : static_cast<unsigned>(slot));
     if (s->connected()) SendHolder(s, dial, slot, speed, -1);
@@ -334,6 +339,7 @@ void PollDials(coop::net::Session* s) {
             continue;
         }
         if (host && holder == kNoHolder) HostSetHolder(s, k, me, speeds[k]);
+        if (host) g_holderMovedAt[k] = NowMs();
         if (me < coop::players::kMaxPeers) g_lastSpeedFrom[me][k] = speeds[k];
         SendDelta(s, speedField[k], speeds[k], 0, false);
         *base[k] = speeds[k];
@@ -443,15 +449,13 @@ void Tick() {
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running()) return;
     if (s->connected() && CD::EnsureResolved() && CD::Instance()) PollDials(s);
-    // HOST: a holder that stopped without its offset for kDialHoldIdleMs lets the dial go. A holder that LEFT is
+    // HOST: a holder whose last notch is kDialHoldIdleMs old lets the dial go, the host's own hold too. A holder that LEFT is
     // released by OnPeerLeft, the event: a poll of the puppet's presence read a joiner whose puppet was not bound yet as
     // gone, and freed the dial in the middle of its turn.
     if (s->role() == coop::net::Role::Host) {
         for (int k = 0; k < 2; ++k) {
-            const uint8_t h = g_holder[k];
-            if (h == kNoHolder || h == LocalSlot()) continue;
-            const uint64_t stopped = g_holderStoppedAt[k];
-            if (stopped != 0 && NowMs() >= stopped + kDialHoldIdleMs) HostSetHolder(s, k, kNoHolder);
+            if (g_holder[k] == kNoHolder || NowMs() < g_holderMovedAt[k] + kDialHoldIdleMs) continue;
+            if (!DialIdleOff() || HostDialSpeed(k) == 0.f) HostSetHolder(s, k, kNoHolder);
         }
     }
     const auto now = Clock::now();
@@ -519,7 +523,7 @@ void OnDeskInput(const coop::net::DeskInputPayload& wire, uint8_t senderSlot) {
                         speed ? "speed" : "stop", DialName(dial), static_cast<unsigned>(g_holder[dial]));
                 return;
             }
-            if (speed) g_holderStoppedAt[dial] = wire.floatVal == 0.f ? NowMs() : 0;
+            if (speed) g_holderMovedAt[dial] = NowMs();
         } else if (g_holder[dial] != kNoHolder && g_holder[dial] != senderSlot) {
             return;  // a client: another player's turn of a dial someone else holds is not shown
         }
@@ -720,7 +724,7 @@ void OnDisconnect() {
     // The lock belongs to one session: a holder kept past it would put every notch of the next session back.
     for (int k = 0; k < 2; ++k) {
         g_holder[k] = kNoHolder;
-        g_holderStoppedAt[k] = 0;
+        g_holderMovedAt[k] = 0;
     }
     for (auto& perSlot : g_lastSpeedFrom) perSlot[0] = perSlot[1] = 0.f;
     g_lastDenyLineMs = 0;

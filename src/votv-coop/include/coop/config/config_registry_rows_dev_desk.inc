@@ -187,15 +187,17 @@ CFG_ENUM(desk_short_drill, "desk_short_drill", "dev", "off", "off|client|host|jo
     "VERDICT desk-short-join PASS|FAIL|INVALID' and 'desk-short: JOIN DONE on host'. Red arms: desk_short_off on the "
     "acting peer (client, host), desk_short_replay_off on the host (join). It MUTATES the world (the base goes on "
     "solar power). Run it on a fresh host world.")
-CFG_ENUM(desk_dial_drill, "desk_dial_drill", "dev", "off", "off|turn|same", "VOTVCOOP_DESK_DIAL_DRILL",
+CFG_ENUM(desk_dial_drill, "desk_dial_drill", "dev", "off", "off|turn|same|left", "VOTVCOOP_DESK_DIAL_DRILL",
     "Drill, the signal desk's polarity dial turned by the clients; set on EVERY peer. turn -- one client turns the "
     "dial by wheel notches (six up, a hold, six back to rest) three times, saying in the lobby chat where its own "
     "dial stopped; at each line the host's dial must be at rest and read that offset: 'rig: VERDICT desk-dial-turn "
     "PASS|FAIL|INVALID' and 'desk-dial: DONE on host'. same -- two clients (--clients 2): the first turns up and "
     "holds, the second turns down against it, and only the holder's turn may apply (the host's dial and the second's "
     "keep the holder's speed); then the first turns back to rest and the host and the second must both read rest, "
-    "the host at the offset the first stopped at: 'rig: VERDICT desk-dial-same PASS|FAIL|INVALID'. Red arms: "
-    "dial_handoff_off (turn), dial_holder_off (same). Lines tagged [DESK-DIAL].")
+    "the host at the offset the first stopped at: 'rig: VERDICT desk-dial-same PASS|FAIL|INVALID'. left -- two clients: "
+    "the first leaves the dial turning, then the host does, and each time the second, a few seconds on, must be able to "
+    "turn it: 'rig: VERDICT desk-dial-left PASS|FAIL|INVALID'. Red arms: "
+    "dial_handoff_off (turn), dial_holder_off (same), dial_idle_off (left). Lines tagged [DESK-DIAL].")
 CFG_FLAG(dial_handoff_off, "dial_handoff_off", "dev", false, "VOTVCOOP_DIAL_HANDOFF_OFF",
     "Developer red arm of the dial drill's turn arm (EVERY peer): never set. A turning peer's stop sends no offset "
     "and lets its own go at once, as before the handoff, so the host's dial stops where its own integration of the "
@@ -204,6 +206,9 @@ CFG_FLAG(dial_holder_off, "dial_holder_off", "dev", false, "VOTVCOOP_DIAL_HOLDER
     "Developer red arm of the dial drill's same arm (EVERY peer): never set. The host holds no dial for anyone, as "
     "before the one-holder rule, so a second client's turn of the dial applies beside the first's and the arm must "
     "FAIL.")
+CFG_FLAG(dial_idle_off, "dial_idle_off", "dev", false, "VOTVCOOP_DIAL_IDLE_OFF",
+    "Developer red arm of the dial drill's left arm (the HOST): never set. A dial left turning stays its last turner's "
+    "until its speed is 0 or that player leaves, as before, so nobody else can turn it and the arm must FAIL.")
 CFG_FLAG(cap_label_repaint_off, "cap_label_repaint_off", "dev", false, "VOTVCOOP_CAP_LABEL_REPAINT_OFF",
     "Developer (BOTH peers; the cap-label drill's red): no refiner cap label repaint runs, whether from the wire, a "
     "join adopt or a module plug or unplug, as before the lane, so the drill must FAIL.")
