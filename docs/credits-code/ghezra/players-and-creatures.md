@@ -174,3 +174,10 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   a refusal names the taken seat, and a host whose last guest leaves keeps its own.
 - **A new name in a session** ([#500](https://github.com/VOTV-MP/Multivoid/pull/500)): it waited for the next join. Kept: the ask, the host's check, its pace and the line that tells everyone.
   Added: a muted player's new name waits for the end of the mute.
+- **The Krampus** ([#525](https://github.com/VOTV-MP/Multivoid/pull/525)): he shows to the player he hunts alone, and a guest's copy knew no such player. Kept as written, with its drill step.
+- **The body a saucer drops** ([#534](https://github.com/VOTV-MP/Multivoid/pull/534)): it fell on the host's screen alone. Kept as written. Changed: its drill fails on an event, not on a clock.
+- **A kerfur skin's face and glow** ([#539](https://github.com/VOTV-MP/Multivoid/pull/539)): the apply read a class still loading and failed for good. Kept: the finding, and that it waits.
+  Changed: nothing is written before the class is there, so the body is never half dressed.
+- **The Gray and the scout ball** ([#544](https://github.com/VOTV-MP/Multivoid/pull/544)): a guest's copies hung wrong and made no sound. Kept as written, with their drill.
+- **Creatures at rest and far off** ([#543](https://github.com/VOTV-MP/Multivoid/pull/543), [#542](https://github.com/VOTV-MP/Multivoid/pull/542)): a standing creature no longer sends its place on every tick, and a far copy is
+  moved every 2nd or 4th frame. Kept: both rules. Added: the distance is the view's, zoom included, and a crowd past 31 is read in fair turns.
