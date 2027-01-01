@@ -1,19 +1,23 @@
-// coop/dev/erie_drill_lift.cpp -- the Erie drill's arms of a guest that carries the living Erie: pickup, pickup-throw and
-// pickup-fall. See coop/dev/erie_drill.h.
+// coop/dev/erie_drill_lift.cpp -- the Erie drill's arms of a guest that carries the living Erie: pickup, pickup-throw,
+// pickup-fall and pickup-leave. See coop/dev/erie_drill.h.
 //
 // The host lays an Erie hold and names the Erie. The client walks to its mirror by the director and calls the copy's own
 // pick-up, the call the use menu makes. Once the host's word says it carries a drag, the client turns its view a quarter
-// round and levels it, and after a set time the drag it sees must hang where it looks. It then lets go by the use key's own
-// press, throws by the fire key's, or falls by the game's own ragdoll verb. The Erie the drag lands as is measured against
-// where the client stood, and the host judges its own world last: one Erie, no drag, and the hold ended the arm's way.
+// round and levels it, and once its view and the drag it sees are at rest the drag must hang where it looks. It then lets go
+// by the use key's own press, throws by the fire key's, or falls by the game's own ragdoll verb; in pickup-leave it leaves
+// as soon as it carries. The Erie the drag lands as is measured against where the client stood and looked, and the host
+// judges its own world last: one Erie, no drag, and the hold ended the arm's way. The fall the host judges as it sees it: a
+// puppet that lies and a hold that still stands after the host's next tick.
 
 #include "erie_drill_detail.h"
 
 #include "coop/creatures/erie_carry.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/input_stub.h"
+#include "coop/dev/drill_peer.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"
 #include "coop/props/prop_act_erie.h"
 
 #include "ue_wrap/core/call.h"
@@ -43,30 +47,38 @@ constexpr int kWalkDeadlineS = 120;
 constexpr int kWalks = 5;               // the Erie wanders
 constexpr uint8_t kActionPickUp = 7;
 constexpr float kHoldCm = 150.f;        // the game's hold distance from the camera
-constexpr float kFollowCm = 60.f;       // how far off the point it looks at the drag may hang once the view stands still
-constexpr uint64_t kHoldMs = 3000;      // how long the drag is held after the turn before it is judged
-constexpr uint64_t kFellMs = 10000;     // a guest that has lain this long and still carries is judged
+constexpr float kFollowCm = 60.f;       // how far off the point it looks at the drag may hang once both are at rest
+constexpr uint64_t kRestMs = 1500;      // a view and a drag that have not moved for this long are at rest
+constexpr float kRestCm = 3.f;
+constexpr float kRestDeg = 1.f;
 constexpr float kNearCm = 150.f;        // an Erie let go lands no farther from under the hold point than this, and a thrown
                                         // one farther
+constexpr float kAheadDeg = 45.f;       // how far off the guest's view a thrown Erie may land
+constexpr float kRadPerDeg = 3.14159265f / 180.f;
 constexpr int kTake = static_cast<int>(PE::Op::Take);
 
 bool Throws() { return CurrentArm() == Arm::PickupThrow; }
 bool Falls() { return CurrentArm() == Arm::PickupFall; }
+bool Leaves() { return CurrentArm() == Arm::PickupLeave; }
 
 enum class HS { Start, WaitNamed, WaitActed, Judge };
 HS g_h = HS::Start;
 Wait g_hostWait;
+bool g_lay = false;          // the guest's puppet lay with its hold standing at the last tick
+bool g_heldConnected = false;   // pickup-leave: the hold stood at the last tick the guest was in
+bool g_gone = false;         // pickup-leave: the guest was out at the last tick
 
 void HostGo(HS s) {
     g_h = s;
     g_hostWait.Start();
 }
 
-// The guest's act is over: the hold ended the arm's way, once, and one Erie stands in the host's world.
+// The guest's act is over: the hold ended the arm's way, once, and one Erie stands in the host's world. pickup-leave has no
+// counts, which the last guest's leave resets: its hold was judged as the guest went.
 void JudgeHost() {
     const EC::dev::Counts& c = EC::dev::Read();
     const uint32_t wanted = Falls() ? c.holderGone : Throws() ? c.thrown : c.dropped;
-    if (c.taken != 1 || wanted != 1)
+    if (!Leaves() && (c.taken != 1 || wanted != 1))
         return Fail("the hold did not end the arm's way once (taken %u, let go %u, thrown %u, the holder gone %u, the drag gone %u)",
                     c.taken, c.dropped, c.thrown, c.holderGone, c.gone);
     const int living = CountLiving().all, drags = CountDrags().all;
@@ -76,8 +88,41 @@ void JudgeHost() {
         return;
     }
     Pass(Falls()    ? "the guest fell and the Erie it carried left its hand and landed"
-         : Throws() ? "the guest carried the host's Erie by its view and threw it: it landed away as one Erie"
+         : Leaves() ? "the guest left with the Erie in its hand: the host's drag fell and one Erie stands"
+         : Throws() ? "the guest carried the host's Erie by its view and threw it: it landed ahead of it as one Erie"
                     : "the guest carried the host's Erie by its view and let it go: one Erie stands where it fell");
+}
+
+// The carry as the host sees it: what ends the wait for the guest's act, or fails it at once.
+void WatchCarry(coop::net::Session& s) {
+    if (PE::dev::Read().ran[kTake] && !EC::dev::Read().taken && !Leaves())
+        return Fail("the host ran the pick-up and no hold began: the grip did not take, or the guest could not be told");
+    if (Leaves()) {
+        if (s.connected()) {
+            g_heldConnected = EC::Carries(static_cast<uint8_t>(kSlot));
+            g_gone = false;
+            g_hostWait.Late("the guest never left", kBoundMs * 4);
+            return;
+        }
+        if (!g_gone) {   // the pump's teardown of the guest has run by the next tick
+            g_gone = true;
+            return;
+        }
+        if (!g_heldConnected) return Invalid("the guest left with no hold standing");
+        if (EC::Carries(static_cast<uint8_t>(kSlot))) return Fail("the guest left and the host still holds the drag for it");
+        return HostGo(HS::Judge);
+    }
+    if (Falls()) {
+        coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(kSlot));
+        const bool lies = rp && rp->valid() && rp->IsRagdollDisplayed() && EC::Carries(static_cast<uint8_t>(kSlot));
+        if (lies && g_lay) return Fail("the guest's puppet lies and its hold still stands after the host's next tick");
+        g_lay = lies;
+    }
+    if (!Heard(kActed)) {
+        g_hostWait.Late("the client never ended its carry", kBoundMs * 4);
+        return;
+    }
+    HostGo(HS::Judge);
 }
 
 enum class CSt { WaitReady, WaitWord, WaitMirror, Walk, WaitCarry, Hold, WaitLanded, Done };
@@ -88,6 +133,14 @@ uint32_t g_eid = 0, g_drag = 0;
 int g_walks = 0;
 uint32_t g_repliesBase = 0;
 ue_wrap::FVector g_from{};   // the point the client held the drag at as it let go
+ue_wrap::FVector g_eye{};    // its camera's place and yaw as it let go
+float g_yaw = 0.f;
+struct Rest {                // the drag and the view as they last moved
+    ue_wrap::FVector at{};
+    ue_wrap::FRotator view{};
+    uint64_t since = 0;
+};
+Rest g_rest;
 DR::InputStub g_usePress{L"InpActEvt_use_K2Node_InputActionEvent_41"};
 DR::InputStub g_firePress{L"InpActEvt_fire_K2Node_InputActionEvent_58"};
 
@@ -109,10 +162,19 @@ void StartWalk(void* copy) {
 ue_wrap::FVector HoldPoint() {
     const ue_wrap::FVector eye = E::GetCameraLocation();
     const ue_wrap::FRotator rot = E::GetCameraRotation();
-    constexpr float d2r = 3.14159265f / 180.f;
-    const float cp = std::cos(rot.Pitch * d2r);
-    return {eye.X + cp * std::cos(rot.Yaw * d2r) * kHoldCm, eye.Y + cp * std::sin(rot.Yaw * d2r) * kHoldCm,
-            eye.Z + std::sin(rot.Pitch * d2r) * kHoldCm};
+    const float cp = std::cos(rot.Pitch * kRadPerDeg);
+    return {eye.X + cp * std::cos(rot.Yaw * kRadPerDeg) * kHoldCm, eye.Y + cp * std::sin(rot.Yaw * kRadPerDeg) * kHoldCm,
+            eye.Z + std::sin(rot.Pitch * kRadPerDeg) * kHoldCm};
+}
+
+// Whether the view and the drag, here at `at`, have both stood still for kRestMs.
+bool AtRest(const ue_wrap::FVector& at) {
+    const ue_wrap::FRotator view = E::GetCameraRotation();
+    const uint64_t now = ::GetTickCount64();
+    if (!g_rest.since || std::hypot(at.X - g_rest.at.X, at.Y - g_rest.at.Y, at.Z - g_rest.at.Z) > kRestCm ||
+        YawOff(view.Yaw, g_rest.view.Yaw) > kRestDeg || std::fabs(view.Pitch - g_rest.view.Pitch) > kRestDeg)
+        g_rest = Rest{at, view, now};
+    return now - g_rest.since >= kRestMs;
 }
 
 // The use menu's own call on the mirror.
@@ -134,15 +196,16 @@ void Turn(void* me) {
     const ue_wrap::FRotator now = E::GetControlRotation(pc);
     E::SetControlRotation(pc, ue_wrap::FRotator{0.f, now.Yaw + 90.f, 0.f});
     Fact("carrying the drag eid %u; the view turns a quarter round", g_drag);
+    g_rest = Rest{};
     ClientGo(CSt::Hold);
 }
 
-// The drag has been held since the turn: it must hang where this player looks. Then the arm's own end of the carry.
-void JudgeHold(void* me) {
-    void* const drag = MirrorOf(g_drag, kDragType);
-    ue_wrap::FVector at{};
-    if (!drag || !E::TryGetActorLocation(drag, at)) return Fail("the carried drag does not stand here as a mirror");
+// The view and the drag, here at `at`, are at rest: the drag must hang where this player looks. Then the arm's own end of
+// the carry.
+void JudgeHold(void* me, const ue_wrap::FVector& at) {
     g_from = HoldPoint();
+    g_eye = E::GetCameraLocation();
+    g_yaw = E::GetCameraRotation().Yaw;
     const float off = std::hypot(at.X - g_from.X, at.Y - g_from.Y, at.Z - g_from.Z);
     Fact("the drag hangs %.0f cm off the point the guest looks at", off);
     if (off > kFollowCm) return Fail("the carried drag hangs %.0f cm off the point the guest looks at", off);
@@ -175,12 +238,7 @@ void LiftHostTick(coop::net::Session& s) {
         return HostGo(HS::WaitActed);
     }
     case HS::WaitActed:
-        if (!Heard(kActed)) {
-            g_hostWait.Late("the client never ended its carry", kBoundMs * 4);
-            return;
-        }
-        HostGo(HS::Judge);
-        [[fallthrough]];
+        return WatchCarry(s);
     case HS::Judge:
         return JudgeHost();
     }
@@ -234,18 +292,28 @@ void LiftClientTick(coop::net::Session& s) {
             g_clientWait.Late("the picked-up Erie's mirror still stands here");
             return;
         }
+        if (Leaves()) {
+            Fact("carrying the drag eid %u; leaving", g_drag);
+            g_c = CSt::Done;
+            return coop::dev::drill_peer::LeaveForRejoin("erie drill: the guest leaves with the Erie in its hand");
+        }
         return Turn(me);
     }
-    case CSt::Hold:
+    case CSt::Hold: {
         if (EC::CarriedEid() != g_drag) return Fail("the drag left the guest's hand before the guest let it go");
-        if (::GetTickCount64() - g_clientWait.at < kHoldMs) return;
-        return JudgeHold(me);
+        void* const drag = MirrorOf(g_drag, kDragType);
+        ue_wrap::FVector at{};
+        if (!drag || !E::TryGetActorLocation(drag, at)) return Fail("the carried drag does not stand here as a mirror");
+        if (!AtRest(at)) {
+            g_clientWait.Late("the view and the carried drag never came to rest");
+            return;
+        }
+        return JudgeHold(me, at);
+    }
     case CSt::WaitLanded: {
         const Counted n = CountLiving();
         void* const erie = !EC::CarriedEid() && n.eid && n.eid != g_eid ? MirrorOf(n.eid, kErieType) : nullptr;
         ue_wrap::FVector at{};
-        if (Falls() && EC::CarriedEid() == g_drag && ::GetTickCount64() - g_clientWait.at > kFellMs)
-            return Fail("the guest fell and still carries the drag");
         if (!erie || !E::TryGetActorLocation(erie, at)) {
             g_clientWait.Late(EC::CarriedEid() ? "the host never said that the carry ended"
                                                : "the Erie the drag lands as never stood here");
@@ -254,7 +322,12 @@ void LiftClientTick(coop::net::Session& s) {
         const float away = std::hypot(at.X - g_from.X, at.Y - g_from.Y);
         Fact("the Erie stands here again as eid %u, %.0f cm from under the hold", n.eid, away);
         if (n.all != 1) return Fail("%d living Eries stand here after one was carried", n.all);
-        if (Throws() && away <= kNearCm) return Fail("the thrown Erie landed %.0f cm away: it was not thrown", away);
+        if (Throws()) {
+            if (away <= kNearCm) return Fail("the thrown Erie landed %.0f cm away: it was not thrown", away);
+            const float off = YawOff(std::atan2(at.Y - g_eye.Y, at.X - g_eye.X) / kRadPerDeg, g_yaw);
+            Fact("the thrown Erie landed %.0f degrees off where the guest looked", off);
+            if (off > kAheadDeg) return Fail("the thrown Erie landed %.0f degrees off where the guest looked", off);
+        }
         if (CurrentArm() == Arm::Pickup && away > kNearCm) return Fail("the Erie let go landed %.0f cm away", away);
         Say(s, kActed);
         g_c = CSt::Done;
