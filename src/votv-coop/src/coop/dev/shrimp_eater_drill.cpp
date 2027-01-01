@@ -192,6 +192,24 @@ bool Ground(void* ctx, FVector& p) {
     return true;
 }
 
+// The shrimp an eat from `spot` would take: the nearest of the gamemode's `shrimps`, as the game picks it; or null.
+void* NearestShrimp(const FVector& spot) {
+    struct Arr { void** data; int32_t num; int32_t max; };
+    void* const gm = ue_wrap::world_singleton::Gamemode();
+    const int32_t off = gm ? R::FindPropertyOffset(R::ClassOf(gm), L"shrimps") : -1;
+    if (off < 0) return nullptr;
+    const Arr* const a = reinterpret_cast<const Arr*>(static_cast<const uint8_t*>(gm) + off);
+    void* nearest = nullptr;
+    float best = 1e30f;
+    for (int32_t i = 0; a->data && i < a->num; ++i) {
+        FVector at{};
+        if (!At(a->data[i], at)) continue;
+        const float d = Dist(at, spot);
+        if (d < best) { best = d; nearest = a->data[i]; }
+    }
+    return nearest;
+}
+
 // A shrimp pinned before its init: frozen, so it stays on its spot.
 void Pin(void* /*ctx*/, void* actor) { ue_wrap::prop::WriteFrozen(actor, true); }
 
@@ -265,7 +283,7 @@ bool Lay(int leg, const FVector& spot, const FVector& last) {
         return false;
     }
     g_shrimp.Set(a);
-    if (!WriteLast(g_eater.Get(), last) || SE::NearestShrimp(last) != a) {
+    if (!WriteLast(g_eater.Get(), last) || NearestShrimp(last) != a) {
         HostEnds(Outcome::Invalid, Fmt("leg %d: the drill's shrimp is not the nearest to the last spot", leg));
         return false;
     }
@@ -284,7 +302,7 @@ bool Staged(int leg, void* shrimp) {
     }
     std::string why;
     const float dot = ViewDot(g_eye, g_aim, at);
-    if (SE::NearestShrimp(last) != shrimp) why = "the drill's shrimp is no longer the nearest to the last spot";
+    if (NearestShrimp(last) != shrimp) why = "the drill's shrimp is no longer the nearest to the last spot";
     else if (leg == 1 && (Dist(g_eye, last) >= kGameNearCm || Rendered(shrimp)))
         why = "the guest left the shrimp, or the host rendered it";
     else if (leg == 2 && (Dist(g_eye, last) < kGameNearCm || dot < kPuppetDot))
@@ -350,7 +368,7 @@ void Lay2() {
         for (int k = 0; k < 16; ++k) {
             FVector last = Along(spot, YawOf(g_aim) + 22.5f * static_cast<float>(k), r);
             last.Z = g_eye.Z;
-            if (Dist(last, g_eye) < kFarCm || Dist(last, host) < kFarCm || SE::NearestShrimp(last) != a) continue;
+            if (Dist(last, g_eye) < kFarCm || Dist(last, host) < kFarCm || NearestShrimp(last) != a) continue;
             if (!WriteLast(g_eater.Get(), last)) { HostEnds(Outcome::Invalid, "leg 2: no last spot to write"); return; }
             UE_LOGI("%shost: leg 2 laid, the last spot %.0f cm from the guest and %.0f from the host", kHead,
                     Dist(last, g_eye), Dist(last, host));
@@ -576,7 +594,7 @@ void Ready4() {
                                  Dist(at, me)));
         return;
     }
-    if (!WriteLast(eater, at) || SE::NearestShrimp(at) != copy) {
+    if (!WriteLast(eater, at) || NearestShrimp(at) != copy) {
         GuestEnds("invalid", "leg 4: the copy is not the nearest to the last spot");
         return;
     }

@@ -477,14 +477,17 @@ the last one it ate and, unless player 0 is within 100 m of that spot or the shr
 the eat sound, leaves an empty pack and destroys the shrimp (a loyal reputation stops it). Every peer ran its own against
 its own player: a client's eat destroyed the shrimp for everyone through the prop destroy seam, its empty pack stayed on
 that client, and a shrimp beside a client was eaten by the host's. The eater is the host's
-(`coop/world/shrimp_eater`): a client's `eat` is refused, and the host's is refused as well while a client's player
-is within 100 m of that spot, or has the shrimp in view at that moment (its streamed eye and aim, within 60 degrees
-and 300 m), asked as the eat is about to run; the host's own player stays the game's check. The one difference from the
-game's 5 s window: a guest who has just turned away no longer keeps the shrimp. `[?]` the contributor's own run of the
-first form, which kept a shrimp seen in the last 5 s: a shrimp beside slot 1 was eaten within 15 s before and kept after,
-one 150 m from every player was eaten once, by the host, and all three peers ended on the same 2 shrimps and 9 empty
-packs, where before they ended on 10 and 11. The two-player drill is `coop/dev/shrimp_eater_drill`
-(`shrimp_eater_drill`, reds `shrimp_keep_off` and `shrimp_client_eats`); not run yet `[?]`.
+(`coop/world/shrimp_eater`): a client's `eat` is refused. On the host one eat makes up to two attempts, the second
+from the new last spot, and every attempt that could eat asks the shrimp's `WasRecentlyRendered` once: the mod answers
+true, so the game leaves the shrimp by its own branch, while a client's player is within 100 m of the eater's last spot
+or has the shrimp in view. Two differences from the game: the view is a cone, within 60 degrees of the streamed aim and
+out to 300 m, with no test for walls, and it is asked at that moment, not over the last 5 s. A host without clients plays
+the game's own rule. Nothing is kept between eats, so a joiner needs no seed, and a client keeps shrimp from the moment
+its body stands on the host. `[?]` the contributor's own run of the first form, which kept a shrimp seen in the last
+5 s: a shrimp beside slot 1 was eaten within 15 s before and kept after, one 150 m from every player was eaten once, by
+the host, and all three peers ended on the same 2 shrimps and 9 empty packs, where before they ended on 10 and 11. The
+two-player drill is `coop/dev/shrimp_eater_drill` (`shrimp_eater_drill`, reds `shrimp_keep_off` and
+`shrimp_client_eats`); not run yet `[?]`.
 
 ## Who owns what
 
