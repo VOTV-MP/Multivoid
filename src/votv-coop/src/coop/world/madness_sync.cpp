@@ -30,11 +30,13 @@
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
 #include <string>
+#include <vector>
 
 namespace coop::madness_sync {
 namespace {
@@ -79,7 +81,8 @@ std::atomic<N::Session*> g_session{nullptr};
 bool g_watched = false;
 
 ue_wrap::CachedObjRef g_master;            // HOST: the running master
-uint32_t g_given[PL::kMaxPeers] = {};      // HOST: the slot's generation that got its guns from this master
+std::vector<std::string> g_given;          // HOST: the proved names that got this event's guns
+uint32_t g_done[PL::kMaxPeers] = {};       // HOST: the slot's generation the guns were decided for
 bool     g_inRoll = false;                 // HOST: the zones' own grunt rolls, run as they are
 uint8_t  g_target = 0;                     // HOST: the slot the grunt being rolled chases, 0 the host
 uint32_t g_turn = 0;                       // HOST: which player of a shared zone the next grunt goes to
@@ -194,17 +197,28 @@ void* PuppetOf(const N::Session& s, int slot) {
     return rp && rp->HasPose() ? rp->GetActor() : nullptr;
 }
 
-// The five guns at the feet of each client that has none from this event. The master makes its own in the run that makes
-// its count, so the count's standing is the moment; a client that joins later or lay dead gets them once it stands.
+// The five guns at the feet of each player that has had none in this event, by the name it proved at admission, so one who
+// leaves and comes back gets no second set. The master makes its own in the run that makes its count, so the count's
+// standing is the moment; a player that joins later or lay dead gets them once it stands.
 void GiveGuns(N::Session& s) {
     if (Red("guns") || !CountWidget(g_master.Get())) return;
     for (int slot = 1; slot < PL::kMaxPeers; ++slot) {
         const uint32_t generation = s.peerGenerationForSlot(slot);
-        if (generation == 0 || g_given[slot] == generation) continue;
+        if (generation == 0 || g_done[slot] == generation) continue;
         void* const puppet = PuppetOf(s, slot);
         ue_wrap::FVector at{};
         if (!puppet || !E::TryGetActorLocation(puppet, at)) continue;
-        g_given[slot] = generation;
+        g_done[slot] = generation;
+        const std::string name = s.ProvedGuidForSlotWithToken(slot, generation);
+        if (name.empty()) {
+            UE_LOGW("madness: slot %d has no proved name -- the event's guns are not given to it", slot);
+            continue;
+        }
+        if (std::find(g_given.begin(), g_given.end(), name) != g_given.end() && !Red("again")) {
+            UE_LOGI("madness: slot %d had this event's guns before", slot);
+            continue;
+        }
+        g_given.push_back(name);
         int made = 0;
         for (const wchar_t* gun : kGuns) made += ue_wrap::item_spawn::Spawn(gun, at) ? 1 : 0;
         UE_LOGI("madness: slot %d got %d of the event's guns", slot, made);
@@ -263,7 +277,8 @@ void RollZones(const N::Session& s, void* master) {
 sg::Verdict OnBeginPlayPre(const sg::Call& c) {
     if (!c.object || IsClient()) return sg::Verdict::Run;
     g_master.Set(c.object);
-    for (uint32_t& given : g_given) given = 0;
+    g_given.clear();
+    std::memset(g_done, 0, sizeof(g_done));
     if (N::Session* const s = Hosting(); s && !Red("start")) {
         Send(kCueMadnessStart, 0.f);
         UE_LOGI("madness: the host's event began -- sent");
@@ -365,10 +380,14 @@ void OnClientWorldReady() { g_owedScore = 0; }
 
 bool IsCopy(void* source) { return source && source == g_copy.Raw() && g_copy.Alive() && !Red("copy"); }
 
-void OnDisconnect() {
-    g_session.store(nullptr, std::memory_order_release);
+// On LastPeerLeft the session lives on, and so does the record of the guns given in the running event.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_copy.Reset();  // the host's master stands on: it is the world's, and the next guest is told of it
     g_owedScore = 0;
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
+    g_session.store(nullptr, std::memory_order_release);
+    g_given.clear();
+    std::memset(g_done, 0, sizeof(g_done));
 }
 
 }  // namespace coop::madness_sync

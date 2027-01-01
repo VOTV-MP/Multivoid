@@ -95,7 +95,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::arir_tower_ship_sync::OnDisconnect();
     coop::locker_contents_sync::OnDisconnect();
     coop::obelisk_sync::OnDisconnect();
-    coop::madness_sync::OnDisconnect();
+    coop::madness_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps who got the guns
     coop::event_box_authority::OnDisconnect();
     coop::world_speed_sync::OnDisconnect();
     coop::flyover_sync::OnDisconnect();

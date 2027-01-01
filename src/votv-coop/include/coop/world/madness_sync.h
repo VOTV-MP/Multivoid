@@ -3,15 +3,18 @@
 // The console's madness.combat (a host command) spawns madnessCombatMaster_C: it gives five fun guns at player 0's feet,
 // shows a kill count and plays a track, rolls grunts (prop_grunt_C) within 50 m of player 0 at a rising rate, and when
 // the track ends shows the score, breaks every grunt and ends.
-// HOST: the master's start is sent; each ready client gets the five guns at its feet, once; a grunt roll is one grunt per
-// zone, a zone being the players within 100 m of one another, made about one of them and chasing that one
-// (coop/creatures/served_player); each kill sends the count and the track's end sends the end.
+// HOST: the master's start is sent; each ready player gets the five guns at its feet, once in the event, by the name it
+// proved at admission; a grunt roll is one grunt per zone, a zone being the players within 100 m of one another, made
+// about one of them and chasing that one (coop/creatures/served_player); each kill sends the count and the track's end
+// sends the end.
 // CLIENT: the start spawns a copy of the master, which shows the count and plays the track. It rolls nothing, its guns are
 // refused at their births, and only the host's word ends it. The copy must stand before any of the guns' copies: such a gun
 // destroys itself at its begin play in a world with no master. So a joiner is told the start ahead of the prop snapshot;
 // its track then plays from where the host's is. Game thread.
 
 #pragma once
+
+#include "coop/session/disconnect_edge.h"
 
 #include <cstdint>
 
@@ -44,6 +47,6 @@ void OnClientWorldReady();
 // CLIENT: whether `source` is this machine's copy of the host's master, whose births coop/world/shared_births refuses.
 bool IsCopy(void* source);
 
-void OnDisconnect();
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::madness_sync
