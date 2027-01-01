@@ -13,7 +13,8 @@
 
 #include "coop/dev/atv_eject_drill.h"
 
-#include "atv_seat.h"  // SitTry (co-located private header)
+#include "atv_eject_acts.h"  // co-located private header
+#include "atv_seat.h"        // SitTry (co-located private header)
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -33,7 +34,6 @@
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 
-#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/types.h"
@@ -56,6 +56,10 @@ namespace CS = coop::atv_condition_sync;
 namespace DC = coop::dev::drill_chat;
 namespace R  = ue_wrap::reflection;
 using coop::atv_sync::TableView;
+using atv_eject_acts::FitHeld;
+using atv_eject_acts::KnockOff;
+using atv_eject_acts::TakeSpare;
+using atv_eject_acts::WheelProps;
 using Clock = std::chrono::steady_clock;
 
 enum class Arm : uint8_t { Off, Host, Client };
@@ -65,13 +69,11 @@ constexpr uint8_t        kSlot = 1;       // the one slot the drill acts on
 constexpr uint8_t        kNoSeat = 0xFF;
 constexpr int32_t        kWheel = 2;      // backWheel_R in the ATV's getTire switch
 constexpr uint8_t        kWheelBit = 1u << kWheel;
-constexpr float          kDamage = 200.f; // above any durability: FMax(x,0) = 0 -> ejectWheel
 constexpr auto           kFailBound = std::chrono::seconds(180);   // a bound: INVALID when it passes, never a wait
 constexpr auto           kSeatBound = std::chrono::seconds(360);   // the client's walk and its sit, never a wait
 constexpr float          kSitReachCm = 400.f;   // the director's walk ends this close to the ATV's root
 constexpr int            kWalkDeadlineS = 300;
 constexpr float          kFitDurability = 62.f;   // the held wheel's, which the host's socket must hold after the fit
-constexpr uint8_t        kTakeSpareAction = 7;    // the radial option that hands out the spare
 constexpr const wchar_t* kWheelClass = L"prop_atvWheel_C";
 constexpr const wchar_t* kWheelItem  = L"atvwheel";
 
@@ -176,15 +178,6 @@ bool ReadMask(void* actor, uint8_t* mask) {
 // The host's word that its own ATV and world stood at step `step`, on which the client's next act waits.
 std::string HeldLine(int step) { return "ATVEJ host holds step " + std::to_string(step + 1); }
 
-// The wheels lying in this peer's world; one in a hand is none.
-int WheelProps() {
-    int n = 0;
-    for (void* a : R::FindObjectsByClass(kWheelClass))
-        if (a && R::IsLive(a) && !R::NameStartsWith(R::NameOf(a), L"Default__") && !coop::hand_item::IsHandAxisActor(a))
-            ++n;
-    return n;
-}
-
 // Whether this peer's copy and world stand as `w` wants them; `got` says what they are.
 bool Stands(void* actor, const StepWant& w, int baseProps, std::string* got) {
     AC::Snapshot s;
@@ -208,38 +201,6 @@ bool StreamsRun() {
     return coop::net_pump::HasAnnouncedWorldReady() &&
            coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle &&
            coop::net_pump::IsWorldSettled() && coop::join_membership_sweep::HasLoadTailQuiesced();
-}
-
-// The game's own eject on `actor`: getTire(kWheel), then damageWheel(kWheel, kDamage, that component). False with the
-// reason when a step does not run.
-bool Fire(void* actor, std::string* why) {
-    void* cls = R::FindClass(L"ATV_C");
-    void* fnGetTire = cls ? R::FindFunction(cls, L"getTire") : nullptr;
-    void* fnDamage = cls ? R::FindFunction(cls, L"damageWheel") : nullptr;
-    if (!fnGetTire || !fnDamage) {
-        *why = "getTire or damageWheel did not resolve";
-        return false;
-    }
-    ue_wrap::ParamFrame tireFrame(fnGetTire);
-    tireFrame.Set(L"index", kWheel);
-    if (!ue_wrap::Call(actor, tireFrame)) {
-        *why = "the getTire call failed";
-        return false;
-    }
-    void* component = tireFrame.Get<void*>(L"ReturnValue");
-    if (!component) {
-        *why = "getTire returned no wheel";
-        return false;
-    }
-    ue_wrap::ParamFrame dmgFrame(fnDamage);
-    dmgFrame.Set(L"index", kWheel);
-    dmgFrame.Set(L"damage", kDamage);
-    dmgFrame.Set(L"component", component);
-    if (!ue_wrap::Call(actor, dmgFrame)) {
-        *why = "the damageWheel call failed";
-        return false;
-    }
-    return true;
 }
 
 // ---- the host ----
@@ -312,7 +273,7 @@ void HostFire(Arm a, const TableView& t) {
     if (!ReadMask(t.actor, &h.before) || !(h.before & kWheelBit))
         return HostFail(a, "the ATV has no rear wheel to knock off", "mask " + Hex(h.before), "bit 2 set");
     std::string why;
-    if (!Fire(t.actor, &why)) return HostFail(a, "the host's eject did not run", why, "damageWheel called");
+    if (!KnockOff(t.actor, kWheel, &why)) return HostFail(a, "the host's eject did not run", why, "damageWheel called");
     HostPhase(a, HPh::Judge, "judge");
 }
 
@@ -531,27 +492,8 @@ void ClientOwned(Arm a, const TableView& t, uint8_t self) {
         return ClientFail(a, "the host's charge is not on this copy", std::to_string(charge), std::to_string(kCharge));
     ue_wrap::atv::SetBattery(t.actor, charge - kSpent);
     std::string why;
-    if (!Fire(t.actor, &why)) return ClientFail(a, "the client's eject did not run", why, "damageWheel called");
+    if (!KnockOff(t.actor, kWheel, &why)) return ClientFail(a, "the client's eject did not run", why, "damageWheel called");
     ClientPhase(a, CPh::Judge, kSteps[0].line);
-}
-
-// ATV_C::actionOptionIndex with the spare's option, as the radial calls it.
-bool TakeSpare(void* player, void* actor) {
-    void* fn = R::FindFunction(R::ClassOf(actor), L"actionOptionIndex");
-    if (!fn) return false;
-    ue_wrap::ParamFrame f(fn);
-    return f.valid() && f.Set<void*>(L"player", player) && f.Set<uint8_t>(L"action", kTakeSpareAction) &&
-           ue_wrap::Call(actor, f);
-}
-
-// ATV_C::putTire with the wheel in this client's hand, its durability set to a value the host's socket is known by.
-bool FitHeld(void* actor, void* held) {
-    void* fn = R::FindFunction(R::ClassOf(actor), L"putTire");
-    const int32_t dur = R::FindPropertyOffset(R::ClassOf(held), L"durability");
-    if (!fn || dur < 0) return false;
-    *reinterpret_cast<float*>(reinterpret_cast<uint8_t*>(held) + dur) = kFitDurability;
-    ue_wrap::ParamFrame f(fn);
-    return f.valid() && f.Set<int32_t>(L"index", kWheel) && f.Set<void*>(L"wheelObject", held) && ue_wrap::Call(actor, f);
 }
 
 // arm client: this copy stands as the awaited step wants: the line goes out.
@@ -593,7 +535,7 @@ void ClientHold(Arm a, const TableView& t) {
         if (Past(g_c.run.at, kFailBound)) ClientInvalid(a, "no wheel came into the client's hand", "empty", "a wheel held");
         return;
     }
-    if (!FitHeld(t.actor, held)) return ClientFail(a, "the fit did not run", "no call", "putTire called");
+    if (!FitHeld(t.actor, held, kWheel, kFitDurability)) return ClientFail(a, "the fit did not run", "no call", "putTire called");
     ClientPhase(a, CPh::Judge, kSteps[2].line);
 }
 

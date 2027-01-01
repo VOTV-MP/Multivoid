@@ -518,6 +518,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/craft_drill_client.cpp
     src/coop/dev/craft_drill_host.cpp
     src/coop/dev/client_model_probe.cpp
+    src/coop/dev/atv_eject_acts.cpp
     src/coop/dev/atv_eject_drill.cpp
     src/coop/dev/seated_view_drill.cpp
     src/coop/dev/atv_gate_drill.cpp
