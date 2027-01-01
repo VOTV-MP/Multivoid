@@ -9,6 +9,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/refusal_tally.h"
 #include "coop/net/session.h"
+#include "coop/photo/album_sync.h"  // a photo page left stale is built when it is shown
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"  // PerSlotState
 
@@ -54,6 +55,7 @@ const Watch kWatches[] = {
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
 
 const wchar_t* const kClaim = L"laptop";
+constexpr int kPhotoTab = 7;  // the laptop's photo page
 
 // A tab is a click: eight at once and four a second bound only a stalled or flooding sender. The newest index is all
 // that matters (coop/net/latest_wins.h), on the client's side of the wire and on the host's.
@@ -205,6 +207,7 @@ bool Apply(coop::net::Session& s, int idx, int senderSlot) {
         Refuse(senderSlot, Cause::NoWidget, "the switcher refused the tab");
         return false;
     }
+    if (idx == kPhotoTab) coop::album_sync::OnPhotoTabShown();
     UE_LOGI("laptop_tab: slot %d on tab %d", senderSlot, idx);
     FanState(s, idx, senderSlot);
     return true;
@@ -317,7 +320,8 @@ void OnState(coop::net::Session& session, const coop::net::LaptopTabPayload& p, 
         Refuse(senderSlot, Cause::BadIndex, "a tab past the switcher's last");
         return;
     }
-    if (!UL::WriteTab(w, p.index)) NoWidgetHere("the switcher refused the tab");
+    if (!UL::WriteTab(w, p.index)) return NoWidgetHere("the switcher refused the tab");
+    if (p.index == kPhotoTab) coop::album_sync::OnPhotoTabShown();
 }
 
 void QueueConnectBroadcastForSlot(int peerSlot) {

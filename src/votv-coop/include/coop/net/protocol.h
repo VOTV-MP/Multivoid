@@ -2015,6 +2015,15 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST: a string this client's player hung, or the key of one it takes down. The host judges it and makes or ends
     // its own; the outcome is LightString. Never relayed; not pre-world. Late join: none, an ask is an act. BlobChunkPayload.
     LightStringAsk = 661,
+    // CLIENT->HOST: what this player did to pictures of the laptop's photo album (printed, deleted), by number, after
+    // the number's picture has crossed on the bulk transfer. The host judges each number and passes the word on. Never
+    // relayed; Default lane; not pre-world. Late join: none, the host owes a joiner what changed since its save was cut
+    // (coop/photo/album_host.h). AlbumPayload.
+    AlbumAsk = 658,
+    // HOST->CLIENTS: the album's words: a print or a deletion of anyone's, where the album ends (`From`, to a joiner at
+    // its world-ready), that a stale joiner empties its album (`Anew`), and that a picture found no room (`Full`). Host
+    // authored: a client's copy is refused at the host's receive edge; never relayed; not pre-world. AlbumPayload.
+    AlbumState = 659,
 };
 
 #pragma pack(push, 1)
@@ -3765,6 +3774,18 @@ struct LaptopCameraPayload {
 };
 static_assert(sizeof(LaptopCameraPayload) == 84, "LaptopCameraPayload must be 84 bytes");
 static_assert(sizeof(LaptopCameraPayload) <= 256 - 20 - 8, "LaptopCameraPayload must fit one datagram");
+
+// The photo album's words (AlbumAsk, AlbumState). `n` holds `count` picture numbers; `From` holds one, the album's
+// length, `Full` the number that found no room, `Anew` none. A client asks with Printed and Deleted alone.
+enum class AlbumOp : uint8_t { From = 1, Anew = 2, Full = 3, Printed = 4, Deleted = 5 };
+struct AlbumPayload {
+    AlbumOp  op;
+    uint8_t  count;  // 0..32
+    uint16_t pad;    // zero
+    uint32_t n[32];
+};
+static_assert(sizeof(AlbumPayload) == 132, "AlbumPayload must be 132 bytes");
+static_assert(sizeof(AlbumPayload) <= 256 - 20 - 8, "AlbumPayload must fit one datagram");
 
 // A keypad intent (KeypadIntent): the keypad by its Key and what the client's player did to it. A
 // submit carries no verdict, since the host judges the code on its own copy; a keycard's verdict is

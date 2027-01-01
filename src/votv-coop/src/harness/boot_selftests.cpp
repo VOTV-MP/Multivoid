@@ -9,6 +9,7 @@
 #include "coop/mod_data/data_place.h"
 #include "coop/net/peer_identity.h"
 #include "coop/net/sha256.h"
+#include "coop/photo/album_sync.h"
 #include "coop/player/player_profile_store.h"
 #include "coop/voice/echo_canceller.h"
 #include "coop/voice/toy_voice_table.h"
@@ -27,6 +28,7 @@ void Run() {
     coop::model_catalog::RunSelftest();  // the model catalog's rules, and its cache on scratch folders
     coop::voice::RunNextReadSelftest();  // where the echo filter reads its reference ring next
     coop::voice::toy::RunSelftest();  // the rules of the repeater toy's voice
+    coop::album_sync::RunSelftest();  // the photo album's ledger orders, numbers, limits and paces
 }
 
 }  // namespace harness::boot_selftests

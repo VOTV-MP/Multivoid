@@ -4057,6 +4057,10 @@ msgstr "Victor 卫星天线的服务器发生故障。"
 msgid "The address of another master server with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
 msgstr "另一个主服务器的地址和端口，例如 lists.example.org:8080。重启游戏，然后在“加入游戏”中选择“自定义”标签页。"
 
+#: src/coop/photo/album_sync.cpp
+msgid "The album is full: this picture stays on your computer only"
+msgstr "相册已满：这张照片只保留在你的电脑上"
+
 #: src/coop/props/pack_handover.cpp
 msgid "The backpack will be in your inventory when you join again."
 msgstr "重新加入后，背包会出现在你的库存中。"

@@ -1,6 +1,7 @@
 // coop/dispatch/event_dispatch_device_intent.cpp -- the reliable-kind case bodies of the presses on the station's fixed
 // devices: a client asks the HOST to use a door, a security camera, a keypad, the coffee maker, the drive eraser, the
-// drone console, the main desk or the base computer (its tab, its power button, the reset of its loose parts). The
+// drone console, the main desk or the base computer (its tab, its power button, the reset of its loose parts); the
+// words of the computer's photo album go both ways. The
 // switch below is the family's membership declaration; nothing re-lists it.
 //
 // Read the case for its gate: most are CLIENT->HOST and are checked here or in the module, and EraserPressIntent,
@@ -21,6 +22,8 @@
 #include "coop/interactables/desk_ping_sync.h"    // a ping's verdict on the main desk, and its answers
 #include "coop/interactables/desk_verb_intent.h"  // a press on the main desk's save family, and its answers
 #include "coop/interactables/coffee_intent.h"
+#include "coop/photo/album_host.h"  // a guest's word about the photo album
+#include "coop/photo/album_sync.h"  // the host's words about it
 
 #include "ue_wrap/core/log.h"
 
@@ -142,6 +145,24 @@ bool HandleDeviceIntentEvent(net::Session& session,
         net::LaptopCameraPayload p{};
         std::memcpy(&p, msg.payload, sizeof(p));
         coop::laptop_camera::OnReport(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        break;
+    }
+    case net::ReliableKind::AlbumAsk:
+    case net::ReliableKind::AlbumState: {
+        // The photo album's words: a guest's go to the host's judge (coop::album_host::OnAsk), the host's to the guest's
+        // album (coop::album_sync::OnState). The values are the modules'.
+        const bool ask = msg.kind == net::ReliableKind::AlbumAsk;
+        if (msg.payloadLen != sizeof(net::AlbumPayload) || msg.senderPeerSlot < 0 || msg.senderPeerSlot >= net::kMaxPeers) {
+            UE_LOGW("event_feed: %s of %zu bytes from senderPeerSlot=%d -- dropping", ask ? "AlbumAsk" : "AlbumState",
+                    static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);
+            break;
+        }
+        net::AlbumPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        if (ask)
+            coop::album_host::OnAsk(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
+        else
+            coop::album_sync::OnState(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
     case net::ReliableKind::LaptopPowerIntent:

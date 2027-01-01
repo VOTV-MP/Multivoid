@@ -30,6 +30,7 @@
 #include "coop/interactables/laptop_camera.h"  // the laptop's cameras
 #include "coop/interactables/laptop_power.h"  // the base computer's power level
 #include "coop/interactables/laptop_tab.h"  // the tab the PC's user is on
+#include "coop/photo/album_host.h"  // the photo album's join answer
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
 #include "coop/interactables/floppy_slot_sync.h"
 #include "coop/interactables/floppybox_sync.h"  // the disc crate LIFO lane
@@ -271,6 +272,7 @@ void ConnectReplayForSlot(int slot) {
     coop::laptop_power::QueueConnectBroadcastForSlot(slot);  // the PC's power level, behind the wall power
     coop::laptop_tab::QueueConnectBroadcastForSlot(slot);  // the tab the PC's user is on
     coop::laptop_camera::QueueConnectBroadcastForSlot(slot);  // the camera the laptop lit
+    coop::album_host::QueueConnectBroadcastForSlot(slot);  // where the photo album ends, and what changed in it since the cut
     coop::portable_pc_lid::QueueConnectBroadcastForSlot(slot);  // every open portable PC lid
     coop::floppybox_sync::QueueConnectBroadcastForSlot(slot);  // one canonical per live box
     coop::props::container_contents_sync::QueueConnectBroadcastForSlot(slot);  // one slice per live world container (principle 8 anchor over the join snapshot)

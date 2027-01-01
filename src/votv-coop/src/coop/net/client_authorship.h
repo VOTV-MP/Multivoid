@@ -200,6 +200,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::CameraToggleIntent:
     case ReliableKind::LaptopTabReport:
     case ReliableKind::LaptopCameraReport:
+    case ReliableKind::AlbumAsk:
     case ReliableKind::PropDriveEnd:
     case ReliableKind::PropSyncClaim:
     case ReliableKind::DevParityReport:
@@ -312,6 +313,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::CameraLightState:
     case ReliableKind::LaptopTabState:
     case ReliableKind::LaptopCameraState:
+    case ReliableKind::AlbumState:
     case ReliableKind::LaptopPowerState:  // the computer's level is the host's: a client asks with LaptopPowerIntent
     case ReliableKind::AtvSetComplete:
     case ReliableKind::PropSyncAnswer:

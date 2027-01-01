@@ -19,6 +19,7 @@
 #include "coop/dev/host_settle_drill.h"  // [dev] the settle drill's hold and capture readings
 #include "coop/interactables/meadow_db_sync.h"  // the join-seed multiset snapshot at the blob instant
 #include "coop/interactables/download_arm_sync.h"  // the armed state at the capture
+#include "coop/photo/album_host.h"
 #include "coop/interactables/signal_sync.h"  // the seed snapshot capture and cancel
 #include "coop/world/email_sync.h"           // the seed snapshot capture and cancel
 #include "coop/net/bulk/bulk_send.h"     // the host's stream
@@ -526,6 +527,7 @@ void CancelForSlot(int peerSlot) {
     coop::signal_sync::CancelJoinSnapshot(peerSlot);
     coop::email_sync::CancelJoinSnapshot(peerSlot);
     coop::download_arm_sync::CancelJoinSnapshot(peerSlot);
+    coop::album_host::CancelJoinSnapshot(peerSlot);
     coop::join_window_baseline::ClearForSlot(peerSlot);  // the unconsumed baseline and its late flush
 }
 

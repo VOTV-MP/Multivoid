@@ -5,6 +5,7 @@
 #include <cstdint>
 
 #include "coop/dev/cleanup_trace.h"  // each call named as it runs when the row is set
+#include "coop/photo/album_host.h"
 #include "coop/props/bracket_position_wait.h"
 #include "coop/props/container_birth.h"
 #include "coop/props/container_act_host.h"
@@ -73,6 +74,7 @@ void OnPeerLeft(int slot) {
     COOP_CLEANUP_STEP("peer-left", coop::prop_nametag::OnPeerGone(static_cast<uint8_t>(slot)));  // a nametag it had half sent
     COOP_CLEANUP_STEP("peer-left", coop::prop_act_host::OnPeerGone(static_cast<uint8_t>(slot)));  // a take or use it had reserved
     COOP_CLEANUP_STEP("peer-left", coop::hand_give::OnPeerLeft(static_cast<uint8_t>(slot)));  // a prop it was owed for its hand
+    COOP_CLEANUP_STEP("peer-left", coop::album_host::OnPeerLeft(slot));  // the photo album's ledger for it
 }
 
 void OnDisconnect() {

@@ -80,6 +80,7 @@ messages, the late-join answer, the known limits with their evidence, and the co
 | [fuel-machines.md](fuel-machines.md) | The woodchipper and the portable generator: fuel, on/off, a client's pour and press |
 | [base-computer.md](base-computer.md) | The base laptop and the economy: the balance, upgrades, the laptop's tab and inbox, shop orders, the coin gun, the floppy slot |
 | [laptop-cameras.md](laptop-cameras.md) | The security cameras the base's laptop lists: which one is lit for everybody, where each looks and what it is called, and who decides |
+| [photos.md](photos.md) | The laptop's photo album: one album for every player, its numbers, prints and deletions, what the host takes from a guest, and the joiner |
 | [vehicles.md](vehicles.md) | The ATV: a mirror that runs the vehicle's physics natively and is steered, the two authority predicates, the condition that travels |
 | [ui.md](ui.md) | The native screens, the Tools window, the HUD, and the game's notifications |
 | [send-path.md](send-path.md) | How fast each connection is paced, measured rather than configured; who may fill a send buffer, and where a held-back send waits |

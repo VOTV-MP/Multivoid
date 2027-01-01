@@ -172,6 +172,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/devices/serverbox.cpp
     src/ue_wrap/devices/security_camera.cpp
     src/ue_wrap/devices/laptop_widget.cpp
+    src/ue_wrap/devices/photo_album.cpp
     src/ue_wrap/desk/desk_audio.cpp
     src/ue_wrap/desk/phys_mods.cpp
     src/ue_wrap/desk/desk_press.cpp

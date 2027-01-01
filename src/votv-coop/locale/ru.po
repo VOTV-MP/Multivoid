@@ -4087,6 +4087,10 @@ msgstr "Сервер тарелки Victor выходит из строя."
 msgid "The address of another master server with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
 msgstr "Адрес другого мастер-сервера вместе с портом, например lists.example.org:8080. Перезапустите игру, затем откройте вкладку «Свои» на экране «Присоединиться к игре»."
 
+#: src/coop/photo/album_sync.cpp
+msgid "The album is full: this picture stays on your computer only"
+msgstr "Альбом полон: этот снимок остаётся только на вашем компьютере"
+
 #: src/coop/props/pack_handover.cpp
 msgid "The backpack will be in your inventory when you join again."
 msgstr "Рюкзак окажется в вашем инвентаре, когда вы зайдёте снова."

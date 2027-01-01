@@ -18,6 +18,8 @@
 #include "coop/interactables/portable_pc_lid.h"  // the portable PC's lid lane
 #include "coop/interactables/signal_catch_sync.h"
 #include "coop/interactables/signal_sync.h"
+#include "coop/photo/album_host.h"
+#include "coop/photo/album_sync.h"  // the laptop's photo album
 #include "coop/props/container_contents_sync.h"  // the world-container GObjStack slice
 #include "coop/props/container_view_close.h"  // a view into a container ends where the player's reach does
 #include "coop/props/prop_save_data.h"
@@ -29,6 +31,8 @@
 namespace coop::subsystems::devices {
 
 void Install(coop::net::Session& session) {
+    coop::album_sync::Install(&session);  // the photo album: its watches and bulk type; BEFORE the tab, which asks it
+    coop::album_host::Install(&session);  // the host's judge of a guest's pictures
     coop::laptop_tab::Install(&session);  // the PC user's tab: the three tab watches, and the receive paths' session
     coop::laptop_camera::Install(&session);  // the laptop's cameras: the PC user's camera verbs, watched
     coop::laptop_power::RunSelftest();  // the power chain's two nodes and level on pinned states (un-gated, pure)
@@ -42,6 +46,7 @@ void Tick(coop::net::Session& session) {
     namespace PP = coop::dev::perf_probe;
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:laptop_tab"}; coop::laptop_tab::Tick(session); }  // the tab watches until live, the refusal window, and a tab report owed by its pace; BEFORE the occupancy poll, so a leaving user's last tab goes ahead of the claim's release
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:laptop_camera"}; coop::laptop_camera::Tick(session); }  // a camera report owed by its pace; BEFORE the occupancy poll, as the tab's
+    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:photo_album"}; coop::album_sync::Tick(session); coop::album_host::Tick(); }  // one waiting photograph written, what is owed sent
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:device_occupancy"}; coop::device_occupancy::Tick(); }  // device occupancy: activeInterface edge poll + pending claim retry
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:console_state"}; coop::console_state_sync::Tick(); }  // signal-catcher: host sky poll / client mirror sweep / desk + dish owner streams
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:signal_catch"}; coop::signal_catch_sync::Tick(); }  // the catch and cleared detectors, 1 Hz

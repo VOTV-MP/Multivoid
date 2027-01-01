@@ -3120,6 +3120,9 @@ msgstr "[[The Victor satellite dish server breaks down.]]"
 msgid "The address of another master server with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game."
 msgstr "[[The address of another master server with its port, such as lists.example.org:8080. Restart the game, then pick the Custom tab in Join a game.]]"
 
+msgid "The album is full: this picture stays on your computer only"
+msgstr "[[The album is full: this picture stays on your computer only]]"
+
 msgid "The backpack will be in your inventory when you join again."
 msgstr "[[The backpack will be in your inventory when you join again.]]"
 
