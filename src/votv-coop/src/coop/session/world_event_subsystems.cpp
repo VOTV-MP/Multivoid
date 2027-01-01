@@ -19,6 +19,7 @@
 #include "coop/world/event_cue_sync.h"
 #include "coop/world/event_fire_sync.h"
 #include "coop/world/event_show_sync.h"  // what a story event plays on the host, on every guest
+#include "coop/world/church_state_sync.h"  // the angry church's anger, harvests and scream
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
 #include "coop/world/greenfire_sync.h"  // one green fire for every player
@@ -46,6 +47,7 @@ void Install(coop::net::Session& session) {
     coop::event_cue_sync::Install(&session);  // cosmetic emitter cues: the host's runEvent watch and its emitter-birth listener send them, the client replays
     coop::event_fire_sync::Install(&session);  // scheduled events: the host's runEvent/runSpecialEvent watches -> EventFire; client hold + policy replay
     coop::event_show_sync::Install(&session);  // an event's sounds and shakes, played on every guest
+    coop::church_state_sync::Install(&session);  // the angry church as the host has it
     coop::event_active_sync::Install(&session);  // the host's setEvent watch: begin/end edges; the join snapshot reads the game's registry
     coop::creature_event_relay::Install(&session);  // a creature's setEvent: the host's count per creature, applied to its mirror on a client
     coop::host_event_presence::Install(&session);  // a host-only event counts on every client
@@ -116,6 +118,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::wisp_zap_sync::OnDisconnect();
     coop::alien_dropper_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its standing saucer's record
     coop::event_show_sync::OnDisconnect();
+    coop::church_state_sync::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

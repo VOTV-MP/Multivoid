@@ -75,6 +75,7 @@
 #include "coop/world/fridge_knock_sync.h"
 #include "coop/world/screen_visit_sync.h"
 #include "coop/world/flesh_rain_sync.h"
+#include "coop/world/church_state_sync.h"
 #include "coop/world/argy_spawner.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/world/story_trigger_sync.h"
@@ -386,6 +387,7 @@ void ConnectReplayForSlot(int slot) {
     coop::bury_host::OnResetEdge(slot);  // and the slot's drain of every mound the host holds begins (a re-announce is this edge again)
     coop::ground_hose_sync::QueueConnectBroadcastForSlot(slot);  // every hose again
     coop::light_string_sync::QueueConnectBroadcastForSlot(slot);  // the whole set of hung strings of lights
+    coop::church_state_sync::SendJoin(slot);  // the angry church's anger and harvests as they stand
     coop::vent_crawler_sync::QueueConnectBroadcastForSlot(slot);  // the vent crawl's state, when one began in this world
     coop::desk_short_sync::SendCurrentToSlot(slot);  // the base computer, when the host's is shorting at this ready edge
 }

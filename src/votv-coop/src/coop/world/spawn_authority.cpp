@@ -107,6 +107,7 @@ UE_FACT_FN(kRowSphereHitMushroomSpore, "spawn_authority", L"mushroomSpore_C",
            Declared);
 UE_FACT_FN(kRowTrySpawnHerbOutsideChurch, "spawn_authority", L"outsideChurch_C", L"trySpawnHerb", Declared);
 UE_FACT_FN(kRowFireLightningOutsideChurch, "spawn_authority", L"outsideChurch_C", L"fireLightningAtPlayer", Declared);
+UE_FACT_FN(kRowLightningStrikeOutsideChurch, "spawn_authority", L"outsideChurch_C", L"lightningStrike", Declared);
 UE_FACT_FN(kRowReceiveTickBlackballSpawner, "spawn_authority", L"blackballSpawner_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowUfoBallGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_ball", Declared);
 UE_FACT_FN(kRowUfoBooGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_boo", Declared);
@@ -402,6 +403,9 @@ constexpr Row kRows[] = {
     // The church's lightning roll, which puts an analyzer around player 0 that then strikes: the host rolls it, around
     // one player it picks (coop/world/storm_target), so a client's own roll would be a second storm.
     {&kRowFireLightningOutsideChurch,     "outsideChurch.fireLightningAtPlayer"},
+    // The church strikes a player who leaves its box while it is angry: a client's church, angry with the host's state
+    // (coop/world/church_state_sync), would take the player's input and break itself. The host's church strikes.
+    {&kRowLightningStrikeOutsideChurch,   "outsideChurch.lightningStrike"},
     // The Erie's family, the host's. The births of its own classes are refused by the one birth rule (coop/world/shared_births);
     // these bodies do more. On a client's copy each would end the copy, bear or take a prop, or show a hint of its own: an Erie
     // hold's mint a frame after its begin play; the Erie zone's tick; a dug Erie's rise; an Erie plush's turn, which earns an
