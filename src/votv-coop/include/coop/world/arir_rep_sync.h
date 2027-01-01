@@ -3,14 +3,15 @@
 // The reputation is one float in the save slot, `arirReputation`, and lib_C's `addAriralRep` (clamped to 100 either way)
 // is its only writer in play. HOST: the value goes to every client when an addAriralRep moved it (EventCue 105, x the
 // value), and to a joiner. CLIENT: its own addAriralRep is refused, since the host runs the world's callers for itself,
-// and the host's value is written in. What a client's own player does to it, the host makes as its own:
-//   - a wake: the game's wakeup() gives or takes 5 at either end of the scale. The host learns of the wake from the
-//     slot's rest reports (coop/player/sleep_sync), a rest that ends in a nightmare included, and reads the amount from
-//     its own reputation. A death asleep and a leave are no wake.
-//   - a swing beside the following Ariral, which its own `playerSwing` answers with 2 off. A copy never hears a swing, so
-//     the client names each Ariral it swung beside (AriralSwingAsk); the host judges the ask (a tool that swings in the
-//     sender's hand, alive, the Ariral in its reach, a pace) and runs that Ariral's own playerSwing with the sender as its
-//     player (coop/creatures/served_player).
+// and the host's value is written in. One thing a client's own player does to it the host makes as its own: a swing
+// beside the following Ariral, which its own `playerSwing` answers with 2 off. A copy never hears a swing, so the client
+// names each Ariral it swung beside (AriralSwingAsk); the host judges the ask (a tool that swings in the sender's hand,
+// alive, the Ariral in its reach, a pace) and runs that Ariral's own playerSwing with the sender as its player
+// (coop/creatures/served_player).
+// Known limits, each the guest's alone before this lane too: a photo of the Ariral ship, a boar it kills, a firetank, a
+// night on the Ariral pillow (the host cannot see the feed that night rolls) and the cheat menu's plus or minus 5 do not
+// reach the shared number. Washing the Arirals' graffiti does: the host grants a guest's wash and destroys its own decal,
+// whose own end runs there.
 // Game thread.
 
 #pragma once
@@ -47,7 +48,6 @@ void OnDisconnect();
 
 namespace dev {  // for the drill
 struct Counts {
-    uint32_t wakes = 0;    // HOST: wakes that moved the reputation
     uint32_t asked = 0;    // CLIENT: swings told
     uint32_t swings = 0;   // HOST: swings run
     uint32_t refused = 0;  // HOST: swings refused

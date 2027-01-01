@@ -80,8 +80,11 @@ replayed from the stream. A destroy on the host is broadcast; a character that d
 inside its Blueprint is told by the engine's end of play (`coop/element/death_seam`) and retired the same way `[?]`.
 
 The Arirals' reputation, one number in the save, is the host's (`coop/world/arir_rep_sync`): each change goes to every
-player and to a joiner, and a guest's own game changes nothing. A guest's wake at either end of the scale and its swing
-beside the following Ariral count as the host's own do `[V]` by `arir_rep_drill`.
+player and to a joiner, and a guest's own game changes nothing. A guest's swing beside the following Ariral counts as
+the host's own does, paced by the tool's own reload `[?]`. Washing the Arirals' graffiti reaches the shared number too,
+since the host destroys its own decal at a guest's wash `[?]`. Known limits, each the guest's alone before this too: a
+photo of the Ariral ship, a boar it kills, a firetank, a night on the Ariral pillow and the cheat menu's plus or minus 5
+do not reach it `[?]`.
 
 ### Creatures each peer owns
 

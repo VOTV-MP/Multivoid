@@ -10,20 +10,14 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
-#include "coop/player/sleep_sync.h"
 #include "coop/world/arir_rep_sync.h"
 #include "harness/autotest.h"  // IsClientRole
 #include "harness/autotest/peer_signal.h"
 #include "harness/session_runtime.h"
 #include "ue_wrap/actors/arir_follower.h"
-#include "ue_wrap/actors/sleep.h"
-#include "ue_wrap/actors/vitals.h"
 #include "ue_wrap/core/cached_obj_ref.h"
-#include "ue_wrap/core/call.h"
-#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
-#include "ue_wrap/world/world_singleton.h"
 
 #include <cmath>
 #include <sstream>
@@ -34,7 +28,6 @@ namespace {
 
 namespace N  = coop::net;
 namespace PS = harness::autotest::peer_signal;
-namespace R  = ue_wrap::reflection;
 namespace RD = coop::dev::roll_drill::detail;
 namespace RS = coop::arir_rep_sync::dev;
 namespace ST = coop::dev::drill_stage;
@@ -49,7 +42,6 @@ constexpr int   kDecideS = 10;     // the host's word on what was sent
 constexpr float kSame = 0.01f;
 constexpr float kBesideCm = 350.f;  // inside the swing's hearing, outside the Ariral's own reach for a player
 constexpr float kFarCm = 4000.f;
-constexpr float kTiredNeed = 20.f;
 constexpr int   kBurst = 16;
 constexpr int   kBurstMost = 14;    // the queue's eight, the burst's four, and what a second gives back
 
@@ -60,32 +52,6 @@ float Value() {
 }
 
 // ---- the guest ----
-
-std::string Rest() {
-    bool slept = false;
-    TU::OnGT([&] {
-        TU::Heal();
-        ue_wrap::vitals::Write(ue_wrap::vitals::Field::Sleep, kTiredNeed);
-        slept = ue_wrap::sleep::CallSleepBedless();
-    });
-    if (!slept) return Bad("the game's sleep did not run");
-    if (!TU::Poll("this player asleep", RD::kStepS, [] { return ue_wrap::sleep::IsSleeping(); }))
-        return Bad("this player never slept");
-    return Ok();
-}
-
-std::string Wake() {
-    bool ran = false;
-    TU::OnGT([&] {
-        void* const gm = ue_wrap::world_singleton::Gamemode();
-        ue_wrap::ParamFrame f(gm ? R::FindDispatchFunctionCached(R::ClassOf(gm), L"wakeup") : nullptr);
-        ran = f.valid() && ue_wrap::sleep::IsSleeping() && ue_wrap::Call(gm, f);
-    });
-    if (!ran) return Bad("the game's wakeup did not run on a sleeper");
-    if (!TU::Poll("this player awake", RD::kStepS, [] { return !ue_wrap::sleep::IsSleeping(); }))
-        return Bad("this player never woke");
-    return Ok();
-}
 
 // The fire key with the look turned away from the Ariral, so the swing strikes nothing. The answer is how many swings
 // this machine told the host.
@@ -139,8 +105,6 @@ std::string GuestRun(int n, const std::string& command) {
         TU::OnGT([&] { ran = RS::Add(amount); });
         return ran ? Ok() : Bad("addAriralRep did not run");
     }
-    if (word == "rest") return Rest();
-    if (word == "wake") return Wake();
     if (word == "swing") return Swing();
     if (word == "mirror")
         return TU::Poll("the Ariral's copy", RD::kStepS, [] { return ST::MirrorOf(kFollower) != nullptr; })
@@ -196,26 +160,6 @@ bool LegValue(std::string& facts) {
     RD::Settle(20);
     if (!BothHold(now, "the guest's own change")) return false;
     facts = TU::Text("%.2f to %.2f on both, the guest's own refused", was, now);
-    return true;
-}
-
-bool LegWake(std::string& facts) {
-    constexpr float base = 85.f;  // the scale's top end, where a wake gives
-    float want = NAN;
-    if (!Measure(base, 5.f, want) || !RD::Cmd("rest")) return false;
-    if (!TU::Poll("the guest's rest seen here", 30, [] {
-            return coop::sleep_sync::PeerState(1) == N::SleepPeerState::Resting;
-        })) {
-        TU::Invalid("the host never saw the guest rest");
-        return false;
-    }
-    if (!RD::Cmd("wake")) return false;
-    if (!TU::Poll("the guest's wake seen here", 30, [] { return coop::sleep_sync::PeerState(1) == N::SleepPeerState::Awake; })) {
-        TU::Invalid("the host never saw the guest wake");
-        return false;
-    }
-    if (!BothHold(want, "the guest's wake")) return false;
-    facts = TU::Text("%.2f to %.2f on both", base, want);
     return true;
 }
 
@@ -333,7 +277,7 @@ struct Leg {
     const char* name;
     bool (*run)(std::string& facts);
 };
-const Leg kLegs[] = {{"value", &LegValue}, {"wake", &LegWake}, {"swing", &LegSwing}, {"notool", &LegNoTool},
+const Leg kLegs[] = {{"value", &LegValue}, {"swing", &LegSwing}, {"notool", &LegNoTool},
                      {"far", &LegFar},     {"burst", &LegBurst}, {"third", &LegThird}};
 
 bool Run(const Leg& leg) {

@@ -18,7 +18,6 @@
 #include "coop/player/hit_judge.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
-#include "coop/player/sleep_sync.h"
 #include "coop/world/event_cue_sync.h"  // SendTo
 
 #include "ue_wrap/actors/arir_follower.h"
@@ -35,9 +34,7 @@
 #include "ue_wrap/world/world_singleton.h"
 
 #include <cmath>
-#include <cstring>
 #include <string>
-#include <utility>
 #include <vector>
 
 namespace coop::arir_rep_sync {
@@ -57,7 +54,6 @@ constexpr int kTagAddRep = 0x41525250;  // 'ARRP'
 constexpr int kTagAttack = 0x41525253;
 
 constexpr float kRepMost = 100.f;     // addAriralRep's own clamp
-constexpr float kWakeRep = 5.f;       // wakeup()'s, at the scale's two ends
 constexpr float kHearsCm = 500.f;     // playerSwing's own bound on its player
 constexpr N::IntentBudget kBudget{4.0f, 2.0f};  // a client's hits' own pace (coop/player/hit_intent)
 constexpr size_t kMaxPending = 8;
@@ -66,7 +62,6 @@ N::Session* g_session = nullptr;
 bool g_installed = false;
 bool g_haveSent = false;
 float g_sent = 0.f;  // HOST: the value the clients were last sent
-N::SleepPeerState g_rest[N::kMaxPeers] = {};  // HOST: each slot's rest as last told
 coop::roster_ledger::PerSlotState<N::IntentQueue<N::AriralSwingAskPayload>> g_queues;
 N::RefusalTally g_tally{"arir_rep"};
 dev::Counts g_counts;
@@ -115,41 +110,6 @@ void OnAddPost(const SG::Call&) {
     if (!Is(N::Role::Host) || !g_session->connected()) return;
     const float* const rep = Field();
     if (rep && std::isfinite(*rep) && !(g_haveSent && *rep == g_sent)) SendValue(*rep, -1);
-}
-
-// ---- a client's wake (HOST) ----
-
-// The gamemode's own scale of the reputation, 0 to 4, as wakeup() asks it; -1 when it cannot be read.
-int32_t Tier() {
-    static R::InstanceOffset s_handler{L"ariralRepHandler"};
-    void* const gm = ue_wrap::world_singleton::Gamemode();
-    const int32_t off = gm ? s_handler.Of(gm) : -1;
-    void* handler = nullptr;
-    if (off >= 0) std::memcpy(&handler, static_cast<const uint8_t*>(gm) + off, sizeof(handler));
-    if (!handler || !R::IsLive(handler)) return -1;
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(handler), L"calcRep"));
-    return f.valid() && ue_wrap::Call(handler, f) ? f.Get<int32_t>(L"ReturnValue") : -1;
-}
-
-// Every end of a rest but a death's and a leave's went through the client's own wakeup(), a nightmare's begin included.
-void OnPeerRest(int slot, N::SleepPeerState state) {
-    if (slot < 1 || slot >= N::kMaxPeers) return;
-    const N::SleepPeerState was = std::exchange(g_rest[slot], state);
-    if (was != N::SleepPeerState::Resting || state == N::SleepPeerState::Resting || !Is(N::Role::Host)) return;
-    if (!coop::sleep_sync::PeerAlive(slot) || Red("wake_off")) return;
-    const int32_t tier = Tier();
-    if (tier < 0) {
-        UE_LOGW("arir_rep: HOST slot %d woke, but the reputation's scale did not read", slot);
-        return;
-    }
-    if (tier != 0 && tier != 4) return;
-    const float amount = tier == 4 ? kWakeRep : -kWakeRep;
-    if (!AddRep(amount)) {
-        UE_LOGW("arir_rep: HOST slot %d's wake could not move the reputation", slot);
-        return;
-    }
-    ++g_counts.wakes;
-    UE_LOGI("arir_rep: HOST slot %d's wake moved the reputation (%+.0f before the game's scaling)", slot, amount);
 }
 
 // ---- a client's swing ----
@@ -207,7 +167,6 @@ void Install(N::Session* session) {
     g_session = session;
     if (g_installed) return;
     g_installed = true;
-    coop::sleep_sync::SubscribePeerRest(&OnPeerRest);
     if (!SG::WatchName(kRowAddRep, kTagAddRep, &OnAddPre, &OnAddPost))
         UE_LOGE("arir_rep: no watch on addAriralRep -- each machine keeps its own reputation");
     if (!SG::WatchName(kRowAttack, kTagAttack, nullptr, &OnAttackPost))
@@ -255,12 +214,11 @@ void OnSwingAsk(int senderSlot, const N::AriralSwingAskPayload& p) {
 }
 
 void OnDisconnect() {
-    if (g_counts.wakes || g_counts.asked || g_counts.swings || g_counts.refused)
-        UE_LOGI("arir_rep: session end -- %u wakes, %u swings told, %u run, %u refused", g_counts.wakes, g_counts.asked,
-                g_counts.swings, g_counts.refused);
+    if (g_counts.asked || g_counts.swings || g_counts.refused)
+        UE_LOGI("arir_rep: session end -- %u swings told, %u run, %u refused", g_counts.asked, g_counts.swings,
+                g_counts.refused);
     g_counts = dev::Counts{};
     g_haveSent = false;
-    for (N::SleepPeerState& rest : g_rest) rest = N::SleepPeerState::Awake;
     g_tally.Clear();
 }
 
