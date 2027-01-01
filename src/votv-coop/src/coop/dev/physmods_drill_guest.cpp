@@ -49,6 +49,7 @@ constexpr uint64_t kAimMs = 700;       // the view turns and the look's trace fo
 constexpr uint64_t kBagReadMs = 200;   // the hand and bag are walked this often while waiting on them
 constexpr float kGripReachCm = 600.f;  // the module the host set down for this client
 constexpr float kStandReachCm = 50.f;
+constexpr uint64_t kFlightMs = 100;     // what a throw from the stand to the slot takes
 constexpr uint64_t kThrowAimMs = 3000;  // a held body that still sways is thrown all the same
 constexpr float kApartCm = 80.f;       // the two clients stand this far apart
 constexpr float kOpenCm = 50.f;        // a stand is on a slot's open side when it is at least this far out of the desk
@@ -64,7 +65,8 @@ struct Act {
     int carried = 0;
     uint32_t flags = 0;
     uint32_t calls = 0;       // the slot's plug calls here before the act
-    float nearest = 1.e9f;    // the thrown module's nearest to the slot, in cm
+    float nearest = 1.e9f;    // the thrown module's nearest to the slot by its own flight, in cm
+    bool put = false;         // it was moved before the slot
     DG::Settle settle;
 };
 
@@ -300,8 +302,10 @@ bool Carry(coop::net::Session& s, void* me, int slot, uint8_t type) {
 }
 
 // The gripped module thrown at the slot by the fire key. The game throws along the view and the held body hangs below
-// the eye, so the view is turned along the line from the body to the slot until the body hangs still. The act ends on
-// the host's answer, on a touch no ask went for, or on the module's rest with the slot never touched.
+// the eye, so the view is turned along the line from the body to the slot until the body hangs still. From the stand that
+// flight bounced off 74 cm short of the slot, so once it has lasted as long as a hit would take, the flying module is
+// moved before the slot, as a drop is: the grant is there by then near the host, and not yet on a slow connection. The
+// act ends on the host's answer, on a touch no ask went for, or on the module's rest with the slot never touched.
 bool Throw(coop::net::Session& s, void* me, int slot, uint8_t type) {
     Act& a = g.act;
     if (a.sub == 0) {
@@ -328,12 +332,19 @@ bool Throw(coop::net::Session& s, void* me, int slot, uint8_t type) {
         UE_LOGI("[MODULES-DRILL] thrown at slot %d at (%.1f, %.1f, %.1f) from (%.1f, %.1f, %.1f), the body %hs", slot, at.X,
                 at.Y, at.Z, stands.X, stands.Y, stands.Z, still ? "hung still" : "still swayed");
         DG::Restart(a.settle);
+        a.since = Now();
         a.sub = 2;
         return false;
     }
-    if (read) {
+    if (read && !a.put) {
         const float dx = stands.X - at.X, dy = stands.Y - at.Y, dz = stands.Z - at.Z;
         a.nearest = (std::min)(a.nearest, std::sqrt(dx * dx + dy * dy + dz * dz));
+    }
+    if (read && !a.put && Now() - a.since >= kFlightMs && Ask::Read().asked == a.before.asked) {
+        a.put = true;
+        const bool moved = PutBefore(item, slot);
+        UE_LOGI("[MODULES-DRILL] the flying module, %.1f cm from slot %d at its nearest, moved before it (ok=%d)", a.nearest,
+                slot, moved ? 1 : 0);
     }
     const Ask::Asks now = Ask::Read();
     const uint32_t calls = coop::physmods_sync::dev::PlugCalls(slot) - a.calls;
