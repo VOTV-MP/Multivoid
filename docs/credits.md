@@ -27,7 +27,7 @@ out, with each person's identity variants folded together.
 
 | Who | Kind | Contribution | Landed |
 |--|--|--|--|
-| **pelmentor** | code | Architecture, direction, releases — the whole mod | 8,588 commits |
+| **pelmentor** | code | Architecture, direction, releases — the whole mod | 8,599 commits |
 | **Claude** (Anthropic) | code | Implementation, across the whole mod | 1,367 commits |
 | **Tarangok** | code | KO respawn, live skin preview, held-prop visibility, container extraction | 5 commits |
 | **hediiiqq** | code · report | Dish mirror interpolation; a CI gate failing every build on the unfetched MTA submodule ([#10](https://github.com/VOTV-MP/Multivoid/issues/10)) | 1 commit · #10 |
