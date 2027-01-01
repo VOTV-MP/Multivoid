@@ -132,6 +132,10 @@ yet run on a guest).
 The prop that flies at a player (the level's spooker, every 5 to 30 s) is the host's too, one roll thrown around one player
 it picks as a lightning roll's is, and the prop it pushes is streamed to everyone (`coop/world/spooker_sync`); a push at a
 prop the picked guest looks toward is not applied (`coop/player/guest_view`) `[?]`.
+The green fire (the level's spawner, in the hour after midnight from the seventh day) is one fire for everyone: the host's, mirrored
+as a world actor, with the touches it has left sent to every client (`coop/world/greenfire_sync`). A client's spray is the
+host's ray of it, so the copy refuses the client's own touch; at the last touch the copy plays its own ending, and what that
+ending would bear is refused (`coop/world/shared_births`). The fire's pull at a player's eyes stays each player's own `[?]`.
 The remaining randomness is closed shape by shape: a mirror where the host
 owns the roll and the state, an intent where a client's action makes the host roll (a shop delivery time, a signal
 catch, a device claim), and a shared seed where the game already uses a seeded stream. Cosmetic-local randomness (view
@@ -562,6 +566,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | Who stands under which flesh rain is settled when it begins, at a joiner's first pose, at a guest's leave and at a return from a nightmare or a visited map: between these a client who walks out from under one leaves it behind | `[RD]` `coop/world/flesh_rain_sync` |
 | The show of the ring of six, its lights, its sounds and the floating, is seen by the host alone; a client gets the prop it makes and the ends of the six | `[?]` `coop/world/spawn_authority` refuses a client's begin play of `arg_whspawn_C` |
 | A prop the host looks at does not fly at a guest: the spooker's own "not drawn for a second" test asks the host's screen | `[?]` `coop/world/spooker_sync` |
+| A client that joins while a green fire is ending gets a copy without its flame, its collision or its pull at that player's eyes, and plays no ending of its own: it keeps its level's spawner, which bears nothing on a client, and gets no award. What the fire sets alight by its timer is each machine's own, the spawner's look test is asked of the host's screen alone, and the puddle that comes afterwards is each player's own | `[?]` `coop/world/greenfire_sync` |
 | Several rolls are still per peer: the rare gamemode rolls (the one-percent forced quit), the server break-minigame variant, the signal scramble and the radio-tower shuffle | `[V]` no lane under `coop/world` carries them |
 | The flora spawner is not refused on a client, so each peer rolls its own (the deer, walking trees, dirt holes and beehives are the host's, `coop/creatures/ambient_creature_sync` and `coop/world/ambient_fixture_sync`, and so are the walking mannequins, whose spawner is a row of `coop/world/spawn_authority`) | `[V]` no row of `coop/world/spawn_authority` names it; the table in `docs/npcs-and-kerfur.md`, "Which spawners a client refuses" |
 | A plant runs on the host's sun, rain and view of the world alone: a client refuses the bodies that change a plant on their own (`coop/world/plant_gate`). A fruit a client's toolgun forces on a plant that bears fruit as props stays on that client, as the prop it spawns does not cross; the host grows its own at its next ripening. What a client's copy shows between two gradual sends can be up to 5 s old | `[V]` `coop/world/plant_sync`; `tool_plantFruit_C`; `[?]` `coop/world/plant_gate` |
@@ -583,6 +588,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the world's holidays | `coop/world/holiday_sync`, `ue_wrap/world/game_mode` (the four flags), `ue_wrap/devices/atv` (an ATV's `april1st`); `coop/dev/holiday_drill` |
 | fireflies, the spawners and the lockers | `coop/world/firefly_sync`, `coop/world/spawn_authority`, `coop/world/locker_contents_sync`; `coop/dev/locker_contents_drill` |
 | the prop that flies at a player | `coop/world/spooker_sync`, `coop/player/guest_view` |
+| the green fire | `coop/world/greenfire_sync`, `ue_wrap/world/greenfire` |
 | events | `coop/world/event_fire_sync`, `coop/world/event_active_sync`, `coop/world/creature_event_relay`, `coop/world/event_cue_sync`, `coop/world/vent_crawler_sync`, `coop/dev/event_trigger` |
 | event actors and the pyramid | `coop/world/world_actor_sync`, `coop/world/world_actor_mirror`, `coop/creatures/piramid_sync` |
 | the ambient UFOs | `coop/world/ufo_sync`, `coop/world/spawn_authority` (the gamemode's five timers); `harness/autotest/autotest_ufo.cpp` (`ufo_drill`) |

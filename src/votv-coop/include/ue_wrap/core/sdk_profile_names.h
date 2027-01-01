@@ -213,6 +213,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"snowman_C",                  // a snowman, made by a rolling snowball's action 4 (coop/props/prop_act_snowman)
     L"holeBottom_C",               // the Hole Repair's bottom room and its Igetis (coop/world/hole_sync); its device is a prop
     L"igetis_C",
+    L"greenfire_C",                // the green fire of greenFireSpawner_C's night; its count rides the birth blob and an
+                                   // EventCue (coop/world/greenfire_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

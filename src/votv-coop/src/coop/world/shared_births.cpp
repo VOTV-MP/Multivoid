@@ -12,6 +12,7 @@
 #include "coop/player/level_visit.h"        // InVisitedMap
 #include "coop/props/prop_echo_suppress.h"  // InMirrorSpawnScope
 #include "coop/world/madness_sync.h"        // IsCopy
+#include "coop/world/greenfire_sync.h"      // IsEndingCopy
 #include "coop/world/spawn_authority.h"     // IsActiveClientSession
 #include "coop/world/world_actor_sync.h"    // IsListed
 #include "ue_wrap/core/class_ready.h"
@@ -22,6 +23,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/greenfire.h"        // its class name: a copy's ending
 #include "ue_wrap/world/world_instances.h"  // IsActorClass
 
 #include <cstdint>
@@ -78,20 +80,24 @@ bool    g_hooked = false;
 std::unordered_map<uint64_t, uint32_t> g_refused;
 uint32_t g_refusedTotal = 0;  // every refusal, game thread
 
-// A client's copy of a murder kerfur's grave plays the host's climb to its end; the kerfur and the dirt hole it would
-// bear there are props the host's own grave bears, and they cross on the prop lane. A corpse in a locker the same: its begin
-// play lets loose remains fall and stains the floor, and the host's cross on the prop and spill lanes. The combat event's
-// copy bears its guns, which are the host's.
+bool SameName(const R::FName& a, const R::FName& b) {
+    return b.ComparisonIndex != 0 && a.ComparisonIndex == b.ComparisonIndex && a.Number == b.Number;
+}
+
+// A client's copy of these bears nothing, for the host's own bears what it leaves, and that crosses on the prop, spill and
+// creature lanes. A murder kerfur's grave copy climbs to its end, a kerfur and a dirt hole; a corpse in a locker lets loose
+// remains fall and stains the floor; a green fire copy at its last touch leaves its stone and blasts
+// (coop/world/greenfire_sync); the combat event's copy bears its guns.
 bool BornByAHostsCopy(void* source) {
     if (!source) return false;
     if (coop::madness_sync::IsCopy(source)) return true;
-    static R::FName s_grave{}, s_corpse{};
+    static R::FName s_grave{}, s_corpse{}, s_fire{};
     if (s_grave.ComparisonIndex == 0) s_grave = ue_wrap::fname_utils::StringToFName(L"murderKerfuroDig_C");
     if (s_corpse.ComparisonIndex == 0) s_corpse = ue_wrap::fname_utils::StringToFName(L"lockerCorpse_C");
+    if (s_fire.ComparisonIndex == 0) s_fire = ue_wrap::fname_utils::StringToFName(ue_wrap::greenfire::kClass);
     const R::FName& by = R::NameOf(R::ClassOf(source));
-    const auto is = [&by](const R::FName& n) { return n.ComparisonIndex != 0 && by.ComparisonIndex == n.ComparisonIndex && by.Number == n.Number; };
-    if (is(s_grave)) return !coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Birth);
-    return is(s_corpse);
+    if (SameName(by, s_fire) || SameName(by, s_corpse)) return true;
+    return SameName(by, s_grave) && !coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Birth);
 }
 
 // What the host's snapshot brings to a joiner: a guest's save load of these is refused like any other birth, so its world
@@ -160,8 +166,13 @@ SG::Verdict RefuseBirth(void* cls, void* source, const uint8_t* parms, const UH:
 }
 
 SG::Verdict OnBirth(void* /*context*/, void* source, const uint8_t* parms) {
-    if (!coop::spawn_authority::IsActiveClientSession() || coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
+    if (coop::dev::births_red::GuestBears()) return SG::Verdict::Run;
     void* const cls = *reinterpret_cast<void* const*>(parms + g_classOff);
+    if (coop::greenfire_sync::IsEndingCopy(source)) {  // before the session test: its ending outlives the session
+        CountRefusal(cls, source);
+        return SG::Verdict::Cancel;
+    }
+    if (!coop::spawn_authority::IsActiveClientSession()) return SG::Verdict::Run;
     const bool mirror = coop::prop_echo_suppress::InMirrorSpawnScope();
     // Before the class filter, which lets every prop through.
     if (BornByAHostsCopy(source) || coop::roach_consume::TakesHusk(cls, source)) {

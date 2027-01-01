@@ -10,8 +10,8 @@
 // observer broadcasts the destroy and releases the element; the host pose tick publishes one
 // pose batch; the client receivers materialise a transform-only mirror (deferred spawn, tick
 // parked) and destroy it; the client tick drives every mirror; the connect broadcast re-sends
-// live spawns. What of the Erie family, the pillars, the Hole and the snowmen stood before the session is enrolled by one
-// walk, once a session, after the world settles.
+// live spawns. What of the Erie family, the pillars, the Hole, the snowmen and the green fire stood before the session is
+// enrolled by one walk, once a session, after the world settles.
 
 #pragma once
 

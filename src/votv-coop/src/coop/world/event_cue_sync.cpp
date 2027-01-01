@@ -28,6 +28,7 @@
 #include "coop/world/madness_sync.h"
 #include "coop/world/obelisk_sync.h"
 #include "coop/world/flyover_sync.h"
+#include "coop/world/greenfire_sync.h"
 #include "coop/world/hole_sync.h"
 #include "coop/world/sirenpost_sync.h"
 #include "coop/world/vent_crawler_sync.h"
@@ -311,6 +312,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::flyover_sync::OnCue(payload)) return;  // the sixth week's flyovers on every machine
     if (coop::hole_sync::OnCue(payload)) return;  // the Hole Repair's shots and its Igetis
     if (coop::firetank_sync::OnCue(payload)) return;  // a Firetank's flame
+    if (coop::greenfire_sync::OnCue(payload)) return;  // the green fire's touches left
     if (coop::sirenpost_sync::OnCue(payload)) return;  // the siren post in one place for every player
     if (coop::wanderer_sync::OnCue(payload)) return;  // the Anomalous wanderers' places
     if (coop::fridge_knock_sync::OnCue(payload)) return;  // the basement fridge's knocks

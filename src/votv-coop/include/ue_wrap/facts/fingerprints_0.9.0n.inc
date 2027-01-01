@@ -363,6 +363,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"graytest_c", L"disablecams", L"graytest_c.disablecams", 0x6a2d5d90ab51fa2dull, 0x26230add3056c2cdull},
     {L"graytest_c", L"receivebeginplay", L"graytest_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0x80549b59737be412ull},
     {L"graytest_c", L"sound", L"graytest_c.sound", 0x6a2d5d90ab51fa2dull, 0x5f8ec0c40e14dfb3ull},
+    {L"greenfire_c", L"extinguishfire", L"greenfire_c.extinguishfire", 0x6a2d5d90ab51fa2dull, 0x5b5e7b8813f64165ull},
     {L"groundhose_c", L"detachsprinkler", L"groundhose_c.detachsprinkler", 0x6a2d5d90ab51fa2dull, 0x47bf523d26ee03b9ull},
     {L"groundhose_c", L"finish", L"groundhose_c.finish", 0x6a2d5d90ab51fa2dull, 0x34e674ea85426b8eull},
     {L"groundhose_c", L"gen", L"groundhose_c.gen", 0x6a2d5d90ab51fa2dull, 0x34ffe2329b07245bull},

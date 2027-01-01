@@ -13,6 +13,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/flood_sync.cpp
     src/coop/world/soltomia_sync.cpp
     src/coop/world/cookier_sync.cpp
+    src/coop/world/greenfire_sync.cpp
     src/coop/world/hexpillar_sync.cpp
     src/coop/world/hole_sync.cpp
     src/coop/world/flyover_sync.cpp

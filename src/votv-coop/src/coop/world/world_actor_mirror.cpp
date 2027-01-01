@@ -14,6 +14,7 @@
 
 #include "coop/element/identity_create.h"  // the single WorldActor mirror create funnel
 #include "coop/items/coingun_sync.h"
+#include "coop/world/greenfire_sync.h"  // the green fire's count
 #include "coop/world/hexpillar_sync.h"  // the pillars' growth
 #include "coop/world/world_actor_fire.h"  // the ground fire's birth vars
 #include "coop/world/world_actor_hexpillar.h"  // a basalt pillar's growth
@@ -292,6 +293,8 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     coop::firetank_sync::OnMirrorMaterialized(spawned, payload.birth, payload.birthLen);  // the box falls, the flame shows
     coop::piramid_sync::OnMirrorMaterialized(spawned);  // the pyramid's beams, look-at and hover run on its own tick
     coop::hexpillar_sync::OnMirrorMaterialized(payload.elementId, spawned);  // a pillar takes a growth that came first
+    // The green fire takes the host's count once its flame exists; its tick goes on again, but for one already ending.
+    coop::greenfire_sync::OnMirrorMaterialized(payload.elementId, spawned, payload.birth, payload.birthLen);
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the
     // host's transform. The coin simulates with its sphere and the jellyfish with its capsule, each its
     // root; whatever component a mirrored class simulates with is stopped, found from its members.
@@ -332,6 +335,7 @@ void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
     }
     const coop::element::ElementId eid = static_cast<coop::element::ElementId>(payload.elementId);
     coop::hexpillar_sync::OnMirrorEnded(payload.elementId);
+    const bool endsItself = coop::greenfire_sync::OnMirrorDestroyed(payload.elementId);  // a green fire in its own ending
     // A spawn still waiting on its class's load for this eid ends here: it is never spawned.
     if (coop::element::class_load_wait::Cancel("WorldActorSpawn", payload.elementId)) {
         UE_LOGI("world-actor[client OnDestroy]: eid=%u -- its spawn was waiting on a class load and is cancelled; it "
@@ -350,7 +354,9 @@ void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
     // Index-validated liveness, not the plain check: a cached mirror actor drained from the table
     // plus a destroy call. If its slot was recycled (this can race a world teardown), the plain
     // check passes the foreign occupant and the call runs on the wrong object.
-    if (actor && sp.k2DestroyFn && drained->HoldsLive(actor)) {
+    if (endsItself && actor && drained->HoldsLive(actor)) {
+        UE_LOGI("world-actor[client OnDestroy]: mirror eid=%u actor=%p is left to its own ending", payload.elementId, actor);
+    } else if (actor && sp.k2DestroyFn && drained->HoldsLive(actor)) {
         coop::ufo_sync::OnMirrorEnding(actor);
         coop::flyover_sync::OnMirrorEnding(actor);
         R::CallFunction(actor, sp.k2DestroyFn, nullptr);

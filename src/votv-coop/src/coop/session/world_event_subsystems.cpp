@@ -19,6 +19,7 @@
 #include "coop/world/event_fire_sync.h"
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
+#include "coop/world/greenfire_sync.h"  // one green fire for every player
 #include "coop/world/hexpillar_sync.h"  // the basalt pillars' growth
 #include "coop/world/hole_sync.h"  // the Hole Repair's guards and Igetis
 #include "coop/world/host_event_presence.h"  // a host-only event counts on every client
@@ -59,6 +60,7 @@ void Install(coop::net::Session& session) {
     coop::sirenpost_sync::Install(&session);  // the siren post in one place for every player
     coop::wanderer_sync::Install(&session);  // the Anomalous wanderers in one place for every player
     coop::hexpillar_sync::Install(&session);  // the basalt pillars: their growth, and the standing ones
+    coop::greenfire_sync::Install(&session);  // one green fire: its touches left and its ending
     coop::zero_gravity::Install(&session);  // the zero gravity event's props float on every machine
     coop::argy_spawner::Install(&session);  // HOST: the shrimp ritual's spawner reads the nearest player
     coop::shrimp_eater::Install(&session);  // the Arirals' shrimp eating
@@ -102,6 +104,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::firetank_sync::OnDisconnect();
     coop::sirenpost_sync::OnDisconnect();
     coop::hexpillar_sync::OnDisconnect();
+    coop::greenfire_sync::OnDisconnect();
     coop::rod_strike::OnDisconnect();
     coop::zero_gravity::OnDisconnect(edge);  // on LastPeerLeft the host's list of floating props stays
     coop::hole_sync::OnDisconnect();

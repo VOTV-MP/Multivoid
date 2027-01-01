@@ -9,10 +9,11 @@
 // component's owner, is in one), and the births of the module's table, which are each player's own (the Arir Slappers,
 // Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle, nest and toilet). Cancelled there too, shared class or
 // not: a birth by a client's copy of a murder kerfur's grave (coop/world/murderfur_grave) or of the madness event's master
-// (coop/world/madness_sync), by a corpse in a locker (lockerCorpse_C), and a crushed roach's husk
-// (coop/creatures/roach_consume). Single player and a host pay the hook's step over the parameters and one session flag.
-// The host's enrolment reads the same table (OwnOf). The sleep events' actors (a bed event, a treehouse sleep, a dreamer)
-// are the host's alone and no shared birth: a client refuses them from any source (coop/world/sleep_events).
+// (coop/world/madness_sync), by a corpse in a locker (lockerCorpse_C), by a green fire's copy (coop/world/greenfire_sync)
+// from its ending's start until it is gone, session or none, and a crushed roach's husk (coop/creatures/roach_consume).
+// Without a client session the hook costs its step over the parameters, an empty list's test and one flag. The host's
+// enrolment reads the same table (OwnOf). The sleep events' actors (a bed event, a treehouse sleep, a dreamer) are the
+// host's alone and no shared birth: a client refuses them from any source (coop/world/sleep_events).
 
 #pragma once
 

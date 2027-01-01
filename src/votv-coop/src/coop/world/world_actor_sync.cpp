@@ -36,6 +36,7 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/world/greenfire.h"
 #include "ue_wrap/world/hexpillar.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"
@@ -99,13 +100,15 @@ using coop::element::WaMirrors;   // canonical accessor (coop/element/mirror_man
 std::mutex g_actorToWaIdMutex;
 std::unordered_map<void*, coop::element::ElementId> g_actorToWaId;
 
-// Developer red arms: fireball_C (config_registry_rows_dev_shots.inc), fallingBody_C (config_registry_rows_dev_fallbody.inc)
-// or holeBottom_C (hole_red=parts) is off the allowlist, so the host's is never enrolled and no mirror of it reaches a
-// peer. Each flag is read once and the test runs only after a class-name match.
+// Developer red arms: fireball_C (config_registry_rows_dev_shots.inc), fallingBody_C (config_registry_rows_dev_fallbody.inc),
+// holeBottom_C (hole_red=parts) or greenfire_C (own_roll_red=fire_birth) is off the allowlist, so the host's is never enrolled
+// and no mirror of it reaches a peer. Each flag is read once and the test runs only after a class-name match.
 bool AllowlistEntryOff(const wchar_t* entry) {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_fireball_enrol_off);
     static const bool body = coop::config::ResolveFlag(::coop::config_registry::rows::falling_body_off);
+    static const bool fire = coop::config::ResolveEnum(::coop::config_registry::rows::own_roll_red) == "fire_birth";
     return (s && std::wcscmp(entry, L"fireball_C") == 0) || (body && std::wcscmp(entry, L"fallingBody_C") == 0) ||
+           (fire && std::wcscmp(entry, ue_wrap::greenfire::kClass) == 0) ||
            (std::wcscmp(entry, L"holeBottom_C") == 0 && coop::dev::hole_red::Is("parts"));
 }
 
@@ -164,6 +167,17 @@ void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor)
             UE_LOGW("world-actor: hexpillar_C eid=%u is sent without its growth", p.elementId);
         return;
     }
+    if (actor && ue_wrap::greenfire::IsClass(cls)) {   // the green fire: the touches it has left
+        int32_t left = 0;
+        static_assert(sizeof(left) <= sizeof(p.birth), "the green fire's count must fit the blob");
+        if (ue_wrap::greenfire::ReadTouches(actor, left)) {
+            std::memcpy(p.birth, &left, sizeof(left));
+            p.birthLen = static_cast<uint8_t>(sizeof(left));
+        } else {
+            UE_LOGW("world-actor: greenfire_C eid=%u is sent without its count", p.elementId);
+        }
+        return;
+    }
     if (!actor || !coop::coingun_sync::IsCoinClass(cls)) return;
     const int32_t pts = coop::coingun_sync::ReadCoinPoints(actor);
     if (pts < 0) {
@@ -205,12 +219,12 @@ void WorldActorDestroy_PRE(void* self, void* /*function*/, void* /*params*/) { R
 
 // What stood in the host's world before its session (the save's, or born before hosting) was never seen by the birth
 // catch: the Erie family's drags, chop and rise (the living Erie is a creature, coop/creatures/npc_world_enum), the basalt
-// pillars, the Hole's bottom and its Igetis, and the snowmen. The join snapshot carries what is enrolled here. The game
-// saves all of the Erie's but the chop, and a guest's own save load of the others is refused (coop/world/shared_births).
+// pillars, the Hole's bottom and its Igetis, the snowmen and the green fire. The join snapshot carries what is enrolled here.
+// The game saves all of the Erie's but the chop, and a guest's own save load of the others is refused (coop/world/shared_births).
 constexpr const wchar_t* kSnowman = L"snowman_C";
 constexpr const wchar_t* kStandingClasses[] = {
     L"erieDrag_C", L"erieDrag_evil_C", L"erieDrag_good_C", L"erieChop_C", L"erieRise_C",
-    ue_wrap::hexpillar::kClass, L"holeBottom_C", L"igetis_C", kSnowman};
+    ue_wrap::hexpillar::kClass, L"holeBottom_C", L"igetis_C", kSnowman, ue_wrap::greenfire::kClass};
 
 bool g_standingWalked = false;   // HOST: this session's walk over what stood has run. Game thread.
 
@@ -338,7 +352,8 @@ void TickPoseStream() {
             continue;
         }
         if (!connected) continue;  // no peers: lifecycle-only pass, no batch to build
-        if (el->GetTypeName() == "hexpillar_C") continue;  // it never moves, and a field of them would read two dispatches each
+        // Neither moves: a field of pillars would read two dispatches each.
+        if (el->GetTypeName() == "hexpillar_C" || el->GetTypeName() == "greenfire_C") continue;
         // The cap check comes first: the location and rotation reads are each a full ProcessEvent
         // dispatch with a heap allocation, so hoisting them above the check makes the walk cost two
         // dispatches per live WA per tick, unbounded in exactly the population this feature

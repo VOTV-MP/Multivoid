@@ -30,8 +30,8 @@ namespace coop::event_cue_sync {
 // BORN cue is for a body that computes its position, or that no row announces: the host takes one
 // object-index listener, keeps each ParticleSystemComponent birth until the next tick, and sends the
 // component's own world place when its template is a born cue's: stolasHeal, cue 1, the growth area's
-// glow at the plant it fertilizes. A client never takes the listener. The eye moon, pink beam, TriFO,
-// blinking lights and green fire are candidates, one registry line each once their rows are read.
+// glow at the plant it fertilizes. A client never takes the listener. The eye moon, pink beam, TriFO
+// and blinking lights are candidates, one registry line each once their rows are read.
 // cueId is on the wire, so the registry is APPEND-ONLY.
 void Install(coop::net::Session* session);
 
