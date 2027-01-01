@@ -400,6 +400,7 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 | the cursor | whoever moves it | a sixty-hertz stream |
 | the desk's sounds | the presser | effect events at the audio seam |
 | the sky-signal set, the catch, the dishes | the host | roller, the host's event, parked client sim |
+| a virus signal's screens on the desk | the host | the desk widget's begin and end, run on each client's desk (`coop/interactables/virus_screens`) |
 | the deck list, the database | every peer's shadow | content-hashed appends and deletes; the host's order |
 | playback | the presser; anyone may stop | edge events |
 | the desk's save family: save, delete, the deck's drive and send, the refiner's upload, start and stop | the host | a client's press as an intent the host replays; its gloss, stat and sounds back to the presser |
@@ -459,7 +460,8 @@ truth; a short circuit under way on the host's desk is sent again, and the joine
 A joiner never sees a running ping's stage visuals, only its outcome. A joiner gets every SAT console's printed lines and busy state at its world-ready; a
 console's command runs on whoever leaves, the last client included, and only the end of the
 host's session discards every console's terminal, its command stopping there. An eraser press's
-show lasts its 3 s and is not replayed; its wipe arrives as the drive's row. The upgrade levels
+show lasts its 3 s and is not replayed; its wipe arrives as the drive's row. A virus signal's
+screens that still stand are begun at the joiner's ready edge, from their start. The upgrade levels
 arrive with the save and never again.
 
 ## Known limits
@@ -474,7 +476,7 @@ arrive with the save and never again.
 | The red phone's ring is per-peer randomness with no lane | `[V]` no lane exists |
 | A client's own write to a drive whose row is still its class default is neither put back nor sent; no client-side writer of such a drive exists in the game (every writer is a verb the host runs, or a drive the client brings in) | `[RD]` the writer census of `prop_drive_C.data_0`; `coop/interactables/drive_payload_sync` |
 | A SAT console command that spawns or destroys a class no lane carries (the rufus, the thiccfus and the llama's soul) acts in the host's world only; its typist does not see it | `[V]` no lane exists for those classes |
-| A client's cheat menu (`uncalib`, `summonvirus`) and a virus its own save starts change only its copy of the dishes' precision, and the copy is put back at its next poll; the virus itself waits on a lane for the desk's `virusEvent` | `[V]` `coop/interactables/dish_calib_sync`; no lane carries `virusEvent` |
+| A client's cheat menu (`uncalib`, `summonvirus`) and a virus its own save starts change only its copy of the dishes' precision, and the copy is put back at its next poll; the screens of such a virus stay on that client | `[V]` `coop/interactables/dish_calib_sync`; `coop/interactables/virus_screens` sends from a host alone |
 | The fakeGrays event's level trigger (`trigger_fakeLmaos`) breaks its dish's server and zeroes the dish on the machine where an allowed actor enters its volume; on a client the zero is put back and the break stays that client's | `[V]` the chain: the eventer's fakeGrays event arms the volume, whose first object is the trigger; `[?]` whether a client's body on the host's copy fires it (the drill `coop/dev/gray_box_drill` walks a client into the armed box and judges it) |
 
 ## Code map
@@ -482,7 +484,7 @@ arrive with the save and never again.
 | Concept | Files |
 |---|---|
 | occupancy | `coop/interactables/device_occupancy` |
-| the desk | `coop/interactables/desk_input_sync`, `coop/interactables/desk_sim_sync`, `coop/interactables/desk_ping_sync`, `coop/interactables/desk_cursor_sync`, `coop/interactables/desk_snd_fx`, `coop/interactables/console_state_sync`; the dial drill `coop/dev/desk_dial_drill` |
+| the desk | `coop/interactables/desk_input_sync`, `coop/interactables/desk_sim_sync`, `coop/interactables/desk_ping_sync`, `coop/interactables/desk_cursor_sync`, `coop/interactables/desk_snd_fx`, `coop/interactables/console_state_sync`, `coop/interactables/virus_screens`; the dial drill `coop/dev/desk_dial_drill` |
 | signals, the catch, the dishes | `coop/interactables/signal_sync`, `coop/interactables/signal_wire`, `coop/interactables/signal_catch_sync`, `coop/interactables/dish_sync`, `coop/interactables/dish_calib_sync`, `coop/interactables/download_arm_sync` |
 | the deck and the refiner | `coop/interactables/deck_play_sync`, `coop/interactables/comp_sync` |
 | drives, racks, modules, tapes | `coop/interactables/drive_sync`, `coop/interactables/drive_payload_sync`, `coop/interactables/eraser_press_intent`, `coop/interactables/drive_rack_sync`, `coop/interactables/physmods_sync`, `coop/interactables/physmods_ask`, `coop/interactables/physmods_judge`, `coop/interactables/tape_caddy_sync` |

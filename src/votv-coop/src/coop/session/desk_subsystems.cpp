@@ -16,6 +16,7 @@
 #include "coop/interactables/dish_hashcode_sync.h"
 #include "coop/interactables/dish_sync.h"
 #include "coop/interactables/download_arm_sync.h"
+#include "coop/interactables/virus_screens.h"  // a virus signal's screens on every desk
 #include "coop/interactables/sat_console_box.h"  // the box before a SAT console answers this machine's own player
 #include "coop/interactables/sat_console_sync.h"  // the SAT console's shared commands run on the host
 #include "coop/interactables/tape_caddy_sync.h"
@@ -38,6 +39,7 @@ void Install(coop::net::Session& session) {
     coop::desk_sim_sync::Install(&session);  // download-SIM host-authoritative output stream (decoded/needle/rate/frData/poData/offsets; client overwrites)
     coop::dish_sync::Install(&session);  // host-auth dish pose mirror (client sim parked)
     coop::download_arm_sync::Install(&session);  // the download machine's arm and reset, the host's, replayed through the game's verbs
+    coop::virus_screens::Install(&session);  // a virus signal's screens: the host's begin and end, run on each client's desk
     coop::dish_calib_sync::Install(&session);  // the dishes' precision: the host authors it, a client's own verbs are intents
     coop::dish_hashcode_sync::Install(&session);  // the dishes' hash codes: the host's rollover sends them, a client refuses its own
     coop::sat_console_box::Install(&session);  // the box before a SAT console: another player's step leaves this terminal alone
@@ -70,6 +72,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::desk_sim_sync::OnDisconnect();
     coop::dish_sync::OnDisconnect();  // wire-residue sweep + the disher's restore (the suppression loan)
     coop::download_arm_sync::OnDisconnect();
+    coop::virus_screens::OnDisconnect(edge);  // screens shown here come down at the session's end alone
     coop::dish_hashcode_sync::OnDisconnect();
     coop::sat_console_sync::OnDisconnect(edge);  // the terminals it keeps and a busy flag mirrored here, the session's end alone
     coop::tape_caddy_sync::OnDisconnect();  // poll baselines + IsRecent stamps + the singleton cache (no suppression -- nothing to restore)

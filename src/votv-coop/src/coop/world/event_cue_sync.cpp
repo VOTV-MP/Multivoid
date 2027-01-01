@@ -45,6 +45,7 @@
 #include "coop/props/prop_act_self.h"
 #include "coop/world/world_sound_sync.h"
 #include "coop/world/zero_gravity_show.h"
+#include "coop/interactables/virus_screens.h"
 
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
@@ -330,6 +331,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::serverbox_sync::OnCue(payload)) return;  // the console's server alarm
     if (coop::prop_act_self::OnCue(payload)) return;  // the car keys' alarm
     if (coop::zero_gravity_show::OnCue(payload)) return;  // the zero gravity event's ship, light and hum
+    if (coop::virus_screens::OnCue(payload)) return;  // a virus signal's screens on this desk
     if (payload.cueId >= static_cast<uint32_t>(kCueCount)) {
         UE_LOGW("event_cue: OnReliable unknown cueId=%u (have %d cues) -- dropping (newer host?)",
                 payload.cueId, kCueCount);

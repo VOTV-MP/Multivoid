@@ -461,6 +461,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/dish_sync.cpp
     src/coop/interactables/dish_calib_sync.cpp
     src/coop/interactables/download_arm_sync.cpp
+    src/coop/interactables/virus_screens.cpp
     src/coop/interactables/tape_caddy_sync.cpp
     src/coop/interactables/coffee_intent.cpp
     src/coop/interactables/coffee_state.cpp

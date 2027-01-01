@@ -143,6 +143,7 @@
 #include "coop/world/vent_crawler_sync.h"
 #include "coop/world/weather_sync.h"
 #include "coop/world/zero_gravity_show.h"
+#include "coop/interactables/virus_screens.h"  // a virus signal's screens
 #include "ue_wrap/core/hot_path_guard.h"
 #include "coop/world/world_speed_sync.h"
 #include "ue_wrap/core/log.h"
@@ -260,6 +261,7 @@ void ConnectReplayForSlot(int slot) {
     coop::wanderer_sync::SendJoin(slot);                         // and the Anomalous wanderers' places
     coop::printer_sync::SendJoin(slot);                          // and every printed object
     coop::screen_visit_sync::SendJoin(slot);                     // and the main desk's visitors that stand
+    coop::virus_screens::SendJoin(slot);                         // and a virus signal's screens, while they stand
     coop::skele_chair_sync::SendJoin(slot);                      // and the skeleton in the centre chair
     coop::flesh_rain_sync::SendJoin(slot);                       // and a flesh rain, while one falls
     coop::story_trigger_sync::SendJoin(slot);                    // and the skeleton's blood and the Rozital ship
