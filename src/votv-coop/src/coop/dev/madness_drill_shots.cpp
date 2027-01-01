@@ -60,7 +60,7 @@ using ue_wrap::FVector;
 
 // ---- the guest's own shots ----
 
-constexpr int kShots = 16;      // past what any measured gun needs to end a grunt: 1, 4 and 10
+constexpr int kShots = 48;      // the automatic needs 10 hits to end a grunt, and about half of its clear shots pass it by
 constexpr int kAimTries = 600;  // a bound on the aims tried; the count of shots that left says what came of them
 
 ue_wrap::CachedObjRef g_target;  // the guest's copy of the grunt it shoots at
@@ -413,6 +413,9 @@ bool Measure(const wchar_t* cls, const char* name, uint8_t row, MasterWas& was, 
     if (refused) return TU::Fail("the host refused the shots of %hs", name), false;
     // Every shot that left had a clear line to the grunt, so none met is the gun's own result.
     if (hits == 0) return TU::Fail("%d clear shots, none met the grunt", shots), false;
+    if (accepted == 0) return TU::Fail("%d hits with the %hs, and the host took no report of them", hits, name), false;
+    if (endedAtShots == 0 && !gone)
+        return TU::Invalid("%d hits of %d shots left the guest's own copy alive: too few to judge", hits, shots), false;
     if (others) return TU::Invalid("%d grunt(s) besides the shot one stood at the verdict", others), false;
     if (strayed > kStrayCm) return TU::Invalid("the host's grunt left the line: %.0f cm from its spot", strayed), false;
     if (thawed) return TU::Invalid("the host's grunt was found unfrozen at the verdict"), false;
