@@ -13,6 +13,7 @@
 #include "coop/net/session.h"
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld
 #include "coop/world/event_cue_sync.h"  // SendTo
+#include "coop/world/sound_relay.h"     // RunForOther
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
@@ -227,7 +228,8 @@ void Apply(uint32_t cue, void* locker) {
             return;
         }
         SetHead(locker, false);
-        BearAt(locker, kScare);
+        // Another player's opening: the scare's sound, 2D in the game, is heard at the locker.
+        coop::sound_relay::RunForOther(locker, "locker", [&] { return BearAt(locker, kScare); });
         UE_LOGI("locker_contents: the host's head is spent, and the door did not spend it here -- taken out");
         return;
     default: {
