@@ -13,6 +13,7 @@
 #include "coop/creatures/served_player.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/world/event_cue_sync.h"
@@ -27,6 +28,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
 
@@ -190,11 +192,25 @@ void EndCopy() {
 
 // ---- the host's event ----
 
-void* PuppetOf(const N::Session& s, int slot) {
+// Where a guest stands for the event; false while it stands nowhere: not ready in this world, not alive, without a pose, or
+// on a visited map. The puppet's own height says the last too, since a copy of the level its pose named may lag it.
+bool PlaceOf(const N::Session& s, int slot, ue_wrap::FVector& at) {
     PL::Registry& reg = PL::Registry::Get();
-    if (!s.IsSlotWorldReady(slot) || reg.LifeOf(static_cast<uint8_t>(slot)) != PL::PuppetLife::Alive) return nullptr;
+    if (!s.IsSlotWorldReady(slot) || reg.LifeOf(static_cast<uint8_t>(slot)) != PL::PuppetLife::Alive ||
+        coop::level_visit::SlotBelow(slot))
+        return false;
     coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
-    return rp && rp->HasPose() ? rp->GetActor() : nullptr;
+    void* const puppet = rp && rp->HasPose() ? rp->GetActor() : nullptr;
+    return puppet && E::TryGetActorLocation(puppet, at) && at.Z >= coop::level_visit::kVisitFloorZ;
+}
+
+// The host's own, false while it is on a visit or dead.
+bool PlaceOfHost(ue_wrap::FVector& at) {
+    void* const me = PL::Registry::Get().Local();
+    bool ragdoll = false, dead = false;
+    if (!me || coop::level_visit::CurrentLevel() || (E::ReadMainPlayerRagdollState(me, ragdoll, dead) && dead))
+        return false;
+    return E::TryGetActorLocation(me, at);
 }
 
 // The five guns at the feet of each player that has had none in this event, by the name it proved at admission, so one who
@@ -205,9 +221,8 @@ void GiveGuns(N::Session& s) {
     for (int slot = 1; slot < PL::kMaxPeers; ++slot) {
         const uint32_t generation = s.peerGenerationForSlot(slot);
         if (generation == 0 || g_done[slot] == generation) continue;
-        void* const puppet = PuppetOf(s, slot);
         ue_wrap::FVector at{};
-        if (!puppet || !E::TryGetActorLocation(puppet, at)) continue;
+        if (!PlaceOf(s, slot, at)) continue;
         g_done[slot] = generation;
         const std::string name = s.ProvedGuidForSlotWithToken(slot, generation);
         if (name.empty()) {
@@ -229,12 +244,9 @@ void GiveGuns(N::Session& s) {
 struct Player { uint8_t slot; ue_wrap::FVector at; };
 int Players(const N::Session& s, Player (&out)[PL::kMaxPeers]) {
     int n = 0;
-    void* const me = PL::Registry::Get().Local();
-    if (me && E::TryGetActorLocation(me, out[n].at)) out[n++].slot = 0;
-    for (int slot = 1; slot < PL::kMaxPeers; ++slot) {
-        void* const puppet = Red("served") ? nullptr : PuppetOf(s, slot);
-        if (puppet && E::TryGetActorLocation(puppet, out[n].at)) out[n++].slot = static_cast<uint8_t>(slot);
-    }
+    if (PlaceOfHost(out[n].at)) out[n++].slot = 0;
+    for (int slot = 1; slot < PL::kMaxPeers; ++slot)
+        if (!Red("served") && PlaceOf(s, slot, out[n].at)) out[n++].slot = static_cast<uint8_t>(slot);
     return n;
 }
 
