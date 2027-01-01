@@ -81,4 +81,15 @@ uint32_t TokenAt(Tag tag, uint32_t index) {
     return index < count && count - index <= kRing ? g_ring[i][index % kRing].load(std::memory_order_acquire) : 0u;
 }
 
+bool FindWord(Tag tag, uint8_t word, uint32_t& value) {
+    const uint32_t count = Count(tag);
+    for (uint32_t i = count > kRing ? count - kRing : 0u; i < count; ++i) {
+        const uint32_t token = TokenAt(tag, i);
+        if ((token >> 24) != word) continue;
+        value = token & 0xFFFFFFu;
+        return true;
+    }
+    return false;
+}
+
 }  // namespace coop::dev::drill_marker

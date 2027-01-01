@@ -67,6 +67,7 @@ bool g_watchTried = false;
 bool g_replaying = false;   // CLIENT: the run is the cue's own
 ue_wrap::CachedObjRef g_entered;  // HOST: the ship a player came into, kept for a joiner until the session's end
 uint32_t g_sent = 0, g_ran = 0, g_refused = 0;
+uint32_t g_attacks = 0;     // CLIENT: the attack cues run here
 
 N::Session* Running(N::Role role) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -174,6 +175,7 @@ bool OnCue(const N::EventCuePayload& p) {
         const bool ran = object && RunHere(w, object);
         g_replaying = false;
         if (ran) ++g_ran;
+        if (ran && w.cue == kCueRozAttack) ++g_attacks;
         UE_LOGI("story_trigger: CLIENT the host's %ls ran (cue %u) -- run here (found=%d ran=%d)", w.cls, w.cue, object ? 1 : 0,
                 ran ? 1 : 0);
         break;
@@ -202,10 +204,12 @@ void SendJoin(int slot) {
             st.gone ? "gone" : attacked ? "attacking" : "wound up", slot);
 }
 
+uint32_t AttacksRunHere() { return g_attacks; }
+
 void OnDisconnect() {
     if (g_sent || g_ran || g_refused)
         UE_LOGI("story_trigger: session end -- sent %u, run here %u, own runs refused %u", g_sent, g_ran, g_refused);
-    g_sent = g_ran = g_refused = 0;
+    g_sent = g_ran = g_refused = g_attacks = 0;
     g_replaying = false;
     g_entered.Reset();
     g_session.store(nullptr, std::memory_order_release);

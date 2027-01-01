@@ -36,6 +36,9 @@ bool OnCue(const coop::net::EventCuePayload& p);
 // HOST: what stands, to a joiner at its world-ready (coop/session/connect_replay).
 void SendJoin(int slot);
 
+// CLIENT: the ship's attack cues run here this session, for a drill that judges that the run began.
+uint32_t AttacksRunHere();
+
 void OnDisconnect();
 
 }  // namespace coop::story_trigger_sync

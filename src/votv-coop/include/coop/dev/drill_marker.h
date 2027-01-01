@@ -102,7 +102,8 @@ enum class Tag : uint16_t {
     kRide = 85,          // the ride drill: a step's word in the top byte, its value below it
     kWire = 86,          // the wire drill: the host's running number, sent behind what the guest is then asked about
     kLightning = 89,    // the lightning drill: the host's mark behind its strikes
-    kCount = 90,
+    kStoryTrigger = 95,  // the story triggers' drill: the host's word (top byte) sent behind each cue it caused
+    kCount = 96,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
@@ -131,5 +132,10 @@ uint32_t Count(Tag tag);
 // The token of the marker received at `index` under `tag` (0-based, in arrival order): 0 before it arrived or once more than
 // kRing later ones have.
 uint32_t TokenAt(Tag tag, uint32_t index);
+
+// A token whose word stands in its top byte and its value in the low 24 bits, as many drills pack it. FindWord: the value of
+// the first kept marker of `tag` with that word, false while none has come.
+constexpr uint32_t WordToken(uint8_t word, uint32_t value = 0) { return (static_cast<uint32_t>(word) << 24) | (value & 0xFFFFFFu); }
+bool FindWord(Tag tag, uint8_t word, uint32_t& value);
 
 }  // namespace coop::dev::drill_marker
