@@ -85,6 +85,9 @@ bool ClientMayStart();                      // this client's world announced and
 void* PropClass(const wchar_t* cls);   // a prop class, loaded from its asset when it is not yet
 void* LayProp(const wchar_t* cls);     // a prop of it laid ahead of the local player; null when it could not be
 void* LayPropAt(const wchar_t* cls, float ahead, float aside);   // the same at that place from the player, cm
+// The same on the nearest ground a walk from the player reaches with no static thing within 6 m to any side: room for a
+// carried drag to be turned and thrown. Null when none is found within 40 m.
+void* LayPropInTheOpen(const wchar_t* cls);
 void* ObjectOf(void* obj, const wchar_t* property);   // an object property's value, null when the class has none
 float FloatOf(void* obj, const wchar_t* property);    // a float property's value, -1 when the class has none
 bool BoolOf(void* obj, const wchar_t* property);      // a bool property's value, false when the class has none

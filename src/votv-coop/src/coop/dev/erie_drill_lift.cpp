@@ -1,7 +1,7 @@
 // coop/dev/erie_drill_lift.cpp -- the Erie drill's arms of a guest that carries the living Erie: pickup, pickup-throw,
 // pickup-fall and pickup-leave. See coop/dev/erie_drill.h.
 //
-// The host lays an Erie hold and names the Erie. The client walks to its mirror by the director and calls the copy's own
+// The host lays an Erie hold on open ground and names the Erie. The client walks to its mirror by the director and calls the copy's own
 // pick-up, the call the use menu makes. Once the host's word says it carries a drag, the client turns its view a quarter
 // round and levels it, and once its view and the drag it sees are at rest the drag must hang where it looks. It then lets go
 // by the use key's own press, throws by the fire key's, or falls by the game's own ragdoll verb; in pickup-leave it leaves
@@ -283,7 +283,7 @@ void LiftHostTick(coop::net::Session& s) {
     case HS::Start:
         if (!HostMayStart(s)) return;
         if (CountLiving().all > 0 || CountDrags().all > 0) return Invalid("the host's world already holds an Erie");
-        if (!LayProp(L"prop_erieHold_C")) return Invalid("the Erie hold did not spawn");
+        if (!LayPropInTheOpen(L"prop_erieHold_C")) return Invalid("no Erie hold could be laid on open ground");
         return HostGo(HS::WaitNamed);
     case HS::WaitNamed: {
         const Counted n = CountLiving();

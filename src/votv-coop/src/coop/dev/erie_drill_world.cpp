@@ -21,8 +21,13 @@
 #include "ue_wrap/core/class_resolve.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_nav.h"
 #include "ue_wrap/world/world_instances.h"
+
+#include <cmath>
+#include <vector>
 
 namespace coop::dev::erie_drill::detail {
 
@@ -33,6 +38,27 @@ namespace R  = ue_wrap::reflection;
 namespace {
 
 constexpr uint8_t kStateEating = 2;   // eriePlushLive_C's `state` while it eats
+constexpr float kOpenCm = 600.f;      // the room an open place has to every side, at a player's eyes
+constexpr float kOpenBallCm = 25.f;   // the ball swept over it: a carried drag and its swing
+constexpr float kEyeUpCm = 155.f;     // a standing player's eyes above the ground
+constexpr float kLayUpCm = 90.f;      // a laid prop's height above it, a player's centre
+constexpr float kOpenRingCm = 500.f;  // the rings about the player that are looked at, one beyond the other
+constexpr int kOpenRings = 8;
+constexpr int kOpenSides = 16;
+constexpr float kTwoPi = 6.2831853f;
+
+// To how many of kOpenSides sides of `eye` no static thing stands within kOpenCm.
+int FreeSides(void* me, const ue_wrap::FVector& eye) {
+    static constexpr uint8_t kStatic[] = {0};   // WorldStatic: what a drag's own tick traces against
+    int clear = 0;
+    for (int i = 0; i < kOpenSides; ++i) {
+        const float a = kTwoPi * static_cast<float>(i) / kOpenSides;
+        const ue_wrap::FVector to{eye.X + std::cos(a) * kOpenCm, eye.Y + std::sin(a) * kOpenCm, eye.Z};
+        ue_wrap::trace::Hit hit{};
+        if (ue_wrap::trace::SphereHitForObjects(me, eye, to, kOpenBallCm, kStatic, 1, nullptr, 0, &hit) && !hit.blocked) ++clear;
+    }
+    return clear;
+}
 
 // An actor of `cls` spawned at that place from the local player, cm along the world's X and Y.
 void* LayAt(void* cls, float ahead, float aside) {
@@ -101,6 +127,31 @@ void* PropClass(const wchar_t* cls) {
 void* LayProp(const wchar_t* cls) { return LayAt(PropClass(cls), kAheadCm, 0.f); }
 
 void* LayPropAt(const wchar_t* cls, float ahead, float aside) { return LayAt(PropClass(cls), ahead, aside); }
+
+void* LayPropInTheOpen(const wchar_t* cls) {
+    void* const me = coop::players::Registry::Get().Local();
+    void* const prop = PropClass(cls);
+    ue_wrap::FVector at{};
+    if (!prop || !me || !E::TryGetActorLocation(me, at)) return nullptr;
+    Fact("the host's own place is free to %d of %d sides",
+         FreeSides(me, ue_wrap::FVector{at.X, at.Y, at.Z - kLayUpCm + kEyeUpCm}), kOpenSides);
+    for (int ring = 1; ring <= kOpenRings; ++ring) {
+        for (int i = 0; i < kOpenSides; ++i) {
+            const float a = kTwoPi * static_cast<float>(i) / kOpenSides, cm = kOpenRingCm * static_cast<float>(ring);
+            const ue_wrap::FVector want{at.X + std::cos(a) * cm, at.Y + std::sin(a) * cm, at.Z};
+            ue_wrap::FVector ground{};
+            std::vector<ue_wrap::FVector> route;
+            if (!E::ProjectToNav(me, want, ue_wrap::FVector{100.f, 100.f, 500.f}, &ground) ||
+                FreeSides(me, ue_wrap::FVector{ground.X, ground.Y, ground.Z + kEyeUpCm}) < kOpenSides ||
+                !E::FindNavPath(me, at, ground, route) || route.empty() ||
+                std::hypot(route.back().X - ground.X, route.back().Y - ground.Y) > kLayUpCm)
+                continue;
+            Fact("open ground %.0f cm from the host, at (%.0f, %.0f, %.0f)", cm, ground.X, ground.Y, ground.Z);
+            return E::SpawnActor(prop, ue_wrap::FVector{ground.X, ground.Y, ground.Z + kLayUpCm});
+        }
+    }
+    return nullptr;
+}
 
 void* ObjectOf(void* obj, const wchar_t* property) {
     const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), property) : -1;
