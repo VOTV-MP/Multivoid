@@ -206,3 +206,5 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **A guest carries the living Erie** ([#514](https://github.com/VOTV-MP/Multivoid/pull/514)): a guest's pick-up was refused with a line. Kept: the host runs the Erie's
   own drag on the guest's body, and the guest lets it go or throws it. Changed: the press that throws uses nothing in the
   guest's hand, a hold ends on both sides when a message could not be sent, and a guest who leaves with it lets it fall.
+- **A goose plush's Rufus** ([#594](https://github.com/VOTV-MP/Multivoid/pull/594)): a plush a guest broke loosed them on that guest alone. Kept: one set, the host's, each
+  going for the nearest player. Added: they face where they run, and the hold makes a guest bleed.
