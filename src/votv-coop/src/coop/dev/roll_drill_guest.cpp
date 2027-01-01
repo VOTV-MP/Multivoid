@@ -507,6 +507,7 @@ std::string GuestRun(int, const std::string& command) {
         return Ok();
     }
     if (word == "candle") return GuestCandle(in);
+    if (word == "faucet") return GuestFaucet(in);
     if (word == "leave") return Ok();
     if (word == "life") return Ok(coop::config::ReadEnv("VOTVCOOP_ROLL_DRILL_REJOIN") == "1" ? "2" : "1");
     return Bad("an unknown command: " + command);

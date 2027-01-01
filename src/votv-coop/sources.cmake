@@ -284,6 +284,7 @@ set(VOTVCOOP_SOURCES
     src/coop/building/build_place.cpp
     src/coop/building/wall_act.cpp
     src/coop/building/laid_candle.cpp
+    src/coop/building/laid_faucet.cpp
     src/coop/building/roll_act.cpp
     src/coop/building/roll_ask.cpp
     src/coop/building/roll_bound.cpp

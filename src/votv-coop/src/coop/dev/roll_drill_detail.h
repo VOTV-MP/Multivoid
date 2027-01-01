@@ -89,7 +89,8 @@ void Settle(int polls = kSettlePolls);
 ue_wrap::engine::MainPlayerGrabState Hands();  // the local player's hand and grip
 bool  IsPosterRoll(const std::wstring& cls);
 bool  IsCandleItem(const std::wstring& cls);
-void* HeldRoll();                              // the roll or candle in the local player's hand, or null
+bool  IsFaucetItem(const std::wstring& cls);
+void* HeldRoll();                              // the roll, candle or faucet in the local player's hand, or null
 
 // ---- roll_drill_guest.cpp, roll_drill_guest_aim.cpp ----
 
@@ -229,5 +230,17 @@ bool LegCandleTake(std::string& facts);
 void*       SpawnCandleItemAt(const ue_wrap::FVector& at);
 bool        CandleItems(std::vector<void*>& out);  // the prop_candle items; false when not walked
 std::string GuestCandle(std::istream& in);         // the guest's `candle <word> ...` commands
+
+// ---- roll_drill_faucet.cpp: a faucet refused over a dry floor, put in earth over water, run, met by a rejoin and taken up ----
+
+bool LegFaucetDry(std::string& facts);
+bool LegFaucet(std::string& facts);
+bool LegFaucetTap(std::string& facts);
+bool LegFaucetLeave(std::string& facts);
+bool LegFaucetJoin(std::string& facts);
+bool LegFaucetTake(std::string& facts);
+void*       SpawnFaucetItemAt(const ue_wrap::FVector& at);
+bool        FaucetItems(std::vector<void*>& out);  // the prop_faucet items; false when not walked
+std::string GuestFaucet(std::istream& in);         // the guest's `faucet <word> ...` commands
 
 }  // namespace coop::dev::roll_drill::detail

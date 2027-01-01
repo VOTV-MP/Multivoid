@@ -3,7 +3,7 @@
 // leaves only once its own join is over, and the host's first step waits for that client's slot to be world-ready.
 // Armed by the row world_sound_drill on both peers (VOTVCOOP_CAN_DIR). What a peer hears cannot be read back, so each
 // term is the OTHER peer's receipt and its play call, from the lane's own counts:
-//   1     A faucet each peer spawns under one key is pressed by the client, then by the host: the other peer's copy must
+//   1     A faucet the host spawns, and the building lane brings to the client, is pressed by the client, then by the host: the other peer's copy must
 //         flip and its click count rise. The host fires the alien sounds: each peer must have three noisers around it
 //         and see them make a noise. Last, the host runs the sky's tp: the client must receive both cues and play both.
 //         `rig: VERDICT world-sound PASS|FAIL|INVALID`. Reds: world_sound_earth_off (host), world_sound_faucet_off.
@@ -32,7 +32,6 @@
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/component_calls.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -45,7 +44,6 @@
 #include <cstdarg>
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <cwchar>
 #include <string>
 #include <unordered_set>
@@ -168,7 +166,7 @@ uint32_t Clicks() {
     return n;
 }
 
-// The faucet this peer spawned, listed by the appliance lane: a press before that sends nothing. Waits for the lane's own
+// The faucet, here and listed by the appliance lane: a press before that sends nothing. Waits for the lane's own
 // index to hold it; a bound passing without it is INVALID, named.
 bool WaitListed(const char* role) {
     const ULONGLONG t0 = GetTickCount64();
@@ -210,9 +208,9 @@ std::string Crossed(bool want, uint32_t clicksBefore) {
     return std::string("1 ") + (Clicks() > clicksBefore ? "1" : "0");
 }
 
-// The save holds no faucet and a spawned one does not cross, so each peer spawns one under the same Key, as a saved faucet
-// would have it. Returns the Key.
-std::string SpawnFaucet(const std::string& wantKey) {
+// HOST: the save holds no faucet, so one is spawned; the building lane gives the client its copy under the same Key. Returns
+// the Key.
+std::string SpawnFaucet() {
     std::string out;
     OnGameThread([&] {
         void* cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/faucet.faucet_C");
@@ -220,12 +218,6 @@ std::string SpawnFaucet(const std::string& wantKey) {
         ue_wrap::FVector me{};
         void* made = cls && local && E::TryGetActorLocation(local, me) ? E::SpawnActor(cls, {me.X + 100.f, me.Y, me.Z}) : nullptr;
         if (!made) return;
-        if (!wantKey.empty()) {
-            const int32_t off = R::FindPropertyOffset(R::ClassOf(made), L"Key");
-            const std::wstring wide(wantKey.begin(), wantKey.end());
-            const R::FName name = ue_wrap::fname_utils::StringToFName(wide.c_str());
-            if (off >= 0) std::memcpy(static_cast<uint8_t*>(made) + off, &name, sizeof(name));
-        }
         const std::wstring key = A::GetKeyString(made);
         out.assign(key.begin(), key.end());
     });
@@ -258,7 +250,7 @@ void RunHost() {
             return ready;
         }))
         return;
-    const std::string key = SpawnFaucet("");
+    const std::string key = SpawnFaucet();
     UE_LOGI("world-sound: host faucet key='%hs'", key.c_str());
     if (!WaitListed("HOST")) return;
     PS::Mark("faucet_key", key);
@@ -388,7 +380,6 @@ void RunClient() {
     PS::Mark("client_ready");
     std::string key;
     if (!PS::AwaitText("faucet_key", key, kStepSec)) return;
-    UE_LOGI("world-sound: client faucet key='%hs'", SpawnFaucet(key).c_str());
     if (!WaitListed("CLIENT")) return;
     PS::Mark("client_faucet");
     std::string start;

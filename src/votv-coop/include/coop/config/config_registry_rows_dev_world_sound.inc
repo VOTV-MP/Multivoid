@@ -12,7 +12,7 @@ CFG_FLAG(alien_join_off, "alien_join_off", "dev", false, "VOTVCOOP_ALIEN_JOIN_OF
     "Developer red arm of the world sound drill: never set. The host does not tell a joiner at its ready edge that the "
     "alien sounds' noisers are out, so a rejoined client has none around it.")
 CFG_ENUM(world_sound_drill, "world_sound_drill", "dev", "off", "off|1|join", "VOTVCOOP_WORLD_SOUND_DRILL",
-    "Drill, the world-sound lane; set on BOTH peers, and VOTVCOOP_CAN_DIR on both. 1 -- a faucet each peer spawns under "
+    "Drill, the world-sound lane; set on BOTH peers, and VOTVCOOP_CAN_DIR on both. 1 -- a faucet the host spawns, brought to the client under "
     "one key is pressed by the client and by the host: the OTHER peer must play its click; the host runs the sky's tp: "
     "the client must receive and play both of its sounds; the host fires the alien sounds: each peer must have three "
     "noisers around it and hear their noises. The host prints 'rig: VERDICT world-sound PASS|FAIL|INVALID' and "

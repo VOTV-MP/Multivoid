@@ -313,7 +313,8 @@ void OnBirth(uint8_t slot, coop::prop_drop_intent::BirthSource source, const std
              void* actor) {
     if (slot != 1 || source != coop::prop_drop_intent::BirthSource::DropIntent) return;
     if (BS::SameClassName(cls, L"prop_rug_C") || BS::SameClassName(cls, L"prop_rug_c_C") ||
-        BS::SameClassName(cls, L"prop_poster_C") || BS::SameClassName(cls, L"prop_poster_c_C") || IsCandleItem(cls))
+        BS::SameClassName(cls, L"prop_poster_C") || BS::SameClassName(cls, L"prop_poster_c_C") || IsCandleItem(cls) ||
+        IsFaucetItem(cls))
         g_host.birth.Set(actor);
 }
 

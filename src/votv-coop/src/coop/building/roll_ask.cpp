@@ -1,7 +1,7 @@
 // coop/building/roll_ask.cpp -- the guest's half of coop/building/roll_act: its own calls on a roll or a laid piece are
 // cancelled and asked of the host, and a roll in the hand is first dropped by the game's own drop.
 //
-// The lay from the hand: the preview's place, or for a candle the look's, is read, the body cancelled, and a tick later (the caller is the hand item's own
+// The lay from the hand: the preview's place, or for a candle or a faucet the look's, is read, the body cancelled, and a tick later (the caller is the hand item's own
 // graph, which the drop destroys) mainPlayer_C::simulateDrop drops what the hand holds at the place the player points at. The
 // drop lane brings the roll to the host; the ask goes once the host's answer has bound it to an element. One lay is under way
 // at a time: a press meanwhile says so. Before the ask the lay ends on a drop that did not happen, a roll gone before it
@@ -12,6 +12,7 @@
 
 #include "coop/building/building_inert.h"
 #include "coop/building/laid_candle.h"
+#include "coop/building/laid_faucet.h"
 #include "coop/building/roll_ask.h"
 #include "coop/building/roll_bound.h"
 #include "coop/config/config.h"
@@ -311,10 +312,21 @@ sg::Verdict OnHandUsePre(const sg::Call& c) {
         Say(l10n::T("Wait, the last one is still being laid."));
         return Cancel();
     }
+    const bool faucet = IsA(c.object, coop::laid_faucet::kItemClass);
+    if (faucet) {
+        namespace LF = coop::laid_faucet;
+        const LF::Ground ground = LF::GroundAt(c.object, hit.location, hit.physMaterial);
+        if (ground == LF::Ground::Refuses) return sg::Verdict::Run;  // the game's body says why, and puts nothing
+        if (ground == LF::Ground::Unread) {
+            Fail("the ground under the look could not be read");
+            return Cancel();
+        }
+    }
     Lay lay;
     const bool candle = IsA(c.object, coop::laid_candle::kItemClass);
-    if (candle ? !coop::laid_candle::PlaceOf(player, hit, lay.place) || !coop::laid_candle::ModelOf(c.object, lay.model)
-               : !ReadPreview(c.object, poster, lay.place)) {
+    if (faucet ? !coop::laid_faucet::PlaceOf(player, hit, lay.place)
+        : candle ? !coop::laid_candle::PlaceOf(player, hit, lay.place) || !coop::laid_candle::ModelOf(c.object, lay.model)
+                 : !ReadPreview(c.object, poster, lay.place)) {
         Fail("the place of the lay could not be read");
         return Cancel();
     }
@@ -334,6 +346,7 @@ sg::Verdict OnPieceActionPre(const sg::Call& c) {
     // A laid candle's body takes it up whatever the action; its menu offers the take alone.
     const int action = c.object && IsA(c.object, coop::laid_candle::kPieceClass) ? kActionTake : ActionParam(c, sAction);
     if ((action != kActionTake && action != kActionLay) || !c.object || !MustCancel()) return sg::Verdict::Run;
+    if (action == kActionLay && IsA(c.object, coop::laid_faucet::kPieceClass)) return sg::Verdict::Run;  // a faucet has none
     if (action == kActionLay) {   // the picker: the host alone changes a laid piece's picture
         ++g_counts.hints;
         Say(l10n::T("Take it up first, then choose the picture."));

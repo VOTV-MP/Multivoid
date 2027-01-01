@@ -107,10 +107,10 @@ std::string Text(const Point& p) {
 bool ForgeFixture(Fix& fx) {
     OnGameThread([&] {
         fx.fkAt = Near(100.f, 0.f);
-        fx.fk = SpawnFaucet(L"", fx.fkAt);
+        fx.fk = SpawnFaucet(fx.fkAt);
         // The faucet of the host's own hose, far from both players.
         fx.fk2At = Near(kFarCm, 0.f);
-        fx.fk2 = SpawnFaucet(L"", fx.fk2At);
+        fx.fk2 = SpawnFaucet(fx.fk2At);
         // A prop that is no sprinkler, with a key a sprinkler end can name. A bucket: its `upd()` takes no argument, so with
         // the judge off the hose's own call to a sprinkler's `upd()` lands there harmlessly.
         fx.box = SpawnProp(kBucketPath, Near(250.f, 80.f));
@@ -127,10 +127,7 @@ bool ForgeFixture(Fix& fx) {
 }
 
 bool ForgeCopyFaucet(const Fix& fx) {
-    std::wstring mine;
-    OnGameThread([&] { mine = SpawnFaucet(fx.fk2, fx.fk2At); });
-    if (mine != fx.fk2) return Invalid("this peer's faucet did not take the host's key");
-    // The host lays its hose on the faucet by its key: it must be findable here before the host does.
+    // The building lane brings it. The host lays its hose on the faucet by its key: it must be findable here before the host does.
     return UntilGame("the host's faucet in the object index here", kBoundSec, [&] { return Faucet(fx.fk2) != nullptr; });
 }
 
