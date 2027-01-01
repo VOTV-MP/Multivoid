@@ -93,7 +93,7 @@ bool g_left = false;        // HOST, return: slot 1 went before the power
 bool g_marked = false;      // HOST: the mark went behind what the reporting client is told
 int g_hinted = 0;           // HOST: ticks since all its hints were said, to 2
 uint32_t g_eid = 0;         // HOST: its dropper's element
-int g_stillAt = 0;          // CLIENT: its copy's offset at the last look, and the looks it has held it
+int g_stillAt = 0;          // HOST: its saucer's offset at the last look, and the looks it has held it
 int g_stillN = 0;
 
 void Next(int s) { g_step = s; g_stepMs = ::GetTickCount64(); }
@@ -134,6 +134,17 @@ Held Look() {
     return h;
 }
 int OffsetOf(void* dropper) { return static_cast<int>(D::SaucerOffset(dropper)); }
+// HOST: true once its saucer has held one place for kStillLooks looks; g_height is then that place.
+bool Still(const Held& h) {
+    if (!h.one) {
+        g_stillN = 0;
+        return false;
+    }
+    g_height = OffsetOf(h.one);
+    g_stillN = g_height == g_stillAt ? g_stillN + 1 : 0;
+    g_stillAt = g_height;
+    return g_stillN >= kStillLooks;
+}
 void Watch() {
     const int at = OffsetOf(Look().one);
     if (at > g_top) g_top = at;
@@ -211,21 +222,16 @@ std::string DownText(const int (&a)[6]) {
     return why;
 }
 
-// The host's part of the client's words, judged as they come: wrong droppers or hints fail the run at once. A saucer
-// seen stopped elsewhere than the host's may only have paused, so its height says INVALID. False while the client's
-// health is still to come back, or the verdict is said.
+// The host's part of the client's words, judged as they come: a copy that is wrong fails the run at once. False while the
+// client's health is still to come back, or the verdict is said.
 bool DownHolds(int (&a)[6]) {
     if (!Said(Line("down "), a, 6)) {
         Invalid("the client's lines did not come whole");
         return false;
     }
     const bool run = Mode() == Arm::Run;
-    if (!(a[0] == 1 && a[1] == 0 && a[3] == (run ? 3 : 1))) {
+    if (!(a[0] == 1 && a[1] == 0 && std::abs(a[2] - g_height) <= kSameCm && a[3] == (run ? 3 : 1))) {
         HostEnds(RV::Outcome::Fail, DownText(a));
-        return false;
-    }
-    if (!(std::abs(a[2] - g_height) <= kSameCm && std::abs(a[5] - a[2]) >= kMovedCm)) {
-        HostEnds(RV::Outcome::Invalid, DownText(a));
         return false;
     }
     if (a[4] >= static_cast<int>(kHealed) || Heard(Line("healed"))) return true;
@@ -269,14 +275,18 @@ void HostTick(coop::net::Session* s) {
     }
     case 3: {
         // The mark the client judges behind: once the host has said all its hints and a further tick has passed, so the
-        // lane has sent the power, and for a client that joins or returns once its join has closed.
+        // lane has sent the power, for a client that joins or returns once its join has closed, and then once the
+        // host's saucer has stood at one height. The mark carries that height.
         const int slot = Slot();
         if (g_hints >= 3 && g_hinted < 2) ++g_hinted;
         if (!g_marked && g_hinted >= 2 &&
             (Mode() == Arm::Run || (s->IsSlotWorldReady(slot) && coop::prop_snapshot::IsBracketClosed(slot) &&
-                                    !coop::join_window_baseline::IsLateWindowOpen(slot))))
-            g_marked = DM::SendToSlot(*s, slot, DM::Tag::kDropper, 1);
-        if (Heard(Line("unsettled"))) return Invalid("the client's saucer never settled");
+                                    !coop::join_window_baseline::IsLateWindowOpen(slot))) &&
+            LookDue() && Still(Look())) {
+            g_marked = DM::SendToSlot(*s, slot, DM::Tag::kDropper, static_cast<uint32_t>(g_height));
+            UE_LOGI("%shost: its saucer stands at %d -- marked (sent=%d)", kHead, g_height, g_marked ? 1 : 0);
+        }
+        if (Heard(Line("uncopied"))) return Invalid("the client never held a copy of the saucer");
         if (Heard(Line("unbled"))) return Invalid("the client's bleeding could not be staged");
         int a[6];
         if (!Heard(Line("down ")) || !DownHolds(a)) return;
@@ -303,37 +313,29 @@ void HostTick(coop::net::Session* s) {
     }
 }
 
-// CLIENT: true once its copy's saucer has held one place for kStillLooks looks; g_height is then that place.
-bool Still(const Held& h) {
-    if (!h.one) {
-        g_stillN = 0;
-        return false;
-    }
-    g_height = OffsetOf(h.one);
-    g_stillN = g_height == g_stillAt ? g_stillN + 1 : 0;
-    g_stillAt = g_height;
-    return g_stillN >= kStillLooks;
-}
 int Health() {
     float health = 0.f;
     V::Read(V::Field::Health, &health);
     return static_cast<int>(health);
 }
 
-// CLIENT, once the host's marker is behind what it was told: its copy's facts when its saucer has stopped, then whether
-// its health came back. Neither wait decides anything: past its bound the host says INVALID.
+// CLIENT, once the host's marker is behind what it was told: its copy's facts, read once, then whether its health came
+// back. Neither the wait for a copy nor for health decides anything: past its bound the host says INVALID.
 void DownTick(int after) {
     if (!LookDue()) return;
     Watch();
     if (g_step == 2) {
         const Held h = Look();
-        if (Still(h)) {
+        if (h.one) {
+            g_height = OffsetOf(h.one);
+            UE_LOGI("%sclient: the host's saucer stands at %d, this copy's at %d", kHead,
+                    static_cast<int>(DM::TokenAt(DM::Tag::kDropper, 0)), g_height);
             Tell(Line("down ") + std::to_string(h.copies) + " " + std::to_string(h.own) + " " + std::to_string(g_height) + " " +
                  std::to_string(g_hints) + " " + std::to_string(Health()) + " " + std::to_string(g_top));
             return Next(kHealStep);
         }
         if (InStep() > kSettleMs) {
-            Tell(Line("unsettled"));
+            Tell(Line("uncopied"));
             Next(kDone);
         }
         return;

@@ -9,8 +9,8 @@
 //     by the standing steps, not that the host's record outlived the leave: the joiner's function reads down and power
 //     from the saucer itself.
 // The dropper's graph runs at its own pace; the drill keeps missiles, pyramid and zombies off the host and spends them early.
-// The client judges behind a drill marker the host sends after what it was told, once its copy's saucer has stopped and
-// its health is back. Wrong droppers or hints FAIL; a saucer stopped elsewhere than the host's, or a bound, says INVALID.
+// The host marks after what it told, once its own saucer has stood at one height, which the mark carries; behind it the
+// client reads its copy once. A copy that is wrong (droppers, hints, height) FAILs; a bound says INVALID.
 // The host says `rig: VERDICT dropper ...`. Reds: dropper_red, and births_red=brings (a joiner's save bears its own saucer).
 #pragma once
 
