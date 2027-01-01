@@ -184,3 +184,8 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **A run that ends by closing the game** ([#524](https://github.com/VOTV-MP/Multivoid/pull/524), [#504](https://github.com/VOTV-MP/Multivoid/pull/504)). Kept: in a session a
   creature's catch is a revive, the super physgun stays a Sandbox item and a line says why, and both drills' steps. Changed: one table for both, a host alone keeps the game's own end, and the
   creature that clears the screen is stopped before it does.
+- **The Thunder Wisp's zap** ([#475](https://github.com/VOTV-MP/Multivoid/pull/475)): only the host's Wisp zaps, and a guest saw no beam and heard no thunder. Kept: the host sends each beam, and a guest's own draws without harm.
+  Changed: the zap's class is looked up again in each world, and the drill counts the host's beams in both arms.
+- **The shrimp ritual** ([#522](https://github.com/VOTV-MP/Multivoid/pull/522)): it ran on every machine for that machine's own player. Kept: the host's ritual answers the player nearest to it, and a guest's own no longer runs.
+  Added: a dead host beside the shrimp does not take it from a living guest.
+- **Wolfgang, the cave centipede** ([#569](https://github.com/VOTV-MP/Multivoid/pull/569)): each machine had its own. Kept: the host's stands on every screen with its young, its body pulled along by each guest's copy. Changed: its drill fails on events, not on a clock.
