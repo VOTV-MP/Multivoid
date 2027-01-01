@@ -8,6 +8,7 @@
 //             fall into the portal. The cues run the zone's own edges; the end gives the running event back and destroys
 //             the zone, bearing nothing (the host's reward crosses as a prop). The skulls in the sphere are held as the
 //             activation holds them. Once the portal stands the tick runs again and only damps.
+// A player's fall into the portal runs on that player's own machine; the host's zone does not end the puppet that falls.
 // Late join: at the joiner's world-ready the host sends the activation and the portal its zone has reached. Game thread.
 #pragma once
 

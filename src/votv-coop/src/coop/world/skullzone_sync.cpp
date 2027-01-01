@@ -6,10 +6,13 @@
 #include "coop/config/config_registry.h"  // skullzone_off, skullzone_join_off: the skull ritual drill's reds
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/death_revive.h"  // NoteSubLevelTravelRefused: the black screen of a fall cut short
 #include "coop/player/players_registry.h"
 
 #include "ue_wrap/actors/skullzone.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/engine/engine.h"
@@ -53,18 +56,35 @@ constexpr const char* kStateName[] = {"", "ritual activated", "portal opened", "
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchedTried = false;
 bool g_applying = false;    // CLIENT: the zone's own edges run for the host's cue
+ue_wrap::CachedObjRef g_zone;  // the zone the next four speak of
 bool g_rampSpent = false;   // CLIENT: the portal stands and the zone's tick only damps
-uint8_t g_hostState = 0;    // HOST: the state last sent this session, 0 none
+bool g_fell = false;        // this machine's own player fell into the portal
+uint8_t g_hostState = 0;    // HOST: the state last sent of this zone, 0 none
 uint8_t g_hereState = 0;    // CLIENT: the state the host's cues have run on this zone
 uint8_t g_owed = 0;         // CLIENT: the state a cue named while the zone was not here
 uint64_t g_owedUntil = 0;
-uint32_t g_sent = 0, g_ran = 0, g_refused = 0;
+uint32_t g_sent = 0, g_ran = 0, g_refused = 0, g_kept = 0;
 
 N::Session* Running() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     return s && s->running() ? s : nullptr;
 }
 bool IsClient() { N::Session* s = Running(); return s && s->role() == N::Role::Client; }
+
+// A world load stands a zone of its own, which begins from nothing. A dying zone keeps what was said of it.
+void SpeakOf(void* zone) {
+    if (!zone || g_zone.Is(zone) || !R::IsLive(zone)) return;
+    g_zone.Set(zone);
+    g_rampSpent = g_fell = false;
+    g_hostState = g_hereState = 0;
+}
+
+// The fall is a chain of waits on the zone itself: a black screen, then the trip, whose refusal clears it
+// (coop/player/run_end_travel). The zone's end cuts the chain, so the screen is cleared here.
+void ClearCutFall() {
+    if (g_fell) coop::death_revive::NoteSubLevelTravelRefused();
+    g_fell = false;
+}
 
 void Send(N::Session& s, void* zone, uint8_t state, int slot) {
     ue_wrap::FVector at{};
@@ -88,27 +108,40 @@ sg::Verdict Refuse() {
 
 // CLIENT: the zone here decides nothing; the host's cues run it. Once the portal stands here its tick only damps.
 sg::Verdict OnClientPre(const sg::Call& c) {
-    if (!IsClient() || g_applying || (c.tag == kTagTick && g_rampSpent)) return sg::Verdict::Run;
+    if (!IsClient() || g_applying) return sg::Verdict::Run;
+    SpeakOf(c.object);
+    if (c.tag == kTagTick && g_rampSpent) return sg::Verdict::Run;
     return Refuse();
 }
 
-// CLIENT: the fall into the portal is this player's own; anything else in it is the host's to take or end.
+// The fall into the portal is each player's own, on the player's own machine: the body ends whatever else comes in that is
+// no offering, so a puppet is kept from it on every peer. CLIENT: anything else in it is the host's to take or end.
 sg::Verdict OnFallPre(const sg::Call& c) {
-    if (!IsClient()) return sg::Verdict::Run;
+    if (!Running()) return sg::Verdict::Run;
     static R::ParamOffset sOther{L"OtherActor"};
     const int32_t off = sOther.Of(c.function);
     void* const other = off >= 0 && c.locals ? *reinterpret_cast<void* const*>(c.locals + off) : nullptr;
-    if (other && other == coop::players::Registry::Get().Local()) return sg::Verdict::Run;
-    return Refuse();
+    auto& players = coop::players::Registry::Get();
+    if (other && other == players.Local()) {
+        SpeakOf(c.object);
+        g_fell = true;
+        return sg::Verdict::Run;
+    }
+    if (IsClient()) return Refuse();
+    if (!other || !players.IsPuppetBody(other)) return sg::Verdict::Run;
+    if (++g_kept == 1) UE_LOGI("skullzone_sync: a guest's body came into the portal -- its fall is its own machine's");
+    return sg::Verdict::Cancel;
 }
 
 void OnHostPost(const sg::Call& c) {
     N::Session* const s = Running();
     if (!s || s->role() != N::Role::Host) return;
     const uint8_t state = c.tag == kTagBhole ? kPortal : c.tag == kTagSuccIn ? kClosing : c.tag == kTagFinish ? kEnded : kActive;
+    SpeakOf(c.object);
     if (state <= g_hostState) return;
     g_hostState = state;
     if (!s->connected()) return;   // a joiner takes it from SendJoin
+    if (state == kEnded) ClearCutFall();
     Send(*s, c.object, state, -1);
     UE_LOGI("skullzone_sync: the host's %s -- sent to every client", kStateName[state]);
 }
@@ -118,8 +151,10 @@ void OnHostPost(const sg::Call& c) {
 bool RunHere(uint8_t state) {
     void* const zone = SZ::Find();
     if (!zone) return false;
+    SpeakOf(zone);
     g_applying = true;
     if (state == kEnded) {
+        ClearCutFall();
         SZ::EndWithoutReward(zone);
     } else {
         if (g_hereState < kActive) {
@@ -198,11 +233,13 @@ void SendJoin(int slot) {
 }
 
 void OnDisconnect() {
-    if (g_sent || g_ran || g_refused)
-        UE_LOGI("skullzone_sync: session end -- cues sent %u, run here %u, own runs refused %u", g_sent, g_ran, g_refused);
-    g_sent = g_ran = g_refused = 0;
+    if (g_sent || g_ran || g_refused || g_kept)
+        UE_LOGI("skullzone_sync: session end -- cues sent %u, run here %u, own runs refused %u, guests' bodies kept %u", g_sent, g_ran,
+                g_refused, g_kept);
+    g_sent = g_ran = g_refused = g_kept = 0;
     g_hostState = g_hereState = g_owed = 0;
-    g_applying = g_rampSpent = false;
+    g_applying = g_rampSpent = g_fell = false;
+    g_zone.Reset();
 }
 
 }  // namespace coop::skullzone_sync

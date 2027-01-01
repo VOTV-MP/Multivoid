@@ -351,8 +351,8 @@ simulating `prop_sskull` in its sphere) is the host's (`coop/world/skullzone_syn
 portal, 206 its `succIn`, 207 the end of its void timeline): a client's zone tick, `Activate`, `bhole`, `succIn`, timeline
 finish and every fall into the portal but its own player's are cancelled, and the host's edges run the zone's own on each
 client. The skulls in its sphere are held as `Activate` holds them, after the portal its tick only damps, and on 207 it gives
-the running event back and is destroyed, bearing nothing: the host's reward crosses as a prop. The portal, its sound and the
-achievement are each player's own. A joiner is sent the activation and the portal the host's zone has reached, read off the
+the running event back and is destroyed, bearing nothing: the host's reward crosses as a prop. The portal, its sound, the
+achievement and the fall are each player's own, and the host's zone does not end a guest's body that falls. A joiner is sent the activation and the portal the host's zone has reached, read off the
 zone. The host's skulls' spiral crosses as their poses. Drill: `coop/dev/skullzone_drill` (`host`, `client`, `join`; reds
 `skullzone_off`, `skullzone_join_off`); its rig proof is owed `[?]`.
 
