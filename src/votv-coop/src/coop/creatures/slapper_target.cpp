@@ -8,8 +8,10 @@
 #include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/props/prop_drive_host.h"  // Coast: the host streams the thing's way back
 
 #include "ue_wrap/actors/arir_follower.h"
+#include "ue_wrap/actors/prop.h"  // IsDescendantOfProp
 #include "ue_wrap/actors/slapper_summoner.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -28,6 +30,7 @@ namespace {
 
 namespace AF = ue_wrap::arir_follower;
 namespace E  = ue_wrap::engine;
+namespace PD = coop::prop_drive_host;
 namespace R  = ue_wrap::reflection;
 namespace SP = coop::served_player;
 namespace SS = ue_wrap::slapper_summoner;
@@ -36,10 +39,13 @@ using ue_wrap::FVector;
 
 UE_FACT_FN(kRowSummonerTick, "slapper_target", L"slapperSummoner_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowSwing, "slapper_target", L"npc_arirFollower_C", L"playerSwing", Declared);
+UE_FACT_FN(kRowFinished, "slapper_target", L"arirSlapper_C", L"finished", Declared);
 constexpr int kSummonerTag = 0x534c5053;  // 'SLPS'
 constexpr int kSwingTag = 0x534c5057;     // 'SLPW'
+constexpr int kFinishedTag = 0x534c5046;  // 'SLPF'
 
 constexpr float kGateCm = 5000.f;  // how near the summoner's tick wants the camera it reads, to the thing or its start
+constexpr float kMovedCm = 100.f;  // a thing this far from where the tick found it was put back by the tick
 // A slapper's own reads: its target, where that player's camera is, how they move.
 constexpr uint8_t kSlapperSeams = SP::kPlayerPawn | SP::kPlayerCamera | SP::kPlayerCharacter;
 
@@ -50,12 +56,14 @@ struct Row {
     ue_wrap::CachedObjRef slapper;
     uint8_t slot = coop::players::kPeerIdHost;
 };
-std::vector<Row> g_rows;  // the slappers whose deed is known
+std::vector<Row> g_rows;  // the slappers of a deed
 
-// The summoner's tick in its body now: its component, and who took its thing.
+// The summoner's tick in its body now: its component, who took its thing, and the thing where the tick found it.
 struct Note {
     void*   component = nullptr;
     uint8_t thief = coop::players::kPeerIdHost;
+    void*   thing = nullptr;
+    FVector from{};
 };
 Note g_note;
 
@@ -97,10 +105,20 @@ void EndServe() {
     g_note = Note{};
 }
 
+bool HostWithGuests() {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    return s && s->running() && s->role() == coop::net::Role::Host && s->connected();
+}
+
+// The game puts a stolen thing back by a teleport, which reaches no other screen by itself: the host streams the move.
+void CarryBack(void* thing, const char* by) {
+    const bool streamed = PD::Coast(thing, "a stolen thing's way back");
+    UE_LOGI("slapper_target: %hs puts its thing back%hs", by, streamed ? "" : "; the move is not streamed");
+}
+
 sg::Verdict OnSummonerPre(const sg::Call& call) {
     EndServe();  // a tick whose POST was skipped
-    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running() || s->role() != coop::net::Role::Host || !s->connected()) return sg::Verdict::Run;
+    if (!HostWithGuests()) return sg::Verdict::Run;
     SS::State summoner{};
     FVector thing{};
     if (!SS::Read(call.object, summoner) || summoner.spawned) return sg::Verdict::Run;
@@ -109,11 +127,22 @@ sg::Verdict OnSummonerPre(const sg::Call& call) {
         return sg::Verdict::Run;
     const uint8_t thief = SP::NearestSlot(thing, &InThisWorld).value_or(coop::players::kPeerIdHost);
     ServeReader(call.object, thing, summoner.start);
-    g_note = Note{call.object, thief};
+    g_note = Note{call.object, thief, summoner.thing, thing};
     return sg::Verdict::Run;
 }
 
-void OnSummonerPost(const sg::Call& /*call*/) { EndServe(); }
+void OnSummonerPost(const sg::Call& /*call*/) {
+    FVector at{};
+    if (g_note.thing && E::TryGetActorLocation(g_note.thing, at) && Dist2(at, g_note.from) > kMovedCm * kMovedCm)
+        CarryBack(g_note.thing, "a summoner");
+    EndServe();
+}
+
+// `finished` moves the slapper's stolen thing back to its place within the call.
+void OnFinishedPost(const sg::Call& call) {
+    if (!HostWithGuests()) return;
+    if (void* const thing = AF::StolenThing(call.object)) CarryBack(thing, "a slapper");
+}
 
 // The slapper and the sub-pawn that walks its route read `slot`'s player. A seam that is not ready yet is asked again
 // by the next tick; false when one is refused for good.
@@ -152,6 +181,17 @@ void SayRefused() {
     UE_LOGE("slapper_target: a player-0 seam is refused -- a guest's slapper reads the host as its player");
 }
 
+// Whose deed a slapper born on `srcObj`'s run answers; none for a birth of no deed. A summoner's birth outside a noted
+// tick and a prop's own birth (the notepad's, the crate's) are the host's.
+std::optional<uint8_t> DeedOf(void* srcObj) {
+    if (srcObj && srcObj == g_note.component) return g_note.thief;
+    if (g_deed >= 0) return static_cast<uint8_t>(g_deed);
+    if (srcObj && (R::NameEquals(R::NameOf(R::ClassOf(srcObj)), L"slapperSummoner_C") ||
+                   ue_wrap::prop::IsDescendantOfProp(srcObj)))
+        return coop::players::kPeerIdHost;
+    return std::nullopt;
+}
+
 }  // namespace
 
 DeedScope::DeedScope(uint8_t slot) : outer_(g_deed) {
@@ -166,23 +206,25 @@ void Install(coop::net::Session* session) {
     s_watched = true;
     if (!sg::WatchName(kRowSummonerTick, kSummonerTag, &OnSummonerPre, &OnSummonerPost))
         UE_LOGE("slapper_target: the script gate refused the watch on slapperSummoner_C.ReceiveTick -- a guest's theft "
-                "is the host's deed, and brings a slapper only near the host");
+                "is the host's deed, a slapper only near the host; the thing goes back on the host alone");
     if (!sg::WatchName(kRowSwing, kSwingTag, &OnSwingPre, &OnSwingPost))
         UE_LOGW("slapper_target: the script gate refused the watch on npc_arirFollower_C.playerSwing -- the host's "
                 "swing at a guest's slapper is measured from that guest");
+    if (!sg::WatchName(kRowFinished, kFinishedTag, nullptr, &OnFinishedPost))
+        UE_LOGE("slapper_target: the script gate refused the watch on arirSlapper_C.finished -- a thing a slapper puts "
+                "back goes back on the host alone");
 }
 
 void OnBorn(void* slapper, void* srcObj) {
-    const uint8_t slot = srcObj && srcObj == g_note.component ? g_note.thief
-                         : g_deed >= 0                        ? static_cast<uint8_t>(g_deed)
-                                                              : coop::players::kPeerIdHost;
+    const std::optional<uint8_t> slot = DeedOf(srcObj);
+    if (!slot) return;
     Row row;
     row.slapper.Set(slapper);
-    row.slot = slot;
+    row.slot = *slot;
     g_rows.push_back(row);
     UE_LOGI("slapper_target: a slapper of %ls hunts slot %u",
-            srcObj ? R::ClassNameOf(srcObj).c_str() : L"nothing", static_cast<unsigned>(slot));
-    if (slot != coop::players::kPeerIdHost) ServeSlapper(slapper, slot);
+            srcObj ? R::ClassNameOf(srcObj).c_str() : L"nothing", static_cast<unsigned>(*slot));
+    if (*slot != coop::players::kPeerIdHost) ServeSlapper(slapper, *slot);
 }
 
 void Tick() {
@@ -212,8 +254,11 @@ void OnPeerLeft(uint8_t slot) {
     }
 }
 
-void OnDisconnect() {
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     EndServe();
+    g_deed = -1;
+    // The session lives on, and so do the host's slappers and their records; a leaver's went with OnPeerLeft.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
     g_rows.clear();
     g_session.store(nullptr, std::memory_order_release);
 }

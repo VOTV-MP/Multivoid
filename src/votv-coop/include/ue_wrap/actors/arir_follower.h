@@ -39,6 +39,9 @@ bool RunsGraph(void* actor);
 // no such property.
 bool ReadThrowingProp(void* follower, void*& prop);
 bool ReadSlapped(void* follower, bool& slapped);
+// `stolenThing`, the thing a slapper was born for, which its `finished` puts back; null when none, gone, or the class
+// has none.
+void* StolenThing(void* slapper);
 
 // The players within the rob pass's reach, in the order its own overlap answers them: the pass meets the first alone. At
 // most `maxOut`; how many were copied to `out`.

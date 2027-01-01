@@ -521,7 +521,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::broom_stroke::OnDisconnect();  // with no session the game's broom sweeps as written
     coop::verb_lanes::OnDisconnect(edge);  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
     coop::kerfus_lanes::OnDisconnect();  // and the Kerfus lanes' records and waiting states
-    coop::slapper_target::OnDisconnect();  // the slappers' records forgotten
+    coop::slapper_target::OnDisconnect(edge);  // the slappers' records; on LastPeerLeft the host's stay
     coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
     coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten
     coop::storm_target::OnDisconnect();
