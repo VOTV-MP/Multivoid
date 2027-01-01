@@ -7,7 +7,8 @@
 // proved at admission; a roll of the master's tick is one grunt per zone, a zone being the players within 100 m of one
 // another, made about one of them and chasing that one (coop/creatures/served_player), and the bonus grunt of a fourth
 // kill is one, in the zone whose turn it is; each kill sends the count and the track's end sends the end. A player who is
-// dead or on a visited map makes no zone and is not given guns until it stands again.
+// dead or on a visited map makes no zone and is not given guns until it stands again. With a second master run over the
+// first, the later one's end is the event's; a master gone without its end is ended for the guests with its last count.
 // CLIENT: the start spawns a copy of the master, which shows the count and plays the track. It rolls nothing, its guns are
 // refused at their births, and only the host's word ends it. The copy must stand before any of the guns' copies: such a gun
 // destroys itself at its begin play in a world with no master. So a joiner is told the start ahead of the prop snapshot;

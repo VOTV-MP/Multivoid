@@ -83,6 +83,7 @@ std::atomic<N::Session*> g_session{nullptr};
 bool g_watched = false;
 
 ue_wrap::CachedObjRef g_master;            // HOST: the running master
+int32_t g_lastScore = 0;                   // HOST: its count's last, for an end it does not run itself
 std::vector<std::string> g_given;          // HOST: the proved names that got this event's guns
 uint32_t g_done[PL::kMaxPeers] = {};       // HOST: the slot's generation the guns were decided for
 bool     g_inRoll = false;                 // HOST: the zones' own grunt rolls, run as they are
@@ -297,6 +298,7 @@ void RollZones(const N::Session& s, void* master, bool one) {
 sg::Verdict OnBeginPlayPre(const sg::Call& c) {
     if (!c.object || IsClient()) return sg::Verdict::Run;
     g_master.Set(c.object);
+    g_lastScore = 0;
     g_given.clear();
     std::memset(g_done, 0, sizeof(g_done));
     if (N::Session* const s = Hosting(); s && !Red("start")) {
@@ -334,21 +336,26 @@ sg::Verdict OnGruntBeginPlayPre(const sg::Call& c) {
     return sg::Verdict::Run;
 }
 
-sg::Verdict OnTrackEndPre(const sg::Call& c) {
-    if (IsClient()) return g_ending ? sg::Verdict::Run : sg::Verdict::Cancel;
-    const int32_t score = CountOf(CountWidget(c.object));
-    g_master.Reset();  // the grunts it breaks now are no kills
-    if (N::Session* const s = Hosting(); s && !Red("end")) {
+// The running event's end, told to every guest with its last score.
+void EndEvent(int32_t score) {
+    g_master.Reset();  // the grunts its end breaks are no kills
+    if (Hosting() && !Red("end")) {
         Send(kCueMadnessEnd, static_cast<float>(score));
         UE_LOGI("madness: the host's event ends at %d kill(s) -- sent", score);
     }
+}
+
+sg::Verdict OnTrackEndPre(const sg::Call& c) {
+    if (IsClient()) return g_ending ? sg::Verdict::Run : sg::Verdict::Cancel;
+    // A second master may run over the first: only the running one's end is the event's.
+    if (c.object == g_master.Raw()) EndEvent(CountOf(CountWidget(c.object)));
     return sg::Verdict::Run;
 }
 
 void OnAddCountPost(const sg::Call& c) {
-    N::Session* const s = Hosting();
-    if (!s || !g_master.Alive() || Red("score")) return;
-    Send(kCueMadnessScore, static_cast<float>(CountOf(c.object)));
+    if (!g_master.Alive() || c.object != CountWidget(g_master.Get())) return;
+    g_lastScore = CountOf(c.object);
+    if (Hosting() && !Red("score")) Send(kCueMadnessScore, static_cast<float>(g_lastScore));
 }
 
 void Watch() {
@@ -376,7 +383,8 @@ void Install(N::Session* session) {
 void Tick() {
     if (g_owedScore > 0 && g_copy.Alive()) ApplyScore();
     if (!g_master.Raw()) return;
-    if (!g_master.Alive()) return g_master.Reset();
+    // A master gone without its track's end, with the host's world replaced: the guests' copy is ended with it.
+    if (!g_master.Alive()) return EndEvent(g_lastScore);
     if (N::Session* const s = Hosting()) GiveGuns(*s);
 }
 
