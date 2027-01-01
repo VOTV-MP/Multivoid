@@ -43,7 +43,7 @@ constexpr float kSame = 0.01f;
 constexpr float kBesideCm = 350.f;  // inside the swing's hearing, outside the Ariral's own reach for a player
 constexpr float kFarCm = 4000.f;
 constexpr int   kBurst = 16;
-constexpr int   kBurstMost = 14;    // the queue's eight, the burst's four, and what a second gives back
+constexpr int   kBurstMost = 12;    // the queue's eight, the burst's two, and what a second or two give back
 
 float Value() {
     float v = NAN;

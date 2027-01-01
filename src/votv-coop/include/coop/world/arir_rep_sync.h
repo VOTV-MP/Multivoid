@@ -6,8 +6,8 @@
 // and the host's value is written in. One thing a client's own player does to it the host makes as its own: a swing
 // beside the following Ariral, which its own `playerSwing` answers with 2 off. A copy never hears a swing, so the client
 // names each Ariral it swung beside (AriralSwingAsk); the host judges the ask (a tool that swings in the sender's hand,
-// alive, the Ariral in its reach, a pace) and runs that Ariral's own playerSwing with the sender as its player
-// (coop/creatures/served_player).
+// alive, the Ariral in its reach, one swing a reload of that tool) and runs that Ariral's own playerSwing with the
+// sender as its player (coop/creatures/served_player).
 // Known limits, each the guest's alone before this lane too: a photo of the Ariral ship, a boar it kills, a firetank, a
 // night on the Ariral pillow (the host cannot see the feed that night rolls) and the cheat menu's plus or minus 5 do not
 // reach the shared number. Washing the Arirals' graffiti does: the host grants a guest's wash and destroys its own decal,

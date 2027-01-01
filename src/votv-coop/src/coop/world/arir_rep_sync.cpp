@@ -55,7 +55,8 @@ constexpr int kTagAttack = 0x41525253;
 
 constexpr float kRepMost = 100.f;     // addAriralRep's own clamp
 constexpr float kHearsCm = 500.f;     // playerSwing's own bound on its player
-constexpr N::IntentBudget kBudget{4.0f, 2.0f};  // a client's hits' own pace (coop/player/hit_intent)
+constexpr float kBurst = 2.0f;           // swings served at once before the tool's pace holds
+constexpr float kNoReloadPerSecond = 2.0f;  // the pace of a tool whose row gives no reload
 constexpr size_t kMaxPending = 8;
 
 N::Session* g_session = nullptr;
@@ -161,6 +162,13 @@ void Swung(int slot, const N::AriralSwingAskPayload& p) {
     UE_LOGI("arir_rep: HOST the Ariral %u heard slot %d's swing", p.elementId, slot);
 }
 
+// One swing a reload of the tool in the sender's hand, as that player's own game paces it.
+N::IntentBudget PaceOf(int slot) {
+    ue_wrap::weapon_catalog::Swing tool;
+    const bool read = ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(slot), tool) && tool.reload > 0.f;
+    return {kBurst, read ? 1.0f / tool.reload : kNoReloadPerSecond};
+}
+
 }  // namespace
 
 void Install(N::Session* session) {
@@ -176,7 +184,8 @@ void Install(N::Session* session) {
 void Tick() {
     if (!Is(N::Role::Host)) return;
     for (int slot = 1; slot < N::kMaxPeers; ++slot) {
-        g_queues[slot].Serve(kBudget, N::NowMs, [&](const N::AriralSwingAskPayload& p) {
+        if (g_queues[slot].empty()) continue;   // the hand is read only for a waiting swing
+        g_queues[slot].Serve(PaceOf(slot), N::NowMs, [&](const N::AriralSwingAskPayload& p) {
             Swung(slot, p);
             return N::Served::Done;
         });
@@ -205,12 +214,14 @@ bool OnCue(const N::EventCuePayload& p) {
 
 void OnSwingAsk(int senderSlot, const N::AriralSwingAskPayload& p) {
     if (!Is(N::Role::Host) || senderSlot < 1 || senderSlot >= N::kMaxPeers) return;
+    // Before anything is read: a flood must not pay the hand read per message.
+    if (g_queues[senderSlot].size() >= kMaxPending) return Refuse(senderSlot, "too many at once");
     if (!g_session->IsSlotWorldReady(senderSlot)) return Refuse(senderSlot, "the sender's world is not ready");
     // The hold the swing was made with is ahead of the ask on the one ordered lane, and may still wait for its own pacing.
     coop::hand_item::ApplyOwedNow(*g_session, static_cast<uint8_t>(senderSlot));
     if (Red("pace_off")) return Swung(senderSlot, p);
     N::AriralSwingAskPayload q = p;
-    if (!g_queues[senderSlot].Push(std::move(q), kMaxPending)) Refuse(senderSlot, "too many at once");
+    g_queues[senderSlot].Push(std::move(q), kMaxPending);  // room was checked above
 }
 
 void OnDisconnect() {

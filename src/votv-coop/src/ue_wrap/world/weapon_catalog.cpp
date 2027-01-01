@@ -73,6 +73,7 @@ void Build() {
     const int32_t offAttack  = R::FindPropertyOffsetByPrefix(rowStruct, L"attack_");
     const int32_t offMult    = R::FindPropertyOffsetByPrefix(rowStruct, L"matEffDmg_");
     const int32_t offLength  = R::FindPropertyOffsetByPrefix(rowStruct, L"length_");
+    const int32_t offReload  = R::FindPropertyOffsetByPrefix(rowStruct, L"reload_");
     if (offDamage < 0 || offMontage < 0 || offAttack < 0 || offMult < 0) {
         UE_LOGE("weapon_catalog: row struct members did not resolve (damage@%d montage@%d attack@%d "
                 "matEffDmg@%d) -- catalog INVALID", offDamage, offMontage, offAttack, offMult);
@@ -104,6 +105,8 @@ void Build() {
         if (!std::isfinite(sw.maxDamage)) sw.maxDamage = std::numeric_limits<float>::max();
         if (offLength >= 0) sw.length = *reinterpret_cast<const float*>(ref.row + offLength);
         if (!std::isfinite(sw.length) || sw.length < 0.f) sw.length = 0.f;
+        if (offReload >= 0) sw.reload = *reinterpret_cast<const float*>(ref.row + offReload);
+        if (!std::isfinite(sw.reload) || sw.reload < 0.f) sw.reload = 0.f;
         if (sw.canSwing) {
             ++swings;
             if (swingList.size() < 600) {
