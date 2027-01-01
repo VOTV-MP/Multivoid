@@ -75,6 +75,7 @@ bool g_grabObserverInstalled = false;  // InpActEvt_use PRE registration latch (
 // press-less state and hit the deny. Armed by every cancelled press seam, consumed by the next
 // release. Game thread only.
 bool g_cancelPairedUseRelease = false;
+bool g_cancelPairedFireRelease = false;   // the fire key's own pairing: set by each press, consumed by its release
 
 // The client-grab interceptor on the use input. A chip-pile grab is the use press, whose
 // handler calls the looked-at actor's grab (spawn a clump, pick it up, destroy the pile)
@@ -234,35 +235,55 @@ static bool OnPileUseIntercept(void* self, void* /*params*/) {
     return false;  // HOST: never cancel -- the native grab must run
 }
 
-// The left-button hard-throw bridge. The native throw input is the fire event, which throws
-// the held prop with a camera-directed velocity, a separate input from use, which grabs and
-// drops. The client holds no clump of its own -- the one it sees is a host-driven mirror -- so
-// the native fire finds nothing to throw and no-ops. Here, while carrying a clump, a fire press requests a
-// hard throw with the client's instantaneous camera forward, and the host applies the native
-// velocity formula with the real clump mass. The native fire is left to run, since it no-ops.
-// Client only; the host throws natively.
-static void OnFirePre(void* self, void* /*function*/, void* /*params*/) {
-    if (!self) return;
-    auto* s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->connected()) return;
-    if (s->role() == coop::net::Role::Host) return;          // the host throws natively; this is the client bridge
-    const coop::element::ElementId carry = coop::trash_channel::ClientCarryEid();
-    if (carry == coop::element::kInvalidId) return;          // not carrying a clump -> let native fire do its thing
-    if (!coop::remote_prop::ResolveLiveActorByEid(static_cast<uint32_t>(carry))) {  // stale toggle -> clear + let native run
-        coop::trash_channel::ClearClientCarry(static_cast<uint32_t>(carry));
-        return;
-    }
-    // The client's instantaneous camera-forward unit vector, the same derivation as the grab cone;
-    // the native throw is camera-directed, so this is the authoritative aim.
+// The camera's forward unit vector now, derived as the grab cone's: the aim a hard throw sends.
+static ue_wrap::FVector CameraForward() {
     const ue_wrap::FRotator camRot = ue_wrap::engine::GetCameraRotation();
     const float d2r = 3.14159265f / 180.f;
     const float yaw = camRot.Yaw * d2r, pitch = camRot.Pitch * d2r;
     const float cp = std::cos(pitch);
-    const ue_wrap::FVector camFwd{ cp * std::cos(yaw), cp * std::sin(yaw), std::sin(pitch) };
+    return ue_wrap::FVector{ cp * std::cos(yaw), cp * std::sin(yaw), std::sin(pitch) };
+}
+
+// The left-button hard-throw bridge, client only; the host throws natively. The fire event is an input of its own, apart
+// from use. A client carries nothing in its own grip, which is on the host's puppet, so its native fire would go on to the
+// thing in its hand and use it: a press that sends a throw is cancelled, and the host applies the game's velocity with
+// the real mass. A cancelled press has its release cancelled too. Any other edge runs native.
+
+// Asks the host to throw the carried clump. True when this edge did: none carried, or a carry whose mirror is gone
+// (cleared here), leaves the native fire to run.
+static bool ThrowCarriedClump(coop::net::Session& s) {
+    const coop::element::ElementId carry = coop::trash_channel::ClientCarryEid();
+    if (carry == coop::element::kInvalidId) return false;
+    if (!coop::remote_prop::ResolveLiveActorByEid(static_cast<uint32_t>(carry))) {
+        coop::trash_channel::ClearClientCarry(static_cast<uint32_t>(carry));
+        return false;
+    }
+    const ue_wrap::FVector camFwd = CameraForward();
     UE_LOGI("[THROW-INTENT] CLIENT LMB(fire) while carrying eid=%u -> requesting NATIVE hard-throw from host "
             "(camFwd=%.2f,%.2f,%.2f)", static_cast<unsigned>(carry), camFwd.X, camFwd.Y, camFwd.Z);
-    coop::trash_channel::SendThrowIntent(*s, static_cast<uint32_t>(carry),
-                                         coop::net::throw_mode::kHardThrow, camFwd);
+    coop::trash_channel::SendThrowIntent(s, static_cast<uint32_t>(carry), coop::net::throw_mode::kHardThrow, camFwd);
+    return true;
+}
+
+static bool OnFirePressIntercept(void* self, void* /*params*/) {
+    auto* s = g_session.load(std::memory_order_acquire);
+    bool cancel = false;
+    if (self && s && s->connected() && s->role() != coop::net::Role::Host)
+        cancel = ThrowCarriedClump(*s);
+    g_cancelPairedFireRelease = cancel;
+    return cancel;
+}
+
+// A clump whose carry began between a native press and this release is thrown on the release, which runs native too: it only
+// lowers what the press raised (input_fire, the click timer) and uses nothing.
+static bool OnFireReleaseIntercept(void* self, void* /*params*/) {
+    if (g_cancelPairedFireRelease) {
+        g_cancelPairedFireRelease = false;
+        return true;
+    }
+    auto* s = g_session.load(std::memory_order_acquire);
+    if (self && s && s->connected() && s->role() != coop::net::Role::Host) ThrowCarriedClump(*s);
+    return false;
 }
 
 }  // namespace
@@ -301,16 +322,15 @@ void Install(coop::net::Session* session) {
             "on ALL its seams incl. its OWN release -> no 'EHHH' on grab OR drop",
             denySeams);
 
-    // The hard-throw bridge observes both fire handlers, press and release: the carry gate and the
-    // intent's optimistic carry-clear mean only the edge that finds a live carry acts.
-    // Best-effort.
-    int fireObs = 0;
-    for (const ue_wrap::facts::Function* fireRow : { &kRowFireEvt58, &kRowFireEvt59 }) {
-        const ue_wrap::facts::Resolved ff = ue_wrap::facts::Resolve(*fireRow);
-        if (ff && GT::RegisterPreObserver(ff, &OnFirePre)) ++fireObs;
-    }
-    UE_LOGI("trash_use_intercept: LMB hard-throw observer installed on %d/2 InpActEvt_fire handler(s) "
-            "(client routes LMB-while-carrying -> native camera-driven ThrowIntent)", fireObs);
+    // The hard-throw bridge takes both fire handlers, press and release. Best-effort.
+    int fireSeams = 0;
+    if (const ue_wrap::facts::Resolved uf58 = ue_wrap::facts::Resolve(kRowFireEvt58))
+        if (GT::RegisterInterceptor(uf58, &OnFirePressIntercept)) ++fireSeams;
+    if (const ue_wrap::facts::Resolved uf59 = ue_wrap::facts::Resolve(kRowFireEvt59))
+        if (GT::RegisterInterceptor(uf59, &OnFireReleaseIntercept)) ++fireSeams;
+    UE_LOGI("trash_use_intercept: LMB hard-throw interceptor installed on %d/2 InpActEvt_fire handler(s) "
+            "(client routes LMB-while-carrying -> native camera-driven ThrowIntent, the native fire cancelled)",
+            fireSeams);
 }
 
 void OnDisconnect() {
@@ -318,6 +338,7 @@ void OnDisconnect() {
     // Session teardown resets the gesture latch: a press cancelled just before the disconnect must
     // not eat a release in the next session.
     g_cancelPairedUseRelease = false;
+    g_cancelPairedFireRelease = false;
 }
 
 }  // namespace coop::trash_use_intercept

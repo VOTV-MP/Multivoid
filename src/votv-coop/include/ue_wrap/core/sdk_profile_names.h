@@ -504,8 +504,8 @@ inline constexpr const wchar_t* AddImpulseFn                           = L"AddIm
 // renumber it).
 inline constexpr const wchar_t* MainPlayerUseInputEventFn    = L"InpActEvt_use_K2Node_InputActionEvent_41";
 // The LMB (fire) action: the native throw-when-holding seam (InpActEvt_fire -> throwHoldingProp),
-// separate from use/E. Two handlers (_58 press, _59 release); the client registers both and gates
-// on ClientCarryEid so only the edge that finds a live carry acts.
+// separate from use/E. Two handlers (_58 press, _59 release); the client intercepts both, and cancels
+// a press that sends a carry's throw, with its release.
 inline constexpr const wchar_t* MainPlayerFireInputEventFn58 = L"InpActEvt_fire_K2Node_InputActionEvent_58";
 inline constexpr const wchar_t* MainPlayerFireInputEventFn59 = L"InpActEvt_fire_K2Node_InputActionEvent_59";
 // ULightComponent::SetIntensity(float) (Engine.hpp:13551), inherited by USpotLightComponent: the
