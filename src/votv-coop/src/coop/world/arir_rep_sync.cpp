@@ -166,12 +166,11 @@ void Refuse(int slot, const char* why) {
 }
 
 // A sender that is alive and stands on this map: its puppet's own height says the last too.
-bool OnThisMap(int slot) {
+bool OnThisMap(int slot, ue_wrap::FVector& at) {
     PL::Registry& reg = PL::Registry::Get();
     if (reg.LifeOf(static_cast<uint8_t>(slot)) != PL::PuppetLife::Alive || coop::level_visit::SlotBelow(slot)) return false;
     coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
     void* const puppet = rp && rp->HasPose() ? rp->GetActor() : nullptr;
-    ue_wrap::FVector at{};
     return puppet && ue_wrap::engine::TryGetActorLocation(puppet, at) && at.Z >= coop::level_visit::kVisitFloorZ;
 }
 
@@ -180,7 +179,8 @@ void Swung(int slot) {
     ue_wrap::weapon_catalog::Swing tool;
     const char* why = nullptr;
     if (!coop::hit_judge::SwingReady(slot, tool, why) && !Red("hand_off")) return Refuse(slot, why);
-    if (!OnThisMap(slot)) return Refuse(slot, "the sender is not alive on this map");
+    ue_wrap::FVector from{};
+    if (!OnThisMap(slot, from)) return Refuse(slot, "the sender is not alive on this map");
     const EL::IntentTarget target = EL::IntentTarget::ForClientIntent(*g_session, static_cast<uint8_t>(slot), kHearsCm);
     std::vector<EL::Npc*> npcs;
     EL::NpcMirrors().Snapshot(npcs);
@@ -188,7 +188,11 @@ void Swung(int slot) {
     why = "no following Ariral in reach";
     for (EL::Npc* const npc : npcs) {
         void* const actor = npc ? npc->LiveActor() : nullptr;
-        if (!actor || !AF::RunsGraph(actor)) continue;
+        ue_wrap::FVector at{};
+        if (!actor || !AF::RunsGraph(actor) || !ue_wrap::engine::TryGetActorLocation(actor, at)) continue;
+        // The game's Ariral answers a player within its 500 cm; no other is asked of the authority.
+        const float x = at.X - from.X, y = at.Y - from.Y, z = at.Z - from.Z;
+        if (x * x + y * y + z * z > kHearsCm * kHearsCm && !Red("reach_off")) continue;
         const EL::IntentSubject subject = target.Authorize(actor);
         if (!subject && !(subject.outcome == EL::IntentOutcome::OutOfReach && Red("reach_off"))) continue;
         if (!SP::Serve(actor, static_cast<uint8_t>(slot), SP::kPlayerPawn)) {
@@ -202,10 +206,10 @@ void Swung(int slot) {
             continue;
         }
         ++heard;
-        UE_LOGI("arir_rep: HOST the Ariral %u heard slot %d's swing", npc->GetId(), slot);
     }
     if (!heard) return Refuse(slot, why);
     ++g_counts.swings;
+    UE_LOGI("arir_rep: HOST slot %d's swing was heard by %d Ariral", slot, heard);
 }
 
 // One swing a reload of the tool in the sender's hand, as that player's own game paces it.
