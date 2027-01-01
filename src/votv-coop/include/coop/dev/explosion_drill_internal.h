@@ -40,7 +40,8 @@ constexpr int   kPapers = 4;
 enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHost, SourceClient, SourceShots,
                            FuseClient, RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
                            RequestHandPoop, RequestHandSoap, RequestPipe, RequestSelf, RequestThrown, RequestSwitch,
-                           RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid };
+                           RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid,
+                           RequestHandRifle, RequestHandLemonade };
 inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient || a == Arm::SourceShots; }
 inline bool IsRequest(Arm a) { return a >= Arm::RequestRocket; }
 

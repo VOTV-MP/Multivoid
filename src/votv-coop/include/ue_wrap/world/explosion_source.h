@@ -7,11 +7,12 @@
 
 namespace ue_wrap::explosion_source {
 
-// Eight classes that spawn an explosion_C of their own.
-enum class Kind : uint8_t { None, Rocket, Sticky, Grenade, Pipebomb, Player, PoopGrenade, SoapGrenade, Desk };
+// Ten classes that spawn an explosion_C of their own.
+enum class Kind : uint8_t { None, Rocket, Sticky, Grenade, Pipebomb, Player, PoopGrenade, SoapGrenade, Desk, Rifle,
+                            Lemonade };
 
 // prop_rocket_C, prop_stickybomb_C, prop_grenade_C, prop_pipebomb_C, mainPlayer_C, prop_grenade_poop_C,
-// prop_grenade_soap_C, analogDScreenTest_C; null for None.
+// prop_grenade_soap_C, analogDScreenTest_C, prop_rifle_C, prop_lemonade_C; null for None.
 const wchar_t* ClassName(Kind k);
 
 // The kind whose class is exactly `cls`, never a subclass (prop_moabRocket_C derives from prop_rocket_C and is not

@@ -17,9 +17,12 @@ namespace coop::explosion_recipe {
 enum class RequestKind : uint8_t { Projectile = 1, Hand = 2, Self = 3, Atv = 4 };
 
 // srcClass: 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade,
-// 8 the signal desk; anything else maps to None.
+// 8 the signal desk, 9 rifle, 10 lemonade; anything else maps to None.
 ue_wrap::explosion_source::Kind KindOfSrcClass(uint8_t srcClass);
 uint8_t SrcClassOf(ue_wrap::explosion_source::Kind k);
+
+// A source that blasts in the hand of the player who holds it: what a Hand request may name.
+bool IsHandSource(ue_wrap::explosion_source::Kind k);
 
 // A finite level clamped to [0, 200]: the game adds up to 15 a drink with no cap. A non-finite level is
 // refused before it gets here.

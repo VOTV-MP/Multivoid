@@ -45,7 +45,7 @@ constexpr float     kUp = 100000.f;   // request_expiry's aim: straight up
 constexpr float     kExpiryLifeS = 1.f;  // request_expiry: the rocket's lifespan from its tracking
 
 // How the arm causes its explosion.
-enum class Flow : uint8_t { Rocket, Sticky, Stickies, StickiesSwitch, Hand, Thrown, Self, Switch, Expiry };
+enum class Flow : uint8_t { Rocket, Sticky, Stickies, StickiesSwitch, Hand, HandPress, Thrown, Self, Switch, Expiry };
 
 struct Spec {
     const char* name;
@@ -64,6 +64,9 @@ constexpr Spec kSpecs[] = {
     {"request_hand", Arm::RequestHand, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
     {"request_hand_poop", Arm::RequestHandPoop, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
     {"request_hand_soap", Arm::RequestHandSoap, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
+    {"request_hand_lemonade", Arm::RequestHandLemonade, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
+    // The rifle has no fuse: it blasts at the press of the fire key.
+    {"request_hand_rifle", Arm::RequestHandRifle, Flow::HandPress, {0, {0, 1, 0}, 1, 1, 0}},
     {"request_pipe", Arm::RequestPipe, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
     {"request_self", Arm::RequestSelf, Flow::Self, {0, {0, 0, 1}, 1, 1, 0}},
     // The control: a thrown grenade is the host's own prop, so the request lane changes nothing on that path.
@@ -87,7 +90,16 @@ const Spec* SpecOf(Arm arm) {
 
 constexpr const char* kSentNames[3] = {"requestsSent[projectile]", "requestsSent[hand]", "requestsSent[self]"};
 
-// The leg the arm acts through: the walk's own definitions, and the two grenades that derive from the walk's.
+LegDef HandLeg(const char* name, const wchar_t* row, const wchar_t* cls, const wchar_t* path) {
+    LegDef d = *LegOf(Kind::Grenade);
+    d.name = name;
+    d.row = row;
+    d.cls = cls;
+    d.path = path;
+    return d;
+}
+
+// The leg the arm acts through: the walk's own definitions, and the hand items that are walked as its grenade is.
 LegDef LegFor(Arm arm) {
     LegDef d{};
     switch (arm) {
@@ -108,19 +120,15 @@ LegDef LegFor(Arm arm) {
         d.path = coop::dev::drill_hand::kRapidPath;
         return d;
     case Arm::RequestHandPoop:
-        d = *LegOf(Kind::Grenade);
-        d.name = "grenade_poop";
-        d.row = L"grenade_poop";
-        d.cls = L"prop_grenade_poop_C";
-        d.path = L"/Game/objects/prop_grenade_poop.prop_grenade_poop_C";
-        return d;
+        return HandLeg("grenade_poop", L"grenade_poop", L"prop_grenade_poop_C",
+                       L"/Game/objects/prop_grenade_poop.prop_grenade_poop_C");
     case Arm::RequestHandSoap:
-        d = *LegOf(Kind::Grenade);
-        d.name = "grenade_soap";
-        d.row = L"grenade_soap";
-        d.cls = L"prop_grenade_soap_C";
-        d.path = L"/Game/objects/prop_grenade_soap.prop_grenade_soap_C";
-        return d;
+        return HandLeg("grenade_soap", L"grenade_soap", L"prop_grenade_soap_C",
+                       L"/Game/objects/prop_grenade_soap.prop_grenade_soap_C");
+    case Arm::RequestHandLemonade:
+        return HandLeg("lemonade", L"lemonade", L"prop_lemonade_C", L"/Game/objects/prop_lemonade.prop_lemonade_C");
+    case Arm::RequestHandRifle:
+        return HandLeg("rifle", L"rifle", L"prop_rifle_C", L"/Game/objects/prop_rifle.prop_rifle_C");
     default: return *LegOf(Kind::Grenade);  // request_hand, request_thrown
     }
 }
@@ -226,7 +234,7 @@ void Held(const Spec& sp, const LegDef& d, void* player) {
                            coop::hand_item::HeldClassIs(coop::players::Registry::Get().LocalPeerId(), d.cls);
     if (HeldOf(player, d.cls) && announced) {
         if (sp.flow == Flow::Switch) return Shoot(d, player);
-        return Enter(sp.flow == Flow::Hand ? LStep::Act : LStep::Aim);
+        return Enter(sp.flow == Flow::Hand || sp.flow == Flow::HandPress ? LStep::Act : LStep::Aim);
     }
     if (!Late(kStepBound)) return;
     std::snprintf(g_src.r.skipText, sizeof(g_src.r.skipText),
@@ -261,6 +269,13 @@ void ActStep(const Spec& sp, const LegDef& d, void* player) {
         }
         ++q.swaps;  // the launcher taken: Held fires it
         return BeginItem(d);
+    case Flow::HandPress: {
+        if (!ReGuard()) return;
+        void* held = HeldOf(player, d.cls);
+        if (!held || !CallHandVerb(held, player, L"playerHandUse_LMB")) return Skip("playerHandUse_LMB did not run");
+        Edge(q.actAt);
+        return Enter(LStep::Birth);
+    }
     default: return Shoot(d, player);
     }
 }
@@ -362,6 +377,9 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0, const
     Compare(m, "shotsSent", h.reportsSent - h0.reportsSent, w.shots);
     Compare(m, "dissolved", dissolved, w.born < 0 ? dissolved : static_cast<uint64_t>(w.born));
     Compare(m, "applied", applied, w.blasts);
+    // The ask goes out inside the birth, so a held item's blast dissolved with no ask sent is lost for good.
+    if ((sp.flow == Flow::Hand || sp.flow == Flow::HandPress) && dissolved > 0 && sent == 0)
+        return Fail(sp, Miss{"the blast was dissolved and not asked of the host: requestsSent[hand]", 0, 1, false});
     // The counters the arm does not use stay at 0: a fire body that lost its post, a message the outbox dropped (a shot the
     // hand never announced among them), a request that could not leave, a projectile that blasted with no shot.
     Compare(m, "bodiesOrphaned", h.orphaned - h0.orphaned, 0);

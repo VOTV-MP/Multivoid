@@ -82,8 +82,7 @@ bool RequestWellFormed(const coop::net::ExplosionRequestPayload& p) {
             return (src == XS::Kind::Rocket || src == XS::Kind::Sticky) && p.shotId != 0 &&
                    p.shotId <= kMaxShotId && p.pillLevel == 0.0f;
         case RC::RequestKind::Hand:
-            return (src == XS::Kind::Grenade || src == XS::Kind::Pipebomb || src == XS::Kind::PoopGrenade ||
-                    src == XS::Kind::SoapGrenade) && p.shotId == 0 && p.pillLevel == 0.0f;
+            return RC::IsHandSource(src) && p.shotId == 0 && p.pillLevel == 0.0f;
         case RC::RequestKind::Self:
             return (src == XS::Kind::Player || (src == XS::Kind::Desk && p.pillLevel == 0.0f)) && p.shotId == 0 &&
                    Zero3(p.loc);

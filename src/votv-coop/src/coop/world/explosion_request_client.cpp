@@ -10,6 +10,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/hand_blast_red.h"  // [dev] the request arms' reds
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
@@ -124,6 +125,9 @@ void OnClientBirth(void* sourceObject, void* /*explosionActor*/) {
         case XS::Kind::Pipebomb:
         case XS::Kind::PoopGrenade:
         case XS::Kind::SoapGrenade:
+        case XS::Kind::Rifle:
+        case XS::Kind::Lemonade:
+            if (coop::dev::hand_blast_red::Is(coop::dev::hand_blast_red::Red::Ask)) return;  // [dev] red ask
             if (!coop::hand_item::IsLocalHandViewActor(sourceObject)) return;
             rk = RC::RequestKind::Hand;
             break;

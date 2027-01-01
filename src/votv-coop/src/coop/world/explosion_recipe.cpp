@@ -40,6 +40,8 @@ Kind KindOfSrcClass(uint8_t srcClass) {
         case 6: return Kind::PoopGrenade;
         case 7: return Kind::SoapGrenade;
         case 8: return Kind::Desk;
+        case 9: return Kind::Rifle;
+        case 10: return Kind::Lemonade;
         default: return Kind::None;
     }
 }
@@ -54,9 +56,28 @@ uint8_t SrcClassOf(Kind k) {
         case Kind::PoopGrenade: return 6;
         case Kind::SoapGrenade: return 7;
         case Kind::Desk:        return 8;
+        case Kind::Rifle:       return 9;
+        case Kind::Lemonade:    return 10;
         case Kind::None:        break;
     }
     return 0;
+}
+
+bool IsHandSource(Kind k) {
+    switch (k) {
+        case Kind::Grenade:
+        case Kind::Pipebomb:
+        case Kind::PoopGrenade:
+        case Kind::SoapGrenade:
+        case Kind::Rifle:
+        case Kind::Lemonade: return true;
+        case Kind::Rocket:
+        case Kind::Sticky:
+        case Kind::Player:
+        case Kind::Desk:
+        case Kind::None: break;
+    }
+    return false;
 }
 
 float ClampLevel(float pillLevel) {
@@ -79,6 +100,10 @@ void RecipeFor(Kind k, float clampedLevel, ue_wrap::explosion::Params& out, floa
             Over(out, 1000.0f, 5.0f, 200.0f);
             scale[0] = scale[1] = scale[2] = 0.5f;
             break;
+        case Kind::Lemonade:
+            out.fireStrength = 30.0f;
+            out.fireFuel     = 1.0f;
+            break;
         case Kind::Player: {
             const float t = clampedLevel / 100.0f;
             Over(out, Lerp(2500.0f, 5000.0f, t), Lerp(10.0f, 25.0f, t), 1000.0f);
@@ -87,6 +112,7 @@ void RecipeFor(Kind k, float clampedLevel, ue_wrap::explosion::Params& out, floa
             scale[0] = scale[1] = scale[2] = Lerp(0.2f, 1.0f, t);
             break;
         }
+        case Kind::Rifle:  // explosion_C's own defaults
         case Kind::None: break;
     }
 }
