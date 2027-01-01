@@ -69,7 +69,7 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
       coop::arir_rep_sync::Tick(); coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); coop::zero_gravity::Tick();
-      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); coop::locker_contents_sync::Tick(); coop::alien_dropper_sync::Tick(); }  // the events' lanes: the reputation's swings, the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair, the lockers, the horde's saucer
+      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); coop::alien_dropper_sync::Tick(); }  // the events' lanes: the reputation's swings, the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair, the horde's saucer
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:wisp_zap_sync"};

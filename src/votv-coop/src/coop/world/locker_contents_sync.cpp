@@ -12,6 +12,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld
+#include "coop/world/event_cue_sync.h"  // SendTo
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/component_calls.h"
@@ -21,11 +22,10 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/types.h"
+#include "ue_wrap/devices/door_box.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/world_instances.h"
-
-#include <windows.h>
 
 #include <algorithm>
 #include <cstdint>
@@ -35,9 +35,10 @@
 namespace coop::locker_contents_sync {
 namespace {
 
-namespace N = coop::net;
-namespace R = ue_wrap::reflection;
-namespace E = ue_wrap::engine;
+namespace DB = ue_wrap::door_box;
+namespace N  = coop::net;
+namespace R  = ue_wrap::reflection;
+namespace E  = ue_wrap::engine;
 namespace WI = ue_wrap::world_instances;
 namespace sg = ue_wrap::script_gate;
 using ue_wrap::CachedObjRef;
@@ -47,32 +48,23 @@ constexpr const wchar_t* kLockers[] = {L"locker_C", L"locker_personal_C", L"lock
 constexpr const wchar_t* kCorpse = L"lockerCorpse_C";
 constexpr const wchar_t* kScare = L"lockerguy_C";
 UE_FACT_FN(kRowTickerLockerhead, "locker_contents_sync", L"mainGamemode_C", L"ticker_lockerhead", Declared);
-constexpr int kTag = 0x4C4B4852;           // 'LKHR'
+UE_FACT_FN(kRowOpen, "locker_contents_sync", nullptr, L"open", AnyClass);  // the locker's, picked by the call's object
+UE_FACT_FN(kRowCorpseBorn, "locker_contents_sync", L"lockerCorpse_C", L"ReceiveBeginPlay", Declared);
+constexpr int kTagDice = 0x4C4B4852;       // 'LKHR'
+constexpr int kTagOpen = 0x4C4B4F50;       // 'LKOP'
+constexpr int kTagCorpse = 0x4C4B4350;     // 'LKCP'
 constexpr float kSameCm = 10.f;            // a cue's locker stands within this of its place
-constexpr uint64_t kLookEveryMs = 250;
-constexpr uint64_t kWaitMs = 30000;        // a cue waits this long for its locker to be in the world
-constexpr uint64_t kDoorFirstMs = 2000;    // a spent head waits this long for the door's own word, which spends it here too
 
 N::Session* g_session = nullptr;
-uint64_t g_nextLook = 0;
 bool g_watchTried = false;
-
-struct Held {
-    CachedObjRef actor;
-    FVector at{};
-};
-std::vector<Held> g_heads, g_corpses;   // HOST: what the clients have been told
-
-struct Word {
-    uint32_t cue;
-    FVector at;
-    uint64_t due;     // not before
-    uint64_t until;   // dropped after
-};
-std::vector<Word> g_words;   // CLIENT
 bool g_listed = false;       // CLIENT: the host's list for the announced world has started
+std::vector<void*> g_headsBeforeDice;   // HOST: from the dice's start to its end, one call on the game thread
+CachedObjRef g_opening;      // HOST: the locker whose opening began with a head in it
 
 bool Is(N::Role role) { return g_session && g_session->running() && g_session->role() == role; }
+
+// A host with nobody to tell does nothing: the world it holds is read again at each join.
+bool HostTells() { return Is(N::Role::Host) && g_session->connected(); }
 
 // [dev] locker_drill=red: the host's words are dropped, as before the lane was written.
 bool Struck() {
@@ -96,10 +88,8 @@ void SetHead(void* locker, bool on) {
 }
 
 bool Opened(void* locker) {
-    int32_t off = -1;
-    uint8_t mask = 0;
-    return R::FindBoolProperty(R::ClassOf(locker), L"opened", off, mask) && off >= 0 &&
-           (static_cast<const uint8_t*>(locker)[off] & mask) != 0;
+    bool open = false;
+    return DB::TryReadOpened(locker, open) && open;
 }
 
 float Apart2(const FVector& a, const FVector& b) {
@@ -127,60 +117,70 @@ void* LockerAt(const FVector& at) {
 
 // ---- the host ----
 
-void Send(uint32_t cue, const FVector& at, int slot, int skip) {
+void Send(uint32_t cue, const FVector& at, int slot) {
     N::EventCuePayload p{};
     p.cueId = cue;
     p.x = at.X;
     p.y = at.Y;
     p.z = at.Z;
-    if (slot >= 0) g_session->SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
-    else if (g_session->connected()) g_session->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p), skip);
+    coop::event_cue_sync::SendTo(p, slot);
 }
 
-bool Knows(const std::vector<Held>& list, void* actor) {
-    return std::any_of(list.begin(), list.end(), [actor](const Held& h) { return h.actor.Is(actor); });
-}
-
-// What changed since the last look, told to every client but `skip`.
-void Look(int skip) {
-    for (size_t i = 0; i < g_heads.size();) {
-        void* const locker = g_heads[i].actor.Get();
-        if (locker && HasHead(locker)) {
-            ++i;
-            continue;
-        }
-        if (locker) {
-            Send(kCueHeadGone, g_heads[i].at, -1, skip);
-            UE_LOGI("locker_contents: the head in the locker at (%.0f,%.0f,%.0f) was spent", g_heads[i].at.X, g_heads[i].at.Y,
-                    g_heads[i].at.Z);
-        }
-        g_heads.erase(g_heads.begin() + static_cast<ptrdiff_t>(i));   // or it left with its world
+// The word about the actor at its place, to every client or to `slot`.
+void Tell(uint32_t cue, void* actor, int slot) {
+    FVector at{};
+    if (!E::TryGetActorLocation(actor, at)) {
+        UE_LOGW("locker_contents: cue %u has no place to name -- not sent", cue);
+        return;
     }
-    g_corpses.erase(std::remove_if(g_corpses.begin(), g_corpses.end(), [](const Held& h) { return !h.actor.Alive(); }),
-                    g_corpses.end());
-
-    static std::vector<void*> s_found;
-    const auto take = [skip](std::vector<Held>& list, uint32_t cue, const char* what) {
-        for (void* actor : s_found) {
-            Held h;
-            if (Knows(list, actor) || !E::TryGetActorLocation(actor, h.at)) continue;
-            h.actor.Set(actor);
-            list.push_back(h);
-            Send(cue, h.at, -1, skip);
-            UE_LOGI("locker_contents: the host's dice left a %s in the locker at (%.0f,%.0f,%.0f)", what, h.at.X, h.at.Y, h.at.Z);
-        }
-    };
-    s_found.clear();
-    ForEachLocker([](void*, void* locker) { if (HasHead(locker)) s_found.push_back(locker); }, nullptr);
-    take(g_heads, kCueHead, "head");
-    s_found.clear();
-    WI::ForEach(kCorpse, [](void*, void* corpse) { s_found.push_back(corpse); }, nullptr);
-    take(g_corpses, kCueCorpse, "corpse");
+    Send(cue, at, slot);
 }
 
-// The dice were thrown: a head they left is told now, before anyone can open its locker between two looks and spend it.
+void CollectHeads(std::vector<void*>& out) {
+    ForEachLocker(
+        [](void* ctx, void* locker) {
+            if (HasHead(locker)) static_cast<std::vector<void*>*>(ctx)->push_back(locker);
+        },
+        &out);
+}
+
+// The dice throw once an hour of play: the lockers with a head are read before and after, and a new one is told.
+sg::Verdict OnDicePre(const sg::Call&) {
+    g_headsBeforeDice.clear();
+    if (HostTells()) CollectHeads(g_headsBeforeDice);
+    return sg::Verdict::Run;
+}
+
 void OnDicePost(const sg::Call&) {
-    if (Is(N::Role::Host)) Look(-1);
+    if (!HostTells()) return;
+    std::vector<void*> now;
+    CollectHeads(now);
+    for (void* locker : now) {
+        if (std::find(g_headsBeforeDice.begin(), g_headsBeforeDice.end(), locker) != g_headsBeforeDice.end()) continue;
+        Tell(kCueHead, locker, -1);
+        UE_LOGI("locker_contents: the host's dice left a head in a locker");
+    }
+}
+
+// A locker's opening spends its head inside the call, a guest's mirrored opening too: a head before and none after is told.
+sg::Verdict OnOpenPre(const sg::Call& c) {
+    if (HostTells() && DB::IsLocker(c.object) && HasHead(c.object)) g_opening.Set(c.object);
+    return sg::Verdict::Run;
+}
+
+void OnOpenPost(const sg::Call& c) {
+    if (!g_opening.Is(c.object)) return;
+    g_opening.Reset();
+    if (!HostTells() || HasHead(c.object)) return;
+    Tell(kCueHeadGone, c.object, -1);
+    UE_LOGI("locker_contents: a head in a locker was spent");
+}
+
+// A guest's own copy of a corpse begins play too: the word is the host's alone.
+void OnCorpsePost(const sg::Call& c) {
+    if (!HostTells()) return;
+    Tell(kCueCorpse, c.object, -1);
+    UE_LOGI("locker_contents: a corpse lies in a locker");
 }
 
 // ---- a client ----
@@ -209,11 +209,15 @@ void Apply(uint32_t cue, void* locker) {
         UE_LOGI("locker_contents: the host's head waits in the same locker here");
         return;
     case kCueHeadGone:
-        // The door's own opening has spent it here by now. A locker whose door is mirrored without it (a trigger-wired one,
-        // ue_wrap/devices/door_box) still holds it: spent as that opening would have.
+        // The door's own opening has spent it here, or is about to: on a closed locker the door's word follows and its
+        // `open` spends the head with the scare. An open one that still holds it is spent as that opening would have.
         if (!HasHead(locker)) return;
+        if (!Opened(locker)) {
+            UE_LOGI("locker_contents: the host's head is spent and the locker is closed here -- the door spends it");
+            return;
+        }
         SetHead(locker, false);
-        if (Opened(locker)) BearAt(locker, kScare);
+        BearAt(locker, kScare);
         UE_LOGI("locker_contents: the host's head is spent, and the door did not spend it here -- taken out");
         return;
     default: {
@@ -224,20 +228,6 @@ void Apply(uint32_t cue, void* locker) {
         else        UE_LOGW("locker_contents: the host's corpse could not be made here");
         return;
     }
-    }
-}
-
-void ApplyWords(uint64_t now) {
-    if (g_words.empty()) return;
-    std::vector<Word> words;
-    words.swap(g_words);
-    for (const Word& w : words) {
-        void* locker = now < w.due ? nullptr : LockerAt(w.at);
-        // A world not announced yet takes nothing: the host sends it every head and corpse after the announce.
-        if (locker && !coop::net_pump::IsInAnnouncedWorld(locker)) locker = nullptr;
-        if (locker) Apply(w.cue, locker);
-        else if (now < w.until) g_words.push_back(w);
-        else UE_LOGW("locker_contents: this world has no locker at (%.0f,%.0f,%.0f) -- cue %u dropped", w.at.X, w.at.Y, w.at.Z, w.cue);
     }
 }
 
@@ -258,26 +248,24 @@ void Install(N::Session* session) {
     if (g_watchTried) return;
     g_watchTried = true;
     // A refusal is final for this game build: one attempt, the outcome said once.
-    if (!sg::WatchName(kRowTickerLockerhead, kTag, nullptr, &OnDicePost))
-        UE_LOGE("locker_contents: the watch on the lockers' dice was refused -- a head spent before the next look is not shared");
-}
-
-void Tick() {
-    const uint64_t now = ::GetTickCount64();
-    if (now < g_nextLook) return;
-    g_nextLook = now + kLookEveryMs;
-    if (Is(N::Role::Host)) Look(-1);
-    else if (Is(N::Role::Client)) ApplyWords(now);
+    if (!sg::WatchName(kRowTickerLockerhead, kTagDice, &OnDicePre, &OnDicePost))
+        UE_LOGE("locker_contents: the watch on the lockers' dice was refused -- a new head reaches joiners alone");
+    if (!sg::WatchName(kRowOpen, kTagOpen, &OnOpenPre, &OnOpenPost))
+        UE_LOGE("locker_contents: the watch on the lockers' opening was refused -- a spent head is not told");
+    if (!sg::WatchName(kRowCorpseBorn, kTagCorpse, nullptr, &OnCorpsePost))
+        UE_LOGE("locker_contents: the watch on the corpse was refused -- a new corpse reaches joiners alone");
 }
 
 void SendJoin(int slot) {
     if (!Is(N::Role::Host) || slot <= 0) return;
-    Send(kCueList, FVector{}, slot, -1);
-    Look(slot);   // what no look has seen yet goes to the others now, and to the joiner below, once
-    for (const Held& h : g_heads) Send(kCueHead, h.at, slot, -1);
-    for (const Held& h : g_corpses) Send(kCueCorpseStands, h.at, slot, -1);
-    if (!g_heads.empty() || !g_corpses.empty())
-        UE_LOGI("locker_contents: slot %d joined: %zu head(s) and %zu corpse(s) sent to it", slot, g_heads.size(), g_corpses.size());
+    Send(kCueList, FVector{}, slot);
+    std::vector<void*> heads, corpses;
+    CollectHeads(heads);
+    WI::ForEach(kCorpse, [](void* ctx, void* c) { static_cast<std::vector<void*>*>(ctx)->push_back(c); }, &corpses);
+    for (void* locker : heads) Tell(kCueHead, locker, slot);
+    for (void* corpse : corpses) Tell(kCueCorpseStands, corpse, slot);
+    if (!heads.empty() || !corpses.empty())
+        UE_LOGI("locker_contents: slot %d joined: %zu head(s) and %zu corpse(s) sent to it", slot, heads.size(), corpses.size());
 }
 
 bool OnCue(const N::EventCuePayload& p) {
@@ -290,24 +278,22 @@ bool OnCue(const N::EventCuePayload& p) {
     // A client that changed worlds announces the next one, and until the host reads that it still sends this client each
     // change. The list tells those again, and a corpse told twice would be two.
     if (!g_listed) return true;
-    const uint64_t now = ::GetTickCount64();
-    const uint64_t due = p.cueId == kCueHeadGone ? now + kDoorFirstMs : now;
-    if (g_words.size() < 256) g_words.push_back(Word{p.cueId, FVector{p.x, p.y, p.z}, due, due + kWaitMs});
-    g_nextLook = 0;   // the next tick takes it, ahead of the locker's own opening
+    void* locker = LockerAt(FVector{p.x, p.y, p.z});
+    if (locker && !coop::net_pump::IsInAnnouncedWorld(locker)) locker = nullptr;
+    if (!locker) {
+        UE_LOGW("locker_contents: this world has no locker at (%.0f,%.0f,%.0f) -- cue %u dropped", p.x, p.y, p.z, p.cueId);
+        return true;
+    }
+    Apply(p.cueId, locker);
     return true;
 }
 
-void OnClientWorldReady() {
-    g_words.clear();
-    g_listed = false;
-}
+void OnClientWorldReady() { g_listed = false; }
 
 void OnDisconnect() {
-    g_heads.clear();
-    g_corpses.clear();
-    g_words.clear();
+    g_headsBeforeDice.clear();
+    g_opening.Reset();
     g_listed = false;
-    g_nextLook = 0;
     g_session = nullptr;
 }
 

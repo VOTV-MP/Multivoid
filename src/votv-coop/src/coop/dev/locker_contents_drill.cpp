@@ -4,8 +4,11 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/save/join_window_baseline.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/locker_contents_sync.h"
@@ -33,6 +36,7 @@ namespace coop::dev::locker_contents_drill {
 namespace {
 
 namespace DB = ue_wrap::door_box;
+namespace DM = coop::dev::drill_marker;
 namespace E  = ue_wrap::engine;
 namespace LC = coop::locker_contents_sync;
 namespace PS = harness::autotest::peer_signal;
@@ -42,11 +46,12 @@ namespace WS = ue_wrap::world_singleton;
 using ue_wrap::FVector;
 
 constexpr const char* kTag = "locker-contents";
-constexpr const char* kHostMark = "locker_host";       // "<round>|<Describe>", again and again
-constexpr const char* kClientMark = "locker_client";   // the last round the client found the same
-constexpr ULONGLONG kLookMs = 1000;
-constexpr ULONGLONG kSameMs = 60000;        // the client must read the host's own words within this
-constexpr ULONGLONG kHoldMs = 5000;         // after the client's own dice, and before each word is taken as settled
+constexpr const char* kHostWords = "locker_host";     // "<round>|<Describe>" of the round's mark
+constexpr DM::Tag kWords = DM::Tag::kLocker;
+constexpr uint32_t kSpent = 40;             // the client: its opening is behind this on the lane
+constexpr ULONGLONG kLookMs = 1000;         // one look past a mark or an act, so that what came ahead of it is applied
+constexpr ULONGLONG kMarkMs = 60000;        // the client waits this long for the host's mark: INVALID
+constexpr ULONGLONG kSettleMs = 5000;       // the host's own world after its act, before it marks
 constexpr ULONGLONG kBornMs = 10000;        // the object index holds a corpse a tick or more after its birth
 constexpr ULONGLONG kBoundMs = 330000;
 constexpr int kDicePerTick = 4, kDiceMost = 4000, kOwnDice = 300;
@@ -56,9 +61,12 @@ struct Lockers {
     std::vector<int> heads, corpses;
 };
 
-int g_round = 0, g_dice = 0, g_wantHeads = 1, g_corpsesBefore = -1;
-ULONGLONG g_began = 0, g_next = 0, g_since = 0;
-bool g_done = false, g_spent = false;
+int g_dice = 0, g_wantHeads = 1, g_corpsesBefore = -1;
+int g_mark = 0;                  // HOST: the round whose mark is due
+uint32_t g_taken = 0;            // HOST: the client's words taken
+bool g_joinSeen = false;         // HOST: the client's join has closed
+ULONGLONG g_began = 0, g_markAt = 0, g_since = 0;
+bool g_done = false;
 
 void* Gamemode() { return WS::Gamemode(); }
 bool Run(const wchar_t* verb) { return Gamemode() && ue_wrap::component_calls::CallParamlessNamed(Gamemode(), verb); }
@@ -133,11 +141,20 @@ bool Spend(size_t which) {
     return ran;
 }
 
-// ---- the host: round 0 before a client, 1 two heads and a second corpse live, 2 the client's opening, 3 its own ----
+// ---- the host: round 1 before a client, 2 a second head and corpse live, 4 the client's opening, 5 its own ----
+
+bool GuestJoined(coop::net::Session& session) {
+    return session.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
+}
+
+// The round's words, then its mark behind the lane's cues on the same ordered lane.
+void MarkRound(coop::net::Session& session, int round) {
+    PS::Mark(kHostWords, std::to_string(round) + "|" + Describe());
+    if (!DM::SendToSlot(session, 1, kWords, static_cast<uint32_t>(round)))
+        End(RV::Outcome::Invalid, "the host's mark was not sent");
+}
 
 void HostTick(coop::net::Session* session, ULONGLONG now) {
-    std::string said;
-    const int same = PS::Peek(kClientMark, said) ? std::atoi(said.c_str()) : 0;
     if (g_wantHeads) {
         if (g_wantHeads == 1 && session->AnyWorldReadyPeer()) return End(RV::Outcome::Invalid, "the client was in before the lockers were filled");
         const Lockers l = Read();
@@ -161,67 +178,86 @@ void HostTick(coop::net::Session* session, ULONGLONG now) {
         }
         UE_LOGI("locker-drill: round %d: the host's dice, %d throws and one corpse (%d before): %s", g_wantHeads, g_dice, g_corpsesBefore,
                 Describe().c_str());
-        g_round = g_wantHeads;
+        if (g_wantHeads == 2) { g_mark = 2; g_markAt = now + kSettleMs; }
         g_wantHeads = 0;
         g_corpsesBefore = -1;
     }
-    if (g_round == 1 && same >= 1) { g_wantHeads = 2; return; }   // the second round, while the client plays
-    if (g_round == 2 && same >= 4) {                              // the client has spent the first: now the host's own
-        if (!Spend(0)) return End(RV::Outcome::Invalid, "the host has no head left to spend");
-        g_round = 3;
+    if (!g_joinSeen && GuestJoined(*session)) {
+        g_joinSeen = true;
+        g_mark = 1;
+        g_markAt = now + kSettleMs;
     }
-    if (now < g_next) return;
-    g_next = now + kLookMs;
-    PS::Mark(kHostMark, std::to_string(g_round) + "|" + Describe());
+    while (g_taken < DM::Count(kWords)) {
+        const uint32_t word = DM::TokenAt(kWords, g_taken++);
+        if (word == 1) g_wantHeads = 2;   // the second round, while the client plays
+        else if (word == kSpent) {        // its opening is ahead of this on the lane
+            g_mark = 4;
+            g_markAt = now + kSettleMs;
+        } else if (word == 4) {           // the client has spent the first: now the host's own
+            if (!Spend(0)) return End(RV::Outcome::Invalid, "the host has no head left to spend");
+            g_mark = 5;
+            g_markAt = now + kSettleMs;
+        }
+    }
+    if (g_mark && now >= g_markAt) {
+        MarkRound(*session, g_mark);
+        g_mark = 0;
+    }
 }
 
 // ---- the client: its steps 1 the join, 2 live, 3 its own dice, 4 its opening, 5 the host's opening ----
 
-void ClientTick(ULONGLONG now) {
+void Say(coop::net::Session& session, uint32_t word) {
+    if (!DM::Send(session, kWords, word)) End(RV::Outcome::Invalid, "the client's word was not sent");
+}
+
+void ClientTick(coop::net::Session& session, ULONGLONG now) {
     static int s_step = 1;
-    static ULONGLONG s_sameSince = 0;
+    static ULONGLONG s_since = 0, s_judgeAt = 0, s_spentAt = 0;
     static size_t s_heads = 0;
-    static std::string s_before;
+    static bool s_acted = false;
     static const char* const kWhat[] = {"", "at the join", "live", "after its own dice", "after its opening", "after the host's opening"};
-    if (now < g_next) return;
-    g_next = now + kLookMs;
-    if (!g_since) g_since = now;
-    if (s_step == 3 && !g_spent) {
-        g_spent = true;
+    static const uint32_t kRound[] = {0, 1, 2, 2, 4, 5};   // the host's mark each step is judged at
+    if (!s_since) s_since = now;
+    if (s_step == 3 && !s_acted) {
+        s_acted = true;
         for (int i = 0; i < kOwnDice; ++i) Run(L"ticker_lockerhead");
         UE_LOGI("locker-drill: the client threw its own dice %d times", kOwnDice);
+        s_judgeAt = now + kLookMs;
     }
-    if (s_step == 4 && !g_spent) {
-        g_spent = true;
+    if (s_step == 4 && !s_acted) {
+        s_acted = true;
         s_heads = Read().heads.size();
         if (!Spend(0)) return End(RV::Outcome::Invalid, "the client has no head to spend");
+        s_spentAt = now + kLookMs;
     }
-    std::string host;
-    const bool word = PS::Peek(kHostMark, host);
-    const int wantRound = s_step == 1 ? 1 : s_step == 5 ? 3 : 2;
-    const size_t bar = host.find('|');
-    const std::string mine = Describe();
-    const bool same = word && bar != std::string::npos && std::atoi(host.c_str()) == wantRound && host.substr(bar + 1) == mine &&
-                      (s_step < 4 || Read().heads.size() + 1 == s_heads);
-    if (!same) {
-        s_sameSince = 0;
-        if (now - g_since > kSameMs) {
-            if (!word || (bar != std::string::npos && std::atoi(host.c_str()) < wantRound && s_step != 1))
-                return End(RV::Outcome::Invalid, "the host did not come to its round");
-            End(RV::Outcome::Fail, std::string(kWhat[s_step]) + ": the client has '" + mine + "', the host '" + host + "'");
+    if (s_spentAt && now >= s_spentAt) {
+        s_spentAt = 0;
+        Say(session, kSpent);   // behind the door's own word
+    }
+    if (!s_judgeAt) {
+        if (DM::Last(kWords) < kRound[s_step]) {
+            if (now - s_since > kMarkMs) End(RV::Outcome::Invalid, std::string("the host's mark never came ") + kWhat[s_step]);
+            return;
         }
-        return;
+        s_judgeAt = now + kLookMs;   // one more look, so what came ahead of the mark is applied
     }
-    if (!s_sameSince) s_sameSince = now;
-    if (now - s_sameSince < kHoldMs) return;
+    if (now < s_judgeAt) return;
+    std::string host;
+    const size_t bar = PS::Peek(kHostWords, host) ? host.find('|') : std::string::npos;
+    if (bar == std::string::npos || std::atoi(host.c_str()) != static_cast<int>(kRound[s_step]))
+        return End(RV::Outcome::Invalid, std::string("the host's words of this round are not there ") + kWhat[s_step]);
+    const std::string mine = Describe();
+    if (host.substr(bar + 1) != mine || (s_step >= 4 && Read().heads.size() + 1 != s_heads))
+        return End(RV::Outcome::Fail, std::string(kWhat[s_step]) + ": the client has '" + mine + "', the host '" + host + "'");
     UE_LOGI("locker-drill: ok -- %s both have '%s'", kWhat[s_step], mine.c_str());
     if (s_step == 4) s_heads = Read().heads.size();
     if (s_step == 5) return End(RV::Outcome::Pass, "the same lockers at the join, live, after the client's own dice and after an opening on either side: " + mine);
-    PS::Mark(kClientMark, std::to_string(s_step));
+    Say(session, static_cast<uint32_t>(s_step));
     ++s_step;
-    s_sameSince = 0;
-    g_since = now;
-    g_spent = false;
+    s_since = now;
+    s_judgeAt = 0;
+    s_acted = false;
 }
 
 }  // namespace
@@ -229,6 +265,8 @@ void ClientTick(ULONGLONG now) {
 void Tick(coop::net::Session* session) {
     static const bool sOn = coop::config::ResolveEnum(::coop::config_registry::rows::locker_drill) != "off";
     if (!sOn || g_done || !session || !session->running()) return;
+    static const bool s_listening = (DM::Enable(), true);   // the host's first mark may come before this world settles
+    (void)s_listening;
     const bool host = session->role() == coop::net::Role::Host;
     if (!host && !coop::net_pump::IsWorldSettled()) return;
     const ULONGLONG now = ::GetTickCount64();
@@ -241,7 +279,7 @@ void Tick(coop::net::Session* session) {
     }
     if (now - g_began > kBoundMs) return End(RV::Outcome::Invalid, "the drill did not end in time");
     if (host) HostTick(session, now);
-    else      ClientTick(now);
+    else      ClientTick(*session, now);
 }
 
 }  // namespace coop::dev::locker_contents_drill

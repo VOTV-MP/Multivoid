@@ -6,7 +6,9 @@
 // by the locker's place (EventCue 193 to 197), and to a joiner. CLIENT: its own dice are refused (coop/world/spawn_authority)
 // and it takes the host's: the head into the same locker, whose shared door then scares each player there as the game does,
 // and the corpse as its own copy. The corpse's loose remains and its stain are the host's and cross on the prop and spill
-// lanes, so a copy bears none (coop/world/shared_births). Game thread.
+// lanes, so a copy bears none (coop/world/shared_births). The words are told as the host's own calls run (the dice, a
+// locker's opening, a corpse's birth), and a joiner's list is read from the world. Known limit: a guest who opened and
+// closed a locker before its head's word arrived keeps the head until it opens it again. Game thread.
 
 #pragma once
 
@@ -28,16 +30,13 @@ inline constexpr uint32_t kCueList = 197;          // a joiner's list starts her
 
 void Install(coop::net::Session* session);
 
-// HOST: what the lockers hold, a look four times a second and one right after the dice. CLIENT: the cues, once the locker each names is in the world.
-void Tick();
-
 // HOST: every head and corpse to a joiner at its ready edge.
 void SendJoin(int slot);
 
 // A client's receiver: true when the cue was this lane's.
 bool OnCue(const coop::net::EventCuePayload& p);
 
-// CLIENT, at the announce of its world: the words of the world left go. What the new world needs comes after it (SendJoin).
+// CLIENT, at the announce of its world: words are dropped until the new world's list starts (SendJoin).
 void OnClientWorldReady();
 
 void OnDisconnect();
