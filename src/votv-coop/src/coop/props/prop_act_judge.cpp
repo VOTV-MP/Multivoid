@@ -53,8 +53,8 @@ bool RemoteKeyOff() {
 }
 
 // Whether the slot's held TV remote is linked to `actor`. The link is the remote's own `objectKey`, written by its left click
-// while it is held and carried at names[1][0] of its save record (prop_tvremote_C getData, loadData). It is the guest's word: a
-// false one gains what the remote would have gained for that target, a switch of this family used from afar.
+// while it is held and carried at names[1][0] of its save record (prop_tvremote_C getData, loadData). The host asks for a remote
+// in the slot's hand and a link that names this very prop: the game's own remote presses its one linked prop, from anywhere.
 bool RemoteLinkedTo(uint8_t slot, void* actor) {
     constexpr const wchar_t* kRemoteClass = L"prop_tvremote_C";
     if (!coop::hand_item::HeldClassIs(slot, kRemoteClass)) return false;

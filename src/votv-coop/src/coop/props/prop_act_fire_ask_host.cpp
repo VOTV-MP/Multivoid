@@ -76,9 +76,9 @@ const detail::HitLight* HitLightOf(void* target) {
     return nullptr;
 }
 
-// A hit's light: a class whose own hit lights it and the sender's hand reach; then ignite with that class's own fuel. No tool
-// is asked of the hand: the hit is the light. A hit on the prop is the sender's to make within this reach, so a forged one
-// lights no prop it could not light by hitting it.
+// A hit's light: the host asks for a class whose own hit lights it and for the sender's hand reach, then ignites with that
+// class's own fuel. No tool is asked of the hand: the hit is the light. The class and the reach are enough, since the game
+// lights such a prop on a player's hit.
 coop::net::Served JudgeHit(coop::net::Session& s, uint8_t slot, void* target) {
     const detail::HitLight* const h = HitLightOf(target);
     if (!h) return Refused(slot, Refusal::NotHitLit);
