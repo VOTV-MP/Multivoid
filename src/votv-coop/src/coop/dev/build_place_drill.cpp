@@ -7,19 +7,23 @@
 
 #include "coop/building/build_place.h"
 #include "coop/building/building_adopt.h"
+#include "coop/building/building_state.h"  // SameClassName
 #include "coop/building/wall_act.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/net/protocol.h"
+#include "coop/player/players_registry.h"
 #include "harness/autotest.h"  // IsClientRole
 #include "harness/autotest/peer_signal.h"
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"  // SetActorRootMovable
 
 #include <algorithm>
+#include <cstring>
 #include <iterator>
 #include <sstream>
 
@@ -164,7 +168,7 @@ bool JudgeMade(const Before& b, const char* cls, const FVector* want, uint32_t& 
         TU::Fail("the host holds %zu new pieces after the guest's %hs, expected one", births, cls);
         return false;
     }
-    if (std::string(got.begin(), got.end()) != cls) {
+    if (!coop::building_state::SameClassName(got, std::wstring(cls, cls + std::strlen(cls)).c_str())) {
         TU::Fail("the host made a %ls, not a %hs", got.c_str(), cls);
         return false;
     }
@@ -458,6 +462,67 @@ bool LegJunk(std::string& facts) {
     return true;
 }
 
+// ---- the ceiling stars ----
+
+bool StarsGone(uint32_t eid) {
+    std::string reply;
+    if (!RD::Cmd(TU::Text("act piece %u 7", eid), reply)) return false;
+    unsigned asks = 0;
+    std::istringstream(reply) >> asks;
+    if (!asks) {
+        TU::Fail("the guest took its copy of the stars down and asked nobody");
+        return false;
+    }
+    if (!TU::Poll("the host's stars gone", kDecideS, [eid] { return RD::PieceActor(eid) == nullptr; })) {
+        TU::Invalid("the host never took the stars down");
+        return false;
+    }
+    return RD::Cmd("pgone " + std::to_string(eid));
+}
+
+// The stars the host held before the guest came: the joiner has them, and may take them down.
+ue_wrap::CachedObjRef g_old;
+FVector g_oldAt{};
+
+void StickOld() {
+    TU::OnGT([&] {
+        void* const local = coop::players::Registry::Get().Local();
+        void* const cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/ceilingStars.ceilingStars_C");
+        if (!local || !cls || !E::TryGetActorLocation(local, g_oldAt)) return;
+        g_oldAt.Z += 150.f;
+        g_old.Set(E::SpawnActor(cls, g_oldAt));
+    });
+}
+
+bool LegStarsJoin(std::string& facts) {
+    uint32_t eid = 0;
+    TU::OnGT([&] { eid = g_old.Get() ? RD::EidOf(g_old.Get()) : 0; });
+    if (!eid) {
+        TU::Invalid("the host's stars from before the join were not made, or have no element id");
+        return false;
+    }
+    facts = TU::Text("the joiner held eid %u and took it down", eid);
+    return RD::Cmd(TU::Text("stands %u ceilingstars_C ", eid) + RD::Vec(g_oldAt)) && StarsGone(eid);
+}
+
+bool LegStars(std::string& facts) {
+    Before b;
+    uint32_t eid = 0;
+    return RD::Cmd("tool prop_ceilingstarsSpawn_C") && Look(b) && RD::Cmd("use") &&
+           JudgeMade(b, "ceilingstars_C", nullptr, eid, facts) && StarsGone(eid);
+}
+
+// Stars asked for in open air before the guest: the game sticks none there, and no more does the host.
+bool LegStarsAir(std::string& facts) {
+    Before b;
+    FVector floor{};
+    TU::OnGT([&] { RD::FloorAt(RD::H().feet, RD::H().yaw, 100.f, floor); });
+    const std::string words = TU::Text("forge %d 0 ", static_cast<int>(coop::net::BuildPlaceVerb::Stars)) +
+                              RD::Vec({floor.X, floor.Y, floor.Z + 120.f}) + " 90 0 0";
+    return RD::Cmd("tool prop_ceilingstarsSpawn_C") && Look(b) && RD::Cmd(words) &&
+           JudgeRefused(b, BuildPlaceReason::Failed, 0, facts);
+}
+
 bool LegStart(std::string& facts) {
     bool on = false;
     TU::OnGT([&] { on = detail::CustomContentOn(); });
@@ -472,7 +537,8 @@ struct Leg {
 const Leg kLegs[] = {{"wall", &LegWall},       {"dismantle", &LegDismantle}, {"fix", &LegFix},       {"farfix", &LegFarFix},
                      {"nail", &LegNail},       {"pin", &LegPin},             {"gun", &LegGun},       {"hammer", &LegHammer},
                      {"switch", &LegSwitch},   {"held", &LegHeld},           {"pushed", &LegPushed}, {"missed", &LegMissed},
-                     {"far", &LegFar},         {"notool", &LegNoTool},       {"junk", &LegJunk}};
+                     {"far", &LegFar},         {"notool", &LegNoTool},       {"junk", &LegJunk},
+                     {"starsjoin", &LegStarsJoin}, {"stars", &LegStars}, {"starsair", &LegStarsAir}};
 
 bool Run(const Leg& leg) {
     TU::StepIs(leg.name);
@@ -488,7 +554,9 @@ void RunHost() {
     namespace ST = coop::dev::drill_stage;
     if (!PS::Begin(TU::Tag())) return;
     TU::StepIs("start");
-    if (!ST::HostUp() || !ST::GuestAlive()) return;
+    if (!ST::HostUp()) return;
+    StickOld();
+    if (!ST::GuestAlive()) return;
     if (!TU::Poll("the guest's join closed", 600, [] { return RD::GuestJoined(); })) {
         TU::Invalid("the guest's join never closed");
         return;

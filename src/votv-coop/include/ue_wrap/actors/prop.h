@@ -108,14 +108,14 @@ std::wstring GetActorSaveKeyString(void* obj);
 // no engine call or resolve, so it is safe inside the engine's end of play. NAME_None for null.
 reflection::FName ReadActorSaveKey(void* obj);
 
-// The building pieces: nail_C, customWall_C, customWall_unfinished_C, poster_C, rug_C and candle_C with their subclasses, the
-// actor_save_C children a player builds, hangs or lays. Each of the six roots is a class_ready group made on the game thread
+// The building pieces: nail_C, customWall_C, customWall_unfinished_C, poster_C, rug_C, candle_C and ceilingstars_C with their
+// subclasses, the actor_save_C children a player builds, hangs or lays. Each of the seven roots is a class_ready group made on the game thread
 // at the first ask, published to an atomic when its class is listed and withdrawn when it is unlisted; another thread is
 // answered from what is published. A piece is not a keyed interactable: no family test above accepts it. GetInteractableKey
 // reads its actor_save key. False for null.
 bool IsClassBuildPiece(void* cls);
 
-// A counter that moves each time one of the six roots is published (first resolved, or again after the class index
+// A counter that moves each time one of the seven roots is published (first resolved, or again after the class index
 // unlisted a class). A class asked before its root was published may read "not a piece" only for that reason, so a
 // memo of the answer is dropped when this moves. Any thread.
 uint64_t PieceRootsEpoch();

@@ -26,7 +26,8 @@ namespace coop::net { class Session; }
 
 namespace coop::building_birth {
 
-// Whether `cls` is one of the seventeen wall, poster, rug, candle and nail classes (building_state::FamilyName). Game thread.
+// Whether `cls` is one of the eighteen wall, poster, rug, candle, stars and nail classes (building_state::FamilyName). Game
+// thread.
 bool IsFamilyPiece(void* cls);
 
 // HOST: a body that changes `actor`'s record ran: the piece joins the dirty set and the drain sends one state. A no-op

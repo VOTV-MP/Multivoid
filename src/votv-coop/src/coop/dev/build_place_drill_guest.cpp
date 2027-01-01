@@ -7,6 +7,7 @@
 
 #include "coop/building/build_place.h"
 #include "coop/building/building_enrol.h"
+#include "coop/building/building_state.h"  // SameClassName
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/input_stub.h"
 #include "coop/dev/drill_hand.h"
@@ -22,6 +23,7 @@
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"  // IsActorRootSimulatingPhysics
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/hit_result.h"
@@ -95,7 +97,7 @@ std::string Tool(const std::string& cls) {
         if (off >= 0) row = R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const uint8_t*>(made) + off));
         if (!row.empty() && row != L"None") coop::dev::drill_hand::TakeIntoHandNow(row.c_str(), wcls.c_str());
     });
-    if (!TU::Poll("the tool in the hand", RD::kStepS, [&] { return RD::ClassOf(RD::Hands().holdingActor) == wcls; }))
+    if (!TU::Poll("the tool in the hand", RD::kStepS, [&] { return coop::building_state::SameClassName(RD::ClassOf(RD::Hands().holdingActor), wcls.c_str()); }))
         return Bad("the hand never held " + cls + ", by the row '" + std::string(row.begin(), row.end()) + "'");
     if (cls == "prop_wallfixer_C") TU::OnGT([&] {
         void* const tool = RD::Hands().holdingActor;
@@ -180,11 +182,53 @@ std::string Swing(uint32_t eid) {
 }
 
 // The held tool's use, at the floor ahead: its left button by the fire key, its right by the tool's own body.
+// What the game's own click reads before it reaches the tool: the thing looked at, and the player's two busy states.
+std::string ClickState() {
+    void* const player = RD::LocalPlayer();
+    ue_wrap::hit_result::Hit hit;
+    if (!player || !ue_wrap::hit_result::ReadField(player, L"hitResult", &hit)) return "the look did not read";
+    int32_t off = -1;
+    uint8_t mask = 0;
+    const bool animation = R::FindBoolProperty(R::ClassOf(player), L"animation", off, mask) && off >= 0 &&
+                           (static_cast<const uint8_t*>(player)[off] & mask);
+    const std::wstring struck = hit.actor ? RD::ClassOf(hit.actor) : L"nothing";
+    return TU::Text("struck %ls blocking %d loose %d animation %d screen %d", struck.c_str(), hit.blocking ? 1 : 0,
+                    hit.actor && E::IsActorRootSimulatingPhysics(hit.actor) ? 1 : 0, animation ? 1 : 0,
+                    Component(player, L"activeInterface") ? 1 : 0);
+}
+
+// The look on the floor ahead. A loose thing lying near can take it instead, for the look wavers, and no tool works on one:
+// then another spot.
+constexpr float kBareUU = 20.f;
+std::string AimAtBareFloor() {
+    std::string aimed;
+    for (const char* const spot : {"floor 100", "floor 75", "floor 60"}) {
+        aimed = Aim(spot);
+        if (aimed.compare(0, 2, "ok") != 0) return aimed;
+        bool loose = true;
+        TU::OnGT([&] {
+            ue_wrap::hit_result::Hit hit;
+            if (!ue_wrap::hit_result::ReadField(RD::LocalPlayer(), L"hitResult", &hit) || !hit.blocking) return;
+            const FVector& at = hit.location;
+            void* const own[] = {RD::LocalPlayer()};
+            ue_wrap::trace::Hit around;
+            const bool met = ue_wrap::trace::SphereHitChannel(own[0], {at.X, at.Y, at.Z + 3.f * kBareUU},
+                                                              {at.X, at.Y, at.Z + 1.05f * kBareUU}, kBareUU, 0, own, 1, &around);
+            const auto moves = [](void* actor) { return actor && E::IsActorRootSimulatingPhysics(actor); };
+            loose = moves(hit.actor) || (met && around.blocked && moves(around.actor));
+        });
+        if (!loose) return aimed;
+    }
+    return Bad("a loose thing lies on every spot of floor tried");
+}
+
 std::string Use(bool right) {
-    const std::string aimed = Aim("floor 100");
+    const std::string aimed = AimAtBareFloor();
     if (aimed.compare(0, 2, "ok") != 0) return aimed;
     bool ran = false;
+    std::string state;
     TU::OnGT([&] {
+        state = ClickState();
         if (!right) {
             ran = Fire(true) && Fire(false);
             return;
@@ -193,7 +237,7 @@ std::string Use(bool right) {
         ue_wrap::ParamFrame f(tool ? R::FindDispatchFunctionCached(R::ClassOf(tool), L"playerHandUse_RMB") : nullptr);
         ran = f.valid() && f.Set<void*>(L"player", RD::LocalPlayer()) && ue_wrap::Call(tool, f);
     });
-    return ran ? Ok() : Bad("the tool's press did not run");
+    return ran ? Ok(state) : Bad("the tool's press did not run");
 }
 
 std::string Pocketed(uint32_t eid) {
@@ -330,7 +374,7 @@ std::string GuestRun(int n, const std::string& command) {
             mine = RD::ClassOf(RD::PieceActor(eid));
             read = E::TryGetActorLocation(RD::PieceActor(eid), at);
         });
-        if (!read || RD::Dist(at, want) > 2.f || std::string(mine.begin(), mine.end()) != cls)
+        if (!read || RD::Dist(at, want) > 2.f || !coop::building_state::SameClassName(mine, std::wstring(cls.begin(), cls.end()).c_str()))
             return RD::Fail("the guest's copy is a " + std::string(mine.begin(), mine.end()) + " at " + RD::Vec(at));
         return Ok();
     }

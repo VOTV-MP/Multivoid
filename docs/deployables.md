@@ -109,7 +109,9 @@ tells it to everyone as any piece of its own. A refused hand, gun or hammer nail
 in a thing that a hand holds among them, comes back to the sender's inventory with a line, and the host drops no loose nail
 [?]; a thing a guest has set moving, as its nailgun's own shot does, becomes the host's with the nail in it. A wallfixer's stroke and the builder's run and press on an
 unfinished wall are the same ask on a standing piece (`coop/building/wall_act`, a family of the prop acts). `[V]` on the
-rig by `build_place_drill`.
+rig by `build_place_drill`. Ceiling stars are a piece too: a click with the star spawner asks with the place the guest's
+look gives, the host sticks them if a surface that does not move by physics is there (`coop/building/laid_stars`), and
+anybody takes them down (`roll_act`, the Piece verb) `[V]` (the same drill, its stars legs).
 
 ## Who owns what
 
@@ -120,7 +122,7 @@ rig by `build_place_drill`.
 | a hook's tie, the physics constraint | the host | a client breaks every tie a hook builds on it; the host builds a client's tie on its mirror of that hook |
 | an anchored hook taken back with the use key | the host | a client's pickup is asked of the host by the hook's save key; the taker's copy runs the game's pickup once the host has taken its hook away |
 | a garden hose being laid | the peer whose player lays it | not sent until it is finished |
-| a wall or a nail, whoever built it | the host | a guest's tool asks; the host makes the piece and its state reaches every peer (`BuildingState`) |
+| a wall, a nail or ceiling stars, whoever built it | the host | a guest's tool asks; the host makes the piece and its state reaches every peer (`BuildingState`) |
 | a finished garden hose, its points and its two ends | the host | the hose's own save record; a client's change is a route the host checks |
 
 ## Wire messages
@@ -132,7 +134,7 @@ rig by `build_place_drill`.
 | `HookAnchorCommit` | a client to the host | the anchored hook's own save record, chunked |
 | `HookAnchored` | the host to all | an anchored hook exists, as the same record |
 | `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, however it ended, and whose pickup it was |
-| `BuildPlaceAsk` | a client to the host | a wall or a nail its own tool placed: the verb, the place, the wall's shape or which nail |
+| `BuildPlaceAsk` | a client to the host | a wall, a nail or ceiling stars its own tool placed: the verb, the place, the wall's shape or which nail |
 | `BuildPlaceRefused` | the host to that client | why its ask made nothing, and the ask's verb and nail |
 | `LightString` | the host to all, and the whole set to a joiner at its world-ready | a hung string of lights: its key, points and whether it has no light; one that is gone and whose ask ended it; the ends of a joiner's set; a key alone; a refused take; chunked |
 | `LightStringAsk` | a client to the host | a string its player hung, or the key of one to take down; chunked |
@@ -181,6 +183,6 @@ the set does not name. With no guest the strings are the game's own. `[V]` with 
 | the tie, host-only | `coop/items/hook_constraint` |
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
-| a guest's walls and nails | `coop/building/build_place`; a guest's act on a standing wall `coop/building/wall_act` |
+| a guest's walls, nails and ceiling stars | `coop/building/build_place`; a guest's act on a standing wall `coop/building/wall_act` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |
 | the hung string of lights | `coop/world/light_string_sync`; the string itself `ue_wrap/actors/light_string` |

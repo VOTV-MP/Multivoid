@@ -11,6 +11,7 @@
 #include "coop/building/building_inert.h"  // ClientMustCancel
 #include "coop/building/building_join.h"   // DestroyPiece, NailDropScope: a nail gone with no loose nail left
 #include "coop/building/building_state.h"  // kNailClasses
+#include "coop/building/laid_stars.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
@@ -40,6 +41,7 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
+#include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/votv_lib.h"
 
@@ -70,9 +72,11 @@ using ue_wrap::FVector;
 UE_FACT_FN(kRowAddWall, "build_place", L"prop_wallbuilder_C", L"addWall", Declared);
 UE_FACT_FN(kRowNailNail, "build_place", L"nail_C", L"nailNail", Declared);
 UE_FACT_FN(kRowAttach, "build_place", L"nail_C", L"attach", Declared);
+UE_FACT_FN(kRowStars, "build_place", L"prop_ceilingstarsSpawn_C", L"playerHandUse_LMB", Declared);
 constexpr int kTagAddWall = 0x42504C31;  // 'BPL1'
 constexpr int kTagNailNail = 0x42504C32;
 constexpr int kTagAttach = 0x42504C33;
+constexpr int kTagStars = 0x42504C34;
 
 // Each verb's own reach: a wall is aimed by the player's look, whose far end a held run keeps at any distance it had, and a
 // nailgun's projectile flies until it lands; the hand's own verbs are the hand's.
@@ -92,7 +96,8 @@ struct ToolRow {
 };
 constexpr ToolRow kTools[] = {{L"prop_wallbuilder_C", BuildPlaceVerb::Wall}, {L"prop_nail_C", BuildPlaceVerb::HandNail},
                               {L"prop_pin_C", BuildPlaceVerb::Pin},          {L"prop_nailgun_C", BuildPlaceVerb::GunNail},
-                              {L"prop_hammer_C", BuildPlaceVerb::HammerNail}, {L"prop_hammertool_C", BuildPlaceVerb::HammerNail}};
+                              {L"prop_hammer_C", BuildPlaceVerb::HammerNail}, {L"prop_hammertool_C", BuildPlaceVerb::HammerNail},
+                              {coop::laid_stars::kToolClass, BuildPlaceVerb::Stars}};
 constexpr uint8_t kPinNail = 6;  // nail_pin_C's place in kNailClasses
 constexpr const wchar_t* kStrokeTool = L"prop_wallfixer_C";  // makes no piece: remembered for HeldLately alone
 
@@ -143,11 +148,13 @@ bool PutNum(void* obj, const wchar_t* name, T v) {
     return true;
 }
 
-bool IsNail(BuildPlaceVerb v) { return v != BuildPlaceVerb::Wall; }
+bool IsNail(BuildPlaceVerb v) { return v != BuildPlaceVerb::Wall && v != BuildPlaceVerb::Stars; }
+
+const char* Name(BuildPlaceVerb v) { return IsNail(v) ? "nail" : v == BuildPlaceVerb::Stars ? "ceiling stars" : "wall"; }
 
 // A verb and a nail that go together, the two bytes an ask names and its refusal echoes.
 bool KnownPiece(uint8_t verb, uint8_t nail) {
-    if (verb < static_cast<uint8_t>(BuildPlaceVerb::Wall) || verb > static_cast<uint8_t>(BuildPlaceVerb::HammerNail) ||
+    if (verb < static_cast<uint8_t>(BuildPlaceVerb::Wall) || verb > static_cast<uint8_t>(BuildPlaceVerb::Stars) ||
         nail >= std::size(BS::kNailClasses))
         return false;
     const auto v = static_cast<BuildPlaceVerb>(verb);
@@ -251,6 +258,27 @@ SG::Verdict OnNailPre(const SG::Call& c) {
         void* const mine = ref.Get();
         if (mine && coop::building_join::DestroyPiece(mine) != coop::building_join::Destroy::Done) E::DestroyActor(mine);
     });
+    return SG::Verdict::Cancel;
+}
+
+// A click that would stick nothing is left to the game, which does nothing either.
+SG::Verdict OnStarsPre(const SG::Call& c) {
+    if (!c.object || !MustAsk()) return SG::Verdict::Run;
+    void* const local = coop::players::Registry::Get().Local();
+    ue_wrap::hit_result::Hit hit;
+    FVector at{};
+    FRotator turn{};
+    if (!local || !ue_wrap::hit_result::ReadField(local, L"hitResult", &hit)) {
+        UE_LOGW("build_place: CLIENT the player's look did not read -- no stars are asked for");
+        return SG::Verdict::Cancel;
+    }
+    if (!coop::laid_stars::PlaceOf(hit, at, turn)) return SG::Verdict::Run;
+    N::BuildPlaceAskPayload p{};
+    p.verb = static_cast<uint8_t>(BuildPlaceVerb::Stars);
+    Fill(p.loc, at.X, at.Y, at.Z);
+    Fill(p.rot, turn.Pitch, turn.Yaw, turn.Roll);
+    Fill(p.scale, 1.f, 1.f, 1.f);
+    Ask(p, "ceiling stars");
     return SG::Verdict::Cancel;
 }
 
@@ -416,7 +444,10 @@ N::Served Serve(uint8_t slot, const N::BuildPlaceAskPayload& p) {
     }
     if (!tool) return refuse(BuildPlaceReason::Tool);
     bool held = false, missed = false;
-    if (!IsNail(verb)) {
+    if (verb == BuildPlaceVerb::Stars) {
+        if (!dev::RedIs(dev::Red::SurfaceOff) && !coop::laid_stars::Surface(at, turn)) return refuse(BuildPlaceReason::Failed);
+        if (!coop::laid_stars::Stick(at, turn)) return refuse(BuildPlaceReason::Failed);
+    } else if (!IsNail(verb)) {
         if (!ue_wrap::votv_lib::CustomContent(coop::players::Registry::Get().Local(), false)) return refuse(BuildPlaceReason::Rule);
         if (!MakeWall(tool, p, at, turn)) return refuse(BuildPlaceReason::Failed);
     } else if (!MakeNail(p, at, turn, held, missed)) {
@@ -425,7 +456,7 @@ N::Served Serve(uint8_t slot, const N::BuildPlaceAskPayload& p) {
     if (held) return refuse(BuildPlaceReason::Held);
     if (missed) return refuse(BuildPlaceReason::Missed);
     ++g_counts.made;
-    UE_LOGI("build_place: HOST slot %u's %s made at (%.0f,%.0f,%.0f)", static_cast<unsigned>(slot), IsNail(verb) ? "nail" : "wall",
+    UE_LOGI("build_place: HOST slot %u's %s made at (%.0f,%.0f,%.0f)", static_cast<unsigned>(slot), Name(verb),
             at.X, at.Y, at.Z);
     return N::Served::Done;
 }
@@ -467,7 +498,7 @@ bool WellFormed(const N::BuildPlaceAskPayload& p) {
     if (!within(p.loc, N::kMaxCoord) || !within(p.rot, 360.f) || !within(p.scale, kMaxScale)) return false;
     if (std::any_of(std::begin(p.scale), std::end(p.scale), [](float f) { return f <= 0.f; })) return false;
     const auto verb = static_cast<BuildPlaceVerb>(p.verb);
-    return IsNail(verb) ? p.shape == 0 : WallShaped(p);
+    return verb == BuildPlaceVerb::Wall ? WallShaped(p) : p.shape == 0;
 }
 
 }  // namespace
@@ -487,9 +518,10 @@ void Install(N::Session* session) {
     const bool wall = SG::WatchName(kRowAddWall, kTagAddWall, &OnAddWallPre, nullptr);
     const bool nail = SG::WatchName(kRowNailNail, kTagNailNail, &OnNailPre, nullptr);
     const bool hand = SG::WatchName(kRowAttach, kTagAttach, &OnNailPre, nullptr);
-    if (!wall || !nail || !hand)
-        UE_LOGE("build_place: a watch did not register (addWall=%d nailNail=%d attach=%d) -- that piece of a guest's is made on "
-                "its machine alone", wall ? 1 : 0, nail ? 1 : 0, hand ? 1 : 0);
+    const bool stars = SG::WatchName(kRowStars, kTagStars, &OnStarsPre, nullptr);
+    if (!wall || !nail || !hand || !stars)
+        UE_LOGE("build_place: a watch did not register (addWall=%d nailNail=%d attach=%d stars=%d) -- that piece of a guest's is "
+                "made on its machine alone", wall ? 1 : 0, nail ? 1 : 0, hand ? 1 : 0, stars ? 1 : 0);
 }
 
 void Tick() {
@@ -524,7 +556,7 @@ void OnAsk(int senderSlot, const N::BuildPlaceAskPayload& p) {
 void OnRefused(const N::BuildPlaceRefusedPayload& p) {
     if (!Is(N::Role::Client) || p.reason >= static_cast<uint8_t>(BuildPlaceReason::Count) || !KnownPiece(p.verb, p.nail)) return;
     // The refusal is the host's word, and what it gives is this guest's own: one item of the nail its ask named, for the verbs
-    // whose tool spends the nail before the ask. The wall builder and the pin spend nothing.
+    // whose tool spends the nail before the ask. The wall builder, the pin and the star spawner spend nothing.
     const auto verb = static_cast<BuildPlaceVerb>(p.verb);
     if (verb == BuildPlaceVerb::HandNail || verb == BuildPlaceVerb::GunNail || verb == BuildPlaceVerb::HammerNail)
         GiveNailBack(p.nail);
@@ -556,7 +588,7 @@ Counts Read() { return g_counts; }
 bool RedIs(Red red) {
     static const Red armed = [] {
         constexpr const char* kArms[] = {"off",      "ask_off",  "tool_off",   "reach_off",      "held_off",
-                                         "push_off", "memory_off", "drop_scope_off", "dismantle_off"};
+                                         "push_off", "memory_off", "drop_scope_off", "dismantle_off", "surface_off"};
         const std::string value = coop::config::ResolveEnum(::coop::config_registry::rows::build_place_red);
         for (size_t i = 0; i < std::size(kArms); ++i)
             if (value == kArms[i]) return static_cast<Red>(i);

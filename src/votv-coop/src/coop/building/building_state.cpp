@@ -5,6 +5,7 @@
 #include "coop/building/building_enrol.h"  // WireableKey
 #include "coop/building/building_session.h"
 #include "coop/building/laid_candle.h"
+#include "coop/building/laid_stars.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/registry.h"
 #include "coop/items/save_record_wire.h"
@@ -26,11 +27,11 @@ namespace W  = coop::save_record_wire;
 namespace SR = ue_wrap::save_record;
 namespace N  = coop::net;
 
-// The walls, posters, rugs and the candle, then the nails: the last seven names are kNailClasses.
+// The walls, posters, rugs, the candle and the ceiling stars, then the nails: the last seven names are kNailClasses.
 constexpr const wchar_t* kFamily[] = {L"customWall_C",     L"customWall_unfinished_C", L"customWall_wetConcrete_C",
                                       L"customWall_rad_C", L"poster_C",                L"poster_c_C",
                                       L"poster_treehouse_C", kRugClasses[0],           kRugClasses[1],
-                                      coop::laid_candle::kPieceClass,
+                                      coop::laid_candle::kPieceClass, coop::laid_stars::kPieceClass,
                                       kNailClasses[0],     kNailClasses[1],            kNailClasses[2],
                                       kNailClasses[3],     kNailClasses[4],            kNailClasses[5],
                                       kNailClasses[6]};
@@ -153,6 +154,15 @@ bool CandleRecordInBounds(const SR::SaveRecord& r, const char*& why) {
     return true;
 }
 
+// The ceiling stars' record is the base's alone: which piece, and where.
+bool StarsRecordInBounds(const SR::SaveRecord& r, const char*& why) {
+    if (!r.bools.empty() || !r.floats.empty() || !r.ints.empty() || !r.strings.empty() || !r.vectors.empty() ||
+        !r.rotators.empty() || !r.classes.empty() || !r.transforms.empty() || !r.bytes.empty() || !r.names.empty() ||
+        !r.nested.empty() || r.nestedCarried)
+        return Bad(why, "a ceiling stars record with a group its getData never writes");
+    return true;
+}
+
 bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why) {
     if (!IsFamilyName(r.className)) return Bad(why, "a record of a class outside the family");
     if (!cls.empty() && !SameClassName(r.className, cls.c_str())) return Bad(why, "a record whose class is not the op's");
@@ -174,6 +184,7 @@ bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why
     if (!r.signals.empty()) return Bad(why, "a record with signal rows");
     if (IsRugName(r.className)) return RugRecordInBounds(r, why);
     if (IsCandleName(r.className)) return CandleRecordInBounds(r, why);
+    if (SameClassName(r.className, coop::laid_stars::kPieceClass)) return StarsRecordInBounds(r, why);
     return !IsNailName(r.className) || NailRecordInBounds(r, why);
 }
 
