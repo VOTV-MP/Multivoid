@@ -140,11 +140,13 @@ void HostTick(N::Session& s, Arm arm) {
             Next(Step::Read);
             return;
         }
-        if (arm == Arm::Join && s.IsSlotConnected(2)) return End(RV::Outcome::Invalid, "slot 2 was in before the host acted");
+        // The ritual ends by itself about a minute after the portal, so the host acts while slot 2 is on its way in.
+        if (arm == Arm::Join && !s.IsSlotConnected(2)) break;
+        if (arm == Arm::Join && s.IsSlotWorldReady(2)) return End(RV::Outcome::Invalid, "slot 2 was in before the host acted");
         ReadRewards(g_before);
         if (!SZ::CallActivate(zone)) return End(RV::Outcome::Invalid, "the host's Activate did not run");
         UE_LOGI("%shost: the zone activated", kHead);
-        if (arm == Arm::Join) {   // the portal too, before slot 2 comes
+        if (arm == Arm::Join) {   // the portal too, before slot 2 is in
             if (!SZ::CallBhole(zone)) return End(RV::Outcome::Invalid, "the host's bhole did not run");
             Next(Step::Read);
             return;

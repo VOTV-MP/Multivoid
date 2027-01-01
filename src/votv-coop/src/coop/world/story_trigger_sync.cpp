@@ -8,10 +8,11 @@
 
 #include "coop/world/story_trigger_sync.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"  // event_refusal_off: the drill's red arm
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
-#include "coop/world/event_cue_sync.h"
 
 #include "ue_wrap/actors/stepper.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -124,7 +125,8 @@ sg::Verdict OnRunPre(const sg::Call& c) {
     const Watched& w = kWatched[i];
     if (w.cue == kCueRozAttack && !PlayerEntered(c)) return sg::Verdict::Run;
     if (Running(N::Role::Client)) {
-        if (coop::event_cue_sync::RefusalsOff()) return sg::Verdict::Run;
+        static const bool red = coop::config::ResolveFlag(coop::config_registry::rows::event_refusal_off);
+        if (red) return sg::Verdict::Run;
         if (++g_refused <= 8) UE_LOGI("story_trigger: CLIENT this machine's own run of %ls refused -- the host's runs", w.cls);
         return sg::Verdict::Cancel;
     }
