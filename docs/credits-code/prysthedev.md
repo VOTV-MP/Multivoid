@@ -42,3 +42,5 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   throw and the throwing sound. Done otherwise: the cutout rides the world-actor lane.
 - **Three notes on event lanes** ([#443](https://github.com/VOTV-MP/Multivoid/pull/443)): the rows of the boar war, the rock thrower and the trash
   throwers said they had no lane. Kept: the corrections, checked against what `main` carries.
+- **The Ariral fighter's flyby** ([#434](https://github.com/VOTV-MP/Multivoid/pull/434)): guests saw no fighter pass. Kept: the flyby on the
+  world-actor lane. Added: a guest's copy gets its tick back, so it plays itself.

@@ -270,3 +270,9 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **The angry church** ([#419](https://github.com/VOTV-MP/Multivoid/pull/419)): each guest's church kept the anger and harvests it had loaded. Kept:
   the state sent and shown with the church's own eyes. Changed: read after the calls that change it. Added: the scream,
   a joiner's state, and a guest's church that does not strike by itself.
+- **The Ariral ship and the Antibreather's cave** ([#170](https://github.com/VOTV-MP/Multivoid/pull/170)): the ship over the signal lab showed on the
+  host alone, and each machine's cave rock went its own way. Kept: both driven by the host, and no mails of a guest's
+  own from its ship. Done otherwise: the host's word rides the event cue lane, and the cave reads the player nearest it.
+- **The Halloween pumpkins** ([#486](https://github.com/VOTV-MP/Multivoid/pull/486)): each machine hid its own pumpkins and kept its own count. Kept:
+  one set with one count, the host's, and a guest's take run on the host. Added: each guest's game hints and laughs at a
+  take, and the horde is the host's.
