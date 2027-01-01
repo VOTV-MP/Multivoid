@@ -40,6 +40,19 @@ void PlaySoundAtLocation(void* worldContext, void* sound, const FVector& locatio
 // anywhere. `uiSound` is the native bIsUISound. Game thread.
 void PlaySound2D(void* worldContext, void* sound, float volume, float pitch, float startTime, bool uiSound);
 
+// What the audio component a Blueprint class gives each instance holds: its sound, falloff (may be null), volume and
+// pitch.
+struct ClassAudio {
+    void* sound = nullptr;
+    void* falloff = nullptr;
+    float volume = 1.f;
+    float pitch = 1.f;
+};
+
+// `templateName` is the class's component template ("Audio_GEN_VARIABLE"). False while the class is not loaded, or
+// when the template or one of its fields is not found, or it holds no sound. Game thread.
+bool ReadClassAudio(const wchar_t* className, const wchar_t* templateName, ClassAudio& out);
+
 // A sound asset's name across machines, its class, package and own name as the engine's GetFullName writes an
 // asset's ("SoundWave /Game/audio/effects/x.x"). Empty when `sound` is not an asset's (its outer is no package).
 std::wstring SoundName(void* sound);

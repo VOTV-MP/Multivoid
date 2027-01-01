@@ -100,6 +100,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/scs_rig.cpp
     src/ue_wrap/engine/engine_playerragdoll.cpp
     src/ue_wrap/engine/engine_attach.cpp
+    src/ue_wrap/engine/camera_shake.cpp
     src/ue_wrap/engine/engine_physics_asset.cpp
     src/ue_wrap/engine/static_mesh_asset.cpp
     src/ue_wrap/engine/engine_skel_physics.cpp

@@ -12,6 +12,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 
 #include <unordered_map>
@@ -165,7 +166,37 @@ void MatchSound(void* ctx, void* obj, int32_t) {
     if (package && !R::OuterOf(package) && R::NameEquals(R::NameOf(package), q->package)) q->found = obj;
 }
 
+template <class T>
+bool Field(void* obj, const wchar_t* name, T& out) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(obj), name);
+    if (off < 0) return false;
+    out = *reinterpret_cast<const T*>(static_cast<const uint8_t*>(obj) + off);
+    return true;
+}
+
+// The class's component template by its name, remembered while it lives: finding it walks the whole object array.
+void* ClassTemplate(const wchar_t* className, const wchar_t* templateName) {
+    static std::unordered_map<std::wstring, CachedObjRef> sKnown;
+    const std::wstring key = std::wstring(className) + L"." + templateName;
+    auto it = sKnown.find(key);
+    if (it != sKnown.end() && it->second.Alive()) return it->second.Get();
+    void* const cls = object_index::ClassByName(className);
+    if (!cls) return nullptr;
+    for (const R::ObjectRef& o : R::ChildObjectsOf(cls)) {
+        if (o.className != L"AudioComponent" || o.name != templateName) continue;
+        sKnown[key].Set(o.object);
+        return o.object;
+    }
+    return nullptr;
+}
+
 }  // namespace
+
+bool ReadClassAudio(const wchar_t* className, const wchar_t* templateName, ClassAudio& out) {
+    void* const audio = ClassTemplate(className, templateName);
+    return audio && Field(audio, L"Sound", out.sound) && out.sound && Field(audio, L"AttenuationSettings", out.falloff) &&
+           Field(audio, L"VolumeMultiplier", out.volume) && Field(audio, L"PitchMultiplier", out.pitch);
+}
 
 void* FindSound(const std::wstring& name) {
     static std::unordered_map<std::wstring, CachedObjRef> sKnown;
