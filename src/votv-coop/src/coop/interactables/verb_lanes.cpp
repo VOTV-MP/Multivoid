@@ -59,6 +59,7 @@ void Tick(coop::net::Session& session) {
     coop::grime_judge::Tick(session);        // settle its destroy hold; HOST: judge a client's queued grime falls up to its budget
     coop::prop_nametag::Tick();         // the unbound tags retried, the sweeps
     coop::keypad_verbs::Tick(session);  // HOST: run queued keypad intents
+    coop::lightgroup_verbs::Tick();     // HOST: send the light groups the blinking lamps moved
     { ue_wrap::ScopedWalkTimer _w{"sync:desk_verb"}; coop::desk_verb_intent::Tick(session); }  // settle its seams; HOST: run one queued desk press a tick a client
     { ue_wrap::ScopedWalkTimer _w{"sync:cord"}; coop::cord_sync::Tick(); }  // HOST: the seed a joiner is owed; CLIENT: retry the parked links
     { ue_wrap::ScopedWalkTimer _w{"sync:coffee"}; coop::coffee_intent::Tick(session); }  // HOST: run one queued coffee press a tick a client

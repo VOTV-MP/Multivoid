@@ -337,13 +337,12 @@ const char* AddComponentEffect(const EffectSpec& e, void* actor, const float dir
     return nullptr;
 }
 
-// prop_cookingFood_C::cookItem, which is all the cookinator's `fired` does to what it hit.
+}  // namespace
+
 const char* CookEffect(void* actor) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"cookItem"));
     return f.valid() && ue_wrap::Call(actor, f) ? nullptr : "cook did not run";
 }
-
-}  // namespace
 
 bool RefuseOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_effect_refuse_off);

@@ -30,17 +30,19 @@ constexpr const wchar_t* kAttDefaultNoAo = L"/Game/audio/misc/att_default_noAO.a
 // The lightning analyzer's spark, with what lightningHeightAnalyzer_C's call passes: volume 1, pitch 0.75.
 constexpr const wchar_t* kSparkPath = L"/Game/audio/newsounds/effects/sparksZaps/spark_shortArc_Cue.spark_shortArc_Cue";
 constexpr const wchar_t* kAttFarNoAo = L"/Game/audio/misc/att_far_noAO.att_far_noAO";
+// The small fireball's burst, with what fireball_mini_C's call passes: volume 1, pitch 1.
+constexpr const wchar_t* kIgnitePath = L"/Game/audio/effects/ignite.ignite";
 // The players' own sounds: what the game plays 2D to one player alone, and a scrubbed decal's squelch, with the callers
 // that play each and the volume and pitch ranges their calls pass. One row a path; a path two callers play holds both.
 // kHand: a held item's (a mop's or a sponge's dip, a bucket's scoop, water and fuel, the effect items' fire, the welder,
 // the saw, the toolbox and tape, the guns, a grenade's pin, a drink, a tin and the rest). kBody: the player's own body's
 // (a fall, a knock-down, a drowning breath, a burn, a blow the armour took); its controls and steps stay its own. kDevice:
-// a mined vein's or crystal's blows and a safe's dial. The coin gun's coin is not here: a client's sale is the host's. No
+// a mined vein's or crystal's blows, a safe's dial, a salt lamp's lick and a trampoline's spring. The coin gun's coin is not here: a client's sale is the host's. No
 // volume is above 1, whatever its own player hears, so none reaches others louder than the game's normal loudness.
 // nearOnly: a small sound, played with the near falloff, since att_default carries past the building.
 struct PlayerSound {
     const wchar_t* path;
-    uint8_t callers;
+    uint16_t callers;
     float volumeMin, volumeMax;
     float pitchMin, pitchMax;
     bool nearOnly;
@@ -98,6 +100,8 @@ constexpr PlayerSound kPlayerSounds[] = {
     {L"/Game/audio/sort/mechanicalssmaller1.mechanicalssmaller1", kHand | kDevice, 0.3f, 1.f, 1.f, 2.f, true},
     {L"/Game/audio/sort/mechanicalssmaller2.mechanicalssmaller2", kDevice, 0.5f, 0.5f, 1.5f, 1.5f, true},
     {L"/Game/audio/sort/mechanicalssmaller4.mechanicalssmaller4", kDevice, 0.5f, 0.5f, 1.5f, 1.5f, true},
+    {L"/Game/audio/effects/eat.eat", kDevice, 0.5f, 0.5f, 1.1f, 1.1f, false},
+    {kSpringPath, kDevice, 1.f, 1.f, 1.f, 1.f, false},
 };
 
 constexpr uint64_t kRetryMs = 3000;
@@ -215,15 +219,17 @@ bool Ready() {
     }
     const TableRed& red = DevRed();
     std::vector<Entry> entries;
-    entries.reserve(cues.size() + 3 + std::size(kPlayerSounds));
-    for (const std::wstring& c : cues)
-        entries.push_back(Keyed({red.spelling || red.digest ? Capitals(c) : c, kAttack, kAttDefault, 1.f, 1.f, 1.f, 1.f}));
+    entries.reserve(cues.size() + 4 + std::size(kPlayerSounds));
+    for (const std::wstring& c : cues)   // a melee hit passes volume 1 and pitch 1, a thrown thing's 2 and 0.75
+        entries.push_back(Keyed({red.spelling || red.digest ? Capitals(c) : c, static_cast<uint16_t>(kAttack | kThrown), kAttDefault, 1.f,
+                                 2.f, 0.75f, 1.f}));
     entries.push_back(Keyed({kKnockPath, kKnock, kAttDefaultNoAo, 1.f, 1.f, 0.5f, 0.5f}));
     entries.push_back(Keyed({kBellPath, kBell, nullptr, 1.f, 1.f, 0.8f, 1.f}));
     Add(entries, {kSparkPath, kSpark, kAttFarNoAo, 1.f, 1.f, 0.75f, 0.75f});
+    Add(entries, {kIgnitePath, kIgnite, kAttDefault, 1.f, 1.f, 1.f, 1.f});
     // A path the impact column names too takes the players' callers on its one entry.
     for (const PlayerSound& p : kPlayerSounds) {
-        const uint8_t callers = static_cast<uint8_t>(p.callers & ~red.callersOff);
+        const uint16_t callers = static_cast<uint16_t>(p.callers & ~red.callersOff);
         if (!callers) continue;
         const bool nearOnly = p.nearOnly && !red.nearOff;
         Add(entries, {p.path, callers, nearOnly ? nullptr : kAttDefault, p.volumeMin, p.volumeMax, p.pitchMin, p.pitchMax,
@@ -264,7 +270,7 @@ const Entry* Find(uint16_t index) {
     return &g_entries[index - 1];
 }
 
-uint16_t FirstFor(uint8_t caller) {
+uint16_t FirstFor(uint16_t caller) {
     if (!g_built) return 0;
     for (size_t i = 0; i < g_entries.size(); ++i)
         if (g_entries[i].callers & caller) return static_cast<uint16_t>(i + 1);

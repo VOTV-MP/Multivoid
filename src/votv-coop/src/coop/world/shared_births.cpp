@@ -57,6 +57,7 @@ constexpr Each kEach[] = {
     {L"prop_funGun_fireballgun_C", L"fireball_C", nullptr, Own::EachAndShared},
     {L"prop_plunger_C", L"plungerProjectile_C", nullptr, Own::EachAndShared},
     {L"prop_erieHold_evil_C", L"erieDrag_C", nullptr, Own::EachAndShared},  // its last hit; a thrown hold's is the host's
+    {L"prop_erieHold_evil_C", L"fireball_mini_C", nullptr, Own::EachAndShared},  // its swing at nothing
     // A guest's own cigarette burns its own bed. A nest it breaks, or a bottle no key names (coop/props/container_break
     // breaks the others on the host), goes in its game alone, so what they bear would be nobody's. A swarm stings its own
     // machine's player only.

@@ -13,6 +13,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_host.cpp
     src/coop/props/prop_act_host_wait.cpp
     src/coop/props/prop_act_commit.cpp
+    src/coop/props/gclock_join.cpp
     src/coop/props/saw_cut_host.cpp
     src/coop/props/prop_act_judge.cpp
     src/coop/props/photo_flash_sync.cpp
@@ -46,6 +47,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_self.cpp
     src/coop/props/prop_act_curio.cpp
     src/coop/props/prop_act_critter.cpp
+    src/coop/props/mynet_spark.cpp
     src/coop/props/prop_act_kerfur_colour.cpp
     src/coop/props/prop_act_erie.cpp
     src/coop/props/prop_act_hive.cpp

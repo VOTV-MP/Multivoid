@@ -121,6 +121,7 @@ UE_FACT_FN(kRowBeginPlayTvSpawner, "spawn_authority", L"prop_tvSpawner_C", L"Rec
 UE_FACT_FN(kRowBeginPlayPuffBurst, "spawn_authority", L"puffballExplosion_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowBeginPlayFireballMini, "spawn_authority", L"fireball_mini_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
 UE_FACT_FN(kRowRunCookier, "spawn_authority", L"cookier_C", L"Run", Declared);
@@ -143,6 +144,13 @@ UE_FACT_FN(kRowErieZoneTick, "spawn_authority", L"erieZone_C", L"ReceiveTick", D
 UE_FACT_FN(kRowErieRiseDone, "spawn_authority", L"erieRise_C", L"OnCompleted_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 UE_FACT_FN(kRowErieRiseNotify, "spawn_authority", L"erieRise_C", L"OnNotifyBegin_7485A2DE4EC0D8B801273ABF7396B39B", Declared);
 UE_FACT_FN(kRowEriePlushTurn, "spawn_authority", L"prop_eriePlush_C", L"fuck", Declared);
+
+// Davy Jones' locker's bone spawner, run by the locker's open: the host's apply of a client's open runs its own
+// (coop/interactables/interactable_sync).
+UE_FACT_FN(kRowLockerBones, "spawn_authority", L"batchSpawner_waterlocker_C", L"runTrigger", Declared);
+
+// Erie's severed hand, left alone, goes to the bed near "the player": the host's count and choice (coop/items/erie_hand).
+UE_FACT_FN(kRowErieHandLone, "spawn_authority", L"prop_hook_erie_C", L"loneTimer", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
 // for the host's copy, and a client's own actor runs it. A row on an ubergraph names the one entry it refuses; every
@@ -286,6 +294,8 @@ constexpr Row kRows[] = {
     // crosses on the world-actor lane and its blast with the explosion capture, so a client's copy, a mirror or the shooter's
     // own held one, flies and blasts none.
     {&kRowBeginPlayFireball,              "fireball.ReceiveBeginPlay"},
+    // The evil Erie hold's small one flies the same way; a client's own, held or thrown with no host to ask, runs it.
+    {&kRowBeginPlayFireballMini,          "fireballMini.ReceiveBeginPlay", /*mirrorsOnly=*/true},
     {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
     {&kRowDisappearWendussy,              "wendussy.disappear", /*mirrorsOnly=*/true},
     // A save taken in the Cookier's walk runs it on at its load: a joiner's own Cookier would walk beside the host's copy
@@ -338,6 +348,8 @@ constexpr Row kRows[] = {
     {&kRowErieRiseDone,                   "erieRise.OnCompleted"},
     {&kRowErieRiseNotify,                 "erieRise.OnNotifyBegin"},
     {&kRowEriePlushTurn,                  "eriePlush.fuck"},
+    {&kRowErieHandLone,                   "hookErie.loneTimer"},
+    {&kRowLockerBones,                    "waterlockerSpawner.runTrigger"},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row

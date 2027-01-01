@@ -5,6 +5,7 @@
 
 set(VOTVCOOP_ITEMS_SOURCES
     src/coop/items/hook_sync.cpp
+    src/coop/items/erie_hand.cpp
     src/coop/items/hook_anchor.cpp
     src/coop/items/hook_retrieve.cpp
     src/coop/items/hook_prop_claim.cpp

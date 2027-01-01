@@ -193,8 +193,8 @@ const char* MakeActor(uint8_t slot, const Row& row, const float origin[3], const
     // Noted before the finish: its begin play traces and damages, and that damage must find the actor judged.
     place->Set(actor);
     // The shooter's puppet owns what its gun fires, so the shot's own trace leaves the shooter out; a dissolve row of an item
-    // that is no gun (the Erie hold's drag-off, the thrown plunger) has no owner.
-    if (row.hosted != HostedMode::Dissolve || row.heldIsGun) SetOwner(actor, owner);
+    // that is no gun (the Erie hold's drag-off, the thrown plunger) has no owner, unless its row says so (its small fireball).
+    if (row.hosted != HostedMode::Dissolve || row.heldIsGun || row.shotOwned) SetOwner(actor, owner);
     if (!E::FinishDeferredSpawn(actor, at, rot)) {
         place->Reset();
         E::DestroyActor(actor);

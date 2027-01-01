@@ -6,6 +6,11 @@
 // shot struck. A hit it cannot read or place fails closed ("Not removable right now"); an actor the session does not
 // share runs natively; the host and a solo game run the game's body.
 //
+// The tool gun's food cooker (tool_foodCook_C::init, prop_cookingFood_C::cookItem on what it struck) goes the same way: on a
+// client the dish was born there alone. Its right is the Sandbox menu's, as the gun's other tools', and a food only.
+
+#pragma once
+
 // The host queues a client's requests (cap 8, a pace of 4 then 2 a second), serves one head a tick and answers each
 // with RemoverResult. The right is the node multivoid.gameplay.toolgun.remove, default granted. A client shows NoRight,
 // Unsupported, Held, OutOfSight and Failed once per reason per five seconds. A modified client that skips the cancel still
@@ -13,8 +18,6 @@
 // destroy judge. MTA's shape: a client never destroys a server-owned element
 // (reference/mtasa-blue/Client/mods/deathmatch/logic/CStaticFunctionDefinitions.cpp) and the server checks the right
 // where the request arrives (reference/mtasa-blue/Server/mods/deathmatch/logic/CRegisteredCommands.cpp).
-
-#pragma once
 
 #include <cstdint>
 

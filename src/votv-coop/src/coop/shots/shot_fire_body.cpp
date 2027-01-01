@@ -332,8 +332,9 @@ SG::Verdict OnFirePre(const SG::Call& call) {
     if (b.open) CloseOrphan(b);
     if (!b.gun.Is(call.object)) {
         b.gun.Set(call.object);
-        b.row = RowIdOf(B) != 0 ? FindRow(RowIdOf(B)) : RowOfGunClass(R::ClassNameOf(call.object));
+        b.row = RowIdOf(B) != 0 ? nullptr : RowOfGunClass(R::ClassNameOf(call.object));
     }
+    if (RowIdOf(B) != 0) b.row = FindRow(RowIdOf(B));   // each time: the last body's birth may have made it another's (RowOfBirth)
     if (!b.row) {
         ++g_counters.unrowed;
         if (!g_unrowedLogged) {
@@ -540,6 +541,16 @@ static_assert(sizeof(kDefs) / sizeof(kDefs[0]) == kBodies, "every watched body h
 
 uint8_t RowIdOf(int b) { return kDefs[b].rowId; }
 
+// The row the birth of a `cls` makes body `b`'s shot: its own, or for the evil Erie hold's hit, which bears a drag-off at its last
+// blow and a small fireball at a swing that struck nothing, the row of the one it bears. Null for no shot of the body's.
+constexpr uint8_t kEvilHitRow = 13, kEvilMissRow = 19;
+const Row* RowOfBirth(const Body& b, void* cls) {
+    if (ShotClassMatches(*b.row, cls)) return b.row;
+    if (b.row->id != kEvilHitRow) return nullptr;
+    const Row* const miss = FindRow(kEvilMissRow);
+    return miss && ShotClassMatches(*miss, cls) ? miss : nullptr;
+}
+
 bool AnyOpen() {
     for (const Body& b : g_body)
         if (b.open) return true;
@@ -618,7 +629,13 @@ bool OnBirth(void* sourceObject, void* born) {
     for (Body& b : g_body) {
         if (!b.open || !b.row) continue;
         void* fn = b.fn.Get();
-        if (!fn || !SG::IsBodyActive(fn) || !ShotClassMatches(*b.row, cls)) continue;
+        if (!fn || !SG::IsBodyActive(fn)) continue;
+        const Row* const row = RowOfBirth(b, cls);
+        if (!row) continue;
+        if (row != b.row) {
+            b.row = row;
+            if (b.viewRead) b.viewRead = ReadView(b.gun.Get(), b.origin, b.dir);   // it leaves from the eye, not from the item
+        }
         // A hosted shot is the host's to make: a client's own birth is held for the confirm (a dissolve row) or counted as
         // one this client made (a cancel row whose cancel the red turned off, or a body that asked nothing of the host); the
         // host's own is its world's, held by no registry.

@@ -3,6 +3,8 @@
 #include "coop/props/remover_request.h"
 
 #include "coop/notice/hint_feed.h"
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/creatures/kerfur_entity.h"
@@ -18,10 +20,13 @@
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/props/named_child.h"
+#include "prop_act_kit.h"  // co-located private header: IsKind
 #include "coop/props/prop_hold.h"
 #include "coop/props/toolgun_limits.h"
 #include "coop/props/toolgun_sight.h"
+#include "coop/session/grants_sync.h"
 #include "coop/session/net_pump.h"
+#include "coop/shots/shot_effect.h"  // CookEffect
 
 #include "l10n/l10n.h"
 
@@ -50,10 +55,13 @@ namespace E  = ue_wrap::engine;
 namespace EL = coop::element;
 namespace sg = ue_wrap::script_gate;
 using coop::net::RemoverReason;
+using coop::net::RemoverTool;
 using ue_wrap::FVector;
 
 UE_FACT_FN(kRowInit, "remover_request", L"tool_remover_C", L"init", Declared);
-constexpr int kTag = 0x524D5631;  // 'RMV1'
+UE_FACT_FN(kRowCookInit, "remover_request", L"tool_foodCook_C", L"init", Declared);
+constexpr int kTag = 0x524D5631, kTagCook = 0x524D5632;  // 'RMV1', 'RMV2'
+constexpr const wchar_t* kCookingFood = L"prop_cookingFood_C";
 
 std::atomic<coop::net::Session*> g_session{nullptr};
 coop::net::Session* LoadSession() { return g_session.load(std::memory_order_acquire); }
@@ -129,6 +137,11 @@ sg::Verdict OnInitPre(const sg::Call& c) {
     // The game's body does nothing for a miss, and for a hit that names no component: both run natively.
     if (!hit.blocking || !hit.component) return sg::Verdict::Run;
     if (!hit.actor) return Unplaceable(c, "a blocking hit names no live actor");
+    const bool cook = c.tag == kTagCook;
+    // The food cooker does nothing to any other thing but say so to its player.
+    if (cook && !coop::prop_act_kit::IsKind(hit.actor, kCookingFood)) return sg::Verdict::Run;
+    static const bool s_cookRed = coop::config::ResolveEnum(::coop::config_registry::rows::small_things_red) == "cook";
+    if (cook && s_cookRed) return sg::Verdict::Run;   // the drill's red (coop/dev/small_things_drill): a dish of this client's own
     const EL::ElementId eid = EL::Registry::Get().EidForActor(hit.actor);
     if (eid == EL::kInvalidId) {
         if (ue_wrap::prop::IsKeyedInteractable(hit.actor))
@@ -147,6 +160,7 @@ sg::Verdict OnInitPre(const sg::Call& c) {
     p.hit[0] = hit.location.X;
     p.hit[1] = hit.location.Y;
     p.hit[2] = hit.location.Z;
+    p.tool = static_cast<uint8_t>(cook ? RemoverTool::Cook : RemoverTool::Remove);
     if (!s->SendReliableToSlot(0, coop::net::ReliableKind::RemoverRequest, &p, sizeof(p)))
         return Unplaceable(c, "the request was not sent");
     UE_LOGI("remover_request: this client's press on element %u sent to the host", p.elementId);
@@ -224,6 +238,7 @@ Verdict Judge(coop::net::Session& s, uint8_t slot, const Queued& q, void** out) 
     if (guid.empty()) return Decided(RemoverReason::NotReady, "the sender's id is not proved");
     if (!Finite3(p.origin) || !Finite3(p.hit))
         return Decided(RemoverReason::NotReady, "a non-finite origin or hit point");
+    if (p.tool >= static_cast<uint8_t>(RemoverTool::Count)) return Decided(RemoverReason::NotReady, "an unknown tool");
     coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slot);
     void* puppet = rp.valid() && rp.HasPose() ? rp.GetActor() : nullptr;
     if (!puppet) return Decided(RemoverReason::NotReady, "no posed puppet for the sender");
@@ -245,7 +260,12 @@ Verdict Judge(coop::net::Session& s, uint8_t slot, const Queued& q, void** out) 
         return Decided(RemoverReason::Unsupported, "a part of the base computer");
 
     namespace GN = coop::permissions::gameplay_nodes;
-    if (!coop::permissions::host::Allows(guid, GN::kToolgunRemove.node, GN::kToolgunRemove.defaultGranted, false))
+    if (p.tool == static_cast<uint8_t>(RemoverTool::Cook)) {
+        if (!coop::prop_act_kit::IsKind(actor, kCookingFood)) return Decided(RemoverReason::NotReady, "not a food that cooks");
+        // The gun's use is refused on an honest client without the menu, which is told so there (coop/cheats/sandbox_gate).
+        if (!coop::session::grants_sync::MayHold(slot, coop::permissions::grants::Projected::SandboxMenu))
+            return Decided(RemoverReason::NotReady, "no right to the Sandbox menu");
+    } else if (!coop::permissions::host::Allows(guid, GN::kToolgunRemove.node, GN::kToolgunRemove.defaultGranted, false))
         return Decided(RemoverReason::NoRight, "the remover node is withheld from the sender");
 
     if (const coop::prop_hold::Holder h = coop::prop_hold::WhoHolds(actor, slot); h != coop::prop_hold::Holder::None)
@@ -282,8 +302,12 @@ void Serve(coop::net::Session& s, uint8_t slot, const Queued& q) {
     if (v.reason == RemoverReason::Removed) {
         ue_wrap::CachedObjRef incarnation;
         incarnation.Set(actor);
-        E::DestroyActor(actor);
-        if (incarnation.Is(actor)) v = Decided(RemoverReason::Failed, "the destroy left the actor live");
+        if (q.req.tool == static_cast<uint8_t>(RemoverTool::Cook)) {
+            if (const char* why = coop::shots::effect::CookEffect(actor)) v = Decided(RemoverReason::Failed, why);
+        } else {
+            E::DestroyActor(actor);
+            if (incarnation.Is(actor)) v = Decided(RemoverReason::Failed, "the destroy left the actor live");
+        }
     }
     Answer(s, slot, q.req.elementId, v);
 }
@@ -313,6 +337,9 @@ void Install(coop::net::Session* session) {
     else
         UE_LOGE("remover_request: the watch on %ls::%ls was refused -- a client's remover runs natively and its "
                 "removal reaches the host as a destroy", kRowInit.Class(), kRowInit.Name());
+    if (!sg::WatchName(kRowCookInit, kTagCook, &OnInitPre, nullptr))
+        UE_LOGE("remover_request: the watch on %ls::%ls was refused -- a client's food cooker makes a dish of its own",
+                kRowCookInit.Class(), kRowCookInit.Name());
 }
 
 void Tick() {

@@ -68,6 +68,10 @@ void CloseHost(void* bodyFunction, uint8_t slot, uint16_t seq, const float origi
 // counters, as the Blueprint's own body returns on a miss); else the refusal's reason, a static string. Game thread.
 const char* Make(uint8_t slot, uint16_t seq, void* puppet, const Row& row, const float origin[3], const float dir[3], bool& made);
 
+// HOST: prop_cookingFood_C::cookItem on `actor`, all the cookinator's `fired` does to what it hit and all the toolgun's food
+// cooker does (coop/props/remover_request). Null when it ran, else the reason, a static string.
+const char* CookEffect(void* actor);
+
 // CLIENT: the host's look of the effect it made on the prop `p.targetEid`: the receiver's own tests (the prop is here, of a class
 // the row applies to, and carries no look of this row yet), then the look is added to the copy -- the row's emitter attached to the
 // copy's root, never the component, which a copy that follows the host's stream must not carry. A look the tests drop is counted

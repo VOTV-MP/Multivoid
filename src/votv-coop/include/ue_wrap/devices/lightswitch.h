@@ -43,6 +43,9 @@ std::wstring GetKeyString(void* root);
 // not be made (null / not resolved); leaves `on` untouched on failure.
 bool TryReadActive(void* root, bool& on);
 
+// Writes that bit alone; no lamp moves until `updLig()`. False as above.
+bool TryWriteActive(void* root, bool on);
+
 // A note the resolve depends on: `setActive` writes the ENABLE GATE (`active`) and nothing
 // else -- the whole blueprint body is one `EX_LetBool`, so it never touches `isActive`, never
 // calls `updLig()` and moves no lamps. What drives the lamps is `runTrigger(owner, 1)` for
