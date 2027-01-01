@@ -19,7 +19,6 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/hole_red.h"  // [dev] reds `throw`, `box`
-#include "coop/creatures/furfur_sight.h"  // OwnsDisappear
 #include "coop/net/session.h"
 #include "coop/world/world_actor_sync.h"  // a mirrors-only row: whether the actor is a mirror
 #include "ue_wrap/core/log.h"
@@ -345,11 +344,11 @@ constexpr Row kRows[] = {
     {&kRowBeginPlayTvSpawner,             "tvSpawner.ReceiveBeginPlay"},
     // The host's minted bodies are inert on a client's mirror where they act on the shared world. A dodecahedron's laser
     // shoots at its begin play and every 0.05 s after: it damages whatever it hits, pushes physics bodies and bounces
-    // itself. A wendussy mints a totem every 30 s (spawnTotem), which crosses from the host; its showing and its vanishing
-    // (disappear) are coop/creatures/furfur_haunt's and furfur_sight's, and this row refuses the vanishing only while that
-    // lane's own watch is not made. A wasp swarm only chases and stings player 0, the local player, and the dreamer and
-    // spore bodies hold no other world effect, so they run. The toilet's wendussy is a client's own and leaves by disappear, so only a mirror is refused
-    // that one.
+    // itself. A wendussy mints a totem every 30 s (spawnTotem) and, when it vanishes, bones and a totem (disappear), all of
+    // which cross from the host; a mirror is shown and faded at the host's word (coop/creatures/furfur_copy), never by its
+    // own sight. A wasp swarm only chases and stings player 0, the local player, and the dreamer and spore bodies hold no
+    // other world effect, so they run. The toilet's wendussy is a client's own and leaves by disappear, so only a mirror is
+    // refused that one.
     {&kRowBeginPlayLaser,                 "doohickeyLazer.ReceiveBeginPlay"},
     // A fireball flies from its begin play (its physics sphere takes the Velocity) and blasts at what its tick strikes: the host's
     // crosses on the world-actor lane and its blast with the explosion capture, so a client's copy, a mirror or the shooter's
@@ -484,8 +483,6 @@ SG::Verdict OnRowPre(const SG::Call& call) {
         coop::world_actor_sync::MaterializingActor() != call.object)
         return SG::Verdict::Run;
     if (kRows[row].entry >= 0 && g_entry.Of(call) != kRows[row].entry) return SG::Verdict::Run;
-    // The Furfur's disappear is the sight lane's to judge while its own watch is made; this row is its fallback.
-    if (kRows[row].row == &kRowDisappearWendussy && coop::furfur_sight::OwnsDisappear()) return SG::Verdict::Run;
     const std::uint64_t n = ++g_refused[row];
     if ((n & (n - 1)) == 0)
         UE_LOGI("spawn_authority[%s]: client-refuse %p (call #%llu)", kRows[row].tag, call.object,

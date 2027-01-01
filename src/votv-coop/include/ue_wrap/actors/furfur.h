@@ -1,9 +1,11 @@
-// ue_wrap/actors/furfur.h -- the Furfur (wendussy_C): the demon that stalks from afar and fades once it is spotted.
+// ue_wrap/actors/furfur.h -- the Furfur (wendussy_C): the demon that peeks from cover and fades once the cover is gone.
 //
-// Its `move` (a latent loop) places it where a trace from player 0's camera is blocked and runs `appear`: shown, its
-// audio and radar point on, its `vis` timeline played. Its sight test (`sens`) traces from it to player 0's camera and,
-// once it is spotted there, runs `disappear`: a totem, two bones and a wendigoDreamer_C when it was on screen, then its
-// `vis` runs back, and at its end the body hides (or ends, when `onetime`) and runs `move` again. Game thread.
+// Its `move` (a latent loop) places it round player 0's camera where wood, concrete or glass stands between them and runs
+// `appear`: shown, its audio and radar point on, its `vis` timeline played. Its sight test (`sens`) keeps it while wood or
+// concrete stands between it and that camera, and the camera is far or it was just rendered, until `timer` reaches
+// `maxTimer`; else it runs `disappear`: a totem and two bones, a wendigoDreamer_C too when it was just rendered, then
+// `vis` runs back, and at its end the body hides (or ends, when `onetime`) and runs `move` again. Its mesh draws for its
+// owner alone, which BeginPlay makes this machine's player. Game thread.
 
 #pragma once
 
@@ -22,9 +24,6 @@ bool WasSeen(void* actor);
 // Its bHidden: true while it is away between sightings. False when it could not be read.
 bool IsHidden(void* actor);
 
-// Whether its mesh draws on this machine (SetSeenHere's switch). False when it could not be read.
-bool IsDrawnHere(void* actor);
-
 // Its `vis` timeline run back from its end, as `disappear` ends: the fade, then the hide and the move at its finish.
 bool Fade(void* actor);
 
@@ -37,12 +36,22 @@ bool NeedsNoRifle(void* actor);
 // Its `onetime`, which a toilet sets on the one it bears: it ends once it has faded.
 bool IsOneTime(void* actor);
 
-// This machine's view of it: seen, its mesh draws and its audio and radar point run as its `appear` leaves them; not
-// seen, its mesh is hidden, its audio stops and its radar point is off, while its body still shows to its own graph
-// (its sight test, totems and move run on). For a Furfur that haunts another player. True when the mesh was set.
-bool SetSeenHere(void* actor, bool seen);
+// Makes `player` its owner, the one its owner-only mesh draws for.
+bool ShowTo(void* actor, void* player);
 
 // Its `appear`, run at `at` facing `yaw`: placed as its `move` places it, then shown and its `vis` played.
 bool AppearAt(void* actor, const FVector& at, float yaw);
+
+// Its `timer` set to its `maxTimer`, so its own sight test ends the showing at its next pass.
+bool EndShowing(void* actor);
+
+// The world location of its `seebox`, the box its sight test traces from.
+bool ViewPoint(void* actor, FVector& out);
+
+// Its mesh's animation instance, which turns its head; null when there is none.
+void* AnimOf(void* actor);
+
+// Its event graph, ExecuteUbergraph_wendussy, which every latent step of its runs through; null until the class is in.
+void* Graph(void* actor);
 
 }  // namespace ue_wrap::furfur

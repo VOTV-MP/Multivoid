@@ -8,6 +8,7 @@
 #include "world_actor_detail.h"  // co-located private header (src tree, not include/)
 
 #include "coop/creatures/firetank_sync.h"  // the Firetank's flame and its box's fall
+#include "coop/creatures/furfur_copy.h"    // a state held for a Furfur copy not made yet
 #include "coop/creatures/piramid_sync.h"  // the heading, look and wisp-target consumers
 #include "coop/dev/births_drill.h"   // [dev] the births drill: a mirror made
 #include "coop/dev/wa_keep_drill.h"  // [dev] the keep drill: a mirror materialized
@@ -297,6 +298,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     // The green fire takes the host's count once its flame exists; its tick goes on again, but for one already ending.
     coop::greenfire_sync::OnMirrorMaterialized(payload.elementId, spawned, payload.birth, payload.birthLen);
     coop::event_show_sync::OnMirrorMaterialized(spawned);  // the Ariral flyby plays itself on its own tick
+    coop::furfur_copy::OnMirrorMaterialized(payload.elementId, spawned);  // and a Furfur a showing that came first
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the
     // host's transform. The coin simulates with its sphere and the jellyfish with its capsule, each its
     // root; whatever component a mirrored class simulates with is stopped, found from its members.
@@ -338,6 +340,7 @@ void OnWorldActorDestroy(const coop::net::EntityDestroyPayload& payload) {
     const coop::element::ElementId eid = static_cast<coop::element::ElementId>(payload.elementId);
     coop::hexpillar_sync::OnMirrorEnded(payload.elementId);
     const bool endsItself = coop::greenfire_sync::OnMirrorDestroyed(payload.elementId);  // a green fire in its own ending
+    coop::furfur_copy::OnMirrorEnded(payload.elementId);
     // A spawn still waiting on its class's load for this eid ends here: it is never spawned.
     if (coop::element::class_load_wait::Cancel("WorldActorSpawn", payload.elementId)) {
         UE_LOGI("world-actor[client OnDestroy]: eid=%u -- its spawn was waiting on a class load and is cancelled; it "

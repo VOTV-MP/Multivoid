@@ -2069,14 +2069,10 @@ enum class ReliableKind : uint16_t {
     // not pre-world. Late join: sent at the joiner's world-ready while the clock's speed stands. WorldSpeedPayload.
     WorldSpeed = 670,
 
-    // CLIENT->HOST: this client's copy of a Furfur (wendussy_C) was spotted by its own sight test and faded here
-    // (coop/creatures/furfur_sight): its world-actor id. The host queues it per sender, judges it (alive, the Furfur haunting the
-    // sender, shown, within reach) and runs the Furfur's own disappear, whose bones and totem cross; a refusal is answered with
-    // FurfurState. Never relayed; not pre-world. FurfurSeenPayload.
-    FurfurSeen = 564,
-    // HOST->ONE CLIENT: a Furfur that haunts this client showed at a place, or vanished (coop/creatures/furfur_haunt); also the
-    // answer to a refused FurfurSeen. Only the haunted client is sent a showing; its copy shows or fades. Host authored: a
-    // client's copy is refused at the host's receive edge; never relayed; not pre-world. FurfurStatePayload.
+    // HOST->every world-ready client: a Furfur (wendussy_C) showed at a place, or vanished, with the player it haunts and,
+    // for a vanishing, whether that player saw it (coop/creatures/furfur_haunt); a joiner gets each one that shows. Each
+    // copy is shown or faded (coop/creatures/furfur_copy). Host authored: a client's copy is refused at the host's receive
+    // edge; never relayed; not pre-world. FurfurStatePayload.
     FurfurState = 565,
 };
 
@@ -5164,21 +5160,15 @@ struct DreamerPayload {
     WireKey dream;        // 32 -- the dream's class name (dream_dreambase_C), ASCII
 };
 static_assert(sizeof(DreamerPayload) == 40, "DreamerPayload must be 40 bytes");
-// A client's sighting of a Furfur (FurfurSeen): its copy's world-actor id, and whether it was on screen (the dream's test).
-struct FurfurSeenPayload {
-    uint32_t eid;        // 4 -- its WorldActor element id
-    uint8_t onScreen;    // 1 -- 0 or 1
-    uint8_t pad[3];      // 3 -- 0
-};
-static_assert(sizeof(FurfurSeenPayload) == 8, "FurfurSeenPayload must be 8 bytes");
-
-// A haunting Furfur's showing (FurfurState): its world-actor id, and its place and facing as its `move` set them.
+// A Furfur's showing or vanishing (FurfurState): its world-actor id, its place and facing, and the player it haunts.
 struct FurfurStatePayload {
     uint32_t eid;        // 4  -- its WorldActor element id
+    float x, y, z;       // 12 -- its world location
+    float yaw;           // 4  -- its facing
     uint8_t shown;       // 1  -- 1: it shows; 0: it vanishes
-    uint8_t pad[3];      // 3  -- 0
-    float x, y, z;       // 12 -- its world location (shown)
-    float yaw;           // 4  -- its facing (shown)
+    uint8_t slot;        // 1  -- the haunted player's slot, below kMaxPeers
+    uint8_t seen;        // 1  -- a vanishing's: 1 when that player saw it; 0 with shown 1
+    uint8_t pad;         // 1  -- 0
 };
 static_assert(sizeof(FurfurStatePayload) == 24, "FurfurStatePayload must be 24 bytes");
 
