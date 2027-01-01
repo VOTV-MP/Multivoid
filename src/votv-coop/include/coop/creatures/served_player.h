@@ -3,9 +3,9 @@
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom
 // it serves -- kerfus_follow, kerfur_command, walker_target (a walking mannequin's tick and hit), murderfur_hunt (the
-// murder kerfur's hunt), coop/world/madness_sync (the madness event's master for one grunt roll, then the grunt),
-// coop/world/storm_target (the outside church, for the one call of its lightning roll) and coop/world/argy_spawner
-// (the shrimp ritual's spawner, the player nearest its middle shrimp) --
+// murder kerfur's hunt), rufus_hunt (a Rufus's walk and hold), coop/world/madness_sync (the madness event's master for one
+// grunt roll, then the grunt), coop/world/storm_target (the outside church, for the one call of its lightning roll) and
+// coop/world/argy_spawner (the shrimp ritual's spawner, the player nearest its middle shrimp) --
 // records it here with the seams it reads through, and those reads answer that player's puppet: GetPlayerCharacter(0),
 // GetPlayerPawn(0), GetPlayerCameraManager(0) and lib.getMainPlayer(), told at the script-body gate (of an Omega only
 // the disc insert's, by the variable it writes); the natives by post-hooks whose source is the calling actor. Each seam
@@ -28,11 +28,15 @@ namespace coop::served_player {
 enum Seam : uint8_t {
     kPlayerCharacter = 1 << 0,  // GameplayStatics::GetPlayerCharacter, a native post-hook
     kPlayerPawn      = 1 << 1,  // GameplayStatics::GetPlayerPawn, a native post-hook
-    kMainPlayer      = 1 << 2,  // lib_C::getMainPlayer, a script-body gate watch: the Omega's disc insert, a walker's
-                                // and the murder kerfur's every read
+    kMainPlayer      = 1 << 2,  // lib_C::getMainPlayer, a script-body gate watch: the Omega's disc insert, a walker's,
+                                // the murder kerfur's and a Rufus's every read
     kPlayerCamera    = 1 << 3,  // GameplayStatics::GetPlayerCameraManager, a native post-hook answering the puppet's
                                 // actor: only for a caller that reads no more than its location
 };
+
+// Whether the host's own player, `body`, lives, by its health and the game's dead flag, as coop/creatures/wisp_attack_sync
+// asks it. What cannot be read counts as alive. Game thread.
+bool HostAlive(void* body);
 
 // On a host, install the post-hooks disarmed and resolve the gate watch once, retiring it until a record
 // needs it. Idempotent; retried until each settles, and a seam this build lacks is said once and not asked

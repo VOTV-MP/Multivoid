@@ -80,18 +80,22 @@ bool Picks(void* rufus) {
     return it != g_hunters.end() && it->second.slot != PL::kPeerIdHost;
 }
 
-// Does it hold a player (`grabb`)?
+// Whether it holds a player: its `grabb`, at one place in the class and its child.
+int32_t g_holdOff = -1;
+uint8_t g_holdMask = 0;
+
 bool Holding(void* rufus) {
-    static void*   s_cls = nullptr;
-    static int32_t s_off = -1;
-    static uint8_t s_mask = 0;
-    void* const cls = R::ClassOf(rufus);
-    if (cls != s_cls) {
-        s_cls = cls;
-        if (!R::FindBoolProperty(cls, L"grabb", s_off, s_mask)) s_off = -1;
-    }
-    return s_off >= 0 && (static_cast<const uint8_t*>(rufus)[s_off] & s_mask) != 0;
+    if (g_holdOff < 0 && !R::FindBoolProperty(R::ClassOf(rufus), L"grabb", g_holdOff, g_holdMask)) g_holdOff = -1;
+    return g_holdOff >= 0 && (static_cast<const uint8_t*>(rufus)[g_holdOff] & g_holdMask) != 0;
 }
+
+void WriteHolding(void* rufus, bool on) {
+    uint8_t& b = static_cast<uint8_t*>(rufus)[g_holdOff];
+    b = on ? static_cast<uint8_t>(b | g_holdMask) : static_cast<uint8_t>(b & ~g_holdMask);
+}
+
+// The Rufus whose tick runs now with its hold hidden (OnGraphPre); OnGraphPost gives it back. Game thread.
+void* g_hidden = nullptr;
 
 uint8_t Pick(const ue_wrap::FVector& at) {
     constexpr float kNone = (std::numeric_limits<float>::max)();
@@ -109,7 +113,8 @@ uint8_t Pick(const ue_wrap::FVector& at) {
             touching = d;
             touched = slot;
         }
-        if (d < nearest && (host || PL::Registry::Get().LifeOf(slot) == PL::PuppetLife::Alive)) {
+        if (d < nearest &&
+            (host ? SP::HostAlive(body) : PL::Registry::Get().LifeOf(slot) == PL::PuppetLife::Alive)) {
             nearest = d;
             alive = slot;
         }
@@ -148,8 +153,13 @@ sg::Verdict OnGraphPre(const sg::Call& c) {
             End(c.object, h);
             return sg::Verdict::Cancel;
         }
-        // Its tick pulls the held body into its arms: a guest's body stands where its own machine says.
-        return entry == kEntryTick ? sg::Verdict::Cancel : sg::Verdict::Run;
+        // Its tick shows this machine's overlay, turns its mesh, and pulls the held body into its arms. A guest's body stands
+        // where its own machine says, so the tick runs as of a Rufus that holds nobody.
+        if (entry == kEntryTick) {
+            WriteHolding(c.object, false);
+            g_hidden = c.object;
+        }
+        return sg::Verdict::Run;
     }
     if (entry != kEntryBeginPlay && entry != kEntryPoll && entry != kEntryWalk) return sg::Verdict::Run;
     if (entry == kEntryPoll) ++g_idlePolls;
@@ -160,8 +170,15 @@ sg::Verdict OnGraphPre(const sg::Call& c) {
         UE_LOGI("rufus_hunt: a Rufus goes for slot %u (#%u)", static_cast<unsigned>(slot), g_switches);
     h.slot = slot;
     if (coop::dev::goose_red::Is(coop::dev::goose_red::Red::Serve)) return sg::Verdict::Run;  // [dev] red serve
-    SP::Serve(c.object, slot, kSeams);  // the host's slot withdraws the record
+    // The host's slot withdraws the record. A guest it cannot be served with is not the one it goes for: it reads the host.
+    if (!SP::Serve(c.object, slot, kSeams)) h.slot = PL::kPeerIdHost;
     return sg::Verdict::Run;
+}
+
+void OnGraphPost(const sg::Call& c) {
+    if (!g_hidden || g_hidden != c.object) return;
+    g_hidden = nullptr;
+    WriteHolding(c.object, true);
 }
 
 }  // namespace
@@ -171,7 +188,7 @@ void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
     if (g_watchTried) return;
     g_watchTried = true;
-    if (!sg::WatchName(kRowGraph, kTagGraph, &OnGraphPre, nullptr))
+    if (!sg::WatchName(kRowGraph, kTagGraph, &OnGraphPre, &OnGraphPost))
         UE_LOGE("rufus_hunt: the watch on the Rufus's graph was refused -- they go for the host alone");
 }
 

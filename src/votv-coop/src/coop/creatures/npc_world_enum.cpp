@@ -171,7 +171,7 @@ bool LeftOutByRed(void* cls) {
 struct PendingExSpawn { void* actor; R::SlotId internalIdx; };
 std::mutex g_pendingMx;
 std::vector<PendingExSpawn> g_pendingExSpawns;        // queued actors awaiting the GT drain
-constexpr size_t kMaxPendingExSpawns = 256;           // sanity cap (a swarm is 32)
+constexpr size_t kMaxPendingExSpawns = 1024;          // sanity cap (a goose plush bears 100)
 
 // The creatures the host's game made for the host alone, under g_pendingMx: the catch leaves such a birth unqueued, and
 // without this note the walk at a join would find the actor standing and share it. One born before the session, or

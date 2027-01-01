@@ -5823,13 +5823,15 @@ inline constexpr uint8_t kItemActivateFlag_HasActorKey = 0x01;
 // the receiver checks the format only: a zero-damage knock-down and a lethal 1E+27 are both real.
 // ForceDrop is no hit: a creature that takes what a player holds asks for it, and the victim's own
 // player lets go of it, which the game's puppet, holding nothing of its own, cannot do for it.
-// Plain is a hit made by `Add Player Damage` itself, which adds no bleeding, as the murder kerfur's spike is.
+// Plain is a hit made by `Add Player Damage` itself with no bleeding, as the murder kerfur's spike is; PlainBlood is the same
+// call with it, as a Rufus's hold is.
 // KnockDown is the fall alone (`ragdollMode`), as a ghost car's hit is.
 inline constexpr uint8_t kPlayerHitVerbAddDamage = 0;  // v0 = impact
 inline constexpr uint8_t kPlayerHitVerbPunch     = 1;  // v0 = fullBody, v1 = boneImp, v2 = damageLocation
 inline constexpr uint8_t kPlayerHitVerbForceDrop = 2;  // the player's forceDrop(); nothing else of the payload is read
 inline constexpr uint8_t kPlayerHitVerbPlain     = 3;  // v0 = damageLocation; no blood
 inline constexpr uint8_t kPlayerHitVerbKnockDown = 4;  // nothing else of the payload is read
+inline constexpr uint8_t kPlayerHitVerbPlainBlood = 5;  // as Plain, with blood
 inline constexpr uint8_t kPlayerHitBoneCount     = 6;  // bone: None, chest, head, pelvis, torso, lowlegs
 // cue: a sound the hit's maker plays in 2D beside the verb, which the host refused and the victim plays.
 inline constexpr uint8_t kPlayerHitCueNone       = 0;

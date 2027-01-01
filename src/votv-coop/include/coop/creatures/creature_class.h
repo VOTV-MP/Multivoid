@@ -14,7 +14,7 @@ void MakeNames();
 // allowlisted class names. False until MakeNames has run. Any thread.
 bool IsCreature(void* cls);
 
-// Is `actor` a Rufus or a child of it? By the name along the class chain. Any thread.
+// Is `actor` a Rufus or a child of it? By the name along the class chain; false until MakeNames has run. Any thread.
 bool IsRufus(void* actor);
 
 }  // namespace coop::creature_class

@@ -177,7 +177,8 @@ sg::Verdict Judge(Row row, const sg::Call& c) {
         // A non-lethal call runs; a lethal one waits for the grant, since a break before it would delete the host's
         // prop even when the host refuses the election.
         if (AuthoredByPendingSeqOnly(owner) && Lethal(row, c)) return HoldLethal(row, c, owner);
-        // A container and a prop that blasts break on the host, whose spill or blast counts (coop/props/container_break).
+        // A container, a prop that blasts and a goose plush break on the host, whose spill, blast or births count
+        // (coop/props/container_break).
         if (Lethal(row, c) && coop::props::container_break::RequestFromClient(owner, row == kFire))
             return sg::Verdict::Cancel;
         return sg::Verdict::Run;

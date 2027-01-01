@@ -58,9 +58,17 @@ bool IsCreature(void* cls) {
 }
 
 bool IsRufus(void* actor) {
-    void* cls = actor ? R::ClassOf(actor) : nullptr;
-    for (int hops = 0; cls && hops < 16; cls = R::SuperStructOf(cls), ++hops)
-        if (R::NameEquals(R::NameOf(cls), P::name::NpcClass_Rufus)) return true;
+    constexpr size_t kAt = [] {
+        size_t i = 0;
+        while (P::name::kNpcAllowlist[i] != P::name::NpcClass_Rufus) ++i;
+        return i;
+    }();
+    if (!actor || !g_allowNamed.load(std::memory_order_acquire)) return false;
+    void* cls = R::ClassOf(actor);
+    for (int hops = 0; cls && hops < 16; cls = R::SuperStructOf(cls), ++hops) {
+        const R::FName& name = R::NameOf(cls);
+        if (name.ComparisonIndex == g_allowNames[kAt].ComparisonIndex && name.Number == g_allowNames[kAt].Number) return true;
+    }
     return false;
 }
 

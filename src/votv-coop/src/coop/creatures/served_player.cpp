@@ -87,15 +87,6 @@ float Dist2(void* a, const ue_wrap::FVector& p) {
     return (p.X - q.X) * (p.X - q.X) + (p.Y - q.Y) * (p.Y - q.Y) + (p.Z - q.Z) * (p.Z - q.Z);
 }
 
-// Whether the host's own player lives, by its health and the game's dead flag, as coop/creatures/wisp_attack_sync asks
-// it. What cannot be read counts as alive.
-bool HostAlive(void* body) {
-    float health = 0.f;
-    bool ragdoll = false, dead = false;
-    return !(ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &health) && health <= 0.f) &&
-           !(E::ReadMainPlayerRagdollState(body, ragdoll, dead) && dead);
-}
-
 // A nearest record's answer, picked at the read: the posed client puppet nearer `at` than the host's own body, or
 // null when the host's is the nearest (the read then stays as written). A dead player's body is passed over, the
 // host's too; with nobody living the read stays as written.
@@ -155,7 +146,7 @@ NativeSeam g_gpcm{&kRowGetPlayerCamera, kPlayerCamera, &OnCameraPost};
 // full, as the body would: the out parameter is the only thing it writes -- null while the client's body is
 // absent, which takes the insert's own refusal rather than the host's hand. A walking mannequin and the murder
 // kerfur read it for one flag with no test of their own, so every read of theirs is answered and keeps the host's
-// while that body is absent.
+// while that body is absent. Every read of a Rufus's is answered too, with nobody while the body is absent.
 sg::Verdict OnMainPlayerPre(const sg::Call& c) {
     if (g_records.empty() || !c.callerObject) return sg::Verdict::Run;
     void* pawn = nullptr;
@@ -172,8 +163,7 @@ sg::Verdict OnMainPlayerPre(const sg::Call& c) {
         coop::family_prop::HostEidOf(c.callerObject) != coop::element::kInvalidId) {
         if (!pawn) return sg::Verdict::Run;
     } else if (coop::creature_class::IsRufus(c.callerObject)) {
-        // Every read of a Rufus's is answered, with nobody while that body is absent: it may be holding the guest, and the
-        // host's own player would be hurt in its place.
+        // With nobody for a body that is absent: it may be holding the guest, and the host's player would be hurt in its place.
     } else if (!K::IsInsertPlayerRead(c.callerFunction, c.callerLocals, out)) {
         return sg::Verdict::Run;
     }
@@ -293,6 +283,13 @@ bool SeamsReady(uint8_t seams) {
 }
 
 bool SeamsRefused(uint8_t seams) { return (seams & RefusedSeams()) != 0; }
+
+bool HostAlive(void* body) {
+    float health = 0.f;
+    bool ragdoll = false, dead = false;
+    return !(ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &health) && health <= 0.f) &&
+           !(E::ReadMainPlayerRagdollState(body, ragdoll, dead) && dead);
+}
 
 bool Serve(void* robot, uint8_t slot, uint8_t seams) {
     if (!robot || !OnHost() || slot == kNearestSlot) return false;  // a nearest record is ServeNearest's, with its point

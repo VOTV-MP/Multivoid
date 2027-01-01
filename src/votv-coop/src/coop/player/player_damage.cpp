@@ -523,9 +523,11 @@ void DeliverPropDamage(const sg::Call& c, coop::element::ElementId eid) {
     const uint8_t slot = coop::players::Registry::Get().PeerIdOfActor(c.object);
     if (slot == coop::players::kPeerIdHost || slot >= coop::players::kMaxPeers) return;
     if (WalkerSparesPuppet(c.callerObject, slot)) return;
-    static R::ParamOffset sDamage{L"damage"}, sPlace{L"damageLocation"};
+    static R::ParamOffset sDamage{L"damage"}, sPlace{L"damageLocation"}, sBlood{L"blood"};
     coop::net::PlayerHitPayload p{};
-    p.verb = coop::net::kPlayerHitVerbPlain;
+    const int32_t blood = sBlood.Of(c.function);
+    p.verb = blood >= 0 && c.locals && c.locals[blood] != 0 ? coop::net::kPlayerHitVerbPlainBlood
+                                                            : coop::net::kPlayerHitVerbPlain;
     p.damage = ReadFloat(c, sDamage);
     ReadVec(c, sPlace, p.v0);
     p.sourceEid = static_cast<uint32_t>(eid);

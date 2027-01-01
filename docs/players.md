@@ -282,9 +282,9 @@ Creature hits are the one relay: the host runs the creatures. A creature of a pa
 fossil hound) hits through those verbs, and its copy on a client makes no hit of its own, so when the host's
 creature hits a peer's puppet the host sends that peer a reliable `PlayerHit`, which runs the same verb on the
 peer's own player (`coop/player/player_hit`), armour and inventory mitigation included, so its health stream
-and hurt flash follow. `[RD]`: read from the code, not yet run on the rig. The murder kerfur's spike calls
-`Add Player Damage` itself, which adds no bleeding, and its hit crosses as that verb, the guest's copy as its
-source; a guest shown lying down is passed over `[RD]`. A ghost car's hit is a fall alone (`ragdollMode`): the
+and hurt flash follow. `[RD]`: read from the code, not yet run on the rig. The murder kerfur's spike and a
+Rufus's hold call `Add Player Damage` itself, the hold with bleeding and the spike without, and the hit crosses
+as that verb with the call's own word on it `[RD]`, the guest's copy as its source; a guest shown lying down is passed over `[RD]`. A ghost car's hit is a fall alone (`ragdollMode`): the
 host's car sends it, and a guest's copy of the car knocks nobody down (drill `ghost_car_drill`).
 
 Death is per peer and runs natively to its end: the sound, the dead flag, the black screen. The
