@@ -30,5 +30,6 @@ bool TargetUnserved() { return Arm() == "target"; }
 bool AnyoneMet() { return Arm() == "anyone"; }
 bool DeedUnnoted() { return Arm() == "deed"; }
 bool LeaverStays() { return Arm() == "leave"; }
+bool ThingUnstreamed() { return Arm() == "back"; }
 
 }  // namespace coop::dev::slapper_red

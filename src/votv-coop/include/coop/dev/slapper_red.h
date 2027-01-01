@@ -6,6 +6,7 @@
 //   anyone  a slapper that hunts one player runs the follower's own pass.
 //   deed    a player's act records nobody.
 //   leave   a leaver's slapper is not sent away.
+//   back    the thing the game puts back is not streamed.
 
 #pragma once
 
@@ -16,5 +17,6 @@ bool TargetUnserved();  // red `target`
 bool AnyoneMet();       // red `anyone`
 bool DeedUnnoted();     // red `deed`
 bool LeaverStays();     // red `leave`
+bool ThingUnstreamed();  // red `back`
 
 }  // namespace coop::dev::slapper_red

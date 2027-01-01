@@ -112,6 +112,7 @@ bool HostWithGuests() {
 
 // The game puts a stolen thing back by a teleport, which reaches no other screen by itself: the host streams the move.
 void CarryBack(void* thing, const char* by) {
+    if (coop::dev::slapper_red::ThingUnstreamed()) return;
     const bool streamed = PD::Coast(thing, "a stolen thing's way back");
     UE_LOGI("slapper_target: %hs puts its thing back%hs", by, streamed ? "" : "; the move is not streamed");
 }

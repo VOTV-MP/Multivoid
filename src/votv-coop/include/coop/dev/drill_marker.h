@@ -103,6 +103,7 @@ enum class Tag : uint16_t {
     kWire = 86,          // the wire drill: the host's running number, sent behind what the guest is then asked about
     kFurfur = 87,       // the Furfur drill: the host's order to a slot, the guest's one answer (coop/dev/furfur_drill)
     kLightning = 89,    // the lightning drill: the host's mark behind its strikes
+    kBirthsThief = 90,  // the births drill's step thief: the host's mark behind the end of its drive of the pillow
     kStoryTrigger = 95,  // the story triggers' drill: the host's word (top byte) sent behind each cue it caused
     kSkullzone = 96,     // the skull ritual's drill: the host's word (top byte) behind each cue it caused
     kWorldSpeed = 97,    // the world speed drill: the host's word (top byte) sent behind each speed or press it means

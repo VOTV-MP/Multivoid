@@ -1,7 +1,8 @@
 // coop/dev/births_drill_thief.cpp -- the creature births drill's step thief: a slapper hunts the player whose deed
 // brought it. See coop/dev/births_drill.h. The guest's theft: a pillow beside the guest with its start written a 130 m
-// route away, the host standing at that route's middle with a brick. The deeds of the guest's acts: the notepad and the
-// crate's alarm. The host's own pillow. The leave, judged at the step rejoin.
+// route away, the host standing at that route's middle with a brick; after it the pillow is back at that start on both
+// screens. The deeds of the guest's acts: the notepad and the crate's alarm. The host's own pillow. The leave, judged
+// at the step rejoin.
 
 #include "births_drill_internal.h"  // what the halves share (src-local)
 
@@ -15,7 +16,9 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/player_damage.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_drive_host.h"  // IsDriven
 #include "ue_wrap/actors/arir_follower.h"
+#include "ue_wrap/actors/prop.h"  // GetKeyString
 #include "ue_wrap/actors/prop_use.h"
 #include "ue_wrap/actors/slapper_summoner.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -28,7 +31,9 @@
 #include "ue_wrap/engine/engine_nav.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
+#include <algorithm>
 #include <cmath>
+#include <memory>
 #include <sstream>
 
 namespace coop::dev::births_drill::detail {
@@ -39,6 +44,7 @@ namespace E = ue_wrap::engine;
 namespace AF = ue_wrap::arir_follower;
 namespace SS = ue_wrap::slapper_summoner;
 namespace CT = ue_wrap::component_template;
+namespace DH = coop::prop_drive_host;
 namespace DIR = coop::director;
 namespace PD = coop::player_damage;
 using TU::Fail;
@@ -56,7 +62,16 @@ constexpr uint8_t kUseAction = 4;          // the E option a player's use of a p
 constexpr float kRouteCm = 13000.f;        // the route from the pillow's start to the guest, at least
 constexpr float kAwayCm = 5500.f;          // the host from the pillow and from its start: past the summoner's 50 m
 constexpr float kStartCm = 10700.f;        // the start from the guest: past the summoner's radius from the pillow
+constexpr float kMeetCm = 80.f;            // how near the slapper's way the host stands
 constexpr float kStandCm = 80.f;           // how near the route's middle the host stands
+constexpr float kBackCm = 300.f;           // a pillow this near its start is back
+constexpr const wchar_t* kBrickKey = L"births_thief_brick";  // the host's brick, by the key its drop keeps
+
+// The transport's silence timeout is all that tells the host of a killed guest: GameNetworkingSockets' TimeoutConnected
+// default, 10 s, which coop/net leaves. The rig's kill of the guest adds up to 2.5 s, and a slapper walks at up to
+// 800 cm/s: born this far from him it cannot reach him while he still counts.
+constexpr float kLeaveS = 10.f + 2.5f;
+constexpr float kLeaverCm = 800.f * kLeaveS;  // 100 m
 
 CachedObjRef g_leaver;        // the slapper the guest leaves behind, judged at the step rejoin
 struct LeaverRead {
@@ -162,19 +177,77 @@ bool WalkHost(const FVector& to) {
     return false;
 }
 
+// The host steps into the slapper's way: to the point nearest to him of the route from where it is now to the guest, asked
+// anew every 2 s, for its walk need not keep to the route planned before it was born. His hand keeps the brick.
+class Meeting {
+public:
+    ~Meeting() {
+        if (walk_) DIR::CancelBackgroundWalk(*walk_);
+    }
+    // Game thread.
+    void Look(void* slapper) {
+        FVector it{}, me{}, him{};
+        std::vector<FVector> way;
+        if (!At(slapper, it) || !At(Me(), me) || !At(Puppet(), him)) return;
+        const bool routed = DIR::RouteFrom(Me(), it, him, &way) && way.size() > 1;
+        FVector to = me;
+        float off = -1.f;
+        for (size_t k = 1; routed && k < way.size(); ++k) {
+            const FVector &a = way[k - 1], &b = way[k];
+            const float dx = b.X - a.X, dy = b.Y - a.Y, len2 = dx * dx + dy * dy;
+            const float s = len2 > 1.f ? std::clamp(((me.X - a.X) * dx + (me.Y - a.Y) * dy) / len2, 0.f, 1.f) : 0.f;
+            const FVector on{a.X + dx * s, a.Y + dy * s, a.Z + (b.Z - a.Z) * s};
+            if (off >= 0.f && Flat(on, me) >= off) continue;
+            off = Flat(on, me);
+            to = on;
+        }
+        UE_LOGI("births: the slapper at (%.0f,%.0f), %.0f cm from the host and %.0f from the guest; its way passes the host "
+                "at %.0f cm", it.X, it.Y, Flat(it, me), Flat(it, him), off);
+        if (walk_ && walk_->state.load() == 0) {
+            if (off < 0.f || Flat(to, to_) <= kMeetCm) return;
+            DIR::CancelBackgroundWalk(*walk_);  // the next look starts the new one
+            return;
+        }
+        walk_.reset();
+        if (off <= kMeetCm) return;
+        to_ = to;
+        walk_ = DIR::StartBackgroundWalk(to, kMeetCm * 0.5f, 60, /*carry=*/true, nullptr, /*straight=*/false,
+                                         /*walkFromHere=*/true);
+    }
+
+private:
+    std::shared_ptr<DIR::BackgroundWalk> walk_;
+    FVector to_{};
+};
+
 void* TargetOf(void* slapper) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(slapper), L"getTarget"));
     return f.valid() && ue_wrap::Call(slapper, f) ? f.Get<void*>(L"ReturnValue") : nullptr;
 }
 
-// What the slapper does on its way: it passes the host, who keeps his brick, and slaps the guest.
-bool Hunt(const CachedObjRef& slapper, const CachedObjRef& brick) {
+// Whether `slapper` carries the host's brick: the hand's actor, or the one the hand's drop put into the world.
+bool Holds(void* slapper, const CachedObjRef& brick) {
+    void* held = nullptr;
+    if (!AF::ReadThrowingProp(slapper, held) || !held || !R::IsLive(held)) return false;
+    return held == brick.Raw() || ue_wrap::prop::GetKeyString(held) == kBrickKey;
+}
+
+// The brick is out of the host's hand: the slapper's doing when it has carried it, else nothing this step judges.
+void BrickGone(bool took) {
+    if (took) Fail("the host was robbed");
+    else Invalid("the host's brick left his hand, the slapper not carrying it");
+}
+
+// What the slapper does on its way: it passes the host, who steps into its way and keeps his brick, and it slaps the guest.
+// `took` is left true once it carries the brick.
+bool Hunt(const CachedObjRef& slapper, const CachedObjRef& brick, bool& took) {
     uint32_t sent = 0, hushed = 0;
     OnGT([&] {
         sent = PD::DeliveredCount();
         hushed = PD::HushedSounds();
     });
     bool nearHost = false, hit = false, gone = false;
+    Meeting meeting;
     for (int i = 0; i < 1800 && !hit && !gone && !TU::Over(); ++i) {
         OnGT([&] {
             TU::Heal();
@@ -183,27 +256,29 @@ bool Hunt(const CachedObjRef& slapper, const CachedObjRef& brick) {
                 gone = true;
                 return;
             }
+            took = took || Holds(s, brick);
             if (!brick.Alive() || coop::hand_item::LocalHandActor() != brick.Get()) {
-                Fail("the host was robbed");
+                BrickGone(took);
                 return;
             }
+            if (!nearHost && i % 20 == 0) meeting.Look(s);
             void* about[coop::players::kMaxPeers];
             const int32_t n = AF::PlayersWithinReach(s, about, coop::players::kMaxPeers);
-            bool host = false, guest = false;
-            for (int32_t k = 0; k < n; ++k) {
-                host = host || about[k] == Me();
-                guest = guest || about[k] == Puppet();
-            }
-            nearHost = nearHost || host;
-            bool slapped = false;
+            for (int32_t k = 0; k < n; ++k) nearHost = nearHost || about[k] == Me();
+            // `slapped` rises at the punch and at the graph's giving up alike, and the punch itself tells them apart:
+            // the guest's is delivered to him, the host's lays him down.
+            bool slapped = false, lies = false, dead = false;
             AF::ReadSlapped(s, slapped);
             const bool delivered = PD::DeliveredCount() != sent;
+            const bool hostDown = E::ReadMainPlayerRagdollState(Me(), lies, dead) && (lies || dead);
             if (slapped && delivered)
                 hit = true;
             else if (!delivered && PD::HushedSounds() != hushed)
                 Fail("the guest's slap was made and never sent to him");
-            else if (slapped && !guest)
-                Fail("the slapper slapped %hs, not the guest", host ? "the host" : "nobody it hunts");
+            else if (slapped && hostDown)
+                Fail("the slapper slapped the host, not the guest");
+            else if (slapped)
+                Invalid("the slapper gave up: `slapped` with no punch dealt");
         });
         if (!hit) ::Sleep(100);
     }
@@ -213,6 +288,27 @@ bool Hunt(const CachedObjRef& slapper, const CachedObjRef& brick) {
     else if (!nearHost)
         Invalid("the slapper never came within its reach of the host");
     return hit && nearHost;
+}
+
+// The guest's copy of the pillow `eid`, judged against `start` behind a mark on the lane the drive's end went by.
+bool GuestCopyBack(uint32_t eid, const FVector& start) {
+    const uint32_t mark = TU::Mark(coop::dev::drill_marker::Tag::kBirthsThief);
+    if (mark == 0) return false;
+    std::string where;
+    if (TU::Ask("where " + Num(eid) + " " + Num(mark), 60, where) != TU::Answer::Ok) {
+        Invalid("the guest did not say where its pillow is");
+        return false;
+    }
+    std::istringstream in(where);
+    FVector at{};
+    if (!(in >> at.X >> at.Y >> at.Z)) {
+        Invalid("the guest has no copy of the pillow to judge");
+        return false;
+    }
+    const float off = Flat(at, start);
+    if (off <= kBackCm) return true;
+    Fail("the guest's copy of the pillow is %.0f cm from its start", off);
+    return false;
 }
 
 bool Theft() {
@@ -236,7 +332,7 @@ bool Theft() {
     if (!Turn("place " + Num(eid) + s, 60) || !Turn(snap, 120)) return false;
     CachedObjRef brick;
     bool taken = false;
-    OnGT([&] { taken = coop::dev::drill_hand::TakeIntoHandNow(L"brick", L"prop_C"); });
+    OnGT([&] { taken = coop::dev::drill_hand::TakeIntoHandNow(L"brick", L"prop_C", nullptr, kBrickKey); });
     if (!taken || !Poll("the brick in the host's hand", 10, [&] {
             brick.Set(coop::hand_item::LocalHandActor());
             return brick.Get() != nullptr;
@@ -271,7 +367,7 @@ bool Theft() {
             const std::vector<void*> fresh = NewSince(Kind::Slapper, before);
             FVector at{};
             if (!fresh.empty()) slapper.Set(fresh.front());
-            else back = pillow.Alive() && At(pillow.Get(), at) && Flat(at, plan.start) < 300.f;
+            else back = pillow.Alive() && At(pillow.Get(), at) && Flat(at, plan.start) < kBackCm;
             return back || !fresh.empty();
         })) {
         Invalid("no slapper was born and the pillow did not go back");
@@ -309,10 +405,13 @@ bool Theft() {
         Fail("getTarget() answers %hs", whom);
         return false;
     }
-    if (!Hunt(slapper, brick)) return false;
+    bool took = false;  // the slapper has carried the brick
+    if (!Hunt(slapper, brick, took)) return false;
     if (!Poll("the slapper to go", 180, [&] {
             TU::Heal();
-            return !slapper.Alive();
+            void* const s = slapper.Get();
+            took = took || (s && Holds(s, brick));
+            return !s;
         })) {
         Invalid("the slapper never went");
         return false;
@@ -325,19 +424,20 @@ bool Theft() {
         kept = brick.Alive() && coop::hand_item::LocalHandActor() == brick.Get();
     });
     if (!kept) {
-        Fail("the host was robbed");
+        BrickGone(took);
         return false;
     }
-    if (off < 0.f || off > 300.f) {
+    if (off < 0.f || off > kBackCm) {
         Fail("the host's pillow is not at its start (%.0f cm off)", off);
         return false;
     }
-    std::string where;
-    if (TU::Ask("where " + Num(eid), 60, where) != TU::Answer::Ok) {
-        Invalid("the guest did not say where its pillow is");
+    // The host's drive of the pillow is over, or it had none: what it had to bring the guest's copy has been sent.
+    if (!Poll("the end of the host's drive of the pillow", 60,
+              [&] { return !pillow.Alive() || !DH::IsDriven(pillow.Get()); })) {
+        Invalid("the host's drive of the pillow never ended");
         return false;
     }
-    UE_LOGI("births: the guest's pillow stands at %hs, its start being%hs", where.c_str(), s.c_str());
+    if (!GuestCopyBack(eid, plan.start)) return false;
     OnGT([&] {
         coop::dev::drill_hand::TakeIntoHandNow(L"None", nullptr);
         if (pillow.Alive()) E::DestroyActor(pillow.Get());
@@ -450,21 +550,30 @@ bool OwnPillow() {
 
 // ---- the leave ----
 
-// A slapper of the guest's act left standing, far enough that he leaves before it reaches him.
+// A slapper of the guest's act left standing, born kLeaverCm from him or asked for again, so he leaves before it
+// reaches him. The rejoin step, which sends him away, comes next.
 bool StandLeaver() {
-    CachedObjRef slapper;
-    if (!ActDeed(kCrate, "the crate's alarm", slapper)) return false;
-    float away = 0.f;
-    OnGT([&] {
-        FVector at{}, him{};
-        if (slapper.Alive() && At(slapper.Get(), at) && At(Puppet(), him)) away = Flat(at, him);
-    });
-    if (away < 3000.f) {
-        Invalid("the leaver's slapper was born %.0f cm from the guest", away);
-        return false;
+    constexpr int kAsks = 10;  // the crate bears 100 m from itself, so about every second slapper is born far enough
+    for (int i = 0; i < kAsks; ++i) {
+        CachedObjRef slapper;
+        if (!ActDeed(kCrate, "the crate's alarm", slapper)) return false;
+        float away = 0.f;
+        OnGT([&] {
+            FVector at{}, him{};
+            if (slapper.Alive() && At(slapper.Get(), at) && At(Puppet(), him)) away = Flat(at, him);
+        });
+        if (away >= kLeaverCm) {
+            g_leaver = slapper;
+            return true;
+        }
+        UE_LOGI("births: the leaver's slapper was born %.0f cm from the guest, asked again", away);
+        OnGT([&] {
+            if (slapper.Alive()) E::DestroyActor(slapper.Get());
+        });
+        if (!Turn("up", 90)) return false;
     }
-    g_leaver = slapper;
-    return true;
+    Invalid("no slapper was born %.0f cm from the guest in %d asks", kLeaverCm, kAsks);
+    return false;
 }
 
 // ---- the guest ----
@@ -520,8 +629,9 @@ std::string Up() {
 }
 
 std::string Where(std::istringstream& args) {
-    uint32_t eid = 0;
-    args >> eid;
+    uint32_t eid = 0, mark = 0;
+    args >> eid >> mark;
+    if (!TU::AwaitMark(coop::dev::drill_marker::Tag::kBirthsThief, mark)) return "INVALID the host's marker never came";
     std::string out = "ok no copy";
     OnGT([&] {
         FVector at{};
