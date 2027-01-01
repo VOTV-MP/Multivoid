@@ -223,23 +223,6 @@ std::string LookUp(uint32_t eid) {
     return TU::Text("ok %.2f %.2f %.2f %.2f %.2f %.2f", point.X, point.Y, point.Z, cam.X, cam.Y, cam.Z);
 }
 
-// The guest looks at a point of its copy's side near the foot; the answer is as LookUp's.
-std::string Aim(uint32_t eid) {
-    bool found = false;
-    FVector point{}, cam{};
-    TU::OnGT([&] {
-        void* const pillar = PillarOf(eid);
-        void* const me = PL::Registry::Get().Local();
-        void* const ctrl = me ? E::GetController(me) : nullptr;
-        if (!pillar || !ctrl || !SeenPoint(pillar, 40.f, point)) return;
-        cam = E::GetCameraLocation();
-        E::SetControlRotation(ctrl, coop::director::LookAt(cam, point));
-        found = true;
-    });
-    if (!found) return "INVALID the guest's camera sees no side of the pillar";
-    return TU::Text("ok %.2f %.2f %.2f %.2f %.2f %.2f", point.X, point.Y, point.Z, cam.X, cam.Y, cam.Z);
-}
-
 // One swing of the guest's axe at `point` on its copy of the pillar, the look there: `sent` when it asked the host, `unsent`
 // when it did not, `gone` when the guest holds no copy.
 std::string SwingAt(uint32_t eid, const FVector& point) {
@@ -271,7 +254,6 @@ std::string RunCommand(int, const std::string& command) {
         return ReadBehind(id, mark);
     }
     if (verb == "blast") return Blast(eid);
-    if (verb == "aim") return Aim(eid);
     if (verb == "lookup") return LookUp(eid);
     if (verb == "swingat") {
         uint32_t id = 0;
@@ -420,11 +402,11 @@ void OnServed(uint32_t eid, bool served, const char* reason) {
     if (reason) g_why = reason;
 }
 
-// The guest looks by `verb` at a point of its copy, and the host's newest aim of it follows: a swing is judged by the aim
-// held as it arrives. False with the verdict said.
-bool AskLook(const char* verb, uint32_t eid, FVector& point) {
+// The guest walks beside its copy and looks up at a point of it, and the host's newest aim of it follows: a swing is judged
+// by the aim held as it arrives. False with the verdict said.
+bool AskLook(uint32_t eid, FVector& point) {
     std::string reply;
-    if (TU::Ask(TU::Text("%s %u", verb, eid), 120, reply) != TU::Answer::Ok) return false;
+    if (TU::Ask(TU::Text("lookup %u", eid), 120, reply) != TU::Answer::Ok) return false;
     FVector cam{};
     if (std::sscanf(reply.c_str(), "%f %f %f %f %f %f", &point.X, &point.Y, &point.Z, &cam.X, &cam.Y, &cam.Z) != 6)
         return TU::Invalid("the guest's point did not read: '%hs'", reply.c_str()), false;
@@ -471,10 +453,9 @@ Swung SwingOnce(uint32_t eid, const FVector& point) {
     return Swung::Applied;
 }
 
-// The pillar stood tall, and one swing of the guest's at a point of its side high over the foot, from a stand the director
-// walked it to, is applied by the host.
-bool High(uint32_t eid) {
-    TU::StepIs("high");
+// The pillar set 10 m high on both games, and the guest, the axe in its hand, at a stand beside it looking at a point of
+// its side high over the foot. False with the verdict said.
+bool StandHigh(uint32_t eid, FVector& point) {
     bool set = false;
     uint32_t due = 0;
     TU::OnGT([&] {
@@ -482,9 +463,15 @@ bool High(uint32_t eid) {
         due = HS::dev::GrowDue(eid);
     });
     if (!set) return TU::Invalid("the host's pillar could not be set tall"), false;
-    if (!Sent(due) || !Matches(eid, kHigh, "set high")) return false;
+    return Sent(due) && Matches(eid, kHigh, "set high") && AxeInHand() && AskLook(eid, point);
+}
+
+// One swing of the guest's at a point of the tall pillar's side high over the foot, from a stand the director walked it to,
+// is applied by the host.
+bool High(uint32_t eid) {
+    TU::StepIs("high");
     FVector point{};
-    if (!AxeInHand() || !AskLook("lookup", eid, point)) return false;
+    if (!StandHigh(eid, point)) return false;
     float over = 0.f;
     TU::OnGT([&] {
         FVector foot{};
@@ -494,20 +481,26 @@ bool High(uint32_t eid) {
     const Swung swung = SwingOnce(eid, point);
     if (swung == Swung::Gone) TU::Invalid("the guest held no copy to swing at");
     if (swung != Swung::Applied) return false;
+    bool stands = false;
+    TU::OnGT([&] { stands = PillarOf(eid) != nullptr; });
+    UE_LOGI("hexpillar: the swing was applied, the pillar %hs", stands ? "still stands" : "broke by it");
     TU::StepPassed();
     return true;
 }
 
-// The guest's swings are applied until the host's pillar breaks, and the copy goes with it.
+// The guest's axe breaks the pillar for both. A pillar the high step's swing left standing, or that no swing has met yet,
+// is swung at from the high stand until it breaks; one that swing broke is not there to swing at. Then the copy is gone.
 bool Hit(uint32_t eid) {
     TU::StepIs("hit");
+    bool standing = false;
+    TU::OnGT([&] { standing = PillarOf(eid) != nullptr; });
     FVector point{};
-    if (!AxeInHand() || !AskLook("aim", eid, point)) return false;
-    uint32_t applied = 0;
-    bool gone = false;
+    if (standing && !StandHigh(eid, point)) return false;
+    uint32_t swings = 0;
+    bool gone = !standing;
     // The host's element is retired and its end sent in one call: once it is gone the marker is behind the end.
     const auto ended = [&] { return EL::Registry::Get().Get(static_cast<EL::ElementId>(eid)) == nullptr; };
-    while (!gone && applied < kSwings) {
+    while (!gone && swings < kSwings) {
         const Swung swung = SwingOnce(eid, point);
         if (swung == Swung::Said) return false;
         if (swung == Swung::Gone) {
@@ -516,14 +509,17 @@ bool Hit(uint32_t eid) {
             if (stands) return TU::Fail("the guest's copy is gone while the host's pillar stands"), false;
             break;
         }
-        ++applied;
+        ++swings;
         gone = TU::Poll("the host's pillar to break", 1, [&] { return PillarOf(eid) == nullptr; });
     }
     if (!TU::Poll("the host's pillar element to end", 10, ended)) {
-        if (applied >= kSwings) TU::Fail("%u applied swings of the guest's left the host's pillar standing", applied);
-        else TU::Invalid("the host's pillar did not end after %u applied swing(s)", applied);
+        if (swings >= kSwings) TU::Fail("%u applied swings of the guest's left the host's pillar standing", swings);
+        else TU::Invalid("the host's pillar did not end after %u applied swing(s)", swings);
         return false;
     }
+    uint32_t applied = 0;
+    TU::OnGT([&] { applied = coop::hit_intent::AppliedCount(); });  // the run's, the high step's swing among them
+    if (!applied) return TU::Invalid("the host's pillar ended with no swing of the guest's applied"), false;
     Seen guest;
     bool there = true;
     if (!AskSeen(eid, guest, there)) return false;
