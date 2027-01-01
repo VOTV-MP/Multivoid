@@ -59,8 +59,11 @@ constraint-join drill moves its pair by a hand, so none reads that case. A prop 
 (`coop/props/hung_props`): one a player fixed with the game's `lockObject`, which drops the held prop and puts its body to
 sleep, or one a pin or nail holds. The release's flags say the body was let go asleep, so every copy sleeps at that pose
 instead of falling; a prop just nailed, and every hanging prop when a joiner's world is up, gets a coasting row whose End
-puts the copies to sleep at the host's pose. A save record applied to a resting prop leaves it at rest: the game's own
-load switches the body's simulation on, which wakes it, so `ue_wrap/actors/save_record` puts it back to sleep `[?]`. Every later correction of a copy's resting place is logged with its distance as
+puts the copies to sleep at the host's pose. One whose body wakes by itself (its nail is pulled, a thing hits it) is followed
+until it sleeps again: the host reads the props that hang at 4 Hz while a guest is connected, since the engine announces no
+wake of these bodies. A save record applied to a resting prop leaves it at rest: the game's own
+load switches the body's simulation on, which wakes it, so `ue_wrap/actors/save_record` puts it back to sleep `[V]`. A nail's
+link on a joiner's copy wakes both its ends the same way, so `coop/building/building_nail` puts back the ends that rested `[V]`. Every later correction of a copy's resting place is logged with its distance as
 `[PROP-CORRECT]`, each one and a 30 s summary (`coop/props/prop_wire_parity`). On the first pose a receiver takes the
 copy and follows the stream the way a held prop and a carried trash clump are followed -- the delayed interpolation,
 frozen at the last pose across a gap. A client's copy whose root is a static mesh that simulates, with no Character

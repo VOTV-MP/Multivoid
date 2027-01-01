@@ -3,6 +3,7 @@
 #include "ue_wrap/actors/save_record.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/prop_rest.h"  // a record wakes no resting body
 #include "ue_wrap/actors/container_inventory.h"   // PlaceNested: a carried container's contents get a slot here
 #include "ue_wrap/actors/inventory.h"             // ResolveSaveSlot: the live save those slots are in
 #include "ue_wrap/core/call.h"
@@ -14,8 +15,6 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/desk/signal_dynamic.h"
-#include "ue_wrap/engine/engine_attach.h"   // IsActorRootBodyAtRest
-#include "ue_wrap/engine/engine_physics.h"  // PutComponentToSleep
 
 #include <cstring>
 #include <unordered_map>
@@ -668,11 +667,9 @@ bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load, RecordKeep* k
     WriteSaveRecord(static_cast<uint8_t*>(f.data()) + off, merged, load);
     // loadData ends in Aprop_C::init, whose SetSimulatePhysics(true) wakes the body: one that rested in the air or against a
     // wall would fall at every record. A body that simulated and slept sleeps again where it is; no other is touched.
-    void* const mesh = prop::GetStaticMesh(actor);
-    const bool rested = !g_loadWakes && mesh && engine::IsComponentSimulatingPhysics(mesh) && engine::IsActorRootBodyAtRest(actor);
+    void* const resting = g_loadWakes ? nullptr : prop_rest::RestingMesh(actor);
     const bool ran = Call(actor, f);
-    if (rested && !engine::IsActorRootBodyAtRest(actor)) {
-        engine::PutComponentToSleep(mesh);
+    if (prop_rest::SleepAgain(actor, resting)) {
         if (const uint32_t n = ++g_keptAtRest; (n & (n - 1)) == 0)
             UE_LOGI("save_record: a record woke the resting body of a '%ls', put back to sleep (%u)",
                     R::ClassNameOf(actor).c_str(), static_cast<unsigned>(n));

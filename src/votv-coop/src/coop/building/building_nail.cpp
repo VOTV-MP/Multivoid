@@ -17,6 +17,7 @@
 #include "coop/props/host_spawn_watcher.h"  // IsPendingSpawn
 #include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/prop.h"  // IsDescendantOfProp
+#include "ue_wrap/actors/prop_rest.h"  // a link wakes no resting end
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
@@ -228,6 +229,27 @@ bool EndsMatch(void* actor, const BS::NailSuffix& s) {
     return EidOf(a) == s.eidA && EidOf(b) == s.eidB;
 }
 
+// The ends of a copy that rest as the game links or this lane attaches it: both wake them (the game's `assign` switches the
+// simulation off and on, a constraint is made and broken, a weld is redone), and an end that hangs would fall, since the
+// copy's nail holds nothing. What moves them is the host's stream alone, so they sleep again where they are.
+struct RestingEnds {
+    void* actor[2] = {};
+    void* mesh[2] = {};
+
+    void Ask(const BS::NailSuffix& s) {
+        actor[0] = s.eidA != 0 ? BoundActor(s.eidA) : nullptr;
+        actor[1] = s.eidB != 0 && s.eidB != s.eidA ? BoundActor(s.eidB) : nullptr;
+        for (int i = 0; i < 2; ++i) mesh[i] = ue_wrap::prop_rest::RestingMesh(actor[i]);
+    }
+    void SleepAgain(uint32_t nailEid) const {
+        for (int i = 0; i < 2; ++i)
+            if (ue_wrap::prop_rest::SleepAgain(actor[i], mesh[i]))
+                UE_LOGI("building_nail: the nail eid=%u woke a resting end, put back to sleep", nailEid);
+    }
+};
+RestingEnds g_linkRest;            // asked as the copy's aea starts, put back as it ends
+uint32_t    g_linkRestNail = 0;    // the copy they are of
+
 // The copy attached to the element the host's is attached to, at the host's relative transform: neither a carry in flight
 // nor a settle moves it off the host's spot, and a broken copy rides the host's end. A parent not bound here leaves it where it is.
 void Reattach(const Copy& c) {
@@ -275,6 +297,18 @@ void BreakHeldPin(void* nail) {
     else UE_LOGW("building_nail: BreakConstraint did not run on the broken nail %p", nail);
 }
 
+// The copy's aea starts: which of its ends rest.
+SG::Verdict OnAeaPre(const SG::Call& c) {
+    g_linkRestNail = 0;
+    if (!ActiveClient()) return SG::Verdict::Run;
+    const uint32_t eid = coop::element::Registry::Get().EidForActor(c.object);
+    const auto it = g_copies.find(eid);
+    if (it == g_copies.end() || !it->second.linking) return SG::Verdict::Run;
+    g_linkRest.Ask(it->second.suffix);
+    g_linkRestNail = eid;
+    return SG::Verdict::Run;
+}
+
 // The copy's aea ran, which is the game's own link of the ends: the constraint goes, then the host's attachment is set.
 void OnAeaPost(const SG::Call& c) {
     Repinned();
@@ -287,6 +321,8 @@ void OnAeaPost(const SG::Call& c) {
     it->second.linking = false;
     it->second.linked = true;
     Reattach(it->second);
+    if (g_linkRestNail == eid) g_linkRest.SleepAgain(eid);
+    g_linkRestNail = 0;
     ++g_linked;
     UE_LOGI("building_nail: LINKED eid=%u (ends %u,%u parent %u)", eid, it->second.suffix.eidA, it->second.suffix.eidB,
             it->second.suffix.parentEid);
@@ -343,7 +379,7 @@ SG::Verdict OnClientPreEnd(const SG::Call& c) {
 }
 
 BW::Row g_rows[] = {
-    {&kRowAea, kTagAea, nullptr, &OnAeaPost},
+    {&kRowAea, kTagAea, &OnAeaPre, &OnAeaPost},
     {&kRowNailNail, kTagNailNail, nullptr, &OnNailNailPost},
     {&kRowBroken, kTagBroken, &OnClientPre, &OnChangePost},
     {&kRowAddDamage, kTagAddDamage, &OnClientPre, &OnAddDamagePost},
@@ -429,7 +465,10 @@ void OnApplied(uint32_t nailEid, void* actor, const BS::NailSuffix& s, bool brok
     }
     if (fresh) c.linked = true;  // linked by the game's own load; only the attachment is the host's to set
     if (c.linked) {
+        RestingEnds rest;
+        rest.Ask(s);
         Reattach(c);
+        rest.SleepAgain(nailEid);
         if (brokeNow) BreakHeldPin(c.actor.Get());  // an unlinked copy's aea POST does it once the ends resolve
     }
 }

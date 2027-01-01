@@ -473,6 +473,7 @@ set(VOTVCOOP_SOURCES
     src/coop/game_build/game_build.cpp
     src/ue_wrap/actors/inventory.cpp
     src/ue_wrap/hotbar/icons.cpp
+    src/ue_wrap/actors/prop_rest.cpp
     src/ue_wrap/actors/save_record.cpp
     src/coop/interactables/signal_wire.cpp
     src/coop/interactables/meadow_db_sync.cpp
