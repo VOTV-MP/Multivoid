@@ -53,19 +53,17 @@ void Owe(void* actor, const char* why) {
     g_owed.push_back(o);
 }
 
-void OweEnds(void* nail, bool pairsOnly, const char* why) {
+void OweNailed(void*, void* nail) {
     void* a = nullptr;
     void* b = nullptr;
     if (!NL::EndActors(nail, a, b)) return;
-    if (pairsOnly && !(a && b && ue_wrap::prop::IsDescendantOfProp(a) && ue_wrap::prop::IsDescendantOfProp(b))) return;
+    if (!(a && b && ue_wrap::prop::IsDescendantOfProp(a) && ue_wrap::prop::IsDescendantOfProp(b))) return;
     for (void* const end : {a, b == a ? nullptr : b}) {
         if (!HL::Follows(end)) continue;
         HL::NotePinned(end);
-        Owe(end, why);
+        Owe(end, "pinned, for a joiner");
     }
 }
-
-void OweNailed(void*, void* nail) { OweEnds(nail, /*pairsOnly=*/true, "pinned, for a joiner"); }
 
 HL::After OweNoted(void* actor, bool moved, bool /*pinned*/) {
     if (!moved) Owe(actor, "hanging, for a joiner");
@@ -103,7 +101,11 @@ void ReadWoken(uint64_t now) {
 }  // namespace
 
 void OnNailed(void* nail) {
-    if (HL::Enabled() && nail && coop::roster::LocalIsHost()) OweEnds(nail, /*pairsOnly=*/false, "pinned");
+    void* a = nullptr;
+    void* b = nullptr;
+    if (!HL::Enabled() || !nail || !coop::roster::LocalIsHost() || !NL::EndActors(nail, a, b)) return;
+    HL::NotePinned(a);   // Read sees to it when the nail wakes or moves one; NotePinned refuses what is no prop
+    HL::NotePinned(b);
 }
 
 void OnPeerWorldReady() {

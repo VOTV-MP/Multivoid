@@ -58,8 +58,8 @@ its rest pose still travels the row End; a tied pair moved with no cause at all 
 constraint-join drill moves its pair by a hand, so none reads that case. A prop that hangs is the seventh feeder
 (`coop/props/hung_props`): one a player fixed with the game's `lockObject`, which drops the held prop and puts its body to
 sleep, or one a pin or nail holds. The release's flags say the body was let go asleep, so every copy sleeps at that pose
-instead of falling; a prop just nailed, and every hanging prop when a joiner's world is up, gets a coasting row whose End
-puts the copies to sleep at the host's pose. One whose body wakes by itself (its nail is pulled, a thing hits it) is followed
+instead of falling; every hanging prop gets a coasting row when a joiner's world is up, whose End
+puts the copies to sleep at the host's pose. One whose body wakes by itself (a nail is driven or pulled, a thing hits it) is followed
 until it sleeps again: the host reads the props that hang at 4 Hz while a guest is connected, since the engine announces no
 wake of these bodies. A save record applied to a resting prop leaves it at rest: the game's own
 load switches the body's simulation on, which wakes it, so `ue_wrap/actors/save_record` puts it back to sleep `[V]`. A nail's
