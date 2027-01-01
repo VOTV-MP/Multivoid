@@ -123,7 +123,7 @@ it), the reply's count for the drill, and the six-byte state.
   waking (the host's bodies alone, refused on a client's copy). A wake is the host's own overlap with each player's body, told when its hum starts. A pull is not synced yet (tracker OBELISK-PULL-DRILL): a client's tie hands the real hook to the host, which pulls natively, and no tell follows; a joiner takes an obelisk's looseness from the snapshot. [?]
 - **Critter** (`prop_act_critter`, family 34, state kind 17, HostRun): a duck's hops and quacks (counted on the host, quacked on every copy), a
   llama's scare, a dream plush's evil and its sphere (each machine's own player), a motion light, an argm's take, a radiant
-  argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size, a crystal's ores left, a coal or iron vein's rolled scale and coals. A client's
+  argem's and an unwise arir's feeds and slaps, a fillable pot's dirt, an Arg2's size, a fish's death, a crystal's ores left, a coal or iron vein's rolled scale and coals. A client's
   pickaxe hit on a radiation crystal, a quartz crystal or a vein is asked with the struck point and run on the host's copy, so the ore is
   the host's birth.
 - **PictureName** (`coop/custom_picture/custom_picture_names`, family 35, state kind 18, HostRun, wanted): the custom picture a frame, a held poster, a

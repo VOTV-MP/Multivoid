@@ -385,7 +385,7 @@ void RefuseHits(uint8_t slot, SlotState& st, ring::Entry* sh, uint16_t seq, cons
 
 // An entry that passed: the hit lane's own applier, with the damage per hit the row's cap cuts. A creature takes one
 // call per hit counted, as the game made them (its pain cue plays per call); one that dies mid-loop ends the loop, which
-// is the game's own course and not a refusal. A prop is elected its swinger once.
+// is the game's own course and not a refusal. A prop is elected its swinger once; a fish or a grunt takes each hit too.
 void ApplyEntry(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, const coop::net::ShotHitEntry& e,
                 bool isCreature) {
     sh.hitsLeft = sh.hitsLeft > e.count ? static_cast<uint8_t>(sh.hitsLeft - e.count) : uint8_t{0};
@@ -414,7 +414,7 @@ void ApplyEntry(uint8_t slot, SlotState& st, const Row& row, ring::Entry& sh, co
         if (done == 0) return RefuseEntry(slot, st, sh.seq, e, "addDamage did not run", true);
     } else {
         const char* why = nullptr;
-        if (!coop::hit_target_prop::HostApply(e.targetEid, slot, p, why))
+        if (!coop::hit_target_prop::HostApply(e.targetEid, slot, p, why, e.count))
             return RefuseEntry(slot, st, sh.seq, e, why, true);
         done = e.count;
     }

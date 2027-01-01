@@ -188,6 +188,7 @@
 #include "coop/dev/pile_take_drill.h"  // [dev] a take from a trash pile is the host's, its arms
 #include "coop/dev/floppy_fill_drill.h"  // [dev] a box full at first sight shows its discs
 #include "coop/dev/jointed_damage_drill.h"  // [dev] a client's swing breaks the secret wall for everyone
+#include "coop/dev/own_health_drill.h"  // [dev] a client's hits on a fish and a grunt count for everyone
 #include "coop/dev/open_container_drill.h"  // [dev] what an open container holds rides it on every machine
 #include "coop/dev/chamber_drill.h"
 #include "coop/dev/chipscrap_drill.h"  // [dev] a client scoops a trash pile with a shovel, the host judging the counts
@@ -395,6 +396,7 @@ void EndSession() {
     coop::dev::pile_twin_drill::OnDisconnect();  // [dev] a rejoin's client judges again
     coop::dev::floppy_fill_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::jointed_damage_drill::OnDisconnect();  // [dev] back to the first step
+    coop::dev::own_health_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::open_container_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::chamber_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::chipscrap_drill::OnDisconnect();  // [dev] the walk is cancelled; a host that passed waits for the joiner

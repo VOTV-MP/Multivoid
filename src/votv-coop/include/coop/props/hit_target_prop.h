@@ -8,7 +8,8 @@
 // rest. A lethal break before the grant waits for it (prop_damage_gate). A refused swing makes the host drive its own
 // copy as a host row, so the swinger's shoved copy parks to it. A swing at a mirror not yet bound to a host element is
 // cancelled, lost, and said once; a swing at a level building's own prop, which has no element, is asked of the host
-// instead (coop/props/child_prop_break). Game thread.
+// instead (coop/props/child_prop_break).
+// Game thread.
 
 #pragma once
 
@@ -26,6 +27,8 @@ namespace ue_wrap::script_gate {
 struct Call;
 }  // namespace ue_wrap::script_gate
 
+// A fish and a grunt keep a health of their own that only their addDamage lowers, so the host runs a judged hit's damage
+// on its copy, a melee hit's and a shot's, and then elects the hitter for the shove. A client's copy never dies by itself.
 namespace coop::hit_target_prop {
 
 // The struck point lies on the prop; a creature's 300 (coop/player/hit_judge) is a body.
@@ -43,7 +46,13 @@ inline constexpr const char* kWhyNoDamage   = "the host's copy took no damage";
 // (coop/props/child_prop_break); a shot at one is lost. A claim fills `swing`, the one read of the call the sender then
 // uses, with the sequence the swing minted. The id is whatever element the actor is bound to; the host checks the
 // element's type.
+// A fish or a grunt is claimed also when this client authors it, then with no sequence: the host takes the damage alone.
 uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swing& swing, bool swung);
+
+// CLIENT, for an addDamage call about to run: the copy of a grunt is given the health the call takes, so it ends with what
+// it had, since its death and its gibs are the host's. A blow that is not this player's, at a grunt this client authors, is left as the
+// game has it: that copy is the one the blow landed on. (A fish's death is refused at its checkDead, prop_act_critter.)
+void SpareCopy(const ue_wrap::script_gate::Call& c);
 
 // CLIENT: the claimed swing reached the host's queue; said, up to a session's first lines.
 void NoteSent(uint32_t eid, float damage, uint16_t seq);
@@ -59,8 +68,10 @@ void* HostTarget(uint32_t eid);
 // lies more than 100 cm from the prop, or the election was refused (prop_syncer_host counts and says it); `why` names
 // the refusal. The host applies no damage, but to a fixture piece still static (the secret wall): that one breaks by
 // its health, so the swing's damage runs on the host's copy and nobody is elected. A radiator, a security TV and a
-// loose piece take no damage by doDamage and are elected like any prop.
-bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& judged, const char*& why);
+// loose piece take no damage by doDamage and are elected like any prop. A fish or a grunt takes the damage of each of the
+// `hits` on the host's copy, from the sender's puppet, ending at its end; the election follows, and one that is refused
+// converges the sender's copy without refusing the hit. `hits` counts for those two alone.
+bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& judged, const char*& why, uint8_t hits = 1);
 
 // HOST: a swing at `eid` was refused after its target resolved, by the judge, the election or the struck point's
 // distance from the prop. A prop no row streams is driven as a host row from where it rests; its End brings the
