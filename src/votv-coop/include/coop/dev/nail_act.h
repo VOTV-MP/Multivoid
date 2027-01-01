@@ -26,6 +26,7 @@ public:
 // A nail the two-prop way, as the projectile puts one in: aimed along the flat line from `a`'s centre to `b`'s, its tip a
 // centimetre before `a`'s outer face on that line (the face away from `b`), a length that reaches past `b`, read from the
 // bounds of both as they stand now, then nailNail. Says its own Unmeasured line under `act` when it cannot.
-bool NailThePair(Voice& v, const char* act, const char* label, void* nailCls, void* a, void* b, void*& nail);
+bool NailThePair(Voice& v, const char* act, const char* label, void* nailCls, void* a, void* b, void*& nail,
+                 bool* failed = nullptr);
 
 }  // namespace coop::dev::nail_act

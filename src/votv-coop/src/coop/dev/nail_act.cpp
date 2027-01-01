@@ -84,7 +84,8 @@ void SaySegment(Voice& v, void* nail) {
 
 }  // namespace
 
-bool NailThePair(Voice& v, const char* act, const char* label, void* nailCls, void* a, void* b, void*& nail) {
+bool NailThePair(Voice& v, const char* act, const char* label, void* nailCls, void* a, void* b, void*& nail,
+                 bool* failed) {
     auto unmeasured = [&](const char* fmt, ...) {
         char buf[400];
         va_list ap;
@@ -126,6 +127,7 @@ bool NailThePair(Voice& v, const char* act, const char* label, void* nailCls, vo
     }
     Say(&Voice::Event, v, "act %s: nailNail returned fail=%d, intended ends %s and %s: %s", act, fail ? 1 : 0,
         v.LabelOf(a).c_str(), v.LabelOf(b).c_str(), v.NailState(nail).c_str());
+    if (failed) *failed = fail;
     return true;
 }
 

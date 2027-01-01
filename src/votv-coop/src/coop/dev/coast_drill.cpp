@@ -56,14 +56,14 @@ namespace DG = coop::dev::drill_ground;
 namespace RC = coop::dev::rest_compare;
 using ue_wrap::FVector;
 
-enum class Arm { Off, LetGo, Unelected, Join, Fixed, FixedGuest, FixedJoin, Pinned };
+enum class Arm { Off, LetGo, Unelected, Join, Fixed, FixedGuest, FixedJoin, Pinned, PinnedJoin, Freed };
 
 Arm ArmOf() {
     static const Arm a = [] {
         const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::coast_drill);
         return v == "letgo" ? Arm::LetGo : v == "unelected" ? Arm::Unelected : v == "join" ? Arm::Join
              : v == "fixed" ? Arm::Fixed : v == "fixed_guest" ? Arm::FixedGuest : v == "fixed_join" ? Arm::FixedJoin
-             : v == "pinned" ? Arm::Pinned : Arm::Off;
+             : v == "pinned" ? Arm::Pinned : v == "pinned_join" ? Arm::PinnedJoin : v == "freed" ? Arm::Freed : Arm::Off;
     }();
     return a;
 }
@@ -76,15 +76,21 @@ const char* Tag() {
     case Arm::FixedGuest: return "coast-fixed_guest";
     case Arm::FixedJoin:  return "coast-fixed_join";
     case Arm::Pinned:     return "coast-pinned";
+    case Arm::PinnedJoin: return "coast-pinned_join";
+    case Arm::Freed:      return "coast-freed";
     default:              return "coast-join";
     }
 }
 
 // The peer whose hand lets go: the client in the unelected arm, the host otherwise.
 bool HostActs() { return ArmOf() != Arm::Unelected && ArmOf() != Arm::FixedGuest; }
-bool Joins() { return ArmOf() == Arm::Join || ArmOf() == Arm::FixedJoin; }
+bool Joins() { return ArmOf() == Arm::Join || ArmOf() == Arm::FixedJoin || ArmOf() == Arm::PinnedJoin; }
 // The crate is left hanging, not dropped.
 bool Hangs() { return ArmOf() >= Arm::Fixed; }
+// The host nails the hanging crate to a static one.
+bool Nails() { return ArmOf() >= Arm::Pinned; }
+// ... while it is in the hand, and lets it go: the nail alone holds it, and no lockObject fixed it before.
+bool NailsHeld() { return ArmOf() >= Arm::PinnedJoin; }
 bool IsHost() { return coop::roster::LocalIsHost(); }
 char Who() { return IsHost() ? 'H' : 'C'; }
 // The join arm's second client life, which the rig tells by this variable (--rejoin-env).
@@ -108,16 +114,19 @@ const std::string kReadyPrefix = "coast ready ";
 const std::string kHeldLine    = "coast held";
 const std::string kDroppedLine = "coast dropped";
 const std::string kRestedPrefix = "coast rested ";
+const std::string kFreedLine   = "coast freed";
+const std::string kFellPrefix  = "coast fell ";
 
 enum class Step { WaitPeer, Bind, WaitReady, Find, Walk, Grab, Lift, Backer, WaitHeld, WaitDropped, Settle, WaitJoiner,
-                  WaitJoinerReady, WaitClientRest, Done };
+                  WaitJoinerReady, WaitClientRest, Fall, WaitClientFall, Done };
 
 Step g_step = Step::WaitPeer;
 bool g_armed = false;
 int  g_slot = 0;
 uint64_t g_stepMs = 0;
 ue_wrap::CachedObjRef g_crate;
-ue_wrap::CachedObjRef g_backer;      // the pinned arm: the static crate the first one is nailed to
+ue_wrap::CachedObjRef g_backer;      // the pinned arms: the static crate the first one is nailed to
+ue_wrap::CachedObjRef g_nail;        // ... and the nail
 RC::Pose g_before;
 FVector g_spot{};
 DG::Settle g_rest;
@@ -216,11 +225,11 @@ bool Lifted(void* player, void* crate) {
 // own test of the ground: the drop, then the body put to sleep where it stands.
 void Drop(void* player) {
     coop::director::CallOnPlayer(player, L"dropGrabObject");
-    if (Hangs()) {
+    if (Hangs() && !NailsHeld()) {
         const bool ran = E::PutComponentToSleep(ue_wrap::prop::GetStaticMesh(g_crate.Get()));
         UE_LOGI("[COAST-DRILL] [%c] the crate is fixed in the air (the sleep ran %d)", Who(), ran ? 1 : 0);
     }
-    if (ArmOf() == Arm::Pinned) return;   // the client's rest is read once the nail holds the crate and the host's rests
+    if (Nails()) return;   // the client's rest is read once the nail holds the crate and the host's rests
     DC::Say(kDroppedLine);
     UE_LOGI("[COAST-DRILL] [%c] the crate is let go", Who());
 }
@@ -332,7 +341,7 @@ void SpawnBacker(void* player, void* crate) {
     Next(Step::Backer);
 }
 
-void NailIt() {
+void NailIt(void* player) {
     void* backer = g_backer.Get();
     if (!backer || !g_crate.Get()) { Invalid("a crate died before the nail"); return; }
     if (coop::prop_element_tracker::GetPropElementIdForActor(backer) == coop::element::kInvalidId) {
@@ -340,12 +349,39 @@ void NailIt() {
         if (Expired()) InvalidWaiting("the static crate's element id");
         return;
     }
-    if (::GetTickCount64() - g_stepMs < 4000) return;   // a client's copy of the first crate has hung or fallen by now
     static NailVoice s_voice;
     void* cls = ue_wrap::asset_load::LoadObjectByPath(L"/Game/objects/nail.nail_C");
     void* nail = nullptr;
+    bool failed = false;
     if (!cls) { Invalid("the nail class did not load"); return; }
-    if (coop::dev::nail_act::NailThePair(s_voice, "pinned", "the nail", cls, g_crate.Get(), backer, nail)) Next(Step::Settle);
+    if (coop::dev::nail_act::NailThePair(s_voice, "pinned", "the nail", cls, g_crate.Get(), backer, nail, &failed)) {
+        if (failed) { Invalid("the nail did not take"); return; }
+        g_nail.Set(nail);
+        if (NailsHeld()) {
+            if (!player || !R::IsLive(player)) { Invalid("the host's pawn died with the nailed crate in its hand"); return; }
+            Drop(player);
+        }
+        Next(Step::Settle);
+    }
+}
+
+// The crate has stood still long enough for a mark: `pose` is its rest. False while it has not, or once the drill is over.
+bool Rested(const char* what, RC::Pose& pose) {
+    void* crate = g_crate.Get();
+    FVector at{};
+    if (!crate || !E::TryGetActorLocation(crate, at)) { Invalid("the crate died before its rest"); return false; }
+    if (DG::Stable(g_rest, at, DG::Quiet(crate), kMarkTicks)) return RC::Read(crate, pose);
+    Wait(what);
+    if (Expired()) InvalidWaiting(what);
+    return false;
+}
+
+// The freed arm: the host's nail goes, by the destroy every removal of it ends in.
+void TakeNail() {
+    void* const nail = g_nail.Get();
+    if (!nail || !E::DestroyActor(nail)) { Invalid("the nail could not be taken away"); return; }
+    UE_LOGI("[COAST-DRILL] [H] the nail is taken away");
+    Next(Step::Fall);
 }
 
 // The host's hold ends: the join arm waits for a joiner whose world was captured and has not come up.
@@ -389,16 +425,17 @@ void HostTick(coop::net::Session& s) {
             return;
         }
         if (Joins()) { Next(Step::WaitJoiner); return; }
-        Drop(player);
-        if (ArmOf() == Arm::Pinned) { SpawnBacker(player, g_crate.Get()); return; }
+        if (!NailsHeld()) Drop(player);
+        if (Nails()) { SpawnBacker(player, g_crate.Get()); return; }
         Next(Step::Settle);
         return;
-    case Step::Backer: NailIt(); return;
+    case Step::Backer: NailIt(player); return;
     case Step::WaitJoiner:   // the join arm: hold the crate until a joiner is loading, then let go
         if (!player || !R::IsLive(player)) return;
         if (!JoinerLoading(s)) { Wait("a joiner whose world is captured and not yet up"); return; }
         UE_LOGI("[COAST-DRILL] [H] a joiner is loading");
-        Drop(player);
+        if (!NailsHeld()) Drop(player);
+        if (Nails()) { SpawnBacker(player, g_crate.Get()); return; }
         Next(Step::Settle);
         return;
     case Step::WaitDropped:   // the client lets go
@@ -427,7 +464,7 @@ void HostTick(coop::net::Session& s) {
             Invalid("the host's own crate did not stay in the air: nothing hangs");
             return;
         }
-        if (ArmOf() == Arm::Pinned) DC::Say(kDroppedLine);
+        if (Nails() && !Joins()) DC::Say(kDroppedLine);
         if (Joins() && !g_loadingAtRest) {
             Invalid("the joiner's world was up before the crate rested: the join arm needs the crate to rest while the joiner loads");
             return;
@@ -473,7 +510,9 @@ void HostTick(coop::net::Session& s) {
         }
         namespace RV = coop::rig_verdict;
         if (Hangs()) {
-            if (RC::Judge(Tag(), "the hanging crate", g_hostRest, client))
+            const bool alike = RC::Judge(Tag(), "the hanging crate", g_hostRest, client);
+            if (alike && ArmOf() == Arm::Freed) { TakeNail(); return; }
+            if (alike)
                 RV::Say(Tag(), RV::Outcome::Pass, "the crate hangs on both peers within %.0f cm and %.0f deg", RC::kBoundCm,
                         RC::kBoundDeg);
         } else if (ArmOf() == Arm::Join) {
@@ -496,6 +535,41 @@ void HostTick(coop::net::Session& s) {
                         "rest within %.0f cm and %.0f deg", RC::kBoundCm, RC::kBoundDeg);
         }
         UE_LOGI("[COAST-DRILL] [H] DONE");
+        Next(Step::Done);
+        return;
+    }
+    case Step::Fall: {   // the freed arm: the nail is gone, and the host's crate comes to rest below
+        RC::Pose pose;
+        if (!Rested("the host's crate to rest without its nail", pose)) return;
+        if (g_hostRest.loc.Z - pose.loc.Z < kHangCm) {
+            Invalid("the host's own crate stayed in the air without its nail");
+            return;
+        }
+        g_hostRest = pose;
+        DC::Say(kFreedLine);
+        Next(Step::WaitClientFall);
+        return;
+    }
+    case Step::WaitClientFall: {
+        std::string rest;
+        if (!DC::SeenRestOf(kFellPrefix, &rest)) {
+            Wait("the client's fell line");
+            if (Expired()) InvalidWaiting("the client's fell line");
+            return;
+        }
+        // "<end seen 0|1> <pose>"
+        RC::Pose client;
+        if (rest.size() < 3 || (rest[0] != '0' && rest[0] != '1') || !RC::Decode(rest.substr(2), client)) {
+            Invalid("the client's fallen pose could not be read");
+            return;
+        }
+        const bool alike = RC::Judge(Tag(), "the crate whose nail was taken", g_hostRest, client);
+        if (alike && rest[0] != '1')   // alike by chance: the client's own physics dropped it
+            coop::rig_verdict::Say(Tag(), coop::rig_verdict::Outcome::Fail, "no drive End after the nail was taken reached the "
+                                   "client's copy");
+        else if (alike)
+            coop::rig_verdict::Say(Tag(), coop::rig_verdict::Outcome::Pass, "the crate hung on both peers and fell on both, within "
+                                   "%.0f cm and %.0f deg", RC::kBoundCm, RC::kBoundDeg);
         Next(Step::Done);
         return;
     }
@@ -605,6 +679,24 @@ void ClientTick(coop::net::Session& /*s*/) {
                 "pending on a hand's release %u, lifted %u", pose.loc.X, pose.loc.Y, pose.loc.Z, endSeen ? 1 : 0, pending,
                 unyielded);
         DC::Say(kRestedPrefix + (endSeen ? "1 " : "0 ") + (pending > 0 ? "1 " : "0 ") + RC::Encode(pose));
+        if (ArmOf() == Arm::Freed) {
+            g_endMarkMs = ::GetTickCount64();   // the host takes the nail once it has read the line above
+            Next(Step::Fall);
+            return;
+        }
+        UE_LOGI("[COAST-DRILL] [C] DONE");
+        Next(Step::Done);
+        return;
+    }
+    case Step::Fall: {   // the freed arm: the host's crate lies, so this copy's fall is over or never comes
+        if (!DC::SeenHas(kFreedLine)) {
+            Wait("the host's freed line");
+            if (Expired()) InvalidWaiting("the host's freed line");
+            return;
+        }
+        RC::Pose pose;
+        if (!Rested("this client's copy to rest after the nail was taken", pose)) return;
+        DC::Say(kFellPrefix + (EndSeen(g_crate.Get(), g_endMarkMs) ? "1 " : "0 ") + RC::Encode(pose));
         UE_LOGI("[COAST-DRILL] [C] DONE");
         Next(Step::Done);
         return;
@@ -640,6 +732,7 @@ void OnDisconnect() {
     g_slot = 0;
     g_crate.Reset();
     g_backer.Reset();
+    g_nail.Reset();
     g_eid = 0;
     g_sawLetGo = g_sawBodyPush = g_loadingAtRest = false;
     g_endMarkMs = 0;

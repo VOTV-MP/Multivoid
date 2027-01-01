@@ -44,7 +44,7 @@ CFG_FLAG(body_push_off, "body_push_off", "dev", false, "VOTVCOOP_BODY_PUSH_OFF",
     "drill's last leg, where the host's own player walks into the prop, the host's copy and the client's rest each by their "
     "own physics (or no host row opens) and the drill must say FAIL at that leg. A client's push is its own claim and is not "
     "affected; one that rests apart first says INVALID, since it is not what this red turns.")
-CFG_ENUM(coast_drill, "coast_drill", "dev", "off", "off|letgo|unelected|join|fixed|fixed_guest|fixed_join|pinned",
+CFG_ENUM(coast_drill, "coast_drill", "dev", "off", "off|letgo|unelected|join|fixed|fixed_guest|fixed_join|pinned|pinned_join|freed",
     "VOTVCOOP_COAST_DRILL",
     "Drill (BOTH peers): a crate a hand lets go of must come to rest alike on both peers. The host spawns a crate on "
     "measured open ground; letgo: the host grabs it by the director's aimed grab and lets go (a plain release); unelected: "
@@ -54,11 +54,17 @@ CFG_ENUM(coast_drill, "coast_drill", "dev", "off", "off|letgo|unelected|join|fix
     "host compares it with its own, within 1 cm and 1 degree, and requires the drive's End to have reached the client's "
     "copy. fixed, fixed_guest and fixed_join: the crate is fixed in the air as the game's lockObject does (dropped, its body "
     "put to sleep) by the host, by the client, and by the host while a joiner loads, and must hang alike on both; pinned: "
-    "the host then nails it to a static crate. rig: VERDICT coast-<arm> PASS, FAIL or INVALID.")
+    "the host then nails it to a static crate, pinned_join: nails it in the hand while "
+    "a joiner loads, freed: nails it in the hand, then takes the nail away, and the crate must fall alike on both. "
+    "rig: VERDICT coast-<arm> PASS, FAIL or INVALID.")
 CFG_FLAG(hung_off, "hung_off", "dev", false, "VOTVCOOP_HUNG_OFF",
-    "Developer red arm of the coast drill's fixed and pinned arms: never set outside a drill's run. A prop let go asleep is "
-    "not put to sleep on the other copies and the host follows no hanging prop (coop/props/hung_props), so the client's "
-    "crate falls and the drill must say FAIL at the copies' gap.")
+    "Developer red arm of the coast drill's fixed_guest arm: never set outside a drill's run. A prop let go asleep is not put "
+    "to sleep on the other copies and the host follows no hanging prop (coop/props/hung_props), so the host's copy falls and "
+    "the drill must say FAIL at the copies' gap. Arm fixed passes with it: there the host's own row still ends at its pose.")
+CFG_FLAG(hung_wake_off, "hung_wake_off", "dev", false, "VOTVCOOP_HUNG_WAKE_OFF",
+    "Developer red arm of the coast drill's freed arm: never set outside a drill's run. The host does not read whether a "
+    "hanging prop woke (coop/props/hung_props), so the client's crate falls by its own physics and the drill must say FAIL "
+    "at the fallen crates' gap or at the End that never reached the client.")
 CFG_FLAG(record_wakes, "record_wakes", "dev", false, "VOTVCOOP_RECORD_WAKES",
     "Developer red arm of the coast drill's fixed_join arm: never set outside a drill's run. A prop at rest whose save record "
     "is applied stays awake (ue_wrap/actors/save_record), so the joiner's hanging crate falls and the drill must say FAIL at "

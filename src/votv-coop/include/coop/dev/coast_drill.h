@@ -17,8 +17,10 @@
 #pragma once
 
 // fixed, fixed_guest, fixed_join: the crate is fixed in the air as the game's lockObject leaves it (dropped, its body asleep)
-// by the host, by the client, or by the host while a joiner loads. pinned: fixed, then nailed to a static crate. Each must
-// hang alike on both peers. Reds: hung_off, and for the joiner record_wakes.
+// by the host, by the client, or by the host while a joiner loads. pinned: fixed, then nailed to a static crate;
+// pinned_join: nailed in the hand and let go while a joiner loads. Each must hang alike on both peers. freed: nailed in the hand
+// and let go, then the nail is taken, and the crate must fall alike. Reds: hung_off, for the joiner record_wakes, for freed
+// hung_wake_off.
 
 namespace coop::net { class Session; }
 
