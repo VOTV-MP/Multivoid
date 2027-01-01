@@ -119,7 +119,8 @@ void Forge(const std::wstring& name, PM::Tree& tree, PM::Converted& made) {
 }  // namespace
 
 void Install() {
-    if (coop::config::ResolveFlag(coop::config_registry::rows::prn_forge)) PM::dev::SetForge(&Forge);
+    static const bool s_on = coop::config::ResolveFlag(coop::config_registry::rows::prn_forge);   // read once: this runs per frame
+    if (s_on) PM::dev::SetForge(&Forge);
 }
 
 bool Failed() { return g_failed; }

@@ -41,7 +41,7 @@ constexpr int kTagObscure = 0x46524b02;
 N::Session* g_session = nullptr;
 bool g_watchTried = false;
 bool g_running = false;          // CLIENT: this lane runs the fridge's own body for a cue
-// HOST: what the fridge showed at the last look, a tenth of a second apart: a knock that started since is sent.
+// HOST: what the fridge showed at the last frame's look: a knock that started since is sent.
 bool g_knockedSeen = false;
 int32_t g_amountSeen = 0;
 uint32_t g_sent = 0, g_played = 0, g_refused = 0;
@@ -54,17 +54,19 @@ void* Fridge() {
     return ue_wrap::world_instances::Find(L"fridgeGlow_C", one, 1) > 0 && R::IsLive(one[0]) ? one[0] : nullptr;
 }
 
-bool ReadFlag(void* obj, const wchar_t* name) {
+// Read on every frame, so the offsets are kept.
+R::BoolOffset g_knocked(L"knocked"), g_knocking(L"knocking");
+bool ReadFlag(void* fridge, R::BoolOffset& field) {
     int32_t off = -1;
     uint8_t mask = 0;
-    return obj && R::FindBoolProperty(R::ClassOf(obj), name, off, mask) && off >= 0 &&
-           (static_cast<uint8_t*>(obj)[off] & mask) != 0;
+    return field.Of(fridge, off, mask) && (static_cast<uint8_t*>(fridge)[off] & mask) != 0;
 }
 
-int32_t ReadInt(void* obj, const wchar_t* name) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+int32_t ReadAmount(void* fridge) {
+    static R::InstanceOffset s_amount(L"knockamount");
+    const int32_t off = s_amount.Of(fridge);
     int32_t v = 0;
-    if (off >= 0) std::memcpy(&v, static_cast<char*>(obj) + off, sizeof(v));
+    if (off >= 0) std::memcpy(&v, static_cast<char*>(fridge) + off, sizeof(v));
     return v;
 }
 
@@ -116,8 +118,8 @@ sg::Verdict OnTimerPre(const sg::Call&) {
 void HostLook() {
     void* const fridge = Fridge();
     if (!fridge) return;
-    const bool knocked = ReadFlag(fridge, L"knocked");
-    const int32_t amount = ReadInt(fridge, L"knockamount");
+    const bool knocked = ReadFlag(fridge, g_knocked);
+    const int32_t amount = ReadAmount(fridge);
     if (knocked && !g_knockedSeen) {
         SendCue(kCueKnocking, 0.f, 0.f);
         UE_LOGI("fridge_knock_sync: HOST the basement fridge's knocking started -- sent");
@@ -182,7 +184,7 @@ bool OnCue(const N::EventCuePayload& p) {
 void SendJoin(int slot) {
     if (!IsHost() || slot <= 0) return;
     void* const fridge = Fridge();
-    if (!fridge || !ReadFlag(fridge, L"knocking")) return;
+    if (!fridge || !ReadFlag(fridge, g_knocking)) return;
     SendCueToSlot(kCueKnocking, 0.f, 0.f, slot);
     UE_LOGI("fridge_knock_sync: HOST slot %d's world is ready while the fridge is knocking -- sent to it", slot);
 }

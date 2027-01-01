@@ -30,6 +30,13 @@
 
 namespace coop::config {
 
+namespace {
+std::atomic<unsigned long long> g_sourceReads{0};
+}  // namespace
+
+// Resolves that scanned the ini so far: a value wanted on every frame is kept by its reader.
+unsigned long long SourceReads() { return g_sourceReads.load(std::memory_order_relaxed); }
+
 std::string ReadEnv(const char* name) {
     // The environment is read wide and re-encoded to UTF-8: Windows keeps the block as UTF-16, and
     // the narrow API converts to the process ANSI codepage, so a Cyrillic nickname arrived as
@@ -447,6 +454,7 @@ bool PickRawLayered(const config_registry::Row* row, std::string& raw, bool* fro
     // A result row has no layer under the session: nothing this install holds or says gives it a value.
     if (config_registry::IsResultRow(row)) return false;
     if (RuntimeLayerGet(row, raw)) return true;
+    g_sourceReads.fetch_add(1, std::memory_order_relaxed);
     if (row->envVar) {
         const std::string e = ReadEnv(row->envVar);
         if (!e.empty()) {

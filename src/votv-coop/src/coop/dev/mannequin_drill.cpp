@@ -390,7 +390,8 @@ void SpawnWalker() {
 }
 
 void Install() {
-    if (coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) == "off") return;
+    static const bool s_on = coop::config::ResolveEnum(::coop::config_registry::rows::mannequin_drill) != "off";   // read once: this runs per frame
+    if (!s_on) return;
     ui::host_tools::dev_creatures::AddDevEntry("a walking mannequin", &SpawnWalker);
 }
 
