@@ -13,6 +13,7 @@
 #include "coop/dev/arir_rep_drill.h"
 #include "coop/dev/atv_gate_drill.h"
 #include "coop/dev/guest_act_sound_drill.h"
+#include "coop/dev/virus_drill.h"
 #include "coop/dev/ghost_car_drill.h"
 #include "coop/dev/wire_drill.h"
 #include "coop/dev/madness_drill.h"
@@ -442,6 +443,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     SpawnIfEnum(coop::config_registry::rows::own_roll_drill, "own roll drill", &coop::dev::own_roll_drill::Thread, role);
     // The ghost car: one for every player, and its hit reaches the player it hit.
     SpawnIfEnum(coop::config_registry::rows::ghost_car_drill, "ghost car drill", &coop::dev::ghost_car_drill::Thread, role);
+    // A virus signal's screens: on the host's desk and the guest's.
+    SpawnIfEnum(coop::config_registry::rows::virus_drill, "virus screens drill", &coop::dev::virus_drill::Thread, role);
     // Wolfgang: its body, its hunt, a cave of the guest's own, its young and its end.
     SpawnIfEnum(coop::config_registry::rows::wolfgang_drill, "wolfgang drill", &coop::dev::wolfgang_drill::Thread, role);
     // The wires: drawn, cut and joined.

@@ -7,4 +7,5 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/own_roll_drill_guest.cpp
     src/coop/dev/own_roll_drill_rows.cpp
     src/coop/dev/own_roll_drill_world.cpp
+    src/coop/dev/virus_drill.cpp
 )
