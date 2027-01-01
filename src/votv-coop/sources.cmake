@@ -187,6 +187,7 @@ set(VOTVCOOP_SOURCES
     src/coop/creatures/furfur_haunt.cpp
     src/coop/creatures/furfur_gaze.cpp
     src/coop/creatures/furfur_copy.cpp
+    src/coop/creatures/furfur_dream.cpp
     src/coop/interactables/keypad_sync.cpp
     src/coop/interactables/keypad_verbs.cpp
     src/coop/interactables/sleepingbag_sync.cpp

@@ -7,6 +7,7 @@
 #include "coop/creatures/wisp_zap_sync.h"  // the Thunder Wisp's zap for every player
 #include "coop/creatures/rufus_hunt.h"  // whom the host's Rufus go for
 #include "coop/creatures/furfur_copy.h"   // a guest's copies of the Furfurs
+#include "coop/creatures/furfur_dream.h"  // a guest's nightmare after its Furfur
 #include "coop/creatures/furfur_haunt.h"  // each Furfur haunts one player
 #include "coop/dev/perf_probe.h"
 #include "coop/world/alien_dropper_sync.h"  // the horde's saucer is the host's
@@ -137,6 +138,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::easter_laser_show::OnDisconnect();
     coop::furfur_haunt::OnDisconnect(edge);  // on LastPeerLeft a showing still ends by its graph
     coop::furfur_copy::OnDisconnect();
+    coop::furfur_dream::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

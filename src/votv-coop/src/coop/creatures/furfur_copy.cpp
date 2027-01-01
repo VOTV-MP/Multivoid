@@ -2,6 +2,7 @@
 
 #include "coop/creatures/furfur_copy.h"
 
+#include "coop/creatures/furfur_dream.h"
 #include "coop/creatures/furfur_gaze.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -89,6 +90,9 @@ bool RefusesOwn(void* furfur, bool appear) {
 }
 
 void OnState(const N::FurfurStatePayload& p) {
+    // The nightmare is the haunted player's alone, and rests on the word, not on the copy.
+    if (!p.shown && p.seen && p.slot == coop::players::Registry::Get().LocalPeerId())
+        coop::furfur_dream::Note(ue_wrap::FVector{p.x, p.y, p.z});
     void* const f = EL::LiveActorOfType(static_cast<EL::ElementId>(p.eid), EL::ElementType::WorldActor);
     if (f && F::IsFurfur(f)) {
         g_pending.erase(p.eid);

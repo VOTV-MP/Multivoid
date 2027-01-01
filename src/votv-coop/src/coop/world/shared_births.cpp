@@ -70,6 +70,8 @@ constexpr Each kEach[] = {
     {L"prop_waspnest_C", L"waspSwarm_C", nullptr, Own::EachAndShared},
     {L"prop_waspnest_bee_C", L"waspSwarm_C", nullptr, Own::EachAndShared},
     {L"toilet_C", L"wendussy_C", nullptr, Own::EachAndShared},  // the 03:33 scare of whoever sat there
+    // The dreamer a Furfur bears when the player it haunts sees it fade: the host's own Furfur's is the host's alone.
+    {L"wendussy_C", L"wendigoDreamer_C", nullptr, Own::EachPlayers},
 };
 
 int32_t g_classOff = -1;  // ActorClass in the call's parameters
