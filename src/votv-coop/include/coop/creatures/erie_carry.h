@@ -45,9 +45,9 @@ uint32_t CarriedEid();
 void OnCarry(const coop::net::ErieCarryPayload& p);
 
 // The use key's press, and the fire key's with the camera's forward (coop/props/trash_use_intercept). True when the press was
-// the carry's: the native one is cancelled. The fire press runs on, as with a clump: the hand is empty for the game.
+// the carry's, its ask sent already or not: the native one is cancelled, so it opens no use menu and uses nothing in the hand.
 bool OnUsePress(coop::net::Session& s);
-void OnFirePress(coop::net::Session& s, const ue_wrap::FVector& camFwd);
+bool OnFirePress(coop::net::Session& s, const ue_wrap::FVector& camFwd);
 
 void OnDisconnect();
 

@@ -193,10 +193,11 @@ bool OnUsePress(N::Session& s) {
     return true;
 }
 
-void OnFirePress(N::Session& s, const ue_wrap::FVector& camFwd) {
-    if (!g_carried || g_asked) return;
-    coop::trash_channel::SendThrowIntent(s, g_carried, N::throw_mode::kHardThrow, camFwd);
+bool OnFirePress(N::Session& s, const ue_wrap::FVector& camFwd) {
+    if (!g_carried) return false;
+    if (!g_asked) coop::trash_channel::SendThrowIntent(s, g_carried, N::throw_mode::kHardThrow, camFwd);
     g_asked = true;
+    return true;
 }
 
 void OnDisconnect() {

@@ -277,10 +277,7 @@ static bool OnFirePressIntercept(void* self, void* /*params*/) {
     auto* s = g_session.load(std::memory_order_acquire);
     bool cancel = false;
     if (self && s && s->connected() && s->role() != coop::net::Role::Host)
-        if (coop::erie_carry::CarriedEid())
-            coop::erie_carry::OnFirePress(*s, CameraForward());
-        else
-            cancel = ThrowCarriedClump(*s);
+        cancel = coop::erie_carry::CarriedEid() ? coop::erie_carry::OnFirePress(*s, CameraForward()) : ThrowCarriedClump(*s);
     g_cancelPairedFireRelease = cancel;
     return cancel;
 }

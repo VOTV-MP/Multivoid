@@ -18,7 +18,7 @@ CFG_ENUM(erie_red, "erie_red", "dev", "off",
     "letgo|noback|nohold|nothrow|noletgo",
     "VOTVCOOP_ERIE_RED",
     "Developer red arms of the Erie drill: never set; each removes one half, and its arm must say FAIL. "
-    "'noask' (the CLIENT, feed, cut): a feed or a cut on the Erie mirror is cancelled and asks nothing. "
+    "'noask' (the CLIENT, feed, cut): a feed, a cut or a pick-up on the Erie mirror is cancelled and asks nothing. "
     "'noclaim' (the CLIENT, hit): the hit lane's claim passes the Erie mirror by, so a swing at it sends no intent. "
     "'swingboth' (the CLIENT, cut): a press that cuts is not told apart, so its swing is claimed as a hit too. "
     "'nospend' (the HOST, feed-again): a hold already spent feeds again. "

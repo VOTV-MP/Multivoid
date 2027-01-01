@@ -220,7 +220,8 @@ it on the guest's puppet: the Erie becomes its drag, gripped by the puppet's own
 gives each tick from the guest's view, as for a carried trash clump (`coop/player/puppet_hold`). The drag is the host's, so
 its poses reach everyone, the carrier too, and it lands and becomes an Erie again by its own body `[V]`. `ErieCarry` tells
 the carrier which drag it holds and that the hold ended. Until then its use press asks the host to let go and its fire press
-to throw (`ThrowIntent`, the clump's message) `[V]`. A carrier that falls lets go `[V]`, one that leaves too `[?]`, and the
+to throw (`ThrowIntent`, the clump's message) `[V]`. Neither press reaches the guest's own body, so a thing in its hand is
+not used by it `[?]`. A carrier that falls lets go `[V]`, one that leaves too `[?]`, and the
 host's own hand takes the drag from a guest's `[?]`. A mirrored drag's collect, which would put the Erie into the hand as an
 item, is refused with a line, "You can't carry the Erie." `[V]`.
 A host's own acts run as in the game, with or without guests. The last guest's leave ends the asks and keeps the Erie.
