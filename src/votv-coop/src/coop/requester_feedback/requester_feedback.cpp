@@ -77,6 +77,8 @@ bool     g_open = false;
 uint8_t  g_slot = 0;
 uint32_t g_seq = 0;
 
+int g_silences = 0;   // the Silences living
+
 // A body whose glosses are a client's while it runs (ForwardInBody): the refiner's decode a client began.
 void*    g_bodyFn = nullptr;
 uint8_t  g_bodySlot = 0xFF;
@@ -184,8 +186,13 @@ sg::Verdict OnResumedHint(const sg::Call& c, int32_t offText, int32_t offType) {
     return sg::Verdict::Run;
 }
 
-// A hint a Scope's verb raises is its requester's: refused here, sent there; so is a late one that is owed.
+// A hint raised under a Silence goes nowhere. One a Scope's verb raises is its requester's: refused here, sent there; so
+// is a late one that is owed.
 sg::Verdict OnHintPre(const sg::Call& c) {
+    if (g_silences > 0) {
+        ++g_counts.hintsSilenced;
+        return sg::Verdict::Cancel;
+    }
     if (!g_open && g_late.empty()) return sg::Verdict::Run;
     const int32_t offText = g_offHintText.Of(c.function);
     const int32_t offType = g_offHintType.Of(c.function);
@@ -337,6 +344,9 @@ Scope::~Scope() {
     if (g_soundHooked && !g_open) UH::SetArmed(g_soundFn, &OnSound2DPre, false);
 }
 
+Silence::Silence() { ++g_silences; }
+Silence::~Silence() { --g_silences; }
+
 void ForwardNextResumed(void* object, uint8_t slot, uint32_t seq) {
     if (!object || !Admit(slot)) return;
     for (auto it = g_late.begin(); it != g_late.end(); ++it)
@@ -477,10 +487,11 @@ void Deny(coop::net::Session& s, uint8_t slot) {
 void OnDisconnect() {
     const Counts& c = g_counts;
     if (c.hintsSent || c.glossesSent || c.soundsSent || c.hintsTold || c.glossesMade || c.soundsMade || c.lost ||
-        c.badOps || c.scopesRefused)
+        c.badOps || c.scopesRefused || c.hintsSilenced)
         UE_LOGI("[REQUESTER-FEEDBACK] session end -- routed hints=%llu glosses=%llu sounds=%llu, told hints=%llu "
-                "glosses=%llu sounds=%llu, lost=%llu bad=%llu scopes refused=%llu", c.hintsSent, c.glossesSent,
-                c.soundsSent, c.hintsTold, c.glossesMade, c.soundsMade, c.lost, c.badOps, c.scopesRefused);
+                "glosses=%llu sounds=%llu, lost=%llu bad=%llu scopes refused=%llu silenced=%llu", c.hintsSent,
+                c.glossesSent, c.soundsSent, c.hintsTold, c.glossesMade, c.soundsMade, c.lost, c.badOps,
+                c.scopesRefused, c.hintsSilenced);
     g_counts = Counts{};
     g_saidSoundMissing = false;
     g_saidSoundRefused = false;

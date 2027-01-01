@@ -55,6 +55,16 @@ class Scope {
     bool     active_;
 };
 
+// Either role: while one lives, a hint is refused and goes nowhere, a scope's or not. For a game body a lane runs on this
+// machine that is no act of its player's, whose hint would tell them of another's. Counted. Game thread.
+class Silence {
+  public:
+    Silence();
+    ~Silence();
+    Silence(const Silence&) = delete;
+    Silence& operator=(const Silence&) = delete;
+};
+
 // The game's own refusal sound (use_deny), found once and held, or null while it is not loaded (said once). A host's own
 // refused verb plays it for the host with E::PlaySound2D. Game thread.
 void* DenyCue();
@@ -94,11 +104,12 @@ void OnFeedback(const coop::net::RequesterFeedbackPayload& p);
 void OnDisconnect();
 
 // This session's counts, for a drill: what this host routed to a requester and what this requester told the hint feed, or made, from the
-// host's word; `lost`, what did not cross or apply. Game thread.
+// host's word; `lost`, what did not cross or apply; `hintsSilenced`, what a Silence refused. Game thread.
 struct Counts {
     uint64_t hintsSent = 0, glossesSent = 0, soundsSent = 0;
     uint64_t hintsTold = 0, glossesMade = 0, soundsMade = 0;
     uint64_t lost = 0, badOps = 0, scopesRefused = 0;  // badOps: an unknown op or hint type received
+    uint64_t hintsSilenced = 0;
 };
 Counts CountsNow();
 
