@@ -191,3 +191,7 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **Wolfgang, the cave centipede** ([#569](https://github.com/VOTV-MP/Multivoid/pull/569)): each machine had its own. Kept: the host's stands on every screen with its young, its body pulled along by each guest's copy. Changed: its drill fails on events, not on a clock.
 - **The Firetank** ([#547](https://github.com/VOTV-MP/Multivoid/pull/547)): the Grays' box, the Firetank out of it and its flame were the host's alone. Kept: a guest sees all three, burns when the flame finds them, and has a saved Firetank once. Changed: a big gas can's
   flame is no longer taken for the Firetank's, and the drill's guest walks to it.
+- **A crushed roach's husk** ([#513](https://github.com/VOTV-MP/Multivoid/pull/513)): a guest's crush left a husk that guest alone had. Kept: the guest's ask says the roach was crushed, and the host makes the one husk everyone gets. Changed: a malformed ask is said in the log, and the
+  drill wants exactly one husk.
+- **The Arirals' shrimp** ([#229](https://github.com/VOTV-MP/Multivoid/pull/229)): every machine's Arirals ate against its own player. Kept: a guest's are refused, and the host's leave a shrimp that a guest is near or looks at. Changed: the host asks at the eat itself, at each of its
+  attempts, where the first form read every shrimp twice a second; a guest who has turned away keeps it no longer.
