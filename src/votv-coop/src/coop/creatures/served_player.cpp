@@ -48,6 +48,8 @@ struct Rec {
     uint8_t slot;
     uint8_t seams;
     ue_wrap::FVector anchor{};  // a nearest record's point (slot kNearestSlot)
+    bool fromRobot = false;     // a nearest record measured from where its robot is at each read, not from `anchor`
+    Pick pick{};                // [dev] a nearest record's reads
 };
 std::unordered_map<void*, Rec> g_records;
 unsigned long long g_answered = 0;
@@ -87,10 +89,10 @@ float Dist2(void* a, const ue_wrap::FVector& p) {
     return (p.X - q.X) * (p.X - q.X) + (p.Y - q.Y) * (p.Y - q.Y) + (p.Z - q.Z) * (p.Z - q.Z);
 }
 
-// A nearest record's answer, picked at the read: the posed client puppet nearer `at` than the host's own body, or
-// null when the host's is the nearest (the read then stays as written). A dead player's body is passed over, the
-// host's too; with nobody living the read stays as written.
-void* NearestPawn(const ue_wrap::FVector& at) {
+// A nearest record's answer, picked at the read: the posed client puppet nearer `at` than the host's own body, its
+// slot in `chosen`, or null when the host's is the nearest (the read then stays as written; `chosen` is left). A dead
+// player's body is passed over, the host's too; with nobody living the read stays as written.
+void* NearestPawn(const ue_wrap::FVector& at, uint8_t& chosen) {
     auto& reg = coop::players::Registry::Get();
     void* const host = reg.Local();
     float best = HostAlive(host) ? Dist2(host, at) : std::numeric_limits<float>::max();
@@ -98,7 +100,7 @@ void* NearestPawn(const ue_wrap::FVector& at) {
     for (int slot = 1; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) {
         void* const p = PawnOf(static_cast<uint8_t>(slot));
         if (!p || reg.LifeOf(static_cast<uint8_t>(slot)) != coop::players::PuppetLife::Alive) continue;
-        if (const float d = Dist2(p, at); d < best) { best = d; pawn = p; }
+        if (const float d = Dist2(p, at); d < best) { best = d; pawn = p; chosen = static_cast<uint8_t>(slot); }
     }
     return pawn;
 }
@@ -113,7 +115,16 @@ bool Served(void* robot, uint8_t seam, void*& pawn) {
         g_records.erase(it);
         return false;
     }
-    pawn = it->second.slot == kNearestSlot ? NearestPawn(it->second.anchor) : PawnOf(it->second.slot);
+    Rec& rec = it->second;
+    if (rec.slot != kNearestSlot) {
+        pawn = PawnOf(rec.slot);
+        return true;
+    }
+    ue_wrap::FVector at = rec.anchor;
+    if (rec.fromRobot && !E::TryGetActorLocation(robot, at)) return true;  // the read stays as written
+    uint8_t chosen = coop::players::kPeerIdHost;
+    pawn = NearestPawn(at, chosen);
+    rec.pick = Pick{chosen, rec.pick.count + 1};
     return true;
 }
 
@@ -311,6 +322,18 @@ bool ServeNearest(void* robot, const ue_wrap::FVector& anchor, uint8_t seams) {
     g_records[robot] = Rec{R::SlotOf(robot), kNearestSlot, seams, anchor};
     UpdateArm();
     return g_records.count(robot) != 0;
+}
+
+bool ServeNearest(void* robot, uint8_t seams) {
+    if (!ServeNearest(robot, ue_wrap::FVector{}, seams)) return false;
+    g_records[robot].fromRobot = true;
+    return true;
+}
+
+Pick DevLastPick(void* robot) {
+    const auto it = g_records.find(robot);
+    if (it == g_records.end() || !R::IsLiveAt(robot, it->second.idx)) return {};
+    return it->second.pick;
 }
 
 void Unserve(void* robot) {

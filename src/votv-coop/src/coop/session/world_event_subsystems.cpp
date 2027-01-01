@@ -23,6 +23,7 @@
 #include "coop/world/cave_rock_sync.h"  // the rock at the Antibreather's cave
 #include "coop/world/halloween_sync.h"  // one count of Halloween pumpkins
 #include "coop/world/easter_sync.h"  // one Easter event, the host's
+#include "coop/world/easter_laser_show.h"  // the angry Easter bunny's lasers for every player
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
 #include "coop/world/greenfire_sync.h"  // one green fire for every player
@@ -54,6 +55,7 @@ void Install(coop::net::Session& session) {
     coop::cave_rock_sync::Install(&session);  // the Antibreather's cave as the host has it
     coop::halloween_sync::Install(&session);  // the Halloween pumpkins' count as the host has it
     coop::easter_sync::Install(&session);  // the Easter event's steps, the host's
+    coop::easter_laser_show::Install(&session);  // the angry Easter bunny's lasers for every player
     coop::event_active_sync::Install(&session);  // the host's setEvent watch: begin/end edges; the join snapshot reads the game's registry
     coop::creature_event_relay::Install(&session);  // a creature's setEvent: the host's count per creature, applied to its mirror on a client
     coop::host_event_presence::Install(&session);  // a host-only event counts on every client
@@ -128,6 +130,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::cave_rock_sync::OnDisconnect();
     coop::halloween_sync::OnDisconnect();
     coop::easter_sync::OnDisconnect();
+    coop::easter_laser_show::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

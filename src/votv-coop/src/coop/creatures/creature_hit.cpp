@@ -25,6 +25,8 @@ struct NamedHitter {
 constexpr NamedHitter kNamed[] = {
     // The Thunder Wisp's zap, which its mirror on a client never makes (its tick is parked there).
     {L"hoelUfoAttack_C", false},
+    // The angry Easter bunny's laser, which no client makes: its fireLasers is refused there.
+    {L"doohickeyLazer_red_C", false},
 };
 
 const NamedHitter* Named(void* actor) {

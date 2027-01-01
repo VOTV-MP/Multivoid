@@ -251,7 +251,7 @@ void Apply(void* mirror, const N::CreatureShowPayload& p) {
         } else {
             const ue_wrap::FRotator turn{p.turn[0], p.turn[1], p.turn[2]};
             const ue_wrap::FVector scale{p.scale[0], p.scale[1], p.scale[2]};
-            ran = CP::SpawnEffectAt(mirror, asset, place, turn, scale);
+            ran = CP::SpawnEffectAt(mirror, asset, place, turn, scale) != nullptr;
         }
         break;
     }

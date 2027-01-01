@@ -1,18 +1,17 @@
 // coop/creatures/served_player.h -- an actor the host runs for a client answers its player-0 reads with that
 // client's puppet (HOST).
 //
-// Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom
-// it serves -- kerfus_follow, kerfur_command, walker_target (a walking mannequin), murderfur_hunt, rufus_hunt (a Rufus's
-// walk and hold), and of coop/world: storm_target (the outside church, for one call of its lightning roll), madness_sync, argy_spawner
-// (the shrimp ritual's spawner), event_show_sync (the radar blip, the jumping alien) and cave_rock_sync (the
-// Antibreather cave's spawner) --
-// records it here with the seams it reads through, and those reads answer that player's puppet: GetPlayerCharacter(0),
-// GetPlayerPawn(0), GetPlayerCameraManager(0) and lib.getMainPlayer(), told at the script-body gate (of an Omega only
-// the disc insert's, by the variable it writes); the natives by post-hooks whose source is the calling actor. Each seam
-// is armed only while a record needs it, and an actor is recorded only while all its seams can answer. Which read is
-// which, and which stay the host's: docs/coop-dispatch-visibility.md. Nothing is written on the puppet here: its hand
-// is coop/player/hand_carry's, for the span of a get_reports that carries the client's disc. A get_reports with no
-// disc gets the game's own refusal hint, which the host routes to that client. Game thread.
+// Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom it
+// serves records it here with the seams it reads through: kerfus_follow, kerfur_command, walker_target (a walking
+// mannequin), murderfur_hunt, rufus_hunt, and of coop/world storm_target (the outside church's lightning roll),
+// madness_sync, argy_spawner, event_show_sync (the radar blip, the jumping alien), cave_rock_sync, easter_sync (the angry bunny),
+// flesh_rain_sync, flyover_sync and spooker_sync.
+// Those reads answer that player's puppet: GetPlayerCharacter(0), GetPlayerPawn(0), GetPlayerCameraManager(0) and
+// lib.getMainPlayer(), told at the script-body gate (of an Omega only the disc insert's, by the variable it writes);
+// the natives by post-hooks whose source is the calling actor. Each seam is armed only while a record needs it, and an
+// actor is recorded only while all its seams can answer. Which read is which: docs/coop-dispatch-visibility.md. Nothing
+// is written on the puppet: its hand is written only by coop/player/hand_carry, for a get_reports that carries the
+// client's disc; one with no disc gets the game's own refusal hint, routed to that client. Game thread.
 
 #pragma once
 
@@ -63,6 +62,17 @@ constexpr uint8_t kNearestSlot = 0xFF;
 // point of its own (the shrimp ritual's spawner, from its middle shrimp): nothing is re-picked between reads, and the
 // record names no slot, so it outlives a leaver while another guest stays. False as Serve. Game thread.
 bool ServeNearest(void* robot, const ue_wrap::FVector& anchor, uint8_t seams);
+
+// HOST: as above for a creature that flies at whoever is near: the point is `robot`'s own place at each read. Game thread.
+bool ServeNearest(void* robot, uint8_t seams);
+
+// [dev] What `robot`'s nearest record last answered: the slot its read chose (0, the host's own) and how many reads it
+// has answered. Both 0 with no such record. Game thread.
+struct Pick {
+    uint8_t slot = 0;
+    uint32_t count = 0;
+};
+Pick DevLastPick(void* robot);
 
 // HOST: `robot`'s reads answer player 0 again. Game thread.
 void Unserve(void* robot);

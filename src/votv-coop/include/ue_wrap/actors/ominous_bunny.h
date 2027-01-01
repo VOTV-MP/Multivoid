@@ -1,8 +1,10 @@
 // ue_wrap/actors/ominous_bunny.h -- the Easter event's ominous bunny (ominousBunny_C), its eggs and its zone.
-// Engine-wrapper layer: reads, two writes and the bunny's own calls, no networking. Game thread.
+// Engine-wrapper layer: reads, writes and the bunny's own calls, no networking. Game thread.
 //
-// The bunny speaks through six tutorialHint_C child actors, of which its graph shows one at a time. A hint's last line
-// ends in textFinished, which leaves the hint's `done` set and broadcasts finishedSpeaking to the bunny.
+// The bunny speaks through six tutorialHint_C child actors, of which its graph shows one at a time. A hint broadcasts
+// finishedSpeaking when a player uses it past its last line, and when a talk in the middle is stopped, as by a step out of
+// its sphere. The bunny listens to the first talk and the repeated one from its birth, and to the goodbye only from the
+// body that takes the last egg.
 
 #pragma once
 
@@ -17,6 +19,7 @@ inline constexpr const wchar_t* kEggClass = L"prop_easteregg_bunnyOwn_C";   // t
 
 // Every live bunny, one born this frame included: the object index is drained first. For an event, never a tick.
 std::vector<void*> Bunnies();
+std::vector<void*> AngryBunnies();  // as Bunnies, every live superHolyShitAngryBunny_C
 bool IsBunny(void* actor);        // an ominousBunny_C
 bool IsEgg(void* actor);          // a kEggClass
 void* Zone();                     // the level's easterZone_C, or null
@@ -28,10 +31,11 @@ bool WriteFlags(void* bunny, bool spawnedEggs, bool collectedEggs);
 
 void* TalkOf(void* bunny, Talk t);
 bool TalkActive(void* bunny, Talk t);
-bool TalkDone(void* bunny, Talk t);
+bool TalkRuns(void* bunny, Talk t);                // started and not heard out: a line of it is the one shown
 void ShowTalk(void* bunny, Talk t, bool shown);   // setActive and the hidden flag, as the bunny's graph does both
 void StartTalk(void* bunny, Talk t);
-void StopTalk(void* bunny, Talk t);               // the subtitles', as a step out of the hint's sphere does
+bool ListenGoodbye(void* bunny);                   // as that body does; once however often it is called. False: not bound
+void StopTalk(void* bunny, Talk t);               // as a step out of the hint's sphere does: it counts as heard out
 
 bool Hidden(void* actor);
 

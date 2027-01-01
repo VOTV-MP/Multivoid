@@ -62,8 +62,9 @@ bool WalkMontage(void* montage, int section, float position, float seconds, Mont
 // `rate`, from `position` seconds, from `section` (None for the start). False when the call did not run.
 bool PlayMontage(void* mesh, void* montage, float rate, float position, reflection::FName section);
 
-// UGameplayStatics::SpawnEmitterAtLocation, the emitter destroying itself when done. False when it spawned none.
-bool SpawnEffectAt(void* worldContext, void* effect, const FVector& place, const FRotator& turn, const FVector& scale);
+// UGameplayStatics::SpawnEmitterAtLocation, the emitter destroying itself when done. Its component, or null when it
+// spawned none.
+void* SpawnEffectAt(void* worldContext, void* effect, const FVector& place, const FRotator& turn, const FVector& scale);
 
 // The audio component plays: `sound` set first when it holds another (null leaves its own), then the volume and pitch
 // multipliers. `restart` starts it from the top (Play); without it a component that already plays goes on

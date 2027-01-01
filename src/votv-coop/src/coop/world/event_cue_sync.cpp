@@ -42,6 +42,7 @@
 #include "coop/world/cave_rock_sync.h"
 #include "coop/world/halloween_sync.h"
 #include "coop/world/easter_sync.h"
+#include "coop/world/easter_laser_show.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"
 #include "coop/world/story_trigger_sync.h"
@@ -329,6 +330,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::cave_rock_sync::OnCue(payload)) return;  // the rock at the Antibreather's cave
     if (coop::halloween_sync::OnCue(payload)) return;  // the count of Halloween pumpkins
     if (coop::easter_sync::OnCue(payload)) return;  // the Easter event's steps
+    if (coop::easter_laser_show::OnCue(payload)) return;  // the angry Easter bunny's lasers
     if (coop::church_state_sync::OnCue(payload)) return;  // the angry church's state and scream
     if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (coop::wisp_zap_sync::OnCue(payload)) return;  // the Thunder Wisp's zap

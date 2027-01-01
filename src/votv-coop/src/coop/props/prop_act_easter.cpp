@@ -62,6 +62,8 @@ struct Given {
 };
 Given g_given;
 uint32_t g_number = 0;     // CLIENT: the last give's
+bool g_devHeld = false;    // CLIENT: a drill holds the asks back
+uint32_t g_devAsked[static_cast<size_t>(Act::Count)] = {};   // CLIENT: [dev] the asks sent, by act
 
 // HOST: what the judge read, for the run of the same request.
 struct Judged {
@@ -124,6 +126,7 @@ bool RunGive(uint8_t slot, void* bunny, const HI::HoldSeen& hold) {
     record.className = hold.cls;
     record.names = {{hold.name}};
     HC::HandScope hand(slot, record);
+    const coop::easter_sync::Unheard unheard(bunny);   // its reply is for a player near it, and no host far away is one
     E::MainPlayerGrabState gs{};
     if (!hand.ok() || !E::ReadMainPlayerGrabState(puppet, gs) ||
         !ue_wrap::prop_use::CallPlayerUsedOn(bunny, puppet, nullptr, {}, nullptr, gs.holdingActor,
@@ -133,9 +136,6 @@ bool RunGive(uint8_t slot, void* bunny, const HI::HoldSeen& hold) {
     }
     g_taken[slot] = hand.Consumed();
     if (g_taken[slot]) coop::hand_spend::SpendOf(slot, hold.gen, 1);
-    // Its graph speaks the reply to this machine's player, wherever that player is.
-    if (!coop::easter_sync::HeardHere(bunny))
-        for (const Talk t : {Talk::GotReply, Talk::ExistsReply, Talk::Collected}) B::StopTalk(bunny, t);
     return true;
 }
 
@@ -179,6 +179,7 @@ void OnDisconnect() {
     for (Judged& j : g_judged) j = Judged{};
     g_given = Given{};
     g_number = 0;
+    g_devHeld = false;
 }
 
 const PF::Family kFamily = {
@@ -208,6 +209,10 @@ const PF::Registrar kRegister(kFamily);
 bool Ask(Act act, void* bunny, void* egg) {
     N::Session* const s = K::Linked();
     if (!s || s->role() != N::Role::Client) return false;
+    if (g_devHeld) {
+        UE_LOGI("prop_act_easter: [dev] act %u held back", static_cast<unsigned>(act));
+        return false;
+    }
     Given given;
     if (act == Act::Give) {
         if (!egg || (g_given.sentMs && N::NowMs() - g_given.sentMs < kGiveWaitMs)) return false;
@@ -226,9 +231,13 @@ bool Ask(Act act, void* bunny, void* egg) {
     std::memcpy(arg + kNumberAt - 1, &given.number, sizeof(given.number));
     const bool sent = K::Ask(bunny, EL::ElementType::WorldActor, N::PropActFamily::EasterBunny, static_cast<uint8_t>(act),
                              act == Act::Give ? arg : nullptr, act == Act::Give ? sizeof(arg) : 0);
+    if (sent) ++g_devAsked[static_cast<size_t>(act)];
     if (sent && act == Act::Give) g_given = std::move(given);
     UE_LOGI("prop_act_easter: CLIENT act %u on the bunny asked of the host (sent=%d)", static_cast<unsigned>(act), sent ? 1 : 0);
     return sent;
 }
+
+void DevHoldAsk(bool held) { g_devHeld = held; }
+uint32_t DevAsked(Act act) { return g_devAsked[static_cast<size_t>(act)]; }
 
 }  // namespace coop::prop_act_easter

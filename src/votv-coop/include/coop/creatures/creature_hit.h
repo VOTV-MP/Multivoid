@@ -15,11 +15,12 @@ namespace coop::creature_hit {
 bool IsCreature(void* actor);
 
 // Is `actor` a creature of a parked family (npc_mirror_brain::IsParkedClass of its class), a walking mannequin, which
-// crosses as a prop with its copy's damage timer off, a Firetank's flame, or the Thunder Wisp's zap, which its parked mirror never makes?
+// crosses as a prop with its copy's damage timer off, a Firetank's flame, or a hitter no client makes: the Thunder Wisp's
+// zap, the angry Easter bunny's laser?
 bool IsDelivered(void* actor);
 
 // Does a guest ever hold a copy of `actor` that a delivered hit could name as its source? Answered by its class: false
-// for a hitter no machine but the host's ever has (the Thunder Wisp's zap), true for every other, so that a creature not
+// for a hitter no machine but the host's ever has (the zap and the laser above), true for every other, so that a creature not
 // enrolled yet or still adopting keeps its name. A hit of no copy travels nameless: the victim's addDamage takes its null
 // branch, which costs the same, lights the damage marker on all four sides instead of the hitter's, and gives no knock,
 // which only a hit above 25 has. Game thread.

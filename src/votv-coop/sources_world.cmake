@@ -118,6 +118,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/weather_redsky.cpp
     src/coop/world/weather_badsun.cpp
     src/coop/world/easter_sync.cpp
+    src/coop/world/easter_laser_show.cpp
     src/coop/world/email_sync.cpp
     src/coop/world/screen_visit_sync.cpp
     src/coop/world/flesh_rain_sync.cpp

@@ -18,4 +18,10 @@ enum class Act : uint8_t { TalkEnded = 1, Repeated, Give, Goodbye, Count };
 // nothing was asked (the bunny is no copy of the host's, or an egg given before is unanswered).
 bool Ask(Act act, void* bunny, void* egg = nullptr);
 
+// [dev] A drill's hold on the ask: while held a client asks nothing, and the game's own body stays cancelled. Game thread.
+void DevHoldAsk(bool held);
+
+// [dev] CLIENT: how many times `act` was asked of the host in this process, a held ask left out. Game thread.
+uint32_t DevAsked(Act act);
+
 }  // namespace coop::prop_act_easter

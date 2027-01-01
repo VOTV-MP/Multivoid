@@ -305,10 +305,10 @@ bool PlayMontage(void* mesh, void* montage, float rate, float position, R::FName
     return Call(g_montage.self, f);
 }
 
-bool SpawnEffectAt(void* worldContext, void* effect, const FVector& place, const FRotator& turn, const FVector& scale) {
-    if (!worldContext || !effect || !g_emitter.Ready()) return false;
+void* SpawnEffectAt(void* worldContext, void* effect, const FVector& place, const FRotator& turn, const FVector& scale) {
+    if (!worldContext || !effect || !g_emitter.Ready()) return nullptr;
     ParamFrame f(g_emitter.fn);
-    if (!f.valid()) return false;
+    if (!f.valid()) return nullptr;
     f.Set<void*>(L"WorldContextObject", worldContext);
     f.Set<void*>(L"EmitterTemplate", effect);
     f.SetRaw(L"Location", &place, sizeof(place));
@@ -317,7 +317,7 @@ bool SpawnEffectAt(void* worldContext, void* effect, const FVector& place, const
     f.Set<bool>(L"bAutoDestroy", true);
     f.Set<uint8_t>(L"PoolingMethod", 0);
     f.Set<bool>(L"bAutoActivateSystem", true);
-    return Call(g_emitter.self, f) && f.Get<void*>(L"ReturnValue") != nullptr;
+    return Call(g_emitter.self, f) ? f.Get<void*>(L"ReturnValue") : nullptr;
 }
 
 bool PlayAudio(void* component, void* sound, float volume, float pitch, bool restart) {

@@ -2,6 +2,7 @@
 
 #include "coop/world/easter_sync.h"
 
+#include "coop/creatures/served_player.h"
 #include "coop/element/mirror_managers.h"  // WaMirrors
 #include "coop/element/registry.h"
 #include "coop/element/world_actor.h"
@@ -39,6 +40,7 @@ namespace WA = coop::world_actor_sync;
 namespace sg = ue_wrap::script_gate;
 namespace PE = coop::prop_act_easter;
 namespace EL = coop::element;
+namespace SP = coop::served_player;
 using B::Talk;
 
 UE_FACT_FN(kRowTalkEnded, "easter_sync", L"ominousBunny_C", L"fin", Declared);
@@ -47,7 +49,8 @@ UE_FACT_FN(kRowGive, "easter_sync", L"ominousBunny_C", L"playerUsedOn", Declared
 UE_FACT_FN(kRowGoodbye, "easter_sync", L"ominousBunny_C", L"finishTalking_eggsCollected", Declared);
 UE_FACT_FN(kRowRocket, "easter_sync", L"easterZone_C", L"PlayAnimation", Declared);
 UE_FACT_FN(kRowSpawner, "easter_sync", L"bunnySpawner_C", L"ExecuteUbergraph_bunnySpawner", Declared);
-UE_FACT_FN(kRowSpoke, "easter_sync", L"tutorialHint_C", L"textFinished", Declared);
+UE_FACT_FN(kRowSpeak, "easter_sync", L"tutorialHint_C", L"startTalking", Declared);
+UE_FACT_FN(kRowAngryBegin, "easter_sync", L"superHolyShitAngryBunny_C", L"ReceiveBeginPlay", Declared);
 constexpr int kTag = 0x45535400;                 // 'EST' and the watch's index
 constexpr float kHearCm = 1500.f;                // its reply is spoken to a player this near
 constexpr uint64_t kReplyMs = 5000;              // the Delay after which its graph ends a reply
@@ -61,6 +64,11 @@ uint64_t g_replyEndsAt = 0;         // CLIENT: when the reply spoken here ends; 
 std::vector<Step> g_waiting;        // CLIENT: steps told before their bunny's copy stood here
 uint32_t g_waitingFor = 0;          // CLIENT: that bunny's element id
 R::ParamOffset g_hold{L"holdObject"};
+void* g_unheard = nullptr;          // HOST: the bunny an Unheard keeps silent here, compared inside that span alone
+uint32_t g_devHeld = 0;             // HOST: the steps a drill holds back, one bit each
+bool g_devFar = false;              // [dev] HeardHere answers false
+
+uint32_t Bit(Step s) { return 1u << static_cast<unsigned>(s); }
 
 bool Is(N::Role role) { return g_session && g_session->running() && g_session->role() == role; }
 
@@ -100,6 +108,10 @@ bool CueOf(Step s, void* bunny, N::EventCuePayload& p) {
 void Tell(Step s, void* bunny) {
     N::EventCuePayload p{};
     if (!g_session->connected() || !CueOf(s, bunny, p)) return;
+    if (g_devHeld & Bit(s)) {
+        UE_LOGI("easter_sync: [dev] step %u held back", static_cast<unsigned>(s));
+        return;
+    }
     const bool ok = g_session->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p));
     UE_LOGI("easter_sync: step %u told to every player (ok=%d)", static_cast<unsigned>(s), ok ? 1 : 0);
 }
@@ -165,13 +177,23 @@ void OnSpawnerPost(const sg::Call&) {
     if (bunny && B::Hidden(bunny)) Tell(Step::Hidden, bunny);
 }
 
-// CLIENT: the copy's goodbye talk was heard out here. Its bunny listens for that only where it took the last egg itself.
-void OnSpokePost(const sg::Call& c) {
-    if (!Is(N::Role::Client) || g_applying) return;
-    void* const bunny = TheBunny();
-    if (bunny && !g_leaving.Is(bunny) && B::CollectedEggs(bunny) && B::TalkOf(bunny, Talk::Collected) == c.object &&
-        B::TalkDone(bunny, Talk::Collected))
-        PE::Ask(PE::Act::Goodbye, bunny);
+// HOST: the angry bunny flies at whoever is near and aims its shots there; its tick, its shot timer and its lasers read
+// player 0 for the place alone.
+void ServeAngry(void* bunny) {
+    if (!SP::ServeNearest(bunny, SP::kPlayerPawn))
+        UE_LOGW("easter_sync: the angry bunny could not be served (its seam is not ready); it hunts the host");
+}
+
+void OnAngryBeginPost(const sg::Call& c) {
+    if (Is(N::Role::Host) && c.object) ServeAngry(c.object);
+}
+
+// HOST: a talk of the bunny a guest's egg is carried to, with this machine's player out of its hearing.
+sg::Verdict OnSpeakPre(const sg::Call& c) {
+    if (!g_unheard || !c.object) return sg::Verdict::Run;
+    for (int i = 0; i < B::kTalks; ++i)
+        if (B::TalkOf(g_unheard, static_cast<Talk>(i)) == c.object) return sg::Verdict::Cancel;
+    return sg::Verdict::Run;
 }
 
 void Reply(void* bunny, Talk t) {
@@ -195,6 +217,8 @@ void Apply(void* bunny, Step s) {
     case Step::AllIn:
         B::WriteFlags(bunny, true, true);
         OnlyTalk(bunny, Talk::Collected);
+        if (!B::ListenGoodbye(bunny))
+            UE_LOGW("easter_sync: this bunny does not listen to its goodbye: a player here cannot end it");
         if (HeardHere(bunny)) B::StartTalk(bunny, Talk::Collected);
         break;
     case Step::Goodbye: ue_wrap::component_calls::CallParamlessNamed(bunny, L"finishTalking_eggsCollected"); break;
@@ -214,7 +238,11 @@ void Apply(void* bunny, Step s) {
 
 }  // namespace
 
+Unheard::Unheard(void* bunny) { g_unheard = HeardHere(bunny) ? nullptr : bunny; }
+Unheard::~Unheard() { g_unheard = nullptr; }
+
 bool HeardHere(void* bunny) {
+    if (g_devFar) return false;
     ue_wrap::FVector a{}, b{};
     void* const me = coop::players::Registry::Get().Local();
     if (!me || !bunny || !E::TryGetActorLocation(me, a) || !E::TryGetActorLocation(bunny, b)) return false;
@@ -230,7 +258,8 @@ void Install(N::Session* session) {
             {kRowTalkEnded, &OnTalkEndedPre, &OnTalkEndedPost},
             {kRowRepeated, &OnRepeatedPre, &OnRepeatedPost}, {kRowGive, &OnGivePre, &OnGivePost},
             {kRowGoodbye, &OnGoodbyePre, nullptr},     {kRowRocket, nullptr, &OnRocketPost},
-            {kRowSpawner, nullptr, &OnSpawnerPost},    {kRowSpoke, nullptr, &OnSpokePost}};
+            {kRowSpawner, nullptr, &OnSpawnerPost},    {kRowAngryBegin, nullptr, &OnAngryBeginPost},
+            {kRowSpeak, &OnSpeakPre, nullptr}};
         int i = 0, taken = 0;
         for (const auto& w : watches) taken += sg::WatchName(w.row, kTag + i++, w.pre, w.post) ? 1 : 0;
         if (taken == i) UE_LOGI("easter_sync: the Easter event is watched (%d bodies)", taken);
@@ -249,6 +278,7 @@ void Install(N::Session* session) {
 
 void QueueConnectBroadcastForSlot(int slot) {
     if (!Is(N::Role::Host)) return;
+    for (void* angry : B::AngryBunnies()) ServeAngry(angry);   // the records went with the last guest
     void* const bunny = TheBunny();
     if (!bunny) return;
     const auto tell = [&](Step s) {
@@ -300,7 +330,18 @@ void OnDisconnect() {
     g_leaving.Reset();
     g_replyEndsAt = 0;
     g_asked = -1;
+    g_devHeld = 0;
+    g_devFar = false;
     g_session = nullptr;
 }
+
+void DevHold(Step s, bool held) {
+    if (held)
+        g_devHeld |= Bit(s);
+    else
+        g_devHeld &= ~Bit(s);
+}
+
+void DevFar(bool on) { g_devFar = on; }
 
 }  // namespace coop::easter_sync
