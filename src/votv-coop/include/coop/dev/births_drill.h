@@ -8,15 +8,10 @@
 // binds both), loading (a deer born while the guest loads), krampus, slithers, follower, egg, treehouse, hound,
 // toolgun, fireball (a krampus throws one, and the guest's mirror is judged by its making), toolactor (one press of
 // the guest's spawn tool for a world actor), ownfire (the guest's own bottle lights its own fires), tv (a TV spawner
-// leaves the host's one TV), thief, rejoin.
+// leaves the host's one TV), thief (births_drill_thief.cpp), rejoin.
 // `on` is all of them; a list names the ones wanted; `alone` is the host with no guest, whose tree must bear. The
 // rig's marks: `births: the kept creatures stand` (--client-after, for kept) and `births: the guest is ready to
-// rejoin` (--rejoin-marker, for rejoin). Reds: the births_red row (coop/dev/births_red.h).
-
-// thief: a slapper hunts the player whose deed brought it. The guest's theft: his pillow's start a 130 m route away, the
-// host at its middle with a brick, whom the slapper passes on its way to slap the guest. The guest's use of the notepad
-// and of the crate: each slapper hunts him. The host's own pillow: it hunts the host. With rejoin listed after it, a
-// slapper of the guest's walks off the moment he leaves. Its reds: the slapper_red row (coop/dev/slapper_red.h).
+// rejoin` (--rejoin-marker, for rejoin). Reds: the births_red row (coop/dev/births_red.h); thief's: slapper_red's.
 
 #pragma once
 

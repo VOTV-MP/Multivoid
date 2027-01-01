@@ -105,10 +105,9 @@ enrolled or tracked, and only the join sweep and the save-transfer key diff coun
   or toolgun birth runs its initialisation inside the Blueprint, so it is caught at the
   finish-spawning post. A container extract is caught by the host spawn watcher on the
   finish-spawning native seam; the take verb itself dispatches locally and its observer has never fired. `[V]`
-- **Identity.** The Blueprint save key is the cross-peer name, minted by the game and read by
-  the mod; a receiver writes the host's key into a mirror before its spawn finishes. A host id
-  rides alongside. `[V]` Keyed devices the save does not persist are named by the portable
-  identity on [architecture.md](architecture.md).
+- **Identity.** The Blueprint save key is the cross-peer name, minted by the game and read by the mod; a
+  receiver writes the host's key into a mirror before its spawn finishes. A host id rides alongside. `[V]`
+  Keyed devices the save does not persist are named by the portable identity on [architecture.md](architecture.md).
 - **Adoption by position, and what it may not take.** A birth whose key resolves to nothing falls
   back to a same-class, same-row scan within 30 cm and re-keys what it finds, which is what keeps
   the per-peer natural spawners from doubling ([props.md](props.md)). `[V]` **A player's hand item
