@@ -6,6 +6,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_snapshot.h"
@@ -59,13 +60,13 @@ constexpr const char* kHead    = "[DROPPER-DRILL] ";
 constexpr const wchar_t* kSummoner     = L"npc_zombie_alienSummoner_C";
 constexpr const wchar_t* kSummonerPath = L"/Game/objects/npc/npc_zombie_alienSummoner.npc_zombie_alienSummoner_C";
 constexpr const wchar_t* kBleeding     = L"bloodloss";
-constexpr uint64_t kSettleMs  = 4000;      // an act on one machine to the other's read
-constexpr uint64_t kDescentMs = 25000;     // a joiner's copy comes down from the top
-constexpr uint64_t kHealMs    = 3000;      // 5 health every 0.1 s: from 40 to 100 in 1.2 s
 constexpr uint64_t kLookMs    = 500;
+constexpr uint64_t kSettleMs  = 90000;     // a copy's settling or healing; past it the run says INVALID
 constexpr uint64_t kBoundMs   = 240000;    // any wait; past it the run says INVALID
 constexpr float kHurt = 40.f, kHealed = 95.f;
 constexpr int kSameCm = 50, kMovedCm = 100;
+constexpr int kStillLooks = 6;             // looks at one offset that say the saucer has stopped
+constexpr int kHealStep = 6;               // CLIENT: the copy's facts said, its player not yet healed
 
 enum class Arm : uint8_t { Off, Run, Join, Return };
 Arm Mode() {
@@ -89,7 +90,11 @@ int g_height = 0;           // HOST: its saucer's offset once down. CLIENT: its 
 int g_top = 0;              // the farthest from its hover this machine's saucer was seen
 coop::net::Session* g_session = nullptr;
 bool g_left = false;        // HOST, return: slot 1 went before the power
-bool g_marked = false;      // HOST, return: the mark went behind what the returned guest is told
+bool g_marked = false;      // HOST: the mark went behind what the reporting client is told
+int g_hinted = 0;           // HOST: ticks since all its hints were said, to 2
+uint32_t g_eid = 0;         // HOST: its dropper's element
+int g_stillAt = 0;          // CLIENT: its copy's offset at the last look, and the looks it has held it
+int g_stillN = 0;
 
 void Next(int s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 uint64_t InStep() { return ::GetTickCount64() - g_stepMs; }
@@ -197,19 +202,40 @@ bool Said(const std::string& head, int* v, int n) {
     return true;
 }
 
-void JudgeHost() {
-    int a[6], b[3] = {0, 0, 0};
+// The copy's facts as the client said them, in words.
+std::string DownText(const int (&a)[6]) {
+    char why[256];
+    std::snprintf(why, sizeof(why), "slot %d held %d of the host's dropper and %d of its own, its saucer come from %d to %d where the "
+                  "host's is at %d; it was told %d hints, its health %d after %d", Slot(), a[0], a[1], a[5], a[2], g_height, a[3],
+                  a[4], static_cast<int>(kHurt));
+    return why;
+}
+
+// The host's part of the client's words, judged as they come: a copy that is wrong fails the run at once. False while the
+// client's health is still to come back, or the verdict is said.
+bool DownHolds(int (&a)[6]) {
+    if (!Said(Line("down "), a, 6)) {
+        Invalid("the client's lines did not come whole");
+        return false;
+    }
     const bool run = Mode() == Arm::Run;
-    if (!Said(Line("down "), a, 6) || (run && !Said(Line("end "), b, 3))) return Invalid("the client's lines did not come whole");
-    const bool down = a[0] == 1 && a[1] == 0 && std::abs(a[2] - g_height) <= kSameCm && a[3] == (run ? 3 : 1) && a[4] >= static_cast<int>(kHealed) &&
-                      std::abs(a[5] - a[2]) >= kMovedCm;
-    const bool left = !run || (b[0] == 0 && std::abs(b[1] - a[2]) >= kMovedCm && b[2] == 0);
-    char why[400];
-    int n = std::snprintf(why, sizeof(why), "slot %d held %d of the host's dropper and %d of its own, its saucer come from %d to %d where the host's is at %d; "
-                          "it was told %d hints and healed from %d to %d", Slot(), a[0], a[1], a[5], a[2], g_height, a[3], static_cast<int>(kHurt), a[4]);
-    if (run && n > 0 && n < static_cast<int>(sizeof(why)))
-        std::snprintf(why + n, sizeof(why) - n, "; it was last seen at %d, %d stayed, and slot 1 still bled %d", b[1], b[0], b[2]);
-    HostEnds(down && left ? RV::Outcome::Pass : RV::Outcome::Fail, why);
+    if (!(a[0] == 1 && a[1] == 0 && std::abs(a[2] - g_height) <= kSameCm && a[3] == (run ? 3 : 1) && std::abs(a[5] - a[2]) >= kMovedCm)) {
+        HostEnds(RV::Outcome::Fail, DownText(a));
+        return false;
+    }
+    if (a[4] >= static_cast<int>(kHealed) || Heard(Line("healed"))) return true;
+    if (Heard(Line("unhealed"))) Invalid("the client's health never came back");
+    return false;
+}
+
+// The run arm's last part: the copy gone, having left, and the bleeding taken.
+void JudgeEnd() {
+    int a[6], b[3] = {0, 0, 0};
+    if (!Said(Line("down "), a, 6) || !Said(Line("end "), b, 3)) return Invalid("the client's lines did not come whole");
+    const bool left = b[0] == 0 && std::abs(b[1] - a[2]) >= kMovedCm && b[2] == 0;
+    char end[128];
+    std::snprintf(end, sizeof(end), "; it was last seen at %d, %d stayed, and slot 1 still bled %d", b[1], b[0], b[2]);
+    HostEnds(left ? RV::Outcome::Pass : RV::Outcome::Fail, DownText(a) + end);
 }
 
 void HostTick(coop::net::Session* s) {
@@ -236,48 +262,98 @@ void HostTick(coop::net::Session* s) {
         Tell("host power");
         return Next(3);
     }
-    case 3:
-        if (Mode() == Arm::Return && !g_marked && s->IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) &&
-            !coop::join_window_baseline::IsLateWindowOpen(1))
-            g_marked = DM::SendToSlot(*s, 1, DM::Tag::kDropper, 1);
-        if (!Heard(Line("down "))) return;
+    case 3: {
+        // The mark the client judges behind: once the host has said all its hints and a further tick has passed, so the
+        // lane has sent the power, and for a client that joins or returns once its join has closed.
+        const int slot = Slot();
+        if (g_hints >= 3 && g_hinted < 2) ++g_hinted;
+        if (!g_marked && g_hinted >= 2 &&
+            (Mode() == Arm::Run || (s->IsSlotWorldReady(slot) && coop::prop_snapshot::IsBracketClosed(slot) &&
+                                    !coop::join_window_baseline::IsLateWindowOpen(slot))))
+            g_marked = DM::SendToSlot(*s, slot, DM::Tag::kDropper, 1);
+        if (Heard(Line("unsettled"))) return Invalid("the client's saucer never settled");
+        if (Heard(Line("unbled"))) return Invalid("the client's bleeding could not be staged");
+        int a[6];
+        if (!Heard(Line("down ")) || !DownHolds(a)) return;
         if (Mode() != Arm::Run) {
-            JudgeHost();
+            HostEnds(RV::Outcome::Pass, DownText(a));
             if (void* const d = Look().one) E::DestroyActor(d);
             return;
         }
+        g_eid = static_cast<uint32_t>(coop::element::Registry::Get().EidForActor(Look().one));
+        if (g_eid == static_cast<uint32_t>(coop::element::kInvalidId)) return Invalid("the host's dropper has no element id");
         if (!Spend(Look().one, 0, true)) return Invalid("the dropper could not be spent");
         return Next(4);
+    }
     case 4:
-        if (!LookDue() || Look().one) return;
+        // Its end has been sent once its element is gone, so the mark goes behind that.
+        if (!LookDue() || Look().one || coop::element::Registry::Get().Get(static_cast<coop::element::ElementId>(g_eid))) return;
         Tell("host gone");
+        if (!DM::SendToSlot(*s, 1, DM::Tag::kDropper, 2)) return Invalid("the host's mark was not sent");
         return Next(5);
     case 5:
-        if (Heard(Line("end "))) JudgeHost();
+        if (Heard(Line("end "))) JudgeEnd();
         return;
     default: return;
     }
 }
 
-// return, the guest that came back: hurt until the power's hint is said here, then as long as a copy takes to come down.
+// CLIENT: true once its copy's saucer has held one place for kStillLooks looks; g_height is then that place.
+bool Still(const Held& h) {
+    if (!h.one) {
+        g_stillN = 0;
+        return false;
+    }
+    g_height = OffsetOf(h.one);
+    g_stillN = g_height == g_stillAt ? g_stillN + 1 : 0;
+    g_stillAt = g_height;
+    return g_stillN >= kStillLooks;
+}
+int Health() {
+    float health = 0.f;
+    V::Read(V::Field::Health, &health);
+    return static_cast<int>(health);
+}
+
+// CLIENT, once the host's marker is behind what it was told: its copy's facts when its saucer has stopped, then whether
+// its health came back. Neither wait decides anything: past its bound the host says INVALID.
+void DownTick(int after) {
+    if (!LookDue()) return;
+    Watch();
+    if (g_step == 2) {
+        const Held h = Look();
+        if (Still(h)) {
+            Tell(Line("down ") + std::to_string(h.copies) + " " + std::to_string(h.own) + " " + std::to_string(g_height) + " " +
+                 std::to_string(g_hints) + " " + std::to_string(Health()) + " " + std::to_string(g_top));
+            return Next(kHealStep);
+        }
+        if (InStep() > kSettleMs) {
+            Tell(Line("unsettled"));
+            Next(kDone);
+        }
+        return;
+    }
+    if (Health() >= static_cast<int>(kHealed)) {
+        Tell(Line("healed"));
+        return Next(after);
+    }
+    if (InStep() > kSettleMs) {
+        Tell(Line("unhealed"));
+        Next(kDone);
+    }
+}
+
+// return, the guest that came back: hurt until the power's hint is said here.
 void ReturnedTick() {
-    if (g_step != 0 && LookDue()) Watch();
     if (g_hints == 0) V::Write(V::Field::Health, kHurt);
     switch (g_step) {
     case 0: return Next(1);
     case 1:
+        if (LookDue()) Watch();
         if (DM::Count(DM::Tag::kDropper) == 0) return;
         return Next(2);
-    case 2: {
-        if (InStep() < kDescentMs) return;
-        const Held h = Look();
-        float health = 0.f;
-        V::Read(V::Field::Health, &health);
-        g_height = OffsetOf(h.one);
-        Tell(Line("down ") + std::to_string(h.copies) + " " + std::to_string(h.own) + " " + std::to_string(g_height) + " " +
-             std::to_string(g_hints) + " " + std::to_string(static_cast<int>(health)) + " " + std::to_string(g_top));
-        return Next(kDone);
-    }
+    case 2:
+    case kHealStep: return DownTick(kDone);
     default: return;
     }
 }
@@ -305,30 +381,24 @@ void ClientTick() {
         return Next(1);
     case 1:
         if (LookDue()) Watch();
-        if (run ? !Heard("host power") || InStep() < kSettleMs : InStep() < kDescentMs) return;
-        if (!V::Write(V::Field::Health, kHurt)) return;
-        if (run && !ue_wrap::effects::Add(kBleeding, 0.1f, 600.f)) UE_LOGW("%sclient: the bleeding did not take", kHead);
+        if (DM::Count(DM::Tag::kDropper) == 0 || !V::Write(V::Field::Health, kHurt)) return;
+        if (run && (!ue_wrap::effects::Add(kBleeding, 0.1f, 600.f) || !Bleeding())) {
+            Tell(Line("unbled"));
+            return Next(kDone);
+        }
         UE_LOGI("%sclient: hurt, bleeding %d", kHead, Bleeding() ? 1 : 0);
         return Next(2);
-    case 2: {
-        if (InStep() < kHealMs) return;
-        const Held h = Look();
-        float health = 0.f;
-        V::Read(V::Field::Health, &health);
-        g_height = OffsetOf(h.one);
-        Tell(Line("down ") + std::to_string(h.copies) + " " + std::to_string(h.own) + " " + std::to_string(g_height) + " " +
-             std::to_string(g_hints) + " " + std::to_string(static_cast<int>(health)) + " " + std::to_string(g_top));
-        return Next(run ? 3 : kDone);
-    }
+    case 2:
+    case kHealStep: return DownTick(run ? 3 : kDone);
     case 3: {
         if (!LookDue()) return;
         const Held h = Look();
         if (h.one) g_height = OffsetOf(h.one);
-        if (!Heard("host gone")) return;
+        if (DM::Count(DM::Tag::kDropper) < 2) return;
         return Next(4);
     }
     case 4: {
-        if (InStep() < kSettleMs) return;
+        if (!LookDue()) return;   // one look past the marker: what came ahead of it has been taken
         const Held h = Look();
         Tell("c1 end " + std::to_string(h.copies + h.own) + " " + std::to_string(g_height) + " " + std::to_string(Bleeding() ? 1 : 0));
         return Next(kDone);
@@ -344,7 +414,7 @@ void Tick(coop::net::Session* s) {
     const bool host = s->role() == coop::net::Role::Host;
     g_session = s;
     if (g_watched < 0) {
-        if (Mode() == Arm::Return) DM::Enable();
+        DM::Enable();
         g_watched = sg::WatchName(kRowHint, kTag, &OnHint, nullptr) ? 1 : 0;
         if (host) g_watched += (sg::WatchName(kRowMissiles, kTag + 1, &Refuse, nullptr) ? 1 : 0) + (sg::WatchName(kRowPyramid, kTag + 2, &Refuse, nullptr) ? 1 : 0);
     }
@@ -367,6 +437,7 @@ void OnDisconnect() {
     g_hints = 0;
     g_top = 0;
     g_left = g_marked = false;
+    g_hinted = g_stillN = 0;
 }
 
 }  // namespace coop::dev::dropper_drill

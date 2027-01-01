@@ -10,8 +10,9 @@
 //     from the saucer itself.
 // The dropper's own graph runs at its own pace. The drill keeps the missiles, the pyramid and the zombies off the host, and
 // spends the dropper's zombies early so it leaves.
-// The host says `rig: VERDICT dropper PASS|FAIL|INVALID`; a bound says INVALID. Reds: dropper_red, and
-// births_red=brings (a joiner's save bears a saucer of its own).
+// The client judges behind a drill marker the host sends after what it was told, once its copy's saucer has stopped and
+// its health is back; a copy that is wrong fails at once. The host says `rig: VERDICT dropper PASS|FAIL|INVALID`; a
+// bound says INVALID. Reds: dropper_red, and births_red=brings (a joiner's save bears a saucer of its own).
 #pragma once
 
 namespace coop::net { class Session; }
