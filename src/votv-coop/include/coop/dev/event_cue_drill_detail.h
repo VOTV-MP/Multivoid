@@ -2,6 +2,8 @@
 // (event_cue_drill_arms.cpp) share: the arm names, what the host expects, and the arm functions the frame calls.
 #pragma once
 
+#include "ue_wrap/core/types.h"
+
 #include <cstdint>
 #include <string>
 
@@ -12,7 +14,9 @@ enum class Arm : uint8_t {
     Box, WandererRefuse, SaucerRefuse,
     // The sound lanes' (the basement fridge's two knocks, the skeleton in the centre chair, a woodchipper's chipping, a
     // camera's shutter and flash taken by the host, and one taken by the client, which is asked of the host).
-    Fridge, FridgeQuiet, Skeleton, Chipper, Shutter, ShutterAsk
+    Fridge, FridgeQuiet, Skeleton, Chipper, Shutter, ShutterAsk,
+    // The graystank event's two saucers: the Firetank's with combat on, the boar's with it off.
+    SaucerTank, SaucerBoar
 };
 
 // How an arm's step went: not yet (the world lacks what it needs, try again), done, a precondition that cannot hold, or a
@@ -36,6 +40,12 @@ bool IsRefusal(Arm arm);
 bool IsClientOriginated(Arm arm);
 // How many times the host's act may be tried (one per half second) before the arm says INVALID.
 int MaxTries(Arm arm);
+
+// The drop saucers (event_cue_drill_saucer.cpp): the arms of one, the event that bears an arm's (null when the eventer
+// cannot be set for it), and the arm's saucer nearest a place.
+bool IsSaucer(Arm arm);
+const char* SaucerEvent(Arm arm);
+void* SaucerNear(Arm arm, const ue_wrap::FVector& at);
 
 // HOST. `text` is the expectation said to the client before the host acts.
 Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why);

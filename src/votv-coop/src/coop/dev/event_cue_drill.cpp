@@ -56,6 +56,7 @@ Chosen Choose() {
             {"wisp", Arm::Wisp, false}, {"trifo", Arm::Trifo, false}, {"box", Arm::Box, false},
             {"wanderer_refuse", Arm::WandererRefuse, false}, {"saucer_refuse", Arm::SaucerRefuse, false},
             {"fridge", Arm::Fridge, false}, {"fridge_quiet", Arm::FridgeQuiet, false}, {"skeleton", Arm::Skeleton, false},
+            {"saucer_tank", Arm::SaucerTank, false}, {"saucer_boar", Arm::SaucerBoar, false},
             {"chipper", Arm::Chipper, false}, {"shutter", Arm::Shutter, false}, {"shutter_ask", Arm::ShutterAsk, false},
             {"join", Arm::TowerShip, true}, {"join_tower_ship", Arm::TowerShip, true},
             {"join_host_event", Arm::HostEvent, true}, {"join_sirenpost", Arm::SirenPost, true}, {"join_borg", Arm::Borg, true},

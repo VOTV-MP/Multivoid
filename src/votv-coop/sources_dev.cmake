@@ -713,6 +713,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/window_probe_order.cpp
     src/coop/dev/event_cue_drill.cpp
     src/coop/dev/event_cue_drill_arms.cpp
+    src/coop/dev/event_cue_drill_saucer.cpp
     src/coop/dev/puppet_gravgun_drill.cpp
     src/coop/dev/bulk_drill.cpp
     src/coop/dev/bulk_drill_sink.cpp

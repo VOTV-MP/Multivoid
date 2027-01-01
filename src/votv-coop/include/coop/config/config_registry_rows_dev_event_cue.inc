@@ -14,7 +14,8 @@ CFG_FLAG(photo_flash_ask_off, "photo_flash_ask_off", "dev", false, "VOTVCOOP_PHO
 CFG_ENUM(event_cue_drill, "event_cue_drill", "dev", "off",
     "off|host_event|tower_ship|obelisk|borg|sirenpost|wanderer|ghost|ufo_show|saucer|wisp|trifo|box|wanderer_refuse|"
     "saucer_refuse|fridge|fridge_quiet|skeleton|chipper|shutter|shutter_ask|join|join_tower_ship|join_host_event|"
-    "join_sirenpost|join_wanderer|join_borg|join_fridge|join_skeleton|join_chipper", "VOTVCOOP_EVENT_CUE_DRILL",
+    "join_sirenpost|join_wanderer|join_borg|join_fridge|join_skeleton|join_chipper|saucer_tank|saucer_boar",
+    "VOTVCOOP_EVENT_CUE_DRILL",
     "Drill, the host-only world events a client is shown through the EventCue lane; set on BOTH peers (one host, one "
     "client) with VOTVCOOP_CAN_DIR on both. Each arm: the host acts through the game's own call and the client must show "
     "the effect. host_event -- the vent knocker's event: the client's activeEvents rises. tower_ship, obelisk (spawned by the host as its event would), borg, "
@@ -27,6 +28,8 @@ CFG_ENUM(event_cue_drill, "event_cue_drill", "dev", "off",
     "chipper (the world's, or one spawned) runs chippingSnd(true): the client's copy's chip loop is active. shutter -- "
     "the host takes a photo with the flash: the client has played the shutter and spawned the flash. shutter_ask -- the "
     "client takes the photo and its lane asks the host: the host has played the shutter and spawned the flash. "
+    "saucer_tank, saucer_boar -- the graystank event with combat on, off: the copy of its own saucer, the Firetank's, the "
+    "boar's, is shown as the host's deploys. "
     "box, wanderer_refuse, "
     "saucer_refuse -- the client calls the event box, the ghost's teleport, a saucer's deploy: its lane must stop the body. "
     "join_<arm> and join -- with the rig's --rejoin, --rejoin-marker 'event-cue: JOIN LIFE1 DONE' and --rejoin-env "

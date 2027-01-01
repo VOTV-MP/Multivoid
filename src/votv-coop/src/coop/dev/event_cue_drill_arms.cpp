@@ -56,8 +56,6 @@ constexpr const char* kHead = "[EVENT-CUE-DRILL] ";
 constexpr float kMoveCm = 2000.f;            // how far the host moves the siren post or the booth
 constexpr float kAtCm = 300.f;               // a copy stands "there" within this of the host's place
 constexpr float kBorgFromAlpha = 0.006f;     // the mothership's heartbeat is told once it has flown about three seconds
-constexpr const wchar_t* kDropperKinds[] = {L"ufoDropper_body_C", L"ufoDropper_car_C", L"ufoDropper_tank_C",
-                                            L"ufoDropper_pig_C"};
 constexpr const wchar_t* kUfoBoxFn =
     L"BndEvt__morningUfo_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature";
 constexpr const wchar_t* kEventBoxFn =
@@ -175,29 +173,6 @@ void* NearestOf(const wchar_t* cls, float x, float y, float z) {
     return pick;
 }
 
-void* NearestDropper(float x, float y, float z) {
-    void* pick = nullptr;
-    float best = 3.4e38f;
-    const float at[3] = {x, y, z};
-    for (const wchar_t* k : kDropperKinds) {
-        void* const o = NearestOf(k, x, y, z);
-        ue_wrap::FVector p{};
-        if (!o || !E::TryGetActorLocation(o, p)) continue;
-        const float d = Dist3(p.X, p.Y, p.Z, at);
-        if (d < best) {
-            best = d;
-            pick = o;
-        }
-    }
-    return pick;
-}
-
-void* AnyDropper() {
-    for (const wchar_t* k : kDropperKinds)
-        if (void* o = FirstOf(k)) return o;
-    return nullptr;
-}
-
 // The wanderers the host sends a joiner: the ones this world has.
 unsigned WandererPresent() {
     unsigned n = 0;
@@ -273,7 +248,7 @@ uint32_t CueOf(Arm arm) {
     case Arm::Wanderer: return coop::wanderer_sync::kCuePlace;
     case Arm::Ghost: return coop::wanderer_sync::kCueWhich;
     case Arm::UfoShow: return coop::flyover_sync::kCueMorningShow;
-    case Arm::Saucer: return coop::flyover_sync::kCueDropperDeploy;
+    case Arm::Saucer: case Arm::SaucerTank: case Arm::SaucerBoar: return coop::flyover_sync::kCueDropperDeploy;
     case Arm::Fridge: return coop::fridge_knock_sync::kCueKnocking;
     case Arm::FridgeQuiet: return coop::fridge_knock_sync::kCueObscure;
     case Arm::Skeleton: return coop::skele_chair_sync::kCueSkeleChair;
@@ -287,7 +262,7 @@ bool IsRefusal(Arm arm) { return arm == Arm::Box || arm == Arm::WandererRefuse |
 
 bool IsClientOriginated(Arm arm) { return arm == Arm::ShutterAsk; }
 
-int MaxTries(Arm arm) { return arm == Arm::Saucer || arm == Arm::UfoShow ? 120 : arm == Arm::ShutterAsk ? 60 : 12; }
+int MaxTries(Arm arm) { return IsSaucer(arm) || arm == Arm::UfoShow ? 120 : arm == Arm::ShutterAsk ? 60 : 12; }
 
 // What the client says with "armed": for shutter_ask, where its body stands, so the host can wait for its puppet there.
 std::string ArmedText(Arm arm) {
@@ -305,7 +280,7 @@ Step HostPrepare(Arm arm, bool join, std::string& text, std::string& why) {
     char buf[96];
     switch (arm) {
     case Arm::HostEvent: case Arm::Obelisk: case Arm::Borg: case Arm::UfoShow: case Arm::Saucer: case Arm::Wisp:
-    case Arm::Trifo: case Arm::Box: case Arm::WandererRefuse: case Arm::SaucerRefuse:
+    case Arm::Trifo: case Arm::Box: case Arm::WandererRefuse: case Arm::SaucerRefuse: case Arm::SaucerTank: case Arm::SaucerBoar:
         text = "none";
         return Step::Done;
     case Arm::TowerShip: {
@@ -424,9 +399,12 @@ Step HostAct(Arm arm, const std::string& armed, std::string& why) {
         void* const me = coop::players::Registry::Get().Local();
         return CallOn(FirstOf(L"morningUfo_C"), kUfoBoxFn, L"OtherActor", me) ? Step::Done : Step::Wait;
     }
-    case Arm::Saucer: {   // a drop saucer's own deploy
-        void* const saucer = AnyDropper();
-        if (!saucer) { FireOnce("fallbody_0"); return Step::Wait; }
+    case Arm::Saucer: case Arm::SaucerTank: case Arm::SaucerBoar: {   // a drop saucer's own deploy
+        void* const saucer = SaucerNear(arm, {});
+        if (!saucer) {
+            if (const char* const event = g_firedEvent ? nullptr : SaucerEvent(arm)) FireOnce(event);
+            return Step::Wait;
+        }
         return CallOn(saucer, L"forceDeploy") ? Step::Done : Step::Wait;
     }
     case Arm::Trifo:   // the signal screen's own spawn_trifo, which mints the TriFO at the trifo signal
@@ -441,7 +419,7 @@ Step HostAct(Arm arm, const std::string& armed, std::string& why) {
         return sf && CallOn(sf, L"spawnUfo") ? Step::Done : Step::Wait;
     }
     case Arm::SaucerRefuse:   // the client's copy of a saucer is what it calls: the saucer the event makes
-        if (!AnyDropper()) { FireOnce("fallbody_0"); return Step::Wait; }
+        if (!SaucerNear(arm, {})) { FireOnce(SaucerEvent(arm)); return Step::Wait; }
         return Step::Done;
     case Arm::Box: case Arm::WandererRefuse: return Step::Done;   // the client's call is the arm
     case Arm::Fridge: {   // the fridge's own startKnocking, as its timer's roll would run it
@@ -643,7 +621,7 @@ Step ClientAct(Arm arm, bool& refused, std::string& why) {
         ran = &g_ghostRan; row = &kRowGhostTeleport; tag = kTagGhost; fn = L"Teleport";
         break;
     default:
-        target = AnyDropper();
+        target = SaucerNear(arm, {});
         ran = &g_forceRan; row = &kRowDropForce; tag = kTagForce; fn = L"forceDeploy";
         break;
     }
@@ -726,11 +704,12 @@ bool Holds(Arm arm, std::string& why) {
         why = buf;
         return ufo && hidden == 0 && fly == 1;
     }
-    case Arm::Saucer: {
+    case Arm::Saucer: case Arm::SaucerTank: case Arm::SaucerBoar: {
         const EC::CueSeen s = EC::SeenOf(CueOf(arm));
-        void* const saucer = NearestDropper(s.x, s.y, s.z);
+        void* const saucer = SaucerNear(arm, {s.x, s.y, s.z});
         const int hidden = BoolOf(saucer, L"bHidden");
-        std::snprintf(buf, sizeof(buf), "the drop saucer's copy: hidden %d", hidden);
+        std::snprintf(buf, sizeof(buf), "the %s saucer's copy: hidden %d",
+                      arm == Arm::SaucerTank ? "Firetank's" : arm == Arm::SaucerBoar ? "boar's" : "drop", hidden);
         why = buf;
         return saucer && hidden == 0;
     }
