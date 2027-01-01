@@ -215,6 +215,9 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   stood. Kept as written: they sound at the device. Added: the drill looks at the guest's copy in place of a sleep.
 - **The flesh rain** ([#523](https://github.com/VOTV-MP/Multivoid/pull/523)): each machine rolled its own, and the host's fell about the host alone. Kept: the host's roll, the intro for everyone and a rain about each far guest.
   Added: a joiner's own rain, one that ends with its guest, and none of these in the host's save.
+- **The Hole Repair** ([#551](https://github.com/VOTV-MP/Multivoid/pull/551)): only the host had the room, its device, the guards and the Igetis. Kept as
+  written: everyone has the same ones, the guards hunt guests too, and the end waits for a guest who is there. Added: a
+  joiner sees the Igetis walk, a guard lets go of a guest who is gone, and a shot ends at the host's body.
 - **The repeater toy's voice** ([#291](https://github.com/VOTV-MP/Multivoid/pull/291)): the toy recorded and played on one
   machine alone. Kept: the player's voice as the recording, heard by everyone from the toy. Changed: it stays on its
   speaker's computer, and the host decides who holds the toy.

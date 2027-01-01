@@ -29,3 +29,6 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   five-second wait before a missing sound is looked for again, since that search is cheap by now.
 - **A copy that must not act** ([#441](https://github.com/VOTV-MP/Multivoid/pull/441)): a guest holding its own copy of the waiting bed event would act on it a second time.
   Kept: the idea. Done otherwise: such a copy is never born in a guest's game, so there is nothing to hold back.
+- **The Hole Repair's controller** ([#439](https://github.com/VOTV-MP/Multivoid/pull/439)): the host's controller, the grate and the fence were to be sent to the
+  guests. Kept: the finding that a joiner brings a controller of their own; it opens no second room. Left out: the grate
+  and the fence, which the game itself does not find, so that the host sees what the guests see.
