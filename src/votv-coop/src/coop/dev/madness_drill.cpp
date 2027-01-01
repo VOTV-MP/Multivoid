@@ -648,6 +648,7 @@ bool Measure(const wchar_t* cls, const char* name, bool& passed) {
         if (!puppet || !DS::PlaceAhead(puppet, kShotCm, spot)) return;
         void* const stood = ue_wrap::item_spawn::Spawn(kGrunt, spot);
         if (!stood) return;
+        E::SetActorTickEnabled(stood, false);  // its run is its tick's: it stands where the line is
         if (!uncounted) CountedBy(stood, Master());
         count0 = Kills();
         grunt.Set(stood);
