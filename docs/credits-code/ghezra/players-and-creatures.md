@@ -189,3 +189,5 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **The shrimp ritual** ([#522](https://github.com/VOTV-MP/Multivoid/pull/522)): it ran on every machine for that machine's own player. Kept: the host's ritual answers the player nearest to it, and a guest's own no longer runs.
   Added: a dead host beside the shrimp does not take it from a living guest.
 - **Wolfgang, the cave centipede** ([#569](https://github.com/VOTV-MP/Multivoid/pull/569)): each machine had its own. Kept: the host's stands on every screen with its young, its body pulled along by each guest's copy. Changed: its drill fails on events, not on a clock.
+- **The Firetank** ([#547](https://github.com/VOTV-MP/Multivoid/pull/547)): the Grays' box, the Firetank out of it and its flame were the host's alone. Kept: a guest sees all three, burns when the flame finds them, and has a saved Firetank once. Changed: a big gas can's
+  flame is no longer taken for the Firetank's, and the drill's guest walks to it.

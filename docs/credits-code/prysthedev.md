@@ -32,3 +32,5 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
 - **The Hole Repair's controller** ([#439](https://github.com/VOTV-MP/Multivoid/pull/439)): the host's controller, the grate and the fence were to be sent to the
   guests. Kept: the finding that a joiner brings a controller of their own; it opens no second room. Left out: the grate
   and the fence, which the game itself does not find, so that the host sees what the guests see.
+- **The saucer that drops the Firetank** ([#437](https://github.com/VOTV-MP/Multivoid/pull/437)): only the host saw it. Kept: it is listed with the other drop saucers, so a guest sees it come down. Left out: the box and the Firetank, which came with #547.
+  Added: a guest's copy breaks no generator, the boar's saucer is seen too, and a joiner sees a saucer that is already lowering.
