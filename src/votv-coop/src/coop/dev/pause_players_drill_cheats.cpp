@@ -34,9 +34,9 @@ namespace ST  = coop::cheats::self_teleport;
 namespace WCh = coop::cheats::world_cheats;
 
 // BandButton's numbers.
-enum Band { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck };
+enum Band { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck, kLightning };
 constexpr const char* kNames[] = {"Teleport to them", "Bring them here", "Restore vitals",  "Send to the crematorium",
-                                  "Kick",             "Ban",             "I am stuck"};
+                                  "Kick",             "Ban",             "I am stuck",      "Strike with lightning"};
 constexpr const char* kMovedMsg = "You were moved to the nearest safe floor.";
 // The details column's line about the buttons on the host's own screen, with cheats on or off.
 constexpr const char* kConfirmMsg = "Ban and the crematorium ask to confirm.";
@@ -79,7 +79,8 @@ Res PreviewOff() {
         return Res::Wait;
     }
     const char* const when = "cheats off, nothing picked";
-    if (!Stand(when, {kTphere, kCremate, kKick, kBan}, {kTp, kRestore, kStuck}) || !Everyone(when, false)) return Res::Wait;
+    if (!Stand(when, {kTphere, kCremate, kKick, kBan}, {kTp, kRestore, kStuck, kLightning}) || !Everyone(when, false))
+        return Res::Wait;
     return Res::Done;
 }
 
@@ -109,7 +110,8 @@ Res PickOther() {
 
 Res OwnOff() {
     const char* const when = "cheats off, the own row picked";
-    if (!Stand(when, {kStuck}, {kTp, kTphere, kRestore, kCremate, kKick, kBan}) || !Everyone(when, false)) return Res::Wait;
+    if (!Stand(when, {kStuck}, {kTp, kTphere, kRestore, kCremate, kKick, kBan, kLightning}) || !Everyone(when, false))
+        return Res::Wait;
     g_before = ST::Outcomes();
     return Res::Done;
 }
@@ -159,7 +161,8 @@ bool Says(const char* msgid) { return Dev::DescLine().find(Wide(l10n::T(msgid)))
 
 Res OtherOff() {
     const char* const when = "cheats off, another player's row picked";
-    if (!Stand(when, {kTphere, kCremate, kKick, kBan}, {kTp, kRestore, kStuck}) || !Everyone(when, false)) return Res::Wait;
+    if (!Stand(when, {kTphere, kCremate, kKick, kBan}, {kTp, kRestore, kStuck, kLightning}) || !Everyone(when, false))
+        return Res::Wait;
     if (!Says(kConfirmMsg)) {
         Fail("cheats off: the details line does not say what asks to confirm");
         return Res::Wait;
@@ -178,7 +181,8 @@ Res TurnOn() {
 Res OnJudge() {
     if (!WCh::On() || !LG::Has(G::Projected::Tp)) return Res::Wait;
     const char* const when = "cheats turned on under the standing page";
-    if (!Stand(when, {kTp, kTphere, kRestore, kCremate, kKick, kBan}, {kStuck}) || !Everyone(when, true)) return Res::Wait;
+    if (!Stand(when, {kTp, kTphere, kRestore, kCremate, kKick, kBan, kLightning}, {kStuck}) || !Everyone(when, true))
+        return Res::Wait;
     if (!Says(kConfirmMsg)) {
         Fail("cheats on: the details line does not say what asks to confirm");
         return Res::Wait;

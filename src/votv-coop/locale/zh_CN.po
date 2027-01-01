@@ -3827,7 +3827,7 @@ msgstr "从远处三个方向传来奇怪的外星叫声。"
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "正在实时传声。你说话时，玩具附近的玩家会听到你的声音"
 
-#: include/coop/permissions/rights_lines.h
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_band.cpp
 msgid "Strike with lightning"
 msgstr "用闪电劈"
 

@@ -1,13 +1,13 @@
 // ui/pause_players/pause_players_band.cpp -- the Players page's action buttons and its reply line. See ui/pause_players/pause_players.h.
 //
-// Seven buttons in four rows: I am stuck (its own row, on the viewer's own row alone); Teleport to them | Bring them here;
-// Restore vitals | Send to the crematorium... (host only); Kick | Ban.... A hidden button leaves its cell empty, a row with
-// nothing shown collapses, and with nothing picked those another player's row could offer show greyed. A press sends a
-// command line through command_sync::Submit (the vitals refill and I am stuck are direct calls), aimed at the picked
-// player's number read from the model's current row. The UI judges nothing: the host's check decides and its reply comes
-// to the reply line; nobody judges I am stuck, a player's own body being its machine's to place.
-// While cheats are off the cheat buttons collapse (Teleport to them by its bit, Restore vitals and the two buttons for
-// everyone by the switch); a change of the switch reaches the standing page as a change of the viewer's grants.
+// Eight buttons in five rows: I am stuck (its own row, on the viewer's own row alone); Teleport to them | Bring them here;
+// Restore vitals (host only) | Send to the crematorium...; Strike with lightning (its own row); Kick | Ban.... A hidden
+// button leaves its cell empty, a row with nothing shown collapses, and with nothing picked those another player's row
+// could offer show greyed. A press sends a command line through command_sync::Submit (the vitals refill and I am stuck are
+// direct calls), aimed at the picked player's number read from the model's current row. The UI judges nothing: the host's
+// check decides and its reply comes to the reply line; nobody judges I am stuck, a player's own body being its machine's.
+// While cheats are off the cheat buttons collapse (Teleport to them by its bit; Restore vitals, Strike with lightning and
+// the two buttons for everyone by the switch); a change of the switch or of the viewer's grants reaches the standing page.
 // Ban... opens the ban window (ui/moderation_window), which asks first. The crematorium needs two presses: the first arms
 // the picked player's number; any other press, a pick change, the close, or that row going or changing hands drops the arm,
 // a change of its ping or mic does not. The host's Ban and Unban, from here or the record lists, are told on the reply line.
@@ -67,9 +67,10 @@ namespace ST = coop::cheats::self_teleport;
 namespace WCh = coop::cheats::world_cheats;
 
 // The numbers BandButtonOf takes. In the layout, kBtnCount is the empty half of a row.
-enum Btn { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck, kBtnCount };
-constexpr int kRows = 4;
-constexpr Btn kLayout[kRows][2] = {{kStuck, kBtnCount}, {kTp, kTphere}, {kRestore, kCremate}, {kKick, kBan}};
+enum Btn { kTp, kTphere, kRestore, kCremate, kKick, kBan, kStuck, kLightning, kBtnCount };
+constexpr int kRows = 5;
+constexpr Btn kLayout[kRows][2] = {{kStuck, kBtnCount}, {kTp, kTphere}, {kRestore, kCremate}, {kLightning, kBtnCount},
+                                   {kKick, kBan}};
 constexpr float kEveryoneAirPx = 12.f;   // above the divider under Kick | Ban
 
 struct Cell {
@@ -119,6 +120,7 @@ const char* LabelOf(Btn b, bool armed) {
     case kKick:    return l10n::T("Kick");
     case kBan:     return l10n::T("Ban...");
     case kStuck:   return l10n::T("I am stuck");
+    case kLightning: return l10n::T("Strike with lightning");
     default:       return "";
     }
 }
@@ -137,6 +139,7 @@ bool Offered(Btn b, const M::Entry& e, bool hostViewer) {
     case kCremate: return (hostViewer || LG::Has(Projected::Cremate)) && !e.isHost;
     case kKick:    return LG::Has(Projected::Kick) && !e.isHost;
     case kBan:     return LG::Has(Projected::Ban) && !e.isHost;
+    case kLightning: return (hostViewer || LG::Has(Projected::Lightning)) && !e.isHost && WCh::On();
     default:       return false;
     }
 }
@@ -248,6 +251,7 @@ void OnBandClicked(void* widget, void*) {
     case kTp:     coop::command_sync::Submit("tp " + target); break;
     case kTphere: coop::command_sync::Submit("tphere " + target); break;
     case kKick:   coop::command_sync::Submit("kick " + target); break;
+    case kLightning: coop::command_sync::Submit("lightning " + target); break;
     case kRestore:
         if (!e->synthetic) coop::dev::restore_vitals::RestoreFor(e->slot);
         break;

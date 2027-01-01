@@ -3857,7 +3857,7 @@ msgstr "Издалека с трёх сторон доносятся стран�
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "Идёт трансляция. Пока вы говорите, вас слышат игроки рядом с игрушкой"
 
-#: include/coop/permissions/rights_lines.h
+#: include/coop/permissions/rights_lines.h src/ui/pause_players/pause_players_band.cpp
 msgid "Strike with lightning"
 msgstr "Ударить молнией"
 

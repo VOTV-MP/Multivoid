@@ -254,7 +254,7 @@ std::string ActsNote(bool host) {
     std::string acts;
     if (LG::Has(Projected::Tp)) RT::Append(acts, l10n::T("teleport to players"));
     for (const RL::Line& line : RL::kLines)
-        if (line.inRun && LG::Has(line.bit)) RT::Append(acts, l10n::T(line.phrase));
+        if ((line.inRun || line.part == RL::Part::Moderation) && LG::Has(line.bit)) RT::Append(acts, l10n::T(line.phrase));
     if (acts.empty()) return {};
     std::string out = Said(l10n::T("The host lets you: %s."), acts);
     if (!LG::Has(Projected::Ban) && !LG::Has(Projected::Cremate)) return out;

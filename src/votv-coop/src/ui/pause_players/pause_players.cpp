@@ -4,6 +4,7 @@
 
 #include "ui/pause_players/pause_players_dev.h"
 
+#include "coop/cheats/world_cheats.h"
 #include "coop/content_policy/offer.h"
 #include "coop/dev/content_button_drill.h"   // the drill's red-arm seam
 #include "coop/moderation/ban_list.h"
@@ -596,6 +597,8 @@ void Install() {
     page_state::SetPageProbes(&PageLive, &PageShown);
     coop::skin_shown::Subscribe(&OnSkin);
     coop::session::local_grants::AddBitsObserver(&OnBits);
+    // A guest's bit for a cheat button does not move with the switch, so the switch repaints the band itself.
+    coop::cheats::world_cheats::AddChangeListener([](bool) { OnBits(0, 0); });
     coop::content_policy::offer::OnCanReopen(&OnCanReopenChanged);
     coop::session_ended::surfaces.Add(&OnSessionEnd);
     coop::multiplayer_menu::pauseFrame.Add(&OnPauseFrame);

@@ -60,7 +60,7 @@ constexpr const char* kSigGuest = "pp-admin-guest";       // the guest's word: "
 constexpr const char* kSigCleaned = "pp-admin-cleaned";   // the host has taken the ban back
 
 constexpr int kBandBan = 5;
-constexpr int kBandButtons = 8;   // past the band's last, which reads null
+constexpr int kBandButtons = 9;   // past the band's last, which reads null
 
 bool        g_signal = false;          // the shared folder is there
 bool        g_sent = false;            // a command, a key or the typed text has gone out
