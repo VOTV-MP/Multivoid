@@ -78,9 +78,12 @@ constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
 constexpr float       kTakeCm = 100.f;     // the second blade's, within the use key's reach
 constexpr float       kOnRayDeg = 6.f;     // the held blade this near the camera's ray to the bucket is on it
+constexpr float       kStillDeg = 0.5f;    // and hangs still when its angle to that ray changes by less than this ...
+constexpr uint64_t    kStillMs = 500;      // ... over this long
 constexpr float       kGiveReachCm = 300.f;   // the thrown blade within a claim's reach of its thrower
 constexpr float       kGiveStandCm = 150.f;   // the walk to one that lies farther stops this short of it
 constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
+constexpr uint64_t    kHostLaterMs = 20000;   // the host's own wait on top of it, so the client's reason comes first
 constexpr const wchar_t* kBlade = L"prop_screwdriver_C";
 constexpr const wchar_t* kTarget = L"prop_bucket_C";   // the struck prop, one that can be pocketed and does not break
 
@@ -106,6 +109,8 @@ bool g_rowSeen = false;                            // CLIENT: the thrown blade's
 uint32_t g_revokedBase = 0, g_restEndBase = 0;     // CLIENT: its rows revoked, and ended at rest, by the throw
 uint32_t g_refusedBase = 0;                        // CLIENT: ActsRefused before the pocket
 float g_nearestDeg = 180.f;                        // CLIENT: the nearest the held blade came to the view ray to the bucket
+float g_stillDeg = 0.f;                            // CLIENT: its angle to that ray when it last moved, and when
+uint64_t g_stillMs = 0;
 float g_releaseDot = 2.f;                          // CLIENT: AxisDot of the blade at its throw
 VS::Counts g_base{};
 bool g_named2 = false;
@@ -257,7 +262,7 @@ const char* Awaited() {
     switch (g_step) {
     case Step::ThrowName: return "the second blade to take never came";
     case Step::Grab:      return "its grab of the second blade never ended";
-    case Step::Fire:      return "the held blade never came onto the view";
+    case Step::Fire:      return "the held blade neither came onto the view nor hung still";
     case Step::Watch:     return "the thrown blade's row never closed";
     case Step::Approach:  return "its walk to the thrown blade never ended";
     case Step::Give:      return "its claim of the thrown blade was never granted";
@@ -297,12 +302,14 @@ void ThrowTick() {
         if (!bucket || !E::TryGetActorLocation(bucket, at)) return Quit("its copy of the bucket is gone");
         E::SetControlRotation(E::GetController(player), coop::director::LookAt(E::GetCameraLocation(), at));
         g_nearestDeg = 180.f;
+        g_stillMs = 0;
         Next(Step::Fire);   // the throw waits for the held blade to swing onto the view
         return;
     }
     case Step::Fire: {
         // The held body swings to the view after the turn, and a throw flies from where the body is: fired off the ray to
-        // the bucket, it passes beside it.
+        // the bucket, it passes beside it. The blade hangs off the point it is held by, so its middle can come to rest past
+        // kOnRayDeg: one that hangs still is thrown from there, and a miss is given its Hit below.
         void* const bucket = CopyOf(g_teid);
         if (!bucket) return Quit("its copy of the bucket is gone");
         FVector at{}, centre{}, extent{};
@@ -311,7 +318,16 @@ void ThrowTick() {
         const FVector eye = E::GetCameraLocation();
         const float off = E::RotatorAngleDeg(coop::director::LookAt(eye, centre), coop::director::LookAt(eye, at));
         g_nearestDeg = off < g_nearestDeg ? off : g_nearestDeg;
-        if (off > kOnRayDeg) return;
+        if (off > kOnRayDeg) {
+            const uint64_t now = ::GetTickCount64();
+            if (!g_stillMs || std::fabs(off - g_stillDeg) >= kStillDeg) {
+                g_stillDeg = off;
+                g_stillMs = now;
+                return;
+            }
+            if (now - g_stillMs < kStillMs) return;
+        }
+        UE_LOGI("%sclient: throws the held blade %.1f deg off the ray to the bucket", kHead, off);
         g_releaseDot = AxisDot(g_thrown.Get(), at);
         if (!coop::dev::drill_hand::PressFire(player) || coop::director::Grabbing(player) == g_thrown.Get())
             return Quit("the fire key did not throw the held blade");
@@ -584,7 +600,8 @@ void HostTick(N::Session& s, Arm arm) {
     default:
         return;
     }
-    if (Expired()) End(RV::Outcome::Invalid, "the other side's word never came");
+    if (g_stepMs && ::GetTickCount64() - g_stepMs > kBoundMs + kHostLaterMs)
+        End(RV::Outcome::Invalid, "the other side's word never came");
 }
 
 // ---- CLIENTS ----
