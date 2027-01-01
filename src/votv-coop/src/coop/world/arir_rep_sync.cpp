@@ -215,7 +215,7 @@ void Swung(int slot) {
 // One swing a reload of the tool in the sender's hand, as that player's own game paces it.
 N::IntentBudget PaceOf(int slot) {
     ue_wrap::weapon_catalog::Swing tool;
-    const bool read = ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(slot), tool) && tool.reload > 0.f;
+    const bool read = ue_wrap::weapon_catalog::Lookup(coop::hand_item::HeldItem(static_cast<uint8_t>(slot)), tool) && tool.reload > 0.f;
     return {kBurst, read ? 1.0f / tool.reload : kNoReloadPerSecond};
 }
 

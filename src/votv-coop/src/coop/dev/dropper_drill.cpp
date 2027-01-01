@@ -207,7 +207,7 @@ bool Said(const std::string& head, int* v, int n) {
     const char* p = s.c_str();
     for (int i = 0; i < n; ++i) {
         int used = 0;
-        if (std::sscanf(p, "%d%n", &v[i], &used) != 1) return false;
+        if (sscanf_s(p, "%d%n", &v[i], &used) != 1) return false;
         p += used;
     }
     return true;
