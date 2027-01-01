@@ -404,6 +404,13 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     // The common case (no event running) stays silent -- the per-cue line above is the diagnostic.
 }
 
+bool SendTo(const coop::net::EventCuePayload& p, int slot) {
+    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->running() || s->role() != coop::net::Role::Host) return false;
+    if (slot < 0) return s->connected() && s->SendReliable(coop::net::ReliableKind::EventCue, &p, sizeof(p));
+    return s->SendReliableToSlot(slot, coop::net::ReliableKind::EventCue, &p, sizeof(p));
+}
+
 void OnDisconnect() {
     g_session.store(nullptr, std::memory_order_release);
     g_born.clear();

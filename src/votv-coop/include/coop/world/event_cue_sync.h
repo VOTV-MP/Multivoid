@@ -48,6 +48,10 @@ void OnReliable(const coop::net::EventCuePayload& payload);
 // Game thread.
 void QueueConnectBroadcastForSlot(int peerSlot);
 
+// HOST: a cue of another lane's own ids, to one client or, with `slot` -1, to every connected one. False when this
+// peer is not a running host, when nobody is connected, or when the send was refused.
+bool SendTo(const coop::net::EventCuePayload& p, int slot);
+
 // Teardown: drop the session pointer.
 void OnDisconnect();
 

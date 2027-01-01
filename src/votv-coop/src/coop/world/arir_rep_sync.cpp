@@ -19,6 +19,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
 #include "coop/player/sleep_sync.h"
+#include "coop/world/event_cue_sync.h"  // SendTo
 
 #include "ue_wrap/actors/arir_follower.h"
 #include "ue_wrap/core/call.h"
@@ -100,9 +101,7 @@ void SendValue(float v, int slot) {
     N::EventCuePayload p{};
     p.cueId = kCueArirRep;
     p.x = v;
-    const bool sent = slot < 0 ? g_session->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p))
-                               : g_session->SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
-    if (!sent || slot >= 0) return;
+    if (!coop::event_cue_sync::SendTo(p, slot) || slot >= 0) return;
     g_sent = v;
     g_haveSent = true;
     UE_LOGI("arir_rep: HOST the reputation is %.2f -- every client told", v);
