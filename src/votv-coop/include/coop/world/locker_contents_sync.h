@@ -7,8 +7,9 @@
 // and it takes the host's: the head into the same locker, whose shared door then scares each player there as the game does,
 // and the corpse as its own copy. The corpse's loose remains and its stain are the host's and cross on the prop and spill
 // lanes, so a copy bears none (coop/world/shared_births). The words are told as the host's own calls run (the dice, a
-// locker's opening, a corpse's birth), and a joiner's list is read from the world. Known limit: a guest who opened and
-// closed a locker before its head's word arrived keeps the head until it opens it again. Game thread.
+// locker's opening, a corpse's birth), and a joiner's list is read from the world, with the corpses whose births the host
+// saw: one born at the join's edge is not yet in the world's index. Known limit: a guest who opened and closed a locker
+// before its head's word arrived keeps the head until it opens it again. Game thread.
 
 #pragma once
 

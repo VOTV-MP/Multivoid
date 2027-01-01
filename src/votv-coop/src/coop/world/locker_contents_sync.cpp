@@ -60,6 +60,7 @@ bool g_watchTried = false;
 bool g_listed = false;       // CLIENT: the host's list for the announced world has started
 std::vector<void*> g_headsBeforeDice;   // HOST: from the dice's start to its end, one call on the game thread
 CachedObjRef g_opening;      // HOST: the locker whose opening began with a head in it
+std::vector<CachedObjRef> g_corpsesBorn;  // HOST: those the begin-play watch saw; the object index holds one a tick late
 
 bool Is(N::Role role) { return g_session && g_session->running() && g_session->role() == role; }
 
@@ -178,6 +179,8 @@ void OnOpenPost(const sg::Call& c) {
 
 // A guest's own copy of a corpse begins play too: the word is the host's alone.
 void OnCorpsePost(const sg::Call& c) {
+    if (!Is(N::Role::Host)) return;
+    g_corpsesBorn.emplace_back().Set(c.object);
     if (!HostTells()) return;
     Tell(kCueCorpse, c.object, -1);
     UE_LOGI("locker_contents: a corpse lies in a locker");
@@ -262,6 +265,11 @@ void SendJoin(int slot) {
     std::vector<void*> heads, corpses;
     CollectHeads(heads);
     WI::ForEach(kCorpse, [](void* ctx, void* c) { static_cast<std::vector<void*>*>(ctx)->push_back(c); }, &corpses);
+    // A corpse born a tick before this join is not in the index yet: the word about it went before this list began.
+    for (const CachedObjRef& born : g_corpsesBorn) {
+        void* const c = born.Get();
+        if (c && std::find(corpses.begin(), corpses.end(), c) == corpses.end()) corpses.push_back(c);
+    }
     for (void* locker : heads) Tell(kCueHead, locker, slot);
     for (void* corpse : corpses) Tell(kCueCorpseStands, corpse, slot);
     if (!heads.empty() || !corpses.empty())
@@ -293,6 +301,7 @@ void OnClientWorldReady() { g_listed = false; }
 void OnDisconnect() {
     g_headsBeforeDice.clear();
     g_opening.Reset();
+    g_corpsesBorn.clear();
     g_listed = false;
     g_session = nullptr;
 }
