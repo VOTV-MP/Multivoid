@@ -252,3 +252,11 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **A sled, a seat and the physgun** ([#550](https://github.com/VOTV-MP/Multivoid/pull/550)): what a guest rode or held in the beam moved on
   one screen. Kept: the player who rides or holds it moves it for all. Added: a settling seat can be taken over, and the host lets go when
   its own ride ends.
+- **The skull ritual** ([#417](https://github.com/VOTV-MP/Multivoid/pull/417)): each machine counted its own skulls, so a guest's ritual began alone or never. Kept: the host's
+  zone decides, and a joiner is sent how far it is. Added: the ritual ends for everybody at once with one reward, and the
+  portal takes only its own player on each machine.
+- **The blood skeleton, the steppers and the Rozital ship** ([#469](https://github.com/VOTV-MP/Multivoid/pull/469)): each ran on one machine. Kept: the host's run is
+  everybody's, and a guest's own is refused. Changed: a stepper is known by its path. Added: a joiner who comes in as the
+  ship attacks is told.
+- **A time clock's world speed** ([#445](https://github.com/VOTV-MP/Multivoid/pull/445)): it stayed on the host. Kept whole: every guest's world runs at it, after a rest
+  and for a joiner too. Added: a drill arm in which a guest turns the clock.
