@@ -5,6 +5,7 @@
 
 #include "explosion_request_internal.h"  // co-located private header (src tree, not include/)
 
+#include "coop/dev/hand_blast_red.h"  // [dev] the request arms' reds
 #include "coop/interactables/physmods_panels.h"  // DeskHot
 #include "coop/net/peer_lag.h"
 #include "coop/net/session.h"
@@ -35,10 +36,15 @@ using ue_wrap::FVector;
 using coop::net::Served;
 namespace PL = coop::net::peer_lag;
 
-// A grenade or pipe bomb is held to its fuse; this much more is allowed on top.
+// A grenade, a lemonade or a pipe bomb is held to its fuse, a rifle blasts at the press; this much more is allowed on top.
 constexpr uint64_t kFuseSlackMs = 2000;
 constexpr uint64_t kGrenadeFuseMs  = 3000;
 constexpr uint64_t kPipebombFuseMs = 6000;
+
+uint64_t FuseMs(XS::Kind src) {
+    if (src == XS::Kind::Rifle) return 0;
+    return src == XS::Kind::Pipebomb ? kPipebombFuseMs : kGrenadeFuseMs;
+}
 
 // How far from the shooter a hand blast may be, before the speed travelled in one round trip.
 constexpr float kHandBlastCm  = 300.0f;
@@ -175,8 +181,9 @@ Served JudgeBody(uint8_t slot, Slot&, const RequestItem& it) {
     // explosive in the hand within its fuse, and a self blast needs a living puppet and the bucket's pace; the desk's
     // also needs the host's desk on.
     if (p.kind == static_cast<uint8_t>(RC::RequestKind::Hand)) {
-        const uint64_t fuse = src == XS::Kind::Pipebomb ? kPipebombFuseMs : kGrenadeFuseMs;
-        if (!coop::hand_history::HeldWithin(slot, XS::ClassName(src), fuse + kFuseSlackMs, it.recvMs)) {
+        // [dev] red judge: the hand is asked for a rocket, which no hand holds.
+        const XS::Kind want = coop::dev::hand_blast_red::Is(coop::dev::hand_blast_red::Red::Judge) ? XS::Kind::Rocket : src;
+        if (!coop::hand_history::HeldWithin(slot, XS::ClassName(want), FuseMs(src) + kFuseSlackMs, it.recvMs)) {
             if (coop::hand_item::HandStateOwed(slot)) return Wait();
             Refuse(slot, Refusal::NoExplosive);
             return Served::Done;

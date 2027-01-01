@@ -11,9 +11,9 @@
 namespace ue_wrap::explosion_source {
 namespace {
 
-// The eight kinds that name a class, as indices 0..7 (Kind::None is 0 in the enum, so a kind's slot is its value
+// The ten kinds that name a class, as indices 0..9 (Kind::None is 0 in the enum, so a kind's slot is its value
 // less one).
-constexpr int kCount = static_cast<int>(Kind::Desk);
+constexpr int kCount = static_cast<int>(Kind::Lemonade);
 
 void*    g_cls[kCount] = {};
 uint64_t g_unlistVersion = ~0ull;
@@ -47,6 +47,8 @@ const wchar_t* ClassName(Kind k) {
         case Kind::PoopGrenade: return L"prop_grenade_poop_C";
         case Kind::SoapGrenade: return L"prop_grenade_soap_C";
         case Kind::Desk:        return comp_pane::kDeskClass;
+        case Kind::Rifle:       return L"prop_rifle_C";
+        case Kind::Lemonade:    return L"prop_lemonade_C";
         case Kind::None:        break;
     }
     return nullptr;

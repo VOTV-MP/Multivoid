@@ -6751,7 +6751,7 @@ static_assert(sizeof(ExplosionSpawnPayload) <= 256 - 20 - 8,
 struct ExplosionRequestPayload {
     uint8_t  kind;        // 1 projectile, 2 hand, 3 self (at the sender's body: the player's pilled burn, or the desk)
     uint8_t  srcClass;    // 1 rocket, 2 sticky bomb, 3 grenade, 4 pipe bomb, 5 the player, 6 poop grenade, 7 soap grenade,
-                          // 8 the signal desk
+                          // 8 the signal desk, 9 rifle, 10 lemonade
     uint32_t shotId;      // projectile: the ShotReport's number, 1..0xFFFF; 0 otherwise
     float    pillLevel;   // self with srcClass 5; 0 otherwise
     float    loc[3];      // projectile, hand; 0 for self

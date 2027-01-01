@@ -347,6 +347,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/explosion_drill_host.cpp
     src/coop/dev/explosion_drill_request.cpp
     src/coop/dev/explosion_drill_request_host.cpp
+    src/coop/dev/hand_blast_red.cpp
     src/coop/dev/explosion_drill_witch.cpp
     src/coop/dev/explosion_drill_source.cpp
     src/coop/dev/explosion_drill_source_verbs.cpp
