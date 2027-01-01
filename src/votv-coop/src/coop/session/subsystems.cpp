@@ -216,7 +216,6 @@
 #include "coop/props/pack_trash_intent.h"
 #include "coop/interactables/verb_lanes.h"  // the interactable lanes on a device's own verbs, at the script gate
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
-#include "coop/creatures/furfur_haunt.h"   // a leaver's Furfurs choose again
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
 #include "coop/world/storm_target.h"       // one lightning roll, one player
 #include "coop/world/spooker_sync.h"       // the prop that flies at a player is one for all
@@ -482,7 +481,7 @@ void Install(coop::net::Session& session) {
     coop::self_end::Install(&session);  // a guest's flare, mine or impostor ends on the host
     coop::kerfur_entity::SetSession(&session);  // the stable-KerfurId authority table: the session for the host id-allocation role gate and the broadcasts
     coop::kerfur_convert::Install(&session);  // host-authoritative kerfur on/off conversion (a client's verb refused -> request; the host's verb converges at its return)
-    coop::served_player::Install(&session);  // HOST: the player-0 read seams the next three lanes serve through
+    coop::served_player::Install(&session);  // the player-0 read seams: the next three lanes' (HOST), and a copy's look
     coop::storm_target::Install(&session);  // HOST: each lightning roll around one player
     coop::spooker_sync::Install(&session);  // HOST: each thrown prop at one player, and streamed
     coop::kerfus_lanes::Install(session);  // the plain kerfur: a client refuses its brain and its verbs, the host sends its state
@@ -702,7 +701,7 @@ void TickGameplay(coop::net::Session& session, bool isConnected, bool isHost) {
     { PP::Scope _s{PP::Bucket::Interactable}; coop::verb_lanes::Tick(session); }  // settle each verb lane's watches; HOST: run their queued intents
     { PP::Scope _s{PP::Bucket::Interactable}; coop::sleepingbag_sync::Tick(session); }  // settle the gates and serve bounded fold/unfold intents
     { PP::Scope _s{PP::Bucket::Interactable}; coop::kerfus_lanes::Tick(session); }  // the Kerfus lanes' watches; CLIENT: waiting states; HOST: queued verbs
-    { PP::Scope _s{PP::Bucket::Interactable}; coop::served_player::Tick(); }  // HOST: the served robots' seams
+    { PP::Scope _s{PP::Bucket::Interactable}; coop::served_player::Tick(); }  // the served robots' seams, and the looks'
     { PP::Scope _s{PP::Bucket::Interactable}; coop::flesh_rain_sync::Tick(); }  // HOST: a rain for a guest who came, came back or was left dry
     { PP::Scope _s{PP::Bucket::Interactable}; coop::murderfur_hunt::Tick(); }  // HOST: the ended murder kerfurs' hunts
     { PP::Scope _s{PP::Bucket::Interactable}; coop::spill_sync::Tick(); }  // the spills the hook saw

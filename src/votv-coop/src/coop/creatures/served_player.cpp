@@ -54,6 +54,15 @@ struct Rec {
 std::unordered_map<void*, Rec> g_records;
 unsigned long long g_answered = 0;
 
+// A look record: kept apart, so that nothing said of the records above says it of these.
+struct LookRec {
+    R::SlotId idx;
+    uint8_t slot;
+    uint8_t seams;
+};
+std::unordered_map<void*, LookRec> g_looks;
+constexpr uint8_t kLookSeams = kPlayerPawn | kPlayerCamera;
+
 // A native player-0 read, post-hooked: the result is rewritten when the calling object is a robot served
 // through this seam.
 struct NativeSeam {
@@ -72,6 +81,11 @@ struct NativeSeam {
 bool g_mainPrimed = false;
 bool g_mainWatched = false;
 bool g_mainRefused = false;
+
+bool Running() {
+    auto* s = g_session.load(std::memory_order_acquire);
+    return s && s->running();
+}
 
 bool OnHost() {
     auto* s = g_session.load(std::memory_order_acquire);
@@ -128,15 +142,29 @@ bool Served(void* robot, uint8_t seam, void*& pawn) {
     return true;
 }
 
+// The puppet a look record of `looker` answers `seam` with, or null: no record, no such seam in it, or no posed puppet
+// here. Drops a dead object's record.
+void* LookedAt(void* looker, uint8_t seam) {
+    auto it = g_looks.find(looker);
+    if (it == g_looks.end() || !(it->second.seams & seam)) return nullptr;
+    if (!R::IsLiveAt(looker, it->second.idx)) {
+        g_looks.erase(it);
+        return nullptr;
+    }
+    return PawnOf(it->second.slot);
+}
+
 // An absent body leaves the read as written: the Blueprint reads through what these return, and a null
 // would fault its next read.
 void AnswerNative(void* source, uint8_t seam) {
     if (!source) return;
     void* pawn = nullptr;
-    if (!Served(source, seam, pawn) || !pawn) return;
+    const bool served = Served(source, seam, pawn);
+    if (!served) pawn = LookedAt(source, seam);
+    if (!pawn) return;
     if (void* r = UH::CurrentResult()) {
         *static_cast<void**>(r) = pawn;
-        ++g_answered;
+        if (served) ++g_answered;
     }
 }
 
@@ -201,6 +229,10 @@ void DropRecordsNeeding(uint8_t seams) {
         if (it->second.seams & seams) it = g_records.erase(it);
         else ++it;
     }
+    for (auto it = g_looks.begin(); it != g_looks.end();) {
+        if (it->second.seams & seams) it = g_looks.erase(it);
+        else ++it;
+    }
 }
 
 void RefuseMain(const char* why) {
@@ -245,6 +277,7 @@ void ArmSeam(NativeSeam& seam, bool want) {
 uint8_t WantedSeams() {
     uint8_t want = 0;
     for (const auto& kv : g_records) want |= kv.second.seams;
+    for (const auto& kv : g_looks) want |= kv.second.seams;
     return want;
 }
 
@@ -273,14 +306,15 @@ void UpdateArm() {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    if (!OnHost()) return;  // a client never records a served robot
-    PrimeMain();
-    if ((g_gpc.installed || g_gpc.refused) && (g_gpp.installed || g_gpp.refused) &&
+    if (!Running()) return;
+    const bool host = OnHost();  // a guest never records a served robot: its seams are the two a look record reads
+    if (host) PrimeMain();
+    if ((!host || g_gpc.installed || g_gpc.refused) && (g_gpp.installed || g_gpp.refused) &&
         (g_gpcm.installed || g_gpcm.refused))
         return;
     void* statics = R::FindClass(P::name::GameplayStaticsClass);
     if (!statics) return;  // the engine class resolves at boot; asked again next call
-    InstallSeam(g_gpc);
+    if (host) InstallSeam(g_gpc);
     InstallSeam(g_gpp);
     InstallSeam(g_gpcm);
 }
@@ -340,6 +374,21 @@ void Unserve(void* robot) {
     if (g_records.erase(robot)) UpdateArm();
 }
 
+bool Look(void* looker, uint8_t slot, uint8_t seams) {
+    if (!looker || !Running() || !seams || (seams & ~kLookSeams) || !SeamsReady(seams)) return false;
+    auto it = g_looks.find(looker);
+    if (it != g_looks.end() && it->second.slot == slot && it->second.seams == seams &&
+        R::IsLiveAt(looker, it->second.idx))
+        return true;
+    g_looks[looker] = LookRec{R::SlotOf(looker), slot, seams};
+    UpdateArm();
+    return true;
+}
+
+void Unlook(void* looker) {
+    if (g_looks.erase(looker)) UpdateArm();
+}
+
 unsigned long long Answered() { return g_answered; }
 
 uint8_t ServedSlot(void* robot) {
@@ -349,9 +398,13 @@ uint8_t ServedSlot(void* robot) {
 }
 
 void Tick() {
-    if (g_records.empty() && !g_mainWatched && !g_gpc.armed && !g_gpp.armed && !g_gpcm.armed) return;
+    if (g_records.empty() && g_looks.empty() && !g_mainWatched && !g_gpc.armed && !g_gpp.armed && !g_gpcm.armed) return;
     for (auto it = g_records.begin(); it != g_records.end();) {
         if (!R::IsLiveAt(it->first, it->second.idx)) it = g_records.erase(it);
+        else ++it;
+    }
+    for (auto it = g_looks.begin(); it != g_looks.end();) {
+        if (!R::IsLiveAt(it->first, it->second.idx)) it = g_looks.erase(it);
         else ++it;
     }
     UpdateArm();
@@ -370,6 +423,7 @@ void OnDisconnect() {
     if (g_answered)
         UE_LOGI("served_player: session end -- %llu player-0 reads answered with a served client", g_answered);
     g_records.clear();
+    g_looks.clear();
     UpdateArm();
     g_answered = 0;
 }

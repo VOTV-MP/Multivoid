@@ -1,17 +1,19 @@
 // coop/creatures/served_player.h -- an actor the host runs for a client answers its player-0 reads with that
-// client's puppet (HOST).
+// client's puppet (HOST); and a look record answers an object's reads of where the player is, on any peer.
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom it
 // serves records it here with the seams it reads through: kerfus_follow, kerfur_command, walker_target (a walking
-// mannequin), murderfur_hunt, rufus_hunt, furfur_haunt (a Furfur's camera reads), and of coop/world storm_target (the outside church's lightning roll),
-// madness_sync, argy_spawner, event_show_sync (the radar blip, the jumping alien), cave_rock_sync, easter_sync (the angry bunny),
-// flesh_rain_sync, flyover_sync and spooker_sync.
+// mannequin), murderfur_hunt, rufus_hunt, furfur_haunt, and of coop/world storm_target (the outside church's lightning
+// roll), madness_sync, argy_spawner, event_show_sync (the radar blip, the jumping alien), cave_rock_sync, easter_sync
+// (the angry bunny), flesh_rain_sync, flyover_sync and spooker_sync.
 // Those reads answer that player's puppet: GetPlayerCharacter(0), GetPlayerPawn(0), GetPlayerCameraManager(0) and
 // lib.getMainPlayer(), told at the script-body gate (of an Omega only the disc insert's, by the variable it writes);
 // the natives by post-hooks whose source is the calling actor. Each seam is armed only while a record needs it, and an
 // actor is recorded only while all its seams can answer. Which read is which: docs/coop-dispatch-visibility.md. Nothing
 // is written on the puppet: its hand is written only by coop/player/hand_carry, for a get_reports that carries the
-// client's disc; one with no disc gets the game's own refusal hint, routed to that client. Game thread.
+// client's disc; one with no disc gets the game's own refusal hint, routed to that client.
+// A LOOK record (Look) is not a robot's: it answers the reads a copy's animation makes of the player it looks at, so it
+// stands on a guest too; every other record is the host's alone. Game thread.
 
 #pragma once
 
@@ -38,13 +40,13 @@ enum Seam : uint8_t {
 bool HostAlive(void* body);
 
 // On a host, install the post-hooks disarmed and resolve the gate watch once, retiring it until a record
-// needs it. Idempotent; retried until each settles, and a seam this build lacks is said once and not asked
-// again. Game thread.
+// needs it; on a guest, install the two seams a look record reads through. Idempotent; retried until each
+// settles, and a seam this build lacks is said once and not asked again. Game thread.
 void Install(coop::net::Session* session);
 
-// HOST: whether every seam in `seams` can answer now (the hooks installed, the watch resolved), and whether
-// one of them never will, refused for this process. A lane holds a request while the first is false and the
-// second is not. Game thread.
+// Whether every seam in `seams` can answer now (the hooks installed, the watch resolved), and whether one of
+// them never will, refused for this process. A lane holds a request while the first is false and the second
+// is not. Game thread.
 bool SeamsReady(uint8_t seams);
 bool SeamsRefused(uint8_t seams);
 
@@ -80,11 +82,20 @@ void Unserve(void* robot);
 // The slot a live `robot` serves, or 0 (the host, no record, or a dead robot's); kNearestSlot for a nearest record.
 uint8_t ServedSlot(void* robot);
 
-// Drop dead robots' records and arm each seam while a record needs it. Every pump tick; nothing to do on a
-// client. Game thread.
+// A LOOK record, on a host or a guest: `looker`'s (an actor's, or an animation instance's) reads through
+// `seams` answer `slot`'s puppet here. `seams` holds kPlayerPawn and kPlayerCamera alone, and `looker` reads no
+// more than where that player is and how it moves. Any slot, the host's included; with no posed puppet for it here
+// (this machine's own player's among them) the read stays as written. False, with no record, while one of those seams
+// is not ready. It outlives a leaver, and goes with `looker` or the session. Game thread.
+bool Look(void* looker, uint8_t slot, uint8_t seams);
+
+// `looker`'s reads are as written again. Game thread.
+void Unlook(void* looker);
+
+// Drop dead objects' records and arm each seam while a record needs it. Every pump tick. Game thread.
 void Tick();
 
-// A peer left: every robot it was served goes back to player 0.
+// A peer left: every robot it was served goes back to player 0. A look record stays.
 void OnPeerLeft(uint8_t slot);
 
 // Session end: every record goes and every seam is disarmed.
