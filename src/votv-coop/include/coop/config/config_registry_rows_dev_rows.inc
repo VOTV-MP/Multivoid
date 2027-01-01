@@ -18,8 +18,9 @@ CFG_STRING(rows_drill, "rows_drill", "dev", "", "VOTVCOOP_ROWS_DRILL", false,
     "stands for the rejoin'). furalone, not part of on, is its arm with no guest, one peer. furgrave, "
     "furgravejoin and furgravelost, not part of on, judge the kerfur's grave: the guest's copy, its shovel and rake, "
     "asks no client sends and the dug-through grave's end; the joiner's step; and a grave that ends while a guest "
-    "loads (the last two need --rejoin --rejoin-marker 'rows: the murder kerfur's grave stands for the rejoin'). The "
-    "host says `rig: VERDICT rows PASS|FAIL|INVALID`. Read by coop/dev/rows_drill.h.")
+    "loads (the last two need --rejoin --rejoin-marker 'rows: the murder kerfur's grave stands for the rejoin'). "
+    "slapper, not part of on, with no guest, stands an arirSlapper_C in the base and waits until it slapped the host and "
+    "is gone. The host says `rig: VERDICT rows PASS|FAIL|INVALID`. Read by coop/dev/rows_drill.h.")
 CFG_ENUM(rows_drill_gunthief, "rows_drill_gunthief", "dev", "all", "own|take|hand|follow|slap|all|keep|held|alone",
     "VOTVCOOP_ROWS_DRILL_GUNTHIEF",
     "The last part of the rows drill's gunthief step to run (HOST): own (the guest's game bears no thief of its own), "

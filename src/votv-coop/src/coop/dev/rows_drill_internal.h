@@ -125,6 +125,10 @@ void* WatchCalls(const ue_wrap::facts::Function& row, ue_wrap::ufunction_hook::P
 
 bool FollowHost();  // the host's step, off the game thread
 
+// ---- the slapper in the base's room (rows_drill_slapper.cpp) ----
+
+bool SlapperHost();  // the host's step, off the game thread
+
 // ---- the ariral between two players, both halves (rows_drill_pair.cpp) ----
 
 bool PairHost();  // the host's step, off the game thread
