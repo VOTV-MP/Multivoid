@@ -255,10 +255,10 @@ that heals and a cure for bleeding, all of them player 0's in the game's own gra
 (`coop/world/alien_dropper_sync`): its graph runs on the host alone, each step goes to every player (`EventCue` 181), and a
 guest's copy shows the step and helps that guest's player. A joiner is told whether it is down and whether its power is on,
 and its own save load of a saucer is refused. A saucer the host's own save loads is told to every guest whose world is
-ready, and a host whose last guest leaves keeps what it knows of it for the guest who joins again `[?]`. The alien
+ready, and a host whose last guest leaves keeps what it knows of it for the guest who joins again (by reading) `[?]`. The alien
 zombies it drops are host-owned characters like any other. `[V]`
-(`coop/dev/dropper_drill`: run, join; reds `dropper_red`, and `births_red=brings`). The drill's `return` leg, a guest
-who leaves before the power and comes back after it, is not yet run `[?]`.
+(`coop/dev/dropper_drill`: run, join; reds `dropper_red`, and `births_red=brings`). The drill's `return` leg, not yet
+run, judges only that a guest who leaves before the power and comes back is healed by the standing steps `[?]`.
 
 ### Roaches
 
