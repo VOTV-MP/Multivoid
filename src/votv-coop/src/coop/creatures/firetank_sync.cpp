@@ -19,6 +19,7 @@
 #include "coop/world/world_actor_sync.h"
 
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -186,9 +187,13 @@ bool OnCue(const N::EventCuePayload& p) {
     if (!AsRole(N::Role::Client) || !std::isfinite(p.x) || p.x < 1.f || p.x >= static_cast<float>(EL::kHostRangeSize) ||
         (p.y != 0.f && p.y != 1.f))
         return true;
-    EL::WorldActor* const el = EL::WaMirrors().Get(static_cast<EL::ElementId>(p.x));
-    void* const tank = el && el->IsMirror() ? el->GetActor() : nullptr;
-    if (tank && el->HoldsLive(tank) && IsClass(tank, kTank)) Show(tank, p.y == 1.f);
+    // A copy is made in a posted task, so a switch right behind its birth is looked up behind that.
+    ue_wrap::game_thread::Post([eid = static_cast<EL::ElementId>(p.x), on = p.y == 1.f] {
+        if (!AsRole(N::Role::Client)) return;
+        EL::WorldActor* const el = EL::WaMirrors().Get(eid);
+        void* const tank = el && el->IsMirror() ? el->GetActor() : nullptr;
+        if (tank && el->HoldsLive(tank) && IsClass(tank, kTank)) Show(tank, on);
+    });
     return true;
 }
 
