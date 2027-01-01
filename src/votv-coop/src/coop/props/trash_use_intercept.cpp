@@ -255,8 +255,8 @@ static ue_wrap::FVector CameraForward() {
 // thing in its hand and use it: a press that sends a throw is cancelled, and the host applies the game's velocity with
 // the real mass. A cancelled press has its release cancelled too. Any other edge runs native.
 
-// Asks the host to throw the carried clump. True when this edge did: none carried, or a carry whose mirror is gone
-// (cleared here), leaves the native fire to run.
+// Asks the host to throw the carried clump and ends the carry here. False leaves the native fire to run: none is carried,
+// or its mirror is gone (the carry is cleared).
 static bool ThrowCarriedClump(coop::net::Session& s) {
     const coop::element::ElementId carry = coop::trash_channel::ClientCarryEid();
     if (carry == coop::element::kInvalidId) return false;
@@ -282,8 +282,8 @@ static bool OnFirePressIntercept(void* self, void* /*params*/) {
     return cancel;
 }
 
-// A clump whose carry began between a native press and this release is thrown on the release, which runs native too: it only
-// lowers what the press raised (input_fire, the click timer) and uses nothing.
+// A clump whose carry began between a native press and this release is thrown on the release, which runs native too: it
+// ends what the press began (input_fire, the click timer, the held item's own release).
 static bool OnFireReleaseIntercept(void* self, void* /*params*/) {
     if (g_cancelPairedFireRelease) {
         g_cancelPairedFireRelease = false;

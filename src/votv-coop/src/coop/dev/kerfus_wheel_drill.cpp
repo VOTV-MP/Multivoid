@@ -152,6 +152,9 @@ Way FindWay(void* k) {
     FVector at{};
     if (!k || !E::TryGetActorLocation(k, at)) return best;
     const FVector from{at.X, at.Y, at.Z + kRoomUpCm};
+    UK::Wheel wheel;   // an actor of its own, where the sweep starts
+    UK::ReadWheel(k, wheel);
+    void* const own[] = {wheel.actor ? wheel.actor : k, Me()};
     for (int i = 0; i < kBearings; ++i) {
         const float a = 6.2831853f * static_cast<float>(i) / kBearings;
         Way w;
@@ -160,7 +163,7 @@ Way FindWay(void* k) {
         const float cm = kStandCm + kWalkCm;
         const FVector end{from.X + w.x * cm, from.Y + w.y * cm, from.Z};
         T::Hit wall{}, ground{};
-        if (!T::SphereHitForObjects(k, from, end, kRoomBallCm, kWalls, 2, nullptr, 0, &wall) || wall.blocked) continue;
+        if (!T::SphereHitForObjects(k, from, end, kRoomBallCm, kWalls, 2, own, 2, &wall) || wall.blocked) continue;
         if (!T::LineHitForObjects(k, end, FVector{end.X, end.Y, end.Z - kGroundCm}, kWalls, 1, nullptr, 0, &ground) ||
             !ground.blocked)
             continue;

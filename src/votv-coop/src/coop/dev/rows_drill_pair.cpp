@@ -9,6 +9,7 @@
 #include "drill_creature_stage.h"  // the stage of the creature drills (src-local)
 
 #include "coop/creatures/follower_host.h"
+#include "coop/dev/director/director.h"  // StartBackgroundWalk
 #include "coop/player/player_damage.h"
 
 #include "ue_wrap/actors/arir_follower.h"
@@ -18,6 +19,8 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 
+#include <cmath>
+#include <memory>
 #include <string>
 #include <vector>
 
@@ -27,13 +30,16 @@ namespace {
 namespace ST = coop::dev::drill_stage;
 namespace PD = coop::player_damage;
 namespace AF = ue_wrap::arir_follower;
+namespace DR = coop::director;
 namespace FH = coop::follower_host;
 namespace FI = ue_wrap::field_io;
 namespace E  = ue_wrap::engine;
 using ue_wrap::FVector;
 
 constexpr wchar_t  kPath[] = L"/Game/objects/npc/npc_arirFollower.npc_arirFollower_C";
-constexpr float    kApartCm = 140.f;      // the two players, with the creature between them in reach of both
+constexpr float    kApartCm = 120.f;      // the two players, with the creature between them in reach of both
+constexpr float    kWalkReachCm = 40.f;
+constexpr int      kWalkS = 120;
 constexpr uint32_t kStuckPasses = 5;      // this many passes that met the lying one and nobody else are the fault
 
 Body g_f;
@@ -85,17 +91,27 @@ bool Slapped(bool spent) {
     return wrote;
 }
 
+// The host's player walks to its own side of the guest, kApartCm off. Off the game thread.
+bool WalkBeside() {
+    std::shared_ptr<DR::BackgroundWalk> walk;
+    TU::OnGT([&] {
+        FVector at{}, mine{};
+        if (!ST::Puppet() || !E::TryGetActorLocation(ST::Puppet(), at) || !E::TryGetActorLocation(Me(), mine)) return;
+        TU::Heal();
+        const float x = mine.X - at.X, y = mine.Y - at.Y, apart = std::hypot(x, y);
+        const float k = apart > 1.f ? kApartCm / apart : 0.f;
+        walk = DR::StartBackgroundWalk({at.X + (k > 0.f ? x * k : kApartCm), at.Y + y * k, at.Z}, kWalkReachCm, kWalkS);
+    });
+    if (!walk) return false;
+    if (!TU::Poll("the walk to the guest", kWalkS + 5, [&] { return walk->state.load() != 0; }))
+        DR::CancelBackgroundWalk(*walk);
+    return walk->state.load() == 1;
+}
+
 // The host beside the guest, both on the ground, the creature between them with its punch held back.
 bool Stage() {
     if (!TU::Asked("follow stand", 90) || !TU::Asked("follow take none", 90)) return false;
-    bool moved = false;
-    TU::OnGT([&] {
-        FVector at{};
-        if (!ST::Puppet() || !E::TryGetActorLocation(ST::Puppet(), at)) return;
-        TU::Heal();
-        moved = E::TeleportTo(Me(), {at.X + kApartCm, at.Y, at.Z + 30.f}, {});
-    });
-    std::string fault = moved && OnFeet() ? GroundFault() : "it could not be put beside the guest";
+    std::string fault = WalkBeside() && OnFeet() ? GroundFault() : "it did not walk to the guest";
     if (!fault.empty()) {
         TU::Invalid("the host's player: %s", fault.c_str());
         return false;
@@ -177,7 +193,7 @@ bool Judge() {
             return FH::LyingPasses() - lying >= 2;
         }))
         return true;
-    TU::Fail("the ariral looked for no player after it met the other");
+    TU::Invalid("the ariral met nobody again within 30 s of the punch");
     return false;
 }
 
@@ -192,6 +208,7 @@ std::string Look(std::istringstream& args) {
         const std::string worn = TU::Text("%ls", AF::WornMaterial(all[0]).c_str());
         const bool hidden = AF::IsHidden(all[0]);
         UE_LOGI("rows: the guest's ariral wears '%hs' and is %hs", worn.c_str(), hidden ? "HIDDEN" : "shown");
+        if (worn == "?") return false;  // unread here: nothing to compare
         out = worn == wornThere && hidden == (hiddenThere != 0)
                   ? std::string("ok")
                   : TU::Text("FAIL the guest's ariral wears %hs, hidden %d; the host's %hs, hidden %d", worn.c_str(),

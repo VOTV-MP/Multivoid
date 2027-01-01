@@ -30,8 +30,8 @@ void OnDisconnect();
 
 // How many players lying down a rob pass met and left alone, this process. For a drill.
 uint32_t LyingPasses();
-// How many rob passes of a creature that is the host's own met a guest and were skipped for it, this process.
-// For a drill.
+// How many times a rob pass of a creature that is the host's own had a guest within its reach and left them alone, this
+// process. For a drill.
 uint32_t OwnPasses();
 // How many rob passes met another player than the graph's first, this process. For a drill.
 uint32_t OtherMeetings();

@@ -70,6 +70,7 @@ bool Await(int seconds, Fn holds) {
     return false;
 }
 
+constexpr float kFlewCm = 300.f;   // along the ground, from the hand: a let-go clump falls at the feet
 constexpr const wchar_t* kFirePress = L"InpActEvt_fire_K2Node_InputActionEvent_58";
 constexpr const wchar_t* kFireRelease = L"InpActEvt_fire_K2Node_InputActionEvent_59";
 
@@ -89,12 +90,27 @@ int FireRaised(void* player) {
     return off < 0 ? -1 : *(static_cast<const uint8_t*>(player) + off) != 0 ? 1 : 0;
 }
 
+// The place of `eid`'s copy here, and whether it is a pile. False when there is none. Game thread.
+bool CopyAt(uint32_t eid, ue_wrap::FVector& at, bool& pile) {
+    void* const copy = coop::remote_prop::ResolveLiveActorByEid(eid);
+    if (!copy || !E::TryGetActorLocation(copy, at)) return false;
+    pile = ue_wrap::prop::IsChipPile(copy);
+    return true;
+}
+
 // The fire leg: the clump `eid`, landed again, is taken and thrown up and away by the fire key. With nothing carried the
-// same press runs the game's own fire, which is asked first: a read that shows nothing there judges nothing.
+// same press runs the game's own fire, which is asked first: a read that shows nothing there judges nothing. The verdict
+// waits for the clump to fly.
 void ThrowByFireKey(void* player, uint32_t eid) {
     using Outcome = coop::rig_verdict::Outcome;
     constexpr const char* kTag = "clump_fire";
     const auto carried = [] { return coop::trash_channel::ClientCarryEid(); };
+    ue_wrap::FVector at{}, from{};
+    bool pile = false;
+    if (!Await(30, [&] { return CopyAt(eid, at, pile) && pile; })) {
+        coop::rig_verdict::Say(kTag, Outcome::Invalid, "the dropped clump eid=%u did not land as a pile", eid);
+        return;
+    }
     int raised = -1, lowered = -1;
     RunGT([&](std::atomic<int>& d) {
         if (carried() == coop::element::kInvalidId && FireEdge(player, kFirePress)) raised = FireRaised(player);
@@ -121,15 +137,20 @@ void ThrowByFireKey(void* player, uint32_t eid) {
     ::Sleep(1000);   // the view camera follows the control rotation
     bool pressed = false, carries = true;
     RunGT([&](std::atomic<int>& d) {
+        if (!CopyAt(eid, from, pile)) { d.store(2); return; }
         pressed = FireEdge(player, kFirePress);
         raised = FireRaised(player);
         carries = carried() != coop::element::kInvalidId;
         FireEdge(player, kFireRelease);
         d.store(1);
     });
-    if (!pressed) coop::rig_verdict::Say(kTag, Outcome::Invalid, "the fire press could not be called");
+    if (!pressed) coop::rig_verdict::Say(kTag, Outcome::Invalid, "the fire press could not be made on a carried clump");
     else if (carries) coop::rig_verdict::Say(kTag, Outcome::Fail, "the press asked for no throw of eid=%u", eid);
     else if (raised != 0) coop::rig_verdict::Say(kTag, Outcome::Fail, "the press threw eid=%u and ran the game's own fire too", eid);
+    else if (!Await(10, [&] {
+                 return CopyAt(eid, at, pile) && std::hypot(at.X - from.X, at.Y - from.Y) >= kFlewCm;
+             }))
+        coop::rig_verdict::Say(kTag, Outcome::Invalid, "the press ran no fire of the game's, but eid=%u never flew", eid);
     else coop::rig_verdict::Say(kTag, Outcome::Pass, "the press threw eid=%u and the game's own fire did not run", eid);
 }
 
@@ -313,7 +334,6 @@ void RunGrabIntentTest() {
     const bool hardThrow = ::getenv_s(&hardLen, hardBuf, sizeof(hardBuf), "VOTVCOOP_GRAB_INTENT_HARD_THROW") == 0 &&
                            hardLen > 1 && hardBuf[0] == '1';
     if (hardThrow) {
-        ::Sleep(4000);   // the drop lands and converts back to a pile
         UE_LOGI("grab_intent_test: >>> HARD-THROW leg -- re-grab eid=%u, throw up and away by the fire key <<<", pk->eid);
         ThrowByFireKey(pk->player, pk->eid);
     }
