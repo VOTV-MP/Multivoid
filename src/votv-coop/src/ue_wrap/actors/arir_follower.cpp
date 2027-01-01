@@ -46,6 +46,7 @@ struct Fields {
     R::InstanceOffset throwHands{L"throwHands"};
     R::InstanceOffset throwingProp{L"throwingProp"};
     R::InstanceOffset target{L"specificTarget"};
+    R::InstanceOffset subPawn{L"subPawn"};
     R::InstanceOffset objectTypes{L"obj"};  // what the rob pass overlaps
     R::InstanceOffset shoveTypes{L"objD"};  // what the shove overlaps
     R::BoolOffset     slapped{L"slapped"};
@@ -114,6 +115,13 @@ void* SpecificTarget(void* follower) {
     void* target = nullptr;
     if (off >= 0) std::memcpy(&target, static_cast<const uint8_t*>(follower) + off, sizeof(target));
     return target && R::IsLive(target) ? target : nullptr;
+}
+
+void* SubPawn(void* follower) {
+    const int32_t off = follower ? FieldsOf(follower).subPawn.Of(follower) : -1;
+    void* body = nullptr;
+    if (off >= 0) std::memcpy(&body, static_cast<const uint8_t*>(follower) + off, sizeof(body));
+    return body && R::IsLive(body) ? body : nullptr;
 }
 
 bool ReadSlapped(void* follower, bool& slapped) {

@@ -3,9 +3,9 @@
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom it
 // serves records it here with the seams it reads through: kerfus_follow, kerfur_command, walker_target (a walking
-// mannequin), murderfur_hunt, rufus_hunt, furfur_haunt, and of coop/world storm_target (the outside church's lightning
-// roll), madness_sync, argy_spawner, event_show_sync (the radar blip, the jumping alien), cave_rock_sync, easter_sync
-// (the angry bunny), flesh_rain_sync, flyover_sync and spooker_sync.
+// mannequin), murderfur_hunt, rufus_hunt, furfur_haunt, slapper_target (a slapper and the tick that bears it), and of
+// coop/world storm_target (the outside church's lightning roll), madness_sync, argy_spawner, event_show_sync (the radar
+// blip, the jumping alien), cave_rock_sync, easter_sync (the angry bunny), flesh_rain_sync, flyover_sync and spooker_sync.
 // Those reads answer that player's puppet: GetPlayerCharacter(0), GetPlayerPawn(0), GetPlayerCameraManager(0) and
 // lib.getMainPlayer(), told at the script-body gate (of an Omega only the disc insert's, by the variable it writes);
 // the natives by post-hooks whose source is the calling actor. Each seam is armed only while a record needs it, and an
@@ -16,6 +16,7 @@
 #pragma once
 
 #include <cstdint>
+#include <optional>
 
 #include "ue_wrap/core/types.h"
 
@@ -47,6 +48,10 @@ void Install(coop::net::Session* session);
 // is not. Game thread.
 bool SeamsReady(uint8_t seams);
 bool SeamsRefused(uint8_t seams);
+
+// HOST: the slot of the living player nearest `at`: 0 for the host's own body, else that of a client with a posed
+// puppet. `counts`, when given, says which slots may be picked. None when nobody living may. Game thread.
+std::optional<uint8_t> NearestSlot(const ue_wrap::FVector& at, bool (*counts)(uint8_t slot) = nullptr);
 
 // HOST: from now on `robot`'s player-0 reads through `seams` answer `slot`'s puppet (a slot of 0 is the
 // host itself: the record goes). False, with no record, while one of those seams is not ready: the robot

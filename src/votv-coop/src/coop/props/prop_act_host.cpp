@@ -5,6 +5,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/slapper_target.h"
 #include "coop/dev/omega_red.h"  // [dev] red `box`
 #include "coop/element/registry.h"
 #include "coop/net/intent_queue.h"
@@ -468,8 +469,10 @@ coop::net::Served ServeHead(uint8_t slot, const Queued& q) {
     const bool hostRun = fam && fam->apply == coop::prop_act_families::Apply::HostRun;
     bool applied = true;
     if (atGrant) {
+        const coop::slapper_target::DeedScope deed(slot);  // what a slapper born of this act hunts
         applied = fam->applyAtGrant(slot, actor);
     } else if (hostRun) {
+        const coop::slapper_target::DeedScope deed(slot);
         const coop::requester_feedback::Scope feedback(slot, 0);
         applied = fam->applyHostRun(*g_session, slot, q.req, actor);
         if (applied && g_onHostRun) g_onHostRun(slot, q.req, actor);

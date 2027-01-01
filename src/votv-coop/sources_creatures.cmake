@@ -27,6 +27,7 @@ set(VOTVCOOP_CREATURES_SOURCES
     src/coop/creatures/kerfus_lanes.cpp
     src/coop/creatures/kerfus_state.cpp
     src/coop/creatures/served_player.cpp
+    src/coop/creatures/slapper_target.cpp
     src/coop/creatures/npc_adoption.cpp
     src/coop/creatures/npc_mirror.cpp
     src/coop/creatures/npc_mirror_brain.cpp

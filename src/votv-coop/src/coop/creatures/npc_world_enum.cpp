@@ -11,6 +11,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/creature_class.h"
+#include "coop/creatures/slapper_target.h"
 #include "coop/world/shared_births.h"  // IsShared, and OwnOf: the births each player's game makes for itself
 #include "coop/dev/births_red.h"             // [dev] the drill's red arm
 #include "coop/dev/rng_roll_census.h"        // channel (a): the spawns the lane does not enrol
@@ -242,6 +243,8 @@ void OnBeginDeferredExSpawn(void* /*context*/, void* srcObj, void* spawned) {
         return;
     }
     if (LeftOutByRed(cls)) return;
+    // A shared slapper's player is known here, at its birth: whose thing was taken, or whose act the host runs.
+    if (R::NameEquals(R::NameOf(cls), L"arirSlapper_C")) coop::slapper_target::OnBorn(spawned, srcObj);
     Queue(spawned);
 }
 

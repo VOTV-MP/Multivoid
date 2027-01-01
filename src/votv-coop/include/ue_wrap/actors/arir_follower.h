@@ -20,6 +20,7 @@ inline constexpr int32_t kEntryShove     = 6397;   // pushes what lies about it,
 inline constexpr int32_t kEntryShoveWait = 9826;
 inline constexpr int32_t kEntryEyes      = 10044;  // takes a thing that lies before its eyes
 inline constexpr int32_t kEntryEyesWait  = 10537;
+inline constexpr int32_t kEntryRunAway   = 26779;  // `runAway`: it says it has slapped, walks off and is gone
 
 // Is the actor hidden, or its mesh, or its mesh turned off; and the name of the material its mesh shows in the first slot.
 bool IsHidden(void* follower);
@@ -48,6 +49,9 @@ bool MeetPlayer(void* graph, uint8_t* locals, void* player);
 bool RunGraph(void* follower, int32_t entry);
 // `specificTarget`, whom it was told to follow; null when nobody, and it follows player pawn 0.
 void* SpecificTarget(void* follower);
+// `subPawn`, the body that walks the route to player character 0 and says whether the follower can go there; null when
+// none stands.
+void* SubPawn(void* follower);
 // Every live creature that runs the graph, copies among them; how many were copied to `out`.
 int32_t ListAll(void** out, int32_t maxOut);
 

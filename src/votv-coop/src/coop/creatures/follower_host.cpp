@@ -8,6 +8,7 @@
 #include "coop/creatures/creature_shove.h"
 #include "coop/creatures/let_go_request.h"
 #include "coop/creatures/npc_mirror_brain.h"
+#include "coop/creatures/slapper_target.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -28,10 +29,12 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <atomic>
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <optional>
 #include <string>
 
 namespace coop::follower_host {
@@ -180,11 +183,45 @@ struct Decision {
     void* meets = nullptr;   // the player kEntryRobMeet is run with
 };
 
-// The host's rob pass. The graph meets the first player its overlap answers and nobody else, so with several about it a
-// player who lies down kept it from the rest for as long as they lay there. Here the first who suits it is met: one it
-// can punch, else one whose thing it can take; when that is not the graph's first, the graph is run from its meeting on
-// with them. No overlap is made while no puppet stands near.
-Decision HostRobPass(void* creature) {
+// The rob pass of a slapper that hunts one player (coop/creatures/slapper_target): it meets that player or nobody, so
+// the graph is never run from its start, which meets whoever is first.
+Decision HuntPass(void* creature, uint8_t slot) {
+    void* held = nullptr;
+    if (!AF::ReadThrowingProp(creature, held) || (held && R::IsLive(held)))
+        return NotePass(creature, "it carries a thing"), Decision{AF::kEntryRobWait};
+    bool slapped = false;
+    AF::ReadSlapped(creature, slapped);
+    if (slapped) return NotePass(creature, "it is leaving"), Decision{AF::kEntryRobWait};
+    auto& players = coop::players::Registry::Get();
+    const bool ofHost = slot == coop::players::kPeerIdHost;
+    coop::RemotePlayer* const guest = ofHost ? nullptr : players.Puppet(slot);
+    void* const hunted = ofHost ? players.Local() : guest ? guest->GetActor() : nullptr;
+    void* about[coop::players::kMaxPeers];
+    const int32_t n = AF::PlayersWithinReach(creature, about, coop::players::kMaxPeers);
+    if (!hunted || std::find(about, about + n, hunted) == about + n)
+        return NotePass(creature, "its player is not within its reach"), Decision{AF::kEntryRobWait};
+    const Fit fit = FitOf(creature, hunted, /*hostCreature=*/true);
+    if (fit == Fit::Lies) ++g_lyingPasses;
+    if (fit == Fit::Rob && !ofHost) {
+        LG::Ask(slot, creature, &OnAskEnd);  // asked or not, this pass waits
+        return NotePass(creature, "it takes a thing"), Decision{AF::kEntryRobWait};
+    }
+    if (fit != Fit::Punch && fit != Fit::Rob && fit != Fit::Behind)
+        return NotePass(creature, kFitName[static_cast<int>(fit)]), Decision{AF::kEntryRobWait};
+    NotePass(creature, fit == Fit::Rob ? "it takes a thing" : fit == Fit::Punch ? "it meets a player"
+                                                                             : kFitName[static_cast<int>(fit)]);
+    if (fit == Fit::Punch && !ofHost) coop::player_damage::HushNextSound(creature);
+    return Decision{AF::kEntryRobMeet, hunted};
+}
+
+// The host's rob pass. A slapper that hunts one player has a pass of its own while a client is connected. The graph
+// meets the first player its overlap answers and nobody else, so with several about it a player who lies down kept it
+// from the rest for as long as they lay there. Here the first who suits it is met: one it can punch, else one whose
+// thing it can take; when that is not the graph's first, the graph is run from its meeting on with them. No overlap is
+// made while no puppet stands near.
+Decision HostRobPass(void* creature, bool connected) {
+    if (connected)
+        if (const std::optional<uint8_t> slot = coop::slapper_target::Hunted(creature)) return HuntPass(creature, *slot);
     void* held = nullptr;
     if (!AF::ReadThrowingProp(creature, held)) return {};
     if (held && R::IsLive(held)) return NotePass(creature, "it carries a thing"), Decision{};
@@ -255,7 +292,7 @@ sg::Verdict OnGraphPre(const sg::Call& call) {
     if (s->role() == coop::net::Role::Client) {
         decided = GuestPass(call.object, entry);
     } else if (entry == AF::kEntryRob) {
-        const Decision d = HostRobPass(call.object);
+        const Decision d = HostRobPass(call.object, s->connected());
         decided = d.entry;
         if (d.meets && AF::MeetPlayer(call.function, call.locals, d.meets)) g_meeting = ShoveRun{call.object, call.depth};
         else if (d.meets) decided = AF::kEntryRobWait;

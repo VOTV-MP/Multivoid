@@ -104,19 +104,13 @@ float Dist2(void* a, const ue_wrap::FVector& p) {
 }
 
 // A nearest record's answer, picked at the read: the posed client puppet nearer `at` than the host's own body, its
-// slot in `chosen`, or null when the host's is the nearest (the read then stays as written; `chosen` is left). A dead
-// player's body is passed over, the host's too; with nobody living the read stays as written.
+// slot in `chosen`, or null when the host's is the nearest or nobody lives (the read then stays as written; `chosen` is
+// left).
 void* NearestPawn(const ue_wrap::FVector& at, uint8_t& chosen) {
-    auto& reg = coop::players::Registry::Get();
-    void* const host = reg.Local();
-    float best = HostAlive(host) ? Dist2(host, at) : std::numeric_limits<float>::max();
-    void* pawn = nullptr;
-    for (int slot = 1; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) {
-        void* const p = PawnOf(static_cast<uint8_t>(slot));
-        if (!p || reg.LifeOf(static_cast<uint8_t>(slot)) != coop::players::PuppetLife::Alive) continue;
-        if (const float d = Dist2(p, at); d < best) { best = d; pawn = p; chosen = static_cast<uint8_t>(slot); }
-    }
-    return pawn;
+    const std::optional<uint8_t> slot = NearestSlot(at);
+    if (!slot || *slot == coop::players::kPeerIdHost) return nullptr;
+    chosen = *slot;
+    return PawnOf(*slot);
 }
 
 // Whether `robot` is served through `seam`; `pawn` is its client's body, null while that body is absent (a
@@ -303,6 +297,24 @@ void UpdateArm() {
 }
 
 }  // namespace
+
+std::optional<uint8_t> NearestSlot(const ue_wrap::FVector& at, bool (*counts)(uint8_t slot)) {
+    auto& reg = coop::players::Registry::Get();
+    void* const host = reg.Local();
+    std::optional<uint8_t> found;
+    float best = std::numeric_limits<float>::max();
+    if ((!counts || counts(coop::players::kPeerIdHost)) && HostAlive(host)) {
+        found = coop::players::kPeerIdHost;
+        best = Dist2(host, at);
+    }
+    for (int slot = 1; slot < static_cast<int>(coop::players::kMaxPeers); ++slot) {
+        const uint8_t peer = static_cast<uint8_t>(slot);
+        void* const p = PawnOf(peer);
+        if (!p || reg.LifeOf(peer) != coop::players::PuppetLife::Alive || (counts && !counts(peer))) continue;
+        if (const float d = Dist2(p, at); d < best) { best = d; found = peer; }
+    }
+    return found;
+}
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);

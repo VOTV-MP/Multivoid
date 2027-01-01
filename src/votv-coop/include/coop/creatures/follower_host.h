@@ -4,8 +4,9 @@
 // hand holds nothing of its own. So the host decides its rob pass for a puppet before the graph runs it: a guest whose
 // slot holds a thing is asked to let go of it (coop/creatures/let_go_request), the dropped thing is handed to the
 // graph's own `pickup`, and only a guest with nothing to give, or one who let a request pass, is punched. Nothing is
-// written into a puppet and nothing of the graph runs on one. A thing any such creature carries goes on the driven-prop
-// channel while it is carried (coop/creatures/creature_carry), and what its shove moved until it rests
+// written into a puppet and nothing of the graph runs on one. A slapper that hunts one player
+// (coop/creatures/slapper_target) robs and punches that player alone. A thing any such creature carries goes on the
+// driven-prop channel while it is carried (coop/creatures/creature_carry), and what its shove moved until it rests
 // (coop/creatures/creature_shove). On a guest, a body of the class that no element has claimed takes and punches
 // nothing.
 //

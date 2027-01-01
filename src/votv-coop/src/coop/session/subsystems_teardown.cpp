@@ -171,6 +171,7 @@
 #include "coop/interactables/verb_lanes.h"  // the interactable lanes on a device's own verbs, at the script gate
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
+#include "coop/creatures/slapper_target.h"  // a slapper hunts the player whose deed brought it
 #include "coop/world/storm_target.h"       // one lightning roll, one player
 #include "coop/world/spooker_sync.h"       // the prop that flies at a player is one for all
 #include "coop/items/broom_push.h"
@@ -314,6 +315,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::deck_play_sync::OnPeerLeft(slot);
     coop::comp_sync::OnPeerLeft(static_cast<uint8_t>(slot));  // and the refiner's decode it began is the host's
     coop::flesh_rain_sync::OnPeerLeft(slot);  // the rain begun for the leaver ends at once: before the next line lets it read the host
+    coop::slapper_target::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's slappers walk off, before they can read the host
     coop::served_player::OnPeerLeft(static_cast<uint8_t>(slot));  // robots serving the leaver read the host
     coop::murderfur_hunt::OnPeerLeft(static_cast<uint8_t>(slot));  // a murder kerfur that hunted the leaver chooses again
     coop::furfur_toilet::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's Furfurs end or go to the host
@@ -519,6 +521,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::broom_stroke::OnDisconnect();  // with no session the game's broom sweeps as written
     coop::verb_lanes::OnDisconnect(edge);  // and each verb lane's counters and summary line (a sender's queue goes with its slot)
     coop::kerfus_lanes::OnDisconnect();  // and the Kerfus lanes' records and waiting states
+    coop::slapper_target::OnDisconnect();  // the slappers' records forgotten
     coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
     coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten
     coop::storm_target::OnDisconnect();

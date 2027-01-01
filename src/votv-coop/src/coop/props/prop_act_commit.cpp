@@ -7,6 +7,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/slapper_target.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
@@ -125,6 +126,7 @@ void OnCommit(const coop::net::PropActCommitPayload& p, uint8_t senderSlot) {
     if (!IsHost()) return;
     UE_ASSERT_GAME_THREAD("prop_act_host::OnCommit");
     if (!InRoster(senderSlot)) return;
+    const coop::slapper_target::DeedScope deed(senderSlot);  // what a slapper born of this commit hunts
     if (p.committed == 0 && TakeBack(senderSlot, p)) return;
     // No act re-judge here: MTA's NOTIFY_IN re-tests only that the reservation stands (CGame.cpp:3376-3383).
     void* actor = nullptr;
