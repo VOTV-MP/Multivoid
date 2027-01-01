@@ -31,7 +31,9 @@
 #include "coop/shots/viewer_world.h"
 
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/game_mode.h"
@@ -41,6 +43,7 @@
 #include <cstdint>
 #include <cwchar>
 #include <deque>
+#include <string>
 #include <utility>
 
 namespace coop::shots::judge {
@@ -48,6 +51,7 @@ namespace {
 
 namespace PL = coop::net::peer_lag;
 namespace E  = ue_wrap::engine;
+namespace OI = ue_wrap::object_index;
 namespace R  = ue_wrap::reflection;
 using coop::net::Served;
 using ue_wrap::FVector;
@@ -144,6 +148,10 @@ bool BlastSpentOff() {
     static const bool s = coop::config::ResolveFlag(::coop::config_registry::rows::shots_blast_spent_off);
     return s;
 }
+bool StoryExitOff() {   // the madness drill's red `rule` (config_registry_rows_dev_madness.inc)
+    static const bool s = coop::config::ResolveEnum(coop::config_registry::rows::madness_red) == "rule";
+    return s;
+}
 
 // ---- the log -----------------------------------------------------------------------------------------------------
 
@@ -180,6 +188,23 @@ bool GunHeld(uint8_t slot, const Row& row, uint64_t recvMs) {
                ? coop::hand_history::HeldWithin(slot, row.heldClass, kHolderWindowMs, recvMs)
                : coop::hand_history::HeldWithinMatching(slot, &coop::hand_item::ClassNameIsA, row.heldClass,
                                                         kHolderWindowMs, recvMs);
+}
+
+// The game's other exit from its gun gate: a gun whose class default `ignoreStory` is true is held in story mode too.
+// `held` is a class the host's own hand history names; a default that does not read grants nothing.
+bool IgnoresStory(const std::wstring& held, const wchar_t* want) {
+    if (!coop::hand_item::ClassNameIsA(held, want)) return false;
+    static R::BoolOffset s_ignoreStory{L"ignoreStory"};
+    void* const def = R::DefaultObjectOf(OI::ClassByName(held.c_str()));
+    int32_t off = -1;
+    uint8_t mask = 0;
+    return def && s_ignoreStory.Of(def, off, mask) &&
+           (static_cast<const uint8_t*>(def)[off] & mask) != 0;
+}
+
+bool StoryGunHeld(uint8_t slot, const Row& row, uint64_t recvMs) {
+    return !StoryExitOff() &&
+           coop::hand_history::HeldWithinMatching(slot, &IgnoresStory, row.heldClass, kHolderWindowMs, recvMs);
 }
 
 float Dot3(const float a[3], const float b[3]) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
@@ -254,7 +279,8 @@ const char* CheckReport(uint8_t slot, SlotState& st, const Row& row, const Item&
             return "gun not held";
         }
     }
-    if (row.fungunRule && !ue_wrap::game_mode::FungunHoldAllowed()) return "fungun rule";
+    if (row.fungunRule && !ue_wrap::game_mode::FungunHoldAllowed() && !StoryGunHeld(slot, row, it.recvMs))
+        return "fungun rule";
 
     // The origin lies within the row's reach of the shooter, or of its car, widened by the speed it moves in a round trip.
     FVector anchor{};

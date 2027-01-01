@@ -12,7 +12,7 @@
 //   shots the guest shoots a grunt the host stands, by the fire key: pistol, fun gun, automatic. A gun passes on a hit
 //         seen on the copy and sent, the host's grunt ended and its count up one; the first to fail ends the run. The
 //         master's tick and points, changed so that it rolls no grunt, are put back at the leg's end.
-// Reds (madness_red): start, guns, served, score, end, join, again, count (the host); copy (the guest).
+// Reds (madness_red): start, guns, served, score, end, join, again, count, rule (the host); copy (the guest).
 
 #pragma once
 
