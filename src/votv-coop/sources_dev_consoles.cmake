@@ -1,5 +1,5 @@
-# votv-coop/sources_dev_consoles.cmake -- the drills of the desk, the SAT consoles, the laptop and the servers (src/coop/dev/), one
-# per line. Included by sources_dev.cmake, whose VOTVCOOP_DEV_SOURCES they join.
+# votv-coop/sources_dev_consoles.cmake -- the drills of the desk, the SAT consoles, the laptop, its photo album and the servers
+# (src/coop/dev/), one per line. Included by sources_dev.cmake, whose VOTVCOOP_DEV_SOURCES they join.
 
 list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/console_drill.cpp
@@ -36,6 +36,10 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/laptop_power_drill_host.cpp
     src/coop/dev/laptop_tab_drill.cpp
     src/coop/dev/laptop_tab_drill_steps.cpp
+    src/coop/dev/photo_album_drill.cpp
+    src/coop/dev/photo_album_drill_guest.cpp
+    src/coop/dev/photo_album_drill_steps.cpp
+    src/coop/dev/photo_album_drill_world.cpp
     src/coop/dev/physmods_drill.cpp
     src/coop/dev/physmods_drill_guest.cpp
     src/coop/dev/physmods_drill_world.cpp

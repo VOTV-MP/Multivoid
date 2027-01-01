@@ -1,7 +1,11 @@
-// coop/config/config_registry_rows_dev_photo_album.inc -- the [dev] rows of the photo album's red arms and drill knobs.
+// coop/config/config_registry_rows_dev_photo_album.inc -- the [dev] rows of the photo album's drill, its red arms and knobs.
 // Included by config_registry_rows_dev_siblings.inc, so each row keeps its place in every expansion of the list. The entry
 // forms are config_registry_rows.inc's.
 
+CFG_FLAG(photo_album_drill, "photo_album_drill", "dev", false, "VOTVCOOP_PHOTO_ALBUM_DRILL",
+    "Developer drill of the photo album (every peer; the host and two guests, the second of which rejoins): never set. "
+    "The players take, print and delete photographs by the game's own calls, and what each reads of the album is judged "
+    "against the host's. The run ends with one line, rig: VERDICT photo-album.")
 CFG_FLAG(album_numbers_off, "album_numbers_off", "dev", false, "VOTVCOOP_ALBUM_NUMBERS_OFF",
     "Developer red arm of the photo album drill (every peer): never set. A peer does not fill its album up to its own next "
     "number before its camera appends, so two players who photograph at once give two pictures one number.")

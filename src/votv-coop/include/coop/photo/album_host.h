@@ -26,6 +26,8 @@ void QueueConnectBroadcastForSlot(int slot);
 void CaptureJoinSnapshot(int slot);
 void NoteStaleJoin(int slot);
 void CancelJoinSnapshot(int slot);
+// HOST: whether the cut of the joiner's save is held: from the instant it is cut until the joiner leaves or another is made.
+bool HoldsCut(int slot);
 
 void OnPeerLeft(int slot);
 void OnDisconnect();

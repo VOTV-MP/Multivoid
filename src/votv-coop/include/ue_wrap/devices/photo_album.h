@@ -69,6 +69,25 @@ void RefreshPrints(int32_t index);
 // True for a printed photograph, prop_photo_C or a class of its.
 bool IsPrint(void* actor);
 
+// The printed photographs standing in the world that show picture `number`, every number's when it is below 0.
+void StandingPrints(int32_t number, std::vector<void*>& out);
+
+// True while the surface of a printed photograph holds a picture of the camera's size.
+bool ShowsPicture(void* print);
+
+// The camera takes no new picture for half a second after one (mainGamemode's `protoReload`). False when it did not read.
+bool CameraReloading(bool& reloading);
+
+// The laptop page's own slot for picture `number`, as genPhotos last built it; null when the page holds none.
+void* PageSlot(int32_t number);
+
+// A slot's print button and its delete button, as a player presses them: `goPrint` and the button's click event.
+bool PressPrint(void* photoSlot);
+bool PressDelete(void* photoSlot);
+
+// Whether a fax is printing now. False when no fax stands in the world.
+bool FaxPrinting(bool& printing);
+
 // The number a slot of the photo page stands for (uicomp_photoSlot's `ind`); -1 when it does not resolve.
 int32_t SlotNumber(void* photoSlot);
 // The number a printed photograph shows (prop_photo_C's `index`); -1 when it does not resolve.

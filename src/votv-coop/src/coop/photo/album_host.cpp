@@ -298,6 +298,8 @@ void CancelJoinSnapshot(int slot) {
     g_stale[slot] = false;
 }
 
+bool HoldsCut(int slot) { return slot >= 1 && slot < kSeats && g_cut[slot].has_value(); }
+
 void OnPeerLeft(int slot) {
     if (slot < 0 || slot >= kSeats) return;
     Send::Close(slot);

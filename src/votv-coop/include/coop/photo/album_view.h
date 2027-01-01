@@ -26,10 +26,21 @@ struct Hashes {
 };
 bool HashesOf(int32_t number, Hashes& out);
 
+// The printed photographs of `number` standing in this world (every number's when it is below 0), and how many of them
+// show a picture.
+struct Prints {
+    int standing = 0;
+    int showing = 0;
+};
+Prints PrintsOf(int32_t number);
+
+// The host: whether it holds the cut of `slot`'s save (coop/photo/album_host.h).
+bool HostHoldsCut(int slot);
+
 // Row album_hold_streams: no picture of this peer's starts while held.
 void HoldStreams(bool held);
-// Row album_forge_header, a guest: one of its own pictures is sent under its next unused own number with one value of a
-// quantisation table changed. False when it holds no picture of its own, or the row is not set.
+// Row album_forge_header, a guest: a picture under a number of its slot's is sent under its next unused own number
+// with one value of a quantisation table changed. False when it holds no picture of its own, or the row is not set.
 bool SendForged();
 
 }  // namespace coop::album_view

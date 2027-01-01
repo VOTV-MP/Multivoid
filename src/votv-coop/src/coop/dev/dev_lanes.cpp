@@ -258,6 +258,7 @@
 #include "coop/dev/physmods_drill.h"  // [dev] the host takes the module that is used, on every peer and after a rejoin
 #include "coop/dev/desk_blast_drill.h"  // [dev] the blasts of a desk that is on
 #include "coop/dev/laptop_camera_drill.h"  // [dev] the laptop's cameras: picks, aim, names, a TV, a kerfur, a rejoin
+#include "coop/dev/photo_album_drill.h"  // [dev] the laptop's photo album: pictures, prints, deletions, a rejoin
 #include "coop/dev/mic_toy_drill.h"  // [dev] the repeater toy's stream: an own press, a dropped toy, a rejoin
 #include "coop/dev/toy_voice_drill.h"  // [dev] the repeater toy's voice heard by everyone
 #include "coop/dev/host_settle_drill.h"  // [dev] a join in the host's start-up waits for it
@@ -492,6 +493,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::physmods_drill::Tick(&session);  // [dev] the module drill (a single bool read when off)
     coop::dev::desk_blast_drill::Tick(&session);  // [dev] the desk blast drill (a single bool read when off)
     coop::dev::laptop_camera_drill::Tick(&session);  // [dev] the laptop camera drill (a single bool read when off)
+    coop::dev::photo_album_drill::Tick(&session);  // [dev] the photo album drill (a single bool read when off)
     coop::dev::mic_toy_drill::Tick(&session);  // [dev] the repeater toy's drill (a single bool read when off)
     coop::dev::toy_voice_drill::Tick(&session);  // [dev] the toy voice drill (a latched read when off)
     coop::dev::throw_drill::Tick(&session);  // [dev] the throw drill (latched string compares when off)

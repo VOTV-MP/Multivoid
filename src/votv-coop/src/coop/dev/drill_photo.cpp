@@ -12,7 +12,7 @@
 
 namespace coop::dev {
 
-bool TakeLocalPhoto() {
+bool TakeLocalPhoto(bool flash) {
     namespace E = ue_wrap::engine;
     namespace R = ue_wrap::reflection;
     void* gm = nullptr;
@@ -23,7 +23,7 @@ bool TakeLocalPhoto() {
     ue_wrap::FRotator rot{};
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(gm), L"photo"));
     return f.valid() && f.SetRaw(L"newLocation", &at, sizeof(at)) && f.SetRaw(L"newRotation", &rot, sizeof(rot)) &&
-           f.Set<bool>(L"flash", true) && f.Set<void*>(L"attach", nullptr) && ue_wrap::Call(gm, f);
+           f.Set<bool>(L"flash", flash) && f.Set<void*>(L"attach", nullptr) && ue_wrap::Call(gm, f);
 }
 
 }  // namespace coop::dev

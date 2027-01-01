@@ -79,6 +79,7 @@ None of this has been run in a game `[?]`.
 | `coop/photo/album_host` | the host's judging of a guest's, the save's cut and what a joiner is owed |
 | `coop/photo/album_header` | the host's encoder's header and the structure walk of a picture |
 | `coop/photo/album_view` | what the drill reads, and its two knobs |
+| `coop/dev/photo_album_drill` | the drill: a host and two guests, one of which rejoins ([testing.md](testing.md)); not yet run |
 | `ue_wrap/devices/photo_album` | the game's arrays: read, filled, written, emptied, and the page and the prints refreshed |
 
 The album is built on Kit1112's pull request #497.

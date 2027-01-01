@@ -6,11 +6,13 @@
 #include "ue_wrap/actors/whiteboard.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/field_io.h"
+#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/devices/laptop_widget.h"
+#include "ue_wrap/engine/engine_component.h"  // GetTextureParameterValue
 #include "ue_wrap/world/economy.h"
 #include "ue_wrap/world/world_singleton.h"
 
@@ -38,6 +40,10 @@ R::InstanceOffset g_offTextures{L"photos"};      // mainGamemode_C
 R::InstanceOffset g_offSlotNumber{L"ind"};       // uicomp_photoSlot_C
 R::InstanceOffset g_offPrintNumber{L"index"};    // prop_photo_C
 R::InstanceOffset g_offCanPrint{L"canPrint"};    // prop_digcam_C
+R::InstanceOffset g_offPrintSurface{L"dynmat"};  // prop_photo_C
+R::InstanceOffset g_offReload{L"protoReload"};   // mainGamemode_C
+R::InstanceOffset g_offPageSlots{L"photosSlots"};  // ui_laptop_C
+R::InstanceOffset g_offFaxPrinting{L"printing"};   // prop_fax_C
 
 TArrayView* ArrayAt(void* obj, R::InstanceOffset& off) {
     const int32_t o = obj ? off.Of(obj) : -1;
@@ -129,17 +135,6 @@ bool SetEntry(TArrayView* e, const uint8_t* jpeg, size_t len) {
     return true;
 }
 
-// The printed photographs in the world, the class default object left out. None until one is printed.
-std::vector<void*> WorldPrints() {
-    std::vector<void*> prints;
-    if (void* const cls = object_index::ClassByName(L"prop_photo_C")) {
-        object_index::ForEachInstanceOfKind(
-            cls, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &prints);
-    }
-    std::erase_if(prints, [](void* p) { return !R::IsLive(p) || R::IsDefaultObject(p); });
-    return prints;
-}
-
 // Empties the entries of a byte-array array from `keep` on and shortens it to them; its buffer stays.
 void CutEntries(TArrayView* v, int32_t keep) {
     if (keep >= v->num) return;
@@ -175,6 +170,26 @@ void* Decode(const uint8_t* jpeg, size_t len) {
 int32_t ReadInt(void* obj, R::InstanceOffset& off) {
     const int32_t o = obj ? off.Of(obj) : -1;
     return o < 0 ? -1 : *reinterpret_cast<const int32_t*>(static_cast<const uint8_t*>(obj) + o);
+}
+
+// The live instances of `className` and of a class of its, the class default objects left out. None while the class is
+// not loaded.
+std::vector<void*> InstancesOf(const wchar_t* className) {
+    std::vector<void*> all;
+    if (void* const cls = object_index::ClassByName(className)) {
+        object_index::ForEachInstanceOfKind(
+            cls, [](void* ctx, void* obj, int32_t) { static_cast<std::vector<void*>*>(ctx)->push_back(obj); }, &all);
+    }
+    std::erase_if(all, [](void* o) { return !R::IsLive(o) || R::IsDefaultObject(o); });
+    return all;
+}
+
+// Calls a parameterless function of the object's own class.
+bool CallNamed(void* obj, const wchar_t* name) {
+    void* const fn = obj && R::IsLive(obj) ? R::FindDispatchFunction(R::ClassOf(obj), name, nullptr) : nullptr;
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.valid() && Call(obj, f);
 }
 
 bool CopyOut(const TArrayView* e, std::vector<uint8_t>& out) {
@@ -282,7 +297,9 @@ int32_t TrimTail() {
         if (EntryAt(a.bytes, i)->num > 0) keep = i + 1;
     for (int32_t i = keep; i < a.printed->num; ++i)
         if (EntryAt(a.printed, i)->num > 0) keep = i + 1;
-    for (void* const p : WorldPrints())
+    std::vector<void*> standing;
+    StandingPrints(-1, standing);
+    for (void* const p : standing)
         if (PrintNumber(p) >= keep) keep = PrintNumber(p) + 1;
     if (keep >= a.bytes->num) return 0;
     const int32_t gone = a.bytes->num - keep;
@@ -303,13 +320,9 @@ void RefreshPage() {
 }
 
 void RefreshPrints(int32_t index) {
-    for (void* const p : WorldPrints()) {
-        if (PrintNumber(p) != index) continue;
-        void* const fn = R::FindDispatchFunction(R::ClassOf(p), L"loadImage", nullptr);
-        if (!fn) continue;
-        ParamFrame f(fn);
-        if (f.valid()) Call(p, f);
-    }
+    std::vector<void*> prints;
+    StandingPrints(index, prints);
+    for (void* const p : prints) CallNamed(p, L"loadImage");
 }
 
 bool IsPrint(void* actor) {
@@ -324,6 +337,59 @@ int32_t PrintNumber(void* print) { return ReadInt(print, g_offPrintNumber); }
 bool CameraWillPrint(void* camera) {
     const int32_t o = camera ? g_offCanPrint.Of(camera) : -1;
     return o >= 0 && *(static_cast<const uint8_t*>(camera) + o) != 0;
+}
+
+void StandingPrints(int32_t number, std::vector<void*>& out) {
+    out = InstancesOf(L"prop_photo_C");
+    if (number >= 0) std::erase_if(out, [number](void* p) { return PrintNumber(p) != number; });
+}
+
+bool ShowsPicture(void* print) {
+    const int32_t o = print ? g_offPrintSurface.Of(print) : -1;
+    if (o < 0) return false;
+    void* const surface = *reinterpret_cast<void**>(static_cast<uint8_t*>(print) + o);
+    if (!surface || !R::IsLive(surface)) return false;
+    void* const texture = engine::GetTextureParameterValue(surface, fname_utils::StringToFName(L"tex"));
+    int32_t width = 0, height = 0;
+    // The size tells the camera's picture from the material's own default one.
+    return texture && whiteboard_draw::TextureSize(texture, width, height) && width == static_cast<int32_t>(kPhotoWidth) &&
+           height == static_cast<int32_t>(kPhotoHeight);
+}
+
+bool CameraReloading(bool& reloading) {
+    void* const gamemode = world_singleton::Gamemode();
+    const int32_t o = gamemode ? g_offReload.Of(gamemode) : -1;
+    if (o < 0) return false;
+    reloading = *(static_cast<const uint8_t*>(gamemode) + o) != 0;
+    return true;
+}
+
+void* PageSlot(int32_t number) {
+    void* const page = laptop_widget::Widget();
+    const TArrayView* const slots = ArrayAt(page, g_offPageSlots);
+    if (!slots) return nullptr;
+    void* const* const entries = reinterpret_cast<void* const*>(slots->data);
+    for (int32_t i = 0; i < slots->num; ++i)
+        if (entries[i] && R::IsLive(entries[i]) && SlotNumber(entries[i]) == number) return entries[i];
+    return nullptr;
+}
+
+bool PressPrint(void* photoSlot) { return CallNamed(photoSlot, L"goPrint"); }
+
+bool PressDelete(void* photoSlot) {
+    return CallNamed(photoSlot, L"BndEvt__Button_65_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature");
+}
+
+bool FaxPrinting(bool& printing) {
+    printing = false;
+    bool found = false;
+    for (void* const fax : InstancesOf(L"prop_fax_C")) {
+        const int32_t o = g_offFaxPrinting.Of(fax);
+        if (o < 0) continue;
+        found = true;
+        printing = printing || *(static_cast<const uint8_t*>(fax) + o) != 0;
+    }
+    return found;
 }
 
 bool EncoderHeader(std::vector<uint8_t>& out) {

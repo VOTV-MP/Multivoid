@@ -63,6 +63,17 @@ bool HashesOf(int32_t number, Hashes& out) {
     return true;
 }
 
+Prints PrintsOf(int32_t number) {
+    Prints p;
+    std::vector<void*> prints;
+    PA::StandingPrints(number, prints);
+    p.standing = static_cast<int>(prints.size());
+    p.showing = static_cast<int>(std::count_if(prints.begin(), prints.end(), [](void* o) { return PA::ShowsPicture(o); }));
+    return p;
+}
+
+bool HostHoldsCut(int slot) { return coop::album_host::HoldsCut(slot); }
+
 void HoldStreams(bool held) {
     static const bool allowed = coop::config::ResolveFlag(::coop::config_registry::rows::album_hold_streams);
     if (!allowed) return;
