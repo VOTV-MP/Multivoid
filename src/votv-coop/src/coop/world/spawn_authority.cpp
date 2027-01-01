@@ -123,6 +123,19 @@ UE_FACT_FN(kRowBeginPlayLaser, "spawn_authority", L"doohickeyLazer_C", L"Receive
 UE_FACT_FN(kRowBeginPlayFireball, "spawn_authority", L"fireball_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowSpawnTotemWendussy, "spawn_authority", L"wendussy_C", L"spawnTotem", Declared);
 UE_FACT_FN(kRowDisappearWendussy, "spawn_authority", L"wendussy_C", L"disappear", Declared);
+// The gray boars, props with a mind: their spawner's tick (nights of days 41 to 45) and the bodies that seek, go, bite, ram and
+// take harm.
+UE_FACT_FN(kRowBoarSpawner, "spawn_authority", L"grayBoarSpawner_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowBoarSense, "spawn_authority", L"grayboar_C", L"senseUpdate", Declared);
+UE_FACT_FN(kRowBoarNoMove, "spawn_authority", L"grayboar_C", L"nomoveMove", Declared);
+UE_FACT_FN(kRowBoarOnPath, "spawn_authority", L"grayboar_C", L"checkIfOnPath", Declared);
+UE_FACT_FN(kRowBoarMove, "spawn_authority", L"grayboar_C", L"move", Declared);
+UE_FACT_FN(kRowBoarBite, "spawn_authority", L"grayboar_C",
+           L"BndEvt__grayboar_biteZone_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowBoarRam, "spawn_authority", L"grayboar_C",
+           L"BndEvt__grayboar_StaticMesh_K2Node_ComponentBoundEvent_1_ComponentHitSignature__DelegateSignature", Declared);
+UE_FACT_FN(kRowBoarDamaged, "spawn_authority", L"grayboar_C", L"damaged", Declared);
+UE_FACT_FN(kRowBoarLightning, "spawn_authority", L"grayboar_C", L"reachedByLightning", Declared);
 UE_FACT_FN(kRowRunCookier, "spawn_authority", L"cookier_C", L"Run", Declared);
 UE_FACT_FN(kRowRunTriggerCookier, "spawn_authority", L"cookier_C", L"runTrigger", Declared);
 // The Kerfus haunting: kerfusPossessor_C's 1800-2000 s timer calls possssss, which possesses every Kerfus and may dig a
@@ -288,6 +301,19 @@ constexpr Row kRows[] = {
     {&kRowBeginPlayFireball,              "fireball.ReceiveBeginPlay"},
     {&kRowSpawnTotemWendussy,             "wendussy.spawnTotem"},
     {&kRowDisappearWendussy,              "wendussy.disappear", /*mirrorsOnly=*/true},
+    // The gray boars. The spawner's tick bears up to five at the map's edge. A boar crosses as a prop, so a client's copy goes
+    // where the host's goes: its three timers and `move` seek and steer, the bite zone and the mesh's hit harm what they
+    // meet, `damaged` spends its health and, at none, blasts and drops its meat, and a lightning turns it into the
+    // overcharged one, which inherits them all. A client's blow is the host's to run (coop/props/hit_target_prop).
+    {&kRowBoarSpawner,                    "grayBoarSpawner.ReceiveTick"},
+    {&kRowBoarSense,                      "grayboar.senseUpdate"},
+    {&kRowBoarNoMove,                     "grayboar.nomoveMove"},
+    {&kRowBoarOnPath,                     "grayboar.checkIfOnPath"},
+    {&kRowBoarMove,                       "grayboar.move"},
+    {&kRowBoarBite,                       "grayboar.bite"},
+    {&kRowBoarRam,                        "grayboar.ram"},
+    {&kRowBoarDamaged,                    "grayboar.damaged"},
+    {&kRowBoarLightning,                  "grayboar.reachedByLightning"},
     // A save taken in the Cookier's walk runs it on at its load: a joiner's own Cookier would walk beside the host's copy
     // (coop/world/cookier_sync).
     {&kRowRunCookier,                     "cookier.run"},

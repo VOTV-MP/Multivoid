@@ -48,6 +48,9 @@ uint32_t ClientClaim(const ue_wrap::script_gate::Call& c, coop::hit_intent::Swin
 // CLIENT: the claimed swing reached the host's queue; said, up to a session's first lines.
 void NoteSent(uint32_t eid, float damage, uint16_t seq);
 
+// CLIENT: whether a hit of this prop is the host's to run: the log that counts them and gives presents, the gray boars.
+bool HostRuns(void* actor);
+
 // CLIENT: the claimed swing was not sent; the sequence it minted ends at once.
 void NoteUnsent(void* actor);
 
@@ -59,7 +62,7 @@ void* HostTarget(uint32_t eid);
 // lies more than 100 cm from the prop, or the election was refused (prop_syncer_host counts and says it); `why` names
 // the refusal. The host applies no damage, but to a fixture piece still static (the secret wall): that one breaks by
 // its health, so the swing's damage runs on the host's copy and nobody is elected. A radiator, a security TV and a
-// loose piece take no damage by doDamage and are elected like any prop.
+// loose piece take no damage by doDamage and are elected like any prop. A hit HostRuns names runs on the host's copy too.
 bool HostApply(uint32_t eid, uint8_t slot, const coop::net::HitIntentPayload& judged, const char*& why);
 
 // HOST: a swing at `eid` was refused after its target resolved, by the judge, the election or the struck point's

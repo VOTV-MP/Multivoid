@@ -460,7 +460,7 @@ void DeliverToOwner(const sg::Call& c, bool punch) {
     if (WalkerSparesPuppet(c.callerObject, slot)) return;
     coop::net::PlayerHitPayload p = punch ? BuildPunch(c) : BuildAddDamage(c);
     p.cue = cue;
-    if (hostedShot) p.sourceEid = 0;
+    if (hostedShot || coop::creature_hit::IsGrayBoar(c.callerObject)) p.sourceEid = 0;
     if (!coop::player_hit::Deliver(slot, p)) return;   // not sent: not delivered (Deliver says and counts it)
     ++g_delivered;
     void* const cls = R::ClassOf(c.callerObject);
