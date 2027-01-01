@@ -20,10 +20,12 @@
 
 namespace coop::prop_spawn_authoring {
 
-// Install the script-body gate watch on the gamemode's spawn verb. A no-op on the host, which
-// never asks the question: its own births are the shared world whoever asked for them. Idempotent
-// and retry-throttled while mainGamemode_C is unresolved (it loads on gameplay entry). Safe to
-// call every subsystem-install tick. Game thread.
+// Install the script-body gate watch on the gamemode's spawn verb, on both roles. The host never
+// asks who authored a birth (its own births are the shared world whoever asked for them); its watch
+// only refuses the menu's click on what the game's mode does not allow (cheats::RefusedByMode), as a
+// client's does too. The role is taken on every call. Idempotent and retry-throttled while
+// mainGamemode_C is unresolved (it loads on gameplay entry). Safe to call every subsystem-install
+// tick. Game thread.
 void Install(bool isClient);
 
 // Is the birth the caller is looking at RIGHT NOW authored by a player's own spawn verb? Call it

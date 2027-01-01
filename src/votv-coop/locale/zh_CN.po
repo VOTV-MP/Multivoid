@@ -4039,7 +4039,7 @@ msgstr "Romeo 和 Sierra 卫星天线的服务器发生故障。"
 
 #: src/coop/player/run_end_quit.cpp
 msgid "The Super Physgun is only allowed in Sandbox mode."
-msgstr "超级物理枪仅在沙盒模式中可用。"
+msgstr "超级物理枪仅允许在沙盒模式中使用。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
@@ -4218,6 +4218,10 @@ msgstr "存放你的文件的文件夹无法访问"
 #, c-format
 msgid "The folder with your files is not available now: %s"
 msgstr "存放你的文件的文件夹现在无法访问：%s"
+
+#: src/coop/cheats/cheat_request.cpp
+msgid "The game allows this only in Sandbox mode."
+msgstr "此操作仅限在沙盒模式中进行。"
 
 #: src/ui/data_place_window.cpp
 msgid "The game cannot write to this folder. Choose another."

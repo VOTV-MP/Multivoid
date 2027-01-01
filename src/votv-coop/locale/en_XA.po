@@ -3243,6 +3243,9 @@ msgstr "[[The folder with your files is not available]]"
 msgid "The folder with your files is not available now: %s"
 msgstr "[[The folder with your files is not available now: %s]]"
 
+msgid "The game allows this only in Sandbox mode."
+msgstr "[[The game allows this only in Sandbox mode.]]"
+
 msgid "The game cannot write to this folder. Choose another."
 msgstr "[[The game cannot write to this folder. Choose another.]]"
 

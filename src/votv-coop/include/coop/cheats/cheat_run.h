@@ -38,6 +38,7 @@ struct Outcome {
     int done = 0;
     int points = 0;
     std::string name;
+    bool modeRefused = false;   // Refused because the game's mode does not allow it (RefusedByMode); this machine's own
 };
 
 // The farthest a guest's point may lie from his body, cm: the spawn tool's trace is 1000 m.
@@ -72,5 +73,10 @@ bool OpenToPlayers(const coop::dev::event_trigger::EventInfo& ev);
 // touches. The one rule, like OpenToPlayers: the host's judge refuses what this denies and a player's lists do not show
 // it. Any thread.
 bool ItemOpenToPlayers(const std::string& name);
+
+// True for a class the spawner does not make in this world's mode, for the host or a player: the super physgun (or a child
+// of it) where the gamemode has no weapons, as its begin play closes the game there. False when the gamemode does not
+// read. hasWeapon is read only, so nothing the game gates opens. Game thread.
+bool RefusedByMode(void* cls);
 
 }  // namespace coop::cheats

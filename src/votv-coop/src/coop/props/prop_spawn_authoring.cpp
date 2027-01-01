@@ -2,6 +2,8 @@
 
 #include "coop/props/prop_spawn_authoring.h"
 
+#include "coop/cheats/cheat_request.h"    // the line a press on a thing the mode refuses is told
+#include "coop/cheats/cheat_run.h"        // RefusedByMode: what the mode does not allow
 #include "coop/cheats/menu_click.h"       // which call is the menu's, and a guest's click in a menu we opened
 #include "coop/cheats/sandbox_gate.h"     // the menu's click of a client without the right is refused here
 #include "coop/config/config.h"
@@ -20,6 +22,7 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/core/ufunction_hook.h"   // CurrentCallerFrame -- the calling Blueprint frame
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/votv_lib.h"        // PropToObject -- the class a menu's row spawns
 
 namespace coop::prop_spawn_authoring {
 namespace {
@@ -44,6 +47,7 @@ ue_wrap::CachedObjRef g_unscrewBorn;  // the battery prop that branch's body spa
 ue_wrap::CachedObjRef g_batteryCls;   // prop_atvcarbattery_C, found again when a world reload has re-created it
 void* g_pryEndFn        = nullptr;   // pryingCrowbar_C::End -- the crowbar a pry hands back
 bool  g_watchInstalled  = false;
+bool  g_isClient        = false;   // this session's role, as the last Install said it
 
 // The negative arm, and it is the half a run cannot otherwise see. Catching every menu spawn and
 // rejecting every other caller of the same verb are two different claims, and only the second says
@@ -100,18 +104,35 @@ bool OwnBodyFrame(void* fn, void* born) {
            R::NameEquals(R::NameOf(R::ClassOf(born)), L"prop_poo_Child_C");
 }
 
+// A click in the menu on a thing the game's mode does not allow (cheats::RefusedByMode): said, and not made.
+bool MenuRowRefusedByMode(const sg::Call& call) {
+    R::FName row{};
+    ue_wrap::votv_lib::PropObject obj;
+    if (!call.object || !coop::cheats::menu_click::Row(call, row) ||
+        !ue_wrap::votv_lib::PropToObject(row, call.object, obj) || !coop::cheats::RefusedByMode(obj.objectClass))
+        return false;
+    coop::cheats::SayModeRefused();
+    return true;
+}
+
 // The gate's pre. It does NOT open a bracket: the gate's own RAII scope around the body is the
-// bracket, and `BirthIsPlayerAuthored` reads it. This callback only asks whether the menu's spawn()
-// is the caller (coop/cheats/menu_click), counts the two columns the run is judged on, and lets the
-// menu's call be cancelled: an ATV row asked of the host (atv_spawn_ask), the click of a client
-// without the right refused (coop/cheats/sandbox_gate), a click that is the host's to make asked of
-// the host (menu_click); no other call is refused.
+// bracket, and `BirthIsPlayerAuthored` reads it. On the host it only refuses the menu's click on what
+// the mode does not allow. On a client it also asks whether the menu's spawn() is the caller
+// (coop/cheats/menu_click), counts the two columns the run is judged on, and lets the menu's call be
+// cancelled: an ATV row asked of the host (atv_spawn_ask), the click of a client without the right
+// refused (coop/cheats/sandbox_gate), what the mode does not allow, a click that is the host's to make
+// asked of the host (menu_click); no other call is refused.
 sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
+    if (!g_isClient) {
+        return coop::cheats::menu_click::FromMenu(call) && MenuRowRefusedByMode(call) ? sg::Verdict::Cancel
+                                                                                       : sg::Verdict::Run;
+    }
     if (coop::cheats::menu_click::FromMenu(call)) {
         // An ATV the menu takes is the host's to make: this client's own spawn does not run (coop/interactables/atv_spawn_ask).
         if (coop::atv_spawn_ask::OnMenuSpawn(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         // Any other row, for a client the host has not given the menu. Asked after the ATV, whose ask says its own no.
         if (coop::cheats::sandbox_gate::OnMenuClick() == sg::Verdict::Cancel) return sg::Verdict::Cancel;
+        if (MenuRowRefusedByMode(call)) return sg::Verdict::Cancel;
         // A guest in a menu this mod opened, or a creature in the game's own with the cheats: the host makes it.
         if (coop::cheats::menu_click::OnGuestClick(call) == sg::Verdict::Cancel) return sg::Verdict::Cancel;
         ++g_verbFromMenu;
@@ -142,11 +163,10 @@ sg::Verdict OnGamemodeSpawnPre(const sg::Call& call) {
 
 void Install(bool isClient) {
     UE_ASSERT_GAME_THREAD("prop_spawn_authoring::Install");
-    // Only a CLIENT asks the question. The host's own births -- a menu spawn, a mushroom spawner,
-    // an impact -- are all the shared world by definition, and its spawn watcher broadcasts them
-    // without caring who asked, so watching the verb there would buy nothing and cost a lookup on
-    // every call of it.
-    if (!isClient) return;
+    // Only a CLIENT asks who authored a birth: the host's own births -- a menu spawn, a mushroom spawner, an
+    // impact -- are all the shared world by definition, and its spawn watcher broadcasts them without caring
+    // who asked. The host's watch is for the mode's refusal alone.
+    g_isClient = isClient;
     if (g_watchInstalled) return;
 
     // Throttle the class walks while the gamemode is unresolved (it loads on gameplay entry), the
@@ -299,7 +319,7 @@ void* TakeAtvUnscrewBattery() {
 
 void Reset() {
     UE_ASSERT_GAME_THREAD("prop_spawn_authoring::Reset");
-    if (g_watchInstalled)
+    if (g_watchInstalled && g_isClient)
         UE_LOGI("prop_spawn_authoring: VERDICT spawnPropThroughGamemode calls: from-the-menu=%u "
                 "(crossed as intents) from-elsewhere=%u (stayed local)%s",
                 g_verbFromMenu, g_verbFromOther,

@@ -48,6 +48,15 @@ bool CheatsAllowed(bool& allowed) {
     return true;
 }
 
+bool HasWeapon(bool& has) {
+    static R::BoolOffset s_hasWeapon{L"hasWeapon"};
+    void* gm = world_singleton::Gamemode();
+    bool weapon = false;
+    if (!gm || !GamemodeBool(gm, s_hasWeapon, weapon)) return false;
+    has = weapon;
+    return true;
+}
+
 bool FungunHoldAllowed() {
     static R::BoolOffset s_christmas{L"isChristmas"};
     static R::BoolOffset s_halloween{L"isHalloween"};

@@ -127,6 +127,8 @@ void SayFailure(coop::net::CheatReason reason, const std::string& who) {
     if (reason == coop::net::CheatReason::Ok) return;
     char line[192];
     const char* text = l10n::T("Could not spawn that item.");
+    // The host's own spawn is refused for nothing but the game's mode (coop/cheats/cheat_run).
+    if (reason == coop::net::CheatReason::Refused) return CH::SayModeRefused();
     if (reason == coop::net::CheatReason::NotReady) {
         text = l10n::T("The game is not ready for that yet. Try again in a moment.");
     } else if (reason == coop::net::CheatReason::NoTarget && !who.empty()) {

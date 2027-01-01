@@ -20,6 +20,7 @@
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/world/economy.h"
+#include "ue_wrap/world/game_mode.h"
 
 #include <algorithm>
 #include <cctype>
@@ -60,10 +61,10 @@ constexpr std::string_view kExplosiveItems[] = {
     "crystal_explode", "comet", "artillery", "mortar",
 };
 
-// The rows whose own script quits the game of whom they touch, by name and by the class each names.
-constexpr std::string_view kGameEndingItems[] = {"wisp_w", "wisp_bl", "birch", "drythrongler", "unwiseariral"};
+// The rows whose own script quits the game, by touch or as they appear, by name and by the class each names.
+constexpr std::string_view kGameEndingItems[] = {"wisp_w", "wisp_bl", "birch", "drythrongler", "unwiseariral", "bigeat"};
 constexpr const wchar_t* kGameEndingClasses[] = {L"wisp_w_C", L"wisp_bl_C", L"birch_C", L"theDryThrongler_C",
-                                                 L"prop_unwiseArir_C"};
+                                                 L"prop_unwiseArir_C", L"bigEat_C"};
 
 std::string Lower(const std::string& name) {
     std::string lower = name;
@@ -155,12 +156,17 @@ CheatReason JudgeGuestAsk(const Request& r, int slot, bool shared) {
 Outcome RunSpawn(const Request& r, int senderSlot) {
     const int maxCount = senderSlot == 0 ? kHostMaxCount : coop::net::kCheatMaxCount;
     if (r.count < 1 || r.count > maxCount) return Done(CheatReason::BadRequest);
+    // By its name, and by the class the name spawns as: a list row can name another prop's class.
+    std::wstring spawnClass;
+    void* cls = nullptr;
+    const bool named = coop::cheats::item_spawn::SpawnClassName(r.name, spawnClass, &cls,
+                                                                 r.target == coop::net::kCheatAtPoint);
+    if (named && RefusedByMode(cls)) {
+        Outcome o = Done(CheatReason::Refused);
+        o.modeRefused = true;
+        return o;
+    }
     if (senderSlot != 0) {
-        // By its name, and by the class the name spawns as: a list row can name another prop's class.
-        std::wstring spawnClass;
-        void* cls = nullptr;
-        const bool named = coop::cheats::item_spawn::SpawnClassName(r.name, spawnClass, &cls,
-                                                                     r.target == coop::net::kCheatAtPoint);
         if (!OpenCheckOff() &&
             (!ItemOpenToPlayers(r.name) || (named && !(ClassOpenToPlayers(spawnClass) && KindOpenToPlayers(cls)))))
             return Done(CheatReason::Refused);
@@ -289,5 +295,18 @@ bool OpenToPlayers(const ET::EventInfo& ev) {
 }
 
 bool ItemOpenToPlayers(const std::string& name) { return !IsExplosive(name) && !IsGameEnding(name); }
+
+bool RefusedByMode(void* cls) {
+    void* c = cls;
+    for (int hops = 0; c && hops < 16; c = R::SuperStructOf(c), ++hops)
+        if (R::NameEquals(R::NameOf(c), L"prop_physgun_s_C")) break;
+    bool weapons = false;
+    if (!c || !ue_wrap::game_mode::HasWeapon(weapons) || weapons) return false;
+    // The red arm (dev row quit_red=spawner): the gun is made as before.
+    static const bool off = coop::config::ResolveEnum(coop::config_registry::rows::quit_red) == "spawner";
+    if (off) return false;
+    UE_LOGI("cheats: %ls is not made here -- the game allows it only in Sandbox mode", R::ToString(R::NameOf(cls)).c_str());
+    return true;
+}
 
 }  // namespace coop::cheats

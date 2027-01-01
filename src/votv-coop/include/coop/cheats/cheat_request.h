@@ -54,6 +54,7 @@ struct Status {
     coop::net::CheatReason reason = coop::net::CheatReason::Ok;
     int done = 0;
     bool pending = false;   // a client's request is on its way to the host
+    bool modeRefused = false;   // this machine's own spawn, refused by the game's mode (cheats::RefusedByMode)
 };
 Status LastStatus();
 // LastStatus changed. Raised on the game thread.
@@ -61,6 +62,11 @@ extern subscription::SubscriberList<> statusChanged;
 
 // What a press that CanAsk holds back is told: too many at once, or this player's world is not settled. Any thread.
 Status HeldBack();
+
+// What a press on a thing the game's mode does not allow here is told (cheats::RefusedByMode). Any thread.
+Status ModeRefused();
+// That line in this player's feed, at most once in a few seconds: two watches answer one press. Game thread.
+void SayModeRefused();
 
 // The status as one line in the player's language. Any thread.
 std::string StatusLine(const Status& s);

@@ -474,7 +474,7 @@ void Install(coop::net::Session& session) {
     coop::garbage_sync::Install();  // garbage
     coop::dev::dev_lanes::Install(session);  // [dev] the drills', probes' and selftests' installs (each a no-op unless its knob is set)
     coop::host_spawn_watcher::Install(&session);  // HOST: the world's births, expressed at their spawn's finish
-    coop::prop_spawn_authoring::Install(session.role() == coop::net::Role::Client);  // CLIENT: the script-gate bracket that tells a PLAYER's spawn (menu / toolgun) from the world's own -- read by the seam below
+    coop::prop_spawn_authoring::Install(session.role() == coop::net::Role::Client);  // the menu's spawn verb: CLIENT tells a PLAYER's spawn from the world's own (read by the seam below); both refuse what the mode does not allow
     coop::prop_drop_intent::Install(&session);  // CLIENT FinishSpawn post-hook (chains after host_spawn_watcher's) -> place detect -> host DROP INTENT
     coop::self_end::Install(&session);  // a guest's flare, mine or impostor ends on the host
     coop::kerfur_entity::SetSession(&session);  // the stable-KerfurId authority table: the session for the host id-allocation role gate and the broadcasts

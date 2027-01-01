@@ -4207,6 +4207,10 @@ msgstr ""
 msgid "The folder with your files is not available now: %s"
 msgstr ""
 
+#: src/coop/cheats/cheat_request.cpp
+msgid "The game allows this only in Sandbox mode."
+msgstr ""
+
 #: src/ui/data_place_window.cpp
 msgid "The game cannot write to this folder. Choose another."
 msgstr ""

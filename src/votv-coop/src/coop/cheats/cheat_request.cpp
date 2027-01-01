@@ -194,6 +194,7 @@ void Route(Request r, HostRanFn onRun = {}) {
         st.op = r.op;
         st.reason = o.reason;
         st.done = o.done;
+        st.modeRefused = o.modeRefused;
         SetStatus(st);
         UE_LOGI("cheats: the host's own %s -> %s", Describe(r).c_str(), ReasonName(o.reason));
         if (onRun) onRun(o.reason);
@@ -265,9 +266,26 @@ Status HeldBack() {
     return s;
 }
 
+Status ModeRefused() {
+    Status s;
+    s.valid = true;
+    s.reason = CheatReason::Refused;
+    s.modeRefused = true;
+    return s;
+}
+
+void SayModeRefused() {
+    static uint64_t sSaidAt = 0;
+    const uint64_t now = ::GetTickCount64();
+    if (sSaidAt != 0 && now - sSaidAt < 3000) return;
+    sSaidAt = now;
+    coop::hint_feed::Say(StatusLine(ModeRefused()), coop::hint_feed::Kind::Refusal);
+}
+
 std::string StatusLine(const Status& s) {
     if (!s.valid) return std::string();
     if (s.pending) return l10n::T("Asked the host...");
+    if (s.modeRefused) return l10n::T("The game allows this only in Sandbox mode.");
     char buf[128];
     switch (s.reason) {
         case CheatReason::Ok:

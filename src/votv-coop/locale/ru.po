@@ -4069,7 +4069,7 @@ msgstr "Серверы тарелок Romeo и Sierra выходят из стр
 
 #: src/coop/player/run_end_quit.cpp
 msgid "The Super Physgun is only allowed in Sandbox mode."
-msgstr "Супер-физган разрешён только в режиме «Песочница»."
+msgstr "Супер-физган доступен только в режиме «Песочница»."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."
@@ -4248,6 +4248,10 @@ msgstr "Папка с вашими файлами недоступна"
 #, c-format
 msgid "The folder with your files is not available now: %s"
 msgstr "Папка с вашими файлами сейчас недоступна: %s"
+
+#: src/coop/cheats/cheat_request.cpp
+msgid "The game allows this only in Sandbox mode."
+msgstr "Это доступно только в режиме «Песочница»."
 
 #: src/ui/data_place_window.cpp
 msgid "The game cannot write to this folder. Choose another."

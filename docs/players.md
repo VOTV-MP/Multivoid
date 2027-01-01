@@ -309,14 +309,14 @@ and the one that caught them is ended (a creature removed, the looker switched o
 (`coop/player/run_end_quit`) `[?]` until `coop/dev/quit_drill` runs. One of those creatures takes the HUD off and pauses
 before it ends the game, so it is stopped one step earlier, as it is about to catch `[?]`. A super physgun where the game's
 mode has no weapons asks for the same end as it appears: that is refused too, the gun removed and a line in the chat says
-why `[?]`. Every other quit goes on: the player's own, the wisps' (`coop/creatures/wisp_touch`), the game's checks of its
+why `[?]`. The mod's own spawner, and a click in the spawn menu, make no such gun there in the first place, on the host and on a
+client (`coop/cheats/cheat_run`); a click, and the host's own spawn, say why `[?]`. Every other quit goes on: the player's own, the wisps' (`coop/creatures/wisp_touch`), the game's checks of its
 own state and a visited map's end, which is the visit's. A host with nobody else in the session gets the game's own end in
 every case (`coop/net/host_alone`) `[?]`.
 
 Not covered `[?]`: a varg that a guest feeds to the unwise Ariral ends the run on the host, so it is the host who is
-revived; `kelura`, `fridge` and `bigEat` are not on the list, since nothing that spawns them was found; the mod's menu
-opened in a game with no session does not hold the script gate, so the game's own end runs; and what the locker looker and
-the walking creatures look like just before the revive is not changed.
+revived; a host alone who was caught a few seconds before a guest arrives has ended the run already, and the guest finds
+the game closed; and what the locker looker and the walking creatures look like just before the revive is not changed.
 
 The pause menu's own quit needs no event running: its Main Menu and Exit buttons ask the game
 whether an event runs and do nothing when one does, and Save is greyed out. In single player an

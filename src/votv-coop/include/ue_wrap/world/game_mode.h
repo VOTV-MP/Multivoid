@@ -60,6 +60,10 @@ int WriteTo(void* gameInstance, int mode);
 // the game (lib.cpp:1690-1698). False while flying, or when the gamemode or its members do not read. Game thread.
 bool CheatsAllowed(bool& allowed);
 
+// The gamemode's hasWeapon, whether the player moves or flies: what a weapon's own begin play asks (prop_physgun_s_C ends
+// the game where it is false). Read, never written. False, with `has` unchanged, when it does not read. Game thread.
+bool HasWeapon(bool& has);
+
 // Whether the running world lets a player hold the rocket or sticky launcher, as the guns' own hold gate answers for
 // a gun that does not ignore story mode (neither launcher does): true when the GameInstance's mode reads as a valid
 // mode that is neither story nor infinite, or when any of the gamemode's isChristmas, isHalloween or
