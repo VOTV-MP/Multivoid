@@ -20,6 +20,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/sound_device_drill.h"  // [dev] what the sound device drill arms at boot
+#include "coop/dev/wine_cpp_error_drill.h"  // [dev] a failed thread or mutex call under Wine
 #include "coop/build_trust/build_trust.h"  // ComputeSelf -- this DLL's hash and type
 #include "coop/game_build/game_build.h"    // which game build runs, and what it means for us
 #include "coop/net/build_number.h"  // kProtocolVersion -- the b<N> build rev in the banner
@@ -41,6 +42,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/ufunction_hook.h"
 #include "ue_wrap/core/uobject_listeners.h"
+#include "ue_wrap/core/wine_cpp_error.h"
 #include "ue_wrap/core/world_tick.h"
 #include "ue_wrap/engine/actor_end_play.h"
 #include "ue_wrap/engine/particle_collision.h"
@@ -325,6 +327,9 @@ DWORD WINAPI BootThread(LPVOID rawTag) {
         ue_wrap::particle_collision::KeepOnGameThread();  // logs its own failure
     // Before a world begins and asks for the microphones. A failure is logged there and leaves the game as it ships.
     ue_wrap::sound_device_ids::Install(coop::dev::sound_device_drill::Armed());
+    // Under Wine alone: the library's own throw for a failed thread or mutex call, which Wine leaves a stub no handler survives.
+    if (!coop::dev::wine_cpp_error_drill::Red()) ue_wrap::wine_cpp_error::Install();
+    coop::dev::wine_cpp_error_drill::Run();
     // The boot passed: the world checks are owed, and the report says so until they write. The popup that names
     // a game this Multivoid was not made for is armed now, so it shows with the first native screen.
     harness::compat_boot::WritePassed();

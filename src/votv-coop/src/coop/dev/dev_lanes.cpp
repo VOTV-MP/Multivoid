@@ -61,6 +61,8 @@
 #include "coop/dev/hook_retrieve_drill.h"  // [dev] a client takes back an anchored hook, through the host
 #include "coop/dev/nametag_drill.h"  // [dev] a prop's nametag is the host's, on every peer
 #include "coop/dev/server_upgrade_drill.h"  // [dev] a client's install and take-out at a server box
+#include "coop/dev/console_drill.h"  // [dev] the SAT consoles: the box, the printed lines, the server alert
+#include "coop/dev/gray_box_drill.h"  // [dev] a guest's walk into the gray cut-outs' box
 #include "coop/dev/server_drill.h"  // [dev] a server box's break is the host's; a client's repair runs there
 #include "coop/dev/camera_drill.h"  // [dev] a picked-up camera: does it stick to its wall again, and by whose hand
 #include "coop/dev/sleepingbag_drill.h"  // [dev] a sleeping bag unrolls and folds on both peers, one for one
@@ -133,6 +135,7 @@
 #include "coop/dev/body_push_drill.h"  // [dev] a client walks into a crate: the copies must rest alike
 #include "coop/dev/setdown_drill.h"  // [dev] a prop a client sets down and stays against: how long its row stays open
 #include "coop/dev/voice_engine_drill.h"  // [dev] voices played by the engine: heard in range, silent beyond it, recorded by the camcorder
+#include "coop/dev/echo_drill.h"  // [dev] echo cancellation takes the game's own sound out of the microphone
 #include "coop/dev/coast_drill.h"  // [dev] a crate a hand lets go of rests alike on both peers
 #include "coop/dev/letgo_release_delay.h"  // [dev] the coast drill's held release
 #include "coop/dev/constraint_join_drill.h"  // [dev] what a constraint ties to a driven prop gets a row and converges
@@ -154,6 +157,7 @@
 #include "coop/dev/atv_wash_drill.h"  // [dev] a wash of an ATV reaches every player
 #include "coop/dev/wheel_wash_drill.h"  // [dev] a wash of a loose ATV wheel reaches every player
 #include "coop/dev/fixture_wash_drill.h"  // [dev] how clean a sink, a shower and a toilet are is one for every player
+#include "coop/dev/snowman_drill.h"  // [dev] a snowman is one for the host and its guest
 #include "coop/dev/kerfur_convert_drill.h"  // [dev] a kerfur turned off and on, by a client and by the host
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
@@ -242,7 +246,9 @@
 #include "coop/dev/content_measure.h"  // [dev] the whiteboard measure drill: the stroke facts a picture lane stands on
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
-#include "coop/dev/physmods_drill.h"  // [dev] a module plug and unplug are sent at their verbs, and a rejoin's load sends none
+#include "coop/dev/physmods_drill.h"  // [dev] the host takes the module that is used, on every peer and after a rejoin
+#include "coop/dev/mic_toy_drill.h"  // [dev] the repeater toy's stream: an own press, a dropped toy, a rejoin
+#include "coop/dev/toy_voice_drill.h"  // [dev] the repeater toy's voice heard by everyone
 #include "coop/dev/host_settle_drill.h"  // [dev] a join in the host's start-up waits for it
 #include "coop/dev/impact_damage_probe.h"  // [dev] what impactDamage receives, logged per call
 #include "coop/dev/build_probe.h"  // [dev] the nail, wall and poster measured: damage routes, brick overlap
@@ -278,6 +284,7 @@
 #include "coop/dev/spawn_match_probe.h"  // the fuzzy-match candidate set and adoption watch
 #include "coop/dev/store_table_probe.h"  // which mechanism can read a list_store row
 #include "coop/dev/swinger_drill.h"  // [dev] what a dragged hinge door shows on the other peers
+#include "coop/dev/two_hands_drill.h"  // [dev] what a door two players pull shows
 #include "coop/dev/toggle_drill.h"  // [dev] whether a toggle device's state crosses both ways
 #include "coop/dev/world_first_check.h"  // [dev] client_world_first's verdict
 #include "coop/dev/vitals_keepalive.h"  // [dev] autonomous long-exposure keepalive (ini vitals_keepalive_sec)
@@ -407,6 +414,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::mannequin_drill::Tick(&session);  // [dev] the mannequin drill's phases (a single enum read when off)
     coop::dev::toggle_drill::Tick(&session);  // [dev] the toggle drill's toggles (a single check when off)
     coop::dev::swinger_drill::Tick(&session);  // [dev] the swinger drill's watch and drag (a single check when off)
+    coop::dev::two_hands_drill::Tick(&session);  // [dev] the two-hands drill's hands and judge (a latched read when off)
     coop::dev::world_first_check::Tick();  // [dev] client_world_first's verdict (a single bool read when off)
     coop::dev::blackout_drill::Tick(&session);  // [dev] the blackout drill's fire and reads (a single bool read when off)
     coop::dev::lid_drill::Tick(&session);  // [dev] the lid drill's legs (a single bool read when off)
@@ -417,6 +425,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::body_push_drill::Tick(&session);  // [dev] the body-push drill (a latched bool read when off)
     coop::dev::setdown_drill::Tick(&session);  // [dev] the set-down drill (a latched bool read when off)
     coop::dev::voice_engine_drill::Tick(&session);  // [dev] the voice engine drill (a latched enum read when off)
+    coop::dev::echo_drill::Tick(&session);  // [dev] the echo drill (a latched bool read when off)
     coop::dev::coast_drill::Tick(&session);  // [dev] the coast drill (a latched enum read when off)
     coop::dev::letgo_release_delay::Tick();  // [dev] the client's held releases (an empty-queue check when off)
     coop::dev::constraint_join_drill::Tick(&session);  // [dev] the constraint-join drill (a latched enum read when off)
@@ -448,7 +457,9 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::pr64_drill::Tick(&session);  // [dev] the pr64 drill (a latched enum read when off)
     coop::dev::container_route_census::Tick(&session);  // [dev] the route census (a latched string read when off)
     coop::dev::container_route_drill::Tick(&session);  // [dev] the census drill (a latched bool read when off)
-    coop::dev::physmods_drill::Tick(&session);  // [dev] the module-plug drill (a single bool read when off)
+    coop::dev::physmods_drill::Tick(&session);  // [dev] the module drill (a single bool read when off)
+    coop::dev::mic_toy_drill::Tick(&session);  // [dev] the repeater toy's drill (a single bool read when off)
+    coop::dev::toy_voice_drill::Tick(&session);  // [dev] the toy voice drill (a latched read when off)
     coop::dev::throw_drill::Tick(&session);  // [dev] the throw drill (latched string compares when off)
     coop::dev::garbage_rejoin_drill::Tick(&session);  // [dev] the garbage rejoin drill (a latched bool read when off)
     coop::dev::atv_spawn_drill::Tick(&session);  // [dev] the ATV spawn drill (latched string compares when off)
@@ -479,9 +490,12 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::atv_wash_drill::Tick(&session);  // [dev] the ATV wash drill (a latched row read when off)
     coop::dev::wheel_wash_drill::Tick(&session);  // [dev] the wheel wash drill (a latched row read when off)
     coop::dev::fixture_wash_drill::Tick(&session);  // [dev] the fixture wash drill (a latched row read when off)
+    coop::dev::snowman_drill::Tick(&session);  // [dev] the snowman drill (a latched bool read when off)
     coop::dev::sleepingbag_drill::Tick(&session);  // [dev] the sleeping-bag drill (a latched string compare when off)
     coop::dev::notebook_drill::Tick(&session);  // [dev] the notebook drill (a latched string compare when off)
     coop::dev::camera_state_drill::Tick(&session);  // [dev] the camera state arms (a latched string compare when off)
+    coop::dev::console_drill::Tick(&session);  // [dev] the SAT consoles' drill (a latched read when off)
+    coop::dev::gray_box_drill::Tick(&session);  // [dev] the gray box drill (a latched read when off)
     coop::dev::sat_console_drill::Tick(&session);  // [dev] the SAT console drill (two short string compares when off)
     coop::dev::calib_drill::Tick(&session);  // [dev] the precision drill (two short string compares when off)
     coop::dev::drive_drill::Tick(&session);  // [dev] the drive drill (two short string compares when off)

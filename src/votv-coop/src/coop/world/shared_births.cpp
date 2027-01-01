@@ -94,7 +94,7 @@ bool BornByAHostsCopy(void* source) {
 // holds no twin beside the host's. The chop is not saved.
 constexpr const wchar_t* kHostBrings[] = {L"eriePlushLive_C", L"eriePlushLive_evil_C", L"eriePlushLive_good_C",
                                           L"erieDrag_C",      L"erieDrag_evil_C",      L"erieDrag_good_C",
-                                          L"erieRise_C"};
+                                          L"erieRise_C",      L"snowman_C"};
 
 // What the host alone holds: each waits for a sleeper's wake or nightmare (coop/world/sleep_events), and a guest's copy
 // would answer it a second time. A guest's game bears none of them, whoever bears it, the save load and the eventer

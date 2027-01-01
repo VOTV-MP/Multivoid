@@ -14,6 +14,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/config/message_rules.h"
+#include "coop/voice/voice_chat.h"  // EchoUnavailable
 #include "l10n/mark.h"
 
 namespace ui::mod_settings::detail::row_rules {
@@ -31,8 +32,17 @@ void Close(RowState& out, const char* why) {
 }
 
 // The voice rows that do nothing under another row's choice: with voices in the game's own sound the game picks the device,
-// and the threshold opens the microphone only when voice chat is on and talking is by voice activation.
+// echo cancellation hears only that sound, and the threshold opens the microphone only when voice chat is on and talking is by
+// voice activation. Echo cancellation also closes in a game version whose sound it cannot hear.
 bool Voice(const Entry& e, CF::SessionSide side, ChosenFn chosen, RowState& out) {
+    if (e.row == CR::rows::voice_echo_cancellation.row) {
+        out = ScopeState(e, side);
+        if (coop::voice_chat::EchoUnavailable())
+            Close(out, L10N_MARK("Not available with this version of the game."));
+        else if (chosen(CR::rows::voice_through_game.row) != "1")
+            Close(out, L10N_MARK("To use this, turn on 3D voice through the game's audio."));
+        return true;
+    }
     if (e.row == CR::rows::voice_output_device.row) {
         out = ScopeState(e, side);
         if (chosen(CR::rows::voice_through_game.row) == "1")

@@ -116,19 +116,19 @@ bool Distance(void* player, void* emitter, double& dist, double& dz) {
 }
 
 bool AnyOtherOpen() {
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot)
-        if (slot != kSpeakerSlot && VE::StatusOf(slot).open) return true;
+    for (int channel = 0; channel < coop::voice::kChannels; ++channel)
+        if (channel != coop::voice::MouthOf(kSpeakerSlot) && VE::StatusOf(channel).open) return true;
     return false;
 }
 
 // A speaker's spurt that opened after the one acted on last: adopted, so the next call answers false until another opens.
-bool AdoptNewSpurt(const VE::SlotStatus& st) {
+bool AdoptNewSpurt(const VE::ChannelStatus& st) {
     if (!st.open || st.spurtsOpened <= g.spurtId) return false;
     g.spurtId = st.spurtsOpened;
     return true;
 }
 
-bool Closed(const VE::SlotStatus& st) { return !st.open && st.spurtsClosed >= g.spurtId; }
+bool Closed(const VE::ChannelStatus& st) { return !st.open && st.spurtsClosed >= g.spurtId; }
 
 }  // namespace
 
@@ -164,7 +164,7 @@ void HostTick(coop::net::Session& session) {
     void* const emitter = rp ? rp->GetActor() : nullptr;
     const bool here = player && ue_wrap::reflection::IsLive(player) && emitter && ue_wrap::reflection::IsLive(emitter);
     // From the first tick after the tones agree: a spurt that ended while the arm still waited has its tail in the baseline's first readings else.
-    const VE::SlotStatus st = VE::StatusOf(kSpeakerSlot);
+    const VE::ChannelStatus st = VE::StatusOf(coop::voice::MouthOf(kSpeakerSlot));
     if (g.prevOpen && !st.open) g.closedAtMs = now;
     g.prevOpen = st.open;
 

@@ -11,12 +11,11 @@
 #include "coop/config/config_registry.h"
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
-#include "coop/net/intent_bucket.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
+#include "coop/player/body_ask_queue.h"
 #include "coop/player/puppet_drive.h"
 #include "coop/player/remote_player.h"
-#include "coop/player/roster_ledger.h"
 #include "coop/props/hand_give.h"
 #include "coop/props/prop_hold.h"
 #include "coop/world/cover_shared.h"
@@ -59,17 +58,13 @@ using CS::AwayFromPlate;
 constexpr uint8_t  kFixedPlate = AD::kFixedPlate;
 constexpr float    kDeskReachCm = 400.f;  // a client's ask, from its eye to the plate
 constexpr float    kDoorReachCm = 600.f;  // a client's door press, from its eye to the station
-constexpr uint64_t kBodyWaitMs = 5000;    // an ask waits this long for its sender's body here
-constexpr size_t   kAskQueueMax = 64;     // asks waiting, over all senders
 
-struct Ask { int slot; N::CoverPayload p; uint64_t since; };
-std::vector<Ask> g_asks;
-// A sender's budget of asks: four at once, two a second. Past it an ask is dropped and its sender told, once in
-// kRateSayMs, that it asked too fast. Both clear with the slot's occupant.
+using Queue = coop::BodyAskQueue<N::CoverPayload>;
+using Ask = Queue::Ask;
+Queue g_asks;
+// A sender's budget of asks: four at once, two a second. Past it an ask is dropped and its sender told, once in the
+// queue's say window, that it asked too fast.
 constexpr N::IntentBudget kAskBudget{4.f, 2.f};
-constexpr uint64_t kRateSayMs = 10000;
-coop::roster_ledger::PerSlotState<N::IntentBucket> g_bucket;
-coop::roster_ledger::PerSlotState<uint64_t> g_nextRateSayMs;
 bool g_deskSaid = false;
 uint8_t g_deskSent = 0;
 
@@ -323,17 +318,10 @@ void JudgeDoor(const Ask& a) {
 // a tick: the queued asks and the fresh plates above.
 void Tick() {
     TendFresh();
-    std::vector<Ask> asks;
-    asks.swap(g_asks);
-    for (const Ask& a : asks) {
-        ue_wrap::FVector eye{};
-        if (!EyeOf(a.slot, eye) && NowMs() - a.since < kBodyWaitMs) {  // a joiner's first pose follows its ready edge
-            g_asks.push_back(a);
-            continue;
-        }
+    g_asks.Drain([](const Ask& a) {
         if (a.p.what == N::kCoverDesk) JudgeDesk(a);
         else JudgeDoor(a);
-    }
+    });
 }
 
 void OnDoorFinished(void* gen) {
@@ -387,29 +375,14 @@ void OnIntent(int senderSlot, const coop::net::CoverPayload& p) {
                       p.index < N::kCoverDeskPanels;
     const bool door = p.what == N::kCoverStation && p.op == N::kCoverOpDoor;
     if (!desk && !door) return;
-    const uint64_t now = NowMs();
-    if (g_asks.size() >= kAskQueueMax || !g_bucket[senderSlot].TakeN(kAskBudget, now, 1.0f)) {
-        if (now < g_nextRateSayMs[senderSlot]) return;
-        g_nextRateSayMs[senderSlot] = now + kRateSayMs;
-        UE_LOGI("cover_sync: HOST slot %d asks faster than it is answered; its asks are dropped", senderSlot);
-        Answer(senderSlot, p.what, p.index, N::CoverReason::Rate);
-        return;
-    }
-    g_asks.push_back({senderSlot, p, now});
+    const Queue::Pushed pushed = g_asks.Push(senderSlot, p, kAskBudget);
+    if (pushed.taken || !pushed.say) return;
+    UE_LOGI("cover_sync: HOST slot %d asks faster than it is answered; its asks are dropped", senderSlot);
+    Answer(senderSlot, p.what, p.index, N::CoverReason::Rate);
 }
-
-// The queued asks of a slot that left or was replaced are not judged for its successor.
-static void OnSlotReplaced(int slot, const coop::roster_ledger::Row&, const coop::roster_ledger::Row&) {
-    for (size_t i = 0; i < g_asks.size();) {
-        if (g_asks[i].slot == slot) g_asks.erase(g_asks.begin() + static_cast<std::ptrdiff_t>(i));
-        else ++i;
-    }
-}
-
-void Install() { coop::roster_ledger::SubscribeSlotReplaced(&OnSlotReplaced); }
 
 void OnDisconnect() {
-    g_asks.clear();
+    g_asks.Clear();
     // The hold TendFresh keeps on the desk's set-back ends with the records, as it ends with the last fresh prop.
     if (!g_fresh.empty())
         if (void* const desk = AD::Find()) AD::WriteTakeoff(desk, false);

@@ -110,6 +110,7 @@ void OnAnnounce(coop::net::Session& session, int slot) {
             coop::chat_feed::Push(
                 L"[1c-test] JOIN-WINDOW CLOSED -- joiner world-ready; drops from here are post-load (not in-window)",
                 coop::chat_feed::Keep::Transient);
+        coop::subsystems::BeforeSlotReady();  // those ready now are told the host's lists before the joiner joins them
         session.MarkSlotWorldReady(slot, true);
         coop::net::fake_link_steps::NoteOrigin(coop::net::fake_link_steps::Origin::WorldReady);
         coop::subsystems::ConnectReplayForSlot(slot);

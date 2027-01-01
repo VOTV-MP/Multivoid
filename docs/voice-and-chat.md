@@ -110,7 +110,12 @@ Voice multiplexes over the session, with no second port. The shape is Simple Voi
 ported: mono at 48 kilohertz in twenty-millisecond Opus frames with in-band correction for a
 few percent of loss, captured on the audio device's own callback, gated by push-to-talk on G by
 default or by a level threshold, with a gain and a rolling-peak limiter
-(`coop/voice/voice_capture`). Before the gain the noise suppressor takes the room out of the microphone
+(`coop/voice/voice_capture`). A player on speakers can turn on `voice.echo_cancellation`, off by default: ahead of everything
+else a filter then takes the game's own sound out of the microphone (`coop/voice/echo_canceller`), so the others do not hear
+themselves back. Its reference is what the game plays, copied from the engine's master mix (`ue_wrap/engine/game_mix_tap`), so
+nothing outside the game is listened to. The other voices are in that mix only with `voice.through_game` on, and with it off the
+setting is closed. The filter learns the way from the speakers to the microphone whether or not a talk key is held, and adds 30
+milliseconds `[?]`. Before the gain the noise suppressor takes the room out of the microphone
 (`coop/voice/noise_suppressor`: RNNoise, a small recurrent network, and a gate on its voice probability; its weights are embedded in
 the DLL), by the setting `voice.noise_suppression`, on by default. It adds 20 milliseconds, and the level threshold opens only on a frame
 the network takes for a voice, so a key press does not open the microphone: `[V]` for made-up
@@ -118,7 +123,7 @@ clicks over pink noise (`noise_drill`, red `noise_drill_red=suppress`), `[?]` fo
 milliseconds, in which it takes any room for a voice. A voice key (talk, whisper, radio or mute) is taken at its press, and only when that press
 is not typed into a text field, the game's or ours: an open screen with no focused field leaves the key to the voice
 (`coop/voice/voice_keys`) `[V]`. Frames stream unreliable through the host, sequence-stamped
-(`coop/voice/voice_chat`). On receive, a per-slot jitter buffer delivers in-order frames at once
+(`coop/voice/voice_chat`). On receive, each voice's jitter buffer delivers in-order frames at once
 and sorts the rest, a small gap is concealed by the decoder and a large one resets it, a channel
 prebuffers about a hundred milliseconds after silence (`coop/voice/voice_playback`). The decoded
 voice then goes one of two ways, by the setting `voice.through_game` (a checkbox in Settings > Multiplayer: Voice chat,
@@ -126,7 +131,7 @@ on by default). On, the game's own audio plays it (`coop/voice/voice_engine_play
 sound wave and one audio component per talk spurt, attached to the speaker's head, panned by the
 engine, with our distance gain as the component's volume. The game's video camera records the
 master mix, so with this on it records other players' voices `[?]`. Off, a playback callback of
-ours mixes the slots to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
+ours mixes the voices to the output device chosen in Settings > Multiplayer: Voice chat, with the same distance gain
 and a stereo pan of its own; the camera does not hear that. Both ways use one gain function
 (`coop/voice/voice_gain`): linear distance attenuation and a vertical fade; with the walls rule on the fade by height is left out.
 Within 1.5 metres the side a voice comes from fades out, its loudness does not. Whispering halves the radius. The listener is the camera, where the engine
@@ -142,6 +147,17 @@ The player's own voice shows as a line in the lower left corner, above the vital
 `Your microphone is muted`, `No microphone` while a talk key is held and no microphone
 opened, or `You are muted: nobody hears you` while a player the host has muted talks. Nothing shows with nobody connected, under the pause menu or while nothing is said. In push-to-talk a machine
 with no microphone has no capture thread to read the key, so the game thread reads it (`coop/voice/voice_chat`).
+
+The repeater toy records and plays a player's voice for everyone (`coop/voice/toy_voice_table` holds the rules, the host
+decides). Only the player who presses is recorded, and only what their voice chat sends: a whisper stays quiet, a radio
+line is kept as a normal voice. Anyone at the toy can play the recording. It is kept in memory on that player's own
+computer until it is cleared, is at most 60 seconds, and is gone when they leave. Each computer keeps eight at most, the
+oldest going first. The stream button has the toy say the player's voice as they speak. A guest's toy never opens the
+game's own microphone, and a host with no guests has the game's toy unchanged, except that a toy still holding a
+recording made with guests keeps play and clear for it. The toy's label and a hint say what it is
+doing and why a press was refused. A player the host has muted cannot be played `[V]`, and cannot
+record or stream `[?]`.
+
 A player whose microphone did not open, or whose sound output did not (only the own-device path, with
 `voice.through_game` off, can fail so), is told in the feed, each once per run of the game `[?]`.
 
@@ -275,6 +291,8 @@ new identity is a new player, and the tool against that is a ban.
 | the radios' jam | the host | its game's own event count, read at each edge; the clients are told which side of zero it stands on |
 | the radio between levels | each listener | dropped from its own visit and the speaker's pose; no message carries it |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
+| a repeater toy's voice entry | the host | who holds the toy and how; sent to all on each change and to a joiner |
+| a toy's recording | its speaker | in memory on their machine; never written or sent except while it plays |
 
 ## Wire messages
 
@@ -286,7 +304,9 @@ new identity is a new player, and the tool against that is a ban.
 | `ChatAnswer` | the host to one client | why a line was not taken, or that nobody near heard it, with the metres |
 | `PingAsk` | a client to the host | the point its view ray hit |
 | `Ping` | the host to all | the pinging player's slot and the point |
-| `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop and radio |
+| `VoiceFrame` (stream) | the speaker, relayed by the host | one twenty-millisecond frame, sequenced; its flags are whisper, stop, radio and toy |
+| `ToyVoiceAsk` | a client to the host | a press of a repeater toy's voice button, or the speaker's word about its recording |
+| `ToyVoiceState` | the host to all, or to one | a toy's voice entry: its mode, speaker, streamer, length, and why a press was refused |
 | `VoiceState` | each peer, relayed | muted, disabled, whispering |
 | `RadioJam` | the host to its clients | whether the radios are jammed |
 | `MuteNotice` | the host to one client | their own mute: muted, a line refused, lifted, or a new name held; the seconds left and the reason |
@@ -306,16 +326,19 @@ The reach rule reaches a joiner in the settings snapshot, by key, and a host's s
 before a joiner's row has come the host still applies the rule to what it relays `[?]`.
 A ping is transient: a joiner gets none of the live ones. A muted player who joins is refused from their first line and
 frame and told when their world is up; everyone else who joins reads the mute in the first roster rows.
+A joiner gets the repeater toys' entries as their world is ready: it can play a held recording, and hears the rest of a
+stream `[V]` or of a play `[?]` that runs as they arrive.
 
 ## Known limits
 
 | Limit | Evidence |
 |---|---|
 | What a wall is made of does not matter: glass and concrete muffle alike | `[V]` `coop/voice/wall_paths` |
-| A trash clump another client carries may count as a small thing in the way: only the host knows whose hand it is in | `[?]` `coop/voice/voice_chat` |
+| A trash clump another client carries may count as a small thing in the way: only the host knows whose hand it is in | `[?]` `coop/voice/voice_places` |
 | A detour longer than one bend is not looked for: a voice two corners away is heard through the walls | `[V]` `coop/voice/wall_paths` |
 | The voice goes to the game's output with the setting on: the output device picker applies only with it off | `[V]` `coop/voice/voice_playback` |
 | No automatic gain: the manual gain is what ships | `[V]` `coop/voice/voice_capture` |
+| Echo cancellation takes out only what the game plays: the sound of another program stays in the microphone | `[?]` `ue_wrap/engine/game_mix_tap` |
 | Another person's voice in the room is a voice to the noise suppressor, and stays | `[?]` `coop/voice/noise_suppressor` |
 | A peer's own notices in the feed are that peer's alone; only the chat subsequence is identical across peers | `[V]` `coop/comms/chat_feed` |
 | A radio speaker is heard by radio or by proximity, never both at once; the newest frame's flag decides | `[V]` `coop/voice/voice_engine_play` |
@@ -330,8 +353,8 @@ frame and told when their world is up; everyone else who joins reads the mute in
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_channel`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/voice/toy_voice_table`, `coop/voice/toy_voice_host`, `coop/voice/toy_voice_client`, `coop/voice/toy_voice_words`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
-| tests | the `chatdrill` scenario (arms `history`, `seed` and `i18n`, each with a must-fail injection, `circle`, with two `[?]`, `words`, with one `[?]`, and `tabs`, with one `[?]`); the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |
+| tests | the `chatdrill` scenario (arms `history`, `seed` and `i18n`, each with a must-fail injection, `circle`, with two `[?]`, `words`, with one `[?]`, and `tabs`, with one `[?]`); the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the echo drill (`coop/dev/echo_drill`, two players, red included); the toy voice drill (`coop/dev/toy_voice_drill`, three players, red included); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

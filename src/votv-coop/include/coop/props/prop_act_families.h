@@ -183,7 +183,7 @@ class Registrar {
 public:
     explicit Registrar(const Family& family);
 };
-inline constexpr size_t kMaxFamilies = 48;
+inline constexpr size_t kMaxFamilies = 64;
 inline constexpr size_t kMaxStateClasses = 16;   // the class names one family may give (stateClasses or targetClasses)
 inline constexpr size_t kMaxStateBytes = coop::net::kPropActStateMaxBytes;   // the bytes of a family's state
 
@@ -193,6 +193,9 @@ bool IsComplete(const Family& family);
 
 // The entry for a wire byte, or null (the three prop verbs are not in the table).
 const Family* Find(uint8_t family);
+// The entries the registrar refused, for any of its reasons. A refused family's verbs and state do nothing, so the selftest
+// holds this at zero.
+size_t RefusedCount();
 // The entry's place in the table, below kMaxFamilies; kMaxFamilies when the byte has no entry. What a per-family array is indexed by.
 size_t IndexOf(uint8_t family);
 

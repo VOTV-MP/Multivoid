@@ -55,6 +55,20 @@ must fail in its first leg; `mute_drill=picture` shoots its screens. Its verdict
 it declined; their arms and reds are in [props-printer.md](props-printer.md). Its verdict is `rig: VERDICT
 printer-model-drill`.
 
+`echo_drill=1` on both peers of a two-player smoke, with `noise_drill_wav` naming a file of speech, judges echo cancellation:
+the filter alone on made echoes, the tap on the game's mix, and the wiring, where the host's microphone is the mix itself 60 ms
+late. It also has the host speak over the echo, and its voice must be sent `[?]`. Neither peer opens a capture device. The
+host's window need not be in front and nothing is heard: the drill reads the mix and blanks what goes to the device, to
+the end of the process `[?]`. `echo_wire_off=1` on the host is its red and must fail. Its verdict is `rig: VERDICT
+echo`.
+
+`toy_voice_drill=1` on all three peers of a `smoke --clients 2 --host-fresh` run, with the second guest leaving and rejoining,
+judges the repeater toy's voice: a recording and a stream heard by everyone at the toy, what mutes, a toy's end and a player
+leaving cut, what is refused, and the host left alone with its own. No peer opens a capture device and every peer blanks its
+output; it needs `voice.test_tone=1`, `voice.through_game=1` and `noise_drill_wav` naming at least 4 s of speech `[V]`.
+`toy_voice_mute_off=1` with `toy_voice_person_off=1` is its red and must fail. Its verdict is `rig: VERDICT toy-voice`. The run
+line is in `coop/dev/toy_voice_drill.h`.
+
 `ctakerace` is the shape a concurrency test takes here: the host and a client both walk to the
 same container and take the same item at one GO barrier (a future-timestamp sentinel file, which
 gives sub-millisecond simultaneity on one machine); each peer counts the item afterwards and the

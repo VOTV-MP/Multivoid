@@ -369,6 +369,19 @@ void DevStatesOff(bool off) { detail::g_devStatesOff = off; }
 void DevServerRowsOff(bool off) { detail::g_devRowsOff = off; }
 void DevMeterAlways(bool on) { detail::g_devMeterAlways = on; }
 
+bool DevRowState(const coop::config_registry::Row* row, bool& enabled, const char*& why) {
+    size_t n = 0;
+    const detail::Entry* entries = detail::Entries(n);
+    for (size_t i = 0; i < n; ++i) {
+        if (entries[i].row != row) continue;
+        const detail::RowState state = detail::StateOf(entries[i], coop::config::SessionLayerSide());
+        enabled = state.enabled;
+        why = state.why;
+        return true;
+    }
+    return false;
+}
+
 void RefreshStates() {
     if (Built()) detail::ApplyStates();
 }

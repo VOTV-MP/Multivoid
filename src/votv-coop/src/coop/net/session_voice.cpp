@@ -77,10 +77,15 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
     if (vm.frame.opusLen > kVoiceMaxOpusBytes ||
         kVoiceFrameHeadBytes + vm.frame.opusLen > bodyLen)
         return;  // truncated/poisoned datagram
+    const bool toy = (vm.frame.flags & kVoiceFlagToy) != 0;
+    if (toy && (vm.frame.flags & kVoiceFlagRadio) != 0) return;  // a toy's voice is never radio
     // A muted player's frame is neither stored nor relayed, so the host does not hear it either. A stop marker,
     // a frame with no audio bytes, passes so that a receiver ends a burst it began; the stop FLAG is the sender's
     // word and does not count. MTA relays nothing of a voice-muted player, its end packet included (CGame.cpp:3934).
     if (cfg_.role == Role::Host && hooks_.voiceMuted && hooks_.voiceMuted(*this, peerSlot, vm.frame.opusLen == 0))
+        return;
+    // A toy's frame passes only from a player whose toy plays; a stop marker always passes.
+    if (cfg_.role == Role::Host && toy && vm.frame.opusLen != 0 && hooks_.toyPlays && !hooks_.toyPlays(peerSlot))
         return;
     // The radio rules (coop/net/radio_relay): the flag cleared, a jammed radio frame neither stored nor relayed.
     RadioRelay::Pass pass = RadioRelay::Pass::AsSent;
@@ -88,7 +93,7 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
     if (pass == RadioRelay::Pass::Drop) return;
     {
         std::lock_guard<std::mutex> lk(voiceInboxMutex_);
-        VoiceSlotRing& r = voiceRings_[routeSlot];
+        VoiceSlotRing& r = voiceRings_[toy ? kMaxPeers + routeSlot : routeSlot];
         if (r.tail - r.head >= static_cast<uint32_t>(kVoiceRingPerSlot))
             ++r.head;  // full: shed THIS sender's oldest frame only
         r.ring[r.tail % kVoiceRingPerSlot] = vm;
@@ -113,8 +118,8 @@ void Session::StoreVoiceFrame(int routeSlot, int peerSlot, const void* data, int
 int Session::DrainVoiceFrames(VoiceFrameMsg* out, int maxCount) {
     int n = 0;
     std::lock_guard<std::mutex> lk(voiceInboxMutex_);
-    for (int slot = 0; slot < kMaxPeers && n < maxCount; ++slot) {
-        VoiceSlotRing& r = voiceRings_[slot];
+    for (int ring = 0; ring < 2 * kMaxPeers && n < maxCount; ++ring) {
+        VoiceSlotRing& r = voiceRings_[ring];
         while (r.head != r.tail && n < maxCount) {
             out[n++] = r.ring[r.head % kVoiceRingPerSlot];
             ++r.head;

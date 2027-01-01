@@ -569,8 +569,8 @@ enum class ReliableKind : uint16_t {
     // From the presser, relayed: deck playback play or stop, generation-guarded. PlayDeckEventPayload.
     PlayDeckEvent = 107,
 
-    // Peer to host: plug or unplug a desk module in a named slot; host to all: the canonical array;
-    // host to one peer: a denial, followed by the canonical array. PhysModsStatePayload.
+    // Client to host: an ask, to plug a module prop into a named desk or radar slot or to take that slot's module out.
+    // Host to all: the canonical array. Host to one client: the answer to its ask. PhysModsStatePayload.
     PhysModsState = 108,
 
     // Any peer to the host: a drive slot's occupancy line, idempotent. The host relays a line it
@@ -1926,6 +1926,15 @@ enum class ReliableKind : uint16_t {
     // which every client reads. A refused one is answered with the sender's own row. Never relayed; pre-world sendable. Late
     // join: none, the joiner's roster carries the name.
     NickChange = 556,
+    // CLIENT->HOST: a guest's own tool placed a wall or drove in a nail (coop/building/build_place): the verb, the place, and for
+    // a nail which of the nail classes it is, never a wall's make. Queued per sender, judged by the sender's reach and the tool
+    // in its hand; the piece then goes out as any of the host's (BuildingState). Never relayed; not pre-world. Late join: none,
+    // a request is an act.
+    // BuildPlaceAskPayload.
+    BuildPlaceAsk = 558,
+    // HOST->one client: its BuildPlaceAsk made nothing, and why, for the line it shows. Host authored: a client's copy is refused
+    // at the host's receive edge. BuildPlaceRefusedPayload.
+    BuildPlaceRefused = 559,
     // HOST->CLIENTS: the base computer's power as a level: whether a chain is in flight and what the computer is on its
     // way to. Sent to every ready client when it changes, and to one client alone as the answer to its
     // LaptopPowerIntent. A client compares its own computer with it and presses its own button. Host authored: a
@@ -1951,6 +1960,14 @@ enum class ReliableKind : uint16_t {
     // count crosses zero, both ways, and to one client at its world-ready, jammed or not. Host authored: a client's copy is
     // refused at the host's receive edge; never relayed; not pre-world. RadioJamPayload.
     RadioJam = 640,
+    // CLIENT->HOST: a player's press of a repeater toy's voice button, or a word of the speaker's machine about its
+    // recording. Never relayed; not pre-world. Late join: none, a press before the world is ready is not sent.
+    // ToyVoiceAskPayload.
+    ToyVoiceAsk = 653,
+    // HOST->CLIENTS: one toy's voice entry, to all, or to one player with why their press was refused. Host authored: a
+    // client's copy is refused; never relayed; on the props' reliable lane; not pre-world. Late join: the table at the
+    // joiner's world-ready. ToyVoiceStatePayload.
+    ToyVoiceState = 654,
 };
 
 #pragma pack(push, 1)
@@ -2332,11 +2349,14 @@ static_assert(sizeof(DeskCursorPosePacket) == 28, "DeskCursorPosePacket must be 
 // attenuation radius. Radio (bit 2) is heard by every player in the speaker's level, all alike, with no distance or pan, over static. The
 // host clears it, sent or relayed, while the server rule voice.radio_reach_all is off, so the frame is a normal voice, and
 // drops a frame that carries it while its game runs an event (coop/net/radio_relay); a stop marker carries no radio bit and
-// always passes. The speaker is the header's senderSlot.
+// always passes. Toy (bit 3) is a repeater toy's voice, on a sequence of its own per speaker and on the toy's
+// channel; it never carries the radio bit, and the host takes one only from a player whose toy plays. The speaker is the
+// header's senderSlot.
 inline constexpr int kVoiceMaxOpusBytes = 200;  // encoder hard cap (48 kbps VOIP ~ 120 B typical)
 inline constexpr uint8_t kVoiceFlagWhisper = 0x01;
 inline constexpr uint8_t kVoiceFlagStop    = 0x02;
 inline constexpr uint8_t kVoiceFlagRadio   = 0x04;
+inline constexpr uint8_t kVoiceFlagToy     = 0x08;
 struct VoiceFramePayload {
     uint8_t  flags;     // kVoiceFlag*
     uint8_t  _pad;
@@ -2368,6 +2388,29 @@ struct RadioJamPayload {
     uint8_t _pad[3];
 };
 static_assert(sizeof(RadioJamPayload) == 4, "RadioJamPayload must be 4 bytes");
+
+// The repeater toy's voice (ReliableKind::ToyVoiceAsk, ToyVoiceState): the ops, modes and reasons are those of
+// coop/voice/toy_voice_table.h.
+struct ToyVoiceAskPayload {
+    uint32_t eid;       // the toy's element
+    uint32_t serial;    // the entry's serial the sender saw; 0 = no entry
+    uint8_t  op;        // toy::Op
+    uint8_t  _pad;
+    uint16_t length;    // with Done: the recording's, tenths of a second
+};
+static_assert(sizeof(ToyVoiceAskPayload) == 12, "ToyVoiceAskPayload must be 12 bytes");
+struct ToyVoiceStatePayload {
+    uint32_t eid;
+    uint32_t serial;    // 0 = no entry
+    uint8_t  mode;      // toy::Mode; Empty ends the entry
+    uint8_t  speaker;   // toy::kNobody when none
+    uint8_t  streamer;
+    uint8_t  reason;    // toy::Reason, in the answer to one press
+    uint16_t length;    // the recording's, tenths of a second
+    uint8_t  presser;   // whose press made this state or is answered by it (a peer slot); toy::kNobody when none
+    uint8_t  _pad;
+};
+static_assert(sizeof(ToyVoiceStatePayload) == 16, "ToyVoiceStatePayload must be 16 bytes");
 
 // A wall-attach component's stick or unstick (PropStickState): the prop by key (eid as fallback)
 // and which field the Blueprint set (bit 0 frozen, bit 1 static), or 0 for an unstick. A stick
@@ -2413,6 +2456,30 @@ struct ChildPropHitAskPayload {
     float   hitLoc[3];   // 12
 };
 static_assert(sizeof(ChildPropHitAskPayload) == 80, "ChildPropHitAskPayload must be 80 bytes");
+
+// A guest's wall or nail (BuildPlaceAsk), as its tool placed it. `nail` is the class's place in building_state's kNailClasses, 0
+// for a wall; `shape` the wall builder's own shape, 0 for a nail; a nail's scale is 1.
+enum class BuildPlaceVerb : uint8_t { Wall = 1, HandNail = 2, Pin = 3, GunNail = 4, HammerNail = 5 };
+struct BuildPlaceAskPayload {
+    uint8_t verb;       // 1 -- BuildPlaceVerb
+    uint8_t nail;       // 1
+    uint8_t shape;      // 1
+    uint8_t _pad;       // 1 -- zero; the host refuses an ask that sets it
+    float   loc[3];     // 12
+    float   rot[3];     // 12 -- pitch, yaw, roll
+    float   scale[3];   // 12
+};
+static_assert(sizeof(BuildPlaceAskPayload) == 40, "BuildPlaceAskPayload must be 40 bytes");
+
+enum class BuildPlaceReason : uint8_t { Tool = 0, Reach = 1, Rule = 2, Held = 3, Full = 4, Failed = 5, Dead = 6, Missed = 7,
+                                        Count };
+// `verb` and `nail` are the refused ask's own bytes, so the guest that keeps nothing per ask knows what its tool gave up.
+struct BuildPlaceRefusedPayload {
+    uint8_t reason;     // 1 -- BuildPlaceReason
+    uint8_t verb;       // 1 -- BuildPlaceVerb
+    uint8_t nail;       // 1
+};
+static_assert(sizeof(BuildPlaceRefusedPayload) == 3, "BuildPlaceRefusedPayload must be 3 bytes");
 
 // A client's dig with a shovel or a rake (ScoopAsk), `what` naming what it dug. A trash pile: its element id
 // (element::kInvalidId, 0xFFFFFFFF, for a pile with none) and its place; an id the host cannot resolve to a live pile
@@ -4145,9 +4212,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      Erie = 41,
                                      // Roll (a guest lays a rug or poster roll, coop/building/roll_act) names the roll by
                                      // `eid`: op 1 in verb[0] lays it on the floor under it; op 2 lays it at a place, six
-                                     // floats after the op (location, then pitch, yaw, roll). No state kind.
+                                     // floats after the op (location, then pitch, yaw, roll). A held candle is
+                                     // laid by op 2 with its model (0 to 5) in the byte after them. No state kind.
                                      Roll = 42,
-                                     // Piece (a guest takes up a laid rug or poster, coop/building/roll_act) names the
+                                     // Piece (a guest takes up a laid rug, poster or candle, coop/building/roll_act) names the
                                      // building piece by `eid` and carries op 1 in verb[0]. No state kind.
                                      Piece = 43,
                                      // KerfurColour (a guest's pick on a coloured kerfur box or Kerfus,
@@ -4155,17 +4223,35 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // carries the colour's red, green and blue in `verb`, three floats; its state kind is 22,
                                      // its hsv.
                                      KerfurColour = 44,
+                                     // Wall (a guest's act on a standing wall, coop/building/wall_act) names the building
+                                     // piece by `eid` and carries its op in verb[0], 1 a wallfixer's stroke, 2 an unfinished
+                                     // wall taken down. No state kind.
+                                     Wall = 45,
                                      // Charger (a battery charger's put and take, coop/props/prop_act_charger) carries op 1
                                      // (put) or 2 (take) in verb[0], the slot in verb[1] and, for a put, the battery's
                                      // energy as a float in verb[2..5]; its state kind is 23, the four slots and the plugged
-                                     // count. 45 is not used.
+                                     // count.
                                      Charger = 46,
                                      // Wheel (coop/props/prop_act_wheel): a wash of a loose ATV wheel, op 1, what it took off
                                      // its dirt (float, above 0, at most 1); state, the dirt (float).
                                      Wheel = 61,
                                      // Soap (a client's use of a soap bar on a held dry sponge, coop/props/prop_act_soap)
                                      // carries op 1 in verb[0]; its state kind is 62, the uses left on the bar.
-                                     Soap = 62 };
+                                     Soap = 62,
+                                     // Snowball (a guest's action 4 on a rolling snowball, coop/props/prop_act_snowball) carries op
+                                     // 1 in verb[0]. SnowballSize, its scale, is state only: its state kind is 24, a float, told by
+                                     // the host or reported by the guest that rolls it.
+                                     Snowball = 47, SnowballSize = 48,
+                                     // Snowman (coop/props/prop_act_snowman) names the snowman's world actor by `eid`: op 1 grows it
+                                     // with the snowball whose element id follows (4 bytes), op 2 puts on the held item (its row, 1
+                                     // byte), op 3 breaks it. SnowmanLook is state only: its state kind is 25, two bytes, the stage
+                                     // and the decorations' bits.
+                                     Snowman = 49, SnowmanLook = 50,
+                                     // DingusMusic (a guest's switch of a dingus's music, coop/props/prop_act_dingus) carries its copy's
+                                     // volume, a float of 0 to 1, in verb[0..3]; its state kind is 26: on or off, and the volume.
+                                     // DingusPet carries the pitch of the sound its own copy made, 1 to 2.1; its state kind, an event, is
+                                     // 27: the presser's slot and the pitch.
+                                     DingusMusic = 51, DingusPet = 52 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -6178,15 +6264,21 @@ struct PlayDeckEventPayload {
 };
 static_assert(sizeof(PlayDeckEventPayload) == 24, "PlayDeckEventPayload must be 24 bytes");
 
-// The desk modules lane (PhysModsState).
+// The modules lane (PhysModsState): the desk's slots and its radar panel's.
+enum class ModulesOp : uint8_t { PlugAsk = 0, UnplugAsk = 1, Canonical = 2, Answer = 3 };
+
+// The host's verdict on an ask. Gone and Filled say nothing to the player beyond the slot now seen.
+enum class ModuleReason : uint8_t { Ok = 0, Gone, Filled, OutOfReach, Held, Busy, Rate };
+
 struct PhysModsStatePayload {
-    uint8_t op;         // 1 -- 0=plug 1=unplug (peer->host) 2=canonical 3=deny
-    uint8_t byte;       // 1 -- ops 0/1: the module byte; op 3: the ORIGINAL op
-    uint8_t byte2;      // 1 -- op 3: the denied module byte; else 0
-    uint8_t slot;       // 1 -- ops 0/1 and 3: the desk slot, 0..11; op 2: 0
-    uint8_t bytes[12];  // 12 -- op 2: the canonical array; else zero
+    uint8_t op;         // 1 -- ModulesOp
+    uint8_t slot;       // 1 -- asks and answers: the slot, the desk's 0..11 then its radar's 12..15; canonical: 0
+    uint8_t byte;       // 1 -- UnplugAsk: the module byte; Answer: the asked op; Canonical: 1 for a change (heard)
+    uint8_t reason;     // 1 -- Answer: ModuleReason
+    uint32_t eid;       // 4 -- PlugAsk: the module prop; Answer: that prop, or the module an unplug made (0 none)
+    uint8_t bytes[16];  // 16 -- Canonical: the slots' module bytes; else zero
 };
-static_assert(sizeof(PhysModsStatePayload) == 16, "PhysModsStatePayload must be 16 bytes");
+static_assert(sizeof(PhysModsStatePayload) == 24, "PhysModsStatePayload must be 24 bytes");
 
 // The steps of an oven's repair before its wiring (OvenProgressState): the oven by key, and a mask with
 // bits 0..3 for the top-left, top-right, bottom-left and bottom-right screws out and bit 4 for the lid off.
