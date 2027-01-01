@@ -3,6 +3,7 @@
 
 #include "furfur_drill_host.h"
 
+#include "coop/creatures/furfur_haunt.h"
 #include "coop/creatures/furfur_toilet.h"
 #include "coop/props/prop_drop_intent.h"
 

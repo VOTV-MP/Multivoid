@@ -3,6 +3,7 @@
 #include "furfur_drill_host.h"
 
 #include "coop/creatures/furfur_gaze.h"
+#include "coop/creatures/furfur_haunt.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/drill_marker.h"
 #include "coop/moderation/moderation.h"

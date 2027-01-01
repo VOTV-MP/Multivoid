@@ -1,19 +1,17 @@
 // coop/creatures/furfur_haunt.h -- each Furfur haunts one player, and stands on every screen.
 //
-// The Furfur (wendussy_C) runs on the host; its graph reads "the player" through player 0's camera (where it may stand,
-// where its cover line ends, where its totem goes). The HOST haunts a chosen player with each one, met at its first
-// `move`, `appear` or `disappear`, and its camera reads answer that player's body (coop/creatures/served_player). A
-// wend skull's ten haunt its burner: the client whose light the host ran on it, the player whose press started the
-// microwave it burned in, the player holding or dragging it, or the client whose release last put it down; the nearest
-// living player when none is known. The natural one haunts a random living player who is awake, chosen again each time
-// it hides, and at a `move` when its player sleeps. A guest's toilet bears its own with the sitter haunted
-// (coop/creatures/furfur_toilet); the nightmare after a guest's is coop/creatures/furfur_dream's.
-//
-// A showing that haunts a guest is ended by that guest's sight alone (coop/creatures/furfur_gaze). The host sends every
-// world-ready client each showing and vanishing (FurfurState), and a joiner the ones that show; each copy is shown or
-// faded there (coop/creatures/furfur_copy). A showing keeps its player until its `disappear`, and one whose player has
-// left, died or has no body here ends by the graph itself. A host with no guest haunts itself: nothing is served or
-// sent, and the Furfur is the single-player one. A CLIENT runs no copy's own `move` or `appear`. Game thread.
+// The Furfur (wendussy_C) runs on the host. The HOST haunts a chosen player with each one, met at its first `move`,
+// `appear` or `disappear`, and its camera reads (where it may stand, where its cover line ends, where its totem goes)
+// answer that player's body (coop/creatures/served_player). A wend skull's ten haunt its burner: whose light the host
+// ran on it, who pressed the microwave it burned in, who holds or drags it, or the client whose release last put it
+// down; the nearest living player when none is known. The natural one haunts a random living player who is awake,
+// chosen again each time it hides, and at a `move` when its player sleeps. A guest's toilet bears its own with the
+// sitter haunted (coop/creatures/furfur_toilet); the nightmare after a guest's is coop/creatures/furfur_dream's.
+// A showing that haunts a guest is ended by that guest's sight alone (coop/creatures/furfur_gaze), and each showing and
+// vanishing is sent to every world-ready client, a joiner getting the ones that show (coop/creatures/furfur_copy). It
+// keeps its player until its `disappear`; one whose player left, died or has no body here ends by the graph itself. A
+// host with no guest haunts itself: nothing is served or sent. A CLIENT runs no copy's own `move` or `appear`.
+// Game thread.
 
 #pragma once
 

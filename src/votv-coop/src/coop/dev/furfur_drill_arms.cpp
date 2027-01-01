@@ -5,6 +5,7 @@
 
 #include "coop/creatures/furfur_dream.h"
 #include "coop/creatures/furfur_gaze.h"
+#include "coop/creatures/furfur_haunt.h"
 #include "coop/creatures/served_player.h"
 #include "coop/dev/director/director.h"
 #include "coop/dev/furfur_red.h"

@@ -1,5 +1,5 @@
 // coop/creatures/served_player.h -- an actor the host runs for a client answers its player-0 reads with that
-// client's puppet (HOST); and a look record answers an object's reads of where the player is, on any peer.
+// client's puppet (HOST); a look record (Look) does so for a copy's animation, on any peer.
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom it
 // serves records it here with the seams it reads through: kerfus_follow, kerfur_command, walker_target (a walking
@@ -11,9 +11,7 @@
 // the natives by post-hooks whose source is the calling actor. Each seam is armed only while a record needs it, and an
 // actor is recorded only while all its seams can answer. Which read is which: docs/coop-dispatch-visibility.md. Nothing
 // is written on the puppet: its hand is written only by coop/player/hand_carry, for a get_reports that carries the
-// client's disc; one with no disc gets the game's own refusal hint, routed to that client.
-// A LOOK record (Look) is not a robot's: it answers the reads a copy's animation makes of the player it looks at, so it
-// stands on a guest too; every other record is the host's alone. Game thread.
+// client's disc; one with no disc gets the game's own refusal hint, routed to that client. Game thread.
 
 #pragma once
 
