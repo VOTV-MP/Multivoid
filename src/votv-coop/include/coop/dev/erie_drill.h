@@ -21,7 +21,7 @@ namespace coop::net { class Session; }
 // asks nothing while the copy eats, then the cheese is taken; collect is refused (collect); feed-kept and feed-kept-full: the
 // food leaves the hand at the press and is back, or lies at the feet, when not eaten (letgo). pickup, pickup-throw,
 // pickup-fall, pickup-leave: the guest carries the host's Erie, and lets it go, throws it, falls, or leaves (collect, nohold;
-// nothrow; noletgo).
+// nothrow; noletgo; noleave).
 // What a guest sees: born-parked, five mirrors born parked (latemark); eat-seen, the host's meal with the food in its hand
 // and the happy effect (nopropmesh, noattached); feed-turn, the Erie facing the guest who fed it, on both (noserve); carry,
 // the arms up while the host's carries and down after its throw (nocarry); evil, the laugh once as the evil one stands (noflat);

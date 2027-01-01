@@ -19,6 +19,7 @@ enum class Red : uint8_t {
     NoHold,      // the host: a carried drag's handle gets no target
     NoThrow,     // the host: a throw of the carried drag only lets it go
     NoLetGo,     // the host: a carrier that fell keeps its drag
+    NoLeave,     // the host: a carrier's leave ends no hold
     LateMark,    // the client: an Erie mirror is marked after its begin play
     NoAttached,  // the host: an effect on a component is not sent
     NoServe,     // the host: the feeder is not served to the Erie's turn

@@ -25,6 +25,7 @@ Red Read() {
            : v == "nohold"     ? Red::NoHold
            : v == "nothrow"    ? Red::NoThrow
            : v == "noletgo"    ? Red::NoLetGo
+           : v == "noleave"    ? Red::NoLeave
            : v == "latemark"   ? Red::LateMark
            : v == "noattached" ? Red::NoAttached
            : v == "noserve"    ? Red::NoServe

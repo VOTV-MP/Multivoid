@@ -11,6 +11,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/director/routes.h"  // ReachableStandpoints
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -26,11 +27,13 @@
 
 #include <windows.h>
 
+#include <algorithm>
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
 #include <memory>
 #include <string>
+#include <vector>
 
 namespace coop::dev::kerfus_wheel_drill {
 namespace {
@@ -51,6 +54,10 @@ constexpr float   kWalkCm = 400.f;
 constexpr float   kWalkRiseCm = 120.f;   // the walk's goal is this much higher: on its level flat or up the slope
 constexpr float   kWalkReachCm = 50.f;
 constexpr int     kWalkS = 60;
+constexpr float   kStandCm = 150.f;      // the ring of stands a take is made from
+constexpr int     kStandPoints = 8;
+constexpr size_t  kStandTries = 3;
+constexpr int     kStandS = 30;          // one walk to a stand
 constexpr float   kCameCm = 200.f;   // a Kerfus dragged kWalkCm came at least this far
 constexpr float   kSameCm = 120.f;   // the two games' bodies stand in one place
 constexpr float   kWheelCm = 90.f;   // the wheel is by its body
@@ -74,15 +81,20 @@ Stand Look(void* k) {
     return s;
 }
 
-// Whether the place of what is looked at has not moved for kRestLooks looks. Game thread, one per wait.
+// Whether what is looked at has stayed within kRestCm of one place for kRestLooks looks, so a creep does not count as
+// standing. Game thread, one per wait.
 struct Still {
-    FVector last{};
+    FVector place{};
     int     looks = 0;
     bool operator()(void* actor) {
         FVector at{};
         if (!actor || !E::TryGetActorLocation(actor, at)) return false;
-        looks = Dist(at, last) <= kRestCm ? looks + 1 : 0;
-        last = at;
+        if (Dist(at, place) <= kRestCm) {
+            ++looks;
+        } else {
+            place = at;
+            looks = 0;
+        }
         return looks >= kRestLooks;
     }
 };
@@ -104,16 +116,42 @@ bool Arrives(void* k, const FVector& want) {
     });
 }
 
-// This player is set down beside `k` and takes it by its wheel. Empty when the hand has it, or why not.
+// One walk of the director, waited out: by a NavMesh route with an empty hand, or with `carry` straight, keeping what
+// the hand holds. True when it arrived. `k` is what the walk is about, so it is no blocker to be deleted.
+bool Walked(const FVector& to, int seconds, bool carry, void* k) {
+    std::shared_ptr<DR::BackgroundWalk> walk;
+    TU::OnGT([&] {
+        walk = DR::StartBackgroundWalk(to, kWalkReachCm, seconds, carry, /*through=*/k, /*straight=*/carry);
+    });
+    if (!walk) return false;
+    if (!TU::Poll("the walk", seconds + 5, [&] { return walk->state.load() != 0; })) {
+        DR::CancelBackgroundWalk(*walk);
+        return false;
+    }
+    return walk->state.load() == 1;
+}
+
+// This player walks to a stand beside `k` and takes it by its wheel. Empty when the hand has it, or why not.
 std::string Take(void* k) {
-    // Set down from above the slope.
+    // The director's reachable points of a ring about the Kerfus; the farthest along the walk with the wheel goes
+    // first, so that walk leads away from the Kerfus.
+    // On a slope the ring stands at the Kerfus's height, not at the player's.
+    std::vector<FVector> stands;
+    std::string trace;
     TU::OnGT([&] {
         FVector at{};
-        if (k && E::TryGetActorLocation(k, at)) E::SetActorLocation(Me(), FVector{at.X - 130.f, at.Y, at.Z + 180.f});
+        if (k && E::TryGetActorLocation(k, at))
+            stands = DR::ReachableStandpoints(Me(), at, kStandCm, kStandPoints, kWalkReachCm, &at.Z, &trace);
     });
-    void* me = nullptr;
-    TU::OnGT([&] { me = Me(); });
-    if (!Rests("the player to stand", me)) return "the player never stood still beside the Kerfus";
+    if (stands.empty()) {
+        UE_LOGW("kerfus_wheel: no stand: %s", trace.c_str());
+        return "no route reaches a stand beside the Kerfus";
+    }
+    std::stable_sort(stands.begin(), stands.end(), [](const FVector& a, const FVector& b) { return a.Y > b.Y; });
+    bool there = false;
+    for (size_t i = 0; !there && i < stands.size() && i < kStandTries; ++i)
+        there = Walked(stands[i], kStandS, false, k);
+    if (!there) return "no walk to a stand beside the Kerfus arrived";
     bool held = false;
     TU::OnGT([&] {
         UK::Wheel w;
@@ -125,19 +163,12 @@ std::string Take(void* k) {
 
 // Walks kWalkCm with the wheel in the hand, a straight walk of the director. Empty when it arrived, or why not.
 std::string Walk(void* k) {
-    std::shared_ptr<DR::BackgroundWalk> walk;
-    TU::OnGT([&] {
-        FVector at{};
-        if (E::TryGetActorLocation(Me(), at))
-            walk = DR::StartBackgroundWalk(FVector{at.X, at.Y + kWalkCm, at.Z + kWalkRiseCm}, kWalkReachCm, kWalkS,
-                                           /*carry=*/true, /*through=*/k, /*straight=*/true);
-    });
-    if (!walk) return "the walk with the wheel did not start";
-    if (!TU::Poll("the walk with the wheel", kWalkS + 5, [&] { return walk->state.load() != 0; })) {
-        DR::CancelBackgroundWalk(*walk);
-        return "the walk with the wheel never ended";
-    }
-    return walk->state.load() == 1 ? "" : "the walk with the wheel did not arrive";
+    FVector at{};
+    bool read = false;
+    TU::OnGT([&] { read = E::TryGetActorLocation(Me(), at); });
+    if (!read) return "the player's place did not read";
+    const FVector to{at.X, at.Y + kWalkCm, at.Z + kWalkRiseCm};
+    return Walked(to, kWalkS, true, k) ? "" : "the walk with the wheel did not arrive";
 }
 
 // This player takes `k` by its wheel and walks kWalkCm with it. Empty when the hand has it at the end, or why not.
@@ -332,7 +363,7 @@ bool GuestDrags(void* k, uint32_t eid) {
     const Stand was = Look(k);
     std::string text;
     Stand guest;
-    if (TU::Ask(TU::Text("drag %u", eid), 180, text) != TU::Answer::Ok || !Read(text, guest)) return false;
+    if (TU::Ask(TU::Text("drag %u", eid), 300, text) != TU::Answer::Ok || !Read(text, guest)) return false;
     // Looked at in the hand: one that is on rolls off by itself once it is let go.
     if (!Arrives(k, guest.at)) return TU::Invalid("the host's Kerfus never arrived nor stood still"), false;
     const Stand now = Look(k);
@@ -345,7 +376,7 @@ bool GuestDrags(void* k, uint32_t eid) {
 // off, and the record lands when the guest lets go.
 bool LateRecord(void* k, uint32_t eid) {
     Set(k, true);
-    if (!SeenTogether(k, eid) || !TU::Asked(TU::Text("take %u", eid), 60)) return false;
+    if (!SeenTogether(k, eid) || !TU::Asked(TU::Text("take %u", eid), 150)) return false;
     bool sent = false;
     TU::OnGT([&] {
         sent = PSD::Publish(&harness::session_runtime::Session(), k, ue_wrap::prop::GetInteractableKeyString(k));
@@ -386,12 +417,16 @@ void Lead() {
     if (!Rests("the new Kerfus to stand", k)) return TU::Invalid("the new Kerfus never stood still");
     if (!SeenTogether(k, eid)) return;
     Set(k, true);
-    TU::OnGT([&] {
-        FVector at{};
-        if (E::TryGetActorLocation(k, at)) E::SetActorLocation(k, FVector{at.X, at.Y + 1500.f, at.Z + 100.f});
-        UK::SeatWheel(k, 0.f);  // the host's own goes with it: the step is the guest's
-    });
-    if (!SeenTogether(k, eid)) return;
+    // There and back: the steps that follow drag it from the open ground the players stand on.
+    FVector home{};
+    TU::OnGT([&] { E::TryGetActorLocation(k, home); });
+    for (const float aside : {1500.f, 0.f}) {
+        TU::OnGT([&] {
+            E::SetActorLocation(k, FVector{home.X, home.Y + aside, home.Z + 100.f});
+            UK::SeatWheel(k, 0.f);  // the host's own goes with it: the step is the guest's
+        });
+        if (!SeenTogether(k, eid)) return;
+    }
     TU::StepPassed();
 
     TU::StepIs("host");

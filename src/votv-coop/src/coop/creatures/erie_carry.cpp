@@ -51,6 +51,7 @@ uint32_t g_carried = 0;       // the guest's own
 bool g_asked = false;         // its let-go or throw is on its way
 
 dev::Counts g_counts;
+dev::LeaveEnds g_leaveEnds;
 
 bool InRoster(uint8_t slot) { return slot >= 1 && slot < N::kMaxPeers; }
 
@@ -197,7 +198,11 @@ void Tick(N::Session& s) {
 
 void OnPeerLeft(uint8_t slot) {
     if (!InRoster(slot)) return;
-    if (g_holds[slot].eid && g_session) End(*g_session, slot, g_counts.holderGone, "the carrier left");
+    if (g_holds[slot].eid && g_session && !ER::Is(ER::Red::NoLeave)) {   // [dev] red noleave
+        ++g_leaveEnds.count;
+        g_leaveEnds.eid = g_holds[slot].eid;
+        End(*g_session, slot, g_counts.holderGone, "the carrier left");
+    }
     if (g_owedOff[slot]) {   // nobody left to tell
         g_owedOff[slot] = 0;
         --g_owed;
@@ -246,6 +251,8 @@ void OnDisconnect() {
 
 namespace dev {
 const Counts& Read() { return g_counts; }
+const LeaveEnds& ReadLeaveEnds() { return g_leaveEnds; }
+uint32_t HeldEid(uint8_t slot) { return InRoster(slot) ? g_holds[slot].eid : 0; }
 }  // namespace dev
 
 }  // namespace coop::erie_carry

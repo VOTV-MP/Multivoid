@@ -7,7 +7,8 @@
 // by the use key's own press, throws by the fire key's, or falls by the game's own ragdoll verb; in pickup-leave it leaves
 // as soon as it carries. The Erie the drag lands as is measured against where the client stood and looked, and the host
 // judges its own world last: one Erie, no drag, and the hold ended the arm's way. The fall the host judges as it sees it: a
-// puppet that lies and a hold that still stands after the host's next tick.
+// puppet that lies and a hold that still stands after the host's next tick. A leave's end it reads from the carry's
+// record of holds a leave ended, which outlasts the session's end.
 
 #include "erie_drill_detail.h"
 
@@ -65,7 +66,8 @@ enum class HS { Start, WaitNamed, WaitActed, Judge };
 HS g_h = HS::Start;
 Wait g_hostWait;
 bool g_lay = false;          // the guest's puppet lay with its hold standing at the last tick
-bool g_heldConnected = false;   // pickup-leave: the hold stood at the last tick the guest was in
+uint32_t g_heldDrag = 0;     // pickup-leave: the drag the guest held at the last tick it was in
+uint32_t g_leaveBase = 0;    // pickup-leave: the holds a leave had ended by that tick
 bool g_gone = false;         // pickup-leave: the guest was out at the last tick
 
 void HostGo(HS s) {
@@ -74,7 +76,7 @@ void HostGo(HS s) {
 }
 
 // The guest's act is over: the hold ended the arm's way, once, and one Erie stands in the host's world. pickup-leave has no
-// counts, which the last guest's leave resets: its hold was judged as the guest went.
+// counts, which the last guest's leave resets: its hold's end was judged as the guest went.
 void JudgeHost() {
     const EC::dev::Counts& c = EC::dev::Read();
     const uint32_t wanted = Falls() ? c.holderGone : Throws() ? c.thrown : c.dropped;
@@ -95,11 +97,13 @@ void JudgeHost() {
 
 // The carry as the host sees it: what ends the wait for the guest's act, or fails it at once.
 void WatchCarry(coop::net::Session& s) {
-    if (PE::dev::Read().ran[kTake] && !EC::dev::Read().taken && !Leaves())
+    // A leave's session end resets the counts, so its arm reads them only while the guest is in.
+    if ((!Leaves() || s.connected()) && PE::dev::Read().ran[kTake] && !EC::dev::Read().taken)
         return Fail("the host ran the pick-up and no hold began: the grip did not take, or the guest could not be told");
     if (Leaves()) {
         if (s.connected()) {
-            g_heldConnected = EC::Carries(static_cast<uint8_t>(kSlot));
+            g_heldDrag = EC::dev::HeldEid(static_cast<uint8_t>(kSlot));
+            g_leaveBase = EC::dev::ReadLeaveEnds().count;
             g_gone = false;
             g_hostWait.Late("the guest never left", kBoundMs * 4);
             return;
@@ -108,8 +112,10 @@ void WatchCarry(coop::net::Session& s) {
             g_gone = true;
             return;
         }
-        if (!g_heldConnected) return Invalid("the guest left with no hold standing");
-        if (EC::Carries(static_cast<uint8_t>(kSlot))) return Fail("the guest left and the host still holds the drag for it");
+        if (!g_heldDrag) return Invalid("the guest left with no hold standing");
+        const EC::dev::LeaveEnds& ends = EC::dev::ReadLeaveEnds();
+        if (ends.count != g_leaveBase + 1 || ends.eid != g_heldDrag)
+            return Fail("the guest left and its leave ended no hold of the drag");
         return HostGo(HS::Judge);
     }
     if (Falls()) {

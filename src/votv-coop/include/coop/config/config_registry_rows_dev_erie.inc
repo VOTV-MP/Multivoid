@@ -15,7 +15,7 @@ CFG_FLAG(erie_walk_off, "erie_walk_off", "dev", false, "VOTVCOOP_ERIE_WALK_OFF",
     "leaves the living Eries out, so the joiner gets none and the drill must say FAIL.")
 CFG_ENUM(erie_red, "erie_red", "dev", "off",
     "off|noask|noclaim|swingboth|nospend|nohash|notool|collect|latemark|noattached|noserve|nopropmesh|nocarry|noflat|nomeshturn|"
-    "letgo|noback|nohold|nothrow|noletgo",
+    "letgo|noback|nohold|nothrow|noletgo|noleave",
     "VOTVCOOP_ERIE_RED",
     "Developer red arms of the Erie drill: never set; each removes one half, and its arm must say FAIL. "
     "'noask' (the CLIENT, feed, cut): a feed, a cut or a pick-up on the Erie mirror is cancelled and asks nothing. "
@@ -28,6 +28,7 @@ CFG_ENUM(erie_red, "erie_red", "dev", "off",
     "'nohold' (the HOST, pickup): the carried drag's grip gets no target; FAIL, it does not follow the guest's view. "
     "'nothrow' (the HOST, pickup-throw): a throw only lets go; FAIL, the Erie lands at the feet. "
     "'noletgo' (the HOST, pickup-fall): a guest that fell keeps its drag; FAIL, its hold still stands as it lies. "
+    "'noleave' (the HOST, pickup-leave): a guest's leave ends no hold; FAIL, no hold was ended by the leave. "
     "'latemark' (the CLIENT, born-parked): a mirrored Erie is marked after its finish, so its begin play runs; FAIL on rep. "
     "'noattached' (the HOST, eat-seen): an attached effect is not sent; FAIL, no happy effect on spawnEmote. "
     "'noserve' (the HOST, feed-turn): a feed turns the Erie to the host's own player; FAIL on the yaw off the guest. "
@@ -70,7 +71,7 @@ CFG_ENUM(erie_drill, "erie_drill", "dev", "off",
     "pickup: the client picks the host's Erie up by the mirror's own verb, turns, and the host's drag follows its view on "
     "both; its use press lets go, and one Erie stands near its feet on both. pickup-throw: the same, let go by a fire press, and "
     "the Erie lands away from it, ahead of where it looked. pickup-fall: the client falls while it carries, and the drag "
-    "leaves its hand. pickup-leave: the client leaves while it carries, and the host's drag falls and one Erie stands. "
+    "leaves its hand. pickup-leave: the client leaves while it carries, the leave ends the hold and one Erie stands. "
     "collect: the collect of the Erie's drag is refused on the client's mirror. "
     "born-parked: five of the host's Eries stand as mirrors born parked. eat-seen: the client sees the host's meal. "
     "feed-turn: after the client's feed from a side, the Erie faces the client. carry: the copy's arms go up "

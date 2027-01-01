@@ -66,6 +66,12 @@ struct Counts {
     uint32_t gone = 0;       // HOST: ended with the drag, still in the hand
 };
 const Counts& Read();
+
+// HOST: the holds a leave ended, and the last one's drag. Kept past the session's end, which the last guest's leave
+// brings in the same pass and which resets Counts.
+struct LeaveEnds { uint32_t count = 0; uint32_t eid = 0; };
+const LeaveEnds& ReadLeaveEnds();
+uint32_t HeldEid(uint8_t slot);   // HOST: the drag `slot` carries, 0 for none
 }  // namespace dev
 
 }  // namespace coop::erie_carry

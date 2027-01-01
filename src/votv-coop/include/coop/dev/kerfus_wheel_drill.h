@@ -6,8 +6,8 @@
 //              guest lets go, and at the record's land its copy is still off.
 //   guest      the guest takes its copy by the wheel and walks 4 m: the host's came along.
 //   guest_on   the same of a Kerfus that is on, which the host drives.
-// The walks with the wheel are the director's straight walks. Reds: kerfus_wheel_red hold, seat; for record,
-// fieldmask_client_keep_off on the guest.
+// A take is reached by the director's walk to a stand a route reaches, and the walks with the wheel are its straight
+// walks. Reds: kerfus_wheel_red hold, seat; for record, fieldmask_client_keep_off on the guest.
 
 #pragma once
 
