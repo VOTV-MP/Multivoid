@@ -211,6 +211,9 @@ UE_FACT_FN(kRowSugarcane, "spawn_authority", L"sugarcaneGrower_C", L"ReceiveTick
 UE_FACT_FN(kRowAltarMound, "spawn_authority", L"furfurAltarSpawner_C", L"ReceiveTick", Declared);
 // The prop that flies at a player: the host rolls it, around one player it picks (coop/world/spooker_sync).
 UE_FACT_FN(kRowSpooker, "spawn_authority", L"spooker_C", L"launch", Declared);
+// A stolen thing's summoner component bears its slapper, moves the thing back and writes reputation in its tick: a
+// client's is refused, and the host's ticks for every player (coop/creatures/slapper_target).
+UE_FACT_FN(kRowTickSlapperSummoner, "spawn_authority", L"slapperSummoner_C", L"ReceiveTick", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
 // for the host's copy, and a client's own actor runs it. A row on an ubergraph names the one entry it refuses; every
@@ -397,6 +400,7 @@ constexpr Row kRows[] = {
     // ship appears by the host's word (coop/world/event_show_sync), and its fade's end adds none of its own.
     {&kRowFadeEndArirShip,                "arirShipAppear.fadeEnd"},
     {&kRowTickArgySpawner,                "argySpawner.ReceiveTick"},
+    {&kRowTickSlapperSummoner,            "slapperSummoner.ReceiveTick"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane
     // mirrors what the host rolled; the hexahive's field of dirt holes and the beehive's branches cross on the fixture lane.

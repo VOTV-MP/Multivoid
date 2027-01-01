@@ -148,8 +148,8 @@ Fit FitOf(void* creature, void* player, bool hostCreature) {
         if (!AF::SeesPlayer(creature, player)) return Fit::Behind;
         return HI::LocalHandActor() ? Fit::Rob : Fit::Punch;
     }
-    // A creature with no element is the host's own (a slapper the game made for this player alone): the guest sees none
-    // of it, so it does not spend its one punch on them.
+    // A creature with no element is the host's own (the slapper the treehouse or a wake made for the host alone): the
+    // guest sees none of it, so it does not spend its one punch on them.
     if (!hostCreature && Red() != "own") return Fit::NotTheirs;
     // A guest not in the world or lying down is left alone, as the graph passes a player lying down by. So is one whose
     // join still streams: what they dropped now would lie on their machine alone.

@@ -6,13 +6,13 @@
 // of our own passes. While a client session runs it cancels a shared birth, so the caller reads null, except: our own
 // mirror spawn (a mirror scope is open), the save load (mainGamemode_C::loadObjects and loadTriggers, whose twins the
 // join adopts, but for the classes the host's snapshot brings, kHostBrings), a visited map's (the source actor, or a
-// component's owner, is in one), and the births of the module's table, which are each player's own (the Arir Slappers,
-// Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle and nest, a Furfur's dreamer). Cancelled there too,
-// shared class or not: a birth by a guest's copy of a murder kerfur's grave, of the madness event's master, of a corpse in
-// a locker or of a green fire, and a crushed roach's husk (coop/creatures/roach_consume). A green fire's copy is refused
-// from its ending's start until it is gone, session or none (coop/world/greenfire_sync). Without a client session the hook
-// costs its step over the parameters, an empty list's test and one flag. The host's enrolment reads the same table (OwnOf).
-// A client refuses the host's own (kHostsAlone: a bed event, a dreamer, a horde) from any source.
+// component's owner, is in one), and the births of the module's table, which are each player's own (the treehouse's and
+// the wake's Arir Slappers, Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle and nest, a Furfur's dreamer).
+// Cancelled there too, shared class or not: a birth by a guest's copy of a murder kerfur's grave, of the madness event's
+// master, of a corpse in a locker or of a green fire, and a crushed roach's husk (coop/creatures/roach_consume). A green
+// fire's copy is refused from its ending's start until it is gone, session or none (coop/world/greenfire_sync). Without a
+// client session the hook costs its step over the parameters, a short list's test and one flag. The host's enrolment reads
+// the same table (OwnOf). A client refuses the host's own (kHostsAlone) from any source.
 
 #pragma once
 

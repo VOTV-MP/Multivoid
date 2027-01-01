@@ -66,8 +66,14 @@ kept it from the rest; the host's looks at them all and meets one it can punch `
 (`rows_drill=followpair`, red `follower_red=first`), else one whose thing it can take `[?]`. Every 30 s each peer's log says where such a creature stands, whether it is hidden, what it wears
 (its own look is a cloak, `mat_arirCloak`, hard to see on every machine), whom it follows and what its last look came to.
 What it carries moves on every guest `[V]`; what it shoves does too `[?]`. A guest who lets the request pass for 3 s is
-punched, and that hold is not asked about again `[?]`. A slapper the host's game makes for the host alone stays off a
-joiner's screen and passes a guest by `[V]`. The Ariral that steals the Ariral gun is the host's too: a guest's game
+punched, and that hold is not asked about again `[?]`. A slapper the treehouse or a wake makes for the host alone stays
+off a joiner's screen and passes a guest by `[V]`. A slapper a deed brought (a thing carried off its place, a notepad
+used, a crate's alarm set off) is one for every player and hunts whoever did the deed (`coop/creatures/slapper_target`):
+the living player nearest the carried thing, the player whose act the host ran, else the host. A guest's reads that
+guest's puppet, its rob pass meets that player alone, and it walks off when they leave `[?]`. What is not carried over:
+a saved slapper has no record after a reload; the reputation its birth writes is the host's save's, and a guest's own
+swing beside it does not count; a thing no player moved is the nearest player's deed; and in a visited map a stolen thing
+brings none. The Ariral that steals the Ariral gun is the host's too: a guest's game
 makes none, and a guest's copy runs only its footsteps, so one thief comes and every guest sees the gun go with it
 (`coop/creatures/gun_thief_host`) `[V]`. A gun in a guest's hand it asks them to let go of, one they carry by E it
 waits for, it walks after whoever carries one off, and its one punch on a guest is delivered to them `[V]`. A thief that
@@ -143,6 +149,7 @@ leaving one leaves nothing to restore.
 | bp7, bush, tick | left running | the product has no mirror of its own for these, and refusing a spawner whose output nothing replaces would just remove the content |
 | winter bush ticker | spawn refused | its timer plants one bush on a random trace, and a bush is a `growingPlant_C`: the host's crosses as `PlantState` (`coop/world/plant_sync`, `docs/events-and-weather.md`), so a client's own would stand beside it under another key `[?]` |
 | mushroom spore | hit refused | a spore's hit plants a `shroom_7` plant where it lands. The host's plant crosses as `PlantState`; a client's own spore hit is refused and plants nothing on either peer `[V]` (`harness/autotest/autotest_mushroom`, driving the spore's hit on grass) |
+| a stolen thing's summoner (`slapperSummoner_C`, a component on the thing) | tick refused | its tick bears a slapper, moves the thing back and writes reputation, so the host's ticks for every player, its camera read answering a guest who is near; the slapper crosses on the npc lane and hunts the thief (`coop/creatures/slapper_target`) `[?]` |
 | outside church | herb roll refused | `trySpawnHerb` rolls the stolas herb while it rains; the host's herb crosses as `PlantState` `[?]` |
 | outside church | lightning roll refused | `fireLightningAtPlayer` puts an analyzer around player 0 that then strikes: the host rolls it, around one player it picks (`coop/world/storm_target`), and the strike crosses as `LightningStrike` `[?]` |
 | plants, sprinklers, growth area | tick, the herb's `grown` and the sprinkler's watering refused | not spawners, but what changes a plant on its own: the host runs them and sends the result (`coop/world/plant_gate`); the growth area's glow, which its refused tick does not spawn on a client, crosses as an EventCue born at the plant (`coop/world/event_cue_sync`) `[?]` |

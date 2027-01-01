@@ -53,11 +53,10 @@ struct Each {
     Own            own;
 };
 // The creatures' rows come first: red `table` (coop/dev/births_red) reads them alone.
-constexpr size_t kCreatureRows = 4;
+constexpr size_t kCreatureRows = 3;
 constexpr Each kEach[] = {
     {L"treehouse_C", L"arirSlapper_C", nullptr, Own::EachPlayers},
     {L"mainGamemode_C", L"arirSlapper_C", L"ExecuteUbergraph_mainGamemode", Own::EachPlayers},  // the wake
-    {L"slapperSummoner_C", L"arirSlapper_C", nullptr, Own::EachPlayers},                       // a stolen thing's component
     {L"wolfgangEggs_C", L"antibreather_C", nullptr, Own::EachAndShared},                       // the punch in the main cave
     // A guest's own shot or throw, held on its machine until the host's own is confirmed (coop/shots/shot_hosted).
     {L"prop_funGun_fireballgun_C", L"fireball_C", nullptr, Own::EachAndShared},
