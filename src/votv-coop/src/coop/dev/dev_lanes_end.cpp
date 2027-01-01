@@ -236,6 +236,7 @@
 #include "coop/dev/bucket_drill.h"  // [dev] a bucket's water and a bag's units are the host's: each verb judged on both peers
 #include "coop/dev/skin_load_drill.h"  // [dev] what custom skins cost: making, frame time, memory
 #include "coop/dev/ragdoll_body_drill.h"  // [dev] how a viewer shows a fallen peer: rises, ends, recovers, joins, the receive caps
+#include "coop/dev/wisp_beam_drill.h"  // [dev] where a killer wisp's beams end
 #include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
 #include "coop/dev/gray_ball_drill.h"  // [dev] a Gray and a scout ball look and sound on a client
 #include "coop/dev/world_speed_drill.h"
@@ -489,6 +490,7 @@ void RearmSelftests() {
     coop::dev::floppy_selftest::OnDisconnect();  // [dev] re-arm the disc episodes on reconnect
     coop::dev::hookdrag_selftest::OnDisconnect();  // [dev] re-arm the drag on reconnect
     coop::dev::hand_drop_selftest::OnDisconnect();  // [dev] re-arm the hand episodes on reconnect
+    coop::dev::wisp_beam_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::wisp_hunt_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::gray_ball_drill::OnDisconnect();  // [dev] back to the first step
 }

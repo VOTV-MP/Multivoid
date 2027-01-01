@@ -143,6 +143,9 @@ void Npc::Tick(bool apply) {
         // Remembered only when the transform write took, so a failed write is tried again.
         if (!SameAsApplied(actor) && ApplyToEngine()) RememberApplied(actor);
     }
+    // Whether or not the pose moved: the limbs do, by the animation.
+    static const bool s_noBeams = coop::config::ResolveEnum(coop::config_registry::rows::wisp_red) == "no_beams";
+    if (placesBeams_ && apply && !s_noBeams) ue_wrap::wisp::PlaceBeamEnds(actor);
     // Wisp mirror: replay the native landing edge (landed=true + dir(true) -> the fade-in the wisp
     // gates behind a CMC-tick-computed CurrentFloor read its parked CMC can never produce).
     // Grounded-per-host = drive; retried each frame until the class resolves, whether or not the pose

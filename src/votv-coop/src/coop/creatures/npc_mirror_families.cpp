@@ -533,6 +533,8 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_WispB, &kRowWispB, kWispB, std::size(kWispB), nullptr, 0, &SetUpWispB, true, &ArmWispLanding,
      true},
     {P::name::NpcClass_Wisp, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmWispLanding, true},
+    {P::name::NpcClass_KillerWisp, nullptr, nullptr, 0, nullptr, 0, nullptr, false, &ArmBeams},
+    {L"killerlamb_C", nullptr, nullptr, 0, nullptr, 0, nullptr, false, &ArmBeams},
     {P::name::NpcClass_Deer, nullptr, nullptr, 0, nullptr, 0, nullptr, true, &ArmDeerFloor},
     {P::name::NpcClass_Eyer, &kRowEyer, kEyer, std::size(kEyer), nullptr, 0, nullptr, false, nullptr},
     {P::name::NpcClass_Krampus, &kRowKrampus, kKrampus, std::size(kKrampus), nullptr, 0, &SetUpKrampus, false, nullptr,

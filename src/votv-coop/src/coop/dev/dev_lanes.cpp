@@ -107,6 +107,7 @@
 #include "coop/dev/pi2_selftest.h"  // [dev] the call locals, the puppet-count listener, the puppet-body query
 #include "coop/dev/pi3_drill.h"  // [dev] a creature spawned at a still peer's puppet is not served as this machine's player
 #include "coop/dev/wisp_drill.h"  // [dev] the coloured wisps' drill
+#include "coop/dev/wisp_beam_drill.h"  // [dev] where a killer wisp's beams end
 #include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
 #include "coop/dev/gray_ball_drill.h"  // [dev] a Gray and a scout ball look and sound on a client
 #include "coop/dev/births_drill.h"  // [dev] the creature births drill
@@ -700,6 +701,7 @@ void TickProbes(coop::net::Session& session, bool isConnected, bool isHost) {
     coop::dev::drone_probe::Tick(isConnected, isHost);
     coop::dev::order_probe::Install(&session);  // ini order_probe=1; the order queue's writers and the drone's deliveries (a bool when off)
     coop::dev::store_table_probe::Tick();  // ini store_table_probe=1; ONE-SHOT: which mechanism can read a list_store row
+    coop::dev::wisp_beam_drill::Tick(&session);  // [dev] where a killer wisp's beams end (a latched read when off)
     coop::dev::wisp_hunt_drill::Tick(&session);  // [dev] the killer wisp's hunt (a latched read when off)
     coop::dev::gray_ball_drill::Tick(&session);  // [dev] the Gray's and the scout ball's drill (a latched read when off)
     coop::dev::order_selftest::Tick(&session);  // ini order_selftest=1: a client's shop order, the host's daily order, each once a session

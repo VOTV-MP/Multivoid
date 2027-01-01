@@ -25,6 +25,7 @@ bool SetUpGray(void* actor, bool adopted);
 bool SetUpScoutBall(void* actor, bool adopted);
 
 void ArmWispLanding(coop::element::ElementId eid);
+void ArmBeams(coop::element::ElementId eid);
 void ArmDeerFloor(coop::element::ElementId eid);
 
 // [dev] The count behind npc_mirror_brain::AdoptedKickSkips.

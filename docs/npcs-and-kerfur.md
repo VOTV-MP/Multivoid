@@ -151,6 +151,8 @@ wisp's hunt is over and it goes on every screen, when its victim leaves mid-grab
 once the host lives again, so the game's own achievement for that death is given (a host with no guest keeps it, as the
 game does). A grabbed victim is no candidate for any wisp until it has died, lives again and its revive protection has run
 out (`wisp_hunt_drill`); one whose death never took is free again 5 s after the grab `[?]`.
+Its three beams are always drawn, and its tick puts their ends at its limbs each frame. A copy's tick is off, so the pose
+drive runs that one step (`beamsEnds`) `[V]` (`wisp_beam_drill`); with no end set a guest saw a straight beam stuck on it.
 
 ### The black orb
 
