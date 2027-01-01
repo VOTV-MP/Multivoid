@@ -97,8 +97,6 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:furfur"}; coop::furfur_haunt::Tick(); }  // a burning skull's place, showings that cannot go on, the watched views
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
-    { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:wisp_zap_sync"};
-      coop::wisp_zap_sync::Tick(); }  // the zap's two hooks, until both are on
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:spawner_roll_intent"};
       coop::spawner_roll_intent::Tick(session); }  // CLIENT: refused rolls go to the host; HOST: the queued are made
 }

@@ -132,10 +132,6 @@ void Install(N::Session* session) {
     Hook();
 }
 
-void Tick() {
-    if (!g_beamHooked || !g_impulseHooked) Hook();
-}
-
 bool OnCue(const N::EventCuePayload& p) {
     if (p.cueId != kCueZapFrom && p.cueId != kCueZapTo) return false;
     const ue_wrap::FVector at{p.x, p.y, p.z};

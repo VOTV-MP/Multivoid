@@ -23,10 +23,9 @@ namespace coop::wisp_zap_sync {
 inline constexpr uint32_t kCueZapFrom = 174;  // the zap's place
 inline constexpr uint32_t kCueZapTo = 175;    // the beam's end; shows the zap 174 placed
 
+// Takes the session and puts the two hooks on. Called on every pump tick, which is the retry while a row has not
+// resolved; once both are on it stores the session alone. Game thread.
 void Install(coop::net::Session* session);
-
-// Puts the two hooks on if a row had not resolved at Install; nothing once both are on. Game thread.
-void Tick();
 
 // A client's receiver: true when the cue was this lane's.
 bool OnCue(const coop::net::EventCuePayload& p);
