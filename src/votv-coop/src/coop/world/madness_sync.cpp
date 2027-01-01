@@ -16,7 +16,7 @@
 #include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/world/event_cue_sync.h"
+#include "coop/world/event_cue_send.h"
 
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -129,7 +129,7 @@ void Send(uint32_t cue, float x, int slot = -1) {
     N::EventCuePayload p{};
     p.cueId = cue;
     p.x = x;
-    coop::event_cue_sync::SendTo(p, slot);
+    coop::event_cue_send::SendTo(p, slot);
 }
 
 void* ObjectOf(void* obj, R::InstanceOffset& prop) {

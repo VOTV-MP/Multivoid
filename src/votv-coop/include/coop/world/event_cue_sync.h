@@ -48,11 +48,6 @@ void OnReliable(const coop::net::EventCuePayload& payload);
 // Game thread.
 void QueueConnectBroadcastForSlot(int peerSlot);
 
-// HOST: a cue of another lane's own ids, to one client or, with `slot` -1, to every connected one. False when this
-// peer is not a running host, when nobody is connected, or when the send was refused. The lanes that use it tell a world
-// value at its change and a joiner whole, as MTA does (CStaticFunctionDefinitions.cpp:11128-11131, CMapManager.cpp:530-544).
-bool SendTo(const coop::net::EventCuePayload& p, int slot);
-
 // Teardown: drop the session pointer.
 void OnDisconnect();
 

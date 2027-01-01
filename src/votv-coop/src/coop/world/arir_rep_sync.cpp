@@ -20,7 +20,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
-#include "coop/world/event_cue_sync.h"  // SendTo
+#include "coop/world/event_cue_send.h"
 
 #include "ue_wrap/actors/arir_follower.h"
 #include "ue_wrap/core/call.h"
@@ -102,7 +102,7 @@ void SendValue(float v, int slot) {
     N::EventCuePayload p{};
     p.cueId = kCueArirRep;
     p.x = v;
-    if (!coop::event_cue_sync::SendTo(p, slot) || slot >= 0) return;
+    if (!coop::event_cue_send::SendTo(p, slot) || slot >= 0) return;
     g_sent = v;
     g_haveSent = true;
     UE_LOGI("arir_rep: HOST the reputation is %.2f -- every client told", v);

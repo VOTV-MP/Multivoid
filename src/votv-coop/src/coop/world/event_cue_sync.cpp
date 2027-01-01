@@ -21,6 +21,7 @@
 #include "coop/creatures/firetank_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
+#include "coop/world/event_cue_send.h"
 #include "coop/world/arir_rep_sync.h"
 #include "coop/world/arir_tower_ship_sync.h"
 #include "coop/world/locker_contents_sync.h"
@@ -271,6 +272,7 @@ void OnRunEventPost(const sg::Call& call) {
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
+    coop::event_cue_send::SetSession(session);
     // Called every pump tick by the install fanout: one attempt, a refusal is final for this game build.
     if (!g_watchTried) {
         g_watchTried = true;
@@ -406,15 +408,9 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     // The common case (no event running) stays silent -- the per-cue line above is the diagnostic.
 }
 
-bool SendTo(const coop::net::EventCuePayload& p, int slot) {
-    coop::net::Session* const s = g_session.load(std::memory_order_acquire);
-    if (!s || !s->running() || s->role() != coop::net::Role::Host) return false;
-    if (slot < 0) return s->connected() && s->SendReliable(coop::net::ReliableKind::EventCue, &p, sizeof(p));
-    return s->SendReliableToSlot(slot, coop::net::ReliableKind::EventCue, &p, sizeof(p));
-}
-
 void OnDisconnect() {
     g_session.store(nullptr, std::memory_order_release);
+    coop::event_cue_send::SetSession(nullptr);
     g_born.clear();
 }
 

@@ -8,7 +8,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/host_world_settle.h"
-#include "coop/world/event_cue_sync.h"  // SendTo
+#include "coop/world/event_cue_send.h"
 #include "coop/world/world_actor_sync.h"
 
 #include "ue_wrap/actors/alien_dropper.h"
@@ -203,7 +203,7 @@ void TellDue() {
             continue;
         }
         const N::EventCuePayload p = CueOf(d.step, eid);
-        const bool ok = coop::event_cue_sync::SendTo(p, -1);
+        const bool ok = coop::event_cue_send::SendTo(p, -1);
         UE_LOGI("alien_dropper: step %u of eid=%u told to every player (ok=%d)", static_cast<unsigned>(d.step), static_cast<unsigned>(eid), ok ? 1 : 0);
     }
     g_due.resize(kept);
@@ -249,7 +249,7 @@ void QueueConnectBroadcastForSlot(int slot) {
         const Known k = KnownOf(d);
         const auto tell = [&](Step s) {
             const N::EventCuePayload p = CueOf(s, eid);
-            const bool ok = coop::event_cue_sync::SendTo(p, slot);
+            const bool ok = coop::event_cue_send::SendTo(p, slot);
             UE_LOGI("alien_dropper: step %u told to joiner slot %d (ok=%d)", static_cast<unsigned>(s), slot, ok ? 1 : 0);
         };
         if (k.up) tell(Step::Up);

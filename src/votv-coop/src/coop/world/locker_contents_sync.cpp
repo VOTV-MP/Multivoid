@@ -12,7 +12,7 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/session/net_pump.h"  // IsInAnnouncedWorld
-#include "coop/world/event_cue_sync.h"  // SendTo
+#include "coop/world/event_cue_send.h"
 #include "coop/world/sound_relay.h"     // RunForOther
 
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -132,7 +132,7 @@ void Send(uint32_t cue, const FVector& at, int slot) {
     p.x = at.X;
     p.y = at.Y;
     p.z = at.Z;
-    coop::event_cue_sync::SendTo(p, slot);
+    coop::event_cue_send::SendTo(p, slot);
 }
 
 // The word about the actor at its place, to every client or to `slot`.
