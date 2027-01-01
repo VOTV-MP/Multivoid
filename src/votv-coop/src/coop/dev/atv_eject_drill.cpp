@@ -102,8 +102,6 @@ constexpr const char* kKeptLine = "ATVEJ host ran the three";
 // pace (kPresenceTellMs). Three differing blocks, each more than that pace after the last counted, say that it is not.
 constexpr int  kUntoldBlocks = 3;
 constexpr auto kTellPace = std::chrono::milliseconds(1200);
-constexpr auto kNudgeEvery = std::chrono::milliseconds(300);   // the driver spends a little charge, so its idle copy sends
-constexpr float kNudge = 0.5f;
 
 // The park step: the copy set this far off its author along X, inside the band the corrector must leave after three.
 // Off by 6 it crept back under 5 against the wheels the steps before leave lying by it.
@@ -414,7 +412,7 @@ struct ClientState {
     uint8_t                                         before = 0;
     int                                             baseProps = 0;   // arm client: wheel props at the ready line
     int                                             step = 0;        // arm client: the step awaited on this copy
-    Clock::time_point                               readyAt{}, nudgedAt{};
+    Clock::time_point                               readyAt{};
     std::shared_ptr<coop::director::BackgroundWalk> walk;
     atv_seat::SitTry                                sit;
     uint64_t                                        appliedAtLeave = 0;   // the blocks applied at the get-out, then at the loss
@@ -542,10 +540,6 @@ void ClientJudgeClient(Arm a, const TableView& t) {
     const StepWant& w = kSteps[c.step];
     std::string got;
     if (!Stands(t.actor, w, c.baseProps, &got)) {
-        if (c.step == kAskCount && Clock::now() - c.nudgedAt >= kNudgeEvery) {
-            c.nudgedAt = Clock::now();
-            ue_wrap::atv::SetBattery(t.actor, ue_wrap::atv::GetBattery(t.actor) - kNudge);
-        }
         if (Past(c.run.at, kFailBound)) ClientInvalid(a, "this copy never stood as its act leaves it", got, Wanted(w));
         return;
     }
