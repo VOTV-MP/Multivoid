@@ -625,6 +625,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"powercontrol_c", L"solar", L"powercontrol_c.solar", 0x6a2d5d90ab51fa2dull, 0xa0b90de1c32f8bf1ull},
     {L"powercontrol_c", L"virus_pb", L"powercontrol_c.virus_pb", 0x6a2d5d90ab51fa2dull, 0xc5e644aa4066e676ull},
     {L"primitivecomponent", L"addimpulse", L"primitivecomponent.addimpulse", 0xf91352f4820d6d78ull, 0xcbf29ce484222325ull},
+    {L"primitivecomponent", L"addimpulseatlocation", L"primitivecomponent.addimpulseatlocation", 0xc736c73b58846728ull, 0xcbf29ce484222325ull},
     {L"primitivecomponent", L"getoverlappingactors", L"primitivecomponent.getoverlappingactors", 0x2793d79b1756c517ull, 0xcbf29ce484222325ull},
     {L"primitivecomponent", L"isoverlappingactor", L"primitivecomponent.isoverlappingactor", 0xce57f4d16f3f17f8ull, 0xcbf29ce484222325ull},
     {L"primitivecomponent", L"setangulardamping", L"primitivecomponent.setangulardamping", 0x96178ce81ed0dc25ull, 0xcbf29ce484222325ull},
