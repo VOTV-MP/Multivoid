@@ -9,9 +9,9 @@
 
 namespace ue_wrap::facts {
 
-// The reference of the target build: one entry per class row key (present with its two hashes, or
-// absent), one per any-class name (its distinct signature hashes). Each array ends with a null
-// entry.
+// The reference of the target build: one entry per class row key (present with its two hashes, or absent), one for each
+// class where several share the short name; one per any-class name (its distinct signature hashes). Each array ends with a
+// null entry.
 struct RefFn {
     const wchar_t* cls;
     const wchar_t* fn;

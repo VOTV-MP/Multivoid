@@ -128,7 +128,9 @@ the maintainer regenerates the table, and the source gate refuses a push whose r
 
 A class row is resolved as its registration resolves it and fingerprinted. A `RuntimeClass` row with no
 class is keyed on the class its site resolved; the table carries an entry for every class that declares
-its function, and the row's key in the report is `*.<function>`. An any-class row checks the signature of
+its function, and the row's key in the report is `*.<function>`. A few short class names stand for more
+than one class of the game: for a row that names such a class the table holds an entry for each, and the
+one class the census met must read as one of them (the others are not read). An any-class row checks the signature of
 every function of that name against the reference's set as its class loads: the object index logs every
 class it lists, the census reads each class's functions once from where it stopped, and the row stays
 open for the classes a session loads later, so no walk of the object array is ever repeated.

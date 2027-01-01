@@ -151,6 +151,14 @@ const RefFn* FindRef(const wchar_t* cls, const wchar_t* fn) {
     return nullptr;
 }
 
+// The entry of `ref`'s key that holds these hashes, or `ref`. Several classes of the game can share a short name; each has
+// its own entry, they stand together, and which of the classes is met first differs from one session to the next.
+const RefFn* SameNamed(const RefFn* ref, uint64_t sig, uint64_t body) {
+    for (const RefFn* r = ref; r->cls && _wcsicmp(r->cls, ref->cls) == 0 && _wcsicmp(r->fn, ref->fn) == 0; ++r)
+        if (r->path && r->sig == sig && r->body == body) return r;
+    return ref;
+}
+
 const RefAny* FindAny(const wchar_t* fn) {
     for (const RefAny* r = kRefAny; r->fn; ++r)
         if (_wcsicmp(r->fn, fn) == 0) return r;
@@ -335,12 +343,13 @@ void CheckClass(RowState& s) {
         s.ref = FindRef(witness.c_str(), row.Name());
     }
     const RefFn* ref = s.ref;
-    s.refSig = s.refBody = 0;
-    if (ref && ref->path) {
-        s.refSig = ref->sig;
-        s.refBody = ref->body;
+    const auto takeRef = [&s](const RefFn* r) {
+        s.refSig = r->sig;
+        s.refBody = r->body;
         if (!g_red.empty() && g_red == s.key) s.refBody ^= 1;  // the red arm: a reference that cannot match
-    }
+    };
+    s.refSig = s.refBody = 0;
+    if (ref && ref->path) takeRef(ref);
     if (!cls) {
         s.outcome = (ref && !ref->path) ? Outcome::KnownGone : Outcome::Unchecked;
         // Off the reference build a class not loaded and a class gone cannot be told apart: the detail says both.
@@ -363,6 +372,7 @@ void CheckClass(RowState& s) {
     s.path = FP::PathOf(fn.Fn());
     s.sig = r.sigHash;
     s.body = r.bodyHash;
+    if (r.ok && ref && ref->path) takeRef(SameNamed(ref, r.sigHash, r.bodyHash));
     s.settled = true;
     s.detail.clear();
     if (!r.ok) {
