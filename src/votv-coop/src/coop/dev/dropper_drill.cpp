@@ -211,16 +211,21 @@ std::string DownText(const int (&a)[6]) {
     return why;
 }
 
-// The host's part of the client's words, judged as they come: a copy that is wrong fails the run at once. False while the
-// client's health is still to come back, or the verdict is said.
+// The host's part of the client's words, judged as they come: wrong droppers or hints fail the run at once. A saucer
+// seen stopped elsewhere than the host's may only have paused, so its height says INVALID. False while the client's
+// health is still to come back, or the verdict is said.
 bool DownHolds(int (&a)[6]) {
     if (!Said(Line("down "), a, 6)) {
         Invalid("the client's lines did not come whole");
         return false;
     }
     const bool run = Mode() == Arm::Run;
-    if (!(a[0] == 1 && a[1] == 0 && std::abs(a[2] - g_height) <= kSameCm && a[3] == (run ? 3 : 1) && std::abs(a[5] - a[2]) >= kMovedCm)) {
+    if (!(a[0] == 1 && a[1] == 0 && a[3] == (run ? 3 : 1))) {
         HostEnds(RV::Outcome::Fail, DownText(a));
+        return false;
+    }
+    if (!(std::abs(a[2] - g_height) <= kSameCm && std::abs(a[5] - a[2]) >= kMovedCm)) {
+        HostEnds(RV::Outcome::Invalid, DownText(a));
         return false;
     }
     if (a[4] >= static_cast<int>(kHealed) || Heard(Line("healed"))) return true;
