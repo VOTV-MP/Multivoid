@@ -28,6 +28,7 @@
 #include "coop/dev/chat_drill.h"  // [dev] OnBoot: the readers of presented frames ask for them at boot
 #include "coop/dev/show_census.h"  // [dev] OnBoot: its frame timing
 #include "coop/dev/rows_drill.h"
+#include "coop/dev/light_string_drill.h"  // [dev] OnBoot: the same
 #include "coop/dev/show_drill.h"   // [dev] OnBoot: the same
 #include "coop/dev/dev_lanes.h"  // [dev] the skin drills stage their picks before the skin is read
 #include "coop/dev/input_focus_probe.h"
@@ -716,6 +717,7 @@ void Start() {
     coop::dev::chat_drill::OnBoot();
     coop::dev::show_census::OnBoot();
     coop::dev::rows_drill::OnBoot();
+    coop::dev::light_string_drill::OnBoot();
     coop::dev::show_drill::OnBoot();
     coop::dev::nameplate_probe::OnBoot();
     coop::dev::ragdoll_body_drill::OnBoot();

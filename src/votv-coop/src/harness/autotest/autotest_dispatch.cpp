@@ -23,6 +23,7 @@
 #include "coop/dev/drive_deny_drill.h"
 #include "coop/dev/roach_drill.h"
 #include "coop/dev/build_place_drill.h"
+#include "coop/dev/light_string_drill.h"
 #include "coop/dev/npc_rest_drill.h"
 #include "coop/dev/npc_pace_drill.h"
 #include "coop/dev/quit_drill.h"
@@ -401,6 +402,9 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     }
     // A guest's walls and nails, and its lay and take-up of rugs and posters: the host leads and judges.
     SpawnIfEnum(coop::config_registry::rows::build_place_drill, "build place drill", &coop::dev::build_place_drill::Thread, role);
+    // The hung strings of lights: hung and taken down by either player, asks the host refuses, and what a joiner finds.
+    SpawnIfEnum(coop::config_registry::rows::light_string_drill, "light string drill", &coop::dev::light_string_drill::Thread,
+                role);
     SpawnIfEnum(coop::config_registry::rows::roll_drill, "roll drill", &coop::dev::roll_drill::Thread, role);
     // A password changed while the game runs: who the host admits, who stays, what the list says.
     SpawnIfRow(coop::config_registry::rows::access_drill, "access drill", &coop::dev::access_drill::Thread, role);
