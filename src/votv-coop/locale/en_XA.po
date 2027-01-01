@@ -245,6 +245,10 @@ msgid "%1$s joined the game"
 msgstr "[[%1$s joined the game]]"
 
 #, c-format
+msgid "%1$s laid out %2$d bird nests in %3$d minutes"
+msgstr "[[%1$s laid out %2$d bird nests in %3$d minutes]]"
+
+#, c-format
 msgid "%1$s left the game"
 msgstr "[[%1$s left the game]]"
 

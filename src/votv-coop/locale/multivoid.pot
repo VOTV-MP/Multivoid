@@ -300,6 +300,11 @@ msgstr ""
 msgid "%1$s joined the game"
 msgstr ""
 
+#: src/coop/moderation/host_notice.cpp
+#, c-format
+msgid "%1$s laid out %2$d bird nests in %3$d minutes"
+msgstr ""
+
 #: src/coop/dispatch/event_feed.cpp
 #, c-format
 msgid "%1$s left the game"

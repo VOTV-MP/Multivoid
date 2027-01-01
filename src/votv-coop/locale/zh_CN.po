@@ -301,6 +301,11 @@ msgstr "%1$s 写了两次：“%2$s”和“%3$s”。只有第一个有效。"
 msgid "%1$s joined the game"
 msgstr "%1$s 加入了游戏"
 
+#: src/coop/moderation/host_notice.cpp
+#, c-format
+msgid "%1$s laid out %2$d bird nests in %3$d minutes"
+msgstr "%1$s 在 %3$d 分钟内放置了 %2$d 个鸟巢"
+
 #: src/coop/dispatch/event_feed.cpp
 #, c-format
 msgid "%1$s left the game"
@@ -5716,7 +5721,7 @@ msgstr "使用游戏自带的图标。"
 
 #: include/coop/permissions/rights_lines.h
 msgid "Works only while cheats are on. The blast hurts whoever stands near."
-msgstr "仅在开启作弊时有效。爆炸会伤到站在附近的人。"
+msgstr "仅在启用作弊时有效。爆炸会伤到附近的所有人。"
 
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp src/ui/server_browser_pane.cpp
 msgid "World"

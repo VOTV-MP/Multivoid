@@ -105,6 +105,7 @@ ALLOWLIST = [
     "src/coop/interactables/world_repair.cpp",
     "src/coop/items/player_profile_notices.cpp",
     "src/coop/mod_environment/mods_notice.cpp",
+    "src/coop/moderation/host_notice.cpp",
     "src/coop/net/end_reason.cpp",
     "src/coop/notice/hint_queue.cpp",
     "src/coop/permissions/rights_told.cpp",

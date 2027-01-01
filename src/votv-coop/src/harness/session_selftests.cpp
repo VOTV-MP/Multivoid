@@ -34,6 +34,7 @@
 #include "coop/items/inventory_wire.h"
 #include "coop/items/player_profile_stream.h"
 #include "coop/moderation/ban_list.h"
+#include "coop/moderation/host_notice_core.h"
 #include "coop/moderation/mute_list.h"
 #include "coop/net/bulk/bulk_selftest.h"
 #include "coop/net/connect_history.h"
@@ -240,6 +241,8 @@ void RunAll() {
     // And the mute store: an end read wrong leaves a player silenced for good or not at all, and a file it
     // cannot read must stay as it is.
     coop::mute_list::RunSelftest();
+    // And the count behind the host's notices: a window read wrong floods the host or never tells it.
+    coop::moderation::host_notice::RunSelftest();
     // And the words a muted player is told: the message's bytes, and the edges where seconds become minutes,
     // hours and days.
     coop::mute_notice::RunSelftest();

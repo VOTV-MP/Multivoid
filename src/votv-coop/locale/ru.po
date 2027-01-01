@@ -305,6 +305,11 @@ msgstr "Настройка %1$s записана дважды: «%2$s» и «%3$
 msgid "%1$s joined the game"
 msgstr "Игрок %1$s присоединился к игре"
 
+#: src/coop/moderation/host_notice.cpp
+#, c-format
+msgid "%1$s laid out %2$d bird nests in %3$d minutes"
+msgstr "Игрок %1$s выложил птичьи гнёзда: %2$d за %3$d мин."
+
 #: src/coop/dispatch/event_feed.cpp
 #, c-format
 msgid "%1$s left the game"
@@ -5750,7 +5755,7 @@ msgstr "Со значками самой игры."
 
 #: include/coop/permissions/rights_lines.h
 msgid "Works only while cheats are on. The blast hurts whoever stands near."
-msgstr "Работает только при включённых читах. Взрыв ранит всех, кто стоит рядом."
+msgstr "Работает только при включённых читах. Удар молнии ранит всех, кто стоит рядом."
 
 #: src/coop/dev/event_trigger.cpp src/ui/host_tools/host_tools_world.cpp src/ui/server_browser_pane.cpp
 msgid "World"
