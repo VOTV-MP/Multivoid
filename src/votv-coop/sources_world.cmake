@@ -11,6 +11,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/daily_task_sync.cpp
     src/coop/world/event_box_authority.cpp
     src/coop/world/event_show_sync.cpp
+    src/coop/world/cave_rock_sync.cpp
     src/coop/world/flood_sync.cpp
     src/coop/world/soltomia_sync.cpp
     src/coop/world/cookier_sync.cpp

@@ -77,6 +77,7 @@
 #include "coop/world/flesh_rain_sync.h"
 #include "coop/world/church_state_sync.h"
 #include "coop/world/event_show_sync.h"
+#include "coop/world/cave_rock_sync.h"
 #include "coop/world/argy_spawner.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/world/story_trigger_sync.h"
@@ -318,6 +319,7 @@ void ConnectReplayForSlot(int slot) {
     coop::world_actor_sync::QueueConnectBroadcastForSlot(slot);  // existing event WorldActors -> joiner
     coop::flyover_sync::SendJoin(slot);  // the drop saucers the host has and what of them and the UFO is shown: found by the copies just sent
     coop::event_show_sync::OnPeerWorldReady(slot);  // the standing event actors read the nearest player
+    coop::cave_rock_sync::OnPeerWorldReady(slot);  // the Antibreather's cave as it stands, its spawner served again
     coop::balance_sync::SendCurrentToSlot(slot);  // host's current balance
     coop::upgrade_sync::SendCurrentToSlot(slot);  // and the upgrade levels: the joiner's save was taken at the handshake
     coop::daily_task_sync::SendCurrentToSlot(slot);  // and the daily task: a change in its load window was hashed but never sent to it

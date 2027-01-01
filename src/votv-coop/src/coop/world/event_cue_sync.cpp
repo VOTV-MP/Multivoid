@@ -39,6 +39,7 @@
 #include "coop/world/alien_dropper_sync.h"
 #include "coop/world/event_show_sync.h"
 #include "coop/world/church_state_sync.h"
+#include "coop/world/cave_rock_sync.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"
 #include "coop/world/story_trigger_sync.h"
@@ -323,6 +324,7 @@ void OnReliable(const coop::net::EventCuePayload& payload) {
     if (coop::flesh_rain_sync::OnCue(payload)) return;  // the host's flesh rain
     if (coop::alien_dropper_sync::OnCue(payload)) return;  // the horde's saucer
     if (coop::event_show_sync::OnCue(payload)) return;  // what a story event plays on the host
+    if (coop::cave_rock_sync::OnCue(payload)) return;  // the rock at the Antibreather's cave
     if (coop::church_state_sync::OnCue(payload)) return;  // the angry church's state and scream
     if (coop::skele_chair_sync::OnCue(payload)) return;  // the skeleton in the centre chair
     if (coop::wisp_zap_sync::OnCue(payload)) return;  // the Thunder Wisp's zap

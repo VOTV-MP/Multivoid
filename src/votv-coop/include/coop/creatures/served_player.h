@@ -3,8 +3,9 @@
 //
 // Such an actor's brain runs on the host alone and reads "the player" as player 0, the host. A lane that knows whom
 // it serves -- kerfus_follow, kerfur_command, walker_target (a walking mannequin), murderfur_hunt, rufus_hunt (a Rufus's
-// walk and hold), and of coop/world: madness_sync, storm_target (the outside church, for one call of its lightning roll), argy_spawner
-// (the shrimp ritual's spawner) and event_show_sync (the radar blip, the jumping alien) --
+// walk and hold), and of coop/world: storm_target (the outside church, for one call of its lightning roll), madness_sync, argy_spawner
+// (the shrimp ritual's spawner), event_show_sync (the radar blip, the jumping alien) and cave_rock_sync (the
+// Antibreather cave's spawner) --
 // records it here with the seams it reads through, and those reads answer that player's puppet: GetPlayerCharacter(0),
 // GetPlayerPawn(0), GetPlayerCameraManager(0) and lib.getMainPlayer(), told at the script-body gate (of an Omega only
 // the disc insert's, by the variable it writes); the natives by post-hooks whose source is the calling actor. Each seam

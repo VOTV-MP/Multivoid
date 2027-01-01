@@ -20,6 +20,7 @@
 #include "coop/world/event_fire_sync.h"
 #include "coop/world/event_show_sync.h"  // what a story event plays on the host, on every guest
 #include "coop/world/church_state_sync.h"  // the angry church's anger, harvests and scream
+#include "coop/world/cave_rock_sync.h"  // the rock at the Antibreather's cave
 #include "coop/world/cookier_sync.h"  // the Cookier's walk on every machine
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers on every machine
 #include "coop/world/greenfire_sync.h"  // one green fire for every player
@@ -48,6 +49,7 @@ void Install(coop::net::Session& session) {
     coop::event_fire_sync::Install(&session);  // scheduled events: the host's runEvent/runSpecialEvent watches -> EventFire; client hold + policy replay
     coop::event_show_sync::Install(&session);  // an event's sounds and shakes, played on every guest
     coop::church_state_sync::Install(&session);  // the angry church as the host has it
+    coop::cave_rock_sync::Install(&session);  // the Antibreather's cave as the host has it
     coop::event_active_sync::Install(&session);  // the host's setEvent watch: begin/end edges; the join snapshot reads the game's registry
     coop::creature_event_relay::Install(&session);  // a creature's setEvent: the host's count per creature, applied to its mirror on a client
     coop::host_event_presence::Install(&session);  // a host-only event counts on every client
@@ -79,7 +81,7 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
       coop::arir_rep_sync::Tick(); coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); coop::zero_gravity::Tick();
-      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); coop::alien_dropper_sync::Tick(); coop::madness_sync::Tick(); coop::rufus_hunt::Tick(); coop::event_show_sync::Tick(); }  // the events' lanes: the reputation's swings, the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair, the horde's saucer, the madness, the Rufus
+      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); coop::alien_dropper_sync::Tick(); coop::madness_sync::Tick(); coop::rufus_hunt::Tick(); coop::event_show_sync::Tick(); coop::cave_rock_sync::Tick(); }  // the events' lanes: the reputation's swings, the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair, the horde's saucer, the madness, the Rufus, the Antibreather's cave
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:wisp_zap_sync"};
@@ -119,6 +121,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::alien_dropper_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its standing saucer's record
     coop::event_show_sync::OnDisconnect();
     coop::church_state_sync::OnDisconnect();
+    coop::cave_rock_sync::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

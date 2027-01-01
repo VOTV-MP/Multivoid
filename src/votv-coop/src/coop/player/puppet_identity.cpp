@@ -69,6 +69,10 @@ UE_FACT_FN(kRowPuppetGruntMark, "puppet_identity", L"prop_grunt_C",
            Declared);
 UE_FACT_FN(kRowPuppetSkullzone, "puppet_identity", L"skullzone_C",
            L"BndEvt__dest_K2Node_ComponentBoundEvent_2_ComponentBeginOverlapSignature__DelegateSignature", Declared);
+// The Antibreather cave's music plays once for the first player body that walks in.
+UE_FACT_FN(kRowPuppetCaveMusic, "puppet_identity", L"antibreatherSPawner_C",
+           L"BndEvt__antibreatherSPawner_Sphere1_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
 // Not a stub: the settings apply the game calls on every actor with its int_coms interface, player bodies among them.
 UE_FACT_FN(kRowPuppetSettings, "puppet_identity", L"mainPlayer_C", L"intComs_settingsApplied", Declared);
 
@@ -110,10 +114,11 @@ const Watch kWatches[] = {
     {&kRowPuppetDreamfillDoor, kDreamfillDoor, &OnWholePre, nullptr},
     {&kRowPuppetGruntMark, kRowCount, &OnGruntPre, &OnGruntPost},
     {&kRowPuppetSkullzone, kSkullzone, &OnWholePre, nullptr},
+    {&kRowPuppetCaveMusic, kCaveMusic, &OnWholePre, nullptr},
     {&kRowPuppetSettings, kSettings, &OnSettingsPre, nullptr},
 };
 constexpr int kWatchCount = static_cast<int>(sizeof(kWatches) / sizeof(kWatches[0]));
-static_assert(kWatchCount == 18, "eighteen name watches: fifteen stubs, two runTrigger bodies, the settings apply");
+static_assert(kWatchCount == 19, "nineteen name watches: sixteen stubs, two runTrigger bodies, the settings apply");
 
 constexpr int kPiTagBase = 0x50490000;  // 'PI' and the watch's index
 
@@ -127,7 +132,7 @@ RowCounter g_counters[kRowCount] = {
     {"kelura", 0}, {"orborb", 0}, {"wellTp.begin", 0}, {"wellTp.end", 0}, {"dreamBoulder", 0}, {"mapTransition", 0},
     {"trigger.openLevel", 0}, {"trigger.spikes", 0}, {"dream_climb", 0}, {"dream_jump", 0}, {"dream_run.fin", 0},
     {"dream_run.wok", 0}, {"dreamfillDoor", 0}, {"grunt", 0}, {"shower", 0}, {"birch", 0}, {"erie", 0},
-    {"skullzone", 0}, {"settings", 0}, {"radiation", 0},
+    {"skullzone", 0}, {"settings", 0}, {"radiation", 0}, {"caveMusic", 0},
 };
 uint32_t g_logged = 0;  // a bit per row: said since the last resolve
 
