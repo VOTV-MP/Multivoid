@@ -30,6 +30,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/laptop_camera_drill_steps.cpp
     src/coop/dev/laptop_camera_drill_world.cpp
     src/coop/dev/laptop_drill.cpp
+    src/coop/dev/body_pointer_drill.cpp
     src/coop/dev/laptop_power_drill.cpp
     src/coop/dev/laptop_power_drill_arms.cpp
     src/coop/dev/laptop_power_drill_client.cpp

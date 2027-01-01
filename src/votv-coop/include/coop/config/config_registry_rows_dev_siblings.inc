@@ -412,5 +412,7 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_shrimp.inc"
 // The world speed drill and its reds: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_world_speed.inc"
+// The body pointer drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_body_pointer.inc"
 // The skull ritual drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_skullzone.inc"

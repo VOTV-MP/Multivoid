@@ -9,6 +9,7 @@
 
 #include "coop/dev/atv_riders_arm.h"
 #include "coop/dev/puppet_head_probe.h"
+#include "coop/player/body_pointer.h"
 #include "coop/player/client_model.h"
 #include "coop/player/local_body.h"
 #include "coop/player/skin_registry.h"
@@ -187,6 +188,7 @@ bool RemotePlayer::Spawn(const std::string& skinName, uint8_t peerSlot) {
         return false;
     }
     pendingSlot_ = players::kPeerIdUnknown;
+    body_pointer::OnBodyMade(spawned);
 
     // Complete the skin (the atlas texture on both body components) after both SetSkeletalMesh
     // writes, so a later mesh swap cannot reset the override; ApplySkinToBody's mesh writes are

@@ -33,6 +33,13 @@ body, and a map mesh stopped the other 26 first. A line that also asks for pawns
 is stopped by it. The host's own fallen body, a separate actor (`playerRagdoll_C`), was not
 measured `[?]`.
 
+### A click past a body
+
+A device's screen is clicked by a line from the player's camera over the Camera channel, which a player's capsule and body mesh
+stop, so a player standing between took every click. While a player is in a screen the other bodies on that machine let the line
+through, and get their own answer back at the exit, since the game's guns and beams trace the same channel
+(`coop/player/body_pointer`, its drill `coop/dev/body_pointer_drill`).
+
 ### The pose stream
 
 Each peer streams its own pose per tick as an unreliable, newest-wins message: position, yaw,
