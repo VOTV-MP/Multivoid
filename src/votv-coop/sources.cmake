@@ -147,6 +147,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/turbine_sync.cpp
     src/coop/interactables/woodchipper_sync.cpp
     src/coop/props/scoop.cpp
+    src/coop/props/item_give.cpp
     src/coop/props/bucket_pour.cpp
     src/coop/interactables/generator_sync.cpp
     src/coop/interactables/woodchipper_gate.cpp

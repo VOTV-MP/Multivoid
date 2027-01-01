@@ -24,13 +24,11 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/roster_ledger.h"
+#include "coop/props/item_give.h"        // the refused nail back
 #include "coop/props/prop_drive_host.h"  // InAHand, ClientSyncerOf
-#include "coop/props/prop_drop_intent.h"  // NoteClientKeyedDestroy
 #include "l10n/l10n.h"
 
-#include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/nail.h"
-#include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/game_thread.h"
@@ -42,7 +40,6 @@
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_component.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/votv_lib.h"
 
@@ -176,22 +173,16 @@ void Ask(const N::BuildPlaceAskPayload& p, const char* what) {
 
 bool MustAsk() { return coop::building_inert::ClientMustCancel() && !dev::RedIs(dev::Red::AskOff); }
 
-// The refused nail's item back to this player, into its inventory by the game's own verb. A full one leaves it at the
-// player's feet, its key parked, so that it crosses to the host as the player's own drop does.
+// The refused nail's item back to this player.
 void GiveNailBack(uint8_t nail) {
     const std::wstring cls = std::wstring(L"prop_") + BS::kNailClasses[nail];
-    void* const local = coop::players::Registry::Get().Local();
-    FVector at{};
-    void* const item = local && E::TryGetActorLocation(local, at) ? ue_wrap::item_spawn::Spawn(cls.c_str(), at) : nullptr;
-    if (!item) {
+    const coop::item_give::Given given = coop::item_give::ToLocalPlayer(cls.c_str());
+    if (given == coop::item_give::Given::NotMade) {
         UE_LOGW("build_place: CLIENT the refused nail's %ls could not be made -- it is lost", cls.c_str());
         return;
     }
-    const std::wstring key = ue_wrap::prop::GetInteractableKeyString(item);
-    bool taken = false;
-    const bool pocketed = E::CallPutObjectInventory2(local, item, true, taken) && taken;
-    if (!pocketed) coop::prop_drop_intent::NoteClientKeyedDestroy(key);
-    UE_LOGI("build_place: CLIENT the refused nail is back, %ls %s", cls.c_str(), pocketed ? "in the inventory" : "at the feet");
+    UE_LOGI("build_place: CLIENT the refused nail is back, %ls %s", cls.c_str(),
+            given == coop::item_give::Given::Pocketed ? "in the inventory" : "at the feet");
 }
 
 // The release's own body goes on after the cancelled call: it hides the preview and ends the tool's `editing`.
