@@ -465,7 +465,10 @@ void OnState(coop::net::Session& session, const coop::net::AlbumPayload& p, uint
         UE_LOGI("photo_album: the host's album ends at %u", g_from);
         break;
     case coop::net::AlbumOp::Anew:
-        if (!known) return;
+        if (!known) {
+            UE_LOGW("photo_album: the host's album follows, but this player's is not up -- an older save's pictures stay");
+            return;
+        }
         PA::ClearAll();
         if (!CameraPrinting()) PA::TrimTail();  // an older save may be longer than the host's album, and its end is the host's
         g_seen.assign(static_cast<size_t>(std::max(PA::Count(), 0)), 0);

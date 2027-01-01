@@ -299,8 +299,11 @@ int32_t TrimTail() {
         if (EntryAt(a.printed, i)->num > 0) keep = i + 1;
     std::vector<void*> standing;
     StandingPrints(-1, standing);
-    for (void* const p : standing)
-        if (PrintNumber(p) >= keep) keep = PrintNumber(p) + 1;
+    for (void* const p : standing) {
+        // Only a number inside the album holds an entry.
+        const int32_t n = PrintNumber(p);
+        if (n >= keep && n < a.bytes->num) keep = n + 1;
+    }
     if (keep >= a.bytes->num) return 0;
     const int32_t gone = a.bytes->num - keep;
     CutEntries(a.bytes, keep);
