@@ -7,7 +7,7 @@
 //   arm client: the client sits, becomes the syncer and fires on its copy, takes the spare and fits a held wheel, staying
 //               the syncer. It says each step once its own copy shows it, which only the host's word can do; the host then
 //               holds its own ATV and its world's wheel props against that step and says so, and the client goes on. Then
-//               the client gets out and judges two steps on its copy: wheel (it loses a wheel, the host's next block puts it
+//               the host puts a spare into its own ATV's box, which the driver's copy must show. Then the client gets out and judges two steps on its copy: wheel (it loses a wheel, the host's next block puts it
 //               back) and park (set off the parked author, it is re-placed three times and then left). It says the verdict.
 // The bounds below only say INVALID and are never waits: every phase leaves on its edge.
 
@@ -92,9 +92,18 @@ constexpr StepWant kSteps[] = {
     {"ATVEJ client knocked the wheel off", false, true, 1},
     {"ATVEJ client took the spare", false, false, 2},
     {"ATVEJ client fitted a wheel", true, false, 2},
+    {"ATVEJ client shows the host's spare", true, true, 2},   // the host's act, and no ask of the client's
 };
 constexpr int kStepCount = static_cast<int>(sizeof(kSteps) / sizeof(kSteps[0]));
+constexpr int kAskCount = kStepCount - 1;
 constexpr const char* kKeptLine = "ATVEJ host ran the three";
+
+// The host's spare: the driver's blocks go on differing from the host's copy until it is told, which the lane does at its own
+// pace (kPresenceTellMs). Three differing blocks, each more than that pace after the last counted, say that it is not.
+constexpr int  kUntoldBlocks = 3;
+constexpr auto kTellPace = std::chrono::milliseconds(1200);
+constexpr auto kNudgeEvery = std::chrono::milliseconds(300);   // the driver spends a little charge, so its idle copy sends
+constexpr float kNudge = 0.5f;
 
 // The park step: the copy set this far off its author along X, inside the band the corrector must leave after three.
 // Off by 6 it crept back under 5 against the wheels the steps before leave lying by it.
@@ -214,6 +223,9 @@ struct HostState {
     int                 baseProps = 0;    // arm client: the world's wheel props at the client's ready line
     int                 step = 0;         // arm client: the step whose line is awaited
     coop::atv_part_intent::Stats parts{}; // arm client: the part lane's counters at the ready line
+    unsigned long long  differed = 0;     // arm client: the differing blocks counted so far, since the host's own spare
+    int                 untold = 0;
+    Clock::time_point   untoldAt{};
 } g_h;
 
 void HostPhase(Arm a, HPh p, const char* name) { Enter(g_h.run, "host", a, static_cast<int>(p), name); }
@@ -225,6 +237,13 @@ void HostFail(Arm a, const std::string& what, const std::string& got, const std:
 // A bound that ran out with no event to decide on.
 void HostInvalid(Arm a, const std::string& what, const std::string& got, const std::string& want) {
     Invalid("host", a, g_h.run, what, got, want);
+}
+
+// A spare into the box of the host's own ATV, as `snap` reads it.
+bool GiveSpare(void* actor, AC::Snapshot& snap) {
+    snap.spareDur = 100.f;
+    return AC::WriteAccumulators(actor, snap) && AC::WritePresence(actor, snap.mask, true) &&
+           AC::CallVerb(actor, AC::Verb::UpdSpareTire);
 }
 
 // The client's ready line, then the arm's start: arm host waits for the idle ATV, arm client takes the counters.
@@ -246,12 +265,8 @@ void HostWait(Arm a) {
     coop::atv_host_sync::PublishIfChanged(kKey, t.actor, was);
     AC::Snapshot snap;
     if (!AC::Read(t.actor, snap)) return HostFail(a, "the ATV's condition does not read", "no read", "a read");
-    if (!snap.hasSpare) {   // the arm needs a spare to take
-        snap.spareDur = 100.f;
-        if (!AC::WriteAccumulators(t.actor, snap) || !AC::WritePresence(t.actor, snap.mask, true) ||
-            !AC::CallVerb(t.actor, AC::Verb::UpdSpareTire))
-            return HostFail(a, "the ATV could not be given a spare", "not written", "spare 1");
-    }
+    if (!snap.hasSpare && !GiveSpare(t.actor, snap))   // the arm needs a spare to take
+        return HostFail(a, "the ATV could not be given a spare", "not written", "spare 1");
     h.baseProps = WheelProps();
     h.parts = coop::atv_part_intent::GetStats();
     h.run.from = Clock::now();
@@ -301,12 +316,43 @@ void HostSeated(Arm a, const TableView& t) {
     HostInvalid(a, "the table never named the client occupant and syncer", got, "occupant 1 syncer 1");
 }
 
+// arm client, the host's own spare: whether the driver's blocks differed once too often since.
+bool Untold() {
+    HostState& h = g_h;
+    const unsigned long long n = CS::ReadCounters().presenceSkippedDiffering;
+    if (n == h.differed || Clock::now() - h.untoldAt < kTellPace) return false;
+    h.differed = n;
+    h.untoldAt = Clock::now();
+    return ++h.untold >= kUntoldBlocks;
+}
+
+// arm client, the three asks ran: what they left on the host's copy, and one run for each ask.
+bool AsksHeld(Arm a, const TableView& t) {
+    AC::Snapshot s;
+    if (!AC::Read(t.actor, s) || s.dur[kWheel] < kFitDurability - 1.f || s.dur[kWheel] > kFitDurability + 0.1f)
+        return HostFail(a, "the socket does not hold the fitted wheel's durability", std::to_string(s.dur[kWheel]),
+                        std::to_string(kFitDurability)), false;
+    const float charge = ue_wrap::atv::GetBattery(t.actor);
+    if (charge > kCharge - kSpent + 0.2f || charge < kCharge - 2.f * kSpent)
+        return HostFail(a, "the host's copy did not take the charge the driver's copy spent", std::to_string(charge),
+                        std::to_string(kCharge - kSpent)), false;
+    const auto st = coop::atv_part_intent::GetStats();
+    const uint64_t ran = st.ran - g_h.parts.ran, refused = st.refused - g_h.parts.refused;
+    if (ran != kAskCount || refused != 0)
+        return HostFail(a, "the host did not run each ask once", "ran " + Plus(ran) + " refused " + Plus(refused),
+                        "ran +3 refused +0"), false;
+    UE_LOGI("[ATV-EJECT-DRILL] host arm=client the asks left durability %.1f, charge %.1f", s.dur[kWheel], charge);
+    return true;
+}
+
 // arm client: at each line of the client the host's ATV and world stand as the step wants, the client still the syncer. The
 // client's copy shows a step only by the host's word, so the host's own is there before the line and a miss is no wait.
 void HostJudgeClient(Arm a, const TableView& t) {
     HostState& h = g_h;
     const StepWant& w = kSteps[h.step];
     if (!DC::PollDue() || !DC::ChatHasLive(w.line)) {
+        if (h.step == kAskCount && Untold())
+            return HostFail(a, "the driver is not told of the host's own spare", "its blocks go on differing", w.line);
         if (Past(h.run.at, kSeatBound)) HostInvalid(a, "the client never said its step", "no line", w.line);
         return;
     }
@@ -316,28 +362,22 @@ void HostJudgeClient(Arm a, const TableView& t) {
     if (t.syncerSlot != kSlot)
         return HostInvalid(a, "the client no longer synced the ATV", "syncer " + std::to_string(t.syncerSlot), "syncer 1");
     UE_LOGI("[ATV-EJECT-DRILL] host arm=client step %d stands: %s", h.step + 1, got.c_str());
-    DC::Say(HeldLine(h.step));
-    if (++h.step < kStepCount) {
-        h.run.at = Clock::now();
+    if (h.step + 1 == kStepCount) {
+        Pass("host", a, h.run, got);
+        DC::Say(kKeptLine);
         return;
     }
-    AC::Snapshot s;
-    if (!AC::Read(t.actor, s) || s.dur[kWheel] < kFitDurability - 1.f || s.dur[kWheel] > kFitDurability + 0.1f)
-        return HostFail(a, "the socket does not hold the fitted wheel's durability", std::to_string(s.dur[kWheel]),
-                        std::to_string(kFitDurability));
-    const float charge = ue_wrap::atv::GetBattery(t.actor);
-    if (charge > kCharge - kSpent + 0.2f || charge < kCharge - 2.f * kSpent)
-        return HostFail(a, "the host's copy did not take the charge the driver's copy spent", std::to_string(charge),
-                        std::to_string(kCharge - kSpent));
-    const auto st = coop::atv_part_intent::GetStats();
-    const uint64_t ran = st.ran - h.parts.ran, refused = st.refused - h.parts.refused;
-    if (ran != kStepCount || refused != 0)
-        return HostFail(a, "the host did not run each ask once", "ran " + Plus(ran) + " refused " + Plus(refused),
-                        "ran +3 refused +0");
-    char nums[96];
-    std::snprintf(nums, sizeof(nums), "%s, durability %.1f, charge %.1f", got.c_str(), s.dur[kWheel], charge);
-    Pass("host", a, h.run, nums);
-    DC::Say(kKeptLine);
+    if (h.step + 1 == kAskCount) {
+        AC::Snapshot s;
+        if (!AsksHeld(a, t)) return;
+        if (!AC::Read(t.actor, s) || !GiveSpare(t.actor, s))
+            return HostInvalid(a, "the host's own ATV could not be given a spare", "not written", "spare 1");
+        h.differed = CS::ReadCounters().presenceSkippedDiffering;
+        h.untoldAt = Clock::now();
+    }
+    DC::Say(HeldLine(h.step));
+    ++h.step;
+    h.run.at = Clock::now();
 }
 
 void HostTick(coop::net::Session* s, Arm a) {
@@ -374,7 +414,7 @@ struct ClientState {
     uint8_t                                         before = 0;
     int                                             baseProps = 0;   // arm client: wheel props at the ready line
     int                                             step = 0;        // arm client: the step awaited on this copy
-    Clock::time_point                               readyAt{};
+    Clock::time_point                               readyAt{}, nudgedAt{};
     std::shared_ptr<coop::director::BackgroundWalk> walk;
     atv_seat::SitTry                                sit;
     uint64_t                                        appliedAtLeave = 0;   // the blocks applied at the get-out, then at the loss
@@ -502,6 +542,10 @@ void ClientJudgeClient(Arm a, const TableView& t) {
     const StepWant& w = kSteps[c.step];
     std::string got;
     if (!Stands(t.actor, w, c.baseProps, &got)) {
+        if (c.step == kAskCount && Clock::now() - c.nudgedAt >= kNudgeEvery) {
+            c.nudgedAt = Clock::now();
+            ue_wrap::atv::SetBattery(t.actor, ue_wrap::atv::GetBattery(t.actor) - kNudge);
+        }
         if (Past(c.run.at, kFailBound)) ClientInvalid(a, "this copy never stood as its act leaves it", got, Wanted(w));
         return;
     }
@@ -519,6 +563,7 @@ void ClientTold(Arm a, const TableView& t, void* player) {
         if (Past(c.run.at, kFailBound)) ClientInvalid(a, "the host never held the step", "no line", held);
         return;
     }
+    if (c.step == kAskCount) return ClientPhase(a, CPh::Judge, kSteps[kAskCount].line);
     if (c.step == 1) {
         if (!TakeSpare(player, t.actor)) return ClientFail(a, "the spare's take did not run", "no call", "called");
         return ClientPhase(a, CPh::Judge, kSteps[1].line);

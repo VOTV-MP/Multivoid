@@ -86,13 +86,13 @@ CFG_ENUM(atv_eject_drill, "atv_eject_drill", "dev", "off", "off|host|client",
     "Drill, the ATV lane's wheel presence; set on BOTH peers, on a fresh host world. host: the host knocks a rear wheel "
     "off its own idle ATV with the game's own damage path, and the client's copy must lose that wheel once. client: the "
     "client walks to the ATV with the director, sits and, driving it, knocks the wheel off its copy, takes the spare and fits "
-    "a held wheel; after each step both peers must hold the same wheels on the ATV and in the world. Then the client gets "
-    "out: a wheel its copy alone loses must come back with the host's next block, and its copy, set 8 cm off the parked "
+    "a held wheel; after each step both peers must hold the same wheels on the ATV and in the world. Then the host puts "
+    "a spare into its own ATV's box, which the driver's copy must show. Then the client gets out: a wheel its copy alone loses must come back with the host's next block, and its copy, set 8 cm off the parked "
     "author, must be re-placed three times and then left (rig: VERDICT atv-eject-drill). Only the client in slot 1 acts.")
 CFG_FLAG(atv_eject_red, "atv_eject_red", "dev", false, "VOTVCOOP_ATV_EJECT_RED",
     "Developer red arm: never set. The receiving copy inverts its wheel presence rule (the host's own presence is "
     "skipped, a client syncer's is consumed), so arm host of the ATV eject drill must fail. Arm client's reds are "
-    "atv_part_red=cancel_off and atv_eject_after_red on the client.")
+    "atv_part_red=cancel_off and atv_eject_after_red on the client and atv_part_red=tell_off on the host.")
 CFG_ENUM(atv_eject_after_red, "atv_eject_after_red", "dev", "off", "off|copy|limit|both", "VOTVCOOP_ATV_EJECT_AFTER_RED",
     "Developer red of the ATV eject drill's steps after the eject (arm client, set on the CLIENT): never set. copy: an "
     "applied wheel presence is held against the last expressed block alone, not against the copy, so a wheel the client's "
@@ -172,7 +172,7 @@ CFG_ENUM(atv_part_red, "atv_part_red", "dev", "off", "off|cancel_off|tool_judge_
     "wrench's last step runs on the client's own copy and the part drill's first leg must FAIL (no ask was made). "
     "tool_judge_off (HOST): an unbolt is not judged against the tool the sender's hand holds, so the drill's "
     "empty-hand unbolt must FAIL (the host ran it). tell_off (HOST): a driver whose wheels or spare differ from the "
-    "host's is not told.")
+    "host's is not told, so arm client of the ATV eject drill must FAIL at the host's own spare.")
 CFG_ENUM(atv_cut_drill, "atv_cut_drill", "dev", "off", "off|green|keep_speed|axle_wheels|axle_loose|axle_rest|slow_nudge|crawl_off", "VOTVCOOP_ATV_CUT_DRILL",
     "Drill (set on BOTH peers, with an absolute VOTVCOOP_CAN_DIR). The host parks the ATV of its save. The client logs how its "
     "parked copy lies, moves it aside, and the corrector's re-place must not drop its body; then it turns and throws it with its rear "

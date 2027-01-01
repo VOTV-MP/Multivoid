@@ -136,8 +136,8 @@ counters (ran 3, refused 2, refunded 0). Reds, each failing at its own leg: `atv
 `[?]` built on this tree, not yet run; the spare's stow and the reach have no leg. The spare's take and a fit while a
 client syncs the ATV are arm client of `coop/dev/atv_eject_drill` (`VOTVCOOP_ATV_EJECT_DRILL=client`, both peers): the
 driver knocks a wheel off, takes the spare and fits a wheel, and after each step both peers must hold the same wheels on the
-ATV and in the world; its red is `VOTVCOOP_ATV_PART_RED=cancel_off`. `[V]` run on two peers, the red failing at the first
-step with the wheel on the host's ATV and on the client's ground; what a third peer sees meanwhile is `[?]`, not run.
+ATV and in the world; then the host puts a spare into its own ATV's box, which the driver must be told. Its reds are
+`VOTVCOOP_ATV_PART_RED=cancel_off` on the client and `tell_off` on the host. What a third peer sees meanwhile is `[?]`, not run.
 
 ### What the host owns beyond the rig
 
