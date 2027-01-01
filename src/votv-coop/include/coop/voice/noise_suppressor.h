@@ -8,11 +8,25 @@
 
 #include <cstddef>
 #include <cstdint>
+#include <xmmintrin.h>
 
 struct DenoiseState;
 struct RNNModel;
 
 namespace coop::voice {
+
+// Exact silence (a muted headset) leaves a recursive filter on denormal numbers, which are many times slower to compute with:
+// while one of these lives they are taken as zero, and the thread gets its own mode back after.
+class DenormalsAreZero {
+public:
+    DenormalsAreZero() : was_(_mm_getcsr()) { _mm_setcsr(was_ | 0x8040); }
+    ~DenormalsAreZero() { _mm_setcsr(was_); }
+    DenormalsAreZero(const DenormalsAreZero&) = delete;
+    DenormalsAreZero& operator=(const DenormalsAreZero&) = delete;
+
+private:
+    unsigned was_;
+};
 
 class NoiseSuppressor {
 public:

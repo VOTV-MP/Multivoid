@@ -1,5 +1,6 @@
-// coop/dev/ask_stuck_drill_world.cpp -- what the ask-stuck drill puts into the world and presses there, and the things it
-// has the guest watch while a cause is held: a chat line and a light switch's group.
+// coop/dev/ask_stuck_drill_world.cpp -- what the ask-stuck drill puts into the world and presses there, the saved
+// signals, mails and save it has the game make, and the things it has the guest watch while a cause is held: a chat
+// line and a light switch's group.
 
 #include "ask_stuck_drill_detail.h"
 
@@ -15,14 +16,19 @@
 #include "coop/props/container_contents_sync.h"
 #include "coop/props/prop_element_tracker.h"  // the tracked keys
 
+#include "ue_wrap/actors/inventory.h"  // the live save object
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/desk/saved_signals.h"
+#include "ue_wrap/desk/signal_dynamic.h"
 #include "ue_wrap/devices/lightswitch.h"
+#include "ue_wrap/world/email.h"
 
 #include <cmath>
+#include <cwchar>
 #include <string>
 #include <string_view>
 #include <vector>
@@ -45,6 +51,21 @@ constexpr float kFloorDownCm = 400.f;   // how far under the guest's middle the 
 constexpr float kMinColumnCm = 20.f;    // a floor nearer than this to the column's start is inside geometry
 constexpr float kDropCm = 40.f;         // above the floor, so the prop settles
 constexpr std::string_view kChatMark = "[ask-stuck drill]";
+constexpr std::wstring_view kRowMark = L"askstuck_pause_";  // the drill's saved signals and mails: this, then n
+
+std::wstring RowName(int n) { return std::wstring(kRowMark) + std::to_wstring(n); }
+
+// The saved signal's name or the mail's topic at `index`, empty when unread.
+std::wstring NameAt(bool mail, int32_t index) {
+    if (mail) {
+        ue_wrap::email::Row row;
+        return ue_wrap::email::ReadRow(index, row) ? row.topic : std::wstring();
+    }
+    ue_wrap::signal_dynamic::Row row;
+    return ue_wrap::saved_signals::ReadRow(index, row) ? row.name : std::wstring();
+}
+
+int32_t RowCount(bool mail) { return mail ? ue_wrap::email::EmailCount() : ue_wrap::saved_signals::Count(); }
 
 // The point `aside` cm off the line from the guest to the host, kAheadCm along it from the guest: the guest takes, and
 // on a loaded save the host stands at its bed, the guest at the gate, so the middle between them is no one's reach.
@@ -210,6 +231,75 @@ bool ChatHere() {
         if (row.line.find(kChatMark) != std::string_view::npos) here = true;
     });
     return here;
+}
+
+const char* MakeSignal(int n) { return MakeSignalNamed(RowName(n)); }
+
+const char* MakeMail(int n) { return MakeMailNamed(RowName(n)); }
+
+bool DeleteRow(bool mail, int n) { return DeleteNamed(mail, RowName(n)); }
+
+const char* MakeSignalNamed(const std::wstring& name) {
+    namespace SS = ue_wrap::saved_signals;
+    if (!SS::EnsureResolved()) return "the saved-signal verbs are not resolved";
+    ue_wrap::signal_dynamic::Row row;
+    if (!SS::FirstOrdinarySignalName(row.signal)) return "no ordinary signal name to make a row of";
+    row.name = row.id = name;
+    row.level = 2;
+    row.size = row.decoded = 10.f;
+    row.date = 1;   // fixed: at the epoch the game would stamp the time, and one name would not be one content
+    row.hasData = true;
+    const ue_wrap::RowApply r = SS::ApplySaveSignal(row);
+    return r.result == ue_wrap::RowApplyResult::Applied ? nullptr : r.why;
+}
+
+const char* MakeMailNamed(const std::wstring& name) {
+    if (!ue_wrap::email::EnsureResolved()) return "the email verbs are not resolved";
+    ue_wrap::email::Row row;
+    row.topic = name;
+    row.text = L"ask-stuck drill";
+    const ue_wrap::RowApply r = ue_wrap::email::AddEmail(row);
+    return r.result == ue_wrap::RowApplyResult::Applied ? nullptr : r.why;
+}
+
+bool DeleteNamed(bool mail, const std::wstring& name) {
+    const int32_t count = RowCount(mail);
+    for (int32_t i = 0; i < count; ++i) {
+        if (NameAt(mail, i) != name) continue;
+        return mail ? ue_wrap::email::DelEmail(i) : ue_wrap::saved_signals::DeleteSignal(i);
+    }
+    return false;
+}
+
+size_t RowsHere(bool mail, std::vector<int>& byN) {
+    for (int& c : byN) c = 0;
+    size_t all = 0;
+    const int32_t count = RowCount(mail);
+    for (int32_t i = 0; i < count; ++i) {
+        const std::wstring name = NameAt(mail, i);
+        if (name.compare(0, kRowMark.size(), kRowMark) != 0) continue;
+        ++all;
+        const unsigned long n = std::wcstoul(name.c_str() + kRowMark.size(), nullptr, 10);
+        if (n < byN.size()) ++byN[n];
+    }
+    return all;
+}
+
+void NamesHere(bool mail, std::vector<std::wstring>& out) {
+    out.clear();
+    const int32_t count = RowCount(mail);
+    for (int32_t i = 0; i < count; ++i) out.push_back(NameAt(mail, i));
+}
+
+bool SaveHostWorld() {
+    void* const slot = ue_wrap::inventory::ResolveSaveSlot();
+    void* const fn = slot ? R::FindFunction(R::ClassOf(slot), L"save") : nullptr;
+    if (!fn) return false;
+    ue_wrap::ParamFrame f(fn);
+    f.Set<bool>(L"quicksave", false);
+    f.Set<bool>(L"overwriteSubsave", true);   // with quicksave false: the loaded slot as named
+    f.Set<bool>(L"isForcedSave", true);
+    return f.valid() && ue_wrap::Call(slot, f);
 }
 
 }  // namespace coop::dev::ask_stuck_drill::detail

@@ -6,7 +6,6 @@
 
 #pragma once
 
-#include "coop/net/apply_pause.h"          // which receive lanes hold the receive loop paused
 #include "coop/net/eid_pose_lane.h"        // the trash-carry and driven-prop pose lanes
 #include "coop/net/end_reason.h"           // the code a close carries to the peer
 #include "coop/net/link_kind.h"            // how a player's traffic reaches the session
@@ -234,12 +233,10 @@ public:
     // thread. `skipSlot` leaves a slot out, as SendReliable's does: one gate for both.
     bool AnyWorldReadyPeer(int skipSlot = -1) const;
 
-    // A receive lane parked at its flood bound pauses this session's receive loop, keyed by the kind it
-    // parks (coop/net/apply_pause.h); true when the call changed it. Set on the game thread.
-    bool SetApplyPause(ReliableKind kind, bool on) { return applyPause_.Set(kind, on); }
-    bool ApplyPausedBy(ReliableKind kind) const { return applyPause_.Has(kind); }
-    bool ApplyPaused() const { return applyPause_.Any(); }
-    uint64_t ApplyPauseRaises() const { return applyPause_.Raises(); }
+    // Host: a reliable to every peer the relay would forward its kind to (session_relay.cpp), one that has
+    // announced but is not yet marked world-ready included: what follows a relayed line goes where it went.
+    // Not for a paced kind. Game thread.
+    void SendReliableWhereRelayed(ReliableKind kind, const void* payload, int len);
 
     // Game thread: pop one delivered reliable message (a FIFO of arrivals across peers).
     bool TryGetReliable(ReliableMessage& out);
@@ -257,7 +254,7 @@ public:
     int  SendIntervalMs() const;  // between two samples of a stream
 
     // One received voice frame. A per-sender FIFO, not newest-wins: ordering and loss live in the
-    // payload's voice seq. senderSlot is the relay-rewritten origin.
+    // payload's voice seq. senderSlot is the relay-rewritten origin; the frame's flags say which voice.
     struct VoiceFrameMsg {
         int8_t senderSlot = -1;
         VoiceFramePayload frame{};
@@ -409,6 +406,9 @@ private:
     bool StartP2P(bool relayOnly);  // rungs 1-3: signaling + CreateListenSocketP2P / Connect
 
     void NetThread();
+    // The send behind SendReliableToSlot's gate, which SendReliableWhereRelayed's own gate leads to as well.
+    bool SendReliableOnConn_(int peerSlot, uint32_t hConn, ReliableKind kind, const void* payload, int len,
+                             uint8_t senderSlot);
     // The paced path's two refusals (the send buffer's headroom, the time bound), each counted when it refuses:
     // TrySendReliableToSlot's and the bulk sender's pre-copy test both ask it. `totalBytes` is the whole message.
     bool AdmitsPaced_(int peerSlot, int totalBytes);
@@ -717,22 +717,20 @@ private:
     // the net-diag block; net thread only.
     std::atomic<uint32_t> reliableInboxPeak_{0};
 
-    // The voice inbox: per-slot fixed rings (no net-thread allocation, per-sender fairness),
-    // drop-oldest on overflow; head/tail are monotonic, tail - head <= kVoiceRingPerSlot.
+    // The voice inbox: two fixed rings a sender, the mouth's and the toy's (no net-thread allocation, per-sender
+    // fairness), drop-oldest on overflow; head/tail are monotonic, tail - head <= kVoiceRingPerSlot.
     struct VoiceSlotRing {
         VoiceFrameMsg ring[kVoiceRingPerSlot];
         uint32_t head = 0, tail = 0;
     };
     std::mutex voiceInboxMutex_;
-    VoiceSlotRing voiceRings_[kMaxPeers];
+    VoiceSlotRing voiceRings_[2 * kMaxPeers];  // [slot] the mouth's, [kMaxPeers + slot] the toy's
     RadioRelay radioRelay_;
 
     struct BulkHub;  // the bulk transfer's worker, receiver and sender across Start and Stop (session_bulk.h)
     std::unique_ptr<BulkHub> bulk_;
     // Per-slot world-ready flags (see MarkSlotWorldReady).
     std::array<std::atomic<bool>, kMaxPeers> slotWorldReady_{};
-    // The receive lanes holding the receive loop paused (see SetApplyPause); reset by Start.
-    ApplyPauseSet applyPause_;
     // The receive edge's refusals of a kind no client may author (client_authorship.h): the first of each value
     // in a session said with its number, the rest summed. Net thread; reset by the stop, after the join.
     std::array<bool, kReliableKindSpace> saidHostKind_{};

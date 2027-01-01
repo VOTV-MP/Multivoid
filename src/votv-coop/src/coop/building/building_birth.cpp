@@ -3,9 +3,10 @@
 #include "coop/building/building_birth.h"
 
 #include "coop/building/building_enrol.h"
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/building/building_nail.h"
 #include "coop/building/building_watch.h"
+#include "coop/building/laid_candle.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
 #include "coop/element/registry.h"
@@ -49,6 +50,8 @@ UE_FACT_FN(kRowOverlap, "building_birth", L"customWall_unfinished_C", L"BndEvt__
 UE_FACT_FN(kRowPicker, "building_birth", L"poster_C", L"intComs_texturePickerApply", Declared);
 UE_FACT_FN(kRowPosterAction, "building_birth", L"poster_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowRugPicker, "building_birth", L"rug_C", L"intComs_texturePickerApply", Declared);
+UE_FACT_FN(kRowCandleIgnite, "building_birth", L"candle_C", L"ignite", Declared);
+UE_FACT_FN(kRowCandleAttempt, "building_birth", L"candle_C", L"attemptIgnite", Declared);
 
 constexpr int kTagDamage = 0x42424430;  // 'BBD0'
 constexpr int kTagFix = 0x42424431;
@@ -56,6 +59,8 @@ constexpr int kTagOverlap = 0x42424432;
 constexpr int kTagPicker = 0x42424433;
 constexpr int kTagAction = 0x42424434;
 constexpr int kTagRugPicker = 0x42424435;
+constexpr int kTagCandleIgnite = 0x42424436;
+constexpr int kTagCandleAttempt = 0x42424437;
 constexpr uint8_t kActionPicker = 4;  // the poster's change action: it opens the picker
 
 constexpr size_t kPerTick = 8;        // births, and states, sent in one tick
@@ -112,6 +117,21 @@ void OnPosterActionPost(const SG::Call& c) {
     if (off >= 0 && c.locals && c.locals[off] == kActionPicker) MarkChanged(c.object, false);
 }
 
+// A candle lit, or its burn time put up: `attemptIgnite` sets it to 1800 s and `ignite` raises it to the flame's fuel. A flame
+// that stands beside a candle calls the first every tick, which only holds the time where it is: no change worth a send.
+constexpr float kCandleGrewS = 1.f;
+void* g_candle = nullptr;  // the candle whose body is about to run, by address alone, and its time then
+float g_candleTime = 0.f;
+SG::Verdict OnCandleLightPre(const SG::Call& c) {
+    g_candle = c.object;
+    g_candleTime = coop::laid_candle::TimeOf(c.object);
+    return SG::Verdict::Run;
+}
+void OnCandleLightPost(const SG::Call& c) {
+    if (c.object && c.object == g_candle && coop::laid_candle::TimeOf(c.object) > g_candleTime + kCandleGrewS)
+        MarkChanged(c.object, false);
+}
+
 BW::Row g_rows[] = {
     {&kRowDamage, kTagDamage, nullptr, &OnDamagePost},
     {&kRowFix, kTagFix, nullptr, &OnFixPost},
@@ -119,11 +139,13 @@ BW::Row g_rows[] = {
     {&kRowPicker, kTagPicker, nullptr, &OnPickerPost},
     {&kRowPosterAction, kTagAction, nullptr, &OnPosterActionPost},
     {&kRowRugPicker, kTagRugPicker, nullptr, &OnPickerPost},
+    {&kRowCandleIgnite, kTagCandleIgnite, &OnCandleLightPre, &OnCandleLightPost},
+    {&kRowCandleAttempt, kTagCandleAttempt, &OnCandleLightPre, &OnCandleLightPost},
 };
 BW::Set g_set{g_rows, sizeof(g_rows) / sizeof(g_rows[0]), "building_birth"};
 
 void OnBirth(void* actor) {
-    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    if (!actor || !coop::building_session::ActiveSession(N::Role::Host)) return;
     Enqueue(g_births, actor, false);
 }
 
@@ -331,7 +353,7 @@ bool IsFamilyPiece(void* cls) {
 }
 
 void MarkChanged(void* actor, bool damaged) {
-    if (!actor || !coop::building_lifecycle::ActiveSession(N::Role::Host)) return;
+    if (!actor || !coop::building_session::ActiveSession(N::Role::Host)) return;
     if (!IsFamilyPiece(R::ClassOf(actor))) return;
     Enqueue(g_dirty, actor, damaged);
 }
@@ -343,7 +365,7 @@ void Install() {
 
 void OnPieceEnd(const coop::element::death_seam::Death& death) {
     if (death.mirror || death.streamedOut) return;  // a stream-out comes back as a new actor: nothing is said of it
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s) return;
     const coop::element::Building* row = coop::element::BuildingMirrors().Get(death.eid);
     if (!row || !BS::IsFamilyName(Widen(row->GetTypeName())) || !s->AnyWorldReadyPeer()) return;
@@ -397,7 +419,7 @@ namespace dev {
 SentFn& SentHook() { return g_sentHook; }
 
 bool SendMark(uint32_t eid, const coop::building_state::Mark& mark) {
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s || BSD::CurrentArm() == BSD::Arm::Off) return false;
     std::vector<uint8_t> blob;
     if (!BS::EncodeMark(eid, mark, blob)) return false;
@@ -405,7 +427,7 @@ bool SendMark(uint32_t eid, const coop::building_state::Mark& mark) {
 }
 
 bool SendNailMark(const coop::building_state::NailMark& mark) {
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s || BSD::CurrentArm() == BSD::Arm::Off) return false;
     std::vector<uint8_t> blob;
     if (!BS::EncodeNailMark(mark, blob)) return false;

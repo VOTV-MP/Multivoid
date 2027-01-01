@@ -61,8 +61,8 @@ const char* PhaseName(Phase p) {
 
 // What the judge counted at the go.
 struct Base {
-    coop::voice::SlotCounts counts;
-    VE::SlotStatus status;
+    coop::voice::ChannelCounts counts;
+    VE::ChannelStatus status;
     uint32_t dropped = 0;
     bool engine = false;   // voice.through_game was on: the engine voice's counts judge too
 };
@@ -74,7 +74,7 @@ struct State {
     uint32_t base = 0;         // the marker count when the arm began
     bool rangeSet = false;
     bool fired = false, scraped = false;
-    coop::voice::SlotCounts seen;   // the client judge's last logged counts
+    coop::voice::ChannelCounts seen;   // the client judge's last logged counts
     uint64_t refusedBase = 0;  // the SAT lane's host refusals when the console line was typed
     bool muteLeg = false;      // radio: the second burst, with the speaker muted for me, is running
     bool volumeSet = false;    // the speaker's volume is the arm's, to be reset
@@ -118,7 +118,7 @@ namespace {
 Base Snapshot(coop::net::Session& session, int slot) {
     Base b;
     b.counts = VC::DrillCountsOf(slot);
-    b.status = VE::StatusOf(slot);
+    b.status = VE::StatusOf(coop::voice::MouthOf(slot));
     b.dropped = session.RadioRelayState().Dropped();
     b.engine = VC::ThroughGame();
     return b;
@@ -133,11 +133,11 @@ bool JamArm() {
 
 // One tick of the judge, for the speaker `slot`'s frames since `b`. hostSide: this peer is the host, which also counts its own drops.
 void JudgeTick(coop::net::Session& session, int slot, const Base& b, bool hostSide) {
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(slot);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(slot);
     const uint64_t radio = c.radioFrames - b.counts.radioFrames;
     const uint64_t other = c.otherFrames - b.counts.otherFrames;
     const uint64_t stops = c.stops - b.counts.stops;
-    const VE::SlotStatus st = VE::StatusOf(slot);
+    const VE::ChannelStatus st = VE::StatusOf(coop::voice::MouthOf(slot));
     const uint64_t radioApp = st.radioFrames - b.status.radioFrames;
     const uint64_t positionalApp = (st.framesAppended - b.status.framesAppended) - radioApp;
     const uint32_t drops = session.RadioRelayState().Dropped() - b.dropped;
@@ -442,7 +442,7 @@ void RadioClientTick(coop::net::Session& session) {
     }
     if (g.phase != Phase::Judge) return;
     // The judge's own view, said on every change: what it has counted of the host's voice since it armed.
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(0);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(0);
     if (c.radioFrames != g.seen.radioFrames || c.otherFrames != g.seen.otherFrames || c.stops != g.seen.stops) {
         g.seen = c;
         Info("the host's voice here since the arm: %llu radio frames, %llu other, %llu stop markers",

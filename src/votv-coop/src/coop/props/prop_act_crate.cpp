@@ -9,9 +9,14 @@
 // So a client's press is split: its 2269 is cancelled at the gate and the host is asked to run 1955 (Apply::HostRun), and the stub's
 // POST then runs 2216 on the copy, the presser's leg being the client's. The alarm is the host's state (kind 11, one byte): the host's POST
 // on the graph tells it, and a copy takes it through the cue the game's own entries drive, never the alarm body.
+// The press's sparks (sparksH_cue) are the presser's leg's, so only the presser heard them: the host sparks its own copy when it runs a
+// client's alarm, and a copy taking the host's alarm live sparks unless this player pressed that crate in the last five seconds.
 // Prior art for the shape: Ghezra/Multivoid's alarm lane (#313), which re-implemented the alarm by hand.
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/element.h"
+#include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/prop_act_families.h"
@@ -28,8 +33,10 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 
+#include <algorithm>
 #include <cstdint>
 #include <optional>
+#include <vector>
 
 namespace coop::prop_act_crate {
 namespace {
@@ -63,7 +70,7 @@ constexpr const char* kDead = "a client's press of an arir crate runs its own al
 constexpr const char* kActionDead = "a client's press of an arir crate runs no user leg: its sparks, jerk and punch are lost";
 
 R::BoolOffset s_alarm(L"alarm");
-R::InstanceOffset s_cue(L"arirCrateAlarm"), s_stop(L"arirCrateAlarm_s");
+R::InstanceOffset s_cue(L"arirCrateAlarm"), s_stop(L"arirCrateAlarm_s"), s_sparks(L"sparksH_cue");
 
 sg::EntryReader g_graphEntry;
 int32_t g_depthEntry[kMaxDepth] = {};   // the entry of the graph call open at each nesting depth, which its POST reads
@@ -92,6 +99,46 @@ void* ComponentOf(void* o, R::InstanceOffset& f) {
     return v && R::IsLive(v) ? v : nullptr;
 }
 
+// The crates this player pressed lately: the press's own leg sparked the copy, so the host's alarm, a round trip later, does not.
+constexpr uint64_t kOwnSparkMs = 5000;
+struct Pressed {
+    ue_wrap::CachedObjRef crate;
+    uint64_t atMs = 0;
+};
+std::vector<Pressed> g_pressed;
+
+void NotePressed(void* crate) {
+    const uint64_t now = N::NowMs();
+    std::erase_if(g_pressed, [now](const Pressed& p) { return now - p.atMs >= kOwnSparkMs; });
+    Pressed p;
+    p.crate.Set(crate);
+    p.atMs = now;
+    g_pressed.push_back(std::move(p));
+}
+
+bool PressedLately(void* crate) {
+    const uint64_t now = N::NowMs();
+    return std::any_of(g_pressed.begin(), g_pressed.end(),
+                       [&](const Pressed& p) { return p.crate.Get() == crate && now - p.atMs < kOwnSparkMs; });
+}
+
+// The press's sparks on `crate`, unless they play already (the presser's own leg on its copy) or `off` (a drill's red) holds.
+bool Spark(void* crate, bool off) {
+    void* const sparks = off ? nullptr : ComponentOf(crate, s_sparks);
+    bool active = false;
+    return sparks && CC::IsActive(sparks, active) && !active && CC::Activate(sparks);
+}
+
+bool HostSparksOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_crate_host_sparks_off);
+    return s;
+}
+
+bool CopySparksOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::prop_act_crate_copy_sparks_off);
+    return s;
+}
+
 // ---- the state ----
 
 bool Read(void* prop, uint8_t* buf, uint8_t& len) {
@@ -105,6 +152,7 @@ bool Read(void* prop, uint8_t* buf, uint8_t& len) {
 // CLIENT: the host's alarm onto this copy, on a transition of the copy's own `alarm` only: a refusal's repeat of the state arrives as a
 // live write too. 0 -> 1 turns the cue on (entry 1863's own call); 1 -> 0 turns it off and plays the stop sound (entry 15's own calls),
 // a joiner's snapshot without the sound. The flag is written once the calls landed, so a write that did not land is retried whole.
+// A live 0 -> 1 also sparks the copy, as the press does on the presser's.
 bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     bool cur = false;
     if (len != 1 || !FlagOf(prop, cur)) return false;
@@ -116,6 +164,10 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
     bool ok = want ? CC::Activate(cue) : CC::CallParamlessNamed(cue, L"Deactivate");
     if (stop) ok = CC::Activate(stop) && ok;
     if (!ok) return false;
+    if (want && !join && !PressedLately(prop) && Spark(prop, CopySparksOff())) {
+        static uint32_t s_sparked = 0;
+        if (++s_sparked <= 3) UE_LOGI("prop_act_crate: the host's alarm sparked this copy (#%u)", s_sparked);
+    }
     WriteAlarm(prop, want);
     return true;
 }
@@ -166,7 +218,7 @@ void PostAction(const sg::Call& c) {
     if (!c.object || g_marked.Raw() != c.object) return;
     void* const crate = g_marked.Get();
     g_marked.Reset();
-    if (crate) ue_wrap::CallGraphEntry(crate, kUbergraph, kUserLegEntry);
+    if (crate && ue_wrap::CallGraphEntry(crate, kUbergraph, kUserLegEntry)) NotePressed(crate);
 }
 
 // ---- the host's half ----
@@ -191,13 +243,18 @@ bool ApplyHostRun(N::Session&, uint8_t slot, const N::PropActRequestPayload&, vo
         return true;
     }
     if (!ue_wrap::CallGraphEntry(crate, kUbergraph, kAlarmEntry) || !FlagOf(crate, alarm) || !alarm) return false;
-    UE_LOGI("prop_act: slot %u's alarm of an arir crate ran on the host", static_cast<unsigned>(slot));
+    // The press's sparks, which the presser's leg plays on the asker's copy alone: the host's player hears them too.
+    const bool sparked = Spark(crate, HostSparksOff());
+    UE_LOGI("prop_act: slot %u's alarm of an arir crate ran on the host (sparked=%d)", static_cast<unsigned>(slot), sparked ? 1 : 0);
     coop::prop_act_state::Changed(crate);
     return true;
 }
 
-// The session ended: a mark of a press whose stub never returned goes.
-void OnDisconnect() { g_marked.Reset(); }
+// The session ended: a mark of a press whose stub never returned goes, and the pressed crates.
+void OnDisconnect() {
+    g_marked.Reset();
+    g_pressed.clear();
+}
 
 // ---- the registry's entry ----
 

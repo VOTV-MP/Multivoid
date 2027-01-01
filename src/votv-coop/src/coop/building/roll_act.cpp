@@ -2,11 +2,12 @@
 //
 // The host runs the game's own acts on its copy: a lay spawns the roll's own rugClass or posterClass with the properties
 // the game's placeOnGround, placeFromHand and put set, and ends the roll; a take-up is the piece's own action 7 by the
-// sender's puppet. A lay at a place is taken only for a roll this sender dropped just now, once, and only where something
-// stands to carry the piece. Every refusal writes its reason to this log; the reply carries the engine's codes alone.
+// sender's puppet. A candle goes the same way with a spawn of its own (coop/building/laid_candle). A lay at a place is taken
+// only for a roll this sender dropped just now, once, and only where something stands to carry the piece. Every refusal writes its reason to this log; the reply carries the engine's codes alone.
 
 #include "roll_act_detail.h"
 
+#include "coop/building/laid_candle.h"
 #include "coop/building/roll_act.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
@@ -74,6 +75,7 @@ struct SlotState {
     uint16_t waitId = 0;
     uint64_t waitSinceMs = 0;
     FloorPlace place;            // where the judged lay goes, for the apply
+    uint8_t model = 0;           // a judged candle's model
 };
 SlotState g_slot[N::kMaxPeers];
 
@@ -243,10 +245,12 @@ bool ZeroFrom(const PF::Verb& verb, size_t from) {
 
 std::optional<Tally> JudgeRoll(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* roll) {
     const uint8_t op = static_cast<uint8_t>(req.verb[0]);
-    if ((op != kOpLayHere && op != kOpLayAt) || !ZeroFrom(req.verb, op == kOpLayAt ? kLayAtBytes : 1) || slot >= N::kMaxPeers)
+    const bool candle = IsA(roll, coop::laid_candle::kItemClass);
+    if ((op != kOpLayHere && op != kOpLayAt) || slot >= N::kMaxPeers ||
+        !ZeroFrom(req.verb, op == kOpLayHere ? 1 : candle ? kLayCandleBytes : kLayAtBytes))
         return Refuse(slot, req, Tally::FitFamilyArg, "a malformed ask");
     const bool rug = IsA(roll, L"prop_rug_C");
-    if (op == kOpLayHere && !rug) return Refuse(slot, req, Tally::FitFamilyRule, "a poster has no lay from the floor");
+    if (op == kOpLayHere && !rug) return Refuse(slot, req, Tally::FitFamilyRule, "only a rug is laid from the floor");
     if (!MayBuild(slot)) return Refuse(slot, req, Tally::FitFamilyRule, "the host does not let the sender build");
     if (IsA(roll, L"prop_rug_c_C") && !ue_wrap::votv_lib::CustomContent(roll, false))
         return Refuse(slot, req, Tally::FitFamilyRule, "Custom Content is off");
@@ -263,6 +267,8 @@ std::optional<Tally> JudgeRoll(N::Session&, uint8_t slot, const N::PropActReques
             place.rotation = {0.f, place.rotation.Yaw, 0.f};
         }
     }
+    const uint8_t model = candle ? static_cast<uint8_t>(req.verb[kLayAtBytes]) : 0;
+    if (model >= coop::laid_candle::kModels) return Refuse(slot, req, Tally::FitFamilyArg, "a candle model the game has not");
     // The record the sender's drop owes comes first, or the piece would show the class's default picture.
     SlotState& s = g_slot[slot];
     if (!dev::RedIs(dev::Red::WaitOff) && coop::prop_record_awaits::StillAwaited(ue_wrap::prop::GetInteractableKeyString(roll))) {
@@ -278,7 +284,8 @@ std::optional<Tally> JudgeRoll(N::Session&, uint8_t slot, const N::PropActReques
     }
     s.waiting = false;
     if (op == kOpLayAt) {
-        if (!dev::RedIs(dev::Red::SurfaceOff) && !MeetsSurface(roll, place.location))
+        if (!dev::RedIs(dev::Red::SurfaceOff) && !(candle ? coop::laid_candle::Carried(roll, place.location, place.rotation)
+                                                          : MeetsSurface(roll, place.location)))
             return Refuse(slot, req, Tally::FitFamilyRule, "nothing at the place to lay it on");
     } else {
         float yaw = 0.f;
@@ -287,6 +294,7 @@ std::optional<Tally> JudgeRoll(N::Session&, uint8_t slot, const N::PropActReques
     }
     if (!coop::prop_act_judge::TakeBudget(static_cast<uint8_t>(N::PropActFamily::Roll), slot)) return Tally::FitFamilyBudget;
     s.place = place;
+    s.model = model;
     return std::nullopt;
 }
 
@@ -301,7 +309,11 @@ std::optional<Tally> JudgePiece(N::Session&, uint8_t slot, const N::PropActReque
 // A LayAt decided, accepted or refused, spends the sender's mark on the roll it names.
 bool ApplyRoll(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* roll) {
     if (static_cast<uint8_t>(req.verb[0]) == kOpLayAt) SpendMark(slot, roll);
-    if (slot >= N::kMaxPeers || !LayPiece(roll, g_slot[slot].place)) return false;
+    if (slot >= N::kMaxPeers) return false;
+    const SlotState& s = g_slot[slot];
+    if (!(IsA(roll, coop::laid_candle::kItemClass) ? coop::laid_candle::Lay(roll, s.place.location, s.place.rotation, s.model)
+                                                   : LayPiece(roll, s.place)))
+        return false;
     ++detail::Counted().lays;
     UE_LOGI("roll_act: HOST slot %u's roll, eid %u, laid", static_cast<unsigned>(slot), static_cast<unsigned>(req.eid));
     return true;
@@ -315,23 +327,23 @@ void OnRefused(uint8_t slot, const N::PropActRequestPayload& req, uint8_t reason
             static_cast<unsigned>(req.family), static_cast<unsigned>(req.eid), static_cast<unsigned>(reason));
 }
 
-// The piece's own action 7 by the sender's puppet: a rug's roll is born where it lay; a poster's is born at the puppet and
-// gripped by it, which the host lets go before the roll is told to the sender's hand.
+// The piece's own action 7 by the sender's puppet: a rug's roll is born where it lay; a poster's and a candle's item goes into
+// the puppet's grip, which the host lets go before the item is told to the sender's hand.
 bool ApplyPiece(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* piece) {
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
     void* const puppet = rp && rp->valid() ? rp->GetActor() : nullptr;
     ue_wrap::FVector at{};
     if (!puppet || !E::TryGetActorLocation(piece, at)) return false;
-    const bool poster = IsA(piece, L"poster_C");
+    const bool gripped = IsA(piece, L"poster_C") || IsA(piece, coop::laid_candle::kPieceClass);
     E::MainPlayerGrabState before{};
-    if (poster && !E::ReadMainPlayerGrabState(puppet, before)) return false;
+    if (gripped && !E::ReadMainPlayerGrabState(puppet, before)) return false;
     if (!ue_wrap::prop_use::CallActionOptionIndex(piece, puppet, nullptr, at, kActionTake, nullptr)) return false;
     if (R::IsLive(piece)) {
         UE_LOGW("roll_act: HOST slot %u's take-up of eid %u left the piece in place", static_cast<unsigned>(slot),
                 static_cast<unsigned>(req.eid));
         return false;
     }
-    if (poster) {
+    if (gripped) {
         E::MainPlayerGrabState after{};
         void* const roll = E::ReadMainPlayerGrabState(puppet, after) && after.grabbingActor != before.grabbingActor
                                ? after.grabbingActor : nullptr;
@@ -339,7 +351,7 @@ bool ApplyPiece(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, 
             E::ReleaseMainPlayerGrabIfHolding(puppet, roll);
             coop::hand_give::Give(slot, roll);
         } else {
-            UE_LOGW("roll_act: HOST slot %u's poster take-up gave the puppet no roll to hand on", static_cast<unsigned>(slot));
+            UE_LOGW("roll_act: HOST slot %u's take-up gave the puppet no item to hand on", static_cast<unsigned>(slot));
         }
     }
     ++detail::Counted().takes;
@@ -377,21 +389,26 @@ UE_FACT_FN(kRowPlaceGround, "roll_act", L"prop_rug_C", L"placeOnGround", Declare
 UE_FACT_FN(kRowPosterPut, "roll_act", L"prop_poster_C", L"put", Declared);
 UE_FACT_FN(kRowRugAction, "roll_act", L"rug_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowPosterAction, "roll_act", L"poster_C", L"actionOptionIndex", Declared);
-constexpr int kTagRollAction = 0x524F4C01, kTagPlaceHand = 0x524F4C02, kTagPlaceGround = 0x524F4C03,   // "ROL" 1..6
-              kTagPosterPut = 0x524F4C04, kTagRugAction = 0x524F4C05, kTagPosterAction = 0x524F4C06;
-constexpr const char* kDeadLay = "a guest's lay of a rug or a poster runs on its own copy alone, unasked";
+UE_FACT_FN(kRowCandleUse, "roll_act", L"prop_candle_C", L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowCandleAction, "roll_act", L"candle_C", L"actionOptionIndex", Declared);
+constexpr int kTagRollAction = 0x524F4C01, kTagPlaceHand = 0x524F4C02, kTagPlaceGround = 0x524F4C03,   // "ROL" 1..8
+              kTagPosterPut = 0x524F4C04, kTagRugAction = 0x524F4C05, kTagPosterAction = 0x524F4C06,
+              kTagCandleUse = 0x524F4C07, kTagCandleAction = 0x524F4C08;
+constexpr const char* kDeadLay = "a guest's lay of a rug, a poster or a candle runs on its own copy alone, unasked";
 constexpr const char* kDeadTake = "a guest's take-up and picker of a laid piece run on its own copy alone, unasked";
 
 const PF::WatchDef kRollWatches[] = {
     {kRowRollAction, kTagRollAction, &detail::OnRollActionPre, "rug roll laid", kDeadLay},
     {kRowPlaceHand, kTagPlaceHand, &detail::OnHandUsePre, "rug laid from the hand", kDeadLay},
     {kRowPlaceGround, kTagPlaceGround, &detail::OnPlaceGroundPre, "rug laid on the ground", kDeadLay},
-    {kRowPosterPut, kTagPosterPut, &detail::OnHandUsePre, "poster put up", kDeadLay}};
+    {kRowPosterPut, kTagPosterPut, &detail::OnHandUsePre, "poster put up", kDeadLay},
+    {kRowCandleUse, kTagCandleUse, &detail::OnHandUsePre, "candle laid from the hand", kDeadLay}};
 const PF::WatchDef kPieceWatches[] = {
     {kRowRugAction, kTagRugAction, &detail::OnPieceActionPre, "rug taken up", kDeadTake},
-    {kRowPosterAction, kTagPosterAction, &detail::OnPieceActionPre, "poster taken down", kDeadTake}};
-constexpr const wchar_t* kRollClasses[] = {L"prop_rug_C", L"prop_poster_C", nullptr};
-constexpr const wchar_t* kPieceClasses[] = {L"rug_C", L"poster_C", nullptr};
+    {kRowPosterAction, kTagPosterAction, &detail::OnPieceActionPre, "poster taken down", kDeadTake},
+    {kRowCandleAction, kTagCandleAction, &detail::OnPieceActionPre, "candle taken up", kDeadTake}};
+constexpr const wchar_t* kRollClasses[] = {L"prop_rug_C", L"prop_poster_C", coop::laid_candle::kItemClass, nullptr};
+constexpr const wchar_t* kPieceClasses[] = {L"rug_C", L"poster_C", coop::laid_candle::kPieceClass, nullptr};
 
 const PF::Family kRollFamily = {
     .id = static_cast<uint8_t>(N::PropActFamily::Roll),

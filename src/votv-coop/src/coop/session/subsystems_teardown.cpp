@@ -52,6 +52,8 @@
 #include "coop/creatures/wisp_tear_mirror.h"  // Killer Wisp coop: victim kill + tear mirror
 #include "coop/items/player_inventory_sync.h"  // per-player inventory (host file scaffold)
 #include "coop/player/stat_orders.h"  // an admin's orders to a player's stats: the kept session, the tokens answered Left
+#include "coop/voice/toy_voice_client.h"
+#include "coop/voice/toy_voice_host.h"
 #include "coop/voice/voice_chat.h"
 #include "coop/element/bind_wait.h"  // OnSlotLeft / Clear: the messages held for a deferred bind
 #include "coop/props/host_spawn_watcher.h"  // the host's queued births
@@ -90,6 +92,7 @@
 #include "coop/items/item_contents.h"  // the host's count of the items a player owns
 #include "coop/world/cover_sync.h"  // the desk's back plates and the stations' doors are the host's
 #include "coop/world/plant_gate.h"  // the plant bodies a client refuses: its counts end with the session
+#include "coop/props/mic_repeater_gate.h"  // the repeater toy's gate: its counts end with the session
 #include "coop/world/bury/bury_sync.h"  // the bury lane's refused mints end with the session
 #include "coop/interactables/woodchipper_gate.h"  // the chipper bodies a client refuses: its counts end with the session
 #include "coop/world/plant_sync.h"
@@ -170,7 +173,7 @@
 #include "coop/player/local_body.h"  // the once-a-session skin line, said again in the next session
 #include "coop/building/building_adopt.h"  // a joiner's copies of the host's pieces
 #include "coop/building/building_join.h"  // and the pieces the host lost since its save was cut
-#include "coop/building/building_lifecycle.h"  // the building lane's session
+#include "coop/building/building_lifecycle.h"  // the building lane's session end
 #include "coop/creatures/npc_adoption.h"
 #include "coop/creatures/kerfur_prop_adoption.h"
 #include "coop/creatures/npc_ride.h"  // the ATV rides it holds end with the session
@@ -280,6 +283,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::sound_relay::OnDisconnect();
     coop::desk_short_sync::OnDisconnect();
     coop::plant_gate::OnDisconnect();  // say the refused counts, start the next session from zero
+    coop::mic_repeater_gate::OnDisconnect();  // say the repeater toy's counts, start the next session from zero
     coop::bury_sync::OnDisconnect();  // a client's refused mound mints: said, and started again from zero
     coop::woodchipper_gate::OnDisconnect();  // say the refused ticks and the asks, start the next session from zero
     coop::plant_sync::OnDisconnect();
@@ -377,11 +381,14 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::wisp_tear_mirror::OnDisconnect();  // clear any armed victim-death deadline
     coop::wisp_grab_hold::OnDisconnect();  // release a live self-grab (un-strand MOVE_None) and drop the holds
     coop::player_inventory_sync::OnDisconnect();  // client: clear the send-dedup and any pending apply; host: nothing
-    coop::email_sync::OnDisconnect();
-    coop::signal_sync::OnDisconnect();
-    coop::meadow_db_sync::OnDisconnect();  // shadow + pending + tombstones + seed snapshots
+    coop::email_sync::OnDisconnect(edge);  // the two libraries' lanes likewise keep their pens at LastPeerLeft
+    coop::signal_sync::OnDisconnect(edge);
+    coop::meadow_db_sync::OnDisconnect(edge);  // shadow, pending, seed snapshots; LastPeerLeft keeps the host's pen
     coop::comp_sync::OnDisconnect();
     coop::voice_chat::OnDisconnect();
+    // The toys' voices go with the session, not with its last guest: the host's own recordings stay.
+    if (edge == DisconnectEdge::SessionEnd) coop::voice::toy::host::OnSessionEnd();
+    if (edge == DisconnectEdge::SessionEnd) coop::voice::toy::client::OnSessionEnd();  // and every recording kept here
     coop::window_sync::OnDisconnect();
     coop::surface_wash::OnDisconnect();  // the changes not yet sent
     coop::window_draw_stream::OnDisconnect();

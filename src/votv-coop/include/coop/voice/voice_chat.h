@@ -6,7 +6,7 @@
 //
 // Wiring (the subsystems registry shape): Install reads voice.* config, opens capture and playback and resets state. Tick
 // runs the tone-mode synth, seq-stamps encoded mic frames into Session::SendVoiceFrame, drains the voice inbox into
-// per-slot jitter buffers, decodes, snaps listener and speaker positions for the mixer, and walks the VoiceState edges.
+// per-channel jitter buffers, decodes, snaps listener and speaker positions for the mixer, and walks the VoiceState edges.
 // The keys' presses come from coop/voice/voice_keys. The rest of the surface is the wire and teardown entries below.
 //
 // The nameplates and the Players page read PeerVoiceStateFor, the HUD's voice lines the answers
@@ -17,10 +17,12 @@
 
 #include "coop/net/protocol.h"
 #include "coop/voice/voice_capture.h"       // Burst
-#include "coop/voice/voice_playback.h"      // SlotCounts
+#include "coop/voice/voice_playback.h"      // ChannelCounts
 
 #include <cstdint>
+#include <functional>
 #include <string>
+#include <vector>
 
 namespace coop::net { class Session; }
 
@@ -86,6 +88,8 @@ float RangeCm();
 bool  Walls();
 // voice.through_game as applied: voices play through the game's sound.
 bool  ThroughGame();
+// The echo filter cannot hear the game in this version of it (ue_wrap/engine/game_mix_tap); false until it was tried. Game thread.
+bool  EchoUnavailable();
 
 // The keys the voice rows name now (voice.ptt_key, voice.radio_ptt_key, voice.whisper_key, voice.mute_key) as Windows key codes;
 // 0 when none. Any thread.
@@ -109,14 +113,19 @@ uint32_t Reopens();
 void  SetSlotVolume(int slot, float v);
 float SlotVolume(int slot);
 
-// [dev] The voice drills' seams. Game thread. DrillCountsOf: what `slot`'s decoded voice was handed on as (voice_playback).
-// DrillBurst: the capture sends exactly `frames` frames as if `kind`'s key were held, then the stop marker (the test tone's
-// capture); DrillBurstIdle is true once that stop marker is made.
-coop::voice::SlotCounts DrillCountsOf(int slot);
+// [dev] The voice drills' seams. Game thread. DrillCountsOf: what the decoded voice of `slot`'s mouth was handed on as
+// (voice_playback). DrillBurst: the capture sends exactly `frames` frames as if `kind`'s key were held, then the stop marker (the
+// test tone's capture); DrillBurstIdle is true once that stop marker is made.
+coop::voice::ChannelCounts DrillCountsOf(int slot);
 // [dev] How many radio frames of `slot` were dropped here because its player and this one are in different levels.
 uint64_t DrillRefusedApart(int slot);
 // What `slot`'s radio voice lost on its way (voice_playback, RadioLoss).
 float DrillRadioLoss(int slot);
+// [dev] The toy voice drill's, by voice channel (coop/voice/voice_channel), mouth or toy: what was handed to the output, the
+// level of its last 100 ms (0..1) and where its speaker stands (false: no place).
+coop::voice::ChannelCounts DrillChannelCounts(int channel);
+float DrillChannelLevel(int channel);
+bool DrillChannelPlace(int channel, float (&at)[3]);
 void DrillBurst(int frames, coop::voice::Burst kind);
 bool DrillBurstIdle();
 // The devices reopen as on a machine with no microphone (true), or as they are (false).
@@ -125,5 +134,12 @@ void DrillNoMicrophone(bool on);
 // back to the row; the next row change sets it again.
 void DrillCaptureReach(bool all);
 bool DrillCaptureReaches();
+// The echo and toy voice drills'. With `echo_drill` or `toy_voice_drill` on, the capture never opens a device: it takes the test
+// tone, or the frames of `source` in its place; an empty one gives the tone back. The devices reopen at the next Tick, and the capture takes a
+// fresh copy of `source` at each start. The record is what became of the source's frames since that start. EchoRunning: the echo
+// filter is on in the open capture.
+void DrillCaptureSource(std::function<void(int16_t* frame)> source);
+const std::vector<coop::voice::TestFrame>& DrillCaptureRecord();
+bool DrillEchoRunning();
 
 }  // namespace coop::voice_chat

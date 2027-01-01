@@ -212,7 +212,7 @@ CFG_FLAG(miner_refund_off, "miner_refund_off", "dev", false, "VOTVCOOP_MINER_REF
 CFG_FLAG(miner_snapshot_off, "miner_snapshot_off", "dev", false, "VOTVCOOP_MINER_SNAPSHOT_OFF",
     "Developer red arm of the mining rig drill (host): never set. The host sends a joiner no rig's state at its ready edge "
     "(it says \"snapshot withheld\"), so the joiner's copy keeps what its record carried and the drill must say FAIL at it.")
-CFG_ENUM(dingus_drill, "dingus_drill", "dev", "off", "off|find|pocket|loaded|join", "VOTVCOOP_DINGUS_DRILL",
+CFG_ENUM(dingus_drill, "dingus_drill", "dev", "off", "off|find|pocket|loaded|join|music", "VOTVCOOP_DINGUS_DRILL",
     "Drill (BOTH peers): a dingus (Maxwell) found on one peer is found on every peer, each arm ending on rig: VERDICT dingus "
     "PASS, FAIL or INVALID, said by the host. find: the client grabs a dingus and the host's copy is found, then the host grabs "
     "one and the client's copy is found. pocket: the client grabs a dingus, lets go, holds it and drops it, and the host's copy "
@@ -221,12 +221,13 @@ CFG_ENUM(dingus_drill, "dingus_drill", "dev", "off", "off|find|pocket|loaded|joi
     "the client's mirror of its drop is found. loaded: a dingus the host's world loads found, held and dropped by the client with no grab, is "
     "found on the host's copy born from the drop. join: a dingus the host found before the client joined, held and dropped by "
     "the host after the join, is found on the joiner's mirror at its bind (the rig's client-after is the host's \"join dingus "
-    "found\" line).")
-CFG_ENUM(dingus_red, "dingus_red", "dev", "off", "off|report|broadcast|birth_mark|bind_mark|birth_seed|snapshot", "VOTVCOOP_DINGUS_RED",
+    "found\" line). music: the client turns a dingus's music on, the host turns it off, and the client pets it, each heard on the other.")
+CFG_ENUM(dingus_red, "dingus_red", "dev", "off", "off|report|broadcast|birth_mark|bind_mark|birth_seed|snapshot|music", "VOTVCOOP_DINGUS_RED",
     "Developer red arm of the dingus drill (both peers): never set. Each value withholds one effect of the lane, so the arm that "
     "judges it must say FAIL. report: a client sends no report of its find. broadcast: the host sends no DingusFound for a find "
     "made now. birth_mark: the host does not mark a copy born under a found key. bind_mark: a client does not mark a copy it binds "
-    "under a found key. birth_seed: the host's birth drain ignores a copy born found. snapshot: the host sends a joiner no key.")
+    "under a found key. birth_seed: the host's birth drain ignores a copy born found. snapshot: the host sends a joiner no key. "
+    "music: a client's switch of the music is not asked of the host.")
 CFG_ENUM(constraint_join_drill, "constraint_join_drill", "dev", "off", "off|c1|c2|c3", "VOTVCOOP_CONSTRAINT_JOIN_DRILL",
     "Drill (BOTH peers, default off; run with mp.py smoke on a fresh host): every prop a physics constraint ties to a driven "
     "prop gets a drive row of its own. The host builds a nailed set on measured open ground and waits until every drive on it "

@@ -1,6 +1,8 @@
 // coop/dev/dev_lanes_end.cpp -- see coop/dev/dev_lanes.h. The two calls of a session's end; dev_lanes.cpp holds the
 // starts and the ticks.
 
+#include "coop/dev/console_drill.h"  // [dev] the SAT consoles' drill
+#include "coop/dev/gray_box_drill.h"  // [dev] a guest's walk into the gray cut-outs' box
 #include "coop/dev/dev_lanes.h"
 #include "coop/dev/director/director.h"  // EndWalks: a drill's walks end with their session
 #include "coop/dev/sleep_speedup_drill.h"  // [dev] whose sleep speeds the world up, one arm per value of the host's row
@@ -107,6 +109,7 @@
 #include "coop/dev/body_push_drill.h"  // [dev] a client walks into a crate: the copies must rest alike
 #include "coop/dev/setdown_drill.h"  // [dev] a prop a client sets down and stays against: how long its row stays open
 #include "coop/dev/voice_engine_drill.h"  // [dev] voices played by the engine: heard in range, silent beyond it, recorded by the camcorder
+#include "coop/dev/echo_drill.h"  // [dev] echo cancellation takes the game's own sound out of the microphone
 #include "coop/dev/coast_drill.h"  // [dev] a crate a hand lets go of rests alike on both peers
 #include "coop/dev/letgo_release_delay.h"  // [dev] the coast drill's held release
 #include "coop/dev/constraint_join_drill.h"  // [dev] what a constraint ties to a driven prop gets a row and converges
@@ -121,6 +124,7 @@
 #include "coop/dev/break_blast_drill.h"  // [dev] a guest breaks props that blast
 #include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
 #include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
+#include "coop/dev/snowman_drill.h"  // [dev] a snowman is one for the host and its guest
 #include "coop/dev/kerfur_convert_drill.h"  // [dev] a kerfur turned off and on, by a client and by the host
 #include "coop/dev/kerfur_serve_drill.h"  // [dev] the host runs a client's Omega commands for that client
 #include "coop/dev/kerfus_drill.h"  // [dev] a client turns the plain kerfur on and off through the host
@@ -193,7 +197,7 @@
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
-#include "coop/dev/physmods_drill.h"  // [dev] a module plug and unplug are sent at their verbs, and a rejoin's load sends none
+#include "coop/dev/physmods_drill.h"  // [dev] the host takes the module that is used, on every peer and after a rejoin
 #include "coop/dev/impact_damage_probe.h"  // [dev] what impactDamage receives, logged per call
 #include "coop/dev/build_probe.h"  // [dev] the nail, wall and poster measured: damage routes, brick overlap
 #include "coop/dev/build_state_probe.h"  // [dev] how a nail, a wall and a poster are born, changed and found
@@ -211,6 +215,7 @@
 #include "coop/dev/rollover_watch.h"  // [dev] the day rollover: its verbs, the pulses' consumers, the day numbers and the hash digest
 #include "coop/dev/spawn_match_probe.h"  // the fuzzy-match candidate set and adoption watch
 #include "coop/dev/swinger_drill.h"  // [dev] what a dragged hinge door shows on the other peers
+#include "coop/dev/two_hands_drill.h"  // [dev] what a door two players pull shows
 #include "coop/dev/toggle_drill.h"  // [dev] whether a toggle device's state crosses both ways
 #include "coop/dev/strike_drill.h"  // [dev] a lightning strike is one for every player
 #include "coop/dev/world_roll_drill.h"  // [dev] the day's world rolls: the host's crosses, a client's own is refused
@@ -254,6 +259,7 @@ void EndSession() {
     coop::dev::door_drill_dent::OnDisconnect();  // [dev] the dent arms' door and judging belong to one world
     coop::dev::toggle_drill::OnDisconnect();  // [dev] the device and its phase belong to one world
     coop::dev::swinger_drill::OnDisconnect();  // [dev] the lids, the walk and the counters belong to one world
+    coop::dev::two_hands_drill::OnDisconnect();  // [dev] the lid, the walk and the counters belong to one world
     coop::dev::blackout_drill::OnDisconnect();  // [dev] the panel and the phase belong to one world
     coop::dev::light_drill::OnDisconnect();  // [dev] the switch, its group and the phase belong to one world
     coop::dev::keypad_drill::OnDisconnect();  // [dev] the keypad and the legs belong to one world
@@ -271,7 +277,7 @@ void EndSession() {
     coop::dev::pr64_drill::OnDisconnect();  // [dev] the arm's steps and its walk belong to one session
     coop::dev::container_route_drill::OnDisconnect();  // [dev] the fixtures and the steps belong to one session
     coop::dev::container_route_census::OnDisconnect();  // [dev] the census reports and starts over
-    coop::dev::physmods_drill::OnDisconnect();  // [dev] the client arms again, so a rejoin says its line
+    coop::dev::physmods_drill::OnDisconnect();  // [dev] the module drill starts over in the next session
     coop::dev::throw_drill::OnDisconnect();  // [dev] the backpack and its copy belong to one session
     coop::dev::garbage_rejoin_drill::OnDisconnect();  // [dev] the second join is what it judges
     coop::dev::atv_spawn_drill::OnDisconnect();  // [dev] the spawn belongs to one session
@@ -302,9 +308,12 @@ void EndSession() {
     coop::dev::break_blast_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::charger_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
     coop::dev::ask_stuck_drill::OnDisconnect();  // [dev] every held cause is let go, back to the first step
+    coop::dev::snowman_drill::OnDisconnect();  // [dev] the guest's step is dropped with its session
     coop::dev::sleepingbag_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::notebook_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::camera_state_drill::OnDisconnect();  // [dev] a rejoin's client reads the camera again
+    coop::dev::console_drill::OnDisconnect();  // [dev] it starts over with its session
+    coop::dev::gray_box_drill::OnDisconnect();  // [dev] it starts over with its session
     coop::dev::sat_console_drill::OnDisconnect();  // [dev] the steps and the host's counts belong to one session
     coop::dev::calib_drill::OnDisconnect();  // [dev] a rejoin's peers run their legs again
     coop::dev::drive_drill::OnDisconnect();  // [dev] the same for the drive drill
@@ -417,6 +426,7 @@ void EndSession() {
     coop::dev::body_push_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::setdown_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::voice_engine_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
+    coop::dev::echo_drill::OnDisconnect();  // [dev] the drill's rows, capture and tap go back
     coop::dev::coast_drill::OnDisconnect();  // [dev] a rejoin runs the drill again
     coop::dev::letgo_release_delay::OnDisconnect();  // [dev] a held release dies with its session
     coop::dev::constraint_join_drill::OnDisconnect();  // [dev] a rejoin runs the drill again (a c2 host keeps its set)

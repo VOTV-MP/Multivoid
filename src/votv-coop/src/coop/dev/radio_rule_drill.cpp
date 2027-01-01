@@ -64,8 +64,8 @@ enum class Reading : uint8_t { Waiting, Pass, Fail, Invalid };
 
 // What a judge counted as of its last judged burst.
 struct Base {
-    coop::voice::SlotCounts counts;
-    VE::SlotStatus status;
+    coop::voice::ChannelCounts counts;
+    VE::ChannelStatus status;
     uint32_t cleared = 0;   // the host: the radio flags its relay has cleared
 };
 
@@ -157,13 +157,13 @@ void Invalid(const std::string& why) { HostEnd(RV::Outcome::Invalid, why); }
 void TakeBase(int slot) {
     Base& b = g.base[slot];
     b.counts = VC::DrillCountsOf(slot);
-    b.status = VE::StatusOf(slot);
+    b.status = VE::StatusOf(coop::voice::MouthOf(slot));
     b.cleared = g.session->RadioRelayState().Unflagged();
 }
 
 // The burst of the speaker in `slot` since the base: a frame in the wrong mode fails it at once, and its stop marker decides it.
 Reading Judge(int slot, bool radio, Why& why, char (&measured)[96]) {
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(slot);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(slot);
     const unsigned long long radioN = c.radioFrames - g.base[slot].counts.radioFrames;
     const unsigned long long normalN = c.otherFrames - g.base[slot].counts.otherFrames;
     std::snprintf(measured, sizeof(measured), "%llu as radio, %llu as a normal voice", radioN, normalN);
@@ -186,7 +186,7 @@ Reading Judge(int slot, bool radio, Why& why, char (&measured)[96]) {
 
 // The engine voice played the whole burst as one radio spurt, 2D. Asked only with voice.through_game on.
 bool RadioSpurtOf(int slot) {
-    const VE::SlotStatus st = VE::StatusOf(slot);
+    const VE::ChannelStatus st = VE::StatusOf(coop::voice::MouthOf(slot));
     return st.radioSpurt && !st.attached && st.radioFrames - g.base[slot].status.radioFrames == kFrames &&
            st.spurtsOpened - g.base[slot].status.spurtsOpened == 1;
 }
@@ -244,7 +244,7 @@ bool HostJudges(Leg leg) {
                 ": the client's mark did not reach it");
         return false;
     }
-    const VE::SlotStatus st = VE::StatusOf(kSlotA);
+    const VE::ChannelStatus st = VE::StatusOf(coop::voice::MouthOf(kSlotA));
     const bool positional = !st.radioSpurt && st.attached;
     char heard[96];
     std::snprintf(heard, sizeof(heard), " (attached %d, radio spurt %d, gain %.4f)", st.attached ? 1 : 0, st.radioSpurt ? 1 : 0,

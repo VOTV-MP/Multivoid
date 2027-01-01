@@ -5,7 +5,7 @@
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_birth.h"  // IsFamilyPiece, SendReplayState
 #include "coop/building/building_enrol.h"  // WireableKey
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/element/building.h"
 #include "coop/element/element.h"  // kHostRangeSize
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -102,7 +102,7 @@ void Refuse(const char* why, const N::BuildingSnapshotPayload& p) {
 
 void SendPiecesToSlot(int slot) {
     if (slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s) return;
     const auto began = std::chrono::steady_clock::now();
     std::vector<coop::element::Building*> rows;
@@ -143,7 +143,7 @@ void SendPiecesToSlot(int slot) {
 }
 
 bool SendGone(int slot, const std::wstring& key, const ue_wrap::FVector& at) {
-    auto* s = coop::building_lifecycle::ActiveSession(N::Role::Host);
+    auto* s = coop::building_session::ActiveSession(N::Role::Host);
     if (!s || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return false;
     N::BuildingSnapshotPayload p{};
     p.op = N::kBuildingSnapshotGone;
@@ -156,7 +156,7 @@ bool SendGone(int slot, const std::wstring& key, const ue_wrap::FVector& at) {
 
 void OnMsg(const N::BuildingSnapshotPayload& p, int senderPeerSlot) {
     UE_ASSERT_GAME_THREAD("building_snapshot::OnMsg");
-    if (senderPeerSlot != 0 || !coop::building_lifecycle::ActiveSession(N::Role::Client)) {
+    if (senderPeerSlot != 0 || !coop::building_session::ActiveSession(N::Role::Client)) {
         Refuse("not the host's word to a client", p);
         return;
     }

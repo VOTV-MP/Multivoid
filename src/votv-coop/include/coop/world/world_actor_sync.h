@@ -68,6 +68,10 @@ void StepMirrors();
 // joined. Game thread.
 void QueueConnectBroadcastForSlot(int peerSlot);
 
+// Host: send the connect broadcast's spawn of one tracked actor to one client again, whose copy its own game destroyed. A
+// client whose copy stands drops it as a duplicate. False when the element is not the host's or was not sent. Game thread.
+bool SendBirthToSlot(unsigned int eid, int peerSlot);
+
 // Client receiver: materialise a transform-only mirror for a host spawn. Game thread (the
 // event drain posts it; the UFunction calls inside are game-thread only).
 void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload);

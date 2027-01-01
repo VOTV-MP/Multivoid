@@ -9,7 +9,8 @@
 // host made its row. Of the pieces that share a key, the held ones are paired with the captured ones nearest first, and
 // the one left over is named by its key and place. A walk that cannot answer sends nothing.
 // On the joiner a `gone` destroys its copy of the piece with the nail's drop suppressed: a nail's ReceiveDestroyed
-// spawns its nailDrop, a nail the host never made. The scope covers the whole destroy call.
+// spawns its nailDrop, a nail the host never made. The scope covers the whole destroy call, and is NailDropScope for a
+// destroy the game makes inside a call of the caller's own.
 // Game thread.
 
 #pragma once
@@ -38,6 +39,20 @@ void OnSessionEnd();
 // the destroy would spawn the nail's drop. DestroyPiece registers the watch at the first nail it meets (settled at the
 // call), and a nail whose watch is dead is left standing (WatchDead).
 enum class Destroy : uint8_t { Done, Failed, WatchDead };
+
+// While one stands, a nail's destroy body is refused, so a nail destroyed under it leaves no loose nail. Holds() is false
+// when the watch was refused, and then nothing is suppressed.
+class NailDropScope {
+public:
+    NailDropScope();
+    ~NailDropScope();
+    NailDropScope(const NailDropScope&) = delete;
+    NailDropScope& operator=(const NailDropScope&) = delete;
+    bool Holds() const { return holds_; }
+
+private:
+    bool holds_;
+};
 
 // CLIENT: the host's `gone` for this copy. Destroys it with the nail drop suppressed.
 Destroy DestroyPiece(void* actor);

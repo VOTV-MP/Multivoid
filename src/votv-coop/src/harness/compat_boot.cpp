@@ -56,6 +56,9 @@ constexpr ScanCost kCosts[] = {
     {"ActorEndPlay", CR::Severity::Important,
      "actors ending play go unseen: synced entities the world destroyed stay registered", "not tried yet"},
     {"VulkanPresent", CR::Severity::Cosmetic, "", "tried when a developer's frame reader hooks the present"},
+    {"SubmixListener", CR::Severity::Important,
+     "echo cancellation: its setting is closed, and a microphone beside speakers sends the game's sound with it",
+     "tried when voice first starts with echo cancellation on"},
 };
 static_assert(sizeof kCosts / sizeof kCosts[0] == static_cast<size_t>(SL::Scan::kCount), "a cost per Scan");
 

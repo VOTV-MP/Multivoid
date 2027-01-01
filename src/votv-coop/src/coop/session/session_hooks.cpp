@@ -9,6 +9,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_drive_stream.h"
 #include "coop/session/net_pump.h"
+#include "coop/voice/toy_voice_host.h"
 #include "ue_wrap/core/types.h"
 
 namespace coop::session_hooks {
@@ -32,7 +33,7 @@ bool BanCheck(const char* playerId, const char* address, char* whyOut, int whyLe
 
 const coop::net::NetHooks& Game(coop::net::Role role) {
     static const coop::net::NetHooks host{&HostElementId, &ClientPose, &DriveMerged, &BanCheck, nullptr,
-                                          &coop::moderation::mute::VoiceMuted};
+                                          &coop::moderation::mute::VoiceMuted, &coop::voice::toy::host::Plays};
     static const coop::net::NetHooks client{&HostElementId, &ClientPose, &DriveMerged, nullptr,
                                             &coop::net_pump::IsWorldSettled};
     return role == coop::net::Role::Host ? host : client;

@@ -609,10 +609,25 @@ msgstr "%s тоже включает и выключает. WASD -- движен
 msgid "%s can't be used now."
 msgstr "%s сейчас нельзя использовать."
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is muted"
+msgstr "Игрок %s заглушён"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is recording"
+msgstr "%s записывает"
+
 #: src/ui/host_tools/spawn_menu_strip.cpp
 #, c-format
 msgid "%s is still loading."
 msgstr "%s ещё загружается."
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is streaming"
+msgstr "%s ведёт трансляцию"
 
 #: src/coop/config/setting_words.cpp
 #, c-format
@@ -629,10 +644,20 @@ msgstr "Адрес мастер-сервера %s недействителен"
 msgid "%s now helps run the game."
 msgstr "%s теперь помогает вести игру."
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s plays your recording"
+msgstr "Игрок %s включил вашу запись"
+
 #: src/coop/session/host_start.cpp
 #, c-format
 msgid "%s's game"
 msgstr "Игра игрока %s"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s's voice is on another toy"
+msgstr "Голос игрока %s сейчас звучит из другой игрушки"
 
 #: src/ui/server_browser_pane.cpp
 #, c-format
@@ -1279,6 +1304,10 @@ msgstr "Отменено. Выход после загрузки мира."
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "Не удаётся связаться со списком серверов %s. Попробуйте другой список выше или проверьте подключение."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Cannot record or play while streaming"
+msgstr "Во время трансляции нельзя записывать и воспроизводить"
+
 #: src/coop/interactables/atv_passenger.cpp
 msgid "Cannot sit"
 msgstr "Нельзя сесть"
@@ -1817,6 +1846,10 @@ msgid "Easter"
 msgstr "Пасха"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Echo cancellation"
+msgstr "Эхоподавление"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr "Письма и сигналы"
 
@@ -1921,6 +1954,10 @@ msgstr "Для игр с пробросом порта: IP хоста или IP:
 #: src/ui/moderation_window.cpp
 msgid "For how long"
 msgstr "На сколько"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice."
+msgstr "Если вы играете через колонки: убирает звук игры, попавший в микрофон, чтобы другие не слышали эхо своего голоса. Увеличивает задержку вашего голоса на 30 мс."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
@@ -2722,7 +2759,7 @@ msgstr "Свой мастер-сервер не задан. Укажите ег�
 msgid "No game with this code on the selected server list."
 msgstr "В выбранном списке серверов нет игры с таким кодом."
 
-#: src/ui/voice_lines.cpp
+#: src/coop/voice/toy_voice_words.cpp src/ui/voice_lines.cpp
 msgid "No microphone"
 msgstr "Нет микрофона"
 
@@ -2818,6 +2855,10 @@ msgstr "Запрещено"
 msgid "Not available right now: the host is not ready for another request"
 msgstr "Сейчас недоступно: хост ещё не готов к новому запросу"
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "Not available with this version of the game."
+msgstr "Недоступно в этой версии игры."
+
 #: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
@@ -2891,6 +2932,10 @@ msgstr "Ничего не хранится."
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "Сразу ничего не происходит: особый сон приснится вам позже."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Nothing was recorded"
+msgstr "Ничего не записано"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Now"
 msgstr "Сейчас"
@@ -2937,7 +2982,10 @@ msgid ""
 "On: Multivoid uses its master server (the server list, join codes, NAT traversal, update checks) and its TURN relays, so friends can join without port forwarding. The games you host are listed; a hidden one still registers your IP, the game's name and version, and how many are playing, but not who.\n"
 "\n"
 "Off: Multivoid contacts no server, unless you set a master server of your own or open the model catalog in Skins. Join by IP still works, and so does hosting with Port forwarding (UDP) with Show in the server browser unticked, over LAN and over a VPN such as Radmin too. A game in progress keeps its connections until it ends."
-msgstr "Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n\nВыключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
+msgstr ""
+"Включено: Multivoid использует наш мастер-сервер (список серверов, коды для входа, NAT traversal, проверка обновлений) и наши TURN relay, поэтому друзья могут зайти без проброса порта. Игры, которые вы создаёте, попадают в список. Для скрытой игры сервер всё равно получает ваш IP, название и версию игры и число игроков, но не то, кто играет.\n"
+"\n"
+"Выключено: Multivoid не обращается ни к каким серверам. Исключения: ваш мастер-сервер, если вы его указали, и каталог моделей в разделе «Скины», когда вы его открываете. Вход «По IP» по-прежнему работает, и создать игру в режиме «Проброс порта (UDP)» тоже можно, если снять галочку «Показывать в списке серверов»; оба способа работают и по LAN, и через VPN вроде Radmin. Если игра уже идёт, соединения в ней сохранятся до её конца."
 
 #: include/coop/config/config_registry_rows.inc
 msgid "On: a player who falls down turns into the plush Kel, as in single player. Off: they fall in their own body."
@@ -2985,6 +3033,10 @@ msgstr "Выбрать можно папку, где уже есть ваши ф
 msgid "Only the first 200 skin files are shown."
 msgstr "Показаны только первые 200 файлов со скинами."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only the host can hear this recording"
+msgstr "Эту запись слышит только хост"
+
 #: src/coop/interactables/world_repair.cpp
 msgid "Only the host can use this button."
 msgstr "Эта кнопка доступна только хосту."
@@ -3004,6 +3056,10 @@ msgstr "Спит только хост"
 #: src/coop/cheats/birth_press.cpp
 msgid "Only the host's game can make this here."
 msgstr "Это может создать только игра хоста."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only you can hear this recording"
+msgstr "Эту запись слышите только вы"
 
 #: include/coop/permissions/rights_lines.h
 msgid "Only you can lift a ban."
@@ -3202,6 +3258,11 @@ msgstr "Без мода с этим скином видят ваш запасн�
 msgid "Playing"
 msgstr "В игре"
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Playing %s's recording"
+msgstr "Играет запись игрока %s"
+
 #: src/coop/bug_report/report_form.cpp
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "Опишите, что произошло (не менее 20 символов)."
@@ -3312,6 +3373,24 @@ msgstr "Получение изменений от хоста..."
 #: src/coop/session/host_code.cpp
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "Переподключаемся к списку серверов, попробуйте чуть позже"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recorded, %d s. Anyone can play it"
+msgstr "Записано: %d с. Включить может любой"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recording by %1$s, %2$d s"
+msgstr "Запись игрока %1$s, %2$d с"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Hold your talk key and speak"
+msgstr "Идёт запись. Потом её сможет включить любой. Зажмите клавишу разговора и говорите"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Speak"
+msgstr "Идёт запись. Потом её сможет включить любой. Говорите"
 
 #: src/coop/player/vidcam_hint.cpp
 msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
@@ -3757,7 +3836,11 @@ msgstr "Снег"
 msgid "Somebody is connecting"
 msgstr "Подключение игрока"
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Somebody was quicker"
+msgstr "Вас опередили"
+
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "Someone else has that item."
 msgstr "Этот предмет у кого-то другого."
 
@@ -3829,6 +3912,10 @@ msgstr "Сюжетный"
 #: src/coop/dev/event_trigger.cpp
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "Издалека с трёх сторон доносятся странные инопланетные крики."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Streaming. Players near the toy hear you while you talk"
+msgstr "Идёт трансляция. Пока вы говорите, вас слышат игроки рядом с игрушкой"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
@@ -3974,7 +4061,7 @@ msgstr "Этой ямы уже нет."
 msgid "That is being held"
 msgstr "Это сейчас держат"
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "That is busy right now."
 msgstr "Это сейчас занято."
 
@@ -3990,6 +4077,10 @@ msgstr "Хост не может напечатать эту модель."
 msgid "That is not available right now."
 msgstr "Это сейчас недоступно."
 
+#: src/coop/building/build_place.cpp
+msgid "That is too far away to build."
+msgstr "Слишком далеко, здесь не построить."
+
 #: src/ui/password_catcher.cpp
 msgid "That is your own game."
 msgstr "Это ваша собственная игра."
@@ -3998,7 +4089,7 @@ msgstr "Это ваша собственная игра."
 msgid "That item is gone."
 msgstr "Этого предмета больше нет."
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "That item is too far away."
 msgstr "Этот предмет слишком далеко."
 
@@ -4365,6 +4456,10 @@ msgstr "Хост не смог принять соединение."
 msgid "The host could not be asked; try again."
 msgstr "Не удалось обратиться к хосту; повторите попытку."
 
+#: src/coop/building/build_place.cpp
+msgid "The host could not build that."
+msgstr "Хосту не удалось это построить."
+
 #: src/coop/net/end_reason.cpp
 msgid "The host could not check the password."
 msgstr "Хост не смог проверить пароль."
@@ -4451,6 +4546,10 @@ msgstr[0] "У хоста %d файл, которого у вас нет. Без 
 msgstr[1] "У хоста %d файла, которых у вас нет. Без них вместо моделей серые ящики, картинок не видно, а хост виден в запасном скине."
 msgstr[2] "У хоста %d файлов, которых у вас нет. Без них вместо моделей серые ящики, картинок не видно, а хост виден в запасном скине."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host has muted you"
+msgstr "Вас заглушил хост"
+
 #: src/coop/net/end_reason.cpp
 msgid "The host has no randomness to challenge with."
 msgstr "У хоста нет случайных данных для проверочного запроса."
@@ -4483,6 +4582,10 @@ msgstr "Хост печатает вашу модель."
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host is still busy with your last use."
 msgstr "Хост ещё обрабатывает ваше прошлое действие."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host is using it"
+msgstr "Игрушку занял хост"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
@@ -4629,6 +4732,10 @@ msgstr "Модель появится на вкладке «Мои скины».
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "Чем больше игроков, тем медленнее все голодают: вдвоём 0,74 от обычной скорости, вчетвером 0,54, ввосьмером 0,40."
+
+#: src/coop/building/build_place.cpp
+msgid "The nail struck nothing."
+msgstr "Гвоздь ни во что не попал."
 
 #: src/ui/skins_screen/convert_pane.cpp
 msgid "The name and this mark are written into the file."
@@ -4909,6 +5016,10 @@ msgstr "Текстура уменьшена."
 msgid "The textures are missing: %sT.mdl must lie beside the model."
 msgstr "Нет текстур: рядом с моделью должен лежать файл %sT.mdl."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The toy is recording or playing"
+msgstr "Игрушка занята: идёт запись или воспроизведение"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
 msgstr "Домик на дереве в дальнем лесу: сразу стадия постройки 1 из 6."
@@ -4994,6 +5105,10 @@ msgstr "Нет папки для скачанных файлов."
 #: src/ui/data_place_found.cpp
 msgid "There is no player key here: hosts will see you as a new player."
 msgstr "Здесь нет ключа игрока: хосты увидят вас как нового игрока."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "There is no recording"
+msgstr "Записи нет"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -5241,6 +5356,14 @@ msgstr "Чтобы выбрать устройство здесь, отключ�
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "Чтобы создать игру снова, выйдите в главное меню, откройте «Start game» и нажмите «Открыть эту игру (мультиплеер)»."
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "To use this, turn on 3D voice through the game's audio."
+msgstr "Чтобы эхоподавление работало, включите «3D-голос через звук игры»."
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Too far away"
+msgstr "Слишком далеко"
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "Слишком далеко, чтобы это разместить."
@@ -5249,7 +5372,7 @@ msgstr "Слишком далеко, чтобы это разместить."
 msgid "Too fast -- wait a moment."
 msgstr "Слишком быстро -- подождите немного."
 
-#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#: src/coop/building/build_place.cpp src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "Too many actions at once, try again."
 msgstr "Слишком много действий сразу, повторите попытку."
 
@@ -5270,7 +5393,7 @@ msgstr "Слишком много команд керфуру сразу, пов
 msgid "Too many password attempts. Try again in ten minutes."
 msgstr "Слишком много попыток ввода пароля. Повторите через десять минут."
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "Too many requests, try again in a moment."
 msgstr "Слишком много запросов, попробуйте чуть позже."
 
@@ -5347,6 +5470,10 @@ msgstr "После разбана этот игрок снова сможет з
 msgid "Unlimited"
 msgstr "Без ограничений"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Unmute yourself first"
+msgstr "Сначала включите микрофон"
+
 #: src/ui/game_build_dialog.cpp
 msgid "Untested game version"
 msgstr "Непроверенная версия игры"
@@ -5417,6 +5544,10 @@ msgstr "Порог активации голоса (дБ)"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
 msgstr "Голосовой чат"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Voice chat is off"
+msgstr "Голосовой чат выключен"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice icon"
@@ -5693,7 +5824,12 @@ msgid ""
 "Direct first: the host of a game you join sees it; when you host, so can anyone who tries to join, even without the password. Relay only: when you join a game or host one with NAT traversal / relay, only our relays and our server see it; you cannot join port forwarding games then. A NAT traversal / relay game you host then needs the server list to start.\n"
 "\n"
 "If you host with port forwarding, anyone who tries to join can learn your IP, whichever you choose here. Applies to the next game you join or host."
-msgstr "Кто видит ваш IP. В списке серверов его никогда нет, и другие гости той же игры никогда его не получают.\n\n«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру создаёте вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или создаёте её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Тогда для создания своей игры в режиме «NAT traversal / relay» нужен доступ к списку серверов.\n\nЕсли вы создаёте игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Настройка действует со следующей игры, в которую вы войдёте или которую создадите."
+msgstr ""
+"Кто видит ваш IP. В списке серверов его никогда нет, и другие гости той же игры никогда его не получают.\n"
+"\n"
+"«Сначала напрямую»: IP видит хост игры, в которую вы входите, а если игру создаёте вы, его может узнать любой, кто пытается войти, даже без пароля. «Только relay»: когда вы входите в игру или создаёте её в режиме «NAT traversal / relay», ваш IP видят только наши relay и наш сервер; войти в игру с пробросом порта тогда нельзя. Тогда для создания своей игры в режиме «NAT traversal / relay» нужен доступ к списку серверов.\n"
+"\n"
+"Если вы создаёте игру с пробросом порта, ваш IP может узнать каждый, кто пытается войти, что бы здесь ни было выбрано. Настройка действует со следующей игры, в которую вы войдёте или которую создадите."
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Who spawned what, added points or started an event. The host gets these; the other players get them too if the host allows it."
@@ -5856,13 +5992,17 @@ msgstr "Вы снова можете говорить и писать в чат.
 msgid "You can't carry the Erie."
 msgstr "Унести Erie нельзя."
 
-#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#: src/coop/building/build_place.cpp src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
 msgstr "Пока вы лежите, это сделать нельзя."
 
 #: src/coop/props/prop_act_lines.cpp
 msgid "You can't do that with this item."
 msgstr "Этим предметом так сделать нельзя."
+
+#: src/coop/building/build_place.cpp
+msgid "You can't nail something that is being held."
+msgstr "Нельзя прибить то, что держат в руках."
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
 msgid "You can't see that from there"
@@ -6239,6 +6379,10 @@ msgstr "чат"
 msgid "checking..."
 msgstr "проверка..."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "clear"
+msgstr "стёрто"
+
 #: src/ui/chat/chat_editor_preview.cpp
 msgid "come here, look at this"
 msgstr "иди сюда, глянь"
@@ -6476,6 +6620,10 @@ msgstr "пинг"
 msgid "player key"
 msgstr "ключ игрока"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "playing"
+msgstr "воспроизведение"
+
 #: src/ui/host_tools/event_words.cpp
 msgid "push-to-talk"
 msgstr "нажми и говори"
@@ -6511,6 +6659,10 @@ msgstr "отправлять игроков в крематорий"
 #: src/ui/data_place_found.cpp
 msgid "settings"
 msgstr "настройки"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "streaming finished"
+msgstr "трансляция окончена"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"

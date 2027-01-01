@@ -5,7 +5,7 @@
 // driven by the quiescence-drain order owner) and the local-consume helpers. The cached
 // destroy UFunction lives here, the destroy concept's own state; the convert path's
 // echo-destroy routes through DestroyEchoSuppressed (remote_prop_internal.h), so that TU
-// never touches it. ResolveLiveActorByEid stays in remote_prop.cpp (the drive, release and
+// never touches it. ResolveLiveActorByEid stands in remote_prop_bind.cpp (the drive, release and
 // convert paths share it). Game thread only (the event drain and the quiescence sweep); no
 // mutex.
 
@@ -19,12 +19,14 @@
 #include "coop/world/bury/bury_client.h"      // OnPropEnded: a grab mound parked for this prop
 #include "coop/element/mirror_manager.h"
 #include "coop/element/registry.h"             // Registry::EidForActor (the key fallback refuses another incarnation)
+#include "coop/interactables/physmods_ask.h"   // OnTaken: a module's guard ends with the module
 #include "coop/element/mirror_managers.h"     // PropMirrors() (UnregisterPropMirror)
 #include "coop/net/refusal_tally.h"           // a guest's refused destroy of a base computer part
 #include "coop/props/named_child.h"           // IsNamedKey: a part of the base computer
 #include "coop/element/quiescence_drain.h"    // ArmPendingDestroy (destroy-before-load capture)
 #include "coop/props/join_membership_sweep.h" // HasLoadTailQuiesced (steady-state vs load-tail gate for the defer)
 #include "coop/creatures/kerfur_entity.h"     // ForgetKerfurPropMirror (mirror teardown), ReleaseKerfurForEid (EndJudged)
+#include "coop/voice/toy_voice_client.h"       // OnElementEnded: a repeater toy's voice entry
 #include "coop/net/session.h"                  // SendReliable (EndJudged)
 #include "coop/net/wire_key_util.h"
 #include "coop/player/players_registry.h"     // players::Registry::Get().Local() (TryApplyDestroy)
@@ -257,8 +259,10 @@ DestroyApply OnDestroyImpl_(const coop::net::PropDestroyPayload& payload, void* 
     // no-op for unknown eids.
     // The eid ends here, so messages held for a bind that was still to come have nothing to reach.
     coop::element::bind_wait::GiveUp(payload.elementId, "the prop was destroyed before its bind");
+    coop::physmods_ask::OnTaken(payload.elementId, false);  // a module that ended holds no slot
     coop::bucket_sync::OnElementEnded(payload.elementId);   // a bucket's row that waited for a bind that will not come
     coop::bury_client::OnPropEnded(payload.elementId);      // a grab mound parked for a prop that will not come
+    coop::voice::toy::client::OnElementEnded(payload.elementId);  // the mirror goes now, so the death seam cannot name it
     UnregisterPropMirror(payload.elementId);
     if (!actor) {
         if (keyW.empty() &&
