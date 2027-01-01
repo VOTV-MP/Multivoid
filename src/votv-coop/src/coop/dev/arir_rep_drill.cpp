@@ -93,13 +93,13 @@ std::string Swing() {
         pressed = RD::PressFire();
     });
     if (!read) return Bad("the arm's length does not read");
-    if (!pressed) return Bad("the fire key's handlers did not run");
-    RD::Settle();
+    if (pressed) RD::Settle();
     uint32_t asked = 0;
     TU::OnGT([&] {
         if (float* const arm = Arm()) *arm = was;
         asked = RS::Read().asked - before;
     });
+    if (!pressed) return Bad("the fire key's handlers did not run");
     return Ok(std::to_string(asked));
 }
 
