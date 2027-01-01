@@ -9,6 +9,7 @@
 #include "coop/dev/drill_chat.h"
 #include "coop/dev/drill_fails.h"
 #include "coop/dev/drill_hand.h"
+#include "coop/dev/restore_vitals.h"  // ApplyLocally
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
@@ -76,25 +77,19 @@ Arm ArmOf() {
     return a;
 }
 
-constexpr const char* kTag     = "htool";
-constexpr const char* kHead    = "[HTOOL-DRILL] ";
+constexpr const char *kTag = "htool", *kHead = "[HTOOL-DRILL] ";
 constexpr uint64_t    kBoundMs = 180000;   // any wait: past it the run says INVALID, never a verdict
-constexpr const wchar_t* kFlameRow = L"flamethrower";
-constexpr const wchar_t* kFlameCls = L"prop_flamethrower_C";
-constexpr const wchar_t* kCrankRow = L"flashlight_c";
-constexpr const wchar_t* kCrankCls = L"prop_equipment_flashlight_c_C";
+constexpr const wchar_t *kFlameRow = L"flamethrower", *kFlameCls = L"prop_flamethrower_C";
+constexpr const wchar_t *kCrankRow = L"flashlight_c", *kCrankCls = L"prop_equipment_flashlight_c_C";
 constexpr const wchar_t* kGunRow = L"arirGun_0";   // the row of the gun that fires; `arirGun` is the unusable one
-constexpr const wchar_t* kGunCls = L"prop_arirGun_weapon_C";
-constexpr const wchar_t* kRockCls = L"prop_rock_C";
+constexpr const wchar_t *kGunCls = L"prop_arirGun_weapon_C", *kRockCls = L"prop_rock_C";
 constexpr float kRockCm = 1600.f;    // the rock's distance from the client's puppet: a beam hurts within 10 m of its hit
 constexpr float kAimDot = 0.998f;    // the puppet's synced view looks at what it fires at
 constexpr float kPairCm = 600.f;     // the two players' farthest apart for one beam to hurt both
 constexpr float kFeetCm = 80.f;      // below a body's middle: the beam leaves beside the camera and may pass a body, not its ground
 // The throw arm: the gun's place ahead of the client's puppet (within a claim's reach), the walk away from it and the least
 // distance from it the client hits at.
-constexpr float kLooseCm = 200.f;
-constexpr float kWalkCm = 1500.f;
-constexpr float kClearCm = 1200.f;
+constexpr float kLooseCm = 200.f, kWalkCm = 1500.f, kClearCm = 1200.f;
 constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature";
 
 // The host runs Crank, Gun, Rock, Aim, Shot, Stow, Retake, PlayerAim, PlayerShot, PlayerTold, Shut, Rewritten after
@@ -102,8 +97,7 @@ constexpr const wchar_t* kHitFn = L"BndEvt__StaticMesh_K2Node_ComponentBoundEven
 // PlayerTold, Close, Closing after Crank. all runs play and then throw's steps in one game.
 enum class Step {
     Wait, Take, Use, Release, TakeCrank, Crank, TakeGun, Open, Opening, Gun, Rock, Aim, Shot, Stow, Stowed, Retake, Regrip,
-    Regripped, Joiner, Done,
-    PlayerAim, PlayerShot, PlayerTold,
+    Regripped, Joiner, Done, PlayerAim, PlayerShot, PlayerTold,
     Close, Closing, Shut, Rewritten,   // the closed gun whose record says open
     // The throw arm: the host lays the gun (LooseLay), names it, waits for the client clear, then for its hit; the
     // client takes the gun's syncing, walks away and hits.
@@ -194,6 +188,13 @@ bool LooksAt(coop::RemotePlayer& rp, const FVector& at) {
 }
 
 bool OwnHealth(float& out) { return ue_wrap::vitals::Read(ue_wrap::vitals::Field::Health, &out); }
+// Every beam wounds both players and a wound bleeds on: each keeps itself well, but not while the shot at the host is judged.
+void KeepWell() {
+    static uint64_t s_ms = 0;
+    if (g_step == Step::PlayerShot || g_step == Step::PlayerTold || ::GetTickCount64() - s_ms < 2000) return;
+    s_ms = ::GetTickCount64();
+    coop::dev::restore_vitals::ApplyLocally();
+}
 
 // The rock after the shot: gone, hurt or moved. The beam's damage is in by the time the client's word about it is read.
 bool RockHit() {
@@ -273,7 +274,7 @@ void NoGun(const char* why) {
 void HostTick(N::Session& s, Arm arm) {
     std::string nogun;
     if (g_step != Step::Done && DC::SeenRestOf("htool c1 nogun ", &nogun))
-        return End(RV::Outcome::Invalid, "no gun came out of the game's own put-away and take-out: " + nogun);
+        return End(RV::Outcome::Invalid, "the client was left without its gun: " + nogun);
     bool active = false;
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(1);
     switch (g_step) {
@@ -751,7 +752,7 @@ void ClientTick(Arm arm, uint8_t me) {
     }
     case Step::PlayerShot:
         if (!DC::SeenHas("htool fire at me")) return;
-        if (!OwnHealth(g_health) || !RunHandVerb(L"playerHandUse_LMB", player)) return Next(Step::Done);
+        if (!OwnHealth(g_health) || !RunHandVerb(L"playerHandUse_LMB", player)) return NoGun("no gun in the hand to fire");
         DC::Say("htool c1 fired at you");
         Next(Step::PlayerTold);
         return;
@@ -765,7 +766,7 @@ void ClientTick(Arm arm, uint8_t me) {
     }
     case Step::Close:
         if (!DC::SeenHas("htool shut")) return;
-        if (!RunHandVerb(L"playerHandUse_RMB", player)) return Next(Step::Done);
+        if (!RunHandVerb(L"playerHandUse_RMB", player)) return NoGun("no gun in the hand to close");
         Next(Step::Closing);
         return;
     case Step::Closing: {
@@ -785,16 +786,15 @@ void ClientTick(Arm arm, uint8_t me) {
 void Tick(N::Session* s) {
     const Arm arm = ArmOf();
     if (arm == Arm::Off || !s || !s->running() || !s->connected() || g_step == Step::Done) return;
+    KeepWell();
     if (s->role() == N::Role::Host) HostTick(*s, arm);
     else ClientTick(arm, static_cast<uint8_t>(coop::players::Registry::Get().LocalPeerId()));
 }
 
 void OnDisconnect() {
     if (g_step == Step::Done) return;
-    g_step = Step::Wait;
-    g_stepMs = 0;
-    g_walk.reset();
-    g_walkTurn = 0;
+    g_step = Step::Wait, g_stepMs = 0;
+    g_walk.reset(), g_walkTurn = 0;
 }
 
 }  // namespace coop::dev::hand_tool_drill
