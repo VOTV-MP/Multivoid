@@ -61,13 +61,15 @@ host's empties its album and is sent all of it.
 
 - Past the album's room a guest's picture stays on that guest's computer, and a guest who took more than 16 pictures past
   a full album shares again only after its next join.
+- Any player may delete any picture, the host's older ones too, as on one laptop they share.
 - A guest's picture that has not crossed when that guest leaves is lost.
 - A picture a joining player takes before the host's first word about the album has come may be lost.
 - The instant camera prints the album's last picture even when its click came too soon for a new one, the game's own half
   second: with others in the session that picture can be another player's.
 - The host's mute covers voice, chat, names and SAT lines; it covers no drawing and no photograph.
 
-None of this has been run in a game `[?]`.
+A host and two guests played the drill through, a rejoin among it, and read one album at every step `[V]`. Not run in a
+game: a full album, a joiner with an older save, the instant camera, a guest who leaves with a picture half way `[?]`.
 
 ## Where it lives
 
@@ -79,7 +81,7 @@ None of this has been run in a game `[?]`.
 | `coop/photo/album_host` | the host's judging of a guest's, the save's cut and what a joiner is owed |
 | `coop/photo/album_header` | the host's encoder's header and the structure walk of a picture |
 | `coop/photo/album_view` | what the drill reads, and its two knobs |
-| `coop/dev/photo_album_drill` | the drill: a host and two guests, one of which rejoins ([testing.md](testing.md)); not yet run |
+| `coop/dev/photo_album_drill` | the drill: a host and two guests, one of which rejoins ([testing.md](testing.md)) |
 | `ue_wrap/devices/photo_album` | the game's arrays: read, filled, written, emptied, and the page and the prints refreshed |
 
 The album is built on Kit1112's pull request #497.

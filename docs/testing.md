@@ -75,10 +75,13 @@ the desk's slots and lets one go that the host then puts before a slot, takes up
 every peer and the modules `[V]`. `desk_blast_off=1` on the guests with `desk_touch_off=1` on the host is one red (it fails `[V]`), `module_hand_keep=1` on the
 host the other, which must fail too `[?]`. Its verdict is `rig: VERDICT desk-blast`.
 
+`physmods_drill`, the modules drill, runs with `new_game_rules=enableColdSwapUpgrades=0`: a fresh game's desk is on, and with
+the game's default a module put into it blasts and comes back.
+
 `photo_album_drill=1` on all three peers of a `smoke --clients 2 --host-fresh` run, with the second guest leaving and
 rejoining, judges the laptop's shared photo album ([photos.md](photos.md)): two photographs at once, a print at the fax,
 a photograph deleted before it reaches anyone, what a rejoining guest is owed, a picture whose header is not the
-encoder's, and the host alone again. It has not been run in a game `[?]`. The reds, each of which must fail, are
+encoder's, and the host alone again `[V]`. The reds, each of which must fail, are
 `album_numbers_off` (every peer), `album_print_off`, `album_fax_off` and `album_order_off` (the guests),
 `album_join_off` and `album_header_off` (the host). Its verdict is `rig: VERDICT photo-album`. The run line is in
 `coop/dev/photo_album_drill.h`.
