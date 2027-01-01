@@ -10,6 +10,8 @@
 // Game thread.
 #pragma once
 
+#include <cstdint>
+
 namespace coop::net { class Session; }
 
 namespace coop::world_speed_sync {
@@ -21,6 +23,9 @@ void SendJoin(int slot);
 
 // CLIENT: the host's world speed, its bounds checked by the dispatcher.
 void OnState(float speed);
+
+// The clock timelines that have ended on this machine, for a drill that judges after a turn.
+uint32_t ClockEnds();
 
 // This peer's session ended: a client forgets the host's speed. The host keeps its own, for the next joiner.
 void OnDisconnect();

@@ -34,6 +34,7 @@ N::Session* g_session = nullptr;
 bool g_installed = false;
 float g_clock = 1.f;   // HOST: the speed the clock left the world at (1: the world's own)
 float g_host = 1.f;    // CLIENT: the host's speed as last told
+uint32_t g_ends = 0;   // the clock timelines ended here
 
 // [dev] The drill's red arms, one leg each.
 bool Red(const char* leg) {
@@ -66,7 +67,10 @@ bool Apply() {
 }
 
 void OnUpdatePost(const SG::Call&) { Tell(false, "the clock moved"); }
-void OnFinishedPost(const SG::Call&) { Tell(true, "the clock's timeline ended"); }
+void OnFinishedPost(const SG::Call&) {
+    Tell(true, "the clock's timeline ended");
+    ++g_ends;
+}
 
 // The game's wake has put the world back at 1: a clock's speed is over on a host, and still stands for a client.
 void OnWakeupPost(const SG::Call&) {
@@ -107,5 +111,7 @@ void OnState(float speed) {
 }
 
 void OnDisconnect() { g_host = 1.f; }
+
+uint32_t ClockEnds() { return g_ends; }
 
 }  // namespace coop::world_speed_sync
