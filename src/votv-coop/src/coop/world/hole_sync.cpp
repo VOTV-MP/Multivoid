@@ -1,7 +1,7 @@
 // coop/world/hole_sync.cpp -- see coop/world/hole_sync.h.
 //
 // 0.9.0n. event_bottomHoleController_C's box, while its `room` is unset, bears the room, the device and the patrol
-// (kavotiaPatrolController_C), whose begin play bears the guards and the Igetis. kavotia_C's Sense runs sensePawns each
+// (kavotiaPatrolController_C), whose begin play bears the guards and the Igetis. kavotia_C's Sense runs sensePawns each half
 // second; its chargeSound traces from the head to the target, itself left out, and on a clear line charges and fires
 // kavotiaShot_C, which traces 500 m a tick after its begin play and calls addDamage on what it strikes. igetis_C's
 // tryDelete destroys the controller once no guard has a target and none of it was drawn on this machine lately.
@@ -177,6 +177,7 @@ bool Sees(void* guard, const FVector& guardAt, const FVector& at) {
 void OnSensePost(const sg::Call& c) {
     N::Session* const s = As(N::Role::Host);
     if (c.tag != kTagSense || !s || !s->connected()) return;
+    ++g_seen.senses;
     static R::ParamOffset s_out{L"OutputPin"};
     static R::InstanceOffset s_controller{L"patrolController"}, s_igetis{L"igetis"}, s_target{L"lookingAt"};
     static R::BoolOffset s_visited{L"visited"};
@@ -273,6 +274,7 @@ void Strike(void* shot, const FVector& from, const FRotator& turn) {
     const float* const damage = FloatOf(shot, L"pointDamage");
     if (!damage || !(*damage > 0.f)) return;
     ++g_seen.delivered;
+    ++g_seen.deliveredTo[victim];
     N::PlayerHitPayload hit{};
     hit.verb = N::kPlayerHitVerbAddDamage;
     hit.damage = *damage;
