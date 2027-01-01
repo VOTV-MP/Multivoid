@@ -230,6 +230,9 @@ void Install(N::Session* session) {
         if (taken == i) UE_LOGI("alien_dropper: the dropper is watched (%d bodies)", taken);
         else UE_LOGE("alien_dropper: only %d of %d watches were taken", taken, i);
     }
+}
+
+void Tick() {
     if (g_look) Settle();
     if (!g_due.empty()) TellDue();
     if (!g_waiting.empty()) ApplyWaiting();

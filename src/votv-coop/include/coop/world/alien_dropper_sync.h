@@ -32,8 +32,12 @@ enum class Step : uint8_t {
     Count
 };
 
-// Every pump tick: the watches once, a loaded save's dropper enrolled on the host, and the steps due told.
+// The watches, once per process; called every pump tick.
 void Install(coop::net::Session* session);
+
+// Every pump tick with the world up: a loaded save's dropper enrolled on the host, the steps due told, and a client's
+// waiting steps applied.
+void Tick();
 
 // HOST: the steps that still stand, to a joiner, behind the world actors' snapshot.
 void QueueConnectBroadcastForSlot(int slot);
