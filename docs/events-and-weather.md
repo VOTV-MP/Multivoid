@@ -30,7 +30,7 @@ births and the event walk are held too (below), and the sky eye is the host's (a
 roll is refused) `[V]`, and so are the jellyfish (a client's own 18:00 spawn is refused) `[V]` and
 the red sky (a client's own toggle is refused, its start and its end alike: `[V]` on a reflected
 call, the noon's own route `[RD]` by the gate's every-route design), and the flesh rain (a client's own is refused, `EventCue` 163 plays the host's intro on each client, and one beyond 150 m of every rain gets a rain begun on the host about its puppet: `coop/world/flesh_rain_sync`, drill `coop/dev/flesh_rain_drill`) `[V]`,
-while the gifts run per peer (the known limits). Game mode 5 resets the time
+and so are the Christmas tree's gifts (below) `[?]`. Game mode 5 resets the time
 of day every second on every machine; a client refuses its own copy of that loop at the loop's
 once-a-second resume, after the one pass its begin-play runs, which the clock takes back `[V]`, and
 the mode's other flows run on: its needs restore `[V]`, its ambience and spawners `[RD]` (measured
@@ -124,7 +124,12 @@ watch on its class and function names while a client session runs. Shared-world 
 through the character, world-actor and prop mirrors. A spawner anchored to the player's camera (the sus hole, the
 pinecone drops) is the exception: each peer rolls its own, a guest's game refuses the birth and sends the product and
 place, and the host makes the thing, which reaches everyone as any host birth does (`coop/world/spawner_roll_intent`).
-`[V]` on the rig (the drill `spawner_roll`). The remaining randomness is closed shape by shape: a mirror where the host
+`[V]` on the rig (the drill `spawner_roll`). The level's own rolls that make or end what everyone shares are the host's too, rows of the same table: the two rune places
+(a rock that enters their box becomes a rune, whoever threw it), the two arg places (twelve shrimps under water at a blast,
+and a ring of six objects), the Christmas tree's gifts and boots, the sugarcane grower and the mound the altar puts at 3 am.
+What the host's roll makes or ends crosses on the lane of its kind (props, container contents, plants, mounds) `[?]` (not
+yet run on a guest).
+The remaining randomness is closed shape by shape: a mirror where the host
 owns the roll and the state, an intent where a client's action makes the host roll (a shop delivery time, a signal
 catch, a device claim), and a shared seed where the game already uses a seeded stream. Cosmetic-local randomness (view
 bob, flicker, exhaust) is left alone. The lockers are such a mirror: a client's own `ticker_lockerhead` (hourly: a head
@@ -552,7 +557,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | A joiner who arrives during a black fog gets a whole one, from its fade-in | `[?]` `coop/world/weather_fog` |
 | The eyes a black fog spawns on the host are not mirrored to clients | `[RD]` the fork's first log probe of `coop/dev/blackfog_probe` (host 4, client 0), which the verdict drill does not log |
 | Who stands under which flesh rain is settled when it begins, at a joiner's first pose, at a guest's leave and at a return from a nightmare or a visited map: between these a client who walks out from under one leaves it behind | `[RD]` `coop/world/flesh_rain_sync` |
-| A decorated Christmas tree spawns its gifts on each peer whose player sleeps through midnight, and a client's gifts are its own | `[RD]` the tree's own check of the local player's sleep at hour 0 |
+| The show of the ring of six, its lights, its sounds and the floating, is seen by the host alone; a client gets the prop it makes and the ends of the six | `[?]` `coop/world/spawn_authority` refuses a client's begin play of `arg_whspawn_C` |
 | Several rolls are still per peer: the rare gamemode rolls (the one-percent forced quit), the server break-minigame variant, the signal scramble and the radio-tower shuffle | `[V]` no lane under `coop/world` carries them |
 | The flora spawner is not refused on a client, so each peer rolls its own (the deer, walking trees, dirt holes and beehives are the host's, `coop/creatures/ambient_creature_sync` and `coop/world/ambient_fixture_sync`, and so are the walking mannequins, whose spawner is a row of `coop/world/spawn_authority`) | `[V]` no row of `coop/world/spawn_authority` names it; the table in `docs/npcs-and-kerfur.md`, "Which spawners a client refuses" |
 | A plant runs on the host's sun, rain and view of the world alone: a client refuses the bodies that change a plant on their own (`coop/world/plant_gate`). A fruit a client's toolgun forces on a plant that bears fruit as props stays on that client, as the prop it spawns does not cross; the host grows its own at its next ripening. What a client's copy shows between two gradual sends can be up to 5 s old | `[V]` `coop/world/plant_sync`; `tool_plantFruit_C`; `[?]` `coop/world/plant_gate` |

@@ -179,6 +179,22 @@ UE_FACT_FN(kRowEriePlushTurn, "spawn_authority", L"prop_eriePlush_C", L"fuck", D
 // The shrimp ritual's spawner checks its shrimp against player 0 and spawns prop_argy, destroying them: a client's
 // tick spawned its own (coop/world/argy_spawner serves the host's the nearest player).
 UE_FACT_FN(kRowTickArgySpawner, "spawn_authority", L"NewBlueprint11_C", L"ReceiveTick", Declared);
+// The level's own rolls over what every peer shares, the host's: a client's run would be a second roll, and a prop it bore
+// would reach nobody. The two rune places turn a rock that enters their box into a rune. The two arg places join what lies
+// at them into one prop: twelve shrimps at a blast, and a ring of six. The Christmas tree bears gifts and fills boots, the
+// sugarcane grower plants, and the altar puts a mound at 3 am.
+UE_FACT_FN(kRowAirRune, "spawn_authority", L"airRuneBox_C",
+           L"BndEvt__airRuneBox_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowWaterRune, "spawn_authority", L"waterRuneTrigger_C",
+           L"BndEvt__waterRuneTrigger_Box_K2Node_ComponentBoundEvent_0_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowArgCheck, "spawn_authority", L"argc_spawn_C", L"check", Declared);
+UE_FACT_FN(kRowArgWhBegin, "spawn_authority", L"arg_whspawn_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowTreeGifts, "spawn_authority", L"prop_xmastree_C", L"spawnGifts", Declared);
+UE_FACT_FN(kRowTreeBoots, "spawn_authority", L"prop_xmastree_C", L"fillBoots", Declared);
+UE_FACT_FN(kRowSugarcane, "spawn_authority", L"sugarcaneGrower_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowAltarMound, "spawn_authority", L"furfurAltarSpawner_C", L"ReceiveTick", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
 // for the host's copy, and a client's own actor runs it. A row on an ubergraph names the one entry it refuses; every
@@ -400,6 +416,20 @@ constexpr Row kRows[] = {
     {&kRowBoxHole,                        "hole.box"},
     // The lockers' dice: a head in one, a corpse in one. The host's are sent (coop/world/locker_contents_sync).
     {&kRowTickerLockerhead,               "gamemode.ticker_lockerhead"},
+    // The level's own rolls over what every peer shares.
+    {&kRowAirRune,                        "airRuneBox.overlap"},
+    {&kRowWaterRune,                      "waterRuneTrigger.overlap"},
+    {&kRowArgCheck,                       "argcSpawn.check"},
+    {&kRowArgWhBegin,                     "argWhSpawn.ReceiveBeginPlay"},
+    {&kRowTreeGifts,                      "xmasTree.spawnGifts"},
+    {&kRowTreeBoots,                      "xmasTree.fillBoots"},
+    {&kRowSugarcane,                      "sugarcaneGrower.ReceiveTick"},
+    {&kRowAltarMound,                     "furfurAltarSpawner.ReceiveTick"},
+};
+// The tags of the level's own rolls, which their red (own_roll_red=rows) leaves out together.
+constexpr const char* kOwnRollTags[] = {
+    "airRuneBox.overlap",  "waterRuneTrigger.overlap", "argcSpawn.check",             "argWhSpawn.ReceiveBeginPlay",
+    "xmasTree.spawnGifts", "xmasTree.fillBoots",       "sugarcaneGrower.ReceiveTick", "furfurAltarSpawner.ReceiveTick",
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row
@@ -433,8 +463,13 @@ std::atomic<bool> g_watched{false};
 // the Cookier drill's (`rows`) the Cookier's two runs, the visitors drill's (`screen_visit_sphere_off`) the TARDIS's
 // sphere, the strike drill's (`own_roll`) the church's lightning roll, the Erie drill's (`erie_rows_off`) the Erie
 // family's, the births drill's (`tv`) the TV spawner's, the ghost car drill's (`box`) its box, the hole drill's
-// (`throw`) the Igetis's throw, the locker drill's (`red`) the lockers' dice. Read once, at the install.
+// (`throw`) the Igetis's throw, the locker drill's (`red`) the lockers' dice, and the level's own rolls' (`rows`)
+// theirs. Read once, at the install.
 bool LeftOutByRedArm(const char* tag) {
+    static const bool ownRollArm = coop::config::ResolveEnum(::coop::config_registry::rows::own_roll_red) == "rows";
+    if (ownRollArm)
+        for (const char* own : kOwnRollTags)
+            if (std::strcmp(tag, own) == 0) return true;
     const bool fixtureRow = std::strcmp(tag, "hexahiveSpawner.ReceiveTick") == 0 || std::strcmp(tag, "beehiveSpawner.spawn") == 0;
     const bool creatureRow = std::strcmp(tag, "deerSpawner.ReceiveTick") == 0 || std::strcmp(tag, "treeSpawner.ReceiveTick") == 0;
     const bool mannequinRow = std::strcmp(tag, "mannequinSpawner.ReceiveTick") == 0;

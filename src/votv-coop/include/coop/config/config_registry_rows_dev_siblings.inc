@@ -424,3 +424,5 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_lockers.inc"
 // The Kerfus wheel's drill and its red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_kerfus_wheel.inc"
+// The red arms of the level's own rolls: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_own_roll.inc"
