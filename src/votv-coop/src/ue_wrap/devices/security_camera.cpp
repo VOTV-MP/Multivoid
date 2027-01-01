@@ -143,6 +143,28 @@ void* ObjectAt(const void* obj, R::InstanceOffset& member, void* instance) {
     return (held && R::IsLive(held)) ? held : nullptr;
 }
 
+// A slot's name box told to show `text`, a minted FText.
+bool SetSlotBoxText(void* slot, const uint8_t (&text)[ftext_utils::kFTextSize]) {
+    void* box = ObjectAt(slot, g_slotBox, slot);
+    void* fn = box ? R::FindDispatchFunctionCached(R::ClassOf(box), L"SetText") : nullptr;
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.SetRaw(L"InText", text, sizeof(text)) && Call(box, f);
+}
+
+// The widget events the game binds to the camera panel's controls.
+constexpr const wchar_t* kSlotPress =
+    L"BndEvt__Button_33_K2Node_ComponentBoundEvent_0_OnButtonClickedEvent__DelegateSignature";
+constexpr const wchar_t* kNameCommit =
+    L"BndEvt__umg_camSlot_EditableTextBox_342_K2Node_ComponentBoundEvent_2_OnEditableTextBoxCommittedEvent__DelegateSignature";
+constexpr const wchar_t* kListRefresh =
+    L"BndEvt__Button_camUpd_K2Node_ComponentBoundEvent_11_OnButtonClickedEvent__DelegateSignature";
+constexpr const wchar_t* kAimChanged[3] = {
+    L"BndEvt__Slider_camX_K2Node_ComponentBoundEvent_14_OnFloatValueChangedEvent__DelegateSignature",
+    L"BndEvt__Slider_camY_K2Node_ComponentBoundEvent_13_OnFloatValueChangedEvent__DelegateSignature",
+    L"BndEvt__Slider_camZ_K2Node_ComponentBoundEvent_15_OnFloatValueChangedEvent__DelegateSignature",
+};
+
 // The key each camera class carries by default, read from its default object once per class object.
 struct DefaultKey { CachedObjRef cls; std::wstring key; };
 constexpr int kMaxDefaults = 4;
@@ -309,13 +331,43 @@ int SetLaptopSlotNames(void* widget, void* cam, const std::wstring& name) {
     for (int32_t i = 0; i < slots.num; ++i) {
         void* slot = reinterpret_cast<void* const*>(slots.data)[i];
         if (!slot || !R::IsLive(slot) || SlotCamOf(slot) != cam) continue;
-        void* box = ObjectAt(slot, g_slotBox, slot);
-        void* fn = box ? R::FindDispatchFunctionCached(R::ClassOf(box), L"SetText") : nullptr;
-        if (!fn) continue;
-        ParamFrame f(fn);
-        if (f.SetRaw(L"InText", text, sizeof(text)) && Call(box, f)) ++written;
+        if (SetSlotBoxText(slot, text)) ++written;
     }
     return written;
+}
+
+void LaptopSlots(void* widget, std::vector<void*>& slots) {
+    if (!widget) return;
+    const int32_t off = g_widgetSlots.Of(widget);
+    if (off < 0) return;
+    const auto& list = *reinterpret_cast<const field_io::TArrayView*>(reinterpret_cast<const uint8_t*>(widget) + off);
+    for (int32_t i = 0; list.data && i < list.num; ++i) {
+        void* slot = reinterpret_cast<void* const*>(list.data)[i];
+        if (slot && R::IsLive(slot)) slots.push_back(slot);
+    }
+}
+
+bool CallSlotPress(void* slot) { return slot && component_calls::CallParamlessNamed(slot, kSlotPress); }
+
+bool CallLaptopCamRefresh(void* widget) { return widget && component_calls::CallParamlessNamed(widget, kListRefresh); }
+
+bool CallLaptopAimChanged(void* widget, int axis, float value) {
+    if (!widget || axis < 0 || axis > 2) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(widget), kAimChanged[axis]);
+    if (!fn) return false;
+    ParamFrame f(fn);
+    return f.Set<float>(L"Value", value) && Call(widget, f);
+}
+
+bool CommitSlotName(void* slot, const std::wstring& name) {
+    if (!slot) return false;
+    uint8_t text[ftext_utils::kFTextSize];
+    if (!ftext_utils::MintFText(name.c_str(), text) || !SetSlotBoxText(slot, text)) return false;
+    void* fn = R::FindDispatchFunctionCached(R::ClassOf(slot), kNameCommit);
+    if (!fn) return false;
+    ParamFrame f(fn);
+    constexpr uint8_t kOnEnter = 1;  // ETextCommit::OnEnter
+    return f.SetRaw(L"Text", text, sizeof(text)) && f.Set<uint8_t>(L"CommitMethod", kOnEnter) && Call(slot, f);
 }
 
 bool CallUpd(void* cam) { return cam && component_calls::CallParamlessNamed(cam, L"upd"); }

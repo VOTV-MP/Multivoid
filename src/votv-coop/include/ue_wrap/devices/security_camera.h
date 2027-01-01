@@ -14,6 +14,7 @@
 
 #include <cstdint>
 #include <string>
+#include <vector>
 
 namespace ue_wrap::security_camera {
 
@@ -74,6 +75,19 @@ void* SlotCamOf(void* slot);
 // The name box of each of the laptop widget's camera slots that shows `cam`, set to `name`: a box keeps its own text
 // and writes it back into the camera when it loses the focus. The number of boxes written.
 int SetLaptopSlotNames(void* widget, void* cam, const std::wstring& name);
+
+// The camera panel's controls, worked as a player works them: each runs the widget event the game binds to the control.
+// Each is false when its widget, its event or a parameter did not resolve or the call did not run.
+
+// The laptop widget's camera slots (uicomp_camSlot_C) as camSlots lists them, the live ones appended to `slots`.
+void LaptopSlots(void* widget, std::vector<void*>& slots);
+bool CallSlotPress(void* slot);             // a slot's button: the game's setCam with its camera or drone
+bool CallLaptopCamRefresh(void* widget);    // the list's refresh button: the game's genCams
+// An aim slider's change event with its new value, `axis` 0 X, 1 Y, 2 zoom; the event reads the two other sliders
+// itself, so all three are set first (SetLaptopAimSliders).
+bool CallLaptopAimChanged(void* widget, int axis, float value);
+// A slot's name box: its text set, as typing leaves it, and then committed as Enter does.
+bool CommitSlotName(void* slot, const std::wstring& name);
 
 // upd(): the LED template from `active` and the spotlight from `isLight`. updState(): upd() and, when the
 // camera is on, the button click. False when the verb did not resolve or the call did not run.
