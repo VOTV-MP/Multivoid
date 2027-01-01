@@ -90,8 +90,8 @@ bool HandleSignalEvent(net::Session& session, const net::Session::ReliableMessag
         break;
     }
     case net::ReliableKind::PhysModsState: {
-        // Slot ops (peer->host) / canonical array (host->all) / deny. Role and trust gates
-        // live in physmods_sync::OnPhysMods.
+        // Asks (client->host) / canonical array (host->all) / answers (host->one). Role and trust
+        // gates live in physmods_sync::OnPhysMods.
         if (msg.payloadLen < sizeof(net::PhysModsStatePayload)) {
             UE_LOGW("event_feed: PhysModsState payload too short (%zu < %zu)",
                     static_cast<size_t>(msg.payloadLen), sizeof(net::PhysModsStatePayload));

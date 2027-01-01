@@ -2,7 +2,7 @@
 
 #include "coop/building/building_enrol.h"
 
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
 #include "coop/element/mirror_managers.h"  // BuildingMirrors
@@ -99,7 +99,7 @@ bool WalkLivePieces(PieceFn fn, void* ctx) {
 }
 
 coop::element::ElementId EnrolPiece(void* actor) {
-    if (!actor || !R::IsLive(actor) || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host))
+    if (!actor || !R::IsLive(actor) || !coop::building_session::ActiveSession(coop::net::Role::Host))
         return coop::element::kInvalidId;
     const coop::element::ElementId held = coop::element::Registry::Get().EidForActor(actor);
     if (held != coop::element::kInvalidId) return held;
@@ -121,7 +121,7 @@ coop::element::ElementId EnrolPiece(void* actor) {
 }
 
 int EnrolLivePieces() {
-    if (!coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return 0;
+    if (!coop::building_session::ActiveSession(coop::net::Role::Host)) return 0;
     if (BJD::CurrentArm() == BJD::Arm::EnrolOff) {  // [dev] the join drill's red
         static bool sSaid = false;
         if (!sSaid) {

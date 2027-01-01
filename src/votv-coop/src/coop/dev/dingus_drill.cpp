@@ -20,6 +20,7 @@
 #include "coop/player/roster.h"
 #include "coop/props/dingus_sync.h"
 #include "coop/props/prop_act_request.h"
+#include "coop/props/prop_act_run.h"
 #include "coop/props/prop_snapshot.h"
 #include "coop/save/join_window_baseline.h"
 #include "coop/session/join_progress.h"
@@ -30,6 +31,7 @@
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/call.h"
+#include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -79,6 +81,7 @@ Arm ArmOf() {
         if (v == "pocket") return Arm::Pocket;
         if (v == "loaded") return Arm::Loaded;
         if (v == "join") return Arm::Join;
+        if (v == "music") return Arm::Music;
         return Arm::Off;
     }();
     return a;
@@ -195,6 +198,16 @@ void* SpawnDingus(void* who, float fwdCm, float rightCm, const wchar_t* cls) {
     if (!c || !who || !E::TryGetActorLocation(who, at)) return nullptr;
     const ue_wrap::FVector f = E::GetActorForwardVector(who);
     return E::SpawnActor(c, {at.X + f.X * fwdCm - f.Y * rightCm, at.Y + f.Y * fwdCm + f.X * rightCm, at.Z});
+}
+
+bool Act(void* dingus, uint8_t action, void* player) { return coop::prop_act_run::RunAction(dingus, action, player); }
+
+float PetPitch(void* dingus) {
+    static R::InstanceOffset s_spk(L"spk");
+    const int32_t off = dingus ? s_spk.Of(dingus) : -1;
+    void* const spk = off >= 0 ? *reinterpret_cast<void* const*>(static_cast<const char*>(dingus) + off) : nullptr;
+    float pitch = 0.f;
+    return spk && R::IsLive(spk) && ue_wrap::component_calls::ReadPitchMultiplier(spk, pitch) ? pitch : 0.f;
 }
 
 bool Quiet(void* const* actors, int n) {

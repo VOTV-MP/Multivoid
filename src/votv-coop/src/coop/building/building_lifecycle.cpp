@@ -2,26 +2,24 @@
 
 #include "coop/building/building_lifecycle.h"
 
+#include "coop/building/build_place.h"
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_apply.h"
 #include "coop/building/building_birth.h"
 #include "coop/building/building_inert.h"
 #include "coop/building/building_nail.h"
+#include "coop/building/building_session.h"
 #include "coop/element/death_seam.h"
 #include "coop/element/identity_destroy.h"  // RetireMirror
 #include "coop/element/mirror_managers.h"   // BuildingMirrors
-#include "coop/net/session.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/engine/world_identity.h"
-
-#include <atomic>
 
 namespace coop::building_lifecycle {
 namespace {
 
 namespace EL = coop::element;
 
-std::atomic<coop::net::Session*> g_session{nullptr};
 bool g_listening = false;   // the world-change listener is registered
 bool g_subscribed = false;  // the death seam takes the lane's handler
 
@@ -46,11 +44,12 @@ void OnWorldChange() noexcept {
 }  // namespace
 
 void Install(coop::net::Session* session) {
-    g_session.store(session, std::memory_order_release);
+    coop::building_session::Keep(session);
     coop::building_birth::Install();
     coop::building_inert::InstallWatches();
     coop::building_nail::InstallWatches();
     coop::building_apply::Install();
+    coop::build_place::Install(session);
     if (!g_listening) {
         ue_wrap::world_identity::AddWorldChangeListener(&OnWorldChange);
         g_listening = true;
@@ -63,16 +62,14 @@ void Install(coop::net::Session* session) {
     }
 }
 
-coop::net::Session* ActiveSession(coop::net::Role role) {
-    auto* s = g_session.load(std::memory_order_acquire);
-    return (s && s->connected() && s->role() == role) ? s : nullptr;
-}
-
 void Tick() {
     coop::building_apply::Tick();
+    coop::build_place::Tick();
+    coop::building_adopt::Tick();
 }
 
 void OnSessionEnd() {
+    coop::build_place::OnSessionEnd();
     coop::building_birth::Clear();
     coop::building_apply::Clear();
     coop::building_nail::Clear();

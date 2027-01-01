@@ -3,7 +3,7 @@
 #include "coop/building/building_join.h"
 
 #include "coop/building/building_enrol.h"
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/building/building_snapshot.h"
 #include "coop/dev/building_join_drill.h"
 #include "coop/element/building.h"
@@ -63,7 +63,7 @@ std::vector<Spot> g_cut[coop::players::kMaxPeers];
 // src/coop/items/hook_retrieve.cpp).
 uint32_t g_cutGen[coop::players::kMaxPeers] = {};
 
-// Destroys under way inside DestroyPiece: while any is, a nail's destroy body is refused.
+// Scopes standing, DestroyPiece's and NailDropScope's: while any does, a nail's destroy body is refused.
 int g_dropScope = 0;
 
 std::wstring Widen(const std::string& s) {
@@ -147,7 +147,8 @@ bool EnsureWatch() {
     if (!g_nailTried) {
         g_nailTried = true;
         if (!SG::WatchName(kRowNailDestroyed, kTag, &OnNailDestroyedPre, nullptr))
-            UE_LOGE("building_join: the watch on the nail's destroy was refused -- a nail the host names gone is left standing");
+            UE_LOGE("building_join: the watch on the nail's destroy was refused -- a nail the host names gone is left standing, "
+                    "and a host makes no nail for a guest");
     }
     return SG::NameWatchLive(kRowNailDestroyed, kTag);
 }
@@ -158,6 +159,14 @@ bool EnsureWatch() {
 bool MayRunNailBody(void* actor) { return ue_wrap::nail::IsNailClass(R::ClassOf(actor)); }
 
 }  // namespace
+
+NailDropScope::NailDropScope() : holds_(EnsureWatch()) {
+    if (holds_) ++g_dropScope;
+}
+
+NailDropScope::~NailDropScope() {
+    if (holds_) --g_dropScope;
+}
 
 void CaptureJoinPieces(int slot) {
     if (!ue_wrap::game_thread::IsGameThread() || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
@@ -174,7 +183,7 @@ void CaptureJoinPieces(int slot) {
 
 void SendJoinGone(int slot) {
     if (!ue_wrap::game_thread::IsGameThread() || slot < 1 || slot >= static_cast<int>(coop::players::kMaxPeers)) return;
-    if (g_cut[slot].empty() || !coop::building_lifecycle::ActiveSession(coop::net::Role::Host)) return;
+    if (g_cut[slot].empty() || !coop::building_session::ActiveSession(coop::net::Role::Host)) return;
     ue_wrap::world_identity::CurrentWorld();  // refreshes the generation: a change of world is observed on a read
     if (g_cutGen[slot] != ue_wrap::world_identity::Generation()) {
         UE_LOGW("building_join: the world changed between slot %d's save cut and its connect replay -- no piece is named "

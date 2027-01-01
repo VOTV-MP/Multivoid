@@ -483,8 +483,20 @@ msgid "%s can't be used now."
 msgstr "[[%s can't be used now.]]"
 
 #, c-format
+msgid "%s is muted"
+msgstr "[[%s is muted]]"
+
+#, c-format
+msgid "%s is recording"
+msgstr "[[%s is recording]]"
+
+#, c-format
 msgid "%s is still loading."
 msgstr "[[%s is still loading.]]"
+
+#, c-format
+msgid "%s is streaming"
+msgstr "[[%s is streaming]]"
 
 #, c-format
 msgid "%s m"
@@ -499,8 +511,16 @@ msgid "%s now helps run the game."
 msgstr "[[%s now helps run the game.]]"
 
 #, c-format
+msgid "%s plays your recording"
+msgstr "[[%s plays your recording]]"
+
+#, c-format
 msgid "%s's game"
 msgstr "[[%s's game]]"
+
+#, c-format
+msgid "%s's voice is on another toy"
+msgstr "[[%s's voice is on another toy]]"
 
 #, c-format
 msgid "%s, unsigned build"
@@ -976,6 +996,9 @@ msgstr "[[Cancelled. Leaving when the world has loaded.]]"
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "[[Cannot reach the %s server list. Try another list above, or check your connection.]]"
 
+msgid "Cannot record or play while streaming"
+msgstr "[[Cannot record or play while streaming]]"
+
 msgid "Cannot sit"
 msgstr "[[Cannot sit]]"
 
@@ -1375,6 +1398,9 @@ msgstr "[[Dream]]"
 msgid "Easter"
 msgstr "[[Easter]]"
 
+msgid "Echo cancellation"
+msgstr "[[Echo cancellation]]"
+
 msgid "Emails and signals"
 msgstr "[[Emails and signals]]"
 
@@ -1454,6 +1480,9 @@ msgstr "[[For games with port forwarding: the host's IP, or IP:port.]]"
 
 msgid "For how long"
 msgstr "[[For how long]]"
+
+msgid "For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice."
+msgstr "[[For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice.]]"
 
 msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
 msgstr "[[For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too.]]"
@@ -2113,6 +2142,9 @@ msgstr "[[Not allowed]]"
 msgid "Not available right now: the host is not ready for another request"
 msgstr "[[Not available right now: the host is not ready for another request]]"
 
+msgid "Not available with this version of the game."
+msgstr "[[Not available with this version of the game.]]"
+
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
 msgstr "[[Not bound to %1$s: %2$s Pick another key.]]"
@@ -2167,6 +2199,9 @@ msgstr "[[Nothing is kept.]]"
 
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "[[Nothing right away; a special dream is queued for a later sleep.]]"
+
+msgid "Nothing was recorded"
+msgstr "[[Nothing was recorded]]"
 
 msgid "Now"
 msgstr "[[Now]]"
@@ -2241,6 +2276,9 @@ msgstr "[[Only a folder that already has your files can be chosen. The mod folde
 msgid "Only the first 200 skin files are shown."
 msgstr "[[Only the first 200 skin files are shown.]]"
 
+msgid "Only the host can hear this recording"
+msgstr "[[Only the host can hear this recording]]"
+
 msgid "Only the host can use this button."
 msgstr "[[Only the host can use this button.]]"
 
@@ -2255,6 +2293,9 @@ msgstr "[[Only the host sleeping]]"
 
 msgid "Only the host's game can make this here."
 msgstr "[[Only the host's game can make this here.]]"
+
+msgid "Only you can hear this recording"
+msgstr "[[Only you can hear this recording]]"
 
 msgid "Only you can lift a ban."
 msgstr "[[Only you can lift a ban.]]"
@@ -2406,6 +2447,10 @@ msgstr "[[Players without this pack see your backup skin: %s.]]"
 msgid "Playing"
 msgstr "[[Playing]]"
 
+#, c-format
+msgid "Playing %s's recording"
+msgstr "[[Playing %s's recording]]"
+
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "[[Please describe what happened (at least 20 characters).]]"
 
@@ -2486,6 +2531,20 @@ msgstr "[[Receiving the host's changes...]]"
 
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "[[Reconnecting to the server list, try again in a moment]]"
+
+#, c-format
+msgid "Recorded, %d s. Anyone can play it"
+msgstr "[[Recorded, %d s. Anyone can play it]]"
+
+#, c-format
+msgid "Recording by %1$s, %2$d s"
+msgstr "[[Recording by %1$s, %2$d s]]"
+
+msgid "Recording. Everyone can play it later. Hold your talk key and speak"
+msgstr "[[Recording. Everyone can play it later. Hold your talk key and speak]]"
+
+msgid "Recording. Everyone can play it later. Speak"
+msgstr "[[Recording. Everyone can play it later. Speak]]"
 
 msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
 msgstr "[[Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop.]]"
@@ -2819,6 +2878,9 @@ msgstr "[[Snow]]"
 msgid "Somebody is connecting"
 msgstr "[[Somebody is connecting]]"
 
+msgid "Somebody was quicker"
+msgstr "[[Somebody was quicker]]"
+
 msgid "Someone else has that item."
 msgstr "[[Someone else has that item.]]"
 
@@ -2873,6 +2935,9 @@ msgstr "[[Story]]"
 
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "[[Strange alien cries are heard from three directions far away.]]"
+
+msgid "Streaming. Players near the toy hear you while you talk"
+msgstr "[[Streaming. Players near the toy hear you while you talk]]"
 
 msgid "Style"
 msgstr "[[Style]]"
@@ -2977,6 +3042,9 @@ msgstr "[[That is not a model the host can print.]]"
 
 msgid "That is not available right now."
 msgstr "[[That is not available right now.]]"
+
+msgid "That is too far away to build."
+msgstr "[[That is too far away to build.]]"
 
 msgid "That is your own game."
 msgstr "[[That is your own game.]]"
@@ -3262,6 +3330,9 @@ msgstr "[[The host could not accept the connection.]]"
 msgid "The host could not be asked; try again."
 msgstr "[[The host could not be asked; try again.]]"
 
+msgid "The host could not build that."
+msgstr "[[The host could not build that.]]"
+
 msgid "The host could not check the password."
 msgstr "[[The host could not check the password.]]"
 
@@ -3327,6 +3398,9 @@ msgid_plural "The host has %d files you have not downloaded. Without them, model
 msgstr[0] "[[The host has %d file you have not downloaded. Without it, models are plain boxes, pictures are not shown and you see the host's backup skin.]]"
 msgstr[1] "[[The host has %d files you have not downloaded. Without them, models are plain boxes, pictures are not shown and you see the host's backup skin.]]"
 
+msgid "The host has muted you"
+msgstr "[[The host has muted you]]"
+
 msgid "The host has no randomness to challenge with."
 msgstr "[[The host has no randomness to challenge with.]]"
 
@@ -3351,6 +3425,9 @@ msgstr "[[The host is printing your model.]]"
 
 msgid "The host is still busy with your last use."
 msgstr "[[The host is still busy with your last use.]]"
+
+msgid "The host is using it"
+msgstr "[[The host is using it]]"
 
 #, c-format
 msgid "The host lets you: %s."
@@ -3461,6 +3538,9 @@ msgstr "[[The model is added to \"My skins\".]]"
 
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "[[The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight.]]"
+
+msgid "The nail struck nothing."
+msgstr "[[The nail struck nothing.]]"
 
 msgid "The name and this mark are written into the file."
 msgstr "[[The name and this mark are written into the file.]]"
@@ -3668,6 +3748,9 @@ msgstr "[[The texture was made smaller.]]"
 msgid "The textures are missing: %sT.mdl must lie beside the model."
 msgstr "[[The textures are missing: %sT.mdl must lie beside the model.]]"
 
+msgid "The toy is recording or playing"
+msgstr "[[The toy is recording or playing]]"
+
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
 msgstr "[[The treehouse in the far forest jumps to building stage 1 of 6.]]"
 
@@ -3723,6 +3806,9 @@ msgstr "[[There is no folder for downloaded files.]]"
 
 msgid "There is no player key here: hosts will see you as a new player."
 msgstr "[[There is no player key here: hosts will see you as a new player.]]"
+
+msgid "There is no recording"
+msgstr "[[There is no recording]]"
 
 #, c-format
 msgid "These are the host's own files. At most %1$llu pictures are taken, each of at most %2$s. One added later is downloaded by itself only with Remember."
@@ -3910,6 +3996,12 @@ msgstr "[[To choose a device here, turn off 3D voice through the game's audio.]]
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "[[To host again, leave to the main menu, open Start game and press Host this game.]]"
 
+msgid "To use this, turn on 3D voice through the game's audio."
+msgstr "[[To use this, turn on 3D voice through the game's audio.]]"
+
+msgid "Too far away"
+msgstr "[[Too far away]]"
+
 msgid "Too far away to place this."
 msgstr "[[Too far away to place this.]]"
 
@@ -3991,6 +4083,9 @@ msgstr "[[Unban lets this player join again.]]"
 msgid "Unlimited"
 msgstr "[[Unlimited]]"
 
+msgid "Unmute yourself first"
+msgstr "[[Unmute yourself first]]"
+
 msgid "Untested game version"
 msgstr "[[Untested game version]]"
 
@@ -4044,6 +4139,9 @@ msgstr "[[Voice activation threshold (dB)]]"
 
 msgid "Voice chat"
 msgstr "[[Voice chat]]"
+
+msgid "Voice chat is off"
+msgstr "[[Voice chat is off]]"
 
 msgid "Voice icon"
 msgstr "[[Voice icon]]"
@@ -4366,6 +4464,9 @@ msgstr "[[You can't do that while you are down.]]"
 msgid "You can't do that with this item."
 msgstr "[[You can't do that with this item.]]"
 
+msgid "You can't nail something that is being held."
+msgstr "[[You can't nail something that is being held.]]"
+
 msgid "You can't see that from there"
 msgstr "[[You can't see that from there]]"
 
@@ -4640,6 +4741,9 @@ msgstr "[[chat]]"
 msgid "checking..."
 msgstr "[[checking...]]"
 
+msgid "clear"
+msgstr "[[clear]]"
+
 msgid "come here, look at this"
 msgstr "[[come here, look at this]]"
 
@@ -4821,6 +4925,9 @@ msgstr "[[pinging]]"
 msgid "player key"
 msgstr "[[player key]]"
 
+msgid "playing"
+msgstr "[[playing]]"
+
 msgid "push-to-talk"
 msgstr "[[push-to-talk]]"
 
@@ -4847,6 +4954,9 @@ msgstr "[[send players to the crematorium]]"
 
 msgid "settings"
 msgstr "[[settings]]"
+
+msgid "streaming finished"
+msgstr "[[streaming finished]]"
 
 msgid "talking"
 msgstr "[[talking]]"

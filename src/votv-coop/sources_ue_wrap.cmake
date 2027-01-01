@@ -33,6 +33,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/core/engine_heap.cpp
     src/ue_wrap/core/hook.cpp
     src/ue_wrap/core/hook_drill.cpp
+    src/ue_wrap/core/wine_cpp_error.cpp
     src/ue_wrap/core/game_thread.cpp
     src/ue_wrap/core/game_thread_wait.cpp
     src/ue_wrap/core/walk_census.cpp
@@ -74,6 +75,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/engine/save_to_slot_hook.cpp
     src/ue_wrap/engine/engine_audio.cpp
     src/ue_wrap/engine/engine_audio_stream.cpp
+    src/ue_wrap/engine/game_mix_tap.cpp
     src/ue_wrap/engine/engine_bones.cpp
     src/ue_wrap/engine/engine_component.cpp
     src/ue_wrap/engine/engine_pose_follower.cpp
@@ -187,6 +189,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_2
     src/ue_wrap/actors/toolgun.cpp
     src/ue_wrap/actors/fire_extinguisher.cpp
     src/ue_wrap/actors/miner.cpp
+    src/ue_wrap/actors/mic_repeater.cpp
     src/ue_wrap/actors/bucket.cpp
     src/ue_wrap/actors/dingus.cpp
     src/ue_wrap/actors/item_spawn.cpp

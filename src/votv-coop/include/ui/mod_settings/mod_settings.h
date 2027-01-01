@@ -174,6 +174,10 @@ struct LiveRow {
 };
 std::vector<LiveRow> DevRows();
 
+// Dev: what the rule of a row's state answers now, whether or not the page stands: whether it is enabled, and what a closed row
+// says (the marked msgid; null for an open one). False when the table places no such row. Game thread.
+bool DevRowState(const coop::config_registry::Row* row, bool& enabled, const char*& why);
+
 // An entry (its row's key, else its identifier) and the section it stands in, for the headers arm. DevScreenOrder reads them off the widgets: the areas by their place
 // in the scroll box, each area's rows by their place in its body. DevTableOrder is what the table says that walk must give.
 struct Placed {

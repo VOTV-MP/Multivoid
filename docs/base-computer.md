@@ -307,10 +307,10 @@ refused is sent again with the quad behind it.
 The inbox rides the joiner's save transfer, so it arrives whole. A mail written during the 30 to
 60 seconds the joiner spends loading is in neither that save nor any later diff, so the host
 captures the array at the instant it hands over the save and sends the difference on the joiner's
-ready edge -- once per slot. A mail that arrives before the joiner's world can take it is parked
-in arrival order and applied once the array settles, rather than dropped on the spot; a row the
-settled world still refuses after thirty attempts is malformed for that world and is dropped with
-an error line.
+ready edge -- once per slot. A mail or a delete that arrives before the joiner's world can take it
+waits in arrival order and is applied once the array settles, and nothing else the joiner receives
+waits for it. The settled world is asked about each row once; one it refuses is dropped with a line
+in the log.
 
 ## Known limits
 

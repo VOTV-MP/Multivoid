@@ -108,7 +108,8 @@ Who WhoAmI() {
 }
 
 // The arms with a second client: the witness's copy is what they judge. The far arm has the asker alone; the join arm's joiner is the
-// first client; the nest, dodecahedron and rune arms have the asker alone, who judges at the host's data word, and so has the crate arm.
+// first client; the nest, dodecahedron and rune arms have the asker alone, who judges at the host's data word. The crate arm
+// waits for its witness in its own tick.
 bool NeedsWitness() {
     const Arm a = CurrentArm();
     return a != Arm::Far && a != Arm::Join && a != Arm::Crate && !IsSingleArm(a);

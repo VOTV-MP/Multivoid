@@ -20,7 +20,7 @@ inline constexpr int kHandTicks  = 180;    // the hand takes a held dingus withi
 inline constexpr const char* kPrefix = "dgd ";
 inline constexpr const char* kTag = "dingus";   // the drill's name on its `rig: VERDICT` line
 
-enum class Arm : uint8_t { Off, Find, Pocket, Loaded, Join };
+enum class Arm : uint8_t { Off, Find, Pocket, Loaded, Join, Music };
 Arm ArmOf();
 
 // ---- the log, the chat, the verdict and the bound ----
@@ -50,6 +50,8 @@ std::wstring Widen(const std::string& ascii);
 void LogPlaced();                                          // the live copies of each of the four classes in this world
 
 // ---- targets ----
+bool  Act(void* dingus, uint8_t action, void* player);        // the game's own action on this copy, as the action menu calls it
+float PetPitch(void* dingus);                                 // the pitch of the sound of its last petting; 0 when it does not read
 void* SpawnDingus(void* who, float fwdCm, float rightCm, const wchar_t* cls);
 bool  Quiet(void* const* actors, int n);                      // every one live and at rest for kQuietTicks ticks in a row
 bool  HostMayStart(coop::net::Session& s);
