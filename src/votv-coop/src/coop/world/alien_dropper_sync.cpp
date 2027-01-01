@@ -187,6 +187,9 @@ void Settle() {
         WA::HostEnroll(d);
     }
     g_look = false;
+    // Found after a client's world was ready: the joiner's function tells that client what stands.
+    for (int slot = 1; slot < N::kMaxPeers; ++slot)
+        if (g_session->IsSlotWorldReady(slot)) QueueConnectBroadcastForSlot(slot);
 }
 
 // HOST: the steps whose dropper has its id go out in order; a dropper that ended before it had one takes its steps with it.
@@ -268,10 +271,14 @@ bool OnCue(const N::EventCuePayload& p) {
     return true;
 }
 
-void OnDisconnect() {
-    g_known.clear();
+void OnClientWorldReady() { g_waiting.clear(); }
+
+void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_due.clear();
     g_waiting.clear();
+    // A host whose last client left keeps what it knows of a standing saucer, for a client that joins again.
+    if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) return;
+    g_known.clear();
     g_look = false;
     g_session = nullptr;
 }

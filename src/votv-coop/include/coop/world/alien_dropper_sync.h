@@ -11,6 +11,8 @@
 
 #pragma once
 
+#include "coop/session/disconnect_edge.h"
+
 #include <cstdint>
 
 namespace coop::net {
@@ -45,6 +47,11 @@ void QueueConnectBroadcastForSlot(int slot);
 // A client's receiver: true when the cue was this lane's.
 bool OnCue(const coop::net::EventCuePayload& p);
 
-void OnDisconnect();
+// CLIENT, at the announce of its world: the steps waiting for a copy of the world left go. The joiner's broadcast tells
+// what stands again.
+void OnClientWorldReady();
+
+// On LastPeerLeft the waiting steps go and the host's record of a standing saucer stays.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::alien_dropper_sync

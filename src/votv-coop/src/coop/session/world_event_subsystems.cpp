@@ -103,7 +103,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::zero_gravity::OnDisconnect(edge);  // on LastPeerLeft the host's list of floating props stays
     coop::hole_sync::OnDisconnect();
     coop::wisp_zap_sync::OnDisconnect();
-    coop::alien_dropper_sync::OnDisconnect();
+    coop::alien_dropper_sync::OnDisconnect(edge);  // on LastPeerLeft the host keeps its standing saucer's record
 }
 
 }  // namespace coop::subsystems::world_events

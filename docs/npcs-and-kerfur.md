@@ -254,7 +254,9 @@ The Halloween horde's alien summoner lands and mints a saucer (`ufoAlienDropper_
 that heals and a cure for bleeding, all of them player 0's in the game's own graph. It is a world actor of the host's
 (`coop/world/alien_dropper_sync`): its graph runs on the host alone, each step goes to every player (`EventCue` 181), and a
 guest's copy shows the step and helps that guest's player. A joiner is told whether it is down and whether its power is on,
-and its own save load of a saucer is refused. The alien zombies it drops are host-owned characters like any other. `[V]`
+and its own save load of a saucer is refused. A saucer the host's own save loads is told to every guest whose world is
+ready, and a host whose last guest leaves keeps what it knows of it for the guest who joins again `[?]`. The alien
+zombies it drops are host-owned characters like any other. `[V]`
 (`coop/dev/dropper_drill`: run, join; reds `dropper_red`, and `births_red=brings`).
 
 ### Roaches
