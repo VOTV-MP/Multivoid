@@ -134,8 +134,8 @@ bool Walked(const FVector& to, int seconds, bool carry, void* k) {
     return walk->state.load() == 1;
 }
 
-// The way a walk with the wheel takes: where no static thing stands from the Kerfus to the walk's end, and the ground there
-// is the nearest to its level.
+// The way a walk with the wheel takes: where nothing static or movable stands from the Kerfus to the walk's end (the
+// border fence is a movable one), and the ground there is the nearest to its level.
 struct Way {
     bool    found = false;
     float   x = 0.f, y = 0.f;
@@ -146,7 +146,7 @@ Way g_way;   // the drill's own thread, or the game thread while that one waits
 
 // Game thread.
 Way FindWay(void* k) {
-    static constexpr uint8_t kStatic[] = {0};   // WorldStatic
+    static constexpr uint8_t kWalls[] = {0, 1};   // WorldStatic, WorldDynamic
     namespace T = ue_wrap::trace;
     Way best;
     FVector at{};
@@ -160,8 +160,8 @@ Way FindWay(void* k) {
         const float cm = kStandCm + kWalkCm;
         const FVector end{from.X + w.x * cm, from.Y + w.y * cm, from.Z};
         T::Hit wall{}, ground{};
-        if (!T::SphereHitForObjects(k, from, end, kRoomBallCm, kStatic, 1, nullptr, 0, &wall) || wall.blocked) continue;
-        if (!T::LineHitForObjects(k, end, FVector{end.X, end.Y, end.Z - kGroundCm}, kStatic, 1, nullptr, 0, &ground) ||
+        if (!T::SphereHitForObjects(k, from, end, kRoomBallCm, kWalls, 2, nullptr, 0, &wall) || wall.blocked) continue;
+        if (!T::LineHitForObjects(k, end, FVector{end.X, end.Y, end.Z - kGroundCm}, kWalls, 1, nullptr, 0, &ground) ||
             !ground.blocked)
             continue;
         w.rise = std::fabs(ground.point.Z - at.Z);
@@ -327,7 +327,7 @@ std::string RunCommand(int, const std::string& command) {
         unsigned at = 0;
         int on = 0;
         FVector want{};
-        if (std::sscanf(command.c_str(), "see %u %d %f %f %f", &at, &on, &want.X, &want.Y, &want.Z) != 5)
+        if (::sscanf_s(command.c_str(), "see %u %d %f %f %f", &at, &on, &want.X, &want.Y, &want.Z) != 5)
             return "INVALID the see command does not read";
         return See(at, on != 0, want);
     }
@@ -350,7 +350,7 @@ std::string RunCommand(int, const std::string& command) {
 // ---- the host ----
 
 bool Read(const std::string& text, Stand& s) {
-    s.read = std::sscanf(text.c_str(), "%f %f %f %f", &s.at.X, &s.at.Y, &s.at.Z, &s.gap) == 4;
+    s.read = ::sscanf_s(text.c_str(), "%f %f %f %f", &s.at.X, &s.at.Y, &s.at.Z, &s.gap) == 4;
     if (!s.read) TU::Invalid("the guest's answer does not read: %s", text.c_str());
     return s.read;
 }
