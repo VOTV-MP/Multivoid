@@ -312,6 +312,11 @@ void RefreshPrints(int32_t index) {
     }
 }
 
+bool IsPrint(void* actor) {
+    void* cls = actor ? object_index::ClassByName(L"prop_photo_C") : nullptr;  // null until one is printed
+    return cls && R::IsDescendantOfAny(R::ClassOf(actor), &cls, 1);
+}
+
 int32_t SlotNumber(void* photoSlot) { return ReadInt(photoSlot, g_offSlotNumber); }
 
 int32_t PrintNumber(void* print) { return ReadInt(print, g_offPrintNumber); }

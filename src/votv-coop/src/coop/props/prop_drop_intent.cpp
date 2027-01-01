@@ -49,6 +49,7 @@
 #include "coop/interactables/drive_payload_sync.h"  // NoteOwnDrive, NoteClientBrought: a drive a player brings into the world
 #include "coop/interactables/drive_rack_sync.h"  // NoteClientPlaced: a drive box a client placed
 #include "ue_wrap/desk/drive_chain.h"           // IsDriveClass whitelist
+#include "ue_wrap/devices/photo_album.h"      // IsPrint: a print of a photograph is a player's own
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/core/ufunction_hook.h"         // InstallPostHook (chains after host_spawn_watcher's)
 #include "ue_wrap/facts/function_row.h"
@@ -512,7 +513,12 @@ void Tick(coop::net::Session* session) {
         // NOT a freshBirth: that kind means a device put an item in a hand and sleeps the host's
         // copy, while a menu prop is dropped in the world at the player's aim and must fall on the
         // host exactly as it falls here -- the transform block below sends its real physics state.
-        if (!parked && !freshBirth && !e.containerExtract && !e.playerSpawn && !isNotebookSheet) {
+        //
+        // A printed photograph: only the fax and the instant camera make one, each for the player who pressed, so an
+        // unparked one is that player's. An ordinary drop intent with its record, which carries the picture's number.
+        static const bool s_faxOff = coop::config::ResolveFlag(coop::config_registry::rows::album_fax_off);  // [dev] the red
+        const bool isPrint = !parked && !s_faxOff && ue_wrap::photo_album::IsPrint(e.actor);
+        if (!parked && !freshBirth && !e.containerExtract && !e.playerSpawn && !isNotebookSheet && !isPrint) {
             probe::NoteDrainExit(e.actor, "not-a-place-nor-whitelisted-birth", e.tries, key);
             continue;
         }

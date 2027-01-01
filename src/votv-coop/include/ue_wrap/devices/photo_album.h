@@ -66,6 +66,9 @@ void RefreshPage();
 // Every printed photograph of picture `index` in the world loads its picture again.
 void RefreshPrints(int32_t index);
 
+// True for a printed photograph, prop_photo_C or a class of its.
+bool IsPrint(void* actor);
+
 // The number a slot of the photo page stands for (uicomp_photoSlot's `ind`); -1 when it does not resolve.
 int32_t SlotNumber(void* photoSlot);
 // The number a printed photograph shows (prop_photo_C's `index`); -1 when it does not resolve.

@@ -8,6 +8,9 @@ CFG_FLAG(album_numbers_off, "album_numbers_off", "dev", false, "VOTVCOOP_ALBUM_N
 CFG_FLAG(album_print_off, "album_print_off", "dev", false, "VOTVCOOP_ALBUM_PRINT_OFF",
     "Developer red arm of the photo album drill (the GUEST): never set. A peer's word that a picture was printed is not "
     "sent, so the others' prints of it stay blank.")
+CFG_FLAG(album_fax_off, "album_fax_off", "dev", false, "VOTVCOOP_ALBUM_FAX_OFF",
+    "Developer red arm of the photo album drill (the GUEST): never set. A guest's print is not asked of the host, so it "
+    "stands in that guest's world alone.")
 CFG_FLAG(album_order_off, "album_order_off", "dev", false, "VOTVCOOP_ALBUM_ORDER_OFF",
     "Developer red arm of the photo album drill (the GUEST): never set. A word about a picture goes at once and not after "
     "the picture, so a word can arrive for a picture nobody holds yet and is dropped.")
