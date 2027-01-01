@@ -264,9 +264,9 @@ bool SendSound(N::Session& s, void* sound, uint8_t bit, const float at[3], float
 // effect item's fire sound), so another player never heard them. One the hand's item plays goes out placed at this player, by its
 // index, when the table holds it for a hand item; the receiver plays it with the entry's attenuation (att_default, which
 // the items' own placed sounds use), or with the near falloff for a small sound. This player's body plays a fall, a hurt, a
-// drowning breath and a burn so, and those go out the same way, as the table's kBody. A vein or a crystal this player mines
-// and a safe's dial it turns play so too, and theirs go out placed at the thing itself, or at this player when its last
-// blow destroyed it.
+// drowning breath and a burn so, and those go out the same way, as the table's kBody. A vein this player mines,
+// a dial it turns and the other things it works on (g_deviceClasses) play so too, and theirs go out placed at the thing
+// itself, or at this player when the act destroyed it.
 void* g_fn2D = nullptr;
 bool g_armed2D = false, g_install2DFailed = false;
 int32_t g_off2DSound = -1, g_off2DVol = -1, g_off2DPitch = -1;
@@ -305,8 +305,8 @@ constexpr int kKeptCancelled = 8;
 CancelledSound g_kept[kKeptCancelled];
 int g_keptCount = 0;
 
-// The classes whose 2D sounds are of this player's own work on them (the table's kDevice sounds). Their names are made
-// once: every 2D sound this player hears is asked.
+// The classes, each with its subclasses, whose 2D sounds are of a player's own work on them (the table's kDevice sounds).
+// Their names are made once: every 2D sound this player hears is asked.
 struct DeviceClass {
     const wchar_t* name;
     R::FName fname;
@@ -316,6 +316,13 @@ DeviceClass g_deviceClasses[] = {
     {L"prop_radCrystal_C", {}},
     {L"prop_radCrystal_quartz_C", {}},
     {L"prop_safeDoor_C", {}},
+    {L"ATV_C", {}},             // mended, a battery fitted, fuelled
+    {L"prop_bbq_C", {}},        // lit
+    {L"prop_lamp_C", {}},       // these three: fuel poured in
+    {L"prop_torch_C", {}},
+    {L"prop_emptyBottle_C", {}},
+    {L"prop_cannedFood_C", {}},  // opened and eaten where it stands
+    {L"prop_saltLamp_C", {}},    // licked
 };
 bool g_deviceNamesResolved = false;
 
@@ -327,9 +334,11 @@ bool IsDevice(void* source) {
         }
         g_deviceNamesResolved = true;
     }
-    const R::FName& n = R::NameOf(R::ClassOf(source));
-    for (const DeviceClass& c : g_deviceClasses)
-        if (n.ComparisonIndex == c.fname.ComparisonIndex && n.Number == c.fname.Number) return true;
+    for (void* cls = R::ClassOf(source); cls; cls = R::SuperStructOf(cls)) {
+        const R::FName& n = R::NameOf(cls);
+        for (const DeviceClass& c : g_deviceClasses)
+            if (n.ComparisonIndex == c.fname.ComparisonIndex && n.Number == c.fname.Number) return true;
+    }
     return false;
 }
 
@@ -365,7 +374,8 @@ Verdict OnPlaySound2DPre(void* /*context*/, void* source, const uint8_t* parms) 
         return Verdict::Cancel;
     }
     if (source && source == g_watched2D.Get()) ++g_counts.watchedInEar;
-    // Inside a requester_feedback::Scope the sound is of a guest's act the host runs: that lane sends it to the asker.
+    // Inside a requester_feedback::Scope the sound is of a guest's act the host runs: that lane sends it to the asker, and a
+    // device's to OnAskersSound.
     if (coop::requester_feedback::CurrentSlot() != 0xFF) return Verdict::Run;
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || !s->connected() || !source) return Verdict::Run;
@@ -423,6 +433,30 @@ void InstallHook() {
         return;
     }
     g_fn = fn.Fn();
+}
+
+// `p`, a sound of client `senderSlot`'s, played here at its place; on the host sent on to every other client, with the digest
+// and the values it played.
+void PlayAndPass(N::Session& s, const C::Entry& entry, void* sound, const N::SoundAtPayload& p, int senderSlot) {
+    void* const local = coop::players::Registry::Get().Local();
+    if (!local) return;
+    N::SoundAtPayload out = p;
+    C::Clamp(entry, out.volume, out.pitch);
+    // A small sound is played with the near falloff or not at all; the host sends it on either way.
+    void* const nearFalloff = entry.nearOnly ? coop::prop_sound::NearFieldAttenuation() : nullptr;
+    if (!entry.nearOnly || nearFalloff) {
+        void* const att = nearFalloff ? nearFalloff : entry.attenuation ? Asset(entry.attenuation) : nullptr;
+        ue_wrap::engine::PlaySoundAtLocation(local, sound, {out.loc[0], out.loc[1], out.loc[2]}, att, out.volume, out.pitch);
+        ++g_counts.played;
+        if (entry.callers & C::kSpark) ++g_counts.playedSparks;
+        if (nearFalloff) ++g_counts.playedNear;
+        g_counts.lastPlayed = p.sound;
+        unsigned held = 0;
+        if (SayNow(entry, g_sparkPlayed, held))
+            UE_LOGI("sound_relay: slot %d's index %u played '%ls' at (%.0f,%.0f,%.0f) (%u unsaid before it)", senderSlot,
+                    static_cast<unsigned>(p.sound), entry.path.c_str(), p.loc[0], p.loc[1], p.loc[2], held);
+    }
+    if (s.role() == N::Role::Host) s.SendReliable(N::ReliableKind::SoundAt, &out, sizeof(out), senderSlot);
 }
 
 }  // namespace
@@ -507,24 +541,25 @@ void OnSoundAt(int senderSlot, const N::SoundAtPayload& p) {
     if (!std::isfinite(p.loc[0]) || !std::isfinite(p.loc[1]) || !std::isfinite(p.loc[2])) return;
     void* const sound = Asset(entry->path.c_str());
     if (!sound) return;
-    N::SoundAtPayload out = p;
-    C::Clamp(*entry, out.volume, out.pitch);
-    // A small sound is played with the near falloff or not at all; the host sends it on either way.
-    void* const nearFalloff = entry->nearOnly ? coop::prop_sound::NearFieldAttenuation() : nullptr;
-    if (!entry->nearOnly || nearFalloff) {
-        void* const att = nearFalloff ? nearFalloff : entry->attenuation ? Asset(entry->attenuation) : nullptr;
-        ue_wrap::engine::PlaySoundAtLocation(local, sound, {out.loc[0], out.loc[1], out.loc[2]}, att, out.volume, out.pitch);
-        ++g_counts.played;
-        if (entry->callers & C::kSpark) ++g_counts.playedSparks;
-        if (nearFalloff) ++g_counts.playedNear;
-        g_counts.lastPlayed = p.sound;
-        unsigned held = 0;
-        if (SayNow(*entry, g_sparkPlayed, held))
-            UE_LOGI("sound_relay: slot %d's index %u played '%ls' at (%.0f,%.0f,%.0f) (%u unsaid before it)", senderSlot,
-                    static_cast<unsigned>(p.sound), entry->path.c_str(), p.loc[0], p.loc[1], p.loc[2], held);
-    }
-    // The host sends a client's judged sound to every other client, with the digest and the values it played.
-    if (host) s->SendReliable(N::ReliableKind::SoundAt, &out, sizeof(out), senderSlot);
+    PlayAndPass(*s, *entry, sound, p, senderSlot);
+}
+
+void OnAskersSound(void* source, void* sound, float volume, float pitch, uint8_t slot) {
+    N::Session* const s = g_session.load(std::memory_order_acquire);
+    if (!s || !s->connected() || s->role() != N::Role::Host || !source || !sound || !IsDevice(source) || !C::Ready()) return;
+    const uint16_t index = C::IndexOf(ue_wrap::object_path::Of(sound));
+    const C::Entry* const entry = C::Find(index);
+    ue_wrap::FVector at{};
+    if (!entry || !(entry->callers & C::kDevice) || !ue_wrap::engine::TryGetActorLocation(source, at)) return;
+    N::SoundAtPayload p{};
+    p.sound = index;
+    p.loc[0] = at.X;
+    p.loc[1] = at.Y;
+    p.loc[2] = at.Z;
+    p.volume = volume;
+    p.pitch = pitch;
+    p.catalogue = C::Digest();
+    PlayAndPass(*s, *entry, sound, p, slot);
 }
 
 void OnDisconnect() {

@@ -33,6 +33,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/guest_act_sound_drill.cpp
     src/coop/dev/sound_drill.cpp
     src/coop/dev/sound_drill_acts.cpp
+    src/coop/dev/sound_drill_devices.cpp
 # votv-coop/sources_dev_props.cmake -- the drills of the ported prop_act families and of single props (src/coop/dev/). One per
 # line. Split from sources_dev.cmake at the 800-line cap; it includes this one.
     src/coop/dev/prop_act_port_drill.cpp

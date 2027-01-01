@@ -4,7 +4,7 @@
 // An entry is every distinct sound the game's `list_physSound` table names in its impact column (what a melee hit plays for
 // the struck material), plus the vent knocker's knock, the church's bell, a lightning analyzer's spark and the players'
 // own sounds: a scrubbed grime decal's squelch and what the game plays to one player alone (a held item's, the body's, a
-// mined vein's or crystal's and a safe's dial's). A sound's name is compared without case everywhere (`key`), since each
+// thing's in the world the player works on). A sound's name is compared without case everywhere (`key`), since each
 // machine's game keeps the spelling it met first: the entries are sorted by key, so the order is the same on every peer
 // whatever order the game's table stores its rows in, and a peer's table is identified by a digest of the keys (FNV-1a
 // over the sorted keys joined by newlines): a receiver whose own digest differs drops the sound. Each entry carries what
@@ -30,7 +30,7 @@ enum Caller : uint8_t {
     kHand   = 16,  // a held item's PlaySound2D (cleaning, a tool's use, a gun's fire), sent placed at its player, from its machine
     kSpark  = 32,  // lightningHeightAnalyzer_C's sparks, an actor of the host's world
     kBody   = 64,  // the player's own body's PlaySound2D, sent placed at the player, from its machine
-    kDevice = 128, // a mined vein's, a crystal's or a safe's dial's PlaySound2D, sent placed at it, from the machine at it
+    kDevice = 128, // a thing in the world a player works on (sound_relay's g_deviceClasses): its PlaySound2D, sent placed at it
 };
 
 struct Entry {

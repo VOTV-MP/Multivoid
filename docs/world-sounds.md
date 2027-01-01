@@ -47,11 +47,14 @@ item's row of the table. The coin gun's coin is left out: a client's sale is the
 The player's body plays its falls, its knock-down, its drowning, its burns and its armour's blows in 2D too: that hook
 sends them the same way. Its steps and its controls stay its own.
 
-A mined coal vein or crystal and a safe's dial play to the player at them in 2D too: that hook sends theirs placed at the
-thing. A safe door's swing is not sent.
+A thing in the world a player works on plays to that player in 2D too: a mined coal vein or crystal, a safe's dial, an ATV
+mended, fuelled or fitted with a battery, a grill lit, fuel poured into a lamp, a torch or a bottle, a tin opened or eaten
+where it stands, a salt lamp licked. That hook sends theirs placed at the thing (`g_deviceClasses`, subclasses too; `[V]`
+`sound_drill`, part repair). A safe door's swing is not sent, and an ATV's own switches stay the rider's.
 
 A 2D sound the game plays while the host runs a client's verb inside a `requester_feedback::Scope` is not the host's own,
-so this hook does not send it: that lane sends it to the asker `[?]`.
+so this hook does not send it: that lane sends it to the asker. A grill a client lights is such a verb; a sound of a thing
+on that list also plays at the thing on the host and goes to the other clients (`OnAskersSound`; `[V]` part grill).
 
 A client's sound is an ask, not a state: the host judges it (`coop/world/sound_judge`) before any peer plays it. The
 entry must be a player's own sound, its melee hit, its scrub, its held item's use, its body's or a device's (a knock, a bell or a spark is
@@ -65,15 +68,15 @@ lightning analyzer throws over its point before it strikes are one more sound of
 the rest counted `[?]`. The wandering church (`church_C`) is on the list as the host's world: its tick moves it, unseen,
 to a random place on the navigation mesh and rings its bell there. The drill is `coop/dev/sound_drill` (`sound_drill`, a
 list of parts run in one launch: a crowbar hit, the knock, a scrubbed decal's squelch, a saw's stroke, a small sound at
-the near falloff, a drowning breath, a struck crystal, and a far, a church-bell and a past-the-table sound the host must
+the near falloff, a drowning breath, a struck crystal, a mended ATV, a lit grill, and a far, a church-bell and a past-the-table sound the host must
 refuse); the row `sound_table_red` changes a peer's table for its reds. `[V]` every part passed with three
-players. A real fall, a coal vein and a safe's dial have not been played: their sounds are only found in the table `[?]`.
+players. A real fall, a coal vein, a safe's dial, poured fuel, an eaten tin and a salt lamp have not been played: their sounds are only found in the table `[?]`.
 
 ## Who owns what
 
 | State | Owner | Shape |
 |---|---|---|
-| a player's own sound: a melee hit, a scrub, a held item's use, its body's, a vein's, a crystal's or a safe dial's | the player's act; the host judges a client's | sent by the machine whose player made it; a client's is played by the host and sent to the other clients |
+| a player's own sound: a melee hit, a scrub, a held item's use, its body's, or a thing's it works on | the player's act; the host judges a client's | sent by the machine whose player made it; a client's is played by the host and sent to the other clients |
 | the host world's sounds: the knock, the bell, the sparks | the host | sent by the host; a client's own copy of the knocker or the church plays nothing `[?]` |
 | the sound table | each peer, built alike | a digest of its names, taken without case; a receiver whose own digest differs drops the sound `[?]` |
 

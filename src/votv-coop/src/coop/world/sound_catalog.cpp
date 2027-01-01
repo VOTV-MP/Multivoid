@@ -35,7 +35,8 @@ constexpr const wchar_t* kAttFarNoAo = L"/Game/audio/misc/att_far_noAO.att_far_n
 // kHand: a held item's (a mop's or a sponge's dip, a bucket's scoop, water and fuel, the effect items' fire, the welder,
 // the saw, the toolbox and tape, the guns, a grenade's pin, a drink, a tin and the rest). kBody: the player's own body's
 // (a fall, a knock-down, a drowning breath, a burn, a blow the armour took); its controls and steps stay its own. kDevice:
-// a mined vein's or crystal's blows and a safe's dial. The coin gun's coin is not here: a client's sale is the host's. No
+// a mined vein's or crystal's blows, a safe's dial, an ATV's repair, fitted battery and fuel, a grill lit, fuel poured into a
+// lamp, a torch or a bottle, a tin opened and eaten where it stands and a salt lamp licked. The coin gun's coin is not here: a client's sale is the host's. No
 // volume is above 1, whatever its own player hears, so none reaches others louder than the game's normal loudness.
 // nearOnly: a small sound, played with the near falloff, since att_default carries past the building.
 struct PlayerSound {
@@ -49,12 +50,12 @@ constexpr PlayerSound kPlayerSounds[] = {
     {L"/Game/audio/effects/poop_Cue.poop_Cue", kGrime | kHand, 0.1f, 1.f, 0.75f, 1.5f, false},
     {L"/Game/audio/effects/physics/footsteps/wade_Cue.wade_Cue", kHand, 0.5f, 1.f, 1.f, 1.5f, false},
     {L"/Game/audio/effects/physics/water/water_splash_Cue.water_splash_Cue", kHand, 0.5f, 0.5f, 1.f, 1.f, false},
-    {L"/Game/audio/effects/fuel1.fuel1", kHand, 0.5f, 1.f, 0.5f, 1.f, false},
+    {L"/Game/audio/effects/fuel1.fuel1", kHand | kDevice, 0.5f, 1.f, 0.5f, 1.f, false},
     {L"/Game/audio/effects/arirGunFire1.arirGunFire1", kHand, 0.25f, 1.f, 1.f, 2.f, false},
     {L"/Game/audio/effects/weld_A.weld_A", kHand, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/weld_B.weld_B", kHand, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/sawSaw_Cue.sawSaw_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
-    {L"/Game/audio/effects/toolboxFix_Cue.toolboxFix_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/toolboxFix_Cue.toolboxFix_Cue", kHand | kDevice, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/newsounds/effects/ductTapeTear_Cue.ductTapeTear_Cue", kHand, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/atvgunshoot-01.atvgunshoot-01", kHand, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/atvgunshoot-02.atvgunshoot-02", kHand, 1.f, 1.f, 1.f, 1.f, false},
@@ -81,15 +82,17 @@ constexpr PlayerSound kPlayerSounds[] = {
     {L"/Game/audio/sort/buttonlong6.buttonlong6", kHand, 1.f, 1.f, 1.f, 1.f, true},
     {L"/Game/audio/sort/buttonlong7.buttonlong7", kHand, 1.f, 1.f, 1.f, 1.f, true},
     {L"/Game/audio/ui/eat_drink_Cue.eat_drink_Cue", kHand, 1.f, 1.f, 1.f, 1.f, true},
-    {L"/Game/audio/effects/eat.eat", kHand, 0.5f, 1.f, 1.f, 1.1f, true},
+    {L"/Game/audio/effects/eat.eat", kHand | kDevice, 0.5f, 1.f, 1.f, 1.1f, true},
     {L"/Game/audio/effects/rpgMode.rpgMode", kHand, 1.f, 1.f, 1.f, 1.f, true},
-    {L"/Game/audio/effects/physics/damage/damage_metal_0.damage_metal_0", kHand, 0.2f, 0.2f, 2.f, 2.f, false},
+    {L"/Game/audio/effects/physics/damage/damage_metal_0.damage_metal_0", kHand | kDevice, 0.2f, 0.2f, 2.f, 2.f, false},
     {L"/Game/audio/falldamage.falldamage", kBody, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/pl_fallDeath.pl_fallDeath", kBody, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/player_hurt_Cue.player_hurt_Cue", kBody, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/player_drowning_Cue.player_drowning_Cue", kBody, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/ui/pain_fire_Cue.pain_fire_Cue", kBody, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/physics/impact/impact_plastic_Cue.impact_plastic_Cue", kBody, 1.f, 1.f, 1.25f, 1.25f, false},
+    {L"/Game/audio/effects/car_fix.car_fix", kDevice, 1.f, 1.f, 1.f, 1.f, false},
+    {L"/Game/audio/effects/ignite.ignite", kDevice, 1.f, 1.f, 1.f, 1.f, false},
     {L"/Game/audio/effects/physics/impact/concrete_damage_Cue.concrete_damage_Cue", kDevice, 0.8f, 0.8f, 1.2f, 1.2f, false},
     {L"/Game/audio/effects/concrete_break_Cue.concrete_break_Cue", kDevice, 1.f, 1.f, 0.8f, 0.8f, false},
     {L"/Game/audio/effects/concrete_break2.concrete_break2", kDevice, 1.f, 1.f, 1.2f, 1.2f, false},

@@ -58,6 +58,11 @@ void Install(coop::net::Session* session);
 // Another peer's sound: play it here.
 void OnSoundAt(int senderSlot, const coop::net::SoundAtPayload& p);
 
+// HOST: a 2D sound `source` played in an act the host runs for client `slot`, which hears it in its own ear
+// (requester_feedback's Scope). A device's sound of the table plays here at the device and goes to the other clients; any
+// other is the asker's alone. Game thread.
+void OnAskersSound(void* source, void* sound, float volume, float pitch, uint8_t slot);
+
 void OnDisconnect();
 
 bool KeptInEar(const char* act);          // the drill's red leaves this act's sounds as the game plays them
