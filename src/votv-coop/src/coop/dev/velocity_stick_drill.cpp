@@ -31,6 +31,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_component.h"
@@ -77,6 +78,7 @@ constexpr float kLegSideCm[] = {0.f, 150.f, -150.f};   // each leg's props besid
 constexpr const char* kHead    = "[VSTICK-DRILL] ";
 constexpr float       kAheadCm = 150.f;    // the blade's place in front of slot 1's puppet
 constexpr float       kTakeCm = 100.f;     // the second blade's, within the use key's reach
+constexpr float       kLayGapCm = 2.f;     // the crystal's underside over its floor as it is laid
 constexpr float       kOnRayDeg = 6.f;     // the held blade this near the camera's ray to the crystal is on it
 constexpr float       kGiveReachCm = 300.f;   // the thrown blade within a claim's reach of its thrower
 constexpr float       kGiveStandCm = 150.f;   // the walk to one that lies farther stops this short of it
@@ -221,6 +223,21 @@ void SayThrow(const char* when) {
     UE_LOGI("%sclient: the thrown blade %s: %.0f cm from the crystal, its Hit ran %d (0 never, 1 ran), its axis at the release "
             "%.2f to the line to the crystal, its row granted %d", kHead, when, away, VS::dev::WatchedHit(), g_releaseDot,
             g_rowSeen ? 1 : 0);
+}
+
+// The crystal at `over`'s place with its underside just over the floor under it: it breaks on a fall from a hand's
+// height. Null when no floor, prop or bounds.
+void* LayCrystal(const FVector& over) {
+    ue_wrap::trace::Hit floor;
+    if (!ue_wrap::trace::LineHitStatDyn(coop::players::Registry::Get().Local(), {over.X, over.Y, over.Z + 50.f},
+                                        {over.X, over.Y, over.Z - 300.f}, &floor) ||
+        !floor.blocked)
+        return nullptr;
+    void* const crystal = ue_wrap::item_spawn::Spawn(kTarget, over);
+    FVector centre{}, extent{};
+    if (!crystal || !E::GetActorBounds(crystal, true, centre, extent)) return nullptr;
+    const float originOverBottom = over.Z - (centre.Z - extent.Z);
+    return E::SetActorLocation(crystal, {over.X, over.Y, floor.point.Z + originOverBottom + kLayGapCm}) ? crystal : nullptr;
 }
 
 // A second blade in front of slot 1 on its line to the crystal, for it to take and throw.
@@ -441,7 +458,7 @@ void HostTick(N::Session& s, Arm arm) {
         const FVector spot{at.X + f.X * kAheadCm - f.Y * side, at.Y + f.Y * kAheadCm + f.X * side, at.Z + 20.f};
         g_blade = ue_wrap::item_spawn::Spawn(kBlade, spot);
         const bool crystal = arm != Arm::Forged;
-        if (crystal) g_target = ue_wrap::item_spawn::Spawn(kTarget, FVector{spot.X, spot.Y + 60.f, spot.Z});
+        if (crystal) g_target = LayCrystal({spot.X, spot.Y + 60.f, spot.Z});
         if (!g_blade || (crystal && !g_target)) return End(RV::Outcome::Invalid, "the drill's props did not spawn");
         Next(Step::Bind);
         return;
