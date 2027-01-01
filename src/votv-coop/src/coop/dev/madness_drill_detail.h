@@ -26,7 +26,8 @@ bool HostCounts();
 bool GuestBegan();
 bool GunsMatch();
 
-// madness_drill_shots.cpp: the guest's two commands, and the host's arm.
+// madness_drill_shots.cpp: the guest's three commands, and the host's arm.
+std::string Ground();  // where the host's grunt may hang, in the gun's own free line: `ok <x> <y> <z>`
 std::string Shoot(const std::string& args);  // `<eid> <x> <y> <z>`: the host's grunt and where it stands
 std::string Fence(uint32_t token);
 void Shots();

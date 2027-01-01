@@ -227,6 +227,7 @@ std::string Take(const std::wstring& cls) {
 
 std::string RunCommand(int, const std::string& command) {
     if (command.compare(0, 5, "take ") == 0) return Take(std::wstring(command.begin() + 5, command.end()));
+    if (command == "ground") return Ground();
     if (command.compare(0, 6, "shoot ") == 0) return Shoot(command.substr(6));
     if (command.compare(0, 6, "fence ") == 0)
         return Fence(static_cast<uint32_t>(std::strtoul(command.c_str() + 6, nullptr, 10)));

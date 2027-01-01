@@ -19,7 +19,6 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"  // LocalHandActor
 #include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"  // the puppet's eye
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_outbox.h"  // Drained
 
@@ -111,19 +110,31 @@ void SayTraceTypes(void* gun) {
     UE_LOGI("madness: %ls traces the object types%s", R::ClassNameOf(gun).c_str(), held.c_str());
 }
 
-// The line from the camera to the grunt's middle, over the gun's own trace: the object types its fireBulletPrimary asks,
-// past what that trace ignores, the shooter, the gun and its `ignoreActor`. Empty when the line ends on the grunt; else
-// the INVALID answer. Game thread.
-std::string LineToGrunt(void* me, void* gun) {
+constexpr float kShotCm = 800.f;           // the grunt's distance, past the hand's reach, so the fire key shoots
+constexpr float kBornCm = 60.f;            // the grunt is born, and frozen, this far above its ground
+constexpr float kGruntTopCm = 90.f;        // the line of fire is asked free from there to this far higher
+constexpr float kGroundBandCm = 250.f;     // how far the grunt's ground may be from the guest's feet, in height
+constexpr float kGroundTraceCm = 50000.f;  // the ground trace, above and below the feet
+
+// The gun's own trace from the camera to `to`, over the object types its fireBulletPrimary asks, past what that trace
+// ignores: the shooter, the gun and its `ignoreActor`. Empty when it ran; else the INVALID answer. Game thread.
+std::string GunLine(void* me, void* gun, const FVector& to, ue_wrap::trace::Hit& hit) {
     const Types types = TraceTypes(gun);
     if (!types.data || types.num <= 0 || types.num > 32) return "INVALID the gun's trace types do not read";
+    void* const ignore[] = {gun, FieldOf<void*>(gun, L"ignoreActor")};
+    if (!ue_wrap::trace::LineHitForObjects(me, E::GetCameraLocation(), to, types.data, types.num, ignore, ignore[1] ? 2 : 1,
+                                           &hit))
+        return "INVALID the gun's line could not be traced";
+    return {};
+}
+
+// The line to the grunt's middle. Empty when it ends on the grunt; else the INVALID answer. Game thread.
+std::string LineToGrunt(void* me, void* gun) {
     FVector middle{};
     if (!Middle(g_target.Get(), middle)) return "INVALID the grunt's bounds do not read";
-    void* const ignore[] = {gun, FieldOf<void*>(gun, L"ignoreActor")};
     ue_wrap::trace::Hit hit;
-    if (!ue_wrap::trace::LineHitForObjects(me, E::GetCameraLocation(), middle, types.data, types.num, ignore,
-                                           ignore[1] ? 2 : 1, &hit))
-        return "INVALID the line to the grunt could not be traced";
+    const std::string bad = GunLine(me, gun, middle, hit);
+    if (!bad.empty()) return bad;
     if (!hit.blocked) return "INVALID the line to the grunt's middle met nothing";
     if (hit.actor == g_target.Get()) return {};
     return TU::Text("INVALID %ls stands on the line to the grunt, %.0f cm from the camera",
@@ -149,6 +160,53 @@ bool FireOnce(int& shots, int& hits, std::string& bad) {
 }
 
 }  // namespace
+
+// Ground for the host's grunt, chosen by the one who shoots: kShotCm out in 16 directions, the first floor a trace down
+// finds within kGroundBandCm of this player's feet, with the gun's own line free to where the grunt will hang; of those
+// the nearest in height. The guest asks, since a fence stops its gun's line that no trace of the world's floor meets.
+std::string Ground() {
+    std::string answer;
+    TU::OnGT([&] {
+        void* const me = PL::Registry::Get().Local();
+        void* const gun = coop::hand_item::LocalHandActor();
+        FVector at{};
+        if (!me || !gun || !E::TryGetActorLocation(me, at)) return void(answer = "INVALID the guest holds no gun to aim");
+        const float   feet = at.Z - E::GetActorCharacterHalfHeight(me);
+        const uint8_t world[] = {0};
+        float nearest = kGroundBandCm;
+        std::wstring stops;
+        int floors = 0;
+        answer.clear();
+        for (int i = 0; i < 16; ++i) {
+            const float a = static_cast<float>(i) * 0.3927f;
+            const float x = at.X + kShotCm * std::cos(a), y = at.Y + kShotCm * std::sin(a);
+            ue_wrap::trace::Hit down, low, high;
+            if (!ue_wrap::trace::LineHitForObjects(me, {x, y, feet + kGroundTraceCm}, {x, y, feet - kGroundTraceCm}, world, 1,
+                                                   nullptr, 0, &down) ||
+                !down.blocked)
+                continue;
+            const float off = std::fabs(down.point.Z - feet);
+            if (off > kGroundBandCm) continue;
+            ++floors;
+            const float born = down.point.Z + kBornCm;
+            std::string bad = GunLine(me, gun, {x, y, born}, low);
+            if (bad.empty()) bad = GunLine(me, gun, {x, y, born + kGruntTopCm}, high);
+            if (!bad.empty()) return void(answer = bad);
+            const ue_wrap::trace::Hit& stop = low.blocked ? low : high;
+            if (stop.blocked) {
+                if (stop.actor) stops = R::ClassNameOf(stop.actor);
+                continue;
+            }
+            if (off > nearest) continue;
+            nearest = off;
+            answer = TU::Text("ok %.1f %.1f %.1f", down.point.X, down.point.Y, down.point.Z);
+        }
+        if (answer.empty())
+            answer = TU::Text("INVALID no free line of fire round the guest: %d of 16 floors in reach, the last stopped by %ls",
+                              floors, stops.empty() ? L"nothing" : stops.c_str());
+    });
+    return answer;
+}
 
 // The gun in the hand fired at the copy of the host's grunt, until the copy ends or kShots have left it. The copy is
 // frozen here by this game's own setter: no lane sends a bare flag change of a prop at rest. It may have fallen before
@@ -212,43 +270,7 @@ std::string Fence(uint32_t token) {
 namespace {
 
 constexpr DWORD kSettleMs = 2000;
-constexpr float kShotCm = 800.f;  // past the hand's reach, so the fire key shoots
 constexpr float kStrayCm = 200.f;  // how far the frozen grunt may be from where it hung, at the verdict
-
-constexpr float kGroundBandCm = 250.f;    // how far the grunt's ground may be from the guest's feet, in height
-constexpr float kGroundTraceCm = 50000.f;  // the ground trace, above and below the feet
-constexpr float kBornCm = 60.f;            // the grunt is born, and frozen, this far above its ground
-
-// The grunt's ground round the guest's puppet, kShotCm out in 16 directions: the first floor a trace down finds there,
-// within kGroundBandCm of the puppet's feet, that the puppet's eye sees over WorldStatic at kBornCm above it; of those the
-// nearest in height. False when no direction has one. `me` is the actor the traces ignore. Game thread.
-bool GruntGround(void* me, void* puppet, FVector& out) {
-    coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
-    FVector at{}, eye{};
-    if (!me || !rp || !rp->TryGetEyePosition(eye) || !E::TryGetActorLocation(puppet, at)) return false;
-    const float   feet = at.Z - E::GetActorCharacterHalfHeight(puppet);
-    const uint8_t world[] = {0};
-    float nearest = kGroundBandCm;
-    bool  found = false;
-    for (int i = 0; i < 16; ++i) {
-        const float a = static_cast<float>(i) * 0.3927f;
-        const float x = at.X + kShotCm * std::cos(a), y = at.Y + kShotCm * std::sin(a);
-        ue_wrap::trace::Hit down, sight;
-        if (!ue_wrap::trace::LineHitForObjects(me, {x, y, feet + kGroundTraceCm}, {x, y, feet - kGroundTraceCm}, world, 1,
-                                               nullptr, 0, &down) ||
-            !down.blocked)
-            continue;
-        const float off = std::fabs(down.point.Z - feet);
-        if (off > nearest ||
-            !ue_wrap::trace::LineHitForObjects(me, eye, {x, y, down.point.Z + kBornCm}, world, 1, nullptr, 0, &sight) ||
-            sight.blocked)
-            continue;
-        nearest = off;
-        out = down.point;
-        found = true;
-    }
-    return found;
-}
 
 // The grunts standing on the host are ended, so the line holds the one grunt. Each is a kill, counted before the judged one.
 void ClearGrunts() {
@@ -329,18 +351,18 @@ bool Measure(const wchar_t* cls, const char* name, uint8_t row, MasterWas& was, 
     const bool uncounted = CF::ResolveEnum(coop::config_registry::rows::madness_red) == "count";
     ue_wrap::CachedObjRef grunt;
     FVector ground{}, spot{};
-    bool    grounded = false;
     int     count0 = -1, others = 0;
     uint64_t accepted = 0, refused = 0;  // the host's own counts of the reports, before the guest shoots
+    std::string found;
+    if (TU::Ask("ground", 30, found) != TU::Answer::Ok) return false;
+    if (sscanf_s(found.c_str(), "%f %f %f", &ground.X, &ground.Y, &ground.Z) != 3)
+        return TU::Invalid("the guest's ground did not read: %s", found.c_str()), false;
     TU::OnGT([&] {
         const coop::shots::LaneCounters c = coop::shots::GetCounters();
         accepted = c.judgedBy[row];
         refused = c.refused;
         others = OtherGrunts(nullptr);
-        void* const puppet = DS::Puppet();
-        if (others || !puppet) return;
-        grounded = GruntGround(PL::Registry::Get().Local(), puppet, ground);
-        if (!grounded) return;
+        if (others) return;
         void* const stood = ue_wrap::item_spawn::Spawn(kGrunt, FVector{ground.X, ground.Y, ground.Z + kBornCm});
         // Frozen in the task that spawned it, before any physics step: it hangs over its ground, so a line to it clears
         // the floor, and the guest's copy and the verdict are measured from where it is read here.
@@ -351,7 +373,6 @@ bool Measure(const wchar_t* cls, const char* name, uint8_t row, MasterWas& was, 
         grunt.Set(stood);
     });
     if (others) return TU::Invalid("%d grunt(s) besides the shot one stood at the start", others), false;
-    if (!grounded) return TU::Invalid("no ground round the guest, in sight of its eye, for the grunt"), false;
     if (!grunt.Raw()) return TU::Invalid("the host could stand no grunt ahead of the guest"), false;
     uint32_t eid = 0;
     if (!TU::Poll("the stood grunt's element", 15, [&] {
