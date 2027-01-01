@@ -11,7 +11,6 @@
 #include "coop/player/hand_item.h"
 #include "coop/player/level_visit_sky.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/run_end_quit.h"
 #include "coop/player/puppet_events.h"
 #include "coop/player/puppet_hide.h"
 
@@ -55,10 +54,8 @@ namespace LI = ue_wrap::level_instance;
 
 // lib_C is a function library whose class and functions are new objects with each level: name watches.
 UE_FACT_FN(kRowLoadLevel, "level_visit", nullptr, L"loadLevel", AnyClass);
-UE_FACT_FN(kRowEnd, "level_visit", L"lib_C", L"End", Declared);
 UE_FACT_FN(kRowQuitGame, "level_visit", L"KismetSystemLibrary", L"QuitGame", Declared);
 constexpr int kTagLoadLevel = 0x4C564C56;  // 'LVLV'
-constexpr int kTagEnd = 0x4C56454E;        // 'LVEN'
 // The game's own clip check, a Blueprint function on the game mode: a name watch on the class that owns it.
 UE_FACT_FN(kRowCanBackrooms, "level_visit", L"mainGamemode_C", L"canBackrooms", Declared);
 constexpr int kTagCanBackrooms = 0x4C564342;  // 'LVCB'
@@ -385,7 +382,7 @@ bool HookInMap() {
 // Set when the hook check's End was let pass as no end: the QuitGame it calls next, in the same frame, is let pass too.
 bool g_hookCheckQuit = false;
 
-sg::Verdict OnEndPre(const sg::Call& call) {
+sg::Verdict VisitEnd(const sg::Call& call) {
     if (g_phase == Phase::None || !call.locals || !call.function) return sg::Verdict::Run;
     static int32_t sCtxOff = -1;
     if (sCtxOff < 0) sCtxOff = R::FindParamOffset(call.function, L"__WorldContext");
@@ -418,11 +415,12 @@ sg::Verdict OnEndPre(const sg::Call& call) {
     return sg::Verdict::Cancel;
 }
 
+QuitJudge    g_quitJudge = nullptr;
 QuitListener g_quitListener = nullptr;
 
-// A quit no visited map asked for: a run's ending is refused (run_end_quit), any other goes on, its caller offered to the listener first.
+// A quit no visited map asked for: the judge may refuse it, any other goes on, its caller offered to the listener first.
 sg::Verdict LetQuit(void* sourceObject) {
-    if (coop::player::run_end_quit::Refuse(sourceObject, L"QuitGame")) return sg::Verdict::Cancel;
+    if (g_quitJudge && g_quitJudge(sourceObject, L"QuitGame")) return sg::Verdict::Cancel;
     if (g_quitListener) g_quitListener(sourceObject);
     return sg::Verdict::Run;
 }
@@ -681,14 +679,12 @@ void Install(coop::net::Session* session) {
         s_watchTried = true;
         // A refusal is final for this game build: one attempt, the outcome said once.
         const bool load = sg::WatchName(kRowLoadLevel, kTagLoadLevel, &OnLoadLevelPre, nullptr);
-        const bool end = sg::WatchName(kRowEnd, kTagEnd, &OnEndPre, nullptr);
         const bool clip = sg::WatchName(kRowCanBackrooms, kTagCanBackrooms, &OnCanBackroomsPre, nullptr);
-        if (load && end && clip)
-            UE_LOGI("level_visit: the watches on lib_C::loadLevel, lib_C::End and the clip check are registered -- a clip's "
-                    "trip is the clipping player's alone");
+        if (load && clip)
+            UE_LOGI("level_visit: loadLevel and the clip check are watched -- a clip's trip is the clipping player's alone");
         else
-            UE_LOGE("level_visit: a watch was refused (loadLevel=%d End=%d clip=%d) -- a clip's trip is not the clipping "
-                    "player's alone", load ? 1 : 0, end ? 1 : 0, clip ? 1 : 0);
+            UE_LOGE("level_visit: a watch was refused (loadLevel=%d clip=%d) -- a clip's trip is not the clipping player's "
+                    "alone", load ? 1 : 0, clip ? 1 : 0);
     }
     if (!g_quitHooked) HookQuitGame();
     static bool s_listening = false;
@@ -698,7 +694,10 @@ void Install(coop::net::Session* session) {
     }
 }
 
+void SetQuitJudge(QuitJudge judge) { g_quitJudge = judge; }
 void SetQuitListener(QuitListener listener) { g_quitListener = listener; }
+
+bool JudgeEnd(const sg::Call& call) { return VisitEnd(call) == sg::Verdict::Cancel; }
 
 void OnPeerLeft(uint8_t slot) {
     if (slot < coop::players::kMaxPeers) g_below[slot] = false;

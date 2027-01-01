@@ -34,6 +34,7 @@
 // it is read on every pose (level-triggered), so a joiner, a respawned copy and a lost packet need nothing of their own.
 
 namespace coop::net { class Session; }
+namespace ue_wrap::script_gate { struct Call; }
 
 // A map loaded into the running world brings what a world of its own has. Its placed player takes this machine's
 // controller as its level begins play: the controller goes back to the visitor, and the placed player and the black
@@ -55,9 +56,13 @@ namespace coop::level_visit {
 // is at -34210.
 inline constexpr float kVisitFloorZ = -45000.f;
 
-// Cache the session, register the watches (lib_C::loadLevel, lib_C::End and canBackrooms), the QuitGame hook, the
-// world.backrooms follower and the pose listener. Idempotent; safe every tick. Game thread.
+// Cache the session, register the watches (lib_C::loadLevel and canBackrooms), the QuitGame hook, the world.backrooms
+// follower and the pose listener. Idempotent; safe every tick. Game thread.
 void Install(coop::net::Session* session);
+
+// A call of lib_C::End, which coop/player/run_end_quit's watch asks about first. True: the visit's own, answered here
+// (a visited map's end, or the map's check that is no end), so the call must not run. Game thread.
+bool JudgeEnd(const ue_wrap::script_gate::Call& call);
 
 // Per pump tick: the visit's load, arrival and return, and the visit reason of each copy's hidden flag, from what its
 // last pose recorded.
@@ -71,6 +76,11 @@ void OnPeerLeft(uint8_t slot);
 // world ends the session (the registry reaper's end of a travel), so SessionEnd finishes the visit then, and with guests
 // on the same state lives by the same rule.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
+
+// One judge of each QuitGame this module lets through, `caller` its author and `via` the name for a log: true refuses it.
+// It is set, not named here, so run_end_quit, which asks JudgeEnd, can set its own. Game thread.
+using QuitJudge = bool (*)(void* caller, const wchar_t* via);
+void SetQuitJudge(QuitJudge judge);
 
 // One listener offered the caller of each QuitGame this module lets through, before it runs (a lane that must act
 // before the game ends); it refuses nothing. Game thread.

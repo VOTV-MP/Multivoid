@@ -7,6 +7,7 @@ CFG_ENUM(quit_drill, "quit_drill", "dev", "off", "off|endings|check", "VOTVCOOP_
     "creature catches the client, then the locker looker the host; each must be refused once and its player revived, and the "
     "pause menu's Exit must still close the client's game. check: the same creature born without its spawner's mark must "
     "still close the client's game. The host says `rig: VERDICT quit PASS|FAIL|INVALID`.")
-CFG_ENUM(quit_red, "quit_red", "dev", "off", "off|let|repeat|all", "VOTVCOOP_QUIT_RED",
+CFG_ENUM(quit_red, "quit_red", "dev", "off", "off|let|repeat|all|gun", "VOTVCOOP_QUIT_RED",
     "Developer red arm of quit_drill, on the client: never set. let: no ending is refused. repeat: the creature that ended "
-    "the run is left standing. all: the game's own check is refused as an ending is. Each must make the drill say FAIL.")
+    "the run is left standing. all: the game's own check is refused as an ending is. gun: a super physgun outside Sandbox "
+    "closes the game, as the game wrote it. Each must make the drill say FAIL.")

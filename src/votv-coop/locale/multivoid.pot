@@ -4025,7 +4025,7 @@ msgstr ""
 msgid "The Romeo and Sierra satellite dish servers break down."
 msgstr ""
 
-#: src/coop/props/super_physgun_guard.cpp
+#: src/coop/player/run_end_quit.cpp
 msgid "The Super Physgun is only allowed in Sandbox mode."
 msgstr ""
 

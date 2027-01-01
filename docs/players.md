@@ -303,10 +303,20 @@ because the player asked to leave, and anything else in a live co-op session is 
 this machine, so a false death of the copy reaches the same travel: that one is refused whatever the revive can do, and
 this machine's player is not revived for it; only the black screen the copy's chain put up is cleared.
 
-The game also ends a run by closing itself (`lib_C::End`, `QuitGame`). Six classes do, the locker looker
-and the unwise Ariral among them: in a session each is refused and the player revived, and its author is then ended, so it
-does not catch the player again (`coop/player/run_end_quit`) `[V]` for two of them (`coop/dev/quit_drill`). Every other quit
-goes on: the player's own, the wisps' (`coop/creatures/wisp_touch`) and the game's checks of its own state.
+The game also ends a run by closing itself (`lib_C::End`, `QuitGame`). In a session with others, the endings of the
+locker looker, the unwise Ariral and the creatures that walk or fly at a player are refused: the caught player is revived,
+and the one that caught them is ended (a creature removed, the looker switched off), so it does not catch again
+(`coop/player/run_end_quit`) `[?]` until `coop/dev/quit_drill` runs. One of those creatures takes the HUD off and pauses
+before it ends the game, so it is stopped one step earlier, as it is about to catch `[?]`. A super physgun where the game's
+mode has no weapons asks for the same end as it appears: that is refused too, the gun removed and a line in the chat says
+why `[?]`. Every other quit goes on: the player's own, the wisps' (`coop/creatures/wisp_touch`), the game's checks of its
+own state and a visited map's end, which is the visit's. A host with nobody else in the session gets the game's own end in
+every case (`coop/net/host_alone`) `[?]`.
+
+Not covered `[?]`: a varg that a guest feeds to the unwise Ariral ends the run on the host, so it is the host who is
+revived; `kelura`, `fridge` and `bigEat` are not on the list, since nothing that spawns them was found; the mod's menu
+opened in a game with no session does not hold the script gate, so the game's own end runs; and what the locker looker and
+the walking creatures look like just before the revive is not changed.
 
 The pause menu's own quit needs no event running: its Main Menu and Exit buttons ask the game
 whether an event runs and do nothing when one does, and Save is greyed out. In single player an
@@ -567,7 +577,7 @@ dead peer from its next pose, the fall from the ragdoll bit and the death from i
 | damage and death | `coop/player/player_damage`, `coop/player/death_revive`, `coop/player/death_screen`, `coop/player/run_end_travel` |
 | a trip to another level: refused, or taken by a host alone | `coop/player/run_end_travel`, `coop/net/host_alone` |
 | leaving during an event | `coop/player/leave_in_event` |
-| a super physgun outside Sandbox: removed, where its own BeginPlay would close the game | `coop/props/super_physgun_guard`, `coop/dev/super_physgun_drill` (the drill) |
+| a run the game ends by closing itself, refused in a session with others: a creature's catch, a super physgun outside Sandbox | `coop/player/run_end_quit`, `coop/dev/quit_drill` (the drill) |
 | sleep | `coop/player/sleep_sync`, `coop/player/sleep_rest`, `coop/player/nightmare_roll`, `harness/autotest/autotest_nightmare.cpp` (the drill) |
 | another map (the backrooms) | `coop/player/level_visit`, `ue_wrap/world/level_instance`, `harness/autotest/autotest_level_visit.cpp` (the drill) |
 | inventory | `coop/items/player_inventory_sync` |

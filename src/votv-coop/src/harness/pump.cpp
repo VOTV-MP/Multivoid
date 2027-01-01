@@ -72,6 +72,7 @@
 #include "coop/player/profile_world_saves.h"
 #include "coop/player/revive_protection.h"
 #include "coop/player/leave_in_event.h"
+#include "coop/player/run_end_quit.h"
 #include "coop/player/run_end_travel.h"
 #include "coop/player/skin_effects.h"
 #include "coop/player/vidcam_hint.h"
@@ -199,6 +200,7 @@ void TickShutdownHooks() {
     coop::death_revive::Install(s);
     coop::revive_protection::Install();
     coop::player::run_end_travel::Install(s);
+    coop::player::run_end_quit::Install(s);  // the other way the game ends a run
     coop::player::leave_in_event::Install(s);
 }
 

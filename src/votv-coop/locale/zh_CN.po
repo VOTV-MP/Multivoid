@@ -4037,9 +4037,9 @@ msgstr "那是你自己的服务器——你已经在主持这局游戏了。"
 msgid "The Romeo and Sierra satellite dish servers break down."
 msgstr "Romeo 和 Sierra 卫星天线的服务器发生故障。"
 
-#: src/coop/props/super_physgun_guard.cpp
+#: src/coop/player/run_end_quit.cpp
 msgid "The Super Physgun is only allowed in Sandbox mode."
-msgstr ""
+msgstr "超级物理枪仅在沙盒模式中可用。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "The Tango dish server breaks; grey cut-outs wait for you at that dish."

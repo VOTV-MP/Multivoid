@@ -457,7 +457,6 @@ set(VOTVCOOP_SOURCES
     src/coop/player/sleep_sync.cpp
     src/coop/player/nightmare_roll.cpp
     src/coop/player/level_visit.cpp
-    src/coop/props/super_physgun_guard.cpp
     src/coop/player/level_visit_sky.cpp
     src/coop/player/player_profile_store.cpp
     src/coop/player/player_profile_files.cpp

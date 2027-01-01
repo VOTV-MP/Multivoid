@@ -23,7 +23,6 @@
 #include "coop/player/death_revive.h"
 #include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/run_end_quit.h"
 #include "coop/session/net_pump.h"
 #include "l10n/l10n.h"
 #include "ue_wrap/core/field_io.h"
@@ -363,7 +362,6 @@ Judgement JudgeMenuTravel(void* author) {
 // site.
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);
-    coop::player::run_end_quit::Install();  // the other way the game ends a run
     // THE WATCH'S NAME IS RESOLVED FROM HERE, not from Tick: the resolve is shared, and driving it
     // only from Tick -- which is session-scoped -- left this watch's readiness in
     // the hands of whichever other consumer's tick happened to run. A name watch is inert until
