@@ -47,6 +47,10 @@ void OnDisconnect();
 // [dev] A drill's hold on one row's send: while held the host sends nothing for that cue. Cleared at a session's end.
 void DevHold(uint32_t cue, bool held);
 
+// [dev] A drill's hold on the walk that enrols the standing actors: while held it does not run. False when asked to
+// hold a walk that has already run. Cleared at a session's end. Game thread.
+bool DevHoldWalk(bool held);
+
 // [dev] How many times the host's seam of that cue has fired with a guest connected, held or not. Game thread.
 uint32_t DevFired(uint32_t cue);
 

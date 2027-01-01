@@ -68,4 +68,6 @@ bool StandsInEntry(void* spawner, void* actor) {
     return engine::IsOverlappingActor(Component(spawner, L"caveEntryCheck"), actor);
 }
 
+int RockCollision(void* spawner) { return engine::GetComponentCollisionEnabled(Component(spawner, L"blockRock")); }
+
 }  // namespace ue_wrap::cave_spawner

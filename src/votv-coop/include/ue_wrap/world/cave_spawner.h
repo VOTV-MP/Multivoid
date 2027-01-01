@@ -21,4 +21,7 @@ bool Write(void* spawner, bool shut, bool canPlay);
 // Whether `actor` stands in its `caveEntryCheck`.
 bool StandsInEntry(void* spawner, void* actor);
 
+// The rock's collision as the engine holds it (0 none, 3 query and physics), or -1 when it cannot be read.
+int RockCollision(void* spawner);
+
 }  // namespace ue_wrap::cave_spawner

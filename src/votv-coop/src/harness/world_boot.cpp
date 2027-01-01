@@ -102,12 +102,13 @@ void HandFreshGameRules() {
 }
 
 // The mode of a fresh New Game no caller named: story, the campaign the game itself opens on, unless the dev row
-// new_game_mode asks a drill's world to start in Sandbox.
+// new_game_mode asks a drill's world to start in Sandbox or Halloween.
 int UnnamedFreshMode() {
-    if (!cfg::MasterEnabled() || cfg::ResolveEnum(coop::config_registry::rows::new_game_mode) != "sandbox")
-        return ue_wrap::game_mode::kStory;
-    UE_LOGI("harness: new_game_mode=sandbox -- the fresh New Game starts in Sandbox");
-    return ue_wrap::game_mode::kSandbox;
+    if (!cfg::MasterEnabled()) return ue_wrap::game_mode::kStory;
+    const std::string mode = cfg::ResolveEnum(coop::config_registry::rows::new_game_mode);
+    if (mode != "sandbox" && mode != "halloween") return ue_wrap::game_mode::kStory;
+    UE_LOGI("harness: new_game_mode=%hs -- the fresh New Game starts in that mode", mode.c_str());
+    return mode == "sandbox" ? ue_wrap::game_mode::kSandbox : ue_wrap::game_mode::kHalloween;
 }
 
 }  // namespace

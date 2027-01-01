@@ -2,6 +2,7 @@
 
 #include "ue_wrap/world/halloween.h"
 
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -49,5 +50,11 @@ bool WriteCount(void* master, int32_t count) {
 }
 
 bool AddPumpkin(void* master) { return component_calls::CallParamlessNamed(master, L"addPumpkin"); }
+
+bool Check(void* master) {
+    if (!master || !R::IsLive(master)) return false;
+    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(master), L"check"));  // its one param is the answer
+    return f.valid() && Call(master, f);
+}
 
 }  // namespace ue_wrap::halloween

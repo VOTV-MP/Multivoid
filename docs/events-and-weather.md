@@ -218,7 +218,7 @@ come, and a "shut" waits while that guest stands in the cave's mouth (`coop/worl
 pumpkins are the host's one set, minted by its level load and crossing on the world-actor lane; a guest's own are refused,
 and a guest's take runs on the host (`coop/props/prop_act_halloween`). The count goes to every player (199): said after
 `addPumpkin`, so each guest's own game hints and laughs, quiet after a spooky pumpkin's `check` and to a joiner. The
-horde of the thirteenth is the host's. Drill `coop/dev/story_two_drill` `[?]`.
+horde of the thirteenth is the host's. Drill `coop/dev/story_drill` `[?]`.
 
 ### The sleep events
 
@@ -619,7 +619,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the garage Soltomia | `coop/world/soltomia_sync` |
 | the sixth week's flyovers, and the Hole Repair | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum`; `coop/world/hole_sync` |
 | the Cookier | `coop/world/cookier_sync` |
-| the Ariral ship, the Antibreather's cave and the pumpkins | `coop/world/event_show_sync`, `coop/world/cave_rock_sync`, `coop/world/halloween_sync`, `coop/props/prop_act_halloween`; `coop/dev/story_two_drill` |
+| the Ariral ship, the Antibreather's cave and the pumpkins | `coop/world/event_show_sync`, `coop/world/cave_rock_sync`, `coop/world/halloween_sync`, `coop/props/prop_act_halloween`; `coop/dev/story_drill` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
 | the Arirals' shrimp | `coop/world/shrimp_eater`; `coop/dev/shrimp_eater_drill` |

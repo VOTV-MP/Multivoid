@@ -20,4 +20,7 @@ bool WriteCount(void* master, int32_t count);
 // Runs its `addPumpkin`. False when the call did not run.
 bool AddPumpkin(void* master);
 
+// Runs its `check`, which follows a count a spooky pumpkin wrote itself. False when the call did not run.
+bool Check(void* master);
+
 }  // namespace ue_wrap::halloween

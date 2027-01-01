@@ -9,4 +9,8 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/own_roll_drill_world.cpp
     src/coop/dev/virus_drill.cpp
     src/coop/dev/virus_drill_run.cpp
+    src/coop/dev/story_drill.cpp
+    src/coop/dev/story_drill_events.cpp
+    src/coop/dev/story_drill_ship.cpp
+    src/coop/dev/story_drill_halloween.cpp
 )

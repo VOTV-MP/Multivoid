@@ -420,7 +420,8 @@ void SpawnEnvGatedTests(coop::net::Role role) {
     // The hung strings of lights: hung and taken down by either player, asks the host refuses, and what a joiner finds.
     SpawnIfEnum(coop::config_registry::rows::light_string_drill, "light string drill", &coop::dev::light_string_drill::Thread,
                 role);
-    // What a story event plays and shows on a guest, and what a joiner finds of it.
+    // What story events, the Ariral ship, the Antibreather's cave and the Halloween pumpkins play and show on a guest,
+    // and what a joiner finds of them.
     SpawnIfEnum(coop::config_registry::rows::story_drill, "story drill", &coop::dev::story_drill::Thread, role);
     SpawnIfEnum(coop::config_registry::rows::roll_drill, "roll drill", &coop::dev::roll_drill::Thread, role);
     // A password changed while the game runs: who the host admits, who stays, what the list says.

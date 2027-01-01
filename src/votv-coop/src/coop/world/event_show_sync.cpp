@@ -79,6 +79,7 @@ sg::EntryReader g_entry;   // of the one graph a row names an entry of
 Counts g_counts;
 bool g_walked = false;     // HOST: the standing actors of the world below were enrolled
 uint32_t g_walkedGen = 0;
+bool g_walkHeld = false;   // [dev] a drill's hold on that walk
 std::vector<ue_wrap::CachedObjRef> g_thrown;  // CLIENT: the copies that threw: none is shown again
 
 N::Session* Running(N::Role role) {
@@ -389,7 +390,7 @@ void Tick() {
     if (!Running(N::Role::Host) || !coop::world_actor_sync::IsInstalled() || !coop::host_world_settle::Settled()) return;
     ue_wrap::world_identity::CurrentWorld();  // a change of world is observed on a read
     const uint32_t gen = ue_wrap::world_identity::Generation();
-    if (g_walked && g_walkedGen == gen) return;
+    if (g_walkHeld || (g_walked && g_walkedGen == gen)) return;
     g_walked = true;
     g_walkedGen = gen;
     int enrolled = 0;
@@ -427,8 +428,15 @@ bool OnCue(const N::EventCuePayload& p) {
 void OnDisconnect() {
     g_counts = {};
     g_walked = false;
+    g_walkHeld = false;
     g_thrown.clear();
     for (bool& held : g_held) held = false;
+}
+
+bool DevHoldWalk(bool held) {
+    if (held && g_walked) return false;
+    g_walkHeld = held;
+    return true;
 }
 
 void DevHold(uint32_t cue, bool held) {
