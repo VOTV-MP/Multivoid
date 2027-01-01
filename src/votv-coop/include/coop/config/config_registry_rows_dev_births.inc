@@ -17,3 +17,10 @@ CFG_ENUM(births_red, "births_red", "dev", "off",
     "births that are one player's own only the creatures' are told apart, so a guest's own fire is refused. brings: a "
     "guest's save load bears the classes the host's snapshot brings (the Eries), so a joiner bears its own beside the "
     "host's (read by erie_drill join-own-save). tv: a guest runs a TV spawner's begin play, so the step tv must FAIL.")
+CFG_ENUM(slapper_red, "slapper_red", "dev", "off",
+    "off|gate|target|anyone|deed|leave",
+    "VOTVCOOP_SLAPPER_RED",
+    "Developer red arm of births_drill's step thief: never set, and ignored outside a process the test rig started (HOST). "
+    "gate: the summoner's tick is served no guest. target: a guest's slapper is not served that guest. anyone: a slapper "
+    "that hunts one player runs the follower's pass. deed: an act of a player records nobody. leave: a leaver's slapper "
+    "stays as it was.")

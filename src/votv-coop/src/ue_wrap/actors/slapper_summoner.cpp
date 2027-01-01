@@ -33,4 +33,11 @@ bool Read(void* component, State& out) {
     return out.thing != nullptr;
 }
 
+bool SetStart(void* component, const FVector& start) {
+    const int32_t off = component ? g_start.Of(component) : -1;
+    if (off < 0) return false;
+    std::memcpy(static_cast<uint8_t*>(component) + off, &start, sizeof(start));
+    return true;
+}
+
 }  // namespace ue_wrap::slapper_summoner

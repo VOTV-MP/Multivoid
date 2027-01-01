@@ -3,6 +3,7 @@
 #include "coop/creatures/slapper_target.h"
 
 #include "coop/creatures/served_player.h"
+#include "coop/dev/slapper_red.h"  // [dev] the births drill's red arms
 #include "coop/net/session.h"
 #include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
@@ -80,6 +81,7 @@ void ServeReader(void* component, const FVector& thing, const FVector& start) {
     FVector at{};
     void* const host = players.Local();
     if (host && E::ReadMainPlayerCameraLocation(host, at) && near(at)) return;
+    if (coop::dev::slapper_red::GateUnserved()) return;
     for (uint8_t slot = 1; slot < coop::players::kMaxPeers; ++slot) {
         coop::RemotePlayer* const guest = players.Puppet(slot);
         if (!guest || !guest->valid() || !guest->HasPose() || !InThisWorld(slot)) continue;
@@ -117,6 +119,7 @@ void OnSummonerPost(const sg::Call& /*call*/) { EndServe(); }
 // by the next tick; false when one is refused for good.
 bool ServeSlapper(void* slapper, uint8_t slot) {
     if (SP::SeamsRefused(kSlapperSeams)) return false;
+    if (coop::dev::slapper_red::TargetUnserved()) return true;
     if (SP::ServedSlot(slapper) != slot) SP::Serve(slapper, slot, kSlapperSeams);
     void* const sub = AF::SubPawn(slapper);
     if (sub && SP::ServedSlot(sub) != slot) SP::Serve(sub, slot, SP::kPlayerCharacter);
@@ -151,7 +154,9 @@ void SayRefused() {
 
 }  // namespace
 
-DeedScope::DeedScope(uint8_t slot) : outer_(g_deed) { g_deed = slot; }
+DeedScope::DeedScope(uint8_t slot) : outer_(g_deed) {
+    if (!coop::dev::slapper_red::DeedUnnoted()) g_deed = slot;
+}
 DeedScope::~DeedScope() { g_deed = outer_; }
 
 void Install(coop::net::Session* session) {
@@ -193,6 +198,7 @@ void Tick() {
 }
 
 void OnPeerLeft(uint8_t slot) {
+    if (coop::dev::slapper_red::LeaverStays()) return;
     // From the back, each record gone before its slapper's graph is run.
     for (size_t i = g_rows.size(); i-- > 0;) {
         if (g_rows[i].slot != slot) continue;

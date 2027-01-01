@@ -609,6 +609,8 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/births_drill_world.cpp
     src/coop/dev/births_drill_host.cpp
     src/coop/dev/births_drill_guest.cpp
+    src/coop/dev/births_drill_thief.cpp
+    src/coop/dev/slapper_red.cpp
     src/coop/dev/pi3_arms.cpp
     src/coop/dev/pi3_drill.cpp
     src/coop/dev/native_spawn_probe.cpp

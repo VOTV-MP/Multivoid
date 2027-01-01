@@ -3,7 +3,6 @@
 
 #include "births_drill_internal.h"  // what the halves share (src-local)
 
-#include "harness/autotest/meet.h"
 #include "harness/session_runtime.h"
 
 #include "coop/world/shared_births.h"  // RefusalTotal
@@ -11,8 +10,6 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
-#include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
@@ -28,7 +25,6 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/daynightcycle.h"
 
-#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <sstream>
@@ -52,11 +48,6 @@ Seen g_seen[static_cast<size_t>(Kind::Count)];
 uint32_t g_madeSeen[static_cast<size_t>(Kind::Count)];  // the mirrors made by the snapshot
 
 Seen& SeenOf(Kind kind) { return g_seen[static_cast<size_t>(kind)]; }
-
-void* HostPuppet() {
-    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(0);
-    return rp && rp->valid() ? rp->GetActor() : nullptr;
-}
 
 std::string Snap(std::istringstream& args) {
     std::vector<Kind> kinds;
@@ -356,60 +347,7 @@ std::string OwnTv() {
     return "ok";
 }
 
-// ---- the two private steps and the walk ----
-
-std::string Apart() {
-    FVector goal{};
-    bool found = false;
-    if (!OnGT([&] {
-            FVector him{};
-            if (!At(HostPuppet(), him)) return;
-            for (int i = 0; i < 8 && !found; ++i) {
-                FVector at{};
-                if (Beside(him, 9000.f, 45.f * i, at) && std::hypot(at.X - him.X, at.Y - him.Y) >= 7500.f) {
-                    goal = at;
-                    found = true;
-                }
-            }
-        }))
-        return "INVALID the walk's task faulted";
-    if (!found) return "INVALID no ground 75 m from the host is on the NavMesh";
-    harness::autotest::meet::WalkToPoint(TU::Tag(), goal, 300.f, "90 m from the host");
-    bool apart = false;
-    OnGT([&] {
-        FVector me{}, him{};
-        apart = At(Me(), me) && At(HostPuppet(), him) && std::hypot(me.X - him.X, me.Y - him.Y) >= 7000.f;
-    });
-    return apart ? "ok" : "INVALID the guest could not walk 70 m from the host";
-}
-
-std::string Thief() {
-    std::string out;
-    Seen& before = SeenOf(Kind::Slapper);
-    uint32_t was = 0;
-    if (!OnGT([&] {
-            FVector him{};
-            if (!At(HostPuppet(), him)) {
-                out = "INVALID no host puppet";
-            } else if (!SlapperFree()) {
-                out = "INVALID the guest's gamemode already counts a slapper or a boar invasion";
-            } else {
-                Load(Kind::Slapper);
-                before = Live(Kind::Slapper);
-                was = CB::RefusalsOf(ClassName(Kind::Slapper));
-                if (!StandThief(him)) out = "INVALID the guest's pillow could not be stood";
-            }
-        }))
-        return "INVALID the pillow task faulted";
-    if (!out.empty()) return out;
-    bool refused = false;
-    if (!Poll("the slapper at the guest's own pillow", 90, [&] {
-            refused = CB::RefusalsOf(ClassName(Kind::Slapper)) != was;
-            return refused || !NewSince(Kind::Slapper, before).empty();
-        }))
-        return "INVALID no slapper came to the guest's pillow";
-    return refused ? "FAIL the guest's own slapper was refused" : "ok";
-}
+// ---- the spawn tool and the rejoin's counts ----
 
 // `presses` presses of the spawn tool with `pick`, a row of `kind`, by a player with the cheats: no birth here, no line,
 // and each is asked of the host.
@@ -510,12 +448,11 @@ std::string Run(const std::string& text) {
         if (what == "tv") return OwnTv();
     }
     if (verb == "tv") return TvCopy(args);
-    if (verb == "apart") return Apart();
-    if (verb == "thief") return Thief();
     if (verb == "toolgun") return ToolGun(Kind::Zombie, L"zombie", 2);
     if (verb == "toolactor") return ToolGun(Kind::Wendussy, L"wendigo_npc", 1);
     if (verb == "rejoin") return "ok";
     if (verb == "counts") return Counts(args);
+    if (std::string out = ThiefVerb(verb, args); !out.empty()) return out;
     return "INVALID no such command: " + text;
 }
 

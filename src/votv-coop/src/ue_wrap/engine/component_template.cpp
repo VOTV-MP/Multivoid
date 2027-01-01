@@ -77,14 +77,31 @@ bool Finish(void* actor, void* component) {
            f.SetRaw(L"RelativeTransform", &identity, sizeof(identity)) && Call(actor, f);
 }
 
-Presence Has(void* actor, const wchar_t* componentClass) {
+namespace {
+
+Presence Lookup(void* actor, const wchar_t* componentClass, void*& component) {
     namespace CR = ue_wrap::class_resolve;
+    component = nullptr;
     if (!actor || !R::IsLive(actor)) return Presence::Unknown;
     const CR::Resolved c = CR::ResolveClass(componentClass, CR::AnyFamily(), CR::Load::Immediate);
     if (c.state != CR::ClassState::Found || !c.cls) return Presence::Unknown;
     ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"GetComponentByClass"));
     if (!f.valid() || !f.Set<void*>(L"ComponentClass", c.cls) || !Call(actor, f)) return Presence::Unknown;
-    return f.Get<void*>(L"ReturnValue") ? Presence::Present : Presence::Absent;
+    component = f.Get<void*>(L"ReturnValue");
+    return component ? Presence::Present : Presence::Absent;
+}
+
+}  // namespace
+
+Presence Has(void* actor, const wchar_t* componentClass) {
+    void* component = nullptr;
+    return Lookup(actor, componentClass, component);
+}
+
+void* Get(void* actor, const wchar_t* componentClass) {
+    void* component = nullptr;
+    Lookup(actor, componentClass, component);
+    return component;
 }
 
 bool SetVectorProperty(void* object, const wchar_t* propertyName, const FVector& value) {

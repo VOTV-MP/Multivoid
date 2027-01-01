@@ -35,6 +35,9 @@ bool Finish(void* actor, void* component);
 enum class Presence : uint8_t { Unknown, Absent, Present };
 Presence Has(void* actor, const wchar_t* componentClass);
 
+// The component Has finds; null when it is not Present.
+void* Get(void* actor, const wchar_t* componentClass);
+
 // KismetSystemLibrary::SetVectorPropertyByName on `object`: the vector property `propertyName` written through reflection, as a
 // Blueprint node writes a field of an object it just made (the disintegrator sets its component's `force` between the add and the
 // finish). False when the object is dead or the call did not run. Game thread.

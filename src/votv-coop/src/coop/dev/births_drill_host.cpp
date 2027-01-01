@@ -35,7 +35,6 @@
 namespace coop::dev::births_drill::detail {
 namespace {
 
-namespace CB = coop::shared_births;
 namespace PS = harness::autotest::peer_signal;
 namespace PL = coop::players;
 namespace DM = coop::dev::drill_marker;
@@ -54,23 +53,41 @@ std::vector<Kind> g_born;  // the kinds the host bore in front of the guest, for
 uint32_t g_markers = 0;    // markers sent
 uint32_t g_keptEid[2] = {0, 0};  // the kerfur's and the follower's
 uint32_t g_deerEid = 0;
+bool g_rejoinListed = false;  // the step rejoin is listed, so the step thief leaves a slapper for the leave
 
 coop::net::Session& Session() { return harness::session_runtime::Session(); }
-std::string Num(uint32_t n) { return std::to_string(n); }
-uint32_t EidOf(void* actor) {
-    const auto eid = coop::element::Registry::Get().EidForActor(actor);
-    return eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
-}
 void Remember(Kind kind) {
     for (const Kind k : g_born)
         if (k == kind) return;
     g_born.push_back(kind);
 }
 
+}  // namespace
+
+std::string Num(uint32_t n) { return std::to_string(n); }
+
+uint32_t EidOf(void* actor) {
+    const auto eid = coop::element::Registry::Get().EidForActor(actor);
+    return eid == coop::element::kInvalidId ? 0u : static_cast<uint32_t>(eid);
+}
+
 void* Puppet() {
     coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
     return rp && rp->valid() ? rp->GetActor() : nullptr;
 }
+
+// The host's player is kept alive while the guest works: the steps bear hostile creatures.
+void KeepWell() { OnGT([] { TU::Heal(); }); }
+
+bool Turn(const std::string& command, int seconds) {
+    std::string text;
+    const Answer answer = TU::Await(TU::Send(command), seconds, text, [] { return false; }, [] { KeepWell(); });
+    if (answer == Answer::Ok) return true;
+    Invalid("'%hs' was answered GONE", command.c_str());
+    return false;
+}
+
+namespace {
 
 bool HostUp() {
     if (!Poll("the host's player and a settled world", 600, [] {
@@ -89,18 +106,6 @@ bool GuestAlive(const char* what, int seconds) {
         }))
         return true;
     Invalid("no live puppet of the guest: %hs", what);
-    return false;
-}
-
-// The host's player is kept alive while the guest works: the steps bear hostile creatures.
-void KeepWell() { OnGT([] { TU::Heal(); }); }
-
-// Asked, with the host kept well while it waits.
-bool Turn(const std::string& command, int seconds) {
-    std::string text;
-    const Answer answer = TU::Await(TU::Send(command), seconds, text, [] { return false; }, [] { KeepWell(); });
-    if (answer == Answer::Ok) return true;
-    Invalid("'%hs' was answered GONE", command.c_str());
     return false;
 }
 
@@ -148,12 +153,16 @@ bool OnMarker(const char* verb, Kind kind, bool sent, const char* more = "") {
     return Turn(std::string(verb) + " " + Num(++g_markers) + " " + Num(static_cast<uint32_t>(kind)) + more, 180);
 }
 
+}  // namespace
+
 // `own`: the class is one each player bears for himself, so the guest's are not copies.
 bool Judged(Kind kind, uint32_t count, bool own) {
     bool sent = false;
     OnGT([&] { sent = SendMarker(kind, count); });
     return OnMarker("judge", kind, sent, own ? " own" : " copies");
 }
+
+namespace {
 
 // The guest takes its count of `kinds`; `body` runs on the host, a rolled one again until it bore one, at most 200
 // calls in one tick; the host drains his enrolment and the guest judges the count.
@@ -552,70 +561,17 @@ bool Tv() {
     return ok && now == 1;
 }
 
-bool Thief() {
-    if (!Turn("apart", 300)) return false;
-    bool apart = false, unclaimed = false, stood = false;
-    Seen before;
-    OnGT([&] {
-        FVector me{}, him{};
-        if (!At(Me(), me) || !At(Puppet(), him)) return;
-        apart = std::hypot(me.X - him.X, me.Y - him.Y) >= 7000.f;
-        unclaimed = SlapperFree();
-        if (!apart || !unclaimed || !Load(Kind::Slapper)) return;
-        before = Live(Kind::Slapper);
-        stood = StandThief(him);
-    });
-    if (!stood) {
-        Invalid(!apart ? "the two players do not stand 70 m apart"
-                : !unclaimed ? "the host's gamemode already counts a slapper or a boar invasion"
-                        : "the host's pillow could not be stood");
-        return false;
-    }
-    // The guest's answer is read while the host waits for his own slapper: a FAIL there is said at once.
-    const int asked = TU::Send("thief");
-    const uint32_t refusedBefore = CB::RefusalsOf(ClassName(Kind::Slapper));
-    std::string text;
-    bool came = false, refused = false;
-    for (int i = 0; i < 900 && !came; ++i) {
-        Answer answer = Answer::Ok;
-        if (TU::ReadAnswer(asked, text, answer) && answer != Answer::Ok) return false;
-        OnGT([&] {
-            TU::Heal();
-            came = !NewSince(Kind::Slapper, before).empty();
-            refused = CB::RefusalsOf(ClassName(Kind::Slapper)) != refusedBefore;
-        });
-        if (refused) {
-            Fail("the host was refused his own slapper");
-            return false;
-        }
-        if (!came) ::Sleep(100);
-    }
-    if (!came) {
-        Invalid("no slapper came to the host's pillow");
-        return false;
-    }
-    if (TU::Await(asked, 180, text, [] { return false; }, [] { KeepWell(); }) != Answer::Ok) return false;
-    size_t count = 0;
-    bool enrolled = false;
-    OnGT([&] {
-        coop::npc_world_enum::DrainPendingExSpawns();
-        const std::vector<void*> mine = NewSince(Kind::Slapper, before);
-        count = mine.size();
-        for (void* const one : mine) enrolled = enrolled || HasElement(one);
-    });
-    if (count != 1 || enrolled) {
-        Fail("the host's own pillow left him %zu slappers, %hs", count, enrolled ? "one of them enrolled" : "none enrolled");
-        return false;
-    }
-    return Judged(Kind::Slapper, 1, true);
-}
-
 bool Rejoin() {
     if (!Turn("rejoin", 60)) return false;
-    if (!Poll("the guest to leave", 300, [] { return !Session().IsSlotWorldReady(1); })) {
+    const bool leaver = LeaverStands();  // the step thief's slapper, which walks off when the guest leaves
+    if (!Poll("the guest to leave", 300, [leaver] {
+            const bool gone = !Session().IsSlotWorldReady(1);
+            return leaver ? LookAtLeaver(gone) : gone;
+        })) {
         Invalid("the guest never left (the rig's --rejoin)");
         return false;
     }
+    if (leaver && !LeaverWalkedOff()) return false;
     if (!GuestAlive("the guest back and alive (the rig's --rejoin)", 900)) return false;
     std::string counts = "counts";
     uint32_t standing = 0;
@@ -628,6 +584,7 @@ bool Rejoin() {
         }
     });
     if (standing == 0) {
+        if (leaver) return true;  // the leave is judged: a run of the steps thief and rejoin has nothing to count
         Invalid("no step before it left a creature standing");
         return false;
     }
@@ -648,7 +605,7 @@ bool Run(const std::string& step) {
     if (step == "toolactor") return ToolActor();
     if (step == "ownfire") return Turn("own fire", 180);
     if (step == "tv") return Tv();
-    if (step == "thief") return Thief();
+    if (step == "thief") return ThiefStep(g_rejoinListed);
     return Rejoin();
 }
 
@@ -717,6 +674,7 @@ void RunHost(const std::string& list) {
                                "births_drill '%hs' is not off, on, alone or a list of the steps", list.c_str());
         return;
     }
+    g_rejoinListed = Has(steps, "rejoin");
     if (!PS::Begin(TU::Tag()) || !HostUp()) return;
     if (Has(steps, "kept") && !StandKept()) return;
     if (Has(steps, "loading") && !BearLoading()) return;

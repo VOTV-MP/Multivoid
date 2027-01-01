@@ -9,6 +9,7 @@
 #include "coop/creatures/let_go_request.h"
 #include "coop/creatures/npc_mirror_brain.h"
 #include "coop/creatures/slapper_target.h"
+#include "coop/dev/slapper_red.h"  // [dev] the births drill's red arm `anyone`
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
@@ -220,7 +221,7 @@ Decision HuntPass(void* creature, uint8_t slot) {
 // thing it can take; when that is not the graph's first, the graph is run from its meeting on with them. No overlap is
 // made while no puppet stands near.
 Decision HostRobPass(void* creature, bool connected) {
-    if (connected)
+    if (connected && !coop::dev::slapper_red::AnyoneMet())
         if (const std::optional<uint8_t> slot = coop::slapper_target::Hunted(creature)) return HuntPass(creature, *slot);
     void* held = nullptr;
     if (!AF::ReadThrowingProp(creature, held)) return {};

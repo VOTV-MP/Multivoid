@@ -17,5 +17,7 @@ struct State {
 
 // False when the component's class declares one of the fields elsewhere or not at all, or it has no owner.
 bool Read(void* component, State& out);
+// Writes `start`, as its begin play did from the thing's place. False when the field does not resolve.
+bool SetStart(void* component, const FVector& start);
 
 }  // namespace ue_wrap::slapper_summoner

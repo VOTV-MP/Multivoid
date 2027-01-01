@@ -8,6 +8,8 @@
 #include "ue_wrap/core/types.h"
 
 #include <cstdint>
+#include <iosfwd>
+#include <string>
 #include <utility>
 #include <vector>
 
@@ -72,5 +74,27 @@ uint64_t HintRefusals();  // refusal lines this process's hint feed has taken
 
 void RunGuest();
 void RunHost(const std::string& list);
+
+// ---- the host's turns, for a step kept in its own file ----
+
+std::string Num(uint32_t n);
+uint32_t EidOf(void* actor);  // 0 while it is not enrolled
+void* Puppet();               // the guest's body on the host, or null
+void KeepWell();              // the host's player healed
+// The guest is asked, with the host kept well while it waits; false with the verdict said.
+bool Turn(const std::string& command, int seconds);
+// The host's marker, and the guest's judgement of it: `count` of `kind` born since its snapshot, copies unless `own`.
+bool Judged(Kind kind, uint32_t count, bool own);
+
+// ---- the step thief (births_drill_thief.cpp) ----
+
+// HOST: the step's legs; `leaves`: the step rejoin follows and judges the leave. False with the verdict said.
+bool ThiefStep(bool leaves);
+bool LeaverStands();  // HOST: the step left a slapper for the guest to leave behind
+// HOST, game thread, each look of the wait for the departure, `gone` once the guest has left; true ends the wait.
+bool LookAtLeaver(bool gone);
+bool LeaverWalkedOff();  // HOST: judges what the looks read, then waits for the slapper to go
+// GUEST: the step's own commands; empty for a verb that is not one of them.
+std::string ThiefVerb(const std::string& verb, std::istringstream& args);
 
 }  // namespace coop::dev::births_drill::detail
