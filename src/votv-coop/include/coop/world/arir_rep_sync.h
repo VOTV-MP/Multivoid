@@ -49,6 +49,12 @@ struct Counts {
     uint32_t asked = 0;    // CLIENT: swings told
     uint32_t swings = 0;   // HOST: swings run
     uint32_t refused = 0;  // HOST: swings refused
+    // CLIENT: this player's swings seen, and what the latest of them read.
+    uint32_t seen = 0;
+    bool  hitRead = false;   // the swing's `hit` was read ...
+    bool  hit = false;       // ... and was true
+    bool  combat = false;    // the rule of extreme combat
+    float nearestCm = -1.f;  // the nearest Ariral copy, below 0 for none
 };
 Counts Read();
 bool ReadValue(float& out);  // this machine's own copy of the reputation

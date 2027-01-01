@@ -3,7 +3,9 @@
 // says `rig: VERDICT arir-rep PASS|FAIL|INVALID`; each leg says one line `arir-rep: leg <name> ...`. `green` runs all but
 // `third`, a leg's own name runs that one. What a change must come to is measured first, by the host making it itself.
 //   value: a change the host makes is on the guest; one the guest's own game makes moves neither. swing: the guest swings
-//   an axe beside the following Ariral, and both hold the two off. notool: a swing told with an empty hand is refused.
+//   an axe beside the following Ariral, held where it is put, and both hold the two off; a press with its copy past 500 cm
+//   is INVALID, and a swing that told nothing fails with what the lane read of it. notool: a swing told with an empty hand
+//   is refused.
 //   far: one beside an Ariral out of reach is refused. burst: of sixteen told at once some run and the rest are refused.
 //   third: the host's value moves after it has taken a third player's world (the drill row set there too, three peers) and
 //   before that player is ready, and the third player, which runs no turns, must then hold it.

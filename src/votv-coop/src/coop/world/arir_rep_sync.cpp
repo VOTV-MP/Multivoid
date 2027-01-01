@@ -126,9 +126,9 @@ void OnAddPost(const SG::Call&) {
 // ---- a client's swing ----
 
 // mainPlayer's `swingMelee` is broadcast as `attack` returns, with the rule of extreme combat on by any swing and else by
-// one that hit something, and each following Ariral hears it.
+// one that hit something, and each following Ariral hears it. What this swing read is kept for the drill (dev::Counts).
 void OnAttackPost(const SG::Call& c) {
-    if (!Is(N::Role::Client) || !g_session->connected() || Red("ask_off")) return;
+    if (!Is(N::Role::Client) || !g_session->connected()) return;
     void* const me = PL::Registry::Get().Local();
     static R::BoolOffset s_combat{L"combat"};
     static R::ParamOffset s_hit{L"hit"};
@@ -143,7 +143,7 @@ void OnAttackPost(const SG::Call& c) {
         UE_LOGW("arir_rep: CLIENT the swing's `hit` does not read -- a swing counts by the combat flag alone");
     }
     const bool extreme = s_combat.Of(me, byte, mask) && (static_cast<const uint8_t*>(me)[byte] & mask);
-    if (!extreme && !(hit && *hit)) return;
+    float nearestSq = -1.f;
     std::vector<EL::Npc*> copies;
     EL::NpcMirrors().Snapshot(copies);
     for (EL::Npc* const copy : copies) {
@@ -151,13 +151,20 @@ void OnAttackPost(const SG::Call& c) {
         ue_wrap::FVector at{};
         if (!actor || !AF::RunsGraph(actor) || !ue_wrap::engine::TryGetActorLocation(actor, at)) continue;
         const float x = at.X - mine.X, y = at.Y - mine.Y, z = at.Z - mine.Z;
-        if (x * x + y * y + z * z > kHearsCm * kHearsCm) continue;
-        // One ask a swing: the host finds for itself which of its Arirals hear it.
-        if (!g_session->SendReliable(N::ReliableKind::AriralSwingAsk, nullptr, 0)) return;
-        ++g_counts.asked;
-        UE_LOGI("arir_rep: CLIENT swung beside an Ariral -- the host is told");
-        return;
+        const float sq = x * x + y * y + z * z;
+        if (nearestSq < 0.f || sq < nearestSq) nearestSq = sq;
     }
+    ++g_counts.seen;
+    g_counts.hitRead = hit != nullptr;
+    g_counts.hit = hit && *hit;
+    g_counts.combat = extreme;
+    g_counts.nearestCm = nearestSq < 0.f ? -1.f : std::sqrt(nearestSq);
+    if (Red("ask_off") || (!extreme && !g_counts.hit)) return;
+    if (nearestSq < 0.f || nearestSq > kHearsCm * kHearsCm) return;
+    // One ask a swing: the host finds for itself which of its Arirals hear it.
+    if (!g_session->SendReliable(N::ReliableKind::AriralSwingAsk, nullptr, 0)) return;
+    ++g_counts.asked;
+    UE_LOGI("arir_rep: CLIENT swung beside an Ariral -- the host is told");
 }
 
 void Refuse(int slot, const char* why) {

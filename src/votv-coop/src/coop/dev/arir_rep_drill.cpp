@@ -19,6 +19,7 @@
 #include "harness/autotest/peer_signal.h"
 #include "harness/session_runtime.h"
 #include "ue_wrap/actors/arir_follower.h"
+#include "ue_wrap/actors/puppet.h"  // DisableMovementTick
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection_props.h"  // armLength
 #include "ue_wrap/core/sdk_profile.h"
@@ -52,6 +53,7 @@ constexpr float kSame = 0.01f;
 constexpr float kBesideCm = 350.f;  // inside the swing's hearing, outside the Ariral's own reach for a player
 constexpr float kFloorArmCm = 400.f;  // past the camera's height, so a swing looking down meets the floor
 constexpr float kFarCm = 4000.f;
+constexpr float kHearsCm = 500.f;    // how near an Ariral must be to hear a swing (arir_rep_sync, the game's own bound)
 constexpr int   kBurst = 16;
 constexpr int   kBurstMost = 12;    // the queue's eight, the burst's two, and what a second or two give back
 
@@ -72,19 +74,20 @@ float* Arm() {
 
 // The fire key with the look straight down, so the swing strikes the floor and counts whatever the rule of extreme combat
 // says; the arm is lengthened for the one press, since a short tool would not reach the floor. The answer is how many
-// swings this machine told the host.
+// swings this machine told the host, and what the lane saw of the press: swings seen, `hit` read and its value, the
+// combat flag, and the nearest Ariral copy's distance in cm (below 0 for none).
 std::string Swing() {
     TU::OnGT([] {
         const FVector eye = ue_wrap::engine::GetCameraLocation();
         RD::AimAt({eye.X + 1.f, eye.Y, eye.Z - 1000.f});
     });
     RD::Settle();
-    uint32_t before = 0;
+    RS::Counts before, now;
     float was = 0.f;
     bool read = false, pressed = false;
     TU::OnGT([&] {
         TU::Heal();
-        before = RS::Read().asked;
+        before = RS::Read();
         float* const arm = Arm();
         if (!arm) return;
         read = true;
@@ -94,13 +97,15 @@ std::string Swing() {
     });
     if (!read) return Bad("the arm's length does not read");
     if (pressed) RD::Settle();
-    uint32_t asked = 0;
     TU::OnGT([&] {
         if (float* const arm = Arm()) *arm = was;
-        asked = RS::Read().asked - before;
+        now = RS::Read();
     });
     if (!pressed) return Bad("the fire key's handlers did not run");
-    return Ok(std::to_string(asked));
+    const uint32_t seen = now.seen - before.seen;
+    if (!seen) now = RS::Counts{};  // what an earlier swing read says nothing of this press
+    return Ok(TU::Text("%u %u %d %d %d %.0f", now.asked - before.asked, seen, now.hitRead ? 1 : 0, now.hit ? 1 : 0,
+                       now.combat ? 1 : 0, now.nearestCm));
 }
 
 std::string Forge(std::istringstream& in) {
@@ -203,6 +208,7 @@ uint32_t Stand(float cm) {
         } else if (!ue_wrap::engine::SetActorLocation(actor, at)) {
             return;
         }
+        ue_wrap::puppet::DisableMovementTick(actor);  // it stands where it is put: a following Ariral walks
         eid = RD::EidOf(actor);
     });
     if (!eid) TU::Invalid("the following Ariral does not stand %.0f cm from the guest", cm);
@@ -228,8 +234,20 @@ bool LegSwing(std::string& facts) {
     TU::OnGT([&] { before = RS::Read(); });
     std::string reply;
     if (!RD::Cmd("swing", reply)) return false;
-    if (reply == "0") {
-        TU::Fail("the guest's swing told the host nothing");
+    unsigned asked = 0, seen = 0;
+    int hitRead = 0, hit = 0, combat = 0;
+    float nearest = -1.f;
+    if (!(std::istringstream(reply) >> asked >> seen >> hitRead >> hit >> combat >> nearest)) {
+        TU::Invalid("the guest's swing answer did not read: %hs", reply.c_str());
+        return false;
+    }
+    if (seen && !(nearest >= 0.f && nearest <= kHearsCm)) {
+        TU::Invalid("the Ariral's copy was %.0f cm from the guest at the press (below 0: none)", nearest);
+        return false;
+    }
+    if (!asked) {
+        TU::Fail("the guest's swing told the host nothing: %u swing(s) seen, `hit` read %d value %d, combat %d, the "
+                 "nearest copy %.0f cm", seen, hitRead, hit, combat, nearest);
         return false;
     }
     const auto judged = [&] {
@@ -245,7 +263,7 @@ bool LegSwing(std::string& facts) {
         return false;
     }
     if (!BothHold(want, "the guest's swing")) return false;
-    facts = TU::Text("%.2f to %.2f on both, %hs told", base, want, reply.c_str());
+    facts = TU::Text("%.2f to %.2f on both, %u told, the copy %.0f cm away", base, want, asked, nearest);
     return true;
 }
 
