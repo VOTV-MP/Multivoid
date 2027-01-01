@@ -243,6 +243,27 @@ std::wstring ReadHeldItemName() {
     return name;
 }
 
+bool ReadHeldRecord(EquipRecord& out) {
+    void* const save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hd = SR::ReadArr(save, kOff_hold);
+    if (!hd.data || hd.num < 1) return false;
+    ReadEquipRecord(hd.data, out);
+    return true;
+}
+
+bool WriteHeldRecord(const EquipRecord& rec) {
+    void* const save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hd = SR::ReadArr(save, kOff_hold);
+    EquipRecord blank;
+    if (!hd.data || hd.num < 1 || !ReadGameBlank(save, g_offHoldDef, L"hold_def", blank)) return false;
+    auto* const slot = const_cast<uint8_t*>(hd.data);
+    std::memset(slot + kEquip_data, 0, SR::kSaveStride);
+    WriteEquipRecord(slot, rec, blank);
+    return true;
+}
+
 bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel, const wchar_t* key) {
     void* save = ResolveSaveSlot();
     if (!save) return false;
@@ -307,11 +328,12 @@ int32_t FindByKey(const SR::Arr& contents, const std::wstring& key) {
 
 }  // namespace
 
-bool ReadByKey(const std::wstring& key, SR::SaveRecord& out) {
+bool ReadByKey(const std::wstring& key, SR::SaveRecord& out, size_t* place) {
     SR::Arr contents{};
     if (ValidatedPersonalSlot(contents) < 0) return false;
     const int32_t at = FindByKey(contents, key);
     if (at < 0) return false;
+    if (place) *place = static_cast<size_t>(at);
     SR::ReadSaveRecord(contents.data + static_cast<size_t>(at) * SR::kSaveStride, out, /*withImage=*/false);
     return true;
 }
@@ -376,6 +398,98 @@ bool ReadAll(PlayerInventory& out) {
 int32_t LivePersonalStoreCount() {
     SR::Arr contents{};
     return ValidatedPersonalSlot(contents) < 0 ? -1 : contents.num;
+}
+
+std::vector<NamedItem> ItemsNamed(const R::FName* names, size_t count) {
+    std::vector<NamedItem> out;
+    void* const save = ResolveSaveSlot();
+    if (!save) return out;
+    const auto take = [&](const uint8_t* rec, bool held) {
+        for (size_t n = 0; n < count; ++n) {
+            if (!SR::RecordNameIs(rec, names[n])) continue;
+            NamedItem item;
+            item.name = n;
+            item.held = held;
+            item.key = SR::ReadRecordKeyAt(rec);
+            item.hasCharge = SR::ReadFloatAt(rec, 1, 0, item.charge);
+            out.push_back(std::move(item));
+            return;
+        }
+    };
+    const SR::Arr hold = SR::ReadArr(save, kOff_hold);
+    if (hold.data && hold.num > 0) take(hold.data + kEquip_data, true);
+    SR::Arr contents{};
+    if (ValidatedPersonalSlot(contents) >= 0)
+        for (int32_t i = 0; i < contents.num; ++i) take(contents.data + static_cast<size_t>(i) * SR::kSaveStride, false);
+    return out;
+}
+
+bool WriteHeldFloat(size_t outer, size_t first, float value) {
+    void* const save = ResolveSaveSlot();
+    if (!save) return false;
+    const SR::Arr hold = SR::ReadArr(save, kOff_hold);
+    return hold.data && hold.num > 0 && SR::WriteFloatAt(const_cast<uint8_t*>(hold.data) + kEquip_data, outer, first, value);
+}
+
+namespace {
+
+struct Personal {
+    void* container;
+    void* inventory;
+};
+// The player's container and its inventory, once ValidatedPersonalSlot has answered: it proved both live.
+Personal PersonalOf() {
+    void* const container = ReadAt<void*>(world_singleton::Gamemode(), g_offPlayerContainer);
+    return {container, ReadAt<void*>(container, g_offContainerPropInv)};
+}
+
+}  // namespace
+
+bool ReplaceByKey(const std::wstring& key, const SR::SaveRecord& rec) {
+    SR::Arr contents{};
+    if (ValidatedPersonalSlot(contents) < 0) return false;
+    const int32_t at = FindByKey(contents, key);
+    if (at < 0) return false;
+    auto* const slot = const_cast<uint8_t*>(contents.data) + static_cast<size_t>(at) * SR::kSaveStride;
+    std::memset(slot, 0, SR::kSaveStride);
+    SR::WriteSaveRecord(slot, rec, SR::ClassLoad::Immediate);   // this peer's own item, rewritten in place
+    const Personal p = PersonalOf();
+    container_inventory::RederiveShownState(p.container, p.inventory);
+    return true;
+}
+
+bool TakeOutByKey(const std::wstring& key) {
+    SR::Arr contents{};
+    if (ValidatedPersonalSlot(contents) < 0) return false;
+    const int32_t at = FindByKey(contents, key);
+    if (at < 0) return false;
+    const Personal p = PersonalOf();
+    void* const take = R::FindDispatchFunctionCached(R::ClassOf(p.inventory), L"takeObj");
+    if (!take) return false;
+    ParamFrame f(take);
+    if (!f.valid() || !f.Set<int32_t>(L"Index", at) || !f.Set<bool>(L"removeVol", false) || !Call(p.inventory, f) ||
+        !f.Get<bool>(L"return"))
+        return false;
+    container_inventory::RederiveShownState(p.container, p.inventory);
+    return true;
+}
+
+bool PutIn(const SR::SaveRecord& rec, size_t at) {
+    SR::Arr contents{};
+    const int32_t idx = ValidatedPersonalSlot(contents);
+    if (idx < 0) return false;
+    constexpr size_t kStride = static_cast<size_t>(SR::kSaveStride);
+    const size_t n = static_cast<size_t>(contents.num), place = (std::min)(at, n);
+    std::vector<uint8_t> grown((n + 1) * kStride, 0);
+    if (place > 0) std::memcpy(grown.data(), contents.data, place * kStride);
+    if (place < n) std::memcpy(grown.data() + (place + 1) * kStride, contents.data + place * kStride, (n - place) * kStride);
+    SR::WriteSaveRecord(grown.data() + place * kStride, rec, SR::ClassLoad::Immediate);   // this peer's own item
+    void* const save = ResolveSaveSlot();
+    auto* const slot = const_cast<uint8_t*>(SR::ReadArr(save, g_offGObjStack).data) + static_cast<size_t>(idx) * SR::kMxStride;
+    if (!SR::ReplaceArray(slot, 0, grown.data(), static_cast<int32_t>(n + 1), SR::kSaveStride)) return false;
+    const Personal p = PersonalOf();
+    container_inventory::RederiveShownState(p.container, p.inventory);
+    return true;
 }
 
 bool ReadLivePersonalStore(LivePersonalStore& out) {

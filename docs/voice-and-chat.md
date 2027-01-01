@@ -186,8 +186,8 @@ marked as radio while the server rule `voice.radio_reach_all` is on, as it is by
 or `/set voice.radio_reach_all 0`). Every other player hears it at any distance (but not to or from the backrooms) and from no side, at the volume of the master and
 per-player settings, through a radio's sound made at the listener (`coop/voice/radio_fx`): a band-pass of 350 Hz to 3.2 kHz,
 heavy compression (6:1 over -24 dB) and a light saturation, a slight pitch warble, pink noise and a rare crackle under
-it (about -30 dB) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
-six seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A speaker is heard either by radio or by
+it (about -30 dB, some 11 dB under a voice) whose gate closes in a silence, a short burst of static as a transmission starts and, about once in
+three seconds of voice, a signal drop of 40 to 120 ms under a louder burst. A speaker is heard either by radio or by
 proximity, never both at once: the newest frame's flag decides. Each other player heard over the radio right now has
 a line `name (radio)` in the lower left corner of the screen, above the vitals (`ui/voice_lines`), and the radio
 speaker's own last line reads `You (radio)`. Push-to-talk and whisper are untouched by it. On the engine path (`voice.through_game` on) a radio voice is a talk spurt of its own mode, fixed by its first
@@ -228,6 +228,61 @@ A player who holds the radio key while the radios are jammed, or while in anothe
 channel, through the radio's sound, and its own line reads `Radio interference` instead of `You (radio)`. What it sends
 is still sent, and is dropped where it arrives. `[V]` for a client, in a jam (`jam_notice`) and in
 another level (`radio_away`); for the host `[?]`.
+
+While the server rule `voice.radio_walkie` is on, as it is by default, the radio needs two things in the world
+(`coop/voice/walkie`): a walkie-talkie switched on, in the hand or the inventory, with a charge in its battery, and a radio tower that is neither broken nor
+stolen. With both the player is on the air: the microphone opens as `voice.mode` says, by any held talk key in push-to-talk and by its
+level in activation, and all of it goes over the radio until the walkie-talkie is switched off or the microphone muted. Without either, the radio key carries as a
+normal voice, and another's radio is heard only as the voice it also is, near by. A speaker within 10 m is heard as that voice even
+with both, so two who stand together do not talk through static (`voice_playback`, `HeardFlags`); and a jam takes the radio mark off
+a frame and drops none, so an event silences the air and not the people beside you. A press of the key says which is missing, and a tower that breaks or is repaired is told to whoever has a walkie-talkie on.
+Each game judges its own player's walkie-talkie, so a changed client can talk without one `[RD]`; the tower is the host's, and its
+relay clears the radio mark of every frame while it is down. `coop/dev/walkie_drill` (`walkie_drill=1`, a host alone) judges the item, the switch and the tower;
+`coop/dev/walkie_pair_drill` how a client hears a host who speaks through one.
+
+While that rule is on, the way to the tower costs signal (`coop/voice/radio_signal`): nothing at the tower, all of it at the map's
+fence whichever way it is walked to, by the part of the way to the fence on that side a player has covered. A listener's game takes the
+worse of its own player's loss and the speaker's, from the places it has for both, so no message carries it. With the loss the static
+grows, the crackle and the signal drops come oftener, and from about a third of the way out the voice sinks and sways, level with the static past halfway; at the fence and past it
+only the static is left, and so it is in the backrooms (`coop/voice/radio_fx`; the selftest reads a tone against the static at four places). Where nine tenths are
+lost a speaker within 30 m, not 10, is heard by the ear. A player on the air is told once when they get past the reach. The tower and
+the fence are read from the world (`ue_wrap/devices/radio_tower`, `ue_wrap/world/border_fence`); a world without either has only
+the static of a player at the tower.
+
+A signal module on one of the three coordinate towers is a second way for the radio (`coop/items/signal_module`). It is an item of
+ours from the shop, written into the item tables as the walkie-talkie is (`coop/items/item_tables`), and one of the game's wall signs,
+`prop_wallsign_C`: a player holds it against a surface of the tower's top platform until the game's component sticks it there, a grab
+takes it off, and the save, a joiner's snapshot and the stick lane carry it as any sign, so it has no message of its own. Each peer
+reads about once a second which towers have one hung and are not broken. Beside such a tower 15 hundredths of the signal are lost, and
+all of it 750 m away, each step outside the fence counted four times; a player takes the cheaper of that way and the radio tower's. With all
+three the loss stays under 0.7 over 84 hundredths of the map, against 49 with none (the selftest counts them). The module adds nothing
+while the radio tower is down. Its lamp is green while it works, and whoever carries a walkie-talkie is told when one starts or stops. `[V]`
+`coop/dev/signal_module_drill`: hung, the tower broken and mended, below the platform, taken off; `pair` and `join` for a client's
+reading, with a red arm for each.
+
+The walkie-talkie is an item of ours (`coop/items/walkie_item`): seven rows of the game's `list_props`, one for each state it can be
+in (`coop/items/walkie_rows`): on, off or open with a battery, the same with an accumulator, and empty. The shop's row in `list_store`
+sells the first. They are written into the live tables at boot on every peer (`ue_wrap/engine/data_table::AddRow`, which proves the
+table's hash layout first and writes nothing when it does not hold). All are the game's `prop_scubaTank_C`, a plain item whose record
+keeps one number, here the battery's charge in percent. So the state is the item's name and the charge its own field, and saves,
+drops, containers and the hand carry both as they carry any item. One of a save from before the batteries, a plain `prop_C`, gets a
+full battery when its player first carries it.
+
+The right button in the hand switches it on and off. The left button takes the battery out into the inventory with the charge it has
+left, or puts in the most charged one the player carries; an accumulator goes to the game's own charger. Both work in a session only.
+While it is on it spends 20 percent of a battery in a day of the game, and 60 while its player is heard, on the player's own machine,
+which writes the charge a percent at a time. The player is told at 20 percent, at 5 and when it is flat and switches itself off. The
+display shows a gauge, and looking at it shows the number. The meshes are `assets/paks/walkie.pak`; a game without that pak shows a scuba tank.
+`coop/dev/walkie_battery_drill` (a host alone) counts the batteries through a change, with room for them and without, and runs one flat.
+
+A player who is not in the world has no radio. In a map visited from it ([players.md](players.md), Another map) both ways carry nothing
+but static: such a map lies under `level_visit::kVisitFloorZ`, where all of the signal is lost, a tower or a module read or not. A
+nightmare lies above that floor, so there the item itself is kept out (`coop/items/walkie_behind`): the game puts down what the hand
+holds as a dream begins, and the walkie-talkies in the inventory are taken out for its length and put back in their places with the same
+charge and switch. Nothing else a player carries is touched. No save is written in a dream, and the profile a client sends its host counts
+them in, so whoever leaves in the middle has them the next time. `[V]` `coop/dev/walkie_away_drill`: `on` a nightmare on a host alone,
+`pair` a trip to another map ended by a death and a nightmare on a client, judged at both ends, with a red arm for each.
+
 
 ### The mute
 
@@ -290,6 +345,7 @@ new identity is a new player, and the tool against that is a ban.
 | the radio's reach | the host | a server rule, `voice.radio_reach_all`, sent to all |
 | the radios' jam | the host | its game's own event count, read at each edge; the clients are told which side of zero it stands on |
 | the radio between levels | each listener | dropped from its own visit and the speaker's pose; no message carries it |
+| a radio voice's loss on its way | each listener | from the places it has for itself and the speaker, the tower and the fence; no message carries it |
 | voice presence | each peer | state edges, relayed and replayed to a joiner |
 | a repeater toy's voice entry | the host | who holds the toy and how; sent to all on each change and to a joiner |
 | a toy's recording | its speaker | in memory on their machine; never written or sent except while it plays |
@@ -353,7 +409,7 @@ stream `[V]` or of a play `[?]` that runs as they arrive.
 | Concept | Files |
 |---|---|
 | chat | `coop/comms/chat_sync`, `coop/comms/chat_log`, `coop/comms/chat_channels`, `coop/comms/chat_channels_file`, `coop/server_profile/chat_choice`, `coop/comms/chat_table`, `coop/comms/chat_circle`, `coop/comms/chat_resolve`, `coop/comms/chat_words`, `coop/comms/chat_tabs`, `coop/comms/chat_feed`, `coop/comms/chat_bubbles`, `coop/comms/chat_nick_color`, `coop/comms/peer_action_feed`, `ui/mod_settings/mod_settings_chat`, `coop/comms/chat_rich`, `ui/chat/chat_lines`, `ui/chat/chat_bar`, `ui/chat/chat_bar_label`, `ui/chat/chat_tab_strip`, `ui/chat/chat_suggest`, `ui/chat/chat_emoji_grid`, `ui/chat/chat_editor`, `ui/chat_line`, `ue_wrap/chat/emoji_brush`, `ui/nameplate_bubble` |
-| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_channel`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/jam`, `coop/voice/toy_voice_table`, `coop/voice/toy_voice_host`, `coop/voice/toy_voice_client`, `coop/voice/toy_voice_words`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
+| voice | `coop/voice/voice_chat`, `coop/voice/voice_capture`, `coop/voice/voice_keys`, `coop/voice/voice_playback`, `coop/voice/voice_places`, `coop/voice/voice_channel`, `coop/voice/voice_gain`, `coop/voice/noise_suppressor`, `coop/voice/echo_canceller`, `coop/voice/voice_walls`, `coop/voice/wall_paths`, `coop/voice/voice_engine_play`, `coop/voice/radio_fx`, `coop/voice/radio_signal`, `coop/voice/jam`, `coop/voice/toy_voice_table`, `coop/voice/toy_voice_host`, `coop/voice/toy_voice_client`, `coop/voice/toy_voice_words`, `coop/net/radio_relay`, `ue_wrap/engine/engine_audio_stream`, `ue_wrap/engine/game_mix_tap`, `ui/voice_lines`, `third_party/opus`, `third_party/miniaudio`, `third_party/rnnoise` |
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |

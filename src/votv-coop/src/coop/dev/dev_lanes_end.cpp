@@ -191,6 +191,7 @@
 #include "coop/dev/disc_take_drill.h"  // [dev] a gripped disc's files reach the pocket
 #include "coop/dev/deck_row_drill.h"  // [dev] a deck play waits for its saved row
 #include "coop/dev/placed_end_drill.h"  // [dev] a prop placed again within one round trip keeps its contents
+#include "coop/dev/walkie_pair_drill.h"  // [dev] a voice over the walkie-talkies, judged by the other player
 #include "coop/dev/soap_drill.h"  // [dev] a soap bar's uses are the host's
 #include "coop/dev/bucket_fill_drill.h"  // [dev] water a client's carried bucket takes is the host's
 #include "coop/dev/craft_drill.h"  // [dev] a client's craft at a workbench is the host's, its book told quietly
@@ -384,6 +385,7 @@ void EndSession() {
     coop::dev::disc_take_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::deck_row_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::placed_end_drill::OnDisconnect();  // [dev] the drill's steps start over
+    coop::dev::walkie_pair_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::soap_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::bucket_fill_drill::OnDisconnect();  // [dev] the drill's steps start over
     coop::dev::craft_drill::OnDisconnect();  // [dev] the client's walk is cancelled and its run judged afresh; a host that made the craft keeps it for the joiner

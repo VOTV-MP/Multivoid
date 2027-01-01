@@ -13,6 +13,7 @@
 #include "coop/items/inventory_wire.h"
 #include "coop/items/item_contents.h"
 #include "coop/items/player_profile.h"
+#include "coop/items/walkie_behind.h"
 #include "coop/items/save_record_wire.h"  // AppI32, a poll's record counts
 #include "coop/player/player_profile_store.h"
 #include "coop/player/players_registry.h"
@@ -178,6 +179,7 @@ CI::NestRead Attach(ue_wrap::save_record::SaveRecord& r) {
 // `hash` is the identity of what was read, `met` what the hands' bags met.
 bool ReadPoll(ue_wrap::inventory::PlayerInventory& items, uint64_t& hash, CI::NestRead& met) {
     if (!ue_wrap::inventory::ReadAll(items)) return false;
+    coop::walkie_behind::AddTo(items);
     met = CI::NestRead::Whole;
     std::vector<uint8_t> counts;
     const auto count = [&counts](const ue_wrap::save_record::SaveRecord& r) {

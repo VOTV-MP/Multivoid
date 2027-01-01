@@ -16,7 +16,9 @@ set(VOTVCOOP_VOICE_SOURCES
     src/coop/voice/voice_places.cpp
     src/coop/voice/voice_playback.cpp
     src/coop/voice/radio_fx.cpp
+    src/coop/voice/radio_signal.cpp
     src/coop/voice/jam.cpp
+    src/coop/voice/walkie.cpp
     src/coop/voice/toy_voice_table.cpp
     src/coop/voice/toy_stands.cpp
     src/coop/voice/toy_voice_host.cpp

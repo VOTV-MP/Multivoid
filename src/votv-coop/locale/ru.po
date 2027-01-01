@@ -926,6 +926,16 @@ msgstr "По небу проносится звездопад."
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr "Сигнал с камеры в шкафчике: если заглянуть в этот шкафчик, игра сохранится и закроется."
 
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr "Модуль связи перестал работать (работают %1$d из %2$d)."
+
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr "Модуль связи на вышке работает: рации ловят дальше (%1$d из %2$d)."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "Солнечная вспышка обесточивает базу: выключатели, свет и розетки отключаются."
@@ -1192,6 +1202,16 @@ msgstr "Забаненные"
 msgid "Bar"
 msgstr "Полоса"
 
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery put in, %1$d%%. RMB switches the walkie-talkie on."
+msgstr "Батарейка вставлена, %1$d%%. ПКМ включит рацию."
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery taken out, %1$d%% left in it"
+msgstr "Батарейка вынута, в ней осталось %1$d%%"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Below name"
 msgstr "Под именем"
@@ -1295,6 +1315,16 @@ msgstr "Нельзя сесть"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "Осторожно"
+
+#: src/coop/items/signal_module.cpp
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
+msgstr ""
+"Усиливает рации с вышки триангуляции: вокруг неё хорошая связь, и ещё немного за забором.\n"
+"\n"
+"Поднимитесь на вышку и держите модуль прижатым к чему-нибудь на верхней площадке, пока не закрепится. Пока он работает, лампа зелёная. Если вышка сломана, модуль молчит. На каждую вышку нужен один."
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Change"
@@ -2258,6 +2288,16 @@ msgstr "Оно преследует вас; остальные игроки ви
 msgid "It starts raining."
 msgstr "Начинается дождь."
 
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"It works on one battery or accumulator.\n"
+"\n"
+"LMB in the hand to put in the one with the most charge that you carry."
+msgstr ""
+"Работает от одной батарейки или аккумулятора.\n"
+"\n"
+"ЛКМ в руке, чтобы вставить самую заряженную из тех, что у вас с собой."
+
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "Items"
 msgstr "Предметы"
@@ -2271,6 +2311,16 @@ msgstr ""
 "Предметы, деньги, существа, события и свободная камера в одном меню. В игре оно открывается клавишей F1, если вы не назначили другую в «Binds». Работает в любом режиме и с любым сохранением, и в одиночной игре тоже. В кооперативе об этом сообщается всем игрокам.\n"
 "\n"
 "Читы есть только у хоста. Что получают остальные игроки, решает настройка «Разрешить игрокам читы» ниже."
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Its battery bay is open.\n"
+"\n"
+"RMB in the hand to close it and switch it on, LMB to take the battery out."
+msgstr ""
+"Отсек батарейки открыт.\n"
+"\n"
+"ПКМ в руке, чтобы закрыть и включить, ЛКМ, чтобы вынуть батарейку."
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -2737,6 +2787,10 @@ msgstr "Игроков в списке нет"
 msgid "No port to open. Friends connect through the relay, so they never see your IP."
 msgstr "Порт открывать не нужно. Друзья подключаются через relay, поэтому никогда не видят ваш IP."
 
+#: src/coop/items/walkie_item.cpp
+msgid "No room in the inventory for the battery."
+msgstr "В инвентаре нет места для батарейки."
+
 #: src/coop/net/end_reason.cpp
 msgid "No route to the host through its firewall or router."
 msgstr "Не удаётся пробиться к хосту через его брандмауэр или роутер."
@@ -2760,6 +2814,10 @@ msgstr "Нет подходящих серверов"
 #: src/ui/server_browser_panels.cpp
 msgid "No servers right now"
 msgstr "Сейчас серверов нет"
+
+#: src/coop/voice/walkie.cpp
+msgid "No signal here: your walkie-talkie only hisses."
+msgstr "Здесь нет связи: рация только шипит."
 
 #: src/coop/voice/voice_chat.cpp
 msgid "No sound output found: you can't hear other players' voices."
@@ -2950,6 +3008,10 @@ msgstr ""
 "Вкл.: все видят вашу игру в окне «Присоединиться к игре».\n"
 "\n"
 "Выкл.: найти её смогут только друзья, у которых есть ваш код для входа. Но чтобы код работал, в список серверов всё равно передаются ваш IP-адрес, название и версия игры и число играющих (но не то, кто играет). Если «Мастер-сервер и relay» выключены, в список серверов не передаётся ничего, но тогда нет и кода."
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "Включено: радио работает только с включённой рацией и только пока работает радиовышка. Всё, что вы говорите, по клавише или с открытым микрофоном, тогда идёт в эфир. Рации продаются в магазине. Выключено: клавиша радио работает у всех."
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -3274,6 +3336,10 @@ msgstr "Верните папку на место и перезапустите 
 #: src/ui/voice_lines.cpp
 msgid "Radio interference"
 msgstr "Помехи в эфире"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio needs a walkie-talkie"
+msgstr "Для радио нужна рация"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
@@ -3729,6 +3795,10 @@ msgstr "Показывает серверы, на которых никого н
 msgid "Signal"
 msgstr "Сигнал"
 
+#: src/coop/items/signal_module.cpp
+msgid "Signal module"
+msgstr "Модуль связи"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Size"
 msgstr "Размер"
@@ -3850,6 +3920,28 @@ msgstr "Идёт трансляция. Пока вы говорите, вас с
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
 msgstr "Стиль"
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Switched off: it neither sends nor hears, and spends no charge.\n"
+"\n"
+"RMB in the hand to switch it on, LMB to take the battery out."
+msgstr ""
+"Выключена: не передаёт, не принимает и не тратит заряд.\n"
+"\n"
+"ПКМ в руке, чтобы включить, ЛКМ, чтобы вынуть батарейку."
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
+"It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
+"\n"
+"RMB in the hand to switch it off, LMB to take the battery out."
+msgstr ""
+"Включена: вас слышат все, у кого рация включена. В режиме «Нажми и говори» держите клавишу, в режиме «Открытый микрофон» просто говорите.\n"
+"Работает, пока работает радиовышка, от одной батарейки или аккумулятора, которых хватает на несколько дней.\n"
+"\n"
+"ПКМ в руке, чтобы выключить, ЛКМ, чтобы вынуть батарейку."
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Switches the red sky on; run it again to switch it off."
@@ -4741,6 +4833,14 @@ msgstr "Принтер уже печатает."
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "Инструмент свойств не может изменить это в мультиплеере"
 
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr "Радиовышка не работает: рации молчат."
+
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr "Радиовышка снова работает, рации тоже."
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The rain stops."
 msgstr "Дождь прекращается."
@@ -4954,6 +5054,14 @@ msgstr "Громкость и «Заглушить для меня» меняю�
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr "Громкость и заглушение меняют только то, что слышите вы: %s и остальные ничего не заметят."
 
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat. LMB takes it out."
+msgstr "Батарейка рации села. ЛКМ вынет её."
+
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat: it switched itself off."
+msgstr "Батарейка рации села: рация выключилась."
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "The world clock is not available yet"
 msgstr "Мировые часы пока недоступны"
@@ -4985,6 +5093,10 @@ msgstr "Здесь уже слишком много существ."
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
 msgstr "Там нет файла .mdl."
+
+#: src/coop/items/walkie_item.cpp
+msgid "There is no battery in the walkie-talkie. LMB puts one in."
+msgstr "В рации нет батарейки. ЛКМ вставит её."
 
 #: src/ui/skins_screen/catalog_pane.cpp
 msgid "There is no folder for downloaded files."
@@ -5546,6 +5658,36 @@ msgstr "Дойдите до определённого места: стук в �
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "Подойдите к определённому месту наверху: крышка вентиляции срывается и с грохотом падает."
 
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie"
+msgstr "Рация"
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (no battery)"
+msgstr "Рация (без батарейки)"
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (off)"
+msgstr "Рация (выключена)"
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (open)"
+msgstr "Рация (открыта)"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched off"
+msgstr "Рация выключена"
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Walkie-talkie switched on, battery %1$d%%"
+msgstr "Рация включена, заряд %1$d%%"
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Walkie-talkie: %1$d%% of the battery left"
+msgstr "Рация: осталось %1$d%% заряда"
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Walls muffle voices"
 msgstr "Стены приглушают голос"
@@ -5870,6 +6012,10 @@ msgstr "Отсюда этого не видно"
 msgid "You cannot draw on this board from here."
 msgstr "Отсюда нельзя рисовать на этой доске."
 
+#: src/coop/items/walkie_item.cpp
+msgid "You carry no charged battery for the walkie-talkie. The shop sells them."
+msgstr "У вас нет заряженной батарейки для рации. Они продаются в магазине."
+
 #: src/ui/world_rules_window.cpp
 msgid "You change these in Start game, before the world is loaded."
 msgstr "Вы меняете эти правила на экране «Start game», до загрузки мира."
@@ -5924,6 +6070,10 @@ msgstr "В этой игре вам можно пользоваться чита
 #, c-format
 msgid "You may: %s."
 msgstr "Вам можно: %s."
+
+#: src/coop/voice/walkie.cpp
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
+msgstr "Чтобы говорить по радио, нужна рация. Она продаётся в магазине."
 
 #: src/coop/comms/chat_words.cpp
 #, c-format
@@ -6146,6 +6296,14 @@ msgstr "Ваша очередь на этой доске закончилась.
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Your voice"
 msgstr "Ваш голос"
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie has no charge. LMB with it in the hand changes the battery."
+msgstr "В вашей рации нет заряда. ЛКМ с рацией в руке меняет батарейку."
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie is switched off."
+msgstr "Ваша рация выключена."
 
 #: src/coop/save/save_transfer.cpp
 #, c-format

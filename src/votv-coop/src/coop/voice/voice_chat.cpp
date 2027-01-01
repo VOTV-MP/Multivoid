@@ -21,6 +21,7 @@
 #include "coop/voice/voice_playback.h"
 #include "coop/voice/voice_gain.h"
 #include "coop/voice/voice_walls.h"
+#include "coop/voice/walkie.h"
 
 #include "coop/config/config.h"
 
@@ -229,7 +230,10 @@ uint64_t g_refusedApart[coop::net::kMaxPeers] = {};  // [dev] radio frames dropp
 // machine's own visit and the speaker's last pose (coop/player/level_visit). The developer red voice_radio_away_off: never.
 bool RadioApart(int slot) {
     static const bool off = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_away_off);
-    return !off && (coop::level_visit::CurrentLevel() != nullptr || coop::level_visit::SlotBelow(slot));
+    // A walkie-talkie sends every word as radio, and two players side by side on another map hear each other: there the way's
+    // loss takes the radio away (RadioLoss), not the frame.
+    if (off || coop::voice::walkie::Needed()) return false;
+    return coop::level_visit::CurrentLevel() != nullptr || coop::level_visit::SlotBelow(slot);
 }
 
 // The radio key held while nobody hears it: static on this player's own mouth channel, which is free for it but under the
@@ -242,7 +246,8 @@ std::chrono::steady_clock::time_point g_staticAt{};   // the clock time the samp
 uint32_t g_noise = 0x9E3779B9u;
 
 void TickJamStatic(uint8_t localSlot) {
-    const bool on = localSlot < coop::net::kMaxPeers && !g_loopback && RadioJammed();
+    const bool on = localSlot < coop::net::kMaxPeers && !g_loopback && RadioJammed() &&
+                    !coop::voice::walkie::Needed();   // it is on the air at every word, and who stands near hears it
     if (!on && !g_staticOn) return;
     const auto now = std::chrono::steady_clock::now();
     if (on != g_staticOn) {
@@ -361,18 +366,36 @@ void OnVoiceWallsRowChanged() {
     UE_LOGI("voice_chat: walls %s voices", walls ? "muffle" : "do not muffle");
 }
 
-// The server rule voice.radio_reach_all, applied at both ends this process has: its capture stops marking, and a host's relay
-// (coop/net/radio_relay) clears the mark a frame still carries. The row's subscriber is the one writer: a host's session
-// layer tells every server row as it begins (config_session.cpp, SessionLayerBegin), which may run before the transport
-// does, so the relay takes the value whatever the session's state. A client's relay is never asked.
-void OnVoiceRadioReachRowChanged() {
+// Who the radio reaches, applied at both ends this process has: its capture stops marking, its playback hears a marked voice as a
+// plain one, and a host's relay (coop/net/radio_relay) clears the mark a frame still carries. The server rules voice.radio_reach_all
+// and voice.radio_walkie decide it with the world (coop/voice/walkie). The rows' subscribers and the walkie's edge are its writers: a
+// host's session layer tells every server row as it begins (config_session.cpp, SessionLayerBegin), which may run before the
+// transport does, so the relay takes the value whatever the session's state. A client's relay is never asked.
+void ApplyRadioReach() {
+    namespace WK = coop::voice::walkie;
     const bool all = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_reach_all);
-    g_capture.SetRadioReaches(all);
+    g_capture.SetRadioReaches(all && WK::Works());
+    g_capture.SetOnAir(all && WK::OnAir());
+    static const bool sHearsAll = CFG::ResolveEnum(coop::config_registry::rows::walkie_pair_drill) == "red";  // [dev] the red
+    g_playback.SetRadioHeard(WK::Works() || sHearsAll, WK::Needed() && !sHearsAll);
     const std::string red = CFG::ResolveEnum(coop::config_registry::rows::radio_rule_red);
     auto& relay = g_session.load(std::memory_order_acquire)->RadioRelayState();
     relay.SetKeepsFlag(red == "keep");
-    if (red != "relay") relay.SetReachAll(all);  // [dev] the red: the relay is never told
-    UE_LOGI("voice_chat: the radio key reaches %s", all ? "everyone" : "as far as the voice range");
+    relay.SetJamClears(WK::Needed());
+    if (red != "relay") relay.SetReachAll(all && WK::TowerWorks());  // [dev] the red: the relay is never told
+}
+
+void OnVoiceRadioReachRowChanged() {
+    ApplyRadioReach();
+    UE_LOGI("voice_chat: the radio key reaches %s",
+            CFG::ResolveFlag(coop::config_registry::rows::voice_radio_reach_all) ? "everyone" : "as far as the voice range");
+}
+
+void OnVoiceWalkieRowChanged() {
+    const bool needed = CFG::ResolveFlag(coop::config_registry::rows::voice_radio_walkie);
+    coop::voice::walkie::SetRule(needed);
+    ApplyRadioReach();
+    UE_LOGI("voice_chat: the radio needs %s", needed ? "a walkie-talkie and the radio tower" : "nothing");
 }
 
 }  // namespace
@@ -405,11 +428,16 @@ void SubscribeRows(coop::net::Session& session) {
     CFG::Subscribe(::coop::config_registry::rows::voice_radio_reach_all, &OnVoiceRadioReachRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_noise_suppression, &OnVoiceNoiseRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_walls, &OnVoiceWallsRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_radio_walkie, &OnVoiceWalkieRowChanged);
+    coop::voice::walkie::SetRule(CFG::ResolveFlag(coop::config_registry::rows::voice_radio_walkie));
 }
 
 void Install(coop::net::Session* session) {
     // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
     coop::voice::jam::Install(session);
+    // So is the tower's state on a host, for the same reason.
+    if (coop::voice::walkie::Tick(g_started && g_capture.IsTransmitting())) ApplyRadioReach();
+    g_playback.SetRadioField(coop::voice::walkie::Field());
     // The repeater toy's table is the host's session's too, and every machine presses and plays it.
     coop::voice::toy::host::Install(session, &OnOwnToyState);
     coop::voice::toy::client::Install(session);
@@ -592,6 +620,7 @@ void OnDisconnectSlot(int slot) {
 
 void OnDisconnect() {
     coop::voice::jam::OnDisconnect();
+    coop::voice::walkie::OnDisconnect();
     coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
     StopCapture();
     g_playback.Stop();
@@ -683,6 +712,7 @@ coop::voice::ChannelCounts DrillCountsOf(int slot) {
     return g_playback.CountsOf(coop::voice::MouthOf(slot));
 }
 uint64_t DrillRefusedApart(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_refusedApart[slot] : 0; }
+float DrillRadioLoss(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_playback.RadioLoss(coop::voice::MouthOf(slot)) : 0.f; }
 coop::voice::ChannelCounts DrillChannelCounts(int channel) { return g_playback.CountsOf(channel); }
 float DrillChannelLevel(int channel) { return g_playback.LevelOf(channel); }
 bool DrillChannelPlace(int channel, float (&at)[3]) { return g_playback.DrillPlaceOf(channel, at); }

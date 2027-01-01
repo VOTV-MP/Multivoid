@@ -99,6 +99,7 @@
 #include "coop/dev/pi1_selftest.h"  // [dev] the scope mark, the call site, the const-reference hook and the caller's locals
 #include "coop/dev/pi2_selftest.h"  // [dev] the call locals, the puppet-count listener, the puppet-body query
 #include "coop/dev/pi3_drill.h"  // [dev] a creature spawned at a still peer's puppet is not served as this machine's player
+#include "coop/dev/walkie_pair_drill.h"
 #include "coop/dev/wisp_drill.h"  // [dev] the coloured wisps' drill
 #include "coop/dev/wisp_hunt_drill.h"  // [dev] a killer wisp hunts the client it picked
 #include "coop/dev/births_drill.h"  // [dev] the creature births drill

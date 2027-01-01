@@ -119,6 +119,8 @@ float SlotVolume(int slot);
 coop::voice::ChannelCounts DrillCountsOf(int slot);
 // [dev] How many radio frames of `slot` were dropped here because its player and this one are in different levels.
 uint64_t DrillRefusedApart(int slot);
+// What `slot`'s radio voice lost on its way (voice_playback, RadioLoss).
+float DrillRadioLoss(int slot);
 // [dev] The toy voice drill's, by voice channel (coop/voice/voice_channel), mouth or toy: what was handed to the output, the
 // level of its last 100 ms (0..1) and where its speaker stands (false: no place).
 coop::voice::ChannelCounts DrillChannelCounts(int channel);

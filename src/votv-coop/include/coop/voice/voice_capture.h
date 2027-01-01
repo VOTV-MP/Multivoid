@@ -119,6 +119,9 @@ public:
     void SetNoiseSuppression(bool on) { suppress_.store(on, std::memory_order_relaxed); }
     // The server rule voice.radio_reach_all: off, the radio key opens the voice and no frame is marked radio.
     void SetRadioReaches(bool all) { radioReaches_.store(all, std::memory_order_relaxed); }
+    // A walkie-talkie is on the air (coop/voice/walkie): all the microphone sends is marked radio. What opens it stays the talk
+    // mode's: any talk key in push-to-talk, the level in activation.
+    void SetOnAir(bool on) { onAir_.store(on, std::memory_order_relaxed); }
     bool RadioReaches() const { return radioReaches_.load(std::memory_order_relaxed); }
     bool  ActivationMode() const { return cfg_.activationMode; }
 
@@ -175,6 +178,7 @@ private:
     std::atomic<float> gainDb_{0.0f};
     std::atomic<float> thresholdDb_{-50.0f};
     std::atomic<bool>  radioReaches_{true};
+    std::atomic<bool>  onAir_{false};
 
     std::atomic<bool>  suppress_{true};
     EchoCanceller echo_;           // started and ended where the suppressor is, and run ahead of it

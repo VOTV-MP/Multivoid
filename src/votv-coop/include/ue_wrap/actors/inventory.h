@@ -92,8 +92,9 @@ bool ReadLivePersonalStore(LivePersonalStore& out);
 // field reads. Game thread.
 int32_t LivePersonalStoreCount();
 
-// The record of the live personal store whose key is `key`, copied into `out`. False when none holds it. Game thread.
-bool ReadByKey(const std::wstring& key, ue_wrap::save_record::SaveRecord& out);
+// The record of the live personal store whose key is `key`, copied into `out`, and its place among them into `at`
+// when given. False when none holds it. Game thread.
+bool ReadByKey(const std::wstring& key, ue_wrap::save_record::SaveRecord& out, size_t* at = nullptr);
 
 // Takes the record whose key is `key` out of the live personal store by the container's own takeObj with no spawn, and has
 // the container derive its names and volume again. False when no record holds it or the call did not run. Game thread.
@@ -134,6 +135,13 @@ bool ZeroEmptyEquipment(void* saveSlot);
 // Game thread.
 bool WriteHeldItem(const std::wstring& name, const wchar_t* classLeaf, const float* fuel = nullptr, const wchar_t* key = nullptr);
 
+// The hand's whole record, the live save slot's first hold slot, read and written back; a record with no name and no class
+// writes the game's own blank. The game's hand follows at its next updateHold, which destroys the item held before, and that
+// item's end blanks the slot again: a caller that changes an item empties the hand first and writes the new record after. False
+// when the slot cannot be reached. Game thread.
+bool ReadHeldRecord(EquipRecord& out);
+bool WriteHeldRecord(const EquipRecord& rec);
+
 // The item name in the live save slot's first hold slot, the hand: the name the player's updateHold
 // keys the game's item tables by (list_props, list_weapons). Empty when the hand holds nothing or the
 // slot cannot be read. Game thread.
@@ -145,5 +153,32 @@ std::wstring ReadHeldItemName();
 // or its hold slot cannot be reached, and for a write when the save object has no `hold_def`. Game thread.
 bool ReadHold(EquipRecord& out);
 bool WriteHold(const EquipRecord& r);
+
+// Every item in the hand and the live personal store whose prop row is one of the `count` `names`, the hand's first: which name,
+// its key, and the float its own class keeps (floats[1][0]: a battery's energy, a tank's fuel), when its record has one. Names are
+// compared as numbers and nothing else of a record is read, so it may run several times a second. Empty before the world is up.
+// Game thread.
+struct NamedItem {
+    size_t       name = 0;
+    bool         held = false;
+    bool         hasCharge = false;
+    float        charge = 0.f;
+    std::wstring key;
+};
+std::vector<NamedItem> ItemsNamed(const reflection::FName* names, size_t count);
+
+// One float of the hand's record, written in place at floats[outer][first]. The actor in the hand keeps its own. Game thread.
+bool WriteHeldFloat(size_t outer, size_t first, float value);
+
+// The personal store's record of `key` written over whole, its place kept. False when no record has it. Game thread.
+bool ReplaceByKey(const std::wstring& key, const ue_wrap::save_record::SaveRecord& rec);
+
+// The personal store's item of `key` taken out and gone, through the game's own takeObj (the names, the volume and the mass
+// follow). False, nothing taken, when no record has it or the game refused. Game thread.
+bool TakeOutByKey(const std::wstring& key);
+
+// One record into the personal store at place `at`, or last when there are fewer, whatever room is left: it gives back what
+// TakeOutByKey took. False, nothing written, before the world is up. Game thread.
+bool PutIn(const ue_wrap::save_record::SaveRecord& rec, size_t at);
 
 }  // namespace ue_wrap::inventory

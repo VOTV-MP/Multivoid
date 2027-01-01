@@ -246,7 +246,7 @@ bool OpenSpurt(const Playback& playback, int channel, double now, bool radio) {
     v.lostLogged = false;
     v.radio = radio;
     v.wall.Reset();
-    if (radio) v.fx.Start(static_cast<uint32_t>(now) * 2654435761u + static_cast<uint32_t>(channel));
+    if (radio) v.fx.Start(static_cast<uint32_t>(now) * 2654435761u + static_cast<uint32_t>(channel), playback.RadioLoss(channel));
     v.attached = mesh != nullptr;
     v.primed = false;
     v.primeFrames = 0;
@@ -282,6 +282,7 @@ void Feed(const Playback& playback, int channel, const int16_t* samples, int cou
     v.lastFrameMs = now;
     v.silentSamples = silent ? v.silentSamples + count : 0;
     v.spurtSamples += count;
+    if (v.radio) v.fx.SetLoss(playback.RadioLoss(channel));
 
     const float cutoffHz = v.attached ? playback.ChannelCutoffHz(channel) : 0.f;
     float chunk[kFrameSamples];

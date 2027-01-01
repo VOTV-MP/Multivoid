@@ -18,6 +18,8 @@ namespace coop::voice {
 
 namespace {
 
+constexpr float kBesideCm = 1000.0f, kBesideLeaveCm = 1300.0f;   // a speaker this near is heard by the ear; apart, so it does not flicker
+constexpr float kLostLoss = 0.9f, kLostReach = 3.0f;             // where the radio is all but gone the ear is asked this much further out
 constexpr int kSampleRate = 48000;
 constexpr int kFrameSamples = 960;       // 20 ms
 constexpr int kMaxPlcFrames = 5;         // SVC output_buffer_size: gap compensation cap
@@ -268,6 +270,10 @@ bool Playback::IsOnRadio(int channel) const {
     return ch.radio.load(std::memory_order_relaxed) && last != 0 && NowMs() - last < kTalkTimeoutMs;
 }
 
+float Playback::RadioLoss(int channel) const {
+    return InRange(channel) ? channels_[channel].loss.load(std::memory_order_relaxed) : 0.0f;
+}
+
 ChannelCounts Playback::CountsOf(int channel) const {
     if (!InRange(channel)) return ChannelCounts{};
     return channels_[channel].counts;
@@ -336,6 +342,31 @@ void Playback::TickDecode() {
 
 // ---- seq handling + decode (the SVC AudioChannel port; GT only) ----
 
+uint8_t Playback::HeardFlags(Channel& ch, uint8_t flags) const {
+    if ((flags & coop::net::kVoiceFlagRadio) == 0) return flags;
+    // Both ends must reach the tower: the worse of the two is the way's.
+    const bool placed = ch.posValid.load(std::memory_order_relaxed);
+    float loss = RadioLossAt(radioField_, listenerX_.load(std::memory_order_relaxed), listenerY_.load(std::memory_order_relaxed),
+                             listenerZ_.load(std::memory_order_relaxed));
+    if (placed)
+        loss = std::max(loss, RadioLossAt(radioField_, ch.posX.load(std::memory_order_relaxed), ch.posY.load(std::memory_order_relaxed),
+                                          ch.posZ.load(std::memory_order_relaxed)));
+    loss = std::min(loss, 1.0f);
+    ch.loss.store(loss, std::memory_order_relaxed);
+    bool beside = false;
+    if (nearAsVoice_ && placed) {
+        const float dx = ch.posX.load(std::memory_order_relaxed) - listenerX_.load(std::memory_order_relaxed);
+        const float dy = ch.posY.load(std::memory_order_relaxed) - listenerY_.load(std::memory_order_relaxed);
+        const float dz = ch.posZ.load(std::memory_order_relaxed) - listenerZ_.load(std::memory_order_relaxed);
+        const float range = distanceCm_.load(std::memory_order_relaxed);
+        float reach = (ch.beside ? kBesideLeaveCm : kBesideCm) * (loss >= kLostLoss ? kLostReach : 1.0f);
+        if (range > 0.0f && reach > range * 0.5f) reach = range * 0.5f;
+        beside = dx * dx + dy * dy + dz * dz < reach * reach;
+    }
+    ch.beside = beside;
+    return radioHeard_ && !beside ? flags : static_cast<uint8_t>(flags & ~coop::net::kVoiceFlagRadio);
+}
+
 void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f) {
     if ((f.flags & coop::net::kVoiceFlagStop) != 0 || f.opusLen == 0) {
         // Burst end: reset stream state; the decoder starts the next burst fresh.
@@ -366,7 +397,8 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
         opus_decoder_ctl(static_cast<OpusDecoder*>(ch.decoder), OPUS_RESET_STATE);
     }
     // Before any of this frame's samples (its PLC fill too) reach the mixer: a radio burst's first frame is heard as radio.
-    ch.radio.store((f.flags & coop::net::kVoiceFlagRadio) != 0, std::memory_order_relaxed);
+    const uint8_t flags = HeardFlags(ch, f.flags);
+    ch.radio.store((flags & coop::net::kVoiceFlagRadio) != 0, std::memory_order_relaxed);
     if (ch.lastSeq >= 0) {
         const int64_t gap = seq - (ch.lastSeq + 1);
         if (gap > 0 && gap <= kMaxPlcFrames) {
@@ -375,7 +407,7 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
             for (int64_t i = 0; i < gap; ++i) {
                 const int n = opus_decode(static_cast<OpusDecoder*>(ch.decoder), nullptr, 0,
                                           plc, kFrameSamples, 0);
-                if (n > 0) PushPcm(ch, plc, n, f.flags);
+                if (n > 0) PushPcm(ch, plc, n, flags);
             }
         } else if (gap > kMaxPlcFrames) {
             opus_decoder_ctl(static_cast<OpusDecoder*>(ch.decoder), OPUS_RESET_STATE);
@@ -387,7 +419,7 @@ void Playback::DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f
     const int n = opus_decode(static_cast<OpusDecoder*>(ch.decoder), f.opus, f.opusLen,
                               pcm, kFrameSamples, 0);
     if (n <= 0) return;
-    PushPcm(ch, pcm, n, f.flags);
+    PushPcm(ch, pcm, n, flags);
 
     ch.whispering.store((f.flags & coop::net::kVoiceFlagWhisper) != 0,
                         std::memory_order_relaxed);
@@ -511,8 +543,10 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
         if (!radio) {
             ch.fxOn = false;
         } else if (!ch.fxOn) {
-            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(channel));
+            ch.fx.Start(static_cast<uint32_t>(read) * 2654435761u + static_cast<uint32_t>(channel), ch.loss.load(std::memory_order_relaxed));
             ch.fxOn = true;
+        } else {
+            ch.fx.SetLoss(ch.loss.load(std::memory_order_relaxed));
         }
         const float hiss = radio ? kRadioStatic * vol : 0.0f;
         // The gains glide over the block from where the last one left them: a step at each block's edge is heard as a crackle when a

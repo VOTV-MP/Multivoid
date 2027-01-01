@@ -16,6 +16,7 @@
 #include "coop/net/protocol.h"
 #include "coop/player/players_registry.h"  // kMaxPeers
 #include "coop/voice/radio_fx.h"
+#include "coop/voice/radio_signal.h"
 #include "coop/voice/voice_channel.h"
 #include "coop/voice/voice_gain.h"
 
@@ -89,6 +90,15 @@ public:
 
     // Icon surface (any thread). True if a frame decoded < 250 ms ago.
     bool IsTalking(int channel, bool* whispering = nullptr) const;
+    // Whether this player's own radio hears: off, a voice marked radio is played as the plain voice it also is, from its
+    // speaker and no farther than the range (coop/voice/walkie). Game thread.
+    // `nearAsVoice`: a radio voice whose speaker stands beside the listener is played as the plain voice too: a walkie-talkie is
+    // always on the air, and two who talk face to face would hear each other through its static.
+    void SetRadioHeard(bool heard, bool nearAsVoice) { radioHeard_ = heard; nearAsVoice_ = nearAsVoice; }
+    // What the way to the radio tower costs (coop/voice/radio_signal). Game thread.
+    void SetRadioField(const RadioField& field) { radioField_ = field; }
+    // What `channel`'s radio voice lost on its way: the worse of the speaker's place and the listener's, as of its newest frame. Any thread.
+    float RadioLoss(int channel) const;
     // Whether `channel`'s voice is coming over the radio (its newest frame's flag, decoded < 250 ms ago). Any thread.
     bool IsOnRadio(int channel) const;
     // [dev] The voice engine drill's counts of `channel`'s voice. Game thread.
@@ -167,6 +177,8 @@ private:
         float gainL = 0, gainR = 0;
         bool  gainSet = false;
         WallFilter wall;
+        std::atomic<float> loss{0};   // RadioLoss, 0 to 1
+        bool beside = false;   // the speaker stands beside the listener (HeardFlags); game thread
     };
 
     void DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f);
@@ -182,6 +194,11 @@ private:
     bool streamed_[coop::players::kMaxPeers] = {};               // the mouths whose toy channel says them too
     std::string deviceName_;
     bool throughGame_ = false;
+    // The frame's flags as this player hears them: without the radio's when it is heard as the plain voice.
+    uint8_t HeardFlags(Channel& ch, uint8_t flags) const;
+    RadioField radioField_;     // game thread, as the frames are
+    bool nearAsVoice_ = false;  // game thread
+    bool radioHeard_ = true;    // this player's radio hears (SetRadioHeard); game thread, as the frames are
 
     std::atomic<float> listenerX_{0}, listenerY_{0}, listenerZ_{0}, listenerYaw_{0};
     std::atomic<float> masterVolume_{1.0f};
