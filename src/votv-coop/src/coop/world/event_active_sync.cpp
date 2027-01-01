@@ -133,6 +133,9 @@ const LaneOwned kLaneOwnedClasses[] = {
     { "newsky_C", "sky_sync" },
     { "kavotiaPatrolController_C", "hole_sync" },  // the room at the bottom of the Hole bears it; its row is the event's own
     { "event_fleshRain_C", "flesh_rain_sync" },
+    { "alienJump_C", "event_show_sync" },          // the cutout crosses as a world actor, and a joiner is told it is up
+    { "event_fossilBoarWar_C", "event_show_sync" },  // its animals cross on their own lanes; its rumble is a moment
+    { "outsideChurch_C", "church_state_sync" },    // the angry church, told to a joiner as it stands
     { "murderKerfur_C", "creature_event_relay" },  // a creature on the prop lanes: its count crosses, no replay
 };
 const char* LaneFor(const std::string& className) {

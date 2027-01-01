@@ -200,6 +200,15 @@ classes are listed there as each is measured: the vent knocker (`kocker_C`, day 
 player in its box (a metre cube in front of the main computer) starts on the host. `[V]` on the fork's build of the same
 change: slot 1 counted one event more from the knocker's spawn to the host's end; before, none.
 
+An event actor's sounds and shakes run in its own script, on the host. `coop/world/event_show_sync` holds a row for each:
+the fossil boar war's two far sounds and camera shake (`EventCue` 192) and the hill roller's rumble, at its place (193).
+The jumping alien cutout (`alienJump_C`) crosses on the world-actor lane and its copy runs neither its begin play nor its
+box; the host says when it stands up (194) and when it has thrown (195), and a joiner is told of one that is up. On the
+host it, and the lantern prank's radar blips (`fakeRadarWalker_C`, the same lane), read the player nearest them. The salt
+pile (`saltpile_C`) crosses there too, and a guest's save load bears none. The angry church's anger and harvests, with the
+scream a harvest plays, are the host's (`coop/world/church_state_sync`, 196), a joiner is told them at its ready edge, and
+a guest's church does not strike by itself. Drill `coop/dev/story_drill` `[?]`.
+
 ### The sleep events
 
 Three of the eventer's events wait for a sleeper: the bed event (`bedEvent_C`) moves the slept-in bed and its sleeper on the
@@ -574,6 +583,7 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | The ball appears above the host's camera, and Joel's roll looks for a player at the radio tower's top on the host, so both follow the game's player 0, which is the host | `[RD]` the gamemode's `ufo_ball` and `ufo_joel` |
 | A joiner's UFO copy starts its flight from the beginning, so it trails the host's by the time the UFO had flown | `[?]` `coop/world/ufo_sync` |
 | Trigger-volume fires (a bed event, a scare a player walks into) run per peer, as the single-player design intends | `[V]` by design, not a gap |
+| A guest hears one throwing sound of the jumping alien, not one on each prop; the player nearest a radar blip is measured from where it stood when the host recorded it, and it jumps up to 20 m about its birth point; a church struck down on the host stands whole on a guest's screen until they join again; a guest's protection volume of the church throws its own harmless bolts while it is angry | `[RD]` the scripts of `alienJump_C`, `fakeRadarWalker_C`, `outsideChurch_C` and `stolasProtectionVolume_C` |
 | A strike a client's own game bears (a zeus bolt, the lightning tool, the stolas protection volume) is a show for that client alone: it does no damage there and no other player sees it | `[?]` `coop/world/weather_lightning` |
 | A guest's own lightning rod bolt is its game's alone: where a prop or a body stands elsewhere on the host, the host's strike lands elsewhere, and the guest is not shown it | `[?]` `coop/world/rod_strike` |
 | Only the pyramid and the alarm have had the one-event-at-a-time pass; every other event rides the generic lanes on the per-row replay policy | `[V]` `coop/world/event_fire_sync`, the replay allowlist |

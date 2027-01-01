@@ -89,12 +89,12 @@ const NoReplayRow kNoReplayRows[] = {
     { "graysforest", "npc lane (controller EX-catch)" },
     { "graystank", "world-actor lane (combat on: the saucer, its box and the Firetank, firetank_sync; off: the saucer "
                    "and its boar, a prop); the deploy rides flyover_sync (EventCue 114)" },
-    { "arirBuster", "creature spawn (no lane yet)" },
+    { "arirBuster", "the radar blips ride the world-actor lane, the crates and notepad the prop lane" },
     { "eggvasion", "npc and world-actor lanes (eventer and egger EX-catch)" },
     { "boarwar", "creature spawn (no lane yet)" },
     { "soltoClean", "soltomiaCleaning_C's show, throw and end ride soltomia_sync (EventCue 110-112 and 131) on a copy; "
                     "a joiner is answered by its SendJoin" },
-    { "salt", "save-actor spawn (no lane)" },
+    { "salt", "the salt pile rides the world-actor lane (event_show_sync), its heart the prop lane" },
     { "rozitalHole", "the host's controller; its parts and guards are mirrored, the rest rides hole_sync and the prop lane" },
     { "dreambase", "sleep_events: the host's dreamer is told to every client, a nightmare claims it" },
     { "fallbody_0", "world-actor lane, its falling body too; its deploy rides flyover_sync (EventCue 114)" },
@@ -109,8 +109,8 @@ const NoReplayRow kNoReplayRows[] = {
     { "begos", "prank special (prop lane)" }, { "gascans", "prank special (prop lane)" },
     { "bombBox", "prank special (prop lane)" },
     { "rockThrow", "its one output is a prop: the prop lane" },
-    { "hillRoller", "prank spawner (no lane)" },
-    { "alienJump", "prank spawner (no lane)" },
+    { "hillRoller", "its props ride the prop lane, its rumble EventCue 193 (event_show_sync)" },
+    { "alienJump", "the cutout rides the world-actor lane, its cry and throw EventCue 194 and 195 (event_show_sync)" },
     { "trashBase", "garbage_sync refuses a guest's own; its props ride the prop lane" },
 };
 

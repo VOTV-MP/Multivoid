@@ -34,3 +34,11 @@ One contributor's code, from the [credit ledger](../credits.md#the-ledger).
   and the fence, which the game itself does not find, so that the host sees what the guests see.
 - **The saucer that drops the Firetank** ([#437](https://github.com/VOTV-MP/Multivoid/pull/437)): only the host saw it. Kept: it is listed with the other drop saucers, so a guest sees it come down. Left out: the box and the Firetank, which came with #547.
   Added: a guest's copy breaks no generator, the boar's saucer is seen too, and a joiner sees a saucer that is already lowering.
+- **The lantern prank's radar blips** ([#440](https://github.com/VOTV-MP/Multivoid/pull/440)): guests saw the crates but no blips. Kept: the blips on the
+  world-actor lane. Added: a guest's copy runs no begin play, and the host's blip vanishes for whoever comes near.
+- **The salt event's pile** ([#436](https://github.com/VOTV-MP/Multivoid/pull/436)): guests saw the heart and no pile. Kept: the pile sent from the host.
+  Done otherwise: it rides the world-actor lane.
+- **The jumping alien** ([#442](https://github.com/VOTV-MP/Multivoid/pull/442)): guests saw props fly from nowhere. Kept: the watch on its box and its
+  throw and the throwing sound. Done otherwise: the cutout rides the world-actor lane.
+- **Three notes on event lanes** ([#443](https://github.com/VOTV-MP/Multivoid/pull/443)): the rows of the boar war, the rock thrower and the trash
+  throwers said they had no lane. Kept: the corrections, checked against what `main` carries.

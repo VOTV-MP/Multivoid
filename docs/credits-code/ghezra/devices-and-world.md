@@ -263,3 +263,10 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **A rifle and a lemonade in a guest's hand** ([#595](https://github.com/VOTV-MP/Multivoid/pull/595)): they went off for nobody. Kept whole: the ask,
   judged by the hand the host knows. Added: a lit explosive's fuse is counted by its holder alone, and the antique
   grenade asks as well.
+- **The fossil boar war's rumble** ([#424](https://github.com/VOTV-MP/Multivoid/pull/424)): the two far sounds and the shake ran on the host alone.
+  Kept: the sounds and the shake. Changed: a guest shakes at its own camera, as the game does on the host.
+- **The hill roller's rumble** ([#471](https://github.com/VOTV-MP/Multivoid/pull/471)): the props rolled in silence for guests. Kept: the host's word at
+  the spawn and the sound read from the class's own component.
+- **The angry church** ([#419](https://github.com/VOTV-MP/Multivoid/pull/419)): each guest's church kept the anger and harvests it had loaded. Kept:
+  the state sent and shown with the church's own eyes. Changed: read after the calls that change it. Added: the scream,
+  a joiner's state, and a guest's church that does not strike by itself.
