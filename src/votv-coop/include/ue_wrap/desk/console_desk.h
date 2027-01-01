@@ -130,6 +130,10 @@ std::wstring ReadCoordLogWrite(void* function, const uint8_t* locals);
 // refiner pane's text-block chain consumes. Null while the desk or atlas is not live.
 void* AtlasWidget();
 
+// How many death screens the atlas widget's beginVirus chain has still to show, the length of its virusBuffer; -1 when
+// there is no widget or the array does not read. Game thread.
+int VirusScreensLeft();
+
 // The raw desk widget to atlas coordinates-slot value (the atlas liveness-checked, the widget
 // pointer unvalidated); coords_panel's instance chain does the class-validate and cache half.
 // Null while the desk or atlas is not live.

@@ -6,7 +6,8 @@
 // down), with the powerDown sound the blackout's trigger plays for the machine it runs on. HOST: the widget's two
 // functions, watched at the script gate, go out as an EventCue, and the begin to a joiner while the screens stand.
 // CLIENT: its own desk's widget gets the same two calls, and an end that follows a begin shown here plays the
-// powerDown sound. A session that ends while they are shown takes them down. Game thread.
+// powerDown sound; an end that comes while screens are still to be shown waits for the last one. A session that ends
+// while they are shown takes them down. Game thread.
 
 #pragma once
 

@@ -7,6 +7,7 @@
 
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/class_ready.h"
+#include "ue_wrap/core/field_io.h"  // ArrayPropertyNum
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
@@ -418,6 +419,11 @@ void* AtlasWidget() {
     if (!d || g_offWidget < 0) return nullptr;
     void* w = *reinterpret_cast<void**>(reinterpret_cast<uint8_t*>(d) + g_offWidget);
     return (w && R::IsLive(w)) ? w : nullptr;
+}
+
+int VirusScreensLeft() {
+    void* atlas = AtlasWidget();
+    return atlas ? field_io::ArrayPropertyNum(atlas, L"virusBuffer") : -1;
 }
 
 // The desk half of the coordinates-panel instance chain: the raw slot value from the atlas,

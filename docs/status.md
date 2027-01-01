@@ -69,7 +69,7 @@ host validates and commits contested writes), `local` (never shared).
 | Dish | the dish pose, the client's own simulation parked; the precision, a client's own verbs sent to the host; the download's arm and reset, run on each client with the host's values | host | snapshot; the precision a seed | works, one known break; the precision tested |
 | Signal catch | the ping's verdict as an intent the host rolls; the catch the host's, relayed as the pinger's | host | seed | tested |
 | Download and decode simulation | the host-run simulation's outputs | host | adopt | works, one known break |
-| Virus signal | the screens, red lights and sounds a virus signal puts on the desk, on every player's desk; the blackout's sound | host | the begin while the screens stand | built, not yet run `[?]` |
+| Virus signal | the screens, red lights and sounds a virus signal puts on the desk, on every player's desk; the blackout's sound | host | the begin while the screens stand; its end waits for the last screen | built; the begin and the end measured on a client, the waiting end and the join not yet run `[?]` |
 | Playback deck | the play and stop edges | presser | none | tested |
 | Drives and racks, physical modules, tapes, floppy box | slot and rack lanes with compare-and-swap at the host; a drive's row the host's, a client's copy put back, a client's new drive's row sent to the host; the eraser's delete run by the host | arbiter | seed from the host's canon | built |
 | Laptop | power, floppies and discs, the shared file buffer | presser; the buffer is arbitrated | seed | built; the buffer tested |

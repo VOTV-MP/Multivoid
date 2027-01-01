@@ -400,7 +400,7 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 | the cursor | whoever moves it | a sixty-hertz stream |
 | the desk's sounds | the presser | effect events at the audio seam |
 | the sky-signal set, the catch, the dishes | the host | roller, the host's event, parked client sim |
-| a virus signal's screens on the desk | the host | the desk widget's begin and end, run on each client's desk (`coop/interactables/virus_screens`) |
+| a virus signal's screens on the desk | the host | the desk widget's begin and end, run on each client's desk; an end that finds screens still to be shown waits for the last one (`coop/interactables/virus_screens`) |
 | the deck list, the database | every peer's shadow | content-hashed appends and deletes; the host's order |
 | playback | the presser; anyone may stop | edge events |
 | the desk's save family: save, delete, the deck's drive and send, the refiner's upload, start and stop | the host | a client's press as an intent the host replays; its gloss, stat and sounds back to the presser |
@@ -461,8 +461,8 @@ A joiner never sees a running ping's stage visuals, only its outcome. A joiner g
 console's command runs on whoever leaves, the last client included, and only the end of the
 host's session discards every console's terminal, its command stopping there. An eraser press's
 show lasts its 3 s and is not replayed; its wipe arrives as the drive's row. A virus signal's
-screens that still stand are begun at the joiner's ready edge, from their start. The upgrade levels
-arrive with the save and never again.
+screens that still stand are begun at the joiner's ready edge, from their start, and their end waits
+there for the last of them. The upgrade levels arrive with the save and never again.
 
 ## Known limits
 
