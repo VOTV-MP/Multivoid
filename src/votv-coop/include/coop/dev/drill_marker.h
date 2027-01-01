@@ -95,7 +95,8 @@ enum class Tag : uint16_t {
     kChamber = 78,       // the teleport chamber's drill: the host's two marks behind its chamber's and gun's births, each the id
     kRodStrike = 79,     // the lightning rod's drill: the host's mark behind its strikes
     kCamera = 81,       // the laptop camera drill: a word in the top byte, the sender's slot below it, a value in the low half
-    kCount = 82,
+    kGoose = 82,        // the goose drill: a step's word in the top byte, an element id or a count below it
+    kCount = 83,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream

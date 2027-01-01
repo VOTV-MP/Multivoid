@@ -5,6 +5,7 @@
 // entries do and why this machine may run them: they show the creature, or act on this machine's own player.
 
 #include "npc_mirror_families.h"  // src-local: the row type and the lookups
+#include "npc_mirror_murderfur.h"   // the murder kerfur's set-up
 #include "npc_mirror_omega.h"       // the Omega rows' set-up and end
 #include "npc_mirror_omega_rows.h"  // and their entries
 
@@ -29,8 +30,6 @@
 #include "ue_wrap/actors/wisp.h"
 #include "ue_wrap/actors/zombie.h"
 #include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/component_calls.h"
-#include "ue_wrap/core/field_io.h"
 #include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -39,7 +38,6 @@
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_timeline.h"
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/world_singleton.h"
 
 #include <cstddef>
 #include <cstdint>
@@ -86,6 +84,7 @@ UE_FACT_FN(kRowPigBeater, "npc_mirror_brain", L"npc_ariral_pigBeater_C", L"Execu
 UE_FACT_FN(kRowSlapper, "npc_mirror_brain", L"arirSlapper_C", L"ExecuteUbergraph_arirSlapper", Declared);
 UE_FACT_FN(kRowGunStealer, "npc_mirror_brain", L"npc_arirGunStealer_C", L"ExecuteUbergraph_npc_arirGunStealer",
            Declared);
+UE_FACT_FN(kRowRufus, "npc_mirror_brain", L"rufus_C", L"ExecuteUbergraph_rufus", Declared);
 UE_FACT_FN(kRowMurderfur, "npc_mirror_brain", L"murderKerfur_C", L"ExecuteUbergraph_murderKerfur", Declared);
 // The kerfur Omega's graphs; their entries are npc_mirror_omega_rows.h.
 UE_FACT_FN(kRowOmega, "npc_mirror_brain", L"kerfurOmega_C", L"ExecuteUbergraph_kerfurOmega", Declared);
@@ -96,6 +95,9 @@ UE_FACT_FN(kRowOmegaAsmodena, "npc_mirror_brain", L"kerfurOmega_asmodena_C",
 UE_FACT_FN(kRowOmegaCol, "npc_mirror_brain", L"kerfurOmega_col_C", L"ExecuteUbergraph_kerfurOmega_col", Declared);
 UE_FACT_FN(kRowOmegaColGamer, "npc_mirror_brain", L"kerfurOmega_col_gamer_C",
            L"ExecuteUbergraph_kerfurOmega_col_gamer", Declared);
+
+// rufus_C allows none: its BeginPlay sets the event, puts an overlay on this machine's screen, walks to this machine's
+// camera and starts the poll that grabs and hurts this machine's player; its damage bears a corpse and a big plush.
 
 // murderKerfur_C, the murder kerfur, a prop. Refused with the rest: BeginPlay (its pawn, timers and pathfinding), the
 // tick, the climb out, the attack, the stun, the overlaps and every timer's body.
@@ -463,6 +465,7 @@ constexpr MeshParent kGoreSlitherMesh{L"SpringArm"};
 constexpr MeshParent kGrayMesh{L"SpringArm"};
 constexpr MeshParent kScoutBallMesh{L"SpringArm"};
 constexpr const wchar_t* kScoutBallAnimClass = L"tentacleBall_prot_Skeleton_AnimBlueprint1_C";
+constexpr MeshParent kRufusMesh{L"SpringArm"};
 constexpr MeshParent kAntibreatherMesh{L"SpringArm", {1, 0, 1}};
 
 // [dev], for the drill alone: the per-viewer kicks left out for a twin whose own BeginPlay ran.
@@ -499,31 +502,6 @@ bool SetUpErie(void* actor, bool) {
     const bool turned = ue_wrap::creature_body::TurnMeshWithActor(actor);
     void* const food = ue_wrap::creature_body::ComponentOf(actor, L"cheesecube");
     return food && ue_wrap::engine::SetComponentVisible(food, false, false) && turned;
-}
-
-// The gamemode's list of every prop, which a prop's BeginPlay joins; -1 when it does not read.
-int32_t AllPropsCount() {
-    void* const gamemode = ue_wrap::world_singleton::Gamemode();
-    return gamemode ? ue_wrap::field_io::ArrayPropertyNum(gamemode, L"allProps") : -1;
-}
-
-// The murder kerfur is a prop. A spawned copy's own BeginPlay is refused whole, so its parent's, the prop's, is run for
-// it. A twin the client's save loaded ran its own: its theme, voice and roll are stopped, and `spikeMoved` is written
-// true.
-bool SetUpMurderfur(void* actor, bool adopted) {
-    if (!adopted) {
-        const int32_t before = AllPropsCount();
-        const bool ran = ue_wrap::creature_body::RunParentBeginPlay(actor);
-        UE_LOGI("npc_mirror_brain: murder kerfur copy, prop BeginPlay ran=%d, allProps %d -> %d", ran ? 1 : 0, before,
-                AllPropsCount());
-        return ran;
-    }
-    bool ran = true;
-    for (const wchar_t* sound : {L"murderfurThemePlaceholder", L"murderfurVoice_cue", L"roll"}) {
-        void* const audio = ue_wrap::creature_body::ComponentOf(actor, sound);
-        ran = audio && ue_wrap::component_calls::SetActive(audio, false, false) && ran;
-    }
-    return ue_wrap::field_io::WriteBoolProperty(actor, L"spikeMoved", true) && ran;
 }
 
 // wisp_b's BeginPlay, refused on a mirror, leaves the body dark until it lands. An adopted twin ran its own, and
@@ -653,8 +631,9 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_ArirSlapper, &kRowSlapper, nullptr, 0, nullptr, 0, &SetUpArirFollower, true, nullptr},
     {P::name::NpcClass_ArirGunStealer, &kRowGunStealer, kArirGunStealer, std::size(kArirGunStealer), nullptr, 0,
      &SetUpGunStealer, true, nullptr},
-    {P::name::PropClass_MurderKerfur, &kRowMurderfur, kMurderfur, std::size(kMurderfur), nullptr, 0, &SetUpMurderfur,
-     false, nullptr, false, kMurderfurLooks, std::size(kMurderfurLooks)},
+    {P::name::NpcClass_Rufus, &kRowRufus, nullptr, 0, nullptr, 0, nullptr, false, nullptr, false, nullptr, 0, kRufusMesh},
+    {P::name::PropClass_MurderKerfur, &kRowMurderfur, kMurderfur, std::size(kMurderfur), nullptr, 0,
+     &coop::npc_mirror_murderfur::SetUp, false, nullptr, false, kMurderfurLooks, std::size(kMurderfurLooks)},
     {P::name::NpcClass_GrayTest, nullptr, nullptr, 0, nullptr, 0, &SetUpGray, false, &ArmPresentation, false, nullptr, 0,
      kGrayMesh},
     {P::name::NpcClass_TentacleBall, nullptr, nullptr, 0, nullptr, 0, &SetUpScoutBall, false, &ArmPresentation, false,

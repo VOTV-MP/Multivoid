@@ -3,6 +3,7 @@
 #include "coop/creatures/served_player.h"
 
 #include "coop/creatures/family_prop.h"  // HostEidOf: the murder kerfur, a creature on the prop lanes
+#include "coop/creatures/rufus_hunt.h"   // IsRufus
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
@@ -133,6 +134,9 @@ sg::Verdict OnMainPlayerPre(const sg::Call& c) {
     if (ue_wrap::ambient_creature::IsWalker(c.callerObject) ||
         coop::family_prop::HostEidOf(c.callerObject) != coop::element::kInvalidId) {
         if (!pawn) return sg::Verdict::Run;
+    } else if (coop::rufus_hunt::IsRufus(c.callerObject)) {
+        // Every read of a Rufus's is answered, with nobody while that body is absent: it may be holding the guest, and the
+        // host's own player would be hurt in its place.
     } else if (!K::IsInsertPlayerRead(c.callerFunction, c.callerLocals, out)) {
         return sg::Verdict::Run;
     }

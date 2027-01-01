@@ -158,6 +158,7 @@
 #include "coop/dev/inventory_pickup_drill.h"  // dev drill: a client pockets three things and rejoins with them
 #include "coop/dev/kerfur_colour_drill.h"  // [dev] a guest sees the host's coloured kerfur and Omega
 #include "coop/dev/break_blast_drill.h"  // [dev] a guest breaks props that blast
+#include "coop/dev/goose_drill.h"  // [dev] a guest breaks a goose plush
 #include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
 #include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
 #include "coop/dev/atv_wash_drill.h"  // [dev] a wash of an ATV reaches every player
@@ -509,6 +510,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::skin_rig_drill::Tick();  // [dev] the skin rig drill (a latched read when off)
     coop::dev::server_drill::Tick(&session);  // [dev] the server break drill (two short string compares when off)
     coop::dev::camera_drill::Tick(&session);  // [dev] the camera re-stick drill (a latched bool read when off)
+    coop::dev::goose_drill::Tick(&session);  // [dev] the goose drill (a latched bool read when off)
     coop::dev::break_blast_drill::Tick(&session);  // [dev] the break blast drill (a latched bool read when off)
     coop::dev::charger_drill::Tick(&session);  // [dev] the battery charger drill (a latched bool read when off)
     coop::dev::ask_stuck_drill::Tick(&session);  // [dev] the ask-stuck drill (a latched read when off)

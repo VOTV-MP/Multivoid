@@ -112,6 +112,8 @@ inline constexpr const wchar_t* NpcClass_Deer         = L"deer_C";
 inline constexpr const wchar_t* NpcClass_WalkingTree  = L"walkingTree_C";
 inline constexpr const wchar_t* NpcClass_Kavotia      = L"kavotia_C";       // the Hole Repair's guards (coop/world/hole_sync)
 inline constexpr const wchar_t* NpcClass_ErieLive     = L"eriePlushLive_C";  // its evil and good forms are its subclasses
+// The Rufus of a broken goose plush; the big one (thiccfus_C) is its subclass and runs its graph.
+inline constexpr const wchar_t* NpcClass_Rufus        = L"rufus_C";
 // A prop that walks and hunts (the murder kerfur): a creature family on the prop lanes, its copy's brain off.
 inline constexpr const wchar_t* PropClass_MurderKerfur = L"murderKerfur_C";
 
@@ -150,6 +152,7 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_WalkingTree,
     NpcClass_Kavotia,
     NpcClass_ErieLive,          // the living Erie, born of an Erie hold or a plush; the host's
+    NpcClass_Rufus,             // born of a broken goose plush or the SAT console; the host's
 };
 inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcAllowlist[0]);
 

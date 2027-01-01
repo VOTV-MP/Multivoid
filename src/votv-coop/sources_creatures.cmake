@@ -31,10 +31,12 @@ set(VOTVCOOP_CREATURES_SOURCES
     src/coop/creatures/npc_mirror.cpp
     src/coop/creatures/npc_mirror_brain.cpp
     src/coop/creatures/npc_mirror_families.cpp
+    src/coop/creatures/npc_mirror_murderfur.cpp
     src/coop/creatures/npc_mirror_omega.cpp
     src/coop/creatures/family_prop.cpp
     src/coop/creatures/murderfur_host.cpp
     src/coop/creatures/murderfur_hunt.cpp
+    src/coop/creatures/rufus_hunt.cpp
     src/coop/creatures/murderfur_target.cpp
     src/coop/creatures/murderfur_target_selftest.cpp
     src/coop/creatures/walker_brain.cpp
