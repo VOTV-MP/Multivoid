@@ -1,20 +1,25 @@
 // harness/autotest/autotest_grabintent.cpp -- the synthetic grab-intent test
 // (VOTVCOOP_RUN_GRAB_INTENT_TEST=1): a client drives the trash carry round trip through the game's
 // own E-press, and both logs carry the verdict (the trashcarry driver reads them).
-// VOTVCOOP_GRAB_INTENT_HARD_THROW=1 adds a second leg, a throw up and away, and the client samples
-// what its own mirror of the clump does in the air.
+// VOTVCOOP_GRAB_INTENT_HARD_THROW=1 adds a second leg, a throw up and away by the fire key: that press must ask the host
+// for the throw and not run the game's own fire too ("rig: VERDICT clump_fire"), and the client samples what its own
+// mirror of the clump does in the air.
 
 #include "harness/autotest.h"
 
 #include "coop/dev/director/director.h"   // PickReachablePile, AddWalkToProcesses
 #include "coop/player/players_registry.h"
 #include "coop/props/remote_prop.h"
-#include "coop/props/trash_channel.h"        // ClientCarryEid (the fall leg reads the carry toggle)
-#include "coop/props/trash_collect_sync.h"   // DebugSendGrabIntent, DebugSendThrowIntent, DebugSendHardThrowIntent
+#include "coop/props/trash_channel.h"        // ClientCarryEid (the fire and fall legs read the carry toggle)
+#include "coop/props/trash_collect_sync.h"   // DebugSendGrabIntent, DebugSendThrowIntent
+#include "coop/session/join_progress.h"
+#include "coop/session/net_pump.h"            // HasAnnouncedWorldReady
+#include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
+#include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/engine/engine.h"
@@ -54,6 +59,80 @@ int RunGT(Fn&& body) {
     return done->load();
 }
 
+// Asks `holds` on the game thread four times a second until it is true. False when `seconds` passed first.
+template <class Fn>
+bool Await(int seconds, Fn holds) {
+    const ULONGLONG until = ::GetTickCount64() + static_cast<ULONGLONG>(seconds) * 1000;
+    while (::GetTickCount64() < until) {
+        if (RunGT([&](std::atomic<int>& d) { d.store(holds() ? 1 : 2); }) == 1) return true;
+        ::Sleep(250);
+    }
+    return false;
+}
+
+constexpr const wchar_t* kFirePress = L"InpActEvt_fire_K2Node_InputActionEvent_58";
+constexpr const wchar_t* kFireRelease = L"InpActEvt_fire_K2Node_InputActionEvent_59";
+
+// One edge of the fire key, as the game's input calls it. Game thread.
+bool FireEdge(void* player, const wchar_t* edge) {
+    void* const cls = R::FindClass(P::name::MainPlayerClass);
+    void* const fn = cls ? R::FindFunction(cls, edge) : nullptr;
+    if (!fn) return false;
+    std::vector<uint8_t> frame(static_cast<size_t>((std::max)(R::FunctionFrameSize(fn), 0)) + 1, 0u);
+    return R::CallFunction(player, fn, frame.data());
+}
+
+// `input_fire`, which the game's own fire raises on a press before anything else and lowers on the release: 1, 0, or -1
+// unread. Game thread.
+int FireRaised(void* player) {
+    const int32_t off = R::FindPropertyOffset(R::ClassOf(player), L"input_fire");
+    return off < 0 ? -1 : *(static_cast<const uint8_t*>(player) + off) != 0 ? 1 : 0;
+}
+
+// The fire leg: the clump `eid`, landed again, is taken and thrown up and away by the fire key. With nothing carried the
+// same press runs the game's own fire, which is asked first: a read that shows nothing there judges nothing.
+void ThrowByFireKey(void* player, uint32_t eid) {
+    using Outcome = coop::rig_verdict::Outcome;
+    constexpr const char* kTag = "clump_fire";
+    const auto carried = [] { return coop::trash_channel::ClientCarryEid(); };
+    int raised = -1, lowered = -1;
+    RunGT([&](std::atomic<int>& d) {
+        if (carried() == coop::element::kInvalidId && FireEdge(player, kFirePress)) raised = FireRaised(player);
+        FireEdge(player, kFireRelease);
+        lowered = FireRaised(player);
+        d.store(1);
+    });
+    if (raised != 1 || lowered != 0) {
+        coop::rig_verdict::Say(kTag, Outcome::Invalid, "with nothing carried the press read %d and its release %d, not 1 "
+                               "and 0", raised, lowered);
+        return;
+    }
+    RunGT([&](std::atomic<int>& d) { coop::trash_collect_sync::DebugSendGrabIntent(eid); d.store(1); });
+    if (!Await(20, [&] { return carried() == eid && coop::remote_prop::ResolveLiveActorByEid(eid); })) {
+        coop::rig_verdict::Say(kTag, Outcome::Invalid, "the clump eid=%u was not in the hand again", eid);
+        return;
+    }
+    RunGT([&](std::atomic<int>& d) {
+        ue_wrap::FRotator up = E::GetCameraRotation();
+        up.Pitch = 45.f;
+        E::SetControlRotation(E::GetController(player), up);
+        d.store(1);
+    });
+    ::Sleep(1000);   // the view camera follows the control rotation
+    bool pressed = false, carries = true;
+    RunGT([&](std::atomic<int>& d) {
+        pressed = FireEdge(player, kFirePress);
+        raised = FireRaised(player);
+        carries = carried() != coop::element::kInvalidId;
+        FireEdge(player, kFireRelease);
+        d.store(1);
+    });
+    if (!pressed) coop::rig_verdict::Say(kTag, Outcome::Invalid, "the fire press could not be called");
+    else if (carries) coop::rig_verdict::Say(kTag, Outcome::Fail, "the press asked for no throw of eid=%u", eid);
+    else if (raised != 0) coop::rig_verdict::Say(kTag, Outcome::Fail, "the press threw eid=%u and ran the game's own fire too", eid);
+    else coop::rig_verdict::Say(kTag, Outcome::Pass, "the press threw eid=%u and the game's own fire did not run", eid);
+}
+
 }  // namespace
 
 // The synthetic grab-intent test (VOTVCOOP_RUN_GRAB_INTENT_TEST=1). The client picks the nearest
@@ -71,9 +150,14 @@ void RunGrabIntentTest() {
     }
 
     // 1. Wait for the client to be in-world with its pile proxies expressed.
-    UE_LOGI("grab_intent_test: CLIENT -- waiting 70s for the join and the pile binds, then picking a "
-            "mirrored pile + sending GrabIntent");
-    ::Sleep(70000);
+    UE_LOGI("grab_intent_test: CLIENT -- waiting for the join to end, then picking a mirrored pile + sending GrabIntent");
+    if (!Await(300, [] {
+            return coop::players::Registry::Get().Local() && coop::net_pump::HasAnnouncedWorldReady() &&
+                   coop::join_progress::CurrentPhase() == coop::join_progress::Phase::Idle;
+        })) {
+        coop::rig_verdict::Say("clump_fire", coop::rig_verdict::Outcome::Invalid, "the client's join never ended");
+        return;
+    }
 
     struct Pick { void* player = nullptr; void* pile = nullptr; uint32_t eid = 0; ue_wrap::FVector pilePos{};
                   uint32_t farEid = 0; float farCm = 0.f; void* useFn = nullptr; int32_t useFrame = 0; };
@@ -83,9 +167,10 @@ void RunGrabIntentTest() {
             void* p = coop::players::Registry::Get().Local();
             if (!p || !R::IsLive(p) || !E::GetController(p)) {
                 UE_LOGW("grab_intent_test: no possessed local player"); d.store(2); return; }
-            // The pile the client can WALK to: the director's pick, by NavMesh route. The nearest
-            // pile in a straight line may sit behind a wall or on a shelf.
-            if (!coop::director::PickReachablePile(p, 0.f, 5000.f, *goal)) {
+            // The pile the client can WALK to: the director's pick, by NavMesh route, at any distance (a fresh game's
+            // players stand at the gate, far from every pile, and the walk is staged). The nearest pile in a straight
+            // line may sit behind a wall or on a shelf.
+            if (!coop::director::PickReachablePile(p, 0.f, 1.0e7f, *goal)) {
                 UE_LOGW("grab_intent_test: no nav-reachable mirrored pile"); d.store(2); return; }
             void* pile = goal->targetActor;
             coop::element::ElementId eid = coop::remote_prop::ResolveMirrorEidByActor(pile);
@@ -116,7 +201,10 @@ void RunGrabIntentTest() {
             UE_LOGI("grab_intent_test: picked pile=%p eid=%u pos=(%.0f,%.0f,%.0f) useFn=%p; far pile eid=%u at %.0f cm",
                     pile, pk->eid, pk->pilePos.X, pk->pilePos.Y, pk->pilePos.Z, fn, pk->farEid, pk->farCm);
             d.store(1);
-        }) != 1) { UE_LOGW("grab_intent_test: could not pick a pile -- aborting"); return; }
+        }) != 1) {
+        coop::rig_verdict::Say("clump_fire", coop::rig_verdict::Outcome::Invalid, "no pile could be picked");
+        return;
+    }
 
     // 1a. The refusal leg: a grab for a pile that is already far away, sent from where the client
     // stands. The host must refuse it for reach AND answer -- its DENIED line, then this client's
@@ -141,7 +229,8 @@ void RunGrabIntentTest() {
         coop::director::AddWalkToProcesses(mgr, *goal);
         mgr.Run(*goal, /*maxSeconds=*/225);
         if (!goal->reached) {
-            UE_LOGW("grab_intent_test: the walk did not reach the pile (%s) -- aborting", goal->failReason);
+            coop::rig_verdict::Say("clump_fire", coop::rig_verdict::Outcome::Invalid, "the walk did not reach the pile (%s)",
+                                   goal->failReason);
             return;
         }
     }
@@ -225,18 +314,8 @@ void RunGrabIntentTest() {
                            hardLen > 1 && hardBuf[0] == '1';
     if (hardThrow) {
         ::Sleep(4000);   // the drop lands and converts back to a pile
-        UE_LOGI("grab_intent_test: >>> HARD-THROW leg -- re-grab eid=%u, carry 2 s, throw up and away <<<", pk->eid);
-        RunGT([pk](std::atomic<int>& d) { coop::trash_collect_sync::DebugSendGrabIntent(pk->eid); d.store(1); });
-        ::Sleep(2000);
-        RunGT([pk](std::atomic<int>& d) {
-            const ue_wrap::FVector fwd = E::GetActorForwardVector(pk->player);
-            const float k = 0.7071f;   // 45 degrees up along the facing
-            const ue_wrap::FVector dir{ fwd.X * k, fwd.Y * k, k };
-            const bool sent = coop::trash_collect_sync::DebugSendHardThrowIntent(pk->eid, dir);
-            UE_LOGI("grab_intent_test: >>> HARD THROW eid=%u dir=(%.2f,%.2f,%.2f) sent=%d <<<",
-                    pk->eid, dir.X, dir.Y, dir.Z, sent ? 1 : 0);
-            d.store(1);
-        });
+        UE_LOGI("grab_intent_test: >>> HARD-THROW leg -- re-grab eid=%u, throw up and away by the fire key <<<", pk->eid);
+        ThrowByFireKey(pk->player, pk->eid);
     }
 
     // 6. The flight, SAMPLED on this client: what the mirror of the thrown clump does between the

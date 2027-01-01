@@ -59,8 +59,4 @@ bool DebugSendGrabIntent(uint32_t eid);
 // Game thread.
 bool DebugSendThrowIntent(uint32_t eid);
 
-// TEST-ONLY: the hard throw, the LMB shape: a ThrowIntent{eid, kHardThrow, dir} from THIS client,
-// so a drill can put a clump into a real arc. `dir` is the unit launch direction. Game thread.
-bool DebugSendHardThrowIntent(uint32_t eid, const ue_wrap::FVector& dir);
-
 }  // namespace coop::trash_collect_sync
