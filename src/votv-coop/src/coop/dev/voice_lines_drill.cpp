@@ -449,7 +449,7 @@ void TickClient(const coop::net::Session& session) {
     switch (g_step) {
     case Step::WaitVoice:
         if (VC::Enabled() && session.connected()) {
-            const coop::voice::SlotCounts c = VC::DrillCountsOf(0);
+            const coop::voice::ChannelCounts c = VC::DrillCountsOf(0);
             g_radioBase = c.radioFrames;
             g_otherBase = c.otherFrames;
             coop::dev::drill_chat::Say(kClientWatching);
@@ -459,7 +459,7 @@ void TickClient(const coop::net::Session& session) {
         }
         return;
     case Step::Watch: {
-        const coop::voice::SlotCounts c = VC::DrillCountsOf(0);
+        const coop::voice::ChannelCounts c = VC::DrillCountsOf(0);
         const bool radio = c.radioFrames != g_radioBase;
         std::wstring seen;
         const char* const missing = Missing({{RadioWords(0), VI::Icon::Radio}}, seen);

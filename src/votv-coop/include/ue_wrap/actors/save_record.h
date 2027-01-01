@@ -152,13 +152,14 @@ std::wstring ReadRecordKeyAt(const void* base);
 // Whether the live Fstruct_save at `base` is of the prop row `name` (its names[0][0]), compared without making a string.
 bool RecordNameIs(const void* base, const reflection::FName& name);
 
-// One float or int of the live record at `base`, at floats[outer][first] or ints[outer][first], written into the array's own
-// buffer: no allocation, and the record's other fields stay as they are. False, having written nothing, when the group or the
-// element is not there.
+// One float, int or bool of the live record at `base`, at floats[outer][first], ints[outer][first] or bools[outer][first],
+// written into the array's own buffer: no allocation, and the record's other fields stay as they are. False, having written
+// nothing, when the group or the element is not there.
 bool WriteFloatAt(void* base, size_t outer, size_t first, float value);
 // The float WriteFloatAt would write. False, `value` untouched, when the element is not there.
 bool ReadFloatAt(const void* base, size_t outer, size_t first, float& value);
 bool WriteIntAt(void* base, size_t outer, size_t first, int32_t value);
+bool WriteBoolAt(void* base, size_t outer, size_t first, bool value);
 
 // ---- The record codec ------------------------------------------------------------------------
 

@@ -91,7 +91,7 @@ constexpr Site kSites[] = {
     {"ATV wheel", L"prop_atvWheel_C", L"ATV_C", &SpawnWheel},
 };
 
-// The module bytes the desk and ATV refunds name through the game's own byte-to-class function.
+// The module bytes the desk's unplug and the ATV refunds name through the game's own byte-to-class function.
 constexpr int kModuleBytes = 64;
 
 struct Result {
@@ -103,7 +103,7 @@ struct Result {
     int moduleLostByte = -1;    // a byte the desk takes whose class does not read
 };
 
-// The module classes as a refund of a module would find them: every byte the desk takes must map to a class.
+// The module classes as a spawn of a module by its byte finds them: every byte the desk takes must map to a class.
 void MeasureModules(Result& out) {
     if (!ue_wrap::phys_mods::EnsureResolved()) {
         UE_LOGW("item-spawn: modules: the module table does not resolve here -- not measured");

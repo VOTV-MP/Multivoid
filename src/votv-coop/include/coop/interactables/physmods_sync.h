@@ -1,18 +1,14 @@
-// coop/interactables/physmods_sync.h -- the desk PHYSICAL-MODULES array sync (PhysModsState).
+// coop/interactables/physmods_sync.h -- the PHYSICAL MODULES of the desk and of its radar panel (PhysModsState): the
+// host takes the module that is used.
 //
-// Slot ops over a host-canonical array of 12 slots. The desk takes two modules of one type
-// (isModuleAllowed is a list of types, not a duplicate check), so an op names its slot as well as its
-// module. DETECT is at the verbs: the desk's two bodies that edit the array from play, plugInModule and
-// actionOptionIndex (the E press, whose unplug empties a slot), are watched at the script gate, and each
-// sends what its body changed; the save load's setData is not an edit, so a joiner's own load sends
-// nothing. The OPS are plug{slot, byte} and unplug{slot, byte}, peer to host and host-terminal: the HOST
-// applies to ITS array, runs updPhysMods, then broadcasts the FULL canonical array, and every peer -- the
-// presser included -- adopts wholesale and re-runs updPhysMods, idempotent as a pure function of the
-// array. A DENY goes back to the author of an op that lost a race, with the canonical array after it: a
-// PLUG into a slot taken first is refunded by a host respawn at the desk, and an UNPLUG of a slot emptied
-// first destroys the author's hand ghost, or sweeps its untracked actors of that byte when the module was
-// already dropped. The module props ride the destroy seam and the birth watchers. JOIN: the save transfer
-// seeds the array; the host ships the canonical array in connect-replay, which parks a pre-desk joiner.
+// The slots' arrays are the host's. A client's game writes nothing: at the script gate its own plug call and E
+// press are cancelled and asked of the host, naming the module's prop for a plug and the slot with its type for an
+// unplug. The host checks the ask, fills the slot and ends that very prop in one step, or empties the slot, makes
+// the module once and gives it to that hand. The host's own edits run in the game, and at their verbs' exit the
+// canonical array goes to every client, which adopts it, re-runs the panels' consumers and plays the slot's sound. The
+// wire numbers the desk's twelve slots and then the radar's four (physmods_panels.h).
+// The save load's setData is not an edit. A joiner gets the canonical array in the connect replay; a module not
+// plugged is a prop like any other. The client's half is physmods_ask.cpp, the host's judge physmods_judge.cpp.
 
 #pragma once
 
@@ -26,7 +22,8 @@ namespace coop::physmods_sync {
 
 void Install(coop::net::Session* session);
 
-// Per-net-pump: applies a canonical that arrived before the desk resolved, once it has.
+// Per net pump: the host's queued asks, a client's just-emptied slots, and a canonical that arrived before the
+// desk resolved.
 void Tick();
 
 // PhysModsState from the wire (router: event_dispatch_signal.cpp).
@@ -35,14 +32,19 @@ void OnPhysMods(const coop::net::PhysModsStatePayload& p, uint8_t senderSlot);
 // HOST: ship the canonical array to a joiner (connect replay).
 void QueueConnectBroadcastForSlot(int slot);
 
-// How many canonical arrays this peer has written into its desk: the host applies an op and then
-// broadcasts, so a client counting past its own ops knows the host applied them. Game thread.
-uint64_t CanonicalsAdopted();
+// Is `cls` a module class that no panel's slots take? Such a module is still born in a client's hand by its own
+// game, so the drop lane's birth row keeps it. Game thread.
+bool IsUnpanelledModuleClass(void* cls);
 
-// HOST consult from the ReelEjectIntent birth author: reap a module birth that matches a
-// fresh unplug-deny for this sender, which makes it the ghost of a drop that raced the
-// deny. True = refuse.
-bool HostShouldReapModuleBirth(uint8_t senderSlot, void* moduleClass);
+namespace dev {   // the module drill reads these; counted always
+// The canonical arrays written into this peer's desk.
+uint64_t CanonicalsAdopted();
+// The calls of a panel's plug function that reached this peer on wire slot `slot`, whatever was answered to them.
+uint32_t PlugCalls(int slot);
+}  // namespace dev
+
+// CLIENT: the asks and held slots of the world left behind go.
+void OnClientWorldReady();
 
 // Full state reset. Wired into the subsystems teardown fanout.
 void OnDisconnect();

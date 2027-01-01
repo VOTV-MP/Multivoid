@@ -5,6 +5,7 @@
 
 #include "prop_act_fire_ask_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/building/laid_candle.h"  // a laid candle is a building piece
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
@@ -52,8 +53,11 @@ UE_FACT_FN(kRowFlare, "prop_act_fire_ask", L"prop_flare_C",
 // cancelled by prop_act_curio (the drops and their ignite are the host's), so this row sees the host's ticks and the client's
 // non-shared copy (the sauce in its own hand), whose ignite is the one asked of the host.
 UE_FACT_FN(kRowSauce, "prop_act_fire_ask", L"prop_sauce_C", L"ReceiveTick", Declared);
+// A laid candle's other light verb: the lighter's, and that of a flame standing beside it (another candle's tick).
+UE_FACT_FN(kRowCandleAttempt, "prop_act_fire_ask", L"candle_C", L"attemptIgnite", Declared);
 
 constexpr int kTagIgnite = 0x53524947;  // 'SRIG'
+constexpr int kTagCandle = 0x50464108;  // 'PFA' 8
 // The tool tags, one per detail::kTools entry in order: 'PFA' 1..6.
 constexpr int kToolTags[detail::kToolCount] = {0x50464101, 0x50464102, 0x50464103, 0x50464104, 0x50464105, 0x50464106};
 
@@ -118,6 +122,14 @@ bool AskOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::fire_ask_off);
     return s;
 }
+
+// The red of the roll drill's candle arm (the CLIENT): never set. A laid candle is not taken as the host's, so its light runs on
+// this client's copy alone and the drill must say FAIL.
+bool CandleOff() {
+    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::candle_ask_off);
+    return s;
+}
+bool LaidCandle(void* actor) { return !CandleOff() && coop::laid_candle::IsPiece(actor); }
 
 // The tool the local player's own verb is running on: the body is active on this thread and its object is the
 // engine's hold (the hand actor), not the announce latch.
@@ -199,6 +211,12 @@ sg::Verdict OnIgnitePre(const sg::Call& c) {
     return AskLight(c, 1, coop::salt_rocket_ignite::IsRocket(c.object)) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }
 
+// A laid candle's `attemptIgnite`, by the same rule. The salt rocket's is salt_rocket_ignite's.
+sg::Verdict OnCandleAttemptPre(const sg::Call& c) {
+    if (!coop::spawn_authority::IsActiveClientSession()) return sg::Verdict::Run;
+    return AskLight(c, 0, /*always=*/false) ? sg::Verdict::Cancel : sg::Verdict::Run;
+}
+
 struct WatchDef {
     const ue_wrap::facts::Function* row;
     int tag;
@@ -206,6 +224,7 @@ struct WatchDef {
 };
 constexpr WatchDef kWatches[] = {
     {&kRowIgnite, kTagIgnite, &OnIgnitePre},
+    {&kRowCandleAttempt, kTagCandle, &OnCandleAttemptPre},
     {&kRowLighter, kToolTags[0], &OnToolPre},
     {&kRowTorch, kToolTags[1], &OnToolPre},
     {&kRowFlamethrower, kToolTags[2], &OnToolPre},
@@ -274,7 +293,8 @@ void TickClient() {
             continue;
         }
         coop::net::PropIgniteIntentPayload p{};
-        const std::wstring key = ue_wrap::prop::GetInteractableKeyString(target);
+        // A laid candle is named by its building row alone: its save key is no prop's.
+        const std::wstring key = LaidCandle(target) ? std::wstring{} : ue_wrap::prop::GetInteractableKeyString(target);
         if (!key.empty() && key != L"None") coop::net::WireKeyFromString(key, p.key);
         p.elementId = static_cast<uint32_t>(eid);
         p.verb = h.verb;
@@ -347,8 +367,11 @@ Counters GetCounters() { return g_counters; }
 bool AskLight(const sg::Call& c, uint8_t verb, bool always) {
     if (coop::prop_act_fire::Applying()) return false;   // the fire aspect lighting a copy of the host's burning prop
     if (!coop::spawn_authority::IsActiveClientSession()) return false;
-    if (!always && !coop::prop_act_fire::IsPropElement(c.object)) return false;
+    const bool candle = !always && LaidCandle(c.object);
+    if (!always && !candle && !coop::prop_act_fire::IsPropElement(c.object)) return false;
     const uint8_t tool = RunningTool();
+    // A flame beside a burning candle only holds its time up, on every machine alike: nothing to ask or refuse.
+    if (candle && tool == kNoTool && coop::laid_candle::TimeOf(c.object) > 0.f) return false;
     // The lighter calls both verbs, every other tool only ignite.
     if (tool != kNoTool && (verb == 1 || detail::kTools[tool].attempts)) {
         PushPending(c.object, verb, tool);

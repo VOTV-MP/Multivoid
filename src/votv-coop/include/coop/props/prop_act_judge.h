@@ -27,6 +27,10 @@ inline constexpr float kActReachUU = 200.0f;
 bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::PropActRequestPayload& req,
                 coop::prop_act_host::internal::ActInputs& in, void*& actor, float& dist, float& allowed);
 
+// The same reach asked by itself, for a press judged by a lane of its own: whether `slot`'s body, at its last-synced
+// place, reaches `actor`.
+bool InReach(coop::net::Session& session, uint8_t slot, void* actor);
+
 // One ask of `slot`'s budget for `family` (its Family::budget): false when the slot is past it, or the byte is no registered
 // family's. A family whose budget is {} (burst and rate zero) charges nothing: true, by contract. A family's judge charges it
 // where its own conditions say an ask costs one.

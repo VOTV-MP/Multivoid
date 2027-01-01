@@ -43,7 +43,7 @@ enum class Step { Wait, HostSilent, Bare, Take, Far, Off, On, Halfway, Past, Bes
 Step                    g_step = Step::Wait;
 ULONGLONG               g_start = 0;
 bool                    g_based = false;
-coop::voice::SlotCounts g_base;
+coop::voice::ChannelCounts g_base;
 
 const std::string& Mode() {
     static const std::string mode = coop::config::ResolveEnum(::coop::config_registry::rows::walkie_pair_drill);
@@ -60,7 +60,7 @@ bool Take() { return drill_hand::TakeIntoHandNow(L"walkie", L"prop_C", nullptr, 
 // The host's voice since this leg began, every frame in the wanted mode; true once a second of it is in.
 bool Heard(bool onAir, bool radio, const char* leg) {
     if (WK::OnAir() != onAir) return false;   // this player's own walkie-talkie is not read yet
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(0);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(0);
     if (!g_based) {
         g_base = c;
         g_based = true;

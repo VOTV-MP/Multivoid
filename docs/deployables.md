@@ -4,7 +4,7 @@
 
 The tools that leave a persistent actor behind (the grappling hook and rope, the garden hose, the nail
 gun, the wall builder), timed explosives, the fishing rod and the physgun, each reverse-engineered with
-a design. The hook, the rope and the garden hose are built; the rest are not. A prop a hook drags is the props page's
+a design. The hook, the rope, the garden hose, the nails and the walls are built; the rest are not. A prop a hook drags is the props page's
 driven-prop channel ([props.md](props.md)).
 
 ## How it works
@@ -99,6 +99,18 @@ answered, its copy the host's again) with red_judge (the host's judge off); join
 its ready edge, takes up the hose the save carries and lays a new one; the rejoined client must be laid the new hose, tied,
 and told the first gone) with red_join (the set is withheld).
 
+A guest's own tool never builds on its machine. The wall builder's `addWall`, and the `nailNail` or `attach` of a nail
+the guest's hand nail, pin, nailgun or hammer has just spawned (told by the calling object, so the nails an event makes are
+left alone), are cancelled at the script gate and asked of the host (`coop/building/build_place`). The host checks that the
+sender lives, is in reach and holds the tool, or put it away in the last ten seconds, since a nailgun's nail lands later;
+it takes what the piece is made of from the tool's class, a hand nail's kind with it, while which nail a nailgun or a
+hammer drives is the guest's word, one of the game's nail classes. It makes the piece with the game's own bodies, and
+tells it to everyone as any piece of its own. A refused hand, gun or hammer nail, one that struck nothing or one
+in a thing that a hand holds among them, comes back to the sender's inventory with a line, and the host drops no loose nail
+[?]; a thing a guest has set moving, as its nailgun's own shot does, becomes the host's with the nail in it. A wallfixer's stroke and the builder's run and press on an
+unfinished wall are the same ask on a standing piece (`coop/building/wall_act`, a family of the prop acts). `[V]` on the
+rig by `build_place_drill`.
+
 ## Who owns what
 
 | State | Owner | Shape |
@@ -108,6 +120,7 @@ and told the first gone) with red_join (the set is withheld).
 | a hook's tie, the physics constraint | the host | a client breaks every tie a hook builds on it; the host builds a client's tie on its mirror of that hook |
 | an anchored hook taken back with the use key | the host | a client's pickup is asked of the host by the hook's save key; the taker's copy runs the game's pickup once the host has taken its hook away |
 | a garden hose being laid | the peer whose player lays it | not sent until it is finished |
+| a wall or a nail, whoever built it | the host | a guest's tool asks; the host makes the piece and its state reaches every peer (`BuildingState`) |
 | a finished garden hose, its points and its two ends | the host | the hose's own save record; a client's change is a route the host checks |
 
 ## Wire messages
@@ -119,6 +132,8 @@ and told the first gone) with red_join (the set is withheld).
 | `HookAnchorCommit` | a client to the host | the anchored hook's own save record, chunked |
 | `HookAnchored` | the host to all | an anchored hook exists, as the same record |
 | `HookRetrieve` | a client to the host (op 0); the host to all (op 1) | an anchored hook's save key: a client's pickup of it; or that it is gone, however it ended, and whose pickup it was |
+| `BuildPlaceAsk` | a client to the host | a wall or a nail its own tool placed: the verb, the place, the wall's shape or which nail |
+| `BuildPlaceRefused` | the host to that client | why its ask made nothing, and the ask's verb and nail |
 | `GroundHoseState` | the host to all | a finished hose's own record, or its key when it went; chunked |
 | `GroundHoseIntent` | a client to the host | a hose its player finished or changed, as its record, or took up; chunked |
 
@@ -134,7 +149,8 @@ built reach a joiner only through the save.
 
 | Limit | Evidence |
 |---|---|
-| The deployables other than the hook, the rope and the garden hose (nail gun, wall builder, explosives, fishing rod, physgun) are not synced; a nail or a wall placed by one peer reaches the others only through the save at their next join | `[V]` no lane under `coop/props` catches them |
+| The deployables other than the hook, the rope, the garden hose, the nails and the walls (explosives, fishing rod, physgun) are not synced | `[V]` no lane under `coop/props` catches them |
+| A stroke of concrete the host refuses goes back into its tool while that tool is held or in the inventory, and else is lost [?]; which nail a nailgun or a hammer spends is the guest's word, and a cheat wallfixer changes no wall on a guest | `[V]` `coop/building/build_place`, `coop/building/wall_act` |
 | A hook whose save key the wire cannot carry (over 31 characters), or that has none, is not taken on a client: the press is refused there. The lane's hooks carry 23; the game's own keys and the level's hook were not measured | `[?]` `coop/items/hook_retrieve` |
 | A garden hose reaches the others only once it is finished: while one player lays it, the others see the faucet without it. A sprinkler a hose ties is made static by the coil on the laying peer only | `[V]` `coop/world/ground_hose_sync` sends no laying hose; `prop_sprinkler_C`'s `connectHose` calls `setPropProps`, which the lane does not replay |
 | The drill lays hoses by their records and runs the cut by the hose's own `detachSprinkler`; a hose walked out with a coil, and a cut by grabbing the sprinkler, are not driven on the rig | `[?]` `harness/autotest/autotest_ground_hose.cpp` |
@@ -149,4 +165,5 @@ built reach a joiner only through the save.
 | the tie, host-only | `coop/items/hook_constraint` |
 | the props a tie claims for the driven-prop channel | `coop/items/hook_prop_claim` |
 | an anchored hook taken back with the use key | `coop/items/hook_retrieve` |
+| a guest's walls and nails | `coop/building/build_place`; a guest's act on a standing wall `coop/building/wall_act` |
 | the garden hose lane | `coop/world/ground_hose_sync`; the hose, its faucet and sprinkler `ue_wrap/actors/ground_hose` |

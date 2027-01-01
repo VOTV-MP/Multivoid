@@ -72,6 +72,49 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     detail::ClearHostReverseMap();
 }
 
+namespace {
+
+enum class Sent { Yes, Unbound, Unread, Failed };
+
+// The spawn of one tracked element (its class and current transform) to one client.
+Sent SendSpawn(coop::net::Session& s, int peerSlot, coop::element::WorldActor* el) {
+    void* actor = el->GetActor();
+    if (!actor || !el->HoldsLive(actor)) return Sent::Unbound;
+    // A row at the origin or at a zero facing would misplace the joiner's mirror: an actor whose
+    // location or rotation cannot be read is left out, named and counted.
+    ue_wrap::FVector loc{};
+    ue_wrap::FRotator rot{};
+    if (!E::TryGetActorLocation(actor, loc) || !E::TryGetActorRotation(actor, rot)) {
+        UE_LOGW("world-actor: connect-snapshot -- WA eid=%u left out for slot %d, its location or rotation "
+                "could not be read", static_cast<unsigned>(el->GetId()), peerSlot);
+        return Sent::Unread;
+    }
+    coop::net::WorldActorSpawnPayload p{};
+    const std::string& tn = el->GetTypeName();
+    p.className.len = 0;
+    for (size_t i = 0; i < tn.size() && i < 63; ++i)
+        p.className.data[p.className.len++] = tn[i];
+    p.elementId = static_cast<uint32_t>(el->GetId());
+    const auto scl = E::GetActorScale3D(actor);  // the piramid is scale 2
+    p.locX = loc.X; p.locY = loc.Y; p.locZ = loc.Z;
+    p.rotPitch = rot.Pitch; p.rotYaw = rot.Yaw; p.rotRoll = rot.Roll;
+    p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
+    detail::FillBirthBlob(p, R::ClassOf(actor), actor);
+    // The late-join half of the birth instrument: without it this leg printed on the client
+    // only, and a joiner's coins had no host-side value to pair against.
+    if (coop::coingun_sync::IsCoinClass(R::ClassOf(actor))) {
+        int32_t pts = -1;
+        std::wstring mat;
+        coop::coingun_sync::DescribeCoin(actor, pts, mat);
+        UE_LOGI("world-actor[host snapshot]: baocoin_C eid=%u birthLen=%u points=%d mat='%ls' "
+                "-> slot %d", p.elementId, p.birthLen, pts,
+                mat.empty() ? L"<unresolved>" : mat.c_str(), peerSlot);
+    }
+    return s.SendReliableToSlot(peerSlot, coop::net::ReliableKind::WorldActorSpawn, &p, sizeof(p)) ? Sent::Yes : Sent::Failed;
+}
+
+}  // namespace
+
 void QueueConnectBroadcastForSlot(int peerSlot) {
     // Host only: re-send the spawn (class and current transform) for every already-spawned WA to a
     // freshly connected client, so a joiner mirrors actors that spawned before it joined. The
@@ -85,46 +128,24 @@ void QueueConnectBroadcastForSlot(int peerSlot) {
     int sent = 0, unbound = 0, unread = 0;
     for (coop::element::WorldActor* el : elems) {
         if (!el) continue;
-        void* actor = el->GetActor();
-        if (!actor || !el->HoldsLive(actor)) { ++unbound; continue; }
-        // A row at the origin or at a zero facing would misplace the joiner's mirror: an actor whose
-        // location or rotation cannot be read is left out, named and counted.
-        ue_wrap::FVector loc{};
-        ue_wrap::FRotator rot{};
-        if (!E::TryGetActorLocation(actor, loc) || !E::TryGetActorRotation(actor, rot)) {
-            UE_LOGW("world-actor: connect-snapshot -- WA eid=%u left out for slot %d, its location or rotation "
-                    "could not be read", static_cast<unsigned>(el->GetId()), peerSlot);
-            ++unread;
-            continue;
+        switch (SendSpawn(*s, peerSlot, el)) {
+        case Sent::Yes:     ++sent; break;
+        case Sent::Unbound: ++unbound; break;
+        case Sent::Unread:  ++unread; break;
+        case Sent::Failed:  break;
         }
-        coop::net::WorldActorSpawnPayload p{};
-        const std::string& tn = el->GetTypeName();
-        p.className.len = 0;
-        for (size_t i = 0; i < tn.size() && i < 63; ++i)
-            p.className.data[p.className.len++] = tn[i];
-        p.elementId = static_cast<uint32_t>(el->GetId());
-        const auto scl = E::GetActorScale3D(actor);  // the piramid is scale 2
-        p.locX = loc.X; p.locY = loc.Y; p.locZ = loc.Z;
-        p.rotPitch = rot.Pitch; p.rotYaw = rot.Yaw; p.rotRoll = rot.Roll;
-        p.scaleX = scl.X; p.scaleY = scl.Y; p.scaleZ = scl.Z;
-        detail::FillBirthBlob(p, R::ClassOf(actor), actor);
-        // The late-join half of the birth instrument: without it this leg printed on the client
-        // only, and a joiner's coins had no host-side value to pair against.
-        if (coop::coingun_sync::IsCoinClass(R::ClassOf(actor))) {
-            int32_t pts = -1;
-            std::wstring mat;
-            coop::coingun_sync::DescribeCoin(actor, pts, mat);
-            UE_LOGI("world-actor[host snapshot]: baocoin_C eid=%u birthLen=%u points=%d mat='%ls' "
-                    "-> slot %d", p.elementId, p.birthLen, pts,
-                    mat.empty() ? L"<unresolved>" : mat.c_str(), peerSlot);
-        }
-        if (s->SendReliableToSlot(peerSlot, coop::net::ReliableKind::WorldActorSpawn, &p, sizeof(p)))
-            ++sent;
     }
     if (sent > 0 || unbound > 0 || unread > 0)
         UE_LOGI("world-actor: connect-snapshot -- sent %d existing WA(s) to slot %d (%zu element(s), "
                 "%d unbound-skipped, %d unread-skipped)", sent, peerSlot, elems.size(), unbound, unread);
     coop::dev::wa_keep_drill::NoteConnectSnapshot(peerSlot, sent, elems.size());  // [dev] the keep drill's host verdict point
+}
+
+bool SendBirthToSlot(unsigned int eid, int peerSlot) {
+    auto* s = detail::Session();
+    if (!s || s->role() != coop::net::Role::Host || peerSlot < 1) return false;
+    coop::element::WorldActor* const el = WaMirrors().Get(eid);
+    return el && !el->IsMirror() && SendSpawn(*s, peerSlot, el) == Sent::Yes;
 }
 
 namespace {

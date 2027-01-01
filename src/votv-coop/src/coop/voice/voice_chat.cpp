@@ -2,20 +2,22 @@
 
 #include "coop/voice/voice_chat.h"
 
+#include "coop/dev/toy_voice_drill.h"
 #include "coop/input/key_token.h"
-#include "coop/interactables/atv_sync.h"
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
-#include "coop/player/hand_carry.h"
 #include "coop/player/level_visit.h"
 #include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
-#include "coop/props/remote_prop.h"
 #include "coop/session/join_progress.h"  // Active: the join's cover is up
 #include "coop/voice/jam.h"
+#include "coop/voice/toy_stands.h"
+#include "coop/voice/toy_voice_client.h"
+#include "coop/voice/toy_voice_host.h"
 #include "coop/voice/voice_capture.h"
+#include "coop/voice/voice_channel.h"
 #include "coop/voice/voice_engine_play.h"
 #include "coop/voice/voice_keys.h"
+#include "coop/voice/voice_places.h"
 #include "coop/voice/voice_playback.h"
 #include "coop/voice/voice_gain.h"
 #include "coop/voice/voice_walls.h"
@@ -23,16 +25,13 @@
 
 #include "coop/config/config.h"
 
-#include "ue_wrap/engine/engine.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
-#include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/game_mix_tap.h"
 #include "ue_wrap/core/log.h"
 
 #include "l10n/l10n.h"
 
 #include <atomic>
 #include <chrono>
-#include <cmath>
 #include <cstring>
 #include <string>
 
@@ -101,7 +100,7 @@ void NotifyLocalMic() {
 void PollTalkingEdges() {
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         bool whisper = false;
-        const bool talking = g_playback.IsTalking(slot, &whisper);
+        const bool talking = g_playback.IsTalking(coop::voice::MouthOf(slot), &whisper);
         if (talking == g_lastTalking[slot] && whisper == g_lastWhispering[slot]) continue;
         g_lastTalking[slot] = talking;
         g_lastWhispering[slot] = whisper;
@@ -112,8 +111,13 @@ void PollTalkingEdges() {
 bool g_captureOk = false;
 bool g_playbackOk = false;
 bool g_drillNoMic = false;      // [dev] DrillNoMicrophone
+std::function<void(int16_t* frame)> g_drillSource;  // [dev] DrillCaptureSource
 bool g_noMicSaid = false;       // once per run of the game: a player with no microphone knows it after the first line
 bool g_noOutputSaid = false;    // once per run of the game, the same for a sound output that did not open
+// The echo filter's two, game thread: whether StartDevices found the filter wanted, and whether the capture's reference, the
+// game's mix (ue_wrap/engine/game_mix_tap), is held.
+bool g_echoWanted = false;
+bool g_mixHeld = false;
 std::atomic<bool> g_restartRequested{false};
 // voice.through_game changed (its subscriber raises it); the next Tick in a session switches the output on the game thread.
 std::atomic<bool> g_throughGameChanged{false};
@@ -141,6 +145,36 @@ void ToggleMuteByKey() {
     g_capture.SetMuted(!g_capture.Muted());
 }
 
+// The host's own copy of a toy's state; a guest's comes by the dispatch.
+void OnOwnToyState(const coop::net::ToyVoiceStatePayload& state) {
+    coop::voice::toy::client::OnState(state);
+    coop::dev::toy_voice_drill::OnState(state);  // [dev] a latched read when off
+}
+
+// Whether the capture makes its own signal and opens no device: the developer's test tone, and the echo and toy voice drills
+// on every peer.
+bool NoDeviceCapture() {
+    return CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone) ||
+           CFG::ResolveFlag(coop::config_registry::rows::echo_drill) ||
+           CFG::ResolveFlag(coop::config_registry::rows::toy_voice_drill);
+}
+
+// Whether the microphone is to have the echo filter: the row is on, the others' voices play through the game's sound, which is
+// what the filter hears, and the capture is not the developer's sine.
+bool EchoWanted() {
+    return CFG::ResolveFlag(coop::config_registry::rows::voice_echo_cancellation) &&
+           CFG::ResolveFlag(coop::config_registry::rows::voice_through_game) &&
+           !(NoDeviceCapture() && !g_drillSource);
+}
+
+// The capture first, so that its echo filter has ended before the mix is let go.
+void StopCapture() {
+    g_capture.Stop();
+    if (!g_mixHeld) return;
+    ue_wrap::game_mix_tap::Release();
+    g_mixHeld = false;
+}
+
 // Open (or reopen) both devices from the current voice.* config. Game thread
 // only -- Install + the device-row restart path.
 void StartDevices() {
@@ -157,7 +191,9 @@ void StartDevices() {
     cc.device = CFG::ResolveString(coop::config_registry::rows::voice_mic_device);
     cc.noiseSuppression = CFG::ResolveFlag(coop::config_registry::rows::voice_noise_suppression);
     g_playback.SetWalls(CFG::ResolveFlag(coop::config_registry::rows::voice_walls));
-    cc.testTone = CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone);
+    cc.testTone = NoDeviceCapture();
+    cc.testSource = g_drillSource;
+    cc.echoWireOff = CFG::ResolveFlag(coop::config_registry::rows::echo_wire_off);
     cc.toneHz = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_hz));
     cc.toneOnMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_on_ms));
     cc.toneOffMs = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_engine_tone_off_ms));
@@ -175,10 +211,17 @@ void StartDevices() {
     pc.prebufferFrames = static_cast<int>(CFG::ResolveInt(coop::config_registry::rows::voice_prebuffer_frames));
 
     g_playbackOk = g_playback.Start(pc);
+    // The mix is held from before the capture starts until it has stopped; with no tap the microphone goes out unfiltered.
+    g_echoWanted = EchoWanted();
+    if (g_echoWanted && !g_drillNoMic && ue_wrap::game_mix_tap::Acquire()) {
+        g_mixHeld = true;
+        cc.echoReference = &ue_wrap::game_mix_tap::Mix();
+    }
     g_captureOk = !g_drillNoMic && g_capture.Start(cc);
-    UE_LOGI("voice_chat: devices (capture=%s playback=%s loopback=%d tone=%d)",
+    if (!g_captureOk) StopCapture();   // no capture: the mix is let go
+    UE_LOGI("voice_chat: devices (capture=%s playback=%s loopback=%d tone=%d echo=%d)",
             g_captureOk ? "ok" : "OFF", g_playbackOk ? "ok" : "OFF",
-            g_loopback ? 1 : 0, cc.testTone ? 1 : 0);
+            g_loopback ? 1 : 0, cc.testTone ? 1 : 0, g_mixHeld ? 1 : 0);
 }
 
 uint64_t g_refusedApart[coop::net::kMaxPeers] = {};  // [dev] radio frames dropped as from another level, per sender
@@ -193,7 +236,7 @@ bool RadioApart(int slot) {
     return coop::level_visit::CurrentLevel() != nullptr || coop::level_visit::SlotBelow(slot);
 }
 
-// The radio key held while nobody hears it: static on this player's own voice channel, which is free for it but under the
+// The radio key held while nobody hears it: static on this player's own mouth channel, which is free for it but under the
 // developer loopback. It passes the radio's sound like any radio voice. Samples are made only while it plays, as many as
 // the clock says are due, 100 ms ahead. What the capture sends is still sent; it is dropped where it arrives.
 constexpr int kStaticMaxSamples = 4800;   // 100 ms at 48 kHz
@@ -210,7 +253,7 @@ void TickJamStatic(uint8_t localSlot) {
     if (on != g_staticOn) {
         g_staticOn = on;
         UE_LOGI("voice_chat: the radio key %s", on ? "is held in a jam: static here, nobody hears it" : "let go of the jam");
-        if (!on) g_playback.EndLocal(localSlot);
+        if (!on) g_playback.EndLocal(coop::voice::MouthOf(localSlot));
         g_staticAt = now - kStaticAhead;
     }
     if (!on) return;
@@ -227,7 +270,7 @@ void TickJamStatic(uint8_t localSlot) {
         g_noise ^= g_noise << 13, g_noise ^= g_noise >> 17, g_noise ^= g_noise << 5;   // xorshift, white
         pcm[i] = static_cast<int16_t>(static_cast<int32_t>(g_noise) / 2147483648.0f * 0.05f * 32767.0f);
     }
-    g_playback.PlayLocal(localSlot, pcm, static_cast<int>(due));
+    g_playback.PlayLocal(coop::voice::MouthOf(localSlot), pcm, static_cast<int>(due));
 }
 
 // Each said once the player stands in a world he can see: a joiner has a player long before the join's cover lifts, and a row
@@ -251,96 +294,6 @@ void SayMissingDevicesOnce() {
     }
 }
 
-// The ears: the view's own place and yaw, where the engine hears the game's sounds from, so a voice's loudness, side and walls agree
-// with its panning (a lean, a seat, a crouch and a free camera included). Without a camera, the body's.
-bool ReadEars(void* local, ue_wrap::FVector& at, float& yaw) {
-    at = ue_wrap::engine::GetCameraLocation();   // zero when it did not read, which no view is at
-    if (at.X != 0.f || at.Y != 0.f || at.Z != 0.f) {
-        yaw = ue_wrap::engine::GetCameraRotation().Yaw;
-        return true;
-    }
-    ue_wrap::FRotator r{};
-    if (!ue_wrap::engine::TryGetActorLocation(local, at) || !ue_wrap::engine::TryGetActorRotation(local, r)) return false;
-    at.Z += 65.f;   // the capsule's centre to the head
-    yaw = r.Yaw;
-    return true;
-}
-
-// Where the listener and the speakers are and what stands between them. A slot that is heard now (`speaks`, or its voice still plays)
-// is placed at every tick, since a speaker who walks past at arm's length crosses from ear to ear in a few of them; the rest are not
-// placed at all: their first frame is, before it is decoded. An ear that did not read keeps its last place, and so does a head.
-void PlaceVoices(const bool (&speaks)[coop::net::kMaxPeers], uint8_t localSlot) {
-    auto& reg = coop::players::Registry::Get();
-    void* const local = reg.Local();
-    if (!local) return;
-    bool any = g_loopback;
-    bool heard[coop::net::kMaxPeers] = {};
-    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
-        heard[slot] = slot != localSlot && (speaks[slot] || g_playback.IsTalking(slot));
-        any = any || heard[slot];
-    }
-    if (!any) return;
-    ue_wrap::FVector ear{};
-    float yaw = 0.f;
-    if (!ReadEars(local, ear, yaw)) return;
-    g_playback.SetListener(ear.X, ear.Y, ear.Z, yaw);
-    if (g_loopback && localSlot != coop::players::kPeerIdUnknown) g_playback.SetSpeaker(localSlot, ear.X, ear.Y, ear.Z, true);
-
-    const bool walls = g_playback.Walls();
-    void* bodies[coop::net::kMaxPeers] = {};
-    ue_wrap::FVector heads[coop::net::kMaxPeers] = {};
-    // Every heard speaker is placed; `heard` stays set only for those a wall can matter for.
-    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
-        if (!heard[slot]) continue;
-        coop::RemotePlayer* const rp = reg.Puppet(static_cast<uint8_t>(slot));
-        if (!rp || !rp->GetActor()) {
-            g_playback.SetSpeaker(slot, 0, 0, 0, false);
-            coop::voice::walls::Reset(slot);
-            heard[slot] = false;
-            continue;
-        }
-        ue_wrap::FVector head{};
-        if (!rp->TryGetHeadPosition(head)) {
-            heard[slot] = false;
-            continue;
-        }
-        g_playback.SetSpeaker(slot, head.X, head.Y, head.Z, true);
-        const float dx = head.X - ear.X, dy = head.Y - ear.Y, dz = head.Z - ear.Z;
-        const bool whispering = g_playback.Whispering(slot);
-        const float range = g_playback.DistanceCm();
-        // No wall is asked about for a voice that has no distance either (an unlimited range, the radio) or is out of reach.
-        if (!walls || !coop::voice::HasReach(range, whispering) || g_playback.IsOnRadio(slot) ||
-            coop::voice::DistanceGain(std::sqrt(dx * dx + dy * dy + dz * dz), dz, range, whispering, walls) <= 0.f) {
-            g_playback.SetObstruction(slot, 0.f);
-            coop::voice::walls::Reset(slot);
-            heard[slot] = false;
-            continue;
-        }
-        bodies[slot] = rp->GetActor();
-        heads[slot] = head;
-    }
-    // One speaker is traced a tick (coop/voice/voice_walls); the others ease toward their last answer.
-    const int due = coop::voice::walls::Due(heard);
-    for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
-        if (!heard[slot]) continue;
-        void* ignore[7];
-        int n = 0;
-        if (slot == due) {   // what either player holds or drives is not between them
-            ignore[n++] = bodies[slot];
-            if (void* held = coop::remote_prop::DrivenActorOf(slot)) ignore[n++] = held;
-            ue_wrap::engine::MainPlayerGrabState theirs{};   // the host carries a client's clump in the hand of its puppet
-            if (ue_wrap::engine::ReadMainPlayerGrabState(bodies[slot], theirs) && theirs.grabbingActor) ignore[n++] = theirs.grabbingActor;
-            if (void* seat = coop::atv_sync::ActorSeatedBy(static_cast<uint8_t>(slot))) ignore[n++] = seat;
-            if (void* held = coop::hand_carry::LocalHeld()) ignore[n++] = held;
-            ue_wrap::engine::MainPlayerGrabState grab{};
-            if (ue_wrap::engine::ReadMainPlayerGrabState(local, grab) && grab.grabbingActor) ignore[n++] = grab.grabbingActor;
-            if (localSlot != coop::players::kPeerIdUnknown)
-                if (void* seat = coop::atv_sync::ActorSeatedBy(localSlot)) ignore[n++] = seat;
-        }
-        g_playback.SetObstruction(slot, coop::voice::walls::Update(slot, local, ear, heads[slot], ignore, n, slot == due));
-    }
-}
-
 // Atomic, any thread; the next Tick in a session reopens both devices.
 void RequestDevicesRestart() { g_restartRequested.store(true, std::memory_order_release); }
 
@@ -359,10 +312,21 @@ void OnVoiceKeyRowChanged() {
     coop::voice_keys::SetKeys(PttKey(), WhisperKey(), RadioKey(), MuteKey());
 }
 
+// voice.echo_cancellation, and voice.through_game for the filter's sake: the devices reopen only when what is wanted of the
+// capture changes.
+void OnVoiceEchoRowChanged() {
+    const bool wanted = EchoWanted();
+    if (wanted == g_echoWanted) return;
+    UE_LOGI("voice_chat: echo cancellation is now %s; the devices reopen at the next voice tick in a session",
+            wanted ? "wanted" : "not wanted");
+    RequestDevicesRestart();
+}
+
 // The setting's own change event: engine calls are game-thread, so it raises a flag the next Tick answers.
 void OnVoiceThroughGameRowChanged() {
     UE_LOGI("voice_chat: voice.through_game changed; the output switches at the next voice tick in a session");
     g_throughGameChanged.store(true, std::memory_order_release);
+    OnVoiceEchoRowChanged();
 }
 
 // The three slider rows are applied here, to the capture's and the playback's atomics.
@@ -456,6 +420,7 @@ void SubscribeRows(coop::net::Session& session) {
     CFG::Subscribe(::coop::config_registry::rows::voice_whisper_key, &OnVoiceKeyRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mute_key, &OnVoiceKeyRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_through_game, &OnVoiceThroughGameRowChanged);
+    CFG::Subscribe(::coop::config_registry::rows::voice_echo_cancellation, &OnVoiceEchoRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_threshold_db, &OnVoiceThresholdRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_mic_gain_db, &OnVoiceGainRowChanged);
     CFG::Subscribe(::coop::config_registry::rows::voice_volume, &OnVoiceVolumeRowChanged);
@@ -473,10 +438,15 @@ void Install(coop::net::Session* session) {
     // So is the tower's state on a host, for the same reason.
     if (coop::voice::walkie::Tick(g_started && g_capture.IsTransmitting())) ApplyRadioReach();
     g_playback.SetRadioField(coop::voice::walkie::Field());
+    // The repeater toy's table is the host's session's too, and every machine presses and plays it.
+    coop::voice::toy::host::Install(session, &OnOwnToyState);
+    coop::voice::toy::client::Install(session);
     // Everything below is session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
     g_installed = true;
 
+    g_playback.DrillToyIgnoresPerson(CFG::ResolveFlag(coop::config_registry::rows::toy_voice_drill) &&
+                                     CFG::ResolveFlag(coop::config_registry::rows::toy_voice_person_off));
     g_enabled = CFG::ResolveFlag(coop::config_registry::rows::voice_enabled);
     for (auto& st : g_peerState) st = WireState{};
     g_sendSeq = 0;
@@ -498,12 +468,14 @@ void Install(coop::net::Session* session) {
 void Tick() {
     // Before the early return: a peer's talking flag falls on a clock whatever this process's own voice does.
     if (g_micObserver) PollTalkingEdges();
+    // With voice off too: a play of this player's recording is answered.
+    coop::voice::toy::client::Tick(g_playback, {Enabled(), Muted(), MicrophoneOpen()});
     auto* s = g_session.load(std::memory_order_acquire);
     if (!s || !s->running() || !g_started || !g_enabled) return;
 
     // Device-row reopen (a row subscriber raised the flag).
     if (g_restartRequested.exchange(false, std::memory_order_acq_rel)) {
-        g_capture.Stop();
+        StopCapture();
         g_playback.Stop();
         StartDevices();
         g_reopens.fetch_add(1);
@@ -511,6 +483,8 @@ void Tick() {
     // The output switch: every open voice ends and the next spurt opens on the new path. A device reopen above already read the row.
     if (g_throughGameChanged.exchange(false, std::memory_order_acq_rel))
         g_playbackOk = g_playback.SetThroughGame(CFG::ResolveFlag(coop::config_registry::rows::voice_through_game));
+
+    if (g_mixHeld) ue_wrap::game_mix_tap::LogUnusable();
 
     // Tone mode synthesizes on the game thread.
     g_capture.TickTone();
@@ -526,38 +500,48 @@ void Tick() {
         f.opusLen = ef.len;
         f.seq = g_sendSeq++;
         if (ef.len) std::memcpy(f.opus, ef.opus, ef.len);
+        coop::voice::toy::client::OwnFrame(f, g_playback);  // a toy's recording takes it, with nobody connected too
         if (s->connected()) s->SendVoiceFrame(f);
         if (g_loopback)
-            g_playback.OnFrame(localSlot != coop::players::kPeerIdUnknown ? localSlot : 0, f);
+            g_playback.OnFrame(coop::voice::MouthOf(localSlot != coop::players::kPeerIdUnknown ? localSlot : 0), f);
     }
 
     // Inbound: the session voice inbox into the jitter buffers. One batch drain is one lock per
     // tick, and the buffer is sized so every ring can be full.
-    coop::net::Session::VoiceFrameMsg
-        inbox[coop::net::kMaxPeers * coop::net::Session::kVoiceRingPerSlot];
-    const int got = s->DrainVoiceFrames(inbox, static_cast<int>(coop::net::kMaxPeers) *
-                                                   coop::net::Session::kVoiceRingPerSlot);
+    static coop::net::Session::VoiceFrameMsg  // two rings a sender; static: too large for a tick's stack
+        inbox[2 * coop::net::kMaxPeers * coop::net::Session::kVoiceRingPerSlot];
+    const int got = s->DrainVoiceFrames(inbox, static_cast<int>(std::size(inbox)));
     // A radio frame with audio from a player in another level is dropped ahead of everything: it loses its sender, and
-    // neither loop below takes it. A stop marker passes, so a burst heard before still ends.
+    // neither loop below takes it. A stop marker passes, so a burst heard before still ends. A toy's frame goes to the
+    // toy channel, taken only while that toy sounds here (a stop marker always), and is not the mouth's.
     for (int i = 0; i < got; ++i) {
         auto& vm = inbox[i];
+        if ((vm.frame.flags & coop::net::kVoiceFlagToy) != 0) {
+            const int from = vm.senderSlot;
+            if (from >= 0 && from < coop::net::kMaxPeers && from != localSlot &&
+                ((vm.frame.flags & coop::net::kVoiceFlagStop) != 0 || coop::voice::toy::stands::ActorOf(from)))
+                g_playback.OnFrame(coop::voice::ToyOf(from), vm.frame);
+            vm.senderSlot = -1;
+            continue;
+        }
         const bool radioAudio = (vm.frame.flags & coop::net::kVoiceFlagRadio) != 0 &&
                                 (vm.frame.flags & coop::net::kVoiceFlagStop) == 0 && vm.frame.opusLen != 0;
         if (!radioAudio || vm.senderSlot < 0 || vm.senderSlot >= coop::net::kMaxPeers || !RadioApart(vm.senderSlot)) continue;
         ++g_refusedApart[vm.senderSlot];
-        g_playback.DropHeld(vm.senderSlot);   // those before it would else play 100 ms on
+        g_playback.DropHeld(coop::voice::MouthOf(vm.senderSlot));   // those before it would else play 100 ms on
         vm.senderSlot = -1;
     }
-    bool speaks[coop::net::kMaxPeers] = {};
+    bool speaks[coop::voice::kChannels] = {};
     for (int i = 0; i < got; ++i)
-        if (inbox[i].senderSlot >= 0 && inbox[i].senderSlot < coop::net::kMaxPeers) speaks[inbox[i].senderSlot] = true;
+        if (inbox[i].senderSlot >= 0 && inbox[i].senderSlot < coop::net::kMaxPeers)
+            speaks[coop::voice::MouthOf(inbox[i].senderSlot)] = true;
     // Before the frames are decoded: a voice that starts now takes its loudness, its side and its walls from where its speaker is.
-    PlaceVoices(speaks, localSlot);
+    coop::voice::places::Place(g_playback, speaks, localSlot, g_loopback);
     for (int i = 0; i < got; ++i) {
         const auto& vm = inbox[i];
         if (vm.senderSlot >= 0 && vm.senderSlot < coop::net::kMaxPeers &&
             vm.senderSlot != localSlot)  // own relayed echo never plays (host never relays back, belt+braces)
-            g_playback.OnFrame(vm.senderSlot, vm.frame);
+            g_playback.OnFrame(coop::voice::MouthOf(vm.senderSlot), vm.frame);
     }
     g_playback.TickDecode();
     coop::voice::engine_play::Tick(g_playback);
@@ -586,7 +570,7 @@ void SetMicObserver(void (*fn)(int slot)) {
     // The baseline of the talking edge is what is true now, so the first Tick tells nothing stale.
     for (int slot = 0; slot < coop::net::kMaxPeers; ++slot) {
         bool whisper = false;
-        g_lastTalking[slot] = g_playback.IsTalking(slot, &whisper);
+        g_lastTalking[slot] = g_playback.IsTalking(coop::voice::MouthOf(slot), &whisper);
         g_lastWhispering[slot] = whisper;
     }
 }
@@ -622,24 +606,27 @@ void ReplayPeerStatesToSlot(int peerSlot) {
 
 void OnDisconnectSlot(int slot) {
     if (slot < 0 || slot >= coop::net::kMaxPeers) return;
-    g_playback.ResetSlot(slot);
-    coop::voice::walls::Reset(slot);
-    // The local player's volume for the person in this slot leaves with them; not in ResetSlot,
+    for (const int channel : {coop::voice::MouthOf(slot), coop::voice::ToyOf(slot)}) {
+        g_playback.ResetChannel(channel);
+        coop::voice::walls::Reset(channel);
+    }
+    // The local player's volume for the person in this slot leaves with them; not in ResetChannel,
     // which also runs at a device reopen (Tick) for people who stay.
-    g_playback.SetSlotVolume(slot, 1.0f);
+    g_playback.SetPersonVolume(slot, 1.0f);
     g_peerState[slot] = WireState{};
     NotifyMic(slot);
+    coop::voice::toy::host::OnPeerLeft(slot);  // the leaver's toy recordings and stream go
 }
 
 void OnDisconnect() {
     coop::voice::jam::OnDisconnect();
     coop::voice::walkie::OnDisconnect();
     coop::voice_keys::SetKeys(0, 0, 0, 0);   // no key is judged with no session
-    g_capture.Stop();
+    StopCapture();
     g_playback.Stop();
     g_staticOn = false;
     // A session's volumes end with it (Stop returns early when playback never ran, so it cannot be the place).
-    for (int i = 0; i < coop::net::kMaxPeers; ++i) g_playback.SetSlotVolume(i, 1.0f);
+    for (int i = 0; i < coop::net::kMaxPeers; ++i) g_playback.SetPersonVolume(i, 1.0f);
     g_started = false;
     g_installed = false;   // the next session's Install must decide again
     g_sentOnce = false;
@@ -657,7 +644,7 @@ PeerVoiceState PeerVoiceStateFor(int slot) {
     PeerVoiceState out;
     if (slot < 0 || slot >= coop::net::kMaxPeers) return out;
     bool whisper = false;
-    out.talking = g_playback.IsTalking(slot, &whisper);
+    out.talking = g_playback.IsTalking(coop::voice::MouthOf(slot), &whisper);
     out.whispering = whisper;
     out.micMuted = g_peerState[slot].micMuted;
     out.voiceDisabled = g_peerState[slot].voiceDisabled;
@@ -688,7 +675,9 @@ VoiceIcon LocalHudIcon() {
 
 bool Enabled() { return g_enabled && g_started; }
 bool HeardOnRadio(int slot) {
-    return g_started && slot != coop::players::Registry::Get().LocalPeerId() && g_playback.IsOnRadio(slot);
+    // The slot is checked here: one past the last player's would be a toy's channel.
+    return g_started && slot >= 0 && slot < coop::net::kMaxPeers && slot != coop::players::Registry::Get().LocalPeerId() &&
+           g_playback.IsOnRadio(coop::voice::MouthOf(slot));
 }
 bool RadioJammed() {
     // With the reach rule off no frame is on the radio. With nobody connected the voice lines are hidden, and a static
@@ -704,6 +693,7 @@ bool TalkKeyHeldWithoutMicrophone() {
 float RangeCm() { return g_playback.DistanceCm(); }
 bool Walls() { return g_playback.Walls(); }
 bool ThroughGame() { return g_playback.ThroughGame(); }
+bool EchoUnavailable() { return ue_wrap::game_mix_tap::CodeRefused(); }
 bool Muted() { return g_capture.Muted(); }
 void SetMuted(bool m) { g_capture.SetMuted(m); }
 bool MicrophoneOpen() { return g_started && g_captureOk; }
@@ -715,14 +705,27 @@ float MicLevelDb() { return g_capture.MicLevelDb(); }
 float MasterVolume() { return g_playback.MasterVolume(); }
 uint32_t Reopens() { return g_reopens.load(); }
 
-void SetSlotVolume(int slot, float v) { g_playback.SetSlotVolume(slot, v); }
-float SlotVolume(int slot) { return g_playback.SlotVolume(slot); }
-coop::voice::SlotCounts DrillCountsOf(int slot) { return g_playback.CountsOf(slot); }
+void SetSlotVolume(int slot, float v) { g_playback.SetPersonVolume(slot, v); }
+float SlotVolume(int slot) { return g_playback.PersonVolume(slot); }
+coop::voice::ChannelCounts DrillCountsOf(int slot) {
+    if (slot < 0 || slot >= coop::net::kMaxPeers) return {};
+    return g_playback.CountsOf(coop::voice::MouthOf(slot));
+}
 uint64_t DrillRefusedApart(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_refusedApart[slot] : 0; }
-float DrillRadioLoss(int slot) { return g_playback.RadioLoss(slot); }
+float DrillRadioLoss(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_playback.RadioLoss(coop::voice::MouthOf(slot)) : 0.f; }
+coop::voice::ChannelCounts DrillChannelCounts(int channel) { return g_playback.CountsOf(channel); }
+float DrillChannelLevel(int channel) { return g_playback.LevelOf(channel); }
+bool DrillChannelPlace(int channel, float (&at)[3]) { return g_playback.DrillPlaceOf(channel, at); }
 void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
 void DrillCaptureReach(bool all) { g_capture.SetRadioReaches(all); }
 bool DrillCaptureReaches() { return g_capture.RadioReaches(); }
+void DrillCaptureSource(std::function<void(int16_t* frame)> source) {
+    if (!source && !g_drillSource) return;
+    g_drillSource = std::move(source);
+    RequestDevicesRestart();
+}
+const std::vector<coop::voice::TestFrame>& DrillCaptureRecord() { return g_capture.TestRecord(); }
+bool DrillEchoRunning() { return g_started && g_captureOk && g_capture.EchoRunning(); }
 
 }  // namespace coop::voice_chat

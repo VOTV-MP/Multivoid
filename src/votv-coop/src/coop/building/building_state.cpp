@@ -3,7 +3,8 @@
 #include "coop/building/building_state.h"
 
 #include "coop/building/building_enrol.h"  // WireableKey
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
+#include "coop/building/laid_candle.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/registry.h"
 #include "coop/items/save_record_wire.h"
@@ -25,10 +26,11 @@ namespace W  = coop::save_record_wire;
 namespace SR = ue_wrap::save_record;
 namespace N  = coop::net;
 
-// The walls, posters and rugs, then the nails: the last seven names are kNailClasses.
+// The walls, posters, rugs and the candle, then the nails: the last seven names are kNailClasses.
 constexpr const wchar_t* kFamily[] = {L"customWall_C",     L"customWall_unfinished_C", L"customWall_wetConcrete_C",
                                       L"customWall_rad_C", L"poster_C",                L"poster_c_C",
                                       L"poster_treehouse_C", kRugClasses[0],           kRugClasses[1],
+                                      coop::laid_candle::kPieceClass,
                                       kNailClasses[0],     kNailClasses[1],            kNailClasses[2],
                                       kNailClasses[3],     kNailClasses[4],            kNailClasses[5],
                                       kNailClasses[6]};
@@ -37,6 +39,7 @@ constexpr float kMaxScale = 100.f;  // a sanity bound on a record's scale compon
 constexpr size_t kKeyBytes = 31;    // a WireKey's data
 constexpr size_t kClassBytes = 63;  // a WireClassName's data
 constexpr size_t kRugTextMax = 255;  // a Windows file name's own limit, in UTF-16 units
+constexpr float kCandleTimeMax = 86400.f;  // a sanity bound: a lit candle burns 1800 s, and `ignite` takes a flame's fuel
 constexpr std::chrono::seconds kSweepEvery{1};
 constexpr std::chrono::seconds kAssemblyTtl{10};
 
@@ -135,6 +138,21 @@ bool RugRecordInBounds(const SR::SaveRecord& r, const char*& why) {
     return true;
 }
 
+// A candle's record is exactly what its getData writes: floats {time}, ints {type}, names {attach_key}, and no other group.
+// The time of a candle that is out is what its last tick left, a little below 0.
+bool CandleRecordInBounds(const SR::SaveRecord& r, const char*& why) {
+    if (r.floats.size() != 1 || r.floats[0].size() != 1 || std::fabs(r.floats[0][0]) > kCandleTimeMax)
+        return Bad(why, "a candle record whose burn time is not one number a candle has");
+    if (r.ints.size() != 1 || r.ints[0].size() != 1 || r.ints[0][0] < 0 || r.ints[0][0] >= coop::laid_candle::kModels)
+        return Bad(why, "a candle record whose model is not one the game has");
+    if (r.names.size() != 1 || r.names[0].size() != 1 || !NailEndKeyCarriable(r.names[0][0]))
+        return Bad(why, "a candle record whose carrier is not one key");
+    if (!r.bools.empty() || !r.strings.empty() || !r.vectors.empty() || !r.rotators.empty() || !r.classes.empty() ||
+        !r.transforms.empty() || !r.bytes.empty() || !r.nested.empty() || r.nestedCarried)
+        return Bad(why, "a candle record with a group its getData never writes");
+    return true;
+}
+
 bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why) {
     if (!IsFamilyName(r.className)) return Bad(why, "a record of a class outside the family");
     if (!cls.empty() && !SameClassName(r.className, cls.c_str())) return Bad(why, "a record whose class is not the op's");
@@ -155,6 +173,7 @@ bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why
         return Bad(why, "a wall record with negative health");
     if (!r.signals.empty()) return Bad(why, "a record with signal rows");
     if (IsRugName(r.className)) return RugRecordInBounds(r, why);
+    if (IsCandleName(r.className)) return CandleRecordInBounds(r, why);
     return !IsNailName(r.className) || NailRecordInBounds(r, why);
 }
 
@@ -226,6 +245,8 @@ bool IsRugName(const std::wstring& name) {
         if (SameClassName(name, cls)) return true;
     return false;
 }
+
+bool IsCandleName(const std::wstring& name) { return SameClassName(name, coop::laid_candle::kPieceClass); }
 
 bool IsNailName(const std::wstring& name) {
     for (const wchar_t* cls : kNailClasses)
@@ -363,7 +384,7 @@ void SetMarkReceiver(ReceiveFn fn) { g_markReceiver = fn; }
 
 void OnChunk(const N::BlobChunkPayload& chunk, int senderPeerSlot) {
     UE_ASSERT_GAME_THREAD("building_state::OnChunk");
-    if (senderPeerSlot != 0 || !coop::building_lifecycle::ActiveSession(N::Role::Client)) {
+    if (senderPeerSlot != 0 || !coop::building_session::ActiveSession(N::Role::Client)) {
         Refuse("not the host's word to a client", 0);
         return;
     }

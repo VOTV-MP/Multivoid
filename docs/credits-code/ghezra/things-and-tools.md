@@ -207,3 +207,20 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   watcher's copy of it. Added: the beam's asset is looked up again when a new world has let it go.
 - **The RPG's rocket and aim laser** ([#570](https://github.com/VOTV-MP/Multivoid/pull/570)): the others saw neither the guided turns nor the laser. Kept: both, the host's checks and the
   joiner's view of a rocket in flight, six commits in one. Added: a rocket whose end got lost leaves the others' screens after five seconds.
+- **A sponge dip** ([#507](https://github.com/VOTV-MP/Multivoid/pull/507)): one dip lowered the bucket, raised it and lowered it again on a guest.
+  Kept as written.
+- **A bucket's water** ([#284](https://github.com/VOTV-MP/Multivoid/pull/284)): a guest's fill, pour and dip stayed on one machine; Kit1112 ported it
+  to the newer main (#517). Kept: the host decides. Changed: one request carries the level both ways.
+- **The pressure washer** ([#276](https://github.com/VOTV-MP/Multivoid/pull/276)): a guest's spray was refused as no tool. Kept. Changed: the reach
+  follows how far the drops fly.
+- **A soap bar** ([#270](https://github.com/VOTV-MP/Multivoid/pull/270)): its uses were counted apart on each machine. Kept: the idea; the code is
+  rebuilt on the prop verbs.
+- **A guest's walls and nails** ([#519](https://github.com/VOTV-MP/Multivoid/pull/519)): the game refused a guest's building tools, and a
+  pin's nail was theirs alone. Kept: the host places the piece by the tool in their hand. Added: only the sides and turns the tool can make, and
+  a nail that strikes nothing goes back to the pocket.
+- **Candles** ([#529](https://github.com/VOTV-MP/Multivoid/pull/529)): a guest laid, lit and took them up on one screen. Kept. Added: a candle whose
+  support goes leaves no second one on a guest.
+- **A snowman** ([#541](https://github.com/VOTV-MP/Multivoid/pull/541)): each player built their own. Kept: one for everybody, with its decorations.
+  Added: a snowball grows no faster than the game lets it, and a refused blow leaves the snowman standing.
+- **An arir crate's sparks** ([#533](https://github.com/VOTV-MP/Multivoid/pull/533)): only the one who pressed it saw them. Kept. Changed: they play
+  once for that player too.

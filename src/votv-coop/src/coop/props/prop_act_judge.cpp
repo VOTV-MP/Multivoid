@@ -77,6 +77,11 @@ bool ReadTarget(coop::net::Session& session, uint8_t slot, const coop::net::Prop
     return in.reach == EL::IntentOutcome::Ok;
 }
 
+bool InReach(coop::net::Session& session, uint8_t slot, void* actor) {
+    const auto tok = EL::IntentTarget::ForClientIntent(session, slot, kActReachUU);
+    return tok.HasBody() && tok.Authorize(actor).outcome == EL::IntentOutcome::Ok;
+}
+
 bool TakeBudget(uint8_t family, uint8_t slot) {
     const size_t i = PF::IndexOf(family);
     if (i >= PF::kMaxFamilies || slot >= coop::net::kMaxPeers) return false;

@@ -45,7 +45,7 @@ using Clock = std::chrono::steady_clock;
 // The forged content, named once and shared by the sender and the host's judge so the two never drift.
 constexpr const wchar_t* kSignalSentinelName = L"hostile-drill sentinel";
 constexpr const wchar_t* kSignalId           = L"hostile-drill";  // every row the drill sends
-constexpr int            kForgedSignals = 300;        // > kParkCap (256): enough to fill a park that keeps them
+constexpr int            kForgedSignals = 300;        // past one client's bound of 256 in a pen that keeps them
 constexpr uint32_t       kSeqBase = 0xB0570000u;      // outside the signal lane's own seq (starts at 1)
 constexpr auto           kFailBound = std::chrono::seconds(180);  // a failure bound, never a wait
 // prop_convert: the trash class both messages name, and two element ids at the top of the peer range
@@ -454,14 +454,14 @@ uint32_t LastLineSeq() {
 
 void ArmOnFirstReadySlot(coop::net::Session* s) {
     // signal_park's verdict means something only on a settled lane: an unsettled one parks every
-    // arrival by design, and the pause that would raise is the settle's, not the attack's.
+    // arrival by design, and that waiting would be the settle's, not the attack's.
     if (ArmOf() == Arm::SignalPark && !coop::signal_sync::Settled()) return;
     for (int slot = 1; slot < static_cast<int>(coop::net::kMaxPeers) && g_slot < 0; ++slot)
         if (s->IsSlotWorldReady(slot)) g_slot = slot;
     if (g_slot < 0) return;
-    // The witness: a monotonic count of a kind's apply park going from off to on. Baselined here, on
-    // the game thread, in the same frame loop that drains the inbox the burst arrives on.
-    g_witnessBase = s->ApplyPauseRaises();
+    // The witness: a monotonic count of the lines that ever waited in the signal lane's pen. Baselined here,
+    // on the game thread, in the same frame loop that drains the inbox the burst arrives on.
+    g_witnessBase = coop::signal_sync::RowsEverWaited();
     if (ArmOf() == Arm::PropConvert) {
         // Either id already bound would make the verdict about an earlier run's element, not this one's.
         auto& reg = coop::element::Registry::Get();
@@ -479,20 +479,15 @@ void ArmOnFirstReadySlot(coop::net::Session* s) {
     }
     g_armAt = Clock::now();
     g_step = Step::Judge;
-    UE_LOGI("[HOSTILE-DRILL] %s armed on slot %d (apply-pause raises baseline %llu)", ArmName(),
+    UE_LOGI("[HOSTILE-DRILL] %s armed on slot %d (rows-ever-waited baseline %llu)", ArmName(),
             g_slot, static_cast<unsigned long long>(g_witnessBase));
 }
 
-void JudgeSignalPark(coop::net::Session* s) {
-    // The attack: rows the game refuses, more than the apply park holds. A refused row that is final
-    // never parks, so the witness never rises; a park that keeps them fills past kParkCap and it does --
-    // FAIL, printed the tick it is seen, naming the kind still holding the pause (the witness counts
-    // raises, not kinds, so a pause already lowered is said as such).
-    if (s->ApplyPauseRaises() > g_witnessBase) {
-        Fail(s->ApplyPausedBy(coop::net::ReliableKind::SavedSignalAppend)
-                 ? "the receive paused on SavedSignalAppend's apply park"
-             : s->ApplyPaused() ? "the receive paused on another lane's apply park"
-                                : "the receive paused on an apply park, lowered before the judge looked");
+void JudgeSignalPark() {
+    // The attack: rows the game refuses, more than a pen takes from one client. A refused row that is final
+    // never waits, so the witness never rises; a lane that keeps them does -- FAIL, printed the tick it is seen.
+    if (coop::signal_sync::RowsEverWaited() > g_witnessBase) {
+        Fail("a refused row waited in the lane");
         return;
     }
     // The rows are read only when the array changed: its count, or its last row, where the sentinel's
@@ -504,7 +499,7 @@ void JudgeSignalPark(coop::net::Session* s) {
     g_rowsSeen = n;
     g_tailSeen = tail;
     if (CountSignalSentinels() > g_sentinelBase)
-        Pass("the apply park never paused the receive loop; an honest saved signal still applied");
+        Pass("no refused row waited; an honest saved signal still applied");
 }
 
 void JudgePropConvert() {
@@ -543,7 +538,7 @@ void JudgeRepeatJoin(coop::net::Session* s) {
 
 void Judge(coop::net::Session* s) {
     if (!s->HasPeerConn(g_slot)) { Fail("the judged slot left before the verdict"); return; }
-    if (ArmOf() == Arm::SignalPark)        JudgeSignalPark(s);
+    if (ArmOf() == Arm::SignalPark)        JudgeSignalPark();
     else if (ArmOf() == Arm::PropConvert)  JudgePropConvert();
     else                                   JudgeRepeatJoin(s);
     if (g_step == Step::Judge && Clock::now() - g_armAt > kFailBound)

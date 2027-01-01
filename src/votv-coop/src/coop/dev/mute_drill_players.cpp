@@ -51,7 +51,7 @@ constexpr const char* kVoiceLineMsg = "You are muted: nobody hears you";
 struct Player {
     uint32_t                toastBase = 0;       // A: sayings of the plate line before this life's denial
     bool                    lineStood = false;   // A: the muted voice line was seen during the burst
-    coop::voice::SlotCounts heard;               // B: A's voice heard when the leg began
+    coop::voice::ChannelCounts heard;            // B: A's voice heard when the leg began
     uint64_t                lineAt = 0;          // A: when it last sent a line
     std::string             reply;               // B: the first reply line to its own mute command
 };
@@ -276,7 +276,7 @@ bool Hears() {
         g.sub = 1;
         return false;
     }
-    const coop::voice::SlotCounts c = VC::DrillCountsOf(kSlotA);
+    const coop::voice::ChannelCounts c = VC::DrillCountsOf(kSlotA);
     if (c.stops == p.heard.stops || !DC::SeenHas(kLine[kLine4])) return false;
     const uint64_t frames = c.otherFrames - p.heard.otherFrames;
     UE_LOGI("mute_drill: B leg 4: A's line arrived and %llu of %d voice frames", static_cast<unsigned long long>(frames),

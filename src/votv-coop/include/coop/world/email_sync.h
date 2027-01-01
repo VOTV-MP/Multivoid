@@ -13,7 +13,9 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/session/disconnect_edge.h"
 
+#include <cstddef>
 #include <cstdint>
 
 namespace coop::net { class Session; }
@@ -28,23 +30,39 @@ void Install(coop::net::Session* session);
 // `saveSlot.emails` rides the join save transfer, but a row authored DURING the joiner's 30-60
 // second load window is in neither the transferred save nor any later diff, and was silently
 // never delivered. The seed closes that window: the host captures the array at the transfer's
-// blob instant and sends the difference on the joiner's ready edge. HOST, game thread,
-// per-slot, consume-once; the shared helper is `coop/session/join_seed`. Hooked beside the
+// blob instant and sends the difference on the joiner's ready edge, or once the list can be read
+// again. HOST, game thread, per-slot, consume-once; the helper is `coop/session/join_seed`. Hooked beside the
 // meadow lane's calls in save_transfer (capture and cancel) and in
 // subsystems::ConnectReplayForSlot (seed).
 void CaptureJoinSnapshot(int peerSlot);
 void CancelJoinSnapshot(int peerSlot);
 void QueueConnectBroadcastForSlot(int peerSlot);
+// HOST: `peerSlot`'s snapshot is taken and its seed still to come, so a row added now rides the seed.
+bool JoinSnapshotCaptured(int peerSlot);
 // Whether the lane has settled against a count-stable email array, so a row added now is a row of
 // this world and not one the load is still filling in. Game thread.
 bool Settled();
+
+// The lines from other peers, rows and deletes, that wait in this lane's pen (coop/row_pen). Game thread.
+size_t WaitingRows();
+// The deletes this lane's pen holds for a row that has not come. Game thread.
+size_t HeldDeletes();
+// The polls that ran to their end with no send refused, over the process: once it rises on the host, what the list
+// held is on the wire. Game thread.
+uint64_t PollsSent();
+// Whether a joiner's seed waits for the list. Game thread.
+bool SeedOwedToAny();
+// The rows the list held that the shadow had not met when the last flush ran, and the rows gone from it that the
+// shadow still held; 0 for a flush that found the list away. Game thread.
+int32_t RowsMetInFlush();
+int32_t RemovalsMetInFlush();
 
 // Slot teardown (roster row transition): drop the leaver's half-assemblies +
 // seed bracket so a recycled occupant can never inherit them.
 void OnDisconnectSlot(int peerSlot);
 
-// Per-tick: the throttled resolve, the 1 Hz shadow poll (append broadcast + delete diff) and the
-// tombstone retry.
+// Per-tick: the pen's drain, a few lines a tick, the throttled resolve, the 1 Hz shadow poll (append
+// broadcast + delete diff) and the held deletes' retry.
 //
 // The shadow holds one entry per row: the POD instance key read raw off the array bytes (zero
 // reflected calls at cadence, `ue_wrap::email::RowKey`) and the row's cross-peer identity, FNV-1a
@@ -56,6 +74,11 @@ void OnDisconnectSlot(int peerSlot);
 // ORDERS under concurrent appends. World-down drops the shadow and re-primes silently at world-up,
 // since fresh allocations mean fresh instance keys and the diff must never cross a reload.
 void Tick();
+
+// HOST, at a joiner's first world-ready, before its slot is marked ready: one poll now, so the peers ready then
+// are told what the list holds and the joiner gets it by its seed. Nothing while the list is away or unread:
+// it never primes. Returns the list's row count, -1 when it did not poll. Game thread.
+int32_t Flush();
 
 // Wire ingest: one chunk of an appended row (assembly + apply). The append is HOST-AUTHORED --
 // every addEmail site is world, story or system authored, so a client is not an email authority --
@@ -73,11 +96,12 @@ void Tick();
 void OnReliable(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 
 // Wire ingest: one content-keyed delete, applied through the native `ui_laptop.delEmail`. A
-// delete for a hash not yet present tombstones briefly: it lands when the row's chunked append
-// completes -- the delete-beats-append race -- or it TTLs out.
+// delete for a hash not yet present is held briefly: it lands when the row's chunked append
+// completes -- the delete-beats-append race -- or it expires.
 void OnDelete(const coop::net::ContentHashPayload& p, uint8_t senderSlot);
 
-// Aggregate teardown: drop shadow/assemblies/tombstones + reset seq.
-void OnDisconnect();
+// Aggregate teardown: drop shadow/assemblies and reset seq at either edge; the pen goes at a session's end
+// alone, so a host whose last guest left keeps what waits there.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::email_sync

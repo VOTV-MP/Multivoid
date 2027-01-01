@@ -49,6 +49,28 @@ bool RugToTake(Laid& rug) {
     return Cmd("pwait " + std::to_string(rug.eid));
 }
 
+void Forget(uint32_t eid) {
+    auto& laid = H().laid;
+    laid.erase(std::remove_if(laid.begin(), laid.end(), [&](const Laid& p) { return p.eid == eid; }), laid.end());
+}
+
+// Taken up, the piece is gone from both worlds and one roll of its kind has come for it, and no second one.
+bool OneForOne(uint32_t eid, const World& before, bool rug) {
+    if (!Cmd("pgone " + std::to_string(eid))) return false;
+    Settle();
+    World now;
+    if (!Look(now)) return false;
+    const int piece = rug ? 0 : 1, roll = piece + 2;
+    for (const auto& [who, was, is] : {std::tuple{"host", &before.host, &now.host}, std::tuple{"guest", &before.guest, &now.guest}})
+        if (CountIn(*is, piece) != CountIn(*was, piece) - 1 || CountIn(*is, roll) != CountIn(*was, roll) + 1) {
+            TU::Fail("the %hs holds '%hs' (rugs, posters, rug rolls, poster rolls) from '%hs'", who, is->c_str(), was->c_str());
+            return false;
+        }
+    return true;
+}
+
+}  // namespace
+
 // The guest's take-up call on a piece, and the host's word.
 bool GuestTakes(uint32_t eid) {
     const coop::roll_act::dev::Counts base = Snapshot();
@@ -74,28 +96,6 @@ bool GuestTakes(uint32_t eid) {
     }
     return true;
 }
-
-void Forget(uint32_t eid) {
-    auto& laid = H().laid;
-    laid.erase(std::remove_if(laid.begin(), laid.end(), [&](const Laid& p) { return p.eid == eid; }), laid.end());
-}
-
-// Taken up, the piece is gone from both worlds and one roll of its kind has come for it, and no second one.
-bool OneForOne(uint32_t eid, const World& before, bool rug) {
-    if (!Cmd("pgone " + std::to_string(eid))) return false;
-    Settle();
-    World now;
-    if (!Look(now)) return false;
-    const int piece = rug ? 0 : 1, roll = piece + 2;
-    for (const auto& [who, was, is] : {std::tuple{"host", &before.host, &now.host}, std::tuple{"guest", &before.guest, &now.guest}})
-        if (CountIn(*is, piece) != CountIn(*was, piece) - 1 || CountIn(*is, roll) != CountIn(*was, roll) + 1) {
-            TU::Fail("the %hs holds '%hs' (rugs, posters, rug rolls, poster rolls) from '%hs'", who, is->c_str(), was->c_str());
-            return false;
-        }
-    return true;
-}
-
-}  // namespace
 
 bool LegTakeRug(std::string& facts) {
     Laid rug;

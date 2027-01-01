@@ -16,6 +16,7 @@
 #pragma once
 
 #include "coop/net/protocol.h"
+#include "coop/session/disconnect_edge.h"
 
 #include <cstdint>
 
@@ -34,8 +35,8 @@ void Install(coop::net::Session* session);
 void Tick();
 
 // Wire ingest: one chunk of an appended row (MeadowAppend). Each of the three ingests puts its line in the
-// lane's pen (coop/interactables/meadow_db_park) while this peer's database or its widget is away, as in a
-// travel, or while lines already wait there; they apply in the order they came once both are back.
+// lane's pen (coop/row_pen) while this peer's database or its widget is away, as in a travel, or while lines
+// already wait there; they apply in the order they came once both are back.
 void OnAppendChunk(const coop::net::BlobChunkPayload& p, uint8_t senderSlot);
 
 // Wire ingest: one content-keyed delete (MeadowDelete). A delete that matches no
@@ -67,18 +68,22 @@ void CaptureJoinSnapshot(int peerSlot);
 // carries -- is not sent twice. That closes the window between the snapshot and
 // world-ready, where a reliable send skips a not-yet-ready slot. It also stamps
 // the pending exclude-masks that keep the seed and the retry from ever delivering
-// the same line. The pen's parked lines from other clients follow the delta, since
-// the session relayed them only to the peers ready when they came; while the
+// the same line. The pen's parked lines of clients, all but the joiner's own,
+// follow the delta, since the session relayed them only to the peers ready then; while the
 // host's own database is away the seed is owed, and runs once it is back, before
 // the pen drains, forwarding only the lines parked before this joiner was ready.
 void QueueConnectBroadcastForSlot(int peerSlot);
+
+// HOST: whether a joiner's seed waits for the database. Game thread.
+bool SeedOwedToAny();
 
 // HOST: a join stream was cancelled / the slot disconnected -- drop the slot's
 // snapshot and clear its slot out of every pending exclude set (slot reuse).
 void CancelJoinSnapshot(int peerSlot);
 
-// Aggregate teardown.
-void OnDisconnect();
+// Aggregate teardown. Everything goes at either edge but the pen: a host whose last
+// guest left keeps what waits there, and it applies once the shadow is taken again.
+void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // The appends, deletes and order lines this peer's lane has delivered this session, for the dev
 // selftest's waits: `orders` the lines its own order changes sent, `canonicals` the host's canonical

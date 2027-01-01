@@ -35,7 +35,6 @@
 #include "coop/items/player_profile_stream.h"
 #include "coop/moderation/ban_list.h"
 #include "coop/moderation/mute_list.h"
-#include "coop/net/apply_pause.h"
 #include "coop/net/bulk/bulk_selftest.h"
 #include "coop/net/connect_history.h"
 #include "coop/net/end_reason.h"
@@ -65,6 +64,7 @@
 #include "coop/props/container_birth.h"
 #include "coop/props/container_park.h"
 #include "coop/props/prop_act_host.h"
+#include "coop/row_pen/row_pen.h"
 #include "coop/save/save_guard.h"
 #include "coop/server_profile/server_profile.h"
 #include "coop/session/boot_selftests.h"
@@ -181,9 +181,6 @@ void RunAll() {
     // And the newest-wins latch every received stream keeps: no LAN run reorders a datagram, so the
     // batch that arrives behind one already taken is refused here, on pinned sequences.
     coop::net::stream_slot::RunSelftest();
-    // And the set of lanes that pause the receive loop: no honest run raises a pause, so its raise and
-    // lower counting once each, and its word edges, are proved here on pinned kinds.
-    coop::net::apply_pause::RunSelftest();
     // And the bulk transfer: its record machine, the id and chunk rules, deflate and the worker, driven on pinned
     // streams with a sink that counts -- no honest run sends a stream an honest sender never would.
     coop::net::bulk::RunSelftest();
@@ -233,6 +230,8 @@ void RunAll() {
     coop::props::container_park::RunSelftest();
     // And the transfer of a thrown container, whose cap, departure and deadline no run reaches.
     coop::props::container_birth::RunSelftest();
+    // And a lane's pen of the lines it cannot apply yet: no drill fills one or clears it inside a replay.
+    coop::row_pen::RunSelftest();
     // And the server id rule: a nickname or a hand-typed name never names a folder outside
     // multivoid_servers, and a wrong rule writes somewhere else without crashing.
     coop::server_profile::RunSelftest();

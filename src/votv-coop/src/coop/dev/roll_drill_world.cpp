@@ -26,6 +26,7 @@
 #include "ue_wrap/engine/engine_component.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/hit_result.h"
 #include "ue_wrap/engine/world_identity.h"
 
 #include <cmath>
@@ -214,10 +215,10 @@ bool Rolls(bool rug, std::vector<void*>& out) {
 }
 
 int LiveRollsKeyed(const std::wstring& key) {
-    std::vector<void*> rugs, posters;
-    if (!Rolls(true, rugs) || !Rolls(false, posters)) return -1;
+    std::vector<void*> rugs, posters, candles;
+    if (!Rolls(true, rugs) || !Rolls(false, posters) || !CandleItems(candles)) return -1;
     int n = 0;
-    for (const std::vector<void*>* list : {&rugs, &posters})
+    for (const std::vector<void*>* list : {&rugs, &posters, &candles})
         for (void* a : *list)
             if (KeyOf(a) == key) ++n;
     return n;
@@ -271,6 +272,17 @@ bool FactsMatch(void* piece, const std::string& facts, std::string& why) {
 }
 
 bool PreviewOf(void* roll, bool poster, Pose& out) {
+    if (IsCandleItem(ClassOf(roll))) {
+        // A candle has no preview: on a level floor the game stands it 2 cm up, the look's own radius, turned as the player is.
+        ue_wrap::hit_result::Hit hit;
+        FRotator body{};
+        if (!ue_wrap::hit_result::ReadField(LocalPlayer(), L"hitResult", &hit) || !hit.blocking || hit.normal.Z < 0.999f ||
+            !E::TryGetActorRotation(LocalPlayer(), body))
+            return false;
+        out.at = {hit.location.X, hit.location.Y, hit.location.Z + 2.f};
+        out.rot = {0.f, body.Yaw, 0.f};
+        return true;
+    }
     static R::InstanceOffset sSpawnLoc{L"spawnLoc"}, sDecal{L"Decal"};
     const int32_t off = roll && R::IsLive(roll) ? (poster ? sDecal : sSpawnLoc).Of(roll) : -1;
     if (off < 0) return false;
@@ -360,10 +372,13 @@ bool IsPosterRoll(const std::wstring& cls) {
     return BS::SameClassName(cls, L"prop_poster_C") || BS::SameClassName(cls, L"prop_poster_c_C");
 }
 
+bool IsCandleItem(const std::wstring& cls) { return BS::SameClassName(cls, L"prop_candle_C"); }
+
 void* HeldRoll() {
     void* const held = Hands().holdingActor;
     const std::wstring cls = ClassOf(held);
-    return held && (BS::SameClassName(cls, L"prop_rug_C") || BS::SameClassName(cls, L"prop_rug_c_C") || IsPosterRoll(cls))
+    return held && (BS::SameClassName(cls, L"prop_rug_C") || BS::SameClassName(cls, L"prop_rug_c_C") || IsPosterRoll(cls) ||
+                    IsCandleItem(cls))
                ? held
                : nullptr;
 }

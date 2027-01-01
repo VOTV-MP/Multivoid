@@ -5,12 +5,15 @@
 // it, takes two and holds a filled box. `turns`: `swap`, then the second host leaves, the first hosts a New Game, the
 // other takes two and leaves while the host counts its rows. The process that hosts the second session says every latch
 // of the guest's slot at three points and names what differs. Both peers' steps live here, past a session's end.
+// `again` also saves three signals before the first host leaves, and says what the signal lane sent as new after the
+// load: a judge of nothing.
 
 #include "ask_stuck_drill_detail.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
+#include "coop/interactables/signal_sync.h"
 #include "coop/net/session.h"
 #include "coop/props/container_act_host.h"
 #include "coop/props/container_act_state.h"
@@ -25,6 +28,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/desk/saved_signals.h"
 #include "ue_wrap/engine/engine_save.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/world/game_mode.h"
@@ -127,6 +131,25 @@ char g_letters[kTakes + 2] = {};            // the ends this session's guest rep
 uint32_t g_theirRefusals = 0;               // the mirrors the guest's registry has refused
 size_t g_rowsWithGuest = 0;
 bool g_guestGone = false;
+uint64_t g_appendsBeforeLoad = 0;           // the signal lane's appends before `again` loaded its save
+
+// The host's library holds signals when its save is loaded again. A row or a save that fails is said, not judged.
+void SaveWithSignals() {
+    constexpr int kSignals = 3;
+    int made = 0;
+    for (int i = 1; i <= kSignals; ++i) {
+        const char* const why = MakeSignal(i);
+        if (why) Fact("host: E8 signal %d was not made: %s", i, why);
+        else ++made;
+    }
+    const bool saved = SaveHostWorld();
+    Fact("host: E8 %d signals made, the game's save %s", made, saved ? "called" : "not called");
+}
+
+void SayLibrary() {
+    Fact("host: E8 saved signals here %d, sent as new since the load %llu", ue_wrap::saved_signals::Count(),
+         static_cast<unsigned long long>(coop::signal_sync::AppendsSent() - g_appendsBeforeLoad));
+}
 
 void Go(Host next) {
     g_host = next;
@@ -189,6 +212,7 @@ void AllAsked(coop::net::Session& session) {
     const uint32_t mine = Refusals();
     Fact("%s: session %d %s refused mirrors: host %u, guest %u", ArmName(CurrentArm()), g_session, text, mine,
          g_theirRefusals);
+    if (CurrentArm() == Arm::Again) SayLibrary();
     if (CurrentArm() != Arm::Turns) return Verdict(granted, text);
     if (!granted || mine + g_theirRefusals) {
         std::snprintf(text, sizeof(text), "asks=%s in session %d, refused mirrors=%u", g_letters, g_session,
@@ -337,6 +361,16 @@ void OnGuestDeparted(int slot, const std::string&) {
 
 }  // namespace
 
+void DialTheHost(uint64_t& nextMs, int& dials) {
+    if (WI::CurrentWorldKind() != WI::WorldKind::Other || coop::join_progress::Active() || Now() < nextMs) return;
+    nextMs = Now() + kDialEveryMs;
+    const std::string addr =
+        coop::config::ResolveString(::coop::config_registry::rows::net_peer) + ":" +
+        std::to_string(coop::config::ResolveInt(::coop::config_registry::rows::net_port));
+    const bool accepted = coop::session_manager::ConnectDirect(addr);
+    Fact("guest: dialling %s (dial %d, accepted=%d)", ue_wrap::log::Addr(addr).c_str(), ++dials, accepted ? 1 : 0);
+}
+
 void AgainInstall() {
     if (CurrentArm() == Arm::Turns) coop::net_pump::SubscribeSlotDeparted(&OnGuestDeparted);
 }
@@ -373,6 +407,7 @@ void AgainHostTick(coop::net::Session& session) {
             if (Late()) Invalid(Miss::BaselineLeft);
             return;
         }
+        if (CurrentArm() == Arm::Again) SaveWithSignals();
         Fact("host: the baseline crowbar is gone; leaving to the menu, %s",
              Places() ? "for the guest's process to host" : "to host the save again");
         return LeaveAsHost(session, "ask-stuck drill: the first session's host leaves");
@@ -382,6 +417,7 @@ void AgainHostTick(coop::net::Session& session) {
         for (auto& c : g_letters) c = 0;
         g_filled = false;
         g_theirRefusals = 0;
+        if (CurrentArm() == Arm::Again) SayLibrary();   // the second session's world stands
         return Go(Host::Setup2);
     case Host::Setup2:
         if (!GuestStands(session, me, guest)) {
@@ -496,16 +532,7 @@ void AgainNoSession(coop::net::Session& session) {
     if (g_session > 1 && !HostsSession(g_session)) {
         if (g_guest == Guest::Done) return;   // its part is over
         if (Now() - g_dialingSinceMs > kJoinBoundMs) return InvalidHere(Miss::NeverJoinedAgain);
-        if (WI::CurrentWorldKind() != WI::WorldKind::Other || coop::join_progress::Active() || Now() < g_nextDialMs)
-            return;
-        g_nextDialMs = Now() + kDialEveryMs;
-        const std::string addr =
-            coop::config::ResolveString(::coop::config_registry::rows::net_peer) + ":" +
-            std::to_string(coop::config::ResolveInt(::coop::config_registry::rows::net_port));
-        const bool accepted = coop::session_manager::ConnectDirect(addr);
-        Fact("guest: dialling %s (dial %d, accepted=%d)", ue_wrap::log::Addr(addr).c_str(), ++g_dials,
-             accepted ? 1 : 0);
-        return;
+        return DialTheHost(g_nextDialMs, g_dials);
     }
     switch (g_host) {
     case Host::Menu:
@@ -524,6 +551,7 @@ void AgainNoSession(coop::net::Session& session) {
             return;
         }
         E::ResetCachedSave();
+        g_appendsBeforeLoad = coop::signal_sync::AppendsSent();
         return Go(Host::Loading);
     case Host::Loading:
         if (Now() < g_nextLoadMs) return;

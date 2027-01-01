@@ -336,7 +336,13 @@ loaded found is a find nobody told of, and its key joins the set then), and for 
 joiner gets every key inside its snapshot (`coop/props/dingus_sync`, `ue_wrap/actors/dingus`) `[?]`. The set is the host's
 stand-in for an element datum (MTA keeps it on the element and sends it whole at the join): the record lane carries no
 dingus, and carving it out of the food claim would move a food class's ownership off the food lane. Not shared: a dingus
-found while in a hand, the action that toggles its music, and the hand mirror of a held found dingus.
+found while in a hand, and the hand mirror of a held found dingus.
+
+What a player does with a found one is shared too (`coop/props/prop_act_dingus`, families 51 and 52 of `prop_act`). The switch of its music
+is asked of the host, whose copy runs the game's own action, and the music, on or off and how loud, is the state every copy and a
+joiner's takes. A petting runs on the presser's copy as in the game, and its sound is played on every other copy; what a dingus does past
+enough of them stays the presser's. `dingus_drill=music`, red `dingus_red=music` `[?]`.
+
 An Omega's outfit is its `drip`, the list_kerfurdrip rows it wears, which its `updateDrip` builds into meshes; the
 equipItem of a held item adds a row and the equipment screen's `unequipItem` spawns the item back and removes it. Each
 copy ran these alone, so a hat or the maid outfit one player put on was seen by nobody else (Ghezra/Multivoid#38). The

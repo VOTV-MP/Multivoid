@@ -60,14 +60,14 @@ bool ClearStage() {
     return cleared && Cmd("clear");
 }
 
-bool SpawnHostRoll(bool rug, bool custom, float angle, float dist, Staged& out) {
+bool StageItem(const std::function<void*(const FVector& at)>& spawn, float angle, float dist, Staged& out) {
     out = Staged{};
     if (!ClearStage()) return false;
     bool spawned = false;
     TU::OnGT([&] {
         FVector floor{};
         if (!FloorAt(g_host.feet, g_host.yaw + angle, dist, floor)) return;
-        out.actor.Set(SpawnRollAt(rug, custom, {floor.X, floor.Y, floor.Z + 15.f}));
+        out.actor.Set(spawn({floor.X, floor.Y, floor.Z + 15.f}));
         spawned = out.actor.Get() != nullptr;
     });
     if (!spawned) {
@@ -86,8 +86,11 @@ bool SpawnHostRoll(bool rug, bool custom, float angle, float dist, Staged& out) 
     return true;
 }
 
-bool IntoGuestHand(bool rug, bool custom, Staged& out) {
-    if (!SpawnHostRoll(rug, custom, 60.f, 150.f, out)) return false;
+bool SpawnHostRoll(bool rug, bool custom, float angle, float dist, Staged& out) {
+    return StageItem([&](const FVector& at) { return SpawnRollAt(rug, custom, at); }, angle, dist, out);
+}
+
+bool HandOver(Staged& out) {
     const std::string eid = std::to_string(out.eid);
     if (!Cmd("see " + eid)) return false;
     bool gone = false;
@@ -99,6 +102,10 @@ bool IntoGuestHand(bool rug, bool custom, Staged& out) {
     out.actor.Reset();
     g_host.birth.Reset();
     return Cmd("hand " + eid);
+}
+
+bool IntoGuestHand(bool rug, bool custom, Staged& out) {
+    return SpawnHostRoll(rug, custom, 60.f, 150.f, out) && HandOver(out);
 }
 
 RA::dev::Counts Snapshot() {
@@ -306,7 +313,7 @@ void OnBirth(uint8_t slot, coop::prop_drop_intent::BirthSource source, const std
              void* actor) {
     if (slot != 1 || source != coop::prop_drop_intent::BirthSource::DropIntent) return;
     if (BS::SameClassName(cls, L"prop_rug_C") || BS::SameClassName(cls, L"prop_rug_c_C") ||
-        BS::SameClassName(cls, L"prop_poster_C") || BS::SameClassName(cls, L"prop_poster_c_C"))
+        BS::SameClassName(cls, L"prop_poster_C") || BS::SameClassName(cls, L"prop_poster_c_C") || IsCandleItem(cls))
         g_host.birth.Set(actor);
 }
 
