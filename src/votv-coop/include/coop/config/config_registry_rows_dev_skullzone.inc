@@ -12,8 +12,10 @@ CFG_FLAG(skullzone_join_off, "skullzone_join_off", "dev", false, "VOTVCOOP_SKULL
 CFG_ENUM(skullzone_drill, "skullzone_drill", "dev", "off", "off|host|client|join", "VOTVCOOP_SKULLZONE_DRILL",
     "Drill (every peer, the same value; host, slot 1 and, for join, slot 2 joining after slot 1's join window): the skull "
     "ritual is the host's. The level's skull zone must be idle at the start; the verdict is 'rig: VERDICT skullzone "
-    "PASS|FAIL|INVALID' on the host, at the word it judges, a bound passing says INVALID. host: the host runs its zone's "
-    "Activate, then its bhole, and after each slot 1 reads its own zone: active, then its portal shown (red skullzone_off on "
-    "both). client: slot 1 runs its own zone's Activate, which must be refused: its zone stays idle, as the host's does (red "
-    "skullzone_off on both). join: the host runs both edges before slot 2 joins, and slot 2's zone must be active with its "
+    "PASS|FAIL|INVALID' on the host, at the word it judges, a bound passing says INVALID. The hellportal achievement is "
+    "refused on every peer. host: the host runs its zone's Activate, then its bhole, and after each slot 1 reads its own zone: "
+    "active, then its portal shown; then the host runs succIn and, once its zone is gone, slot 1's must be gone too, holding "
+    "no reward of its own and exactly the host's one (red skullzone_off on both). client: "
+    "slot 1 runs its own zone's Activate, which must be refused: its zone stays idle, as the host's does (red skullzone_off on "
+    "both). join: the host runs both edges before slot 2 joins, and slot 2's zone must be active with its "
     "portal shown (red skullzone_join_off on the host). Lines tagged [SKULLZONE-DRILL].")

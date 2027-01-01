@@ -103,7 +103,8 @@ enum class Tag : uint16_t {
     kWire = 86,          // the wire drill: the host's running number, sent behind what the guest is then asked about
     kLightning = 89,    // the lightning drill: the host's mark behind its strikes
     kStoryTrigger = 95,  // the story triggers' drill: the host's word (top byte) sent behind each cue it caused
-    kCount = 96,
+    kSkullzone = 96,     // the skull ritual's drill: the host's word (top byte) behind each cue it caused
+    kCount = 97,
 };
 
 // kGrime's tokens: the client's last stroke is made and every ask it sent is ahead of this marker on the ordered stream
