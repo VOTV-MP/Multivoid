@@ -243,3 +243,9 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **The cameras of the base's laptop** ([#285](https://github.com/VOTV-MP/Multivoid/pull/285)): a camera's light, aim and name, and
   the camera on a TV, were one player's. Ghezra found all four and had each working. Kept: what is shared, and that the
   host decides. Changed: one lane in place of three, and only the player at the laptop may ask.
+- **The cash machine** ([#559](https://github.com/VOTV-MP/Multivoid/pull/559)): a guest's withdrawal and deposit are run by the host. Kept: both asks and the
+  drill. Changed: a bill is paid after it is gone from the hand, so one put away in that moment is kept. Added: a refusal
+  is heard, and the machine's late line goes to whoever used it.
+- **An award's points** ([#560](https://github.com/VOTV-MP/Multivoid/pull/560)): a guest's achievement or advancement pays into the shared balance, once per
+  save. Kept: the claim, the host's own table and the once. Changed: the list of paid ones is a file of the save's own,
+  written once an award is paid. Added: everyone reads who earned it.
