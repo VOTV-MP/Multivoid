@@ -8,6 +8,7 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_ground.h"  // Settle, Stable, Quiet
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/drill_reds.h"
 #include "coop/dev/drill_waits.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -82,7 +83,7 @@ struct Run {
     int sub = 0;
     uint64_t deadline = 0;
     Client c[3];  // the two clients' slots, 1 and 2
-    uint32_t armed = 0, seen = 0;
+    coop::dev::DrillReds reds{"MODULES-DRILL", kRedNames, std::size(kRedNames)};
     std::string unmeasured;  // the steps given up, by name
     // the step's own
     int before = 0;                 // modules counted before the act
@@ -108,13 +109,6 @@ void Waits(const char* why) {
         UE_LOGI("[MODULES-DRILL] at '%s', phase %u, sub %d: words open %d and %d, the slots read A %d B %d C %d D %d E %d "
                 "F %d R %d", Name(), static_cast<unsigned>(g.phase), g.sub, g.c[1].pending, g.c[2].pending, SlotByte(kA),
                 SlotByte(kB), SlotByte(kC), SlotByte(kD), SlotByte(kE), SlotByte(kF), SlotByte(kR));
-}
-
-std::string RedList(uint32_t reds) {
-    std::string names;
-    for (size_t i = 0; i < std::size(kRedNames); ++i)
-        if (reds & (1u << i)) names += (names.empty() ? "" : ", ") + std::string(kRedNames[i]);
-    return names;
 }
 
 // The run's one verdict, and the word that ends the clients.
@@ -165,18 +159,17 @@ bool Judge(uint32_t explains, bool ok, const char* fmt, ...) {
     va_start(args, fmt);
     std::vsnprintf(text, sizeof(text), fmt, args);
     va_end(args);
-    UE_LOGI("[MODULES-DRILL] %s, %s: %s", Name(), ok ? "as it must be" : "not as it must be", text);
-    if (ok) return true;
-    const uint32_t shown = explains & g.armed;
-    if (!shown) {
+    switch (g.reds.Check(Name(), explains, ok, text)) {
+    case coop::dev::DrillReds::Result::Fail:
         End(RV::Outcome::Fail, "%s: %s", Name(), text);
         return false;
+    case coop::dev::DrillReds::Result::AllSeen:
+        End(RV::Outcome::Fail, "every red was seen (%s); the last, %s: %s", g.reds.List(g.reds.armed).c_str(), Name(),
+            text);
+        return false;
+    default:
+        return true;
     }
-    g.seen |= shown;
-    UE_LOGW("[MODULES-DRILL] FAIL under the red %s, %s: %s", RedList(shown).c_str(), Name(), text);
-    if (g.seen != g.armed) return true;
-    End(RV::Outcome::Fail, "every red was seen (%s); the last, %s: %s", RedList(g.armed).c_str(), Name(), text);
-    return false;
 }
 
 void Arm(uint64_t boundMs) { g.deadline = ::GetTickCount64() + boundMs; }
@@ -513,12 +506,12 @@ void Next() {
         Arm(g.step == Step::Join ? kJoinMs : kActMs);
         return;
     }
-    const uint32_t unseen = g.armed & ~g.seen;
+    const uint32_t unseen = g.reds.armed & ~g.reds.seen;
     if (!g.unmeasured.empty())
         End(RV::Outcome::Invalid, "not measured: %s%s%s", g.unmeasured.c_str(), unseen ? "; the reds not seen: " : "",
-            RedList(unseen).c_str());
+            g.reds.List(unseen).c_str());
     else if (unseen)
-        End(RV::Outcome::Invalid, "the red '%s' was not seen%s", RedList(unseen).c_str(),
+        End(RV::Outcome::Invalid, "the red '%s' was not seen%s", g.reds.List(unseen).c_str(),
             (unseen & kRedGuard) ? " (the grip never touched the slot)" : "");
     else
         End(RV::Outcome::Pass, "every step held and the modules stayed as many as they were");
@@ -575,8 +568,8 @@ void HostTick(coop::net::Session& s) {
     if (g.step == Step::Join) {
         if (!s.IsSlotWorldReady(1) || !s.IsSlotWorldReady(2)) return Waits("both clients' worlds to be ready");
         if (!g.c[1].redsIn || !g.c[2].redsIn) return Waits("both clients' first word");
-        g.armed = LocalReds() | g.c[1].reds | g.c[2].reds;
-        UE_LOGI("[MODULES-DRILL] red arms: %s", g.armed ? RedList(g.armed).c_str() : "none");
+        g.reds.armed = LocalReds() | g.c[1].reds | g.c[2].reds;
+        UE_LOGI("[MODULES-DRILL] red arms: %s", g.reds.armed ? g.reds.List(g.reds.armed).c_str() : "none");
         Next();
         return;
     }

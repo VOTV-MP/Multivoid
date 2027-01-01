@@ -247,5 +247,8 @@ void OnDisconnect() {
 uint32_t Applied() { return g_applied; }
 uint32_t HeldForKey() { return static_cast<uint32_t>(g_held.size()) + (g_pickHeld ? 1u : 0u); }
 bool JoinWordApplied(const std::wstring& key) { return g_joinApplied.count(key) != 0; }
+uint32_t Waiting() {
+    return static_cast<uint32_t>(g_own.Size() + (g_litAsked != 0 ? 1 : 0) + g_asked.size()) + HeldForKey();
+}
 
 }  // namespace coop::laptop_camera::client

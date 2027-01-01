@@ -33,6 +33,7 @@ void OnPeerLeft(int slot);
 void OnWorldChange();
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
-uint32_t Judged();  // [dev] reports judged
+uint32_t Judged();   // [dev] reports judged
+uint32_t Waiting();  // [dev] the host's own words and the reports not judged
 
 }  // namespace coop::laptop_camera::host

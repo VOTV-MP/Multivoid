@@ -55,6 +55,8 @@ namespace dev {   // the laptop camera drill reads these; counted always
 struct Reads {
     uint32_t judged = 0;   // HOST: reports judged
     uint32_t applied = 0;  // CLIENT: words of the host taken here
+    uint32_t waiting = 0;  // words still under way: HOST, its own and the reports not judged; CLIENT, its reports not
+                           // sent or not answered and the changes held for a key
 };
 Reads Read();
 std::wstring LitKey();  // the key every indexed camera's light follows; empty for none

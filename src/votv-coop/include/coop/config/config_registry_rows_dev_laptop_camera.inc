@@ -1,6 +1,10 @@
-// coop/config/config_registry_rows_dev_laptop_camera.inc -- the [dev] rows of the laptop cameras: the red arms of what
-// their drill judges. Included by config_registry_rows_dev_siblings.inc. The entry forms are config_registry_rows.inc's.
+// coop/config/config_registry_rows_dev_laptop_camera.inc -- the [dev] rows of the laptop cameras: their drill and the red
+// arms of what it judges. Included by config_registry_rows_dev_siblings.inc. The entry forms are config_registry_rows.inc's.
 
+CFG_FLAG(laptop_camera_drill, "laptop_camera_drill", "dev", false, "VOTVCOOP_LAPTOP_CAMERA_DRILL",
+    "Developer drill of the laptop cameras (every peer; the host and two guests): never set. The guests and the host "
+    "work the base's laptop, a TV and a kerfur's camera, one guest leaves and rejoins, and what each peer reads of the "
+    "cameras is judged against the host's. The run ends with one line, rig: VERDICT camera.")
 CFG_FLAG(kerfur_camera_key_off, "kerfur_camera_key_off", "dev", false, "VOTVCOOP_KERFUR_CAMERA_KEY_OFF",
     "Developer red arm of the laptop cameras (every peer): never set. A kerfur's camera is not named by its creature's "
     "element id, so each peer keys it by its own minted Key and a check that the key is equal on all must FAIL.")

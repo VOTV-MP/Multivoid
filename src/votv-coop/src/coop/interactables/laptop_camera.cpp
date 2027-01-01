@@ -209,7 +209,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
 }
 
 namespace dev {
-Reads Read() { return Reads{host::Judged(), client::Applied()}; }
+Reads Read() { return Reads{host::Judged(), client::Applied(), host::Waiting() + client::Waiting()}; }
 std::wstring LitKey() { return words::LitKey(); }
 bool JoinWordApplied(const std::wstring& key) { return client::JoinWordApplied(key); }
 uint32_t HeldForKey() { return client::HeldForKey(); }

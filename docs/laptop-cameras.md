@@ -72,12 +72,21 @@ One camera is lit while anybody is connected. A camera that never gets a key is 
 did to it stays that player's own, and the host's lit camera comes back to them, the picked one going out `[?]`. When
 the host picks such a camera, no camera is lit for the others `[?]`. A name or a turn the host gives a camera in the
 moment before it has its key can be undone by a guest's older one that was still waiting for that camera `[?]`. A cursed
-camera's name can be longer than the wire carries; the others see its first 16 characters `[?]`.
+camera's name can be longer than the wire carries; the others see its first 16 characters `[?]`. A new name with an emoji's joining character in
+it is refused, and the old one comes back without a word `[?]`.
 
 ## How to check it
 
-There is no drill yet. The red arms are the rows `camera_light_off`, `camera_join_off`, `camera_aim_off`,
-`camera_name_off` and `tv_camera_off`, all the host's.
+The drill `laptop_camera_drill` runs the host and two guests, one of which leaves and rejoins, and says one line,
+`rig: VERDICT camera`. Its steps, each judged on every peer that the step speaks of, are all `[?]`: the host alone
+picks two cameras; the guests join; a guest picks, aims and renames a camera; a muted guest renames and aims; a guest
+picks a newly placed camera; the host picks and aims while a guest is still loading; the rejoin; a guest puts a camera
+on a TV; the host switches a placed kerfur's camera lamp (not one a save holds); a guest picks once more, both guests
+leave, and the host's next pick puts that guest's camera out. The drill switches the base's two cameras on first, by their use verb, since a fresh game has them off. A step
+that cannot be measured is named at the end, which then reads INVALID.
+
+Its red arms are the rows `camera_light_off`, `camera_join_off`, `camera_aim_off`, `camera_name_off` and
+`tv_camera_off` (the host's) and `kerfur_camera_key_off` (every peer's), all `[?]`.
 
 ## Code map
 
@@ -88,3 +97,4 @@ There is no drill yet. The red arms are the rows `camera_light_off`, `camera_joi
 | a client's reports and the host's words on it | `coop/interactables/laptop_camera_client` |
 | the word queue, the lit camera, the writes onto a camera | `coop/interactables/laptop_camera_words` |
 | the engine's side | `ue_wrap/devices/security_camera` |
+| the drill | `coop/dev/laptop_camera_drill` |

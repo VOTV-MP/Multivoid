@@ -33,6 +33,7 @@ void OnDisconnect();  // the session ended
 // [dev]
 uint32_t Applied();     // words of the host taken here
 uint32_t HeldForKey();  // picks and changes waiting for their camera's key
+uint32_t Waiting();     // those, the reports not sent and the ones not answered
 bool JoinWordApplied(const std::wstring& key);
 
 }  // namespace coop::laptop_camera::client

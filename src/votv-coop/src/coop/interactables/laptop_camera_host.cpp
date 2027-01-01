@@ -14,6 +14,7 @@
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/walk_timer.h"
 #include "ue_wrap/devices/security_camera.h"
 
 #include <cmath>
@@ -183,10 +184,14 @@ void JudgeCamera(coop::net::Session& s, const words::Queued& q, int sender) {
     }
     if (p.changed & wire::kChangedAim) {
         const auto fits = [](float v) { return std::isfinite(v) && std::fabs(v) <= kAimBound; };
+        ue_wrap::ScopedWalkTimer timed{"laptop_camera:aim"};
         if (fits(p.rotX) && fits(p.rotY) && fits(p.zoom)) words::ApplyAim(cam, p);
         else words::Refuse(static_cast<uint8_t>(sender), "a camera aim out of range");
     }
-    if (p.changed & wire::kChangedName) JudgeName(s, p, cam, sender);
+    if (p.changed & wire::kChangedName) {
+        ue_wrap::ScopedWalkTimer timed{"laptop_camera:name"};
+        JudgeName(s, p, cam, sender);
+    }
     Payload word;
     if (words::Held(p.changed)) {
         UE_LOGI("laptop_camera: [dev] slot %d's change of camera '%ls' judged and held back", sender, q.key.c_str());
@@ -269,7 +274,7 @@ void ForgetWaiting() {
 
 }  // namespace
 
-void OnReport(coop::net::Session& s, const Payload& p, uint8_t sender) {
+void OnReport(coop::net::Session&, const Payload& p, uint8_t sender) {
     if (p.what != wire::kWhatLit && p.what != wire::kWhatCamera) return;
     // The claim's holder, or the last one while nobody holds it: its word outran by its release, or kept for a key.
     const uint8_t holder = DO::HolderOf(words::kClaim);
@@ -393,5 +398,11 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
 }
 
 uint32_t Judged() { return g_judged; }
+
+uint32_t Waiting() {
+    size_t n = g_own.Size();
+    for (int slot = 1; slot < kSlots; ++slot) n += g_peers[slot].reports.Size();
+    return static_cast<uint32_t>(n);
+}
 
 }  // namespace coop::laptop_camera::host

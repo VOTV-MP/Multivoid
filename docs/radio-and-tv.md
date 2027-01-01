@@ -58,4 +58,5 @@ is sent the host's state. A camera picked while the TV is opening a track is ask
 |---|---|
 | a placed radio or TV | `coop/world/media_device_sync`, `ue_wrap/world/media_device` |
 
-The red arm of the camera on a TV is the row `tv_camera_off`, the host's; no drill runs it yet.
+The red arm of the camera on a TV is the row `tv_camera_off`, the host's; the drill `laptop_camera_drill`
+([laptop-cameras.md](laptop-cameras.md)) runs it `[?]`.

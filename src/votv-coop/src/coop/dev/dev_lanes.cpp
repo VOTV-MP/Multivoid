@@ -248,6 +248,7 @@
 #include "coop/dev/content_proof.h"  // [dev] the whiteboard proof legs: board, claim, cross, claimjoin, handoff, cap, share, hostile
 #include "coop/dev/order_selftest.h"  // exercise host-side order pricing end to end
 #include "coop/dev/physmods_drill.h"  // [dev] the host takes the module that is used, on every peer and after a rejoin
+#include "coop/dev/laptop_camera_drill.h"  // [dev] the laptop's cameras: picks, aim, names, a TV, a kerfur, a rejoin
 #include "coop/dev/mic_toy_drill.h"  // [dev] the repeater toy's stream: an own press, a dropped toy, a rejoin
 #include "coop/dev/toy_voice_drill.h"  // [dev] the repeater toy's voice heard by everyone
 #include "coop/dev/host_settle_drill.h"  // [dev] a join in the host's start-up waits for it
@@ -462,6 +463,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::container_route_census::Tick(&session);  // [dev] the route census (a latched string read when off)
     coop::dev::container_route_drill::Tick(&session);  // [dev] the census drill (a latched bool read when off)
     coop::dev::physmods_drill::Tick(&session);  // [dev] the module drill (a single bool read when off)
+    coop::dev::laptop_camera_drill::Tick(&session);  // [dev] the laptop camera drill (a single bool read when off)
     coop::dev::mic_toy_drill::Tick(&session);  // [dev] the repeater toy's drill (a single bool read when off)
     coop::dev::toy_voice_drill::Tick(&session);  // [dev] the toy voice drill (a latched read when off)
     coop::dev::throw_drill::Tick(&session);  // [dev] the throw drill (latched string compares when off)

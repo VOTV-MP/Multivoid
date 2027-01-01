@@ -20,7 +20,12 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/dish_server_drill_repair_guest.cpp
     src/coop/dev/dish_server_drill_stage.cpp
     src/coop/dev/dish_server_drill_table.cpp
+    src/coop/dev/drill_reds.cpp
     src/coop/dev/gray_box_drill.cpp
+    src/coop/dev/laptop_camera_drill.cpp
+    src/coop/dev/laptop_camera_drill_guest.cpp
+    src/coop/dev/laptop_camera_drill_steps.cpp
+    src/coop/dev/laptop_camera_drill_world.cpp
     src/coop/dev/laptop_drill.cpp
     src/coop/dev/laptop_power_drill.cpp
     src/coop/dev/laptop_power_drill_arms.cpp
