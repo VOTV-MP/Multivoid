@@ -38,6 +38,10 @@ bool OnCue(const coop::net::EventCuePayload& p);
 // cutout or the Ariral ship that is up is told to it. Game thread.
 void OnPeerWorldReady(int slot);
 
+// CLIENT: a world-actor mirror was just spawned with its tick off; the Ariral fighter's flyby plays itself, so its tick
+// is given back. Game thread.
+void OnMirrorMaterialized(void* actor);
+
 void OnDisconnect();
 
 // [dev] A drill's hold on one row's send: while held the host sends nothing for that cue. Cleared at a session's end.

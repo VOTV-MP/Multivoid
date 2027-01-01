@@ -29,6 +29,7 @@
 #include "coop/props/prop_echo_suppress.h"  // ScopedMirrorSpawn: the guest's birth rule lets it through
 #include "coop/world/ufo_sync.h"  // a UFO copy flies again; one the host ends gives back its event
 #include "coop/world/cookier_sync.h"
+#include "coop/world/event_show_sync.h"  // the Ariral flyby's copy plays itself
 #include "coop/world/flyover_sync.h"  // the sixth week's flyovers: the mothership's tick, its event given back
 #include "coop/world/hole_sync.h"
 
@@ -295,6 +296,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     coop::hexpillar_sync::OnMirrorMaterialized(payload.elementId, spawned);  // a pillar takes a growth that came first
     // The green fire takes the host's count once its flame exists; its tick goes on again, but for one already ending.
     coop::greenfire_sync::OnMirrorMaterialized(payload.elementId, spawned, payload.birth, payload.birthLen);
+    coop::event_show_sync::OnMirrorMaterialized(spawned);  // the Ariral flyby plays itself on its own tick
     // A pose-driven mirror must not also simulate: the two fight and the mirror drifts off the
     // host's transform. The coin simulates with its sphere and the jellyfish with its capsule, each its
     // root; whatever component a mirrored class simulates with is stopped, found from its members.

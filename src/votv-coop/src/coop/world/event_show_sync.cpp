@@ -405,6 +405,13 @@ void OnPeerWorldReady(int slot) {
     JoinShip(slot);
 }
 
+// The flyby's own montage and timelines move its parts and end it; its tick drives the scan cone.
+void OnMirrorMaterialized(void* actor) {
+    if (!actor || !R::IsLive(actor) || !R::NameEquals(R::NameOf(R::ClassOf(actor)), L"arirShip_C")) return;
+    E::SetActorTickEnabled(actor, true);
+    UE_LOGI("event_show: CLIENT the Ariral flyby plays itself -- its tick is on");
+}
+
 bool OnCue(const N::EventCuePayload& p) {
     for (const Row& r : kRows) {
         if (r.cue != p.cueId) continue;
