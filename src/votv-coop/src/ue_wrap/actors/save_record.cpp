@@ -107,6 +107,15 @@ void WriteGroups(void* save, int32_t off, int32_t elemSize, const std::vector<V>
 
 }  // namespace
 
+bool RecordNameIs(const void* base, const R::FName& name) {
+    const Arr groups = ReadArr(base, kSave_names);
+    if (!groups.data || groups.num < 1) return false;
+    const Arr first = ReadArr(groups.data, 0);
+    if (!first.data || first.num < 1) return false;
+    const auto& n = *reinterpret_cast<const R::FName*>(first.data);
+    return n.ComparisonIndex == name.ComparisonIndex && n.Number == name.Number;
+}
+
 Arr ReadArr(const void* base, int32_t off) {
     Arr a;
     const uint8_t* p = reinterpret_cast<const uint8_t*>(base) + off;
@@ -186,6 +195,13 @@ uint8_t* GroupElement(void* base, int32_t groupOff, size_t outer, size_t first, 
 }
 
 }  // namespace
+
+bool ReadFloatAt(const void* base, size_t outer, size_t first, float& value) {
+    const uint8_t* const at = GroupElement(const_cast<void*>(base), kSave_floats, outer, first, sizeof(float));
+    if (!at) return false;
+    std::memcpy(&value, at, sizeof(value));
+    return true;
+}
 
 bool WriteFloatAt(void* base, size_t outer, size_t first, float value) {
     uint8_t* const at = GroupElement(base, kSave_floats, outer, first, sizeof(float));

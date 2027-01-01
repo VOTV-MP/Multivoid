@@ -907,6 +907,16 @@ msgstr ""
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr ""
 
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr ""
@@ -1173,6 +1183,16 @@ msgstr ""
 msgid "Bar"
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery put in, %1$d%%. RMB switches the walkie-talkie on."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery taken out, %1$d%% left in it"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Below name"
 msgstr ""
@@ -1272,6 +1292,13 @@ msgstr ""
 
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
+msgstr ""
+
+#: src/coop/items/signal_module.cpp
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
 msgstr ""
 
 #: src/ui/pause_players/pause_players_status.cpp
@@ -1741,6 +1768,10 @@ msgstr ""
 msgid "Disconnected"
 msgstr ""
 
+#: include/coop/config/config_registry_rows_haunts.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Don't repeat my voice"
+msgstr ""
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show"
 msgstr ""
@@ -1751,6 +1782,10 @@ msgstr ""
 
 #: src/coop/cheats/cheat_request.cpp
 msgid "Done."
+msgstr ""
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "Doubles"
 msgstr ""
 
 #: src/ui/content_offer_dialog.cpp
@@ -2229,6 +2264,13 @@ msgstr ""
 msgid "It starts raining."
 msgstr ""
 
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"It works on one battery or accumulator.\n"
+"\n"
+"LMB in the hand to put in the one with the most charge that you carry."
+msgstr ""
+
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "Items"
 msgstr ""
@@ -2238,6 +2280,13 @@ msgid ""
 "Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below."
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Its battery bay is open.\n"
+"\n"
+"RMB in the hand to close it and switch it on, LMB to take the battery out."
 msgstr ""
 
 #: src/ui/host_tools/host_tools_creatures.cpp
@@ -2704,6 +2753,10 @@ msgstr ""
 msgid "No port to open. Friends connect through the relay, so they never see your IP."
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+msgid "No room in the inventory for the battery."
+msgstr ""
+
 #: src/coop/net/end_reason.cpp
 msgid "No route to the host through its firewall or router."
 msgstr ""
@@ -2726,6 +2779,10 @@ msgstr ""
 
 #: src/ui/server_browser_panels.cpp
 msgid "No servers right now"
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "No signal here: your walkie-talkie only hisses."
 msgstr ""
 
 #: src/coop/voice/voice_chat.cpp
@@ -2910,6 +2967,22 @@ msgid ""
 "On: everyone sees your game in Join a game.\n"
 "\n"
 "Off: only friends with your join code can find it. For the code to work, your game still registers your IP, the game's name and version, and how many are playing (not who) with the server list. With Master server and relay off nothing registers, and there is no code."
+msgstr ""
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr ""
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr ""
+
+#: include/coop/config/config_registry_rows_haunts.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "On: what you say on the radio is never kept by the others and never played again."
 msgstr ""
 
 #: src/coop/comms/chat_words.cpp
@@ -3232,6 +3305,10 @@ msgstr ""
 
 #: src/ui/voice_lines.cpp
 msgid "Radio interference"
+msgstr ""
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio needs a walkie-talkie"
 msgstr ""
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
@@ -3687,6 +3764,10 @@ msgstr ""
 msgid "Signal"
 msgstr ""
 
+#: src/coop/items/signal_module.cpp
+msgid "Signal module"
+msgstr ""
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Size"
 msgstr ""
@@ -3801,12 +3882,31 @@ msgstr ""
 msgid "Strange alien cries are heard from three directions far away."
 msgstr ""
 
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "Strange things on the radio"
+msgstr ""
+
 #: src/coop/voice/toy_voice_words.cpp
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr ""
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Switched off: it neither sends nor hears, and spends no charge.\n"
+"\n"
+"RMB in the hand to switch it on, LMB to take the battery out."
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
+"It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
+"\n"
+"RMB in the hand to switch it off, LMB to take the battery out."
 msgstr ""
 
 #: src/coop/dev/event_trigger.cpp
@@ -4697,6 +4797,14 @@ msgstr ""
 msgid "The properties tool cannot change that in multiplayer"
 msgstr ""
 
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr ""
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The rain stops."
 msgstr ""
@@ -4910,6 +5018,14 @@ msgstr ""
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat. LMB takes it out."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat: it switched itself off."
+msgstr ""
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "The world clock is not available yet"
 msgstr ""
@@ -4940,6 +5056,10 @@ msgstr ""
 
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "There is no battery in the walkie-talkie. LMB puts one in."
 msgstr ""
 
 #: src/ui/skins_screen/catalog_pane.cpp
@@ -5500,6 +5620,36 @@ msgstr ""
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr ""
 
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie"
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (no battery)"
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (off)"
+msgstr ""
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (open)"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched off"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Walkie-talkie switched on, battery %1$d%%"
+msgstr ""
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Walkie-talkie: %1$d%% of the battery left"
+msgstr ""
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Walls muffle voices"
 msgstr ""
@@ -5817,6 +5967,10 @@ msgstr ""
 msgid "You cannot draw on this board from here."
 msgstr ""
 
+#: src/coop/items/walkie_item.cpp
+msgid "You carry no charged battery for the walkie-talkie. The shop sells them."
+msgstr ""
+
 #: src/ui/world_rules_window.cpp
 msgid "You change these in Start game, before the world is loaded."
 msgstr ""
@@ -5870,6 +6024,10 @@ msgstr ""
 #: src/coop/permissions/rights_told.cpp
 #, c-format
 msgid "You may: %s."
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
 msgstr ""
 
 #: src/coop/comms/chat_words.cpp
@@ -6092,6 +6250,14 @@ msgstr ""
 
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Your voice"
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie has no charge. LMB with it in the hand changes the battery."
+msgstr ""
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie is switched off."
 msgstr ""
 
 #: src/coop/save/save_transfer.cpp

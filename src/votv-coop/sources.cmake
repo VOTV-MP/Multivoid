@@ -119,6 +119,7 @@ set(VOTVCOOP_SOURCES
     src/coop/dispatch/event_dispatch_container_act.cpp
     src/coop/dispatch/event_dispatch_cremator.cpp
     src/coop/dispatch/event_dispatch_cargo_lift.cpp
+    src/coop/dispatch/event_dispatch_radio.cpp
     src/coop/dispatch/event_dispatch_economy.cpp
     src/coop/dispatch/event_dispatch_entity.cpp
     src/coop/dispatch/event_dispatch_prop_life.cpp
@@ -762,7 +763,9 @@ set(VOTVCOOP_SOURCES
 
 include(${CMAKE_CURRENT_LIST_DIR}/sources_ui.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_UI_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_haunts.cmake)
 include(${CMAKE_CURRENT_LIST_DIR}/sources_dev.cmake)
+include(${CMAKE_CURRENT_LIST_DIR}/sources_dev_comms.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_DEV_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_cheats.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_CHEATS_SOURCES})

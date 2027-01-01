@@ -725,6 +725,14 @@ msgstr "[[A shower of shooting stars crosses the sky.]]"
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr "[[A signal from a locker camera; looking into that locker saves and quits the game.]]"
 
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr "[[A signal module has stopped working (%1$d of %2$d work).]]"
+
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr "[[A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d).]]"
+
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "[[A solar blast cuts the base power: switches, lights and sockets go off.]]"
 
@@ -925,6 +933,14 @@ msgstr "[[Banned]]"
 msgid "Bar"
 msgstr "[[Bar]]"
 
+#, c-format
+msgid "Battery put in, %1$d%%. RMB switches the walkie-talkie on."
+msgstr "[[Battery put in, %1$d%%. RMB switches the walkie-talkie on.]]"
+
+#, c-format
+msgid "Battery taken out, %1$d%% left in it"
+msgstr "[[Battery taken out, %1$d%% left in it]]"
+
 msgid "Below name"
 msgstr "[[Below name]]"
 
@@ -1004,6 +1020,15 @@ msgstr "[[Cannot sit]]"
 
 msgid "Careful"
 msgstr "[[Careful]]"
+
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
+msgstr ""
+"[[Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower.]]"
 
 msgid "Change"
 msgstr "[[Change]]"
@@ -1359,6 +1384,9 @@ msgstr "[[Direct first]]"
 msgid "Disconnected"
 msgstr "[[Disconnected]]"
 
+msgid "Don't repeat my voice"
+msgstr "[[Don't repeat my voice]]"
+
 msgid "Don't show"
 msgstr "[[Don't show]]"
 
@@ -1367,6 +1395,9 @@ msgstr "[[Don't show custom content]]"
 
 msgid "Done."
 msgstr "[[Done.]]"
+
+msgid "Doubles"
+msgstr "[[Doubles]]"
 
 msgid "Download"
 msgstr "[[Download]]"
@@ -1734,6 +1765,15 @@ msgstr "[[It stalks you; the other players see a harmless copy.]]"
 msgid "It starts raining."
 msgstr "[[It starts raining.]]"
 
+msgid ""
+"It works on one battery or accumulator.\n"
+"\n"
+"LMB in the hand to put in the one with the most charge that you carry."
+msgstr ""
+"[[It works on one battery or accumulator.\n"
+"\n"
+"LMB in the hand to put in the one with the most charge that you carry.]]"
+
 msgid "Items"
 msgstr "[[Items]]"
 
@@ -1745,6 +1785,15 @@ msgstr ""
 "[[Items, money, creatures, events and the free camera, in one menu: F1 in the game, unless you changed it in Binds. Works in every mode and with every save, also when you play alone. In a co-op game every player is told.\n"
 "\n"
 "They are the host's alone. What the other players get is set by \"Let players use cheats\" below.]]"
+
+msgid ""
+"Its battery bay is open.\n"
+"\n"
+"RMB in the hand to close it and switch it on, LMB to take the battery out."
+msgstr ""
+"[[Its battery bay is open.\n"
+"\n"
+"RMB in the hand to close it and switch it on, LMB to take the battery out.]]"
 
 msgid "Its beam and blast run on the host."
 msgstr "[[Its beam and blast run on the host.]]"
@@ -2097,6 +2146,9 @@ msgstr "[[No players listed]]"
 msgid "No port to open. Friends connect through the relay, so they never see your IP."
 msgstr "[[No port to open. Friends connect through the relay, so they never see your IP.]]"
 
+msgid "No room in the inventory for the battery."
+msgstr "[[No room in the inventory for the battery.]]"
+
 msgid "No route to the host through its firewall or router."
 msgstr "[[No route to the host through its firewall or router.]]"
 
@@ -2114,6 +2166,9 @@ msgstr "[[No server matches]]"
 
 msgid "No servers right now"
 msgstr "[[No servers right now]]"
+
+msgid "No signal here: your walkie-talkie only hisses."
+msgstr "[[No signal here: your walkie-talkie only hisses.]]"
 
 msgid "No sound output found: you can't hear other players' voices."
 msgstr "[[No sound output found: you can't hear other players' voices.]]"
@@ -2260,6 +2315,18 @@ msgstr ""
 "[[On: everyone sees your game in Join a game.\n"
 "\n"
 "Off: only friends with your join code can find it. For the code to work, your game still registers your IP, the game's name and version, and how many are playing (not who) with the server list. With Master server and relay off nothing registers, and there is no code.]]"
+
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr "[[On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players.]]"
+
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "[[On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone.]]"
+
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr "[[On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays.]]"
+
+msgid "On: what you say on the radio is never kept by the others and never played again."
+msgstr "[[On: what you say on the radio is never kept by the others and never played again.]]"
 
 msgid "One for everyone"
 msgstr "[[One for everyone]]"
@@ -2506,6 +2573,9 @@ msgstr "[[Put the folder back and restart the game.]]"
 
 msgid "Radio interference"
 msgstr "[[Radio interference]]"
+
+msgid "Radio needs a walkie-talkie"
+msgstr "[[Radio needs a walkie-talkie]]"
 
 msgid "Radio push to talk"
 msgstr "[[Radio push to talk]]"
@@ -2850,6 +2920,9 @@ msgstr "[[Shows servers with nobody in them but the host.]]"
 msgid "Signal"
 msgstr "[[Signal]]"
 
+msgid "Signal module"
+msgstr "[[Signal module]]"
+
 msgid "Size"
 msgstr "[[Size]]"
 
@@ -2936,11 +3009,34 @@ msgstr "[[Story]]"
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "[[Strange alien cries are heard from three directions far away.]]"
 
+msgid "Strange things on the radio"
+msgstr "[[Strange things on the radio]]"
+
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "[[Streaming. Players near the toy hear you while you talk]]"
 
 msgid "Style"
 msgstr "[[Style]]"
+
+msgid ""
+"Switched off: it neither sends nor hears, and spends no charge.\n"
+"\n"
+"RMB in the hand to switch it on, LMB to take the battery out."
+msgstr ""
+"[[Switched off: it neither sends nor hears, and spends no charge.\n"
+"\n"
+"RMB in the hand to switch it on, LMB to take the battery out.]]"
+
+msgid ""
+"Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
+"It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
+"\n"
+"RMB in the hand to switch it off, LMB to take the battery out."
+msgstr ""
+"[[Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
+"It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
+"\n"
+"RMB in the hand to switch it off, LMB to take the battery out.]]"
 
 msgid "Switches the red sky on; run it again to switch it off."
 msgstr "[[Switches the red sky on; run it again to switch it off.]]"
@@ -3614,6 +3710,12 @@ msgstr "[[The printer is already printing.]]"
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "[[The properties tool cannot change that in multiplayer]]"
 
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr "[[The radio tower is down: walkie-talkies don't work.]]"
+
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr "[[The radio tower works again: so do walkie-talkies.]]"
+
 msgid "The rain stops."
 msgstr "[[The rain stops.]]"
 
@@ -3777,6 +3879,12 @@ msgstr "[[The volume and \"Mute for me\" are yours alone: %s and the others hear
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr "[[The volume and the mute are yours alone: %s and the others hear no change.]]"
 
+msgid "The walkie-talkie's battery is flat. LMB takes it out."
+msgstr "[[The walkie-talkie's battery is flat. LMB takes it out.]]"
+
+msgid "The walkie-talkie's battery is flat: it switched itself off."
+msgstr "[[The walkie-talkie's battery is flat: it switched itself off.]]"
+
 msgid "The world clock is not available yet"
 msgstr "[[The world clock is not available yet]]"
 
@@ -3800,6 +3908,9 @@ msgstr "[[There are too many creatures here already.]]"
 
 msgid "There is no .mdl file there."
 msgstr "[[There is no .mdl file there.]]"
+
+msgid "There is no battery in the walkie-talkie. LMB puts one in."
+msgstr "[[There is no battery in the walkie-talkie. LMB puts one in.]]"
 
 msgid "There is no folder for downloaded files."
 msgstr "[[There is no folder for downloaded files.]]"
@@ -4225,6 +4336,29 @@ msgstr "[[Walk to a certain spot: knocks on a metal door, then an alien egg appe
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "[[Walk to a spot upstairs: a vent cover bursts off and crashes down.]]"
 
+msgid "Walkie-talkie"
+msgstr "[[Walkie-talkie]]"
+
+msgid "Walkie-talkie (no battery)"
+msgstr "[[Walkie-talkie (no battery)]]"
+
+msgid "Walkie-talkie (off)"
+msgstr "[[Walkie-talkie (off)]]"
+
+msgid "Walkie-talkie (open)"
+msgstr "[[Walkie-talkie (open)]]"
+
+msgid "Walkie-talkie switched off"
+msgstr "[[Walkie-talkie switched off]]"
+
+#, c-format
+msgid "Walkie-talkie switched on, battery %1$d%%"
+msgstr "[[Walkie-talkie switched on, battery %1$d%%]]"
+
+#, c-format
+msgid "Walkie-talkie: %1$d%% of the battery left"
+msgstr "[[Walkie-talkie: %1$d%% of the battery left]]"
+
 msgid "Walls muffle voices"
 msgstr "[[Walls muffle voices]]"
 
@@ -4473,6 +4607,9 @@ msgstr "[[You can't see that from there]]"
 msgid "You cannot draw on this board from here."
 msgstr "[[You cannot draw on this board from here.]]"
 
+msgid "You carry no charged battery for the walkie-talkie. The shop sells them."
+msgstr "[[You carry no charged battery for the walkie-talkie. The shop sells them.]]"
+
 msgid "You change these in Start game, before the world is loaded."
 msgstr "[[You change these in Start game, before the world is loaded.]]"
 
@@ -4515,6 +4652,9 @@ msgstr "[[You may use cheats in this game. Press %s.]]"
 #, c-format
 msgid "You may: %s."
 msgstr "[[You may: %s.]]"
+
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
+msgstr "[[You need a walkie-talkie to talk on the radio. The shop sells one.]]"
 
 #, c-format
 msgid "You see nobody within %1$d m. To reach everyone, start with %2$s"
@@ -4684,6 +4824,12 @@ msgstr "[[Your turn on this board has ended.]]"
 
 msgid "Your voice"
 msgstr "[[Your voice]]"
+
+msgid "Your walkie-talkie has no charge. LMB with it in the hand changes the battery."
+msgstr "[[Your walkie-talkie has no charge. LMB with it in the hand changes the battery.]]"
+
+msgid "Your walkie-talkie is switched off."
+msgstr "[[Your walkie-talkie is switched off.]]"
 
 #, c-format
 msgid "Your world's save is too large for a friend to download (%1$u MB; the limit is 128 MB). Players can't join this world. Remove some placed objects or start a new world to host."

@@ -47,7 +47,7 @@ void Place(Playback& playback, const bool (&speaks)[kChannels], uint8_t localSlo
     bool heard[kChannels] = {};
     for (int channel = 0; channel < kChannels; ++channel) {
         // A toy that sounds is placed from the start, its own player's too.
-        heard[channel] = channel != MouthOf(localSlot) && (speaks[channel] || playback.IsTalking(channel) ||
+        heard[channel] = channel != kGhostChannel && channel != MouthOf(localSlot) && (speaks[channel] || playback.IsTalking(channel) ||
                          (IsToy(channel) && coop::voice::toy::stands::ActorOf(PersonOf(channel))));
         any = any || heard[channel];
     }

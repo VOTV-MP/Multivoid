@@ -89,6 +89,7 @@ MS_SERVER_ENUM(world_sleep_speedup, kCoopRules, OptionsSleep)
 MS_SERVER_CHECK(net_hunger_shared, kCoopRules)
 MS_SERVER_PICK(world_holidays, kCoopRules, OptionsHolidays)
 MS_SERVER_CHECK(world_backrooms, kCoopRules)
+MS_SERVER_CHECK(world_doubles, kCoopRules)
 MS_SERVER_CHECK(world_ragdoll_plush, kCoopRules)
 // MS_SERVER_OWNED(ident, section, label, desc, options, read, write): a server rule kept outside the config, a combo that
 // stages like a row through its own read and write, which Reset leaves. MS_SERVER_ACTION: an act a guest does not see.
@@ -145,6 +146,8 @@ MS_CHECK(voice_noise_suppression, kVoice, L10N_MARK("Noise suppression"),
 MS_FLOAT(voice_threshold_db, kVoice, L10N_MARK("Voice activation threshold (dB)"),
          L10N_MARK("In Open mic, how loud you must be to be heard. Set it just above the noise in your room."),
          -100.0, 0.0, 0)
+MS_CHECK(voice_no_echo, kVoice, L10N_MARK("Don't repeat my voice"),
+         L10N_MARK("On: what you say on the radio is never kept by the others and never played again."))
 MS_METER(voice_mic_level, kVoice, L10N_MARK("Input level"),
          L10N_MARK("How loud you are at this moment. You are heard when it passes the Voice activation threshold above. It "
                    "moves only in a co-op game."),
@@ -158,6 +161,8 @@ MS_PICK(voice_output_device, kVoice, L10N_MARK("Output device"),
 MS_SERVER_METRES(voice_distance_cm, kVoice, OptionsRange)
 MS_SERVER_CHECK(voice_walls, kVoice)
 MS_SERVER_CHECK(voice_radio_reach_all, kVoice)
+MS_SERVER_CHECK(voice_radio_walkie, kVoice)
+MS_SERVER_CHECK(voice_radio_haunts, kVoice)
 
 MS_SECTION(kInterface, L10N_MARK_C("settings section", "Interface"))
 MS_CHECK(ui_netstats, kInterface, L10N_MARK("Show network stats"),

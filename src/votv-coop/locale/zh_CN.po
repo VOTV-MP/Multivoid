@@ -898,6 +898,16 @@ msgstr "一阵流星雨划过天空。"
 msgid "A signal from a locker camera; looking into that locker saves and quits the game."
 msgstr "来自储物柜摄像头的信号；往那个储物柜里看，游戏会存档并退出。"
 
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module has stopped working (%1$d of %2$d work)."
+msgstr "一个信号模块停止工作（%1$d/%2$d 正常）。"
+
+#: src/coop/voice/walkie.cpp
+#, c-format
+msgid "A signal module on a tower works: walkie-talkies carry further (%1$d of %2$d)."
+msgstr "塔上的信号模块已工作：对讲机传得更远（%1$d/%2$d）。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "A solar blast cuts the base power: switches, lights and sockets go off."
 msgstr "一次太阳爆发切断基地电力：开关、灯和插座全部失效。"
@@ -1164,6 +1174,16 @@ msgstr "已封禁"
 msgid "Bar"
 msgstr "血条"
 
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery put in, %1$d%%. RMB switches the walkie-talkie on."
+msgstr "电池已装入，%1$d%%。按右键打开对讲机。"
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Battery taken out, %1$d%% left in it"
+msgstr "电池已取出，剩余 %1$d%%"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Below name"
 msgstr "名字下方"
@@ -1267,6 +1287,16 @@ msgstr "无法坐下"
 #: src/ui/host_tools/host_tools_event_pane.cpp
 msgid "Careful"
 msgstr "小心"
+
+#: src/coop/items/signal_module.cpp
+msgid ""
+"Carries walkie-talkies from a triangulation tower: a good signal around it, and a little past the fence.\n"
+"\n"
+"Climb the tower and hold the module against anything on the top platform until it sticks. The lamp is green while it works. A broken tower stops it. One for each tower."
+msgstr ""
+"从三角定位塔增强对讲机：塔周围信号良好，并能略微越过围栏。\n"
+"\n"
+"爬上塔，把模块按在顶层平台的任意表面上，直到它固定住。工作时指示灯为绿色。塔损坏时模块停止工作。每座塔一个。"
 
 #: src/ui/pause_players/pause_players_status.cpp
 msgid "Change"
@@ -1735,6 +1765,10 @@ msgstr "优先直连"
 msgid "Disconnected"
 msgstr "已断开连接"
 
+#: include/coop/config/config_registry_rows_haunts.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "Don't repeat my voice"
+msgstr "不要重播我的声音"
+
 #: src/ui/mod_settings/mod_settings_rows.cpp
 msgid "Don't show"
 msgstr "不显示"
@@ -1746,6 +1780,10 @@ msgstr "不显示自定义内容"
 #: src/coop/cheats/cheat_request.cpp
 msgid "Done."
 msgstr "完成。"
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "Doubles"
+msgstr "替身"
 
 #: src/ui/content_offer_dialog.cpp
 msgid "Download"
@@ -2228,6 +2266,16 @@ msgstr "它会跟踪你；其他玩家看到的是无害的复制品。"
 msgid "It starts raining."
 msgstr "开始下雨。"
 
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"It works on one battery or accumulator.\n"
+"\n"
+"LMB in the hand to put in the one with the most charge that you carry."
+msgstr ""
+"使用一节电池或充电电池。\n"
+"\n"
+"拿在手中按左键装入你携带的电量最多的一节。"
+
 #: src/ui/host_tools/host_tools_items.cpp
 msgid "Items"
 msgstr "物品"
@@ -2241,6 +2289,16 @@ msgstr ""
 "物品、金钱、生物、事件和自由相机，都在一个菜单里：游戏中按 F1 打开（除非你在“绑定”中改过按键）。任何模式、任何存档都能用，单人游玩时也可以。联机游戏中，所有玩家都会收到通知。\n"
 "\n"
 "这些只属于房主。其他玩家能用什么，由下面的“允许玩家使用作弊”决定。"
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Its battery bay is open.\n"
+"\n"
+"RMB in the hand to close it and switch it on, LMB to take the battery out."
+msgstr ""
+"电池仓已打开。\n"
+"\n"
+"拿在手中按右键合上并打开对讲机，按左键取出电池。"
 
 #: src/ui/host_tools/host_tools_creatures.cpp
 msgid "Its beam and blast run on the host."
@@ -2707,6 +2765,10 @@ msgstr "没有列出玩家"
 msgid "No port to open. Friends connect through the relay, so they never see your IP."
 msgstr "无需开放端口。好友通过中继连接，因此看不到你的 IP。"
 
+#: src/coop/items/walkie_item.cpp
+msgid "No room in the inventory for the battery."
+msgstr "物品栏没有空间放电池。"
+
 #: src/coop/net/end_reason.cpp
 msgid "No route to the host through its firewall or router."
 msgstr "无法穿过房主的防火墙或路由器连到房主。"
@@ -2730,6 +2792,10 @@ msgstr "没有匹配的服务器"
 #: src/ui/server_browser_panels.cpp
 msgid "No servers right now"
 msgstr "目前没有服务器"
+
+#: src/coop/voice/walkie.cpp
+msgid "No signal here: your walkie-talkie only hisses."
+msgstr "这里没有信号：你的对讲机只有嘶嘶声。"
 
 #: src/coop/voice/voice_chat.cpp
 msgid "No sound output found: you can't hear other players' voices."
@@ -2920,6 +2986,22 @@ msgstr ""
 "开启：所有人都能在“加入游戏”中看到你的游戏。\n"
 "\n"
 "关闭：只有拿到你加入码的好友才能找到它。为了让加入码可用，你的游戏仍会向服务器列表登记你的 IP、游戏名称、版本和玩家人数（不含谁在玩）。主服务器和中继关闭时不登记任何内容，也就没有加入码。"
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "On: now and then, rarely, a player may see a friend far off who is somewhere else. The radio is the way to find out. Only with two or more players."
+msgstr "开启：玩家偶尔会在远处看到其实身在别处的朋友。用对讲机可以确认。仅在两名或更多玩家时出现。"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "On: the radio works only with a walkie-talkie switched on, and only while the radio tower works. What you say, by key or by Open mic, then goes on the air. The shop sells walkie-talkies. Off: the radio key works for everyone."
+msgstr "开启：只有带着已打开的对讲机，并且无线电塔正常工作时，无线电才能使用。此时你说的话（按键说话或开放麦克风）都会通过无线电发送。商店里出售对讲机。关闭：所有人都能使用无线电键。"
+
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "On: walkie-talkies sometimes, rarely, play what nobody is saying now. A friend's old phrase is one of them: voices are kept only in memory, only until the game ends. Off: nothing is kept and nothing plays."
+msgstr "开启：对讲机里偶尔会传来此刻没有人说的声音，例如朋友以前说过的一句话。语音只保存在内存中，游戏结束即清除。关闭：不保存，也不播放。"
+
+#: include/coop/config/config_registry_rows_haunts.inc include/ui/mod_settings/mod_settings_rows.inc
+msgid "On: what you say on the radio is never kept by the others and never played again."
+msgstr "开启：其他玩家不会保存你在对讲机里说的话，也不会再次播放。"
 
 #: src/coop/comms/chat_words.cpp
 msgid "One for everyone"
@@ -3244,6 +3326,10 @@ msgstr "请把文件夹放回原处，然后重启游戏。"
 #: src/ui/voice_lines.cpp
 msgid "Radio interference"
 msgstr "无线电干扰"
+
+#: include/coop/config/config_registry_rows.inc
+msgid "Radio needs a walkie-talkie"
+msgstr "无线电需要对讲机"
 
 #: src/ui/mod_settings/mod_settings_binds_rows.cpp
 msgid "Radio push to talk"
@@ -3699,6 +3785,10 @@ msgstr "显示除房主外没有其他人的服务器。"
 msgid "Signal"
 msgstr "信号"
 
+#: src/coop/items/signal_module.cpp
+msgid "Signal module"
+msgstr "信号模块"
+
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Size"
 msgstr "大小"
@@ -3813,6 +3903,10 @@ msgstr "故事"
 msgid "Strange alien cries are heard from three directions far away."
 msgstr "从远处三个方向传来奇怪的外星叫声。"
 
+#: include/coop/config/config_registry_rows_haunts.inc
+msgid "Strange things on the radio"
+msgstr "对讲机里的怪事"
+
 #: src/coop/voice/toy_voice_words.cpp
 msgid "Streaming. Players near the toy hear you while you talk"
 msgstr "正在实时传声。你说话时，玩具附近的玩家会听到你的声音"
@@ -3820,6 +3914,28 @@ msgstr "正在实时传声。你说话时，玩具附近的玩家会听到你的
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
 msgstr "样式"
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Switched off: it neither sends nor hears, and spends no charge.\n"
+"\n"
+"RMB in the hand to switch it on, LMB to take the battery out."
+msgstr ""
+"已关闭：既不发送也不接收，也不耗电。\n"
+"\n"
+"拿在手中按右键打开，按左键取出电池。"
+
+#: src/coop/items/walkie_rows.cpp
+msgid ""
+"Switched on: everyone who has one switched on hears you: in Push to talk while you hold the key, in Open mic whenever you speak.\n"
+"It works while the radio tower does, on one battery or accumulator, which lasts for days.\n"
+"\n"
+"RMB in the hand to switch it off, LMB to take the battery out."
+msgstr ""
+"已打开：所有打开了对讲机的人都能听到你：“按键说话”模式下按住按键说话，“开放麦克风”模式下直接说话。\n"
+"无线电塔工作时它才工作，使用一节电池或充电电池，可用数天。\n"
+"\n"
+"拿在手中按右键关闭，按左键取出电池。"
 
 #: src/coop/dev/event_trigger.cpp
 msgid "Switches the red sky on; run it again to switch it off."
@@ -4707,6 +4823,14 @@ msgstr "打印机已经在打印了。"
 msgid "The properties tool cannot change that in multiplayer"
 msgstr "多人游戏中属性工具不能更改那个"
 
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower is down: walkie-talkies don't work."
+msgstr "无线电塔已停止工作：对讲机无法使用。"
+
+#: src/coop/voice/walkie.cpp
+msgid "The radio tower works again: so do walkie-talkies."
+msgstr "无线电塔恢复工作，对讲机也可以用了。"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The rain stops."
 msgstr "雨停了。"
@@ -4920,6 +5044,14 @@ msgstr "音量和“仅对我静音”只对你生效：%s 和其他人听不到
 msgid "The volume and the mute are yours alone: %s and the others hear no change."
 msgstr "音量和静音只对你生效：%s 和其他人听不到任何变化。"
 
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat. LMB takes it out."
+msgstr "对讲机的电池没电了。按左键取出。"
+
+#: src/coop/items/walkie_item.cpp
+msgid "The walkie-talkie's battery is flat: it switched itself off."
+msgstr "对讲机的电池没电了：它自动关闭了。"
+
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "The world clock is not available yet"
 msgstr "世界时钟暂不可用"
@@ -4951,6 +5083,10 @@ msgstr "这里的生物已经太多了。"
 #: src/ui/skins_screen/convert_words.cpp
 msgid "There is no .mdl file there."
 msgstr "那里没有 .mdl 文件。"
+
+#: src/coop/items/walkie_item.cpp
+msgid "There is no battery in the walkie-talkie. LMB puts one in."
+msgstr "对讲机里没有电池。按左键装入。"
 
 #: src/ui/skins_screen/catalog_pane.cpp
 msgid "There is no folder for downloaded files."
@@ -5512,6 +5648,36 @@ msgstr "走到某个地点：金属门上传来敲击声，随后出现一颗外
 msgid "Walk to a spot upstairs: a vent cover bursts off and crashes down."
 msgstr "走到楼上某处：一个通风口盖子弹开并砸落。"
 
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie"
+msgstr "对讲机"
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (no battery)"
+msgstr "对讲机（无电池）"
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (off)"
+msgstr "对讲机（已关闭）"
+
+#: src/coop/items/walkie_rows.cpp
+msgid "Walkie-talkie (open)"
+msgstr "对讲机（已打开）"
+
+#: src/coop/items/walkie_item.cpp
+msgid "Walkie-talkie switched off"
+msgstr "对讲机已关闭"
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Walkie-talkie switched on, battery %1$d%%"
+msgstr "对讲机已打开，电量 %1$d%%"
+
+#: src/coop/items/walkie_item.cpp
+#, c-format
+msgid "Walkie-talkie: %1$d%% of the battery left"
+msgstr "对讲机：电量剩余 %1$d%%"
+
 #: include/coop/config/config_registry_rows.inc
 msgid "Walls muffle voices"
 msgstr "墙壁削弱语音"
@@ -5836,6 +6002,10 @@ msgstr "你从那里看不到那个"
 msgid "You cannot draw on this board from here."
 msgstr "你在这里不能在这块板子上画画。"
 
+#: src/coop/items/walkie_item.cpp
+msgid "You carry no charged battery for the walkie-talkie. The shop sells them."
+msgstr "你没有带有电的电池给对讲机用。商店有售。"
+
 #: src/ui/world_rules_window.cpp
 msgid "You change these in Start game, before the world is loaded."
 msgstr "你需在世界加载前到“开始游戏”中更改这些规则。"
@@ -5890,6 +6060,10 @@ msgstr "你可以在此游戏中使用作弊。按 %s。"
 #, c-format
 msgid "You may: %s."
 msgstr "你可以：%s。"
+
+#: src/coop/voice/walkie.cpp
+msgid "You need a walkie-talkie to talk on the radio. The shop sells one."
+msgstr "用无线电通话需要对讲机，商店里有售。"
 
 #: src/coop/comms/chat_words.cpp
 #, c-format
@@ -6112,6 +6286,14 @@ msgstr "你在这块白板上的回合已结束。"
 #: src/ui/pause_players/pause_players_details.cpp
 msgid "Your voice"
 msgstr "你的语音"
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie has no charge. LMB with it in the hand changes the battery."
+msgstr "你的对讲机没电了。拿在手中按左键更换电池。"
+
+#: src/coop/voice/walkie.cpp
+msgid "Your walkie-talkie is switched off."
+msgstr "你的对讲机已关闭。"
 
 #: src/coop/save/save_transfer.cpp
 #, c-format

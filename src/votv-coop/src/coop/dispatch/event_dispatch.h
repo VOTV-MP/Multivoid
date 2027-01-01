@@ -92,6 +92,16 @@ bool HandleCrematorEvent(net::Session& session,
 bool HandleCargoLiftEvent(net::Session& session,
                           const net::Session::ReliableMessage& msg);
 
+// Walkie-talkie family: RadioState is any peer's, relayed, its sender's own; RadioHaunt is the host's, dropped on the host and from any
+// sender but slot 0.
+bool HandleRadioEvent(net::Session& session,
+                      const net::Session::ReliableMessage& msg);
+
+// The double's family: FarDouble is the host's, dropped on the host and from any sender but slot 0; FarDoubleReport is a client's,
+// checked for role()==Host AND a client sender slot.
+bool HandleFarDoubleEvent(net::Session& session,
+                          const net::Session::ReliableMessage& msg);
+
 // Requester-feedback family: what a verb the host ran for a client showed on the host (a hint, a glossary entry, a
 // 2D sound), sent to that client for its own machine to show. RequesterFeedback is the HOST->CLIENT kind, dropped
 // on the host and from any sender but slot 0.

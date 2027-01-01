@@ -466,6 +466,8 @@ void Update(net::Session& session, void* localPlayer) {
             if (HandleContainerActEvent(session, msg)) break;
             if (HandleCrematorEvent(session, msg)) break;
             if (HandleCargoLiftEvent(session, msg)) break;
+            if (HandleRadioEvent(session, msg)) break;
+            if (HandleFarDoubleEvent(session, msg)) break;
             if (HandleRequesterFeedbackEvent(session, msg)) break;
             if (HandleCheatEvent(session, msg)) break;
             if (HandleAtvPartEvent(session, msg)) break;

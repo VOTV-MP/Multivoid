@@ -27,6 +27,7 @@ sys.path.insert(0, str(HERE))
 import settings_rows_gate as gate  # noqa: E402  (the paths the gate reads are the files it needs)
 
 REGISTRY = gate.REGISTRY_DIR / "config_registry_rows.inc"
+HAUNTS = gate.REGISTRY_DIR / "config_registry_rows_haunts.inc"  # the other file of product rows
 
 # (name, file, old text, new text, exit code the gate must give, text its output must carry)
 MUTANTS = [
@@ -45,7 +46,7 @@ MUTANTS = [
 
 
 def plant(tree):
-    for rel in (gate.TABLE, REGISTRY):
+    for rel in (gate.TABLE, REGISTRY, HAUNTS):
         dest = tree / rel
         dest.parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(ROOT / rel, dest)

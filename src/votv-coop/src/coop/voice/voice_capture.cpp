@@ -322,9 +322,10 @@ void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
     const bool radioKey = keys.radio || (burstLeft > 0 && burst == Burst::Radio);
     // voice_radio_hold: in push-to-talk the key counts as held; in activation it only marks the frames activation already opened as
     // radio, and never opens the voice itself.
+    const bool onAir = onAir_.load(std::memory_order_relaxed);
     const bool radioOpens = radioKey || (cfg_.radioHold && !cfg_.activationMode);
     // With the rule off the key still opens the voice, and what it sends is a normal voice (a whisper with the whisper key held).
-    const bool radioMarks = (RadioReaches() || cfg_.radioRuleIgnored) && (radioKey || cfg_.radioHold);
+    const bool radioMarks = (RadioReaches() || cfg_.radioRuleIgnored) && (radioKey || cfg_.radioHold || onAir);
     bool wantActive = false;
     if (!muted_.load(std::memory_order_relaxed) && foreground) {
         if (cfg_.activationMode) {
@@ -360,6 +361,7 @@ void Capture::ProcessFrame(const int16_t* mic, TestFrame* record) {
     EncodedFrame f{};
     if (radioBurst_) {
         if (!cfg_.radioFlagOff) f.flags |= coop::net::kVoiceFlagRadio;
+        if (onAir && whisperHeld) f.flags |= coop::net::kVoiceFlagWhisper;   // for who hears it beside the speaker
     } else if (whisperHeld) {
         f.flags |= coop::net::kVoiceFlagWhisper;
     }

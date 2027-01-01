@@ -96,7 +96,7 @@ struct MeterResult {
     int   extra = 0;  // Cut: the frames that came after the end
 };
 // id (4) | kind (2) | channel (5) | toy (3) | need (10): the 24 bits of a value.
-static_assert(coop::voice::kChannels <= 32);
+static_assert(coop::voice::kGhostChannel <= 32);   // the players' channels
 inline uint32_t PackArm(int id, const MeterSpec& m) {
     return (static_cast<uint32_t>(id) << 20) | (static_cast<uint32_t>(m.kind) << 18) | (static_cast<uint32_t>(m.channel) << 13) |
            (static_cast<uint32_t>(m.toy) << 10) | static_cast<uint32_t>(m.need);

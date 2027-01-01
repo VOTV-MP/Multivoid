@@ -1468,6 +1468,17 @@ enum class ReliableKind : uint16_t {
     // run reaches every peer as CargoLiftState. Never relayed; not pre-world; a press whose sender has no body on the
     // host yet waits in its queue. Late join: none, a press is an act. KeyedTogglePayload.
     CargoLiftIntent = 242,
+    // Any peer, relayed: the player's walkie-talkie is switched on, and the others may keep the phrases said on it
+    // (coop/voice/radio_peers). Sent when it changed; the connect replay sends every player's to a joiner. RadioStatePayload.
+    RadioState = 646,
+    // HOST->one client: something plays in this player's walkie-talkie (coop/voice/radio_haunt). Host-authored: a client's copy is
+    // refused at the host's receive edge; never relayed. Late join: none, it is a moment. RadioHauntPayload.
+    RadioHaunt = 647,
+    // HOST->one client: a friend's double is to stand somewhere in this player's sight (coop/player/far_double). Host-authored: a
+    // client's copy is refused at the host's receive edge; never relayed. Late join: none. FarDoublePayload.
+    FarDouble = 648,
+    // CLIENT->HOST: what came of it. FarDoubleReportPayload.
+    FarDoubleReport = 649,
     // HOST->CLIENT: the black orb's encounter (npc_orborb_C), which the host judges (coop/creatures/orb_authority).
     // Begin, to every client: the host's orb began its encounter, and each client's copy runs its own begin. Death, to
     // the toucher alone: the orb caught that player, whose machine answers the run's end as a death. Never relayed; not
@@ -6527,6 +6538,34 @@ inline constexpr uint8_t kGeomOctaTargetNone    = 0;
 inline constexpr uint8_t kGeomOctaTargetSlot    = 1;
 inline constexpr uint8_t kGeomOctaTargetElement = 2;
 
+// A player's walkie-talkie (RadioState; coop/voice/radio_peers).
+struct RadioStatePayload {
+    uint8_t on;            // switched on, with a charge
+    uint8_t echoAllowed;   // the others may keep this player's phrases for an hour and play one again
+    uint8_t pad[2];
+};
+static_assert(sizeof(RadioStatePayload) == 4, "RadioStatePayload must be 4 bytes");
+// A haunting of the radio (RadioHaunt; coop/voice/radio_haunt).
+inline constexpr uint8_t kRadioHauntKinds = 4;
+struct RadioHauntPayload {
+    uint8_t  kind;        // radio_haunt::Kind
+    uint8_t  voiceSlot;   // an echo's speaker; 0xFF for the others
+    uint8_t  pad[2];
+    uint32_t seed;        // of the sound that is made here
+    uint32_t firstSeq;    // the echo's phrase, by its first frame's number
+};
+static_assert(sizeof(RadioHauntPayload) == 12, "RadioHauntPayload must be 12 bytes");
+// A friend's double (FarDouble; coop/player/far_double).
+struct FarDoublePayload {
+    uint8_t friendSlot;   // whose body and skin
+    uint8_t pad[3];
+};
+static_assert(sizeof(FarDoublePayload) == 4, "FarDoublePayload must be 4 bytes");
+struct FarDoubleReportPayload {
+    uint8_t seen;         // 1: the player saw it; 0: no place was found, or nobody looked
+    uint8_t pad[3];
+};
+static_assert(sizeof(FarDoubleReportPayload) == 4, "FarDoubleReportPayload must be 4 bytes");
 // The black orb's encounter (OrbEvent): the orb's NPC element id and what happened.
 inline constexpr uint8_t kOrbEventBegin = 1;  // to every client: the host's orb began
 inline constexpr uint8_t kOrbEventDeath = 2;  // to the toucher: the orb caught this player
