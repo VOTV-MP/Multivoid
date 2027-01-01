@@ -124,7 +124,7 @@ uint32_t g_markBase = 0;
 uint64_t g_stepAt = 0, g_stillAt = 0;
 ue_wrap::CachedObjRef g_prop;
 ue_wrap::FVector g_from{}, g_stillLoc{}, g_spot{}, g_stand{};
-std::vector<ue_wrap::FVector> g_taken;   // HOST: the spots cases have stood on or were refused: none is used again
+std::vector<ue_wrap::FVector> g_taken;   // HOST: the spots this case has refused. An earlier case's prop is gone, so its ground is free
 ue_wrap::FRotator g_fromRot{};
 float g_turned = 0.f, g_lastYaw = 0.f;
 bool g_matched = false;          // HOST: its copy has been at slot 1's last rest
@@ -213,23 +213,27 @@ void* Lay(const wchar_t* name, const ue_wrap::FVector& at) {
     return E::FinishDeferredSpawn(a, at, rot) ? a : nullptr;
 }
 
-// Whether slot 1 can stand kBeamCm short of `spot` (the director's own stand test) with an open line from its eye to the box.
+// Where slot 1 can stand kBeamCm from `spot` on one of its four sides (the director's own stand test) with an open line from
+// its eye to the box.
 bool BoxStand(void* walker, const ue_wrap::FVector& spot, ue_wrap::FVector& stand) {
-    const char* why = "";
-    if (!coop::director::CheckedStand(walker, {spot.X - kBeamCm, spot.Y, spot.Z}, spot.Z, nullptr, &stand, &why)) {
-        UE_LOGI("[RIDE-DRILL] [H] spot (%.0f,%.0f) refused: no stand %.0f cm short of it: %s", spot.X, spot.Y, kBeamCm, why);
-        return false;
+    constexpr float kSides[4][2] = {{-1.f, 0.f}, {0.f, 1.f}, {0.f, -1.f}, {1.f, 0.f}};
+    for (const auto& side : kSides) {
+        const char* why = "";
+        ue_wrap::trace::Hit h;
+        if (coop::director::CheckedStand(walker, {spot.X + side[0] * kBeamCm, spot.Y + side[1] * kBeamCm, spot.Z}, spot.Z, nullptr,
+                                         &stand, &why)) {
+            if (ue_wrap::trace::LineHitStatDyn(walker, {stand.X, stand.Y, stand.Z + kEyeUp}, {spot.X, spot.Y, spot.Z + kBoxUp}, &h) &&
+                !h.blocked)
+                return true;
+            why = "the beam's line from it is not open";
+        }
+        UE_LOGI("[RIDE-DRILL] [H] spot (%.0f,%.0f): no stand %.0f cm from it at side (%.0f,%.0f): %s", spot.X, spot.Y, kBeamCm,
+                side[0], side[1], why);
     }
-    ue_wrap::trace::Hit h;
-    if (!ue_wrap::trace::LineHitStatDyn(walker, {stand.X, stand.Y, stand.Z + kEyeUp}, {spot.X, spot.Y, spot.Z + kBoxUp}, &h) ||
-        h.blocked) {
-        UE_LOGI("[RIDE-DRILL] [H] spot (%.0f,%.0f) refused: the beam's line from its stand is not open", spot.X, spot.Y);
-        return false;
-    }
-    return true;
+    return false;
 }
 
-// This case's ground: open, none that an earlier case stood on, and for the box one slot 1 can reach by its beam.
+// This case's ground: open, and for the box one slot 1 can reach by its beam.
 bool TakeSpot(void* me, const ue_wrap::FVector& around) {
     for (int i = 0; i < kSpotTries; ++i) {
         if (!DG::FindSpot(me, around, 300.f, Now().cls, 1000.f, "RIDE-DRILL", g_spot, g_taken.data(),
@@ -362,6 +366,7 @@ void HostTick(coop::net::Session& s) {
         if (void* const earlier = g_prop.Get(); earlier && !E::DestroyActor(earlier))
             return End(RV::Outcome::Invalid, "the earlier case's prop did not leave");
         g_prop.Reset();
+        g_taken.clear();
         if (!TakeSpot(me, at)) return End(RV::Outcome::Invalid, "no open ground near the host for the %s", Now().name);
         return Go(1);
     }
@@ -380,7 +385,7 @@ void HostTick(coop::net::Session& s) {
             return;
         }
         if (HostRides()) return Go(9);
-        // Slot 1 stands beside a seat, or 15 m from the box and faces it.
+        // Slot 1 stands beside a seat, or 15 m from the box, and turns to it itself.
         if (!coop::teleport_client::OrderToPose(s, 1, g_stand, {0.f, 0.f, 0.f}))
             return End(RV::Outcome::Invalid, "slot 1 could not be sent to the %s", Now().name);
         UE_LOGI("[RIDE-DRILL] [H] %s eid=%u laid at (%.0f,%.0f,%.0f)", Now().name, static_cast<unsigned>(eid), g_spot.X, g_spot.Y, g_spot.Z);
