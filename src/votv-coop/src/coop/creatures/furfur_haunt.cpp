@@ -396,6 +396,18 @@ SG::Verdict OnIgnitePre(const SG::Call& call) {
     return SG::Verdict::Run;
 }
 
+// HOST: the record's player left. A showing ends by its own graph (LetGo); any other record is the host's from now, so
+// a `move` still waiting out its delay shows an ordinary showing of the host's, and the camera serve goes with it.
+void PlayerLeft(void* f, Haunt& h) {
+    if (h.showing) {
+        h.gone = true;
+        return;
+    }
+    h.slot = 0;
+    h.gone = false;
+    if (h.furfur.Alive()) Apply(f, h);
+}
+
 // HOST: a showing that cannot go on is ended by its own graph: its timer is run out until its `disappear` runs, each
 // tick because the fade-in's end sets the timer back to 0. Its player left, died, or has no body here that can be
 // served (the camera read would be the host's).
@@ -451,6 +463,7 @@ void HauntToilet(void* furfur, uint8_t slot) {
     h.slot = slot;
     h.toilet = true;
     Apply(furfur, h);
+    if (slot != 0) GZ::Watch(furfur, slot);  // its `disappear` comes with no `appear` before it
     UE_LOGI("furfur_haunt: the toilet's Furfur %p haunts slot %u, who used it", furfur, slot);
 }
 
@@ -461,7 +474,7 @@ void QueueConnectBroadcastForSlot(int slot) {
 
 void OnPeerLeft(uint8_t slot) {
     for (auto& [f, h] : g_haunts)
-        if (h.slot == slot) h.gone = true;
+        if (h.slot == slot) PlayerLeft(f, h);
     for (auto it = g_released.begin(); it != g_released.end();) {
         if (it->second.first == slot) it = g_released.erase(it);
         else ++it;
@@ -471,7 +484,7 @@ void OnPeerLeft(uint8_t slot) {
 void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     if (edge == coop::subsystems::DisconnectEdge::LastPeerLeft) {
         for (auto& [f, h] : g_haunts)
-            if (h.slot != 0) h.gone = true;  // its showing ends as any other, and the next `move` picks the host
+            if (h.slot != 0) PlayerLeft(f, h);  // a showing ends as any other, and the next `move` picks the host
         g_released.clear();
         return;
     }

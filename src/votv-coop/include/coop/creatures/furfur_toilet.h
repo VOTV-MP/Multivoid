@@ -27,7 +27,8 @@ void Ask(void* toilet);
 // HOST: a guest's ask (the dispatch checked the role, the sender and the size).
 void OnAsk(coop::net::Session& session, const coop::net::ToiletScareAskPayload& p, uint8_t senderSlot);
 
-// HOST: the slot's budget goes with its leaver.
+// HOST: a peer left: the slot's budget is full again, and what haunted the leaver ends or goes to the host
+// (furfur_haunt::OnPeerLeft).
 void OnPeerLeft(uint8_t slot);
 
 // Session end: every budget is full again.

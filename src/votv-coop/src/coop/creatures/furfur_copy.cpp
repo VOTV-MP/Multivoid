@@ -30,12 +30,24 @@ DevStates g_told;
 // The copies this lane has set fading: one of them still drawn is on its way out, and a new showing starts it again.
 std::unordered_map<void*, R::SlotId> g_fading;
 
-// A state whose copy is not here yet. `overShown`: its vanishing replaced a showing nobody saw.
+// A state whose copy is not here yet. `overShown`: its vanishing replaced a showing nobody saw. Capped: a host that
+// names copies that never come costs the oldest.
+constexpr size_t kMaxPending = 16;
 struct Pending {
     N::FurfurStatePayload p;
     bool overShown = false;
+    uint32_t order = 0;  // when its newest state came
 };
 std::unordered_map<uint32_t, Pending> g_pending;  // by eid
+uint32_t g_order = 0;
+
+void MakeRoom() {
+    if (g_pending.size() < kMaxPending) return;
+    auto oldest = g_pending.begin();
+    for (auto it = g_pending.begin(); it != g_pending.end(); ++it)
+        if (it->second.order < oldest->second.order) oldest = it;
+    g_pending.erase(oldest);
+}
 
 bool Fading(void* furfur) {
     const auto it = g_fading.find(furfur);
@@ -103,7 +115,8 @@ void OnState(const N::FurfurStatePayload& p) {
     }
     const auto it = g_pending.find(p.eid);
     const bool overShown = !p.shown && it != g_pending.end() && (it->second.p.shown || it->second.overShown);
-    g_pending[p.eid] = Pending{p, overShown};
+    if (it == g_pending.end()) MakeRoom();
+    g_pending[p.eid] = Pending{p, overShown, ++g_order};
 }
 
 void OnMirrorMaterialized(uint32_t eid, void* actor) {

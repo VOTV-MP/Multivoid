@@ -37,7 +37,8 @@ void HauntToilet(void* furfur, uint8_t slot);
 // HOST: a joiner's world is ready: each Furfur that shows is told to it.
 void QueueConnectBroadcastForSlot(int slot);
 
-// HOST: a peer left: each Furfur that haunted it chooses again at its next `move`.
+// HOST: a peer left: a showing of its ends by the graph, and its other Furfurs are the host's from now. Called by
+// furfur_toilet::OnPeerLeft, the session's one call for both.
 void OnPeerLeft(uint8_t slot);
 
 // SessionEnd drops everything; on LastPeerLeft the Furfurs' records stay and a showing ends as any other.

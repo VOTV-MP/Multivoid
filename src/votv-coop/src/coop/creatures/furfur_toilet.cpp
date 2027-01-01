@@ -2,6 +2,7 @@
 
 #include "coop/creatures/furfur_toilet.h"
 
+#include "coop/creatures/furfur_gaze.h"
 #include "coop/creatures/furfur_haunt.h"
 #include "coop/dev/furfur_red.h"  // [dev] reds
 #include "coop/element/intent_authority.h"
@@ -50,7 +51,7 @@ bool IsToilet(void* actor) {
 }
 
 // The toilet's own birth, in its own order, with the sitter haunted before the body finishes: its `disappear` reads the
-// camera for the totem.
+// camera for the totem. Its eyes are aimed once the finish has made its body.
 bool Bear(void* toilet, uint8_t slot) {
     void* const cls = ue_wrap::object_index::ClassByName(L"wendussy_C");
     ue_wrap::FVector at{};
@@ -63,6 +64,7 @@ bool Bear(void* toilet, uint8_t slot) {
     F::SetOneTime(f);
     coop::furfur_haunt::HauntToilet(f, slot);
     if (!E::FinishDeferredSpawn(f, at, rot, &scale)) return false;
+    coop::furfur_gaze::LookAt(f, slot);
     E::SetActorHiddenInGame(f, false);
     g_last = f;
     return F::Vanish(f);
@@ -127,7 +129,8 @@ void OnAsk(N::Session& session, const N::ToiletScareAskPayload& p, uint8_t sende
 }
 
 void OnPeerLeft(uint8_t slot) {
-    if (slot < N::kMaxPeers) g_asks[slot].Reset();
+    DevRefill(slot);
+    coop::furfur_haunt::OnPeerLeft(slot);
 }
 
 void OnDisconnect() {
@@ -139,6 +142,8 @@ uint32_t DevBorn() { return g_born; }
 uint32_t DevRefused() { return g_refused; }
 const char* DevWhy() { return g_why; }
 void* DevLast() { return g_last; }
-void DevRefill(uint8_t slot) { OnPeerLeft(slot); }
+void DevRefill(uint8_t slot) {
+    if (slot < N::kMaxPeers) g_asks[slot].Reset();
+}
 
 }  // namespace coop::furfur_toilet
