@@ -6,7 +6,7 @@
 // of that content (ContentListEnd), a printer model's file (PrinterModelRow), the skin file the host wears (SkinRow), a
 // placed radio or TV (MediaDeviceState, one
 // kind both ways), a player's metal detector check (DetectorPulse, one kind both ways: a client's to the host, the host's
-// to the others) a level building's own prop (ChildPropBreak, ChildPropHitAsk) and a guest's wall or nail (BuildPlaceAsk,
+// to the others), a sandbox tool's touch (ToolTouch, one kind both ways), a level building's own prop (ChildPropBreak, ChildPropHitAsk) and a guest's wall or nail (BuildPlaceAsk,
 // BuildPlaceRefused). Each case
 // validates at the trust boundary and hands off to its module. The switch below is the family's membership declaration; nothing re-lists it.
 // Family contract per coop/dispatch/event_dispatch.h: returns true iff msg.kind is in this family.
@@ -28,7 +28,9 @@
 #include "coop/props/child_prop_break.h"  // a bunkhouse door's break, the host's, and a client's swing at one
 #include "coop/props/detector_sync.h"  // a player's metal detector check, shown to the others
 #include "coop/props/fireext_sync.h"  // an extinguisher's thrust and a player's spray
+#include "coop/props/tool_touch.h"  // a sandbox tool's chrome, mesh, row and food
 #include "coop/world/media_device_sync.h"  // a placed radio's or TV's track and play state
+#include "coop/world/level_things.h"  // a client's use of a thing the level holds
 
 #include "ue_wrap/core/log.h"
 
@@ -416,6 +418,25 @@ bool HandlePropDeviceEvent(net::Session& session,
         }
         std::memcpy(&p, msg.payload, sizeof(p));
         ::coop::build_place::OnRefused(p);
+        break;
+    }
+    case net::ReliableKind::ToolTouch: {
+        // CLIENT->HOST a press, HOST->ALL its touch (coop/props/tool_touch, which reads it by the role).
+        if (msg.payloadLen != sizeof(net::ToolTouchPayload)) break;
+        net::ToolTouchPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::tool_touch::OnMsg(msg.senderPeerSlot, p);
+        break;
+    }
+    case net::ReliableKind::LevelThingAsk: {
+        // CLIENT->HOST. The sender's hand and place are the lane's to judge (coop/world/level_things).
+        if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::LevelThingAskPayload)) {
+            UE_LOGW("event_feed: a malformed or misdirected LevelThingAsk from slot %d -- dropping", msg.senderPeerSlot);
+            break;
+        }
+        net::LevelThingAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::level_things::OnAsk(msg.senderPeerSlot, p);
         break;
     }
     default:

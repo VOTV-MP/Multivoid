@@ -46,6 +46,8 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_self.cpp
     src/coop/props/prop_act_curio.cpp
     src/coop/props/prop_act_critter.cpp
+    src/coop/props/prop_act_gaze.cpp
+    src/coop/props/tool_touch.cpp
     src/coop/props/prop_act_kerfur_colour.cpp
     src/coop/props/prop_act_erie.cpp
     src/coop/props/prop_act_hive.cpp

@@ -35,8 +35,10 @@
 #include "coop/props/prop_act_state.h"
 #include "coop/props/prop_act_stock.h"
 
+#include "ue_wrap/actors/bucket.h"
 #include "ue_wrap/actors/gas_can.h"
 #include "ue_wrap/actors/prop_use.h"
+#include "ue_wrap/core/call.h"
 #include "ue_wrap/core/component_calls.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/reflection.h"
@@ -78,16 +80,19 @@ UE_FACT_FN(kRowTankFill, "prop_act_consume", L"prop_firetankGastank_C", L"player
 UE_FACT_FN(kRowLidTake, "prop_act_consume", L"prop_bbq_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowLidPut, "prop_act_consume", L"prop_bbq_C", L"playerUsedOn", Declared);
 UE_FACT_FN(kRowCoal, "prop_act_consume", L"prop_bbq_C", L"addCoal", Declared);
+UE_FACT_FN(kRowHoney, "prop_act_consume", L"prop_jar_honey_C", L"actionOptionIndex", Declared);
 constexpr int kTagBase = 0x504D4E00;   // "PMN" + the watch's place
 
 // The ops (verb[0]). A disc put carries the held stick's kind (byte 1, 0..2); the others carry nothing (a gas fill's amount is
 // what the host reads off its copy of the asker's can).
 enum Op : uint8_t { kOpVaccine = 1, kOpPizza, kOpPie, kOpShrimp, kOpYogurt, kOpDiscTake, kOpDiscPut, kOpFill, kOpLidTake, kOpLidPut,
-                   kOpCoal, kOpEnd };
+                   kOpCoal, kOpHoney, kOpEnd };
 constexpr const char* kOpName[] = {"", "vaccine shot", "pizza bite", "pumpkin pie slice", "shrimp", "gamer yogurt", "disc box take",
-                                   "disc box put", "gas tank fill", "grill lid take", "grill lid put", "grill coal"};
+                                   "disc box put", "gas tank fill", "grill lid take", "grill lid put", "grill coal", "jar of honey"};
 constexpr const wchar_t* kTargets[] = {L"prop_vaccine_C", L"prop_pizza_C", L"prop_pumpkinpie_C", L"prop_food_shrimp_C", L"prop_arirGamerYogur_C",
-                                       L"prop_discBox_C", L"prop_firetankGastank_C", L"prop_bbq_C", nullptr};
+                                       L"prop_discBox_C", L"prop_firetankGastank_C", L"prop_bbq_C", L"prop_jar_honey_C", nullptr};
+constexpr const wchar_t* kHoney = L"prop_jar_honey_C";
+constexpr const wchar_t* kJarRow = L"cleanjar";   // what an eaten jar becomes
 constexpr const wchar_t* kUsb = L"prop_usb_C";
 constexpr const wchar_t* kUsbSuper = L"prop_usb_super_C";
 constexpr const wchar_t* kGasCan = L"prop_gascan_C";
@@ -135,6 +140,7 @@ uint8_t OpOf(const sg::Call& c, void* held) {
     if (Is(o, kGrill)) return c.tag == kTagBase + 8 && a == kActDisc && K::GetBool(o, L"hasLid") ? kOpLidTake : 0;
     if (Is(o, L"prop_discBox_C")) return a == kActDisc && Discs(o) > 0 ? kOpDiscTake : 0;
     if (a != kActUse) return 0;
+    if (Is(o, kHoney)) return kOpHoney;
     if (Is(o, L"prop_vaccine_C")) return !K::GetBool(o, L"used") ? kOpVaccine : 0;
     if (Is(o, L"prop_pizza_C")) return K::GetBool(o, L"opened") && Count(o, L"health") > 0 ? kOpPizza : 0;   // the flag the bite's body reads
     if (Is(o, L"prop_pumpkinpie_C")) return Count(o, L"piecesLeft") > 0 ? kOpPie : 0;
@@ -181,6 +187,7 @@ struct Before {
     int32_t count = 0;
     bool open = false;
     float fuel = 0.f;
+    bool fed = false;   // the honey went down
 };
 Before g_before;
 
@@ -205,6 +212,13 @@ bool RunVerb(void* target, void* local, const PF::Verb& verb) {
     ue_wrap::FVector at{};
     E::TryGetActorLocation(target, at);
     g_before = Before{CountOf(target, op), K::GetBool(target, L"open"), K::FloatAt(target, L"fuel") ? *K::FloatAt(target, L"fuel") : 0.f};
+    if (op == kOpHoney) {
+        // The jar's own `eat` feeds its player and makes the empty jar; here it feeds alone, and the jar is the host's to change.
+        ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(local), L"addFood"));
+        if (!f.valid() || !f.Set<float>(L"food", 10.f) || !f.Set<float>(L"health", 100.f) || !ue_wrap::Call(local, f)) return false;
+        g_before.fed = !f.Get<bool>(L"full");
+        return true;
+    }
     if (op == kOpCoal) {
         // The coal's own left use adds it and destroys the held coal: the add replayed, the coal let go as the game's use does.
         E::MainPlayerGrabState g{};
@@ -229,6 +243,7 @@ bool RunVerb(void* target, void* local, const PF::Verb& verb) {
 // 1 when the replay moved the count (or opened the yogurt, or drew the tank), 0 when the copy's own use refused.
 uint8_t CommitWord(void* target, const PF::Verb& verb) {
     const uint8_t op = static_cast<uint8_t>(verb[0]);
+    if (op == kOpHoney) return g_before.fed ? 1 : 0;   // 0: the player was full, and the jar stays
     if (op == kOpFill) {
         const float* const f = K::FloatAt(target, L"fuel");
         return f && *f < g_before.fuel ? 1 : 0;
@@ -262,7 +277,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
     if (!K::ZeroFrom(req.verb, argEnd)) return Tally::FitFamilyArg;
     const wchar_t* const want = op == kOpVaccine ? L"prop_vaccine_C" : op == kOpPizza ? L"prop_pizza_C" : op == kOpPie ? L"prop_pumpkinpie_C"
                               : op == kOpShrimp ? L"prop_food_shrimp_C" : op == kOpYogurt ? L"prop_arirGamerYogur_C"
-                              : op == kOpFill ? L"prop_firetankGastank_C" : op >= kOpLidTake ? kGrill : L"prop_discBox_C";
+                              : op == kOpFill ? L"prop_firetankGastank_C" : op == kOpHoney ? kHoney : op >= kOpLidTake ? kGrill : L"prop_discBox_C";
     if (!Is(target, want)) return Tally::FitFamilyArg;
     Judged j{true, op};
     switch (op) {
@@ -294,6 +309,7 @@ std::optional<Tally> Judge(N::Session& session, uint8_t slot, const N::PropActRe
         if (!(j.take > 0.f)) return Tally::FitFamilyRule;   // an empty tank, or a full can
         break;
     }
+    case kOpHoney:   break;
     case kOpLidTake: if (!K::GetBool(target, L"hasLid")) return Tally::FitFamilyRule; break;
     case kOpLidPut:
     case kOpCoal: {
@@ -360,6 +376,10 @@ std::optional<Tally> Apply(uint8_t slot, void* target) {
     case kOpFill:
         if (float* const fuel = K::FloatAt(target, L"fuel")) *fuel = std::fmax(0.f, *fuel - j.take);
         break;
+    case kOpHoney:
+        if (!ue_wrap::bucket::ReplaceProp(target, kJarRow, target)) return Tally::FitFamilyUnread;
+        E::DestroyActor(target);
+        break;
     case kOpLidTake: ue_wrap::kitchen::ApplyLid(target, false); break;
     case kOpLidPut:
     case kOpCoal:
@@ -410,6 +430,7 @@ const PF::WatchDef kWatches[] = {
     {kRowLidTake, kTagBase + 8, &PreUse, "grill lid take", kDead},
     {kRowLidPut, kTagBase + 9, &PreUse, "grill lid put", kDead},
     {kRowCoal, kTagBase + 10, &PreUse, "grill coal", kDead},
+    {kRowHoney, kTagBase + 11, &PreUse, "jar of honey", kDead},
 };
 
 const PF::Family kFamily = {

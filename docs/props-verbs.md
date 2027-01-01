@@ -165,6 +165,20 @@ builds the door again from the level, so at its world-ready it is told of every 
 | `PropActReply`, `PropActCommit` | the host to the asker, the asker to the host | prop_act's own: granted or a reason (one is `Dead`), and the hive's commit; the answer of a host-run family may carry two bytes of its own (the office tape's outcome and the uses it has left, family 37) |
 | `PropActState` | the host to all, or to one asker; a client to the host for kind 19 only (the health of a prop it authors, which the host judges and relays to the other clients) | the prop's element id, its family's kind, its own bytes of state (at most 200: the chest's one byte of flags, the hive's flags and honey), and whether it is a joiner's snapshot |
 
+## The level's own things and the sandbox's tools
+
+`coop/world/level_things` keeps a state for each thing of these kinds, by the hash of its place in the level: a dish's open base,
+a street lamp, the footprint, the picture in the sky, a rock candle's flame, a wine rack's bottles, a warp box's tiles and gate,
+the arcade's record. A client's own body of each is refused. The host looks at them ten times a second, sends a change
+(`EventCue` 730) and sends all of them to a joiner. A client keeps the host's word and puts its copy right once a second, so a
+word that came before the level did is not lost. A guest's use is asked (`LevelThingAsk`); the host judges the guest's body, its
+reach (5 m) and its hand, and runs its own thing. The freezer's rustle, the unseen walker's place, the moving graffiti and the
+gathered bones' skeleton cross as cues of their own.
+
+`coop/props/tool_touch` carries chrome, another mesh, another prop's row, a ripeness and a temperature given to a shared thing
+(`ToolTouch`). A guest's press is asked; the host judges it by the sight the other toolgun lanes share, makes it on its own copy
+and tells everyone, and a joiner is told every touch that stands.
+
 ## Late join
 
 At a joiner's world-ready edge the host sends every live chest and hive (`join` set), and the joiner's copies write them
@@ -195,6 +209,8 @@ is loaded before its session, so the host enrols what stands once its world has 
 - A hive's `full` is not in its save record; a loaded hive is full again only by its rolls.
 - The chest sets `hasGold` when its lid timeline ends (`op__FinishedFunc`); the chest family watches that end on the host, so
   the gold reaches every copy as a state and not only by the copy running the same timeline `[?]`.
+- A sandbox tool's press on a thing with no element id, a wall of the level for one, stays on the presser's machine.
+- The arcade shows each machine its own round; the record alone is shared.
 - Not yet measured on the rig `[?]`: the chest and hive drill (`coop/dev/prop_act_verb_drill`) is the proof.
 
 ## Code map
@@ -212,3 +228,4 @@ is loaded before its session, so the host enrols what stands once its world has 
 | the drill | `coop/dev/prop_act_verb_drill*.cpp` and its reds |
 | Ghezra/Multivoid's families and what they share | `coop/props/prop_act_kit`, `prop_act_stock`, `prop_act_kitchen`, `prop_act_consume`, `prop_act_usedon`, `prop_act_torch`, `prop_act_hostact`, `prop_act_gadget`, `prop_act_touch`, `prop_act_self`, `prop_act_curio`, `prop_act_critter` |
 | their drill (each family's arms in `prop_act_port_drill_<family>.cpp`) | `coop/dev/prop_act_port_drill*.cpp` and its reds (`config_registry_rows_dev_prop_act_port.inc`) |
+| the level's own changing things, the sandbox's tools, and their drill | `coop/world/level_things`, `coop/props/tool_touch`, `coop/dev/shared_things_drill` |

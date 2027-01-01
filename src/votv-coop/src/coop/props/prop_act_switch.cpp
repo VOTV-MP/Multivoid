@@ -2,7 +2,7 @@
 // takes the result.
 //
 // 0.9.0n. The desk lamp, floor lamp, wall lights and hot plate flip `active` in their actionOptionIndex (the lamps also in
-// playerHandUse_RMB, the wall light in wirePass) and run `upd`; the hot plate's action 8 is its switch and its action 5 steps
+// playerHandUse_RMB, the wall light in wirePass) and run `upd`, as the field detector on the floor (prop_gdetec_C) does; the hot plate's action 8 is its switch and its action 5 steps
 // its `power` (0..4). The spotlight head flips `active` in toggleLight, which its action, its right click and its tripod's
 // "use" end in; the tripod (prop_spotlight_C) holds the head as its child actor `lighhead`. The beacon sets `isActive` in
 // `open`; the arir lamp's action 4 flips `opened`, its `open` plays the timeline and its `inst` snaps it. prop_smokeDetec_C sets
@@ -63,6 +63,8 @@ UE_FACT_FN(kRowSpot, "prop_act_switch", L"prop_spotlightHead_C", L"upd", Declare
 UE_FACT_FN(kRowPad, "prop_act_switch", L"prop_cookingPad_C", L"upd", Declared);
 UE_FACT_FN(kRowBeacon, "prop_act_switch", L"prop_beacon_C", L"Open", Declared);
 UE_FACT_FN(kRowSmoke, "prop_act_switch", L"prop_smokeDetec_C", L"alarm", Declared);
+UE_FACT_FN(kRowDetector, "prop_act_switch", L"prop_gdetec_C", L"upd", Declared);
+UE_FACT_FN(kRowWireSwitch, "prop_act_switch", L"prop_wireComponent_switch_C", L"ExecuteUbergraph_prop_wireComponent_switch", Declared);
 UE_FACT_FN(kRowSmokeCheck, "prop_act_switch", L"prop_smokeDetec_C", L"check", Declared);
 UE_FACT_FN(kRowLamp, "prop_act_switch", L"prop_arirLamp_C", L"open", Declared);
 // The tripod's head is made in initSpotlight: until it is, a state for the tripod has no head to land on.
@@ -91,6 +93,8 @@ struct Kind {
     // snapshot, which plays no transition. The lamp's `open` plays its timeline toward `opened` and its `inst` snaps it there.
     const wchar_t* applyFn = L"upd";
     const wchar_t* joinFn = L"upd";
+    const wchar_t* graph = nullptr;  // the entry `graphEntry` of this ubergraph shows it, for a class with no such body
+    int32_t graphEntry = 0;
 };
 const Kind kKinds[] = {
     {L"prop_deskLamp_C", L"active", nullptr, nullptr, false, false, 5, 0, false, false},
@@ -101,6 +105,9 @@ const Kind kKinds[] = {
     {L"prop_beacon_C", L"isActive", L"Open", L"condition", true, false, 0, 0, false, false},
     {L"prop_smokeDetec_C", L"isActive", L"alarm", L"activate", false, false, 5, 0, true, false},
     {L"prop_arirLamp_C", L"opened", nullptr, nullptr, false, false, 4, 0, false, false, L"open", L"inst"},
+    {L"prop_gdetec_C", L"active", nullptr, nullptr, false, false, 4, 0, false, false},
+    {L"prop_wireComponent_switch_C", L"active", nullptr, nullptr, false, false, 5, 0, false, false, nullptr, nullptr,
+     L"ExecuteUbergraph_prop_wireComponent_switch", 67},
 };
 constexpr size_t kKindCount = sizeof(kKinds) / sizeof(kKinds[0]);
 constexpr int kSpotKind = 3, kBeaconKind = 5;
@@ -111,7 +118,7 @@ constexpr const wchar_t* kTripodClass = L"prop_spotlight_C";
 // the tripod's (its head's `active`).
 constexpr const wchar_t* kClasses[] = {L"prop_deskLamp_C", L"prop_floorlamp_C", L"prop_lightIntWall1_C", L"prop_spotlightHead_C",
                                        L"prop_spotlight_C", L"prop_cookingPad_C", L"prop_beacon_C", L"prop_smokeDetec_C", L"prop_arirLamp_C",
-                                       nullptr};
+                                       L"prop_gdetec_C", L"prop_wireComponent_switch_C", nullptr};
 constexpr const wchar_t* kRecordCarriers[] = {L"prop_deskLamp_C", L"prop_floorlamp_C", L"prop_lightIntWall1_C",
                                               L"prop_spotlightHead_C", L"prop_spotlight_C", L"prop_beacon_C", L"prop_arirLamp_C"};
 
@@ -274,6 +281,7 @@ bool Apply(void* obj, int kind, const State& st, bool join) {
     uint8_t& b = *(static_cast<uint8_t*>(obj) + off);
     b = st.on ? static_cast<uint8_t>(b | mask) : static_cast<uint8_t>(b & ~mask);
     if (int32_t* const lv = LevelOf(obj, kind)) *lv = st.level;
+    if (kKinds[kind].graph) return ue_wrap::CallGraphEntry(obj, kKinds[kind].graph, kKinds[kind].graphEntry);
     void* const show = R::FindDispatchFunctionCached(cls, join ? kKinds[kind].joinFn : kKinds[kind].applyFn);
     return show && R::CallFunction(obj, show, nullptr);
 }
@@ -594,6 +602,8 @@ const PF::WatchDef kWatches[] = {
     {kRowBeacon, kTagBase + 5, &PreBeacon, "beacon", kBeaconDead, &PostBeacon},
     {kRowSmoke, kTagBase + 6, nullptr, "smoke alarm", kBodyDead, &PostBody},
     {kRowLamp, kTagBase + 7, nullptr, "arir lamp", kBodyDead, &PostBody},
+    {kRowDetector, kTagBase + 8, nullptr, "field detector", kBodyDead, &PostBody},
+    {kRowWireSwitch, kTagBase + 9, nullptr, "wire switch", kBodyDead, &PostBody},
     {kRowSmokeCheck, kTagSmokeCheck, &PreSmokeCheck, "smoke check", kSmokeCheckDead, nullptr},
     {kRowInit, kTagInit, nullptr, "spotlight head's making", kInitDead, &PostInit},
     {kRowAction, kTagPress, &PrePress, "action press", kPressDead, nullptr},

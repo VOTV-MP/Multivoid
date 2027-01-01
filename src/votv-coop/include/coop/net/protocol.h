@@ -1555,6 +1555,17 @@ enum class ReliableKind : uint16_t {
     // The host judges it (coop/props/bucket_level_judge) and answers the sender alone with its row flagged kBucketAnswer.
     // Never relayed; not pre-world. BucketLevelAskPayload.
     BucketLevelAsk = 330,
+    // A look or a food's condition given to a shared thing by a sandbox tool (coop/props/tool_touch): chrome, another mesh, another
+    // prop's row, a ripeness, a temperature. CLIENT->HOST: the player's press, judged by its right, its hand and its sight.
+    // HOST->ALL: a touch the host made; HOST->one: at the join every one that stands. Never relayed; not pre-world.
+    // ToolTouchPayload.
+    ToolTouch = 747,
+
+    // CLIENT->HOST: a use of a thing the level holds, its own copy's body refused (coop/world/level_things): the note that shows
+    // the footprint, a rock candle's light, a wine rack's bottle, a warp box's gate, an arcade's record. The host judges the sender (its body, reach
+    // and hand) and runs its own; the change crosses as EventCue 730. Never relayed; not pre-world; late join: none.
+    // LevelThingAskPayload.
+    LevelThingAsk = 745,
 
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken. The client's own body is cancelled; the host judges the sender
@@ -4158,7 +4169,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // coop/props/prop_act_consume) takes no argument and keeps no state kind.
                                      Consume = 25,
                                      // UsedOn (a held item used on a world prop that turns it into another,
-                                     // coop/props/prop_act_usedon) carries its kind in verb[0], 1..8; TorchTake (a client's take
+                                     // coop/props/prop_act_usedon) carries its kind in verb[0], 1..12 (10 and 11 a mattress on a bunk bed's
+                                     // top and bottom, 12 a rolling pin on dough); TorchTake (a client's take
                                      // of a holder's torch, coop/props/prop_act_torch) nothing. Neither keeps a state kind.
                                      UsedOn = 26, TorchTake = 28,
                                      // HostAction (a client's action 4 on a bandage bag, scuba mask, toilet roll or brick stack,
@@ -4180,7 +4192,8 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // runs on its own copy; they take no argument. It tells an obelisk's waking, its looseness to a joiner, and
                                      // the other curios' state, as state kind 16.
                                      Curio = 33,
-                                     // Critter (a duck's quack, an argm's take, a mining hit, coop/props/prop_act_critter) takes
+                                     // Critter (a duck's quack, an argm's take, a mining hit, a figure's flash, a plush's squeak, a roach
+                                     // nest's use, coop/props/prop_act_critter) takes
                                      // no argument but the hit's struck point, three floats in verb[1..12];
                                      // its state kind is 17.
                                      Critter = 34,
@@ -4251,7 +4264,10 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // volume, a float of 0 to 1, in verb[0..3]; its state kind is 26: on or off, and the volume.
                                      // DingusPet carries the pitch of the sound its own copy made, 1 to 2.1; its state kind, an event, is
                                      // 27: the presser's slot and the pitch.
-                                     DingusMusic = 51, DingusPet = 52 };
+                                     DingusMusic = 51, DingusPet = 52,
+                                     // Gaze (where a gray's figure looks, coop/props/prop_act_gaze) is state only: its state kind
+                                     // is 65, three floats, the place on the figure.
+                                     Gaze = 65 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -6830,6 +6846,30 @@ struct FireExtPayload {
     float    life;  // op 0: the charge, 0..1; ops 1, 2: the hand's charge; op 3: zero
 };
 static_assert(sizeof(FireExtPayload) == 12, "FireExtPayload must be 12 bytes");
+// A sandbox tool's touch of a shared thing (ToolTouch; coop/props/tool_touch).
+inline constexpr uint8_t kTouchChrome = 1, kTouchMesh = 2, kTouchRow = 3, kTouchRipe = 4, kTouchTemp = 5;
+struct ToolTouchPayload {
+    uint8_t  what;       // kTouch*
+    uint8_t  pad[3];     // zero
+    uint32_t eid;        // the thing
+    float    origin[3];  // an ask: the player's camera; else zero
+    float    hit[3];     // an ask: the point struck; else zero
+    float    value;      // the ripeness or the temperature; else zero
+    char     part[40];   // chrome and mesh: the component's name in the thing, ASCII, NUL-padded
+    char     text[124];  // the mesh's path, or the row's name, ASCII, NUL-padded
+};
+static_assert(sizeof(ToolTouchPayload) == 200, "ToolTouchPayload must be 200 bytes");
+
+
+// A level thing's body asked of the host (LevelThingAsk; coop/world/level_things).
+inline constexpr uint8_t kLevelThingPrint = 1, kLevelThingCandle = 2, kLevelThingRack = 3, kLevelThingWarp = 4,
+                         kLevelThingScore = 5;
+struct LevelThingAskPayload {
+    uint8_t  what;    // kLevelThing*: the footprint's show, a candle's light, a rack's bottle, a warp box's gate, an arcade's record
+    uint8_t  pad[3];  // zero
+    uint32_t id;      // the thing's name in the level, hashed; 0 for the footprint, a record's points
+};
+static_assert(sizeof(LevelThingAskPayload) == 8, "LevelThingAskPayload must be 8 bytes");
 
 // A base door's leaves (DoorDentState), by the door lane's key: door_r_root's and door_l_root's relative locations, cm.
 struct DoorDentStatePayload {
