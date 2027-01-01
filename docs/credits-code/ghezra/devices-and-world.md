@@ -260,3 +260,6 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
   ship attacks is told.
 - **A time clock's world speed** ([#445](https://github.com/VOTV-MP/Multivoid/pull/445)): it stayed on the host. Kept whole: every guest's world runs at it, after a rest
   and for a joiner too. Added: a drill arm in which a guest turns the clock.
+- **A rifle and a lemonade in a guest's hand** ([#595](https://github.com/VOTV-MP/Multivoid/pull/595)): they went off for nobody. Kept whole: the ask,
+  judged by the hand the host knows. Added: a lit explosive's fuse is counted by its holder alone, and the antique
+  grenade asks as well.
