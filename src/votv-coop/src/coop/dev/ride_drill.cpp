@@ -96,7 +96,7 @@ constexpr uint64_t kStillMs = 1500;
 constexpr float kSlackCm = 15.f, kSlackDeg = 10.f;
 constexpr float kMoved = 60.f;             // slot 1's own copy must have gone this far, or turned this much
 constexpr float kBeamCm = 1500.f;          // past a hand's reach and all the host adds to it
-constexpr float kSwayCm = 15.f, kSwayDeg = 5.f;   // a box in the beam sways with its player's breath
+constexpr float kSwayCm = 15.f, kSwayDeg = 5.f;   // a box in the beam, or a hung seat sat on, is at rest within these
 constexpr float kBeamSlackCm = 40.f;
 constexpr float kHangCm = 60.f;
 constexpr float kShoveCmS = 100.f;         // a sled slides by its keys on snow alone: the drill slides it, as a slope would
@@ -510,7 +510,7 @@ bool CameToRest(void* prop) {
     ue_wrap::FRotator rot{};
     if (!E::TryGetActorLocation(prop, at) || !E::TryGetActorRotation(prop, rot)) return false;
     const float yaw = ue_wrap::NormalizeAxis(rot.Yaw - g_lastYaw);
-    const bool sways = Beam() && g_step == 4;
+    const bool sways = (Beam() || Now().hangs) && g_step == 4;   // a hung seat sways on under the rider sitting on it
     const bool still = g_stillAt && DG::Dist(at, g_stillLoc) < (sways ? kSwayCm : 1.f) && std::fabs(yaw) < (sways ? kSwayDeg : 1.f);
     if (still) return ::GetTickCount64() - g_stillAt > kStillMs;
     g_turned += std::fabs(yaw);
