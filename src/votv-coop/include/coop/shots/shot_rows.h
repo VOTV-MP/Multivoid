@@ -81,7 +81,7 @@ struct Row {
     uint8_t        burst;        // shots a bucket holds, at most the magazine and 30
     float          reachCm;      // how far the origin may lie from the shooter (from the car for a seat row)
     float          rangeCm;      // hitscan: the trace length; spawn: the shot's whole flight
-    float          coneDeg;      // hitscan: the spread over the trace length, plus 5 degrees of slack
+    float          coneDeg;      // hitscan: the spread over the trace length as an angle, rounded up
     uint8_t        hitsPerShot;  // the most hits one shot may count in all; 0 for a launcher, whose damage is the blast
     float          damageCap;    // the most damage per counted hit; above it is clamped
     float          speedCmS;     // spawn and launcher: the firing Blueprint's speed, never the shot class's own
@@ -134,11 +134,11 @@ inline constexpr EffectSpec kEffectDisintegrate = {
 // minigun 0.0333 s and 400 rounds capped at 30. The plain rpg reloads in 1 s and the rapid one in 0.5 s: one row covers
 // both through the class-or-below match, so it takes the faster. The crossbow, the sticky launcher and the witch car
 // carry a press floor where their Blueprint has no refire field of its own (the crossbow 1 s, the car 0.5 s). The madness
-// event's fun gun reloads in 1 s on a magazine of 1 and takes a burst of 2; it has no spread, so its cone is 1. The
-// automatic gun (0.06 s, 64 rounds capped at 30) spreads 750, 4.3 degrees, so 5.
+// event's fun gun reloads in 1 s on a magazine of 1; the automatic gun in 0.06 s on 64 rounds, capped at 30.
 //
-// A cone is the gun's own spread over its 10000 cm trace, as an angle, plus 5 degrees: the pistol's 250 and the
-// minigun's 1000 are atan(250 / 10000) = 1.4 and 5.7 degrees, the shotgun's 2000 is 11.3, so 2, 6 and 12.
+// A cone is the gun's own spread over its 10000 cm trace, as an angle, rounded up: the pistol's 250 and the minigun's
+// 1000 are atan(250 / 10000) = 1.4 and 5.7 degrees, the shotgun's 2000 is 11.3 and the automatic gun's 750 is 4.3, so 2,
+// 6, 12 and 5. The event's fun gun has no spread and takes 1.
 //
 // The crossbow's range is its bolt's speed times its 4 s of life, 15000 * 4 = 60000 cm, and its flight is those 4 s; the
 // show copy lives as long (maxLifeMs), a separate number since a copy's life and a hit's window are two rules. The bolt's
@@ -277,7 +277,7 @@ inline constexpr Row kRows[] = {
     // The madness event's fun gun, and the automatic gun with the event's own below it. The plain prop_funGun_C has no row:
     // a class-or-below match would make it the row of every gun.
     {.id = 19, .heldClass = L"prop_funGun_mc_C", .seat = false, .kind = Kind::Hitscan, .fungunRule = true, .heldIsGun = true,
-     .bulletReload = 1.0f, .burst = 2, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 1.f,
+     .bulletReload = 1.0f, .burst = 1, .reachCm = 400.f, .rangeCm = 10000.f, .coneDeg = 1.f,
      .hitsPerShot = 1, .damageCap = 51.f, .speedCmS = 0.f, .entryLifeMs = 500, .maxLifeMs = 0,
      .maxFlightMs = 0,
      .shotClass = nullptr, .shotClassAlt = nullptr, .blastSrc = 0, .blastModel = BlastModel::None},
