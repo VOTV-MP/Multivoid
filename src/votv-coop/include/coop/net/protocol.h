@@ -1566,9 +1566,9 @@ enum class ReliableKind : uint16_t {
     // Client to host: this client's work on an ATV's wheels or spare (atv_part's op): a wheel unbolted, a held wheel
     // fitted or stowed as the spare, the spare taken, a wheel a hit knocked off the copy this client syncs. The client's
     // own body is cancelled; the host judges the sender (world ready, the ATV known, within reach, the tool or the part in
-    // its hand, the ATV's own state; for a wheel knocked off, that it syncs the ATV) and runs the change on its copy, so the part's birth and the presence in AtvState cross as the host's. A
-    // refused fit or stow is refunded as a prop beside the sender. Never relayed; not pre-world. Late join: none, a
-    // request is an act. AtvPartIntentPayload.
+    // its hand, the ATV's own state; for a wheel knocked off, that it syncs the ATV) and runs the change on its copy,
+    // so the part's birth and the presence in AtvState cross as the host's. A refused fit or stow is refunded as a prop
+    // beside the sender. Never relayed; not pre-world. Late join: none, a request is an act. AtvPartIntentPayload.
     AtvPartIntent = 274,
 
     // Host to the clients, and to a joiner at its connect replay: the steps of one kitchen oven's repair that come
@@ -5480,8 +5480,8 @@ static_assert(sizeof(AtvAnswerPayload) == 40, "AtvAnswerPayload must be 40 bytes
 static_assert(sizeof(AtvAnswerPayload) <= 256 - 20 - 8, "AtvAnswerPayload must fit in one reliable datagram");
 
 // A client's work on an ATV's wheels or spare (AtvPartIntent). The scalars are the wheel the sender's hand held, read
-// on its machine as it sent: a fitted or stowed wheel's three; or the worn-out wheel's on the copy it syncs. The host clamps them to the game's domains. The
-// battery is not here: its fit and unscrew are AtvRequest's (atv_host_op::kBatteryIn, kBatteryOut).
+// on its machine as it sent: a fitted or stowed wheel's three; or the worn-out wheel's on the copy it syncs. The host
+// clamps them to the game's domains. The battery is not here: its fit and unscrew are AtvRequest's (atv_host_op::kBatteryIn, kBatteryOut).
 namespace atv_part {
 constexpr uint8_t kRemoveWheel = 0;    // the wrench's last step on a fitted wheel: `index`
 constexpr uint8_t kFitWheel = 1;       // the held wheel into the empty socket `index`

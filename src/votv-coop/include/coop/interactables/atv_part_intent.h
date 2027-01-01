@@ -5,8 +5,8 @@
 // syncs the ATV (atv_condition_sync), and a client's births do not cross. So the bodies that change them are
 // cancelled on a client at the script gate and asked of the host: unscrewPanel (a wheel unbolted),
 // putTire (the held wheel fitted), playerUsedOn's spare-stow branch, actionOptionIndex's spare take, and
-// ejectWheel (a hit wore a wheel out on the copy the client syncs). A fit or stow destroys the held wheel on the client as the body would and carries its
-// scalars. The host judges the sender and the ATV, runs the game's own unscrew or writes the fields
+// ejectWheel (a hit wore a wheel out on the copy the client syncs). A fit or stow destroys the held wheel on the
+// client as the body would and carries its scalars. The host judges the sender and the ATV, runs the game's own unscrew or writes the fields
 // the body writes, and the part's birth and the presence in AtvState cross as the host's; a refused
 // fit or stow is refunded as a prop beside the sender, and a taken spare is born there too.
 // The battery is atv_gate's (AtvRequest). docs/vehicles.md carries the lane.
