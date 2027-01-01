@@ -88,6 +88,8 @@ uint32_t g_done[PL::kMaxPeers] = {};       // HOST: the slot's generation the gu
 bool     g_inRoll = false;                 // HOST: the zones' own grunt rolls, run as they are
 uint8_t  g_target = 0;                     // HOST: the slot the grunt being rolled chases, 0 the host
 uint32_t g_turn = 0;                       // HOST: which player of a shared zone the next grunt goes to
+uintptr_t  g_bonusBit = 0;                 // the scope mark of the master's `killed`, whose roll is the one bonus grunt
+const char g_bonusOwner = 0;               // the address the mark's bit is taken for
 
 ue_wrap::CachedObjRef g_copy;              // CLIENT: the copy of the host's master
 bool    g_ending = false;                  // CLIENT: the copy's track end is the host's, being run
@@ -262,7 +264,8 @@ void RollAt(void* master, uint8_t who) {
     if (served) SP::Unserve(master);
 }
 
-void RollZones(const N::Session& s, void* master) {
+// One grunt for each zone, or with `one` a single grunt, for the zone whose turn it is.
+void RollZones(const N::Session& s, void* master, bool one) {
     Player p[PL::kMaxPeers];
     int    zone[PL::kMaxPeers];
     const int n = Players(s, p);
@@ -276,12 +279,17 @@ void RollZones(const N::Session& s, void* master) {
                 if (zone[k] == from) zone[k] = to;
         }
     ++g_turn;
+    uint8_t about[PL::kMaxPeers];  // who each zone's grunt would be about
+    int zones = 0;
     for (int z = 0; z < n; ++z) {
         int members[PL::kMaxPeers], m = 0;
         for (int i = 0; i < n; ++i)
             if (zone[i] == z) members[m++] = i;
-        if (m > 0) RollAt(master, p[members[g_turn % static_cast<uint32_t>(m)]].slot);
+        if (m > 0) about[zones++] = p[members[g_turn % static_cast<uint32_t>(m)]].slot;
     }
+    if (zones == 0) return;
+    if (one) return RollAt(master, about[g_turn % static_cast<uint32_t>(zones)]);
+    for (int z = 0; z < zones; ++z) RollAt(master, about[z]);
 }
 
 // ---- the watches ----
@@ -301,6 +309,14 @@ sg::Verdict OnBeginPlayPre(const sg::Call& c) {
 // The copy's own rolls, its tick's and its kills'.
 sg::Verdict OnRefusePre(const sg::Call&) { return IsClient() ? sg::Verdict::Cancel : sg::Verdict::Run; }
 
+// The host's `killed` is marked: the roll its fourth kill makes under it is the shared count's bonus, one grunt and not
+// one for each zone.
+sg::Verdict OnKilledPre(const sg::Call& c) {
+    if (IsClient()) return sg::Verdict::Cancel;
+    sg::MarkScope(c, g_bonusBit);
+    return sg::Verdict::Run;
+}
+
 sg::Verdict OnSpawnGruntPre(const sg::Call& c) {
     if (IsClient()) return sg::Verdict::Cancel;
     N::Session* const s = Hosting();
@@ -309,7 +325,7 @@ sg::Verdict OnSpawnGruntPre(const sg::Call& c) {
         UE_LOGW("madness: the player reads cannot be answered yet -- this grunt is the host's alone");
         return sg::Verdict::Run;
     }
-    RollZones(*s, c.object);
+    RollZones(*s, c.object, (sg::ChainBits() & g_bonusBit) != 0);
     return sg::Verdict::Cancel;
 }
 
@@ -340,7 +356,9 @@ void Watch() {
     g_watched = true;  // a refusal is final for this game build: one attempt
     bool all = sg::WatchName(kRowBeginPlay, kTagBeginPlay, &OnBeginPlayPre, nullptr);
     all = sg::WatchName(kRowTick, kTagRefuse, &OnRefusePre, nullptr) && all;
-    all = sg::WatchName(kRowKilled, kTagRefuse, &OnRefusePre, nullptr) && all;
+    g_bonusBit = sg::ScopeBitFor(&g_bonusOwner);
+    all = g_bonusBit != 0 && all;
+    all = sg::WatchName(kRowKilled, kTagRefuse, &OnKilledPre, nullptr) && all;
     all = sg::WatchName(kRowSpawnGrunt, kTagSpawnGrunt, &OnSpawnGruntPre, nullptr) && all;
     all = sg::WatchName(kRowTrackEnd, kTagTrackEnd, &OnTrackEndPre, nullptr) && all;
     all = sg::WatchName(kRowAddCount, kTagAddCount, nullptr, &OnAddCountPost) && all;

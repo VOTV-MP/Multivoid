@@ -4,9 +4,10 @@
 // shows a kill count and plays a track, rolls grunts (prop_grunt_C) within 50 m of player 0 at a rising rate, and when
 // the track ends shows the score, breaks every grunt and ends.
 // HOST: the master's start is sent; each ready player gets the five guns at its feet, once in the event, by the name it
-// proved at admission; a grunt roll is one grunt per zone, a zone being the players within 100 m of one another, made
-// about one of them and chasing that one (coop/creatures/served_player); each kill sends the count and the track's end
-// sends the end. A player who is dead or on a visited map makes no zone and is not given guns until it stands again.
+// proved at admission; a roll of the master's tick is one grunt per zone, a zone being the players within 100 m of one
+// another, made about one of them and chasing that one (coop/creatures/served_player), and the bonus grunt of a fourth
+// kill is one, in the zone whose turn it is; each kill sends the count and the track's end sends the end. A player who is
+// dead or on a visited map makes no zone and is not given guns until it stands again.
 // CLIENT: the start spawns a copy of the master, which shows the count and plays the track. It rolls nothing, its guns are
 // refused at their births, and only the host's word ends it. The copy must stand before any of the guns' copies: such a gun
 // destroys itself at its begin play in a world with no master. So a joiner is told the start ahead of the prop snapshot;
