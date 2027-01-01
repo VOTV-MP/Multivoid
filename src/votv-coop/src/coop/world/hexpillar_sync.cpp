@@ -2,14 +2,14 @@
 
 #include "coop/world/hexpillar_sync.h"
 
-#include "coop/config/config.h"
-#include "coop/config/config_registry.h"
+#include "coop/dev/hexpillar_red.h"  // [dev] the drill's red arms
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"  // NowMs
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/session/host_world_settle.h"
+#include "coop/world/world_actor_hexpillar.h"  // IsGrowth
 #include "coop/world/world_actor_sync.h"
 
 #include "ue_wrap/core/log.h"
@@ -21,9 +21,7 @@
 
 #include <algorithm>
 #include <atomic>
-#include <cmath>
-#include <cstring>
-#include <string>
+#include <cstddef>  // offsetof
 #include <unordered_map>
 #include <unordered_set>
 #include <vector>
@@ -57,9 +55,6 @@ N::Session* RunningAs(N::Role role) {
     return s && s->running() && s->role() == role ? s : nullptr;
 }
 
-// The game's own begins at -0.002 and stops below 1, a step past it at most.
-bool Sane(float a) { return std::isfinite(a) && a >= -0.01f && a <= 1.1f; }
-
 // HOST: `upd` draws every growth, the tick's and a load's. One not enrolled yet is in its birth blob.
 void OnUpdPost(const sg::Call& c) {
     N::Session* const s = RunningAs(N::Role::Host);
@@ -77,7 +72,7 @@ void SendGrown(N::Session& s) {
     const uint64_t now = N::NowMs();
     if (now - g_sentAtMs < kSendEveryMs) return;
     g_sentAtMs = now;
-    const bool muted = dev::Red("grow");  // [dev] the round goes by and sends nothing
+    const bool muted = coop::dev::hexpillar_red::Is("grow");  // [dev] the round goes by and sends nothing
     N::HexPillarGrowPayload p{};
     const auto send = [&] {
         if (p.count == 0 || muted) {
@@ -106,7 +101,7 @@ void SendGrown(N::Session& s) {
 void EnrollStanding() {
     if (g_standingEnrolled || !coop::world_actor_sync::IsInstalled() || !coop::host_world_settle::Settled()) return;
     g_standingEnrolled = true;
-    if (dev::Red("walk")) return;
+    if (coop::dev::hexpillar_red::Is("walk")) return;
     std::vector<void*> standing;
     ue_wrap::world_instances::ForEach(
         HP::kClass, [](void* ctx, void* pillar) { static_cast<std::vector<void*>*>(ctx)->push_back(pillar); }, &standing);
@@ -149,20 +144,6 @@ void OnDisconnect() {
     g_session.store(nullptr, std::memory_order_release);
 }
 
-bool ReadBirth(void* pillar, uint8_t* out) {
-    float a = 0.f;
-    if (dev::Red("birth") || !HP::ReadGrowth(pillar, a)) return false;
-    std::memcpy(out, &a, sizeof(a));
-    return true;
-}
-
-bool SeedBirth(void* pillar, const uint8_t* blob, uint8_t len) {
-    if (len != kBirthBytes) return false;
-    float a = 0.f;
-    std::memcpy(&a, blob, sizeof(a));
-    return Sane(a) && HP::WriteGrowth(pillar, a);
-}
-
 void OnMirrorMaterialized(uint32_t eid, void* actor) {
     const auto it = g_early.find(eid);
     if (it == g_early.end()) return;
@@ -179,7 +160,7 @@ void OnGrow(const N::HexPillarGrowPayload& p) {
     for (int i = 0; i < count; ++i) {
         const uint32_t eid = p.rows[i].elementId;
         const float a = p.rows[i].growth;
-        if (!EL::Registry::IsAllowedHostAllocatedEid(eid) || !Sane(a)) {
+        if (!EL::Registry::IsAllowedHostAllocatedEid(eid) || !coop::world_actor_hexpillar::IsGrowth(a)) {
             UE_LOGW("hexpillar_sync: a growth for eid=%u is out of range -- dropped", eid);
             continue;
         }
@@ -203,11 +184,6 @@ void* HostPillar(uint32_t eid) {
 }
 
 namespace dev {
-
-bool Red(const char* arm) {
-    static const std::string red = coop::config::ResolveEnum(::coop::config_registry::rows::hexpillar_red);
-    return red == arm;
-}
 
 void WalkAgain() { g_standingEnrolled = false; }
 

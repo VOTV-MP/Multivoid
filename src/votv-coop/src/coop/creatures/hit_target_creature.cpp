@@ -11,6 +11,7 @@
 #include "coop/element/registry.h"
 #include "coop/net/protocol.h"
 #include "coop/player/hit_intent.h"
+#include "coop/dev/hexpillar_red.h"  // [dev] the drill's red arms
 #include "coop/world/hexpillar_sync.h"         // a basalt pillar is struck as a creature is
 
 #include "ue_wrap/actors/int_objects.h"
@@ -91,7 +92,7 @@ void* CreatureOf(uint32_t eid) {
 }  // namespace
 
 uint32_t ClientClaim(const sg::Call& c, coop::hit_intent::Swing& swing, bool swung) {
-    const bool pillar = coop::hexpillar_sync::IsMirror(c.object) && !coop::hexpillar_sync::dev::Red("claim");
+    const bool pillar = coop::hexpillar_sync::IsMirror(c.object) && !coop::dev::hexpillar_red::Is("claim");
     if (!pillar && (!c.object || !coop::npc_mirror_brain::IsMarkedMirror(c.object) ||
                     !coop::npc_mirror_brain::IsParkedClass(R::ClassOf(c.object)) || PassedByRed(c.object)))
         return EL::kInvalidId;
@@ -112,7 +113,7 @@ void* HostTarget(uint32_t eid) { return CreatureOf(eid); }
 
 bool JudgedByBody(void* target) {
     // [dev] red foot: the pillar is judged by its origin again, as a creature.
-    return target && ue_wrap::hexpillar::IsClass(R::ClassOf(target)) && !coop::hexpillar_sync::dev::Red("foot");
+    return target && ue_wrap::hexpillar::IsClass(R::ClassOf(target)) && !coop::dev::hexpillar_red::Is("foot");
 }
 
 bool HostApply(uint32_t eid, const coop::net::HitIntentPayload& judged, int swinger) {

@@ -18,8 +18,8 @@
 #include "coop/config/config_registry.h"
 #include "coop/dev/hole_red.h"  // [dev] red `parts`
 #include "coop/items/coingun_sync.h"   // the coin birth value
-#include "coop/world/hexpillar_sync.h"  // the pillars' growth
 #include "coop/world/world_actor_fire.h"   // the ground fire's birth vars
+#include "coop/world/world_actor_hexpillar.h"  // a basalt pillar's growth
 #include "coop/element/element_deleter.h"
 #include "coop/element/mirror_manager.h"
 #include "coop/element/mirror_managers.h"  // PropMirrors/NpcMirrors/WaMirrors
@@ -146,9 +146,9 @@ void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor)
         return;
     }
     if (actor && ue_wrap::hexpillar::IsClass(cls)) {   // a basalt pillar: its growth
-        static_assert(coop::hexpillar_sync::kBirthBytes <= sizeof(p.birth), "the pillar's growth must fit the blob");
-        if (coop::hexpillar_sync::ReadBirth(actor, p.birth))
-            p.birthLen = static_cast<uint8_t>(coop::hexpillar_sync::kBirthBytes);
+        static_assert(coop::world_actor_hexpillar::kBirthBytes <= sizeof(p.birth), "the pillar's growth must fit the blob");
+        if (coop::world_actor_hexpillar::ReadBirth(actor, p.birth))
+            p.birthLen = static_cast<uint8_t>(coop::world_actor_hexpillar::kBirthBytes);
         else
             UE_LOGW("world-actor: hexpillar_C eid=%u is sent without its growth", p.elementId);
         return;

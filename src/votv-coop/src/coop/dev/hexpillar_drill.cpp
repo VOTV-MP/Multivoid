@@ -12,6 +12,7 @@
 #include "coop/creatures/npc_world_enum.h"  // DrainPendingExSpawns
 #include "coop/dev/births_red.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/hexpillar_red.h"
 #include "coop/element/class_load_wait.h"
 #include "coop/element/registry.h"
 #include "coop/player/hand_item.h"
@@ -534,7 +535,8 @@ void Play() {
     const uint32_t eid = Dig();
     if (!eid) return;
     // A red's arm runs its own step after the dig, so an earlier step cannot say the verdict for it.
-    const bool blast = HS::dev::Red("gate"), hit = HS::dev::Red("claim"), foot = HS::dev::Red("foot");
+    namespace RED = coop::dev::hexpillar_red;
+    const bool blast = RED::Is("gate"), hit = RED::Is("claim"), foot = RED::Is("foot");
     if (!blast && !hit && !foot && !Grow(eid)) return;
     if (!hit && !foot && !Blasted(eid)) return;
     if (!blast && !hit && !High(eid)) return;

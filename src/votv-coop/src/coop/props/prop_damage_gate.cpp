@@ -9,6 +9,7 @@
 #include "coop/props/container_break.h"
 #include "coop/props/prop_syncer.h"
 #include "coop/props/prop_throw.h"
+#include "coop/dev/hexpillar_red.h"  // [dev] the drill's red arms
 #include "coop/world/hexpillar_sync.h"
 
 #include "ue_wrap/actors/growing_plant.h"
@@ -170,7 +171,7 @@ sg::Verdict Judge(Row row, const sg::Call& c) {
     const bool isPlant = !isProp && ue_wrap::growing_plant::IsPlantClass(R::ClassOf(owner));
     // So is a basalt pillar's copy, a world actor: an explosion on this screen alone would end it.
     const bool isPillar = !isProp && !isPlant && coop::hexpillar_sync::IsMirror(owner) &&
-                          !coop::hexpillar_sync::dev::Red("gate");
+                          !coop::dev::hexpillar_red::Is("gate");
     if (!isProp && !isPlant && !isPillar) return sg::Verdict::Run;
     if (isProp && !Strict() && AuthoredHere(owner)) {
         // A non-lethal call runs; a lethal one waits for the grant, since a break before it would delete the host's

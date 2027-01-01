@@ -15,6 +15,7 @@
 #include "coop/items/coingun_sync.h"
 #include "coop/world/hexpillar_sync.h"  // the pillars' growth
 #include "coop/world/world_actor_fire.h"  // the ground fire's birth vars
+#include "coop/world/world_actor_hexpillar.h"  // a basalt pillar's growth
 #include "coop/element/bind_wait.h"       // GiveUp: a spawn cancelled while its class loads
 #include "coop/element/class_load_wait.h"  // ParkSpawn / Cancel: a spawn waiting on its class load
 #include "coop/element/mirror_managers.h"  // WaMirrors
@@ -248,7 +249,7 @@ void OnWorldActorSpawn(const coop::net::WorldActorSpawnPayload& payload) {
     }
     // A basalt pillar's BeginPlay draws it at its growth.
     if (classW == ue_wrap::hexpillar::kClass && payload.birthLen != 0 &&
-        !coop::hexpillar_sync::SeedBirth(spawned, payload.birth, payload.birthLen)) {
+        !coop::world_actor_hexpillar::SeedBirth(spawned, payload.birth, payload.birthLen)) {
         UE_LOGW("world-actor[client OnSpawn]: hexpillar_C eid=%u birthLen=%u refused (not a growth) -- the mirror is born small",
                 payload.elementId, payload.birthLen);
     }
