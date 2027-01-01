@@ -14,6 +14,7 @@
 #include "coop/interactables/device_occupancy.h"
 #include "coop/world/email_sync.h"
 #include "coop/world/decal_inbox.h"
+#include "coop/dev/toy_voice_drill.h"  // [dev] the toy voice drill reads the states a guest was told
 #include "coop/voice/jam.h"  // HOST->CLIENT whether the radios are jammed
 #include "coop/voice/toy_voice_client.h"  // HOST->CLIENT a repeater toy's voice entry
 #include "coop/voice/toy_voice_host.h"  // CLIENT->HOST a press of a repeater toy's voice button
@@ -611,6 +612,7 @@ bool HandleStateEvent(net::Session& session,
         if (session.role() != net::Role::Client || msg.senderPeerSlot != 0 || msg.payloadLen != sizeof(sp)) break;
         std::memcpy(&sp, msg.payload, sizeof(sp));
         coop::voice::toy::client::OnState(sp);
+        coop::dev::toy_voice_drill::OnState(sp);  // [dev] after the lane took it (a latched read when off)
         break;
     }
     case net::ReliableKind::RadioJam: {

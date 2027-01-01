@@ -156,8 +156,21 @@ bool Playback::ChannelGain(int channel, bool positional, float& gain) const {
                          ch.whispering.load(std::memory_order_relaxed), Walls()) *
             NearFieldMakeup(std::sqrt(dx * dx + dy * dy + dz * dz)) * WallGain(ch.obstruction.load(std::memory_order_relaxed));
     }
-    gain = g * masterVolume_.load(std::memory_order_relaxed) * personVolume_[PersonOf(channel)].load(std::memory_order_relaxed);
+    gain = g * masterVolume_.load(std::memory_order_relaxed) * VolumeOfPerson(channel);
     return positioned;
+}
+
+float Playback::VolumeOfPerson(int channel) const {
+    if (IsToy(channel) && toyIgnoresPerson_.load(std::memory_order_relaxed)) return 1.0f;
+    return personVolume_[PersonOf(channel)].load(std::memory_order_relaxed);
+}
+
+bool Playback::DrillPlaceOf(int channel, float (&at)[3]) const {
+    if (!InRange(channel) || !channels_[channel].posValid.load(std::memory_order_relaxed)) return false;
+    at[0] = channels_[channel].posX.load(std::memory_order_relaxed);
+    at[1] = channels_[channel].posY.load(std::memory_order_relaxed);
+    at[2] = channels_[channel].posZ.load(std::memory_order_relaxed);
+    return true;
 }
 
 void Playback::SetObstruction(int channel, float obstruction) {
@@ -488,7 +501,7 @@ void Playback::MixOutput(float* out, uint32_t frameCount) {
         } else if (IsToy(channel) && !ch.posValid.load(std::memory_order_relaxed)) {
             gainL = gainR = 0.0f;   // a toy not placed yet is never heard from nowhere
         }
-        const float vol = master * personVolume_[PersonOf(channel)].load(std::memory_order_relaxed);
+        const float vol = master * VolumeOfPerson(channel);
         gainL *= vol;
         gainR *= vol;
 

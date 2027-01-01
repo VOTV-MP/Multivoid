@@ -119,6 +119,11 @@ float SlotVolume(int slot);
 coop::voice::ChannelCounts DrillCountsOf(int slot);
 // [dev] How many radio frames of `slot` were dropped here because its player and this one are in different levels.
 uint64_t DrillRefusedApart(int slot);
+// [dev] The toy voice drill's, by voice channel (coop/voice/voice_channel), mouth or toy: what was handed to the output, the
+// level of its last 100 ms (0..1) and where its speaker stands (false: no place).
+coop::voice::ChannelCounts DrillChannelCounts(int channel);
+float DrillChannelLevel(int channel);
+bool DrillChannelPlace(int channel, float (&at)[3]);
 void DrillBurst(int frames, coop::voice::Burst kind);
 bool DrillBurstIdle();
 // The devices reopen as on a machine with no microphone (true), or as they are (false).
@@ -127,8 +132,8 @@ void DrillNoMicrophone(bool on);
 // back to the row; the next row change sets it again.
 void DrillCaptureReach(bool all);
 bool DrillCaptureReaches();
-// The echo drill's (coop/dev/echo_drill). With `echo_drill` on, the capture never opens a device: it takes the test tone, or the
-// frames of `source` in its place; an empty one gives the tone back. The devices reopen at the next Tick, and the capture takes a
+// The echo and toy voice drills'. With `echo_drill` or `toy_voice_drill` on, the capture never opens a device: it takes the test
+// tone, or the frames of `source` in its place; an empty one gives the tone back. The devices reopen at the next Tick, and the capture takes a
 // fresh copy of `source` at each start. The record is what became of the source's frames since that start. EchoRunning: the echo
 // filter is on in the open capture.
 void DrillCaptureSource(std::function<void(int16_t* frame)> source);

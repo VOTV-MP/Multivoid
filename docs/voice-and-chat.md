@@ -155,7 +155,8 @@ computer until it is cleared, is at most 60 seconds, and is gone when they leave
 oldest going first. The stream button has the toy say the player's voice as they speak. A guest's toy never opens the
 game's own microphone, and a host with no guests has the game's toy unchanged, except that a toy still holding a
 recording made with guests keeps play and clear for it. The toy's label and a hint say what it is
-doing and why a press was refused. A player the host has muted cannot record, stream or be played `[?]`.
+doing and why a press was refused. A player the host has muted cannot be played `[V]`, and cannot
+record or stream `[?]`.
 
 A player whose microphone did not open, or whose sound output did not (only the own-device path, with
 `voice.through_game` off, can fail so), is told in the feed, each once per run of the game `[?]`.
@@ -325,8 +326,8 @@ The reach rule reaches a joiner in the settings snapshot, by key, and a host's s
 before a joiner's row has come the host still applies the rule to what it relays `[?]`.
 A ping is transient: a joiner gets none of the live ones. A muted player who joins is refused from their first line and
 frame and told when their world is up; everyone else who joins reads the mute in the first roster rows.
-A joiner gets the repeater toys' entries as their world is ready: it can play a held recording, and hears a play or a
-stream from then on `[?]`.
+A joiner gets the repeater toys' entries as their world is ready: it can play a held recording, and hears the rest of a
+stream `[V]` or of a play `[?]` that runs as they arrive.
 
 ## Known limits
 
@@ -356,4 +357,4 @@ stream from then on `[?]`.
 | mute | `coop/moderation/mute`, `coop/moderation/mute_list`, `coop/comms/mute_notice`, `coop/commands/mute_commands` |
 | pings | `coop/comms/ping`, `ui/ping_marks`, `ui/ping_key`, `coop/input/key_token` |
 | text | `coop/text/utf8_codec`, `coop/text/repertoire`, `coop/text/drawn_set` |
-| tests | the `chatdrill` scenario (arms `history`, `seed` and `i18n`, each with a must-fail injection, `circle`, with two `[?]`, `words`, with one `[?]`, and `tabs`, with one `[?]`); the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the echo drill (`coop/dev/echo_drill`, two players, red included); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |
+| tests | the `chatdrill` scenario (arms `history`, `seed` and `i18n`, each with a must-fail injection, `circle`, with two `[?]`, `words`, with one `[?]`, and `tabs`, with one `[?]`); the voice lines drill (`coop/dev/voice_lines_drill`, two players, red included); the voice key drill (`coop/dev/voice_key_drill`, two players, a red `[?]`); the echo drill (`coop/dev/echo_drill`, two players, red included); the toy voice drill (`coop/dev/toy_voice_drill`, three players, red included); the ping drill (`coop/dev/ping_drill`, two players, a red per piece) and its frame measure (`coop/dev/ping_perf`) |

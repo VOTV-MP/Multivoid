@@ -2,6 +2,8 @@
 
 #include "coop/voice/toy_voice_host.h"
 
+#include "coop/config/config.h"
+#include "coop/config/config_registry.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
@@ -27,6 +29,7 @@ std::unordered_map<uint32_t, uint64_t> g_gamePlayAt;
 constexpr uint64_t kGamePlayMs = 1000;
 coop::net::IntentBucket g_pace[coop::net::kMaxPeers];
 std::atomic<bool> g_plays[coop::net::kMaxPeers];  // the game thread writes it as the table changes
+bool g_muteOff = false;  // [dev] the toy voice drill's red: the host's mute does not reach the toys
 
 bool Hosting() { return g_session && g_session->running() && g_session->role() == coop::net::Role::Host; }
 
@@ -38,7 +41,7 @@ bool Guests() {
 
 uint32_t MutedSlots() {
     uint32_t mask = 0;
-    for (int s = 0; s < coop::net::kMaxPeers; ++s)
+    for (int s = 0; s < coop::net::kMaxPeers && !g_muteOff; ++s)
         if (coop::roster_ledger::Get(s).mutedOnServer) mask |= 1u << s;
     return mask;
 }
@@ -97,7 +100,7 @@ Reason Judge(void* toy, uint32_t eid, Op op, uint8_t presser, uint32_t serial, c
 }
 
 void OnMuted(int slot, bool muted) {
-    if (!muted || !Hosting() || slot < 0 || slot >= coop::net::kMaxPeers) return;
+    if (!muted || g_muteOff || !Hosting() || slot < 0 || slot >= coop::net::kMaxPeers) return;
     for (auto [eid, e] : std::vector(g_table.Rows())) {  // a recording cut short keeps the length it reached
         if (e.mode != Mode::Recording || e.speaker != slot) continue;
         const uint64_t tenths = (coop::net::NowMs() - g_recordingSince[eid]) / 100;
@@ -115,6 +118,10 @@ void Install(coop::net::Session* session, StateSink here) {
     g_session = session;
     g_here = here;
     coop::roster_ledger::SubscribeMutedOnServer(&OnMuted);
+    // Read once: this runs every tick, and a flag's read opens the ini.
+    static const bool s_muteOff = coop::config::ResolveFlag(coop::config_registry::rows::toy_voice_drill) &&
+                                  coop::config::ResolveFlag(coop::config_registry::rows::toy_voice_mute_off);
+    g_muteOff = s_muteOff;
 }
 
 void OnAsk(const coop::net::ToyVoiceAskPayload& ask, int senderSlot) {

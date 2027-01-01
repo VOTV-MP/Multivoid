@@ -94,6 +94,13 @@ bool ClearRecorded(void* toy) {
     return true;
 }
 
+bool WriteRecorded(void* toy, void* wave) {
+    const int32_t off = toy ? g_recorded.Of(toy) : -1;
+    if (off < 0) return false;
+    std::memcpy(static_cast<uint8_t*>(toy) + off, &wave, sizeof(wave));
+    return true;
+}
+
 bool CallStartStreaming(void* toy) {
     void* const fn = toy ? R::FindDispatchFunctionCached(R::ClassOf(toy), L"startStreaming") : nullptr;
     if (!fn) return false;

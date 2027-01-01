@@ -2,6 +2,7 @@
 
 #include "coop/voice/voice_chat.h"
 
+#include "coop/dev/toy_voice_drill.h"
 #include "coop/input/key_token.h"
 #include "coop/net/session.h"
 #include "coop/notice/hint_feed.h"
@@ -143,10 +144,18 @@ void ToggleMuteByKey() {
     g_capture.SetMuted(!g_capture.Muted());
 }
 
-// Whether the capture makes its own signal and opens no device: the developer's test tone, and the echo drill on either peer.
+// The host's own copy of a toy's state; a guest's comes by the dispatch.
+void OnOwnToyState(const coop::net::ToyVoiceStatePayload& state) {
+    coop::voice::toy::client::OnState(state);
+    coop::dev::toy_voice_drill::OnState(state);  // [dev] a latched read when off
+}
+
+// Whether the capture makes its own signal and opens no device: the developer's test tone, and the echo and toy voice drills
+// on every peer.
 bool NoDeviceCapture() {
     return CFG::ResolveFlag(coop::config_registry::rows::voice_test_tone) ||
-           CFG::ResolveFlag(coop::config_registry::rows::echo_drill);
+           CFG::ResolveFlag(coop::config_registry::rows::echo_drill) ||
+           CFG::ResolveFlag(coop::config_registry::rows::toy_voice_drill);
 }
 
 // Whether the microphone is to have the echo filter: the row is on, the others' voices play through the game's sound, which is
@@ -402,12 +411,14 @@ void Install(coop::net::Session* session) {
     // The radios' jam is the host's session's, whether or not this host's own voice is on: it drops the others' radio frames.
     coop::voice::jam::Install(session);
     // The repeater toy's table is the host's session's too, and every machine presses and plays it.
-    coop::voice::toy::host::Install(session, &coop::voice::toy::client::OnState);
+    coop::voice::toy::host::Install(session, &OnOwnToyState);
     coop::voice::toy::client::Install(session);
     // Everything below is session-START work and runs exactly once, whichever way the enabled decision goes.
     if (g_installed) return;
     g_installed = true;
 
+    g_playback.DrillToyIgnoresPerson(CFG::ResolveFlag(coop::config_registry::rows::toy_voice_drill) &&
+                                     CFG::ResolveFlag(coop::config_registry::rows::toy_voice_person_off));
     g_enabled = CFG::ResolveFlag(coop::config_registry::rows::voice_enabled);
     for (auto& st : g_peerState) st = WireState{};
     g_sendSeq = 0;
@@ -672,6 +683,9 @@ coop::voice::ChannelCounts DrillCountsOf(int slot) {
     return g_playback.CountsOf(coop::voice::MouthOf(slot));
 }
 uint64_t DrillRefusedApart(int slot) { return slot >= 0 && slot < coop::net::kMaxPeers ? g_refusedApart[slot] : 0; }
+coop::voice::ChannelCounts DrillChannelCounts(int channel) { return g_playback.CountsOf(channel); }
+float DrillChannelLevel(int channel) { return g_playback.LevelOf(channel); }
+bool DrillChannelPlace(int channel, float (&at)[3]) { return g_playback.DrillPlaceOf(channel, at); }
 void DrillBurst(int frames, coop::voice::Burst kind) { g_capture.BurstFrames(frames, kind); }
 bool DrillBurstIdle() { return g_capture.BurstIdle(); }
 void DrillCaptureReach(bool all) { g_capture.SetRadioReaches(all); }

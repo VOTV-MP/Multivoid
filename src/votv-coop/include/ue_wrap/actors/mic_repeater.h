@@ -32,6 +32,10 @@ bool ReadRecorded(void* toy);
 // Lets the game's recording go (`recorded` empty), as the toy's own record and clear do.
 bool ClearRecorded(void* toy);
 
+// Lays `wave` in `recorded`. The one caller is a drill, which lays an empty wave there to ask the rules over a recording of
+// the game, presses nothing while it lies and clears it in the same tick. False when the field does not resolve.
+bool WriteRecorded(void* toy, void* wave);
+
 // The toy's `startStreaming`, called by reflection. Its body activates the stream's capture: the one caller is a drill
 // whose guard stops that body. False when the function does not resolve or the call fails.
 bool CallStartStreaming(void* toy);

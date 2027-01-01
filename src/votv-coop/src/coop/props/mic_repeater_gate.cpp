@@ -5,6 +5,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/mic_toy_drill.h"
+#include "coop/dev/toy_voice_drill.h"
 #include "coop/props/prop_record_claims.h"
 #include "coop/world/spawn_authority.h"
 
@@ -113,8 +114,9 @@ void Install() {
     static bool s_installed = false;   // game thread
     if (s_installed) return;
     s_installed = true;
-    // [dev] The drill's guard stands before the watches do, and a rule is turned off only behind it.
+    // [dev] A drill's guard stands before the watches do, and a rule is turned off only behind it.
     if (coop::dev::mic_toy_drill::IsEnabled()) dev::SetStartGuard(&coop::dev::mic_toy_drill::StopStart);
+    else if (coop::dev::toy_voice_drill::IsEnabled()) dev::SetStartGuard(&coop::dev::toy_voice_drill::StopStart);
     g_ruleOff = g_guard && coop::config::ResolveFlag(coop::config_registry::rows::mic_toy_rule_off);
     g_recordRuleOff = g_guard && coop::config::ResolveFlag(coop::config_registry::rows::mic_toy_own_record_off);
     if (g_guard)

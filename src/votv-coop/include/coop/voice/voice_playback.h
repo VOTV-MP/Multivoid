@@ -93,6 +93,10 @@ public:
     bool IsOnRadio(int channel) const;
     // [dev] The voice engine drill's counts of `channel`'s voice. Game thread.
     ChannelCounts CountsOf(int channel) const;
+    // [dev] Where `channel`'s speaker was last set to stand (the toy voice drill). False when it has no place.
+    bool DrillPlaceOf(int channel, float (&at)[3]) const;
+    // [dev] toy_voice_person_off: a toy channel skips its player's volume. Set once, at install.
+    void DrillToyIgnoresPerson(bool on) { toyIgnoresPerson_.store(on, std::memory_order_relaxed); }
 
     // Game thread: the frames of `channel` that still wait for their order are not to be played.
     void DropHeld(int channel);
@@ -168,6 +172,8 @@ private:
     void DeliverInOrder(Channel& ch, const coop::net::VoiceFramePayload& f);
     void PushPcm(Channel& ch, const int16_t* samples, int count, uint8_t flags);
     void MixOutput(float* out, uint32_t frameCount);
+    // The volume of the player whose channel it is. Any thread.
+    float VolumeOfPerson(int channel) const;
     bool OpenDevice();
     void CloseDevice();
 
@@ -181,6 +187,7 @@ private:
     std::atomic<float> masterVolume_{1.0f};
     std::atomic<float> distanceCm_{4800.0f};
     std::atomic<bool> walls_{true};
+    std::atomic<bool> toyIgnoresPerson_{false};  // [dev] the toy voice drill's red
     int jitterThreshold_ = 3;
     int prebufferFrames_ = 5;
 
