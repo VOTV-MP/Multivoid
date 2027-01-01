@@ -15,7 +15,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
 #include "coop/player/hand_record_sync.h"  // Settled: the gun's record is on its copy
-#include "coop/player/player_damage.h"  // DeliveredCount
+#include "coop/player/player_damage.h"  // DeliveredCount, RefusedDamage
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/hand_tool_show.h"
@@ -114,7 +114,7 @@ HT::Counts g_base{};
 ue_wrap::CachedObjRef g_rock;   // HOST
 bool g_shut = false;            // HOST: the open gun's copy read closed and still on the last tick
 float g_health = 0.f;           // the rock's (host), then this peer's own player's
-uint32_t g_delivered = 0;       // HOST: hits delivered to guests before the shot at its own player
+uint32_t g_delivered = 0, g_refused = 0;  // HOST, before the shot at its own player: hits delivered to guests, hits refused on puppets
 FVector g_rockAt{};
 std::wstring g_gunKey;                   // CLIENT: the key its open gun is filed under in its inventory
 ue_wrap::CachedObjRef g_taken;           // CLIENT: that gun taken out, for the hand
@@ -445,6 +445,7 @@ void HostTick(N::Session& s, Arm arm) {
         if (!OwnHealth(g_health)) return End(RV::Outcome::Invalid, "the host's own health does not read");
         g_base = HT::GetCounts();
         g_delivered = coop::player_damage::DeliveredCount();
+        g_refused = coop::player_damage::RefusedDamage();
         DC::Say("htool fire at me");
         Next(Step::PlayerShot);
         return;
@@ -464,10 +465,12 @@ void HostTick(N::Session& s, Arm arm) {
     case Step::PlayerTold: {
         std::string hurt;
         if (!DC::SeenRestOf("htool c1 hurt=", &hurt)) break;
+        // The beam hits everyone near once for each thing on its line: each hit refused on the puppet is told once.
         const uint32_t sent = coop::player_damage::DeliveredCount() - g_delivered;
-        if ((hurt != "1" || sent != 1) &&
-            !Failed("player", "the client stands within the beam's reach: hurt=" + hurt +
-                                  ", hits delivered to it=" + std::to_string(sent) + " (wanted 1 and 1)"))
+        const uint32_t made = coop::player_damage::RefusedDamage() - g_refused;
+        if ((hurt != "1" || sent == 0 || sent != made) &&
+            !Failed("player", "the client stands within the beam's reach: hurt=" + hurt + ", hits delivered to it=" +
+                                  std::to_string(sent) + " of " + std::to_string(made) + " the beam made"))
             return;
         DC::Say("htool shut");
         Next(Step::Shut);
