@@ -11,6 +11,7 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/director/director.h"  // LookAt
+#include "coop/dev/drill_ground.h"       // Dist
 #include "coop/dev/drill_hand.h"         // the fire key's press and release
 #include "coop/dev/drill_marker.h"
 #include "coop/dev/frame_gaps.h"
@@ -18,6 +19,7 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"  // LocalHandActor
 #include "coop/player/players_registry.h"
+#include "coop/player/remote_player.h"  // the puppet's eye
 #include "coop/shots/shot_counters.h"
 #include "coop/shots/shot_outbox.h"  // Drained
 
@@ -25,6 +27,7 @@
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
+#include "ue_wrap/core/trace.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/world_instances.h"
@@ -105,8 +108,6 @@ std::string Shoot(uint32_t eid) {
             return g_target.Get() != nullptr;
         }))
         return "INVALID no copy of the host's grunt came";
-    uint64_t sent = 0;
-    TU::OnGT([&] { sent = coop::shots::GetCounters().hitMsgsSent; });
     int  shots = 0, hits = 0;
     bool on = true;
     for (int i = 0; i < kAimTries && shots < kShots && on; ++i) {
@@ -117,11 +118,8 @@ std::string Shoot(uint32_t eid) {
         TU::OnGT([&] { on = FireOnce(shots, hits); });
     }
     bool ended = false;
-    TU::OnGT([&] {
-        ended = TargetHealth() <= 0.f;
-        sent = coop::shots::GetCounters().hitMsgsSent - sent;
-    });
-    return TU::Text("ok %d %d %llu %d", shots, hits, static_cast<unsigned long long>(sent), ended ? 1 : 0);
+    TU::OnGT([&] { ended = TargetHealth() <= 0.f; });
+    return TU::Text("ok %d %d %d", shots, hits, ended ? 1 : 0);
 }
 
 // The host's mark awaited, the guest's hit reports gone, then the mark sent back behind them: whether the copy has ended.
@@ -144,7 +142,45 @@ namespace {
 
 constexpr DWORD kSettleMs = 2000;
 constexpr float kShotCm = 800.f;  // past the hand's reach, so the fire key shoots
-constexpr float kStrayCm = 200.f;  // how far the stood grunt may be from its spot at the verdict
+constexpr float kStrayCm = 200.f;  // how far the stood grunt may be from where it stood, at the verdict
+
+constexpr float kGroundBandCm = 250.f;    // how far the grunt's ground may be from the guest's feet, in height
+constexpr float kGroundTraceCm = 50000.f;  // the ground trace, above and below the feet
+constexpr float kBornCm = 60.f;            // the grunt is born this far above its ground
+constexpr float kStillCm = 5.f;            // a grunt stands when its height changes by less than this ...
+constexpr uint64_t kStillMs = 500;         // ... over this long
+constexpr float kStandCm = 200.f;          // ... and it is then this near its ground
+
+// The grunt's ground round the guest's puppet, kShotCm out in 16 directions: the first floor a trace down finds there,
+// within kGroundBandCm of the puppet's feet, that the puppet's eye sees over WorldStatic at kBornCm above it; of those the
+// nearest in height. False when no direction has one. `me` is the actor the traces ignore. Game thread.
+bool GruntGround(void* me, void* puppet, FVector& out) {
+    coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
+    FVector at{}, eye{};
+    if (!me || !rp || !rp->TryGetEyePosition(eye) || !E::TryGetActorLocation(puppet, at)) return false;
+    const float   feet = at.Z - E::GetActorCharacterHalfHeight(puppet);
+    const uint8_t world[] = {0};
+    float nearest = kGroundBandCm;
+    bool  found = false;
+    for (int i = 0; i < 16; ++i) {
+        const float a = static_cast<float>(i) * 0.3927f;
+        const float x = at.X + kShotCm * std::cos(a), y = at.Y + kShotCm * std::sin(a);
+        ue_wrap::trace::Hit down, sight;
+        if (!ue_wrap::trace::LineHitForObjects(me, {x, y, feet + kGroundTraceCm}, {x, y, feet - kGroundTraceCm}, world, 1,
+                                               nullptr, 0, &down) ||
+            !down.blocked)
+            continue;
+        const float off = std::fabs(down.point.Z - feet);
+        if (off > nearest ||
+            !ue_wrap::trace::LineHitForObjects(me, eye, {x, y, down.point.Z + kBornCm}, world, 1, nullptr, 0, &sight) ||
+            sight.blocked)
+            continue;
+        nearest = off;
+        out = down.point;
+        found = true;
+    }
+    return found;
+}
 
 // The grunts standing on the host are ended, so the line holds the one grunt. Each is a kill, counted before the judged one.
 void ClearGrunts() {
@@ -218,9 +254,10 @@ int OtherGrunts(void* mine) {
 }
 
 // One gun's measure: a grunt of the event's count stands ahead of the guest, which shoots it with `cls` by the fire key,
-// and the host's count says whether the shots reached the host. No other grunt may stand at its start or its verdict.
-// False on an answer that ends the run; `passed` is the gun's.
-bool Measure(const wchar_t* cls, const char* name, MasterWas& was, bool& passed) {
+// and the host says whether the shots reached it: it accepted a shot report of the gun's row `row` and refused none, and
+// its count went up. No other grunt may stand at its start or its verdict. False on an answer that ends the run; `passed`
+// is the gun's.
+bool Measure(const wchar_t* cls, const char* name, uint8_t row, MasterWas& was, bool& passed) {
     TU::StepIs(name);
     bool quiet = false;
     TU::OnGT([&] {
@@ -233,13 +270,20 @@ bool Measure(const wchar_t* cls, const char* name, MasterWas& was, bool& passed)
     if (!TU::Asked("take " + std::string(wide.begin(), wide.end()), 60)) return false;
     const bool uncounted = CF::ResolveEnum(coop::config_registry::rows::madness_red) == "count";
     ue_wrap::CachedObjRef grunt;
-    FVector spot{};
+    FVector ground{}, spot{};
+    bool    grounded = false;
     int     count0 = -1, others = 0;
+    uint64_t accepted = 0, refused = 0;  // the host's own counts of the reports, before the guest shoots
     TU::OnGT([&] {
+        const coop::shots::LaneCounters c = coop::shots::GetCounters();
+        accepted = c.judgedBy[row];
+        refused = c.refused;
         others = OtherGrunts(nullptr);
         void* const puppet = DS::Puppet();
-        if (others || !puppet || !DS::PlaceAhead(puppet, kShotCm, spot)) return;
-        void* const stood = ue_wrap::item_spawn::Spawn(kGrunt, spot);
+        if (others || !puppet) return;
+        grounded = GruntGround(PL::Registry::Get().Local(), puppet, ground);
+        if (!grounded) return;
+        void* const stood = ue_wrap::item_spawn::Spawn(kGrunt, FVector{ground.X, ground.Y, ground.Z + kBornCm});
         if (!stood || !HoldStill(stood)) return;
         E::SetActorTickEnabled(stood, false);
         if (!uncounted) CountedBy(stood, Master());
@@ -247,6 +291,7 @@ bool Measure(const wchar_t* cls, const char* name, MasterWas& was, bool& passed)
         grunt.Set(stood);
     });
     if (others) return TU::Invalid("%d grunt(s) besides the shot one stood at the start", others), false;
+    if (!grounded) return TU::Invalid("no ground round the guest, in sight of its eye, for the grunt"), false;
     if (!grunt.Raw()) return TU::Invalid("the host could stand no grunt ahead of the guest"), false;
     uint32_t eid = 0;
     if (!TU::Poll("the stood grunt's element", 15, [&] {
@@ -256,11 +301,29 @@ bool Measure(const wchar_t* cls, const char* name, MasterWas& was, bool& passed)
             return true;
         }))
         return TU::Invalid("the stood grunt got no element"), false;
+    // The guest is asked to shoot a grunt that stands: where it is now is where the verdict measures it from.
+    float    stillZ = 0.f;
+    uint64_t stillMs = 0;
+    bool     standing = false;
+    TU::Poll("the grunt to stand", 15, [&] {
+        FVector at{};
+        if (!grunt.Alive() || !E::TryGetActorLocation(grunt.Get(), at)) return true;  // gone: no wait can stand it
+        const uint64_t now = ::GetTickCount64();
+        if (!stillMs || std::fabs(at.Z - stillZ) >= kStillCm) {
+            stillZ = at.Z;
+            stillMs = now;
+        } else if (now - stillMs >= kStillMs) {
+            spot = at;
+            standing = true;
+        }
+        return standing;
+    });
+    if (!standing || std::fabs(spot.Z - ground.Z) > kStandCm)
+        return TU::Invalid("the grunt does not stand"), false;
     std::string answer;
     if (TU::Ask(TU::Text("shoot %u", eid), 120, answer) != TU::Answer::Ok) return false;
-    int                shots = 0, hits = 0, endedAtShots = 0;
-    unsigned long long msgs = 0;
-    if (sscanf_s(answer.c_str(), "%d %d %llu %d", &shots, &hits, &msgs, &endedAtShots) != 4)
+    int shots = 0, hits = 0, endedAtShots = 0;
+    if (sscanf_s(answer.c_str(), "%d %d %d", &shots, &hits, &endedAtShots) != 3)
         return TU::Invalid("the guest's answer did not read: %s", answer.c_str()), false;
     if (shots == 0) return TU::Invalid("no shot left the %hs: the line to the grunt was not clear", name), false;
     const uint32_t token = TU::Mark(DM::Tag::kMadness);
@@ -273,18 +336,24 @@ bool Measure(const wchar_t* cls, const char* name, MasterWas& was, bool& passed)
     bool  gone = false;
     float strayed = 0.f;
     TU::OnGT([&] {
+        const coop::shots::LaneCounters c = coop::shots::GetCounters();
+        accepted = c.judgedBy[row] - accepted;
+        refused = c.refused - refused;
         count = Kills();
         gone = !grunt.Alive();
         others = OtherGrunts(grunt.Get());
         FVector at{};
-        if (!gone && E::TryGetActorLocation(grunt.Get(), at)) strayed = std::hypot(at.X - spot.X, at.Y - spot.Y);
+        if (!gone && E::TryGetActorLocation(grunt.Get(), at)) strayed = coop::dev::drill_ground::Dist(at, spot);
     });
+    // A refusal is its own verdict: the grunt's end does not depend on the judge.
+    if (refused) return TU::Fail("the host refused the shots of %hs", name), false;
     if (others) return TU::Invalid("%d grunt(s) besides the shot one stood at the verdict", others), false;
     if (strayed > kStrayCm) return TU::Invalid("the host's grunt left the line: %.0f cm from its spot", strayed), false;
-    passed = gone && count == count0 + 1 && msgs > 0 && hits > 0;
-    UE_LOGI("madness: %hs: %d shot(s) fired by the guest, %d hit(s) seen on its copy, %llu hit message(s) sent, its copy "
-            "ended=%hs; the host's grunt ended=%d, its count %d -> %d -- %hs",
-            name, shots, hits, msgs, ended.c_str(), gone ? 1 : 0, count0, count, passed ? "PASS" : "FAIL");
+    passed = gone && count == count0 + 1 && hits > 0 && accepted > 0;
+    UE_LOGI("madness: %hs: %d shot(s) fired by the guest, %d hit(s) seen on its copy, %llu report(s) the host accepted, "
+            "its copy ended=%hs; the host's grunt ended=%d, its count %d -> %d -- %hs",
+            name, shots, hits, static_cast<unsigned long long>(accepted), ended.c_str(), gone ? 1 : 0, count0, count,
+            passed ? "PASS" : "FAIL");
     return true;
 }
 
@@ -301,14 +370,14 @@ void Shots() {
     if (!Begin() || !GuestBegan() || !HostCounts() || !GunsMatch()) return;
     TU::StepPassed();
 
-    struct Measured { const wchar_t* cls; const char* name; };
-    constexpr Measured kMeasured[] = {{L"prop_funGun_pistol_mc_C", "pistol_mc"},
-                                      {L"prop_funGun_mc_C", "funGun_mc"},
-                                      {L"prop_funGun_auto_mc_C", "auto_mc"}};
+    struct Measured { const wchar_t* cls; const char* name; uint8_t row; };  // `row`: its shot row (shot_rows.h)
+    constexpr Measured kMeasured[] = {{L"prop_funGun_pistol_mc_C", "pistol_mc", 1},
+                                      {L"prop_funGun_mc_C", "funGun_mc", 19},
+                                      {L"prop_funGun_auto_mc_C", "auto_mc", 20}};
     MasterWas was;
     for (const Measured& gun : kMeasured) {
         bool passed = false;
-        if (!Measure(gun.cls, gun.name, was, passed)) return;
+        if (!Measure(gun.cls, gun.name, gun.row, was, passed)) return;
         if (!passed) return TU::Fail("the guest's shots did not count on the host with %s", gun.name);
         TU::StepPassed();
     }

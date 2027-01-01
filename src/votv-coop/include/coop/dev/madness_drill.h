@@ -9,9 +9,10 @@
 //         kills, the host's five guns and five of its own.
 //   return  the guest takes the event's pistol into its hand, leaves and comes back during the event: it is given no second
 //         set, and the log says what became of the gun. The rig relaunches it at 'madness: guest ready to rejoin'.
-//   shots the guest shoots a grunt the host stands, by the fire key: pistol, fun gun, automatic. A gun passes on a hit
-//         seen on the copy and sent, the host's grunt ended and its count up one; the first to fail ends the run. The
-//         master's tick and points, changed so that it rolls no grunt, are put back at the leg's end.
+//   shots the guest shoots a grunt the host stands on ground found round it, by the fire key: pistol, fun gun,
+//         automatic. A gun passes on a hit seen on the copy, a shot report of it the host accepted and none refused, the
+//         host's grunt ended and its count up one; the first to fail ends the run. The master's tick and points, changed
+//         so that it rolls no grunt, are put back at the leg's end.
 // Reds (madness_red): start, guns, served, score, end, join, again, count, rule (the host); copy (the guest).
 
 #pragma once
