@@ -18,7 +18,7 @@
 
 // fixed, fixed_guest, fixed_join: the crate is fixed in the air as the game's lockObject leaves it (dropped, its body asleep)
 // by the host, by the client, or by the host while a joiner loads. pinned: fixed, then nailed to a static crate. Each must
-// hang alike on both peers. Red: hung_off.
+// hang alike on both peers. Reds: hung_off, and for the joiner record_wakes.
 
 namespace coop::net { class Session; }
 

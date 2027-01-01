@@ -256,7 +256,13 @@ struct RecordKeep {
 // runtime, never listed here. Two dispatches: the base capture and the apply.
 // `load` is forwarded to the write of the merged record (see ClassLoad).
 // `keep` (see RecordKeep) names the fields at which the receiver's own values stand whatever `r` says.
+// The body keeps its rest: one that simulated and slept before the load sleeps after it, though init() wakes it.
 bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load, RecordKeep* keep = nullptr);
+
+namespace dev {
+// [dev] The red of the coast drill's fixed_join arm (record_wakes): a body a record woke stays awake.
+void SetLoadWakes(bool on);
+}  // namespace dev
 
 // The keep's rule on two records, no engine: into `rec`, every element `own` holds at `fields`. False, with `rec`
 // untouched, when `own` lacks one of the addresses. `replaced`, when given, receives the count of elements of `rec` that

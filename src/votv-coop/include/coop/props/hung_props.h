@@ -11,10 +11,6 @@
 
 #pragma once
 
-#include "ue_wrap/core/types.h"
-
-#include <cstdint>
-
 namespace coop::hung_props {
 
 // False under [dev] hung_off.
@@ -31,13 +27,6 @@ void OnPeerWorldReady();
 
 // HOST, per tick, ahead of the drive's publish: opens the rows owed.
 void Tick();
-
-// CLIENT: the host's End put `actor` to sleep at this pose. While this client's own load settles, its churn still wakes bodies,
-// and a prop that hangs falls: one that sinks straight down from the pose with no stream and no hand on it is put back.
-void NoteEnd(void* actor, uint8_t physFlags, const ue_wrap::FVector& at, const ue_wrap::FRotator& rot);
-
-// CLIENT, per tick.
-void TickClient();
 
 // The session ended: the owed rows go. What hangs is kept, since it hangs for the next session's guests too.
 void OnDisconnect();

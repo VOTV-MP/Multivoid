@@ -27,6 +27,7 @@
 #include "coop/session/rig_verdict.h"
 
 #include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/save_record.h"  // SetLoadWakes: the record_wakes red
 #include "ue_wrap/core/asset_load.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/log.h"
@@ -623,6 +624,7 @@ void Tick(coop::net::Session* session) {
         // retires a row after about ten seconds.
         g_armed = true;
         DC::SeenHas(kReadyPrefix);
+        ue_wrap::save_record::dev::SetLoadWakes(coop::config::ResolveFlag(::coop::config_registry::rows::record_wakes));
         UE_LOGI("[COAST-DRILL] [%c] started (arm %s): reading the chat history", Who(), Tag());
     }
     if (IsHost()) HostTick(*session);

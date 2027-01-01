@@ -14,6 +14,8 @@
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/desk/signal_dynamic.h"
+#include "ue_wrap/engine/engine_attach.h"   // IsActorRootBodyAtRest
+#include "ue_wrap/engine/engine_physics.h"  // PutComponentToSleep
 
 #include <cstring>
 #include <unordered_map>
@@ -603,6 +605,15 @@ bool KeepFields(SaveRecord& rec, const SaveRecord& own, const std::vector<Record
     return true;
 }
 
+namespace {
+bool     g_loadWakes = false;   // [dev] SetLoadWakes
+uint32_t g_keptAtRest = 0;
+}  // namespace
+
+namespace dev {
+void SetLoadWakes(bool on) { g_loadWakes = on; }
+}  // namespace dev
+
 bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load, RecordKeep* keep) {
     const ApplyingScope applying;
     if (!actor || !EnsurePropClass() || !g_baseGetData) return false;
@@ -655,7 +666,18 @@ bool ApplyRecord(void* actor, const SaveRecord& r, ClassLoad load, RecordKeep* k
     if (!f.valid() || off < 0 || off + kSaveRecordBytes > f.FrameSize()) return false;
     // The frame arrives zeroed, which is WriteSaveRecord's stated precondition.
     WriteSaveRecord(static_cast<uint8_t*>(f.data()) + off, merged, load);
-    return Call(actor, f);
+    // loadData ends in Aprop_C::init, whose SetSimulatePhysics(true) wakes the body: one that rested in the air or against a
+    // wall would fall at every record. A body that simulated and slept sleeps again where it is; no other is touched.
+    void* const mesh = prop::GetStaticMesh(actor);
+    const bool rested = !g_loadWakes && mesh && engine::IsComponentSimulatingPhysics(mesh) && engine::IsActorRootBodyAtRest(actor);
+    const bool ran = Call(actor, f);
+    if (rested && !engine::IsActorRootBodyAtRest(actor)) {
+        engine::PutComponentToSleep(mesh);
+        if (const uint32_t n = ++g_keptAtRest; (n & (n - 1)) == 0)
+            UE_LOGI("save_record: a record woke the resting body of a '%ls', put back to sleep (%u)",
+                    R::ClassNameOf(actor).c_str(), static_cast<unsigned>(n));
+    }
+    return ran;
 }
 
 bool CaptureRecordVia(void* actor, void* recordFn, SaveRecord& out) {

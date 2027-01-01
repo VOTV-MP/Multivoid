@@ -736,7 +736,6 @@ void Pump(coop::net::Session& s, bool isHost) {
         Tick(s);
     }
     coop::prop_drive_stream::TickApplyAndDrive(s);
-    if (!isHost) coop::hung_props::TickClient();
 }
 
 void OnDisconnect() {

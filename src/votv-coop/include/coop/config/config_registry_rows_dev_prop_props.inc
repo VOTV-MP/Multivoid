@@ -59,6 +59,10 @@ CFG_FLAG(hung_off, "hung_off", "dev", false, "VOTVCOOP_HUNG_OFF",
     "Developer red arm of the coast drill's fixed and pinned arms: never set outside a drill's run. A prop let go asleep is "
     "not put to sleep on the other copies and the host follows no hanging prop (coop/props/hung_props), so the client's "
     "crate falls and the drill must say FAIL at the copies' gap.")
+CFG_FLAG(record_wakes, "record_wakes", "dev", false, "VOTVCOOP_RECORD_WAKES",
+    "Developer red arm of the coast drill's fixed_join arm: never set outside a drill's run. A prop at rest whose save record "
+    "is applied stays awake (ue_wrap/actors/save_record), so the joiner's hanging crate falls and the drill must say FAIL at "
+    "the copies' gap.")
 CFG_FLAG(coast_letgo_off, "coast_letgo_off", "dev", false, "VOTVCOOP_COAST_LETGO_OFF",
     "Developer red arm of the coast drill: never set. The host flies no let-go: a prop a hand lets go of falls by each "
     "peer's own physics and no End reaches the client's copy, so the drill must say FAIL at the copies' gap. Run it with "

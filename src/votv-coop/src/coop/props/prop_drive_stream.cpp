@@ -12,7 +12,6 @@
 #include "coop/element/bind_wait.h"            // Hold / NoteNeverBound: an end whose prop has no bind yet
 #include "coop/element/registry.h"           // IsCorrectionStale: the eid's bound actor
 #include "coop/props/active_drive.h"
-#include "coop/props/hung_props.h"            // NoteEnd: a hanging copy is looked after while the load settles
 #include "coop/props/prop_drive_host.h"        // InAHand: who is a hand
 #include "coop/props/prop_child_release.h"      // OnParentReleased: a jointed door waits for its parent
 #include "coop/props/prop_key_index.h"  // Find: the index only, never the cold walk
@@ -313,7 +312,6 @@ void ApplyEnd(void* actor, const coop::net::PropDriveEndPayload& p, bool parkedH
         // sleep after its simulation is on and after the park is over, so nothing the End does later wakes it; touched by another
         // body it wakes, as the host's would.
         const bool ran = ue_wrap::engine::PutComponentToSleep(PR::GetStaticMesh(actor));
-        if (client) coop::hung_props::NoteEnd(actor, p.physFlags, ue_wrap::FVector{p.x, p.y, p.z}, ue_wrap::FRotator{p.pitch, p.yaw, p.roll});
         // After the sleep: a part of the computer keeps the lock. Not one this peer authors: its own body moves it.
         if (client && !coop::prop_syncer::AuthorsActorHere(actor)) coop::copy_lock::HoldAtRest(actor);
         // Said for the first 32 and at each doubling: whether the call ran and the body reads at rest after it.
