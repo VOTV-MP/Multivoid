@@ -4,6 +4,8 @@
 
 #include "coop/dev/hole_drill.h"
 
+#include "hole_drill_detail.h"
+
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/creatures/npc_mirror_brain.h"
@@ -58,36 +60,23 @@ namespace R  = ue_wrap::reflection;
 namespace RV = coop::rig_verdict;
 using ue_wrap::FVector;
 
-constexpr const char* kTag = "hole";
-enum class Arm : uint8_t { Off, Open, Join, Hunt, Walk, Plain };
-
-// Host to slot 1: kParts with the host's parts (Parts), kWalk once the Igetis's montage is over, kStruck once a hit was sent.
-// Slot 1 to the host: kSame with the parts it has, kNot with what is wrong (kWhat), kWalked, kHurt, kBoxed once its own
-// controller's box met it, and kPlayed with where its walk stands, in tenths of a second, or kOver.
-constexpr uint32_t kEnded = 1, kParts = 2, kWalk = 3, kStruck = 4, kSame = 5, kNot = 6, kWalked = 7, kHurt = 8, kPlayed = 9,
-       kBoxed = 10;
-constexpr uint32_t kOver = 99999, kNoWalk = 8;   // kNoWalk is kWhat's row
-constexpr const char* kWhat[] = {"its parts are not the host's", "its guards ran a brain of their own",
-                                 "its Igetis did not go to the device", "its Igetis threw a capsule of its own",
-                                 "no shot was fired there", "no guard of its aimed at it",
-                                 "a copy's own shot hurt it", "it took no hit",
-                                 "it did not play the Igetis's walk"};
-constexpr uint64_t kBoundMs = 240000;
-constexpr uint64_t kSteadyMs = 6000;
 constexpr uint64_t kRefireMs = 8000;
-constexpr uint32_t kSighted = 5, kInReach = 400;   // so many chances and not one taken is a FAIL
-constexpr uint32_t kHits = 4;       // a stray shot can cross a body: so many are aim
-constexpr uint32_t kShots = 800;
 constexpr float kSlowRate = 0.05f;  // the walk slowed so that it outlasts slot 1's load, whatever its length
 constexpr float kApartS = 3.f;      // how far apart the two walks may stand, the word's way over included
 
 coop::net::Session* g_session = nullptr;
-bool g_started = false, g_ended = false, g_again = false, g_walked = false, g_boxed = false;
+bool g_started = false, g_again = false, g_walked = false, g_boxed = false;
 bool g_aimed = false;   // slot 1: a guard of its looked at it since the first shot fired there
-int g_step = 0;
 uint32_t g_markBase = 0, g_partsHeard = 0, g_parts = 0, g_now = 0, g_hitsBefore = 0;
 uint64_t g_stepAt = 0, g_steadyAt = 0;
 FVector g_box{};
+
+}  // namespace
+
+namespace detail {
+
+bool g_ended = false;
+int g_step = 0;
 
 Arm CurrentArm() {
     static const Arm arm = [] {
@@ -98,26 +87,16 @@ Arm CurrentArm() {
     return arm;
 }
 
-// The arms whose Hole opens before slot 1 is in.
-bool OpensEarly() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Walk; }
-
 void Go(int step) {
     g_step = step;
     g_stepAt = ::GetTickCount64();
 }
 bool Past(uint64_t ms) { return ::GetTickCount64() - g_stepAt > ms; }
 
-void Say(uint32_t word, uint32_t value = 0) {
+void Say(uint32_t word, uint32_t value) {
     const uint32_t token = (word << 24) | (value & 0xFFFFFFu);
     if (g_session->role() == coop::net::Role::Host) DM::SendToSlot(*g_session, 1, DM::Tag::kHole, token);
     else DM::Send(*g_session, DM::Tag::kHole, token);
-}
-
-template <class... A>
-void End(RV::Outcome o, const char* fmt, A... args) {
-    RV::Say(kTag, o, fmt, args...);
-    if (CurrentArm() != Arm::Plain) Say(kEnded);
-    g_ended = true;
 }
 
 std::vector<uint32_t> Heard(uint32_t word) {
@@ -138,6 +117,42 @@ void* First(const wchar_t* cls) {
     void* one[4];
     return Live(cls, one, 4) > 0 ? one[0] : nullptr;
 }
+
+void* Field(void* obj, const wchar_t* name) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+    void* v = nullptr;
+    if (off >= 0) std::memcpy(&v, static_cast<const uint8_t*>(obj) + off, sizeof(v));
+    return v && R::IsLive(v) ? v : nullptr;
+}
+
+bool PlaceOf(const wchar_t* cls, FVector& at) {
+    void* const a = First(cls);
+    return a && E::TryGetActorLocation(a, at);
+}
+
+bool MoveHost(void* me, const FVector& at) {
+    ue_wrap::FRotator turn{};
+    E::TryGetActorRotation(me, turn);
+    return coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, turn.Pitch, turn.Yaw, turn.Roll});
+}
+
+bool GuestIn(coop::net::Session& s) {
+    return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
+}
+
+void Wait(const char* what) {
+    if (Past(kBoundMs)) End(RV::Outcome::Invalid, "%s", what);
+}
+
+}  // namespace detail
+
+namespace {
+
+using namespace detail;
+
+// The arms whose Hole opens before slot 1 is in.
+bool OpensEarly() { return CurrentArm() == Arm::Join || CurrentArm() == Arm::Walk; }
+
 uint32_t CountOf(const wchar_t* cls) {
     void* all[128];
     return static_cast<uint32_t>(Live(cls, all, 128));
@@ -176,13 +191,6 @@ void* PropNamed(const wchar_t* row) {
     return found;
 }
 
-void* Field(void* obj, const wchar_t* name) {
-    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
-    void* v = nullptr;
-    if (off >= 0) std::memcpy(&v, static_cast<const uint8_t*>(obj) + off, sizeof(v));
-    return v && R::IsLive(v) ? v : nullptr;
-}
-
 void* IgetisMesh() { return Field(First(L"igetis_C"), L"igetis1_animHole7"); }
 
 bool Walking() { return ue_wrap::anim::IsAnyMontagePlaying(IgetisMesh()); }
@@ -208,18 +216,6 @@ float WalkSeconds(void* montage) {
     return length;
 }
 
-bool PlaceOf(const wchar_t* cls, FVector& at) {
-    void* const a = First(cls);
-    return a && E::TryGetActorLocation(a, at);
-}
-
-// The host's own move: the game's teleport, keeping its turn.
-bool MoveHost(void* me, const FVector& at) {
-    ue_wrap::FRotator turn{};
-    E::TryGetActorRotation(me, turn);
-    return coop::teleport_client::ApplyLocally({at.X, at.Y, at.Z, turn.Pitch, turn.Yaw, turn.Roll});
-}
-
 // Who a shot strikes, asked of four lines of bodies: the case that answers wrong, or null.
 const char* WrongStrike() {
     const auto struck = [](const HS::Body* bodies, int count) {
@@ -235,15 +231,6 @@ const char* WrongStrike() {
     const HS::Body hostBeside[] = {{0, {500.f, 50.f, 0.f}}, {1, {1000.f, 0.f, 0.f}}};
     if (struck(hostBeside, 2) != 1) return "a guest is spared for a host beside the line";
     return nullptr;
-}
-
-bool GuestIn(coop::net::Session& s) {
-    return s.IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) && !coop::join_window_baseline::IsLateWindowOpen(1);
-}
-
-// While the step waits: INVALID past the bound.
-void Wait(const char* what) {
-    if (Past(kBoundMs)) End(RV::Outcome::Invalid, "%s", what);
 }
 
 // Tells slot 1 the host's parts as they stand; the step after hears its answer.
