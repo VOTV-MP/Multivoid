@@ -346,7 +346,7 @@ void HostTick(N::Session& s, void* me) {
         unsigned long shown = 0;
         unsigned slot = 0;
         int points = 0, seen = 0, at = 0;
-        if (std::sscanf(rest.c_str(), "%lu last %u %d %d %n", &shown, &slot, &points, &seen, &at) != 4)
+        if (::sscanf_s(rest.c_str(), "%lu last %u %d %d %n", &shown, &slot, &points, &seen, &at) != 4)
             return Ends(RV::Outcome::Invalid, "slot 1's word of its lines does not read");
         const std::string name = rest.substr(static_cast<size_t>(at));
         // Claims are told after the host's own pay, so the last line is of slot 1's claim.

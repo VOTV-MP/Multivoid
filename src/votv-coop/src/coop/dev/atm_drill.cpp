@@ -420,7 +420,7 @@ void HostJudge() {
         if (refused) return Ends(RV::Outcome::Fail, "the host refused slot 1's withdrawal");
         if (!DC::SeenRestOf(std::string(kC) + "idle asked ", &rest)) return waits("slot 1 never finished its act");
         int asked = -1, debits = -1;
-        if (std::sscanf(rest.c_str(), "%d debits %d", &asked, &debits) != 2)
+        if (::sscanf_s(rest.c_str(), "%d debits %d", &asked, &debits) != 2)
             return Ends(RV::Outcome::Invalid, "slot 1's word on its act does not read");
         // An asked withdrawal runs on the host when its ask arrives: the arm is judged once it ran.
         if (!run && asked != 0) return waits("slot 1 asked a withdrawal and the host never ran it");
