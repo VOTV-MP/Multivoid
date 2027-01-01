@@ -127,16 +127,14 @@ place, and the host makes the thing, which reaches everyone as any host birth do
 `[V]` on the rig (the drill `spawner_roll`). The level's own rolls that make or end what everyone shares are the host's too, rows of the same table: the two rune places
 (a rock that enters their box becomes a rune, whoever threw it), the two arg places (twelve shrimps under water at a blast,
 and a ring of six objects), the Christmas tree's gifts and boots, the sugarcane grower and the mound the altar puts at 3 am.
-What the host's roll makes or ends crosses on the lane of its kind (props, container contents, plants, mounds) `[?]` (not
-yet run on a guest).
+What the host's roll makes or ends crosses on the lane of its kind (props, container contents, plants, mounds) `[?]` (not yet run on a guest).
 The prop that flies at a player (the level's spooker, every 5 to 30 s) is the host's too, one roll thrown around one player
 it picks as a lightning roll's is, and the prop it pushes is streamed to everyone (`coop/world/spooker_sync`); a push at a
 prop the picked guest looks toward is not applied (`coop/player/guest_view`) `[?]`.
 The green fire (the level's spawner, in the hour after midnight from the seventh day) is one fire for everyone: the host's, mirrored
 as a world actor, with the touches it has left sent to every client (`coop/world/greenfire_sync`). A client's spray is the
 host's ray of it, so the copy refuses the client's own touch; at the last touch the copy plays its own ending, and what that
-ending would bear is refused (`coop/world/shared_births`). The fire's pull at a player's eyes stays each player's own `[?]`.
-The remaining randomness is closed shape by shape: a mirror where the host
+ending would bear is refused (`coop/world/shared_births`). The fire's pull at a player's eyes stays each player's own `[?]`. The remaining randomness is closed shape by shape: a mirror where the host
 owns the roll and the state, an intent where a client's action makes the host roll (a shop delivery time, a signal
 catch, a device claim), and a shared seed where the game already uses a seeded stream. Cosmetic-local randomness (view
 bob, flicker, exhaust) is left alone. The lockers are such a mirror: a client's own `ticker_lockerhead` (hourly: a head
@@ -199,26 +197,6 @@ last ends (`EventCue` 104, `x` 1 or 0), and a joiner while one runs; a client re
 classes are listed there as each is measured: the vent knocker (`kocker_C`, day 12) so far, whose knocks a client's
 player in its box (a metre cube in front of the main computer) starts on the host. `[V]` on the fork's build of the same
 change: slot 1 counted one event more from the knocker's spawn to the host's end; before, none.
-
-An event actor's sounds and shakes run in its own script, on the host. `coop/world/event_show_sync` holds a row for each:
-the fossil boar war's two far sounds and camera shake (`EventCue` 208) and the hill roller's rumble, at its place (209).
-The jumping alien cutout (`alienJump_C`) crosses on the world-actor lane and its copy runs neither its begin play nor its
-box; the host says when it stands up (210) and when it has thrown (211), and a joiner is told of one that is up. On the
-host it, and the lantern prank's radar blips (`fakeRadarWalker_C`, the same lane), read the player nearest them. The salt
-pile (`saltpile_C`) crosses there too, and a guest's save load bears none. The angry church's anger and harvests, with the
-scream a harvest plays, are the host's (`coop/world/church_state_sync`, 212), a joiner is told them at its ready edge, and
-a guest's church does not strike by itself. Drill `coop/dev/story_drill` `[?]`.
-
-The level's Ariral ship outside the signal lab (`arirShipAppear_C`) is raised by its box on the host: the host sends its
-coming (`EventCue` 213), and to a joiner while it is up, and a guest's ship runs its own `appear`. Each copy goes when its
-own player has looked at it, or by daylight; a guest's fade adds no mails, and a guest's copy of the box is refused. The
-fighter's flyby (`arirShip_C`) crosses on the world-actor lane with its tick given back. The rock at the Antibreather's
-cave is the host's (214): its spawner reads the player nearest it, a guest's `block` is refused once the host's word has
-come, and a "shut" waits while that guest stands in the cave's mouth (`coop/world/cave_rock_sync`). The Halloween
-pumpkins are the host's one set, minted by its level load and crossing on the world-actor lane; a guest's own are refused,
-and a guest's take runs on the host (`coop/props/prop_act_halloween`). The count goes to every player (215): said after
-`addPumpkin`, so each guest's own game hints and laughs, quiet after a spooky pumpkin's `check` and to a joiner. The
-horde of the thirteenth is the host's. Drill `coop/dev/story_drill` `[?]`.
 
 ### The sleep events
 
@@ -368,8 +346,7 @@ Cookier walked too, its cookies its own; a client's own run is refused. `[V]` (`
 
 ### The story's scenes
 
-The basement fridge, the centre chair's skeleton, the skull ritual, the blood skeleton, the steppers and the Rozital ship:
-[story-scenes.md](story-scenes.md).
+The fridge, the skeletons, the skull ritual, what a story event plays, the ships, the cave, the pumpkins: [story-scenes.md](story-scenes.md).
 
 ### The ambient UFOs
 
@@ -594,8 +571,6 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | The ball appears above the host's camera, and Joel's roll looks for a player at the radio tower's top on the host, so both follow the game's player 0, which is the host | `[RD]` the gamemode's `ufo_ball` and `ufo_joel` |
 | A joiner's UFO copy starts its flight from the beginning, so it trails the host's by the time the UFO had flown | `[?]` `coop/world/ufo_sync` |
 | Trigger-volume fires (a bed event, a scare a player walks into) run per peer, as the single-player design intends | `[V]` by design, not a gap |
-| A guest hears one throwing sound of the jumping alien, not one on each prop; the player nearest a radar blip is measured from where it stood when the host recorded it, and it jumps up to 20 m about its birth point; a church struck down on the host stands whole on a guest's screen until they join again; a guest's protection volume of the church throws its own harmless bolts while it is angry | `[RD]` the scripts of `alienJump_C`, `fakeRadarWalker_C`, `outsideChurch_C` and `stolasProtectionVolume_C` |
-| A guest's photograph of the Ariral ship gives no reputation. The horde's warnings, music and achievement are the host's alone. A spooky pumpkin a guest takes is counted for all and read by that guest alone. A joiner during the flyby sees it from its start, cut by the host's end. The Halloween master's other rolls on a guest stay as they are | `[RD]` `arirShipAppear_C`, `zombieHordeController_C`, `prop_spookyPumpkin_C`, `halloweenMaster_C` |
 | A strike a client's own game bears (a zeus bolt, the lightning tool, the stolas protection volume) is a show for that client alone: it does no damage there and no other player sees it | `[?]` `coop/world/weather_lightning` |
 | A guest's own lightning rod bolt is its game's alone: where a prop or a body stands elsewhere on the host, the host's strike lands elsewhere, and the guest is not shown it | `[?]` `coop/world/rod_strike` |
 | Only the pyramid and the alarm have had the one-event-at-a-time pass; every other event rides the generic lanes on the per-row replay policy | `[V]` `coop/world/event_fire_sync`, the replay allowlist |
@@ -619,7 +594,6 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the garage Soltomia | `coop/world/soltomia_sync` |
 | the sixth week's flyovers, and the Hole Repair | `coop/world/flyover_sync`, `coop/creatures/npc_world_enum`; `coop/world/hole_sync` |
 | the Cookier | `coop/world/cookier_sync` |
-| the Ariral ship, the Antibreather's cave and the pumpkins | `coop/world/event_show_sync`, `coop/world/cave_rock_sync`, `coop/world/halloween_sync`, `coop/props/prop_act_halloween`; `coop/dev/story_drill` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
 | the Arirals' shrimp | `coop/world/shrimp_eater`; `coop/dev/shrimp_eater_drill` |
