@@ -2,6 +2,7 @@
 
 #include "coop/dev/command_drill.h"
 
+#include "coop/commands/command_registry.h"
 #include "coop/commands/command_sync.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -16,10 +17,11 @@
 
 #include "ue_wrap/core/log.h"
 
+#include <algorithm>
 #include <cstdint>
-#include <iterator>
 #include <string>
 #include <string_view>
+#include <vector>
 
 namespace coop::dev::command_drill {
 namespace {
@@ -93,47 +95,25 @@ constexpr int kBurstLines = 6;
 constexpr size_t kLineMax = sizeof(coop::net::CommandRequestPayload::text);
 constexpr const char* kTooLongLine = "That line is too long.";
 
-// Phase A's lines after the header, by role: what `/help` and an unknown command answer. The host
-// is the console and may use every command, listed in registry order (roots by name); a client
-// holds only /help.
-constexpr const char* kHostLines[] = {
-    "/ban <who> [reason...] -- Bans a player by id and, on a direct link, by address.",
-    "/banid <who> [reason...] -- Bans a player by id only.",
-    "/cremate <who> -- Sends a player to the crematorium and kicks them after the burn; multivoid.cremate.exempt "
-    "protects, kick.exempt does not.",
-    kHelpLine,
-    "/kick <who> [reason...] -- Disconnects a player.",
-    "/lightning <who> [count] -- Strikes a player with lightning, up to 10 times.",
-    "/mute <who> [duration] [reason...] -- Silences a player's chat and voice for everyone.",
-    "/mv user <who> permission set <node> [value] [contexts...] -- Sets a permission on a player.",
-    "/mv user <who> permission unset <node> [contexts...] -- Removes a permission from a player.",
-    "/mv user <who> permission settemp <node> [value] <for> [contexts...] -- Sets a permission on a player for a "
-    "time.",
-    "/mv user <who> permission unsettemp <node> [contexts...] -- Removes a player's timed permission.",
-    "/mv user <who> parent add <group> -- Puts a player in a group.",
-    "/mv user <who> parent remove <group> -- Takes a player out of a group.",
-    "/mv user <who> info -- Shows a player's groups and permissions.",
-    "/mv group <name> permission set <node> [value] [contexts...] -- Sets a permission on a group.",
-    "/mv group <name> permission unset <node> [contexts...] -- Removes a permission from a group.",
-    "/mv group <name> permission settemp <node> [value] <for> [contexts...] -- Sets a permission on a group for a "
-    "time.",
-    "/mv group <name> permission unsettemp <node> [contexts...] -- Removes a group's timed permission.",
-    "/mv group <name> parent add <group> -- Makes a group inherit another.",
-    "/mv group <name> parent remove <group> -- Stops a group inheriting another.",
-    "/mv group <name> setweight <weight> -- Sets a group's weight (the highest wins).",
-    "/mv group <name> info -- Shows a group's parents, weight and permissions.",
-    "/mv creategroup <name> -- Creates a group.",
-    "/mv deletegroup <name> -- Deletes a group no one names.",
-    "/mv listgroups -- Lists the groups.",
-    "/mv reload -- Reloads the permission files from disk.",
-    "/reset <setting> -- Puts a server setting back to its default.",
-    "/set <setting> <value...> -- Changes a server setting.",
-    "/tp <who> -- Takes you to a player.",
-    "/tphere <who> -- Brings a player to you.",
-    "/unban <id> -- Lifts a ban.",
-    "/unmute [who] -- Lifts a mute, or lists who is muted.",
-    kUnknownLine};
-constexpr const char* kClientLines[] = {kHelpLine, kUnknownLine};
+// Phase A's lines after the header: what `/help` and an unknown command answer. `/help` lists every command in the order of
+// the commands' own table, which the list is read from, so a new command needs no line here. The host is the console and may
+// use them all; a client, whom the host gave nothing, has those a node grants by default.
+std::vector<std::string> g_linesA;
+
+bool DefaultGranted(const coop::commands::Registry& reg, const std::string& node) {
+    const coop::commands::NodeDecl* const d = node.empty() ? nullptr : reg.FindNode(node);
+    return d && d->defaultGranted;
+}
+
+std::vector<std::string> LinesA(bool host) {
+    std::vector<std::string> lines;
+    const coop::commands::Registry& reg = CS::Commands();
+    for (const coop::commands::CommandSpec* c : reg.AllVerbs())
+        if (host || DefaultGranted(reg, reg.NodeOf(*c)) || DefaultGranted(reg, c->alsoNode))
+            lines.push_back(reg.Usage(*c) + " -- " + c->description);
+    lines.push_back(kUnknownLine);
+    return lines;
+}
 
 // grant / grantred / hostdeny send one line and read its first reply.
 constexpr const char* kUnbanLine = "unban 00000000";
@@ -159,10 +139,9 @@ void Fail(int n, std::string_view got, const char* want) {
 }
 
 void OnPhaseA(std::string_view line) {
-    const char* const* lines = g_isHost ? kHostLines : kClientLines;
-    const int count = 1 + static_cast<int>(g_isHost ? std::size(kHostLines) : std::size(kClientLines));
+    const int count = 1 + static_cast<int>(g_linesA.size());
     const int i = g_replies;
-    const char* want = i == 0 ? (ModeNow() == Mode::Red ? kHelpHeaderRed : kHelpHeader) : lines[i - 1];
+    const char* want = i == 0 ? (ModeNow() == Mode::Red ? kHelpHeaderRed : kHelpHeader) : g_linesA[i - 1].c_str();
     if (line != want) { Fail(i + 1, line, want); return; }
     if (++g_replies < count) return;
     g_phase = Phase::SendLong;
@@ -278,10 +257,16 @@ void Tick(coop::net::Session* session) {
             CS::Submit("save rig test");
             return;
         }
+        g_linesA = LinesA(g_isHost);
+        // One line known by heart, so that an empty or broken table does not agree with an empty answer.
+        if (std::find(g_linesA.begin(), g_linesA.end(), kHelpLine) == g_linesA.end()) {
+            Fail(0, "no /help in the commands' table", kHelpLine);
+            return;
+        }
         g_phase = Phase::WaitA;
         CS::Submit("help");
         CS::Submit("nosuchcommand");
-        UE_LOGI("[CMD-DRILL] %s sent phase A", g_isHost ? "host" : "client");
+        UE_LOGI("[CMD-DRILL] %s sent phase A, %zu lines to come", g_isHost ? "host" : "client", g_linesA.size() + 1);
         return;
     case Phase::SendLong:
         g_phase = Phase::WaitLong;
