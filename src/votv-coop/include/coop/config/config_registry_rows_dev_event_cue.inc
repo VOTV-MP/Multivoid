@@ -15,8 +15,11 @@ CFG_ENUM(story_trigger_drill, "story_trigger_drill", "dev", "off", "off|on|look"
     "Drill, the level's story triggers; set `on` on the host and ONE client, and VOTVCOOP_CAN_DIR on both. The host runs the "
     "blood skeleton, a stepper, the Rozital ship and the ship's sphere in turn, and the client's must do the same; the client's "
     "own stepper run between them must be refused. look -- on a later joiner with VOTVCOOP_CAN_DIR: logs what its world holds "
-    "on the host's marker, judges nothing. Ends on 'rig: VERDICT story-trigger'. Red arms: event_cue_send_off and "
-    "event_refusal_off on the client. It MUTATES the world.")
+    "on the host's marker, judges nothing. Ends on 'rig: VERDICT story-trigger'. Red arms: event_cue_send_off, "
+    "event_refusal_off and story_trigger_red on the client. It MUTATES the world.")
+CFG_ENUM(story_trigger_red, "story_trigger_red", "dev", "off", "off|stepper|ship|attack", "VOTVCOOP_STORY_TRIGGER_RED",
+    "Developer red arms of the story trigger drill, on the CLIENT: never set. The host's cue for the one leg runs nothing, so "
+    "the drill must say FAIL at it: the stepper's walk, the ship's wind-up, the ship's attack.")
 CFG_ENUM(event_cue_drill, "event_cue_drill", "dev", "off",
     "off|host_event|tower_ship|obelisk|borg|sirenpost|wanderer|ghost|ufo_show|saucer|wisp|trifo|box|wanderer_refuse|"
     "saucer_refuse|fridge|fridge_quiet|skeleton|chipper|shutter|shutter_ask|join|join_tower_ship|join_host_event|"

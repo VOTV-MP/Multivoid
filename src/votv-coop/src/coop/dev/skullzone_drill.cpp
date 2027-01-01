@@ -18,6 +18,7 @@
 #include "coop/session/rig_verdict.h"
 #include "ue_wrap/actors/skullzone.h"
 #include "ue_wrap/core/log.h"
+#include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/reflection_props.h"
 #include "ue_wrap/core/script_gate.h"
@@ -197,6 +198,8 @@ void HostTick(N::Session& s, Arm arm) {
                        "the host's ritual reached its portal before the join: the joiner's zone " + rest);
         }
         if (!s.IsSlotWorldReady(2)) break;
+        // The portal's timeline runs about a minute: a slower join finds no ritual, which proves nothing either way.
+        if (!SZ::PortalOpen(zone)) return End(RV::Outcome::Invalid, "the host's ritual ended before slot 2 was in");
         if (!DM::SendToSlot(s, 2, DM::Tag::kSkullzone, DM::WordToken(kJoined)))
             return End(RV::Outcome::Invalid, "the host's marker did not go out");
         g_askedJoin = true;
@@ -249,6 +252,7 @@ void ClientTick(Arm arm, uint8_t me) {
     const EL::Element* const reward = EL::Registry::Get().Get(value);
     void* const mirror = reward ? reward->LiveActor() : nullptr;
     if (!mirror) return;
+    ue_wrap::object_index::DrainAll();   // a birth of this frame counts
     Rewards born;
     NewRewards(born);
     int own = 0;

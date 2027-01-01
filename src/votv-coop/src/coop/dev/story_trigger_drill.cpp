@@ -213,7 +213,9 @@ template <class Judge>
 bool AtMarker(uint8_t word, Judge judge) {
     return WaitGT("the host's marker", 2 * kStepSec, [&] {
         uint32_t value = 0;
-        return DM::FindWord(DM::Tag::kStoryTrigger, word, value) && judge();
+        if (!DM::FindWord(DM::Tag::kStoryTrigger, word, value)) return false;
+        ue_wrap::object_index::DrainAll();   // what the cue bore in this frame counts
+        return judge();
     });
 }
 

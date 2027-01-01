@@ -9,7 +9,7 @@
 #include "coop/world/story_trigger_sync.h"
 
 #include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // event_refusal_off: the drill's red arm
+#include "coop/config/config_registry.h"  // event_refusal_off, story_trigger_red: the drill's reds
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
@@ -29,6 +29,7 @@
 #include <atomic>
 #include <cmath>
 #include <cstdint>
+#include <string>
 
 namespace coop::story_trigger_sync {
 namespace {
@@ -140,6 +141,13 @@ sg::Verdict OnRunPre(const sg::Call& c) {
     return sg::Verdict::Run;
 }
 
+// CLIENT, [dev]: the drill's red of one leg, whose cue runs nothing here.
+bool CueIsRed(uint32_t cue) {
+    static const std::string s_red = coop::config::ResolveEnum(coop::config_registry::rows::story_trigger_red);
+    return (s_red == "stepper" && cue == kCueStepper) || (s_red == "ship" && cue == kCueRozShip) ||
+           (s_red == "attack" && cue == kCueRozAttack);
+}
+
 bool BloodStands(void** decal) { return ue_wrap::world_instances::Find(L"decal_skeletonBlood_C", decal, 1) > 0; }
 
 bool RunHere(const Watched& w, void* object) {
@@ -174,7 +182,7 @@ bool OnCue(const N::EventCuePayload& p) {
         if (w.cue != p.cueId) continue;
         void* const object = Mine(w, ue_wrap::FVector{p.x, p.y, p.z});
         g_replaying = true;
-        const bool ran = object && RunHere(w, object);
+        const bool ran = object && !CueIsRed(w.cue) && RunHere(w, object);
         g_replaying = false;
         if (ran) ++g_ran;
         if (ran && w.cue == kCueRozAttack) ++g_attacks;
