@@ -477,11 +477,13 @@ the last one it ate and, unless player 0 is within 100 m of that spot or the shr
 the eat sound, leaves an empty pack and destroys the shrimp (a loyal reputation stops it). Every peer ran its own against
 its own player: a client's eat destroyed the shrimp for everyone through the prop destroy seam, its empty pack stayed on
 that client, and a shrimp beside a client was eaten by the host's. The eater is the host's
-(`coop/props/shrimp_eater_authority`): a client's `eat` is refused, and the host's is refused as well for a shrimp a
-client's player is within 100 m of the spot, or had in view in the last 5 s (its streamed eye and aim, read twice a
-second); the host's own player stays the game's check. `[V]` on the fork's build of the same change: a shrimp beside slot
-1 was eaten within 15 s before and kept after; one 150 m from every player was eaten once, by the host, and all three
-peers ended on the same 2 shrimps and 9 empty packs, where before they ended on 10 and 11.
+(`coop/world/shrimp_eater`): a client's `eat` is refused, and the host's is refused as well while a client's player
+is within 100 m of that spot, or has the shrimp in view at that moment (its streamed eye and aim, within 60 degrees
+and 300 m), asked as the eat is about to run; the host's own player stays the game's check. The one difference from the
+game's 5 s window: a guest who has just turned away no longer keeps the shrimp. `[?]` the contributor's own run of the
+first form, which kept a shrimp seen in the last 5 s: a shrimp beside slot 1 was eaten within 15 s before and kept after,
+one 150 m from every player was eaten once, by the host, and all three peers ended on the same 2 shrimps and 9 empty
+packs, where before they ended on 10 and 11.
 
 ## Who owns what
 
@@ -586,5 +588,5 @@ bit and the flood's level are sent to the joiner at its ready edge, and the host
 | the Cookier | `coop/world/cookier_sync` |
 | the sleep events | `coop/world/sleep_events`, `ue_wrap/actors/sleep_event_actors`; `coop/dev/sleep_events_drill` |
 | a host-only event's count | `coop/world/host_event_presence` (fed by `coop/world/event_active_sync`) |
-| the Arirals' shrimp | `coop/props/shrimp_eater_authority` |
+| the Arirals' shrimp | `coop/world/shrimp_eater` |
 | tests | `harness/autotest/autotest_weather.cpp`, `autotest_fog_probe.cpp`, `autotest_eventforce.cpp`, `autotest_alarmforce.cpp`, `autotest_vent_crawler.cpp`; the pyramid drill, `coop/dev/pyramid_drill`; the event drill, `coop/dev/event_drill`; the world roll drill, `coop/dev/world_roll_drill`; the lightning strike drill, `coop/dev/strike_drill` (`strike_drill`, red arms in `strike_red`; its rig proof is owed `[?]`); the lightning rod drill, `coop/dev/rod_strike_drill` (reds in `rod_strike_red`); the host-only events' drill, `coop/dev/event_cue_drill` (one arm per event the EventCue lane shows a client, and a rejoin arm; its rig proof is owed `[?]`) |
