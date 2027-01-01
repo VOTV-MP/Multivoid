@@ -1,8 +1,7 @@
 // coop/dev/madness_drill.h -- [dev] the two-game drill of the madness combat event (coop/world/madness_sync), the row
 // madness_drill on the host and client 1. The host leads and says 'rig: VERDICT madness PASS|FAIL|INVALID'. The event is
 // begun by its master's birth, a grunt rolled by the master's own spawnGrunt, a kill made by a grunt's end on the host.
-// What the host has said is judged on the guest behind a drill marker sent after it; what no word of the host's tells (the
-// track, a grunt's walk, the grunts' breaking) is waited for, and past its bound the run is INVALID.
+// The host's word is judged on the guest behind a drill marker; what no word tells is waited for, INVALID past its bound.
 //   play  the guest stands 300 m from the host. The event begins on both games; five guns lie by the guest on both, neither
 //         game holds more, and the guest's copy of the event made none; one roll makes a grunt about each, and the guest's
 //         comes at the guest; a kill counts on both; the track's end ends the event and its grunts on both.
