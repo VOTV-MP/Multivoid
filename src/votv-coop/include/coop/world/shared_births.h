@@ -7,13 +7,12 @@
 // mirror spawn (a mirror scope is open), the save load (mainGamemode_C::loadObjects and loadTriggers, whose twins the
 // join adopts, but for the classes the host's snapshot brings, kHostBrings), a visited map's (the source actor, or a
 // component's owner, is in one), and the births of the module's table, which are each player's own (the Arir Slappers,
-// Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle, nest and toilet). Every birth by a client's copy of a
-// murder kerfur's grave (coop/world/murderfur_grave), of the madness event's master (coop/world/madness_sync) or by a
-// corpse in a locker (lockerCorpse_C) is cancelled there too, shared class or not. So is a crushed roach's husk, the
-// host's (coop/creatures/roach_consume). Single player and a host pay the hook's step over the parameters and one session
-// flag. The host's enrolment reads the same table (OwnOf). The sleep events' actors (a bed event, a treehouse sleep, a
-// dreamer) are the host's alone and no shared birth: a client refuses them from any source, the save load included
-// (coop/world/sleep_events).
+// Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle, nest and toilet). Cancelled there too, shared class or
+// not: a birth by a client's copy of a murder kerfur's grave (coop/world/murderfur_grave) or of the madness event's master
+// (coop/world/madness_sync), by a corpse in a locker (lockerCorpse_C), and a crushed roach's husk
+// (coop/creatures/roach_consume). Single player and a host pay the hook's step over the parameters and one session flag.
+// The host's enrolment reads the same table (OwnOf). The sleep events' actors (a bed event, a treehouse sleep, a dreamer)
+// are the host's alone and no shared birth: a client refuses them from any source (coop/world/sleep_events).
 
 #pragma once
 
