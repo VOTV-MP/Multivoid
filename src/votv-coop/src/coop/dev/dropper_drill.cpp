@@ -5,8 +5,11 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/dev/drill_chat.h"
+#include "coop/dev/drill_marker.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_snapshot.h"
+#include "coop/save/join_window_baseline.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/session/net_pump.h"
 #include "coop/session/rig_verdict.h"
@@ -43,6 +46,7 @@ namespace E  = ue_wrap::engine;
 namespace D  = ue_wrap::alien_dropper;
 namespace V  = ue_wrap::vitals;
 namespace DC = coop::dev::drill_chat;
+namespace DM = coop::dev::drill_marker;
 namespace RV = coop::rig_verdict;
 namespace sg = ue_wrap::script_gate;
 
@@ -63,13 +67,18 @@ constexpr uint64_t kBoundMs   = 240000;    // any wait; past it the run says INV
 constexpr float kHurt = 40.f, kHealed = 95.f;
 constexpr int kSameCm = 50, kMovedCm = 100;
 
-enum class Arm : uint8_t { Off, Run, Join };
+enum class Arm : uint8_t { Off, Run, Join, Return };
 Arm Mode() {
     static const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::dropper_drill);
-    static const Arm arm = v == "run" ? Arm::Run : v == "join" ? Arm::Join : Arm::Off;
+    static const Arm arm = v == "run" ? Arm::Run : v == "join" ? Arm::Join : v == "return" ? Arm::Return : Arm::Off;
     return arm;
 }
 int Slot() { return Mode() == Arm::Join ? 2 : 1; }   // the client that reports
+// return: the guest's process that came back, which the rig marks with this variable.
+bool CameBack() {
+    static const bool v = !coop::config::ReadEnv("VOTVCOOP_DROPPER_REJOIN").empty();
+    return v;
+}
 
 int g_step = 0;             // the step within the arm; kDone ends it
 constexpr int kDone = 99;
@@ -78,6 +87,9 @@ int g_watched = -1;         // the watches taken, -1 untried
 int g_hints = 0;            // hints said here for a dropper
 int g_height = 0;           // HOST: its saucer's offset once down. CLIENT: its copy's, as last seen
 int g_top = 0;              // the farthest from its hover this machine's saucer was seen
+coop::net::Session* g_session = nullptr;
+bool g_left = false;        // HOST, return: slot 1 went before the power
+bool g_marked = false;      // HOST, return: the mark went behind what the returned guest is told
 
 void Next(int s) { g_step = s; g_stepMs = ::GetTickCount64(); }
 uint64_t InStep() { return ::GetTickCount64() - g_stepMs; }
@@ -204,7 +216,7 @@ void HostTick(coop::net::Session* s) {
     if (g_step > 1 && Due(g_sweepMs)) EndZombies();
     switch (g_step) {
     case 0:
-        if (!Me() || !s->IsSlotWorldReady(1) || (Mode() == Arm::Run && !Heard("c1 ready"))) return;
+        if (!Me() || !s->IsSlotWorldReady(1) || (Mode() != Arm::Join && !Heard("c1 ready"))) return;
         if (!SpawnSummoner()) return Invalid("the host's alien summoner could not be made");
         return Next(1);
     case 1:
@@ -215,16 +227,21 @@ void HostTick(coop::net::Session* s) {
         void* const d = Look().one;
         if (!d) return Invalid("the host's dropper went before its power");
         if (LookDue()) Watch();
+        if (Mode() == Arm::Return && !s->IsSlotWorldReady(1)) g_left = true;
         if (!D::Powered(d)) return;
         if (Mode() == Arm::Join && s->IsSlotWorldReady(2)) return Invalid("slot 2 was in before the power");
+        if (Mode() == Arm::Return && (!g_left || s->IsSlotWorldReady(1))) return Invalid("slot 1 was not away at the power");
         g_height = OffsetOf(d);
         UE_LOGI("%shost: its saucer came from %d to %d", kHead, g_top, g_height);
         Tell("host power");
         return Next(3);
     }
     case 3:
+        if (Mode() == Arm::Return && !g_marked && s->IsSlotWorldReady(1) && coop::prop_snapshot::IsBracketClosed(1) &&
+            !coop::join_window_baseline::IsLateWindowOpen(1))
+            g_marked = DM::SendToSlot(*s, 1, DM::Tag::kDropper, 1);
         if (!Heard(Line("down "))) return;
-        if (Mode() == Arm::Join) {
+        if (Mode() != Arm::Run) {
             JudgeHost();
             if (void* const d = Look().one) E::DestroyActor(d);
             return;
@@ -242,8 +259,45 @@ void HostTick(coop::net::Session* s) {
     }
 }
 
+// return, the guest that came back: hurt until the power's hint is said here, then as long as a copy takes to come down.
+void ReturnedTick() {
+    if (g_step != 0 && LookDue()) Watch();
+    if (g_hints == 0) V::Write(V::Field::Health, kHurt);
+    switch (g_step) {
+    case 0: return Next(1);
+    case 1:
+        if (DM::Count(DM::Tag::kDropper) == 0) return;
+        return Next(2);
+    case 2: {
+        if (InStep() < kDescentMs) return;
+        const Held h = Look();
+        float health = 0.f;
+        V::Read(V::Field::Health, &health);
+        g_height = OffsetOf(h.one);
+        Tell(Line("down ") + std::to_string(h.copies) + " " + std::to_string(h.own) + " " + std::to_string(g_height) + " " +
+             std::to_string(g_hints) + " " + std::to_string(static_cast<int>(health)) + " " + std::to_string(g_top));
+        return Next(kDone);
+    }
+    default: return;
+    }
+}
+
 void ClientTick() {
     const bool run = Mode() == Arm::Run;
+    if (Mode() == Arm::Return) {
+        if (!Me()) return;
+        if (CameBack()) return ReturnedTick();
+        // The first life: ready, then gone after the second hint (the rig ends this process on the line).
+        if (g_step == 0) {
+            Tell("c1 ready");
+            return Next(1);
+        }
+        if (g_hints >= 2) {
+            Tell("c1 leaving");
+            Next(kDone);
+        }
+        return;
+    }
     switch (g_step) {
     case 0:
         if (!Me()) return;
@@ -288,7 +342,9 @@ void ClientTick() {
 void Tick(coop::net::Session* s) {
     if (Mode() == Arm::Off || !s || !s->running() || g_step == kDone) return;
     const bool host = s->role() == coop::net::Role::Host;
+    g_session = s;
     if (g_watched < 0) {
+        if (Mode() == Arm::Return) DM::Enable();
         g_watched = sg::WatchName(kRowHint, kTag, &OnHint, nullptr) ? 1 : 0;
         if (host) g_watched += (sg::WatchName(kRowMissiles, kTag + 1, &Refuse, nullptr) ? 1 : 0) + (sg::WatchName(kRowPyramid, kTag + 2, &Refuse, nullptr) ? 1 : 0);
     }
@@ -304,10 +360,13 @@ void Tick(coop::net::Session* s) {
 
 void OnDisconnect() {
     if (g_step == kDone) return;
+    // return: the host's run goes on while its guest leaves and comes back.
+    if (Mode() == Arm::Return && g_session && g_session->running() && g_session->role() == coop::net::Role::Host) return;
     g_step = 0;
     g_stepMs = 0;
     g_hints = 0;
     g_top = 0;
+    g_left = g_marked = false;
 }
 
 }  // namespace coop::dev::dropper_drill

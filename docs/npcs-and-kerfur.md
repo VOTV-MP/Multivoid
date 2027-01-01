@@ -257,7 +257,8 @@ guest's copy shows the step and helps that guest's player. A joiner is told whet
 and its own save load of a saucer is refused. A saucer the host's own save loads is told to every guest whose world is
 ready, and a host whose last guest leaves keeps what it knows of it for the guest who joins again `[?]`. The alien
 zombies it drops are host-owned characters like any other. `[V]`
-(`coop/dev/dropper_drill`: run, join; reds `dropper_red`, and `births_red=brings`).
+(`coop/dev/dropper_drill`: run, join; reds `dropper_red`, and `births_red=brings`). The drill's `return` leg, a guest
+who leaves before the power and comes back after it, is not yet run `[?]`.
 
 ### Roaches
 

@@ -3,6 +3,9 @@
 //   run:  the host's alien summoner lands beside it. Slot 1's copy comes down as far as the host's, says the three hints,
 //         heals slot 1 from 40 health and takes its bleeding, and rises before it goes.
 //   join: slot 2 comes in once the host's dropper has given its power: its copy is down and heals it.
+//   return: slot 1 leaves after the second hint and comes back once the power is given: its copy is down, says the power's
+//     hint and heals it from 40 health. The rig relaunches slot 1 on its `c1 leaving` line, holds it until the host's
+//     `host power` line and sets VOTVCOOP_DROPPER_REJOIN for the returned process.
 // The dropper's own graph runs at its own pace. The drill keeps the missiles, the pyramid and the zombies off the host, and
 // spends the dropper's zombies early so it leaves.
 // The host says `rig: VERDICT dropper PASS|FAIL|INVALID`; a bound says INVALID. Reds: dropper_red, and
