@@ -4,16 +4,25 @@
 // PlaySound2D(piramid_step_far-01, volume 10, pitch 0), PlaySound2D(chamberAppear, 1, 0.5) and
 // PlayWorldCameraShake(piramidPingShake_C at camera 0, 10000 inner and outer, falloff 1). hillRollerSpawner_C: its box
 // runs Spawn, which makes the rolling props (the prop lane carries them), and then its `Audio` component is activated.
+// alienJump_C: its box shows it and sets canJump; its 0.1 s timer runs spawn (which throws the props, each with
+// SpawnSoundAttached(outsideAlien-08, volume 3, att_default)) once the player is in sight, then hides it.
 
 #include "coop/world/event_show_sync.h"
 
 #include "coop/creatures/served_player.h"
+#include "coop/element/bind_wait.h"        // Hold: a cue whose cutout's class is still loading here
+#include "coop/element/mirror_managers.h"  // WaMirrors
+#include "coop/element/registry.h"
+#include "coop/element/world_actor.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/session/host_world_settle.h"
 #include "coop/world/world_actor_sync.h"
+#include "ue_wrap/actors/alien_jump.h"
 #include "ue_wrap/core/asset_load.h"
+#include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/game_thread.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -26,12 +35,15 @@
 
 #include <atomic>
 #include <cmath>
+#include <cstring>
 #include <iterator>
 #include <string>
+#include <vector>
 
 namespace coop::event_show_sync {
 namespace {
 
+namespace AJ = ue_wrap::alien_jump;
 namespace N  = coop::net;
 namespace E  = ue_wrap::engine;
 namespace R  = ue_wrap::reflection;
@@ -41,13 +53,19 @@ namespace sg = ue_wrap::script_gate;
 UE_FACT_FN(kRowBoarWar, "event_show_sync", L"event_fossilBoarWar_C", L"ExecuteUbergraph_event_fossilBoarWar", Declared);
 UE_FACT_FN(kRowHillRoller, "event_show_sync", L"hillRollerSpawner_C", L"Spawn", Declared);
 UE_FACT_FN(kRowWalkerBegin, "event_show_sync", L"fakeRadarWalker_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowAlienBegin, "event_show_sync", L"alienJump_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowAlienBox, "event_show_sync", L"alienJump_C",
+           L"BndEvt__hillRollerSpawner_Box_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
+UE_FACT_FN(kRowAlienSpawn, "event_show_sync", L"alienJump_C", L"spawn", Declared);
 
 constexpr int32_t kBoarResume = 69;   // the first Delay's resume in the boar war's graph
 constexpr float kBoarShakeRadius = 10000.f;
 constexpr int kTagBase = 0x45530000;  // 'ES', then the row
 constexpr int kTagWalkerBegin = 0x45530101;
+constexpr int kTagAlienBegin = 0x45530102;
 // The standing actors the world-actor lane carries for this lane's events.
-constexpr const wchar_t* kStanding[] = {L"saltpile_C", L"fakeRadarWalker_C"};
+constexpr const wchar_t* kStanding[] = {L"saltpile_C", L"fakeRadarWalker_C", L"alienJump_C"};
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;
@@ -55,6 +73,7 @@ sg::EntryReader g_entry;   // of the one graph a row names an entry of
 Counts g_counts;
 bool g_walked = false;     // HOST: the standing actors of the world below were enrolled
 uint32_t g_walkedGen = 0;
+std::vector<ue_wrap::CachedObjRef> g_thrown;  // CLIENT: the copies that threw: none is shown again
 
 N::Session* Running(N::Role role) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -85,7 +104,79 @@ bool FillPlace(const sg::Call& c, N::EventCuePayload& p) {
     return true;
 }
 
-// ---- What the guest plays
+// A world actor crosses by its element id, which a birth still queued gets here, its spawn sent ahead of the cue.
+bool FillElement(void* actor, N::EventCuePayload& p) {
+    const unsigned int eid = coop::world_actor_sync::HostEnroll(actor);
+    if (!eid) return false;
+    p.x = static_cast<float>(eid);
+    return true;
+}
+
+bool FillAlienUp(const sg::Call& c, N::EventCuePayload& p) {
+    bool canJump = false;
+    return AJ::ReadCanJump(c.object, canJump) && canJump && FillElement(c.object, p);
+}
+
+bool FillAlienGone(const sg::Call& c, N::EventCuePayload& p) { return FillElement(c.object, p); }
+
+// ---- What the guest plays: the jumping alien
+
+// The element id a cutout's cue names: a whole one in the host's range before it is cast, else 0.
+uint32_t AlienEid(const N::EventCuePayload& p) {
+    if (!std::isfinite(p.x) || p.x != std::floor(p.x) || p.x < 1.f ||
+        p.x >= static_cast<float>(coop::element::kHostRangeSize))
+        return 0;
+    return static_cast<uint32_t>(p.x);
+}
+
+// This guest's copy of the cutout a cue names.
+void* AlienCopy(const N::EventCuePayload& p) {
+    const uint32_t eid = AlienEid(p);
+    if (!eid) return nullptr;
+    coop::element::WorldActor* const el =
+        coop::element::WaMirrors().Get(static_cast<coop::element::ElementId>(eid));
+    void* const actor = el ? el->GetActor() : nullptr;
+    return actor && el->HoldsLive(actor) && AJ::IsClass(actor) ? actor : nullptr;
+}
+
+bool Thrown(void* copy) {
+    for (const ue_wrap::CachedObjRef& ref : g_thrown)
+        if (ref.Get() == copy) return true;
+    return false;
+}
+
+bool PlayAlienUp(const N::EventCuePayload& p) {
+    void* const copy = AlienCopy(p);
+    bool hidden = false;
+    if (!copy || !AJ::ReadHidden(copy, hidden)) return false;
+    if (!hidden || Thrown(copy)) return true;
+    if (!AJ::ShowWithCry(copy)) return false;
+    ++g_counts.alienUps;
+    UE_LOGI("event_show: CLIENT the jumping alien (eid %.0f) stands up", p.x);
+    return true;
+}
+
+// The host's cutout plays this once on each prop it throws; a guest hears one, where the cutout stands.
+bool PlayAlienGone(const N::EventCuePayload& p) {
+    void* const copy = AlienCopy(p);
+    void* const local = coop::players::Registry::Get().Local();
+    ue_wrap::FVector at{};
+    if (!copy || !local || !E::TryGetActorLocation(copy, at)) return false;
+    void* const sound = Sound(L"/Game/audio/effects/outsideAlien-08.outsideAlien-08");
+    void* const falloff = ue_wrap::asset_load::LoadObjectByPath(L"/Game/audio/misc/att_default.att_default");
+    const bool played = sound && falloff;
+    if (played) E::PlaySoundAtLocation(local, sound, at, falloff, 3.f, 1.f);
+    const bool hid = AJ::Hide(copy);
+    ue_wrap::CachedObjRef ref;
+    ref.Set(copy);
+    g_thrown.push_back(ref);
+    if (played && hid) ++g_counts.alienGones;
+    UE_LOGI("event_show: CLIENT the jumping alien (eid %.0f) has thrown (sound %d, hidden %d)", p.x, played ? 1 : 0,
+            hid ? 1 : 0);
+    return played && hid;
+}
+
+// ---- What the guest plays: the rumbles
 
 // The game shakes at its own camera 0 wherever that player stands, so the guest shakes at its own.
 bool PlayBoarWar(const N::EventCuePayload&) {
@@ -129,9 +220,50 @@ struct Row {
 constexpr Row kRows[] = {
     {kCueBoarWar, &kRowBoarWar, kBoarResume, false, &FillNothing, &PlayBoarWar},
     {kCueHillRoller, &kRowHillRoller, -1, true, &FillPlace, &PlayHillRoller},
+    {kCueAlienUp, &kRowAlienBox, -1, true, &FillAlienUp, &PlayAlienUp},
+    {kCueAlienGone, &kRowAlienSpawn, -1, true, &FillAlienGone, &PlayAlienGone},
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 bool g_held[kRowCount] = {};   // [dev] a drill's hold on a row's send
+
+// HOST: one row's payload, to every client, or to the one `slot`.
+void Send(N::Session& s, const N::EventCuePayload& p, int slot) {
+    const bool ok = slot < 0 ? s.SendReliable(N::ReliableKind::EventCue, &p, sizeof(p))
+                             : s.SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
+    UE_LOGI("event_show: HOST cue %u (%.0f, %.0f, %.0f) slot %d sent=%d", p.cueId, p.x, p.y, p.z, slot, ok ? 1 : 0);
+}
+
+bool NamesCopy(const N::EventCuePayload& p) { return p.cueId == kCueAlienUp || p.cueId == kCueAlienGone; }
+
+void PlayHere(const N::EventCuePayload& p);
+
+void ReplayCue(const uint8_t* bytes, size_t n, int) {
+    N::EventCuePayload p{};
+    if (n != sizeof(p)) return;
+    std::memcpy(&p, bytes, sizeof(p));
+    PlayHere(p);
+}
+
+// CLIENT: a cutout's spawn can wait here for its class to load while the cue behind it does not, so the cue waits for
+// the copy, in the order the host sent them.
+bool WaitsForCopy(const N::EventCuePayload& p) {
+    if (!NamesCopy(p)) return false;
+    const uint32_t eid = AlienEid(p);
+    return eid && coop::element::bind_wait::Hold(eid, static_cast<uint16_t>(N::ReliableKind::EventCue), /*senderSlot=*/0,
+                                                 &ReplayCue, &p, sizeof(p), /*coalesce=*/false);
+}
+
+void PlayHere(const N::EventCuePayload& p) {
+    if (!Running(N::Role::Client) || WaitsForCopy(p)) return;
+    for (const Row& r : kRows)
+        if (r.cue == p.cueId && !r.play(p)) UE_LOGW("event_show: CLIENT cue %u was not played", p.cueId);
+}
+
+bool Held(uint32_t cue) {
+    for (int i = 0; i < kRowCount; ++i)
+        if (kRows[i].cue == cue) return g_held[i];
+    return false;
+}
 
 void HostFire(const sg::Call& c) {
     const int i = c.tag - kTagBase;
@@ -141,9 +273,7 @@ void HostFire(const sg::Call& c) {
     if (r.entry >= 0 && g_entry.Of(c) != r.entry) return;
     N::EventCuePayload p{};
     p.cueId = r.cue;
-    if (g_held[i] || !r.fill(c, p)) return;
-    const bool ok = s->SendReliable(N::ReliableKind::EventCue, &p, sizeof(p));
-    UE_LOGI("event_show: HOST cue %u (%.0f, %.0f, %.0f) sent=%d", r.cue, p.x, p.y, p.z, ok ? 1 : 0);
+    if (!g_held[i] && r.fill(c, p)) Send(*s, p, -1);
 }
 
 sg::Verdict OnRowPre(const sg::Call& c) {
@@ -170,6 +300,29 @@ void OnWalkerBeginPost(const sg::Call& c) {
     if (Running(N::Role::Host) && c.object) ServeWalker(nullptr, c.object);
 }
 
+// The cutout's sight is measured for the player nearest its trigger box, the one who sprang it.
+void ServeAlien(void* actor) {
+    ue_wrap::FVector box{};
+    if (R::IsLive(actor) && AJ::TriggerPlace(actor, box)) Serve(actor, box);
+}
+
+void OnAlienBeginPost(const sg::Call& c) {
+    if (Running(N::Role::Host) && c.object) ServeAlien(c.object);
+}
+
+// A joiner's world: each standing cutout is served, and one that is up is told, after its spawn.
+void JoinAlien(void* slot, void* actor) {
+    ServeAlien(actor);
+    N::Session* const s = Running(N::Role::Host);
+    bool canJump = false, hidden = true;
+    if (!s || Held(kCueAlienUp) || !AJ::ReadCanJump(actor, canJump) || !canJump || !AJ::ReadHidden(actor, hidden) ||
+        hidden)
+        return;
+    N::EventCuePayload p{};
+    p.cueId = kCueAlienUp;
+    if (FillElement(actor, p)) Send(*s, p, *static_cast<const int*>(slot));
+}
+
 void Enrol(void* count, void* actor) {
     if (coop::world_actor_sync::HostEnroll(actor)) ++*static_cast<int*>(count);
 }
@@ -188,6 +341,8 @@ void Install(N::Session* session) {
     }
     if (!sg::WatchName(kRowWalkerBegin, kTagWalkerBegin, nullptr, &OnWalkerBeginPost))
         UE_LOGE("event_show: the watch on the radar walker's begin play was refused");
+    if (!sg::WatchName(kRowAlienBegin, kTagAlienBegin, nullptr, &OnAlienBeginPost))
+        UE_LOGE("event_show: the watch on the jumping alien's begin play was refused");
 }
 
 void Tick() {
@@ -205,13 +360,17 @@ void Tick() {
 void OnPeerWorldReady(int slot) {
     if (!Running(N::Role::Host)) return;
     const int walkers = ue_wrap::world_instances::ForEach(L"fakeRadarWalker_C", &ServeWalker, nullptr);
-    if (walkers) UE_LOGI("event_show: slot %d's world is ready -- %d standing walkers read the nearest player", slot, walkers);
+    const int aliens = ue_wrap::world_instances::ForEach(L"alienJump_C", &JoinAlien, &slot);
+    if (walkers || aliens)
+        UE_LOGI("event_show: slot %d's world is ready -- standing walkers %d, jumping aliens %d", slot, walkers, aliens);
 }
 
 bool OnCue(const N::EventCuePayload& p) {
     for (const Row& r : kRows) {
         if (r.cue != p.cueId) continue;
-        if (Running(N::Role::Client) && !r.play(p)) UE_LOGW("event_show: CLIENT cue %u was not played", p.cueId);
+        // A world actor's spawn is applied from the posted queue, so the cue that names its copy goes there behind it.
+        if (NamesCopy(p)) ue_wrap::game_thread::Post([p] { PlayHere(p); });
+        else PlayHere(p);
         return true;
     }
     return false;
@@ -220,6 +379,7 @@ bool OnCue(const N::EventCuePayload& p) {
 void OnDisconnect() {
     g_counts = {};
     g_walked = false;
+    g_thrown.clear();
     for (bool& held : g_held) held = false;
 }
 

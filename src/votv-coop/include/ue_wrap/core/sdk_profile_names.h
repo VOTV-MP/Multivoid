@@ -220,6 +220,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // EventCue (coop/world/greenfire_sync)
     L"fakeRadarWalker_C",          // the lantern prank's radar blips (three a prank)
     L"saltpile_C",                 // the salt event's pile, saved: a guest's save load of one is refused too
+    L"alienJump_C",                // the jumping alien cutout, hidden until its box shows it (coop/world/event_show_sync)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

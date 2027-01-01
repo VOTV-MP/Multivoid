@@ -73,6 +73,8 @@ inline constexpr RefFn kRefFns[] = {
     {L"actorcomponent", L"deactivate", L"actorcomponent.deactivate", 0x6a2d5d90ab51fa2dull, 0xcbf29ce484222325ull},
     {L"actorcomponent", L"setactive", L"actorcomponent.setactive", 0x1a355810e2be1950ull, 0xcbf29ce484222325ull},
     {L"airrunebox_c", L"bndevt__airrunebox_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"airrunebox_c.bndevt__airrunebox_box_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x45a138c4a3959711ull},
+    {L"alienjump_c", L"bndevt__hillrollerspawner_box_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", L"alienjump_c.bndevt__hillrollerspawner_box_k2node_componentboundevent_1_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0xe2be757875fd8a79ull},
+    {L"alienjump_c", L"spawn", L"alienjump_c.spawn", 0x6a2d5d90ab51fa2dull, 0x2f28bb7b007539fcull},
     {L"altar_c", L"check", L"altar_c.check", 0x6a2d5d90ab51fa2dull, 0xa2c96b2d550b481cull},
     {L"analogdscreentest_c", L"actionoptionindex", L"analogdscreentest_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x54bd8c0c70a268f8ull},
     {L"analogdscreentest_c", L"autosave", L"analogdscreentest_c.autosave", 0x6a2d5d90ab51fa2dull, 0xd796cd29b4e875c8ull},

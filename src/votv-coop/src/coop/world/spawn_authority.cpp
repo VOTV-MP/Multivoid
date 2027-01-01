@@ -109,6 +109,10 @@ UE_FACT_FN(kRowTrySpawnHerbOutsideChurch, "spawn_authority", L"outsideChurch_C",
 UE_FACT_FN(kRowFireLightningOutsideChurch, "spawn_authority", L"outsideChurch_C", L"fireLightningAtPlayer", Declared);
 UE_FACT_FN(kRowLightningStrikeOutsideChurch, "spawn_authority", L"outsideChurch_C", L"lightningStrike", Declared);
 UE_FACT_FN(kRowBeginPlayFakeRadarWalker, "spawn_authority", L"fakeRadarWalker_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowBeginPlayAlienJump, "spawn_authority", L"alienJump_C", L"ReceiveBeginPlay", Declared);
+UE_FACT_FN(kRowBoxAlienJump, "spawn_authority", L"alienJump_C",
+           L"BndEvt__hillRollerSpawner_Box_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature",
+           Declared);
 UE_FACT_FN(kRowReceiveTickBlackballSpawner, "spawn_authority", L"blackballSpawner_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowUfoBallGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_ball", Declared);
 UE_FACT_FN(kRowUfoBooGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_boo", Declared);
@@ -374,6 +378,10 @@ constexpr Row kRows[] = {
     // The lantern prank's radar blip: its begin play arms a timer that jumps it at random and ends it by this machine's
     // camera. The host's blip crosses on the world-actor lane.
     {&kRowBeginPlayFakeRadarWalker,       "fakeRadarWalker.ReceiveBeginPlay"},
+    // The jumping alien cutout: its begin play arms the timer that throws when this machine's player is in sight, and its
+    // box shows it for whoever this machine sees in it. The host's cutout crosses (coop/world/event_show_sync).
+    {&kRowBeginPlayAlienJump,             "alienJump.ReceiveBeginPlay"},
+    {&kRowBoxAlienJump,                   "alienJump.box"},
     {&kRowTickArgySpawner,                "argySpawner.ReceiveTick"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane

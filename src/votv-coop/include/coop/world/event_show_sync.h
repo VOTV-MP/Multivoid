@@ -3,8 +3,9 @@
 // An event's sound and shake run in its actor's own script, on the machine the event runs on, which is the host's. One
 // table holds a row for each: a cue id, the watched function, the entry of a graph or any call, before or after the
 // body, and what the guest plays. Nothing is sent with nobody connected. A rumble is a moment, so a joiner after it is
-// sent none. An event's actors that cross on the world-actor lane and stand before a session are enrolled here once the
-// host's world has settled, and those that read "the player" read the one nearest them. Game thread.
+// sent none; a cutout that is up is told to a joiner at its world-ready. An event's actors that cross on the
+// world-actor lane and stand before a session are enrolled here once the host's world has settled, and those that read
+// "the player" read the one nearest them. Game thread.
 
 #pragma once
 
@@ -19,6 +20,8 @@ namespace coop::event_show_sync {
 
 inline constexpr uint32_t kCueBoarWar = 192;     // the fossil boar war's rumble; the place is unused
 inline constexpr uint32_t kCueHillRoller = 193;  // the hill roller's rumble, at x, y, z
+inline constexpr uint32_t kCueAlienUp = 194;     // the jumping alien stands up; x its element id
+inline constexpr uint32_t kCueAlienGone = 195;   // it has thrown; x its element id
 
 // Store the session and register the rows' watches, once. Called every pump tick. Game thread.
 void Install(coop::net::Session* session);
@@ -29,7 +32,8 @@ void Tick();
 // CLIENT: an EventCue; true when it was this lane's. Game thread.
 bool OnCue(const coop::net::EventCuePayload& p);
 
-// HOST: a client's world is ready: every standing actor that reads "the player" reads the one nearest it. Game thread.
+// HOST: a client's world is ready: every standing actor that reads "the player" reads the one nearest it, and a
+// cutout that is up is told to it. Game thread.
 void OnPeerWorldReady(int slot);
 
 void OnDisconnect();
@@ -42,6 +46,8 @@ struct Counts {
     uint32_t boarSounds = 0;  // the boar war's 2D sounds played
     uint32_t boarShakes = 0;  // its camera shake's call ran
     uint32_t rollers = 0;     // the hill roller's rumbles played
+    uint32_t alienUps = 0;    // cutouts shown
+    uint32_t alienGones = 0;  // cutouts that have thrown, hidden here
 };
 Counts GetCounts();
 
