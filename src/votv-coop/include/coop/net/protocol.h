@@ -2069,6 +2069,9 @@ enum class ReliableKind : uint16_t {
     // not pre-world. Late join: sent at the joiner's world-ready while the clock's speed stands. WorldSpeedPayload.
     WorldSpeed = 670,
 
+    // CLIENT->HOST: this client used a toilet at 3:33 and its own birth of the toilet's Furfur was refused; the host judges
+    // it and bears the Furfur (coop/creatures/furfur_toilet). Never relayed; not pre-world. ToiletScareAskPayload.
+    ToiletScareAsk = 564,
     // HOST->every world-ready client: a Furfur (wendussy_C) showed at a place, or vanished, with the player it haunts and,
     // for a vanishing, whether that player saw it (coop/creatures/furfur_haunt); a joiner gets each one that shows. Each
     // copy is shown or faded (coop/creatures/furfur_copy). Host authored: a client's copy is refused at the host's receive
@@ -5160,6 +5163,12 @@ struct DreamerPayload {
     WireKey dream;        // 32 -- the dream's class name (dream_dreambase_C), ASCII
 };
 static_assert(sizeof(DreamerPayload) == 40, "DreamerPayload must be 40 bytes");
+// A client's ask for the scare of the toilet it used (ToiletScareAsk).
+struct ToiletScareAskPayload {
+    WireKey key;  // 32 -- the toilet's save key
+};
+static_assert(sizeof(ToiletScareAskPayload) == 32, "ToiletScareAskPayload must be 32 bytes");
+
 // A Furfur's showing or vanishing (FurfurState): its world-actor id, its place and facing, and the player it haunts.
 struct FurfurStatePayload {
     uint32_t eid;        // 4  -- its WorldActor element id

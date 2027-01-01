@@ -98,6 +98,12 @@ bool IsOneTime(void* actor) {
     return (*(static_cast<const uint8_t*>(actor) + g_offOneTime) & g_maskOneTime) != 0;
 }
 
+bool SetOneTime(void* actor) {
+    if (!IsFurfur(actor) || g_offOneTime < 0) return false;
+    *(static_cast<uint8_t*>(actor) + g_offOneTime) |= g_maskOneTime;
+    return true;
+}
+
 bool ShowTo(void* actor, void* player) {
     if (!IsFurfur(actor) || !R::IsLive(actor) || !player) return false;
     ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(actor), L"SetOwner"));

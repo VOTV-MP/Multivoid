@@ -347,8 +347,7 @@ constexpr Row kRows[] = {
     // itself. A wendussy mints a totem every 30 s (spawnTotem) and, when it vanishes, bones and a totem (disappear), all of
     // which cross from the host; a mirror is shown and faded at the host's word (coop/creatures/furfur_copy), never by its
     // own sight. A wasp swarm only chases and stings player 0, the local player, and the dreamer and spore bodies hold no
-    // other world effect, so they run. The toilet's wendussy is a client's own and leaves by disappear, so only a mirror is
-    // refused that one.
+    // other world effect, so they run.
     {&kRowBeginPlayLaser,                 "doohickeyLazer.ReceiveBeginPlay"},
     // A fireball flies from its begin play (its physics sphere takes the Velocity) and blasts at what its tick strikes: the host's
     // crosses on the world-actor lane and its blast with the explosion capture, so a client's copy, a mirror or the shooter's

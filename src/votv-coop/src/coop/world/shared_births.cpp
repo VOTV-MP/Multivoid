@@ -4,6 +4,7 @@
 
 #include "coop/cheats/birth_press.h"
 #include "coop/creatures/creature_class.h"  // IsCreature
+#include "coop/creatures/furfur_toilet.h"   // a refused toilet's Furfur asks the host
 #include "coop/creatures/roach_consume.h"   // TakesHusk
 #include "coop/dev/births_red.h"            // [dev] the drill's red arms
 #include "coop/dev/murderfur_red.h"         // [dev] red: a grave copy bears
@@ -69,7 +70,6 @@ constexpr Each kEach[] = {
     {L"prop_beebox_C", L"waspSwarm_C", nullptr, Own::EachAndShared},  // the host's apply of a guest's honey bears none
     {L"prop_waspnest_C", L"waspSwarm_C", nullptr, Own::EachAndShared},
     {L"prop_waspnest_bee_C", L"waspSwarm_C", nullptr, Own::EachAndShared},
-    {L"toilet_C", L"wendussy_C", nullptr, Own::EachAndShared},  // the 03:33 scare of whoever sat there
     // The dreamer a Furfur bears when the player it haunts sees it fade: the host's own Furfur's is the host's alone.
     {L"wendussy_C", L"wendigoDreamer_C", nullptr, Own::EachPlayers},
 };
@@ -159,12 +159,13 @@ void CountRefusal(void* cls, void* source) {
             source ? R::ToString(R::NameOf(R::ClassOf(source))).c_str() : L"none", n);
 }
 
-// Counts a guest's refused birth, tells the press that asked for it, and cancels it.
+// Counts a guest's refused birth, tells the press or the toilet that asked for it, and cancels it.
 SG::Verdict RefuseBirth(void* cls, void* source, const uint8_t* parms, const UH::CallerFrame& frame) {
     CountRefusal(cls, source);
     ue_wrap::FTransform at;
     if (g_xformOff >= 0) std::memcpy(&at, parms + g_xformOff, sizeof(at));
     coop::cheats::birth_press::OnRefusedBirth(cls, source, frame, g_xformOff >= 0 ? &at : nullptr);
+    coop::furfur_toilet::OnRefusedBirth(cls, source);
     return SG::Verdict::Cancel;
 }
 

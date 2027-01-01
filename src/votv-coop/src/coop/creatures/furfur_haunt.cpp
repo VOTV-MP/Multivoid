@@ -69,6 +69,7 @@ struct Haunt {
     uint8_t slot = 0;
     bool skull = false;
     bool own = false;               // the host's own scare (a toilet's, 03:33): nobody else's
+    bool toilet = false;            // a guest's scare: its sitter's from birth
     bool shownSinceChoose = false;
     bool shown = false;             // its `appear` ran and no `disappear` since: what a joiner is told
     bool showing = false;           // from its `appear` to the end of its `disappear`: its player is kept
@@ -269,7 +270,7 @@ SG::Verdict OnMovePre(const SG::Call& call) {
     if (!Live(N::Role::Host) || !F::IsFurfur(call.object)) return SG::Verdict::Run;
     Haunt& h = Meet(call.object);
     if (h.showing) return SG::Verdict::Run;  // a showing keeps its player
-    const bool natural = !h.skull && !h.own;
+    const bool natural = !h.skull && !h.own && !h.toilet;
     if (h.gone || Dead(h.slot) || (h.slot != 0 && !BodyOf(h.slot))) Choose(call.object, h, "its player is gone");
     else if (natural && h.shownSinceChoose && F::IsHidden(call.object)) Choose(call.object, h, "it hid");
     else if (natural && !Awake(h.slot)) Choose(call.object, h, "its player sleeps");
@@ -425,6 +426,16 @@ void Tick() {
     }
     LetGo();
     GZ::Tick();
+}
+
+void HauntToilet(void* furfur, uint8_t slot) {
+    Haunt& h = g_haunts[furfur];
+    h = Haunt{};
+    h.furfur.Set(furfur);
+    h.slot = slot;
+    h.toilet = true;
+    Apply(furfur, h);
+    UE_LOGI("furfur_haunt: the toilet's Furfur %p haunts slot %u, who used it", furfur, slot);
 }
 
 void QueueConnectBroadcastForSlot(int slot) {

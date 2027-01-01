@@ -156,6 +156,7 @@ constexpr ClientAuthorship AuthorshipOf(ReliableKind k) {
     case ReliableKind::PingAsk:       // a client asks the host to mark a spot
     case ReliableKind::WispTouchAnswer:  // whether a wisp's scene began for the player it touched
     case ReliableKind::DreamerClaim:  // a client's nightmare took the host's waiting dream
+    case ReliableKind::ToiletScareAsk:  // a client's toilet use at 3:33 asks for the scare
     case ReliableKind::DoorVerbIntent:
     case ReliableKind::SleepingbagIntent:
     case ReliableKind::KeypadIntent:

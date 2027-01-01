@@ -35,6 +35,7 @@ bool NeedsNoRifle(void* actor);
 
 // Its `onetime`, which a toilet sets on the one it bears: it ends once it has faded.
 bool IsOneTime(void* actor);
+bool SetOneTime(void* actor);
 
 // Makes `player` its owner, the one its owner-only mesh draws for.
 bool ShowTo(void* actor, void* player);

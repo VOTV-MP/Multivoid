@@ -142,6 +142,7 @@
 #include "coop/creatures/creature_show_host.h"  // the hooks and the marks of the shows
 #include "coop/creatures/family_prop.h"  // the prop copies of creature families
 #include "coop/creatures/furfur_haunt.h"
+#include "coop/creatures/furfur_toilet.h"
 #include "coop/creatures/murderfur_hunt.h"  // whom the host's murder kerfur hunts
 #include "coop/creatures/follower_host.h"  // the following Ariral's shove mark
 #include "coop/creatures/creature_carry.h"  // what a host's creature carries
@@ -317,6 +318,7 @@ void DisconnectSlot(coop::net::Session& session, int slot) {
     coop::served_player::OnPeerLeft(static_cast<uint8_t>(slot));  // robots serving the leaver read the host
     coop::murderfur_hunt::OnPeerLeft(static_cast<uint8_t>(slot));  // a murder kerfur that hunted the leaver chooses again
     coop::furfur_haunt::OnPeerLeft(static_cast<uint8_t>(slot));  // the leaver's Furfurs end their showing and choose anew
+    coop::furfur_toilet::OnPeerLeft(static_cast<uint8_t>(slot));  // and its toilet scare budget refills
     coop::walker_lanes::OnPeerLeft(static_cast<uint8_t>(slot));  // a walker that hunted the leaver chooses again, and the level the leaver sent is dropped
     coop::subsystems::power::OnPeerLeft(static_cast<uint8_t>(slot));  // and its panel presses, generator ops and tower ops
     coop::spill_sync::OnPeerLeft(slot);  // and its spill, mark and wipe budgets

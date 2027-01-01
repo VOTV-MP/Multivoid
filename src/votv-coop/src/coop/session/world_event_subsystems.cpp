@@ -9,6 +9,7 @@
 #include "coop/creatures/furfur_copy.h"   // a guest's copies of the Furfurs
 #include "coop/creatures/furfur_dream.h"  // a guest's nightmare after its Furfur
 #include "coop/creatures/furfur_haunt.h"  // each Furfur haunts one player
+#include "coop/creatures/furfur_toilet.h"  // the toilet's Furfur at 03:33
 #include "coop/dev/perf_probe.h"
 #include "coop/world/alien_dropper_sync.h"  // the horde's saucer is the host's
 #include "coop/world/ambient_births.h"
@@ -84,6 +85,7 @@ void Install(coop::net::Session& session) {
     coop::alien_dropper_sync::Install(&session);  // the horde's saucer: its steps told, its help each player's
     coop::rufus_hunt::Install(&session);  // a goose's Rufus go for whoever is nearest
     coop::furfur_haunt::Install(&session);  // each Furfur haunts one player and stands on every screen
+    coop::furfur_toilet::Install(&session);  // a guest's toilet scare is asked of the host
 }
 
 void Tick(coop::net::Session& session) {
@@ -139,6 +141,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::furfur_haunt::OnDisconnect(edge);  // on LastPeerLeft a showing still ends by its graph
     coop::furfur_copy::OnDisconnect();
     coop::furfur_dream::OnDisconnect();
+    coop::furfur_toilet::OnDisconnect();
 }
 
 }  // namespace coop::subsystems::world_events

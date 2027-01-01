@@ -31,6 +31,10 @@ void Install(coop::net::Session* session);
 // HOST, per frame: a burning skull's place, and each showing that cannot go on is sent to its end.
 void Tick();
 
+// HOST: a Furfur a toilet bears for guest `slot` (coop/creatures/furfur_toilet), not yet finished spawning: it haunts
+// that guest from its birth, its camera reads already answering the guest's body.
+void HauntToilet(void* furfur, uint8_t slot);
+
 // HOST: a joiner's world is ready: each Furfur that shows is told to it.
 void QueueConnectBroadcastForSlot(int slot);
 

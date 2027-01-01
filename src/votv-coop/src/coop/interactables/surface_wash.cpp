@@ -50,9 +50,7 @@ constexpr float kSendStep = 0.01f;   // a smaller change does not show
 constexpr float kApplyEps = 0.0005f;
 // The toilet's own roll is 0.1..0.15; the slack takes in a stroke's leftover sent with it.
 constexpr float kUseMost = 0.16f;
-// A sponge's reach, as the ATV's wash uses it (atv_wash.cpp); a use is the look-at trace's, doubled the same way. A
-// washer's is coop/interactables/washer_reach.h.
-constexpr float kHandReachUU = 400.0f;
+// A sponge's reach and a use's are kHandReachUU; a washer's is coop/interactables/washer_reach.h.
 constexpr const wchar_t* kSpongeCls = L"prop_sponge_C";
 constexpr const wchar_t* kSprayCls = L"prop_waterShooter_C";
 constexpr coop::net::IntentBudget kWashBudget{30.0f, 30.0f};
@@ -100,14 +98,6 @@ float* CleanOf(void* actor) {
     const int kind = KindOf(actor);
     const int32_t off = kind >= 0 ? s_off[kind].Of(actor) : -1;
     return off >= 0 ? reinterpret_cast<float*>(static_cast<char*>(actor) + off) : nullptr;
-}
-
-std::wstring KeyOf(void* actor) {
-    static R::InstanceOffset s_key(L"Key");
-    const int32_t off = s_key.Of(actor);
-    if (off < 0) return {};
-    const std::wstring key = R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(actor) + off));
-    return key == L"None" ? std::wstring() : key;
 }
 
 std::set<std::wstring>& Changed() {
@@ -224,6 +214,14 @@ void OnClientsChange(coop::net::Session& session, const std::wstring& key, float
 }
 
 }  // namespace
+
+std::wstring KeyOf(void* actor) {
+    static R::InstanceOffset s_key(L"Key");
+    const int32_t off = s_key.Of(actor);
+    if (off < 0) return {};
+    const std::wstring key = R::ToString(*reinterpret_cast<const R::FName*>(static_cast<const char*>(actor) + off));
+    return key == L"None" ? std::wstring() : key;
+}
 
 void Install(coop::net::Session* session) {
     g_session.store(session, std::memory_order_release);

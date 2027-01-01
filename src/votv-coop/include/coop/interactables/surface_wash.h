@@ -11,6 +11,7 @@
 #pragma once
 
 #include <cstdint>
+#include <string>
 
 namespace coop::net {
 class Session;
@@ -18,6 +19,13 @@ struct SurfaceWashPayload;
 }  // namespace coop::net
 
 namespace coop::surface_wash {
+
+// A use's reach and a sponge's: the look-at trace's, doubled, as the ATV's wash takes it (atv_wash.cpp). A client's body
+// farther from a fixture has its press refused.
+inline constexpr float kHandReachUU = 400.0f;
+
+// A fixture's save key as the wire carries it, empty when it has none. Game thread.
+std::wstring KeyOf(void* actor);
 
 // Idempotent: caches `session` and registers the watches on the three cleanSponge bodies and the toilet's use, once.
 void Install(coop::net::Session* session);

@@ -1,7 +1,8 @@
 // coop/dispatch/event_dispatch_ambient.cpp -- the ambient creatures and fixtures a host runs for everyone: a walking
 // tree (AmbientTreeState) and a fixture's place and state (AmbientFixtureState), the walker's pose and the
 // player it hunts (WalkerState, host to all), whether a client's player has it on screen (WalkerSeen, client to host), what
-// the basalt pillars grew (HexPillarGrow, host to all) and a Furfur's showing or vanishing (FurfurState, host to all).
+// the basalt pillars grew (HexPillarGrow, host to all), a Furfur's showing or vanishing (FurfurState, host to all) and a
+// client's ask for the toilet's Furfur (ToiletScareAsk, client to host).
 // These cases moved here from event_dispatch_prop_drive.cpp. Each case validates at the trust boundary and hands off to
 // its module. The switch below is the family's membership declaration; nothing re-lists it. Family contract per
 // coop/dispatch/event_dispatch.h: true iff msg.kind is in it.
@@ -10,6 +11,7 @@
 
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/furfur_copy.h"
+#include "coop/creatures/furfur_toilet.h"
 #include "coop/creatures/walker_gaze_host.h"
 #include "coop/creatures/walker_state_client.h"
 #include "coop/world/ambient_fixture_sync.h"
@@ -149,6 +151,19 @@ bool HandleAmbientEvent(net::Session& session,
             break;
         }
         ::coop::hexpillar_sync::OnGrow(p);
+        break;
+    }
+    case net::ReliableKind::ToiletScareAsk: {
+        // CLIENT->HOST. The toilet, the clock and the sender's reach are the module's to judge.
+        if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
+            msg.payloadLen != sizeof(net::ToiletScareAskPayload)) {
+            UE_LOGW("event_feed: ToiletScareAsk of %zu bytes from slot %d -- dropping", static_cast<size_t>(msg.payloadLen),
+                    msg.senderPeerSlot);
+            break;
+        }
+        net::ToiletScareAskPayload p{};
+        std::memcpy(&p, msg.payload, sizeof(p));
+        ::coop::furfur_toilet::OnAsk(session, p, static_cast<uint8_t>(msg.senderPeerSlot));
         break;
     }
     case net::ReliableKind::FurfurState: {
