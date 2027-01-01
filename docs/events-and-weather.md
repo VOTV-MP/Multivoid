@@ -486,7 +486,7 @@ the game's own rule. Nothing is kept between eats, so a joiner needs no seed, an
 its body stands on the host. `[?]` the contributor's own run of the first form, which kept a shrimp seen in the last
 5 s: a shrimp beside slot 1 was eaten within 15 s before and kept after, one 150 m from every player was eaten once, by
 the host, and all three peers ended on the same 2 shrimps and 9 empty packs, where before they ended on 10 and 11. The
-two-player drill is `coop/dev/shrimp_eater_drill` (`shrimp_eater_drill`, reds `shrimp_keep_off` and
+two-player drill is `coop/dev/shrimp_eater_drill` (`shrimp_eater_drill`, reds `shrimp_keep_off=near|view|second` and
 `shrimp_client_eats`); not run yet `[?]`.
 
 ## Who owns what

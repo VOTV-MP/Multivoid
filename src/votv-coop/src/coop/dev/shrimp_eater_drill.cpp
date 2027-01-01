@@ -16,6 +16,7 @@
 #include "coop/session/rig_verdict.h"
 #include "coop/world/shrimp_eater.h"
 
+#include "ue_wrap/actors/inventory.h"  // ResolveSaveSlot: the reputation calcRep reads
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/prop_flags.h"
@@ -38,7 +39,6 @@
 #include <cstdarg>
 #include <cstdint>
 #include <cstdio>
-#include <cstring>
 #include <memory>
 #include <string>
 
@@ -59,10 +59,11 @@ constexpr const char* kHead    = "[SHRIMP-DRILL] ";
 
 constexpr float    kBehindCm   = 300.f;    // leg 1: behind the guest's back
 constexpr float    kAheadCm    = 4000.f;   // leg 2: in front of the guest
-constexpr float    kFarCm      = 15000.f;  // legs 2 and 3: from both players
+constexpr float    kFarCm      = 15000.f;  // legs 2, 3 and twice: from both players
 constexpr float    kGameNearCm = 10000.f;  // the game's own 100 m from the last spot
 constexpr float    kOwnLastCm  = 9500.f;   // leg 4: the host's last spot, inside 100 m of the guest
 constexpr float    kOwnCm      = 11000.f;  // leg 4: the shrimp, past 100 m of the guest
+constexpr float    kApartCm    = 3000.f;   // leg twice: A from leg 3's spot, whose packs stay counted
 constexpr float    kPackCm     = 1000.f;   // how far from the spot, flat, an eaten shrimp's empty pack still counts
 constexpr float    kCopyCm     = 300.f;    // how far from the spot, flat, the drill's shrimp is looked for
 constexpr float    kBedReachCm = 150.f;
@@ -70,7 +71,7 @@ constexpr float    kBedOffCm   = 500.f;
 constexpr int      kWalkSeconds = 90;
 constexpr float    kPuppetCm   = 200.f;    // the puppet against what the guest says of itself
 constexpr float    kPuppetDot  = 0.9f;
-constexpr float    kBehindDot  = 0.3f;     // leg 3: the most of the guest's aim that leaves the shrimp out of sight
+constexpr float    kBehindDot  = 0.3f;     // the most of the guest's aim that leaves a shrimp out of sight
 constexpr int      kDay        = 13;       // the eater starts after day 10
 constexpr uint64_t kStepBoundMs = 120000;  // any step to its event; past it the run says INVALID
 constexpr uint64_t kCountEvery = 15;       // ticks between counts of the packs
@@ -103,10 +104,20 @@ FVector Along(const FVector& from, float yawDeg, float cm) {
     const FVector f = Forward(yawDeg, 0.f);
     return {from.X + f.X * cm, from.Y + f.Y * cm, from.Z};
 }
+// A spot `cm` along the aim from the eye.
+FVector Ahead(const FVector& eye, const FVector& aim, float cm) {
+    return {eye.X + aim.X * cm, eye.Y + aim.Y * cm, eye.Z + aim.Z * cm};
+}
 float YawOf(const FVector& d) { return std::atan2(d.Y, d.X) * 180.f / 3.14159265f; }
 float ViewDot(const FVector& eye, const FVector& aim, const FVector& at) {
     const float d = Dist(eye, at);
     return d < 1.f ? 1.f : (aim.X * (at.X - eye.X) + aim.Y * (at.Y - eye.Y) + aim.Z * (at.Z - eye.Z)) / d;
+}
+
+template <class T>
+T* Field(void* obj, const wchar_t* name) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+    return off < 0 ? nullptr : reinterpret_cast<T*>(static_cast<uint8_t*>(obj) + off);
 }
 
 void* Eater() {
@@ -115,40 +126,52 @@ void* Eater() {
     return nullptr;
 }
 
+bool WriteLast(void* eater, const FVector& spot) {
+    FVector* const last = Field<FVector>(eater, L"lastloc");
+    if (last) *last = spot;
+    return last != nullptr;
+}
+
 // The Arirals' reputation handler's calcRep, which picks the eat's branch; -1 when it cannot be read.
 int CalcRep() {
-    void* const gm = ue_wrap::world_singleton::Gamemode();
-    const int32_t off = gm ? R::FindPropertyOffset(R::ClassOf(gm), L"ariralRepHandler") : -1;
-    if (off < 0) return -1;
-    void* handler = nullptr;
-    std::memcpy(&handler, static_cast<const uint8_t*>(gm) + off, sizeof(handler));
-    if (!handler || !R::IsLive(handler)) return -1;
-    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(handler), L"calcRep"));
-    if (!f.valid() || !ue_wrap::Call(handler, f)) return -1;
+    void** const handler = Field<void*>(ue_wrap::world_singleton::Gamemode(), L"ariralRepHandler");
+    if (!handler || !*handler || !R::IsLive(*handler)) return -1;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(*handler), L"calcRep"));
+    if (!f.valid() || !ue_wrap::Call(*handler, f)) return -1;
     return f.Get<int32_t>(L"ReturnValue");
 }
 
-bool LastSpot(void* eater, FVector& spot, bool write) {
-    const int32_t off = eater ? R::FindPropertyOffset(R::ClassOf(eater), L"lastloc") : -1;
-    if (off < 0) return false;
-    auto* const field = static_cast<uint8_t*>(eater) + off;
-    if (write) std::memcpy(field, &spot, sizeof(spot));
-    else std::memcpy(&spot, field, sizeof(spot));
-    return true;
-}
-bool WriteLast(void* eater, FVector spot) { return LastSpot(eater, spot, true); }
-
-// The eat the eater's timer calls, through the lane's gate.
+// The eat the eater's timer calls, through the lane's gate. The cycle's named clock reads the day the eater starts on
+// for this one call, written and put back in one game-thread step: no tick sees it, so no story event comes due and the
+// timer's own eats keep the real day.
 bool CallEat(void* eater) {
+    int32_t* const timeZ = Field<int32_t>(DNC::Cycle(), L"timeZ");   // hour, minute, day number
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(eater), L"eat"));
-    return f.valid() && ue_wrap::Call(eater, f);
+    if (!timeZ || !f.valid()) return false;
+    const int32_t was = timeZ[2];
+    timeZ[2] = kDay;
+    const bool ran = ue_wrap::Call(eater, f);
+    timeZ[2] = was;
+    return ran;
+}
+
+// The same with the reputation for which calcRep answers 0, so the one call makes both its attempts. calcRep only
+// reads it, and it is put back in the same step, before the handler's tick can tell anyone.
+bool CallEatTwice(void* eater) {
+    float* const rep = Field<float>(ue_wrap::inventory::ResolveSaveSlot(), L"arirReputation");
+    if (!rep) return false;
+    const float was = *rep;
+    *rep = -100.f;
+    const bool ran = CalcRep() == 0 && CallEat(eater);
+    *rep = was;
+    return ran;
 }
 
 // The game skips a shrimp at or below 0 C, which a new one reads until its first food tick (a copy: its first state).
 bool Warm(void* shrimp, float& celsius) {
-    const int32_t off = shrimp ? R::FindPropertyOffset(R::ClassOf(shrimp), L"celsius") : -1;
-    if (off < 0) return false;
-    std::memcpy(&celsius, static_cast<const uint8_t*>(shrimp) + off, sizeof(float));
+    const float* const c = Field<float>(shrimp, L"celsius");
+    if (!c) return false;
+    celsius = *c;
     return celsius > 0.f && celsius < 60.f;
 }
 
@@ -176,12 +199,10 @@ void* ShrimpAt(const FVector& spot) {
     return nullptr;
 }
 
-int WorldShrimps() {
-    int n = 0;
-    for (void* o : R::FindObjectsByClass(L"prop_food_shrimp_C"))
-        if (o && R::IsLive(o)) ++n;
-    return n;
-}
+// The gamemode's `shrimps`, the packs the eater picks from.
+struct Arr { void** data; int32_t num; int32_t max; };
+const Arr* Shrimps() { return Field<Arr>(ue_wrap::world_singleton::Gamemode(), L"shrimps"); }
+int WorldShrimps() { return Shrimps() ? Shrimps()->num : -1; }
 
 // The ground under a far spot, a metre above it, so the eaten shrimp's pack lands.
 bool Ground(void* ctx, FVector& p) {
@@ -192,18 +213,14 @@ bool Ground(void* ctx, FVector& p) {
     return true;
 }
 
-// The shrimp an eat from `spot` would take: the nearest of the gamemode's `shrimps`, as the game picks it; or null.
-void* NearestShrimp(const FVector& spot) {
-    struct Arr { void** data; int32_t num; int32_t max; };
-    void* const gm = ue_wrap::world_singleton::Gamemode();
-    const int32_t off = gm ? R::FindPropertyOffset(R::ClassOf(gm), L"shrimps") : -1;
-    if (off < 0) return nullptr;
-    const Arr* const a = reinterpret_cast<const Arr*>(static_cast<const uint8_t*>(gm) + off);
+// The shrimp an eat from `spot` would take, as the game picks it: the nearest of `shrimps` but `skip`; or null.
+void* NearestShrimp(const FVector& spot, const void* skip = nullptr) {
+    const Arr* const a = Shrimps();
     void* nearest = nullptr;
     float best = 1e30f;
-    for (int32_t i = 0; a->data && i < a->num; ++i) {
+    for (int32_t i = 0; a && a->data && i < a->num; ++i) {
         FVector at{};
-        if (!At(a->data[i], at)) continue;
+        if (a->data[i] == skip || !At(a->data[i], at)) continue;
         const float d = Dist(at, spot);
         if (d < best) { best = d; nearest = a->data[i]; }
     }
@@ -213,14 +230,19 @@ void* NearestShrimp(const FVector& spot) {
 // A shrimp pinned before its init: frozen, so it stays on its spot.
 void Pin(void* /*ctx*/, void* actor) { ue_wrap::prop::WriteFrozen(actor, true); }
 
-enum class HostStep : uint8_t { Arm, Day, Lay1, Leg1, Lay2, Leg2, Spot3, Base3, Leg3, Guest3, Lay4, Guest4, Done };
+void* SpawnShrimp(const FVector& at) { return ue_wrap::item_spawn::Spawn(L"prop_food_shrimp_C", at, &Pin, nullptr); }
+
+enum class HostStep : uint8_t {
+    Arm, Lay1, Leg1, Lay2, Leg2, Spot3, Base3, Leg3, Guest3, Lay4, Guest4, LayTwice, Twice, Done
+};
 enum class GuestStep : uint8_t { Arm, Walk, Spot3, Seen3, Ate3, Lay4, Ready4, Done };
 HostStep  g_host = HostStep::Arm;
 GuestStep g_guest = GuestStep::Arm;
 uint64_t  g_stepMs = 0;
 uint64_t  g_frame = 0;
 ue_wrap::CachedObjRef g_eater;
-ue_wrap::CachedObjRef g_shrimp;  // HOST: this leg's shrimp; GUEST: its copy of leg 4's
+ue_wrap::CachedObjRef g_shrimp;  // HOST: this leg's shrimp (leg twice: A); GUEST: its copy of leg 4's
+ue_wrap::CachedObjRef g_second;  // HOST: leg twice's B
 FVector g_eye{}, g_aim{};        // HOST: the guest's puppet as the lane reads it
 FVector g_spot3{};
 int     g_base3 = 0;             // the packs round leg 3's spot before its shrimp
@@ -229,14 +251,8 @@ int     g_worldShrimps = 0;
 FVector g_bed{};
 std::shared_ptr<coop::director::BackgroundWalk> g_walk;
 
-void Step(HostStep s) {
-    g_host = s;
-    g_stepMs = ::GetTickCount64();
-}
-void Step(GuestStep s) {
-    g_guest = s;
-    g_stepMs = ::GetTickCount64();
-}
+void Step(HostStep s) { g_host = s; g_stepMs = ::GetTickCount64(); }
+void Step(GuestStep s) { g_guest = s; g_stepMs = ::GetTickCount64(); }
 bool Expired() { return ::GetTickCount64() - g_stepMs > kStepBoundMs; }
 bool Said(const char* line) { return DC::SeenHas(std::string(kHead) + line); }
 bool Heard(const char* prefix, std::string& rest) { return DC::SeenRestOf(std::string(kHead) + prefix, &rest); }
@@ -256,14 +272,16 @@ bool ReadPuppet() {
     return true;
 }
 
+bool HostAt(FVector& host) { return At(coop::players::Registry::Get().Local(), host); }
+
 // The eater's last spot on the guest: its timer finds the guest near and takes no shrimp.
-void ParkEater() {
-    if (void* e = g_eater.Get()) WriteLast(e, g_eye);
-}
+void ParkEater() { if (void* e = g_eater.Get()) WriteLast(e, g_eye); }
 
 void DropShrimp() {
     if (void* a = g_shrimp.Get()) E::DestroyActor(a);
+    if (void* b = g_second.Get()) E::DestroyActor(b);
     g_shrimp.Reset();
+    g_second.Reset();
 }
 
 void HostEnds(Outcome o, const std::string& why) {
@@ -277,7 +295,7 @@ void HostEnds(Outcome o, const std::string& why) {
 // The drill's shrimp on `spot`, and the eater's last spot written in the same tick, so its timer sees both or neither.
 // False, with the run ended, when either fails or a shrimp of the world's lies nearer that last spot.
 bool Lay(int leg, const FVector& spot, const FVector& last) {
-    void* const a = ue_wrap::item_spawn::Spawn(L"prop_food_shrimp_C", spot, &Pin, nullptr);
+    void* const a = SpawnShrimp(spot);
     if (!a) {
         HostEnds(Outcome::Invalid, Fmt("leg %d: the shrimp did not spawn", leg));
         return false;
@@ -291,25 +309,31 @@ bool Lay(int leg, const FVector& spot, const FVector& last) {
     return true;
 }
 
+// Why `shrimp`, at `at`, is near a player or watched by one; empty when it is alone.
+std::string NotAlone(void* shrimp, const FVector& at, const FVector& host) {
+    const float dot = ViewDot(g_eye, g_aim, at);
+    if (dot <= kBehindDot && Dist(g_eye, at) >= kFarCm && Dist(host, at) >= kFarCm && !Rendered(shrimp)) return {};
+    return Fmt("not alone: guest %.0f cm (dot %.2f), host %.0f cm, rendered %d", Dist(g_eye, at), dot, Dist(host, at),
+               Rendered(shrimp) ? 1 : 0);
+}
+
 // Each leg's staging, read again right before the call. False, with the run ended, when it does not hold.
 bool Staged(int leg, void* shrimp) {
-    FVector at{}, last{}, host{};
-    void* const eater = g_eater.Get();
-    if (!ReadPuppet() || !At(shrimp, at) || !LastSpot(eater, last, false) ||
-        !At(coop::players::Registry::Get().Local(), host)) {
+    FVector at{}, host{};
+    const FVector* const last = Field<FVector>(g_eater.Get(), L"lastloc");
+    if (!ReadPuppet() || !At(shrimp, at) || !last || !HostAt(host)) {
         HostEnds(Outcome::Invalid, Fmt("leg %d: the stage could not be read", leg));
         return false;
     }
     std::string why;
     const float dot = ViewDot(g_eye, g_aim, at);
-    if (NearestShrimp(last) != shrimp) why = "the drill's shrimp is no longer the nearest to the last spot";
-    else if (leg == 1 && (Dist(g_eye, last) >= kGameNearCm || Rendered(shrimp)))
+    if (NearestShrimp(*last) != shrimp) why = "the drill's shrimp is no longer the nearest to the last spot";
+    else if (leg == 1 && (Dist(g_eye, *last) >= kGameNearCm || Rendered(shrimp)))
         why = "the guest left the shrimp, or the host rendered it";
-    else if (leg == 2 && (Dist(g_eye, last) < kGameNearCm || dot < kPuppetDot))
+    else if (leg == 2 && (Dist(g_eye, *last) < kGameNearCm || dot < kPuppetDot))
         why = Fmt("the guest turned away from the shrimp (dot %.2f) or stands by the last spot", dot);
-    else if (leg == 3 && (dot > kBehindDot || Dist(g_eye, at) < kFarCm || Dist(host, at) < kFarCm || Rendered(shrimp)))
-        why = Fmt("not alone: guest %.0f cm (dot %.2f), host %.0f cm, rendered %d", Dist(g_eye, at), dot,
-                  Dist(host, at), Rendered(shrimp) ? 1 : 0);
+    else if (leg == 3)
+        why = NotAlone(shrimp, at, host);
     if (why.empty()) return true;
     HostEnds(Outcome::Invalid, Fmt("leg %d: %s", leg, why.c_str()));
     return false;
@@ -353,14 +377,10 @@ void JudgeKept(int leg, SE::Refusal want, HostStep next) {
 }
 
 void Lay2() {
-    if (!ReadPuppet()) { HostEnds(Outcome::Invalid, "leg 2: the guest's puppet is gone"); return; }
-    const FVector spot{g_eye.X + g_aim.X * kAheadCm, g_eye.Y + g_aim.Y * kAheadCm, g_eye.Z + g_aim.Z * kAheadCm};
     FVector host{};
-    if (!At(coop::players::Registry::Get().Local(), host)) {
-        HostEnds(Outcome::Invalid, "leg 2: the host has no body");
-        return;
-    }
-    void* const a = ue_wrap::item_spawn::Spawn(L"prop_food_shrimp_C", spot, &Pin, nullptr);
+    if (!ReadPuppet() || !HostAt(host)) { HostEnds(Outcome::Invalid, "leg 2: the players could not be read"); return; }
+    const FVector spot = Ahead(g_eye, g_aim, kAheadCm);
+    void* const a = SpawnShrimp(spot);
     if (!a) { HostEnds(Outcome::Invalid, "leg 2: the shrimp did not spawn"); return; }
     g_shrimp.Set(a);
     // A last spot 150 m from both players whose nearest shrimp is still the drill's, searched from the guest's aim on.
@@ -381,10 +401,7 @@ void Lay2() {
 
 void Spot3() {
     FVector host{};
-    if (!ReadPuppet() || !At(coop::players::Registry::Get().Local(), host)) {
-        HostEnds(Outcome::Invalid, "leg 3: the players could not be read");
-        return;
-    }
+    if (!ReadPuppet() || !HostAt(host)) { HostEnds(Outcome::Invalid, "leg 3: the players could not be read"); return; }
     for (float r : {20000.f, 24000.f, 17000.f, 28000.f}) {
         for (float turn : {180.f, 150.f, 210.f, 120.f, 240.f, 90.f, 270.f}) {
             FVector p = Along(g_eye, YawOf(g_aim) + turn, r);
@@ -414,7 +431,7 @@ void Leg3() {
             if (SE::Refusals(SE::Refusal::Near) + SE::Refusals(SE::Refusal::InView) > before)
                 HostEnds(Outcome::Fail, "leg 3: refused for a player with none near or watching");
             else
-                HostEnds(Outcome::Invalid, "leg 3: the game's own eat kept the shrimp (water, render or day)");
+                HostEnds(Outcome::Invalid, "leg 3: the game's own eat kept the shrimp (water or render)");
             return;
         }
     }
@@ -444,6 +461,83 @@ void Lay4() {
     HostEnds(Outcome::Invalid, "leg 4: no ground behind the guest 110 m off");
 }
 
+// The last leg: A lies as leg 3's did, and B, in the guest's view over 100 m from A, is the nearest to A of all the
+// other shrimp. Both are laid and the last spot written on A in one tick.
+void LayTwice() {
+    FVector host{};
+    if (!ReadPuppet() || !HostAt(host)) { HostEnds(Outcome::Invalid, "leg twice: the players were not read"); return; }
+    for (float r : {15500.f, 17000.f, 20000.f, 24000.f}) {
+        for (float turn : {180.f, 150.f, 210.f, 120.f, 240.f, 90.f, 270.f}) {
+            FVector a = Along(g_eye, YawOf(g_aim) + turn, r);
+            if (!Ground(g_eater.Get(), a) || Dist(a, g_eye) < kFarCm || Dist(a, host) < kFarCm ||
+                ViewDot(g_eye, g_aim, a) > kBehindDot || FlatDist(a, g_spot3) < kApartCm)
+                continue;
+            FVector other{};
+            const float rest = At(NearestShrimp(a), other) ? Dist(other, a) : 1e30f;  // the world's nearest to A
+            for (float ahead : {1000.f, 2000.f, 4000.f}) {
+                const FVector b = Ahead(g_eye, g_aim, ahead);
+                if (Dist(a, b) <= kGameNearCm || Dist(a, b) >= rest) continue;
+                void* const first = SpawnShrimp(a);
+                void* const second = SpawnShrimp(b);
+                g_shrimp.Set(first);
+                g_second.Set(second);
+                if (!first || !second || !WriteLast(g_eater.Get(), a) || NearestShrimp(a) != first ||
+                    NearestShrimp(a, first) != second) {
+                    HostEnds(Outcome::Invalid, "leg twice: A and B did not lie as staged");
+                    return;
+                }
+                UE_LOGI("%shost: leg twice laid, B %.0f cm from A and %.0f cm ahead of the guest", kHead, Dist(a, b),
+                        ahead);
+                Step(HostStep::Twice);
+                return;
+            }
+        }
+    }
+    HostEnds(Outcome::Invalid, "leg twice: no place has B, in the guest's view, the nearest to A of all the rest");
+}
+
+// One eat of two attempts: the first takes A, the second, from A's spot, asks about B in the guest's view.
+void Twice() {
+    void* const a = g_shrimp.Get();
+    void* const b = g_second.Get();
+    float ca = 0.f, cb = 0.f;
+    const bool warmA = Warm(a, ca), warmB = Warm(b, cb);
+    if (!warmA || !warmB) {
+        if (Expired()) HostEnds(Outcome::Invalid, Fmt("leg twice: A reads %.1f C, B %.1f C", ca, cb));
+        return;
+    }
+    FVector atA{}, atB{}, host{};
+    const FVector* const last = Field<FVector>(g_eater.Get(), L"lastloc");
+    if (!ReadPuppet() || !At(a, atA) || !At(b, atB) || !last || !HostAt(host)) {
+        HostEnds(Outcome::Invalid, "leg twice: the stage could not be read");
+        return;
+    }
+    std::string why = NotAlone(a, atA, host);
+    if (why.empty() && (NearestShrimp(*last) != a || NearestShrimp(*last, a) != b ||
+                        ViewDot(g_eye, g_aim, atB) < kPuppetDot || Rendered(b)))
+        why = "A and B no longer lie as staged";
+    if (!why.empty()) { HostEnds(Outcome::Invalid, "leg twice: " + why); return; }
+    const uint64_t near0 = SE::Refusals(SE::Refusal::Near), view0 = SE::Refusals(SE::Refusal::InView);
+    if (!CallEatTwice(g_eater.Get())) {
+        HostEnds(Outcome::Invalid, "leg twice: eat could not be called with calcRep at 0");
+        return;
+    }
+    const unsigned long long nearMore = SE::Refusals(SE::Refusal::Near) - near0;
+    const unsigned long long viewMore = SE::Refusals(SE::Refusal::InView) - view0;
+    if (!g_second.Get()) {
+        HostEnds(Outcome::Fail, "leg twice: B, in the guest's view, was eaten by the eat's second attempt");
+    } else if (g_shrimp.Get()) {
+        HostEnds(nearMore + viewMore ? Outcome::Fail : Outcome::Invalid,
+                 Fmt("leg twice: A stands (near +%llu, in view +%llu)", nearMore, viewMore));
+    } else if (viewMore != 1) {
+        HostEnds(Outcome::Fail, Fmt("leg twice: B stands, but refused for in view %llu times, not once", viewMore));
+    } else {
+        HostEnds(Outcome::Pass, Fmt("near and in view kept, alone eaten with one empty pack on each side, the guest's "
+                                    "own eat and a second attempt refused; world shrimp %d, then %d", g_worldShrimps,
+                                    WorldShrimps() - 1));  // B still stands as this is written
+    }
+}
+
 void HostTick(coop::net::Session* s) {
     if (g_host == HostStep::Done) return;
     std::string rest;
@@ -456,7 +550,9 @@ void HostTick(coop::net::Session* s) {
     switch (g_host) {
     case HostStep::Arm: {
         FVector eye{}, aim{};
-        if (!coop::host_world_settle::Settled() || !s->IsSlotWorldReady(1) || !Heard("c1 at ", rest) ||
+        // The bound starts when slot 1 is world-ready: how long its join takes is not the drill's to judge.
+        if (!coop::host_world_settle::Settled() || !s->IsSlotWorldReady(1)) { g_stepMs = ::GetTickCount64(); return; }
+        if (!Heard("c1 at ", rest) ||
             sscanf_s(rest.c_str(), "%f %f %f %f %f %f", &eye.X, &eye.Y, &eye.Z, &aim.X, &aim.Y, &aim.Z) != 6) {
             if (Expired()) HostEnds(Outcome::Invalid, "the guest never reached the bed");
             return;
@@ -470,22 +566,12 @@ void HostTick(coop::net::Session* s) {
         if (!eater) { HostEnds(Outcome::Invalid, "no shrimp eater stands in this world"); return; }
         g_eater.Set(eater);
         ParkEater();
-        if (!DNC::WriteSavedDay(kDay)) { HostEnds(Outcome::Invalid, "the day could not be written"); return; }
-        g_worldShrimps = WorldShrimps();
-        UE_LOGI("%shost: the guest stands at (%.0f,%.0f,%.0f); %d shrimp lie in the world", kHead, g_eye.X, g_eye.Y,
-                g_eye.Z, g_worldShrimps);
-        Step(HostStep::Day);
-        return;
-    }
-    case HostStep::Day: {
-        int32_t h = -1, mi = -1, d = -1;
-        if (!DNC::ReadTimeZ(h, mi, d) || d != kDay) {
-            if (Expired()) HostEnds(Outcome::Invalid, Fmt("the day reads %d, not %d", static_cast<int>(d), kDay));
-            return;
-        }
         // 0, 1 and 2 go on to eat; 3 is a coin; any other never.
         const int rep = CalcRep();
         if (rep < 0 || rep > 2) { HostEnds(Outcome::Invalid, Fmt("calcRep answers %d", rep)); return; }
+        g_worldShrimps = WorldShrimps();
+        UE_LOGI("%shost: the guest stands at (%.0f,%.0f,%.0f); %d shrimp lie in the world", kHead, g_eye.X, g_eye.Y,
+                g_eye.Z, g_worldShrimps);
         Step(HostStep::Lay1);
         return;
     }
@@ -530,12 +616,17 @@ void HostTick(coop::net::Session* s) {
         if (Said("c1 ok4")) {
             if (!g_shrimp.Get()) { HostEnds(Outcome::Fail, "leg 4: the host's shrimp went"); return; }
             DropShrimp();
-            HostEnds(Outcome::Pass, Fmt("near and in view kept, alone eaten with one empty pack on each side, the "
-                                        "guest's own eat refused; world shrimp %d before, %d after", g_worldShrimps,
-                                        WorldShrimps()));
+            ParkEater();
+            Step(HostStep::LayTwice);
         } else if (Expired()) {
             HostEnds(Outcome::Invalid, "leg 4: the guest never judged it");
         }
+        return;
+    case HostStep::LayTwice:
+        LayTwice();
+        return;
+    case HostStep::Twice:
+        Twice();
         return;
     default:
         return;
@@ -580,10 +671,8 @@ void Ready4() {
     if (!copy) { GuestEnds("fail", "leg 4: the guest's copy of the shrimp was eaten"); return; }
     void* const eater = g_eater.Get();
     float c = 0.f;
-    int32_t h = -1, mi = -1, d = -1;
-    const bool warm = Warm(copy, c);
-    if (!warm || !DNC::ReadTimeZ(h, mi, d) || d <= 10) {
-        if (Expired()) GuestEnds("invalid", Fmt("leg 4: the copy reads %.1f C, the day %d", c, static_cast<int>(d)));
+    if (!Warm(copy, c)) {
+        if (Expired()) GuestEnds("invalid", Fmt("leg 4: the copy reads %.1f C", c));
         return;
     }
     const int rep = CalcRep();
@@ -655,6 +744,8 @@ void GuestTick() {
         }
         return;
     case GuestStep::Ate3:
+        // A copy gone with no new pack is not yet a failure: the host sends the shrimp's end inside the eat and the
+        // pack's birth a tick later (host_spawn_watcher queues it), so the pack is still on its way.
         if (counted && more == 1 && Said("host ate3") && !ShrimpAt(g_spot3)) {
             GuestSays("ok3");
             Step(GuestStep::Lay4);
@@ -697,6 +788,7 @@ void OnDisconnect() {
     g_walk.reset();
     if (g_host != HostStep::Arm && g_host != HostStep::Done) DropShrimp();  // the host's own; a guest's copy stays
     g_shrimp.Reset();
+    g_second.Reset();
     g_eater.Reset();
     g_host = HostStep::Arm;
     g_guest = GuestStep::Arm;

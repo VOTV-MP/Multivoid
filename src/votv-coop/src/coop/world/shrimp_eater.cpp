@@ -30,6 +30,7 @@
 #include <cmath>
 #include <cstdint>
 #include <cstring>
+#include <string>
 
 namespace coop::shrimp_eater {
 namespace {
@@ -52,6 +53,7 @@ uint64_t g_refusals[static_cast<int>(Refusal::kCount)] = {};   // game thread, a
 void* g_renderedFn = nullptr;   // the hooked native; null when the hook did not install
 void* g_eater = nullptr;        // the host's eater and its eat function, while an eat runs
 void* g_eatFn = nullptr;
+int   g_attempts = 0;           // the attempts of that eat asked so far
 
 bool IsHost() {
     N::Session* const s = g_session.load(std::memory_order_acquire);
@@ -69,6 +71,13 @@ bool ReadVec(void* obj, const wchar_t* field, ue_wrap::FVector& out) {
     return true;
 }
 
+// [dev] shrimp_keep_off, the drill's host reds: "near" and "view" leave that reason out, "second" answers only the
+// first attempt of an eat.
+const std::string& Red() {
+    static const std::string red = coop::config::ResolveEnum(::coop::config_registry::rows::shrimp_keep_off);
+    return red;
+}
+
 // HOST: whether a client's player keeps the shrimp at `at` from an attempt whose last spot is `last`, and why.
 bool ClientKeeps(const ue_wrap::FVector& at, const ue_wrap::FVector& last, Refusal& why) {
     bool inView = false;
@@ -76,12 +85,12 @@ bool ClientKeeps(const ue_wrap::FVector& at, const ue_wrap::FVector& last, Refus
         coop::RemotePlayer& rp = coop::puppet_drive::Puppet(slot);
         ue_wrap::FVector eye{};
         if (!rp.valid() || !rp.TryGetEyePosition(eye)) continue;
-        if (Dist(eye, last) < kNearCm) {
+        if (Red() != "near" && Dist(eye, last) < kNearCm) {
             why = Refusal::Near;
             return true;
         }
         const float d = Dist(at, eye);
-        if (d > kViewCm || d < 1.f) continue;
+        if (Red() == "view" || d > kViewCm || d < 1.f) continue;
         const ue_wrap::FVector aim = rp.GetLatestAimDirection();
         const float dot = (aim.X * (at.X - eye.X) + aim.Y * (at.Y - eye.Y) + aim.Z * (at.Z - eye.Z)) / d;
         inView = inView || dot > kViewCos;
@@ -103,8 +112,10 @@ void OnRenderedPost(void* shrimp, void* source, void* /*result*/) {
     // A fault the firewall absorbs inside an eat skips the POST; no eat body runs then, and the hook takes itself off.
     if (!sg::IsBodyActive(g_eatFn)) return Disarm();
     if (source != g_eater) return;
+    const bool first = ++g_attempts == 1;
     auto* const answer = static_cast<uint8_t*>(UH::CurrentResult());
     if (!answer || *answer) return;   // the game's own true stays
+    if (Red() == "second" && !first) return;
     ue_wrap::FVector last{}, at{};
     Refusal why = Refusal::Near;
     if (!ReadVec(g_eater, L"lastloc", last) || !ue_wrap::engine::TryGetActorLocation(shrimp, at) ||
@@ -132,11 +143,9 @@ sg::Verdict OnEatPre(const sg::Call& call) {
         return sg::Verdict::Cancel;
     }
     if (!IsHost() || !g_renderedFn) return sg::Verdict::Run;
-    // [dev] shrimp_keep_off, the drill's host red: no attempt of the host's eat is answered.
-    static const bool keepOff = coop::config::ResolveFlag(::coop::config_registry::rows::shrimp_keep_off);
-    if (keepOff) return sg::Verdict::Run;
     g_eater = call.object;
     g_eatFn = call.function;
+    g_attempts = 0;
     UH::SetArmed(g_renderedFn, &OnRenderedPost, true);
     return sg::Verdict::Run;
 }
