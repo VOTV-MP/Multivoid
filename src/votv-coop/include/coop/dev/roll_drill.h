@@ -23,6 +23,9 @@ namespace coop::dev::roll_drill {
 // The arm candle (no custom content needed): candle, candle_light, candle_leave, candle_join, candle_take -- a candle the guest lays
 // from its hand, lights with its lighter, meets again after a rejoin and takes up. candle_leave and candle_join are green's
 // leave and join. Its reds, on the guest: roll_act_red=ask_off (candle), candle_ask_off (candle_light).
+// The arm faucet (no custom content needed): faucet_dry, faucet, faucet_tap, faucet_leave, faucet_join, faucet_take -- a faucet the
+// guest may not put on a dry floor, puts in earth over water, turns on, meets again after a rejoin and takes up. Its reds:
+// roll_act_red=ask_off on the guest (faucet), surface_off on the host (faucet_dry).
 
 // The drill's thread, spawned by the harness when the row is not off; one per process, the role read from the config.
 DWORD WINAPI Thread(LPVOID arg);

@@ -94,8 +94,8 @@ std::string EndsLine(const Fix& fx);
 bool ParseEnds(const std::string& line, Fix& fx);
 
 ue_wrap::FVector Near(float dx, float dy);
-// A faucet under `key` ("" asks the game's own) at `at`; its key, or "" when it was not made.
-std::wstring SpawnFaucet(const std::wstring& key, const ue_wrap::FVector& at);
+// HOST: a faucet at `at`; its key, or "" when it was not made.
+std::wstring SpawnFaucet(const ue_wrap::FVector& at);
 // A prop of `path` at `at`; its key, or "".
 std::wstring SpawnProp(const wchar_t* path, const ue_wrap::FVector& at);
 inline constexpr const wchar_t* kSprinklerPath = L"/Game/objects/prop_sprinkler.prop_sprinkler_C";

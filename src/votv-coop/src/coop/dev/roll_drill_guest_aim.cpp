@@ -105,6 +105,10 @@ std::string GuestAim(std::istream& in, const FVector& feet, float baseYaw) {
     in >> mode;
     FVector point{};
     float dist = 0.f;
+    if (mode == "at") {
+        in >> point.X >> point.Y >> point.Z;
+        return AimSettle(point);
+    }
     in >> dist;
     bool found = false;
     float yaw = 0.f;

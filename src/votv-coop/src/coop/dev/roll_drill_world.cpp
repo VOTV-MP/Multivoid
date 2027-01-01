@@ -215,10 +215,10 @@ bool Rolls(bool rug, std::vector<void*>& out) {
 }
 
 int LiveRollsKeyed(const std::wstring& key) {
-    std::vector<void*> rugs, posters, candles;
-    if (!Rolls(true, rugs) || !Rolls(false, posters) || !CandleItems(candles)) return -1;
+    std::vector<void*> rugs, posters, candles, faucets;
+    if (!Rolls(true, rugs) || !Rolls(false, posters) || !CandleItems(candles) || !FaucetItems(faucets)) return -1;
     int n = 0;
-    for (const std::vector<void*>* list : {&rugs, &posters, &candles})
+    for (const std::vector<void*>* list : {&rugs, &posters, &candles, &faucets})
         for (void* a : *list)
             if (KeyOf(a) == key) ++n;
     return n;
@@ -272,6 +272,17 @@ bool FactsMatch(void* piece, const std::string& facts, std::string& why) {
 }
 
 bool PreviewOf(void* roll, bool poster, Pose& out) {
+    if (IsFaucetItem(ClassOf(roll))) {
+        // A faucet has none either: the game puts it at the look's own radius off the ground, a quarter turn from the player.
+        ue_wrap::hit_result::Hit hit;
+        FRotator body{};
+        if (!ue_wrap::hit_result::ReadField(LocalPlayer(), L"hitResult", &hit) || !hit.blocking ||
+            !E::TryGetActorRotation(LocalPlayer(), body))
+            return false;
+        out.at = {hit.location.X + 2.f * hit.normal.X, hit.location.Y + 2.f * hit.normal.Y, hit.location.Z + 2.f * hit.normal.Z};
+        out.rot = {0.f, body.Yaw + 90.f, 0.f};
+        return true;
+    }
     if (IsCandleItem(ClassOf(roll))) {
         // A candle has no preview: on a level floor the game stands it 2 cm up, the look's own radius, turned as the player is.
         ue_wrap::hit_result::Hit hit;
@@ -378,7 +389,7 @@ void* HeldRoll() {
     void* const held = Hands().holdingActor;
     const std::wstring cls = ClassOf(held);
     return held && (BS::SameClassName(cls, L"prop_rug_C") || BS::SameClassName(cls, L"prop_rug_c_C") || IsPosterRoll(cls) ||
-                    IsCandleItem(cls))
+                    IsCandleItem(cls) || IsFaucetItem(cls))
                ? held
                : nullptr;
 }

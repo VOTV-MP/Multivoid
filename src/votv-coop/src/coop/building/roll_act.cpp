@@ -2,12 +2,13 @@
 //
 // The host runs the game's own acts on its copy: a lay spawns the roll's own rugClass or posterClass with the properties
 // the game's placeOnGround, placeFromHand and put set, and ends the roll; a take-up is the piece's own action 7 by the
-// sender's puppet. A candle goes the same way with a spawn of its own (coop/building/laid_candle). A lay at a place is taken
-// only for a roll this sender dropped just now, once, and only where something stands to carry the piece. Every refusal writes its reason to this log; the reply carries the engine's codes alone.
+// sender's puppet. A candle and a faucet go the same way with a spawn of their own (coop/building/laid_candle, laid_faucet).
+// A lay at a place is taken only for a roll this sender dropped just now, once, and only where something stands to carry the piece. Every refusal writes its reason to this log; the reply carries the engine's codes alone.
 
 #include "roll_act_detail.h"
 
 #include "coop/building/laid_candle.h"
+#include "coop/building/laid_faucet.h"
 #include "coop/building/roll_act.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
@@ -230,6 +231,25 @@ void* LayPiece(void* roll, const FloorPlace& place) {
 
 // ---- the judges ----
 
+// What keeps the host from laying at a place, or null.
+const char* NoPlace(void* roll, const FloorPlace& place) {
+    if (dev::RedIs(dev::Red::SurfaceOff)) return nullptr;
+    if (IsA(roll, coop::laid_faucet::kItemClass))
+        return coop::laid_faucet::Stands(roll, place.location) ? nullptr : "no earth with water under it at the place";
+    const bool carried = IsA(roll, coop::laid_candle::kItemClass)
+                             ? coop::laid_candle::Carried(roll, place.location, place.rotation)
+                             : MeetsSurface(roll, place.location);
+    return carried ? nullptr : "nothing at the place to lay it on";
+}
+
+// The piece laid and the roll ended. Null when it could not be laid, the roll left as it was.
+void* LayOf(void* roll, const SlotState& s) {
+    if (IsA(roll, coop::laid_faucet::kItemClass)) return coop::laid_faucet::Put(roll, s.place.location, s.place.rotation);
+    if (IsA(roll, coop::laid_candle::kItemClass))
+        return coop::laid_candle::Lay(roll, s.place.location, s.place.rotation, s.model);
+    return LayPiece(roll, s.place);
+}
+
 std::optional<Tally> Refuse(uint8_t slot, const N::PropActRequestPayload& req, Tally why, const char* what) {
     UE_LOGW("roll_act: HOST slot %u's ask (family %u op %u) on eid %u refused: %s", static_cast<unsigned>(slot),
             static_cast<unsigned>(req.family), static_cast<unsigned>(static_cast<uint8_t>(req.verb[0])),
@@ -261,9 +281,9 @@ std::optional<Tally> JudgeRoll(N::Session&, uint8_t slot, const N::PropActReques
         PlaceOf(req.verb, place.location, place.rotation);
         if (!Finite6(place.location, place.rotation)) return Refuse(slot, req, Tally::FitFamilyArg, "a place that is not finite");
         place.rotation = {Normalized(place.rotation.Pitch), Normalized(place.rotation.Yaw), Normalized(place.rotation.Roll)};
-        if (rug) {
+        if (rug || IsA(roll, coop::laid_faucet::kItemClass)) {
             if (std::fabs(place.rotation.Pitch) > kRugTiltMaxDeg || std::fabs(place.rotation.Roll) > kRugTiltMaxDeg)
-                return Refuse(slot, req, Tally::FitFamilyArg, "a tilted rug");
+                return Refuse(slot, req, Tally::FitFamilyArg, "a tilted rug or faucet");
             place.rotation = {0.f, place.rotation.Yaw, 0.f};
         }
     }
@@ -284,9 +304,7 @@ std::optional<Tally> JudgeRoll(N::Session&, uint8_t slot, const N::PropActReques
     }
     s.waiting = false;
     if (op == kOpLayAt) {
-        if (!dev::RedIs(dev::Red::SurfaceOff) && !(candle ? coop::laid_candle::Carried(roll, place.location, place.rotation)
-                                                          : MeetsSurface(roll, place.location)))
-            return Refuse(slot, req, Tally::FitFamilyRule, "nothing at the place to lay it on");
+        if (const char* const why = NoPlace(roll, place)) return Refuse(slot, req, Tally::FitFamilyRule, why);
     } else {
         float yaw = 0.f;
         if (!SenderYaw(slot, yaw) || !FloorUnder(roll, yaw, place))
@@ -310,10 +328,7 @@ std::optional<Tally> JudgePiece(N::Session&, uint8_t slot, const N::PropActReque
 bool ApplyRoll(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* roll) {
     if (static_cast<uint8_t>(req.verb[0]) == kOpLayAt) SpendMark(slot, roll);
     if (slot >= N::kMaxPeers) return false;
-    const SlotState& s = g_slot[slot];
-    if (!(IsA(roll, coop::laid_candle::kItemClass) ? coop::laid_candle::Lay(roll, s.place.location, s.place.rotation, s.model)
-                                                   : LayPiece(roll, s.place)))
-        return false;
+    if (!LayOf(roll, g_slot[slot])) return false;
     ++detail::Counted().lays;
     UE_LOGI("roll_act: HOST slot %u's roll, eid %u, laid", static_cast<unsigned>(slot), static_cast<unsigned>(req.eid));
     return true;
@@ -327,8 +342,8 @@ void OnRefused(uint8_t slot, const N::PropActRequestPayload& req, uint8_t reason
             static_cast<unsigned>(req.family), static_cast<unsigned>(req.eid), static_cast<unsigned>(reason));
 }
 
-// The piece's own action 7 by the sender's puppet: a rug's roll is born where it lay; a poster's and a candle's item goes into
-// the puppet's grip, which the host lets go before the item is told to the sender's hand.
+// The piece's own action 7 by the sender's puppet: a rug's roll and a faucet's item are born where the piece was; a poster's
+// and a candle's item goes into the puppet's grip, which the host lets go before the item is told to the sender's hand.
 bool ApplyPiece(N::Session&, uint8_t slot, const N::PropActRequestPayload& req, void* piece) {
     coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(slot);
     void* const puppet = rp && rp->valid() ? rp->GetActor() : nullptr;
@@ -391,10 +406,13 @@ UE_FACT_FN(kRowRugAction, "roll_act", L"rug_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowPosterAction, "roll_act", L"poster_C", L"actionOptionIndex", Declared);
 UE_FACT_FN(kRowCandleUse, "roll_act", L"prop_candle_C", L"playerHandUse_LMB", Declared);
 UE_FACT_FN(kRowCandleAction, "roll_act", L"candle_C", L"actionOptionIndex", Declared);
-constexpr int kTagRollAction = 0x524F4C01, kTagPlaceHand = 0x524F4C02, kTagPlaceGround = 0x524F4C03,   // "ROL" 1..8
+UE_FACT_FN(kRowFaucetUse, "roll_act", L"prop_faucet_C", L"playerHandUse_LMB", Declared);
+UE_FACT_FN(kRowFaucetAction, "roll_act", L"faucet_C", L"actionOptionIndex", Declared);
+constexpr int kTagRollAction = 0x524F4C01, kTagPlaceHand = 0x524F4C02, kTagPlaceGround = 0x524F4C03,   // "ROL" 1..8, 0A, 0B
               kTagPosterPut = 0x524F4C04, kTagRugAction = 0x524F4C05, kTagPosterAction = 0x524F4C06,
-              kTagCandleUse = 0x524F4C07, kTagCandleAction = 0x524F4C08;
-constexpr const char* kDeadLay = "a guest's lay of a rug, a poster or a candle runs on its own copy alone, unasked";
+              kTagCandleUse = 0x524F4C07, kTagCandleAction = 0x524F4C08, kTagFaucetUse = 0x524F4C0A,
+              kTagFaucetAction = 0x524F4C0B;
+constexpr const char* kDeadLay = "a guest's lay of a rug, a poster, a candle or a faucet runs on its own copy alone, unasked";
 constexpr const char* kDeadTake = "a guest's take-up and picker of a laid piece run on its own copy alone, unasked";
 
 const PF::WatchDef kRollWatches[] = {
@@ -402,13 +420,17 @@ const PF::WatchDef kRollWatches[] = {
     {kRowPlaceHand, kTagPlaceHand, &detail::OnHandUsePre, "rug laid from the hand", kDeadLay},
     {kRowPlaceGround, kTagPlaceGround, &detail::OnPlaceGroundPre, "rug laid on the ground", kDeadLay},
     {kRowPosterPut, kTagPosterPut, &detail::OnHandUsePre, "poster put up", kDeadLay},
-    {kRowCandleUse, kTagCandleUse, &detail::OnHandUsePre, "candle laid from the hand", kDeadLay}};
+    {kRowCandleUse, kTagCandleUse, &detail::OnHandUsePre, "candle laid from the hand", kDeadLay},
+    {kRowFaucetUse, kTagFaucetUse, &detail::OnHandUsePre, "faucet put from the hand", kDeadLay}};
 const PF::WatchDef kPieceWatches[] = {
     {kRowRugAction, kTagRugAction, &detail::OnPieceActionPre, "rug taken up", kDeadTake},
     {kRowPosterAction, kTagPosterAction, &detail::OnPieceActionPre, "poster taken down", kDeadTake},
-    {kRowCandleAction, kTagCandleAction, &detail::OnPieceActionPre, "candle taken up", kDeadTake}};
-constexpr const wchar_t* kRollClasses[] = {L"prop_rug_C", L"prop_poster_C", coop::laid_candle::kItemClass, nullptr};
-constexpr const wchar_t* kPieceClasses[] = {L"rug_C", L"poster_C", coop::laid_candle::kPieceClass, nullptr};
+    {kRowCandleAction, kTagCandleAction, &detail::OnPieceActionPre, "candle taken up", kDeadTake},
+    {kRowFaucetAction, kTagFaucetAction, &detail::OnPieceActionPre, "faucet taken up", kDeadTake}};
+constexpr const wchar_t* kRollClasses[] = {L"prop_rug_C", L"prop_poster_C", coop::laid_candle::kItemClass,
+                                           coop::laid_faucet::kItemClass, nullptr};
+constexpr const wchar_t* kPieceClasses[] = {L"rug_C", L"poster_C", coop::laid_candle::kPieceClass,
+                                            coop::laid_faucet::kPieceClass, nullptr};
 
 const PF::Family kRollFamily = {
     .id = static_cast<uint8_t>(N::PropActFamily::Roll),

@@ -16,7 +16,6 @@
 #include "ue_wrap/actors/ground_hose.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/asset_load.h"
-#include "ue_wrap/core/fname_utils.h"
 #include "ue_wrap/core/log.h"
 #include "ue_wrap/core/object_index.h"
 #include "ue_wrap/core/reflection.h"
@@ -26,7 +25,6 @@
 
 #include <cstdio>
 #include <cstdlib>
-#include <cstring>
 #include <vector>
 
 namespace harness::autotest::ground_hose_drill {
@@ -281,15 +279,10 @@ ue_wrap::FVector Near(float dx, float dy) {
     return {me.X + dx, me.Y + dy, me.Z};
 }
 
-std::wstring SpawnFaucet(const std::wstring& key, const ue_wrap::FVector& at) {
+std::wstring SpawnFaucet(const ue_wrap::FVector& at) {
     void* cls = ue_wrap::asset_load::LoadObjectByPath(kFaucetPath);
     void* made = cls ? E::SpawnActor(cls, at) : nullptr;
     if (!made) return {};
-    if (!key.empty()) {
-        const int32_t off = R::FindPropertyOffset(R::ClassOf(made), L"Key");
-        const R::FName name = ue_wrap::fname_utils::StringToFName(key.c_str());
-        if (off >= 0) std::memcpy(static_cast<uint8_t*>(made) + off, &name, sizeof(name));
-    }
     A::EnsureResolved();
     return A::GetKeyString(made);
 }

@@ -1,7 +1,7 @@
 // harness/autotest/autotest_ground_hose.cpp -- TEST-ONLY: a garden hose laid by each peer, run, cut and taken up; a joiner
 // told what changed in its join window; a forged client refused.
 //
-// Each peer has its faucets under the host's keys (a spawned one does not cross; a rejoin's save holds the host's); the host
+// The host's faucets reach the client by the building lane (a rejoin's save holds them); the host
 // drops two sprinklers, which cross as props. Gated by VOTVCOOP_RUN_GROUND_HOSE on both peers; the peers' folder is
 // VOTVCOOP_CAN_DIR. Every leg is decided by an event, never a clock (ground_hose_drill.h), and the peer that finds a leg
 // missing says `rig: VERDICT ground-hose FAIL`, the host `PASS`. A hose is laid by its record, as the game's own load lays
@@ -76,8 +76,8 @@ void* LayChainHose(const std::wstring& key, void* faucet, void* sprinkler) {
 bool ChainFixture(Fix& fx) {
     fx.fkAt = D::Near(100.f, 0.f);
     fx.fk2At = D::Near(100.f, 200.f);
-    fx.fk = D::SpawnFaucet(L"", fx.fkAt);
-    fx.fk2 = D::SpawnFaucet(L"", fx.fk2At);
+    fx.fk = D::SpawnFaucet(fx.fkAt);
+    fx.fk2 = D::SpawnFaucet(fx.fk2At);
     fx.s1 = D::SpawnProp(D::kSprinklerPath, D::Near(250.f, -80.f));
     fx.s2 = D::SpawnProp(D::kSprinklerPath, D::Near(250.f, 80.f));
     return !fx.fk.empty() && fx.fk != L"None" && !fx.fk2.empty() && fx.fk2 != L"None" && fx.fk != fx.fk2 && !fx.s1.empty() &&
@@ -357,19 +357,9 @@ void RunClient(Mode mode) {
         D::ForgeClient(fx);
         return;
     }
-    // This peer's faucets, at the host's places under its keys. The class of the host's hose is not loaded here: the lane
-    // loads it when the host's hose is laid.
+    // The class of the host's hose is not loaded here: the lane loads it when the host's hose is laid.
     const bool green = mode == Mode::Green;
-    std::wstring a, b;
-    OnGameThread([&] {
-        a = D::SpawnFaucet(fx.fk, fx.fkAt);
-        if (green) b = D::SpawnFaucet(fx.fk2, fx.fk2At);
-    });
-    if (a != fx.fk || (green && b != fx.fk2)) {
-        D::Invalid("this peer's faucet did not take the host's key");
-        return;
-    }
-    // The sprinklers cross as props; each faucet must be in the appliance lane's index before the host runs its own, or the
+    // The sprinklers cross as props and the faucets as building pieces; each faucet must be in the appliance lane's index before the host runs its own, or the
     // state has no copy to land on.
     if (!D::UntilGame("the host's sprinklers crossed and the faucets in the appliance lane's index", D::kBoundSec, [&] {
             void* f = D::Faucet(fx.fk);

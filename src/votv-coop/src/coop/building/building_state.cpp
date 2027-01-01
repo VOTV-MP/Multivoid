@@ -5,6 +5,7 @@
 #include "coop/building/building_enrol.h"  // WireableKey
 #include "coop/building/building_session.h"
 #include "coop/building/laid_candle.h"
+#include "coop/building/laid_faucet.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/registry.h"
 #include "coop/items/save_record_wire.h"
@@ -26,11 +27,11 @@ namespace W  = coop::save_record_wire;
 namespace SR = ue_wrap::save_record;
 namespace N  = coop::net;
 
-// The walls, posters, rugs and the candle, then the nails: the last seven names are kNailClasses.
+// The walls, posters, rugs, the candle and the faucet, then the nails: the last seven names are kNailClasses.
 constexpr const wchar_t* kFamily[] = {L"customWall_C",     L"customWall_unfinished_C", L"customWall_wetConcrete_C",
                                       L"customWall_rad_C", L"poster_C",                L"poster_c_C",
                                       L"poster_treehouse_C", kRugClasses[0],           kRugClasses[1],
-                                      coop::laid_candle::kPieceClass,
+                                      coop::laid_candle::kPieceClass, coop::laid_faucet::kPieceClass,
                                       kNailClasses[0],     kNailClasses[1],            kNailClasses[2],
                                       kNailClasses[3],     kNailClasses[4],            kNailClasses[5],
                                       kNailClasses[6]};
@@ -153,6 +154,18 @@ bool CandleRecordInBounds(const SR::SaveRecord& r, const char*& why) {
     return true;
 }
 
+// A faucet's record is exactly what its getData writes: bools {its tap}, names {the key of the hose on it}, and no other group.
+bool FaucetRecordInBounds(const SR::SaveRecord& r, const char*& why) {
+    if (r.bools.size() != 1 || r.bools[0].size() != 1 || r.bools[0][0] > 1)
+        return Bad(why, "a faucet record whose tap is not one flag");
+    if (r.names.size() != 1 || r.names[0].size() != 1 || !NailEndKeyCarriable(r.names[0][0]))
+        return Bad(why, "a faucet record whose hose is not one key");
+    if (!r.floats.empty() || !r.ints.empty() || !r.strings.empty() || !r.vectors.empty() || !r.rotators.empty() ||
+        !r.classes.empty() || !r.transforms.empty() || !r.bytes.empty() || !r.nested.empty() || r.nestedCarried)
+        return Bad(why, "a faucet record with a group its getData never writes");
+    return true;
+}
+
 bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why) {
     if (!IsFamilyName(r.className)) return Bad(why, "a record of a class outside the family");
     if (!cls.empty() && !SameClassName(r.className, cls.c_str())) return Bad(why, "a record whose class is not the op's");
@@ -174,6 +187,7 @@ bool InBounds(const SR::SaveRecord& r, const std::wstring& cls, const char*& why
     if (!r.signals.empty()) return Bad(why, "a record with signal rows");
     if (IsRugName(r.className)) return RugRecordInBounds(r, why);
     if (IsCandleName(r.className)) return CandleRecordInBounds(r, why);
+    if (IsFaucetName(r.className)) return FaucetRecordInBounds(r, why);
     return !IsNailName(r.className) || NailRecordInBounds(r, why);
 }
 
@@ -247,6 +261,8 @@ bool IsRugName(const std::wstring& name) {
 }
 
 bool IsCandleName(const std::wstring& name) { return SameClassName(name, coop::laid_candle::kPieceClass); }
+
+bool IsFaucetName(const std::wstring& name) { return SameClassName(name, coop::laid_faucet::kPieceClass); }
 
 bool IsNailName(const std::wstring& name) {
     for (const wchar_t* cls : kNailClasses)
