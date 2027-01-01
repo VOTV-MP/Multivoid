@@ -98,6 +98,14 @@ bool WriteBool(void* obj, const wchar_t* name, bool value) {
     return true;
 }
 
+// A reflected float field written in place.
+bool WriteFloat(void* obj, const wchar_t* name, float value) {
+    const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;
+    if (off < 0) return false;
+    *reinterpret_cast<float*>(static_cast<uint8_t*>(obj) + off) = value;
+    return true;
+}
+
 // A reflected int field written in place (the Blueprint's own member, the way its functions write it).
 bool WriteInt(void* obj, const wchar_t* name, int value) {
     const int32_t off = obj ? R::FindPropertyOffset(R::ClassOf(obj), name) : -1;

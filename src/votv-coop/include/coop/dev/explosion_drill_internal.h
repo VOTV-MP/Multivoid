@@ -41,7 +41,7 @@ enum class Arm : uint8_t { Off, Dissolve, Apply, Coast, SpawnMalformed, SourceHo
                            FuseClient, RequestRocket, RequestSticky, RequestDetonate, RequestDetonateSwitch, RequestHand,
                            RequestHandPoop, RequestHandSoap, RequestPipe, RequestSelf, RequestThrown, RequestSwitch,
                            RequestExpiry, RequestRocketEarly, RequestWitch, RequestRocketRapid,
-                           RequestHandRifle, RequestHandLemonade };
+                           RequestHandRifle, RequestHandLemonade, RequestHandRelit, RequestHandAntique };
 inline bool IsSource(Arm a) { return a == Arm::SourceHost || a == Arm::SourceClient || a == Arm::SourceShots; }
 inline bool IsRequest(Arm a) { return a >= Arm::RequestRocket; }
 

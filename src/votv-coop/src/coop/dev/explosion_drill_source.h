@@ -161,6 +161,9 @@ void LastText(char* out, size_t cap);
 // A reflected bool written in place.
 bool WriteBool(void* obj, const wchar_t* name, bool value);
 
+// A reflected float field written in place.
+bool WriteFloat(void* obj, const wchar_t* name, float value);
+
 // A reflected int field written in place.
 bool WriteInt(void* obj, const wchar_t* name, int value);
 

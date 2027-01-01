@@ -12,7 +12,7 @@ enum class Red : uint8_t {
     Off,
     Ask,    // CLIENT: the blast of an item in the hand is not asked of the host
     Judge,  // HOST: the judge asks the hand for an item it never holds
-    Copy,   // HOST: a copy in another player's hand runs its fuse out (request_hand_relit: a second blast)
+    Copy,   // HOST: a copy in another player's hand runs its fuse out (request_hand_relit, _antique: a second blast)
 };
 
 bool Is(Red r);

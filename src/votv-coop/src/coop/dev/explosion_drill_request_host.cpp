@@ -4,7 +4,8 @@
 // (a client's launcher in hand runs on the host's world rule) and judges its own request-lane and capture counters,
 // as deltas against the baseline it took before the client could send. Past a reading's want is a failure at once;
 // short of it is only not yet, until the bound, which says INVALID. Every refusal reason, the shots the cap evicted and the
-// ones that aged out unrequested stay at 0 but where the arm names them. The client's half is
+// ones that aged out unrequested stay at 0 but where the arm names them. In the arms whose item's fuse runs from the take, the
+// host's own copy of it counts too, so no PASS until that copy is gone or the client's hand is empty of it. The client's half is
 // explosion_drill_request.cpp.
 
 #include "coop/dev/explosion_drill_internal.h"
@@ -13,6 +14,7 @@
 
 #include "coop/dev/drill_hand.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/hand_record_sync.h"
 
 #include <chrono>
 #include <cstdint>
@@ -28,8 +30,13 @@ namespace {
 constexpr const char* kAcceptedNames[3] = {"requestsAccepted[projectile]", "requestsAccepted[hand]",
                                            "requestsAccepted[self]"};
 
+// The arms whose fuse runs from the take: how much the host cuts its copy's fuse, so the copy reaches its end before the
+// client's own. Left alone the two end within a frame or so of each other, and the emptied hand can take the copy down first.
+constexpr float kCopyLeadS = 2.f;
+
 struct Host {
     bool              began = false, guarded = false, said = false;
+    bool              lit = false;  // the host's copy was read with its fuse running, and cut by kCopyLeadS
     ES::Counters      sync0{};
     ER::Counters      req0{};
     SH::LaneCounters  shots0{};
@@ -38,6 +45,34 @@ struct Host {
 Host g_h;
 
 unsigned long long U(uint64_t v) { return static_cast<unsigned long long>(v); }
+
+// The class the client holds in an arm whose item's fuse runs from the take; null for every other arm.
+const wchar_t* LitClassOf(Arm arm) {
+    if (arm == Arm::RequestHandRelit) return L"prop_lemonade_C";
+    if (arm == Arm::RequestHandAntique) return L"prop_grenade_a_C";
+    return nullptr;
+}
+
+// The host's copy of the client's item, read once: the lemonade when the client's record is written into it, the antique
+// grenade, which counts from its birth and records no fuse, when it stands. A copy with no running fuse proves nothing: false,
+// and the arm is INVALID before any blast. A running one is cut by kCopyLeadS.
+bool CutCopyFuse(Arm arm, const char* name) {
+    namespace HR = coop::hand_record_sync;
+    Host& h = g_h;
+    const wchar_t* const cls = LitClassOf(arm);
+    if (h.lit || !cls) return true;
+    if (arm == Arm::RequestHandRelit && (!HR::Settled(1) || !HR::StoredClassIs(1, cls))) return true;
+    void* const copy = coop::hand_item::MirrorActorForSlot(1);
+    if (!copy || !coop::hand_item::HeldClassIs(1, cls)) return true;
+    float fuse = 0.f;
+    if (!ReadFloat(copy, L"timer", fuse) || !(fuse > kCopyLeadS) || !WriteFloat(copy, L"timer", fuse - kCopyLeadS)) {
+        Warn("ABANDONED INVALID host arm=%s the copy carries no fuse long enough to run (timer=%.2f)", name, fuse);
+        return false;
+    }
+    h.lit = true;
+    Info("host arm=%s the copy carries the running fuse, timer=%.2f, cut by %.0f s", name, fuse, kCopyLeadS);
+    return true;
+}
 
 }  // namespace
 
@@ -69,6 +104,11 @@ bool RequestHostTick(Arm arm) {
         h.said = true;
         coop::dev::drill_hand::SayListedOnHost(coop::dev::drill_hand::kRapidCls);
     }
+    const char* name = RequestArmName(arm);
+    if (!CutCopyFuse(arm, name)) {
+        Unguard();
+        return true;
+    }
     uint64_t accepted = 0;
     Miss     m;
     Compare(m, "shotsJudged", sh.judged - h.shots0.judged, w.shots);
@@ -91,7 +131,10 @@ bool RequestHostTick(Arm arm) {
         const int standing = Count(kRocketCls, true) + Count(kBombCls, true);
         if (standing > 0) m = Miss{"projectiles standing", static_cast<uint64_t>(standing), 0, false};
     }
-    const char* name = RequestArmName(arm);
+    // A copy that counts its own fuse can still blast after the ask's: no PASS while it stands in the client's hand.
+    const wchar_t* const lit = LitClassOf(arm);
+    if (!m.name && lit && coop::hand_item::MirrorActorForSlot(1) && coop::hand_item::HeldClassIs(1, lit))
+        m = Miss{"the host's copy still in the client's hand", 1, 0, false};
     // A counter past its want is the event that fails the arm; a counter still short when the bound ends only says the
     // arm could not judge.
     if (m.over) {
@@ -105,6 +148,11 @@ bool RequestHostTick(Arm arm) {
         return true;
     }
     if (m.name) return false;
+    if (lit && !h.lit) {
+        Warn("ABANDONED INVALID host arm=%s its copy of the client's item was never seen with a running fuse", name);
+        Unguard();
+        return true;
+    }
     const uint64_t waited = (c.waited - h.req0.waited) + (sh.waited - h.shots0.waited);
     if (waited < w.waitedMin) {
         // The hand lane kept up with the client's swaps, so the shot never had to wait: the arm showed nothing.

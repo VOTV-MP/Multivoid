@@ -1,11 +1,11 @@
 // coop/dev/explosion_drill_request.cpp -- see coop/dev/explosion_drill_internal.h.
 //
 // The request arms' client half. The client's game causes one explosion of its own through the game's hand verbs
-// (the source arms' verbs, explosion_drill_source_verbs.cpp) and judges its own counters, as deltas against the
-// world-ready edge: the shots and requests it sent, its own births dissolved, the host's blasts applied -- once
-// each, never twice -- and every counter the arm does not use at 0. Past a reading's want is a failure at once; short
-// of it is only not yet, until the bound, which says INVALID. The host's half is explosion_drill_request_host.cpp. The table
-// below is the arms and what each half must count.
+// (the source arms' verbs, explosion_drill_source_verbs.cpp), or by taking an item whose fuse already runs, and judges
+// its own counters, as deltas against the world-ready edge: the shots and requests it sent, its own births dissolved, the
+// host's blasts applied -- once each, never twice -- and every counter the arm does not use at 0. Past a reading's want is a
+// failure at once; short of it is only not yet, until the bound, which says INVALID. The host's half is
+// explosion_drill_request_host.cpp. The table below is the arms and what each half must count.
 
 #include "coop/props/join_membership_sweep.h"
 #include "coop/session/net_pump.h"
@@ -43,9 +43,13 @@ constexpr int       kSwaps = 13;      // the hand swaps of request_switch: one p
 constexpr long long kMaxMs = 500;     // a rocket's or sticky bomb's birth to its blast applied, on the rig's loopback
 constexpr float     kUp = 100000.f;   // request_expiry's aim: straight up
 constexpr float     kExpiryLifeS = 1.f;  // request_expiry: the rocket's lifespan from its tracking
+// request_hand_relit: the fuse the hold record carries, long enough that the host has the record and its copy before the end,
+// and the staged item's key (the host's hand-record lane refuses a keyless record).
+constexpr float     kRelitFuseS = 6.f;
+constexpr const wchar_t* kRelitKey = L"drill_relit";
 
-// How the arm causes its explosion.
-enum class Flow : uint8_t { Rocket, Sticky, Stickies, StickiesSwitch, Hand, HandPress, Thrown, Self, Switch, Expiry };
+// How the arm causes its explosion. Lit: the fuse runs from the take, and no key is pressed.
+enum class Flow : uint8_t { Rocket, Sticky, Stickies, StickiesSwitch, Hand, HandPress, Thrown, Self, Switch, Expiry, Lit };
 
 struct Spec {
     const char* name;
@@ -67,6 +71,10 @@ constexpr Spec kSpecs[] = {
     {"request_hand_lemonade", Arm::RequestHandLemonade, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
     // The rifle has no fuse: it blasts at the press of the fire key.
     {"request_hand_rifle", Arm::RequestHandRifle, Flow::HandPress, {0, {0, 1, 0}, 1, 1, 0}},
+    // A lemonade whose record carries a running fuse (lit, put away and taken out again), and the antique grenade, which
+    // counts from its birth: one ask and one blast.
+    {"request_hand_relit", Arm::RequestHandRelit, Flow::Lit, {0, {0, 1, 0}, 1, 1, 0}},
+    {"request_hand_antique", Arm::RequestHandAntique, Flow::Lit, {0, {0, 1, 0}, 1, 1, 0}},
     {"request_pipe", Arm::RequestPipe, Flow::Hand, {0, {0, 1, 0}, 1, 1, 0}},
     {"request_self", Arm::RequestSelf, Flow::Self, {0, {0, 0, 1}, 1, 1, 0}},
     // The control: a thrown grenade is the host's own prop, so the request lane changes nothing on that path.
@@ -129,6 +137,10 @@ LegDef LegFor(Arm arm) {
         return HandLeg("lemonade", L"lemonade", L"prop_lemonade_C", L"/Game/objects/prop_lemonade.prop_lemonade_C");
     case Arm::RequestHandRifle:
         return HandLeg("rifle", L"rifle", L"prop_rifle_C", L"/Game/objects/prop_rifle.prop_rifle_C");
+    case Arm::RequestHandRelit:
+        return HandLeg("lemonade_relit", L"lemonade", L"prop_lemonade_C", L"/Game/objects/prop_lemonade.prop_lemonade_C");
+    case Arm::RequestHandAntique:
+        return HandLeg("grenade_a", L"grenade_a", L"prop_grenade_a_C", L"/Game/objects/prop_grenade_a.prop_grenade_a_C");
     default: return *LegOf(Kind::Grenade);  // request_hand, request_thrown
     }
 }
@@ -143,6 +155,7 @@ struct Req {
     float             peakRocketCmS = 0.f;
     bool              began = false;  // the leg changed the game (the hand, the pill): its put-back is owed
     bool              reGuarded = false;
+    bool              unasked = false;  // a blast of the host's was applied here before this client had asked for one
     // The sticky bombs seen attached, so each is asked once.
     ue_wrap::CachedObjRef attached[kFires];
     int                   attachedN = 0;
@@ -234,6 +247,11 @@ void Held(const Spec& sp, const LegDef& d, void* player) {
                            coop::hand_item::HeldClassIs(coop::players::Registry::Get().LocalPeerId(), d.cls);
     if (HeldOf(player, d.cls) && announced) {
         if (sp.flow == Flow::Switch) return Shoot(d, player);
+        if (sp.flow == Flow::Lit) {  // nothing to press: the take is the arm's first verb
+            if (!ReGuard()) return;
+            Edge(g_req.actAt);
+            return Enter(LStep::Birth);
+        }
         return Enter(sp.flow == Flow::Hand || sp.flow == Flow::HandPress ? LStep::Act : LStep::Aim);
     }
     if (!Late(kStepBound)) return;
@@ -280,6 +298,15 @@ void ActStep(const Spec& sp, const LegDef& d, void* player) {
     }
 }
 
+// The lemonade as one that was lit, put away and taken out again: its hold record carries the running fuse, and the game's own
+// updateHold builds the item, whose loadData lights it.
+void BeginRelit(const LegDef& d) {
+    const float fuse = kRelitFuseS;
+    if (!ResolveClass(d.cls, d.path)) return Skip("the item's class is neither loaded nor loadable by path");
+    if (!coop::dev::drill_hand::TakeIntoHandNow(d.row, d.cls, &fuse, kRelitKey)) return Skip("the hand could not take the item");
+    Enter(LStep::Held);
+}
+
 void LegTick(const Spec& sp) {
     Req&          q = g_req;
     const LegDef& d = q.leg;
@@ -292,6 +319,7 @@ void LegTick(const Spec& sp) {
             if (ReGuard()) PillIgnite(player);
             return;
         }
+        if (sp.arm == Arm::RequestHandRelit) return BeginRelit(d);
         return BeginItem(d);
     case LStep::Held: return Held(sp, d, player);
     case LStep::Aim: return Aim(player);
@@ -378,7 +406,7 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0, const
     Compare(m, "dissolved", dissolved, w.born < 0 ? dissolved : static_cast<uint64_t>(w.born));
     Compare(m, "applied", applied, w.blasts);
     // The ask goes out inside the birth, so a held item's blast dissolved with no ask sent is lost for good.
-    if ((sp.flow == Flow::Hand || sp.flow == Flow::HandPress) && dissolved > 0 && sent == 0)
+    if ((sp.flow == Flow::Hand || sp.flow == Flow::HandPress || sp.flow == Flow::Lit) && dissolved > 0 && sent == 0)
         return Fail(sp, Miss{"the blast was dissolved and not asked of the host: requestsSent[hand]", 0, 1, false});
     // The counters the arm does not use stay at 0: a fire body that lost its post, a message the outbox dropped (a shot the
     // hand never announced among them), a request that could not leave, a projectile that blasted with no shot.
@@ -387,6 +415,10 @@ bool Judge(const Spec& sp, const ES::Counters& s0, const ER::Counters& q0, const
     Compare(m, "clientDropped", c.clientDropped - q0.clientDropped, 0);
     Compare(m, "unmappedProjectile", c.unmappedProjectile - q0.unmappedProjectile, 0);
     if (m.over) return Fail(sp, m);
+    // A lit item's one blast is its ask's. One applied before the ask is the host's copy counting too: not a PASS, so the
+    // ask's own blast is still read, as the second.
+    if (sp.flow == Flow::Lit && applied > 0 && sent == 0) q.unasked = true;
+    if (!m.name && q.unasked) m = Miss{"the ask's own blast (the one applied came before the ask)", 0, 1, false};
     // request_expiry ends on the rocket's own end, the client's readiness edge.
     const bool ended = sp.flow != Flow::Expiry || (g_src.r.track.Raw() && !g_src.r.track.Alive());
     if (!m.name && !ended) m = Miss{"the rocket's end", 0, 1, false};
