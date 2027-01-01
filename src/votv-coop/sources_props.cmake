@@ -47,6 +47,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/prop_act_critter.cpp
     src/coop/props/prop_act_kerfur_colour.cpp
     src/coop/props/prop_act_erie.cpp
+    src/coop/props/prop_act_easter.cpp
     src/coop/props/prop_act_hive.cpp
     src/coop/props/prop_act_switch.cpp
     src/coop/props/prop_act_lines.cpp

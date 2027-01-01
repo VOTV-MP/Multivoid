@@ -4492,7 +4492,12 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // HalloweenPumpkin (a guest's take of a Halloween pumpkin, which the host runs on its own,
                                      // coop/props/prop_act_halloween) names the pumpkin's world actor by `eid`; no argument and
                                      // no state kind.
-                                     HalloweenPumpkin = 58 };
+                                     HalloweenPumpkin = 58,
+                                     // EasterBunny (a guest's talk with the ominous bunny and the egg it gives it,
+                                     // coop/props/prop_act_easter) names the bunny by `eid` and carries its act in verb[0], a
+                                     // given egg's number in verb[4..7]; no state kind. That egg's answer carries detail 1
+                                     // when the bunny took it.
+                                     EasterBunny = 59 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
@@ -4510,7 +4515,8 @@ struct PropActReplyPayload {
     uint8_t  granted;  // 1 -- 1 with reason 0, or 0 with reason 1..6
     uint8_t  reason;   // 1 -- PropActReason
     // The two bytes a HostRun family may put in its own answer (Family::replyBytes): the tape's outcome (0 repaired, 1 the object is
-    // fine, 2 no prop, 3 out of uses) and the uses it has left; 1 when the Erie ate a feed's item. Zero for every other answer.
+    // fine, 2 no prop, 3 out of uses) and the uses it has left; 1 when the Erie ate a feed's item or the bunny took an egg.
+    // Zero for every other answer.
     uint8_t  detail;   // 1 -- the family's own word
     uint8_t  count;    // 1 -- the family's own count
 };

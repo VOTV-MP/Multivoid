@@ -223,6 +223,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"alienJump_C",                // the jumping alien cutout, hidden until its box shows it (coop/world/event_show_sync)
     L"arirShip_C",                 // the Ariral fighter's flyby: plays itself and ends itself (coop/world/event_show_sync)
     L"halloweenPumpkin_C",         // the Halloween pumpkins: the host's set, a guest's take asked (coop/props/prop_act_halloween)
+    L"ominousBunny_C",             // the Easter event's bunny, minted by its zone (coop/world/easter_sync),
+    L"superHolyShitAngryBunny_C",  // and the angry one an eaten egg brings
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

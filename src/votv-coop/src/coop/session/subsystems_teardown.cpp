@@ -117,6 +117,7 @@
 #include "coop/items/coingun_sync.h"
 #include "coop/items/order_sync.h"
 #include "coop/world/event_cue_sync.h"
+#include "coop/world/easter_sync.h"
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/world/ambient_births.h"
 #include "coop/world/ambient_fixture_sync.h"
@@ -356,6 +357,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     stats.snapPending = coop::prop_snapshot::OnDisconnect();
     coop::join_beacon::OnDisconnect();
     coop::npc_sync::OnDisconnect();
+    coop::easter_sync::OnMirrorsEnding();  // before the drain: a bunny's copy destroyed with eggs out bears an angry one
     coop::world_actor_sync::OnDisconnect(edge);  // drain WorldActor mirrors (K2 client ones) + clear host reverse-map; on LastPeerLeft the host keeps both
     coop::piramid_sync::OnDisconnect();  // the held gather's eid and the gather counts (the watches stay for the process)
     coop::geom_octa_sync::OnDisconnect();  // the host's verdict counts and the counters (the watches stay latched)

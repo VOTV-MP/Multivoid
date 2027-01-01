@@ -57,6 +57,7 @@ set(VOTVCOOP_SOURCES_UE_WRAP_1
     src/ue_wrap/engine/save_level.cpp
     src/ue_wrap/engine/data_table.cpp
     src/ue_wrap/actors/begin_equipment.cpp
+    src/ue_wrap/actors/ominous_bunny.cpp
     src/ue_wrap/actors/alien_jump.cpp
     src/ue_wrap/actors/arir_ship.cpp
     src/ue_wrap/actors/church.cpp

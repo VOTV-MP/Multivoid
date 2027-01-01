@@ -171,7 +171,14 @@ UE_FACT_FN(kRowBoxHole, "spawn_authority", L"event_bottomHoleController_C",
 // Skerfuro walk (kerfuroTimer) is each player's own by design and stays.
 UE_FACT_FN(kRowPossessAllKerfus, "spawn_authority", L"kerfusPossessor_C", L"possssss", Declared);
 UE_FACT_FN(kRowManualMurderfur, "spawn_authority", L"kerfusPossessor_C", L"manualSpawnMurderfur", Declared);
-UE_FACT_FN(kRowTardisSphere, "spawn_authority", L"tardis_C",
+// The Easter event: the zone counts the carrots in the well and ends them, the egg places and the bunny lay props, and the
+// angry bunny's shot timer runs on every copy. The host's do all of it; a client's bunny shows the host's steps
+// (coop/world/easter_sync).
+UE_FACT_FN(kRowEasterZoneTick, "spawn_authority", L"easterZone_C", L"ReceiveTick", Declared);
+UE_FACT_FN(kRowEasterEggLaid, "spawn_authority", L"easterEggSpawn_C", L"spawnEgg", Declared);
+UE_FACT_FN(kRowBunnyThrow, "spawn_authority", L"ominousBunny_C", L"throwItems", Declared);
+UE_FACT_FN(kRowAngryBunnyLasers, "spawn_authority", L"superHolyShitAngryBunny_C", L"fireLasers", Declared);
+UE_FACT_FN(kRowTardisSphere,"spawn_authority", L"tardis_C",
            L"BndEvt__tardis_Sphere_K2Node_ComponentBoundEvent_1_ComponentBeginOverlapSignature__DelegateSignature", Declared);
 UE_FACT_FN(kRowSpawnGoreSlithersSpawner, "spawn_authority", L"goreSlithersSpawner_C", L"spawn", Declared);
 // An Erie hold's begin play (the evil and the good one inherit it) enters the ubergraph, which runs the prop's own begin
@@ -373,6 +380,10 @@ constexpr Row kRows[] = {
     {&kRowRunTriggerCookier,              "cookier.runTrigger"},
     {&kRowPossessAllKerfus,               "kerfusPossessor.possssss"},
     {&kRowManualMurderfur,                "kerfusPossessor.manualSpawnMurderfur"},
+    {&kRowEasterZoneTick,                 "easter.zoneTick"},
+    {&kRowEasterEggLaid,                  "easter.spawnEgg"},
+    {&kRowBunnyThrow,                     "easter.throwItems"},
+    {&kRowAngryBunnyLasers,               "easter.fireLasers"},
     // The TARDIS leaves 10 s after anything enters its sphere: a client's copy leaves at the host's word
     // (coop/world/screen_visit_sync).
     {&kRowTardisSphere,                   "tardis.sphere"},

@@ -69,9 +69,10 @@ constexpr float kBoarShakeRadius = 10000.f;
 constexpr int kTagBase = 0x45530000;  // 'ES', then the row
 constexpr int kTagWalkerBegin = 0x45530101;
 constexpr int kTagAlienBegin = 0x45530102;
-// The standing actors the world-actor lane carries: the events' own, and the Halloween pumpkins, which the host's level
-// load bears before its session.
-constexpr const wchar_t* kStanding[] = {L"saltpile_C", L"fakeRadarWalker_C", L"alienJump_C", L"halloweenPumpkin_C"};
+// The standing actors the world-actor lane carries: the events' own, the Halloween pumpkins, which the host's level load
+// bears before its session, and a saved game's ominous bunny (coop/world/easter_sync).
+constexpr const wchar_t* kStanding[] = {L"saltpile_C", L"fakeRadarWalker_C", L"alienJump_C", L"halloweenPumpkin_C",
+                                        L"ominousBunny_C"};
 
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;

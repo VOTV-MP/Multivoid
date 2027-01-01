@@ -8,12 +8,11 @@
 // join adopts, but for the classes the host's snapshot brings, kHostBrings), a visited map's (the source actor, or a
 // component's owner, is in one), and the births of the module's table, which are each player's own (the Arir Slappers,
 // Wolfgang's egg, a guest's own shot, cigarette, bee box, bottle, nest and toilet). Cancelled there too, shared class or
-// not: a birth by a client's copy of a murder kerfur's grave (coop/world/murderfur_grave) or of the madness event's master
-// (coop/world/madness_sync), by a corpse in a locker (lockerCorpse_C), by a green fire's copy (coop/world/greenfire_sync)
-// from its ending's start until it is gone, session or none, and a crushed roach's husk (coop/creatures/roach_consume).
-// Without a client session the hook costs its step over the parameters, an empty list's test and one flag. The host's
-// enrolment reads the same table (OwnOf). The sleep events' actors (a bed event, a treehouse sleep, a dreamer) are the
-// host's alone and no shared birth: a client refuses them from any source (coop/world/sleep_events).
+// not: a birth by a guest's copy of a murder kerfur's grave, of the madness event's master, of a corpse in a locker or of a
+// green fire, and a crushed roach's husk (coop/creatures/roach_consume). A green fire's copy is refused from its ending's
+// start until it is gone, session or none (coop/world/greenfire_sync). Without a client session the hook costs its step over
+// the parameters, an empty list's test and one flag. The host's enrolment reads the same table (OwnOf). A client refuses the
+// host's own (kHostsAlone: a bed event, a dreamer, a horde) from any source.
 
 #pragma once
 
