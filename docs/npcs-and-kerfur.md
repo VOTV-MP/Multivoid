@@ -277,6 +277,14 @@ zombies it drops are host-owned characters like any other. `[V]`
 (`coop/dev/dropper_drill`: run, join; reds `dropper_red`, and `births_red=brings`). The drill's `return` leg, not yet
 run, judges only that a guest who leaves before the power and comes back is healed by the standing steps `[?]`.
 
+### The Rufus
+A goose plush that breaks bears a hundred Rufus (`rufus_C`; the big `thiccfus_C` is its child) in a ring around it. The
+break is the host's, asked for by a guest (`coop/props/container_break`), and the Rufus are creatures like the others:
+born on the host, mirrored, their graph parked on a copy `[V]`. The game's Rufus knows player 0 alone. On the host, with a
+guest connected, each goes for the nearest living player, or for the body it touches, and its reads are answered with
+that player (`coop/creatures/rufus_hunt`, `coop/creatures/served_player`). The one it holds is the one it hurts: its
+damage on a guest's body is sent to that guest (`coop/player/player_damage`), and it lets go when that guest is dead. One
+that holds a guest who leaves ends `[?]`. `goose_drill`; reds `goose_red`, `break_request_off`, `mirror_brain_red`.
 ### Roaches
 
 Roaches are not actors: they are mesh components of one world-anchored master, and their
@@ -519,6 +527,7 @@ are bound `[?]`.
 | The horde's saucer aims its missiles and its lightning at the host's player, a guest sees no missile in flight, and the Ariral ship it calls stays on the host | `[RD]` their graphs read camera 0, and neither `artilleryMissle_C` nor `arirShip_C` is a listed world actor |
 | The combat event: whether a guest's shots with its guns count on the host is not measured, and a plain `prop_funGun_C`, which is none of the event's, has no shot row: a class-or-below row for it would be every gun's. A guest that leaves holding one of the guns and comes back gets no second set; what becomes of that gun is not measured | `[?]` |
 | Only one stalker class is owned per peer so far | `[V]` `coop/creatures/owner_entity_sync`, the member table |
+| A guest a Rufus holds is hurt and can still walk: the pull into its arms is not sent. A dead Rufus's corpse (`rufusCorpse_C`) stands on the host alone | `[V]` `coop/creatures/rufus_hunt`; no lane carries the corpse |
 | The conversion is detected by a poll, five times a second, not at the verb | `[V]` `coop/creatures/kerfur_convert`; the lane reads the result rather than the call, because a peer's own conversion has already happened by the time any watch of ours runs |
 | Three ambient spawner families (bp7, the bush and the tick) are neither mirrored nor refused, so each peer grows its own | `[V]` they appear in no lane under `coop/creatures` and in no row of `coop/world/spawn_authority` |
 | A walking mannequin stands still while the host, or any living client within 300 m of it, looks at it, and a client's look reaches the host a moment late, so it can slide on for that long. It goes for the nearest player within its range and keeps that player until it is lost (the player left, died, or is beyond the range), and the host's walker lands the hit, which runs on the victim's machine with its sound: the host refuses its own 2D copy of a hit on a peer. Its anger does not cross: a copy holds the host's `looking`, which reads false while the walker is angry | `[V]` `prop_wMannequin_C`'s tick and `timer_damage`; `coop/player/player_damage` (the hit relay and the sound hush), `coop/creatures/walker_target` (its target, and the walker served as that player: `coop/creatures/served_player`), `coop/creatures/walker_state_host`, `coop/creatures/walker_gaze_host` |

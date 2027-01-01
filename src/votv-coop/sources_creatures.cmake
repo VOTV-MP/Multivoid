@@ -36,6 +36,7 @@ set(VOTVCOOP_CREATURES_SOURCES
     src/coop/creatures/family_prop.cpp
     src/coop/creatures/murderfur_host.cpp
     src/coop/creatures/murderfur_hunt.cpp
+    src/coop/creatures/rufus_hunt.cpp
     src/coop/creatures/murderfur_target.cpp
     src/coop/creatures/murderfur_target_selftest.cpp
     src/coop/creatures/walker_brain.cpp

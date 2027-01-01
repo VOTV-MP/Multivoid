@@ -57,4 +57,11 @@ bool IsCreature(void* cls) {
     return false;
 }
 
+bool IsRufus(void* actor) {
+    void* cls = actor ? R::ClassOf(actor) : nullptr;
+    for (int hops = 0; cls && hops < 16; cls = R::SuperStructOf(cls), ++hops)
+        if (R::NameEquals(R::NameOf(cls), P::name::NpcClass_Rufus)) return true;
+    return false;
+}
+
 }  // namespace coop::creature_class

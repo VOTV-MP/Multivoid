@@ -11,6 +11,8 @@
 #include "coop/creatures/creature_hit.h"
 #include "coop/creatures/firetank_sync.h"
 #include "coop/creatures/family_prop.h"  // HostEidOf: a creature on the prop lanes
+#include "coop/creatures/creature_class.h"  // IsRufus
+#include "coop/creatures/rufus_hunt.h"   // a Rufus's hurt on the guest it holds
 #include "coop/creatures/wisp_touch.h"   // InReplay: the leak watch learns a wisp's touch run here
 #include "coop/dev/murderfur_red.h"
 #include "coop/element/element.h"
@@ -135,6 +137,10 @@ sg::Verdict OnDamageVerbPre(const sg::Call& c) {
     const coop::element::ElementId prop = coop::family_prop::HostEidOf(c.callerObject);
     if (prop != coop::element::kInvalidId)
         DeliverPropDamage(c, prop);
+    else if (coop::creature_class::IsRufus(c.callerObject)) {
+        if (coop::rufus_hunt::HurtReaches(c.object, coop::players::Registry::Get().PeerIdOfActor(c.object)))
+            DeliverPropDamage(c, coop::element::Registry::Get().EidForActor(c.callerObject));
+    }
     else
         DeliverWalkerDamage(c);
     return sg::Verdict::Cancel;
@@ -508,7 +514,8 @@ void DeliverWalkerDamage(const sg::Call& c) {
 }
 
 // HOST: a family prop's hit on a puppet. The murder kerfur's spike calls the damage verb itself, not addDamage, which adds
-// bleeding the spike does not; its victim runs the same verb. No cue: its stab sound is a show of the creature.
+// bleeding the spike does not; its victim runs the same verb. No cue: its stab sound is a show of the creature. A Rufus's
+// hold does the same, some thirty times a second, so the line is said for the first and each hundredth.
 void DeliverPropDamage(const sg::Call& c, coop::element::ElementId eid) {
     if (coop::dev::murderfur_red::Is(coop::dev::murderfur_red::Red::Hit)) return;  // [dev] red hit
     auto* s = g_session.load(std::memory_order_acquire);
@@ -524,6 +531,8 @@ void DeliverPropDamage(const sg::Call& c, coop::element::ElementId eid) {
     p.sourceEid = static_cast<uint32_t>(eid);
     if (!coop::player_hit::Deliver(slot, p)) return;
     ++g_delivered;
+    static uint32_t s_rufusHurts = 0;
+    if (coop::creature_class::IsRufus(c.callerObject) && s_rufusHurts++ % 100 != 0) return;
     UE_LOGI("[HIT] sent the damage verb %.1f to slot %u from creature eid=%u", p.damage, static_cast<unsigned>(slot),
             static_cast<unsigned>(eid));
 }

@@ -121,9 +121,11 @@ void* ImpactOf(void* prop) {
     return comp && R::IsLive(comp) ? comp : nullptr;
 }
 
-// What a hit or a fire of its author breaks on the host: a container, for its spill, and a prop whose break is a blast.
+// What a hit or a fire of its author breaks on the host: a container, for its spill, a prop whose break is a blast, and a
+// goose plush, for the Rufus it bears.
 bool BreaksOnHost(void* prop) {
-    return ci::IsContainer(prop) || ue_wrap::explosion_source::BlastsWhenBroken(prop);
+    return ci::IsContainer(prop) || ue_wrap::explosion_source::BlastsWhenBroken(prop) ||
+           R::NameEquals(R::NameOf(R::ClassOf(prop)), L"prop_goose_C");
 }
 
 // The host's own copy breaks by the same lethal call: its `broken` spills, its component destroys it.

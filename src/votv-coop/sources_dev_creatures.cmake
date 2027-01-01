@@ -130,4 +130,6 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/madness_drill.cpp
     src/coop/dev/madness_drill_shots.cpp
     src/coop/dev/kerfus_wheel_drill.cpp
+    src/coop/dev/goose_drill.cpp
+    src/coop/dev/goose_red.cpp
 )

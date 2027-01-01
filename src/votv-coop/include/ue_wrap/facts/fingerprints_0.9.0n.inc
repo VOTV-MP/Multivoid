@@ -985,6 +985,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"radiotower_c", L"trytofix", L"radiotower_c.trytofix", 0x6a2d5d90ab51fa2dull, 0xdbe05a8bbd2c3ef4ull},
     {L"rcm_cameramanager_c", L"updui", L"rcm_cameramanager_c.updui", 0x6a2d5d90ab51fa2dull, 0xa9e3ae76a7ff723bull},
     {L"redskyevent_c", L"set", L"redskyevent_c.set", 0x55be0186cde44f1dull, 0x6affb457e57d7506ull},
+    {L"rufus_c", L"executeubergraph_rufus", L"rufus_c.executeubergraph_rufus", 0xd3c93c9d2749b427ull, 0x378b8ac69e3c9f90ull},
     {L"rug_c", L"actionoptionindex", L"rug_c.actionoptionindex", 0x5a7351a33bbf62a6ull, 0x815abe08347510ebull},
     {L"rug_c", L"intcoms_texturepickerapply", L"rug_c.intcoms_texturepickerapply", 0x9cae09fff7d3c9f8ull, 0x85b0a5697471a0deull},
     {L"roz_anim_c", L"bndevt__sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", L"roz_anim_c.bndevt__sphere_k2node_componentboundevent_0_componentbeginoverlapsignature__delegatesignature", 0x068571522f5f0453ull, 0x4c4085bb190c9591ull},

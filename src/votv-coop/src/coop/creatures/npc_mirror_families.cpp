@@ -76,6 +76,7 @@ UE_FACT_FN(kRowPigBeater, "npc_mirror_brain", L"npc_ariral_pigBeater_C", L"Execu
 UE_FACT_FN(kRowSlapper, "npc_mirror_brain", L"arirSlapper_C", L"ExecuteUbergraph_arirSlapper", Declared);
 UE_FACT_FN(kRowGunStealer, "npc_mirror_brain", L"npc_arirGunStealer_C", L"ExecuteUbergraph_npc_arirGunStealer",
            Declared);
+UE_FACT_FN(kRowRufus, "npc_mirror_brain", L"rufus_C", L"ExecuteUbergraph_rufus", Declared);
 UE_FACT_FN(kRowMurderfur, "npc_mirror_brain", L"murderKerfur_C", L"ExecuteUbergraph_murderKerfur", Declared);
 UE_FACT_FN(kRowWolfgang, "npc_mirror_brain", L"centipedeHead_C", L"ExecuteUbergraph_centipedeHead", Declared);
 // The kerfur Omega's graphs; their entries are npc_mirror_omega_rows.h.
@@ -87,6 +88,9 @@ UE_FACT_FN(kRowOmegaAsmodena, "npc_mirror_brain", L"kerfurOmega_asmodena_C",
 UE_FACT_FN(kRowOmegaCol, "npc_mirror_brain", L"kerfurOmega_col_C", L"ExecuteUbergraph_kerfurOmega_col", Declared);
 UE_FACT_FN(kRowOmegaColGamer, "npc_mirror_brain", L"kerfurOmega_col_gamer_C",
            L"ExecuteUbergraph_kerfurOmega_col_gamer", Declared);
+
+// rufus_C allows none: its BeginPlay sets the event, puts an overlay on this machine's screen, walks to this machine's
+// camera and starts the poll that grabs and hurts this machine's player; its damage bears a corpse and a big plush.
 
 // murderKerfur_C, the murder kerfur, a prop. Refused with the rest: BeginPlay (its pawn, timers and pathfinding), the
 // tick, the climb out, the attack, the stun, the overlaps and every timer's body.
@@ -471,6 +475,7 @@ constexpr MeshParent kGoreSlitherMesh{L"SpringArm"};
 constexpr MeshParent kGrayMesh{L"SpringArm"};
 constexpr MeshParent kScoutBallMesh{L"SpringArm"};
 constexpr const wchar_t* kScoutBallAnimClass = L"tentacleBall_prot_Skeleton_AnimBlueprint1_C";
+constexpr MeshParent kRufusMesh{L"SpringArm"};
 constexpr MeshParent kAntibreatherMesh{L"SpringArm", {1, 0, 1}};
 
 // A Gray's and a scout ball's BeginPlay, tick and moves are refused by name on a client (coop/world/spawn_authority), so
@@ -550,6 +555,7 @@ constexpr Family kFamilies[] = {
     {P::name::NpcClass_ArirSlapper, &kRowSlapper, nullptr, 0, nullptr, 0, &SetUpArirFollower, true, nullptr},
     {P::name::NpcClass_ArirGunStealer, &kRowGunStealer, kArirGunStealer, std::size(kArirGunStealer), nullptr, 0,
      &SetUpGunStealer, true, nullptr},
+    {P::name::NpcClass_Rufus, &kRowRufus, nullptr, 0, nullptr, 0, nullptr, false, nullptr, false, nullptr, 0, kRufusMesh},
     {P::name::NpcClass_Wolfgang, &kRowWolfgang, kWolfgang, std::size(kWolfgang), nullptr, 0, nullptr, true, nullptr},
     {P::name::PropClass_MurderKerfur, &kRowMurderfur, kMurderfur, std::size(kMurderfur), nullptr, 0, &SetUpMurderfur,
      false, nullptr, false, kMurderfurLooks, std::size(kMurderfurLooks)},

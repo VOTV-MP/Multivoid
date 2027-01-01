@@ -5,6 +5,7 @@
 #include "coop/creatures/firetank_sync.h"
 #include "coop/creatures/ambient_creature_sync.h"
 #include "coop/creatures/wisp_zap_sync.h"  // the Thunder Wisp's zap for every player
+#include "coop/creatures/rufus_hunt.h"  // whom the host's Rufus go for
 #include "coop/dev/perf_probe.h"
 #include "coop/world/alien_dropper_sync.h"  // the horde's saucer is the host's
 #include "coop/world/ambient_births.h"
@@ -66,6 +67,7 @@ void Install(coop::net::Session& session) {
     coop::shrimp_eater::Install(&session);  // the Arirals' shrimp eating
     coop::wisp_zap_sync::Install(&session);  // the Thunder Wisp's zap for every player
     coop::alien_dropper_sync::Install(&session);  // the horde's saucer: its steps told, its help each player's
+    coop::rufus_hunt::Install(&session);  // a goose's Rufus go for whoever is nearest
 }
 
 void Tick(coop::net::Session& session) {
@@ -73,7 +75,7 @@ void Tick(coop::net::Session& session) {
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:event_lanes"};
       coop::arir_rep_sync::Tick(); coop::host_event_presence::Tick(); coop::arir_tower_ship_sync::Tick(); coop::obelisk_sync::Tick();
       coop::flyover_sync::Tick(); coop::sirenpost_sync::Tick(); coop::wanderer_sync::Tick(); coop::zero_gravity::Tick();
-      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); coop::alien_dropper_sync::Tick(); coop::madness_sync::Tick(); }  // the events' lanes: the reputation's swings, the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair, the horde's saucer, the madness
+      coop::hexpillar_sync::Tick(); coop::rod_strike::Tick(); coop::hole_sync::Tick(); coop::alien_dropper_sync::Tick(); coop::madness_sync::Tick(); coop::rufus_hunt::Tick(); }  // the events' lanes: the reputation's swings, the event count, the tower ship, the obelisk, the event box, the flyovers, the siren post, the wanderers, zero gravity, the basalt pillars, a guest's lightning rod, the Hole Repair, the horde's saucer, the madness, the Rufus
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_creature"}; coop::ambient_creature_sync::Tick(); }  // the walking trees' size and landing
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:ambient_fixture"}; coop::ambient_fixture_sync::Tick(); }  // the holes' and branches' poll
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:wisp_zap_sync"};
@@ -106,6 +108,7 @@ void OnDisconnect(DisconnectEdge edge) {
     coop::hexpillar_sync::OnDisconnect();
     coop::greenfire_sync::OnDisconnect();
     coop::rod_strike::OnDisconnect();
+    coop::rufus_hunt::OnDisconnect(edge);  // on LastPeerLeft one that held the leaver still ends
     coop::zero_gravity::OnDisconnect(edge);  // on LastPeerLeft the host's list of floating props stays
     coop::hole_sync::OnDisconnect();
     coop::wisp_zap_sync::OnDisconnect();

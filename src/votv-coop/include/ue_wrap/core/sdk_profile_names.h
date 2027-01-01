@@ -115,6 +115,8 @@ inline constexpr const wchar_t* NpcClass_ErieLive     = L"eriePlushLive_C";  // 
 // centipedeHead_C (: ACharacter), Wolfgang the cave centipede, with its young (wolfgangJr_C) as a subclass. The host's; a
 // copy births and pulls its own body (coop/creatures/npc_mirror_families).
 inline constexpr const wchar_t* NpcClass_Wolfgang     = L"centipedeHead_C";
+// The Rufus of a broken goose plush; the big one (thiccfus_C) is its subclass and runs its graph.
+inline constexpr const wchar_t* NpcClass_Rufus        = L"rufus_C";
 // A prop that walks and hunts (the murder kerfur): a creature family on the prop lanes, its copy's brain off.
 inline constexpr const wchar_t* PropClass_MurderKerfur = L"murderKerfur_C";
 
@@ -154,6 +156,7 @@ inline constexpr const wchar_t* kNpcAllowlist[] = {
     NpcClass_Kavotia,
     NpcClass_ErieLive,          // the living Erie, born of an Erie hold or a plush; the host's
     NpcClass_Wolfgang,          // and its young, by their class chain
+    NpcClass_Rufus,             // born of a broken goose plush or the SAT console; the host's
 };
 inline constexpr size_t kNpcAllowlistSize = sizeof(kNpcAllowlist) / sizeof(kNpcAllowlist[0]);
 

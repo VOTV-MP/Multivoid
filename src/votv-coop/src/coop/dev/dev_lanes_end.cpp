@@ -126,6 +126,7 @@
 #include "coop/dev/kerfur_colour_drill.h"  // [dev] a guest sees the host's coloured kerfur and Omega
 #include "coop/dev/break_blast_drill.h"  // [dev] a guest breaks props that blast
 #include "coop/dev/dropper_drill.h"  // [dev] the horde's saucer helps every player
+#include "coop/dev/goose_drill.h"  // [dev] a guest breaks a goose plush
 #include "coop/dev/charger_drill.h"  // [dev] one battery charger for two players
 #include "coop/dev/ask_stuck_drill.h"  // [dev] which held cause leaves a guest's takes unanswered
 #include "coop/dev/snowman_drill.h"  // [dev] a snowman is one for the host and its guest
@@ -326,6 +327,7 @@ void EndSession() {
     coop::dev::skin_rig_drill::OnDisconnect();  // [dev] a session's clock belongs to it
     coop::dev::server_drill::OnDisconnect();  // [dev] the same for the server break drill
     coop::dev::camera_drill::OnDisconnect();  // [dev] a rejoin's client walks to the camera again
+    coop::dev::goose_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::break_blast_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::dropper_drill::OnDisconnect();  // [dev] back to the first step
     coop::dev::charger_drill::OnDisconnect();  // [dev] back to the first step, unless the host's session lives on
