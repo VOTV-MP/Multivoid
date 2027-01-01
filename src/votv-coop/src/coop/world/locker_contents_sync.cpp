@@ -58,6 +58,7 @@ constexpr float kSameCm = 10.f;            // a cue's locker stands within this 
 N::Session* g_session = nullptr;
 bool g_watchTried = false;
 bool g_listed = false;       // CLIENT: the host's list for the announced world has started
+bool g_saidNoHead = false;   // said once a session
 std::vector<void*> g_headsBeforeDice;   // HOST: from the dice's start to its end, one call on the game thread
 CachedObjRef g_opening;      // HOST: the locker whose opening began with a head in it
 std::vector<CachedObjRef> g_corpsesBorn;  // HOST: those the begin-play watch saw; the object index holds one a tick late
@@ -74,8 +75,14 @@ bool Struck() {
 }
 
 bool HeadBit(void* locker, uint8_t*& byte, uint8_t& mask) {
-    int32_t off = -1;
-    if (!locker || !R::FindBoolProperty(R::ClassOf(locker), L"head", off, mask) || off < 0) return false;
+    static R::BoolOffset s_head{L"head"};
+    int32_t off = 0;
+    if (!locker) return false;
+    if (!s_head.Of(locker, off, mask)) {
+        if (!g_saidNoHead) UE_LOGW("locker_contents: a locker's head does not read -- heads are not told");
+        g_saidNoHead = true;
+        return false;
+    }
     byte = static_cast<uint8_t*>(locker) + off;
     return true;
 }
@@ -303,6 +310,7 @@ void OnDisconnect() {
     g_opening.Reset();
     g_corpsesBorn.clear();
     g_listed = false;
+    g_saidNoHead = false;
     g_session = nullptr;
 }
 

@@ -92,6 +92,15 @@ uint32_t g_turn = 0;                       // HOST: which player of a shared zon
 uintptr_t  g_bonusBit = 0;                 // the scope mark of the master's `killed`, whose roll is the one bonus grunt
 const char g_bonusOwner = 0;               // the address the mark's bit is taken for
 
+// A read or a call of the game's that fails, said once a session.
+enum : uint32_t { kSaidSeams = 1, kSaidAddCount = 2, kSaidSpawn = 4, kSaidAge = 8, kSaidGuns = 16 };
+uint32_t g_said = 0;
+bool Unsaid(uint32_t what) {
+    if (g_said & what) return false;
+    g_said |= what;
+    return true;
+}
+
 ue_wrap::CachedObjRef g_copy;              // CLIENT: the copy of the host's master
 bool    g_ending = false;                  // CLIENT: the copy's track end is the host's, being run
 int32_t g_owedScore = 0;                   // CLIENT: the host's count, told before the copy's own stood
@@ -157,7 +166,10 @@ void ApplyScore() {
     const int32_t want = g_owedScore;
     g_owedScore = 0;
     for (int32_t had = CountOf(widget); had < want;) {
-        if (!RunFn(widget, L"addcount")) return;
+        if (!RunFn(widget, L"addcount")) {
+            if (Unsaid(kSaidAddCount)) UE_LOGW("madness: the copy's addcount did not run -- its count lags the host's");
+            return;
+        }
         const int32_t now = CountOf(widget);
         if (now <= had) return;
         had = now;
@@ -239,7 +251,9 @@ void GiveGuns(N::Session& s) {
         g_given.push_back(name);
         int made = 0;
         for (const wchar_t* gun : kGuns) made += ue_wrap::item_spawn::Spawn(gun, at) ? 1 : 0;
-        UE_LOGI("madness: slot %d got %d of the event's guns", slot, made);
+        constexpr int guns = static_cast<int>(sizeof(kGuns) / sizeof(kGuns[0]));
+        if (made < guns && Unsaid(kSaidGuns)) UE_LOGW("madness: slot %d got %d of the event's %d guns", slot, made, guns);
+        else UE_LOGI("madness: slot %d got %d of the event's guns", slot, made);
     }
 }
 
@@ -259,7 +273,8 @@ void RollAt(void* master, uint8_t who) {
     const bool served = who != 0 && SP::Serve(master, who, SP::kPlayerPawn);
     g_target = served ? who : 0;
     g_inRoll = true;
-    RunFn(master, L"spawnGrunt");
+    if (!RunFn(master, L"spawnGrunt") && Unsaid(kSaidSpawn))
+        UE_LOGW("madness: spawnGrunt did not run -- the roll it stood for bears no grunt");
     g_inRoll = false;
     g_target = 0;
     if (served) SP::Unserve(master);
@@ -324,7 +339,7 @@ sg::Verdict OnSpawnGruntPre(const sg::Call& c) {
     N::Session* const s = Hosting();
     if (!s || g_inRoll || !c.object) return sg::Verdict::Run;
     if (!SP::SeamsReady(SP::kPlayerPawn | SP::kPlayerCamera)) {
-        UE_LOGW("madness: the player reads cannot be answered yet -- this grunt is the host's alone");
+        if (Unsaid(kSaidSeams)) UE_LOGW("madness: the player reads cannot be answered -- grunts are the host's alone");
         return sg::Verdict::Run;
     }
     RollZones(*s, c.object, (sg::ChainBits() & g_bonusBit) != 0);
@@ -407,7 +422,9 @@ void SendJoin(int slot) {
     // Asked of the world and not of what this module saw: the event may have begun with nobody connected.
     if (!s || Red("join") || ue_wrap::world_instances::Find(kMasterClass, &master, 1) < 1) return;
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(master), L"GetGameTimeSinceCreation"));
-    const float played = f.valid() && ue_wrap::Call(master, f) ? f.Get<float>(L"ReturnValue") : 0.f;
+    const bool aged = f.valid() && ue_wrap::Call(master, f);
+    if (!aged && Unsaid(kSaidAge)) UE_LOGW("madness: the event's age does not read -- a joiner's copy plays from the start");
+    const float played = aged ? f.Get<float>(L"ReturnValue") : 0.f;
     const int32_t score = CountOf(CountWidget(master));
     Send(kCueMadnessStart, played, slot);
     if (score > 0) Send(kCueMadnessScore, static_cast<float>(score), slot);
@@ -426,6 +443,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_session.store(nullptr, std::memory_order_release);
     g_given.clear();
     std::memset(g_done, 0, sizeof(g_done));
+    g_said = 0;
 }
 
 }  // namespace coop::madness_sync

@@ -65,6 +65,8 @@ N::Session* g_session = nullptr;
 bool g_installed = false;
 bool g_haveSent = false;
 float g_sent = 0.f;  // HOST: the value the clients were last sent
+constexpr uint32_t kSaidRep = 1, kSaidHit = 2;  // a read of the game's that fails, said once a session
+uint32_t g_said = 0;
 struct Asked {};  // one queued swing; the ask carries nothing
 coop::roster_ledger::PerSlotState<N::IntentQueue<Asked>> g_queues;
 N::RefusalTally g_tally{"arir_rep"};
@@ -113,7 +115,12 @@ SG::Verdict OnAddPre(const SG::Call&) {
 void OnAddPost(const SG::Call&) {
     if (!Is(N::Role::Host) || !g_session->connected()) return;
     const float* const rep = Field();
-    if (rep && std::isfinite(*rep) && !(g_haveSent && *rep == g_sent)) SendValue(*rep, -1);
+    if (!rep) {
+        if (!(g_said & kSaidRep)) UE_LOGW("arir_rep: HOST the reputation does not read -- a change is not told");
+        g_said |= kSaidRep;
+        return;
+    }
+    if (std::isfinite(*rep) && !(g_haveSent && *rep == g_sent)) SendValue(*rep, -1);
 }
 
 // ---- a client's swing ----
@@ -131,6 +138,10 @@ void OnAttackPost(const SG::Call& c) {
     if (!me || c.object != me || !ue_wrap::engine::TryGetActorLocation(me, mine)) return;
     const int32_t hitOff = s_hit.Of(c.function);
     const uint8_t* const hit = hitOff >= 0 ? SG::OutParamPtr(c, hitOff) : nullptr;
+    if (!hit && !(g_said & kSaidHit)) {
+        g_said |= kSaidHit;
+        UE_LOGW("arir_rep: CLIENT the swing's `hit` does not read -- a swing counts by the combat flag alone");
+    }
     const bool extreme = s_combat.Of(me, byte, mask) && (static_cast<const uint8_t*>(me)[byte] & mask);
     if (!extreme && !(hit && *hit)) return;
     std::vector<EL::Npc*> copies;
@@ -264,6 +275,7 @@ void OnDisconnect() {
                 g_counts.refused);
     g_counts = dev::Counts{};
     g_haveSent = false;
+    g_said = 0;
     g_tally.Clear();
 }
 
