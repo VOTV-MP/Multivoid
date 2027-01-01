@@ -99,6 +99,7 @@ using coop::element::WaMirrors;   // canonical accessor (coop/element/mirror_man
 // nested under the registry mutex (the destroy path releases it before the take).
 std::mutex g_actorToWaIdMutex;
 std::unordered_map<void*, coop::element::ElementId> g_actorToWaId;
+const wchar_t* g_devHeld = nullptr;  // [dev] the class a drill holds back from enrolment; game thread
 
 // Developer red arms: fireball_C (config_registry_rows_dev_shots.inc), fallingBody_C (config_registry_rows_dev_fallbody.inc),
 // holeBottom_C (hole_red=parts) or greenfire_C (own_roll_red=fire_birth) is off the allowlist, so the host's is never enrolled
@@ -502,6 +503,7 @@ unsigned int HostEnroll(void* actor) {
     if (!actor) return 0;
     void* cls = R::ClassOf(actor);
     if (!cls || !IsListed(cls)) return 0;
+    if (g_devHeld && R::NameEquals(R::NameOf(cls), g_devHeld)) return 0;
     {
         // An actor enrols once: an owner that enrolled its own spawn is met again by the catch's drain.
         std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
@@ -583,6 +585,8 @@ namespace dev {
 void WalkStandingAgain() { g_standingWalked = false; }
 bool StandingWalked() { return g_standingWalked; }
 }  // namespace dev
+
+void DevHoldEnrol(const wchar_t* className) { g_devHeld = className; }
 
 // The client half (the spawn and destroy receivers and the client tick) lives in
 // world_actor_mirror.cpp; the shared internals are in world_actor_detail.h, implemented

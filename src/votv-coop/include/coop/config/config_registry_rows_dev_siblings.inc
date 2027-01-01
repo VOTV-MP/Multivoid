@@ -362,6 +362,8 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_chair.inc"
 // The drill of the hung strings of lights and the lane's red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_light_string.inc"
+// The drill of what a story event plays on a guest: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_story.inc"
 // The drill of a name changed during a session, and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_rename.inc"
 // The ATV wash drill and its red arms: their own file, one concept.

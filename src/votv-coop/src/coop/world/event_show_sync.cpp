@@ -225,6 +225,7 @@ constexpr Row kRows[] = {
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 bool g_held[kRowCount] = {};   // [dev] a drill's hold on a row's send
+uint32_t g_fired[kRowCount] = {};  // [dev] the host's seam of each row, held or not
 
 // HOST: one row's payload, to every client, or to the one `slot`.
 void Send(N::Session& s, const N::EventCuePayload& p, int slot) {
@@ -271,6 +272,7 @@ void HostFire(const sg::Call& c) {
     if (i < 0 || i >= kRowCount || !s || !s->connected() || !c.object) return;
     const Row& r = kRows[i];
     if (r.entry >= 0 && g_entry.Of(c) != r.entry) return;
+    ++g_fired[i];
     N::EventCuePayload p{};
     p.cueId = r.cue;
     if (!g_held[i] && r.fill(c, p)) Send(*s, p, -1);
@@ -386,6 +388,12 @@ void OnDisconnect() {
 void DevHold(uint32_t cue, bool held) {
     for (int i = 0; i < kRowCount; ++i)
         if (kRows[i].cue == cue) g_held[i] = held;
+}
+
+uint32_t DevFired(uint32_t cue) {
+    for (int i = 0; i < kRowCount; ++i)
+        if (kRows[i].cue == cue) return g_fired[i];
+    return 0;
 }
 
 Counts GetCounts() { return g_counts; }

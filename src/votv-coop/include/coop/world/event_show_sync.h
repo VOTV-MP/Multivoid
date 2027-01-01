@@ -41,6 +41,9 @@ void OnDisconnect();
 // [dev] A drill's hold on one row's send: while held the host sends nothing for that cue. Cleared at a session's end.
 void DevHold(uint32_t cue, bool held);
 
+// [dev] How many times the host's seam of that cue has fired with a guest connected, held or not. Game thread.
+uint32_t DevFired(uint32_t cue);
+
 // [dev] What a client played this session, for the drills. Game thread.
 struct Counts {
     uint32_t boarSounds = 0;  // the boar war's 2D sounds played

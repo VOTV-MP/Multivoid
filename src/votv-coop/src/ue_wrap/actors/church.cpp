@@ -21,6 +21,12 @@ bool Fields(void* church, int32_t& angryOff, uint8_t& angryMask, int32_t& harves
     return harvestsOff >= 0 && R::FindBoolProperty(cls, L"angry", angryOff, angryMask) && angryOff >= 0;
 }
 
+bool CallNoArgs(void* church, const wchar_t* function) {
+    if (!church || !R::IsLive(church)) return false;
+    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(church), function));
+    return f.valid() && Call(church, f);
+}
+
 }  // namespace
 
 void* Find() { return world_singleton::Find(L"outsideChurch_C"); }
@@ -44,10 +50,19 @@ bool Write(void* church, bool angry, int32_t harvests) {
     return true;
 }
 
-bool ShowEyes(void* church) {
-    if (!church || !R::IsLive(church)) return false;
-    ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(church), L"updEyes"));
-    return f.valid() && Call(church, f);
+bool ShowEyes(void* church) { return CallNoArgs(church, L"updEyes"); }
+
+bool CallHarvestedHerb(void* church) { return CallNoArgs(church, L"harvestedHerb"); }
+
+bool CallLightningStrike(void* church) { return CallNoArgs(church, L"lightningStrike"); }
+
+bool ReadStriked(void* church, bool& striked) {
+    int32_t off = -1;
+    uint8_t mask = 0;
+    if (!church || !R::IsLive(church) || !R::FindBoolProperty(R::ClassOf(church), L"striked", off, mask) || off < 0)
+        return false;
+    striked = (static_cast<const uint8_t*>(church)[off] & mask) != 0;
+    return true;
 }
 
 // outsideChurch's harvest plays PlaySound2D(forestScream1_Cue, volume 0.5, pitch 0, UI).

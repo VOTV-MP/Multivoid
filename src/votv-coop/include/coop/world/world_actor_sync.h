@@ -95,6 +95,10 @@ void WalkStandingAgain();  // HOST: what stands is walked once more at the next 
 bool StandingWalked();     // HOST: this session's walk over what stood has run. Game thread.
 }  // namespace dev
 
+// [dev] A drill's hold on the enrolment of one class: while held, HostEnroll takes no actor of it. Null ends it. The
+// string is the caller's and must outlive the hold. Game thread.
+void DevHoldEnrol(const wchar_t* className);
+
 // Who is a mirror, and when one is being born. Added for the coin-gun sync, which must decide,
 // inside a component-overlap delegate, whether the coin it is looking at is a host-owned
 // mirror (suppress: a client never credits) or genuine local content (leave native: two

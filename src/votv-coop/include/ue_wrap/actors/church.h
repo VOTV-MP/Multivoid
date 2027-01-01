@@ -26,4 +26,9 @@ bool ShowEyes(void* church);
 // sound is not there.
 bool PlayScream(void* worldContext);
 
+// [dev] A drill's calls of the church's own verbs, and its `striked`. Each false when it did not run or cannot be read.
+bool CallHarvestedHerb(void* church);
+bool CallLightningStrike(void* church);
+bool ReadStriked(void* church, bool& striked);
+
 }  // namespace ue_wrap::church
