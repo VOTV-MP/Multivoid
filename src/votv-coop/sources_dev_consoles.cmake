@@ -10,6 +10,7 @@ list(APPEND VOTVCOOP_DEV_SOURCES
     src/coop/dev/desk_dial_drill.cpp
     src/coop/dev/desk_ping_drill.cpp
     src/coop/dev/desk_ping_drill_observer.cpp
+    src/coop/dev/desk_stand.cpp
     src/coop/dev/desk_verb_drill.cpp
     src/coop/dev/desk_verb_drill_desk.cpp
     src/coop/dev/desk_verb_drill_refiner.cpp

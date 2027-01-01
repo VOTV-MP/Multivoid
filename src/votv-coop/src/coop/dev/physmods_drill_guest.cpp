@@ -7,6 +7,7 @@
 
 #include "coop/dev/director/aimed_grab.h"
 #include "coop/dev/director/director.h"
+#include "coop/dev/desk_stand.h"
 #include "coop/dev/drill_ground.h"  // Settle, Stable, Quiet
 #include "coop/dev/drill_hand.h"  // PressFire
 #include "coop/dev/drill_marker.h"
@@ -26,7 +27,6 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
-#include "ue_wrap/engine/engine_nav.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
 #include <windows.h>
@@ -48,18 +48,16 @@ namespace Ask = coop::physmods_ask::dev;
 constexpr uint64_t kAimMs = 700;       // the view turns and the look's trace follows before a press
 constexpr uint64_t kBagReadMs = 200;   // the hand and bag are walked this often while waiting on them
 constexpr float kGripReachCm = 600.f;  // the module the host set down for this client
-constexpr float kStandReachCm = 50.f;
 constexpr uint64_t kFlightMs = 100;     // what a throw from the stand to the slot takes
 constexpr uint64_t kThrowAimMs = 3000;  // a held body that still sways is thrown all the same
 constexpr float kApartCm = 80.f;       // the two clients stand this far apart
-constexpr float kOpenCm = 50.f;        // a stand is on a slot's open side when it is at least this far out of the desk
 
 // One word being done.
 struct Act {
     int sub = 0;
     uint64_t since = 0, pressed = 0, emptied = 0, filled = 0;
     ue_wrap::CachedObjRef item;  // the module let go, or gripped
-    std::shared_ptr<D::BackgroundWalk> walk;
+    coop::dev::DeskStand stand{"MODULES-DRILL"};
     std::unique_ptr<D::AimedGrab> grab;
     Ask::Asks before;
     int carried = 0;
@@ -97,47 +95,11 @@ void Report(coop::net::Session& s, void* me, int slot, uint32_t flags) {
     Say(s, Word::Done, flags);
 }
 
-// A walk to a stand `distCm` from the slot, the second client's beside the first's. A desk's slot opens to the back of the
-// desk, so the stand is there, where a drop and a throw can reach it. With no floor or no way there it is on this client's
-// side: the desk is then between the player and the slot, and a throw does not reach.
+// A walk to a stand `distCm` from the slot, the second client's beside the first's (coop/dev/desk_stand.h).
 bool Stand(coop::net::Session& s, void* me, int slot, float distCm) {
-    Act& a = g.act;
-    if (!a.walk) {
-        ue_wrap::FVector at{}, mine{}, stand{}, facing{};
-        if (!SlotAt(slot, at) || !E::TryGetActorLocation(me, mine)) return false;
-        const bool open = a.sub == 0 && SlotFacing(slot, facing);
-        float dx = open ? facing.X : mine.X - at.X, dy = open ? facing.Y : mine.Y - at.Y;
-        const float len = std::sqrt(dx * dx + dy * dy);
-        if (len > 1.e-3f) { dx /= len; dy /= len; } else { dx = 1.f; dy = 0.f; }
-        const float side = MySlot() == 2 ? kApartCm : 0.f;
-        const ue_wrap::FVector want{at.X + dx * distCm - dy * side, at.Y + dy * distCm + dx * side, at.Z};
-        const bool floor = E::ProjectToNav(me, want, ue_wrap::FVector{150.f, 150.f, 250.f}, &stand);
-        if (!floor || (open && (stand.X - at.X) * dx + (stand.Y - at.Y) * dy < kOpenCm)) {
-            if (open) {
-                UE_LOGW("[MODULES-DRILL] no floor on the open side of slot %d: the stand is on this client's side", slot);
-                a.sub = 1;
-            } else {
-                Stuck(s, Word::Stand, "no NavMesh stand before the desk");
-            }
-            return false;
-        }
-        UE_LOGI("[MODULES-DRILL] the stand for slot %d at (%.1f, %.1f, %.1f) is (%.1f, %.1f, %.1f), %hs", slot, at.X, at.Y,
-                at.Z, stand.X, stand.Y, stand.Z, open ? "on its open side" : "on this client's side");
-        a.walk = D::StartBackgroundWalk(stand, kStandReachCm, 180);
-        return false;
-    }
-    const int state = a.walk->state.load();
-    if (state != 2) return state == 1;
-    ue_wrap::FVector facing{};
-    if (a.sub == 0 && SlotFacing(slot, facing)) {
-        UE_LOGW("[MODULES-DRILL] no way to the open side of slot %d (%hs): the stand is on this client's side", slot,
-                a.walk->goal.failReason);
-        a.walk.reset();
-        a.sub = 1;
-        return false;
-    }
-    Stuck(s, Word::Stand, a.walk->goal.failReason);
-    return false;
+    const auto state = g.act.stand.Tick(me, slot, distCm, MySlot() == 2 ? kApartCm : 0.f);
+    if (state == coop::dev::DeskStand::State::Failed) Stuck(s, Word::Stand, g.act.stand.Why());
+    return state == coop::dev::DeskStand::State::There;
 }
 
 // The host's set-down module of `type` taken into the grip: false while it is not yet here or the grab still works.
@@ -467,8 +429,7 @@ bool Clear(coop::net::Session& s, void* me) {
 // The act under way given up: true once its walk is cancelled, nothing is gripped and every ask of this client is
 // answered, so a late answer is not taken for the next act's.
 bool GivenUp(void* me) {
-    if (g.act.walk) D::CancelBackgroundWalk(*g.act.walk);
-    g.act.walk.reset();
+    g.act.stand.Cancel();
     g.act.grab.reset();
     coop::hand_give::dev::KeepInGrip(false);
     if (Grip(me)) {
@@ -506,7 +467,7 @@ void GuestTick(coop::net::Session& s) {
         if (word == Word::Abandon) g.abandon = g.scanned + 1;
         if (word != Word::Ended) continue;
         g.ended = true;  // the run's end wins over the word being done
-        if (g.act.walk) D::CancelBackgroundWalk(*g.act.walk);
+        g.act.stand.Cancel();
         return;
     }
     void* const me = coop::players::Registry::Get().Local();
@@ -558,7 +519,7 @@ void GuestTick(coop::net::Session& s) {
 }
 
 void GuestReset(uint32_t fromMarker) {
-    if (g.act.walk) D::CancelBackgroundWalk(*g.act.walk);
+    g.act.stand.Cancel();
     coop::hand_give::dev::KeepInGrip(false);
     g = Guest{};
     g.read = g.scanned = fromMarker;
