@@ -138,6 +138,7 @@ const LaneOwned kLaneOwnedClasses[] = {
     { "outsideChurch_C", "church_state_sync" },    // the angry church, told to a joiner as it stands
     { "murderKerfur_C", "creature_event_relay" },  // a creature on the prop lanes: its count crosses, no replay
     { "arirShipAppear_C", "event_show_sync" },     // the level's ship, which the host's cue raises on each guest
+    { "zombieHordeController_C", "host_event_presence" },  // the Halloween horde stands on the host alone
 };
 const char* LaneFor(const std::string& className) {
     for (const auto& e : kLaneOwnedClasses)

@@ -222,6 +222,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"saltpile_C",                 // the salt event's pile, saved: a guest's save load of one is refused too
     L"alienJump_C",                // the jumping alien cutout, hidden until its box shows it (coop/world/event_show_sync)
     L"arirShip_C",                 // the Ariral fighter's flyby: plays itself and ends itself (coop/world/event_show_sync)
+    L"halloweenPumpkin_C",         // the Halloween pumpkins: the host's set, a guest's take asked (coop/props/prop_act_halloween)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);

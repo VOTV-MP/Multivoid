@@ -77,6 +77,7 @@ set(VOTVCOOP_PROPS_SOURCES
     src/coop/props/fireext_runaway_ask.cpp
     src/coop/props/dingus_sync.cpp
     src/coop/props/prop_act_dingus.cpp
+    src/coop/props/prop_act_halloween.cpp
     src/coop/props/dingus_judge.cpp
     src/coop/props/grab_observer.cpp
     src/coop/props/constraint_ties.cpp

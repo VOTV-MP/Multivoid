@@ -30,6 +30,7 @@ namespace AE = ue_wrap::active_events;
 // event is measured host-only and its lane carries nothing that registers on a client.
 constexpr const wchar_t* kHostOnly[] = {
     L"kocker_C",   // the vent knocker (day 12): coop/world/sound_relay carries its knocks, nothing its registration
+    L"zombieHordeController_C",  // the Halloween horde: its zombies cross as creatures, nothing its registration
 };
 
 std::atomic<N::Session*> g_session{nullptr};

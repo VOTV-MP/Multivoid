@@ -4488,7 +4488,11 @@ enum class PropActFamily : uint8_t { Pocket = 1, Use = 2, Hold = 3, OmegaPutOn =
                                      // volume, a float of 0 to 1, in verb[0..3]; its state kind is 26: on or off, and the volume.
                                      // DingusPet carries the pitch of the sound its own copy made, 1 to 2.1; its state kind, an event, is
                                      // 27: the presser's slot and the pitch.
-                                     DingusMusic = 51, DingusPet = 52 };
+                                     DingusMusic = 51, DingusPet = 52,
+                                     // HalloweenPumpkin (a guest's take of a Halloween pumpkin, which the host runs on its own,
+                                     // coop/props/prop_act_halloween) names the pumpkin's world actor by `eid`; no argument and
+                                     // no state kind.
+                                     HalloweenPumpkin = 58 };
 enum class PropActReason : uint8_t { Granted = 0, Gone = 1, WrongFamily = 2, Held = 3, Reach = 4, QueueFull = 5, Dead = 6 };
 inline constexpr uint8_t kPropActReasons = 7;   // Granted..Dead: the per-reason counter width
 
