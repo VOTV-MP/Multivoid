@@ -9,11 +9,10 @@
 // (refused there). While a Kerfus is on, the host holds it under prop_drive_host's drive, so its
 // pose streams as a hooked prop's does, and lets go when it goes off. MTA's unoccupied-vehicle syncer, the
 // host the one syncer (reference/mtasa-blue/Server/mods/deathmatch/logic/CUnoccupiedVehicleSync.cpp:171,194).
-// Late join (principle 8): a joiner's transferred save sets the three fields through loadData, its
-// world-ready gets every Kerfus's state again, and the drive re-sends a moving Kerfus's pose at the
-// same edge. A state for a Kerfus not bound yet is held in bind_wait, the latest winning. A record of the Kerfus writes
-// none of on/off, searching or energy on either side (prop_record_claims, EveryPeer): the state kind is their one writer
-// on a client, so a record that lands late, after a hold or a drive, switches nothing. Game thread.
+// Late join (principle 8): a joiner's transferred save sets the three fields through loadData, its world-ready gets
+// every Kerfus's state again, and the drive re-sends a moving Kerfus's pose at the same edge. A state for a Kerfus
+// not bound yet is held in bind_wait, the latest winning. A record of the Kerfus writes none of on/off, searching or
+// energy on either side (prop_record_claims, EveryPeer), so one that lands late switches nothing. Game thread.
 
 #pragma once
 
