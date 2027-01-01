@@ -1,17 +1,16 @@
 // coop/dev/desk_dial_drill.h -- drill: the signal desk's polarity dial turned by the clients, judged by the host (ini
-// desk_dial_drill=turn|same, env VOTVCOOP_DESK_DIAL_DRILL, on EVERY peer; the rig's three-peer form for `same`).
-//
-//   turn -- a client turns the dial by wheel notches (six up, a short hold, six back to rest), three times. Each time it
-//           says where its own dial stopped in the lobby chat, and at that line the host's dial must be at rest and read
-//           that offset (the stop hands the offset over); the host answers `ok`, and the client's next turn waits for it.
-//   same -- two clients turn the SAME dial at once: the first turns up and holds, the second turns down against it, and
-//           only the holder's turn may apply (the host's dial still reads the first's speed, the second's own dial the
-//           same); then the first turns back to rest, and the host and the second must both read the dial at rest,
-//           the host at the offset the first stopped at.
-//
-// The host says `rig: VERDICT desk-dial-turn|desk-dial-same PASS|FAIL|INVALID` and `desk-dial: DONE on host`. Reds, set on
-// every peer: dial_handoff_off (turn: the stop sends no offset, the host's own integration stops where it stops) and
-// dial_holder_off (same: the host holds no dial for anyone, so the second client's turn applies). Lines tagged [DESK-DIAL].
+// desk_dial_drill=turn|same|left, env VOTVCOOP_DESK_DIAL_DRILL, on EVERY peer; three peers for `same` and `left`).
+//   turn -- a client turns the dial by wheel notches (six up, a short hold, six back), three times, and says where its own
+//           dial stopped; at that line the host's dial must be at rest at that offset. Red: dial_handoff_off (the stop
+//           sends no offset).
+//   same -- the first client turns up and holds, the second turns down against it: only the holder's turn may apply. Then
+//           the first turns back, and the host and the second must read rest, the host at the offset the first stopped at.
+//           Red: dial_holder_off (the host holds no dial for anyone).
+//   left -- the first client leaves the dial turning; the second, a few seconds on, must be able to turn it, on every
+//           desk; then the host leaves it turning and the second turns it back to rest. Red: dial_idle_off (a dial left
+//           turning stays its last turner's).
+// The host says `rig: VERDICT desk-dial-<arm> PASS|FAIL|INVALID` and `desk-dial: DONE on host`; the reds are set on every
+// peer. Lines tagged [DESK-DIAL].
 #pragma once
 
 namespace coop::net { class Session; }

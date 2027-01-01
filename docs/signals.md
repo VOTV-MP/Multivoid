@@ -105,7 +105,8 @@ to the dial's one speed, so two players turning it at once left it spinning on e
 (speed 6 against 0, the dial still climbing 8 s on). The host gives a free dial to the first player whose speed reaches
 it and says so (`DeskInputField::DialHolder`); every peer then takes only the holder's speeds and stopped offset, and
 another player's own notch is put back on its desk at once, with the deny click and a line naming the holder. The holder
-lets go with its stopped offset, its leave (which also leaves the dial at rest, the way an MTA element keeps its state when its syncer goes), or 3 s stopped without one; a joiner is told the holders, with the holder's speed, at its world-ready `[?]` (`desk_dial_drill=same`, three peers: the
+lets go with its stopped offset, its leave (which also leaves the dial at rest, the way an MTA element keeps its state when its syncer goes), or 1.5 s without a notch, whatever speed the dial keeps, since the game leaves a dial its speed when a match switches
+its filter off (`desk_dial_drill=left`; its red is `dev.dial_idle_off`); a joiner is told the holders, with the holder's speed, at its world-ready `[?]` (`desk_dial_drill=same`, three peers: the
 first client turns the polarity dial up and holds, the second turns it down against it, and the host's dial and the
 second's keep the first's speed; then the first turns back to rest and the host and the second read rest, the host at the
 offset the first stopped at; its red is `dev.dial_holder_off`; first rig run pending). The change's first measurement,
