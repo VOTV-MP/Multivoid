@@ -427,8 +427,7 @@ bool DebugSendThrowIntent(uint32_t eid) {
         UE_LOGW("trash_collect: DebugSendThrowIntent eid=%u -- no running client session", eid);
         return false;
     }
-    coop::trash_channel::SendThrowIntent(*s, eid, coop::net::throw_mode::kRelease, ue_wrap::FVector{});
-    return true;
+    return coop::trash_channel::SendThrowIntent(*s, eid, coop::net::throw_mode::kRelease, ue_wrap::FVector{});
 }
 
 bool DebugSendHardThrowIntent(uint32_t eid, const ue_wrap::FVector& dir) {
@@ -437,8 +436,7 @@ bool DebugSendHardThrowIntent(uint32_t eid, const ue_wrap::FVector& dir) {
         UE_LOGW("trash_collect: DebugSendHardThrowIntent eid=%u -- no running client session", eid);
         return false;
     }
-    coop::trash_channel::SendThrowIntent(*s, eid, coop::net::throw_mode::kHardThrow, dir);
-    return true;
+    return coop::trash_channel::SendThrowIntent(*s, eid, coop::net::throw_mode::kHardThrow, dir);
 }
 
 }  // namespace coop::trash_collect_sync

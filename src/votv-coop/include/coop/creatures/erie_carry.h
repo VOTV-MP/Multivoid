@@ -6,9 +6,10 @@
 // on the world-actor lane. The guest asks for the pick-up (coop/props/prop_act_erie) and for the let-go or the throw
 // (ThrowIntent, the clump's own message, told apart by the element id). ErieCarry tells the carrier alone which drag it
 // holds, and that the hold ended, whoever ended it. Until that word its use and fire presses stay the carry's.
-// A hold ends when the carrier lets go or throws, falls, dies or leaves, when the host's own hand takes the drag, and when
-// the drag is gone: it landed (against a floor or a wall it was pushed into, as in a game alone), or the host collected it.
-// Game thread.
+// A hold ends when the carrier lets go or throws, falls, dies or leaves, when the host's own hand takes the drag, when the
+// puppet's hand no longer grips it, and when the drag is gone: it landed (against a floor or a wall it was pushed into, as
+// in a game alone), or the host collected it. The carrier knows of every hold that stands: one it cannot be told of is not
+// kept, and the word of an end is sent until it goes. Game thread.
 
 #pragma once
 
@@ -21,17 +22,22 @@ namespace coop::erie_carry {
 
 // ---- the host ----
 
-// Why slot `slot` cannot take an Erie up now, or null: no puppet that stands, or something in the puppet's hand.
+// Why slot `slot` cannot take an Erie up now, or null: no puppet that stands, something in the puppet's hand, or the end
+// of its last hold still to be told.
 const char* Refusal(uint8_t slot);
 
+// Whether `slot` carries an Erie's drag.
+bool Carries(uint8_t slot);
+
 // Runs `erie`'s own pick-up on `slot`'s puppet. True when the body ran, which ends the Erie; the hold then stands unless
-// the grip did not take, and the drag falls and lands where it was born.
+// the grip did not take or the carrier could not be told, and the drag falls and lands where it was born.
 bool TakeUp(coop::net::Session& s, uint8_t slot, void* erie);
 
 // A guest's ThrowIntent. True when `eid` is the drag `slot` carries, which is let go and, for a hard throw, thrown.
 bool OnThrowIntent(uint8_t slot, uint32_t eid, uint8_t mode, const ue_wrap::FVector& camFwd);
 
-// HOST, per frame: each hold's target from the puppet's view, and the ends no message brings. Nothing with no hold.
+// HOST, per frame: each hold's target from the puppet's view, the ends no message brings, and the word of an end that did
+// not go out. Nothing with no hold and no such word.
 void Tick(coop::net::Session& s);
 
 void OnPeerLeft(uint8_t slot);

@@ -72,8 +72,8 @@ void SendGrabIntent(coop::net::Session& s, uint32_t eid);
 void OnGrabIntent(coop::net::Session& s, uint32_t eid, uint16_t reqId, uint8_t senderSlot);
 
 // Client: request the throw of `eid`. The release mode is the use-press drop and ignores `dir`;
-// the hard-throw mode carries the camera-forward unit vector at the press.
-void SendThrowIntent(coop::net::Session& s, uint32_t eid, uint8_t mode, const ue_wrap::FVector& dir);
+// the hard-throw mode carries the camera-forward unit vector at the press. False when no send went out.
+bool SendThrowIntent(coop::net::Session& s, uint32_t eid, uint8_t mode, const ue_wrap::FVector& dir);
 
 // Host: `senderSlot` asked to throw the `eid` it holds. Releases the puppet's grab (required, or
 // the clump's re-pile gate still reads held), enables physics, applies the throw velocity for the

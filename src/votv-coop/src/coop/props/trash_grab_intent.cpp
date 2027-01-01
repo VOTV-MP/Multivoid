@@ -12,6 +12,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/creatures/erie_carry.h"   // a slot that carries an Erie takes no clump
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/element/intent_authority.h"   // may this sender name this pile
@@ -107,20 +108,21 @@ void SendGrabIntent(coop::net::Session& s, uint32_t eid) {
     UE_LOGI("[GRAB-INTENT] CLIENT SENT eid=%u -> host (pending grab)", eid);
 }
 
-void SendThrowIntent(coop::net::Session& s, uint32_t eid, uint8_t mode, const ue_wrap::FVector& dir) {
-    if (eid == 0u || eid == coop::element::kInvalidId) return;
+bool SendThrowIntent(coop::net::Session& s, uint32_t eid, uint8_t mode, const ue_wrap::FVector& dir) {
+    if (eid == 0u || eid == coop::element::kInvalidId) return false;
     if (s.role() != coop::net::Role::Client) {
         UE_LOGW("[THROW-INTENT] SendThrowIntent called on a non-client -- ignoring");
-        return;
+        return false;
     }
     coop::net::ThrowIntentPayload p{};
     p.eid  = eid;
     p.mode = mode;
     if (mode == coop::net::throw_mode::kHardThrow) { p.dirX = dir.X; p.dirY = dir.Y; p.dirZ = dir.Z; }
-    s.SendReliable(coop::net::ReliableKind::ThrowIntent, &p, sizeof(p));
+    const bool sent = s.SendReliable(coop::net::ReliableKind::ThrowIntent, &p, sizeof(p));
     if (g_clientCarry == eid) g_clientCarry = 0;   // optimistic: the ToPile land will also clear it
-    UE_LOGI("[THROW-INTENT] CLIENT SENT eid=%u mode=%s -> host (carry released)",
+    UE_LOGI("[THROW-INTENT] CLIENT %s eid=%u mode=%s -> host (carry released)", sent ? "SENT" : "COULD NOT SEND",
             eid, mode == coop::net::throw_mode::kHardThrow ? "hardThrow(LMB)" : "release(E)");
+    return sent;
 }
 
 void NoteClientConvertObserved(uint32_t eid, bool toClump) {
@@ -215,6 +217,11 @@ void OnGrabIntent(coop::net::Session& s, uint32_t eid, uint16_t reqId, uint8_t s
             Refuse(s, senderSlot, eid, reqId, coop::net::GrabRefusedReason::SlotBusy);
             return;
         }
+    }
+    if (coop::erie_carry::Carries(senderSlot)) {   // its puppet's one hand holds the Erie's drag
+        UE_LOGI("[GRAB-INTENT] DENIED eid=%u slot=%u -- slot carries an Erie", eid, senderSlot);
+        Refuse(s, senderSlot, eid, reqId, coop::net::GrabRefusedReason::SlotBusy);
+        return;
     }
 
     // Resolve the puppet and the pile actor.

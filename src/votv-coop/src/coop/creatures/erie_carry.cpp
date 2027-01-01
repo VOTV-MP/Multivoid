@@ -44,6 +44,8 @@ struct Hold {
 };
 Hold g_holds[N::kMaxPeers];   // HOST, by the carrier's slot
 int g_held = 0;               // how many stand
+uint32_t g_owedOff[N::kMaxPeers] = {};   // HOST, by slot: the drag of an ended hold its carrier is still to be told of
+int g_owed = 0;                          // how many wait
 
 uint32_t g_carried = 0;       // the guest's own
 bool g_asked = false;         // its let-go or throw is on its way
@@ -57,11 +59,21 @@ coop::RemotePlayer* StandingPuppet(uint8_t slot) {
     return rp && rp->valid() && !rp->IsRagdollDisplayed() ? rp : nullptr;
 }
 
-void Tell(N::Session& s, uint8_t slot, uint32_t eid, bool on) {
+// False when the send did not go out.
+bool Tell(N::Session& s, uint8_t slot, uint32_t eid, bool on) {
     N::ErieCarryPayload p{};
     p.eid = eid;
     p.on = on ? 1 : 0;
-    s.SendReliableToSlot(slot, N::ReliableKind::ErieCarry, &p, sizeof(p));
+    return s.SendReliableToSlot(slot, N::ReliableKind::ErieCarry, &p, sizeof(p));
+}
+
+// The ends that did not go out, tried again until they do.
+void TellOwed(N::Session& s) {
+    for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
+        if (!g_owedOff[slot] || !Tell(s, slot, g_owedOff[slot], false)) continue;
+        g_owedOff[slot] = 0;
+        --g_owed;
+    }
 }
 
 // The puppet's hand opens, as the game's own let-go: the body keeps the velocity the hold gave it.
@@ -77,7 +89,10 @@ void End(N::Session& s, uint8_t slot, uint32_t& counter, const char* why) {
     --g_held;
     ++counter;
     Release(slot, h);
-    Tell(s, slot, h.eid, false);
+    if (!Tell(s, slot, h.eid, false)) {
+        g_owedOff[slot] = h.eid;
+        ++g_owed;
+    }
     UE_LOGI("erie_carry: HOST slot %u's hold of the drag eid %u ends: %s", static_cast<unsigned>(slot), h.eid, why);
 }
 
@@ -90,6 +105,7 @@ const char* Refusal(uint8_t slot) {
     coop::RemotePlayer* const rp = StandingPuppet(slot);
     if (!rp) return "its puppet does not stand";
     if (g_holds[slot].eid) return "it carries an Erie";
+    if (g_owedOff[slot]) return "the end of its last hold is still to be told";   // a new hold's word never passes it
     E::MainPlayerGrabState hands{};
     if (!E::ReadMainPlayerGrabState(rp->GetActor(), hands)) return "its hand cannot be read";
     return hands.grabbingActor && R::IsLive(hands.grabbingActor) ? "its hand holds something" : nullptr;
@@ -123,12 +139,17 @@ bool TakeUp(N::Session& s, uint8_t slot, void* erie) {
     }
     h.drag.Set(drag);
     if (read) h.turn = coop::puppet_hold::TurnInView(slot, rot);
+    const bool ticking = coop::puppet_hold::StartHandle(slot);
+    if (!Tell(s, slot, h.eid, true)) {   // a carrier that does not know could never let go
+        E::ReleaseMainPlayerGrabIfHolding(puppet, drag);
+        UE_LOGW("erie_carry: HOST slot %u could not be told it carries the drag eid %u: let go", static_cast<unsigned>(slot),
+                h.eid);
+        return true;
+    }
     g_holds[slot] = h;
     ++g_held;
     ++g_counts.taken;
     g_session = &s;
-    const bool ticking = coop::puppet_hold::StartHandle(slot);
-    Tell(s, slot, h.eid, true);
     UE_LOGI("erie_carry: HOST slot %u carries the Erie's drag eid %u (the handle ticks: %d)", static_cast<unsigned>(slot),
             h.eid, ticking ? 1 : 0);
     return true;
@@ -145,6 +166,7 @@ bool OnThrowIntent(uint8_t slot, uint32_t eid, uint8_t mode, const ue_wrap::FVec
 }
 
 void Tick(N::Session& s) {
+    if (g_owed) TellOwed(s);
     if (!g_held) return;
     void* const local = coop::players::Registry::Get().Local();
     for (uint8_t slot = 1; slot < N::kMaxPeers; ++slot) {
@@ -164,14 +186,25 @@ void Tick(N::Session& s) {
             End(s, slot, g_counts.gone, "the host's own hand took it");
             continue;
         }
+        if (!PG::Grips(rp->GetActor(), h.drag.Get())) {   // another grab took the puppet's hand over
+            End(s, slot, g_counts.gone, "the puppet's hand no longer grips it");
+            continue;
+        }
         ue_wrap::FVector at{};
         if (!ER::Is(ER::Red::NoHold)) coop::puppet_hold::Steer(*rp, h.turn, at);
     }
 }
 
 void OnPeerLeft(uint8_t slot) {
-    if (InRoster(slot) && g_holds[slot].eid && g_session) End(*g_session, slot, g_counts.holderGone, "the carrier left");
+    if (!InRoster(slot)) return;
+    if (g_holds[slot].eid && g_session) End(*g_session, slot, g_counts.holderGone, "the carrier left");
+    if (g_owedOff[slot]) {   // nobody left to tell
+        g_owedOff[slot] = 0;
+        --g_owed;
+    }
 }
+
+bool Carries(uint8_t slot) { return InRoster(slot) && g_holds[slot].eid; }
 
 uint32_t CarriedEid() { return g_carried; }
 
@@ -188,15 +221,13 @@ void OnCarry(const N::ErieCarryPayload& p) {
 
 bool OnUsePress(N::Session& s) {
     if (!g_carried) return false;
-    if (!g_asked) coop::trash_channel::SendThrowIntent(s, g_carried, N::throw_mode::kRelease, ue_wrap::FVector{});
-    g_asked = true;
+    if (!g_asked) g_asked = coop::trash_channel::SendThrowIntent(s, g_carried, N::throw_mode::kRelease, ue_wrap::FVector{});
     return true;
 }
 
 bool OnFirePress(N::Session& s, const ue_wrap::FVector& camFwd) {
     if (!g_carried) return false;
-    if (!g_asked) coop::trash_channel::SendThrowIntent(s, g_carried, N::throw_mode::kHardThrow, camFwd);
-    g_asked = true;
+    if (!g_asked) g_asked = coop::trash_channel::SendThrowIntent(s, g_carried, N::throw_mode::kHardThrow, camFwd);
     return true;
 }
 
@@ -205,6 +236,8 @@ void OnDisconnect() {
         if (g_holds[slot].eid) Release(slot, g_holds[slot]);   // the host's drag falls and lands
     for (Hold& h : g_holds) h = Hold{};
     g_held = 0;
+    for (uint32_t& eid : g_owedOff) eid = 0;
+    g_owed = 0;
     g_carried = 0;
     g_asked = false;
     g_session = nullptr;
