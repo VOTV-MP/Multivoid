@@ -272,6 +272,7 @@ docs/**
 !docs/base-computer.md
 !docs/deployables.md
 !docs/fuel-machines.md
+!docs/furfur.md
 !docs/events-and-weather.md
 !docs/story-scenes.md
 !docs/world-sounds.md

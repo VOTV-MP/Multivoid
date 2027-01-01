@@ -73,6 +73,7 @@ messages, the late-join answer, the known limits with their evidence, and the co
 | [deployables.md](deployables.md) | The tools that leave an actor behind: the grappling hook and rope, the owner's stream, the anchor handoff, the tie that lives on the host |
 | [piles.md](piles.md) | Trash piles: the host's id across pile and clump, the client's grab as an intent, the dispenser piles |
 | [npcs-and-kerfur.md](npcs-and-kerfur.md) | Host-owned characters, the creatures each peer owns, the killer wisp, the roaches, and the kerfur robot across its two forms |
+| [furfur.md](furfur.md) | The Furfur: the one player it haunts, its copy on every screen, the nightmare after it and the toilet at 03:33 |
 | [events-and-weather.md](events-and-weather.md) | The clock, the weather, who rolls, the story events and how a client sees one fire, the event actors, the pyramid, the alarm, emails and the task |
 | [story-scenes.md](story-scenes.md) | The fridge that knocks, the skeleton in the chair, the skull ritual, the blood skeleton, the steppers and the Rozital ship |
 | [world-sounds.md](world-sounds.md) | The sounds one player's game plays and the others hear: what a player's acts and the host's world play, the table they cross by, what the host judges |

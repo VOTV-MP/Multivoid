@@ -149,24 +149,6 @@ leaving one leaves nothing to restore.
 | rune places, arg places, Christmas tree, sugarcane grower, altar | the rock's overlap, the shrimps' check, the ring's begin play, the gifts, the boots and the two ticks refused | the level's own rolls over what every peer shares: the host rolls (`docs/events-and-weather.md`, "Who rolls") `[?]` |
 | spooker | `launch` refused | the prop that flies at a player: the host rolls it around one player it picks and streams what it pushes (`coop/world/spooker_sync`) `[?]` |
 
-### The Furfur
-
-The Furfur (`wendussy_C`) stalks one player from afar and fades once that player spots it. Its
-graph reads "the player" through player 0's camera, so the host chooses whom each one haunts,
-met at its first `move` or `appear`, and answers its camera reads with that player's body
-(`coop/creatures/served_player`, the camera seam). The natural one picks a random player each time
-it hides. A wend skull's ten haunt its burner: the client whose light the host ran on it, the
-player whose press started its microwave, the player dragging or holding it, or the client whose
-release last put it down; the nearest player when none is known. The one a toilet bears at 03:33 is its
-own player's `[?]`: the host's haunts the host, and a client's runs on that client alone. The host does not draw a Furfur
-that haunts a client; it tells that client alone when it shows or vanishes, and the client's copy
-shows and fades. A client's copy never runs its own `move` or `appear`, and neither does the Furfur the map
-places in every game (the host's crosses as a copy). Its own sight test still
-runs: the copy fades and the client asks the host by the copy's id, and the host's judge (the
-sender alive, the Furfur haunting it, shown and within 300 m of its body) runs the Furfur's own
-`disappear`, whose bones and totem cross (`coop/creatures/furfur_haunt`, `furfur_sight`). `[V]` the
-`furfur_drill` arms.
-
 ### The killer wisp
 
 The host's killer wisp always grabs and kills the host's own body: its verbs address the main
@@ -514,7 +496,6 @@ without the break's sound and dust on a client. `[V]`
 | the horde's saucer | the host | its steps sent; each player's own hints, heal and cure |
 | the Easter event | the host | its bunnies mirrored, its steps sent; a client's talk and egg asked |
 | the roach infestation | the host | a paged snapshot; a client's stomp is an intent |
-| which player a Furfur haunts, its showing and vanishing | the host | told to the haunted client alone; a client's sighting is a request |
 | the kerfur's identity across forms | the host | one id, rebound in place, one transition signal |
 | the kerfur's conversions and commands | the host | a client's verb is a request the host performs |
 | the colour of a coloured kerfur box and of the coloured Kerfus | the host | a client's pick is a request the host performs; the prop's state tells it |
@@ -535,7 +516,6 @@ without the break's sound and dust on a client. `[V]`
 | `DingusReport` | a client to the host | the save key of a dingus the client's own `touch` found; the host judges the sender and the key |
 | `DingusFound` | the host to all and to a joiner | a dingus's save key: it is found, so each peer marks its copies under it |
 | `KerfurDressState`, `KerfurDressIntent` | the host to all; a client to the host | an Omega's whole outfit (up to eight rows), with a flag for a pat to show; a client's pat (the put-on and take-off ride `PropActRequest`) |
-| `FurfurSeen`, `FurfurState` | a client to the host; the host to one client | a copy of a Furfur this client spotted, by its id; a Furfur that haunts that client shows at a place or vanishes |
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a command (busy, gone, murderous, out of reach, queue full, not an Omega, unavailable) or its wait for a body of the sender, as an enum the client words itself |
 | `ErieCarry` | the host to the carrier | the element id of the Erie's drag in its puppet's hand, and whether the hold began or ended |
 | `CreatureShow` | the host to all and to a joiner | a parked creature's id and one show of it: a sound or an effect at a place, a montage, an audio component's play or stop, a particle burst, a look `[V]`; an effect on a component, a sound heard everywhere, a particle's stop `[?]` |
@@ -548,14 +528,11 @@ and pose after the load tail settles; a kerfur turned on during the window arriv
 whose spawn names the off-prop to retire. The roach infestation is re-sent as pages. A stalker
 that another peer owns keeps announcing itself, so a joiner picks it up on its next keepalive. A
 wisp in flight is transient and owes nothing. Every Omega's outfit is sent to the joiner at its ready edge.
-A joiner's copies of the Furfur stay hidden, since no copy runs its own `move` or `appear`, until the host shows one that
-haunts it; a showing that lands before its copy is held until the copy resolves.
 A creature's running montage, looping sound and look are read from it and sent to the joiner behind its
 spawn; on his side they wait for the mirror's bind, and a montage goes on from where the host's has come
 to `[V]` (`show_drill`). What an Omega holds is one of its looks, shown once both the copy and the prop's mirror
 are bound `[?]`. The Easter event's bunnies, eggs and gifts reach a joiner as world actors and props, then where the bunny
 stands with its eggs and whether an eaten egg hid it; one who joins during the launch sees the bunny when it is born `[RD]`.
-
 ## Known limits
 
 | Limit | Evidence |
@@ -598,7 +575,6 @@ stands with its eggs and whether an eaten egg hid it; one who joins during the l
 | the shrimp ritual's spawner | `coop/world/argy_spawner`, `coop/creatures/served_player` (its nearest record); `coop/dev/argy_drill` |
 | Wolfgang | `coop/creatures/npc_mirror_families` (its row); `coop/dev/wolfgang_drill` |
 | the horde's saucer | `coop/world/alien_dropper_sync`; `ue_wrap/actors/alien_dropper`; `coop/dev/dropper_drill`, `coop/dev/dropper_red` |
-| the Furfur | `coop/creatures/furfur_haunt`, `coop/creatures/furfur_sight`, `ue_wrap/actors/furfur`; `coop/dev/furfur_drill` |
 | the dingus | `coop/props/dingus_sync` with `dingus_judge`; `ue_wrap/actors/dingus` |
 | the kerfus | `coop/creatures/kerfus_lanes` with `kerfus_brain`, `kerfus_state`, `kerfus_intent` and `kerfus_follow`; `ue_wrap/actors/kerfus` |
 | tests | `harness/autotest/autotest_kwisp_probe.cpp`, `harness/autotest/autotest_wisplane.cpp`, `coop/dev/wisp_drill` (the coloured wisps' copies and touches, both peers, `wisp_drill`), `coop/dev/kerfur_convert_drill` (an Omega, gamer or coloured kerfur turned off and on by a client and by the host, or by a host alone), `coop/dev/kerfur_colour_drill` (a guest sees the host's coloured kerfur and Omega: brain off, colour, looks, rejoin and end, `kerfur_colour_drill`, red arms `omega_red`) `[V]` and, as `=held`, what a kerfur holds on both peers, and as `=strike` a guest's blow at an Omega `[?]`, `coop/dev/kerfur_serve_drill` (a client's commands to the Omega run for that client), `coop/dev/kerfus_drill` (a kerfus a client turns on follows it), `coop/dev/kdress_drill` (an Omega's outfit and pat: put-on, take-off, pat, born and join), `coop/dev/hostile_drill_kdress` (forged Omega outfit asks and pats) and `coop/dev/births_drill` (who bears a creature, on the host and on a guest, both peers, `births_drill`) |

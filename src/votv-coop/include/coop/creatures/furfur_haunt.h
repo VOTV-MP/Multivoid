@@ -6,7 +6,8 @@
 // skull's ten haunt its burner: the client whose light the host ran on it, the player whose press started the microwave
 // it burned in, the player holding or dragging it, or the client whose release last put it down; the nearest living
 // player when none is known. The natural one haunts a random living player who is awake, chosen again each time it hides,
-// and at a `move` when its player sleeps.
+// and at a `move` when its player sleeps. A guest's toilet bears its own with the sitter haunted
+// (coop/creatures/furfur_toilet); the nightmare after a guest's is coop/creatures/furfur_dream's.
 //
 // A showing that haunts a guest is ended by that guest's sight alone (coop/creatures/furfur_gaze). The host sends every
 // world-ready client each showing and vanishing (FurfurState), and a joiner the ones that show; each copy is shown or
