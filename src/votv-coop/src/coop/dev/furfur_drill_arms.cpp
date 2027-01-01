@@ -27,13 +27,19 @@ namespace SP = coop::served_player;
 constexpr const char* kWentFaced = "it went while guest 1 faced it";
 constexpr const char* kWentTurned = "it went when the host turned away with the cover line whole";
 
-// radius.X past the host's own distance, so that only the host's view keeps a Furfur that haunts it.
-bool RaisePastHost(void* f) {
+// How far the host stands from it.
+bool FromHost(void* f, float& cm) {
     ue_wrap::FVector who{}, where{};
     if (!PlayerAt(0, who) || !ue_wrap::engine::TryGetActorLocation(f, where)) return false;
     const float dx = who.X - where.X, dy = who.Y - where.Y, dz = who.Z - where.Z;
-    const float past = std::sqrt(dx * dx + dy * dy + dz * dz) + 1000.f;
-    return Reach(f, past, (std::max)(past + 500.f, kRadiusFar));
+    cm = std::sqrt(dx * dx + dy * dy + dz * dz);
+    return true;
+}
+
+// radius.X past the host's own distance, so that only the host's view keeps a Furfur that haunts it.
+bool RaisePastHost(void* f) {
+    float d = 0.f;
+    return FromHost(f, d) && Reach(f, d + 1000.f, (std::max)(d + 1500.f, kRadiusFar));
 }
 
 // The own arm's showing went before its timer was written: the same steps again.
@@ -42,7 +48,7 @@ void OwnAgain(Host& h) {
         Invalid("the host's showing ended %d times before its timer was written", h.retakes);
         return;
     }
-    F::SetRadius(Furfur(h), h.radius);
+    if (!LetMove(h, 0)) { Invalid("the drill's Furfur could not be put back beside the host"); return; }
     h.appears0 = View(h).appears;
     Next(h, 2);
 }
@@ -55,7 +61,7 @@ void SeenArm(Host& h) {
     uint32_t got = 0;
     switch (h.step) {
     case 0:
-        if (Hellos(1) == 0) { Late(h, "guest 1's world", kBootMs); return; }
+        if (!Here(1)) { Late(h, "guest 1's world", kBootMs); return; }
         Order(h, Cmd::Base, 1);
         Next(h, 1);
         return;
@@ -166,7 +172,8 @@ void SeenArm(Host& h) {
             } else Late(h, "guest 1's answer that it turned away");
             return;
         }
-        if (replied && !h.flag) {
+        bool lastSeen = true;  // the view is remembered a moment: only from its first false answer does it count
+        if (replied && !h.flag && Answers(h, &lastSeen) > 0 && !lastSeen) {
             h.flag = true;
             h.answers0 = Answers(h);
         }
@@ -194,7 +201,7 @@ void OwnArm(Host& h) {
     }
     switch (h.step) {
     case 0:
-        if (Hellos(1) == 0) { Late(h, "guest 1's world", kBootMs); return; }
+        if (!Here(1)) { Late(h, "guest 1's world", kBootMs); return; }
         Order(h, Cmd::Base, 1);
         Next(h, 1);
         return;
@@ -263,7 +270,7 @@ void LastArm(Host& h) {
     }
     switch (h.step) {
     case 0:
-        if (Hellos(1) == 0) { Late(h, "guest 1's world", kBootMs); return; }
+        if (!Here(1)) { Late(h, "guest 1's world", kBootMs); return; }
         Next(h, 1);
         return;
     case 1:
@@ -274,26 +281,47 @@ void LastArm(Host& h) {
         if (r < 0) Retake(h, kWentFaced, 1);
         else if (r == 0) Late(h, "30 `sens` answers with guest 1 facing it");
         else {
+            // radius.X below the host's distance: after the leave the camera read is the host's, past it, so the
+            // graph keeps the showing and only letting go ends it.
+            float d = 0.f;
+            if (!FromHost(f, d) || !Reach(f, d * 0.5f, kRadiusFar)) {
+                Invalid("its radius could not be drawn in");
+                return;
+            }
             h.dreamers0 = CountDreamers();
             h.vanishes0 = View(h).vanishes;
+            h.count0 = View(h).letGos;
+            h.flag = false;
             TurnAway(f);
             if (!Kick(1)) { Invalid("guest 1 could not be made to leave"); return; }
             Next(h, 3);
         }
         return;
     }
-    case 3:
+    case 3: {
         TurnAway(f);
-        if (View(h).vanishes == h.vanishes0) { Late(h, "its end by the graph once guest 1 left"); return; }
-        Next(h, 4);
+        const auto v = View(h);
+        if (v.vanishes > h.vanishes0) {
+            if (v.letGos == h.count0) Invalid("its own cover line ended it: letting go was not tried");
+            else Next(h, 4);
+            return;
+        }
+        ue_wrap::FVector who{};
+        if (!h.flag && !PlayerAt(1, who)) {  // the leave is here: its `sens` answers count from now
+            h.flag = true;
+            h.answers0 = Answers(h);
+        }
+        if (h.flag && Answers(h) >= h.answers0 + 2 * kKeeps) Fail("guest 1 left and its showing runs on");
+        else Late(h, "its end by the graph once guest 1 left");
         return;
+    }
     case 4: {
         TurnAway(f);
         if (h.ticks < 30) return;
         const auto v = View(h);
         if (v.vanishes != h.vanishes0 + 1) { Fail("%u `disappear`s for one leave", v.vanishes - h.vanishes0); return; }
         if (CountDreamers() > h.dreamers0) { Fail("a dreamer was born of a showing whose player left"); return; }
-        F::SetRadius(f, h.radius);
+        if (!LetMove(h, 0)) { Invalid("the drill's Furfur could not be put back beside the host"); return; }
         h.appears0 = v.appears;
         Next(h, 5);
         return;

@@ -25,10 +25,10 @@ enum class Cmd : uint8_t {
     Hello,
     Base,      // note its counts of dreamers, bones and vanishings
     Face,      // turn to the shown Furfur and keep facing it; answers once its own copy reads rendered
-    NearLook,  // walk near, face, then: 1 its copy's eyes are on guest 1, 0 on its own player, 2 no copy shows
+    NearLook,  // walk near, face, then: 1 its copy's eyes are on guest 1, 0 on its own, 2 told none, 3 cannot judge
     Away,      // turn its back; answers once its copy no longer reads rendered
     Dream,     // 1 when its next nightmare is the Furfur's
-    Copy,      // 1 once a copy shows, 2 when none does
+    Copy,      // 1 once a copy shows, 2 told none, 3 told and not drawn
     Kill,      // die by the game's own kill; answers once it lives again
     Skull,     // take a wend skull into its hand and let it go
     Watch,     // count the Furfurs that show at the toilet
@@ -44,6 +44,7 @@ inline constexpr uint64_t kBootMs = 300000;  // and a wait on a peer's boot, aft
 inline constexpr int kKeeps = 30;            // `sens` answers in one showing for "it keeps"
 inline constexpr int kRetakes = 3;           // a showing its own cover line ended is taken again
 inline constexpr float kRadiusNear = 1500.f, kRadiusFar = 2300.f;  // its `radius`, X and Y, for the stand
+inline constexpr float kMapHalfCm = 70000.f;  // the half side of the box its `move` starts from
 
 Arm TheArm();
 const char* ArmName(Arm arm);

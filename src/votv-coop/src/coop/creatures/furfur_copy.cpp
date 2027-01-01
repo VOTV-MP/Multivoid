@@ -103,7 +103,8 @@ bool RefusesOwn(void* furfur, bool appear) {
 }
 
 void OnState(const N::FurfurStatePayload& p) {
-    if (!p.shown) g_told = DevStates{g_told.vanishes + 1, p.slot, p.seen != 0};
+    if (p.shown) ++g_told.shows;
+    else g_told = DevStates{g_told.shows, g_told.vanishes + 1, p.slot, p.seen != 0};
     // The nightmare is the haunted player's alone, and rests on the word, not on the copy.
     if (!p.shown && p.seen && p.slot == coop::players::Registry::Get().LocalPeerId())
         coop::furfur_dream::Note(ue_wrap::FVector{p.x, p.y, p.z});

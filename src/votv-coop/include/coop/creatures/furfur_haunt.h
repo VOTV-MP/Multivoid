@@ -54,6 +54,7 @@ struct DevView {
     uint32_t appears = 0;   // its `appear` calls
     uint32_t vanishes = 0;  // its `disappear` calls
     bool lastSeen = false;  // what the last vanishing's state said
+    uint32_t letGos = 0;    // the ticks its timer was run out for a player who cannot be served
 };
 bool DevRead(void* furfur, DevView& out);
 

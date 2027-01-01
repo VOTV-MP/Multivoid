@@ -16,6 +16,7 @@ Red Read() {
         {"gaze_off", Red::GazeOff},       {"dream_all", Red::DreamAll},     {"dream_row_off", Red::DreamRowOff},
         {"haunt_off", Red::HauntOff},     {"state_one", Red::StateOne},     {"look_off", Red::LookOff},
         {"toilet_own", Red::ToiletOwn},   {"toilet_hour_off", Red::ToiletHourOff}, {"burner_off", Red::BurnerOff},
+        {"letgo_off", Red::LetGoOff},
     };
     const std::string v = coop::config::ResolveEnum(::coop::config_registry::rows::furfur_red);
     for (const auto& a : kArms) {

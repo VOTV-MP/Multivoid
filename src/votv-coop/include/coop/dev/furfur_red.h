@@ -19,6 +19,7 @@ enum class Red : uint8_t {
     ToiletOwn,    // every peer: a guest's toilet bears its own Furfur
     ToiletHourOff,  // the host: a toilet ask is taken at any hour
     BurnerOff,    // the host: a wend skull's Furfurs haunt the player nearest it
+    LetGoOff,     // the host: a showing whose player is gone is not sent to its end
 };
 
 // Whether `red` is the arm set. The row is read once. Any thread.

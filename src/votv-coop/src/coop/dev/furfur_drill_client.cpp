@@ -37,8 +37,11 @@ namespace F = ue_wrap::furfur;
 namespace R = ue_wrap::reflection;
 namespace E = ue_wrap::engine;
 
-// An order follows the state it speaks of: what has not shown this long after it is not coming.
+// An order comes behind the state it speaks of, on the one ordered lane: a guest told no showing by then is told none.
+// One it was told that it has not drawn this long after says nothing of the lane.
 constexpr int kSettleTicks = 600;
+// A look's and a copy's answers: 1 as wanted, 0 the wrong player's eyes, and these.
+constexpr uint32_t kToldNone = 2, kCannotJudge = 3;
 
 struct Guest {
     bool hello = false;
@@ -74,14 +77,26 @@ float Apart(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+void CannotJudge(coop::net::Session& s, const char* why) {
+    Fact("the copy cannot be judged: %s", why);
+    Answer(s, kCannotJudge);
+}
+
+// The order's shown copy, answering for it when there is none to be had: told none, or told and never drawn.
+void* ShownCopy(coop::net::Session& s) {
+    const bool told = coop::furfur_copy::DevRead().shows > 0;
+    void* const f = told ? Target() : nullptr;
+    if (f || g.answered) return f;
+    if (!told) Answer(s, kToldNone);
+    else if (g.ticks > kSettleTicks) CannotJudge(s, "it was told it shows, and no copy is drawn");
+    return nullptr;
+}
+
 // Walk near, face, then judge whose the copy's eyes are.
 void NearLook(coop::net::Session& s) {
     if (g.phase == 0) {
-        void* const f = Target();
-        if (!f) {
-            if (g.ticks > kSettleTicks) Answer(s, 2);
-            return;
-        }
+        void* const f = ShownCopy(s);
+        if (!f) return;
         g.walk = WalkNear(f);
         g.phase = 1;
         g.ticks = 0;
@@ -95,11 +110,8 @@ void NearLook(coop::net::Session& s) {
         g.ticks = 0;
         return;
     }
-    void* const f = Target();
-    if (!f) {
-        if (g.ticks > kSettleTicks) Answer(s, 2);
-        return;
-    }
+    void* const f = ShownCopy(s);
+    if (!f) return;
     Face(f);
     if (g.answered || !Rendered(f)) return;
     coop::RemotePlayer* const one = coop::players::Registry::Get().Puppet(1);
@@ -108,13 +120,13 @@ void NearLook(coop::net::Session& s) {
     if (!body || !F::AnimLookAt(f, at) || !E::TryGetActorLocation(body, puppet)) return;
     const ue_wrap::FVector own = E::GetCameraLocation();
     if (Apart(own, puppet) < 300.f) {
-        if (g.ticks > kSettleTicks) Answer(s, 3);  // this player stands on guest 1: the two cannot be told apart
+        if (g.ticks > kSettleTicks) CannotJudge(s, "this player stands on guest 1");
         return;
     }
     const float onOne = Apart(at, puppet), onOwn = Apart(at, own);
     if (onOne < 200.f) Answer(s, 1);
     else if (onOwn < 200.f) Answer(s, 0);
-    else if (g.ticks > kSettleTicks) Answer(s, 3);
+    else if (g.ticks > kSettleTicks) CannotJudge(s, "its eyes are on neither player");
 }
 
 void Kill(coop::net::Session& s) {
@@ -220,8 +232,7 @@ void Run(coop::net::Session& s) {
         if (g.ticks > 10) Answer(s, coop::furfur_dream::TakeDream() ? 1 : 0);
         break;
     case Cmd::Copy:
-        if (Target()) Answer(s, 1);
-        else if (g.ticks > kSettleTicks) Answer(s, 2);
+        if (ShownCopy(s)) Answer(s, 1);
         break;
     case Cmd::Kill:
         Kill(s);

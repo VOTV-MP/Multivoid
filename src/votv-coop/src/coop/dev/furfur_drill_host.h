@@ -17,7 +17,8 @@ struct Host {
     uint64_t since = 0;  // when it began
     ue_wrap::CachedObjRef f;  // the drill's Furfur
     ue_wrap::FVector radius{};  // its radius while it may move
-    int setup = 0, retakes = 0, hidden = 0;
+    int setup = 0, retakes = 0;
+    ue_wrap::FVector stand{};  // where a guest was put
     uint32_t appears0 = 0, vanishes0 = 0, answers0 = 0;
     int dreamers0 = 0, bones0 = 0;
     uint32_t count0 = 0, count1 = 0;  // an arm's own baselines
@@ -34,6 +35,8 @@ void Order(Host& h, Cmd cmd, int slot);
 // The answer to the newest order to `slot`, once it is in.
 bool Answered(int slot, uint32_t& value);
 int Hellos(int slot);
+// The guest said that its world is ready, and its body stands here: the host bears the body some seconds after the word.
+bool Here(int slot);
 
 void* Furfur(const Host& h);
 coop::furfur_haunt::DevView View(const Host& h);
@@ -41,6 +44,9 @@ coop::furfur_haunt::DevView View(const Host& h);
 void Quiet(const Host& h);
 // The game's own Furfur, born beside `slot`'s player with the stand's chance, radius and delay.
 bool Spawn(Host& h, int slot);
+// After a showing: its radius as it was born with, and it put back beside `slot`'s player, from where its `move` may place
+// it again. A place it took past the map's box would hold it there for good.
+bool LetMove(Host& h, int slot);
 bool PlayerAt(int slot, ue_wrap::FVector& out);
 // The `sens` answers of its current showing, and whether the last said seen.
 uint32_t Answers(const Host& h, bool* last = nullptr);

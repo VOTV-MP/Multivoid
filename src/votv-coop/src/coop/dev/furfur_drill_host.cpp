@@ -11,7 +11,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/player/roster_ledger.h"
-#include "coop/session/net_pump.h"
+#include "coop/session/host_world_settle.h"
 
 #include "ue_wrap/actors/furfur.h"
 #include "ue_wrap/core/object_index.h"
@@ -106,12 +106,30 @@ bool PlayerAt(int slot, ue_wrap::FVector& out) {
     return rp && rp->GetActor() && E::TryGetActorLocation(rp->GetActor(), out);
 }
 
+bool Here(int slot) {
+    ue_wrap::FVector at{};
+    return Hellos(slot) > 0 && PlayerAt(slot, at);
+}
+
+// Where its `move` may begin beside `slot`'s player: `move` asks of the place it stands at, not of the one it has found, that
+// it is farther than radius.X from the player and within 700 m of the map's middle on each axis.
+static bool Beside(int slot, ue_wrap::FVector& at) {
+    if (!PlayerAt(slot, at)) return false;
+    at.X += at.X > 0.f ? -(kRadiusNear + 500.f) : kRadiusNear + 500.f;
+    return std::fabs(at.X) < kMapHalfCm && std::fabs(at.Y) < kMapHalfCm;
+}
+
+bool LetMove(Host& h, int slot) {
+    void* const f = h.f.Get();
+    ue_wrap::FVector at{};
+    if (!f || !F::SetRadius(f, h.radius)) return false;
+    return View(h).shown || (Beside(slot, at) && E::SetActorLocation(f, at));
+}
+
 bool Spawn(Host& h, int slot) {
     void* const cls = ue_wrap::object_index::ClassByName(L"wendussy_C");
     ue_wrap::FVector at{};
-    if (!cls || !F::EnsureResolved() || !PlayerAt(slot, at)) return false;
-    // Farther than radius.X from the player, so that its first `move` may place it.
-    at.X += kRadiusNear + 500.f;
+    if (!cls || !F::EnsureResolved() || !Beside(slot, at)) return false;
     void* const f = E::BeginDeferredSpawn(cls, at, ue_wrap::FRotator{}, 0);
     if (!f || !F::Tune(f, 1.f, 1.f, kMaxTimer) || !Reach(f, kRadiusNear, kRadiusFar) || !F::Radius(f, h.radius) ||
         !E::FinishDeferredSpawn(f, at, ue_wrap::FRotator{}))
@@ -146,7 +164,10 @@ bool Setup(Host& h, int slot, bool hostFaces) {
             else Quiet(h);
             return false;
         }
-        F::SetRadius(f, h.radius);
+        if (!LetMove(h, slot)) {
+            Invalid("the drill's Furfur could not be put back beside slot %d", slot);
+            return false;
+        }
         h.appears0 = View(h).appears;
         coop::furfur_haunt::DevHaunt(f, static_cast<uint8_t>(slot));
         h.setup = 1;
@@ -156,6 +177,10 @@ bool Setup(Host& h, int slot, bool hostFaces) {
     case 1: {
         const auto v = View(h);
         if (v.appears > h.appears0 && v.shown) {
+            if (v.slot != slot) {
+                Fail("it haunts slot %u, not slot %d that was asked", v.slot, slot);
+                return false;
+            }
             Order(h, Cmd::Face, slot);
             h.setup = 2;
             h.since = Now();
@@ -228,7 +253,7 @@ void HostTick(coop::net::Session& s) {
         }
         return;
     }
-    if (!coop::net_pump::HasAnnouncedWorldReady()) return;
+    if (!coop::host_world_settle::Settled()) return;   // a host announces no world: the word is a guest's
     g_host.s = &s;
     if (!g_host.since) g_host.since = Now();
     ++g_host.ticks;

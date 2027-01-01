@@ -32,8 +32,10 @@ void OnMirrorEnded(uint32_t eid);
 // Session end: everything waiting goes.
 void OnDisconnect();
 
-// For the drill: the vanishings the host has told this guest, and the last one's haunted slot and sight.
+// For the drill: the showings and vanishings the host has told this guest, and the last vanishing's haunted slot and
+// sight.
 struct DevStates {
+    uint32_t shows = 0;
     uint32_t vanishes = 0;
     uint8_t slot = 0;
     bool seen = false;

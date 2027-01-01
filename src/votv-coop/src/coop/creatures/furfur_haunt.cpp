@@ -83,6 +83,7 @@ struct Haunt {
     bool toldUnserved = false;
     uint32_t appears = 0, vanishes = 0;  // its calls, and the last vanishing's sight: the drill's reads
     bool lastSeen = false;
+    uint32_t letGos = 0;  // LetGo's ticks on it: the drill's read
 };
 std::unordered_map<void*, Haunt> g_haunts;
 
@@ -415,7 +416,9 @@ void LetGo() {
     for (auto& [f, h] : g_haunts) {
         if (!h.shown || !h.furfur.Alive()) continue;
         const bool unserved = h.slot != 0 && (Dead(h.slot) || !BodyOf(h.slot) || SP::ServedSlot(f) != h.slot);
-        if (h.gone || unserved) F::EndShowing(f);
+        if (!(h.gone || unserved) || Red(RD::Red::LetGoOff)) continue;
+        ++h.letGos;
+        F::EndShowing(f);
     }
 }
 
@@ -511,7 +514,7 @@ bool DevRead(void* furfur, DevView& out) {
     const auto it = g_haunts.find(furfur);
     if (it == g_haunts.end() || !it->second.furfur.Is(furfur)) return false;
     const Haunt& h = it->second;
-    out = DevView{h.slot, h.shown, h.appears, h.vanishes, h.lastSeen};
+    out = DevView{h.slot, h.shown, h.appears, h.vanishes, h.lastSeen, h.letGos};
     return true;
 }
 

@@ -17,20 +17,14 @@ constexpr const char* kWentGuest2 = "it went when guest 2 turned away";
 bool JudgeGuest2(Host& h) {
     uint32_t got = 0;
     if (h.ticks == 1) Order(h, Cmd::NearLook, 2);
-    if (View(h).vanishes > h.vanishes0 && !Answered(2, got)) {
-        bool lastSeen = false;
-        if (Answers(h, &lastSeen) > 0 && lastSeen) {
-            Retake(h, kWentFaced, 1);
-            return false;
-        }
-    }
     if (!Answered(2, got)) {
-        Late(h, "guest 2's look at its copy", 2 * kBoundMs);
+        if (View(h).vanishes > h.vanishes0) Retake(h, kWentFaced, 1);
+        else Late(h, "guest 2's look at its copy", 2 * kBoundMs);
         return false;
     }
     if (got == 0) Fail("the animation looks at guest 2's own player");
     else if (got == 2) Fail("guest 2's copy is not shown");
-    else if (got != 1) Invalid("guest 2 stands too near guest 1 to tell whose eyes the copy's are");
+    else if (got != 1) Invalid("guest 2 could not judge its copy (its log says why)");
     else return true;
     return false;
 }
@@ -46,7 +40,7 @@ void EveryArm(Host& h) {
     }
     switch (h.step) {
     case 0:
-        if (Hellos(1) == 0 || Hellos(2) == 0) { Late(h, "both guests' worlds", kBootMs); return; }
+        if (!Here(1) || !Here(2)) { Late(h, "both guests' worlds", kBootMs); return; }
         Next(h, 1);
         return;
     case 1:
@@ -72,9 +66,10 @@ void EveryArm(Host& h) {
         return;
     }
     case 5:
-        if (static_cast<uint32_t>(Hellos(2)) <= h.count0) { Late(h, "guest 2's rejoin", kBootMs); return; }
+        if (static_cast<uint32_t>(Hellos(2)) <= h.count0 || !Here(2)) { Late(h, "guest 2's rejoin", kBootMs); return; }
         h.setup = 0;
         if (View(h).shown) {
+            h.vanishes0 = View(h).vanishes;  // one that ended and stood again while guest 2 was away
             Order(h, Cmd::Copy, 2);
             Next(h, 7);
         } else {
@@ -89,14 +84,12 @@ void EveryArm(Host& h) {
         return;
     case 7:
         if (!Answered(2, got)) {
-            bool lastSeen = false;
-            if (View(h).vanishes > h.vanishes0 && Answers(h, &lastSeen) > 0 && lastSeen) {
-                h.setup = 0;
-                Next(h, 6);
-            } else Late(h, "guest 2's copy after its rejoin");
+            if (View(h).vanishes > h.vanishes0) Retake(h, kWentFaced, 6);
+            else Late(h, "guest 2's copy after its rejoin");
             return;
         }
-        if (got != 1) { Fail("guest 2's copy did not show after its rejoin"); return; }
+        if (got == 2) { Fail("guest 2's copy did not show after its rejoin"); return; }
+        if (got != 1) { Invalid("guest 2 was told it shows after its rejoin and drew no copy"); return; }
         h.vanishes0 = View(h).vanishes;
         Order(h, Cmd::Kill, 1);
         Next(h, 8);
@@ -116,24 +109,20 @@ void EveryArm(Host& h) {
         return;
     }
     case 10:
-        if (Setup(h, 1, false)) Next(h, 11);
-        return;
-    case 11: {
-        const int r = Keeps(h);
-        if (r < 0) { Retake(h, kWentFaced, 10); return; }
-        if (r == 0) { Late(h, "30 `sens` answers with guest 1 facing it"); return; }
+        // A revived guest stands in the base's bedroom with walls about it: shown to them is all that their leave needs.
+        if (Setup(h, 1, false) || h.setup < 2) return;
+        h.setup = 0;
         h.vanishes0 = View(h).vanishes;
         if (!Kick(1)) { Invalid("guest 1 could not be made to leave"); return; }
+        Next(h, 11);
+        return;
+    case 11:
+        if (View(h).vanishes == h.vanishes0) { Late(h, "its end once guest 1 left"); return; }
+        if (!LetMove(h, 2)) { Invalid("the drill's Furfur could not be put back beside guest 2"); return; }
+        h.appears0 = View(h).appears;
         Next(h, 12);
         return;
-    }
-    case 12:
-        if (View(h).vanishes == h.vanishes0) { Late(h, "its end once guest 1 left"); return; }
-        F::SetRadius(f, h.radius);
-        h.appears0 = View(h).appears;
-        Next(h, 13);
-        return;
-    case 13: {
+    case 12: {
         const auto v = View(h);
         if (v.appears <= h.appears0 || !v.shown) { Late(h, "its next showing"); return; }
         if (v.slot == 1) Fail("the next one haunts the player who left");
