@@ -34,8 +34,12 @@ void SayListedOnHost(const wchar_t* cls);
 // with damage past any crowbar's so the host's ceiling decides it. False when the call did not run. Game thread only.
 bool SwingAt(void* target, const ue_wrap::FVector& at);
 
-// The fire key's press as the input system delivers it: the player's own handler throws what it holds (traceThrow,
-// throwShit, thrown, dropGrabObject). False when the handler did not run. Game thread only.
+// The fire key's press as the input system delivers it: the player's own handler throws what it grips (traceThrow,
+// throwShit, thrown, dropGrabObject), and with an item in the hand and nothing in reach uses it, as a gun's shot. False
+// when the handler did not run. Game thread only.
 bool PressFire(void* player);
+
+// The fire key's release, which ends a held use: an automatic gun stops. False when the handler did not run.
+bool ReleaseFire(void* player);
 
 }  // namespace coop::dev::drill_hand

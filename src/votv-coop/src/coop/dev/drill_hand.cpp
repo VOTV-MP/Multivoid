@@ -39,12 +39,20 @@ bool SwingAt(void* target, const ue_wrap::FVector& at) {
            ue_wrap::Call(target, f);
 }
 
-bool PressFire(void* player) {
+namespace {
+
+bool FireKey(void* player, const wchar_t* handler) {
     namespace R = ue_wrap::reflection;
-    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(player), ue_wrap::profile::name::MainPlayerFireInputEventFn58);
+    void* const fn = R::FindDispatchFunctionCached(R::ClassOf(player), handler);
     if (!fn) return false;
     ue_wrap::ParamFrame f(fn);
     return f.valid() && ue_wrap::Call(player, f);
 }
+
+}  // namespace
+
+bool PressFire(void* player) { return FireKey(player, ue_wrap::profile::name::MainPlayerFireInputEventFn58); }
+
+bool ReleaseFire(void* player) { return FireKey(player, ue_wrap::profile::name::MainPlayerFireInputEventFn59); }
 
 }  // namespace coop::dev::drill_hand

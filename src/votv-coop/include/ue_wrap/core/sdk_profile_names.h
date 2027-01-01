@@ -507,6 +507,7 @@ inline constexpr const wchar_t* MainPlayerUseInputEventFn    = L"InpActEvt_use_K
 // separate from use/E. Two handlers (_58 press, _59 release); the client registers both and gates
 // on ClientCarryEid so only the edge that finds a live carry acts.
 inline constexpr const wchar_t* MainPlayerFireInputEventFn58 = L"InpActEvt_fire_K2Node_InputActionEvent_58";
+inline constexpr const wchar_t* MainPlayerFireInputEventFn59 = L"InpActEvt_fire_K2Node_InputActionEvent_59";
 // ULightComponent::SetIntensity(float) (Engine.hpp:13551), inherited by USpotLightComponent: the
 // receiver mirrors the sender's intensity on the puppet's light_R with it (the BP toggles
 // Intensity, not bVisible); it marks the render state dirty, which a direct field write does not.
