@@ -26,11 +26,13 @@ CFG_STRING(sound_drill, "sound_drill", "dev", "off", "VOTVCOOP_SOUND_DRILL", fal
     "scrubs a grime decal: both clients must play its squelch. tool -- client 1 loads every held item's sound of the table "
     "and finds each at its own place, then saws the floor with a hacksaw: the host and client 2 must play the saw. body -- "
     "client 1 does the same for the body's sounds, then drowns for one breath. device -- client 1 does the same for the "
-    "devices' sounds, then strikes a crystal with a pickaxe. near -- client 1 finds the small sounds marked near, then "
+    "devices' sounds, then strikes a crystal with a pickaxe. "
+    "repair -- client 1 mends an ATV: the host and client 2 must play it. grill -- client 1 lights a grill, which the host "
+    "runs for it: the host and client 2 must play it at the grill. near -- client 1 finds the small sounds marked near, then "
     "sends a tick at its own place: the host must play it with the near falloff. far, hostworld, index -- client 1 sends "
     "the host a sound that is out of reach of its body, a church bell, a sound past the table: the host must refuse it for "
     "that reason and no peer may play it. The host says 'rig: VERDICT sound PASS', FAIL or INVALID, and each part ends on "
     "a [SOUND-DRILL] line. Red arms: sound_send_off (hit, knock, grime, tool, body, device), sound_table_red=tools (tool), "
-    "=body (body), =devices (device), =near on the host or =digest on client 1 (near), sound_judge_off (far, hostworld), "
+    "=body (body), =devices (device, repair, grill), =near on the host or =digest on client 1 (near), sound_judge_off (far, hostworld), "
     "sound_index_check_off (index).")
-CFG_WORDS(sound_drill, "off", "hit|knock|far|hostworld|index|grime|tool|near|body|device")
+CFG_WORDS(sound_drill, "off", "hit|knock|far|hostworld|index|grime|tool|near|body|device|repair|grill")

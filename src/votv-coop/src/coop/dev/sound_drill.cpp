@@ -39,9 +39,11 @@ using detail::kHead;
 
 constexpr const char* kTag = "sound";
 constexpr uint64_t kBoundMs = 120000;   // INVALID bound of a wait: an event that did not come
+constexpr uint64_t kArriveMs = 300000;  // the same for the other peers' arrival: client 2 loads a world after client 1 is in
 
 // The row's words, in the order of Arm.
-constexpr const char* kPartNames[] = {"hit", "knock", "far", "hostworld", "index", "grime", "tool", "near", "body", "device"};
+constexpr const char* kPartNames[] = {"hit", "knock", "far", "hostworld", "index", "grime", "tool", "near", "body", "device",
+                                      "repair", "grill"};
 
 // The parts of this launch, in the order the row writes them; none: the drill is off.
 const std::vector<Arm>& Parts() {
@@ -103,7 +105,10 @@ void End(RV::Outcome o, const char* fmt, ...) {
 }
 
 // The red a part stands for in a run of reds, as the row sound_table_red writes it.
-const char* RedName(Arm arm) { return arm == Arm::Tool ? "tools" : arm == Arm::Device ? "devices" : detail::PartName(arm); }
+const char* RedName(Arm arm) {
+    const bool device = arm == Arm::Device || arm == Arm::Repair || arm == Arm::Grill;
+    return arm == Arm::Tool ? "tools" : device ? "devices" : detail::PartName(arm);
+}
 
 // The run's parts, comma-joined; in a run of reds, the reds they stand for.
 std::string Names() {
@@ -165,9 +170,10 @@ bool PartEnded() {
 }
 
 bool Overdue() {
-    if (Now() - g_phaseAt <= kBoundMs) return false;
+    const uint64_t bound = g_go ? kBoundMs : kArriveMs;
+    if (Now() - g_phaseAt <= bound) return false;
     detail::Decide(RV::Outcome::Invalid, "%s: no event within %llu s on %s", g_phase,
-                   static_cast<unsigned long long>(kBoundMs / 1000), Who());
+                   static_cast<unsigned long long>(bound / 1000), Who());
     return true;
 }
 

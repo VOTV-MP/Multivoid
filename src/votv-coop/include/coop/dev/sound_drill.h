@@ -27,6 +27,11 @@
 
 namespace coop::net { class Session; }
 
+// The parts of a thing in the world that client 1 works on (sound_drill_devices.cpp):
+//   repair    Client 1, stood by an ATV, mends its own copy by toolboxFix: PASS as for hit (red sound_table_red=devices).
+//   grill     Client 1 lights a grill of the host's, which the host runs for it: PASS when the host and client 2 have played
+//             it at the grill; FAIL if client 1 is sent it too, or the host lit it and played none (red as for repair).
+
 namespace coop::dev::sound_drill {
 
 // Per frame. A latched read when the drill is off.

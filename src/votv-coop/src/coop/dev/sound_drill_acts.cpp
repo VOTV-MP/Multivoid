@@ -57,7 +57,7 @@ constexpr float kFarCm = 8000.f;        // the far part's place, from the sender
 // has been judged.
 constexpr int kHandSounds = 39;
 constexpr int kBodySounds = 6;
-constexpr int kDeviceSounds = 9;
+constexpr int kDeviceSounds = 15;
 
 int g_stage = 0;
 int g_tries = 0;
@@ -622,9 +622,14 @@ void BeginActs() {
     g_tries = 0;
     g_nextTryAt = 0;
     g_heardSaid = false;
+    BeginDevices();
 }
 
 void Act(N::Session& session, Arm arm, bool host, int slot) {
+    if ((arm == Arm::Repair || arm == Arm::Grill) && (host || slot == 1)) {
+        ActDevice(session, arm, host);
+        return;
+    }
     if (host) {
         HostAct(arm);
         return;
