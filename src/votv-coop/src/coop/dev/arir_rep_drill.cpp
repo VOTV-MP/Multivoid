@@ -10,12 +10,14 @@
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"
+#include "coop/player/players_registry.h"
 #include "coop/world/arir_rep_sync.h"
 #include "harness/autotest.h"  // IsClientRole
 #include "harness/autotest/peer_signal.h"
 #include "harness/session_runtime.h"
 #include "ue_wrap/actors/arir_follower.h"
 #include "ue_wrap/core/cached_obj_ref.h"
+#include "ue_wrap/core/reflection_props.h"  // armLength
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -41,6 +43,7 @@ constexpr wchar_t kFollowerPath[] = L"/Game/objects/npc/npc_arirFollower.npc_ari
 constexpr int   kDecideS = 10;     // the host's word on what was sent
 constexpr float kSame = 0.01f;
 constexpr float kBesideCm = 350.f;  // inside the swing's hearing, outside the Ariral's own reach for a player
+constexpr float kFloorArmCm = 400.f;  // past the camera's height, so a swing looking down meets the floor
 constexpr float kFarCm = 4000.f;
 constexpr int   kBurst = 16;
 constexpr int   kBurstMost = 12;    // the queue's eight, the burst's two, and what a second or two give back
@@ -53,38 +56,52 @@ float Value() {
 
 // ---- the guest ----
 
-// The fire key with the look turned away from the Ariral, so the swing strikes nothing. The answer is how many swings
-// this machine told the host.
+float* Arm() {
+    static ue_wrap::reflection::InstanceOffset s_arm{L"armLength"};
+    void* const me = coop::players::Registry::Get().Local();
+    const int32_t off = me ? s_arm.Of(me) : -1;
+    return off < 0 ? nullptr : reinterpret_cast<float*>(static_cast<uint8_t*>(me) + off);
+}
+
+// The fire key with the look straight down, so the swing strikes the floor and counts whatever the rule of extreme combat
+// says; the arm is lengthened for the one press, since a short tool would not reach the floor. The answer is how many
+// swings this machine told the host.
 std::string Swing() {
     TU::OnGT([] {
-        void* const copy = ST::MirrorOf(kFollower);
-        FVector at{};
         const FVector eye = ue_wrap::engine::GetCameraLocation();
-        if (copy && ue_wrap::engine::TryGetActorLocation(copy, at))
-            RD::AimAt({2.f * eye.X - at.X, 2.f * eye.Y - at.Y, eye.Z + 200.f});
+        RD::AimAt({eye.X + 1.f, eye.Y, eye.Z - 1000.f});
     });
     RD::Settle();
     uint32_t before = 0;
-    bool pressed = false;
+    float was = 0.f;
+    bool read = false, pressed = false;
     TU::OnGT([&] {
         TU::Heal();
         before = RS::Read().asked;
+        float* const arm = Arm();
+        if (!arm) return;
+        read = true;
+        was = *arm;
+        *arm = kFloorArmCm;
         pressed = RD::PressFire();
     });
+    if (!read) return Bad("the arm's length does not read");
     if (!pressed) return Bad("the fire key's handlers did not run");
     RD::Settle();
     uint32_t asked = 0;
-    TU::OnGT([&] { asked = RS::Read().asked - before; });
+    TU::OnGT([&] {
+        if (float* const arm = Arm()) *arm = was;
+        asked = RS::Read().asked - before;
+    });
     return Ok(std::to_string(asked));
 }
 
 std::string Forge(std::istringstream& in) {
     int n = 0, sent = 0;
-    N::AriralSwingAskPayload p{};
-    in >> n >> p.elementId;
+    in >> n;
     TU::OnGT([&] {
         for (int i = 0; i < n; ++i)
-            if (harness::session_runtime::Session().SendReliable(N::ReliableKind::AriralSwingAsk, &p, sizeof(p))) ++sent;
+            if (harness::session_runtime::Session().SendReliable(N::ReliableKind::AriralSwingAsk, nullptr, 0)) ++sent;
     });
     return n > 0 && sent == n ? Ok() : Bad("the asks were not all sent");
 }
@@ -206,10 +223,10 @@ bool LegSwing(std::string& facts) {
 }
 
 // `n` swings told past the guest's own, each run or refused.
-bool Judged(int n, uint32_t eid, RS::Counts& out) {
+bool Judged(int n, RS::Counts& out) {
     RS::Counts before, now;
     TU::OnGT([&] { before = RS::Read(); });
-    if (!RD::Cmd(TU::Text("forge %d %u", n, eid))) return false;
+    if (!RD::Cmd(TU::Text("forge %d", n))) return false;
     const auto done = [&] {
         now = RS::Read();
         return now.swings + now.refused - before.swings - before.refused >= static_cast<uint32_t>(n);
@@ -225,7 +242,7 @@ bool Judged(int n, uint32_t eid, RS::Counts& out) {
 
 bool Refused(uint32_t eid, std::string& facts) {
     RS::Counts c;
-    if (!eid || !Judged(1, eid, c)) return false;
+    if (!eid || !Judged(1, c)) return false;  // `eid`: the Ariral stands where the leg wants it
     if (c.swings) {
         TU::Fail("the host ran a swing it must refuse");
         return false;
@@ -248,8 +265,7 @@ bool LegFar(std::string& facts) { return Axe() && Refused(Stand(kFarCm), facts);
 bool LegBurst(std::string& facts) {
     RS::Counts c;
     if (!Axe()) return false;
-    const uint32_t eid = Stand(kBesideCm);
-    if (!eid || !Judged(kBurst, eid, c)) return false;
+    if (!Stand(kBesideCm) || !Judged(kBurst, c)) return false;
     if (c.swings < 1 || c.swings > static_cast<uint32_t>(kBurstMost)) {
         TU::Fail("of %d swings at once the host ran %u, expected 1 to %d", kBurst, c.swings, kBurstMost);
         return false;

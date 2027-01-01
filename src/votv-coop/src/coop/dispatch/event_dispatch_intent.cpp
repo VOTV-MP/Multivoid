@@ -284,15 +284,13 @@ bool HandleIntentEvent(net::Session& session,
     }
     case net::ReliableKind::AriralSwingAsk: {
         // CLIENT->HOST: this client's player swung beside an Ariral. Never relayed; coop/world/arir_rep_sync judges it.
-        net::AriralSwingAskPayload p{};
         if (session.role() != net::Role::Host || msg.senderPeerSlot < 1 || msg.senderPeerSlot >= net::kMaxPeers ||
-            msg.payloadLen != sizeof(p)) {
+            msg.payloadLen != 0) {
             UE_LOGW("event_feed: AriralSwingAsk dropped (role, slot %d or length %zu)", msg.senderPeerSlot,
                     static_cast<size_t>(msg.payloadLen));
             break;
         }
-        std::memcpy(&p, msg.payload, sizeof(p));
-        coop::arir_rep_sync::OnSwingAsk(msg.senderPeerSlot, p);
+        coop::arir_rep_sync::OnSwingAsk(msg.senderPeerSlot);
         break;
     }
     case net::ReliableKind::AtvExplodeRequest: {
