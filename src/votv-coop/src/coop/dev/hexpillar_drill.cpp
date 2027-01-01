@@ -250,7 +250,7 @@ std::string RunCommand(int, const std::string& command) {
     const uint32_t eid = gap == std::string::npos ? 0u : static_cast<uint32_t>(std::strtoul(command.c_str() + gap, nullptr, 10));
     if (verb == "read") {
         uint32_t id = 0, mark = 0;
-        if (std::sscanf(command.c_str() + gap, "%u %u", &id, &mark) != 2) return "INVALID the read's marker did not read";
+        if (sscanf_s(command.c_str() + gap, "%u %u", &id, &mark) != 2) return "INVALID the read's marker did not read";
         return ReadBehind(id, mark);
     }
     if (verb == "blast") return Blast(eid);
@@ -258,7 +258,7 @@ std::string RunCommand(int, const std::string& command) {
     if (verb == "swingat") {
         uint32_t id = 0;
         FVector p{};
-        if (std::sscanf(command.c_str() + gap, "%u %f %f %f", &id, &p.X, &p.Y, &p.Z) != 4)
+        if (sscanf_s(command.c_str() + gap, "%u %f %f %f", &id, &p.X, &p.Y, &p.Z) != 4)
             return "INVALID the swing's point did not read";
         return SwingAt(id, p);
     }
@@ -279,7 +279,7 @@ bool AskSeen(uint32_t eid, Seen& out, bool& there) {
     const uint32_t mark = TU::Mark(DM::Tag::kHexPillar);
     std::string text;
     if (!mark || TU::Ask(TU::Text("read %u %u", eid, mark), 150, text) != TU::Answer::Ok) return false;
-    there = std::sscanf(text.c_str(), "%f %f %d", &out.growth, &out.meshZ, &out.count) == 3;
+    there = sscanf_s(text.c_str(), "%f %f %d", &out.growth, &out.meshZ, &out.count) == 3;
     return true;
 }
 
@@ -408,7 +408,7 @@ bool AskLook(uint32_t eid, FVector& point) {
     std::string reply;
     if (TU::Ask(TU::Text("lookup %u", eid), 120, reply) != TU::Answer::Ok) return false;
     FVector cam{};
-    if (std::sscanf(reply.c_str(), "%f %f %f %f %f %f", &point.X, &point.Y, &point.Z, &cam.X, &cam.Y, &cam.Z) != 6)
+    if (sscanf_s(reply.c_str(), "%f %f %f %f %f %f", &point.X, &point.Y, &point.Z, &cam.X, &cam.Y, &cam.Z) != 6)
         return TU::Invalid("the guest's point did not read: '%hs'", reply.c_str()), false;
     const float dx = point.X - cam.X, dy = point.Y - cam.Y, dz = point.Z - cam.Z;
     const float len = std::sqrt(dx * dx + dy * dy + dz * dz);

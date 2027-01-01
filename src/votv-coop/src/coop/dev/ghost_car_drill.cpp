@@ -107,7 +107,7 @@ std::string RunCommand(int, const std::string& command) {
         return ran ? "ok" : "INVALID the guest's world has no ghost car box, or its handler did not run";
     }
     FVector to{};
-    if (std::sscanf(command.c_str(), "at %f %f %f", &to.X, &to.Y, &to.Z) == 3) {
+    if (sscanf_s(command.c_str(), "at %f %f %f", &to.X, &to.Y, &to.Z) == 3) {
         const bool there = TU::Poll("to arrive on the road", 30, [&] {
             FVector at{};
             void* const me = PL::Registry::Get().Local();
@@ -116,7 +116,7 @@ std::string RunCommand(int, const std::string& command) {
         return there ? "ok" : "INVALID the guest never arrived on the road";
     }
     uint32_t mark = 0, eid = 0;
-    if (std::sscanf(command.c_str(), "fell %u", &mark) == 1) {
+    if (sscanf_s(command.c_str(), "fell %u", &mark) == 1) {
         // Read before the marker and behind it: the host's knock-down, if it sent one, is ahead of the marker.
         const int before = Down();
         if (!TU::AwaitMark(DM::Tag::kGhostCar, mark)) return "INVALID the host's marker never came";
@@ -124,7 +124,7 @@ std::string RunCommand(int, const std::string& command) {
         if (behind < 0) return "INVALID the guest's ragdoll state could not be read";
         return before == 1 || behind == 1 ? "ok 1" : "ok 0";
     }
-    if (std::sscanf(command.c_str(), "cars %u %u", &mark, &eid) == 2) {
+    if (sscanf_s(command.c_str(), "cars %u %u", &mark, &eid) == 2) {
         if (!TU::AwaitMark(DM::Tag::kGhostCar, mark)) return "INVALID the host's marker never came";
         // A spawn that waits for its class is still on its way.
         if (!TU::Poll("the car's class", 30, [&] {

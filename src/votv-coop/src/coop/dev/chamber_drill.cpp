@@ -152,7 +152,7 @@ void HostTick(coop::net::Session* s) {
         const int chambers = CountOf(kChamber), guns = CountOf(kGun) - g_guns0;
         int c = -1, g = -1;
         unsigned refused = 0;
-        if (chambers != 1 || guns != 1 || std::sscanf(rest.c_str(), "%d %d %u", &c, &g, &refused) != 3)
+        if (chambers != 1 || guns != 1 || sscanf_s(rest.c_str(), "%d %d %u", &c, &g, &refused) != 3)
             return HostEnds(RV::Outcome::Invalid, "the host holds " + std::to_string(chambers) + " chamber(s) and " +
                                                       std::to_string(guns) + " gun(s); slot 1 said " + rest);
         HostEnds(c == 1 && g == 1 ? RV::Outcome::Pass : RV::Outcome::Fail,
