@@ -38,6 +38,9 @@ bool OnCue(const coop::net::EventCuePayload& p);
 // HOST: the running event, to a joiner at its world-ready, ahead of the prop snapshot (coop/session/connect_replay).
 void SendJoin(int slot);
 
+// CLIENT: this world is announced; the count that waited for the old world's copy is dropped (SendJoin tells it anew).
+void OnClientWorldReady();
+
 // CLIENT: whether `source` is this machine's copy of the host's master, whose births coop/world/shared_births refuses.
 bool IsCopy(void* source);
 

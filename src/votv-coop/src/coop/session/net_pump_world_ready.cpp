@@ -21,6 +21,7 @@
 #include "coop/world/event_fire_sync.h"  // OnClientWorldReady: the fires queued in the join window
 #include "coop/world/locker_contents_sync.h"  // OnClientWorldReady: the lockers' words of the world left
 #include "coop/world/alien_dropper_sync.h"  // OnClientWorldReady: the saucer's waiting steps
+#include "coop/world/madness_sync.h"  // OnClientWorldReady: the combat event's waiting count
 #include "coop/world/daily_task_sync.h"  // OnClientWorldReady: a task kept from the world left behind
 #include "coop/interactables/window_draw_stream.h"  // OnClientWorldReady: the bay window's picture wait begins
 #include "coop/props/prop_key_index.h"     // CanAnswer at the world-ready gate
@@ -245,6 +246,7 @@ const char* TickWorldReadyAnnounce(coop::net::Session& session, void* localNow, 
                 coop::daily_task_sync::OnClientWorldReady();  // a task kept from the world left behind goes
                 coop::locker_contents_sync::OnClientWorldReady();  // the lockers' words of that world; the host sends this one's after the announce
                 coop::alien_dropper_sync::OnClientWorldReady();  // the saucer's steps waiting for a copy of that world
+                coop::madness_sync::OnClientWorldReady();  // the combat event's count owed to a copy of that world
                 coop::window_draw_stream::OnClientWorldReady();  // the bay window's picture is pushed from here: its backstop ask counts from now
                 // The same reset for the deferred prop divergence sweep: one armed for the prior
                 // world must not fire against this one.

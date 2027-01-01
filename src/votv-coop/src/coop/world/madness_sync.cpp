@@ -15,6 +15,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
+#include "coop/world/event_cue_sync.h"
 
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/core/cached_obj_ref.h"
@@ -106,12 +107,11 @@ N::Session* Hosting() {
 }
 
 // To every client, or to `slot` alone.
-void Send(N::Session& s, uint32_t cue, float x, int slot = -1) {
+void Send(uint32_t cue, float x, int slot = -1) {
     N::EventCuePayload p{};
     p.cueId = cue;
     p.x = x;
-    if (slot > 0) s.SendReliableToSlot(slot, N::ReliableKind::EventCue, &p, sizeof(p));
-    else s.SendReliable(N::ReliableKind::EventCue, &p, sizeof(p));
+    coop::event_cue_sync::SendTo(p, slot);
 }
 
 void* ObjectOf(void* obj, R::InstanceOffset& prop) {
@@ -265,7 +265,7 @@ sg::Verdict OnBeginPlayPre(const sg::Call& c) {
     g_master.Set(c.object);
     for (uint32_t& given : g_given) given = 0;
     if (N::Session* const s = Hosting(); s && !Red("start")) {
-        Send(*s, kCueMadnessStart, 0.f);
+        Send(kCueMadnessStart, 0.f);
         UE_LOGI("madness: the host's event began -- sent");
     }
     return sg::Verdict::Run;
@@ -296,7 +296,7 @@ sg::Verdict OnTrackEndPre(const sg::Call& c) {
     const int32_t score = CountOf(CountWidget(c.object));
     g_master.Reset();  // the grunts it breaks now are no kills
     if (N::Session* const s = Hosting(); s && !Red("end")) {
-        Send(*s, kCueMadnessEnd, static_cast<float>(score));
+        Send(kCueMadnessEnd, static_cast<float>(score));
         UE_LOGI("madness: the host's event ends at %d kill(s) -- sent", score);
     }
     return sg::Verdict::Run;
@@ -305,7 +305,7 @@ sg::Verdict OnTrackEndPre(const sg::Call& c) {
 void OnAddCountPost(const sg::Call& c) {
     N::Session* const s = Hosting();
     if (!s || !g_master.Alive() || Red("score")) return;
-    Send(*s, kCueMadnessScore, static_cast<float>(CountOf(c.object)));
+    Send(kCueMadnessScore, static_cast<float>(CountOf(c.object)));
 }
 
 void Watch() {
@@ -356,10 +356,12 @@ void SendJoin(int slot) {
     ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(master), L"GetGameTimeSinceCreation"));
     const float played = f.valid() && ue_wrap::Call(master, f) ? f.Get<float>(L"ReturnValue") : 0.f;
     const int32_t score = CountOf(CountWidget(master));
-    Send(*s, kCueMadnessStart, played, slot);
-    if (score > 0) Send(*s, kCueMadnessScore, static_cast<float>(score), slot);
+    Send(kCueMadnessStart, played, slot);
+    if (score > 0) Send(kCueMadnessScore, static_cast<float>(score), slot);
     UE_LOGI("madness: slot %d joined the event %.0f s in, at %d kill(s) -- sent", slot, played, score);
 }
+
+void OnClientWorldReady() { g_owedScore = 0; }
 
 bool IsCopy(void* source) { return source && source == g_copy.Raw() && g_copy.Alive() && !Red("copy"); }
 
