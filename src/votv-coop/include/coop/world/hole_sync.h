@@ -32,7 +32,7 @@ inline constexpr uint32_t kCueIgetisPlay = 189;  // x = where the Igetis's monta
 
 void Install(coop::net::Session* session);
 
-// HOST: what stood before the session is enrolled once, and the shots born since the last tick are sent.
+// HOST: the shots born since the last tick are sent.
 void Tick();
 
 // HOST: where the Igetis's walk stands, while it walks, to a joiner at its world-ready (coop/session/connect_replay).

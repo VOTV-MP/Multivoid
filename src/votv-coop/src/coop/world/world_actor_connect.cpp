@@ -34,6 +34,7 @@ namespace E  = ue_wrap::engine;
 using coop::element::WaMirrors;
 
 void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
+    detail::ForgetStandingWalk();  // on either edge: what stands is walked again, and an enrolled actor keeps its id
     // A host whose last client left lives on: its world actors and the destroy gate's reverse map stay,
     // and only the poses the peers were last sent go (MTA: CGame::QuitPlayer deletes the player's element
     // alone, reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:1596). A client and a session that

@@ -21,6 +21,7 @@
 #include "coop/player/remote_player.h"
 #include "coop/world/hexpillar_sync.h"
 #include "coop/world/shared_births.h"
+#include "coop/world/world_actor_sync.h"
 
 #include "ue_wrap/actors/int_objects.h"
 #include "ue_wrap/actors/item_spawn.h"
@@ -564,8 +565,8 @@ void Join() {
     if (shared) return TU::Invalid("the birth catch took the pillar: births_red=host is not set on the host");
     if (!TU::Poll("the standing pillar in the index", 10, [] { return Standing() > 0; }))
         return TU::Invalid("the standing pillar is not in the object index");
-    TU::OnGT([] { HS::dev::WalkAgain(); });
-    if (!TU::Poll("the walk over what stands", 30, [] { return HS::dev::Walked(); }))
+    TU::OnGT([] { coop::world_actor_sync::dev::WalkStandingAgain(); });
+    if (!TU::Poll("the walk over what stands", 30, [] { return coop::world_actor_sync::dev::StandingWalked(); }))
         return TU::Invalid("the walk over the standing pillars never ran");
     uint32_t eid = 0;
     TU::OnGT([&] { eid = EidOf(pillar.Get()); });

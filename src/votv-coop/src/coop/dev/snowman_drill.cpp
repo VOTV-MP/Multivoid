@@ -284,7 +284,7 @@ void HostTick(N::Session& s) {
             Fact("host: the standing snowman is shared (eid %u)", g_first);
             return HGo(H::Join);
         }
-        if (coop::prop_act_snowman::dev::StandingWalked())   // the walk enrols in the same call, so no id is to come
+        if (coop::world_actor_sync::dev::StandingWalked())   // the walk enrols in the same call, so no id is to come
             Finish(RV::Outcome::Fail, "the snowman that stood before the session took no element id: a joiner has none");
         return;
     case H::Join:

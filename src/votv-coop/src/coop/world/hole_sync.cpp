@@ -17,8 +17,6 @@
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
 #include "coop/props/prop_echo_suppress.h"
-#include "coop/session/host_world_settle.h"
-#include "coop/world/world_actor_sync.h"
 
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/field_io.h"
@@ -73,7 +71,6 @@ constexpr const wchar_t* kShot = L"kavotiaShot_C";
 constexpr const wchar_t* kIgetis = L"igetis_C";
 constexpr const wchar_t* kBody = L"igetis1_animHole7";  // the Igetis's mesh, which plays its one montage
 constexpr const wchar_t* kWalkMontage = L"igetis1_animHole7_Skeleton_Montage";
-constexpr const wchar_t* kStanding[] = {L"holeBottom_C", kIgetis};
 constexpr float kSenseCm = 5000.f, kCalmCm = 500.f;  // sensePawns' own numbers
 constexpr float kStayCm = 10000.f;                   // checkVisible's
 constexpr float kShotCm = 50000.f;                   // the shot's own trace
@@ -89,7 +86,7 @@ struct Walk {
 };
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_watched = false, g_hooked = false, g_standingEnrolled = false;
+bool g_watched = false, g_hooked = false;
 Counts g_seen;
 std::vector<ue_wrap::CachedObjRef> g_shots;          // HOST: born since the last tick, placed by their finish
 std::array<ue_wrap::CachedObjRef, 16> g_copies;      // CLIENT: the last copies fired
@@ -356,19 +353,6 @@ void PlayWalk(void* igetis) {
     g_walk.reset();
 }
 
-// The save's room, or a Hole opened before hosting: the birth catch never saw them.
-void EnrollStanding() {
-    if (g_standingEnrolled || !coop::world_actor_sync::IsInstalled() || !coop::host_world_settle::Settled()) return;
-    g_standingEnrolled = true;
-    int enrolled = 0;
-    for (const wchar_t* cls : kStanding) {
-        void* found[4];
-        const int32_t n = ue_wrap::world_instances::Find(cls, found, 4);
-        for (int32_t i = 0; i < n; ++i) enrolled += coop::world_actor_sync::HostEnroll(found[i]) ? 1 : 0;
-    }
-    if (enrolled) UE_LOGI("hole_sync: HOST %d standing part(s) of the Hole on the world-actor lane", enrolled);
-}
-
 }  // namespace
 
 void Install(N::Session* session) {
@@ -388,7 +372,6 @@ void Tick() {
         g_hooked = UH::InstallPostHook(ue_wrap::facts::Resolve(kRowBeginDeferred), &OnBirth) &&
                    UH::InstallPostHook(ue_wrap::facts::Resolve(kRowPlayMontage), &OnMontage);
     }
-    EnrollStanding();
     if (!g_shots.empty()) SendShots();
 }
 
@@ -431,7 +414,6 @@ void OnDisconnect() {
     g_turn.reset();
     g_walk.reset();
     for (ue_wrap::CachedObjRef& copy : g_copies) copy.Reset();
-    g_standingEnrolled = false;
     g_session.store(nullptr, std::memory_order_release);
 }
 

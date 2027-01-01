@@ -5,7 +5,6 @@
 
 set(VOTVCOOP_PROPS_SOURCES
     src/coop/creatures/erie_carry.cpp
-    src/coop/creatures/erie_sync.cpp
     src/coop/props/placed_end_wait.cpp
     src/coop/props/prop_act_decide.cpp
     src/coop/props/prop_act_destroyed.cpp

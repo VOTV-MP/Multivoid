@@ -10,7 +10,8 @@
 // observer broadcasts the destroy and releases the element; the host pose tick publishes one
 // pose batch; the client receivers materialise a transform-only mirror (deferred spawn, tick
 // parked) and destroy it; the client tick drives every mirror; the connect broadcast re-sends
-// live spawns.
+// live spawns. What of the Erie family, the pillars, the Hole and the snowmen stood before the session is enrolled by one
+// walk, once a session, after the world settles.
 
 #pragma once
 
@@ -88,6 +89,11 @@ unsigned int HostEnroll(void* actor);
 // observer's own step, and an owner's whose actor lives on unseen (the Cookier after its walk, coop/world/cookier_sync).
 // False when the actor was not tracked. Game thread.
 bool HostRelease(void* actor);
+
+namespace dev {   // called only from src/coop/dev/
+void WalkStandingAgain();  // HOST: what stands is walked once more at the next tick. Game thread.
+bool StandingWalked();     // HOST: this session's walk over what stood has run. Game thread.
+}  // namespace dev
 
 // Who is a mirror, and when one is being born. Added for the coin-gun sync, which must decide,
 // inside a component-overlap delegate, whether the coin it is looking at is a host-owned

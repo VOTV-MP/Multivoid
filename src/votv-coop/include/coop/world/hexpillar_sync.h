@@ -5,7 +5,7 @@
 // (coop/world/shared_births, a save load's included), and the host's are mirrored with their tick off. This lane adds:
 //   * the growth: in the birth blob (coop/world/world_actor_hexpillar), for a new pillar and a joiner; then one
 //     HexPillarGrow a second for those that grew;
-//   * the pillars that stood before the session, enrolled once;
+//   * the pillars that stood before the session: enrolled by the world-actor lane's walk over what stood;
 //   * the end: a client's swing or shot at its copy is asked of the host (coop/creatures/hit_target_creature), which
 //     judges the struck point to the pillar's body, not its foot (hit_judge::NearBody), and nothing else hurts the copy
 //     (coop/props/prop_damage_gate). The host's own break ends every copy.
@@ -40,8 +40,6 @@ bool IsMirror(void* actor);
 void* HostPillar(uint32_t eid);
 
 namespace dev {
-void WalkAgain();           // [dev] HOST: what stands is enrolled once more at the next tick
-bool Walked();              // [dev] HOST: that walk over what stands has run
 uint32_t GrowRounds();      // [dev] HOST: the growth rounds gone out; the red `grow` counts them and sends nothing
 uint32_t GrowDue(uint32_t eid);  // [dev] HOST: the round count by which what pillar `eid` has drawn so far has gone out
 }  // namespace dev

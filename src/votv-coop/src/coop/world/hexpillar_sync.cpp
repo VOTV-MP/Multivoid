@@ -8,7 +8,6 @@
 #include "coop/net/net_clock.h"  // NowMs
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
-#include "coop/session/host_world_settle.h"
 #include "coop/world/world_actor_hexpillar.h"  // IsGrowth
 #include "coop/world/world_actor_sync.h"
 
@@ -17,14 +16,12 @@
 #include "ue_wrap/core/script_gate.h"
 #include "ue_wrap/facts/function_row.h"
 #include "ue_wrap/world/hexpillar.h"
-#include "ue_wrap/world/world_instances.h"
 
 #include <algorithm>
 #include <atomic>
 #include <cstddef>  // offsetof
 #include <unordered_map>
 #include <unordered_set>
-#include <vector>
 
 namespace coop::hexpillar_sync {
 namespace {
@@ -44,7 +41,6 @@ constexpr size_t   kMaxEarly = 256;
 std::atomic<N::Session*> g_session{nullptr};
 bool g_watchTried = false;
 
-bool     g_standingEnrolled = false;       // HOST: this session's standing pillars are on the world-actor lane
 uint64_t g_sentAtMs = 0;
 uint32_t g_rounds = 0;                     // HOST: the growth rounds gone out, read by the drill
 std::unordered_set<uint32_t> g_grown;      // HOST: the pillars drawn since the last send
@@ -96,22 +92,6 @@ void SendGrown(N::Session& s) {
     ++g_rounds;
 }
 
-// What stood before the session (the save's, or born before hosting) was never seen by the birth catch. It is enrolled
-// once, when the host's world has settled: a world still coming up has not borne all its save holds.
-void EnrollStanding() {
-    if (g_standingEnrolled || !coop::world_actor_sync::IsInstalled() || !coop::host_world_settle::Settled()) return;
-    g_standingEnrolled = true;
-    if (coop::dev::hexpillar_red::Is("walk")) return;
-    std::vector<void*> standing;
-    ue_wrap::world_instances::ForEach(
-        HP::kClass, [](void* ctx, void* pillar) { static_cast<std::vector<void*>*>(ctx)->push_back(pillar); }, &standing);
-    int enrolled = 0;
-    for (void* pillar : standing)
-        if (EL::Registry::Get().EidForActor(pillar) == EL::kInvalidId && coop::world_actor_sync::HostEnroll(pillar))
-            ++enrolled;
-    if (enrolled) UE_LOGI("hexpillar_sync: HOST %d standing pillar(s) enrolled", enrolled);
-}
-
 void Raise(void* mirror, float a) {
     float now = 0.f;
     if (!HP::ReadGrowth(mirror, now) || a <= now) return;
@@ -133,12 +113,10 @@ void Install(N::Session* session) {
 void Tick() {
     N::Session* const s = RunningAs(N::Role::Host);
     if (!s) return;
-    EnrollStanding();
     SendGrown(*s);
 }
 
 void OnDisconnect() {
-    g_standingEnrolled = false;
     g_grown.clear();
     g_early.clear();
     g_session.store(nullptr, std::memory_order_release);
@@ -184,10 +162,6 @@ void* HostPillar(uint32_t eid) {
 }
 
 namespace dev {
-
-void WalkAgain() { g_standingEnrolled = false; }
-
-bool Walked() { return g_standingEnrolled; }
 
 uint32_t GrowRounds() { return g_rounds; }
 

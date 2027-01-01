@@ -197,7 +197,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
                                    // mirror does not run (npc_mirror.cpp), so on the host alone
     L"erieDrag_C",                 // the Erie hold's drag-off: the evil one's at its 100th hit (coop/shots/shot_hosted)
     L"erieDrag_evil_C",            // the dragged Erie's forms, the chop, a dug Erie's rise and the white fire of its
-                                   // descent (coop/creatures/erie_sync): each loads only with its family, so each is
+                                   // descent: each loads only with its family, so each is
                                    // matched here by its name. The living Erie is a creature (kNpcAllowlist)
     L"erieDrag_good_C",
     L"erieChop_C",

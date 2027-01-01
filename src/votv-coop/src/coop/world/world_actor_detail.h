@@ -45,6 +45,9 @@ bool IsAllowlistedClassNameW(const std::wstring& nm);
 // The host's live-actor -> eid reverse map (the destroy gate), emptied.
 void ClearHostReverseMap();
 
+// The latch of the host's walk over what stood before its session, cleared.
+void ForgetStandingWalk();
+
 // Subscribes the host's world-change teardown once (world_actor_connect.cpp); a latched read after the first call.
 void ListenForWorldChange();
 

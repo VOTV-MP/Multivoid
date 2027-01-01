@@ -37,7 +37,6 @@
 #include "coop/props/prop_key_index.h"          // Resolve: an item put down between an ask and its answer
 #include "coop/props/prop_syncer_host.h"        // kSyncerDistanceCm: the widest reach a break has
 #include "coop/props/remote_prop.h"  // IsOwnedHere: a prop this player holds or threw
-#include "coop/session/host_world_settle.h"
 #include "coop/world/world_actor_sync.h"
 
 #include "ue_wrap/actors/inventory.h"
@@ -52,7 +51,6 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/world/profile.h"  // ProgressAchievement
 #include "ue_wrap/facts/function_row.h"
-#include "ue_wrap/world/world_instances.h"
 
 #include <algorithm>
 #include <cstring>
@@ -109,11 +107,6 @@ constexpr uint8_t kAllDecos = (1u << kDecoCount) - 1u;
 
 bool AskOff() {
     static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::snowman_ask_off);
-    return s;
-}
-
-bool StandingOff() {
-    static const bool s = coop::config::ResolveFlag(coop::config_registry::rows::snowman_standing_off);
     return s;
 }
 
@@ -360,8 +353,6 @@ void PostUpd(const sg::Call& c) {
 
 std::unordered_set<uint32_t> g_broken;   // HOST: the snowmen a guest broke, so a second ask throws no second set of parts
 
-bool g_standingEnrolled = false;         // HOST: the snowmen from before the session were enrolled
-
 bool Reaches(N::Session& session, uint8_t slot, void* snowman, float reach) {
     return static_cast<bool>(EL::IntentTarget::ForClientIntent(session, slot, reach).Authorize(snowman));
 }
@@ -450,7 +441,6 @@ void OnRefused(uint8_t slot, const N::PropActRequestPayload& req, uint8_t /*reas
 }
 
 void OnDisconnect() {
-    g_standingEnrolled = false;
     g_broken.clear();
     g_growAsked.clear();
     g_askedDecos.clear();
@@ -532,21 +522,7 @@ const PF::Registrar kRegisterLook(kLookFamily);
 
 }  // namespace
 
-void Tick(N::Session& session) {
-    if (g_standingEnrolled || !session.running() || session.role() != N::Role::Host) return;
-    // One walk: a world still coming up has not borne all a save load makes. A guest's join capture waits for the same settle.
-    if (!coop::world_actor_sync::IsInstalled() || !coop::host_world_settle::Settled()) return;
-    g_standingEnrolled = true;
-    if (StandingOff()) return;
-    int enrolled = 0;
-    ue_wrap::world_instances::ForEach(kSnowman, [](void* n, void* snowman) {
-        if (EidOf(snowman) == 0 && coop::world_actor_sync::HostEnroll(snowman)) ++*static_cast<int*>(n);
-    }, &enrolled);
-    if (enrolled) UE_LOGI("prop_act_snowman: HOST %d snowmen from before the session enrolled", enrolled);
-}
-
 namespace dev {
-bool StandingWalked() { return g_standingEnrolled; }
 void HoldAnswer() {
     g_holdAnswer = true;
     g_heldAnswer.reset();

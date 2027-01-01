@@ -17,8 +17,10 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/hexpillar_red.h"  // [dev] red `walk`
 #include "coop/dev/hole_red.h"  // [dev] red `parts`
 #include "coop/items/coingun_sync.h"   // the coin birth value
+#include "coop/session/host_world_settle.h"
 #include "coop/world/world_actor_fire.h"   // the ground fire's birth vars
 #include "coop/world/world_actor_hexpillar.h"  // a basalt pillar's growth
 #include "coop/element/element_deleter.h"
@@ -39,6 +41,7 @@
 #include "ue_wrap/core/sdk_profile.h"
 #include "ue_wrap/core/types.h"
 #include "ue_wrap/facts/function_row.h"
+#include "ue_wrap/world/world_instances.h"
 
 #include <array>
 #include <atomic>
@@ -200,6 +203,39 @@ bool ReleaseActor(void* self, const char* why) {
 // The K2_DestroyActor PRE observer.
 void WorldActorDestroy_PRE(void* self, void* /*function*/, void* /*params*/) { ReleaseActor(self, "destroy PRE"); }
 
+// What stood in the host's world before its session (the save's, or born before hosting) was never seen by the birth
+// catch: the Erie family's drags, chop and rise (the living Erie is a creature, coop/creatures/npc_world_enum), the basalt
+// pillars, the Hole's bottom and its Igetis, and the snowmen. The join snapshot carries what is enrolled here. The game
+// saves all of the Erie's but the chop, and a guest's own save load of the others is refused (coop/world/shared_births).
+constexpr const wchar_t* kSnowman = L"snowman_C";
+constexpr const wchar_t* kStandingClasses[] = {
+    L"erieDrag_C", L"erieDrag_evil_C", L"erieDrag_good_C", L"erieChop_C", L"erieRise_C",
+    ue_wrap::hexpillar::kClass, L"holeBottom_C", L"igetis_C", kSnowman};
+
+bool g_standingWalked = false;   // HOST: this session's walk over what stood has run. Game thread.
+
+// It waits for the host's world to settle: a world still coming up has not borne all a save load makes, and the walk does
+// not run again by itself, so what it missed would be on no guest. A guest's join capture waits for the same settle.
+void EnrollStanding() {
+    if (g_standingWalked || !IsInstalled() || !coop::host_world_settle::Settled()) return;
+    g_standingWalked = true;
+    // The drills' red arms: one lane's standing actors are left out.
+    static const bool snowmenOff = coop::config::ResolveFlag(::coop::config_registry::rows::snowman_standing_off);
+    const bool pillarsOff = coop::dev::hexpillar_red::Is("walk");
+    for (const wchar_t* cls : kStandingClasses) {
+        if (snowmenOff && std::wcscmp(cls, kSnowman) == 0) continue;
+        if (pillarsOff && std::wcscmp(cls, ue_wrap::hexpillar::kClass) == 0) continue;
+        std::vector<void*> standing;
+        ue_wrap::world_instances::ForEach(
+            cls, [](void* ctx, void* actor) { static_cast<std::vector<void*>*>(ctx)->push_back(actor); }, &standing);
+        int enrolled = 0;
+        for (void* actor : standing)
+            if (coop::element::Registry::Get().EidForActor(actor) == coop::element::kInvalidId && HostEnroll(actor))
+                ++enrolled;
+        if (enrolled) UE_LOGI("world-actor: HOST %d standing %ls enrolled", enrolled, cls);
+    }
+}
+
 }  // namespace
 
 bool IsListed(void* cls) {
@@ -277,6 +313,7 @@ void TickPoseStream() {
     // snapshot would iterate a corpse.
     auto* s = LoadSession();
     if (!s || s->role() != coop::net::Role::Host) return;
+    if (s->running()) EnrollStanding();
     const bool connected = s->connected();
 
     static std::vector<coop::element::WorldActor*> elems;
@@ -526,6 +563,11 @@ unsigned int HostEnroll(void* actor) {
 
 bool HostRelease(void* actor) { return ReleaseActor(actor, "release"); }
 
+namespace dev {
+void WalkStandingAgain() { g_standingWalked = false; }
+bool StandingWalked() { return g_standingWalked; }
+}  // namespace dev
+
 // The client half (the spawn and destroy receivers and the client tick) lives in
 // world_actor_mirror.cpp; the shared internals are in world_actor_detail.h, implemented
 // below: this TU owns the session pointer and the resolved spawn path.
@@ -552,6 +594,8 @@ void ClearHostReverseMap() {
     std::lock_guard<std::mutex> lk(g_actorToWaIdMutex);
     g_actorToWaId.clear();
 }
+
+void ForgetStandingWalk() { g_standingWalked = false; }
 
 void FillBirthBlob(coop::net::WorldActorSpawnPayload& p, void* cls, void* actor) {
     ::coop::world_actor_sync::FillBirthBlob(p, cls, actor);
