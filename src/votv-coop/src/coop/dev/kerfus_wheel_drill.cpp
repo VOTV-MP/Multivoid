@@ -6,15 +6,21 @@
 #include "drill_turns.h"           // the turns and the verdict (src-local)
 
 #include "harness/autotest.h"  // IsClientRole
+#include "harness/session_runtime.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/director/director.h"
 #include "coop/element/registry.h"
+#include "coop/net/session.h"
 #include "coop/player/players_registry.h"
+#include "coop/props/prop_save_data.h"
 
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/kerfus.h"
 #include "ue_wrap/actors/player_grab.h"
+#include "ue_wrap/actors/prop.h"
+#include "ue_wrap/actors/save_record.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/engine/engine.h"
 
@@ -23,26 +29,34 @@
 #include <cmath>
 #include <cstdio>
 #include <cstdlib>
+#include <memory>
 #include <string>
 
 namespace coop::dev::kerfus_wheel_drill {
 namespace {
 
-namespace DS = coop::dev::drill_stage;
-namespace E  = ue_wrap::engine;
-namespace EL = coop::element;
-namespace PG = ue_wrap::player_grab;
-namespace PS = harness::autotest::peer_signal;
-namespace TU = coop::dev::drill_turns;
-namespace UK = ue_wrap::kerfus;
+namespace DR  = coop::director;
+namespace DS  = coop::dev::drill_stage;
+namespace E   = ue_wrap::engine;
+namespace EL  = coop::element;
+namespace PG  = ue_wrap::player_grab;
+namespace PS  = harness::autotest::peer_signal;
+namespace PSD = coop::prop_save_data;
+namespace TU  = coop::dev::drill_turns;
+namespace UK  = ue_wrap::kerfus;
 using ue_wrap::FVector;
 
 constexpr FVector kField{-37695.f, 69978.f, 6470.f};  // where a new guest stands, open ground
 constexpr float   kWalkCm = 400.f;
+constexpr float   kWalkRiseCm = 120.f;   // the walk's goal is this much higher: on its level flat or up the slope
+constexpr float   kWalkReachCm = 50.f;
+constexpr int     kWalkS = 60;
 constexpr float   kCameCm = 200.f;   // a Kerfus dragged kWalkCm came at least this far
 constexpr float   kSameCm = 120.f;   // the two games' bodies stand in one place
 constexpr float   kWheelCm = 90.f;   // the wheel is by its body
-constexpr DWORD   kSettleMs = 3000;
+constexpr float   kRestCm = 3.f;
+constexpr int     kRestLooks = 15;   // looks, 100 ms apart, with no move: it stands still
+constexpr int     kWaitS = 30;
 
 void* Me() { return coop::players::Registry::Get().Local(); }
 void* KerfusOf(uint32_t eid) { return EL::LiveActorOfType(static_cast<EL::ElementId>(eid), EL::ElementType::Prop); }
@@ -60,73 +74,200 @@ Stand Look(void* k) {
     return s;
 }
 
-// This player takes `k` by its wheel and walks kWalkCm with it. Empty when the hand has it at the end, or why not.
-std::string Drag(void* k) {
-    bool held = false;
+// Whether the place of what is looked at has not moved for kRestLooks looks. Game thread, one per wait.
+struct Still {
+    FVector last{};
+    int     looks = 0;
+    bool operator()(void* actor) {
+        FVector at{};
+        if (!actor || !E::TryGetActorLocation(actor, at)) return false;
+        looks = Dist(at, last) <= kRestCm ? looks + 1 : 0;
+        last = at;
+        return looks >= kRestLooks;
+    }
+};
+
+bool Rests(const char* what, void* actor) {
+    Still still;
+    return TU::Poll(what, kWaitS, [&] { return still(actor); });
+}
+
+// Waits until the body at `k` stands where the other game has it, on two looks running, or has stopped somewhere
+// else. Either way it is judged next; false when neither came.
+bool Arrives(void* k, const FVector& want) {
+    Still still;
+    int close = 0;
+    return TU::Poll("the Kerfus to arrive or stand still", kWaitS, [&] {
+        FVector at{};
+        close = k && E::TryGetActorLocation(k, at) && Dist(at, want) <= kSameCm ? close + 1 : 0;
+        return still(k) || close >= 2;
+    });
+}
+
+// This player is set down beside `k` and takes it by its wheel. Empty when the hand has it, or why not.
+std::string Take(void* k) {
     // Set down from above the slope.
     TU::OnGT([&] {
         FVector at{};
         if (k && E::TryGetActorLocation(k, at)) E::SetActorLocation(Me(), FVector{at.X - 130.f, at.Y, at.Z + 180.f});
     });
-    ::Sleep(1000);
+    void* me = nullptr;
+    TU::OnGT([&] { me = Me(); });
+    if (!Rests("the player to stand", me)) return "the player never stood still beside the Kerfus";
+    bool held = false;
     TU::OnGT([&] {
         UK::Wheel w;
         if (!k || !UK::ReadWheel(k, w)) return;
         held = PG::PickUpIntoHand(Me(), w.actor);
     });
-    if (!held) return "the wheel was not taken";
-    ::Sleep(500);
-    for (int i = 0; i < 20; ++i) {
-        TU::OnGT([&] {
-            FVector at{};
-            if (E::TryGetActorLocation(Me(), at)) E::SetActorLocation(Me(), FVector{at.X, at.Y + kWalkCm / 20.f, at.Z + 12.f});
-        });
-        ::Sleep(150);
+    return held ? "" : "the wheel was not taken";
+}
+
+// Walks kWalkCm with the wheel in the hand, a straight walk of the director. Empty when it arrived, or why not.
+std::string Walk(void* k) {
+    std::shared_ptr<DR::BackgroundWalk> walk;
+    TU::OnGT([&] {
+        FVector at{};
+        if (E::TryGetActorLocation(Me(), at))
+            walk = DR::StartBackgroundWalk(FVector{at.X, at.Y + kWalkCm, at.Z + kWalkRiseCm}, kWalkReachCm, kWalkS,
+                                           /*carry=*/true, /*through=*/k, /*straight=*/true);
+    });
+    if (!walk) return "the walk with the wheel did not start";
+    if (!TU::Poll("the walk with the wheel", kWalkS + 5, [&] { return walk->state.load() != 0; })) {
+        DR::CancelBackgroundWalk(*walk);
+        return "the walk with the wheel never ended";
     }
-    ::Sleep(700);
+    return walk->state.load() == 1 ? "" : "the walk with the wheel did not arrive";
+}
+
+// This player takes `k` by its wheel and walks kWalkCm with it. Empty when the hand has it at the end, or why not.
+std::string Drag(void* k) {
+    std::string why = Take(k);
+    if (why.empty()) why = Walk(k);
+    if (!why.empty()) return why;
+    if (!Rests("the dragged Kerfus to stand", k)) return "the dragged Kerfus never stood still in the hand";
+    bool held = false;
     TU::OnGT([&] { held = E::IsMainPlayerGrabbing(Me(), k); });
     return held ? "" : "the wheel left the hand on the way";
 }
 
 void LetGo(void* k) {
     TU::OnGT([&] { E::ReleaseMainPlayerGrabIfHolding(Me(), k); });
-    ::Sleep(kSettleMs);
 }
 
 // ---- the guest ----
 
-std::string See(uint32_t eid) {
-    if (!TU::Poll("the Kerfus's copy", 20, [&] { return KerfusOf(eid) != nullptr; })) return "FAIL the Kerfus never came";
+// The record step's: the Kerfus's key here, and what its record did at the land. Game thread.
+struct Land {
+    bool seen = false;
+    bool recordOn = false;   // the record that landed was of the Kerfus on
+    bool read = false;
+    bool on = false;         // the copy's own, right after it
+};
+std::wstring g_key;
+Land g_land;
+
+void OnLand(void* actor, const std::wstring& key) {
+    if (key != g_key || g_land.seen) return;
+    const ue_wrap::save_record::SaveRecord* const rec = PSD::dev::LandedRecord();
+    g_land.seen = true;
+    // bools[1][0] of a Kerfus's record is its `active`.
+    g_land.recordOn = rec && rec->bools.size() > 1 && !rec->bools[1].empty() && rec->bools[1][0] != 0;
+    g_land.read = UK::ReadActive(actor, g_land.on);
+}
+
+void* Copy(uint32_t eid) {
     void* k = nullptr;
     TU::OnGT([&] { k = KerfusOf(eid); });
+    return k;
+}
+
+std::string Report(void* k) {
     const Stand s = Look(k);
     if (!s.read) return "INVALID the copy did not read";
     return TU::Text("ok %.1f %.1f %.1f %.1f", s.at.X, s.at.Y, s.at.Z, s.gap);
+}
+
+// The copy once it shows the host's on/off and has arrived where the host has its Kerfus.
+std::string See(uint32_t eid, bool on, const FVector& want) {
+    if (!TU::Poll("the Kerfus's copy", 20, [&] { return KerfusOf(eid) != nullptr; }))
+        return "INVALID the Kerfus never came";
+    void* const k = Copy(eid);
+    if (!TU::Poll("the copy to show the host's on/off", kWaitS, [&] {
+            bool now = false;
+            return UK::ReadActive(k, now) && now == on;
+        }))
+        return "INVALID the copy never showed the host's on/off";
+    if (!Arrives(k, want)) return "INVALID the copy never arrived nor stood still";
+    return Report(k);
+}
+
+// The guest takes its copy of the Kerfus on, and watches for the land of the host's record of it.
+std::string TakeOn(uint32_t eid) {
+    void* const k = Copy(eid);
+    TU::OnGT([&] {
+        g_key = k ? ue_wrap::prop::GetInteractableKeyString(k) : std::wstring();
+        g_land = Land{};
+        PSD::dev::SetLandObserver(&OnLand);
+    });
+    if (g_key.empty()) return "INVALID the copy has no key";
+    const std::string why = Take(k);
+    return why.empty() ? "ok" : "INVALID " + why;
+}
+
+std::string Waits() {
+    if (!TU::Poll("the record to wait", kWaitS, [] { return g_land.seen || PSD::dev::Unsettled(g_key); }))
+        return "INVALID the record never waited in the park";
+    return g_land.seen ? "INVALID the record landed while the copy was held" : "ok";
+}
+
+// The host has turned its Kerfus off: the guest sees that, lets go, and the waiting record lands. Judged at the land.
+std::string LandIt(uint32_t eid) {
+    void* const k = Copy(eid);
+    if (!TU::Poll("the copy to be off", kWaitS, [&] {
+            bool on = true;
+            return UK::ReadActive(k, on) && !on;
+        }))
+        return "INVALID the copy never showed the host's off";
+    bool early = false;
+    TU::OnGT([&] { early = g_land.seen; });
+    if (early) return "INVALID the record landed while the copy was held";
+    LetGo(k);
+    if (!TU::Poll("the waiting record to land", kWaitS, [] { return g_land.seen; }))
+        return "INVALID the record never landed";
+    Land land;
+    TU::OnGT([&] {
+        land = g_land;
+        PSD::dev::SetLandObserver(nullptr);
+    });
+    if (!land.recordOn) return "INVALID the record that landed was not the one of the Kerfus on";
+    if (!land.read) return "INVALID the copy's on/off did not read at the land";
+    return land.on ? "FAIL the record landed and switched the guest's copy on, which the host has off" : "ok";
 }
 
 std::string RunCommand(int, const std::string& command) {
     const size_t gap = command.find(' ');
     const uint32_t eid = gap == std::string::npos ? 0u : static_cast<uint32_t>(std::strtoul(command.c_str() + gap, nullptr, 10));
     const std::string verb = command.substr(0, gap);
-    if (verb == "see") return See(eid);
-    if (verb == "flip") {  // this copy turned on by hand, as the log's was
-        ue_wrap::CachedObjRef copy;
-        TU::OnGT([&] {
-            copy.Set(KerfusOf(eid));
-            if (copy.Get()) UK::WriteActive(copy.Get(), true);
-        });
-        const bool back = TU::Poll("the copy to be off again", 5, [&] {
-            bool on = true;
-            return copy.Get() && UK::ReadActive(copy.Get(), on) && !on;
-        });
-        return back ? "ok" : "FAIL the guest's copy stayed on while the host's is off";
+    if (verb == "see") {
+        unsigned at = 0;
+        int on = 0;
+        FVector want{};
+        if (std::sscanf(command.c_str(), "see %u %d %f %f %f", &at, &on, &want.X, &want.Y, &want.Z) != 5)
+            return "INVALID the see command does not read";
+        return See(at, on != 0, want);
     }
-    if (verb == "drag" || verb == "drop") {
-        void* k = nullptr;
-        TU::OnGT([&] { k = KerfusOf(eid); });
-        if (verb == "drop") return LetGo(k), See(eid);
+    if (verb == "take") return TakeOn(eid);
+    if (verb == "waits") return Waits();
+    if (verb == "land") return LandIt(eid);
+    if (verb == "drag") {
+        void* const k = Copy(eid);
         const std::string why = Drag(k);
-        return why.empty() ? See(eid) : "INVALID " + why;
+        return why.empty() ? Report(k) : "INVALID " + why;
+    }
+    if (verb == "drop") {
+        LetGo(Copy(eid));
+        return "ok";
     }
     const std::string said = DS::GuestCommand(command);
     return said.empty() ? "INVALID an unknown command" : said;
@@ -152,10 +293,22 @@ bool Together(const Stand& mine, const Stand& guest) {
     return true;
 }
 
+bool IsOn(void* k, bool& on) {
+    bool read = false;
+    TU::OnGT([&] { read = k && UK::ReadActive(k, on); });
+    return read;
+}
+
+// The guest's copy shows the host's on/off and stands with the host's Kerfus.
 bool SeenTogether(void* k, uint32_t eid) {
+    const Stand mine = Look(k);
+    bool on = false;
+    if (!mine.read || !IsOn(k, on)) return TU::Invalid("the host's Kerfus did not read"), false;
     std::string text;
     Stand guest;
-    return TU::Ask(TU::Text("see %u", eid), 60, text) == TU::Answer::Ok && Read(text, guest) && Together(Look(k), guest);
+    return TU::Ask(TU::Text("see %u %d %.1f %.1f %.1f", eid, on ? 1 : 0, mine.at.X, mine.at.Y, mine.at.Z), 100, text) ==
+               TU::Answer::Ok &&
+           Read(text, guest) && Together(Look(k), guest);
 }
 
 void Set(void* k, bool on) {
@@ -164,20 +317,43 @@ void Set(void* k, bool on) {
         UK::WriteActive(k, on);
         UK::RunUpd(k, false);
     });
-    ::Sleep(kSettleMs);
+}
+
+// A Kerfus let go while off is judged once it stands; one that is on rolls off by itself.
+bool Settles(void* k) {
+    bool on = false;
+    if (!IsOn(k, on)) return TU::Invalid("the host's Kerfus did not read"), false;
+    if (!on && !Rests("the let-go Kerfus to stand", k))
+        return TU::Invalid("the let-go Kerfus never stood still"), false;
+    return true;
 }
 
 bool GuestDrags(void* k, uint32_t eid) {
     const Stand was = Look(k);
     std::string text;
     Stand guest;
-    if (TU::Ask(TU::Text("drag %u", eid), 60, text) != TU::Answer::Ok || !Read(text, guest)) return false;
+    if (TU::Ask(TU::Text("drag %u", eid), 180, text) != TU::Answer::Ok || !Read(text, guest)) return false;
     // Looked at in the hand: one that is on rolls off by itself once it is let go.
-    ::Sleep(500);
+    if (!Arrives(k, guest.at)) return TU::Invalid("the host's Kerfus never arrived nor stood still"), false;
     const Stand now = Look(k);
     if (Dist(was.at, guest.at) < kCameCm) return TU::Fail("the guest dragged it only %.0f cm", Dist(was.at, guest.at)), false;
     if (!Together(now, guest)) return false;
-    return TU::Ask(TU::Text("drop %u", eid), 60, text) == TU::Answer::Ok && Read(text, guest) && Together(Look(k), guest);
+    return TU::Asked(TU::Text("drop %u", eid), 30) && Settles(k) && SeenTogether(k, eid);
+}
+
+// The guest's hand holds its copy while the host's record of the Kerfus on reaches it and waits; the host turns it
+// off, and the record lands when the guest lets go.
+bool LateRecord(void* k, uint32_t eid) {
+    Set(k, true);
+    if (!SeenTogether(k, eid) || !TU::Asked(TU::Text("take %u", eid), 60)) return false;
+    bool sent = false;
+    TU::OnGT([&] {
+        sent = PSD::Publish(&harness::session_runtime::Session(), k, ue_wrap::prop::GetInteractableKeyString(k));
+    });
+    if (!sent) return TU::Invalid("the host's record of the Kerfus was not published"), false;
+    if (!TU::Asked(TU::Text("waits %u", eid), 60)) return false;
+    Set(k, false);
+    return TU::Asked(TU::Text("land %u", eid), 90);
 }
 
 void Lead() {
@@ -206,8 +382,8 @@ void Lead() {
             return eid != 0;
         }))
         return TU::Invalid("the host's Kerfus has no element");
-    ::Sleep(kSettleMs);
     void* const k = body.Get();
+    if (!Rests("the new Kerfus to stand", k)) return TU::Invalid("the new Kerfus never stood still");
     if (!SeenTogether(k, eid)) return;
     Set(k, true);
     TU::OnGT([&] {
@@ -215,23 +391,24 @@ void Lead() {
         if (E::TryGetActorLocation(k, at)) E::SetActorLocation(k, FVector{at.X, at.Y + 1500.f, at.Z + 100.f});
         UK::SeatWheel(k, 0.f);  // the host's own goes with it: the step is the guest's
     });
-    ::Sleep(500);
     if (!SeenTogether(k, eid)) return;
     TU::StepPassed();
 
     TU::StepIs("host");
     Set(k, false);
+    if (!Rests("the Kerfus turned off to stand", k)) return TU::Invalid("the Kerfus turned off never stood still");
     const Stand was = Look(k);
     const std::string why = Drag(k);
     if (!why.empty()) return TU::Invalid("%s", why.c_str());
     LetGo(k);
+    if (!Settles(k)) return;
     const float came = Dist(was.at, Look(k).at);
     if (came < kCameCm) return TU::Invalid("the host dragged it %.0f cm", came);
     if (!SeenTogether(k, eid)) return;
     TU::StepPassed();
 
-    TU::StepIs("flip");
-    if (!TU::Asked(TU::Text("flip %u", eid), 30)) return;
+    TU::StepIs("record");
+    if (!LateRecord(k, eid)) return;
     TU::StepPassed();
 
     TU::StepIs("guest");
@@ -240,7 +417,7 @@ void Lead() {
 
     TU::StepIs("guest_on");
     Set(k, true);
-    if (!GuestDrags(k, eid)) return;
+    if (!SeenTogether(k, eid) || !GuestDrags(k, eid)) return;
     TU::StepPassed();
     TU::PassAll();
 }

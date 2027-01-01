@@ -4,7 +4,8 @@
 
 CFG_FLAG(kerfus_wheel_drill, "kerfus_wheel_drill", "dev", false, "VOTVCOOP_KERFUS_WHEEL_DRILL",
     "Drill of the plain kerfur's wheel (the host and client 1; `rig: VERDICT kerfus_wheel`): the wheel keeps by a body that "
-    "jumps, and a Kerfus dragged by its wheel by the host, then by the guest, off and on, stands in one place on both games. "
+    "jumps, a Kerfus dragged by its wheel by the host, then the guest, off and on, stands in one place on both games, "
+    "and a record of it that lands late switches nothing on the guest (red: fieldmask_client_keep_off on the guest). "
     "It MUTATES the world.")
 CFG_ENUM(kerfus_wheel_red, "kerfus_wheel_red", "dev", "off", "off|hold|seat", "VOTVCOOP_KERFUS_WHEEL_RED",
     "Developer red arm of the Kerfus wheel's drill (FAIL). hold -- a hold of the wheel streams the wheel, which no peer "

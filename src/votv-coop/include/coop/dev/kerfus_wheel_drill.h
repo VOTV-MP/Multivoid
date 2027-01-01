@@ -2,10 +2,12 @@
 // row kerfus_wheel_drill on the host and client 1. The host leads and says 'rig: VERDICT kerfus_wheel PASS|FAIL|INVALID'.
 //   jump       the host's Kerfus, on, is set 15 m off: the guest's copy goes there and its wheel with it.
 //   host       off, the host takes it by the wheel and walks 4 m: the guest's copy came along.
-//   flip       the guest's copy, turned on by itself, goes off again.
+//   record     on, the guest holds it by the wheel and the host's record of it waits there; the host turns it off, the
+//              guest lets go, and at the record's land its copy is still off.
 //   guest      the guest takes its copy by the wheel and walks 4 m: the host's came along.
 //   guest_on   the same of a Kerfus that is on, which the host drives.
-// Reds (kerfus_wheel_red): hold, seat.
+// The walks with the wheel are the director's straight walks. Reds: kerfus_wheel_red hold, seat; for record,
+// fieldmask_client_keep_off on the guest.
 
 #pragma once
 
