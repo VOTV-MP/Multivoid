@@ -5,6 +5,7 @@
 #include "drill_creature_stage.h"  // the players stood ready (src-local)
 #include "drill_turns.h"           // the turns and the verdict (src-local)
 #include "madness_drill_detail.h"
+#include "roll_drill_detail.h"     // GuestJoined (src-local)
 
 #include "harness/autotest.h"  // IsClientRole
 #include "harness/session_runtime.h"
@@ -16,9 +17,9 @@
 #include "coop/net/session.h"
 #include "coop/player/hand_item.h"  // LocalHandActor
 #include "coop/player/players_registry.h"
-#include "coop/player/remote_player.h"
 #include "coop/save/save_transfer.h"  // WorldTakenFor
 #include "coop/session/teleport_client.h"
+#include "coop/world/madness_sync.h"   // IsCopy, dev::GunsDecided
 #include "coop/world/shared_births.h"  // RefusalsOf
 
 #include "ue_wrap/actors/item_spawn.h"
@@ -129,7 +130,7 @@ bool RunOnMaster(const wchar_t* fn) {
 
 // ---- what a game shows of the event ----
 
-struct Shown { int master = 0, track = 0, kills = -1, gunsNear = 0, guns = 0, gruntsNear = 0, grunts = 0; };
+struct Shown { int master = 0, track = 0, kills = -1, gunsNear = 0, guns = 0, gruntsNear = 0, grunts = 0, running = 0; };
 
 Shown Here() {
     Shown s;
@@ -145,7 +146,37 @@ Shown Here() {
     s.guns = guns.all;
     s.gruntsNear = grunts.near_;
     s.grunts = grunts.all;
+    s.running = master && coop::madness_sync::IsCopy(master) ? 1 : 0;  // the copy the host's end has not reached
     return s;
+}
+
+// A Shown as one answer, and read back from it.
+std::string Answer(const Shown& s) {
+    return TU::Text("ok %d %d %d %d %d %d %d %d", s.master, s.track, s.kills, s.gunsNear, s.guns, s.gruntsNear, s.grunts,
+                    s.running);
+}
+bool Read(const std::string& text, Shown& s) {
+    if (sscanf_s(text.c_str(), "%d %d %d %d %d %d %d %d", &s.master, &s.track, &s.kills, &s.gunsNear, &s.guns,
+                 &s.gruntsNear, &s.grunts, &s.running) == 8)
+        return true;
+    TU::Invalid("the guest's answer did not read: %s", text.c_str());
+    return false;
+}
+
+// The guest's answer once the host's marker `token` is behind what it was told; with `counted`, once its copy's count
+// stands too and the lane has applied the score it owed.
+std::string AtMark(uint32_t token, bool counted) {
+    if (!TU::AwaitMark(DM::Tag::kMadness, token)) return "INVALID the host's marker never came";
+    bool stood = false;
+    if (counted && !TU::Poll("the copy's count", 30, [&] {
+            if (stood) return true;
+            stood = Kills() >= 0;
+            return false;
+        }))
+        return "INVALID the guest's copy never showed its count";
+    Shown s;
+    TU::OnGT([&] { s = Here(); });
+    return Answer(s);
 }
 
 }  // namespace
@@ -206,7 +237,13 @@ std::string RunCommand(int, const std::string& command) {
     if (command == "shown") {
         Shown s;
         TU::OnGT([&] { s = Here(); });
-        return TU::Text("ok %d %d %d %d %d %d %d", s.master, s.track, s.kills, s.gunsNear, s.guns, s.gruntsNear, s.grunts);
+        return Answer(s);
+    }
+    if (command.compare(0, 7, "atmark ") == 0) {
+        uint32_t token = 0;
+        int counted = 0;
+        if (sscanf_s(command.c_str() + 7, "%u %d", &token, &counted) != 2) return "INVALID no marker to judge at";
+        return AtMark(token, counted != 0);
     }
     // The host's guns land where the copy's own would, and the join's matching by place would take one for the other: what
     // tells them apart is that the copy's births were refused.
@@ -222,15 +259,12 @@ std::string RunCommand(int, const std::string& command) {
 // ---- the host ----
 
 // Asks what the guest's game shows, once a second, until `pred` holds of it: true then, and false after `seconds` with the
-// last answer in `s`, or with a verdict said.
+// last answer in `s`, or with a verdict said. For what no word of the host's tells: a run that ends unmet is INVALID.
 template <class Pred>
 bool GuestShows(int seconds, Shown& s, Pred pred) {
     for (int i = 0; i < seconds; ++i) {
         std::string text;
-        if (TU::Ask("shown", 30, text) != TU::Answer::Ok) return false;
-        if (sscanf_s(text.c_str(), "%d %d %d %d %d %d %d", &s.master, &s.track, &s.kills, &s.gunsNear, &s.guns,
-                     &s.gruntsNear, &s.grunts) != 7)
-            return TU::Invalid("the guest's answer did not read: %s", text.c_str()), false;
+        if (TU::Ask("shown", 30, text) != TU::Answer::Ok || !Read(text, s)) return false;
         if (pred(s)) return true;
         ::Sleep(1000);
     }
@@ -240,6 +274,21 @@ bool GuestShows(int seconds, Shown& s, Pred pred) {
 bool GuestAt(FVector& at) {
     void* const puppet = DS::Puppet();
     return puppet && E::TryGetActorLocation(puppet, at);
+}
+
+// The guest's game judged behind a marker, so what the host has said so far has reached it. False with a verdict said.
+bool GuestAtMark(Shown& s, bool counted) {
+    const uint32_t token = TU::Mark(DM::Tag::kMadness);
+    std::string text;
+    return token && TU::Ask(TU::Text("atmark %u %d", token, counted ? 1 : 0), 120, text) == TU::Answer::Ok && Read(text, s);
+}
+
+// The host decides a ready guest's guns once its event's count stands.
+bool HostDecided() {
+    if (TU::Poll("the host's decision on the guest's guns", 60, [] { return coop::madness_sync::dev::GunsDecided(1); }))
+        return true;
+    TU::Invalid("the host never decided the guest's guns");
+    return false;
 }
 
 }  // namespace
@@ -294,21 +343,23 @@ bool HostCounts() {
     return false;
 }
 
+// The copy stands on the guest, judged behind the host's word of it; its track plays later, with no word of its own.
 bool GuestBegan() {
+    if (!TU::Poll("the guest's join closed", 600, [] { return coop::dev::roll_drill::detail::GuestJoined(); }))
+        return TU::Invalid("the guest's join never closed"), false;
     Shown s;
-    if (GuestShows(20, s, [](const Shown& g) { return g.master == 1 && g.track == 1; })) return true;
-    if (!TU::Over()) TU::Fail("the event never began on the guest: master %d, track %d", s.master, s.track);
+    if (!GuestAtMark(s, false)) return false;
+    if (s.master != 1) return TU::Fail("the event never began on the guest"), false;
+    if (GuestShows(20, s, [](const Shown& g) { return g.track == 1; })) return true;
+    if (!TU::Over()) TU::Invalid("the guest's track never played");
     return false;
 }
 
-// Five guns lie by the guest, on both games, and the two games hold as many in all.
+// Five guns lie by the guest, on both games, and the two games hold as many in all: judged once the host has decided the
+// guest's guns and the guest's copy has its count, by when it has made or been refused its own.
 bool GunsMatch() {
     Shown s;
-    GuestShows(20, s, [](const Shown& g) { return g.gunsNear >= kGunCount; });
-    if (TU::Over()) return false;
-    ::Sleep(kSettleMs);  // a gun of the guest's own has come by then
-    GuestShows(1, s, [](const Shown&) { return true; });
-    if (TU::Over()) return false;
+    if (!HostDecided() || !GuestAtMark(s, true)) return false;
     Tally host{};
     bool read = false;
     TU::OnGT([&] {
@@ -327,15 +378,16 @@ bool GunsMatch() {
 
 namespace {
 
+// The guest counts what the host does, judged behind a marker; a kill the host counts meanwhile may or may not be in.
 bool KillsMatch(const char* what) {
+    int before = -1, after = -1;
+    if (!TU::Poll("the host's count to rise", 20, [&] { return (before = Kills()) > 0; }))
+        return TU::Invalid("%s: the host counted nothing", what), false;
     Shown s;
-    int   host = -1;
-    if (GuestShows(20, s, [&](const Shown& g) {
-            TU::OnGT([&] { host = Kills(); });
-            return host > 0 && g.kills == host;
-        }))
-        return true;
-    if (!TU::Over()) TU::Fail("%s: the host counts %d, the guest %d", what, host, s.kills);
+    if (!GuestAtMark(s, true)) return false;
+    TU::OnGT([&] { after = Kills(); });
+    if (s.kills >= before && s.kills <= after) return true;
+    TU::Fail("%s: the host counts %d, the guest %d", what, after, s.kills);
     return false;
 }
 
@@ -358,15 +410,14 @@ Hunter HunterOfGuest() {
 }
 
 bool GruntsHunt(ue_wrap::CachedObjRef& hunter) {
-    float from = 0.f;
     if (!RunOnMaster(L"spawnGrunt")) return TU::Invalid("the host's grunt roll did not run"), false;
-    if (!TU::Poll("a grunt for the guest", 5, [&] {
-            const Hunter h = HunterOfGuest();
-            hunter.Set(h.grunt);
-            from = h.cm;
-            return h.grunt != nullptr;
-        }))
-        return TU::Fail("a roll made no grunt about the guest and after it"), false;
+    Hunter made{};
+    TU::OnGT([&] {
+        made = HunterOfGuest();
+        hunter.Set(made.grunt);
+    });
+    if (!made.grunt) return TU::Fail("a roll made no grunt about the guest and after it"), false;  // the roll is synchronous
+    const float from = made.cm;
     Tally home{};
     TU::OnGT([&] {
         FVector at{};
@@ -380,10 +431,11 @@ bool GruntsHunt(ue_wrap::CachedObjRef& hunter) {
             now = Flat(p, at);
             return now < 400.f || now < from * 0.6f;
         }))
-        return TU::Fail("the grunt made for the guest did not come at it: %.0f cm away, then %.0f", from, now), false;
+        return TU::Invalid("the grunt made for the guest did not come at it: %.0f cm away, then %.0f", from, now), false;
     Shown s;
-    if (GuestShows(10, s, [](const Shown& g) { return g.gruntsNear > 0; })) return true;
-    if (!TU::Over()) TU::Fail("the guest sees no grunt by it (%d in all)", s.grunts);
+    if (!GuestAtMark(s, true)) return false;
+    if (s.gruntsNear > 0) return true;
+    TU::Fail("the guest sees no grunt by it (%d in all)", s.grunts);
     return false;
 }
 
@@ -417,14 +469,16 @@ void Play() {
     if (!RunOnMaster(L"BndEvt__madnessCombatMaster_MC_music_K2Node_ComponentBoundEvent_0_OnAudioFinished__DelegateSignature"))
         return TU::Invalid("the host's track end did not run");
     Shown s;
-    int   left = -1;
+    if (!GuestAtMark(s, false)) return;
+    if (s.running) return TU::Fail("the host's end never reached the guest's copy");
+    int left = -1;
     if (!GuestShows(60, s, [&](const Shown& g) {
             TU::OnGT([&] { left = Grunts({}).all; });
             return g.master == 0 && g.grunts == 0 && left == 0;
         })) {
         if (!TU::Over())
-            TU::Fail("the event did not end on both games: the guest's master %d, grunts %d on the guest and %d on the host",
-                     s.master, s.grunts, left);
+            TU::Invalid("the event never ended on both games: the guest's master %d, grunts %d on the guest and %d on the host",
+                        s.master, s.grunts, left);
         return;
     }
     TU::StepPassed();
@@ -455,17 +509,14 @@ void Join() {
     bool on = false;
     TU::OnGT([&] { on = Master() != nullptr; });
     if (!on) return TU::Invalid("the host's event was over before the guest came");
-    if (!GuestBegan() || !KillsMatch("the kills before the guest came")) return;
-    Shown  s;
-    int    host = -1;
-    if (!GuestShows(30, s, [&](const Shown& g) {
-            TU::OnGT([&] { host = Guns({}).all; });
-            return host == 2 * kGunCount && g.guns == host;
-        })) {
-        if (!TU::Over())
-            TU::Fail("the guns: %d on the host and %d on the guest, not five of the host's and five of the guest's", host, s.guns);
-        return;
-    }
+    if (!GuestBegan() || !KillsMatch("the kills before the guest came") || !HostDecided()) return;
+    int host = -1;
+    TU::OnGT([&] { host = Guns({}).all; });
+    Shown s;
+    if (!GuestAtMark(s, true)) return;
+    if (host != 2 * kGunCount || s.guns != host)
+        return TU::Fail("the guns: %d on the host and %d on the guest, not five of the host's and five of the guest's", host,
+                        s.guns);
     TU::StepPassed();
     TU::PassAll();
 }
@@ -509,13 +560,8 @@ void Return() {
             return now != 0 && now != left && s.IsSlotWorldReady(1);
         }))
         return TU::Invalid("the guest never came back");
-    if (!DS::GuestAlive() || !TU::Asked("guard", 30) || !GuestBegan()) return;
-    if (!TU::Poll("the returned guest's pose", 60, [] {
-            coop::RemotePlayer* const rp = PL::Registry::Get().Puppet(1);
-            return rp && rp->HasPose();
-        }))
-        return TU::Invalid("the returned guest never showed a pose");
-    ::Sleep(kSettleMs);  // a second set would be given at the first tick that places the guest
+    // A second set would be given as the host decides the returned guest's guns.
+    if (!DS::GuestAlive() || !TU::Asked("guard", 30) || !GuestBegan() || !HostDecided()) return;
     std::string held;
     if (TU::Ask("held", 30, held) != TU::Answer::Ok) return;
     TU::OnGT([&] { after = CountGuns(); });

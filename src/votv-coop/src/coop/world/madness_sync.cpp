@@ -232,13 +232,14 @@ bool PlaceOfHost(ue_wrap::FVector& at) {
 // leaves and comes back gets no second set. The master makes its own in the run that makes its count, so the count's
 // standing is the moment; a player that joins later or lay dead gets them once it stands.
 void GiveGuns(N::Session& s) {
-    if (Red("guns") || !CountWidget(g_master.Get())) return;
+    if (!CountWidget(g_master.Get())) return;
     for (int slot = 1; slot < PL::kMaxPeers; ++slot) {
         const uint32_t generation = s.peerGenerationForSlot(slot);
         if (generation == 0 || g_done[slot] == generation) continue;
         ue_wrap::FVector at{};
         if (!PlaceOf(s, slot, at)) continue;
         g_done[slot] = generation;
+        if (Red("guns")) continue;
         const std::string name = s.ProvedGuidForSlotWithToken(slot, generation);
         if (name.empty()) {
             UE_LOGW("madness: slot %d has no proved name -- the event's guns are not given to it", slot);
@@ -434,6 +435,13 @@ void SendJoin(int slot) {
 void OnClientWorldReady() { g_owedScore = 0; }
 
 bool IsCopy(void* source) { return source && source == g_copy.Raw() && g_copy.Alive() && !Red("copy"); }
+
+namespace dev {
+bool GunsDecided(int slot) {
+    N::Session* const s = Hosting();
+    return s && slot > 0 && slot < PL::kMaxPeers && g_done[slot] != 0 && g_done[slot] == s->peerGenerationForSlot(slot);
+}
+}  // namespace dev
 
 // On LastPeerLeft the session lives on, and so does the record of the guns given in the running event.
 void OnDisconnect(coop::subsystems::DisconnectEdge edge) {

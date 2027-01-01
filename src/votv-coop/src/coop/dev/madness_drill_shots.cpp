@@ -29,6 +29,8 @@
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/world/world_instances.h"
 
+#include <windows.h>
+
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -140,6 +142,7 @@ std::string Fence(uint32_t token) {
 
 namespace {
 
+constexpr DWORD kSettleMs = 2000;
 constexpr float kShotCm = 800.f;  // past the hand's reach, so the fire key shoots
 constexpr float kStrayCm = 200.f;  // how far the stood grunt may be from its spot at the verdict
 

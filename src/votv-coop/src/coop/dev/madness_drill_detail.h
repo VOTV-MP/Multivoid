@@ -6,15 +6,12 @@
 
 #include "ue_wrap/core/types.h"
 
-#include <windows.h>
-
 #include <cstdint>
 #include <string>
 
 namespace coop::dev::madness_drill {
 
 constexpr const wchar_t* kGrunt = L"prop_grunt_C";
-constexpr DWORD kSettleMs = 2000;
 
 // The event on this machine (madness_drill.cpp). Game thread.
 void* Master();

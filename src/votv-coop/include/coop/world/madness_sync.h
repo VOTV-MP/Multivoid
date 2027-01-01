@@ -49,6 +49,11 @@ void OnClientWorldReady();
 // CLIENT: whether `source` is this machine's copy of the host's master, whose births coop/world/shared_births refuses.
 bool IsCopy(void* source);
 
+namespace dev {
+// [dev] HOST: whether the running event has decided `slot`'s guns for its present connection (coop/dev/madness_drill).
+bool GunsDecided(int slot);
+}  // namespace dev
+
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 }  // namespace coop::madness_sync
