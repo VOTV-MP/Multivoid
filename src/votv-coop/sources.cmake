@@ -7,7 +7,7 @@
 # wrapper), then src/coop/ (gameplay and network), then src/ui/ and src/harness/, with the
 # resource scripts last. The developer drills and probes of src/coop/dev/ are a list of their
 # own (sources_dev.cmake), as are the native UI screens (sources_ui.cmake), the cheat tools
-# (sources_cheats.cmake), the props lanes (sources_props.cmake), the world lanes (sources_world.cmake), the items
+# (sources_cheats.cmake), the computer's lanes (sources_laptop.cmake), the props lanes (sources_props.cmake), the world lanes (sources_world.cmake), the items
 # lanes (sources_items.cmake), the object-content lane (sources_object_content.cmake), the commands with their
 # rights and moderation (sources_commands.cmake), the shot mechanism (sources_shots.cmake), the printer model
 # (sources_printer_model.cmake), the server's skins (sources_server_skins.cmake) and the voice chat
@@ -516,13 +516,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/cremator_intent.cpp
     src/coop/interactables/cremator_fuel.cpp
     src/coop/interactables/cremator_client_guard.cpp
-    src/coop/interactables/laptop_tab.cpp
-    src/coop/interactables/laptop_power.cpp
-    src/coop/interactables/laptop_power_intent.cpp
-    src/coop/interactables/laptop_parts_reset.cpp
-    src/coop/interactables/portable_pc_lid.cpp
     src/coop/interactables/swinger_join_pose.cpp
-    src/coop/interactables/laptop_buffer_sync.cpp
     src/coop/interactables/floppy_slot_entry.cpp
     src/coop/interactables/mirror_slot_entry.cpp
     src/coop/interactables/floppy_slot_apply.cpp
@@ -766,6 +760,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_dev.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_DEV_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_cheats.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_CHEATS_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_laptop.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_LAPTOP_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_props.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PROPS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_world.cmake)

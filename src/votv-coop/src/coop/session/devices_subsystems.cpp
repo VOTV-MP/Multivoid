@@ -27,6 +27,15 @@
 
 namespace coop::subsystems::devices {
 
+void Install(coop::net::Session& session) {
+    coop::laptop_tab::Install(&session);  // the PC user's tab: the three tab watches, and the receive paths' session
+    coop::laptop_power::RunSelftest();  // the power chain's two nodes and level on pinned states (un-gated, pure)
+    coop::laptop_power::Install(&session);  // the computer's power chain: the host says its level, a client follows it
+    coop::laptop_power_intent::Install(&session);  // a client's press of its power button is asked of the host
+    coop::laptop_parts_reset::Install(&session);  // the reset of the computer's loose parts is the host's to perform
+    coop::portable_pc_lid::Install(&session);  // the portable PC's lid, on its own verb
+}
+
 void Tick(coop::net::Session& session) {
     namespace PP = coop::dev::perf_probe;
     { PP::Scope _s{PP::Bucket::Interactable}; ue_wrap::ScopedWalkTimer _w{"sync:laptop_tab"}; coop::laptop_tab::Tick(session); }  // the tab watches until live, the refusal window, and a tab report owed by its pace; BEFORE the occupancy poll, so a leaving user's last tab goes ahead of the claim's release
