@@ -232,3 +232,8 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **Sinks, showers and toilets** ([#557](https://github.com/VOTV-MP/Multivoid/pull/557)): a wash was one player's. Kept as written.
 - **The zero gravity event** ([#261](https://github.com/VOTV-MP/Multivoid/pull/261), [#549](https://github.com/VOTV-MP/Multivoid/pull/549)): a guest
   saw nothing of it. Ghezra had it working for guests first; main has a version of its own.
+- **The world's events** ([#476](https://github.com/VOTV-MP/Multivoid/pull/476), [#548](https://github.com/VOTV-MP/Multivoid/pull/548),
+  [#568](https://github.com/VOTV-MP/Multivoid/pull/568), [#575](https://github.com/VOTV-MP/Multivoid/pull/575)): the teleport chamber, the oil prank's stains,
+  the basalt pillars and the ghost car were each machine's own, or the host's alone. Kept, with their drills. Added: a tall pillar can be struck anywhere along its height.
+- **The lightning rod** ([#520](https://github.com/VOTV-MP/Multivoid/pull/520)): a guest's strike stayed on its own screen. Kept: the ask to the host. Changed: the host traces the line itself.
+- **The radar panel's modules** ([#412](https://github.com/VOTV-MP/Multivoid/pull/412)): first to share them. `main` has them by [#516](https://github.com/VOTV-MP/Multivoid/pull/516).
