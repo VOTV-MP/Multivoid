@@ -147,6 +147,7 @@ leaving one leaves nothing to restore.
 | outside church | lightning roll refused | `fireLightningAtPlayer` puts an analyzer around player 0 that then strikes: the host rolls it, around one player it picks (`coop/world/storm_target`), and the strike crosses as `LightningStrike` `[?]` |
 | plants, sprinklers, growth area | tick, the herb's `grown` and the sprinkler's watering refused | not spawners, but what changes a plant on its own: the host runs them and sends the result (`coop/world/plant_gate`); the growth area's glow, which its refused tick does not spawn on a client, crosses as an EventCue born at the plant (`coop/world/event_cue_sync`) `[?]` |
 | rune places, arg places, Christmas tree, sugarcane grower, altar | the rock's overlap, the shrimps' check, the ring's begin play, the gifts, the boots and the two ticks refused | the level's own rolls over what every peer shares: the host rolls (`docs/events-and-weather.md`, "Who rolls") `[?]` |
+| spooker | `launch` refused | the prop that flies at a player: the host rolls it around one player it picks and streams what it pushes (`coop/world/spooker_sync`) `[?]` |
 
 ### The killer wisp
 

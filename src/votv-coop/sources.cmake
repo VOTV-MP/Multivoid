@@ -483,6 +483,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/nightmare_roll.cpp
     src/coop/player/level_visit.cpp
     src/coop/player/level_visit_sky.cpp
+    src/coop/player/guest_view.cpp
     src/coop/player/player_profile_store.cpp
     src/coop/player/player_profile_files.cpp
     src/coop/player/player_profile_sets.cpp

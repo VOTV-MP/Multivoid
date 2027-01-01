@@ -195,6 +195,8 @@ UE_FACT_FN(kRowTreeGifts, "spawn_authority", L"prop_xmastree_C", L"spawnGifts", 
 UE_FACT_FN(kRowTreeBoots, "spawn_authority", L"prop_xmastree_C", L"fillBoots", Declared);
 UE_FACT_FN(kRowSugarcane, "spawn_authority", L"sugarcaneGrower_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowAltarMound, "spawn_authority", L"furfurAltarSpawner_C", L"ReceiveTick", Declared);
+// The prop that flies at a player: the host rolls it, around one player it picks (coop/world/spooker_sync).
+UE_FACT_FN(kRowSpooker, "spawn_authority", L"spooker_C", L"launch", Declared);
 
 // One row: the facts row a client must not run, and the tag its refusal log carries. A mirrorsOnly row is refused only
 // for the host's copy, and a client's own actor runs it. A row on an ubergraph names the one entry it refuses; every
@@ -425,11 +427,13 @@ constexpr Row kRows[] = {
     {&kRowTreeBoots,                      "xmasTree.fillBoots"},
     {&kRowSugarcane,                      "sugarcaneGrower.ReceiveTick"},
     {&kRowAltarMound,                     "furfurAltarSpawner.ReceiveTick"},
+    {&kRowSpooker,                        "spooker.launch"},
 };
 // The tags of the level's own rolls, which their red (own_roll_red=rows) leaves out together.
 constexpr const char* kOwnRollTags[] = {
     "airRuneBox.overlap",  "waterRuneTrigger.overlap", "argcSpawn.check",             "argWhSpawn.ReceiveBeginPlay",
     "xmasTree.spawnGifts", "xmasTree.fillBoots",       "sugarcaneGrower.ReceiveTick", "furfurAltarSpawner.ReceiveTick",
+    "spooker.launch",
 };
 constexpr int kRowCount = static_cast<int>(std::size(kRows));
 constexpr int kTagBase = 0x53410000;   // 'SA', then the row

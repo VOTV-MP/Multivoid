@@ -107,6 +107,7 @@ set(VOTVCOOP_WORLD_SOURCES
     src/coop/world/weather_lightning.cpp
     src/coop/world/rod_strike.cpp
     src/coop/world/storm_target.cpp
+    src/coop/world/spooker_sync.cpp
     src/coop/world/weather_rain.cpp
     src/coop/world/weather_event_births.cpp
     src/coop/world/weather_redsky.cpp

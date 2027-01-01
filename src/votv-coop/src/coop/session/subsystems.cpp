@@ -218,6 +218,7 @@
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
 #include "coop/world/storm_target.h"       // one lightning roll, one player
+#include "coop/world/spooker_sync.h"       // the prop that flies at a player is one for all
 #include "coop/world/rod_strike.h"          // a guest's lightning rod strikes the host's world
 #include "coop/world/weather_lightning.h"  // one strike for every player, a show only on a client
 #include "coop/items/broom_push.h"
@@ -481,8 +482,9 @@ void Install(coop::net::Session& session) {
     coop::self_end::Install(&session);  // a guest's flare, mine or impostor ends on the host
     coop::kerfur_entity::SetSession(&session);  // the stable-KerfurId authority table: the session for the host id-allocation role gate and the broadcasts
     coop::kerfur_convert::Install(&session);  // host-authoritative kerfur on/off conversion (a client's verb refused -> request; the host's verb converges at its return)
-    coop::served_player::Install(&session);  // HOST: the player-0 read seams the next two lanes serve through
+    coop::served_player::Install(&session);  // HOST: the player-0 read seams the next three lanes serve through
     coop::storm_target::Install(&session);  // HOST: each lightning roll around one player
+    coop::spooker_sync::Install(&session);  // HOST: each thrown prop at one player, and streamed
     coop::kerfus_lanes::Install(session);  // the plain kerfur: a client refuses its brain and its verbs, the host sends its state
     coop::kerfur_command::Install(&session);  // host-authoritative kerfur menu relay, serving the requester
     coop::kerfur_command_seat::Install(&session);  // the actionName watch: a relayed radial command is cancelled where it is picked and sent to the host (CLIENT) or handed back (HOST)

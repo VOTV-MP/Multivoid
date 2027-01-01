@@ -170,6 +170,7 @@
 #include "coop/creatures/kerfus_lanes.h"  // the plain kerfur: its brain on the host, its state and drive, its verbs
 #include "coop/creatures/served_player.h"  // an actor the host runs for a client reads that client as its player
 #include "coop/world/storm_target.h"       // one lightning roll, one player
+#include "coop/world/spooker_sync.h"       // the prop that flies at a player is one for all
 #include "coop/items/broom_push.h"
 #include "coop/save/save_notice.h"
 #include "coop/player/item_activate.h"
@@ -516,6 +517,7 @@ DisconnectStats DisconnectAll(DisconnectEdge edge) {
     coop::served_player::OnDisconnect();  // and every served robot's record: its seams disarm
     coop::murderfur_hunt::OnDisconnect();  // the murder kerfurs' hunts forgotten
     coop::storm_target::OnDisconnect();
+    coop::spooker_sync::OnDisconnect();  // the running roll ends: the impulse hook disarms, the spooker gets its vel back
     coop::broom_push::OnDisconnect();  // forget pushes not yet handed on
     coop::erie_carry::OnDisconnect();  // a carried Erie falls out of its puppet's hand
     coop::puppet_carry_drive::OnDisconnect();  // drop all puppet-held clump drives

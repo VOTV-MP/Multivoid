@@ -1023,6 +1023,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"soltomiacleaning_c", L"receivebeginplay", L"soltomiacleaning_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xceb406fbef7edc66ull},
     {L"soltomiacleaning_c", L"receivedestroyed", L"soltomiacleaning_c.receivedestroyed", 0x6a2d5d90ab51fa2dull, 0xfdc69f17853f1d53ull},
     {L"spacerenderer_c", L"gathersignal", L"spacerenderer_c.gathersignal", 0xef19444a7f78cf06ull, 0x4a7b333d77f897ffull},
+    {L"spooker_c", L"launch", L"spooker_c.launch", 0x6a2d5d90ab51fa2dull, 0x7a1cf5517e727665ull},
     {L"stepper_c", L"runtrigger", L"stepper_c.runtrigger", 0xce1a7ca786fd2555ull, 0x4ec22ccff34d0857ull},
     {L"sugarcanegrower_c", L"receivetick", L"sugarcanegrower_c.receivetick", 0x6082ffdfa2cda429ull, 0x9ff4862bd9376735ull},
     {L"superegger_c", L"receivebeginplay", L"superegger_c.receivebeginplay", 0x6a2d5d90ab51fa2dull, 0xa2f6d3d5a763508eull},
