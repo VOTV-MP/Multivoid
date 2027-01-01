@@ -175,8 +175,9 @@ bool HandleFoodEvent(net::Session& session,
                      const net::Session::ReliableMessage& msg);
 
 // Ambient family: AmbientTreeState a walking tree's size and landing and AmbientFixtureState a dirt hole's or beehive
-// branch's place, host to all; WalkerSeen whether a client's player has a walker on screen, client to host, and
-// WalkerState the host's walker's pose and the player it hunts, host to all.
+// branch's place, host to all; WalkerSeen whether a client's player has a walker on screen, client to host,
+// WalkerState the host's walker's pose and the player it hunts, host to all, and WorldSpeed the time clock's world speed,
+// host to all.
 bool HandleAmbientEvent(net::Session& session,
                         const net::Session::ReliableMessage& msg);
 

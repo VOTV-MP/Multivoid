@@ -115,7 +115,8 @@ it), the reply's count for the drill, and the six-byte state.
   the car keys' alarm (every other peer's car sounds by event cue 144), a rune altar's check (the knife's own 20 cm test around
   the asker, against the altar's bounds, with 60 cm for the puppet's lag), and the held time clock's press (run on the host's
   mirror of the asker's clock; the world speed it sets is sent to every player and to a joiner, and set again after a sleep,
-  `coop/world/world_speed_sync`, drill `world_speed_drill`). Each is a held item's own use: the judge asks the asker's hand for it (the egg and a hand's food
+  `coop/world/world_speed_sync`, drill `world_speed_drill`; a sleeping host is held at 1 while the clients keep the clock's
+  speed `[?]`). Each is a held item's own use: the judge asks the asker's hand for it (the egg and a hand's food
   were eaten, so the hand's last; one leftover to each hold). A leftover naming a world food is refused unless that food is live
   on the host, or the host's own eat commit ended it for that slot (the last four are kept), of that kind and within reach of
   the asker.
