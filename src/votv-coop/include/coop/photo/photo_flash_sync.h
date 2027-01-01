@@ -1,4 +1,4 @@
-// coop/props/photo_flash_sync.h -- a camera's shutter and flash are seen and heard by every player.
+// coop/photo/photo_flash_sync.h -- a camera's shutter and flash are seen and heard by every player.
 //
 // The gamemode's photo, which every camera's click calls on its taker's machine, plays the shutter (`digcam`) as a 2D
 // sound and, with the camera's flash on, spawns a cameraFlash_C at the camera; nobody else heard or saw either. Now:

@@ -17,7 +17,7 @@
 #include "coop/player/players_registry.h"
 #include "coop/interactables/serverbox_sync.h"
 #include "coop/interactables/woodchipper_chip_sync.h"
-#include "coop/props/photo_flash_sync.h"
+#include "coop/photo/photo_flash_sync.h"
 #include "coop/world/soltomia_sync.h"
 #include "coop/world/host_event_presence.h"
 #include "coop/world/arir_tower_ship_sync.h"

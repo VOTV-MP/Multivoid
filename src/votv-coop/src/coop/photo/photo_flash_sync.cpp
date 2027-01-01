@@ -1,9 +1,9 @@
-// coop/props/photo_flash_sync.cpp -- see coop/props/photo_flash_sync.h.
+// coop/photo/photo_flash_sync.cpp -- see coop/photo/photo_flash_sync.h.
 //
 // 0.9.0n. mainGamemode_C::photo(newLocation, newRotation, flash, attach): PlaySound2D(digcam, 1, 1) and, with `flash`, a
 // cameraFlash_C spawned at newLocation (its begin play lights for two frames and destroys it); then the capture.
 
-#include "coop/props/photo_flash_sync.h"
+#include "coop/photo/photo_flash_sync.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"

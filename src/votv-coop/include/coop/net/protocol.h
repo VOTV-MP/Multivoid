@@ -1529,7 +1529,7 @@ enum class ReliableKind : uint16_t {
     // its reason; op 3, the cut is made, and the client's saw ends it. Never relayed. Late join: none, a break is an act.
     // ContainerBreakPayload.
     ContainerBreakRequest = 263,
-    // CLIENT->HOST: a photo this client's player took, its camera's place and flash (coop/props/photo_flash_sync); the
+    // CLIENT->HOST: a photo this client's player took, its camera's place and flash (coop/photo/photo_flash_sync); the
     // host shows it and sends it on as EventCue 139 or 140. Never relayed; not pre-world. PhotoFlashAskPayload.
     PhotoFlashAsk = 347,
     // CLIENT->HOST: a craft this client's player picked at a workbench, its own run refused (coop/props/craft_sync); the

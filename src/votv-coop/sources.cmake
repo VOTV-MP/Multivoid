@@ -9,8 +9,8 @@
 # own (sources_dev.cmake), as are the native UI screens (sources_ui.cmake), the cheat tools
 # (sources_cheats.cmake), the computer's lanes (sources_laptop.cmake), the creatures (sources_creatures.cmake), the
 # props lanes (sources_props.cmake), the world lanes (sources_world.cmake), the items lanes (sources_items.cmake), the
-# object-content lane (sources_object_content.cmake), the commands with their rights and moderation
-# (sources_commands.cmake), the shot mechanism (sources_shots.cmake), the printer model
+# object-content lane (sources_object_content.cmake), photographs (sources_photo.cmake), the commands with their
+# rights and moderation (sources_commands.cmake), the shot mechanism (sources_shots.cmake), the printer model
 # (sources_printer_model.cmake), the server's skins (sources_server_skins.cmake) and the voice chat
 # (sources_voice.cmake), appended at the end. The net library's units are a list of their own too
 # (sources_net.cmake), included last and appended to nothing.
@@ -696,6 +696,8 @@ include(${CMAKE_CURRENT_LIST_DIR}/sources_items.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_ITEMS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_object_content.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_OBJECT_CONTENT_SOURCES})
+include(${CMAKE_CURRENT_LIST_DIR}/sources_photo.cmake)
+list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_PHOTO_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_commands.cmake)
 list(APPEND VOTVCOOP_SOURCES ${VOTVCOOP_COMMANDS_SOURCES})
 include(${CMAKE_CURRENT_LIST_DIR}/sources_shots.cmake)

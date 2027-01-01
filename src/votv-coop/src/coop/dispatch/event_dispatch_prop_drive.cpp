@@ -10,7 +10,7 @@
 #include "event_dispatch.h"  // co-located private header (src tree, not include/)
 
 #include "coop/element/registry.h"
-#include "coop/props/photo_flash_sync.h"  // a camera's shutter and flash, every player's
+#include "coop/photo/photo_flash_sync.h"  // a camera's shutter and flash, every player's
 #include "coop/items/item_contents.h"      // the host's count of a held item, set on its holder
 #include "coop/interactables/cremator_fuel.h"  // the cremator's fuel, valve and nozzle, the host's
 #include "coop/props/bucket_level_judge.h"  // a client's carried bucket's water level, the host's to judge
@@ -299,7 +299,7 @@ bool HandlePropDriveEvent(net::Session& session,
         break;
     }
     case net::ReliableKind::PhotoFlashAsk: {
-        // CLIENT->HOST a photo its player took (coop/props/photo_flash_sync).
+        // CLIENT->HOST a photo its player took (coop/photo/photo_flash_sync).
         if (session.role() != net::Role::Host || msg.payloadLen != sizeof(net::PhotoFlashAskPayload)) {
             UE_LOGW("event_feed: a photo flash row the wrong way or of %zu bytes from slot %d -- dropping",
                     static_cast<size_t>(msg.payloadLen), msg.senderPeerSlot);

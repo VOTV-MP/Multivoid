@@ -12,7 +12,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/player/remote_player.h"
-#include "coop/props/photo_flash_sync.h"
+#include "coop/photo/photo_flash_sync.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/session/rig_verdict.h"
 #include "coop/world/event_fire_sync.h"
