@@ -110,6 +110,7 @@ enum class Tag : uint16_t {
     kMadness = 108,       // the combat event's drill: the host's mark behind a guest's shots, and the guest's back
     kArirRep = 109,      // the reputation drill: the host's marker behind what a guest is then asked for
     kOwnRoll = 99,       // the own-roll drill: the host's mark behind each of its acts, and the one that ends a guest's walk or spray
+    kVirusScreens = 101,  // the virus screens' drill: the host's mark behind what the guest is then asked to judge
     kCount = 110,
 };
 

@@ -7,7 +7,7 @@
 // functions, watched at the script gate, go out as an EventCue, and the begin to a joiner while the screens stand.
 // CLIENT: its own desk's widget gets the same two calls, and an end that follows a begin shown here plays the
 // powerDown sound; an end that comes while screens are still to be shown waits for the last one. A session that ends
-// while they are shown takes them down. Game thread.
+// while they are shown takes them down, and its world goes with it. Game thread.
 
 #pragma once
 
@@ -39,14 +39,21 @@ bool OnCue(const coop::net::EventCuePayload& p);
 void OnDisconnect(coop::subsystems::DisconnectEdge edge);
 
 // [dev] For the drill: the begins and ends this peer has handled in this process (a host's own watches, a client's
-// cues, whether or not the widget took them), when the latest begin was (coop::net::NowMs), and the powerDown sounds
-// this lane played.
+// cues, whether or not the widget took them), when the latest begin was (coop::net::NowMs), the powerDown sounds this
+// lane played, the ends that came with screens still to be shown, and whether an end waits here now.
 struct Seen {
     uint32_t begins = 0;
     uint32_t ends = 0;
     uint64_t beganMs = 0;
     uint32_t sounds = 0;
+    uint32_t early = 0;
+    bool owed = false;
 };
 Seen SeenCounts();
+
+// [dev] For the drill, on the host: the next begin goes to no client; and the begin to one slot as a joiner gets it,
+// whatever virus_red says.
+void DevHoldNextBegin();
+void DevSendBegin(int slot);
 
 }  // namespace coop::virus_screens

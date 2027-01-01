@@ -7,7 +7,8 @@ CFG_ENUM(virus_red, "virus_red", "dev", "none", "none|begin|end|owed|join", "VOT
     "client's wait for the widget's chain before its end, join the host's begin to a joiner. It acts only in a process "
     "the test rig started. The virus drill's step for it must FAIL.")
 
-CFG_ENUM(virus_drill, "virus_drill", "dev", "off", "off|measure", "VOTVCOOP_VIRUS_DRILL",
+CFG_ENUM(virus_drill, "virus_drill", "dev", "off", "off|measure|run", "VOTVCOOP_VIRUS_DRILL",
     "Drill (the host and client 1; `rig: VERDICT virus-screens`): the host runs its desk's virus event, and each peer says "
-    "how many of the desk's 14 death screens are visible at each change; the guest must reach 14 and end at 0. It MUTATES "
-    "the world.")
+    "how many of the desk's 14 death screens are visible at each change. measure: the guest must reach 14 and end at 0. "
+    "run (a rejoin of the guest): the screens and the end, a late begin, a guest who leaves and one who joins during an "
+    "event. It MUTATES the world.")

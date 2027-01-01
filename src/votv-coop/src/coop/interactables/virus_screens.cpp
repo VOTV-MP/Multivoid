@@ -50,10 +50,11 @@ constexpr float kPowerDownVolume = 2.f;
 constexpr float kPowerDownPitch = 1.f;
 
 std::atomic<N::Session*> g_session{nullptr};
-bool g_running = false;  // HOST: the screens stand
-bool g_shown = false;    // CLIENT: this desk ran the begin and has not run its end
-bool g_owed = false;     // CLIENT: an end waits for the widget's chain
-uint32_t g_owing = 0;    // which wait a posted end belongs to
+bool g_running = false;    // HOST: the screens stand
+bool g_holdBegin = false;  // HOST: [dev] the next begin goes to no client
+bool g_shown = false;      // CLIENT: this desk ran the begin and has not run its end
+bool g_owed = false;       // CLIENT: an end waits for the widget's chain
+uint32_t g_owing = 0;      // which wait a posted end belongs to
 Seen g_seen;
 
 // The drill's red arm (virus_red): the one part it names is left out, and the drill's step for it must fail. It acts
@@ -83,6 +84,7 @@ void DropOwed() {
 void OnWorldChanged() noexcept {
     DropOwed();
     g_running = false;
+    g_holdBegin = false;
     g_shown = false;
 }
 
@@ -108,10 +110,13 @@ bool Send(N::Session& s, bool begins, int slot) {
 void OnHostWidget(const sg::Call& call, bool begins) {
     N::Session* const s = g_session.load(std::memory_order_acquire);
     if (!s || s->role() != N::Role::Host || !call.object || call.object != CD::AtlasWidget()) return;
+    const bool held = begins && g_holdBegin;
+    if (held) g_holdBegin = false;
     g_running = begins;
-    const bool sent = s->connected() && Send(*s, begins, -1);
+    const bool sent = !held && s->connected() && Send(*s, begins, -1);
     Count(begins);
-    UE_LOGI("virus_screens: the event %s on the host (cue sent=%d)", begins ? "began" : "ended", sent ? 1 : 0);
+    UE_LOGI("virus_screens: the event %s on the host (cue sent=%d%s)", begins ? "began" : "ended", sent ? 1 : 0,
+            held ? ", held back" : "");
 }
 
 void OnBeginPost(const sg::Call& call) { OnHostWidget(call, true); }
@@ -161,6 +166,7 @@ void End() {
     if (!g_shown || g_owed || Red("end")) return;
     const int left = CD::VirusScreensLeft();
     if (left < 0) UE_LOGW("virus_screens: the widget's buffer does not read -- the end is done at once");
+    if (left > 0) ++g_seen.early;
     if (left > 0 && !Red("owed")) {
         if (sg::WatchName(kRowPanelColors, kTagPanelColors, nullptr, &OnPanelColorsPost)) {
             g_owed = true;
@@ -237,9 +243,18 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     }
     g_shown = false;
     g_running = false;
+    g_holdBegin = false;
     g_session.store(nullptr, std::memory_order_release);
 }
 
-Seen SeenCounts() { return g_seen; }
+Seen SeenCounts() {
+    Seen seen = g_seen;
+    seen.owed = g_owed;
+    return seen;
+}
+
+void DevHoldNextBegin() { g_holdBegin = true; }
+
+void DevSendBegin(int slot) { SendBeginTo(slot); }
 
 }  // namespace coop::virus_screens
