@@ -5,6 +5,7 @@
 
 #include "prop_act_fire_ask_detail.h"  // co-located private header (src tree, not include/)
 
+#include "coop/building/laid_candle.h"
 #include "coop/element/intent_authority.h"
 #include "coop/element/registry.h"
 #include "coop/net/net_clock.h"
@@ -50,10 +51,13 @@ bool WellFormed(const coop::net::PropIgniteIntentPayload& p) {
 }
 
 // The prop the intent names: a key resolves by the index and never falls back to the eid, which may name another
-// prop by now; only a keyless prop is named by its eid.
+// prop by now; only a keyless prop is named by its eid, and a laid candle, the one building piece a flame lights.
 void* ResolveTarget(const coop::net::PropIgniteIntentPayload& p) {
     if (p.key.len > 0) return coop::prop_key_index::Find(coop::net::StringFromWireKey(p.key));
-    return EL::LivePropActor(static_cast<EL::ElementId>(p.elementId));
+    const auto eid = static_cast<EL::ElementId>(p.elementId);
+    if (void* const prop = EL::LivePropActor(eid)) return prop;
+    void* const piece = EL::LiveActorOfType(eid, EL::ElementType::Building);
+    return coop::laid_candle::IsPiece(piece) ? piece : nullptr;
 }
 
 coop::net::Served Refused(uint8_t slot, Refusal r) {
@@ -78,8 +82,9 @@ coop::net::Served Judge(coop::net::Session& s, uint8_t slot, const detail::Item&
     const coop::net::PropIgniteIntentPayload& p = it.p;
     void* target = ResolveTarget(p);
     if (!target) return Refused(slot, Refusal::Gone);
-    // The rocket's attempt is the rocket's alone; every prop has the light of its own `ignite`.
-    if (p.verb == 0 && !coop::salt_rocket_ignite::IsRocket(target)) return Refused(slot, Refusal::NotRocket);
+    // The attempt is the rocket's and a laid candle's; every prop has the light of its own `ignite`.
+    if (p.verb == 0 && !coop::salt_rocket_ignite::IsRocket(target) && !coop::laid_candle::IsPiece(target))
+        return Refused(slot, Refusal::NotRocket);
     // The sender's puppet exists and lives (Registry::LifeOf, the explosion request judge's test too). MTA refuses a
     // sender that is not spawned (reference/mtasa-blue/Server/mods/deathmatch/logic/CGame.cpp:3096-3100).
     if (coop::players::Registry::Get().LifeOf(slot) != coop::players::PuppetLife::Alive)

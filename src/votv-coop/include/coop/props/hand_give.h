@@ -17,8 +17,11 @@ namespace coop::hand_give {
 // asked of the host as the guest's own take is; refused, it stays in the grip.
 enum class Into : uint8_t { Grip = 0, Hand = 1 };
 
+// HOST: told just before the give goes, with the prop's element id, or with 0 when no give will go.
+using BeforeGive = void (*)(uint8_t slot, uint32_t eid, uint32_t ctx);
+
 // HOST: `actor`, a prop made by a call of this tick, is for `slot`'s hand. Game thread.
-void Give(uint8_t slot, void* actor, Into into = Into::Grip);
+void Give(uint8_t slot, void* actor, Into into = Into::Grip, BeforeGive before = nullptr, uint32_t ctx = 0);
 
 // HOST, per frame, right after the spawn watcher's drain: a prop named by then is told to its guest.
 void HostTick(coop::net::Session& session);
@@ -34,7 +37,7 @@ void OnPeerLeft(uint8_t slot);   // HOST: a slot that left is owed nothing
 void OnClientWorldReady();       // CLIENT: the gives of the world left behind go
 void OnDisconnect();
 
-namespace dev {   // the cover and pile take drills read these
+namespace dev {   // the cover, pile take and module drills use these
 // The element id of the last give this guest received; 0 before the first.
 uint32_t LastGiveEid();
 // HOST: the gives whose prop has no element id yet, so none of them is told.
@@ -46,6 +49,8 @@ struct Found {
     float speed = 0.f;   // cm/s
 };
 Found LastFound();
+// [dev] The module drill: a prop given for the hand is left in the grip, as a refused hold leaves it. Off at the session's end.
+void KeepInGrip(bool on);
 }  // namespace dev
 
 }  // namespace coop::hand_give

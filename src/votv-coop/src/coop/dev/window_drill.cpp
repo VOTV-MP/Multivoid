@@ -21,6 +21,7 @@
 #include "coop/dev/director/director.h"
 #include "coop/dev/director/routes.h"
 #include "coop/dev/drill_marker.h"
+#include "coop/dev/window_drill_hand.h"
 #include "coop/dev/window_drill_signature.h"
 #include "coop/interactables/window_draw_stream.h"
 #include "coop/net/session.h"
@@ -66,14 +67,17 @@ namespace OI = ue_wrap::object_index;
 namespace OCD = coop::object_content::dev;
 
 constexpr const char* kTag = "window-drill";
-constexpr const wchar_t* kSpongePath = L"/Game/objects/prop_sponge.prop_sponge_C";
 // A phase that ends on no event says INVALID after this: a time bound never decides a pass or a fail.
 constexpr uint64_t kBoundMs = 300000;
 
 // The words. A client's signature is a word (kSigBase at its start, kReport at its end), its stream position, the grid's size and then one
 // marker per block; the host's mark carries the stream position in its low bits.
 constexpr uint32_t kUp = 0xA0000001, kActed = 0xA0000002, kReorderedWord = 0xA0000003, kReport = 0xA0000004, kEnded = 0xA0000005,
-                   kSigBase = 0xA0000006;
+                   kSigBase = 0xA0000006, kAtGlass = 0xA0000007, kInReach = 0xA0000008;
+// dab_held: the host's stream judges a client's dab by where the host last streamed that client's body, within 800 cm of the window's
+// bounds; a client that dabs the moment it arrives can be ahead of that pose, and its dab is refused. So the client says it stands at
+// the glass (kAtGlass) and dabs once the host has seen it within this reach (kInReach), a margin inside the stream's.
+constexpr float kHostReachCm = 750.f;
 constexpr int kMargin = 8;          // how far a block's difference may grow past its start, of 255
 constexpr size_t kTxPerTick = 128;  // markers a client sends in one tick: the receiver's ring holds a signature, and the pacing keeps the backlog calm
 constexpr uint32_t kMarkBase = 0xB0000000, kMarkMask = 0x00FFFFFF;
@@ -117,6 +121,8 @@ std::shared_ptr<coop::director::BackgroundWalk> g_walk;   // CLIENT, dab_held: t
 std::vector<ue_wrap::FVector> g_ring;  // CLIENT: the stands a route reaches about the window, shortest route first
 size_t g_stand = 0;                    // CLIENT: the stand being walked to
 bool g_ringBuilt = false, g_atGlass = false;
+bool g_atGlassSaid = false, g_inReach = false;   // CLIENT, dab_held: the at-glass word went; the host's in-reach word came
+bool g_clientAtGlass = false, g_inReachSaid = false;   // HOST, dab_held: the client's at-glass word came; the in-reach word went
 // The stand ring: inside the host's reach of 800 cm to the window's bounds with the margin of a pose still on its way.
 constexpr float kStandRingCm = 250.f, kWalkReachCm = 100.f;
 constexpr int kStandpoints = 3, kWalkDeadlineS = 100;   // a walk placed at the base anchor needs about 80 s; three stands fit the host's bound
@@ -219,65 +225,6 @@ void OnContentEvent(const OCD::Event& e) {
 // HOST, join arm: the joiner's picture is out. The arm acts here and not at the world-up edge: the host's own world finishes its births
 // after the picture has landed, and a draw made then is made against a picture that already holds it.
 bool JoinPictureOut() { return g_pictureOut && WS::Window() && WS::WindowKey() != 0; }
-
-// The window's own dirtify, called as its timer calls it.
-bool CallDirtify() {
-    void* const win = WS::Window();
-    void* const fn = win ? R::FindFunction(R::ClassOf(win), L"dirtify") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    return f.valid() && ue_wrap::Call(win, f);
-}
-
-// A point on the glass, `dx` centimetres along the window's own right.
-bool GlassPoint(float dx, ue_wrap::FVector& out) {
-    void* const win = WS::Window();
-    ue_wrap::FVector at{};
-    ue_wrap::FRotator rot{};
-    if (!win || !E::TryGetActorLocation(win, at) || !E::TryGetActorRotation(win, rot)) return false;
-    const float yaw = rot.Yaw * 3.14159265f / 180.f;
-    out = ue_wrap::FVector{at.X + dx * std::cos(yaw), at.Y + dx * std::sin(yaw), at.Z};
-    return true;
-}
-
-// A sponge made and picked up as a player's own pickup does. The pickup DESTROYS the spawned actor and the hand slot's equip makes
-// a new one (the hand item, `holding_actor`), so the spawned pointer is dead from here: HeldSponge finds the hand's.
-const char* PickUpSponge() {
-    void* const player = coop::players::Registry::Get().Local();
-    void* const cls = ue_wrap::asset_load::LoadObjectByPath(kSpongePath);
-    ue_wrap::FVector at{};
-    if (!player || !cls || !E::TryGetActorLocation(player, at)) return "the sponge class did not load or the player's place is unread";
-    void* const sponge = E::SpawnActor(cls, {at.X, at.Y, at.Z + 60.f});
-    bool collected = false;
-    if (!sponge || !E::CallMainPlayerHoldObject(player, sponge, collected) || !collected)
-        return "this client's own sponge could not be spawned and held";
-    return nullptr;
-}
-
-// The sponge in the local hand, with water in it (the window's own verb needs `power` above 0); null while the hand's item is not made.
-void* HeldSponge() {
-    void* const player = coop::players::Registry::Get().Local();
-    void* found[8];
-    const int32_t n = player ? ue_wrap::world_instances::Find(L"prop_sponge_C", found, 8) : 0;
-    for (int32_t i = 0; i < n; ++i) {
-        if (!WC::HoldsActor(player, found[i])) continue;
-        const int32_t power = R::FindPropertyOffset(R::ClassOf(found[i]), L"power");
-        if (power < 0) return nullptr;
-        const float one = 1.f;
-        std::memcpy(static_cast<uint8_t*>(found[i]) + power, &one, sizeof(one));
-        return found[i];
-    }
-    return nullptr;
-}
-
-// The window's cleanAtPoint(sponge, point). No game code calls it: a held sponge's use runs cleanOnHit, whose cleanball flies from the
-// camera and calls cleanPhys with a face-indexed physics hit, which needs the player placed and aimed at the glass. It is kept because
-// the arm tests the draw (the sponge's own brush through K2_DrawMaterial from the window's frame, which the hook reads), not the aim.
-bool CleanAt(const ue_wrap::FVector& at) {
-    void* const win = WS::Window();
-    void* const fn = win ? R::FindFunction(R::ClassOf(win), L"cleanAtPoint") : nullptr;
-    ue_wrap::ParamFrame f(fn);
-    return fn && f.valid() && f.Set<void*>(L"sponge", g_sponge) && f.SetRaw(L"Location", &at, sizeof(at)) && ue_wrap::Call(win, f);
-}
 
 // ---- the host ----
 
@@ -426,6 +373,8 @@ void TickHost(coop::net::Session& s) {
                 Fact("the client's picture is applied");
                 Enter(St::Act);
             }   // in the join arm the host is past waiting for it
+        } else if (token == kAtGlass) {
+            g_clientAtGlass = true;
         } else if (token == kActed) {
             g_actedSeen = true;   // the word can come with the up word, before this peer has left its own step
             if (g_st == St::WaitActed) Enter(St::Settle);
@@ -441,6 +390,12 @@ void TickHost(coop::net::Session& s) {
         }
     }
     if (g_ended) return;
+    if (g_clientAtGlass && !g_inReachSaid && ClientInReach(s, kHostReachCm)) {
+        if (DM::Send(s, DM::Tag::kWindow, kInReach)) {
+            g_inReachSaid = true;
+            Fact("the client's body stands within %.0f cm of the window here: it may dab", kHostReachCm);
+        }
+    }
     switch (g_st) {
     case St::WaitWorld:
         // The join arm draws once the joiner's picture is captured and out, while it is still on its way to the client.
@@ -607,9 +562,17 @@ void ClientActs() {
             else Overdue("the hand's sponge");
             return;
         }
+        if (!g_atGlassSaid) {
+            Queue(kAtGlass);
+            g_atGlassSaid = true;
+        }
+        if (!g_inReach) {
+            Overdue("the host's word that it sees this client within reach of the window");
+            return;
+        }
         if (g_acts < 3) {
             ue_wrap::FVector at{};
-            if (!GlassPoint(static_cast<float>(g_acts - 1) * 120.f, at) || !CleanAt(at)) {
+            if (!GlassPoint(static_cast<float>(g_acts - 1) * 120.f, at) || !CleanAt(g_sponge, at)) {
                 Invalid("the window's cleanAtPoint did not run");
                 return;
             }
@@ -679,6 +642,10 @@ void TickClient(coop::net::Session& s) {
             g_ended = true;
             g_st = St::Done;
             return;
+        }
+        if (token == kInReach) {
+            g_inReach = true;
+            continue;
         }
         if ((token & ~kMarkMask) == kMarkBase) {
             g_markedSeq = token & kMarkMask;
@@ -785,6 +752,7 @@ void OnDisconnect() {
     g_ring.clear();
     g_stand = 0;
     g_ringBuilt = g_atGlass = false;
+    g_atGlassSaid = g_inReach = g_clientAtGlass = g_inReachSaid = false;
     g_actedSeen = false;
     g_hostSigs.clear();
     g_hostFinal = Sig{};

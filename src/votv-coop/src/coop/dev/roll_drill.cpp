@@ -42,6 +42,8 @@ const Leg kForged[] = {{"away", &LegAway},         {"mid-air", &LegMidAir}, {"ho
                        {"again", &LegAgain},       {"rule-off", &LegRuleOff}, {"here-poster", &LegHerePoster},
                        {"nan", &LegNan},           {"tilted", &LegTilted},  {"junk", &LegJunk}};
 const Leg kRecord[] = {{"record", &LegRecord}};
+const Leg kCandle[] = {{"candle", &LegCandle},             {"candle_light", &LegCandleLight}, {"candle_leave", &LegCandleLeave},
+                       {"candle_join", &LegCandleJoin},    {"candle_take", &LegCandleTake}};
 
 // One leg and its line. A leg that did not pass has said its verdict, and nothing after it runs.
 bool Run(const Leg& leg) {
@@ -98,6 +100,7 @@ void RunHost(const std::string& arm) {
     if (!Run(start) || !Hold(false)) return;
     if (arm == "green") RunLegs(kGreen, std::size(kGreen));
     else if (arm == "forged") RunLegs(kForged, std::size(kForged));
+    else if (arm == "candle") RunLegs(kCandle, std::size(kCandle));
     else RunLegs(kRecord, std::size(kRecord));
     if (!TU::Over()) TU::PassAll();
     if (H().pictures) TU::OnGT([] { coop::dev::picture_drill::detail::fixture::End(); });

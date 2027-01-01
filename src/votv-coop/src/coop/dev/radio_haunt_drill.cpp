@@ -48,7 +48,7 @@ void Judge(bool ok, const char* step, const std::string& saw = {}) {
 
 void* Me() { return coop::players::Registry::Get().Local(); }
 
-uint64_t Ghost() { return coop::voice_chat::DrillCountsOf(coop::voice::kGhostSlot).radioFrames; }
+uint64_t Ghost() { return coop::voice_chat::DrillChannelCounts(coop::voice::kGhostChannel).radioFrames; }
 
 void Next(ULONGLONG wait = 0) {
     ++g_step;

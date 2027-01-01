@@ -14,6 +14,7 @@
 #include "coop/player/nameplate.h"   // ResetSlots() on flee -- the peers' hidden-plate prefs are the session's
 #include "coop/session/session_ended.h"  // the session's surfaces close here: an OPEN chat box must not survive into the menu
 #include "coop/dev/dev_lanes.h"
+#include "coop/dev/two_hands_drill.h"  // AfterDrives: the drill samples what the tick's drive writes left
 #include "coop/dev/wa_keep_drill.h"  // NoteHostAlone: the keep drill's host edge
 #include "coop/dev/host_keep_drill.h"  // NoteHostAlone: the host-keeps drill's host edge
 #include "coop/dev/leak_probe.h"
@@ -718,6 +719,7 @@ void Tick(coop::net::Session& session) {
         // The receiver-side held-prop driver: the latest PropPose applied (a Key lookup on first
         // arrival, transform writes after); a stream stop over 500 ms is an implicit release.
         { PP::Scope _s{PP::Bucket::RemoteProp}; coop::remote_prop::Tick(session); }
+        coop::dev::two_hands_drill::AfterDrives();  // [dev] the two-hands drill's sample (a latched read when off)
     }  // worldUp (puppet drive + ragdoll + pose-diag + remote prop)
 
     // Session events (joins, disconnects) to the feed, and our Join; g_netLocal goes along so

@@ -5,9 +5,9 @@
 #include "coop/building/building_adopt.h"
 #include "coop/building/building_birth.h"  // IsFamilyPiece
 #include "coop/building/building_join.h"   // DestroyPiece
-#include "coop/building/building_lifecycle.h"
 #include "coop/building/building_nail.h"
 #include "coop/building/building_state.h"
+#include "coop/building/laid_candle.h"
 #include "coop/dev/building_state_drill.h"
 #include "coop/element/bind_wait.h"
 #include "coop/element/building.h"
@@ -93,11 +93,11 @@ std::string Narrow(const std::wstring& w) {
 
 bool AcceptsClass(void* cls) { return coop::building_birth::IsFamilyPiece(cls); }
 
-// What a client loads for a wire class name: the sixteen wall, poster, rug and nail classes, judged before a load from the
+// What a client loads for a wire class name: the seventeen wall, poster, rug, candle and nail classes, judged before a load from the
 // registry's own parent tags and again on the class the load yields.
 const CR::Family& BuildingFamily() {
     static constexpr const wchar_t* kBases[] = {L"customWall_C", L"customWall_unfinished_C", L"poster_C", L"rug_C",
-                                                L"nail_C"};
+                                                L"candle_C", L"nail_C"};
     static const CR::Family family{L"a building piece", kBases, sizeof(kBases) / sizeof(kBases[0]), &AcceptsClass};
     return family;
 }
@@ -118,6 +118,7 @@ bool ApplyToLive(void* actor, const std::wstring& cls, const SR::SaveRecord& rec
         UE_LOGW("building_apply: loadData did not run on the copy of '%ls' key='%ls'", cls.c_str(), rec.key.c_str());
         return false;
     }
+    if (BS::IsCandleName(cls)) coop::laid_candle::ShowFlame(actor);
     if (damaged && BS::IsHealthWallName(cls)) {
         if (BSD::CurrentArm() == BSD::Arm::CrackOff) {
             static bool sSaid = false;

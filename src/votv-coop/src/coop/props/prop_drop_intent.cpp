@@ -41,9 +41,10 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/core/sdk_profile.h"            // profile::name::{GameplayStaticsClass,FinishSpawningActorFn,PropSetKeyFn}
 #include "ue_wrap/desk/tape_caddy.h"            // IsReelClass whitelist + the Progress birth scalar
-#include "ue_wrap/desk/phys_mods.h"             // IsModuleClass whitelist
+#include "ue_wrap/desk/phys_mods.h"             // IsModuleClass: a module the host makes
 #include "ue_wrap/devices/serverbox.h"          // IsUpgradeClass whitelist
-#include "coop/interactables/physmods_sync.h"   // the denied-birth reap
+#include "coop/interactables/physmods_judge.h"  // MakingModule
+#include "coop/interactables/physmods_sync.h"   // IsUnpanelledModuleClass whitelist
 #include "coop/interactables/server_upgrade_sync.h"  // the refused take-out's reap
 #include "coop/interactables/drive_payload_sync.h"  // NoteOwnDrive, NoteClientBrought: a drive a player brings into the world
 #include "coop/interactables/drive_rack_sync.h"  // NoteClientPlaced: a drive box a client placed
@@ -96,7 +97,7 @@ struct PendingPlace {
     // True when this entry is the actor a container extraction just materialised (the
     // extraction-in-flight latch was live at enqueue). Admitted at drain as a host-authoritative
     // drop intent, since the client-extracted item's world actor is invisible to the host
-    // otherwise (the fresh-birth whitelist covers only reel, module and drive births).
+    // otherwise (the fresh-birth whitelist covers only the births of a device's own items).
     bool    containerExtract = false;
     // True when a PLAYER's own spawn verb -- the spawn menu, the toolgun, the hacksaw or a pry -- was on the
     // stack at the finish (coop/props/prop_spawn_authoring). Admitted at drain as an ordinary drop
@@ -288,6 +289,9 @@ void* HostSpawnPlacedProp(const coop::net::PropDropIntentPayload& p, const std::
     }
     const ue_wrap::FVector  loc{p.locX, p.locY, p.locZ};
     const ue_wrap::FRotator rot{p.rotPitch, p.rotYaw, p.rotRoll};
+    // A module made here may touch a module slot inside this spawn, before it has an id.
+    const coop::physmods_judge::MakingModule making(ue_wrap::phys_mods::EnsureResolved() &&
+                                                    ue_wrap::phys_mods::IsModuleClass(clsObj));
     void* actor = E::BeginDeferredSpawn(clsObj, loc, rot);
     if (!actor) {
         UE_LOGW("[PROP-DROP] HOST BeginDeferredSpawn('%ls') failed", cls.c_str());
@@ -466,11 +470,11 @@ void Tick(coop::net::Session* session) {
         // reel-class pending entry here is that birth (mirrors are excluded by the mirror mark above,
         // tracked actors by the eid check, and the actor already carries the key the init minted
         // inside the finish spawn). Author it host-side via the eject intent, the same spawn
-        // author, class-whitelisted at the host. The whitelist widens to desk modules (the unplug
-        // births a module into the hand, the same local-only-ghost class), to drives (a take that stays
-        // in the world, a cheat's spawn; the row goes to the host from drive_payload_sync once the echo binds the
-        // drive, so no birth scalar is needed), to floppy discs and to the
-        // upgrade a server box's take-out hands the player.
+        // author, class-whitelisted at the host. The whitelist widens to the modules no panel takes (a
+        // panel's own are asked of the host and made there), to drives (a take that stays in the world, a
+        // cheat's spawn; the row goes to the host from drive_payload_sync once the echo binds the drive,
+        // so no birth scalar is needed), to floppy discs and to the upgrade a server box's take-out hands
+        // the player.
         //
         // The disc is the one that is NOT born into a hand: a device's eject drops it in the world
         // at the slot's mouth. It needs the whitelist because the park below covers only a disc
@@ -492,14 +496,13 @@ void Tick(coop::net::Session* session) {
             (isDiscBirth ||
              (ue_wrap::tape_caddy::EnsureResolved() &&
               ue_wrap::tape_caddy::IsReelClass(R::ClassOf(e.actor))) ||
-             (ue_wrap::phys_mods::EnsureResolved() &&
-              ue_wrap::phys_mods::IsModuleClass(R::ClassOf(e.actor))) ||
+             coop::physmods_sync::IsUnpanelledModuleClass(R::ClassOf(e.actor)) ||
              (ue_wrap::drive_chain::EnsureResolved() &&
               ue_wrap::drive_chain::IsDriveClass(R::ClassOf(e.actor))) ||
              isUpgradeBirth);
         // A container-extraction birth is admitted too: the client's take materialises the
-        // extracted item as a world actor, and without this the fresh-birth whitelist (reel, module
-        // and drive only) drops it at drain and the item never reaches the host's world. The host's
+        // extracted item as a world actor, and without this the fresh-birth whitelist (the devices' own
+        // items only) drops it at drain and the item never reaches the host's world. The host's
         // duplicate guard keeps the intent safe.
         //
         // And a PLAYER-AUTHORED birth, the spawn menu, the toolgun, the hacksaw and the pry. It cannot be a class row:
@@ -723,8 +726,8 @@ void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropInt
                        uint8_t senderSlot) {
     UE_ASSERT_GAME_THREAD("prop_drop_intent::OnReelEjectIntent");
     if (session.role() != coop::net::Role::Host) return;
-    // The client fresh-birth author, class-whitelisted: reels (the caddy eject), desk modules
-    // (the socket unplug), drives, floppy discs and server upgrades (a box's take-out). Not a general
+    // The client fresh-birth author, class-whitelisted: reels (the caddy eject), the modules no panel
+    // takes, drives, floppy discs and server upgrades (a box's take-out). Not a general
     // client-spawn door; any other class here is a protocol violation, dropped.
     const std::wstring cls = WireToWide(p.className.len, p.className.data, sizeof(p.className.data));
     // Host resolving a CLIENT's eject class: lookup only (a client's name never makes the host load).
@@ -732,8 +735,7 @@ void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropInt
                                                          ue_wrap::class_resolve::Load::LookupOnly).cls;
     const bool isReel = clsObj && ue_wrap::tape_caddy::EnsureResolved() &&
                         ue_wrap::tape_caddy::IsReelClass(clsObj);
-    const bool isModule = clsObj && ue_wrap::phys_mods::EnsureResolved() &&
-                          ue_wrap::phys_mods::IsModuleClass(clsObj);
+    const bool isModule = clsObj && coop::physmods_sync::IsUnpanelledModuleClass(clsObj);
     const bool isDrive = clsObj && ue_wrap::drive_chain::EnsureResolved() &&
                          ue_wrap::drive_chain::IsDriveClass(clsObj);
     const bool isDisc = clsObj && ue_wrap::floppy_disc::EnsureResolved() &&
@@ -745,10 +747,7 @@ void OnReelEjectIntent(coop::net::Session& session, const coop::net::PropDropInt
                 senderSlot, cls.c_str());
         return;
     }
-    // A module birth matching a fresh unplug deny for this sender is the raced ghost that got
-    // dropped before the deny landed; reap it (the physics-mods sync logs).
-    if (isModule && coop::physmods_sync::HostShouldReapModuleBirth(senderSlot, clsObj)) return;
-    // The same for an upgrade a refused take-out handed over (the server upgrade sync logs).
+    // An upgrade a refused take-out handed over is reaped here (the server upgrade sync logs).
     if (isServerUpg && coop::server_upgrade_sync::HostShouldReapUpgradeBirth(senderSlot)) return;
     // Drive births are authored normally; a denied rack-take ghost is reaped when its row arrives, by the row's
     // hash (drive_payload_sync).

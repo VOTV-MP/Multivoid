@@ -126,6 +126,9 @@ inline Lane LaneForKind(ReliableKind k) {
     case ReliableKind::BuryAnswer:     return Lane::Default;
     // The held item of a use rides behind its ask on the same ordered lane, so the host has the ask when the tail completes.
     case ReliableKind::BuryCarry:      return Lane::Default;
+    // A toy's state rides the lane of the props' births, so it never comes before its toy.
+    case ReliableKind::ToyVoiceAsk:
+    case ReliableKind::ToyVoiceState:  return Lane::Default;
     default:                           return Lane::Default;
     }
 }

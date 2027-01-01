@@ -10,7 +10,7 @@ is not in that table is not covered here. Developer-only rows are left out.
 |---|---|---|---|
 | Server rule | the host | everyone in the session, the same for all | 13 |
 | Host setting | the host | the host's own machine and who may get in | 16 |
-| Your player choices | each player, for their own player | what other players see or hear of you | 8 |
+| Your player choices | each player, for their own player | what other players see or hear of you | 9 |
 | Your own machine | each player | only your own screen, sound, input and connection | 69 |
 
 A value is sorted by its effect, not by the screen it sits on. The key you press to talk reaches
@@ -92,9 +92,10 @@ These are yours, because they are about you. They reach other people, so some ar
 | Name colour | `nick_color` | Colours your name for every other player. | None. Removing a player is the host's tool. |
 | Show my name above my head | `nameplate` | Off, other players do not see your floating name and health bar. | The host can deny one player (`multivoid.plate.hide`, allowed by default): their name then shows, and they are told. |
 | Show my name in server lists | `net.show_my_name` | Whether the server list and name search may show your name. | Your name shows only when this and the host's Show the players of my game in the list both allow it. |
-| Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host can mute one player: nobody then hears them or reads their chat, or sees a new name of theirs. |
+| Voice chat | `voice.enabled` | Turns your voice chat on or off, from when you next join or host. | The host can mute one player: nobody then hears them or reads their chat, sees a new name of theirs, or reads a line of theirs at the SAT console unless every word of it is the game's own. |
 | Talk mode | `voice.mode` | Push to talk or open mic. | The same mute. |
 | Microphone gain (dB) | `voice.mic_gain_db` | How loud your microphone is before it is sent. | The same mute. |
+| Echo cancellation | `voice.echo_cancellation` | Off, the default. On, it takes the game's own sound out of your microphone, for those on speakers. It works while 3D voice through the game's audio is on. `[?]` | The same mute. |
 | Noise suppression | `voice.noise_suppression` | On, the default, it takes fans, keyboard clicks and hum out of your microphone. It is made for speech: music is removed too. `[?]` | The same mute. |
 
 ## Your own machine
@@ -104,6 +105,15 @@ Microphone, Output device, Voice activation threshold (dB), Custom content from 
 about skin changes, and the voice keys and the ping key in the game's own key bindings. The rest of this kind changes
 only your own screen, sound, input or connection; some of it lives only in `multivoid.ini`. These
 rows are not listed one by one here.
+
+## Fixed rules
+
+No setting changes these.
+
+- The repeater toy takes only the voice of the player who presses it, only what their voice chat sends, and keeps a
+  recording on that player's computer: at most 60 seconds, gone when they leave. A player the host has muted can neither
+  record, stream nor be played. A host with no guests has the game's toy unchanged, except that a toy still holding a
+  recording made with guests keeps play and clear for it `[?]`.
 
 ## The chat's channels
 

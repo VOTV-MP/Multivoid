@@ -27,7 +27,7 @@ struct State {
     double askedAt = 0, easedAt = 0;   // 0 = never
     float  target = 0.f, now = 0.f;
 };
-State g_state[coop::players::kMaxPeers];
+State g_state[kChannels];
 
 double NowMs() {
     using namespace std::chrono;
@@ -56,10 +56,10 @@ float Ask(void* listener, const ue_wrap::FVector& ear, const ue_wrap::FVector& m
     });
 }
 
-float Update(int slot, void* listener, const ue_wrap::FVector& ear, const ue_wrap::FVector& mouth, void* const* ignore, int ignoreCount,
-             bool mayAsk) {
-    if (slot < 0 || slot >= coop::players::kMaxPeers || !listener) return 0.f;
-    State& s = g_state[slot];
+float Update(int channel, void* listener, const ue_wrap::FVector& ear, const ue_wrap::FVector& mouth, void* const* ignore,
+             int ignoreCount, bool mayAsk) {
+    if (!InRange(channel) || !listener) return 0.f;
+    State& s = g_state[channel];
     const double now = NowMs();
     const bool fresh = s.askedAt == 0 || now - s.easedAt > kStaleMs;
     if (fresh && !mayAsk) return 0.f;   // its turn has not come: there is no answer of this place yet
@@ -72,25 +72,25 @@ float Update(int slot, void* listener, const ue_wrap::FVector& ear, const ue_wra
     return s.now;
 }
 
-// The longest unasked wins, a slot never asked (askedAt 0) before all others. So no heard slot waits for ever, also when one turn a
-// tick is not enough to ask each of them within kStaleMs.
-int Due(const bool (&heard)[coop::players::kMaxPeers]) {
+// The longest unasked wins, a channel never asked (askedAt 0) before all others. So no heard channel waits for ever, also when one
+// turn a tick is not enough to ask each of them within kStaleMs.
+int Due(const bool (&heard)[kChannels]) {
     const double now = NowMs();
     int due = -1;
     double oldest = 0;
-    for (int slot = 0; slot < coop::players::kMaxPeers; ++slot) {
-        if (!heard[slot]) continue;
-        const double at = g_state[slot].askedAt;
+    for (int channel = 0; channel < kChannels; ++channel) {
+        if (!heard[channel]) continue;
+        const double at = g_state[channel].askedAt;
         if (at != 0 && now - at < kAskEveryMs) continue;
         if (due >= 0 && at >= oldest) continue;
-        due = slot;
+        due = channel;
         oldest = at;
     }
     return due;
 }
 
-void Reset(int slot) {
-    if (slot >= 0 && slot < coop::players::kMaxPeers) g_state[slot] = State{};
+void Reset(int channel) {
+    if (InRange(channel)) g_state[channel] = State{};
 }
 
 }  // namespace coop::voice::walls

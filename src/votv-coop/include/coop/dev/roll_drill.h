@@ -20,6 +20,10 @@
 
 namespace coop::dev::roll_drill {
 
+// The arm candle (no custom content needed): candle, candle_light, candle_leave, candle_join, candle_take -- a candle the guest lays
+// from its hand, lights with its lighter, meets again after a rejoin and takes up. candle_leave and candle_join are green's
+// leave and join. Its reds, on the guest: roll_act_red=ask_off (candle), candle_ask_off (candle_light).
+
 // The drill's thread, spawned by the harness when the row is not off; one per process, the role read from the config.
 DWORD WINAPI Thread(LPVOID arg);
 

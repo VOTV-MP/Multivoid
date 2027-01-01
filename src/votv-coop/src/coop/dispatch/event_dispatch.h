@@ -201,7 +201,9 @@ bool HandleDevEvent(net::Session& session,
 // payload to the device's own module. A placed radio or TV (MediaDeviceState) is one kind both ways, so the module reads
 // the role and this checks the slot and the fields. A player's metal detector check (DetectorPulse) is also one kind both
 // ways, a client's to the host and the host's to the others: the module reads the role and the slot. A level building's own
-// prop (ChildPropBreak, ChildPropHitAsk) and a player's seat on a chair (ChairSeatAsk, ChairSeatState) are checked here in full.
+// prop (ChildPropBreak, ChildPropHitAsk) and a player's seat on a chair (ChairSeatAsk, ChairSeatState) are checked here in full;
+// of a guest's wall or nail (BuildPlaceAsk, BuildPlaceRefused) the role, the slot and the length are, and coop/building/build_place
+// the fields.
 bool HandlePropDeviceEvent(net::Session& session,
                            const net::Session::ReliableMessage& msg);
 

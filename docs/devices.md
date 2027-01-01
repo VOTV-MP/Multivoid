@@ -76,10 +76,10 @@ not rest. The coast is bounded at ten seconds from the release: a lid that never
 its limit) is released at its current pose and each peer's own physics takes it from there. A grab of another
 item while a lid coasts sends the lid's release at once. A lid the lane has not indexed streams nothing, held or
 let go. One limit stays: a second player who drags the same lid during the first one's coast makes two slots
-stream one lid, and each receiver follows whichever pose came last, as for any prop two peers grab; the
-coasting peer, whose copy the other drag parks, ends its coast and sends its release, and a receiver that
-follows the other drag applies nothing for it. A peer whose own player is dragging the same lid does not apply
-the remote poses for it, whether its drag began before the stream or in the middle of it.
+stream one lid; the coasting peer, whose copy the other drag parks, ends its coast and sends its release, and a
+receiver that follows the other drag applies nothing for it. A peer whose own player is dragging the same lid
+does not apply the remote poses for it, whether its drag began before the stream or in the middle of it `[?]`.
+Two players who take one lid at the same moment both drive it, and a receiver shows the hand that moves `[V]`.
 The held-item broadcast never expresses a lid as a spawned prop. Mid-join: the game saves nothing for a lid
 (a child actor is skipped by the save), so a joiner's lid spawns closed at its hinge default, and the connect
 snapshot carries a lid's `opened` and nothing else. A closed lid is locked at that default on every peer and
@@ -499,7 +499,7 @@ repair type its break rolled, and the farm's three totals on the gamemode, broad
 repair and within a second otherwise, and a client writes the flags and the type and calls the box's own re-skin, which is
 notify-free and so repaints without firing the notice a real break fires. The farm, the verbs, the label, the break state
 and the repair widget resolve in one engine wrapper (`ue_wrap/devices/serverbox`); the lane beside it owns the wire half --
-the pages, the poll, the repair intent and who may author any of it (`coop/interactables/serverbox_sync`).
+the pages, the poll, the repair intent and who may author any of it (`coop/interactables/serverbox_sync`). The desk's Server Alert alarm rings on the host, which alone breaks servers; EventCue 182 rings each client's console, and a joiner hears none that rang before it `[V]` (`coop/dev/console_drill`, its alert part; reds `server_alert_cue_off`, `server_alert_ring_off`).
 
 The settings screen's three repairs of the whole world are the host's: a connected client's calls of
 `dish_C::respawnServer`, `ui_settings_C::deleteErrors` and `ui_settings_C::deleteWalls` are cancelled at the script-body

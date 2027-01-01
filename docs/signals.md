@@ -130,7 +130,8 @@ it is owed while the screen widget is not assigned, and the desk's own `ReceiveB
 field) runs it `[?]`, read from the Blueprint, not yet run; a repaint that still cannot run stays owed and runs at the
 desk's next watched event (a local cap press, another cap label repaint), all watched by
 `coop/interactables/desk_input_sync`. The label itself `[V]` (`harness/autotest/autotest_cap_label.cpp`: the join,
-then each peer plugging and pulling the module and pressing the cap with and without it, the tag and text read the
+then each peer plugging and pulling the module (the client walks to the desk, uses a module the host hands it and
+asks the host, not yet run `[?]`) and pressing the cap with and without it, the tag and text read the
 same on both peers after every step, read once when the actor's level and module arrive; the first check that fails
 says `FAIL` and no later step runs). A desk loaded from a save is restored by the gamemode's load (the desk's
 `setData`, which writes the cap level and the modules back and repaints no label), and on a host that runs before the
@@ -279,10 +280,15 @@ another's eject leaves the unfreeze to that grab's own hold, which reaches the d
 lane: its first pose unfreezes the copy, and its release leaves the holder's flags
 ([props.md](props.md)). An insert ends the hold of whoever carried the drive in, so a late pose of it
 cannot pull the drive back out; a drive a conflicting line ejects is unfrozen with the eject, since
-no hold follows it. The desk's physical modules sit in slots, and a type
-may sit in more than one, so a plug and an unplug each name their slot; the host applies them and
-re-broadcasts the whole array, and a refused one goes back to its author with it
-(`coop/interactables/physmods_sync`). The four back plates over those slots are the host's: a
+no hold follows it. The desk's physical modules sit in slots, its radar panel's four among them, so the
+radar's colours, alarm, drawing, radius and sweep modules are every player's. A type
+may sit in more than one, so a plug and an unplug each name their slot. The host takes the module
+that is used: a client's game writes nothing and asks, naming the module's own prop for a plug and
+the slot with its type for an unplug. The host judges the ask on its own panel; it fills the slot and
+ends that prop, or empties the slot, makes the module and gives it to the asker's hand, and sends the
+desk's and the radar's arrays to every client, which plays the slot's sound. Every ask is answered. A module a client
+just threw or kicked asks for the slot it touches in its flight; any other that touches a slot by itself is the host's game's to take
+(`coop/interactables/physmods_sync`, `physmods_ask`, `physmods_judge`). The four back plates over those slots are the host's: a
 client's unbolt or bolt, its take-off and its plate set back on its lid are refused and asked of the
 host (`CoverIntent`), which judges the reach and its own desk and runs the change there. A take-off's
 plate is the host's prop, spawned where the plate was and given to the asker's hand
@@ -318,12 +324,15 @@ The game gives a machine one SAT console terminal, the widget every SAT console 
 shows; a panel points it at its dish, or at ROOT, and records itself as the panel last used. In coop
 each console is its own terminal. A line typed at a console whose command rests on the shared world
 -- a dish's calibration, a floppy's export or eject, a gift box, a server's or a tower's state, the
-debug and joke commands that spawn or destroy things -- is refused where it was typed, the host's
+debug and joke commands that spawn or destroy things -- or that only prints, as `debug help` and the
+"err" of a line no command names do, is refused where it was typed, the host's
 own player included, and run on the host with the terminal's context: its dish or ROOT, its name,
 and the panel last used, which names the console. The host keeps a terminal of the game's own class
 for each console, never shown, and runs every line typed at that console there, so a command happens
 once, in the host's world, at its own console's dish and server, and its results cross by their own
-lanes. A console that is busy holds only itself: another console takes a line at the same time. One
+lanes. A muted player's line reaches the others only when every word of it is the game's own, a command with a real
+server's or dish's name included; any other is answered to that player alone, who is told so (`console_drill`, its print
+part; red `sat_mute_off`). A console that is busy holds only itself: another console takes a line at the same time. One
 player at a time uses a console: the occupancy claim is that console's, `sat_` and its panel's name
 (`coop/interactables/device_occupancy`), so a second player is refused with "<player> is using the
 SAT console <dish>" while players use different consoles at once. A long calibration that writes
@@ -338,15 +347,20 @@ state. The host reads a console's lines and busy state only when its terminal's 
 moved -- a print, or the end of a body, which every latent continuation resumes -- and a console
 busy for ten minutes is taken as stuck: its terminal is discarded, which stops its command and frees
 its lock, and the console's next terminal starts from its lines. Each console's printed lines and
-busy state go to every peer, and a machine's terminal shows the console its player last used: that
-console's lines, then whatever this machine prints itself after them; moving to another console
-shows that console's lines and state. The world's broken-device alerts are the ROOT console's alone.
+busy state go to every peer, and a machine's terminal shows the console its player last walked up to
+or used (`coop/interactables/sat_console_box`; another player's step before a console is refused on
+this machine, where the game would name that console on this terminal): that console's lines, then
+whatever this machine prints itself after them. Moving to another console shows that console's lines
+and state; coming back shows what the terminal held there, its own answers and alerts included, with
+the console's later lines behind (`console_drill`, its print part; red `console_view_off`). The world's broken-device alerts are the host's: each prints once on every player's
+terminal, whichever console it shows, and stays in the ROOT console's lines (`console_drill`, its
+alert part; red `alert_terminal_off`).
 A line runs only once its console's terminal is idle and set to the dish, name and panel the line
 carried; a busy console answers it busy, and a dish or a named panel the host cannot resolve, or an
 init that fails, answers it err rather than running it against another context. A line is never
 re-run on its own, since a command such as an eject has an effect in the world. A line whose effect
-is the typist's own -- its compass, its terminal, the desk's radar filter and sounds on its machine
--- runs where it was typed, and shows on that typist's screen alone
+is the typist's own -- its compass, its log's clearing and scrolling, the desk's radar filter and
+sounds on its machine -- runs where it was typed, and shows on that typist's screen alone
 (`coop/interactables/sat_console_sync`, the command table in `coop/interactables/sat_console_table`).
 
 ### Upgrades
@@ -406,7 +420,8 @@ measured). Nine of the ten have a row on the laptop's panel, since no widget car
 | `KerfurCommandAnswer` | the host to the requester | the host's refusal of a kerfur command, with the reason as an enum, or its wait for a body of the sender; the client words it itself |
 | `PlayDeckEvent`, `CompState`, `CompData` | the presser; the host | playback edges; the refiner's state, its completions and its loaded signal |
 | `DriveSlotState` | any peer to the host; the host to every other client, a line it accepted; the host to the source, answering a line it refused | a slot's occupant, inserted or ejected |
-| `RackState`, `PhysModsState`, `FloppyBoxState` | any peer to the host; the host canonical | rack operations and arrays; the module set; the crate stack |
+| `RackState`, `FloppyBoxState` | any peer to the host; the host canonical | rack operations and arrays; the crate stack |
+| `PhysModsState` | a client to the host; the host to all, and its answer to that client | an ask to plug a module prop or take a slot's module out; the module set; the answer |
 | `CoverState`, `CoverIntent` | the host to all, a take-off's answer to its asker; a client to the host | the plates on and unbolted, a station's door; a client's unbolt, take-off, set-back or door press |
 | `DrivePayload` | the host to all and to a joiner; a client to the host; the host to that client | a drive's row; a client's own new drive's row; the host's own row, answering a client row it refused |
 | `EraserPressIntent` | a client to the host; the host to all, or to a presser | the eraser's delete, with the drive the presser saw seated; what the host's eraser did, for each client's eraser to show; a press the host refused |
@@ -449,7 +464,7 @@ arrive with the save and never again.
 | A client's own write to a drive whose row is still its class default is neither put back nor sent; no client-side writer of such a drive exists in the game (every writer is a verb the host runs, or a drive the client brings in) | `[RD]` the writer census of `prop_drive_C.data_0`; `coop/interactables/drive_payload_sync` |
 | A SAT console command that spawns or destroys a class no lane carries (the rufus, the thiccfus, the llama's soul, the madness, the centipede) acts in the host's world only; its typist does not see it | `[V]` no lane exists for those classes |
 | A client's cheat menu (`uncalib`, `summonvirus`) and a virus its own save starts change only its copy of the dishes' precision, and the copy is put back at its next poll; the virus itself waits on a lane for the desk's `virusEvent` | `[V]` `coop/interactables/dish_calib_sync`; no lane carries `virusEvent` |
-| The fakeGrays event's level trigger (`trigger_fakeLmaos`) breaks its dish's server and zeroes the dish on the machine where an allowed actor enters its volume; on a client the zero is put back and the break stays that client's | `[V]` the chain: the eventer's fakeGrays event arms the volume, whose first object is the trigger; `[?]` whether a client's body on the host's copy fires it |
+| The fakeGrays event's level trigger (`trigger_fakeLmaos`) breaks its dish's server and zeroes the dish on the machine where an allowed actor enters its volume; on a client the zero is put back and the break stays that client's | `[V]` the chain: the eventer's fakeGrays event arms the volume, whose first object is the trigger; `[?]` whether a client's body on the host's copy fires it (the drill `coop/dev/gray_box_drill` walks a client into the armed box and judges it) |
 
 ## Code map
 
@@ -459,7 +474,7 @@ arrive with the save and never again.
 | the desk | `coop/interactables/desk_input_sync`, `coop/interactables/desk_sim_sync`, `coop/interactables/desk_ping_sync`, `coop/interactables/desk_cursor_sync`, `coop/interactables/desk_snd_fx`, `coop/interactables/console_state_sync`; the dial drill `coop/dev/desk_dial_drill` |
 | signals, the catch, the dishes | `coop/interactables/signal_sync`, `coop/interactables/signal_wire`, `coop/interactables/signal_catch_sync`, `coop/interactables/dish_sync`, `coop/interactables/dish_calib_sync`, `coop/interactables/download_arm_sync` |
 | the deck and the refiner | `coop/interactables/deck_play_sync`, `coop/interactables/comp_sync` |
-| drives, racks, modules, tapes | `coop/interactables/drive_sync`, `coop/interactables/drive_payload_sync`, `coop/interactables/eraser_press_intent`, `coop/interactables/drive_rack_sync`, `coop/interactables/physmods_sync`, `coop/interactables/tape_caddy_sync` |
+| drives, racks, modules, tapes | `coop/interactables/drive_sync`, `coop/interactables/drive_payload_sync`, `coop/interactables/eraser_press_intent`, `coop/interactables/drive_rack_sync`, `coop/interactables/physmods_sync`, `coop/interactables/physmods_ask`, `coop/interactables/physmods_judge`, `coop/interactables/tape_caddy_sync` |
 | the laptop, the crate, the database, the servers | `coop/interactables/laptop_power`, `coop/interactables/laptop_power_intent`, `coop/interactables/portable_pc_lid`, `coop/interactables/floppy_slot_sync`, `coop/interactables/laptop_buffer_sync`, `coop/interactables/floppybox_sync`, `coop/interactables/meadow_db_sync`, `coop/interactables/serverbox_sync` |
 | the SAT console | `coop/interactables/sat_console_sync`, `coop/interactables/sat_console_table` |
 | the engine wrappers | `ue_wrap/desk/` (the dish, the console, the coordinate panel, the refiner pane, the drive chain, the tape caddy, the modules, the saved signals, the database, the audio, the SAT console) |

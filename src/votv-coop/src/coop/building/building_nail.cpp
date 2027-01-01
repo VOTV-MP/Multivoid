@@ -5,7 +5,7 @@
 #include "coop/building/building_birth.h"  // MarkChanged
 #include "coop/building/building_enrol.h"  // WalkLivePieces
 #include "coop/building/building_inert.h"  // ClientMustCancel
-#include "coop/building/building_lifecycle.h"
+#include "coop/building/building_session.h"
 #include "coop/building/building_watch.h"
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
@@ -136,7 +136,7 @@ uint32_t EidOf(void* actor) {
     return coop::element::Registry::IsAllowedHostAllocatedEid(eid) ? eid : 0;
 }
 
-bool ActiveClient() { return coop::building_lifecycle::ActiveSession(coop::net::Role::Client) != nullptr; }
+bool ActiveClient() { return coop::building_session::ActiveSession(coop::net::Role::Client) != nullptr; }
 
 // ---- the link ----
 

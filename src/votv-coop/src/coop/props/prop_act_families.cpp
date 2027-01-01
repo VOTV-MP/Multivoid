@@ -29,6 +29,7 @@ struct Table {
     const Family* entries[kMaxFamilies] = {};
     size_t count = 0;
     size_t watchCount = 0;
+    size_t refused = 0;
     bool installed = false;
 };
 
@@ -130,6 +131,7 @@ bool IsComplete(const Family& f) {
 Registrar::Registrar(const Family& family) {
     Table& t = Tab();
     if (!IsComplete(family)) {
+        ++t.refused;
         const size_t names = NameCount(NamesOf(family));
         if (names > kMaxStateClasses)
             UE_LOGE("prop_act_families: family %u (%s) refused -- it names %zu classes and the cap is %zu",
@@ -140,11 +142,13 @@ Registrar::Registrar(const Family& family) {
         return;
     }
     if (t.count >= kMaxFamilies || Find(family.id)) {
+        ++t.refused;
         UE_LOGE("prop_act_families: family %u (%s) refused -- the table is full or the byte is taken",
                 static_cast<unsigned>(family.id), family.name);
         return;
     }
     if (family.stateKind != 0 && FindState(family.stateKind)) {
+        ++t.refused;
         UE_LOGE("prop_act_families: family %u (%s) refused -- the state kind %u is taken", static_cast<unsigned>(family.id),
                 family.name, static_cast<unsigned>(family.stateKind));
         return;
@@ -152,6 +156,7 @@ Registrar::Registrar(const Family& family) {
     if (family.stateKind != 0 && !family.event) {   // a class has one LEVEL family, decided here by names; events stand beside it
         for (size_t i = 0; i < t.count; ++i) {
             if (t.entries[i]->stateKind == 0 || t.entries[i]->event || !NamesOverlap(*t.entries[i], family)) continue;
+            ++t.refused;
             UE_LOGE("prop_act_families: family %u (%s) refused -- it names a class family %u (%s) names", static_cast<unsigned>(family.id),
                     family.name, static_cast<unsigned>(t.entries[i]->id), t.entries[i]->name);
             return;
@@ -167,6 +172,8 @@ const Family* Find(uint8_t family) {
         if (t.entries[i]->id == family) return t.entries[i];
     return nullptr;
 }
+
+size_t RefusedCount() { return Tab().refused; }
 
 size_t IndexOf(uint8_t family) {
     const Table& t = Tab();

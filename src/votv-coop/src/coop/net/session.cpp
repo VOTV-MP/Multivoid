@@ -123,7 +123,11 @@ bool Session::SendReliableToSlot(int peerSlot, ReliableKind kind, const void* pa
     if (!IsSlotWorldReady(peerSlot) && !IsPreWorldSendableKind(kind)) return false;
     const uint32_t hConn = peerConns_[peerSlot].load();
     if (hConn == 0) return false;
+    return SendReliableOnConn_(peerSlot, hConn, kind, payload, len, senderSlot);
+}
 
+bool Session::SendReliableOnConn_(int peerSlot, uint32_t hConn, ReliableKind kind, const void* payload, int len,
+                                  uint8_t senderSlot) {
     uint8_t wire[sizeof(PacketHeader) + sizeof(ReliableHeader) + kMaxReliablePayload];
     const int total = BuildReliableWire_(wire, kind, payload, len,
                                          sendSeq_.fetch_add(1), ownEpoch_, senderSlot);
@@ -479,9 +483,8 @@ void Session::NetThread() {
     constexpr int kHighPendingBytes = 65536; // 64 KB outbound PENDING = a real send backlog
     uint64_t sendFails  = 0;  // SendMessageToConnection rejections since the last status sample
     int      worstDrain = 0;  // worst single-pass receive drain since the last status sample
-    // Pause accounting per trigger, since the last sample: a depth pause says the game thread is
-    // behind, an apply-park pause says one lane asked for backpressure.
-    uint64_t pauseDepthHits = 0, pauseParkHits = 0;
+    // Pause accounting since the last sample: a depth pause says the game thread is behind.
+    uint64_t pauseDepthHits = 0;
     size_t   pauseWorstDepth = 0;
 
     while (running_.load()) {
@@ -534,8 +537,7 @@ void Session::NetThread() {
         // so GNS buffers underneath (lossless by stall: reassembly overflow does not ACK and
         // decoded-queue overflow refuses without advancing the stream, so the sender retransmits).
         // The pause is bounded by the game-thread stall that caused the pile-up, since the inbox
-        // drains on the game tick. Both triggers apply to both roles: inbox depth, and a lane's
-        // apply park escalating.
+        // drains on the game tick. Both roles pause on the inbox's depth alone.
         constexpr size_t kReliableInboxSoftPause = 6144;
         SteamNetworkingMessage_t* msgs[256]{};
         int drained = 0;
@@ -545,17 +547,9 @@ void Session::NetThread() {
                 std::lock_guard<std::mutex> lk(reliableInboxMutex_);
                 inboxDepth = reliableInbox_.size();
             }
-            const bool inboxFull = inboxDepth >= kReliableInboxSoftPause;
-            const bool parked    = applyPause_.Any();
-            if (inboxFull || parked) {
-                // Attribute the pause to one trigger, depth first, so an apply park cannot read as
-                // a depth pause.
-                if (inboxFull) {
-                    ++pauseDepthHits;
-                    if (inboxDepth > pauseWorstDepth) pauseWorstDepth = inboxDepth;
-                } else {
-                    ++pauseParkHits;
-                }
+            if (inboxDepth >= kReliableInboxSoftPause) {
+                ++pauseDepthHits;
+                if (inboxDepth > pauseWorstDepth) pauseWorstDepth = inboxDepth;
                 break;
             }
             int n = 0;
@@ -740,11 +734,10 @@ void Session::NetThread() {
             // depth came.
             const uint32_t inboxPeak = reliableInboxPeak_.exchange(0, std::memory_order_relaxed);
             UE_LOGI("net-diag: reliable inbox peak %u/%zu since last sample (%s); pauses: "
-                    "depth=%llu (worst %zu) park=%llu",
+                    "depth=%llu (worst %zu)",
                     inboxPeak, kReliableInboxSoftPause,
                     cfg_.role == Role::Host ? "host" : "client",
-                    static_cast<unsigned long long>(pauseDepthHits), pauseWorstDepth,
-                    static_cast<unsigned long long>(pauseParkHits));
+                    static_cast<unsigned long long>(pauseDepthHits), pauseWorstDepth);
             if (pauseDepthHits > 0)
                 UE_LOGW("net-diag: reliable receive PAUSED %llu time(s) on depth since last "
                         "sample (worst %zu >= %zu) on the %s net thread -- the game thread is "
@@ -753,7 +746,7 @@ void Session::NetThread() {
                         kReliableInboxSoftPause, cfg_.role == Role::Host ? "host" : "client");
             sendFails = 0;
             worstDrain = 0;
-            pauseDepthHits = pauseParkHits = 0;
+            pauseDepthHits = 0;
             pauseWorstDepth = 0;
             nextRttSample = now + std::chrono::milliseconds(1000);
         }

@@ -131,7 +131,7 @@ void IndoorHostTick(coop::net::Session& session) {
         return Go(Step::Move, now);
     }
 
-    const VE::SlotStatus st = VE::StatusOf(kSpeakerSlot);
+    const VE::ChannelStatus st = VE::StatusOf(coop::voice::MouthOf(kSpeakerSlot));
     if (g.wasOpen && !st.open) g.closedMs = now;
     g.wasOpen = st.open;
     float m = 0.f;

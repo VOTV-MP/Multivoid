@@ -314,7 +314,7 @@ CFG_ENUM(building_state_drill, "building_state_drill", "dev", "off",
     "client writes no crack, h2 FAILs. inert_off: a client's damage runs, h4 FAILs. destroy_off: the host sends no destroy, "
     "h5 FAILs. swap_destroy_off: the host sends no destroy for the replaced unfinished wall, h7 FAILs. replay_state_off: "
     "the join replay sends no state, h6 FAILs. dupe_on_rejoin: the rejoined client binds no piece of the replay, so a "
-    "state spawns a second copy, h6 FAILs. After h7 the first client calls each build tool of a client by reflection (h8: the wallbuilder press and addWall, a held nail press, tryGetNail, a cheat wallfixer loop) and every one must cancel and ask for the hint. client_build_off: those rows run, h8 FAILs listing them. build_hint_off: no hint is asked for, h8 FAILs on the requests. poster: ONE client and the host's poster alone, of the class the level's posters have (the engine reads it back as poster_c): it must reach the client; INVALID when the level holds no poster_C or the engine spells it poster_C (the arm cannot tell). poster_case_off: the family check compares names letter for letter, as it once did, so the host does not write the poster's birth and h3 FAILs. "
+    "state spawns a second copy, h6 FAILs. After h7 the first client calls a cheat wallfixer loop by reflection (h8), which must cancel and ask for the hint. client_build_off: that row runs, h8 FAILs. build_hint_off: no hint is asked for, h8 FAILs on the requests. poster: ONE client and the host's poster alone, of the class the level's posters have (the engine reads it back as poster_c): it must reach the client; INVALID when the level holds no poster_C or the engine spells it poster_C (the arm cannot tell). poster_case_off: the family check compares names letter for letter, as it once did, so the host does not write the poster's birth and h3 FAILs. "
     "rug (the host and ONE client, which rejoins; new_game_rules=customContent=1): the rugs the host lays from rolls, paints and takes up are the client's and the rejoined client's, and each of the client's own lays from the hand and on the ground and its picker is cancelled there with nothing asked of the host (r1..r5). rug_birth_off: the host sends no birth, r1 FAILs. rug_inert_off: the client's rug and roll calls run, r3 FAILs. rug_replay_off: the join sends no state for a rug, r5 FAILs. rug_alone: the host and no guest lays, takes up, saves, reloads and finds its rugs as they were. "
     "The hit arms run in place of the wall's steps, "
     "with ONE client: the host builds a long wall (scale X 6; X 10 in wall_hit_end) and the client walks to 80 cm in front of it, "
@@ -452,7 +452,7 @@ CFG_ENUM(window_drill, "window_drill", "dev", "off", "off|splotch|dab_held|clien
     "host's hash of the window's render target against the client's at the same stream position, said as rig: VERDICT window-drill "
     "PASS|FAIL|INVALID (a bound says only INVALID; a client that skipped an echo after a foreign draw says INVALID, since the order "
     "differs by one step of 255 where two dabs overlap). splotch -- the host's own dirtify draws three splotches (red window_stream_off: "
-    "the host sends none, FAIL at the host). dab_held -- the client holds a sponge and dabs the window three times through "
+    "the host sends none, FAIL at the host). dab_held -- the client holds a sponge and, once the host has its body within reach, dabs the window three times through "
     "cleanAtPoint: its own dab stays, the host draws and numbers it, the echo is skipped. client_cancel -- the client's own dirtify is "
     "refused and its target is unchanged. gap -- with window_drop_one on the host, one draw is left out of the client's copy; the client "
     "asks for the picture and converges (red window_gap_want_off: FAIL at the client). join -- the host draws four splotches one tick "
@@ -564,9 +564,10 @@ CFG_ENUM(roll_act_hold, "roll_act_hold", "dev", "off", "off|drop|ask", "VOTVCOOP
 CFG_FLAG(drop_record_withheld, "drop_record_withheld", "dev", false, "VOTVCOOP_DROP_RECORD_WITHHELD",
     "Developer red of the host's wait for a dropped item's save record: never set. A client's drop sends its intent and "
     "not the record behind it.")
-CFG_ENUM(roll_drill, "roll_drill", "dev", "off", "off|green|forged|record", "VOTVCOOP_ROLL_DRILL",
+CFG_ENUM(roll_drill, "roll_drill", "dev", "off", "off|green|forged|record|candle", "VOTVCOOP_ROLL_DRILL",
     "Drill (BOTH peers, a host and one guest, VOTVCOOP_CAN_DIR absolute, a fresh host world with the custom content rule "
     "on): a guest's lay and take-up of rugs and posters. green: every way of laying and taking up, then a rejoin. forged: "
-    "requests the guest sends past its own checks, each refused. record: a lay whose record never lands.")
+    "requests the guest sends past its own checks, each refused. record: a lay whose record never lands. candle: a candle "
+    "laid, lit, met by a rejoin and taken up; reds roll_act_red=ask_off and candle_ask_off.")
 CFG_STRING(roll_drill_legs, "roll_drill_legs", "dev", "", "VOTVCOOP_ROLL_DRILL_LEGS", false,
     "Drill, the host: the legs of the roll_drill arm to run, a comma list; empty runs all of them.")

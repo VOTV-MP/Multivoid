@@ -1,7 +1,7 @@
 // coop/interactables/mirror_slot_entry.h -- a device never takes a prop that is another machine's to take.
 //
 // A device takes a prop by its own overlap: a drive entering a receiver port, a drive box or the rack, a module
-// entering a desk slot, a lid or a reel entering a reel case or the tape wall. Where another player carries that prop,
+// entering a desk or radar slot, a lid or a reel entering a reel case or the tape wall. Where another player carries that prop,
 // it is a mirror its carrier's pose stream moves, and the device would take it natively, outside every lane: it seats
 // a prop its carrier still holds, and a port's insert drops THIS peer's own grab. So the script gate refuses the entry
 // for a prop a remote player carries, and for a device one carries; the carrier's take reaches the others through the

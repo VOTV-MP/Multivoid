@@ -135,7 +135,7 @@ void Finish(Playback& pb) {
         N::VoiceFramePayload stop{};
         stop.flags = N::kVoiceFlagStop | N::kVoiceFlagRadio;
         stop.seq = g_ghostSeq++;
-        pb.OnFrame(kGhostSlot, stop);
+        pb.OnFrame(kGhostChannel, stop);
     }
     g_now.on = false;
 }
@@ -170,7 +170,7 @@ bool FeedOne(Playback& pb) {
         f.opusLen = g_now.phrase.lengths[i];
         std::memcpy(f.opus, g_now.phrase.bytes.data() + g_now.byteAt, f.opusLen);
         g_now.byteAt += f.opusLen;
-        pb.OnFrame(kGhostSlot, f);
+        pb.OnFrame(kGhostChannel, f);
         return true;
     }
     int16_t pcm[960];

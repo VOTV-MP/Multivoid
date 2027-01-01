@@ -77,7 +77,7 @@ void* Member(void* desk, const wchar_t* member) {
     return ObjectField(desk, it->second);
 }
 
-bool Press(void* desk, void* player, void* component) {
+bool Press(void* desk, void* player, void* component, uint8_t action) {
     void* cls = desk ? R::ClassOf(desk) : nullptr;
     void* lookFn = cls ? R::FindDispatchFunctionCached(cls, L"lookAt") : nullptr;
     void* pressFn = cls ? R::FindDispatchFunctionCached(cls, L"actionOptionIndex") : nullptr;
@@ -98,7 +98,7 @@ bool Press(void* desk, void* player, void* component) {
     ParamFrame press(pressFn);
     if (!press.valid() || !press.Set<void*>(L"player", player) ||
         !hit_result::Write(press, L"hit", desk, component, at) ||
-        !press.Set<void*>(L"lookAtComponent", component) || !Call(desk, press)) {
+        !press.Set<uint8_t>(L"action", action) || !press.Set<void*>(L"lookAtComponent", component) || !Call(desk, press)) {
         UE_LOGW("desk_press: press not made: actionOptionIndex with a hit on the component did not run");
         return false;
     }

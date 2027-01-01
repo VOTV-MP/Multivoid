@@ -115,6 +115,8 @@
 #include "coop/config/config_registry_rows_dev_placed_end.inc"
 // The drill of the takes a guest's asks never get an answer to: its own file, one concept.
 #include "coop/config/config_registry_rows_dev_ask_stuck.inc"
+// The snowman drill and its red arms: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_snowman.inc"
 // The state families' drill red arms (the treasure chest, the bee box): their own file, one concept.
 #include "coop/config/config_registry_rows_dev_prop_act_verb.inc"
 #include "coop/config/config_registry_rows_dev_printer.inc"  // the 3D printer lane's model seam and its stand-in red arm: their own file
@@ -207,6 +209,8 @@
 #include "coop/config/config_registry_rows_dev_netstats.inc"
 // The voice lines drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_voice_lines.inc"
+// The build place drill's rows and its reds: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_build_place.inc"
 // The other-mods drill and its red arm: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_mods.inc"
 // The rules window drill and its reds: their own file, one concept.
@@ -344,3 +348,11 @@ CFG_FLAG(place_walks, "place_walks", "dev", false, "VOTVCOOP_PLACE_WALKS",
 #include "coop/config/config_registry_rows_dev_join_pose.inc"
 // The flesh rain drill and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_flesh_rain.inc"
+// The SAT consoles' drill and the red arms of what it judges: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_console.inc"
+// The drill of a guest's walk into the gray cut-outs' box: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_gray_box.inc"
+// The drill of a failed thread or mutex call under Wine: its own file, one concept.
+#include "coop/config/config_registry_rows_dev_wine.inc"
+// The toy voice drill and its reds: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_toy_voice.inc"

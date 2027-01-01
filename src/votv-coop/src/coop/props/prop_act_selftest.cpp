@@ -56,6 +56,7 @@ constexpr uint8_t kRollFamily = static_cast<uint8_t>(coop::net::PropActFamily::R
 constexpr uint8_t kPieceFamily = static_cast<uint8_t>(coop::net::PropActFamily::Piece);
 constexpr uint8_t kColourFamily = static_cast<uint8_t>(coop::net::PropActFamily::KerfurColour);
 constexpr uint8_t kChargerFamily = static_cast<uint8_t>(coop::net::PropActFamily::Charger);
+constexpr uint8_t kWallFamily = static_cast<uint8_t>(coop::net::PropActFamily::Wall);
 
 // An act the game would perform: every read passed and every term of the three fits holds.
 H::ActTraits Fitting() {
@@ -333,6 +334,9 @@ void RunSelftest() {
     check(H::KnownFamily(6) && H::KnownFamily(11), "family: 6 and 11 are bucket verbs");
     check(H::KnownFamily(kVendingFamily - 1) && H::KnownFamily(kVendingFamily), "family: the churn's pour and take and the vending machine are verbs");
     check(H::KnownFamily(kLastFamily), "family: the rune's grab is a verb");
+    check(H::KnownFamily(static_cast<uint8_t>(coop::net::PropActFamily::Snowball)) &&
+              H::KnownFamily(static_cast<uint8_t>(coop::net::PropActFamily::Snowman)),
+          "family: the snowball's press and the snowman's verbs are verbs");
     // A family whose entry the registrar refused is silently absent (a pointer null, a cap passed): every one of the state and host-run
     // families, the chest to the rune, must be in the table.
     for (uint8_t id = static_cast<uint8_t>(coop::net::PropActFamily::Chest); id <= kLastFamily; ++id)
@@ -349,6 +353,8 @@ void RunSelftest() {
     check(coop::prop_act_families::Find(kRollFamily) != nullptr && coop::prop_act_families::Find(kPieceFamily) != nullptr &&
               H::KnownFamily(kRollFamily) && H::KnownFamily(kPieceFamily),
           "family: the roll and the laid piece are registered, and their asks are verbs");
+    check(coop::prop_act_families::Find(kWallFamily) != nullptr && H::KnownFamily(kWallFamily),
+          "the wall family answers to its byte");
     check(coop::prop_act_families::Find(kColourFamily) != nullptr && H::KnownFamily(kColourFamily),
           "family: the kerfur colour is registered, and a pick is a verb");
     check(coop::prop_act_families::Find(kChargerFamily) != nullptr && H::KnownFamily(kChargerFamily),
@@ -460,6 +466,7 @@ void RunSelftest() {
     // drill's `fire` and `firec` arms read on a client.
     {
         namespace PF = coop::prop_act_families;
+        check(PF::RefusedCount() == 0, "family: every family has its place in the table");
         bool found = true, aspectsOwn = true, fire = false;
         for (size_t i = 0; i < PF::StateFamilyCount(); ++i) {
             const PF::Family& f = PF::StateFamilyAt(i);

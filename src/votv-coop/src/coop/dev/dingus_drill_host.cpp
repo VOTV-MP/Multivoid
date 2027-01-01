@@ -34,6 +34,7 @@ enum class HS {
     FindWaitA, FindGrabC, FindWaitReadC,
     PocketWaitBornB, PocketTakeB, PocketWaitBornB2, PocketWaitBoundB, PocketGrabD, PocketTake, PocketWaitBornD, PocketWaitBoundD,
     LoadedWaitBorn,
+    MusicWaitOn, MusicWaitOff, MusicWaitPet,
     JoinGrab, JoinWaitJoiner, JoinTake, JoinWaitBorn, JoinWaitBound
 };
 HS g_h = HS::Start;
@@ -82,6 +83,9 @@ bool SpawnTargets(void* me, void* puppet) {
         }
         break;
     }
+    case Arm::Music:
+        g_t[0].Set(SpawnDingus(puppet, kAheadCm, 0.f, kBase));
+        break;
     case Arm::Join:
         g_t[0].Set(SpawnDingus(me, kNearCm, 0.f, kBase));
         break;
@@ -179,6 +183,9 @@ void HostStep(coop::net::Session& s) {
         } else if (arm == Arm::Pocket) {
             Say("pocket-go");
             HGo(HS::PocketWaitBornB);
+        } else if (arm == Arm::Music) {
+            Say("music-go");
+            HGo(HS::MusicWaitOn);
         } else {
             g_judged0 = DS::Judge().judged;
             Say("loaded-go");
@@ -327,6 +334,39 @@ void HostStep(coop::net::Session& s) {
                  "the birth drain seeded the found set from a dingus loaded found, and its drop-born copy is found");
         return;
     }
+
+    // ---- music ----
+    case HS::MusicWaitOn: {
+        if (!Seen("c-on")) {
+            Late("the client never heard the music it turned on");
+            return;
+        }
+        void* const m = g_t[0].Get();
+        if (!m) return Invalid("the host's copy is gone");
+        Fact("music (a): the host's copy reads isUsed=%d music=%d", D::ReadFound(m), D::ReadMusicOn(m));
+        if (D::ReadMusicOn(m) != 1) return Fail("music (a): the client turned the music on and the host's copy is silent");
+        if (!Act(m, 5, me) || D::ReadMusicOn(m) != 0) return Invalid("the host's own switch did not run");
+        Say("h-off");
+        HGo(HS::MusicWaitOff);
+        return;
+    }
+    case HS::MusicWaitOff: {
+        int music = -1, pad = 0;
+        if (!ReadPair("c-off ", music, pad)) {
+            Late("the client never said what its copy reads after the host's switch");
+            return;
+        }
+        if (music != 0) return Fail("music (b): the host turned the music off and the client's copy still plays");
+        HGo(HS::MusicWaitPet);
+        return;
+    }
+    case HS::MusicWaitPet:
+        // The second petting is pitched 1.05: a pitch above 1 on this copy came over the wire.
+        if (PetPitch(g_t[0].Get()) < 1.01f) {
+            if (Seen("c-petted")) Late("the client's petting never sounded on the host's copy");
+            return;
+        }
+        return Pass("the music goes on and off on both peers, whoever switches it, and a petting sounds on the other's copy");
 
     // ---- join ----
     case HS::JoinGrab: {

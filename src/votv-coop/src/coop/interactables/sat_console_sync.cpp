@@ -3,13 +3,14 @@
 #include "coop/interactables/sat_console_sync.h"
 
 #include "coop/config/config.h"
-#include "coop/config/config_registry.h"  // sat_console_solo_off: the solo drill's red
+#include "coop/config/config_registry.h"  // the drills' reds
 
 #include "coop/interactables/device_occupancy.h"  // HolderOf, SatClaimKey: who is at a console
 #include "coop/interactables/sat_console_screen.h"  // the console this machine shows
 #include "coop/interactables/sat_console_table.h"
 #include "coop/interactables/sat_console_terminals.h"
 #include "coop/items/save_record_wire.h"  // the blob's read and append primitives
+#include "coop/moderation/mute.h"         // RefuseLine: the chat's gate, at the console too
 #include "coop/net/blob_chunks.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -54,6 +55,7 @@ constexpr uint8_t kOpLine = 0;  // typist -> host: [i32 dish][str name][str used
 constexpr uint8_t kOpLog  = 1;  // host -> typist: [u8 bracketsType][str text], an answer to that typist alone
 constexpr uint8_t kOpBusy = 2;  // host -> all: [str panel][u8 busy], a console's level, on each change and as a seed
 constexpr uint8_t kOpShow = 3;  // host -> all: [str panel][str log], a console's printed lines, on change and as a seed
+constexpr uint8_t kOpAlert = 4; // host -> all: [u8 bracketsType][str text], a broken-device alert for every terminal
 
 constexpr size_t kMaxLineChars   = 255;   // MTA's clamp too; every command name is short
 constexpr size_t kMaxNameChars   = 64;
@@ -187,6 +189,21 @@ void SendShow(uint8_t slot, const std::wstring& panel, const std::wstring& log) 
     ++g_counts.linesReturned;
 }
 
+void SendAlert(uint8_t slot, const std::wstring& text, uint8_t bracketsType) {
+    std::vector<uint8_t> b;
+    W::AppU8(b, kOpAlert);
+    W::AppU8(b, bracketsType);
+    W::AppWStr(b, text);
+    Enqueue(slot, std::move(b));
+}
+
+// Whether this machine's terminal shows the ROOT console, whose lines carry the alerts already.
+bool ShowsRoot() {
+    void* const term = SC::LocalTerminal();
+    void* const used = term ? SC::ReadUsed(term) : nullptr;
+    return used && used == SC::RootPanel();
+}
+
 // Every client whose world is ready.
 template <class F>
 void ToReadyClients(F&& f) {
@@ -282,6 +299,17 @@ void ClientOnBlob(const std::vector<uint8_t>& blob) {
             UE_LOGW("sat_console: a line from the host found no terminal here -- dropped");
         return;
     }
+    if (op == kOpAlert) {
+        uint8_t type = 0;
+        std::wstring text;
+        if (!W::RdU8(blob, o, type) || !W::RdWStr(blob, o, text) || text.size() > kMaxLogChars) {
+            UE_LOGW("sat_console: a malformed alert from the host -- dropped");
+            return;
+        }
+        void* term = SC::LocalTerminal();
+        if (term && !ShowsRoot()) SC::CallWriteToLog(term, text, type);
+        return;
+    }
     std::wstring panel;
     if (op == kOpBusy) {
         uint8_t busy = 0;
@@ -315,6 +343,14 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
     const bool spawns = T::SpawnsEveryCall(line);
     if (++ty.lines > kLinesPerWindow || (spawns && now < ty.nextSpawnOk)) {
         AnswerRefused(slot, line, kBusyLine);  // the terminal cannot take the line, as the game says it
+        return;
+    }
+    // A muted player's line that the console does not know is answered to them alone, and the chat's gate tells
+    // them so. [dev] sat_mute_off, the console drill's red: the gate is not asked.
+    static const bool s_muteOff = coop::config::ResolveFlag(coop::config_registry::rows::sat_mute_off);
+    auto* const s = g_session.load(std::memory_order_acquire);
+    if (slot != 0 && s && !s_muteOff && !T::Known(line) && coop::moderation::mute::RefuseLine(*s, slot)) {
+        AnswerRefused(slot, line, kErrLine);
         return;
     }
     // The console's panel: none is a real answer (a terminal no panel named), a name that does not resolve here is not,
@@ -367,7 +403,11 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
     // and the console that asked second is told which console runs it.
     for (const Terminal& o : TM::All()) {
         if (&o == t || o.running.empty() || !T::Conflicts(line, o.running)) continue;
-        const std::wstring who = o.name.empty() ? std::wstring(L"?") : o.name;
+        // By the dish of its panel, as the refusal at a taken console names it (claim_deny_gate.cpp).
+        void* const its = SC::FindPanelByName(o.panel);
+        void* const itsDish = its ? SC::PanelDish(its) : nullptr;
+        const int32_t i = itsDish ? ue_wrap::dish::IndexOf(itsDish) : -1;
+        const std::wstring who = i >= 0 ? ue_wrap::dish::TechName(i) : std::wstring(L"root");
         const std::wstring why = L"<r>Console '" + who + L"' is running " + T::CommandOf(o.running) + L"</>";
         UE_LOGI("sat_console: HOST '%s' at console '%ls' waits: console '%ls' runs '%s'", ue_wrap::log::Text(Printable(line)).c_str(),
                 used.c_str(), o.panel.c_str(), ue_wrap::log::Text(Printable(o.running)).c_str());
@@ -397,6 +437,21 @@ void HostRunLine(uint8_t slot, int32_t dish, const std::wstring& name, const std
         }
         AnswerRefused(slot, line, kErrLine);
         return;
+    }
+    // A muted player's line goes to the others only when every word of it is the game's own: a command alone, or one
+    // whose argument names a server or a dish of this world. sd.cal alone prints the console's name, so that name must
+    // be a dish's. Any other line is answered to them alone. The lookups read the terminal's panel.
+    if (slot != 0 && s && !s_muteOff) {
+        std::wstring arg;
+        const T::Takes takes = T::ArgumentOf(line, arg);
+        bool usable = false;
+        if (takes == T::Takes::Dish) usable = SC::FindsDish(t->pin.Raw(), arg.empty() ? name : arg);
+        else if (arg.empty()) usable = true;
+        else if (takes == T::Takes::Server) usable = SC::FindsServer(t->pin.Raw(), arg);
+        if (!usable && coop::moderation::mute::RefuseLine(*s, slot)) {
+            AnswerRefused(slot, line, kErrLine);
+            return;
+        }
     }
     if (spawns) ty.nextSpawnOk = now + kSpawnEvery;
     UE_LOGI("sat_console: HOST runs '%s' for slot %u at console '%ls' (dish %d)", ue_wrap::log::Text(Printable(line)).c_str(),
@@ -467,8 +522,9 @@ void DrainHostWork() {
     }
 }
 
-// An alert writes into the shown terminal, whichever console it shows: on the host the line is the ROOT
-// console's, written there from Tick, and on a client the host's ROOT console carries it.
+// An alert writes into the shown terminal, whichever console it shows. The host's alert is every terminal's: it goes
+// to each client, prints on the host's own terminal, and joins the ROOT console's lines from Tick. A terminal that shows
+// the ROOT console gets it with those lines alone. A client's own alert is refused: the host's comes.
 sg::Verdict OnWritePre(const sg::Call& c) {
     if (SessionIf(coop::net::Role::Host))
         if (Terminal* t = TM::ByObject(c.object)) {
@@ -479,11 +535,13 @@ sg::Verdict OnWritePre(const sg::Call& c) {
     if (SessionIf(coop::net::Role::Host)) {
         std::wstring text;
         uint8_t type = 0;
-        if (SC::ReadWriteToLogArgs(c.locals, text, type) && g_rootLines.size() < kOutboxCap) {
-            if (text.size() > kMaxLogChars) text.resize(kMaxLogChars);
-            g_rootLines.emplace_back(std::move(text), type);
-        }
-        return sg::Verdict::Cancel;
+        if (!SC::ReadWriteToLogArgs(c.locals, text, type)) return sg::Verdict::Cancel;
+        if (text.size() > kMaxLogChars) text.resize(kMaxLogChars);
+        // [dev] alert_terminal_off, the alert drill's red: the alert is the ROOT console's alone, as before.
+        static const bool s_rootOnly = coop::config::ResolveFlag(coop::config_registry::rows::alert_terminal_off);
+        if (!s_rootOnly) ToReadyClients([&](uint8_t slot) { SendAlert(slot, text, type); });
+        if (g_rootLines.size() < kOutboxCap) g_rootLines.emplace_back(std::move(text), type);
+        return s_rootOnly || ShowsRoot() ? sg::Verdict::Cancel : sg::Verdict::Run;
     }
     return SessionIf(coop::net::Role::Client) ? sg::Verdict::Cancel : sg::Verdict::Run;
 }

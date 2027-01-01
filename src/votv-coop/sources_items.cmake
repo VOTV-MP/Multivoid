@@ -18,6 +18,11 @@ set(VOTVCOOP_ITEMS_SOURCES
     src/coop/items/order_sync.cpp
     src/coop/items/order_queue_sync.cpp
     src/coop/items/inventory_pickup_sync.cpp
+    src/coop/items/item_tables.cpp
+    src/coop/items/signal_module.cpp
+    src/coop/items/walkie_behind.cpp
+    src/coop/items/walkie_item.cpp
+    src/coop/items/walkie_rows.cpp
     src/coop/items/player_inventory_sync.cpp
     src/coop/items/player_profile_convert.cpp
     src/coop/items/player_profile_notices.cpp

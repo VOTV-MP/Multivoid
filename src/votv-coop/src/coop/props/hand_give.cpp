@@ -7,6 +7,7 @@
 #include "coop/element/bind_wait.h"
 #include "coop/element/element.h"
 #include "coop/element/registry.h"
+#include "coop/interactables/physmods_ask.h"  // OnTaken: a module's slot is held until its grip ends
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
 #include "coop/props/host_spawn_watcher.h"
@@ -39,11 +40,18 @@ struct Owed {
     uint8_t slot = 0;
     Into into = Into::Grip;
     ue_wrap::CachedObjRef actor;
+    BeforeGive before = nullptr;
+    uint32_t ctx = 0;
+
+    void Tell(uint32_t eid) const {
+        if (before) before(slot, eid, ctx);
+    }
 };
 std::vector<Owed> g_owed;                    // HOST: gives waiting for their prop's element id
 std::vector<N::HandGivePayload> g_ready;     // CLIENT: given props bound here, not yet taken
 uint32_t g_lastGiveEid = 0;
 dev::Found g_lastFound;
+bool g_keepInGrip = false;  // [dev] the module drill's
 
 // The pile take drill reads how the copy was found; no other take pays for the reading.
 bool DrillArmed() {
@@ -101,11 +109,12 @@ const char* Refusal(void* local, void* actor) {
     return dx * dx + dy * dy + dz * dz > kReachCm * kReachCm ? "it is too far from the player" : nullptr;
 }
 
-void Take(void* local, uint32_t eid, Into into) {
+// True when the prop went into the grip.
+bool Take(void* local, uint32_t eid, Into into) {
     void* const actor = coop::remote_prop::ResolveLiveActorByEid(eid);
     if (!actor) {
         UE_LOGI("hand_give: eid=%u not taken, the prop is gone", eid);
-        return;
+        return false;
     }
     if (DrillArmed()) {   // before the unpark below changes what it reads
         const ue_wrap::FVector v = E::GetActorVelocity(actor);
@@ -113,29 +122,32 @@ void Take(void* local, uint32_t eid, Into into) {
     }
     if (TakeOff()) {
         UE_LOGI("hand_give: eid=%u: the give came and was not taken (hand_give_off)", eid);
-        return;
+        return false;
     }
     if (const char* why = Refusal(local, actor)) {
         UE_LOGI("hand_give: eid=%u lies where it is: %s", eid, why);
-        return;
+        return false;
     }
     // A birth still falling is parked here, and the game grips only a simulating body.
     coop::prop_drive_stream::UnparkForGrab(actor);
     if (!ue_wrap::player_grab::PickUpIntoHand(local, actor)) {
         UE_LOGI("hand_give: eid=%u lies where it is: the game's grip did not hold it", eid);
-        return;
+        return false;
     }
     UE_LOGI("hand_give: eid=%u taken into the hand", eid);
-    if (into == Into::Hand) IntoHand(local, actor, eid);
+    if (into == Into::Hand && !g_keepInGrip) IntoHand(local, actor, eid);
+    return true;
 }
 
 }  // namespace
 
-void Give(uint8_t slot, void* actor, Into into) {
+void Give(uint8_t slot, void* actor, Into into, BeforeGive before, uint32_t ctx) {
     if (!actor) return;
     Owed o;
     o.slot = slot;
     o.into = into;
+    o.before = before;
+    o.ctx = ctx;
     o.actor.Set(actor);
     g_owed.push_back(o);
 }
@@ -148,6 +160,7 @@ void HostTick(N::Session& session) {
         void* const actor = o.actor.Get();
         if (!actor) {
             UE_LOGI("hand_give: the prop for slot %u is gone before its give", static_cast<unsigned>(o.slot));
+            o.Tell(0);
             continue;
         }
         const coop::element::ElementId eid = coop::element::Registry::Get().EidForActor(actor);
@@ -155,6 +168,7 @@ void HostTick(N::Session& session) {
             N::HandGivePayload p{};
             p.eid = static_cast<uint32_t>(eid);
             p.into = static_cast<uint8_t>(o.into);
+            o.Tell(p.eid);
             if (!session.SendReliableToSlot(o.slot, N::ReliableKind::HandGive, &p, sizeof(p)))
                 UE_LOGW("hand_give: eid=%u for slot %u was not sent", p.eid, static_cast<unsigned>(o.slot));
             continue;
@@ -165,6 +179,7 @@ void HostTick(N::Session& session) {
         }
         UE_LOGW("hand_give: the prop for slot %u has no id and none is coming; it lies where it was made",
                 static_cast<unsigned>(o.slot));
+        o.Tell(0);
     }
     g_owed.resize(kept);
 }
@@ -180,20 +195,27 @@ void OnGive(uint32_t eid, Into into) {
     }
     const uint16_t kind = static_cast<uint16_t>(N::ReliableKind::HandGive);
     if (!coop::element::bind_wait::Hold(eid, kind, /*senderSlot=*/0, &ReplayGive, &give, sizeof(give),
-                                        /*coalesce=*/true))
+                                        /*coalesce=*/true)) {
         coop::element::bind_wait::NoteNeverBound(kind, eid);
+        coop::physmods_ask::OnTaken(eid, false);
+    }
 }
 
 void TakeReady(void* local) {
     if (g_ready.empty() || !local) return;
-    for (size_t i = 0; i < g_ready.size(); ++i) Take(local, g_ready[i].eid, static_cast<Into>(g_ready[i].into));
+    for (size_t i = 0; i < g_ready.size(); ++i) {
+        const bool gripped = Take(local, g_ready[i].eid, static_cast<Into>(g_ready[i].into));
+        coop::physmods_ask::OnTaken(g_ready[i].eid, gripped);
+    }
     g_ready.clear();
 }
 
 void OnPeerLeft(uint8_t slot) {
     size_t kept = 0;
-    for (size_t i = 0; i < g_owed.size(); ++i)
+    for (size_t i = 0; i < g_owed.size(); ++i) {
         if (g_owed[i].slot != slot) g_owed[kept++] = g_owed[i];
+        else g_owed[i].Tell(0);
+    }
     g_owed.resize(kept);
 }
 
@@ -204,9 +226,11 @@ void OnDisconnect() {
     g_ready.clear();
     g_lastGiveEid = 0;
     g_lastFound = {};
+    g_keepInGrip = false;
 }
 
 namespace dev {
+void KeepInGrip(bool on) { g_keepInGrip = on; }
 uint32_t LastGiveEid() { return g_lastGiveEid; }
 size_t Waiting() { return g_owed.size(); }
 Found LastFound() { return g_lastFound; }

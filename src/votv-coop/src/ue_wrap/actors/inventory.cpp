@@ -169,7 +169,8 @@ void BuildAndSwapArray(void* base, int32_t off, int32_t stride,
 // the same slot on every build measured -- but "the same slot in practice" is what an address
 // assertion exists to stop a reader from relying on, and the count is what the quick-slot edge
 // makes its decision on.
-int32_t ValidatedPersonalSlot(SR::Arr& contents) {
+// `container` and `inventory`, when given, are the player container and its inventory component.
+int32_t ValidatedPersonalSlot(SR::Arr& contents, void** container = nullptr, void** inventory = nullptr) {
     void* save = ResolveSaveSlot();
     void* gm = world_singleton::Gamemode();
     if (!save || !gm) return -1;
@@ -216,6 +217,8 @@ int32_t ValidatedPersonalSlot(SR::Arr& contents) {
 
     // The struct_mObject element's single field is the contents TArray<Fstruct_save> at +0.
     contents = SR::ReadArr(stack.data + static_cast<size_t>(idx) * SR::kMxStride, 0);
+    if (container) *container = pc;
+    if (inventory) *inventory = inv;
     return idx;
 }
 
@@ -332,6 +335,21 @@ bool ReadByKey(const std::wstring& key, SR::SaveRecord& out, size_t* place) {
     if (at < 0) return false;
     if (place) *place = static_cast<size_t>(at);
     SR::ReadSaveRecord(contents.data + static_cast<size_t>(at) * SR::kSaveStride, out, /*withImage=*/false);
+    return true;
+}
+
+bool TakeByKey(const std::wstring& key) {
+    SR::Arr contents{};
+    void* container = nullptr;
+    void* inv = nullptr;
+    if (ValidatedPersonalSlot(contents, &container, &inv) < 0) return false;
+    const int32_t at = FindByKey(contents, key);
+    if (at < 0) return false;
+    ue_wrap::ParamFrame f(R::FindDispatchFunctionCached(R::ClassOf(inv), L"takeObj"));
+    if (!f.valid() || !f.Set<int32_t>(L"index", at) || !f.Set<bool>(L"removeVol", false) || !ue_wrap::Call(inv, f) ||
+        !f.Get<bool>(L"return"))
+        return false;
+    ue_wrap::container_inventory::RederiveShownState(container, inv);
     return true;
 }
 

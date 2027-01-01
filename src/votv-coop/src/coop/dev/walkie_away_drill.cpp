@@ -194,7 +194,7 @@ bool AloneStep() {
 // The other's voice since a leg began: how many frames came by radio, and what they lost.
 struct Ear {
     int                     slot = 0;
-    coop::voice::SlotCounts base;
+    coop::voice::ChannelCounts base;
     void Restart() { base = VC::DrillCountsOf(slot); }
     unsigned long long Radio() const { return VC::DrillCountsOf(slot).radioFrames - base.radioFrames; }
     float Loss() const { return VC::DrillRadioLoss(slot); }

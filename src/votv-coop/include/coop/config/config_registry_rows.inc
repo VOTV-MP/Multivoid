@@ -541,6 +541,12 @@ CFG_FLOAT(voice_mic_gain_db, "voice.mic_gain_db", "voice", 0.0f, -60, 60, nullpt
 CFG_SCOPE(voice_mic_gain_db, Player)
 CFG_PLACE(voice_mic_gain_db, Settings)
 CFG_BOUND(voice_mic_gain_db, Node, "multivoid.mute")
+CFG_FLAG(voice_echo_cancellation, "voice.echo_cancellation", "voice", false, "VOTVCOOP_VOICE_ECHO_CANCELLATION",
+    "Take the game's own sound out of the microphone, for a player on speakers (off, the default). Works while "
+    "voice.through_game is on.")
+CFG_SCOPE(voice_echo_cancellation, Player)
+CFG_PLACE(voice_echo_cancellation, Settings)
+CFG_BOUND(voice_echo_cancellation, Node, "multivoid.mute")
 CFG_FLAG(voice_noise_suppression, "voice.noise_suppression", "voice", true, "VOTVCOOP_VOICE_NOISE_SUPPRESSION",
     "Take the noise of the room (fans, keys, hum) out of the microphone before sending (on, the default).")
 CFG_SCOPE(voice_noise_suppression, Player)
@@ -774,6 +780,8 @@ CFG_DEV_DEFAULT_SCOPE
 #include "coop/config/config_registry_rows_dev_voice_engine.inc"
 // The microphone's noise drill and its red: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_noise.inc"
+// The echo drill and its red: their own file, one concept.
+#include "coop/config/config_registry_rows_dev_echo.inc"
 // The computer's power drill's arm and red arms: their own file, one concept.
 #include "coop/config/config_registry_rows_dev_laptop_power.inc"
 // The base computer's loose parts: their drill's arm and red arms: their own file, one concept.

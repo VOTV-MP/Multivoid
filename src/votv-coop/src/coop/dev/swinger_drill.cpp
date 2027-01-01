@@ -11,6 +11,7 @@
 #include "coop/dev/drill_chat_pace.h"
 #include "coop/dev/swinger_drill_join.h"
 #include "coop/dev/swinger_drill_pose.h"
+#include "coop/dev/swinger_feed.h"
 #include "coop/element/portable_identity.h"
 #include "coop/dev/toggle_drill.h"
 #include "coop/interactables/interactable_sync.h"
@@ -29,13 +30,11 @@
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_attach.h"
-#include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 #include "ue_wrap/engine/engine_physics.h"
 
 #include <algorithm>
 #include <chrono>
-#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <cstring>
@@ -86,12 +85,7 @@ constexpr int   kPickRoutes     = 6;      // the nearest lids whose route is ask
 constexpr float kRouteEndReachCm = 160.f; // a route that ends further from the lid reaches no lid
 constexpr float kReachCm        = 130.f;  // the director's stop distance from the lid, level
 constexpr int   kWalkDeadlineS  = 300;    // a long first walk from a New Game start (the fireext drill's)
-// The feed (see the drag below): it starts at kFeedStart per axis and doubles every kFeedEvery* ticks, kFeedDoublings
-// times, to the cap; once the client's own door has turned kSwingDeg it holds for kHoldAfterSwingTicks more.
-constexpr float kFeedStart      = 3.f;
-constexpr int   kFeedDoublings  = 11;     // 3 * 2^11 = 6144
-constexpr int   kFeedEveryFirst = 30;
-constexpr int   kFeedEveryLater = 10;
+// The drag is SwingerFeed's; once the client's own door has turned kSwingDeg it holds for kHoldAfterSwingTicks more.
 constexpr int   kHoldAfterSwingTicks = 60;
 constexpr auto  kScanEvery      = std::chrono::milliseconds(100);
 constexpr auto  kTail           = std::chrono::seconds(5);   // how long a lid that stopped moving is still sampled
@@ -99,7 +93,6 @@ constexpr float kMovedDeg       = 0.5f;   // a mesh rotation that changed by mor
 constexpr const char* kTag      = "[swing-drill] ";   // the chat lines: grab, settled, verdict
 // The verdict. The client's door must turn kSwingDeg or the run is INVALID; a peer passes when its own door turned
 // kFollowDeg during the drag and rests within kSettleDeg of where the client's door rested.
-constexpr float kSwingDeg       = 15.f;
 constexpr float kFollowDeg      = 10.f;
 constexpr auto  kJudgeBound     = std::chrono::seconds(60);   // a watcher that hears nothing new this long judges as it stands
 
@@ -477,8 +470,8 @@ ue_wrap::FRotator g_lastRead{};   // the door at the last settle read
 ue_wrap::FVector g_lastAt{};
 bool g_haveRead = false;
 bool g_releaseEdge = false;   // the held-item stream has sent the door's release
-ue_wrap::FRotator g_grabRot{};   // the client's door at the grab: what its swing is measured from
-float g_peakDev = 0.f;           // the largest angle the client's door has turned from g_grabRot
+SwingerFeed g_feed{"[SWING-DRILL] client"};   // the drag, and how far the client's door has turned from its grab
+int g_swungAtTick = 0;                        // the drag tick on which the door had turned
 
 void Invalid(const char* why) {
     UE_LOGW("[SWING-DRILL] client INVALID %s", why);
@@ -501,28 +494,6 @@ void LogTarget(const char* what) {
     if (!d) { UE_LOGI("[SWING-DRILL] client %s -- the door is gone", what); return; }
     Say(what, g_lids[g_targetLid], Read(d));
 }
-
-// ---- The drag --------------------------------------------------------------------------------------------
-//
-// The client feeds the player's input_mouseXY dispatcher while it holds the door. A non-lockable lid reads
-// `opened 1` and its spring holds it at the open limit, so a feed that pushes into that limit moves nothing: the
-// sign is searched. The first sign ramps slowly from kFeedStart to kFeedCap; each later one ramps faster. The
-// door's physics stays on throughout, since the grab's physics handle needs a simulating body. The held-item
-// stream then carries the door's motion as it carries any held actor's.
-
-struct FeedSign { float x, y; };
-constexpr FeedSign kSigns[] = {{-1.f, -1.f}, {1.f, -1.f}, {-1.f, 1.f}, {1.f, 1.f}};
-constexpr int kSignCount = static_cast<int>(sizeof(kSigns) / sizeof(kSigns[0]));
-
-int   g_sign = 0, g_signTicks = 0;   // the sign being fed, and how long
-bool  g_swung = false;
-int   g_swungAtTick = 0;
-float g_feedX = 0.f, g_feedY = 0.f;  // the feed now
-
-// Ticks per doubling of the feed on the sign now, and ticks the sign runs: the ramp to the cap, then one more
-// doubling's worth at the cap.
-int FeedEvery() { return g_sign == 0 ? kFeedEveryFirst : kFeedEveryLater; }
-int FeedTicks() { return (kFeedDoublings + 1) * FeedEvery(); }
 
 // The lid, among `ids` (nearest first, at most kPickRoutes of them), whose NavMesh route is shortest; false when
 // none is reached.
@@ -602,10 +573,8 @@ void TickActor(Clock::time_point now) {
         Lid& l = g_lids[g_targetLid];
         l.tracked = true;
         l.lastMoveAt = l.nextSample = now;
-        g_grabRot = Read(g_target.Get()).meshWorld;
-        g_peakDev = 0.f;
-        g_sign = g_signTicks = g_swungAtTick = 0;
-        g_swung = false;
+        g_feed.Start(g_target.Get());
+        g_swungAtTick = 0;
         LogTarget("grabbed");
         SayLine("grab " + std::string(l.laneKey.begin(), l.laneKey.end()) + " " +
                 std::string(l.propKey.begin(), l.propKey.end()));
@@ -620,40 +589,18 @@ void TickActor(Clock::time_point now) {
             Go(Step::Release);
             return;
         }
-        // The feed on this sign now: the ramp, or the value the door turned at once it has.
-        if (!g_swung) {
-            const float mag = (std::min)(kFeedStart * std::exp2(static_cast<float>(g_signTicks / FeedEvery())),
-                                         kFeedStart * std::exp2(static_cast<float>(kFeedDoublings)));
-            g_feedX = kSigns[g_sign].x * mag;
-            g_feedY = kSigns[g_sign].y * mag;
-        }
-        int delivered = 0;
-        if (!E::BroadcastMainPlayerMouseXY(player, g_feedX, g_feedY, &delivered)) {
+        const FeedState fed = g_feed.Tick(player, d);
+        if (fed == FeedState::NoDispatcher) {
             Invalid("the player's input_mouseXY dispatcher did not resolve");
             return;
         }
-        if (g_signTicks == 0 || g_signTicks % 30 == 0)
-            UE_LOGI("[SWING-DRILL] client feed (%+.0f, %+.0f) tick %d: (%.1f, %.1f) ran %d bound entr%s, the door has "
-                    "turned %.1f deg", kSigns[g_sign].x, kSigns[g_sign].y, g_signTicks, g_feedX, g_feedY, delivered,
-                    delivered == 1 ? "y" : "ies", g_peakDev);
-        if (void* mesh = PR::GetStaticMesh(d))
-            g_peakDev = (std::max)(g_peakDev, E::RotatorAngleDeg(E::GetComponentWorldRotation(mesh), g_grabRot));
         g_lids[g_targetLid].lastMoveAt = now;
         ++g_dragTicks;
-        ++g_signTicks;
-        if (!g_swung && g_peakDev >= kSwingDeg) {
-            g_swung = true;
-            g_swungAtTick = g_dragTicks;
-            UE_LOGI("[SWING-DRILL] client SWUNG: sign (%+.0f, %+.0f) moved the door %.1f deg at (%.1f, %.1f), tick %d "
-                    "of that sign", kSigns[g_sign].x, kSigns[g_sign].y, g_peakDev, g_feedX, g_feedY, g_signTicks);
-        }
-        if (g_swung) {
+        if (fed == FeedState::Swung) {
+            if (g_swungAtTick == 0) g_swungAtTick = g_dragTicks;
             if (g_dragTicks >= g_swungAtTick + kHoldAfterSwingTicks) Go(Step::Release);
-        } else if (g_signTicks >= FeedTicks()) {
-            UE_LOGI("[SWING-DRILL] client sign (%+.0f, %+.0f) did not move the door (peak %.1f deg)", kSigns[g_sign].x,
-                    kSigns[g_sign].y, g_peakDev);
-            if (g_sign + 1 < kSignCount) { ++g_sign; g_signTicks = 0; }
-            else Go(Step::Release);
+        } else if (fed == FeedState::NoSign) {
+            Go(Step::Release);
         }
         return;
     }
@@ -662,14 +609,14 @@ void TickActor(Clock::time_point now) {
         g_releaseEdge = false;   // the stream's release is the first tick after this that the door is not held
         LogTarget("released");
         g_lids[g_targetLid].lastMoveAt = now;
-        if (!g_swung) {
+        if (!g_feed.Swung()) {
             char why[160];
             snprintf(why, sizeof(why), "no feed sign moved the client's own door: it turned only %.1f deg (need %.0f)",
-                     g_peakDev, kSwingDeg);
+                     g_feed.PeakDeg(), kSwingDeg);
             Invalid(why);
             return;
         }
-        UE_LOGI("[SWING-DRILL] client released: the door turned %.1f deg at its peak", g_peakDev);
+        UE_LOGI("[SWING-DRILL] client released: the door turned %.1f deg at its peak", g_feed.PeakDeg());
         g_haveRead = false;
         Go(Step::Tail);
         return;
@@ -703,7 +650,8 @@ void TickActor(Clock::time_point now) {
             return;
         }
         PrintRx();
-        UE_LOGI("[SWING-DRILL] client %s: the door turned %.1f deg at its peak", Rejoin() ? "LIFE DONE" : "DONE", g_peakDev);
+        UE_LOGI("[SWING-DRILL] client %s: the door turned %.1f deg at its peak", Rejoin() ? "LIFE DONE" : "DONE",
+                g_feed.PeakDeg());
         EndActor();
         return;
     case Step::Done:
@@ -748,11 +696,7 @@ void OnDisconnect() {
     g_armed = false;
     g_v = Verdict{};
     g_step = Step::Pick;
-    g_dragTicks = 0;
-    g_peakDev = 0.f;
-    g_sign = g_signTicks = g_swungAtTick = 0;
-    g_swung = false;
-    g_feedX = g_feedY = 0.f;
+    g_dragTicks = g_swungAtTick = 0;
     g_outbox.clear();
     g_outNext = 0;
     g_nextSayMs = 0;

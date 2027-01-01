@@ -587,10 +587,25 @@ msgstr "%s 键也可切换。WASD 移动，Space 和 Ctrl 上升和下降，Shif
 msgid "%s can't be used now."
 msgstr "%s 现在无法使用。"
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is muted"
+msgstr "%s 已被禁言"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is recording"
+msgstr "%s 正在录音"
+
 #: src/ui/host_tools/spawn_menu_strip.cpp
 #, c-format
 msgid "%s is still loading."
 msgstr "%s 仍在加载中。"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s is streaming"
+msgstr "%s 正在实时传声"
 
 #: src/coop/config/setting_words.cpp
 #, c-format
@@ -607,10 +622,20 @@ msgstr "%s 主服务器的地址无效"
 msgid "%s now helps run the game."
 msgstr "%s 现在帮你管理游戏。"
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s plays your recording"
+msgstr "%s 正在播放你的录音"
+
 #: src/coop/session/host_start.cpp
 #, c-format
 msgid "%s's game"
 msgstr "%s 的游戏"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "%s's voice is on another toy"
+msgstr "%s 的声音正从另一个玩具中传出"
 
 #: src/ui/server_browser_pane.cpp
 #, c-format
@@ -1251,6 +1276,10 @@ msgstr "已取消。将在世界加载完成后离开。"
 msgid "Cannot reach the %s server list. Try another list above, or check your connection."
 msgstr "无法连接到 %s 服务器列表。请在上方换一个列表，或检查你的网络连接。"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Cannot record or play while streaming"
+msgstr "实时传声时无法录音或播放"
+
 #: src/coop/interactables/atv_passenger.cpp
 msgid "Cannot sit"
 msgstr "无法坐下"
@@ -1797,6 +1826,10 @@ msgid "Easter"
 msgstr "复活节"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
+msgid "Echo cancellation"
+msgstr "回声消除"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Emails and signals"
 msgstr "邮件和信号"
 
@@ -1901,6 +1934,10 @@ msgstr "适用于使用端口转发的游戏：输入房主的 IP，或 IP:端�
 #: src/ui/moderation_window.cpp
 msgid "For how long"
 msgstr "时长"
+
+#: include/ui/mod_settings/mod_settings_rows.inc
+msgid "For speakers: takes the game's own sound out of your microphone, so the others do not hear themselves back. Adds 30 ms to your voice."
+msgstr "建议使用音箱外放时开启：消除麦克风收进的游戏声音，避免其他人听到他们自己的回声。语音延迟会增加 30 毫秒。"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "For speech: removes fans, keyboard clicks and hum from your microphone. Music is removed too."
@@ -2700,7 +2737,7 @@ msgstr "尚未设置自定义主服务器。请在 %s 中设置它的地址。"
 msgid "No game with this code on the selected server list."
 msgstr "所选服务器列表中没有使用此加入码的游戏。"
 
-#: src/ui/voice_lines.cpp
+#: src/coop/voice/toy_voice_words.cpp src/ui/voice_lines.cpp
 msgid "No microphone"
 msgstr "没有麦克风"
 
@@ -2796,6 +2833,10 @@ msgstr "不允许"
 msgid "Not available right now: the host is not ready for another request"
 msgstr "暂时不可用：房主还不能接受新的请求"
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "Not available with this version of the game."
+msgstr "当前游戏版本不支持该功能。"
+
 #: src/ui/host_tools/event_words.cpp
 #, c-format
 msgid "Not bound to %1$s: %2$s Pick another key."
@@ -2868,6 +2909,10 @@ msgstr "没有保存任何文件。"
 #: src/coop/dev/event_trigger.cpp
 msgid "Nothing right away; a special dream is queued for a later sleep."
 msgstr "不会立刻发生什么；之后睡觉时会做一个特殊的梦。"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Nothing was recorded"
+msgstr "什么都没录到"
 
 #: src/ui/host_tools/host_tools_world.cpp
 msgid "Now"
@@ -2978,6 +3023,10 @@ msgstr "只能选择已经有你的文件的文件夹。模组文件夹将从零
 msgid "Only the first 200 skin files are shown."
 msgstr "只显示前 200 个皮肤文件。"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only the host can hear this recording"
+msgstr "只有房主能听到这段录音"
+
 #: src/coop/interactables/world_repair.cpp
 msgid "Only the host can use this button."
 msgstr "只有房主可以使用此按钮。"
@@ -2997,6 +3046,10 @@ msgstr "仅房主睡觉"
 #: src/coop/cheats/birth_press.cpp
 msgid "Only the host's game can make this here."
 msgstr "这个只能由房主的游戏生成。"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Only you can hear this recording"
+msgstr "只有你能听到这段录音"
 
 #: include/coop/permissions/rights_lines.h
 msgid "Only you can lift a ban."
@@ -3195,6 +3248,11 @@ msgstr "没有安装这个模组的玩家看到的是你的备用皮肤：%s。"
 msgid "Playing"
 msgstr "游戏中"
 
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Playing %s's recording"
+msgstr "正在播放 %s 的录音"
+
 #: src/coop/bug_report/report_form.cpp
 msgid "Please describe what happened (at least 20 characters)."
 msgstr "请描述发生了什么（至少 20 个字符）。"
@@ -3305,6 +3363,24 @@ msgstr "正在接收房主的改动……"
 #: src/coop/session/host_code.cpp
 msgid "Reconnecting to the server list, try again in a moment"
 msgstr "正在重新连接服务器列表，请稍后再试"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recorded, %d s. Anyone can play it"
+msgstr "已录 %d 秒。任何人都可以播放"
+
+#: src/coop/voice/toy_voice_words.cpp
+#, c-format
+msgid "Recording by %1$s, %2$d s"
+msgstr "%1$s 的录音，%2$d 秒"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Hold your talk key and speak"
+msgstr "正在录音，之后所有人都能播放。按住说话键讲话"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Recording. Everyone can play it later. Speak"
+msgstr "正在录音，之后所有人都能播放。请说话"
 
 #: src/coop/player/vidcam_hint.cpp
 msgid "Recording. To stop it, take the camera in your hand, open its screen and click Record/Stop."
@@ -3750,7 +3826,11 @@ msgstr "雪"
 msgid "Somebody is connecting"
 msgstr "有人正在连接"
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Somebody was quicker"
+msgstr "有人抢先了一步"
+
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "Someone else has that item."
 msgstr "别人拿着那个物品。"
 
@@ -3826,6 +3906,10 @@ msgstr "从远处三个方向传来奇怪的外星叫声。"
 #: include/coop/config/config_registry_rows_haunts.inc
 msgid "Strange things on the radio"
 msgstr "对讲机里的怪事"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Streaming. Players near the toy hear you while you talk"
+msgstr "正在实时传声。你说话时，玩具附近的玩家会听到你的声音"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Style"
@@ -3971,7 +4055,7 @@ msgstr "那个坑已经没了。"
 msgid "That is being held"
 msgstr "那个东西正被人拿着"
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "That is busy right now."
 msgstr "那个正在使用中。"
 
@@ -3987,6 +4071,10 @@ msgstr "房主无法打印这个模型。"
 msgid "That is not available right now."
 msgstr "现在无法使用。"
 
+#: src/coop/building/build_place.cpp
+msgid "That is too far away to build."
+msgstr "太远了，无法建造。"
+
 #: src/ui/password_catcher.cpp
 msgid "That is your own game."
 msgstr "这是你自己的游戏。"
@@ -3995,7 +4083,7 @@ msgstr "这是你自己的游戏。"
 msgid "That item is gone."
 msgstr "那个物品已经没了。"
 
-#: src/coop/props/prop_act_lines.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/props/prop_act_lines.cpp
 msgid "That item is too far away."
 msgstr "那个物品太远了。"
 
@@ -4362,6 +4450,10 @@ msgstr "房主无法接受这个连接。"
 msgid "The host could not be asked; try again."
 msgstr "无法询问房主，请重试。"
 
+#: src/coop/building/build_place.cpp
+msgid "The host could not build that."
+msgstr "房主无法建造。"
+
 #: src/coop/net/end_reason.cpp
 msgid "The host could not check the password."
 msgstr "房主无法验证密码。"
@@ -4446,6 +4538,10 @@ msgid "The host has %d file you have not downloaded. Without it, models are plai
 msgid_plural "The host has %d files you have not downloaded. Without them, models are plain boxes, pictures are not shown and you see the host's backup skin."
 msgstr[0] "房主有 %d 个文件你尚未下载。缺少文件时，模型显示为普通方块，图片不显示，你看到的是房主的备用皮肤。"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host has muted you"
+msgstr "房主已将你禁言"
+
 #: src/coop/net/end_reason.cpp
 msgid "The host has no randomness to challenge with."
 msgstr "房主没有可用于质询的随机数。"
@@ -4478,6 +4574,10 @@ msgstr "房主正在打印你的模型。"
 #: src/coop/world/bury/bury_dig_client.cpp
 msgid "The host is still busy with your last use."
 msgstr "房主还在处理你上一次的操作。"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The host is using it"
+msgstr "房主正在使用"
 
 #: src/ui/pause_players/pause_players_details.cpp
 #, c-format
@@ -4622,6 +4722,10 @@ msgstr "模型会添加到“我的皮肤”。"
 #: include/coop/config/config_registry_rows.inc
 msgid "The more players, the slower everyone gets hungry: 0.74 of the usual speed with two, 0.54 with four, 0.40 with eight."
 msgstr "玩家越多，每个人饿得越慢：两人时为正常速度的 0.74 倍，四人时 0.54 倍，八人时 0.40 倍。"
+
+#: src/coop/building/build_place.cpp
+msgid "The nail struck nothing."
+msgstr "钉子没有钉到任何东西。"
 
 #: src/ui/skins_screen/convert_pane.cpp
 msgid "The name and this mark are written into the file."
@@ -4902,6 +5006,10 @@ msgstr "贴图已缩小。"
 msgid "The textures are missing: %sT.mdl must lie beside the model."
 msgstr "缺少贴图：%sT.mdl 必须和模型放在一起。"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "The toy is recording or playing"
+msgstr "玩具正在录音或播放"
+
 #: src/coop/dev/event_trigger.cpp
 msgid "The treehouse in the far forest jumps to building stage 1 of 6."
 msgstr "远处森林里的树屋直接进入建造阶段 1（共 6 个）。"
@@ -4987,6 +5095,10 @@ msgstr "没有用于保存下载文件的文件夹。"
 #: src/ui/data_place_found.cpp
 msgid "There is no player key here: hosts will see you as a new player."
 msgstr "这里没有玩家密钥：房主会把你当作新玩家。"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "There is no recording"
+msgstr "暂无录音"
 
 #: src/ui/content_offer_dialog.cpp
 #, c-format
@@ -5234,6 +5346,14 @@ msgstr "要在这里选择设备，请先关闭“通过游戏音频播放 3D �
 msgid "To host again, leave to the main menu, open Start game and press Host this game."
 msgstr "要再次创建游戏，请返回主菜单，打开“开始游戏”，然后点击“用这个存档创建多人游戏”。"
 
+#: src/ui/mod_settings/mod_settings_row_rules.cpp
+msgid "To use this, turn on 3D voice through the game's audio."
+msgstr "如需使用此功能，请先开启“通过游戏音频播放 3D 语音”。"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Too far away"
+msgstr "距离太远"
+
 #: src/coop/interactables/atv_spawn_ask.cpp
 msgid "Too far away to place this."
 msgstr "离得太远，无法放置。"
@@ -5242,7 +5362,7 @@ msgstr "离得太远，无法放置。"
 msgid "Too fast -- wait a moment."
 msgstr "操作太快了，请稍等片刻。"
 
-#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#: src/coop/building/build_place.cpp src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "Too many actions at once, try again."
 msgstr "同时操作太多，请重试。"
 
@@ -5263,7 +5383,7 @@ msgstr "同时下达的 Kerfur 指令太多，请重试。"
 msgid "Too many password attempts. Try again in ten minutes."
 msgstr "密码尝试次数过多。请十分钟后再试。"
 
-#: src/coop/world/cover_sync.cpp
+#: src/coop/interactables/physmods_ask.cpp src/coop/world/cover_sync.cpp
 msgid "Too many requests, try again in a moment."
 msgstr "请求太多，请稍后再试。"
 
@@ -5340,6 +5460,10 @@ msgstr "解除封禁后，该玩家可以再次加入。"
 msgid "Unlimited"
 msgstr "不限"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Unmute yourself first"
+msgstr "请先取消静音"
+
 #: src/ui/game_build_dialog.cpp
 msgid "Untested game version"
 msgstr "未测试的游戏版本"
@@ -5410,6 +5534,10 @@ msgstr "语音激活阈值（dB）"
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice chat"
 msgstr "语音聊天"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "Voice chat is off"
+msgstr "语音聊天已关闭"
 
 #: include/ui/mod_settings/mod_settings_rows.inc
 msgid "Voice icon"
@@ -5854,13 +5982,17 @@ msgstr "你可以重新说话和聊天了。"
 msgid "You can't carry the Erie."
 msgstr "你不能抱起 Erie。"
 
-#: src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
+#: src/coop/building/build_place.cpp src/coop/props/container_act_request.cpp src/coop/props/prop_act_lines.cpp
 msgid "You can't do that while you are down."
 msgstr "你倒下的时候不能这样做。"
 
 #: src/coop/props/prop_act_lines.cpp
 msgid "You can't do that with this item."
 msgstr "不能对这个物品这样做。"
+
+#: src/coop/building/build_place.cpp
+msgid "You can't nail something that is being held."
+msgstr "无法钉住被拿着的东西。"
 
 #: src/coop/props/prop_tool_flags.cpp src/coop/props/remover_request.cpp
 msgid "You can't see that from there"
@@ -6235,6 +6367,10 @@ msgstr "聊天"
 msgid "checking..."
 msgstr "正在检查..."
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "clear"
+msgstr "已清除"
+
 #: src/ui/chat/chat_editor_preview.cpp
 msgid "come here, look at this"
 msgstr "过来，看看这个"
@@ -6472,6 +6608,10 @@ msgstr "标记"
 msgid "player key"
 msgstr "玩家密钥"
 
+#: src/coop/voice/toy_voice_words.cpp
+msgid "playing"
+msgstr "正在播放"
+
 #: src/ui/host_tools/event_words.cpp
 msgid "push-to-talk"
 msgstr "按键说话"
@@ -6507,6 +6647,10 @@ msgstr "把玩家送进焚化炉"
 #: src/ui/data_place_found.cpp
 msgid "settings"
 msgstr "设置"
+
+#: src/coop/voice/toy_voice_words.cpp
+msgid "streaming finished"
+msgstr "实时传声结束"
 
 #: src/ui/pause_players/pause_players_pool.cpp
 msgid "talking"
