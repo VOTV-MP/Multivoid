@@ -35,8 +35,9 @@ namespace coop::prop_drive_host {
 //
 // A coasting row rests when the prop has stood still for kRestMs and its body sleeps. A still body that is awake also rests
 // once a player stands beside it and no constraint ties it (EndsBesidePlayer): an open row would keep the prop from
-// being pushed. Not so a Pried body, which may start to move later, nor a Woken computer part, which would be opened again
-// at its next read: both wait for sleep, also on a row they only re-time. [dev] still_end_off: every row does.
+// being pushed. Not so a Pried body, which may start to move later, nor a Woken one (a computer part, a prop that hung),
+// which would be opened again at its next read: both wait for sleep, also on a row they only re-time. [dev] still_end_off:
+// every row does.
 enum class CoastCause : uint8_t { Verb, LetGo, BodyPush, Joined, Pried, Woken, Event };
 
 // Put `actor`, a keyed Aprop_C descendant this host owns, under the drive. Idempotent while the

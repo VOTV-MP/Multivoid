@@ -5,37 +5,33 @@
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/player/roster.h"
+#include "coop/props/hung_list.h"
 #include "coop/props/prop_drive_host.h"
 #include "coop/props/prop_element_tracker.h"
-#include "coop/props/prop_wire_parity.h"
 #include "ue_wrap/actors/nail.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/core/cached_obj_ref.h"
 #include "ue_wrap/core/hot_path_guard.h"
 #include "ue_wrap/core/log.h"
-#include "ue_wrap/core/types.h"
-#include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"  // ReadActorRootBodyAwake
 
 #include <windows.h>
 
-#include <algorithm>
 #include <cstddef>
+#include <cstdint>
 #include <vector>
 
 namespace coop::hung_props {
 namespace {
 
+namespace HL = coop::hung_list;
 namespace PD = coop::prop_drive_host;
 namespace NL = ue_wrap::nail;
 
-constexpr float    kSamePlaceCm = 1.f;     // a prop farther than this from where it was fixed was moved since: it hangs no more
-constexpr uint64_t kOweMs       = 60000;   // a row still not opened after this long is given up: the prop has no id or is held
-
-struct Fixed {
-    ue_wrap::CachedObjRef ref;
-    ue_wrap::FVector      at{};
-};
-std::vector<Fixed> g_fixed;
+constexpr uint64_t kReadMs    = 250;   // the pace of the wake read, and how many hanging props one read asks
+constexpr size_t   kReadAtOnce = 32;
+constexpr size_t   kWokenAtOnce = 12;   // rows woken props may hold at once: a pair that never sleeps keeps its own
+constexpr uint64_t kOweMs = 60000;   // a row still not opened after this long is given up: the prop has no id or is held
 
 struct Owed {
     ue_wrap::CachedObjRef ref;
@@ -43,18 +39,18 @@ struct Owed {
     const char*           why;   // a literal
 };
 std::vector<Owed> g_owed;
+bool     g_nailsOwed  = false;   // a joiner's world came up and the nails could not be listed yet
+uint64_t g_nextReadMs = 0;
 
 void Owe(void* actor, const char* why) {
-    for (const Owed& o : g_owed)
-        if (o.ref.Get() == actor) return;
+    for (Owed& o : g_owed) {
+        if (o.ref.Get() != actor) continue;
+        o.sinceMs = ::GetTickCount64();   // asked again, for another joiner
+        return;
+    }
     Owed o{{}, ::GetTickCount64(), why};
     o.ref.Set(actor);
     g_owed.push_back(o);
-}
-
-// A frozen or static prop stays where it is on every copy by its flags alone.
-bool Follows(void* actor) {
-    return actor && ue_wrap::prop::IsDescendantOfProp(actor) && coop::prop_wire_parity::FlagBitsOf(actor) == 0;
 }
 
 void OweEnds(void* nail, bool pairsOnly, const char* why) {
@@ -62,61 +58,75 @@ void OweEnds(void* nail, bool pairsOnly, const char* why) {
     void* b = nullptr;
     if (!NL::EndActors(nail, a, b)) return;
     if (pairsOnly && !(a && b && ue_wrap::prop::IsDescendantOfProp(a) && ue_wrap::prop::IsDescendantOfProp(b))) return;
-    if (Follows(a)) Owe(a, why);
-    if (b != a && Follows(b)) Owe(b, why);
+    for (void* const end : {a, b == a ? nullptr : b}) {
+        if (!HL::Follows(end)) continue;
+        HL::NotePinned(end);
+        Owe(end, why);
+    }
 }
 
 void OweNailed(void*, void* nail) { OweEnds(nail, /*pairsOnly=*/true, "pinned, for a joiner"); }
 
+HL::After OweNoted(void* actor, bool moved, bool /*pinned*/) {
+    if (!moved) Owe(actor, "hanging, for a joiner");
+    return HL::After::Stays;   // Read sees to what was moved
+}
+
+bool WokenRoom() {
+    size_t claimed = 0, coasting = 0;
+    PD::RowsOfCause(PD::CoastCause::Woken, claimed, coasting);
+    return claimed + coasting < kWokenAtOnce && PD::JoinSlotFree();
+}
+
+// The host's prop hangs while its body sleeps. One that wakes -- its nail is pulled, a thing hits it -- moves on the host alone,
+// since the copies sleep: it is followed until it sleeps again. One that rests somewhere else is owed a row, whose End carries
+// that place, for its whole move may lie between two reads; not pinned, it hangs no more.
+HL::After Read(void* actor, bool moved, bool pinned) {
+    if (PD::IsDriven(actor) || PD::InAHand(actor)) return HL::After::Stays;
+    if (ue_wrap::engine::ReadActorRootBodyAwake(actor) == 1) {
+        if (coop::prop_element_tracker::GetPropElementIdForActor(actor) != coop::element::kInvalidId && WokenRoom())
+            PD::Coast(actor, "a hanging prop woke", PD::CoastCause::Woken);
+        return HL::After::Stays;
+    }
+    if (!moved) return HL::After::Stays;
+    Owe(actor, "a hanging prop moved");
+    return pinned ? HL::After::NotedHere : HL::After::Forgotten;
+}
+
+void ReadWoken(uint64_t now) {
+    if (now < g_nextReadMs) return;
+    g_nextReadMs = now + kReadMs;
+    static const bool s_off = coop::config::ResolveFlag(coop::config_registry::rows::hung_wake_off);   // the red arm
+    if (!s_off) HL::Visit(&Read, kReadAtOnce);
+}
+
 }  // namespace
 
-bool Enabled() {
-    static const bool off = coop::config::ResolveFlag(coop::config_registry::rows::hung_off);
-    return !off;
-}
-
-void NoteFixed(void* actor) {
-    UE_ASSERT_GAME_THREAD("hung_props::NoteFixed");
-    ue_wrap::FVector at{};
-    if (!Enabled() || !Follows(actor) || !ue_wrap::engine::TryGetActorLocation(actor, at)) return;
-    g_fixed.erase(std::remove_if(g_fixed.begin(), g_fixed.end(),
-                                 [actor](const Fixed& f) { void* a = f.ref.Get(); return !a || a == actor; }),
-                  g_fixed.end());
-    Fixed f;
-    f.ref.Set(actor);
-    f.at = at;
-    g_fixed.push_back(f);
-    UE_LOGI("hung_props: fixed in place at (%.1f, %.1f, %.1f) -- %zu hang", at.X, at.Y, at.Z, g_fixed.size());
-}
-
 void OnNailed(void* nail) {
-    if (Enabled() && nail && coop::roster::LocalIsHost()) OweEnds(nail, /*pairsOnly=*/false, "pinned");
+    if (HL::Enabled() && nail && coop::roster::LocalIsHost()) OweEnds(nail, /*pairsOnly=*/false, "pinned");
 }
 
 void OnPeerWorldReady() {
     UE_ASSERT_GAME_THREAD("hung_props::OnPeerWorldReady");
-    if (!Enabled()) return;
+    if (!HL::Enabled()) return;
     const size_t before = g_owed.size();
-    g_fixed.erase(std::remove_if(g_fixed.begin(), g_fixed.end(), [](const Fixed& f) {
-        void* const a = f.ref.Get();
-        ue_wrap::FVector at{};
-        if (!a || !ue_wrap::engine::TryGetActorLocation(a, at)) return true;
-        const float dx = at.X - f.at.X, dy = at.Y - f.at.Y, dz = at.Z - f.at.Z;
-        if (dx * dx + dy * dy + dz * dz > kSamePlaceCm * kSamePlaceCm || !Follows(a)) return true;
-        Owe(a, "fixed, for a joiner");
-        return false;
-    }), g_fixed.end());
-    NL::ForEachLiveNail(&OweNailed, nullptr);
+    g_nailsOwed = !NL::ForEachLiveNail(&OweNailed, nullptr);
+    HL::Visit(&OweNoted, SIZE_MAX);
     if (g_owed.size() > before)
         UE_LOGI("hung_props: a joiner's world is up: %zu hanging prop(s) followed again", g_owed.size() - before);
 }
 
-void Tick() {
-    if (g_owed.empty()) return;
+void Tick(bool connected) {
     const uint64_t now = ::GetTickCount64();
+    if (connected) ReadWoken(now);   // a host alone has no copy to move
+    if (g_nailsOwed) g_nailsOwed = !NL::ForEachLiveNail(&OweNailed, nullptr);
+    if (g_owed.empty()) return;
     for (size_t i = 0; i < g_owed.size();) {
         void* const actor = g_owed[i].ref.Get();
-        const bool done = !actor || now - g_owed[i].sinceMs > kOweMs || PD::IsDriven(actor);
+        const bool late = now - g_owed[i].sinceMs > kOweMs;
+        const bool done = !actor || late || PD::IsDriven(actor);
+        if (actor && late) UE_LOGW("hung_props: no row for a hanging prop in %llu s (%s): it is followed no more for this ask",
+                                   static_cast<unsigned long long>(kOweMs / 1000), g_owed[i].why);
         if (!done) {
             // No id yet, in a hand (its release speaks for it) or no room under the cap: the next tick asks again.
             if (coop::prop_element_tracker::GetPropElementIdForActor(actor) == coop::element::kInvalidId ||
@@ -129,6 +139,9 @@ void Tick() {
     }
 }
 
-void OnDisconnect() { g_owed.clear(); }
+void OnDisconnect() {
+    g_owed.clear();
+    g_nailsOwed = false;
+}
 
 }  // namespace coop::hung_props

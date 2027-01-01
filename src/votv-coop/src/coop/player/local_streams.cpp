@@ -26,7 +26,7 @@
 #include "coop/player/skin_effects.h"  // own-body step FX at the wire-pose stride
 #include "coop/props/trash_channel.h"   // CtxForEid, the trash sync-time context
 #include "coop/props/prop_element_tracker.h"
-#include "coop/props/hung_props.h"         // NoteFixed: a prop this player left hanging
+#include "coop/props/hung_list.h"         // NoteFixed: a prop this player left hanging
 #include "coop/props/prop_drive_host.h"    // Coast: the host's own throw streams to rest
 #include "coop/props/prop_drive_join.h"    // Owe: what a constraint ties to a prop the host takes joins its drive
 #include "coop/props/prop_drive_stream.h"  // IsParked: a parent a stream moves is not claimed
@@ -408,7 +408,7 @@ void SendHeldRelease(coop::net::Session& session) {
     g_swingerParent.Reset();
     if (released && session.role() == coop::net::Role::Host) {
         if (plainLetGo && coop::prop_wire_parity::HangsAtEdge(coop::prop_wire_parity::PhysFlagsOf(released)))
-            coop::hung_props::NoteFixed(released);
+            coop::hung_list::NoteFixed(released);
         if (throwSeq != 0) coop::prop_drive_host::Coast(released, "throw");
         else if (plainLetGo) coop::prop_drive_host::CoastLetGo(released, "release");
     }
