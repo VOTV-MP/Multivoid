@@ -24,6 +24,7 @@
 #include "ue_wrap/core/call.h"
 #include "ue_wrap/core/reflection.h"
 #include "ue_wrap/engine/engine.h"
+#include "ue_wrap/engine/engine_attach.h"   // RootComponentOf
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
 
@@ -56,6 +57,7 @@ constexpr float kNearCm = 150.f;        // an Erie let go lands no farther from 
                                         // one farther
 constexpr float kAheadDeg = 45.f;       // how far off the guest's view a thrown Erie may land
 constexpr float kRadPerDeg = 3.14159265f / 180.f;
+constexpr int kTraceTicks = 60;
 constexpr int kTake = static_cast<int>(PE::Op::Take);
 
 bool Throws() { return CurrentArm() == Arm::PickupThrow; }
@@ -69,6 +71,7 @@ bool g_lay = false;          // the guest's puppet lay with its hold standing at
 uint32_t g_heldDrag = 0;     // pickup-leave: the drag the guest held at the last tick it was in
 uint32_t g_leaveBase = 0;    // pickup-leave: the holds a leave had ended by that tick
 bool g_gone = false;         // pickup-leave: the guest was out at the last tick
+int g_traced = 0;            // the ticks of the hold said so far
 
 void HostGo(HS s) {
     g_h = s;
@@ -95,8 +98,27 @@ void JudgeHost() {
                     : "the guest carried the host's Erie by its view and let it go: one Erie stands where it fell");
 }
 
+// The hold's first ticks, as the host has them: the drag, the point the puppet looks at, and whether its handle has the
+// drag's body.
+void TraceHold() {
+    if (g_traced >= kTraceTicks) return;
+    void* const drag = MirrorOf(EC::dev::HeldEid(static_cast<uint8_t>(kSlot)), kDragType);
+    coop::RemotePlayer* const rp = coop::players::Registry::Get().Puppet(static_cast<uint8_t>(kSlot));
+    ue_wrap::FVector at{}, eye{};
+    if (!drag || !rp || !rp->valid() || !E::TryGetActorLocation(drag, at) || !rp->TryGetEyePosition(eye)) return;
+    ++g_traced;
+    const ue_wrap::FVector look = rp->GetSyncedAimDirection(), v = E::GetActorVelocity(drag);
+    void* const gripped = E::ReadPhysicsHandleGrabbedComponent(E::ReadMainPlayerGrabHandle(rp->GetActor()));
+    Fact("hold tick %d at %llu: the drag (%.0f, %.0f, %.0f), velocity (%.0f, %.0f, %.0f), the handle has its body %d",
+         g_traced, static_cast<unsigned long long>(::GetTickCount64()), at.X, at.Y, at.Z, v.X, v.Y, v.Z,
+         gripped == E::RootComponentOf(drag) ? 1 : 0);
+    Fact("hold tick %d: the eye (%.0f, %.0f, %.0f) looks (%.2f, %.2f, %.2f)", g_traced, eye.X, eye.Y, eye.Z, look.X, look.Y,
+         look.Z);
+}
+
 // The carry as the host sees it: what ends the wait for the guest's act, or fails it at once.
 void WatchCarry(coop::net::Session& s) {
+    TraceHold();
     // A leave's session end resets the counts, so its arm reads them only while the guest is in.
     if ((!Leaves() || s.connected()) && PE::dev::Read().ran[kTake] && !EC::dev::Read().taken)
         return Fail("the host ran the pick-up and no hold began: the grip did not take, or the guest could not be told");
