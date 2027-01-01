@@ -76,6 +76,7 @@
 #include "coop/world/screen_visit_sync.h"
 #include "coop/world/flesh_rain_sync.h"
 #include "coop/world/church_state_sync.h"
+#include "coop/world/event_show_sync.h"
 #include "coop/world/argy_spawner.h"
 #include "coop/world/skele_chair_sync.h"
 #include "coop/world/story_trigger_sync.h"
@@ -316,6 +317,7 @@ void ConnectReplayForSlot(int slot) {
     coop::firetank_sync::EnrolStanding();  // a Firetank from the host's save is on the lane before the next line reads it
     coop::world_actor_sync::QueueConnectBroadcastForSlot(slot);  // existing event WorldActors -> joiner
     coop::flyover_sync::SendJoin(slot);  // the drop saucers the host has and what of them and the UFO is shown: found by the copies just sent
+    coop::event_show_sync::OnPeerWorldReady(slot);  // the standing event actors read the nearest player
     coop::balance_sync::SendCurrentToSlot(slot);  // host's current balance
     coop::upgrade_sync::SendCurrentToSlot(slot);  // and the upgrade levels: the joiner's save was taken at the handshake
     coop::daily_task_sync::SendCurrentToSlot(slot);  // and the daily task: a change in its load window was hashed but never sent to it

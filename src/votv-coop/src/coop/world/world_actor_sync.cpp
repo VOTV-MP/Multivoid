@@ -352,8 +352,9 @@ void TickPoseStream() {
             continue;
         }
         if (!connected) continue;  // no peers: lifecycle-only pass, no batch to build
-        // Neither moves: a field of pillars would read two dispatches each.
-        if (el->GetTypeName() == "hexpillar_C" || el->GetTypeName() == "greenfire_C") continue;
+        // None of them moves: a field of pillars would read two dispatches each.
+        if (el->GetTypeName() == "hexpillar_C" || el->GetTypeName() == "greenfire_C" || el->GetTypeName() == "saltpile_C")
+            continue;
         // The cap check comes first: the location and rotation reads are each a full ProcessEvent
         // dispatch with a heap allocation, so hoisting them above the check makes the walk cost two
         // dispatches per live WA per tick, unbounded in exactly the population this feature

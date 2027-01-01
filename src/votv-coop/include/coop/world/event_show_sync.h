@@ -3,7 +3,8 @@
 // An event's sound and shake run in its actor's own script, on the machine the event runs on, which is the host's. One
 // table holds a row for each: a cue id, the watched function, the entry of a graph or any call, before or after the
 // body, and what the guest plays. Nothing is sent with nobody connected. A rumble is a moment, so a joiner after it is
-// sent none. Game thread.
+// sent none. An event's actors that cross on the world-actor lane and stand before a session are enrolled here once the
+// host's world has settled, and those that read "the player" read the one nearest them. Game thread.
 
 #pragma once
 
@@ -22,8 +23,14 @@ inline constexpr uint32_t kCueHillRoller = 193;  // the hill roller's rumble, at
 // Store the session and register the rows' watches, once. Called every pump tick. Game thread.
 void Install(coop::net::Session* session);
 
+// HOST: enrols, once for each world, the standing actors the world-actor lane carries. Game thread.
+void Tick();
+
 // CLIENT: an EventCue; true when it was this lane's. Game thread.
 bool OnCue(const coop::net::EventCuePayload& p);
+
+// HOST: a client's world is ready: every standing actor that reads "the player" reads the one nearest it. Game thread.
+void OnPeerWorldReady(int slot);
 
 void OnDisconnect();
 

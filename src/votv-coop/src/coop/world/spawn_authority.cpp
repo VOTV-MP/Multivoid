@@ -108,6 +108,7 @@ UE_FACT_FN(kRowSphereHitMushroomSpore, "spawn_authority", L"mushroomSpore_C",
 UE_FACT_FN(kRowTrySpawnHerbOutsideChurch, "spawn_authority", L"outsideChurch_C", L"trySpawnHerb", Declared);
 UE_FACT_FN(kRowFireLightningOutsideChurch, "spawn_authority", L"outsideChurch_C", L"fireLightningAtPlayer", Declared);
 UE_FACT_FN(kRowLightningStrikeOutsideChurch, "spawn_authority", L"outsideChurch_C", L"lightningStrike", Declared);
+UE_FACT_FN(kRowBeginPlayFakeRadarWalker, "spawn_authority", L"fakeRadarWalker_C", L"ReceiveBeginPlay", Declared);
 UE_FACT_FN(kRowReceiveTickBlackballSpawner, "spawn_authority", L"blackballSpawner_C", L"ReceiveTick", Declared);
 UE_FACT_FN(kRowUfoBallGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_ball", Declared);
 UE_FACT_FN(kRowUfoBooGamemode, "spawn_authority", L"mainGamemode_C", L"ufo_boo", Declared);
@@ -370,6 +371,9 @@ constexpr Row kRows[] = {
     // The TARDIS leaves 10 s after anything enters its sphere: a client's copy leaves at the host's word
     // (coop/world/screen_visit_sync).
     {&kRowTardisSphere,                   "tardis.sphere"},
+    // The lantern prank's radar blip: its begin play arms a timer that jumps it at random and ends it by this machine's
+    // camera. The host's blip crosses on the world-actor lane.
+    {&kRowBeginPlayFakeRadarWalker,       "fakeRadarWalker.ReceiveBeginPlay"},
     {&kRowTickArgySpawner,                "argySpawner.ReceiveTick"},
 
     // The ambient creatures and fixtures, the host's: the deer and walking tree roll absolute map points and the npc lane

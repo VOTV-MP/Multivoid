@@ -218,6 +218,8 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"igetis_C",
     L"greenfire_C",                // the green fire of greenFireSpawner_C's night; its count rides the birth blob and an
                                    // EventCue (coop/world/greenfire_sync)
+    L"fakeRadarWalker_C",          // the lantern prank's radar blips (three a prank)
+    L"saltpile_C",                 // the salt event's pile, saved: a guest's save load of one is refused too
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);
