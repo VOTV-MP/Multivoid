@@ -19,11 +19,11 @@ struct EventCuePayload;
 
 namespace coop::event_show_sync {
 
-inline constexpr uint32_t kCueBoarWar = 192;     // the fossil boar war's rumble; the place is unused
-inline constexpr uint32_t kCueHillRoller = 193;  // the hill roller's rumble, at x, y, z
-inline constexpr uint32_t kCueAlienUp = 194;     // the jumping alien stands up; x its element id
-inline constexpr uint32_t kCueAlienGone = 195;   // it has thrown; x its element id
-inline constexpr uint32_t kCueShipUp = 197;      // the level's Ariral ship is up (arirShipAppear_C); no place
+inline constexpr uint32_t kCueBoarWar = 208;     // the fossil boar war's rumble; the place is unused
+inline constexpr uint32_t kCueHillRoller = 209;  // the hill roller's rumble, at x, y, z
+inline constexpr uint32_t kCueAlienUp = 210;     // the jumping alien stands up; x its element id
+inline constexpr uint32_t kCueAlienGone = 211;   // it has thrown; x its element id
+inline constexpr uint32_t kCueShipUp = 213;      // the level's Ariral ship is up (arirShipAppear_C); no place
 
 // Store the session and register the rows' watches, once. Called every pump tick. Game thread.
 void Install(coop::net::Session* session);

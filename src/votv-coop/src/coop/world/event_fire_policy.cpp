@@ -51,7 +51,7 @@ const NoReplayRow kNoReplayRows[] = {
     { "piramid", "piramid mirror lane (WA pose + piramid_sync brain/gather)" },
     // The ship: the row arms a box whose walk-in raises the level's own arirShipAppear_C. The host's box raises the
     // host's ship, and each guest's rises by the host's cue; a guest's own box is refused (event_box_authority):
-    { "arirShip", "the level's ship rides EventCue 197 (event_show_sync)" },
+    { "arirShip", "the level's ship rides EventCue 213 (event_show_sync)" },
     // The obelisk's graph is not a bare flag flip: obelisk_C spawns prop_C/prop_obelisk_C actors
     // and punches getMainPlayer, so a replay would double-spawn the props client-local. Its fall
     // and landing reach a client through coop/world/obelisk_sync, which makes the client's copy:
@@ -108,8 +108,8 @@ const NoReplayRow kNoReplayRows[] = {
     { "begos", "prank special (prop lane)" }, { "gascans", "prank special (prop lane)" },
     { "bombBox", "prank special (prop lane)" },
     { "rockThrow", "its one output is a prop: the prop lane" },
-    { "hillRoller", "its props ride the prop lane, its rumble EventCue 193 (event_show_sync)" },
-    { "alienJump", "the cutout rides the world-actor lane, its cry and throw EventCue 194 and 195 (event_show_sync)" },
+    { "hillRoller", "its props ride the prop lane, its rumble EventCue 209 (event_show_sync)" },
+    { "alienJump", "the cutout rides the world-actor lane, its cry and throw EventCue 210 and 211 (event_show_sync)" },
     { "trashBase", "garbage_sync refuses a guest's own; its props ride the prop lane" },
 };
 

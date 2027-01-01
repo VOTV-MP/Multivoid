@@ -17,7 +17,7 @@ struct EventCuePayload;
 
 namespace coop::halloween_sync {
 
-inline constexpr uint32_t kCuePumpkins = 199;  // x the count of pumpkins, y 1 when it is said and 0 when it is quiet
+inline constexpr uint32_t kCuePumpkins = 215;  // x the count of pumpkins, y 1 when it is said and 0 when it is quiet
 
 // Store the session and register the watches, once. Called every pump tick. Game thread.
 void Install(coop::net::Session* session);

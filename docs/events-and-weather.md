@@ -201,22 +201,22 @@ player in its box (a metre cube in front of the main computer) starts on the hos
 change: slot 1 counted one event more from the knocker's spawn to the host's end; before, none.
 
 An event actor's sounds and shakes run in its own script, on the host. `coop/world/event_show_sync` holds a row for each:
-the fossil boar war's two far sounds and camera shake (`EventCue` 192) and the hill roller's rumble, at its place (193).
+the fossil boar war's two far sounds and camera shake (`EventCue` 208) and the hill roller's rumble, at its place (209).
 The jumping alien cutout (`alienJump_C`) crosses on the world-actor lane and its copy runs neither its begin play nor its
-box; the host says when it stands up (194) and when it has thrown (195), and a joiner is told of one that is up. On the
+box; the host says when it stands up (210) and when it has thrown (211), and a joiner is told of one that is up. On the
 host it, and the lantern prank's radar blips (`fakeRadarWalker_C`, the same lane), read the player nearest them. The salt
 pile (`saltpile_C`) crosses there too, and a guest's save load bears none. The angry church's anger and harvests, with the
-scream a harvest plays, are the host's (`coop/world/church_state_sync`, 196), a joiner is told them at its ready edge, and
+scream a harvest plays, are the host's (`coop/world/church_state_sync`, 212), a joiner is told them at its ready edge, and
 a guest's church does not strike by itself. Drill `coop/dev/story_drill` `[?]`.
 
 The level's Ariral ship outside the signal lab (`arirShipAppear_C`) is raised by its box on the host: the host sends its
-coming (`EventCue` 197), and to a joiner while it is up, and a guest's ship runs its own `appear`. Each copy goes when its
+coming (`EventCue` 213), and to a joiner while it is up, and a guest's ship runs its own `appear`. Each copy goes when its
 own player has looked at it, or by daylight; a guest's fade adds no mails, and a guest's copy of the box is refused. The
 fighter's flyby (`arirShip_C`) crosses on the world-actor lane with its tick given back. The rock at the Antibreather's
-cave is the host's (198): its spawner reads the player nearest it, a guest's `block` is refused once the host's word has
+cave is the host's (214): its spawner reads the player nearest it, a guest's `block` is refused once the host's word has
 come, and a "shut" waits while that guest stands in the cave's mouth (`coop/world/cave_rock_sync`). The Halloween
 pumpkins are the host's one set, minted by its level load and crossing on the world-actor lane; a guest's own are refused,
-and a guest's take runs on the host (`coop/props/prop_act_halloween`). The count goes to every player (199): said after
+and a guest's take runs on the host (`coop/props/prop_act_halloween`). The count goes to every player (215): said after
 `addPumpkin`, so each guest's own game hints and laughs, quiet after a spooky pumpkin's `check` and to a joiner. The
 horde of the thirteenth is the host's. Drill `coop/dev/story_drill` `[?]`.
 

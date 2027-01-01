@@ -19,7 +19,7 @@ struct EventCuePayload;
 
 namespace coop::church_state_sync {
 
-inline constexpr uint32_t kCueChurchState = 196;  // x angry (0 or 1), y harvests, z scream (0 or 1)
+inline constexpr uint32_t kCueChurchState = 212;  // x angry (0 or 1), y harvests, z scream (0 or 1)
 
 void Install(coop::net::Session* session);
 

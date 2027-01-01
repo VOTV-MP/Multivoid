@@ -17,7 +17,7 @@ struct EventCuePayload;
 
 namespace coop::cave_rock_sync {
 
-inline constexpr uint32_t kCueCaveRock = 198;  // the cave; x 1 open or 0 shut, y the spawner's canPlay
+inline constexpr uint32_t kCueCaveRock = 214;  // the cave; x 1 open or 0 shut, y the spawner's canPlay
 
 // Store the session and register the watch, once. Called every pump tick. Game thread.
 void Install(coop::net::Session* session);
