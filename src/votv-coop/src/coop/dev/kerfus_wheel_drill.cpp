@@ -16,6 +16,7 @@
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_save_data.h"
+#include "coop/props/remote_prop.h"  // IsDrivenBy
 
 #include "ue_wrap/actors/item_spawn.h"
 #include "ue_wrap/actors/kerfus.h"
@@ -413,6 +414,10 @@ bool GuestDrags(void* k, uint32_t eid) {
     // Looked at in the hand: one that is on rolls off by itself once it is let go.
     if (!Arrives(k, guest.at)) return TU::Invalid("the host's Kerfus never arrived nor stood still"), false;
     const Stand now = Look(k);
+    // A Kerfus pushed along, or on and after the guest by itself, comes too: the hold is what the host knows of it.
+    bool known = false;
+    TU::OnGT([&] { known = coop::remote_prop::IsDrivenBy(k, 1); });
+    if (!known) return TU::Fail("the host's game does not know the guest's hand has it"), false;
     if (Dist(was.at, guest.at) < kCameCm) return TU::Fail("the guest dragged it only %.0f cm", Dist(was.at, guest.at)), false;
     if (!Together(now, guest)) return false;
     return TU::Asked(TU::Text("drop %u", eid), 30) && Settles(k) && SeenTogether(k, eid);

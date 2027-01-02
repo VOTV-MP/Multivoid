@@ -19,7 +19,6 @@
 #include "ue_wrap/engine/engine.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 
-#include <cmath>
 #include <memory>
 #include <string>
 #include <vector>
@@ -37,8 +36,7 @@ namespace E  = ue_wrap::engine;
 using ue_wrap::FVector;
 
 constexpr wchar_t  kPath[] = L"/Game/objects/npc/npc_arirFollower.npc_arirFollower_C";
-constexpr float    kApartCm = 120.f;      // the two players, with the creature between them in reach of both
-constexpr float    kWalkReachCm = 40.f;
+constexpr float    kApartCm = 140.f;      // the two players at most, with the creature between them in reach of both
 constexpr int      kWalkS = 120;
 constexpr uint32_t kStuckPasses = 5;      // this many passes that met the lying one and nobody else are the fault
 
@@ -91,16 +89,15 @@ bool Slapped(bool spent) {
     return wrote;
 }
 
-// The host's player walks to its own side of the guest, kApartCm off. Off the game thread.
+// The host's player walks up to the guest, or stays where it is when it stands kApartCm from them already. Off the game
+// thread.
 bool WalkBeside() {
     std::shared_ptr<DR::BackgroundWalk> walk;
     TU::OnGT([&] {
-        FVector at{}, mine{};
-        if (!ST::Puppet() || !E::TryGetActorLocation(ST::Puppet(), at) || !E::TryGetActorLocation(Me(), mine)) return;
+        FVector at{};
+        if (!ST::Puppet() || !E::TryGetActorLocation(ST::Puppet(), at)) return;
         TU::Heal();
-        const float x = mine.X - at.X, y = mine.Y - at.Y, apart = std::hypot(x, y);
-        const float k = apart > 1.f ? kApartCm / apart : 0.f;
-        walk = DR::StartBackgroundWalk({at.X + (k > 0.f ? x * k : kApartCm), at.Y + y * k, at.Z}, kWalkReachCm, kWalkS);
+        walk = DR::StartBackgroundWalk(at, kApartCm, kWalkS);
     });
     if (!walk) return false;
     if (!TU::Poll("the walk to the guest", kWalkS + 5, [&] { return walk->state.load() != 0; }))
