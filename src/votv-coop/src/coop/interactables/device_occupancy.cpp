@@ -11,6 +11,7 @@
 #include "coop/interactables/claim_classes.h"
 #include "coop/net/session.h"
 #include "coop/object_content/kinds/paper_drawable.h"  // a paper's drawing is written before its screen is forced shut
+#include "coop/player/body_pointer.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_sound.h"
 #include "coop/session/net_pump.h"  // TickSerial: the aim memo's freshness clock
@@ -566,6 +567,7 @@ void Tick() {
     }
 
     void* w = DS::ReadActiveInterface(local);
+    coop::body_pointer::InScreen(w != nullptr);
     if (w == g_localWidget) return;  // no edge -- the per-tick steady state
 
     // The falling edge (or a direct widget switch): the interface driver drops. A lane that still holds the key keeps
@@ -696,6 +698,7 @@ void OnDisconnect(coop::subsystems::DisconnectEdge edge) {
     g_localDown = false;
     for (Lane& lane : g_lanes) lane.stats = LaneStats{};
     claim_deny_gate::ResetOnDisconnect();
+    coop::body_pointer::OnDisconnect();
     desk_fsm_hold::ResetOnDisconnect();
 }
 

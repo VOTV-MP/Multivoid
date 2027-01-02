@@ -83,6 +83,7 @@
 #include "coop/dev/radio_tower_probe.h"
 #include "coop/dev/drive_drill.h"  // [dev] a drive's row is the host's; a client's eraser press and births reach it
 #include "coop/dev/download_drill.h"  // [dev] the download machine's arm and reset are the host's
+#include "coop/dev/body_pointer_drill.h"  // [dev] another player's body stops no click on a screen
 #include "coop/dev/laptop_drill.h"  // [dev] the laptop's slot is the host's; a file edit lands on its own disc
 #include "coop/dev/laptop_power_drill.h"  // [dev] the drill of the computer's power on two players
 #include "coop/dev/laptop_power_measure.h"  // [dev] the computer's power chain read on both peers
@@ -565,6 +566,7 @@ void TickDrills(coop::net::Session& session) {
     coop::dev::content_measure::Tick(&session);  // [dev] the whiteboard measure drill (a latched enum read when off)
     coop::dev::content_proof::Tick(&session);  // [dev] the whiteboard proof legs (a latched enum read when off)
     coop::dev::download_drill::Tick(&session);  // [dev] the download drill (two short string compares when off)
+    coop::dev::body_pointer_drill::Tick(&session);  // [dev] the body pointer drill (a latched row read when off)
     coop::dev::laptop_drill::Tick(&session);  // [dev] the laptop drill (a latched read when off)
     coop::dev::laptop_power_measure::Tick(&session);  // [dev] the power chain measure (a bool read when off)
     coop::dev::laptop_power_drill::Tick(&session);  // [dev] the power drill (a bool read when off)

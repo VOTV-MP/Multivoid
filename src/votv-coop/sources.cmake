@@ -30,6 +30,7 @@ set(VOTVCOOP_SOURCES
     src/coop/player/puppet_gravgun.cpp
     src/coop/player/remote_player.cpp
     src/coop/player/pose_bases.cpp
+    src/coop/player/body_pointer.cpp
     src/coop/player/puppet_seat.cpp
     src/coop/player/remote_player_based.cpp
     src/coop/player/peer_ragdoll.cpp
