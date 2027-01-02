@@ -149,6 +149,7 @@
 #include "coop/world/bury/bury_sync.h"  // the host's mounds
 #include "coop/interactables/grime_sync.h"
 #include "coop/interactables/interactable_sync.h"
+#include "coop/interactables/atv_crash.h"
 #include "coop/interactables/atv_part_intent.h"  // a client's work on an ATV's wheels and spare
 #include "coop/interactables/atv_wash.h"  // a wash of an ATV another machine syncs
 #include "coop/interactables/atv_sync.h"
@@ -349,6 +350,7 @@ void Install(coop::net::Session& session) {
     coop::subsystems::power::Install(session);
     coop::atv_sync::Install(&session);  // ATV body pose (the syncer the host assigned streams a keyed pose)
     coop::atv_part_intent::Install(&session);  // a client's wheel and spare work: the five ATV_C watches
+    coop::atv_crash::Install(&session);  // a crash throws an ATV's passengers too
     coop::atv_wash::Install(&session);  // a wash of an ATV: the watch on ATV_C::cleanSponge
     coop::drone_sync::Install(&session);  // delivery drone body pose (host-authoritative singleton)
     coop::order_sync::Install(&session);  // delivery-drone economy: client->host shop-order forward

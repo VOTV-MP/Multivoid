@@ -55,6 +55,10 @@ std::wstring GetKeyString(void* atv);
 // False on null/unresolved or an unreadable location or rotation.
 bool GetRootTransform(void* atv, FVector& loc, FRotator& rot);
 
+// The ATV's own `interpVel` (cm/s), the velocity its crash and its explosion throw the driver with, halved. False when it does
+// not read.
+bool GetCrashVelocity(void* atv, FVector& vel);
+
 // The current driver AmainPlayer_C* (the Player field), or nullptr if unoccupied. The COOP layer
 // (atv_sync) resolves this raw pointer to a peer slot -- ue_wrap owns no coop state (principle 7).
 void* GetOccupantPlayer(void* atv);

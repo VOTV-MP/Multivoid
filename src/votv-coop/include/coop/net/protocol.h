@@ -2059,6 +2059,11 @@ enum class ReliableKind : uint16_t {
     // (coop/world/world_speed_sync). Host authored: a client's copy is refused at the host's receive edge; never relayed;
     // not pre-world. Late join: sent at the joiner's world-ready while the clock's speed stands. WorldSpeedPayload.
     WorldSpeed = 670,
+    // CLIENT->HOST: the ATV this client drives or syncs threw its driver in a crash, or exploded. HOST->ONE CLIENT: the
+    // receiver's player rides that ATV as a passenger and is thrown off it (AtvThrowPayload, coop/interactables/atv_crash).
+    // The host takes it from the ATV's driver or syncer alone and tells each passenger it seats; never relayed as sent; not
+    // pre-world. Late join: none, a throw is an act.
+    AtvThrow = 757,
 };
 
 #pragma pack(push, 1)
@@ -5525,6 +5530,13 @@ struct AtvWashPayload {
     uint8_t what;  // 1  -- kAtvWashFall, or (host to client only) kAtvWashDirt
 };
 static_assert(sizeof(AtvWashPayload) == 37, "AtvWashPayload must be 37 bytes");
+
+// A crash or an explosion that throws an ATV's passengers (AtvThrow).
+struct AtvThrowPayload {
+    WireKey key;     // 32 -- the ATV's Key
+    float   vel[3];  // 12 -- cm/s, half the ATV's own as the game throws its driver; the receiver clamps it
+};
+static_assert(sizeof(AtvThrowPayload) == 44, "AtvThrowPayload must be 44 bytes");
 
 // The drone's state (DroneState): transform, activity, effect bits and the dust anchor.
 struct DroneStatePayload {

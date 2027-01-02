@@ -216,7 +216,8 @@ CFG_FLAG(seated_view_drill, "seated_view_drill", "dev", false, "VOTVCOOP_SEATED_
     "'rig: VERDICT seated_view PASS|FAIL|INVALID'; FAIL when no plate, or no mark of its own ping, is made from the seat.")
 CFG_ENUM(atv_seat_drill, "atv_seat_drill", "dev", "off",
     "off|green|trio|board_off|rows_wire_off|reassign_off|full_off|driver_leave_clears|unsit_row_off|death_off|rejoin_rows_off|"
-    "retire_off|view_lag|resend_rows_off|body_eye_place|capsule_kept|death_leave_off|kerfur|kerfur_kept",
+    "retire_off|view_lag|resend_rows_off|body_eye_place|capsule_kept|death_leave_off|kerfur|kerfur_kept|crash|"
+    "throw_off",
     "VOTVCOOP_ATV_SEAT_DRILL",
     "Drill (set on the host and every client, with an absolute VOTVCOOP_CAN_DIR). trio, resend_rows_off and rejoin_rows_off: three "
     "peers, run with mp.py smoke --clients 2 --rejoin --rejoin-role client2 --rejoin-marker \"atv-seat: REJOIN\" --rejoin-env "
@@ -238,4 +239,5 @@ CFG_ENUM(atv_seat_drill, "atv_seat_drill", "dev", "off",
     "4), death_off (a death gives up no seat, on the rider's machine or on the host's death and fall edges, 7), retire_off (an ATV's "
     "end keeps the rows, 9), rejoin_rows_off (a connect block names every row free, trio's t5), resend_rows_off (a driving client's "
     "block names every row free and the re-send keeps it, "
-    "trio's t1 or t2). MUTATES the ATV.")
+    "trio's t1 or t2). crash: three peers, no rejoin: a hard crash with the belt fitted throws nobody, one without it and an "
+    "explosion with no driver throw both passengers; its red throw_off (no passenger is told) ends FAIL at c3. MUTATES the ATV.")

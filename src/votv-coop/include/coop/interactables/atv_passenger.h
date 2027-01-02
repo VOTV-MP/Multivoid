@@ -13,7 +13,9 @@
 #include "coop/session/disconnect_edge.h"
 
 #include <cstdint>
+#include <string>
 
+namespace ue_wrap { struct FVector; }
 namespace coop::net { class Session; struct AtvAnswerPayload; }
 
 namespace coop::atv_passenger {
@@ -53,6 +55,11 @@ void OnAnswer(const coop::net::AtvAnswerPayload& a);
 // `unsit` returns at once while the player is held. Every one of them stands the player up through the same one function. A
 // seat also ends with the game's own `sit` moving the player elsewhere: the row is given back and nothing is unsat.
 void Leave(const char* why);
+
+// The ATV under `key` crashed or exploded (coop/interactables/atv_crash): this machine's player, when it is seated there, takes
+// the game's own `punch` its driver takes, `vel` (cm/s) on the body and the head. The ragdoll ends the seat through the game's
+// `unsit`, so the host is told as for any other end. Nothing for a player that is not seated on that ATV.
+void Throw(const std::wstring& key, const ue_wrap::FVector& vel);
 
 // CLIENT, every tick: a leave the transport refused is sent again. One test while none is owed.
 void Tick();
