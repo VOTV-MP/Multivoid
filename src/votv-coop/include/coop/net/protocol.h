@@ -6884,7 +6884,7 @@ struct HitIntentPayload {
     uint32_t targetEid;    // 4  -- the target's Element id
     uint8_t  verb;         // 1  -- kHitVerb*
     uint8_t  pad;          // 1  -- zeroed
-    uint16_t seq;          // 2  -- a prop target's swing sequence (prop_throw::MintFor), 0 for a creature
+    uint16_t seq;          // 2  -- a prop target's swing sequence (prop_throw::MintFor), 0 for a creature or a prop the sender authors
     float    damage;       // 4  -- the claimed amount
     float    hitLoc[3];    // 12 -- the impact point
     float    impact[3];    // 12 -- the hit's impulse

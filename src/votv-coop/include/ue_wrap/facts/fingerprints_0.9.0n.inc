@@ -788,6 +788,7 @@ inline constexpr RefFn kRefFns[] = {
     {L"prop_fireext_c", L"fire", L"prop_fireext_c.fire", 0x3055fa9b5b48a959ull, 0x3dc203adbbae28e3ull},
     {L"prop_fireext_c", L"shoot", L"prop_fireext_c.shoot", 0x6a2d5d90ab51fa2dull, 0xe2bec1cb455ac29aull},
     {L"prop_firetankgastank_c", L"playerusedon", L"prop_firetankgastank_c.playerusedon", 0x2c4f0c15ebdccee4ull, 0xbe0ce7bcc3def5ebull},
+    {L"prop_fish_c", L"checkdead", L"prop_fish_c.checkdead", 0x6a2d5d90ab51fa2dull, 0xf754d264a230924dull},
     {L"prop_fish_c", L"receivetick", L"prop_fish_c.receivetick", 0x6082ffdfa2cda429ull, 0xa811dc4defd2939full},
     {L"prop_fish_c", L"slice", L"prop_fish_c.slice", 0x43a6e052893ced77ull, 0x5a4370095091b683ull},
     {L"prop_flag_c", L"intcoms_texturepickerapply", L"prop_flag_c.intcoms_texturepickerapply", 0x9cae09fff7d3c9f8ull, 0x70ddd6bfbaba49adull},

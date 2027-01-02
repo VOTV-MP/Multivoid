@@ -104,9 +104,8 @@ FVector HitPoint(const sg::Call& c, const ParamLayout& layout) {
     return at;
 }
 
-sg::Verdict OnAddDamagePre(const sg::Call& c) {
-    coop::net::Session* s = LoadSession();
-    if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
+// The call's verdict, the intent sent when it is this player's hit.
+sg::Verdict Claim(coop::net::Session* s, const sg::Call& c) {
     // A gun's hit is the shots' to send and to answer for: the swing claims below would make a melee intent of it.
     if (g_shotRouter) {
         sg::Verdict verdict = sg::Verdict::Run;
@@ -142,7 +141,7 @@ sg::Verdict OnAddDamagePre(const sg::Call& c) {
     if (!s->SendReliableToSlot(0, coop::net::ReliableKind::HitIntent, &p, sizeof(p))) {
         UE_LOGW("creature_hit_intent: the hit on target %u was not sent", p.targetEid);
         // The minted record ends, so the next swing mints again.
-        if (kind == TargetKind::Prop) coop::hit_target_prop::NoteUnsent(c.object);
+        if (kind == TargetKind::Prop && swing.seq != 0) coop::hit_target_prop::NoteUnsent(c.object);
         return sg::Verdict::Cancel;
     }
     ++g_sent;
@@ -150,6 +149,14 @@ sg::Verdict OnAddDamagePre(const sg::Call& c) {
     // A swing at a prop runs on the copy, as a throw does: the host's election of the swinger decides whose it is.
     coop::hit_target_prop::NoteSent(eid, swing.damage, swing.seq);
     return sg::Verdict::Run;
+}
+
+sg::Verdict OnAddDamagePre(const sg::Call& c) {
+    coop::net::Session* s = LoadSession();
+    if (!s || !s->connected() || s->role() != coop::net::Role::Client) return sg::Verdict::Run;
+    const sg::Verdict verdict = Claim(s, c);
+    if (verdict == sg::Verdict::Run) coop::hit_target_prop::SpareCopy(c);   // whoever hits it, a gun too
+    return verdict;
 }
 
 // ---- host -----------------------------------------------------------------------------------------------------

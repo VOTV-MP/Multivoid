@@ -93,21 +93,25 @@ UE_FACT_FN(kRowMineQuartz, "prop_act_critter", L"prop_radCrystal_quartz_C", L"da
 UE_FACT_FN(kRowMineVein, "prop_act_critter", L"prop_coalVein_C", L"damageByPlayer", Declared);
 UE_FACT_FN(kRowArg2Hit, "prop_act_critter", L"prop_arg2_C",
            L"BndEvt__StaticMesh_K2Node_ComponentBoundEvent_0_ComponentHitSignature__DelegateSignature", Declared);
+// A fish is dead once its health is below none, at each hit, its begin play and its load: `dead`, and the water it spills.
+UE_FACT_FN(kRowFishDead, "prop_act_critter", L"prop_fish_C", L"checkDead", Declared);
 constexpr int kTagBase = 0x504D4B00;   // "PMK" + the watch's place
 
 // The classes of the state, in the order a prop's kind byte names them. The argem and the arir are found before the argm: a class
 // beneath the argm that is one of them is theirs.
-enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVein, kCrystal, kQuartz, kKinds };
+enum Kind : uint8_t { kDuc, kLlama, kDream, kMotion, kRad, kUnwise, kPot, kArgm, kArg2, kVein, kCrystal, kQuartz, kFish,
+                      kKinds };
 constexpr const wchar_t* kClasses[] = {L"prop_duc_C", L"prop_llama_C", L"prop_dreamplush_C", L"prop_motionLight_C",
                                        L"prop_radArgem_C", L"prop_unwiseArir_C", L"prop_emptyFillablePot_C", L"prop_argm_C",
-                                       L"prop_arg2_C", L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C", nullptr};
+                                       L"prop_arg2_C", L"prop_coalVein_C", L"prop_radCrystal_C", L"prop_radCrystal_quartz_C", L"prop_fish_C",
+                                       nullptr};
 bool IsMined(int kind) { return kind == kVein || kind == kCrystal || kind == kQuartz; }
 constexpr const wchar_t* kPickaxe = L"prop_pickaxe_C";
 constexpr const wchar_t* kPickaxeRow = L"pickaxe";   // the `holding_name` the mined bodies ask for
 enum Op : uint8_t { kOpQuack = 1, kOpArgm, kOpMine, kOpEnd };   // verb[0]; a mining hit's struck point follows (three floats)
 constexpr const char* kOpName[] = {"", "duck quack", "argm take", "mining hit"};
 constexpr uint8_t kActUse = 4;
-constexpr uint8_t kOn = 1;              // a llama's `h`, a plush's `isevil`, a motion light shown, an argm taken
+constexpr uint8_t kOn = 1;              // a llama's `h`, a plush's `isevil`, a motion light shown, an argm taken, a fish dead
 constexpr int32_t kRadShown = 1 << 30;  // a hidden argem's reveal, in the radiant argem's value
 constexpr uint8_t kPotFull = 5;         // the dirt level at which a pot turns into its full kind
 constexpr int32_t kMaxSize = 0xFFFF;    // an Arg2's size, bounded for the receive check
@@ -183,6 +187,7 @@ bool ReadKv(void* prop, K::Kv& kv) {
         return true;
     }
     case kArgm:    kv.flags = K::GetBool(prop, L"taken") ? kOn : 0; return true;
+    case kFish:    kv.flags = K::GetBool(prop, L"dead") ? kOn : 0; return true;
     case kArg2: {
         const int32_t* const n = K::IntAt(prop, L"size");
         kv.value = n ? *n : 0;
@@ -323,6 +328,9 @@ bool Write(void* prop, const uint8_t* buf, uint8_t len, bool join) {
         break;
     case kArgm:
         K::SetBool(prop, L"taken", on);
+        break;
+    case kFish:
+        K::SetBool(prop, L"dead", on);   // what it spilled is the host's birth
         break;
     case kArg2:
         if (int32_t* const n = K::IntAt(prop, L"size"); n && *n != kv.value) {
@@ -541,6 +549,7 @@ const PF::WatchDef kWatches[] = {
     {kRowMineQuartz, kTagBase + 19, &PreMine, "quartz mining", kDead, &PostTell},
     {kRowMineVein, kTagBase + 20, &PreMine, "vein mining", kDead, &PostTell},
     {kRowArg2Hit, kTagBase + 17, &PreHostOnly, "Arg2 feed", kGateDead, &PostTell},
+    {kRowFishDead, kTagBase + 21, &PreHostOnly, "fish death", kGateDead, &PostTell},
 };
 
 const PF::Family kFamily = {

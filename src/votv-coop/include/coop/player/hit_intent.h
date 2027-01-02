@@ -43,7 +43,7 @@ struct Swing {
     ue_wrap::FVector hitLoc{};
     ue_wrap::FVector impact{};
     float            damage = 0.f;
-    uint16_t         seq = 0;   // a prop target's claim sets it: the swing then runs, and the intent carries it
+    uint16_t         seq = 0;   // a prop target's claim sets it (0: damage alone); the intent carries it
 };
 
 // CLIENT, for a target's claim: read the swing of an addDamage call whose damager is this machine's own player,
