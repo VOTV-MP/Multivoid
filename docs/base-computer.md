@@ -270,15 +270,30 @@ host takes the price and runs the ATM's withdraw, so the bills are the host's pr
 front of it for the client to take. The ATM's lines, the late "ATM finished" included, show on the asker's screen.
 
 A deposit is agreed, then destroyed, then paid. The host judges the bill its record of the asker's hand held as
-the ask arrived, once for each hold, and only agrees. The guest destroys that bill if its hand still holds it
-and says which (`AtmAsk` `Spent`); a bill put away or dropped meanwhile is kept and pays nothing. On a
-destroyed bill the host runs the ATM's own deposit for the guest's puppet, and credits the agreed price if the
+the ask arrived, once for each hold, and only agrees; it also reserves one unit of that bill's name from its count of
+the asker's money items (below), and refuses a bill it counts none of. The guest destroys that bill if its hand still
+holds it and says which (`AtmAsk` `Spent`, sent again at the next tick when it could not go); a bill put away or
+dropped meanwhile is kept, pays nothing and gives the unit back. On a
+destroyed bill the host takes the unit and runs the ATM's own deposit for the guest's puppet, and credits the agreed price if the
 ATM or the body is gone or the balance did not rise. A guest who leaves between destroying a bill and the host
 hearing of it loses that bill's points. A refusal is counted by reason and answered with the host's balance, or
 with a deposit's refusal, and the asker hears the game's refusal sound for an ask the host judged.
 
 `[?]` `coop/dev/atm_drill` (`atm_drill=withdraw|deposit|twice|forge|stow|busy|short`, `rig: VERDICT atm`; reds
 `atm_intent_off`, `atm_spend_off`, `atm_list_check_off`, `atm_pay_at_grant`, `atm_busy_off`, `atm_short_off`).
+
+### The money a guest holds
+
+A guest's money items stay in its own game's bag and hand. The host counts them per player and per name
+(`coop/items/money_counts`): what its own world saw the player take adds to the count, and what the player gives up
+through the host (a deposit, a vending coin, a drop, a dropped container's contents, a put into a container) leaves
+it. What the count holds none of does not pay and does not enter the host's world: the ATM and the vending machine
+refuse with the game's refusal sound, as a put does, a drop stays in the guest's own game alone, and a dropped
+container's uncounted money is left out of the host's copy. A player the host's rule lets use the spawn menu or the
+cheat tools is not refused a drop, a dropped container's contents or a put. The count stands beside the player's
+stored profile, in the same file; a joiner's starts where the host hands the profile over, from the stored count, or
+for a file written without one from the money records of the stored profile. It ends when the world changes. A host
+with no guest runs none of it `[?]`.
 
 ### The loose parts
 
@@ -397,5 +412,5 @@ in the log.
 | the GPU mining rig | `coop/props/miner_sync`, `ue_wrap/actors/miner`; `coop/dev/miner_drill` |
 | the floppy slot | `coop/interactables/floppy_slot_sync`, `coop/interactables/floppy_slot_eject_back`, `coop/interactables/floppy_slot_wire`, `coop/interactables/laptop_buffer_sync`, `ue_wrap/devices/floppy_slot`, `ue_wrap/devices/serverbox`, `ue_wrap/devices/laptop` |
 | the inbox | `coop/world/email_sync`, `ue_wrap/world/email`, `coop/session/join_seed` |
-| the economy | `coop/world/balance_sync`, `coop/world/award_share`, `coop/items/order_sync`, `coop/items/order_queue_sync`, `coop/items/coingun_sync`, `coop/items/atm_intent`, `coop/interactables/upgrade_sync`, `ue_wrap/world/economy`, `ue_wrap/world/awards`, `ue_wrap/world/order_economy`, `ue_wrap/world/store_catalog`, `ue_wrap/world/upgrades` |
+| the economy | `coop/world/balance_sync`, `coop/world/award_share`, `coop/items/order_sync`, `coop/items/order_queue_sync`, `coop/items/coingun_sync`, `coop/items/atm_intent`, `coop/items/money_counts`, `coop/interactables/upgrade_sync`, `ue_wrap/world/economy`, `ue_wrap/world/awards`, `ue_wrap/world/order_economy`, `ue_wrap/world/store_catalog`, `ue_wrap/world/upgrades` |
 | tests and probes | `coop/dev/award_drill`, `coop/dev/order_selftest`, `coop/dev/floppy_selftest` |

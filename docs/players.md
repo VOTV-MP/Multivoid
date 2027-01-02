@@ -482,7 +482,8 @@ returning player gets their numbers back and appears at the last spot they were 
 a body can be put back), and one who left dead starts a fresh life. The vitals and the position ride a change of the items at once and otherwise go every
 30 seconds, or for a large profile every second per 16 KiB of it `[?]`. The host holds the newest profile of every player in memory for as long as that
 world lives, so a rejoin gets back what the player left with, and writes the profiles to disk
-only with its own world save (`coop/player/player_profile_store`): a pocketed item has left the
+only with its own world save (`coop/player/player_profile_store`), each with the host's count of the player's money items
+(`coop/items/money_counts`, [base-computer.md](base-computer.md)) `[?]`: a pocketed item has left the
 world and entered the profile, so a stored profile newer than the saved world would hold that
 item twice after a host restart, and an older one would lose it. A host that quits without
 saving takes its players' profiles back to its last save together with its world. A stored profile that does not read is renamed to `<name>.unread-<time>`, its player starts again with the starter kit, and the host is told. One whose files cannot be renamed keeps them, nothing of that player is saved for the rest of the hosted world, and the host is told that instead.

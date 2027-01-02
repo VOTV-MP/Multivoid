@@ -228,9 +228,9 @@ purchases were its own. Now the machine is one family of prop_act's registry (`c
   a record gate (`vending_record_gate`) and answered with the host's row and the host's state, so a client cannot set a machine's
   balance, stock or prices, nor the restock fields the record also carries.
 
-The coin is judged at the level of a prop in a player's hand (its holder's own, `mirror_gate.h`): a coin is a plain `prop_C` with
-no hand record, so the host cannot know which coin a client holds, and a client that states a false hand can have a coin counted.
-This family is not money-safe; exact coin authority is the money-authority work's. `[?]` until the vending drill has run on the rig.
+A coin is a plain `prop_C` with no hand record of the host's, so the host judges the name the hand lane last announced, and only
+a coin of a name it counts for the asker reaches the verb (`coop/items/money_counts`, [base-computer.md](base-computer.md)); one
+that raised the balance leaves the count. `[?]` until the vending drill has run on the rig.
 
 ## A dropped item
 
