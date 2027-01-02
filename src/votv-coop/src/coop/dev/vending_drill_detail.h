@@ -27,6 +27,8 @@ inline constexpr uint32_t kPlaced = 8;         // host to client, second word of
 inline constexpr uint32_t kRecordGate = 9;    // host to client, second word of the recordgate arm: forge a record of the machine now
 inline constexpr uint32_t kForged = 10;        // client to host: the forged record was sent
 inline constexpr uint32_t kRefusedUncounted = 11;  // host to client: it refused the coin, counting none of that name for the asker
+inline constexpr uint32_t kCountFell = 12;     // host to client, coin and buy: its count of the coin fell by one with the payment
+inline constexpr uint32_t kCountKept = 13;     // host to client, coin and buy: it did not
 inline constexpr uint32_t kControlMax = 16;
 inline constexpr uint32_t kData = 0x80000000u;  // data word: kData | balance << 8 | the item's stock
 

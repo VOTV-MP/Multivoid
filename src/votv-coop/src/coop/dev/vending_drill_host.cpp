@@ -6,6 +6,7 @@
 
 #include "coop/dev/drill_marker.h"
 #include "coop/element/registry.h"
+#include "coop/items/money_counts.h"
 #include "coop/net/session.h"
 #include "coop/player/players_registry.h"
 #include "coop/props/prop_snapshot.h"
@@ -41,6 +42,8 @@ ue_wrap::CachedObjRef g_machine, g_coin;
 uint32_t g_machineEid = 0, g_coinEid = 0;
 uint64_t g_stepAt = 0;
 bool g_grantSaid = false, g_refusedSaid = false;
+bool g_countSaid = false;
+uint32_t g_coinCount = 0;   // slot 1's count of the coin, as last read before a grant
 bool g_legsDone = false;
 enum class JS { WaitLeave, WaitPeer, WaitWhole };
 bool g_captured = false;   // the host cut the joiner's world (join_capture::TakeAtCut), after the first life's legs
@@ -184,6 +187,21 @@ void SayWithheld(coop::net::Session& s) {
         Fact("the host refused the client's ask (refused %u, not counted %u, by the machine's own verb %u) -- told the client",
              c.refused, c.uncounted, c.noRise);
     }
+}
+
+// The coin and buy arms: whether the host's count of the coin for slot 1 fell by one with the payment, said once. The grant
+// and the count's spend run in one call, so the count read before the grant is seen and the count read after it are its two
+// sides.
+void SayCount(coop::net::Session& s) {
+    if (g_countSaid || (CurrentArm() != Arm::Coin && CurrentArm() != Arm::Buy)) return;
+    const uint32_t counted = coop::money_counts::dev::Count(1, kCoin);
+    if (VS::Read().granted == 0) {
+        g_coinCount = counted;
+        return;
+    }
+    g_countSaid = true;
+    DM::SendToSlot(s, 1, DM::Tag::kVending, g_coinCount == counted + 1 ? kCountFell : kCountKept);
+    Fact("the host's count of '%ls' for slot 1: %u before the payment, %u after", kCoin, g_coinCount, counted);
 }
 
 // The machine changed after the joiner's world was cut, through its OWN verb: playerUsedOn with a coin name and no held object, as
@@ -343,6 +361,7 @@ void HostTick(coop::net::Session& s) {
     case HS::Wait:
         if (CurrentArm() == Arm::RecordGate) return JudgeRecordGate();
         SayWithheld(s);
+        SayCount(s);
         if (CurrentArm() == Arm::Join && PeerSaid(kLegsDone)) {
             g_legsDone = true;
             g_j = JS::WaitLeave;
@@ -379,7 +398,8 @@ void HostOnDisconnect() {
     g_machine.Reset();
     g_coin.Reset();
     g_machineEid = g_coinEid = 0;
-    g_grantSaid = g_refusedSaid = false;
+    g_grantSaid = g_refusedSaid = g_countSaid = false;
+    g_coinCount = 0;
 }
 
 }  // namespace coop::dev::vending_drill::detail

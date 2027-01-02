@@ -291,6 +291,13 @@ void JudgeAnswer(void* me) {
     if (c.grantsApplied > g_before.grantsApplied) {
         if (CurrentArm() == Arm::Refused) return Fail("the host took a coin whose name the machine does not know");
         if (CurrentArm() == Arm::Staged) return Fail("the host took a coin it never saw: the balance rose");
+        if (CurrentArm() == Arm::Coin || CurrentArm() == Arm::Buy) {   // the host's word on its count of the coin
+            if (PeerSaid(kCountKept)) return Fail("the host's count of the coin did not fall by one with the payment");
+            if (!PeerSaid(kCountFell)) {
+                Late("the host never said what its count of the coin did", kBoundMs);
+                return;
+            }
+        }
         if (!ReadMachine(Machine(), v)) return Invalid("the machine's copy does not read");
         Fact("the grant applied: the coin is %s, the copy's balance %d, at the grant %d", kept ? "in hand" : "gone", v.balance, c.lastGrantBalance);
         if (kept) return Fail("the coin stayed in hand after the grant");

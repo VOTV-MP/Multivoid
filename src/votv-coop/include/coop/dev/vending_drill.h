@@ -6,7 +6,8 @@
 // `rig: VERDICT vending ...` where the host's answer is applied (its state comes ahead of it on the one ordered lane):
 //   coin -- the grant destroys the asked coin and the copy's balance is the host's (red vending_grant_off: the host answers the coin
 //   as refused, the coin stays in hand, FAIL). buy -- stock and balance each fall by one buy (red prop_act_state_off on the host: the
-//   copy shows neither, FAIL). refused -- a held item named pmoney_c_16, a name the machine does not know, is refused by its own
+//   copy shows neither, FAIL). coin and buy also say FAIL when the host's count of the coin did not fall by one with the payment.
+//   refused -- a held item named pmoney_c_16, a name the machine does not know, is refused by its own
 //   verb and stays in hand, PASS only on that reason (red vending_keep_off). join -- after the rig's rejoin the host changes a machine
 //   the level places after the joiner's world is cut, and the joiner's copy shows the change once the state snapshot lands (red
 //   prop_act_snapshot_off on the host: the copy keeps the save's numbers, FAIL). recordgate -- the client forges a record of its copy

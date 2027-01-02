@@ -11,6 +11,7 @@
 #include "coop/dev/drill_chat.h"
 #include "coop/element/registry.h"
 #include "coop/items/atm_intent.h"
+#include "coop/items/money_counts.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/protocol.h"
 #include "coop/net/session.h"
@@ -96,6 +97,7 @@ int32_t g_points = 0;          // the host's balance when the arm's act began
 int g_bills = 0;               // the kBillPrice bills standing by the ATM then
 int32_t g_records = 0;         // slot 1's pocket records before the put-away
 std::wstring g_billName;       // the bill the deposit's arms take from the host's world
+uint32_t g_billCount = 0;      // HOST: slot 1's count of that name, as last read before a payment
 
 // The arms that put a bill on the ATM: the host stands it, slot 1 takes it by its own pickup.
 bool TakesABill() { return TheMode() == Mode::Deposit || TheMode() == Mode::Twice || TheMode() == Mode::Stow; }
@@ -371,7 +373,11 @@ void HostJudge() {
     int32_t now = 0;
     ue_wrap::economy::ReadPoints(&now);
     std::string rest;
-    char why[240];
+    char why[300];
+    // The payment and the count's spend are one call on the host: the count read before it and after it are its two sides.
+    const uint32_t counted = g_billName.empty() ? 0u : coop::money_counts::dev::Count(1, g_billName);
+    if (!paid) g_billCount = counted;
+    const bool fell = g_billCount == counted + 1;
     const auto waits = [](const char* never) {
         if (Expired()) Ends(RV::Outcome::Invalid, never);
     };
@@ -424,8 +430,9 @@ void HostJudge() {
         if (!paid && !kept && !refused && !unasked) return waits("the host never paid, refused or heard of the bill");
         const uint32_t byAtm = c.paidByAtm - g_base.paidByAtm;
         std::snprintf(why, sizeof(why), "deposits paid %u (%u by the ATM, %d points), balance %d from %d, kept %u, refused %u, "
-                      "asked nothing %d", paid, byAtm, gained, now, g_points, kept, refused, unasked ? 1 : 0);
-        return judge(paid == 1 && byAtm == 1 && gained > 0 && now == g_points + gained);
+                      "asked nothing %d, bills counted %u from %u", paid, byAtm, gained, now, g_points, kept, refused,
+                      unasked ? 1 : 0, counted, g_billCount);
+        return judge(paid == 1 && byAtm == 1 && gained > 0 && now == g_points + gained && fell);
     }
     case Mode::Twice: {
         if (!DC::SeenRestOf(std::string(kC) + "second ", &rest)) {
@@ -435,8 +442,9 @@ void HostJudge() {
         }
         const uint32_t byAtm = c.paidByAtm - g_base.paidByAtm;
         std::snprintf(why, sizeof(why), "one held bill asked twice: the second ask was %s, paid %u (%u by the ATM, %d points), "
-                      "balance %d from %d", rest.c_str(), paid, byAtm, gained, now, g_points);
-        return judge(rest == "refused" && paid == 1 && byAtm == 1 && now == g_points + gained);
+                      "balance %d from %d, bills counted %u from %u", rest.c_str(), paid, byAtm, gained, now, g_points, counted,
+                      g_billCount);
+        return judge(rest == "refused" && paid == 1 && byAtm == 1 && now == g_points + gained && fell);
     }
     case Mode::Stow: {
         const uint32_t agreed = c.granted - g_base.granted, kept = c.keptBills - g_base.keptBills;
@@ -549,6 +557,7 @@ void OnDisconnect() {
     g_bills = 0;
     g_records = 0;
     g_billName.clear();
+    g_billCount = 0;
 }
 
 }  // namespace coop::dev::atm_drill
