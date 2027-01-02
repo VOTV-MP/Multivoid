@@ -10,6 +10,7 @@
 #include "coop/dev/drill_marker.h"
 #include "coop/element/registry.h"
 #include "coop/net/session.h"
+#include "coop/props/prop_echo_suppress.h"  // ScopedMirrorSpawn
 #include "coop/session/join_progress.h"
 #include "coop/session/local_grants.h"
 #include "coop/session/net_pump.h"
@@ -237,7 +238,11 @@ std::string OwnEgg() {
             before = Live(Kind::Antibreather);
             const uint32_t was = CB::RefusalTotal();
             FVector at{};
-            void* const egg = Near(3000.f, 45.f, at) ? Stand(L"wolfgangEggs_C", at) : nullptr;
+            void* egg = nullptr;
+            if (Near(3000.f, 45.f, at)) {
+                const coop::prop_echo_suppress::ScopedMirrorSpawn asCopy;  // a guest has the pile as a copy of the host's
+                egg = Stand(L"wolfgangEggs_C", at);
+            }
             if (!egg || !HitEgg(egg, Me())) {
                 out = "INVALID the guest's egg call did not run";
                 return;

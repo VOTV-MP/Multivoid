@@ -220,12 +220,13 @@ void WorldActorDestroy_PRE(void* self, void* /*function*/, void* /*params*/) { R
 
 // What stood in the host's world before its session (the save's, or born before hosting) was never seen by the birth
 // catch: the Erie family's drags, chop and rise (the living Erie is a creature, coop/creatures/npc_world_enum), the basalt
-// pillars, the Hole's bottom and its Igetis, the snowmen and the green fire. The join snapshot carries what is enrolled here.
+// pillars, the Hole's bottom and its Igetis, the snowmen, the green fire and Wolfgang's egg pile. The join snapshot carries what is enrolled here.
 // The game saves all of the Erie's but the chop, and a guest's own save load of the others is refused (coop/world/shared_births).
 constexpr const wchar_t* kSnowman = L"snowman_C";
 constexpr const wchar_t* kStandingClasses[] = {
     L"erieDrag_C", L"erieDrag_evil_C", L"erieDrag_good_C", L"erieChop_C", L"erieRise_C",
-    ue_wrap::hexpillar::kClass, L"holeBottom_C", L"igetis_C", kSnowman, ue_wrap::greenfire::kClass};
+    ue_wrap::hexpillar::kClass, L"holeBottom_C", L"igetis_C", kSnowman, ue_wrap::greenfire::kClass,
+    L"wolfgangEggs_C"};
 
 bool g_standingWalked = false;   // HOST: this session's walk over what stood has run. Game thread.
 

@@ -225,6 +225,7 @@ inline constexpr const wchar_t* kWorldActorAllowlist[] = {
     L"halloweenPumpkin_C",         // the Halloween pumpkins: the host's set, a guest's take asked (coop/props/prop_act_halloween)
     L"ominousBunny_C",             // the Easter event's bunny, minted by its zone (coop/world/easter_sync),
     L"superHolyShitAngryBunny_C",  // and the angry one an eaten egg brings
+    L"wolfgangEggs_C",             // the egg pile the cave lays beside Wolfgang's nest (coop/props/prop_act_egg_pile)
 };
 inline constexpr size_t kWorldActorAllowlistSize =
     sizeof(kWorldActorAllowlist) / sizeof(kWorldActorAllowlist[0]);
