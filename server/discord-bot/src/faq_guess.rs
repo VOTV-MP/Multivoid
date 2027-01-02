@@ -8,13 +8,15 @@ use crate::faq_question::Topic;
 const TABLE: &[u8] = include_bytes!("../faq_guess.bin");
 const BUCKETS: usize = 1 << 14;
 /// The table's answers in their order; the first is "none of them".
-const ANSWERS: [Option<Topic>; 18] = [
+const ANSWERS: [Option<Topic>; 21] = [
     None,
     Some(Topic::Builds),
     Some(Topic::Button),
     Some(Topic::Connect),
     Some(Topic::Custom),
     Some(Topic::Desync),
+    Some(Topic::Events),
+    Some(Topic::Fps),
     Some(Topic::Install),
     Some(Topic::Mods),
     Some(Topic::MoreSkins),
@@ -26,6 +28,7 @@ const ANSWERS: [Option<Topic>; 18] = [
     Some(Topic::Skin),
     Some(Topic::Synced),
     Some(Topic::Things),
+    Some(Topic::Unseen),
     Some(Topic::Voice),
 ];
 const HEAD: usize = 4 * (1 + ANSWERS.len());
@@ -137,7 +140,7 @@ fn asks(sentence: &str, topic: Topic) -> bool {
         .collect();
     let told = matches!(
         topic,
-        Topic::Button | Topic::Connect | Topic::Name | Topic::Rules
+        Topic::Button | Topic::Connect | Topic::Name | Topic::Rules | Topic::Unseen
     );
     said.len() >= WORDS_AT_LEAST
         && (said.len() < all.len()

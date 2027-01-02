@@ -29,6 +29,12 @@ const HEADINGS: &[(Topic, &str, &str)] = &[
         "My friend and I see different things",
         "Мы с другом видим разное",
     ),
+    (
+        Topic::Events,
+        "Why do so few events happen",
+        "Почему в коопе мало событий",
+    ),
+    (Topic::Fps, "My FPS is low", "Низкий ФПС"),
     (Topic::Install, "How to install", "Как установить"),
     (
         Topic::Mods,
@@ -67,6 +73,11 @@ const HEADINGS: &[(Topic, &str, &str)] = &[
         Topic::Things,
         "Do I keep my things when I leave",
         "Вещи сохранятся, если я выйду",
+    ),
+    (
+        Topic::Unseen,
+        "Why don't others see my skin",
+        "Почему другие не видят мой скин",
     ),
     (Topic::Voice, "Is there voice chat", "Есть голосовой чат"),
 ];

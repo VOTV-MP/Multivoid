@@ -13,6 +13,8 @@ pub enum Topic {
     Connect,
     Custom,
     Desync,
+    Events,
+    Fps,
     Install,
     Mods,
     MoreSkins,
@@ -24,6 +26,7 @@ pub enum Topic {
     Skin,
     Synced,
     Things,
+    Unseen,
     Voice,
 }
 
@@ -35,6 +38,8 @@ impl Topic {
             "Connect" => Topic::Connect,
             "Custom" => Topic::Custom,
             "Desync" => Topic::Desync,
+            "Events" => Topic::Events,
+            "Fps" => Topic::Fps,
             "Install" => Topic::Install,
             "Mods" => Topic::Mods,
             "MoreSkins" => Topic::MoreSkins,
@@ -46,6 +51,7 @@ impl Topic {
             "Skin" => Topic::Skin,
             "Synced" => Topic::Synced,
             "Things" => Topic::Things,
+            "Unseen" => Topic::Unseen,
             "Voice" => Topic::Voice,
             _ => return None,
         })
@@ -126,8 +132,17 @@ impl Questions {
             let start = &sentence[..sentence.len().min(ASKED_WITHIN)];
             let question = sentence.iter().any(|w| w == "?") || has_one(start, &self.asked);
             for rule in &self.rules {
-                // Told as a trouble, not asked: the button is not there, nobody can join, the radars differ.
-                let told = matches!(rule.topic, Topic::Button | Topic::Connect | Topic::Desync);
+                // Told as a trouble, not asked: the button is not there, nobody can join, the radars
+                // differ, nobody sees the skin.
+                let told = matches!(
+                    rule.topic,
+                    Topic::Button
+                        | Topic::Connect
+                        | Topic::Desync
+                        | Topic::Events
+                        | Topic::Fps
+                        | Topic::Unseen
+                );
                 if !(question || told) || !rule.all.iter().all(|group| has_one(sentence, group)) {
                     continue;
                 }
@@ -285,6 +300,27 @@ mod tests {
             ("сохраняются ли вещи после выхода?", Topic::Things),
             ("why cant i connect to my friend", Topic::Connect),
             ("почему я к другу зайти не могу", Topic::Connect),
+            ("How does one get access to experimental?", Topic::Builds),
+            (
+                "is there any way to make building available for everyone",
+                Topic::Synced,
+            ),
+            ("а ассеты в моде работают?", Topic::Custom),
+            ("why can't guests break the crates?", Topic::Desync),
+            ("14 in game days and almost nothing occured", Topic::Events),
+            ("nothing happens when i play with my friends", Topic::Events),
+            ("в коопе мало ивентов", Topic::Events),
+            ("у кого фпс скачет?", Topic::Fps),
+            ("the mod keeps freezing in co-op", Topic::Fps),
+            (
+                "anyone having trouble getting to see guest player skins?",
+                Topic::Unseen,
+            ),
+            (
+                "почему кастом скины отображаются только у хоста?",
+                Topic::Unseen,
+            ),
+            ("my friends don't see my skin", Topic::Unseen),
         ] {
             assert_eq!(asks(text), [topic], "{text}");
         }
@@ -325,6 +361,11 @@ mod tests {
             "is your sleep schedule synced?",
             "the poster synced fine",
             "you can change the skin in the menu",
+            "i love that the host can see my skin now",
+            "my fps is fine now with the mod",
+            "what fps do you get?",
+            "what event was that?",
+            "when i press f1 in multiplayer nothing happens",
             "voice chat is too quiet",
             "G is push to talk",
             "i put the experimental build on github",
