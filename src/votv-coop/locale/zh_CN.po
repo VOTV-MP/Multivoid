@@ -877,10 +877,6 @@ msgstr "普通消息所有人都能看到。"
 msgid "A plain line is heard by players within %d m."
 msgstr "普通消息 %d 米内的玩家能看到。"
 
-#: src/coop/world/bury/bury_dig_client.cpp
-msgid "A plant cannot be buried in a hole."
-msgstr "植物不能埋进坑里。"
-
 #: src/coop/session/player_handshake_version.cpp
 msgid "A player"
 msgstr "一名玩家"

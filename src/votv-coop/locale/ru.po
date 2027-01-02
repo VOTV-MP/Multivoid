@@ -905,10 +905,6 @@ msgstr "Обычное сообщение слышат все."
 msgid "A plain line is heard by players within %d m."
 msgstr "Обычное сообщение слышат игроки не дальше %d м."
 
-#: src/coop/world/bury/bury_dig_client.cpp
-msgid "A plant cannot be buried in a hole."
-msgstr "Растение нельзя закопать в яму."
-
 #: src/coop/session/player_handshake_version.cpp
 msgid "A player"
 msgstr "Игрок"

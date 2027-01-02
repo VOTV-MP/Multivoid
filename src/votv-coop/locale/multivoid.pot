@@ -886,10 +886,6 @@ msgstr ""
 msgid "A plain line is heard by players within %d m."
 msgstr ""
 
-#: src/coop/world/bury/bury_dig_client.cpp
-msgid "A plant cannot be buried in a hole."
-msgstr ""
-
 #: src/coop/session/player_handshake_version.cpp
 msgid "A player"
 msgstr ""

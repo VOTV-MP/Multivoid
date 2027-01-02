@@ -191,6 +191,17 @@ float Distance(const ue_wrap::FVector& a, const ue_wrap::FVector& b) {
     return std::sqrt(dx * dx + dy * dy + dz * dz);
 }
 
+// The plant's end, as the plant lane sends one, to the asker alone: what a refused harvest and a refused planting are answered
+// with, so no plant stays that only this player sees. A refused planting's seed stays spent: the asker's use of it has run.
+// True, so the edit is consumed.
+bool EndOnAsker(coop::net::Session& s, uint8_t slot, const Payload& p) {
+    Payload end = p;
+    end.alive = 0;
+    end.editMask = 0;
+    s.SendReliableToSlot(slot, coop::net::ReliableKind::PlantState, &end, static_cast<int>(sizeof(end)));
+    return true;
+}
+
 // False keeps the edit at its sender's queue head: the host has no body for the sender yet. Anything else is applied or
 // refused, and consumed.
 bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std::unordered_map<std::wstring, void*>& index,
@@ -200,7 +211,7 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
     const wchar_t* keyText = L"";
     if (!KeyShapeOk(key, keyWhy, keyText)) {
         RefuseOnce(g_refusedKey, g_keySaid[keyWhy], slot, p.alive ? L"edit" : L"removal", key, keyText, key);
-        return true;
+        return p.alive ? EndOnAsker(s, slot, p) : true;   // no plant of the host's has such a key: it was a planting
     }
     const auto it = index.find(key);
     void* plant = it == index.end() ? nullptr : it->second;
@@ -218,17 +229,13 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
     const bool planting = plant == nullptr;
     // A harvest names a plant the host holds: its payload describes the plant whole, so one for a plant the host does not
     // hold (another peer's harvest took it first) would read as a planting and stand it again.
-    // The asker's copy goes with the refusal: the plant's end, as the plant lane sends one, to the asker alone.
+    // The asker's copy goes with the refusal.
     // The drill's red (plant_harvest_refusal_off) leaves the refusal out, so the harvest edit plants.
     const bool harvest = (p.editMask & coop::net::plant_edit::kHarvest) != 0;
     static const bool s_refusalOff = coop::config::ResolveFlag(coop::config_registry::rows::plant_harvest_refusal_off);
     if (planting && harvest && !s_refusalOff) {
         RefuseOnce(g_refusedHarvest, g_harvestSaid, slot, L"harvest", key, L"the host holds no plant by key", key);
-        Payload end = p;
-        end.alive = 0;
-        end.editMask = 0;
-        s.SendReliableToSlot(slot, coop::net::ReliableKind::PlantState, &end, static_cast<int>(sizeof(end)));
-        return true;
+        return EndOnAsker(s, slot, p);
     }
     void* plantClass = nullptr;
     if (planting) {
@@ -242,7 +249,7 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
         }
         if (!GP::IsFarmRow(row)) {
             RefuseOnce(g_refusedRow, g_rowSaid, slot, L"planting", key, L"no such list_farmPlants row", row);
-            return true;
+            return EndOnAsker(s, slot, p);
         }
         plantClass = GP::FarmRowPlantClass(row);
         if (!plantClass || !GP::IsPlantClass(plantClass) || _wcsicmp(R::ToString(R::NameOf(plantClass)).c_str(), className.c_str()) != 0) {
@@ -250,12 +257,12 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
                 UE_LOGW("plant_edit_gate: slot %u's planting of '%ls' refused -- row '%ls' plants no plant class named '%ls' (#%llu)",
                         static_cast<unsigned>(slot), key.c_str(), row.c_str(), className.c_str(),
                         static_cast<unsigned long long>(g_refusedClass));
-            return true;
+            return EndOnAsker(s, slot, p);
         }
         // The key is a new one: no plant of the host's holds it in another case, and no other prop holds it.
         if (HeldInOtherCase(index, key)) {
             RefuseOnce(g_refusedKey, g_keySaid[kKeyCase], slot, L"planting", key, L"a plant of the host's holds the key in another case:", key);
-            return true;
+            return EndOnAsker(s, slot, p);
         }
         void* holder = nullptr;
         const coop::prop_key_index::Read held = coop::prop_key_index::Resolve(key, &holder);
@@ -265,15 +272,15 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
         }
         if (held == coop::prop_key_index::Read::Hit) {
             RefuseOnce(g_refusedKey, g_keySaid[kKeyHeld], slot, L"planting", key, L"another prop holds the key:", key);
-            return true;
+            return EndOnAsker(s, slot, p);
         }
         const ue_wrap::FVector place{p.x, p.y, p.z};
         const Gate gate = Judge(reach.AuthorizeSegment(place, place), sl, slot, L"planting", key, g_refusedReach);
         if (gate == Gate::Wait) return false;
-        if (gate == Gate::Refused) return true;
-        // A plant's attachParent is its owner's key, so a pot's planting names the pot. A planting in a dirt hole would name
-        // the hole, which belongs to the bury lane (not synced): refusing it here is intended, not a miss. The pot is judged
-        // as the plant is, within the sender's reach, and the game plants AT the pot's own place into a pot that holds no plant.
+        if (gate == Gate::Refused) return EndOnAsker(s, slot, p);
+        // A plant's attachParent is its owner's key, so a pot's planting names the pot; a dirt hole's plant has none. The pot
+        // is judged as the plant is, within the sender's reach, and the game plants AT the pot's own place into a pot that
+        // holds no plant.
         const std::wstring parent = coop::net::StringFromWireKey(p.attachParent);
         if (!parent.empty()) {
             void* pot = nullptr;
@@ -284,19 +291,19 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
             }
             if (potRead != coop::prop_key_index::Read::Hit || !GP::IsPotClass(R::ClassOf(pot))) {
                 RefuseOnce(g_refusedParent, g_parentSaid[kParentNoPot], slot, L"planting", key, L"the host holds no pot by key", parent);
-                return true;
+                return EndOnAsker(s, slot, p);
             }
             const Gate potGate = Judge(reach.Authorize(pot), sl, slot, L"planting in a pot", key, g_refusedParent);
             if (potGate == Gate::Wait) return false;
-            if (potGate == Gate::Refused) return true;
+            if (potGate == Gate::Refused) return EndOnAsker(s, slot, p);
             ue_wrap::FVector potAt{};
             if (!ue_wrap::engine::TryGetActorLocation(pot, potAt) || Distance(potAt, place) > kPlantAtPotUU) {
                 RefuseOnce(g_refusedParent, g_parentSaid[kParentFar], slot, L"planting", key, L"the planting is not at the pot", parent);
-                return true;
+                return EndOnAsker(s, slot, p);
             }
             if (GP::PotHoldsPlant(pot)) {
                 RefuseOnce(g_refusedParent, g_parentSaid[kParentFull], slot, L"planting", key, L"the pot holds a plant already", parent);
-                return true;
+                return EndOnAsker(s, slot, p);
             }
         }
     } else {
@@ -368,7 +375,7 @@ bool ApplyEdit(coop::net::Session& s, EditSlot& sl, uint8_t slot, Payload p, std
         if (!plant) {
             UE_LOGW("plant_edit_gate: a client's plant '%ls' of '%ls' did not spawn", key.c_str(),
                     coop::plant_sync::StringFromClassName(p.cls).c_str());
-            return true;
+            return EndOnAsker(s, slot, p);
         }
         index[key] = plant;
         UE_LOGI("plant_edit_gate: a client's player planted '%ls', row '%ls'", key.c_str(), coop::net::StringFromWireKey(p.row).c_str());

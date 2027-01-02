@@ -1299,7 +1299,7 @@ enum class ReliableKind : uint16_t {
     // CLIENT->HOST: what this client's player did to a plant, its new values, its removal, a plant it planted, or its harvest of a
     // ripe crop (plant_edit::kHarvest), which the host runs so the yield is the host's. Never relayed.
     // The host judges it (coop/world/plant_edit_gate) and answers a refused edit of a plant it holds with that plant's
-    // PlantState. PlantStatePayload.
+    // PlantState, and a refused planting with that plant's end. PlantStatePayload.
     PlantEdit = 225,
     // CLIENT->HOST: this client's player pressed the toolgun's prop-properties tool on a keyed prop, with the tool's
     // own static, frozen, active and sleep, seen from this camera point at this hit point. The host judges the sender's
@@ -5009,11 +5009,10 @@ inline constexpr uint8_t kGround = 5;  // the ground at the place is not one the
 inline constexpr uint8_t kDead = 6;    // the hole the ask names is gone
 inline constexpr uint8_t kFilter = 7;  // the hole's own verb ran and refused the item (filterItems): the game's own hint is its text
 inline constexpr uint8_t kErie = 8;    // an erie plush has no lane here
-inline constexpr uint8_t kPlant = 9;   // a plant has no lane in a hole
-inline constexpr uint8_t kBusy = 10;   // an earlier use of the sender is still waiting to be run
-inline constexpr uint8_t kCannot = 11; // the host cannot run a use now and will not for this process (its requester-feedback seams are refused)
-inline constexpr uint8_t kNoDirt = 12; // the sender's shovel holds no dirt the host knows of (no dig of it was granted since its last throw)
-inline constexpr uint8_t kCount = 13;  // one past the last reason
+inline constexpr uint8_t kBusy = 9;    // an earlier use of the sender is still waiting to be run
+inline constexpr uint8_t kCannot = 10; // the host cannot run a use, now or later in this process: its feedback seams are refused
+inline constexpr uint8_t kNoDirt = 11; // the host knows of no dirt on the sender's shovel: no dig of it granted since a throw
+inline constexpr uint8_t kCount = 12;  // one past the last reason
 }  // namespace bury_reason
 // One refusal (BuryAnswer op 1): the request it answers, and why.
 struct BuryRefusedPayload {

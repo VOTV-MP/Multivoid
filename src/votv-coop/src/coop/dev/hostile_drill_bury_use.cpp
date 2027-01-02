@@ -124,8 +124,8 @@ void OnAnswer(uint32_t requestId, bool consumed, uint8_t reason) {
     case Step::Class: return Go(Step::Erie);
     case Step::Erie: return Go(Step::Plant);
     case Step::Plant:
-        return Done("PASS", "a far hole, a dead hole id, a class that is not the hand's, an erie plush and a plant row were each refused "
-                            "for their own reason");
+        return Done("PASS", "a far hole, a dead hole id, a class that is not the hand's, an erie plush and a farm row's "
+                            "name that is not the hand's were each refused for their own reason");
     default: return;
     }
 }
@@ -257,7 +257,7 @@ void TickClient(coop::net::Session*) {
         if (!row) return Done("INCONCLUSIVE", "none of the candidate names is a list_farmPlants row on this client");
         if (rec.names.empty() || rec.names[0].empty()) return Done("INCONCLUSIVE", "the brick's record carries no name to forge");
         rec.names[0][0] = row;
-        return Ask(g_nearId, rec, N::bury_reason::kPlant);
+        return Ask(g_nearId, rec, N::bury_reason::kHand);   // a farm row is planted like any other item: the hand's name judges it
     }
     default: return;
     }

@@ -15,7 +15,7 @@ namespace coop::net { class Session; }
 //   a use of a hole id the host never gave (dead),
 //   a use of the near hole with a record of the shovel's class while the hand holds the brick (hand),
 //   a use of the near hole with a record of the erie plush's class (erie),
-//   a use of the near hole with a record named for a list_farmPlants row (plant),
+//   a use of the near hole with a record named for a list_farmPlants row while the hand holds the brick (hand),
 // A Consumed answer to any is the arm's FAIL: the host ran the hole's verb for an ask that must be refused. The red is the host's
 // bury_judge_off, which runs the verb for every use that names a living hole, and so answers the first leg Consumed.
 namespace coop::dev::hostile_drill::bury_use {

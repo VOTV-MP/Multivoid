@@ -710,9 +710,6 @@ msgstr "[[A plain line is heard by everyone.]]"
 msgid "A plain line is heard by players within %d m."
 msgstr "[[A plain line is heard by players within %d m.]]"
 
-msgid "A plant cannot be buried in a hole."
-msgstr "[[A plant cannot be buried in a hole.]]"
-
 msgid "A player"
 msgstr "[[A player]]"
 

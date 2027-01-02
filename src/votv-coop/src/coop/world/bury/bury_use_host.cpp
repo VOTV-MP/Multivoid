@@ -4,6 +4,7 @@
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
+#include "coop/dev/guest_acts_red.h"  // [dev] the guest's acts drill's red arm
 #include "coop/net/intent_bucket.h"
 #include "coop/net/net_clock.h"
 #include "coop/net/session.h"
@@ -96,7 +97,7 @@ uint32_t g_unmeasured = 0, g_owedGaveUp = 0, g_heldDropped = 0;
 uint32_t g_refused[N::bury_reason::kCount] = {};
 bool g_overBudgetSaid = false, g_heldSaid = false, g_malformedSaid = false, g_owedGaveUpSaid = false, g_orphanSaid = false;
 
-// The lane's reason for a record its rule refused (erie, plant): set by Allow inside JudgeTail, read by the caller, since a verdict of
+// The lane's reason for a record its rule refused (erie): set by Allow inside JudgeTail, read by the caller, since a verdict of
 // hand_carry is only Ok, Malformed or Unavailable.
 uint8_t g_allowReason = 0;
 
@@ -113,7 +114,6 @@ const char* ReasonText(uint8_t r) {
     case N::bury_reason::kHand:   return "the sender's hand does not show the item the use carries (class or name)";
     case N::bury_reason::kFilter: return "the hole's own verb refused the item";
     case N::bury_reason::kErie:   return "an erie plush has no lane here";
-    case N::bury_reason::kPlant:  return "a plant has no lane in a hole";
     case N::bury_reason::kBusy:   return "an earlier use of the sender is still waiting to be run";
     case N::bury_reason::kCannot: return "the host's requester-feedback seams are refused for this process";
     default:                      return "?";
@@ -172,8 +172,9 @@ void AnswerConsumed(uint8_t slot, uint32_t requestId) {
     if (!SendConsumed(slot, requestId)) g_owed.push_back(Owed{slot, requestId, N::NowMs()});
 }
 
-// The lane's rule for a record's class, run by the hand carry once the class has resolved: an erie plush, and a list_farmPlants row, have
-// no lane in a hole (processBuriedItem plants the one and raises erieRise for the other, neither of which crosses). The reason is the lane's.
+// The lane's rule for a record's class, run by the hand carry once the class has resolved: an erie plush has no lane in a
+// hole (processBuriedItem raises erieRise for it, which does not cross). A farm plant is planted there as any other: the
+// hole's plant has no attachParent, so plant_sync sends it. The reason is the lane's.
 HC::TailVerdict Allow(void* cls, const SR::SaveRecord& tail, const char** why) {
     void* const erie = OI::ClassByName(L"prop_eriePlush_C");
     if (erie && PR::WalksToBase(cls, erie)) {
@@ -181,14 +182,10 @@ HC::TailVerdict Allow(void* cls, const SR::SaveRecord& tail, const char** why) {
         if (why) *why = "an erie plush";
         return HC::TailVerdict::Malformed;
     }
+    // [dev] the guest's acts drill's red arm: the host refuses a farm row.
     std::wstring name;
-    if (!SR::RecordName(tail, name)) return HC::TailVerdict::Ok;   // the hand carry's own name check has refused a record with none
-    if (!GP::FarmRowsReadable()) {
-        if (why) *why = "list_farmPlants cannot be read yet";
-        return HC::TailVerdict::Unavailable;
-    }
-    if (GP::IsFarmRow(name)) {
-        g_allowReason = N::bury_reason::kPlant;
+    if (coop::dev::guest_acts_red::Is("hole") && SR::RecordName(tail, name) && GP::IsFarmRow(name)) {
+        g_allowReason = N::bury_reason::kFilter;
         if (why) *why = "a list_farmPlants row";
         return HC::TailVerdict::Malformed;
     }
@@ -425,13 +422,13 @@ void OnDisconnect() {
     uint32_t refused = 0;
     for (const uint32_t n : g_refused) refused += n;
     if (g_uses != 0 || g_orphans != 0 || g_malformed != 0)
-        UE_LOGI("bury: this session the host ran %u use(s) (%u consumed), refused %u (far %u, dead %u, hand %u, filter %u, erie %u, plant %u, busy %u, "
-                "cannot %u), %u held back from an answer, %u tail(s) that named no ask, "
+        UE_LOGI("bury: this session the host ran %u use(s) (%u consumed), refused %u (far %u, dead %u, hand %u, filter %u, "
+                "erie %u, busy %u, cannot %u), %u held back from an answer, %u tail(s) that named no ask, "
                 "%u malformed, %u ask(s) whose tail never completed, %u from a sender with no world, %u dropped past the ask budget, "
                 "%u whose sender had no body, %u scopes that could not be built, %u verbs that did not run, %u held for the feedback "
                 "seams (%u dropped with their sender), %u Consumed given up", g_uses, g_consumed, refused,
                 g_refused[N::bury_reason::kFar], g_refused[N::bury_reason::kDead], g_refused[N::bury_reason::kHand],
-                g_refused[N::bury_reason::kFilter], g_refused[N::bury_reason::kErie], g_refused[N::bury_reason::kPlant],
+                g_refused[N::bury_reason::kFilter], g_refused[N::bury_reason::kErie],
                 g_refused[N::bury_reason::kBusy], g_refused[N::bury_reason::kCannot], g_answersHeld, g_orphans, g_malformed, g_expired, g_noWorld, g_overBudget, g_unmeasured,
                 g_scopeFailed, g_verbFailed, g_held, g_heldDropped, g_owedGaveUp);
     g_uses = g_consumed = g_orphans = g_malformed = g_expired = g_noWorld = 0;
