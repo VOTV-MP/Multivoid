@@ -15,7 +15,8 @@
 //
 // Host, game thread, no tick. Off the host, for the host's own seat and for a seat with no GUID a call does nothing and a
 // question answers that nothing is refused. A player the host's rule lets use the spawn menu or the cheat tools is not refused
-// a way that rule opens (a drop, a dropped container's contents, a put); its count goes down to zero and no further.
+// a way that rule opens (a drop, a dropped container's contents, an item it holds announced, a put); its count goes down to
+// zero and no further.
 
 #pragma once
 
@@ -43,9 +44,6 @@ void Add(uint8_t slot, const std::wstring& name, const char* way);
 void AddRecord(uint8_t slot, const ue_wrap::save_record::SaveRecord& record, const char* way);
 // A committed take from a container: the host's record of the item, what lies inside it read from the host's own slots.
 void AddFromContainerTake(uint8_t slot, const ue_wrap::save_record::SaveRecord& record);
-// The money items the live prop `key` names in the host's world is and holds, none for no such prop: read before a guest's
-// key-only destroy ends it.
-std::vector<std::wstring> MoneyUnderKey(const std::wstring& key);
 
 // The count `guid`'s player (`slot`) starts from, once per GUID and hosted world, asked where the joiner is handed its
 // profile: the count stored beside it (`stored`) when there is one, else the money records of the stored profile `blob`; an
@@ -102,12 +100,12 @@ namespace dev {
 // [dev] The red arm `money_counts_red` is `token`.
 bool Red(const char* token);
 // [dev] A drill's reads on the host: how many of `name` the count holds for the slot's player, how many refusals it has said
-// and how many key-only destroys of a guest it was asked to name (a prop placed and taken back).
+// and how many money items a guest's own destroy took out of the host's world (an item let go and taken again).
 uint32_t Count(uint8_t slot, const std::wstring& name);
 uint32_t Refusals();
-uint32_t KeyOnlyTakes();
-// [dev] Told by the seam of each key-only destroy it was asked about.
-void NoteKeyOnlyTake();
+uint32_t TakesBack();
+// [dev] Told by the seam of each such item.
+void NoteTakeBack();
 }  // namespace dev
 
 }  // namespace coop::money_counts

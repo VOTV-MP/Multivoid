@@ -1,7 +1,7 @@
 // coop/items/money_counts_seams.cpp -- what coop/items/money_counts learns from the host's own world, each item read from
 // the host's side: a judged take of a world prop (its own name, and a container's money), a committed take from a container,
-// the name under a key a guest's key-only destroy is about to end, and an accepted drop's birth, which takes it out. A backpack
-// handed over feeds AddRecord from coop/props/pack_handover.
+// a prop a guest's own destroy ends, and an accepted drop's birth, which takes it out. A backpack handed over feeds AddRecord
+// from coop/props/pack_handover. A guest's record never makes a prop money, or another money.
 
 #include "money_counts_detail.h"
 
@@ -15,6 +15,8 @@
 #include "coop/props/container_contents_io.h"
 #include "coop/props/prop_drop_intent.h"
 #include "coop/props/prop_key_index.h"
+#include "coop/props/prop_record_gates.h"
+#include "coop/props/prop_save_data.h"
 #include "coop/props/remote_prop.h"
 
 #include "ue_wrap/actors/container_inventory.h"
@@ -40,6 +42,7 @@ struct Take {
     std::vector<std::wstring> names;
 };
 Take g_take;
+bool g_judging = false;  // a judged destroy is running: its own seam counts it
 
 // The money items `actor` is and, for a container, holds.
 void ReadWorldProp(void* actor, std::vector<std::wstring>& names) {
@@ -54,6 +57,7 @@ void ReadWorldProp(void* actor, std::vector<std::wstring>& names) {
 
 void OnJudgedDestroy(int slot, N::PropActFamily family, coop::element::ElementId eid, void* actor, const std::wstring&,
                      bool destroyed, coop::remote_prop::JudgedPhase phase) {
+    g_judging = phase == coop::remote_prop::JudgedPhase::Before;
     if (family != N::PropActFamily::Pocket && family != N::PropActFamily::Hold) return;
     if (slot < 1 || slot >= N::kMaxPeers) return;
     if (phase == coop::remote_prop::JudgedPhase::Before) {
@@ -67,6 +71,35 @@ void OnJudgedDestroy(int slot, N::PropActFamily family, coop::element::ElementId
     for (const std::wstring& name : t.names) Add(t.slot, name, "a take from the world");
 }
 
+// A guest's own word ends a prop in the host's world: an item it let go or announced, and took again. No ask judged it, so what
+// money the prop is and holds goes to that guest's count here, whichever way the destroy named it.
+void OnDestroyHeard(int slot, void* actor) {
+    if (g_judging || slot < 1 || slot >= N::kMaxPeers || !actor) return;
+    std::vector<std::wstring> names;
+    ReadWorldProp(actor, names);
+    for (const std::wstring& name : names) {
+        dev::NoteTakeBack();
+        // [dev] the noback red: an item let go and taken again is not counted again.
+        if (!dev::Red("noback")) Add(static_cast<uint8_t>(slot), name, "an item taken again");
+    }
+}
+
+bool SendRow(int slot, void* actor) {
+    return coop::prop_save_data::PublishToSlot(detail::Bound(), slot, actor, ue_wrap::prop::GetKeyString(actor));
+}
+
+// A guest's record for a prop of the host's world names the money that prop is: a prop's money name is the one it was born
+// with, which the count answered for.
+bool JudgeRecord(void* actor, uint8_t slot, const SR::SaveRecord& record) {
+    const std::wstring own = detail::MoneyKey(ue_wrap::prop::GetPropNameString(actor)), said = detail::MoneyKeyOf(record);
+    if (own == said) return true;
+    const std::wstring key = ue_wrap::prop::GetKeyString(actor);
+    UE_LOGW("money_counts: slot %u's record for key '%ls' names '%ls' where the prop is '%ls' -- not taken",
+            static_cast<unsigned>(slot), key.c_str(), said.c_str(), own.c_str());
+    coop::prop_record_gates::RefuseAndAnswer(actor, slot, key, &SendRow);
+    return false;
+}
+
 // The host spawned the prop of an accepted drop intent: a money item is read by the name it has in the host's world.
 void OnBirthAccepted(uint8_t slot, coop::prop_drop_intent::BirthSource, const std::wstring&, const std::wstring&, void* actor) {
     Spend(slot, ue_wrap::prop::GetPropNameString(actor), "a drop into the world");
@@ -78,16 +111,6 @@ void AddFromContainerTake(uint8_t slot, const SR::SaveRecord& record) {
     SR::SaveRecord copy = record;  // the host's record keeps its own slot index; the copy carries what lies inside
     if (ci::IsContainerRecord(copy)) ci::AttachNested(copy);
     AddRecord(slot, copy, "a take from a container");
-}
-
-std::vector<std::wstring> MoneyUnderKey(const std::wstring& key) {
-    std::vector<std::wstring> names;
-    if (key.empty()) return names;
-    dev::NoteKeyOnlyTake();
-    // [dev] the noback red: a prop a guest placed and took back is not counted again.
-    if (dev::Red("noback")) return names;
-    if (void* const actor = coop::prop_key_index::Find(key)) ReadWorldProp(actor, names);
-    return names;
 }
 
 Announced JudgeAnnounced(uint8_t slot, const std::wstring& key, const std::wstring& name) {
@@ -109,6 +132,8 @@ void SpendAnnounced(uint8_t slot, const std::wstring& key, const std::wstring& n
 void Install(coop::net::Session* session) {
     detail::Bind(session);
     coop::remote_prop::SubscribeJudgedDestroy(&OnJudgedDestroy);
+    coop::remote_prop::AddDestroyListener(&OnDestroyHeard);
+    coop::prop_record_gates::RegisterIntentRecordGate(L"prop_C", &JudgeRecord);
     coop::prop_drop_intent::SubscribeBirthAccepted(&OnBirthAccepted);
 }
 

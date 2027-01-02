@@ -662,7 +662,7 @@ bool SendInventoryToSlot(int peerSlot) {
                         peerSlot, guid.c_str(), put == PS::PutOutcome::Quarantined ? "Quarantined" : "InvalidGuid");
                 break;
             }
-            usable = PS::Get(guid, blob, &money) == PS::Found::Yes;
+            usable = PS::Get(guid, blob) == PS::Found::Yes;  // `money` stays as the file had it
             UE_LOGI("player_inventory: slot %d guid=%s -- its stored profile converted, %d container(s) empty",
                     peerSlot, guid.c_str(), emptied);
             break;

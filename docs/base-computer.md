@@ -286,14 +286,14 @@ with a deposit's refusal, and the asker hears the game's refusal sound for an as
 
 A guest's money items stay in its own game's bag and hand. The host counts them per player and per name
 (`coop/items/money_counts`): what its own world saw the player take adds to the count, and what the player gives up
-through the host (a deposit, a vending coin, a drop, a dropped container's contents, an item it holds that the host has
-no copy of, a put into a container) leaves it. What the count holds none of does not pay and does not enter the host's world: the ATM and the vending machine
-refuse with the game's refusal sound, as a put does, a drop stays in the guest's own game alone, and a dropped
-container's uncounted money is left out of the host's copy. A player the host's rule lets use the spawn menu or the
-cheat tools is not refused a drop, a dropped container's contents or a put. The count stands beside the player's
-stored profile, in the same file; a joiner's starts where the host hands the profile over, from the stored count, or
-for a file written without one from the money records of the stored profile. It ends when the world changes. A host
-with no guest runs none of it `[?]`.
+through the host (a deposit, a vending coin, a drop, a dropped container's contents, an item it holds that the host
+has no copy of, a put into a container) leaves it. What the count holds none of does not pay and does not enter the
+host's world: the ATM and the vending machine refuse with the game's refusal sound, as a put does, a drop stays in the
+guest's own game alone, and a dropped container's uncounted money is left out of the host's copy. A player the host's
+rule lets use the spawn menu or the cheat tools is not refused a drop, a dropped container's contents, an item it
+holds or a put. The count stands beside the player's stored profile, in the same file; a joiner's starts where the
+host hands the profile over, from the stored count, or for a file written without one from the money records of the
+stored profile. It ends when the world changes. A host with no guest runs none of it `[?]`.
 
 `[?]` `coop/dev/money_drill` (`money_drill=ways|restart`, `rig: VERDICT money`; `restart` with the rig's rehost; reds
 `money_counts_red=open|nofield|noback|keep_reserved`), and `vending_drill=staged` for a coin the host never saw.

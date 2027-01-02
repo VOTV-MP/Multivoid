@@ -228,10 +228,13 @@ void SendTruthNow(uint8_t slot, uint32_t eid) { coop::props::container_contents_
 namespace {
 
 // The guest's done put: the item has left its keeping, so it leaves the count too (coop/items/money_counts), whatever the
-// insert comes to.
-void SpendPut(uint8_t slot, const SR::SaveRecord& record) {
+// insert comes to. False when its unit went another way since the grant: nothing is filed, and the host's truth goes back.
+bool SpendPut(uint8_t slot, uint32_t eid, const SR::SaveRecord& record) {
     std::wstring name;
-    if (SR::RecordName(record, name)) coop::money_counts::Spend(slot, name, "a put into a container");
+    if (!SR::RecordName(record, name) || coop::money_counts::TrySpend(slot, name, "a put into a container")) return true;
+    Bump(Tally::PutDoneLost);
+    SendTruthNow(slot, eid);
+    return false;
 }
 
 enum class DoneCheck : uint8_t { Insert, NoRoom, Gone, NotReady };
@@ -269,7 +272,7 @@ DoneCheck CheckPutDone(uint32_t eid, const SR::SaveRecord& committed, bool other
 // A timely done, re-checked on the live container and inserted where the client's container stored it, neutered as a
 // record off the wire. A done the re-check refuses is lost, named, and the host's truth goes back to its sender.
 void PlaceTimelyDone(cas::Hold h, const caw::Commit& c) {
-    SpendPut(h.slot, c.record);
+    if (!SpendPut(h.slot, h.eid, c.record)) return;
     const char* why = "";
     const DoneCheck check = CheckPutDone(h.eid, c.record, /*otherHolds=*/false, why);
     if (check == DoneCheck::NotReady)
@@ -328,7 +331,7 @@ bool LateCommit(uint8_t slot, const caw::Commit& c) {
         SendTruthNow(slot, c.eid);
         return true;
     }
-    SpendPut(slot, c.record);
+    if (!SpendPut(slot, c.eid, c.record)) return true;
     const char* why = "";
     const DoneCheck check = CheckPutDone(c.eid, c.record, cas::Live().HoldOn(c.eid), why);
     if (check == DoneCheck::NotReady)

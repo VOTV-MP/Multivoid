@@ -681,9 +681,6 @@ void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPay
     }
     // A key another player's item entry owns is no item of the sender's to put into the world (the ledger says why, once).
     if (coop::item_contents::RefusesDrop(senderSlot, key)) return;
-    // A money item enters the world only out of the host's count for the sender (coop/items/money_counts).
-    if (coop::money_counts::Refuses(senderSlot, WireToWide(p.propName.len, p.propName.data, sizeof(p.propName.data)), "a drop"))
-        return;
     // The duplicate guard: if the host somehow still has this key live (the grab destroy did not
     // cross), do not spawn a second one. The park-set invariant normally guarantees the host has
     // no copy here.
@@ -691,6 +688,9 @@ void ApplyIntent(coop::net::Session& session, const coop::net::PropDropIntentPay
         UE_LOGW("[PROP-DROP] HOST already has key='%ls' live -- skip drop-intent re-spawn (no dup)", key.c_str());
         return;
     }
+    // A money item enters the world only out of the host's count for the sender (coop/items/money_counts).
+    if (coop::money_counts::Refuses(senderSlot, WireToWide(p.propName.len, p.propName.data, sizeof(p.propName.data)), "a drop"))
+        return;
     if (void* const actor = HostSpawnPlacedProp(p, cls, key, senderSlot))
         detail::FollowAcceptedBirth(p, senderSlot, source, key, cls, actor);
 }

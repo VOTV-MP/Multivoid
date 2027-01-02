@@ -71,7 +71,7 @@ bool g_ended = false;
 struct Base {
     AI::Counts ai{};
     int32_t points = 0;
-    uint32_t refusals = 0, keyOnly = 0, births = 0;
+    uint32_t refusals = 0, takesBack = 0, births = 0;
     size_t held = 0;  // records in the leg's container
 };
 Base g_base;
@@ -203,7 +203,7 @@ void Start(const std::string& leg) {
     g_base.ai = AI::Read();
     ue_wrap::economy::ReadPoints(&g_base.points);
     g_base.refusals = MC::dev::Refusals();
-    g_base.keyOnly = MC::dev::KeyOnlyTakes();
+    g_base.takesBack = MC::dev::TakesBack();
     g_base.births = g_births;
     g_base.held = Held(leg == "t" ? g_basket.Get() : g_pack.Get());
     Say(kH, "go " + leg);
@@ -224,7 +224,7 @@ void Judge() {
     const std::string& leg = g_leg;
     const AI::Counts c = AI::Read();
     const uint32_t paid = c.depositsPaid - g_base.ai.depositsPaid, uncounted = c.refusedUncounted - g_base.ai.refusedUncounted,
-                   refusals = MC::dev::Refusals() - g_base.refusals, keyOnly = MC::dev::KeyOnlyTakes() - g_base.keyOnly,
+                   refusals = MC::dev::Refusals() - g_base.refusals, back = MC::dev::TakesBack() - g_base.takesBack,
                    births = g_births - g_base.births, kept = c.keptBills - g_base.ai.keptBills;
     int32_t now = 0;
     ue_wrap::economy::ReadPoints(&now);
@@ -241,7 +241,7 @@ void Judge() {
     } else if (leg == "h") {
         if (uncounted) return Failed(leg, "the bill taken back was not counted again: " + said);
         if (paid) {
-            if (!keyOnly) return End(RV::Outcome::Invalid, "the take-back went by the prop's element, not by its key");
+            if (!back) return End(RV::Outcome::Invalid, "the bill was not taken back from the host's world");
             return Done(leg, said);
         }
     } else if (leg == "i") {
@@ -255,7 +255,10 @@ void Judge() {
         std::vector<std::wstring> names;
         void* const atm = Atm();
         if (!atm || !AA::BillNames(atm, names) || names.size() < 3) return End(RV::Outcome::Invalid, "the bill list does not read");
-        if (Held(g_pack.Get()) > g_base.held && MC::dev::Count(kGuest, names[1]) == 0) return Done(leg, said);
+        if (Held(g_pack.Get()) > g_base.held) {  // the count is spent before the insert
+            if (MC::dev::Count(kGuest, names[1])) return Failed(leg, "the filed bill is still counted: " + said);
+            return Done(leg, said);
+        }
     } else if (leg == "s") {
         if (Held(g_pack.Get()) > g_base.held) return Failed(leg, "a staged bill was filed into the backpack: " + said);
         if (refusals) return Done(leg, said);

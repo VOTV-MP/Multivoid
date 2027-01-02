@@ -11,7 +11,7 @@
 #include "coop/dev/end_drill.h"        // the two destroys' arrivals (the end drill's count)
 #include "coop/dev/pile_take_drill.h"  // NoteWireSpawn (the pile take drill's count of pieces)
 #include "coop/element/quiescence_drain.h"  // the pending position corrections
-#include "coop/items/money_counts.h"      // a guest's money item born here, or taken back
+#include "coop/items/money_counts.h"      // a guest's money item born here
 #include "coop/net/wire_key_util.h"
 #include "coop/props/placed_end_wait.h"  // a spawn of a prop this client took back
 #include "coop/props/prop_element_tracker.h"  // SessionIsHost
@@ -24,7 +24,6 @@
 #include <cmath>
 #include <cstring>
 #include <string>
-#include <vector>
 
 namespace coop::event_feed {
 
@@ -134,7 +133,14 @@ bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMess
             const uint8_t slot = static_cast<uint8_t>(msg.senderPeerSlot);
             const std::wstring key = coop::net::StringFromWireKey(p.key), name = coop::net::StringFromWireKey(p.propName);
             const MC::Announced money = MC::JudgeAnnounced(slot, key, name);
-            if (money == MC::Announced::Refused) break;
+            if (money == MC::Announced::Refused) {
+                // The edge relayed the spawn to the other guests before it was judged here: it ends for them too.
+                net::PropDestroyPayload gone{};
+                gone.elementId = p.elementId;
+                if (p.elementId == 0) gone.key = p.key;
+                session.SendReliable(net::ReliableKind::PropDestroy, &gone, sizeof(gone), msg.senderPeerSlot);
+                break;
+            }
             ApplySpawn(p, msg.senderPeerSlot, localPlayer);
             if (money == MC::Announced::New) MC::SpendAnnounced(slot, key, name);
             break;
@@ -192,10 +198,8 @@ bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMess
         coop::props::bracket_position_wait::OnDestroy(p.elementId, p.key);
         if (coop::props::placed_end_wait::OnElementEnded(p.elementId)) break;   // a client's; nothing waits on the host
         // A client that places a prop and takes it back (a pocket, a reel into its slot) before the host's spawn of it is there
-        // names no element. Money taken back so, a container's too, is counted again, read before the destroy ends the prop.
+        // names no element.
         const bool tookBack = session.role() == net::Role::Host && msg.senderPeerSlot > 0 && p.elementId == 0 && p.key.len != 0;
-        const std::vector<std::wstring> taken =
-            tookBack ? coop::money_counts::MoneyUnderKey(coop::net::StringFromWireKey(p.key)) : std::vector<std::wstring>();
         const coop::element::ElementId ended = remote_prop::OnDestroy(p, localPlayer, msg.senderPeerSlot);
         // It gets the answer, which its wait judges that spawn by (coop/props/placed_end_wait). The others get the end by its
         // element, behind the spawn on the same lane, since the relayed destroy may have overtaken it.
@@ -206,8 +210,6 @@ bool HandlePropLifeEvent(net::Session& session, const net::Session::ReliableMess
             answer.flags = net::propdestroy_flags::kAnswersKeyOnly;
             session.SendReliableToSlot(msg.senderPeerSlot, net::ReliableKind::PropDestroy, &answer, sizeof(answer));
             if (answer.elementId != 0) {
-                for (const std::wstring& name : taken)
-                    coop::money_counts::Add(static_cast<uint8_t>(msg.senderPeerSlot), name, "a placed item taken back");
                 net::PropDestroyPayload gone{};
                 gone.elementId = answer.elementId;
                 session.SendReliable(net::ReliableKind::PropDestroy, &gone, sizeof(gone), msg.senderPeerSlot);

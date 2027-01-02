@@ -35,7 +35,7 @@ N::Session* g_session = nullptr;
 detail::Book g_book;
 bool g_registered = false;
 uint32_t g_refusals = 0;      // [dev] read by a drill
-uint32_t g_keyOnlyTakes = 0;  // [dev] read by a drill
+uint32_t g_takesBack = 0;  // [dev] read by a drill
 
 bool IsHost() { return g_session && g_session->running() && g_session->role() == N::Role::Host; }
 
@@ -43,6 +43,7 @@ bool IsHost() { return g_session && g_session->running() && g_session->role() ==
 detail::Purse* PurseOf(uint8_t slot) {
     UE_ASSERT_GAME_THREAD("money_counts::PurseOf");
     if (!IsHost() || slot < 1 || slot >= N::kMaxPeers) return nullptr;
+    PS::SeeWorld();  // a new world clears the book here, never inside a later Store while the purse is held
     const std::string& guid = coop::roster_ledger::Get(slot).guid;
     return guid.empty() ? nullptr : &g_book.Of(guid);
 }
@@ -228,6 +229,8 @@ void Bind(N::Session* session) {
     PS::SubscribeWorldChanged(&OnWorldChanged);
 }
 
+coop::net::Session* Bound() { return g_session; }
+
 }  // namespace detail
 
 void OnPeerLeft(uint8_t slot) {
@@ -257,8 +260,8 @@ uint32_t Count(uint8_t slot, const std::wstring& name) {
 }
 
 uint32_t Refusals() { return g_refusals; }
-uint32_t KeyOnlyTakes() { return g_keyOnlyTakes; }
-void NoteKeyOnlyTake() { ++g_keyOnlyTakes; }
+uint32_t TakesBack() { return g_takesBack; }
+void NoteTakeBack() { ++g_takesBack; }
 
 }  // namespace dev
 
