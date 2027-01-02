@@ -842,18 +842,18 @@ enum class ReliableKind : uint16_t {
     PackTrashIntent = 144,
 
     // Client to host: press one of the garage console's two faces -- the keyboard (call/send) or the
-    // leave timer (toggle). Every peer's console holds its own drone as a level reference, so a
-    // client's press reached only its own suppressed mirror and the drone never moved; the client
-    // refuses its own body at the script-body gate and asks here instead. The console is NOT named
-    // here: it is baked into the level and no lane keys it, so it has neither a save key nor an
-    // element id, and the host resolves the console the sender stands at from its own world
-    // instead. Trust: that resolve IS the sender's own reach token, the console's lid must be open
-    // on the host, and a sender's presses run no faster than a bounded rate from a bounded queue.
-    // The host runs the keyboard's own verb, drone.triggerFly, whose body owns every condition, and
-    // the flight reaches the peers on the pose stream that already carries it; the timer face flips
-    // the host drone's leaveAfter5min, which reaches the peers as DroneState bit 3, and its click
-    // plays on the presser's machine and on the host. Late join: nothing to replay, since a press
-    // the host has not run changed nothing, and the timer's value rides every DroneState.
+    // leave timer (toggle) -- or take the sack off the drone. Every peer's console holds its own drone
+    // as a level reference, so a client's press reached only its own suppressed mirror and the drone
+    // never moved; the client refuses its own body at the script-body gate and asks here instead. The
+    // console is NOT named here: it is baked into the level and no lane keys it, so the host resolves
+    // the console the sender stands at from its own world. Trust: that resolve IS the sender's reach
+    // token, the console's lid must be open on the host, and a sender's presses run no faster than a
+    // bounded rate from a bounded queue. The host runs the keyboard's own verb, drone.triggerFly, whose
+    // body owns every condition, and the flight reaches the peers on the pose stream; the timer face
+    // flips the host drone's leaveAfter5min, which reaches the peers as DroneState bit 3, and its click
+    // plays on the presser's machine and on the host. The take-off crosses the same way: the host runs
+    // dropSack, the sack reaches the peers as a prop and hasSack as DroneState. Late join: nothing to
+    // replay, since a press the host has not run changed nothing, and the timer rides every DroneState.
     // DroneFlyIntentPayload.
     DroneFlyIntent = 145,
 
@@ -6371,14 +6371,15 @@ struct GrabRefusedPayload {
 };
 static_assert(sizeof(GrabRefusedPayload) == 8, "GrabRefusedPayload must be 8 bytes");
 
-// A drone-call intent (DroneFlyIntent): the press itself, with which of the console's two faces it
-// was. Which face is the sender's reading of its own cursor, the only machine that has one, and the
-// console carries no identity to name (see the kind's comment), so the host resolves the console
-// the sender stands at and re-tests the lid there.
+// A drone intent (DroneFlyIntent): the press itself. For the console's two faces it carries which face, the sender's
+// reading of its own cursor, the only machine that has one; the console carries no identity to name (see the kind's
+// comment), so the host resolves the console the sender stands at and re-tests the lid there. The third verb is the drone
+// menu's "take the sack off", which no console is asked about: the host judges the sender's reach to the drone itself.
 namespace drone_verb {
 constexpr uint8_t kCall = 0;        // the keyboard's call/send
 constexpr uint8_t kLeaveTimer = 1;  // the leave timer face, a toggle on the host
-constexpr uint8_t kMax = kLeaveTimer;
+constexpr uint8_t kDropSack = 2;    // the drone's sack, taken off
+constexpr uint8_t kMax = kDropSack;
 }  // namespace drone_verb
 struct DroneFlyIntentPayload {
     uint8_t verb;        // 1 -- drone_verb::k*
