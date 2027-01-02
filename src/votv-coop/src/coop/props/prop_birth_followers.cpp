@@ -1,11 +1,12 @@
 // coop/props/prop_birth_followers.cpp -- see coop/props/prop_birth_followers.h.
 
-#include "prop_birth_followers.h"
+#include "coop/props/prop_birth_followers.h"
 
 #include "coop/config/config.h"
 #include "coop/config/config_registry.h"
 #include "coop/interactables/drive_payload_sync.h"  // NoteClientBrought: a drive a player brings into the world
 #include "coop/interactables/drive_rack_sync.h"     // NoteClientPlaced: a drive box a client placed
+#include "coop/net/protocol.h"
 #include "coop/props/prop_throw.h"
 
 #include "ue_wrap/core/hot_path_guard.h"  // UE_ASSERT_GAME_THREAD

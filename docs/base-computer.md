@@ -286,8 +286,8 @@ with a deposit's refusal, and the asker hears the game's refusal sound for an as
 
 A guest's money items stay in its own game's bag and hand. The host counts them per player and per name
 (`coop/items/money_counts`): what its own world saw the player take adds to the count, and what the player gives up
-through the host (a deposit, a vending coin, a drop, a dropped container's contents, a put into a container) leaves
-it. What the count holds none of does not pay and does not enter the host's world: the ATM and the vending machine
+through the host (a deposit, a vending coin, a drop, a dropped container's contents, an item it holds that the host has
+no copy of, a put into a container) leaves it. What the count holds none of does not pay and does not enter the host's world: the ATM and the vending machine
 refuse with the game's refusal sound, as a put does, a drop stays in the guest's own game alone, and a dropped
 container's uncounted money is left out of the host's copy. A player the host's rule lets use the spawn menu or the
 cheat tools is not refused a drop, a dropped container's contents or a put. The count stands beside the player's

@@ -3,8 +3,6 @@
 #include "coop/player/level_visit.h"
 #include "coop/props/prop_drop_intent.h"
 
-#include "prop_birth_followers.h"
-
 #include "coop/config/config.h"             // the throw arms' dev knobs
 #include "coop/config/config_registry.h"
 #include "coop/dev/container_route_census.h"   // IsEnabled -- the dev read of the last place spawn is kept only while it runs

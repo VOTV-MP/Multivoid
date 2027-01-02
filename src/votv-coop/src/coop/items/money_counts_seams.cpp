@@ -20,6 +20,7 @@
 #include "ue_wrap/actors/container_inventory.h"
 #include "ue_wrap/actors/prop.h"
 #include "ue_wrap/actors/save_record.h"
+#include "ue_wrap/core/log.h"
 
 #include <string>
 #include <utility>
@@ -79,13 +80,28 @@ void AddFromContainerTake(uint8_t slot, const SR::SaveRecord& record) {
     AddRecord(slot, copy, "a take from a container");
 }
 
-std::wstring NameUnderKey(const std::wstring& key) {
-    if (key.empty()) return {};
+std::vector<std::wstring> MoneyUnderKey(const std::wstring& key) {
+    std::vector<std::wstring> names;
+    if (key.empty()) return names;
     dev::NoteKeyOnlyTake();
     // [dev] the noback red: a prop a guest placed and took back is not counted again.
-    if (dev::Red("noback")) return {};
-    void* const actor = coop::prop_key_index::Find(key);
-    return actor ? ue_wrap::prop::GetPropNameString(actor) : std::wstring();
+    if (dev::Red("noback")) return names;
+    if (void* const actor = coop::prop_key_index::Find(key)) ReadWorldProp(actor, names);
+    return names;
+}
+
+Announced JudgeAnnounced(uint8_t slot, const std::wstring& key, const std::wstring& name) {
+    if (!IsMoneyName(name)) return Announced::Pass;
+    if (key.empty() || key == L"None") {
+        UE_LOGW("money_counts: slot %u's '%ls' came with no key -- not born", static_cast<unsigned>(slot), name.c_str());
+        return Announced::Refused;
+    }
+    if (coop::prop_key_index::Find(key)) return Announced::Pass;
+    return Refuses(slot, name, "an item it holds") ? Announced::Refused : Announced::New;
+}
+
+void SpendAnnounced(uint8_t slot, const std::wstring& key, const std::wstring& name) {
+    if (coop::prop_key_index::Find(key)) Spend(slot, name, "an item it holds");
 }
 
 // Defined here, with the seams it subscribes, so that only this file uses the other. The judged take of a world prop and the

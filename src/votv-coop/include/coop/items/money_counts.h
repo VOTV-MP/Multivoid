@@ -43,8 +43,9 @@ void Add(uint8_t slot, const std::wstring& name, const char* way);
 void AddRecord(uint8_t slot, const ue_wrap::save_record::SaveRecord& record, const char* way);
 // A committed take from a container: the host's record of the item, what lies inside it read from the host's own slots.
 void AddFromContainerTake(uint8_t slot, const ue_wrap::save_record::SaveRecord& record);
-// The item name of the live prop `key` names in the host's world, "" for none: read before a guest's key-only destroy ends it.
-std::wstring NameUnderKey(const std::wstring& key);
+// The money items the live prop `key` names in the host's world is and holds, none for no such prop: read before a guest's
+// key-only destroy ends it.
+std::vector<std::wstring> MoneyUnderKey(const std::wstring& key);
 
 // The count `guid`'s player (`slot`) starts from, once per GUID and hosted world, asked where the joiner is handed its
 // profile: the count stored beside it (`stored`) when there is one, else the money records of the stored profile `blob`; an
@@ -62,6 +63,13 @@ bool Holds(uint8_t slot, const std::wstring& name, const char* way);
 void Spend(uint8_t slot, const std::wstring& name, const char* way);
 // The question and the spend in one, for a way the cheat rule opens.
 bool TrySpend(uint8_t slot, const std::wstring& name, const char* way);
+
+// A guest announces a prop it holds (coop/props/trash_collect_sync). Pass: no money item, or one the host has under `key`.
+// New: a money item that will be born here, which the count holds. Refused: it must not be born (none counted, or no key).
+enum class Announced : uint8_t { Pass, New, Refused };
+Announced JudgeAnnounced(uint8_t slot, const std::wstring& key, const std::wstring& name);
+// After a New one was applied: its unit leaves the count if the prop was born.
+void SpendAnnounced(uint8_t slot, const std::wstring& key, const std::wstring& name);
 
 // What follows a dropped container into the world: the money records past what the host counts for the player are taken out
 // of `records`, nested ones included, and how many were. Nothing is spent here. A player the cheat rule lets keeps them all.

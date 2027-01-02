@@ -21,6 +21,7 @@
 #include <string>
 
 #include "coop/net/protocol.h"
+#include "coop/props/prop_birth_followers.h"  // BirthSource, SubscribeBirthAccepted
 
 namespace coop::net { class Session; }
 
@@ -63,21 +64,6 @@ void NoteClientKeyedDestroy(const std::wstring& key);
 // Game thread.
 void OnPropDropIntent(coop::net::Session& session, const coop::net::PropDropIntentPayload& p,
                       uint8_t senderSlot);
-
-// A consumer of the births the host accepted. Called on the game thread, after the host spawned the prop of an accepted
-// intent (the sender's bounds passed, no copy of the key stood live, the spawn returned an actor), with that slot, where the
-// birth came from, its key and class, and the live actor, which has no element id yet (the spawn watcher binds it a tick
-// later), so a subscriber keys by `key`. DropIntent covers every PropDropIntent the host takes: a held item let go, a
-// player-spawn (the spawn menu, the tool gun, a pry) and a notebook sheet; the wire carries nothing that tells them apart, so a
-// consumer filters by the keys it owns. ReelEject is a ReelEjectIntent's birth (a reel, a module, a drive, a disc or a server
-// upgrade). A refusal and a spawn that returned no actor announce nothing. The list is
-// called in registration order; a subscriber is added once at install and never removed, and a second Subscribe of the same
-// function is a no-op. A subscriber only reads: it must not subscribe or unsubscribe inside a call, and must not destroy the
-// actor or call back into this lane. False only for a null function.
-enum class BirthSource : uint8_t { DropIntent, ReelEject };
-using BirthAcceptedFn = void (*)(uint8_t slot, BirthSource source, const std::wstring& key, const std::wstring& cls,
-                                 void* actor);
-bool SubscribeBirthAccepted(BirthAcceptedFn fn);
 
 // HOST handler for ReliableKind::ReelEjectIntent -- a CLIENT's device eject birthed a prop that a
 // client Aprop_C spawn never broadcasts, so the host authors it through the SAME HostSpawnPlacedProp
