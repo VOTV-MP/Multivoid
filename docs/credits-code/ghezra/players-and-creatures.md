@@ -203,3 +203,6 @@ One contributor's code, from the [credit ledger](../../credits.md#the-ledger); t
 - **The madness combat event** ([#572](https://github.com/VOTV-MP/Multivoid/pull/572)): guns, count, track and grunts were made around the host. Kept: the host runs it, every guest
   gets five guns, and grunts come at each group of players. Added: one set of guns for a player in an event, one bonus grunt for a fourth
   kill, nobody dead or on a visited map served, and a guest's shots with the event's guns count.
+- **A guest carries the living Erie** ([#514](https://github.com/VOTV-MP/Multivoid/pull/514)): a guest's pick-up was refused with a line. Kept: the host runs the Erie's
+  own drag on the guest's body, and the guest lets it go or throws it. Changed: the press that throws uses nothing in the
+  guest's hand, a hold ends on both sides when a message could not be sent, and a guest who leaves with it lets it fall.

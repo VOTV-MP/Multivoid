@@ -225,7 +225,7 @@ gives each tick from the guest's view, as for a carried trash clump (`coop/playe
 its poses reach everyone, the carrier too, and it lands and becomes an Erie again by its own body `[V]`. `ErieCarry` tells
 the carrier which drag it holds and that the hold ended. Until then its use press asks the host to let go and its fire press
 to throw (`ThrowIntent`, the clump's message) `[V]`. Neither press reaches the guest's own body, so a thing in its hand is
-not used by it `[?]`. A carrier that falls lets go `[V]`, one that leaves too `[?]`, and the
+not used by it `[?]`. A carrier that falls lets go `[V]`, one that leaves too `[V]`, and the
 host's own hand takes the drag from a guest's `[?]`. A mirrored drag's collect, which would put the Erie into the hand as an
 item, is refused with a line, "You can't carry the Erie." `[V]`.
 A host's own acts run as in the game, with or without guests. The last guest's leave ends the asks and keeps the Erie.
@@ -315,7 +315,7 @@ There are two robots. The regular one, the kerfus, is a corded prop with three r
 brain runs on the host alone, a client shows the host's state and drive, its verbs are asked of the
 host, and one a client turns on follows that client (`coop/creatures/kerfus_lanes`). The prop's save record writes no
 copy's on/off, search or energy: on a client the state from the host alone does, so a record that lands late switches
-nothing `[?]`. Its wheel is an actor
+nothing `[V]`. Its wheel is an actor
 of each machine's own: a hold of it is a hold of the kerfus, and one left behind is set back on its slot
 (`coop/creatures/kerfus_wheel`; drill `kerfus_wheel_drill`). The colour picked for a coloured one
 is the host's, as a coloured kerfur box's is (`coop/props/prop_act_kerfur_colour`)
