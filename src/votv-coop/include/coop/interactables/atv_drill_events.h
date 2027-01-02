@@ -60,6 +60,7 @@ enum Event : int {
     kRetired,      // an entry's end (every seat and row cleared first). i0 KeyTag, i1 1 entry erased, 2 index prune, 3 successor actor, 4 session end
     kCut,          // a copy was put on its author's pose (atv_corrector), after its calls ran. i0 the actor's object slot, i1 and i2 how far its rear axle was turned from its brake's angle before and after it (deg), f0 its fastest body's speed after it (cm/s, -1 unread), f1 the author's, f2 its fastest body's before it
     kAxle,         // a resting author's copy had its rear axle put at its brake's angle where it stands, or that was let go again. i0 the actor's object slot, i1 (0 let go: the author moves; 1 put), i2 how far the axle was turned from it before (deg), i3 after
+    kThrown,       // a crash or an explosion threw this machine's passenger. i0 seat, i1 KeyTag, i2 1 when the seat ended in it, f0 cm/s
     kEventCount
 };
 

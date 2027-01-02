@@ -545,6 +545,7 @@ set(VOTVCOOP_DEV_SOURCES
     src/coop/dev/atv_seat.cpp
     src/coop/dev/atv_seat_drill.cpp
     src/coop/dev/atv_seat_drill_client.cpp
+    src/coop/dev/atv_seat_drill_crash.cpp
     src/coop/dev/atv_seat_drill_host.cpp
     src/coop/dev/atv_seat_drill_reads.cpp
     src/coop/dev/atv_seat_drill_script.cpp

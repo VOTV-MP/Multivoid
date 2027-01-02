@@ -172,6 +172,7 @@ set(VOTVCOOP_SOURCES
     src/coop/interactables/atv_stream_gates.cpp
     src/coop/interactables/atv_authority.cpp
     src/coop/interactables/atv_passenger_judge.cpp
+    src/coop/interactables/atv_crash.cpp
     src/coop/interactables/atv_passenger.cpp
     src/coop/interactables/atv_body.cpp
     src/coop/interactables/atv_index.cpp

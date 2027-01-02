@@ -31,6 +31,7 @@ enum Role : int { kHost = 0, kC1 = 1, kC2 = 2 };
 const char* RoleName(Role r);
 Role MyRole();
 bool Trio();    // the row runs the three-peer flow (`trio`, or its red)
+bool Crash();   // the row runs the three-peer crash (`crash`, or its red)
 int Peers();    // the peers that take part: 3 in the three-peer flow, else 2
 
 inline constexpr float kRigidCm = 5.f;       // a rider's place against its seat's, at most
@@ -60,6 +61,7 @@ std::string Narrow(const std::wstring& w);   // the key as a signal's text (keys
 // The run from the first join to the last step, for the role this peer plays (atv_seat_drill_script.cpp).
 bool RunHost();
 bool RunClient(Role me);
+bool CrashSteps();   // the `crash` run's steps, on every peer (atv_seat_drill_crash.cpp)
 
 // ---- the verdict and the waits (atv_seat_drill.cpp) ----
 

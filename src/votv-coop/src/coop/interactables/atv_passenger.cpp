@@ -32,6 +32,7 @@
 #include "ue_wrap/engine/engine_attach.h"
 #include "ue_wrap/engine/engine_mainplayer.h"
 #include "ue_wrap/engine/engine_pawn.h"
+#include "ue_wrap/engine/engine_player_verbs.h"
 #include "ue_wrap/engine/world_identity.h"
 #include "ue_wrap/facts/function_row.h"
 
@@ -545,6 +546,19 @@ void Leave(const char* why) {
     }
     UE_LOGI("atv_passenger: leaving seat %u of '%ls' (%s)", static_cast<unsigned>(g_rec.seat), g_rec.key.c_str(), why);
     Stand(why, true);
+}
+
+void Throw(const std::wstring& key, const ue_wrap::FVector& vel) {
+    UE_ASSERT_GAME_THREAD("atv_passenger::Throw");
+    if (g_rec.state != State::Seated || key != g_rec.key) return;
+    void* const me = coop::players::Registry::Get().Local();
+    const uint8_t seat = g_rec.seat;
+    const bool ran = me && E::InvokePunch(me, vel, vel, L"head", 0.f, ue_wrap::FVector{});
+    const bool off = g_rec.state != State::Seated;   // the punch's ragdoll ran the unsit inside the call
+    UE_LOGI("atv_passenger: '%ls' threw this player off seat %u at %.0f cm/s (ran=%d off=%d)", key.c_str(),
+            static_cast<unsigned>(seat), std::sqrt(vel.X * vel.X + vel.Y * vel.Y + vel.Z * vel.Z), ran ? 1 : 0, off ? 1 : 0);
+    coop::atv_drill_events::Note(coop::atv_drill_events::kThrown, seat, coop::atv_drill_events::KeyTag(key), off ? 1 : 0,
+                                 std::sqrt(vel.X * vel.X + vel.Y * vel.Y + vel.Z * vel.Z));
 }
 
 void OnDisconnect(coop::subsystems::DisconnectEdge edge) {

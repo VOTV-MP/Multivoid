@@ -46,9 +46,10 @@ float g_topCmPerS = 0.f;
 
 const char* RoleName(Role r) { return r == kHost ? "host" : r == kC1 ? "c1" : "c2"; }
 Role MyRole() { return g_me; }
+bool Crash() { return coop::dev::atv_seat_arm::Is("crash") || coop::dev::atv_seat_arm::Is("throw_off"); }
 bool Trio() {
     using coop::dev::atv_seat_arm::Is;
-    return Is("trio") || Is("resend_rows_off") || Is("rejoin_rows_off");
+    return Is("trio") || Is("resend_rows_off") || Is("rejoin_rows_off") || Crash();
 }
 int Peers() { return Trio() ? 3 : 2; }
 int32_t Tag() { return DE::KeyTag(g_key); }

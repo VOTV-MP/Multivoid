@@ -619,6 +619,7 @@ bool DestroyMirror(void* atv) {
 
 namespace {
 
+Field g_interpVel{L"interpVel"};
 Field g_camera{L"Camera"}, g_sitarrow{L"sitarrow"}, g_playerHit{L"playerHit"}, g_sittingKerfuro{L"sittingKerfuro"},
     g_allKerfuros{L"allKerfuros"}, g_billboard4{L"Billboard4"}, g_lookAtTire{L"lookAtTire"},
     g_lookAtTireSocket{L"lookAtTireSocket"};
@@ -650,6 +651,13 @@ bool GetSeatTransform(void* atv, FVector& loc, FRotator& rot) {
     const float yaw = rot.Yaw * kDeg2Rad, pitch = rot.Pitch * kDeg2Rad;
     loc = FVector{eye.X + std::cos(pitch) * std::cos(yaw) * kForwardCm, eye.Y + std::cos(pitch) * std::sin(yaw) * kForwardCm,
                   seat.Z + std::sin(pitch) * kForwardCm + kUpCm};
+    return true;
+}
+
+bool GetCrashVelocity(void* atv, FVector& vel) {
+    const int32_t off = g_interpVel.Get();
+    if (!atv || off < 0 || !R::IsLive(atv)) return false;
+    vel = *reinterpret_cast<const FVector*>(static_cast<const char*>(atv) + off);
     return true;
 }
 
